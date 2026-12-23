@@ -7,7 +7,7 @@ const reviewExport=new RegExp("^exports/"+uuid+"/review$");
 const provenance=new RegExp("^subjects/"+uuid+"/provenance$");
 const rescindHold=new RegExp("^retention/holds/"+uuid+"/rescind$");
 const reviewRetention=new RegExp("^retention/reviews/"+uuid+"/review$");
-const getters=["events","exports","retention/holds","retention/reviews","provenance"];
+const getters=["events","exports","retention/holds","retention/reviews","provenance","record-openings"];
 const writers=["exports","retention/reviews","retention/holds"];
 export function safeSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=4&&
@@ -21,8 +21,13 @@ export function allowed(method:"GET"|"POST",route:string):boolean{
 }
 export function query(route:string,source:URLSearchParams):URLSearchParams|null{
  const keys=[...source.keys()];
- if(new Set(keys).size!==keys.length||keys.some(k=>k!=="limit"&&k!=="offset"))return null;
+ if(new Set(keys).size!==keys.length||keys.some(k=>k!=="limit"&&k!=="offset"&&!(route==="record-openings"&&(k==="patient"||k==="staff"))))return null;
  const out=new URLSearchParams();
+ for(const k of ["patient","staff"])if(source.has(k)){
+  const value=source.get(k)!;
+  if(!new RegExp("^"+uuid+"$").test(value))return null;
+  out.set(k,value.toLowerCase());
+ }
  if(keys.length){
   if(!(getters.includes(route)||/\/timeline$/.test(route)||provenance.test(route)))return null;
   if(source.has("limit")){

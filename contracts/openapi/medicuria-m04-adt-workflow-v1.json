@@ -137,6 +137,88 @@
     }
    }
   },
+  "/api/v1/clinical/adt/encounters/{encounterId}/cancel-discharge": {
+   "post": {
+    "operationId": "cancelDischarge",
+    "summary": "Take a planned or signed discharge back while the patient is still in the bed: the visit is open again and a discharge proposal that waits is withdrawn. Needs encounter.discharge.authorize. Medicines that were stopped are not started again.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "patientId",
+         "reason"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "patientId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replay of the same command"
+     },
+     "201": {
+      "description": "Done"
+     },
+     "400": {
+      "description": "Malformed request or unknown field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "no_discharge_to_cancel, stay_ended (the bed is free or a death is recorded), or command id reused"
+     },
+     "422": {
+      "description": "Invalid input"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     }
+    }
+   }
+  },
   "/api/v1/clinical/adt/encounters/{encounterId}/outcome": {
    "get": {
     "operationId": "getEncounterOutcome",
@@ -176,7 +258,8 @@
      "503": {
       "description": "Unavailable (fail closed, including an unavailable encounter-aggregate seam)"
      }
-    }
+    },
+    "description": "An item, while its outcome is PROPOSED and a bed would be freed, carries payment {state, billingState}: state is CLEARED, WAITING_FOR_CASHIER, BILLING_NOT_ANSWERING or NOT_NEEDED (rule off, a death, a cancelled admission, or no bed to free); billingState is the billing word (UNPAID, PARTIAL, DISPUTED, RELEASED ...) or null."
    },
    "post": {
     "operationId": "proposeEncounterOutcome",
@@ -225,8 +308,27 @@
            "DISCHARGED",
            "LEFT_AGAINST_ADVICE",
            "DECEASED",
-           "ADMISSION_CANCELLED"
+           "ADMISSION_CANCELLED",
+           "ABSCONDED",
+           "TRANSFERRED_OUT"
           ]
+         },
+         "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ABSCONDED only, required there: when the patient was last seen. Not in the future."
+         },
+         "told": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200,
+          "description": "ABSCONDED only, required there: who was told."
+         },
+         "destination": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200,
+          "description": "TRANSFERRED_OUT only, required there: the receiving hospital or the referral number."
          },
          "reason": {
           "type": "string",
@@ -397,7 +499,8 @@
      "503": {
       "description": "Unavailable"
      }
-    }
+    },
+    "description": "An item, while its outcome is PROPOSED and a bed would be freed, carries payment {state, billingState}: state is CLEARED, WAITING_FOR_CASHIER, BILLING_NOT_ANSWERING or NOT_NEEDED (rule off, a death, a cancelled admission, or no bed to free); billingState is the billing word (UNPAID, PARTIAL, DISPUTED, RELEASED ...) or null."
    }
   },
   "/api/v1/clinical/adt/outcomes/{outcomeId}/confirm": {
@@ -434,6 +537,28 @@
          "commandId": {
           "type": "string",
           "format": "uuid"
+         },
+         "withoutPayment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "basis",
+           "reason"
+          ],
+          "description": "Lets the bed be freed without the cashier, with a recorded reason. URGENT_TRANSFER: the patient leaves for care elsewhere and never waits. BILLING_SILENT: accepted only while billing really does not answer.",
+          "properties": {
+           "basis": {
+            "enum": [
+             "URGENT_TRANSFER",
+             "BILLING_SILENT"
+            ]
+           },
+           "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+           }
+          }
          }
         }
        }
@@ -457,12 +582,13 @@
       "description": "Not found in the scope of the verified caller"
      },
      "409": {
-      "description": "Outcome already final"
+      "description": "Outcome already final. While the hospital rule discharge.payment_before_bed_release is on (default) and billing is not settled: waiting_for_cashier; when billing does not answer: billing_not_answering (send withoutPayment to go on). Nothing changes on either refusal. not_an_urgent_transfer: URGENT_TRANSFER is accepted only for the outcome DISCHARGED. ADMISSION_CANCELLED waits too once care was recorded on the ward; a death never waits."
      },
      "503": {
       "description": "Unavailable (fail closed, including an unavailable encounter-aggregate seam)"
      }
-    }
+    },
+    "description": "The last step of a discharge: it frees the bed. The doctor's discharge itself is already signed and never waits."
    }
   },
   "/api/v1/clinical/adt/outcomes/{outcomeId}/withdraw": {
@@ -2083,6 +2209,16 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 20000
+         },
+         "startedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Infusions (direction IN): when it was started. Needed when endedAt is given."
+         },
+         "endedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Infusions (direction IN): when it ended; not before startedAt."
          },
          "measuredAt": {
           "type": "string",

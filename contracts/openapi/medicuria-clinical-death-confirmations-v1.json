@@ -47,7 +47,7 @@
       "description": "Not found"
      },
      "409": {
-      "description": "command_id_reused, encounter_closed, patient_merged, encounter_unverified or encounter_patient_mismatch"
+      "description": "command_id_reused, death_already_recorded (a signed death of this patient is in force), encounter_closed, patient_merged, encounter_unverified or encounter_patient_mismatch"
      },
      "415": {
       "description": "Content-Type must be application/json"

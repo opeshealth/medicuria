@@ -98,7 +98,7 @@ public final class ObservationActions {
  private static Observation mutable(State s,UUID id){var o=observation(s,id);
   require(o.status==Observation.Status.CAPTURED);return o;}
  private static void capture(State s,Actor a,UUID id,Map<String,String> in,String kind,UUID prior,SourceProof proof){
-  require(s.stage==Stage.ACTIVE&&!s.observations.containsKey(id));
+  require(takesMeasurements(s,instant(in,"measuredAt"))&&!s.observations.containsKey(id));
   String value=required(in,"value",256);
   if(kind.equals("numeric")){
    try{double v=Double.parseDouble(value);if(!Double.isFinite(v))throw new NumberFormatException();}
@@ -172,7 +172,7 @@ public final class ObservationActions {
       require(o.status==Observation.Status.CAPTURED||o.status==Observation.Status.REJECTED||o.status==Observation.Status.VERIFIED);
       a.require("observation.invalidate");o.status=Observation.Status.INVALIDATED;
       o.invalidationReason=required(in,"reason",512);}
-   case "observation.create_set" -> {UUID set=requiredId(in,"setId");require(s.stage==Stage.ACTIVE&&!s.observationSets.containsKey(set));
+   case "observation.create_set" -> {UUID set=requiredId(in,"setId");require(takesMeasurements(s,null)&&!s.observationSets.containsKey(set));
       s.observationSets.put(set,new ArrayList<>());}
    case "observation.join_set" -> {UUID set=requiredId(in,"setId");
       var group=s.observationSets.get(set);require(group!=null&&!s.verifiedSets.contains(set));

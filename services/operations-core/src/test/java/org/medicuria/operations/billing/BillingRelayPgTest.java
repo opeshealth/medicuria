@@ -67,7 +67,7 @@ final class BillingRelayPgTest {
   assertThrows(org.medicuria.operations.domain.WorkflowViolation.class,()->r.requeue(f.c(f.clerk),UUID.randomUUID()));
   code("invalid_eventPrefixes",()->r.createConsumer(f.c(f.maker),f.m("consumerId","c3","kind","INPROCESS","eventPrefixes",List.of("other."))));
   code("endpoint_and_secret_required",()->r.createConsumer(f.c(f.maker),f.m("consumerId","c4","kind","HTTPS","eventPrefixes",List.of("m19."))));
-  code("invalid_endpointUrl",()->r.createConsumer(f.c(f.maker),f.m("consumerId","c5","kind","HTTPS","endpointUrl","http://example.com/x","secretEnv","SOME_SECRET","eventPrefixes",List.of("m19."))));
+  code("invalid_endpointUrl",()->r.createConsumer(f.c(f.maker),f.m("consumerId","c5","kind","HTTPS","endpointUrl","http://example.com/x","secretEnv","MEDICURIA_M19_RELAY_SECRET_SOME","eventPrefixes",List.of("m19."))));
  }
 
  @Test void deliversEveryMatchingEventOnceAndStampsPublishedOnlyWhenAllConsumersHaveIt(){
@@ -248,7 +248,7 @@ final class BillingRelayPgTest {
   ready();var f=fx();
   List<Map<String,String>> got=new CopyOnWriteArrayList<>();
   AtomicInteger status=new AtomicInteger(200);
-  Map<String,String> env=new HashMap<>(Map.of("M19_TEST_SECRET","s3cret-test-only"));
+  Map<String,String> env=new HashMap<>(Map.of("MEDICURIA_M19_RELAY_SECRET_TEST","s3cret-test-only"));
   try{
    HttpServer srv=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
    srv.createContext("/hook",ex->{
@@ -261,7 +261,7 @@ final class BillingRelayPgTest {
    try{
     var r=new RelayService(f.core,new StaticListableBeanFactory(),new HttpsEventSink(env::get,Duration.ofSeconds(5)),3,60,0,0,50);
     String url="http://127.0.0.1:"+srv.getAddress().getPort()+"/hook";
-    r.createConsumer(f.c(f.maker),f.m("consumerId","hook","kind","HTTPS","endpointUrl",url,"secretEnv","M19_TEST_SECRET","eventPrefixes",List.of("m19.invoice.issued")));
+    r.createConsumer(f.c(f.maker),f.m("consumerId","hook","kind","HTTPS","endpointUrl",url,"secretEnv","MEDICURIA_M19_RELAY_SECRET_TEST","eventPrefixes",List.of("m19.invoice.issued")));
     r.approveConsumer(f.c(f.approver),"hook");
     f.issuedInvoice();
     // 1) server error -> retried, not published
@@ -281,29 +281,40 @@ final class BillingRelayPgTest {
     assertEquals(1,outbox(f,true));
     // 3) a 4xx answer is permanent (dead letter), a missing secret sends nothing at all
     var f2=fx();var r2=new RelayService(f2.core,new StaticListableBeanFactory(),new HttpsEventSink(k->null,Duration.ofSeconds(5)),2,60,0,0,50);
-    r2.createConsumer(f2.c(f2.maker),f2.m("consumerId","hook","kind","HTTPS","endpointUrl",url,"secretEnv","M19_TEST_SECRET","eventPrefixes",List.of("m19.invoice.issued")));
+    r2.createConsumer(f2.c(f2.maker),f2.m("consumerId","hook","kind","HTTPS","endpointUrl",url,"secretEnv","MEDICURIA_M19_RELAY_SECRET_TEST","eventPrefixes",List.of("m19.invoice.issued")));
     r2.approveConsumer(f2.c(f2.approver),"hook");f2.issuedInvoice();
     int before=got.size();
     assertEquals(1,r2.runScope(scope(f2),"w").retried());
     assertEquals("signing_secret_not_configured",host.admin().queryForObject("SELECT last_error FROM medicuria_operations.m19_relay_deliveries WHERE facility_id=?",String.class,f2.fac));
     assertEquals(before,got.size(),"nothing was sent without a signing secret");
     var f3=fx();var r3=new RelayService(f3.core,new StaticListableBeanFactory(),new HttpsEventSink(env::get,Duration.ofSeconds(5)),3,60,0,0,50);
-    r3.createConsumer(f3.c(f3.maker),f3.m("consumerId","hook","kind","HTTPS","endpointUrl",url,"secretEnv","M19_TEST_SECRET","eventPrefixes",List.of("m19.invoice.issued")));
+    r3.createConsumer(f3.c(f3.maker),f3.m("consumerId","hook","kind","HTTPS","endpointUrl",url,"secretEnv","MEDICURIA_M19_RELAY_SECRET_TEST","eventPrefixes",List.of("m19.invoice.issued")));
     r3.approveConsumer(f3.c(f3.approver),"hook");f3.issuedInvoice();status.set(400);
     assertEquals(1,r3.runScope(scope(f3),"w").dead());
     // 4) an unreachable endpoint is a retry, not a lost event
     srv.stop(0);
     var f4=fx();var r4=new RelayService(f4.core,new StaticListableBeanFactory(),new HttpsEventSink(env::get,Duration.ofSeconds(2)),3,60,0,0,50);
-    r4.createConsumer(f4.c(f4.maker),f4.m("consumerId","hook","kind","HTTPS","endpointUrl",url,"secretEnv","M19_TEST_SECRET","eventPrefixes",List.of("m19.invoice.issued")));
+    r4.createConsumer(f4.c(f4.maker),f4.m("consumerId","hook","kind","HTTPS","endpointUrl",url,"secretEnv","MEDICURIA_M19_RELAY_SECRET_TEST","eventPrefixes",List.of("m19.invoice.issued")));
     r4.approveConsumer(f4.c(f4.approver),"hook");f4.issuedInvoice();
     assertEquals(1,r4.runScope(scope(f4),"w").retried());assertEquals(0,outbox(f4,true));
    }finally{srv.stop(0);}
   }catch(java.io.IOException|java.security.GeneralSecurityException e){throw new AssertionError(e);}
  }
 
+ @Test void eventsGoOnlyToListedHostsAndOnlyWithARelaySecret(){
+  assertFalse(HttpsEventSink.reachable(java.net.URI.create("https://192.0.2.7/x"),null),"nobody is listed");
+  assertFalse(HttpsEventSink.reachable(java.net.URI.create("https://192.0.2.8/x"),"192.0.2.7"));
+  assertTrue(HttpsEventSink.reachable(java.net.URI.create("https://192.0.2.7/x")," 192.0.2.7 , accounts.hospital.example"));
+  assertFalse(HttpsEventSink.reachable(java.net.URI.create("https://127.0.0.1/x"),"127.0.0.1"));
+  assertFalse(HttpsEventSink.reachable(java.net.URI.create("https://a:b@192.0.2.7/x"),"192.0.2.7"));
+  assertFalse(HttpsEventSink.reachable(java.net.URI.create("http://192.0.2.7/x"),"192.0.2.7"));
+  ready();var f=fx();
+  code("invalid_secretEnv",()->relay(f,Map.of(),3,60,0,0).createConsumer(f.c(f.maker),f.m("consumerId","x","kind","HTTPS","endpointUrl","https://example.com/hook","secretEnv","OTHER_VALUE","eventPrefixes",List.of("m19."))));
+ }
+
  @Test void insecureOrIncompleteHttpsConsumersAreRefusedByTheDatabase(){
   ready();var f=fx();var r=relay(f,Map.of(),3,60,0,0);
-  code("invalid_endpointUrl",()->r.createConsumer(f.c(f.maker),f.m("consumerId","x","kind","HTTPS","endpointUrl","http://example.com/hook","secretEnv","S","eventPrefixes",List.of("m19."))));
+  code("invalid_endpointUrl",()->r.createConsumer(f.c(f.maker),f.m("consumerId","x","kind","HTTPS","endpointUrl","http://example.com/hook","secretEnv","MEDICURIA_M19_RELAY_SECRET_S","eventPrefixes",List.of("m19."))));
   code("invalid_kind",()->r.createConsumer(f.c(f.maker),f.m("consumerId","x","kind","FTP","eventPrefixes",List.of("m19."))));
   code("endpoint_not_allowed",()->r.createConsumer(f.c(f.maker),f.m("consumerId","x","kind","INPROCESS","endpointUrl","https://example.com","eventPrefixes",List.of("m19."))));
   assertEquals(0,f.count("m19_relay_consumers"));

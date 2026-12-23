@@ -46,7 +46,7 @@ test("the words under the box are in the reader's language",()=>{
 });
 test("no screen uses the browser's own date box",()=>{
  // Laid invisibly over a drawn day button that already writes the day in words.
- const OVERLAY=new Set(["components/dashboards/doctor/DoctorDashboard.tsx","components/ui/DateInput.tsx"]);
+ const OVERLAY=new Set(["components/dashboards/doctor/DoctorDashboard.tsx","components/dashboards/doctor/drawn/GenericDrawn.tsx","components/ui/DateInput.tsx"]);
  const bad=[];
  const walk=dir=>{for(const e of readdirSync(path.join(web,dir),{withFileTypes:true})){
   const p=dir+"/"+e.name;

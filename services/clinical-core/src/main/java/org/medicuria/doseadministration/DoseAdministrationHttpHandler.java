@@ -216,9 +216,9 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
       Map<String,Object> o=new LinkedHashMap<>();o.put("attestationId",r.attestationId().toString());o.put("witnessId",witness.toString());o.put("replay",r.replayed());
       send(x,r.replayed()?200:201,SafetyJson.render(o),rid);}
      case "medication-administrations"->{
-      allow(b,Set.of("commandId","doseId","patientId","orderVersion","safetyRevision","medication","doseValue","unit","route","occurredAt","entryMode"),Set.of("checkId","site","witnessAttestationId","lateReasonCode","downtimeRef","batchNumber","productExpiry","rate","painScore","wastedAmount","comment"));
+      allow(b,Set.of("commandId","doseId","patientId","orderVersion","safetyRevision","medication","doseValue","unit","route","occurredAt","entryMode"),Set.of("checkId","site","witnessAttestationId","lateReasonCode","downtimeRef","batchNumber","productExpiry","rate","painScore","wastedAmount","comment","suppliedBy"));
       var r=svc.administer(a,uuid(b.get("commandId")),new AdministerInput(uuid(b.get("doseId")),uuid(b.get("patientId")),optUuid(b,"checkId"),num(b,"orderVersion"),num(b,"safetyRevision"),coded(b.get("medication")),DoseAdministrationModel.parseDose(req(b,"doseValue")),coded(b.get("unit")),coded(b.get("route")),coded(b.get("site")),optTime(b,"occurredAt"),optUuid(b,"witnessAttestationId"),req(b,"entryMode"),opt(b,"lateReasonCode"),opt(b,"downtimeRef")),
-       new EntryDetails(opt(b,"batchNumber"),opt(b,"productExpiry"),opt(b,"rate"),optInt(b,"painScore"),opt(b,"wastedAmount"),opt(b,"comment")),now);
+       new EntryDetails(opt(b,"batchNumber"),opt(b,"productExpiry"),opt(b,"rate"),optInt(b,"painScore"),opt(b,"wastedAmount"),opt(b,"comment"),opt(b,"suppliedBy")),now);
       changed(a,uuid(b.get("commandId")),uuid(b.get("patientId")),now);
       send(x,r.replayed()?200:201,SafetyJson.render(result(r)),rid);}
      case "medication-dose-outcomes"->{

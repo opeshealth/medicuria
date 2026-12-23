@@ -33,7 +33,7 @@ const m37TypePreferences=/^connectors\/M37\/notification-preferences$/;
 // M37 redrive of a dead-lettered notification (POST) and hospital delivery settings (GET/PUT, optimistic revision). Scheduling is allowed (POST only); the provider callback is NOT proxied.
 const m37Redrive=new RegExp("^connectors/M37/"+uuid+"/redrive$");
 // settings/critical-acknowledgement-note (V1278): when a critical message needs a note to be acknowledged; m37:deliver reads, m37:approve changes.
-const m37Settings=/^connectors\/M37\/(?:settings|settings\/critical-acknowledgement-note|settings\/urgent-alert-receivers|allocation|limits)$/;
+const m37Settings=/^connectors\/M37\/(?:settings|settings\/critical-acknowledgement-note|settings\/urgent-alert-receivers|settings\/alert-cover|allocation|limits)$/;
 // M37 schedule a QUEUED notification (POST {at}); the server validates the window (not past, at most 30 days) and state.
 const m37Schedule=new RegExp("^connectors/M37/"+uuid+"/schedule$");
 const mortuaryList=/^M27\/cases$/;
@@ -462,13 +462,16 @@ extraGet.push(new RegExp("^M27/cases/"+uuid+"/evidence-options$"),new RegExp("^M
 // M14 surgery (built at the product owner's direction; Issue #71 review pending): the documented M14Api routes only. Consent proofs and config issuance are not writable here beyond the maker-checker endpoints.
 const m14Case="^M14/cases/"+uuid;
 const m14Reads=new RegExp("^M14/(?:config|config/status|cases|handovers/incoming|handovers/receivers)$|"+m14Case+"$");
-const m14Writes=new RegExp("^M14/(?:config|config/decision|cases)$|"+m14Case+"/(?:schedule|cancel|checklist|exceptions|exception-approvals|readiness|start|anaesthesia|intraop|outcome|recovery|handover(?:/acknowledge)?)$");
+const m14Writes=new RegExp("^M14/(?:config|config/decision|cases)$|"+m14Case+"/(?:schedule|cancel|checklist|exceptions|exception-approvals|readiness|start|anaesthesia|intraop|outcome|closure|recovery|handover(?:/acknowledge)?)$");
 extraGet.push(m14Reads);
 extraPost.push(m14Writes,new RegExp(m14Case.replace(/^\^?/,"^")+"/operative-summary(?:/signatures)?$"));
 extraGet.push(new RegExp(m14Case.replace(/^\^?/,"^")+"/operative-summary$"));
 extraLimited.push(/^M14\/cases$/);
 // Patients sent to theatre by the ward or the emergency department (M14WardLinkApi, contract medicuria-m14-ward-links-v1): the waiting
-// requests, and closing one. Sending a request and the ward's preparation are not called through this proxy, so they are not open here.
+// requests, and closing one; for the ward, the theatre cases of one patient (medicines given, orders) and its "Before theatre" form.
+// Sending a request is done by the services themselves, so it is not open here.
+extraGet.push(new RegExp("^M14/patients/"+uuid+"/cases$"));
+extraPost.push(new RegExp(m14Case.replace(/^\^?/,"^")+"/ward-preparation$"));
 extraGet.push(/^M14\/theatre-requests$/);
 extraPost.push(new RegExp("^M14/theatre-requests/"+uuid+"/close$"));
 // M14 theatre sterilisation (contracts/openapi/medicuria-m14-cssd-v1.json): sets, cycles, sterilisers, biological tests, the sets of a case, and the M14 facility settings.
@@ -634,8 +637,9 @@ function allow(path:string,method:"GET"|"POST"|"PUT"){
 const MAX_PATH_SEGMENTS=9;
 // Stock and buying lists that answer page by page (ListPage in operations-core): a hospital has about 850 items and one call gives at most 200.
 const pagedLists=/^(?:M22\/stores\/(?:office\/(?:items-overview|stores-bins|ledger|batch-reconciliation|transfers|held-batches|counts|controlled|audit|par-levels|disposals)|reports\/(?:reorder|expiry)|adjustments|issued-lines)|M21\/procurement\/office\/(?:requisitions|orders|suppliers|invoices|receipts))$/;
-// Read page after page, 200 at a time, but not searched by this rule: the department lists (StockRequestApi, MedicineRequestApi) and the movements of a stock card.
-const offsetLists=(path:string)=>/^M22\/stores\/(?:request-catalogue|requests|short-deliveries|medicine-requests)$/.test(path)||m22StockCard.test(path);
+// Read page after page, 200 at a time, but not searched by this rule: the department lists (StockRequestApi, MedicineRequestApi), what to buy
+// (StockOfficeReadsApi reorder-suggestions) and the movements of a stock card.
+const offsetLists=(path:string)=>/^M22\/stores\/(?:request-catalogue|requests|short-deliveries|medicine-requests|office\/reorder-suggestions)$/.test(path)||m22StockCard.test(path);
 // Other reads whose service gives up to 200 rows and whose screens ask for 200 (mortuary registers, returns to review, trip timeline, vehicle use).
 const wideLists=new RegExp("^(?:M27/registers|M22/stores/reports/returns-review|M25/transport/(?:trips/"+uuid+"/timeline|reports/utilization))$");
 function send(error:string,status:number){return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});}

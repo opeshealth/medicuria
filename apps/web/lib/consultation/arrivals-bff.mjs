@@ -7,6 +7,7 @@
  */
 import {admission,configuredCellOrigin,ok,reject,safeFetch,validUuid} from "../clinical-cell.mjs";
 import {csrfMatches} from "../clinical-csrf.mjs";
+import {boundedText} from "../bounded-text.mjs";
 import {webOrigin} from "../consultation-bff.mjs";
 
 const BASE="/api/v1/triage/consultation-arrivals";
@@ -39,7 +40,7 @@ export function staffUpstream(method,segments,query){
   if(b===undefined)return BASE+"/questions";
   return method==="POST"&&lower(b)?BASE+"/questions/"+b:null;
  }
- return method==="POST"&&lower(a)&&(b==="identify"||b==="cancel")?BASE+"/"+a+"/"+b:null;
+ return method==="POST"&&lower(a)&&["identify","cancel","send-again"].includes(b)?BASE+"/"+a+"/"+b:null;
 }
 
 const DESK_FIELDS=new Set(["commandId","action","expectedRevision","reasonCode"]);
@@ -70,8 +71,8 @@ export function selfBody(value){
 }
 
 async function jsonBody(request,max){
- const text=await request.text();
- if(text.length>max)return null;
+ const text=await boundedText(request,max);
+ if(text===null)return null;
  try{const v=JSON.parse(text);return v&&typeof v==="object"&&!Array.isArray(v)?v:null;}catch{return null;}
 }
 function writeChecks(request,env){
@@ -104,7 +105,7 @@ export async function arrivals(request,segments,options={}){
  }
  const scope=await admission(request,{...options,capability:"facility:view"});
  if(scope.error)return scope.error;
- const result=await safeFetch(scope.origin,path,scope.staff.bearer,scope.fetcher,{method,body,maxBytes:400000,acceptStatuses:[200,201],passthroughStatuses:[400,409,422],refusalCodes:REFUSALS});
+ const result=await safeFetch(scope.origin,path,scope.staff.bearer,scope.fetcher,{method,body,maxBytes:3000000,acceptStatuses:[200,201],passthroughStatuses:[400,409,422],refusalCodes:REFUSALS});
  return answer(result,method);
 }
 

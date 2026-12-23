@@ -544,6 +544,15 @@
           "type": "string",
           "format": "uuid"
          },
+         "category": {
+          "type": "string",
+          "enum": [
+           "INPATIENT",
+           "OUTPATIENT",
+           "DISCHARGE"
+          ],
+          "description": "For the ward or to take home. Absent: read from the stay."
+         },
          "formularyEntryId": {
           "type": "string",
           "format": "uuid"
@@ -988,6 +997,95 @@
     }
    }
   },
+  "/api/v1/medication/orders/{orderId}/as-needed-dose": {
+   "post": {
+    "operationId": "post_orders_orderId_as_needed_dose",
+    "x-capability": "medication:administer",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "description": "One dose of a signed as-needed order, due now, for the nurse who then checks and records it. A dose of this order that is still open is given back instead of a second one.",
+    "parameters": [
+     {
+      "name": "orderId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "404": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "409": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "412": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "422": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "201": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Replay of the original result",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/medication/orders/{orderId}/doses": {
    "post": {
     "operationId": "post_orders_orderId_doses",
@@ -1063,8 +1161,7 @@
         "additionalProperties": false,
         "required": [
          "commandId",
-         "ifVersion",
-         "scheduledTimes"
+         "ifVersion"
         ],
         "properties": {
          "commandId": {
@@ -1076,6 +1173,7 @@
           "minimum": 1
          },
          "scheduledTimes": {
+          "description": "Absent: the hospital's round times are used (422 no_round_times when the frequency cannot be turned into times). A time that has its dose already is left as it is.",
           "type": "array",
           "minItems": 1,
           "maxItems": 100,
@@ -1700,7 +1798,12 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object"
+         "type": "object",
+         "properties": {
+          "patientState": {
+           "$ref": "#/components/schemas/PatientState"
+          }
+         }
         }
        }
       }
@@ -1717,7 +1820,7 @@
       }
      }
     ],
-    "description": "The prescription as the pharmacy sees it (dose, route, frequency, duration, indication, weight). Read-only."
+    "description": "The prescription as the pharmacy sees it (dose, route, frequency, duration, indication, weight, and the patient's age, sex and pregnancy as recorded). Read-only."
    }
   },
   "/api/v1/medication/release-tickets/{ticketId}/consume": {
@@ -1992,8 +2095,10 @@
           "type": "string",
           "enum": [
            "HANDOVER_DID_NOT_OCCUR",
-           "HANDOVER_OCCURRED"
-          ]
+           "HANDOVER_OCCURRED",
+           "GIVEN_IN_ERROR"
+          ],
+          "description": "HANDOVER_DID_NOT_OCCUR and GIVEN_IN_ERROR are also accepted without an earlier stop: the medicine was never collected, or it reached the wrong person. The quantity can then be released again."
          },
          "resolvedBy": {
           "type": "string",
@@ -2705,6 +2810,156 @@
     "description": "Authorised orders in the caller care scope authorised or last reassessed more than reviewAfterHours ago (setting medication_review_settings, default 72 h, V961). Items as the orders worklist plus startedAt and reviewDueAt. Empty when the hospital switched the list off."
    }
   },
+  "/api/v1/medication/round-times": {
+   "get": {
+    "operationId": "get_round_times",
+    "x-capability": "medication:read",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "description": "The hospital's medicine round times in force (version 0 = default): onceDaily, twiceDaily, threeTimesDaily, fourTimesDaily, bedtime, daysAhead. clinical:workflow_rules reads it too.",
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "post_round_times",
+    "x-capability": "clinical:workflow_rules",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "description": "New version of the round times (append-only, audited, outbox event medication.round_times.changed). It applies to orders signed from now on; doses that exist keep their time.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "onceDaily",
+         "twiceDaily",
+         "threeTimesDaily",
+         "fourTimesDaily",
+         "bedtime",
+         "daysAhead",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "onceDaily": {
+          "type": "string",
+          "description": "Clock times HH:MM in order, separated by commas."
+         },
+         "twiceDaily": {
+          "type": "string",
+          "description": "Clock times HH:MM in order, separated by commas."
+         },
+         "threeTimesDaily": {
+          "type": "string",
+          "description": "Clock times HH:MM in order, separated by commas."
+         },
+         "fourTimesDaily": {
+          "type": "string",
+          "description": "Clock times HH:MM in order, separated by commas."
+         },
+         "bedtime": {
+          "type": "string",
+          "description": "Clock times HH:MM in order, separated by commas."
+         },
+         "daysAhead": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30,
+          "description": "Days of doses made at once for an order without a duration."
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "409": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "412": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "422": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "200": {
+      "description": "Replay",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "201": {
+      "description": "Changed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/medication/review-settings": {
    "get": {
     "operationId": "get_review_settings",
@@ -2914,6 +3169,13 @@
            "items": {
             "$ref": "#/components/schemas/Coding"
            }
+          },
+          "weightUnits": {
+           "type": "array",
+           "description": "The units in which the approved rule package accepts a body weight. Empty: an order cannot carry a weight.",
+           "items": {
+            "$ref": "#/components/schemas/Coding"
+           }
           }
          }
         }
@@ -3025,6 +3287,9 @@
           "statusMustBeRecorded": {
            "type": "boolean",
            "description": "True when no allergy status is recorded, the active rule package requires one and the hospital rule prescription.unknown_inputs_doctor_may_proceed is off: authorize answers safety_inputs_incomplete until it is recorded, whatever digest is sent."
+          },
+          "patientState": {
+           "$ref": "#/components/schemas/PatientState"
           }
          }
         }
@@ -3167,6 +3432,62 @@
      },
      "coded": {
       "type": "boolean"
+     }
+    }
+   },
+   "PatientState": {
+    "type": "object",
+    "description": "Age, sex and pregnancy as recorded at this hospital, for the dose rules and for the person who prescribes or dispenses. null means not recorded, never no.",
+    "required": [
+     "ageDays",
+     "ageYears",
+     "sex",
+     "pregnant",
+     "dueDate",
+     "daysSinceDelivery"
+    ],
+    "properties": {
+     "ageDays": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0
+     },
+     "ageYears": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0
+     },
+     "sex": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "pregnant": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "true from the maternity register while no birth is recorded, until 42 completed weeks; false for a male patient; null when not known."
+     },
+     "dueDate": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "daysSinceDelivery": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "description": "Days since the last birth recorded in the maternity register."
      }
     }
    }

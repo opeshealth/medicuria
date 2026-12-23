@@ -15,6 +15,8 @@ test("each answer at the desk becomes one governed call",()=>{
  assert.deepEqual(consentRequest("notpossible",P,{emergency:true}),{route:"consent-followups",body:{subjectRef:P,reason:"EMERGENCY",source:"RECEPTION"}});
  assert.equal(consentRequest("notpossible",P).body.reason,"PATIENT_UNABLE");
  assert.equal(consentRequest("",P),null);
+ assert.equal(consentRequest("relative",P,{relativeName:" Parent Synthetic "}).body.giverName,"Parent Synthetic");
+ assert.ok(!("giverName" in consentRequest("given",P,{relativeName:"Parent Synthetic"}).body),"a patient's own consent names no relative");
 });
 test("a closed record says why, in English and French, and offers the button only to those who may",()=>{
  const n=consentNotice(answer("NOT_RECORDED",{mayRecord:true}),P,"en");

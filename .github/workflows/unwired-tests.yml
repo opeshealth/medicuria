@@ -31,6 +31,8 @@ jobs:
         run: python3 tests/synthetic_issuer_concurrency_test.py
       - name: Synthetic pilot-role separation of duties
         run: node --test tests/pilot_roles_catalog.test.mjs
+      - name: Withdrawn permissions stay withdrawn
+        run: sh deploy/synthetic/tests/retire_grants_test.sh
       - name: Every top-level test is wired or listed
         run: python3 tests/test_every_test_wired.py
       - name: Recovery DDL checks
@@ -39,8 +41,8 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Node contract tests
         run: |
-          node --test             tests/idle_lock_keeps_work.test.mjs tests/pharmacy_selling_unit.test.mjs tests/pharmacy_medicines_list_access.test.mjs tests/pharmacy_technician_dispensing.test.mjs tests/pharmacy_release_acknowledgements.test.mjs tests/adt_commands_bff.test.mjs \
-            tests/app_shell_web.test.mjs tests/steady_reads.test.mjs tests/first_day_setup.test.mjs tests/rule_package_approval_setting.test.mjs \
+          node --test             tests/idle_lock_keeps_work.test.mjs tests/session_state.test.mjs tests/pharmacy_selling_unit.test.mjs tests/pharmacy_medicines_list_access.test.mjs tests/pharmacy_technician_dispensing.test.mjs tests/pharmacy_release_acknowledgements.test.mjs tests/adt_commands_bff.test.mjs \
+            tests/app_shell_web.test.mjs tests/pharmacy_witness_pin.test.mjs tests/pharmacy_dose_line.test.mjs tests/prescribe_again.test.mjs tests/triage_limit_reminder.test.mjs tests/steady_reads.test.mjs tests/first_day_setup.test.mjs tests/rule_package_approval_setting.test.mjs \
             tests/clinical_bff_csrf.test.mjs tests/unread_results_and_open_orders.test.mjs \
             tests/clinical_admission_same_origin.test.mjs \
             tests/dark_theme_preview_gate.test.mjs \
@@ -59,6 +61,8 @@ jobs:
             tests/m15_blood_web.test.mjs \
             tests/m18_portal_page_docs.test.mjs \
             tests/m19_billing_frontend.test.mjs \
+            tests/stores_request_in_inventory.test.mjs \
+            tests/service_charges_to_cashier.test.mjs \
             tests/m23_no_duplicate_transitions.test.mjs \
             tests/m29_hierarchy_screens.test.mjs \
             tests/m31_template_designer.test.mjs \
@@ -73,6 +77,8 @@ jobs:
             tests/ops_lang_parity.test.mjs \
             tests/print_french_completeness.test.mjs \
             tests/facility_settings_web.test.mjs \
+            tests/consultation_alerts_and_stays.test.mjs \
+            tests/consultation_paper_and_record.test.mjs tests/consultation_take_over_and_return.test.mjs tests/referral_receiving_hospitals.test.mjs tests/alert_cover_by_job_and_rota.test.mjs tests/report_notifiable_disease.test.mjs tests/record_reports_round9.test.mjs \
             tests/consultation_admin_web.test.mjs \
             tests/ops_proxy_route_execution.test.mjs \
             tests/demo_login.test.mjs \
@@ -96,6 +102,8 @@ jobs:
             tests/shell_person.test.mjs \
             tests/training_blockers_reads.test.mjs \
             tests/director_home_opens.test.mjs \
+            tests/staff_shell_titles_and_words.test.mjs \
+            tests/pages_open_without_jumps.test.mjs \
             tests/medicine_routes.test.mjs \
             tests/doctor_home_queue_first.test.mjs \
             tests/page_print_not_blank.test.mjs \
@@ -109,6 +117,7 @@ jobs:
             tests/desk_staff_and_access_repairs.test.mjs \
             tests/a11y_queue_search_drawer_semantics.test.mjs \
             tests/backup_scripts.test.mjs \
+            tests/renew_certificates.test.mjs \
             tests/batch3_css_token_rules.test.mjs \
             tests/brand_marks.test.mjs \
             tests/button_consistency.test.mjs \
@@ -202,7 +211,7 @@ jobs:
             tests/statistics_patient_records.test.mjs \
             tests/statistics_report_forms.test.mjs \
             tests/statistics_screens.test.mjs \
-            tests/synthetic_edge_routes.test.mjs \
+            tests/synthetic_edge_routes.test.mjs tests/privacy_notice.test.mjs \
             tests/synthetic_personas_single_source.test.mjs \
             tests/synthetic_portal_activation.test.mjs \
             tests/synthetic_wipe_guard.test.mjs \
@@ -210,12 +219,14 @@ jobs:
             tests/triage_dashboard.test.mjs \
             tests/triage_stations.test.mjs \
             tests/waiting_for_triage.test.mjs \
+            tests/registration_triage_workflow.test.mjs \
             tests/ui_audit_v2_css_guards.test.mjs
       - name: Node contract tests wired 2026-12-19 (drawn pages, source and static checks, each run locally first)
         run: |
           node --test \
             tests/b4_drawn_words.test.mjs \
             tests/blood_drawn_create_forms.test.mjs \
+            tests/tests_stage_repairs.test.mjs \
             tests/cx_pages.test.mjs \
             tests/cashier_patient_search.test.mjs \
             tests/consultation_fee_setup.test.mjs \
@@ -228,6 +239,7 @@ jobs:
             tests/hr_waiting_batches.test.mjs \
             tests/admin_rooms_search_and_setting_rights.test.mjs \
             tests/hr_staff_file_360.test.mjs \
+            tests/drawn_figures_from_services.test.mjs \
             tests/hr_hire_dates_and_jobs.test.mjs \
             apps/web/lib/registry/own-patients.test.mts \
             apps/web/lib/programmes/drawn/rights.test.mts \
@@ -248,10 +260,11 @@ jobs:
             tests/pharmacy_patient_name_before_giving.test.mjs \
             tests/pharmacy_receive_delivery.test.mjs \
             tests/pharmacy_expired_and_controlled.test.mjs \
+            tests/wf10_handoffs.test.mjs \
             tests/programmes_doctor_access.test.mjs \
             tests/public_hospital_identity.test.mjs \
-            tests/note_signed_alone.test.mjs tests/doctor_finishes_alone.test.mjs tests/session_memory.test.mjs \
-            tests/print_lists_administration.test.mjs tests/print_lists_billing.test.mjs tests/print_lists_imaging.test.mjs tests/print_lists_laboratory.test.mjs tests/print_lists_people.test.mjs tests/print_lists_pharmacy.test.mjs tests/print_lists_stores.test.mjs tests/print_lists_wards.test.mjs
+            tests/drawn_home_areas.test.mjs tests/drawn_pages_figures.test.mjs tests/note_signed_alone.test.mjs tests/safety_checks_are_settings.test.mjs tests/maternity_babies_pressure_theatre.test.mjs tests/doctor_finishes_alone.test.mjs tests/session_memory.test.mjs \
+            tests/print_lists_administration.test.mjs tests/print_lists_billing.test.mjs tests/print_lists_imaging.test.mjs tests/print_lists_laboratory.test.mjs tests/print_lists_people.test.mjs tests/print_lists_pharmacy.test.mjs tests/print_lists_stores.test.mjs tests/print_lists_wards.test.mjs tests/hospital_stay_repairs.test.mjs tests/discharge_waits_for_cashier.test.mjs
       - name: Facility settings register and hardcoded values guard
         run: |
           python3 tools/check_hardcoded_settings.py

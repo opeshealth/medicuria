@@ -84,5 +84,5 @@ test("the urgent prompt sounds once and a measurement not taken carries its reas
  assert.match(src,/function AlertTone\(\)\{\s*useEffect\(\(\)=>\{[\s\S]*?\},\[\]\);/,"once per mount, and the section is keyed on the case");
  assert.match(src,/action:"MEASUREMENT_DECLINED",extra:\{text:d\.code,rationale:/);
  const proxy=readFileSync("apps/web/lib/triage-connected.mjs","utf8");
- assert.match(proxy,/MEASUREMENT_DECLINED:\{cap:"triage:assess",screens:\["M03-S03"\],shape:"text",rationale:true\}/,"the reason reaches the service");
+ assert.match(proxy,/MEASUREMENT_DECLINED:\{cap:"triage:assess",screens:\["M03-S03"[^\]]*\],shape:"text",rationale:true\}/,"the reason reaches the service");
 });

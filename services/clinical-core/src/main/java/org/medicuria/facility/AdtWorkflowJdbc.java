@@ -4,8 +4,11 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
+import org.medicuria.facility.api.StayEnding;
+import org.medicuria.facility.api.StayReads;
 import org.medicuria.longitudinal.ClinicalCaseCore.Stage;
 import org.medicuria.registration.PatientIdentityJdbc;
+import org.medicuria.registration.api.DeathMarks;
 import org.medicuria.security.TrustedAccessContext;
 import org.medicuria.workflowrules.WorkflowRule;
 import org.medicuria.workflowrules.WorkflowRules;
@@ -20,7 +23,7 @@ import org.medicuria.workflowrules.WorkflowRules;
  * outcome), and a confirmed outcome ends the active bed stay in the same transaction. Scope comes only from the bound connection / verified identity.
  */
 public final class AdtWorkflowJdbc {
- public static final Set<String> OUTCOMES=Set.of("DISCHARGED","LEFT_AGAINST_ADVICE","DECEASED","ADMISSION_CANCELLED");
+ public static final Set<String> OUTCOMES=Set.of("DISCHARGED","LEFT_AGAINST_ADVICE","DECEASED","ADMISSION_CANCELLED","ABSCONDED","TRANSFERRED_OUT");
  private static final Set<String> PRIVILEGES=Set.of("ADMIT","TRANSFER","DISCHARGE");
  private static final Set<String> DECISIONS=Set.of("GRANTED","REFUSED","WITHDRAWN");
  private static final Set<String> BASES=Set.of("PATIENT","LEGAL_REPRESENTATIVE");
@@ -33,6 +36,14 @@ public final class AdtWorkflowJdbc {
   this.connections=Objects.requireNonNull(connections);this.gateway=Objects.requireNonNull(gateway);this.patients=Objects.requireNonNull(patients,"patient gate required");this.beds=new BedOccupancyJdbc(connections);
  }
 
+ private DischargePaymentClearance billing=DischargePaymentClearance.UNCONFIGURED;
+ /** Who answers for billing at the last step of a discharge (V1231). Without it billing counts as not answering. */
+ AdtWorkflowJdbc dischargePayment(DischargePaymentClearance clearance){this.billing=Objects.requireNonNull(clearance);return this;}
+
+ private StayEnding stay=StayEnding.NONE;
+ /** What ends with the stay, in the same transaction: the medicine orders and the visit. */
+ AdtWorkflowJdbc stay(StayEnding ending){this.stay=Objects.requireNonNull(ending);return this;}
+
  private interface Work<T> { T run(Connection c) throws SQLException; }
  private <T> T tx(Work<T> work){
   try(Connection c=connections.open()){
@@ -40,6 +51,7 @@ public final class AdtWorkflowJdbc {
    try{T out=work.run(c);c.commit();return out;}
    catch(BedOccupancyJdbc.Refused r){try{c.rollback();}catch(SQLException ignored){}throw r;}
    catch(SQLException e){try{c.rollback();}catch(SQLException ignored){}throw new BedOccupancyJdbc.Refused(map(e));}
+   catch(RuntimeException e){try{c.rollback();}catch(SQLException ignored){}throw e;}
   }catch(SQLException e){throw new BedOccupancyJdbc.Refused("unavailable");}
  }
  private static String map(SQLException e){
@@ -102,6 +114,7 @@ public final class AdtWorkflowJdbc {
    }
    exec(c,"INSERT INTO ward_staff_grants (tenant_id,facility_id,grant_id,ward_id,staff_id,privilege,granted_by,granted_at,valid_until) VALUES (?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),id,ward,staff,privilege,a.actorId(),now,validUntil);
+   FacilityAudit.done(c,a,null,"M04","ward.privilege_granted",id);
    return id;
   });
  }
@@ -114,6 +127,7 @@ public final class AdtWorkflowJdbc {
      try(ResultSet r=s.executeQuery()){throw new BedOccupancyJdbc.Refused(r.next()?"already_revoked":"not_found");}
     }
    }
+   FacilityAudit.done(c,a,null,"M04","ward.privilege_revoked",grant);
    return null;
   });
  }
@@ -149,6 +163,7 @@ public final class AdtWorkflowJdbc {
    facts(a,encounter,patient);
    exec(c,"INSERT INTO admission_consents (tenant_id,facility_id,consent_id,command_id,encounter_id,patient_id,decision,basis,evidence_ref,recorded_by,recorded_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),UUID.randomUUID(),command,encounter,patient,decision,basis,evidenceRef.strip(),a.actorId(),now);
+   FacilityAudit.done(c,a,patient,"M04","admission.consent_recorded",command);
    return false;
   });
  }
@@ -206,6 +221,7 @@ public final class AdtWorkflowJdbc {
    exec(c,"INSERT INTO admission_request_details (tenant_id,facility_id,encounter_id,revision,command_id,patient_id,ward_asked_id,reason,content_digest,recorded_by,recorded_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),encounter,(int)revision,command,patient,wardAsked,why,digest,a.actorId(),now);
    outbox(c,a,"admission_request",encounter,revision,"admission.request_recorded",command);
+   FacilityAudit.done(c,a,patient,"M04","admission.request_recorded",command);
    return new RequestRecorded(revision,false);
   });
  }
@@ -260,11 +276,12 @@ public final class AdtWorkflowJdbc {
    }
    patientUsable(c,a,patient);
    var f=facts(a,encounter,patient);
-   if(f.stage()!=Stage.ACTIVE&&f.stage()!=Stage.DISCHARGE_PLANNED)throw new BedOccupancyJdbc.Refused("encounter_closed");
+   if(f.stage()!=Stage.ACTIVE&&f.stage()!=Stage.DISCHARGE_PLANNED&&!(f.stage()==Stage.DISCHARGED&&bedHeld(c,a,encounter)))throw new BedOccupancyJdbc.Refused("encounter_closed");
    UUID id=UUID.randomUUID();
    exec(c,"INSERT INTO ward_doctor_rounds (tenant_id,facility_id,round_id,command_id,encounter_id,patient_id,note_id,recorded_by,recorded_at) VALUES (?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,encounter,patient,note,a.actorId(),now);
    outbox(c,a,"ward_doctor_round",id,1,"ward.doctor_round_recorded",command);
+   FacilityAudit.done(c,a,patient,"M04","ward.doctor_round_recorded",command);
    return new RoundRecorded(id,false);
   });
  }
@@ -294,12 +311,47 @@ public final class AdtWorkflowJdbc {
 
  // ---------------------------------------------------------------- encounter outcomes (maker-checker)
  private static String releaseReasonFor(String outcome){
-  return switch(outcome){case "DECEASED"->"DECEASED";case "ADMISSION_CANCELLED"->"ASSIGNED_IN_ERROR";default->"DISCHARGED";};
+  return switch(outcome){case "DECEASED"->"DECEASED";case "ADMISSION_CANCELLED"->"ASSIGNED_IN_ERROR";case "ABSCONDED","TRANSFERRED_OUT"->outcome;default->"DISCHARGED";};
  }
- /** Proposes an outcome. Binds to the case aggregate: DISCHARGED needs the aggregate to be DISCHARGED with the discharge authorised; the others need an open encounter. */
- public Outcome proposeOutcome(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,String outcome,String reason,Instant now){
+ private static boolean bedHeld(Connection c,TrustedAccessContext a,UUID encounter)throws SQLException{return StayReads.now(c,a.tenantId(),a.facilityId(),encounter).inBed();}
+ private static boolean deathRecorded(Connection c,TrustedAccessContext a,UUID encounter)throws SQLException{
+  try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM death_confirmations WHERE tenant_id=? AND facility_id=? AND encounter_id=? LIMIT 1")){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,encounter);
+   try(ResultSet r=s.executeQuery()){return r.next();}
+  }
+ }
+ /** What happened later replaces a proposal that waits: a death replaces every other one, anything else only a discharge. */
+ private void withdrawWaiting(Connection c,TrustedAccessContext a,UUID encounter,UUID patient,boolean death,Instant now)throws SQLException{
+  UUID waiting=null;
+  try(PreparedStatement s=c.prepareStatement("SELECT outcome_id FROM encounter_outcomes WHERE encounter_id=? AND status='PROPOSED' AND "+(death?"outcome<>'DECEASED'":"outcome='DISCHARGED'")+" FOR UPDATE")){
+   s.setQueryTimeout(5);s.setObject(1,encounter);
+   try(ResultSet r=s.executeQuery()){if(r.next())waiting=r.getObject(1,UUID.class);}
+  }
+  if(waiting==null)return;
+  if(exec(c,"UPDATE encounter_outcomes SET status='WITHDRAWN',withdrawn_by=?,withdrawn_at=? WHERE outcome_id=? AND status='PROPOSED'",a.actorId(),now,waiting)!=1)throw new BedOccupancyJdbc.Refused("outcome_final");
+  outbox(c,a,waiting,2,"outcome.withdrawn",UUID.randomUUID());
+  FacilityAudit.done(c,a,patient,"M04","outcome.withdrawn",waiting);
+ }
+ /** Details an outcome needs: who left without telling anyone (last seen, who was told), or the receiving hospital or referral number. */
+ public record OutcomeDetails(Instant lastSeenAt,String told,String destination){
+  public static final OutcomeDetails NONE=new OutcomeDetails(null,null,null);
+  boolean fits(String outcome,Instant now){
+   return switch(outcome){
+    case "ABSCONDED"->lastSeenAt!=null&&!lastSeenAt.isAfter(now)&&line(told)&&destination==null;
+    case "TRANSFERRED_OUT"->line(destination)&&lastSeenAt==null&&told==null;
+    default->lastSeenAt==null&&told==null&&destination==null;
+   };
+  }
+  private static boolean line(String v){return v!=null&&v.strip().length()>=2&&v.strip().length()<=200&&v.chars().noneMatch(ch->ch<32);}
+ }
+ public Outcome proposeOutcome(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,String outcome,String reason,Instant now){return proposeOutcome(a,command,encounter,patient,outcome,reason,OutcomeDetails.NONE,now);}
+ /**
+  * Proposes an outcome. Binds to the case aggregate: DISCHARGED needs the aggregate to be DISCHARGED with the discharge authorised; the others need an open
+  * encounter, or a patient who is still in the bed after the discharge was signed. A recorded death can always be closed with DECEASED.
+  */
+ public Outcome proposeOutcome(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,String outcome,String reason,OutcomeDetails details,Instant now){
   need(a,"adt:outcome:propose");
-  if(command==null||encounter==null||patient==null||outcome==null||!OUTCOMES.contains(outcome)||reason==null||reason.strip().length()<3||reason.length()>500)throw new BedOccupancyJdbc.Refused("invalid_input");
+  if(command==null||encounter==null||patient==null||outcome==null||!OUTCOMES.contains(outcome)||reason==null||reason.strip().length()<3||reason.length()>500||details==null||!details.fits(outcome,now))throw new BedOccupancyJdbc.Refused("invalid_input");
   return tx(c->{
    try(PreparedStatement s=c.prepareStatement("SELECT outcome_id,encounter_id,outcome,status FROM encounter_outcomes WHERE propose_command_id=?")){
     s.setQueryTimeout(5);s.setObject(1,command);
@@ -311,19 +363,28 @@ public final class AdtWorkflowJdbc {
    var f=facts(a,encounter,patient);
    if(outcome.equals("DISCHARGED")){
     if(f.stage()!=Stage.DISCHARGED||!f.dischargeAuthorized())throw new BedOccupancyJdbc.Refused("discharge_not_authorized");
-   }else if(f.stage()==Stage.DISCHARGED)throw new BedOccupancyJdbc.Refused("encounter_closed");
+   }else{
+    boolean death=outcome.equals("DECEASED");
+    if(f.stage()==Stage.DISCHARGED&&!(!outcome.equals("ADMISSION_CANCELLED")&&bedHeld(c,a,encounter)||death&&deathRecorded(c,a,encounter)))throw new BedOccupancyJdbc.Refused("encounter_closed");
+    if(death||f.stage()==Stage.DISCHARGED)withdrawWaiting(c,a,encounter,patient,death,now);
+   }
    UUID id=UUID.randomUUID();
-   exec(c,"INSERT INTO encounter_outcomes (tenant_id,facility_id,outcome_id,encounter_id,patient_id,outcome,reason,status,propose_command_id,proposed_by,proposed_at) VALUES (?,?,?,?,?,?,?,'PROPOSED',?,?,?)",
-    a.tenantId(),a.facilityId(),id,encounter,patient,outcome,reason.strip(),command,a.actorId(),now);
+   exec(c,"INSERT INTO encounter_outcomes (tenant_id,facility_id,outcome_id,encounter_id,patient_id,outcome,reason,status,propose_command_id,proposed_by,proposed_at,last_seen_at,told,destination) VALUES (?,?,?,?,?,?,?,'PROPOSED',?,?,?,?::timestamptz,?,?)",
+    a.tenantId(),a.facilityId(),id,encounter,patient,outcome,reason.strip(),command,a.actorId(),now,details.lastSeenAt()==null?null:details.lastSeenAt().toString(),strip(details.told()),strip(details.destination()));
    outbox(c,a,id,1,"outcome.proposed",command);
+   FacilityAudit.done(c,a,patient,"M04","outcome.proposed",command);
    return new Outcome(id,encounter,outcome,"PROPOSED",false);
   });
  }
  /** A different actor confirms; the active bed stay (if any) ends in the same transaction. Replaying the same confirm command returns the same outcome. */
- public Outcome confirmOutcome(TrustedAccessContext a,UUID command,UUID outcomeId,Instant now){
+ public Outcome confirmOutcome(TrustedAccessContext a,UUID command,UUID outcomeId,Instant now){return confirmOutcome(a,command,outcomeId,null,now);}
+ /** As above. When it would free the bed of a patient who leaves alive, it waits for the cashier unless {@code without} gives a ground that is allowed; the outcome then stays PROPOSED. */
+ Outcome confirmOutcome(TrustedAccessContext a,UUID command,UUID outcomeId,DischargePaymentCheck.Without without,Instant now){
   need(a,"adt:outcome:confirm");
   if(command==null||outcomeId==null)throw new BedOccupancyJdbc.Refused("invalid_input");
-  return tx(c->{
+  DischargePaymentCheck.Decision payment=payment(a,outcomeId,without);
+  UUID[] ended={null};
+  Outcome done=tx(c->{
    UUID encounter;String outcome;String status;UUID proposer;UUID confirmCommand;
    // Plain read first: the update policy only exposes PROPOSED rows to a locking read, so a replay of an already confirmed command must not lock.
    for(boolean lock:new boolean[]{false,true}){
@@ -339,23 +400,66 @@ public final class AdtWorkflowJdbc {
     }
     if(command.equals(confirmCommand)&&"CONFIRMED".equals(status))return new Outcome(outcomeId,encounter,outcome,status,true);
     if(!"PROPOSED".equals(status))throw new BedOccupancyJdbc.Refused("outcome_final");
-    if(lock)return settle(c,a,command,outcomeId,encounter,outcome,proposer,now);
+    if(lock)return settle(c,a,command,outcomeId,encounter,outcome,proposer,payment,ended,now);
    }
    throw new BedOccupancyJdbc.Refused("unavailable");
   });
+  if(ended[0]!=null)stay.afterCommit(a,ended[0]);
+  return done;
  }
- private Outcome settle(Connection c,TrustedAccessContext a,UUID command,UUID outcomeId,UUID encounter,String outcome,UUID proposer,Instant now) throws SQLException {
+ private static final String IN_BED="EXISTS (SELECT 1 FROM bed_assignments b WHERE b.tenant_id=o.tenant_id AND b.facility_id=o.facility_id AND b.encounter_id=o.encounter_id AND b.released_at IS NULL)";
+ /** The outcome would free a bed and has to ask billing: the patient leaves alive (one who left without telling anyone never waits, the debt stays owed), or the admission is cancelled although care was recorded on the ward. */
+ private static final String ASKS="("+IN_BED+" AND (o.outcome IN ('DISCHARGED','LEFT_AGAINST_ADVICE','TRANSFERRED_OUT') OR o.outcome='ADMISSION_CANCELLED' AND "+DischargePaymentCheck.care("o")+"))";
+ /** What billing says before this outcome frees a bed; null when nothing has to be asked: rule off, a death, an admission cancelled before any care, no bed, or a confirmation refused anyway. */
+ private DischargePaymentCheck.Decision payment(TrustedAccessContext a,UUID outcomeId,DischargePaymentCheck.Without without){
+  boolean[] discharge={false};
+  UUID[] stay=tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT o.patient_id,o.encounter_id,o.outcome,o.proposed_by FROM encounter_outcomes o WHERE o.outcome_id=? AND o.status='PROPOSED' AND "+ASKS)){
+    s.setQueryTimeout(5);s.setObject(1,outcomeId);
+    try(ResultSet r=s.executeQuery()){
+     if(!r.next()||!DischargePaymentCheck.applies(c,a)
+       ||a.actorId().equals(r.getObject(4,UUID.class))&&WorkflowRules.on(c,a,WorkflowRule.ENCOUNTER_OUTCOME_SECOND_PERSON))return new UUID[0];
+     discharge[0]=Set.of("DISCHARGED","TRANSFERRED_OUT").contains(r.getString(3)); // the outcomes with which a patient is sent to another hospital
+     return new UUID[]{r.getObject(1,UUID.class),r.getObject(2,UUID.class)};
+    }
+   }
+  });
+  return stay.length==0?null:DischargePaymentCheck.decide(billing,a,stay[0],stay[1],discharge[0],without);
+ }
+ /** The wait as the ward sees it. Once billing was silent for one row of a list it is not asked again for the others. */
+ private Map<String,Object> paymentView(TrustedAccessContext a,UUID patient,UUID encounter,boolean asks,boolean[] silent){
+  DischargePaymentClearance.Answer x=!asks||silent[0]?DischargePaymentClearance.Answer.SILENT:billing.current(a,patient,encounter);
+  if(asks&&!x.answered())silent[0]=true;
+  Map<String,Object> m=new LinkedHashMap<>();
+  m.put("state",!asks?"NOT_NEEDED":!x.answered()?"BILLING_NOT_ANSWERING":x.cleared()?"CLEARED":"WAITING_FOR_CASHIER");m.put("billingState",x.state());
+  return m;
+ }
+ private Outcome settle(Connection c,TrustedAccessContext a,UUID command,UUID outcomeId,UUID encounter,String outcome,UUID proposer,DischargePaymentCheck.Decision payment,UUID[] ended,Instant now) throws SQLException {
   {
    // V1219: the doctor who decided the outcome confirms it, unless the hospital wants a second person; the database reads and stamps the same rule.
    if(proposer.equals(a.actorId())&&WorkflowRules.on(c,a,WorkflowRule.ENCOUNTER_OUTCOME_SECOND_PERSON))throw new BedOccupancyJdbc.Refused("maker_checker_required");
    if(outcome.equals("DECEASED"))need(a,"adt:outcome:confirm-death");
    if(exec(c,"UPDATE encounter_outcomes SET status='CONFIRMED',confirm_command_id=?,confirmed_by=?,confirmed_at=? WHERE outcome_id=? AND status='PROPOSED'",command,a.actorId(),now,outcomeId)!=1)throw new BedOccupancyJdbc.Refused("outcome_final");
+   if(payment!=null)DischargePaymentCheck.record(c,a,command,payment,now);
    beds.releaseEncounterStay(c,a,command,encounter,releaseReasonFor(outcome),now);
    outbox(c,a,outcomeId,2,"outcome.confirmed",command);
+   UUID patient=patientOf(c,outcomeId);
+   FacilityAudit.done(c,a,patient,"M04","outcome.confirmed",command);
+   // The medicines end with the stay. A cancelled admission leaves the visit open: the consultation it came from goes on.
+   stay.stopMedicines(c,a,command,patient,encounter,outcome.equals("DECEASED"),now);
+   if(!outcome.equals("ADMISSION_CANCELLED"))stay.closeVisit(c,a,command,patient,encounter,now);
+   ended[0]=patient;
    return new Outcome(outcomeId,encounter,outcome,"CONFIRMED",false);
   }
  }
- /** The proposer (or any holder of the propose capability) can withdraw a proposal that has not been confirmed. */
+ private static String strip(String v){return v==null?null:v.strip();}
+ private static UUID patientOf(Connection c,UUID outcomeId) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("SELECT patient_id FROM encounter_outcomes WHERE outcome_id=?")){
+   s.setQueryTimeout(5);s.setObject(1,outcomeId);
+   try(ResultSet r=s.executeQuery()){return r.next()?r.getObject(1,UUID.class):null;}
+  }
+ }
+ /** The proposer (or any holder of the propose capability) can withdraw a proposal that has not been confirmed. While the patient is still in the bed, withdrawing a discharge also takes the signed discharge back. */
  public void withdrawOutcome(TrustedAccessContext a,UUID outcomeId,Instant now){
   need(a,"adt:outcome:propose");
   tx(c->{
@@ -366,7 +470,47 @@ public final class AdtWorkflowJdbc {
     }
    }
    outbox(c,a,outcomeId,2,"outcome.withdrawn",UUID.randomUUID());
+   UUID patient=patientOf(c,outcomeId);
+   FacilityAudit.done(c,a,patient,"M04","outcome.withdrawn",outcomeId);
+   UUID encounter=null;
+   try(PreparedStatement s=c.prepareStatement("SELECT encounter_id FROM encounter_outcomes WHERE outcome_id=? AND outcome='DISCHARGED'")){
+    s.setQueryTimeout(5);s.setObject(1,outcomeId);
+    try(ResultSet r=s.executeQuery()){if(r.next())encounter=r.getObject(1,UUID.class);}
+   }
+   if(encounter!=null&&bedHeld(c,a,encounter)&&!deathRecorded(c,a,encounter))
+    takeBack(c,a,UUID.nameUUIDFromBytes(("outcome.withdrawn|"+outcomeId).getBytes(java.nio.charset.StandardCharsets.UTF_8)),encounter,patient,"Discharge proposal withdrawn",now);
    return null;
+  });
+ }
+ private void takeBack(Connection c,TrustedAccessContext a,UUID command,UUID encounter,UUID patient,String reason,Instant now)throws SQLException{
+  UUID id=UUID.randomUUID();
+  exec(c,"INSERT INTO adt_discharge_cancellations (tenant_id,facility_id,cancellation_id,command_id,encounter_id,patient_id,reason,cancelled_by,cancelled_at) VALUES (?,?,?,?,?,?,?,?,?)",
+   a.tenantId(),a.facilityId(),id,command,encounter,patient,reason,a.actorId(),now);
+  outbox(c,a,"discharge_cancellation",id,1,"discharge.cancelled",command);
+  FacilityAudit.done(c,a,patient,"M04","discharge.cancelled",command);
+  stay.reopenVisit(c,a,command,patient,encounter,reason,now);
+ }
+ /**
+  * "Cancel discharge" with a reason: a planned or signed discharge is taken back while the patient is still in the bed, and the visit is open again.
+  * A discharge proposal that waits for its confirmation is withdrawn with it. Returns true for a replay.
+  */
+ public boolean cancelDischarge(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,String reason,Instant now){
+  need(a,"encounter.discharge.authorize");
+  if(command==null||encounter==null||patient==null||reason==null||reason.strip().length()<3||reason.strip().length()>500)throw new BedOccupancyJdbc.Refused("invalid_input");
+  return tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT encounter_id,patient_id FROM adt_discharge_cancellations WHERE command_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,command);
+    try(ResultSet r=s.executeQuery()){if(r.next()){
+     if(!encounter.equals(r.getObject(1,UUID.class))||!patient.equals(r.getObject(2,UUID.class)))throw new BedOccupancyJdbc.Refused("command_id_reused");
+     return true;}}
+   }
+   patientUsable(c,a,patient);
+   var f=facts(a,encounter,patient);
+   if(f.stage()!=Stage.DISCHARGED&&f.stage()!=Stage.DISCHARGE_PLANNED)throw new BedOccupancyJdbc.Refused("no_discharge_to_cancel");
+   if(!bedHeld(c,a,encounter)||deathRecorded(c,a,encounter))throw new BedOccupancyJdbc.Refused("stay_ended");
+   withdrawWaiting(c,a,encounter,patient,false,now);
+   takeBack(c,a,command,encounter,patient,reason.strip(),now);
+   return false;
   });
  }
  // ---------------------------------------------------------------- death confirmation (drawn doctor form)
@@ -404,16 +548,24 @@ public final class AdtWorkflowJdbc {
   String digest=sha256Hex(String.join("|",r.patientId().toString(),r.encounterId().toString(),direct,String.valueOf(dueTo),String.valueOf(underlying),r.manner(),String.valueOf(r.familyTold()),String.valueOf(nextSteps),witness)
    // appended only when ticked, so a confirmation signed before V1164 replays with the digest it was stored with
    +(r.sentToMortuary()?"|mortuary":"")+(r.belongingsListed()?"|belongings":""));
-  return tx(c->{
-   try(PreparedStatement s=c.prepareStatement("SELECT confirmation_id,content_digest FROM death_confirmations WHERE command_id=?")){
-    s.setQueryTimeout(5);s.setObject(1,command);
+  DeathConfirmation done=tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT confirmation_id,content_digest FROM death_confirmations WHERE tenant_id=? AND facility_id=? AND command_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,command);
     try(ResultSet rs=s.executeQuery()){if(rs.next()){
      if(!digest.equals(rs.getString(2)))throw new BedOccupancyJdbc.Refused("command_id_reused");
      return new DeathConfirmation(rs.getObject(1,UUID.class),r.encounterId(),"RECORDED",true);}}
    }
    patientUsable(c,a,r.patientId());
+   // One signed death per patient (V1239 enforces it too); after the records office corrected a mark, a death can be signed again.
+   try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM death_confirmations d WHERE d.tenant_id=? AND d.facility_id=? AND d.patient_id=? AND NOT "
+     +DeathMarks.correctedSince("d","confirmed_at")+" LIMIT 1")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,r.patientId());
+    try(ResultSet rs=s.executeQuery()){if(rs.next())throw new BedOccupancyJdbc.Refused("death_already_recorded");}
+   }
    var f=facts(a,r.encounterId(),r.patientId());
-   if(f.stage()==Stage.DISCHARGED)throw new BedOccupancyJdbc.Refused("encounter_closed");
+   // The discharge may be signed already: while the patient is in the bed the death is recorded all the same, and replaces the discharge.
+   if(f.stage()==Stage.DISCHARGED&&!bedHeld(c,a,r.encounterId()))throw new BedOccupancyJdbc.Refused("encounter_closed");
+   withdrawWaiting(c,a,r.encounterId(),r.patientId(),true,now);
    UUID id=UUID.randomUUID();
    exec(c,"INSERT INTO death_confirmations (tenant_id,facility_id,confirmation_id,command_id,patient_id,encounter_id,confirmed_by,confirmed_at,"
     +"identity_confirmed,examined_by_confirmer,no_signs_of_life,cause_direct,cause_due_to,cause_underlying,manner_code,family_told,family_next_steps,witness_name,content_digest,sent_to_mortuary,belongings_listed) "
@@ -422,8 +574,13 @@ public final class AdtWorkflowJdbc {
     true,true,true,direct,dueTo,underlying,r.manner(),r.familyTold(),nextSteps,witness,digest,r.sentToMortuary(),r.belongingsListed());
    beds.releaseEncounterStay(c,a,command,r.encounterId(),"DECEASED",now);
    outbox(c,a,id,1,"death.confirmation.recorded",command);
+   FacilityAudit.done(c,a,r.patientId(),"M04","death.confirmation_recorded",command);
+   stay.stopMedicines(c,a,command,r.patientId(),r.encounterId(),true,now);
+   stay.closeVisit(c,a,command,r.patientId(),r.encounterId(),now);
    return new DeathConfirmation(id,r.encounterId(),"RECORDED",false);
   });
+  if(!done.replayed())stay.afterCommit(a,r.patientId());
+  return done;
  }
  /** One row of the deaths register: a signed V518 confirmation. */
  public record DeathEntry(UUID confirmationId,UUID patientId,UUID encounterId,UUID confirmedBy,Instant confirmedAt,String causeDirect,String manner){}
@@ -435,8 +592,8 @@ public final class AdtWorkflowJdbc {
   if(!a.capabilities().contains("triage:read")&&!a.capabilities().contains("adt:outcome:confirm-death"))need(a,"encounter.discharge.authorize");
   return tx(c->{
    List<DeathEntry> out=new ArrayList<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT confirmation_id,patient_id,encounter_id,confirmed_by,confirmed_at,cause_direct,manner_code FROM death_confirmations WHERE confirmed_at>=? ORDER BY confirmed_at DESC,confirmation_id LIMIT 200")){
-    s.setQueryTimeout(5);s.setTimestamp(1,java.sql.Timestamp.from(since));
+   try(PreparedStatement s=c.prepareStatement("SELECT confirmation_id,patient_id,encounter_id,confirmed_by,confirmed_at,cause_direct,manner_code FROM death_confirmations WHERE tenant_id=? AND facility_id=? AND confirmed_at>=? ORDER BY confirmed_at DESC,confirmation_id LIMIT 200")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setTimestamp(3,java.sql.Timestamp.from(since));
     try(ResultSet r=s.executeQuery()){while(r.next())out.add(new DeathEntry(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getObject(4,UUID.class),
      r.getTimestamp(5).toInstant(),r.getString(6),r.getString(7)));}
    }
@@ -457,8 +614,8 @@ public final class AdtWorkflowJdbc {
      +"(SELECT w.ward_name FROM bed_assignments x JOIN ward_beds b ON b.tenant_id=x.tenant_id AND b.facility_id=x.facility_id AND b.bed_id=x.bed_id "
      +"JOIN ward_units w ON w.tenant_id=b.tenant_id AND w.facility_id=b.facility_id AND w.ward_id=b.ward_id "
      +"WHERE x.tenant_id=d.tenant_id AND x.facility_id=d.facility_id AND x.encounter_id=d.encounter_id ORDER BY x.assigned_at DESC LIMIT 1),"
-     +"d.confirmed_at,d.belongings_listed FROM death_confirmations d WHERE d.sent_to_mortuary AND d.confirmed_at>=? ORDER BY d.confirmed_at DESC,d.confirmation_id LIMIT 200")){
-    s.setQueryTimeout(5);s.setTimestamp(1,Timestamp.from(since));
+     +"d.confirmed_at,d.belongings_listed FROM death_confirmations d WHERE d.tenant_id=? AND d.facility_id=? AND d.sent_to_mortuary AND d.confirmed_at>=? ORDER BY d.confirmed_at DESC,d.confirmation_id LIMIT 200")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setTimestamp(3,Timestamp.from(since));
     try(ResultSet r=s.executeQuery()){while(r.next()){
      UUID patient=r.getObject(2,UUID.class);
      String sex=org.medicuria.registration.api.PatientSexReads.administrativeSex(c,patient).map(d->d.administrativeSex()).orElse(null);
@@ -471,20 +628,28 @@ public final class AdtWorkflowJdbc {
  /** Proposals still waiting for their confirmation, oldest first, so that whoever confirms does not need to know an encounter id. Limited to outcome makers and checkers. */
  public Map<String,Object> pendingOutcomes(TrustedAccessContext a){
   if(!a.capabilities().contains("adt:outcome:propose"))need(a,"adt:outcome:confirm");
-  return tx(c->{
+  List<Boolean> asks=new ArrayList<>();
+  Map<String,Object> list=tx(c->{
    List<Map<String,Object>> items=new ArrayList<>();boolean truncated=false;
    boolean second=WorkflowRules.on(c,a,WorkflowRule.ENCOUNTER_OUTCOME_SECOND_PERSON);
-   try(PreparedStatement s=c.prepareStatement("SELECT outcome_id,encounter_id,patient_id,outcome,status,reason,proposed_by,proposed_at FROM encounter_outcomes WHERE status='PROPOSED' ORDER BY proposed_at,outcome_id LIMIT 101")){
+   boolean waits=DischargePaymentCheck.applies(c,a);
+   try(PreparedStatement s=c.prepareStatement("SELECT o.outcome_id,o.encounter_id,o.patient_id,o.outcome,o.status,o.reason,o.proposed_by,o.proposed_at,"+ASKS+",o.last_seen_at,o.told,o.destination FROM encounter_outcomes o WHERE o.status='PROPOSED' ORDER BY o.proposed_at,o.outcome_id LIMIT 101")){
     s.setQueryTimeout(5);
     try(ResultSet r=s.executeQuery()){while(r.next()){
      if(items.size()==100){truncated=true;break;}
      Map<String,Object> m=new LinkedHashMap<>();m.put("outcomeId",r.getString(1));m.put("encounterId",r.getString(2));m.put("patientId",r.getString(3));m.put("outcome",r.getString(4));m.put("status",r.getString(5));m.put("reason",r.getString(6));
      // ownProposal: the reader must leave it to somebody else, so it is false when no second person is needed.
-     m.put("ownProposal",second&&a.actorId().equals(r.getObject(7,UUID.class)));m.put("proposedAt",r.getTimestamp(8).toInstant().toString());items.add(m);
+     m.put("ownProposal",second&&a.actorId().equals(r.getObject(7,UUID.class)));m.put("proposedAt",r.getTimestamp(8).toInstant().toString());putDetails(m,r,10);items.add(m);
+     asks.add(waits&&r.getBoolean(9));
     }}
    }
    Map<String,Object> out=new LinkedHashMap<>();out.put("items",items);out.put("truncated",truncated);return out;
   });
+  // Billing is asked after the transaction has ended.
+  @SuppressWarnings("unchecked") List<Map<String,Object>> items=(List<Map<String,Object>>)list.get("items");
+  boolean[] silent={false};long until=System.nanoTime()+3_000_000_000L; // a slow billing service never holds the ward list up
+  for(int i=0;i<items.size();i++){if(System.nanoTime()-until>0)silent[0]=true;Map<String,Object> m=items.get(i);m.put("payment",paymentView(a,UUID.fromString((String)m.get("patientId")),UUID.fromString((String)m.get("encounterId")),asks.get(i),silent));}
+  return list;
  }
  /** Stays that have ended: outcomes confirmed by a second person in the last {@code days} days (1-90), newest first, at most 100. Read with bed:read; RLS scopes the facility. */
  public Map<String,Object> confirmedOutcomes(TrustedAccessContext a,Instant now,int days){
@@ -503,19 +668,31 @@ public final class AdtWorkflowJdbc {
    Map<String,Object> out=new LinkedHashMap<>();out.put("items",items);out.put("truncated",truncated);return out;
   });
  }
+ /** Only the details the outcome has, so the other outcomes answer as before. */
+ private static void putDetails(Map<String,Object> m,ResultSet r,int from)throws SQLException{
+  if(r.getTimestamp(from)!=null)m.put("lastSeenAt",r.getTimestamp(from).toInstant().toString());
+  if(r.getString(from+1)!=null)m.put("told",r.getString(from+1));
+  if(r.getString(from+2)!=null)m.put("destination",r.getString(from+2));
+ }
  public Map<String,Object> outcomeOf(TrustedAccessContext a,UUID encounter){
   need(a,"bed:read");
-  return tx(c->{
-   try(PreparedStatement s=c.prepareStatement("SELECT outcome_id,outcome,status,reason,proposed_by,proposed_at,confirmed_by,confirmed_at,patient_id FROM encounter_outcomes WHERE encounter_id=? AND status<>'WITHDRAWN'")){
+  boolean[] asks={false};
+  Map<String,Object> found=tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT o.outcome_id,o.outcome,o.status,o.reason,o.proposed_by,o.proposed_at,o.confirmed_by,o.confirmed_at,o.patient_id,"+ASKS+",o.last_seen_at,o.told,o.destination FROM encounter_outcomes o WHERE o.encounter_id=? AND o.status<>'WITHDRAWN'")){
     s.setQueryTimeout(5);s.setObject(1,encounter);
     try(ResultSet r=s.executeQuery()){
      if(!r.next())throw new BedOccupancyJdbc.Refused("not_found");
      Map<String,Object> m=new LinkedHashMap<>();m.put("outcomeId",r.getString(1));m.put("patientId",r.getString(9));m.put("outcome",r.getString(2));m.put("status",r.getString(3));m.put("reason",r.getString(4));
      m.put("proposedBy",r.getString(5));m.put("proposedAt",r.getTimestamp(6).toInstant().toString());
-     m.put("confirmedBy",r.getString(7));m.put("confirmedAt",r.getTimestamp(8)==null?null:r.getTimestamp(8).toInstant().toString());return m;
+     m.put("confirmedBy",r.getString(7));m.put("confirmedAt",r.getTimestamp(8)==null?null:r.getTimestamp(8).toInstant().toString());
+     putDetails(m,r,11);
+     asks[0]="PROPOSED".equals(r.getString(3))&&r.getBoolean(10)&&DischargePaymentCheck.applies(c,a);
+     return m;
     }
    }
   });
+  if("PROPOSED".equals(found.get("status")))found.put("payment",paymentView(a,UUID.fromString((String)found.get("patientId")),encounter,asks[0],new boolean[]{false}));
+  return found;
  }
 
  // ---------------------------------------------------------------- projections (read only, scoped by RLS)
@@ -567,22 +744,22 @@ public final class AdtWorkflowJdbc {
     s.setQueryTimeout(5);s.setTimestamp(1,Timestamp.from(from));s.setTimestamp(2,Timestamp.from(now));
     try(ResultSet r=s.executeQuery()){while(r.next()){
      String reason=r.getString(2);long n=r.getLong(3);Map<String,Object> m=row(byWard,r.getString(1));
-     String key=switch(reason){case "TRANSFERRED","BED_CHANGE"->"transfersOut";case "DISCHARGED"->"discharged";case "DECEASED"->"deceased";default->"releasedInError";};
+     String key=switch(reason){case "TRANSFERRED","BED_CHANGE"->"transfersOut";case "DISCHARGED"->"discharged";case "DECEASED"->"deceased";case "ABSCONDED"->"absconded";case "TRANSFERRED_OUT"->"sentElsewhere";default->"releasedInError";};
      m.merge(key,n,(x,y)->(Long)x+(Long)y);
     }}
    }
-   List<Map<String,Object>> wards=new ArrayList<>();long ad=0,di=0,de=0,tr=0,er=0;
+   List<Map<String,Object>> wards=new ArrayList<>();long ad=0,di=0,de=0,tr=0,er=0,ab=0,el=0;
    for(var e:byWard.entrySet()){
     Map<String,Object> m=e.getValue();m.put("ward",e.getKey());wards.add(m);
-    ad+=(Long)m.get("admissions");di+=(Long)m.get("discharged");de+=(Long)m.get("deceased");tr+=(Long)m.get("transfersOut");er+=(Long)m.get("releasedInError");
+    ad+=(Long)m.get("admissions");di+=(Long)m.get("discharged");de+=(Long)m.get("deceased");tr+=(Long)m.get("transfersOut");er+=(Long)m.get("releasedInError");ab+=(Long)m.get("absconded");el+=(Long)m.get("sentElsewhere");
    }
-   Map<String,Object> total=new LinkedHashMap<>();total.put("admissions",ad);total.put("discharged",di);total.put("deceased",de);total.put("transfersOut",tr);total.put("releasedInError",er);
+   Map<String,Object> total=new LinkedHashMap<>();total.put("admissions",ad);total.put("discharged",di);total.put("deceased",de);total.put("transfersOut",tr);total.put("releasedInError",er);total.put("absconded",ab);total.put("sentElsewhere",el);
    Map<String,Object> out=new LinkedHashMap<>();out.put("days",days);out.put("from",from.toString());out.put("to",now.toString());out.put("wards",wards);out.put("facility",total);
    return out;
   });
  }
  private static Map<String,Object> row(Map<String,Map<String,Object>> m,String ward){
-  return m.computeIfAbsent(ward,k->{Map<String,Object> r=new LinkedHashMap<>();for(String f:List.of("admissions","discharged","deceased","transfersOut","releasedInError"))r.put(f,0L);return r;});
+  return m.computeIfAbsent(ward,k->{Map<String,Object> r=new LinkedHashMap<>();for(String f:List.of("admissions","discharged","deceased","transfersOut","releasedInError","absconded","sentElsewhere"))r.put(f,0L);return r;});
  }
 
  /** Length of stay in hours of encounters whose whole bed history ended (DISCHARGED or DECEASED) in the window, per final ward and facility-wide. */

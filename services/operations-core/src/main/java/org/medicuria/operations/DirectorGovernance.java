@@ -72,8 +72,9 @@ public final class DirectorGovernance {
    "answered_at AS \"answeredAt\",closed_at AS \"closedAt\",created_by::text AS \"createdBy\",created_at AS \"createdAt\",version FROM "+S+"gov_complaints "+
    "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR state=?) ORDER BY created_at DESC LIMIT ?",a.cell(),a.facility(),state,state,limit(lim))));
  }
+ /** The desk and the ward register a complaint with gov:complaints_register, a right that shows no complaint and answers none. */
  public Map<String,Object> registerComplaint(Actor a,Map<String,Object> b){
-  a.require("gov:complaints_manage");
+  if(!a.permissions().contains("gov:complaints_register"))a.require("gov:complaints_manage");
   UUID cmd=uuid(b.get("commandId"),"idempotency_key_required");
   String source=String.valueOf(b.get("source"));if(!SOURCES.contains(source))throw new WorkflowViolation("invalid_source");
   String subject=text(b.get("subject"),3,200,"invalid_subject"),detail=text(b.get("detail"),3,2000,"invalid_detail");

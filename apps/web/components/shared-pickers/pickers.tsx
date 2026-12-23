@@ -5,7 +5,7 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {bff,uuid} from "../../lib/clinical-bff";
-import {readNamesTogether} from "../../lib/registry/names-together";
+import {readNamesTogether,rememberedName,type NameRecord} from "../../lib/registry/names-together";
 import {classifyQuery,recordNumber} from "../../lib/registry/patient-search";
 import css from "./pickers.module.css";
 
@@ -264,6 +264,12 @@ export function WardPicker({id,value,onChange,lang="en",label}:{id:string;value:
 export type PatientIdentity={name:string|null;age:number|null;sex?:string|null;/** Birth date (YYYY-MM-DD) when recorded. */dob?:string|null;
  /** True only while the registry has not answered yet for this patient. Check it before putting a name in a sentence or acting on a row. */
  loading?:boolean};
+const identityOf=(v:NameRecord):PatientIdentity=>{
+ const name=typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null;
+ const birth=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?v.dateOfBirth:null,dob=birth?new Date(birth+"T00:00:00Z"):null;
+ const age=dob?Math.floor((Date.now()-dob.getTime())/31557600000):Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;
+ return {name,age,sex:typeof v.administrativeSex==="string"?v.administrativeSex:null,dob:birth};
+};
 const LOADING_IDENTITY:PatientIdentity=Object.freeze({name:null,age:null,loading:true});
 export function usePatientIdentities(patientIds:string[]):Record<string,PatientIdentity>{
  const [found,setFound]=useState<Record<string,PatientIdentity>>({});
@@ -274,17 +280,16 @@ export function usePatientIdentities(patientIds:string[]):Record<string,PatientI
   const queue=(key?key.split(","):[]).filter(patient=>uuid.test(patient)&&!settled.current.has(patient));
   if(!queue.length)return;
   const controller=new AbortController(),asked=new Map(queue.map(id=>[id.toLowerCase(),id]));
-  // The whole list in one read: the names arrive together, not row by row. ttlMs 0: nothing is kept, but panels asking at the same moment share it.
+  // The whole list in one read: the names arrive together, not row by row. ttlMs 0: the read always goes out, shared by the panels asking at the same moment; until it answers a name read a few minutes ago is shown.
   void readNamesTogether(queue,answers=>{
    const read:Record<string,PatientIdentity>={},without:Record<string,PatientIdentity>={};
    for(const [lower,v] of Object.entries(answers)){
     const id=asked.get(lower);if(!id)continue;
     if(v!==undefined)settled.current.add(id);
-    if(!v){without[id]={name:null,age:null};continue;}
-    const name=typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null;
-    const birth=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?v.dateOfBirth:null,dob=birth?new Date(birth+"T00:00:00Z"):null;
-    const age=dob?Math.floor((Date.now()-dob.getTime())/31557600000):Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;
-    read[id]={name,age,sex:typeof v.administrativeSex==="string"?v.administrativeSex:null,dob:birth};
+    // A read that failed on the way keeps the answer of a few minutes ago; a refusal has removed it.
+    const last=v??(v===undefined?rememberedName(lower):null);
+    if(!last){without[id]={name:null,age:null};continue;}
+    (v?read:without)[id]=identityOf(last);
    }
    // The read is over: with what it found, or with no name (which also ends "loading"). An earlier answer is never replaced by a failed one.
    setFound(p=>({...without,...p,...read}));
@@ -293,7 +298,7 @@ export function usePatientIdentities(patientIds:string[]):Record<string,PatientI
  },[key]);
  return useMemo(()=>{
   const waiting=(key?key.split(","):[]).filter(patient=>uuid.test(patient)&&!(patient in found));
-  return waiting.length?{...found,...Object.fromEntries(waiting.map(patient=>[patient,LOADING_IDENTITY]))}:found;
+  return waiting.length?{...found,...Object.fromEntries(waiting.map(patient=>{const last=rememberedName(patient);return [patient,last?identityOf(last):LOADING_IDENTITY];}))}:found;
  },[found,key]);
 }
 /** "Name, 42 yrs" in the chosen language; never shows an identifier. "Loading name…" while the registry has not answered, "Name not known" when it has no name to give. */

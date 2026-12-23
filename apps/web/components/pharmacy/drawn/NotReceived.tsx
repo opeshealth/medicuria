@@ -1,0 +1,41 @@
+"use client";
+/**
+ * Prescriptions the doctor sent and the pharmacy has not received, above the queue, with the reason and "Send again" (GET order-deliveries, POST
+ * order-deliveries/{id}/send-again). Shown only when there is one, or when the link itself stands still: on a normal day the queue looks as drawn.
+ * A list that cannot be read is said, never taken for "nothing missing".
+ */
+import {AlertTriangle,Send} from "lucide-react";
+import {useEffect,useState} from "react";
+import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
+import {serverMessage} from "../../../lib/clinical/server-message";
+import {handOffReason} from "../../../lib/service-links.mjs";
+import {useClock} from "./data";
+import {B,Card,Note,Table2,s,useIo,useRead,useSay,type Row} from "./kit";
+
+type Deliveries={lateAfterMinutes:number;lastCheckedAt:string|null;checkError:string|null;items:Row[]};
+export function NotReceived({med,onSent}:{med:(code:unknown)=>string;onSent:()=>void}){
+ const {lang,say}=useSay();const {post,busy,toast,fail}=useIo();const {time,date}=useClock();
+ const [tick,setTick]=useState(0);const read=useRead<Deliveries>("order-deliveries",tick);
+ // The last answer stays on the page while the next one is read.
+ const [shown,setShown]=useState<Deliveries|"failed"|null>(null);
+ useEffect(()=>{if(read!==null)setShown(read);},[read]);
+ useAutoRefresh(()=>setTick(n=>n+1));
+ if(shown===null)return null;
+ if(shown==="failed")return <Note tone="warn" icon={AlertTriangle}>{say("It could not be read whether a prescription is missing here. Trying again…","Impossible de savoir s’il manque une ordonnance ici. Nouvel essai en cours…")}</Note>;
+ const items=Array.isArray(shown.items)?shown.items:[];
+ const still=!!shown.lastCheckedAt&&Date.now()-Date.parse(shown.lastCheckedAt)>shown.lateAfterMinutes*60000;
+ if(!items.length&&!still)return null;
+ const again=(r:Row)=>void post("order-deliveries/"+s(r.deliveryId).toLowerCase()+"/send-again",{}).then(x=>{
+  if(x.ok){toast(say("Sent again. The prescription appears in the queue when it is received.","Renvoyée. L’ordonnance apparaît dans la file dès sa réception."));onSent();}
+  else fail(serverMessage(x.error,lang));
+  setTick(n=>n+1);});
+ return <>
+  {still&&<Note tone="danger" icon={AlertTriangle}>{say(`No new prescription has been fetched since ${time(shown.lastCheckedAt)}. Ask the doctors by phone and tell the administrator.`,`Aucune nouvelle ordonnance n’a été cherchée depuis ${time(shown.lastCheckedAt)}. Demandez aux médecins par téléphone et prévenez l’administrateur.`)}</Note>}
+  {items.length>0&&<Card title={say("Not received by the pharmacy","Non reçues par la pharmacie")}>
+   <Table2 label={say("Not received by the pharmacy","Non reçues par la pharmacie")} head={[say("Sent","Envoyée"),say("Patient","Patient"),say("Prescription","Ordonnance"),say("Medicine","Médicament"),say("Reason","Motif"),""]}
+    rows={items.map(r=>[date(r.occurredAt)+" "+time(r.occurredAt),s(r.patientLabel)||"—",s(r.orderRef).slice(0,8).toUpperCase()||"—",s(r.productCode)?med(r.productCode):"—",
+     (s(r.kind)==="STOP"?say("The doctor asked to stop a medicine. ","Le médecin a demandé l’arrêt d’un médicament. "):"")+handOffReason(r.reason,lang),
+     r.canSendAgain===true?<B key="a" icon={Send} off={busy&&say("Working…","En cours…")} onClick={()=>again(r)}>{say("Send again","Renvoyer")}</B>:say("Tried again by itself","Nouvel essai automatique")])}/>
+  </Card>}
+ </>;
+}

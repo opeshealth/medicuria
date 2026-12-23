@@ -4,7 +4,11 @@ export const PHARMACY_SETTING_KINDS=["PRODUCT_CONTROL","MOVEMENT_REASONS","RECIP
  * who is put on the Counselling page when stock is reserved, whether counselling must be done before the hand-over (default no), and how many minutes
  * apart the medicines of one patient may arrive and still share a prescription number (default 60; 0 gives each its own), and whether pharmacy
  * technicians may dispense (default yes; a pharmacist still decides on allergies, controlled medicines and changes of medicine). */
-export const DISPENSING_KEYS=["SECOND_CHECK_SCOPE","PARTIAL_REASON_REQUIRED","PARTIAL_REASONS","COUNSELLING_REQUIRED_FOR","COUNSELLING_BLOCKS_HANDOVER","PRESCRIPTION_GROUP_MINUTES","TECHNICIAN_MAY_DISPENSE"] as const;
+export const DISPENSING_KEYS=["SECOND_CHECK_SCOPE","PARTIAL_REASON_REQUIRED","PARTIAL_REASONS","COUNSELLING_REQUIRED_FOR","COUNSELLING_BLOCKS_HANDOVER","PRESCRIPTION_GROUP_MINUTES","TECHNICIAN_MAY_DISPENSE",
+ "SUBSTITUTION_SECOND_PERSON","RECIPIENT_NAME_REQUIRED","NOT_SUPPLIED_REASONS","RETURN_DEFAULT","QUARANTINE_PLACES"] as const;
+/** The DISPENSING rules that hold exactly one known word; the first is the default. */
+export const DISPENSING_CHOICES:Record<string,readonly string[]>={SUBSTITUTION_SECOND_PERSON:["NOT_APPROVED_SUBSTITUTE","ALWAYS","NEVER"],
+ RECIPIENT_NAME_REQUIRED:["CONTROLLED","ALWAYS","NEVER"],RETURN_DEFAULT:["DESTROY","BACK_TO_STOCK"]};
 /** Values of COUNSELLING_REQUIRED_FOR; NONE stands alone. */
 export const COUNSELLING_CASES=["NEW_MEDICINE","CONTROLLED","NONE"] as const;
 /** The drawing's count reason codes (5-pharmacy.html REASONS), shown on the count screen until the hospital sets its own COUNT_REASONS list under pharmacy settings. Labels in English and French. */
@@ -39,9 +43,12 @@ export function pharmacySettingBody(kind:PharmacySettingKind,f:Record<string,str
   const n=(f.minutes??"60").trim();
   return /^\d{1,4}$/.test(n)&&Number(n)<=1440?{minutes:Number(n)}:null;
  }
+ if(kind==="DISPENSING"&&DISPENSING_CHOICES[f.key]){
+  const v=(f.codes??DISPENSING_CHOICES[f.key][0]).trim();return DISPENSING_CHOICES[f.key].includes(v)?{codes:[v]}:null;
+ }
  if(kind==="PRODUCT_CONTROL"){
   const q=(f.maxQty??"").trim(),u=(f.unit??"").trim();
-  return /^\d{1,9}(\.\d{1,4})?$/.test(q)&&Number(q)>0&&u.length>0&&u.length<=20?{controlled:f.controlled==="true",witnessRequired:f.witness==="true",maxDispenseQuantity:q,unit:u}:null;
+  return /^\d{1,9}(\.\d{1,4})?$/.test(q)&&Number(q)>0&&u.length>0&&u.length<=20?{controlled:f.controlled==="true",witnessRequired:f.controlled==="true"||f.witness==="true",maxDispenseQuantity:q,unit:u}:null;
  }
  const codes=(f.codes??"").split(",").map(x=>x.trim()).filter(Boolean);
  return codes.length>=1&&codes.length<=64&&codes.every(c=>CODE.test(c))?{codes}:null;

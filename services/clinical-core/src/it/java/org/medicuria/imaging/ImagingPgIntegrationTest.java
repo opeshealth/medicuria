@@ -190,6 +190,11 @@ final class ImagingPgIntegrationTest {
   assertEquals("PENDING_REVIEW",s.str("SELECT screening_state FROM imaging_requests WHERE request_id=?",req));
   refused("screening_pending",()->s.svc(rg()).book(rg(),UUID.randomUUID(),req,s.scheduling.add(p,true),1,s.now));
   var self=s.who(s.requester,Set.of("imaging:screening-review","imaging:request","imaging:read"));
+  // Off by default (V1232): the clinician who asked reviews alone, and the review keeps the rule it was made under.
+  UUID alone=create(p,"US","REFERRED_TO_REVIEWER");s.svc(self).reviewScreening(self,UUID.randomUUID(),alone,"APPROVED","SYN_OK",s.now);
+  assertEquals("false",s.str("SELECT second_person_required::text FROM imaging_screening_reviews WHERE request_id=?",alone));
+  s.secondReviewOn();
+  assertEquals("false",s.str("SELECT second_person_required::text FROM imaging_screening_reviews WHERE request_id=?",alone));
   refused("separation_of_duties",()->s.svc(self).reviewScreening(self,UUID.randomUUID(),req,"APPROVED","SYN_OK",s.now));
   refused("permission_denied",()->s.svc(rq()).reviewScreening(rq(),UUID.randomUUID(),req,"APPROVED","SYN_OK",s.now));
   refused("invalid_review",()->s.svc(rv()).reviewScreening(rv(),UUID.randomUUID(),req,"MAYBE","SYN_OK",s.now));

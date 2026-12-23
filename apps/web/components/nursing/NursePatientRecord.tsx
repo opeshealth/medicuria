@@ -26,6 +26,7 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
+import {newsApplies} from "../../lib/triage-news.mjs";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {SOURCES,hasRows,parserFor,patientRef,readPhase,type TriageWaiting} from "../../lib/dashboards/nurse.mjs";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
@@ -91,7 +92,10 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
  const summary=tab==="summary";
  // Where the patient lies (the stay's bed), and whether they still wait for triage: only then is the drawn Triage button shown.
  useEffect(()=>{let live=true;
-  void bff<{patientId?:string;ward?:string;bed?:string}>("beds","GET","placement/"+enc).then(r=>{if(live&&r.ok&&r.data?.patientId?.toLowerCase()===pid)setWhere([str(r.data.ward),str(r.data.bed)].filter(Boolean).join(" · "));});
+  void bff<{patientId?:string;ward?:string;bed?:string}>("beds","GET","placement/"+enc).then(async r=>{
+   if(live&&r.ok&&r.data?.patientId?.toLowerCase()===pid)setWhere([str(r.data.ward),str(r.data.bed)].filter(Boolean).join(" · "));
+   // Admitted, but no bed is free yet: nursing goes on, and the place says so.
+   else if(live&&!r.ok&&r.status===404){const q=await bff<{items?:{encounterId?:string}[]}>("beds","GET","admission-requests");if(live&&q.ok&&q.data?.items?.some(x=>x.encounterId?.toLowerCase()===enc.toLowerCase()))setWhere("waiting-for-bed");}});
   void (async()=>{try{
    const r=await fetch(SOURCES.triageQueue.url,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
    const q=readPhase(r.status,await r.json().catch(()=>null),parserFor("triageQueue"));
@@ -194,9 +198,9 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
   <section id="npr-panel" role="tabpanel" aria-labelledby={"npr-tab-"+tab} data-nurse-record-panel={tab}>
    {summary&&<>
     <ChartGrid data-nurse-record-summary="">
-     <ChartCard title={t.today}><dl className="cx-kv"><dt>{t.where}</dt><dd>{where||"—"}</dd>
+     <ChartCard title={t.today}><dl className="cx-kv"><dt>{t.where}</dt><dd>{where==="waiting-for-bed"?(lang==="fr"?"En attente d’un lit":"Waiting for a bed"):where||"—"}</dd>
       <dt>{t.inFor}</dt><dd>{plan===null?"…":ready?(ready.admissionReason??"—"):<span className={s.g}>{t.planUnread}</span>}</dd>
-      <dt>{t.bloodGroup}</dt><dd>—</dd><dt>{t.score}</dt><dd>{score??"—"}</dd></dl></ChartCard>
+      <dt>{t.bloodGroup}</dt><dd>—</dd><dt>{t.score}</dt><dd>{score!==null&&newsApplies(who)?score:"—"}</dd></dl></ChartCard>
      <ChartCard title={t.latestVitals}>{vitalsTable(vitals.rows.slice(0,1))}</ChartCard>
      <ChartCard title={t.medicines}>{medicinesTable()}</ChartCard>
      <ChartCard title={t.orders}>{ordersTable()}</ChartCard>

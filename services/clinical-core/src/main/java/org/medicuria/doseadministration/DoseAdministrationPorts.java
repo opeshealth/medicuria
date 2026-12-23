@@ -38,6 +38,8 @@ public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPo
   /** Doses of active orders scheduled at or before dueBy, for the staff worklist only (display, never a decision). patients null means facility-wide.
    * At most limit rows, earliest first. An order owner that cannot answer refuses, so the worklist never shows a partial list as complete. */
   default List<DoseOrder> dueInScope(Connection c,TrustedAccessContext a,Set<UUID> patients,Instant dueBy,int limit) throws SQLException {throw new SafetyRefused("dose_source_unavailable");}
+  /** Signed ward orders of patients in a bed that have no dose to come, and the as-needed ones, for the round (display only). patients null means facility-wide. */
+  default List<org.medicuria.medication.MedicationDoses.RoundOrder> withoutTimes(Connection c,TrustedAccessContext a,Set<UUID> patients,Instant now,int limit) throws SQLException {return List.of();}
  }
  public enum Verdict{MATCH,PATIENT_MISMATCH,PRODUCT_MISMATCH,UNKNOWN}
  public record Attestation(Verdict verdict,java.time.Duration remaining){}

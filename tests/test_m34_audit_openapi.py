@@ -47,6 +47,7 @@ class AuditContractTest(unittest.TestCase):
         for path in get_routes:
             mapping = re.search(rf'@GetMapping\("{re.escape(path)}"\)\s+public [^{{]+\{{', API)[0]
             expected = set(re.findall(r'@RequestParam\(defaultValue="\d+"\)int (\w+)', mapping))
+            expected |= set(re.findall(r'@RequestParam\(required=false\)UUID (\w+)', mapping))
             op = DOC["paths"][PREFIX+path]["get"]
             params = [resolve(param["$ref"]) for param in op["parameters"]]
             self.assertEqual(expected, {p["name"] for p in params if p["in"] == "query"}, path)

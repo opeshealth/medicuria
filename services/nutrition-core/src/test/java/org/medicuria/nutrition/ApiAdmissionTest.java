@@ -39,7 +39,7 @@ class ApiAdmissionTest {
  @Test void grantsAreClosedSetUniqueBoundedAndShortLived(){
   assertEquals("grant_denied",code(jwt(Map.of("medicuria_permissions",List.of("m26:superuser")))));
   assertEquals("grant_denied",code(jwt(Map.of("medicuria_permissions",List.of("m21:anything")))));
-  assertEquals("grant_denied",code(jwt(Map.of("medicuria_permissions",List.of("m26:order_read","m26:order_read")))));
+  assertEquals(java.util.Set.of("m26:order_read"),Platform.actorFrom(jwt(Map.of("medicuria_permissions",List.of("m26:order_read","m26:order_read","m26:superuser"))),NOW).grants());
   assertEquals("grant_denied",code(jwt(Map.of("medicuria_permissions",List.of()))));
   assertEquals("grant_expired",code(jwt(Map.of("medicuria_grant_expires",NOW.minusSeconds(1).getEpochSecond()))));
   assertEquals("grant_expired",code(jwt(Map.of("medicuria_grant_expires",NOW.plusSeconds(901).getEpochSecond()))));

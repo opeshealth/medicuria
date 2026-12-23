@@ -39,8 +39,8 @@ class CareConsentsPgTest {
  private static UUID key(){return UUID.randomUUID();}
  @SuppressWarnings("unchecked")
  private static Map<String,Object> body(PrivacyStore.Reply r){return (Map<String,Object>)r.body();}
- private static CareConsents.Statement given(UUID subject){return new CareConsents.Statement(subject,"GIVEN","PATIENT");}
- private static CareConsents.Statement refused(UUID subject){return new CareConsents.Statement(subject,"REFUSED","PATIENT");}
+ private static CareConsents.Statement given(UUID subject){return new CareConsents.Statement(subject,"GIVEN","PATIENT",null,null,null,null);}
+ private static CareConsents.Statement refused(UUID subject){return new CareConsents.Statement(subject,"REFUSED","PATIENT",null,null,null,null);}
  private static ConsentFollowups.Open emergency(UUID subject){return new ConsentFollowups.Open(subject,"EMERGENCY","EMERGENCY");}
  private Map<String,Object> chart(Actor actor,UUID subject){return store.evaluate(actor,subject,"CARE","CARE_TEAM","READ");}
  private void opens(UUID subject){assertEquals(true,chart(CHART,subject).get("allowed"));assertEquals(false,chart(CHART,subject).get("blocked"));}
@@ -61,14 +61,23 @@ class CareConsentsPgTest {
   admin.execute("DROP SCHEMA IF EXISTS medicuria_privacy CASCADE");
   try(Connection c=administrator.getConnection();Statement s=c.createStatement()){
    for(String f:List.of("V001__m32_consent_privacy_governance.sql","V002__m32_evidence_revocation_advisory_fence.sql","V003__m32_retention_erasure_legal_hold.sql",
-     "V004__m32_directive_lifecycle_capture_fields.sql","V008__m32_consent_followups.sql","V009__m32_care_consent_at_desk.sql","V010__m32_care_consent_optional.sql"))
+     "V004__m32_directive_lifecycle_capture_fields.sql","V008__m32_consent_followups.sql","V009__m32_care_consent_at_desk.sql","V010__m32_care_consent_optional.sql",
+     "V011__m32_case_types_due_dates_breach_and_consent_giver.sql"))
     s.execute(Files.readString(Path.of("db","migration",f)));
   }
   var runtime=new DriverManagerDataSource(url,"medicuria_privacy_runtime","m32-ci-only");
   store=new PrivacyStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),new DataSourceTransactionManager(runtime),Clock.systemUTC(),"medicuria_privacy_runtime");
   consents=new CareConsents(store);followups=new ConsentFollowups(store,24);
   // These tests are about a hospital that requires consent; the default (not required) has its own test below.
-  consents.saveSetting(OFFICER,key(),new CareConsents.Setting(null,null,null,true));
+  consents.saveSetting(OFFICER,key(),new CareConsents.Setting(null,null,null,true,null));
+ }
+
+ @Test void whoGaveTheConsentIsKeptWhenKnownAndNeverRequired(){
+  UUID child=UUID.randomUUID();
+  consents.record(DESK,key(),new CareConsents.Statement(child,"GIVEN","RELATIVE"," Mother Synthetic ","MOTHER","fr",null));opens(child);
+  assertEquals("Mother Synthetic|MOTHER|fr",admin.queryForObject("SELECT giver_name||'|'||giver_relationship||'|'||consent_language FROM medicuria_privacy.directives WHERE subject_ref=?",String.class,child));
+  var saved=body(consents.saveSetting(OFFICER,key(),new CareConsents.Setting(null,null,null,null,15)));
+  assertEquals(15,saved.get("caseDueDays"));assertEquals(true,saved.get("required"),"the other values stay");
  }
 
  @Test void consentAtTheDeskOpensTheRecordAtOnceAndOnlyHere(){
@@ -103,7 +112,7 @@ class CareConsentsPgTest {
   closed(patient,"REFUSED");
   // "Not possible now" never lifts a refusal; a new consent does.
   followups.open(INTAKE,key(),emergency(patient));closed(patient,"REFUSED");
-  consents.record(DESK,key(),new CareConsents.Statement(patient,"GIVEN","RELATIVE"));opens(patient);
+  consents.record(DESK,key(),new CareConsents.Statement(patient,"GIVEN","RELATIVE",null,null,null,null));opens(patient);
   assertEquals("RELATIVE",consents.stateOf(DESK,patient).get("givenBy"));
   // The privacy officer's withdrawal of the directive counts the same.
   UUID directive=UUID.fromString((String)consents.stateOf(DESK,patient).get("directiveId"));
@@ -128,12 +137,12 @@ class CareConsentsPgTest {
   assertEquals(false,store.evaluate(other,patient,"RESEARCH","CARE_TEAM","READ").get("allowed"));
   // The rule switched off again opens a closed record at once.
   UUID here=UUID.randomUUID();closed(here,"NOT_RECORDED");
-  consents.saveSetting(OFFICER,key(),new CareConsents.Setting(null,null,null,false));opens(here);
+  consents.saveSetting(OFFICER,key(),new CareConsents.Setting(null,null,null,false,null));opens(here);
  }
 
  @Test void secondPersonModeWaitsForTheOthers(){
-  assertThrows(Problem.class,()->consents.saveSetting(DESK,key(),new CareConsents.Setting("SECOND_PERSON",null,null,null)));
-  var saved=body(consents.saveSetting(OFFICER,key(),new CareConsents.Setting("SECOND_PERSON",null,null,null)));
+  assertThrows(Problem.class,()->consents.saveSetting(DESK,key(),new CareConsents.Setting("SECOND_PERSON",null,null,null,null)));
+  var saved=body(consents.saveSetting(OFFICER,key(),new CareConsents.Setting("SECOND_PERSON",null,null,null,null)));
   assertEquals("SECOND_PERSON",saved.get("approval"));assertEquals(365,saved.get("validDays"));assertEquals("FACILITY",saved.get("source"));
   UUID patient=UUID.randomUUID();
   var draft=consents.record(DESK,key(),given(patient));
@@ -160,7 +169,7 @@ class CareConsentsPgTest {
   assertThrows(DataAccessException.class,()->deskRow(UUID.randomUUID(),"RESEARCH"));
   consents.record(DESK,key(),refused(UUID.randomUUID()));
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_privacy.care_consent_refusals"));
-  consents.saveSetting(OFFICER,key(),new CareConsents.Setting(null,30,null,null));
+  consents.saveSetting(OFFICER,key(),new CareConsents.Setting(null,30,null,null,null));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_privacy.care_consent_settings SET valid_days=1"));
   UUID patient=UUID.randomUUID();consents.record(DESK,key(),given(patient));
   var s=consents.stateOf(DESK,patient);
@@ -168,7 +177,7 @@ class CareConsentsPgTest {
  }
 
  @Test void anEmergencyAllowsCareForALimitedTime(){
-  consents.saveSetting(OFFICER,key(),new CareConsents.Setting(null,null,10,null));
+  consents.saveSetting(OFFICER,key(),new CareConsents.Setting(null,null,10,null,null));
   UUID patient=UUID.randomUUID(),event=key();
   var opened=followups.open(INTAKE,event,emergency(patient));
   assertEquals(201,opened.status());opens(patient);

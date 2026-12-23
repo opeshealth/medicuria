@@ -39,6 +39,7 @@
     "test:navigation:plain:browser": "node tests/human_readable_workforce_routes.browser.mjs"
   },
   "overrides": {
+    "plist": "^5.0.1",
     "postcss": "^8.5.23",
     "tar": "8.1.10",
     "metro": {

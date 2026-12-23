@@ -5,13 +5,13 @@
  * Each person is one audited command with its own id; the approver is told by the server; the HR file link is asked for straight after.
  */
 import {useRouter} from "next/navigation";
-import {useCallback,useEffect,useMemo,useState} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {Dw15} from "../../drawn/Dw15";
 import {DateInput} from "../../ui/DateInput";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {facilityInstant} from "../../../lib/facility-profile";
-import {jobName,oneByOne,prepareAccount,proposedJob,refusalText,withoutAccount,type HrPerson,type Lang,type StaffAccount} from "../../../lib/identity-and-access/staff-accounts";
-import {askHrLink,loadHrStaff,type HrStaff} from "../../../lib/identity-and-access/staff-hr";
+import {documentName,jobName,notRecorded,oneByOne,prepareAccount,proposedJob,refusalText,withoutAccount,type HrPerson,type Lang,type OnboardingIdentity,type StaffAccount} from "../../../lib/identity-and-access/staff-accounts";
+import {askHrLink,loadHrStaff,onboardingIdentity,type HrStaff} from "../../../lib/identity-and-access/staff-hr";
 import {JobRights} from "../StaffRequestDecision";
 import {pageHref} from "./nav";
 import {NoJobs,Warn,WhoApproves,phaseOf,useStaffAccounts,type Failed} from "./staff-parts";
@@ -21,6 +21,25 @@ import css from "./admin-it.module.css";
 type Choice={code:string;head:boolean};
 type Line={id:string;name:string;account:StaffAccount|null;code:string;linked:boolean};
 const MAX_JOBS=5,SHOWN=50;
+
+/** The drawn identity check: what the HR file says of each chosen person, to compare with the document they show. Read one after the other, once each. */
+function IdentityCheck({people,lang}:{people:readonly HrPerson[];lang:Lang}){
+ const t=(en:string,fr:string)=>lang==="fr"?fr:en;
+ const [seen,setSeen]=useState<Record<string,OnboardingIdentity|"denied"|"failed">>({});const asked=useRef(new Set<string>());
+ const ids=people.map(p=>p.id).join(",");
+ useEffect(()=>{let live=true;void (async()=>{
+  for(const id of ids?ids.split(","):[]){if(!live)return;if(asked.current.has(id))continue;asked.current.add(id);
+   const r=await onboardingIdentity(id);setSeen(old=>({...old,[id]:r.ok?r.data:r.kind==="forbidden"?"denied":"failed"}));}
+ })();return()=>{live=false;};},[ids]);
+ if(!people.length)return null;
+ const cols=[t("Name","Nom"),t("Identity document","Pièce d’identité"),t("Document number","Numéro de la pièce"),t("Employment reference","Référence d’emploi")];
+ return <Card title={t("Identity check","Contrôle d’identité")}><div className="cx-tb"><table className="list-rows"><caption className="visually-hidden">{t("Identity check","Contrôle d’identité")}</caption>
+  <thead><tr>{cols.map(c=><th key={c} scope="col">{c}</th>)}</tr></thead>
+  <tbody>{people.map(p=>{const x=seen[p.id];return <tr key={p.id}><td data-l={cols[0]}><div><b>{p.givenName} {p.familyName}</b></div></td>
+   {typeof x==="object"?<><td data-l={cols[1]}><div>{documentName(lang,x.documentType)}</div></td><td data-l={cols[2]}><div className="tnum">{x.documentNumber||notRecorded(lang)}</div></td><td data-l={cols[3]}><div className="tnum">{x.employmentReference||notRecorded(lang)}</div></td></>
+    :<td colSpan={3} data-l={cols[1]}><div>{x==="denied"?t("Kept by Human Resources: your job does not show it.","Gardé par les ressources humaines : votre poste ne l’affiche pas."):x==="failed"?t("The staff file did not answer.","Le dossier n’a pas répondu."):t("Loading…","Chargement…")}</div></td>}</tr>;})}</tbody></table></div>
+  <p className="fnote">{t("Compare with the document the person shows. Something missing or wrong? Human Resources corrects it in the staff file.","Comparez avec la pièce présentée. Il manque quelque chose ou c’est faux ? Les ressources humaines le corrigent dans le dossier.")}</p></Card>;
+}
 
 export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
  const [shell]=useShellLanguage();const lang:Lang=shell==="fr"?"fr":"en";
@@ -62,7 +81,7 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
  const cols=[t("Name","Nom"),t("Staff ID","Matricule"),t("Department","Service"),t("Position in HR","Fonction aux RH"),t("Jobs","Postes")];
  const good=lines?.filter(x=>!x.code)??[],bad=lines?.filter(x=>x.code)??[],unlinked=good.filter(x=>!x.linked);
  return <Dw15 className={css.root}>
-  <Head icon="user-check" title={t("Onboarding: new accounts","Intégration : nouveaux comptes")} sub={t("Choose people from the Human Resources files and give each a job.","Choisissez des personnes dans les dossiers RH et donnez un poste à chacune.")} id="admin-it-h"
+  <Head icon="user-check" title={t("Onboarding and verification","Intégration et vérification")} sub={t("Choose people from the Human Resources files and give each a job.","Choisissez des personnes dans les dossiers RH et donnez un poste à chacune.")} id="admin-it-h"
    acts={<Btn label={t("Staff accounts","Comptes du personnel")} icon="users" onClick={()=>router.push(pageHref("accounts"))}/>}/>
   {st.list&&<WhoApproves list={st.list} lang={lang}/>}
   {st.phase==="ready"&&<NoJobs lang={lang} jobs={st.jobs} read={st.jobsRead}/>}
@@ -94,6 +113,7 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
     </>:<Empty text={free.length?t("Nobody matches.","Personne ne correspond."):t("Everyone in the Human Resources files has an account or a request.","Chaque personne des dossiers RH a un compte ou une demande.")}/>}
     <p className="fnote">{t("Somebody missing? Human Resources must create the staff file first.","Quelqu’un manque ? Les ressources humaines doivent d’abord créer le dossier.")}</p>
    </div>
+   <IdentityCheck people={people} lang={lang}/>
    <Card title={t("Prepare the accounts","Préparer les comptes")}><form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();void send();}}>
     <label><span>{t("Starts (empty: as soon as approved)","Début (vide : dès l’approbation)")}</span><DateInput type="date" value={from} disabled={busy!==null} onChange={e=>setFrom(e.target.value)}/></label>
     <label><span>{t("Ends (empty: no end)","Fin (vide : sans fin)")}</span><DateInput type="date" value={to} disabled={busy!==null} onChange={e=>setTo(e.target.value)}/></label>

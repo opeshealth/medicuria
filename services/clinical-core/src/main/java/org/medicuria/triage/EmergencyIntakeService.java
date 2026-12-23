@@ -90,7 +90,7 @@ public final class EmergencyIntakeService {
     try{
      if(companion!=null)insertCompanion(c,actor,caseId,patientId,companion,now);
      insertKnownArrival(c,actor,caseId,patientId,arrivalMode,now);
-     EmergencyConsentRelay.raise(c,actor,caseId,patientId,commandId);
+     EmergencyConsentRelay.raise(c,actor,caseId,patientId,commandId);TriageEscalationRelay.raiseArrival(c,actor,caseId,patientId,commandId);
     }catch(SQLException e){throw new IllegalStateException("emergency intake unavailable",e);}
     return fresh;
    });
@@ -136,7 +136,7 @@ public final class EmergencyIntakeService {
      if(ins.executeUpdate()!=1)throw new SQLException("emergency link not persisted");
     }
     if(companion!=null)insertCompanion(c,actor,caseId,patientId,companion,now);
-    EmergencyConsentRelay.raise(c,actor,caseId,patientId,commandId);
+    EmergencyConsentRelay.raise(c,actor,caseId,patientId,commandId);TriageEscalationRelay.raiseArrival(c,actor,caseId,patientId,commandId);
     var scope=new TriagePersistencePort.Scope(actor.tenantId(),actor.facilityId(),patientId,caseId);
     var created=coordinator.arriveIn(unit,scope,command,payload,()->new TriageIntakeService().registerEmergencyProvisional(actor,caseId,patientId,arrivalMode,now));
     return new Result(patientId,caseId,created.revision(),created.auditDigest(),false);

@@ -9,6 +9,7 @@ import java.util.*;
 import org.medicuria.events.ClinicalOutboxDispatcher;
 import org.medicuria.events.ClinicalOutboxDispatcher.Event;
 import org.medicuria.events.ClinicalOutboxRunner;
+import org.medicuria.observation.api.CriticalLimits;
 import org.medicuria.safety.*;
 import org.medicuria.security.TrustedAccessContext;
 
@@ -19,12 +20,13 @@ import org.medicuria.security.TrustedAccessContext;
  * m37.urgentAlertJobs (director and administrator by default), also when nobody is found on duty.
  * The event holds identifiers only and the message is a fixed bilingual sentence: no name, no reading, no reason. The case is read on the triage
  * screens, where the permissions apply. The outbox event id is the M37 command id, so a retry after a lost answer finds the same message.
- * No clinical limit is applied here: a person decided to escalate.
+ * Two more events use the same way: a signed reading beyond a critical limit the hospital itself set (no limit is known here), and an emergency arrival.
  */
 public final class TriageEscalationRelay implements ClinicalOutboxDispatcher.Sink {
  /** The existing alert connection to M37 (the one the imaging and observation alerts use). */
  public static final String PREFIX="MEDICURIA_M06_ALERTS_";
  static final String AGGREGATE="triage_escalation",EVENT="triage.escalation.raised",PATH="/api/v1/operations/connectors/M37/compose";
+ static final String CRITICAL_SIGNED="triage.critical.signed",ARRIVED="triage.emergency.arrived";
  static final Set<String> PERMISSIONS=Set.of("m37:create");
  private static final UUID SENDER=UUID.fromString("00000000-0000-4000-8000-0000000003e0");
  private static final System.Logger LOG=System.getLogger(TriageEscalationRelay.class.getName());
@@ -47,9 +49,39 @@ public final class TriageEscalationRelay implements ClinicalOutboxDispatcher.Sin
   SafetySql.exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,?,?,1,?,?::jsonb)",
    a.tenantId(),a.facilityId(),UUID.randomUUID(),AGGREGATE,after.id(),(long)after.revision(),EVENT,commandId,ContentJson.canonical(payload(after)));
  }
+ /** Written in the transaction of a signature or a finished reassessment when a reading is beyond a critical limit the hospital set (V1237). */
+ public static void raiseCritical(Connection c,TrustedAccessContext a,TriageCase after,UUID commandId) throws SQLException {
+  write(c,a,after.id(),after.patient(),after.revision(),CRITICAL_SIGNED,commandId);
+ }
+ /** Written in the transaction of an emergency arrival when the hospital wants the doctor told at once (setting emergencyArrivalAlert). */
+ static void raiseArrival(Connection c,TrustedAccessContext a,UUID caseId,UUID patientId,UUID commandId) throws SQLException {
+  if(Boolean.TRUE.equals(ArrivalOption.EMERGENCY_ARRIVAL_ALERT.in(c)))write(c,a,caseId,patientId,1L,ARRIVED,commandId);
+ }
+ private static void write(Connection c,TrustedAccessContext a,UUID caseId,UUID patientId,long revision,String type,UUID commandId) throws SQLException {
+  SafetySql.exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,?,?,1,?,?::jsonb)",
+   a.tenantId(),a.facilityId(),UUID.randomUUID(),AGGREGATE,caseId,revision,type,commandId,ContentJson.canonical(Map.of("caseId",caseId.toString(),"patientId",patientId.toString(),"severity","CRITICAL")));
+ }
+ /** Whether the latest reading of a sign, corrected ones left out, is beyond one of these limits of the hospital. Without a limit nothing is judged. */
+ static boolean beyond(TriageCase c,List<CriticalLimits.Limit> limits){
+  var replaced=new HashSet<UUID>();
+  for(var o:c.observations().values())if(o.replaces()!=null)replaced.add(o.replaces());
+  var latest=new HashMap<String,TriageCase.Observation>();
+  for(var o:c.observations().values())if(!replaced.contains(o.id()))latest.merge(o.code()+"\u001f"+o.unit(),o,(x,y)->y.takenAt().isAfter(x.takenAt())?y:x);
+  for(var o:latest.values()){
+   java.math.BigDecimal v;try{v=new java.math.BigDecimal(o.value().strip().replace(',','.'));}catch(NumberFormatException words){continue;}
+   for(var l:limits)if(CriticalLimits.judges(l,o.code(),o.unit())&&l.breachedBy(v))return true;
+  }
+  return false;
+ }
  static Map<String,Object> payload(TriageCase c){return Map.of("caseId",c.id().toString(),"patientId",c.patient().toString(),"severity","CRITICAL");}
  /** The M37 message of one event. An unknown event fails, so it is never marked delivered. */
  static Map<String,Object> message(UUID event,String type){
+  if(CRITICAL_SIGNED.equals(type))return Map.of("commandId",event.toString(),"recipientRef","alert:doctor-on-duty",
+   "title","Triage: a signed reading is beyond the critical limit / Triage : une mesure signée dépasse la limite critique",
+   "body","Open the triage queue and see the patient's latest readings. / Ouvrez la file de triage et consultez les dernières mesures du patient.","severity","CRITICAL","locale","en");
+  if(ARRIVED.equals(type))return Map.of("commandId",event.toString(),"recipientRef","alert:doctor-on-duty",
+   "title","An emergency patient has arrived / Un patient en urgence est arrivé",
+   "body","Open the emergency list: the patient is waiting. / Ouvrez la liste des urgences : le patient attend.","severity","CRITICAL","locale","en");
   if(!EVENT.equals(type))throw new IllegalStateException("unmapped triage escalation event");
   return Map.of("commandId",event.toString(),"recipientRef","alert:doctor-on-duty",
    "title","Triage escalation: a patient needs a doctor now / Alerte du triage : un patient a besoin d’un médecin maintenant",

@@ -592,7 +592,8 @@
   ],
   [
    "R05",
-   "triage:emergency-intake"
+   "triage:emergency-intake",
+   "!consultation:arrival"
   ],
   [
    "R07",
@@ -4981,7 +4982,7 @@
       {
        "en": "Invoices",
        "fr": "Factures",
-       "icon": "ReceiptText",
+       "icon": "FileText",
        "ids": [
         "M19-S03"
        ]
@@ -6426,7 +6427,7 @@
       {
        "en": "Receipts & refunds",
        "fr": "Reçus et remboursements",
-       "icon": "Receipt",
+       "icon": "ReceiptText",
        "ids": [
         "M19-S05",
         "M19-S06"
@@ -6526,7 +6527,7 @@
       {
        "en": "Invoices",
        "fr": "Factures",
-       "icon": "ReceiptText",
+       "icon": "FileText",
        "ids": [
         "M19-S03"
        ]
@@ -6625,7 +6626,7 @@
       {
        "en": "Receipts & refunds",
        "fr": "Reçus et remboursements",
-       "icon": "Receipt",
+       "icon": "ReceiptText",
        "ids": [
         "M19-S05",
         "M19-S06"
@@ -6641,7 +6642,7 @@
       {
        "en": "Invoices",
        "fr": "Factures",
-       "icon": "ReceiptText",
+       "icon": "FileText",
        "ids": [
         "M19-S03"
        ]

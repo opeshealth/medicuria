@@ -74,6 +74,8 @@ public class FacilitySettings {
   SettingSpec.number("pay_hours_per_month","Hours in a working month","Heures dans un mois de travail",173,1,744),
   // V1500 drawing 11 ACT.r_attach: largest file attached to a pay record (registers/facility-settings.d/hr-pay-attachments.json)
   SettingSpec.number("pay_attachment_max_bytes","Largest file attached to a pay record, in bytes","Taille maximale d’un fichier joint à un dossier de paie, en octets",5242880,1024,52428800),
+  // The kinds of file a pay record accepts, one code per kind (PayAttachmentService.KINDS); ANY accepts every kind.
+  SettingSpec.text("pay_attachment_kinds","Kinds of file accepted on a pay record: JPEG, PNG, WEBP, HEIC, PDF, XLSX, DOCX, CSV (comma separated), or ANY","Types de fichier acceptés sur un dossier de paie : JPEG, PNG, WEBP, HEIC, PDF, XLSX, DOCX, CSV (séparés par des virgules), ou ANY","JPEG,PNG,WEBP,HEIC,PDF,XLSX,DOCX,CSV",3,60,"ANY|(JPEG|PNG|WEBP|HEIC|PDF|XLSX|DOCX|CSV)(,(JPEG|PNG|WEBP|HEIC|PDF|XLSX|DOCX|CSV)){0,7}"),
   // CNPS rates: Cameroonian law defaults (pension 4.2 % + 4.2 %, family 7 %, work injury 1.75 %), to confirm with the accountant.
   // CAC: no shipped rate (owner decision 2026-12-19); nothing calculates with it, so an unset value refuses nothing.
   SettingSpec.number("cnps_pension_employee_bp","CNPS pension, employee share, in hundredths of a percent (confirm with your accountant)","Pension CNPS, part salariale, en centièmes de pour cent (à confirmer avec votre comptable)",420,0,10000),

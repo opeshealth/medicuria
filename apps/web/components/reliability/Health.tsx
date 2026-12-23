@@ -3,6 +3,7 @@ import {RefreshCw} from "lucide-react";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {stateWord} from "./state-words";
 import {ServerPanel} from "./ServerPanel";
+import {ServiceLinks} from "./ServiceLinks";
 import {Badge,Empty,FailureView,Loading,RlFrame,styles,toneFor,useLoad,useRl} from "./ui";
 import {call} from "../../lib/reliability/client";
 import type {Page} from "../../lib/reliability/client";
@@ -43,6 +44,7 @@ function Body(){
  const num=(v:string|number|undefined)=>v===undefined?"—":String(v);
  return <>
   <ServerPanel/>
+  <ServiceLinks/>
   <ul className={styles.hub}>
    {(["HEALTHY","DEGRADED","DOWN","UNKNOWN"] as const).map(h=><li key={h} className={styles.card}>
     <h3><Badge tone={toneFor(h)}>{enumLabel(lang,"health",h)}</Badge></h3><strong className={styles.mono}>{sv.filter(x=>x.health===h).length}</strong></li>)}

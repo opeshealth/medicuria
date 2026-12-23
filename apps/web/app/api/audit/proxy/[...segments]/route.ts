@@ -1,4 +1,5 @@
 import {serviceBearer} from "../../../../../lib/service-token";
+import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsConfig,opsCheckCsrf,opsCheckOrigin}
  from "../../../../../lib/operations-auth";
@@ -43,8 +44,9 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
    return fail("idempotency_key_required",422);
   const hinted=Number(request.headers.get("content-length")||"0");
   if(!Number.isFinite(hinted)||hinted>32768)return fail("payload_too_large",413);
-  body=await request.text();
-  if(body.length>32768)return fail("payload_too_large",413);
+  const read=await readBoundedBody(request,32768);
+  if(!read.ok)return fail(read.status===413?"payload_too_large":"malformed_request",read.status);
+  body=read.text;
   try{
    const obj=JSON.parse(body);
    if(!obj||Array.isArray(obj)||typeof obj!=="object")throw Error();

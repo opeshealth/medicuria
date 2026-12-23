@@ -38,7 +38,7 @@ export type RegRow={
 };
 
 export type Phase="loading"|"ready"|"login"|"denied"|"off"|"unavailable";
-export type ReadResult={phase:"ready";rows:RegRow[];ctx?:unknown}|{phase:Exclude<Phase,"loading"|"ready">};
+export type ReadResult={phase:"ready";rows:RegRow[];ctx?:unknown;/** Part of the list could not be read: said above the rows. */warn?:Bi}|{phase:Exclude<Phase,"loading"|"ready">};
 export type ActResult={ok:true}|{ok:false;error:string;status:number};
 export type Input=Record<string,string|boolean>;
 export type ActFn=(row:RegRow,input:Input,ctx:unknown)=>Promise<ActResult>;
@@ -50,6 +50,8 @@ export type CreateFn=(input:Input,ctx:unknown)=>Promise<ActResult>;
 export type Connector={
  read?:()=>Promise<ReadResult>;
  act?:Record<string,ActFn|undefined>;
+ /** What a step must also ask for this one row (for example a sex the hospital has not recorded). */
+ actFields?:(row:RegRow,step:string)=>Field[];
  create?:CreateFn;
  /** Why the screen's list, or its steps, are not connected. */
  reasonRead?:Bi;reasonAct?:Bi;reasonCreate?:Bi;

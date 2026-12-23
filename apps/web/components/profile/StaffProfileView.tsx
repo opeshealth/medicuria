@@ -3,7 +3,7 @@ import {useCallback,useEffect,useState} from "react";
 import {Panel} from "../dashboards/kit";
 import {call} from "../../lib/hr/client";
 import type {Result} from "../../lib/hr/client";
-import {COPY,day,expired,Facts,KIND_LABEL,LoadFailure,StatusBadge} from "./profile-ui";
+import {COPY,CredentialBadge,day,expired,Facts,KIND_LABEL,LoadFailure,StatusBadge} from "./profile-ui";
 import type {Contacts,Credential,Lang} from "./profile-ui";
 import styles from "./profile.module.css";
 
@@ -32,7 +32,7 @@ export function StaffProfileView({id,lang}:{id:string;lang:Lang}){
   </Panel>
   <Panel title={t.credentials} headingLevel={3}>
    {state.data.credentials.length===0?<p>{t.noCredentials}</p>:<ul className={styles.list}>{state.data.credentials.map(c=><li key={c.id} className={styles.item}>
-    <div className={styles.head}><strong>{c.title}</strong><StatusBadge status={c.status} lang={lang}/>{expired(c)&&<StatusBadge status={t.expired} lang={lang}/>}</div>
+    <div className={styles.head}><strong>{c.title}</strong><CredentialBadge c={c} lang={lang}/>{expired(c)&&<StatusBadge status={t.expired} lang={lang}/>}</div>
     <Facts rows={[[t.kind,KIND_LABEL[c.kind]?.[lang]],[t.number,c.number],[t.issuer,c.issuer],[t.issuedOn,day(c.issuedOn)],[t.expiresOn,day(c.expiresOn)],[t.documentRef,c.documentRef]]}/>
    </li>)}</ul>}
   </Panel>

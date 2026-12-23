@@ -317,6 +317,14 @@
           },
           "readinessConfirmed": {
             "type": "boolean"
+          },
+          "displacedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "V1331: an emergency took the room; the case waits for a new time."
           }
         }
       }

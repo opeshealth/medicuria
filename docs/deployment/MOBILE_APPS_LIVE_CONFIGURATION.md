@@ -59,3 +59,19 @@ not in this repository. Build the `preview` profile (Android APK). The apps regi
 and `com.medicuria.patient://oauth/callback`; the staff client may exchange for the offline and HR audiences, the patient client for portal
 and offline. The synthetic issuer has no `end_session_endpoint` or `revocation_endpoint`, so sign-out clears the app and does not end the
 issuer session.
+
+## Workforce app (`apps/workforce-mobile`, every job, phones, tablets and iPad)
+
+Set these in the EAS environment `production` of its Expo project; the `hospital` profile (installable Android file) and the `production` profile (store) read them.
+Nothing is written in `eas.json`. A build without the first four shows "This app is not ready yet" with the code in the last column.
+
+| Variable | Needed | Value the owner sets | Code |
+| --- | --- | --- | --- |
+| `EXPO_PUBLIC_MEDICURIA_SERVER` | yes | The hospital's own https address, without a path. Sign-in (`/oidc`), gateway (`/api/mobile/v1`), offline sync (`/api/v1/offline`), name and seal are found under it | A1, A4 |
+| `EXPO_PUBLIC_MEDICURIA_CLIENT_ID` | yes | The workforce public client registered on the hospital's sign-in service, redirect `com.medicuria.app://oauth/callback` | A2 |
+| `EXPO_PUBLIC_MEDICURIA_GATEWAY_AUDIENCE` | yes | The mobile gateway audience that client may exchange for | A3 |
+| `EXPO_PUBLIC_MEDICURIA_ISSUER_ALIASES` | while it applies | Older names the sign-in service still gives itself, comma separated. The app then accepts that name but still calls only the hospital's address | |
+| `EXPO_PUBLIC_MEDICURIA_OFFLINE_AUDIENCE` | for offline sync | The offline service audience | |
+| `EXPO_PUBLIC_MEDICURIA_OIDC_ISSUER`, `_GATEWAY_URL`, `_OFFLINE_API` | no | Only when one address is not under the hospital's address | |
+| `EXPO_PUBLIC_MEDICURIA_DEMO` | never for a hospital | `1` shows job buttons on a training server | |
+

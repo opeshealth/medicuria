@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Builds and boots the synthetic stack, seeds synthetic data and health-checks every service. A stack that already exists keeps its data.
+# For tests and builds: it starts the base set only, without staff sign-in and without the links between the services. A hospital is installed with
+# install-hospital.sh.
 # Exit 0 only if every started service is healthy, seeding worked and the clinical auth probe passed.
 #   up.sh           leave the stack running
 #   up.sh --down    tear it down (with its volumes) afterwards; refused on a stack that already holds data

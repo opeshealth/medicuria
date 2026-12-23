@@ -116,7 +116,7 @@ class DomainRulesTest {
   assertEquals("identity_denied",code(jwt(Map.of("medicuria_facility","nope"))));
   assertEquals("grant_denied",code(jwt(Map.of("medicuria_permissions",List.of("m30:root")))));
   assertEquals("grant_denied",code(jwt(Map.of("medicuria_permissions",List.of("m26:order_read")))));
-  assertEquals("grant_denied",code(jwt(Map.of("medicuria_permissions",List.of("m30:rollback","m30:rollback")))));
+  assertEquals(java.util.Set.of("m30:rollback"),Platform.actorFrom(jwt(Map.of("medicuria_permissions",List.of("m30:rollback","m30:rollback","m26:order_read"))),NOW).grants());
   assertEquals("grant_expired",code(jwt(Map.of("medicuria_grant_expires",NOW.minusSeconds(1).getEpochSecond()))));
   assertEquals("grant_expired",code(jwt(Map.of("medicuria_grant_expires",NOW.plusSeconds(3600).getEpochSecond()))));
   assertEquals(403,Platform.Errors.status("reviewer_must_be_independent").value());

@@ -16,6 +16,7 @@ import {DeliveryLimits,ProviderShare} from "./ProviderShare";
 import {RoleRoutes} from "./RoleRoutes";
 import {CriticalNoteRule} from "./CriticalNoteRule";
 import {UrgentAlertReceivers} from "./UrgentAlertReceivers";
+import {AlertCover} from "./AlertCover";
 import {DetailPanel} from "../ui/DetailPanel";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import v24 from "./notification-actions.module.css";
@@ -238,7 +239,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
     <button type="button" className={v24.primary} disabled={busy} onClick={()=>{void ask({title:t.sweepEsc,message:t.confirmSweep,confirmLabel:t.sweepEsc,tone:"primary"}).then(ok=>{if(ok)void run<{escalated:number}>("POST","connectors/M37/escalations/sweep",{},d=>t.escalated+": "+d.escalated);});}}><BellRing className="icon-md" aria-hidden="true"/>{t.sweepEsc}</button>
     <button type="button" className={v24.secondary} disabled={busy} onClick={()=>{void ask({title:t.sweepUnc,message:t.confirmSweep,confirmLabel:t.sweepUnc,tone:"primary"}).then(ok=>{if(ok)void run<{retried:number}>("POST","connectors/M37/unconfirmed/sweep",{},d=>t.retried+": "+d.retried);});}}><AlarmClock className="icon-md" aria-hidden="true"/>{t.sweepUnc}</button>
     <button type="button" className={v24.secondary} disabled={busy} onClick={()=>{void ask({title:t.dispatch,message:t.confirmDispatch,confirmLabel:t.dispatch,tone:"primary"}).then(ok=>{if(ok)void run("POST","connectors/M37/dispatch",{});});}}><Send className="icon-md" aria-hidden="true"/>{t.dispatch}</button></div></div>}
-  {screen==="M37-S03"&&cfg&&<><ProviderShare api={api} lang={lang}/><DeliveryLimits api={api} lang={lang}/><RoleRoutes api={api} lang={lang}/><UrgentAlertReceivers api={api} lang={lang} revision={cfg.revision} onRevision={revision=>setCfg(c=>c&&{...c,revision})}/><CriticalNoteRule api={api} lang={lang} revision={cfg.revision} onRevision={revision=>setCfg(c=>c&&{...c,revision})}/><ReceiptKeys lang={lang}/></>}
+  {screen==="M37-S03"&&cfg&&<><ProviderShare api={api} lang={lang}/><DeliveryLimits api={api} lang={lang}/><RoleRoutes api={api} lang={lang}/><AlertCover api={api} lang={lang} revision={cfg.revision} onRevision={revision=>setCfg(c=>c&&{...c,revision})}/><UrgentAlertReceivers api={api} lang={lang} revision={cfg.revision} onRevision={revision=>setCfg(c=>c&&{...c,revision})}/><CriticalNoteRule api={api} lang={lang} revision={cfg.revision} onRevision={revision=>setCfg(c=>c&&{...c,revision})}/><ReceiptKeys lang={lang}/></>}
   {screen==="M37-S03"&&cfg&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void saveSettings();}}>
    <FormSection legend={t.settingsTitle} columns={2} note={t.settingsNote}>
     {([["internal",t.chInternal],["email",t.chEmail],["sms",t.chSms],["push",t.chPush]] as const).map(([k,l])=><CheckField key={k} id={"cfg-"+k} lang={lang} label={l} checked={cfg[k]} onChange={v=>setCfg({...cfg,[k]:v})}/>)}

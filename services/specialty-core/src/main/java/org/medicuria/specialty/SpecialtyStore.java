@@ -393,7 +393,9 @@ public class SpecialtyStore{
    return super.getColumnValue(rs,column);
   }
  };
- public List<Map<String,Object>> worklist(Actor a,int limit,String status,String packageCode,Boolean followupDue){
+ public List<Map<String,Object>> worklist(Actor a,int limit,String status,String packageCode,Boolean followupDue){return worklist(a,limit,status,packageCode,followupDue,null);}
+ /** patient: only this patient's episodes, for the patient record. */
+ public List<Map<String,Object>> worklist(Actor a,int limit,String status,String packageCode,Boolean followupDue,UUID patient){
   a.require("m17:read");
   if(limit<1||limit>100)throw new Problem("invalid_limit");
   if(status!=null&&!STATUSES.contains(status))throw new Problem("invalid_status");
@@ -402,9 +404,9 @@ public class SpecialtyStore{
    "SELECT e.id,e.patient_ref,e.package_code,e.status,e.version,e.responsible_clinician,e.episode_start,e.created_at,"+
    "(SELECT min(f.due_on) FROM medicuria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED') AS next_followup_due,"+
    "(SELECT count(*) FROM medicuria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED' AND f.due_on<=current_date) AS followups_due "+
-   "FROM medicuria_specialty.episodes e WHERE e.cell_id=? AND e.facility_id=? AND (?::text IS NULL OR e.status=?) AND (?::text IS NULL OR e.package_code=?) "+
+   "FROM medicuria_specialty.episodes e WHERE e.cell_id=? AND e.facility_id=? AND (?::text IS NULL OR e.status=?) AND (?::text IS NULL OR e.package_code=?) AND (?::uuid IS NULL OR e.patient_ref=?) "+
    "AND (?::boolean IS NOT TRUE OR EXISTS(SELECT 1 FROM medicuria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED' AND f.due_on<=current_date)) "+
-   "ORDER BY e.created_at DESC,e.id LIMIT ?",CALENDAR_ROWS,a.cell(),a.facility(),status,status,packageCode,packageCode,followupDue,limit));
+   "ORDER BY e.created_at DESC,e.id LIMIT ?",CALENDAR_ROWS,a.cell(),a.facility(),status,status,packageCode,packageCode,patient,patient,followupDue,limit));
  }
  /**
   * Current standing of a record the owner attested when it was saved. The highest source revision decides: a withdrawal,

@@ -38,7 +38,10 @@ test("day totals come from the service's own sum, a used transaction number is n
  const books=read("Books.tsx"),words=read("words.ts");
  for(const x of ["IS_REVERSAL","OTHER_DOCUMENT","REVERSED","SAME_PERSON"])assert.ok(books.includes('b==="'+x+'"'),x);
  for(const [,s] of books.slice(books.indexOf("const noReversal"),books.indexOf("const cols",books.indexOf("const noReversal"))).matchAll(/return "([^"]+)";/g))assert.ok(words.includes('"'+s+'":'),"in French: "+s);
- for(const f of ["Approvals.tsx","Accounts.tsx"])assert.match(read(f),/"deposits\/"\+str\(\w+\.checkId\)\+"\/verification"/,f+" checks a transferred deposit like a payment");
+ for(const f of ["CheckPayment.tsx","Accounts.tsx"])assert.match(read(f),/"deposits\/"\+str\(\w+\.checkId\)\+"\/verification"/,f+" checks a transferred deposit like a payment");
+ // One check for both screens: the checker types the statement's number, and can say the money never came.
+ for(const f of ["Approvals.tsx","ReceiptsRefunds.tsx"])assert.match(read(f),/checkPaymentActs\(/,f);
+ assert.doesNotMatch(read("CheckPayment.tsx"),/evidenceRef:str\(/);assert.match(read("CheckPayment.tsx"),/"\/not-received"/);
 });
 test("money is only added: payments, refunds, shifts and decisions are POSTs; nothing edits or deletes",()=>{
  for(const f of pages)assert.doesNotMatch(read(f),/"(PUT|PATCH|DELETE)"/,f);

@@ -114,6 +114,8 @@ Times on the API are UTC instants. The hospital's time zone decides only which c
 | `MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS` | Environment of clinical-core | 24 | A whole number from 0 to 720. Anything else stops the start with a message that names the setting. 0 means a new consultation never continues an older open visit | Deployer |
 | `MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS` | Environment of clinical-core | 24 | A whole number from 1 to 720. Anything else stops the start with a message that names the setting. A patient sent to a consultation point who is not yet eligible (not triaged, not signed, not paid) is held and looked at again every few seconds; a request older than this is closed as expired, with an audit entry, and staff send the patient again if needed | Deployer |
 | `MEDICURIA_M03_PAYMENT_CLEARED_STATES` | Environment of clinical-core | None: every routine call is refused until it is set | Comma-separated M19 payment states; an unknown state, or `FEE_NOT_CONFIGURED`, counts as not set | Deployer, on the hospital administrator's decision |
+| `MEDICURIA_M03_BILLING_NOT_ANSWERING` | Environment of clinical-core | `CONTINUE`: while billing does not answer, a routine patient goes on and is marked `TO_BE_PAID` | `HOLD` makes the patient wait; anything else counts as `CONTINUE` | Deployer, on the hospital administrator's decision |
+| `MEDICURIA_HAND_OFF_LATE_MINUTES` | Environment of clinical-core and pharmacy-core | 15 | A whole number from 1 to 1440; anything else counts as 15 | Deployer |
 | `MEDICURIA_M03_SELF_CHECKIN_ACTOR_ID`, `MEDICURIA_M03_SELF_CHECKIN_FACILITY_ID` | Environment of clinical-core | None: self check-in by QR code answers `self_check_in_not_configured`; staff registration works. A start-up warning says so | Canonical UUIDs | Deployer |
 | `MEDICURIA_M03_QUEUE_CALLS_` + connection values, `MEDICURIA_M03_QUEUE_CALL_CHANNELS` | Environment of clinical-core | None: a call is shown on the waiting-room display and in the portal; no SMS or push message is sent | Channels: `sms`, `push` or both | Deployer |
 
@@ -136,3 +138,7 @@ No NetworkPolicy changes. clinical-core already reaches the database and the edg
 ## Evidence
 
 `python deploy/production/tests/clinical_optional_connections.py --helm <path-to-Helm>` covers off, on and half-configured cases on the rendered chart. `sedm_migrator_pg18.py --execute-disposable --all-services` checks the dispatcher login on PostgreSQL 18.6. No cluster, secret store, issuer or live peer has been used.
+
+## M10 caesarean call to theatre (M14)
+
+A caesarean call opens the theatre request in operations-core and alerts theatre. The chart has no settings group for it yet: clinical-core reads `MEDICURIA_M14_REQUESTS_ORIGIN`, `_ISSUER`, `_AUDIENCE`, `_TOKEN_ENDPOINT`, `_CLIENT_ID` and `_CLIENT_SECRET_FILE`. While they are not set the call still reaches the doctor on duty, it waits for theatre, and it is sent when the connection is configured if the labour is still open.

@@ -19,6 +19,7 @@
     ],
     "tables": [
       "clinical_outbox",
+      "clinical_outbox_resends",
       "clinical_inbox",
       "clinical_read_audit",
       "clinical_workflow_rules",
@@ -66,6 +67,7 @@
         "emergency_pre_alert*"
       ],
       "dependsOn": [
+        "M06",
         "M01",
         "M04",
         "M11",
@@ -85,6 +87,7 @@
         "admission_*",
         "encounter_outcomes",
         "death_confirmations",
+        "discharge_payment_checks",
         "encounter_worklist_index",
         "practitioner_*",
         "professional_authority_*",
@@ -92,7 +95,8 @@
         "adt_fluid_balance_entries",
         "adt_stay_details",
         "adt_ward_observation_settings",
-        "adt_discharge_plan_lines"
+        "adt_discharge_plan_lines",
+        "adt_discharge_cancellations"
       ],
       "dependsOn": [
         "M01"
@@ -163,7 +167,8 @@
       ],
       "dependsOn": [
         "M01",
-        "M07"
+        "M07",
+        "M04"
       ]
     },
     {
@@ -216,7 +221,8 @@
         "lab_*"
       ],
       "dependsOn": [
-        "M01"
+        "M01",
+        "M04"
       ]
     },
     {
@@ -242,7 +248,9 @@
         "statistics_*"
       ],
       "dependsOn": [
-        "M03"
+        "M03",
+        "M04",
+        "M10"
       ]
     }
   ],

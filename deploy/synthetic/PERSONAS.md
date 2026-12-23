@@ -214,7 +214,7 @@ Every staff account (not patient portal accounts) also holds the HR audience sel
 | M18 | `portalstaffphone` | Staff member (phone app) | operations | m37:read, m37:acknowledge, m37:receipt |
 | M18 | `selfcheckin` | Self check-in kiosk and public screens (no names) | clinical | none (session only) |
 | M10 | `midwife` | Midwife | clinical | none (session only) |
-| M14 | `recoverynurse` | Recovery nurse | operations | m14:read, m14:handover |
+| M14 | `recoverynurse` | Recovery nurse | operations | m14:read, m14:recovery, m14:handover |
 | M14 | `sterilisationtech` | Sterilisation technician | operations | m14:read, m14:readiness |
 | M12 | `imagingreception` | Imaging reception clerk | scheduling | m02:read |
 | M37 | `staffselfservice` | Staff self-service | operations | m37:read, m37:acknowledge, m37:receipt |

@@ -52,8 +52,8 @@ test("one filled action per row, chosen by the ticket's state and by who started
 });
 
 test("every queue action is one repeatable command, and a lost reply offers Try again with the kept command",()=>{
- assert.match(queue,/queueCommand\(entry,action,newIntentKey\(\),why\)/);
- assert.match(queue,/sameCommand\(last\.command,entry,action,why\)\?last\.command/);
+ assert.match(queue,/queueCommand\(entry,action,newIntentKey\(\),why,pointId\)/);
+ assert.match(queue,/sameCommand\(last\.command,entry,action,why,pointId\)\?last\.command/);
  assert.match(queue,/sendQueueCommand\(command,body=>postQueueAction\(command\.entryId,body\)\)/);
  assert.match(queue,/function tryAgain\(\)\{const last=kept\.current;if\(last\)void send\(last\.entry,last\.command\);\}/);
  assert.doesNotMatch(queue+chart,/expectedRevision:/,"no screen builds a queue action by hand");

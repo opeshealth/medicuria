@@ -363,6 +363,15 @@ final class MedicationPgIntegrationTest {
   s.rel(ph).resolveStop(ph,UUID.randomUUID(),t.ticket(),t.dispense(),"HANDOVER_DID_NOT_OCCUR",ph.actorId(),s.now());
   assertEquals("AUTHORIZED_FOR_HANDOVER",consume(ticket(x,p,"10"),UUID.randomUUID(),s.now()).get("decision"));
  }
+ /** The pharmacy says by itself that a released medicine was never collected, and that one reached the wrong person: the quantity is free again each time. */
+ @Test void aReleaseWithoutAStopIsSettledByThePharmacy()throws Exception{
+  ready();s.configured();var a=s.prescriber();var ph=s.pharmacy();UUID p=patient();s.assessAllergy(a,p);UUID x=signed(a,p,null);
+  var t=ticket(x,p,"10");consume(t,UUID.randomUUID(),s.now());
+  refused("no_open_stop",()->s.rel(ph).resolveStop(ph,UUID.randomUUID(),t.ticket(),t.dispense(),"GIVEN_IN_ERROR",ph.actorId(),s.now()));
+  s.rel(ph).resolveStop(ph,UUID.randomUUID(),t.ticket(),t.dispense(),"HANDOVER_DID_NOT_OCCUR",ph.actorId(),s.now());
+  assertEquals("NOT_HANDED_OVER",str("SELECT reason_code FROM medication_release_stops WHERE ticket_id=?",t.ticket()));
+  assertEquals("AUTHORIZED_FOR_HANDOVER",consume(ticket(x,p,"10"),UUID.randomUUID(),s.now()).get("decision"));
+ }
  @Test void aHospitalMayAskForTheInformationFirst()throws Exception{
   ready();s.configured();var a=s.prescriber();UUID p=patient();
   UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");long r=rev(p);

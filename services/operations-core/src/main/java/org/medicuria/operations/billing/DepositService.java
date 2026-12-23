@@ -30,7 +30,7 @@ public class DepositService {
 
  static final String REFUND_SQL="SELECT r.refund_id AS \"refundId\",r.deposit_id AS \"depositId\",r.account_id AS \"accountId\",d.receipt_number AS \"depositReceiptNumber\","+
   "r.amount_minor AS \"amountMinor\",r.currency,r.reason,r.status,r.requested_at AS \"requestedAt\",r.decided_at AS \"decidedAt\",r.decision_note AS \"decisionNote\","+
-  "r.settled_at AS \"settledAt\",r.settlement_ref AS \"settlementRef\",r.journal_id AS \"journalId\",r.version,(r.requested_by=?) AS \"requestedByMe\" "+
+  "r.settled_at AS \"settledAt\",r.settlement_ref AS \"settlementRef\",r.journal_id AS \"journalId\",r.kind,r.version,(r.requested_by=?) AS \"requestedByMe\" "+
   "FROM "+S+"m19_deposit_refunds r JOIN "+S+"m19_folio_deposits d ON d.cell_id=r.cell_id AND d.facility_id=r.facility_id AND d.deposit_id=r.deposit_id ";
 
  private Map<String,Object> lockDeposit(OperationWorkflow.Actor a,UUID id){
@@ -66,11 +66,42 @@ public class DepositService {
    if(Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM "+S+"m19_tender_types WHERE cell_id=? AND facility_id=? AND code=? AND (kind='CASH' OR requires_gateway))",Boolean.class,a.cell(),a.facility(),d.get("tender_code"))))
     throw BillingException.conflict("verification_not_applicable");
    if(a.actor().equals(d.get("received_by")))throw BillingException.denied("maker_checker_violation");
+   if(!core.jdbc.queryForList("SELECT 1 FROM "+S+"m19_deposit_refunds WHERE cell_id=? AND facility_id=? AND deposit_id=? AND kind='NOT_RECEIVED'",a.cell(),a.facility(),depositId).isEmpty())throw BillingException.conflict("payment_marked_not_received");
    try{core.jdbc.update("INSERT INTO "+S+"m19_deposit_verifications(cell_id,facility_id,deposit_id,evidence_ref,verified_by) VALUES(?,?,?,?,?)",a.cell(),a.facility(),depositId,evidence,a.actor());}
    catch(org.springframework.dao.DuplicateKeyException e){throw BillingException.conflict("deposit_already_verified");}
    core.event(c,"DEPOSIT",depositId,"VERIFIED","HELD","HELD","m19.deposit.verified",Map.of("accountId",d.get("account_id").toString()));
    billing.clearance.recalculate(c,(UUID)d.get("account_id"));
    return Map.of("depositId",depositId.toString(),"verified",true);
+  });
+ }
+
+ /**
+  * The person who checks transfers found that this deposit never reached the hospital, while it was still unused: it holds nothing any more. Never by
+  * the cashier who recorded it, never after it was checked as received; nothing is paid out and the reason is kept.
+  */
+ public Map<String,Object> notReceived(Cmd c,UUID depositId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:payment_verify");
+  Body b=Body.of(raw,"reason");String reason=b.text("reason",240);
+  return core.command(c,BillingCore.fingerprint("deposit.not_received","id",depositId,"body",new TreeMap<>(raw)),()->{
+   Map<String,Object> d=lockDeposit(a,depositId);
+   Map<String,Object> t=core.jdbc.queryForMap("SELECT kind,requires_gateway,ledger_account_code FROM "+S+"m19_tender_types WHERE cell_id=? AND facility_id=? AND code=?",a.cell(),a.facility(),d.get("tender_code"));
+   if("CASH".equals(t.get("kind"))||Boolean.TRUE.equals(t.get("requires_gateway")))throw BillingException.conflict("verification_not_applicable");
+   if(a.actor().equals(d.get("received_by")))throw BillingException.denied("maker_checker_violation");
+   if(!core.jdbc.queryForList("SELECT 1 FROM "+S+"m19_deposit_verifications WHERE cell_id=? AND facility_id=? AND deposit_id=?",a.cell(),a.facility(),depositId).isEmpty())throw BillingException.conflict("deposit_already_verified");
+   long amount=n(d.get("amount_minor"));
+   if(held(a,d)!=amount)throw BillingException.conflict("deposit_already_used");
+   UUID id=UUID.randomUUID();String cur=d.get("currency").toString().trim();
+   core.jdbc.update("INSERT INTO "+S+"m19_deposit_refunds(cell_id,facility_id,refund_id,deposit_id,account_id,amount_minor,currency,reason,requested_by,kind) VALUES(?,?,?,?,?,?,?,?,?,'NOT_RECEIVED')",
+    a.cell(),a.facility(),id,depositId,d.get("account_id"),amount,cur,reason,ChargeCaptureService.CAPTURE_PRINCIPAL);
+   core.jdbc.update("UPDATE "+S+"m19_deposit_refunds SET status='APPROVED',decided_by=?,decided_at=clock_timestamp(),version=version+1 WHERE cell_id=? AND facility_id=? AND refund_id=?",a.actor(),a.cell(),a.facility(),id);
+   UUID journal=core.post(a,"DEPOSIT_REFUND","DEPOSIT_REFUND",id,cur,null,
+    List.of(new Line(core.systemAccount(a,"PATIENT_DEPOSITS"),amount,0),new Line((String)t.get("ledger_account_code"),0,amount)));
+   core.jdbc.update("UPDATE "+S+"m19_deposit_refunds SET status='SETTLED',settled_by=?,settled_at=clock_timestamp(),settlement_ref='NOT_RECEIVED',journal_id=?,version=version+1 WHERE cell_id=? AND facility_id=? AND refund_id=?",
+    a.actor(),journal,a.cell(),a.facility(),id);
+   core.jdbc.update("UPDATE "+S+"m19_folio_deposits SET refunded_minor=refunded_minor+? WHERE cell_id=? AND facility_id=? AND deposit_id=?",amount,a.cell(),a.facility(),depositId);
+   core.event(c,"DEPOSIT",depositId,"NOT_RECEIVED","HELD","HELD","m19.deposit.not_received",Map.of("accountId",d.get("account_id").toString(),"amountMinor",amount,"reversalId",id.toString()));
+   billing.clearance.recalculate(c,(UUID)d.get("account_id"));
+   return Map.of("depositId",depositId.toString(),"status","NOT_RECEIVED","amountMinor",amount);
   });
  }
 

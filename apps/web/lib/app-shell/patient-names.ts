@@ -1,11 +1,12 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {uuid} from "../clinical-bff";
-import {readNamesTogether} from "../registry/names-together";
+import {readNamesTogether,rememberedName} from "../registry/names-together";
 
-const MAX_NAMES=100,GATHER_MS=120;
+const MAX_NAMES=100,GATHER_MS=30;
+const nameOf=(v:unknown)=>typeof v==="string"?v.trim().slice(0,120):"";
 /** Names for the patients on a worklist, from the M01 registry read. The server decides per session and patient: a refused read
- * leaves the short reference in place and is not asked again. Nothing is stored outside this component. */
+ * leaves the short reference in place and is not asked again. A name read a few minutes ago is drawn at once while it is read again. */
 export function usePatientNames(ids:readonly (string|null|undefined)[]){
  const [names,setNames]=useState<Record<string,string>>({});
  const settled=useRef(new Set<string>());
@@ -20,7 +21,7 @@ export function usePatientNames(ids:readonly (string|null|undefined)[]){
    const read:Record<string,string>={};
    for(const [id,v] of Object.entries(answers)){
     if(v!==undefined)settled.current.add(id);
-    const name=typeof v?.legalName==="string"?v.legalName.trim().slice(0,120):"";
+    const name=nameOf(v?.legalName);
     if(name)read[id]=name;
    }
    if(Object.keys(read).length)setNames(previous=>({...previous,...read}));
@@ -31,7 +32,7 @@ export function usePatientNames(ids:readonly (string|null|undefined)[]){
  return useCallback((id:unknown)=>{
   const value=typeof id==="string"?id:"";
   if(!value)return "—";
-  const name=names[value.toLowerCase()],short=value.slice(0,8);
+  const key=value.toLowerCase(),name=names[key]??(settled.current.has(key)?"":nameOf(rememberedName(key)?.legalName)),short=value.slice(0,8);
   return name?name+" · "+short:short;
  },[names]);
 }

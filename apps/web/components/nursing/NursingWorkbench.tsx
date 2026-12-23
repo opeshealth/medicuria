@@ -398,6 +398,8 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const sure=async(label:string,patientId:unknown,run:()=>void,danger=false)=>{if(await ask({title:label,message:t.confirm.replace("{action}",label).replace("{name}",patientName(patientId)),confirmLabel:label,tone:danger?"danger":"primary"}))run();};
  const unread=(failure:ReadFailure,again:()=>void)=><div className={styles.unread}><UnreadList failure={failure} reading={false}/><button type="button" className={actions.secondary} onClick={again}><RefreshCw aria-hidden="true"/>{t.retry}</button></div>;
  const when=(value:unknown)=>str(value)?showTime(str(value)):"—";
+ /** No published shift covered the sender (or, once accepted, the receiver): the handover stands and says so. */
+ const unverified=(h:Record<string,unknown>)=>h.senderShiftVerified===false||h.receiverShiftVerified===false?" · "+(lang==="fr"?"Service non vérifié":"Shift not verified"):"";
  const side=(list:Listing,empty:string,body:(rows:Json[])=>ReactNode)=>list.failure?unread(list.failure,()=>setTick(n=>n+1)):!list.rows?<StateMessage kind="loading" message={t.loading}/>:!list.rows.length?<StateMessage kind="empty" message={empty}/>:body(list.rows);
 
  const taskTable=(rows:Json[],open:(row:Json)=>void,label:string=t.open)=>!rows.length?<StateMessage kind="empty" message={t.empty}/>:
@@ -482,7 +484,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   </section>
   <PrintRow start><button type="button" className={printButton} disabled={!received.rows?.length} onClick={()=>handoverSheet.print(t.sheetTitle)}><Printer aria-hidden="true"/>{t.printSheet}</button></PrintRow>
   {handoverSheet.sheet(t.sheetTitle,<table><thead><tr><th>{t.patient}</th><th>{t.colNote}</th><th>{t.colReceived}</th><th>{t.colState}</th></tr></thead>
-   <tbody>{(received.rows??[]).map(h=><tr key={str(h.handoverId)}><td>{patientName(h.patientId)}</td><td>{str(h.situation)||"—"}</td><td>{when(h.submittedAt)}</td><td>{t.waitingAccept}</td></tr>)}</tbody></table>)}
+   <tbody>{(received.rows??[]).map(h=><tr key={str(h.handoverId)}><td>{patientName(h.patientId)}</td><td>{str(h.situation)||"—"}</td><td>{when(h.submittedAt)}{unverified(h)}</td><td>{t.waitingAccept}</td></tr>)}</tbody></table>)}
   <NurseHandoverRound lang={lang}/>
  </>;
  // <total-nurse-3> begin: Handover > Write handover is the drawn full page for the nurse (the side panel below stays for the other roles)
@@ -639,7 +641,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
      <thead><tr><th scope="col">{t.hoNumber}</th><th scope="col">{t.hoShift}</th><th scope="col">{t.hoFrom}</th><th scope="col">{t.hoTo}</th><th scope="col">{t.hoPatients}</th><th scope="col">{t.hoProgress}</th><th scope="col">{t.hoAction}</th></tr></thead>
      <tbody>{rows.map(h=>{const id=str(h.handoverId);return <tr key={id} data-focused={focusHandoverId&&id.toLowerCase()===focusHandoverId||undefined}>
       <td data-label={t.hoNumber}><span title={t.noFigure}>—</span></td>
-      <td data-label={t.hoShift}>{when(h.submittedAt)}</td>
+      <td data-label={t.hoShift}>{when(h.submittedAt)}{unverified(h)}</td>
       <td data-label={t.hoFrom}>{staffName(senderOf(h))}</td>
       <td data-label={t.hoTo}>{t.me}</td>
       <td data-label={t.hoPatients}>{patientName(h.patientId)}</td>
@@ -648,7 +650,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
      </tr>;})}</tbody></table></div>)
     :hoTab==="sent"?(f.encounter?<>
      <div className="form-stack"><FormSection legend={t.reject+" / "+t.withdraw}>{reasonField("handover")}</FormSection></div>
-     {side(stayHandovers,t.noSent,rows=><ul className={styles.cards}>{rows.map(h=><li className={styles.revision} key={str(h.handoverId)}><p>{display(h.status)} · {t.submittedAt} {when(h.submittedAt)}</p>{progress(h)}{sbar(h)}
+     {side(stayHandovers,t.noSent,rows=><ul className={styles.cards}>{rows.map(h=><li className={styles.revision} key={str(h.handoverId)}><p>{display(h.status)} · {t.submittedAt} {when(h.submittedAt)}{unverified(h)}</p>{progress(h)}{sbar(h)}
       {h.status==="SUBMITTED"&&<div className={styles.actions}><button type="button" disabled={busy||!why("handover")} onClick={()=>void sure(t.withdraw,f.patient,()=>void act("ho-withdraw-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/withdraw",{reasonCode:f.reason}),true)}><Undo2 aria-hidden="true"/>{t.withdraw}</button></div>}</li>)}</ul>)}
     </>:<p className={d2.quiet} role="status">{t.sentPickStay}</p>)
     :<p className={d2.quiet} role="status">{t.historyNotYet}</p>}
@@ -656,7 +658,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
    {/* "Open": the whole note (SBAR, what is carried over), with Accept, Send back, the chart and printing. */}
    <DetailPanel open={!!hoOpen} onClose={()=>setHoOpenId("")} title={hoOpen?patientName(hoOpen.patientId):t.hoList} closeLabel={lang==="fr"?"Fermer":"Close"} wide>
     {hoOpen&&<>
-     <p>{t.submittedAt} {when(hoOpen.submittedAt)} · {t.hoFrom} {staffName(senderOf(hoOpen))}</p>
+     <p>{t.submittedAt} {when(hoOpen.submittedAt)} · {t.hoFrom} {staffName(senderOf(hoOpen))}{unverified(hoOpen)}</p>
      {progress(hoOpen)}
      <HandoverCarryOverSummary handover={hoOpen}/>
      {sbar(hoOpen)}

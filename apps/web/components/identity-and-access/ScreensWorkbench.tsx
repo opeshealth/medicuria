@@ -11,6 +11,7 @@ import {stateWord} from "../reliability/state-words";
 import {showTime} from "../../lib/facility-profile";
 import {Badge,Button,CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage,WorklistTable,WithInFrontConfirm,useConfirmDialog} from "../dashboards/kit";
 import {StaffField} from "./StaffField";
+import {PatientPicker} from "../shared-pickers/pickers";
 import {useDepartmentStep} from "./DepartmentStep";
 import {AccessFrame,StatusBadge,refusal,useWho,useWorklist,type LoadState,type Notice} from "./AccessFrame";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
@@ -41,7 +42,7 @@ const T={
   confirmRevokeText:"This person is signed out at once.",revoked:"Withdrawn",active:"Active",ended:"Ended",
   sessionsEmpty:"No session is recorded in this list. Sign-ins with a staff ID and password or PIN, and one-click job sign-ins, are not recorded here, so people may be signed in now.",
   bgQueue:"Emergency access review queue",bgRequest:"Request emergency access",
-  bgPerms:"Permissions",bgReason:"Reason (at least 10 characters)",bgResource:"Patient or record concerned",
+  bgPerms:"Permissions",bgReason:"Reason (at least 10 characters)",bgResource:"Patient *",
   bgAck:"I acknowledge this access is limited in time, recorded, and will be reviewed by the next staffed shift.",
   bgNoEligible:"No permission has been set up for emergency access; it cannot be activated.",
   bgActivate:"Activate emergency access",bgConfirm:"Activate emergency access for 30 minutes on your own account? It is recorded and reviewed.",
@@ -79,7 +80,7 @@ const T={
   confirmRevokeText:"Cette personne est déconnectée immédiatement.",revoked:"Retirée",active:"Active",ended:"Terminée",
   sessionsEmpty:"Aucune session n'est enregistrée dans cette liste. Les connexions par matricule et mot de passe ou code PIN, et les connexions en un clic par poste, n'y sont pas enregistrées : des personnes peuvent donc être connectées en ce moment.",
   bgQueue:"File de revue des accès d'urgence",bgRequest:"Demander un accès d'urgence",
-  bgPerms:"Permissions",bgReason:"Motif (10 caractères minimum)",bgResource:"Patient ou dossier concerné",
+  bgPerms:"Permissions",bgReason:"Motif (10 caractères minimum)",bgResource:"Patient *",
   bgAck:"Je reconnais que cet accès est limité dans le temps, enregistré et sera revu par le prochain quart de travail pourvu.",
   bgNoEligible:"Aucune permission n'est définie pour l'accès d'urgence ; il ne peut pas être activé.",
   bgActivate:"Activer l'accès d'urgence",bgConfirm:"Activer un accès d'urgence de 30 minutes sur votre propre compte ? Il est enregistré et revu.",
@@ -187,9 +188,9 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
    validFrom:iso(f.from),validUntil:iso(f.until)},true,()=>setF({}));
  };
  const submitBg=async()=>{
-  if(picked.length===0||(f.reason||"").trim().length<10||!ack){setFormError(t.invalid);return;}
+  if(picked.length===0||!f.res||(f.reason||"").trim().length<10||!ack){setFormError(t.invalid);return;}
   if(!(await ask({title:t.bgActivate,message:t.bgConfirm,confirmLabel:t.bgActivate,cancelLabel:t.cancel,tone:"danger"})))return;
-  await post("break-glass",{permissions:picked,reason:f.reason,resourceRef:f.res||undefined,acknowledged:true},true,()=>{setF({});setPicked([]);setAck(false);});
+  await post("break-glass",{permissions:picked,reason:f.reason,resourceRef:"patient:"+f.res.toLowerCase(),acknowledged:true},true,()=>{setF({});setPicked([]);setAck(false);});
  };
  /** A decision that needs no note: asked in a dialog that names the person, then sent. */
  const decideNow=async(d:Decision)=>{
@@ -349,7 +350,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitBg();}}>
      <RequiredNote lang={lang}/>
      {checks(options,t.bgNoEligible)}
-     <FormSection legend={t.bgRequest}>{field("reason",t.bgReason)}{field("res",t.bgResource,"text",false)}
+     <FormSection legend={t.bgRequest}>{field("reason",t.bgReason)}<PatientPicker id="bg-patient" label={t.bgResource} value={f.res??""} onChange={res=>setF(x=>({...x,res}))} lang={lang}/>
       <CheckField lang={lang} label={t.bgAck} required checked={ack} onChange={setAck}/></FormSection>
      <FormError message={dlg?null:formError}/>
      <FormActions primary={t.bgActivate} primaryClassName="button-danger" icon={<ShieldAlert aria-hidden="true"/>} busy={busy} disabled={!ack}/></form>}</Panel>

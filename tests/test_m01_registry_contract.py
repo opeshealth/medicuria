@@ -16,6 +16,7 @@ HANDLER_ROUTES = {
     ('GET', BASE + '/identity-proof-settings'), ('POST', BASE + '/identity-proof-settings'),
     ('GET', BASE + '/{id}/unmerge-preview'), ('GET', BASE + '/reversal-items'), ('GET', BASE + '/provisional-worklist'),
     ('POST', BASE + '/reversal-items/{id}/proposal'), ('POST', BASE + '/reversal-items/{id}/decision'),
+    ('GET', BASE + '/{id}/death-mark'), ('POST', BASE + '/{id}/death-mark'),  # V1241
     ('POST', BASE + '/{id}/identity-proofs'), ('POST', BASE + '/{id}/provisional-reason'), ('GET', BASE + '/counts'),
     ('GET', BASE + '/reception-settings'), ('POST', BASE + '/reception-settings'),  # V1148 reception desk settings
     ('GET', BASE + '/reception-day-plan'), ('POST', BASE + '/reception-day-plan'),  # V1156 My workday steps
@@ -26,7 +27,7 @@ ALLOW = {
     'changePatientDemographics': {'commandId', 'expectedRevision', 'correction', 'reasonCode', 'legalName', 'dateOfBirth', 'estimatedAgeYears', 'birthInformation', 'language', 'administrativeSex'},
     'verifyPatientIdentity': {'commandId', 'expectedRevision', 'evidenceRef'},
     'requestPatientMerge': {'commandId', 'sourcePatientId', 'targetPatientId', 'evidenceRef'},
-    'decidePatientMerge': {'commandId', 'approve', 'reasonCode'},
+    'decidePatientMerge': {'commandId', 'approve', 'reasonCode', 'openWorkSeen'},  # the approver saw the work still open on the closed record
     'requestPatientUnmerge': {'commandId', 'sourcePatientId', 'evidenceRef', 'impactDigest'},
     'decidePatientUnmerge': {'commandId', 'approve', 'reasonCode', 'impactDigest'},
     'proposeReversalAttribution': {'commandId', 'expectedVersion', 'patientId', 'evidenceRef'},
@@ -39,6 +40,7 @@ ALLOW = {
                                 'recordsOfficeRole', 'appointmentPreparationFr', 'appointmentPreparationEn', 'dayPlan', 'workdayGateScan', 'installationType',  # V1156
                                 'identityDocumentType'},  # V1215
     'markReceptionDayStepDone': {'commandId', 'stepTime'},
+    'changeDeathMark': {'commandId', 'expectedRevision', 'deceased', 'reason', 'occurredAt'},
 }
 
 def contract_routes():

@@ -25,7 +25,8 @@ import org.medicuria.security.TrustedAccessContext;
  *   GET      /api/v1/triage/consultation-queue?scope=mine-in-consultation   the consultations the caller started and has not finished
  *   GET      /api/v1/triage/consultation-queue/my-stages            the caller's own patients waiting for results, and own consultations finished today (triage:read)
  *   GET/POST /api/v1/triage/consultation-queue/home-settings        the doctor's home settings (V1171): read triage:read or consultation:manage, change consultation:manage
- *   POST     /api/v1/triage/consultation-queue[/{entryId}]          add a patient; call, record no answer, start, complete or remove an entry
+ *   POST     /api/v1/triage/consultation-queue/returns              a patient of a finished or paused consultation is back: same point, visit and doctor (V1238)
+ *   POST     /api/v1/triage/consultation-queue[/{entryId}]          add a patient; call, record no answer, start, complete, remove, take over or send an entry on
  * Contracts: contracts/openapi/medicuria-m03-doctor-home-v1.json (my-stages, home-settings) and medicuria-triage-to-consultation-v1.json. One live ticket per patient; START and COMPLETE belong to a receiving
  * clinician assigned to the point; an action sent with a commandId is replayed, not repeated, when the same request arrives again.
  *   GET      /api/v1/triage/consultation-queue/{entryId}/triage     what triage recorded for a queued patient (triage:read)
@@ -35,7 +36,7 @@ import org.medicuria.security.TrustedAccessContext;
 public final class ConsultationHttpHandler implements HttpHandler {
  public static final String MANAGE="consultation:manage",CHECKIN="consultation:checkin";
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
- private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/consultation-(?:points(?:/(resolve|staff-candidates)|/("+U+")(?:/(staff|staff-removal|qr-token))?)?|(queue)(?:/("+U+")(/triage)?)?|queue/encounter/("+U+")/triage|queue/(my-stages|home-settings))$");
+ private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/consultation-(?:points(?:/(resolve|staff-candidates)|/("+U+")(?:/(staff|staff-removal|qr-token))?)?|(queue)(?:/("+U+")(/triage)?)?|queue/encounter/("+U+")/triage|queue/(my-stages|home-settings|returns))$");
  private volatile TriagePersistencePort cases;
  /** Gives the doctor's read of the triage case behind a queue entry; without it that route answers 503. */
  public ConsultationHttpHandler reading(TriagePersistencePort triageCases){this.cases=triageCases;return this;}
@@ -65,7 +66,11 @@ public final class ConsultationHttpHandler implements HttpHandler {
   * Opens the visit a started consultation is written in and answers its id: the visit already on the ticket, else the patient's open visit, else a
   * new one. It must be safe to call again for the same ticket. Null means the caller may not open visits; the consultation still starts.
   */
- @FunctionalInterface public interface EncounterOpener { UUID open(TrustedAccessContext actor,ConsultationJdbc.Entry ticket,Instant now); }
+ @FunctionalInterface public interface EncounterOpener {
+  UUID open(TrustedAccessContext actor,ConsultationJdbc.Entry ticket,Instant now);
+  /** {@code finished}: visits of the patient whose consultation was finished for an earlier arrival; they are not continued for a new one. */
+  default UUID open(TrustedAccessContext actor,ConsultationJdbc.Entry ticket,Set<UUID> finished,Instant now){return open(actor,ticket,now);}
+ }
  private volatile EncounterOpener opener;
  /** Without it START only changes the ticket, as before the first delivery. */
  public ConsultationHttpHandler opening(EncounterOpener encounters){this.opener=encounters;return this;}
@@ -133,7 +138,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
  private static int status(String code){
   return switch(code){
    case "permission_denied","forbidden"->403;case "not_found"->404;
-   case "code_in_use","command_id_reused","conflict","stale_revision","state_conflict","point_inactive","serialization_conflict","in_consultation","already_consulted"->409;
+   case "code_in_use","command_id_reused","conflict","stale_revision","state_conflict","point_inactive","serialization_conflict","in_consultation","already_consulted","started_by_colleague"->409;
    case "invalid_request","constraint_violation"->422;
    default->503;
   };
@@ -149,7 +154,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
    boolean queue=m.group(4)!=null||byVisit!=null,resolve="resolve".equals(m.group(1)),candidates="staff-candidates".equals(m.group(1)),clinical=m.group(6)!=null||byVisit!=null;
    String point=m.group(2),action=m.group(3),entry=m.group(5),method=x.getRequestMethod();
    boolean read="GET".equals(method);
-   if(read?point!=null||entry!=null&&!clinical:!"POST".equals(method)||resolve||candidates||clinical||"my-stages".equals(home)){refuse(x,405,"method_not_allowed",rid);return;}
+   if(read?point!=null||entry!=null&&!clinical:!"POST".equals(method)||resolve||candidates||clinical||"my-stages".equals(home)||read&&"returns".equals(home)){refuse(x,405,"method_not_allowed",rid);return;}
    var h=x.getRequestHeaders();
    for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Clinical-Evidence","X-Forwarded-User"))
     if(h.containsKey(n)){refuse(x,400,"invalid_request",rid);return;}
@@ -169,7 +174,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
    try{
     if(home!=null){
      if(query!=null){refuse(x,400,"invalid_request",rid);return;}
-     if(home.equals("my-stages"))ownStages(x,a,db,now,rid);else homeSettings(x,a,db,read?null:b,now,rid);
+     if(home.equals("my-stages"))ownStages(x,a,db,now,rid);else if(home.equals("returns"))comeBack(x,a,db,b,now,rid);else homeSettings(x,a,db,read?null:b,now,rid);
      return;
     }
     if(queue){
@@ -236,6 +241,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
      send(x,200,map("pointId",target,"revision",db.unassign(a,target,id(b,"staffId"),match(b,"role","DOCTOR|NURSE|TRIAGE_OFFICER"),now)),rid);
     }
    }catch(ConsultationJdbc.Refused r){refuse(x,status(r.code()),r.code(),rid);}
+   catch(TriagePatientDeceased e){refuse(x,409,TriagePatientDeceased.CODE,rid);}
    catch(IllegalArgumentException e){refuse(x,400,"invalid_request",rid);}
    catch(SecurityException e){refuse(x,404,"not_found",rid);}
   }catch(RuntimeException e){refuse(x,503,"service_unavailable",rid);}
@@ -269,12 +275,16 @@ public final class ConsultationHttpHandler implements HttpHandler {
   // The day's arrival number (V484), so staff and the calling screen use the number the patient holds.
   var numbers=db.arrivalNumbers(shown);
   var sentIn=db.sentIn(shown);
+  var returning=db.returning(shown);
   var rows=shown.stream().map(e->map("entryId",e.entryId(),"patientId",e.patient(),"pointId",e.pointId(),"pointCode",e.pointCode(),"pointNameEn",e.pointNameEn(),"pointNameFr",e.pointNameFr(),
     "source",e.source(),"state",e.state(),"revision",e.revision(),"triageCaseId",e.triageCaseId(),"encounterId",e.encounterId(),"priorityCode",e.priorityCode(),
     "priorityRank",label.apply(e).map(TriageAcuityPolicy.Label::rank).orElse(null),"priorityLabelEn",label.apply(e).map(TriageAcuityPolicy.Label::labelEn).orElse(null),
     "priorityLabelFr",label.apply(e).map(TriageAcuityPolicy.Label::labelFr).orElse(null),"emergency",e.emergency(),"paymentState",e.paymentState(),
     "queuedAt",e.queuedAt(),"calledAt",e.calledAt(),"startedAt",e.startedAt(),"startedBy",e.startedBy(),"queueNumber",numbers.get(e.entryId()),
     "reasonForVisit",e.reasonForVisit(),"triagedAt",e.triagedAt(),"pausedReason",e.pausedReason(),"pausedAt",e.pausedAt(),"sentInAt",sentIn.get(e.entryId()),
+    // V1238: a patient who came back (returnTo: the doctor who saw them) or was sent on, and when a paused patient was back.
+    "returnOf",returning.get(e.entryId())==null?null:returning.get(e.entryId()).of(),"returnTo",returning.get(e.entryId())==null?null:returning.get(e.entryId()).to(),
+    "returnedAt",returning.get(e.entryId())==null?null:returning.get(e.entryId()).backAt(),
     // The short record number of M01, the one printed on the patient's card.
     "recordNumber",PatientRecordNumbers.of(e.patient()))).toList();
   addPatientBasics(a,rows,now);
@@ -333,14 +343,20 @@ public final class ConsultationHttpHandler implements HttpHandler {
   if(b==null){
    need(a,"triage:read",MANAGE);
    var s=db.homeSettings();
-   send(x,200,map("showAllWorkflows",s.showAllWorkflows(),"orderLookback",s.orderLookback(),"version",s.version(),"changedAt",s.changedAt(),"changedBy",s.changedBy(),"reasonCode",s.reasonCode()),rid);
+   send(x,200,map("showAllWorkflows",s.showAllWorkflows(),"orderLookback",s.orderLookback(),"openTicketHours",s.openTicketHours(),"version",s.version(),"changedAt",s.changedAt(),"changedBy",s.changedBy(),"reasonCode",s.reasonCode()),rid);
    return;
   }
   need(a,MANAGE);
-  fields(b,Set.of("commandId","expectedVersion","showAllWorkflows","orderLookback","reasonCode"));
+  fields(b,Set.of("commandId","expectedVersion","showAllWorkflows","orderLookback","reasonCode"),"openTicketHours");
   if(!(b.get("expectedVersion") instanceof Long seen)||!(b.get("orderLookback") instanceof Long back)||!(b.get("showAllWorkflows") instanceof Boolean link))throw new IllegalArgumentException("types");
   if(back<1||back>ConsultationJdbc.LOOKBACK_MAX)throw new IllegalArgumentException("orderLookback");
-  var done=db.changeHomeSettings(a,id(b,"commandId"),seen,link,back.intValue(),match(b,"reasonCode","[A-Z][A-Z0-9_]{2,63}"),now);
+  // Optional: a caller that does not send it keeps the hours in force.
+  Integer hours=null;
+  if(b.containsKey("openTicketHours")){
+   if(!(b.get("openTicketHours") instanceof Long h)||h<1||h>ConsultationJdbc.OPEN_HOURS_MAX)throw new IllegalArgumentException("openTicketHours");
+   hours=h.intValue();
+  }
+  var done=db.changeHomeSettings(a,id(b,"commandId"),seen,link,back.intValue(),hours,match(b,"reasonCode","[A-Z][A-Z0-9_]{2,63}"),now);
   send(x,200,map("version",done.version(),"replayed",done.replayed(),"showAllWorkflows",link,"orderLookback",back),rid);
  }
  /** What triage recorded for a queued patient: complaint, observations and priority. Same patient scope and evidence as the queue, and audited. */
@@ -380,7 +396,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
   // A check-in identity holds no clinical evidence: its verified patient scope is the limit. Staff need current evidence for the patient.
   boolean inScope=any(a,CHECKIN)&&source.equals("SCAN")?a.permittedPatientIds().contains(patient):covered(a,patient,"triage:read",now);
   if(!inScope)throw new ConsultationJdbc.Refused("not_found");
-  patients.requireActive(a,patient);
+  patients.requireLiving(a,patient);
   if((b.get("pointId")==null)==(b.get("pointToken")==null))throw new IllegalArgumentException("one of pointId, pointToken");
   UUID point=b.get("pointId")!=null?id(b,"pointId"):db.byToken(match(b,"pointToken","[A-Za-z0-9_-]{43}")).orElseThrow(()->new ConsultationJdbc.Refused("not_found")).pointId();
   // Acuity and emergency are never taken from the caller (priorityCode and emergency are accepted and ignored): the eligibility gate reads them from the triage case.
@@ -388,20 +404,32 @@ public final class ConsultationHttpHandler implements HttpHandler {
   // No entry id: held until vital signs and payment allow it (the state says which is missing). pointId is where the patient is expected.
   send(x,r.entryId()==null?202:r.created()?201:200,map("entryId",r.entryId(),"created",r.created(),"state",r.state(),"moved",r.moved(),"pointId",r.pointId()),rid);
  }
+ /** {"commandId","patientId"}: for the nurse at the queue and for the doctor. No new arrival, triage or fee: it is the same consultation. */
+ private void comeBack(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,Map<String,Object> b,Instant now,UUID rid)throws IOException{
+  fields(b,Set.of("commandId","patientId"));
+  need(a,"triage:queue","triage:receive");
+  UUID patient=id(b,"patientId");
+  if(!covered(a,patient,"triage:read",now))throw new ConsultationJdbc.Refused("not_found");
+  patients.requireLiving(a,patient);
+  var e=db.comeBack(a,patient,id(b,"commandId"),now);
+  send(x,200,map("entryId",e.entryId(),"state",e.state(),"pointId",e.pointId(),"pointNameEn",e.pointNameEn(),"pointNameFr",e.pointNameFr()),rid);
+ }
  private void act(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,UUID entryId,Map<String,Object> b,Instant now,UUID rid)throws IOException{
-  fields(b,Set.of("action","expectedRevision"),"reason","commandId");
-  String action=match(b,"action","CALL|NO_ANSWER|START|COMPLETE|REMOVE|PAUSE|RESUME|SENT_IN");
+  fields(b,Set.of("action","expectedRevision"),"reason","commandId","pointId");
+  String action=match(b,"action","CALL|NO_ANSWER|START|COMPLETE|REMOVE|PAUSE|RESUME|SENT_IN|TAKE_OVER|RETURN|SEND_TO");
   // Starting and finishing a consultation is the receiving clinician's act, at a point they are assigned to. Running the waiting room
   // (call, no answer, remove) is also open to whoever manages the queue.
-  boolean clinicians=action.equals("START")||action.equals("COMPLETE")||action.equals("PAUSE")||action.equals("RESUME");
+  boolean clinicians=action.equals("START")||action.equals("COMPLETE")||action.equals("PAUSE")||action.equals("RESUME")||action.equals("SEND_TO")||action.equals("TAKE_OVER");
+  if(action.equals("SEND_TO")!=(b.get("pointId")!=null))throw new IllegalArgumentException("pointId");
+  UUID target=b.get("pointId")==null?null:id(b,"pointId");
   String reason=b.get("reason")==null?null:text(b,"reason",1,200);
-  if((action.equals("REMOVE")||action.equals("PAUSE"))&&reason==null)throw new IllegalArgumentException("reason");
+  if((action.equals("REMOVE")||action.equals("PAUSE")||action.equals("TAKE_OVER"))&&reason==null)throw new IllegalArgumentException("reason");
   UUID command=b.get("commandId")==null?null:id(b,"commandId");
   int expected=revision(b);
   // A repeat after a lost reply is answered first, from the stored answer: only to the person who made the request, for the same ticket and
   // the same request, so it tells them nothing they were not already told. It must not fail because the ticket, their assignment or their
   // permissions changed after the action was carried out. Anything else goes through every check below.
-  var repeat=db.replayed(a,entryId,action,expected,reason,command);
+  var repeat=db.replayed(a,entryId,action,expected,reason,target,command);
   if(repeat.isPresent()){
    var first=repeat.get();
    send(x,200,map("entryId",entryId,"state",first.state(),"revision",first.revision(),"encounterId",first.encounterId(),"replay",first.replay()),rid);
@@ -410,13 +438,16 @@ public final class ConsultationHttpHandler implements HttpHandler {
   if(clinicians)need(a,"triage:receive");else need(a,"triage:queue","triage:receive");
   var current=db.find(entryId);
   if(!covered(a,current.patient(),"triage:read",now))throw new ConsultationJdbc.Refused("not_found");
-  if((clinicians||!any(a,"triage:queue"))&&db.point(current.pointId()).filter(p->mine(a,p)).isEmpty())throw new ConsultationJdbc.Refused("permission_denied");
+  // Whoever started a consultation can always finish it, also after leaving the point. Taking over a colleague's is open to every receiving
+  // clinician: the colleague may have gone home, and the reason and both names are in the audit.
+  boolean own=current.state().equals("IN_CONSULTATION")&&a.actorId().equals(current.startedBy());
+  if(!own&&!action.equals("TAKE_OVER")&&(clinicians||!any(a,"triage:queue"))&&db.point(current.pointId()).filter(p->mine(a,p)).isEmpty())throw new ConsultationJdbc.Refused("permission_denied");
   // The visit is opened before the ticket changes: opening is repeatable for one ticket, so a failure between the two leaves nothing to undo
   // and the retry finds the same visit. Not asked for a request that cannot start (stale, wrong state or a replay).
   UUID visit=null;
   var open=opener;
-  if(action.equals("START")&&open!=null&&current.revision()==expected&&(current.state().equals("WAITING")||current.state().equals("CALLED")))visit=open.open(a,current,now);
-  var done=db.act(a,entryId,action,expected,reason,command,visit,now);
+  if(action.equals("START")&&open!=null&&current.revision()==expected&&(current.state().equals("WAITING")||current.state().equals("CALLED")))visit=open.open(a,current,db.finishedVisits(current),now);
+  var done=db.act(a,entryId,action,expected,reason,command,visit,target,now);
   send(x,200,map("entryId",entryId,"state",done.state(),"revision",done.revision(),"encounterId",done.encounterId(),"replay",done.replay()),rid);
  }
 }

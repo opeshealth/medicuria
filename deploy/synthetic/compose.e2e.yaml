@@ -18,7 +18,7 @@ services:
       MEDICURIA_M05_TEST_CHARTER: ${MEDICURIA_M05_TEST_CHARTER:-0}
       MEDICURIA_SYNTHETIC_PATIENT_SCOPE: ${MEDICURIA_SYNTHETIC_PATIENT_SCOPE:-listed}
       MEDICURIA_SYNTHETIC_PILOT_ROLES: ${MEDICURIA_SYNTHETIC_PILOT_ROLES:-0}
-      MEDICURIA_SYNTHETIC_CERT_DAYS: ${MEDICURIA_SYNTHETIC_CERT_DAYS:-90}
+      MEDICURIA_SYNTHETIC_CERT_DAYS: ${MEDICURIA_SYNTHETIC_CERT_DAYS:-825}
       # Sign-in service address, written into every service's settings. Set it under the web host (https://<web host>/oidc) to let phones sign in.
       MEDICURIA_SYNTHETIC_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
 
@@ -50,6 +50,8 @@ services:
     environment:
       # Demo only: payment states that let a routine triage patient be called. Each hospital sets its own.
       MEDICURIA_M03_PAYMENT_CLEARED_STATES: PAID,INSURED,EXEMPT
+      # While billing does not answer: CONTINUE lets a routine patient go on, marked "to be paid"; HOLD keeps the patient waiting.
+      MEDICURIA_M03_BILLING_NOT_ANSWERING: ${MEDICURIA_M03_BILLING_NOT_ANSWERING:-CONTINUE}
       MEDICURIA_M32_PROVIDER: m32-http
       MEDICURIA_M32_BASE_URL: https://privacy-api-synthetic.test:8443
       MEDICURIA_M32_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
@@ -90,6 +92,13 @@ services:
       MEDICURIA_M32_FOLLOWUPS_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_M32_FOLLOWUPS_CLIENT_ID: medicuria-synthetic-emergency-consent
       MEDICURIA_M32_FOLLOWUPS_CLIENT_SECRET_FILE: /run/medicuria/m32_followups_client_secret
+      # A caesarean call opens the theatre request at M14 (init/round3-links.sh makes the client; the actor id arrives in service.env).
+      MEDICURIA_M14_REQUESTS_ORIGIN: https://ops-api-synthetic.test:8443
+      MEDICURIA_M14_REQUESTS_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
+      MEDICURIA_M14_REQUESTS_AUDIENCE: medicuria-synthetic-operations
+      MEDICURIA_M14_REQUESTS_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_M14_REQUESTS_CLIENT_ID: medicuria-synthetic-m14-requests
+      MEDICURIA_M14_REQUESTS_CLIENT_SECRET_FILE: /run/medicuria/m14_requests_client_secret
       # M08 reads the active, reviewed M30 formulary and rule package as a service principal (the issuer client is made by init/clinical-peers.sh; the actor id
       # arrives in service.env). The governed M08 settings and the M30 package of this key come from e2e/seed-demo-clinical-config.mjs.
       MEDICURIA_M08_CONTENT_ORIGIN: https://content-api-synthetic.test:8443
@@ -186,6 +195,9 @@ services:
       # M37 role recipients read the M02 roster through the TLS edge with the m02:read token that m37-roster-token keeps fresh.
       MEDICURIA_OPS_NOTIFY_ROSTERURL: https://scheduling-api-synthetic.test:8443
       MEDICURIA_OPS_NOTIFY_ROSTERTOKENDIR: /run/medicuria-roster
+      # Urgent alerts reach the people on the rota HR has published (token kept fresh by clinical-peer-tokens, client from init/round3-links.sh).
+      MEDICURIA_OPS_NOTIFY_ROTAURL: https://hr-api-synthetic.test:8443
+      MEDICURIA_OPS_NOTIFY_ROTATOKENDIR: /run/medicuria-peers/m37-rota
       # HR items waiting for the viewer's decision (My work inbox), read with the viewer's own HR token through the TLS edge.
       MEDICURIA_OPERATIONS_HR_BASE_URL: https://hr-api-synthetic.test:8443
       # Public letterhead: MEDICURIA_OPERATIONS_PUBLIC_IDENTITY_CELL/FACILITY arrive in service.env (init/round3-links.sh).
@@ -197,6 +209,16 @@ services:
       MEDICURIA_SYNTHETIC_DATA_ACK: I-ACKNOWLEDGE-SYNTHETIC-DATA-ONLY-NO-REAL-PATIENTS
     volumes:
       - { type: volume, source: m37-roster-token, target: /run/medicuria-roster, read_only: true }
+      - { type: volume, source: clinical-peer-tokens, target: /run/medicuria-peers, read_only: true }
+
+  # The rota HR publishes is copied into the M02 roster every minute (M24RosterSync). The actor and the cell arrive in service.env (init/round3-links.sh);
+  # until that has run the copy stays off and says so in the log.
+  scheduling-core:
+    environment:
+      MEDICURIA_SCHEDULING_M24ROSTER_ORIGIN: https://hr-api-synthetic.test:8443
+      MEDICURIA_SCHEDULING_M24ROSTER_TOKENDIR: /run/medicuria-peers/m02-rota
+    volumes:
+      - { type: volume, source: clinical-peer-tokens, target: /run/medicuria-peers, read_only: true }
 
   # SYNTHETIC: renews operations-core's M02 roster token (m02:read, one facility) from the issuer. Writes only into its own volume.
   m37-roster-token:
@@ -331,6 +353,7 @@ services:
       MEDICURIA_EDGE_HTTP2: ${MEDICURIA_EDGE_HTTP2:-1}
       MEDICURIA_EDGE_UPSTREAM_SOCKETS: ${MEDICURIA_EDGE_UPSTREAM_SOCKETS:-64}
       MEDICURIA_EDGE_KEEPALIVE_MS: ${MEDICURIA_EDGE_KEEPALIVE_MS:-65000}
+      MEDICURIA_EDGE_MAX_BODY_BYTES: ${MEDICURIA_EDGE_MAX_BODY_BYTES:-209715200}
       MEDICURIA_SYNTHETIC_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
       MEDICURIA_SYNTHETIC_WEB_HOST: ${MEDICURIA_SYNTHETIC_WEB_HOST:-web-synthetic.test}
       MEDICURIA_SYNTHETIC_WEB_PORT: ${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}
@@ -343,12 +366,13 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
+    # 8444 answers for the web host only; the services' own names are served on 8443, which is never published.
     # The second port only redirects plain http to the https address (set MEDICURIA_SYNTHETIC_HTTP_PORT=80 on a demo machine).
     ports:
-      - "${MEDICURIA_SYNTHETIC_BIND_ADDRESS:-127.0.0.1}:${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}:8443"
+      - "${MEDICURIA_SYNTHETIC_BIND_ADDRESS:-127.0.0.1}:${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}:8444"
       - "${MEDICURIA_SYNTHETIC_BIND_ADDRESS:-127.0.0.1}:${MEDICURIA_SYNTHETIC_HTTP_PORT:-13080}:8080"
     healthcheck:
-      test: ["CMD", "node", "-e", "require('net').connect(8443,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "require('net').connect(8444,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
       interval: ${MEDICURIA_HEALTHCHECK_INTERVAL:-15s}
       start_period: 120s
       start_interval: 3s
@@ -455,6 +479,10 @@ services:
       # Page size on a desktop: drawn (as the drawings) or large. Change the value and recreate the web service; no release needed.
       MEDICURIA_DISPLAY_SIZE: ${MEDICURIA_DISPLAY_SIZE:-drawn}
       MEDICURIA_OPS_API_ORIGIN: https://ops-api-synthetic.test:8443
+      # The hospital's own privacy notice; empty shows the standard one (registers/facility-settings.d/privacy-notice.json).
+      MEDICURIA_PRIVACY_NOTICE_EN: ${MEDICURIA_PRIVACY_NOTICE_EN:-}
+      MEDICURIA_PRIVACY_NOTICE_FR: ${MEDICURIA_PRIVACY_NOTICE_FR:-}
+      MEDICURIA_PRIVACY_NOTICE_VERSION: ${MEDICURIA_PRIVACY_NOTICE_VERSION:-}
       MEDICURIA_CLINICAL_API_ORIGIN: https://clinical-api-synthetic.test:8443
       MEDICURIA_TRUSTED_CELL_ORIGIN: https://clinical-cell.synthetic.internal
       MEDICURIA_REQUIRE_PATIENT_DISCLOSURE: "1"

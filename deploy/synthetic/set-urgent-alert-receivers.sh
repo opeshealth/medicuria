@@ -7,8 +7,10 @@
 #   ... --with-demo-accounts                           also counts the one-click director and administrator sign-ins as holders of their job
 # What it does:
 #   1. lets the grant sync read who holds which job (identity database) and write that list for operations-core;
-#   2. adds the two laboratory texts M37 needs (M11_CRITICAL_RESULT, M11_CRITICAL_ESCALATED, English and French) when a text is missing: without
-#      them M37 refuses every critical laboratory message. An existing text is never replaced;
+#   2. adds the texts M37 needs for critical laboratory results (M11_CRITICAL_RESULT, M11_CRITICAL_ESCALATED) and for critical vital signs, imaging
+#      findings and triage escalations (M06_CRITICAL_OBSERVATION), for nursing task reminders (M10_TASK_REMINDER) and for messages another service
+#      did not receive (HAND_OFF_UNDELIVERED), English and French, when a text is missing: without them M37 refuses every such
+#      message. An existing text is never replaced;
 #   3. records the decision in the notification settings audit, as made by this script, never by a person who did not act.
 # The receiving jobs themselves are the installed default (m37.urgentAlertJobs); an administrator changes them on the notification settings page.
 # No role route, no person's rights and no message are changed. Environment: MEDICURIA_SYNTHETIC_PG (database container, the leader; found by itself when unset),
@@ -42,12 +44,12 @@ echo "hospital: facility $FAC"
 # --- what is missing now
 feed=$(q -d "$IDN" -c "select has_column_privilege('medicuria_identity_grant_feed_reader','medicuria_identity.staff_assignments','profile_code','SELECT')")
 sync=$(q -d "$OPS" -c "select has_function_privilege('medicuria_operations_grant_sync','medicuria_operations.apply_staff_job_holders(uuid,uuid,jsonb)','EXECUTE')")
-texts=$(q -d "$OPS" -c "select r||' '||l from unnest(array['M11_CRITICAL_RESULT','M11_CRITICAL_ESCALATED']) r, unnest(array['en','fr']) l
+texts=$(q -d "$OPS" -c "select r||' '||l from unnest(array['M11_CRITICAL_RESULT','M11_CRITICAL_ESCALATED','M06_CRITICAL_OBSERVATION','M10_TASK_REMINDER','HAND_OFF_UNDELIVERED']) r, unnest(array['en','fr']) l
  where not exists(select 1 from medicuria_operations.notification_templates t where t.cell_id='$CELL' and t.facility_id='$FAC' and t.template_ref=r and t.locale=l and t.active)")
 noted=$(q -d "$OPS" -c "select count(*) from medicuria_operations.notification_settings_audit where cell_id='$CELL' and facility_id='$FAC' and settings->>'setup'='urgent-alert-receivers'")
 [ "$feed" = t ] && echo "ok      the sync may read who holds which job" || echo "CHANGE  let the sync read who holds which job ($IDN)"
 [ "$sync" = t ] && echo "ok      the sync may write the list of holders" || echo "CHANGE  let the sync write the list of holders ($OPS)"
-[ -z "$texts" ] && echo "ok      the critical laboratory texts exist" || printf '%s\n' "$texts" | sed 's/^/CHANGE  add the text /'
+[ -z "$texts" ] && echo "ok      the urgent alert texts exist" || printf '%s\n' "$texts" | sed 's/^/CHANGE  add the text /'
 [ "$noted" != 0 ] && echo "ok      the decision is recorded" || echo "CHANGE  record the owner's decision in the settings audit"
 
 # --- the one-click accounts, only when asked: key of the account -> job
@@ -78,6 +80,12 @@ INSERT INTO medicuria_operations.notification_templates(cell_id,facility_id,temp
 SELECT '$CELL','$FAC',x.r,COALESCE((SELECT max(version) FROM medicuria_operations.notification_templates t WHERE t.cell_id='$CELL' AND t.facility_id='$FAC' AND t.template_ref=x.r AND t.locale=x.l),0)+1,
  x.l,x.b,true,md5('medicuria-setup:urgent-alert-receivers')::uuid
 FROM (VALUES
+ ('M10_TASK_REMINDER','en','A nursing task is due soon ({{reference}}). Open your task list.'),
+ ('M10_TASK_REMINDER','fr','Une tâche infirmière arrive à échéance ({{reference}}). Ouvrez votre liste de tâches.'),
+ ('HAND_OFF_UNDELIVERED','en','A message between two services was not received or waits too long ({{reference}}). Open System health, Links between services.'),
+ ('HAND_OFF_UNDELIVERED','fr','Un message entre deux services n’a pas été reçu ou attend trop longtemps ({{reference}}). Ouvrez la santé du système, Liaisons entre les services.'),
+ ('M06_CRITICAL_OBSERVATION','en','An urgent clinical alert awaits your acknowledgement ({{reference}}). Open the alert list.'),
+ ('M06_CRITICAL_OBSERVATION','fr','Une alerte clinique urgente attend votre accusé de réception ({{reference}}). Ouvrez la liste des alertes.'),
  ('M11_CRITICAL_RESULT','en','A critical laboratory result awaits your acknowledgement ({{reference}}). Open the critical results list.'),
  ('M11_CRITICAL_RESULT','fr','Un résultat de laboratoire critique attend votre accusé de réception ({{reference}}). Ouvrez la liste des résultats critiques.'),
  ('M11_CRITICAL_ESCALATED','en','A critical laboratory result was not acknowledged in time ({{reference}}). Open the critical results list.'),

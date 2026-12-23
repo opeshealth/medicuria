@@ -31,7 +31,7 @@ import {OPEN_STATES,URGENCY,csv,dash,get,phaseOf,screenForState,type Phase} from
 const T={
  en:{title:"Theatre — my work",sub:"Today's list, who is ready, and who is in recovery",
   kOpen:"Open cases",kReady:"Ready for theatre",kRecovery:"In recovery",kNotReady:"Not ready yet",
-  today:"Today's theatre list",byRoom:"Cases by room",week:"Week",missing:"Missing before theatre",nextCase:"Next case",
+  today:"Today's theatre list",week:"Week",day:"Day",cases:"Cases",noRoomCases:"No case in this room.",missing:"Missing before theatre",nextCase:"Next case",
   search:"Search patient, procedure or room",all:"All",sort:"Sort",asListed:"As listed",byName:"By name",byTime:"By time",
   time:"Time",patient:"Patient",procedure:"Procedure",room:"Room",state:"State",priority:"Priority",open:"Open",
   printList:"Print the list",exportList:"Export",noRoom:"Not yet in a room",noCases:"No case matches.",
@@ -48,7 +48,7 @@ const T={
   readyWord:"Ready for theatre",bookedWord:"Booked — not ready yet"},
  fr:{title:"Bloc opératoire — mon travail",sub:"La liste du jour, qui est prêt, et qui est en salle de réveil",
   kOpen:"Dossiers ouverts",kReady:"Prêts pour le bloc",kRecovery:"En salle de réveil",kNotReady:"Pas encore prêts",
-  today:"Liste du bloc du jour",byRoom:"Dossiers par salle",week:"Semaine",missing:"Manquant avant le bloc",nextCase:"Prochain dossier",
+  today:"Liste du bloc du jour",week:"Semaine",day:"Jour",cases:"Cas",noRoomCases:"Aucun cas dans cette salle.",missing:"Manquant avant le bloc",nextCase:"Prochain dossier",
   search:"Rechercher patient, intervention ou salle",all:"Tous",sort:"Trier",asListed:"Comme listés",byName:"Par nom",byTime:"Par heure",
   time:"Heure",patient:"Patient",procedure:"Intervention",room:"Salle",state:"État",priority:"Priorité",open:"Ouvrir",
   printList:"Imprimer la liste",exportList:"Exporter",noRoom:"Pas encore de salle",noCases:"Aucun dossier ne correspond.",
@@ -124,15 +124,18 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[openCases,query,chip,sort,identities,config,locale]);
  const byRoom=useMemo(()=>{
-  const groups=new Map<string,CaseRow[]>();
+  // Every room of the hospital has its card, also when nothing is booked in it (13-theatre.html).
+  const groups=new Map<string,CaseRow[]>(config.filter(r=>r.kind==="ROOM"&&r.status==="ACTIVE").map(r=>[locale==="fr"?r.labelFr:r.labelEn,[]]));
   for(const c of openCases){const key=roomLabel(c.roomCode)??t.noRoom; groups.set(key,[...(groups.get(key)??[]),c]);}
   return [...groups.entries()];
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[openCases,config,locale]);
  const week=useMemo(()=>{
-  const days=new Map<string,number>();
+  // Today and the four days after it, in the hospital's time zone; a day without a case shows 0.
+  const word=(d:Date)=>d.toLocaleDateString(locale==="fr"?"fr-FR":"en-GB",{weekday:"short",day:"numeric",month:"short",timeZone:facilityZone()??undefined});
+  const days=new Map<string,number>([0,1,2,3,4].map(n=>[word(new Date(Date.now()+n*86400000)),0]));
   for(const c of openCases){if(!c.scheduledStart)continue; const d=new Date(c.scheduledStart); if(Number.isNaN(d.getTime()))continue;
-   const key=d.toLocaleDateString(locale==="fr"?"fr-FR":"en-GB",{weekday:"short",day:"numeric",month:"short",timeZone:facilityZone()??undefined}); days.set(key,(days.get(key)??0)+1);}
+   const key=word(d); if(days.has(key))days.set(key,(days.get(key)??0)+1);}
   return [...days.entries()];
  },[openCases,locale]);
  const printRows=shown.map(c=>[c.scheduledStart?showTime(c.scheduledStart):"—",who(c.patientRef),procLabel(c.procedureCode),roomLabel(c.roomCode)??"—",stateWord(c.state)]);
@@ -187,11 +190,10 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
     {embedded&&<div className="cx-row">{printBtn}{exportBtn}</div>}
    </section>
 
-   <Card id="th-rooms" title={t.byRoom}>
-    {byRoom.length===0?<Empty>{t.noCases}</Empty>:byRoom.map(([room,list])=><div key={room}><h3>{room} — {list.length}</h3>
-     <Table caption={room} cols={[t.time,t.patient,t.procedure,t.state]} rows={list.map(c=>({key:c.caseId,cells:[c.scheduledStart?showTime(c.scheduledStart):"—",<b key="p">{who(c.patientRef)}</b>,procLabel(c.procedureCode),stateWord(c.state)]}))}/></div>)}
-    {week.length>0&&<><h3>{t.week}</h3><div className="cx-row">{week.map(([d,n])=><span key={d} className="cx-cat"><b>{d}</b> · {n}</span>)}</div></>}
-   </Card>
+   {byRoom.map(([room,list],n)=><Card key={room} id={"th-room-"+n} title={room}>
+    {list.length===0?<Empty>{t.noRoomCases}</Empty>:<Table caption={room} cols={[t.time,t.patient,t.procedure,t.state]} rows={list.map(c=>({key:c.caseId,cells:[c.scheduledStart?showTime(c.scheduledStart):"—",<b key="p">{who(c.patientRef)}</b>,procLabel(c.procedureCode),stateWord(c.state)]}))}/>}
+   </Card>)}
+   <Card id="th-week" title={t.week}><Table caption={t.week} cols={[t.day,t.cases]} numeric={[1]} rows={week.map(([d,n])=>({key:d,cells:[d,String(n)]}))}/></Card>
 
    <Card id="th-missing" title={w13(locale==="fr"?"fr":"en","Booked and not yet done")}>
     {booked.length===0?<Empty>{t.noMissing}</Empty>:<Table caption={t.missing} cols={[t.patient,t.procedure,t.state,""]} rows={booked.map(c=>({key:c.caseId,cells:[<b key="p">{who(c.patientRef)}</b>,procLabel(c.procedureCode),t.bookedWord,openLink(c)]}))}/>}

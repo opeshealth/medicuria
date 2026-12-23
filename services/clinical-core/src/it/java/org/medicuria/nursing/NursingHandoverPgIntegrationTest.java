@@ -29,13 +29,6 @@ final class NursingHandoverPgIntegrationTest {
   refused("maker_checker_violation",()->hs.acknowledge(sender,UUID.randomUUID(),h.handoverId(),f.now));
   refused("not_designated_receiver",()->f.handovers(third).acknowledge(third,UUID.randomUUID(),h.handoverId(),f.now));
   refused("not_sender",()->f.handovers(third).withdraw(third,UUID.randomUUID(),h.handoverId(),"NOT_THE_SENDER",f.now));
-  // the receiver must be on a published shift, and a stale feed fails closed
-  f.shifts.onShift.remove(receiver.actorId());
-  refused("not_on_shift",()->f.handovers(receiver).acknowledge(receiver,UUID.randomUUID(),h.handoverId(),f.now));
-  f.shifts.put(receiver.actorId());f.shifts.stale=true;
-  refused("shift_authority_unavailable",()->f.handovers(receiver).acknowledge(receiver,UUID.randomUUID(),h.handoverId(),f.now));
-  refused("shift_authority_unavailable",()->hs.submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now));
-  f.shifts.stale=false;
   var noRole=f.who(Set.of("nursing_handover:read"));
   refused("permission_denied",()->f.handovers(noRole).acknowledge(noRole,UUID.randomUUID(),h.handoverId(),f.now));
   UUID ack=UUID.randomUUID();var rs=f.handovers(receiver);var done=rs.acknowledge(receiver,ack,h.handoverId(),f.now);
@@ -54,6 +47,21 @@ final class NursingHandoverPgIntegrationTest {
   var h3=hs.submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now);
   assertEquals("WITHDRAWN",hs.withdraw(sender,UUID.randomUUID(),h3.handoverId(),"WRONG_RECEIVER",f.now).status());
   assertEquals(3,hs.forEncounter(sender,st.encounter()).size());
+ }
+
+ /** V1240: without a published shift, or when the roster cannot be read, the handover goes on and says that the shift was not verified. */
+ @Test void aHandoverGoesOnWithoutAPublishedShift()throws Exception{
+  var f=fixture();var st=f.admitted();var sender=f.who();var receiver=f.who();var hs=f.handovers(sender);var rs=f.handovers(receiver);
+  f.shifts.put(sender.actorId());f.activate("HO-3",60,false,false,null);
+  var t=f.tasks(sender).create(sender,UUID.randomUUID(),new NursingTaskJdbc.Create(st.encounter(),st.patient(),null,f.cat("HO-3"),"synthetic","ROUTINE",f.now.plusSeconds(600)),f.now);
+  f.shifts.onShift.clear();
+  var h=hs.submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(t.taskId()),f.now);
+  assertEquals(Boolean.FALSE,hs.get(sender,h.handoverId()).get("senderShiftVerified"));assertNull(hs.get(sender,h.handoverId()).get("receiverShiftVerified"),"nobody has accepted it yet");
+  refused("maker_checker_violation",()->hs.acknowledge(sender,UUID.randomUUID(),h.handoverId(),f.now));
+  f.shifts.stale=true;
+  assertEquals("ACKNOWLEDGED",rs.acknowledge(receiver,UUID.randomUUID(),h.handoverId(),f.now).status());
+  assertEquals(Boolean.FALSE,rs.get(receiver,h.handoverId()).get("receiverShiftVerified"));
+  assertNull(f.str("SELECT decision_shift_id::text FROM nursing_handovers WHERE handover_id=?",h.handoverId()));
  }
 
  @Test void validationAndReferenceIntegrity()throws Exception{

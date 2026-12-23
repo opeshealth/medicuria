@@ -1,4 +1,5 @@
 import {serviceBearer} from "../../../../../lib/service-token";
+import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
  from "../../../../../lib/operations-auth";
@@ -42,8 +43,9 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
    return error("idempotency_key_required",422);
   const len=Number(request.headers.get("content-length")||"0");
   if(!Number.isFinite(len)||len>32768)return error("payload_too_large",413);
-  body=await request.text();
-  if(body.length>32768)return error("payload_too_large",413);
+  const read=await readBoundedBody(request,32768);
+  if(!read.ok)return error(read.status===413?"payload_too_large":"invalid_json",read.status);
+  body=read.text;
   try{const p=JSON.parse(body);if(!p||Array.isArray(p)||typeof p!=="object")throw Error();}
   catch{return error("invalid_json",400);}
   headers["Content-Type"]="application/json";headers["Idempotency-Key"]=key;

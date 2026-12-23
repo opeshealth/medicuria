@@ -3,7 +3,8 @@ import {useEffect,useState} from "react";
 import {showTime} from "../../lib/facility-profile";
 import {TriangleAlert} from "lucide-react";
 import {Badge,StateMessage} from "../dashboards/kit";
-import {NEWS_RESPONSE,newsSign,triageNews} from "../../lib/triage-news.mjs";
+import {NEWS_NOT_FOR,NEWS_RESPONSE,newsApplies,newsSign,triageNews} from "../../lib/triage-news.mjs";
+import {usePatientIdentities} from "../shared-pickers/pickers";
 import styles from "./TriageAssessmentWorkspace.module.css";
 const BASE="/api/clinical/triage/consultation/queue";
 const labels={
@@ -34,13 +35,16 @@ export function QueueTriageRecord({entryId,encounterId,patientId,lang,part="all"
    setRecord(v&&Array.isArray(v.observations)?v:"failed");
   }catch{if(live)setRecord("failed");}
  })();return()=>{live=false;};},[url,entryId,patientId]);
+ const subject=(patientId??(record&&typeof record==="object"?record.patientId:undefined)??"").toLowerCase(),known=usePatientIdentities(subject?[subject]:[])[subject];
  if(record===null)return <StateMessage kind="loading" message={t.viewLoading}/>;
  if(record==="failed")return <StateMessage kind="error" message={t.viewFailed}/>;
  if(record==="none")return <StateMessage kind="empty" message={t.none}/>;
  if(record==="other")return <StateMessage kind="error" message={t.otherPatient}/>;
  // The latest reading of each sign (room-air and on-oxygen saturation are one sign), for the score; every reading stays listed below with its time.
  const latest=Object.values(record.observations.reduce<Record<string,Triage["observations"][number]>>((m,o)=>{const k=newsSign(o.code);if(!m[k]||Date.parse(o.takenAt)>=Date.parse(m[k].takenAt))m[k]=o;return m;},{}));
- const news=triageNews(latest);
+ // The nurse's card writes the pregnancy answer into the triage note; NEWS2 is not for pregnancy or under-16s.
+ const patient={age:known?.age??null,pregnant:/(?:^|\n)(?:Pregnant: Yes|Enceinte ?: Oui)/i.test(record.narrative??"")};
+ const news=triageNews(latest,patient);
  const label=(code:string)=>VITALS[code]?.[lang==="fr"?1:0]??t.other;
  const declined=Array.isArray(record.declinedMeasurements)?record.declinedMeasurements:[];
  return <div>
@@ -50,6 +54,7 @@ export function QueueTriageRecord({entryId,encounterId,patientId,lang,part="all"
    <p className={styles.newsCue}>{NEWS_RESPONSE[news.response][lang]}</p>
    {part==="all"&&<p className={styles.hint}>{t.newsNote}</p>}
   </div>}
+  {!newsApplies(patient)&&record.observations.length>0&&<p className={styles.hint} role="note">{NEWS_NOT_FOR[lang]}</p>}
   {record.arrivalReason&&<p><strong>{t.complaint}:</strong> {record.arrivalReason}</p>}
   {record.narrative&&<p><strong>{t.narrative}:</strong> {record.narrative}</p>}
   {record.addenda.length>0&&<p><strong>{t.addenda}:</strong> {record.addenda.join(" · ")}</p>}

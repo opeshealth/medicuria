@@ -30,9 +30,12 @@ public final class DoseAdministrationModel {
  public record WitnessInput(UUID doseId,UUID patientId,String purpose,UUID checkId){}
  public record AdministerInput(UUID doseId,UUID patientId,UUID checkId,long orderVersion,long safetyRevision,Coded medication,BigDecimal doseValue,Coded unit,Coded route,Coded site,Instant occurredAt,UUID witnessAttestationId,String entryMode,String lateReasonCode,String downtimeRef){}
  /** What the nurse adds when a dose was given, exactly as typed (V1161). Null means not entered. productExpiry is YYYY-MM or YYYY-MM-DD. */
- public record EntryDetails(String batchNumber,String productExpiry,String rate,Integer painScore,String wastedAmount,String comment){
+ public record EntryDetails(String batchNumber,String productExpiry,String rate,Integer painScore,String wastedAmount,String comment,String suppliedBy){
+  public EntryDetails(String batchNumber,String productExpiry,String rate,Integer painScore,String wastedAmount,String comment){this(batchNumber,productExpiry,rate,painScore,wastedAmount,comment,null);}
   static final EntryDetails NONE=new EntryDetails(null,null,null,null,null,null);
-  boolean valid(){return text(batchNumber,64)&&(productExpiry==null||EXPIRY.matcher(productExpiry).matches())&&text(rate,60)&&(painScore==null||painScore>=0&&painScore<=10)&&text(wastedAmount,60)&&text(comment,NOTE_MAX);}
+  boolean valid(){return text(batchNumber,64)&&(productExpiry==null||EXPIRY.matcher(productExpiry).matches())&&text(rate,60)&&(painScore==null||painScore>=0&&painScore<=10)&&text(wastedAmount,60)&&text(comment,NOTE_MAX)&&(suppliedBy==null||SUPPLIERS.contains(suppliedBy));}
+  /** Who the medicine came from (V1240): the hospital, or the family who bought it. */
+  static final Set<String> SUPPLIERS=Set.of("HOSPITAL","FAMILY");
  }
  static final int NOTE_MAX=500;
  private static final Pattern EXPIRY=Pattern.compile("^20[0-9]{2}-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?$");

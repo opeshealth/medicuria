@@ -25,6 +25,8 @@ final class NotificationRoleRecipientPgTest {
  private final JsonMapper json=JsonMapper.builder().build();
  /** resource -> people on shift now; null value = the roster cannot be read. */
  private final AtomicReference<Map<UUID,Set<UUID>>> shifts=new AtomicReference<>(Map.of());
+ /** The people on the rota HR published, one hour before and after now; null = the rota is not connected. */
+ private final AtomicReference<Set<UUID>> rota=new AtomicReference<>();
  private static DataSource ds(String prefix){return new DriverManagerDataSource(System.getenv(prefix+"JDBC_URL"),System.getenv(prefix+(prefix.contains("ADMIN")?"USER":"DB_USER")),System.getenv(prefix+(prefix.contains("ADMIN")?"PASSWORD":"DB_PASSWORD")));}
  private JdbcTemplate admin(){return new JdbcTemplate(ds("MEDICURIA_OPS_TEST_ADMIN_"));}
  private OperationsConnectorService connector;
@@ -34,11 +36,18 @@ final class NotificationRoleRecipientPgTest {
   DataSource runtime=ds("MEDICURIA_OPS_TEST_");var jdbc=new JdbcTemplate(runtime);
   store=new OperationsStore(jdbc,json,new DataSourceTransactionManager(runtime),"medicuria_operations_runtime");
   connector=new OperationsConnectorService(store,jdbc);
-  OnDutyRoster roster=(c,f,resources,at)->{
-   assertEquals(cell,c);assertEquals(facility,f);
-   Set<UUID> out=new HashSet<>();
-   for(UUID r:resources){var m=shifts.get();if(m==null)return Optional.empty();out.addAll(m.getOrDefault(r,Set.of()));}
-   return Optional.of(out);
+  OnDutyRoster roster=new OnDutyRoster(){
+   @Override public Optional<Set<UUID>> onDuty(UUID c,UUID f,List<UUID> resources,java.time.Instant at){
+    assertEquals(cell,c);assertEquals(facility,f);
+    Set<UUID> out=new HashSet<>();
+    for(UUID r:resources){var m=shifts.get();if(m==null)return Optional.empty();out.addAll(m.getOrDefault(r,Set.of()));}
+    return Optional.of(out);
+   }
+   @Override public Optional<ShiftAuthorityFeed> published(UUID f,java.time.Instant now){
+    if(rota.get()==null)return Optional.empty();
+    String rows=rota.get().stream().map(p->"{\"actor_id\":\""+p+"\",\"shift_id\":\""+UUID.randomUUID()+"\",\"starts_at\":\""+now.minusSeconds(3600)+"\",\"ends_at\":\""+now.plusSeconds(3600)+"\"}").collect(java.util.stream.Collectors.joining(","));
+    return Optional.of(ShiftAuthorityFeed.parse(json,"{\"source\":\"M24_PUBLISHED_ROSTER\",\"carriesPermissions\":false,\"generatedAt\":\""+now+"\",\"shifts\":["+rows+"]}",now,java.time.Duration.ofMinutes(5)));
+   }
   };
   // The maker holds a grant, so its messages are a person's: only the tests that name a service sender see the copy to management.
   for(UUID p:List.of(nurse,doctor,lead,maker))grant(p);
@@ -215,6 +224,44 @@ final class NotificationRoleRecipientPgTest {
   UUID id=message(recipient);admin().update("UPDATE medicuria_operations.items SET created_by=? WHERE id=?",service,id);return id;
  }
  private List<UUID> copies(){return admin().queryForList("SELECT item_id FROM medicuria_operations.notification_jobs WHERE cell_id=? AND facility_id=? AND recipient_ref='role:HOSPITAL_MANAGEMENT' ORDER BY created_at",UUID.class,cell,facility);}
+
+ // ---- V1333: a role without a route is answered by its jobs and HR's published rota
+ @Test void anAlertReachesTheDoctorsOnThePublishedRotaAndEverybodyWhenItNamesNobody(){
+  var s=service();template(s);grant(director);holds(doctor,"JOB_DOCTOR","30 days");holds(lead,"JOB_SPECIALIST_DOCTOR","30 days");holds(nurse,"JOB_NURSE","30 days");
+  rota.set(Set.of(doctor,nurse));
+  UUID onRota=message("role:DOCTOR");s.dispatchBatch(worker(),10);
+  assertEquals("DELIVERED",state(onRota));assertEquals(List.of(doctor),recipients(onRota));
+  rota.set(Set.of());
+  UUID nobody=message("role:DOCTOR");s.dispatchBatch(worker(),10);
+  assertEquals("DELIVERED",state(nobody));assertEquals(new TreeSet<>(List.of(doctor,lead)),new TreeSet<>(recipients(nobody)));
+  assertEquals("nobody_on_duty",admin().queryForObject("SELECT reason FROM medicuria_operations.notification_role_holds WHERE item_id=?",String.class,nobody));
+  rota.set(null);
+  UUID unread=message("role:DOCTOR");s.dispatchBatch(worker(),10);
+  assertEquals(2,recipients(unread).size(),"an unreadable rota never keeps an alert back");
+ }
+ @Test void anUnansweredCriticalAlertAlsoReachesTheSecondJobs(){
+  var s=service();template(s);grant(director);holds(director,"JOB_MEDICAL_DIRECTOR","30 days");
+  UUID id=message(nurse.toString());s.dispatchBatch(worker(),10);
+  admin().update("UPDATE medicuria_operations.notification_jobs SET ack_deadline_at=now()-interval '1 minute' WHERE item_id=?",id);
+  s.escalateOverdue(as(maker,"m37:escalate"),10);
+  assertEquals("ESCALATED",state(id));assertEquals(List.of(director),recipients(id));
+  s.acknowledge(as(director,"m37:inbox"),id);assertEquals("ACKNOWLEDGED",state(id));
+ }
+ @Test void managementHearsOnceADayOfATimeWithoutAnybodyOnDuty(){
+  var s=service();var sweep=as(service,"m37:escalate");holds(doctor,"JOB_DOCTOR","30 days");
+  assertFalse(s.warnDutyGaps(sweep),"silent while the rota is not connected");
+  rota.set(Set.of(doctor));
+  assertTrue(s.warnDutyGaps(sweep));assertFalse(s.warnDutyGaps(sweep));assertEquals(1,copies().size());
+ }
+ @Test void theJobsOfAnAlertRoleAreAnAuditedSetting(){
+  var s=service();
+  refused("capability_denied",()->s.putAlertCover(as(maker,"m37:deliver"),Map.of("DOCTOR",List.of("JOB_SURGEON")),List.of("JOB_DOCTOR"),0));
+  refused("invalid_settings",()->s.putAlertCover(worker(),Map.of("DOCTOR",List.of()),List.of("JOB_DOCTOR"),0));
+  assertEquals(1,s.putAlertCover(worker(),Map.of("DOCTOR",List.of("JOB_SURGEON")),List.of("JOB_MEDICAL_DIRECTOR"),0));
+  var c=s.getAlertCover(worker());
+  assertEquals(List.of("JOB_SURGEON"),c.roles().getFirst().jobs());assertEquals(List.of("JOB_MEDICAL_DIRECTOR"),c.escalationJobs());
+  refused("stale_revision",()->s.putAlertCover(worker(),Map.of(),List.of("JOB_DOCTOR"),0));
+ }
 
  @Test void directorAndAdministratorReceiveACopyWithoutAShiftAndCannotCloseTheDoctorsAlert(){
   var s=service();template(s);grant(director);grant(administrator);

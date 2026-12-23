@@ -96,6 +96,21 @@ public final class HandoffProbe {
   no.append(call("renew",two,running.substring(0,running.length()-8)+"AAAAAAAA","web")).append(' ').append(call("renew",two,running,"phone")).append(' ');
   rights.put(nurse,null);no.append(call("renew",two,session,"web"));
   System.out.println("NOTRENEWED "+no);
+  // The same question before a token for a service: a definite no refuses, silence does not, and one answer serves the next few seconds.
+  int[] times={0};StringBuilder use=new StringBuilder();int k=0;
+  for(String s:new String[]{"{\"allowed\":false,\"known\":true,\"maxHours\":12}","{\"allowed\":true,\"known\":true,\"maxHours\":12}",null,"{}"}){
+   String one2=(String)call("session",whole,ps.get("clinician"),"web",null,"service-session-"+(k++),signed,Long.MAX_VALUE);
+   set("sessionCheck",(UnaryOperator<String>)f->{times[0]++;return s;});
+   use.append(call("sessionRefused",two,one2,"web")).append(' ').append(call("sessionRefused",two,one2,"web")).append(' ');}
+  System.out.println("USED "+use+times[0]);
+  Class<?>[] dated={persona,String.class,long.class};
+  Object both=make.newInstance("k","l","s","t","f","c",Map.of("svc-operations",List.of("m22:read"),"svc-clinical",List.of()));
+  String opsAt=new String(Base64.getUrlDecoder().decode(((String)call("mint",dated,both,"svc-operations",signed)).split("\\.")[1])),careAt=new String(Base64.getUrlDecoder().decode(((String)call("mint",dated,both,"svc-clinical",signed)).split("\\.")[1]));
+  System.out.println("SIGNEDINAT "+opsAt.contains("\"auth_time\":"+signed+",")+" "+careAt.contains("\"auth_time\":"+signed+","));
+  // Far more unfinished sign-ins than any hospital has: the newest still works and the memory stays small.
+  String last=null;for(int i=0;i<5100;i++)last=(String)call("startStaffSignin",new Class<?>[]{Map.class},q);
+  Field waiting=Class.forName("Issuer").getDeclaredField("PENDING");waiting.setAccessible(true);
+  System.out.println("WAITING "+((Map<?,?>)waiting.get(null)).size()+" "+call("finishStaffSignin",t,"good",last.replaceAll(".*state=([^&]+).*","$1"),redeem));
   set("staffSigninUrl",null);
   System.out.println("OFF "+call("startStaffSignin",new Class<?>[]{Map.class},q));
  }
@@ -160,6 +175,15 @@ class StaffSigninHandoff(unittest.TestCase):
     def test_a_session_is_not_renewed_without_a_good_answer(self):
         self.assertEqual(self.lines["NOTRENEWED"], "access_denied access_denied temporarily_unavailable temporarily_unavailable "
                          "button access_denied invalid_grant invalid_grant invalid_grant")
+
+    def test_a_session_that_may_not_go_on_gets_no_service_token(self):
+        self.assertEqual(self.lines["USED"], "true true false false false false false false 4", "only a clear no refuses; each session was asked about once")
+
+    def test_services_hear_when_the_person_signed_in(self):
+        self.assertEqual(self.lines["SIGNEDINAT"], "true false", "the clinical contract keeps the time of the token")
+
+    def test_unfinished_sign_ins_never_fill_the_memory_or_stop_the_next_person(self):
+        self.assertEqual(self.lines["WAITING"], "5000 GRANT clinician https://app.example.org/cb web-state-1")
 
     def test_switched_off_means_no_hand_off(self):
         self.assertEqual(self.lines["OFF"], "null")

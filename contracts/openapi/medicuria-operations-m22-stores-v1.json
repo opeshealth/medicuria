@@ -1184,7 +1184,27 @@
         "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
         "responses": {
           "200": {
-            "description": "Authorized response."
+            "description": "Authorized response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "properties": {
+                      "lot": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Cold-chain items only: the batches on the shelf, the first to expire first, separated by a comma. Null for every other item and when nothing is on the shelf."
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
             "description": "Malformed."

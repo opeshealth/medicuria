@@ -5,10 +5,13 @@
 import {randomUUID} from "node:crypto";
 import {admission,ok,reject,safeFetch,validUuid} from "./clinical-cell.mjs";
 import {csrfMatches} from "./clinical-csrf.mjs";
+import {boundedText} from "./bounded-text.mjs";
 
 const REFUSALS=["code_in_use","command_id_reused","conflict","stale_revision","state_conflict","point_inactive","serialization_conflict","invalid_request","constraint_violation",
  // First delivery (one live ticket per patient): a patient being seen cannot be moved, and a triage case already seen is not queued again.
- "in_consultation","already_consulted"];
+ "in_consultation","already_consulted",
+ // V1238: a colleague's consultation is taken over first; it is not finished or removed under them.
+ "started_by_colleague"];
 /** The one list scope a screen may ask for: the consultations the caller started and has not finished (the chart restores itself from it). */
 const OWN_SCOPE="scope=mine-in-consultation";
 const privacyHeaders={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
@@ -49,6 +52,8 @@ export function upstream(method,segments,query){
  if(a===undefined)return base;
  // Changing the page's settings: clinical-core asks for consultation:manage, a reason and the version seen.
  if(a==="home-settings")return base+"/home-settings";
+ // A patient of a finished or paused consultation is back (V1238).
+ if(a==="returns")return base+"/returns";
  return validUuid(a)?base+"/"+a:null;
 }
 
@@ -61,8 +66,8 @@ export function webOrigin(request,env){
 }
 
 async function jsonBody(request){
- const text=await request.text();
- if(text.length>4096)return null;
+ const text=await boundedText(request,4096);
+ if(text===null)return null;
  try{const v=JSON.parse(text);return v&&typeof v==="object"&&!Array.isArray(v)?v:null;}catch{return null;}
 }
 

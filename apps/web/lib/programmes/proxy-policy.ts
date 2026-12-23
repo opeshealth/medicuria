@@ -16,7 +16,7 @@ reads["mal/outcomes"]={status:"PROPOSED|REVIEWED|REJECTED|SUPERSEDED"}; // drawn
 reads["mal/overview/breakdown"]={months:"[1-9]|1[0-9]|2[0-4]"};reads["sur/weekly"]={};reads["uhc/preauthorisations"]={}; // programmes part B
 const writes=["facility-settings/[a-z][a-z0-9_]{2,59}","connection","connection/"+id+"/(?:handshake|decision|stop)","datasets/[a-z][a-z0-9_.]{2,79}/switch","policies","policies/"+id+"/(?:decision|stop|resume)",
  "mappings","mappings/"+id+"/(?:test|decision|revision)","exceptions/"+id+"/resolution","inbox/"+id+"/decision","reconciliations","report-routes","report-routes/"+id+"/decision","identity-links","identity-links/"+id+"/decision",
- "sur/conditions","sur/conditions/"+id+"/decision","sur/signals","sur/signals/"+id+"/review","sur/cases/"+id+"/(?:revision|notification)","sur/reports/(?:roster|drafts)","sur/reports/"+id+"/decision",
+ "sur/conditions","sur/conditions/shipped-list","sur/conditions/"+id+"/decision","sur/signals","sur/signals/"+id+"/review","sur/cases/"+id+"/(?:revision|notification)","sur/reports/(?:roster|drafts)","sur/reports/"+id+"/decision",
  "health-ids/(?:lookup|match|links|requests)","code-lists","code-lists/"+id+"/decision","mal/links","mal/links/"+id+"/withdraw","mal/cases/"+id+"/outcomes","mal/outcomes/"+id+"/review",
  "mal/interventions","mal/interventions/"+id+"/void","uhc/adapters","uhc/adapters/"+id+"/(?:decision|stop)","uhc/(?:eligibility/check|registry/search|authority/check|tariffs/lookup)",
  "uhc/tariffs","uhc/tariffs/"+id+"/(?:decision|retire)","uhc/applications","uhc/applications/"+id+"/(?:review|decision|withdraw|owner-record)","fin/remittances","fin/remittance-lines/"+id+"/(?:proposal|decision)",

@@ -46,7 +46,7 @@ public final class AllergyJdbc {
  }
  /** The patient of an allergy or of an allergy reconciliation, or null when this session may not see it. */
  UUID patientOf(TrustedAccessContext a,UUID allergyOrReconciliation){
-  try{return tx(c->SafetySql.one(c,"SELECT patient_id FROM allergy_intolerance_versions WHERE tenant_id=? AND allergy_id=? UNION SELECT patient_id FROM allergy_reconciliations WHERE tenant_id=? AND reconciliation_id=? LIMIT 1",
+  try{return tx(c->SafetySql.one(c,"SELECT patient_record_holder(patient_id) FROM allergy_intolerance_versions WHERE tenant_id=? AND allergy_id=? UNION SELECT patient_id FROM allergy_reconciliations WHERE tenant_id=? AND reconciliation_id=? LIMIT 1",
    r->r.getObject(1,UUID.class),a.tenantId(),allergyOrReconciliation,a.tenantId(),allergyOrReconciliation).orElse(null));}catch(RuntimeException unread){return null;}
  }
  /** Maker over HTTP for safety_governed_config. A commandId is usable once. The authorization reference comes from the gate, never from the caller. Ships no values: the payload is the hospital's. */
@@ -86,6 +86,7 @@ public final class AllergyJdbc {
  private <T> T guarded(TrustedAccessContext a,UUID patient,String op,UUID command,String auth,String capability,Work<T> w){
   try{
    need(a,capability);
+   if(org.medicuria.security.PatientScopePolicy.outsideOwnPatients(a,patient))throw new SafetyRefused("permission_denied");
    // Architecture s7: a lock-budget miss or a serialization conflict is retried as a WHOLE transaction at most twice (commands are idempotent by id); then 503.
    for(int attempt=0;;attempt++){
     try{return tx(w);}
@@ -109,10 +110,11 @@ public final class AllergyJdbc {
   return new Item(r.getObject(1,UUID.class),r.getInt(2),r.getObject(3,UUID.class),e,r.getObject(19,UUID.class),r.getTimestamp(20).toInstant(),r.getLong(21),r.getObject(22,UUID.class),r.getObject(23,UUID.class));
  }
  private static List<Item> currentItems(Connection c,TrustedAccessContext a,UUID patient) throws SQLException {
+  // The allergies of a record merged into this one belong to the same person and are listed too (V1236).
   // After an M01 merge reversal, an entry two people assigned to the other patient moves to that patient's chart (PatientMergeReversal).
   String table="allergy_intolerance_versions";
   return SafetySql.query(c,"SELECT "+ITEM_COLS+" FROM allergy_intolerance_versions v WHERE v.tenant_id=? AND v.patient_id IN "+org.medicuria.registration.PatientMergeReversal.chartFiledUnder(table)
-   +" AND "+org.medicuria.registration.PatientMergeReversal.chartOwner(table,"v.allergy_id::text||':'||v.version","v.patient_id")+"=?"
+   +" AND "+org.medicuria.registration.PatientMergeReversal.chartOwner(table,"v.allergy_id::text||':'||v.version","v.patient_id")+" IN "+org.medicuria.registration.PatientMergeReversal.CHART
    +" AND v.version=(SELECT max(m.version) FROM allergy_intolerance_versions m WHERE m.tenant_id=v.tenant_id AND m.facility_id=v.facility_id AND m.allergy_id=v.allergy_id) ORDER BY v.recorded_at,v.allergy_id",
    AllergyJdbc::item,a.tenantId(),patient,patient,patient);
  }
@@ -176,7 +178,7 @@ public final class AllergyJdbc {
  /** allergy.record: appends version 1 of a new entry; moves the list to HAS_ALLERGIES (an explicit no-known-allergies assessment is closed by the entry). */
  public Result record(TrustedAccessContext a,UUID command,UUID patient,Entry raw,Instant now){
   String auth=gate.authorizationRef();
-  Entry e=AllergyModel.normalize(raw);AllergyModel.validate(e,Mode.RECORD,now);
+  Entry e=AllergyModel.normalize(raw);AllergyModel.validate(e,Mode.RECORD,HospitalDay.of(a,now));
   Objects.requireNonNull(command);Objects.requireNonNull(patient);
   return guarded(a,patient,"allergy.record",command,auth,"allergy:record",c->{
    Locked l=PatientSafetyState.lock(c,a,patient);
@@ -212,9 +214,9 @@ public final class AllergyJdbc {
  /** allergy.correct: appends the next version (If-Match = the version the caller saw). Statuses move only through here; entered-in-error is terminal. */
  public Result correct(TrustedAccessContext a,UUID command,UUID allergyId,long ifMatchVersion,Entry raw,Instant now){
   String auth=gate.authorizationRef();
-  Entry e=AllergyModel.normalize(raw);AllergyModel.validate(e,Mode.CORRECT,now);
+  Entry e=AllergyModel.normalize(raw);AllergyModel.validate(e,Mode.CORRECT,HospitalDay.of(a,now));
   Objects.requireNonNull(command);Objects.requireNonNull(allergyId);
-  UUID patient=tx(c->SafetySql.one(c,"SELECT patient_id FROM allergy_intolerance_versions WHERE tenant_id=? AND allergy_id=? ORDER BY version DESC LIMIT 1",r->r.getObject(1,UUID.class),a.tenantId(),allergyId).orElse(null));
+  UUID patient=tx(c->SafetySql.one(c,"SELECT patient_record_holder(patient_id) FROM allergy_intolerance_versions WHERE tenant_id=? AND allergy_id=? ORDER BY version DESC LIMIT 1",r->r.getObject(1,UUID.class),a.tenantId(),allergyId).orElse(null));
   if(patient==null)throw new SafetyRefused("not_found");
   return guarded(a,patient,"allergy.correct",command,auth,"allergy:correct",c->{
    Locked l=PatientSafetyState.lock(c,a,patient);
@@ -233,18 +235,20 @@ public final class AllergyJdbc {
    AllergyModel.checkBindings(e,config(c,a,SafetyGovernedConfig.M07_TERMINOLOGY,"terminology_unconfigured"));
    if(sameClinicalContent(cur.e(),e))throw new SafetyRefused("no_change");
    if(AllergyModel.live(e))duplicateCheck(e,items,allergyId);
-   Head old=head(c,a,patient).orElseThrow(()->new SafetyRefused("unavailable"));
+   // The kept record may never have had a list of its own when the entry came with a merged record.
+   Optional<Head> old=head(c,a,patient);String was=old.map(Head::state).orElse(null);
    List<Item> after=new ArrayList<>();for(Item i:items)after.add(i.allergyId().equals(allergyId)?new Item(i.allergyId(),i.version()+1,i.patientId(),e,a.actorId(),now,0,null,command):i);
-   String newState=liveCount(after)>0?"HAS_ALLERGIES":("HAS_ALLERGIES".equals(old.state())?"UNKNOWN":old.state());
-   long newLv=old.listVersion()+1;
+   String newState=liveCount(after)>0?"HAS_ALLERGIES":was==null||"HAS_ALLERGIES".equals(was)?"UNKNOWN":was;
+   long newLv=old.map(h->h.listVersion()+1).orElse(1L);
    var adv=PatientSafetyState.advance(c,a,l,change(patient,newLv,newState,e.sourceType(),command,auth,now),null,now);
-   UUID assessment=old.assessmentId();
-   if(!newState.equals(old.state())){
+   UUID assessment=old.map(Head::assessmentId).orElse(null);
+   if(!newState.equals(was)){
     boolean has="HAS_ALLERGIES".equals(newState);
-    assessment=insertAssessment(c,a,command,patient,newState,has?"DERIVED_ENTRY_RECORDED":"DERIVED_LAST_ENTRY_CLOSED",has?null:"LAST_ENTRY_CLOSED","SYSTEM_DERIVED",null,old.assessmentId(),newLv,adv.safetyRevision(),now,auth);
+    assessment=insertAssessment(c,a,command,patient,newState,has?"DERIVED_ENTRY_RECORDED":"DERIVED_LAST_ENTRY_CLOSED",has?null:"LAST_ENTRY_CLOSED","SYSTEM_DERIVED",null,assessment,newLv,adv.safetyRevision(),now,auth);
    }
-   insertVersion(c,a,allergyId,cur.version()+1,command,patient,e,newLv,now,auth,null);
-   writeHead(c,a,patient,Optional.of(old),newLv,newState,assessment);
+   // Every version stays with the record the entry was filed under, so a reversed merge returns the whole entry.
+   insertVersion(c,a,allergyId,cur.version()+1,command,cur.patientId(),e,newLv,now,auth,null);
+   writeHead(c,a,patient,old,newLv,newState,assessment);
    listEvent(c,a,patient,newLv,newState,adv.safetyRevision(),command);
    SafetyAudit.record(c,a,patient,AllergyModel.MODULE,"allergy.correct",command,auth,"OK",null);
    return new Result(allergyId,cur.version()+1,newLv,adv.safetyRevision(),newState,false);
@@ -281,6 +285,33 @@ public final class AllergyJdbc {
    SafetyAudit.record(c,a,patient,AllergyModel.MODULE,"allergy.assess",command,auth,"OK",null);
    return new AssessmentResult(id,newLv,adv.safetyRevision(),kind,false);
   });
+ }
+
+ // ------------------------------------------------------------------------------------------------ merged records (M01)
+ /**
+  * Two records became one, were separated, or an allergy was given to the other patient: the list of {@code patient} may now hold other entries. The list
+  * state, the safety revision and the food-allergy feed follow, so prescriptions already signed are assessed again before the next dose. No entry is copied.
+  * Nothing to do while neither record holds an allergy. Without an active safety registry no dose can be decided at all, and every read still shows the entries.
+  */
+ public void recordsChanged(Connection c,TrustedAccessContext a,UUID command,UUID patient,UUID other,Instant now) throws SQLException {
+  if(!gate.enabled())return;
+  String auth=gate.authorizationRef();
+  Locked l=PatientSafetyState.lock(c,a,patient);
+  Optional<Head> old=head(c,a,patient);List<Item> items=currentItems(c,a,patient);
+  String was=old.map(Head::state).orElse(null);
+  String state=liveCount(items)>0?"HAS_ALLERGIES":"HAS_ALLERGIES".equals(was)?"UNKNOWN":was;
+  if(state==null||state.equals(was)&&liveCount(currentItems(c,a,other))==0)return;
+  long newLv=old.map(h->h.listVersion()+1).orElse(1L);
+  UUID step=UUID.nameUUIDFromBytes(("M07:records|"+command+"|"+patient).getBytes(java.nio.charset.StandardCharsets.UTF_8)); // one decision can change both records
+  PatientSafetyState.Advance adv;
+  try{adv=PatientSafetyState.advance(c,a,l,change(patient,newLv,state,"SYSTEM_DERIVED",step,auth,now),null,now);}
+  catch(SafetyRefused r){if(Set.of("safety_registry_unconfigured","input_not_registered").contains(r.code()))return;throw r;}
+  boolean has="HAS_ALLERGIES".equals(state);
+  UUID assessment=state.equals(was)?old.get().assessmentId()
+   :insertAssessment(c,a,step,patient,state,has?"DERIVED_ENTRY_RECORDED":"DERIVED_LAST_ENTRY_CLOSED",has?"RECORDS_MERGED":"RECORDS_SEPARATED","SYSTEM_DERIVED",null,old.map(Head::assessmentId).orElse(null),newLv,adv.safetyRevision(),now,auth);
+  writeHead(c,a,patient,old,newLv,state,assessment);
+  listEvent(c,a,patient,newLv,state,adv.safetyRevision(),step);
+  SafetyAudit.record(c,a,patient,AllergyModel.MODULE,"allergy.records_changed",step,auth,"OK",null);
  }
 
  // ------------------------------------------------------------------------------------------------ reconciliation (maker-checker)
@@ -328,7 +359,7 @@ public final class AllergyJdbc {
    if(ln==null||ln.disposition()==null||!AllergyModel.DISPOSITIONS.contains(ln.disposition())||(ln.reasonCode()!=null&&!AllergyModel.REASON.matcher(ln.reasonCode()).matches()))throw new SafetyRefused("invalid_reconciliation");
    if("ADD_INCOMING".equals(ln.disposition())){
     if(ln.incoming()==null||ln.allergyId()!=null||ln.observedVersion()!=null)throw new SafetyRefused("invalid_reconciliation");
-    Entry in=AllergyModel.normalize(ln.incoming());AllergyModel.validate(in,Mode.INCOMING,now);
+    Entry in=AllergyModel.normalize(ln.incoming());AllergyModel.validate(in,Mode.INCOMING,HospitalDay.of(a,now));
     lines.add(new Line(ln.disposition(),null,null,ln.reasonCode(),in));
    }else{
     if(ln.incoming()!=null||ln.allergyId()==null||ln.observedVersion()==null||ln.observedVersion()<1)throw new SafetyRefused("invalid_reconciliation");
@@ -427,7 +458,7 @@ public final class AllergyJdbc {
    Map<UUID,Item> byId=new HashMap<>();for(Item i:items)byId.put(i.allergyId(),i);
    for(Line ln:lines){
     if("ADD_INCOMING".equals(ln.disposition())){
-     AllergyModel.validate(ln.incoming(),Mode.INCOMING,now);AllergyModel.checkBindings(ln.incoming(),bindings);
+     AllergyModel.validate(ln.incoming(),Mode.INCOMING,HospitalDay.of(a,now));AllergyModel.checkBindings(ln.incoming(),bindings);
      for(Item i:items)if(AllergyModel.live(i.e())&&AllergyModel.sameSubstance(i.e(),ln.incoming())&&lines.stream().noneMatch(x->i.allergyId().equals(x.allergyId())&&Set.of("RESOLVE","REFUTE","ENTER_IN_ERROR").contains(x.disposition())))throw new SafetyRefused("duplicate_active_entry");
     }else{
      Item cur=byId.get(ln.allergyId());
@@ -453,7 +484,7 @@ public final class AllergyJdbc {
       default->{verification="entered-in-error";clinical=null;}
      }
      Entry next=new Entry(p.type(),p.category(),p.criticality(),verification,clinical,p.substanceSystem(),p.substanceCode(),p.substanceVersion(),p.substanceDisplay(),p.substanceText(),p.reactions(),p.onsetOn(),srcType,srcRef,reason);
-     insertVersion(c,a,ln.allergyId(),cur.version()+1,command,patient,next,newLv,now,auth,reconciliationId);
+     insertVersion(c,a,ln.allergyId(),cur.version()+1,command,cur.patientId(),next,newLv,now,auth,reconciliationId);
     }
    }
    writeHead(c,a,patient,old,newLv,declared,assessment);
@@ -489,7 +520,7 @@ public final class AllergyJdbc {
    patientVisible(c,a,patient);
    Optional<Head> h=head(c,a,patient);List<Item> items=currentItems(c,a,patient);
    Map<String,Object> m=new LinkedHashMap<>();
-   m.put("patientId",patient.toString());m.put("assessmentState",h.map(Head::state).orElse("NOT_ASSESSED"));m.put("listVersion",h.map(Head::listVersion).orElse(0L));
+   m.put("patientId",patient.toString());m.put("assessmentState",liveCount(items)>0?"HAS_ALLERGIES":h.map(Head::state).orElse("NOT_ASSESSED"));m.put("listVersion",h.map(Head::listVersion).orElse(0L));
    Object assessment=null;
    if(h.isPresent()){
     assessment=SafetySql.one(c,"SELECT assessment_id,kind,basis,reason_code,source_type,source_ref,recorded_by,recorded_at FROM allergy_assessments WHERE tenant_id=? AND facility_id=? AND assessment_id=?",r->{
@@ -511,7 +542,7 @@ public final class AllergyJdbc {
  /** M07-S04: every version of one entry, oldest first, with author, reason and source. */
  public Map<String,Object> history(TrustedAccessContext a,UUID allergyId,Instant now){
   String auth=gate.authorizationRef();
-  UUID patient=tx(c->SafetySql.one(c,"SELECT patient_id FROM allergy_intolerance_versions WHERE tenant_id=? AND allergy_id=? LIMIT 1",r->r.getObject(1,UUID.class),a.tenantId(),allergyId).orElse(null));
+  UUID patient=tx(c->SafetySql.one(c,"SELECT patient_record_holder(patient_id) FROM allergy_intolerance_versions WHERE tenant_id=? AND allergy_id=? LIMIT 1",r->r.getObject(1,UUID.class),a.tenantId(),allergyId).orElse(null));
   if(patient==null)throw new SafetyRefused("not_found");
   return guarded(a,patient,"allergy.read.history",null,auth,"allergy:read",c->{
    var versions=SafetySql.query(c,"SELECT "+ITEM_COLS+" FROM allergy_intolerance_versions v WHERE v.tenant_id=? AND v.allergy_id=? ORDER BY v.version",AllergyJdbc::item,a.tenantId(),allergyId);
@@ -574,7 +605,7 @@ public final class AllergyJdbc {
    var map=SafetyGovernedConfig.active(c,a.tenantId(),SafetyGovernedConfig.M07_FEED_CODE_MAP).map(SafetyGovernedConfig.Config::payload).orElse(null);
    List<AllergyFeedProjection.ItemView> views=new ArrayList<>();
    for(Item i:items)views.add(new AllergyFeedProjection.ItemView(i.e().type(),i.e().clinicalStatus(),i.e().verificationStatus(),i.e().substanceSystem(),i.e().substanceCode(),i.e().substanceVersion()));
-   var res=AllergyFeedProjection.project(a.tenantId(),patient,h.map(x->new AllergyFeedProjection.HeadView(x.state(),x.listVersion(),x.updatedAt())).orElse(null),views,policy,map);
+   var res=AllergyFeedProjection.project(a.tenantId(),patient,h.map(x->new AllergyFeedProjection.HeadView(liveCount(items)>0?"HAS_ALLERGIES":x.state(),x.listVersion(),x.updatedAt())).orElse(null),views,policy,map);
    Map<String,Object> m=new LinkedHashMap<>();m.put("feedStatus",res.status());
    if(res.ready())m.put("feed",res.feed());
    if(res.reason()!=null)m.put("reason",res.reason());

@@ -718,4 +718,56 @@ final class BloodApiPgTest {
   step(mvc,id,issuer,ISS,with(act("ISSUE",3),"receiverId",courier,"transportRef","TR-L"),409,"evidence_revoked_or_expired");
   assertThrows(Exception.class,()->admin().update("DELETE FROM medicuria_operations.blood_lab_results WHERE result_id=?::uuid",gid),"the record is permanent");
  }
+
+ /** V1334: with a doctor's signed release the blood bank reserves only a unit the hospital's rules name; issue and both bedside checks stay. */
+ @Test void emergencyReleaseUsesOnlyTheUnitsTheHospitalNamesAndKeepsTheBedsideChecks()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();
+  policyStorage("STORE-E");policyScreening("PROD-E","T_ALPHA","R-OK");policyScreening("PROD-E","T_BETA","R-OK");
+  String ref="UNIT-EMG-"+UUID.randomUUID();
+  String id=create(mvc,intakeBody(ref,"PROD-E","GRP-U",true)),other=create(mvc,intakeBody("UNIT-EMG-"+UUID.randomUUID(),"PROD-E","GRP-V",true));
+  for(String u:List.of(id,other))step(mvc,u,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-E"),200,null);
+  var ds=runtime();var jdbc=new JdbcTemplate(ds);
+  var requests=new BloodRequestStore(jdbc,new DataSourceTransactionManager(ds),JsonMapper.builder().build(),"medicuria_operations_runtime");
+  var doctor=new org.medicuria.operations.domain.OperationWorkflow.Actor(physician,cell,fac,Set.of("m15:read","m15:request","m15:reaction_review"));
+  UUID pat=UUID.randomUUID();
+  var unsigned=requests.create(doctor,new BloodRequestStore.NewRequest(UUID.randomUUID(),pat,"PACKED_RED_CELLS",1,"EMERGENCY",null,"Massive bleeding, synthetic test",false,null,null));
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",pat,"requestRef",unsigned.requestId().toString()),409,"patient_grouping_evidence_required");
+  var signed=requests.create(doctor,new BloodRequestStore.NewRequest(UUID.randomUUID(),pat,"PACKED_RED_CELLS",1,"EMERGENCY",null,"Massive bleeding, synthetic test",false,null,"Cannot wait, synthetic test"));
+  assertEquals(physician,signed.emergencySignedBy());
+  String req=signed.requestId().toString();
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",pat,"requestRef",req),409,"emergency_units_not_configured");
+  policyCompat("PROD-E","GROUP_NOT_KNOWN","GRP-U",false,null);
+  step(mvc,other,clinic,CLIN,with(act("RESERVE",2),"patientRef",pat,"requestRef",req),409,"emergency_unit_not_allowed");
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",UUID.randomUUID(),"requestRef",req),409,"patient_grouping_evidence_required");
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",pat,"requestRef",req),200,null);
+  assertTrue(view(mvc,clinic,CLIN,id).contains("\"emergencyRelease\":true"));
+  // a crossmatch recorded since, without an accepted result, stops the issue
+  UUID bad=crossmatch(pat,UUID.fromString(id),"XM-BAD");
+  step(mvc,id,issuer,ISS,with(act("ISSUE",3),"receiverId",courier,"transportRef","TR-E"),409,"crossmatch_incompatible");
+  admin().update("UPDATE medicuria_operations.blood_patient_evidence SET revoked_at=clock_timestamp() WHERE evidence_id=?",bad);
+  step(mvc,id,issuer,ISS,with(act("ISSUE",3),"receiverId",courier,"transportRef","TR-E"),200,null);
+  step(mvc,id,nurseA,NA,with(act("BEDSIDE_CHECK",4),"scannedUnitRef",ref,"scannedPatientRef",pat),200,null);
+  step(mvc,id,nurseA,NA,act("ADMINISTER",5),409,"bedside_checks_incomplete");
+  step(mvc,id,nurseB,NB,with(act("BEDSIDE_CHECK",5),"scannedUnitRef",ref,"scannedPatientRef",pat),200,null);
+  step(mvc,id,nurseA,NA,act("ADMINISTER",6),200,null);
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.blood_emergency_releases SET reason='changed' WHERE request_id=?",signed.requestId()));
+ }
+
+ /** V1334: one person validates only while the hospital allows it; the row says so and another person confirms it afterwards. */
+ @Test void onePersonValidatesALaboratoryResultOnlyWhenTheHospitalAllowsIt()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();var json=JsonMapper.builder().build();String L="/api/v1/operations/M15/lab-results";
+  String[] both={"m15:read","m15:intake","m15:screen_review"};
+  as(intake,fac,both);
+  String made=mvc.perform(post(L).contentType("application/json").content(json.writeValueAsString(Map.of("commandId",UUID.randomUUID().toString(),"kind","GROUPING","patientRef",UUID.randomUUID().toString(),
+   "groupCode","GRP-R","sampleRef","SAMPLE-ONE","validUntil",Instant.now().plusSeconds(7200).toString())))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+  String rid=(String)json.readValue(made,Map.class).get("resultId"),D=L+"/"+rid+"/decision";
+  mvc.perform(post(D).contentType("application/json").content("{\"expectedVersion\":1,\"decision\":\"VERIFY\"}")).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("second_person_required"));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M15','blood_lab_one_person_allowed','1'::jsonb,?)",cell,fac,authority);
+  mvc.perform(post(D).contentType("application/json").content("{\"expectedVersion\":1,\"decision\":\"VERIFY\"}")).andExpect(status().isOk())
+   .andExpect(jsonPath("$.status").value("VERIFIED")).andExpect(jsonPath("$.singlePerson").value(true));
+  mvc.perform(post(D).contentType("application/json").content("{\"expectedVersion\":2,\"decision\":\"CONFIRM\"}")).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("second_person_required"));
+  as(reviewer,fac,REV);
+  mvc.perform(post(D).contentType("application/json").content("{\"expectedVersion\":2,\"decision\":\"CONFIRM\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.secondCheckedBy").value(reviewer.toString()));
+  mvc.perform(post(D).contentType("application/json").content("{\"expectedVersion\":3,\"decision\":\"CONFIRM\"}")).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("second_check_not_needed"));
+ }
 }

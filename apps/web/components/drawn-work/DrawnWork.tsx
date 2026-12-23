@@ -132,18 +132,18 @@ export function Pager({page,pages,shown,total,onPage,lang}:{page:number;pages:nu
 }
 
 /** Drawn flat bars (label, bar, figure). Only figures that were read. */
-export function Bars({data,label}:{data:[string,number][];label:string}){
+export function Bars({data,label,show=String}:{data:[string,number][];label:string;show?:(n:number)=>string}){
   const max=Math.max(1,...data.map(d=>d[1]));const imaging=useVariant()==="imaging";
   return <div className="bars" role="list" aria-label={label}>{data.map(([k,n])=>{const w=Math.round(n/max*100)+"%";
-   return imaging?<div key={k} role="listitem"><span>{k}</span><i style={{width:w}} aria-hidden="true"/><b>{n}</b></div>
-    :<div key={k} role="listitem"><span>{k}</span><i aria-hidden="true"><b style={{width:w}}/></i><em>{n}</em></div>;})}</div>;
+   return imaging?<div key={k} role="listitem"><span>{k}</span><i style={{width:w}} aria-hidden="true"/><b>{show(n)}</b></div>
+    :<div key={k} role="listitem"><span>{k}</span><i aria-hidden="true"><b style={{width:w}}/></i><em>{show(n)}</em></div>;})}</div>;
 }
 /** Drawn flat columns (figure, column, label). */
-export function Cols({data,label}:{data:[string,number][];label:string}){
+export function Cols({data,label,show=String}:{data:[string,number][];label:string;show?:(n:number)=>string}){
   const max=Math.max(1,...data.map(d=>d[1]));const imaging=useVariant()==="imaging";
   return <div className={imaging?"cols":"cx-cols"} role="list" aria-label={label}>{data.map(([k,n])=>imaging
-   ?<div key={k} role="listitem"><b>{n}</b><i style={{height:Math.round(n/max*110)+2+"px"}} aria-hidden="true"/><span>{k}</span></div>
-   :<div key={k} role="listitem"><em>{n}</em><i aria-hidden="true"><b style={{height:Math.round(n/max*100)+"%"}}/></i><span>{k}</span></div>)}</div>;
+   ?<div key={k} role="listitem"><b>{show(n)}</b><i style={{height:Math.round(n/max*110)+2+"px"}} aria-hidden="true"/><span>{k}</span></div>
+   :<div key={k} role="listitem"><em>{show(n)}</em><i aria-hidden="true"><b style={{height:Math.round(n/max*100)+"%"}}/></i><span>{k}</span></div>)}</div>;
 }
 
 export type PageText={title:string;sub:string;actions?:string[];kpis?:string[];chips?:string[];tabs?:string[];filters?:string[];lists?:{title?:string;cols:string[]}[];cards?:string[];empty?:string;missing:string};

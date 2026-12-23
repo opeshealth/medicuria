@@ -27,7 +27,9 @@ import {useFacilityProfile} from "../../lib/facility-profile";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {uuidV4} from "../../lib/uuid";
 import {observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
-import {NEWS_RESPONSE,triageNews} from "../../lib/triage-news.mjs";
+import {NEWS_NOT_FOR,NEWS_RESPONSE,newsApplies,triageNews} from "../../lib/triage-news.mjs";
+import {ageInMonths,judgeVitals} from "../../lib/triage/vital-range.mjs";
+import {useTriageOptions} from "../../lib/triage/use-triage-options";
 import {VITAL_CODES,checkVitals,newsReadings,vitalsCommands,type VitalsForm} from "../../lib/nursing/carry-out.mjs";
 import {patientRef} from "../../lib/dashboards/nurse.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
@@ -111,13 +113,15 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
  // setToast: what was refused or must be corrected (stays until closed).
  const notice=useSavedNotice(),setToast=notice.fail;
  const set=(k:keyof Form)=>(e:{target:{value:string}})=>{setBad("");setF(x=>({...x,[k]:e.target.value}));};
- const news=triageNews(newsReadings(f));
- const complete=!!news&&VITALS.every(v=>v.id==="dia"||f[v.id].trim())&&!!f.avpu&&!!f.oxygen;
+ const patient={age:who?.age??null},applies=newsApplies(patient),options=useTriageOptions();
+ const news=triageNews(newsReadings(f),patient);
+ const judged=judgeVitals(f as unknown as Record<string,string>,ageInMonths(who),options.vitalRanges);
+ const complete=(!!news||!applies)&&VITALS.every(v=>v.id==="dia"||f[v.id].trim())&&!!f.avpu&&!!f.oxygen;
  // "Outside normal range": the readings that score NEWS2 points (the NEWS2 normal band). BP bottom and pain are not scored by NEWS2.
  const outside=news?Object.entries(news.points).filter(([,p])=>p>0).map(([code])=>{
   const v=VITALS.find(x=>x.code===code||(x.id==="o2"&&code.startsWith("SPO2")));
   if(code==="AVPU")return t.avpu+" "+(t.avpuOpts.find(o=>o[0]===f.avpu)?.[1]??f.avpu);
-  return v?t[v.label].replace(/ \(.*/,"")+" "+clean(f[v.id]):code;}):[];
+  return v?t[v.label].replace(/ \(.*/,"")+" "+clean(f[v.id]):code;}):applies?[]:judged.outside.map(id=>{const v=VITALS.find(x=>x.id===id)!;return t[v.label].replace(/ \(.*/,"")+" "+clean(f[v.id]);});
  const base="/api/clinical/longitudinal/"+encodeURIComponent(patientId)+"/"+encodeURIComponent(encounterId);
  /** Reads the alerts of the saved readings, then closes the form, or keeps the page open while something is left to do. */
  async function checkAlerts(saved:Saved){
@@ -143,7 +147,7 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
   const boundary=observationSessionBoundary();
   setBusy(true);setToast("");
   try{
-   if(!batch.current||batch.current.key!==key)batch.current={key,commands:vitalsCommands(f,new Date().toISOString(),uuidV4),next:0,revision:null};
+   if(!batch.current||batch.current.key!==key)batch.current={key,commands:vitalsCommands(f,new Date().toISOString(),uuidV4,patient),next:0,revision:null};
    const b=batch.current;
    if(b.revision===null){
     const r=await fetch(base+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
@@ -212,7 +216,7 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
     {fld("pain",t.pain,Smile,{inputMode:"numeric"})}
    </div>
    <div role="alert" aria-live="polite" data-nurse-vitals-warn="">
-    {outside.length?<div className={s.pill+" "+s.warn} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.outside.replace("{l}",outside.join(", "))}</div>:null}
+    {outside.length?<div className={s.pill+" "+s.warn} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.outside.replace("{l}",outside.join(", "))}</div>:null}{applies?null:<p className={s.g}>{NEWS_NOT_FOR[L]}</p>}
     {complete&&news&&(news.response==="urgent"||news.response==="emergency")?<div className={c.news}><CriticalAlerts label={t.news.replace("{n}",String(news.total))}>
      <CriticalAlert id="nurse-vitals-news2" title={t.news.replace("{n}",String(news.total))} detail={NEWS_RESPONSE[news.response][L]}/></CriticalAlerts></div>
      :complete&&news?<div className={s.pill+" "+s.warn} data-tone={news.response==="ward"?"warn":"ok"} data-news2={news.total}>{t.newsWard.replace("{n}",String(news.total))}</div>:null}

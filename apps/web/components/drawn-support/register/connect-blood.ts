@@ -143,7 +143,8 @@ const labRow=(x:LabResult):RegRow=>({id:x.sampleRef,key:x.resultId,version:x.ver
  st:x.status==="RECORDED"?"PENDING":x.status==="VERIFIED"?"OK":x.status==="REJECTED"?"REJECTED":"CLOSED",
  v:{f0:"",f1:x.sampleRef,f2:x.kind==="GROUPING"?str(x.groupCode):"",f3:str(x.unitRef),f4:str(x.resultCode),f5:day(x.validUntil)},
  log:[{at:x.recordedAt,by:x.recordedBy.slice(0,8).toUpperCase(),what:(x.kind==="GROUPING"?b("Blood group recorded","Groupe sanguin saisi"):b("Cross-match recorded","Épreuve de compatibilité saisie"))},
-  ...(x.decidedAt?[{at:x.decidedAt,by:str(x.decidedBy).slice(0,8).toUpperCase(),what:(x.status==="VERIFIED"?b("Verified by a second person","Validé par une deuxième personne"):b("Decided","Décidé"))}]:[])]});
+  ...(x.decidedAt?[{at:x.decidedAt,by:str(x.decidedBy).slice(0,8).toUpperCase(),what:(x.status==="VERIFIED"?x.singlePerson?b("Verified by the same person","Validé par la même personne"):b("Verified by a second person","Validé par une deuxième personne"):b("Decided","Décidé"))}]:[]),
+  ...(x.secondCheckedAt?[{at:x.secondCheckedAt,by:str(x.secondCheckedBy).slice(0,8).toUpperCase(),what:b("Second check done afterwards","Second contrôle fait après")}]:[])]});
 const verify=async(row:RegRow):Promise<ActResult>=>{
  const r=await api<unknown>("POST","lab-decision/"+row.key,{body:{expectedVersion:row.version,decision:"VERIFY"}});
  return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
@@ -306,7 +307,13 @@ const donors:Connector={
 };
 /** Ward and doctor blood requests (V600/V630, GET/POST M15/requests through the blood bank proxy). */
 type BloodReq={requestId:string;patientRef:string;product:string;units:number;urgency:string;indication:string;status:string;version:number;requestedBy?:string;createdAt?:string;decidedAt?:string|null;refusalReason?:string|null;
- haemoglobin?:number|null;consentRecorded?:boolean;requiredBy?:string|null};
+ haemoglobin?:number|null;consentRecorded?:boolean;requiredBy?:string|null;
+ /** V1334: a doctor signed that the blood is given before the group and cross-match are known. */
+ emergencyReason?:string|null;emergencySignedBy?:string|null;emergencySignedAt?:string|null;emergencyReviewedBy?:string|null;emergencyReviewedAt?:string|null;emergencyReviewOutcome?:string|null};
+/** The emergency release of a request, as lines of its history. */
+const releaseLog=(x:BloodReq,names:Map<string,string>)=>[
+ ...(x.emergencySignedAt?[{at:x.emergencySignedAt,by:nameOf(names,x.emergencySignedBy),what:b("Emergency release signed","Délivrance en urgence vitale signée"),note:x.emergencyReason??undefined}]:[]),
+ ...(x.emergencyReviewedAt?[{at:x.emergencyReviewedAt,by:nameOf(names,x.emergencyReviewedBy),what:x.emergencyReviewOutcome==="JUSTIFIED"?b("Emergency release reviewed: justified","Délivrance en urgence revue : justifiée"):b("Emergency release reviewed: not justified","Délivrance en urgence revue : non justifiée")}]:[])];
 /** "Ward: ..." and "Prescriber: ..." as the drawn request form writes them under the indication (create below). */
 const lineOf=(text:string,label:string)=>text.split("\n").find(l=>l.startsWith(label+": "))?.slice(label.length+2).trim()??"";
 const indicationOf=(text:string)=>text.split("\n").filter(l=>!/^(Ward|Prescriber): /.test(l)).join("\n").trim();
@@ -318,13 +325,14 @@ const reqDecide=(action:string)=>async(row:RegRow,input?:Record<string,string|bo
 };
 const requests:Connector={
  read:async()=>{const [list,names]=await Promise.all([allPages<BloodReq>("requests"),staffNames()]);return fromClient(list,l=>l.map(x=>({id:x.requestId.slice(0,8).toUpperCase(),key:x.requestId,st:REQ_ST[upper(x.status)]??"NEW",
-  version:x.version,raw:x,patientRef:x.patientRef,at:x.createdAt??null,log:x.refusalReason?[{at:x.decidedAt??null,what:b("Cannot supply","Indisponible"),note:x.refusalReason}]:[],
+  version:x.version,raw:x,patientRef:x.patientRef,at:x.createdAt??null,log:[...releaseLog(x,names),...(x.refusalReason?[{at:x.decidedAt??null,what:b("Cannot supply","Indisponible"),note:x.refusalReason}]:[])],
   v:{f0:"",f1:lineOf(x.indication,"Ward"),f2:productWord(x.product),f3:String(x.units),f4:Object.keys(URGENCY).find(k=>URGENCY[k]===x.urgency)??words(x.urgency),f5:indicationOf(x.indication),
    f6:lineOf(x.indication,"Prescriber")||nameOf(names,x.requestedBy),f7:String(x.consentRecorded===true)}})));},
  // What the doctor's form also sends and the drawn columns do not carry: the technician reads it on the opened request.
  detail:async(row:RegRow)=>{
   const x=row.raw as BloodReq,extra:[Bi,string][]=[];
   extra.push([b("Haemoglobin","Hémoglobine"),x.haemoglobin!=null?x.haemoglobin+" g/dL":"—"]);
+  if(x.emergencySignedAt)extra.push([b("Emergency release","Délivrance en urgence vitale"),(x.emergencyReason??"")+" · "+showTime(x.emergencySignedAt)]);
   extra.push([b("Needed by","Nécessaire avant"),x.requiredBy?showTime(x.requiredBy):"—"]);
   return {extra};
  },

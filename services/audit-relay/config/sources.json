@@ -53,6 +53,7 @@
   "medicuria_audit.retention_holds": "M34 own workflow; already recorded in medicuria_audit.audit_actions",
   "medicuria_audit.retention_reviews": "M34 own workflow; already recorded in medicuria_audit.audit_actions",
   "medicuria_audit.commands": "M34 idempotency ledger",
+  "medicuria_audit.sealing_settings": "Hospital setting of M34 (who seals a record); each version keeps its author, time and reason",
   "medicuria_audit.outbox": "M34 own outbox",
   "medicuria_audit_fence.m39_cell_route_fence": "M39 placement of the M34 database, not an event",
   "medicuria_audit_fence.m39_cell_write_mode": "M39 write mode of the M34 database, not an event",

@@ -19,6 +19,7 @@ import {CloudOff,ArrowUpDown,Printer,Search,Activity,ArrowLeft,ArrowLeftRight,Ar
 import type {AllergyState} from "../dashboards/kit/index";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
+import {usePatientIdentities} from "../shared-pickers/pickers";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
@@ -122,12 +123,12 @@ function useStayChart(pid:string,enc:string,tick:number):StayChart|null{
  return chart;
 }
 /** NEWS2 of the last complete set of vital signs (all taken at one moment); null when there is none. */
-export function lastScore(readings:Reading[]):{total:number;response:NewsResponse;at:string}|null{
+export function lastScore(readings:Reading[],who?:{age?:number|null}|null):{total:number;response:NewsResponse;at:string}|null{
  const sets=new Map<string,Reading[]>();
  for(const r of readings)if(counts(r))sets.set(r.measuredAt,[...(sets.get(r.measuredAt)??[]),r]);
  for(const [at,set] of [...sets].sort((a,b)=>Date.parse(b[0])-Date.parse(a[0]))){
   if(!NEWS_CODES.every(c=>set.some(r=>r.code===c))||!SPO2_CODES.some(c=>set.some(r=>r.code===c)))continue;
-  const n=triageNews(set.map(r=>({code:r.code==="CONSCIOUSNESS_AVPU"?"AVPU":r.code,value:r.value})));
+  const n=triageNews(set.map(r=>({code:r.code==="CONSCIOUSNESS_AVPU"?"AVPU":r.code,value:r.value})),who);
   if(n)return {total:n.total,response:n.response,at};
  }
  return null;
@@ -281,6 +282,7 @@ function RoundBars({rows,unread}:{rows:[string,number|null][];unread:string}){
 function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,onNext,onRecorded}:{lang:Lang;role:Role;t:T;bed:WardRoundBed&{patientId:string;encounterId:string};where:string;
  nameOf:(id:string|null|undefined)=>string;heading:Heading;plan:Plan|null;setPlan:(p:Plan)=>void;next:(WardRoundBed&{patientId:string})|null;onBack:()=>void;onNext:(id:string)=>void;onRecorded?:()=>void}){
  const pid=bed.patientId,enc=bed.encounterId;
+ const person=usePatientIdentities([pid.toLowerCase()])[pid.toLowerCase()];
  // "All readings" is not in the nurse drawing: shown to a nurse only with the setting m10.nurseScreens.rowExtras (default off; the
  // full chart stays in the Vital signs menu). Doctors keep it.
  const [allReadings,setAllReadings]=useState(role!=="nurse");
@@ -374,7 +376,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
    return {observationId:o.observationId,read:"ok" as const,alert:r.items[0]??null};
   }));
   if(!mounted.current)return;
-  const w=worryOf({alerts,news:k==="vitals"?newsFor(values):null});
+  const w=worryOf({alerts,news:k==="vitals"?newsFor(values,person):null});
   const lines=[...(w.critical.length?[t.worryCritical]:[]),...(w.newsResponse==="emergency"||w.newsResponse==="urgent"?[fill(t.worryNews,{n:String(w.newsTotal)})]:[])];
   concern.current={kind:"VITAL_SIGN",patientId:pid,encounterId:enc,subject:label("check_"+k),note:[...lines,summary(k,values)].filter(Boolean).join("\n")};
   setWorry(w.worrying?{lines,alerts:w}:null);setTold("idle");setUnread(w.unread);
@@ -459,7 +461,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
  const addError=addReason?reasonError(addReason):null;
  // Drawn summary: the score of the last complete set of vital signs. The ward board's own score is used only when the chart has
  // none, with the same NEWS2 step (5: urgent response) as lib/triage-news.
- const read6=chart?lastScore(chart.readings):null;
+ const read6=chart?lastScore(chart.readings,person):null;
  const scoreMissing=!!chart&&[...NEWS_CODES,...SPO2_CODES].some(c=>chart.failed.includes(c));
  const score=scoreMissing?null:read6?{n:read6.total,at:showTime(read6.at),high:read6.response==="emergency"||read6.response==="urgent"}
   :typeof bed.lastNews2==="number"?{n:bed.lastNews2,at:bed.lastRoundAt?showTime(bed.lastRoundAt):"—",high:bed.lastNews2>=5}:null;

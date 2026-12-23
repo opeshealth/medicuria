@@ -22,7 +22,7 @@ import {useMass} from "./ed-m29";
 import {usePendingOutcomes,useProvisional} from "./useEdAdt";
 import {RESULT_WORDS,useResusList,type ResusRecord} from "./ed-resus";
 import {useHandoverCommands,useHandovers,type Handover} from "./ed-handover";
-import {MODE_WORDS,OUTCOME_WORDS,STAGE_WORDS,refusalText,reviewOverdue,sendEscalationAlert,toConfirm,useEdSettings,useSaveSettings,usePreAlerts,usePreAlertCommands,type PreAlert,useSettingsProposals,useDecideProposal,word} from "./ed-events";
+import {MODE_WORDS,latestSteps,OUTCOME_WORDS,STAGE_WORDS,refusalText,reviewOverdue,sendEscalationAlert,toConfirm,useEdSettings,useSaveSettings,usePreAlerts,usePreAlertCommands,type PreAlert,useSettingsProposals,useDecideProposal,word} from "./ed-events";
 import {staffName,useStaffNames} from "../../../notes/use-staff-names";
 import {BEING_STAGES,DOCTOR_STAGES,WAITING_DOCTOR,hasLeft,OpenCase,OpenLink,PriorityPill,StagePill,TRIAGE_STAGES,Wait,Who,isUrgentRow,targetOf,useEd,useTrEd} from "./ed-context";
 import {alertVerdict,listState,UNREAD_ALERTS,type ListState} from "../../../../lib/dashboards/alert-verdict.mjs";
@@ -67,7 +67,7 @@ export function HomeView(){
  const attention=fview.shown.filter(x=>x.count!==undefined&&x.count>0);
  const attentionKey:Record<string,keyof EmText>={emergency:"uEmergency",reassess:"uReassess",holds:"uHolds",handovers:"uHandovers"};
  const ed2=edBoard(loaded.queue,{labels:labels??null,lang:L,now,unrankedLabel:t.notTriaged});
- const latest=[...inDept].sort((a,b)=>b.arrivedAt.localeCompare(a.arrivedAt)).slice(0,5);
+ const latest=latestSteps(inDept,states.values(),5);
  const canArrival=MENUS[role].includes("arrival");
  const resumeRow=resume?queue.find(r=>r.caseId===resume[0]):undefined;
  const st=mass.status;
@@ -117,7 +117,8 @@ export function HomeView(){
     {role==="doctor"&&confirmable.length>0&&<Card title={tr("Outcomes to confirm","Issues à confirmer")} id="em-confirm">{confirmTable}</Card>}
     <Card title={t.latest} id="em-latest">
      <p className="note">{t.latestSub}</p>
-     {queueState?<StateMessage {...queueState}/>:<Timeline empty={t.nothingHere} items={latest.map(r=>({key:r.caseId,what:ed.nameOf(r.patientId),meta:showTime(r.arrivedAt)+" · "+ed.labelOf(r)}))}/>}
+     {queueState?<div style={queueState.kind==="loading"?{minBlockSize:"13rem"}:undefined}><StateMessage {...queueState}/></div>:<Timeline empty={t.nothingHere} items={latest.map(x=>{const row=inDept.find(r=>r.caseId===x.caseId);
+      return {key:x.caseId,what:ed.nameOf(x.patientId),meta:showTime(x.at)+" · "+(x.outcome?word(OUTCOME_WORDS,x.outcome,L==="fr"):x.stage?word(STAGE_WORDS,x.stage,L==="fr"):row?tr("Arrived","Arrivé")+" · "+ed.labelOf(row):tr("Arrived","Arrivé"))};})}/>}
     </Card>
    </div>
    <div>
@@ -156,20 +157,21 @@ export function ArrivalView(){
   const title=tr("Ambulance pre-alert","Pré-alerte ambulance"),text=(v.what??"").trim()+" · "+(v.from??"").trim()+" · "+(v.eta??"")+" min";
   const told=await Promise.all([sendEscalationAlert("DOCTOR",title,text,L),sendEscalationAlert("CHARGE",title,text,L)]);
   setNotice(told.every(x=>x==="told")?tr("Pre-alert saved. The doctor on duty and the emergency team were told.","Pré-alerte enregistrée. Le médecin de garde et l’équipe des urgences sont prévenus."):tr("Pre-alert saved and shown on My work, but a message is not confirmed as received: call the doctor and the charge nurse.","Pré-alerte enregistrée et visible sur Mon travail, mais rien ne confirme qu’un message a été reçu : appelez le médecin et l’infirmière-cheffe."));};
- /** "Arrived" closes the pre-alert and brings the clerk to the arrival form, with what was announced, so the patient is registered. */
- const arrive=async(p:PreAlert)=>{const e=await preCmd.close(p.alertId,"ARRIVED");if(e){setNotice(refusalText(e,L==="fr"));return;}
-  setNotice("");setArrived(p);const form=document.getElementById("em-arr");form?.scrollIntoView({block:"start"});form?.querySelector<HTMLElement>("input,select,button")?.focus();};
+ /** "Arrived" brings the clerk to the arrival form, with what was announced. The pre-alert stays listed until the patient is registered ("Done"), so
+  *  an ambulance patient nobody registered is not lost from every list. */
+ const arrive=(p:PreAlert)=>{setNotice("");setArrived(p);const form=document.getElementById("em-arr");form?.scrollIntoView({block:"start"});form?.querySelector<HTMLElement>("input,select,button")?.focus();};
+ const registered=async()=>{if(!arrived)return;const e=await preCmd.close(arrived.alertId,"ARRIVED");if(e){setNotice(refusalText(e,L==="fr"));return;}setArrived(null);};
  return <>
   <Head icon={UserPlus} title={t.v_arrival} sub={tr("Register first. Unknown details stay empty. Care is never delayed for payment or papers.","Enregistrez d’abord. Les informations inconnues restent vides. Les soins ne sont jamais retardés.")}/>
   {/* 10-emergency New arrival: one card with the drawn form in its order (Already registered?, Arrival mode *, Name, Sex, Estimated age,
       Presenting concern, Accompanying person, Register arrival). Fields the intake service does not take yet are drawn switched off with the reason. */}
   {notice&&<p className="note" role="status">{notice}</p>}
-  {arrived&&<Banner icon={Ambulance} title={tr("Register this patient now","Enregistrez ce patient maintenant")} action={<Btn icon={Check} label={tr("Done","Fait")} onClick={()=>setArrived(null)}/>}>{tr("Arrived by ambulance","Arrivé en ambulance")+" · "+arrived.what+" · "+arrived.from}</Banner>}
+  {arrived&&<Banner icon={Ambulance} title={tr("Register this patient now","Enregistrez ce patient maintenant")} action={<Btn icon={Check} label={tr("Registered: remove the pre-alert","Enregistré : retirer la pré-alerte")} onClick={()=>void registered()}/>}>{tr("Arrived by ambulance","Arrivé en ambulance")+" · "+arrived.what+" · "+arrived.from}</Banner>}
   <Card id="em-arr"><EmergencyIntakeWorkbench embedded/></Card>
   <Card title={t.ambulance} id="em-amb" extra={<Btn icon={Ambulance} label={tr("Record pre-alert","Noter une pré-alerte")} onClick={()=>f.open("prealert",{run:{prealert:recordPre}})}/>}>
    {Array.isArray(pre.value)?(pre.value.length?<Table cols={[tr("Expected","Attendu"),tr("What","Motif"),tr("From","De"),""]} rows={pre.value.map(p=>({key:p.alertId,cells:[showTime(p.expectedAt),p.what,p.from,
      p.outcome?<Pill key="o" tone={p.outcome==="ARRIVED"?"ok":undefined}>{p.outcome==="ARRIVED"?tr("Arrived","Arrivé"):tr("Cancelled","Annulée")}</Pill>
-      :<Row key="a"><Btn icon={Check} label={tr("Arrived","Arrivé")} onClick={()=>void arrive(p)}/><Btn icon={X} label={tr("Cancel","Annuler")} onClick={()=>void preCmd.close(p.alertId,"CANCELLED")}/></Row>]}))}/>
+      :<Row key="a">{arrived?.alertId===p.alertId&&<Pill tone="warn">{tr("Arrived, not registered yet","Arrivé, pas encore enregistré")}</Pill>}<Btn primary icon={Check} label={tr("Has arrived","Est arrivé")} onClick={()=>arrive(p)}/><Btn icon={X} label={tr("Cancel","Annuler")} onClick={()=>void preCmd.close(p.alertId,"CANCELLED")}/></Row>]}))}/>
      :<Empty>{tr("No ambulance announced.","Aucune ambulance annoncée.")}</Empty>)
     :<NcTable cols={[tr("Expected","Attendu"),tr("What","Motif"),tr("From","De"),""]} why={pre.value===undefined?t.loading:t.unavailable}/>}
   </Card>

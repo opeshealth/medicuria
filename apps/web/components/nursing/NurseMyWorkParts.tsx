@@ -30,8 +30,9 @@ export function useArrivalReasons(rows:{patientId:string;caseId:string;visitReas
  const wanted=rows.filter(r=>r.visitReason===undefined&&!(r.caseId in said)).map(r=>r.patientId+"|"+r.caseId).join(",");
  useEffect(()=>{
   if(!wanted)return;let live=true;
-  void (async()=>{for(const k of wanted.split(",")){const [p,c]=k.split("|");const r=await readRecordedAssessment(p,c);if(!live)return;
-   setSaid(m=>({...m,[c]:r.state==="ready"?(r.record.arrivalReason?.trim()||null):null}));}})();
+  const queue=wanted.split(","),work=async()=>{for(let k=queue.shift();k&&live;k=queue.shift()){const [p,c]=k.split("|");const r=await readRecordedAssessment(p,c);if(!live)return;
+   setSaid(m=>({...m,[c]:r.state==="ready"?(r.record.arrivalReason?.trim()||null):null}));}};
+  for(let i=0;i<4;i++)void work();
   return()=>{live=false;};
  },[wanted]);
  return (caseId:string)=>rows.find(r=>r.caseId===caseId)?.visitReason??said[caseId]??null;

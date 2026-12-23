@@ -35,7 +35,13 @@ function newestPerSign(rows){
  return [...kept.values()];
 }
 
-export function triageNews(readings){
+/** NEWS2 is made for adults: the Royal College of Physicians excludes under-16s and pregnancy. An age that is not recorded does not exclude it. */
+export const NEWS_FROM_AGE=16;
+export const newsApplies=who=>!(who?.pregnant===true||Number.isInteger(who?.age)&&who.age<NEWS_FROM_AGE);
+export const NEWS_NOT_FOR=Object.freeze({en:"NEWS2 does not apply under 16 years or in pregnancy. Judge the readings yourself.",fr:"NEWS2 ne s’applique pas avant 16 ans ni pendant la grossesse. Jugez les mesures vous-même."});
+/** @param who {age, pregnant} when known: no score is given to a patient NEWS2 is not made for. */
+export function triageNews(readings,who){
+ if(!newsApplies(who))return null;
  const rows=newestPerSign(Array.isArray(readings)?readings.filter(r=>r&&typeof r.code==="string"):[]);
  const input={},points={};
  for(const r of rows){

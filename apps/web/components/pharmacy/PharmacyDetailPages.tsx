@@ -233,12 +233,13 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
  const orderStop=s(order?.orderStopId);
  const stopped=order?.stopRequested===true||UUID.test(orderStop)||mine.some(d=>d.stopRequested===true)||ex.some(e=>e.kind==="STOP_REQUESTED"&&e.status!=="RESOLVED");
  const holds=list(orderHolds||[]);const activeHold=holds.find(h=>s(h.status)==="ACTIVE");
- const status=s(order?.latestDispenseStatus??latest?.status);
+ // A part supply waits for its rest: it stands again at the start, whatever happened to the last part.
+ const lastStatus=s(order?.latestDispenseStatus??latest?.status),status=order?.waiting===true&&["HANDED_OVER","RECONCILED"].includes(lastStatus)?"":lastStatus;
  const day=facilityToday();
  const product=s(order?.productCode??latest?.productCode);
  const held=useMemo(()=>stock?stockForProduct(stock,product,day):{batches:[],totals:[]},[stock,product,day]);
  const fefo=held.batches.find(b=>usableBatch(b,day)&&Number(b.available)>0);
- const given=addDecimals(mine.filter(d=>["HANDED_OVER","RECONCILED"].includes(s(d.status))).map(d=>d.quantity));
+ const given=addDecimals(mine.filter(d=>["HANDED_OVER","RECONCILED"].includes(s(d.status))&&!s(d.givenInErrorAt)).map(d=>d.quantity));
  const ordered=s(order?.quantity),unit=s(order?.unit??latest?.unit);
  const remaining=ordered?addDecimals([ordered,"-"+given]):"—";
  const witness=mine.some(d=>d.witnessRequired===true);

@@ -22,6 +22,49 @@ import tools.jackson.databind.json.JsonMapper;
 public interface OnDutyRoster {
  Optional<Set<UUID>> onDuty(UUID cell,UUID facility,List<UUID> resourceIds,Instant at);
 
+ /** The shifts HR has published for the next 24 hours, by person. Empty when the rota is not connected or could not be read. */
+ default Optional<ShiftAuthorityFeed> published(UUID facility,Instant now){return Optional.empty();}
+
+ /** The M02 roster for the hospital's own routes, and HR's published rota (M24) for the roles that are answered by a job. */
+ record WithPublished(OnDutyRoster routes,M24Http hr) implements OnDutyRoster{
+  @Override public Optional<Set<UUID>> onDuty(UUID cell,UUID facility,List<UUID> resourceIds,Instant at){return routes.onDuty(cell,facility,resourceIds,at);}
+  @Override public Optional<ShiftAuthorityFeed> published(UUID facility,Instant now){return hr.read(facility,now);}
+ }
+
+ /** Reads GET /api/v1/hr/shift-authority (permission m24:shift_authority_read) with the facility's own short-lived service token. One answer serves a minute. */
+ final class M24Http{
+  private record Kept(Instant at,ShiftAuthorityFeed feed){}
+  private final URI endpoint;private final Path tokenDir;private final Duration timeout;private final JsonMapper json;private final HttpClient http;
+  private final java.util.concurrent.ConcurrentHashMap<UUID,Kept> kept=new java.util.concurrent.ConcurrentHashMap<>();
+  public M24Http(URI base,Path tokenDir,Duration timeout,JsonMapper json){
+   String host=base.getHost();
+   boolean loopback=host!=null&&(host.equals("localhost")||host.equals("127.0.0.1")||host.equals("[::1]"));
+   if(host==null||base.getUserInfo()!=null||base.getQuery()!=null||base.getFragment()!=null)throw new IllegalArgumentException("invalid_base_uri");
+   if(!("https".equalsIgnoreCase(base.getScheme())||("http".equalsIgnoreCase(base.getScheme())&&loopback)))throw new IllegalArgumentException("https_required");
+   this.endpoint=base.resolve("/api/v1/hr/shift-authority?horizonMinutes=1440");this.tokenDir=Objects.requireNonNull(tokenDir);this.timeout=timeout;this.json=json;
+   this.http=HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).connectTimeout(timeout).build();
+  }
+  Optional<ShiftAuthorityFeed> read(UUID facility,Instant now){
+   Kept k=kept.get(facility);
+   if(k!=null&&!now.isBefore(k.at())&&now.isBefore(k.at().plusSeconds(60)))return Optional.of(k.feed());
+   try{
+    String token=Files.readString(tokenDir.resolve(facility+".jwt"),StandardCharsets.UTF_8).strip();
+    if(token.isEmpty()||token.length()>16384)return Optional.empty();
+    HttpResponse<InputStream> r=http.send(HttpRequest.newBuilder(endpoint).timeout(timeout).GET().header("Authorization","Bearer "+token)
+     .header("Accept","application/json").build(),HttpResponse.BodyHandlers.ofInputStream());
+    try(InputStream in=r.body()){
+     if(r.statusCode()!=200)return Optional.empty();
+     byte[] body=in.readNBytes(ShiftAuthorityFeed.MAX_BODY+1);
+     if(body.length>ShiftAuthorityFeed.MAX_BODY)return Optional.empty();
+     var feed=ShiftAuthorityFeed.parse(json,new String(body,StandardCharsets.UTF_8),now,ShiftAuthorityFeed.MAX_AGE);
+     kept.put(facility,new Kept(now,feed));
+     return Optional.of(feed);
+    }
+   }catch(InterruptedException e){Thread.currentThread().interrupt();return Optional.empty();}
+   catch(Exception e){return Optional.empty();}
+  }
+ }
+
  /** No roster connection configured: every role message is held and escalated. */
  OnDutyRoster UNAVAILABLE=(c,f,r,at)->Optional.empty();
 

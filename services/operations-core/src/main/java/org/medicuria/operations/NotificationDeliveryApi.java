@@ -169,6 +169,13 @@ public final class NotificationDeliveryApi {
  @PutMapping("/api/v1/operations/connectors/M37/settings/urgent-alert-receivers")
  public Map<String,Long> putUrgentAlertReceivers(@RequestBody UrgentAlertReceiversRequest r,@AuthenticationPrincipal Jwt jwt){
   return Map.of("revision",service.putUrgentAlertReceivers(actor(jwt),r.jobs(),r.expectedRevision()));}
+ /** V1333: the jobs that answer each alert role, the jobs of the second call, and whether HR's published rota covers the next 24 hours. */
+ public record AlertCoverRequest(Map<String,List<String>> roles,List<String> escalationJobs,long expectedRevision){}
+ @GetMapping("/api/v1/operations/connectors/M37/settings/alert-cover")
+ public NotificationDeliveryService.AlertCover alertCover(@AuthenticationPrincipal Jwt jwt){return service.getAlertCover(actor(jwt));}
+ @PutMapping("/api/v1/operations/connectors/M37/settings/alert-cover")
+ public Map<String,Long> putAlertCover(@RequestBody AlertCoverRequest r,@AuthenticationPrincipal Jwt jwt){
+  return Map.of("revision",service.putAlertCover(actor(jwt),r.roles(),r.escalationJobs(),r.expectedRevision()));}
  @GetMapping("/api/v1/operations/connectors/M37/settings")
  public NotificationDeliveryService.Settings settings(@AuthenticationPrincipal Jwt jwt){return service.getSettings(actor(jwt));}
  @PutMapping("/api/v1/operations/connectors/M37/settings")

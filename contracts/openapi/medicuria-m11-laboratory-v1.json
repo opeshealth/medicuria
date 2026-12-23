@@ -133,9 +133,24 @@
          "sourceRef"
         ],
         "properties": {
+         "ageFromDays": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "ageToDays": {
+          "type": "integer",
+          "minimum": 0
+         },
          "analyteCode": {
           "type": "string",
           "maxLength": 400
+         },
+         "appliesToSex": {
+          "type": "string",
+          "enum": [
+           "MALE",
+           "FEMALE"
+          ]
          },
          "collectionNote": {
           "type": "string",
@@ -1491,7 +1506,7 @@
   "/api/v1/clinical/lab/critical": {
    "get": {
     "operationId": "listCriticalNotifications",
-    "summary": "All critical-result notifications",
+    "summary": "All critical-result notifications. resultState is NOT_VALIDATED, VALIDATED (with validatedAt) or REPLACED (with the value that took its place) (V1246)",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -2612,7 +2627,7 @@
   "/api/v1/clinical/lab/lab-settings": {
    "get": {
     "operationId": "getLabSettings",
-    "summary": "Laboratory settings in force: samePersonMayReceive and managerMayApproveOwnProposal (V1221, both on by default), STAT turnaround target and stop-on-failed-control (V512), analyserSecondPerson and phoneAcknowledgement (V1167, both on by default) and the department choices of V1178: resultReleaseRoles, retireSecondPerson, urgentTurnaroundMinutes, showSampleTypesTab, showEquipmentAdministration, showControlRunTable, settingsVisibleTo, stockRequestsPage, reagentStoreCategories, managerMayValidate (V1208) and emptyLinesAllowed (V1213, on by default: a test may be released with empty lines when at least one is verified; stamped on each new order). readerIsSupervisor and settingsShown say what applies to the caller",
+    "summary": "Laboratory settings in force: ownResultValidationAllowed (off by default) and criticalEscalationMinutes (V1246), samePersonMayReceive and managerMayApproveOwnProposal (V1221, both on by default), STAT turnaround target and stop-on-failed-control (V512), analyserSecondPerson and phoneAcknowledgement (V1167, both on by default) and the department choices of V1178: resultReleaseRoles, retireSecondPerson, urgentTurnaroundMinutes, showSampleTypesTab, showEquipmentAdministration, showControlRunTable, settingsVisibleTo, stockRequestsPage, reagentStoreCategories, managerMayValidate (V1208) and emptyLinesAllowed (V1213, on by default: a test may be released with empty lines when at least one is verified; stamped on each new order). readerIsSupervisor and settingsShown say what applies to the caller",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -2709,6 +2724,10 @@
           "type": "string",
           "format": "uuid"
          },
+         "criticalEscalationMinutes": {
+          "type": "integer",
+          "minimum": 0
+         },
          "emptyLinesAllowed": {
           "type": "boolean"
          },
@@ -2720,6 +2739,9 @@
           "type": "boolean"
          },
          "managerMayValidate": {
+          "type": "boolean"
+         },
+         "ownResultValidationAllowed": {
           "type": "boolean"
          },
          "phoneAcknowledgement": {
@@ -4060,9 +4082,11 @@
   "/api/v1/clinical/lab/specimens/{id}/reject": {
    "post": {
     "operationId": "rejectSpecimen",
-    "summary": "Reject at receipt with a governed reason; the recollection specimen is created",
+    "summary": "Reject a collected or received sample with a governed reason; the recollection specimen is created. A received sample can be rejected while none of its values is validated and the order is not finished (otherwise specimen_has_results); waiting values are closed (V1246)",
     "x-required-capability": "lab:specimen",
     "x-outbox-events": [
+     "lab.result.superseded",
+     "lab.notice.result_withdrawn",
      "lab.specimen.rejected",
      "lab.specimen.created",
      "lab.order.recollect_required",
@@ -4150,10 +4174,11 @@
   "/api/v1/clinical/lab/specimens/{id}/results": {
    "post": {
     "operationId": "enterLabResult",
-    "summary": "Enter a raw result (FHIR Observation shape); flags only from governed policies",
+    "summary": "Enter a raw result (FHIR Observation shape); flags only from governed policies, for the recorded sex and age of the patient. A critical value alerts the ordering doctor at once, marked as not yet validated (V1246)",
     "x-required-capability": "lab:result_enter",
     "x-outbox-events": [
      "lab.result.entered",
+     "lab.critical.created",
      "lab.order.processed"
     ],
     "security": [
@@ -4430,9 +4455,11 @@
   "/api/v1/clinical/lab/results/{id}/supersede": {
    "post": {
     "operationId": "supersedeLabResult",
-    "summary": "Correct an unverified entry",
+    "summary": "Correct an unverified entry; a doctor already alerted about the first value is told (V1246)",
     "x-required-capability": "lab:result_enter",
     "x-outbox-events": [
+     "lab.critical.created",
+     "lab.notice.result_withdrawn",
      "lab.result.superseded",
      "lab.result.entered"
     ],
@@ -4546,11 +4573,12 @@
   "/api/v1/clinical/lab/results/{id}/verifications": {
    "post": {
     "operationId": "verifyLabResult",
-    "summary": "Second step: verify or return a result (entry != verifier, qualified verifier; enforced in the database). An analyser result nobody accepted is refused with acceptance_required unless the hospital switched lab.analyserSecondPerson off",
+    "summary": "Second step: verify or return a result (entry != verifier unless the hospital switched ownResultValidationAllowed on, qualified verifier; enforced in the database). An analyser result nobody accepted is refused with acceptance_required unless the hospital switched lab.analyserSecondPerson off",
     "x-required-capability": "lab:verify",
     "x-outbox-events": [
      "lab.result.verified",
      "lab.result.returned",
+     "lab.notice.result_withdrawn",
      "lab.critical.created",
      "lab.order.verified"
     ],
@@ -4714,9 +4742,11 @@
   "/api/v1/clinical/lab/results/{id}/amendments": {
    "post": {
     "operationId": "amendLabResult",
-    "summary": "Amend a verified result with a new entry that must itself be verified",
+    "summary": "Amend a verified result with a new entry that must itself be verified. valueKind NOT_PERFORMED withdraws the value: the doctor is told at once (V1246)",
     "x-required-capability": "lab:amend",
     "x-outbox-events": [
+     "lab.critical.created",
+     "lab.notice.result_withdrawn",
      "lab.result.entered",
      "lab.result.amended"
     ],
@@ -4923,7 +4953,7 @@
   "/api/v1/clinical/lab/critical/{id}/acknowledge": {
    "post": {
     "operationId": "acknowledgeCriticalResult",
-    "summary": "Clinical acknowledgement with read-back (recipient, or any holder once escalated). With reachedStaffId the laboratory records a read-back taken by telephone and needs lab:critical_call instead: methodCode records the call in the same step, otherwise an earlier REACHED call to that clinician is needed; before escalation only the requesting doctor counts (V1167; setting lab.criticalPhoneAcknowledgement)",
+    "summary": "Clinical acknowledgement with read-back (recipient, a clinician with the patient in care, or any holder once escalated; always in their own name). With reachedStaffId the laboratory records a read-back taken by telephone and needs lab:critical_call instead: methodCode records the call in the same step, otherwise an earlier REACHED call to that clinician is needed; before escalation the requesting doctor or another registered clinician counts (V1167, V1246; setting lab.criticalPhoneAcknowledgement)",
     "x-required-capability": "lab:critical_ack",
     "x-outbox-events": [
      "lab.critical.acknowledged"
@@ -6191,6 +6221,85 @@
     }
    }
   },
+  "/api/v1/clinical/lab/sendouts/{id}/return": {
+   "post": {
+    "operationId": "returnSendoutAnswer",
+    "summary": "The outside answer does not match: with a note, the send-out goes from RESULT_RECEIVED back to SENT so that the right answer can be recorded. The refused answer stays in the history and never reaches the order (V1246)",
+    "x-required-capability": "lab:verify",
+    "x-outbox-events": [
+     "lab.sendout.returned"
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "201": {
+      "description": "Created; 200 with replay=true when the command id was already applied"
+     },
+     "415": {
+      "description": "Content-Type must be application/json"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "note"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "note": {
+          "type": "string",
+          "maxLength": 400
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/clinical/lab/sendouts/{id}/cancel": {
    "post": {
     "operationId": "cancelSendout",
@@ -6273,7 +6382,7 @@
   "/api/v1/clinical/lab/critical/sweep": {
    "post": {
     "operationId": "sweepCriticalEscalations",
-    "summary": "Record the escalation (outbox event) of notifications whose configured timer has elapsed; they stay OPEN and unacknowledged (no timer = never)",
+    "summary": "Record the escalation (outbox event) of notifications whose time has elapsed (the laboratory's timer, or the setting criticalEscalationMinutes while it has none); they stay OPEN and unacknowledged",
     "x-required-capability": "lab:critical_sweep",
     "x-outbox-events": [
      "lab.critical.escalated"

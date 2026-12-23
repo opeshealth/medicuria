@@ -495,7 +495,7 @@ public final class ProcurementFormsService {
    var prior = replay(a, r.commandId(), "QUOTATION_TERMS", itemId);
    if (prior != null) return prior;
    long days = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "quotation_validity_days");
-   String until = jdbc.queryForObject("SELECT (current_date + ?::int)::text", String.class, (int) days);
+   String until = jdbc.queryForObject("SELECT (medicuria_operations.hospital_today() + ?::int)::text", String.class, (int) days);
    String quoteRef = "Q-" + r.commandId().toString().replace("-", "").substring(0, 16).toUpperCase(Locale.ROOT);
    ext.recordQuotation(a, itemId, new ProcurementExtService.QuotationRequest(r.supplierId, quoteRef, total, cur, until, derived(r.commandId(), "quote")));
    Map<String, Object> f = new LinkedHashMap<>();

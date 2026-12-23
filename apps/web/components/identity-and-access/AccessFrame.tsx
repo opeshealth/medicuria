@@ -27,6 +27,7 @@ const TEXT={
 } as const;
 const REFUSALS:Record<string,[string,string]>={
  authority_denied:["Your role does not allow this action.","Votre rôle ne permet pas cette action."],
+ patient_required:["Choose the patient this access is for.","Choisissez le patient concerné par cet accès."],
  maker_checker_violation:["A second person must decide: you requested this or it concerns you.","Une seconde personne doit décider : vous avez fait la demande ou elle vous concerne."],
  self_grant_forbidden:["You cannot request access for yourself.","Vous ne pouvez pas demander un accès pour vous-même."],
  self_onboard_forbidden:["You cannot open an account for yourself.","Vous ne pouvez pas ouvrir un compte pour vous-même."],

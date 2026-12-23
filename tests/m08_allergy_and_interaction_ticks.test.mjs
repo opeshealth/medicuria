@@ -86,7 +86,7 @@ test("signing, a stop, a reconciliation and an allergy change assess the other p
  assert.equal((read(j+"allergy/AllergyHttpHandler.java").match(/^      changed\(a,/gm)??[]).length,4);
  assert.equal((read(j+"doseadministration/DoseAdministrationHttpHandler.java").match(/^      changed\(a,/gm)??[]).length,3,"a dose, a dose not given, a correction");
  for(const root of ["production/ProductionCompositionRoot.java","testdeployment/SyntheticTestCompositionRoot.java"])
-  assert.equal((read(j+root).match(/recheckOthers\(a,command,patient,null,now\)/g)??[]).length,2,root+": after an allergy and after a dose");
+  assert.equal((read(j+root).match(/recheckOthers\(a,command,patient,null,now\)/g)??[]).length,3,root+": after an allergy, after a dose and after two records become one or are separated");
  // The service's own step: the person needs no right to assess, and the record says that nobody asked.
  assert.match(m,/if\(!automatic\)need\(a,"medication:assess"\)/);assert.match(m,/"medication\.reassess\.automatic"/);
  // A ticket survives only a clearance at the present revision, with the pharmacist's interaction review still complete; the database checks it too.

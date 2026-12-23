@@ -50,7 +50,7 @@ public final class ReceptionQueueHttpHandler {
  private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/reception-queue(?:/("+U+"))?$");
  /** Live states shown at the desk; IN_CONSULTATION is shown (as "with the doctor") but cannot be changed from here. */
  private static final Set<String> LIVE=Set.of("WAITING","CALLED","IN_CONSULTATION");
- private static final int MAX_ROWS=300;
+ private static final int MAX_ROWS=2000;
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
 
  private final BearerAdmission bearer;
@@ -121,7 +121,7 @@ public final class ReceptionQueueHttpHandler {
  /** Today's arrivals (hospital day) that reached the queue, joined to their live ticket. Only front-desk fields are copied out. */
  private void list(ClinicalExchange x,TrustedAccessContext a,UUID point,Instant now,UUID rid)throws IOException{
   LocalDate day=zone.apply(a,now);
-  var today=arrivals.apply(a).day(day,point,MAX_ROWS+1);
+  var today=arrivals.apply(a).dayAndOpen(day,arrivals.apply(a).openSince(now),point,MAX_ROWS+1);
   boolean truncated=today.size()>MAX_ROWS;
   Map<UUID,ConsultationArrivals.Arrival> byEntry=new LinkedHashMap<>();
   for(var r:today.stream().limit(MAX_ROWS).toList())if(r.entryId()!=null)byEntry.put(r.entryId(),r);
@@ -137,7 +137,7 @@ public final class ReceptionQueueHttpHandler {
    // Number of calls made for this ticket (first call and recalls); a no-answer is not a call.
    long called=e.calledAt()==null?0:callLog.history(e.entryId()).stream().filter(c->!"NO_ANSWER".equals(c.outcome())).count();
    boolean named=r.patient()!=null&&a.permittedPatientIds().contains(r.patient());
-   rows.add(map("entryId",e.entryId(),"arrivalId",r.arrivalId(),"queueNumber",r.queueNumber(),"pointId",e.pointId(),"pointCode",e.pointCode(),
+   rows.add(map("entryId",e.entryId(),"arrivalId",r.arrivalId(),"serviceDay",r.serviceDay().toString(),"queueNumber",r.queueNumber(),"pointId",e.pointId(),"pointCode",e.pointCode(),
      "pointNameEn",e.pointNameEn(),"pointNameFr",e.pointNameFr(),"state",e.state(),"stage",r.state(),"revision",e.revision(),
      "queuedAt",e.queuedAt(),"calledAt",e.calledAt(),"calledCount",called,"sentInAt",sentIn.get(e.entryId()),
      // Payment stage for the "At cashier / Cashier confirmed" label: billing words only.
@@ -169,10 +169,10 @@ public final class ReceptionQueueHttpHandler {
   // A repeat after a lost reply gets its first answer back, unchanged (same person, ticket and request), before anything is re-checked.
   var repeat=db.replayed(a,entryId,action,expected,reason,command);
   if(repeat.isPresent()){send(x,200,answer(repeat.get()),rid);return;}
-  // RLS: a ticket of another facility is not found. The desk may only act on tickets that came through one of today's arrivals.
+  // RLS: a ticket of another facility is not found. The desk may only act on tickets that came through an arrival it is shown.
   var current=db.find(entryId);
   LocalDate day=zone.apply(a,now);
-  if(arrivals.apply(a).day(day,current.pointId(),MAX_ROWS+1).stream().noneMatch(r->entryId.equals(r.entryId())))throw new ConsultationJdbc.Refused("not_found");
+  if(arrivals.apply(a).dayAndOpen(day,arrivals.apply(a).openSince(now),current.pointId(),MAX_ROWS+1).stream().noneMatch(r->entryId.equals(r.entryId())))throw new ConsultationJdbc.Refused("not_found");
   // Call next only on a waiting ticket, Call again only on one already called; the store checks the rest (revision, state) under the row lock.
   if(current.revision()==expected){
    if(desk.equals("CALL")&&!current.state().equals("WAITING"))throw new ConsultationJdbc.Refused("state_conflict");

@@ -11,6 +11,7 @@
     "M38-S05"
   ],
   "implementationProgress": [
+    "Engineering only, 22 December 2026 (hand-offs): the phone queue keeps each entry on its own, never drops the oldest, sends by itself every 30 seconds and holds entries older than three days for a person. Not run: phone.",
     "2026-12-18 engineering only, no requirement status changed (unverified): integration-guide pass: staff phone desks: guide audit, missing actions and staff profile page. Run: apps/web tsc clean and the related node tests. Not yet verified in a browser; no clinical or production approval claimed.",
     "2026-12-18 engineering only, no requirement status changed (unverified): staff phone app drawn pages (drawing 20 staff pages, drawing 22 custom pages, workspace choice, hospital time zone); local PIN change; check-in QR withheld until a signed-code service exists. Run: workforce-mobile tsc clean. Not opened on a device; no clinical or production approval claimed.",
     "2026-11-09 CI repair (test only, engineering evidence, no requirement claimed verified): live and proxy rigs apply every migration and enroll devices through an independent person.",

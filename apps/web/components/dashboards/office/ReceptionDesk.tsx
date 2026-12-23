@@ -134,6 +134,9 @@ function useNamedDay(state:DayState,mayRead:boolean):DayState{
  },[key,state]);
  return useMemo(()=>state.kind==="ready"?{kind:"ready",day:{...state.day,arrivals:withPatientNames(state.day.arrivals,names)}}:state,[state,names]);
 }
+/** The handover notes counted at the last visit to the home: the yellow note keeps its place on return, while they are counted again. */
+let lastNotes:number|null=null;
+if(typeof window!=="undefined"&&typeof window.addEventListener==="function")window.addEventListener("medicuria:session-reset",()=>{lastNotes=null;});
 /** Stages counted as "In the queue": in the queue, or waiting for triage or vital signs. */
 const WAITING_STAGES=new Set(["WAITING","AWAITING_TRIAGE","AWAITING_VITALS"]);
 /* The check-in points (M03 consultation points). */
@@ -227,9 +230,9 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
  // A registered patient added at the desk arrives with a record, not a declared name: the registry names them, once for every list, sheet and search.
  const day=useNamedDay(unnamedDay,can("M01"));
  /* The drawn yellow handover note: the count of open handover notes for this desk (M10 inbox read). Nothing while it is read (null); "failed" says so. */
- const [hoCount,setHoCount]=useState<number|"failed"|null>(null);
+ const [hoCount,setHoCount]=useState<number|"failed"|null>(()=>lastNotes);
  useEffect(()=>{if(!arrivals||!canHandover)return;let live=true;
-  void nursingCall("GET","handover-notes",undefined,"scope=inbox&limit=100").then(r=>{if(live)setHoCount(r.ok&&Array.isArray(r.data.notes)?r.data.notes.length:"failed");}).catch(()=>{if(live)setHoCount("failed");});
+  void nursingCall("GET","handover-notes",undefined,"scope=inbox&limit=100").then(r=>{if(!live)return;const n=r.ok&&Array.isArray(r.data.notes)?r.data.notes.length:null;lastNotes=n;setHoCount(n??"failed");}).catch(()=>{if(live)setHoCount("failed");});
   return()=>{live=false;};},[arrivals,canHandover]);
  /* The drawing's toast on the home: one short line (SavedNotice). */
  const said=useSavedNotice(),setSaid=said.say;

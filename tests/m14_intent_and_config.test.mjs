@@ -56,7 +56,7 @@ test('AC-03 and R-W3-08: one-page checklist per phase, and auto-refresh reloads 
 
 test("R-W3-06: the emergency step lists exceptions still waiting for a second person", () => {
   const src = readFileSync(new URL("../apps/web/components/surgery-and-theatre/M14Workbench.tsx", import.meta.url), "utf8");
-  assert.match(src, /priority==="EMERGENCY"&&\["BOOKED","PRE_OP_VERIFIED"\]/);
+  assert.match(src, /priority==="EMERGENCY"&&\["BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY"\]/);
   assert.match(src, /filter\(e=>!e\.approvedBy\)/);
   assert.match(src, /waitingTitle:"Emergency exceptions waiting for a second person"/);
   assert.match(src, /waitingTitle:"Exceptions d’urgence en attente d’une seconde personne"/);

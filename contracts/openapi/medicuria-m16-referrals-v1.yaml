@@ -107,6 +107,11 @@ paths:
           in: query
           required: false
           schema: {type: string, pattern: '^[A-Za-z0-9_-]{20,120}$'}
+        - name: patient
+          in: query
+          required: false
+          description: Only this patient's referrals.
+          schema: {type: string, format: uuid}
       responses:
         '200':
           description: >
@@ -168,7 +173,7 @@ paths:
   /api/v1/referrals/{id}:
     get:
       operationId: getScopedReferral
-      description: Single scoped referral with set-once link, open escalation count and latest recorded reason. Proof ids are never returned. 404 outside the caller's cell and facility.
+      description: Single scoped referral with set-once link, open escalation count, latest recorded reason and recipientName (the receiving hospital's name and town from the list, or null when it is only known by its identifier). Proof ids are never returned. 404 outside the caller's cell and facility.
       parameters:
         - name: id
           in: path

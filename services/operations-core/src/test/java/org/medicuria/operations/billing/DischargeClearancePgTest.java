@@ -1,0 +1,108 @@
+package org.medicuria.operations.billing;
+
+import java.time.*;
+import java.util.*;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.medicuria.operations.billing.BillingCore.Cmd;
+import org.medicuria.operations.domain.OperationWorkflow;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** V1325 on real PostgreSQL: what billing answers before an inpatient's bed is freed, and the release by hospital management. Synthetic fixtures only. */
+final class DischargeClearancePgTest {
+ private final BillingPgTest host=new BillingPgTest();
+ private static void code(String expected,org.junit.jupiter.api.function.Executable e){assertEquals(expected,assertThrows(RuntimeException.class,e).getMessage());}
+
+ /** One admitted patient with an account; nothing owed yet. */
+ private final class Stay {
+  final BillingPgTest.Fx f=host.new Fx(false).configured();
+  final DischargeClearance discharges=new DischargeClearance(f.core,f.billing.clearance);
+  final Instant now=Instant.now();
+  final FolioService folios=new FolioService(f.core,f.billing,new ChargeCaptureService(f.core,f.billing),(c,x)->Optional.of(ZoneOffset.UTC),()->now.minus(Duration.ofDays(1)),Clock.fixed(now,ZoneOffset.UTC));
+  final UUID patient=UUID.randomUUID(),encounter=UUID.randomUUID(),account=f.id(f.billing.openAccount(f.c(f.clerk),f.m("patientRef",patient.toString(),"currency","XTS")),"accountId");
+  final OperationWorkflow.Actor ward=f.actor("m19:clearance_read"),reader=f.actor("m19:read"),director=f.actor("m19:closings_read");
+  UUID invoice;
+  Stay(){
+   folios.copyStay(f.cell,f.fac,new FolioService.StayCopy(UUID.randomUUID(),patient,encounter,"MED","Medicine","B1",null,null,now.minus(Duration.ofDays(3)),null,null));
+   holds(director,"JOB_HOSPITAL_DIRECTOR");
+  }
+  void holds(OperationWorkflow.Actor a,String job){
+   host.admin().update("INSERT INTO medicuria_operations.staff_job_holders(cell_id,facility_id,actor_id,profile_code,source_ref,ends_at) VALUES(?,?,?,?,'job-assignment',now()+interval '1 day')",f.cell,f.fac,a.actor(),job);
+  }
+  Stay billed(){f.postedCharge(account,"CC1",2);invoice=f.id(f.billing.draftInvoice(f.c(f.clerk),account),"invoiceId");f.billing.issueInvoice(f.c(f.issuer),invoice,f.m());return this;}
+  void is(String state,boolean cleared){
+   var x=discharges.encounter(ward,encounter,patient);
+   assertEquals(state,x.get("state"));assertEquals(cleared,x.get("cleared"));
+   assertEquals(Set.of("encounterRef","state","cleared","decisionRef"),x.keySet(),"no amount and no name for the ward service");
+   var row=card();assertEquals(state,row.get("dischargeState"),"the cashier's card says the same");assertEquals(cleared,row.get("dischargeCleared"));
+  }
+  @SuppressWarnings("unchecked") Map<String,Object> card(){
+   return ((List<Map<String,Object>>)folios.patientDebt(reader,"INPATIENTS",0,200).get("items")).stream().filter(x->patient.toString().equals(String.valueOf(x.get("patientRef")))).findFirst().orElseThrow();
+  }
+  List<?> waiting(OperationWorkflow.Actor a){return (List<?>)discharges.waiting(a).get("items");}
+  Map<String,Object> body(String reason){return f.m("patientRef",patient.toString(),"reason",reason);}
+ }
+ private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_OPS_PG_TEST")));}
+
+ @Test void theBedIsFreeOnceTheWholeBillIsPaid(){
+  ready();var s=new Stay();var f=s.f;
+  s.is("NO_CHARGE",true);
+  s.billed();s.is("UNPAID",false);
+  f.openShift(f.cashierA,0);
+  f.pay(f.cashierA,s.invoice,"CASH",1200,"k1","receivedMinor",1200);s.is("PARTIAL",false);
+  f.pay(f.cashierA,s.invoice,"CASH",1000,"k2","receivedMinor",1000);s.is("PAID",true);
+  f.postedCharge(s.account,"CC2",1);s.is("PARTIAL",false); // a service added later is owed too
+  code("permission_denied",()->s.discharges.encounter(s.reader,s.encounter,s.patient));
+ }
+ @Test void managementReleasesAPatientWhoCannotPayAndTheDebtStays(){
+  ready();var s=new Stay().billed();var f=s.f;
+  code("discharge_release_not_allowed",()->s.discharges.release(f.c(f.cashierA),s.encounter,s.body("cannot pay")));
+  code("invalid_reason",()->s.discharges.release(f.c(s.director),s.encounter,s.body("x")));
+  assertEquals(Boolean.TRUE,s.discharges.waiting(s.director).get("mayRelease"));assertEquals(1,s.waiting(s.director).size());
+  assertEquals(Boolean.FALSE,s.discharges.waiting(s.reader).get("mayRelease"));
+  code("permission_denied",()->s.discharges.waiting(f.actor("m19:closings_read")));
+  Object owed=s.card().get("outstandingDebtMinor");
+  Cmd c=f.c(s.director);var first=s.discharges.release(c,s.encounter,s.body("family without means"));
+  assertEquals(String.valueOf(first.get("releaseId")),String.valueOf(s.discharges.release(c,s.encounter,s.body("family without means")).get("releaseId")),"a retry releases once");
+  assertEquals(1,f.count("m19_discharge_releases"));
+  s.is("RELEASED",true);assertEquals(owed,s.card().get("outstandingDebtMinor"));assertTrue(s.waiting(s.director).isEmpty());
+  code("discharge_already_cleared",()->s.discharges.release(f.c(s.director),s.encounter,s.body("again")));
+  assertThrows(Exception.class,()->host.admin().update("DELETE FROM medicuria_operations.m19_discharge_releases WHERE facility_id=?",f.fac));
+ }
+ @Test void theHospitalChoosesTheJobsAndWhetherAnUncheckedTransferCounts(){
+  ready();var s=new Stay().billed();var f=s.f;
+  host.admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M19','discharge_release_jobs',?::jsonb,?)",
+   f.cell,f.fac,"[{\"code\":\"JOB_FINANCE_MANAGER\",\"en\":\"Finance manager\",\"fr\":\"Responsable financier\"}]",UUID.randomUUID());
+  code("discharge_release_not_allowed",()->s.discharges.release(f.c(s.director),s.encounter,s.body("cannot pay")));
+  f.openShift(f.cashierA,0);
+  f.pay(f.cashierA,s.invoice,"BANK",2200,"b1","externalRef","TRANSFER-000001");
+  s.is("UNVERIFIED_ELECTRONIC",true);
+  f.setting("discharge_accepts_unverified_transfer",0);
+  s.is("UNVERIFIED_ELECTRONIC",false);
+ }
+ @Test void aServiceWithoutAPriceIsNeverNothingOwed(){
+  ready();var s=new Stay();var f=s.f;s.is("NO_CHARGE",true);
+  // The census runs with the question: one bed day at least, and this ward has no tariff.
+  var asked=s.folios.dischargeAnswer(s.ward,s.encounter,s.patient);
+  assertEquals("CHARGES_TO_BE_PRICED",asked.get("state"));assertEquals(true,asked.get("cleared")); // said, not waited for by default
+  f.setting("discharge_waits_for_unpriced_services",1);
+  s.is("CHARGES_TO_BE_PRICED",false);assertEquals(1,s.waiting(s.director).size());
+  code("permission_denied",()->s.folios.dischargeAnswer(s.reader,s.encounter,s.patient));
+  f.setting("discharge_waits_for_unpriced_services",0);
+  s.is("CHARGES_TO_BE_PRICED",true); // still said, no longer waited for
+ }
+ @Test void aServiceOfAnotherVisitNeverHoldsTheBed(){
+  ready();var s=new Stay();s.f.setting("discharge_waits_for_unpriced_services",1);var capture=new ChargeCaptureService(s.f.core,s.f.billing);
+  capture.record(s.f.cell,s.f.fac,new ChargeCaptureService.Item("LAB_TEST",UUID.randomUUID(),"NOPRICE","Synthetic test",s.patient,UUID.randomUUID(),java.math.BigDecimal.ONE,s.now));
+  capture.record(s.f.cell,s.f.fac,new ChargeCaptureService.Item("LAB_TEST",UUID.randomUUID(),"NOPRICE","Synthetic test",s.patient,null,java.math.BigDecimal.ONE,s.now.minus(Duration.ofDays(10))));
+  s.is("NO_CHARGE",true);
+  capture.record(s.f.cell,s.f.fac,new ChargeCaptureService.Item("LAB_TEST",UUID.randomUUID(),"NOPRICE","Synthetic test",s.patient,null,java.math.BigDecimal.ONE,s.now));
+  s.is("CHARGES_TO_BE_PRICED",false);
+ }
+ @Test void aSignedDischargeIsShownToTheCashierUntilItIsWithdrawn(){
+  ready();var s=new Stay().billed();var f=s.f;
+  assertNull(s.card().get("dischargeSignedAt"));
+  s.discharges.markSigned(f.cell,f.fac,Map.of(s.encounter,s.now));assertNotNull(s.card().get("dischargeSignedAt"));
+  s.discharges.markSigned(f.cell,f.fac,Map.of());assertNull(s.card().get("dischargeSignedAt"));
+ }
+}

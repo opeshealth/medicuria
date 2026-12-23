@@ -214,7 +214,7 @@ class FeedRelayHttpPgIntegrationTest {
   assertEquals(0L,m13Count("SELECT count(*) FROM medicuria_pharmacy.order_feed WHERE order_ref=?",order));
   var st=relay().status().getFirst();
   assertEquals(1,st.blocked());assertEquals("QUANTITY_NOT_REPRESENTABLE",st.lastError());
-  assertFalse(FeedRelay.healthy(List.of(st),Instant.now(),Duration.ofMinutes(15)));
+  assertTrue(FeedRelay.healthy(List.of(st),Instant.now(),Duration.ofMinutes(15)),"a refused order waits for a person; the relay itself works");
  }
 
  @Test void replayIsIdempotentAndAStaleVersionCountsAsDelivered()throws Exception{

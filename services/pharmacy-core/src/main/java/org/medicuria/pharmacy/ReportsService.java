@@ -54,7 +54,7 @@ public class ReportsService {
    out.put("byDay",db.rows("SELECT ((h.occurred_at AT TIME ZONE ?) + INTERVAL '0' SECOND)::date AS day,count(*) AS count FROM "+S+"handovers h WHERE h.occurred_at>=? AND h.occurred_at<? GROUP BY 1 ORDER BY 1",w.zone().getId(),w.fromTs(db),w.toTs(db)));
    // Fill result over prescription items first received in the period (feed audit), state read now.
    var fill=db.one("WITH rx AS (SELECT e.aggregate_id AS order_ref,min(e.recorded_at) AS received_at FROM "+S+"audit_events e WHERE e.aggregate_type='ORDER_FEED' AND e.action='RECEIVED' GROUP BY e.aggregate_id), "+
-    "given AS (SELECT d.order_ref,sum(h.quantity) AS quantity FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id GROUP BY d.order_ref) "+
+    "given AS (SELECT d.order_ref,sum(h.quantity) AS quantity FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id WHERE d.given_in_error_at IS NULL GROUP BY d.order_ref) "+
     "SELECT count(*) AS received,count(*) FILTER (WHERE COALESCE(g.quantity,0)>=o.quantity) AS full_n,"+
     "count(*) FILTER (WHERE COALESCE(g.quantity,0)>0 AND g.quantity<o.quantity) AS partial_n,"+
     "count(*) FILTER (WHERE COALESCE(g.quantity,0)=0) AS none_n "+
@@ -63,7 +63,7 @@ public class ReportsService {
    out.put("fillFull",((Number)fill.get("fullN")).longValue());
    out.put("fillPartial",((Number)fill.get("partialN")).longValue());
    out.put("fillNone",((Number)fill.get("noneN")).longValue());
-   out.put("partials",db.rows("WITH given AS (SELECT d.order_ref,sum(h.quantity) AS quantity FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id GROUP BY d.order_ref) "+
+   out.put("partials",db.rows("WITH given AS (SELECT d.order_ref,sum(h.quantity) AS quantity FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id WHERE d.given_in_error_at IS NULL GROUP BY d.order_ref) "+
     "SELECT o.order_ref,o.patient_ref,o.patient_label,o.product_code,o.quantity AS ordered,o.unit,COALESCE(g.quantity,0) AS given,"+
     // Why it was not fully given: the reason of the last part supply that carries one.
     "(SELECT p.partial_reason_code FROM "+S+"dispenses p WHERE p.cell_id=o.cell_id AND p.facility_id=o.facility_id AND p.order_ref=o.order_ref AND p.partial_reason_code IS NOT NULL AND p.status<>'RESERVATION_RELEASED' ORDER BY p.reserved_at DESC LIMIT 1) AS partial_reason_code FROM "+S+"order_feed o LEFT JOIN given g ON g.order_ref=o.order_ref "+

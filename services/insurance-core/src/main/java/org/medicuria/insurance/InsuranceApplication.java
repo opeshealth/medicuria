@@ -42,15 +42,31 @@ public class InsuranceApplication{
   public final String code;
   public Problem(String code){super(code);this.code=code;}
  }
+ /**
+  * The rights of this service that the token carries. A right this service does not know (another service's, or one of a newer or older release) is left
+  * out and named in the log once: it gives nothing, and it does not take the person's other rights away. Without any known right the answer is grant_denied.
+  */
+ private static final Set<String> UNKNOWN_SEEN=java.util.concurrent.ConcurrentHashMap.newKeySet();
+ static Set<String> known(List<?> grants,Set<String> known){
+  if(grants==null||grants.isEmpty()||grants.size()>MAX_GRANTS)throw new Problem("grant_denied");
+  Set<String> kept=new HashSet<>();
+  for(Object grant:grants){
+   if(grant instanceof String name&&known.contains(name))kept.add(name);
+   else if(UNKNOWN_SEEN.size()<200&&UNKNOWN_SEEN.add(String.valueOf(grant)))
+    System.getLogger("org.medicuria.grants").log(System.Logger.Level.WARNING,"a right this service does not know was ignored: "+String.valueOf(grant).replaceAll("[^A-Za-z0-9:._-]","?"));
+  }
+  if(kept.isEmpty())throw new Problem("grant_denied");
+  return kept;
+ }
+ private static final int MAX_GRANTS=512;
+
  public static Actor actor(Jwt jwt,Instant now){
   try{
    if(jwt==null)throw new Problem("identity_denied");
    UUID id=UUID.fromString(jwt.getSubject());
    UUID cell=UUID.fromString(jwt.getClaimAsString("medicuria_cell"));
    UUID facility=UUID.fromString(jwt.getClaimAsString("medicuria_facility"));
-   List<String> perms=jwt.getClaimAsStringList("medicuria_permissions");
-   if(perms==null||perms.size()<1||perms.size()>64||new HashSet<>(perms).size()!=perms.size()
-     ||!PERMISSIONS.containsAll(perms))throw new Problem("grant_denied");
+   Set<String> perms=known(jwt.getClaimAsStringList("medicuria_permissions"),PERMISSIONS);
    Number exp=jwt.getClaim("medicuria_grant_expires");
    if(exp==null||exp.longValue()<=now.getEpochSecond()||exp.longValue()>now.getEpochSecond()+900)
     throw new Problem("grant_expired");

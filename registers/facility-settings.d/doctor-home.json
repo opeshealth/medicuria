@@ -120,5 +120,76 @@
     ]
    }
   }
+ },
+ {
+  "key": "m03.consultation.openTicketHours",
+  "module": "M03",
+  "labelEn": "Hours after which an unfinished consultation no longer holds the patient",
+  "labelFr": "Nombre d’heures après lequel une consultation non terminée ne retient plus le patient",
+  "type": "integer",
+  "default": 24,
+  "min": 1,
+  "max": 168,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-queue/home-settings",
+  "writeApi": "POST /api/v1/triage/consultation-queue/home-settings",
+  "screenId": "M29-S01",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_home_settings (V1238)",
+  "basis": "Operational default, not a clinical limit: one full day covers every shift. When the patient is sent to a doctor again after that time, the old ticket is closed as not finished in the same transaction, and the new one opens. From 1 to 168 hours. Each change is an append-only version with author, time and reason.",
+  "helpEn": "The form sets the doctor's work settings together, with a reason.",
+  "helpFr": "Le formulaire règle ensemble les paramètres du travail du médecin, avec un motif.",
+  "web": {
+   "read": "/api/clinical/triage/consultation/queue/home-settings",
+   "valuePath": "openTicketHours",
+   "write": {
+    "path": "/api/clinical/triage/consultation/queue/home-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "showAllWorkflows",
+      "labelEn": "Show the \"All workflows\" link at the foot of My work",
+      "labelFr": "Afficher le lien « Tous les parcours » en bas de Mon travail",
+      "type": "boolean"
+     },
+     {
+      "name": "orderLookback",
+      "labelEn": "Days a doctor's tests and scans are followed (1 to 90)",
+      "labelFr": "Nombre de jours de suivi des examens demandés (1 à 90)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 90
+     },
+     {
+      "name": "openTicketHours",
+      "labelEn": "Hours after which an unfinished consultation no longer holds the patient (1 to 168)",
+      "labelFr": "Heures après lesquelles une consultation non terminée ne retient plus le patient (1 à 168)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 168
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
  }
 ]

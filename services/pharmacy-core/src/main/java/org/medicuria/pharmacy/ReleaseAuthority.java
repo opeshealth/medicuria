@@ -84,6 +84,8 @@ public interface ReleaseAuthority {
  void confirmHandover(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,UUID handedOverBy,Instant occurredAt,Quantity quantity);
  /** Contract 4.5. Set once. occurred=true is HANDOVER_OCCURRED. */
  void resolveStop(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,boolean occurred,UUID resolvedBy);
+ /** Contract 4.5, GIVEN_IN_ERROR: the handover happened, to the wrong person. The quantity can be released again. */
+ default void givenInError(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,UUID recordedBy){throw new Violation("release_authority_unavailable");}
 
  /** The default when no M08 endpoint is configured: fail closed. */
  final class Unavailable implements ReleaseAuthority {

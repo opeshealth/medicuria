@@ -1739,6 +1739,43 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+  /sur/conditions/shipped-list:
+    post:
+      operationId: surConditionCatalogue
+      summary: Add the shipped notifiable diseases as drafts
+      description: Requires programmes:surveillance:command or programmes:surveillance:approve. A condition the hospital already has is left as it is; nothing is in force until a draft is approved.
+      x-permission:
+      - programmes:surveillance:command
+      - programmes:surveillance:approve
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id002
+        '403':
+          description: permission_denied
+          content: *id002
+        '422':
+          description: refused value
+          content: *id002
+        '200':
+          description: Number of drafts added
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [added]
+                properties:
+                  added:
+                    type: integer
+                    minimum: 0
   /sur/conditions/{id}/decision:
     post:
       operationId: surConditionDecision

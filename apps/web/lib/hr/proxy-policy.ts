@@ -7,6 +7,8 @@ const GET_ROUTES = [
  "me/profile","profile-reviews","staff-directory",`staff/${uuid}/profile`,
  // A person's shifts, clock records, absences and leave in a period (staff file: timetable and weekly summary)
  `staff/${uuid}/work`,
+ // V1544, V1545 the pay part of a staff file, the identity shown when an account is prepared, the latest activity of HR
+ `staff/${uuid}/pay-file`, `staff/${uuid}/onboarding-identity`, "activity",
  "organisation", "payment-account-changes", "staff", `staff/${uuid}`, "changes", "shift-templates", "rosters", `rosters/${uuid}`, "rosters/shifts", `rosters/${uuid}/check`, "roster-swaps",
  "attendance", "attendance/overlaps", "on-duty/now", "staff-figures", "decisions/mine", "establishment", "leave-requests", `leave-balances/${uuid}`, "leave-policy", "rule-sets", "periods", `periods/${uuid}/adjustments`, "runs", `runs/${uuid}`,
  `runs/${uuid}/payments`, `runs/${uuid}/reconciliation`,
@@ -84,6 +86,12 @@ export function safeQuery(search: URLSearchParams, path?: string): URLSearchPara
  for (const [k, v] of search.entries()) {
   if(path==="me/workday"){
    if(k!=="date"||out.has(k)||!/^\d{4}-\d{2}-\d{2}$/.test(v))return null;
+   out.append(k,v);
+   continue;
+  }
+  // The staff list with each person's sex: asked for by the reports only.
+  if(path==="staff"&&k==="includeSex"){
+   if(out.has(k)||v!=="true")return null;
    out.append(k,v);
    continue;
   }

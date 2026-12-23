@@ -7,6 +7,7 @@
 #   insurance-core and referrals-core  M37 reminder relays (MEDICURIA_INSURANCE_REMINDERS_*, MEDICURIA_REFERRALS_REMINDERS_*): one service
 #                 principal each with m37:create (issuer client plus operations workforce grant), and the role routes their reminders go to
 #                 (m37-seed/role-routes.json, applied by init/seed-m37-routing.mjs);
+#   clinical-core  the caesarean call to theatre (MEDICURIA_M14_REQUESTS_*): one principal with m14:request (plus its operations workforce grant);
 #   staff-signin  notices about staff accounts to M37 (MEDICURIA_SIGNIN_NOTICES_*, compose.staff-signin.yaml): one principal with m37:create.
 # The static halves (addresses, client ids, audiences, timings) are in compose.e2e.yaml; only secrets and stack ids are written here.
 # Usage: round3-links.sh [secrets-root]. Idempotent. Run by secrets.sh on a new stack and by refresh-personas.sh on an existing one; then restart
@@ -41,9 +42,9 @@ fi
 # (issuer client plus operations workforce grant). portal-core checks the thread is the patient's own before every call.
 if ! grep -q '^medicuria-synthetic-m18-documents|' "$OUT/issuer/service_clients"; then
   S=$(hex); A=$(uuid)
-  printf 'medicuria-synthetic-m18-documents|%s|medicuria-synthetic-operations|%s|%s|documents:read,documents:attach|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+  printf 'medicuria-synthetic-m18-documents|%s|medicuria-synthetic-operations|%s|%s|documents:read,documents:attach,documents:kind_portal_message|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
   printf '[ -z "${MEDICURIA_PORTAL_DOCUMENTS_BASE_URL:-}" ] || export MEDICURIA_PORTAL_DOCUMENTS_CLIENT_SECRET=\047%s\047\n' "$S" >> "$OUT/portal-core/service.env"
-  printf '%s|documents:read,documents:attach\n' "$A" >> "$OUT/seed/ops_grants.txt"
+  printf '%s|documents:read,documents:attach,documents:kind_portal_message\n' "$A" >> "$OUT/seed/ops_grants.txt"
 fi
 
 # Opt-in (owner rule 2026-12-20, only with MEDICURIA_TZ_FROM_M02=1, the demo; never live until the owner says yes).
@@ -106,6 +107,32 @@ if ! grep -q '^medicuria-synthetic-m33-notices|' "$OUT/issuer/service_clients"; 
   printf '%s|m37:create\n' "$A" >> "$OUT/seed/ops_grants.txt"
 fi
 chown 10001:10001 "$OUT/staff-signin" "$OUT/staff-signin/notices_client_secret" 2>/dev/null || true
+
+# A caesarean call of the labour ward opens the theatre request (clinical-core CaesareanTheatreRelay): its own principal with m14:request only.
+if ! grep -q '^medicuria-synthetic-m14-requests|' "$OUT/issuer/service_clients"; then
+  S=$(hex); A=$(uuid); mkdir -p "$OUT/clinical-core"; touch "$OUT/clinical-core/service.env"; nl "$OUT/clinical-core/service.env"
+  printf 'medicuria-synthetic-m14-requests|%s|medicuria-synthetic-operations|%s|%s|m14:request|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+  printf '%s' "$S" > "$OUT/clinical-core/m14_requests_client_secret"
+  printf "export MEDICURIA_M14_REQUESTS_SERVICE_ACTOR_ID='%s'\n" "$A" >> "$OUT/clinical-core/service.env"
+  printf '%s|m14:request\n' "$A" >> "$OUT/seed/ops_grants.txt"
+fi
+chown 10001:10001 "$OUT/clinical-core/m14_requests_client_secret" "$OUT/clinical-core/service.env" 2>/dev/null || true
+
+# The rota HR publishes (m24:shift_authority_read, nothing else): scheduling-core copies it into its roster (M24RosterSync) and operations-core reads
+# who is on duty for urgent alerts. One client each; the clinical-peer-tokens worker keeps both tokens fresh (recreate it after a first run).
+PEERS="$OUT/clinical-peer-tokens/clients.json"
+if [ -f "$PEERS" ]; then
+  for spec in m02-rota:scheduling-core m37-rota:operations-core; do
+    DIR=${spec%%:*}; SVC=${spec##*:}; ID=medicuria-synthetic-$DIR
+    ! grep -q "^$ID|" "$OUT/issuer/service_clients" || continue
+    S=$(hex); A=$(uuid)
+    printf '%s|%s|medicuria-synthetic-hr|%s|%s|m24:shift_authority_read|%s\n' "$ID" "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+    sed "s#]}\$#,{\"dir\":\"$DIR\",\"client\":\"$ID\",\"secret\":\"$S\",\"audience\":\"medicuria-synthetic-hr\"}]}#" "$PEERS" > "$PEERS.new" && cat "$PEERS.new" > "$PEERS" && rm -f "$PEERS.new"
+    [ "$SVC" != scheduling-core ] || { touch "$OUT/$SVC/service.env"; nl "$OUT/$SVC/service.env"
+      printf "export MEDICURIA_SCHEDULING_M24ROSTER_SERVICEACTORID='%s' MEDICURIA_SCHEDULING_CELLID='%s'\n" "$A" "$CELL" >> "$OUT/$SVC/service.env"
+      chown 10001:10001 "$OUT/$SVC/service.env" 2>/dev/null || true; }
+  done
+fi
 
 # Who the reminders reach: role:INSURANCE_OFFICER -> the insurance officer job, role:REFERRAL_COORDINATOR -> the receptionist job (the referral
 # desk, referralclerk). A job missing from this stack (pilot roles off) is left out; seed-m37-routing.mjs skips a role with nobody.

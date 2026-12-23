@@ -780,12 +780,12 @@ public class PatientStore {
   Actor a=actor(s);
   if(key==null)throw new Problem("idempotency_key_required");
   if(f==null||f.contentBase64()==null||f.fileName()==null||f.mediaType()==null)throw new Problem("invalid_document");
+  ownThread(s,a,requested,thread,true);
   byte[] bytes;
   try{bytes=Base64.getDecoder().decode(f.contentBase64());}catch(IllegalArgumentException e){throw new Problem("invalid_document");}
   if(bytes.length==0)throw new Problem("invalid_document");
   String sha=sha256Hex(bytes);
   if(f.contentSha256()!=null&&!f.contentSha256().equalsIgnoreCase(sha))throw new Problem("content_digest_mismatch");
-  ownThread(s,a,requested,thread,true);
   // The store is called outside the portal transaction; the same key makes a retry the same stored document (no duplicate).
   Map<String,Object> doc=documents.store(a.cell(),a.facility(),thread,key,f.fileName(),f.mediaType(),f.contentBase64(),sha);
   UUID documentId;

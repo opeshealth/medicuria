@@ -50,6 +50,14 @@ const prop = show("doctor: propose outcome DISCHARGED", await S.clinician.post(`
 const pend = (await S.wardmanager.get("/api/beds/proxy/outcomes-pending")).data?.items ?? [];
 const mine = pend.find(i => i.encounterId === E);
 show("wardmanager sees the proposed outcome in the pending list", {ok: !!mine, status: 200, data: "not listed"});
-if (mine) show("wardmanager: confirm outcome", await S.wardmanager.post(`/api/beds/proxy/outcome-confirm/${mine.outcomeId}`, {commandId: randomUUID()}));
+if (mine) {
+ // An unpaid patient's bed waits for the cashier; an urgent transfer never does.
+ let end = await S.wardmanager.post(`/api/beds/proxy/outcome-confirm/${mine.outcomeId}`, {commandId: randomUUID()});
+ if (!end.ok && ["waiting_for_cashier", "billing_not_answering"].includes(end.data?.error ?? end.data?.code)) {
+  show("the unpaid discharge waits for the cashier", {ok: true, status: end.status, data: end.data});
+  end = await S.wardmanager.post(`/api/beds/proxy/outcome-confirm/${mine.outcomeId}`, {commandId: randomUUID(), withoutPayment: {basis: "URGENT_TRANSFER", reason: "SYNTHETIC Journey urgent transfer"}});
+ }
+ show("wardmanager: confirm outcome", end);
+}
 console.log(failed ? `${failed} step(s) FAILED` : "all steps passed");
 process.exit(failed ? 1 : 0);

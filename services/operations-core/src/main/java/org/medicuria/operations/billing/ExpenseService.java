@@ -27,7 +27,7 @@ public class ExpenseService {
   "e.category_code AS \"categoryCode\","+LedgerAccountNames.shown("l.name")+" AS \"categoryName\",e.description,e.bill_date AS \"billDate\",e.due_date AS \"dueDate\","+
   "e.net_minor AS \"netMinor\",e.tax_minor AS \"taxMinor\",(e.net_minor+e.tax_minor) AS \"totalMinor\",e.vat_mode AS \"vatMode\",e.vat_rate_bp AS \"vatRateBp\",e.currency,e.status,e.version,"+
   "e.created_by AS \"createdBy\",e.created_at AS \"createdAt\",e.approved_by AS \"approvedBy\",e.approved_at AS \"approvedAt\","+
-  "e.paid_by AS \"paidBy\",e.paid_at AS \"paidAt\",e.paid_tender_code AS \"paidTenderCode\",e.payment_ref AS \"paymentRef\",e.journal_id AS \"journalId\",e.accrual_journal_id AS \"accrualJournalId\",e.accrued_by AS \"accruedBy\",e.accrued_at AS \"accruedAt\","+
+  "e.paid_by AS \"paidBy\",e.paid_at AS \"paidAt\",e.paid_tender_code AS \"paidTenderCode\",e.payment_ref AS \"paymentRef\",e.shift_id AS \"shiftId\",e.journal_id AS \"journalId\",e.accrual_journal_id AS \"accrualJournalId\",e.accrued_by AS \"accruedBy\",e.accrued_at AS \"accruedAt\","+
   "(e.created_by=?) AS \"recordedByMe\" FROM medicuria_operations.m19_expenses e "+
   "LEFT JOIN medicuria_operations.m19_ledger_accounts l ON l.cell_id=e.cell_id AND l.facility_id=e.facility_id AND l.code=e.category_code ";
 
@@ -209,7 +209,10 @@ public class ExpenseService {
   });
  }
 
- /** POST expenses/{id}/pay: Dr expense account, Cr the tender's ledger account; records who paid, when, how and the payment reference. */
+ /**
+  * POST expenses/{id}/pay: Dr expense account, Cr the tender's ledger account; records who paid, when, how and the payment reference. A bill paid in
+  * cash is paid from the payer's own open shift, never with more than its drawer holds.
+  */
  public Map<String,Object> pay(Cmd c,UUID id,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
   Body b=Body.of(raw,"tenderCode","paymentRef","expectedVersion");
@@ -231,12 +234,14 @@ public class ExpenseService {
     throw BillingException.notConfigured("ledger_account_not_active");
    long total=((Number)r.get("net_minor")).longValue()+((Number)r.get("tax_minor")).longValue();
    String currency=r.get("currency").toString().trim();
+   // Cash leaves the payer's own open drawer, which must hold it; the expected cash of that shift falls by the same amount (V1326).
+   UUID shift="CASH".equals(tt.getFirst().get("kind"))?CashDrawer.takeOut(core,a,currency,total):null;
    // Accrued at approval: paying settles SUPPLIER_PAYABLE. Legacy (setting off, or approved before V512): post the expense now.
    UUID journal=accrued
     ?core.post(a,"EXPENSE_PAYMENT","EXPENSE",id,currency,null,List.of(new Line(core.systemAccount(a,"SUPPLIER_PAYABLE"),total,0),new Line(tenderAccount,0,total)))
     :core.post(a,"EXPENSE_PAYMENT","EXPENSE",id,currency,null,List.of(new Line(expenseAccount,total,0),new Line(tenderAccount,0,total)));
-   core.jdbc.update("UPDATE medicuria_operations.m19_expenses SET status='PAID',paid_by=?,paid_at=clock_timestamp(),paid_tender_code=?,payment_ref=?,journal_id=?,version=version+1 "+
-    "WHERE cell_id=? AND facility_id=? AND expense_id=?",a.actor(),tender,ref,journal,a.cell(),a.facility(),id);
+   core.jdbc.update("UPDATE medicuria_operations.m19_expenses SET status='PAID',paid_by=?,paid_at=clock_timestamp(),paid_tender_code=?,payment_ref=?,journal_id=?,shift_id=?,version=version+1 "+
+    "WHERE cell_id=? AND facility_id=? AND expense_id=?",a.actor(),tender,ref,journal,shift,a.cell(),a.facility(),id);
    core.event(c,"EXPENSE",id,"PAID","APPROVED","PAID","m19.expense.paid",Map.of("voucherNumber",r.get("voucher_number"),"totalMinor",total,"currency",currency,"tender",tender,"journalId",journal.toString()));
    return Map.of("expense",row(a,id));
   });

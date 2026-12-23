@@ -26,8 +26,8 @@ public class SpecialtyApi{
  @GetMapping("/episodes")
  public ResponseEntity<List<Map<String,Object>>> worklist(@AuthenticationPrincipal Jwt jwt,
    @RequestParam(defaultValue="25")int limit,@RequestParam(required=false)String status,
-   @RequestParam(name="package",required=false)String packageCode,@RequestParam(required=false)Boolean followupDue){
-  return ok(store.worklist(a(jwt),limit,status,packageCode,followupDue));
+   @RequestParam(name="package",required=false)String packageCode,@RequestParam(required=false)Boolean followupDue,@RequestParam(required=false)UUID patient){
+  return ok(store.worklist(a(jwt),limit,status,packageCode,followupDue,patient));
  }
  @GetMapping("/episodes/{id}")
  public ResponseEntity<Map<String,Object>> detail(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){

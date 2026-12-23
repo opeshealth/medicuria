@@ -37,6 +37,7 @@ public final class PatientAttributeService {
   * people: one proposes it on the governed codes screen and a different person rejects it (or retires an approved one). It stays usable until then.
   * A code of the hospital's own still needs one person to propose it and another to approve it.
   */
+ static final String OLD_FILE="OLD_FILE_NUMBER";
  private record DefaultCode(String kind,String code,String labelEn,String labelFr){}
  private static final List<DefaultCode> INSTALL_DEFAULT_CODES=List.of(
   new DefaultCode("IDENTIFIER_SYSTEM","NATIONAL_ID","National ID card","Carte nationale d’identité"),
@@ -45,6 +46,8 @@ public final class PatientAttributeService {
   new DefaultCode("IDENTIFIER_SYSTEM","DRIVING_LICENCE","Driving licence","Permis de conduire"),
   new DefaultCode("IDENTIFIER_SYSTEM","RESIDENCE_PERMIT","Residence permit","Titre de séjour"),
   new DefaultCode("IDENTIFIER_SYSTEM","INSURANCE_CARD","Insurance card","Carte d’assurance"),
+  // The number on the hospital's earlier paper file, so an old patient is found from the card they bring.
+  new DefaultCode("IDENTIFIER_SYSTEM",OLD_FILE,"Old paper file number","Ancien numéro de dossier papier"),
   new DefaultCode("CONTACT_USE","PHONE","Phone","Téléphone"),
   new DefaultCode("CONTACT_USE","NEXT_OF_KIN_PHONE","Next of kin phone","Téléphone du proche"));
  public record Added(UUID attributeId,boolean replayed){}
@@ -377,19 +380,19 @@ public final class PatientAttributeService {
  public List<Map<String,Object>> search(TrustedAccessContext a,String legalName,LocalDate dob,Instant now){
   if(a==null)throw no("permission_denied");
   boolean cap=a.capabilities().contains(SEARCH),ready=PatientAttributeKeys.usable(keys)&&searchesPerMinute>0;
-  byte[] token=cap&&ready&&legalName!=null&&legalName.length()<=200?new PatientLookupIndexer(()->null,keys.hmacKey()).token(legalName,dob):null;
+  List<byte[]> token=cap&&ready&&legalName!=null&&legalName.length()<=200?new PatientLookupIndexer(()->null,keys.hmacKey()).tokens(legalName,dob):List.of();
   String[] refusal={null};
   List<Map<String,Object>> out=tx(c->{
    try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){bind(s,a.tenantId()+"|"+a.facilityId()+"|"+a.actorId());s.execute();}
    if(!cap){audit(c,a,"DENIED",List.of(),now);refusal[0]="permission_denied";return List.of();}
    if(!ready){audit(c,a,"NOT_CONFIGURED",List.of(),now);refusal[0]="search_not_configured";return List.of();}
-   if(token==null){audit(c,a,"INVALID",List.of(),now);refusal[0]="invalid_lookup";return List.of();}
+   if(token.isEmpty()){audit(c,a,"INVALID",List.of(),now);refusal[0]="invalid_lookup";return List.of();}
    long recent;
    try(PreparedStatement s=c.prepareStatement("SELECT count(*) FROM patient_search_audit WHERE actor_id=? AND outcome='EXECUTED' AND searched_at>?")){bind(s,a.actorId(),now.minusSeconds(60));try(ResultSet r=s.executeQuery()){r.next();recent=r.getLong(1);}}
    if(recent>=searchesPerMinute){audit(c,a,"RATE_LIMITED",List.of(),now);refusal[0]="rate_limited";return List.of();}
    List<Map<String,Object>> items=new ArrayList<>();List<UUID> ids=new ArrayList<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT m.patient_id,m.identity_status,m.revision FROM patient_identity_lookup l JOIN patient_master_index m ON m.tenant_id=l.tenant_id AND m.patient_id=l.patient_id WHERE l.lookup_hmac=? AND l.candidate_revision=m.revision AND m.identity_status<>'MERGED' ORDER BY m.patient_id LIMIT "+MAX_SEARCH_RESULTS)){
-    s.setQueryTimeout(5);s.setBytes(1,token);try(ResultSet r=s.executeQuery()){while(r.next()){UUID p=r.getObject(1,UUID.class);ids.add(p);Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",p.toString());m.put("identityStatus",r.getString(2));m.put("revision",r.getLong(3));m.put("basis","EXACT_KEYED_NAME_AND_BIRTH_DATE");items.add(m);}}
+   try(PreparedStatement s=c.prepareStatement("SELECT DISTINCT m.patient_id,m.identity_status,m.revision FROM patient_identity_lookup l JOIN patient_master_index m ON m.tenant_id=l.tenant_id AND m.patient_id=l.patient_id WHERE l.lookup_hmac=ANY(?) AND l.candidate_revision=m.revision AND m.identity_status<>'MERGED' ORDER BY m.patient_id LIMIT "+MAX_SEARCH_RESULTS)){
+    s.setQueryTimeout(5);s.setArray(1,c.createArrayOf("bytea",token.toArray(new byte[0][])));try(ResultSet r=s.executeQuery()){while(r.next()){UUID p=r.getObject(1,UUID.class);ids.add(p);Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",p.toString());m.put("identityStatus",r.getString(2));m.put("revision",r.getLong(3));m.put("basis","EXACT_KEYED_NAME_AND_BIRTH_DATE");items.add(m);}}
    }
    audit(c,a,"EXECUTED",ids,now);
    return items;
@@ -560,6 +563,32 @@ public final class PatientAttributeService {
    return items;
   });
  }
+ /**
+  * Search by the number of the hospital's earlier paper file, kept as an IDENTIFIER attribute. Like phone numbers the values are sealed: they are
+  * opened inside the caller's scope and compared without spaces, punctuation or case. Same capability, rate limit and audit as the other modes.
+  */
+ public List<Map<String,Object>> searchByFileNumber(TrustedAccessContext a,String number,Instant now){
+  String wanted=fileKey(number);
+  if(wanted.length()<2||wanted.length()>60)throw no("invalid_lookup");
+  return searched(a,now,(c,ids)->{
+   List<Map<String,Object>> items=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT t.patient_id,m.identity_status,m.revision,t.attribute_id,t.envelope_key_id,t.envelope "+
+    "FROM patient_identity_attributes t JOIN patient_master_index m ON m.tenant_id=t.tenant_id AND m.patient_id=t.patient_id "+
+    "WHERE t.tenant_id=? AND t.facility_id=? AND t.status='ACTIVE' AND t.attribute_kind='IDENTIFIER' AND t.code=? AND m.identity_status<>'MERGED' "+
+    "ORDER BY t.created_at DESC,t.attribute_id LIMIT 50000")){
+    bind(s,a.tenantId(),a.facilityId(),OLD_FILE);
+    try(ResultSet r=s.executeQuery()){while(r.next()&&items.size()<MAX_SEARCH_RESULTS){
+     UUID patient=r.getObject(1,UUID.class);if(ids.contains(patient))continue;
+     UUID id=r.getObject(4,UUID.class);String keyId=r.getString(5);
+     try{Object v=PatientRegistryHttpHandler.parse(LongitudinalEnvelopeCrypto.open(ctx(a,patient,id,keyId),new LongitudinalEnvelopeCrypto.Envelope(keyId,r.getBytes(6)),keys.envelope().resolve(keyId))).get("value");
+      if(!(v instanceof String str)||!fileKey(str).equals(wanted))continue;}catch(RuntimeException undecryptable){continue;}
+     items.add(hit(r,ids,"OLD_FILE_NUMBER"));
+    }}
+   }
+   return items;
+  });
+ }
+ private static String fileKey(String v){return v==null?"":v.replaceAll("[^\\p{L}\\p{N}]+","").toUpperCase(Locale.ROOT);}
  /**
   * Phone shown on the reception Patients list: for each given patient, the value of the newest ACTIVE
   * CONTACT attribute in the caller's facility (RLS also limits rows to tenant and facility). Needs READ.

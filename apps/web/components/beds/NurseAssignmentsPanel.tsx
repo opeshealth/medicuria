@@ -36,7 +36,7 @@ const TEXT={
 
 const iso=(d:Date)=>d.toISOString().replace(/\.\d{3}Z$/,"Z");
 
-export function NurseAssignmentsPanel({wardId,beds,lang}:{wardId:string;beds:AssignableBed[];lang:Lang}){
+export function NurseAssignmentsPanel({wardId,beds,lang,onChanged}:{wardId:string;beds:AssignableBed[];lang:Lang;/** Told after an assignment was saved or ended. */onChanged?:()=>void}){
  const t=TEXT[lang];
  const profile=useFacilityProfile();
  const staff=useStaffDirectory();
@@ -77,7 +77,7 @@ export function NurseAssignmentsPanel({wardId,beds,lang}:{wardId:string;beds:Ass
   const r=await bff<{assignmentId:string}>("beds","POST","nurse-assignments/"+wardId,{idempotencyKey:commandId,body:{commandId,nurseId:nurse,bedId:bed||null,shiftStart:start,shiftEnd:end}});
   setBusy(false);
   if(!r.ok){setNotice({kind:"error",text:message(r.error)});return;}
-  delete intents.current[intent];setNotice({kind:"ok",text:t.done});setNurse("");setBed("");reload();
+  delete intents.current[intent];setNotice({kind:"ok",text:t.done});setNurse("");setBed("");reload();onChanged?.();
  };
  const finish=async(a:Assignment)=>{
   if(busy)return;
@@ -88,7 +88,7 @@ export function NurseAssignmentsPanel({wardId,beds,lang}:{wardId:string;beds:Ass
   const r=await bff<{ended:boolean}>("beds","POST","nurse-assignment-end/"+a.assignmentId,{idempotencyKey:commandId,body:{commandId,reason:reason.trim()}});
   setBusy(false);
   if(!r.ok){setNotice({kind:"error",text:message(r.error)});return;}
-  delete intents.current[intent];setEnding(null);setReason("");setNotice({kind:"ok",text:t.ended});reload();
+  delete intents.current[intent];setEnding(null);setReason("");setNotice({kind:"ok",text:t.ended});reload();onChanged?.();
  };
 
  if(list.phase==="denied")return <StateMessage kind="denied" message={t.denied} lang={lang}/>;

@@ -57,6 +57,7 @@ class PrivacyPgIntegrationTest {
    s.execute(Files.readString(Path.of("db","migration","V008__m32_consent_followups.sql")));
    s.execute(Files.readString(Path.of("db","migration","V009__m32_care_consent_at_desk.sql")));
    s.execute(Files.readString(Path.of("db","migration","V010__m32_care_consent_optional.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V011__m32_case_types_due_dates_breach_and_consent_giver.sql")));
   }
   var runtime=ds("medicuria_privacy_runtime","m32-ci-only");
   store=new PrivacyStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),
@@ -134,8 +135,8 @@ class PrivacyPgIntegrationTest {
   assertEquals(4,admin.queryForObject("SELECT count(*) FROM medicuria_privacy.outbox",Integer.class));
   assertThrows(DataAccessException.class,()->admin.update(
    "UPDATE medicuria_privacy.audit_events SET action='REWRITE'"));
-  // 10 core tables, V008 consent_followup_settings and consent_followups, V009 care_consent_settings and care_consent_refusals, all FORCE RLS.
-  assertEquals(14,admin.queryForObject(
+  // 10 core tables, V008 consent_followup_settings and consent_followups, V009 care_consent_settings and care_consent_refusals, V011 privacy_breaches, all FORCE RLS.
+  assertEquals(15,admin.queryForObject(
    "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "+
    "WHERE n.nspname='medicuria_privacy' AND c.relkind='r' "+
    "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
@@ -214,6 +215,21 @@ class PrivacyPgIntegrationTest {
    store.requestDisclosure(request,key(),new Disclosure(SUBJECT,id,"CARE","HOSPITAL","READ","SUMMARY"))).code());
   assertThrows(DataAccessException.class,()->admin.update(
    "UPDATE medicuria_privacy.authority_evidence SET revoked_at=NULL WHERE proof_id=?",p));
+ }
+ @Test void aRequestHasADateAndABreachIsRecordedStepByStep(){
+  var asked=store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,"PORTABILITY","PRIVACY_REVIEW"));
+  assertEquals(30,admin.queryForObject("SELECT extract(day FROM due_at-created_at)::int FROM medicuria_privacy.privacy_cases WHERE id=?",Integer.class,rid(asked)));
+  Instant found=Instant.now().minusSeconds(3600).truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+  var first=new Breach(found,"Names and phone numbers",12,null,null,null);
+  assertEquals("invalid_transition",assertThrows(Problem.class,()->store.recordBreach(privacyCase,key(),rid(asked),first)).code());
+  UUID id=rid(store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,"INCIDENT","LOST_PHONE")));
+  assertTrue(admin.queryForObject("SELECT due_at=created_at FROM medicuria_privacy.privacy_cases WHERE id=?",Boolean.class,id));
+  UUID once=key();store.recordBreach(privacyCase,once,id,first);store.recordBreach(privacyCase,once,id,first);
+  store.recordBreach(reviewCase,key(),id,new Breach(found,"Names and phone numbers",12,found.plusSeconds(60),null,"Phone locked"));
+  var all=store.breaches(a(CREATOR,"m32:read"),id);
+  assertEquals(2,all.size());assertEquals("Phone locked",all.getFirst().get("measures"));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_privacy.privacy_breaches SET people_count=1 WHERE case_id=?",id));
+  assertEquals("invalid_breach",assertThrows(Problem.class,()->new Breach(found,"x",1,found.minusSeconds(1),null,null)).code());
  }
  @Test void privacyCaseRequiresIndependentClosureAndIsImmutable(){
   var created=store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,"COMPLAINT","PRIVACY_REVIEW"));

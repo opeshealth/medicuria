@@ -22,14 +22,14 @@ const TEXT={
    ["Order a laboratory test",["Open the patient.","Choose Order lab, search and tick the tests.","Send. Results arrive in Results inbox."]],
    ["Acknowledge a critical result",["Open Notifications.","Press Acknowledge now.","Choose what you did."]],
    ["Hand over at the end of a shift",["Open Handover.","Write each patient.","Send and check it is accepted."]],
-   ["Work without a connection",["Click the server status at the top.","Keep writing; items are queued.","Send urgent orders on paper."]]] as const},
+   ["Work without a connection",["Click the server status at the top.","Nothing is saved while the connection is cut.","Keep the page open and press Save again, or use paper."]]] as const},
  fr:{back:"Retour",title:"Aide",line:"Comment faire les tâches courantes",how:"Comment faire",stuck:"Toujours bloqué ?",describe:"Décrivez le problème",send:"Envoyer au support",
   noSend:"Décrivez le problème en au moins 5 caractères.",sent:"Envoyé au support informatique sous le numéro {n}. L’informatique vous contactera.",sendFailed:"Votre demande n’a pas pu être envoyée. Réessayez ou appelez la ligne de support.",sendDenied:"Vous n’êtes pas autorisé à envoyer des demandes au support ici.",
   items:[["Consulter le patient suivant",["Ouvrez Mon travail.","Appuyez sur Consulter le patient suivant.","Vérifiez le bandeau d’allergies avant de prescrire."]],
    ["Demander un examen de laboratoire",["Ouvrez le patient.","Choisissez Demander un examen, cherchez et cochez les examens.","Envoyez. Les résultats arrivent dans Résultats reçus."]],
    ["Accuser réception d’un résultat critique",["Ouvrez Notifications.","Appuyez sur Acquitter maintenant.","Choisissez ce que vous avez fait."]],
    ["Transmettre en fin de garde",["Ouvrez Relève.","Rédigez chaque patient.","Envoyez et vérifiez qu’elle est acceptée."]],
-   ["Travailler sans connexion",["Cliquez sur l’état du serveur en haut.","Continuez d’écrire ; les éléments sont mis en attente.","Envoyez les demandes urgentes sur papier."]]] as const},
+   ["Travailler sans connexion",["Cliquez sur l’état du serveur en haut.","Rien n’est enregistré pendant la coupure.","Gardez la page ouverte et appuyez de nouveau sur Enregistrer, ou utilisez le papier."]]] as const},
 } as const;
 
 export function DoctorHelp({lang:asked}:{lang?:Lang}){

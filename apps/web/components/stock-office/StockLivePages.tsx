@@ -15,11 +15,12 @@ import {uuidV4} from "../../lib/uuid";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime} from "../../lib/facility-profile";
-import {Chips,Empty,Head,Kpis,NotBuilt,SearchBox,Table,cx,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
+import {Chips,Empty,Head,Kpis,SearchBox,Table,cx,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
 import {StockShell} from "./StockShell";
-import {listRows} from "./stock-lists";
+import {askOnce,listRows} from "./stock-lists";
 import {ShortDeliveries} from "../stores/ShortDeliveries";
-import {StockFormBar} from "./StockDrawnForms";
+import {StockFormBar,StockFormButton} from "./StockDrawnForms";
+import {StockListPreview} from "./StockHeadActions";
 import {STOCK_EXISTING,STOCK_SPEC} from "./stock-office-text";
 import {STOCK_ICON} from "./StockOfficePages";
 import {useStockFilters} from "./StockFilterBar";
@@ -31,6 +32,18 @@ type Row=Record<string,unknown>;
 const ROUTE:Record<LivePage,string>={reorder:"M22/stores/reports/reorder?limit=100","batches-and-expiry":"M22/stores/reports/expiry?withinDays=180&limit=100",
  adjustments:"M22/stores/adjustments?limit=100","stock-counts":"M22/stores/stock-counts?limit=100"};
 const OFFICE="M22/stores/office/";
+/** The drawn head button that opens a form; the other two pages have a printable list there. */
+const HEAD_FORM:Partial<Record<LivePage,string>>={adjustments:"newadj","stock-counts":"newcount"};
+/** What is on order and what to buy, by item (GET office/reorder-suggestions, 200 at a time). An unread page leaves "—" in the two columns. */
+async function suggestions():Promise<Map<string,Row>>{
+ const out=new Map<string,Row>();
+ try{for(let offset=0;offset<5000;offset+=200){
+  const got=await askOnce<{items?:Row[];total?:number}>(OFFICE+"reorder-suggestions?limit=200"+(offset?"&offset="+offset:""));
+  for(const r of got.items??[])out.set(str(r.itemId),{onOrder:r.onOrder,suggestedQuantity:r.suggestedQuantity});
+  if(offset+200>=Number(got.total??0))break;
+ }}catch{/* the two columns keep "—" */}
+ return out;
+}
 const moneyMinor=(minor:number|null,currency:string,lang:Lang)=>{
  if(minor===null||!Number.isFinite(minor))return "—";
  if(/^[A-Z]{3}$/.test(currency)){try{return new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB",{style:"currency",currency,currencyDisplay:"code"}).format(minor);}catch{/* plain */}}
@@ -82,7 +95,8 @@ function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNod
  const open=<Link key="o" className={cx("button-secondary",css.rowBtn)} href={href}>{w.open}</Link>;
  const item=<span key="i"><b>{str(r.title)||"—"}</b>{str(r.sku)&&<small className={css.sub}>{str(r.sku)}</small>}{str(r.venClass)&&<small className={css.sub}>{w.ven(str(r.venClass))}</small>}</span>;
  switch(page){
-  case "reorder":return [item,num(r.usableAvailable)??"—",num(r.reorderPoint)??"—","—","—",
+  // On order and suggested come from the service's reorder suggestions (what is already on order is taken off).
+  case "reorder":return [item,num(r.usableAvailable)??"—",num(r.reorderPoint)??"—",num(r.onOrder)??"—",num(r.suggestedQuantity)??"—",
    <span key="a" className={css.actions}>{open}<button type="button" className={cx("button-secondary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.createReq(r)}>{w.createReq}</button></span>];
   case "batches-and-expiry":{const d=num(r.daysToExpiry);const st=str(r.status);
    return [item,<span key="b">{str(r.lot)}<small className={css.sub}>{str(r.bin)}</small></span>,<span key="e">{str(r.expiryDate)||"—"}{d!==null&&<small className={css.sub}>{w.days(d)}</small>}</span>,
@@ -116,7 +130,9 @@ export function StockLivePage({page}:{page:LivePage}){
  const selectable=page==="stock-counts"||page==="adjustments";
  const selId=(r:Row)=>str(r.adjustmentId)||str(r.countId);
  const [heldCount,setHeldCount]=useState<number|null>(null);
- const load=useCallback(()=>{void read(ROUTE[page]).then(setData);
+ const load=useCallback(()=>{void read(ROUTE[page]).then(async got=>{
+   if(page!=="reorder"||got.state!=="ok"){setData(got);return;}
+   const more=await suggestions();setData({state:"ok",rows:got.rows.map(r=>({...r,...more.get(str(r.itemId))}))});});
   if(page==="batches-and-expiry")void read(OFFICE+"held-batches?limit=100").then(r=>setHeldCount(r.state==="ok"?r.rows.length:null));},[page]);
  const act=useCallback(async(fn:()=>Promise<unknown>)=>{setBusy(true);setProblem(null);setDone(null);
   try{await fn();load();}catch(e){setProblem(e instanceof OperationsError?e.message:"operations_unavailable");}finally{setBusy(false);}},[load]);
@@ -125,7 +141,7 @@ export function StockLivePage({page}:{page:LivePage}){
   useFirst:r=>void act(async()=>{await call(OFFICE+"lots/use-first",{method:"POST",body:{itemId:str(r.itemId),lot:str(r.lot),commandId:uuidV4()}});}),
   decide:(r,accept)=>void act(async()=>{await call("M22/stores/adjustments/"+str(r.adjustmentId)+"/decision",{method:"POST",body:{accept}});}),
   createReq:r=>void act(async()=>{
-   const suggested=num(r.reorderQuantity)??((num(r.maxLevel)??0)-(num(r.usableAvailable)??0));
+   const suggested=num(r.suggestedQuantity)??num(r.reorderQuantity)??((num(r.maxLevel)??0)-(num(r.usableAvailable)??0));
    const created=await call<{id:string;number?:string;reference?:string}>("M21/items",{method:"POST",body:{recordType:"REQUISITION",commandId:uuidV4(),
     fields:{title:`Reorder ${str(r.sku)} ${str(r.title)}${suggested>0?` × ${suggested}`:""} `,description:lang==="fr"?`Réapprovisionnement depuis le seuil : ${str(r.title)}`:`Reorder point suggestion: ${str(r.title)}`}}});
    setDone(`${w.reqCreated} ${created.number??created.reference??created.id}`);
@@ -155,7 +171,8 @@ export function StockLivePage({page}:{page:LivePage}){
      rows.filter(r=>{const d=num(r.daysToExpiry);return d!==null&&d>=0&&d<=180;}).length):null;
  const failed=data.state==="failed"?data:null;
  return <StockShell>
-  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={spec.sub} actions={spec.actions?.length?spec.actions.map(a=><NotBuilt key={a} label={a} why={w.notBuilt} primary/>):undefined}/>
+  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={spec.sub} actions={spec.actions?.length?HEAD_FORM[page]?<StockFormButton page={page} id={HEAD_FORM[page]!} lang={lang} label={spec.actions[0]} primary onSaved={load}/>
+   :<StockListPreview label={spec.actions[0]} title={spec.title} lang={lang} cols={cols.filter(c=>c!=="")} rows={shown.map((r,i)=>({key:str(r.itemId)+str(r.lot)+i,cells:cells(page,r,w,href,rowActs)}))}/>:undefined}/>
   {kpis&&<Kpis label={spec.title} items={kpis}/>}
   {done&&<p className={css.line} role="status">{done}</p>}
   {problem&&<p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
@@ -185,7 +202,7 @@ export function StockLivePage({page}:{page:LivePage}){
    {l.title&&<div className={css.bar}><h2 className={css.cardTitle}>{l.title}</h2></div>}
    <Table caption={l.title??spec.title} cols={l.cols} rows={[]}/><Empty>{w.partial}</Empty></section>)}
   {existing&&display("stock_show_other_screen_links")&&<p className={css.line}><Link className={css.link} href={href}>{w.today+screenLabel(existing,lang)}<ArrowRight aria-hidden="true"/></Link></p>}
-  <StockFormBar page={page} lang={lang} row={sel??undefined}/>
+  <StockFormBar page={page} lang={lang} row={sel??undefined} omit={HEAD_FORM[page]?[HEAD_FORM[page]!]:undefined}/>
   <StockFormBar page={page} lang={lang} record row={sel??undefined} refText={sel?selId(sel).slice(0,8).toUpperCase():undefined}/>
  </StockShell>;
 }

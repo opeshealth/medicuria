@@ -105,7 +105,9 @@ export function dispenseStage(latest){
 }
 export function pharmacyView(reads,now=Date.now()){
  const today=localDay(now);
- const queue=byPriority(rowsOf(reads.queue)).map(r=>({...r,stage:dispenseStage(r.latestDispenseStatus)}));
+ const queue=byPriority(rowsOf(reads.queue)).map(r=>({...r,stage:r.waiting===false?"other":r.waiting===true&&(r.latestDispenseStatus==="HANDED_OVER"||r.latestDispenseStatus==="RECONCILED")?"verify":dispenseStage(r.latestDispenseStatus)}))
+  // Supplied or not supplied: they follow the waiting ones in the service's list and are no work any more.
+  .filter(r=>r.waiting!==false);
  const openExceptions=rowsOf(reads.exceptions).filter(e=>e.status!=="RESOLVED"||e.stopConfirmationStatus==="PENDING");
  const registerChecks=rowsOf(reads.movements).filter(m=>m.status==="PROPOSED");
  const stock=rowsOf(reads.stock);

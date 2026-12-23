@@ -52,8 +52,7 @@ export function parseWaitingArrivals(body){
 }
 /** Without the patients the triage queue already shows. */
 export function withoutQueued(waiting,queue){
- const there=new Set((queue??[]).map(r=>String(r.patientId).toLowerCase()));
- return waiting.filter(w=>!there.has(w.patientId));
+ return waiting.filter(w=>!(queue??[]).some(r=>String(r.patientId).toLowerCase()===w.patientId&&sameComing(r,w)));
 }
 /** The queue in the service's own order, with each waiting arrival put before the first patient who came after it. */
 export function mergeByArrival(queue,waiting){
@@ -63,13 +62,21 @@ export function mergeByArrival(queue,waiting){
 }
 
 const READ={credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}};
+/** How long before the desk's registration a case may have been opened for the same coming: an emergency is taken in first and registered later. */
+const SAME_COMING_MS=12*3600_000;
+/** Whether a case of the queue belongs to this arrival. A case left open from an earlier visit does not: its readings would be taken for today's. */
+export function sameComing(row,waiting){
+ if(row?.caseId===waiting.caseId)return true;
+ const last=Math.max(...[row?.arrivedAt,row?.updatedAt].map(x=>Date.parse(x)).filter(Number.isFinite)),at=Date.parse(waiting.arrivedAt);
+ return !Number.isFinite(last)||!Number.isFinite(at)||last>=at-SAME_COMING_MS;
+}
 /** The patient's open case in the triage queue; null when there is none; undefined when the queue could not be read. */
-async function openCaseOf(patientId,fetcher){
+async function openCaseOf(waiting,fetcher){
  try{
   const r=await fetcher(QUEUE_URL,{...READ,signal:AbortSignal.timeout(20_000)});
   const v=r.status===200?await r.json():null;
   if(!Array.isArray(v?.items))return undefined;
-  return v.items.find(x=>String(x?.patientId).toLowerCase()===patientId&&OPEN.has(x.stage))?.caseId??null;
+  return v.items.find(x=>String(x?.patientId).toLowerCase()===waiting.patientId&&OPEN.has(x.stage)&&sameComing(x,waiting))?.caseId??null;
  }catch{return undefined;}
 }
 /**
@@ -78,7 +85,7 @@ async function openCaseOf(patientId,fetcher){
  * exists (a lost reply, or a colleague who pressed first), the queue is read again and the case found there is opened.
  */
 export async function openWaitingArrival(waiting,{fetcher=fetch,headers={}}={}){
- const before=await openCaseOf(waiting.patientId,fetcher);
+ const before=await openCaseOf(waiting,fetcher);
  if(before)return {kind:"opened",caseId:before};
  let status=0;
  try{
@@ -90,7 +97,7 @@ export async function openWaitingArrival(waiting,{fetcher=fetch,headers={}}={}){
  if(status===200)return {kind:"opened",caseId:waiting.caseId};
  if(status===401)return {kind:"signIn"};
  if(status===403)return {kind:"denied"};
- const after=await openCaseOf(waiting.patientId,fetcher);
+ const after=await openCaseOf(waiting,fetcher);
  if(after)return {kind:"opened",caseId:after};
  return {kind:status===404?"missing":status===409||status===422?"refused":"failed"};
 }

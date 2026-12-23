@@ -39,7 +39,7 @@ test("the laboratory BFF allows exactly the documented routes", () => {
   assert.equal(lab.upstreamRoute(concrete),path.replaceAll("{id}",ID).replace("{kind}","TEST").replace("{status}","REQUESTED").replace("{range}","2026-12-01_2026-12-10").replace("{section}","SYN-SECTION").replace("{orders}",ID));
  }
  assert.equal(gets,40); // +1 results/first/{orders} (22 Dec)
- assert.equal(posts,50); // +1 orders/{id}/return (V860, 19 Dec)
+ assert.equal(posts,51); // +1 orders/{id}/return (V860, 19 Dec), +1 sendouts/{id}/return (22 Dec)
  for (const r of ["delete/"+ID,"orders/"+ID+"/purge","orders/not-a-uuid","config/test","config/TEST/extra","results/"+ID+"/verifications/x","../orders","orders//accept","critical/"+ID+"/sweep","specimens/"+ID]) {
   assert.ok(!lab.policy("POST",r)&&!lab.policy("GET",r), r);
  }

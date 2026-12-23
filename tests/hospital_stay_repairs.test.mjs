@@ -1,0 +1,42 @@
+// The hospital stay repairs (V1240, V1241), read from the source: what a signed order, a death, a discharge taken back and a handover must do.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
+const J="services/clinical-core/src/main/java/org/medicuria/",M="services/clinical-core/db/migration/";
+const setting=f=>JSON.parse(read("registers/facility-settings.d/"+f))[0];
+
+test("a signed ward order makes its doses in the same transaction, and never twice",()=>{
+ const orders=read(J+"medication/MedicationJdbc.java"),doses=read(J+"medication/MedicationDoses.java");
+ assert.match(orders,/int doses=scheduleDoses\(c,a,order,/);
+ assert.match(doses,/scheduled_at>=\?",r->1,a\.tenantId\(\),order,now\)\.isPresent\(\)\)return 0/);
+ assert.match(doses,/scheduled_at=\?",r->1,a\.tenantId\(\),order,at\)\.isPresent\(\)\)return false/);
+});
+test("the end of a stay stops the medicines and closes the visit where the bed is freed",()=>{
+ const adt=read(J+"facility/AdtWorkflowJdbc.java"),beds=read(J+"facility/BedOccupancyJdbc.java");
+ assert.equal((adt.match(/stay\.stopMedicines\(c,a,command,/g)??[]).length,2,"a confirmed outcome and a recorded death");
+ assert.match(beds,/stay\.stopMedicines\(c,a,command,/);
+ assert.match(read(J+"medication/MedicationDoses.java"),/AND NOT "\+org\.medicuria\.facility\.api\.StayReads\.ended\("o"\)/);
+ for(const root of ["production/ProductionCompositionRoot.java","testdeployment/SyntheticTestCompositionRoot.java"])assert.ok((read(J+root).match(/withStayEnding\(/g)??[]).length>=3,root);
+});
+test("a discharge can be taken back from the ward, with a reason",()=>{
+ assert.match(read("apps/web/lib/beds/proxy-policy.ts"),/cancel-discharge/);
+ assert.match(read("apps/web/components/wards-maternity/InpatientRecord.tsx"),/"cancel-discharge\/"\+e/);
+});
+test("a care plan needs a second person only when the hospital asks; the database reads the same setting",()=>{
+ const s=setting("nursing-care-plan-second-person.json");assert.equal(s.key,"m10.carePlan.secondPerson");assert.equal(s.default,false);
+ assert.match(read(J+"nursing/CarePlanSettings.java"),/SELECT nursing_care_plan_second_person\(\?,\?\)/);
+ assert.match(read(M+"V1240__m04_m08_m10_hospital_stay_repairs.sql"),/decided_by <> proposed_by OR second_person_required IS FALSE/);
+ assert.equal((read("apps/web/lib/nursing/proxy-policy.ts").match(/"care-plan-settings"/g)??[]).length,2,"read and write");
+});
+test("a handover without a published shift is accepted and says so",()=>{
+ const h=read(J+"nursing/NursingHandoverJdbc.java");
+ assert.equal((h.match(/verifiedShift\(a\.actorId\(\),now\)/g)??[]).length,5);assert.doesNotMatch(h,/not_on_shift/);
+ assert.match(read("apps/web/components/nursing/NursingWorkbench.tsx"),/Service non vérifié/);
+});
+test("new visits, arrivals and orders are refused for a deceased patient",()=>{
+ for(const f of ["facility/GatedPlacementGuard.java","imaging/ImagingJdbc.java","laboratory/LabOrderService.java","medication/MedicationJdbc.java"])assert.match(read(J+f),/DeathMarks\.deceased\(/,f);
+ assert.match(read("services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java"),/cancelForDeath\(a,key,req\.patientRef\(\)\)/);
+ // Brought in dead is a death too: the backfill and the trigger of V1241 mark both outcomes.
+ assert.equal(read("services/clinical-core/db/migration/V1241__m01_patient_death_mark.sql").match(/code IN \('DECEASED','DEAD_ON_ARRIVAL'\)/g)?.length,2);
+});

@@ -11,7 +11,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The hospital's emergency status (M29): normal, major-incident alert (standby) or mass casualty declared. Every member of the facility
  * reads it, so every staff screen can show one banner and the emergency desk can switch to mass-casualty triage. Declaring, changing and
- * standing down need m29:emergency_declare (hospital director, medical director or the person the hospital names as incident commander).
+ * standing down need m29:emergency_declare; m29:emergency_start (the doctor on duty and the nurse in charge) may start an alert or raise it, never lower it (hospital director, medical director or the person the hospital names as incident commander).
  *
  * Stored as one versioned facility setting (V200 facility_settings, module M29, key emergency_status) with the same permanent history,
  * optimistic version, reason and command id as every other facility setting, so every declaration and stand-down stays on record with who
@@ -20,6 +20,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public final class EmergencyStatus {
  static final String MODULE="M29",KEY="emergency_status";
+ /** DECLARE: every change. START: begin an alert or raise it, never lower it. Who holds which is decided in the job rights. */
+ static final String DECLARE="m29:emergency_declare",START="m29:emergency_start";
  public static final List<String> LEVELS=List.of("NORMAL","ALERT","MASS_CASUALTY");
  public static final List<String> KINDS=List.of("ROAD_TRAFFIC","FIRE","BUILDING_COLLAPSE","VIOLENCE","OUTBREAK","CHEMICAL","FLOOD","OTHER");
  private static final JsonMapper READER=JsonMapper.builder().build();
@@ -102,7 +104,7 @@ public final class EmergencyStatus {
 
  /** The last 20 changes, newest first: level, incident, reason, who and when. Needs m29:emergency_declare or m29:read. */
  public Map<String,Object> history(OperationWorkflow.Actor a){
-  if(!a.permissions().contains("m29:emergency_declare"))a.require("m29:read");
+  if(!a.permissions().contains(DECLARE)&&!a.permissions().contains(START))a.require("m29:read");
   return store.scoped(a,()->{
    var rows=jdbc.queryForList("SELECT version,value::text AS value,reason,actor_id::text AS actor,occurred_at FROM medicuria_operations.facility_setting_history "+
     "WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=? ORDER BY version DESC LIMIT 20",a.cell(),a.facility(),MODULE,KEY);
@@ -119,7 +121,8 @@ public final class EmergencyStatus {
 
  /** Declares, changes or stands down. Optimistic version, a reason of 5 to 300 characters and one command id per intent. */
  public Map<String,Object> change(OperationWorkflow.Actor a,Change c){
-  a.require("m29:emergency_declare");
+  boolean full=a.permissions().contains(DECLARE);
+  if(!full)a.require(START);
   if(c==null||c.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
   String reason=c.reason()==null?"":c.reason().strip();
   if(c.expectedVersion()==null||c.expectedVersion()<0||reason.length()<5||reason.length()>300||reason.chars().anyMatch(x->x<32))
@@ -145,6 +148,11 @@ public final class EmergencyStatus {
    if(version!=c.expectedVersion())throw new WorkflowViolation("stale_version");
    Map<String,Object> value;
    try{value=check(c,a.actor(),Instant.now());}catch(IllegalArgumentException e){throw new WorkflowViolation("invalid_setting_value");}
+   // Who may only start an alert never lowers the level and never stands it down.
+   if(!full){
+    int from=now.isEmpty()?0:LEVELS.indexOf(String.valueOf(load(a).value().getOrDefault("level","NORMAL")));
+    if(LEVELS.indexOf(String.valueOf(value.get("level")))<=from)throw new WorkflowViolation("capability_denied");
+   }
    // The incident keeps one id from declaration to stand-down: escalating ALERT to MASS_CASUALTY or updating the details keeps it, so the
    // casualty board (CasualtyBoard) keeps its casualties and tag numbers. A new declaration after NORMAL gets the new version as its id.
    if(!"NORMAL".equals(value.get("level")))value.put("incidentId",previousIncident(now.isEmpty()?null:(String)now.getFirst().get("value")).orElse(version+1));

@@ -58,10 +58,29 @@ public class Surveillance {
    db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,50))::text",a.facility()+"|"+q.code());
    int rev=db.jdbc.queryForObject("SELECT coalesce(max(revision),0)+1 FROM "+S+"sur_conditions WHERE code=?",Integer.class,q.code());
    UUID id=UUID.randomUUID();
-   db.jdbc.update("INSERT INTO "+S+"sur_conditions(id,cell_id,facility_id,code,revision,status,label_en,label_fr,definition_version,classifications,notify_within_hours,programmes,approval_ref,created_by,reason) "+
-    "VALUES(?,?,?,?,?,'DRAFT',?,?,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),q.code(),rev,q.labelEn().strip(),q.labelFr().strip(),q.definitionVersion(),array(classes),q.notifyWithinHours(),array(programmes),q.approvalRef(),a.id(),why);
+   db.jdbc.update("INSERT INTO "+S+"sur_conditions(id,cell_id,facility_id,code,revision,status,label_en,label_fr,definition_version,classifications,notify_within_hours,programmes,approval_ref,created_by,reason,icd_prefixes) "+
+    "VALUES(?,?,?,?,?,'DRAFT',?,?,?,?,?,?,?,?,?,coalesce((SELECT icd_prefixes FROM "+S+"sur_conditions WHERE code=? ORDER BY revision DESC LIMIT 1),'{}'))",id,a.cell(),a.facility(),q.code(),rev,q.labelEn().strip(),q.labelFr().strip(),q.definitionVersion(),array(classes),q.notifyWithinHours(),array(programmes),q.approvalRef(),a.id(),why,q.code());
    db.audit(a,cmd,"SUR_CONDITION",id,"DRAFTED",null,"DRAFT",1,m("code",q.code(),"revision",rev));
    return new Reply(201,db.one("SELECT * FROM "+S+"sur_conditions WHERE id=?",id));
+  });
+ }
+ /** The drafter of the conditions the product ships (V106): the decision on them belongs to a person of the hospital. */
+ static final UUID SHIPPED=UUID.fromString("00000000-0000-4000-8000-000000000106");
+ static final List<String> SHIPPED_CLASSES=List.of("suspected","confirmed","discarded");
+ /** Adds the shipped notifiable diseases as drafts. A condition the hospital already has, in any state, is left as it is. */
+ public Reply loadCatalogue(Actor a,UUID cmd){
+  if(!a.has(Perm.SURVEILLANCE_COMMAND)&&!a.has(Perm.SURVEILLANCE_APPROVE))throw new Violation("permission_denied");
+  return db.command(a,cmd,"SUR_CONDITION_CATALOGUE",m("source","catalogue"),()->{
+   db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,50))::text",a.facility()+"|catalogue");
+   int added=0;
+   for(var x:db.rows("SELECT * FROM "+S+"sur_condition_catalogue k WHERE NOT EXISTS(SELECT 1 FROM "+S+"sur_conditions c WHERE c.code=k.code) ORDER BY k.code")){
+    UUID id=UUID.randomUUID();
+    db.jdbc.update("INSERT INTO "+S+"sur_conditions(id,cell_id,facility_id,code,revision,status,label_en,label_fr,definition_version,classifications,notify_within_hours,icd_prefixes,approval_ref,created_by,reason) "+
+     "SELECT ?,?,?,code,1,'DRAFT',label_en,label_fr,source,?,notify_within_hours,icd_prefixes,source,?,'Shipped list of notifiable diseases' FROM "+S+"sur_condition_catalogue WHERE code=?",
+     id,a.cell(),a.facility(),array(SHIPPED_CLASSES),SHIPPED,x.get("code"));
+    db.audit(a,cmd,"SUR_CONDITION",id,"DRAFTED",null,"DRAFT",1,m("code",x.get("code"),"revision",1));added++;
+   }
+   return new Reply(200,m("added",added));
   });
  }
  /** A second person activates the condition; the revision in force retires in the same transaction. */

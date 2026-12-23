@@ -52,12 +52,14 @@ public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink
   return switch(e.eventType()){
    case "lab.report.released"->message(e,"Laboratory report released",id(p,"recipientId"),"M11_REPORT_RELEASED","NORMAL",order+"/report/"+id(p,"reportId")+"/v"+e.aggregateRevision());
    case "lab.report.amended"->message(e,"Laboratory report amended",id(p,"recipientId"),"M11_REPORT_AMENDED","HIGH",order+"/report/"+id(p,"reportId")+"/v"+e.aggregateRevision());
-   case "lab.critical.created"->message(e,"Critical laboratory result awaiting acknowledgement",id(p,"recipientId"),"M11_CRITICAL_RESULT","CRITICAL","m11:critical/"+id(p,"notificationId"));
+   // "validated" is absent on alerts written before V1246: those were raised by the validation.
+   case "lab.critical.created"->message(e,"false".equals(p.get("validated"))?"Critical laboratory result, not yet validated":"Critical laboratory result awaiting acknowledgement",id(p,"recipientId"),"M11_CRITICAL_RESULT","CRITICAL","m11:critical/"+id(p,"notificationId"));
    // The escalation names a role, not a person. M37 staff see it on the delivery queue; every holder of lab:critical_ack already sees the escalated alert on M11-S08.
-   case "lab.critical.escalated"->message(e,"Critical laboratory result escalated","role:"+escalationRole(String.valueOf(Objects.requireNonNull(p.get("escalateToRoleCode")))),"M11_CRITICAL_ESCALATED","CRITICAL","m11:critical/"+id(p,"notificationId"));
+   case "lab.critical.escalated"->LabCriticalService.ON_DUTY.equals(p.get("escalateToRoleCode"))?onDuty(e):message(e,"Critical laboratory result escalated","role:"+escalationRole(String.valueOf(Objects.requireNonNull(p.get("escalateToRoleCode")))),"M11_CRITICAL_ESCALATED","CRITICAL","m11:critical/"+id(p,"notificationId"));
    // Hand-offs back to the ordering doctor. The words, reasons and results are read on the order itself, where the care scope applies.
    case "lab.notice.order_returned"->message(e,"Laboratory request returned to you",id(p,"recipientId"),"M11_ORDER_RETURNED","HIGH",order+"/returned");
    case "lab.notice.specimen_rejected"->message(e,"Laboratory sample rejected, a new sample is needed",id(p,"recipientId"),"M11_SPECIMEN_REJECTED","NORMAL",order+"/specimen/"+id(p,"specimenId"));
+   case "lab.notice.result_withdrawn"->message(e,"A laboratory result was withdrawn or corrected: read the order again",id(p,"recipientId"),"M11_RESULT_WITHDRAWN","HIGH",order+"/result/"+id(p,"resultId"));
    case "lab.notice.outside_result"->message(e,"Outside laboratory result attached",id(p,"recipientId"),"M11_OUTSIDE_RESULT","NORMAL",order+"/sendout/"+id(p,"sendoutId"));
    // The machine's code tells maintenance which analyser; no patient or order is involved. A machine out of use is the urgent case.
    case "lab.notice.analyser_fault"->{
@@ -67,6 +69,13 @@ public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink
    case "lab.critical.attempted","lab.critical.acknowledged"->Optional.empty();
    default->throw new IllegalStateException("unmapped laboratory event");
   };
+ }
+ /** The doctors on duty are a role that M37 resolves from its own setting (m37.doctorOnDutyRole), through the same address the triage and imaging alerts use. */
+ static final String ON_DUTY_PATH="/api/v1/operations/connectors/M37/compose";
+ private static Optional<Map<String,Object>> onDuty(Event e){
+  return Optional.of(Map.of("commandId",e.eventId().toString(),"recipientRef","alert:doctor-on-duty",
+   "title","Critical laboratory result not acknowledged in time / Résultat critique du laboratoire sans accusé de réception à temps",
+   "body","Open the critical results list to read it and acknowledge it. / Ouvrez la liste des résultats critiques pour le lire et accuser réception.","severity","CRITICAL","locale","en"));
  }
  private static String id(Map<String,Object> p,String key){return UUID.fromString(String.valueOf(p.get(key))).toString();}
  private static Optional<Map<String,Object>> message(Event e,String title,String recipient,String template,String severity,String reference){
@@ -89,13 +98,14 @@ public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink
  private void send(Event e) throws Exception {
   var body=request(e);
   if(body.isEmpty())return;
+  boolean composed=!body.get().containsKey("fields");
   ServiceReader.Reply reply;
-  try{reply=writer.post(new TrustedAccessContext(e.tenantId(),e.facilityId(),SENDER,Set.of(),Set.of()),"/api/v1/operations/M37/items",body.get());}
+  try{reply=writer.post(new TrustedAccessContext(e.tenantId(),e.facilityId(),SENDER,Set.of(),Set.of()),composed?ON_DUTY_PATH:"/api/v1/operations/M37/items",body.get());}
   catch(SafetyRefused r){throw new ClinicalOutboxDispatcher.Unavailable("M37_UNAVAILABLE");}
   var answer=ContentJson.object(reply.body());
   // M37 answers this only for the same command whose message has since moved on.
   if(reply.status()==409&&"idempotency_result_superseded".equals(answer.get("error")))return;
-  if(reply.status()!=201||!"M37".equals(answer.get("module"))||!"MESSAGE".equals(answer.get("recordType"))||!e.facilityId().toString().equals(answer.get("facility"))||!body.get().get("fields").equals(answer.get("fields")))
+  if(reply.status()!=201||!"M37".equals(answer.get("module"))||!"MESSAGE".equals(answer.get("recordType"))||!e.facilityId().toString().equals(answer.get("facility"))||(!composed&&!body.get().get("fields").equals(answer.get("fields"))))
    throw new IllegalStateException("M37 refused the message");
  }
 }

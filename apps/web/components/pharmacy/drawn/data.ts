@@ -64,17 +64,28 @@ export function useMedicineNames(lang:Lang):MedicineNames{
 }
 
 /** Where a prescription stands, in the drawing's status words (r.st), from the pharmacy service's dispense state. */
-export type Stage="To verify"|"To prepare"|"Awaiting second check"|"Ready to hand over"|"Handed over"|"Exception";
+export type Stage="To verify"|"To prepare"|"Awaiting second check"|"Ready to hand over"|"Handed over"|"Not supplied"|"Exception";
 export function stageOf(r:Row):Stage{
  const st=s(r.latestDispenseStatus);
  if(Boolean(r.stopRequested)||st==="CONSUME_PENDING"||st==="DENIED")return "Exception";
  if(st==="RESERVED")return "To prepare";
  if(st==="PREPARED"||st==="RELEASE_REQUESTED")return "Awaiting second check";
  if(st==="AUTHORIZED")return "Ready to hand over";
- if(st==="HANDED_OVER"||st==="RECONCILED")return "Handed over";
+ // The service says whether something is still to give: a part supply waits for its rest, and "not supplied" is finished.
+ if(r.waiting===false)return s(r.notSuppliedReason)?"Not supplied":"Handed over";
+ if((st==="HANDED_OVER"||st==="RECONCILED")&&r.waiting!==true)return "Handed over";
  return "To verify";
 }
-export const STAGE_FR:Record<string,string>={"To verify":"À vérifier","To prepare":"À préparer","Awaiting second check":"En attente de second contrôle","Ready to hand over":"Prêt à remettre","Handed over":"Remis","Stop requested":"Arrêt demandé","Outcome unknown":"Résultat inconnu","Denied":"Refusé","Exception":"Exception","Urgent":"Urgent","Normal":"Normal","Counselling":"Conseil","Waiting for stores":"En attente du magasin","Received":"Reçu",
+/** Finished at the counter: given whole, or recorded as not supplied. */
+export const isFinished=(r:Row)=>["Handed over","Not supplied"].includes(stageOf(r));
+/** Given in part so far: the row says how much, and the rest is still owed. */
+export const isPart=(r:Row)=>r.waiting===true&&Number(s(r.suppliedQuantity)||"0")>0;
+/** How many prescriptions wait that the list does not carry (it holds at most 200); 0 when it is whole. */
+export function notListed(rows:Row[]|null|undefined):number{
+ const waiting=(rows??[]).filter(r=>r.waiting===true&&s(r.status)==="ACTIVE"),total=Number(s(waiting[0]?.waitingTotal)||"0");
+ return Math.max(0,total-waiting.length);
+}
+export const STAGE_FR:Record<string,string>={"To verify":"À vérifier","To prepare":"À préparer","Awaiting second check":"En attente de second contrôle","Ready to hand over":"Prêt à remettre","Handed over":"Remis","Not supplied":"Non remis","Part given":"Remis en partie","Given in error":"Remis par erreur","Stop requested":"Arrêt demandé","Outcome unknown":"Résultat inconnu","Denied":"Refusé","Exception":"Exception","Urgent":"Urgent","Normal":"Normal","Counselling":"Conseil","Waiting for stores":"En attente du magasin","Received":"Reçu",
  "Reconciled":"Rapproché","Open":"Ouverte","Proposed":"Proposé","Resolved":"Résolue","Approved":"Approuvé","Rejected":"Rejeté","Low":"Bas","Expiring":"Bientôt périmé","Expired":"Périmé","Quarantined":"En quarantaine","Recalled":"Rappelé","OK":"OK","Out of stock":"Rupture","In use":"En vigueur","Waiting for review":"En attente de revue","Held":"Retenu","Active":"Actif","Waiting":"En attente","Done":"Terminé","On hold":"En attente","Use first":"À utiliser en premier"};
 export const word=(lang:Lang,en:string)=>lang==="fr"?STAGE_FR[en]??en:en;
 /** The status shown in a queue row (the drawing: Stop requested when the doctor asked to stop). */
@@ -85,7 +96,8 @@ export function statusOf(r:Row):string{
  const st=s(r.latestDispenseStatus);
  if(st==="CONSUME_PENDING")return "Outcome unknown";
  if(st==="DENIED")return "Denied";
- return stageOf(r);
+ const stage=stageOf(r);
+ return stage==="To verify"&&isPart(r)?"Part given":stage;
 }
 /** The drawing's row action word (ACTWORD). */
 export function actWord(r:Row):[string,string]{
@@ -95,6 +107,7 @@ export function actWord(r:Row):[string,string]{
  if(st==="Awaiting second check")return ["Check","Vérifier"];
  if(st==="Ready to hand over")return ["Hand over","Transmettre"];
  if(st==="Handed over")return ["Label","Étiquette"];
+ if(st==="Not supplied")return ["Dispense","Dispenser"];
  if(st==="Exception")return ["Review","Examiner"];
  return ["Dispense","Dispenser"];
 }

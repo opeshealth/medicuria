@@ -12,6 +12,7 @@ import {StateMessage} from "../dashboards/kit";
 import {Bars,Card,Empty,Kpis,Line,Table,cx,drawnCss as css,type Icon,type Lang} from "../drawn-work/DrawnWork";
 import {StockRing,stockClassName,stockMoney} from "./StockOfficeShared";
 import {HOME_WAIT,ask,askOnce,listRows,requestsOnce,unreadWords,type Unread} from "./stock-lists";
+import {barMoney,barsOf,issuedToDepartments,sumLines,type ReportRow} from "./stock-report";
 import {rememberStockRecord} from "./stock-office-text";
 import {facilityToday} from "../../lib/facility-profile";
 
@@ -77,16 +78,19 @@ export function HomeQueue({q,lang,caption}:{q:Q;lang:Lang;caption:string}){
 export function QueueHead({caption,n,lang}:{caption:string;n:number;lang:Lang}){
  return <div className={css.cardHead}><h2>{caption}</h2><small>{lang==="fr"?`${n} en attente, urgentes d’abord`:`${n} waiting, urgent first`}</small></div>;
 }
-/** Units issued per department from the ward-consumption read (GET office/ward-consumption, m22:read), largest first, top 10 (S347).
- * Shared by every office home that draws "Issued to departments". null = could not be read. */
-export function issuedByDepartment(ward:Row[]|null):[string,number][]|null{
- return ward?Object.entries(ward.filter(r=>s(r.kind)==="ISSUE").reduce<Record<string,number>>((m,r)=>{const u=s(r.unitCode)||"—";m[u]=(m[u]??0)+Number(r.issued??0);return m;},{})).sort((x,y)=>y[1]-x[1]).slice(0,10) as [string,number][]:null;
+/** The drawn "Issued to departments" card of every office home: what each department received since the first day of last month, by value
+ * (GET office/reports/usage, m22:read); by units while no item issued has a recorded cost. */
+export function IssuedToDepartments({answer,label,lang}:{answer:Row;label:string;lang:Lang}){
+ const fr=lang==="fr",{valued,rows}=issuedToDepartments(answer);
+ if(!rows.length)return <Line>{fr?"Rien n’a encore été servi aux services.":"Nothing has been issued to departments yet."}</Line>;
+ return valued?<Bars label={label} data={barsOf(rows,"valueMinor")} show={barMoney(rows,(n,c)=>stockMoney(n,c,lang))}/>
+  :<><Line>{fr?"En unités : aucun coût n’est encore enregistré.":"In units: no cost is recorded yet."}</Line><Bars label={label} data={rows.map(r=>[String(r.label??"—"),Number(r.units??0)] as [string,number])}/></>;
 }
 
 /** Drawn KPI tiles and chart cards of the stores manager, auditor/approver and department requester homes (drawing 7, PAGES["My work"] tiles).
  * Figures come from the same reads as the queues; a figure no service gives (stock value, losses) is "—" with a Not connected line. */
 export function RoleHomeFigures({role,lang}:{role:"manager"|"auditor"|"requester";lang:Lang}){
- const fr=lang==="fr";const [f,setF]=useState<Record<string,number|null>>({});const [mine,setMine]=useState<Row[]|null>(null);const [par,setPar]=useState<Row[]|null>(null);const [kpi,setKpi]=useState<Record<string,unknown>|null>(null);const [ward,setWard]=useState<Row[]|null>(null);
+ const fr=lang==="fr";const [f,setF]=useState<Record<string,number|null>>({});const [mine,setMine]=useState<Row[]|null>(null);const [par,setPar]=useState<Row[]|null>(null);const [kpi,setKpi]=useState<Record<string,unknown>|null>(null);const [ward,setWard]=useState<Row|null>(null);const [lost,setLost]=useState<Row|null>(null);
  // why: null while a figure is on its way, then the reason it is missing. Every address is shared with the queues above (asked once).
  const [why,setWhy]=useState<Record<string,Unread|undefined>>({});
  useEffect(()=>{let live=true;
@@ -100,41 +104,40 @@ export function RoleHomeFigures({role,lang}:{role:"manager"|"auditor"|"requester
   }
   const deciding=[listRows("M22/stores/adjustments?state=PENDING&limit=100"),listRows(OFFICE+"disposals?limit=100"),...(role==="auditor"?[listRows(BUY+"orders?limit=100"),listRows(BUY+"requisitions?limit=100")]:[])];
   put("waiting",Promise.all(deciding),([adj,dsp,...buying])=>n({waiting:adj.length+dsp.filter(r=>s(r.status)==="REQUESTED").length+buying.flat().filter(r=>s(r.status)==="SUBMITTED").length}));
-  // Stock value at weighted-average cost and issues per department (GET office/kpis, office/ward-consumption, m22:read).
+  // Stock value at weighted-average cost and issues per department (GET office/kpis, office/reports/usage, m22:read).
   put("kpi",askOnce<Record<string,unknown>>(OFFICE+"kpis"),k=>{setKpi(k);n({value:k.stockValueMinor!=null?Number(k.stockValueMinor):null});});
-  put("ward",listRows(OFFICE+"ward-consumption?limit=100"),setWard);
+  put("ward",askOnce<Row>(OFFICE+"reports/usage"),setWard);
   if(role==="manager"){
    put("open",requests,q=>n({open:q.filter(r=>["SUBMITTED","APPROVED","PICKED","ISSUED"].includes(s(r.status))).length}));
    put("low",listRows("M22/stores/reports/reorder?limit=100"),r=>n({low:r.filter(x=>x.belowReorderPoint===true).length}));
    put("expiring",listRows("M22/stores/reports/expiry?limit=100"),e=>n({expiring:e.length}));
   }else{
-   // Losses this month: units written down in the stores ledger this calendar month: decreasing adjustments and disposed returns.
-   const month=facilityToday().slice(0,7);
-   put("losses",listRows(OFFICE+"ledger?limit=100"),l=>n({losses:l.filter(r=>s(r.occurredAt).slice(0,7)===month&&((s(r.movement)==="ADJUST"&&Number(r.signed??0)<0)||s(r.movement)==="RETURN_DISPOSED")).reduce((m,r)=>m+Math.abs(Number(r.signed??r.quantity??0)),0)}));
+   // Losses this month: stock written down (adjustments, disposals, destroyed returns) at recorded cost, worked out by the service.
+   put("losses",askOnce<Row>(OFFICE+"losses"),setLost);
    put("budget",listRows(BUY+"budgets?limit=100"),b=>n({budget:b.reduce((m,r)=>m+Number(r.remainingMinor??0),0)}));
   }
   return ()=>{live=false;};},[role]);
  const wait=(key:string)=><div style={HOME_WAIT}><Line>{unreadWords(why[key]??null,fr)}</Line></div>;
  const v=(k:string)=>f[k]==null?"—":new Intl.NumberFormat(fr?"fr-FR":"en-GB").format(f[k] as number);
  const T=(key:string,label:[string,string],sub:[string,string],icon:Icon,href?:string)=>({key,icon,label:label[fr?1:0],value:v(key),sub:sub[fr?1:0]||undefined,href});
+ const lostText=lost?sumLines(Array.isArray(lost.values)?lost.values as ReportRow[]:[],(n,c)=>stockMoney(n,c,lang)):"";
  const items=role==="requester"?[T("open",["Open requests","Demandes ouvertes"],["",""],ClipboardList,"/workforce/stores/my-requests"),T("confirm",["To confirm","À confirmer"],["deliveries","livraisons"],PackageCheck,"/workforce/stores/deliveries-to-confirm"),
    T("below",["Below par","Sous le niveau"],["cupboard items","articles de l’armoire"],Layers,"/workforce/stores/ward-par-levels"),T("back",["Back-orders","Reliquats"],["still owed to you","encore dus"],Repeat,"/workforce/stores/my-requests")]
   :role==="manager"?[T("waiting",["Waiting for you","En attente de vous"],["approvals and inspections","approbations et inspections"],CheckCheck,"/workforce/stores/approval-queue"),T("open",["Open requests","Demandes ouvertes"],["all departments","tous les services"],ClipboardList,"/workforce/stores/approval-queue"),
    T("low",["Low stock","Stock bas"],["items","articles"],ShoppingCart,"/workforce/procurement/reorder"),T("expiring",["Expiring or expired","Périmés ou bientôt"],["batches","lots"],CalendarClock,"/workforce/stores/batches-and-expiry"),T("value",["Stock value","Valeur du stock"],["at batch cost","au coût du lot"],Coins,"/workforce/stores/reports")]
   :[T("waiting",["Waiting for you","En attente de vous"],["decisions","décisions"],CheckCheck,"/workforce/stores/approval-queue"),T("value",["Stock value","Valeur du stock"],["at batch cost","au coût du lot"],Coins,"/workforce/stores/reports"),
-   T("losses",["Losses this month","Pertes du mois"],["units: counts, damage, disposal","unités : inventaires, dommages, destruction"],TrendingDown,"/workforce/stores/stock-ledger"),T("budget",["Budget left","Budget restant"],["all categories","toutes catégories"],PiggyBank,"/workforce/procurement/budgets")];
+   {...T("losses",["Losses this month","Pertes du mois"],lostText||!lost||!Number(lost.units??0)?["counts, damage, disposal","inventaires, dommages, destruction"]:["units, no cost recorded","unités, sans coût enregistré"],TrendingDown,"/workforce/stores/stock-ledger"),value:lost?lostText||String(lost.units??0):"—"},T("budget",["Budget left","Budget restant"],["all categories","toutes catégories"],PiggyBank,"/workforce/procurement/budgets")];
  const byCat=kpi&&Array.isArray(kpi.stockValueByCategory)?kpi.stockValueByCategory as Row[]:null;
- const issued=issuedByDepartment(ward);
  const statuses=["DRAFT","SUBMITTED","APPROVED","PICKED","ISSUED","PART_ISSUED","RECEIVED"];
  return <><Kpis label={fr?"Chiffres":"Figures"} items={items}/>
   <div className={css.grid}>{role==="requester"?<>
    <Card id="req-by-status" title={fr?"Vos demandes par état":"Your requests by status"}>{mine?<StockRing label={fr?"Vos demandes par état":"Your requests by status"} data={statuses.map(x=>[x.replace("_"," ").toLowerCase(),mine.filter(r=>s(r.status)===x).length] as [string,number])}/>:wait("mine")}</Card>
    <Card id="req-par" title={fr?"Armoire par rapport au niveau":"Cupboard against par"}>{par&&par.length?<Bars label={fr?"Armoire par rapport au niveau":"Cupboard against par"} data={par.slice(0,10).map(r=>[s(r.title)||s(r.sku),Math.round(Number(r.cupboardQuantity??0)/Math.max(1,Number(r.parQuantity??1))*100)] as [string,number])}/>:par?<Line>{fr?"Aucun niveau d’armoire.":"No cupboard par levels."}</Line>:wait("par")}</Card></>
    :<><Card id="mgr-value" title={fr?"Valeur du stock par catégorie":"Stock value by category"}>{byCat&&byCat.length?<StockRing label={fr?"Valeur du stock par catégorie":"Stock value by category"} data={byCat.slice(0,8).map(r=>[stockClassName(s(r.category),lang),Math.round(Number(r.valueMinor??0))] as [string,number])} show={x=>stockMoney(x,kpi?.stockValueCurrency?String(kpi.stockValueCurrency):null,lang)}/>:byCat?<Line>{fr?"Aucun article en stock n’a de coût enregistré.":"No item in stock has a recorded cost."}</Line>:wait("kpi")}</Card>
-    <Card id="mgr-issued" title={fr?"Servi aux services, unités":"Issued to departments, units"}>{issued&&issued.length?<Bars label={fr?"Servi aux services, unités":"Issued to departments, units"} data={issued}/>:issued?<Line>{fr?"Rien n’a encore été servi aux services.":"Nothing has been issued to departments yet."}</Line>:wait("ward")}</Card></>}
+    <Card id="mgr-issued" title={fr?"Servi aux services":"Issued to departments"}>{ward?<IssuedToDepartments label={fr?"Servi aux services":"Issued to departments"} answer={ward} lang={lang}/>:wait("ward")}</Card></>}
   </div>
   {(role!=="requester")&&kpi&&<Line>{(fr?"Valeur du stock : quantité en stock × coût moyen pondéré":"Stock value: quantity on hand × weighted-average cost")+(kpi.stockValueCurrency?" ("+String(kpi.stockValueCurrency)+")":"")+(Number(kpi.stockValueUncostedItems??0)>0?(fr?" ; articles en stock sans coût, non comptés : ":"; items in stock with no cost, not counted: ")+String(kpi.stockValueUncostedItems):"")+"."}</Line>}
-  {role==="auditor"&&<Line>{fr?"Pertes du mois : unités sorties par ajustement négatif ou retour détruit, d’après le registre du magasin (200 derniers mouvements).":"Losses this month: units written down by negative adjustments or disposed returns, from the stores ledger (last 200 movements)."}</Line>}</>;
+  {role==="auditor"&&<Line>{fr?"Pertes du mois : stock sorti par ajustement négatif, destruction ou retour détruit, au coût enregistré.":"Losses this month: stock written down by negative adjustments, disposal or destroyed returns, at recorded cost."}</Line>}</>;
 }
 
 /** The drawn icon of each home queue tab (queues() in 7-stock-office.html, Tabler icons drawn with their Lucide counterparts). */

@@ -98,7 +98,11 @@ class SessionLengthPgTest {
       assertEquals("401", post(port, "session-end", REDEEM, form).split(" ")[0]);
       assertEquals("400", post(port, "session-check", REDEEM, form).split(" ")[0]);
       assertEquals("200 {\"allowed\":true,\"known\":true,\"maxHours\":12}", post(port, "session-check", REDEEM, check));
+      assertEquals("401", post(port, "session-state", REDEEM, check).split(" ")[0]);
+      assertEquals("400", post(port, "session-state", UNLOCK, form).split(" ")[0]);
+      assertEquals("200 {\"allowed\":true}", post(port, "session-state", UNLOCK, check));
       assertEquals("200 {\"ended\":true}", post(port, "session-end", UNLOCK, form));
+      assertEquals("200 {\"allowed\":false}", post(port, "session-state", UNLOCK, check));
       assertEquals("200 {\"allowed\":false,\"known\":true,\"maxHours\":12}", post(port, "session-check", REDEEM, check));
     } finally { server.stop(); }
   }

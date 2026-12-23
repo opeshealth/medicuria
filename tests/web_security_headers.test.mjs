@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {join,resolve} from "node:path";
 import {stripTypeScriptTypes} from "node:module";
-import {demoLoginEnabled,SYNTHETIC_ISSUER} from "../apps/web/lib/demo-login.mjs";
+import {SYNTHETIC_ISSUER} from "../apps/web/lib/demo-login.mjs";
+import {closeFormAction} from "../deploy/synthetic/e2e/edge-routes.mjs";
 
 const source=readFileSync("apps/web/next.config.ts","utf8");
 const body=stripTypeScriptTypes(source).replace(/^import .*$/gm,"").replace("export default nextConfig","return {nextConfig,buildSecurityHeaders}");
@@ -28,7 +29,7 @@ test("the builder is pure: same environment, same headers, and it reads only its
 test("the baseline headers are kept",()=>{
  assert.equal(header(PRODUCTION,"X-Content-Type-Options"),"nosniff");
  assert.equal(header(PRODUCTION,"Referrer-Policy"),"strict-origin-when-cross-origin");
- assert.equal(header(PRODUCTION,"Strict-Transport-Security"),"max-age=15552000");
+ assert.equal(header(PRODUCTION,"Strict-Transport-Security"),"max-age=31536000");
  assert.equal(header(PRODUCTION,"Permissions-Policy"),"camera=(self), microphone=(self), geolocation=()");
  assert.equal(header(PRODUCTION,"X-Frame-Options"),"SAMEORIGIN");
 });
@@ -71,33 +72,16 @@ test("an issuer that is not a plain https address is never added to the policy",
 test("with no issuer known when the app is built, forms are held to https and never left open",()=>{
  assert.deepEqual(policy(PRODUCTION)["form-action"],["'self'","https:"]);
 });
-test("framing is released only where the demo sign-in gate itself is open",()=>{
- const values={
-  MEDICURIA_DEMO_LOGIN:[undefined,"true","1"],
-  MEDICURIA_OPS_OIDC_ISSUER:[undefined,SYNTHETIC_ISSUER,SYNTHETIC_ISSUER+"/","https://id.hospital.example","https://web.hospital.test:13443/oidc"],
-  MEDICURIA_OIDC_ISSUER:[undefined,"https://sso.hospital.example"],
-  MEDICURIA_SYNTHETIC_ISSUER:[undefined,"https://web.hospital.test:13443/oidc","https://elsewhere.example/oidc"],
-  MEDICURIA_OPS_WEB_ORIGIN:[undefined,"https://web.hospital.test:13443"]
- };
- let open=0,total=0;
- const walk=(keys,env)=>{
-  if(keys.length===0){
-   total++;
-   const demo=demoLoginEnabled(env),p=policy(env);
-   if(demo)open++;
-   assert.equal(header(env,"X-Frame-Options"),demo?undefined:"SAMEORIGIN",JSON.stringify(env));
-   assert.deepEqual(p["frame-ancestors"],demo?undefined:["'self'"],JSON.stringify(env));
-   return;
-  }
-  const [key,...rest]=keys;
-  for(const value of values[key])walk(rest,value===undefined?env:{...env,[key]:value});
- };
- walk(Object.keys(values),{NODE_ENV:"production"});
- assert.ok(open>0&&open<total,`${open} of ${total}`);
+test("another site can never put a page in a frame, with or without the demo sign-in",()=>{
+ for(const env of [PRODUCTION,DEMO,{NODE_ENV:"development"},{NODE_ENV:"production",MEDICURIA_DEMO_LOGIN:"true",MEDICURIA_OPS_OIDC_ISSUER:"https://id.hospital.example"}]){
+  assert.equal(header(env,"X-Frame-Options"),"SAMEORIGIN",JSON.stringify(env));
+  assert.deepEqual(policy(env)["frame-ancestors"],["'self'"],JSON.stringify(env));
+ }
 });
-test("the old mismatch is gone: a real operations issuer with demo sign-in switched on keeps the framing protection",()=>{
- const env={NODE_ENV:"production",MEDICURIA_DEMO_LOGIN:"true",MEDICURIA_OPS_OIDC_ISSUER:"https://id.hospital.example"};
- assert.equal(demoLoginEnabled(env),false);
- assert.equal(header(env,"X-Frame-Options"),"SAMEORIGIN");
- assert.deepEqual(policy(env)["frame-ancestors"],["'self'"]);
+test("the edge replaces the build-time form target with the one sign-in address",()=>{
+ const built=header(PRODUCTION,"Content-Security-Policy");
+ assert.ok(closeFormAction(built,"https://id.hospital.example:13444/oidc").includes("form-action 'self' https://id.hospital.example:13444;"));
+ assert.equal(closeFormAction(built,"not an address"),built);
+ const named=header({...PRODUCTION,MEDICURIA_OPS_OIDC_ISSUER:"https://sso.hospital.example"},"Content-Security-Policy");
+ assert.equal(closeFormAction(named,"https://id.hospital.example"),named,"a policy that already names its issuer is kept");
 });

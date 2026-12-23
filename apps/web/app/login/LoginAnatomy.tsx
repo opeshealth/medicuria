@@ -6,6 +6,8 @@ import {Clock} from "lucide-react";
 
 type Figure={base:HTMLCanvasElement;floor:number;heart:[number,number]};
 const FIGURES:[string,string,string][]=[["adult","Man","Homme"],["woman","Woman","Femme"],["boy","Child (boy)","Enfant (garçon)"],["girl","Child (girl)","Enfant (fille)"]];
+/** How long the figure and the numbers move after the page opens. */
+const MOVES_MS=5000;
 const cache:Record<string,Promise<Figure>>={};
 
 function make(cw:number,ch:number):[HTMLCanvasElement,CanvasRenderingContext2D]{const c=document.createElement("canvas");c.width=cw;c.height=ch;const g=c.getContext("2d",{willReadFrequently:true})!;g.imageSmoothingQuality="high";return[c,g]}
@@ -39,11 +41,12 @@ function makeFigure(k:string,W:number,H:number):Promise<Figure>{
 export function LoginAnatomy({locale,labels}:{locale:"en"|"fr";labels:{hr:string;bp:string;temp:string;breath:string;only:string}}){
  const ref=useRef<HTMLCanvasElement>(null);
  const [who,setWho]=useState(0),[hr,setHr]=useState(72),[ox,setOx]=useState(98);
- useEffect(()=>{const t=setInterval(()=>{setHr(70+Math.round(Math.random()*5));setOx(97+Math.round(Math.random()))},1500);return()=>clearInterval(t)},[]);
+ // Decoration only: it stands still for a person who asked for less motion, and for everyone it stops after five seconds (WCAG 2.2.2).
+ useEffect(()=>{if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;const t=setInterval(()=>{setHr(70+Math.round(Math.random()*5));setOx(97+Math.round(Math.random()))},1500),stop=setTimeout(()=>clearInterval(t),MOVES_MS);return()=>{clearInterval(t);clearTimeout(stop)}},[]);
  useEffect(()=>{
-  const c=ref.current;if(!c)return;const x=c.getContext("2d")!,still=matchMedia("(prefers-reduced-motion:reduce)").matches;
-  let fig:Figure|null=null,shown="",W=0,H=0,i=0,at=performance.now(),raf=0,live=true;
-  const frame=(t:number)=>{if(!live)return;
+  const c=ref.current;if(!c)return;const x=c.getContext("2d")!,calm=matchMedia("(prefers-reduced-motion:reduce)").matches,begun=performance.now();
+  let fig:Figure|null=null,shown="",W=0,H=0,i=Math.floor(Math.random()*FIGURES.length),at=performance.now(),raf=0,live=true;setWho(i);
+  const frame=(t:number)=>{if(!live)return;const still=calm||t-begun>MOVES_MS;
    if(!still&&t-at>8000){at=t;i=(i+1)%FIGURES.length;setWho(i)}
    const dpr=devicePixelRatio||1,cw=Math.round(c.clientWidth*dpr),ch=Math.round(c.clientHeight*dpr);
    if(cw>20&&ch>20&&(cw!==W||ch!==H)){W=cw;H=ch;c.width=W;c.height=H;shown="";fig=null}

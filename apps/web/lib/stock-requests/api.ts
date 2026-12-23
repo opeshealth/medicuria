@@ -27,7 +27,8 @@ export type StockRequestSummary={requestNo:string;unitCode:string;status:Request
  /** Stock classes of the lines (Category filter); older servers omit it. */ stockClasses?:string[];
  /** Item name on the first line; older servers omit it. */ firstTitle?:string|null;/** Number of the issue note. */ issueRef?:string|null;
  /** Received, but less than was approved. */ partReceived?:boolean;
- /** The back-order request that supplies the rest, and the request this one completes. */ followedBy?:string|null;backOrderOf?:string|null};
+ /** The back-order request that supplies the rest, and the request this one completes. */ followedBy?:string|null;backOrderOf?:string|null;
+ /** Value of what the stores issued; null when a cost is missing, or for a department. */ issuedValueMinor?:number|null;currency?:string|null};
 export type StockRequestLine={lineNo:number;stockItemId:string;sku:string;title:string;unit:string|null;quantityRequested:number;
  quantityApproved:number|null;quantityPicked:number;quantityIssued:number;quantityReceived:number;approvalNote:string|null;
  /** Stock office callers only; null for department callers. */

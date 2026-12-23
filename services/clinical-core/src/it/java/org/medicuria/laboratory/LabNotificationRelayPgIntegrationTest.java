@@ -115,7 +115,7 @@ final class LabNotificationRelayPgIntegrationTest {
   String alert = scalar("SELECT notification_id::text FROM lab_critical_notifications WHERE result_id=?", result);
   round();
   assertEquals(1, fields().size());
-  assertEquals(Map.of("title", "Critical laboratory result awaiting acknowledgement", "recipientRef", doctor.toString(), "templateRef", "M11_CRITICAL_RESULT", "channel", "internal", "severity", "CRITICAL", "escalationRef", "m11:critical/" + alert), fields().getFirst());
+  assertEquals(Map.of("title", "Critical laboratory result, not yet validated", "recipientRef", doctor.toString(), "templateRef", "M11_CRITICAL_RESULT", "channel", "internal", "severity", "CRITICAL", "escalationRef", "m11:critical/" + alert), fields().getFirst());
   var s = fx.ctx(tech); new LabCriticalService(fx.kernel(s)).sweep(s, UUID.randomUUID(), Instant.now().plusSeconds(120));
   round();
   assertEquals("M11_CRITICAL_ESCALATED", fields().getLast().get("templateRef")); assertTrue(String.valueOf(fields().getLast().get("recipientRef")).startsWith("role:"));

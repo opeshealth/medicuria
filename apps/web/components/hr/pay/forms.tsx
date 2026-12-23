@@ -53,7 +53,7 @@ export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions,first,init
    n("otNight",`${l("Night","Nuit")} %`),n("otSun",`${l("Sunday or holiday","Dimanche ou férié")} %`),
    ...["IRPP","RAV","TDL"].map(b=>({name:b.toLowerCase(),label:`${b} · ${l("one band per line: limit ; value (last line has no limit)","une tranche par ligne : plafond ; valeur")}`,type:"area" as const,required:true}))]},
   accountNew:{title:l("Payment account change","Changement de compte"),submit:send,fields:[who,sel("method",l("Method","Mode"),[["BANK","BANK"],["MOMO","MOMO"],["CASH","CASH"]]),
-   txt("account",l("Account or number (sample)","Compte ou numéro (exemple)"))],reason:t("nc.accountNew")},
+   txt("account",l("Account or number","Compte ou numéro"))],reason:t("nc.accountNew")},
   partAdd:{title:l("Add","Ajouter"),submit:save,fields:[txt("staff",l("Staff member","Employé")),n("salary",cur(l("Monthly salary","Salaire mensuel"))),n("days",l("Working days in the month","Jours ouvrables du mois")),
    n("worked",l("Days worked","Jours travaillés")),sel("why",l("Why","Motif"),[["starter",l("New starter","Nouvel employé")],["leaver",l("Leaver","Départ")]])],reason:t("nc.partMonth")},
   partCorrect:{title:l("Correct details","Corriger"),submit:save,fields:[txt("staff",l("Staff member","Employé")),n("salary",cur(l("Monthly salary","Salaire mensuel"))),n("days",l("Working days in the month","Jours ouvrables du mois")),

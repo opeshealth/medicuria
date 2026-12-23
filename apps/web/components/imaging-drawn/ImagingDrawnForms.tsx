@@ -481,21 +481,22 @@ export function StockMovementForm({itemId,lang,t,onDone}:{itemId:string;lang:Lan
 /** Imaging workflow settings in force (V509), changed with a reason. */
 export type ImagingSettingsLike={ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;reasonCode?:string|null}&Partial<WorkflowRuleValues>;
 /** The four drawn workflow rules (V870), stored on the same settings version. */
-export type WorkflowRuleValues={riskyScreeningSecondPerson:boolean;onlyOrderingDoctorAcknowledges:boolean;paymentBeforeScan:boolean;sonographerPreliminaryReports:boolean;scanAfterArrival:boolean};
-export const WORKFLOW_RULE_KEYS=["riskyScreeningSecondPerson","onlyOrderingDoctorAcknowledges","paymentBeforeScan","sonographerPreliminaryReports","scanAfterArrival"] as const;
+export type WorkflowRuleValues={riskyScreeningSecondPerson:boolean;onlyOrderingDoctorAcknowledges:boolean;paymentBeforeScan:boolean;sonographerPreliminaryReports:boolean;scanAfterArrival:boolean;arrivalQuestionsRequired:boolean};
+export const WORKFLOW_RULE_KEYS=["riskyScreeningSecondPerson","onlyOrderingDoctorAcknowledges","paymentBeforeScan","sonographerPreliminaryReports","scanAfterArrival","arrivalQuestionsRequired"] as const;
 const WORKFLOW_RULE_WORDS:Record<keyof WorkflowRuleValues,[string,string]>={
  riskyScreeningSecondPerson:["A risky screening is reviewed by someone other than the requester","Un dépistage à risque est revu par une autre personne que le demandeur"],
  onlyOrderingDoctorAcknowledges:["Only the ordering doctor may acknowledge","Seul le médecin demandeur peut accuser réception"],
  paymentBeforeScan:["Payment before the scan (never for emergencies)","Paiement avant l’examen (jamais pour les urgences)"],
  sonographerPreliminaryReports:["Sonographer writes preliminary echography reports","Le sonographe rédige les comptes rendus échographiques préliminaires"],
- scanAfterArrival:["The scanning queue lists a patient only after check-in","La file d’examen n’affiche un patient qu’après son arrivée enregistrée"]};
+ scanAfterArrival:["The scanning queue lists a patient only after check-in","La file d’examen n’affiche un patient qu’après son arrivée enregistrée"],
+ arrivalQuestionsRequired:["No scan before the safety questions are asked at arrival (off: the screen warns)","Pas d’examen avant les questions de sécurité à l’arrivée (sinon l’écran avertit)"]};
 export function SettingsForm({initial,lang,t,onDone}:{initial:ImagingSettingsLike;lang:Lang;t:ImagingText;onDone:()=>void}){
  const post=useImagingPost(),[ack,setAck]=useState(String(initial.ackMinutes)),[role,setRole]=useState(initial.escalateToRoleCode??""),
   [vetting,setVetting]=useState(initial.vettingRequired),[words,setWords]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
  // The service returns the rules from V870 on; an older service without them keeps them out of the save so nothing is reset.
  const shown=WORKFLOW_RULE_KEYS.filter(k=>typeof initial[k]==="boolean"),hasRules=shown.length>=4;
- const [rules,setRules]=useState<WorkflowRuleValues>({riskyScreeningSecondPerson:initial.riskyScreeningSecondPerson??true,onlyOrderingDoctorAcknowledges:initial.onlyOrderingDoctorAcknowledges??false,
-  paymentBeforeScan:initial.paymentBeforeScan??false,sonographerPreliminaryReports:initial.sonographerPreliminaryReports??true,scanAfterArrival:initial.scanAfterArrival??true});
+ const [rules,setRules]=useState<WorkflowRuleValues>({riskyScreeningSecondPerson:initial.riskyScreeningSecondPerson??false,onlyOrderingDoctorAcknowledges:initial.onlyOrderingDoctorAcknowledges??false,
+  paymentBeforeScan:initial.paymentBeforeScan??false,sonographerPreliminaryReports:initial.sonographerPreliminaryReports??true,scanAfterArrival:initial.scanAfterArrival??true,arrivalQuestionsRequired:initial.arrivalQuestionsRequired??false});
  const code=reasonCode(words);
  const submit=async(e:FormEvent)=>{
   e.preventDefault();if(busy)return;

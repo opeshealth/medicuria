@@ -5,6 +5,7 @@ import {queryLanguage, LANGUAGE_HEADER} from "./lib/app-shell/display-language";
 import {OPS_COOKIE,opsConfig} from "./lib/operations-auth";
 import {fetchIssuerJwks} from "./lib/verified-oidc-session.mjs";
 import {verifiedClaims} from "./lib/app-shell/verified-claims.mjs";
+import {sessionRefused} from "./lib/session-renewal.mjs";
 import {LAST_PERSON_COOKIE,RETURN_PAGE_COOKIE,RETURN_PAGE_SECONDS,returnAddress} from "./lib/app-shell/return-page.mjs";
 import {LOCKED_MARKER} from "./components/app-shell/screen-lock.mjs";
 
@@ -28,14 +29,15 @@ function verifiedWith(token:string,issuer:string,audience:string,jwks:unknown){
 async function signedOut(request:NextRequest){
   let config:ReturnType<typeof opsConfig>;
   try{config=opsConfig();}catch{return false;/* no operations identity here: the P03 sign-in and the services decide */}
-  if(!config.clientSecret)return false;
+  // Without the web server's own secret no service can be asked for anybody, so nobody is signed in.
+  if(!config.clientSecret)return true;
   const token=request.cookies.get(OPS_COOKIE.token)?.value;
   if(!token)return true;
   try{
     const first=await issuerJwks(config.issuer,false);
-    if(verifiedWith(token,config.issuer,config.clientId,first.keys))return false;
+    if(verifiedWith(token,config.issuer,config.clientId,first.keys))return await sessionRefused(token);
     if(!first.cached)return true;
-    return !verifiedWith(token,config.issuer,config.clientId,(await issuerJwks(config.issuer,true)).keys);
+    return !verifiedWith(token,config.issuer,config.clientId,(await issuerJwks(config.issuer,true)).keys)||await sessionRefused(token);
   }catch{return true;}
 }
 

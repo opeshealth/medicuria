@@ -48,7 +48,7 @@ export const gov={
    integrity_violation:"This change conflicts with an existing record (for example a second active policy for the same class).",
    invalid_code:"Enter a few words, starting with a letter.",invalid_reference:"Use 3 to 160 characters.",
    invalid_retention_days:"Retention days must be between 0 and 73000.",
-   invalid_disposition:"Choose Erase or Anonymize.",not_found:"Record not found in your facility."
+   invalid_disposition:"Choose Erase or Anonymize.",invalid_breach:"Check the dates and what information is concerned.",not_found:"Record not found in your facility."
   } as Record<string,string>
  },
  fr:{
@@ -97,7 +97,7 @@ export const gov={
    integrity_violation:"Ce changement entre en conflit avec un enregistrement existant (par exemple une seconde politique active pour la même catégorie).",
    invalid_code:"Saisissez quelques mots, en commençant par une lettre.",invalid_reference:"Utilisez 3 à 160 caractères.",
    invalid_retention_days:"Les jours de conservation doivent être entre 0 et 73000.",
-   invalid_disposition:"Choisissez Effacer ou Anonymiser.",not_found:"Enregistrement introuvable dans votre établissement."
+   invalid_disposition:"Choisissez Effacer ou Anonymiser.",invalid_breach:"Vérifiez les dates et les informations concernées.",not_found:"Enregistrement introuvable dans votre établissement."
   } as Record<string,string>
  }
 } as const;

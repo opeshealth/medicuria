@@ -25,14 +25,14 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {ageYears} from "../../../../lib/registry/patient-search";
 import {readIdentity,saveIdentity,type RegistryDetail} from "./ed-identity";
 import {KIND_WORDS,RESULT_WORDS,useResus,useResusCommands,type ResusRecord} from "./ed-resus";
-import {KIND_WORDS as EV_WORDS,MODE_WORDS,OUTCOME_WORDS,STAGE_WORDS,refusalText,reviewOverdue,useCaseEvents,useEdSettings,useRecordEvent,sendEscalationAlert,word as evWord} from "./ed-events";
+import {isDeath,KIND_WORDS as EV_WORDS,MODE_WORDS,OUTCOME_WORDS,STAGE_WORDS,refusalText,reviewOverdue,useCaseEvents,useEdSettings,useRecordEvent,sendEscalationAlert,word as evWord} from "./ed-events";
 import type {FormSpec as EdFormSpec} from "../../dw/dw";
 import {EmergencyDrawer} from "../../doctor/drawn/PatientActions";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {StoredDocuments} from "../../../document-store/StoredDocuments";
 import {DOSE_SCREEN,NEW_ORDER_SCREEN,ORDER_OPEN_SCREEN,isOpenOrder,useEdOrders} from "./ed-orders";
 import {setPatientHandoff} from "../../../encounters/patient-handoff";
-import {readWards,requestWardBed,revisePriority,signDeath} from "./ed-outcome-steps";
+import {readWards,requestWardBed,raiseCaseEscalation,revisePriority,signDeath} from "./ed-outcome-steps";
 
 export function CaseView({caseId}:{caseId:string}){
  const ed=useEd();const {role,t,L,queue,handovers,queueState,params,go,now,nameOf,labelOf}=ed;const tr=useTrEd();const {doc}=useDw();const f=useEdForms();
@@ -99,9 +99,12 @@ export function CaseView({caseId}:{caseId:string}){
   escalate:async(v:Record<string,string>)=>{
    const to=v.to==="charge"?"CHARGE":v.to==="doctor"?"DOCTOR":null;const why=(v.why??"").trim().slice(0,2000);
    const e=await record(row.caseId,row.patientId,"ESCALATION",to,why||null);if(e)return refusalText(e,fr);
+   // The triage case is marked too: the doctor's queue then shows the patient as an emergency, first in line.
+   const marked=await raiseCaseEscalation(row.patientId,row.caseId,why||tr("Emergency escalation","Signalement urgences"));ed.reload();
    const told=to?await sendEscalationAlert(to,tr("Emergency escalation","Signalement urgences")+" · "+label,name+" · "+why,L):"told";
    // The escalation is on the file by now; only a delivered message counts as told, otherwise the person must be called.
-   if(told!=="told")setNotice(told==="unsure"?tr("Escalation recorded. The alert is not confirmed as received: call them now.","Signalement enregistré. Rien ne confirme que l’alerte a été reçue : appelez maintenant."):tr("Escalation recorded, but the alert reached nobody: call them now.","Signalement enregistré, mais l’alerte n’a atteint personne : appelez maintenant."));},
+   if(told!=="told")setNotice(told==="unsure"?tr("Escalation recorded. The alert is not confirmed as received: call them now.","Signalement enregistré. Rien ne confirme que l’alerte a été reçue : appelez maintenant."):tr("Escalation recorded, but the alert reached nobody: call them now.","Signalement enregistré, mais l’alerte n’a atteint personne : appelez maintenant."));
+   else if(marked==="lost")setNotice(tr("The alert was sent, but the place in the doctor’s queue did not change: tell the doctor.","L’alerte est partie, mais la place dans la file du médecin n’a pas changé : prévenez le médecin."));},
   // The second opinion becomes the priority in force: it is revised on the triage case, which every queue reads, and kept on the file with its reason.
   second:async(v:Record<string,string>)=>{
    const why=(v.why??"").trim().slice(0,2000),key=row.caseId+"|"+v.priority+"|"+why;
@@ -259,7 +262,7 @@ export function CaseView({caseId}:{caseId:string}){
     {sent?<Kv rows={[[tr("To","À"),sent.party??"—"],[tr("Note","Note"),sent.note??"—"],[tr("Sent by","Envoyée par"),staff(sent.recordedBy)+" · "+showTime(sent.recordedAt)],
       [tr("Accepted by","Acceptée par"),accepted?(accepted.party??"—")+" · "+showTime(accepted.recordedAt):<Pill key="na" tone="warn">{tr("Not accepted","Non acceptée")}</Pill>]]}/>:<Empty>{tr("Nothing sent.","Rien envoyé.")}</Empty>}
     <Row>{(DOCTOR_STAGES.has(row.stage)||inTriage)&&<OpenLink icon={Activity} href={targetOf(row)} patientId={row.patientId} label={tr("Open the hand-over screen","Ouvrir l’écran de transmission")}/>}</Row></Card>
-   {state?.outcome==="DECEASED"&&<Card title={tr("Mortuary","Morgue")} id="cs-mort" extra={state.outcomeConfirmedAt?<Row>
+   {isDeath(state?.outcome)&&state&&<Card title={tr("Mortuary","Morgue")} id="cs-mort" extra={state.outcomeConfirmedAt?<Row>
      {role==="doctor"&&<Btn icon={FileText} label={tr("Sign death confirmation","Signer le constat de décès")} onClick={()=>f.open("signDeath",{run:{signDeath:runs.signDeath}})}/>}
      {mayHand&&!mortuary&&<Btn icon={Send} primary label={tr("Send to mortuary","Envoyer à la morgue")} onClick={()=>f.open("mortuarySend",{run:{mortuarySend:runs.mortuarySend}})}/>}</Row>:undefined}>
     {mortuary?<Kv rows={[[tr("Sent","Envoyé"),showTime(mortuary.recordedAt)+" · "+staff(mortuary.recordedBy)],[tr("Received by","Reçu par"),mortuary.party??"—"],[tr("Seal number","Numéro de scellé"),mortuary.sealNumber??"—"],[tr("Belongings","Effets"),mortuary.note??"—"]]}/>

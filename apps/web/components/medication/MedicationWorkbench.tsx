@@ -4,7 +4,7 @@ import {uuidV4} from "../../lib/uuid";
 import {RecordLink} from "../record-detail/RecordDetail";
 import {DETAIL_TEXT} from "../record-detail/record-detail-text";
 import {recordPath} from "../record-detail/detail-routes.mjs";
-import {Check,ChevronRight,CircleAlert,ClipboardCheck,ClipboardList,Droplet,FilePen,FileText,FlaskConical,LayoutDashboard,ListChecks,MousePointerClick,OctagonPause,Pill,Plus,Printer,Radiation,RotateCcw,RotateCw,Save,Send,ShieldCheck,Stethoscope,Trash2,User,UserCheck,X,type LucideIcon} from "lucide-react";
+import {Check,ChevronRight,CircleAlert,ClipboardCheck,ClipboardList,Clock,Droplet,FilePen,FileText,FlaskConical,LayoutDashboard,ListChecks,MousePointerClick,OctagonPause,Pill,Plus,Printer,Radiation,RotateCcw,RotateCw,Save,Send,ShieldCheck,Stethoscope,Trash2,User,UserCheck,X,type LucideIcon} from "lucide-react";
 import {DrawnCard,DrawnHead,DrawnStrip,DrawnTabs,DrawnTools,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
 import {DrawnHead as NurseHead,ListTools,drawnStyles as nurseStyles,listClass as nurseList,matches} from "../nursing/NursePage";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
@@ -154,6 +154,8 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const [doseTimes,setDoseTimes]=useState<string[]>([""]);
  const [override,setOverride]=useState("");const [action,setAction]=useState("HOLD");const [reasonCode,setReasonCode]=useState("");const [effectiveAt,setEffectiveAt]=useState("");const [rejectReason,setRejectReason]=useState("");
  // A command id survives a lost response, so a retry replays instead of acting twice (architecture T02).
+ /** The prescription the doctor was told will not reach the pharmacy (no quantity to dispense); pressing again saves it all the same. */
+ const withoutPharmacy=useRef("");
  const pending=useRef<Record<string,string>>({});
  const router=useRouter();
  const [autoOrder,setAutoOrder]=useState("");
@@ -412,7 +414,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     onChange={next=>{if(next.patient!==editor.patient){setCreated(null);setEditor({...blankEditor(),patient:next.patient,encounter:next.encounter});}else setEditor(x=>({...x,encounter:next.encounter}));}}/>}
    {(editor.dose||editor.routeCode||editor.freqCode||editor.duration)&&<div className={styles.notice} role="status" aria-live="polite"><strong>{W.summary[lang]}</strong>
     <p style={wrap}>{[editor.dose&&(editor.dose+" "+editor.unitCode).trim(),editor.routeCode&&t("routeCode")+": "+routeWords(editor.routeCode,lang),editor.freqCode&&t("freqCode")+": "+editor.freqCode,editor.asNeeded?t("asNeeded"):null,editor.duration&&(W.forDuration[lang]+" "+editor.duration+" "+editor.durationUnit).trim(),editor.indication].filter(Boolean).join(" · ")}</p></div>}
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void run(async()=>{const b=orderBody(editor);if(!b)return setError(t("invalid"));const z=created?await send<{orderId:string;version:number}>("revise","revise/"+created.orderId,{...b,ifVersion:created.version}):await send<{orderId:string;version:number}>("draft","draft",b);if(z){setCreated({orderId:z.orderId,version:z.version});setSavedEditor(JSON.stringify(editor));setStatus(t("saved"));}});}}><RequiredNote lang={lang}/>
+   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void run(async()=>{const b=orderBody(editor);if(!b)return setError(t("invalid"));if(!editor.dispense.trim()&&withoutPharmacy.current!==JSON.stringify(editor)){withoutPharmacy.current=JSON.stringify(editor);return setError(lang==="fr"?"Il n’y a pas de quantité à délivrer : la pharmacie ne recevra pas cette ordonnance. Ajoutez la quantité, ou appuyez de nouveau sur Enregistrer pour la garder sans la pharmacie.":"There is no quantity to dispense: the pharmacy will not receive this prescription. Add the quantity, or press Save again to keep it without the pharmacy.");}const z=created?await send<{orderId:string;version:number}>("revise","revise/"+created.orderId,{...b,ifVersion:created.version}):await send<{orderId:string;version:number}>("draft","draft",b);if(z){setCreated({orderId:z.orderId,version:z.version});setSavedEditor(JSON.stringify(editor));setStatus(t("saved"));}});}}><RequiredNote lang={lang}/>
     <FormSection legend={t("drug")} columns={2}><FormularyPicker id="e-f" lang={lang} required entry={editor.entry} version={editor.entryVersion} onChange={(entry,version,pack="")=>{setFormulation(pack);setEditor(x=>({...x,entry,entryVersion:version,routeSystem:"",routeCode:""}));}}/>
      <Select id="e-pr" lang={lang} required label={t("priority")} value={editor.priority} options={["routine","urgent","asap","stat"]} show={v=>stateLabel(v,lang)} onChange={set("priority")}/></FormSection>
     <FormSection legend={t("doseLegend")} columns={2} note={t("codedHint")}>
@@ -477,6 +479,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
       {doseTimes.length>1&&<button className={actions.secondary} type="button" aria-label={t("removeTime")} title={t("removeTime")} onClick={()=>setDoseTimes(ts=>ts.filter((_,n)=>n!==i))}><X aria-hidden="true"/></button>}</div>)}</FormSection>
     <div className={styles.actions}>
      {doseTimes.length<100&&<button className={actions.secondary} type="button" disabled={busy} onClick={()=>setDoseTimes(ts=>[...ts,""])}><Plus aria-hidden="true"/>{t("addTime")}</button>}
+     <button className={actions.secondary} type="button" disabled={busy} onClick={()=>void run(async()=>{if(await send("round-"+detail.orderId+detail.version,"doses/"+detail.orderId,{ifVersion:detail.version})){setStatus(t("dosesIssued"));await loadDetail(detail.orderId);}})}><Clock aria-hidden="true"/>{t("roundTimes")}</button>
      <button className={detail.status==="AUTHORIZED"?"button":actions.secondary} type="submit" disabled={busy}><Send aria-hidden="true"/>{t("issueSubmit")}</button></div></form>}</section>}</TabPanel>}
   {screen==="M08-S05"&&<>{s05List}{detail&&<><section className={styles.panel} aria-labelledby="md-det"><h2 id="md-det">{t("signed")}</h2>{orderSummary}<div className={styles.actions}><Link href={here("M08-S06")} onClick={go(here("M08-S06"),{order:detail.orderId})} data-m08-target="M08-S06" className="button"><FilePen className="icon-md" aria-hidden="true"/>{t("requestChange")}</Link></div>
    <h3>{W.relatedActions[lang]}</h3>

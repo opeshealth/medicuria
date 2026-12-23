@@ -12,6 +12,8 @@ ROUTES = {
     ('GET', P + '/admission-requests'), ('POST', P + '/encounters/{id}/admission-request'),
     # V1176: when a doctor last saw each of the caller's stays, and a ward round note saved on a stay
     ('GET', P + '/doctor-rounds'), ('POST', P + '/encounters/{id}/doctor-round'),
+    # V1240: a planned or signed discharge is taken back while the patient is in the bed
+    ('POST', P + '/encounters/{id}/cancel-discharge'),
     ('GET', P + '/census'), ('GET', P + '/throughput/{id}'), ('GET', P + '/length-of-stay/{id}'),
     ('GET', P + '/encounters/{id}/outcome'), ('POST', P + '/encounters/{id}/outcome'),
     ('GET', P + '/outcomes'), ('POST', P + '/outcomes/{id}/confirm'), ('POST', P + '/outcomes/{id}/withdraw'),
@@ -40,14 +42,14 @@ WARD_FIELDS = {
     'proposeWardTaskRule': ('WardTaskRules', {'commandId', 'categoryCode', 'minutesBeforeOverdue', 'critical', 'escalateAfterMinutes', 'secondNurseVerifies', 'policyReference'}),
     'decideWardTaskRule': ('WardTaskRules', {'commandId', 'version', 'decision'}),
     'retireWardTaskRule': ('WardTaskRules', {'commandId', 'version', 'reason'}),
-    'recordWardFluidBalanceEntry': ('FluidBalance', {'commandId', 'direction', 'description', 'volumeMl', 'measuredAt', 'correctsEntryId'}),
+    'recordWardFluidBalanceEntry': ('FluidBalance', {'commandId', 'direction', 'description', 'volumeMl', 'measuredAt', 'correctsEntryId', 'startedAt', 'endedAt'}),
     'recordStayDetails': ('StayDetails', {'commandId', 'expectedRevision', 'admissionReason', 'responsibleDoctorId', 'diet', 'allergies', 'resuscitationStatus'}),
     'proposeWardObservationSettings': ('WardObservationSettings', {'commandId', 'values', 'reasonCode'}),
     'decideWardObservationSettings': ('WardObservationSettings', {'commandId', 'decision', 'reasonCode'}),
     'recordDischargePlan': ('DischargePlan', {'commandId', 'expectedRevision', 'plannedDate', 'goingTo', 'medicines', 'followUp', 'awaitedResults'}),
 }
 FIELDS = {
-    'proposeEncounterOutcome': {'commandId', 'patientId', 'outcome', 'reason'}, 'confirmEncounterOutcome': {'commandId'},
+    'proposeEncounterOutcome': {'commandId', 'patientId', 'outcome', 'reason', 'lastSeenAt', 'told', 'destination'}, 'cancelDischarge': {'commandId', 'patientId', 'reason'}, 'confirmEncounterOutcome': {'commandId', 'withoutPayment'},
     'withdrawEncounterOutcome': set(), 'recordAdmissionConsent': {'commandId', 'patientId', 'decision', 'basis', 'evidenceRef'},
     'recordAdmissionRequestDetails': {'commandId', 'patientId', 'reason', 'wardId'},
     'recordDoctorRound': {'commandId', 'patientId', 'noteId'},
@@ -56,7 +58,10 @@ FIELDS = {
 FIELDS = FIELDS | {k: v for k, (_, v) in WARD_FIELDS.items()}
 
 def allow_lists(src):
-    return [frozenset(re.findall(r'"([A-Za-z]+)"', m.group(1) or '')) for m in re.finditer(r'allow\(body(?:,([^)]*))?\)', src)]
+    exact = [frozenset(re.findall(r'"([A-Za-z]+)"', m.group(1) or '')) for m in re.finditer(r'allow\(body(?:,([^)]*))?\)', src)]
+    # allowSome(body,Set.of(required...),Set.of(optional...)): the accepted fields are both sets together
+    return exact + [frozenset(re.findall(r'"([A-Za-z]+)"', m.group(1) + m.group(2)))
+                    for m in re.finditer(r'allowSome\(body,Set\.of\(([^)]*)\),Set\.of\(([^)]*)\)\)', src)]
 
 class Parity(unittest.TestCase):
     def test_contract_routes_equal_handler_routes(self):
@@ -91,7 +96,7 @@ class Parity(unittest.TestCase):
                     self.assertFalse(schema['additionalProperties'])
                     self.assertFalse({'tenantId', 'facilityId', 'actorId', 'role'} & set(schema['properties']))
     def test_handler_drift_is_detected(self):
-        mutated = JAVA.replace('allow(body,"commandId")', 'allow(body,"commandId","extra")', 1)
+        mutated = JAVA.replace('allow(body,"commandId","patientId","noteId")', 'allow(body,"commandId","extra")', 1)
         self.assertNotEqual(mutated, JAVA)
         self.assertIn(frozenset({'commandId', 'extra'}), allow_lists(mutated))
 

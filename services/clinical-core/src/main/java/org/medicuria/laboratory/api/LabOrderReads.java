@@ -19,6 +19,8 @@ public final class LabOrderReads {
  /** How many orders each visit has that were not cancelled, and how many of them are verified. Binds: tenant, facility, patients (uuid[]), visits (uuid[]). Returns encounter_id, orders, verified. */
  public static final String ORDERS_BY_VISIT="SELECT encounter_id,count(*),count(*) FILTER (WHERE status='VERIFIED') FROM lab_orders WHERE tenant_id=? AND facility_id=? AND patient_id=ANY(?) AND encounter_id=ANY(?) AND status<>'CANCELLED' GROUP BY encounter_id";
  private LabOrderReads(){}
+ /** Approved test names cannot be edited, so an older installation still stores them with the set-up marker; staff read the name alone. The stored row stays. */
+ static String plainNames(String names){return names==null?null:names.replaceAll("(^|, )SYNTHETIC(?:-DEMO)?[ :]+(?=[^ ,])","$1").replaceAll(" *\\(SYNTHETIC\\)(?=,|$)","");}
  /** code is the order's test codes joined by ", "; display the reviewed test names (the code where a test has no name). */
  public record OrderSummary(UUID orderId,UUID patientId,String status,String code,String display,Instant orderedAt,UUID orderedBy){}
 
@@ -38,7 +40,7 @@ public final class LabOrderReads {
    if(like!=null){p.setString(i++,like);p.setString(i++,like);}
    p.setInt(i,limit);
    List<OrderSummary> out=new ArrayList<>();
-   try(ResultSet r=p.executeQuery()){while(r.next())out.add(new OrderSummary(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),r.getString(4),r.getString(5),r.getTimestamp(6).toInstant(),r.getObject(7,UUID.class)));}
+   try(ResultSet r=p.executeQuery()){while(r.next())out.add(new OrderSummary(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),r.getString(4),plainNames(r.getString(5)),r.getTimestamp(6).toInstant(),r.getObject(7,UUID.class)));}
    return out;
   }
  }
@@ -57,7 +59,7 @@ public final class LabOrderReads {
   try(PreparedStatement p=c.prepareStatement(sql)){
    p.setQueryTimeout(10);p.setObject(1,tenant);p.setObject(2,facility);p.setObject(3,patient);p.setInt(4,limit);
    List<OpenOrder> out=new ArrayList<>();
-   try(ResultSet r=p.executeQuery()){while(r.next())out.add(new OpenOrder(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),r.getString(4),r.getTimestamp(5).toInstant(),r.getObject(6,UUID.class)));}
+   try(ResultSet r=p.executeQuery()){while(r.next())out.add(new OpenOrder(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),plainNames(r.getString(4)),r.getTimestamp(5).toInstant(),r.getObject(6,UUID.class)));}
    return out;
   }
  }

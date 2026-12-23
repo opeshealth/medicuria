@@ -53,7 +53,7 @@ export function parseQueue(b){
    priorityCode:short(x.priorityCode,64),consultationPoint:short(x.consultationPoint,128),
    // What the patient came for, one line of at most 200 characters; absent from an older service.
    concern:short(x.visitReason,200),
-   arrivalChannel:["WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER"].includes(x.arrivalChannel)?x.arrivalChannel:null});
+   arrivalChannel:["WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER","PRIVATE_VEHICLE","POLICE","OTHER"].includes(x.arrivalChannel)?x.arrivalChannel:null});
  }
  return rows;
 }

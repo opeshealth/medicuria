@@ -28,6 +28,7 @@ import {crossmatchSections,issueSections,reactionSections,useBloodSlip} from "./
 import {CATALOGUE_REGISTER,DrawnOrClassic} from "../drawn-support/register/DrawnOrClassic";
 import {type Screen} from "../../lib/blood-bank/screens";
 import {BloodPolicySettings} from "./BloodPolicySettings";
+import {EmergencyReleases} from "./EmergencyReleases";
 import ui from "../lab/lab-workspace.module.css";
 import styles from "./blood-bank.module.css";
 export type {Screen};
@@ -77,7 +78,7 @@ const d={
   groupingSection:"Record a patient's blood group",crossmatchSection:"Record a crossmatch of this unit for the patient",patientGroup:"Patient's blood group",sampleRef:"Sample reference",
   validUntil:"Result valid until",xmResult:"Crossmatch result",xmHint:"Accepted results in the hospital's rules: ",xmNoRule:"No approved compatibility rule names an accepted result yet.",recordResult:"Record result",
   completeSection:"Complete the transfusion",volume:"Volume transfused (mL)",volumeHint:"Whole millilitres, as read at the bedside.",by:"By",
-  labList:"Laboratory results",test:"Test",grouping:"Blood group",crossmatch:"Crossmatch",result:"Result",recordedBy:"Recorded by",verify:"Verify",rejectResult:"Reject",withdraw:"Withdraw",
+  labList:"Laboratory results",test:"Test",grouping:"Blood group",crossmatch:"Crossmatch",result:"Result",recordedBy:"Recorded by",alone:"Validated by the same person",secondCheck:"Confirm (second check)",confirmSecond:"Confirm this result as a second person? If it is wrong, withdraw it instead.",emergencyTag:"Emergency release: group and crossmatch not yet known",verify:"Verify",rejectResult:"Reject",withdraw:"Withdraw",
   decisionNote:"Reason for rejecting (needed to reject)",withdrawReason:"Reason for withdrawing a verified result",confirmVerify:"Verify this result? It will be used for reservations until it expires or is withdrawn.",
   confirmWithdraw:"Withdraw this verified result? A unit reserved on it can no longer be issued or transfused.",confirmReject:"Reject this result? It will not be used.",
   noLab:"No laboratory result is recorded yet.",labUnread:"The laboratory results could not be loaded. This does not mean there are none.",patientEvidence:"Laboratory results for this patient",
@@ -124,7 +125,7 @@ const d={
   groupingSection:"Enregistrer le groupe sanguin d’un patient",crossmatchSection:"Enregistrer une épreuve de compatibilité de cette unité pour le patient",patientGroup:"Groupe sanguin du patient",sampleRef:"Référence de l’échantillon",
   validUntil:"Résultat valable jusqu’au",xmResult:"Résultat de l’épreuve de compatibilité",xmHint:"Résultats acceptés par les règles de l’hôpital : ",xmNoRule:"Aucune règle de compatibilité approuvée ne nomme encore de résultat accepté.",recordResult:"Enregistrer le résultat",
   completeSection:"Terminer la transfusion",volume:"Volume transfusé (mL)",volumeHint:"En millilitres entiers, tel que lu au chevet.",by:"Par",
-  labList:"Résultats du laboratoire",test:"Analyse",grouping:"Groupe sanguin",crossmatch:"Épreuve de compatibilité",result:"Résultat",recordedBy:"Saisi par",verify:"Valider",rejectResult:"Rejeter",withdraw:"Retirer",
+  labList:"Résultats du laboratoire",test:"Analyse",grouping:"Groupe sanguin",crossmatch:"Épreuve de compatibilité",result:"Résultat",recordedBy:"Saisi par",alone:"Validé par la même personne",secondCheck:"Confirmer (second contrôle)",confirmSecond:"Confirmer ce résultat en tant que deuxième personne ? S’il est faux, retirez-le.",emergencyTag:"Délivrance en urgence vitale : groupage et épreuve de compatibilité pas encore connus",verify:"Valider",rejectResult:"Rejeter",withdraw:"Retirer",
   decisionNote:"Motif du rejet (obligatoire pour rejeter)",withdrawReason:"Motif du retrait d’un résultat validé",confirmVerify:"Valider ce résultat ? Il servira aux réservations jusqu’à son expiration ou son retrait.",
   confirmWithdraw:"Retirer ce résultat validé ? Une unité réservée sur cette base ne pourra plus être délivrée ni transfusée.",confirmReject:"Rejeter ce résultat ? Il ne sera pas utilisé.",
   noLab:"Aucun résultat de laboratoire n’est encore enregistré.",labUnread:"Les résultats du laboratoire n’ont pas pu être chargés. Cela ne signifie pas qu’il n’y en a pas.",patientEvidence:"Résultats du laboratoire pour ce patient",
@@ -325,12 +326,12 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
   if(!uuid.test(form.patient)||!ref.test(form.xmResult)||!ref.test(form.xmSample)||!future(until)){invalid(t.invalidLab);return;}
   void post("lab-results",{kind:"CROSSMATCH",patientRef:form.patient,unitId:sel.unitId,resultCode:form.xmResult,sampleRef:form.xmSample,validUntil:until},sel.unitId,"lab:crossmatch:"+sel.unitId,"commandId",{patient:form.patient,request:form.request});
  };
- const decideLab=async(r:LabResult,decision:"VERIFY"|"REJECT"|"REVOKE")=>{
+ const decideLab=async(r:LabResult,decision:"VERIFY"|"REJECT"|"REVOKE"|"CONFIRM")=>{
   if(decision==="REJECT"&&form.labNote.trim().length<3){invalid(t.decisionNote);return;}
   if(decision==="REVOKE"&&!WITHDRAW_REASONS[form.labReason]){invalid(t.withdrawReason);return;}
-  const label=decision==="VERIFY"?t.verify:decision==="REJECT"?t.rejectResult:t.withdraw;
+  const label=decision==="CONFIRM"?t.secondCheck:decision==="VERIFY"?t.verify:decision==="REJECT"?t.rejectResult:t.withdraw;
   const what=[r.kind==="GROUPING"?`${t.grouping}: ${r.groupCode}`:`${t.crossmatch}: ${t.unit} ${r.unitRef??"—"} · ${r.resultCode}`,patientName(r.patientRef),`${t.sampleRef}: ${r.sampleRef}`].join(" · ");
-  if(!await ask({title:label,message:(decision==="VERIFY"?t.confirmVerify:decision==="REJECT"?t.confirmReject:t.confirmWithdraw)+" "+what,confirmLabel:label,tone:decision==="VERIFY"?"primary":"danger"}))return;
+  if(!await ask({title:label,message:(decision==="CONFIRM"?t.confirmSecond:decision==="VERIFY"?t.confirmVerify:decision==="REJECT"?t.confirmReject:t.confirmWithdraw)+" "+what,confirmLabel:label,tone:decision==="VERIFY"||decision==="CONFIRM"?"primary":"danger"}))return;
   void post("lab-decision/"+r.resultId,{expectedVersion:r.version,decision,...(decision==="REJECT"?{note:form.labNote.trim()}:{}),...(decision==="REVOKE"?{reasonCode:form.labReason}:{})},undefined,undefined,null);
  };
  const printCrossmatch=(r:LabResult)=>{
@@ -422,6 +423,7 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
    {hasRules&&<TabList tabs={[{key:"work" as const,label:t.work},...(screen==="M15-S03"?[{key:"lab" as const,label:t.labTab,count:(lab??[]).filter(x=>x.status==="RECORDED").length}]:[]),{key:"rules" as const,label:t.rules}]} active={section} onChange={setSection} label={TITLES[screen][lang]} idPrefix="m15-section"/>}
    {section==="lab"&&screen==="M15-S03"&&<TabPanel idPrefix="m15-section" tabKey="lab" active><div className={ui.stack}>
     <p className="form-note">{t.labIntro}</p>
+    <EmergencyReleases lang={lang} patientName={patientName} staff={id=>staffName(staffList,id,lang)}/>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();recordGrouping();}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.groupingSection} columns={2}>
@@ -444,11 +446,12 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
        {key:"result",label:t.result,render:x=>x.kind==="GROUPING"?<strong>{x.groupCode}</strong>:<>{t.unit} {x.unitRef??"—"} · <strong>{x.resultCode}</strong></>},
        {key:"sample",label:t.sampleRef,render:x=>x.sampleRef},
        {key:"until",label:t.validUntil,render:x=>showTime(x.validUntil)},
-       {key:"status",label:t.state,render:x=><Badge tone={labStatusTone(x.status)}>{word(LAB_STATUS,x.status)}</Badge>},
+       {key:"status",label:t.state,render:x=><><Badge tone={labStatusTone(x.status)}>{word(LAB_STATUS,x.status)}</Badge>{x.singlePerson&&x.status==="VERIFIED"&&!x.secondCheckedAt&&<Badge tone="warning">{t.alone}</Badge>}</>},
        {key:"by",label:t.recordedBy,render:x=><>{staffName(staffList,x.recordedBy,lang)}<br/>{showTime(x.recordedAt)}</>},
        {key:"action",label:t.action,render:x=><div className={ui.rowActions}>
         {x.status==="RECORDED"&&<><button type="button" className={ui.primary} onClick={()=>void decideLab(x,"VERIFY")}><CheckCheck aria-hidden="true"/>{t.verify}</button>
          <button type="button" className={ui.secondary} onClick={()=>void decideLab(x,"REJECT")}><CircleX aria-hidden="true"/>{t.rejectResult}</button></>}
+        {x.status==="VERIFIED"&&x.singlePerson&&!x.secondCheckedAt&&<button type="button" className={ui.primary} onClick={()=>void decideLab(x,"CONFIRM")}><CheckCheck aria-hidden="true"/>{t.secondCheck}</button>}
         {x.status==="VERIFIED"&&<button type="button" className={ui.danger} onClick={()=>void decideLab(x,"REVOKE")}><Undo2 aria-hidden="true"/>{t.withdraw}</button>}
         {x.kind==="CROSSMATCH"&&units.some(u=>u.unitId===x.unitId)&&<button type="button" className={ui.quiet} onClick={()=>printCrossmatch(x)}><Printer aria-hidden="true"/>{t.printCrossmatch}</button>}
        </div>}]}/></>}
@@ -532,6 +535,7 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
       <FormSection legend={t.review}>{storageField()}</FormSection>
       <FormActions primary={t.review} icon={<ClipboardCheck aria-hidden="true"/>} primaryClassName={ui.primary} busy={busy}/></form>
     </>}
+    {res?.emergencyRelease&&["RESERVED","ISSUED"].includes(sel.state)&&<div className={ui.notice} role="note"><p>{t.emergencyTag}</p></div>}
     {screen==="M15-S03"&&<>
      {sel.state==="AVAILABLE"&&<FormSection legend={t.reserveSection}><PatientPicker id="m15-patient" lang={lang} label={t.patient} value={form.patient} onChange={change("patient")}/></FormSection>}
      {sel.state==="AVAILABLE"&&uuid.test(form.patient)&&(()=>{

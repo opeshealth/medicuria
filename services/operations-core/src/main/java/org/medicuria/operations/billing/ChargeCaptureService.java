@@ -17,8 +17,11 @@ import org.medicuria.operations.domain.OperationWorkflow;
 public class ChargeCaptureService {
  /** Service principal of the capture worker. Not a person; it can only open accounts and capture charges. */
  static final UUID CAPTURE_PRINCIPAL=new UUID(0L,0x19CL);
+ /** An automatic charge {@code c} the cashier may collect at once: priced by the capture service, no discount waiting for a decision. An arrival's fee has its own path. */
+ static final String READY="(c.status='CALCULATED' AND c.created_by='"+CAPTURE_PRINCIPAL+"'::uuid AND c.source_kind<>'"+ConsultationFeeService.KIND+"' AND c.discount_request_status IS DISTINCT FROM 'PENDING')";
  public record Item(String sourceKind,UUID sourceRef,String sourceCode,String sourceLabel,UUID patientRef,UUID encounterRef,BigDecimal quantity,Instant occurredAt){}
 
+ private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger(ChargeCaptureService.class);
  private final BillingCore core;
  private final BillingService billing;
  public ChargeCaptureService(BillingCore core,BillingService billing){this.core=core;this.billing=billing;}
@@ -58,6 +61,8 @@ public class ChargeCaptureService {
    String reason;
    try{charge(a,item);charged++;continue;}
    catch(BillingException e){reason=e.getMessage();}
+   // Any other failure concerns this service only: it is kept with a reason and tried again, and the ones after it are still priced.
+   catch(RuntimeException e){LOG.error("m19 capture could not price a {}: {}",item.get("source_kind"),e.getClass().getSimpleName());reason="could_not_be_charged";}
    String why=cut(reason,80);
    core.scoped(a,()->core.jdbc.update("UPDATE medicuria_operations.m19_billable_items SET reason=?,tried_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND source_kind=? AND source_ref=? AND status='UNPRICED'",
     why,cell,facility,item.get("source_kind"),item.get("source_ref")));
@@ -117,7 +122,8 @@ public class ChargeCaptureService {
    chargeId=UUID.fromString((String)billing.capture(new Cmd(a,id("charge|"+kind+"|"+ref+"|"+account+"|"+plan.chargeCode())),body).get("chargeId"));
   }
   UUID done=chargeId;
-  core.scoped(a,()->core.jdbc.update("UPDATE medicuria_operations.m19_billable_items SET status='CHARGED',charge_id=?,reason=NULL,tried_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND source_kind=? AND source_ref=?",done,a.cell(),a.facility(),kind,item.get("source_ref")));
+  // A service cancelled while it was being charged is charged and open again here; the cancellation is read again by the next run and takes the charge back.
+  core.scoped(a,()->core.jdbc.update("UPDATE medicuria_operations.m19_billable_items SET status='CHARGED',charge_id=?,reason=NULL,service_cancelled_at=NULL,cancel_outcome=NULL,tried_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND source_kind=? AND source_ref=?",done,a.cell(),a.facility(),kind,item.get("source_ref")));
  }
  private static UUID id(String s){return UUID.nameUUIDFromBytes(("m19-capture|"+s).getBytes(java.nio.charset.StandardCharsets.UTF_8));}
 
@@ -144,15 +150,16 @@ public class ChargeCaptureService {
 
  /**
   * What is to be paid, one row per bill. ISSUED: an issued invoice. TO_ISSUE: what an account owes that no issued invoice carries yet, that is its
-  * POSTED charges and its draft (the consultation fee of an arrival, or an interim bill); drawing 1 shows it on the desk as soon as it is posted, and
+  * POSTED charges and its draft (the consultation fee of an arrival, or an interim bill) and, with the setting automatic_charges_go_to_cashier, the
+  * charges captured automatically at the approved tariff ({@link #READY}), which are posted when the cashier takes the money; drawing 1 shows it on the desk as soon as it is posted, and
   * the cashier makes it an invoice when taking the money ({@link BillingService#payableInvoice}). Such a row is named by its account, because it has
   * no issued invoice. With the setting cashier_collects_posted_charges at 0 only the drafts of the consultation fee are TO_ISSUE. A draft billed to
-  * another payer is never the patient's. Parameters: cell, facility, cell, facility, collects, cell, facility, collects, fee principal.
+  * another payer is never the patient's. Parameters: cell, facility, cell, facility, collects, ready, cell, facility, collects, fee principal.
   */
  private static final String BILLS="(SELECT i.invoice_id AS row_id,'ISSUED'::text AS bill_state,i.invoice_id,NULL::uuid AS draft_id,i.account_id,i.invoice_number,i.currency,i.total_minor AS total,"+
   "(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) AS due,i.issued_at AS since FROM medicuria_operations.m19_invoices i WHERE i.cell_id=? AND i.facility_id=? AND i.status='ISSUED' "+
   "UNION ALL SELECT u.account_id,'TO_ISSUE',NULL::uuid,max(u.draft::text)::uuid,u.account_id,NULL::bigint,min(u.currency),sum(u.amount)::bigint,sum(u.amount)::bigint,min(u.since) FROM ("+
-  "SELECT c.account_id,NULL::uuid AS draft,c.currency,c.net_minor+c.tax_minor AS amount,c.posted_at AS since FROM medicuria_operations.m19_charges c WHERE c.cell_id=? AND c.facility_id=? AND c.status='POSTED' AND ?::boolean "+
+  "SELECT c.account_id,NULL::uuid AS draft,c.currency,c.net_minor+c.tax_minor AS amount,COALESCE(c.posted_at,c.created_at) AS since FROM medicuria_operations.m19_charges c WHERE c.cell_id=? AND c.facility_id=? AND ((c.status='POSTED' AND ?::boolean) OR ("+READY+" AND ?::boolean)) "+
   "UNION ALL SELECT d.account_id,d.invoice_id,d.currency,d.total_minor,d.drafted_at FROM medicuria_operations.m19_invoices d WHERE d.cell_id=? AND d.facility_id=? AND d.status='DRAFT' AND d.bill_to_payer_ref IS NULL AND (?::boolean OR d.drafted_by=?)"+
   ") u GROUP BY u.account_id HAVING sum(u.amount)>0)";
  /**
@@ -178,8 +185,8 @@ public class ChargeCaptureService {
   a.require("m19:read");
   if(offset<0||limit<1||limit>200)throw BillingException.bad("invalid_limit");
   return core.scoped(a,()->{
-   boolean collects=BillingService.cashierCollects(core,a);
-   List<Object> args=new ArrayList<>(Arrays.asList(a.cell(),a.facility(),a.cell(),a.facility(),collects,a.cell(),a.facility(),collects,ConsultationFeeService.FEE_PRINCIPAL,a.cell(),a.facility(),account,account));
+   boolean collects=BillingService.cashierCollects(core,a),ready=BillingService.readyForCashier(core,a);
+   List<Object> args=new ArrayList<>(Arrays.asList(a.cell(),a.facility(),a.cell(),a.facility(),collects,ready,a.cell(),a.facility(),collects,ConsultationFeeService.FEE_PRINCIPAL,a.cell(),a.facility(),account,account));
    Map<String,Object> n=core.jdbc.queryForMap("SELECT count(*) AS total,count(*) FILTER(WHERE ar.emergency) AS emergencies "+UNPAID_FROM,args.toArray());
    args.add(limit);args.add(offset);
    List<Map<String,Object>> items=core.jdbc.queryForList("SELECT p.row_id AS \"rowId\",p.bill_state AS \"billState\",p.invoice_id AS \"invoiceId\",p.draft_id AS \"draftInvoiceId\",p.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\","+
@@ -191,7 +198,7 @@ public class ChargeCaptureService {
     UNPAID_FROM+" ORDER BY COALESCE(ar.emergency,false) DESC,p.since,p.row_id LIMIT ? OFFSET ?",args.toArray());
    Map<UUID,List<Map<String,Object>>> issued=BillCategories.of(core,a,items.stream().map(x->(UUID)x.get("invoiceId")).filter(Objects::nonNull).toList());
    Map<UUID,List<Map<String,Object>>> unissued=BillCategories.ofUnissued(core,a,items.stream().filter(x->x.get("invoiceId")==null).map(x->(UUID)x.get("accountId")).toList(),
-    items.stream().map(x->(UUID)x.get("draftInvoiceId")).filter(Objects::nonNull).toList(),collects);
+    items.stream().map(x->(UUID)x.get("draftInvoiceId")).filter(Objects::nonNull).toList(),collects,ready);
    for(Map<String,Object> x:items){
     List<Map<String,Object>> of=x.get("invoiceId")==null?unissued.getOrDefault((UUID)x.get("accountId"),List.of()):issued.getOrDefault((UUID)x.get("invoiceId"),List.of());
     x.put("categories",of);x.put("orderCategory",BillCategories.main(of));

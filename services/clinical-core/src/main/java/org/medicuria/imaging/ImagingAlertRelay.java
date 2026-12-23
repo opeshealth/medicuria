@@ -13,9 +13,10 @@ import org.medicuria.security.TrustedAccessContext;
 /**
  * Tells people about a critical imaging finding (08-H8): the clinical outbox events that report submission and escalation already write become M37
  * staff messages, over the same connection as the critical observation alerts (MEDICURIA_M06_ALERTS_*, permission m37:create), so no new account is
- * needed. It claims two event types only:
+ * needed. It claims these event types only:
  *  - imaging.critical_finding: to the doctor who ordered the examination;
- *  - imaging.critical_finding_escalated: to the hospital's escalation role (imaging settings), or to the ordering doctor again when none is set.
+ *  - imaging.critical_finding_escalated: to the hospital's escalation role (imaging settings), or to the doctors on duty when none is set;
+ *  - imaging.report_verified and imaging.report_amended: to the doctor who ordered the examination. A report older than a day is not announced.
  * The message is a fixed bilingual sentence, never a name, an examination or a finding: the alert itself is read on the imaging screen, where the
  * permissions apply. A finding acknowledged meanwhile sends nothing. The outbox event id is the M37 command id, so a retry after a lost answer finds
  * the same message. A failed hand-over is tried again; the local alert (V509) stays open whatever happens here.
@@ -23,7 +24,8 @@ import org.medicuria.security.TrustedAccessContext;
 public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
  /** The existing alert connection to M37 (the one CriticalAlertRelay uses). */
  public static final String PREFIX="MEDICURIA_M06_ALERTS_";
- static final String FINDING="imaging.critical_finding",ESCALATED="imaging.critical_finding_escalated";
+ static final String FINDING="imaging.critical_finding",ESCALATED="imaging.critical_finding_escalated",VERIFIED="imaging.report_verified",AMENDED="imaging.report_amended";
+ private static final Set<String> REPORTS=Set.of(VERIFIED,AMENDED);
  static final Set<String> PERMISSIONS=Set.of("m37:create");
  static final String PATH="/api/v1/operations/connectors/M37/compose";
  private static final UUID SENDER=UUID.fromString("00000000-0000-4000-8000-0000000012d0");
@@ -38,7 +40,7 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
   try{
    if(env.keySet().stream().anyMatch(k->k.startsWith(PREFIX))){
     var relay=new ImagingAlertRelay(new ServiceReader.Https(env,PREFIX,PERMISSIONS,cell,tenant,clock),connections);
-    return new ClinicalOutboxRunner(new ClinicalOutboxDispatcher(dispatcher,10,Duration.ofSeconds(5),Duration.ofMinutes(2)),Set.of("imaging","imaging_critical"),null,relay,clock,null,()->{},Set.of(FINDING,ESCALATED));
+    return new ClinicalOutboxRunner(new ClinicalOutboxDispatcher(dispatcher,10,Duration.ofSeconds(5),Duration.ofMinutes(2)),Set.of("imaging","imaging_critical"),null,relay,clock,null,()->{},Set.of(FINDING,ESCALATED,VERIFIED,AMENDED));
    }
    warnings.add(PREFIX+"* is not configured"+effect);
   }catch(IllegalArgumentException e){warnings.add(PREFIX+"* is invalid"+effect);}
@@ -52,13 +54,27 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
    case FINDING->{to=UUID.fromString(String.valueOf(payload.get("requestingClinicianId"))).toString();title="Critical imaging finding: please acknowledge / Résultat d’imagerie critique : accusez réception";}
    case ESCALATED->{
     Object role=payload.get("escalateToRoleCode");
-    to=role instanceof String r&&!r.isBlank()?"role:"+r:UUID.fromString(String.valueOf(payload.get("recipientId"))).toString();
+    to=role instanceof String r&&!r.isBlank()?"role:"+r:"alert:doctor-on-duty";
     title="Critical imaging finding not acknowledged in time / Résultat d’imagerie critique sans accusé de réception à temps";
+   }
+   case VERIFIED,AMENDED->{
+    to=UUID.fromString(String.valueOf(payload.get("requestingClinicianId"))).toString();
+    title=AMENDED.equals(type)?"Imaging report corrected / Compte rendu d’imagerie corrigé":"Imaging report ready / Compte rendu d’imagerie prêt";
+    return Map.of("commandId",event.toString(),"recipientRef",to,"title",title,"body","Open your results inbox to read it. / Ouvrez vos résultats pour le lire.","severity",AMENDED.equals(type)?"HIGH":"NORMAL","locale","en");
    }
    default->throw new IllegalStateException("unmapped imaging event");
   }
   return Map.of("commandId",event.toString(),"recipientRef",to,"title",title,
    "body","Open the critical findings list in Imaging to read it and acknowledge it. / Ouvrez la liste des résultats critiques en imagerie pour le lire et accuser réception.","severity","CRITICAL","locale","en");
+ }
+ /** Nothing to announce: the report was read already, or it was verified more than a day ago (it is still in the results inbox). */
+ private boolean settled(TrustedAccessContext a,Map<String,Object> p) throws SQLException {
+  try(Connection c=connections.forActor(a).open()){
+   try(var s=c.prepareStatement("SELECT v.verified_at<now()-interval '1 day' OR EXISTS (SELECT 1 FROM imaging_events e WHERE e.request_id=v.request_id AND e.event_type='REPORT_ACKNOWLEDGED' AND e.detail->>'versionId'=v.version_id::text) FROM imaging_report_versions v WHERE v.version_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,UUID.fromString(String.valueOf(p.get("reportVersionId"))));
+    try(var r=s.executeQuery()){return r.next()&&r.getBoolean(1);}
+   }finally{c.rollback();}
+  }
  }
  /** True when somebody acknowledged the finding already; a finding with no alert row yet (before V509) is still told. */
  private boolean acknowledged(TrustedAccessContext a,Event e,Map<String,Object> p) throws SQLException {
@@ -76,7 +92,7 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
   try{
    var payload=ContentJson.object(ContentJson.parse(e.payload().getBytes(StandardCharsets.UTF_8)));
    var message=message(e.eventId(),e.eventType(),payload);
-   if(acknowledged(sender,e,payload))return;
+   if(REPORTS.contains(e.eventType())?settled(sender,payload):acknowledged(sender,e,payload))return;
    var reply=writer.post(sender,PATH,message);
    var answer=ContentJson.object(reply.body());
    // 409: M37 already holds the message of this command (it moved on, or a setting changed since). Only this event uses the command id.
@@ -84,7 +100,7 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
    if(reply.status()==201&&"M37".equals(answer.get("module"))&&"MESSAGE".equals(answer.get("recordType"))&&e.facilityId().toString().equals(answer.get("facility")))return;
    throw new IllegalStateException("M37 answer");
   }catch(RuntimeException|SQLException x){
-   LOG.log(System.Logger.Level.ERROR,"M12 critical finding message not handed over (event "+e.eventId()+", attempt "+e.attempt()+"); it is tried again");
+   LOG.log(System.Logger.Level.ERROR,"M12 imaging message not handed over (event "+e.eventId()+", attempt "+e.attempt()+"); it is tried again");
    throw new ClinicalOutboxDispatcher.Unavailable("IMAGING_ALERT_NOT_DELIVERED");
   }
  }

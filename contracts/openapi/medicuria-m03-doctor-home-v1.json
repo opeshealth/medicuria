@@ -481,6 +481,7 @@
         "required": [
           "showAllWorkflows",
           "orderLookback",
+          "openTicketHours",
           "version",
           "changedAt",
           "changedBy",
@@ -528,6 +529,13 @@
               "string",
               "null"
             ]
+          },
+          "openTicketHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168,
+            "default": 24,
+            "description": "After how many hours a consultation that was started and never finished no longer holds the patient (V1238)."
           }
         }
       },
@@ -560,6 +568,12 @@
           "reasonCode": {
             "type": "string",
             "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+          },
+          "openTicketHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168,
+            "description": "After how many hours a consultation that was started and never finished no longer holds the patient (V1238). Optional: left out, the hours in force are kept."
           }
         }
       },

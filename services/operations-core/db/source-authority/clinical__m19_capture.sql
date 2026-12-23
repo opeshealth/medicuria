@@ -20,10 +20,18 @@ GRANT SELECT (tenant_id,facility_id,arrival_id,patient_id,state,payment_intent,p
 -- triage case and queue time of the ticket that says where the patient was sent. Codes, references and times only. Running this file again is safe.
 GRANT SELECT (point_id,visit_type,recorded_at) ON consultation_arrivals TO medicuria_m19_capture_reader;
 GRANT SELECT (triage_case_id,queued_at) ON consultation_queue_entries TO medicuria_m19_capture_reader;
+-- Cancelled tests, births and deceased patients sent to the mortuary (operations V1330): times, references and the way of birth only, never a cause of death.
+GRANT SELECT (cancelled_at) ON lab_orders TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,birth_id,mode,mother_patient_id,born_at) ON maternity_births TO medicuria_m19_capture_reader;
+-- One delivery for twins, read by the time it was written up (clinical V1242), and antenatal visits (operations V1332): references and times only.
+GRANT SELECT (baby_number,written_at) ON maternity_births TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,visit_id,pregnancy_id,visited_at) ON maternity_antenatal_visits TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,pregnancy_id,patient_id) ON maternity_pregnancies TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,patient_id,confirmed_at,sent_to_mortuary) ON death_confirmations TO medicuria_m19_capture_reader;
 DO $p$
 DECLARE t text;
 BEGIN
- FOREACH t IN ARRAY ARRAY['clinical_outbox','lab_orders','lab_order_items','imaging_requests','consultation_queue_entries','consultation_points','bed_assignments','ward_beds','ward_units','patient_registration_demographics','medicuria_triage_secure_outbox_quarantine','consultation_arrivals'] LOOP
+ FOREACH t IN ARRAY ARRAY['clinical_outbox','lab_orders','lab_order_items','imaging_requests','consultation_queue_entries','consultation_points','bed_assignments','ward_beds','ward_units','patient_registration_demographics','medicuria_triage_secure_outbox_quarantine','consultation_arrivals','maternity_births','maternity_antenatal_visits','maternity_pregnancies','death_confirmations'] LOOP
   EXECUTE format('DROP POLICY IF EXISTS m19_capture_read ON %I',t);
   EXECUTE format($q$CREATE POLICY m19_capture_read ON %I FOR SELECT TO medicuria_m19_capture_reader
    USING (tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid AND facility_id=NULLIF(current_setting('app.facility_id',true),'')::uuid)$q$,t);

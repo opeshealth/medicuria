@@ -27,6 +27,7 @@ import {ExpectedResultWorklist} from "../ExpectedResultWorklist";
 import type {LabFlowPage} from "../lab-drawn-route";
 import {CriticalPanel,OrderPanel,PatientPanel,RegisterPanel,Samples,Worklist} from "./LabFlow";
 import {LabScanDialog} from "./SidePanel";
+import {useKeepFocus} from "./use-keep-focus";
 import {pages,f,drawnOverrides} from "../lab-classes";
 import {Dw6} from "../../drawn/Dw6";
 import {SHELL_SCAN_EVENT} from "../../app-shell/AppShell";
@@ -115,6 +116,10 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
   else if(wanted)register();else if(patient)setStep({kind:"patient",id:patient.patient});
   if(scan)setScanOpen(true);
  },[page,start,register]);
+ // Both boxes keep Tab inside, close with Escape and give the focus back; a confirmation over a step is answered first (Escape means Cancel).
+ const stepBox=useRef<HTMLDivElement>(null),askBox=useRef<HTMLDivElement>(null);
+ useKeepFocus(!!step,stepBox,()=>{setStep(null);setProblem("");},!!ask||scanOpen);
+ useKeepFocus(!!ask,askBox,()=>{ask?.resolve(false);setAsk(null);});
  // Drawn: the follow-up button swaps the whole Results page for the follow-up table, with its own title.
  const awaiting=(page==="results"||page==="samples")&&followUp;
  const [title,sub]=awaiting?(lang==="fr"?["Résultats que j’attends","Chaque analyse demandée reste ici jusqu’à l’arrivée de son compte rendu."]:["Results I am waiting for","Each ordered test stays here until its report arrives."]):isFlow(page)?HEAD[lang][page]:[LAB_PAGE_TEXT[lang].title[page],LAB_PAGE_TEXT[lang].sub[page]];
@@ -131,7 +136,7 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
  const scanButton=<button type="button" className={pages.chip} aria-haspopup="dialog" data-lab-scan onClick={()=>setScanOpen(true)}><QrCode aria-hidden="true"/>{say("Scan barcode","Scanner le code-barres")}</button>;
  return <LabContext.Provider value={lab}><StepContext.Provider value={steps}>
   <Dw6 className={drawnOverrides.host}><section className="page cx" lang={lang} data-lab-page={page} aria-busy={busy}>
-   <div className={pages.bar} style={{margin:0,alignItems:"flex-start"}}><div><h2>{title}</h2><div className={f.sub}>{sub}</div></div><span className={pages.spacer}/>
+   <div className={pages.bar} style={{margin:0,alignItems:"flex-start"}}><div><h1 className={drawnOverrides.title}>{title}</h1><div className={f.sub}>{sub}</div></div><span className={pages.spacer}/>
     {!blocked&&!topScan&&scanButton}<div ref={setHeadSlot}/></div>
    <LabScanDialog open={scanOpen} lang={lang} onClose={()=>setScanOpen(false)} onOrder={id=>setStep({kind:"order",id})}/>
    {blocked?<div role="alert" className={pages.w+" "+f.wr}><span><b>{t.blocked[blocked][0]}</b> {t.blocked[blocked][1]}</span>
@@ -139,13 +144,13 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
     :awaiting?<><div className={pages.bar}><button type="button" className={pages.chip} aria-pressed onClick={()=>setFollowUp(false)}><Clock4 aria-hidden="true"/>{LAB_PAGE_TEXT[lang].awaited}</button></div>
       <p className={pages.hint}>{say("This list belongs to the clinician who ordered the test. It stays empty for an account that may not order tests.","Cette liste est celle du clinicien qui a demandé l’analyse. Elle reste vide pour un compte qui ne peut pas demander d’analyses.")}</p></>
     :page==="samples"?<Samples/>:page==="worklist"?<Worklist/>:<LabDrawnPage page={page}/>}
-   {step&&<div className={f.veil} onClick={e=>{if(e.target===e.currentTarget)close();}}>
+   {step&&<div ref={stepBox} className={f.veil} onClick={e=>{if(e.target===e.currentTarget)close();}}>
     <div className={f.box} style={wide?{width:890}:undefined} role="dialog" aria-modal="true" aria-labelledby="lab-step-title">
      <button type="button" className={f.close} aria-label={lang==="fr"?"Fermer":"Close"} onClick={close} autoFocus><X aria-hidden="true"/></button>
      {step.kind==="order"?<OrderPanel key={step.id+changed} id={step.id} problem={problem} reject={step.reject} correct={step.correct}/>:step.kind==="critical"?<CriticalPanel key={step.id+changed} id={step.id} problem={problem}/>
       :step.kind==="patient"?<PatientPanel id={step.id}/>:<RegisterPanel problem={problem}/>}
     </div></div>}
-   {ask&&<div className={f.veil}><div className={f.box} role="alertdialog" aria-modal="true" aria-labelledby="lab-ask-title"><h3 id="lab-ask-title">{ask.title}</h3><div className={f.m}>{ask.message}</div>
+   {ask&&<div ref={askBox} className={f.veil}><div className={f.box} role="alertdialog" aria-modal="true" aria-labelledby="lab-ask-title"><h3 id="lab-ask-title">{ask.title}</h3><div className={f.m}>{ask.message}</div>
     <div className={f.acts}><button type="button" className={pages.chip+" "+pages.chipPrimary} autoFocus onClick={()=>{ask.resolve(true);setAsk(null);}}>{ask.ok}</button>
      <button type="button" className={pages.chip} onClick={()=>{ask.resolve(false);setAsk(null);}}>{lang==="fr"?"Annuler":"Cancel"}</button></div></div></div>}
    {!step&&problem&&<p className={pages.w+" "+f.wr} role="alert">{problem}</p>}

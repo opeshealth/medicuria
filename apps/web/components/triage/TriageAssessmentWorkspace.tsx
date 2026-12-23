@@ -18,6 +18,10 @@ import {VITAL_FIELDS,AVPU,bodyMassIndex,buildObservations,readDeepLink} from "..
 import {arrivalPoint,commandLedger,defaultPoint,fill,outcomeTone,readHandoff,readOrder,recordedVitals,sendTriageSteps,signRefusal,staleChange,type HandoffKind,type RecordedObservation,type SignedStanding,type StepsResult,type TriageStep} from "../../lib/triage-handoff.mjs";
 import {stepWords,triageStepOf} from "../../lib/triage/emergency-record.mjs";
 import {SecondClinicianStep} from "./TriagePriorityPanel";
+import {EscalationReminder} from "./EscalationReminder";
+import {NEWS_NOT_FOR,newsApplies} from "../../lib/triage-news.mjs";
+import {GLUCOSE_UNITS,ageInMonths,glucoseToMmol} from "../../lib/triage/vital-range.mjs";
+import {useTriageOptions} from "../../lib/triage/use-triage-options";
 import {ConsultationAssignStep} from "./ConsultationAssignStep";
 import {locateSignedCase,readRecordedAssessment,type RecordedAssessment} from "./signed-cases";
 import {AcuityPolicyGovernance} from "./AcuityPolicyGovernance";
@@ -365,7 +369,7 @@ export function TriageAssessmentWorkspace(){
  async function begin(){if(busy||!row)return;setBusy("begin");setNotice(null);try{const {result,fresh}=await run(row,[{action:"ASSESSMENT_BEGIN"}]);if(result.kind!=="done")explain(result,row,fresh,"begin");}finally{setBusy("");}}
  async function save(e:React.FormEvent){
   e.preventDefault();if(busy||!row)return;setNotice(null);
-  const built=buildObservations(form,new Date(),()=>uuidV4(),row?.arrivedAt) as {errors:Record<string,string>;observations:Record<string,string>[]};
+  const built=buildObservations({...form,glucose:glucoseToMmol(form.glucose,options.glucoseUnit)},new Date(),()=>uuidV4(),row?.arrivedAt) as {errors:Record<string,string>;observations:Record<string,string>[]};
   const complaint=form.complaint.trim(),flags=form.redFlags.trim();
   const narrative=flags?complaint+"\n"+t.redFlagsPrefix+flags:complaint;
   const errs={...built.errors};
@@ -471,14 +475,17 @@ export function TriageAssessmentWorkspace(){
   setCaseId(next);keepCase(next);setForm(blank());setErrors({});setNotice(null);setOutcome(null);setStanding(null);setPointMissing(false);setSendCase(null);
  }
 
+ const options=useTriageOptions();
  const who=usePatientIdentities((rows??[]).map(r=>r.patientId));
  const label=(r:Row)=>patientLabel(who[r.patientId],locale)+" · "+(t.stages[r.stage]??t.stageUnknown)+" · "+t.arrived+" "+showTime(r.arrivedAt)+(r.safetyHold?" · "+t.hold:"")+(r.manualEscalation?" · "+t.escalated:"");
  const vital=(key:VitalKey)=>{const f=VITAL_FIELDS.find(x=>x.key===key)!;const id="m03-s03-"+key;const err=errText(t,errors[key]);
+  // The glucose meter's own unit (setting glucoseUnit); the record keeps mmol/L, shown beside it.
+  const glucose=key==="glucose"&&options.glucoseUnit!=="MMOL_L",per=GLUCOSE_UNITS[options.glucoseUnit].per,unit=glucose?GLUCOSE_UNITS[options.glucoseUnit].word:f.unit,low=glucose?Math.ceil(f.min*per*100)/100:f.min,high=glucose?Math.floor(f.max*per*100)/100:f.max;
   return <div className={styles.field} key={key}>
    <label htmlFor={id}>{(t as unknown as Record<string,string>)[key]}</label>
    <div className={styles.measure}><input id={id} inputMode="decimal" autoComplete="off" value={form[key]} onChange={set(key)} aria-invalid={err?true:undefined} aria-describedby={id+"-hint"+(err?" "+id+"-err":"")}/>
-    <span className={styles.unit} aria-hidden="true">{f.unit}</span></div>
-   <span id={id+"-hint"} className={styles.hint}>{fill(t.range,{range:fmt(f.min,locale)+"–"+fmt(f.max,locale)+" "+f.unit})}</span>
+    <span className={styles.unit} aria-hidden="true">{unit}</span></div>
+   <span id={id+"-hint"} className={styles.hint}>{fill(t.range,{range:fmt(low,locale)+"–"+fmt(high,locale)+" "+unit})}{glucose&&form.glucose.trim()?" = "+glucoseToMmol(form.glucose,options.glucoseUnit).replace(".",locale==="fr"?",":".")+" mmol/L":""}</span>
    {err&&<span id={id+"-err"} className={styles.error}>{err}</span>}
   </div>;};
  const bmi=bodyMassIndex(form.weight,form.height);
@@ -584,7 +591,8 @@ export function TriageAssessmentWorkspace(){
        <textarea id="m03-s03-redflags" rows={2} maxLength={500} value={form.redFlags} onChange={set("redFlags")} aria-describedby="m03-s03-redflags-hint"/>
        <span id="m03-s03-redflags-hint" className={styles.hint}>{t.redFlagsHint}</span></div></div>
      <div className={styles.card}><h2><Activity aria-hidden="true"/>{t.vitalsHeading}</h2><p className={styles.hint}>{t.vitalsHint}</p>
-      {newsPreview&&(
+      {newsPreview&&!newsApplies(row?who[row.patientId]:null)&&<p className={styles.hint} role="note">{NEWS_NOT_FOR[locale]}</p>}
+      {newsPreview&&newsApplies(row?who[row.patientId]:null)&&(
        <aside className={styles.newsBox} data-band={newsPreview.band} aria-live="polite">
         <div className={styles.newsTop}>
          <strong>{fill(t.newsScore,{total:String(newsPreview.total),band:t.newsBands[newsPreview.band]??newsPreview.band})}</strong>
@@ -647,9 +655,12 @@ export function TriageAssessmentWorkspace(){
       {noticeLine("save")}
      </div>
     </form>
-    <RecordedForVisit key={row.caseId} t={t} locale={locale} recorded={recorded&&recorded.caseId===row.caseId?recorded:null} onRetry={()=>void loadRecorded(row.patientId,row.caseId)}
+    <RecordedForVisit key={row.caseId} age={who[row.patientId]?.age??null} t={t} locale={locale} recorded={recorded&&recorded.caseId===row.caseId?recorded:null} onRetry={()=>void loadRecorded(row.patientId,row.caseId)}
      escalation={{escalated:row.manualEscalation===true||(escalation?.caseId===row.caseId&&escalation.state==="done"),failed:escalation?.caseId===row.caseId&&escalation.state==="failed",busy:busy==="escalate",disabled:!!busy,onEscalate:reason=>void escalate(reason)}}/>
     {signCardShown&&<div className={styles.card} id="m03-s03-sign"><h2><PenLine aria-hidden="true"/>{sendMode||pointsPending?t.signSendHeading:t.signHeading}</h2><p className={styles.hint}>{t.signHint}</p>
+     {/* The page has its own "Escalate now" above; here only the reminder, about the readings that are signed. */}
+     <EscalationReminder key={row.caseId} months={ageInMonths(who[row.patientId])} lang={locale} className={styles.hint} escalated={row.manualEscalation===true||(escalation?.caseId===row.caseId&&escalation.state==="done")}
+      readings={recorded&&recorded.caseId===row.caseId&&recorded.state==="ready"?recordedVitals(recorded.record.observations).flatMap(x=>x.latest?[{code:x.latest.code,unit:x.latest.unit??"",value:x.latest.value,label:readingName(t,x.sign)}]:[]):[]}/>
      {pointsPending&&<div id="m03-s03-sign-wait"><StateMessage kind="loading" message={t.pointsLoading}/></div>}
      {sendMode&&<div className={styles.field}><label htmlFor="m03-s03-send-point">{t.point}</label>
       <select id="m03-s03-send-point" ref={pointRef} required value={pointId} aria-invalid={pointMissing&&!pointId?true:undefined} aria-describedby={"m03-s03-send-point-hint"+(pointMissing&&!pointId?" m03-s03-send-point-err":"")}
@@ -705,11 +716,13 @@ function AlertTone(){
  },[]);
  return null;
 }
+/** The words of one recorded sign, as the form names it. */
+function readingName(t:T,sign:string){const labels=t as unknown as Record<string,string>,field=sign==="SPO2"?"spo2":sign==="AVPU"?"avpu":VITAL_FIELDS.find(f=>f.code===sign||f.code.endsWith("_"+sign))?.key;return (field&&labels[field])||t.recOther;}
 type Escalation={escalated:boolean;failed:boolean;busy:boolean;disabled:boolean;onEscalate:(reason:string)=>void};
-function RecordedForVisit({t,locale,recorded,onRetry,escalation}:{t:T;locale:Locale;recorded:Recorded|null;onRetry:()=>void;escalation:Escalation}){
+function RecordedForVisit({t,locale,recorded,onRetry,escalation,age}:{age:number|null;t:T;locale:Locale;recorded:Recorded|null;onRetry:()=>void;escalation:Escalation}){
  const [other,setOther]=useState(false),[reason,setReason]=useState(""),[reasonMissing,setReasonMissing]=useState(false);
  const labels=t as unknown as Record<string,string>;
- const labelOf=(sign:string)=>{const field=sign==="SPO2"?"spo2":sign==="AVPU"?"avpu":VITAL_FIELDS.find(f=>f.code===sign||f.code.endsWith("_"+sign))?.key;return (field&&labels[field])||t.recOther;};
+ const labelOf=(sign:string)=>readingName(t,sign);
  const shown=(sign:string,o:RecordedObservation)=>sign==="AVPU"?(labels["avpu"+o.value]??o.value)
   :(locale==="fr"?o.value.replace(".",","):o.value)+(o.unit?" "+o.unit:"")+(sign==="SPO2"?" · "+(o.code==="SPO2_ON_OXYGEN"?t.onOxygen:t.roomAir):"");
  const body=()=>{
@@ -722,14 +735,14 @@ function RecordedForVisit({t,locale,recorded,onRetry,escalation}:{t:T;locale:Loc
   const awareness=latest("AVPU")?.value;
   const scored={respiratoryRate:number("RESPIRATORY_RATE"),spo2:number("SPO2"),onSupplementalOxygen:latest("SPO2")?.code==="SPO2_ON_OXYGEN",systolicBp:number("BP_SYSTOLIC"),heartRate:number("HEART_RATE"),temperatureC:number("BODY_TEMPERATURE"),
    avpu:awareness&&(AVPU as readonly string[]).includes(awareness)?awareness as AvpuLevel:undefined};
-  const news=Object.values(scored).some(v=>v!==null&&v!==undefined&&v!==false)?calculateNews2(scored):null;
+  const applies=newsApplies({age}),news=applies&&Object.values(scored).some(v=>v!==null&&v!==undefined&&v!==false)?calculateNews2(scored):null;
   const urgent=!!news&&(news.total>=5||news.hasExtremeSingleParameter);
   const earlier=signs.flatMap(s=>s.earlier.map(o=>({sign:s.sign,o})));
   return <>
    <div><p className={styles.recordedTerm}>{t.complaintHeading}</p><p className={styles.recordedText}>{complaint||t.recNoComplaint}</p></div>
    {arrival&&<div><p className={styles.recordedTerm}>{t.recArrival}</p><p className={styles.recordedText}>{arrival}</p></div>}
    <div><p className={styles.recordedTerm}>{t.vitalsHeading}</p>
-    {signs.length===0?<p className={styles.recordedText}>{t.recNoVitals}</p>:<ul className={styles.recordedList}>{signs.map(s=>{const o=s.latest!,points=newsPoints(s.sign,o.value);
+    {signs.length===0?<p className={styles.recordedText}>{t.recNoVitals}</p>:<ul className={styles.recordedList}>{signs.map(s=>{const o=s.latest!,points=applies?newsPoints(s.sign,o.value):0;
      return <li key={s.sign} data-m03-recorded-sign={s.sign}>
       <span className={styles.recordedTerm}>{labelOf(s.sign)}</span>
       <span className={styles.recordedValue}>{shown(s.sign,o)}</span>

@@ -44,6 +44,9 @@ final class DirectorGovernancePgTest {
  @Test void wrongPermissionAndOtherFacilityAreRefused(){
   ready();var s=service();
   denied("capability_denied",()->s.registerComplaint(as(manager,fac,"gov:read"),m("commandId",UUID.randomUUID(),"source","STAFF","subject","Synthetic","detail","Synthetic")));
+  // The desk registers with its own right and still reads none.
+  assertNotNull(s.registerComplaint(as(manager,fac,"gov:complaints_register"),m("commandId",UUID.randomUUID(),"source","FAMILY","subject","Synthetic desk","detail","Synthetic")).get("id"));
+  denied("capability_denied",()->s.complaints(as(manager,fac,"gov:complaints_register"),null,10));
   denied("capability_denied",()->s.complaints(as(manager,fac),null,10));
   s.registerComplaint(dir(),m("commandId",UUID.randomUUID(),"source","STAFF","subject","Synthetic","detail","Synthetic"));
   assertTrue(((List<?>)s.complaints(as(director,UUID.randomUUID(),"gov:read"),null,10).get("items")).isEmpty(),"another hospital sees nothing");

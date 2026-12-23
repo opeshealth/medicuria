@@ -80,6 +80,12 @@ public class AuditApi{
     @RequestParam(defaultValue="0")int offset){
   return ok(store.provenance(actor(jwt),id,limit,offset));
  }
+ @GetMapping("/record-openings")
+ public ResponseEntity<List<Map<String,Object>>> openings(@AuthenticationPrincipal Jwt jwt,
+    @RequestParam(required=false)UUID patient,@RequestParam(required=false)UUID staff,
+    @RequestParam(defaultValue="25")int limit,@RequestParam(defaultValue="0")int offset){
+  return ok(store.openings(actor(jwt),patient,staff,limit,offset));
+ }
  public record RescindBody(String reason){}
  @PostMapping("/retention/holds")
  public ResponseEntity<Object> placeHold(@AuthenticationPrincipal Jwt jwt,

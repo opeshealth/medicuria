@@ -8,7 +8,7 @@ import org.medicuria.operations.billing.BillingLedgerPort.AllocationView;
 
 /**
  * Invoice-level adjustments reached from the invoice screen. Payer allocation is a thin adapter over the existing
- * {@link BillingService#allocatePayerShare}: no new business rule, permission m19:payer is enforced there. The business key is
+ * {@link BillingService#allocatePayerShare}: no new business rule, permission m19:payer or m19:payer_share is enforced there. The business key is
  * derived from the actor and the Idempotency-Key, so a retry of the same request is a replay and never a second allocation.
  */
 @Service
@@ -19,7 +19,7 @@ public class InvoiceAdjustmentService {
  static String allocationKey(Cmd c){return "INVOICE-ALLOC|"+c.actor().actor()+"|"+c.id();}
 
  public AllocationView allocate(Cmd c,UUID invoiceId,Map<String,Object> raw){
-  c.actor().require("m19:payer");   // checked here too, before the body is read; allocatePayerShare checks it again
+  BillingService.requireShare(c.actor());   // checked here too, before the body is read; allocatePayerShare checks it again
   Body b=Body.of(raw,"payerRef","claimRef","amountMinor");
   return billing.allocatePayerShare(c,invoiceId,b.text("payerRef",120),b.optText("claimRef",120),b.minor("amountMinor"),allocationKey(c));
  }
@@ -27,7 +27,7 @@ public class InvoiceAdjustmentService {
  /** Allocate a percentage of the invoice total to one payer (drawn "Payers" split): floor(total x percentBp / 10000),
   *  then the ordinary allocation rules apply (balance, idempotency, journal). */
  public AllocationView allocatePercent(Cmd c,UUID invoiceId,Map<String,Object> raw){
-  c.actor().require("m19:payer");
+  BillingService.requireShare(c.actor());
   Body b=Body.of(raw,"payerRef","percentBp","claimRef");
   long bp=b.minor("percentBp");
   if(bp<=0||bp>10000)throw BillingException.bad("invalid_percentBp");
@@ -46,7 +46,7 @@ public class InvoiceAdjustmentService {
  }
  /** Release one allocation back to the patient from the invoice screen. */
  public AllocationView release(Cmd c,UUID invoiceId,UUID allocationId,Map<String,Object> raw){
-  c.actor().require("m19:payer");
+  BillingService.requireShare(c.actor());
   Body b=Body.of(raw,"reason");
   checkAllocation(c.actor(),invoiceId,allocationId);
   return billing.releasePayerShare(c,allocationId,b.text("reason",240));

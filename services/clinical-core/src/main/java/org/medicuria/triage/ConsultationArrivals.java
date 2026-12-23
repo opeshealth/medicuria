@@ -128,18 +128,28 @@ public final class ConsultationArrivals {
   +"a.answers::text,a.state,"
   // The stage follows the gate: queued once a ticket exists, else the open hold's waiting reason (AWAITING_PAYMENT = at the cashier), else what
   // the gate answered at identification. The stored admission is not rewritten; it is read through the live queue and hold.
-  +"CASE WHEN q.state IS NOT NULL THEN 'QUEUED' WHEN h.waiting_reason IS NOT NULL THEN h.waiting_reason ELSE a.admission END,"
-  +"a.entry_id,q.state,a.revision,a.recorded_at,a.visit_type,a.payment_intent,a.pay_later_reason,"
+  +"CASE WHEN q.state IS NOT NULL THEN 'QUEUED' WHEN h.waiting_reason IS NOT NULL THEN h.waiting_reason WHEN x.expired_at IS NOT NULL THEN 'HOLD_EXPIRED' ELSE a.admission END,"
+  // The ticket this visit has now: one placed after triage or after paying is found by the visit, not only the one placed at the desk.
+  +"COALESCE(q.entry_id,a.entry_id),q.state,a.revision,a.recorded_at,a.visit_type,a.payment_intent,a.pay_later_reason,"
   +"CASE WHEN q.state IS NOT NULL THEN q.payment_state WHEN h.waiting_reason='AWAITING_PAYMENT' THEN 'AWAITING_PAYMENT' "
   +"WHEN a.payment_deferred THEN 'EMERGENCY_PAYMENT_DEFERRED' END,a.payment_deferred,"
   +"a.appointment_id,a.expected_patient_id,CASE WHEN a.state='CANCELLED' THEN a.cancel_reason WHEN q.state='REMOVED' THEN q.end_reason END,p.block_label,p.floor_label,a.booking_reason "
   +"FROM consultation_arrivals a JOIN consultation_points p ON p.tenant_id=a.tenant_id AND p.facility_id=a.facility_id AND p.point_id=a.point_id "
   // The queue state of the visit this arrival started: the patient's latest entry at the point since the arrival.
-  +"LEFT JOIN LATERAL (SELECT e.state,e.payment_state,e.end_reason FROM consultation_queue_entries e WHERE a.patient_id IS NOT NULL AND e.tenant_id=a.tenant_id AND e.facility_id=a.facility_id "
-  +"AND e.patient_id=a.patient_id AND e.point_id=a.point_id AND e.queued_at>=a.recorded_at ORDER BY e.queued_at DESC,e.entry_id DESC LIMIT 1) q ON true "
+  +"LEFT JOIN LATERAL (SELECT e.entry_id,e.state,e.payment_state,e.end_reason FROM consultation_queue_entries e WHERE a.patient_id IS NOT NULL AND e.tenant_id=a.tenant_id AND e.facility_id=a.facility_id "
+  +"AND e.patient_id=a.patient_id AND e.point_id=a.point_id AND e.queued_at>=a.recorded_at "
+  // A ticket placed after the patient came back belongs to the later arrival.
+  +"AND NOT EXISTS (SELECT 1 FROM consultation_arrivals n WHERE n.tenant_id=a.tenant_id AND n.facility_id=a.facility_id AND n.patient_id=a.patient_id AND n.point_id=a.point_id "
+  +"AND n.state<>'CANCELLED' AND n.recorded_at>a.recorded_at AND n.recorded_at<=e.queued_at) ORDER BY e.queued_at DESC,e.entry_id DESC LIMIT 1) q ON true "
   // The open held request for the patient at the point since the arrival (one at most: V488 unique open index).
   +"LEFT JOIN LATERAL (SELECT hr.waiting_reason FROM consultation_held_requests hr WHERE a.patient_id IS NOT NULL AND hr.tenant_id=a.tenant_id "
-  +"AND hr.facility_id=a.facility_id AND hr.patient_id=a.patient_id AND hr.point_id=a.point_id AND hr.released_at IS NULL AND hr.held_at>=a.recorded_at LIMIT 1) h ON true ";
+  +"AND hr.facility_id=a.facility_id AND hr.patient_id=a.patient_id AND hr.point_id=a.point_id AND hr.released_at IS NULL AND hr.held_at>=a.recorded_at LIMIT 1) h ON true "
+  // The latest request since the arrival, when it ran out while the patient was still not eligible (V1237): reception may send the patient again.
+  +"LEFT JOIN LATERAL (SELECT lr.expired_at FROM (SELECT hx.expired_at FROM consultation_held_requests hx WHERE a.patient_id IS NOT NULL AND hx.tenant_id=a.tenant_id "
+  +"AND hx.facility_id=a.facility_id AND hx.patient_id=a.patient_id AND hx.point_id=a.point_id AND hx.held_at>=a.recorded_at ORDER BY hx.held_at DESC LIMIT 1) lr WHERE lr.expired_at IS NOT NULL) x ON true ";
+ /** True when the visit an arrival {@code v} started has ended: its latest ticket at the point was completed or removed. The person may arrive again. */
+ private static final String ENDED="COALESCE((SELECT e.state FROM consultation_queue_entries e WHERE e.tenant_id=v.tenant_id AND e.facility_id=v.facility_id AND e.patient_id=v.patient_id "
+  +"AND e.point_id=v.point_id AND e.queued_at>=v.recorded_at ORDER BY e.queued_at DESC,e.entry_id DESC LIMIT 1),'WAITING') IN ('COMPLETED','REMOVED')";
  private static Arrival arrival(ResultSet r) throws SQLException {
   var answers=ContentJson.objects(ContentJson.parse(r.getString(14).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
   return new Arrival(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),r.getString(4),r.getString(5),r.getBoolean(6),r.getObject(7,LocalDate.class),r.getInt(8),
@@ -149,7 +159,7 @@ public final class ConsultationArrivals {
  }
  /**
   * Records an arrival and gives it the next number of the service day. The same command returns the same ticket; a patient already holding a
-  * live ticket at the point today gets that ticket back, never a second number.
+  * live ticket at the point today gets that ticket back, never a second number. One whose visit there has ended gets a new number.
   */
  public Recorded record(TrustedAccessContext a,NewArrival n,LocalDate serviceDay,Instant now){
   if(n==null||n.command()==null||n.pointId()==null||!CHANNELS.contains(n.channel())||(n.patient()==null&&n.declaredName()==null)||serviceDay==null
@@ -176,7 +186,7 @@ public final class ConsultationArrivals {
    UUID person=n.patient()!=null?n.patient():n.expectedPatient();
    if(person!=null){
     SafetySql.one(c,"SELECT pg_advisory_xact_lock(hashtextextended(?::text,0))::text",r->1,"arrival|"+a.tenantId()+"|"+a.facilityId()+"|"+person+"|"+n.pointId()+"|"+serviceDay);
-    var live=SafetySql.one(c,"SELECT arrival_id,queue_number,state,revision FROM consultation_arrivals WHERE patient_id=? AND point_id=? AND service_day=? AND state<>'CANCELLED' ORDER BY recorded_at DESC LIMIT 1",
+    var live=SafetySql.one(c,"SELECT v.arrival_id,v.queue_number,v.state,v.revision FROM consultation_arrivals v WHERE v.patient_id=? AND v.point_id=? AND v.service_day=? AND v.state<>'CANCELLED' AND NOT ("+ENDED+") ORDER BY v.recorded_at DESC LIMIT 1",
      r->new Recorded(r.getObject(1,UUID.class),r.getInt(2),false,person,n.pointId(),r.getString(3),r.getInt(4)),person,n.pointId(),serviceDay);
     if(live.isPresent())return live.get();
    }
@@ -220,14 +230,16 @@ public final class ConsultationArrivals {
   * appointmentPoints: M02 service code to check-in point code, default empty (reception is asked for the point).
   * staffOnDutyOnly: the doctor and nurse lists of a point hold only staff on duty today when a roster exists, default true as drawn.
   */
- public record ArrivalSettings(Map<String,String> appointmentPoints,boolean staffOnDutyOnly,long version,Instant changedAt,UUID changedBy,String reasonCode){}
- static final ArrivalSettings DEFAULTS=new ArrivalSettings(Map.of(),true,0,null,null,null);
+ public record ArrivalSettings(Map<String,String> appointmentPoints,boolean staffOnDutyOnly,long version,Instant changedAt,UUID changedBy,String reasonCode,
+   // V1237: the further settings by name (ArrivalOption), each with its default when the hospital has not chosen.
+   Map<String,Object> options){}
+ static final ArrivalSettings DEFAULTS=new ArrivalSettings(Map.of(),true,0,null,null,null,ArrivalOption.withDefaults(Map.of()));
  private static ArrivalSettings settingsRow(ResultSet r) throws SQLException {
   var points=new TreeMap<String,String>();
   ContentJson.object(ContentJson.parse(r.getString(1).getBytes(java.nio.charset.StandardCharsets.UTF_8))).forEach((k,v)->points.put(k,String.valueOf(v)));
-  return new ArrivalSettings(Collections.unmodifiableMap(points),r.getBoolean(2),r.getLong(3),r.getTimestamp(4).toInstant(),r.getObject(5,UUID.class),r.getString(6));
+  return new ArrivalSettings(Collections.unmodifiableMap(points),r.getBoolean(2),r.getLong(3),r.getTimestamp(4).toInstant(),r.getObject(5,UUID.class),r.getString(6),ArrivalOption.withDefaults(ArrivalOption.SafetySqlText.parse(r.getString(7))));
  }
- private static final String SETTINGS="SELECT appointment_points::text,staff_on_duty_only,version,changed_at,changed_by,reason_code FROM consultation_arrival_settings ";
+ private static final String SETTINGS="SELECT appointment_points::text,staff_on_duty_only,version,changed_at,changed_by,reason_code,options::text FROM consultation_arrival_settings ";
  private static ArrivalSettings settingsIn(Connection c) throws SQLException {
   return SafetySql.one(c,SETTINGS+"ORDER BY version DESC LIMIT 1",ConsultationArrivals::settingsRow).orElse(DEFAULTS);
  }
@@ -245,7 +257,15 @@ public final class ConsultationArrivals {
   * the same change answers as before. The version row and its audit row are written in one transaction.
   */
  public ArrivalSettings changeSettings(TrustedAccessContext a,UUID command,long seenVersion,Map<String,String> points,Boolean onDutyOnly,String reasonCode,Instant now){
-  if(command==null||seenVersion<0||(points==null)==(onDutyOnly==null)||reasonCode==null||!REASON.matcher(reasonCode).matches()
+  return changeSettings(a,command,seenVersion,points,onDutyOnly,null,null,reasonCode,now);
+ }
+ /** One of the further settings (V1237) in a new version, under the same rules; {@code value} is checked against what the setting takes. */
+ public ArrivalSettings changeOption(TrustedAccessContext a,UUID command,long seenVersion,ArrivalOption option,Object value,String reasonCode,Instant now){
+  Objects.requireNonNull(option);
+  return changeSettings(a,command,seenVersion,null,null,option,option.checked(value),reasonCode,now);
+ }
+ private ArrivalSettings changeSettings(TrustedAccessContext a,UUID command,long seenVersion,Map<String,String> points,Boolean onDutyOnly,ArrivalOption option,Object value,String reasonCode,Instant now){
+  if(command==null||seenVersion<0||(points==null?0:1)+(onDutyOnly==null?0:1)+(option==null?0:1)!=1||reasonCode==null||!REASON.matcher(reasonCode).matches()
      ||points!=null&&(points.size()>MAX_MAPPED||points.entrySet().stream().anyMatch(e->!RESOURCE.matcher(e.getKey()).matches()||!POINT_CODE.matcher(e.getValue()).matches())))throw new IllegalArgumentException("settings");
   return tx(c->{
    // One writer per facility at a time, so versions stay gap-free.
@@ -254,7 +274,8 @@ public final class ConsultationArrivals {
    if(replay.isPresent()){
     var o=replay.get();
     if(o.version()!=seenVersion+1||!a.actorId().equals(o.changedBy())||!reasonCode.equals(o.reasonCode())||points!=null&&!points.equals(o.appointmentPoints())
-       ||onDutyOnly!=null&&onDutyOnly!=o.staffOnDutyOnly())throw new ConsultationJdbc.Refused("conflict");
+       ||onDutyOnly!=null&&onDutyOnly!=o.staffOnDutyOnly()
+       ||option!=null&&!value.equals(o.options().get(option.field)))throw new ConsultationJdbc.Refused("conflict");
     return o;
    }
    var current=settingsIn(c);
@@ -266,10 +287,13 @@ public final class ConsultationArrivals {
     var known=new HashSet<>(SafetySql.query(c,"SELECT code FROM consultation_points",r->r.getString(1)));
     if(!known.containsAll(points.values()))throw new ConsultationJdbc.Refused("invalid_request");
    }
-   SafetySql.exec(c,"INSERT INTO consultation_arrival_settings (tenant_id,facility_id,version,command_id,appointment_points,staff_on_duty_only,reason_code,changed_by,changed_at) VALUES (?,?,?,?,?::jsonb,?,?,?,?)",
-    a.tenantId(),a.facilityId(),seenVersion+1,command,ContentJson.canonical(new TreeMap<String,Object>(mapped)),duty,reasonCode,a.actorId(),now);
-   audit(c,a,a.facilityId(),null,"arrival.settings_changed",reasonCode+"; "+(points!=null?"appointmentPoints="+points.size():"staffOnDutyOnly="+duty),now);
-   return new ArrivalSettings(mapped,duty,seenVersion+1,now,a.actorId(),reasonCode);
+   // Only what the hospital chose is stored; the rest keeps following its default.
+   var chosen=new TreeMap<String,Object>(ArrivalOption.SafetySqlText.latestOptions(c));
+   if(option!=null)chosen.put(option.field,value);
+   SafetySql.exec(c,"INSERT INTO consultation_arrival_settings (tenant_id,facility_id,version,command_id,appointment_points,staff_on_duty_only,reason_code,changed_by,changed_at,options) VALUES (?,?,?,?,?::jsonb,?,?,?,?,?::jsonb)",
+    a.tenantId(),a.facilityId(),seenVersion+1,command,ContentJson.canonical(new TreeMap<String,Object>(mapped)),duty,reasonCode,a.actorId(),now,ContentJson.canonical(chosen));
+   audit(c,a,a.facilityId(),null,"arrival.settings_changed",reasonCode+"; "+(points!=null?"appointmentPoints="+points.size():option!=null?option.field:"staffOnDutyOnly="+duty),now);
+   return new ArrivalSettings(mapped,duty,seenVersion+1,now,a.actorId(),reasonCode,ArrivalOption.withDefaults(chosen));
   });
  }
  public Arrival find(UUID arrivalId){
@@ -363,7 +387,7 @@ public final class ConsultationArrivals {
  public Map<String,Object> dayCounts(LocalDate serviceDay,UUID point,java.time.ZoneId zone,ReceptionFee fee){
   // Same joins as ARRIVAL (stage via the live queue and open hold), reduced to the columns the counts need.
   record Row(String state,String admission,String queueState,String paymentState,String channel,UUID pointId,String nameEn,String nameFr,Instant at,UUID arrival,UUID patient,boolean deferred){}
-  String sql="SELECT a.state,CASE WHEN q.state IS NOT NULL THEN 'QUEUED' WHEN h.waiting_reason IS NOT NULL THEN h.waiting_reason ELSE a.admission END,q.state,"
+  String sql="SELECT a.state,CASE WHEN q.state IS NOT NULL THEN 'QUEUED' WHEN h.waiting_reason IS NOT NULL THEN h.waiting_reason WHEN x.expired_at IS NOT NULL THEN 'HOLD_EXPIRED' ELSE a.admission END,q.state,"
    +"CASE WHEN q.state IS NOT NULL THEN q.payment_state WHEN h.waiting_reason='AWAITING_PAYMENT' THEN 'AWAITING_PAYMENT' END,a.channel,a.point_id,p.name_en,p.name_fr,a.recorded_at,"
    +"a.arrival_id,a.patient_id,a.payment_deferred "
    +ARRIVAL.substring(ARRIVAL.indexOf("FROM consultation_arrivals a"))
@@ -397,6 +421,29 @@ public final class ConsultationArrivals {
   return tx(c->SafetySql.query(c,ARRIVAL+"WHERE a.service_day=? AND (?::uuid IS NULL OR a.point_id=?::uuid) ORDER BY a.queue_number LIMIT ?",ConsultationArrivals::arrival,
    serviceDay,point==null?null:point.toString(),point==null?null:point.toString(),limit));
  }
+ /** The later of the arrival and the moment its request ran out; {@code since} is compared with it. Four values: day, day, since, then the point twice. */
+ private static final String DAY_OR_OPEN="WHERE (a.service_day=? OR (a.service_day<? AND GREATEST(a.recorded_at,COALESCE(x.expired_at,a.recorded_at))>=? AND a.state<>'CANCELLED' "
+  +"AND COALESCE(q.state,'WAITING') NOT IN ('COMPLETED','REMOVED') "
+  +"AND NOT EXISTS (SELECT 1 FROM consultation_queue_entries d WHERE d.tenant_id=a.tenant_id AND d.facility_id=a.facility_id AND d.patient_id=a.patient_id AND d.queued_at>=a.recorded_at "
+  +"AND d.state IN ('IN_CONSULTATION','COMPLETED') AND d.point_id<>a.point_id))) AND (?::uuid IS NULL OR a.point_id=?::uuid) ";
+ /** The day's arrivals, after the ones of earlier days since {@code since} whose visit has not ended (setting openArrivalHours): midnight empties no list. */
+ public List<Arrival> dayAndOpen(LocalDate serviceDay,Instant since,UUID point,int limit){
+  return tx(c->SafetySql.query(c,ARRIVAL+DAY_OR_OPEN+"ORDER BY a.service_day,a.queue_number LIMIT ?",ConsultationArrivals::arrival,
+   serviceDay,serviceDay,since,point==null?null:point.toString(),point==null?null:point.toString(),limit));
+ }
+ /** From when an unfinished arrival is still listed; a moment after {@code now} when the hospital lists only today's (0 hours). */
+ public Instant openSince(Instant now){
+  int hours=(Integer)tx(ArrivalOption.OPEN_ARRIVAL_HOURS::in);
+  return hours==0?now.plusMillis(1):now.minus(java.time.Duration.ofHours(hours));
+ }
+ /** The request of this arrival that ran out, as it was asked, so reception can ask it again; empty when none ran out or a newer one is open. */
+ public Optional<ConsultationJdbc.NewEntry> expiredRequest(UUID arrivalId){
+  return tx(c->SafetySql.one(c,"SELECT x.patient_id,x.point_id,x.source,x.triage_case_id,x.encounter_id,x.expired_at FROM consultation_arrivals a "
+   +"JOIN consultation_held_requests x ON x.tenant_id=a.tenant_id AND x.facility_id=a.facility_id AND x.patient_id=a.patient_id AND x.point_id=a.point_id AND x.held_at>=a.recorded_at "
+   +"WHERE a.arrival_id=? AND a.state='REGISTERED' ORDER BY x.held_at DESC LIMIT 1",
+   r->r.getTimestamp(6)==null?Optional.<ConsultationJdbc.NewEntry>empty():Optional.of(new ConsultationJdbc.NewEntry(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),
+    r.getObject(4,UUID.class),r.getObject(5,UUID.class),null,false,null)),arrivalId).orElse(Optional.empty()));
+ }
  /**
   * The day's arrivals that still need a triage case: identified, held by the gate for triage (or never answered by it), and nobody has worked on a
   * triage of the patient since the arrival. The triage queue lists cases only, so without this answer such a patient is in no nurse's list.
@@ -404,14 +451,16 @@ public final class ConsultationArrivals {
   * arrival's, so a ticket at any point, or a hold that names a triage case, since the arrival also ends the wait. A case left open from an
   * earlier visit does not hide the new arrival: only work since the arrival counts (V451 index, facility scope, no clinical content).
   */
- public Set<UUID> awaitingTriage(LocalDate serviceDay,UUID point){
+ public Set<UUID> awaitingTriage(LocalDate serviceDay,UUID point){return awaitingTriage(serviceDay,Instant.parse("9999-01-01T00:00:00Z"),point);}
+ /** As above, with the unfinished arrivals of earlier days since {@code since} ({@link #openSince}). */
+ public Set<UUID> awaitingTriage(LocalDate serviceDay,Instant since,UUID point){
   return new HashSet<>(tx(c->SafetySql.query(c,"SELECT a.arrival_id "+ARRIVAL.substring(ARRIVAL.indexOf("FROM consultation_arrivals a"))
-    +"WHERE a.service_day=? AND (?::uuid IS NULL OR a.point_id=?::uuid) AND a.state='REGISTERED' AND a.patient_id IS NOT NULL AND q.state IS NULL "
+    +DAY_OR_OPEN+"AND a.state='REGISTERED' AND a.patient_id IS NOT NULL AND q.state IS NULL "
     +"AND COALESCE(h.waiting_reason,a.admission,'AWAITING_TRIAGE')='AWAITING_TRIAGE' "
     +"AND NOT EXISTS (SELECT 1 FROM medicuria_triage_open_patients o WHERE o.tenant_id=a.tenant_id AND o.facility_id=a.facility_id AND o.patient_id=a.patient_id AND o.updated_at>=a.recorded_at) "
     +"AND NOT EXISTS (SELECT 1 FROM consultation_queue_entries e WHERE e.tenant_id=a.tenant_id AND e.facility_id=a.facility_id AND e.patient_id=a.patient_id AND e.queued_at>=a.recorded_at) "
     +"AND NOT EXISTS (SELECT 1 FROM consultation_held_requests t WHERE t.tenant_id=a.tenant_id AND t.facility_id=a.facility_id AND t.patient_id=a.patient_id AND t.triage_case_id IS NOT NULL AND t.held_at>=a.recorded_at)",
-   r->r.getObject(1,UUID.class),serviceDay,point==null?null:point.toString(),point==null?null:point.toString())));
+   r->r.getObject(1,UUID.class),serviceDay,serviceDay,since,point==null?null:point.toString(),point==null?null:point.toString())));
  }
  /** Staff confirm who a self-registered or gate-registered person is: the arrival now names the M01 patient. The desk also records
   *  this visit's type and payment intent (V521; the handler has already closed the codes and the pay-later pairing). */
@@ -432,7 +481,7 @@ public final class ConsultationArrivals {
     SafetySql.exec(c,"UPDATE consultation_arrivals SET point_id=?,point_changed_from=? WHERE arrival_id=?",pointId,declared,arrivalId);
     row[2]=pointId;
    }
-   if(SafetySql.one(c,"SELECT 1 FROM consultation_arrivals WHERE patient_id=? AND point_id=? AND service_day=? AND state<>'CANCELLED' AND arrival_id<>?",r->1,patient,row[2],row[3],arrivalId).isPresent())
+   if(SafetySql.one(c,"SELECT 1 FROM consultation_arrivals v WHERE v.patient_id=? AND v.point_id=? AND v.service_day=? AND v.state<>'CANCELLED' AND v.arrival_id<>? AND NOT ("+ENDED+")",r->1,patient,row[2],row[3],arrivalId).isPresent())
     throw new ConsultationJdbc.Refused("already_arrived");
    // The V1152 trigger stamps the facility's emergency payment rule on the row in this statement; RETURNING reads what it decided.
    boolean deferred=SafetySql.one(c,"UPDATE consultation_arrivals SET patient_id=?,state='REGISTERED',visit_type=?,payment_intent=?,pay_later_reason=?,revision=revision+1,updated_by=?,updated_at=? WHERE arrival_id=? RETURNING payment_deferred",
@@ -459,12 +508,19 @@ public final class ConsultationArrivals {
  }
  public int cancel(TrustedAccessContext a,UUID arrivalId,int expected,String reason,Instant now){
   return tx(c->{
-   var row=SafetySql.one(c,"SELECT state,revision,patient_id FROM consultation_arrivals WHERE arrival_id=? FOR NO KEY UPDATE",
-    r->new Object[]{r.getString(1),r.getInt(2),r.getObject(3,UUID.class)},arrivalId).orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
+   var row=SafetySql.one(c,"SELECT state,revision,patient_id,point_id,recorded_at FROM consultation_arrivals WHERE arrival_id=? FOR NO KEY UPDATE",
+    r->new Object[]{r.getString(1),r.getInt(2),r.getObject(3,UUID.class),r.getObject(4,UUID.class),r.getTimestamp(5).toInstant()},arrivalId).orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
    if((int)row[1]!=expected)throw new ConsultationJdbc.Refused("stale_revision");
    if("CANCELLED".equals(row[0]))throw new ConsultationJdbc.Refused("state_conflict");
    SafetySql.exec(c,"UPDATE consultation_arrivals SET state='CANCELLED',cancel_reason=?,revision=revision+1,updated_by=?,updated_at=? WHERE arrival_id=?",reason,a.actorId(),now,arrivalId);
    audit(c,a,arrivalId,(UUID)row[2],"arrival.cancelled",reason,now);
+   // The person has left: a request this visit held for the point is closed with it, so paying later or signing triage places no ticket.
+   if(row[2]!=null){
+    ConsultationJdbc.lockPatient(c,a,(UUID)row[2]);
+    for(UUID hold:SafetySql.query(c,"SELECT hold_id FROM consultation_held_requests WHERE patient_id=? AND point_id=? AND released_at IS NULL AND held_at>=?",
+       r->r.getObject(1,UUID.class),row[2],row[3],row[4]))
+     ConsultationJdbc.closeHold(c,a,hold,(UUID)row[2],"NOT_NEEDED",null,"hold.dropped","the arrival was cancelled",now);
+   }
    var payload=new LinkedHashMap<String,Object>();payload.put("arrivalId",arrivalId.toString());
    outbox(c,a,arrivalId,expected+1,"consultation.arrival.cancelled",payload);
    return expected+1;

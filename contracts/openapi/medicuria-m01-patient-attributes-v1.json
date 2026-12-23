@@ -57,7 +57,7 @@
         "type": "object",
         "additionalProperties": false,
         "minProperties": 1,
-        "description": "One search mode per request: legalName, dateOfBirth, legalName with dateOfBirth, phone, or recordPrefix.",
+        "description": "One search mode per request: legalName, dateOfBirth, legalName with dateOfBirth, phone, recordPrefix, or fileNumber (the number of the earlier paper file).",
         "properties": {
          "legalName": {
           "type": "string"
@@ -70,6 +70,9 @@
           "type": "string"
          },
          "recordPrefix": {
+          "type": "string"
+         },
+         "fileNumber": {
           "type": "string"
          }
         }

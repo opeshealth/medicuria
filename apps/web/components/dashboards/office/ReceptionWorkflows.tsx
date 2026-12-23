@@ -45,7 +45,7 @@ const W={
   slotTitle:"Publish a clinic slot",slotFrom:"From",slotTo:"To",repeats:"Repeats",repeatList:["Once","Every week","Every weekday"],repeatUntil:"Repeat until",repeatSpan:"Choose an end date within 92 days",noneMade:"No slot was made: every time was past or already taken",publish:"Publish",
   noProof:"The identity check was refused: ",
   correctTitle:"Correct details",english:"English",keptNote:"The old value is kept in the change history.",fullName:"Full name",dob:"Date of birth",sex:"Sex",female:"Female",male:"Male",language:"Language",phone:"Phone",
-  correctReasons:["Spelling mistake","Document shown","Patient asked","Typing error"],checked:"I checked this with the patient",tick:"Tick that you checked with the patient",badDob:"Write the date as day/month/year",
+  correctReasons:["Spelling mistake","Document shown","Patient asked","Typing error"],checked:"I checked this with the patient",tick:"Tick that you checked with the patient",badDob:"Write the date as day/month/year",ageKnown:"Age, when the birth date is not known",badAge:"The age is a whole number of years, 0 to 130",
   verifyTitle:"Verify identity",evidence:"Evidence",evidences:["National ID card","Passport","Birth certificate","Driving licence","Residence permit","Guardian statement"],evNo:"Number on the evidence",verify:"Verify",badEvidence:"Write the number shown on the evidence",
   askMerge:"Ask to merge",mergeTitle:"Ask to merge records",mergeInfo:"Merging cannot be undone easily. The record you have open is kept. A second person decides.",send:"Send to records officer",merged:"Merge {a} with {b} requested. A second person in the records office decides.",none:"None found.",noChanges:"No changes.",historyFailed:"The change history could not be read.",changedOld:"{o} changed ({r})",changedPhone:"phone {o} changed",verifiedBy:"identity verified by {n} ({e})",ageAbout:"{n} years (estimated)",born:"born",
   steps:["Point","Location","Team","Questions","Review"],fiveSteps:"Five short steps",newPoint:"New check-in point",editPoint:"Edit check-in point",nameEn:"Name in English",nameFr:"Name in French",dept:"Department",
@@ -70,7 +70,7 @@ const W={
   slotTitle:"Publier un créneau de consultation",slotFrom:"De",slotTo:"À",repeats:"Répétitions",repeatList:["Une fois","Chaque semaine","Chaque jour ouvré"],repeatUntil:"Répéter jusqu’au",repeatSpan:"Choisissez une date de fin dans les 92 jours",noneMade:"Aucun créneau créé : chaque horaire est passé ou déjà pris",publish:"Publier",
   noProof:"Le contrôle d’identité a été refusé : ",
   correctTitle:"Corriger les informations",english:"Anglais",keptNote:"L’ancienne valeur est gardée dans l’historique des modifications.",fullName:"Nom complet",dob:"Date de naissance",sex:"Sexe",female:"Féminin",male:"Masculin",language:"Langue",phone:"Téléphone",
-  correctReasons:["Faute d’orthographe","Pièce présentée","Demande du patient","Erreur de saisie"],checked:"J’ai vérifié avec le patient",tick:"Cochez que vous avez vérifié avec le patient",badDob:"Écrivez la date sous la forme jour/mois/année",
+  correctReasons:["Faute d’orthographe","Pièce présentée","Demande du patient","Erreur de saisie"],checked:"J’ai vérifié avec le patient",tick:"Cochez que vous avez vérifié avec le patient",badDob:"Écrivez la date sous la forme jour/mois/année",ageKnown:"Âge, si la date de naissance n’est pas connue",badAge:"L’âge est un nombre entier d’années, de 0 à 130",
   verifyTitle:"Vérifier l’identité",evidence:"Preuve",evidences:["Carte nationale d’identité","Passeport","Acte de naissance","Permis de conduire","Titre de séjour","Déclaration du tuteur"],evNo:"Numéro sur la preuve",verify:"Vérifier",badEvidence:"Écrivez le numéro inscrit sur la preuve",
   askMerge:"Demander la fusion",mergeTitle:"Demander la fusion des dossiers",mergeInfo:"Une fusion s’annule difficilement. Le dossier ouvert est conservé. Une seconde personne décide.",send:"Envoyer au responsable des dossiers",merged:"Fusion de {a} avec {b} demandée. Une seconde personne du service des dossiers décide.",none:"Aucun trouvé.",noChanges:"Aucune modification.",historyFailed:"L’historique des modifications n’a pas pu être lu.",changedOld:"{o} modifié ({r})",changedPhone:"téléphone {o} modifié",verifiedBy:"identité vérifiée par {n} ({e})",ageAbout:"{n} ans (estimé)",born:"né(e) le",
   steps:["Point","Emplacement","Équipe","Questions","Vérification"],fiveSteps:"Cinq étapes courtes",newPoint:"Nouveau point d’enregistrement",editPoint:"Modifier le point d’enregistrement",nameEn:"Nom en anglais",nameFr:"Nom en français",dept:"Département",
@@ -357,23 +357,25 @@ const dmy=(iso:string|null|undefined)=>iso&&/^\d{4}-\d{2}-\d{2}$/.test(iso)?iso.
 const isoOf=(s:string)=>{const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s.trim());if(!m)return null;const iso=`${m[3]}-${m[2]}-${m[1]}`;return new Date(iso+"T00:00:00Z").toISOString().slice(0,10)===iso?iso:null;};
 /** Correct details, as drawn: Full name, Date of birth, Sex, Language, Phone, Reason, I checked this with the patient; Save. */
 export function CorrectForm({patientId,detail,phone,t,onDone}:{patientId:string;detail:Detail;phone:string;t:WT;onDone:(saved:boolean)=>void}){
- const [f,setF]=useState({cn:detail.legalName??"",cd:dmy(detail.dateOfBirth),cs:detail.administrativeSex==="female"||detail.administrativeSex==="male"?detail.administrativeSex:"",cl:detail.language==="en"?"en":"fr",cp:phone,cr:"",ck:false});
+ const [f,setF]=useState({cn:detail.legalName??"",cd:dmy(detail.dateOfBirth),ca:detail.dateOfBirth||detail.estimatedAgeYears==null?"":String(detail.estimatedAgeYears),cs:detail.administrativeSex==="female"||detail.administrativeSex==="male"?detail.administrativeSex:"",cl:detail.language==="en"?"en":"fr",cp:phone,cr:"",ck:false});
  const [busy,setBusy]=useState(false),[error,setError]=useState("");const key=useRef<{k:string;id:string}|null>(null);
  const set=(k:keyof typeof f)=>(v:string|boolean)=>{setF(s=>({...s,[k]:v}));setError("");};
  async function run(){
   if(!f.cn.trim()){setError(t.need+t.fullName);return;}if(!f.cs){setError(t.need+t.sex);return;}if(!f.cr){setError(t.need+t.reason);return;}
   if(!f.ck){setError(t.tick);return;}
   const dob=f.cd.trim()?isoOf(f.cd):null;if(f.cd.trim()&&!dob){setError(t.badDob);return;}
-  const nameCh=f.cn.trim()!==(detail.legalName??""),dobCh=(dob??null)!==(detail.dateOfBirth??null),sexCh=f.cs!==(detail.administrativeSex??""),langCh=f.cl!==detail.language;
+  // A birth date is exact, an age is about: only one of the two is kept.
+  const age=dob||!f.ca.trim()?null:Number(f.ca.trim());if(age!==null&&!(Number.isInteger(age)&&age>=0&&age<=130)){setError(t.badAge);return;}
+  const nameCh=f.cn.trim()!==(detail.legalName??""),dobCh=(dob??null)!==(detail.dateOfBirth??null),sexCh=f.cs!==(detail.administrativeSex??""),langCh=f.cl!==detail.language,ageCh=age!==(detail.dateOfBirth?null:detail.estimatedAgeYears??null);
   // The drawn reasons map to the governed change reasons; "Document shown" names the field that changed.
-  const reasonCode=f.cr==="0"?"NAME_CORRECTION":f.cr==="3"?"DATA_ENTRY_ERROR":f.cr==="2"?(langCh&&!nameCh&&!dobCh&&!sexCh?"LANGUAGE_UPDATE":"DATA_ENTRY_ERROR")
+  const reasonCode=f.cr==="0"?"NAME_CORRECTION":f.cr==="3"?"DATA_ENTRY_ERROR":f.cr==="2"?(langCh&&!nameCh&&!dobCh&&!sexCh&&!ageCh?"LANGUAGE_UPDATE":"DATA_ENTRY_ERROR")
    :nameCh?"NAME_CORRECTION":dobCh?"DOB_CORRECTION":sexCh?"SEX_CORRECTION":"DATA_ENTRY_ERROR";
   if(!CHANGE_REASONS.some(c=>c.code===reasonCode))return;
   setBusy(true);setError("");
   try{
-   if(nameCh||dobCh||sexCh||langCh){
-    const body={expectedRevision:detail.revision,correction:detail.identityStatus==="VERIFIED"&&(nameCh||dobCh||sexCh),reasonCode,legalName:f.cn.trim(),dateOfBirth:dob,estimatedAgeYears:null,
-     birthInformation:dob?"KNOWN":detail.birthInformation??"UNKNOWN",language:f.cl,administrativeSex:f.cs};
+   if(nameCh||dobCh||sexCh||langCh||ageCh){
+    const body={expectedRevision:detail.revision,correction:detail.identityStatus==="VERIFIED"&&(nameCh||dobCh||sexCh),reasonCode,legalName:f.cn.trim(),dateOfBirth:dob,estimatedAgeYears:age,
+     birthInformation:dob?"KNOWN":age!==null?"ESTIMATED_AGE":"UNKNOWN",language:f.cl,administrativeSex:f.cs};
     const k=JSON.stringify(body);if(key.current?.k!==k)key.current={k,id:uuidV4()};
     const r=await bff("registry","POST","demographics/"+patientId,{body:{commandId:key.current.id,...body},idempotencyKey:key.current.id});
     if(!r.ok){setError(r.status===409||r.status===412?t.stale:r.status===403?t.forbidden:t.unknown);return;}
@@ -392,6 +394,7 @@ export function CorrectForm({patientId,detail,phone,t,onDone}:{patientId:string;
  }
  return <><FormCard title={t.correctTitle} info={t.keptNote} data="correct" actions={<Actions t={t} ok={t.save} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <Text label={t.fullName} value={f.cn} onChange={set("cn")}/><Text label={t.dob} value={f.cd} onChange={set("cd")}/>
+  {f.cd.trim()?null:<Text label={t.ageKnown} value={f.ca} onChange={set("ca")}/>}
   <Sel t={t} label={t.sex} value={f.cs} onChange={set("cs")} options={[["female",t.female],["male",t.male]]}/>
   <Sel t={t} label={t.language} value={f.cl} onChange={set("cl")} options={[["en",t.english],["fr","Français"]]}/>
   <Text label={t.phone} type="tel" value={f.cp} onChange={set("cp")}/>

@@ -41,13 +41,24 @@ public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeS
  @FunctionalInterface public interface PatientDirectory { Set<UUID> registered(UUID tenant,UUID facility,UUID actor); }
  private final Map<Key,Grant> grants;private final boolean facilityScope;private final PatientDirectory directory;
  /** The clinical rights of a staff member who is not in the file; empty when there are none now or they cannot be read. */
- @FunctionalInterface public interface StaffRights { Optional<Held> of(UUID actor,UUID tenant,UUID facility); }
+ @FunctionalInterface public interface StaffRights {
+  Optional<Held> of(UUID actor,UUID tenant,UUID facility);
+  /** The patients an emergency access in force opens for this person; none when it cannot be read. */
+  default Set<UUID> emergency(UUID actor,UUID tenant,UUID facility){return Set.of();}
+ }
  /** patientScope: the job works with the patients registered at the facility. */
  public record Held(Set<String> capabilities,boolean patientScope){}
  private final StaffRights staff;
  private SyntheticRoster(Map<Key,Grant> grants,boolean facilityScope,PatientDirectory directory,StaffRights staff){this.grants=Map.copyOf(grants);this.facilityScope=facilityScope;this.directory=directory;this.staff=staff;}
  /** Adds the staff members of the identity database (SyntheticStaffRights) to the file. */
  public SyntheticRoster withStaff(StaffRights s){return new SyntheticRoster(grants,facilityScope,directory,Objects.requireNonNull(s));}
+ /** The patients of the person's scope and those of an emergency access in force. */
+ private Set<UUID> withEmergency(Key k,Set<UUID> patients){
+  if(staff==null)return patients;
+  Set<UUID> opened;try{opened=staff.emergency(k.actor(),k.tenant(),k.facility());}catch(RuntimeException e){return patients;}
+  if(opened.isEmpty())return patients;
+  Set<UUID> all=new HashSet<>(patients);all.addAll(opened);return all;
+ }
  private Optional<Held> staff(Key k){
   if(staff==null||grants.containsKey(k))return Optional.empty();
   try{return staff.of(k.actor(),k.tenant(),k.facility()).filter(h->!h.capabilities().isEmpty()&&h.capabilities().stream().allMatch(c->CAP.matcher(c).matches()));}
@@ -107,6 +118,7 @@ public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeS
    Set<UUID> registered=Set.of();
    if(held.get().patientScope()&&facilityScope&&directory!=null)
     try{registered=directory.registered(i.tenant(),i.facility(),i.actor());}catch(RuntimeException e){registered=Set.of();}   // registry unreadable: no patient
+   if(registered.isEmpty())registered=withEmergency(key,registered);
    return Optional.of(new TrustedSessionAdmission.Privileges(held.get().capabilities(),registered,true,true));
   }
   if(g.revoked())return Optional.empty();
@@ -114,7 +126,7 @@ public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeS
   if(facilityScope&&directory!=null&&!patients.isEmpty()){
    try{Set<UUID> all=new HashSet<>(patients);all.addAll(directory.registered(i.tenant(),i.facility(),i.actor()));patients=all;}
    catch(RuntimeException e){patients=g.patients();}   // registry unreadable: only the listed patients
-  }
+  }else patients=withEmergency(key,patients);
   return Optional.of(new TrustedSessionAdmission.Privileges(g.capabilities(),patients,g.facilityActive(),g.shiftActive()));
  }
  /** A revoked or unlisted actor fails the fence even with a perfectly signed token. */

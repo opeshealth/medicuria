@@ -244,7 +244,8 @@ test("S06 every active session stays listed and revocable behind more than 200 n
 
 test("S07/G-S09 break-glass: request needs acknowledgement+eligible perms; review by different reviewer after end; final",async()=>{
  const g=randomUUID();
- const body={permissions:["patient.summary.read"],reason:"cardiac arrest, ward lead unreachable",acknowledged:true};
+ const body={permissions:["patient.summary.read"],reason:"cardiac arrest, ward lead unreachable",resourceRef:"patient:"+randomUUID(),acknowledged:true};
+ assert.equal((await call(id(nurse),"POST",["break-glass"],{body:{...body,resourceRef:"ward 3"},key:g})).body.error,"patient_required");
  assert.deepEqual((await call(id(nurse),"GET",["break-glass-eligible"])).body.items,["patient.summary.read"]);
  assert.equal((await call(id(nurse),"POST",["break-glass"],{body:{...body,acknowledged:false},key:g})).status,422);
  assert.equal((await call(id(nurse),"POST",["break-glass"],{body:{...body,actorId:bgRev},key:g})).status,400,"actor is never supplied by the body");

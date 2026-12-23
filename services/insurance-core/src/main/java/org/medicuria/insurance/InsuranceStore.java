@@ -651,6 +651,19 @@ public class InsuranceStore{
  private static Map<String,Object> finding(String kind,String system,String code){
   Map<String,Object> m=new LinkedHashMap<>();m.put("kind",kind);m.put("codeSystem",system);m.put("code",code);return m;
  }
+ /**
+  * The insurer's part of the claim is billed to the insurer now, so the cashier asks the patient only for the patient's part. Only when the hospital recorded the
+  * patient's percentage for this insurer. The claim is sent whether or not billing answers: a share billing could not take now is made when the claim is settled.
+  */
+ private void shareWithBilling(Actor a,Map<String,Object> c,UUID claimId){
+  var percent=jdbc.queryForObject("SELECT patient_share_percent FROM medicuria_insurance.payers WHERE cell_id=? AND facility_id=? AND id=?",java.math.BigDecimal.class,a.cell(),a.facility(),c.get("payer_id"));
+  if(percent==null)return;
+  long insurer=java.math.BigDecimal.valueOf(((Number)c.get("total_minor")).longValue()).multiply(java.math.BigDecimal.valueOf(100).subtract(percent)).divide(java.math.BigDecimal.valueOf(100),0,java.math.RoundingMode.DOWN).longValueExact();
+  if(insurer<=0)return;
+  try{ledger.shareClaim(a.cell(),a.facility(),claimId,(UUID)c.get("encounter_ref"),c.get("payer_id").toString(),insurer,((String)c.get("currency")).trim(),
+    UUID.nameUUIDFromBytes(("m20.share|"+a.cell()+"|"+a.facility()+"|"+claimId+"|"+insurer).getBytes(java.nio.charset.StandardCharsets.UTF_8)));}
+  catch(Problem e){org.slf4j.LoggerFactory.getLogger(InsuranceStore.class).warn("m20 insurer share not billed when the claim was sent, left to its settlement: {}",e.code());}
+ }
  public Reply submitClaim(Actor a,UUID key,UUID claimId,long expected){
   a.require("m20:claim_submit");
   return command(a,key,"claim.submit",Map.of("id",id(claimId),"v",expected),()->{
@@ -667,6 +680,7 @@ public class InsuranceStore{
    UUID submitted=event(a,key,"CLAIM",claimId,"VALIDATED","SUBMITTED",v,"submit");
    // Queued for the programmes (FIN) relay with the audit and outbox rows; it stays PENDING while the relay is not configured.
    jdbc.update("INSERT INTO medicuria_insurance.claim_relay(event_id,cell_id,facility_id,claim_id,claim_version) VALUES(?,?,?,?,?)",submitted,a.cell(),a.facility(),claimId,cv);
+   shareWithBilling(a,c,claimId);
    return ok(200,claimId,"SUBMITTED",v);
   });
  }
@@ -775,7 +789,10 @@ public class InsuranceStore{
    long approved=((Number)c.get("approved_minor")).longValue();
    if(approved==0)throw new Problem("nothing_to_settle");
    if(amountMinor!=approved)throw new Problem("settlement_variance_refused");
-   String posting=req(ledger.postPayerSettlement(a.cell(),a.facility(),claimId,approved,((String)c.get("currency")).trim(),paymentRef,key),160,"billing_ledger_unavailable");
+   // Billing answers before this transaction is committed. The id sent to it belongs to the claim, not to this attempt: when the save fails after
+   // billing answered, the next attempt (by anybody) gets the same posting back instead of a second one. A claim settles only once.
+   UUID posted=UUID.nameUUIDFromBytes(("m20.settle|"+a.cell()+"|"+a.facility()+"|"+claimId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+   String posting=req(ledger.settleClaim(a.cell(),a.facility(),claimId,(UUID)c.get("encounter_ref"),c.get("payer_id").toString(),approved,((String)c.get("currency")).trim(),paymentRef,posted),160,"billing_ledger_unavailable");
    jdbc.update("INSERT INTO medicuria_insurance.settlements(id,cell_id,facility_id,claim_id,amount_minor,currency,payment_ref,ledger_posting_ref,settled_by) VALUES(?,?,?,?,?,?,?,?,?)",
     UUID.randomUUID(),a.cell(),a.facility(),claimId,approved,((String)c.get("currency")).trim(),paymentRef,posting,a.id());
    long v=expected+1;

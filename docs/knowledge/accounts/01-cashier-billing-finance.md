@@ -162,7 +162,7 @@ Every sheet has a preview, paper size, language, print and export. A second prin
 | Deposit or direct payment to the bill | Applying it to a bill, and asking for a deposit refund, are only on the old folio screen (`PatientFoliosScreen.tsx:236`, `241`). The patient still shows the full balance |
 | Approved deposit refund to the cashier | It can be decided on Approvals (`cx/Approvals.tsx:27`), but Pay back reads payment refunds only (`cx/ReceiptsRefunds.tsx:44`). Paying it is on the old screen (`Screens.tsx:1071`) |
 | Insurance checked to the triage queue | Reception's drawing sends the person straight on. Clearance frees only "pay later" (`PaymentClearance.java:107`); an insured person waits at the cashier until the fee is paid or a claim share is recorded |
-| Discharge clearance to the ward | The bed board can show and enforce it (`BedBoard.tsx:289`, `444`), but no backend service sends it. Only the in-app sample data does |
+| Discharge clearance to the ward | Built on 22 December 2026 (clinical-core V1231, operations-core V1325), not yet run: the ward service asks billing before it frees the bed of an unpaid inpatient, and the Discharge clearance cards show the same answer. A death and an urgent transfer never wait; management can release a patient who cannot pay |
 | Claim write-off to the finance manager | Done at once by one person (`cx/Insurance.tsx:282`). It never appears on Approvals |
 | Written-off claim back to the account | The claim is closed (`InsuranceStore.java:786`), but the share stays with the insurer until someone releases it on the invoice |
 | Payment status to laboratory | The laboratory page says it is not shown (`LabFlow.tsx:199`). Imaging can require a receipt number, typed by hand |

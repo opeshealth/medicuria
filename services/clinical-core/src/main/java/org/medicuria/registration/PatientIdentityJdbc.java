@@ -4,6 +4,7 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
+import org.medicuria.registration.api.MergedRecords;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -26,7 +27,16 @@ public final class PatientIdentityJdbc {
  private static final Pattern REASON=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$");
  private static final Pattern EVIDENCE=Pattern.compile("^[A-Za-z0-9:._/-]{8,200}$");
  private final RegistrationJdbc.Connections connections;
- public PatientIdentityJdbc(RegistrationJdbc.Connections connections){this.connections=Objects.requireNonNull(connections);}
+ /** Told of an approved merge, its reversal and a record given to the other patient, in the same transaction. */
+ private final MergedRecords followers;
+ public PatientIdentityJdbc(RegistrationJdbc.Connections connections){this(connections,MergedRecords.NONE);}
+ public PatientIdentityJdbc(RegistrationJdbc.Connections connections,MergedRecords followers){this.connections=Objects.requireNonNull(connections);this.followers=Objects.requireNonNull(followers);}
+ /** A record that is closed by now has nothing to bring up to date. A refusal of the follower undoes the decision: it can be sent again. */
+ void follow(Connection c,TrustedAccessContext a,UUID command,UUID patient,UUID other,Instant now) throws SQLException {
+  if("MERGED".equals(lock(c,patient).status()))return;
+  try{followers.changed(c,a,command,patient,other,now);}
+  catch(org.medicuria.safety.SafetyRefused r){throw new Refused("unavailable");}
+ }
 
  interface Work<T> { T run(Connection c) throws SQLException; }
  <T> T tx(Work<T> work){
@@ -122,9 +132,12 @@ public final class PatientIdentityJdbc {
  /** Demographic update (plain) or correction (extra authority; the only way to change name or birth data of a VERIFIED identity). */
  public Outcome changeDemographics(TrustedAccessContext a,UUID command,UUID patient,long expectedRevision,RegistrationDraft draft,boolean correction,String reasonCode,Instant now){
   need(a,correction?"patient:correct":"patient:update");reason(reasonCode);Objects.requireNonNull(draft);
-  if(!draft.plausibleAt(java.time.LocalDate.ofInstant(now,java.time.ZoneOffset.UTC)))throw new Refused("implausible_birth_date");
-  String kind=correction?"DEMOGRAPHICS_CORRECTED":"DEMOGRAPHICS_UPDATED";
-  return tx(c->{
+  if(!draft.plausibleAt(org.medicuria.safety.HospitalDay.of(a,now)))throw new Refused("implausible_birth_date");
+  return tx(c->changeDemographicsIn(c,a,command,patient,expectedRevision,draft,correction,reasonCode,now));
+ }
+ /** The same change inside the caller's transaction. The caller has checked who may do it. */
+ Outcome changeDemographicsIn(Connection c,TrustedAccessContext a,UUID command,UUID patient,long expectedRevision,RegistrationDraft draft,boolean correction,String reasonCode,Instant now) throws SQLException {
+   String kind=correction?"DEMOGRAPHICS_CORRECTED":"DEMOGRAPHICS_UPDATED";
    Recorded done=recorded(c,a,command,patient,kind,reasonCode,null,null);
    if(done!=null){
     if(done.revision()!=expectedRevision+1||!storedDemographics(c,patient,done.revision(),draft))throw new Refused("command_id_reused");
@@ -156,7 +169,6 @@ public final class PatientIdentityJdbc {
    event(c,a,command,patient,next,kind,reasonCode,null,null,now);
    outbox(c,a,patient,next,correction?"patient.demographics.corrected":"patient.demographics.updated",command);
    return new Outcome(false,next);
-  });
  }
 
  /** PROVISIONAL -> VERIFIED with evidence, by someone other than the person who registered the patient. */
@@ -212,8 +224,36 @@ public final class PatientIdentityJdbc {
   });
  }
 
+ /** The two patients a recorded command was about; empty when they cannot be read. */
+ Set<UUID> pairOf(UUID command){
+  try{return tx(c->{
+   Set<UUID> out=new LinkedHashSet<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT patient_id,related_patient_id FROM patient_identity_events WHERE command_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,command);
+    try(ResultSet r=s.executeQuery()){while(r.next())for(int i=1;i<3;i++)if(r.getObject(i)!=null)out.add(r.getObject(i,UUID.class));}
+   }
+   return out;
+  });}catch(RuntimeException unread){return Set.of();}
+ }
+
  /** A different person approves (source becomes MERGED into target, terminal) or rejects. Refused if either record changed since the evidence. */
  public Outcome decideMerge(TrustedAccessContext a,UUID command,UUID requestId,boolean approve,String reasonCode,Instant now){
+  return decideMerge(a,command,requestId,approve,reasonCode,true,now);
+ }
+ /** What is still open on a record, by kind (a bed, a queue ticket, orders...); empty when nothing is. */
+ static Map<String,Object> openWork(Connection c,UUID patient)throws SQLException{
+  Map<String,Object> out=new LinkedHashMap<>();
+  try(PreparedStatement s=c.prepareStatement("SELECT work_kind,open_count FROM patient_open_work(?)")){
+   s.setQueryTimeout(5);s.setObject(1,patient);
+   try(ResultSet r=s.executeQuery()){while(r.next())out.put(r.getString(1),r.getLong(2));}
+  }
+  return out;
+ }
+ /**
+  * As above. {@code openWorkSeen}: the approver was shown the work still open on the record to be closed and goes on; without it an approval that would
+  * leave open work behind is refused as open_work, so nobody approves it unaware.
+  */
+ public Outcome decideMerge(TrustedAccessContext a,UUID command,UUID requestId,boolean approve,String reasonCode,boolean openWorkSeen,Instant now){
   need(a,"patient:merge-decide");reason(reasonCode);
   return tx(c->{
    UUID source,target,requester;long srcRev,tgtRev;
@@ -242,6 +282,7 @@ public final class PatientIdentityJdbc {
    Master[] pair=lockPair(c,source,target);Master s=pair[0],t=pair[1];
    if(approve&&("MERGED".equals(s.status())||"MERGED".equals(t.status())))throw new Refused("patient_merged");
    if(approve&&(s.revision()!=srcRev||t.revision()!=tgtRev))throw new Refused("stale_merge_basis");
+   if(approve&&!openWorkSeen&&!openWork(c,source).isEmpty())throw new Refused("open_work");
    if(exec(c,"UPDATE patient_merge_requests SET status=?,decided_by=?,decided_at=?,decision_reason=? WHERE request_id=? AND status='PENDING'",approve?"APPROVED":"REJECTED",a.actorId(),now,reasonCode,requestId)!=1)throw new Refused("already_decided");
    long rev=s.revision();
    if(approve){
@@ -249,6 +290,7 @@ public final class PatientIdentityJdbc {
     event(c,a,command,source,rev,kind,reasonCode,null,target,now);
     if(exec(c,"UPDATE patient_master_index SET identity_status='MERGED',merged_into_patient_id=?,revision=? WHERE patient_id=? AND revision=?",target,rev,source,s.revision())!=1)throw new Refused("stale_merge_basis");
     outbox(c,a,source,rev,"patient.merged",command,target);
+    follow(c,a,command,target,source,now);
     PatientIdentityProofService.revokeOnIdentityChange(this,c,a,command,source,rev,"PATIENT_MERGED",now);
    }else{
     event(c,a,command,source,rev,kind,reasonCode,null,target,now);
@@ -287,6 +329,7 @@ public final class PatientIdentityJdbc {
     s.setQueryTimeout(5);
     try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("requestId",r.getString(1));m.put("sourcePatientId",r.getString(2));m.put("targetPatientId",r.getString(3));m.put("evidenceRef",r.getString(4));m.put("requestedAt",instant(r,5));merges.add(m);}}
    }
+   for(Map<String,Object> m:merges)m.put("openWork",openWork(c,UUID.fromString((String)m.get("sourcePatientId"))));
    try(PreparedStatement s=c.prepareStatement("SELECT request_id,source_patient_id,target_patient_id,restore_status,evidence_ref,requested_at FROM patient_unmerge_requests WHERE status='PENDING' ORDER BY requested_at,request_id LIMIT 100")){
     s.setQueryTimeout(5);
     try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("requestId",r.getString(1));m.put("sourcePatientId",r.getString(2));m.put("targetPatientId",r.getString(3));m.put("restoreStatus",r.getString(4));m.put("evidenceRef",r.getString(5));m.put("requestedAt",instant(r,6));unmerges.add(m);}}

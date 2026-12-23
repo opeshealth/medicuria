@@ -1,16 +1,18 @@
 package org.medicuria.statistics;
 
+import org.medicuria.nursing.api.MaternityCounts;
 import java.sql.*;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 
-/** Hospital statistician, area "maternity". clinical-core has no delivery, antenatal or postnatal record. What it can count truthfully:
+/** Hospital statistician, area "maternity". What it can count truthfully:
+ *  - the maternity records of the labour ward (V524, V900, V1242, read through the nursing module): deliveries, births, birth weight, antenatal visits, checks after birth;
  *  - a baby registered as a provisional NEWBORN identity (V172 patient_provisional_reasons), optionally linked to the mother. Twins are two rows with the same
  *    mother: two babies, one woman. The date is the date of REGISTRATION, not a recorded date of delivery;
  *  - neonatal deaths: a confirmed death (V041) of a person whose registered date of birth is at most 28 days before the local date of the death;
  *  - what clinicians CODED: encounters with a delivery diagnosis code, and deaths of women whose encounter carries an obstetric diagnosis code (V025). The code
- *    lists are the facility's ({@link StatisticsAreas.Settings}); a coded diagnosis is not a delivery register, so the register figures stay not captured.
+ *    lists are the facility's ({@link StatisticsAreas.Settings}); a coded diagnosis is not a delivery register.
  *  Counts only, never an identifier. */
 public final class MaternityArea implements StatArea {
  private static final String NEWBORN=" r.reason='NEWBORN' AND r.recorded_at>=? AND r.recorded_at<? ";
@@ -50,21 +52,37 @@ public final class MaternityArea implements StatArea {
   deliveryDiagnoses(c,r,from,to);
   obstetricDeaths(c,r,from,to);
 
+  records(c,p,r);
+
   // {key, English, French}: none of these has a record in clinical-core. A coded diagnosis is offered above where one exists; it is not the register.
   String[][] absent={
-   {"maternity.antenatal_contacts_by_number","Antenatal care contacts by contact number","Contacts de consultation prénatale par numéro de contact"},
-   {"maternity.postnatal_contacts","Postnatal care contacts","Contacts de consultation postnatale"},
    {"maternity.family_planning","Family planning consultations and methods provided","Consultations de planification familiale et méthodes fournies"},
-   {"maternity.deliveries_by_mode","Deliveries by mode of delivery (delivery register)","Accouchements par mode d'accouchement (registre des accouchements)"},
    {"maternity.maternal_complications","Maternal complications","Complications maternelles"},
-   {"maternity.live_births_and_stillbirths","Live births and stillbirths","Naissances vivantes et mort-nés"},
-   {"maternity.birth_weight_groups","Low birthweight and birth-weight groups","Faible poids de naissance et groupes de poids de naissance"},
    {"maternity.neonatal_outcomes","Neonatal outcomes other than death","Issues néonatales autres que le décès"},
    {"maternity.maternal_deaths","Maternal deaths (pregnancy status at death)","Décès maternels (état de grossesse au moment du décès)"},
    {"maternity.child_growth_monitoring","Child growth monitoring","Suivi de la croissance de l'enfant"},
    {"maternity.civil_registration_declarations","Birth and death declarations sent to civil registration","Déclarations de naissance et de décès transmises à l'état civil"}};
   for(String[] a:absent)r.notCaptured(a[0],a[1],a[2],"NO_SOURCE_FIELD");
   return r;
+ }
+
+ /** The maternity register itself: what the midwives recorded, each figure with its total. */
+ private static void records(Connection c,StatPeriod p,StatResult r)throws SQLException{
+  var from=p.start();var to=p.endExclusive();
+  r.indicator("maternity.deliveries_by_mode","Deliveries by mode of delivery (delivery register)","Accouchements par mode d'accouchement (registre des accouchements)","COUNT","PEOPLE");
+  r.indicator("maternity.live_births_and_stillbirths","Live births and stillbirths","Naissances vivantes et mort-nés","COUNT","PEOPLE");
+  r.indicator("maternity.birth_weight_groups","Live births by birth weight (low birth weight: below 2500 g)","Naissances vivantes par poids de naissance (faible poids : moins de 2500 g)","COUNT","PEOPLE");
+  r.indicator("maternity.antenatal_contacts_by_number","Antenatal care contacts by contact number (visits recorded at this hospital)","Contacts de consultation prénatale par numéro de contact (visites notées dans cet hôpital)","COUNT","VISITS");
+  r.indicator("maternity.postnatal_contacts","Checks of mother and baby after birth","Contrôles de la mère et du bébé après la naissance","COUNT","VISITS");
+  groups(r,"maternity.deliveries_by_mode","category",MaternityCounts.deliveriesByMode(c,from,to));
+  groups(r,"maternity.live_births_and_stillbirths","outcome",MaternityCounts.birthsByOutcome(c,from,to));
+  groups(r,"maternity.birth_weight_groups","category",MaternityCounts.liveBirthsByWeight(c,from,to));
+  groups(r,"maternity.antenatal_contacts_by_number","category",MaternityCounts.antenatalVisitsByNumber(c,from,to));
+  r.count("maternity.postnatal_contacts",Map.of(),MaternityCounts.checksAfterBirth(c,from,to));
+ }
+ private static void groups(StatResult r,String key,String by,Map<String,Long> figures){
+  r.count(key,Map.of(),figures.values().stream().mapToLong(Long::longValue).sum());
+  for(var e:figures.entrySet())r.count(key,StatDims.of(by,e.getKey()),e.getValue());
  }
 
  /**
@@ -74,7 +92,7 @@ public final class MaternityArea implements StatArea {
   */
  private static void neonatalDeaths(Connection c,StatPeriod p,StatResult r,Timestamp from,Timestamp to)throws SQLException{
   long early=0,late=0,undated=0;
-  try(PreparedStatement s=c.prepareStatement("SELECT DISTINCT ON (o.patient_id) o.confirmed_at,g.date_of_birth FROM encounter_outcomes o"
+  try(PreparedStatement s=c.prepareStatement("SELECT DISTINCT ON (o.patient_id) o.confirmed_at,g.date_of_birth FROM "+MortalityArea.DEATHS+" o"
     +" LEFT JOIN patient_registration_demographics g ON g.tenant_id=o.tenant_id AND g.patient_id=o.patient_id WHERE"+CONFIRMED_DEATH+"ORDER BY o.patient_id,o.confirmed_at")){
    s.setQueryTimeout(MortalityArea.TIMEOUT);s.setTimestamp(1,from);s.setTimestamp(2,to);
    try(ResultSet q=s.executeQuery()){while(q.next()){
@@ -115,7 +133,7 @@ public final class MaternityArea implements StatArea {
   if(prefixes.isEmpty()){r.notApplicable("maternity.deaths_with_obstetric_diagnosis",Map.of());return;}
   long n=0;
   Array list=c.createArrayOf("text",prefixes.toArray());
-  try(PreparedStatement s=c.prepareStatement("SELECT count(DISTINCT o.patient_id) FROM encounter_outcomes o JOIN patient_registration_demographics g ON g.tenant_id=o.tenant_id AND g.patient_id=o.patient_id"
+  try(PreparedStatement s=c.prepareStatement("SELECT count(DISTINCT o.patient_id) FROM "+MortalityArea.DEATHS+" o JOIN patient_registration_demographics g ON g.tenant_id=o.tenant_id AND g.patient_id=o.patient_id"
     +" AND g.administrative_sex='female' WHERE"+CONFIRMED_DEATH+"AND EXISTS (SELECT 1 FROM encounter_diagnoses d JOIN unnest(?::text[]) AS pre(v) ON left(d.code,length(pre.v))=pre.v"
     +" WHERE d.tenant_id=o.tenant_id AND d.facility_id=o.facility_id AND d.encounter_id=o.encounter_id AND"+CODED+")")){
    s.setQueryTimeout(MortalityArea.TIMEOUT);s.setTimestamp(1,from);s.setTimestamp(2,to);s.setArray(3,list);s.setString(4,settings.diagnosisCodeSystem());

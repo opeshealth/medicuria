@@ -26,6 +26,8 @@ import {OpenOrdersNotice} from "../../../encounters/OpenOrdersNotice";
 import {CareConsentNotice} from "../../../privacy/CareConsentNotice";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWords,type EncounterSummary} from "./encounter-commands";
+import {isDischargeWait} from "../../../../lib/beds/discharge-payment.mjs";
+import {serverMessage} from "../../../../lib/clinical/server-message";
 import {confirmStayOutcome,proposeStayOutcome,sendAdmissionDetails} from "./ward-handoffs";
 
 const TEXT={
@@ -274,7 +276,9 @@ export function DischargeAuthorisationDrawn({lang:asked}:{lang?:Lang}){
   if(!against){const told=await proposeStayOutcome(stay,"DISCHARGED",why,e.ledger);if(!told.ok){e.setError(refusedWords(told.code,lang));return;}}
   // The doctor finishes the discharge: the outcome is confirmed at once and the bed is free, unless the hospital asks for a second person.
   const end=await confirmStayOutcome(stay,e.ledger);
-  if(!end.ok)e.setError(end.waiting?t.outcomeWaits:t.outcomeNotConfirmed+refusedWords(end.code,lang));
+  // Waiting for the cashier is no failure: the medical discharge is signed.
+  if(!end.ok&&isDischargeWait(end.code))e.setMessage(t.noteSaved+" "+t.authorised+" "+serverMessage(end.code,lang));
+  else if(!end.ok)e.setError(end.waiting?t.outcomeWaits:t.outcomeNotConfirmed+refusedWords(end.code,lang));
  };
  return <form className={cx.card} aria-label={t.authorTitle} onSubmit={ev=>{ev.preventDefault();void submit();}} noValidate>
   {e.pickers}

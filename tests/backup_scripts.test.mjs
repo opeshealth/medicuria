@@ -58,7 +58,7 @@ test('backup deletes only its own exact name pattern', () => {
   for (const l of rms) assert.match(l, /rm -f -- "\$(part|OUT\/\$b|OUT\/\$gfile\.part|MANIFEST\.part)"/, l);
   // The set holds the dumps, the globals export, the database list and the secrets archive, so retention may prune exactly those kinds
   // of file. The unencrypted names of sets written before 12 December 2026 are still pruned, so old clear dumps do not stay for ever.
-  assert.ok(s.includes(String.raw`DUMP_RE='^medicuria-[0-9]{8}T[0-9]{6}Z-([a-z0-9_]+\.dump(\.enc)?|globals\.sql(\.enc)?|databases\.txt|secrets\.tar\.gz\.enc)$'`));
+  assert.ok(s.includes(String.raw`DUMP_RE='^medicuria-[0-9]{8}T[0-9]{6}Z-([a-z0-9_]+\.dump(\.enc)?|globals\.sql(\.enc)?|databases\.txt|secrets\.tar\.gz\.enc|documents\.tar\.gz\.enc)$'`));
   assert.ok(s.includes(String.raw`SUM_RE='^medicuria-[0-9]{8}T[0-9]{6}Z\.sha256$'`));
   assert.match(s, /\[\[ "\$b" =~ \$DUMP_RE \|\| "\$b" =~ \$SUM_RE \]\]/);
   assert.match(s, /-maxdepth 1 -type f/);
@@ -207,6 +207,36 @@ test('a full run writes an encrypted set that holds every database, the roles an
   assert.match(helper, /--network none/);
   assert.match(helper, /medicuria-synthetic_secrets:\/vol\/secrets:ro/);
   assert.doesNotMatch(r.calls.join('\n'), new RegExp(PASSPHRASE), 'the passphrase is never put on a command line');
+});
+
+test('images and attachments are in the set when their folder is named, and a missing folder fails the night', () => {
+  const box = backupBox(), docs = `${box.dir}/documents`;
+  mkdirSync(`${docs}/2026`, { recursive: true }); writeFileSync(`${docs}/2026/scan.enc`, 'PICTURE-BYTES');
+  const r = backupRun(box, { MEDICURIA_DOCUMENT_STORE_HOST_DIR: docs });
+  assert.equal(r.status, 0, r.err);
+  const member = r.set.find((f) => f.endsWith('-documents.tar.gz.enc'));
+  assert.equal(open(box, member, 'tar -xzOf - ./2026/scan.enc').stdout, 'PICTURE-BYTES');
+  assert.ok(readFileSync(`${box.out}/${r.set.find((f) => f.endsWith('.sha256'))}`, 'utf8').includes(member));
+  assert.match(r.err, /secrets \(24 files\), documents \(1 files\)/);
+  const gone = backupRun(backupBox(), { MEDICURIA_DOCUMENT_STORE_HOST_DIR: `${box.dir}/nowhere` });
+  assert.notEqual(gone.status, 0);
+  assert.match(gone.err, /FAIL: documents backup/);
+  assert.ok(!gone.set.some((f) => f.endsWith('.sha256')));
+  const inside = backupRun(backupBox(), {}); assert.match(inside.err, /images and attachments are not in this set/);
+  assert.match(scheduleRun(box, [], { MEDICURIA_DOCUMENT_STORE_HOST_DIR: docs }).out, /MEDICURIA_DOCUMENT_STORE_HOST_DIR='[^']+\/documents' bash/);
+});
+
+test('the release script encrypts its backup with the same settings, reads it back, and removes old ones only when asked', () => {
+  const s = src(join(root, 'deploy/release/deploy.sh'));
+  assert.equal(spawnSync('bash', ['-n', join(root, 'deploy/release/deploy.sh')]).status, 0);
+  assert.match(s, /gzip -c \| seal > "\$BACKUP_FILE"/);
+  assert.match(s, /unseal "\$BACKUP_FILE" \| gzip -t/);
+  assert.ok(s.includes('-aes-256-cbc -pbkdf2 -iter 200000 -md sha256'));
+  assert.match(s, /MEDICURIA_DEPLOY_KEEP_BACKUPS:-0/);
+  for (const p of ['deploy/release/deploy.sh', 'deploy/release/rollback.sh', 'deploy/live/rollback-release.sh']) {
+    assert.equal(spawnSync('bash', ['-n', join(root, p)]).status, 0, p);
+    assert.match(src(join(root, p)), /compose\.pgdata\.yaml/, p);
+  }
 });
 
 test('a wrong passphrase does not open the set', () => {

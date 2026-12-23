@@ -30,6 +30,12 @@ class DomainRulesTest {
   Map<String,Object> p=new HashMap<>();for(String f:d.required())p.put(f,"x");
   d.check(p);p.put("chart_note","x");assertEquals("invalid_payload",code(()->d.check(p)));p.remove("chart_note");p.remove("state");assertEquals("invalid_payload",code(()->d.check(p)));
  }
+ @Test void aHealthIdIsNeverTypedAsALink(){
+  UUID patient=UUID.randomUUID();
+  for(String[] typed:List.of(new String[]{"OHN","X-1"},new String[]{"ohn","X-1"},new String[]{"OHN-02","X-1"},new String[]{"NID","HID-1"},new String[]{"NID","hid-1"}))
+   assertEquals("health_id_from_ohn",code(()->HealthIds.notTyped(new Governance.LinkRequest(patient,typed[0],typed[1],"ISSUER_CONFIRMED",null,List.of("EV-1"),"Synthetic"))),String.join(" ",typed));
+  assertEquals("NO_ERROR",code(()->HealthIds.notTyped(new Governance.LinkRequest(patient,"NID-SYN","EXT-0001","ISSUER_CONFIRMED",null,List.of("EV-1"),"Synthetic"))));
+ }
  @Test void backoffGrowsToTheCeiling(){
   assertEquals(30,Domain.backoffSeconds(1,30,3600,0));assertEquals(120,Domain.backoffSeconds(3,30,3600,0));assertEquals(3600,Domain.backoffSeconds(99,30,3600,0));assertEquals(2880,Domain.backoffSeconds(99,30,3600,1));
  }

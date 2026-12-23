@@ -274,7 +274,10 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
  }
 
  @Override public void resolveStop(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,boolean occurred,UUID resolvedBy){
-  String outcome=occurred?"HANDOVER_OCCURRED":"HANDOVER_DID_NOT_OCCUR";
+  settle(actor,commandId,ticketId,dispenseId,occurred?"HANDOVER_OCCURRED":"HANDOVER_DID_NOT_OCCUR",resolvedBy);
+ }
+ @Override public void givenInError(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,UUID recordedBy){settle(actor,commandId,ticketId,dispenseId,"GIVEN_IN_ERROR",recordedBy);}
+ private void settle(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,String outcome,UUID resolvedBy){
   JsonNode receipt=expectOk(actor,"POST","/release-tickets/"+ticketId+"/stop-resolution",Db.m("commandId",commandId.toString(),"dispenseId",dispenseId.toString(),"outcome",outcome,"resolvedBy",resolvedBy.toString())).body();
   if(!ticketId.equals(uuid(receipt,"ticketId"))||!dispenseId.equals(uuid(receipt,"dispenseId"))||!outcome.equals(receipt.path("resolution").asString("")))throw malformed();
  }

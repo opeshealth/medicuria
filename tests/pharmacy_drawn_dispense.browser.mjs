@@ -126,7 +126,9 @@ try{
  await dialog().getByLabel("Identity check").selectOption({index:1});
  await dialog().getByLabel("Instructions explained to the patient").check();
  await dialog().getByRole("button",{name:"Hand over and print label",exact:true}).click();
- assert.match(await alertText(),/the witness/);assert.equal(posts(`/api/pharmacy/proxy/dispenses/${DB}/handover`).length,0,"no hand over without the witness");pass();
+ assert.match(await alertText(),/the witness/);assert.equal(posts(`/api/pharmacy/proxy/dispenses/${DB}/handover`).length,0,"no hand over without the witness");
+ await dialog().getByLabel("Witness staff ID").fill("SYNTHETIC-2");await dialog().getByRole("button",{name:"Hand over and print label",exact:true}).click();
+ assert.equal(posts(`/api/pharmacy/proxy/dispenses/${DB}/handover`).length,0,"nor without the witness's own PIN");pass();
 
  // "Change medicine" (kept pending owner decision, patient safety) opens its own form for this prescription, in the drawer.
  await dialog().getByRole("button",{name:"Close",exact:true}).click();

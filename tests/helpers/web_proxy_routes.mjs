@@ -66,7 +66,7 @@ export async function loadProxies(web){
    if(!mod?.[method])return {ok:false,error:mod?"method_not_offered":"route_denied",upstream:null};
    const href="https://web.example.test/api/"+proxy+"/proxy/"+route+(query?"?"+query:"");
    const headers={"content-type":"application/json","idempotency-key":ID};
-   const request=new Request(href,method==="GET"?{method}:{method,headers,body:JSON.stringify({commandId:ID,key:"triage.payment_before_consultation"})});
+   const request=new Request(href,method==="GET"?{method}:{method,headers,body:JSON.stringify({commandId:ID,eventId:ID,key:"triage.payment_before_consultation"})});
    Object.assign(request,{cookies:{get:()=>({value:"s".repeat(120)})},nextUrl:new URL(href)});
    const real=globalThis.fetch;let upstream=null;
    globalThis.fetch=async url=>{upstream=decodeURIComponent(new URL(url).pathname);return Response.json({},{status:200});};

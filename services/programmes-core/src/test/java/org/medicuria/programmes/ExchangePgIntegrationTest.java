@@ -406,6 +406,17 @@ class ExchangePgIntegrationTest {
   assertEquals("second_person_required",code(()->s.decideCondition(maker,k(),id(c),new Surveillance.Decision(v(c),true,"Synthetic approval"))));
   return b(s.decideCondition(checker,k(),id(c),new Surveillance.Decision(v(c),true,"Synthetic approval")));
  }
+ /** V106: the shipped list arrives as drafts, once, and one approval puts a condition in force with its ICD-10 codes. */
+ @Test void theShippedNotifiableDiseasesArriveAsDraftsOnceAndAPersonApprovesThem(){
+  var s=sur();
+  int added=((Number)b(s.loadCatalogue(checker,k())).get("added")).intValue();
+  assertTrue(added>10);assertEquals(0,((Number)b(s.loadCatalogue(maker,k())).get("added")).intValue());
+  assertEquals("permission_denied",code(()->s.loadCatalogue(new Actor(k(),cell,facility,Set.of(Perm.SURVEILLANCE_READ)),k())));
+  assertEquals(added,count("SELECT count(*) FROM "+T+"sur_conditions WHERE status='DRAFT'"));
+  UUID cholera=admin.queryForObject("SELECT id FROM "+T+"sur_conditions WHERE code='IDSR-CHOLERA' AND cell_id=?",UUID.class,cell);
+  var on=b(s.decideCondition(checker,k(),cholera,new Surveillance.Decision(1L,true,"Synthetic approval")));
+  assertEquals("ACTIVE",on.get("status"));assertEquals(List.of("A00"),on.get("icdPrefixes"));
+ }
  Map<String,Object> signal(Surveillance s,String source,UUID patient,String type,String rule){
   return b(s.raiseSignal(maker,k(),new Surveillance.SignalRequest(source,1,"SYN-COND",rule,patient,null,clock.now.minusSeconds(60),type,List.of("EV-"+source),true)));
  }

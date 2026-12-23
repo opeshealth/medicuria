@@ -338,7 +338,7 @@ test("reception home follows the final drawing: three actions, emergency rule, f
  // The handover note says how many notes wait; while it is read nothing is said, and a read that failed says so and never "none".
  assert.doesNotMatch(t,/handover notes to read|Handover notes could not be read/);
  const src=readFileSync(path.join(root,"apps/web/components/dashboards/office/ReceptionDesk.tsx"),"utf8");
- assert.match(src,/setHoCount\(r\.ok&&Array\.isArray\(r\.data\.notes\)\?r\.data\.notes\.length:"failed"\)/);
+ assert.match(src,/const n=r\.ok&&Array\.isArray\(r\.data\.notes\)\?r\.data\.notes\.length:null;lastNotes=n;setHoCount\(n\?\?"failed"\)/);
  assert.match(src,/!canHandover\|\|hoCount===null\?null:hoCount==="failed"\?/);
  for(const w of ['handoverFailed:"Handover notes could not be read."','handoverToRead:"handover notes to read."','handoverFailed:"Les notes de transmission n’ont pas pu être lues."','handoverToRead:"notes de transmission à lire."'])assert.ok(src.includes(w),w);
  // Before the arrivals read answers, no count is printed as zero.
@@ -452,7 +452,7 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
   assert.match(css,/@media \(max-width:767px\) \{[\s\S]*\.dw-4 \.cx-tb td \.button-primary, \.dw-4 \.cx-tb td \.button-secondary \{\s*--control-height: 48px/);
  assert.match(src,/sexShort\(/);assert.doesNotMatch(src,/"other"|"unknown"|intersex/);
  // Health IDs are read from OHN links only, never created here.
- assert.match(src,/\/api\/programmes\/proxy\/identity-links\?patient=/);assert.doesNotMatch(src,/identity-links"[^\n]*POST/);
+ assert.match(src,/\/api\/programmes\/proxy\/identity\/health-id-links\?patientRef=/);assert.doesNotMatch(src,/(?:identity|health-id)-links[^\n]*POST/);
 });
 
 test("registration: a failed or missing duplicate check can never be ticked past",()=>{

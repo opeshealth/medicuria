@@ -271,7 +271,7 @@
   "labelEn": "Newborn record number: the midwife who checked the tag may also confirm it",
   "labelFr": "Numéro de dossier du nouveau-né : la sage-femme qui a vérifié le bracelet peut aussi le confirmer",
   "type": "boolean",
-  "default": false,
+  "default": true,
   "allowed": "true or false",
   "scope": "facility",
   "ownerService": "clinical-core",
@@ -283,9 +283,9 @@
   "table": "maternity_newborn_settings (V902)",
   "state": "form_here",
   "clinical": true,
-  "basis": "Drawn newborn register (14-wards-maternity): 'Issue the record number' is a second-person step by the clerk or manager after the midwife's 'Check mother and tag'. Default off (two people, a common identification safeguard). A small hospital with one person on duty may switch it on; the value in force is stamped on each confirmation and the table CHECK reads it.",
-  "helpEn": "Off: a second person (clerk or manager) confirms the baby's record number after the midwife checks the mother and the tag.",
-  "helpFr": "Désactivé : une deuxième personne (agent ou responsable) confirme le numéro du bébé après la vérification de la mère et du bracelet par la sage-femme.",
+  "basis": "Drawn newborn register (14-wards-maternity): 'Issue the record number' follows the midwife's 'Check mother and tag'. Default on (V1242, replacing the V902 default): one midwife alone at night can finish the record. A hospital that wants two people switches it off; the value in force is stamped on each confirmation and the table CHECK reads it.",
+  "helpEn": "On: the midwife who checked the mother and the tag may also confirm the baby's record number. Off: a second person (clerk or manager) confirms it.",
+  "helpFr": "Activé : la sage-femme qui a vérifié la mère et le bracelet peut aussi confirmer le numéro du bébé. Désactivé : une deuxième personne (agent ou responsable) le confirme.",
   "web": {
    "read": "/api/maternity/proxy/newborn-settings",
    "valuePath": "singlePersonAllowed",
@@ -298,6 +298,219 @@
       "labelEn": "Allow one person to check the tag and confirm the number (tick = allowed)",
       "labelFr": "Autoriser une seule personne à vérifier le bracelet et confirmer le numéro (coché = autorisé)",
       "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "maternity.pressure.systolic_low",
+  "module": "M10",
+  "labelEn": "Blood pressure in pregnancy, labour and after birth: systolic below this warns (mmHg)",
+  "labelFr": "Pression artérielle pendant la grossesse, le travail et après la naissance : alerte si la systolique est en dessous (mmHg)",
+  "type": "integer",
+  "default": 80,
+  "allowed": "Integer 50 to 120, below the high limit",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/maternity/pressure-settings",
+  "writeApi": "POST /api/v1/clinical/maternity/pressure-settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "next_reading",
+  "table": "maternity_pressure_settings (V1242)",
+  "state": "form_here",
+  "clinical": true,
+  "basis": "WHO labour care guide: user's manual (2020), section 4, alert column: systolic below 80 or from 140 mmHg, diastolic from 90 mmHg. The values were read in training material made from the guide, not in the manual itself: the hospital's maternity lead compares them with the manual. The guide is for labour; the same limits are used for antenatal visits and checks after birth until the hospital chooses others. Defaults live in V1242 maternity_default_*(); the version in force is stamped on each visit, reading and check, and the database recomputes the warning.",
+  "helpEn": "A systolic pressure below this value is marked and the doctor gets a message. Changed in the settings area with a reason; each change is a new version.",
+  "helpFr": "Une pression systolique inférieure à cette valeur est signalée et le médecin reçoit un message. Modifiable dans l'espace des paramètres avec un motif ; chaque modification est une nouvelle version.",
+  "web": {
+   "read": "/api/maternity/proxy/pressure-settings",
+   "valuePath": "systolicLow",
+   "write": {
+    "path": "/api/maternity/proxy/pressure-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "systolicLow",
+      "labelEn": "Lowest systolic pressure without a warning (50 to 120)",
+      "labelFr": "Pression systolique la plus basse sans alerte (50 à 120)",
+      "type": "integer",
+      "required": true,
+      "min": 50,
+      "max": 120
+     },
+     {
+      "name": "systolicHigh",
+      "labelEn": "Systolic pressure that warns (100 to 200)",
+      "labelFr": "Pression systolique qui déclenche l’alerte (100 à 200)",
+      "type": "integer",
+      "required": true,
+      "min": 100,
+      "max": 200
+     },
+     {
+      "name": "diastolicHigh",
+      "labelEn": "Diastolic pressure that warns (60 to 140)",
+      "labelFr": "Pression diastolique qui déclenche l’alerte (60 à 140)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 140
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "maternity.pressure.systolic_high",
+  "module": "M10",
+  "labelEn": "Blood pressure in pregnancy, labour and after birth: systolic from this value warns (mmHg)",
+  "labelFr": "Pression artérielle pendant la grossesse, le travail et après la naissance : alerte à partir de cette systolique (mmHg)",
+  "type": "integer",
+  "default": 140,
+  "allowed": "Integer 100 to 200, above the low limit",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/maternity/pressure-settings",
+  "writeApi": "POST /api/v1/clinical/maternity/pressure-settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "next_reading",
+  "table": "maternity_pressure_settings (V1242)",
+  "state": "form_here",
+  "clinical": true,
+  "basis": "WHO labour care guide: user's manual (2020), section 4, alert column: systolic below 80 or from 140 mmHg, diastolic from 90 mmHg. The values were read in training material made from the guide, not in the manual itself: the hospital's maternity lead compares them with the manual. The guide is for labour; the same limits are used for antenatal visits and checks after birth until the hospital chooses others. Defaults live in V1242 maternity_default_*(); the version in force is stamped on each visit, reading and check, and the database recomputes the warning.",
+  "helpEn": "A systolic pressure at or above this value is marked and the doctor gets a message. Changed in the settings area with a reason; each change is a new version.",
+  "helpFr": "Une pression systolique égale ou supérieure à cette valeur est signalée et le médecin reçoit un message. Modifiable dans l'espace des paramètres avec un motif ; chaque modification est une nouvelle version.",
+  "web": {
+   "read": "/api/maternity/proxy/pressure-settings",
+   "valuePath": "systolicHigh",
+   "write": {
+    "path": "/api/maternity/proxy/pressure-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "systolicLow",
+      "labelEn": "Lowest systolic pressure without a warning (50 to 120)",
+      "labelFr": "Pression systolique la plus basse sans alerte (50 à 120)",
+      "type": "integer",
+      "required": true,
+      "min": 50,
+      "max": 120
+     },
+     {
+      "name": "systolicHigh",
+      "labelEn": "Systolic pressure that warns (100 to 200)",
+      "labelFr": "Pression systolique qui déclenche l’alerte (100 à 200)",
+      "type": "integer",
+      "required": true,
+      "min": 100,
+      "max": 200
+     },
+     {
+      "name": "diastolicHigh",
+      "labelEn": "Diastolic pressure that warns (60 to 140)",
+      "labelFr": "Pression diastolique qui déclenche l’alerte (60 à 140)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 140
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "maternity.pressure.diastolic_high",
+  "module": "M10",
+  "labelEn": "Blood pressure in pregnancy, labour and after birth: diastolic from this value warns (mmHg)",
+  "labelFr": "Pression artérielle pendant la grossesse, le travail et après la naissance : alerte à partir de cette diastolique (mmHg)",
+  "type": "integer",
+  "default": 90,
+  "allowed": "Integer 60 to 140",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/maternity/pressure-settings",
+  "writeApi": "POST /api/v1/clinical/maternity/pressure-settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "next_reading",
+  "table": "maternity_pressure_settings (V1242)",
+  "state": "form_here",
+  "clinical": true,
+  "basis": "WHO labour care guide: user's manual (2020), section 4, alert column: systolic below 80 or from 140 mmHg, diastolic from 90 mmHg. The values were read in training material made from the guide, not in the manual itself: the hospital's maternity lead compares them with the manual. The guide is for labour; the same limits are used for antenatal visits and checks after birth until the hospital chooses others. Defaults live in V1242 maternity_default_*(); the version in force is stamped on each visit, reading and check, and the database recomputes the warning.",
+  "helpEn": "A diastolic pressure at or above this value is marked and the doctor gets a message. Changed in the settings area with a reason; each change is a new version.",
+  "helpFr": "Une pression diastolique égale ou supérieure à cette valeur est signalée et le médecin reçoit un message. Modifiable dans l'espace des paramètres avec un motif ; chaque modification est une nouvelle version.",
+  "web": {
+   "read": "/api/maternity/proxy/pressure-settings",
+   "valuePath": "diastolicHigh",
+   "write": {
+    "path": "/api/maternity/proxy/pressure-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "systolicLow",
+      "labelEn": "Lowest systolic pressure without a warning (50 to 120)",
+      "labelFr": "Pression systolique la plus basse sans alerte (50 à 120)",
+      "type": "integer",
+      "required": true,
+      "min": 50,
+      "max": 120
+     },
+     {
+      "name": "systolicHigh",
+      "labelEn": "Systolic pressure that warns (100 to 200)",
+      "labelFr": "Pression systolique qui déclenche l’alerte (100 à 200)",
+      "type": "integer",
+      "required": true,
+      "min": 100,
+      "max": 200
+     },
+     {
+      "name": "diastolicHigh",
+      "labelEn": "Diastolic pressure that warns (60 to 140)",
+      "labelFr": "Pression diastolique qui déclenche l’alerte (60 à 140)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 140
      },
      {
       "name": "reasonCode",

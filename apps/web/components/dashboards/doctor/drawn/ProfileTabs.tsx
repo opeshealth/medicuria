@@ -18,7 +18,7 @@ import {BadgeCheck,CalendarClock,CalendarDays,ChevronLeft,ChevronRight,Clock,Eye
 import {call,HIDDEN_AMOUNT,newKey,shiftHours,shownAmount,uniqueShifts,weekDates,type Failure,type Result} from "../../../../lib/hr/client";
 import {enumLabel} from "../../../../lib/hr/i18n";
 import {facilityToday,showTime,useFacilityProfile} from "../../../../lib/facility-profile";
-import {day,errorText,expired,KIND_LABEL,label,type Contacts,type Credential,type Employment} from "../../../profile/profile-ui";
+import {day,errorText,expired,KIND_LABEL,label,noOriginal,type Contacts,type Credential,type Employment} from "../../../profile/profile-ui";
 import type {Pay} from "../../../profile/MyPay";
 import {useSubmit} from "../../../profile/use-submit";
 import {Acts,Btn,Drawer,Field,Ic,Pill,Table,cx,type Lang,type Tone} from "./Kit";
@@ -255,7 +255,7 @@ export function DrawnLicence({lang,items,onDone}:{lang:Lang;items:Credential[];o
   <Sheet icon={BadgeCheck} title={t.licTitle} id="dp-licence" actions={<Btn icon={Plus} onClick={()=>setAdding(true)}>{t.add}</Btn>}>
    {shown.length===0?<p>{t.noCreds}</p>:<Facts rows={shown.map(c=>[(KIND_LABEL[c.kind]?.[lang]??c.kind)+" · "+c.title,<>
     {[c.number,c.issuer].filter(Boolean).join(" · ")}{c.expiresOn?" · "+t.expiresOn+" "+day(c.expiresOn):""}{" "}
-    <Pill tone={CRED_TONE[c.status]??"grey"}>{label(c.status,lang)}</Pill>{expired(c)&&<> <Pill tone="urg">{t.expiredW}</Pill></>}
+    {noOriginal(c)?<Pill tone="warn">{lang==="fr"?"Accepté, aucun original enregistré":"Accepted, no original on file"}</Pill>:<Pill tone={CRED_TONE[c.status]??"grey"}>{label(c.status,lang)}</Pill>}{expired(c)&&<> <Pill tone="urg">{t.expiredW}</Pill></>}
     {c.decisionNote&&<small className={p.small}>{c.decisionNote}</small>}
     {" "}<Btn icon={Trash2} busy={withdraw.busy} onClick={()=>void withdraw.send("me/credentials/"+c.id+"/withdraw",{expectedVersion:c.version},onDone(""))}>{t.withdraw}</Btn>
    </>] as [string,ReactNode])}/>}

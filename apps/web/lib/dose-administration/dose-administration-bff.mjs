@@ -92,10 +92,10 @@ export function parseBody(verb,v){
    return Object.freeze({...b});
   }
   case "administer":{
-   const b=closed(v,["commandId","doseId","patientId","orderVersion","safetyRevision","medication","doseValue","unit","route","occurredAt","entryMode"],["checkId","site","witnessAttestationId","lateReasonCode","downtimeRef","batchNumber","productExpiry","rate","painScore","wastedAmount","comment"]);
+   const b=closed(v,["commandId","doseId","patientId","orderVersion","safetyRevision","medication","doseValue","unit","route","occurredAt","entryMode"],["checkId","site","witnessAttestationId","lateReasonCode","downtimeRef","batchNumber","productExpiry","rate","painScore","wastedAmount","comment","suppliedBy"]);
    if(!b||!id(b.commandId)||!id(b.doseId)||!id(b.patientId)||!version(b.orderVersion)||!version(b.safetyRevision)||!given(b)||!when(b.occurredAt)||!ENTRY_MODES.includes(b.entryMode))return null;
    if(!opt(b,"checkId",id)||!opt(b,"site",coded)||!opt(b,"witnessAttestationId",id)||!opt(b,"lateReasonCode",reason)||!opt(b,"downtimeRef",ref))return null;
-   if(!opt(b,"batchNumber",text(64))||!opt(b,"productExpiry",x=>typeof x==="string"&&EXPIRY.test(x))||!opt(b,"rate",text(60))||!opt(b,"painScore",x=>Number.isInteger(x)&&x>=0&&x<=10)||!opt(b,"wastedAmount",text(60))||!opt(b,"comment",text(500)))return null;
+   if(!opt(b,"batchNumber",text(64))||!opt(b,"productExpiry",x=>typeof x==="string"&&EXPIRY.test(x))||!opt(b,"rate",text(60))||!opt(b,"painScore",x=>Number.isInteger(x)&&x>=0&&x<=10)||!opt(b,"wastedAmount",text(60))||!opt(b,"comment",text(500))||!opt(b,"suppliedBy",x=>["HOSPITAL","FAMILY"].includes(x)))return null;
    if((b.entryMode==="DOWNTIME")!==(b.downtimeRef!==undefined)||(b.entryMode==="REALTIME")!==(b.lateReasonCode===undefined))return null;
    return Object.freeze({...b});
   }

@@ -286,6 +286,22 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
    }
   }
  },[body,edits,loadedRevision,note,noteId,send,status,title]);
+ // A draft saves itself 20 seconds after the last change, on the server and never in the browser. The fields are closed while a save runs, so the
+ // cursor goes back where it was. A save that was refused or lost shows its message and is not repeated until something changes again.
+ const autoSave=useRef(saveAllDraft);
+ useEffect(()=>{autoSave.current=saveAllDraft;},[saveAllDraft]);
+ useEffect(()=>{
+  if(!editorDirty||status!=="DRAFT")return;
+  const timer=setTimeout(()=>{
+   const field=document.activeElement as HTMLTextAreaElement|HTMLInputElement|null,typing=!!field&&(field.tagName==="TEXTAREA"||field.tagName==="INPUT")&&field.type!=="checkbox";
+   const at=typing&&field?[field.selectionStart,field.selectionEnd] as const:null;
+   void autoSave.current().then(()=>requestAnimationFrame(()=>{
+    if(!typing||!field||!field.isConnected||document.activeElement!==document.body)return;
+    field.focus({preventScroll:true});if(at)try{field.setSelectionRange(at[0],at[1]);}catch{/* this kind of field has no cursor position */}
+   }));
+  },20000);
+  return()=>clearTimeout(timer);
+ },[title,body,edits,editorDirty,status]);
  useEffect(()=>{
   if(!autoLoad||!ids)return;
   setAutoLoad(false);

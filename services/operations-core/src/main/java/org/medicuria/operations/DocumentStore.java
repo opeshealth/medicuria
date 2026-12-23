@@ -18,7 +18,9 @@ import tools.jackson.databind.json.JsonMapper;
  * contracts/openapi/medicuria-operations-document-store-v1.yaml. Built on the V1240 administration attachment pattern, but the bytes go to
  * the hospital's backup server or drive ({@link DocumentFiles}); the row keeps metadata only. One transaction writes the row, its audit row
  * and an outbox row with opaque ids. A retry with the same command id returns the same row. Never updated or deleted: a retraction is a new
- * row. Reading needs documents:read, storing documents:attach; the facility comes from the grant and row-level security.
+ * row. Reading needs documents:read, storing documents:attach; the facility comes from the grant and row-level security. A job may also be
+ * limited to the kinds of file its work needs: documents:kind_incident, documents:kind_ward_record ... A person with at least one such right
+ * reads and stores those kinds only; a person with none keeps every kind (a grant issued before the kinds existed, or a doctor).
  * Owner modules are a fixed list (the subjects they name belong to them); the size and media type limits are M31 facility settings.
  */
 @Service
@@ -31,6 +33,14 @@ public final class DocumentStore {
   boolean retracted,String note,UUID uploadedBy,Instant uploadedAt,boolean replayed){}
  public record DocumentList(List<DocumentView> documents,long maxBytes,List<String> mediaTypes,boolean storeReady){}
  public record FileContent(String fileName,String mediaType,byte[] content){}
+
+ private static final String KIND="documents:kind_";
+ static boolean mayUse(Set<String> rights,String owner){
+  return rights.stream().noneMatch(p->p.startsWith(KIND))||rights.contains(KIND+owner.replace('-','_'));
+ }
+ private static void requireKind(OperationWorkflow.Actor a,String owner){
+  if(!mayUse(a.permissions(),owner))throw new WorkflowViolation("capability_denied");
+ }
 
  private final JdbcTemplate jdbc;
  private final TransactionTemplate tx;
@@ -77,7 +87,7 @@ public final class DocumentStore {
  }
 
  public DocumentList list(OperationWorkflow.Actor a,String owner,String subject){
-  a.require("documents:read");checkKey(owner,subject);
+  a.require("documents:read");checkKey(owner,subject);requireKind(a,owner);
   return scoped(a.cell(),a.facility(),()->new DocumentList(
    jdbc.query("SELECT "+COLS+" FROM medicuria_operations.stored_documents d WHERE d.cell_id=? AND d.facility_id=? AND d.owner_module=? AND d.subject_ref=? "+
     "ORDER BY d.uploaded_at DESC LIMIT 200",(rs,n)->view(rs,false),a.cell(),a.facility(),owner,subject),
@@ -87,7 +97,7 @@ public final class DocumentStore {
  public DocumentView store(OperationWorkflow.Actor a,NewDocument r){
   a.require("documents:attach");
   if(r==null||r.commandId()==null)throw new WorkflowViolation("invalid_document");
-  checkKey(r.owner(),r.subject());
+  checkKey(r.owner(),r.subject());requireKind(a,r.owner());
   String note=text(r.note(),300,false);
   // A retraction with no file: metadata only, naming the retracted document and saying why (at least 5 characters).
   boolean fileless=r.contentBase64()==null;
@@ -99,6 +109,8 @@ public final class DocumentStore {
    if(name.matches(".*[/\\\\].*"))throw new WorkflowViolation("invalid_document");
    type=r.mediaType()==null?"":r.mediaType().strip().toLowerCase(Locale.ROOT);
    if(!type.matches("[a-z0-9.+-]+/[a-z0-9.+-]+")||type.length()>100)throw new WorkflowViolation("invalid_document");
+   long limit=scoped(a.cell(),a.facility(),()->FacilitySettings.number(jdbc,a.cell(),a.facility(),"M31","document_store_max_bytes"));
+   if(r.contentBase64().length()>FileSignature.base64Length(limit))throw new WorkflowViolation("document_too_large");
    try{bytes=Base64.getDecoder().decode(r.contentBase64());}catch(IllegalArgumentException e){throw new WorkflowViolation("invalid_document");}
    if(bytes.length==0)throw new WorkflowViolation("invalid_document");
    digest=AdminRecordStore.sha256(bytes);
@@ -116,7 +128,7 @@ public final class DocumentStore {
    List<String> types=mediaTypes(a.cell(),a.facility());
    if(!fileless){
     if(fBytes.length>max)throw new WorkflowViolation("document_too_large");
-    if(!types.contains(fType))throw new WorkflowViolation("document_type_refused");
+    if(!types.contains(fType)||!FileSignature.matches(fType,fBytes))throw new WorkflowViolation("document_type_refused");
    }
    if(r.retracts()!=null){
     Integer same=jdbc.queryForObject("SELECT count(*)::int FROM medicuria_operations.stored_documents WHERE cell_id=? AND facility_id=? "+
@@ -146,9 +158,9 @@ public final class DocumentStore {
   a.require("documents:read");
   if(document==null)throw new WorkflowViolation("not_found");
   var row=scoped(a.cell(),a.facility(),()->{
-   var l=jdbc.query("SELECT file_name,media_type,sha256 FROM medicuria_operations.stored_documents WHERE cell_id=? AND facility_id=? AND document_id=?",
-    (rs,n)->new String[]{rs.getString(1),rs.getString(2),rs.getString(3)},a.cell(),a.facility(),document);
-   if(l.isEmpty()||l.getFirst()[2]==null)throw new WorkflowViolation("not_found"); // a retraction with no file has nothing to download
+   var l=jdbc.query("SELECT file_name,media_type,sha256,owner_module FROM medicuria_operations.stored_documents WHERE cell_id=? AND facility_id=? AND document_id=?",
+    (rs,n)->new String[]{rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4)},a.cell(),a.facility(),document);
+   if(l.isEmpty()||!mayUse(a.permissions(),l.getFirst()[3])||l.getFirst()[2]==null)throw new WorkflowViolation("not_found"); // a retraction with no file has nothing to download
    return l.getFirst();
   });
   return new FileContent(row[0],row[1],files.read(row[2]));

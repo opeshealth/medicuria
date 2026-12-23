@@ -122,6 +122,7 @@
   "m19:invoice",
   "m19:issue",
   "m19:payer",
+  "m19:payer_share",
   "m19:post",
   "m19:print",
   "m19:read",

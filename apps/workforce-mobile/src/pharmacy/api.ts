@@ -26,6 +26,7 @@ export interface QueueRow {
 export interface DispenseRow {
   dispenseId: string; orderRef: string; productCode: string; batchId: string; batchNo: string; expiryDate: string; locationCode: string;
   quantity: number | string; unit: string; status: DispenseStatus; stopRequested: boolean; witnessRequired: boolean; reservedAt: string;
+  givenInErrorAt?: string | null;
 }
 /** GET pharmacy/stock row. */
 export interface StockRow {
@@ -99,11 +100,11 @@ export const prepare = (id: string, checks: string[]) => send<{ status: Dispense
 export const consume = (id: string) => send<{ status: DispenseStatus; denialCode?: string | null }>(`consume:${id}`, `pharmacy/dispenses/${seg(id)}/release-consumption`);
 /** POST pharmacy/dispenses/{id}/status-lookup, no body (medication:release:read). */
 export const statusLookup = (id: string) => send<{ status: DispenseStatus }>(`lookup:${id}`, `pharmacy/dispenses/${seg(id)}/status-lookup`);
-/** POST pharmacy/dispenses/{id}/handover {recipientRef, recipientCheckCode, quantity, instructionsAcknowledged, witnessId?, occurredAt} (pharmacy.dispense). */
-export function handover(id: string, h: { recipientRef: string; recipientCheckCode: string; quantity: string; instructionsAcknowledged: boolean; witnessId?: string | null }) {
+/** POST pharmacy/dispenses/{id}/handover {recipientRef, recipientCheckCode, quantity, instructionsAcknowledged} (pharmacy.dispense). A medicine that needs a witness is handed over on the pharmacy computer. */
+export function handover(id: string, h: { recipientRef: string; recipientCheckCode: string; quantity: string; instructionsAcknowledged: boolean }) {
   return send<{ status: DispenseStatus }>(`handover:${id}`, `pharmacy/dispenses/${seg(id)}/handover`, {
     recipientRef: h.recipientRef.trim(), recipientCheckCode: h.recipientCheckCode, quantity: h.quantity,
-    instructionsAcknowledged: h.instructionsAcknowledged, witnessId: h.witnessId?.trim() ? h.witnessId.trim() : null, occurredAt: new Date().toISOString(),
+    instructionsAcknowledged: h.instructionsAcknowledged, witnessId: null,
   });
 }
 /** POST pharmacy/dispenses/{id}/handover-confirmation, no body (medication:release:confirm): resend the confirmation to the prescriber. */

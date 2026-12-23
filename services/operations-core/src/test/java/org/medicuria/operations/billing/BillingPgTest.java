@@ -120,6 +120,10 @@ final class BillingPgTest {
    for(int i=0;i+1<extra.length;i+=2)body.put((String)extra[i],extra[i+1]);
    return cashier.pay(c(a),body);
   }
+  /** A hospital setting of M19, as the administrator would save it. */
+  void setting(String key,int value){
+   admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M19',?,?::jsonb,?)",cell,fac,key,String.valueOf(value),UUID.randomUUID());
+  }
   Map<String,Object> invoice(UUID inv){return billing.invoiceDetail(clerk,inv);}
   long count(String table){return admin().queryForObject("SELECT count(*) FROM medicuria_operations."+table+" WHERE cell_id=? AND facility_id=?",Long.class,cell,fac);}
   void balancedLedger(){
@@ -132,6 +136,19 @@ final class BillingPgTest {
   assertTrue(x.getMessage().startsWith(expected),"expected "+expected+" got "+x.getMessage());return x;
  }
  private static String chain(Throwable t){StringBuilder s=new StringBuilder();while(t!=null){s.append(t.getMessage()).append(' ');t=t.getCause();}return s.toString();}
+
+ /** One cashier on duty can finish the day: the own shift is counted and closed by its cashier unless the hospital wants a second person. */
+ @Test void theCashierClosesTheOwnShiftButNeverAColleaguesWithoutTheGrant(){
+  ready();Fx f=new Fx(false).configured();
+  UUID own=f.openShift(f.cashierA,500);
+  f.pay(f.cashierA,f.issuedInvoice(),"CASH",2200,"own-close","receivedMinor",2200);
+  var other=f.actor("m19:cashier","m19:read");
+  assertThrows(WorkflowViolation.class,()->f.cashier.closeShift(f.c(other),own,f.m("countedCashMinor",2700)));
+  assertThrows(WorkflowViolation.class,()->f.cashier.closeShift(f.c(f.clerk),own,f.m("countedCashMinor",2700)));
+  code("variance_reason_required",()->f.cashier.closeShift(f.c(f.cashierA),own,f.m("countedCashMinor",2690)));
+  assertEquals("CLOSED",f.cashier.closeShift(f.c(f.cashierA),own,f.m("countedCashMinor",2700)).get("status"));
+  assertEquals(Boolean.TRUE,admin().queryForObject("SELECT single_person_allowed AND closed_by=cashier_id FROM medicuria_operations.m19_shifts WHERE facility_id=? AND shift_id=?",Boolean.class,f.fac,own));
+ }
 
  @Test void everythingFailsClosedWhenNothingIsConfigured(){
   ready();Fx f=new Fx(false);
@@ -257,7 +274,8 @@ final class BillingPgTest {
   assertTrue(types.containsAll(List.of("m19.charge.posted","m19.invoice.issued","m19.payment.confirmed","m19.invoice.settled")),types.toString());
   assertEquals(f.count("m19_outbox"),admin().queryForObject("SELECT count(*) FROM medicuria_operations.m19_audit_events a WHERE cell_id=? AND facility_id=? AND EXISTS(SELECT 1 FROM medicuria_operations.m19_outbox o WHERE o.event_id=a.event_id)",Long.class,f.cell,f.fac));
   // shift reconciliation: expected 500 + 2200 = 2700
-  code("maker_checker_violation",()->f.cashier.closeShift(f.c(new OperationWorkflow.Actor(f.cashierA.actor(),f.cell,f.fac,Set.of("m19:shift_approve"))),shift,f.m("countedCashMinor",2700)));
+  f.setting("shift_close_second_person",1);
+  code("shift_close_needs_second_person",()->f.cashier.closeShift(f.c(f.cashierA),shift,f.m("countedCashMinor",2700)));
   code("variance_reason_required",()->f.cashier.closeShift(f.c(f.supervisor),shift,f.m("countedCashMinor",2650)));
   var closed=f.cashier.closeShift(f.c(f.supervisor),shift,f.m("countedCashMinor",2650,"varianceReason","synthetic short count"));
   assertEquals(2700L,((Number)closed.get("expectedCashMinor")).longValue());assertEquals(-50L,((Number)closed.get("varianceMinor")).longValue());

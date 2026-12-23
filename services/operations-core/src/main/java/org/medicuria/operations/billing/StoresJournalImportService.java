@@ -1,6 +1,7 @@
 package org.medicuria.operations.billing;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.*;
 import org.springframework.stereotype.Service;
@@ -22,16 +23,25 @@ public class StoresJournalImportService {
  private static final int BATCH = 50;
  private final BillingCore core;
  public StoresJournalImportService(BillingCore core) { this.core = core; }
+ /** The hospital's time zone decides which month today belongs to; UTC while none is known. */
+ private java.util.function.BiFunction<UUID, UUID, Optional<ZoneId>> zones = (cell, facility) -> Optional.empty();
+ @org.springframework.beans.factory.annotation.Autowired
+ public void installZone(@org.springframework.beans.factory.annotation.Value("${medicuria.ops.facility-zone:}") String facilityZone) {
+  zones = org.medicuria.operations.FacilityZones.operations(facilityZone)::read;
+ }
+ /** Read before the transaction starts: the zone may come from another service. */
+ private LocalDate today(OperationWorkflow.Actor a) { return LocalDate.now(zones.apply(a.cell(), a.facility()).orElse(ZoneOffset.UTC)); }
  private static String arr(Collection<String> v) { return "{" + String.join(",", v) + "}"; }
 
  /** Events waiting for import, with the reason each one waits (if any). Reads only. */
  public Map<String, Object> pending(OperationWorkflow.Actor a) {
   a.require("m19:read");
+  LocalDate today = today(a);
   return core.scoped(a, () -> {
    List<Map<String, Object>> out = new ArrayList<>();
    for (var e : waiting(a)) {
     Map<String, Object> m = summary(e);
-    m.put("waitingFor", problem(a, e));
+    m.put("waitingFor", problem(a, e, today));
     out.add(m);
    }
    return Map.of("items", out,
@@ -44,12 +54,13 @@ public class StoresJournalImportService {
  /** Imports every waiting event that can be posted; returns what was imported and what still waits, with its reason. */
  public Map<String, Object> importPending(Cmd c) {
   OperationWorkflow.Actor a = c.actor(); a.require("m19:post");
+  LocalDate today = today(a);
   return core.command(c, BillingCore.fingerprint("stores_journal.import", "facility", a.facility()), () -> {
    List<Map<String, Object>> imported = new ArrayList<>(), waiting = new ArrayList<>();
    // One importer per facility at a time; the ledger and import uniqueness refuse a double import in any case.
    core.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext('m19-stores-journal:'||?::text))", a.facility().toString());
    for (var e : waiting(a)) {
-    String problem = problem(a, e);
+    String problem = problem(a, e, today);
     Map<String, Object> m = summary(e);
     if (problem != null) { m.put("waitingFor", problem); waiting.add(m); continue; }
     UUID posting = UUID.fromString(String.valueOf(e.get("postingId")));
@@ -104,7 +115,7 @@ public class StoresJournalImportService {
  }
  /** Why an event cannot be posted yet, or null when it can. */
  @SuppressWarnings("unchecked")
- private String problem(OperationWorkflow.Actor a, Map<String, Object> e) {
+ private String problem(OperationWorkflow.Actor a, Map<String, Object> e, LocalDate today) {
   if (e.get("postingId") == null || e.get("currency") == null || !(e.get("total") instanceof Number t) || t.longValue() <= 0
     || !(e.get("lines") instanceof List<?> ls) || ls.isEmpty() || ls.size() * 2 > Short.MAX_VALUE) return "invalid_event";
   Set<String> codes = new TreeSet<>();
@@ -125,7 +136,6 @@ public class StoresJournalImportService {
    Set<String> missing = new TreeSet<>(codes); missing.removeAll(active);
    return "ledger_account_not_active:" + String.join(",", missing);
   }
-  LocalDate today = LocalDate.now(ZoneOffset.UTC);
   String period = String.format("%04d-%02d", today.getYear(), today.getMonthValue());
   Long locked = core.jdbc.queryForObject("SELECT count(*) FROM " + S + "m19_ledger_periods WHERE cell_id=? AND facility_id=? AND period=?",
     Long.class, a.cell(), a.facility(), period);

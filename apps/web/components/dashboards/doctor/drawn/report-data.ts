@@ -141,7 +141,7 @@ export function useReportData(period:Period,day:string,zone:string|null){
  const resultReads=[crit.phase,labRes.phase,imgRes.phase];
  const tasks=useAllPages("/api/nursing/proxy/my-tasks?limit=100","tasks","nextAfter","after");
  const openTasks=tasks.rows.filter(x=>!CLOSED_TASK.includes(s(x.status).toUpperCase()));
- const stays=useJsonRead<Stay[]>("/api/beds/proxy/encounter-worklist-mine",parseStays);
+ const stays=useJsonRead<Stay[]>("/api/beds/proxy/encounter-worklist-my-stays",parseStays);
  const places=usePerKey<Placement>((stays.data??[]).map(x=>x.encounterId),placementUrl,parsePlacement,NO_PLACE);
  // An inpatient is a stay with a bed; a stay whose place could not be read keeps its row and says so.
  const placing=(stays.data??[]).some(x=>!(x.encounterId in places));

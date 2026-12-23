@@ -33,6 +33,18 @@ async function openVisit(patientId:string):Promise<EncounterRow|null|"unread">{
  return r.data.items.filter(e=>e.stage==="ACTIVE").sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt))[0]??null;
 }
 
+const visitIds=new Map<string,string>();
+/** Opens a visit for a patient who never had one (brought in dead, or died before the consultation); its id, or null when refused. */
+async function startVisit(patientId:string):Promise<string|null>{
+ const patient=patientId.toLowerCase();let encounter=visitIds.get(patient);if(!encounter){encounter=uuidV4();visitIds.set(patient,encounter);}
+ try{
+  const r=await fetch("/api/clinical/longitudinal/"+patient+"/"+encounter+"/provision",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json",...csrfHeader()}});
+  const v=r.status===200?await r.json() as {provisioned?:unknown;encounterId?:unknown}:null;
+  if(v?.provisioned===true&&v.encounterId===encounter){visitIds.delete(patient);return encounter;}
+ }catch{/* said by the caller; the same id is used again */}
+ return null;
+}
+
 /** Asks the admissions desk for a bed. Null when asked (or already asked), else the sentence that says why not. */
 export async function requestWardBed(patientId:string,wardId:string,reason:string,tr:Tr,L:"en"|"fr"):Promise<string|null>{
  const why=reason.replace(/\s+/g," ").trim().slice(0,400);
@@ -54,9 +66,10 @@ export async function signDeath(patientId:string,v:Record<string,string>,tr:Tr,L
  if(v.identity!=="1"||v.examined!=="1"||v.life!=="1")return tr("Tick the identity check, your examination and the absence of signs of life.","Cochez la vérification d’identité, votre examen et l’absence de signes de vie.");
  const visit=await openVisit(patientId);
  if(visit==="unread")return tr("The visit could not be read. Try again.","La visite n’a pas pu être lue. Réessayez.");
- if(!visit)return tr("No open visit: open the consultation of this patient first, then sign.","Aucune visite ouverte : ouvrez d’abord la consultation de ce patient, puis signez.");
+ const encounterId=visit?visit.encounterId:await startVisit(patientId);
+ if(!encounterId)return tr("No open visit, and one could not be opened: open the consultation of this patient first, then sign.","Aucune visite ouverte, et elle n’a pas pu être ouverte : ouvrez d’abord la consultation de ce patient, puis signez.");
  const line=(x?:string)=>(x??"").replace(/\s+/g," ").trim()||null;
- const body={patientId,encounterId:visit.encounterId.toLowerCase(),identityConfirmed:true,examined:true,noSignsOfLife:true,causeDirect:line(v.cause),causeDueTo:line(v.due),causeUnderlying:null,
+ const body={patientId,encounterId:encounterId.toLowerCase(),identityConfirmed:true,examined:true,noSignsOfLife:true,causeDirect:line(v.cause),causeDueTo:line(v.due),causeUnderlying:null,
   manner:v.manner,familyTold:v.family==="1",familyNextSteps:null,witnessName:line(v.witness),sentToMortuary:true,belongingsListed:v.belongings==="1"};
  const key=JSON.stringify(body);let id=deathIds.get(key);if(!id){id=uuidV4();deathIds.set(key,id);}
  const r=await bff("beds","POST","death-confirmations",{body:{commandId:id,...body},idempotencyKey:id});
@@ -78,4 +91,19 @@ export async function revisePriority(patientId:string,caseId:string,current:stri
   post:async(text:string)=>{const res=await fetch("/api/clinical/triage/commands/"+patientId+"/"+caseId,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:text,signal:AbortSignal.timeout(20_000)});return {status:res.status,json:()=>res.json()};}});
  return r.kind==="done"?"done":r.kind==="unreachable"||r.kind==="stale"?"lost":"kept";
+}
+
+/**
+ * Marks the triage case itself as escalated, so the queues and the doctor's list show an emergency at once and the doctor on duty is alerted.
+ * "already": an escalation is open on the case. "closed": the case is handed over, nothing in triage is left to mark. "lost": not confirmed.
+ */
+export async function raiseCaseEscalation(patientId:string,caseId:string,reason:string):Promise<"done"|"already"|"closed"|"lost">{
+ const read=await readRecordedAssessment(patientId,caseId);
+ if(read.state!=="ready")return "lost";
+ if(["HANDED_OVER","CLOSED"].includes(read.record.stage))return "closed";
+ const r=await sendTriageSteps({ledger:triageIds,caseId,revision:read.record.revision,screen:"M03-S03",
+  steps:[{action:"ESCALATION_RAISED",extra:{rationale:reason.replace(/\s+/g," ").trim().slice(0,500)}}],
+  post:async(text:string)=>{const res=await fetch("/api/clinical/triage/commands/"+patientId+"/"+caseId,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
+   headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:text,signal:AbortSignal.timeout(20_000)});return {status:res.status,json:()=>res.json()};}});
+ return r.kind==="done"?"done":r.kind==="refused"&&r.status===409?"already":"lost";
 }

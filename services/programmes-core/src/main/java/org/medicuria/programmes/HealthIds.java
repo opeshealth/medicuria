@@ -78,6 +78,12 @@ public class HealthIds {
   return m("ohnPatientRef",String.valueOf(patient.get("id")),"candidates",candidates,"certain",false);
  }
 
+ /** A link typed by hand may name another issuer (a national document), never the Health ID: that number comes from OHN, through link() or a request. */
+ static Governance.LinkRequest notTyped(Governance.LinkRequest q){
+  String issuer=q.issuer()==null?"":q.issuer().strip().toUpperCase(Locale.ROOT),number=q.externalIdentifier()==null?"":q.externalIdentifier().strip().toUpperCase(Locale.ROOT);
+  if(issuer.matches("OHN([^A-Z0-9].*)?")||number.startsWith("HID-"))throw new Violation("health_id_from_ohn");
+  return q;
+ }
  // ---- link a Health ID to a local patient: OHN confirms it first, then the existing two-person identity link records it.
  public record LinkRequest(UUID patientRef,String healthId,String candidateRef,String reason){}
  public Reply link(Actor a,UUID cmd,LinkRequest q){

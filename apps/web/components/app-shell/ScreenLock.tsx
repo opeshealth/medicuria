@@ -19,7 +19,7 @@ const T={
  fr:{title:"Écran verrouillé",kept:"Votre travail est conservé. Les données des patients sont masquées.",pin:"Votre code PIN",unlock:"Déverrouiller",checking:"Vérification.",notMe:"Ce n’est pas moi : se déconnecter",
   refused:"Ce code PIN n’est pas correct. Réessayez.",signOut:"Votre connexion est terminée : le code PIN ne peut plus ouvrir cet écran. Reconnectez-vous dans le nouvel onglet, puis revenez ici : votre page s’ouvre telle que vous l’avez laissée. Si une autre personne se connecte, votre saisie est effacée.",signInAgain:"Se reconnecter (nouvel onglet)",unavailable:"Le déverrouillage n’est pas disponible pour le moment. Déconnectez-vous puis reconnectez-vous.",
   empty:"Saisissez votre code PIN.",idle:(n:number)=>`L’écran se verrouille seul après ${n} minutes sans utilisation (paramètre de l’hôpital).`,signedIn:"Connecté en tant que",
-  descriptor:"Système intégré d’information hospitalière",note:"Réservé au personnel autorisé. Chaque accès est enregistré."},
+  descriptor:"Système d’information hospitalier intégré",note:"Réservé au personnel autorisé. Chaque accès est enregistré."},
 } as const;
 
 type Hospital={name?:string|null;city?:string|null;sealMediaType?:string|null;sealBase64?:string|null;address?:string|null;phone?:string|null};

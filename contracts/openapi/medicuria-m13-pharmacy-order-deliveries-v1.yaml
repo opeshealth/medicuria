@@ -1,0 +1,72 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M13 pharmacy order deliveries
+  version: 1.0.0
+  description: >
+    Prescriptions a doctor sent that the pharmacy has not received: refused by the pharmacy service, or waiting longer than the installation setting
+    MEDICURIA_HAND_OFF_LATE_MINUTES (default 15). A prescription the pharmacy has since received in a newer version is not listed.
+paths:
+  /api/v1/pharmacy/order-deliveries:
+    get:
+      operationId: listOrderDeliveries
+      description: Read with pharmacy.read, or pharmacy.admin_request.handle (the hospital administrator, who gets no patient name).
+      responses:
+        '200':
+          description: The state of the link and at most 200 prescriptions not received
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrderDeliveries'}
+        '403': {description: permission_denied}
+  /api/v1/pharmacy/order-deliveries/{deliveryId}/send-again:
+    post:
+      operationId: sendOrderDeliveryAgain
+      description: Puts a refused delivery back in line, with pharmacy.reserve or pharmacy.admin_request.handle. The prescription is read afresh when it is delivered. Audited in the same transaction.
+      parameters:
+        - {name: deliveryId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Waiting for delivery again (a replay with the same key returns the first reply)
+          content:
+            application/json:
+              schema: {type: object, properties: {deliveryId: {type: string, format: uuid}, status: {type: string, enum: [PENDING]}}}
+        '403': {description: permission_denied}
+        '404': {description: not_found}
+        '409': {description: 'invalid_transition (not refused any more, or the event names no prescription), idempotency_collision'}
+        '422': {description: idempotency_key_required}
+components:
+  schemas:
+    OrderDeliveries:
+      type: object
+      required: [lateAfterMinutes, waiting, refused, items]
+      properties:
+        lateAfterMinutes: {type: integer, minimum: 1, maximum: 1440}
+        lastCheckedAt: {type: [string, 'null'], format: date-time, description: When the link last read the medication service}
+        checkError: {type: [string, 'null']}
+        lastDeliveredAt: {type: [string, 'null'], format: date-time}
+        waiting: {type: integer}
+        oldestWaitingAt: {type: [string, 'null'], format: date-time}
+        refused: {type: integer}
+        items: {type: array, items: {$ref: '#/components/schemas/OrderDelivery'}}
+    OrderDelivery:
+      type: object
+      required: [deliveryId, kind, occurredAt, status, attempts, canSendAgain]
+      properties:
+        deliveryId: {type: string, format: uuid}
+        kind: {type: string, enum: [ORDER, STOP]}
+        orderRef: {type: [string, 'null'], format: uuid}
+        orderVersion: {type: [integer, 'null']}
+        patientLabel: {type: [string, 'null'], description: Only for a reader with pharmacy.read}
+        productCode: {type: [string, 'null']}
+        occurredAt: {type: string, format: date-time}
+        status: {type: string, enum: [PENDING, BLOCKED]}
+        reason: {type: [string, 'null'], description: 'Error code of the last try, for example UNIT_MISMATCH'}
+        attempts: {type: integer}
+        sentAgainBy: {type: [string, 'null'], format: uuid}
+        sentAgainAt: {type: [string, 'null'], format: date-time}
+        sentAgainCount: {type: integer}
+        canSendAgain: {type: boolean}
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+security:
+  - bearerAuth: []

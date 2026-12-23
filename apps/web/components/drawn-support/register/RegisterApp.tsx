@@ -55,7 +55,7 @@ function csvDownload(name:string,rows:string[][]){
 }
 
 type Dialog={kind:"create";fill?:Record<string,string>}|{kind:"act";step:Step;row:RegRow}|{kind:"correct";row:RegRow}|{kind:"attach";row:RegRow};
-export type Loaded={phase:Phase|"unconnected";rows:RegRow[];ctx?:unknown};
+export type Loaded={phase:Phase|"unconnected";rows:RegRow[];ctx?:unknown;warn?:Bi};
 
 /** Reads a register through its connector. A screen with no read says so instead of showing an empty list. */
 export function useRegisterRows(conn:Connector|undefined){
@@ -66,7 +66,7 @@ export function useRegisterRows(conn:Connector|undefined){
   if(!read){setState({phase:"unconnected",rows:[]});return;}
   let live=true;
   setState(s=>({...s,phase:"loading"}));
-  void read().then((r:ReadResult)=>{if(!live)return;setState(r.phase==="ready"?{phase:"ready",rows:r.rows,ctx:r.ctx}:{phase:r.phase,rows:[]});}).catch(()=>{if(live)setState({phase:"unavailable",rows:[]});});
+  void read().then((r:ReadResult)=>{if(!live)return;setState(r.phase==="ready"?{phase:"ready",rows:r.rows,ctx:r.ctx,warn:r.warn}:{phase:r.phase,rows:[]});}).catch(()=>{if(live)setState({phase:"unavailable",rows:[]});});
   return()=>{live=false;};
  },[conn,turn]);
  return {state,reload:useCallback(()=>setTurn(n=>n+1),[])};
@@ -141,7 +141,8 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  const head=(acts:ReactNode)=><div className="cx-head"><div className="cx-title"><span className="cx-mark"><Icon aria-hidden="true"/></span><div><h1>{screen.n[lang]}</h1><p>{screen.sub[lang]}</p></div></div><div className="cx-acts">{acts}</div></div>;
  const phaseLine=state.phase==="loading"?<p className={css.state} role="status">{r.loading}</p>
   :state.phase==="unconnected"?<p className={cx(css.state,css.bad)} role="status"><TriangleAlert aria-hidden="true" size={14}/> <b>{r.notConnected}.</b> {conn?.reasonRead?pick(conn.reasonRead,lang):r.noList}</p>
-  :state.phase==="ready"?null
+  :state.phase==="ready"?(state.warn?<p className={cx(css.state,css.bad)} role="alert"><TriangleAlert aria-hidden="true" size={14}/> {state.warn[lang]}{" "}
+   <button type="button" className={cx("button-secondary",css.retry)} onClick={reload}><RotateCw aria-hidden="true"/>{r.retry}</button></p>:null)
   :<p className={cx(css.state,css.bad)} role="alert">{state.phase==="login"?r.login:state.phase==="denied"?r.denied:state.phase==="off"?r.off:r.unreadable}{" "}
    {state.phase==="unavailable"&&<button type="button" className={cx("button-secondary",css.retry)} onClick={reload}><RotateCw aria-hidden="true"/>{r.retry}</button>}</p>;
  const classic=conn?.classic?<Link className={cx("button-secondary","b",css.lnk)} href={conn.classic}><Eye aria-hidden="true"/><span>{r.workingScreen}</span></Link>:null;
@@ -235,7 +236,7 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,onClose,onDone}:{spec:RegS
   :attachable(screen.id)?async(i:Input)=>storeDoc(screen.id,dialog.row.key,i.__file as unknown as File,String(i.note??"").trim()):undefined;
  const reason=dialog.kind==="create"?conn?.reasonCreate??conn?.reasonAct:dialog.kind==="act"?conn?.reasonAct:undefined;
  const why=fn?"":dialog.kind==="attach"?r.noAttach:dialog.kind==="correct"?r.noCorrect:(dialog.kind==="create"?r.noCreate:r.noStep)+pick(reason??FALLBACK,lang);
- const fields:Field[]=dialog.kind==="create"?screen.f:dialog.kind==="correct"?screen.f:[];
+ const fields:Field[]=dialog.kind==="create"?screen.f:dialog.kind==="correct"?screen.f:dialog.kind==="act"?conn?.actFields?.(dialog.row,dialog.step.id)??[]:[];
  const submit=async(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();
   if(sending.current)return;

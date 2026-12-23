@@ -97,7 +97,9 @@ export function caseStates(b:Loaded<EdBoard>):Map<string,EdCaseState>{
 /** Decided and not yet confirmed (by a second person only where the hospital asks for one): the work of "Outcomes to confirm" and "Leaving: to confirm" (10-H1, 10-H2). */
 export const toConfirm=(c:EdCaseState|undefined):boolean=>!!c?.outcome&&!c.outcomeConfirmedAt;
 /** The patient has left: the outcome is confirmed and nothing is left to hand over. */
-export const finished=(c:EdCaseState|undefined):boolean=>!!c?.outcomeConfirmedAt&&(c.outcome==="ADMITTED"||c.outcome==="TRANSFERRED"?!!c.handoverAcceptedAt:c.outcome==="DECEASED"?!!c.mortuarySentAt:true);
+/** Died here, or brought in already dead: the same death form and mortuary steps. */
+export const isDeath=(outcome:string|null|undefined):boolean=>outcome==="DECEASED"||outcome==="DEAD_ON_ARRIVAL";
+export const finished=(c:EdCaseState|undefined):boolean=>!!c?.outcomeConfirmedAt&&(c.outcome==="ADMITTED"||c.outcome==="TRANSFERRED"?!!c.handoverAcceptedAt:isDeath(c.outcome)?!!c.mortuarySentAt:true);
 /** Observation review due and not recorded yet (10-H10). */
 export const reviewOverdue=(c:EdCaseState|undefined,now:Date):boolean=>!!c?.reviewDueAt&&!c.outcome&&Date.parse(c.reviewDueAt)<=now.getTime();
 
@@ -133,7 +135,7 @@ type Bi=[string,string];
 /** Words of the V710 codes. Arrival modes and observation beds are the hospital's own codes, shown as set when no word is known. */
 export const STAGE_WORDS:Record<string,Bi>={TREATMENT:["In treatment","En soins"],OBSERVATION:["In observation","En observation"],LEAVING:["Leaving: to confirm","Sortie à confirmer"]};
 export const OUTCOME_WORDS:Record<string,Bi>={DISCHARGED:["Discharged home","Sortie à domicile"],ADMITTED:["Admitted","Hospitalisé"],TRANSFERRED:["Transferred","Transféré"],
- DECEASED:["Died","Décédé"],LEFT_AGAINST_ADVICE:["Left against advice","Sortie contre avis médical"],LEFT_UNSEEN:["Left before being seen","Parti avant d’être vu"],ABSCONDED:["Left without notice","Parti sans prévenir"]};
+ DECEASED:["Died","Décédé"],DEAD_ON_ARRIVAL:["Brought in dead","Arrivé décédé"],LEFT_AGAINST_ADVICE:["Left against advice","Sortie contre avis médical"],LEFT_UNSEEN:["Left before being seen","Parti avant d’être vu"],ABSCONDED:["Left without notice","Parti sans prévenir"]};
 export const MODE_WORDS:Record<string,Bi>={WALK_IN:["Walk-in","À pied"],AMBULANCE:["Ambulance","Ambulance"],PRIVATE_VEHICLE:["Private vehicle","Véhicule privé"],
  POLICE:["Police","Police"],REFERRAL:["Referral","Référence"],OTHER:["Other","Autre"]};
 export const KIND_WORDS:Record<EdEvent["kind"],Bi>={ARRIVAL_MODE:["Arrival mode","Mode d’arrivée"],STAGE:["Moved","Déplacé"],OBS_BED:["Observation bed","Lit d’observation"],
@@ -194,4 +196,13 @@ export function usePreAlertCommands(){
   record:(what:string,from:string,etaMinutes:number)=>send("pre-alerts",JSON.stringify(["r",what.trim(),from.trim(),etaMinutes]),{what:what.trim(),from:from.trim(),etaMinutes}),
   close:(alertId:string,outcome:"ARRIVED"|"CANCELLED")=>send("pre-alerts/"+alertId+"/close",JSON.stringify(["c",alertId,outcome]),{outcome}),
  };
+}
+
+export type LatestStep={caseId:string;patientId:string;at:string;stage:string|null;outcome:string|null};
+/** The latest step of each patient, newest first: the last thing recorded on the case, or the arrival when nothing was recorded since. */
+export function latestSteps(arrivals:Iterable<{caseId:string;patientId:string;arrivedAt:string}>,cases:Iterable<EdCaseState>,most:number):LatestStep[]{
+ const by=new Map<string,LatestStep>();
+ for(const a of arrivals)by.set(a.caseId,{caseId:a.caseId,patientId:a.patientId,at:a.arrivedAt,stage:null,outcome:null});
+ for(const c of cases){if(!c.stage&&!c.outcome)continue;by.set(c.caseId,{caseId:c.caseId,patientId:c.patientId,at:(c.outcome?c.outcomeAt:null)??c.lastAt,stage:c.stage,outcome:c.outcome});}
+ return [...by.values()].filter(x=>Number.isFinite(Date.parse(x.at))).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)).slice(0,most);
 }

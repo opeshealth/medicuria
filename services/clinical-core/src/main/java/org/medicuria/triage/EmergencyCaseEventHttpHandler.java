@@ -55,6 +55,8 @@ public final class EmergencyCaseEventHttpHandler {
   this.bearer=Objects.requireNonNull(bearer);this.store=Objects.requireNonNull(store);this.evidence=Objects.requireNonNull(evidence);
   this.openCases=Objects.requireNonNull(openCases);this.facts=Objects.requireNonNull(facts);this.zone=Objects.requireNonNull(zone);this.clock=Objects.requireNonNull(clock);
  }
+ private volatile TriageOutcomeClosure closure;
+ public EmergencyCaseEventHttpHandler closingWith(TriageOutcomeClosure outcomeClosure){this.closure=outcomeClosure;return this;}
  private boolean covered(TrustedAccessContext a,UUID patient,Instant now){
   if(patient==null||!a.permittedPatientIds().contains(patient))return false;
   var proof=evidence.resolve(a,patient,READ,now);
@@ -224,6 +226,10 @@ public final class EmergencyCaseEventHttpHandler {
     Object kind=b.get("kind");if(!(kind instanceof String k))throw new IllegalArgumentException("kind");
     var r=db.record(a,uuid(b.get("commandId")),caseId,patient,k,opt(b,"code"),opt(b,"note"),
      new EmergencyCaseEvents.Extra(opt(b,"party"),opt(b,"sealNumber"),whole(b,"dueMinutes")),now);
+    var closes=closure;
+    // The confirmation is recorded; a case that could not be closed is closed by a repeat of the same command, and stays visible until then.
+    if(closes!=null)try{closes.close(a,evidence.resolve(a,patient,READ,now).orElseThrow(),r.event(),now);}
+    catch(RuntimeException e){System.err.println("triage case was not closed after a confirmed outcome: "+e.getClass().getSimpleName());}
     send(x,r.replayed()?200:201,Map.of("event",view(r.event())),rid);
    }catch(ConsultationJdbc.Refused e){refuse(x,status(e.code()),e.code(),rid);}
    catch(IllegalArgumentException|NullPointerException e){refuse(x,400,"invalid_request",rid);}

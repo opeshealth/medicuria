@@ -39,6 +39,8 @@ const GET_ROUTES=[
  "staff-task-totals",
  // V1153: who may reopen a task marked done (read by staff; changed by an administrator with clinical:workflow_rules on the hospital settings screen)
  "task-reopen-settings",
+ // V1240: whether a care plan waits for another person
+ "care-plan-settings",
  // V1165/V1166: a report to the doctor and whether it arrived, the report behind a notification, and who receives them
  "doctor-reports/"+U,"doctor-reports/by-message/"+U,"doctor-report-settings",
  // V1177: the review target and the "By when" words of the doctor's own report (hospital settings screen)
@@ -67,6 +69,8 @@ const POST_ROUTES=[
  "task-reminder-settings","tasks/reminder-sweep",
  // V1153: change who may reopen a task marked done (hospital settings screen)
  "task-reopen-settings",
+ // V1240: whether a care plan waits for another person
+ "care-plan-settings",
  // V1165: the nurse tells the doctor; V1166: change who receives it (hospital settings screen)
  "doctor-reports","doctor-report-settings",
  // V1177: change the review target and the "By when" words of the doctor's own report

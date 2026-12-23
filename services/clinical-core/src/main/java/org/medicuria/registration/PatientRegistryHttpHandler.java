@@ -39,7 +39,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
 
  private static final String BASE="/api/v1/clinical/patients";
  private static final Pattern UUID_RE=Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
- private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:/(merge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/("+UUID_RE.pattern()+")(?:/(demographics|identity-verification|duplicate-candidates|change-history|lineage|unmerge-preview|identity-proofs|provisional-reason))?|/(unmerge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/(merge-queue|reversal-items|provisional-worklist|identity-proof-settings|reception-settings|reception-day-plan|counts|duplicate-pairs|names)|/(reversal-items)/("+UUID_RE.pattern()+")/(proposal|decision))?$");
+ private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:/(merge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/("+UUID_RE.pattern()+")(?:/(demographics|identity-verification|duplicate-candidates|change-history|lineage|unmerge-preview|identity-proofs|provisional-reason|death-mark))?|/(unmerge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/(merge-queue|reversal-items|provisional-worklist|identity-proof-settings|reception-settings|reception-day-plan|counts|duplicate-pairs|names)|/(reversal-items)/("+UUID_RE.pattern()+")/(proposal|decision))?$");
  /** True when this handler owns the path; the production router dispatches on it. */
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Posture posture;private final Clock clock;
@@ -107,6 +107,13 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
   }
   for(var m:items)m.put("phone",found.get(UUID.fromString((String)m.get("patientId"))));
   return page;
+ }
+ private volatile org.medicuria.registration.api.MergedRecords mergedRecords=org.medicuria.registration.api.MergedRecords.NONE;
+ /** Wires who is told of a merge, its reversal and a record given to the other patient. */
+ public PatientRegistryHttpHandler mergedRecords(org.medicuria.registration.api.MergedRecords m){this.mergedRecords=Objects.requireNonNull(m);return this;}
+ /** After the commit: prescriptions in force are assessed again with the allergies the record now holds. */
+ private void committed(TrustedAccessContext a,UUID command,Instant now,Collection<UUID> patients){
+  for(UUID p:patients)try{mergedRecords.committed(a,command,p,now);}catch(RuntimeException later){/* the prescriptions stay in the reassessment list */}
  }
  private volatile PatientLookupAutoIndex autoIndex;
  /** Keeps name search current: told of every admitted request, after it has been answered. Null leaves indexing to the manual route. */
@@ -182,7 +189,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
  private static int statusFor(String code){
   return switch(code){
    case "permission_denied"->403;case "not_found"->404;
-   case "stale_revision","command_id_reused","conflict","already_decided","stale_merge_basis","patient_merged","not_provisional","verified_requires_correction","maker_checker_same_person","not_merged","survivor_merged_elsewhere","stale_impact_preview","evidence_mismatch","provisional_reason_required","registrar_unknown","verifier_unknown","second_person_required","proof_expired","proof_revoked","evidence_kind_not_accepted","document_type_not_accepted","verified_identity_required","code_not_active","identifier_in_use"->409;
+   case "stale_revision","command_id_reused","conflict","already_decided","stale_merge_basis","open_work","patient_merged","patient_deceased","not_provisional","verified_requires_correction","maker_checker_same_person","not_merged","survivor_merged_elsewhere","stale_impact_preview","evidence_mismatch","provisional_reason_required","registrar_unknown","verifier_unknown","second_person_required","proof_expired","proof_revoked","evidence_kind_not_accepted","document_type_not_accepted","verified_identity_required","code_not_active","identifier_in_use"->409;
    case "invalid_reason","invalid_evidence","implausible_birth_date","administrative_sex_required","identity_document_required","identity_document_number_required","issuer_required","invalid_value","invalid_limit","invalid_cursor","invalid_lookup","same_patient","constraint_violation","invalid_impact_digest","not_a_party","invalid_settings","day_step_not_in_plan"->422; // invalid_settings: a settings change outside its bounds; day_step_not_in_plan: no such step in the day plan now
    default->503;
   };
@@ -199,9 +206,9 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
    String method=x.getRequestMethod();
    boolean changes="change-history".equals(sub),cand=changes||"duplicate-candidates".equals(sub), // both: one record, GET only, no query
 lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equals(m.group(9)),dayPlan="reception-day-plan".equals(m.group(9)),settings="identity-proof-settings".equals(m.group(9))||"reception-settings".equals(m.group(9))||dayPlan,reception="reception-settings".equals(m.group(9)),listing=m.group(9)!=null&&!(settings&&method.equals("POST")),item=m.group(10)!=null;
-   boolean preview="unmerge-preview".equals(sub);
+   boolean preview="unmerge-preview".equals(sub),deathMark="death-mark".equals(sub);
    boolean isWrite=merge||unmerge||item||settings?(method.equals("POST")):listing?false:(patient==null?method.equals("POST")&&uri.getRawQuery()==null:sub!=null&&!cand&&!lineage&&!preview&&method.equals("POST"));
-   boolean isRead=!merge&&!unmerge&&!item&&method.equals("GET")&&(listing||sub==null||cand||lineage||preview);
+   boolean isRead=!merge&&!unmerge&&!item&&method.equals("GET")&&(listing||sub==null||cand||lineage||preview||deathMark);
    if(!isWrite&&!isRead){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
    var h=x.getRequestHeaders();
    for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
@@ -225,10 +232,19 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
     // The reception settings are one form of more than 16 fields with lists of up to 4000 characters; every other body keeps the shared bounds.
     try{body=reception?org.medicuria.http.StrictJson.parse(raw,40,4000):parse(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    }
-   var svc=new PatientIdentityJdbc(connections.forActor(a));
+   var svc=new PatientIdentityJdbc(connections.forActor(a),mergedRecords);
    try{
+    if(deathMark){
+     var marks=new PatientDeathMarks(connections.forActor(a));
+     if(isRead){if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");send(x,200,render(marks.read(a,patient)),rid);return;}
+     allow(body,"commandId","expectedRevision","deceased","reason","occurredAt");
+     if(!(body.get("deceased") instanceof Boolean dead))throw new IllegalArgumentException("deceased");
+     String at=text(body,"occurredAt",false);
+     var o=marks.change(a,uuid(body.get("commandId")),patient,Math.toIntExact(whole(body,"expectedRevision")),dead,text(body,"reason",true),at==null?null:Instant.parse(at),now);
+     send(x,o.replayed()?200:201,"{\"deceased\":"+o.deceased()+",\"revision\":"+o.revision()+",\"replay\":"+o.replayed()+"}",rid);return;
+    }
     if(isRead&&(queue||lineage)){if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");send(x,200,render(queue?svc.mergeQueue(a):svc.lineage(a,patient)),rid);return;}
-    var reversal=new PatientMergeReversal(connections.forActor(a));var proofs=new PatientIdentityProofService(connections.forActor(a),proofSigner,identifiers);
+    var reversal=new PatientMergeReversal(connections.forActor(a),mergedRecords);var proofs=new PatientIdentityProofService(connections.forActor(a),proofSigner,identifiers);
     if(isRead&&"provisional-worklist".equals(m.group(9))){
      // Keyset paging: limit 1..200 (default 200, as before paging), after = the previous page's nextCursor. Any other key is refused; a bad value is 422.
      int limit=PatientIdentityProofService.DEFAULT_PROVISIONAL;String after=null;String q=uri.getRawQuery();
@@ -290,6 +306,7 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
      allow(body,"commandId","approve","reasonCode","impactDigest");
      if(!(body.get("approve") instanceof Boolean ap))throw new IllegalArgumentException("approve");
      var d=reversal.decide(a,uuid(body.get("commandId")),UUID.fromString(m.group(7)),ap,text(body,"reasonCode",true),text(body,"impactDigest",ap),now);
+     if(ap)committed(a,uuid(body.get("commandId")),now,svc.pairOf(uuid(body.get("commandId"))));
      send(x,200,"{\"status\":"+json(ap?"APPROVED":"REJECTED")+",\"revision\":"+d.revision()+",\"replay\":"+d.replayed()+"}",rid);return;
     }
     if(item){
@@ -301,6 +318,7 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
       allow(body,"commandId","expectedVersion","approve","reasonCode");
       if(!(body.get("approve") instanceof Boolean ap))throw new IllegalArgumentException("approve");
       o=reversal.confirm(a,uuid(body.get("commandId")),id,number(body,"expectedVersion"),ap,text(body,"reasonCode",true),now);
+      if(ap)committed(a,uuid(body.get("commandId")),now,svc.pairOf(uuid(body.get("commandId"))));
      }
      send(x,200,"{\"version\":"+o.revision()+",\"replay\":"+o.replayed()+"}",rid);return;
     }
@@ -327,7 +345,7 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
      send(x,200,render(order==null?svc.page(a,limit,after):attachPhones(svc.recentPage(a,limit,after,status),a,now)),rid);return;
     }
     if(isRead&&cand){if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");send(x,200,render(changes?changeHistory(svc,a,patient,now):duplicates(svc,a,patient,20,now)),rid);return;}
-    if(isRead){Map<String,Object> out=new LinkedHashMap<>(svc.read(a,patient));attachDocuments(out,a,patient,now);send(x,200,render(out),rid);return;}
+    if(isRead){Map<String,Object> out=new LinkedHashMap<>(svc.read(a,patient));attachDocuments(out,a,patient,now);if(new PatientExistence(connections.forActor(a)).deceased(a,patient))out.put("deceased",true);send(x,200,render(out),rid);return;}
     if(patient==null&&!merge){ // register
      allow(body,"commandId","legalName","dateOfBirth","estimatedAgeYears","birthInformation","language","duplicateReviewCleared","administrativeSex",
       "identityDocumentType","identityDocumentNumber","identityDocumentIssuer","identityDocumentLater");
@@ -357,9 +375,11 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
      send(x,requested.replayed()?200:201,"{\"requestId\":"+json(requested.requestId().toString())+",\"status\":\"PENDING\",\"replay\":"+requested.replayed()+"}",rid);return;
     }
     if(decision){
-     allow(body,"commandId","approve","reasonCode");
+     allow(body,"commandId","approve","reasonCode","openWorkSeen");
      if(!(body.get("approve") instanceof Boolean ap))throw new IllegalArgumentException("approve");
-     out=svc.decideMerge(a,uuid(body.get("commandId")),UUID.fromString(m.group(2)),ap,text(body,"reasonCode",true),now);
+     if(body.get("openWorkSeen")!=null&&!(body.get("openWorkSeen") instanceof Boolean))throw new IllegalArgumentException("openWorkSeen");
+     out=svc.decideMerge(a,uuid(body.get("commandId")),UUID.fromString(m.group(2)),ap,text(body,"reasonCode",true),Boolean.TRUE.equals(body.get("openWorkSeen")),now);
+     if(ap)committed(a,uuid(body.get("commandId")),now,svc.pairOf(uuid(body.get("commandId"))));
      send(x,200,"{\"status\":"+json(ap?"APPROVED":"REJECTED")+",\"revision\":"+out.revision()+",\"replay\":"+out.replayed()+"}",rid);return;
     }
     if("demographics".equals(sub)){

@@ -16,7 +16,9 @@ public final class MedicationPorts {
  /** A resolved M30 formulary entry. highAlert follows the ISMP convention as a configuration flag owned by M30, never decided here. */
  public record ResolvedDrug(String display,String formSystem,String formCode,boolean highAlert,boolean active){}
 
- public record EntryRoutes(String entryRoute,List<Coding> choices){}
+ public record EntryRoutes(String entryRoute,List<Coding> choices,List<Coding> weightUnits){
+  public EntryRoutes(String entryRoute,List<Coding> choices){this(entryRoute,choices,List.of());}
+ }
 
  /** Drugs and codes are held by reference and validated by M30. M08 keeps no vocabulary. */
  public interface DrugReferencePort {
@@ -42,7 +44,23 @@ public final class MedicationPorts {
   public Evaluation(Verdict verdict,List<Finding> findings,boolean overridable){this(verdict,findings,overridable,List.of());}
  }
  /** Read under the patient lock for the rules: active coded allergies as system|code, whether an active allergy has no code, and the formulary entries of other authorized or held orders. */
- public record PatientFacts(List<String> allergyCodes,boolean uncodedAllergy,List<String> activeEntryIds){}
+ public record PatientFacts(List<String> allergyCodes,boolean uncodedAllergy,List<String> activeEntryIds,PatientState state){}
+ /** Age, sex and pregnancy as recorded at this hospital; null is "not recorded", never "no". daysSinceDelivery counts from the last birth recorded in the maternity register. */
+ public record PatientState(Integer ageDays,Integer ageYears,String sex,Boolean pregnant,java.time.LocalDate dueDate,Integer daysSinceDelivery){
+  public static final PatientState UNKNOWN=new PatientState(null,null,null,null,null,null);
+  /** The names a reviewed rule may use under "patient". What is not recorded is left out, so a rule that needs it cannot be decided. */
+  Map<String,Object> facts(){
+   Map<String,Object> m=new HashMap<>();
+   if(ageDays!=null)m.put("age_days",ageDays);if(ageYears!=null)m.put("age_years",ageYears);if(sex!=null)m.put("sex",sex);
+   if(pregnant!=null)m.put("pregnant",pregnant);if(daysSinceDelivery!=null)m.put("days_since_delivery",daysSinceDelivery);
+   return m;
+  }
+  /** What the screens show. */
+  Map<String,Object> json(){return MedicationSupport.map("ageDays",ageDays,"ageYears",ageYears,"sex",sex,"pregnant",pregnant,"dueDate",dueDate==null?null:dueDate.toString(),"daysSinceDelivery",daysSinceDelivery);}
+ }
+ /** Reads the patient's state on the caller's scoped connection. The composition root supplies it. */
+ public interface PatientStatePort {PatientState of(java.sql.Connection c,TrustedAccessContext a,UUID patient,java.time.Instant now) throws java.sql.SQLException;}
+ public static final PatientStatePort NO_PATIENT_STATE=(c,a,patient,now)->PatientState.UNKNOWN;
  public record RulePackage(int version,String hash,Map<String,Object> payload){}
 
  /** Runs an approved rule package. Called with the snapshot read under the lock; it may miss inputs (V1217), and a rule that needs one must then say it could not be decided. No evaluator ships: an approved engine and content are Issue #71 inputs. */

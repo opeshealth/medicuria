@@ -26,6 +26,7 @@ services:
       postgres: { condition: service_healthy }
 
   staff-signin:
+    logging: {driver: json-file, options: {max-size: "20m", max-file: "5"}}
     image: medicuria-synthetic/staff-signin
     build: { context: ../../services/staff-signin, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     restart: unless-stopped
@@ -35,6 +36,9 @@ services:
       # Sign-in tries a minute from one network address. The whole hospital often shares one address, so this covers a full class or a shift change;
       # wrong tries never freeze an account, they only slow the answer. registers/facility-settings.d/sign-in-tries.json
       MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE: ${MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE:-120}
+      # Job accounts that may witness a controlled medicine at the pharmacy with staff ID and PIN; empty = nurses, pharmacists and doctors
+      # (registers/facility-settings.d/pharmacy-witness.json).
+      MEDICURIA_SIGNIN_PHARMACY_WITNESS_JOBS: ${MEDICURIA_SIGNIN_PHARMACY_WITNESS_JOBS:-}
       # Notices about staff accounts to M37 as its own service principal (m37:create). The secret comes from init/round3-links.sh, the certificate
       # authority from init/staff-signin-init.sh. Without the secret the service starts and says that notices are off.
       MEDICURIA_SIGNIN_NOTICES_BASE_URL: https://ops-api-synthetic.test:8443
@@ -75,6 +79,11 @@ services:
 
   # M09 bedside witness PIN: staff-signin-init writes the key that verifies the witness's proof into clinical-core's secrets first.
   clinical-core:
+    depends_on:
+      staff-signin-init: { condition: service_completed_successfully }
+
+  # M13 pharmacy witness PIN: the same, with the pharmacy's own key.
+  pharmacy-core:
     depends_on:
       staff-signin-init: { condition: service_completed_successfully }
 

@@ -2,7 +2,7 @@
  * The inpatient record and ward-settings items of 14-wards-maternity.html as data (tabs, tables, buttons, forms, printed documents),
  * English and French from the drawing's own pairs. One renderer (InpatientRecord.tsx / WardSettings.tsx) draws them all.
  */
-import {Activity,ArrowLeftRight,CircleArrowUp,ClipboardPlus,DoorOpen,FileText,Folder,Footprints,History,LayoutDashboard,NotebookPen,Paperclip,Pencil,Pill,Plus,Printer,RefreshCw,Check,X,Droplet,HeartPulse,ClipboardCheck,type LucideIcon} from "lucide-react";
+import {Activity,ArrowLeftRight,CircleArrowUp,ClipboardPlus,DoorOpen,FileText,Folder,Footprints,History,LayoutDashboard,NotebookPen,Paperclip,Pencil,Pill,Plus,Printer,RefreshCw,Check,X,Droplet,HeartPulse,ClipboardCheck,Undo2,type LucideIcon} from "lucide-react";
 import type {FieldSpec,L} from "../drawn-work/DrawnKit";
 import {w14} from "../drawn-work/words14";
 
@@ -17,7 +17,7 @@ export type RecordTab={key:string;label:Bi;icon:LucideIcon;cards:RecordCard[];wh
 const YES:Bi=["Save","Enregistrer"];
 const opts=(xs:Bi[])=>xs;
 export const RECORD_FORMS:Record<string,RecordForm>={
- care:{key:"care",title:["Precautions and diet","Précautions et régime"],fields:[
+ care:{key:"care",title:["Precautions and diet","Précautions et régime"],note:["The kitchen does not receive the diet written here. Ask for a diet order, or tell the kitchen.","La cuisine ne reçoit pas le régime écrit ici. Demandez une prescription de régime, ou prévenez la cuisine."],fields:[
   {name:"precaution",label:["Precautions","Précautions"],type:"select",required:true,options:opts([["None","Aucune"],["Contact","Contact"],["Droplet","Gouttelettes"],["Airborne","Aérienne"]])},
   {name:"diet",label:["Diet","Régime"]},
   {name:"code",label:["Resuscitation status","Statut"],type:"select",required:true,options:opts([["Full treatment","Traitement complet"],["Limited treatment (doctor’s order)","Traitement limité (prescription médicale)"]])},
@@ -43,9 +43,10 @@ export const RECORD_FORMS:Record<string,RecordForm>={
  taskdone:{key:"taskdone",title:["Task result","Résultat"],fields:[
   {name:"v",label:["Outcome","Issue"],type:"select",required:true,options:opts([["Done","Fait"],["Not done","Non fait"]])},{name:"n",label:["Result or reason","Résultat ou motif"],type:"textarea",required:true}]},
  note:{key:"note",title:["Note","Note"],fields:[{name:"n",label:["Findings and plan","Constat et conduite"],type:"textarea",required:true}]},
- fluid:{key:"fluid",title:["Fluid","Entrée ou sortie de liquide"],fields:[
+ fluid:{key:"fluid",title:["Fluid","Entrée ou sortie de liquide"],note:["For an infusion, write it once it has ended, with both times.","Pour une perfusion, notez-la une fois terminée, avec les deux heures."],fields:[
   {name:"dir",label:["Way","Sens"],type:"select",required:true,options:opts([["In","Entrée"],["Out","Sortie"]])},{name:"what",label:["What","Nature"],required:true},
-  {name:"ml",label:["mL","mL"],type:"number",required:true,min:1,max:5000}]},
+  {name:"ml",label:["mL","mL"],type:"number",required:true,min:1,max:5000},
+  {name:"start",label:["Infusion started at","Début de la perfusion"],type:"time"},{name:"end",label:["Infusion ended at","Fin de la perfusion"],type:"time"}]},
  transfer:{key:"transfer",title:["Request a transfer","Demander un transfert"],ok:["Send","Envoyer"],fields:[
   {name:"bed",label:["To bed","Vers le lit"],required:true},{name:"note",label:["Handover: condition, risks, what is pending","Transmission"],type:"textarea",required:true}]},
  dcplan:{key:"dcplan",title:["Plan the discharge","Préparer la sortie"],fields:[
@@ -53,9 +54,20 @@ export const RECORD_FORMS:Record<string,RecordForm>={
   {name:"type",label:["Going to","Destination"],type:"select",required:true,options:opts([["Home","Domicile"],["Other hospital","Autre hôpital"],["Family care","Famille"]])},
   {name:"summary",label:["Summary of stay","Résumé"],type:"textarea",required:true},{name:"meds",label:["Medicines to take home","Médicaments"],type:"textarea",required:true},
   {name:"followup",label:["Follow-up","Suivi"],required:true},{name:"pending",label:["Results still awaited (or None)","Résultats attendus"],required:true}]},
- dcok:{key:"dcok",title:["Authorise discharge","Autoriser la sortie"],ok:["Authorise","Autoriser"],fields:[{name:"seen",label:["Someone will follow the awaited results","Les résultats seront suivis"],type:"checkbox"}]},
+ dcok:{key:"dcok",title:["Authorise discharge","Autoriser la sortie"],ok:["Authorise","Autoriser"],fields:[{name:"seen",label:["Someone will follow the awaited results","Les résultats seront suivis"],type:"checkbox"},
+  // The bed of an unpaid patient waits for the cashier; the ward goes on only for these two grounds, with a reason that is kept.
+  {name:"nopay",label:["Without the cashier","Sans la caisse"],type:"select",options:opts([["No, normal discharge","Non, sortie normale"],["Urgent transfer","Transfert urgent"],["Billing is not answering","La facturation ne répond pas"]])},
+  {name:"nopaywhy",label:["Reason to go on without the cashier","Motif pour continuer sans la caisse"]}]},
  dcback:{key:"dcback",title:["Send back","Renvoyer"],fields:[{name:"why",label:["What is missing","Manque"],type:"textarea",required:true}]},
  ama:{key:"ama",title:["Left against advice","Sortie contre avis"],fields:[{name:"risks",label:["Risks explained","Risques expliqués"],type:"textarea",required:true}]},
+ // V1240: the patient left without telling anyone, and the patient sent on to another hospital. Both free the bed without the cashier or end the stay; what is owed stays on the account.
+ gone:{key:"gone",title:["Left without telling anyone","Parti sans prévenir"],note:["Look for the patient first. The bed is freed when this is confirmed; what is owed stays on the account.","Cherchez d’abord le patient. Le lit est libéré à la confirmation ; le montant dû reste sur le compte."],fields:[
+  {name:"seenDate",label:["Last seen, date","Vu pour la dernière fois, date"],type:"date",required:true},{name:"seenTime",label:["Last seen, time","Vu pour la dernière fois, heure"],type:"time",required:true},
+  {name:"told",label:["Who was told","Qui a été prévenu"],required:true},{name:"why",label:["What happened","Ce qui s’est passé"],type:"textarea",required:true}]},
+ sentout:{key:"sentout",title:["Sent to another hospital","Transféré vers un autre hôpital"],fields:[
+  {name:"to",label:["Hospital or referral number","Hôpital ou numéro de référence"],required:true},{name:"why",label:["Reason","Motif"],type:"textarea",required:true}]},
+ dcundo:{key:"dcundo",title:["Cancel the discharge","Annuler la sortie"],ok:["Cancel the discharge","Annuler la sortie"],note:["The patient stays in the bed and care goes on. Medicines that were stopped must be prescribed again.","Le patient garde son lit et les soins continuent. Les médicaments arrêtés doivent être prescrits à nouveau."],fields:[
+  {name:"why",label:["Reason","Motif"],type:"textarea",required:true}]},
  death:{key:"death",title:["Record a death","Noter un décès"],fields:[{name:"time",label:["Time of death","Heure"],type:"time",required:true},{name:"cause",label:["Cause as certified by the doctor","Cause certifiée"],type:"textarea",required:true},
   // What the doctor's signed confirmation (V518) needs before the deaths register and the mortuary can see this death.
   {name:"identity",label:["I have confirmed the patient’s identity","J’ai confirmé l’identité du patient"],type:"checkbox"},
@@ -81,7 +93,7 @@ const NO_STAY:Bi=["no inpatient-stay service returns this record yet.","aucun se
 export const RECORD_TABS:RecordTab[]=[
  {key:"summary",label:["Summary","Résumé"],icon:LayoutDashboard,why:NO_STAY,cards:[
   {title:["Next action","Action suivante"],empty:["Nothing to do now.","Rien à faire."],actions:[
-   {form:"escalate",label:["Escalate","Alerter"],icon:CircleArrowUp},{form:"death",label:["Report a death","Signaler un décès"],icon:FileText},{form:"deathReport",label:["Report a death to the doctor","Signaler un décès au médecin"],icon:FileText},{form:"ama",label:["Left against advice","Sortie contre avis"],icon:Footprints}]},
+   {form:"escalate",label:["Escalate","Alerter"],icon:CircleArrowUp},{form:"death",label:["Report a death","Signaler un décès"],icon:FileText},{form:"deathReport",label:["Report a death to the doctor","Signaler un décès au médecin"],icon:FileText},{form:"ama",label:["Left against advice","Sortie contre avis"],icon:Footprints},{form:"gone",label:["Left without telling anyone","Parti sans prévenir"],icon:Footprints},{form:"sentout",label:["Sent to another hospital","Transféré vers un autre hôpital"],icon:ArrowLeftRight}]},
   {title:["Admission","Admission"],kv:[["Reason","Motif"],["Doctor","Médecin"],["Nurse","Infirmier ou infirmière"],["Ward and bed","Service et lit"],["Since","Depuis"],["Precautions","Précautions"],["Diet","Régime"],["Resuscitation status","Statut de réanimation"]],empty:["—","—"],
    actions:[{form:"care",label:["Change precautions and diet","Modifier"],icon:Pencil}]}]},
  {key:"vitals",label:["Observations","Constantes"],icon:Activity,why:["no observation service for the ward record yet.","aucun service de constantes pour le dossier du service."],cards:[
@@ -105,7 +117,7 @@ export const RECORD_TABS:RecordTab[]=[
    actions:[{form:"transfer",label:["Request a transfer","Demander un transfert"],icon:ArrowLeftRight,primary:true},{form:"taccept",label:["Accept the patient","Accepter"],icon:Check}]}]},
  {key:"dc",label:["Discharge","Sortie"],icon:DoorOpen,why:["no discharge-plan service with two-person authorisation exists yet.","aucun service de plan de sortie avec autorisation à deux n’existe encore."],cards:[
   {title:["Discharge plan","Plan de sortie"],kv:[["Date","Date"],["Going to","Destination"],["Summary","Résumé"],["Medicines","Médicaments"],["Follow-up","Suivi"],["Results still awaited","Résultats attendus"],["Prepared by","Préparé par"],["Authorised by","Autorisé par"]],empty:["Not planned.","Non planifiée."],
-   actions:[{form:"dcplan",label:["Plan the discharge","Préparer la sortie"],icon:ClipboardCheck,primary:true},{form:"dcok",label:["Authorise discharge","Autoriser la sortie"],icon:Check},{form:"dcback",label:["Send back","Renvoyer"],icon:RefreshCw}]}]},
+   actions:[{form:"dcplan",label:["Plan the discharge","Préparer la sortie"],icon:ClipboardCheck,primary:true},{form:"dcok",label:["Authorise discharge","Autoriser la sortie"],icon:Check},{form:"dcback",label:["Send back","Renvoyer"],icon:RefreshCw},{form:"dcundo",label:["Cancel the discharge","Annuler la sortie"],icon:Undo2}]}]},
  {key:"docs",label:["Documents","Documents"],icon:Folder,why:["the record has no data to print and no file store yet.","le dossier n’a pas encore de données à imprimer ni de stockage de fichiers."],cards:[
   {title:["Print for this patient","Imprimer"],empty:["Nothing to print yet.","Rien à imprimer."],docs:[
    {key:"band",label:["Wristband","Bracelet"]},{key:"admit",label:["Admission sheet","Feuille d’admission"]},{key:"chart",label:["Observation chart","Feuille de constantes"]},{key:"mar",label:["Medicine chart","Feuille de traitement"]},

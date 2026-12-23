@@ -1,0 +1,285 @@
+[
+ {
+  "key": "m03.reception.openArrivalHours",
+  "module": "M03",
+  "labelEn": "Hours an unfinished arrival of the day before stays on the lists",
+  "labelFr": "Heures pendant lesquelles une arrivée non terminée de la veille reste dans les listes",
+  "type": "integer",
+  "default": 24,
+  "min": 0,
+  "max": 168,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "A patient still waiting at midnight stays listed. 24 hours by default: one full day. 0 lists only today's arrivals.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "openArrivalHours",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Hours an unfinished arrival of the day before stays on the lists",
+      "labelFr": "Heures pendant lesquelles une arrivée non terminée de la veille reste dans les listes",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 168
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "OPEN_ARRIVAL_HOURS"
+    }
+   }
+  }
+ },
+ {
+  "key": "m03.consultation.holdExpiryHours",
+  "module": "M03",
+  "labelEn": "Hours a patient waiting for payment or triage stays held for a doctor",
+  "labelFr": "Heures pendant lesquelles un patient en attente de paiement ou de triage reste réservé pour un médecin",
+  "type": "integer",
+  "default": null,
+  "min": 1,
+  "max": 720,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "Empty until the hospital sets it: the installation's own value (MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS) then applies. An expired request is listed at reception with Send again.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "holdExpiryHours",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Hours a patient waiting for payment or triage stays held for a doctor",
+      "labelFr": "Heures pendant lesquelles un patient en attente de paiement ou de triage reste réservé pour un médecin",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 720
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "HOLD_EXPIRY_HOURS"
+    }
+   }
+  }
+ },
+ {
+  "key": "m03.emergency.arrivalAlert",
+  "module": "M03",
+  "labelEn": "Tell the doctor on duty when an emergency patient arrives",
+  "labelFr": "Prévenir le médecin de garde à l'arrivée d'un patient en urgence",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": true,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "On by default: an emergency is told at once, by the same urgent message as Escalate now. No name and no reading is in the message.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "emergencyArrivalAlert",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Tell the doctor on duty when an emergency patient arrives",
+      "labelFr": "Prévenir le médecin de garde à l'arrivée d'un patient en urgence",
+      "type": "boolean",
+      "required": false
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "EMERGENCY_ARRIVAL_ALERT"
+    }
+   }
+  }
+ },
+ {
+  "key": "m03.triage.glucoseUnit",
+  "module": "M03",
+  "labelEn": "Unit shown by the hospital's glucose meters",
+  "labelFr": "Unité affichée par les lecteurs de glycémie de l'hôpital",
+  "type": "enum",
+  "default": "MMOL_L",
+  "options": [
+   "MMOL_L",
+   "G_L",
+   "MG_DL"
+  ],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": true,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "mmol/L is stored whatever the meter shows (UCUM, FHIR); 1 mmol/L = 0.18016 g/L = 18.016 mg/dL. Both values are shown while typing.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "glucoseUnit",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Unit shown by the hospital's glucose meters",
+      "labelFr": "Unité affichée par les lecteurs de glycémie de l'hôpital",
+      "type": "select",
+      "required": true,
+      "options": [
+       "MMOL_L",
+       "G_L",
+       "MG_DL"
+      ]
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "GLUCOSE_UNIT"
+    }
+   }
+  }
+ },
+ {
+  "key": "m03.triage.vitalRanges",
+  "module": "M03",
+  "labelEn": "Usual ranges of vital signs by age, for example HR:0:3:100:180 (sign, from month, to month, low, high)",
+  "labelFr": "Plages habituelles des constantes par âge, par exemple HR:0:3:100:180 (constante, du mois, au mois, bas, haut)",
+  "type": "list",
+  "default": [],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": true,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "Signs: BPS, BPD, HR, TEMP, RR, SPO2. Empty by default: the triage card then uses the ranges of the approved drawing from 2 years, and the fast-breathing cut-offs of the WHO IMCI chart booklet under 5 years; under 2 years it says that no range is set for blood pressure and pulse. The figures in the example only show the form; the hospital enters its own.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "vitalRanges",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Usual ranges of vital signs by age, for example HR:0:3:100:180 (sign, from month, to month, low, high)",
+      "labelFr": "Plages habituelles des constantes par âge, par exemple HR:0:3:100:180 (constante, du mois, au mois, bas, haut)",
+      "type": "list",
+      "required": false
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "VITAL_RANGES"
+    }
+   }
+  }
+ }
+]

@@ -5,7 +5,7 @@
 import {call as hr,newKey,type Result} from "../hr/client";
 import {mayRead} from "../app-shell/viewer-access";
 import {loadAllStaff,loadOrg,loadStaffPage,type Org} from "../hr/people/source";
-import {decideAccount,decideJob,oneByOne,type HrPerson,type Request,type StaffAccount} from "./staff-accounts";
+import {decideAccount,decideJob,oneByOne,type HrPerson,type OnboardingIdentity,type Request,type StaffAccount} from "./staff-accounts";
 
 export type HrStaff={people:HrPerson[];linked:Set<string>;org:Org};
 export async function loadHrStaff():Promise<Result<HrStaff>>{
@@ -21,6 +21,8 @@ export async function staffFileOf(staffId:string):Promise<Result<HrPerson|null>>
  const r=await loadStaffPage({q:staffId,page:0,size:25});
  return r.ok?{ok:true,status:r.status,data:r.data.items.find(x=>x.staffId?.toUpperCase()===staffId.toUpperCase())??null}:r;
 }
+/** Identity document and employment reference of a staff file. The service decides who sees them, masks the number and records the reading. */
+export const onboardingIdentity=(staffFileId:string)=>hr<OnboardingIdentity>("GET","staff/"+encodeURIComponent(staffFileId)+"/onboarding-identity");
 /** The administrator who prepared the account asks HR for the link. Asking again changes nothing. */
 export const askHrLink=(staffFileId:string,userRef:string)=>hr<unknown>("POST","staff/"+encodeURIComponent(staffFileId)+"/account-link",{key:newKey(),body:{userRef}});
 

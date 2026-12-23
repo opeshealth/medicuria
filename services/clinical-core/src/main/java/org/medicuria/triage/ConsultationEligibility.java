@@ -64,6 +64,13 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   this.holdPeriod=holdPeriod;
  }
 
+ /** The hospital's own hold period (setting m03.consultation.holdExpiryHours); the installation's value while none is set or it cannot be read. */
+ private Duration period(TrustedAccessContext a){
+  try{
+   Object hours=read(a,ArrivalOption.HOLD_EXPIRY_HOURS::in);
+   return hours instanceof Integer h?Duration.ofHours(h):holdPeriod;
+  }catch(RuntimeException unreadable){return holdPeriod;}
+ }
  /** The setting MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS: how long a patient who is not yet eligible stays held for a consultation point. 1 to 720, default 24. */
  public static Duration holdPeriod(String hours){
   if(hours==null||hours.isBlank())return Duration.ofHours(24);
@@ -137,7 +144,7 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
  private TriagePaymentClearance.Answer clearance(TrustedAccessContext a,UUID patient,UUID point,UUID caseId){
   UUID arrival=null;
   try{
-   java.sql.Timestamp since=java.sql.Timestamp.from(clock.instant().minus(holdPeriod));
+   java.sql.Timestamp since=java.sql.Timestamp.from(clock.instant().minus(period(a)));
    arrival=read(a,c->SafetySql.one(c,"SELECT arrival_id FROM consultation_arrivals WHERE patient_id=? AND point_id=? AND state='REGISTERED' AND recorded_at>=? ORDER BY recorded_at DESC LIMIT 1",
     r->r.getObject(1,UUID.class),patient,point,since).orElse(null));
   }catch(RuntimeException unreadable){arrival=null;}
@@ -153,12 +160,12 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
  static final TriagePaymentClearance.Answer DEFERRED=new TriagePaymentClearance.Answer("EMERGENCY_PAYMENT_DEFERRED",true,null);
  /**
   * True when the patient has a live arrival at this point, recent within the hold period, whose payment was deferred as an emergency. The deferral
-  * is the stamp the database wrote at identification (setting reception.emergency_visit_bypasses_payment, default off), never this caller's
+  * is the stamp the database wrote at identification (setting reception.emergency_visit_bypasses_payment, default on), never this caller's
   * opinion. It replaces only the payment answer: triage and the signed assessment are still required above. Unreadable: not deferred.
   */
  private boolean deferred(TrustedAccessContext a,UUID patient,UUID point){
   try{
-   java.sql.Timestamp since=java.sql.Timestamp.from(clock.instant().minus(holdPeriod));
+   java.sql.Timestamp since=java.sql.Timestamp.from(clock.instant().minus(period(a)));
    return read(a,c->SafetySql.one(c,"SELECT 1 FROM consultation_arrivals WHERE patient_id=? AND point_id=? AND payment_deferred AND state='REGISTERED' AND recorded_at>=? LIMIT 1",
     r->1,patient,point,since).isPresent());
   }catch(RuntimeException unreadable){return false;}
@@ -179,7 +186,8 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   var point=db.point(e.pointId()).orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
   if(!point.active())throw new ConsultationJdbc.Refused("point_inactive");
   // A patient who is with a doctor is not sent anywhere else, and is told so now rather than held (V500).
-  var live=db.liveFor(e.patient());
+  // A consultation nobody finished within the hospital's limit no longer holds them (V1238): enqueue closes it when the new ticket is made.
+  var live=db.liveFor(e.patient()).filter(t->!db.leftOpen(t,clock.instant()));
   if(live.isPresent()&&live.get().state().equals("IN_CONSULTATION")&&!live.get().pointId().equals(e.pointId()))throw new ConsultationJdbc.Refused("in_consultation");
   // The patient's own check-in (door scan, self check-in) does not undo where staff sent them: a ticket at another point stays, and so does a
   // request that staff hold for another point. The answer names the point the patient is expected at.
@@ -229,7 +237,7 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   ScopedDbTransaction.bind(signature,a);
   ConsultationJdbc.lockPatient(signature,a,signed.patient());
   // Already with a doctor, or this triage case was already seen: there is nothing left to send, and what is held stays as it is.
-  if(SafetySql.one(signature,"SELECT 1 FROM consultation_queue_entries WHERE patient_id=? AND (state='IN_CONSULTATION' OR state='COMPLETED' AND triage_case_id=?) LIMIT 1",r->1,signed.patient(),signed.id()).isPresent())return;
+  if(SafetySql.one(signature,"SELECT 1 FROM consultation_queue_entries WHERE patient_id=? AND (state='IN_CONSULTATION' AND started_at>=? OR state='COMPLETED' AND triage_case_id=?) LIMIT 1",r->1,signed.patient(),ConsultationJdbc.openSince(signature,now),signed.id()).isPresent())return;
   for(var held:open(signature,signed.patient()))
    ConsultationJdbc.closeHold(signature,a,held.holdId(),signed.patient(),"NOT_NEEDED",null,"hold.superseded","replaced by the destination given at signing",now);
   writeHold(signature,a,signed.patient(),pointId,"TRIAGE",signed.id(),null,AWAITING_PAYMENT,now);
@@ -242,7 +250,8 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   * emergency bypass are those of {@link #decide}.
   */
  public Handoff handoff(TrustedAccessContext a,UUID patient,UUID caseId){
-  var live=stores.apply(a).liveFor(patient);
+  var db=stores.apply(a);
+  var live=db.liveFor(patient).filter(t->!db.leftOpen(t,clock.instant()));
   if(live.isPresent())return new Handoff("QUEUED",live.get().pointId(),live.get().entryId(),null,live.get().state());
   // A doctor has finished with this very case: said as such, so that nobody is told the patient was never sent or offered to send them again.
   var seen=caseId==null?Optional.<ConsultationJdbc.Entry>empty():stores.apply(a).consultedFor(patient,caseId);
@@ -392,7 +401,8 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   * The outbox relay remains the safety net: anything not released here (payment not yet cleared, a failure) is still re-checked every few seconds.
   */
  public int releaseAfterTriageSigned(TrustedAccessContext a,TriageCase signed){
-  if(a==null||signed==null||!signed.assessedSigned())return 0;
+  // An escalated or emergency patient does not wait for the signature (decide()).
+  if(a==null||signed==null||!signed.assessedSigned()&&!TriageQueueService.emergency(signed))return 0;
   int queued=0;
   for(var h:openHolds(a,signed.patient())){
    if(h.triageCaseId()!=null&&!h.triageCaseId().equals(signed.id()))continue;
@@ -420,7 +430,7 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
    if(held.isPresent()&&!held.get().open())return;
    var p=ContentJson.object(ContentJson.parse(event.payload().getBytes(StandardCharsets.UTF_8)));
    UUID patient=id(p,"patientId");
-   if(held.isPresent()&&!clock.instant().isBefore(held.get().heldAt().plus(holdPeriod))){
+   if(held.isPresent()&&!clock.instant().isBefore(held.get().heldAt().plus(period(a)))){
     drop(a,event.aggregateId(),patient,"hold.expired","not eligible within the hold period");
     return;
    }

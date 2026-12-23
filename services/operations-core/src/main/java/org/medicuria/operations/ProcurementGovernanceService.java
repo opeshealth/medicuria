@@ -128,7 +128,7 @@ public final class ProcurementGovernanceService {
    var item=jdbc.queryForMap("SELECT fields->>'currency' AS cur,fields->>'amountMinor' AS amt,fields->>'supplierRef' AS sup "+
     "FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND id=?",actor.cell(),actor.facility(),itemId);
    String cur=(String)item.get("cur");
-   var quotes=jdbc.queryForList("SELECT supplier_ref,quote_ref,amount_minor,currency,valid_until,(valid_until<current_date) AS expired "+
+   var quotes=jdbc.queryForList("SELECT supplier_ref,quote_ref,amount_minor,currency,valid_until,(valid_until<medicuria_operations.hospital_today()) AS expired "+
     "FROM medicuria_operations.procurement_quotations WHERE cell_id=? AND facility_id=? AND item_id=? ORDER BY amount_minor,quote_ref",
     actor.cell(),actor.facility(),itemId);
    List<Map<String,Object>> rows=new ArrayList<>();
@@ -217,7 +217,7 @@ public final class ProcurementGovernanceService {
  }
  private List<Map<String,Object>> contracts(OperationWorkflow.Actor a,UUID supplierId){
   return jdbc.queryForList("SELECT contract_ref,currency,ceiling_minor,valid_from,valid_until,"+
-   "(valid_until<current_date) AS expired,(valid_from>current_date) AS not_yet_valid FROM medicuria_operations.procurement_supplier_contracts "+
+   "(valid_until<medicuria_operations.hospital_today()) AS expired,(valid_from>medicuria_operations.hospital_today()) AS not_yet_valid FROM medicuria_operations.procurement_supplier_contracts "+
    "WHERE cell_id=? AND facility_id=? AND supplier_id=? ORDER BY valid_from,contract_ref",a.cell(),a.facility(),supplierId);
  }
  public List<Map<String,Object>> listContracts(OperationWorkflow.Actor actor,UUID supplierId){

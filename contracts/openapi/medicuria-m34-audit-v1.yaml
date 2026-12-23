@@ -28,6 +28,8 @@ components:
       name: limit
       in: query
       schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    Patient: {name: patient, in: query, required: false, schema: {type: string, format: uuid}}
+    Staff: {name: staff, in: query, required: false, schema: {type: string, format: uuid}}
     Offset:
       name: offset
       in: query
@@ -200,6 +202,40 @@ paths:
                     last_outcome: {type: string}
                     last_actor: {type: string, format: uuid}
                     last_source_id: {type: string}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/audit/record-openings:
+    get:
+      operationId: listRecordOpenings
+      summary: Who opened a patient's record
+      description: The read events of one patient, of one member of staff, or both; at least one of the two is required. Newest first, within the caller's cell and facility.
+      x-permission: m34:search
+      parameters:
+        - {$ref: '#/components/parameters/Patient'}
+        - {$ref: '#/components/parameters/Staff'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200':
+          description: A page of openings.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [id, subject_ref, source_actor, action, outcome, occurred_at]
+                  properties:
+                    id: {type: string, format: uuid}
+                    subject_ref: {type: string, format: uuid}
+                    source_actor: {type: string, format: uuid}
+                    action: {type: string}
+                    outcome: {type: string}
+                    occurred_at: {type: string, format: date-time}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}

@@ -144,5 +144,59 @@
    "read": "/api/operations/proxy/connectors/M37/settings/urgent-alert-receivers",
    "valuePath": "jobs"
   }
+ },
+ {
+  "key": "m37.escalationJobs",
+  "module": "M37",
+  "labelEn": "Jobs told when nobody answers a critical alert in time",
+  "labelFr": "Postes prévenus quand personne ne répond à temps à une alerte critique",
+  "type": "list",
+  "default": [
+   "JOB_DOCTOR",
+   "JOB_MEDICAL_DIRECTOR"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/connectors/M37/settings/alert-cover",
+  "writeApi": "PUT /api/v1/operations/connectors/M37/settings/alert-cover",
+  "screenId": "M37-S03",
+  "permission": "m37:approve",
+  "effect": "immediate",
+  "basis": "Industry practice for critical results (CLSI GP47, Joint Commission NPSG.02.03.01): an unanswered critical message passes to another responsible clinician. Stored in notification_settings.escalation_jobs (V1333), audited by the V194 trigger.",
+  "helpEn": "After the acknowledgement time, every holder of these jobs also receives the alert. The people told first keep it.",
+  "helpFr": "Après le délai d’accusé de réception, chaque titulaire de ces postes reçoit aussi l’alerte. Les premières personnes prévenues la gardent.",
+  "table": "medicuria_operations.notification_settings",
+  "clinical": true,
+  "web": {
+   "read": "/api/operations/proxy/connectors/M37/settings/alert-cover",
+   "valuePath": "escalationJobs"
+  }
+ },
+ {
+  "key": "m37.doctorAlertJobs",
+  "module": "M37",
+  "labelEn": "Jobs that answer an alert to the doctor on duty",
+  "labelFr": "Postes qui répondent à une alerte au médecin de garde",
+  "type": "list",
+  "default": [
+   "JOB_DOCTOR",
+   "JOB_SPECIALIST_DOCTOR"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/connectors/M37/settings/alert-cover",
+  "writeApi": "PUT /api/v1/operations/connectors/M37/settings/alert-cover",
+  "screenId": "M37-S03",
+  "permission": "m37:approve",
+  "effect": "immediate",
+  "basis": "The people of these jobs who are on the rota HR published receive the alert; when the rota names none of them, every holder does. The other alert roles are set on the same page. Stored in notification_settings.role_jobs (V1333), audited by the V194 trigger.",
+  "helpEn": "Choose the jobs, not the people: the published rota decides who is on duty.",
+  "helpFr": "Choisissez des postes, pas des personnes : le planning publié décide qui est de garde.",
+  "table": "medicuria_operations.notification_settings",
+  "clinical": true,
+  "web": {
+   "read": "/api/operations/proxy/connectors/M37/settings/alert-cover",
+   "valuePath": "roles.0.jobs"
+  }
  }
 ]

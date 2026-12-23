@@ -345,11 +345,12 @@ public class TimeService {
  public Reply authorizeOvertime(Actor a,UUID cmd,UUID shiftId){
   a.require(Perm.OVERTIME_AUTHORIZE);
   return db.command(a,cmd,"OT_AUTH|"+shiftId,m("id",shiftId.toString()),()->{
-   List<Map<String,Object>> s=db.rows("SELECT s.overtime,s.overtime_authorized_by,r.created_by,r.status,r.id AS rid FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.rosters r ON r.id=s.roster_id WHERE s.id=? FOR UPDATE OF s",shiftId);
+   List<Map<String,Object>> s=db.rows("SELECT s.staff_id,s.overtime,s.overtime_authorized_by,r.created_by,r.status,r.id AS rid FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.rosters r ON r.id=s.roster_id WHERE s.id=? FOR UPDATE OF s",shiftId);
    if(s.isEmpty())throw new Violation("not_found");
    Map<String,Object> x=s.getFirst();
    if(!Boolean.TRUE.equals(x.get("overtime"))||x.get("overtimeAuthorizedBy")!=null||!List.of("DRAFT","SUBMITTED").contains(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("createdBy")))throw new Violation("approver_must_be_independent");
+   if(DepartmentService.isSelf(db,x.get("staffId")))throw new Violation("decider_is_subject");   // overtime is paid: nobody authorises their own (V1543)
    db.jdbc.update("UPDATE medicuria_hr.roster_shifts SET overtime_authorized_by=?,overtime_authorized_at=clock_timestamp() WHERE id=?",a.id(),shiftId);
    db.audit(a,cmd,"ROSTER",(UUID)x.get("rid"),"AUTHORIZE_OVERTIME",(String)x.get("status"),(String)x.get("status"),1,m("shiftId",shiftId.toString()));
    return new Reply(200,m("shiftId",shiftId.toString(),"authorized",true));
@@ -681,6 +682,7 @@ public class TimeService {
    Map<String,Object> x=lockAtt(id,d.expectedVersion());
    if(!"CAPTURED".equals(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("capturedBy")))throw new Violation("reviewer_must_be_independent");
+   if(DepartmentService.isSelf(db,x.get("staffId")))throw new Violation("decider_is_subject");   // nor one's own hours, whoever entered them (V1543)
    if(x.get("clockOut")==null)throw new Violation("invalid_attendance",List.of("OPEN_RECORD"));
    if(!d.approve()){
     if(d.note()==null||d.note().isBlank())throw new Violation("reason_required");
@@ -990,6 +992,7 @@ public class TimeService {
    if(((Number)x.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"SUBMITTED".equals(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("requestedBy")))throw new Violation("decider_must_be_independent");
+   if(DepartmentService.isSelf(db,x.get("staffId")))throw new Violation("decider_is_subject");   // nor one's own leave, whoever asked for it (V1543)
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    String to=d.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE medicuria_hr.leave_requests SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",to,a.id(),d.note(),id);

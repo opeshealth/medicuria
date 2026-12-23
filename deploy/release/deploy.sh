@@ -47,6 +47,12 @@ else
   BACKUP_DIR=${MEDICURIA_LIVE_BACKUP_DIR:-/opt/medicuria/backups}
   SIGNIN_URL=${MEDICURIA_SIGNIN_URL:-https://app.medicuria.com/staff-signin/}
 fi
+# Two optional files that follow from the machine itself: the named database volume once the database was moved to it (never with the failover
+# set), and the second backup place when the hospital has one.
+case " ${FILES[*]} " in *" compose.ha.yaml "*) ;; *)
+  if docker volume inspect "${MEDICURIA_COMPOSE_PROJECT:-medicuria-synthetic}_pgdata" >/dev/null 2>&1; then FILES+=(compose.pgdata.yaml); fi ;;
+esac
+if [ -n "${MEDICURIA_BACKUP_NETWORK_DIR:-}" ]; then FILES+=(compose.backup-share.yaml); fi
 export MEDICURIA_IMAGE_TAG=$SHA MEDICURIA_REVISION=$SHA
 PROJECT=${MEDICURIA_COMPOSE_PROJECT:-medicuria-synthetic}
 export MEDICURIA_SYNTHETIC_PROJECT=$PROJECT
@@ -141,22 +147,56 @@ echo "previous state: $PREV_STATE"
 
 # ---------------------------------------------------------------- 2. backup
 step "2/8 backup to $BACKUP_DIR"
-BACKUP_FILE="$BACKUP_DIR/pre-release-$STAMP-${SHA:0:12}.sql.gz"
 umask 077
+# With the passphrase file of the nightly backup both files are encrypted as they are written (same openssl settings as backup-nightly.sh).
+# Without it they are written as before, readable for the owner only, and this says so.
+SEAL_EXT=""; PASS=""; seal() { cat; }; unseal() { cat -- "$1"; }
+if [ -n "${MEDICURIA_BACKUP_PASSPHRASE_FILE:-}" ]; then
+  [ -r "$MEDICURIA_BACKUP_PASSPHRASE_FILE" ] || die "cannot read MEDICURIA_BACKUP_PASSPHRASE_FILE"
+  command -v openssl >/dev/null || die "openssl not found (needed to encrypt the backup)"
+  PASS=$(head -n 1 -- "$MEDICURIA_BACKUP_PASSPHRASE_FILE" | tr -d '\r\n')
+  [ "${#PASS}" -ge 20 ] || die "the backup passphrase must be at least 20 characters"
+  SEAL_EXT=.enc
+  seal() { MEDICURIA_BACKUP_PASSPHRASE="$PASS" openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt -pass env:MEDICURIA_BACKUP_PASSPHRASE; }
+  unseal() { MEDICURIA_BACKUP_PASSPHRASE="$PASS" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:MEDICURIA_BACKUP_PASSPHRASE <"$1"; }
+else
+  echo "note: MEDICURIA_BACKUP_PASSPHRASE_FILE is not set, so this backup is not encrypted"
+fi
+BACKUP_FILE="$BACKUP_DIR/pre-release-$STAMP-${SHA:0:12}.sql.gz$SEAL_EXT"
 # db-init is a postgres:18.6 one-shot that already mounts the admin password; it reaches the current leader through "postgres".
 "${DC[@]}" run --rm --no-deps -T --entrypoint sh db-init -c \
-  'PGPASSWORD=$(cat /run/medicuria/postgres_password) pg_dumpall -h postgres -U postgres' | gzip -c > "$BACKUP_FILE"
-[ -s "$BACKUP_FILE" ] && gzip -t "$BACKUP_FILE" || die "database backup is empty or corrupt"
-SECRETS_FILE="$BACKUP_DIR/pre-release-$STAMP-${SHA:0:12}-secrets.tar.gz"
+  'PGPASSWORD=$(cat /run/medicuria/postgres_password) pg_dumpall -h postgres -U postgres' | gzip -c | seal > "$BACKUP_FILE"
+[ -s "$BACKUP_FILE" ] && unseal "$BACKUP_FILE" | gzip -t || die "database backup is empty or corrupt"
+SECRETS_FILE="$BACKUP_DIR/pre-release-$STAMP-${SHA:0:12}-secrets.tar.gz$SEAL_EXT"
 docker run --rm -v "${PROJECT}_secrets:/s:ro" --entrypoint tar postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42 \
-  czf - -C /s . > "$SECRETS_FILE"
-[ -s "$SECRETS_FILE" ] || die "secrets backup is empty"
+  czf - -C /s . | seal > "$SECRETS_FILE"
+[ -s "$SECRETS_FILE" ] && unseal "$SECRETS_FILE" | gzip -t || die "secrets backup is empty or corrupt"
 ls -l "$BACKUP_FILE" "$SECRETS_FILE"
+# Every release leaves one full copy. MEDICURIA_DEPLOY_KEEP_BACKUPS=<n> keeps the newest n and removes older ones; unset or 0 keeps them all.
+keep=${MEDICURIA_DEPLOY_KEEP_BACKUPS:-0}
+case "$keep" in *[!0-9]*) die "MEDICURIA_DEPLOY_KEEP_BACKUPS must be a whole number" ;; esac
+if [ "$keep" -gt 0 ]; then
+  { ls -1 "$BACKUP_DIR" | grep -E '^pre-release-[0-9]{8}-[0-9]{6}-[0-9a-f]{12}\.sql\.gz(\.enc)?$' | sort -r | tail -n +"$((keep+1))" || true; } | while IFS= read -r old; do
+    base=${old%%.sql.gz*}
+    for f in "$base.sql.gz" "$base.sql.gz.enc" "$base-secrets.tar.gz" "$base-secrets.tar.gz.enc"; do rm -f -- "$BACKUP_DIR/$f"; done
+    echo "removed old release backup $base"
+  done
+fi
 
 # ---------------------------------------------------------------- 3. pull
 step "3/8 pull images"
 "${DC[@]}" --profile release pull --quiet
 for img in "${IMAGES[@]}"; do docker image inspect "ghcr.io/opeshealth/medicuria-$img:$SHA" >/dev/null || die "pull missed $img"; done
+# A tag can be moved after it was published; a digest cannot. The digests pulled are always printed. With MEDICURIA_IMAGE_DIGESTS=<file> (one
+# "<image> sha256:<64 hex>" per line, from the release run) every image must be the one in the file, or nothing is swapped.
+for img in "${IMAGES[@]}"; do
+  got=$(docker image inspect -f '{{join .RepoDigests "\n"}}' "ghcr.io/opeshealth/medicuria-$img:$SHA" | sed -n "s#^ghcr.io/opeshealth/medicuria-$img@##p")
+  echo "digest $img ${got:-unknown}" | tr '\n' ' '; echo
+  [ -n "${MEDICURIA_IMAGE_DIGESTS:-}" ] || continue
+  want=$(awk -v i="$img" '$1==i{print $2}' "$MEDICURIA_IMAGE_DIGESTS")
+  [[ "$want" =~ ^sha256:[0-9a-f]{64}$ ]] || die "no digest for $img in $MEDICURIA_IMAGE_DIGESTS"
+  grep -qxF "$want" <<<"$got" || die "$img is not the published image: want $want"
+done
 
 # ---------------------------------------------------------------- 4. migrations
 step "4/8 migrations (ledgered, refuses out-of-order)"
@@ -307,5 +347,7 @@ unhealthy=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --
 # ---------------------------------------------------------------- 8. done
 # The director and the administrator receive every urgent alert. Repeatable, no accounts added; a refusal never fails the release.
 bash ./set-urgent-alert-receivers.sh --apply || echo "WARNING: the urgent alert receivers were not set. Run: bash deploy/synthetic/set-urgent-alert-receivers.sh --apply"
+# Links between services that are missing, in plain words. A finding, never a failure of the release.
+bash ./check-links.sh || echo "WARNING: links between services are missing (see above)."
 step "8/8 done: $TARGET runs $SHA (swapped: ${CHANGED[*]:-none}); backup $BACKUP_FILE"
 trap - EXIT

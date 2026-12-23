@@ -9,10 +9,13 @@ import {readMyWorkday} from "../../../lib/hr/my-workday";
 import {AREAS,ROLE_TITLE,col,listed,pick,statusOf} from "../../../lib/hr/people/model";
 import {COLLECTIONS,type Collection} from "../../../lib/hr/people/catalogue";
 import {HR_PATH} from "../../../lib/hr/people/routes";
-import {EXPIRY_FALLBACK_DAYS,isConnected,loadExpiring,loadStaffPage,setExpiryWindow,type Expiring as ExpiringCounts,type StaffRow} from "../../../lib/hr/people/source";
+import {EXPIRY_FALLBACK_DAYS,isConnected,loadActivity,loadExpiring,loadStaffPage,setExpiryWindow,type Expiring as ExpiringCounts,type StaffRow} from "../../../lib/hr/people/source";
 import {useFacilityNumber} from "../../../lib/settings/use-facility-codes";
 import {DwCard,DwChips,DwEmpty,DwHead,DwKv,DwTable,DwWho} from "../dw/Dw";
-import {Bars,Btn,Kpi,Kpis,NotConnected,Pill} from "./blocks";
+import {activityLine,type Activity} from "../../../lib/hr/people/activity";
+import {showTime} from "../../../lib/facility-profile";
+import {M24} from "../ui";
+import {Bars,Btn,Kpi,Kpis,NotConnected,Pill,Timeline} from "./blocks";
 import {createSpec} from "./forms";
 import {usePeople} from "./Frame";
 import {icon} from "./icons";
@@ -44,6 +47,21 @@ function UnconnectedLists({role}:{role:ReturnType<typeof usePeople>["role"]}){
   <p className="fnote">{t("Each is drawn in full and opens with its form; no rows are shown and nothing can be saved until the HR service serves it.","Chacune est dessinée en entier et s’ouvre avec son formulaire ; aucune ligne n’est montrée et rien ne s’enregistre tant que le service RH ne la sert pas.")}</p>
   <p>{list.map((c,i)=><span key={c.key}>{i>0&&" · "}<a className="lnk" href={HR_PATH.list(c.key)}>{pick(c.title,lang)}</a></span>)}</p>
  </details>;
+}
+
+/** "Latest activity": for Human Resources only, so nothing is asked for another job. */
+function ActivityCard(){
+ const {t,lang,caps}=usePeople();
+ const hr=caps.can(M24.staffManage)===true||caps.can(M24.staffApprove)===true;
+ const [read,setRead]=useState<Activity[]|"failed"|"denied"|null>(null);
+ useEffect(()=>{if(!hr)return;const c=new AbortController();
+  void loadActivity(c.signal).then(r=>{if(!c.signal.aborted)setRead(r.ok?r.data.items:r.kind==="forbidden"?"denied":"failed");});
+  return()=>c.abort();},[hr]);
+ return <DwCard title={t("Latest activity","Activité récente")}>{caps.phase==="loading"||hr&&read===null?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>
+  :!hr||read==="denied"?<p className="fnote">{t("Only Human Resources sees the latest activity.","Seules les ressources humaines voient l’activité récente.")}</p>
+  :read==="failed"||read===null?<p className="fnote" role="alert">{t("The latest activity did not answer. Open the page again.","L’activité récente n’a pas répondu. Rouvrez la page.")}</p>
+  :read.length?<Timeline items={read.map(x=>activityLine(x,lang==="fr",at=>showTime(at),k=>{const c=col(k);return c?pick(c.one,lang):undefined;}))}/>
+  :<DwEmpty>{t("Nothing yet.","Rien pour l’instant.")}</DwEmpty>}</DwCard>;
 }
 
 export function WorkHome(){
@@ -98,7 +116,7 @@ export function WorkHome(){
      {w.unconnected>0&&<NotConnected reason={t(`${w.unconnected} of your lists have no service yet, so their waiting items are not counted.`,`${w.unconnected} de vos listes n’ont pas encore de service : leurs éléments en attente ne sont pas comptés.`)}/>}
     </DwCard>
     {mine?<MyRequestsCard/>:<DecisionsCard/>}
-    <DwCard title={t("Latest activity","Activité récente")}><NotConnected reason={t("The HR service has no activity feed yet (see contracts-needed/9-hr.yaml).","Le service RH n’a pas encore de fil d’activité (voir contracts-needed/9-hr.yaml).")}/></DwCard>
+    <ActivityCard/>
    </div>
    <div>
     <ExpiringCard t={t}/>

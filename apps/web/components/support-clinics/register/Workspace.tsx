@@ -262,7 +262,7 @@ function Home(p:WorkspaceProps&{lang:Lang;w:Words}){
   <h1 className="visually-hidden">{HOME_TEXT[lang].title}</h1>
   <div className="hero">
    <div className="greet"><span>{w.welcome}</span><b>{p.user||pick([person.en,person.fr],lang)}</b><span>{pick([person.en,person.fr],lang)} · {showDate(new Date(),lang)}</span></div>
-   <Btn kind="p" ic="player-play" label={w.next} href={first?href(first.id,first.r.id):href(usable[0]??ids[0])}/>
+   <Btn kind="p" ic="player-play" label={first?w.next:pick(spec.screens[usable[0]??ids[0]].n,lang)} href={first?href(first.id,first.r.id):href(usable[0]??ids[0])}/>
    {two.map(id=><Btn key={id} ic={spec.screens[id].icon} label={pick(spec.screens[id].n,lang)} href={href(id)}/>)}
   </div>
   {unread.map(id=><p key={id} className={cx(css.state,css.bad)} role="status">{pick(spec.screens[id].n,lang)}: {phaseWords(data[id].phase,w)} <button type="button" className="button-secondary b" onClick={reload}><RotateCw aria-hidden="true"/><span>{w.retry}</span></button></p>)}
@@ -271,7 +271,7 @@ function Home(p:WorkspaceProps&{lang:Lang;w:Words}){
   {loading&&<p className="visually-hidden" role="status">{w.loading}</p>}
   <div className="cx-kpis">
    {/* The drawing's first card opens the work it counts: the first waiting item, or the first list when nothing waits. */}
-   <Link href={first?href(first.id,first.r.id):href(usable[0]??ids[0])} className={cx("cx-kpi",todo.length?"warn":"ok",css.lnk)}><span><Clock aria-hidden="true"/></span><div><small>{w.waitingForMe}</small><b>{loading?"…":unread.length&&!todo.length?w.notRead:todo.length}</b></div></Link>
+   <Link href={first?href(first.id,first.r.id):href(usable[0]??ids[0])} className={cx("cx-kpi","warn",css.lnk)}><span><Clock aria-hidden="true"/></span><div><small>{w.waitingForMe}</small><b>{loading?"…":unread.length&&!todo.length?w.notRead:todo.length}</b></div></Link>
    {ids.slice(0,3).map(id=>{const I=icon(spec.screens[id].icon);return <Link key={id} href={href(id)} className={cx("cx-kpi",css.lnk)}><span><I aria-hidden="true"/></span><div><small>{pick(spec.screens[id].n,lang)}</small><b>{count(id)}</b></div></Link>;})}
   </div>
   <div className="stack">

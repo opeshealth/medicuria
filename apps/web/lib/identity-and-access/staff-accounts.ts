@@ -171,3 +171,8 @@ export async function oneByOne<T,R>(items:readonly T[],step:(x:T)=>Promise<Resul
  for(const item of items){out.push({item,result:await step(item)});progress?.(out.length);}
  return out;
 }
+/** What Human Resources recorded and the person who prepares or approves an account checks against the document (drawing 15, onboarding). */
+export type OnboardingIdentity={documentType:string|null;documentNumber:string|null;masked:boolean;employmentReference:string|null};
+export const notRecorded=(lang:Lang)=>lang==="fr"?"Non renseigné":"Not recorded";
+/** The kind of identity document in words. One that is not recorded is said so, never guessed. */
+export const documentName=(lang:Lang,type:unknown)=>type==="NATIONAL_ID_CARD"?lang==="fr"?"Carte nationale":"National identity card":type==="PASSPORT"?lang==="fr"?"Passeport":"Passport":notRecorded(lang);

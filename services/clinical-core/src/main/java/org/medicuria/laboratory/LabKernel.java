@@ -67,7 +67,7 @@ public final class LabKernel {
     if (m.contains("lab_config_retirements_one_open")) return "proposal_pending";
     return "conflict";
    case "23514":
-    for (String code : List.of("panel_definition_required", "analyte_not_in_panel", "results_incomplete", "result_already_verified", "acceptance_required", "phone_ack_off", "supervisor_required", "retirement_proposal_required"))
+    for (String code : List.of("panel_definition_required", "analyte_not_in_panel", "results_incomplete", "result_already_verified", "acceptance_required", "phone_ack_off", "supervisor_required", "retirement_proposal_required", "specimen_has_results"))
      if (m.contains(code)) return code;
     if (m.contains("separation of duties") || m.contains("lab_analyser_messages_two_people")) return "separation_of_duties";
     if (m.contains("lab_config_retirements_two_people") || m.contains("lab_config_versions_two_people")) return "self_review_refused";

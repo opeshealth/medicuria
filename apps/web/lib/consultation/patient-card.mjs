@@ -23,16 +23,6 @@ export function initials(name){
  return ((first.match(/\p{L}/u)?.[0]??"")+(last.match(/\p{L}/u)?.[0]??"")).toUpperCase();
 }
 
-/**
- * The patient's Health ID among the registered identifiers: the national health identifier comes from OHN and the hospital names its type.
- * A type or label that mentions a health ID or OHN counts; the hospital record number (MRN) never does. null when none is registered.
- */
-export function healthIdOf(identifiers){
- if(!Array.isArray(identifiers))return null;
- const hit=identifiers.find(i=>isObj(i)&&str(i.value)&&!/^MRN$/i.test(str(i.type)??"")&&[i.type,i.labelEn,i.labelFr].some(x=>/health[\s_-]*id|santé|ohn/i.test(str(x)??"")));
- return hit?str(hit.value):null;
-}
-
 /** The patient's own phone among the contacts (not an emergency contact or next of kin), or null. */
 export function phoneOf(contacts){
  if(!Array.isArray(contacts))return null;

@@ -1289,6 +1289,48 @@
             "minimum": 0
           }
         }
+      },
+      "AlertCoverRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "roles",
+          "escalationJobs",
+          "expectedRevision"
+        ],
+        "properties": {
+          "roles": {
+            "type": "object",
+            "maxProperties": 20,
+            "propertyNames": {
+              "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+            },
+            "additionalProperties": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 10,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]{2,47}$"
+              }
+            }
+          },
+          "escalationJobs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{2,47}$"
+            }
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
       }
     }
   },
@@ -5274,6 +5316,184 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UrgentAlertReceiversRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "revision"
+                  ],
+                  "properties": {
+                    "revision": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "409": {
+            "description": "Conflicting or stale state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/connectors/M37/settings/alert-cover": {
+      "get": {
+        "operationId": "NotificationDeliveryApi_alertCover",
+        "summary": "The jobs that answer each urgent alert role, the jobs of the second call, and the first moment of the next 24 hours that HR's published rota leaves uncovered (V1333)",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:deliver",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
+        "responses": {
+          "200": {
+            "description": "Roles, second call and settings revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "roles",
+                    "escalationJobs",
+                    "escalationHolders",
+                    "rotaRead",
+                    "revision"
+                  ],
+                  "properties": {
+                    "roles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "role",
+                          "jobs",
+                          "holders",
+                          "gapFrom"
+                        ],
+                        "properties": {
+                          "role": {
+                            "type": "string",
+                            "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+                          },
+                          "jobs": {
+                            "type": "array",
+                            "maxItems": 10,
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[A-Z][A-Z0-9_]{2,47}$"
+                            }
+                          },
+                          "holders": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "gapFrom": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time",
+                            "description": "null when covered, or when the rota could not be read"
+                          }
+                        }
+                      }
+                    },
+                    "escalationJobs": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 10,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9_]{2,47}$"
+                      }
+                    },
+                    "escalationHolders": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rotaRead": {
+                      "type": "boolean",
+                      "description": "false while the rota is not connected or could not be read"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "409": {
+            "description": "Conflicting or stale state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "NotificationDeliveryApi_putAlertCover",
+        "summary": "Change the jobs of alert roles and of the second call (m37:approve, optimistic revision; a role left out keeps its jobs; audited by trigger)",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:approve",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertCoverRequest"
               }
             }
           }

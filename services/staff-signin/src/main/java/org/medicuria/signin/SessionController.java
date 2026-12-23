@@ -36,6 +36,21 @@ class SessionController {
     } catch (Exception e) { return unavailable("session check", e); }
   }
 
+  /**
+   * For the web server only: the same decision about a running session, so it stops using one that was ended elsewhere without waiting for the
+   * next renewal. Anything but 200 means "not known now", and the web server goes on.
+   */
+  @PostMapping("/internal/session-state")
+  ResponseEntity<String> state(HttpServletRequest q) {
+    if (!server.backChannelCaller(q.getHeader("Authorization"))) return answer(401, "{\"error\":\"unauthorized\"}");
+    String ref = q.getParameter("user_ref"), session = q.getParameter("session_id");
+    Instant signedIn = instant(q.getParameter("signed_in_at"));
+    if (!valid(ref, session) || signedIn == null) return answer(400, "{\"error\":\"invalid_request\"}");
+    try {
+      return answer(200, "{\"allowed\":" + server.store().sessionCheck(server.cell(), UUID.fromString(ref), session, signedIn, Instant.now()).allowed() + "}");
+    } catch (Exception e) { return unavailable("session state", e); }
+  }
+
   /** For the web server only: the person signed out of this one session. Repeating it changes nothing. */
   @PostMapping("/internal/session-end")
   ResponseEntity<String> end(HttpServletRequest q) {

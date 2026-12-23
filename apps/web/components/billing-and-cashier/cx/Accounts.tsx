@@ -19,7 +19,7 @@ import {facilityToday} from "../../../lib/facility-profile";
 import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
 import {Actions,Amount,Badge,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List,Note,Page,Row,Who,Btn} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {listOf,numv,stateWord,str,useFmt,useGet,usePaged,useTenders} from "./data";
+import {isToday,listOf,numv,receiptNo,sentOrSaved,stateWord,str,useFmt,useGet,usePaged,useTenders} from "./data";
 import type {Row as R} from "./data";
 import {RecordLink} from "../../record-detail/RecordDetail";
 import {recordPath} from "../../record-detail/detail-routes.mjs";
@@ -36,7 +36,7 @@ import {useIns} from "./Insurance";
 import {takeActivePatient} from "../../../lib/patient-context/active-patient";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const SOURCES=["CONSULTATION","LAB_TEST","IMAGING","DISPENSE","BED","REGISTRATION","OTHER"];
+const SOURCES=["CONSULTATION","LAB_TEST","IMAGING","DISPENSE","BED","REGISTRATION","PROCEDURE","PHYSIOTHERAPY","BIRTH","ANTENATAL","TRANSFUSION","AMBULANCE","MORTUARY","OTHER"];
 const short=(id:unknown)=>str(id).slice(0,8).toUpperCase();
 const nameOf=(names:(id:unknown)=>string,r:R)=>str(r.patientName)||names(r.patientRef);
 /** The kind of visit in the drawn words. A hospital's own kind is shown by its code; an admitted patient is an inpatient even when no kind was recorded. */
@@ -138,7 +138,7 @@ function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:stri
  const [tick,setTick]=useState(0);const id=str(a.accountId);
  const d=useGet<R>("accounts/"+id,undefined,[tick]).data??{};const stay=useGet<R>("folios/"+id,undefined,[tick]).data;
  // The folio's figures are in its "metrics" part, the bed of an admitted patient in "bedInfo".
- const folio=stay?.metrics as R|undefined;const chargeKey=useRef(newKey());
+ const folio=stay?.metrics as R|undefined;const chargeKey=useRef(newKey());const twiceSaid=useRef("");
  const payers=usePayers();
  const cur=str(a.currency);const dec=decimalsFor(digits,cur);const charges=listOf(d.charges);
  const posted=charges.filter(x=>["POSTED","INVOICED"].includes(str(x.status)));
@@ -155,7 +155,10 @@ function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:stri
    {k:"q",label:w("How many"),type:"text",def:"1"},{k:"src",label:w("Source"),type:"select",options:SOURCES.map(s=>({v:s,l:opt(s)}))},
    {k:"sref",label:w("Source reference"),type:"text",optional:true},{k:"n2",label:w("Notes"),type:"area",optional:true}],
    run:async v=>{const q=Number(v.q);if(!Number.isInteger(q)||q<1)return w("Fill in:")+" "+w("How many");
-    const r=await call("POST","charges",{body:{accountId:id,chargeCode:v.n,quantity:q,sourceKind:v.src,sourceRef:v.sref.trim()||"DESK-"+chargeKey.current,notes:v.n2.trim()||undefined}});if(!r.ok)return refusal(w,r.code);chargeKey.current=newKey();ok(w("Captured. Post it under Charges."));return "";}}};
+    // The same item already on the account today: said once, a second press adds it all the same.
+    const same=charges.some(x=>str(x.chargeCode)===v.n&&str(x.status)!=="REVERSED"&&isToday(x.createdAt));
+    if(same&&twiceSaid.current!==v.n){twiceSaid.current=v.n;return w("This item is already on the account today. Press again to add it a second time.");}
+    const r=await call("POST","charges",{body:{accountId:id,chargeCode:v.n,quantity:q,sourceKind:v.src,sourceRef:v.sref.trim()||"DESK-"+chargeKey.current,notes:v.n2.trim()||undefined}});if(!r.ok)return refusal(w,r.code);chargeKey.current=newKey();twiceSaid.current="";ok(w("Captured. Post it under Charges."));return "";}}};
  const dep:Act={id:"dep",label:w("Deposit"),icon:<Banknote aria-hidden="true"/>,
   form:{title:w("Take a deposit"),ok:w("Record and print deposit receipt"),icon:<Printer aria-hidden="true"/>,info:w("Deposits are only added, never changed. Cash needs an open shift."),
    fields:[{k:"amt",label:w("Deposit"),type:"money"},{k:"how",label:w("Way to pay"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)}))},{k:"ref",label:w("Transaction number (not for cash)"),type:"text",optional:true}],
@@ -178,7 +181,7 @@ function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:stri
  const refundDep=chosen?askDepositRefundAct({w,money:f.money,digits,can:flow.can,deposit:chosen,done:()=>undefined}):null;
  if(refundDep){refundDep.label=w("Refund a deposit");
   // With several deposits, the one to give back is chosen first; no more than what is left of that one is accepted.
-  if(held.length>1&&refundDep.form){refundDep.form.fields=[{k:"dep",label:w("Deposit"),type:"select",options:held.map(x=>({v:str(x.depositId),l:str(x.receiptNumber)+" · "+w("left")+" "+f.money(x.availableMinor,x.currency)})),def:str(chosen.depositId)},...refundDep.form.fields];
+  if(held.length>1&&refundDep.form){refundDep.form.fields=[{k:"dep",label:w("Deposit"),type:"select",options:held.map(x=>({v:str(x.depositId),l:receiptNo(x.receiptNumber,true)+" · "+w("left")+" "+f.money(x.availableMinor,x.currency)})),def:str(chosen.depositId)},...refundDep.form.fields];
    refundDep.form.onChange=(key,v)=>{if(key==="dep")setGiveBack(v);};}}
  // An account opened without a visit is tied to it here, once: the visit is chosen from the patient's own cases in the triage queue, or its number is typed.
  const linked=!!(str(d.visitRef)||str(a.visitRef));const visits=usePatientVisits(str(a.patientRef),open==="visit");
@@ -247,7 +250,7 @@ function ChargePanel({r,name,open,setOpen,done}:{r:R;name:string;open:string|nul
  const rev:Act={id:"rev",label:st==="Captured"?w("Remove"):w("Reverse"),icon:<Undo2 aria-hidden="true"/>,disabled:flow.can("m19:reverse_charge")?undefined:w("Your job does not reverse charges."),
   form:{title:w("Reverse this charge"),ok:w("Reverse"),icon:<Undo2 aria-hidden="true"/>,info:w("It stays on record with your name and the reason."),
    fields:[{k:"why",label:w("Why"),type:"select",options:["Entered by mistake","Service not done","Wrong patient"].map(x=>({v:x,l:w(x)}))}],
-   run:async o=>{const x=await call("POST","charges/"+str(r.chargeId)+"/reverse",{body:{reason:o.why,expectedVersion:v()}});if(!x.ok)return refusal(w,x.code);done(w("Saved"));return "";}}};
+   run:async o=>{const x=await call("POST","charges/"+str(r.chargeId)+"/reverse",{body:{reason:o.why,expectedVersion:v()}});if(!x.ok)return refusal(w,x.code);done(sentOrSaved(w,x.data));return "";}}};
  const disc:Act={id:"cdisc",label:w("Discount"),icon:<Percent aria-hidden="true"/>,
   form:{title:w("Ask for a discount on this charge"),ok:w("Send"),icon:<Send aria-hidden="true"/>,fields:[{k:"amt",label:w("Amount"),type:"money"},{k:"why",label:w("Reason"),type:"area"}],
    run:async o=>{const m=toMinor(o.amt,decimalsFor(digits,cur));if(!m.ok||m.minor<=0)return w("Fill in:")+" "+w("Amount");if(m.minor>numv(r.amountMinor))return w("No more than the charge");
@@ -287,13 +290,13 @@ export function Invoices(){
 /** The drawn invoice words: a settled invoice is Paid, and one with an open dispute is Disputed. */
 function invoiceState(i:R){const s=str(i.status);return i.disputeOpen===true&&s!=="CANCELLED"?"Disputed":s==="SETTLED"?"Paid":stateWord(s);}
 function InvoicePanel({i,payers,name,open,setOpen,done}:{i:R;payers:ReturnType<typeof usePayers>;name:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){
- const w=useW();const f=useFmt();const {digits,currencyName}=useBilling();const flow=useBillingFlow();const pr=usePrint();const dir=useStaffDirectory();const setting=useSetting();const [tick,setTick]=useState(0);const [allocAction,setAllocAction]=useState("SETTLE");
+ const w=useW();const f=useFmt();const {digits,currencyName}=useBilling();const flow=useBillingFlow();const pr=usePrint();const dir=useStaffDirectory();const setting=useSetting();const [tick,setTick]=useState(0);const settles=flow.can("m19:payer");const [chosenAction,setAllocAction]=useState("SETTLE");const allocAction=settles||chosenAction!=="SETTLE"?chosenAction:"RELEASE";
  const id=str(i.invoiceId);const d=useGet<R>("invoices/"+id,undefined,[tick]).data??i;const disputes=listOf(useGet<R[]>("disputes",{invoiceId:id},[tick]).data);
  const systems=useGet<R[]>("config/system-accounts");
  const creditNotes=listOf(useGet<R[]>("invoices/"+id+"/credit-notes",undefined,[tick]).data);
  const openDispute=disputes.find(x=>str(x.status)==="OPEN");const st=stateWord(d.status);const cur=str(d.currency);const dec=decimalsFor(digits,cur);
  const ok=(m:string)=>{setTick(x=>x+1);done(m);};
- const post=async(path:string,body:Record<string,unknown>={})=>{const r=await call("POST",path,{body});if(!r.ok)return refusal(w,r.code);ok(w("Saved"));return "";};
+ const post=async(path:string,body:Record<string,unknown>={})=>{const r=await call("POST",path,{body});if(!r.ok)return refusal(w,r.code);ok(sentOrSaved(w,r.data));return "";};
  // The payer comes from the insurers of the insurance service; its name can be typed only while that list cannot be read.
  const payerField=(label:string)=>payers.active.length?{k:"p",label,type:"select" as const,options:payers.active}:{k:"p",label,type:"text" as const};
  // The claim the share belongs to: picked from the patient's open claims, so the insurer's money or a write-off finds the share again. While no
@@ -306,24 +309,24 @@ function InvoicePanel({i,payers,name,open,setOpen,done}:{i:R;payers:ReturnType<t
   form:{title:w("Allocate to a payer"),ok:w("Allocate"),fields:[payerField(w("Payer")),{k:"n",label:w("Amount"),type:"money"},claimField],
    run:async o=>{const m=toMinor(o.n,dec);if(!m.ok||m.minor<=0)return w("Fill in:")+" "+w("Amount");if(m.minor>numv(d.patientDueMinor))return w("No more than")+" "+f.money(d.patientDueMinor,cur);return post("invoices/"+id+"/allocations",{payerRef:o.p.trim(),amountMinor:m.minor,claimRef:o.cl.trim()||undefined});}}};
  const allocRows=listOf(d.allocations).filter(x=>str(x.status)==="ALLOCATED");
- const release:Act={id:"release",label:w("Settle or release"),icon:<CheckCheck aria-hidden="true"/>,disabled:flow.can("m19:payer")?undefined:w("Your job does not allocate to payers."),
+ const release:Act={id:"release",label:w("Settle or release"),icon:<CheckCheck aria-hidden="true"/>,disabled:flow.can("m19:payer")||flow.can("m19:payer_share")?undefined:w("Your job does not allocate to payers."),
   form:{title:w("Settle or release an allocation"),ok:w("Save"),icon:<CheckCheck aria-hidden="true"/>,
    onChange:(key,v)=>{if(key==="act")setAllocAction(v);},
    fields:[{k:"al",label:w("Allocation"),type:"select",options:allocRows.map(x=>({v:str(x.allocationId),l:payers.name(x.payerRef)+" · "+f.money(x.amountMinor,cur)}))},
-    {k:"act",label:w("What happened"),type:"select",options:[{v:"SETTLE",l:w("Payer paid")},{v:"RELEASE",l:w("Release back to the patient")},{v:"WRITEOFF",l:w("Write off")}],def:"SETTLE"},
+    {k:"act",label:w("What happened"),type:"select",options:[...(settles?[{v:"SETTLE",l:w("Payer paid")}]:[]),{v:"RELEASE",l:w("Release back to the patient")},...(settles?[{v:"WRITEOFF",l:w("Write off")}]:[])],def:settles?"SETTLE":"RELEASE"},
     ...(allocAction==="SETTLE"?[{k:"ref",label:w("Reference"),type:"text" as const}]:[{k:"why",label:w("Reason"),type:"area" as const}])],
    run:async o=>{const path=o.act==="SETTLE"?`invoices/${id}/allocations/${o.al}/settle`:o.act==="RELEASE"?`invoices/${id}/allocations/${o.al}/release`:`invoices/${id}/allocations/${o.al}/write-off`;
     const body=o.act==="SETTLE"?{settlementRef:o.ref.trim()}:{reason:o.why.trim()};
     const r=await call("POST",path,{body});if(!r.ok)return refusal(w,r.code);ok(w("Saved"));return "";}}};
  const issue:Act={id:"issue",label:w("Issue"),icon:<Send aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:issue")?undefined:w("Your job does not issue invoices."),
   form:{title:w("Issue this invoice"),ok:w("Issue"),info:w("The person who drafted it cannot issue it."),fields:[{k:"c",label:w("I have checked the lines"),type:"check"}],run:async()=>post("invoices/"+id+"/issue")}};
- const split:Act={id:"payer",label:w("Payers"),icon:<Split aria-hidden="true"/>,disabled:!flow.can("m19:payer")?w("Your job does not allocate to payers."):str(d.status)==="DRAFT"?w("Issue the invoice first, then split it between payers."):undefined,
+ const split:Act={id:"payer",label:w("Payers"),icon:<Split aria-hidden="true"/>,disabled:!flow.can("m19:payer")&&!flow.can("m19:payer_share")?w("Your job does not allocate to payers."):str(d.status)==="DRAFT"?w("Issue the invoice first, then split it between payers."):undefined,
   form:{title:w("Split between payers"),ok:w("Save split"),icon:<Split aria-hidden="true"/>,
    info:w("The payer's share is a percentage of the invoice total. The rest stays with the patient."),
    fields:[payerField(w("Insurer")),{k:"pct",label:w("Insurer pays (%)"),type:"text"},claimField],
    run:async o=>{const pct=Number(o.pct);if(!Number.isFinite(pct)||pct<=0||pct>100)return w("Fill in:")+" "+w("Insurer pays (%)");
     const r=await call("POST",`invoices/${id}/allocations/percent`,{body:{payerRef:o.p.trim(),percentBp:Math.round(pct*100),claimRef:o.cl.trim()||undefined}});
-    if(!r.ok)return refusal(w,r.code);ok(w("Saved"));return "";}}};
+    if(!r.ok)return refusal(w,r.code);ok(sentOrSaved(w,r.data));return "";}}};
  const dispute:Act={id:"dispute",label:w("Dispute"),icon:<MessageSquareWarning aria-hidden="true"/>,
   form:{title:w("Record a dispute"),ok:w("Record"),fields:[{k:"why",label:w("What the patient disputes"),type:"area"}],run:async o=>post("invoices/"+id+"/disputes",{reason:o.why.trim()})}};
  const resolve:Act={id:"resolve",label:w("Resolve"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:dispute_resolve")?undefined:w("Your job does not resolve disputes."),
@@ -337,7 +340,7 @@ function InvoicePanel({i,payers,name,open,setOpen,done}:{i:R;payers:ReturnType<t
    fields:[{k:"amt",label:w("Amount"),type:"money",def:dec!==null?minorToMajorInput(numv(d.patientDueMinor),dec):undefined},{k:"why",label:w("Reason"),type:"area"}],
    run:async o=>{const m=toMinor(o.amt,dec);if(!m.ok||m.minor<=0)return w("Fill in:")+" "+w("Amount");if(m.minor>numv(d.patientDueMinor))return w("No more than")+" "+f.money(d.patientDueMinor,cur);
     const r=await call("POST",`invoices/${id}/credit-note`,{body:{amountMinor:m.minor,reason:o.why.trim()}});
-    if(!r.ok)return refusal(w,r.code);ok(w("Saved"));return "";}}};
+    if(!r.ok)return refusal(w,r.code);ok(sentOrSaved(w,r.data));return "";}}};
  const cancelReq:Act={id:"cancelreq",label:w("Request cancellation"),icon:<X aria-hidden="true"/>,disabled:flow.can("m19:cancel_invoice")?undefined:w("Your job does not cancel invoices."),
   form:{title:w("Ask for this invoice to be cancelled"),ok:w("Send for approval"),icon:<X aria-hidden="true"/>,
    info:w("A second person decides on Approvals. Nothing changes until they approve."),
@@ -397,7 +400,7 @@ function FolioExtras({accounts,debt,rowName,done}:{accounts:R[];debt:R[];rowName
    onChange:(key,v)=>{if(key==="p")void readUnverified(v);},
    fields:[{k:"p",label:w("Account"),type:"select",options:acctOpts},
     ...(toCheck.rows.length>1?[{k:"pay"+toCheck.acct,label:w("Payment"),type:"select" as const,options:toCheck.rows.map(x=>({v:str(x.checkId),
-     l:[x.deposit===true?w("Deposit"):"",str(x.receiptNumber),tenders.name(x.tenderCode),f.money(x.amountMinor,accounts.find(a=>str(a.accountId)===toCheck.acct)?.currency),str(x.externalRef)].filter(Boolean).join(" · ")}))}]:[]),
+     l:[x.deposit===true?w("Deposit"):"",receiptNo(x.receiptNumber,x.deposit===true),tenders.name(x.tenderCode),f.money(x.amountMinor,accounts.find(a=>str(a.accountId)===toCheck.acct)?.currency),str(x.externalRef)].filter(Boolean).join(" · ")}))}]:[]),
     {k:"ev",label:w("Evidence reference"),type:"text"},
     {k:"tri",label:w("Triage case to link"),type:"text",optional:true,disabled:keepsTriage?undefined:w("Not recorded yet: the check keeps the evidence reference only.")}],
    run:async o=>{const tri=o.tri.trim();if(tri&&!TRIAGE_REF.test(tri))return w("Use letters, numbers and - _ . / : only");

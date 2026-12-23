@@ -51,8 +51,9 @@ mkdir -p "$OUT/issuer" "$OUT/db" "$OUT/seed" "$OUT/probe"
 TMP=$(mktemp -d)
 
 # TLS for the issuer: a CA that lives only in this volume, trusted only by this stack's JVMs.
-# Certificates outlive a one-month pilot. MEDICURIA_SYNTHETIC_CERT_DAYS overrides the lifetime.
-CERT_DAYS=${MEDICURIA_SYNTHETIC_CERT_DAYS:-90}
+# When they end nobody can sign in, so they last 825 days (the longest browsers accept). ../renew-certificates.sh shows the end date and renews
+# them; reliability-core warns 30 days before. MEDICURIA_SYNTHETIC_CERT_DAYS overrides the lifetime.
+CERT_DAYS=${MEDICURIA_SYNTHETIC_CERT_DAYS:-825}
 CA_PASS=$(hex); TLS_PASS=$(hex); TRUST_PASS=$(hex)
 keytool -genkeypair -alias ca -keyalg RSA -keysize 2048 -validity "$CERT_DAYS" -dname "CN=SYNTHETIC ONLY CA" -ext bc:c \
   -keystore "$TMP/ca.p12" -storetype PKCS12 -storepass "$CA_PASS" 2>/dev/null

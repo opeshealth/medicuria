@@ -36,7 +36,7 @@ import {RecordLink} from "../record-detail/RecordDetail";
 import {DETAIL_TEXT} from "../record-detail/record-detail-text";
 import {recordPath} from "../record-detail/detail-routes.mjs";
 import {imagingPrintPath} from "../../lib/imaging/print";
-import {protocolQuestions} from "../../lib/imaging/screening";
+import {asksPregnancy,needsPregnancyReason,PREGNANCY_ANSWERS,protocolQuestions} from "../../lib/imaging/screening";
 import styles from "./imaging.module.css";
 import {CalendarPlus,ScanLine,Check,CheckCheck,CircleAlert,ClipboardCheck,Clock,ExternalLink,FilePen,FileText,FolderOpen,Hash,LayoutDashboard,ListChecks,MousePointerClick,Printer,RefreshCw,Save,Send,ShieldCheck,Undo2,User,X,type LucideIcon} from "lucide-react";
 import {ThIcon} from "../dashboards/doctor/DrawnPage";
@@ -55,7 +55,7 @@ const I={size:20,"aria-hidden":true};
  * Every list loads when its screen opens and refreshes itself; a row opened on one screen is carried to the next step with its patient. */
 export type Screen="M12-S01"|"M12-S02"|"M12-S03"|"M12-S04"|"M12-S05"|"M12-S06"|"M12-S07";
 type Locale="en"|"fr";
-type Row={requestId:string;accessionNumber:string;patientId:string;encounterId?:string;procedureCode:string;procedureDisplay:string;modalityCode:string;priority:string;screeningState:string;lifecycleState:string;version:number;cancelledAt:string|null;indication?:string;contrastRequired?:boolean;worklistStudyUid?:string};
+type Row={requestId:string;accessionNumber:string;patientId:string;encounterId?:string;procedureCode:string;procedureDisplay:string;modalityCode:string;priority:string;screeningState:string;lifecycleState:string;version:number;cancelledAt:string|null;indication?:string;contrastRequired?:boolean;worklistStudyUid?:string;/** Safety questions at arrival: null when they were not asked. */arrivalScreening?:string|null;screeningConfirmReason?:string|null};
 type Acquisition={studyInstanceUid:string;outcome:string;numberOfSeries:number;numberOfInstances:number;contrastGiven?:boolean|null;contrastAgent?:string|null;contrastVolumeMl?:string|null;ctdiVolMgy?:string|null;dlpMgyCm?:string|null;dapGyCm2?:string|null;fluoroSeconds?:number|null};
 type Report={versionId:string;versionNo:number;kind:string;status:string;findings:string;impression:string;comparison:string;criticalFinding:boolean;authorId:string;rowVersion:number;verifiedBy:string|null;amendmentReasonCode:string|null;amendsVersionId?:string|null;criticalDefinitionId?:string|null;returnReasonCode?:string|null};
 type Detail=Row&{screeningAnswers?:Record<string,unknown>;bookings:{bookingId:string;appointmentRef:string;resourceRef:string;startsAt:string;status:string}[];acquisition:Acquisition|null;reports:Report[];events:{seq:number;eventType:string;occurredAt:string;authorizationRef:string}[]};
@@ -111,7 +111,7 @@ const dict={
   verify:"Verify report",verifyTitle:"Verify this report?",verifyBody:"You verify the report of {study} for {patient}. It is then released to the requesting clinician.",verifyCritical:" It reports a critical finding: the requester will be asked to confirm receipt.",
   returnReport:"Return to author",print:"Print report",history:"History",next:"Next steps",chart:"Patient chart",followUp:"Order follow-up imaging",note:"Write a note",
   alertsTitle:"Critical findings to acknowledge",alertsNote:"A critical finding stays open until a clinician acknowledges it after reading it back. This is separate from confirming receipt of the report.",
-  alertRaised:"Raised",alertDue:"Acknowledge by",alertEscalated:"Escalated",alertEscalatedTo:"Escalated to",alertForYou:"For you",alertNotYours:"Requested by another clinician: you can see it, the requester acknowledges it",
+  alertRaised:"Raised",alertDue:"Acknowledge by",alertEscalated:"Escalated",alertEscalatedTo:"Escalated to",alertForYou:"For you",alertNotYours:"You can see it; the doctor who asked, or a doctor caring for the patient, acknowledges it",
   ackAlert:"Acknowledge finding",ackAlertTitle:"Acknowledge this critical finding?",ackAlertBody:"You acknowledge the critical finding of {study} for {patient}.",
   readBack:"I read the finding back to the person who gave it and they confirmed it is correct",ackNoteLabel:"Note (optional)",ackNoteHint:"For example who gave the finding and what you did. Up to 300 characters.",
   attemptsTitle:"Communication attempts",noAttempts:"No attempt recorded yet.",logAttempt:"Record an attempt",attemptMethod:"How",attemptOutcome:"Result",attemptReached:"Clinician reached",chooseOne:"Choose…",saveAttempt:"Save attempt",
@@ -158,7 +158,7 @@ const dict={
   verify:"Vérifier le compte rendu",verifyTitle:"Vérifier ce compte rendu ?",verifyBody:"Vous vérifiez le compte rendu de {study} pour {patient}. Il est ensuite transmis au clinicien demandeur.",verifyCritical:" Il signale une découverte critique : le demandeur devra en confirmer la réception.",
   returnReport:"Renvoyer à l'auteur",print:"Imprimer le compte rendu",history:"Historique",next:"Étapes suivantes",chart:"Dossier patient",followUp:"Demander une imagerie de suivi",note:"Rédiger une note",
   alertsTitle:"Découvertes critiques à prendre en compte",alertsNote:"Une découverte critique reste ouverte jusqu'à ce qu'un clinicien en accuse réception après l'avoir relue. Cela ne remplace pas la confirmation de réception du compte rendu.",
-  alertRaised:"Signalée",alertDue:"Accusé de réception avant",alertEscalated:"Escaladée",alertEscalatedTo:"Escaladée vers",alertForYou:"Pour vous",alertNotYours:"Demandée par un autre clinicien : vous la voyez, le demandeur en accuse réception",
+  alertRaised:"Signalée",alertDue:"Accusé de réception avant",alertEscalated:"Escaladée",alertEscalatedTo:"Escaladée vers",alertForYou:"Pour vous",alertNotYours:"Vous la voyez ; le médecin demandeur, ou un médecin qui suit le patient, en accuse réception",
   ackAlert:"Accuser réception",ackAlertTitle:"Accuser réception de cette découverte critique ?",ackAlertBody:"Vous accusez réception de la découverte critique de {study} pour {patient}.",
   readBack:"J'ai relu la découverte à la personne qui l'a transmise et elle a confirmé qu'elle est exacte",ackNoteLabel:"Note (facultative)",ackNoteHint:"Par exemple qui a transmis la découverte et ce que vous avez fait. 300 caractères au plus.",
   attemptsTitle:"Tentatives de communication",noAttempts:"Aucune tentative enregistrée.",logAttempt:"Enregistrer une tentative",attemptMethod:"Moyen",attemptOutcome:"Résultat",attemptReached:"Clinicien joint",chooseOne:"Choisir…",saveAttempt:"Enregistrer la tentative",
@@ -166,7 +166,7 @@ const dict={
   outcome_REACHED:"Joint",outcome_NO_ANSWER:"Pas de réponse",outcome_LEFT_MESSAGE:"Message laissé",outcome_WRONG_CONTACT:"Mauvais contact"}
 } as const;
 type Text={[K in keyof typeof dict["en"]]:string};
-const initialForm=()=>({request:"",patient:"",encounter:"",procSystem:"LOCAL",procCode:"",procDisplay:"",modality:"",priority:"ROUTINE",indication:"",contrast:false,screenOutcome:"",answers:{} as Record<string,string>,
+const initialForm=()=>({request:"",patient:"",encounter:"",procSystem:"LOCAL",procCode:"",procDisplay:"",modality:"",priority:"ROUTINE",indication:"",contrast:false,screenOutcome:"",screenWhy:"",answers:{} as Record<string,string>,
   appointment:"",day:"",reasonText:"",outcome:"COMPLETED",series:"1",instances:"1",performed:"",identity:false,contrastGiven:"",contrastAgent:"",contrastVolume:"",ctdi:"",dlp:"",dap:"",fluoro:"",findings:"",impression:"",comparison:"",critical:false,criticalDef:"",amends:"",amendReason:""});
 type FormState=ReturnType<typeof initialForm>;
 const reportKey=(f:Pick<FormState,"findings"|"impression"|"comparison"|"critical"|"criticalDef"|"amends"|"amendReason">)=>JSON.stringify([f.findings,f.impression,f.comparison,f.critical,f.criticalDef,f.amends,f.amendReason]);
@@ -318,7 +318,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    const r=await imaging<Record<string,unknown>>("POST",route,{commandId,...body});
    if(r.ok||(r.status>0&&r.status<500))delete commands.current[key];
    if(!live.current||generation!==scopeEpoch.current)return;
-   if(!r.ok){if(!gate(r.status,r.error))setNotice(t.denied+serverMessage(r.error,lang));return;}
+   if(!r.ok){if(!gate(r.status,r.error))setNotice(t.denied+serverMessage(r.error==="separation_of_duties"&&route.endsWith("/screening-review")?"screening_second_person":r.error,lang));return;}
    baseline.current=reportKey(current.current);setTried("");setNotice(t.ok);if(after)await after();
    await loadAll(true);
    if(detail&&generation===scopeEpoch.current&&selected.current===detail.requestId)await open(detail.requestId,true);
@@ -357,14 +357,15 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
 ];
  const activeTab=requestTabs.some(x=>x.key===tab)?tab:"all";
  const shown=activeTab==="all"?found:found.filter(r=>stateKey(r)===activeTab);
+ const askWhy=needsPregnancyReason(questions,f.answers,f.screenOutcome);
  const submitRequest=()=>{
   const answers=Object.fromEntries(questions.map(q=>[q.code,(f.answers[q.code]??"").trim()]).filter(([,a])=>a));
   // Safety screening is never defaulted: every question needs an answer and the result must be chosen (audit W3-02). The service checks both again.
   if(!uuid.test(f.patient)||!uuid.test(f.encounter)||!f.procCode.trim()||!f.procDisplay.trim()||!/^[A-Z]{1,4}$/.test(f.modality)||!f.indication.trim()
-   ||!protocol||questions.some(q=>!(f.answers[q.code]??"").trim())||!SCREEN_OUTCOMES.includes(f.screenOutcome)){invalid("request");return;}
+   ||!protocol||questions.some(q=>!(f.answers[q.code]??"").trim())||!SCREEN_OUTCOMES.includes(f.screenOutcome)||askWhy&&f.screenWhy.trim().length<3){invalid("request");return;}
   // Wrong-patient check: the dialog names the patient and the examination before the request is sent.
   const body={patientId:f.patient.toLowerCase(),encounterId:f.encounter.toLowerCase(),procedureSystem:f.procSystem,procedureCode:f.procCode.trim(),procedureDisplay:f.procDisplay.trim(),modalityCode:f.modality,
-   priority:f.priority,indication:f.indication.trim(),contrastRequired:f.contrast,screeningOutcome:f.screenOutcome,screeningAnswers:answers};
+   priority:f.priority,indication:f.indication.trim(),contrastRequired:f.contrast,screeningOutcome:f.screenOutcome,screeningAnswers:answers,...(askWhy?{screeningConfirmReason:f.screenWhy.trim()}:{})};
   void confirmAccessible(who(f.patient)+" · "+f.procDisplay.trim()+" · "+stateLabel(f.priority,lang),lang,{title:t.sendRequest,confirmLabel:t.sendRequest,tone:"primary"})
    .then(ok=>{if(ok)void run("requests",body,()=>{setF(initialForm());announceQueueChanged();});});
  };
@@ -623,6 +624,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
      <Field label={t.series} lang={lang} required><input id="im-ser" type="number" min={0} max={10000} step={1} inputMode="numeric" value={f.series} onChange={e=>set("series")(e.target.value)}/></Field>
      <Field label={t.instances} lang={lang} required><input id="im-ins" type="number" min={0} max={1000000} step={1} inputMode="numeric" value={f.instances} onChange={e=>set("instances")(e.target.value)}/></Field>
      <FacilityDateTimeInput id="im-at" label={t.performed} lang={lang} required value={f.performed} onChange={set("performed")}/>
+     {chosen.arrivalScreening===null&&<p className="form-note" role="note"><strong>{lang==="fr"?"Les questions de sécurité n’ont pas été posées à l’arrivée.":"The safety questions were not asked at arrival."}</strong> {lang==="fr"?"Posez-les avant l’examen (Arrivées, Dépistage de sécurité).":"Ask them before the scan (Arrivals, Safety screening)."}</p>}
      <CheckField id="im-id" label={t.identity} lang={lang} required checked={f.identity} onChange={set("identity")} error={need("acquire",f.identity)}/>
      <NcField lang={lang} label={["Machine used","Appareil utilisé"]} why={NO_STORE_WHY}/>
      <NcField lang={lang} label={["Consumable used","Consommable utilisé"]} why={["record it on Contrast and consumables","enregistrez-le dans Contraste et consommables"]}/>
@@ -662,9 +664,10 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     </FormSection>
     <FormSection legend={t.screening} columns={2}>
      {!protocols?<StateMessage {...unread("protocols")}/>:!protocols.length?<StateMessage kind="unavailable" message={t.noProtocol}/>:!f.modality?<p className="form-note">{t.pickModality}</p>:
-      <>{!!questions.length&&<p className="form-note">{t.answerEach}</p>}{questions.map((q,i)=><Field key={q.code} label={q.label} lang={lang} required error={need("request",!!(f.answers[q.code]??"").trim())}><input id={"im-q"+i} value={f.answers[q.code]??""} maxLength={1000} autoComplete="off" onChange={e=>set("answers")({...f.answers,[q.code]:e.target.value})}/></Field>)}</>}
+      <>{!!questions.length&&<p className="form-note">{t.answerEach}</p>}{questions.map((q,i)=><Field key={q.code} label={q.label} lang={lang} required error={need("request",!!(f.answers[q.code]??"").trim())}>{asksPregnancy(q)?<select id={"im-q"+i} value={f.answers[q.code]??""} onChange={e=>set("answers")({...f.answers,[q.code]:e.target.value})}><option value="">{t.notAnswered}</option>{PREGNANCY_ANSWERS.map(([k,en,fr])=><option key={k} value={k}>{lang==="fr"?fr:en}</option>)}</select>:<input id={"im-q"+i} value={f.answers[q.code]??""} maxLength={1000} autoComplete="off" onChange={e=>set("answers")({...f.answers,[q.code]:e.target.value})}/>}</Field>)}</>}
      <Field label={t.screenOutcome} lang={lang} required hint={t.chooseOutcome} error={need("request",SCREEN_OUTCOMES.includes(f.screenOutcome))}><select id="im-so" value={f.screenOutcome} onChange={e=>set("screenOutcome")(e.target.value)}>
       <option value="">{t.notAnswered}</option><option value="CLEARED">{t.cleared}</option><option value="NOT_CLEARED">{t.notCleared}</option><option value="UNKNOWN">{t.unknownOutcome}</option><option value="REFERRED_TO_REVIEWER">{t.referred}</option></select></Field>
+     {askWhy&&<Field label={lang==="fr"?"Pourquoi l’examen est autorisé alors que la patiente est ou pourrait être enceinte":"Why the examination may go ahead although the patient is or may be pregnant"} lang={lang} required wide error={need("request",f.screenWhy.trim().length>=3)}><input id="im-why" value={f.screenWhy} maxLength={500} autoComplete="off" onChange={e=>set("screenWhy")(e.target.value)}/></Field>}
     </FormSection>
     <FormActions primary={t.sendRequest} icon={<Send {...I}/>} busy={busy} disabled={!protocols?.length}/></form>
 
@@ -673,7 +676,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
      <button type="button" className={secondary} onClick={()=>void open(r.requestId)}><ClipboardCheck {...I}/>{t.reviewScreening}</button></li>)}</ul>}</Panel>
    {sheet(underReview&&detail&&<>{banner(detail,allergy)}<form className={"cx-form "+styles.form} noValidate onSubmit={submit(()=>decide(detail,"APPROVED"))}>
     <Panel title={studyName(detail)} action={closeButton}>{requestFacts}
-     <h3>{t.screening}</h3><dl className="kv">{Object.entries(detail.screeningAnswers??{}).map(([k,v])=><div key={k}><dt>{questionLabel(detail.modalityCode,k)}</dt><dd>{typeof v==="string"?v:JSON.stringify(v)}</dd></div>)}</dl></Panel>
+     <h3>{t.screening}</h3>{detail.screeningConfirmReason&&<p className="form-note"><strong>{lang==="fr"?"Autorisé malgré une grossesse possible :":"Cleared although pregnancy is possible:"}</strong> {detail.screeningConfirmReason}</p>}<dl className="kv">{Object.entries(detail.screeningAnswers??{}).map(([k,v])=><div key={k}><dt>{questionLabel(detail.modalityCode,k)}</dt><dd>{typeof v==="string"?v:JSON.stringify(v)}</dd></div>)}</dl></Panel>
     <FormSection legend={t.reviewTitle}><NcField lang={lang} kind="check" label={["Allergy (contrast, drugs, latex)","Allergie (contraste, médicaments, latex)"]} why={["allergies are read from the patient record (banner above)","les allergies sont lues dans le dossier du patient (bandeau ci-dessus)"]}/>{reasonField("im-rc",lang==="fr"?"Motif et précautions":"Reason and precautions","review",true)}</FormSection>
     <FormActions primary={t.approve} icon={<Check {...I}/>} busy={busy} secondary={<button type="button" className="button button-danger" onClick={()=>void decide(detail,"DECLINED")}><X {...I}/>{t.decline}</button>}/></form></>,closeDetail,detail)}</>}
 

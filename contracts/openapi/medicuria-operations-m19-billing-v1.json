@@ -20,6 +20,103 @@
    }
   },
   "schemas": {
+   "DischargeAnswer": {
+    "type": "object",
+    "required": [
+     "encounterRef",
+     "state",
+     "cleared",
+     "decisionRef"
+    ],
+    "properties": {
+     "encounterRef": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "state": {
+      "type": "string"
+     },
+     "cleared": {
+      "type": "boolean"
+     },
+     "decisionRef": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   },
+   "DischargesWaiting": {
+    "type": "object",
+    "required": [
+     "mayRelease",
+     "items"
+    ],
+    "properties": {
+     "mayRelease": {
+      "type": "boolean"
+     },
+     "items": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "object",
+       "required": [
+        "encounterRef",
+        "patientRef",
+        "state"
+       ],
+       "properties": {
+        "encounterRef": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "patientRef": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "patientName": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "wardCode": {
+         "type": "string"
+        },
+        "wardName": {
+         "type": "string"
+        },
+        "bedCode": {
+         "type": "string"
+        },
+        "dischargeSignedAt": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "format": "date-time"
+        },
+        "state": {
+         "type": "string"
+        },
+        "owedMinor": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "description": "null when the open accounts are in several currencies"
+        },
+        "currency": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
    "LedgerJournalLine": {
     "type": "object",
     "required": [
@@ -1303,6 +1400,217 @@
     }
    }
   },
+  "/api/v1/operations/M19/billing/clearance/encounters/{encounterRef}": {
+   "get": {
+    "operationId": "BillingApi_get_clearance_encounters_encounterRef",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": false,
+    "x-java-service-method": "folios.dischargeAnswer",
+    "description": "May the bed of this inpatient be freed? Asked by the ward service (clinical-core, rule discharge.payment_before_bed_release) at the last step of a discharge; no amount and no name. It covers every open account of the patient that belongs to this admission or to none, the same accounts as worklists/patient-debt. state is one of PAID, INSURED, CREDIT, EXEMPT, NO_CHARGE (nothing owed), RELEASED (hospital management let the patient leave, the debt stays), UNPAID, PARTIAL, DISPUTED, CHARGES_TO_BE_PRICED (services of the stay have no price yet; cleared only when the setting discharge_waits_for_unpriced_services is 0) or UNVERIFIED_ELECTRONIC (cleared when the setting discharge_accepts_unverified_transfer is 1 and the recorded transfers cover the bill). The bed days due until now are counted first.",
+    "x-required-permission": "m19:clearance_read",
+    "parameters": [
+     {
+      "name": "encounterRef",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "patientRef",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The answer of the money, derived now.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DischargeAnswer"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/discharges/waiting": {
+   "get": {
+    "operationId": "BillingApi_get_discharges_waiting",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "dischargeClearance.waiting",
+    "description": "Admitted patients whose bed cannot be freed yet because billing is not settled, those with a signed discharge first (at most 200). Open to m19:read and to the holders of a job named in the M19 setting discharge_release_jobs; mayRelease says whether the caller is one. Reading names is recorded as a disclosure.",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Who waits, and whether the caller may release one.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DischargesWaiting"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "x-required-job-setting": "discharge_release_jobs"
+   }
+  },
+  "/api/v1/operations/M19/billing/discharges/{encounterRef}/release": {
+   "post": {
+    "operationId": "BillingApi_post_discharges_encounterRef_release",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "dischargeClearance.release",
+    "parameters": [
+     {
+      "name": "encounterRef",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "patientRef",
+         "reason"
+        ],
+        "properties": {
+         "patientRef": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "x-required-job-setting": "discharge_release_jobs",
+    "description": "Hospital management lets a patient who cannot pay leave, with a reason. Only the holder of a job named in the M19 setting discharge_release_jobs (hospital director and finance manager at installation), checked on the server. Append-only, once per admission; the debt stays owed. 403 discharge_release_not_allowed; 409 patient_not_in_a_bed or discharge_already_cleared; 400 invalid_reason (3 to 500 characters)."
+   }
+  },
   "/api/v1/operations/M19/billing/price-list": {
    "get": {
     "operationId": "listPriceListPage",
@@ -1392,7 +1700,12 @@
         "BED_DAY",
         "EMAR_DOSE",
         "WARD_ROUND",
-        "PROCEDURE"
+        "PROCEDURE",
+        "BIRTH",
+        "TRANSFUSION",
+        "AMBULANCE",
+        "MORTUARY",
+        "ANTENATAL"
        ]
       },
       "description": "Only charge codes that an ACTIVE service mapping of this kind uses."
@@ -3527,7 +3840,6 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": false,
     "x-java-service-method": "billing.releasePayerShare",
-    "x-required-permission": "m19:payer",
     "parameters": [
      {
       "name": "id",
@@ -3585,7 +3897,11 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "x-required-permission-any": [
+     "m19:payer",
+     "m19:payer_share"
+    ]
    }
   },
   "/api/v1/operations/M19/billing/ledger/allocations/{id}/settle": {
@@ -3665,7 +3981,11 @@
     }
    }
   },
-  "/api/v1/operations/M19/billing/ledger/claims/{claimRef}/write-off": {"post":{"operationId":"BillingApi_post_ledger_claims_claimRef_write_off","tags":["BillingApi"],"security":[{"hospitalWorkforceBearer":[]}],"x-java-controller":"BillingApi","x-scope-policy":"Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS","x-parity-level":"routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service","x-browser-reachable":false,"x-java-service-method":"billing.writeOffClaim","x-required-permission":"m19:payer","parameters":[{"name":"claimRef","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"One key per intent: a retry of the same command reuses it."}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"reason":{}},"additionalProperties":false}}}},"responses":{"200":{"description":"Authorized response (JSON)."},"400":{"description":"Malformed request or invalid input."},"401":{"description":"Missing or invalid bearer token."},"403":{"description":"No current workforce grant or missing permission."},"404":{"description":"Not found in the caller facility."},"409":{"description":"State, version or idempotency conflict."},"422":{"description":"Workflow rule or missing facility configuration."}}}},
+  "/api/v1/operations/M19/billing/payments/{id}/not-received": {"post":{"operationId":"BillingApi_post_payments_id_not_received","tags":["BillingApi"],"security":[{"hospitalWorkforceBearer":[]}],"x-java-controller":"BillingApi","x-scope-policy":"Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS","x-parity-level":"routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service","x-browser-reachable":true,"x-java-service-method":"cashier.notReceived","x-required-permission":"m19:payment_verify","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"One key per intent: a retry of the same command reuses it."}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"reason":{}},"additionalProperties":false}}}},"responses":{"200":{"description":"Authorized response (JSON)."},"400":{"description":"Malformed request or invalid input."},"401":{"description":"Missing or invalid bearer token."},"403":{"description":"No current workforce grant or missing permission."},"404":{"description":"Not found in the caller facility."},"409":{"description":"State, version or idempotency conflict."},"422":{"description":"Workflow rule or missing facility configuration."}},"description":"The checker found no trace of a payment without cash at the operator or the bank: its amount is owed again, with a reason. 403 maker_checker_violation: the person who took the payment. 409 payment_already_verified, payment_has_refund, verification_not_applicable (cash)."}},
+ "/api/v1/operations/M19/billing/deposits/{id}/not-received": {"post":{"operationId":"DepositApi_post_deposits_id_not_received","tags":["DepositApi"],"security":[{"hospitalWorkforceBearer":[]}],"x-java-controller":"DepositApi","x-scope-policy":"Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS","x-parity-level":"routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service","x-browser-reachable":true,"x-java-service-method":"deposits.notReceived","x-required-permission":"m19:payment_verify","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"One key per intent: a retry of the same command reuses it."}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"reason":{}},"additionalProperties":false}}}},"responses":{"200":{"description":"Authorized response (JSON)."},"400":{"description":"Malformed request or invalid input."},"401":{"description":"Missing or invalid bearer token."},"403":{"description":"No current workforce grant or missing permission."},"404":{"description":"Not found in the caller facility."},"409":{"description":"State, version or idempotency conflict."},"422":{"description":"Workflow rule or missing facility configuration."}},"description":"The checker found that a deposit without cash never arrived: it leaves the deposits held, with a reason. 409 deposit_already_verified, deposit_already_used, verification_not_applicable (cash)."}},
+ "/api/v1/operations/M19/billing/worklists/cancelled-services": {"get":{"operationId":"BillingApi_get_worklists_cancelled_services","tags":["BillingApi"],"security":[{"hospitalWorkforceBearer":[]}],"x-java-controller":"BillingApi","x-scope-policy":"Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS","x-parity-level":"routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service","x-browser-reachable":true,"x-java-service-method":"cancelledServices.toCorrect","x-required-permission":"m19:read","parameters":[{"name":"offset","in":"query","required":false,"schema":{"type":"integer","minimum":0,"default":0}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"default":50}}],"responses":{"200":{"description":"Authorized response (JSON)."},"400":{"description":"Malformed request or invalid input."},"401":{"description":"Missing or invalid bearer token."},"403":{"description":"No current workforce grant or missing permission."},"404":{"description":"Not found in the caller facility."},"409":{"description":"State, version or idempotency conflict."},"422":{"description":"Workflow rule or missing facility configuration."}},"description":"Services a department cancelled after their bill was issued: to refund when paid, to credit when not. An unpaid charge not on an issued invoice is taken off by itself and is not listed. Items carry sourceKind, sourceRef, description, patientRef, patientName, invoiceId, invoiceNumber, accountId, currency, amountMinor, paidMinor, cancelledAt, refundOpen, paymentId."}},
+ "/api/v1/operations/M19/billing/ledger/claims/{claimRef}/shares": {"post":{"operationId":"BillingApi_post_ledger_claims_claimRef_shares","tags":["BillingApi"],"security":[{"hospitalWorkforceBearer":[]}],"x-java-controller":"BillingApi","x-scope-policy":"Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS","x-parity-level":"routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service","x-browser-reachable":false,"x-java-service-method":"billing.shareClaim","x-required-permission":"m19:payer","parameters":[{"name":"claimRef","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"One key per intent: a retry of the same command reuses it."}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"amountMinor":{},"currency":{},"encounterRef":{},"payerRef":{}},"additionalProperties":false}}}},"responses":{"200":{"description":"Authorized response (JSON)."},"400":{"description":"Malformed request or invalid input."},"401":{"description":"Missing or invalid bearer token."},"403":{"description":"No current workforce grant or missing permission."},"404":{"description":"Not found in the caller facility."},"409":{"description":"State, version or idempotency conflict."},"422":{"description":"Workflow rule or missing facility configuration."}},"description":"The insurer's part of a claim, billed to the insurer on the issued invoices of the admission when the claim is sent. Brings the claim's live shares up to amountMinor, never lowers them, never more than an invoice still owes. Answers claimRef and allocatedMinor."}},
+ "/api/v1/operations/M19/billing/ledger/claims/{claimRef}/write-off": {"post":{"operationId":"BillingApi_post_ledger_claims_claimRef_write_off","tags":["BillingApi"],"security":[{"hospitalWorkforceBearer":[]}],"x-java-controller":"BillingApi","x-scope-policy":"Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS","x-parity-level":"routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service","x-browser-reachable":false,"x-java-service-method":"billing.writeOffClaim","x-required-permission":"m19:payer","parameters":[{"name":"claimRef","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"One key per intent: a retry of the same command reuses it."}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"reason":{}},"additionalProperties":false}}}},"responses":{"200":{"description":"Authorized response (JSON)."},"400":{"description":"Malformed request or invalid input."},"401":{"description":"Missing or invalid bearer token."},"403":{"description":"No current workforce grant or missing permission."},"404":{"description":"Not found in the caller facility."},"409":{"description":"State, version or idempotency conflict."},"422":{"description":"Workflow rule or missing facility configuration."}}}},
   "/api/v1/operations/M19/billing/ledger/claims/{claimRef}/settlements": {
    "post": {
     "operationId": "BillingApi_post_ledger_claims_claimRef_settlements",
@@ -3713,7 +4033,9 @@
         "properties": {
          "amountMinor": {},
          "currency": {},
-         "paymentRef": {}
+         "paymentRef": {},
+         "encounterRef": {},
+         "payerRef": {}
         },
         "additionalProperties": false
        }
@@ -3742,7 +4064,8 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "description": "The insurer paid amountMinor of the claim. Shares above it go back to the patient's bill (or are written off with a credit note: setting claim_refused_part_written_off); shares below it are completed on the issued invoices of encounterRef for payerRef. 409 settlement_amount_mismatch when they cannot be completed, 404 claim_allocation_not_found when nothing can carry it."
    }
   },
   "/api/v1/operations/M19/billing/ledger/encounters/{encounterRef}/charges": {
@@ -3795,10 +4118,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "x-required-permission-any": [
-     "m19:payer",
-     "m19:read"
-    ]
+    "x-required-permission": "m19:read"
    }
   },
   "/api/v1/operations/M19/billing/ledger/invoices/{id}": {
@@ -3904,10 +4224,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "x-required-permission-any": [
-     "m19:payer",
-     "m19:read"
-    ]
+    "x-required-permission": "m19:read"
    },
    "post": {
     "operationId": "BillingApi_post_ledger_invoices_id_allocations",
@@ -3987,7 +4304,7 @@
     },
     "x-required-permission-any": [
      "m19:payer",
-     "m19:read"
+     "m19:payer_share"
     ]
    }
   },
@@ -4305,7 +4622,18 @@
     "x-browser-reachable": true,
     "x-java-service-method": "cashier.payments",
     "x-required-permission": "m19:read",
-    "parameters": [],
+    "parameters": [
+     {
+      "name": "unchecked",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false
+      },
+      "description": "Only payments without cash that nobody has checked yet, oldest first."
+     }
+    ],
     "responses": {
      "200": {
       "description": "Authorized response (JSON)."
@@ -4697,7 +5025,12 @@
         "type": "object",
         "properties": {
          "amountMinor": {},
-         "reason": {}
+         "reason": {},
+         "correctBill": {
+          "type": "boolean",
+          "default": false,
+          "description": "The service was cancelled or charged too much: when the refund is paid out, a credit note takes the same amount off the bill, so the patient does not owe it again."
+         }
         },
         "additionalProperties": false
        }
@@ -6235,7 +6568,7 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "cashier.closeShift",
-    "x-required-permission": "m19:shift_approve",
+    "x-required-permission-any": ["m19:cashier", "m19:shift_approve"],
     "parameters": [
      {
       "name": "id",
@@ -6550,7 +6883,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "Open folios with what each owes (unbilled charges, patient share due on issued invoices), deposits held, net payable and the bed of an admitted patient. kind: ALL, UNCLEARED or INPATIENTS. The summary covers the whole list; money totals only when every folio is in one currency."
+    "description": "Open folios with what each owes (unbilled charges, patient share due on issued invoices), deposits held, net payable and the bed of an admitted patient. kind: ALL, UNCLEARED or INPATIENTS. The summary covers the whole list; money totals only when every folio is in one currency. The row of an admitted patient also carries dischargeState and dischargeCleared (the answer the ward gets from clearance/encounters), dischargeSignedAt (when the ward signed a discharge that is not finished) and stayEncounterRef."
    }
   },
   "/api/v1/operations/M19/billing/worklists/uninvoiced": {
@@ -7922,7 +8255,10 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "x-required-permission": "m19:payer"
+    "x-required-permission-any": [
+     "m19:payer",
+     "m19:payer_share"
+    ]
    }
   },
   "/api/v1/operations/M19/billing/deposits/{id}/applications": {
@@ -8634,6 +8970,128 @@
     "x-java-service-method": "billing.cancellationRequests",
     "x-required-permission": "m19:read",
     "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/correction-requests/{id}/decision": {
+   "post": {
+    "operationId": "CorrectionRequestApi_post_correction_requests_id_decision",
+    "tags": [
+     "CorrectionRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "CorrectionRequestApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "requests.decide",
+    "x-required-permission": "m19:refund_approve",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "decision": {},
+         "expectedVersion": {},
+         "note": {}
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/worklists/correction-requests": {
+   "get": {
+    "operationId": "CorrectionRequestApi_get_worklists_correction_requests",
+    "tags": [
+     "CorrectionRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "CorrectionRequestApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "requests.list",
+    "x-required-permission": "m19:read",
+    "parameters": [{"name": "status", "in": "query", "required": false, "schema": {"type": "string", "enum": ["REQUESTED", "APPROVED", "REJECTED"]}}],
     "responses": {
      "200": {
       "description": "Authorized response (JSON)."
@@ -10577,7 +11035,6 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "adjustments.allocatePercent",
-    "x-required-permission": "m19:payer",
     "parameters": [
      {
       "name": "id",
@@ -10637,7 +11094,11 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "x-required-permission-any": [
+     "m19:payer",
+     "m19:payer_share"
+    ]
    }
   },
   "/api/v1/operations/M19/billing/invoices/{id}/allocations/{allocationId}/settle": {
@@ -10742,7 +11203,6 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "adjustments.release",
-    "x-required-permission": "m19:payer",
     "parameters": [
      {
       "name": "id",
@@ -10809,7 +11269,11 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "x-required-permission-any": [
+     "m19:payer",
+     "m19:payer_share"
+    ]
    }
   },
   "/api/v1/operations/M19/billing/invoices/{id}/allocations/{allocationId}/write-off": {

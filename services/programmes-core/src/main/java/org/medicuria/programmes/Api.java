@@ -74,11 +74,12 @@ public class Api {
  // ---- X-F-P08
  @GetMapping("/identity-links/counts") public ResponseEntity<Map<String,Object>> linkCounts(@AuthenticationPrincipal Jwt j){return ok(g.linkCounts(actor(j)));}
  @GetMapping("/identity-links") public ResponseEntity<Map<String,Object>> links(@RequestParam(required=false)UUID patient,@AuthenticationPrincipal Jwt j){return ok(g.links(actor(j),patient));}
- @PostMapping("/identity-links") public ResponseEntity<Object> linkPropose(@RequestHeader(value=K,required=false)String k,@RequestBody Governance.LinkRequest b,@AuthenticationPrincipal Jwt j){return out(g.proposeLink(actor(j),key(k),req(b)));}
+ @PostMapping("/identity-links") public ResponseEntity<Object> linkPropose(@RequestHeader(value=K,required=false)String k,@RequestBody Governance.LinkRequest b,@AuthenticationPrincipal Jwt j){return out(g.proposeLink(actor(j),key(k),HealthIds.notTyped(req(b))));}
  @PostMapping("/identity-links/{id}/decision") public ResponseEntity<Object> linkDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Governance.LinkDecision b,@AuthenticationPrincipal Jwt j){return out(g.decideLink(actor(j),key(k),id,req(b)));}
 
  @GetMapping("/sur/conditions") public ResponseEntity<Map<String,Object>> surConditions(@AuthenticationPrincipal Jwt j){return ok(sur.conditions(actor(j)));}
  @PostMapping("/sur/conditions") public ResponseEntity<Object> surConditionCreate(@RequestHeader(value=K,required=false)String k,@RequestBody Surveillance.ConditionRequest b,@AuthenticationPrincipal Jwt j){return out(sur.proposeCondition(actor(j),key(k),req(b)));}
+ @PostMapping("/sur/conditions/shipped-list") public ResponseEntity<Object> surConditionCatalogue(@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){return out(sur.loadCatalogue(actor(j),key(k)));}
  @PostMapping("/sur/conditions/{id}/decision") public ResponseEntity<Object> surConditionDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Surveillance.Decision b,@AuthenticationPrincipal Jwt j){return out(sur.decideCondition(actor(j),key(k),id,req(b)));}
  @GetMapping("/sur/signals") public ResponseEntity<Map<String,Object>> surSignals(@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(sur.signals(actor(j),status,page,size));}
  @PostMapping("/sur/signals") public ResponseEntity<Object> surSignalRaise(@RequestHeader(value=K,required=false)String k,@RequestBody Surveillance.SignalRequest b,@AuthenticationPrincipal Jwt j){return out(sur.raiseSignal(actor(j),key(k),req(b)));}

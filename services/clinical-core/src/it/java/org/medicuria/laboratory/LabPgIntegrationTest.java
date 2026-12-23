@@ -262,16 +262,18 @@ final class LabPgIntegrationTest {
   UUID crit1 = enter(tech, r1, "SYN-A1", "1.5", "SYN-U");
   assertEquals("CRITICAL_LOW", scalar("SELECT interpretation FROM lab_results WHERE result_id=?", crit1));
   assertNull(scalar("SELECT interpretation FROM lab_results WHERE result_id=?", enter(tech, fx.receivedSpecimen(clinician, tech, "SYN-T1"), "SYN-A1", "5", "SYN-U")), "critical limit only: inside is still not 'normal'");
-  assertEquals(0L, count("SELECT count(*) FROM lab_critical_notifications WHERE tenant_id=?", fx.tenant), "nothing before verification");
-  verify(verifier, crit1);
   String n1 = scalar("SELECT notification_id::text FROM lab_critical_notifications WHERE result_id=?", crit1);
-  assertNotNull(n1, "verifying a critical result creates its notification in the same transaction");
+  assertNotNull(n1, "entering a critical value creates its notification in the same transaction");
+  assertEquals("NOT_VALIDATED", alert(n1).get("resultState"));
+  verify(verifier, crit1);
+  assertEquals(1L, count("SELECT count(*) FROM lab_critical_notifications WHERE tenant_id=?", fx.tenant), "the validation writes no second alert");
+  assertEquals("VALIDATED", alert(n1).get("resultState"));
   assertEquals("OPEN", scalar("SELECT status FROM lab_critical_notifications WHERE result_id=?", crit1));
   assertEquals(clinician.toString(), scalar("SELECT recipient_id::text FROM lab_critical_notifications WHERE result_id=?", crit1));
-  assertNull(scalar("SELECT due_at::text FROM lab_critical_notifications WHERE result_id=?", crit1), "no configured timer: none is invented");
+  assertEquals("1800|DOCTOR_ON_DUTY", scalar("SELECT timer_seconds||'|'||escalate_to_role_code FROM lab_critical_notifications WHERE result_id=? AND timer_config_id IS NULL", crit1), "no laboratory timer: the hospital setting and the doctors on duty");
   var sweeper = fx.ctx(tech);
-  critical(tech).sweep(sweeper, UUID.randomUUID(), Instant.now().plusSeconds(86400 * 30L));
-  assertEquals("OPEN", scalar("SELECT status FROM lab_critical_notifications WHERE result_id=?", crit1), "without a timer the clock never escalates");
+  critical(tech).sweep(sweeper, UUID.randomUUID(), Instant.now());
+  assertNull(scalar("SELECT escalated_at::text FROM lab_critical_notifications WHERE result_id=?", crit1), "not yet due");
   for (String notAStatus : new String[] {"CLOSED", "EXPIRED", "RESOLVED"}) assertTrue(attempt(sweeper, "UPDATE lab_critical_notifications SET status='" + notAStatus + "', version=version+1, acknowledged_at=now() WHERE notification_id=?", UUID.fromString(n1)).startsWith("23514"), "OPEN and ACKNOWLEDGED are the only statuses: direct SQL cannot close by time");
   assertEquals("OPEN", scalar("SELECT status FROM lab_critical_notifications WHERE result_id=?", crit1), "a refused close leaves the notification unacknowledged");
   assertEquals("not_recipient", refusal(() -> critical(tech).acknowledge(sweeper, UUID.randomUUID(), UUID.fromString(n1), true, null, Instant.now())), "only the addressed recipient before escalation");
@@ -291,7 +293,7 @@ final class LabPgIntegrationTest {
   assertEquals(1L, count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND event_type='lab.critical.created' AND payload->>'recipientId' IS NOT NULL AND payload::text !~* '(value|1[.]5)'", fx.tenant), "event for M37, no value inside");
   // timer configured: copied at creation; sweep escalates only after the due time; escalated notifications can be acknowledged by any holder
   fx.configure(maker, checker, "ESCALATION_TIMER", LabFixture.timer(60));
-  assertNull(scalar("SELECT due_at::text FROM lab_critical_notifications WHERE result_id=?", crit1), "an existing notification never acquires a timer later");
+  assertEquals("1800", scalar("SELECT timer_seconds::text FROM lab_critical_notifications WHERE result_id=?", crit1), "an existing notification keeps the time it was given");
   UUID crit2 = enter(tech, fx.receivedSpecimen(clinician, tech, "SYN-T1"), "SYN-A1", "9.5", "SYN-U");
   verify(verifier, crit2);
   String n2 = scalar("SELECT notification_id::text FROM lab_critical_notifications WHERE result_id=?", crit2);
@@ -334,6 +336,8 @@ final class LabPgIntegrationTest {
   fx.configure(maker, checker, "CRITICAL_LIMIT", LabFixture.interval("SYN-T1", "SYN-A1", "SYN-U", "2.0", "9.0"));
   var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
   UUID res = enter(tech, r, "SYN-A1", "1.0", "SYN-U");
+  // A value entered before V1246 has no alert yet: its validation must bring one.
+  try (Connection a = admin()) { LabFixture.exec(a, "SET session_replication_role = replica"); LabFixture.exec(a, "DELETE FROM lab_critical_notifications WHERE result_id=?", res); }
   try (Connection c = fx.direct(fx.ctx(verifier)); PreparedStatement s1 = c.prepareStatement("INSERT INTO lab_result_verifications(tenant_id,facility_id,verification_id,command_id,result_id,decision,verifier_id,verified_at) VALUES (?,?,?,?,?,'VERIFIED',?,now())");
        PreparedStatement s2 = c.prepareStatement("UPDATE lab_results SET status='VERIFIED', verified_by=?, verified_at=now() WHERE result_id=?")) {
    s1.setObject(1, fx.tenant); s1.setObject(2, fx.fac); s1.setObject(3, UUID.randomUUID()); s1.setObject(4, UUID.randomUUID()); s1.setObject(5, res); s1.setObject(6, verifier); s1.executeUpdate();
@@ -353,6 +357,91 @@ final class LabPgIntegrationTest {
   assertEquals(0L, count("SELECT count(*) FROM lab_result_verifications WHERE result_id=?", res));
   verify(verifier, res);
   assertEquals(1L, count("SELECT count(*) FROM lab_critical_notifications WHERE result_id=?", res));
+ }
+
+ private Map<String, Object> alert(String notification) {
+  return critical(tech).list(fx.ctx(tech), false).stream().filter(m -> notification.equals(m.get("notificationId"))).findFirst().orElseThrow();
+ }
+ private void resultSafety(Boolean ownResult, Integer minutes) {
+  var a = fx.ctx(checker);
+  var s = new LabSettingsService(fx.kernel(a));
+  s.change(a, UUID.randomUUID(), 60, true, null, null, LabSettingsService.Department.UNCHANGED, null, null, LabSettingsService.OnePerson.UNCHANGED, new LabSettingsService.ResultSafety(ownResult, minutes), "HOSPITAL_POLICY",
+   (Integer) s.view(a).get("version"), Instant.now());
+ }
+ /** lab.ownResultValidationAllowed (V1246): off by default; on, the row, the decision and the order say that one person did both. The qualification still counts. */
+ @Test void onePersonValidatesTheirOwnResultOnlyWhenTheHospitalAllowsIt() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  UUID res = enter(verifier, r, "SYN-A1", "5.0", "SYN-U");
+  assertEquals("separation_of_duties", refusal(() -> verify(verifier, res)), "off until switched on");
+  resultSafety(true, null);
+  assertEquals("separation_of_duties", refusal(() -> results(verifier).verify(fx.ctx(verifier), UUID.randomUUID(), res, "RETURNED", "synthetic reason", Instant.now())), "a person corrects their own value, they do not return it");
+  verify(verifier, res);
+  assertEquals("true|true", scalar("SELECT r.own_validation_allowed||'|'||v.own_result FROM lab_results r JOIN lab_result_verifications v USING(tenant_id,facility_id,result_id) WHERE r.result_id=?", res));
+  assertTrue(results(clinician).forOrder(fx.ctx(clinician), r.order()).toString().contains("validatedBySamePerson=true"));
+  UUID other = enter(unqualified, fx.receivedSpecimen(clinician, tech, "SYN-T1"), "SYN-A1", "5.0", "SYN-U");
+  assertEquals("verifier_not_qualified", refusal(() -> verify(unqualified, other)));
+  resultSafety(false, null);
+  assertEquals("VERIFIED", scalar("SELECT status FROM lab_results WHERE result_id=?", res), "a value validated while it was allowed stays valid");
+ }
+ @Test void aClinicianWithThePatientInCareAcknowledgesInTheirOwnName() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  fx.configure(maker, checker, "CRITICAL_LIMIT", LabFixture.interval("SYN-T1", "SYN-A1", "SYN-U", "2.0", "9.0"));
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  enter(tech, r, "SYN-A1", "1.0", "SYN-U");
+  UUID n = UUID.fromString(scalar("SELECT notification_id::text FROM lab_critical_notifications WHERE order_id=?", r.order())), covering = UUID.randomUUID();
+  var a = new TrustedAccessContext(fx.tenant, fx.fac, covering, Set.of("lab:read", "lab:critical_ack"), Set.of(r.patient()));
+  var svc = new LabCriticalService(fx.kernel(a));
+  assertEquals(true, svc.list(a, true).getFirst().get("canAcknowledge"));
+  svc.acknowledge(a, UUID.randomUUID(), n, true, null, Instant.now());
+  assertEquals(covering + "|CARE_TEAM", scalar("SELECT acknowledged_by||'|'||ack_channel FROM lab_critical_notifications WHERE notification_id=?", n));
+ }
+ /** "Withdraw, not valid" on a released value: the doctor is told at once; the first value stays in the record. */
+ @Test void aWithdrawnResultTellsTheDoctorAtOnce() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  UUID res = enter(tech, r, "SYN-A1", "5.0", "SYN-U");
+  verify(verifier, res);
+  results(tech).amend(fx.ctx(tech), UUID.randomUUID(), res, new LabResultService.Entry("SYN-T1", "SYN-A1", "NOT_PERFORMED", "WRONG_PATIENT", null, null, Instant.now().minusSeconds(1)), "WRONG_PATIENT", Instant.now());
+  assertEquals(1L, count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND event_type='lab.notice.result_withdrawn' AND payload->>'recipientId'=?", fx.tenant, clinician.toString()));
+  assertEquals("VERIFIED|5.0", scalar("SELECT status||'|'||value_numeric FROM lab_results WHERE result_id=?", res));
+ }
+ @Test void aReceivedSampleWithoutAValidatedValueCanStillBeRejected() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  fx.configure(maker, checker, "REJECTION_REASON", LabFixture.reason("SYN_CLOTTED"));
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  UUID waiting = enter(tech, r, "SYN-A1", "5.0", "SYN-U");
+  orders(tech).reject(fx.ctx(tech), UUID.randomUUID(), r.specimen(), "SYN_CLOTTED", null, Instant.now());
+  assertEquals("REJECTED", scalar("SELECT status FROM lab_specimens WHERE specimen_id=?", r.specimen()));
+  assertEquals("SUPERSEDED", scalar("SELECT status FROM lab_results WHERE result_id=?", waiting));
+  assertEquals("RECOLLECT_REQUIRED", scalar("SELECT status FROM lab_orders WHERE order_id=?", r.order()));
+  var done = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  verify(verifier, enter(tech, done, "SYN-A1", "5.0", "SYN-U"));
+  assertEquals("specimen_has_results", refusal(() -> orders(tech).reject(fx.ctx(tech), UUID.randomUUID(), done.specimen(), "SYN_CLOTTED", null, Instant.now())), "a validated value is corrected, its sample is not rejected");
+ }
+ /** A range for one age band is used only for a patient whose recorded age is in it; otherwise the general range. */
+ @Test void aRangeForAnAgeBandIsNotUsedForAPatientWithoutAnAge() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  fx.configure(maker, checker, "REFERENCE_INTERVAL", LabFixture.interval("SYN-T1", "SYN-A1", "SYN-U", "4", "6"));
+  fx.configure(maker, checker, "REFERENCE_INTERVAL", new LabConfigService.Proposal("SYN-T1", "SYN-A1", "SYN-U", null, null, null, null, null, "1", "2", null, null, "SYNTHETIC-SOURCE-0002", null, null, null, null, null, null, null, 0, 28));
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  try (Connection c = admin()) {
+   LabFixture.exec(c, "SET session_replication_role = replica");
+   LabFixture.exec(c, "DELETE FROM patient_registration_demographics WHERE patient_id=?", r.patient());
+  }
+  assertEquals("WITHIN_REFERENCE", scalar("SELECT interpretation FROM lab_results WHERE result_id=?", enter(tech, r, "SYN-A1", "5", "SYN-U")));
+  var baby = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  try (Connection c = admin()) {
+   LabFixture.exec(c, "SET session_replication_role = replica");
+   LabFixture.exec(c, "DELETE FROM patient_registration_demographics WHERE patient_id=?", baby.patient());
+   LabFixture.exec(c, "INSERT INTO patient_registration_demographics(tenant_id,patient_id,facility_id,date_of_birth,birth_information_status,recorded_at) VALUES (?,?,?,current_date-3,'KNOWN',now())", fx.tenant, baby.patient(), fx.fac);
+  }
+  assertEquals("OUTSIDE_REFERENCE", scalar("SELECT interpretation FROM lab_results WHERE result_id=?", enter(tech, baby, "SYN-A1", "5", "SYN-U")));
  }
 
  private UUID acceptedOrder(UUID patient) {
@@ -618,11 +707,11 @@ final class LabPgIntegrationTest {
   List<Object> out = race(7, i -> () -> {
    var a = fx.ctx(people.get(i));
    var svc = new LabOrderService(fx.kernel(a));
-   return i < 6 ? svc.receive(a, UUID.randomUUID(), specimen, sp[1], true, Instant.now()) : svc.reject(a, UUID.randomUUID(), specimen, "SYN_HEMOLYZED", null, Instant.now());
+   return i < 6 ? svc.receive(a, UUID.randomUUID(), specimen, sp[1], true, Instant.now()) : svc.reject(a, UUID.randomUUID(), specimen, "SYN_HEMOLYZED", null, 2, Instant.now()); // version 2 = the collected sample the rejecter saw
   });
   long winners = out.stream().filter(o -> o instanceof LabKernel.Result).count();
   assertEquals(1L, winners, out.toString());
-  assertTrue(out.stream().filter(o -> o instanceof String).allMatch(o -> o.equals("specimen_state")), out.toString());
+  assertTrue(out.stream().filter(o -> o instanceof String).allMatch(o -> o.equals("specimen_state") || o.equals("stale_version")), out.toString());
   String status = scalar("SELECT status FROM lab_specimens WHERE specimen_id=?", specimen);
   assertTrue(status.equals("RECEIVED") || status.equals("REJECTED"));
   assertEquals(1L, count("SELECT count(*) FROM lab_command_audit WHERE tenant_id=? AND operation IN ('lab.specimen.receive','lab.specimen.reject')", fx.tenant), "exactly one decision was audited");

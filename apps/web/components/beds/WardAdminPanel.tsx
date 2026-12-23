@@ -142,7 +142,7 @@ export function newWardBody(v:{code:string;name:string;wardNumber:string;floor:s
 
 const failure=(status:number):Phase=>status===401?"signin":status===403||status===404?"denied":status===409?"conflict":status===400||status===422?"invalid":"unavailable";
 
-export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;onChanged:()=>Promise<void>}){
+export function WardAdminPanel({lang,ward,onChanged,onManage}:{lang:Locale;ward:string;onChanged:()=>Promise<void>;/** Told whether this person may change the ward, so a page can offer its shortcut. */onManage?:(may:boolean)=>void}){
  const t=dict[lang];
  const [code,setCode]=useState("");
  const [staff,setStaff]=useState(""),[privilege,setPrivilege]=useState<typeof PRIVILEGES[number]>(PRIVILEGES[0]);
@@ -160,11 +160,11 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
    const r=await fetch("/api/clinical/adt/wards/"+ward+"/staff-grants",{method:"GET",credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
    if(r.ok){
     const data=await r.json() as {canManage?:boolean;grants?:StaffGrant[]};
-    setCanManage(Boolean(data.canManage));
+    setCanManage(Boolean(data.canManage));onManage?.(Boolean(data.canManage));
     // The service also lists the rights that were taken away; they are history, not access.
     setGrants(Array.isArray(data.grants)?data.grants.filter(g=>!g.revokedAt):[]);
    }else if(r.status===403){
-    setCanManage(false);
+    setCanManage(false);onManage?.(false);
     setGrants([]);
    }
   }catch{/* keep prior state */}

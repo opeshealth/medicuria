@@ -64,7 +64,7 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^outside-labs$"),
  new RegExp("^outside-labs/"+U+"/(approve|retire)$"),
  new RegExp("^sendouts$"),
- new RegExp("^sendouts/"+U+"/(dispatch|result|review|cancel)$"),
+ new RegExp("^sendouts/"+U+"/(dispatch|result|review|return|cancel)$"),
  new RegExp("^config/versions/"+U+"/retirement$"),
  new RegExp("^config/retirements/"+U+"/review$"),
  new RegExp("^analyser-messages/"+U+"/(match|reject)$"),

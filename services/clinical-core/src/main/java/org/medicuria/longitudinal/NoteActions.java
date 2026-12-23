@@ -66,7 +66,7 @@ public final class NoteActions {
  private static void apply(State s,Actor actor,Command cmd,String action,Map<String,String> in,boolean singleSignatureExempt){
   UUID id=requiredId(in,"noteId");
   switch(action){
-   case "note.create_draft" -> { require(s.stage==Stage.ACTIVE && !s.notes.containsKey(id));
+   case "note.create_draft" -> { require(takesNotes(s) && !s.notes.containsKey(id));
       var created=new Note(id,actor.id(),null);created.secondReviewRequired=!singleSignatureExempt;s.notes.put(id,created);}
    case "note.title_draft" -> {var n=draft(s,id);require(n.author.equals(actor.id()));n.title=required(in,"title",160);}
    case "note.write_draft" -> {var n=draft(s,id);require(n.author.equals(actor.id()));n.body=required(in,"body",8192);}

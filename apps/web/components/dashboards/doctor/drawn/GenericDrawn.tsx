@@ -8,9 +8,8 @@
  * A form whose command is not wired has its buttons disabled with the reason; a list with no read says it is not connected. No sample value
  * of the drawing is shown.
  */
-import {DateInput} from "../../../ui/DateInput";
 import {useState,type ReactNode} from "react";
-import {CalendarDays,Check,Save,type LucideIcon} from "lucide-react";
+import {CalendarDays,Check,ChevronDown,Save,type LucideIcon} from "lucide-react";
 import {facilityToday} from "../../../../lib/facility-profile";
 import {Btn,Ic,Unread,cx,fill,type Lang} from "./Kit";
 
@@ -35,9 +34,10 @@ export function GenericDrawn({item,icon,screens,sub,onSub,lang,children,wired,ac
   <header className={cx.head} aria-labelledby="gd-title">
    <span className={cx.headTile} aria-hidden="true"><Ic icon={icon}/></span>
    <div className={cx.headText}><h1 id="gd-title">{fr?item.fr:item.en}</h1><p className={cx.g}>{(fr?v.fr:v.en)===(fr?item.fr:item.en)?(fr?v.lineFr:v.lineEn):(fr?v.fr:v.en)+" · "+(fr?v.lineFr:v.lineEn)}</p></div>
-   <label className={cx.f}><span className={cx.why}>{fr?"Jour affiché":"Day shown"}</span>
-    <span aria-hidden="true"><Ic icon={CalendarDays}/></span>
-    <DateInput type="date" className={cx.in} value={day} max={facilityToday()} title={dayWords(lang,day)}
+   {/* The drawn button "Today, 4 Dec 2026": the browser's date box lies invisible over it, as on the doctor's home, so its calendar opens. */}
+   <label className={cx.day}><Ic icon={CalendarDays}/><span className={cx.why}>{fr?"Jour affiché":"Day shown"}</span>
+    <span aria-hidden="true" suppressHydrationWarning>{dayWords(lang,day)}</span><Ic icon={ChevronDown}/>
+    <input type="date" value={day} max={facilityToday()} title={dayWords(lang,day)} onClick={e=>{try{e.currentTarget.showPicker?.();}catch{/* the browser opens its own */}}}
      onChange={e=>{const v=e.target.value;setDay(/^\d{4}-\d{2}-\d{2}$/.test(v)?v:facilityToday());}}/></label>
   </header>
   {actions}

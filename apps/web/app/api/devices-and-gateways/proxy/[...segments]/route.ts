@@ -1,5 +1,6 @@
 import {moduleAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
 import {serviceBearer} from "../../../../../lib/service-token";
+import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../lib/operations-auth";
 import {allowed,safeSegments,query,commandIdOk} from "../../../../../lib/devices-and-gateways/proxy-policy.mjs";
@@ -30,8 +31,9 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  if(method==="POST"){
   if(request.headers.get("content-type")?.split(";")[0].trim()!=="application/json")
    return error("json_required",415);
-  body=await request.text();
-  if(body.length>16384)return error("payload_too_large",413);
+  const read=await readBoundedBody(request,16384);
+  if(!read.ok)return error(read.status===413?"payload_too_large":"invalid_json",read.status);
+  body=read.text;
   let parsed:unknown;
   try{parsed=JSON.parse(body);}catch{return error("invalid_json",400);}
   if(!commandIdOk(parsed))return error("idempotency_key_required",422);

@@ -52,7 +52,7 @@ export default function HelpAndSafeNavigation({mode,role}:{mode:"help"|"notFound
      <ol className={moreStyles.steps}>{(lang==="fr"?open.summaryFr:open.summary).split(/(?<=\.)\s+/).filter(Boolean).map((x,k)=><li key={k}>{x}</li>)}</ol>
      <div className="cx-row">{open.href&&<Link className="button-primary" href={open.href}><ArrowRight aria-hidden="true"/>{t.open}</Link>}
       <button type="button" className="button-secondary" onClick={()=>setTopic(null)}><ListTodo aria-hidden="true"/>{t.allGuides}</button></div>
-    </>:<ul className="cx-tiles">{nurseTopics.map(x=><li key={x.id}><button type="button" className="cx-tile" onClick={()=>setTopic(x.id)}><span aria-hidden="true"><CircleHelp/></span><div><b>{lang==="fr"?x.titleFr:x.title}</b></div></button></li>)}</ul>}
+    </>:<ul className={moreStyles.topics}>{nurseTopics.map(x=><li key={x.id}><button type="button" onClick={()=>setTopic(x.id)}><CircleHelp aria-hidden="true"/>{lang==="fr"?x.titleFr:x.title}</button></li>)}</ul>}
    </MoreCard>
    <MoreCard icon={LifeBuoy} title={t.stuck} id="help-stuck" narrow data-help-stuck="">
     <p>{t.stuckText}</p>

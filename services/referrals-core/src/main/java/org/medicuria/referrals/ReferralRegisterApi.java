@@ -32,6 +32,17 @@ public class ReferralRegisterApi{
   var x=store.step(a(jwt),key(key),id,r);return ResponseEntity.status(x.status()).header("Cache-Control","no-store").body(x.body());
  }
 
+ /** The hospitals patients are referred to (V568). */
+ @GetMapping("/hospitals") public ResponseEntity<List<Map<String,Object>>> hospitals(@AuthenticationPrincipal Jwt jwt){return ok(store.hospitals(a(jwt)));}
+ @PostMapping("/hospitals") public ResponseEntity<Object> addHospital(@AuthenticationPrincipal Jwt jwt,@RequestHeader(value="Idempotency-Key",required=false)String key,
+   @RequestBody ReferralRegisterStore.Hospital r){
+  var x=store.addHospital(a(jwt),key(key),r);return ResponseEntity.status(x.status()).header("Cache-Control","no-store").body(x.body());
+ }
+ @PostMapping("/hospitals/{id}") public ResponseEntity<Object> changeHospital(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,
+   @RequestBody ReferralRegisterStore.Hospital r){
+  var x=store.changeHospital(a(jwt),key(key),id,r);return ResponseEntity.status(x.status()).header("Cache-Control","no-store").body(x.body());
+ }
+
  @GetMapping("/settings") public ResponseEntity<Map<String,Object>> settings(@AuthenticationPrincipal Jwt jwt){return ok(store.settings(a(jwt)));}
  @PostMapping("/settings/proposals") public ResponseEntity<Object> propose(@AuthenticationPrincipal Jwt jwt,@RequestHeader(value="Idempotency-Key",required=false)String key,
    @RequestBody ReferralRegisterStore.SettingProposal r){

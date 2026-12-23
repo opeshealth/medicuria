@@ -206,7 +206,7 @@ export function present(code:BoundCode,records:Record<string,unknown>,locale:Loc
   for(const n of notes)texts.push({heading:t.signedText+": "+s(n.title)+" / "+word("note_"+s(n.status))+" / "+at(n.signedAt)+" / "+s(n.signer),
    body:[s(n.body),...Object.entries(obj(n.sections)).map(([k,v])=>k+": "+s(v))].filter(Boolean).join("\n\n")});
  }
- if(code==="P09"){const r=obj(records.referral);fields.patient_2=cell(r.patient_ref);fields.referral_1=cell(r.recipient_facility);fields.referral_2=cell(join(r.reason_code,r.urgency));}
+ if(code==="P09"){const r=obj(records.referral);fields.patient_2=cell(r.patient_ref);fields.referral_1=cell(r.recipientName||r.recipient_facility);fields.referral_2=cell(join(r.reason_code,r.urgency));}
  if(code==="P13"){
   const d=obj(records.details),c=obj(d.case),o=obj(d.outcome),h=obj(d.handover);
   const started=list(d.audit).find(a=>a.action==="PROCEDURE_STARTED");

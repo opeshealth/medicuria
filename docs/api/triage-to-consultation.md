@@ -50,6 +50,7 @@ The examples are written for a POSIX shell (Linux, macOS, Git Bash). The identif
 | [GET /triage/consultation-points](#op-listconsultationpoints) | List the facility's consultation points and their staff | Consultation queue |
 | [POST /triage/consultation-queue](#op-sendtoconsultationpoint) | Send a patient to a consultation point's queue | Consultation queue |
 | [GET /triage/consultation-queue](#op-listconsultationqueue) | List the live tickets of the doctor's consultation points | Consultation queue |
+| [POST /triage/consultation-queue/returns](#op-returntoconsultation) | A patient of a finished or paused consultation is back | Consultation queue |
 | [POST /triage/consultation-queue/{entryId}](#op-actonconsultationticket) | Call, record no answer, start, complete or remove a ticket | Consultation queue |
 | [GET /triage/consultation-queue/{entryId}/triage](#op-readtriageforticket) | Read what triage recorded for a queued patient | Consultation queue |
 | [GET /triage/consultation-patients/{entryId}](#op-readpatientforticket) | Read the registered patient behind a ticket | Consultation queue |
@@ -73,7 +74,8 @@ The examples are written for a POSIX shell (Linux, macOS, Git Bash). The identif
 | [GET /triage/consultation-points](#op-listconsultationpoints) | `triage:read` or `consultation:manage`. |  |
 | [POST /triage/consultation-queue](#op-sendtoconsultationpoint) | When source is TRIAGE: `triage:queue` or `triage:handover`. When source is REGISTRATION: `triage:queue`. When source is SCAN: `triage:queue` or `consultation:checkin`. | Staff need current access to this patient for triage:read. A check-in identity (consultation:checkin with source SCAN) is limited to the patients in its own verified scope. Otherwise the answer is 404. The patient's registration must be active. |
 | [GET /triage/consultation-queue](#op-listconsultationqueue) | `triage:read`. When pointId names a point the caller is not assigned to: `triage:queue` or `consultation:manage`. | A ticket is shown only when its patient is in the caller's care and the caller has current access to that patient for triage:read. |
-| [POST /triage/consultation-queue/{entryId}](#op-actonconsultationticket) | When action is START, COMPLETE, PAUSE or RESUME: `triage:receive`; assignment to the consultation point: always. When action is CALL, NO_ANSWER, REMOVE or SENT_IN: `triage:queue` or `triage:receive`; assignment to the consultation point: only when the caller does not hold triage:queue. A missing permission or a missing assignment to the ticket's consultation point is answered 403 permission_denied. Opening the visit on START uses the caller's encounter.read, encounter.provision and encounter.write when the caller holds them; they are not required. | The caller needs current access to the ticket's patient for triage:read; otherwise the answer is 404. |
+| [POST /triage/consultation-queue/returns](#op-returntoconsultation) | `triage:queue` or `triage:receive`. The nurse who runs the queue or a receiving clinician. | The caller needs current access to the patient for triage:read; otherwise the answer is 404. |
+| [POST /triage/consultation-queue/{entryId}](#op-actonconsultationticket) | When action is START, COMPLETE, PAUSE, RESUME or SEND_TO: `triage:receive`; assignment to the consultation point: always, except for the clinician who started the consultation. When action is TAKE_OVER: `triage:receive`; assignment to the consultation point: never. When action is CALL, NO_ANSWER, REMOVE, SENT_IN or RETURN: `triage:queue` or `triage:receive`; assignment to the consultation point: only when the caller does not hold triage:queue. A missing permission or a missing assignment to the ticket's consultation point is answered 403 permission_denied. Opening the visit on START uses the caller's encounter.read, encounter.provision and encounter.write when the caller holds them; they are not required. | The caller needs current access to the ticket's patient for triage:read; otherwise the answer is 404. |
 | [GET /triage/consultation-queue/{entryId}/triage](#op-readtriageforticket) | `triage:read`. When the caller is not assigned to the ticket's point: `triage:queue`. | The patient must be in the caller's care and the caller needs current access to that patient for triage:read; otherwise the answer is 404. |
 | [GET /triage/consultation-patients/{entryId}](#op-readpatientforticket) | `triage:read`. When the caller is not assigned to the ticket's point: `triage:queue`. | The patient must be in the caller's care and the caller needs current access to that patient for triage:read; otherwise the answer is 404. |
 | [GET /triage/reception-queue](#op-listreceptionqueue) | `consultation:arrival` or `consultation:manage`. A caller without either permission is answered 403 permission_denied. | None: no clinical data is read or returned. The registered patient is named only when the caller's care scope covers them. |
@@ -96,6 +98,7 @@ The examples are written for a POSIX shell (Linux, macOS, Git Bash). The identif
 | [GET /triage/consultation-points](#op-listconsultationpoints) | `safe` | Send the request again. |
 | [POST /triage/consultation-queue](#op-sendtoconsultationpoint) | `idempotent-by-natural-key` | Send the same request again: a patient has one live ticket in the facility, so a patient who was queued or moved is answered 200 with that ticket (created false, moved false), and a held patient is answered 202 again. |
 | [GET /triage/consultation-queue](#op-listconsultationqueue) | `safe` | Send the request again. |
+| [POST /triage/consultation-queue/returns](#op-returntoconsultation) | `idempotent-by-natural-key` | Send the request again: a patient who already waits is answered with the ticket they hold. |
 | [POST /triage/consultation-queue/{entryId}](#op-actonconsultationticket) | `replay-by-command-id` | If the request carried a commandId, send the identical request again and the first answer comes back with replay true; if it did not, read the queue again and send the action again only when the ticket does not already show its result. |
 | [GET /triage/consultation-queue/{entryId}/triage](#op-readtriageforticket) | `safe` | Send the request again; each read adds one audit entry and changes nothing else. |
 | [GET /triage/consultation-patients/{entryId}](#op-readpatientforticket) | `safe` | Send the request again; each read adds audit entries and changes nothing else. |
@@ -945,7 +948,7 @@ This operation takes no body.
 | `items[].paymentCleared` | yes | true or false or null | Whether payment is cleared under the hospital's rule, read at the time of the request. Null when it was not read (an emergency, a later stage, another view, billing not connected, or the limit of billing reads for one request was reached). |
 | `items[].priorityCode` | yes | text or null | The priority a clinician set; null until then. |
 | `items[].consultationPoint` | yes | text or null | The destination recorded at handover (a consultation point code or free text); null until then. |
-| `items[].arrivalChannel` | no | one of `WALK_IN`, `AMBULANCE`, `APPOINTMENT`, `REFERRAL`, `TRANSFER`, `null` | How the patient arrived (intake arrival channel); null when not recorded. |
+| `items[].arrivalChannel` | no | one of `WALK_IN`, `AMBULANCE`, `APPOINTMENT`, `REFERRAL`, `TRANSFER`, `PRIVATE_VEHICLE`, `POLICE`, `OTHER`, `null` | How the patient arrived (intake arrival channel); null when not recorded. |
 | `items[].signedAt` | no | text (date-time) or null | When the triage assessment was signed; null while it is not signed. |
 | `items[].visitReason` | no | text or null, at most 200 characters | What the patient came for: the first line of the reason recorded at arrival, else of the nurse's note, at most 200 characters; null when neither is recorded. |
 | `items[].standing` | no | object or null | Present in the views AWAITING_ASSIGNMENT and AWAITING_PRIORITY only: where the patient stands for the doctor's queue at the time of the request, as readTriageHandoff answers it. Null when it could not be read or the limit of 300 for one request was reached; null never means that the patient was not sent. A list that carries it is never answered from a kept copy. |
@@ -1420,6 +1423,9 @@ This operation takes no body.
 | `entries[].pausedAt` | yes | text (date-time) or null | When the consultation was paused (V513); null while not paused. |
 | `entries[].sentInAt` | yes | text (date-time) or null | When reception marked the called patient as gone in (V750, action SENT_IN); null or absent while not marked. |
 | `entries[].recordNumber` | yes | text, pattern `^[0-9A-F]{8}$` | The short record number, as printed on the patient's card. |
+| `entries[].returnOf` | yes | [Uuid](#type-uuid) or null | The finished consultation this patient comes back from or was sent on from; null for a first ticket. |
+| `entries[].returnTo` | yes | [Uuid](#type-uuid) or null | The clinician who saw the patient and expects them back; null otherwise. |
+| `entries[].returnedAt` | yes | text (date-time) or null | When a paused patient was marked as back; null otherwise. |
 | `assignedPoints` | yes | whole number, at least 0 | How many points the caller is assigned to. Zero explains an empty list. |
 | `hidden` | yes | whole number, at least 0 | Tickets not shown because their patient is outside the caller's care. |
 | `truncated` | yes | true or false | True when more tickets matched than are returned: more than 100, or more than 20 with scope=mine-in-consultation. |
@@ -1499,7 +1505,10 @@ curl -sS -X GET "$MEDICURIA_API/triage/consultation-queue" \
       "pausedReason": null,
       "pausedAt": null,
       "sentInAt": null,
-      "recordNumber": "0000000A"
+      "recordNumber": "0000000A",
+      "returnOf": null,
+      "returnTo": null,
+      "returnedAt": null
     }
   ],
   "assignedPoints": 1,
@@ -1548,12 +1557,115 @@ curl -sS -X GET "$MEDICURIA_API/triage/consultation-queue" \
       "pausedReason": null,
       "pausedAt": null,
       "sentInAt": null,
-      "recordNumber": "0000000A"
+      "recordNumber": "0000000A",
+      "returnOf": null,
+      "returnTo": null,
+      "returnedAt": null
     }
   ],
   "assignedPoints": 1,
   "hidden": 0,
   "truncated": false
+}
+```
+
+<a id="op-returntoconsultation"></a>
+
+### POST `/triage/consultation-queue/returns`
+
+**A patient of a finished or paused consultation is back.** Operation name: `returnToConsultation`.
+
+Queues the patient again at the point of their latest finished consultation, for the clinician who saw them, with the same triage case and visit; a paused patient is marked as back. Needs triage:queue or triage:receive and care scope for the patient. No new arrival, triage or fee. Asked again while the patient waits, it answers the ticket they already hold.
+
+#### Who may call it
+
+Permission: `triage:queue` or `triage:receive`. The nurse who runs the queue or a receiving clinician.
+
+Access to the patient: The caller needs current access to the patient for triage:read; otherwise the answer is 404.
+
+#### Request
+
+Body (JSON, required):
+
+| Member | Required | Type and limits | Meaning |
+|---|---|---|---|
+| `commandId` | yes | [Uuid](#type-uuid) | A UUID in lowercase. |
+| `patientId` | yes | [Uuid](#type-uuid) | A UUID in lowercase. |
+
+No other member is accepted.
+
+#### What it changes
+
+| What | Action | From | To | Condition |
+|---|---|---|---|---|
+| consultation ticket | `return` | COMPLETED | a new ticket, WAITING | The latest finished consultation of the patient, ended within the hospital's follow-up period (orderLookback). |
+| consultation ticket | `return` | IN_CONSULTATION | IN_CONSULTATION | Only a paused consultation: returnedAt is stamped. |
+
+#### Answers
+
+**HTTP 200.** The ticket the patient now waits on.
+
+| Member | Required | Type and limits | Meaning |
+|---|---|---|---|
+| `entryId` | yes | [Uuid](#type-uuid) | A UUID in lowercase. |
+| `state` | yes | [QueueEntryState](#type-queueentrystate) | Where a consultation ticket stands. WAITING, CALLED and IN_CONSULTATION are live; COMPLETED and REMOVED are ended. |
+| `pointId` | yes | [Uuid](#type-uuid) | A UUID in lowercase. |
+| `pointNameEn` | yes | text |  |
+| `pointNameFr` | yes | text |  |
+
+No other member is sent.
+
+Headers always sent: `X-Request-ID`.
+
+#### Refusals
+
+The body of a refusal is always `{"status": <HTTP status>, "code": "<code>"}`.
+
+| HTTP status | Code | Meaning |
+|---|---|---|
+| 400 | `invalid_request` | The request is malformed or carries a header the service does not accept from callers. Nothing was recorded. |
+| 401 | `authentication_required` | No valid bearer token. Sign in again. |
+| 403 | `permission_denied`, `forbidden` | The caller's role does not allow this. permission_denied: a required permission, or assignment to the consultation point, is missing. forbidden: the database refused the caller's access. |
+| 404 | `not_found` | Not found, or not disclosed: the path is malformed, the record does not exist in this facility, or the caller has no current access to the patient. On triage and visit commands this is also the answer when the caller's role may not do the step, and when a command identifier is reused with different content. |
+| 409 | `in_consultation`, `state_conflict`, `point_inactive`, `stale_revision`, `conflict`, `serialization_conflict`, `command_id_reused` | in_consultation: the patient is being seen now. state_conflict: the consultation ended longer ago than the follow-up period, so the patient is registered as a new arrival. point_inactive: the point is closed. stale_revision, conflict, serialization_conflict and command_id_reused: a competing write; send it again with a new commandId. |
+| 413 | `invalid_request` | The body is larger than this operation accepts. |
+| 415 | `unsupported_media_type` | The Content-Type is not exactly application/json. On the consultation queue the code is unsupported_media_type. |
+| 422 | `constraint_violation`, `invalid_request` | The database refused the values (constraint_violation), or the queue store refused the request as invalid (invalid_request). Not expected for a request that passed the checks of this contract. Nothing was recorded. |
+| 503 | `service_unavailable`, `unavailable`, `lock_timeout` | The service could not complete the request. service_unavailable: a general failure. unavailable: the database failed. lock_timeout: another request held the record too long. Follow the operation's retry rule. |
+
+Any method other than POST. On this path the answer is HTTP 405 with code `method_not_allowed`.
+
+#### After a lost reply
+
+Retry rule: `idempotent-by-natural-key`. Send the request again: a patient who already waits is answered with the ticket they hold.
+
+#### Examples
+
+<a id="ex-returntoconsultation-request-back"></a>
+
+**Request `back`.** The patient is back with results.
+
+<!-- example: request returnToConsultation back -->
+```sh
+curl -sS -X POST "$MEDICURIA_API/triage/consultation-queue/returns" \
+  -H "Authorization: Bearer $MEDICURIA_TOKEN" \
+  -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"commandId":"00000000-0000-4000-8000-00000000f011","patientId":"00000000-0000-4000-8000-0000000000a1"}'
+```
+
+<a id="ex-returntoconsultation-response-200-waitingagain"></a>
+
+**Expected answer `waitingAgain`, HTTP 200.** Waiting for the same doctor.
+
+<!-- example: response returnToConsultation 200 waitingAgain -->
+```json
+{
+  "entryId": "00000000-0000-4000-8000-0000000000e2",
+  "state": "WAITING",
+  "pointId": "00000000-0000-4000-8000-0000000000c1",
+  "pointNameEn": "Consultation room 1",
+  "pointNameFr": "Salle de consultation 1"
 }
 ```
 
@@ -1577,7 +1689,7 @@ Safe repeat. The request may carry a `commandId`. The same identifier with the i
 
 #### Who may call it
 
-Permission: When action is START, COMPLETE, PAUSE or RESUME: `triage:receive`; assignment to the consultation point: always. When action is CALL, NO_ANSWER, REMOVE or SENT_IN: `triage:queue` or `triage:receive`; assignment to the consultation point: only when the caller does not hold triage:queue. A missing permission or a missing assignment to the ticket's consultation point is answered 403 permission_denied. Opening the visit on START uses the caller's encounter.read, encounter.provision and encounter.write when the caller holds them; they are not required.
+Permission: When action is START, COMPLETE, PAUSE, RESUME or SEND_TO: `triage:receive`; assignment to the consultation point: always, except for the clinician who started the consultation. When action is TAKE_OVER: `triage:receive`; assignment to the consultation point: never. When action is CALL, NO_ANSWER, REMOVE, SENT_IN or RETURN: `triage:queue` or `triage:receive`; assignment to the consultation point: only when the caller does not hold triage:queue. A missing permission or a missing assignment to the ticket's consultation point is answered 403 permission_denied. Opening the visit on START uses the caller's encounter.read, encounter.provision and encounter.write when the caller holds them; they are not required.
 
 Access to the patient: The caller needs current access to the ticket's patient for triage:read; otherwise the answer is 404.
 
@@ -1591,10 +1703,11 @@ Body (JSON, required):
 
 | Member | Required | Type and limits | Meaning |
 |---|---|---|---|
-| `action` | yes | [QueueAction](#type-queueaction) | CALL: call the patient (again). NO_ANSWER: the patient did not come; back to waiting. START: the consultation begins. COMPLETE: the consultation is finished. REMOVE: take the ticket out of the queue, with a reason. PAUSE and RESUME (V513) belong to the receiving clinician like START and COMPLETE: PAUSE sets a consultation in progress aside with a required reason (the ticket stays IN_CONSULTATION), RESUME clears the pause. SENT_IN (V750) is reception's mark that a CALLED patient has gone into the room: it needs `triage:queue` (or a receiving clinician at the point), is allowed once per call, keeps the ticket CALLED and stamps sentInAt; a new CALL or NO_ANSWER clears the mark. Only START opens the consultation. |
+| `action` | yes | [QueueAction](#type-queueaction) | CALL: call the patient (again). NO_ANSWER: the patient did not come; back to waiting. START: the consultation begins. COMPLETE: the consultation is finished. REMOVE: take the ticket out of the queue, with a reason. PAUSE and RESUME (V513) belong to the receiving clinician like START and COMPLETE: PAUSE sets a consultation in progress aside with a required reason (the ticket stays IN_CONSULTATION), RESUME clears the pause. SENT_IN (V750) is reception's mark that a CALLED patient has gone into the room: it needs `triage:queue` (or a receiving clinician at the point), is allowed once per call, keeps the ticket CALLED and stamps sentInAt; a new CALL or NO_ANSWER clears the mark. Only START opens the consultation. COMPLETE, PAUSE, RESUME, REMOVE and SEND_TO on a consultation in progress belong to the clinician who started it, whatever their point is now; a colleague is answered started_by_colleague (409). TAKE_OVER (V1238) gives a colleague's consultation to the caller, any receiving clinician, with a required reason. SEND_TO finishes the consultation and queues the patient at pointId for the same triage case and visit, without a new arrival or fee. RETURN puts the patient of a finished consultation back in the queue of the same point (see /triage/consultation-queue/returns), or marks a paused patient as back. |
 | `expectedRevision` | yes | whole number, 1 to 2147483647 | The ticket revision the screen last read. |
 | `reason` | no | text or null, 1 to 200 characters, pattern `^[^\u0000-\u001F\u007F-\u009F<>]*$` | Required for REMOVE. Recorded with the action. 1 to 200 characters once leading and trailing spaces are removed; no control characters and no angle brackets. |
 | `commandId` | no | [Uuid](#type-uuid) or null | Chosen by the screen, once per intended action, and sent again unchanged when the same action is retried. Makes the request safe to repeat. |
+| `pointId` | no | text (uuid), pattern `^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$` | Required for SEND_TO and refused with any other action: the consultation point the patient is sent on to. |
 
 Rules:
 
@@ -1614,6 +1727,9 @@ No other member is accepted.
 | consultation ticket | `PAUSE` | IN_CONSULTATION | IN_CONSULTATION | A reason is required; pausedReason and pausedAt are set and the ticket stays in consultation. |
 | consultation ticket | `RESUME` | IN_CONSULTATION | IN_CONSULTATION | Clears pausedReason and pausedAt. |
 | consultation ticket | `SENT_IN` | CALLED | CALLED | Reception marks that the called patient has gone in; sentInAt is stamped once per call and a new CALL or NO_ANSWER clears it. |
+| consultation ticket | `TAKE_OVER` | IN_CONSULTATION | IN_CONSULTATION | Only a consultation a colleague started. A reason is required; startedBy becomes the caller and a pause is cleared. Both names are in the audit. |
+| consultation ticket | `SEND_TO` | IN_CONSULTATION | COMPLETED | pointId is required and names another active point, where a new WAITING ticket with the same triage case and visit is created. |
+| consultation ticket | `RETURN` | COMPLETED, IN_CONSULTATION | unchanged | From COMPLETED a new WAITING ticket is created at the same point; from a paused consultation returnedAt is stamped. |
 | visit (encounter) | `START` | the visit already on the ticket, if still open, the patient's visit that is planned or in progress and was used within the reuse period, no such visit | ACTIVE and linked to the ticket | Done before the ticket changes, with the caller's own permissions; skipped when the caller may not open visits. A new visit gets an identifier derived from the ticket, so a repeated START continues the same visit. If the ticket change is then refused, the opened visit stays. |
 
 #### Answers
@@ -1642,7 +1758,7 @@ The body of a refusal is always `{"status": <HTTP status>, "code": "<code>"}`.
 | 401 | `authentication_required` | No valid bearer token. Sign in again. |
 | 403 | `permission_denied`, `forbidden` | The caller's role does not allow this. permission_denied: a required permission, or assignment to the consultation point, is missing. forbidden: the database refused the caller's access. |
 | 404 | `not_found` | Not found, or not disclosed: the path is malformed, the record does not exist in this facility, or the caller has no current access to the patient. On triage and visit commands this is also the answer when the caller's role may not do the step, and when a command identifier is reused with different content. |
-| 409 | `stale_revision`, `state_conflict`, `conflict`, `serialization_conflict`, `command_id_reused` | stale_revision: the ticket has changed since expectedRevision (also the answer to a repeat sent without a commandId). state_conflict: the ticket's state does not allow this action. command_id_reused: this commandId was already used for a different request or by another person. conflict and serialization_conflict: the database refused a competing write. Nothing was recorded. |
+| 409 | `stale_revision`, `state_conflict`, `conflict`, `serialization_conflict`, `command_id_reused`, `started_by_colleague`, `point_inactive` | stale_revision: the ticket has changed since expectedRevision (also the answer to a repeat sent without a commandId). state_conflict: the ticket's state does not allow this action. command_id_reused: this commandId was already used for a different request or by another person. started_by_colleague: the consultation in progress is a colleague's; take it over first. point_inactive: the point the patient would wait at is closed. conflict and serialization_conflict: the database refused a competing write. Nothing was recorded. |
 | 413 | `invalid_request` | The body is larger than this operation accepts. |
 | 415 | `unsupported_media_type` | The Content-Type is not exactly application/json. On the consultation queue the code is unsupported_media_type. |
 | 422 | `constraint_violation`, `invalid_request` | The database refused the values (constraint_violation), or the queue store refused the request as invalid (invalid_request). Not expected for a request that passed the checks of this contract. Nothing was recorded. |
@@ -2017,6 +2133,7 @@ This operation takes no body.
 | `entries` | yes | list of objects |  |
 | `entries[].entryId` | yes | [Uuid](#type-uuid) | A UUID in lowercase. |
 | `entries[].arrivalId` | yes | [Uuid](#type-uuid) | A UUID in lowercase. |
+| `entries[].serviceDay` | yes | text (date) | The day the number was given; an unfinished arrival of the evening before stays listed after midnight. |
 | `entries[].queueNumber` | yes | whole number, at least 1 | The day's number the patient holds. |
 | `entries[].pointId` | yes | [Uuid](#type-uuid) | A UUID in lowercase. |
 | `entries[].pointCode` | yes | text |  |
@@ -2082,6 +2199,7 @@ curl -sS -X GET "$MEDICURIA_API/triage/reception-queue" \
     {
       "entryId": "00000000-0000-4000-8000-0000000000e1",
       "arrivalId": "00000000-0000-4000-8000-0000000000a1",
+      "serviceDay": "2026-12-20",
       "queueNumber": 12,
       "pointId": "00000000-0000-4000-8000-0000000000b1",
       "pointCode": "GOPD",
@@ -2296,7 +2414,7 @@ The body of a refusal is always `{"status": <HTTP status>, "code": "<code>"}`.
 | 400 | `invalid_request` | The request is malformed or carries a header the service does not accept from callers. Nothing was recorded. |
 | 401 | `authentication_required` | No valid bearer token. Sign in again. |
 | 404 | `not_found` | Not found, or not disclosed: the path is malformed, the record does not exist in this facility, or the caller has no current access to the patient. On triage and visit commands this is also the answer when the caller's role may not do the step, and when a command identifier is reused with different content. |
-| 409 | `patient_merged`, `state_conflict` | patient_merged: this patient record was merged into another and takes no new visits. state_conflict: a visit with this identifier already exists (or, today, the visit could not be stored). |
+| 409 | `patient_merged`, `patient_deceased`, `state_conflict` | patient_merged: this patient record was merged into another and takes no new visits. patient_deceased: a death is recorded for this patient; no new visit is opened. state_conflict: a visit with this identifier already exists (or, today, the visit could not be stored). |
 | 503 | `unavailable` | The service or the patient registry is unavailable. Nothing was created. Note the code: this operation answers `unavailable`, not `service_unavailable`. |
 
 Any method other than POST. On this path the answer is HTTP 405 with code `method_not_allowed`.
@@ -2856,6 +2974,8 @@ Changes to: **consultation ticket**
 | [sendToConsultationPoint](#op-sendtoconsultationpoint) |  | WAITING, CALLED, IN_CONSULTATION | unchanged | The patient already has a live ticket at this point (answer 200). A waiting or called ticket is refreshed and its revision rises by one; a ticket in consultation is not changed. |
 | [sendToConsultationPoint](#op-sendtoconsultationpoint) |  | WAITING at another point, CALLED at another point | the ticket at the other point becomes REMOVED; a new ticket is WAITING at the requested point | The patient is eligible now and the request comes from staff, source TRIAGE or REGISTRATION (answer 200 with created false and moved true). The new ticket has a new identifier. It keeps the time the patient first queued when both tickets belong to the same triage case, and starts waiting now otherwise. |
 | [sendToConsultationPoint](#op-sendtoconsultationpoint) |  | WAITING at another point, CALLED at another point | unchanged | The request is the patient's own check-in, source SCAN (answer 200 with created false and moved false). The ticket stays where staff sent the patient and pointId names that point. |
+| [returnToConsultation](#op-returntoconsultation) | `return` | COMPLETED | a new ticket, WAITING | The latest finished consultation of the patient, ended within the hospital's follow-up period (orderLookback). |
+| [returnToConsultation](#op-returntoconsultation) | `return` | IN_CONSULTATION | IN_CONSULTATION | Only a paused consultation: returnedAt is stamped. |
 | [actOnConsultationTicket](#op-actonconsultationticket) | `CALL` | WAITING, CALLED | CALLED | Records the call and tells the patient. Payment is not checked again. |
 | [actOnConsultationTicket](#op-actonconsultationticket) | `NO_ANSWER` | CALLED | WAITING | The ticket keeps its place and its last call time. |
 | [actOnConsultationTicket](#op-actonconsultationticket) | `START` | WAITING, CALLED | IN_CONSULTATION | The caller is recorded as the one who started (startedBy) and the opened visit, if any, is linked to the ticket. |
@@ -2864,6 +2984,9 @@ Changes to: **consultation ticket**
 | [actOnConsultationTicket](#op-actonconsultationticket) | `PAUSE` | IN_CONSULTATION | IN_CONSULTATION | A reason is required; pausedReason and pausedAt are set and the ticket stays in consultation. |
 | [actOnConsultationTicket](#op-actonconsultationticket) | `RESUME` | IN_CONSULTATION | IN_CONSULTATION | Clears pausedReason and pausedAt. |
 | [actOnConsultationTicket](#op-actonconsultationticket) | `SENT_IN` | CALLED | CALLED | Reception marks that the called patient has gone in; sentInAt is stamped once per call and a new CALL or NO_ANSWER clears it. |
+| [actOnConsultationTicket](#op-actonconsultationticket) | `TAKE_OVER` | IN_CONSULTATION | IN_CONSULTATION | Only a consultation a colleague started. A reason is required; startedBy becomes the caller and a pause is cleared. Both names are in the audit. |
+| [actOnConsultationTicket](#op-actonconsultationticket) | `SEND_TO` | IN_CONSULTATION | COMPLETED | pointId is required and names another active point, where a new WAITING ticket with the same triage case and visit is created. |
+| [actOnConsultationTicket](#op-actonconsultationticket) | `RETURN` | COMPLETED, IN_CONSULTATION | unchanged | From COMPLETED a new WAITING ticket is created at the same point; from a paused consultation returnedAt is stamped. |
 | [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) | `CALL` | WAITING | CALLED | Records the call and shows the number and door on the waiting room screen. |
 | [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) | `CALL_AGAIN` | CALLED | CALLED | Records another call of the same ticket. |
 | [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) | `NO_ANSWER` | CALLED | WAITING | The ticket keeps its place and its last call time. |
@@ -2938,7 +3061,7 @@ A type named in a table above is described here once.
 
 <a id="type-paymentstate"></a>
 
-**PaymentState**: text, pattern `^[A-Z_]{2,40}$`. The payment state as recorded or as read from billing. Values in use: PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, PAY_LATER (an emergency deferral recorded at reception, cleared), UNAVAILABLE (billing could not be asked), POLICY_NOT_CONFIGURED (the hospital has not set which states allow a call) and EMERGENCY_BYPASS (an emergency, never held for payment). Which states count as cleared is a hospital setting.
+**PaymentState**: text, pattern `^[A-Z_]{2,40}$`. The payment state as recorded or as read from billing. Values in use: PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, PAY_LATER (an emergency deferral recorded at reception, cleared), TO_BE_PAID (billing did not answer and the hospital lets the patient go on, cleared, the fee is still owed), UNAVAILABLE (billing could not be asked), POLICY_NOT_CONFIGURED (the hospital has not set which states allow a call) and EMERGENCY_BYPASS (an emergency, never held for payment). Which states count as cleared is a hospital setting.
 
 <a id="type-pointstaffrole"></a>
 
@@ -2946,7 +3069,7 @@ A type named in a table above is described here once.
 
 <a id="type-queueaction"></a>
 
-**QueueAction**: one of `CALL`, `NO_ANSWER`, `START`, `COMPLETE`, `REMOVE`, `PAUSE`, `RESUME`, `SENT_IN`. CALL: call the patient (again). NO_ANSWER: the patient did not come; back to waiting. START: the consultation begins. COMPLETE: the consultation is finished. REMOVE: take the ticket out of the queue, with a reason. PAUSE and RESUME (V513) belong to the receiving clinician like START and COMPLETE: PAUSE sets a consultation in progress aside with a required reason (the ticket stays IN_CONSULTATION), RESUME clears the pause. SENT_IN (V750) is reception's mark that a CALLED patient has gone into the room: it needs `triage:queue` (or a receiving clinician at the point), is allowed once per call, keeps the ticket CALLED and stamps sentInAt; a new CALL or NO_ANSWER clears the mark. Only START opens the consultation.
+**QueueAction**: one of `CALL`, `NO_ANSWER`, `START`, `COMPLETE`, `REMOVE`, `PAUSE`, `RESUME`, `SENT_IN`, `TAKE_OVER`, `RETURN`, `SEND_TO`. CALL: call the patient (again). NO_ANSWER: the patient did not come; back to waiting. START: the consultation begins. COMPLETE: the consultation is finished. REMOVE: take the ticket out of the queue, with a reason. PAUSE and RESUME (V513) belong to the receiving clinician like START and COMPLETE: PAUSE sets a consultation in progress aside with a required reason (the ticket stays IN_CONSULTATION), RESUME clears the pause. SENT_IN (V750) is reception's mark that a CALLED patient has gone into the room: it needs `triage:queue` (or a receiving clinician at the point), is allowed once per call, keeps the ticket CALLED and stamps sentInAt; a new CALL or NO_ANSWER clears the mark. Only START opens the consultation. COMPLETE, PAUSE, RESUME, REMOVE and SEND_TO on a consultation in progress belong to the clinician who started it, whatever their point is now; a colleague is answered started_by_colleague (409). TAKE_OVER (V1238) gives a colleague's consultation to the caller, any receiving clinician, with a required reason. SEND_TO finishes the consultation and queues the patient at pointId for the same triage case and visit, without a new arrival or fee. RETURN puts the patient of a finished consultation back in the queue of the same point (see /triage/consultation-queue/returns), or marks a paused patient as back.
 
 <a id="type-queueentrystate"></a>
 
@@ -2977,36 +3100,38 @@ Every code a refusal can carry, with the HTTP status and the operations that can
 | Code | HTTP status | Answered by |
 |---|---|---|
 | `already_consulted` | 409 | [sendToConsultationPoint](#op-sendtoconsultationpoint) |
-| `authentication_required` | 401 | [recordTriageArrival](#op-recordtriagearrival), [sendTriageCommand](#op-sendtriagecommand), [readTriageHandoff](#op-readtriagehandoff), [readTriageAssessment](#op-readtriageassessment), [listTriageQueue](#op-listtriagequeue), [listConsultationPoints](#op-listconsultationpoints), [sendToConsultationPoint](#op-sendtoconsultationpoint), [listConsultationQueue](#op-listconsultationqueue), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [readPatientForTicket](#op-readpatientforticket), [listReceptionQueue](#op-listreceptionqueue), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket), [provisionEncounter](#op-provisionencounter), [sendEncounterNoteCommand](#op-sendencounternotecommand), [readEncounterSummary](#op-readencountersummary), [listEncounterNotes](#op-listencounternotes), [readEncounterNote](#op-readencounternote) |
-| `command_id_reused` | 409 | [actOnConsultationTicket](#op-actonconsultationticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
-| `conflict` | 409 | [sendToConsultationPoint](#op-sendtoconsultationpoint), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
-| `constraint_violation` | 422 | [sendToConsultationPoint](#op-sendtoconsultationpoint), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
+| `authentication_required` | 401 | [recordTriageArrival](#op-recordtriagearrival), [sendTriageCommand](#op-sendtriagecommand), [readTriageHandoff](#op-readtriagehandoff), [readTriageAssessment](#op-readtriageassessment), [listTriageQueue](#op-listtriagequeue), [listConsultationPoints](#op-listconsultationpoints), [sendToConsultationPoint](#op-sendtoconsultationpoint), [listConsultationQueue](#op-listconsultationqueue), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [readPatientForTicket](#op-readpatientforticket), [listReceptionQueue](#op-listreceptionqueue), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket), [provisionEncounter](#op-provisionencounter), [sendEncounterNoteCommand](#op-sendencounternotecommand), [readEncounterSummary](#op-readencountersummary), [listEncounterNotes](#op-listencounternotes), [readEncounterNote](#op-readencounternote) |
+| `command_id_reused` | 409 | [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
+| `conflict` | 409 | [sendToConsultationPoint](#op-sendtoconsultationpoint), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
+| `constraint_violation` | 422 | [sendToConsultationPoint](#op-sendtoconsultationpoint), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
 | `consultation_fee_not_configured` | 409 | [sendTriageCommand](#op-sendtriagecommand) |
 | `first_look_required` | 409 | [sendTriageCommand](#op-sendtriagecommand) |
-| `forbidden` | 403 | [listConsultationPoints](#op-listconsultationpoints), [sendToConsultationPoint](#op-sendtoconsultationpoint), [listConsultationQueue](#op-listconsultationqueue), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [listReceptionQueue](#op-listreceptionqueue), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
-| `in_consultation` | 409 | [sendToConsultationPoint](#op-sendtoconsultationpoint) |
-| `invalid_request` | 400 | [recordTriageArrival](#op-recordtriagearrival), [sendTriageCommand](#op-sendtriagecommand), [readTriageHandoff](#op-readtriagehandoff), [readTriageAssessment](#op-readtriageassessment), [listTriageQueue](#op-listtriagequeue), [listConsultationPoints](#op-listconsultationpoints), [sendToConsultationPoint](#op-sendtoconsultationpoint), [listConsultationQueue](#op-listconsultationqueue), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [readPatientForTicket](#op-readpatientforticket), [listReceptionQueue](#op-listreceptionqueue), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket), [provisionEncounter](#op-provisionencounter), [sendEncounterNoteCommand](#op-sendencounternotecommand), [readEncounterSummary](#op-readencountersummary), [listEncounterNotes](#op-listencounternotes), [readEncounterNote](#op-readencounternote) |
+| `forbidden` | 403 | [listConsultationPoints](#op-listconsultationpoints), [sendToConsultationPoint](#op-sendtoconsultationpoint), [listConsultationQueue](#op-listconsultationqueue), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [listReceptionQueue](#op-listreceptionqueue), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
+| `in_consultation` | 409 | [sendToConsultationPoint](#op-sendtoconsultationpoint), [returnToConsultation](#op-returntoconsultation) |
+| `invalid_request` | 400 | [recordTriageArrival](#op-recordtriagearrival), [sendTriageCommand](#op-sendtriagecommand), [readTriageHandoff](#op-readtriagehandoff), [readTriageAssessment](#op-readtriageassessment), [listTriageQueue](#op-listtriagequeue), [listConsultationPoints](#op-listconsultationpoints), [sendToConsultationPoint](#op-sendtoconsultationpoint), [listConsultationQueue](#op-listconsultationqueue), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [readPatientForTicket](#op-readpatientforticket), [listReceptionQueue](#op-listreceptionqueue), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket), [provisionEncounter](#op-provisionencounter), [sendEncounterNoteCommand](#op-sendencounternotecommand), [readEncounterSummary](#op-readencountersummary), [listEncounterNotes](#op-listencounternotes), [readEncounterNote](#op-readencounternote) |
 | `invalid_request` | 405 | [recordTriageArrival](#op-recordtriagearrival), [sendTriageCommand](#op-sendtriagecommand), [readTriageHandoff](#op-readtriagehandoff), [readTriageAssessment](#op-readtriageassessment), [sendEncounterNoteCommand](#op-sendencounternotecommand), [readEncounterSummary](#op-readencountersummary), [listEncounterNotes](#op-listencounternotes), [readEncounterNote](#op-readencounternote) |
 | `invalid_request` | 406 | [recordTriageArrival](#op-recordtriagearrival), [sendTriageCommand](#op-sendtriagecommand), [readTriageHandoff](#op-readtriagehandoff), [readTriageAssessment](#op-readtriageassessment), [sendEncounterNoteCommand](#op-sendencounternotecommand), [readEncounterSummary](#op-readencountersummary), [listEncounterNotes](#op-listencounternotes), [readEncounterNote](#op-readencounternote) |
-| `invalid_request` | 413 | [recordTriageArrival](#op-recordtriagearrival), [sendTriageCommand](#op-sendtriagecommand), [sendToConsultationPoint](#op-sendtoconsultationpoint), [actOnConsultationTicket](#op-actonconsultationticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket), [sendEncounterNoteCommand](#op-sendencounternotecommand) |
+| `invalid_request` | 413 | [recordTriageArrival](#op-recordtriagearrival), [sendTriageCommand](#op-sendtriagecommand), [sendToConsultationPoint](#op-sendtoconsultationpoint), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket), [sendEncounterNoteCommand](#op-sendencounternotecommand) |
 | `invalid_request` | 415 | [recordTriageArrival](#op-recordtriagearrival), [sendTriageCommand](#op-sendtriagecommand), [sendEncounterNoteCommand](#op-sendencounternotecommand) |
-| `invalid_request` | 422 | [recordTriageArrival](#op-recordtriagearrival), [sendTriageCommand](#op-sendtriagecommand), [sendToConsultationPoint](#op-sendtoconsultationpoint), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket), [sendEncounterNoteCommand](#op-sendencounternotecommand), [listEncounterNotes](#op-listencounternotes) |
-| `lock_timeout` | 503 | [listConsultationPoints](#op-listconsultationpoints), [sendToConsultationPoint](#op-sendtoconsultationpoint), [listConsultationQueue](#op-listconsultationqueue), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [listReceptionQueue](#op-listreceptionqueue), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
-| `method_not_allowed` | 405 | [listTriageQueue](#op-listtriagequeue), [listConsultationPoints](#op-listconsultationpoints), [sendToConsultationPoint](#op-sendtoconsultationpoint), [listConsultationQueue](#op-listconsultationqueue), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [readPatientForTicket](#op-readpatientforticket), [listReceptionQueue](#op-listreceptionqueue), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket), [provisionEncounter](#op-provisionencounter) |
-| `not_found` | 404 | [recordTriageArrival](#op-recordtriagearrival), [sendTriageCommand](#op-sendtriagecommand), [readTriageHandoff](#op-readtriagehandoff), [readTriageAssessment](#op-readtriageassessment), [listTriageQueue](#op-listtriagequeue), [sendToConsultationPoint](#op-sendtoconsultationpoint), [listConsultationQueue](#op-listconsultationqueue), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [readPatientForTicket](#op-readpatientforticket), [listReceptionQueue](#op-listreceptionqueue), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket), [provisionEncounter](#op-provisionencounter), [sendEncounterNoteCommand](#op-sendencounternotecommand), [readEncounterSummary](#op-readencountersummary), [listEncounterNotes](#op-listencounternotes), [readEncounterNote](#op-readencounternote) |
+| `invalid_request` | 422 | [recordTriageArrival](#op-recordtriagearrival), [sendTriageCommand](#op-sendtriagecommand), [sendToConsultationPoint](#op-sendtoconsultationpoint), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket), [sendEncounterNoteCommand](#op-sendencounternotecommand), [listEncounterNotes](#op-listencounternotes) |
+| `lock_timeout` | 503 | [listConsultationPoints](#op-listconsultationpoints), [sendToConsultationPoint](#op-sendtoconsultationpoint), [listConsultationQueue](#op-listconsultationqueue), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [listReceptionQueue](#op-listreceptionqueue), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
+| `method_not_allowed` | 405 | [listTriageQueue](#op-listtriagequeue), [listConsultationPoints](#op-listconsultationpoints), [sendToConsultationPoint](#op-sendtoconsultationpoint), [listConsultationQueue](#op-listconsultationqueue), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [readPatientForTicket](#op-readpatientforticket), [listReceptionQueue](#op-listreceptionqueue), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket), [provisionEncounter](#op-provisionencounter) |
+| `not_found` | 404 | [recordTriageArrival](#op-recordtriagearrival), [sendTriageCommand](#op-sendtriagecommand), [readTriageHandoff](#op-readtriagehandoff), [readTriageAssessment](#op-readtriageassessment), [listTriageQueue](#op-listtriagequeue), [sendToConsultationPoint](#op-sendtoconsultationpoint), [listConsultationQueue](#op-listconsultationqueue), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [readPatientForTicket](#op-readpatientforticket), [listReceptionQueue](#op-listreceptionqueue), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket), [provisionEncounter](#op-provisionencounter), [sendEncounterNoteCommand](#op-sendencounternotecommand), [readEncounterSummary](#op-readencountersummary), [listEncounterNotes](#op-listencounternotes), [readEncounterNote](#op-readencounternote) |
+| `patient_deceased` | 409 | [provisionEncounter](#op-provisionencounter) |
 | `patient_merged` | 409 | [provisionEncounter](#op-provisionencounter) |
 | `payment_clearance_unavailable` | 409 | [sendTriageCommand](#op-sendtriagecommand) |
 | `payment_not_cleared` | 409 | [sendTriageCommand](#op-sendtriagecommand) |
 | `payment_policy_not_configured` | 409 | [sendTriageCommand](#op-sendtriagecommand) |
-| `permission_denied` | 403 | [listConsultationPoints](#op-listconsultationpoints), [sendToConsultationPoint](#op-sendtoconsultationpoint), [listConsultationQueue](#op-listconsultationqueue), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [readPatientForTicket](#op-readpatientforticket), [listReceptionQueue](#op-listreceptionqueue), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
-| `point_inactive` | 409 | [sendToConsultationPoint](#op-sendtoconsultationpoint) |
-| `serialization_conflict` | 409 | [sendToConsultationPoint](#op-sendtoconsultationpoint), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
-| `service_unavailable` | 503 | [recordTriageArrival](#op-recordtriagearrival), [sendTriageCommand](#op-sendtriagecommand), [readTriageHandoff](#op-readtriagehandoff), [readTriageAssessment](#op-readtriageassessment), [listTriageQueue](#op-listtriagequeue), [listConsultationPoints](#op-listconsultationpoints), [sendToConsultationPoint](#op-sendtoconsultationpoint), [listConsultationQueue](#op-listconsultationqueue), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [readPatientForTicket](#op-readpatientforticket), [listReceptionQueue](#op-listreceptionqueue), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket), [sendEncounterNoteCommand](#op-sendencounternotecommand), [readEncounterSummary](#op-readencountersummary), [listEncounterNotes](#op-listencounternotes), [readEncounterNote](#op-readencounternote) |
-| `stale_revision` | 409 | [actOnConsultationTicket](#op-actonconsultationticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
+| `permission_denied` | 403 | [listConsultationPoints](#op-listconsultationpoints), [sendToConsultationPoint](#op-sendtoconsultationpoint), [listConsultationQueue](#op-listconsultationqueue), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [readPatientForTicket](#op-readpatientforticket), [listReceptionQueue](#op-listreceptionqueue), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
+| `point_inactive` | 409 | [sendToConsultationPoint](#op-sendtoconsultationpoint), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket) |
+| `serialization_conflict` | 409 | [sendToConsultationPoint](#op-sendtoconsultationpoint), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
+| `service_unavailable` | 503 | [recordTriageArrival](#op-recordtriagearrival), [sendTriageCommand](#op-sendtriagecommand), [readTriageHandoff](#op-readtriagehandoff), [readTriageAssessment](#op-readtriageassessment), [listTriageQueue](#op-listtriagequeue), [listConsultationPoints](#op-listconsultationpoints), [sendToConsultationPoint](#op-sendtoconsultationpoint), [listConsultationQueue](#op-listconsultationqueue), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [readPatientForTicket](#op-readpatientforticket), [listReceptionQueue](#op-listreceptionqueue), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket), [sendEncounterNoteCommand](#op-sendencounternotecommand), [readEncounterSummary](#op-readencountersummary), [listEncounterNotes](#op-listencounternotes), [readEncounterNote](#op-readencounternote) |
+| `stale_revision` | 409 | [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
 | `stale_revision` | 412 | [sendTriageCommand](#op-sendtriagecommand) |
-| `state_conflict` | 409 | [recordTriageArrival](#op-recordtriagearrival), [sendTriageCommand](#op-sendtriagecommand), [actOnConsultationTicket](#op-actonconsultationticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket), [provisionEncounter](#op-provisionencounter), [sendEncounterNoteCommand](#op-sendencounternotecommand), [readEncounterSummary](#op-readencountersummary), [listEncounterNotes](#op-listencounternotes), [readEncounterNote](#op-readencounternote) |
-| `unavailable` | 503 | [listConsultationPoints](#op-listconsultationpoints), [sendToConsultationPoint](#op-sendtoconsultationpoint), [listConsultationQueue](#op-listconsultationqueue), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [listReceptionQueue](#op-listreceptionqueue), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket), [provisionEncounter](#op-provisionencounter) |
-| `unsupported_media_type` | 415 | [sendToConsultationPoint](#op-sendtoconsultationpoint), [actOnConsultationTicket](#op-actonconsultationticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
+| `started_by_colleague` | 409 | [actOnConsultationTicket](#op-actonconsultationticket) |
+| `state_conflict` | 409 | [recordTriageArrival](#op-recordtriagearrival), [sendTriageCommand](#op-sendtriagecommand), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket), [provisionEncounter](#op-provisionencounter), [sendEncounterNoteCommand](#op-sendencounternotecommand), [readEncounterSummary](#op-readencountersummary), [listEncounterNotes](#op-listencounternotes), [readEncounterNote](#op-readencounternote) |
+| `unavailable` | 503 | [listConsultationPoints](#op-listconsultationpoints), [sendToConsultationPoint](#op-sendtoconsultationpoint), [listConsultationQueue](#op-listconsultationqueue), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [readTriageForTicket](#op-readtriageforticket), [listReceptionQueue](#op-listreceptionqueue), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket), [provisionEncounter](#op-provisionencounter) |
+| `unsupported_media_type` | 415 | [sendToConsultationPoint](#op-sendtoconsultationpoint), [returnToConsultation](#op-returntoconsultation), [actOnConsultationTicket](#op-actonconsultationticket), [actOnReceptionQueueTicket](#op-actonreceptionqueueticket) |
 
 ## Marks
 

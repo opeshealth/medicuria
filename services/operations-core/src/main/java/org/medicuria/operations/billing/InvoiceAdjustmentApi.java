@@ -9,7 +9,8 @@ import org.medicuria.operations.billing.BillingLedgerPort.AllocationView;
 import org.medicuria.operations.domain.OperationWorkflow;
 
 /**
- * Invoice adjustment routes used by the M19 invoice screen. Same admission and Idempotency-Key rules as {@link BillingApi};
+ * Invoice adjustment routes used by the M19 invoice screen. A typed payer share and a credit note answer with a request (status REQUESTED) while the
+ * hospital wants a second person for them ({@link CorrectionRequestService}). Same admission and Idempotency-Key rules as {@link BillingApi};
  * the path below does not collide with any mapping in BillingApi, PrintApi or RelayApi.
  */
 @RestController
@@ -17,18 +18,19 @@ import org.medicuria.operations.domain.OperationWorkflow;
 public final class InvoiceAdjustmentApi {
  private final BillingAdmission admission;
  private final InvoiceAdjustmentService adjustments;
- public InvoiceAdjustmentApi(BillingAdmission admission,InvoiceAdjustmentService adjustments){this.admission=admission;this.adjustments=adjustments;}
+ private final CorrectionRequestService corrections;
+ public InvoiceAdjustmentApi(BillingAdmission admission,InvoiceAdjustmentService adjustments,CorrectionRequestService corrections){this.admission=admission;this.adjustments=adjustments;this.corrections=corrections;}
  private Cmd cmd(Jwt jwt,String key){
   OperationWorkflow.Actor a=admission.requireAuthoritativeGrant(jwt);
   try{return new Cmd(a,key==null?null:UUID.fromString(key));}catch(IllegalArgumentException e){throw BillingException.bad("idempotency_key_required");}
  }
  private static UUID id(String s){try{return UUID.fromString(s);}catch(IllegalArgumentException e){throw BillingException.bad("invalid_id");}}
 
- @PostMapping("/invoices/{id}/allocations") public AllocationView allocate(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
-  return adjustments.allocate(cmd(jwt,k),id(id),body);
+ @PostMapping("/invoices/{id}/allocations") public Object allocate(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  Cmd c=cmd(jwt,k);return corrections.ask("PAYER_SHARE",c,id(id),body,()->adjustments.allocate(c,id(id),body));
  }
- @PostMapping("/invoices/{id}/allocations/percent") public AllocationView allocatePercent(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
-  return adjustments.allocatePercent(cmd(jwt,k),id(id),body);
+ @PostMapping("/invoices/{id}/allocations/percent") public Object allocatePercent(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  Cmd c=cmd(jwt,k);return corrections.ask("PAYER_SHARE",c,id(id),body,()->adjustments.allocatePercent(c,id(id),body));
  }
  @PostMapping("/invoices/{id}/allocations/{allocationId}/settle") public AllocationView settle(@PathVariable String id,@PathVariable String allocationId,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   return adjustments.settle(cmd(jwt,k),id(id),id(allocationId),body);
@@ -42,7 +44,7 @@ public final class InvoiceAdjustmentApi {
  @PostMapping("/invoices/{id}/allocations/{allocationId}/clear-settlement") public Map<String,Object> clearSettlement(@PathVariable String id,@PathVariable String allocationId,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   return adjustments.clearSettlement(cmd(jwt,k),id(id),id(allocationId),body);
  }
- @PostMapping("/invoices/{id}/credit-note") public Map<String,Object> creditNote(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
-  return adjustments.creditNote(cmd(jwt,k),id(id),body);
+ @PostMapping("/invoices/{id}/credit-note") public Object creditNote(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  Cmd c=cmd(jwt,k);return corrections.ask("CREDIT_NOTE",c,id(id),body,()->adjustments.creditNote(c,id(id),body));
  }
 }

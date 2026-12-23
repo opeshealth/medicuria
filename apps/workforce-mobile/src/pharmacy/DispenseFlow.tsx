@@ -70,7 +70,6 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
   const [recipient, setRecipient] = useState('');
   const [check, setCheck] = useState('');
   const [ack, setAck] = useState(false);
-  const [witness, setWitness] = useState('');
   // Asked only after the service said that an allergy is on record.
   const [askWhy, setAskWhy] = useState(false);
   const [why, setWhy] = useState('');
@@ -106,7 +105,8 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
   }, [row, lang]);
 
   const current = list.find((d) => LIVE.includes(d.status)) ?? list[0] ?? null;
-  const handed = list.filter((d) => d.status === 'HANDED_OVER' || d.status === 'RECONCILED').reduce((s, d) => s + n(d.quantity), 0);
+  // Given to the wrong person: it does not count as supplied to this patient.
+  const handed = list.filter((d) => (d.status === 'HANDED_OVER' || d.status === 'RECONCILED') && !d.givenInErrorAt).reduce((s, d) => s + n(d.quantity), 0);
   const held = list.filter((d) => LIVE.includes(d.status)).reduce((s, d) => s + n(d.quantity), 0);
   const remaining = row ? Math.max(0, n(row.quantity) - handed - held) : 0;
 
@@ -198,15 +198,12 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
             </View>
             <Check on={ack} label={t.instructions} onPress={() => setAck((a) => !a)} />
             {current.witnessRequired ? (
-              <>
-                <AppText variant="caption" color={palette.danger}>{t.witnessNeeded}</AppText>
-                <TextInput value={witness} onChangeText={setWitness} placeholder={t.witness} accessibilityLabel={t.witness} autoCapitalize="none"
-                  style={[styles.input, { borderColor: palette.silverMist, color: palette.nightNavy }]} />
-              </>
+              // The witness confirms with staff ID and PIN, which this app cannot send yet: the pharmacy computer does it.
+              <AppText variant="caption" color={palette.danger}>{t.witnessNeeded}</AppText>
             ) : null}
             <Button label={t.handover} loading={busy}
-              disabled={busy || !recipient.trim() || !check || !ack || (current.witnessRequired && !witness.trim())}
-              onPress={() => void run(() => rx.handover(id, { recipientRef: recipient, recipientCheckCode: check, quantity: String(n(current.quantity)), instructionsAcknowledged: ack, witnessId: witness }), t.done)} />
+              disabled={busy || !recipient.trim() || !check || !ack || current.witnessRequired}
+              onPress={() => void run(() => rx.handover(id, { recipientRef: recipient, recipientCheckCode: check, quantity: String(n(current.quantity)), instructionsAcknowledged: ack }), t.done)} />
           </View>
         ) : <AppText variant="secondary">{t.noGrant}</AppText>
       ) : null}

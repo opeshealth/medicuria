@@ -82,7 +82,7 @@ function withRaw(parse:(b:unknown)=>unknown[]|null,key:string,id:(r:Raw)=>unknow
 }
 const parseLabCritical=withRaw(LAB_CRITICAL.parse,"notifications",r=>r.notificationId,(r,o)=>({names:text(r.testName)??text(r.testCode),versionKnown:true,
  item:{source:"LAB_CRITICAL",ownId:o.id.toLowerCase(),sourceId:low(r.orderId)??"",versionRef:o.id.toLowerCase(),mayAcknowledge:r.canAcknowledge!==false,
-  value:r.value==null?null:[text(r.analyteName)??plainCode(r.analyteCode),String(r.value),text(r.unit)].filter(Boolean).join(" ")}}));
+  value:r.value==null?null:[text(r.analyteName)??plainCode(r.analyteCode),String(r.value),text(r.unit)].filter(Boolean).join(" "),state:text(r.resultState)}}));
 const parseLabResults=withRaw(LAB_RESULTS.parse,"orders",r=>r.orderId,(r,o)=>({names:words(r.testNames,r.testCodes),versionKnown:"latestReportId" in r,
  item:{source:"LAB",ownId:o.id.toLowerCase(),sourceId:o.id.toLowerCase(),versionRef:low(r.latestReportId),value:null,mayAcknowledge:true}}));
 const parseImaging=withRaw(IMAGING.parse,"items",r=>r.versionId??r.requestId,(r,o)=>({names:null,versionKnown:true,

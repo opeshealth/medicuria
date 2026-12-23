@@ -367,14 +367,14 @@ export function editDetailsSpec(env:Env,own:boolean,ctx?:DetailsCtx):FormSpec{
    emergencyName:(v.emergency??"").trim()||null,emergencyRelationship:pr?.emergencyRelationship??null,emergencyPhone:pr?.emergencyPhone??null,
    languages:pr?.languages??[],consultationPoints:pr?.consultationPoints??[]}}):undefined,
   notConnected:t("Not connected: your profile could not be read.","Non connecté : votre profil n’a pas pu être lu.")};
- const idInit={given:ctx?.names?.given??"",family:ctx?.names?.family??"",sex:str(idn?.sex),born:str(idn?.birthDate).slice(0,10),nationality:str(idn?.nationality),idcard:str(idn?.idCard),marital:str(idn?.maritalStatus)};
+ const idInit={given:ctx?.names?.given??"",family:ctx?.names?.family??"",sex:str(idn?.sex),born:str(idn?.birthDate).slice(0,10),nationality:str(idn?.nationality),idcard:str(idn?.idCard),idtype:str(idn?.idDocumentType),marital:str(idn?.maritalStatus)};
  const ctInit={phone:str(pr?.personalPhone??pr?.workPhone),email:str(pr?.personalEmail??pr?.workEmail),address:str(pr?.addressLine),emergency:str(pr?.emergencyName)};
  /** A second, fixed idempotency key derived from the form's key, so a retry replays both writes and makes no duplicate. */
  const second=(key:string)=>key.slice(0,-1)+((parseInt(key.slice(-1),16)^1).toString(16));
  return {title:t("Edit details","Modifier"),ok:t("Save","Enregistrer"),onDone:ctx?.onDone,
   fields:[...contactFields,f("given",t("Given name","Prénom"),"text",true),f("family",t("Family name","Nom"),"text",true),
    f("sex",t("Sex","Sexe"),"select",false,[["MALE",t("Male","Masculin")],["FEMALE",t("Female","Féminin")]]),f("born",t("Born","Né(e) le"),"date"),
-   f("nationality",t("Nationality","Nationalité")),f("idcard",t("Identity card","Carte d’identité")),
+   f("nationality",t("Nationality","Nationalité")),f("idtype",t("Identity document","Pièce d’identité"),"select",false,[["NATIONAL_ID_CARD",t("National identity card","Carte nationale")],["PASSPORT",t("Passport","Passeport")]]),f("idcard",t("Document number","Numéro de la pièce")),
    f("marital",t("Marital status","Situation familiale"),"select",false,[["SINGLE",t("Single","Célibataire")],["MARRIED",t("Married","Marié(e)")],["DIVORCED",t("Divorced","Divorcé(e)")],["WIDOWED",t("Widowed","Veuf, veuve")],["SEPARATED",t("Separated","Séparé(e)")]]),{...f("grade",t("Category","Catégorie")),readOnly:true}],
   note:t("Category is shown but not changed here: a grade and step change is proposed in Pay (grade assignment) and approved by another person.","La catégorie est affichée mais pas modifiée ici : un changement de grade et d’échelon est proposé dans la Paie (affectation de grade) et approuvé par une autre personne."),
   initial:{...ctInit,...idInit,grade:str(ctx?.grade)},
@@ -390,7 +390,7 @@ export function editDetailsSpec(env:Env,own:boolean,ctx?:DetailsCtx):FormSpec{
     if(!r.ok||!identityChanged)return r;
    }
    return call("POST",`staff/${ctx.staffId}/details`,{key,body:{expectedVersion:ctx.staffVersion,givenName:v.given||null,familyName:v.family||null,
-    sex:v.sex||null,birthDate:v.born||null,nationality:v.nationality||null,idCard:(v.idcard??"").trim()===idInit.idcard?null:v.idcard||null,maritalStatus:v.marital||null}});
+    sex:v.sex||null,birthDate:v.born||null,nationality:v.nationality||null,idCard:(v.idcard??"").trim()===idInit.idcard?null:v.idcard||null,maritalStatus:v.marital||null,idDocumentType:v.idtype||null}});
   }:undefined,
   notConnected:t("Not connected: the staff record could not be read.","Non connecté : la fiche n’a pas pu être lue.")};
 }
@@ -406,6 +406,6 @@ export const EXTRA_KINDS:Record<string,ExtraKind[]>={
 export function extraSpec(x:ExtraKind,env:Env,staffId?:string,onDone?:()=>void):FormSpec{
  return {title:pick(x.title,env.lang),ok:env.t("Save","Enregistrer"),fields:x.fields.map(f=>({k:f.k,label:env.lang==="fr"?f.fr:f.en,type:f.type,req:f.req})),onDone,
   run:staffId?(v,key)=>call("POST","staff-records",{key,body:{kind:x.k,staffId,fields:clean(v)}}):undefined,
-  notConnected:env.t("Not connected: the HR service has no record for this yet (see contracts-needed/9-hr.yaml).","Non connecté : le service RH n’a pas encore de fiche pour cela (voir contracts-needed/9-hr.yaml).")};
+  notConnected:env.t("This cannot be saved here yet.","Ceci ne peut pas encore être enregistré ici.")};
 }
 

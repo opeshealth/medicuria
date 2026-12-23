@@ -65,6 +65,8 @@ public final class Domain {
   public void requireOthersPay(){if(!readsPay())throw new Violation("permission_denied");}
   /** The identity card number in full: Human Resources. An administrator who only prepares staff records sees the last three characters. */
   public boolean readsIdentityCard(){return has(Perm.STAFF_APPROVE)||has(Perm.STAFF_MANAGE)&&has(Perm.STAFF_PRIVATE_READ);}
+  /** The CNPS and tax numbers in full: payroll, Human Resources and the director; an administrator who only prepares staff records sees the end of them. */
+  public boolean readsRegistrationNumbers(){return payrollDesk()||readsIdentityCard()||has(Perm.STAFF_PRIVATE_READ);}
   /** May read the private part of another person's staff file. m24:staff_read alone (doctors, nurses, planners) may not. */
   public boolean readsPrivate(){return humanResources()||has(Perm.STAFF_PRIVATE_READ);}
  }

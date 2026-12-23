@@ -86,9 +86,11 @@ Idempotent. Requires an `AUTHORIZED_FOR_HANDOVER` decision (`409 no_authorized_d
 ### 4.5 Stop resolution
 `POST /release-tickets/{ticketId}/stop-resolution`, capability `medication:release:confirm`
 ```
-{ "commandId": uuid, "dispenseId": uuid, "outcome": "HANDOVER_DID_NOT_OCCUR" | "HANDOVER_OCCURRED", "resolvedBy": uuid }
+{ "commandId": uuid, "dispenseId": uuid, "outcome": "HANDOVER_DID_NOT_OCCUR" | "HANDOVER_OCCURRED" | "GIVEN_IN_ERROR", "resolvedBy": uuid }
 ```
 Closes the handover-may-have-occurred state for a ticket that has a stop. Set once. `409 no_open_stop` otherwise.
+
+Two endings need no stop (22 December 2026). `HANDOVER_DID_NOT_OCCUR` for an authorised ticket without a handover: the patient never collected the medicine. `GIVEN_IN_ERROR` for a ticket with a confirmed handover: the medicine reached the wrong person; the handover record stays. M08 writes the settled row itself (reason `NOT_HANDED_OVER` or `GIVEN_IN_ERROR`), and in both cases the quantity can be released again.
 
 ## 5. Ordering rules
 | Sequence | Result |

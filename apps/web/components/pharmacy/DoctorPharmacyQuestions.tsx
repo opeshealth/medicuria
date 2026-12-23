@@ -6,17 +6,18 @@
  * person may open the prescription. A read that is refused or fails is said in words and never looks like "nothing from the pharmacy".
  */
 import {useEffect,useId,useRef,useState} from "react";
-import {Ban,MessageCircleQuestion,PauseCircle,Replace,Send} from "lucide-react";
+import {Ban,MessageCircleQuestion,PackageCheck,PauseCircle,Replace,Send} from "lucide-react";
 import {bff} from "../../lib/clinical-bff";
 import {intentIds} from "../../lib/uuid";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime} from "../../lib/facility-profile";
+import {notSuppliedWords} from "../../lib/pharmacy/not-supplied";
 import {validOrderRef} from "./detail-links";
 
 type Lang="en"|"fr";
 type Row=Record<string,unknown>;
-type Care={holds:Row[];substitutions:Row[];questions:Row[];stops:Row[]};
+type Care={receivedAt:string;holds:Row[];substitutions:Row[];questions:Row[];stops:Row[];notSupplied:Row[];givenInError:Row[]};
 const s=(v:unknown)=>v==null?"":String(v);
 const rows=(v:unknown):Row[]=>Array.isArray(v)?v.filter((x):x is Row=>!!x&&typeof x==="object"):[];
 
@@ -24,11 +25,13 @@ const TEXT={
  en:{hold:"On hold at the pharmacy",changed:"Medicine changed by the pharmacy",proposed:"The pharmacy proposes another medicine (waiting for approval)",stopOpen:"The pharmacy has your stop and has not confirmed it yet",
   stopDone:"Stop confirmed by the pharmacy",question:"Question from the pharmacist",yourAnswer:"Answer sent",answer:"Your answer to the pharmacist",send:"Send answer",sending:"Sending…",
   need:"Write an answer of at least 3 letters.",sent:"Answer sent to the pharmacist.",waiting:"Waiting for the doctor’s answer.",refused:"Not sent: ",lost:"No answer from the service. Nothing is sure to be saved: press the button again.",
-  unread:"The pharmacy’s holds and questions could not be read.",denied:"Your role cannot read the pharmacy’s holds and questions.",label:"From the pharmacy"},
+  unread:"The pharmacy’s holds and questions could not be read.",denied:"Your role cannot read the pharmacy’s holds and questions.",label:"From the pharmacy",received:"Received by the pharmacy",notReceived:"The pharmacy has not received this prescription.",
+  notSupplied:"Not supplied by the pharmacy",wrong:"Given in error by the pharmacy, then recorded as such"},
  fr:{hold:"En attente à la pharmacie",changed:"Médicament changé par la pharmacie",proposed:"La pharmacie propose un autre médicament (en attente d’approbation)",stopOpen:"La pharmacie a reçu votre arrêt et ne l’a pas encore confirmé",
   stopDone:"Arrêt confirmé par la pharmacie",question:"Question du pharmacien",yourAnswer:"Réponse envoyée",answer:"Votre réponse au pharmacien",send:"Envoyer la réponse",sending:"Envoi…",
   need:"Écrivez une réponse d’au moins 3 lettres.",sent:"Réponse envoyée au pharmacien.",waiting:"En attente de la réponse du médecin.",refused:"Non envoyé : ",lost:"Le service n’a pas répondu. Rien ne garantit l’enregistrement : appuyez de nouveau sur le bouton.",
-  unread:"Les mises en attente et les questions de la pharmacie n’ont pas pu être lues.",denied:"Votre rôle ne peut pas lire les mises en attente et les questions de la pharmacie.",label:"De la pharmacie"},
+  unread:"Les mises en attente et les questions de la pharmacie n’ont pas pu être lues.",denied:"Votre rôle ne peut pas lire les mises en attente et les questions de la pharmacie.",label:"De la pharmacie",received:"Reçue par la pharmacie",notReceived:"La pharmacie n’a pas reçu cette ordonnance.",
+  notSupplied:"Non remis par la pharmacie",wrong:"Remis par erreur par la pharmacie, puis signalé"},
 } as const;
 /** The reason codes of the pharmacist's question form, in words. */
 const REASONS:Record<string,readonly [string,string]>={ALLERGY:["Allergy","Allergie"],INTERACTION:["Interaction","Interaction"],DOSE:["Dose","Dose"],QUANTITY:["Quantity","Quantité"],OTHER:["Other","Autre"]};
@@ -42,23 +45,27 @@ export function DoctorPharmacyQuestions({orderId,lang,canReply=false}:{orderId:s
   let live=true;
   void bff<Row>("pharmacy","GET","orders/"+orderId.toLowerCase()+"/care").then(r=>{
    if(!live)return;
-   if(r.ok)setCare({holds:rows(r.data?.holds),substitutions:rows(r.data?.substitutions),questions:rows(r.data?.questions),stops:rows(r.data?.stops)});
-   // 404: the pharmacy has never received this prescription, so there is nothing to show.
+   if(r.ok)setCare({receivedAt:s(r.data?.receivedAt),holds:rows(r.data?.holds),substitutions:rows(r.data?.substitutions),questions:rows(r.data?.questions),stops:rows(r.data?.stops),
+    notSupplied:rows(r.data?.notSupplied),givenInError:rows(r.data?.givenInError)});
+   // 404: the pharmacy has never received this prescription. That is said: a prescription nobody received looks like any other otherwise.
    else setCare(r.status===404?"none":r.status===403?"denied":"failed");
   });
   return()=>{live=false;};
  },[orderId,valid,again]);
- if(!valid||care==="reading"||care==="none")return null;
+ if(!valid||care==="reading")return null;
+ if(care==="none")return <p className="cvw-muted" data-pharmacy-received="no">{t.notReceived}</p>;
  if(care==="denied"||care==="failed")return <p className="cvw-muted" role={care==="failed"?"status":undefined}>{care==="denied"?t.denied:t.unread}</p>;
  const hold=care.holds.find(h=>h.status==="ACTIVE");
  // The newest live proposal or approval; a rejected change concerns the pharmacy only.
  const swap=care.substitutions.find(v=>v.status==="PROPOSED"||v.status==="APPROVED");
  const stop=care.stops.find(x=>x.status==="OPEN"||x.status==="CONFIRMED");
- if(!hold&&!swap&&!stop&&!care.questions.length&&!done)return null;
  return <div role="group" aria-label={t.label} data-pharmacy-care="">
+  <p className="cvw-muted" data-pharmacy-received="yes"><PackageCheck aria-hidden="true" size={16}/> {t.received}{care.receivedAt?" · "+showTime(care.receivedAt):""}</p>
   {hold&&<p className="cvw-muted"><PauseCircle aria-hidden="true" size={16}/> <strong>{t.hold}:</strong> {s(hold.reason)} · {showTime(s(hold.heldAt))}</p>}
   {swap&&<p className="cvw-muted"><Replace aria-hidden="true" size={16}/> <strong>{swap.status==="APPROVED"?t.changed:t.proposed}:</strong> {s(swap.originalProductCode)} → {s(swap.substituteProductCode)}. {s(swap.reason)}</p>}
   {stop&&<p className="cvw-muted"><Ban aria-hidden="true" size={16}/> <strong>{stop.status==="CONFIRMED"?t.stopDone:t.stopOpen}</strong>{stop.status==="CONFIRMED"?": "+s(stop.whatWasDone)+" · "+showTime(s(stop.closedAt)):""}</p>}
+  {care.notSupplied.slice(0,1).map(n=><p key={s(n.recordId)} className="cvw-muted" data-pharmacy-not-supplied=""><Ban aria-hidden="true" size={16}/> <strong>{t.notSupplied}:</strong> {notSuppliedWords(s(n.reasonCode),lang)}{s(n.note)?". "+s(n.note):""} · {showTime(s(n.recordedAt))}</p>)}
+  {care.givenInError.map(g=><p key={s(g.dispenseId)} className="cvw-muted" data-pharmacy-given-in-error=""><Ban aria-hidden="true" size={16}/> <strong>{t.wrong}:</strong> {s(g.reason)} · {showTime(s(g.recordedAt))}</p>)}
   {care.questions.map(q=><Question key={s(q.questionId)} q={q} lang={lang} canReply={canReply} onSent={()=>{setDone(true);setAgain(n=>n+1);}}/>)}
   <p role="status" className={done?"cvw-muted":"visually-hidden"}>{done?t.sent:""}</p>
  </div>;

@@ -18,7 +18,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/clinical/wards/{id}/beds                       {code}          GET  /api/v1/clinical/wards/{id}/beds
  *   POST /api/v1/clinical/beds/{id}/assignments                 {commandId,encounterId,patientId}
  *   POST /api/v1/clinical/beds/{id}/service                     {expectedRevision,inService}
- *   POST /api/v1/clinical/bed-assignments/{id}/release          {commandId,reason}
+ *   POST /api/v1/clinical/bed-assignments/{id}/release          {commandId,reason[,withoutPayment{basis,reason}]}
  *   POST /api/v1/clinical/encounters/{id}/bed-transfer          {commandId,toBedId,reason}
  *   GET  /api/v1/clinical/encounters/{id}/bed
  *   GET  /api/v1/clinical/wards/{id}/rounds                     POST /api/v1/clinical/wards/{id}/rounds        {commandId,bedId,roundType,check*,painScore,news2Score,escalationNeeded,note}
@@ -47,6 +47,12 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
   this.projection=Objects.requireNonNull(projection);
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);this.guard=Objects.requireNonNull(guard);
  }
+ private volatile DischargePaymentClearance billing=DischargePaymentClearance.UNCONFIGURED;
+ /** What ends with a stay: the medicine orders and the visit. */
+ public BedOccupancyHttpHandler withStayEnding(org.medicuria.facility.api.StayEnding ending){this.stay=Objects.requireNonNull(ending);return this;}
+ private volatile org.medicuria.facility.api.StayEnding stay=org.medicuria.facility.api.StayEnding.NONE;
+ /** Who answers for billing when a patient leaves the hospital's beds (V1231). */
+ public BedOccupancyHttpHandler withDischargePayment(DischargePaymentClearance clearance){this.billing=Objects.requireNonNull(clearance);return this;}
  private static String json(String s){
   if(s==null)return "null";StringBuilder b=new StringBuilder("\"");
   for(int k=0;k<s.length();k++){char c=s.charAt(k);switch(c){case '"'->b.append("\\\"");case '\\'->b.append("\\\\");case '\n'->b.append("\\n");case '\r'->b.append("\\r");case '\t'->b.append("\\t");
@@ -91,7 +97,7 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
  private static int statusFor(String code){
   return switch(code){
    case "permission_denied","ward_privilege_required","second_person_required"->403;case "proposal_open","already_decided"->409;case "not_found","patient_not_found"->404;
-   case "bed_occupied","encounter_already_placed","command_id_reused","conflict","stale_revision","already_released","patient_merged","bed_not_clean","bed_out_of_service","ward_closed","not_placed","same_bed","no_change","consent_required","encounter_unverified","encounter_patient_mismatch","admission_not_approved","bed_not_proposed","encounter_not_active"->409;
+   case DischargePaymentCheck.WAITING,DischargePaymentCheck.SILENT,DischargePaymentCheck.NOT_A_TRANSFER,DischargePaymentCheck.DEATH_MISSING,"discharge_not_authorized","bed_occupied","encounter_already_placed","command_id_reused","conflict","stale_revision","already_released","patient_merged","patient_deceased","bed_not_clean","bed_out_of_service","ward_closed","not_placed","same_bed","no_change","consent_required","encounter_unverified","encounter_patient_mismatch","admission_not_approved","bed_not_proposed","encounter_not_active"->409;
    case "invalid_input","invalid_reason","constraint_violation","note_required"->422;
    default->503;
   };
@@ -145,7 +151,7 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
     if(raw.length>4096||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
     try{body=PatientRegistryHttpHandler.parse(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    }
-   var svc=new BedOccupancyJdbc(connections.forActor(a),guard);
+   var svc=new BedOccupancyJdbc(connections.forActor(a),guard).dischargePayment(billing).stay(stay);
    var boardSvc=new WardBoardJdbc(connections.forActor(a));
    var setupSvc=new WardSetupJdbc(connections.forActor(a));
    try{
@@ -204,8 +210,8 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
       if(!(body.get("expectedRevision") instanceof Long rev)||rev<1||!(body.get("inService") instanceof Boolean in))throw new IllegalArgumentException("fields");
       send(x,200,"{\"revision\":"+svc.setBedService(a,id,rev,in)+"}",rid);}
      case "release"->{
-      allow(body,"commandId","reason");
-      boolean replay=svc.release(a,uuid(body.get("commandId")),id,text(body,"reason"),now);
+      allowSome(body,Set.of("commandId","reason"),Set.of("withoutPayment"));
+      boolean replay=svc.release(a,uuid(body.get("commandId")),id,text(body,"reason"),DischargePaymentCheck.Without.of(body.get("withoutPayment")),now);
       send(x,200,"{\"released\":true,\"replay\":"+replay+"}",rid);}
      default->{
       allow(body,"commandId","toBedId","reason");

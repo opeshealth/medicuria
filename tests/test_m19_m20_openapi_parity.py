@@ -43,6 +43,8 @@ def required(src, name, prefix, depth=3, seen=None):
         return []
     seen.add(name)
     bs = bodies(src, name)
+    if any("requireShare(" in b for b in bs):  # an insurer's share: the insurance service, or a job of the hospital
+        return [prefix + ":payer", prefix + ":payer_share"]
     found = sorted({p for b in bs for call in re.findall(r'require\(([^;]*?)\);', b) for p in re.findall(r'"(' + prefix + r':[a-z_]+)"', call)}
                    # "either permission" guards: if(!a.permissions().contains("x"))a.require("y"), or if(a.permissions().contains("x")...)return;
                    # (a contains() that only sets a display flag is not a guard and is not counted)
@@ -79,14 +81,14 @@ def svc_key(ctl, name):
 class M19BillingContractTest(unittest.TestCase):
     def setUp(self):
         self.doc = json.loads((OPENAPI / "medicuria-operations-m19-billing-v1.json").read_text(encoding="utf-8"))
-        self.ctl = {n: (M19 / (n + ".java")).read_text(encoding="utf-8") for n in ("BillingApi", "PrintApi", "ExpenseApi", "LedgerReportApi", "InvoiceAdjustmentApi", "DepositApi", "StoresJournalImportApi")}
+        self.ctl = {n: (M19 / (n + ".java")).read_text(encoding="utf-8") for n in ("BillingApi", "PrintApi", "ExpenseApi", "LedgerReportApi", "InvoiceAdjustmentApi", "DepositApi", "StoresJournalImportApi", "CorrectionRequestApi")}
         self.svc = {k: (M19 / f).read_text(encoding="utf-8") for k, f in {
             "config": "BillingConfigService.java", "prices": "PriceListService.java", "billing": "BillingService.java", "cashier": "CashierService.java", "print": "BillingPrintService.java",
-            "clearance": "PaymentClearance.java", "worklists": "ChargeCaptureService.java", "ledger": "BillingLedgerPort.java",
+            "clearance": "PaymentClearance.java", "dischargeClearance": "DischargeClearance.java", "worklists": "ChargeCaptureService.java", "ledger": "BillingLedgerPort.java",
             "consultationFees": "ConsultationFeeService.java", "folios": "FolioService.java",
             "expenses": "ExpenseService.java", "adjustments": "InvoiceAdjustmentService.java", "ledgerReports": "LedgerReportService.java",
             "deposits": "DepositService.java", "storesJournal": "StoresJournalImportService.java",
-            "feeSetup": "ConsultationFeeSetup.java"}.items()}
+            "feeSetup": "ConsultationFeeSetup.java", "requests": "CorrectionRequestService.java", "cancelledServices": "CancelledServices.java"}.items()}
         self.ops = {(m, p): o for p, ms in self.doc["paths"].items() for m, o in ms.items()}
 
     def java(self):
@@ -100,13 +102,17 @@ class M19BillingContractTest(unittest.TestCase):
             with self.subTest(route=f"{m.upper()} {p}"):
                 op = self.ops[(m, p)]
                 self.assertEqual(ctl, op["x-java-controller"])
-                call = re.search(r'\b(config|prices|billing|cashier|print|clearance|worklists|ledger|consultationFees|feeSetup|folios|expenses|adjustments|deposits|service)\.(\w+)\(', seg)
+                call = re.search(r'\b(config|prices|billing|cashier|print|dischargeClearance|clearance|worklists|ledger|consultationFees|feeSetup|folios|expenses|adjustments|deposits|requests|cancelledServices|service)\.(\w+)\(', seg)
                 if call is None:
                     self.assertNotIn("x-java-service-method", op)
                     self.assertEqual([], declared(op), "an operation with no service call declares no permission")
                     self.assertIn("requireAuthoritativeGrant", self.ctl[ctl])
                     continue
                 self.assertEqual(f"{call.group(1)}.{call.group(2)}", op["x-java-service-method"])
+                if "x-required-job-setting" in op:  # allowed by the person's job, which the hospital chooses, not by a permission
+                    self.assertIn("releaseJob(a)", "".join(bodies(self.svc[call.group(1)], call.group(2))))
+                    self.assertEqual("discharge_release_jobs", op["x-required-job-setting"])
+                    continue
                 self.assertEqual(required(self.svc[svc_key(ctl, call.group(1))], call.group(2), "m19"), declared(op))
                 self.assertTrue(declared(op), "every service-backed operation is permission-gated")
 
@@ -116,7 +122,7 @@ class M19BillingContractTest(unittest.TestCase):
                 continue
             with self.subTest(route=p):
                 op = self.ops[(m, p)]
-                call = re.search(r'\b(config|prices|billing|cashier|print|clearance|worklists|ledger|consultationFees|feeSetup|folios|expenses|adjustments|deposits|service)\.(\w+)\(', seg)
+                call = re.search(r'\b(config|prices|billing|cashier|print|dischargeClearance|clearance|worklists|ledger|consultationFees|feeSetup|folios|expenses|adjustments|deposits|requests|cancelledServices|service)\.(\w+)\(', seg)
                 src = "".join(bodies(self.svc[svc_key(ctl, call.group(1))], call.group(2))) + seg if call else seg
                 fields = sorted({f.strip().strip('"') for g in re.findall(r'Body\.of\((?:raw==null\?Map\.of\(\):raw|raw|body),([^)]*)\)', src) for f in g.split(",") if f.strip().startswith('"')})
                 self.assertEqual(fields, body_fields(op))
@@ -132,7 +138,7 @@ class M19BillingContractTest(unittest.TestCase):
                 self.assertIn("RLS", op["x-scope-policy"])
                 for code in ("401", "403", "409", "422"):
                     self.assertIn(code, op["responses"])
-                server_only = any(x in p for x in ("/billing/ledger/invoices", "/billing/ledger/accounts", "/billing/ledger/encounters", "/billing/ledger/claims", "/billing/ledger/allocations", "/clearance/visits/"))
+                server_only = any(x in p for x in ("/billing/ledger/invoices", "/billing/ledger/accounts", "/billing/ledger/encounters", "/billing/ledger/claims", "/billing/ledger/allocations", "/clearance/visits/", "/clearance/encounters/"))
                 self.assertIsInstance(op["x-browser-reachable"], bool)
                 if server_only:
                     self.assertFalse(op["x-browser-reachable"], "M20-only and clinical clearance routes are service-to-service")

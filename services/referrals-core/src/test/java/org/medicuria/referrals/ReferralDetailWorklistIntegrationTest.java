@@ -92,6 +92,11 @@ class ReferralDetailWorklistIntegrationTest{
   assertEquals(1,page.size());assertEquals(b,page.get(0).get("id"));
   problem("invalid_status",()->store.list(reader,25,"BOGUS'; --"));
   problem("invalid_status",()->store.page(reader,25,null,"bogus"));
+  String patient=String.valueOf(page.get(0).get("patient_ref"));
+  var ofPatient=(List<Map<String,Object>>)store.page(reader,100,null,null,patient).get("items");
+  assertTrue(ofPatient.size()>=1&&ofPatient.stream().allMatch(r->patient.equals(String.valueOf(r.get("patient_ref")))));
+  assertEquals(List.of(),store.page(reader,100,null,null,UUID.randomUUID().toString()).get("items"));
+  problem("invalid_patient",()->store.page(reader,25,null,null,"x' OR 1=1"));
   assertEquals(0,store.list(actorAt(FAC_OTHER,CREATOR,"m16:read"),25,"DRAFT").size());
  }
 }

@@ -111,7 +111,7 @@ public final class StockRequestService {
   if (v == null || !PRIORITIES.contains(v)) throw new WorkflowViolation("invalid_stock_request");
   return v;
  }
- private LocalDate today() { return LocalDate.parse(jdbc.queryForObject("SELECT current_date::text", String.class)); }
+ private LocalDate today() { return LocalDate.parse(jdbc.queryForObject("SELECT medicuria_operations.hospital_today()::text", String.class)); }
  private LocalDate neededBy(String v) {
   final LocalDate d;
   try { d = LocalDate.parse(v); } catch (DateTimeParseException | NullPointerException e) { throw new WorkflowViolation("invalid_stock_request"); }
@@ -287,7 +287,7 @@ public final class StockRequestService {
     + "COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b "
     + "LEFT JOIN medicuria_operations.stock_lots x ON x.cell_id=b.cell_id AND x.facility_id=b.facility_id AND x.item_id=b.item_id AND x.lot_code=b.lot_code "
     + "WHERE b.cell_id=l.cell_id AND b.facility_id=l.facility_id AND b.item_id=l.stock_item_id "
-    + "AND (x.expiry_date IS NULL OR x.expiry_date>=current_date)),0) AS available "
+    + "AND (x.expiry_date IS NULL OR x.expiry_date>=medicuria_operations.hospital_today())),0) AS available "
     + "FROM medicuria_operations.stock_request_lines l WHERE l.request_id=? ORDER BY l.line_no", requestId);
   List<Map<String, Object>> lineViews = new ArrayList<>();
   for (var l : lines) {
@@ -600,7 +600,7 @@ public final class StockRequestService {
     + "COALESCE(i.fields->>'stockClass','GENERAL_SUPPLIES') AS \"stockClass\","
     + "COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b "
     + " LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id AND l.item_id=b.item_id AND l.lot_code=b.lot_code "
-    + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id AND (l.expiry_date IS NULL OR l.expiry_date>=current_date)),0) AS available "
+    + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id AND (l.expiry_date IS NULL OR l.expiry_date>=medicuria_operations.hospital_today())),0) AS available "
     + "FROM medicuria_operations.items i "
     + "WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M22' AND i.record_type='STOCK_ITEM' "
     + "AND (i.fields->>'medication' IS NULL OR i.fields->>'medication'='false') "
@@ -636,8 +636,19 @@ public final class StockRequestService {
      + " AND l.quantity_received<COALESCE(l.quantity_approved,l.quantity_requested))) AS \"partReceived\","
      + "COALESCE((SELECT string_agg(DISTINCT COALESCE(i.fields->>'stockClass','GENERAL_SUPPLIES'),',') FROM medicuria_operations.stock_request_lines l "
      + " JOIN medicuria_operations.items i ON i.id=l.stock_item_id WHERE l.request_id=r.request_id),'') AS \"stockClasses\","
+     // Drawn "Value" of an issue note: the batches handed out at the batch cost, else the item's weighted average. Null when a cost is
+     // missing or currencies differ (never a part of the value), and for a department, whose pages show no cost.
+     + ("queue".equals(scope) ? "v.value AS \"issuedValueMinor\",v.currency," : "NULL::bigint AS \"issuedValueMinor\",NULL::text AS currency,")
      + "r.version FROM medicuria_operations.stock_requests r LEFT JOIN medicuria_operations.stock_requests n "
-     + " ON n.cell_id=r.cell_id AND n.facility_id=r.facility_id AND n.back_order_of=r.request_no WHERE r.cell_id=? AND r.facility_id=?");
+     + " ON n.cell_id=r.cell_id AND n.facility_id=r.facility_id AND n.back_order_of=r.request_no "
+     + ("queue".equals(scope) ? "LEFT JOIN LATERAL (SELECT CASE WHEN count(*)=count(x.cost) AND count(*)=count(x.currency) AND count(DISTINCT x.currency)=1 THEN round(sum(x.quantity*x.cost))::bigint END AS value,"
+      + "CASE WHEN count(*)=count(x.cost) AND count(*)=count(x.currency) AND count(DISTINCT x.currency)=1 THEN min(x.currency) END AS currency FROM ("
+      + "SELECT p.quantity,COALESCE(b.unit_cost_minor::numeric,c.weighted_avg_minor) AS cost,trim(COALESCE(b.currency,c.currency)) AS currency"
+      + " FROM medicuria_operations.stock_request_picks p JOIN medicuria_operations.stock_request_lines l ON l.request_id=p.request_id AND l.line_no=p.line_no"
+      + " LEFT JOIN medicuria_operations.stock_lots b ON b.cell_id=p.cell_id AND b.facility_id=p.facility_id AND b.item_id=l.stock_item_id AND b.lot_code=p.lot_code"
+      + " LEFT JOIN medicuria_operations.stock_item_costs c ON c.cell_id=p.cell_id AND c.facility_id=p.facility_id AND c.item_id=l.stock_item_id"
+      + " WHERE p.cell_id=r.cell_id AND p.facility_id=r.facility_id AND p.request_id=r.request_id AND p.state='ISSUED') x) v ON true " : "")
+     + "WHERE r.cell_id=? AND r.facility_id=?");
    List<Object> params = new ArrayList<>(List.of(a.cell(), a.facility()));
    // A draft belongs to its department until submitted: the stock office queue never lists one (2026-12-20).
    if ("queue".equals(scope)) sql.append(" AND r.status<>'DRAFT'");
@@ -665,6 +676,7 @@ public final class StockRequestService {
     m.put("firstTitle", r.get("firstTitle"));
     m.put("lineCount", r.get("lineCount")); m.put("backOrderQuantity", r.get("backOrderQuantity")); m.put("version", r.get("version"));
     m.put("issueRef", r.get("issueRef")); m.put("partReceived", r.get("partReceived")); m.put("followedBy", r.get("followedBy")); m.put("backOrderOf", r.get("backOrderOf"));
+    m.put("issuedValueMinor", r.get("issuedValueMinor")); m.put("currency", r.get("currency"));
     // Item classes on the request's lines, for the drawn Category filter (round 3, 2026-12-19).
     String cls = String.valueOf(r.get("stockClasses") == null ? "" : r.get("stockClasses"));
     m.put("stockClasses", cls.isEmpty() ? List.of() : List.of(cls.split(",")));
@@ -1040,7 +1052,7 @@ public final class StockRequestService {
    // Asked by, approved by and the stamped rules come from the first request: the approver already allowed this quantity.
    jdbc.update("INSERT INTO medicuria_operations.stock_requests (request_id,cell_id,facility_id,request_no,unit_code,status,priority,needed_by,reason,"
      + "approval_required,head_approval_required,receipt_by_other_required,requested_by,submitted_at,head_approved_by,head_approved_at,approved_by,"
-     + "approved_at,back_order_of,version) SELECT ?::uuid,cell_id,facility_id,?::varchar,unit_code,'APPROVED',priority,current_date,?::varchar,"
+     + "approved_at,back_order_of,version) SELECT ?::uuid,cell_id,facility_id,?::varchar,unit_code,'APPROVED',priority,medicuria_operations.hospital_today(),?::varchar,"
      + "approval_required,head_approval_required,receipt_by_other_required,requested_by,clock_timestamp(),head_approved_by,head_approved_at,"
      + "approved_by,approved_at,request_no,1 FROM medicuria_operations.stock_requests WHERE request_id=?", id, next, "Back-order of " + no, first);
    int n = 1;
@@ -1157,7 +1169,7 @@ public final class StockRequestService {
       + "l.expiry_date::text AS \"expiryDate\" FROM medicuria_operations.stock_balances b "
       + "LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id AND l.item_id=b.item_id AND l.lot_code=b.lot_code "
       + "WHERE b.cell_id=? AND b.facility_id=? AND b.item_id=? AND b.on_hand-b.reserved-b.held>0 "
-      + "AND (l.expiry_date IS NULL OR l.expiry_date>=current_date) "
+      + "AND (l.expiry_date IS NULL OR l.expiry_date>=medicuria_operations.hospital_today()) "
       + "ORDER BY COALESCE(l.use_first,false) DESC,l.expiry_date ASC NULLS LAST,b.lot_code,b.bin_code",
       a.cell(), a.facility(), itemId);
     for (var b : lots) {

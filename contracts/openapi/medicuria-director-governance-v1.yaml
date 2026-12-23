@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: >
     operations-core, migration V610. Cell and facility come from the verified token. Permissions gov:read,
-    gov:complaints_manage, gov:actions_manage, gov:budget_manage (the owner of an action may mark it done).
+    gov:complaints_register (register a complaint only), gov:complaints_manage, gov:actions_manage, gov:budget_manage (the owner of an action may mark it done).
     Every change is audited with its outbox event in the same transaction; commandId makes a retry replay, never duplicate.
 servers: [{url: /api/v1/operations/governance}]
 security: [{bearer: []}]

@@ -18,7 +18,7 @@ const now=()=>Math.floor(Date.now()/1000);
 const reply=(status,body)=>({status,ok:status===200,json:async()=>body});
 
 /** Loads a route with small stand-ins; tokens are names of claims in `known`. */
-function route(file,{known,answer,ended=[]}){
+function route(file,{known,answer,ended=[],channel=null}){
  const js=ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
  class Reply{constructor(body,status){this.body=body;this.status=status;this.set={};this.cookies={set:(name,value,options)=>{this.set[name]={value,...options};}};}
   static json(body,init={}){return new Reply(body,init.status??200);} static redirect(to,status){return new Reply(String(to),status);}}
@@ -34,7 +34,7 @@ function route(file,{known,answer,ended=[]}){
   if(name.endsWith("screen-lock.mjs"))return {LOCKED_MARKER:MARKER,SCREEN_LOCK_ROUTE:LOCK};
   if(name.endsWith("scope-key.mjs"))return {sessionTag:(sub,at)=>sub+":"+(at??"")};
   if(name.endsWith("return-page.mjs"))return {clearReturnPage:response=>{for(const n of ["return","person"])response.cookies.set(n,"",{maxAge:0});}};
-  if(name.endsWith("session-renewal.mjs"))return {...renewal,signinChannel:()=>null,reportSignOut:async claims=>{ended.push(claims?.sid??null);return true;},renewToken:async token=>{calls.push(token);return answer;}};
+  if(name.endsWith("session-renewal.mjs"))return {...renewal,signinChannel:()=>channel,reportSignOut:async claims=>{ended.push(claims?.sid??null);return true;},renewToken:async token=>{calls.push(token);return answer;}};
   throw new Error("unexpected "+name);
  },mod,mod.exports);
  const ask=(cookies,body)=>mod.exports.POST({cookies:{get:name=>name in cookies?{value:cookies[name]}:undefined},json:async()=>body});
@@ -64,6 +64,7 @@ test("behind the lock the held session is renewed and stays held: the page gets 
  const res=await ask({[HELD]:"held",[MARKER]:"1",[TOKEN]:"stray",[CSRF]:"f"},{action:"renew"});
  assert.equal(res.set[HELD].value,"next");assert.equal(res.set[HELD].path,LOCK);assert.equal(res.set[MARKER].value,"1");
  assert.equal(res.set[TOKEN].value,"");assert.equal(res.set[TOKEN].maxAge,0);
+ assert.ok(renewal.sessionLocked(session(900,{iat:now()-1})),"the new token opens no page before the PIN");renewal.markUnlocked(session(1));
  const none=await ask({[MARKER]:"1",[TOKEN]:"stray",[CSRF]:"f"},{action:"renew"});
  assert.equal(none.body.state,"ended","a lock without its held session renews nothing");
 });
@@ -82,6 +83,26 @@ test("a renewal never changes the person or the sign-in",async()=>{
   const res=await route(LOCK_FILE,{known:{old:session(500),next:session(900,other)},answer:{state:"renewed",token:"next"}}).ask({[TOKEN]:"old",[CSRF]:"f"},{action:"renew"});
   assert.equal(res.body.state,"waiting");assert.deepEqual(res.set,{});
  }
+});
+
+test("the right PIN gives a new short token of the same sign-in, and the held one when the issuer does not answer",async()=>{
+ const env={MEDICURIA_STAFF_SIGNIN_INTERNAL_URL:"http://signin.test",MEDICURIA_STAFF_SIGNIN_UNLOCK_SECRET:"x".repeat(32)},fetched=globalThis.fetch;
+ globalThis.fetch=async()=>reply(200,{result:"ok"});
+ try{
+  const open=async answer=>{
+   const known={held:session(300,{iat:now()-600}),next:session(900,{iat:now()})},page=route(LOCK_FILE,{known,answer,channel:renewal.signinChannel(env)});
+   await page.ask({[TOKEN]:"held",[CSRF]:"f"},{action:"lock"});assert.ok(renewal.sessionLocked(known.held));
+   const waiting=await page.ask({[TOKEN]:"held",[CSRF]:"f"},{action:"renew"});assert.equal(waiting.body.state,"waiting","a locked session is not renewed without its lock");assert.deepEqual(waiting.set,{});
+   const res=await page.ask({[HELD]:"held",[MARKER]:"1",[CSRF]:"f"},{action:"unlock",pin:"739204"});
+   return {res,locked:renewal.sessionLocked(known.held)};
+  };
+  const fresh=await open({state:"renewed",token:"next"});
+  assert.equal(fresh.res.body.result,"ok");assert.equal(fresh.res.set[TOKEN].value,"next");assert.equal(fresh.res.set[TOKEN].sameSite,"strict");assert.ok(fresh.res.set[TOKEN].maxAge>890&&fresh.res.set[CSRF].value==="f");
+  assert.equal(fresh.locked,false);assert.equal(fresh.res.set[HELD].maxAge,0);
+  const same=await open({state:"unavailable"});assert.equal(same.res.set[TOKEN].value,"held");assert.equal(same.locked,false);
+  const gone=await open({state:"ended"});assert.deepEqual(gone.res.body,{result:"refused",signOut:true});assert.equal(gone.res.set[TOKEN],undefined);
+  renewal.markUnlocked(session(1));
+ }finally{globalThis.fetch=fetched;}
 });
 
 test("sign-out, from the menu and from the lock screen, ends that session for good",async()=>{

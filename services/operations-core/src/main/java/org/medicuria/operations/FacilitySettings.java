@@ -82,6 +82,26 @@ public final class FacilitySettings {
    SettingSpec.codes("insurance_code_systems","Code systems offered for an insurer's rule","Systèmes de codes proposés pour une règle d'assureur",40,Set.of(),
     "ICD_10","ICD-10","CIM-10","TARIFF","Tariff","Tarif","NONE","None","Aucun"),
    // Drawn "Cancel" acts at once; 1 replaces it by a request that a second person decides on Approvals.
+   // Money rules (V1326): each ships so that one person can finish the work; a hospital with more staff switches the second person on.
+   SettingSpec.number("shift_close_second_person","Another person than the cashier counts and closes the shift (1 = yes, 0 = no: the cashier may close the own shift)",
+    "Une autre personne que le caissier compte et clôture le poste (1 = oui, 0 = non : le caissier peut clôturer son propre poste)",0,0,1),
+   SettingSpec.number("credit_note_needs_second_person","A credit note waits for a second person (1 = yes, 0 = no)",
+    "Un avoir attend l'accord d'une seconde personne (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("charge_reversal_needs_second_person","Reversing a charge waits for a second person (1 = yes, 0 = no)",
+    "L'annulation d'un acte facturé attend l'accord d'une seconde personne (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("money_transfer_needs_second_person","Moving money between accounts waits for a second person (1 = yes, 0 = no)",
+    "Un transfert d'argent entre comptes attend l'accord d'une seconde personne (1 = oui, 0 = non)",0,0,1),
+   // Charges on their way to the cashier, medicines and insurer shares (V1330).
+   SettingSpec.number("cashier_collects_own_posted_charges","A cashier may collect a bill holding a charge they posted themselves (1 = yes, 0 = no: another person collects it)",
+    "Un caissier peut encaisser une facture contenant un acte qu'il a validé lui-même (1 = oui, 0 = non : une autre personne encaisse)",1,0,1),
+   SettingSpec.number("automatic_charges_go_to_cashier","Charges captured automatically at the approved price are on the cashier desk at once (1 = yes, 0 = no: a person posts them first)",
+    "Les actes saisis automatiquement au tarif approuvé arrivent aussitôt à la caisse (1 = oui, 0 = non : une personne les valide d'abord)",1,0,1),
+   SettingSpec.number("medicine_charged_when_prepared","A medicine is on the bill as soon as the pharmacy has prepared it (1 = yes, 0 = no: when it is handed over)",
+    "Un médicament est sur la facture dès que la pharmacie l'a préparé (1 = oui, 0 = non : à la remise)",1,0,1),
+   SettingSpec.number("claim_refused_part_written_off","The part of a claim the insurer does not pay is written off with a credit note (1 = yes, 0 = no: the patient owes it)",
+    "La part refusée par l'assureur est annulée par un avoir (1 = oui, 0 = non : le patient la doit)",0,0,1),
+   SettingSpec.number("payer_share_needs_second_person","A payer's share typed on the invoice waits for a second person (1 = yes, 0 = no)",
+    "La part d'un payeur saisie sur la facture attend l'accord d'une seconde personne (1 = oui, 0 = non)",0,0,1),
    SettingSpec.number("invoice_cancellation_needs_request","Cancelling an invoice is a request that a second person decides (1 = yes, 0 = no)",
     "L'annulation d'une facture est une demande qu'une seconde personne décide (1 = oui, 0 = non)",0,0,1),
    SettingSpec.number("ledger_show_official_layout","Ledger statements also show the official SYSCOHADA lines and the VAT position (1 = yes, 0 = no)",
@@ -138,6 +158,14 @@ public final class FacilitySettings {
     "Le responsable financier peut proposer une nouvelle entrée de tarif ou de paramétrage (Proposer) (1 = oui, 0 = non)",1,0,1),
    SettingSpec.number("finance_manager_may_change_settings","The finance manager may change the billing settings (Change settings) (1 = yes, 0 = no)",
     "Le responsable financier peut modifier les paramètres de facturation (Modifier les paramètres) (1 = oui, 0 = non)",1,0,1),
+   // An unpaid inpatient's discharge waits for the cashier (DischargeClearance, V1325; owner decision, 22 December 2026). Whether it waits at all is the
+   // ward's rule discharge.payment_before_bed_release (clinical-core V1231).
+   SettingSpec.codes("discharge_release_jobs","Jobs that may let a patient who cannot pay leave","Postes pouvant laisser sortir un patient qui ne peut pas payer",48,Set.of(),
+    "JOB_HOSPITAL_DIRECTOR","Hospital director","Directeur de l'hôpital","JOB_FINANCE_MANAGER","Finance manager","Responsable financier"),
+   SettingSpec.number("discharge_waits_for_unpriced_services","The bed of a patient who leaves waits while services of the stay have no price yet (1 = yes, 0 = no)",
+    "Le lit d'un patient sortant attend tant que des prestations du séjour n'ont pas de prix (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("discharge_accepts_unverified_transfer","A transfer or mobile payment recorded by the cashier ends the wait at discharge before a second person has checked it (1 = yes, 0 = no)",
+    "Un virement ou paiement mobile enregistré par le caissier met fin à l'attente de sortie avant le contrôle d'une seconde personne (1 = oui, 0 = non)",1,0,1),
    SettingSpec.number("bed_day_minimum_one","Charge one bed day for a stay that ends before the first census (1 = yes, 0 = no)",
     "Facturer une journée pour un séjour terminé avant le premier comptage (1 = oui, 0 = non)",1,0,1),
    // Medicines are charged at pharmacy dispense (shipped). A hospital that charges at the bedside instead turns eMAR dose billing on, and maps
@@ -211,6 +239,11 @@ public final class FacilitySettings {
     "RQ","Workers' profit share [87]","Participation des travailleurs [87]",
     "RS","Income tax [89]","Impôts sur le résultat [89]")));
   m.put("M21",List.of(
+   // Supplier payments (V1327): the usual three-way match before a payment is recorded, by someone who neither asked for nor received the goods.
+   SettingSpec.number("supplier_payment_needs_match","A supplier is paid only after order, delivery and invoice are matched (1 = yes, 0 = no)",
+    "Un fournisseur n'est payé qu'après le rapprochement de la commande, de la livraison et de la facture (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("supplier_payment_separate_people","The person who asked for or received the goods does not record the payment (1 = yes, 0 = no)",
+    "La personne qui a demandé ou reçu les marchandises n'enregistre pas le paiement (1 = oui, 0 = non)",1,0,1),
    SettingSpec.codes("return_reasons","Reasons for a return to supplier","Motifs de retour au fournisseur",16,Set.of(),
     "DAMAGED","Damaged","Endommagé","WRONG_ITEM","Wrong item","Article erroné","EXCESS","Excess","Excédent","QUALITY","Quality","Qualité","OTHER","Other","Autre"),
    SettingSpec.codes("supplier_document_kinds","Supplier document types","Types de documents fournisseur",24,Set.of(),
@@ -324,7 +357,11 @@ public final class FacilitySettings {
    SettingSpec.number("refuse_unfit_vehicle","Refuse to dispatch a vehicle out of service or with an unfixed fault (1 = yes, 0 = no)",
     "Refuser le départ d'un véhicule hors service ou avec une panne non réparée (1 = oui, 0 = non)",1,0,1),
    SettingSpec.number("vehicle_check_valid_hours","Hours a signed vehicle check stays valid for dispatch",
-    "Heures de validité d'un contrôle du véhicule signé pour le départ",24,1,168)));
+    "Heures de validité d'un contrôle du véhicule signé pour le départ",24,1,168),
+   // Patient consent and acceptance of the receiving hospital before a patient is handed over. Off by default: both proofs
+   // can only come from an outside system, so without one nobody could hand over. Stamped on the trip and read by the database (V1329).
+   SettingSpec.number("transport_handover_check","A patient is handed over only with their consent and the receiving hospital's acceptance (1 = yes, 0 = no)",
+    "Un patient n'est remis qu'avec son consentement et l'acceptation de l'hôpital receveur (1 = oui, 0 = non)",0,0,1)));
   // M14 theatre sterilisation (M14CssdService, V538). Programmes of the hospital's sterilisers, the shelf life it gives a wrapped set after a
   // released cycle (stamped on the cycle at release) and whether a steriliser needs today's passing daily (Bowie-Dick) test before a cycle.
   // Release by a second person and a passing chemical indicator are safety rules of the database, never settings.
@@ -349,6 +386,11 @@ public final class FacilitySettings {
    SettingSpec.number("theatre_recovery_score_to_leave","Aldrete score (0 to 10) needed to leave recovery","Score d'Aldrete (0 à 10) nécessaire pour quitter le réveil",9,0,10),
    SettingSpec.number("theatre_consent_exception_confirm_hours","Hours within which a second person confirms an emergency consent exception",
     "Heures dans lesquelles une seconde personne confirme une exception de consentement en urgence",24,1,168),
+   // V1331: an emergency goes on before the second person confirms the consent exception, and may take a room a planned case holds.
+   SettingSpec.number("theatre_exception_before_confirmation","In an emergency, theatre goes on before a second person confirms the consent exception (1 = yes, 0 = no)",
+    "En urgence, le bloc continue avant qu'une seconde personne confirme l'exception de consentement (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("theatre_emergency_may_displace","An emergency may take a theatre room that a planned operation holds (1 = yes, 0 = no)",
+    "Une urgence peut prendre une salle réservée à une opération programmée (1 = oui, 0 = non)",1,0,1),
    SettingSpec.codes("theatre_team_roles","Roles offered when the case team is named","Rôles proposés pour l'équipe de l'intervention",40,Set.of("SCRUB_NURSE","CIRCULATING_NURSE"),
     "SCRUB_NURSE","Scrub nurse","Instrumentiste","CIRCULATING_NURSE","Circulating nurse","Circulant","ASSISTANT","Assistant","Assistant"),
    SettingSpec.number("m14_consent_valid_days","Days a recorded consent stays valid","Jours de validité d'un consentement noté",30,1,365),
@@ -358,6 +400,9 @@ public final class FacilitySettings {
     "L'équipe doit être nommée avant le début de l'intervention (1 = oui, 0 = non)",1,0,1),
    SettingSpec.number("theatre_first_count_before_incision","Every count item must have a first count before the incision (1 = yes, 0 = no)",
     "Chaque élément compté doit avoir un premier comptage avant l'incision (1 = oui, 0 = non)",1,0,1),
+   // Readiness check before theatre (identity, site, consent, sign-in list). On by default; stamped on the case and read by the database (V1328).
+   SettingSpec.number("theatre_readiness_check","The readiness check must be done before a patient goes to theatre (1 = yes, 0 = no)",
+    "Le contrôle de préparation doit être fait avant l'entrée au bloc (1 = oui, 0 = non)",1,0,1),
    // Drawing 13 gives the ward manager a theatre menu (Theatre schedule, Book a procedure, Readiness). Shown by default as drawn; a hospital
    // whose ward managers do not book theatre hides it. It only hides menu items; what the job may do is still its M14 rights.
    // Drawing 13 "Allergies checked" before a medicine is given in theatre or recovery (V1315). A safety check: on by default, stamped on the row.
@@ -391,6 +436,9 @@ public final class FacilitySettings {
    // Transfusion consent before a blood request (BloodRequestStore.create, V1261): 1 = required (WHO / AABB informed consent for transfusion), 0 = the request is never held for it (default, owner 22 Dec 2026).
    // What was ticked is recorded either way, and the consent before the transfusion itself is another check that does not change.
    SettingSpec.number("blood_request_consent_required","Recorded transfusion consent is required before blood is requested (1 = yes, 0 = no)","Consentement transfusionnel enregistré exigé avant une demande de sang (1 = oui, 0 = non)",0,0,1),
+   // One person may record and validate a blood group or a crossmatch (BloodStore.decideLab, V1334): 0 = two people (default, AABB Technical Manual),
+   // 1 = one person may, for a shift with one technician; the row says so and another person confirms it afterwards. The bedside checks do not change.
+   SettingSpec.number("blood_lab_one_person_allowed","One person may record and validate a blood group or a cross-match (1 = yes, 0 = no)","Une seule personne peut saisir et valider un groupage ou une épreuve de compatibilité (1 = oui, 0 = non)",0,0,1),
    SettingSpec.number("blood_shelf_life_days_platelets","Shelf life of platelets, in days from collection","Durée de conservation des plaquettes, en jours après prélèvement",5,1,7)));
   m.put("M27",List.of(
    SettingSpec.number("identity_max_age_seconds","Seconds an identity check stays valid for a release step","Secondes de validité du contrôle d'identité pour une remise",15,5,120),

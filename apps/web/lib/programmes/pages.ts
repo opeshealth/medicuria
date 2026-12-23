@@ -81,6 +81,7 @@ const ERR:Record<string,[string,string]>={
  source_changed:["Cases changed since the draft. Draft again.","Les cas ont changé depuis le brouillon. Refaites le brouillon."],
  health_id_off:["OHN Health ID search is off for this hospital. Registration and care continue.","La recherche d'identifiant de santé OHN est désactivée pour cet hôpital. L'enregistrement et les soins continuent."],
  ohn_unavailable:["OHN is not reachable. Care continues; link the Health ID later.","OHN est injoignable. Les soins continuent ; liez l'identifiant de santé plus tard."],
+ health_id_from_ohn:["A Health ID is not typed as a link. Find it with the Health ID search: OHN confirms it first.","Un identifiant de santé ne se saisit pas comme lien. Cherchez-le avec la recherche d'identifiant de santé : OHN le confirme d'abord."],
  health_id_not_found:["OHN does not know this Health ID or it is not active.","OHN ne connaît pas cet identifiant de santé ou il n'est pas actif."],
  ohn_refused:["OHN refused the request.","OHN a refusé la demande."],
  health_id_already_linked:["This patient already has an OHN Health ID link.","Ce patient a déjà un lien d'identifiant de santé OHN."],

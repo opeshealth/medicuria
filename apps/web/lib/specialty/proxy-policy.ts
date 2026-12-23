@@ -34,7 +34,7 @@ export function upstreamRoute(route:string){
  m=route.match(new RegExp("^cfg-(package|pathway)/("+uuid+")/(approve|suspend|retire)$"));
  return m?base+"/config/"+(m[1]==="package"?"packages":"pathways")+"/"+m[2]+"/"+m[3]:null;
 }
-const ALLOWED_GET=new Set(["limit","status","package","followupDue"]);
+const ALLOWED_GET=new Set(["limit","status","package","followupDue","patient"]);
 export function scopedQuery(method:"GET"|"POST",search:URLSearchParams){
  if(method==="POST")return search.size===0?new URLSearchParams():null;
  const keys=[...search.keys()];
@@ -47,6 +47,7 @@ export function scopedQuery(method:"GET"|"POST",search:URLSearchParams){
  }
  if(search.has("status")){const v=search.get("status")!;if(!STATUSES.includes(v))return null;out.set("status",v);}
  if(search.has("package")){const v=search.get("package")!;if(!PACKAGES.includes(v))return null;out.set("package",v);}
+ if(search.has("patient")){const v=search.get("patient")!;if(!new RegExp("^"+uuid+"$").test(v))return null;out.set("patient",v.toLowerCase());}
  if(search.has("followupDue")){const v=search.get("followupDue")!;if(v!=="true")return null;out.set("followupDue",v);}
  return out;
 }

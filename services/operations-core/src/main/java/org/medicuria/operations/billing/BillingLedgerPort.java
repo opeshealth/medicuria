@@ -47,8 +47,8 @@ public interface BillingLedgerPort {
   */
  EncounterChargesView chargesForEncounter(OperationWorkflow.Actor actor,UUID encounterRef);
  /**
-  * M20 settlement by claim: settles the ONE live ALLOCATED payer share whose claimRef equals {@code claimRef}. The amount and
-  * currency must equal the allocation exactly (short or over payment is a finance decision M19 does not make: "settlement_amount_mismatch").
+  * M20 settlement by claim: settles the live ALLOCATED payer shares whose claimRef equals {@code claimRef}, for exactly the amount paid. When the insurer
+  * pays less, the rest goes back to the patient's bill; when the shares cover less than was paid, the call is refused ("settlement_amount_mismatch").
   * Idempotent on the command key. Returns the id of the PAYER_SETTLEMENT journal as the posting reference. Grant m19:payer.
   */
  ClaimSettlementView settleClaim(Cmd cmd,String claimRef,long amountMinor,String currency,String paymentRef);

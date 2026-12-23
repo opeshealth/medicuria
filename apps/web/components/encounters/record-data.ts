@@ -146,6 +146,18 @@ export function parseVisits(body:unknown,patient:string):Visit[]|null{
   .sort((a,b)=>(Date.parse(b.startedAt??"")||0)-(Date.parse(a.startedAt??"")||0)):null;
 }
 
+/** The measurements shown per visit: the service's code and the column it fills. */
+export const VISIT_VITALS=[["BODY_TEMPERATURE","temp"],["BP_SYSTOLIC","sys"],["BP_DIASTOLIC","dia"],["HEART_RATE","pulse"],["SPO2_ROOM_AIR","spo2"],["BODY_WEIGHT","weight"]] as const;
+export type VitalRow={at:string}&Record<string,string>;
+/** One row per moment of measurement, newest first; `urls` are the reads of VISIT_VITALS in the same order. A rejected or replaced value is left out. */
+export function vitalRows(reads:Record<string,FetchState>,urls:readonly string[]):VitalRow[]{
+ const by=new Map<string,Record<string,string>>();
+ VISIT_VITALS.forEach(([,col],i)=>{const s=urls[i]?reads[urls[i]]:undefined;if(s?.phase!=="ready")return;
+  for(const o of listOf(s.body,["observations"])??[]){const at=timeOf(o,["measuredAt"]);if(!at||/^(REJECTED|INVALIDATED|CORRECTED|SUPERSEDED)/.test(str(o.status)))continue;
+   const row=by.get(at)??{};row[col]=str(o.value)+(str(o.unit)&&col!=="temp"?" "+str(o.unit):"");by.set(at,row);}});
+ return [...by].sort((a,b)=>Date.parse(b[0])-Date.parse(a[0])).map(([at,v])=>({...v,at}));
+}
+
 export type FetchState={phase:"reading"|"ready"|"denied"|"failed";body:unknown};
 /** One GET per address, all at once; a refusal or a failure is said as such, never as an empty list. */
 export function useReads(urls:readonly (string|null)[]):Record<string,FetchState>{

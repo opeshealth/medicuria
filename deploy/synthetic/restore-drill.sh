@@ -27,6 +27,7 @@ set_member_kind() {
     "medicuria-$2-globals.sql"|"medicuria-$2-globals.sql.enc") echo globals ;;
     "medicuria-$2-databases.txt") echo databases ;;
     "medicuria-$2-secrets.tar.gz.enc") echo secrets ;;
+    "medicuria-$2-documents.tar.gz.enc") echo documents ;;
     medicuria-"$2"-*.dump|medicuria-"$2"-*.dump.enc) echo dump ;;
     *) echo unknown ;;
   esac
@@ -64,7 +65,7 @@ drill_main() {
 
   say "verifying checksums of $MAN"
   (cd "$DIR" && sha256sum --strict -c -- "$MAN") >&2 || die "checksum verification failed"
-  local members=() DUMPS=() GLOBALS="" DBLIST="" SECRETS="" sealed=0 f
+  local members=() DUMPS=() GLOBALS="" DBLIST="" SECRETS="" DOCUMENTS="" sealed=0 f
   mapfile -t members < <(awk '{f=$2; sub(/^\*/,"",f); print f}' "$DIR/$MAN" | tr -d '\r')
   for f in "${members[@]}"; do
     case "$(set_member_kind "$f" "$STAMP")" in
@@ -72,6 +73,7 @@ drill_main() {
       globals) GLOBALS="$f" ;;
       databases) DBLIST="$f" ;;
       secrets) SECRETS="$f" ;;
+      documents) DOCUMENTS="$f" ;;
       *) die "unexpected file in the set: $f" ;;
     esac
     case "$f" in *.enc) sealed=1 ;; esac
@@ -93,6 +95,10 @@ drill_main() {
     plain "$SECRETS" | gzip -t || die "the secrets archive is not a readable gzip file"
     plain "$SECRETS" | tar -tzf - | grep -cxF secrets/clinical-core/service.env >/dev/null || die "the secrets archive has no clinical-core/service.env (patient-data key)"
     secret_note="PASS secrets archive opens and holds clinical-core/service.env"
+    if [ -n "$DOCUMENTS" ]; then
+      plain "$DOCUMENTS" | tar -tzf - >/dev/null || die "the archive with images and attachments cannot be read"
+      secret_note="$secret_note; PASS images and attachments archive opens"
+    fi
   fi
 
   RUN="$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')"

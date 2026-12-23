@@ -14,6 +14,186 @@
     }
   },
   "paths": {
+    "/api/v1/clinical/patients/{patientId}/death-mark": {
+      "get": {
+        "operationId": "readDeathMark",
+        "summary": "The death mark in force (V1241). revision 0 when none was ever recorded. The patient read also carries deceased: true while it is in force.",
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The mark",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "patientId",
+                    "deceased",
+                    "revision"
+                  ],
+                  "properties": {
+                    "patientId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "deceased": {
+                      "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "DEATH_CONFIRMATION",
+                        "STAY_OUTCOME",
+                        "EMERGENCY_OUTCOME",
+                        "RECORDS"
+                      ]
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "occurredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "recordedBy": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "recordedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication_required"
+          },
+          "403": {
+            "description": "permission_denied"
+          },
+          "404": {
+            "description": "not_found"
+          },
+          "503": {
+            "description": "unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "changeDeathMark",
+        "summary": "Mark a death outside the hospital, or take a wrong mark back, with a reason (patient:identity-verify). While the mark is in force new visits, arrivals, appointment proofs and orders are refused with 409 patient_deceased.",
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "commandId",
+                  "expectedRevision",
+                  "deceased",
+                  "reason"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedRevision": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "deceased": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  },
+                  "occurredAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Only with deceased true; the present time when left out."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replay of the same command"
+          },
+          "201": {
+            "description": "Recorded"
+          },
+          "400": {
+            "description": "invalid_request"
+          },
+          "401": {
+            "description": "authentication_required"
+          },
+          "403": {
+            "description": "permission_denied"
+          },
+          "404": {
+            "description": "not_found"
+          },
+          "409": {
+            "description": "stale_revision, command_id_reused"
+          },
+          "422": {
+            "description": "invalid_reason, invalid_value"
+          },
+          "503": {
+            "description": "unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/clinical/patients": {
       "post": {
         "operationId": "registerPatientProvisional",
@@ -684,6 +864,10 @@
                   },
                   "approve": {
                     "type": "boolean"
+                  },
+                  "openWorkSeen": {
+                    "type": "boolean",
+                    "description": "True when the approver was shown the work still open on the record to be closed (openWork in the merge queue). Without it an approval that leaves open work answers 409 open_work."
                   },
                   "reasonCode": {
                     "type": "string",

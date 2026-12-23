@@ -248,10 +248,10 @@ public final class ProcurementService {
      &&FacilitySettings.number(jdbc,actor.cell(),actor.facility(),"M22","receipt_quarantine_on_receipt")!=0;
     java.time.LocalDate expiry=l.expiryDate()==null?null:java.time.LocalDate.parse(l.expiryDate());
     if(createsStock&&expiry!=null){
-     if(!expiry.isAfter(java.time.LocalDate.now()))throw new WorkflowViolation("lot_expired");
+     if(!expiry.isAfter(store.hospitalToday()))throw new WorkflowViolation("lot_expired");
      long warnDays=Math.max(FacilitySettings.number(jdbc,actor.cell(),actor.facility(),"M22","expiry_warning_days"),
       FacilitySettings.number(jdbc,actor.cell(),actor.facility(),"M22","receipt_min_shelf_life_days"));
-     if(expiry.isBefore(java.time.LocalDate.now().plusDays(warnDays))){
+     if(expiry.isBefore(store.hospitalToday().plusDays(warnDays))){
       String why=l.shortDatedReason()==null?"":l.shortDatedReason().strip();
       if(why.length()<5||l.shortDatedApprovedBy()==null||l.shortDatedApprovedBy().equals(actor.actor()))
        throw new WorkflowViolation("short_dated_receipt_refused");

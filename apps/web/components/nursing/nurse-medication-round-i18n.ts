@@ -58,6 +58,11 @@ const en={
  whoAnswered:"Who answered",srcPATIENT:"The patient",srcCAREGIVER:"The carer",amendTime:"Correct time given",
  policyMissing:"The hospital's medicine-giving rules are not approved yet, so reasons and identity checks cannot be chosen.",
  unknown:"Not known",
+ suppliedBy:"Supplied by",supHOSPITAL:"The hospital",supFAMILY:"The family",
+ noTimesTitle:"Signed, no times yet",noTimesYet:"No times yet",timesEnded:"The times have ended",
+ noTimesWho:"These medicines are signed but the round has no time for them. The doctor who ordered them, or another doctor who may prescribe, enters the times under Medicines, \u201cIssue dose times for the nurses\u201d.",
+ asNeededTitle:"When needed",asNeededNow:"Give an as-needed dose now",moreOrders:"More orders have no times than this list shows.",
+ x_order_not_as_needed:"This medicine is not ordered as needed.",x_patient_not_in_bed:"The patient is no longer in a bed.",x_patient_deceased:"The patient is recorded as deceased.",
 };
 type K=keyof typeof en;
 const fr:Record<K,string>={
@@ -107,6 +112,11 @@ const fr:Record<K,string>={
  whoAnswered:"Qui a répondu",srcPATIENT:"Le patient",srcCAREGIVER:"L’accompagnant",amendTime:"Heure correcte d’administration",
  policyMissing:"Les règles d’administration de l’hôpital ne sont pas encore approuvées : les motifs et les contrôles d’identité ne peuvent pas être choisis.",
  unknown:"Inconnu",
+ suppliedBy:"Fourni par",supHOSPITAL:"L’hôpital",supFAMILY:"La famille",
+ noTimesTitle:"Signé, pas encore d’horaires",noTimesYet:"Pas encore d’horaires",timesEnded:"Les horaires sont terminés",
+ noTimesWho:"Ces médicaments sont signés mais la tournée n’a pas d’heure pour eux. Le médecin qui les a prescrits, ou un autre médecin autorisé à prescrire, saisit les heures dans Médicaments, « Émettre les heures de dose pour les infirmiers ».",
+ asNeededTitle:"Si besoin",asNeededNow:"Donner une dose si besoin maintenant",moreOrders:"D’autres prescriptions sans horaires ne figurent pas dans cette liste.",
+ x_order_not_as_needed:"Ce médicament n’est pas prescrit si besoin.",x_patient_not_in_bed:"Le patient n’occupe plus de lit.",x_patient_deceased:"Le patient est enregistré comme décédé.",
 };
 export const MED_ROUND_TEXT:Record<Lang,Record<K,string>>={en,fr};
 export type MedKey=K;

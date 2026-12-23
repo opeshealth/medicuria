@@ -1,0 +1,78 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {eventName,handOffReason,linkName} from "../apps/web/lib/service-links.mjs";
+
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replaceAll("\r\n","\n");
+const J="services/clinical-core/src/main/java/org/medicuria/";
+const roots=[J+"production/ProductionCompositionRoot.java",J+"testdeployment/SyntheticTestCompositionRoot.java"];
+
+test("both images send a critical vital sign on, list the hand-offs, remind nurses and use the hospital's day",()=>{
+ for(const f of roots){const s=read(f);
+  for(const part of ["ObservationAlertJdbc","CriticalAlertRelay","ObservationGovernanceHttpHandler","ObservationAdmissionGuard","HandoffHttpHandler","HandoffWatch.configured","NursingTaskReminderRelay"])assert.ok(s.includes(part),f+": "+part);
+  assert.match(s,/HospitalDay\.in\(/,f);assert.match(s,/\.inZone\(/,f);
+ }
+});
+
+test("a date is judged on the hospital's day",()=>{
+ for(const f of ["allergy/AllergyModel.java","allergy/AllergyJdbc.java","registration/RegistrationRequestPolicy.java","nursing/MaternityJdbc.java"])assert.match(read(J+f),/HospitalDay|hospitalDay|LocalDate today/,f);
+});
+
+test("every service of the stack takes the one time zone of the hospital",()=>{
+ const zones=[...read("deploy/synthetic/compose.yaml").matchAll(/^ {6}(MEDICURIA_\w*FACILITY_(?:TIME_)?ZONE): (.*)$/gm)];
+ assert.ok(zones.length>=8);
+ for(const [,key,value] of zones)assert.equal(value.trim(),"${MEDICURIA_FACILITY_TIME_ZONE:-Africa/Douala}",key);
+});
+
+test("prescriptions the pharmacy did not receive are listed with the reason and sent again",()=>{
+ const P="services/pharmacy-core/src/main/java/org/medicuria/pharmacy/",service=read(P+"OrderDeliveryService.java");
+ assert.match(service,/a\.require\(Perm\.ADMIN_REQUEST_HANDLE\)/);assert.match(service,/pharmacy\?"d\.patient_label,":""/,"the administrator sees no patient name");
+ assert.match(service,/db\.audit\(a,key,"ORDER_DELIVERY"/);
+ assert.match(read(P+"FeedRelay.java"),/patient_label=COALESCE\(\?,patient_label\)/);
+ assert.match(read("apps/web/components/pharmacy/drawn/PharmacyDrawnPages.tsx"),/<NotReceived med=\{q\.med\} onSent=\{q\.refresh\}\/>/);
+ assert.match(read("apps/web/components/reliability/Health.tsx"),/<ServiceLinks\/>/);
+ for(const lang of ["en","fr"]){
+  assert.doesNotMatch(handOffReason("UNIT_MISMATCH",lang),/UNIT_MISMATCH/);assert.match(handOffReason("SOMETHING_NEW",lang),/SOMETHING_NEW/,"an unknown reason is never hidden");
+  assert.notEqual(linkName(["observation_alert"],"en"),linkName(["observation_alert"],"fr"));assert.ok(eventName("lab.critical.created","lab_critical",lang));
+ }
+});
+
+test("the administrator holds the two rights of the list, and no patient list comes with them",()=>{
+ const rows=read("deploy/synthetic/init/pilot-roles.catalog").split("\n");
+ assert.ok(rows.includes("itadmin|clinical|aggregate|clinical:hand_offs"));assert.ok(rows.includes("itadmin|pharmacy||pharmacy.admin_request.handle"));
+});
+
+// A right that a service does not know is left out by it: the person then lacks it without anybody noticing. So the two lists are compared here.
+test("every right given for a service is one the service knows",()=>{
+ const domain={pharmacy:"pharmacy-core",nutrition:"nutrition-core",hr:"hr-payroll-core",analytics:"analytics-core",content:"clinical-content-core",insurance:"insurance-core"};
+ const files={"pharmacy-core":"pharmacy/Domain.java","nutrition-core":"nutrition/domain/Domain.java","hr-payroll-core":"hr/domain/Domain.java","analytics-core":"analytics/domain/Domain.java","clinical-content-core":"content/domain/Domain.java","insurance-core":"insurance/InsuranceApplication.java"};
+ const given=[];
+ for(const line of read("deploy/synthetic/init/pilot-roles.catalog").split("\n")){const [who,aud,,perms]=line.split("|");if(!line.startsWith("#")&&perms&&domain[aud])given.push([who,aud,perms]);}
+ for(const [,aud,perms] of read("deploy/synthetic/init/secrets.sh").matchAll(/medicuria-synthetic-([a-z]+)=([a-z0-9_:.,]+)/g))if(domain[aud])given.push(["secrets.sh",aud,perms]);
+ assert.ok(given.length>20);
+ const missing=new Set();
+ for(const [who,aud,perms] of given){
+  const src=read("services/"+domain[aud]+"/src/main/java/org/medicuria/"+files[domain[aud]]);
+  for(const p of perms.split(","))if(p&&!src.includes('"'+p+'"'))missing.add(who+" "+aud+" "+p);
+ }
+ assert.deepEqual([...missing],[]);
+});
+
+test("one installation command starts the hospital's file set, sets the alert receivers and stops when a link is missing",()=>{
+ const install=read("deploy/synthetic/install-hospital.sh"),check=read("deploy/synthetic/check-links.sh");
+ for(const f of ["compose.e2e.yaml","compose.staff-signin.yaml","compose.identity.yaml","set-urgent-alert-receivers.sh --apply","check-links.sh"])assert.ok(install.includes(f),f);
+ assert.ok(install.indexOf("medicuria_stack_has_data")<install.indexOf("up-e2e.sh"),"a machine with data is refused first");
+ assert.doesNotMatch(check,/docker (rm|stop|restart|compose)|psql/,"the check only reads");
+ assert.match(read("deploy/synthetic/upgrade.sh"),/check-links\.sh/);
+});
+
+test("billing that does not answer lets a routine patient go on, marked to be paid, unless the hospital chose to hold",()=>{
+ const s=read(J+"triage/TriagePaymentClearance.java");
+ assert.match(s,/return v==null\|\|!v\.strip\(\)\.equalsIgnoreCase\("HOLD"\)/);assert.match(s,/return goOn\?Answer\.TO_BE_PAID:Answer\.UNAVAILABLE/);
+});
+
+test("a retry on the phone is the same command; the full or old queue is never emptied by itself",()=>{
+ const intents=read("apps/workforce-mobile/src/api/intents.ts"),offline=read("apps/workforce-mobile/src/api/offline.ts");
+ assert.match(intents,/if \(!unanswered\(e\)\) waiting\.delete\(intent\)/);
+ assert.match(offline,/opes\.sync\.item\./);assert.doesNotMatch(offline,/\.shift\(\)|slice\(-200\)/);
+});

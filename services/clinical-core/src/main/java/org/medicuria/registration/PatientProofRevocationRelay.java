@@ -20,6 +20,8 @@ import org.medicuria.security.TrustedAccessContext;
 public final class PatientProofRevocationRelay implements ClinicalOutboxDispatcher.Sink {
  public static final String PREFIX="MEDICURIA_M01_SCHEDULING_";
  static final Set<String> PERMISSIONS=Set.of("m02:proof_revoke");
+ /** A patient was marked as having died (V1241): scheduling cancels the future appointments, the waiting list entries and with them the reminders. */
+ static final String DEATH="patient.death_marked";
  static final String EVENT="patient.identity.proofs_revoked",PATH="/api/v1/scheduling/patient-proofs/revocations";
  private static final UUID SENDER=UUID.nameUUIDFromBytes("medicuria.system.m01-proof-revocation-relay".getBytes(StandardCharsets.UTF_8));
  private static final System.Logger LOG=System.getLogger(PatientProofRevocationRelay.class.getName());
@@ -35,16 +37,17 @@ public final class PatientProofRevocationRelay implements ClinicalOutboxDispatch
   return null;
  }
  static ClinicalOutboxRunner runner(ServiceReader scheduling,ClinicalOutboxDispatcher.Connections dispatcher,Clock clock){
-  return new ClinicalOutboxRunner(new ClinicalOutboxDispatcher(dispatcher,10,Duration.ofSeconds(5),Duration.ofMinutes(5)),Set.of("patient"),null,
-   new PatientProofRevocationRelay(scheduling),clock,null,()->{},Set.of(EVENT));
+  return new ClinicalOutboxRunner(new ClinicalOutboxDispatcher(dispatcher,10,Duration.ofSeconds(5),Duration.ofMinutes(5)),Set.of("patient","patient_death"),null,
+   new PatientProofRevocationRelay(scheduling),clock,null,()->{},Set.of(EVENT,DEATH));
  }
 
  @Override public void publish(ClinicalOutboxDispatcher.Event e) throws Exception {
-  if(!EVENT.equals(e.eventType())||!"patient".equals(e.aggregateType()))throw new IllegalStateException("not an identity proof revocation");
+  boolean death=DEATH.equals(e.eventType())&&"patient_death".equals(e.aggregateType());
+  if(!death&&(!EVENT.equals(e.eventType())||!"patient".equals(e.aggregateType())))throw new IllegalStateException("not an identity proof revocation");
   ServiceReader.Reply reply;
   try{
    reply=scheduling.command(new TrustedAccessContext(e.tenantId(),e.facilityId(),SENDER,Set.of(),Set.of()),PATH,e.eventId(),
-    Map.of("patientRef",e.aggregateId().toString(),"reason","IDENTITY_CHANGED","sourceEventId",e.eventId().toString()));
+    Map.of("patientRef",e.aggregateId().toString(),"reason",death?"DECEASED":"IDENTITY_CHANGED","sourceEventId",e.eventId().toString()));
   }catch(SafetyRefused r){
    LOG.log(System.Logger.Level.WARNING,"M02 unavailable for identity proof revocation (event "+e.eventId()+", attempt "+e.attempt()+"); it is retried");
    throw new ClinicalOutboxDispatcher.Unavailable("M02_UNAVAILABLE");

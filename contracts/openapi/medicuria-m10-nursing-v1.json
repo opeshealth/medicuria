@@ -6111,7 +6111,9 @@
             "ORDER_NOT_DONE",
             "CAESAREAN_CALLED",
             "LABOUR_ALERT",
-            "MOTHER_ALERT"
+            "MOTHER_ALERT",
+            "ANTENATAL_ALERT",
+            "POSTNATAL_ALERT"
            ]
           },
           "patientId": {
@@ -6270,7 +6272,9 @@
             "ORDER_NOT_DONE",
             "CAESAREAN_CALLED",
             "LABOUR_ALERT",
-            "MOTHER_ALERT"
+            "MOTHER_ALERT",
+            "ANTENATAL_ALERT",
+            "POSTNATAL_ALERT"
            ]
           },
           "patientId": {
@@ -7615,6 +7619,153 @@
      },
      "503": {
       "description": "module_not_authorized (default), or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/care-plan-settings": {
+   "get": {
+    "operationId": "getCarePlanSettings",
+    "summary": "Facility setting m10.carePlan.secondPerson: whether a care plan, or a change to one, waits for another person (install default false). Needs nursing_plan:read or clinical:workflow_rules.",
+    "x-kind": "planRule.settings",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The value in force and its last change",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "secondPerson": {
+           "type": "boolean"
+          },
+          "defaultSecondPerson": {
+           "type": "boolean"
+          },
+          "version": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "changedAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time"
+          },
+          "changedBy": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          },
+          "reasonCode": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or unknown field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found"
+     },
+     "409": {
+      "description": "Conflict"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     }
+    }
+   },
+   "post": {
+    "operationId": "changeCarePlanSettings",
+    "summary": "Change m10.carePlan.secondPerson (append-only version with author, time and reason). Needs clinical:workflow_rules.",
+    "x-kind": "planRule.changeSettings",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "secondPerson",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "secondPerson": {
+          "type": "boolean"
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replay of the same command"
+     },
+     "201": {
+      "description": "Done"
+     },
+     "400": {
+      "description": "Malformed request or unknown field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "409": {
+      "description": "The current state does not allow it"
+     },
+     "422": {
+      "description": "Invalid input"
+     },
+     "404": {
+      "description": "Not found"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
      }
     }
    }

@@ -26,8 +26,8 @@ export function DecisionsCard(){
  const [failed,setFailed]=useState(false);
  const load=useCallback(()=>{
   const c=new AbortController();
-  void call<{items:Step[]}>("GET","domain-steps",{signal:c.signal,query:{status:"PROPOSED"}}).then(r=>{if(c.signal.aborted)return;if(r.ok)setSteps(r.data.items??[]);else setFailed(true);});
-  void call<{proposals:Plan[]}>("GET","establishment",{signal:c.signal}).then(r=>{if(c.signal.aborted)return;if(r.ok)setPlans(r.data.proposals??[]);else setFailed(true);});
+  void call<{items:Step[]}>("GET","domain-steps",{signal:c.signal,query:{status:"PROPOSED"}}).then(r=>{if(c.signal.aborted)return;setSteps(old=>r.ok?r.data.items??[]:old??[]);if(!r.ok)setFailed(true);});
+  void call<{proposals:Plan[]}>("GET","establishment",{signal:c.signal}).then(r=>{if(c.signal.aborted)return;setPlans(old=>r.ok?r.data.proposals??[]:old??[]);if(!r.ok)setFailed(true);});
   return()=>c.abort();
  },[]);
  useEffect(()=>load(),[load]);
@@ -46,7 +46,7 @@ export function DecisionsCard(){
   ...(plans??[]).map(x=>({key:"h"+x.id,what:t("Headcount","Effectif"),detail:`${position(x.positionId)} · ${x.plannedHeadcount}${x.reason?` · ${x.reason}`:""}`,at:x.proposedAt,
    path:`establishment/proposals/${x.id}/decision`,version:x.version}))];
  return <DwCard title={t("Decisions for a second person","Décisions pour une seconde personne")}>
-  {steps===null&&plans===null&&!failed?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:
+  {steps===null||plans===null?<p className="fnote" role="status" style={{minBlockSize:"8rem"}}>{t("Loading…","Chargement…")}</p>:
    rows.length?<DwTable cols={[t("What","Objet"),t("Detail","Détail"),t("Proposed","Proposé le"),""]} keys={rows.map(r=>r.key)} label={t("Decisions for a second person","Décisions pour une seconde personne")}
     rows={rows.map(r=>[<b key="w">{r.what}</b>,<span key="d">{r.detail}</span>,<span key="a">{fmtDate(r.at,lang)}</span>,
      <span key="b" className="cx-row"><Btn kind="p" label={t("Approve","Approuver")} icon={Check} onClick={()=>decide(r.path,r.version,true,r.what)}/>

@@ -28,7 +28,9 @@ public final class EmergencyCaseEvents {
  /** V840: who an escalation calls. */
  public static final Set<String> ESCALATE_TO=Set.of("DOCTOR","CHARGE");
  public static final Set<String> STAGES=Set.of("TREATMENT","OBSERVATION","LEAVING");
- public static final Set<String> OUTCOMES=Set.of("DISCHARGED","ADMITTED","TRANSFERRED","DECEASED","LEFT_AGAINST_ADVICE","LEFT_UNSEEN","ABSCONDED");
+ public static final Set<String> OUTCOMES=Set.of("DISCHARGED","ADMITTED","TRANSFERRED","DECEASED","DEAD_ON_ARRIVAL","LEFT_AGAINST_ADVICE","LEFT_UNSEEN","ABSCONDED");
+ /** Died here, or brought in already dead: the same death form and mortuary steps. */
+ static final Set<String> DEATHS=Set.of("DECEASED","DEAD_ON_ARRIVAL");
  private static final Pattern CODE=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9 _./-]{0,39}$");
 
  /** party, sealNumber and dueAt are the V1169 members: who receives, the mortuary seal, and when the next observation review is due. */
@@ -175,6 +177,7 @@ public final class EmergencyCaseEvents {
    SafetySql.exec(c,"INSERT INTO emergency_case_events (tenant_id,facility_id,event_id,command_id,case_id,patient_id,kind,code,note,content_digest,recorded_by,recorded_at,party,seal_number,due_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,caseId,patientId,kind,code,note,digest,a.actorId(),Timestamp.from(now),x.party(),x.sealNumber(),due==null?null:Timestamp.from(due));
    ConsultationJdbc.audit(c,a,caseId,patientId,"emergency.case."+kind.toLowerCase(Locale.ROOT),code,now);
+   if("OUTCOME_CONFIRMED".equals(kind)&&TriageOutcomeClosure.GONE.contains(code))leaveQueues(c,a,caseId,patientId,code,now);
    // References only: no note, no patient.
    SafetySql.exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,?,?,1,?,?::jsonb)",
     a.tenantId(),a.facilityId(),UUID.randomUUID(),AGGREGATE,id,1,RECORDED,caseId,"{\"eventId\":\""+id+"\",\"caseId\":\""+caseId+"\",\"kind\":\""+kind+"\"}");
@@ -182,13 +185,25 @@ public final class EmergencyCaseEvents {
   });
  }
 
+ /** A patient who left or died waits for no doctor: the case's waiting tickets and held requests end with the confirmation. A consultation under way is the doctor's to end. */
+ private static void leaveQueues(Connection c,TrustedAccessContext a,UUID caseId,UUID patientId,String outcome,Instant now) throws SQLException {
+  ConsultationJdbc.lockPatient(c,a,patientId);
+  String why="emergency outcome confirmed: "+outcome;
+  for(UUID held:SafetySql.query(c,"SELECT hold_id FROM consultation_held_requests WHERE patient_id=? AND triage_case_id=? AND released_at IS NULL ORDER BY held_at,hold_id",r->r.getObject(1,UUID.class),patientId,caseId))
+   ConsultationJdbc.closeHold(c,a,held,patientId,"NOT_NEEDED",null,"hold.dropped",why,now);
+  for(UUID entry:SafetySql.query(c,"SELECT entry_id FROM consultation_queue_entries WHERE patient_id=? AND triage_case_id=? AND state IN ('WAITING','CALLED') FOR NO KEY UPDATE",r->r.getObject(1,UUID.class),patientId,caseId)){
+   SafetySql.exec(c,"UPDATE consultation_queue_entries SET state='REMOVED',ended_at=?,end_reason=?,revision=revision+1,updated_by=?,updated_at=? WHERE entry_id=?",now,why,a.actorId(),now,entry);
+   ConsultationJdbc.audit(c,a,entry,patientId,"queue.remove",why,now);
+  }
+ }
+
  /** V1169 rules of the hand-off steps (the database trigger emergency_handoff_guard checks the same). */
  private static void handoff(Connection c,TrustedAccessContext a,UUID caseId,String kind) throws SQLException {
   var outcome=SafetySql.one(c,"SELECT code,recorded_at FROM emergency_case_events WHERE case_id=? AND kind='OUTCOME' ORDER BY recorded_at DESC,event_id DESC LIMIT 1",
    r->new Object[]{r.getString(1),r.getTimestamp(2)},caseId).orElseThrow(()->new ConsultationJdbc.Refused("no_outcome"));
   if("MORTUARY_SENT".equals(kind)){
-   if(!"DECEASED".equals(outcome[0]))throw new ConsultationJdbc.Refused("wrong_outcome");
-   if(SafetySql.one(c,"SELECT 1 FROM emergency_case_events WHERE case_id=? AND kind='OUTCOME_CONFIRMED' AND code='DECEASED' AND recorded_at>=? LIMIT 1",r->1,caseId,outcome[1]).isEmpty())
+   if(!DEATHS.contains(outcome[0]))throw new ConsultationJdbc.Refused("wrong_outcome");
+   if(SafetySql.one(c,"SELECT 1 FROM emergency_case_events WHERE case_id=? AND kind='OUTCOME_CONFIRMED' AND code=? AND recorded_at>=? LIMIT 1",r->1,caseId,outcome[0],outcome[1]).isEmpty())
     throw new ConsultationJdbc.Refused("not_confirmed");
    if(SafetySql.one(c,"SELECT 1 FROM emergency_case_events WHERE case_id=? AND kind='MORTUARY_SENT' LIMIT 1",r->1,caseId).isPresent())throw new ConsultationJdbc.Refused("already_sent");
    return;
@@ -198,7 +213,8 @@ public final class EmergencyCaseEvents {
    r->new Object[]{r.getObject(1,UUID.class),r.getTimestamp(2)},caseId,outcome[1]);
   if("HANDOVER_SENT".equals(kind)){if(sent.isPresent())throw new ConsultationJdbc.Refused("already_sent");return;}
   if(sent.isEmpty())throw new ConsultationJdbc.Refused("no_handover");
-  if(a.actorId().equals(sent.get()[0]))throw new ConsultationJdbc.Refused("own_handover");
+  // The hospital says whether one person may send and accept (V1237 checks and stamps the same rule).
+  if(a.actorId().equals(sent.get()[0])&&!WorkflowRules.on(c,a,WorkflowRule.TRIAGE_EMERGENCY_HANDOVER_SAME_PERSON))throw new ConsultationJdbc.Refused("own_handover");
   if(SafetySql.one(c,"SELECT 1 FROM emergency_case_events WHERE case_id=? AND kind='HANDOVER_ACCEPTED' AND recorded_at>=? LIMIT 1",r->1,caseId,sent.get()[1]).isPresent())
    throw new ConsultationJdbc.Refused("already_accepted");
  }
@@ -219,7 +235,7 @@ public final class EmergencyCaseEvents {
      +"NOT EXISTS (SELECT 1 FROM emergency_case_events o WHERE o.case_id=x.case_id AND o.kind='OUTCOME_CONFIRMED' AND NOT EXISTS (SELECT 1 FROM emergency_case_events n WHERE n.case_id=x.case_id AND n.kind='OUTCOME' AND n.recorded_at>o.recorded_at)) "
      +"OR (x.kind='HANDOVER_SENT' AND NOT EXISTS (SELECT 1 FROM emergency_case_events h WHERE h.case_id=x.case_id AND h.kind='HANDOVER_ACCEPTED' AND h.recorded_at>=x.recorded_at)) "
      +"OR (x.kind='OUTCOME_CONFIRMED' AND x.code IN ('ADMITTED','TRANSFERRED') AND NOT EXISTS (SELECT 1 FROM emergency_case_events h WHERE h.case_id=x.case_id AND h.kind='HANDOVER_ACCEPTED')) "
-     +"OR (x.kind='OUTCOME_CONFIRMED' AND x.code='DECEASED' AND NOT EXISTS (SELECT 1 FROM emergency_case_events d WHERE d.case_id=x.case_id AND d.kind='MORTUARY_SENT')))) "
+     +"OR (x.kind='OUTCOME_CONFIRMED' AND x.code IN ('DECEASED','DEAD_ON_ARRIVAL') AND NOT EXISTS (SELECT 1 FROM emergency_case_events d WHERE d.case_id=x.case_id AND d.kind='MORTUARY_SENT')))) "
      +"ORDER BY e.recorded_at DESC,e.event_id DESC LIMIT 10000) k ORDER BY recorded_at,event_id",EmergencyCaseEvents::event,Timestamp.from(since),Timestamp.from(week));
    return fold(events,since,sexOf);
   });
@@ -250,7 +266,7 @@ public final class EmergencyCaseEvents {
    }
   }
   // A corrected outcome counts once, as its latest value; a death is listed by its latest outcome only.
-  for(var e:events)if("OUTCOME".equals(e.kind())&&"DECEASED".equals(cur.get(e.caseId())[3])&&e.recordedAt().equals(times.get(e.caseId())[0])&&!e.recordedAt().isBefore(since))deaths.add(e);
+  for(var e:events)if("OUTCOME".equals(e.kind())&&DEATHS.contains(String.valueOf(cur.get(e.caseId())[3]))&&e.recordedAt().equals(times.get(e.caseId())[0])&&!e.recordedAt().isBefore(since))deaths.add(e);
   var sex=sexOf.apply(outcomeToday.keySet().stream().map(patient::get).toList());
   Map<String,Map<String,Integer>> bySex=new TreeMap<>();
   for(var o:outcomeToday.entrySet()){

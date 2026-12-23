@@ -439,10 +439,10 @@ public final class DoseAdministrationJdbc {
    if(witness&&attestation==null)throw new SafetyRefused("witness_required");
    UUID witnessId=attestation==null?null:witnessOf(c,a,attestation,in.doseId(),"ADMINISTRATION");
    long committed=advanceIfRegistered(c,a,l,in.doseId(),1,"ADMINISTERED",command,auth,now);
-   SafetySql.exec(c,"INSERT INTO medication_dose_records (tenant_id,facility_id,dose_id,command_id,request_hash,patient_id,order_id,order_version,outcome,check_id,entry_mode,medication_system,medication_code,medication_version,medication_display,dose_value,dose_unit_system,dose_unit_code,route_system,route_code,site_system,site_code,occurred_at,late_reason_code,downtime_ref,witness_attestation_id,witness_id,actor_id,recorded_at,safety_snapshot_state,safety_inputs,checked_safety_revision,committed_safety_revision,policy_version,authorization_ref,batch_number,product_expiry,infusion_rate,pain_score,wasted_amount,comment_text) VALUES (?,?,?,?,?,?,?,?,'ADMINISTERED',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?,?,?,?,?,?,?,?)",
+   SafetySql.exec(c,"INSERT INTO medication_dose_records (tenant_id,facility_id,dose_id,command_id,request_hash,patient_id,order_id,order_version,outcome,check_id,entry_mode,medication_system,medication_code,medication_version,medication_display,dose_value,dose_unit_system,dose_unit_code,route_system,route_code,site_system,site_code,occurred_at,late_reason_code,downtime_ref,witness_attestation_id,witness_id,actor_id,recorded_at,safety_snapshot_state,safety_inputs,checked_safety_revision,committed_safety_revision,policy_version,authorization_ref,batch_number,product_expiry,infusion_rate,pain_score,wasted_amount,comment_text,supplied_by) VALUES (?,?,?,?,?,?,?,?,'ADMINISTERED',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),in.doseId(),command,h,in.patientId(),o.orderId(),o.orderVersion(),in.checkId(),in.entryMode(),o.medication().system(),o.medication().code(),o.medicationVersion(),o.medicationDisplay(),in.doseValue(),in.unit().system(),in.unit().code(),in.route().system(),in.route().code(),
     in.site()==null?null:in.site().system(),in.site()==null?null:in.site().code(),in.occurredAt(),in.lateReasonCode(),in.downtimeRef(),attestation,witnessId,a.actorId(),now,downtime?"NOT_EVALUATED":"COMPLETE",downtime?"[]":inputsJson(s),l.revision(),committed,p.version(),auth,
-    DoseAdministrationModel.strip(details.batchNumber()),details.productExpiry(),DoseAdministrationModel.strip(details.rate()),details.painScore(),DoseAdministrationModel.strip(details.wastedAmount()),DoseAdministrationModel.strip(details.comment()));
+    DoseAdministrationModel.strip(details.batchNumber()),details.productExpiry(),DoseAdministrationModel.strip(details.rate()),details.painScore(),DoseAdministrationModel.strip(details.wastedAmount()),DoseAdministrationModel.strip(details.comment()),details.suppliedBy());
    ContentPin.record(c,a,ContentPin.DOSE_RECORD,in.doseId(),pins,now,auth);
    fault.at("after_effect");
    Map<String,Object> ev=new LinkedHashMap<>();ev.put("doseId",in.doseId().toString());ev.put("patientId",in.patientId().toString());ev.put("orderId",o.orderId().toString());ev.put("orderVersion",o.orderVersion());ev.put("entryMode",in.entryMode());ev.put("safetyRevision",committed);
@@ -524,7 +524,7 @@ public final class DoseAdministrationJdbc {
  }
 
  // ------------------------------------------------------------------------------------------------ reads (each one audited)
- private static final String REC="dose_id,patient_id,order_id,order_version,outcome,entry_mode,medication_system,medication_code,medication_version,medication_display,dose_value,dose_unit_system,dose_unit_code,route_system,route_code,site_system,site_code,occurred_at,reason_code,escalation_ref,review_at,late_reason_code,downtime_ref,witness_id,actor_id,recorded_at,safety_snapshot_state,checked_safety_revision,committed_safety_revision,batch_number,product_expiry,infusion_rate,pain_score,wasted_amount,comment_text,details_text";
+ private static final String REC="dose_id,patient_id,order_id,order_version,outcome,entry_mode,medication_system,medication_code,medication_version,medication_display,dose_value,dose_unit_system,dose_unit_code,route_system,route_code,site_system,site_code,occurred_at,reason_code,escalation_ref,review_at,late_reason_code,downtime_ref,witness_id,actor_id,recorded_at,safety_snapshot_state,checked_safety_revision,committed_safety_revision,batch_number,product_expiry,infusion_rate,pain_score,wasted_amount,comment_text,details_text,supplied_by";
  private static String coded(String s,String c){return s==null?null:s+" | "+c;}
  private static BigDecimal plain(BigDecimal d){return d==null?null:new BigDecimal(d.stripTrailingZeros().toPlainString());}
  private static Map<String,Object> recordMap(ResultSet r) throws SQLException {
@@ -535,7 +535,7 @@ public final class DoseAdministrationJdbc {
   m.put("occurredAt",r.getTimestamp(18).toInstant().toString());m.put("reasonCode",r.getString(19));m.put("escalationRef",r.getString(20));m.put("reviewAt",r.getTimestamp(21)==null?null:r.getTimestamp(21).toInstant().toString());m.put("lateReasonCode",r.getString(22));m.put("downtimeRef",r.getString(23));
   m.put("witnessId",r.getString(24));m.put("actorId",r.getString(25));m.put("recordedAt",r.getTimestamp(26).toInstant().toString());m.put("safetySnapshotState",r.getString(27));m.put("checkedSafetyRevision",r.getLong(28));m.put("committedSafetyRevision",r.getLong(29));
   long pain=r.getLong(33);Long painScore=r.wasNull()?null:pain;
-  m.put("batchNumber",r.getString(30));m.put("productExpiry",r.getString(31));m.put("rate",r.getString(32));m.put("painScore",painScore);m.put("wastedAmount",r.getString(34));m.put("comment",r.getString(35));m.put("details",r.getString(36));
+  m.put("batchNumber",r.getString(30));m.put("productExpiry",r.getString(31));m.put("rate",r.getString(32));m.put("painScore",painScore);m.put("wastedAmount",r.getString(34));m.put("comment",r.getString(35));m.put("details",r.getString(36));m.put("suppliedBy",r.getString(37));
   return m;
  }
  private static Optional<Map<String,Object>> record(Connection c,TrustedAccessContext a,UUID dose) throws SQLException {
@@ -603,9 +603,28 @@ public final class DoseAdministrationJdbc {
    var snap=PatientSafetyState.readForDisplay(c,a,patient,p.requiredSafetyInputIds(),now);
    Map<String,Object> s=new LinkedHashMap<>();s.put("revision",snap.safetyRevision());s.put("registryConfigured",snap.registryConfigured());s.put("complete",snap.complete());s.put("missingInputIds",snap.missingInputIds());s.put("staleInputIds",snap.staleInputIds());s.put("displayOnly",true);
    Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",patient.toString());ctx.patient(m,patient,ctx.weight(patient));m.put("doses",out);m.put("safety",s);
+   putWithoutTimes(m,c,a,ports.orders(),Set.of(patient),now);
    SafetyAudit.record(c,a,patient,DoseAdministrationModel.MODULE,"medication.read.mar",null,auth,"OK",null);
    return m;
   });
+ }
+
+ /** The orders of the round that have no dose to come (no times yet, times ended) and the as-needed ones, at most 200: display only. A source that cannot answer refuses, so the round never looks empty by mistake. */
+ private static final int WITHOUT_TIMES_CAP=200;
+ private static void putWithoutTimes(Map<String,Object> out,Connection c,TrustedAccessContext a,DoseOrderPort source,Set<UUID> patients,Instant now) throws SQLException {
+  var rows=source.withoutTimes(c,a,patients,now,WITHOUT_TIMES_CAP+1);
+  var shown=rows.stream().limit(WITHOUT_TIMES_CAP).filter(o->MedicationModel.inScope(a,o.patientId())).toList();
+  Set<UUID> people=new LinkedHashSet<>();for(var o:shown)people.add(o.patientId());
+  var beds=PatientBedReads.current(c,a.tenantId(),a.facilityId(),people);
+  List<Object> list=new ArrayList<>();
+  for(var o:shown){
+   var bed=beds.get(o.patientId());Map<String,Object> m=new LinkedHashMap<>();
+   m.put("orderId",o.orderId().toString());m.put("orderVersion",o.orderVersion());m.put("patientId",o.patientId().toString());m.put("encounterId",o.encounterId().toString());m.put("prescriberId",o.prescriberId().toString());
+   m.put("medicationDisplay",o.display());m.put("doseValue",o.doseValue()==null?null:plain(o.doseValue()).toPlainString());m.put("unit",o.unitCode());m.put("route",o.routeCode());m.put("frequency",o.frequencyCode());
+   m.put("need",o.need());m.put("lastGivenAt",o.lastGivenAt()==null?null:o.lastGivenAt().toString());m.put("ward",bed==null?null:bed.ward());m.put("bed",bed==null?null:bed.bed());
+   list.add(m);
+  }
+  out.put("withoutTimes",list);out.put("withoutTimesTruncated",rows.size()>WITHOUT_TIMES_CAP);
  }
 
  static final int WORKLIST_CAP=1000;
@@ -645,6 +664,7 @@ public final class DoseAdministrationJdbc {
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("items",items);out.put("page",(long)page);out.put("size",(long)size);out.put("total",(long)due.size());
    out.put("overdue",late);out.put("truncated",truncated);
+   putWithoutTimes(out,c,a,ports.orders(),facilityWide?null:a.permittedPatientIds(),now);
    SafetyAudit.record(c,a,null,DoseAdministrationModel.MODULE,"medication.read.worklist",null,auth,"OK",null);
    return out;
   });
@@ -860,7 +880,9 @@ public final class DoseAdministrationJdbc {
   });
  }
 
- private static Map<String,Object> concept(String system,String code){Map<String,Object> g=new LinkedHashMap<>();g.put("system",system);g.put("code",code);return Map.of("coding",List.of(g));}
+ private static Map<String,Object> concept(String system,String code){return MedicationModel.fhirConcept(system,code,null);}
+ /** medication[x] is required (1..1): the coded medicine with its name as recorded; a dose not given and written without a code says so in words. */
+ private static Map<String,Object> medicine(String system,String code,String name){return code==null&&name==null?Map.of("text","Medicine not recorded; see the request"):MedicationModel.fhirConcept(system,code,name);}
  private static Map<String,Object> ref(String ref){return Map.of("reference",ref);}
  private static Map<String,Object> performer(String function,String actor){
   Map<String,Object> g=new LinkedHashMap<>();g.put("system","http://terminology.hl7.org/CodeSystem/med-admin-perform-function");g.put("code",function);
@@ -886,13 +908,13 @@ public final class DoseAdministrationJdbc {
    Map<String,Object> id=new LinkedHashMap<>();id.put("system","urn:medicuria:dose-id");id.put("value",dose.toString());f.put("identifier",List.of(id));
    f.put("status",status);
    if(r.get("reasonCode")!=null)f.put("statusReason",List.of(Map.of("text",r.get("reasonCode"))));
-   f.put("medicationCodeableConcept",concept((String)r.get("medicationSystem"),(String)r.get("medicationCode")));
+   f.put("medicationCodeableConcept",medicine((String)r.get("medicationSystem"),(String)r.get("medicationCode"),(String)r.get("medicationDisplay")));
    f.put("subject",ref("Patient/"+r.get("patientId")));f.put("effectiveDateTime",when);
    List<Object> perf=new ArrayList<>();perf.add(performer("performer",(String)r.get("actorId")));if(witness!=null)perf.add(performer("witness",witness));f.put("performer",perf);
    f.put("request",ref("MedicationRequest/"+r.get("orderId")));
    if(doseValue!=null){
-    Map<String,Object> q=new LinkedHashMap<>();q.put("value",new BigDecimal(doseValue));q.put("system",unitS);q.put("code",unitC);
-    Map<String,Object> d=new LinkedHashMap<>();if(siteS!=null)d.put("site",concept(siteS,siteC));d.put("route",concept(routeS,routeC));d.put("dose",q);f.put("dosage",d);
+    Map<String,Object> q=new LinkedHashMap<>();q.put("value",new BigDecimal(doseValue));q.put("system",MedicationModel.fhirSystem(unitS));q.put("code",unitC);
+    Map<String,Object> d=new LinkedHashMap<>();if(siteS!=null)d.put("site",concept(siteS,siteC));if(routeC!=null)d.put("route",concept(routeS,routeC));d.put("dose",q);f.put("dosage",d);
    }
    SafetyAudit.record(c,a,patient,DoseAdministrationModel.MODULE,"medication.read.fhir",null,auth,"OK",null);
    return f;

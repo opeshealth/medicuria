@@ -492,6 +492,9 @@
   "implementationProgress": [
    "2026-12-22 engineering only, no requirement status changed (unit tests run; no build, type check, browser or PostgreSQL test run yet): French words of the doctor's pages say 'orientation' for a referral, as drawn.",
    "2026-12-22 engineering only, no requirement status changed (unverified: unit tests run and touched components partly type-checked; no build, browser or PostgreSQL run): Waiting for me on the referral home opens the work it counts.",
-   "Engineering only, 22 December 2026 (owner decision): the doctor sends their own referral (referral_second_person) without a consent proof (referral_consent_required), both settings off by default, stamped and checked by the database (V567). Nobody answers a referral they wrote. Static test tests/doctor_finishes_alone.test.mjs; Java and PostgreSQL tests written, not compiled or run yet."
+   "Engineering only, 22 December 2026 (owner decision): the doctor sends their own referral (referral_second_person) without a consent proof (referral_consent_required), both settings off by default, stamped and checked by the database (V567). Nobody answers a referral they wrote. Static test tests/doctor_finishes_alone.test.mjs; Java and PostgreSQL tests written, not compiled or run yet.",
+    "2026-12-22 engineering only (owner decision): the referral consent setting (off by default) has its switch on the referrals settings page, changed by two people as before. No requirement status changed; unverified: static node test only, Java and PostgreSQL tests written, not compiled or run. Test: tests/safety_checks_are_settings.test.mjs.",
+    "Engineering only, 22 December 2026: the icons and the doctor's area order of the referral homes follow the approved drawing. No requirement status changed; not proven: no type check, build or browser. Tests: tests/drawn_home_areas.test.mjs, tests/unified_workspace_home.test.mjs.",
+    "Engineering only, 23 December 2026 (V568): receiving hospitals are chosen from a list and named on the letter (recipientName). No requirement status changed; Java not compiled, SQL not run, no browser, not deployed."
   ]
 }

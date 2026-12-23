@@ -213,6 +213,21 @@
      "version"
     ],
     "properties": {
+     "issuedValueMinor": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "format": "int64",
+      "description": "Stock office only (scope=queue): the batches issued, at the batch cost, else the item's weighted average. Null when nothing was issued, a cost is missing or currencies differ, and always for a department (scope=mine)."
+     },
+     "currency": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Currency of issuedValueMinor; null with it."
+     },
      "requestNo": {
       "type": "string",
       "pattern": "^REQ-[0-9]{4,9}$"

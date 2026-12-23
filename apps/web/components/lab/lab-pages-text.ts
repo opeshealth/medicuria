@@ -68,8 +68,8 @@ const en={
  settingsRows:[
   ["Second person must receive a sample","Someone other than the collector"],
   ["Second person must validate a result","Someone other than who entered it"],
-  ["Allow one-person laboratory","Small sites: record the reason instead"],
-  ["Critical result must be acknowledged within","Then escalate to the department head"],
+  ["Allow one-person laboratory","Small sites: the same person validates, and the report says so"],
+  ["Critical result must be acknowledged within","Then the doctors on duty are told"],
   ["Turnaround target for STAT","Colours a late sample red"],
   ["Stop patient results when a control fails","Per analyser"],
   ["Report header, stamp and signature","From document templates"]] as [string,string][],
@@ -88,7 +88,7 @@ const en={
  // Team and tasks
  teamTaskTitle:"Task",teamTaskStatus:"Status",teamTaskDue:"Due",teamMyTasksEmpty:"No ward task is assigned to you.",teamAssignNote:"Assigning a bench task needs a ward or encounter task in the nursing service. The laboratory has no ward task here, so assignment stays on each task's own screen; your own assigned tasks are shown above.",teamWeekOf:"Week of",teamToday:"today",teamOff:"Off",teamShiftNote:"M 07:00–15:00 · A 14:00–22:00 · N 22:00–07:00. The letter is the hour the shift starts; a day with no shift is Off.",teamNoRoster:"No published laboratory roster covers this week. Rosters are made and approved on the staff roster screen.",teamNoDept:"The laboratory department could not be read from HR, so the timetable cannot be shown.",teamOpenRoster:"Open the staff roster",teamTechnician:"Technician",teamTodayShift:"Today",teamOpenTasks:"open task(s)",teamAssign:"Assign",teamChange:"Change",teamNobody:"Nobody yet",teamNoShiftToday:"No shift today",
  // Settings (V512)
- setStat:"STAT turnaround target",setStatHint:"Minutes; a STAT sample older than this is late",setMinutes:"minutes",setQcStopHint:"When on, a failed control stops patient results on that analyser. When off, staff may still enter results there; the failure stays recorded.",setReason:"Reason for the change",setSave:"Save settings",setDefault:"(default)",setHospital:"(hospital setting)",setChangeSettings:"Change laboratory settings",setOnePersonNote:"Nobody validates a result they entered: this is a safety rule and has no setting. Who may receive a sample and who approves the manager's proposals are choices on this page.",setHeaderSet:"Set",setHeaderNotSet:"Not set",setProfile:"Facility profile",setStale:"The settings changed since this page was opened. It was reopened; check the values and save again.",
+ setStat:"STAT turnaround target",setStatHint:"Minutes; a STAT sample older than this is late",setMinutes:"minutes",setQcStopHint:"When on, a failed control stops patient results on that analyser. When off, staff may still enter results there; the failure stays recorded.",setReason:"Reason for the change",setSave:"Save settings",setDefault:"(default)",setHospital:"(hospital setting)",setChangeSettings:"Change laboratory settings",setOnePersonNote:"Another person validates a result unless you allow a one-person laboratory. The person must be qualified to validate in every case. Who may receive a sample and who approves the manager's proposals are choices on this page.",setHeaderSet:"Set",setHeaderNotSet:"Not set",setProfile:"Facility profile",setStale:"The settings changed since this page was opened. It was reopened; check the values and save again.",
  // Results: awaited follow-up sub-view
  awaited:"Awaited results follow-up",escalateOverdue:"Escalate overdue critical results",escalateConfirm:"Escalate every critical result that is past its call-back time?",escalatedToast:"Overdue critical results escalated.",
   // Inline proposal forms (test catalog and settings): codes and values come from the hospital; a proposal waits for a second person.
@@ -165,8 +165,8 @@ const fr:typeof en={
  settingsRows:[
   ["Une seconde personne doit recevoir un échantillon","Une autre personne que le préleveur"],
   ["Une deuxième personne valide le résultat","Une autre personne que celle qui a saisi"],
-  ["Autoriser un laboratoire à une personne","Petits sites : noter le motif à la place"],
-  ["Un résultat critique doit être acquitté dans les","Puis escalade vers le chef de service"],
+  ["Autoriser un laboratoire à une personne","Petits sites : la même personne valide, et le compte rendu l’indique"],
+  ["Un résultat critique doit être acquitté dans les","Puis les médecins de garde sont prévenus"],
   ["Délai cible pour un STAT","Un échantillon en retard passe en rouge"],
   ["Bloquer les résultats quand un contrôle échoue","Par analyseur"],
   ["En-tête, cachet et signature du compte rendu","Depuis les modèles de documents"]],
@@ -341,7 +341,7 @@ const fr:typeof en={
  setDefault:"(par défaut)",
  setHospital:"(réglage de l'hôpital)",
  setChangeSettings:"Changer les réglages du laboratoire",
- setOnePersonNote:"Personne ne valide un résultat qu’il a saisi : c’est une règle de sécurité, sans réglage. Qui peut recevoir un échantillon et qui approuve les propositions du responsable se choisit sur cette page.",
+ setOnePersonNote:"Une autre personne valide le résultat, sauf si vous autorisez un laboratoire à une personne. Dans tous les cas, la personne doit être habilitée à valider. Qui peut recevoir un échantillon et qui approuve les propositions du responsable se choisit sur cette page.",
  setHeaderSet:"Défini",
  setHeaderNotSet:"Non défini",
  setProfile:"Profil de l'établissement",

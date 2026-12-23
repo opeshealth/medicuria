@@ -121,8 +121,8 @@ test("a failed, refused or signed-out laboratory status read is reported, never 
 
 test("total-doctor-pages round 2: My profile, the wired sub-lists and the page buttons",()=>{
  const route=read("apps/web/app/workforce/my-profile/page.tsx");
- assert.match(route,/PHYSICIAN_MENUS\.has\(dashboardProfile\(shellState\.roleProfile\)\?\?""\)\)return <DoctorProfile\/>;/,"doctors open the drawn profile");
- assert.match(route,/return <MyProfile\/>;/,"everyone else keeps My profile");
+ assert.match(route,/PHYSICIAN_MENUS\.has\(dashboardProfile\(shellState\.roleProfile\)\?\?""\)\)return <><DoctorProfile\/><PrivacyNoticeLink\/><\/>;/,"doctors open the drawn profile, with the privacy notice under it");
+ assert.match(route,/return <><MyProfile\/><PrivacyNoticeLink\/><\/>;/,"everyone else keeps My profile");
  const prof=read(DIR+"/DoctorProfile.tsx");
  for(const k of ["overview","card","schedule","leave","contract","pay","licence","privileges","signature","activity","preferences","security"])assert.match(prof,new RegExp('"'+k+'"'),"profile tab "+k);
  assert.match(prof,/call<Mine>\("GET","me\/profile"/,"the profile reads the staff record");
@@ -175,4 +175,16 @@ test("the pages' lesser actions and sibling pages are under one More button in t
   assert.doesNotMatch(read(base+f),/OtherScreens|MoreScreens|TopButtons|TabbedScreenStack|Other [a-z& -]* ?screens"|Autres écrans/,f);
  // The task screen of Orders and of Results is still one press away.
  assert.match(read(base+"DrawnMore.tsx"),/<TaskScreen\.Provider value=/);
+});
+
+// Drawing parity, 22 December 2026: the day button of the generic pages, the nurse's patient list, reception's plain phone menu and the menu icons.
+test("small look differences with the drawings stay repaired",()=>{
+ const base="apps/web/components/dashboards/";
+ assert.match(read(base+"doctor/drawn/GenericDrawn.tsx"),/className=\{cx\.day\}[\s\S]*dayWords\(lang,day\)\}<\/span><Ic icon=\{ChevronDown\}/);
+ assert.match(read(base+"doctor/drawn-page.module.css"),/\.headAction\.headAction\.headAction\{height:var\(--control-height\)/);
+ assert.match(read(base+"doctor/pages/PatientsPage.tsx"),/nurse&&i>0\?"button-secondary ":"button-primary "/);
+ assert.match(read("apps/web/components/app-shell/app-shell.module.css"),/\[data-drawn-role="reception"\] \.sideLabel\{position:absolute;width:1px/);
+ assert.match(read("apps/web/app/workforce/clinical/HelpAndSafeNavigation.tsx"),/<ul className=\{moreStyles\.topics\}>/);
+ const items=Object.values(JSON.parse(read("apps/web/lib/app-shell/role-nav.json")).drawn).flatMap(r=>r.sections??[]).flatMap(x=>x.items??[]);
+ for(const [en,icon] of [["Receipts & refunds","ReceiptText"],["Invoices","FileText"]]){const found=items.filter(i=>i.en===en);assert.ok(found.length);assert.ok(found.every(i=>i.icon===icon),en);}
 });

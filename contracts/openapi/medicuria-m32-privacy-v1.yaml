@@ -99,8 +99,20 @@ components:
       required: [subjectRef, category, reason]
       properties:
         subjectRef: {type: string, format: uuid}
-        category: {type: string, enum: [ACCESS, CORRECTION, COMPLAINT, INCIDENT]}
+        category: {type: string, enum: [ACCESS, CORRECTION, COMPLAINT, INCIDENT, OBJECTION, RESTRICTION, PORTABILITY], description: "Erasure has its own requests (/erasure-requests). Each case gets due_at from the setting caseDueDays; an INCIDENT is due at once."}
         reason: {type: string}
+    Breach:
+      type: object
+      description: What is known about a data breach. A correction is a new entry; entries are never changed.
+      additionalProperties: false
+      required: [foundAt, dataKinds]
+      properties:
+        foundAt: {type: string, format: date-time}
+        dataKinds: {type: string, minLength: 1, maxLength: 500}
+        peopleCount: {type: [integer, 'null'], minimum: 0}
+        authorityToldAt: {type: [string, 'null'], format: date-time}
+        personsToldAt: {type: [string, 'null'], format: date-time}
+        measures: {type: [string, 'null'], maxLength: 2000}
     ConsentFollowupOpen:
       type: object
       description: Reception answered the consent question "Not possible now". Requires m32:directive_create.
@@ -145,6 +157,10 @@ components:
         subjectRef: {type: string, format: uuid}
         decision: {type: string, enum: [GIVEN, REFUSED]}
         givenBy: {type: string, enum: [PATIENT, RELATIVE]}
+        giverName: {type: [string, 'null'], maxLength: 160, description: The relative or guardian. Kept when known, never required.}
+        giverRelationship: {type: [string, 'null'], maxLength: 80}
+        language: {type: [string, 'null'], maxLength: 8}
+        noticeVersion: {type: [string, 'null'], maxLength: 40, description: Privacy notice shown to the person.}
     CareConsent:
       type: object
       required: [subjectRef, state, allowed, required]
@@ -169,6 +185,7 @@ components:
         approval: {type: string, enum: [AT_DESK, SECOND_PERSON]}
         validDays: {type: integer, minimum: 1, maximum: 3650}
         emergencyHours: {type: integer, minimum: 1, maximum: 720}
+        caseDueDays: {type: integer, minimum: 1, maximum: 365, description: Days to answer a patient's request.}
         version: {type: integer, minimum: 0, description: 0 means the install defaults are in force.}
         source: {type: string, enum: [INSTALL_DEFAULT, FACILITY]}
         changedBy: {type: [string, 'null'], format: uuid}
@@ -182,6 +199,7 @@ components:
         approval: {type: string, enum: [AT_DESK, SECOND_PERSON]}
         validDays: {type: integer, minimum: 1, maximum: 3650}
         emergencyHours: {type: integer, minimum: 1, maximum: 720}
+        caseDueDays: {type: integer, minimum: 1, maximum: 365}
     ConsentFollowupWorklist:
       type: object
       required: [items, openCount, overdueCount, limit, offset]
@@ -311,6 +329,21 @@ paths:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/PrivacyCase'}}}
       responses: {'201': {description: Privacy case opened}}
+  /api/v1/privacy/cases/{id}/breach:
+    get:
+      operationId: listBreachEntries
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {'200': {description: Entries of the breach record, newest first. Requires m32:read.}}
+    post:
+      operationId: recordBreachEntry
+      description: Requires m32:case_create or m32:case_review. The case must be an open INCIDENT.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Breach'}}}
+      responses: {'201': {description: Entry recorded}}
   /api/v1/privacy/cases/{id}/close:
     post:
       operationId: closePrivacyCase

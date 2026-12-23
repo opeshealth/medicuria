@@ -5,7 +5,8 @@
  * added in the meantime asks for a new reading. When nobody ever assessed the allergies, the panel says so and the same prescriber answers with one tick. Whether the tick is required is the hospital's setting, answered by the service.
  */
 import {useCallback,useEffect,useRef,useState} from "react";
-import {RotateCw,ShieldAlert} from "lucide-react";
+import {Info,RotateCw,ShieldAlert} from "lucide-react";
+import {pregnancyWords} from "../../lib/pharmacy/dose-line.mjs";
 import {medicationCall} from "../../lib/medication/client";
 import {allergyCall} from "../../lib/allergies/client";
 import {allergyChoice,allergyQuestion} from "../../lib/medication/allergy-choice.mjs";
@@ -22,7 +23,9 @@ type AllergyCheck={patientId:string;allergies:RecordedAllergy[];confirmationRequ
  /** NOT_ASSESSED, UNKNOWN, NO_KNOWN_ALLERGIES or HAS_ALLERGIES; an empty list means "none" only with NO_KNOWN_ALLERGIES. */
  allergyStatus?:string;
  /** The hospital's safety rules refuse an order without an allergy status. */
- statusMustBeRecorded?:boolean};
+ statusMustBeRecorded?:boolean;
+ /** Age, sex and pregnancy as recorded; null inside is "not recorded". */
+ patientState?:unknown};
 /** What is stored on the order when it is signed. */
 export type StoredReading={orderVersion:number;allergies:RecordedAllergy[];confirmed:boolean;confirmationRequired:boolean;readBy:string;readAt:string;allergyStatus?:string|null};
 /** `digest` is present only when the prescriber ticked; `ready` false means the order cannot be signed yet. */
@@ -59,6 +62,7 @@ function AllergyList({items,lang}:{items:RecordedAllergy[];lang:Lang}){
 
 /** `reloadKey`: raised by the form after a signing, so the next prescription asks for its own reading. `onRecorded`: the allergy status was saved, so the patient's safety data moved on. */
 export function AllergyReading({id,patientId,lang,reloadKey=0,onChoice,onRecorded}:{id:string;patientId:string;lang:Lang;reloadKey?:number;onChoice:(c:AllergyChoice)=>void;onRecorded?:()=>void}){
+ const pregnancy=(c:AllergyCheck|null)=>pregnancyWords(c?.patientState,lang);
  const t=T[lang];
  const [check,setCheck]=useState<AllergyCheck|null>(null);
  const [fail,setFail]=useState("");const [ticked,setTicked]=useState(false);const [again,setAgain]=useState(0);
@@ -96,6 +100,7 @@ export function AllergyReading({id,patientId,lang,reloadKey=0,onChoice,onRecorde
   <h3 id={id+"-h"}>{t.title}</h3>
   {!check&&!fail&&<StateMessage kind="loading" message={t.loading}/>}
   {fail&&<StateMessage kind="error" message={t.failed+" "+refusalText(lang,fail,serverMessage)} action={<button type="button" className={actions.secondary} onClick={retry}><RotateCw aria-hidden="true"/>{t.retry}</button>}/>}
+  {pregnancy(check)&&<p role="note" data-pregnancy=""><Info className="icon-md" aria-hidden="true"/> {pregnancy(check)}</p>}
   {question==="none"&&<p role="status">{t.none}</p>}
   {check&&question==="unassessed"&&<>
    <p role="alert"><ShieldAlert className="icon-md" aria-hidden="true"/> {t.never}</p>

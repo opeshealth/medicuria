@@ -58,7 +58,7 @@ public final class CasualtyBoard {
 
  private static void canRead(OperationWorkflow.Actor a){
   var p=a.permissions();
-  if(!p.contains("m29:casualty_read")&&!p.contains("m29:casualty_record")&&!p.contains("m29:emergency_declare"))throw new WorkflowViolation("capability_denied");
+  if(!p.contains("m29:casualty_read")&&!p.contains("m29:casualty_record")&&!p.contains("m29:emergency_declare")&&!p.contains(EmergencyStatus.START))throw new WorkflowViolation("capability_denied");
  }
  /** The current declaration: the incident id of emergency_status (the version that declared it) when its level is not NORMAL, else 0. */
  private long activeIncident(OperationWorkflow.Actor a){

@@ -106,6 +106,7 @@ class AccountRecoveryPgTest {
     String code = issue(p, t0);
     assertEquals(RecoverResult.PIN_TOO_EASY, store.recover(cell, p.staffId(), code, "123456".toCharArray(), t0.plusSeconds(10)));
     assertEquals(RecoverResult.PASSWORD_TOO_SHORT, store.recover(cell, p.staffId(), code, "short".toCharArray(), t0.plusSeconds(20)));
+    assertEquals(RecoverResult.PASSWORD_TOO_COMMON, store.recover(cell, p.staffId(), code, "Password2026".toCharArray(), t0.plusSeconds(25)));
     assertEquals(RecoverResult.OK, store.recover(cell, p.staffId(), code, "739204".toCharArray(), t0.plusSeconds(30)));
   }
 

@@ -3,7 +3,9 @@ export const ref=/^[A-Za-z0-9_.:/-]{1,160}$/;
 export type Result<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
 export type Reservation={reservationId:string;patientRef:string;requestRef:string;status:string;reactionOpen:boolean;bedsideChecksPassed:number;issueReceiver:string|null;issuedAt:string|null;
  /** V1292: who received the bag on the ward, and when. */
- wardReceivedBy?:string|null;wardReceivedAt?:string|null};
+ wardReceivedBy?:string|null;wardReceivedAt?:string|null;
+ /** V1334: reserved on a doctor's signed emergency release, before the group and cross-match were known. */
+ emergencyRelease?:boolean};
 export type Unit={unitId:string;unitRef:string;productCode:string;groupCode:string;state:string;version:number;storageCode:string|null;receivedAt:string;expiresAt:string;expired:boolean;reservation:Reservation|null;
  /** V1260: where the unit came from (NOT_RECORDED when added without one) and the place intended at intake. */
  originRef?:string|null;intakeStorageCode?:string|null;
@@ -15,7 +17,9 @@ export type TxEvent={kind:string;observationCode:string|null;observationRef:stri
 /** A patient's grouping or a patient/unit crossmatch as the laboratory recorded it; it counts for a reservation only once VERIFIED by a second person. */
 export type LabResult={resultId:string;kind:"GROUPING"|"CROSSMATCH";patientRef:string;groupCode:string|null;unitId:string|null;unitRef:string|null;resultCode:string|null;
  sampleRef:string;validUntil:string;recordedBy:string;recordedAt:string;status:"RECORDED"|"VERIFIED"|"REJECTED"|"REVOKED";decidedBy:string|null;decidedAt:string|null;note:string|null;
- revokedBy:string|null;revokedAt:string|null;revokeReason:string|null;version:number};
+ revokedBy:string|null;revokedAt:string|null;revokeReason:string|null;version:number;
+ /** V1334: recorded and validated by the same person; another person confirms it afterwards. */
+ singlePerson?:boolean;secondCheckedBy?:string|null;secondCheckedAt?:string|null};
 export type OpenReaction={unitId:string;unitRef:string;productCode:string;groupCode:string;patientRef:string;version:number;category:string|null;severity:string|null;
  transfusionStopped:boolean|null;onsetAt:string|null;reportedBy:string|null;reportedAt:string|null};
 export type Trace={version:number;action:string;fromState:string|null;toState:string;actorId:string;patientRef:string|null;occurredAt:string};

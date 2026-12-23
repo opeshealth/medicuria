@@ -43,3 +43,12 @@ test("staff sign-in pages are served under /staff-signin on the web host when sw
  // Switched off (the default): the path is the web app's, as before.
  assert.equal(live("app.medicuria.com","/staff-signin/start").host,"web");
 });
+test("the listener other devices reach answers for the web host only",()=>{
+ const out=edgeRoutes({webHost:"app.medicuria.com",issuer:"https://app.medicuria.com/oidc",publishedOnly:true});
+ for(const host of ["clinical-api-synthetic.test","clinical-cell.synthetic.internal","audit-api-synthetic.test","ops-api-synthetic.test"]){
+  assert.equal(out(host,"/api/v1/x"),null,host);
+  assert.ok(live(host,"/api/v1/x"),host);
+ }
+ for(const url of ["/login","/oidc/token","/api/v1/portal/me/home","/api/v1/hr/self/workday","/api/v1/offline/status"])
+  assert.deepEqual(out("app.medicuria.com",url),live("app.medicuria.com",url),url);
+});

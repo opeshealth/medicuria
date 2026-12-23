@@ -409,7 +409,7 @@ html[data-medicuria-theme="dark"]{
  color-scheme:dark;
  --canvas:#0B1220;--surface:#131E30;--surface-subtle:#1A273D;--surface-hover:#1E2E48;--surface-pressed:#273A58;--overlay:rgba(2,6,14,.66);
  --text:#E6EDF6;--muted:#9FB1C8;--navy:#D7E5F5;--link:#7AB4FF;
- --border:#253650;--border-strong:#364C6D;--control-border:#7C8FAB;--focus:#60A5FA;
+ --border:#253650;--border-strong:#364C6D;--control-border:#7C8FAB;--focus:#60A5FA;--kbd-text:#9FB1C8;--link-strong:#A9CCFF;--person-icon:#9FC3E6;
  /* total-doctor-pages: dark values of the record rule and staff ID card colours. */
  --record-rule:#5C6B80;--card-teal:#2BA8B9;--card-deep:#6FA8CC;--card-gold:#D4AF5F;--card-tint:#1C3440;--card-chip:#1A2D38;
  --selected-bg:#1B365D;--selected-fg:#DBEAFE;
@@ -426,6 +426,14 @@ html[data-medicuria-theme="dark"]{
  html[data-medicuria-theme="dark"]{color-scheme:light;--canvas:#FFFFFF;--surface:#FFFFFF;--surface-subtle:#FFFFFF;--surface-hover:#FFFFFF;--text:#000000;--navy:#073656;--muted:#475569;--link:#073656;--border:#CBD5E1;--border-strong:#94A3B8;--control-border:#64748B;
   --selected-bg:#FFFFFF;--selected-fg:#073656;--danger:#B42318;--danger-bg:#FFFFFF;--warning:#854D0E;--warning-bg:#FFFFFF;--info:#174EA6;--info-bg:#FFFFFF;--success:#166534;--success-bg:#FFFFFF;--neutral-fg:#475569;--neutral-bg:#FFFFFF}
 }
+
+/* 22 Dec: readable drawn screens (WCAG 2.2 AA). The drawn sheets (styles/drawn) are generated from the drawings and are not edited by hand; here the
+   outline of their fields reaches 3:1 against the page and their smallest words are 12px. Printed papers and receipts keep their own sizes. */
+[class*="dw-"][class] :is(.in,.ph-q):not([aria-invalid="true"]),[class*="dw-"][class] :is(.ph-f,.mp-box,.mc-date) :is(input,select,textarea):not([aria-invalid="true"]){border-color:var(--control-border)}
+[class*="dw-"][class] :is(.nt-tbb,.new,.day,.cx-steps li,.cx-cols em,.cx-cols span),:is(.dw-5 .pill,.dw-6 .av,.dw-6 .rows th,.dw-6 .steps div)[class],.dw-6[class] .rows th[scope],.dw-6[class] .steps>div{font-size:12px}
+
+/* The pulse line behind the sign-in form runs once (5 seconds) and then rests (WCAG 2.2.2). */
+.dw-2[class] #gate .gecg .run{animation-iteration-count:1}
 
 /* 19 Dec: My profile > Preferences > Text size "Large" (workforce preferences textSize); standard changes nothing */
 /* 22 Dec: the size pages are shown at. --page-zoom is the one factor; --window-h and --window-w are the window in the zoomed page's own pixels, for what

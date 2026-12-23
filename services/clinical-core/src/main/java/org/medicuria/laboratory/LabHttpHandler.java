@@ -126,12 +126,13 @@ public final class LabHttpHandler implements HttpHandler {
  private void define() {
   // ---- governed configuration (ships empty)
   get("/config/([A-Z_]{4,30})", x -> new Out(200, Map.of("versions", new LabConfigService(x.k()).list(x.a(), x.m().group(1)))));
-  Set<String> cfgOpt = s("testCode", "analyteCode", "unit", "reasonCode", "display", "terminologySystem", "terminologyCode", "specimenTypeCode", "lowerBound", "upperBound", "timerSeconds", "escalateToRoleCode", "requiredAnalytes", "sectionCode", "readyInMinutes", "containerText", "volumeMl", "collectionNote");
+  Set<String> cfgOpt = s("testCode", "analyteCode", "unit", "reasonCode", "display", "terminologySystem", "terminologyCode", "specimenTypeCode", "lowerBound", "upperBound", "timerSeconds", "escalateToRoleCode", "requiredAnalytes", "sectionCode", "readyInMinutes", "containerText", "volumeMl", "collectionNote", "appliesToSex", "ageFromDays", "ageToDays");
   post("/config/([A-Z_]{4,30})", s("sourceRef"), cfgOpt, x -> {
    Map<String, Object> b = x.body();
    var p = new LabConfigService.Proposal(optText(b, "testCode"), optText(b, "analyteCode"), optText(b, "unit"), optText(b, "reasonCode"), optText(b, "display"), optText(b, "terminologySystem"),
     optText(b, "terminologyCode"), optText(b, "specimenTypeCode"), optText(b, "lowerBound"), optText(b, "upperBound"), optInt(b, "timerSeconds"), optText(b, "escalateToRoleCode"), text(b, "sourceRef"), b.containsKey("requiredAnalytes") ? list(b, "requiredAnalytes") : null,
-     optText(b, "sectionCode"), optInt(b, "readyInMinutes"), optText(b, "containerText"), optText(b, "volumeMl"), optText(b, "collectionNote"));
+     optText(b, "sectionCode"), optInt(b, "readyInMinutes"), optText(b, "containerText"), optText(b, "volumeMl"), optText(b, "collectionNote"),
+     optText(b, "appliesToSex"), optInt(b, "ageFromDays"), optInt(b, "ageToDays"));
    return created(res(new LabConfigService(x.k()).propose(x.a(), command(b), x.m().group(1), p, x.now())));
   });
   post("/config/versions/(" + U + ")/review", s("decision"), s("note"), x -> {
@@ -327,19 +328,23 @@ public final class LabHttpHandler implements HttpHandler {
    created(res(new LabSendoutService(x.k()).recordResult(x.a(), command(x.body()), x.id(1), text(x.body(), "resultText"), optText(x.body(), "theirReportNo"), optUuid(x.body(), "reportDocumentId"), x.now()))));
   post("/sendouts/(" + U + ")/review", s("reportMatches"), s("comment"), x ->
    created(res(new LabSendoutService(x.k()).review(x.a(), command(x.body()), x.id(1), bool(x.body(), "reportMatches"), optText(x.body(), "comment"), x.now()))));
+  // The answer does not match: back to "Sent" with a note.
+  post("/sendouts/(" + U + ")/return", s("note"), s(), x ->
+   created(res(new LabSendoutService(x.k()).returnAnswer(x.a(), command(x.body()), x.id(1), text(x.body(), "note"), x.now()))));
   post("/sendouts/(" + U + ")/cancel", s("reason"), s(), x ->
    created(res(new LabSendoutService(x.k()).cancel(x.a(), command(x.body()), x.id(1), text(x.body(), "reason"), x.now()))));
   get("/lab-settings", x -> new Out(200, new LabSettingsService(x.k()).view(x.a())));
   // The version seen is required, as version (laboratory Settings page) or expectedVersion (the administration settings form).
   post("/lab-settings", s("statTurnaroundMinutes", "qcStopOnFail", "reasonCode"), s("version", "expectedVersion", "analyserSecondPerson", "phoneAcknowledgement",
-    "resultReleaseRoles", "retireSecondPerson", "urgentTurnaroundMinutes", "showSampleTypesTab", "showEquipmentAdministration", "showControlRunTable", "settingsVisibleTo", "stockRequestsPage", "reagentStoreCategories", "managerMayValidate", "emptyLinesAllowed", "samePersonMayReceive", "managerMayApproveOwnProposal"), x -> {
+    "resultReleaseRoles", "retireSecondPerson", "urgentTurnaroundMinutes", "showSampleTypesTab", "showEquipmentAdministration", "showControlRunTable", "settingsVisibleTo", "stockRequestsPage", "reagentStoreCategories", "managerMayValidate", "emptyLinesAllowed", "samePersonMayReceive", "managerMayApproveOwnProposal", "ownResultValidationAllowed", "criticalEscalationMinutes"), x -> {
    Map<String, Object> b = x.body();
    Integer minutes = optInt(b, "statTurnaroundMinutes"), version = optInt(b, b.containsKey("version") ? "version" : "expectedVersion");
    if (minutes == null || version == null) throw new IllegalArgumentException("lab-settings");
    var department = new LabSettingsService.Department(optText(b, "resultReleaseRoles"), optBool(b, "retireSecondPerson"), optInt(b, "urgentTurnaroundMinutes"), optBool(b, "showSampleTypesTab"),
     optBool(b, "showEquipmentAdministration"), optBool(b, "showControlRunTable"), optText(b, "settingsVisibleTo"), optText(b, "stockRequestsPage"), b.get("reagentStoreCategories") == null ? null : list(b, "reagentStoreCategories"));
    return created(res(new LabSettingsService(x.k()).change(x.a(), command(b), minutes, bool(b, "qcStopOnFail"), optBool(b, "analyserSecondPerson"), optBool(b, "phoneAcknowledgement"), department, optBool(b, "managerMayValidate"), optBool(b, "emptyLinesAllowed"),
-    new LabSettingsService.OnePerson(optBool(b, "samePersonMayReceive"), optBool(b, "managerMayApproveOwnProposal")), text(b, "reasonCode"), version, x.now())));
+    new LabSettingsService.OnePerson(optBool(b, "samePersonMayReceive"), optBool(b, "managerMayApproveOwnProposal")),
+    new LabSettingsService.ResultSafety(optBool(b, "ownResultValidationAllowed"), optInt(b, "criticalEscalationMinutes")), text(b, "reasonCode"), version, x.now())));
   });
  }
 
@@ -384,8 +389,8 @@ public final class LabHttpHandler implements HttpHandler {
    case "permission_denied": case "forbidden": case "separation_of_duties": case "verifier_not_qualified": case "not_recipient": case "supervisor_required": case "manager_validation_off": case "not_assignee": return 403;
    case "not_found": return 404;
    case "command_id_reused": case "conflict": case "command_in_progress": case "result_already_entered": case "result_already_verified": case "amendment_pending":
-   case "specimen_exists": case "proposal_pending": case "already_decided": case "report_already_exists": case "source_message_conflict": case "specimen_state":
-   case "order_state": case "result_state": case "notification_closed": case "patient_merged": case "config_not_proposed": case "config_not_active":
+   case "specimen_exists": case "proposal_pending": case "already_decided": case "report_already_exists": case "source_message_conflict": case "specimen_state": case "specimen_has_results":
+   case "order_state": case "result_state": case "notification_closed": case "patient_merged": case "patient_deceased": case "config_not_proposed": case "config_not_active":
    case "self_review_refused": case "self_receipt_refused": case "results_incomplete": case "no_verified_amendment": case "acceptance_required": case "phone_ack_off": case "report_superseded": case "qc_failed": case "analyzer_out_of_service": case "stale_version": case "sendout_state": case "outside_lab_not_active": case "report_mismatch": case "retirement_proposal_required": case "task_state": case "message_state": case "list_too_long": return 409;
    case "panel_definition_required": case "analyte_not_in_panel": case "configuration_empty": case "test_not_configured": case "reason_not_configured": case "test_not_ordered": case "specimen_not_received": case "condition_not_acceptable":
    case "read_back_required": case "receiver_required": case "constraint_violation": case "critical_notification_missing": case "label_mismatch":

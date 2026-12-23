@@ -140,6 +140,7 @@ public final class LabReportService {
    }
    // Names for the signature lines of the printed report; null when the person is not in the staff register.
    LabOrderService.putStaffNames(c, reports, "releasedBy", "releasedByName", "acknowledgedBy", "acknowledgedByName");
+   if (!reports.isEmpty()) org.medicuria.persistence.RecordReadAudit.write(c, a, patient, "lab_result:read");
    return reports;
   });
  }

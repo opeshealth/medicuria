@@ -46,6 +46,15 @@ public final class PatientLookupIndexer {
   catch(java.security.GeneralSecurityException e){throw new IllegalStateException(e);}
  }
 
+ /** The name as written and with its words in one order: "Mbarga Eric" and "Eric Mbarga" share a token. Empty when the identity is too weak. */
+ List<byte[]> tokens(String legalName,LocalDate dob){
+  byte[] written=token(legalName,dob);
+  if(written==null)return List.of();
+  String id=normalise(legalName,dob),words=id.substring(0,id.lastIndexOf('|'));
+  byte[] ordered=token(String.join(" ",Arrays.stream(words.split(" ")).sorted().toList()),dob);
+  return ordered==null||Arrays.equals(written,ordered)?List.of(written):List.of(written,ordered);
+ }
+
  /** (Re)index one patient at its current revision, replacing earlier tokens of that patient so a corrected identity leaves no stale match. */
  public Result index(TrustedAccessContext a,UUID patientId){
   if(a==null||patientId==null||!a.capabilities().contains(CAPABILITY))throw new Refused("permission_denied");
@@ -60,15 +69,15 @@ public final class PatientLookupIndexer {
       revision=r.getLong(1);name=r.getString(2);java.sql.Date d=r.getDate(3);dob=d==null?null:d.toLocalDate();
      }
     }
-    byte[] t=token(name,dob);
+    List<byte[]> t=tokens(name,dob);
     int removed;
-    try(PreparedStatement s=c.prepareStatement("DELETE FROM patient_identity_lookup WHERE patient_id=? AND (?::bytea IS NULL OR lookup_hmac<>? OR candidate_revision<?)")){
-     s.setQueryTimeout(5);s.setObject(1,patientId);s.setBytes(2,t);s.setBytes(3,t);s.setLong(4,revision);removed=s.executeUpdate();
+    try(PreparedStatement s=c.prepareStatement("DELETE FROM patient_identity_lookup WHERE patient_id=? AND (NOT (lookup_hmac=ANY(?)) OR candidate_revision<?)")){
+     s.setQueryTimeout(5);s.setObject(1,patientId);s.setArray(2,c.createArrayOf("bytea",t.toArray(new byte[0][])));s.setLong(3,revision);removed=s.executeUpdate();
     }
-    if(t==null){c.commit();return removed>0?Result.INDEXED:Result.NOT_INDEXABLE;}
-    int added;
-    try(PreparedStatement s=c.prepareStatement("INSERT INTO patient_identity_lookup(tenant_id,facility_id,lookup_hmac,patient_id,candidate_revision) VALUES(?::uuid,?::uuid,?,?,?) ON CONFLICT (tenant_id,facility_id,lookup_hmac,patient_id) DO NOTHING")){
-     s.setQueryTimeout(5);s.setString(1,a.tenantId().toString());s.setString(2,a.facilityId().toString());s.setBytes(3,t);s.setObject(4,patientId);s.setLong(5,revision);added=s.executeUpdate();
+    if(t.isEmpty()){c.commit();return removed>0?Result.INDEXED:Result.NOT_INDEXABLE;}
+    int added=0;
+    for(byte[] one:t)try(PreparedStatement s=c.prepareStatement("INSERT INTO patient_identity_lookup(tenant_id,facility_id,lookup_hmac,patient_id,candidate_revision) VALUES(?::uuid,?::uuid,?,?,?) ON CONFLICT (tenant_id,facility_id,lookup_hmac,patient_id) DO NOTHING")){
+     s.setQueryTimeout(5);s.setString(1,a.tenantId().toString());s.setString(2,a.facilityId().toString());s.setBytes(3,one);s.setObject(4,patientId);s.setLong(5,revision);added+=s.executeUpdate();
     }
     c.commit();
     return added>0||removed>0?Result.INDEXED:Result.UNCHANGED;

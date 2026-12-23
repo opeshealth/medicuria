@@ -13,6 +13,8 @@ import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {CheckField,FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote,StateMessage,TabList,TabPanel,calculateNews2,calculatePews,facilityInputToIso,facilityNowInput,useConfirmDialog,useInFrontClose,useInFrontConfirm,type AvpuLevel} from "../dashboards/kit";
 import {NoCriticalLimits} from "./NoCriticalLimits";
+import {usePatientIdentities} from "../shared-pickers/pickers";
+import {NEWS_NOT_FOR,newsApplies} from "../../lib/triage-news.mjs";
 import "./observation-governance.css";
 import {observationSessionBoundary as continuityBoundary,takeObservationCaptureHandoff,type ObservationCaptureHandoff} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -78,6 +80,7 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
  useFacilityProfile();
  const [patient,setPatient]=useState(embedded?.patient??""),[encounter,setEncounter]=useState(embedded?.encounter??"");
  const nameOf=usePatientNames([patient]);
+ const known=usePatientIdentities(patient?[patient.toLowerCase()]:[])[patient.toLowerCase()];
  const [seeded,setSeeded]=useState(false);
  const [revision,setRevision]=useState<number|null>(null);
  const [mode,setMode]=useState<"single"|"vitals">("vitals");
@@ -359,7 +362,7 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
    <div className="syn-m06-score" data-band={liveScore.band}>
     <div className="syn-m06-score-head">
      <div><strong>{vitals.scale}{lang==="fr"?" : ":": "}{liveScore.total} — {x["band_"+liveScore.band as "band_low"]}</strong>
-      <p className="text-helper">{liveScore.clinicalResponse[lang]}</p></div>
+      <p className="text-helper">{vitals.scale==="NEWS2"&&!newsApplies(known)?NEWS_NOT_FOR[lang]:liveScore.clinicalResponse[lang]}</p></div>
      <Field label={x.scale} lang={lang}><select value={vitals.scale} onChange={e=>setVitals(v=>({...v,scale:e.target.value as "NEWS2"|"PEWS"}))}><option value="NEWS2">NEWS2 ({x.adult})</option><option value="PEWS">PEWS ({x.child})</option></select></Field>
     </div>
     {liveScore.breakdown.some(b=>b.score>0)&&<ul className="syn-m06-chips" aria-label={x.scoreParts}>

@@ -160,6 +160,14 @@ final class SyntheticIdentityAndRosterTest {
   assertEquals(Set.of(),r.forVerifiedIdentity(id.apply(cook)).orElseThrow().patientIds(),"a job without patients opens none");
   assertTrue(r.current(id.apply(nurse),now));
   assertTrue(r.grantsCurrent(new TrustedAccessContext(TENANT,FACILITY,nurse,Set.of(),Set.of()),now));
+  // An emergency access in force opens its patient to a person whose scope does not already hold them.
+  UUID urgent=UUID.randomUUID();
+  var withAccess=file.withStaff(new SyntheticRoster.StaffRights(){
+   @Override public Optional<SyntheticRoster.Held> of(UUID a,UUID t,UUID f){return Optional.ofNullable(jobs.get(a));}
+   @Override public Set<UUID> emergency(UUID a,UUID t,UUID f){return a.equals(cook)?Set.of(urgent):Set.of();}
+  });
+  assertEquals(Set.of(urgent),withAccess.forVerifiedIdentity(id.apply(cook)).orElseThrow().patientIds());
+  assertEquals(Set.of(registered),withAccess.forVerifiedIdentity(id.apply(nurse)).orElseThrow().patientIds());
   // The file wins: a person it lists is never looked up, and a revoked one stays revoked.
   assertEquals(file.forVerifiedIdentity(id.apply(actor)),r.forVerifiedIdentity(id.apply(actor)));
   assertTrue(r.forVerifiedIdentity(id.apply(revoked)).isEmpty()&&!r.current(id.apply(revoked),now));

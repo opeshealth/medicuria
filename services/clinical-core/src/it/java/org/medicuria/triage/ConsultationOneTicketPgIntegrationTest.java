@@ -25,7 +25,7 @@ final class ConsultationOneTicketPgIntegrationTest {
  private ClinicalTestServer server;
  private String base;
  private ConsultationJdbc db;
- private UUID roomA,roomB,patient,doctorId;
+ private UUID roomA,roomB,patient,doctorId,otherDoctorId;
  private TrustedAccessContext doctor,nurse;
  private final Instant arrival=Instant.now().minusSeconds(600).truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
  private final List<UUID> opened=new CopyOnWriteArrayList<>();
@@ -39,6 +39,7 @@ final class ConsultationOneTicketPgIntegrationTest {
   doctorId=doctor.actorId();
   nurse=SafetyPgFixture.seeing(f.who(Set.of("triage:read","triage:queue","triage:handover")),patient);
   var otherDoctor=SafetyPgFixture.seeing(f.who(Set.of("triage:read","triage:receive")),patient);
+  otherDoctorId=otherDoctor.actorId();
   // The same job in another facility of the same hospital group, and a job with no clinical permission in this one.
   var elsewhere=SafetyPgFixture.seeing(f.who(f.tenant,f.fac2,Set.of("triage:read","triage:receive","triage:queue")),patient);
   var cashier=SafetyPgFixture.seeing(f.who(Set.of("facility:view")),patient);
@@ -365,8 +366,6 @@ final class ConsultationOneTicketPgIntegrationTest {
   // The reply was lost, and before the retry the doctor was taken off the point.
   db.unassign(nurse,roomA,doctorId,"DOCTOR",Instant.now());
   expect(act(DOCTOR,ticket,"START",1,command),200,"IN_CONSULTATION","\"revision\":2","\"replay\":true");
-  // It is their own first answer and nothing more: a new request of theirs is checked as any other.
-  expect(act(DOCTOR,ticket,"COMPLETE",2,UUID.randomUUID()),403,"permission_denied");
   // Nobody else is answered from it: the same command id and request from another clinician, another facility, a job without permission.
   expect(act(OTHER_DOCTOR,ticket,"START",1,command),403,"permission_denied");
   expect(act(ELSEWHERE,ticket,"START",1,command),404,"not_found");
@@ -374,6 +373,57 @@ final class ConsultationOneTicketPgIntegrationTest {
   assertEquals(2,db.find(ticket).revision());
   assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_queue_commands WHERE command_id=?",command));
   assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action='queue.start'",ticket));
+  // Whoever started a consultation can finish it, also after leaving the point.
+  expect(act(DOCTOR,ticket,"COMPLETE",2,UUID.randomUUID()),200,"COMPLETED");
+ }
+
+ private HttpResponse<String> back(String token)throws Exception{return post(token,"/returns","{\"commandId\":\""+UUID.randomUUID()+"\",\"patientId\":\""+patient+"\"}");}
+
+ @Test void onlyTheStarterFinishesAndAColleagueTakesOverWithAReason()throws Exception{
+  UUID ticket=entryId(send(NURSE,roomA,null));
+  expect(act(DOCTOR,ticket,"START",1,null),200,"IN_CONSULTATION");
+  db.assign(nurse,roomA,new ConsultationJdbc.Staff(otherDoctorId,"DOCTOR","Synthetic doctor two"),Instant.now());
+  for(String action:List.of("COMPLETE","REMOVE"))expect(act(OTHER_DOCTOR,ticket,action,2,null),409,"started_by_colleague");
+  expect(act(NURSE,ticket,"REMOVE",2,null),409,"started_by_colleague");
+  expect(post(OTHER_DOCTOR,"/"+ticket,"{\"action\":\"TAKE_OVER\",\"expectedRevision\":2}"),400,"invalid_request");
+  expect(post(NURSE,"/"+ticket,"{\"action\":\"TAKE_OVER\",\"expectedRevision\":2,\"reason\":\"end of shift\"}"),403,"permission_denied");
+  expect(post(OTHER_DOCTOR,"/"+ticket,"{\"action\":\"TAKE_OVER\",\"expectedRevision\":2,\"reason\":\"end of shift\"}"),200,"IN_CONSULTATION","\"revision\":3");
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action='queue.take_over' AND reason LIKE 'from "+doctorId+": end of shift'",ticket));
+  expect(act(DOCTOR,ticket,"COMPLETE",3,null),409,"started_by_colleague");
+  expect(act(OTHER_DOCTOR,ticket,"COMPLETE",3,null),200,"COMPLETED");
+ }
+
+ @Test void aConsultationNobodyFinishedStopsHoldingThePatientAfterTheHospitalsLimit()throws Exception{
+  UUID ticket=entryId(send(NURSE,roomA,null));
+  expect(act(DOCTOR,ticket,"START",1,null),200,"IN_CONSULTATION");
+  expect(send(NURSE,roomB,null),409,"in_consultation");
+  try(var c=SafetyPgFixture.admin()){SafetyPgFixture.exec(c,"UPDATE consultation_queue_entries SET started_at=now()-interval '25 hours',queued_at=now()-interval '26 hours',called_at=NULL WHERE entry_id=?",ticket);}
+  expect(send(NURSE,roomB,null),201,"\"created\":true",at(roomB));
+  assertEquals("REMOVED",db.find(ticket).state());
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action='queue.not_finished'",ticket));
+  assertEquals(1,live());
+ }
+
+ @Test void aPatientComesBackWithResultsAndIsSentOnWithoutANewArrival()throws Exception{
+  UUID ticket=entryId(send(NURSE,roomA,null));
+  expect(back(NURSE),200,ticket.toString(),"WAITING");
+  expect(act(DOCTOR,ticket,"START",1,null),200,"IN_CONSULTATION");
+  expect(back(NURSE),409,"in_consultation");
+  expect(act(DOCTOR,ticket,"COMPLETE",2,null),200,"COMPLETED");
+  expect(back(CASHIER),403,"permission_denied");
+  var returned=back(NURSE);expect(returned,200,"WAITING",at(roomA));
+  UUID second=entryId(returned);assertNotEquals(ticket,second);
+  assertEquals(second,entryId(back(NURSE)));assertEquals(1,live());
+  assertEquals(db.find(ticket).encounterId(),db.find(second).encounterId());
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_queue_entries WHERE entry_id=? AND return_of=? AND return_to=?",second,ticket,doctorId));
+  expect(act(DOCTOR,second,"START",1,null),200,"IN_CONSULTATION");
+  // Sent on to another point: finished here, waiting there, same visit. The repeated request changes nothing more.
+  expect(post(DOCTOR,"/"+second,"{\"action\":\"SEND_TO\",\"expectedRevision\":2}"),400,"invalid_request");
+  String on="{\"action\":\"SEND_TO\",\"expectedRevision\":2,\"pointId\":\""+roomB+"\",\"commandId\":\""+UUID.randomUUID()+"\"}";
+  expect(post(DOCTOR,"/"+second,on),200,"COMPLETED","\"replay\":false");
+  expect(post(DOCTOR,"/"+second,on),200,"COMPLETED","\"replay\":true");
+  assertEquals(1,live());
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_queue_entries WHERE return_of=? AND point_id=? AND state='WAITING' AND return_to IS NULL",second,roomB));
  }
 
  @Test void onlyARemovalRecordsTheReasonATicketEnded()throws Exception{

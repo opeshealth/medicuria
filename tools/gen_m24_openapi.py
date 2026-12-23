@@ -195,7 +195,9 @@ _LEAD_READ = "The head and the assistant of a department may read the own depart
 _PAY = "Another person's pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare, approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`."
 _OWN_PAY = "With `m24:payroll_read` alone only the caller's own records are returned; another person's answers `404 not_found`."
 READ_NOTES = {
-    "staffGet": "`identity` (sex, birth date, nationality, identity card, marital status) and the `reason` of a change are returned to the person, to `m24:staff_manage` or `m24:staff_approve`, and to `m24:staff_private_read`; "
+    "staffList": "With `includeSex=true` each item carries `sex` (MALE, FEMALE, or null when it is not recorded) for `m24:staff_manage`, `m24:staff_approve` and `m24:staff_private_read`, and each such reading writes an audit record. "
+                 "Otherwise `sex` is always null and `sexShown` of the page is false, so an empty value is never taken for \"not recorded\".",
+    "staffGet": "`identity` (sex, birth date, nationality, identity card and `idDocumentType`, marital status) and the `reason` of a change are returned to the person, to `m24:staff_manage` or `m24:staff_approve`, and to `m24:staff_private_read`; "
                 "`m24:staff_private_read` alone and `m24:staff_manage` alone read the identity card number with only its last three characters. Anybody else gets `identity` null and `privateShown` false. Each reading of another person's private part writes an audit record.",
     "changes": "`reason` is null unless the caller holds `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`.",
     "staffProfile": "Contacts, next of kin and credentials: `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`. Each reading of another person writes an audit record.",
@@ -220,6 +222,9 @@ READ_NOTES = {
     "rosters": _LEAD_READ, "swaps": _LEAD_READ,
     "leaves": _LEAD_READ + " Deciding a request still needs `m24:leave_decide`. With `staffId`, `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read` reads that one person's leave.", "templates": "The head and the assistant of any department may read it too.",
     "swapDecision": "Also open to whoever approves rosters, and, once the roster is PUBLISHED, to the head of its department or the assistant acting for the head (setting `department_head_decides_swaps`). Never the requester (`403 decider_must_be_independent`) or a person taking part in the swap (`403 decider_is_subject`).",
+    "attDecision": "Nobody decides hours about themselves, whoever entered them (`403 decider_is_subject`), nor hours they entered (`403 reviewer_must_be_independent`).",
+    "leaveDecision": "Nobody decides their own leave, whoever asked for it (`403 decider_is_subject`), nor a request they entered (`403 decider_must_be_independent`).",
+    "overtime": "Nobody authorises their own overtime (`403 decider_is_subject`).",
     "myWorkday": "Besides the caller's shifts and attendance, `onCall` lists who is on call that day (confirmed on-call duties of the facility, the caller's own department first): givenName, familyName, department, hours. No telephone number.",
     "rosterCheck": "Returns ok, problems, vacancies and cover (every day and shift below the department minimum, with day, templateCode, onDuty and minimum). " + _LEAD_READ,
     "contracts": "Contracts with end dates, newest end last. `expiringWithinDays` (0..3650) keeps ACTIVE contracts ending between today and today+N in the hospital time zone. `currency` and `baseAmount` appear only for `m24:comp_read`. No writes.",

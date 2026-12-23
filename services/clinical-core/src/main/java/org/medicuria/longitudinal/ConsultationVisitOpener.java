@@ -56,7 +56,9 @@ public final class ConsultationVisitOpener {
  /** The id of the new visit for a ticket: the same every time, so a second attempt continues the first. */
  public static UUID visitFor(UUID ticket){return UUID.nameUUIDFromBytes(("medicuria.consultation-visit|"+ticket).getBytes(StandardCharsets.UTF_8));}
 
- public UUID open(TrustedAccessContext actor,UUID ticket,UUID patient,UUID ticketVisit,Instant at){
+ public UUID open(TrustedAccessContext actor,UUID ticket,UUID patient,UUID ticketVisit,Instant at){return open(actor,ticket,patient,ticketVisit,Set.of(),at);}
+ /** {@code finished}: visits whose consultation was finished for another arrival. The patient came back for something new, so those are not continued. */
+ public UUID open(TrustedAccessContext actor,UUID ticket,UUID patient,UUID ticketVisit,Set<UUID> finished,Instant at){
   Objects.requireNonNull(actor);Objects.requireNonNull(ticket);Objects.requireNonNull(patient);Objects.requireNonNull(at);
   // A visit's stored times keep microseconds: the trusted time of every step here is one the database returns unchanged.
   final Instant now=at.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
@@ -65,7 +67,7 @@ public final class ConsultationVisitOpener {
    if(read==null||read.isEmpty())return null;
    var candidates=new LinkedHashSet<UUID>();
    if(ticketVisit!=null)candidates.add(ticketVisit);
-   candidates.addAll(openVisits(actor,patient,now));
+   for(UUID open:openVisits(actor,patient,now))if(!finished.contains(open))candidates.add(open);
    for(UUID candidate:candidates){
     UUID active=activate(actor,patient,candidate,read.get(),now,!candidate.equals(ticketVisit));
     if(active!=null)return active;

@@ -72,6 +72,15 @@ public final class TriagePaymentPolicyTest {
   ok(!TriageFacilityQueueHttpHandler.needsClearance(new TriageReadService.Summary(summary.id(),TriageCase.Stage.CALLED,null,null,3,TriageWorkflowBatchesTest.NOW,false,false,false,"NO_EMERGENCY_SIGNS","PAID",TriageWorkflowBatchesTest.NOW,false,null,null)),"already called is not looked up");
   var called=q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,emergency(),cmd(),TriagePaymentClearance.Answer.POLICY_NOT_CONFIGURED);
   ok(called.stage()==TriageCase.Stage.CALLED&&"EMERGENCY_BYPASS".equals(called.metadata().get("paymentState")),"emergency bypass without policy");
+  // Billing does not answer (HND-05): the patient goes on, marked to be paid, unless the hospital chose to hold.
+  var states=new TriagePaymentClearance.Policy(java.util.Set.of("PAID"));
+  org.medicuria.safety.ServiceReader silent=(actor,path)->{throw new org.medicuria.safety.SafetyRefused("unavailable");};
+  ok(TriagePaymentClearance.over(silent,states,true).current(null,UUID.randomUUID(),UUID.randomUUID()).equals(TriagePaymentClearance.Answer.TO_BE_PAID),"billing silent: goes on, to be paid");
+  ok(!TriagePaymentClearance.over(silent,states,false).current(null,UUID.randomUUID(),UUID.randomUUID()).cleared(),"billing silent, hold chosen: waits");
+  ok(!TriagePaymentClearance.over((actor,path)->Optional.of(Map.of("state","PAID")),states,true).current(null,UUID.randomUUID(),UUID.randomUUID()).cleared(),"an answer that is not understood never clears");
+  ok(TriagePaymentClearance.goesOnWhenSilent(Map.of())&&!TriagePaymentClearance.goesOnWhenSilent(Map.of(TriagePaymentClearance.SILENT_SETTING,"hold")),"goes on by default");
+  var toPay=q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,screenedRoutine(),cmd(),TriagePaymentClearance.Answer.TO_BE_PAID);
+  ok(toPay.stage()==TriageCase.Stage.CALLED&&"TO_BE_PAID".equals(toPay.metadata().get("paymentState")),"called and marked to be paid");
   // Hospital workflow rules (V504): the first look and the payment before a routine call are settings; the decision is recorded on the case.
   ok(TriageRoutineCallRefused.FIRST_LOOK.equals(refusal(()->q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,waiting(),cmd(),null,true,false))),"payment off, first look on: still refused without a first look");
   var noLook=q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,waiting(),cmd(),null,false,false);

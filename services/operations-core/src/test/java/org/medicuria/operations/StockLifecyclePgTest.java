@@ -82,6 +82,7 @@ final class StockLifecyclePgTest {
   assertEquals("replaced by another size", row.get("retiredReason"));
   assertEquals("true", row.get("controlled"), "the ticks of the New item form are kept");
   assertEquals("true", row.get("coldChain"));
+  assertEquals("L1", row.get("lot"), "the batch on the shelf of a cold-chain item");
 
   var back = new StockLifecycleService.RestoreRequest("needed again", UUID.randomUUID());
   assertEquals(false, life.bringBack(boss, "ITEM", item.toString(), back).get("retired"));

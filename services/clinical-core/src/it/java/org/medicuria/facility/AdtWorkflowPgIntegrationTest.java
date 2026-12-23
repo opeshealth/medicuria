@@ -63,7 +63,9 @@ final class AdtWorkflowPgIntegrationTest {
  private BedOccupancyJdbc guarded(TrustedAccessContext a,EncounterAdmissionGateway g,Instant clockAt){
   return new BedOccupancyJdbc(scoped(a),new GatedPlacementGuard(g,Clock.fixed(clockAt,ZoneOffset.UTC)));
  }
- private AdtWorkflowJdbc adt(TrustedAccessContext a,EncounterAdmissionGateway g){return new AdtWorkflowJdbc(scoped(a),g,GatedPlacementGuard.PatientGate.NONE);}
+ private AdtWorkflowJdbc adt(TrustedAccessContext a,EncounterAdmissionGateway g){return new AdtWorkflowJdbc(scoped(a),g,GatedPlacementGuard.PatientGate.NONE).dischargePayment(PAID);}
+ // Billing answers "paid" here; the wait for the cashier has its own test (DischargePaymentPgIntegrationTest).
+ private static final DischargePaymentClearance PAID=(a,p,e)->new DischargePaymentClearance.Answer("PAID",true,"account:synthetic");
 
  /** The hospital that wants a person named for each ward switches admission.ward_grant_required on (V1222). */
  private void namedPerWard()throws SQLException{
@@ -309,16 +311,22 @@ final class AdtWorkflowPgIntegrationTest {
  /** A bed a patient has left is "To clean"; the ward marks it clean before the next patient (setting m04.wards.cleanBeforeReuse, on at installation). */
  private void cleaned(TrustedAccessContext a,UUID bed){new WardBoardJdbc(scoped(a)).setMarkers(a,bed,new WardBoardJdbc.Markers(1,"CLEAN","NONE","ANY","STANDARD",null),now);}
  @Test void censusThroughputAndLengthOfStayAreScopedProjectionsOfTheLedger()throws Exception{
-  ready();fixtures();var mgr=who(MANAGER);var w=ward(mgr);var beds=new BedOccupancyJdbc(scoped(mgr));var g=new FakeGateway();var s=adt(mgr,g);
+  ready();fixtures();var mgr=who(MANAGER);var w=ward(mgr);var beds=new BedOccupancyJdbc(scoped(mgr)).dischargePayment(PAID);var g=new FakeGateway();var s=adt(mgr,g);
   Instant t0=now.minus(48,ChronoUnit.HOURS);
   UUID p1=patient(mgr),p2=patient(mgr),p3=patient(mgr),e1=UUID.randomUUID(),e2=UUID.randomUUID(),e3=UUID.randomUUID();
   beds.assign(mgr,UUID.randomUUID(),w.b1(),e1,p1,t0.plus(1,ChronoUnit.HOURS));
   var moved=beds.transfer(mgr,UUID.randomUUID(),e1,w.b2(),"BED_CHANGE",t0.plus(3,ChronoUnit.HOURS));
   cleaned(mgr,w.b1());
   var s2=beds.assign(mgr,UUID.randomUUID(),w.b1(),e2,p2,t0.plus(4,ChronoUnit.HOURS));
+  // A bed is freed for a death only once the death is recorded (V1231).
+  refused("death_not_recorded",()->beds.release(mgr,UUID.randomUUID(),s2.assignmentId(),"DECEASED",t0.plus(6,ChronoUnit.HOURS)));
+  g.set(e2,p2,Stage.ACTIVE,true,null,false,false);var nurse=who(NURSE);adt(nurse,g).proposeOutcome(nurse,UUID.randomUUID(),e2,p2,"DECEASED","synthetic reason",t0.plus(6,ChronoUnit.HOURS));
   beds.release(mgr,UUID.randomUUID(),s2.assignmentId(),"DECEASED",t0.plus(6,ChronoUnit.HOURS));
   beds.release(mgr,UUID.randomUUID(),moved.assignmentId(),"DISCHARGED",t0.plus(7,ChronoUnit.HOURS));
   beds.assign(mgr,UUID.randomUUID(),w.b3(),e3,p3,t0.plus(10,ChronoUnit.HOURS));
+  // Each change left one record in the command audit, in the person's own name.
+  for(var expected:Map.of("bed.assigned",1L,"bed.transferred",1L,"bed.released",1L).entrySet())
+   assertEquals(expected.getValue(),count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND module='M04' AND operation=? AND actor_id=? AND outcome='OK'",p1,expected.getKey(),mgr.actorId()),expected.getKey());
   var census=s.census(mgr,now);
   @SuppressWarnings("unchecked") var wards=(List<Map<String,Object>>)census.get("wards");
   assertEquals(1,wards.size());var row=wards.get(0);

@@ -30,6 +30,8 @@ export function labSettingProblems(kind:LabSettingKind,form:Record<string,string
   shape("testCode",CODE_SHAPE);shape("analyteCode",CODE_SHAPE);shape("unit",/^\S{1,64}$/);
   if(!v("lowerBound")&&!v("upperBound"))missing.push("lowerBound");
   for(const k of ["lowerBound","upperBound"])if(v(k)&&!/^-?\d{1,18}(\.\d{1,12})?$/.test(v(k).replace(",",".")))wrong.add(k);
+  for(const k of ["ageFromDays","ageToDays"])if(v(k)&&!(/^\d{1,5}$/.test(v(k))&&Number(v(k))<=55000))wrong.add(k);
+  if(!wrong.size&&v("ageFromDays")&&v("ageToDays")&&Number(v("ageFromDays"))>Number(v("ageToDays")))wrong.add("ageToDays");
   if(!wrong.size&&v("lowerBound")&&v("upperBound")&&Number(v("lowerBound").replace(",","."))>Number(v("upperBound").replace(",",".")))wrong.add("upperBound");
  }
  return {missing,wrong:[...wrong]};
@@ -60,7 +62,12 @@ export function labSettingBody(kind:LabSettingKind,form:Record<string,string>):R
    // A decimal comma, as French is typed, becomes the point the service reads; anything that is not a number is refused here.
    const bounds=Object.fromEntries(["lowerBound","upperBound"].filter(k=>v(k)).map(k=>[k,v(k).replace(",",".")]));
    if(!Object.values(bounds).every(x=>/^-?\d{1,18}(\.\d{1,12})?$/.test(x))||bounds.lowerBound&&bounds.upperBound&&Number(bounds.lowerBound)>Number(bounds.upperBound))return null;
-   return b&&Object.keys(bounds).length?{...b,...bounds,sourceRef}:null;
+   // For one sex or one age band only; left empty, the row is for every patient.
+   const who:Record<string,unknown>={};
+   if(v("appliesToSex")){if(v("appliesToSex")!=="MALE"&&v("appliesToSex")!=="FEMALE")return null;who.appliesToSex=v("appliesToSex");}
+   for(const k of ["ageFromDays","ageToDays"])if(v(k)){if(!/^\d{1,5}$/.test(v(k))||Number(v(k))>55000)return null;who[k]=Number(v(k));}
+   if(who.ageFromDays!==undefined&&who.ageToDays!==undefined&&Number(who.ageFromDays)>Number(who.ageToDays))return null;
+   return b&&Object.keys(bounds).length?{...b,...bounds,...who,sourceRef}:null;
   }
   case "REJECTION_REASON":{const b=take(["reasonCode","display"]);return b?{...b,sourceRef}:null;}
   case "ESCALATION_TIMER":{

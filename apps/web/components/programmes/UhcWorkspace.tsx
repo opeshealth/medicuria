@@ -34,7 +34,7 @@ function BeneficiarySearch({c}:{c:Ctx}){
    {!patient&&<p className={styles.hint}>{c.w("pickPatient")}</p>}</section>
   {patient&&<section className={styles.panel}><h2>{c.w("ohnLink")}</h2><Loaded c={c} r={links.r} reload={links.reload}>{d=>{
    const ohn=d.items.filter(x=>x.issuer==="OHN");
-   return ohn.length?<Table c={c} rows={ohn} cols={[["externalIdentifier","Health ID","Identifiant de santé"],["assurance","Assurance","Assurance"],["status","Status","Statut"],["createdAt","Created","Créé"]]}/>
+   return ohn.length?<Table c={c} rows={ohn} cols={[["externalIdentifier","Health ID","Identifiant de santé"],["assurance","Assurance","Niveau de preuve"],["status","Status","Statut"],["createdAt","Created","Créé"]]}/>
     :<div className={`${styles.banner} ${styles.bannerWarn}`} role="status">{c.w("noLink")}</div>;}}</Loaded></section>}
   {patient&&<HealthIdPanel c={c} patient={patient} after={links.reload}/>}
   {patient&&<section className={styles.panel}><h2>{c.w("coverage")}</h2><Coverage c={c} patient={patient}/></section>}

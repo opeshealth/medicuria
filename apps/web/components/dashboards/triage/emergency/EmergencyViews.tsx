@@ -21,6 +21,7 @@ import {PeriodPicker,chosenRange,type PeriodChoice} from "../../../statistics/Pe
 import {useAreaData} from "../../../statistics/useAreaData";
 import {Busy,Fail,Nothing,StatProvider,useStat} from "../../../statistics/ui";
 import {durationText,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
+import {useMeasureAgain} from "../../../../lib/triage/use-measure-again";
 import {KINDS,TAGS,TAG_TONE,DISPOSITIONS,useCasualtyHistory,useCommand,useMass,type Casualty,type Level} from "./ed-m29";
 import {edForm} from "./ed-forms";
 import {useThroughput} from "./useEdAdt";
@@ -124,7 +125,7 @@ const bd=board&&board!=="denied"?board:null;
    {boss&&ok?.level==="NORMAL"&&<Btn icon={Siren} label={tr("Declare incident alert","Déclarer une alerte")} onClick={()=>forms.open(spec("declareAlert"))}/>}
    {boss&&ok?.level==="NORMAL"&&<Btn primary icon={Siren} label={tr("Declare mass casualty","Déclarer un afflux massif")} onClick={()=>forms.open(spec("declareMass"))}/>}
    {boss&&ok?.level==="ALERT"&&<Btn primary icon={Siren} label={tr("Escalate to mass casualty","Passer en afflux massif")} onClick={()=>forms.open(spec("declareMass"))}/>}
-   {boss&&ok&&ok.level!=="NORMAL"&&<Btn icon={Check} label={tr("Stand down","Lever l’alerte")} onClick={()=>forms.open(standDown())}/>}
+   {boss&&ok&&ok.canStandDown!==false&&ok.level!=="NORMAL"&&<Btn icon={Check} label={tr("Stand down","Lever l’alerte")} onClick={()=>forms.open(standDown())}/>}
    {ok&&ok.level!=="NORMAL"&&board&&board!=="denied"&&board.canRecord&&<Btn primary icon={UserPlus} label={tr("Register casualty","Enregistrer une victime")} onClick={()=>forms.open(registerSpec())}/>}
    <Btn icon={Printer} label={tr("Casualty list","Liste des victimes")} onClick={listDoc}/>
   </Head>
@@ -169,7 +170,9 @@ function ReportsBody(){
  const deathRows=dok?dok.items.map(d=>[showTime(d.confirmedAt),nameOf(d.patientId),d.causeDirect,word(MANNER,d.manner,fr)]):[];
  const deathsDoc=()=>doc(tr("Deaths register","Registre des décès"),<><DocTable head={deathHead} rows={deathRows}/>
   <p>{tr("Signed death confirmations of the last 90 days.","Constats de décès signés des 90 derniers jours.")+(dok&&dok.notShown?" "+dok.notShown+" "+tr("outside your care scope are not listed.","hors de votre périmètre ne sont pas listés."):"")}</p></>);
- const late=queue.filter(r=>!["HANDED_OVER","CLOSED"].includes(r.stage)).map(r=>[nameOf(r.patientId),waitMinutes(r.arrivedAt,now)??0] as [string,number]).filter(x=>x[1]>=60).sort((a,b)=>b[1]-a[1]).slice(0,8);
+ // TRI-23: late means past the time of the hospital's own priority policy; the bar is how long past it.
+ const waitingRows=useMemo(()=>queue.filter(r=>r.priorityCode&&!["HANDED_OVER","CLOSED"].includes(r.stage)),[queue]),due=useMeasureAgain(waitingRows);
+ const late=waitingRows.flatMap(r=>{const d=due.get(r.caseId);return d?.overdue?[[nameOf(r.patientId),waitMinutes(d.dueAt,now)??0] as [string,number]]:[];}).sort((a,b)=>b[1]-a[1]).slice(0,8);
  return <>
   <Head icon={Activity} title={t.v_reports} sub={tr("Documents first, then charts. Figures of the live triage queue.","Les documents d’abord, puis les graphiques. Chiffres de la file de triage en direct.")}/>
   <Card title={tr("Documents to preview and print","Documents à imprimer")} id="rp-docs"><Row>
@@ -184,7 +187,7 @@ function ReportsBody(){
    <Card title={tr("By stage","Par étape")} id="rp-stage"><Bars items={stages} empty={t.nothingHere}/></Card>
    <Card title={tr("Outcomes","Issues")} id="rp-out">{bok?<><Bars items={Object.entries(bok.outcomesBySex).map(([k,m])=>[word(OUTCOME_WORDS,k,fr),Object.values(m).reduce((x,y)=>x+y,0)] as [string,number])} empty={t.nothingHere}/><Fnote>{tr("Today, emergency department.","Aujourd’hui, service des urgences.")}</Fnote></>:flow&&typeof flow==="object"?<><Bars items={flowBars} empty={t.nothingHere}/><Fnote>{tr("Today, whole hospital (bed service). Emergency-only outcomes are not separated.","Aujourd’hui, tout l’hôpital (service des lits). Les issues des seules urgences ne sont pas séparées.")}</Fnote></>:flow===null?<Busy/>:<NotConnected why={flow==="denied"?tr("Your role may not read how stays ended.","Votre rôle ne peut pas lire l’issue des séjours."):tr("The bed service did not answer.","Le service des lits n’a pas répondu.")}/>}</Card>
    <Card title={tr("Waiting beyond target now","Attente au-delà de la cible")} id="rp-late">
-    <Bars items={late} fmt={v=>durationText(v,L)} empty={t.nothingHere}/><Fnote>{tr("Patients waiting an hour or more. The hospital's target times are not connected here.","Patients en attente depuis une heure ou plus. Les délais cibles de l’hôpital ne sont pas reliés ici.")}</Fnote></Card>
+    <Bars items={late} fmt={v=>durationText(v,L)} empty={t.nothingHere}/><Fnote>{tr("Time since each patient should have been measured again, from the hospital's priority policy. Patients without a priority, or a priority without a time, are not counted.","Temps écoulé depuis l’heure de remesure prévue par la politique de priorité de l’hôpital. Les patients sans priorité, ou dont la priorité n’a pas de délai, ne sont pas comptés.")}</Fnote></Card>
    <Card title={tr("By sex","Par sexe")} id="rp-sex">{bok?<><Bars items={sexBars} empty={t.nothingHere}/><Fnote>{tr("Outcomes recorded today in the emergency department, by sex.","Issues enregistrées aujourd’hui aux urgences, par sexe.")}</Fnote></>:<NotConnected why={ncOut}/>}</Card></Grid>
   <Card title={tr("Emergency access used","Accès d’urgence utilisés")} id="rp-acc">
    <NcTable cols={[tr("Patient","Patient"),tr("By","Par"),tr("Reason","Motif"),tr("Review","Revue"),""]} why={tr("Not connected: emergency access to a restricted record is reviewed on the access review screen, not listed here.","Non relié : l’accès d’urgence à un dossier restreint est revu sur l’écran de revue des accès, pas listé ici.")}/>

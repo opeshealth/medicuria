@@ -1,5 +1,7 @@
 ﻿import {SettingsPage} from "../../../../components/programmes/drawn/Pages";
 import {programmeViewer} from "../../../../components/programmes/drawn/areaPage";
+import {bilingualTitle} from "../../../../lib/app-shell/page-title";
+export const generateMetadata=bilingualTitle("Settings · Medicuria","Paramètres · Medicuria");
 
 export default async function ProgrammesSettings({searchParams}:{searchParams:Promise<{section?:string|string[]}>}){
  const v=await programmeViewer(),s=(await searchParams).section;

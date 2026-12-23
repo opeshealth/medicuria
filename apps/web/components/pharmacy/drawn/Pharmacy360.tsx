@@ -175,7 +175,7 @@ export function SupplierProfilePage({supplier,lang,accounts=false}:{supplier:str
   <TabBar360<SK> lang={lang} label={["Supplier profile","Fiche fournisseur"]} active={t} onChange={setT} tabs={accounts?[...SUP_TABS.slice(0,6),...HEAD_TABS,...SUP_TABS.slice(6)]:SUP_TABS}/>
   {read===null&&<p className={css.g} role="status">{say("Loading…","Chargement…")}</p>}
   {body[t]}
-  {read==="denied"&&<NotConnected lang={lang} parts={[["Supplier profile","Fiche fournisseur"]]} reason={["Your role does not hold the procurement read permission (m21:read) the supplier records need.","Votre rôle n’a pas la permission de lecture des achats (m21:read) que demandent les fiches fournisseurs."]}/>}
+  {read==="denied"&&<NotConnected lang={lang} parts={[["Supplier profile","Fiche fournisseur"]]} reason={["Your job does not include reading supplier records.","Votre poste ne permet pas de lire les fiches fournisseurs."]}/>}
   {read==="failed"&&<NotConnected lang={lang} parts={[["Supplier profile","Fiche fournisseur"]]} reason={["The procurement records could not be read. This does not mean there are none.","Les dossiers d’achat n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a pas."]}/>}
   {ok&&!sup&&<p className={css.g} role="status">{say("No recorded supplier has this name or reference.","Aucun fournisseur enregistré ne porte ce nom ou cette référence.")}</p>}
   {unread.includes(t)&&<NotConnected lang={lang} parts={[[...SUP_TABS,...HEAD_TABS].find(x=>x[0]===t)![2]]} reason={["Procurement records no product, return, payment or supplier document against a supplier yet.","Les achats n’enregistrent encore ni produit, ni retour, ni paiement, ni document par fournisseur."]}/>}

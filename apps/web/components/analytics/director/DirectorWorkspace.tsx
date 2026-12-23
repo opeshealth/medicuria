@@ -14,12 +14,15 @@ import {PeopleFrame} from "../../hr/people/Frame";
 import {StaffRegister} from "../../hr/people/StaffRegister";
 import {DepartmentPostsCard,RostersWaitingCard} from "../../hr/people/DepartmentDesk";
 import {Dw12} from "../../drawn/Dw12"; // after the HR sheets and before the workspace kit, whose overrides must come after it
-import {Activity,Banknote,BedDouble,Building2,CircleHelp,ClipboardCheck,FileText,Eye,ListChecks,Megaphone,PackageOpen,Play,Plus,Printer,Settings,ShieldAlert,Stethoscope,UserCog,Users,Wallet,Bell,Signature,Send,Check,X,MessageCircleQuestion,Pencil,Clock,UserPlus,Download,ArrowLeft,ArrowRight,Search,type LucideIcon} from "lucide-react";
+import {Activity,Banknote,BedDouble,Building2,CalendarClock,CircleHelp,ClipboardCheck,FileText,Eye,ListChecks,Megaphone,PackageOpen,Play,Plus,Printer,Settings,ShieldAlert,Stethoscope,UserCog,Users,Wallet,Bell,Signature,Send,Check,X,MessageCircleQuestion,Pencil,Clock,UserPlus,Download,ArrowLeft,ArrowRight,Search,type LucideIcon} from "lucide-react";
 import {Suspense,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {StateMessage} from "../../dashboards/kit";
 import {Banner,Bars,Btn,Card,Crumb,DocTable,Drawer,Due,DwCtx,Empty,Fnote,FormDrawer,Grid,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Timeline,Dw,useAddress,type FormSpec,type Kpi,type SetSection,type Field} from "../../dashboards/dw/dw";
 import {NotificationsView} from "../../dashboards/dw/dw-inbox";
+import {PageMore} from "../../dashboards/doctor/PageMore";
+import {askForAttendance} from "../../app-shell/HomeOrWorkday";
 import {HomeUrgentAlerts} from "../../notifications/HomeUrgentAlerts";
+import {DischargesWaiting} from "../../billing-and-cashier/DischargesWaiting";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {isNavigableStatus} from "../../../lib/app-shell/navigation-contract.mjs";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
@@ -38,6 +41,7 @@ import {monthOf} from "../../statistics/periods";
 import {useAreaData,type AreaData} from "../../statistics/useAreaData";
 import {Busy,StatProvider,isOff,useStat} from "../../statistics/ui";
 import {WorkByJobSetting} from "../../signing/WorkByJobSetting";
+import {RegisterComplaint} from "../../dashboards/office/RegisterComplaint";
 import dirCss from "./director.module.css";
 
 export type View="home"|"approvals"|"money"|"activity"|"departments"|"staff"|"supplies"|"quality"|"followup"|"announce"|"delegation"|"reports"|"settings"|"account"|"notices"|"help";
@@ -568,11 +572,15 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
   {/* The drawing has no visible page title: the one h1 names the page "My work", as on the other drawn homes. */}
   <h1 id="my-work" className="visually-hidden">{tr("My work","Mon travail")}</h1>
   <HomeUrgentAlerts lang={L==="fr"?"fr":"en"} href={"?view=notices"+(askedRole?"&role="+askedRole:"")}/>
+  {/* Patients who cannot pay and wait in their bed: the director may let them leave. Drawn only when somebody waits. */}
+  <DischargesWaiting lang={L==="fr"?"fr":"en"} digitsOf={currencyDigits}/>
   <div className="hero">
    <div className="greet"><span>{tr("Welcome back,","Bon retour,")}</span><b>{state.person?.name||state.user||PAGE.home[L]}</b><span>{TITLE[role][L==="fr"?1:0]} · {today?today.split("-").reverse().join("/"):""}</span></div>
    <Btn primary icon={Play} label={tr("Next approval","Approbation suivante")} onClick={()=>go("approvals",nextApproval)}/>
    <Btn icon={Megaphone} label={tr("Announce to staff","Informer le personnel")} onClick={()=>go("announce")}/>
    <Btn icon={FileText} label={tr("Daily report","Rapport du jour")} onClick={()=>go("reports")}/>
+   {/* The drawing does not show the director's own shifts and leave: they open from here, as on the ward and nurse homes. */}
+   {isNavigableStatus(state.statuses.M24)&&<PageMore always lang={L==="fr"?"fr":"en"} items={[{key:"attendance",icon:CalendarClock,label:tr("My shifts and attendance","Mes postes et ma présence"),onClick:askForAttendance}]}/>}
   </div>
   <Kpis items={[
    inbox!==null&&inbox!=="denied"&&inbox!=="unavailable"?{label:tr("Waiting for you","En attente de vous"),value:String(inbox.items.length),icon:Signature,tone:"warn",go:()=>go("approvals")}:{label:tr("Waiting for you","En attente de vous"),icon:Signature,...noFigure(inbox),go:()=>go("approvals")},
@@ -728,6 +736,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
   <Card title={tr("Incidents","Incidents")} id="qu-inc">{incidents===null?<Busy/>:incidents==="denied"?<StateMessage kind="denied" message={tr("You do not have access to the incident list.","Vous n’avez pas accès à la liste des incidents.")} lang={L}/>:incidents==="unavailable"?<StateMessage kind="unavailable" message={tr("The incident list could not be read.","La liste des incidents n’a pas pu être lue.")} lang={L}/>
    :incRows.length===0?<Empty>{tr("No incident reported.","Aucun incident signalé.")}</Empty>
    :<Table cols={[tr("Incident","Incident"),tr("Level","Gravité"),tr("State","État"),""]} rows={incRows.map(i=>({key:i.incidentId,cells:[<><b>{i.description.slice(0,90)}</b><small>{showTime(i.occurredAt)}</small></>,i.severity,<Pill key="s" tone={i.status==="OPEN"||i.status==="REPORTED"||i.status==="ASSIGNED"?"warn":"ok"}>{i.status}</Pill>,<Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>go("quality",i.incidentId)}/>]}))}/>}</Card>
+  <Row><RegisterComplaint lang={L==="fr"?"fr":"en"} onSaved={reread}/></Row>
   <Card title={tr("Complaints","Réclamations")} id="qu-cpl">{Array.isArray(complaints)?(complaints.length===0?<Empty>{tr("No complaint registered.","Aucune réclamation enregistrée.")}</Empty>:<Table cols={[tr("Complaint","Réclamation"),tr("State","État"),""]} rows={complaints.map(c=>({key:String(c.complaintId),cells:[<><b>{String(c.subject??"")}</b><small>{String(c.code??"")} · {showTime(String(c.createdAt??""))}</small></>,<Pill key="s" tone={c.state==="CLOSED"?"ok":"warn"}>{String(c.state)}</Pill>,<span key="a">{c.state==="ASSIGNED"&&<Btn icon={Pencil} label={tr("Record the answer","Noter la réponse")} onClick={()=>answerComplaint(c)}/>}{c.response!=null&&<Btn icon={Printer} label={tr("Print","Imprimer")} onClick={()=>complaintSheet(c)}/>}</span>]}))}/>):complaints===null?<Busy/>:<NcTable cols={[tr("Complaint","Réclamation"),tr("State","État"),""]} why={ncWhy}/>}</Card>
   <Card title={tr("Emergency access to records","Accès d’urgence aux dossiers")} id="qu-acc">{emergency===null?<Busy/>:emergency==="denied"||emergency==="unavailable"?<NcTable cols={[tr("Who","Qui"),tr("Record","Dossier"),tr("Reason","Motif"),tr("Review","Revue"),""]} why={tr("Not connected: emergency accesses are listed on the access review screen.","Non relié : les accès d’urgence sont listés sur l’écran de revue des accès.")}/>:emergency.items.length===0?<Empty>{tr("No emergency access recorded.","Aucun accès d’urgence enregistré.")}</Empty>:<Table cols={[tr("Who","Qui"),tr("When","Quand"),tr("Record","Dossier"),tr("Review","Revue"),""]} rows={emergency.items.map((x,i)=>({key:String(x.grantId??i),urgent:x.overdue===true,cells:[<span key="w" className="tnum">{String(x.actorRef??"")}</span>,<span key="t">{showTime(String(x.grantedAt??""))}</span>,<span key="r">{x.resourceRef==null?"—":String(x.resourceRef)}</span>,<Pill key="s" tone={x.reviewStatus==="ESCALATED"||x.overdue===true?"crit":x.reviewStatus==="ACCEPTED"?"ok":"warn"}>{x.reviewStatus==="ACCEPTED"?tr("Accepted","Acceptée"):x.reviewStatus==="ESCALATED"?tr("Escalated","Escaladée"):x.overdue===true?tr("Overdue","En retard"):tr("To review","À revoir")}</Pill>,""]}))}/>}<Row><Btn icon={Eye} label={tr("Review","Revoir")} onClick={form_("review")}/></Row></Card>
   <Card title={tr("Audit log, latest","Journal d’audit")} id="qu-aud">{audit===null?<Busy/>:Array.isArray(audit)?(audit.length===0?<Empty>{tr("Nothing recorded.","Rien d’enregistré.")}</Empty>

@@ -55,6 +55,8 @@ import {dashboardProfile} from "../../../lib/app-shell/role-nav.mjs"; // NURSE T
 import {TaskAssignment} from "../../nursing/TaskAssignment";
 import {WardRound} from "../../nursing/WardRound";
 import {resolveWardInfo} from "../../../lib/beds/ward-directory";
+import {usePatientIdentities} from "../../shared-pickers/pickers";
+import {NEWS_NOT_FOR,newsApplies} from "../../../lib/triage-news.mjs";
 import {MORE_TEXT,MORE_VIEWS,MoreCard,MoreTabs,NotBuiltButton,NurseDocuments,WorkdayShift,moreStyles} from "./NurseMorePages";
 import {IncidentReportForm,IncidentReportsList} from "./NurseIncidents";
 import {CarePlansChart,DosesByRouteChart,NurseDayPicker,OrdersSamplesCharts,PriorityGivenChart,ShiftReportActions,dayText,useNurseDayFigures,type DayFigure,useFluidDay,FluidsInChart,fluidText} from "./NurseReportsExtras";
@@ -850,7 +852,8 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
      ?<CriticalAlerts label={t.urgent}><CriticalAlert id={top.key} title={worseWords} href={screenRoute(top.screen)} actionLabel={h.seeReadings}/></CriticalAlerts>
      :<CriticalAlerts label={t.urgent}><CriticalAlert id={top.key} title={<><b>{(top.more?t.more:"")+top.count+" "+lower(t["u_"+top.key])}.</b> <span>{t.attention}</span></>} href={screenRoute(top.screen)} actionLabel={t.open}/></CriticalAlerts>)
     :<p className="cx-note warn" role="status" data-kind={failed[0].phase}><CloudOff aria-hidden="true"/><span><b>{failed.map(f=>t["u_"+f.key]).join(", ")}</b> · {stateOf(failed[0].phase,t).message}</span><HomeRetry lang={lang} onRetry={home.refresh}/></p>)
-   :view.shown.some(f=>f.count===undefined&&(f.phase??"loading")==="loading")?null
+   /* The bar always ends with one line (an alert, or nothing to attend to): it keeps that line from the start, so the list under it does not move. */
+   :view.shown.some(f=>f.count===undefined&&(f.phase??"loading")==="loading")?<p className="cx-note" role="status" aria-busy="true"><Clock aria-hidden="true"/><span>{t.loading}</span></p>
    :<p className="cx-note ok" role="status"><CircleCheck aria-hidden="true"/><span>{t.clear}</span></p>}
   </section>
  );
@@ -1956,6 +1959,7 @@ function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onS
  const [saving,setSaving]=useState(false);
  const [saveMsg,setSaveMsg]=useState<{kind:"ok"|"err";text:string}|null>(null);
  const target=occupiedBeds.find(b=>`${b.patientId}:${b.encounterId}`===selectedBedKey)??null;
+ const targetId=target?.patientId.toLowerCase()??"",applies=newsApplies(usePatientIdentities(targetId?[targetId]:[])[targetId]);
  const targetAllergy=target?.allergy?.phase==="ready"?(target.allergy as {state:string;substances:string[];high:boolean}):null;
 
  // Every measurement must be typed in. A blank field is never scored as normal.
@@ -2001,7 +2005,7 @@ function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onS
      ["BP_SYSTOLIC",sbp.trim(),"mmHg"],["HEART_RATE",hr.trim(),"/min"],["BODY_TEMPERATURE",temp.trim(),"°C"],
      ["CONSCIOUSNESS_AVPU",avpu,"{AVPU}"]
     ];
-    const source=`MANUAL_ENTRY:NEWS2=${res.total}${spo2Scale2?":SCALE2":""}`;
+    const source=applies?`MANUAL_ENTRY:NEWS2=${res.total}${spo2Scale2?":SCALE2":""}`:"MANUAL_ENTRY";
     attempt.current=prepareBedsideCapture(entries,summary.data.revision,source,boundary);
    }
    const result=await sendBedsideCapture(attempt.current,command=>fetch(base+"/observation-commands",{
@@ -2026,7 +2030,7 @@ function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onS
   <div className={styles.news2Head}>
    <strong className={styles.news2Title}>{lang==="fr"?"Calculateur et saisie rapide NEWS2 au chevet":"Bedside NEWS2 Vitals & Early-Warning Score"}</strong>
    <div className={styles.news2Badges}>
-    <Badge tone={complete?tone:"info"}>{complete?`NEWS2: ${res.total} · ${bandLabel}`:(lang==="fr"?"NEWS2 : saisie incomplète":"NEWS2: enter all readings")}</Badge>
+    <Badge tone={complete&&applies?tone:"info"}>{!applies?NEWS_NOT_FOR[lang]:complete?`NEWS2: ${res.total} · ${bandLabel}`:(lang==="fr"?"NEWS2 : saisie incomplète":"NEWS2: enter all readings")}</Badge>
     {target&&<Go screen="M05-S01" patientId={target.patientId} encounterId={target.encounterId} className={styles.quickChip} showArrow={false}><FileText aria-hidden="true"/>{lang==="fr"?"Dossier":"Chart"}</Go>}
     <Go screen={SCREENS.capture} patientId={target?.patientId} encounterId={target?.encounterId}>{recordLabel}</Go>
    </div>
@@ -2058,7 +2062,7 @@ function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onS
    <label className={styles.news2Check}><input type="checkbox" checked={o2} onChange={e=>setO2(e.target.checked)}/><span>{lang==="fr"?"Sous oxygène supplémentaire (+2)":"On supplemental O₂ (+2)"}</span></label>
    <label className={styles.news2Check}><input type="checkbox" checked={spo2Scale2} onChange={e=>setSpo2Scale2(e.target.checked)}/><span>{lang==="fr"?"Échelle 2 SpO₂ (BPCO 88–92 %)":"SpO₂ Scale 2 (hypercapnic 88–92%)"}</span></label>
   </fieldset>
-  {complete&&res.breakdown.some(b=>b.score>0)&&<div className={styles.news2Breakdown} aria-label={lang==="fr"?"Détail des points NEWS2":"NEWS2 score breakdown"}>
+  {complete&&applies&&res.breakdown.some(b=>b.score>0)&&<div className={styles.news2Breakdown} aria-label={lang==="fr"?"Détail des points NEWS2":"NEWS2 score breakdown"}>
    {res.breakdown.filter(b=>b.score>0).map(b=><span key={b.parameter} data-high={b.score>=3||undefined}>{b.parameter}: {b.value} (+{b.score})</span>)}
   </div>}
   {complete&&res.total>=5&&<p role="alert" className={styles.news2Alert}>{res.total>=7?(lang==="fr"?"Alerte critique NEWS2 ≥ 7 : évaluation médicale d'urgence immédiate et surveillance continue requises.":"Critical NEWS2 ≥ 7: Immediate emergency clinical review & continuous monitoring required."):(lang==="fr"?"Alerte NEWS2 ≥ 5 : revue médicale urgente recommandée.":"Elevated NEWS2 ≥ 5: Urgent clinician review recommended.")}</p>}

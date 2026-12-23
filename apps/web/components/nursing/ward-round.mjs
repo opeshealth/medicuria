@@ -172,12 +172,12 @@ export function fluidTotals(values={}){
 }
 
 /** The NEWS2 of a complete vital-signs entry, through the platform's one NEWS2 helper. null until every scored sign is typed. */
-export function newsFor(values={}){
+export function newsFor(values={},who){
  if(!validateCheck("vitals",values).ok)return null;
  return triageNews([
   {code:"RESPIRATORY_RATE",value:values.rr},{code:values.onO2===true?"SPO2_ON_OXYGEN":"SPO2_ROOM_AIR",value:values.spo2},
   {code:"BP_SYSTOLIC",value:values.sbp},{code:"HEART_RATE",value:values.hr},{code:"BODY_TEMPERATURE",value:values.temp},{code:"AVPU",value:values.avpu},
- ]);
+ ],who);
 }
 
 /**

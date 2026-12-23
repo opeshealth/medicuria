@@ -6,7 +6,9 @@ export function caseIdOf(arrivalId:string):string;
 export function commandIdOf(arrivalId:string):string;
 export function parseWaitingArrivals(body:unknown):{rows:WaitingArrival[];hidden:number}|null;
 export function saidAtReception(arrivals:readonly unknown[],caseId:string):{en:string|null;fr:string|null};
-export function withoutQueued(waiting:WaitingArrival[],queue:readonly {patientId:string}[]|null|undefined):WaitingArrival[];
+export function withoutQueued(waiting:WaitingArrival[],queue:readonly {patientId:string;caseId?:string;arrivedAt?:string;updatedAt?:string}[]|null|undefined):WaitingArrival[];
+/** Whether a case of the queue belongs to this arrival, not to an earlier visit left open. */
+export function sameComing(row:{caseId?:string;arrivedAt?:string;updatedAt?:string}|null|undefined,waiting:WaitingArrival):boolean;
 export function mergeByArrival<A extends {arrivedAt:string},B extends {arrivedAt:string}>(queue:readonly A[],waiting:readonly B[]):(A|B)[];
 export function openWaitingArrival(waiting:WaitingArrival,options?:{fetcher?:typeof fetch;headers?:Record<string,string>}):Promise<OpenedArrival>;
 type Words=Readonly<Record<"ticket"|"state"|"signIn"|"denied"|"missing"|"refused"|"failed"|"unread"|"hidden"|"none",string>>;

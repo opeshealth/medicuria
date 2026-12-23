@@ -9,21 +9,22 @@
 # (approve the admission, accept the transfer, confirm the outcome or the death, sign the prescription, confirm a reconciliation, mark a note as entered in error). Where a
 # hospital asks for a second person, the rule in clinical_workflow_rules (V1219) refuses the same person; the right alone never opens a colleague's step to its author.
 # May propose a critical limit for vital signs; approving it is the medical director's right.
-clinician|clinical||incident:report,incident:read,encounter.assign,lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.single_sign,note.cosign,note.error.flag,observation.verify,observation.invalidate,encounter.discharge.authorize,encounter.admission.approve,encounter.transfer.accept,bed:assign,adt:outcome:confirm,adt:outcome:confirm-death,allergy:reconcile,allergy:reconcile:check,medication:authorize,medication:override,medication:reconcile:check,triage:read,triage:assess,triage:receive,nursing_plan:read,nursing_handover:read,nursing_handover:submit,nursing_handover:acknowledge,triage:prioritize,observation:alert_read,adt:outcome:propose,authority:read,encounter.provision,attachment:read,attachment:register,attachment:withdraw-consent,m22:request,maternity:read,maternity:write,nursing_task:read,nursing_task:create,nursing_task:assign,nursing_task:perform,observation:policy_read,observation:policy_propose
+clinician|clinical||incident:report,incident:read,encounter.assign,lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.single_sign,note.cosign,note.error.flag,observation.verify,observation.invalidate,encounter.discharge.authorize,encounter.admission.approve,encounter.transfer.accept,bed:assign,adt:outcome:confirm,adt:outcome:confirm-death,allergy:reconcile,allergy:reconcile:check,medication:authorize,medication:override,medication:reconcile:check,triage:read,triage:assess,triage:receive,nursing_plan:read,nursing_handover:read,nursing_handover:submit,nursing_handover:acknowledge,triage:prioritize,observation:alert_read,adt:outcome:propose,authority:read,encounter.provision,attachment:read,attachment:register,attachment:withdraw-consent,m22:request,maternity:read,maternity:write,nursing_task:read,nursing_task:create,nursing_task:assign,nursing_task:perform,observation:policy_read,observation:policy_propose,triage:manage
 # Nurse: triage, vital signs, nursing tasks and handover, nursing notes, specimen collection, allergy recording, patient-safety incident reports.
-wardnurse|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request,maternity:read,maternity:write
+# triage:prioritize (here, midwife and triage nurse): whoever does the triage sets the priority (22 December 2026).
+wardnurse|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request,maternity:read,maternity:write,triage:prioritize
 # Receptionist: registers, verifies identity, asks for a duplicate merge, and books, confirms, arrives and cancels appointments. Reads and records the day's arrivals (facility:view, consultation:arrival).
 # Runs the check-in points (drawing 4): consultation:manage lists, creates and edits points, reads the waiting-room display and its earlier-count setting.
 # Tasks (drawing 4: Add task, Start, Done, Reopen): nursing_task:desk_perform reaches reception's own department tasks and those assigned to the
 # receptionist, never a patient's, critical or verified one. NOT nursing_task:create, :read or :perform: those open the nurses' care tasks.
 # Deliberately NOT triage:read: that would show clinical triage data (complaint, observations, priority) to the front desk.
-registrar|clinical||facility:view,consultation:arrival,consultation:manage,patient:identity-verify,patient:merge-request,triage:intake,patient:attribute-code-propose,m22:request,incident:report,incident:read,nursing_handover_note:reception:read,nursing_handover_note:write,nursing_task:desk_perform
+registrar|clinical||facility:view,consultation:arrival,consultation:manage,patient:identity-verify,patient:merge-request,triage:intake,patient:attribute-code-propose,m22:request,incident:report,incident:read,nursing_handover_note:reception:read,nursing_handover_note:write,nursing_task:desk_perform,triage:emergency-intake
 # Admission approver: approves admissions only. Record-identity decisions (duplicate merges the receptionist requests, identifier and contact types the
 # receptionist proposes) belong to the identity verifier (identityadmin), a different person; the service refuses the same person on both halves.
 admissionapprover|clinical||patient:read
 registrar|scheduling||m02:read,m02:read_patient,m02:book,m02:confirm,m02:arrive,m02:cancel,m02:no_show,m02:fulfil,m02:remind,m02:waitlist,m02:waitlist_accept,m02:offer
 # Accountant / Billing: issues invoices, takes payments, prints receipts, asks for refunds. Approvals stay with the billing approver.
-billing|operations||m22:request,m19:issue,m19:post,m19:cashier,m19:print,m19:dispute,m19:refund_request,m19:reverse_charge,m19:coverage_request,m21:read,m21:match,m37:inbox
+billing|operations||m22:request,m19:payer_share,m19:issue,m19:post,m19:cashier,m19:print,m19:dispute,m19:refund_request,m19:reverse_charge,m19:coverage_request,m21:read,m21:match,m37:inbox
 # Ward manager: approves admissions, assigns the responsible clinician, accepts transfers, assigns beds, records admission consent
 # evidence, and confirms (never proposes) the stay outcome the doctor proposed. Reads the patient identity (patient:read, patient:view) the encounter screens need. Admission approval (which needs encounter.write) stays with the separate admission approver; the ward manager does not hold it. The ward manager also checks the nurses' work: it publishes and reviews care plans (the service refuses the author) and acknowledges handovers addressed to it.
 # Ward manager (head of department: ward manager, nurse in charge, matron) also directs nursing work: creates tasks for a patient or the ward and assigns and reassigns them to a named nurse on the roster (nursing_task:create, nursing_task:assign). Performing, verifying and cancelling stay with the nurses and the nursing checker.
@@ -91,13 +92,17 @@ itadmin|operations||m33:read,m33:account_onboard,m33:privilege_request,m33:grant
 itadmin|integration||m35:read,m35:replay_request,m35:replay_review,m35:app_review
 itadmin|offline||m38:sync_read,m38:history_read
 itadmin|fleet||m39:fleet_read,m39:route_read
+# IT administrator: sees what waits or was refused between the services and sends it again (System health, Links between services), and reads and closes
+# the pharmacy's requests to the administrator. Neither opens a patient record: no patient list (scope "aggregate"), no patient name, no message content.
+itadmin|clinical|aggregate|clinical:hand_offs
+itadmin|pharmacy||pharmacy.admin_request.handle
 # IT administrator job (round 3 admin screens, added 2026-12-19; adds only, nobody loses a permission): hospital admin records (M31 read, create,
 # amend; approving, signing and publishing stay with others), integration replays and app reviews (M35; the integration service still refuses
 # the same person reviewing their own replay request), and the M36 gateway console. Merged into the itadmin operations and integration rows above.
 identityreviewer|operations||m33:read,m33:account_verify,m33:privilege_approve,m33:grant_approve,m33:role_profile_manage
 # Nurse and ward manager: their own notification inbox (listed in their sidebar).
-wardnurse|operations||m37:inbox,m37:create,m15:read,m15:bedside_verify,m15:custody_receive,m14:read,m14:receive,m29:casualty_record,documents:read,documents:attach,m31:read,m31:print
-wardmanager|operations||m37:inbox,documents:read,documents:attach,m22:request,m15:read,m15:request,m14:read,m14:book
+wardnurse|operations||m37:inbox,m37:create,m15:read,m15:bedside_verify,m15:custody_receive,m14:read,m14:receive,m29:casualty_record,documents:read,documents:attach,documents:kind_ward_record,documents:kind_incident,documents:kind_ed_case,documents:kind_blood_register,m31:read,m31:print
+wardmanager|operations||gov:complaints_register,m29:emergency_start,m37:inbox,documents:read,documents:attach,documents:kind_ward_record,documents:kind_incident,documents:kind_ed_case,documents:kind_blood_register,m22:request,m15:read,m15:request,m14:read,m14:book
 # Triage acuity policy (M03-S03) is clinical content approved by a second person. The two halves go to the two existing clinical configuration
 # personas (medication and safety configuration maker and checker), never to one person: the maker proposes the labels, the checker activates them.
 medconfigmaker|clinical||triage:policy_propose,triage:policy_read
@@ -124,11 +129,13 @@ mortuary|clinical|care|death:mortuary_read,patient:read,patient:view
 # Mortuary attendant, clinical side (drawing 16, Mortuary intake: name, sex, from): the bodies a doctor sent, by the narrow death:mortuary_read, which never
 # shows the cause of death. patient:read is needed for the name of the deceased; nothing else clinical is given.
 # Transfusion nurse: also takes custody of an issued blood unit (the issuer can never receive their own issue). Ward nurses above are the second bedside checker and a receiver.
-transfusionnurse|operations||m15:custody_receive,documents:read,documents:attach
+transfusionnurse|operations||m15:custody_receive,documents:read,documents:attach,documents:kind_blood_register,documents:kind_ward_record,documents:kind_incident
 # Own notification inbox (read only, addressed to the signed-in person).
-imagingtech|operations||m37:inbox,m23:read,documents:read,documents:attach,m22:request
-imagingreporter|operations||m37:inbox,documents:read,documents:attach
-registrar|operations||m37:inbox,m37:create,m31:read,m31:print,m22:request
+imagingtech|operations||m37:inbox,m23:read,documents:read,documents:attach,documents:kind_imaging_study,documents:kind_incident,m22:request
+imagingreporter|operations||m37:inbox,documents:read,documents:attach,documents:kind_imaging_study,documents:kind_incident
+payrollofficer|operations||m37:inbox
+kitchenstaff|operations||m37:inbox
+registrar|operations||gov:complaints_register,m37:inbox,m37:create,m31:read,m31:print,m22:request
 # Pharmacist: also reserves stock for the order it dispenses (a small pharmacy has one person doing what the technician and the pharmacist split). Substitution approval, stock approval and configuration review stay with their separate personas.
 # Pharmacist: registers a batch and records a delivery or an adjustment (drawing 5, Inventory). secrets.sh gives it to a new stack since 11 December
 # 2026; only this file reaches a stack built before that. A different person still approves every movement before the stock changes.
@@ -140,14 +147,15 @@ pharmacychecker|pharmacy||pharmacy.exception.resolve
 # Dietitian (M26): prescribes, amends and cancels diet orders, plans the meal production, decides ward substitutions and sees the deliveries. Approving orders, releasing plans and approving dispatch stay with the nutrition approver.
 dietitian|nutrition||m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_decide,m26:delivery_read
 # Identity verifier (M01): the independent second person who verifies an identity the registration clerk registered. The clerk cannot verify their own registration.
-identityadmin|clinical||patient:identity-verify,patient:merge-decide,patient:attribute-code-decide,patient:attribute-read,patient:identity-review
+# patient:correct: puts right a wrong name, birth date or sex of a verified identity, with a reason (records officer; the reception supervisor below).
+identityadmin|clinical||patient:identity-verify,patient:merge-decide,patient:attribute-code-decide,patient:attribute-read,patient:identity-review,patient:correct
 # Lab technician: amends an already verified result or report (owner decision 2026-12-06). The amendment is a NEW entry that a different person must verify (lab:verify stays with the result verifier), and the original stays until then.
 # lab:critical_call: the laboratory records its calls about a critical result and the read-back it heard (drawing 6-laboratory.html).
 labtech|clinical||lab:amend,lab:critical_call,nursing_task:read
 labverifier|clinical||lab:critical_call
 # Portal staff sign in through the workforce session and exchange it for the portal audience. m37:inbox is only the smallest workforce grant that opens a session (own inbox).
 # Account activation needs three different people: portalsupport invites, portalverifier verifies, portalactivator activates (the database refuses the same person twice).
-portalsupport|operations||m37:inbox,documents:read,documents:attach
+portalsupport|operations||m37:inbox,documents:read,documents:attach,documents:kind_portal_message
 # Portal support confirms a patient's booking request by picking the appointment from Scheduling (read only; booking itself stays with Scheduling).
 portalsupport|scheduling||m02:read,m02:read_patient
 portalverifier|operations||m37:inbox
@@ -184,10 +192,11 @@ hospitaldirector|clinical|aggregate|statistics:read,clinical:order_flow_settings
 hospitaldirector|operations||ops:statistics_read,m29:read,m23:read,m29:emergency_declare,gov:read,gov:actions_manage,gov:complaints_manage,gov:budget_manage,m19:closings_read,m22:read,m21:read,m21:approve,m19:config_read,identity:emergency_access_overview,m19:cash_bank_read,documents:read,documents:attach,m37:inbox
 # Mass casualty (M29 emergency status): the hospital director and the medical director declare, change and stand down a major-incident alert
 # or a mass-casualty event. Every staff member reads the status; only these two change it, each change keeps its reason in the permanent history.
-contentclinicalreviewer|operations||m29:emergency_declare
+# The doctor on duty (clinician) and the nurse in charge (wardmanager) may start or raise it at night (m29:emergency_start); standing down stays with the two directors.
+contentclinicalreviewer|operations||m29:emergency_declare,m37:inbox
 # Mass-casualty board (M29, V504): doctors and nurses register each casualty under a tag number, set and change the triage tag, link the
 # patient once identified and record where the casualty went. The declarers read the board through m29:emergency_declare.
-triagenurse|operations||m29:casualty_record,m37:inbox,m37:create,documents:read,documents:attach
+triagenurse|operations||m29:casualty_record,m37:inbox,m37:create,documents:read,documents:attach,documents:kind_ed_case,documents:kind_incident,documents:kind_ward_record
 hospitaldirector|pharmacy||pharmacy.statistics_read
 hospitaldirector|scheduling||m02:statistics_read
 hospitaldirector|referrals||m16:statistics_read
@@ -253,7 +262,7 @@ procurementapprover|operations||m21:close
 theatrenurse|clinical|care|patient:read,allergy:read,nursing_task:read,nursing_task:perform,maternity:caesarean_calls_read
 # Scheduling and referral desks find and read a patient (identity only), like the privacy and programmes staff above.
 waitlistcoordinator|clinical|care|patient:read,patient:search
-schedulingsupervisor|clinical|care|patient:read,patient:search
+schedulingsupervisor|clinical|care|patient:read,patient:search,patient:correct
 referralclerk|clinical|care|patient:read,patient:search
 referralauthorizer|clinical|care|patient:read,patient:search
 receivingclinician|clinical|care|patient:read,patient:search
@@ -271,12 +280,13 @@ labreceiver|clinical|care|patient:read,lab:read,lab:facility,lab:specimen,lab:re
 # Doctor's own diary buttons Did not come, Cancel appointment and With doctor (owner decision 2026-12-21). Not m02:arrive: with m02:book it would make the doctor front desk.
 clinician|scheduling||m02:read,m02:read_patient,m02:book,m02:waitlist,m02:offer,m02:waitlist_accept,m02:confirm,m02:cancel,m02:no_show,m02:fulfil
 # Doctor: drafts, signs and prints patient documents; template approval stays with the template approver.
-clinician|operations||m31:read,m31:create,m31:sign,m31:print,m29:casualty_record,m37:inbox,m15:read,m15:bedside_verify,m15:request,m15:reaction_review,m37:create,documents:read,documents:attach
+clinician|operations||m29:emergency_start,m31:read,m31:create,m31:sign,m31:print,m29:casualty_record,m37:inbox,m15:read,m15:bedside_verify,m15:request,m15:reaction_review,m37:create,documents:read,documents:attach
 # Surgeon: drafts, signs and prints operation letters and certificates.
 surgeon|operations||m31:read,m31:create,m31:sign,m31:print,m37:inbox
 # Triage nurse: records vital signs at triage; verification stays with another person. Reads allergies (drawing 3: check the name and allergies first).
 # Sets the triage priority as well (22 December 2026): that is the triage nurse's work. A hospital that wants a second person switches the rule of the emergency settings on.
-triagenurse|clinical||observation.read,observation.write,allergy:read,triage:prioritize
+# patient:update: name, age and sex of a patient who came in unknown, on the emergency case. triage:manage: a safety hold and its release.
+triagenurse|clinical||observation.read,observation.write,allergy:read,triage:prioritize,patient:update,triage:manage
 # Nursing supervisor: reads the ward roster and leave, reviews attendance (capture stays with the gate and roster staff).
 # Nurse, Team & roster (drawing 3): who is on duty now, the week roster and cover. Reading only; the ward manager keeps attendance and leave.
 wardnurse|hr||m24:roster_read
@@ -298,7 +308,7 @@ billing|analytics||m28:read_financial,m28:report_read,m28:report_run,m28:export_
 # Billing supervisor: decides the write-off of a refused claim on Approvals, never one they asked for.
 billingsupervisor|insurance||m20:read,m20:settle
 # Insurance clerk: reads the patient billing account.
-insuranceclerk|operations||m19:read,m37:inbox
+insuranceclerk|operations||m19:read,m19:payer_share,m37:inbox
 # HR officer: reads workforce accounts; preparing them stays with the platform administrator.
 # Human Resources approve the staff accounts and jobs that an administrator prepared (owner decision, December 2026). This one right reads and
 # decides those requests: no preparing, no one-time password, no suspending. Since 22 December 2026 there is no access administrator job (owner:
@@ -330,7 +340,7 @@ coveragemaker|operations||m19:read
 # UHC officer: runs reports from the report catalogue.
 coveragemaker|analytics||m28:report_read,m28:report_run
 # Health financing officer: reads the patient billing account.
-financemaker|operations||m19:read
+financemaker|operations||m19:read,m37:inbox
 # Cashier: sees the insurance claim status of the bills taken at the desk (read only; claims work stays with the insurance clerk and claims officer).
 cashier|insurance||m20:read
 # Finance manager's Approvals (drawing 1): decides the write-off of a refused claim. The person who asks (insurance clerk or claims officer, m20:cancel) never holds m20:settle.
@@ -386,7 +396,7 @@ selfcheckin|portal||m18:read
 selfcheckin|clinical|aggregate|patient:read
 # Midwife: gives medicines and looks after inpatients, as the ward nurse does: M09 administration (read, check, administer, dose outcome; never
 # medication:witness, so a controlled drug still needs a second person) and M04 inpatient read (encounter, worklist, bed). Added 2026-12-19.
-midwife|clinical|care|triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request,maternity:read,maternity:write,medication:read,medication:check,medication:administer,medication:dose:outcome,allergy:read,encounter.read,encounter.worklist,bed:read
+midwife|clinical|care|triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request,maternity:read,maternity:write,medication:read,medication:check,medication:administer,medication:dose:outcome,allergy:read,encounter.read,encounter.worklist,bed:read,triage:prioritize
 # 19 Dec: reads the drawn lab reagent/team-task and pharmacy supplier/name screens need
 pharmacychecker|content||m30:formulary_read
 # 22 Dec (owner): writing and approving the prescribing rule package is a hospital setting (m30.rulePackageApproval), shared by three jobs by default.
@@ -417,12 +427,12 @@ wardnurse|reliability||m40:support_request
 registrar|reliability||m40:support_request
 billing|reliability||m40:support_request
 # Document store (operations V1140): images and attachments kept on the hospital backup drive or server.
-midwife|operations||documents:read,documents:attach,m37:inbox
-bloodbankreview|operations||documents:read,documents:attach
-bloodbanktech|operations||documents:read,documents:attach
-bloodscreenreviewer|operations||documents:read,documents:attach
-bloodtech|operations||documents:read,documents:attach
-transfusionphysician|operations||documents:read,documents:attach
+midwife|operations||documents:read,documents:attach,documents:kind_ward_record,documents:kind_incident,documents:kind_blood_register,m37:inbox
+bloodbankreview|operations||documents:read,documents:attach,documents:kind_blood_register
+bloodbanktech|operations||documents:read,documents:attach,documents:kind_blood_register
+bloodscreenreviewer|operations||documents:read,documents:attach,documents:kind_blood_register
+bloodtech|operations||documents:read,documents:attach,documents:kind_blood_register,m37:inbox
+transfusionphysician|operations||documents:read,documents:attach,documents:kind_blood_register,documents:kind_incident,documents:kind_ward_record
 # Rights the drawn pages of these jobs need (22 December 2026; the owner's rule: follow the drawing, carry on). Reading, own notifications and asking
 # only: nothing here approves, signs or gives a dose.
 dietitian|operations||m37:inbox
@@ -433,4 +443,4 @@ programmesowner|programmes||programmes:coverage:read,programmes:finance:read
 # The programme lead's five coverage and finance pages (drawing 19, 22 December 2026): reading only, never a command or an approval. Here and not in
 # personas.catalog, because only this file reaches a stack that already has the account. The Statistician job, which has this member, reads them too.
 programmelead|programmes||programmes:coverage:read,programmes:finance:read
-theatrenurse|operations||m22:request
+theatrenurse|operations||m22:request,m37:inbox

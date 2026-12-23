@@ -67,7 +67,7 @@ export function carePlanContent(f:{problem:string;goal:string;activities:string;
   ...(f.reviewOn?{reviewDate:f.reviewOn}:{})};
 }
 
-type PlanDoc={planId:string;status:string;version:number;latestRevision:number;approvedRevision:number|null;revisions:Json[]};
+type PlanDoc={/** The hospital asks for a second person (setting m10.carePlan.secondPerson). */secondPerson:boolean;planId:string;status:string;version:number;latestRevision:number;approvedRevision:number|null;revisions:Json[]};
 
 export function NurseCarePlanForm({patientId,encounterId,onChanged}:{patientId:string;encounterId:string;onChanged?:()=>void}){
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t=CARE_PLAN_TEXT[L];
@@ -99,7 +99,7 @@ export function NurseCarePlanForm({patientId,encounterId,onChanged}:{patientId:s
   if(!r.ok){setDocFailed(true);return;}
   const d=r.data;
   if(str(d.planId)!==id){setDocFailed(true);return;}
-  const parsed:PlanDoc={planId:id,status:str(d.status),version:typeof d.version==="number"?d.version:0,
+  const parsed:PlanDoc={planId:id,secondPerson:d.secondPerson===true,status:str(d.status),version:typeof d.version==="number"?d.version:0,
    latestRevision:typeof d.latestRevision==="number"?d.latestRevision:1,
    approvedRevision:typeof d.approvedRevision==="number"?d.approvedRevision:null,
    revisions:Array.isArray(d.revisions)?(d.revisions as Json[]).map(obj):[]};
@@ -187,8 +187,8 @@ export function NurseCarePlanForm({patientId,encounterId,onChanged}:{patientId:s
     {(doc?.status==="DRAFT"||doc?.status==="REVISED")&&<button type="button" className={"button-secondary "+s.btn} disabled={busy} onClick={close}><X aria-hidden="true"/>{t.closePlan}</button>}
     <button type="button" className={"button-secondary "+s.btn} disabled={busy} onClick={()=>setShowForm(false)}>{t.cancel}</button>
    </div>
-   {doc?.status==="DRAFT"&&<p className={s.g} role="note">{t.draftWaits}</p>}
-   {doc?.status==="REVISED"&&<p className={s.g} role="note">{t.anotherNurse}</p>}
+   {doc?.status==="DRAFT"&&doc.secondPerson&&<p className={s.g} role="note">{t.draftWaits}</p>}
+   {doc?.status==="REVISED"&&doc.secondPerson&&<p className={s.g} role="note">{t.anotherNurse}</p>}
   </form>}
  </div>;
 }

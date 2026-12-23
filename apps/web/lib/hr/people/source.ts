@@ -4,6 +4,8 @@ import {allPages} from "../all-pages";
 import {call,type Failure,type Page,type Result} from "../client";
 import {mayRead,type ReadName} from "../../app-shell/viewer-access";
 import {readKinds,shareReads} from "./batches";
+import type {Activity} from "./activity";
+import type {MyPayslip} from "../my-payslips";
 
 export type Row={id:string;ref:string;createdAt:string;status:string;staffId?:string;staffName?:string;staffNo?:string;version?:number;f:Record<string,string>};
 type Item=Record<string,any>;
@@ -189,13 +191,24 @@ export type Org={departments:{id:string;code:string;name:string}[];positions:{id
 /** Staff files and the departments with their positions are read with the right to staff records; a job without it does not ask. */
 const NOT_ALLOWED:Failure={ok:false,kind:"forbidden",status:403,code:"forbidden",details:[]};
 export const loadOrg=async(signal?:AbortSignal):Promise<Result<Org>>=>mayRead("hrStaff")?call<Org>("GET","organisation",{signal}):NOT_ALLOWED;
-export type StaffRow={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string;/** false: not known yet (lib/hr/hire-date.ts) */hireDateKnown?:boolean;version:number};
+export type StaffRow={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string;/** false: not known yet (lib/hr/hire-date.ts) */hireDateKnown?:boolean;version:number;
+ /** Only when the list was asked for it (loadAllStaff withSex); null: not recorded. */sex?:"MALE"|"FEMALE"|null};
 /** What people call the staff ID: the one they sign in with. An older staff number stands in only for a file that has none. */
 export const idOf=(x:{staffId?:string|null;staffNumber:string})=>x.staffId??x.staffNumber;
-export const loadStaffPage=(q:{q?:string;departmentId?:string;status?:string;page:number;size:number},signal?:AbortSignal):Promise<Result<Page<StaffRow>>>=>
- mayRead("hrStaff")?call<Page<StaffRow>>("GET","staff",{signal,query:{q:q.q?.trim()||undefined,departmentId:q.departmentId||undefined,status:q.status||undefined,page:q.page,size:q.size}}):Promise.resolve(NOT_ALLOWED);
+export const loadStaffPage=(q:{q?:string;departmentId?:string;status?:string;page:number;size:number;withSex?:boolean},signal?:AbortSignal):Promise<Result<Page<StaffRow>&{sexShown?:boolean}>>=>
+ mayRead("hrStaff")?call<Page<StaffRow>&{sexShown?:boolean}>("GET","staff",{signal,query:{q:q.q?.trim()||undefined,departmentId:q.departmentId||undefined,status:q.status||undefined,page:q.page,size:q.size,includeSex:q.withSex?"true":undefined}}):Promise.resolve(NOT_ALLOWED);
 /** Every person who fits, for a select, a print or an export. */
 export const loadAllStaff=(q:{q?:string;departmentId?:string;status?:string}={},signal?:AbortSignal):Promise<Result<StaffRow[]>>=>allPages((page,size)=>loadStaffPage({...q,page,size},signal));
+/** Everybody with their sex. shown=false: this job does not see it, which is not the same as "not recorded". */
+export async function loadStaffWithSex(signal?:AbortSignal):Promise<Result<{rows:StaffRow[];shown:boolean}>>{
+ let shown=true;
+ const r=await allPages(async(page,size)=>{const x=await loadStaffPage({page,size,withSex:true},signal);if(x.ok&&x.data.sexShown!==true)shown=false;return x;});
+ return r.ok?{ok:true,status:r.status,data:{rows:r.data,shown}}:r;
+}
+/** The pay part of one staff file: registration numbers (masked where the service masks them) and payslips. */
+export type PayFile={registration:{cnpsNumber:string|null;taxNumber:string|null;status:string}|null;masked:boolean;payslipsShown:boolean;payslips:MyPayslip[]};
+export const loadPayFile=(staffId:string,signal?:AbortSignal)=>call<PayFile>("GET",`staff/${staffId}/pay-file`,{signal});
+export const loadActivity=(signal?:AbortSignal)=>call<{items:Activity[]}>("GET","activity",{signal,query:{size:5}});
 export type Failed=Failure;
 
 /** A person's shifts in the most recent rosters (the service serves shifts per roster only). Read-only, newest rosters first. */

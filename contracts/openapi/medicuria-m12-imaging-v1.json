@@ -17,7 +17,7 @@
   "/api/v1/imaging/worklists/{name}": {
    "get": {
     "operationId": "listWorklist",
-    "summary": "Worklist of requests (S01), screening reviews, schedule (S03), acquisition (S04) or report verification (S07); results lists the caller's own verified or amended reports that still need a receipt; modality-worklist lists examinations the worklist server has not confirmed; patient-identifiers lists the patient numbers a PACS uses; dose-log lists recorded radiation dose values per acquisition; repeat-reject lists rejected and repeated images (V509); staff-badges lists personal dosimeter readings (V509, wearer or verifier only); contrast-stock lists the imaging room stock (V509); machines and maintenance-records list the machine register and its work orders and quality checks (V509); audit-trail lists the imaging event ledger (V509). Each row of requests also carries the state of its latest report version (reportVersionId, reportKind ORIGINAL or AMENDMENT, reportStatus DRAFT, SUBMITTED, RETURNED or VERIFIED, reportAuthorId, reportByMe, reportReturnReasonCode, reportReturnedAt; null without a report), and reports waiting for their author come first. Each row of acquisition carries readyToScan: the patient was checked in, or the facility setting m12.workflow.scanAfterArrival is off (V1170), and arrivalScreening (CLEARED, REVIEW, DECLINED or null; V1187); a REVIEW or DECLINED row is never readyToScan. screening also lists requests whose arrival screening waits for review (arrivalScreeningReview true). audit-trail needs imaging:audit (head of department). my-drafts lists the caller's own DRAFT report versions. summary returns one row per queue {queue, count, listCap} counted by the database without the 200-row list cap. dose-log rows carry machineId, machineName and machineCode (V1188)",
+    "summary": "Worklist of requests (S01), screening reviews, schedule (S03), acquisition (S04) or report verification (S07); results lists the verified or amended reports the caller asked for and those of patients in the caller's care (requestedByMe says which) that still need a receipt; modality-worklist lists examinations the worklist server has not confirmed; patient-identifiers lists the patient numbers a PACS uses; dose-log lists recorded radiation dose values per acquisition; repeat-reject lists rejected and repeated images (V509); staff-badges lists personal dosimeter readings (V509, wearer or verifier only); contrast-stock lists the imaging room stock (V509); machines and maintenance-records list the machine register and its work orders and quality checks (V509); audit-trail lists the imaging event ledger (V509). Each row of requests also carries the state of its latest report version (reportVersionId, reportKind ORIGINAL or AMENDMENT, reportStatus DRAFT, SUBMITTED, RETURNED or VERIFIED, reportAuthorId, reportByMe, reportReturnReasonCode, reportReturnedAt; null without a report), and reports waiting for their author come first. Each row of acquisition carries readyToScan: the patient was checked in, or the facility setting m12.workflow.scanAfterArrival is off (V1170), and arrivalScreening (CLEARED, REVIEW, DECLINED or null; V1187); a REVIEW or DECLINED row is never readyToScan. screening also lists requests whose arrival screening waits for review (arrivalScreeningReview true). audit-trail needs imaging:audit (head of department). my-drafts lists the caller's own DRAFT report versions. summary returns one row per queue {queue, count, listCap} counted by the database without the 200-row list cap. dose-log rows carry machineId, machineName and machineCode (V1188)",
     "security": [
      {
       "bearerAuth": []
@@ -144,11 +144,19 @@
          "screeningOutcome": {
           "enum": [
            "CLEARED",
+           "NOT_CLEARED",
+           "UNKNOWN",
            "REFERRED_TO_REVIEWER"
           ]
          },
          "screeningAnswers": {
           "type": "object"
+         },
+         "screeningConfirmReason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500,
+          "description": "V1247: why the doctor clears the examination although a pregnancy question was answered with anything but NO. Without it such a request is refused with 422 screening_reason_required. The doctor decides; the reason is kept with the request."
          }
         },
         "required": [
@@ -1086,7 +1094,7 @@
   "/api/v1/imaging/reports/{reportId}/acknowledge": {
    "post": {
     "operationId": "acknowledgeReport",
-    "summary": "The requesting clinician confirms receipt of the current verified version; an amendment needs its own receipt",
+    "summary": "The requesting clinician confirms receipt of the current verified version; an amendment needs its own receipt The doctor who asked, or a doctor with the patient in care (V1247); the ledger keeps the capacity.",
     "security": [
      {
       "bearerAuth": []
@@ -1816,7 +1824,7 @@
   "/api/v1/imaging/critical-alerts/{alertId}/acknowledge": {
    "post": {
     "operationId": "acknowledgeCriticalFinding",
-    "summary": "The requesting clinician acknowledges a critical finding after reading it back (readBackConfirmed must be true); after the recorded escalation a holder of imaging:verify may acknowledge instead. Optimistic expectedVersion. Replay by commandId.",
+    "summary": "The requesting clinician acknowledges a critical finding after reading it back (readBackConfirmed must be true); after the recorded escalation a holder of imaging:verify may acknowledge instead. Optimistic expectedVersion. Replay by commandId. A doctor with the patient in care may acknowledge at any time, and the doctors on duty after escalation, unless the hospital keeps it to the ordering doctor.",
     "security": [
      {
       "bearerAuth": []
@@ -1972,7 +1980,7 @@
   "/api/v1/imaging/settings": {
    "get": {
     "operationId": "getImagingSettings",
-    "summary": "Imaging settings in force (V509): critical-finding acknowledgement minutes and escalation role, whether vetting is required before scheduling, and the order-flow walk-in value. Without a stored row the facility defaults apply. V870: also riskyScreeningSecondPerson, onlyOrderingDoctorAcknowledges, paymentBeforeScan, sonographerPreliminaryReports. V1170: also scanAfterArrival.",
+    "summary": "Imaging settings in force (V509): critical-finding acknowledgement minutes and escalation role, whether vetting is required before scheduling, and the order-flow walk-in value. Without a stored row the facility defaults apply. V870: also riskyScreeningSecondPerson, onlyOrderingDoctorAcknowledges, paymentBeforeScan, sonographerPreliminaryReports. V1170: also scanAfterArrival. V1247: also arrivalQuestionsRequired.",
     "security": [
      {
       "bearerAuth": []
@@ -2043,7 +2051,7 @@
          },
          "riskyScreeningSecondPerson": {
           "type": "boolean",
-          "description": "V870: a risky screening is reviewed by someone other than the requester (default true). Send all four together or none; none keeps the rules in force."
+          "description": "V870: a risky screening is reviewed by someone other than the requester (default false since V1232). Send all four together or none; none keeps the rules in force."
          },
          "onlyOrderingDoctorAcknowledges": {
           "type": "boolean",
@@ -2060,6 +2068,10 @@
          "scanAfterArrival": {
           "type": "boolean",
           "description": "V1170: the scanning queue lists an examination only once the patient was checked in (default true). Needs the four V870 rules with it; left out, the value in force is kept."
+         },
+         "arrivalQuestionsRequired": {
+          "type": "boolean",
+          "description": "V1247: no scan is recorded before the safety questions were asked at arrival (default false: the screens warn); otherwise 409 arrival_screening_required. Needs the four V870 rules with it; left out, the value in force is kept."
          }
         },
         "additionalProperties": false
@@ -3622,6 +3634,66 @@
      },
      "201": {
       "description": "Recorded; body {priceRequestId, replay}"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/patients/{patientId}/{list}": {
+   "get": {
+    "operationId": "listPatientImaging",
+    "summary": "Imaging requests or results of one patient in the caller's care scope, newest first (at most 500).",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "patientId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "list",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "requests",
+        "results"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Accepted (a read, or the replay of an already applied command)"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties (a verifier, reviewer or approver is never the author, requester or drafter)"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, double link of an M02 appointment, report already decided"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
      }
     }
    }

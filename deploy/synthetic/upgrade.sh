@@ -37,8 +37,12 @@ case " ${SERVICES[*]} " in *" pharmacy-core "*)
   SERVICES+=(m13-feed-relay);;
 esac
 bash ./readiness.sh --wait "${MEDICURIA_SYNTHETIC_TIMEOUT:-420}" "${SERVICES[@]}"
+medicuria_ready=$?
 # The director and the administrator receive every urgent alert. Repeatable; an update never fails because of it.
 case " ${SERVICES[*]} " in *" operations-core "*)
   echo "-- urgent alert receivers"
   bash ./set-urgent-alert-receivers.sh --apply || echo "WARNING: the urgent alert receivers were not set. Run: bash deploy/synthetic/set-urgent-alert-receivers.sh --apply";;
 esac
+# Links between services that are missing, in plain words. A finding, never a failure of the update.
+case " ${SERVICES[*]} " in *" clinical-core "*|*" operations-core "*|*" pharmacy-core "*) bash ./check-links.sh || echo "WARNING: links between services are missing (see above).";; esac
+exit "$medicuria_ready"

@@ -4136,8 +4136,8 @@
   },
   {
    "key": "board.patientTransferConsentAndReceiving",
-   "en": "Patient-transfer consent and receiving-facility acceptance are external proofs; handover is refused without them",
-   "fr": "Le consentement du patient et l'acceptation de l'établissement receveur sont des preuves externes ; le transfert est refusé sans elles",
+   "en": "Patient-transfer consent and receiving-facility acceptance are external proofs; handover is refused without them while the hospital setting asks for them",
+   "fr": "Le consentement du patient et l'acceptation de l'établissement receveur sont des preuves externes ; le transfert est refusé sans elles tant que le paramètre de l'hôpital les exige",
    "source": [
     "apps/web/components/transport/TransportBoardPanel.tsx"
    ],

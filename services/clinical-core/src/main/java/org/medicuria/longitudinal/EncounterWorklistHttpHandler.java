@@ -8,21 +8,25 @@ import java.time.Clock;
 import java.util.*;
 import java.util.regex.Pattern;
 import org.medicuria.facility.BedOccupancyHttpHandler;
+import org.medicuria.facility.api.StayReads;
 import org.medicuria.http.BearerAdmission;
 import org.medicuria.http.ClinicalResponse;
 import org.medicuria.registration.api.PatientRecordNumbers;
 
 /**
- * GET /api/v1/clinical/encounters/worklist[?stage=&after=&limit=&assigned=me] for M04-S01. assigned=me (V492) keeps the visits whose responsible clinician
+ * GET /api/v1/clinical/encounters/worklist[?stage=&after=&limit=&assigned=me&inpatient=true] for M04-S01. inpatient=true keeps the open stays (in a bed, or admitted and waiting for one). assigned=me (V492) keeps the visits whose responsible clinician
  * or care team includes the verified caller ("My patients"); the caller is never taken from the request. Requires the encounter.worklist capability and returns only encounters of patients
  * in the caller's care scope, so an empty scope is an empty list. The response is identifiers, stage and times: type, department, clinician and the patient's name
  * are not in the index and come from the routes that own them, under their own authorization.
  */
 public final class EncounterWorklistHttpHandler implements HttpHandler {
  private static final String PATH="/api/v1/clinical/encounters/worklist";
- private static final Pattern QUERY=Pattern.compile("^(?:(?:stage=(PLANNED|ACTIVE|DISCHARGE_PLANNED|DISCHARGED)|awaiting=(ADMISSION_APPROVAL|TRANSFER_ACCEPTANCE|TRANSFER_MOVE)|after=[0-9a-f-]{36}|patient=[0-9a-f-]{36}|limit=[0-9]{1,3}|assigned=me)(?:&|$))+$");
+ private static final Pattern QUERY=Pattern.compile("^(?:(?:stage=(PLANNED|ACTIVE|DISCHARGE_PLANNED|DISCHARGED)|awaiting=(ADMISSION_APPROVAL|TRANSFER_ACCEPTANCE|TRANSFER_MOVE)|after=[0-9a-f-]{36}|patient=[0-9a-f-]{36}|limit=[0-9]{1,3}|assigned=me|inpatient=true)(?:&|$))+$");
  private static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User");
  private static final int DEFAULT_LIMIT=50,MAX_LIMIT=200;
+ /** An open stay: the visit holds a bed, or its admission was asked for and it still waits for one (the same meaning as the admission waiting list of AdtWorkflowJdbc). */
+ private static final String INPATIENT=" AND stage IN ('ACTIVE','DISCHARGE_PLANNED') AND (admission_awaiting_approval"
+   +" OR "+StayReads.inBed("encounter_worklist_index")+" OR "+StayReads.waitingForBed("encounter_worklist_index")+")";
  private final BearerAdmission bearer;private final BedOccupancyHttpHandler.ScopedConnections connections;private final Clock clock;
 
  public EncounterWorklistHttpHandler(BearerAdmission bearer,BedOccupancyHttpHandler.ScopedConnections connections,Clock clock){
@@ -40,7 +44,7 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
    if(!"GET".equals(x.getRequestMethod())){problem(x,405,"method_not_allowed",rid);return;}
    var h=x.getRequestHeaders();
    for(String n:FORBIDDEN)if(h.containsKey(n)){problem(x,400,"invalid_request",rid);return;}
-   String stage=null,awaiting=null;UUID after=null,only=null;int limit=DEFAULT_LIMIT;boolean mine=false;
+   String stage=null,awaiting=null;UUID after=null,only=null;int limit=DEFAULT_LIMIT;boolean mine=false,inpatient=false;
    String q=uri.getRawQuery();
    if(q!=null){
     if(!QUERY.matcher(q).matches()){problem(x,400,"invalid_request",rid);return;}
@@ -53,6 +57,7 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
       case "awaiting"->awaiting=v;
       case "limit"->limit=Integer.parseInt(v);
       case "assigned"->mine=true;
+      case "inpatient"->inpatient=true;
       case "patient"->{
        try{only=UUID.fromString(v);}catch(IllegalArgumentException e){problem(x,400,"invalid_request",rid);return;}
        if(!only.toString().equals(v)){problem(x,400,"invalid_request",rid);return;}
@@ -76,6 +81,7 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
    if(mine)sql.append(" AND (responsible_clinician=? OR ?::uuid=ANY(care_team))");
    if(only!=null)sql.append(" AND patient_id=?");
    if(stage!=null)sql.append(" AND stage=?");
+   if(inpatient)sql.append(INPATIENT);
    // Fixed column names from the closed QUERY pattern, never from the request text.
    if("ADMISSION_APPROVAL".equals(awaiting))sql.append(" AND admission_awaiting_approval");
    else if("TRANSFER_ACCEPTANCE".equals(awaiting))sql.append(" AND transfer_awaiting_acceptance");

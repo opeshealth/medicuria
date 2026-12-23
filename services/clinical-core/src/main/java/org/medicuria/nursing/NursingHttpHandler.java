@@ -69,6 +69,8 @@ public final class NursingHttpHandler implements HttpHandler {
   r("GET","/task-reminder-settings","remind.settings"),r("POST","/task-reminder-settings","remind.changeSettings"),r("POST","/tasks/reminder-sweep","remind.sweep"),
   // V1153: who may reopen a performed task (facility setting m10.taskReopen.allowedBy)
   r("GET","/task-reopen-settings","reopen.settings"),r("POST","/task-reopen-settings","reopen.changeSettings"),
+  // V1240: whether a care plan waits for another person (facility setting m10.carePlan.secondPerson)
+  r("GET","/care-plan-settings","planRule.settings"),r("POST","/care-plan-settings","planRule.changeSettings"),
   // V1177: the review target and the "By when" words of the doctor's own report (DoctorReportSettings)
   r("GET","/doctor-own-report-settings","ownReport.settings"),r("POST","/doctor-own-report-settings","ownReport.changeSettings"),
   r("GET","/my-activity","activity.mine"),
@@ -445,6 +447,11 @@ public final class NursingHttpHandler implements HttpHandler {
      case "reopen.changeSettings"->{
       allow(body,Set.of("commandId","expectedVersion","allowedBy","reasonCode"),Set.of());
       var res=new NursingTaskReopenSettings(conn::open,ref).change(a,uuid(body.get("commandId")),num(body,"expectedVersion"),text(body,"allowedBy"),text(body,"reasonCode"),now);
+      send(x,res.replayed()?200:201,ok(Map.of("version",res.version(),"replay",res.replayed())),rid);}
+     case "planRule.settings"->send(x,200,ok(new CarePlanSettings(conn,ref).settings(a)),rid);
+     case "planRule.changeSettings"->{
+      allow(body,Set.of("commandId","expectedVersion","secondPerson","reasonCode"),Set.of());
+      var res=new CarePlanSettings(conn,ref).change(a,uuid(body.get("commandId")),num(body,"expectedVersion"),bool(body,"secondPerson"),text(body,"reasonCode"),now);
       send(x,res.replayed()?200:201,ok(Map.of("version",res.version(),"replay",res.replayed())),rid);}
      case "remind.sweep"->{
       allow(body,Set.of("limit"),Set.of());

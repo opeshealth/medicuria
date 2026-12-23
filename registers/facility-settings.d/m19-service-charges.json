@@ -1,0 +1,102 @@
+[
+ {
+  "key": "cashier_collects_own_posted_charges",
+  "module": "M19",
+  "labelEn": "A cashier may collect a bill holding a charge they posted themselves (1 = yes, 0 = no: another person collects it)",
+  "labelFr": "Un caissier peut encaisser une facture contenant un acte qu'il a validé lui-même (1 = oui, 0 = non : une autre personne encaisse)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Cameroon practice: at night one cashier posts and collects, so it ships 1. Every such collection is written in the audit trail. Prices always come from the approved price list.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=cashier_collects_own_posted_charges.value"
+  }
+ },
+ {
+  "key": "automatic_charges_go_to_cashier",
+  "module": "M19",
+  "labelEn": "Charges captured automatically at the approved price are on the cashier desk at once (1 = yes, 0 = no: a person posts them first)",
+  "labelFr": "Les actes saisis automatiquement au tarif approuvé arrivent aussitôt à la caisse (1 = oui, 0 = non : une personne les valide d'abord)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Shortest real path: a test, an image or a medicine the hospital has priced can be paid without a second desk. The charge is posted when the cashier takes the money, so a discount can still be asked for until then. Applies while posted charges go to the cashier.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=automatic_charges_go_to_cashier.value"
+  }
+ },
+ {
+  "key": "medicine_charged_when_prepared",
+  "module": "M19",
+  "labelEn": "A medicine is on the bill as soon as the pharmacy has prepared it (1 = yes, 0 = no: when it is handed over)",
+  "labelFr": "Un médicament est sur la facture dès que la pharmacie l'a préparé (1 = oui, 0 = non : à la remise)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Cameroon practice: the patient pays before collecting. The handover never waits for the payment. A preparation that is released again leaves the bill.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=medicine_charged_when_prepared.value"
+  }
+ },
+ {
+  "key": "claim_refused_part_written_off",
+  "module": "M19",
+  "labelEn": "The part of a claim the insurer does not pay is written off with a credit note (1 = yes, 0 = no: the patient owes it)",
+  "labelFr": "La part refusée par l'assureur est annulée par un avoir (1 = oui, 0 = non : le patient la doit)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Usual insurer agreements leave the refused part to the patient, so it ships 0.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=claim_refused_part_written_off.value"
+  }
+ }
+]

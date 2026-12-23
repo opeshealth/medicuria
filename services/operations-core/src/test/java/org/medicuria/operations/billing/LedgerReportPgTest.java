@@ -50,6 +50,24 @@ final class LedgerReportPgTest {
   code("capability_denied",()->b.ledger.aging(b.f.actor("m19:post"),"XTS",null));
  }
 
+ /** Money moves between money accounts only; cash comes from the own drawer or from cash already counted, never more than is there. */
+ @Test void aTransferMovesOnlyCashThatIsThere(){
+  ready();var b=new Books();var f=b.f;
+  java.util.function.BiFunction<Long,UUID,Map<String,Object>> body=(amount,shift)->{var m=f.m("kind","INTERNAL_TRANSFER","fromAccountCode","A_CASH","toAccountCode","A_BANK","amountMinor",amount,"currency","XTS","reference","T-1");
+   if(shift!=null)m.put("shiftId",shift.toString());return m;};
+  UUID shift=f.openShift(f.cashierA,0);f.pay(f.cashierA,f.issuedInvoice(),"CASH",2200,"tr-"+UUID.randomUUID(),"receivedMinor",2200);
+  var wrong=body.apply(100L,null);wrong.put("toAccountCode","A_REV");
+  code("transfer_money_accounts_only",()->b.ledger.transferMoney(f.c(f.cashierA),wrong));
+  code("cash_exceeds_drawer",()->b.ledger.transferMoney(f.c(f.cashierA),body.apply(2201L,shift)));
+  code("cash_in_open_drawer",()->b.ledger.transferMoney(f.c(f.cashierA),body.apply(100L,null)));
+  code("cash_exceeds_book",()->b.ledger.transferMoney(f.c(f.cashierA),body.apply(2201L,null)));
+  b.ledger.transferMoney(f.c(f.cashierA),body.apply(700L,shift));
+  assertEquals(0L,n(f.cashier.closeShift(f.c(f.supervisor),shift,f.m("countedCashMinor",1500)).get("varianceMinor")),"what was moved is no longer expected in the drawer");
+  b.ledger.transferMoney(f.c(f.cashierA),body.apply(1500L,null));
+  code("cash_exceeds_book",()->b.ledger.transferMoney(f.c(f.cashierA),body.apply(1L,null)));
+  f.balancedLedger();
+ }
+
  @Test void statementsAddUpAndTheBalanceSheetBalances(){
   ready();var b=new Books();
   b.f.issuedInvoice();

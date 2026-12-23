@@ -12,6 +12,7 @@ import styles from "../../app/workforce/audit/audit.module.css";
 import {Badge,Button,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,
  InFrontDialog,TabList,TabPanel,WithInFrontConfirm,WorklistTable,useConfirmDialog,type Column,type ConfirmRequest,type Tone} from "../dashboards/kit";
 import {SubjectPicker} from "../privacy/SubjectPicker";
+import {RecordOpenings} from "./RecordOpenings";
 import {toCode,usePatientLabel,useStaffLabel} from "../privacy/people";
 
 export type Screen="M34-S01"|"M34-S02"|"M34-S03"|"M34-S04"|"M34-S05";
@@ -127,7 +128,7 @@ const codeOk=(words:string)=>code.test(toCode(words));
 const requestTone=(status:string):Tone|undefined=>status==="PROPOSED"?"warning":status==="APPROVED"?"good":undefined;
 const outcomeTone=(outcome:string):Tone|undefined=>/DENI|FAIL|REJECT|ERROR|REFUS/.test(outcome)?"warning":undefined;
 
-function Pager({page,more,onPage,busy,lang}:{page:number;more:boolean;onPage:(n:number)=>void;busy:boolean;lang:Locale}){
+export function Pager({page,more,onPage,busy,lang}:{page:number;more:boolean;onPage:(n:number)=>void;busy:boolean;lang:Locale}){
  const t=texts[lang];
  if(page===0&&!more)return null;
  return <nav className={styles.actions} aria-label={t.page}>
@@ -424,6 +425,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
      </div>
     </div>
    </Panel>}
+   {screen==="M34-S03"&&<RecordOpenings lang={lang}/>}
    {screen==="M34-S03"&&<Panel title={t.provTitle}>
     <div className={styles.stack}>
      <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void searchProv(0);}}>

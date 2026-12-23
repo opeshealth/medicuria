@@ -68,6 +68,7 @@ public final class LabOrderService {
    UUID done = k.replay(c, command, "lab.order.request", d);
    if (done != null) return new Result(done, true);
    k.checkPatient(c, a, o.patientId());
+   if (org.medicuria.registration.api.DeathMarks.deceased(c, a.tenantId(), o.patientId())) throw new Refused("patient_deceased");
    Map<String, UUID> configs = new LinkedHashMap<>();
    for (String t : o.tests()) {
     Object[] cfg = LabConfigService.active(c, "TEST", t, null, null, null);
@@ -294,7 +295,7 @@ public final class LabOrderService {
   });
  }
 
- /** Rejection at receipt. The reason must belong to the governed set; the replacement specimen (recollection task) is created in the same transaction. */
+ /** Rejection at receipt, or on the bench while no value of the sample is validated (clotted, too little): waiting values are closed first. The reason must belong to the governed set; the replacement specimen (recollection task) is created in the same transaction. */
  public Result reject(TrustedAccessContext a, UUID command, UUID specimenId, String reasonCode, String note, Instant now) { return reject(a, command, specimenId, reasonCode, note, null, now); }
  public Result reject(TrustedAccessContext a, UUID command, UUID specimenId, String reasonCode, String note, Integer expectedVersion, Instant now) {
   String ref = k.guard(a, "lab:specimen");
@@ -306,16 +307,27 @@ public final class LabOrderService {
    Object[] s = one(c, "SELECT status, version, order_id, patient_id, specimen_type_code FROM lab_specimens WHERE specimen_id = ?",
     r -> new Object[]{r.getString(1), r.getInt(2), r.getObject(3, UUID.class), r.getObject(4, UUID.class), r.getString(5)}, specimenId);
    if (s == null) throw new Refused("not_found");
-   if (!"COLLECTED".equals(s[0])) throw new Refused("specimen_state");
+   if (!Set.of("COLLECTED", "RECEIVED").contains(s[0])) throw new Refused("specimen_state");
    expectVersion(expectedVersion, s[1]);
    k.checkPatient(c, a, (UUID) s[3]);
+   if ("RECEIVED".equals(s[0])) {
+    lockPanel(c, a, (UUID) s[2]);
+    // A finished order is not reopened; a wrong value on it is corrected or withdrawn, and a new sample is a new request.
+    if ("VERIFIED".equals(one(c, "SELECT status FROM lab_orders WHERE order_id = ?", r -> r.getString(1), s[2]))) throw new Refused("specimen_has_results");
+    if (one(c, "SELECT 1 FROM lab_results WHERE specimen_id = ? AND status IN ('VERIFIED','AMENDED') LIMIT 1", r -> 1, specimenId) != null) throw new Refused("specimen_has_results");
+    for (UUID waiting : query(c, "SELECT result_id FROM lab_results WHERE specimen_id = ? AND status = 'ENTERED' ORDER BY result_id FOR UPDATE", r -> r.getObject(1, UUID.class), specimenId)) {
+     exec(c, "UPDATE lab_results SET status='SUPERSEDED', closed_by=?, closed_at=? WHERE result_id=? AND status='ENTERED'", a.actorId(), now, waiting);
+     k.outbox(c, a, "lab_result", waiting, 2, "lab.result.superseded", command, Map.of("resultId", waiting.toString()));
+     if (LabResultService.alerted(c, waiting)) LabResultService.tellWithdrawn(c, k, a, waiting, (UUID) s[2], command);
+    }
+   }
    Object[] reason = LabConfigService.active(c, "REJECTION_REASON", null, null, null, reasonCode);
    if (reason == null) {
     boolean any = one(c, "SELECT 1 FROM lab_config_versions WHERE config_kind='REJECTION_REASON' AND status='ACTIVE' LIMIT 1", r -> 1) != null;
     throw new Refused(any ? "reason_not_configured" : "configuration_empty");
    }
-   if (exec(c, "UPDATE lab_specimens SET status='REJECTED', version=version+1, rejected_by=?, rejected_at=?, reject_reason_code=?, reject_config_id=?, reject_note=? WHERE specimen_id=? AND status='COLLECTED'",
-     a.actorId(), now, reasonCode, reason[0], note == null ? null : note.strip(), specimenId) != 1) throw new Refused("specimen_state");
+   if (exec(c, "UPDATE lab_specimens SET status='REJECTED', version=version+1, rejected_by=?, rejected_at=?, reject_reason_code=?, reject_config_id=?, reject_note=? WHERE specimen_id=? AND status=?",
+     a.actorId(), now, reasonCode, reason[0], note == null ? null : note.strip(), specimenId, s[0]) != 1) throw new Refused("specimen_state");
    UUID replacement = UUID.randomUUID();
    exec(c, "INSERT INTO lab_specimens (tenant_id,facility_id,specimen_id,order_id,patient_id,accession_no,specimen_type_code,replaces_specimen_id,status,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,'AWAITING_COLLECTION',?,?)",
     a.tenantId(), a.facilityId(), replacement, s[2], s[3], newAccession(c), s[4], specimenId, a.actorId(), now);
@@ -463,6 +475,8 @@ public final class LabOrderService {
     // A value no range was set up for says so, as on the results themselves.
     if (row.get("mainResultStatus") != null && row.get("mainResultInterpretation") == null) row.put("mainResultInterpretation", "NOT_EVALUATED");
    }
+   // One patient's orders carry the main result of each: that is a read of the patient's results.
+   if (patientId != null && rows.stream().anyMatch(r -> r.get("mainResultStatus") != null)) org.medicuria.persistence.RecordReadAudit.write(c, a, patientId, "lab_result:read");
    return rows;
  }
 
@@ -478,6 +492,8 @@ public final class LabOrderService {
    o.put("outsideResults", query(c, "SELECT s.sendout_id, s.sendout_no, s.test_text, l.name, res.result_text, res.their_report_no, rev.note, rev.performed_at FROM lab_sendouts s "
      + "JOIN lab_outside_laboratories l ON l.tenant_id=s.tenant_id AND l.facility_id=s.facility_id AND l.outside_lab_id=s.outside_lab_id "
      + "JOIN lab_sendout_events res ON res.tenant_id=s.tenant_id AND res.facility_id=s.facility_id AND res.sendout_id=s.sendout_id AND res.event_kind='RESULT_RECEIVED' "
+     // The last answer only: an earlier one may have been returned because it did not match.
+     + "AND NOT EXISTS (SELECT 1 FROM lab_sendout_events nx WHERE nx.tenant_id=res.tenant_id AND nx.facility_id=res.facility_id AND nx.sendout_id=res.sendout_id AND nx.event_kind='RESULT_RECEIVED' AND nx.performed_at>res.performed_at) "
      + "JOIN lab_sendout_events rev ON rev.tenant_id=s.tenant_id AND rev.facility_id=s.facility_id AND rev.sendout_id=s.sendout_id AND rev.event_kind='REVIEWED' "
      + "WHERE s.order_id = ? AND s.status = 'REVIEWED' ORDER BY rev.performed_at, s.sendout_no",
     LabRows.map("sendoutId", "sendoutNo", "testText", "outsideLabName", "resultText", "theirReportNo", "comment", "reviewedAt"), orderId));

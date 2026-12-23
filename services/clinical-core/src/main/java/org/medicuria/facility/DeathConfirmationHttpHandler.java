@@ -46,6 +46,9 @@ public final class DeathConfirmationHttpHandler {
   this.clock=Objects.requireNonNull(clock);this.gateway=Objects.requireNonNull(gateway);
   this.patients=Objects.requireNonNull(patients,"patient gate required");
  }
+ private volatile org.medicuria.facility.api.StayEnding stay=org.medicuria.facility.api.StayEnding.NONE;
+ /** What ends with a stay: the medicine orders and the visit. */
+ public DeathConfirmationHttpHandler withStayEnding(org.medicuria.facility.api.StayEnding ending){this.stay=Objects.requireNonNull(ending);return this;}
  private static UUID uuid(Object v){if(!(v instanceof String s)||!s.matches(U))throw new IllegalArgumentException("uuid");return UUID.fromString(s);}
  private static String text(Map<String,Object> b,String k){if(!(b.get(k) instanceof String s))throw new IllegalArgumentException(k);return s;}
  private static String optText(Map<String,Object> b,String k){return b.get(k)==null?null:text(b,k);}
@@ -60,7 +63,7 @@ public final class DeathConfirmationHttpHandler {
   return switch(code){
    case "permission_denied"->403;
    case "not_found"->404;
-   case "command_id_reused","encounter_closed","patient_merged","encounter_unverified","encounter_patient_mismatch"->409;
+   case "command_id_reused","death_already_recorded","encounter_closed","patient_merged","encounter_unverified","encounter_patient_mismatch"->409;
    case "invalid_death_confirmation","constraint_violation"->422;
    default->503;
   };
@@ -133,7 +136,7 @@ public final class DeathConfirmationHttpHandler {
    try{
     allow(body,Set.of("commandId","patientId","encounterId","identityConfirmed","examined","noSignsOfLife","causeDirect","manner","witnessName"),
      Set.of("causeDueTo","causeUnderlying","familyTold","familyNextSteps","sentToMortuary","belongingsListed"));
-    var svc=new AdtWorkflowJdbc(connections.forActor(a),gateway,patients);
+    var svc=new AdtWorkflowJdbc(connections.forActor(a),gateway,patients).stay(stay);
     var req=new AdtWorkflowJdbc.DeathRequest(
      uuid(body.get("patientId")),uuid(body.get("encounterId")),
      bool(body,"identityConfirmed"),bool(body,"examined"),bool(body,"noSignsOfLife"),

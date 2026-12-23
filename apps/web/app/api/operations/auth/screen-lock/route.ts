@@ -1,7 +1,7 @@
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig,opsCookieOptions,opsDiscovery} from "../../../../../lib/operations-auth";
 import {claimsWithKeptKeys} from "../../../../../lib/issuer-keys.mjs";
-import {KEEP_SECONDS,renewToken,reportSignOut,sameSession,secondsLeft,sessionTimes,signinChannel} from "../../../../../lib/session-renewal.mjs";
+import {KEEP_SECONDS,markLocked,markUnlocked,renewToken,reportSignOut,sameSession,secondsLeft,sessionLocked,sessionTimes,signinChannel} from "../../../../../lib/session-renewal.mjs";
 import {sessionTag} from "../../../../../lib/app-shell/scope-key.mjs";
 import {clearReturnPage} from "../../../../../lib/app-shell/return-page.mjs";
 import {HELD_SESSION,clearScreenLock} from "../../../../../lib/app-shell/screen-lock-cookies";
@@ -35,6 +35,8 @@ async function renew(request:NextRequest,config:ReturnType<typeof opsConfig>){
  const who=await sessionClaims(token,config);
  if(!token||!who)return json({state:"ended"},200);
  const answer=(state:string,claims:Claims)=>json({state,person:claims.sub,tag:sessionTag(claims.sub,claims.auth_time??claims.iat),...sessionTimes(claims)},200);
+ // Locked, but asked without the lock: only the PIN continues this session.
+ if(!locked&&sessionLocked(who))return answer("waiting",who);
  if(secondsLeft(who)>KEEP_SECONDS)return answer("active",who);
  if(!config.clientSecret)return answer("waiting",who);
  const next=await renewToken(token,{tokenEndpoint:(await opsDiscovery(config)).token_endpoint,clientId:config.clientId,clientSecret:config.clientSecret});
@@ -50,6 +52,8 @@ async function renew(request:NextRequest,config:ReturnType<typeof opsConfig>){
  if(next.state!=="renewed"||!claims||!sameSession(who,claims))return answer("waiting",who);
  const response=answer("active",claims),maxAge=Math.max(1,secondsLeft(claims));
  if(locked){
+  // The new token is as locked as the one before it.
+  markLocked(claims,typeof claims.iat==="number"?claims.iat*1000:Date.now());
   response.cookies.set(HELD_SESSION,next.token,opsCookieOptions({path:SCREEN_LOCK_ROUTE,maxAge,sameSite:"strict"}));
   response.cookies.set(LOCKED_MARKER,"1",{...opsCookieOptions({maxAge}),httpOnly:false});
   response.cookies.set(OPS_COOKIE.token,"",opsCookieOptions({maxAge:0}));
@@ -91,6 +95,7 @@ export async function POST(request:NextRequest){
    const who=await sessionClaims(token,config);
    if(!token||!who)return json({error:"identity_denied"},401);
    const maxAge=Math.max(1,who.exp-Math.floor(Date.now()/1000));
+   markLocked(who);
    const response=json({locked:true},200);
    response.cookies.set(HELD_SESSION,token,opsCookieOptions({path:SCREEN_LOCK_ROUTE,maxAge,sameSite:"strict"}));
    response.cookies.set(LOCKED_MARKER,"1",{...opsCookieOptions({maxAge}),httpOnly:false});
@@ -110,8 +115,23 @@ export async function POST(request:NextRequest){
     headers:{Authorization:"Bearer "+channel!.secret,"Content-Type":"application/x-www-form-urlencoded"},
     body:new URLSearchParams({user_ref:who.sub,pin}).toString()});
    if(res.status===200){
-    const response=json({result:"ok"},200);
-    response.cookies.set(OPS_COOKIE.token,held,opsCookieOptions({maxAge:Math.max(1,who.exp-Math.floor(Date.now()/1000))}));
+    // The person continues with a new short token of the same sign-in; when the issuer does not answer, with the held one.
+    let token=held,claims=who;
+    try{
+     const next=config.clientSecret?await renewToken(held,{tokenEndpoint:(await opsDiscovery(config)).token_endpoint,clientId:config.clientId,clientSecret:config.clientSecret}):null;
+     if(next?.state==="ended"){
+      const response=json({result:"refused",signOut:true},403);
+      clearScreenLock(response);
+      response.cookies.set(OPS_COOKIE.reviewer,"",opsCookieOptions({maxAge:0}));
+      return response;
+     }
+     const renewed=next?.state==="renewed"?await sessionClaims(next.token,config):null;
+     if(next?.state==="renewed"&&renewed&&sameSession(who,renewed)){token=next.token;claims=renewed;}
+    }catch{/* the held token is still good */}
+    markUnlocked(who);
+    const response=json({result:"ok"},200),maxAge=Math.max(1,claims.exp-Math.floor(Date.now()/1000));
+    response.cookies.set(OPS_COOKIE.token,token,opsCookieOptions({sameSite:"strict",maxAge}));
+    response.cookies.set(OPS_COOKIE.csrf,request.cookies.get(OPS_COOKIE.csrf)!.value,opsCookieOptions({sameSite:"strict",httpOnly:false,maxAge}));
     clearScreenLock(response);
     return response;
    }

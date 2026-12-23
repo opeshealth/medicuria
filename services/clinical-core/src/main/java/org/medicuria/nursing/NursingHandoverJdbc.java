@@ -51,6 +51,11 @@ public final class NursingHandoverJdbc {
    }
   }
  }
+ /** The published shift that covers this person now, or null when no roster is published or it cannot be read: the handover goes on and says that the shift was not verified. */
+ private UUID verifiedShift(UUID actor,Instant now){
+  try{return shifts.covering(actor,now).map(ShiftAuthority.Shift::shiftId).orElse(null);}
+  catch(Refused r){if("shift_authority_unavailable".equals(r.code()))return null;throw r;}
+ }
  private static String part(String s){if(s==null||s.isBlank()||s.length()>1000)throw new Refused("invalid_handover");return s.strip();}
 
  public Result submit(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,UUID receiver,Sbar sbar,List<UUID> outstandingTasks,Instant now){
@@ -67,7 +72,7 @@ public final class NursingHandoverJdbc {
   String s1=part(sbar.situation()),b=optional(sbar.background()),as=optional(sbar.assessment()),rec=part(sbar.recommendation());
   UUID sendId=env.sendId()==null?command:env.sendId();
   String shiftLabel=optPart(env.shiftLabel(),80),general=optPart(env.generalMessage(),1000),waiting=optPart(env.waitingFor(),500);
-  UUID senderShift=shifts.covering(a.actorId(),now).orElseThrow(()->new Refused("not_on_shift")).shiftId();
+  UUID senderShift=verifiedShift(a.actorId(),now);
   String tasksJson=NursingJson.canonical(outstandingTasks.stream().map(UUID::toString).sorted().toList());
   String dosesJson=NursingJson.canonical(dueDoses.stream().map(UUID::toString).sorted().toList());
   return NursingDb.tx(connections,c->{
@@ -82,7 +87,7 @@ public final class NursingHandoverJdbc {
     }}
    }
    context.requireInpatient(a,encounter,patient);
-   NursingDb.checkPatient(c,patient);
+   NursingDb.checkPatient(c,a,patient);
    for(UUID t:outstandingTasks){
     try(PreparedStatement s=c.prepareStatement("SELECT patient_id FROM nursing_tasks WHERE task_id=?")){
      s.setQueryTimeout(5);s.setObject(1,t);
@@ -116,12 +121,12 @@ public final class NursingHandoverJdbc {
  /** The designated receiving nurse acknowledges; only then is the handover complete. */
  public Result acknowledge(TrustedAccessContext a,UUID command,UUID handoverId,Instant now){
   NursingDb.need(a,"nursing_handover:acknowledge");
-  UUID shift=shifts.covering(a.actorId(),now).orElseThrow(()->new Refused("not_on_shift")).shiftId();
+  UUID shift=verifiedShift(a.actorId(),now);
   return decide(a,command,handoverId,"ACKNOWLEDGED",null,shift,now);
  }
  public Result reject(TrustedAccessContext a,UUID command,UUID handoverId,String reasonCode,Instant now){
   NursingDb.need(a,"nursing_handover:acknowledge");NursingDb.reason(reasonCode);
-  UUID shift=shifts.covering(a.actorId(),now).orElseThrow(()->new Refused("not_on_shift")).shiftId();
+  UUID shift=verifiedShift(a.actorId(),now);
   return decide(a,command,handoverId,"REJECTED",reasonCode,shift,now);
  }
  /** The sender withdraws an unacknowledged handover. */
@@ -166,6 +171,7 @@ public final class NursingHandoverJdbc {
   m.put("transferredTaskIds",r.getString(17)==null?null:NursingJson.parse(r.getString(17).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
   m.put("sendId",r.getString(18));long number=r.getLong(19);m.put("number",r.wasNull()?null:number);
   m.put("shiftLabel",r.getString(20));m.put("generalMessage",r.getString(21));m.put("wardId",r.getString(22));m.put("waitingFor",r.getString(23));m.put("stability",r.getString(24));
+  m.put("senderShiftVerified",r.getBoolean(25));m.put("receiverShiftVerified",r.getObject(26));
   return m;
  }
  /** The ids of a stored jsonb array of uuid strings (written only by this service). */
@@ -182,7 +188,9 @@ public final class NursingHandoverJdbc {
   +",send_id,(SELECT x.handover_number FROM nursing_handover_sends x WHERE x.tenant_id=nursing_handovers.tenant_id AND x.facility_id=nursing_handovers.facility_id AND x.send_id=nursing_handovers.send_id)"
   +",COALESCE((SELECT x.shift_label FROM nursing_handover_sends x WHERE x.tenant_id=nursing_handovers.tenant_id AND x.facility_id=nursing_handovers.facility_id AND x.send_id=nursing_handovers.send_id),(SELECT w.shift_label FROM nursing_ward_handovers w WHERE w.tenant_id=nursing_handovers.tenant_id AND w.facility_id=nursing_handovers.facility_id AND w.batch_id=nursing_handovers.ward_batch_id))"
   +",COALESCE((SELECT x.general_message FROM nursing_handover_sends x WHERE x.tenant_id=nursing_handovers.tenant_id AND x.facility_id=nursing_handovers.facility_id AND x.send_id=nursing_handovers.send_id),(SELECT w.general_message FROM nursing_ward_handovers w WHERE w.tenant_id=nursing_handovers.tenant_id AND w.facility_id=nursing_handovers.facility_id AND w.batch_id=nursing_handovers.ward_batch_id))"
-  +",ward_id,waiting_for,COALESCE((SELECT m.stability FROM nursing_handover_stability_marks m WHERE m.tenant_id=nursing_handovers.tenant_id AND m.facility_id=nursing_handovers.facility_id AND m.handover_id=nursing_handovers.handover_id ORDER BY m.recorded_at DESC,m.mark_id LIMIT 1),stability)";
+  +",ward_id,waiting_for,COALESCE((SELECT m.stability FROM nursing_handover_stability_marks m WHERE m.tenant_id=nursing_handovers.tenant_id AND m.facility_id=nursing_handovers.facility_id AND m.handover_id=nursing_handovers.handover_id ORDER BY m.recorded_at DESC,m.mark_id LIMIT 1),stability)"
+  // V1240: no published shift covered the person at that moment; the receiver is not known before the decision.
+  +",sender_shift_id IS NOT NULL,CASE WHEN status='ACKNOWLEDGED' THEN decision_shift_id IS NOT NULL END";
 
  public Map<String,Object> get(TrustedAccessContext a,UUID id){
   NursingDb.need(a,"nursing_handover:read");
@@ -256,8 +264,7 @@ public final class NursingHandoverJdbc {
   String wSit=wardSbar==null?null:optPart(wardSbar.situation(),1000),wBkg=wardSbar==null?null:optPart(wardSbar.background(),1000),
    wAss=wardSbar==null?null:optPart(wardSbar.assessment(),1000),wRec=wardSbar==null?null:optPart(wardSbar.recommendation(),1000);
   String label=optPart(shiftLabel,80),general=optPart(generalMessage,1000),waiting=optPart(waitingFor,500);
-  UUID senderShift=shifts.covering(a.actorId(),now).orElseThrow(()->new Refused("not_on_shift")).shiftId();
-  shifts.covering(receiver,now).orElseThrow(()->new Refused("not_on_shift"));
+  UUID senderShift=verifiedShift(a.actorId(),now);
   Map<UUID,WardPatient> byEncounter=new HashMap<>();
   for(WardPatient p:patients){if(p==null||p.encounterId()==null||p.patientId()==null)throw new Refused("invalid_handover");if(byEncounter.put(p.encounterId(),p)!=null)throw new Refused("invalid_handover");}
   record BedRow(UUID encounter,UUID patient){}
@@ -316,7 +323,7 @@ public final class NursingHandoverJdbc {
  }
  public WardResult ackWard(TrustedAccessContext a,UUID command,UUID batchId,Instant now){
   NursingDb.need(a,"nursing_handover:acknowledge");
-  UUID shift=shifts.covering(a.actorId(),now).orElseThrow(()->new Refused("not_on_shift")).shiftId();
+  UUID shift=verifiedShift(a.actorId(),now);
   return NursingDb.tx(connections,c->{
    UUID sender,receiver,decidedBy,decisionCommand;String status;int count;
    try(PreparedStatement s=c.prepareStatement("SELECT sender_id,receiver_id,status,patient_count,decision_command_id,decided_by FROM nursing_ward_handovers WHERE batch_id=? FOR UPDATE")){

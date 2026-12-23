@@ -31,6 +31,7 @@ import {activeCodes,type GovernedCode} from "../../../../lib/registry/attributes
 import {DOCUMENT_TEXT,NO_DOCUMENT,STANDARD_DOCUMENT_TYPES,documentBody,documentProblem,documentRefusal,isDocument,problemText} from "../../../../lib/registry/identity-document";
 import {useReceptionSettings} from "../../office/reception-kit";
 import {showTime} from "../../../../lib/facility-profile";
+import {PatientPicker} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {Acts,Btn,Drawer,Field,cx,type Lang} from "./Kit";
 
@@ -241,7 +242,7 @@ export function RecordDrawer({lang,patients,onClose}:{lang:Lang;patients:readonl
 }
 
 /* ---------- Emergency access ---------- */
-export function EmergencyDrawer({lang,patients,onClose,onDone}:{lang:Lang;patients:readonly Choice[];onClose:()=>void;onDone:(m:string)=>void}){
+export function EmergencyDrawer({lang,onClose,onDone}:{lang:Lang;patients:readonly Choice[];onClose:()=>void;onDone:(m:string)=>void}){
  const t:W=T[lang];
  const [perms,setPerms]=useState<string[]|null|"failed">(null);
  const [picked,setPicked]=useState<string[]>([]),[reason,setReason]=useState(""),[patient,setPatient]=useState(""),[ack,setAck]=useState(false),[pin,setPin]=useState("");
@@ -251,9 +252,9 @@ export function EmergencyDrawer({lang,patients,onClose,onDone}:{lang:Lang;patien
  // Own emergency accesses only: without REVIEW the server returns the caller's rows (actor_id = me).
  useEffect(()=>{let live=true;void accessCall<{items:Mine[]}>("GET","break-glass",{base:SCREENS}).then(r=>{if(live)setMine(r.ok&&Array.isArray(r.data?.items)?r.data.items:"failed");});return()=>{live=false;};},[]);
  useEffect(()=>{let live=true;void accessCall<{items:string[]}>("GET","break-glass-eligible",{base:SCREENS}).then(r=>{if(live)setPerms(r.ok&&Array.isArray(r.data?.items)?r.data.items:"failed");});return()=>{live=false;};},[]);
-  const ok=picked.length>0&&reason.trim().length>=10&&ack&&pin.length>=4;
+  const ok=picked.length>0&&patient!==""&&reason.trim().length>=10&&ack&&pin.length>=4;
  const activate=async()=>{setBusy(true);setError("");
-  const r=await accessCall("POST","break-glass",{base:SCREENS,body:{permissions:picked,reason:reason.trim(),resourceRef:patient||undefined,acknowledged:true,pin}});
+  const r=await accessCall("POST","break-glass",{base:SCREENS,body:{permissions:picked,reason:reason.trim(),resourceRef:"patient:"+patient.toLowerCase(),acknowledged:true,pin}});
   setBusy(false);setConfirming(false);setPin("");
   if(!r.ok){setError(r.code==="pin_refused"||r.code==="pin_required"?t.pinWrong:r.code==="pin_locked"?t.pinLocked:r.code==="pin_check_unavailable"?t.pinDown:refusal(lang,r.code));return;}
   onDone(t.activated);onClose();};
@@ -264,7 +265,7 @@ export function EmergencyDrawer({lang,patients,onClose,onDone}:{lang:Lang;patien
     {Array.isArray(perms)&&(perms.length===0?<p>{t.noPerms}</p>:perms.map(p=><label key={p}><input type="checkbox" checked={picked.includes(p)}
      onChange={e=>setPicked(s=>e.target.checked?[...s,p]:s.filter(x=>x!==p))}/> {p}</label>))}
    </fieldset>
-   <div className={cx.full}><PatientSelect id="pa-e-patient" label={t.concerned} value={patient} onChange={setPatient} patients={patients} t={t}/></div>
+   <div className={cx.full}><PatientPicker id="pa-e-patient" label={t.concerned+" *"} value={patient} onChange={setPatient} lang={lang}/></div>
    <div className={cx.full}><Field label={t.reason+" *"} id="pa-e-reason"><textarea id="pa-e-reason" className={cx.in} minLength={10} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></Field></div>
    <div className={cx.full}><Field label={t.pinAgain+" *"} id="pa-e-pin"><input id="pa-e-pin" className={cx.in} type="password" inputMode="numeric" autoComplete="off" required minLength={4} maxLength={12} aria-describedby="pa-e-pin-nc" value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,""))}/></Field>
     <p id="pa-e-pin-nc">{t.pinNc}</p></div>

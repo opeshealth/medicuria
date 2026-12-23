@@ -281,7 +281,10 @@ export function SentOutTests(){
   else if(dlg==="result"){// The drawn message also names the scan; no store holds that file yet, so only what can be given is asked for.
    if(!need(!!sf.res.trim()&&!!sf.ref.trim(),"Result and report number are needed.","Résultat et numéro requis."))return;route="result";body={resultText:sf.res.trim(),theirReportNo:sf.ref.trim()};}
   else if(dlg==="review"){
-   if(!need(sf.ok==="yes","It can only be attached when it matches.","Il ne peut être joint que s’il est conforme."))return;route="review";body={reportMatches:true,...(sf.c.trim()?{comment:sf.c.trim()}:{})};}
+   if(!need(!!sf.ok,"Say whether the report matches.","Indiquez si le rapport est conforme."))return;
+   // It does not match: back to "Sent" with a note, so the outside laboratory can send the right one.
+   if(sf.ok==="no"){if(!need(!!sf.c.trim(),"Write what does not match.","Écrivez ce qui n’est pas conforme."))return;route="return";body={note:sf.c.trim()};}
+   else{route="review";body={reportMatches:true,...(sf.c.trim()?{comment:sf.c.trim()}:{})};}}
   else if(dlg==="cancel"){if(!need(!!sf.why.trim(),"Give the reason.","Indiquez le motif."))return;route="cancel";body={reason:sf.why.trim()};}
   if(!route)return;
   if(await post("sendouts/"+id+"/"+route,body)){setSf({who:"",temp:"",n:"",res:"",ref:"",ok:"",c:"",why:""});setCur(null);close();reload();}
@@ -318,7 +321,8 @@ export function SentOutTests(){
    {/* As drawn: the reviewer reads the patient, the test and the outside result above the question. */}
    {dlg==="review"&&<><p><b><PatientName id={cur.patientId}/></b> · {str(cur.testText)}<br/>{str(lastEvent(cur,"RESULT_RECEIVED")?.resultText)||"—"}{str(lastEvent(cur,"RESULT_RECEIVED")?.theirReportNo)&&<small> · {str(lastEvent(cur,"RESULT_RECEIVED")?.theirReportNo)}</small>}</p>
     <Fld id="so-ok" label={i?step.fields![0]!.fr:step.fields![0]!.en}><select id="so-ok" className={f.in} value={sf.ok} onChange={e=>setSf({...sf,ok:e.target.value})}><option value="">—</option><option value="yes">{i?"Oui":"Yes"}</option><option value="no">{i?"Non":"No"}</option></select></Fld>
-    {inp("c",i?step.fields![1]!.fr:step.fields![1]!.en)}</>}
+    {inp("c",sf.ok==="no"?(i?"Ce qui n’est pas conforme":"What does not match"):i?step.fields![1]!.fr:step.fields![1]!.en)}
+    {sf.ok==="no"&&<p>{i?"La demande repasse à « Envoyée ». Ce résultat ne sera pas joint au dossier.":"The request goes back to “Sent”. This result is not attached to the record."}</p>}</>}
    {dlg==="cancel"&&inp("why",i?step.fields![0]!.fr:step.fields![0]!.en)}
    {err&&<p role="alert">{err}</p>}
   </LiveDialog>}

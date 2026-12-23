@@ -247,7 +247,21 @@
     "V1221__m11_lab_one_person_settings.sql": "ba8a61602d0b0e109aefb42084f01247535c2eb0322dafa4ab78e0e345c2f144",
     "V1223__m08_reassessment_repeats_same_override.sql": "490343a5168aa04f96f340b169a13a716c85359be57cee6bbb4eab888c1e8aef",
     "V1224__m03_pay_later_reason_check.sql": "98567ff2cc0fc1cbc73ab62125e34c94d8367469d5a0b84cb2ff5d4c632fc8dd",
+    "V1237__m01_m03_registration_and_triage_repairs.sql": "73d9c9df9de83143a91a0994db5035384a41336f53c88b2e1a3af576c04a9ce5",
+    "V1236__m07_m08_allergies_of_merged_records.sql": "3dc65745e7f604414a4d828f6b341ffe9fe16c16b25b837acfb8b5245d078622",
+    "V1232__m12_screening_review_rule_stamped.sql": "503fd0c6eafcf204c866bfb995cdcc9db3a539b910cd5a50445b2076a33878ae",
     "V1230__m08_automatic_recheck_and_cleared_release.sql": "ef05b02daf1459b7cbf90266e4c1385a3d4bf6d2d1ab9457e7ef570abaf8a970",
-    "V1222__m04_placement_without_ward_grant.sql": "c8e783ab12c5a5b0d9bf6b806ef977cfaff9d947f6de31f472c5384176b10218"
+    "V1222__m04_placement_without_ward_grant.sql": "c8e783ab12c5a5b0d9bf6b806ef977cfaff9d947f6de31f472c5384176b10218",
+    "V1231__m04_discharge_waits_for_the_cashier.sql": "2f81277ebe262cdc43fed775d516474b99d965d76154eb73543552f4b4788c7d",
+    "V1244__undelivered_hand_offs_sent_again.sql": "494fedcbc8e660b335838b3f54ed35ed25b86e18a0d5415632eae024a1b4afb1",
+    "V1248__m08_release_given_in_error.sql": "b18693ed5723aa077e670de86e99ce623336ce91bd353cf5b6f1b5a02418a34c",
+    "V1233__m04_m05_death_scope_and_record_read_audit.sql": "999b5f436c34448248e6e396c093acdcad51bbdd5b68cb90f57364fe2223247c",
+    "V1238__m03_consultation_take_over_return_and_time_limit.sql": "f299fad4c80d2fd491b36cdd23bc764310a3c07d77460de5a6b2e018b80dc983",
+    "V1239__m04_one_signed_death_per_patient.sql": "92b462a897bde796a1b11d5311c4cb8a18a25ad4536b5cb239aec1b700ef8c9f",
+    "V1240__m04_m08_m10_hospital_stay_repairs.sql": "e4f4e8f6b330ee1bbfe7cca9b0be96f93ab8dab312c87fad32ffe317e6167ac8",
+    "V1241__m01_patient_death_mark.sql": "9bec9ea86580bf831ac2b31a0fe90713dd416664e1d606254ad4cd41e5c45b9a",
+    "V1242__m10_maternity_babies_pressure_and_closures.sql": "c82498e463b9844bc60bb97a15f2f08104c120cc277d7afbf6dc2eea8352a04c",
+    "V1246__m11_alert_at_entry_withdrawal_and_ranges.sql": "2069f2d0b07c0950470b6136780773999084fec8a9d115276582307a549a59f1",
+    "V1247__m12_reports_and_findings_for_the_doctor_in_charge.sql": "c7af18bf33f9aecac27626020ec8c227889d8440d91efbbc9b1bca15c5a9763a"
   }
 }

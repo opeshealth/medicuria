@@ -88,8 +88,10 @@ paths:
         Requires triage:assess, or triage:confirm_outcome when kind is OUTCOME_CONFIRMED. A replay of the same commandId answers 200 with the stored event; the same id with other content answers 409
         command_id_reused. After the outcome, anything but DOCUMENT, OUTCOME, OUTCOME_CONFIRMED or a hand-off step answers 409 case_closed.
         Hand-off steps (V1169): HANDOVER_SENT and HANDOVER_ACCEPTED need an ADMITTED or TRANSFERRED outcome (409 wrong_outcome, no_outcome,
-        already_sent, no_handover, already_accepted) and are never accepted by the sender (403 own_handover); MORTUARY_SENT needs a DECEASED outcome
-        confirmed by a second person (409 wrong_outcome, not_confirmed, already_sent). The database checks the same rules.
+        already_sent, no_handover, already_accepted). The sender may record the acceptance unless the hospital
+        switched triage.emergency_handover_same_person off (403 own_handover). MORTUARY_SENT needs a confirmed DECEASED or DEAD_ON_ARRIVAL outcome
+        (409 wrong_outcome, not_confirmed, already_sent). The database checks the same rules. A confirmed outcome other than ADMITTED takes the
+        patient's waiting tickets off the doctors' queues and closes the triage case.
       requestBody:
         required: true
         content:
@@ -102,7 +104,7 @@ paths:
                 commandId: {type: string, format: uuid}
                 patientId: {type: string, format: uuid}
                 kind: {$ref: "#/components/schemas/Kind"}
-                code: {type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9 _./-]{0,39}$", description: "STAGE: TREATMENT | OBSERVATION | LEAVING; OUTCOME: DISCHARGED | ADMITTED | TRANSFERRED | DECEASED | LEFT_AGAINST_ADVICE | LEFT_UNSEEN | ABSCONDED; ARRIVAL_MODE and OBS_BED: the hospital's code"}
+                code: {type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9 _./-]{0,39}$", description: "STAGE: TREATMENT | OBSERVATION | LEAVING; OUTCOME: DISCHARGED | ADMITTED | TRANSFERRED | DECEASED | DEAD_ON_ARRIVAL | LEFT_AGAINST_ADVICE | LEFT_UNSEEN | ABSCONDED; ARRIVAL_MODE and OBS_BED: the hospital's code"}
                 note: {type: string, minLength: 1, maxLength: 2000, description: "Required for OBS_REVIEW, DOCUMENT, CARE_NOTE, ESCALATION (code DOCTOR or CHARGE) and SECOND_OPINION (code = proposed triage level). V840. HANDOVER_SENT: the handover note; MORTUARY_SENT: the belongings (both optional)."}
                 party: {type: string, minLength: 1, maxLength: 160, description: "V1169. Required for, and only for, HANDOVER_SENT (receiving ward or hospital), HANDOVER_ACCEPTED (name of the receiving person) and MORTUARY_SENT (who received the body)."}
                 sealNumber: {type: string, minLength: 1, maxLength: 60, description: V1169. Required for and only for MORTUARY_SENT.}
@@ -224,7 +226,7 @@ components:
         arrivalMode: {type: [string, "null"]}
         stage: {type: [string, "null"], enum: [TREATMENT, OBSERVATION, LEAVING, null]}
         observationBed: {type: [string, "null"]}
-        outcome: {type: [string, "null"], enum: [DISCHARGED, ADMITTED, TRANSFERRED, DECEASED, LEFT_AGAINST_ADVICE, LEFT_UNSEEN, ABSCONDED, null]}
+        outcome: {type: [string, "null"], enum: [DISCHARGED, ADMITTED, TRANSFERRED, DECEASED, DEAD_ON_ARRIVAL, LEFT_AGAINST_ADVICE, LEFT_UNSEEN, ABSCONDED, null]}
         outcomeAt: {type: [string, "null"], format: date-time}
         lastAt: {type: string, format: date-time}
         outcomeBy: {type: [string, "null"], format: uuid}
