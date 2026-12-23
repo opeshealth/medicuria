@@ -156,11 +156,11 @@ export function PatientCombobox({id,value,onChange,lang="en",label}:{id:string;v
    else{setRefused(r.error==="search_not_configured"||r.status===403||r.status===404);setNote(r.error==="search_not_configured"?t.noSearch:r.status===403||r.status===404?t.cannotSearch:r.status===401?t.listSignin:t.searchFail);}
   })(),wait);
  };
- // Entries: the search's answer, or the facility list while nothing can be searched (its entries that hold the words, when any does).
+ // Entries: the search's answer, or the facility list while nothing can be searched: its entries that hold the words, and those whose name is still
+ // being read. Words that fit nobody offer nobody, so another patient is never taken by mistake.
  const matches=(rows:PatientRow[])=>{
   if(!typed||note)return rows;
-  const hit=rows.filter(r=>entry(r.patientId).toLowerCase().includes(typed.toLowerCase()));
-  return hit.length?hit:rows;
+  return rows.filter(r=>names[r.patientId]===undefined||entry(r.patientId).toLowerCase().includes(typed.toLowerCase()));
  };
  const options=!open||busy?[]:(found??matches((facility??[]).filter(r=>r.identityStatus!=="MERGED"))).filter(r=>r.identityStatus!=="MERGED");
  // Names of the entries on show and of the chosen patient, one read each. An entry can be chosen once its name is known (or was refused).
@@ -176,6 +176,10 @@ export function PatientCombobox({id,value,onChange,lang="en",label}:{id:string;v
  },[wanted]);
  useEffect(()=>{if(active)document.getElementById(id+"-opt-"+active)?.scrollIntoView({block:"nearest"});},[active,id]);
 
+ // The chosen patient's name can arrive just after the click. The shown words then change and lose their selection, and typing would be added behind them.
+ const shown=value&&words===null?entry(value):"";
+ useEffect(()=>{if(shown&&document.activeElement===box.current)box.current?.select();},[shown]);
+
  const close=()=>{setOpen(false);setActive("");};
  const reset=()=>{const p=typing.current;if(p.timer)clearTimeout(p.timer);p.run++;setBusy(false);setWords(null);setFound(null);setNote("");close();};
  const pick=(patient:string)=>{if(names[patient]===undefined)return;reset();onChange(patient);};
@@ -186,6 +190,7 @@ export function PatientCombobox({id,value,onChange,lang="en",label}:{id:string;v
   setActive(options[at<0?(step>0?0:options.length-1):(at+step+options.length)%options.length].patientId);
  };
  const current=options.some(r=>r.patientId===active)?active:"";
+ const nobody=open&&!busy&&!note&&!found&&!!typed&&!!facility?.length&&!options.length?t.noResults:"";
  const count=open&&options.length?t.found(options.length):"";
  const first=open&&!busy&&!found&&more&&facility?(noRight||refused?t.firstOnly:t.firstShown)(facility.length):"";
  return <div className={css.picker} data-patient-picker={id}>
@@ -210,7 +215,7 @@ export function PatientCombobox({id,value,onChange,lang="en",label}:{id:string;v
      aria-selected={r.patientId===value} aria-disabled={!ready||undefined} onClick={()=>pick(r.patientId)}>{entry(r.patientId)}</li>;})}
    </ul>
   </div>
-  <p id={id+"-status"} className={busy||note||(open&&listNote)?css.note:"visually-hidden"} role="status">{busy?t.searching:note||(open&&listNote)||count}</p>
+  <p id={id+"-status"} className={busy||note||nobody||(open&&listNote)?css.note:"visually-hidden"} role="status">{busy?t.searching:note||nobody||(open&&listNote)||count}</p>
   {first&&<p className={css.note} data-more-patients="">{noRight&&!note?t.cannotSearch+" ":""}{first}</p>}
  </div>;
 }
