@@ -20,7 +20,7 @@ import {ReportDhis2} from "./ReportDhis2";
 import {DocActions,RmaLayout,RmaNote,RmaSections} from "./StatPrint";
 import {rt} from "./i18n-reports";
 import type {RKey} from "./i18n-reports";
-import {ActionAlert,Alert,Busy,Done,Fail,PageHead,Section,StatusBadge,areaName,failKey,fmtTime,periodWords,screenHref,styles,timesWords,typeName,useLoad,useStat} from "./ui";
+import {ActionAlert,Alert,Busy,Done,Fail,PageHead,Section,StatusBadge,areaName,fmtTime,periodWords,screenHref,styles,timesWords,typeName,useLoad,useStat} from "./ui";
 import type {Key} from "./i18n";
 
 const ROUTES=["DHIS2_ENTRY","DISTRICT_HANDOVER","EMAIL","PAPER","OTHER"] as const;

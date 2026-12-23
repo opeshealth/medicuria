@@ -8,6 +8,14 @@ import java.util.function.Function;
 
 /** JDBC implementation against the encrypted V017-V019 secure schema. Runs only as a restricted non-owner NOBYPASSRLS role with the R035 runtime-authority overlay and installs transaction-local RLS scope. No clinical or deployment approval is implied. */
 public final class TriageJdbcPersistence implements TriagePersistencePort {
+ /**
+  * One row when a patient is still due for the reassessment booked at a revision: the case is open, no newer priority or reassessment replaced it, and the
+  * patient is not with the doctor. Parameters: tenant, facility, patient, case, revision. Kept here because only this class reads the triage case tables.
+  */
+ static final String REASSESSMENT_WANTED="SELECT 1 FROM medicuria_triage_secure_cases_quarantine k WHERE k.tenant_id=? AND k.facility_id=? AND k.patient_id=? AND k.case_id=? AND k.open_work "
+      +"AND NOT EXISTS (SELECT 1 FROM medicuria_triage_secure_events_quarantine n WHERE n.tenant_id=k.tenant_id AND n.facility_id=k.facility_id AND n.patient_id=k.patient_id AND n.case_id=k.case_id "
+      +"AND n.revision>? AND n.operation IN ('CLINICIAN_PRIORITY_SET','CLINICIAN_PRIORITY_REVISED','REASSESSMENT_COMPLETED')) "
+      +"AND NOT EXISTS (SELECT 1 FROM consultation_queue_entries q WHERE q.tenant_id=k.tenant_id AND q.facility_id=k.facility_id AND q.patient_id=k.patient_id AND q.triage_case_id=k.case_id AND q.state IN ('IN_CONSULTATION','COMPLETED'))";
  public interface KeyResolver { SecretKey activeKey(); SecretKey resolve(String keyId); String activeId(); }
  private final DataSource source;
  private final KeyResolver keys;
@@ -242,7 +250,7 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
   @Override public void create(TriageCase c){
    bind(of(c));
    String sql="INSERT INTO medicuria_triage_secure_cases_quarantine (tenant_id,facility_id,patient_id,case_id,revision,encryption_key_id,encrypted_snapshot,state_digest,updated_at,open_work) VALUES (?,?,?,?,?,?,?,?,?,?)";
-   try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);scope(ps,of(c),1);ps.setInt(5,c.revision());updated(ps,c,encrypt(c),6);ps.setBoolean(10,TriageReadService.openWork(c));if(ps.executeUpdate()!=1)throw new IllegalStateException("triage intake was not persisted");if(TriageReadService.openWork(c))markOpen(db,c);wrote(c);}
+   try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);scope(ps,of(c),1);ps.setInt(5,c.revision());updated(ps,c,encrypt(c),6);ps.setBoolean(10,TriageReadService.openWork(c));if(ps.executeUpdate()!=1)throw new IllegalStateException("triage intake was not persisted");if(TriageReadService.openWork(c))markOpen(db,c);emergencyChange(null,c);wrote(c);}
    catch(SQLException e){throw new IllegalStateException("triage creation unavailable",e);}
   }
   @Override public void update(TriageCase before,TriageCase after){
@@ -250,8 +258,32 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
    bind(of(before));
    String sql="UPDATE medicuria_triage_secure_cases_quarantine SET revision=?,encryption_key_id=?,encrypted_snapshot=?,state_digest=?,updated_at=?,open_work=? WHERE tenant_id=? AND facility_id=? AND patient_id=? AND case_id=? AND revision=?";
    try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);ps.setInt(1,after.revision());updated(ps,after,encrypt(after),2);ps.setBoolean(6,TriageReadService.openWork(after));scope(ps,of(before),7);ps.setInt(11,before.revision());if(ps.executeUpdate()!=1)throw new IllegalStateException("triage optimistic revision conflict");
-    if(TriageReadService.openWork(after))markOpen(db,after);else clearIfSettled(db,after.tenant(),after.facility(),after.patient());wrote(after);}
+    if(TriageReadService.openWork(after))markOpen(db,after);else clearIfSettled(db,after.tenant(),after.facility(),after.patient());emergencyChange(before,after);wrote(after);}
    catch(SQLException e){throw new IllegalStateException("triage update unavailable",e);}
+  }
+  /**
+   * Payment before service cannot open the encrypted case, so a change of the emergency mark is also written in plain (V1388). Only a corrected first
+   * look withdraws it: an escalation that was dealt with was an emergency all the same.
+   */
+  private void emergencyChange(TriageCase before,TriageCase after)throws SQLException{
+   boolean was=before!=null&&TriageQueueService.emergency(before),is=TriageQueueService.emergency(after);
+   boolean withdrawn=was&&!is&&"EMERGENCY".equals(before.metadata().get("firstLook"))&&"NO_EMERGENCY_SIGNS".equals(after.metadata().get("firstLook"));
+   if(was==is||!is&&!withdrawn)return;
+   try(var ps=db.prepareStatement("INSERT INTO triage_emergency_changes (tenant_id,facility_id,patient_id,case_id,revision,emergency) VALUES (?,?,?,?,?,?)")){
+    ps.setQueryTimeout(10);scope(ps,of(after),1);ps.setInt(5,after.revision());ps.setBoolean(6,is);ps.executeUpdate();
+   }
+  }
+  /** Who did this step (V1280): the event itself keeps only a digest of the person. The transaction is told the person first, as the row policy asks. */
+  private void auditPerson(TriagePersistencePort.Scope sc,TriageCase.Change event){
+   try(var who=db.prepareStatement("SELECT set_config('app.actor_id',?,true)")){who.setQueryTimeout(5);who.setString(1,event.actor().toString());who.execute();}
+   catch(SQLException e){throw new IllegalStateException("triage audit write unavailable",e);}
+   String sql="INSERT INTO triage_command_audit (tenant_id,facility_id,patient_id,case_id,audit_id,revision,command_id,actor_id,operation,event_digest) VALUES (?,?,?,?,?,?,?,?,?,?)";
+   String operation="triage."+event.operation().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_.]","_");
+   try(var ps=db.prepareStatement(sql)){
+    ps.setQueryTimeout(10);scope(ps,sc,1);ps.setObject(5,UUID.randomUUID());ps.setInt(6,Math.toIntExact(event.revision()));ps.setObject(7,event.commandId());ps.setObject(8,event.actor());
+    ps.setString(9,operation.length()>64?operation.substring(0,64):operation);ps.setString(10,event.digest());
+    if(ps.executeUpdate()!=1)throw new IllegalStateException("triage audit not appended");
+   }catch(SQLException e){throw new IllegalStateException("triage audit write unavailable",e);}
   }
   @Override public void appendAuditAndOutbox(TriageCase updated,TriageCase.Change event){
    if(event==null||event.revision()!=updated.revision()||!TriageAudit.verify(updated))throw new SecurityException("triage event unavailable");
@@ -266,6 +298,7 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
    String sql="INSERT INTO medicuria_triage_secure_events_quarantine (tenant_id,facility_id,patient_id,case_id,revision,command_id,actor_digest,operation,previous_digest,state_digest,event_digest,occurred_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)";
    try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);scope(ps,of(updated),1);ps.setLong(5,event.revision());ps.setObject(6,event.commandId());ps.setString(7,TriageAudit.hash("triage-actor-v1|"+event.actor()));ps.setString(8,event.operation());ps.setString(9,event.previousDigest());ps.setString(10,event.stateDigest());ps.setString(11,event.digest());ps.setTimestamp(12,Timestamp.from(event.at()));if(ps.executeUpdate()!=1)throw new IllegalStateException("triage audit not appended");}
    catch(SQLException e){throw new IllegalStateException("triage audit write unavailable",e);}
+   auditPerson(of(updated),event);
    String outbox="INSERT INTO medicuria_triage_secure_outbox_quarantine (event_id,tenant_id,facility_id,patient_id,case_id,command_id,event_digest,event_type,created_at) VALUES (?,?,?,?,?,?,?,?,?)";
    try(var ps=db.prepareStatement(outbox)){ps.setQueryTimeout(10);ps.setObject(1,UUID.randomUUID());scope(ps,of(updated),2);ps.setObject(6,event.commandId());ps.setString(7,event.digest());ps.setString(8,event.operation());ps.setTimestamp(9,Timestamp.from(event.at()));if(ps.executeUpdate()!=1)throw new IllegalStateException("triage outbox not appended");}
    catch(SQLException e){throw new IllegalStateException("triage outbox unavailable",e);}

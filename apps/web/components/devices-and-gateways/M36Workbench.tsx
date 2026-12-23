@@ -1,4 +1,5 @@
 "use client";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
@@ -126,6 +127,7 @@ function useList(route:string|null,query?:Record<string,string|number>){
  const reload=useCallback(async()=>{
   if(!route){setRows([]);setState("ready");return;}
   const r=await api<Row[]>("GET",route,{query:JSON.parse(key)});
+  if(r.status===401){setState(stayOpen("ready","signin"));return;}
   if(!r.ok){setRows([]);setState(loadState(r.status));return;}
   setRows(r.data);setState("ready");
  },[route,key]);

@@ -17,7 +17,7 @@
   "/api/v1/imaging/worklists/{name}": {
    "get": {
     "operationId": "listWorklist",
-    "summary": "Worklist of requests (S01), screening reviews, schedule (S03), acquisition (S04) or report verification (S07); results lists the verified or amended reports the caller asked for and those of patients in the caller's care (requestedByMe says which) that still need a receipt; modality-worklist lists examinations the worklist server has not confirmed; patient-identifiers lists the patient numbers a PACS uses; dose-log lists recorded radiation dose values per acquisition; repeat-reject lists rejected and repeated images (V509); staff-badges lists personal dosimeter readings (V509, wearer or verifier only); contrast-stock lists the imaging room stock (V509); machines and maintenance-records list the machine register and its work orders and quality checks (V509); audit-trail lists the imaging event ledger (V509). Each row of requests also carries the state of its latest report version (reportVersionId, reportKind ORIGINAL or AMENDMENT, reportStatus DRAFT, SUBMITTED, RETURNED or VERIFIED, reportAuthorId, reportByMe, reportReturnReasonCode, reportReturnedAt; null without a report), and reports waiting for their author come first. Each row of acquisition carries readyToScan: the patient was checked in, or the facility setting m12.workflow.scanAfterArrival is off (V1170), and arrivalScreening (CLEARED, REVIEW, DECLINED or null; V1187); a REVIEW or DECLINED row is never readyToScan. screening also lists requests whose arrival screening waits for review (arrivalScreeningReview true). audit-trail needs imaging:audit (head of department). my-drafts lists the caller's own DRAFT report versions. summary returns one row per queue {queue, count, listCap} counted by the database without the 200-row list cap. dose-log rows carry machineId, machineName and machineCode (V1188)",
+    "summary": "Worklist of requests (S01), screening reviews, schedule (S03), acquisition (S04) or report verification (S07); results lists the verified or amended reports the caller asked for and those of patients in the caller's care (requestedByMe says which) that still need a receipt; modality-worklist lists examinations the worklist server has not confirmed; patient-identifiers lists the patient numbers a PACS uses; dose-log lists recorded radiation dose values per acquisition; repeat-reject lists rejected and repeated images (V509); staff-badges lists personal dosimeter readings (V509, wearer or verifier only); contrast-stock lists the imaging room stock (V509); machines and maintenance-records list the machine register and its work orders and quality checks (V509); audit-trail lists the imaging event ledger (V509). Each row of requests also carries the state of its latest report version (reportVersionId, reportKind ORIGINAL or AMENDMENT, reportStatus DRAFT, SUBMITTED, RETURNED or VERIFIED, reportAuthorId, reportByMe, reportReturnReasonCode, reportReturnedAt; null without a report), and reports waiting for their author come first. Each row of requests, screening, schedule and acquisition carries requesterName, the registered name of the person who asked (null when not registered). Each row of acquisition carries readyToScan: the patient was checked in, or the facility setting m12.workflow.scanAfterArrival is off (V1170), and arrivalScreening (CLEARED, REVIEW, DECLINED or null; V1187); a REVIEW or DECLINED row is never readyToScan. screening also lists requests whose arrival screening waits for review (arrivalScreeningReview true). audit-trail needs imaging:audit (head of department). my-drafts lists the caller's own DRAFT report versions. summary returns one row per queue {queue, count, listCap} counted by the database without the 200-row list cap. dose-log rows carry machineId, machineName and machineCode (V1188) V1249: for a holder of imaging:schedule or imaging:acquire, and for the doctor on their own requests, the rows of requests, schedule and acquisition that are not scanned yet give paymentState (billing's word, or UNKNOWN when billing did not answer; never an amount), paysLater (admitted, emergency or urgent) and paymentHolds.",
     "security": [
      {
       "bearerAuth": []
@@ -426,7 +426,7 @@
   "/api/v1/imaging/requests/{requestId}/acquire": {
    "post": {
     "operationId": "confirmAcquisition",
-    "summary": "S04 confirm acquisition outcome (StudyInstanceUID reference); optional rejectedCount with rejectReasonCode logs the rejected images in the same transaction (V509)",
+    "summary": "S04 confirm acquisition outcome (StudyInstanceUID reference); optional rejectedCount with rejectReasonCode logs the rejected images in the same transaction (V509) V1249: a patient who was not checked in meets the payment check of the check-in here (409 payment_required, payment_price_missing; paymentOverrideReason).",
     "security": [
      {
       "bearerAuth": []
@@ -464,7 +464,7 @@
          "machineId": {
           "type": "string",
           "format": "uuid",
-          "description": "Machine used, from the machine register (V1188). A machine OUT_OF_SERVICE is refused with 409 machine_out_of_service. A scan while the arrival safety screening waits for review or was declined is refused with 409 arrival_screening_not_cleared (V1187)."
+          "description": "Machine used, from the machine register (V1188). Left out while the setting machineRequired is on: 422 machine_required (V1350). A machine OUT_OF_SERVICE is refused with 409 machine_out_of_service. A scan while the arrival safety screening waits for review or was declined is refused with 409 arrival_screening_not_cleared (V1187)."
          },
          "outcome": {
           "enum": [
@@ -534,6 +534,12 @@
          },
          "rejectReasonCode": {
           "type": "string"
+         },
+         "paymentOverrideReason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500,
+          "description": "V1249: why the examination goes on before it is paid; recorded with the person's name."
          }
         },
         "required": [
@@ -1980,7 +1986,7 @@
   "/api/v1/imaging/settings": {
    "get": {
     "operationId": "getImagingSettings",
-    "summary": "Imaging settings in force (V509): critical-finding acknowledgement minutes and escalation role, whether vetting is required before scheduling, and the order-flow walk-in value. Without a stored row the facility defaults apply. V870: also riskyScreeningSecondPerson, onlyOrderingDoctorAcknowledges, paymentBeforeScan, sonographerPreliminaryReports. V1170: also scanAfterArrival. V1247: also arrivalQuestionsRequired.",
+    "summary": "Imaging settings in force (V509): critical-finding acknowledgement minutes and escalation role, whether vetting is required before scheduling, and the order-flow walk-in value. Without a stored row the facility defaults apply. V870: also riskyScreeningSecondPerson, onlyOrderingDoctorAcknowledges, paymentBeforeScan, sonographerPreliminaryReports. V1170: also scanAfterArrival. V1247: also arrivalQuestionsRequired. V1350: also machineRequired and dateLocale.",
     "security": [
      {
       "bearerAuth": []
@@ -2072,6 +2078,15 @@
          "arrivalQuestionsRequired": {
           "type": "boolean",
           "description": "V1247: no scan is recorded before the safety questions were asked at arrival (default false: the screens warn); otherwise 409 arrival_screening_required. Needs the four V870 rules with it; left out, the value in force is kept."
+         },
+         "machineRequired": {
+          "type": "boolean",
+          "description": "V1350: a scan is recorded only with the machine used (default false); otherwise 422 machine_required. Needs the four V870 rules with it; left out, the value in force is kept."
+         },
+         "dateLocale": {
+          "type": "string",
+          "pattern": "^([a-z]{2,3}(-[A-Z]{2})?)?$",
+          "description": "V1350: one date format for the imaging screens, as a language tag such as fr-FR (default empty: the hospital's format and the reader's language). Needs the four V870 rules with it; left out, the value in force is kept."
          }
         },
         "additionalProperties": false
@@ -2311,7 +2326,7 @@
   "/api/v1/imaging/requests/{requestId}/check-in": {
    "post": {
     "operationId": "checkInImagingRequest",
-    "summary": "Arrival and identity check (V509): full name, date of birth or age and examination/side confirmed with the patient, plus preparation followed. Requires imaging:schedule. V871: paymentReceiptRef when payment before the scan is on (never for STAT).",
+    "summary": "Arrival and identity check (V509): full name, date of birth or age and examination/side confirmed with the patient, plus preparation followed. Requires imaging:schedule. V871: paymentReceiptRef when payment before the scan is on (never for STAT). V1249: while payment before the scan is on, billing's own state counts: 409 payment_required (not paid) or payment_price_missing (no price yet) unless the examination is settled or covered, the patient is admitted or an emergency, the order is URGENT, ASAP or STAT, or billing does not answer; a receipt number or paymentOverrideReason lets the patient in and is recorded.",
     "security": [
      {
       "bearerAuth": []
@@ -2364,7 +2379,13 @@
          "paymentReceiptRef": {
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9 ./_-]{0,63}$",
-          "description": "V871: cashier receipt number copied by reception. Required (409 payment_required) when the facility setting payment-before-scan is on and the order is not STAT; never changed once recorded."
+          "description": "V871: cashier receipt number shown by the patient, accepted when billing does not hold the payment (V1249); never changed once recorded."
+         },
+         "paymentOverrideReason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500,
+          "description": "V1249: why the examination goes on before it is paid; recorded with the person's name."
          }
         },
         "additionalProperties": false

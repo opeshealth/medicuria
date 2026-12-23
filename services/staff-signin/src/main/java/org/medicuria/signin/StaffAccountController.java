@@ -43,6 +43,7 @@ class StaffAccountController {
     void unlock(String staffId, UUID by, String reason) throws Exception;
     void resetPin(String staffId, UUID by, String reason) throws Exception;
     Map<UUID, CredentialStore.FirstSignIn> firstSignIns(Collection<UUID> people) throws Exception;
+    Map<UUID, String> staffIds(Collection<UUID> people) throws Exception;
     void endSessions(UUID person, String why) throws Exception;
   }
 
@@ -72,6 +73,7 @@ class StaffAccountController {
       public void unlock(String staffId, UUID by, String reason) throws Exception { store.adminUnlock(cell.get(), staffId, by, reason); }
       public void resetPin(String staffId, UUID by, String reason) throws Exception { store.adminResetPin(cell.get(), staffId, by, reason); }
       public Map<UUID, CredentialStore.FirstSignIn> firstSignIns(Collection<UUID> people) throws Exception { return store.firstSignIns(cell.get(), people); }
+      public Map<UUID, String> staffIds(Collection<UUID> people) throws Exception { return store.staffIds(cell.get(), people); }
       public void endSessions(UUID person, String why) throws Exception { store.endSessions(cell.get(), person, Instant.now(), why); }
     };
   }
@@ -194,6 +196,52 @@ class StaffAccountController {
     return found.isEmpty() ? answer(404, Map.of("error", "not_found")) : answer(status, Map.of("account", found.get(0)));
   }
 
+  private static final int NAMES_LIMIT = 200;
+  /**
+   * Name and staff ID of the people named in the call, for the lines of the activity log, and nothing else about them. The web server calls this
+   * only with the people and the facility the audit service answered for the signed-in person (POST /api/v1/audit/activity/people): that service
+   * holds the right to the log and knows which lines a head of department may see. Not in the browser's list of paths (workforce-proxy.mjs).
+   */
+  @PostMapping("/internal/workforce/staff-names")
+  ResponseEntity<String> names(HttpServletRequest q) { return names(Form.of(q)); }
+  ResponseEntity<String> names(Form f) {
+    if (!webServer.test(f.auth())) return answer(401, Map.of("error", "unauthorized"));
+    if (!identity.configured()) return answer(503, Map.of("error", "not_configured"));
+    try {
+      UUID fac = f.ref("facility_id");
+      var asked = f.values().getOrDefault("user_ref", List.of());
+      if (asked.isEmpty() || asked.size() > NAMES_LIMIT || asked.stream().anyMatch(x -> !REF.matcher(x).matches())) throw new Bad(400, "invalid_request");
+      var people = new LinkedHashSet<UUID>();
+      asked.forEach(x -> people.add(UUID.fromString(x)));
+      record Line(UUID person, String name, String staffId) {}
+      List<Line> found = new ArrayList<>();
+      identity.inTx(fac, c -> {
+        try (var s = c.prepareStatement("SELECT user_ref,person_name,staff_id FROM medicuria_identity.staff_line_names(?,?,?)")) {
+          s.setObject(1, cell.get()); s.setObject(2, fac); s.setArray(3, c.createArrayOf("uuid", people.toArray()));
+          try (var r = s.executeQuery()) { while (r.next()) found.add(new Line(r.getObject(1, UUID.class), r.getString(2), r.getString(3))); }
+        }
+        return "";
+      });
+      var ids = signIns.staffIds(found.stream().map(Line::person).toList());
+      List<Object> out = new ArrayList<>();
+      for (var l : found) {
+        // The staff ID the person signs in with now; an account that never signed in has the one it was made with.
+        String staffId = ids.getOrDefault(l.person(), l.staffId());
+        if (l.name() == null && staffId == null) continue;
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("user_ref", l.person().toString()); m.put("name", l.name()); m.put("staff_id", staffId);
+        out.add(m);
+      }
+      return answer(200, Map.of("people", out));
+    }
+    catch (Bad b) { return answer(b.status, Map.of("error", b.getMessage())); }
+    catch (SQLException e) { return refused(e); }
+    catch (Exception e) {
+      System.getLogger("medicuria.signin").log(System.Logger.Level.WARNING, "staff names could not be read (" + e.getClass().getSimpleName() + ")");
+      return answer(503, Map.of("error", "unavailable"));
+    }
+  }
+
   /** One account as the identity database tells it, before the sign-in half is added. */
   private record Known(UUID person, String status, boolean running, boolean waiting, List<String> steps, String json) {}
   private List<Object> read(UUID actor, UUID fac, UUID account) throws Exception {
@@ -261,6 +309,8 @@ class StaffAccountController {
     return m;
   }
 
+  private static final Pattern DEPARTMENT_LETTERS = Pattern.compile("[A-Z]{2,6}");
+
   // ---- steps -----------------------------------------------------------------------------------------------------------------
 
   /** First person: the account and its jobs, waiting for a second person. The same command id returns the same person and staff ID. */
@@ -274,8 +324,13 @@ class StaffAccountController {
       String staffId = typed == null ? null : StaffId.normalise(typed).orElseThrow(() -> new Bad(422, "invalid_staff_id"));
       String jobs = jobsJson(f.values().get("job"));
       OffsetDateTime from = f.time("starts_at"), until = f.time("ends_at");
-      String prefix = signIns.accountIdPrefix(), approver = signIns.accountApprover(), departmentName = f.limited("department_name", 120);
-      int floor = signIns.highestSequence(prefix);
+      String approver = signIns.accountApprover(), departmentName = f.limited("department_name", 120);
+      // A person whose HR file has no staff ID yet gets the letters of the department (HR setting). HR counts from 1001 and this service from 500001, so
+      // that the two never give one ID to two people.
+      String letters = f.limited("staff_id_letters", 6);
+      if (letters != null && !DEPARTMENT_LETTERS.matcher(letters).matches()) throw new Bad(422, "invalid_staff_id");
+      String prefix = letters == null ? signIns.accountIdPrefix() : letters;
+      int floor = letters == null ? signIns.highestSequence(prefix) : Math.max(signIns.highestSequence(prefix), 500_000);
       boolean used = staffId != null && signIns.staffIdUsed(staffId);
       String account = identity.inTx(fac, c -> one(c, "SELECT medicuria_identity.create_staff_account(?,?,?,?,?,?,?::text,?,?,?,?,?::jsonb,?::timestamptz,?::timestamptz,?,?::text)::text",
           command, cell.get(), fac, actor, given, family, staffId, used, prefix, floor, department, jobs, from, until, approver, departmentName));

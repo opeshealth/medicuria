@@ -1,16 +1,20 @@
-import { ApiError } from '../api/client';
+import { ApiError, currentRequestLanguage } from '../api/client';
+import { withIntent } from '../api/intents';
+import { codeText } from '../consult/text';
 import { mx, notYet, seg, idempotencyKey } from '../medicuria/gateway';
 import { labCatalogue } from '../consult/orders';
 import { order as rxOrder, queue as rxQueue, reorderReport } from '../pharmacy/api';
 
 import { USE_MOCKS } from '../medicuria/flags';
+import { hospitalInstant, hospitalToday, typedDate } from '../drawn/wire/util';
 export { USE_MOCKS };
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- types (server shapes: LabOrderResource / LabItemResource / Pharmacy Transform) ----------
 
 export type LabItemStatus = 'ordered' | 'collected' | 'in_progress' | 'resulted' | 'verified' | 'released' | 'cancelled';
-export type LabFlag = 'L' | 'H' | 'LL' | 'HH' | 'A' | 'AA';
+/** N = within the reference values, A = outside them; no flag = the laboratory system did not compare the value. */
+export type LabFlag = 'N' | 'L' | 'H' | 'LL' | 'HH' | 'A' | 'AA';
 
 export type LabItem = {
   /** Medicuria result id (UUID) once a result exists, else `<orderId>|<testCode>`; mocks use numbers. */
@@ -77,13 +81,13 @@ export type DispenseLine = { prescription_item_id: number; quantity: number; sto
 export function errorMessage(data: unknown): string | undefined {
   const e = data as { error?: { message?: string }; message?: string; detail?: string; code?: string; errors?: Record<string, string[]> } | null;
   const first = e?.errors ? Object.values(e.errors)[0]?.[0] : undefined;
-  return e?.error?.message ?? first ?? e?.message ?? e?.detail ?? e?.code;
+  return e?.error?.message ?? first ?? e?.message ?? e?.detail ?? (e?.code ? codeText(e.code, currentRequestLanguage()) : undefined);
 }
 
 
 // ---------- mocks (sample data taken from the LabTablet / LabResultEntry / PharmacyTablet / PharmacyStock designs) ----------
 
-const at = (h: number, m: number) => { const d = new Date(); d.setHours(h, m, 0, 0); return d.toISOString(); };
+const at = (h: number, m: number) => hospitalInstant(typedDate(hospitalToday()), `${h}:${String(m).padStart(2, '0')}`)!;
 const num = (key: string, label: string, unit: string, low: number, high: number, extra: Partial<LabParameter> = {}): LabParameter =>
   ({ key, label, type: 'numeric', unit, ranges: [{ low, high }], ...extra });
 
@@ -170,7 +174,7 @@ const soon = (d: string) => new Date(d).getTime() - Date.now() < 90 * 864e5;
 
 // ---------- lab (Medicuria clinical-core, /clinical/lab/*) ----------
 
-type MxOrderRow = { orderId: string; patientId: string; priority: string; indication: string | null; status: string; requestedAt: string | null; testCodes?: string[]; tests?: string[] };
+type MxOrderRow = { orderId: string; patientId: string; priority: string; indication: string | null; status: string; requestedAt: string | null; testCodes?: string[]; tests?: string[]; paymentState?: string | null; paymentHolds?: boolean | null };
 type MxSpecimen = { specimenId: string; accessionNo: string | null; status: string; collectedAt: string | null };
 type MxResult = { resultId: string; specimenId: string | null; testCode: string; analyteCode: string; valueNumeric: number | string | null; valueText: string | null; interpretation: string | null; status: string };
 type MxReport = { reportId: string; releasedAt: string | null };
@@ -182,7 +186,7 @@ const ORDER_ITEM_STATUS: Record<string, LabItemStatus> = {
   REQUESTED: 'ordered', ACCEPTED: 'ordered', RECOLLECT_REQUIRED: 'ordered', COLLECTED: 'collected', RECEIVED: 'collected',
   PROCESSED: 'in_progress', VERIFIED: 'verified', CANCELLED: 'cancelled',
 };
-const FLAG: Record<string, LabFlag> = { LOW: 'L', HIGH: 'H', CRITICAL_LOW: 'LL', CRITICAL_HIGH: 'HH' };
+const FLAG: Record<string, LabFlag> = { LOW: 'L', HIGH: 'H', CRITICAL_LOW: 'LL', CRITICAL_HIGH: 'HH', WITHIN_REFERENCE: 'N', NORMAL: 'N', OUTSIDE_REFERENCE: 'A' };
 
 function toOrder(o: MxOrderRow, results: MxResult[], reports: MxReport[], specimens: MxSpecimen[] = []): LabOrder {
   const released = reports.length > 0;
@@ -217,6 +221,8 @@ function toOrder(o: MxOrderRow, results: MxResult[], reports: MxReport[], specim
   return {
     number: o.orderId, status: o.status.toLowerCase(), priority: o.priority.toLowerCase(), clinical_notes: o.indication ?? null,
     queue_id: null, ticket: null, patient: null, ordered_by: null, items, created_at: o.requestedAt,
+    // Said by the service only while the sample is awaited; a patient who may pay later is not shown as unpaid.
+    payment_status: o.paymentHolds === true ? 'unpaid' : o.paymentState === 'PAID' ? 'paid' : null,
   };
 }
 
@@ -284,35 +290,39 @@ async function orderIdOf(resultId: string): Promise<string> {
   orderOfResult.set(resultId, r.orderId);
   return r.orderId;
 }
-async function reloadItem(resultId: string): Promise<LabItem> {
-  const o = await getLabOrder(await orderIdOf(resultId));
-  const it = o.items.find((i) => i.id === resultId);
-  if (!it) throw new ApiError(404, 'Result not found after the update', null);
-  return it;
-}
 const resultIdOf = (itemId: number | string): string => {
   const id = String(itemId);
   if (id.includes('|')) throw new ApiError(409, 'This test has no result yet', null);
   return id;
 };
 
-/** POST clinical/lab/results/{resultId}/verifications {decision: VERIFIED}. The server refuses when the verifier entered the result (separation_of_duties). */
-export async function verifyResult(itemId: number | string): Promise<LabItem> {
-  if (USE_MOCKS) { await delay(); mockSetItem(itemId, { status: 'verified', verified_by: 2 }); return mockOrders.flatMap((o) => o.items).find((i) => i.id === itemId)!; }
-  const id = resultIdOf(itemId);
-  const key = idempotencyKey();
-  await mx.command('clinical', 'POST', `clinical/lab/results/${seg(id)}/verifications`, { commandId: key, decision: 'VERIFIED' }, key);
-  return reloadItem(id);
+/** One laboratory command: the same id and body until the hospital answers, so a press after a lost answer is not a second command. */
+const labCommand = (path: string, fields: Record<string, unknown> = {}): Promise<unknown> =>
+  withIntent(`lab|${path}`, () => {
+    const id = idempotencyKey();
+    return { id, body: { commandId: id, ...fields } };
+  }, (id, body) => mx.command('clinical', 'POST', path, body, id));
+
+/** POST clinical/lab/results/{resultId}/verifications {decision: VERIFIED}. The server refuses when the verifier entered the result (separation_of_duties). The caller reads the order again. */
+export async function verifyResult(itemId: number | string): Promise<void> {
+  if (USE_MOCKS) { await delay(); mockSetItem(itemId, { status: 'verified', verified_by: 2 }); return; }
+  await labCommand(`clinical/lab/results/${seg(resultIdOf(itemId))}/verifications`, { decision: 'VERIFIED' });
 }
 
 /** Release is per order in Medicuria: POST clinical/lab/orders/{orderId}/report (refused with results_incomplete until every result is verified). */
-export async function releaseResult(itemId: number | string): Promise<LabItem> {
-  if (USE_MOCKS) { await delay(); mockSetItem(itemId, { status: 'released' }); return mockOrders.flatMap((o) => o.items).find((i) => i.id === itemId)!; }
-  const id = resultIdOf(itemId);
-  const orderId = await orderIdOf(id);
-  const key = idempotencyKey();
-  await mx.command('clinical', 'POST', `clinical/lab/orders/${seg(orderId)}/report`, { commandId: key }, key);
-  return reloadItem(id);
+export async function releaseResult(itemId: number | string): Promise<void> {
+  if (USE_MOCKS) { await delay(); mockSetItem(itemId, { status: 'released' }); return; }
+  await labCommand(`clinical/lab/orders/${seg(await orderIdOf(resultIdOf(itemId)))}/report`);
+}
+
+/** Results validated here whose release is still to come: pressing again must not validate them twice (the service would refuse). */
+const toRelease = new Set<string>();
+/** The board's one button: validate, then release. */
+export async function verifyAndReleaseResult(itemId: number | string): Promise<void> {
+  const id = String(itemId);
+  if (!toRelease.has(id)) { await verifyResult(itemId); toRelease.add(id); }
+  await releaseResult(itemId);
+  toRelease.delete(id);
 }
 
 /** Reference range shown for a parameter: first range without a sex/age condition, else the first one. */
@@ -331,11 +341,11 @@ export function previewFlag(p: LabParameter, raw: string): LabFlag | null {
     const r = rangeOf(p);
     if (r?.low != null && v < r.low) return 'L';
     if (r?.high != null && v > r.high) return 'H';
-    return null;
+    return r && (r.low != null || r.high != null) ? 'N' : null;
   }
   if (p.type === 'choice') {
     if (p.critical?.includes(raw)) return 'AA';
-    if (p.normal && !p.normal.includes(raw)) return 'A';
+    if (p.normal) return p.normal.includes(raw) ? 'N' : 'A';
   }
   return null;
 }
@@ -382,7 +392,7 @@ export async function getPrescription(number: string): Promise<Prescription> {
   return p;
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => hospitalToday();
 async function stockRows(): Promise<MxStockRow[]> {
   return (await mx.get<MxStockRow[]>('pharmacy', 'pharmacy/stock')) ?? [];
 }

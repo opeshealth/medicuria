@@ -48,7 +48,7 @@ export const requestCss={page:"",head:"cx-head",title:"cx-title",mark:"cx-mark",
   fields:"cx-fields",wide:"w",items:ov.items,item:ov.item,itemMain:ov.itemMain,hint:"fnote",facts:ov.facts,note:"cx-note",noteOk:"ok",alerts:"alerts",steps:"steps",step:"",stepOn:"on",kv:"cx-kv",kvRow:"",
   split:"cx-grid3",timeline:ov.timeline,sheet:ov.sheet,sheetBar:"cx-row",sheetFacts:ov.sheetFacts,sheetTable:ov.sheetTable,signs:ov.signs};
 /** The imaging side forms (8-imaging.html .cx-form: labels over controls in a grid, notes across the row). */
-export const imagingFormCss={form:"cx-form",field:"",input:ov.input,check:ov.check,row2:ov.contents,notice:cx("full",ov.notice),err:ov.err,hint:cx("full",ov.hint),attempts:cx("full",ov.attempts)};
+export const imagingFormCss={form:"cx-form",field:"",input:ov.input,check:ov.check,row2:ov.contents,notice:cx("full",ov.notice),err:ov.err,wait:ov.wait,hint:cx("full",ov.hint),attempts:cx("full",ov.attempts)};
 export function useCss():CssMap{return useVariant()==="imaging"?imagingCss:stockCss;}
 
 /** Pill classes by the meaning of the colour (docs/drawings/COLOURS.md): critical solid red, urgent outlined red, waiting amber, done green, info blue, idle grey. */

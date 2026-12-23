@@ -8,6 +8,7 @@ on:
       - 'services/operations-core/**'
       - 'tests/e2e_reception_queue_browser.cjs'
       - 'tests/helpers/drawn-module-nav.cjs'
+      - 'tests/helpers/prove-identity.cjs'
       - '.github/workflows/reception-queue-browser.yml'
 permissions:
   contents: read

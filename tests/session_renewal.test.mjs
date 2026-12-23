@@ -158,7 +158,7 @@ test("lock, unlock, sign-out and renewal never overlap in one browser",async()=>
  assert.deepEqual(names,["medicuria-session"]);assert.equal(await oneAtATime(async()=>8,null),8,"an old browser still works");
  const shell=read("apps/web/components/app-shell/AppShell.tsx"),lock=read("apps/web/components/app-shell/ScreenLock.tsx"),keeper=read("apps/web/components/app-shell/SessionKeeper.tsx");
  assert.match(shell,/oneAtATime\(\(\)=>fetch\(SCREEN_LOCK_ROUTE/);assert.match(shell,/oneAtATime\(\(\)=>fetch\("\/api\/operations\/auth\/logout"/);
- assert.equal(lock.match(/oneAtATime\(\(\)=>fetch\(/g).length,2);assert.match(keeper,/oneAtATime\(askSession\)/);
+ assert.equal(lock.match(/oneAtATime\(\(\)=>fetch\(/g).length,2);assert.match(keeper,/oneAtATime\(async\(\)=>\{[^}]*await askSession\(\)/);
 });
 
 test("the end is said in words, English and French, and the typed form stays; another person's session reads the page again",()=>{
@@ -206,4 +206,16 @@ test("the preview issuer renews its own signed token only",async()=>{
  assert.equal(next.status,200);const a=decodeSyntheticToken(first),b=decodeSyntheticToken(next.body.access_token);
  assert.ok(renewal.sameSession(a,b));assert.equal(b.auth_time,a.auth_time);assert.equal(b.session_end,a.auth_time+43200);
  assert.equal(post({grant_type:renewal.RENEWAL_GRANT,subject_token:first.slice(0,-6)+"AAAAAA"}).status,400);
+});
+
+test("a 503 for want of the sign-in service says its cause in the server log, once a minute, without the secret",()=>{
+ const said=[],log=line=>said.push(line),url="http://staff-signin:8095",secret="s".repeat(40),at=(found,env,now)=>renewal.signinFault("the screen lock",found,{env,log,now});
+ at(undefined,{},1e6);at(undefined,{MEDICURIA_STAFF_SIGNIN_INTERNAL_URL:url},1e6);
+ at(undefined,{MEDICURIA_STAFF_SIGNIN_INTERNAL_URL:url,MEDICURIA_STAFF_SIGNIN_UNLOCK_SECRET_FILE:"no-such-folder/secret"},1e6);
+ at(undefined,{MEDICURIA_STAFF_SIGNIN_INTERNAL_URL:"ftp://x",MEDICURIA_STAFF_SIGNIN_UNLOCK_SECRET:secret},1e6);
+ at(500,{},1e6);at(Object.assign(new TypeError("fetch failed "+secret),{cause:{code:"ECONNREFUSED"}}),{},1e6);
+ for(const [i,word] of ["no address","secret is missing","ENOENT","not valid","answered 500","ECONNREFUSED"].entries())assert.ok(said[i].includes(word),said[i]);
+ at(500,{},1e6+59000);assert.equal(said.length,6,"the same cause is not repeated within a minute");
+ at(500,{},1e6+61000);assert.equal(said.length,7);
+ assert.ok(!said.join("\n").includes(secret));
 });

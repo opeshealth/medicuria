@@ -1,0 +1,176 @@
+{
+ "comment": "Event, history, step, correction and print tables that name a person and are not themselves a source of services/audit-relay/config/sources.json. recordedIn: the audit table that gets a row in the same transaction, or the view the relay reads the table through. notATrail / notForwarded: the reason. Checked by tools/verify_audit_coverage.py.",
+ "tables": {
+  "clinical_outbox_resends": {
+   "recordedIn": "safety_command_audit"
+  },
+  "emergency_case_events": {
+   "recordedIn": "consultation_audit"
+  },
+  "emergency_resuscitation_events": {
+   "recordedIn": "consultation_audit"
+  },
+  "incident_follow_up_events": {
+   "recordedIn": "nursing_audit_chain"
+  },
+  "lab_equipment_events": {
+   "recordedIn": "lab_command_audit"
+  },
+  "lab_sendout_events": {
+   "recordedIn": "lab_command_audit"
+  },
+  "lab_task_events": {
+   "recordedIn": "lab_command_audit"
+  },
+  "maternity_birth_corrections": {
+   "recordedIn": "nursing_audit_chain"
+  },
+  "medication_dose_corrections": {
+   "recordedIn": "safety_command_audit"
+  },
+  "medicuria_analytics.stat_corrections": {
+   "recordedIn": "medicuria_analytics.audit_events"
+  },
+  "medicuria_hr.leaving_steps": {
+   "recordedIn": "medicuria_hr.audit_events"
+  },
+  "medicuria_identity.admin_audit": {
+   "recordedIn": "medicuria_identity.admin_log_feed"
+  },
+  "medicuria_identity.break_glass_audit": {
+   "recordedIn": "medicuria_identity.break_glass_log_feed"
+  },
+  "medicuria_identity.m33_screens_audit": {
+   "recordedIn": "medicuria_identity.accounts_log_feed"
+  },
+  "medicuria_identity.staff_security_audit": {
+   "notATrail": "made ready for a separate identity service; no service of this release writes it"
+  },
+  "medicuria_insurance.register_steps": {
+   "recordedIn": "medicuria_insurance.audit_events"
+  },
+  "medicuria_insurance.transition_events": {
+   "recordedIn": "medicuria_insurance.audit_events"
+  },
+  "medicuria_operations.blood_donor_corrections": {
+   "recordedIn": "medicuria_operations.blood_donor_events"
+  },
+  "medicuria_operations.blood_emergency_releases": {
+   "recordedIn": "medicuria_operations.blood_emergency_release_events"
+  },
+  "medicuria_operations.blood_transfusion_events": {
+   "recordedIn": "medicuria_operations.blood_audit_events"
+  },
+  "medicuria_operations.document_print_events": {
+   "recordedIn": "medicuria_operations.audit_events"
+  },
+  "medicuria_operations.document_print_releases": {
+   "recordedIn": "medicuria_operations.audit_events"
+  },
+  "medicuria_operations.m14_cssd_set_events": {
+   "recordedIn": "medicuria_operations.m14_audit_events"
+  },
+  "medicuria_operations.m14_cssd_steriliser_events": {
+   "recordedIn": "medicuria_operations.m14_audit_events"
+  },
+  "medicuria_operations.m14_intraop_events": {
+   "recordedIn": "medicuria_operations.m14_audit_events"
+  },
+  "medicuria_operations.m19_discharge_releases": {
+   "recordedIn": "medicuria_operations.m19_audit_events"
+  },
+  "medicuria_operations.mortuary_custody_events": {
+   "recordedIn": "medicuria_operations.mortuary_audit_events"
+  },
+  "medicuria_operations.notification_allocation_history": {
+   "recordedIn": "medicuria_operations.audit_events"
+  },
+  "medicuria_operations.notification_reads": {
+   "recordedIn": "medicuria_operations.audit_events"
+  },
+  "medicuria_operations.procurement_budget_releases": {
+   "recordedIn": "medicuria_operations.audit_events"
+  },
+  "medicuria_operations.stock_request_events": {
+   "recordedIn": "medicuria_operations.audit_events"
+  },
+  "medicuria_operations.transport_register_steps": {
+   "recordedIn": "medicuria_operations.audit_events"
+  },
+  "medicuria_operations.transport_trip_events": {
+   "recordedIn": "medicuria_operations.audit_events"
+  },
+  "medicuria_operations.transport_vehicle_availability_events": {
+   "recordedIn": "medicuria_operations.audit_events"
+  },
+  "medicuria_portal.installer_steps": {
+   "recordedIn": "medicuria_portal.audit_events"
+  },
+  "medicuria_portal.result_releases": {
+   "recordedIn": "medicuria_portal.audit_events"
+  },
+  "medicuria_programmes.application_events": {
+   "recordedIn": "medicuria_programmes.audit_events"
+  },
+  "medicuria_programmes.programme_corrections": {
+   "recordedIn": "medicuria_programmes.audit_events"
+  },
+  "medicuria_programmes.programme_register_steps": {
+   "recordedIn": "medicuria_programmes.audit_events"
+  },
+  "medicuria_programmes.sur_community_events": {
+   "recordedIn": "medicuria_programmes.audit_events"
+  },
+  "medicuria_referral.register_steps": {
+   "recordedIn": "medicuria_referral.audit_events"
+  },
+  "medicuria_referral.transition_events": {
+   "recordedIn": "medicuria_referral.audit_events"
+  },
+  "medicuria_reliability.recovery_steps": {
+   "recordedIn": "medicuria_reliability.audit_events"
+  },
+  "medicuria_reliability.telemetry_access_log": {
+   "recordedIn": "medicuria_reliability.audit_events"
+  },
+  "medicuria_schedule.follow_up_events": {
+   "recordedIn": "medicuria_schedule.audit_events"
+  },
+  "medicuria_signin.device_block_events": {
+   "recordedIn": "medicuria_signin.audit"
+  },
+  "medicuria_signin.settings_history": {
+   "recordedIn": "medicuria_signin.audit"
+  },
+  "medicuria_specialty.transition_events": {
+   "recordedIn": "medicuria_specialty.audit_events"
+  },
+  "medicuria_triage_events_quarantine": {
+   "notATrail": "the first triage draft (V015): no grant, no writer; replaced by the secure events (V017)"
+  },
+  "medicuria_triage_secure_events_quarantine": {
+   "recordedIn": "triage_command_audit"
+  },
+  "nursing_task_events": {
+   "recordedIn": "nursing_audit_chain"
+  },
+  "patient_demographic_history": {
+   "recordedIn": "patient_identity_events"
+  },
+  "patient_reception_day_steps": {
+   "recordedIn": "safety_command_audit"
+  },
+  "patient_registration_review_events": {
+   "recordedIn": "patient_registration_review_audit"
+  },
+  "restricted_record_openings": {
+   "recordedIn": "clinical_read_audit"
+  },
+  "safety_revision_log": {
+   "recordedIn": "safety_command_audit"
+  },
+  "ward_task_rule_events": {
+   "recordedIn": "safety_command_audit"
+  }
+ }
+}

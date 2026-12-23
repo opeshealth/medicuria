@@ -1,0 +1,40 @@
+# The most memory each service may take, so that one service that goes wrong cannot take the whole server down with it: Docker then stops and
+# restarts that one service. install-hospital.sh adds this file for a new hospital; an existing installation adds it when it chooses
+# (docs/deployment-manager/operations/LIVE-SERVER-STEPS.md). Never without the staff sign-in and identity files, whose services it names.
+# The database has no limit on purpose. The values leave room above the Java heaps of init/secrets.sh (MEDICURIA_JVM_HEAP_*): whoever raises
+# a heap raises the limit with it. registers/facility-settings.d/server-installation.json
+x-hot: &hot { mem_limit: "${MEDICURIA_MEM_LIMIT_HOT:-1600m}" }
+x-priority: &priority { mem_limit: "${MEDICURIA_MEM_LIMIT_PRIORITY:-900m}" }
+x-worker: &worker { mem_limit: "${MEDICURIA_MEM_LIMIT_WORKER:-640m}" }
+x-small: &small { mem_limit: "${MEDICURIA_MEM_LIMIT_SMALL:-384m}" }
+services:
+  clinical-core: *hot
+  operations-core: *hot
+  pharmacy-core: *hot
+  scheduling-core: *priority
+  portal-core: *priority
+  staff-signin: *priority
+  oidc-issuer: *worker
+  analytics-core: *worker
+  analytics-feed: *worker
+  audit-core: *worker
+  audit-relay: *worker
+  cell-lifecycle-core: *worker
+  clinical-content-core: *worker
+  hr-payroll-core: *worker
+  insurance-core: *worker
+  integration-management-core: *worker
+  m07-nutrition-delivery: *worker
+  m13-feed-relay: *worker
+  nutrition-core: *worker
+  offline-sync-core: *worker
+  privacy-core: *worker
+  programmes-core: *worker
+  referrals-core: *worker
+  reliability-core: *worker
+  specialty-core: *worker
+  m33-grant-sync: *small
+  clinical-peer-tokens: *small
+  m37-roster-token: *small
+  tls-edge: *worker
+  web: { mem_limit: "${MEDICURIA_MEM_LIMIT_WEB:-3g}" }

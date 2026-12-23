@@ -15,12 +15,12 @@ type Mark={patientId:string;deceased:boolean;revision:number;source?:string;reas
 const text={
  en:{note:"This patient is recorded as deceased. New visits, appointments and orders are refused. Late notes, results and bills can still be recorded.",
   title:"Death mark",none:"No death is recorded for this patient.",at:"Recorded on {t}",sDEATH_CONFIRMATION:"From the doctor's death record",sSTAY_OUTCOME:"From the outcome of the stay",sEMERGENCY_OUTCOME:"From the emergency outcome",sRECORDS:"Entered on this page",
-  corrected:"The last mark was taken back on {t}: {r}",mark:"Record a death outside the hospital",correct:"The patient is not deceased: correct the mark",reason:"Reason",hint:"3 to 500 characters. It is kept in the record.",
-  after:"Appointments that were cancelled are not booked again. Reception books them.",markHint:"Appointments to come and waiting list entries are cancelled.",save:"Save",saved:"Saved.",short:"Write the reason, at least 3 characters.",unread:"The death mark could not be read. Try again."},
+  corrected:"The last mark was taken back on {t}: {r}. Stopped medicines do not start again by themselves: the doctor orders them again.",mark:"Record a death outside the hospital",correct:"The patient is not deceased: correct the mark",reason:"Reason",hint:"3 to 500 characters. It is kept in the record.",
+  after:"Appointments that were cancelled are not booked again. Reception books them. Medicines that were stopped do not start again by themselves: the doctor orders them again.",markHint:"Appointments to come and waiting list entries are cancelled. All open medicine orders stop, and the pharmacy hands nothing over.",save:"Save",saved:"Saved.",short:"Write the reason, at least 3 characters.",unread:"The death mark could not be read. Try again."},
  fr:{note:"Ce patient est enregistré comme décédé. Les nouvelles visites, rendez-vous et prescriptions sont refusés. Les notes tardives, les résultats et les factures peuvent encore être enregistrés.",
   title:"Mention de décès",none:"Aucun décès n’est enregistré pour ce patient.",at:"Enregistré le {t}",sDEATH_CONFIRMATION:"D’après le constat de décès du médecin",sSTAY_OUTCOME:"D’après l’issue du séjour",sEMERGENCY_OUTCOME:"D’après l’issue aux urgences",sRECORDS:"Saisi sur cette page",
-  corrected:"La dernière mention a été retirée le {t} : {r}",mark:"Enregistrer un décès hors de l’hôpital",correct:"Le patient n’est pas décédé : corriger la mention",reason:"Motif",hint:"3 à 500 caractères. Il est conservé dans le dossier.",
-  after:"Les rendez-vous annulés ne sont pas repris. L’accueil les reprend.",markHint:"Les rendez-vous à venir et les inscriptions en liste d’attente sont annulés.",save:"Enregistrer",saved:"Enregistré.",short:"Écrivez le motif, au moins 3 caractères.",unread:"La mention de décès n’a pas pu être lue. Réessayez."},
+  corrected:"La dernière mention a été retirée le {t} : {r}. Les médicaments arrêtés ne reprennent pas d’eux-mêmes : le médecin les prescrit à nouveau.",mark:"Enregistrer un décès hors de l’hôpital",correct:"Le patient n’est pas décédé : corriger la mention",reason:"Motif",hint:"3 à 500 caractères. Il est conservé dans le dossier.",
+  after:"Les rendez-vous annulés ne sont pas repris. L’accueil les reprend. Les médicaments arrêtés ne reprennent pas d’eux-mêmes : le médecin les prescrit à nouveau.",markHint:"Les rendez-vous à venir et les inscriptions en liste d’attente sont annulés. Toutes les prescriptions de médicaments en cours sont arrêtées et la pharmacie ne remet plus rien.",save:"Enregistrer",saved:"Enregistré.",short:"Écrivez le motif, au moins 3 caractères.",unread:"La mention de décès n’a pas pu être lue. Réessayez."},
 } as const;
 
 export function DeceasedNote({patient,lang,known}:{patient:string;lang:Lang;/** When the caller has read the record already. */known?:boolean}){
@@ -52,7 +52,7 @@ export function DeathMarkPanel({patient,lang,editable}:{patient:string;lang:Lang
   key.current="";setSaved(true);setOpen(false);setReason("");void load();
  }
  const say=(m:Mark)=>m.deceased?[t[("s"+m.source) as "sRECORDS"],m.occurredAt?t.at.replace("{t}",showTime(m.occurredAt)):"",m.reason??""].filter(Boolean).join(" · ")
-  :m.revision>0&&m.recordedAt?t.corrected.replace("{t}",showTime(m.recordedAt)).replace("{r}",m.reason??""):t.none;
+  :m.revision>0&&m.recordedAt?t.corrected.replace("{t}",showTime(m.recordedAt)).replace("{r}",(m.reason??"").replace(/\.$/,"")):t.none;
  return <Panel title={t.title} headingLevel={3} icon={UserRoundX}>
   {mark===null?<StateMessage kind="loading" message="…" lang={lang}/>:mark==="failed"?<StateMessage kind="error" message={t.unread} lang={lang} onRetry={()=>void load()}/>:<>
    <p>{say(mark)}</p>

@@ -435,3 +435,5 @@
 .dw-4 .cx-card[data-min="desk"]{min-height:319px}
 .dw-4 .cx-card:is([data-min="appts"],[data-min="points"]){min-height:235px}
 }
+/* The last row of a list stands clear of the card's bottom edge, as the sides do. */
+.dw-4 .cx-list>.cx-tbwrap{padding-bottom:8px}

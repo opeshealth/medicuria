@@ -1,9 +1,9 @@
 export type QueueAction="CALL"|"NO_ANSWER"|"START"|"COMPLETE"|"REMOVE"|"SENT_IN"|"TAKE_OVER"|"SEND_TO"|"RETURN";
-export type QueueCommand={entryId:string;body:{action:QueueAction;expectedRevision:number;commandId:string;reason?:string;pointId?:string}};
+export type QueueCommand={entryId:string;body:{action:QueueAction;expectedRevision:number;commandId:string;reason?:string;pointId?:string;seenCriticalResults?:string[]}};
 export type QueueReceipt={entryId:string;state:string;revision:number;encounterId:string|null;replay:boolean};
 export type QueueOutcome={kind:"done";receipt:QueueReceipt}|{kind:"stale"}|{kind:"refused";status:number;code:string|null}|{kind:"unreachable"};
 export type QueueReply={status:number;json():Promise<unknown>};
-export function queueCommand(entry:{entryId:string;revision:number},action:QueueAction,commandId:string,reason?:string,pointId?:string):QueueCommand;
+export function queueCommand(entry:{entryId:string;revision:number},action:QueueAction,commandId:string,reason?:string,pointId?:string,seen?:readonly string[]):QueueCommand;
 export function sameCommand(command:QueueCommand|null|undefined,entry:{entryId:string;revision:number},action:QueueAction,reason?:string,pointId?:string):boolean;
 export function sendQueueCommand(command:QueueCommand,post:(body:QueueCommand["body"])=>Promise<QueueReply>,options?:{attempts?:number}):Promise<QueueOutcome>;
 export type RowAction="call"|"start"|"resume"|"with-other"|null;

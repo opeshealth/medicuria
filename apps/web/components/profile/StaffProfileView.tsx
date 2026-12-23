@@ -17,7 +17,9 @@ export function StaffProfileView({id,lang}:{id:string;lang:Lang}){
  const reload=useCallback(()=>setTick(n=>n+1),[]);
  useEffect(()=>{
   const control=new AbortController();
-  void call<View>("GET","staff/"+id+"/profile",{signal:control.signal}).then(r=>{if(!control.signal.aborted)setState(r);});
+  void call<View>("GET","staff/"+id+"/profile",{signal:control.signal}).then(r=>{if(control.signal.aborted)return;
+   // A reply cut on the way has no lists: it is "could not be read", never a crash that takes the unsaved employment form beside it down.
+   setState(r.ok&&!Array.isArray(r.data?.credentials)?{ok:false,kind:"unavailable",status:r.status,code:"hr_unavailable",details:[]}:r);});
   return()=>control.abort();
  },[id,tick]);
  if(!state||!state.ok&&state.kind==="forbidden")return null;

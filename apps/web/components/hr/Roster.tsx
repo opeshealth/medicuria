@@ -13,7 +13,7 @@ import {DetailPanel} from "../ui/DetailPanel";
 import {SwapAsk,SwapList,useSwapAskReason} from "./Swaps";
 import {DwBar,DwCard,DwChips,DwEmpty,DwField,DwNote,DwPages,DwPill,DwRoot,DwRow,DwSelect,DwTable,DwTools,DwWho,pillTone} from "./dw/Dw";
 import {PrintListButton} from "./HrPrint";
-import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
+import {ActionButton,M24,ActionError,FailureView,fmtDay,fmtTime,HrFrame,Loading,Notice,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
 import {PrintListLink} from "../print-lists/PrintListLink";
 
 const STATUSES=["DRAFT","SUBMITTED","PUBLISHED","SUPERSEDED","REJECTED"] as const;

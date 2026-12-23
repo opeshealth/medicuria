@@ -6,6 +6,7 @@
  * Paths go through the mobile gateway: mx(service, rest) -> <service>/api/v1/<rest>.
  */
 import { ApiError } from '../api/client';
+import { serviceCode as codeOf, unclearNumber } from '../drawn/wire/util';
 import { idempotencyKey, mx, seg } from '../medicuria/gateway';
 import { mxFindEntry } from '../staff/api';
 
@@ -77,6 +78,8 @@ export function protocolQuestions(content: Record<string, unknown> | undefined, 
 export interface ImagingOrder {
   exam: OfferedExam; display: string; priority: Priority; indication: string; contrastRequired: boolean;
   screeningOutcome: ScreenOutcome; screeningAnswers: Record<string, string>;
+  /** Only after the service asked (screening_reason_required): why the examination goes ahead although the patient is or may be pregnant. */
+  confirmReason?: string;
 }
 /** POST /imaging/requests {commandId, patientId, encounterId, procedureSystem, procedureCode, procedureDisplay, modalityCode, priority, indication, contrastRequired, screeningOutcome, screeningAnswers} -> {requestId}. */
 export async function orderImaging(scope: ConsultScope, o: ImagingOrder, commandId = idempotencyKey()): Promise<{ requestId: string; accessionNumber?: string }> {
@@ -84,6 +87,7 @@ export async function orderImaging(scope: ConsultScope, o: ImagingOrder, command
     commandId, patientId: scope.patientId, encounterId: scope.encounterId, procedureSystem: 'LOCAL', procedureCode: o.exam.refCode,
     procedureDisplay: o.display.slice(0, 200), modalityCode: o.exam.modalityCode, priority: o.priority, indication: o.indication.trim(),
     contrastRequired: o.contrastRequired, screeningOutcome: o.screeningOutcome, screeningAnswers: o.screeningAnswers,
+    ...(o.confirmReason?.trim() ? { screeningConfirmReason: o.confirmReason.trim() } : {}),
   };
   const r = await mx.command<{ requestId: string }>('clinical', 'POST', 'imaging/requests', body, commandId);
   // The accession number is the service's: read back, never made up here.
@@ -106,6 +110,10 @@ export async function allergies(patientId: string): Promise<AllergySummary> {
   const r = await mx.get<AllergySummary>('clinical', `clinical/patients/${seg(patientId)}/allergies`);
   return { ...r, entries: Array.isArray(r.entries) ? r.entries : [] };
 }
+const OVER = ['inactive', 'resolved', 'refuted', 'entered-in-error'];
+/** Entries that still count. The service writes its states in small letters; a state that is not recorded counts as live. */
+export const liveAllergies = (entries: AllergyEntry[]) =>
+  entries.filter((e) => ![e.clinicalStatus, e.verificationStatus].some((s) => OVER.includes((s ?? '').toLowerCase().replace(/_/g, '-'))));
 export const allergyName = (e: AllergyEntry) => e.substance?.display || e.substance?.text || e.substance?.code || '?';
 /**
  * What the prescriber reads before signing (medication service, medication:read). `allergyListDigest` names exactly the list shown: it is sent back only
@@ -146,6 +154,8 @@ export async function concepts(systemId: string): Promise<Concept[]> {
 
 // ---------------------------------------------------------------- medication orders (clinical-core MedicationHttpHandler)
 
+/** A typed quantity as the service takes it: "2,5" and "2.5" are the same number. Null when it is not one. */
+export const decimal = (typed: string): string | null => { if (unclearNumber(typed)) return null; const v = typed.trim().replace(',', '.'); return /^[0-9]{1,6}([.][0-9]{1,4})?$/.test(v) ? v : null; };
 export interface Coding { system: string; code: string }
 export interface Quantity { value: string; unitSystem: string; unitCode: string }
 export interface MedicationOrderInput {
@@ -153,9 +163,11 @@ export interface MedicationOrderInput {
   duration?: Quantity; dispenseQuantity: Quantity; indicationText?: string;
 }
 /** `unknown`: with reason inputs_unknown, the missing safety information as the service names it. */
-export type SendOutcome = { sent: true; orderId: string } | { sent: false; orderId: string; reason: string; unknown?: string[] };
+export type SendOutcome = { sent: true; orderId: string } | { sent: false; orderId: string; reason: string; unknown?: string[]; matches?: string[] };
 /** What the prescriber ticked. Nothing here is ever filled in by the program. `draftId`: the order that waited only for a tick, so no second one is written. */
-export interface PrescriberTicks { allergiesReadDigest?: string; interactionsChecked?: boolean; acceptedUnknown?: string[]; draftId?: string }
+export interface PrescriberTicks { allergiesReadDigest?: string; interactionsChecked?: boolean; acceptedUnknown?: string[]; draftId?: string; allergyMatchReason?: string }
+/** What the prescriber's interactions tick was given for: another medicine or another route asks for it again. */
+export const tickedFor = (entry: Pick<FormularyEntry, 'id' | 'versionNo'> | null, route: Coding) => (entry ? JSON.stringify([entry.id, entry.versionNo, route.system, route.code]) : '');
 export const INTERACTION_ACK = 'SCREENING_NOT_CONFIGURED';
 
 /**
@@ -171,7 +183,7 @@ export async function prescribeMedication(scope: ConsultScope, o: MedicationOrde
     ...(o.indicationText?.trim() ? { indicationText: o.indicationText.trim().slice(0, 390) } : {}),
   };
   const orderId = ticks.draftId ?? (await mx.command<{ orderId: string }>('clinical', 'POST', 'medication/orders', body, commandId)).orderId;
-  const detail = await mx.get<{ status?: string; version?: number; currentRevision?: number }>('clinical', `medication/orders/${seg(orderId)}`);
+  const detail = await mx.get<{ status?: string; version?: number; currentRevision?: number; allergyMatches?: { substance: string }[]; allergyMatchReasonRequired?: boolean }>('clinical', `medication/orders/${seg(orderId)}`);
   if (detail.status === 'AUTHORIZED') return { sent: true, orderId };
   if (!Number.isInteger(detail.version) || !Number.isInteger(detail.currentRevision)) return { sent: false, orderId, reason: 'unavailable' };
   let screen: { blocked?: boolean; overrideRequired?: boolean; acknowledgementRequired?: boolean };
@@ -184,6 +196,10 @@ export async function prescribeMedication(scope: ConsultScope, o: MedicationOrde
   if (screen.overrideRequired) return { sent: false, orderId, reason: 'interaction_override' };
   // With no interaction list nothing was checked: the order waits as a draft until the prescriber ticks that they checked.
   if (screen.acknowledgementRequired && !ticks.interactionsChecked) return { sent: false, orderId, reason: 'interaction_not_acknowledged' };
+  // The medicine matches a recorded allergy by name or family: the prescriber writes why they go on. Never answered on their behalf.
+  const why = (ticks.allergyMatchReason ?? '').trim();
+  const matches = detail.allergyMatches ?? [];
+  if (matches.length && detail.allergyMatchReasonRequired && !why) return { sent: false, orderId, reason: 'allergy_match_reason_required', matches: matches.map((m) => m.substance) };
   const accepted = ticks.acceptedUnknown ?? [];
   const authKey = idempotencyKey();
   try {
@@ -191,6 +207,7 @@ export async function prescribeMedication(scope: ConsultScope, o: MedicationOrde
       commandId: authKey, ifVersion: detail.version, basisRevision: detail.currentRevision,
       ...(screen.acknowledgementRequired ? { interactionAcknowledgement: INTERACTION_ACK } : {}),
       ...(ticks.allergiesReadDigest ? { allergiesReadDigest: ticks.allergiesReadDigest } : {}),
+      ...(matches.length && why ? { allergyMatchReason: why } : {}),
       ...(accepted.length ? { acceptedUnknownInputs: accepted } : {}),
     }, authKey);
     return { sent: true, orderId };
@@ -221,11 +238,4 @@ export function missingWords(ids: string[], fr: boolean): string {
   return ids.map((id) => MISSING_WORDS[id]?.[fr ? 1 : 0] ?? (id.startsWith('rule:') ? (fr ? 'contrôle impossible : ' : 'check not possible: ') + plain(id.slice(5)) : plain(id))).join(', ');
 }
 
-/** The service's refusal code ({status, code}) from an ApiError, else 'unavailable'. */
-export function codeOf(e: unknown): string {
-  if (e instanceof ApiError && e.data && typeof e.data === 'object') {
-    const c = (e.data as { code?: unknown }).code;
-    if (typeof c === 'string') return c;
-  }
-  return 'unavailable';
-}
+export { codeOf };

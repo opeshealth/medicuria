@@ -9,6 +9,8 @@ on:
       - 'apps/web/lib/privacy/**'
       - 'apps/web/app/workforce/privacy/**'
       - 'apps/web/app/api/privacy/**'
+      - 'apps/web/components/app-shell/SessionKeeper.tsx'
+      - 'apps/web/lib/ui/forget-on-new-person.ts'
       - 'tests/m32_privacy_frontend.test.mjs'
       - 'tests/m32_privacy_governance_web.test.mjs'
       - 'tests/m32_privacy_session_recovery.browser.mjs'

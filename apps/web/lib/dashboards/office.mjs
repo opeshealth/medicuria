@@ -35,7 +35,6 @@ export function dayWindow(now=new Date(),timeZone){
  return {start,end,from:iso(start),to:iso(end)};
 }
 const time=v=>{const t=typeof v==="string"?Date.parse(v):NaN;return Number.isFinite(t)?t:null;};
-const isToday=(v,now)=>{const t=time(v),w=dayWindow(now);return t!==null&&t>=w.start.getTime()&&t<w.end.getTime();};
 const todayDate=now=>{const p=n=>String(n).padStart(2,"0");return now.getFullYear()+"-"+p(now.getMonth()+1)+"-"+p(now.getDate());};
 
 // ------------------------------------------------------------------ reads

@@ -14,7 +14,10 @@ test("the read-back is never filled from the expected specimen number",()=>{
 });
 
 test("the container is never guessed from the specimen type",()=>{
- assert.doesNotMatch(steps,/EDTA|SERUM-GOLD|URINE-STERILE/,"no default container code");
+ // The refusal of an empty container may name one as an example; no other place names a container.
+ const example='"Say which container you used, for example EDTA tube.","Indiquez le contenant utilisé, par exemple tube EDTA."';
+ assert.equal(steps.split(example).length,2);
+ assert.doesNotMatch(steps.replace(example,""),/EDTA|SERUM-GOLD|URINE-STERILE/,"no default container code");
  assert.match(steps,/\[container,setContainer\]=useState\(""\)/,"the container starts empty");
  assert.doesNotMatch(steps,/setContainer\((?!e\.target|"")/,"the container is set only by the person");
 });

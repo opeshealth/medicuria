@@ -1,4 +1,5 @@
 "use client";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
@@ -35,6 +36,7 @@ import {takeEncounterContext} from "../encounters/encounter-context";
 import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
 import {DetailPanel} from "../ui/DetailPanel";
 import {AppointmentStatusTabs} from "./AppointmentStatusTabs";
+import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {APPOINTMENT_FILTER_PARAM,appointmentCounts,appointmentFilterOf,appointmentMatches} from "./appointment-status.mjs";
 
 export type Screen="M02-S01"|"M02-S02"|"M02-S03"|"M02-S04"|"M02-S05";
@@ -281,12 +283,12 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   const h=readHandoff();
   wanted.current=h.appointmentId;
   openHanded.current=Boolean(h.appointmentId);
-  const q=new URLSearchParams(location.search);
+  const q=new URLSearchParams(fullAddress().search);
   const urlRaw=q.get("patientId")?.trim().toLowerCase()??"";
   const urlPatient=uuid.test(urlRaw)?urlRaw:null;
   setApptFilter(appointmentFilterOf(q.get(APPOINTMENT_FILTER_PARAM)));
   // The patient reference never stays in the address; other parameters (the status filter) do.
-  if(q.has("patientId")){q.delete("patientId");const rest=q.toString();window.history.replaceState(window.history.state,"",location.pathname+(rest?"?"+rest:""));}
+  if(q.has("patientId")){q.delete("patientId");const rest=q.toString();window.history.replaceState(window.history.state,"",fullAddress().pathname+(rest?"?"+rest:""));}
   const enc=takeEncounterContext();
   const pat=!enc&&!urlPatient?takePatientHandoff():null;
   const handed=enc?.patient??urlPatient??pat;
@@ -356,9 +358,10 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    const sl=await api<Row[]>("GET","slots",{query:{limit:100}});
    setSlotRows(sl.ok?sl.data:[]);
    setVersion(v=>v+1);
+  }else if(reply.status===401){setMessage(t.expired);setState(stayOpen("ready","signin"));
   }else{
    setRows([]);setCursor(undefined);setSelected(null);setMessage(serverMessage(reply.error,lang));
-   setState(reply.status===401?"signin":reply.status===403?"forbidden":"error");
+   setState(reply.status===403?"forbidden":"error");
   }
  },[table,screen]);
  useEffect(()=>{void refresh();},[refresh]);
@@ -404,9 +407,9 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const apptCounts=isAppointments?appointmentCounts(rows,startOf,nowMs):{};
  const chooseApptFilter=(key:string)=>{
   const next=appointmentFilterOf(key);setApptFilter(next);
-  const q=new URLSearchParams(window.location.search);
+  const q=new URLSearchParams(fullAddress().search);
   if(next==="all")q.delete(APPOINTMENT_FILTER_PARAM);else q.set(APPOINTMENT_FILTER_PARAM,next);
-  const rest=q.toString();window.history.replaceState(window.history.state,"",window.location.pathname+(rest?"?"+rest:""));
+  const rest=q.toString();window.history.replaceState(window.history.state,"",fullAddress().pathname+(rest?"?"+rest:""));
  };
  // The drawn search box (FINAL-reception.html list()): filters the rows already read, by patient name, state, service or number. No new read.
  const queryWords=listQuery.trim().toLowerCase();
@@ -437,9 +440,12 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    else setMessage(t.error+serverMessage(reply.error,lang));
   }finally{setBusy(false);}
  };
+ /** The appointment on the page now: a slow answer for the one before is not shown under it. */
+ const shownAppointment=useRef<string|null>(null);shownAppointment.current=selected?.id??null;
  const loadLinks=useCallback(async(id:string)=>{
   setLinksRead(null);
   const reply=await api<LinkView>("GET","appointments/"+id+"/links");
+  if(shownAppointment.current!==id)return;
   setLinks(reply.ok?reply.data:null);
   // The service answers 404 for an appointment that has no links yet.
   setLinksRead(reply.ok||reply.status===404?"ready":{status:reply.status,code:reply.error});
@@ -449,6 +455,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  },[screen,selected,loadLinks]);
  const loadHistory=useCallback(async(id:string)=>{
   const reply=await api<{events:HistoryEvent[]}>("GET","appointments/"+id+"/history",{query:{limit:50}});
+  if(shownAppointment.current!==id)return;
   setHistory(reply.ok?reply.data.events:null);
   setHistoryFailure(reply.ok?null:{status:reply.status,code:reply.error});
  },[]);
@@ -474,10 +481,10 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    const intent=route+"|"+JSON.stringify(body);
    const idempotencyKey=(intents.current[intent]??=uuidV4());
    const result=await api<Reply>("POST",route,{body,idempotencyKey});
-   if(result.ok||(result.status>=400&&result.status<500))delete intents.current[intent];
+   if(result.ok||(result.status>=400&&result.status<500&&result.status!==401))delete intents.current[intent];
    if(!result.ok){
     if(result.error==="offline"){setOnline(false);setMessage(t.offline);return;}
-    if(result.status===401){setState("signin");setMessage(t.expired);return;}
+    if(result.status===401){setState(stayOpen("ready","signin"));setMessage(t.expired);return;}
     if(result.error==="booking_conflict"&&route==="appointments"){setMessage(lang==="fr"?"Cette réservation est en conflit avec une réservation existante. Choisissez un autre créneau.":"This booking conflicts with an existing booking. Choose another time.");await loadAlternatives();return;}
     // SY-14: the record changed after it was opened (412, or 409 stale_version): show the latest version and the shared banner.
     if(isStale(result.status,result.error)){await refresh();setStale(true);return;}

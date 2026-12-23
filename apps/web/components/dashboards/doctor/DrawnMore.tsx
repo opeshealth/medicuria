@@ -4,6 +4,7 @@
  * note, the chart cards under the list (count rows and ring), the read of one JSON list, and the wrapper that shows
  * the drawn page first only when no patient was handed to the screen. Every figure is what a read returned; nothing is invented.
  */
+import {useSearchParams} from "next/navigation";
 import {startTransition,useEffect,useState,type ComponentType,type ReactNode,type SVGProps,type MouseEvent} from "react";
 import {ArrowLeft,CircleDashed} from "lucide-react";
 import {TaskScreen} from "./PageMore";
@@ -12,6 +13,7 @@ import {cachedGetJson} from "../../../lib/request-cache.mjs";
 import {readTwice} from "../../../lib/read-again.mjs";
 import {readWorklistPages} from "../../../lib/beds/worklist-pages.mjs";
 import {handOffActivePatient,takeActivePatient} from "../../../lib/patient-context/active-patient";
+import {fullAddress} from "../../../lib/patient-context/plain-address.ts";
 import s from "./drawn-more.module.css";
 
 type Icon=ComponentType<SVGProps<SVGSVGElement>>;
@@ -46,7 +48,7 @@ export function CountRing({rows,label,total:totalWord}:{rows:readonly Count[];la
  const total=rows.reduce((n,r)=>n+r.value,0);
  const [shell]=useShellLanguage();
  const words=shell==="fr"?{what:"Libellé",n:"Nombre",total:"Total"}:{what:"Item",n:"Number",total:"Total"};
- return <table className={s.sum+" list-rows"} aria-label={label}>
+ return <table className={s.sum} aria-label={label}>
   <thead><tr><th scope="col">{words.what}</th><th scope="col">{words.n}</th></tr></thead>
   <tbody>{rows.map(r=><tr key={r.key}><td>{r.label}</td><td>{r.value}</td></tr>)}</tbody>
   <tfoot><tr><th scope="row">{totalWord??words.total}</th><td>{total}</td></tr></tfoot>
@@ -94,20 +96,26 @@ export function useJsonRead<T>(url:string|null,parse:(body:unknown)=>T|null,agai
 export function DrawnFirst({drawn,existing,drawnLabel,existingLabel}:{drawn:ReactNode;existing:ReactNode;drawnLabel:{en:string;fr:string};existingLabel:{en:string;fr:string}}){
  const [mode,setMode]=useState<"unknown"|"task"|"menu">("unknown"),[asked,setAsked]=useState(false),[lang]=useShellLanguage();
  useEffect(()=>{
-  const keyed=typeof window!=="undefined"&&!!window.location.search&&new URLSearchParams(window.location.search).size>0;
+  // "open" only says that a record was open here (plain-address.ts); alone it opens nothing.
+  const keys=[...new URLSearchParams(fullAddress().search).keys()].filter(key=>key!=="open"),toResult=keys.includes("result");
+  // ?result= is a message of the bell: the drawn inbox opens it, also when another task was open here.
+  if(toResult){startTransition(()=>{setAsked(false);setMode("menu");});return;}
+  const keyed=keys.length>0;
   const taken=keyed?null:takeActivePatient();
   if(taken)handOffActivePatient({patient:taken.patient,encounter:taken.encounter||null,triageCase:taken.triageCase??null});
   // A transition: the page chosen here loads its own code, and the screen must not go blank while it does.
   startTransition(()=>setMode(keyed||taken?"task":"menu"));
  },[]);
+ const result=useSearchParams()?.get("result");
+ useEffect(()=>{if(result)startTransition(()=>{setAsked(false);setMode("menu");});},[result]);
  // A task link on the drawn page that leads to this same address (Results inbox "Open" on a critical result) writes its hand-over and
  // navigates nowhere new, so this page does not mount again: the hand-over is read here and the existing screen opens on it.
  const sameAddressTask=(event:MouseEvent<HTMLDivElement>)=>{
   if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
   const link=(event.target as Element|null)?.closest?.("a[data-patient-task]") as HTMLAnchorElement|null;
   if(!link)return;
-  let path="";try{path=new URL(link.href,window.location.href).pathname;}catch{return;}
-  if(path!==window.location.pathname)return;
+  let path="";try{path=new URL(link.href,fullAddress().href).pathname;}catch{return;}
+  if(path!==fullAddress().pathname)return;
   const taken=takeActivePatient();
   if(!taken)return;
   handOffActivePatient({patient:taken.patient,encounter:taken.encounter||null,triageCase:taken.triageCase??null});

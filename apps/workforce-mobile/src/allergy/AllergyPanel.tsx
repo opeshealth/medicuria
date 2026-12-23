@@ -17,6 +17,7 @@ import {
   type AllergyEntry, type AllergySummary, type Reconciliation,
 } from './api';
 import { useAllergyText } from './text';
+import { showDateTime } from '../drawn/wire/util';
 
 type Mode = { kind: 'none' } | { kind: 'record' } | { kind: 'correct'; entry: AllergyEntry } | { kind: 'assess'; what: 'NO_KNOWN_ALLERGIES' | 'UNKNOWN' } | { kind: 'reconcile' };
 
@@ -46,20 +47,23 @@ export function AllergyPanel({ patientId }: { patientId: string }) {
   const [mode, setMode] = useState<Mode>({ kind: 'none' });
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reconErr, setReconErr] = useState<string | null>(null);
+  const working = useRef(false);
 
   const load = useCallback(() => {
-    setErr(null);
+    setErr(null); setReconErr(null);
     allergySummary(patientId).then(setSum, (e) => setErr(errorText(e, language)));
-    reconciliations(patientId).then(setRecons, () => setRecons([]));
+    reconciliations(patientId).then(setRecons, (e) => { setRecons([]); setReconErr(errorText(e, language)); });
   }, [patientId, language]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (canRead) load(); }, [load, canRead]);
 
   const run = async (fn: () => Promise<{ replay?: boolean } | unknown>) => {
-    setBusy(true); setMsg(null);
+    if (working.current) return;
+    working.current = true; setBusy(true); setMsg(null);
     try { const r = await fn() as { replay?: boolean }; setMsg({ ok: true, text: r?.replay ? t.replay : t.saved }); setMode({ kind: 'none' }); load(); }
     catch (e) { setMsg({ ok: false, text: errorText(e, language) }); }
-    finally { setBusy(false); }
+    finally { working.current = false; setBusy(false); }
   };
 
   if (!canRead) return null;
@@ -72,7 +76,7 @@ export function AllergyPanel({ patientId }: { patientId: string }) {
           {sum.assessmentState === 'NOT_ASSESSED' ? <CriticalAlert headline={t.NOT_ASSESSED} /> : <AppText weight="semibold">{(t as Record<string, unknown>)[sum.assessmentState] as string ?? sum.assessmentState}</AppText>}
           {sum.entries.length === 0 ? <AppText>{t.none}</AppText> : sum.entries.map((e) => (
             <ListRow key={e.allergyId} title={allergyName(e)}
-              subtitle={[t.v[e.type] ?? e.type, e.category ? t.v[e.category] : null, e.criticality ? `${t.criticality}: ${t.v[e.criticality]}` : null].filter(Boolean).join(' · ')}
+              subtitle={[t.v[e.type] ?? e.type, e.category ? t.v[e.category] : null, e.criticality ? `${t.criticality}: ${t.v[e.criticality] ?? e.criticality}` : null, e.clinicalStatus && e.clinicalStatus !== 'active' ? t.v[e.clinicalStatus] ?? e.clinicalStatus : null].filter(Boolean).join(' · ')}
               values={[{ label: t.verification, value: t.v[e.verificationStatus] ?? e.verificationStatus, tone: e.criticality === 'high' ? 'danger' : 'normal' }]}
               actions={canCorrect ? <RowAction label={t.correct} icon="edit" onPress={() => setMode({ kind: 'correct', entry: e })} accessibilityLabel={`${t.correct}, ${allergyName(e)}`} /> : null} />
           ))}
@@ -80,9 +84,10 @@ export function AllergyPanel({ patientId }: { patientId: string }) {
             {canRecord ? <RowAction label={t.record} icon="plus" tone="primary" onPress={() => setMode({ kind: 'record' })} /> : null}
             {canAssess && sum.entries.length === 0 ? <RowAction label={t.noKnown} icon="tick" onPress={() => setMode({ kind: 'assess', what: 'NO_KNOWN_ALLERGIES' })} /> : null}
             {canAssess && sum.entries.length === 0 ? <RowAction label={t.unknown} icon="alert" onPress={() => setMode({ kind: 'assess', what: 'UNKNOWN' })} /> : null}
-            {canReconcile && !open ? <RowAction label={t.reconcile} icon="list" onPress={() => setMode({ kind: 'reconcile' })} /> : null}
+            {canReconcile && !open && !reconErr ? <RowAction label={t.reconcile} icon="list" onPress={() => setMode({ kind: 'reconcile' })} /> : null}
           </View>
-          {open ? <OpenRecon r={open} canCheck={canCheck} canCancel={canReconcile} busy={busy} onDecide={(d, reason) => run(() => decideReconciliation(open.reconciliationId, d, reason))} /> : null}
+          {reconErr ? <AppText accessibilityRole="alert" color={palette.danger}>{t.reconFail} {reconErr}</AppText> : null}
+          {open ? <OpenRecon key={open.reconciliationId} r={open} canCheck={canCheck} canCancel={canReconcile} busy={busy} onDecide={(d, reason, key) => run(() => decideReconciliation(open.reconciliationId, d, reason, key))} /> : null}
           {mode.kind === 'record' || mode.kind === 'correct' ? <EntryForm key={mode.kind === 'correct' ? mode.entry.allergyId : 'new'} entry={mode.kind === 'correct' ? mode.entry : undefined} busy={busy}
             onCancel={() => setMode({ kind: 'none' })}
             onSave={(input, key) => run(() => mode.kind === 'correct' ? correctAllergy(mode.entry, input, key) : recordAllergy(patientId, input, key))} /> : null}
@@ -201,17 +206,25 @@ function ReconForm({ entries, busy, onCancel, onSave }: {
   );
 }
 
-function OpenRecon({ r, canCheck, canCancel, busy, onDecide }: { r: Reconciliation; canCheck: boolean; canCancel: boolean; busy: boolean; onDecide: (d: 'CONFIRM' | 'REJECT' | 'CANCEL', reason?: string) => void }) {
+function OpenRecon({ r, canCheck, canCancel, busy, onDecide }: { r: Reconciliation; canCheck: boolean; canCancel: boolean; busy: boolean; onDecide: (d: 'CONFIRM' | 'REJECT' | 'CANCEL', reason: string | undefined, key: string) => void }) {
   const t = useAllergyText();
+  const { language } = useA11y();
   const [reason, setReason] = useState('');
+  // One command id per decision and reason: pressing again after a lost answer repeats it, another choice is another command.
+  const keys = useRef(new Map<string, string>());
+  const decide = (d: 'CONFIRM' | 'REJECT' | 'CANCEL', why?: string) => {
+    const what = `${d}|${why ?? ''}`;
+    if (!keys.current.has(what)) keys.current.set(what, idempotencyKey());
+    onDecide(d, why, keys.current.get(what)!);
+  };
   return (
     <View style={{ gap: space(2) }}>
       <ListRow title={t.openRecon} subtitle={`${t.v[r.contextType] ?? r.contextType} · ${t.v[r.declaredState] ?? r.declaredState}`}
-        values={[{ label: t.preparedAt, value: new Date(r.preparedAt).toLocaleString() }, { label: t.status, value: t.v[r.status] ?? r.status, tone: 'warning' }]}
+        values={[{ label: t.preparedAt, value: showDateTime(r.preparedAt, language) }, { label: t.status, value: t.v[r.status] ?? r.status, tone: 'warning' }]}
         actions={<>
-          {canCheck ? <RowAction label={t.confirm} icon="tick" tone="primary" disabled={busy} onPress={() => onDecide('CONFIRM')} /> : null}
-          {canCheck ? <RowAction label={t.reject} icon="close" tone="danger" disabled={busy || !reason} onPress={() => onDecide('REJECT', reason)} /> : null}
-          {canCancel ? <RowAction label={t.withdraw} icon="back" disabled={busy} onPress={() => onDecide('CANCEL', reason || undefined)} /> : null}
+          {canCheck ? <RowAction label={t.confirm} icon="tick" tone="primary" disabled={busy} onPress={() => decide('CONFIRM')} /> : null}
+          {canCheck ? <RowAction label={t.reject} icon="close" tone="danger" disabled={busy || !reason} onPress={() => decide('REJECT', reason)} /> : null}
+          {canCancel ? <RowAction label={t.withdraw} icon="back" disabled={busy} onPress={() => decide('CANCEL', reason || undefined)} /> : null}
         </>} />
       {canCheck ? <Pick label={t.reason} options={REASONS} value={reason} onChange={setReason} names={t.v} /> : null}
     </View>

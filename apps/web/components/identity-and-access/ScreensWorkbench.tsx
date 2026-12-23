@@ -1,4 +1,5 @@
 "use client";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {Ban,Check,KeyRound,Send,ShieldAlert,X,type LucideIcon} from "lucide-react";
 import {DrawnList,RowButton} from "./Drawn15";
@@ -25,7 +26,7 @@ const T={
    "M33-S02":"Open an account for a member of staff. A second person verifies it before it becomes active.",
    "M33-S04":"Ask for a clinical privilege for a member of staff and decide the requests that wait for review.",
    "M33-S06":"Sign-in sessions of staff. Withdraw a session at once when a device is lost or a person has left.",
-   "M33-S07":"Emergency access for 30 minutes on a named account. Every use is recorded and reviewed by the next staffed shift."},
+   "M33-S07":"Emergency access for a limited time on a named account. Every use is recorded and reviewed by the next staffed shift."},
   ok:"Done.",invalid:"Complete the required fields and check that the dates are in order.",
   cancel:"Cancel",status:"Status",expires:"Expires",actions:"Actions",
   open:"Open workforce account",subject:"Staff member",org:"Organisation",evidence:"Identity evidence reference",
@@ -45,7 +46,7 @@ const T={
   bgPerms:"Permissions",bgReason:"Reason (at least 10 characters)",bgResource:"Patient *",
   bgAck:"I acknowledge this access is limited in time, recorded, and will be reviewed by the next staffed shift.",
   bgNoEligible:"No permission has been set up for emergency access; it cannot be activated.",
-  bgActivate:"Activate emergency access",bgConfirm:"Activate emergency access for 30 minutes on your own account? It is recorded and reviewed.",
+  bgActivate:"Activate emergency access",bgConfirm:"Activate emergency access on your own account? It ends by itself. It is recorded and reviewed.",
   accept:"Record review: accepted",escalate:"Record review: escalate",
   reviewNote:"Review note",reviewNoteRequired:"Give a note to escalate.",overdue:"Review overdue",noShift:"No review shift set up",deadline:"Review deadline",
   activeNow:"Active now",revokeBg:"End access now",confirmBgRevoke:"End this emergency access immediately?",reviewStatus:"Review",
@@ -63,7 +64,7 @@ const T={
    "M33-S02":"Ouvrez un compte pour un membre du personnel. Une seconde personne le vérifie avant son activation.",
    "M33-S04":"Demandez un privilège clinique pour un membre du personnel et décidez les demandes en attente de revue.",
    "M33-S06":"Sessions de connexion du personnel. Retirez une session immédiatement en cas de perte d'appareil ou de départ.",
-   "M33-S07":"Accès d'urgence de 30 minutes sur un compte nominatif. Chaque usage est enregistré et revu par le prochain quart pourvu."},
+   "M33-S07":"Accès d'urgence de durée limitée sur un compte nominatif. Chaque usage est enregistré et revu par le prochain quart pourvu."},
   ok:"Terminé.",invalid:"Renseignez les champs obligatoires et vérifiez l'ordre des dates.",
   cancel:"Annuler",status:"Statut",expires:"Expire",actions:"Actions",
   open:"Ouvrir un compte du personnel",subject:"Membre du personnel",org:"Organisation",evidence:"Référence de preuve d'identité",
@@ -83,7 +84,7 @@ const T={
   bgPerms:"Permissions",bgReason:"Motif (10 caractères minimum)",bgResource:"Patient *",
   bgAck:"Je reconnais que cet accès est limité dans le temps, enregistré et sera revu par le prochain quart de travail pourvu.",
   bgNoEligible:"Aucune permission n'est définie pour l'accès d'urgence ; il ne peut pas être activé.",
-  bgActivate:"Activer l'accès d'urgence",bgConfirm:"Activer un accès d'urgence de 30 minutes sur votre propre compte ? Il est enregistré et revu.",
+  bgActivate:"Activer l'accès d'urgence",bgConfirm:"Activer un accès d'urgence sur votre propre compte ? Il se termine de lui-même. Il est enregistré et revu.",
   accept:"Enregistrer la revue : acceptée",escalate:"Enregistrer la revue : escalade",
   reviewNote:"Note de revue",reviewNoteRequired:"Indiquez une note pour escalader.",overdue:"Revue en retard",noShift:"Aucun quart de revue défini",deadline:"Échéance de revue",
   activeNow:"Actif",revokeBg:"Terminer l'accès maintenant",confirmBgRevoke:"Terminer immédiatement cet accès d'urgence ?",reviewStatus:"Revue",
@@ -141,8 +142,12 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   if(withAudit)reqs.push(call<{items:Row[]}>("GET","audit",{base:SCREENS}));
   if(screen==="M33-S02")reqs.push(call<{items:string[]}>("GET","roles",{base:SCREENS}) as never);
   if(screen==="M33-S04")reqs.push(call<{items:string[]}>("GET","procedures",{base:SCREENS}) as never);
-  if(screen==="M33-S07")reqs.push(call<{items:string[]}>("GET","break-glass-eligible",{base:SCREENS}) as never);
-  if(screen==="M33-S07"){
+  // The administrator may see the emergency accesses without asking for one or reviewing it (VIEW). For them the list still opens; the
+  // review log, which needs more than that, is then not asked for.
+  const eligible=screen==="M33-S07"?await call<{items:string[]}>("GET","break-glass-eligible",{base:SCREENS}):null;
+  if(eligible)reqs.push(Promise.resolve(!eligible.ok&&eligible.status===403?{ok:true,status:200,data:{items:[]}}:eligible) as never);
+  if(eligible&&!eligible.ok&&eligible.status===403)setBga({state:"forbidden",chainOk:false,firstBad:"",len:"0",entries:[]});
+  else if(screen==="M33-S07"){
    if(!quiet)setBga(b=>({...b,state:"loading"}));
    void call<{chainOk:boolean;firstBadSeq:string|null;chainLength:string;entries:Row[]}>("GET","break-glass-audit",{base:SCREENS}).then(r=>{
     if(r.ok)setBga({state:"ready",chainOk:r.data.chainOk,firstBad:s(r.data.firstBadSeq),len:s(r.data.chainLength),entries:r.data.entries});
@@ -151,7 +156,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   }
   const res=await Promise.all(reqs);
   const bad=res.find(r=>!r.ok);
-  if(bad&&!bad.ok){setState(bad.status===401?"signin":bad.status===403?"forbidden":"error");setCode(bad.code);return;}
+  if(bad&&!bad.ok){setState(bad.status===401?stayOpen("ready","signin"):bad.status===403?"forbidden":"error");setCode(bad.code);return;}
   const ok=(i:number)=>{const r=res[i];return r&&r.ok?(r.data as {items:never[]}).items:[];};
   const extra=withAudit?2:1;
   setRows(ok(0) as Row[]);setAudit(withAudit?ok(1) as Row[]:[]);

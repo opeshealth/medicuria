@@ -69,6 +69,24 @@ public class PaymentClearance {
    obligation,confirmed,unverified,insured,m.get("currency").toString(),(UUID)m.get("coverage_id"));
  }
 
+ /**
+  * Whether an issued bill leaves nothing for the patient: the insurer's share (counted as in {@link #derive}) and the money received cover it. Money not yet
+  * checked, a refund already promised or an open dispute: no. Call inside the scoped transaction.
+  */
+ boolean patientOwesNothing(OperationWorkflow.Actor a,UUID invoice){
+  if(!policy(a).insurance())return false;
+  return Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT NOT i.dispute_open AND s.insured>0 AND i.total_minor-i.credited_minor-i.paid_minor-s.insured"+
+   "+COALESCE((SELECT sum(r.amount_minor) FROM "+T+"m19_refunds r JOIN "+T+"m19_payments p ON p.cell_id=r.cell_id AND p.facility_id=r.facility_id AND p.payment_id=r.payment_id "+
+   "WHERE p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.invoice_id=i.invoice_id AND r.status='APPROVED' AND NOT r.with_credit_note),0)<=0 "+
+   "AND NOT EXISTS(SELECT 1 FROM "+T+"m19_payments p JOIN "+T+"m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code "+
+   "WHERE p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.invoice_id=i.invoice_id AND p.status='CONFIRMED' AND NOT "+VERIFIED+") "+
+   "AND NOT EXISTS(SELECT 1 FROM "+T+"m19_deposit_applications x JOIN "+T+"m19_folio_deposits d ON d.cell_id=x.cell_id AND d.facility_id=x.facility_id AND d.deposit_id=x.deposit_id "+
+   "WHERE x.cell_id=i.cell_id AND x.facility_id=i.facility_id AND x.invoice_id=i.invoice_id AND NOT "+DepositService.VERIFIED+") "+
+   "FROM "+T+"m19_invoices i CROSS JOIN LATERAL (SELECT COALESCE(sum(q.amt),0) AS insured FROM (SELECT max(l.amount_minor) AS amt FROM "+T+"m19_payer_allocations l "+
+   "WHERE l.cell_id=i.cell_id AND l.facility_id=i.facility_id AND l.invoice_id=i.invoice_id AND (l.status='SETTLED' OR (l.status='ALLOCATED' AND l.claim_ref IS NOT NULL)) "+
+   "GROUP BY COALESCE(l.claim_ref,l.allocation_id::text)) q) s WHERE i.cell_id=? AND i.facility_id=? AND i.invoice_id=?",Boolean.class,a.cell(),a.facility(),invoice));
+ }
+
  /** The facility's approved policy (M19 settings). It is read on every answer, so a change applies at once; without one the documented defaults apply. */
  record Policy(UUID id,boolean routineCheck,boolean insurance,boolean credit,boolean exemption,int maxDays,String currency,Long maxCredit){}
  private Policy policy(OperationWorkflow.Actor a){

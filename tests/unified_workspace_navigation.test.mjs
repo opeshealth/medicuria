@@ -31,10 +31,11 @@ function render({route="/workforce",language="en",statuses={},shell="workforce",
  assert.deepEqual((compiled.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error),[]);
  const Link=React.forwardRef(function Link({href,children,...props},ref){observed?.links.push({href,onClick:props.onClick});return React.createElement("a",{...props,href,ref},children);});
  new Function("require","module","exports",compiled.outputText)(name=>{
+  if(name.endsWith("forget-on-new-person"))return {newPerson(){},samePersonReset(){return false;},useForgetOnNewPerson(){}};
   if(name==="react")return {...React,useState:initial=>{const [value,set]=React.useState(initial==="en"?language:initial);return [value,next=>{observed?.state.push(next);set(next);}];}};
   if(name.startsWith("react/"))return appRequire(name);
   if(name==="next/link")return {__esModule:true,default:Link};
-  if(name==="next/navigation")return {usePathname:()=>route,useRouter:()=>({refresh(){}})};
+  if(name==="next/navigation")return {usePathname:()=>route.split(/[?#]/)[0],useSearchParams:()=>new URLSearchParams(route.split("#")[0].split("?")[1]??""),useRouter:()=>({refresh(){}})};
   if(name.includes("facility-profile"))return {useFacilityProfile:()=>({values:{hospitalName:"Synthetic facility"}})};
   if(name.includes("lang-sync"))return {useShellLanguage:()=>[language,next=>observed?.state.push(next)],useShellLangSync(){},setShellLang(){}};
   if(name.includes("clinical-bff"))return {csrfHeader(){return {};}};
@@ -189,7 +190,7 @@ test("main workarea and contextual navigation remain readable and responsive wit
 });
 
 test("modified or already prevented link clicks never mutate the current workspace or emit task intent",()=>{
- const prior=globalThis.window;const eventWindow=new EventTarget();globalThis.window=eventWindow;
+ const prior=globalThis.window;const eventWindow=Object.assign(new EventTarget(),{location:new URL("https://hospital.test/workforce/clinical-notes/clinical-workspace")});globalThis.window=eventWindow;
  const intents=[];eventWindow.addEventListener("medicuria:navigation-intent",event=>intents.push(event.detail));
  try{
   const observed={links:[],state:[]};render({route:"/workforce/clinical-notes/clinical-workspace",statuses:{M05:"available"},observed});
@@ -606,4 +607,23 @@ test("every drawn home without a visible title has one h1, in English and in Fre
   assert.equal([...text.matchAll(/<h1 id="my-work" className="visually-hidden">\{[^}]*"My work"[^}]*\}<\/h1>|<h1 id="my-work" className="visually-hidden">\{lang==="fr"\?"Mon travail":"My work"\}<\/h1>/g)].length,times,file);
   assert.match(text,/Mon travail/);
  }
+});
+// Added 2026-12-23: the server marked "My work" on a page with a query (/workforce?desk=documents) until the scripts ran.
+test("every drawn menu marks the opened page in the very first render, in English and French",()=>{
+ const wrong=[];let seen=0;
+ for(const [role,menu] of Object.entries(nav.drawn)){
+  if(typeof menu==="string")continue;
+  for(const item of [...menu.sections.flatMap(s=>s.items),...(menu.after??[])]){
+   if(!item.href?.includes("?"))continue;
+   for(const lang of ["en","fr"]){
+    const side=sidebar(render({route:item.href,language:lang,statuses:allAvailable(),extra:{roleProfile:role}}));
+    const links=[...side.matchAll(/<a([^>]*)>([\s\S]*?)<\/a>/g)].map(m=>({on:m[1].includes('aria-current="page"'),href:/href="([^"]*)"/.exec(m[1])?.[1].replaceAll("&amp;","&")}));
+    if(!links.some(l=>l.href===item.href))continue;
+    seen++;const on=links.filter(l=>l.on).map(l=>l.href);
+    if(on.length!==1||on[0]!==item.href)wrong.push(role+" "+lang+" "+item.en+": "+on.join());
+   }
+  }
+ }
+ assert.ok(seen>100,"menus rendered: "+seen);
+ assert.deepEqual(wrong,[]);
 });

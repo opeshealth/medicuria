@@ -50,7 +50,7 @@ export function labelFields(d:Row,lang:Lang,names:{patient:string;medicine:strin
   [t.quantity,s(d.quantity)?qty(s(d.quantity))+(s(d.unit)?" "+s(d.unit):""):""],
   [t.batch,s(d.batchNo)],
   [t.expiry,s(d.expiryDate)],
-  [t.dispensed,at?showTime(at):""],
+  [t.dispensed,at?showTime(at,{zone:true}):""],
   [t.dispenser,by?names.who(by):""],
   [t.ref,s(d.dispenseId).slice(0,8)],
  ];
@@ -86,7 +86,7 @@ export function LabelSheet({d,lang,patient,medicine,onClose}:{d:Row;lang:Lang;pa
  const fields=labelFields(d,lang,{patient,medicine,who:id=>staffName(staff,id,lang)});
  return <Sheet kind="label" lang={lang} title={t.labelTitle} onClose={onClose}>{cls=><article className={cls}>
   <Head h={h} title={t.labelTitle}/>
-  <dl className="pharmacy-sheet-fields">{fields.map(([k,v])=><div key={k} style={{display:"contents"}}><dt>{k}</dt><dd className={k===t.medicine?"pharmacy-sheet-main":undefined}>{v}</dd></div>)}<div style={{display:"contents"}}><dt>{t.printed}</dt><dd>{showTime(new Date())}</dd></div></dl>
+  <dl className="pharmacy-sheet-fields">{fields.map(([k,v])=><div key={k} style={{display:"contents"}}><dt>{k}</dt><dd className={k===t.medicine?"pharmacy-sheet-main":undefined}>{v}</dd></div>)}<div style={{display:"contents"}}><dt>{t.printed}</dt><dd>{showTime(new Date(),{zone:true})}</dd></div></dl>
   <p className="pharmacy-sheet-note">{t.labelNote}</p>
  </article>}</Sheet>;
 }
@@ -97,7 +97,7 @@ export function ManifestSheet({all,view,lang,filterText,med,expiryNote,statusTex
  return <Sheet kind="manifest" lang={lang} title={t.listTitle} onClose={onClose}>{cls=><article className={cls+" mc-lh-paper"}>
   {/* Universal letterhead (owner's drawing) on the A4 restock list; the list itself is unchanged. */}
   <PrintWatermark model={h}/><PrintLetterhead model={h} lang={lang}/><PrintTitle title={t.listTitle} lang={lang}/>
-  <p className="pharmacy-sheet-note">{t.printed}: {showTime(new Date())} · {t.shown}: {rows.length} {t.items}{mode==="view"&&filterText?" · "+t.selection+": "+filterText:""}</p>
+  <p className="pharmacy-sheet-note">{t.printed}: {showTime(new Date(),{zone:true})} · {t.shown}: {rows.length} {t.items}{mode==="view"&&filterText?" · "+t.selection+": "+filterText:""}</p>
   <p className="pharmacy-sheet-note">{mode==="level"?t.atLevel:t.noLevel}</p>
   {rows.length===0?<p>{mode==="level"?t.noneAtLevel:t.empty}</p>
    :<div className="pharmacy-sheet-scroll"><table><thead><tr>{head.map(c=><th scope="col" key={c}>{c}</th>)}</tr></thead>

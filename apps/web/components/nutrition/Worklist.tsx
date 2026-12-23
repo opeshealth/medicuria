@@ -1,14 +1,15 @@
 "use client";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {BedMark} from "../ui/BedMark";
 import Link from "next/link";
 import {useState} from "react";
-import {call} from "../../lib/nutrition/client";
+import {call,wardDietRequest} from "../../lib/nutrition/client";
 import type {Page,WorklistRow} from "../../lib/nutrition/client";
 import {enumLabel,safetyLabel} from "../../lib/nutrition/i18n";
 import type {Key} from "../../lib/nutrition/i18n";
 import {ArrowRight,Eye,FilterX} from "lucide-react";
 import {InFrontDialog} from "../dashboards/kit";
-import {Badge,Empty,FailureView,Field,fmtTime,Loading,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,carryPatient} from "./ui";
+import {Badge,Empty,FailureView,Field,fmtTime,Loading,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,patientLink} from "./ui";
 
 type Filters={q:string;ward:string;mealStatus:string;orderStatus:string;allergy:boolean;fasting:boolean;exception:boolean;
  sort:string;dir:string;size:number};
@@ -27,10 +28,11 @@ function Inner(){
   [f,page]);
 
  function dietCell(r:WorklistRow){
-  if(!r.orderId)return <Badge tone="danger">{t("enum.order.NONE")}</Badge>;
+  const ward=wardDietRequest(r),asked=ward&&<div className={styles.hint} data-ward-diet="">{t(ward.ordered?"wl.wardChange":"wl.wardRequest",{diet:ward.text})}</div>;
+  if(!r.orderId)return <><Badge tone="danger">{t("enum.order.NONE")}</Badge>{asked}</>;
   return <>
    <strong>{enumLabel(lang,"diet",r.dietCategory)}</strong><br/>{enumLabel(lang,"texture",r.texture)}<br/>
-   <Badge tone={toneFor(r.orderStatus)}>{enumLabel(lang,"order",r.orderStatus)}</Badge>
+   <Badge tone={toneFor(r.orderStatus)}>{enumLabel(lang,"order",r.orderStatus)}</Badge>{asked}
   </>;
  }
  function allergyCell(r:WorklistRow){
@@ -58,7 +60,7 @@ function Inner(){
   return <span className={styles.badges}>{r.exceptions.map(c=><Badge key={c} tone="danger">{safetyLabel(lang,c)}</Badge>)}</span>;
  }
  function openOrder(r:WorklistRow){
-  return <Link className={styles.link} href={screenPath("M26-S02")} onClick={()=>carryPatient(r.patientRef)}>{t("wl.openOrder")}<ArrowRight className="icon-md" aria-hidden="true"/></Link>;
+  return <Link className={styles.link} href={patientLink(screenPath("M26-S02"),r.patientRef)}>{t("wl.openOrder")}<ArrowRight className="icon-md" aria-hidden="true"/></Link>;
  }
 
  return <>
@@ -120,7 +122,7 @@ function Inner(){
     </div>
     <ul className={styles.cards}>
      {res.data.items.map(r=><li key={r.patientRef} className={styles.card}>
-      <strong>{r.patientLabel}</strong> <span className={styles.hint}>{r.wardCode} · {r.bedCode}</span>
+      <strong>{r.patientLabel}</strong> <span className={styles.hint}><BedMark/>{r.wardCode} · {r.bedCode}</span>
       <dl><dt>{t("wl.col.diet")}</dt><dd>{dietCell(r)}</dd><dt>{t("wl.col.allergies")}</dt><dd>{allergyCell(r)}</dd>
        <dt>{t("wl.col.fasting")}</dt><dd>{fastingCell(r)}</dd><dt>{t("wl.col.meal")}</dt><dd>{mealCell(r)}</dd>
        <dt>{t("wl.col.exceptions")}</dt><dd>{exceptionCell(r)}</dd></dl>
@@ -146,7 +148,7 @@ function WorklistTableRow({r,open,toggle,cells}:{r:WorklistRow;open:boolean;togg
  const {t}=useNutrition();
  return <>
   <tr className={open?styles.sel:undefined}>
-   <th scope="row"><strong>{r.patientLabel}</strong><div className={styles.hint}>{r.wardCode} · {r.bedCode}</div></th>
+   <th scope="row"><strong>{r.patientLabel}</strong><div className={styles.hint}><BedMark/>{r.wardCode} · {r.bedCode}</div></th>
    <td>{cells.dietCell(r)}</td><td>{cells.allergyCell(r)}</td><td>{cells.fastingCell(r)}</td><td>{cells.mealCell(r)}</td>
    <td>{cells.exceptionCell(r)}</td>
    <td>{cells.openOrder(r)}<br/><button type="button" className={`${styles.btn} ${styles.btnSecondary} ${styles.gapTop}`} aria-haspopup="dialog" aria-expanded={open} onClick={toggle}>
@@ -162,7 +164,7 @@ function PatientDetail({patientRef}:{patientRef:string}){
  if(res.phase==="failed"&&res.failure)return <FailureView failure={res.failure} onRetry={res.reload}/>;
  const d=res.data;
  return <div className={styles.panel} role="region" aria-label={t("common.details")}>
-  <h3>{d.patientLabel} · {d.wardCode} {d.bedCode}</h3>
+  <h3>{d.patientLabel} · <BedMark/>{d.wardCode} {d.bedCode}</h3>
   <h3>{t("nav.orders")}</h3>
   <ul className={styles.list}>{(d.orders as any[]).slice(0,5).map(o=><li key={o.id} className={styles.card}>
    <Badge tone={toneFor(o.status)}>{enumLabel(lang,"order",o.status)}</Badge> {enumLabel(lang,"diet",o.dietCategory)} · {enumLabel(lang,"texture",o.texture)}

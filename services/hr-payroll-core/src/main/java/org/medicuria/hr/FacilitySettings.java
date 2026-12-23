@@ -6,6 +6,7 @@ import java.util.*;
 import org.springframework.stereotype.Service;
 import org.medicuria.hr.Db.Reply;
 import org.medicuria.hr.domain.Domain.*;
+import org.medicuria.hr.domain.StaffIds;
 
 /**
  * Per-facility settings. No row means the shipped default, which is the value that was fixed in code before. Audited with the previous value and reason.
@@ -18,7 +19,10 @@ public class FacilitySettings {
  static final List<SettingSpec> SPECS=java.util.stream.Stream.concat(List.of(
   SettingSpec.number("shift_template_minutes","Length suggested for a new shift template, in minutes","Durée proposée pour un nouveau modèle de poste, en minutes",480,30,960),
   SettingSpec.governed("min_rest_hours","Minimum rest between two shifts of one person, in hours","Repos minimal entre deux postes d’une même personne, en heures",0,24),
-  SettingSpec.text("staff_id_prefix","Letters at the start of every new staff ID (2 to 6 capital letters)","Lettres au début de chaque nouvel identifiant d’agent (2 à 6 majuscules)","STF",2,6,"[A-Z]{2,6}"),
+  // Owner decision, 22 and 23 December 2026: a staff ID starts with the letters of the person's department (NUR-000127-5).
+  SettingSpec.text("staff_id_department_letters","Letters of each department at the start of a new staff ID: department code=letters, separated by commas; a department not listed uses the first three letters of its code. HOSPITAL gives everybody the hospital's letters","Lettres de chaque service au début d’un nouvel identifiant : code du service=lettres, séparés par des virgules ; un service absent de la liste prend les trois premières lettres de son code. HOSPITAL donne à tous les lettres de l’hôpital",
+   StaffIds.DEPARTMENT_LETTERS,4,4000,StaffIds.DEPARTMENT_LETTERS_PATTERN),
+  SettingSpec.text("staff_id_prefix","Hospital letters at the start of a new staff ID when the department has none (2 to 6 capital letters)","Lettres de l’hôpital au début d’un nouvel identifiant quand le service n’en a pas (2 à 6 majuscules)","STF",2,6,"[A-Z]{2,6}"),
   // Pay calendar (drawn payroll settings). Industry defaults for Cameroon: salaries paid at month end (day 28 is safe in every month),
   // changes for the month accepted until the 20th, and no 13th month unless the employer's agreement grants one. Each hospital sets its own.
   SettingSpec.number("pay_day_of_month","Day of the month salaries are paid","Jour du mois où les salaires sont payés",28,1,31),
@@ -77,12 +81,11 @@ public class FacilitySettings {
   // The kinds of file a pay record accepts, one code per kind (PayAttachmentService.KINDS); ANY accepts every kind.
   SettingSpec.text("pay_attachment_kinds","Kinds of file accepted on a pay record: JPEG, PNG, WEBP, HEIC, PDF, XLSX, DOCX, CSV (comma separated), or ANY","Types de fichier acceptés sur un dossier de paie : JPEG, PNG, WEBP, HEIC, PDF, XLSX, DOCX, CSV (séparés par des virgules), ou ANY","JPEG,PNG,WEBP,HEIC,PDF,XLSX,DOCX,CSV",3,60,"ANY|(JPEG|PNG|WEBP|HEIC|PDF|XLSX|DOCX|CSV)(,(JPEG|PNG|WEBP|HEIC|PDF|XLSX|DOCX|CSV)){0,7}"),
   // CNPS rates: Cameroonian law defaults (pension 4.2 % + 4.2 %, family 7 %, work injury 1.75 %), to confirm with the accountant.
-  // CAC: no shipped rate (owner decision 2026-12-19); nothing calculates with it, so an unset value refuses nothing.
+  // CAC is not a setting: payroll takes it, like every tax on salaries, from the pay rules two people approve (rule_sets). A value stored under the former key cac_rate_bp stays in the table and is not read.
   SettingSpec.number("cnps_pension_employee_bp","CNPS pension, employee share, in hundredths of a percent (confirm with your accountant)","Pension CNPS, part salariale, en centièmes de pour cent (à confirmer avec votre comptable)",420,0,10000),
   SettingSpec.number("cnps_pension_employer_bp","CNPS pension, employer share, in hundredths of a percent (confirm with your accountant)","Pension CNPS, part patronale, en centièmes de pour cent (à confirmer avec votre comptable)",420,0,10000),
   SettingSpec.number("cnps_family_employer_bp","CNPS family allowances, employer, in hundredths of a percent (confirm with your accountant)","Prestations familiales CNPS, employeur, en centièmes de pour cent (à confirmer avec votre comptable)",700,0,10000),
   SettingSpec.number("cnps_accident_employer_bp","CNPS work accident risk, employer, in hundredths of a percent (confirm with your accountant)","Risques professionnels CNPS, employeur, en centièmes de pour cent (à confirmer avec votre comptable)",175,0,10000),
-  SettingSpec.governed("cac_rate_bp","CAC (council surcharge on income tax), % of IRPP, in hundredths of a percent (to be set by the hospital)","CAC (centimes additionnels communaux), % de l’IRPP, en centièmes de pour cent (à fixer par l’hôpital)",0,10000),
   SettingSpec.number("cnps_ceiling","Monthly salary ceiling for CNPS pension contributions","Plafond mensuel de salaire pour la pension CNPS",750000,0,100000000),
   SettingSpec.text("pay_currency","Payroll currency (ISO code)","Devise de la paie (code ISO)","XAF",3,3,"[A-Z]{3}"),
   SettingSpec.text("payslip_language","Payslip language: EN, FR or BOTH","Langue du bulletin : EN, FR ou BOTH","BOTH",2,4,"EN|FR|BOTH"),

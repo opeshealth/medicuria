@@ -1,4 +1,5 @@
 "use client";
+import {SIGN_IN_AGAIN,stayOpen} from "../../lib/ui/forget-on-new-person";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {EvidencePanel} from "../evidence/EvidencePanel";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -17,10 +18,11 @@ import {Badge,Button,FacilityDateTimeInput,Field,FormActions,FormError,FormSecti
 import {listEvidence,type EvidenceRow} from "../../lib/evidence/client";
 import {SubjectPicker} from "./SubjectPicker";
 import {BreachRecord} from "./BreachRecord";
+import {RestrictedRecords,restrictedTab} from "../restricted-records/RestrictedRecords";
 import {toCode,usePatientLabel} from "./people";
 
 export type Screen="M32-S01"|"M32-S02"|"M32-S03"|"M32-S04"|"M32-S05";
-type GovView="cases"|"erasure"|"policies"|"holds";
+type GovView="cases"|"erasure"|"policies"|"holds"|"marked";
 const dict={
  en:{
   refresh:"Refresh",newRecord:"New consent directive",from:"Effective from",until:"Expires at",
@@ -107,10 +109,10 @@ const OPEN_STATES=["DRAFT","VERIFIED","PENDING","REVIEW_REQUIRED","OPEN"];
 const when=(v:string|null|undefined)=>v?showTime(v):"—";
 
 export function PrivacyWorkbench({screen}:{screen:Screen}){
- const [expired,setExpired]=useState(false);
+ const [expired,setExpired]=useState(false),opened=useRef(false);
  useFacilityProfile();
  const [lang]=useShellLanguage();
- const expire=useCallback(()=>setExpired(true),[]);
+ const expire=useCallback((ended=true)=>{if(!ended)opened.current=true;else if(opened.current)stayOpen("ready","signin");else setExpired(true);},[]);
  if(expired){
   const t=dict[lang];
   return <section className={styles.page} lang={lang} aria-labelledby="m32-heading" data-module-id="M32" data-screen-id={screen}>
@@ -156,6 +158,7 @@ function PrivacyContent({screen}:{screen:Screen}){
    setRows(result.data);setSelected(previous=>result.data.find(r=>r.id===previous?.id)||null);
    setStatus("ready");
   }else{
+   if(result.status===401&&shown.current){setNotice({kind:"err",text:SIGN_IN_AGAIN[lang==="fr"?"fr":"en"]});return;}
    shown.current=false;
    setRows([]);setSelected(null);
    setStatus(result.status===401?"signin":result.status===403?"forbidden":"error");
@@ -187,7 +190,7 @@ function PrivacyContent({screen}:{screen:Screen}){
    const result=await call<{id:string;status:string;version:number}>("POST",route,{body});
    if(!result.ok){
     if(result.status===403)await refresh();
-    setError(failureText(lang,result.code));return;
+    setError(result.status===401?SIGN_IN_AGAIN[lang==="fr"?"fr":"en"]:failureText(lang,result.code));return;
    }
    await refresh();
    if(route==="directives"||route==="disclosures"||route==="cases"){setForm(blank);setTried(false);}
@@ -213,6 +216,7 @@ function PrivacyContent({screen}:{screen:Screen}){
   if(!selected){setError(t.noSelection);return;}
   setDecisionTried(true);
   if(action==="verify"&&!uuidValid(form.evidenceId)){setError(t.invalid);return;}
+  const limits=action==="close"&&approve&&(selected.category==="RESTRICTION"||selected.category==="OBJECTION");
   const needsReason=action==="close"||(action==="review"&&!approve);
   if(needsReason&&!wordsOk(form.reason)){setError(t.invalid);return;}
   const body=action==="verify"
@@ -223,7 +227,7 @@ function PrivacyContent({screen}:{screen:Screen}){
   const patientName=name(selected.subject_ref);
   const confirmed=action==="verify"||await ask(
    action==="revoke"?{title:gov[lang].revokeTitle,patientName,message:gov[lang].revokeConfirm,confirmLabel:t.revoke,tone:"danger"}
-   :action==="close"?{title:gov[lang].closeCaseTitle,patientName,message:gov[lang].closeCaseConfirm,confirmLabel:t.closed,tone:"danger"}
+   :action==="close"?{title:gov[lang].closeCaseTitle,patientName,message:limits?gov[lang].limitConfirm:gov[lang].closeCaseConfirm,confirmLabel:approve?t.closed:gov[lang].refuseCase,tone:"danger"}
    :action==="activate"?{title:t.activate,patientName,message:conflicting?t.conflicts:t.activateConfirm,confirmLabel:t.activate,tone:"primary"}
    :approve?{title:t.approveTitle,patientName,message:t.noClinical,confirmLabel:t.review,tone:"primary"}
    :{title:t.denyTitle,patientName,message:t.reasonName+": "+form.reason.trim()+".",confirmLabel:t.deny,tone:"danger"});
@@ -300,11 +304,12 @@ function PrivacyContent({screen}:{screen:Screen}){
   </div>
   <p className={styles.note} role="note">{t.warning}</p>
   {screen==="M32-S05"&&<TabList idPrefix="gov" label={gov[lang].tabsLabel} active={view} onChange={setView}
-   tabs={[{key:"cases",label:gov[lang].tabCases},{key:"erasure",label:gov[lang].tabErasure},{key:"policies",label:gov[lang].tabPolicies},{key:"holds",label:gov[lang].tabHolds}]}/>}
+   tabs={[{key:"cases",label:gov[lang].tabCases},{key:"erasure",label:gov[lang].tabErasure},{key:"policies",label:gov[lang].tabPolicies},{key:"holds",label:gov[lang].tabHolds},{key:"marked",label:restrictedTab(lang)}]}/>}
   {govern&&<TabPanel idPrefix="gov" tabKey={view} active>
    {view==="erasure"&&<ErasureRequests lang={lang}/>}
    {view==="policies"&&<RetentionPolicies lang={lang}/>}
    {view==="holds"&&<LegalHolds lang={lang}/>}
+   {view==="marked"&&<RestrictedRecords lang={lang}/>}
   </TabPanel>}
   {!govern&&<>
    {status==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
@@ -391,7 +396,8 @@ function PrivacyContent({screen}:{screen:Screen}){
    {status==="ready"&&screen==="M32-S05"&&selected?.status==="OPEN"&&<Panel title={t.decide}>
     <div className="form-stack">
      {reasonInput}
-     <div className={styles.actions}><Button icon={FolderCheck} disabled={busy} onClick={()=>void stateAction("close",true)}>{t.closed}</Button></div>
+     <div className={styles.actions}><Button icon={FolderCheck} disabled={busy} onClick={()=>void stateAction("close",true)}>{t.closed}</Button>
+      {selected.category!=="INCIDENT"&&<Button icon={X} disabled={busy} onClick={()=>void stateAction("close",false)}>{gov[lang].refuseCase}</Button>}</div>
     </div>
    </Panel>}
    {status==="ready"&&screen==="M32-S05"&&<Panel title={t.open}>

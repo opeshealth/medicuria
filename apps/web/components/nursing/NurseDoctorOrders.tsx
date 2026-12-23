@@ -16,11 +16,13 @@
  */
 // The drawing's own sheet first, so this page's overrides come after it.
 import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
+import {BedMark} from "../ui/BedMark";
 import "../drawn/Dw3";
 import {DOCTOR_REPORT_TEXT,tellTheDoctor} from "./nurse-doctor-report";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {ArrowLeft,Bed,Check,CircleHelp,ClipboardList,MousePointerClick,NotebookText,Pill,Send,X} from "lucide-react";
+import {WordIcon} from "../ui/WordIcon";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {serverMessage} from "../../lib/clinical/server-message";
@@ -202,7 +204,7 @@ export function NurseDoctorOrders(){
    {staff.phase==="failed"?<p className={c.alert} role="alert">{t.staffFailed}</p>:null}
    {tasks.failed?<p className={c.alert} role="alert">{t.tasksFailed} <button type="button" className="button-secondary" onClick={()=>setTick(n=>n+1)}>{t.retry}</button></p>:null}
    {meds.failed?<p className={c.quiet} role="status">{t.medsFailed}</p>:null}
-   {chip==="repeats"?<div data-nurse-orders-repeats="">{wardUnread?<p className={c.alert} role="alert">{t.wardUnread}</p>:null}{wardOrders.length?<table className={listClass}><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.order}</th><th scope="col">{t.due}</th><th scope="col">{t.action}</th></tr></thead><tbody>{wardOrders.map((o,i)=><tr key={i}><td data-label={t.patient}><b className={s.n}>{pname(o.patientId)}</b><small className={s.small}>{t.bed} {o.bed}</small></td><td data-label={t.order}>{o.reason??(WARD_ROUND_TEXT[L] as Record<string,string>)["check_"+o.kind]??o.kind}</td><td data-label={t.due}>{o.dueAt?showTime(o.dueAt):"—"}</td><td data-label={t.action}><PatientTaskLink screen="M04-S08" patient={o.patientId} encounter={o.encounterId} className={"button-primary "+s.btn}><Check aria-hidden="true"/>{t.recordRound}</PatientTaskLink></td></tr>)}</tbody></table>:<p className={s.g} role="status">{t.wardNone}</p>}<span className={c.sr}>{t.repeatsNot}</span></div>
+   {chip==="repeats"?<div data-nurse-orders-repeats="">{wardUnread?<p className={c.alert} role="alert">{t.wardUnread}</p>:null}{wardOrders.length?<table className={listClass}><thead><tr><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={t.order}/>{t.order}</th><th scope="col"><WordIcon words={t.due}/>{t.due}</th><th scope="col"><WordIcon words={t.action}/>{t.action}</th></tr></thead><tbody>{wardOrders.map((o,i)=><tr key={i}><td data-label={t.patient}><b className={s.n}>{pname(o.patientId)}</b><small className={s.small}><BedMark/>{t.bed} {o.bed}</small></td><td data-label={t.order}>{o.reason??(WARD_ROUND_TEXT[L] as Record<string,string>)["check_"+o.kind]??o.kind}</td><td data-label={t.due}>{o.dueAt?showTime(o.dueAt):"—"}</td><td data-label={t.action}><PatientTaskLink screen="M04-S08" patient={o.patientId} encounter={o.encounterId} className={"button-primary "+s.btn}><Check aria-hidden="true"/>{t.recordRound}</PatientTaskLink></td></tr>)}</tbody></table>:<p className={s.g} role="status">{t.wardNone}</p>}<span className={c.sr}>{t.repeatsNot}</span></div>
    :loading&&!rows.length?<p className={s.g} role="status">{t.loading}</p>:!shown.length?<p className={s.g} role="status">{t.none}</p>
    :<table className={listClass}><thead><tr>{head("patientId",t.patient)}{head("order",t.order)}{head("by",t.by)}{head("state",t.state)}<th scope="col"><MousePointerClick aria-hidden="true" className={s.thIcon}/>{t.action}</th></tr></thead>
     <tbody>{paged.part.map(r=><tr key={r.key} data-order-kind={r.kind} data-order-state={r.state}>
@@ -222,7 +224,7 @@ export function NurseDoctorOrders(){
   </section>
   <section className={s.card} aria-labelledby="no-ward-title" data-nurse-ward-orders="">
    <h2 id="no-ward-title" className={s.h2}><Bed aria-hidden="true"/>{t.wardOrders}</h2>
-   {wardUnread?<p className={c.alert} role="alert">{t.wardUnread}</p>:null}{wardOrders.length?<div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.order}</th><th scope="col">{t.due}</th><th scope="col">{t.action}</th></tr></thead><tbody>{wardOrders.map((o,i)=><tr key={i}><td data-label={t.patient}><b className={s.n}>{pname(o.patientId)}</b><small className={s.small}>{t.bed} {o.bed}</small></td><td data-label={t.order}>{o.reason??(WARD_ROUND_TEXT[L] as Record<string,string>)["check_"+o.kind]??o.kind}</td><td data-label={t.due}>{o.dueAt?showTime(o.dueAt):"—"}</td><td data-label={t.action}><PatientTaskLink screen="M04-S08" patient={o.patientId} encounter={o.encounterId} className={"button-primary "+s.btn}><Check aria-hidden="true"/>{t.recordRound}</PatientTaskLink></td></tr>)}</tbody></table></div>:<p className={c.quiet}>{t.wardNone}<span className={c.sr}> {t.wardNot}</span></p>}
+   {wardUnread?<p className={c.alert} role="alert">{t.wardUnread}</p>:null}{wardOrders.length?<div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={t.order}/>{t.order}</th><th scope="col"><WordIcon words={t.due}/>{t.due}</th><th scope="col"><WordIcon words={t.action}/>{t.action}</th></tr></thead><tbody>{wardOrders.map((o,i)=><tr key={i}><td data-label={t.patient}><b className={s.n}>{pname(o.patientId)}</b><small className={s.small}><BedMark/>{t.bed} {o.bed}</small></td><td data-label={t.order}>{o.reason??(WARD_ROUND_TEXT[L] as Record<string,string>)["check_"+o.kind]??o.kind}</td><td data-label={t.due}>{o.dueAt?showTime(o.dueAt):"—"}</td><td data-label={t.action}><PatientTaskLink screen="M04-S08" patient={o.patientId} encounter={o.encounterId} className={"button-primary "+s.btn}><Check aria-hidden="true"/>{t.recordRound}</PatientTaskLink></td></tr>)}</tbody></table></div>:<p className={c.quiet}>{t.wardNone}<span className={c.sr}> {t.wardNot}</span></p>}
   </section>
   <ChartGrid data-nurse-orders-charts="">
    <ChartCard title={t.orders} sub={t.today}><Ring label={t.ordersWord} empty={t.none} rows={[[t.open,openRows.length],[t.done,rows.filter(r=>r.state==="done").length],[t.notDone,rows.filter(r=>r.state==="notDone").length]]}/></ChartCard>

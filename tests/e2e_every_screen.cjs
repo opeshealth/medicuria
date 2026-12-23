@@ -42,7 +42,7 @@ const runningServices = serviceInventory === undefined ? null : new Set(serviceI
 const UNINTEGRATED_TEXT = ["This function is not yet enabled at your hospital.", "Cette fonction n'est pas encore activée dans votre établissement."];
 
 // Screens each flow in tests/e2e_synthetic_browser.cjs actually drives through a persisted write.
-const FLOW_SCREENS = { M01: ["M01-S02"], M02: ["M02-S02", "M02-S05"], M03: ["M03-S02"], M04: ["M04-S01", "M04-S02", "M04-S03", "M04-S04", "M04-S05"], M05: ["M05-S02"], M06: ["M06-S01"], M21: ["M21-S02"] };
+const FLOW_SCREENS = { M01: ["M01-S02"], M02: ["M02-S05"], M03: ["M03-S02"], M04: ["M04-S01", "M05-S01", "M04-S03", "M04-S04", "M04-S05"], M05: ["M05-S02"], M06: ["M06-S01"], M21: ["M21-S02"] };
 function flowOf(id) { const m = /^(M\d{2})/.exec(String(id)); return m ? m[1] : null; }
 function loadWorkflowEvidence(dir) {
   const seen = new Map(); // screen -> { passed: [ids], failed: [ids] }

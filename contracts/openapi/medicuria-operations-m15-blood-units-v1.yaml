@@ -110,6 +110,7 @@ components:
         requestRef: {$ref: '#/components/schemas/Code'}
         receiverId: {type: string, format: uuid}
         transportRef: {$ref: '#/components/schemas/Code'}
+        paymentOverrideReason: {type: string, minLength: 3, maxLength: 500, description: "ISSUE only (V1336). While M19 transfusions_wait_for_payment is 1, a routine unit leaves the blood bank only once billing calls it settled; otherwise 409 payment_required or payment_price_missing. With this reason it leaves unpaid, stored on the reservation and audited."}
         conditionCode: {$ref: '#/components/schemas/Code'}
         disposition: {type: string, enum: [AVAILABLE, DISCARD]}
         scannedUnitRef: {$ref: '#/components/schemas/Code'}

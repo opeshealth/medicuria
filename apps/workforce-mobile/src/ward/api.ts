@@ -1,6 +1,8 @@
 import { ApiError } from '../api/client';
 import { idempotencyKey, mx, seg } from '../medicuria/gateway';
 import { summary } from '../g8/consultEncounter';
+import { hospitalInstant, hospitalToday, typedDate } from '../drawn/wire/util';
+import { maybeRecorded } from './answers';
 
 /**
  * Ward (inpatient) nursing on Medicuria clinical-core, through the mobile gateway (mx(service, rest) -> <service>/api/v1/<rest>).
@@ -63,7 +65,7 @@ export interface MarDose {
   doseValue: string | null; unit: Coded | null; route: Coded | null; scheduledAt: string | null;
   /** DUE, CHECKED, or the recorded outcome (GIVEN, OMITTED, REFUSED, HELD). */
   status: string; late: boolean;
-  record: { outcome?: string; occurredAt?: string; reasonCode?: string | null; actorId?: string } | null;
+  record: { outcome?: string; occurredAt?: string; givenLate?: boolean; reasonCode?: string | null; actorId?: string } | null;
 }
 export interface Mar {
   patientId: string; doses: MarDose[];
@@ -131,6 +133,14 @@ export async function witnessDose(r: WitnessRequest, commandId = idempotencyKey(
   return mx.command('clinical', 'POST', 'clinical/medication-dose-witnesses', { commandId, doseId: r.doseId, patientId: r.patientId, purpose: 'ADMINISTRATION', checkId: r.checkId }, commandId);
 }
 
+/** When each entry was first sent. The service compares a repeat with the first one word for word, so the time must not move on a resend. */
+const firstSent = new Map<string, string>();
+function sentAt(commandId: string): string {
+  const at = firstSent.get(commandId) ?? new Date().toISOString();
+  firstSent.set(commandId, at);
+  return at;
+}
+
 export interface DoseResult { doseId: string; outcome: string; checkedSafetyRevision: number; committedSafetyRevision: number; replay: boolean }
 /**
  * POST clinical/medication-administrations (medication:administer) {commandId, doseId, patientId, checkId, orderVersion, safetyRevision,
@@ -140,19 +150,29 @@ export async function administerDose(patientId: string, d: MarDose, check: DoseC
   const late = !!opts.lateReasonCode;
   const body = {
     commandId, doseId: d.doseId, patientId, checkId: check.checkId, orderVersion: check.orderVersion, safetyRevision: check.safetyRevision,
-    medication: d.medication, doseValue: d.doseValue, unit: d.unit, route: d.route, occurredAt: new Date().toISOString(),
+    medication: d.medication, doseValue: d.doseValue, unit: d.unit, route: d.route, occurredAt: sentAt(commandId),
     entryMode: late ? 'LATE' : 'REALTIME', ...(late ? { lateReasonCode: opts.lateReasonCode } : {}),
     ...(opts.witnessAttestationId ? { witnessAttestationId: opts.witnessAttestationId } : {}),
   };
   return mx.command<DoseResult>('clinical', 'POST', 'clinical/medication-administrations', body, commandId);
 }
 
+/** Who was told, in the characters the service keeps (no spaces or accents, 6 to 256 long). */
+export const escalationRef = (told: string) => told.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9:/_.-]+/g, '-').replace(/^[^A-Za-z0-9]+|-+$/g, '').slice(0, 256);
+/** The next time the hospital's clock shows the typed hour; null when it is not an hour. */
+export function reviewTime(hour: string, now = new Date()): string | null {
+  const on = (d: Date) => hospitalInstant(typedDate(hospitalToday(d)), hour);
+  const today = on(now);
+  return today && Date.parse(today) <= now.getTime() ? on(new Date(now.getTime() + 86_400_000)) : today;
+}
+
 export type NotGiven = 'OMITTED' | 'REFUSED' | 'HELD';
-/** POST clinical/medication-dose-outcomes (medication:dose:outcome) {commandId, doseId, patientId, orderVersion, outcome, reasonCode, occurredAt, escalationRef?}. */
-export async function recordNotGiven(patientId: string, d: MarDose, outcome: NotGiven, reasonCode: string, escalationRef?: string, commandId = idempotencyKey()): Promise<DoseResult> {
+/** POST clinical/medication-dose-outcomes (medication:dose:outcome) {commandId, doseId, patientId, orderVersion, outcome, reasonCode, occurredAt, escalationRef?, reviewAt?}.
+ * An outcome that must be escalated is refused without both escalationRef and reviewAt. */
+export async function recordNotGiven(patientId: string, d: MarDose, outcome: NotGiven, reasonCode: string, escalation?: { told: string; reviewAt: string }, commandId = idempotencyKey()): Promise<DoseResult> {
   const body = {
-    commandId, doseId: d.doseId, patientId, orderVersion: d.orderVersion, outcome, reasonCode, occurredAt: new Date().toISOString(),
-    ...(escalationRef?.trim() ? { escalationRef: escalationRef.trim() } : {}),
+    commandId, doseId: d.doseId, patientId, orderVersion: d.orderVersion, outcome, reasonCode, occurredAt: sentAt(commandId),
+    ...(escalation ? { escalationRef: escalationRef(escalation.told), reviewAt: escalation.reviewAt } : {}),
   };
   return mx.command<DoseResult>('clinical', 'POST', 'clinical/medication-dose-outcomes', body, commandId);
 }
@@ -201,7 +221,7 @@ export function previewFromObs(list: Obs[]): ReturnType<typeof news2Preview> & {
   return { ...news2Preview({ rr: val('RESPIRATORY_RATE'), spo2: val(onOxygen ? 'SPO2_ON_OXYGEN' : 'SPO2_ROOM_AIR'), onOxygen, sbp: val('BP_SYSTOLIC'), hr: val('HEART_RATE'), temp: val('BODY_TEMPERATURE'), avpu }), at };
 }
 
-type Cmd = { operation: string; inputs: Record<string, string>; commandId: string };
+type Cmd = { operation: string; inputs: Record<string, string>; commandId: string; sentOn?: number };
 /** A prepared set of observation commands; keep it to resume after a lost reply (same command ids, so the server replays). */
 export interface ObsDraft { patientId: string; encounterId: string; commands: Cmd[]; next: number }
 
@@ -226,17 +246,45 @@ export function prepareObservations(patientId: string, encounterId: string, v: V
   return { patientId, encounterId, commands, next: 0 };
 }
 
+/** The draft again after a stop, with the values now on the form: readings already recorded are not written twice, a corrected value replaces the old one. */
+export function resumeObservations(d: ObsDraft, v: VitalsInput): ObsDraft {
+  const commands: Cmd[] = [];
+  const fresh = prepareObservations(d.patientId, d.encounterId, v).commands;
+  for (let i = 0; i < fresh.length; i += 3) {
+    const { code, value } = fresh[i].inputs;
+    const was = d.commands.findIndex((c) => c.inputs.code === code && c.inputs.value === value);
+    commands.push(...(was < 0 ? fresh.slice(i, i + 3) : d.commands.slice(was, was + 3)));
+  }
+  const done = new Set(d.commands.slice(0, d.next));
+  return { ...d, commands: [...commands.filter((c) => done.has(c)), ...commands.filter((c) => !done.has(c))], next: commands.filter((c) => done.has(c)).length };
+}
+
 /**
  * Sends the remaining commands of a draft: POST clinical/patients/{p}/encounters/{e}/commands {commandId, expectedRevision, operation, inputs}
  * (LongitudinalHttpHandler; observation.write). The revision is read fresh from the encounter summary. Stops at the first refusal.
+ * A command whose answer was lost goes again on the revision it was first sent on (`sentOn`): the service knows a repeat only when it is the
+ * same. A conflict then proves it was never recorded, so it goes on the revision of now.
  */
 export async function sendObservations(draft: ObsDraft): Promise<void> {
   let rev = (await summary(draft.patientId, draft.encounterId)).revision;
   while (draft.next < draft.commands.length) {
     const c = draft.commands[draft.next];
-    const r = await mx.command<{ revision: number }>('clinical', 'POST', `${enc(draft.patientId, draft.encounterId)}/commands`,
-      { commandId: c.commandId, expectedRevision: rev, operation: c.operation, inputs: c.inputs }, c.commandId);
-    rev = r.revision; draft.next++;
+    const send = async (on: number) => {
+      try {
+        const r = await mx.command<{ revision: number }>('clinical', 'POST', `${enc(draft.patientId, draft.encounterId)}/commands`,
+          { commandId: c.commandId, expectedRevision: on, operation: c.operation, inputs: c.inputs }, c.commandId);
+        c.sentOn = undefined;
+        return r.revision;
+      } catch (e) { c.sentOn = maybeRecorded(e) ? on : undefined; throw e; }
+    };
+    if (c.sentOn === undefined || c.sentOn === rev) rev = await send(rev);
+    else {
+      try { rev = Math.max(rev, await send(c.sentOn)); } catch (e) {
+        if (!(e instanceof ApiError) || e.status !== 409) throw e;
+        rev = await send(rev);
+      }
+    }
+    draft.next++;
   }
 }
 

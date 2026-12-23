@@ -7,7 +7,7 @@ import {PatientBackButton,QueueStepPanel} from "./QueueSteps";
 import {DetailPanel} from "../ui/DetailPanel";
 import {queueNumberText,rowIdentified} from "../../lib/consultation/patient-summary.mjs";
 import {rowFacts,waitParts,waitPhrase} from "../../lib/consultation/queue-row-words.mjs";
-import {ArrowRightLeft,CalendarPlus,CheckCheck,ChevronLeft,ChevronRight,CircleAlert,ClipboardList,ClipboardPlus,Clock,CreditCard,Dot,EllipsisVertical,Eye,FileHeart,FolderOpen,IdCard,Info,LogIn,MessageSquare,MousePointerClick,PhoneCall,PhoneMissed,Pill,MessagesSquare,Play,Plus,RefreshCw,Send,Siren,Stethoscope,TriangleAlert,CornerUpLeft,User,UserCheck,Users,UserX,X,type LucideIcon} from "lucide-react";
+import {ArrowRightLeft,CalendarPlus,CheckCheck,ChevronLeft,ChevronRight,CircleAlert,ClipboardList,ClipboardPlus,Clock,CreditCard,Dot,EllipsisVertical,Eye,FileHeart,FlaskConical,FolderOpen,IdCard,Info,LogIn,MessageSquare,MousePointerClick,PhoneCall,PhoneMissed,Pill,MessagesSquare,Play,Plus,RefreshCw,Send,Siren,Stethoscope,TriangleAlert,CornerUpLeft,User,UserCheck,Users,UserX,X,type LucideIcon} from "lucide-react";
 import {newIntentKey} from "../../lib/clinical-bff";
 import {postQueueAction,QUEUE_API} from "../../lib/consultation/queue-client";
 import {focusAfterAction,holdQueueRows,queueCommand,queueWait,refusalReason,rowAction,sameCommand,sendQueueCommand,type QueueAction,type QueueChange,type QueueCommand,type QueueRefusal} from "../../lib/consultation/queue-commands.mjs";
@@ -60,7 +60,7 @@ const READ_STAGES:readonly QueueStage[]=["waiting","in_consultation"];
  * which has already read the results. `partial`: patients may be missing (a kind of order this person may not read, or a list that was cut). */
 export type StagePhase="reading"|"ready"|"denied"|"login"|"failed";
 export type Investigations={phase:StagePhase;count:number|null;partial:boolean};
-export type ReadyResult={key:string;patientId:string;screen:string;orderId?:string;what:string;critical:boolean};
+export type ReadyResult={key:string;patientId:string;screen:string;orderId?:string;result?:string|null;what:string;critical:boolean};
 export type ReadyResults={phase:StagePhase;rows:ReadyResult[]};
 /** What the queue read gives the page around it (the doctor's home): its state, the rows and the names read, so the page never reads the queue twice. */
 export type QueueRead={state:"loading"|"ready"|"failed"|"hidden"|"login"|"denied";entries:Entry[];names:Record<string,{name:string|null;loading:boolean}>;investigations?:Investigations};
@@ -213,7 +213,7 @@ function VisitDiagnosis({encounterId,t}:{encounterId:string|null;t:Words}){
  const found=(read.data??[]).find(d=>!/REFUTED|RULED_OUT|ENTERED_IN_ERROR/i.test(d.certainty+" "+d.status));
  return found?<span>{found.display}</span>:<span className={q.sub}>{t.noDiagnosis}</span>;
 }
-type StageLine={key:string;patientId:string;what:ReactNode;tone:"urgent"|"routine"|"warning"|"ok";state:string;open:{screen:string;encounter?:string|null;order?:string};/** The patient may be put in the doctor's queue again from this line. */back?:boolean};
+type StageLine={key:string;patientId:string;what:ReactNode;tone:"urgent"|"routine"|"warning"|"ok";state:string;open:{screen:string;encounter?:string|null;order?:string;result?:string|null};/** The patient may be put in the doctor's queue again from this line. */back?:boolean};
 /** The rows of the three later stages as drawn: number, patient, MRN, what it is about, the state and Open. */
 function StageTable({lines,first,heading,names,same,lang,t,onBack}:{onBack:()=>void;same:ReturnType<typeof sameNames>;lines:StageLine[];first:number;heading:string;names:ReturnType<typeof usePatientIdentities>;lang:Lang;t:Words}){
  return <div className="list-rows-wrap"><table className={"list-rows "+q.table} data-stage-table="">
@@ -227,7 +227,7 @@ function StageTable({lines,first,heading,names,same,lang,t,onBack}:{onBack:()=>v
    <td data-label={t.colRecord}><span className={q.nowrap}>{recordNumber(r.patientId)}</span></td>
    <td data-label={heading}><div className={q.cell}>{r.what}</div></td>
    <td data-label={t.colState}><span className={q.pill} data-tone={r.tone}>{r.state}</span></td>
-   <td data-label={t.colAction} data-action=""><div className={q.rowActions}><PatientTaskLink screen={r.open.screen} patient={r.patientId} encounter={r.open.encounter} order={r.open.order} className={"button-open "+q.attend}
+   <td data-label={t.colAction} data-action=""><div className={q.rowActions}><PatientTaskLink screen={r.open.screen} patient={r.patientId} encounter={r.open.encounter} order={r.open.order} result={r.open.result} className={"button-open "+q.attend}
     aria-label={t.labelFor.replace("{action}",t.open).replace("{name}",name)}><Eye aria-hidden="true"/>{t.open}</PatientTaskLink>{r.back&&<PatientBackButton patientId={r.patientId} name={name} lang={lang} onDone={onBack}/>}</div></td>
   </tr>;})}</tbody></table></div>;
 }
@@ -324,7 +324,7 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
   if(stage==="investigations")return {phase:awaiting.phase,partial:awaiting.partial,hidden:stages.data?.hidden??0,heading:t.colWaitingFor,words:t.tabInvestigations.toLocaleLowerCase(),
    lines:awaiting.rows.map((r):StageLine=>({key:r.patientId,patientId:r.patientId,what:<><span>{r.names.join(", ")||t.noTestName}</span>{r.since&&<small className={q.sub}>{t.since} {showTime(r.since)}</small>}</>,tone:"warning",state:t.requested,open:{screen:"M01-S03",encounter:r.encounterId},back:true}))};
   if(stage==="results")return {phase:results?.phase??"denied",partial:false,hidden:0,heading:t.colResult,words:t.stageResults,
-   lines:(results?.rows??[]).map((r):StageLine=>({key:r.key,patientId:r.patientId,what:<span>{r.what}</span>,tone:r.critical?"urgent":"routine",state:r.critical?t.critical:t.newResult,open:{screen:r.screen,order:r.orderId},back:true}))};
+   lines:(results?.rows??[]).map((r):StageLine=>({key:r.key,patientId:r.patientId,what:<span>{r.what}</span>,tone:r.critical?"urgent":"routine",state:r.critical?t.critical:t.newResult,open:{screen:r.screen,order:r.orderId,result:r.result},back:true}))};
   if(stage==="completed")return {phase:stages.phase,partial:false,hidden:stages.data?.hidden??0,heading:t.colDiagnosis,words:t.stageCompleted,
    lines:(stages.data?.completed??[]).map((r):StageLine=>({key:r.entryId,patientId:r.patientId,what:<VisitDiagnosis encounterId={r.encounterId} t={t}/>,tone:"ok",state:t.endedAt.replace("{time}",r.endedAt?showTime(r.endedAt,{part:"time"}):"—"),open:{screen:"M01-S03",encounter:r.encounterId},back:true}))};
   return null;
@@ -391,9 +391,9 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
   setSaid(null);setNotice(why===""?null:{reason:why,action,entry});
  }
  /** One press is one command id; the same press on the unchanged ticket after a lost reply reuses it. */
- function act(entry:Entry,action:QueueAction,why?:string,pointId?:string){
+ function act(entry:Entry,action:QueueAction,why?:string,pointId?:string,seen?:readonly string[]){
   const last=kept.current;
-  void send(entry,last&&sameCommand(last.command,entry,action,why,pointId)?last.command:queueCommand(entry,action,newIntentKey(),why,pointId));
+  void send(entry,last&&sameCommand(last.command,entry,action,why,pointId)?last.command:queueCommand(entry,action,newIntentKey(),why,pointId,seen));
  }
  function tryAgain(){const last=kept.current;if(last)void send(last.entry,last.command);}
  /** A press on a row. The second click of a double-click is not a second decision: after "Call", the same place holds "Start consultation". */
@@ -423,10 +423,10 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
   const n=(stage:QueueStage)=>" ("+entries.filter(inStage(stage)).length+")";
   const m=(phase:StagePhase|undefined,count:number,more=false)=>phase==="ready"?" ("+count+(more?"+":"")+")":"";
   return [
-   {key:"waiting",label:t.tabWaiting+n("waiting")},
+   {key:"waiting",label:t.tabWaiting+n("waiting"),icon:Clock},
    {key:"in_consultation",label:t.tabActive+n("in_consultation"),icon:Stethoscope},
-   {key:"investigations",label:t.tabInvestigations+m(awaiting.phase,awaiting.rows.length,awaiting.partial)},{key:"results",label:t.tabResults+m(results?.phase,results?.rows.length??0),icon:ClipboardPlus},
-   {key:"completed",label:t.tabCompleted+m(stages.phase,stages.data?.completed.length??0)},
+   {key:"investigations",label:t.tabInvestigations+m(awaiting.phase,awaiting.rows.length,awaiting.partial),icon:FlaskConical},{key:"results",label:t.tabResults+m(results?.phase,results?.rows.length??0),icon:ClipboardPlus},
+   {key:"completed",label:t.tabCompleted+m(stages.phase,stages.data?.completed.length??0),icon:CheckCheck},
   ];},[entries,t,awaiting,results,stages]);
 
  if(state==="hidden")return null;
@@ -635,8 +635,8 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
     </div>
    </nav>}
   </>}
-  <FinishConsultationDialog open={finishing!==null} where="queue" lang={lang} patientName={finishing?patientLabel(who[finishing.patientId],lang):""} busy={busy!==""}
-   onConfirm={()=>{if(finishing)act(finishing,"COMPLETE");}} onCancel={()=>setFinishing(null)}/>
+  <FinishConsultationDialog open={finishing!==null} where="queue" lang={lang} patientId={finishing?.patientId??""} patientName={finishing?patientLabel(who[finishing.patientId],lang):""} busy={busy!==""}
+   onConfirm={seen=>{if(finishing)act(finishing,"COMPLETE",undefined,undefined,seen);}} onCancel={()=>setFinishing(null)}/>
   <QueueStepPanel step={stepping?.step??null} patientName={stepping?patientLabel(who[stepping.entry.patientId],lang):""} currentPoint={stepping?.entry.pointId??""} busy={busy!==""} lang={lang}
    onClose={()=>setStepping(null)} onConfirm={(why,pointId)=>{if(stepping)act(stepping.entry,stepping.step,why,pointId);}}/>
   <DetailPanel open={Boolean(viewed)} onClose={()=>setViewing("")} title={viewed?t.triage+" · "+patientLabel(who[viewed.patientId],lang):t.triage} closeLabel={t.close}>

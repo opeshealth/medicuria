@@ -1,4 +1,5 @@
 "use client";
+import {stayOpen,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {ChevronLeft,ChevronRight} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -33,11 +34,12 @@ export function DocumentArchive({name,nameFr}:{name:string;nameFr:string}){
   }catch(e){
    if(mine!==epoch.current)return;
    const s=e instanceof OperationsError?e.status:0;
-   if(s===401||s===403){setRows([]);setSelected(null);attempts.current.clear();}
-   setState(s===401?"signin":s===403?"forbidden":"unavailable");setNotice(message(e));
+   if(s===403){setRows([]);setSelected(null);attempts.current.clear();}
+   setState(s===401?stayOpen("authorized","signin"):s===403?"forbidden":"unavailable");setNotice(message(e));
   }
  },[offset,signedOnly]);
  useEffect(()=>{load();},[load]);
+ useForgetOnNewPerson(()=>{setRows([]);setSelected(null);attempts.current.clear();});
  return <TemplateFrame screenId="M31-S06" name={name} nameFr={nameFr} locale={locale} setLocale={setLocale} t={frame} state={state} notice={notice} onRefresh={load}>
   <div className={styles.opsColumns}>
    <section className={styles.opsPanel} aria-label={t.documents}><h2>{t.documents}</h2>

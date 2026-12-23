@@ -266,7 +266,7 @@ public final class IncidentJdbc {
     s.executeUpdate();
    }
    NursingDb.outbox(c,a,"nursing_incident",id,1,"nursing_incident.reported",command,authRef,
-    "\"category\":"+NursingJson.quote(cat)+",\"severity\":"+NursingJson.quote(sev)+",\"immediateAlert\":"+alert);
+    "\"category\":"+NursingJson.quote(cat)+",\"severity\":"+NursingJson.quote(sev)+",\"immediateAlert\":"+alert+",\""+IncidentAlertRelay.TELL+"\":"+alert);
    return new Result(reportBody(c,id,a),false);
   });
  }

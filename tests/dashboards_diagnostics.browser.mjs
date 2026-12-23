@@ -72,7 +72,7 @@ try{
   'const q=new URLSearchParams(location.search);',
   'createRoot(document.getElementById("root")).render(<main style={{padding:"clamp(16px,3vw,48px)",maxWidth:1600,margin:"0 auto",background:"var(--canvas)"}} lang={q.get("lang")||"en"}><h1 style={{fontSize:36,color:"var(--navy)"}}>Your workspace</h1><DiagnosticsDashboard role={q.get("role")} lang={q.get("lang")||"en"} sessionKey="synthetic|facility"/></main>);'
  ].join("\n"));
- await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},
+ await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js"},plugins:[new webpack.optimize.LimitChunkCountPlugin({maxChunks:1})],module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},
   resolve:{extensions:[".tsx",".ts",".mjs",".js"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{react:reactRoot,"react-dom":reactDomRoot,"next/link$":link}},devtool:false,performance:{hints:false}},
   (error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
  const bundle=await readFile(path.join(temporary,"bundle.js"),"utf8");
@@ -83,7 +83,7 @@ try{
  await page.route("https://diagnostics.fixture/**",route=>{
   const url=new URL(route.request().url()),key=url.pathname+url.search;
   assert.equal(route.request().method(),"GET","the home only reads");
-  if(!url.pathname.startsWith("/api/"))return route.fulfill({contentType:"text/html",body:'<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="margin:0"><div id="root"></div></html>'});
+  if(!url.pathname.startsWith("/api/"))return route.fulfill({contentType:"text/html",body:'<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="margin:0"><script>window.process={env:{}}</script><div id="root"></div></html>'});
   if(failMode==="off")return route.fulfill({status:503,contentType:"application/json",body:'{"error":"module_not_authorized"}'});
   if(failMode==="partial"&&url.pathname.endsWith("/queue"))return route.fulfill({status:503,contentType:"application/json",body:'{"error":"pharmacy_unavailable"}'});
   if(failMode==="partial"&&url.pathname.includes("/M22/"))return route.fulfill({status:403,contentType:"application/json",body:'{"error":"forbidden"}'});
@@ -96,9 +96,24 @@ try{
   await page.goto("https://diagnostics.fixture/workforce?role="+role+"&lang="+lang);
   await page.addScriptTag({content:bundle});
   await page.locator("[data-diagnostics-home]").waitFor();
-  await page.waitForFunction(()=>!document.querySelector('[data-kind="loading"]'));
+  await page.waitForFunction(()=>!document.querySelector('[data-kind="loading"],[data-home-skeleton]'));
  };
+ // The work lists are tabs in one card: each list is opened and audited in turn, then the first one again for the picture.
  const audit=async label=>{
+  await auditShown(label);
+  const tabs=page.locator('[data-diagnostics-queue] [role="tab"]'),count=await tabs.count();
+  for(let i=1;i<count;i++){await tabs.nth(i).click();await auditShown(label+" list "+(i+1));}
+  if(count>1)await tabs.first().click();
+ };
+ // What a person can read on this home: the page as it opens, then each list under its tab.
+ const everyList=async()=>{
+  const home=page.locator("[data-diagnostics-home]"),tabs=page.locator('[data-diagnostics-queue] [role="tab"]'),count=await tabs.count();
+  let text=await home.innerText();
+  for(let i=1;i<count;i++){await tabs.nth(i).click();text+="\n"+await home.innerText();}
+  if(count>1)await tabs.first().click();
+  return text;
+ };
+ const auditShown=async label=>{
   assert.doesNotMatch(await page.locator("[data-diagnostics-home]").innerText(),/\bM\d{2}(?:-S\d{2})?\b|\bG-S\d{2}\b/,label+" shows no specification codes");
   // The owner's approved laboratory drawing uses smaller desktop type and 32px controls; every other view keeps 14px and 44px.
   // Updated 2026-12-13: the approved pharmacy drawing (5-pharmacy.html) too, from 1200px: drawn type, 24px targets (WCAG 2.2 AA), 32px row controls.
@@ -112,7 +127,8 @@ try{
    // Updated 2026-12-13 (exact pharmacy drawing): a control drawn smaller keeps its drawn look and reaches the target size through an
    // invisible ::after band; the five drawn stock-alert lines (315 x 20 every 21.5 px) are the one listed conflict (FILES.md, CONFLICTS).
    const hit=e=>{const a=getComputedStyle(e,"::after");return Math.max(e.getBoundingClientRect().height,a.content&&a.content!=="none"&&a.position==="absolute"?parseFloat(a.height)||0:0);};
-   const targets=[...document.querySelectorAll("[data-diagnostics-home] a,[data-diagnostics-home] button")].filter(e=>!(minTarget===24&&e.closest("#diag-stock li"))&&hit(e)<(e.closest("td")?32:minTarget)).map(e=>e.textContent.slice(0,30));
+   // Only what is on the page now can be pressed: a control inside a closed tab has no size and is measured when its own tab is open (below).
+   const targets=[...document.querySelectorAll("[data-diagnostics-home] a,[data-diagnostics-home] button")].filter(e=>e.getClientRects().length&&!(minTarget===24&&e.closest("#diag-stock li"))&&hit(e)<(e.closest("td")?32:minTarget)).map(e=>e.textContent.slice(0,30));
    return {overflow:document.documentElement.scrollWidth-innerWidth,small,hrefs,targets};
   },{minText:drawn?10.5:14,minTarget:pharmacyDrawn?24:drawn?32:44});
   assert.ok(r.overflow<=1,label+" horizontal overflow "+r.overflow);
@@ -129,7 +145,7 @@ try{
  for(const role of Object.keys(expect)){
   for(const [device,width] of [["desktop",1440],["tablet",820],["phone",390]]){
    await open(role,"en",width,role==="laboratory"&&device==="desktop"?921:1000);
-   const text=await page.locator("[data-diagnostics-home]").innerText();
+   const text=await everyList();
    // The drawn pharmacy desktop page has no urgent strip: its items are in the queue rows and stock alerts as drawn (below 1200px it stays).
    const pharmacyDrawn=role==="pharmacy"&&width>=1200;
    for(const s of expect[role])if(!(pharmacyDrawn&&s==="Stop requests to act on"))assert.ok(text.includes(s),role+" "+device+" shows "+s);
@@ -147,11 +163,11 @@ try{
  // Failures: a gated module and a mix of unavailable and denied lists are said plainly and never shown as zero.
  failMode="off";await open("laboratory","en",1440);
  let text=await page.locator("[data-diagnostics-home]").innerText();
- assert.match(text,/not switched on for this hospital/);assert.match(text,/8 of your work lists could not be read/);assert.doesNotMatch(text,/Nothing waiting/);
- assert.equal(await page.locator(".tileValue").count(),0,"no figure from a failed read");checks+=4;await shot("laboratory-desktop-module-off");
+ assert.match(text,/not switched on for this hospital/);assert.match(text,/Could not be loaded\.\s*Try again/);assert.match(text,/This does not mean there is nothing urgent/);assert.doesNotMatch(text,/Nothing waiting|No result yet|\(0\)|\b0\s*Samples/);
+ assert.deepEqual([...new Set(await page.locator("[data-lab-kpi] strong").allInnerTexts())],["—"],"no figure from a failed read");checks+=4;await shot("laboratory-desktop-module-off");
  failMode="partial";await open("pharmacy","en",820);
  text=await page.locator("[data-diagnostics-home]").innerText();
- assert.match(text,/1 of your work lists could not be read/);assert.match(text,/Your role cannot view this list/);assert.match(text,/Stop requests to act on/);checks+=3;
+ assert.match(text,/Could not be loaded\.\s*Try again/);assert.match(text,/Stores list: no access/);assert.doesNotMatch(text,/\(0\)/,"an unread queue is not counted as empty");assert.match(text,/INSULIN_RAPID_10ML/,"the pharmacy's own expired stock stays when the stores are closed to this role");assert.match(text,/Stop requests to act on/);checks+=3;
  await audit("pharmacy partial");await shot("pharmacy-desktop-partial-failure");
  failMode=null;
  assert.deepEqual(errors,[],"no page errors");checks++;

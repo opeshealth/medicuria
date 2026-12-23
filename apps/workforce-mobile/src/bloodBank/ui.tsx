@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Alert, TextInput, View, type TextInputProps } from 'react-native';
 import { AppText, Badge, RowAction, StateView } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
-import { ApiError } from '../api/client';
+import { maybeRecorded } from '../ward/answers';
 import { idempotencyKey } from '../medicuria/gateway';
 import { minTarget, radius, space, type } from '../theme';
 import { bbError, type BbStrings } from './i18n';
@@ -60,7 +60,7 @@ export function useSender(t: BbStrings, reload: () => Promise<void> | void) {
       haptic('next'); setNotice({ kind: 'ok', text: ok }); after?.(r);
       await reload();
     } catch (e) {
-      if (e instanceof ApiError && e.status > 0) {
+      if (!maybeRecorded(e)) {
         pending.current = null; haptic('called');
         setNotice({ kind: 'problem', text: bbError(t, e) });
         await reload();

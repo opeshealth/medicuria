@@ -73,7 +73,7 @@ export async function signDeath(patientId:string,v:Record<string,string>,tr:Tr,L
   manner:v.manner,familyTold:v.family==="1",familyNextSteps:null,witnessName:line(v.witness),sentToMortuary:true,belongingsListed:v.belongings==="1"};
  const key=JSON.stringify(body);let id=deathIds.get(key);if(!id){id=uuidV4();deathIds.set(key,id);}
  const r=await bff("beds","POST","death-confirmations",{body:{commandId:id,...body},idempotencyKey:id});
- if(r.ok||(r.status>=400&&r.status<500))deathIds.delete(key);
+ if(r.ok||(r.status>=400&&r.status<500&&r.status!==401))deathIds.delete(key);
  return r.ok?null:refusedWords(r.error,L);
 }
 

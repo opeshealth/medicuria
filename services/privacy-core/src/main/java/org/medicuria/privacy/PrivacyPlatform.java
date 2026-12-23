@@ -32,7 +32,7 @@ public class PrivacyPlatform {
    UUID cell=UUID.fromString(jwt.getClaimAsString("medicuria_cell"));
    UUID facility=UUID.fromString(jwt.getClaimAsString("medicuria_facility"));
    List<String> grants=jwt.getClaimAsStringList("medicuria_permissions");
-   if(grants==null||grants.size()>64||grants.isEmpty())throw new Problem("grant_denied");
+   if(grants==null||grants.size()>512||grants.isEmpty())throw new Problem("grant_denied");
    Set<String> set=new HashSet<>(grants);
    if(set.size()!=grants.size()||!PERMISSIONS.containsAll(set))throw new Problem("grant_denied");
    Number until=jwt.getClaim("medicuria_grant_expires");
@@ -73,7 +73,7 @@ public class PrivacyPlatform {
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
     case "permission_denied","grant_denied","independent_checker_required"->HttpStatus.FORBIDDEN;
     case "not_found"->HttpStatus.NOT_FOUND;
-    case "stale_version","idempotency_collision","invalid_transition","consent_not_active",
+    case "stale_version","idempotency_collision","invalid_transition","consent_not_active","use_limited",
       "authority_evidence_required","privacy_proof_revoked","legal_hold_active",
       "retention_period_running","retention_policy_required","evidence_request_already_decided","evidence_not_issued",
       "evidence_claim_changed","setting_proposal_open","setting_already_decided"->HttpStatus.CONFLICT;

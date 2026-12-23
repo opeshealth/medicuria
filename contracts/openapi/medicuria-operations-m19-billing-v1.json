@@ -49,11 +49,26 @@
     "type": "object",
     "required": [
      "mayRelease",
-     "items"
+     "items",
+     "left"
     ],
     "properties": {
      "mayRelease": {
       "type": "boolean"
+     },
+     "left": {
+      "type": "array",
+      "maxItems": 200,
+      "description": "Patients who left without telling anyone and whose bill is not settled, the latest first. Their bed is free; the debt stays owed. Same fields as items, with leftAt.",
+      "items": {
+       "type": "object",
+       "required": [
+        "encounterRef",
+        "patientRef",
+        "state",
+        "leftAt"
+       ]
+      }
      },
      "items": {
       "type": "array",
@@ -66,6 +81,10 @@
         "state"
        ],
        "properties": {
+        "cleared": {
+         "type": "boolean",
+         "description": "true: the bed does not wait, but a service of the stay has no price (CHARGES_TO_BE_PRICED with the setting discharge_waits_for_unpriced_services at 0)."
+        },
         "encounterRef": {
          "type": "string",
          "format": "uuid"
@@ -1705,7 +1724,8 @@
         "TRANSFUSION",
         "AMBULANCE",
         "MORTUARY",
-        "ANTENATAL"
+        "ANTENATAL",
+        "SPECIALTY"
        ]
       },
       "description": "Only charge codes that an ACTIVE service mapping of this kind uses."
@@ -3077,6 +3097,117 @@
      },
      "422": {
       "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/specialty-sessions": {
+   "post": {
+    "operationId": "BillingApi_post_specialty_sessions",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": false,
+    "x-java-service-method": "worklists.specialtySession",
+    "x-required-permission": "m19:session_capture",
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Stored. added is false when this session was already on the bill.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "sessionId",
+          "added"
+         ],
+         "properties": {
+          "sessionId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "added": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "description": "Bed-day census now: one BED_DAY service per admitted patient per hospital day whose census time (M19 setting bed_day_census_hour, facility time zone) the stay covers; idempotent. Priced only by the governed BED_DAY mapping of the ward; otherwise UNPRICED. 422 facility_time_zone_not_configured or inpatient_feed_not_configured.",
+    "summary": "A session recorded in a specialty clinic, from the specialty service: stored once and priced by the tariff of its specialty.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "sessionId",
+         "patientRef",
+         "specialtyCode",
+         "recordedAt"
+        ],
+        "properties": {
+         "sessionId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "patientRef": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "specialtyCode": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.:-]{1,40}$"
+         },
+         "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+         }
+        }
+       }
+      }
      }
     }
    }
@@ -6999,6 +7130,94 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "worklists.unpriced",
+    "x-required-permission": "m19:read",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/worklists/without-price": {
+   "get": {
+    "operationId": "BillingApi_get_worklists_without_price",
+    "summary": "Active laboratory tests, imaging examinations in use and medicines the pharmacy holds or was asked for that have no price in force: {total, counts:{LAB_TEST|IMAGING|DISPENSE:{active,withoutPrice}}, unread:[kinds that could not be read], items:[{sourceKind,sourceCode,name}]}.",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "gaps.withoutPrice",
+    "x-required-permission": "m19:read",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/worklists/quantity-missing": {
+   "get": {
+    "operationId": "BillingApi_get_worklists_quantity_missing",
+    "summary": "Prescriptions of the last 7 days of patients who are not admitted, without a quantity to give, so they cannot be charged until the prescriber writes it: {read, configured (false while the automatic charging is not set up), items:[{prescriptionRef,patientRef,productCode,occurredAt}]}.",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "gaps.withoutQuantity",
     "x-required-permission": "m19:read",
     "parameters": [],
     "responses": {
@@ -11667,6 +11886,8 @@
             "type": "string",
             "pattern": "^[A-Z]{3}$"
            },
+           "currencyNameEn": {"type": "string"},
+           "currencyNameFr": {"type": "string"},
            "chargeCode": {
             "type": "string"
            }
@@ -11736,6 +11957,8 @@
             "type": "string",
             "pattern": "^[A-Z]{3}$"
            },
+           "currencyNameEn": {"type": "string"},
+           "currencyNameFr": {"type": "string"},
            "chargeCode": {
             "type": "string"
            }
@@ -11773,6 +11996,147 @@
      "m19:medicine_price_read",
      "m19:read"
     ]
+   }
+  },
+  "/api/v1/operations/M19/billing/payment-states": {
+   "get": {
+    "operationId": "getServicePaymentStates",
+    "x-java-controller": "ServicePaymentsApi",
+    "x-java-service-method": "service.states",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-required-permission-any": ["m19:clearance_read", "m19:lab_price_read", "m19:medicine_price_read", "m19:read"],
+    "x-browser-reachable": true,
+    "summary": "Whether the patient has paid for ordered services, for the department that gives them: laboratory order items (LAB_TEST), imaging requests (IMAGING), prescription lines (MEDICINE), theatre cases (PROCEDURE), reserved units of blood (TRANSFUSION) or transport requests (AMBULANCE). The state only, never an amount. Read-only; m19:clearance_read or m19:read, or m19:lab_price_read for LAB_TEST and m19:medicine_price_read for MEDICINE.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "enum": [
+        "LAB_TEST",
+        "IMAGING",
+        "MEDICINE",
+        "PROCEDURE",
+        "TRANSFUSION",
+        "AMBULANCE"
+       ]
+      }
+     },
+     {
+      "name": "ref",
+      "in": "query",
+      "required": true,
+      "description": "Repeated, 1 to 100.",
+      "schema": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 100,
+       "items": {
+        "type": "string",
+        "format": "uuid"
+       }
+      }
+     },
+     {
+      "name": "patient",
+      "in": "query",
+      "required": false,
+      "description": "Repeated. Patients to answer paysLater for.",
+      "schema": {
+       "type": "array",
+       "maxItems": 100,
+       "items": {
+        "type": "string",
+        "format": "uuid"
+       }
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Payment states",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "items",
+          "paysLater"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "ref",
+             "paymentState"
+            ],
+            "properties": {
+             "ref": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "paymentState": {
+              "enum": [
+               "PAID",
+               "PART_PAID",
+               "NOT_PAID",
+               "INSURED",
+               "EXEMPT",
+               "NO_PRICE",
+               "NOT_CHARGED"
+              ]
+             },
+             "paysLater": {
+              "type": "boolean",
+              "description": "Present and true when the service was ordered while the patient was an emergency: it is given before the payment, also after the emergency has ended."
+             }
+            }
+           }
+          },
+          "paysLater": {
+           "type": "array",
+           "description": "Those of the given patients who are treated before they pay: admitted now, or an emergency now (visit type, payment choice or an emergency case), read from the clinical rule at this moment. Empty and paysLaterKnown false when it cannot be read.",
+           "items": {
+            "type": "string",
+            "format": "uuid"
+           }
+          },
+          "paysLaterKnown": {
+           "type": "boolean",
+           "description": "False when it cannot be told now who is admitted or an emergency. The payment states still hold."
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "capability_denied"
+     },
+     "409": {
+      "description": "The stated work cannot be done in the current state."
+     },
+     "503": {
+      "description": "billing_unavailable or module_not_authorized: billing is down. The department goes on with the care and records it."
+     },
+     "422": {
+      "description": "Invalid input."
+     }
+    }
    }
   },
   "/api/v1/operations/M19/billing/lab-payment": {
@@ -11877,6 +12241,8 @@
            "currency": {
             "type": "string"
            },
+           "currencyNameEn": {"type": "string"},
+           "currencyNameFr": {"type": "string"},
            "testsBilled": {
             "type": "integer",
             "minimum": 0

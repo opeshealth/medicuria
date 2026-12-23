@@ -1,4 +1,5 @@
 "use client";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {Ban,Check,Download,Pencil,Plus,Save,Send,X} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -21,6 +22,7 @@ const T={
   lead03:"Ask for the permissions a member of staff needs for a shift. Another administrator approves before anything is granted.",
   lead05:"See who holds access now, withdraw it at once when needed, and read the history of every change.",
   requests:"Permission requests",newRequest:"New permission request",actor:"Staff member",
+  reserved:"Confidential, in no job at the start: programmes:followup:read and programmes:followup:command (HIV and tuberculosis follow-up), m17:restricted_specialty (mental health). Give them only to a job that needs them. The person signs in again to receive them.",
   perms:"Permissions (separated by commas)",permsHeld:"Permissions",profile:"Hospital role profile",noProfile:"No profile (enter permissions)",
   manage:"Role profiles of this hospital",install:"Add the standard profiles",editProfile:"Edit",newProfile:"New profile",saveProfile:"Save profile",code:"Short name (capital letters, digits, _)",
   nameEn:"English name",nameFr:"French name",category:"Category",services:"Work areas (separated by commas)",inUse:"In use",off:"Switched off",
@@ -38,6 +40,7 @@ const T={
   lead03:"Demandez les permissions dont un membre du personnel a besoin pour un quart. Un autre administrateur approuve avant tout octroi.",
   lead05:"Voyez qui détient un accès, retirez-le immédiatement si nécessaire et consultez l'historique de chaque changement.",
   requests:"Demandes de permissions",newRequest:"Nouvelle demande de permissions",actor:"Membre du personnel",
+  reserved:"Confidentiels, dans aucun poste au départ : programmes:followup:read et programmes:followup:command (suivi VIH et tuberculose), m17:restricted_specialty (santé mentale). Ne les donnez qu’à un poste qui en a besoin. La personne se reconnecte pour les recevoir.",
   perms:"Permissions (séparées par des virgules)",permsHeld:"Permissions",profile:"Profil de rôle hospitalier",noProfile:"Aucun profil (saisir les permissions)",
   manage:"Profils de rôle de cet hôpital",install:"Ajouter les profils standard",editProfile:"Modifier",newProfile:"Nouveau profil",saveProfile:"Enregistrer le profil",code:"Nom court (majuscules, chiffres, _)",
   nameEn:"Nom anglais",nameFr:"Nom français",category:"Catégorie",services:"Secteurs de travail (séparés par des virgules)",inUse:"Utilisé",off:"Désactivé",
@@ -83,7 +86,7 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
   if(screen==="M33-S03"){const p=await call<{items:ProfileRow[]}>("GET","profiles");setProfiles(p.ok?p.data.items:[]);setProfilesFailure(p.ok?null:{status:p.status,code:p.code});}
   const results=await Promise.all([...reqs,...rest]);
   const bad=results.find(r=>!r.ok);
-  if(bad&&!bad.ok){setState(bad.status===401?"signin":bad.status===403?"forbidden":"error");setCode(bad.code);return;}
+  if(bad&&!bad.ok){setState(bad.status===401?stayOpen("ready","signin"):bad.status===403?"forbidden":"error");setCode(bad.code);return;}
   if(screen==="M33-S03"){const r=results[0];if(r.ok)setRequests((r.data as {items:RequestRow[]}).items);}
   else{
    const g=results[0],a=results[1];
@@ -206,7 +209,7 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
       <Field lang={lang} label={t.nameEn} required><input value={edit.nameEn} maxLength={120} onChange={e=>setEdit({...edit,nameEn:e.target.value})}/></Field>
       <Field lang={lang} label={t.nameFr} required><input value={edit.nameFr} maxLength={120} onChange={e=>setEdit({...edit,nameFr:e.target.value})}/></Field>
       <Field lang={lang} label={t.services} optional wide><input value={edit.audiences} onChange={e=>setEdit({...edit,audiences:e.target.value})}/></Field>
-      <Field lang={lang} label={t.perms} optional wide><input value={edit.permissions} onChange={e=>setEdit({...edit,permissions:e.target.value})}/></Field>
+      <Field lang={lang} label={t.perms} optional wide hint={t.reserved}><input value={edit.permissions} onChange={e=>setEdit({...edit,permissions:e.target.value})}/></Field>
       <CheckField lang={lang} label={t.inUse} checked={edit.active} onChange={active=>setEdit({...edit,active})}/>
       <FormActions primary={t.saveProfile} primaryClassName="button-secondary" icon={<Save aria-hidden="true"/>} busy={busy} secondary={<Button icon={X} onClick={()=>setEdit(null)}>{t.cancel}</Button>}/>
      </FormSection></form>}

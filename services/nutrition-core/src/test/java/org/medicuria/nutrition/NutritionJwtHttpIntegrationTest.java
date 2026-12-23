@@ -138,7 +138,7 @@ class NutritionJwtHttpIntegrationTest {
   assertEquals(401,call("GET",path,token(KEYS,ISSUER,AUDIENCE,List.of("m26:worklist_read"),600,-60,Map.of(),CELL,FAC),null).statusCode(),"expired token");
   assertEquals(401,call("GET",path,token(KEYS,ISSUER,AUDIENCE,List.of("m26:worklist_read"),-10,600,Map.of(),CELL,FAC),null).statusCode(),"expired grant");
   assertEquals(401,call("GET",path,token(KEYS,ISSUER,AUDIENCE,List.of("m26:worklist_read"),3600,600,Map.of(),CELL,FAC),null).statusCode(),"grant longer than 15 minutes");
-  assertEquals(403,call("GET",path,token(KEYS,ISSUER,AUDIENCE,List.of("m26:worklist_read","m26:root"),600,600,Map.of(),CELL,FAC),null).statusCode(),"unknown permission");
+  assertEquals(403,call("GET",path,token(KEYS,ISSUER,AUDIENCE,List.of("m26:root"),600,600,Map.of(),CELL,FAC),null).statusCode(),"a right this service does not know gives nothing");
   assertEquals(401,call("GET",path,token(KEYS,ISSUER,AUDIENCE,List.of("m26:worklist_read"),600,600,Map.of("medicuria_facility","nope"),CELL,FAC),null).statusCode(),"malformed scope claim");
   var none=new PlainJWT(new JWTClaimsSet.Builder().issuer(ISSUER).audience(AUDIENCE).subject(USER.toString()).expirationTime(java.util.Date.from(Instant.now().plusSeconds(600))).build()).serialize();
   assertEquals(401,call("GET",path,none,null).statusCode(),"unsigned (alg none) token");

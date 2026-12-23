@@ -4,7 +4,7 @@
  * the last delivery, and the messages and prescriptions nobody received, with the reason and "Send again". Each service decides who may read its part;
  * a part this person may not read is left out. Neither list carries a patient's name.
  */
-import {RefreshCw,Send} from "lucide-react";
+import {RefreshCw,Send,Link2,MailWarning} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -65,7 +65,7 @@ export function ServiceLinks(){
   ...(p&&typeof p==="object"?p.items.map(i=>({key:i.deliveryId,kind:"pharmacy" as const,id:i.deliveryId,what:say("Prescription ","Ordonnance ")+(i.orderRef?i.orderRef.slice(0,8).toUpperCase():"—"),when:i.occurredAt,why:handOffReason(i.reason,lang),can:i.canSendAgain})):[])];
  const failed=[c==="failed"?say("the clinical service","le service clinique"):"",p==="failed"?say("the pharmacy","la pharmacie"):""].filter(Boolean);
  return <section className={styles.panel} aria-labelledby="links-h">
-  <h2 id="links-h">{say("Links between services","Liaisons entre les services")}</h2>
+  <h2 id="links-h"><Link2 aria-hidden="true" size={20}/> {say("Links between services","Liaisons entre les services")}</h2>
   <div className={styles.actions}><button type="button" className="button-secondary" onClick={again}><RefreshCw aria-hidden="true"/>{say("Refresh","Actualiser")}</button></div>
   {failed.length>0&&<p role="status" className={styles.hint}>{say("Could not be read: ","Lecture impossible : ")+failed.join(", ")+". "+say("This does not mean that all is well.","Cela ne signifie pas que tout va bien.")}</p>}
   {word&&<p role={word.ok?"status":"alert"}>{word.text}</p>}
@@ -73,7 +73,7 @@ export function ServiceLinks(){
    <thead><tr><th scope="col">{say("Link","Liaison")}</th><th scope="col">{say("State","État")}</th><th scope="col">{say("Waiting","En attente")}</th><th scope="col">{say("Oldest waiting since","Le plus ancien attend depuis")}</th><th scope="col">{say("Last delivery","Dernière remise")}</th></tr></thead>
    <tbody>{links.map(l=><tr key={l.key}><td>{l.name}</td><td><Badge tone={toneFor(l.late?"DOWN":"HEALTHY")}>{l.late?say("Late","En retard"):say("Working","En marche")}</Badge></td><td>{String(l.waiting)}</td><td>{at(l.oldest)}</td><td>{at(l.last)}</td></tr>)}</tbody>
   </table></div>}
-  <h3>{say("Not received by the other service","Non reçus par l’autre service")}</h3>
+  <h3><MailWarning aria-hidden="true" size={18}/> {say("Not received by the other service","Non reçus par l’autre service")}</h3>
   {lost.length===0?<p className={styles.hint}>{failed.length?say("Not known for the part that could not be read.","Inconnu pour la partie qui n’a pas pu être lue."):say("None.","Aucun.")}</p>
    :<div className={`${styles.tableWrap} ${styles.tableKeep}`}><table className={styles.table}>
     <thead><tr><th scope="col">{say("What","Quoi")}</th><th scope="col">{say("Since","Depuis")}</th><th scope="col">{say("Reason","Motif")}</th><th scope="col">{say("Action","Action")}</th></tr></thead>

@@ -21,10 +21,10 @@ export type Paper=(typeof PAPERS)[number];
 
 export const LETTERHEAD_TEXT={
  en:{noName:"Hospital name not set in the hospital settings",taxNumber:"NIU",licenceNumber:"Licence",address:"Address",phone:"Telephone",email:"Email",hours:"Opening hours",number:"No.",date:"Date",
-  scan:"Scan to verify",confidential:"Confidential: protected medical information.",page:"Page",notConnected:"Not connected",verificationCode:"verification code",copyNumber:"copy number",
+  scan:"Scan to verify",confidential:"Confidential: protected medical information.",page:"Page",notConnected:"Not available yet",verificationCode:"verification code",copyNumber:"copy number",
   prepared:"Prepared by",stamp:"Signature and stamp",nameSignDate:"Name, signature, date",printedBy:"Printed by",printed:"Printed",patient:"Patient"},
  fr:{taxNumber:"NIU",licenceNumber:"Autorisation",noName:"Nom de l’hôpital non renseigné dans les paramètres",address:"Adresse",phone:"Téléphone",email:"E-mail",hours:"Heures d’ouverture",number:"N°",date:"Date",
-  scan:"Scannez pour vérifier",confidential:"Confidentiel : informations médicales protégées.",page:"Page",notConnected:"Non connecté",verificationCode:"code de vérification",copyNumber:"numéro d’exemplaire",
+  scan:"Scannez pour vérifier",confidential:"Confidentiel : informations médicales protégées.",page:"Page",notConnected:"Pas encore disponible",verificationCode:"code de vérification",copyNumber:"numéro d’exemplaire",
   prepared:"Établi par",stamp:"Signature et cachet",nameSignDate:"Nom, signature, date",printedBy:"Imprimé par",printed:"Imprimé le",patient:"Patient"},
 } as const;
 

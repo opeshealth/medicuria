@@ -1532,7 +1532,8 @@
     "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
     "x-parity-level": "routes, methods, permissions and request DTO field names; response bodies are JSON documented by the Java service",
     "x-java-service-method": "store.coverages",
-    "x-required-permission": "m20:read",
+    "x-required-permission-any": ["m20:cover_read", "m20:read"],
+    "description": "With patientRef, each cover also carries payer_name. m20:cover_read (reception desk) is enough for one named patient and gives id, patient_ref, payer_id, payer_name, policy_ref, member_ref, dates and status; without patientRef it is refused.",
     "parameters": [
      {
       "name": "patientRef",

@@ -7,8 +7,14 @@ import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space, colors, type as typeScale } from '../../src/theme';
 import { useT } from '../../src/i18n/g9';
 import { ErrorCard, errMsg } from '../../src/g4/ui';
+import { errorText } from '../../src/consult/text';
 import { PatientField } from '../../src/patient/form';
-import { getStaffProfile, updateStaffProfile } from '../../src/g9/api';
+import { getStaffProfile, NotLinkedToHr, updateStaffProfile } from '../../src/g9/api';
+
+/** HR keeps no field for these yet (about, marital status, religion, years, photo): asking for them would lose what the person types. Turn on when it does. */
+const HR_KEEPS_PERSONAL = false;
+/** The service's own rule for a phone number. */
+const PHONE = /^\+?[0-9][0-9 ().-]{4,28}$/;
 
 const MARITAL = ['single', 'married', 'divorced', 'widowed', 'separated', 'other'] as const;
 
@@ -86,7 +92,7 @@ function CameraSheet({ onClose, onShot, labels }: { onClose: () => void; onShot:
 export default function StaffEditProfile() {
   const t = useT();
   const router = useRouter();
-  const { palette, highContrast, textScale } = useA11y();
+  const { palette, highContrast, textScale, language } = useA11y();
   const wide = useWindowDimensions().width >= 768;
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -103,6 +109,9 @@ export default function StaffEditProfile() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [unread, setUnread] = useState<string | null>(null);
+  const [again, setAgain] = useState(0);
+  const words = (e: unknown, fallback: string) => (e instanceof NotLinkedToHr ? t.notLinked : errMsg({ message: errorText(e, language) }, fallback));
 
   useEffect(() => {
     (async () => {
@@ -119,46 +128,60 @@ export default function StaffEditProfile() {
         setLicense(p.license_number ?? '');
         setYears(p.years_experience != null ? String(p.years_experience) : '');
         setPhoto(p.photo ?? null);
-      } catch { /* keep empty */ } finally { setLoaded(true); }
+        setUnread(null);
+      } catch (e) { setUnread(words(e, t.loadError)); } finally { setLoaded(true); }
     })();
-  }, []);
+    // Read once, and again only when asked: a change of language must not replace what was typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [again]);
 
   function fail(m: string) { setError(m); }
 
   async function save() {
-    if (!name.trim()) return fail('Please enter your name.');
+    if (!name.trim()) return fail(t.nameNeeded);
+    if (phone.trim() && !PHONE.test(phone.trim())) return fail(t.phoneWrong);
     setError(null); setBusy(true);
     try {
       await updateStaffProfile({
-        name: name.trim(), phone: phone.trim() || undefined, photo: photo ?? undefined,
-        about: about.trim() || undefined, address: address.trim() || undefined,
+        name: name.trim(), phone: phone.trim(), photo: photo ?? undefined,
+        about: about.trim() || undefined, address: address.trim(),
         marital_status: marital ?? undefined, religion: religion.trim() || undefined,
         professional_field: field.trim() || undefined, specialty: specialty.trim() || undefined,
         license_number: license.trim() || undefined,
         years_experience: years.trim() ? Number(years) : undefined,
       });
       router.back();
-    } catch (e) { fail(errMsg(e, t.loadError)); } finally { setBusy(false); }
+    } catch (e) { fail(words(e, t.profileNotSaved)); } finally { setBusy(false); }
   }
 
-  const maritalWords: Record<string, string> = { single: 'Single', married: 'Married', divorced: 'Divorced', widowed: 'Widowed', separated: 'Separated', other: 'Other' };
-
   if (!loaded) return <Screen accessibilityLabel={t.profile}><AppText>{t.loading}</AppText></Screen>;
+  // Without the present details a save could empty them, so the form opens only once they are read.
+  if (unread) {
+    return (
+      <Screen accessibilityLabel={t.profile}>
+        <ErrorCard text={unread} retry={t.retry} onRetry={() => { setLoaded(false); setAgain(again + 1); }} />
+        <Button variant="secondary" label={t.back} onPress={() => router.back()} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen accessibilityLabel={t.profile}>
       <View style={{ width: '100%', maxWidth: wide ? 560 : undefined, alignSelf: 'center', gap: 14, flexGrow: 1, paddingTop: space(2) }}>
         <AppText variant="title" style={{ fontSize: typeScale.title * textScale }} accessibilityRole="header">{t.profile}</AppText>
         <View style={{ gap: 14, paddingTop: space(1) }}>
-          <PatientField label={t.fullName} value={name} onChangeText={setName} autoComplete="name" />
-          <PatientField label={t.phoneNumber} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+          <PatientField label={t.fullName} value={name} onChangeText={setName} autoComplete="name" maxLength={120} />
+          <PatientField label={t.phoneNumber} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={30} />
+          <PatientField label={t.address} value={address} onChangeText={setAddress} maxLength={200} />
+          {HR_KEEPS_PERSONAL ? <>
           <PatientField label={t.about} value={about} onChangeText={setAbout} multiline />
-          <PatientField label={t.address} value={address} onChangeText={setAddress} />
-          <Chips label={t.maritalStatus} value={marital} options={MARITAL as unknown as readonly string[]} words={maritalWords} onPick={setMarital} />
+          <Chips label={t.maritalStatus} value={marital} options={MARITAL as unknown as readonly string[]} words={t.maritalWords} onPick={setMarital} />
           <PatientField label={t.religion} value={religion} onChangeText={setReligion} />
-          <PatientField label={t.profField} value={field} onChangeText={setField} />
-          <PatientField label={t.specialty} value={specialty} onChangeText={setSpecialty} />
-          <PatientField label={t.licenseNumber} value={license} onChangeText={setLicense} />
+          </> : null}
+          <PatientField label={t.profField} value={field} onChangeText={setField} editable={HR_KEEPS_PERSONAL} />
+          <PatientField label={t.specialty} value={specialty} onChangeText={setSpecialty} editable={HR_KEEPS_PERSONAL} />
+          <PatientField label={t.licenseNumber} value={license} onChangeText={setLicense} editable={HR_KEEPS_PERSONAL} />
+          {HR_KEEPS_PERSONAL ? <>
           <PatientField label={t.yearsExp} value={years} onChangeText={(v) => setYears(v.replace(/[^0-9]/g, '').slice(0, 2))} keyboardType="number-pad" />
           <View style={{ gap: 8 }}>
             <AppText variant="secondary" color={palette.slate}>{t.optionalPhoto}</AppText>
@@ -168,12 +191,13 @@ export default function StaffEditProfile() {
               <AppText weight="semibold" color={highContrast ? colors.ink : palette.clinicalNavy}>{photo ? t.changePhoto : t.addPhoto}</AppText>
               <View style={{ flex: 1 }} />
               {photo && (
-                <Pressable accessibilityRole="button" accessibilityLabel={t.removePhoto} onPress={() => setPhoto(null)} hitSlop={6} style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: highContrast ? colors.ink : palette.silverMist }}>
+                <Pressable accessibilityRole="button" accessibilityLabel={t.removePhoto} onPress={() => setPhoto(null)} hitSlop={6} style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: highContrast ? colors.ink : palette.silverMist }}>
                   <Icon name="close" size={18} color={highContrast ? colors.ink : palette.danger} />
                 </Pressable>
               )}
             </Pressable>
           </View>
+          </> : <AppText variant="secondary" color={palette.slate}>{t.heldByHr}</AppText>}
           {!!error && <ErrorCard text={error} retry={t.retry} />}
         </View>
         <View style={{ flexGrow: 1 }} />

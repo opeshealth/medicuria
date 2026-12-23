@@ -11,6 +11,11 @@ test("shift swap routes are reachable and nothing else under them",()=>{
  assert.equal(isAllowed("POST",`roster-swaps/${ID}/delete`),false);
  assert.equal(isAllowed("POST","roster-swaps/not-an-id/decision"),false);
 });
+test("the held-out pay of an approver is approved by POST only (V1546)",()=>{
+ assert.equal(isAllowed("POST",`runs/${ID}/held-pay/approval`),true);
+ assert.equal(isAllowed("GET",`runs/${ID}/held-pay/approval`),false);
+ assert.equal(isAllowed("POST",`runs/${ID}/held-pay`),false);
+});
 test("read-only HR lists are reachable by GET only",()=>{
  for(const p of ["contracts","credentials","badges",`staff/${ID}/account-link`,"roster-revisions","attendance/imports","overtime","visitors/on-site","visitors/blocked"]){
   assert.equal(isAllowed("GET",p),true,p);

@@ -19,6 +19,7 @@
  *   const {status,body}=await cachedGetJson("/api/registry/proxy/read/"+id,{signal,ttlMs:30_000});
  *   const fresh=await cachedGetJson(url,{signal,fresh:true}); // user pressed Refresh: skip the memory, still share an identical in-flight read
  */
+import {rememberPatientNumbers} from "./registry/patient-number.mjs";
 export const DEFAULT_TTL_MS=30_000;
 
 const defaultFetch=(url,signal)=>fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal});
@@ -41,7 +42,7 @@ export function createRequestCache({fetcher=defaultFetch,now=Date.now,maxEntries
    try{
     const res=await fetcher(url,controller.signal);
     if(!res.ok)return {status:res.status,body:null,ok:false};
-    try{return {status:res.status,body:await res.json(),ok:res.status===200};}catch{return {status:0,body:null,ok:false};}
+    try{const body=await res.json();rememberPatientNumbers(body);return {status:res.status,body,ok:res.status===200};}catch{return {status:0,body:null,ok:false};}
    }catch{return {status:0,body:null,ok:false};}
    finally{if(inflight.get(url)===entry)inflight.delete(url);}
   })();

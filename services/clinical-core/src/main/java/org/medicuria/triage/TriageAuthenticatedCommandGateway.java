@@ -181,11 +181,12 @@ public final class TriageAuthenticatedCommandGateway {
    return result;
   }
   boolean destination=input.action().equals("HANDOVER_DESTINATION");
-  if(input.action().equals("REASSESSMENT_COMPLETED"))return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),action,withCritical(actor,scope,command,null));
-  if(follower==null||!destination&&!priorityAction)return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),action);
+  if(input.action().equals("REASSESSMENT_COMPLETED"))return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),action,withReminder(actor,command,null,withCritical(actor,scope,command,null)));
+  var reminder=priorityAction?withReminder(actor,command,policy,null):null;
+  if(follower==null||!destination&&!priorityAction)return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),action,reminder);
   var changed=new TriageCase[1];
   UnaryOperator<TriageCase> recorded=action;
-  var result=coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->changed[0]=recorded.apply(c));
+  var result=coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->changed[0]=recorded.apply(c),reminder);
   // After the case is committed the consultation queue follows it. A failure here never undoes or hides the recorded decision.
   if(changed[0]!=null)try{follower.follow(actor,changed[0],destination,command.trustedNow());}
   catch(RuntimeException e){System.err.println("consultation queue did not follow a triage command: "+e.getClass().getSimpleName());}
@@ -243,6 +244,29 @@ public final class TriageAuthenticatedCommandGateway {
   return (transaction,after)->{
    if(first!=null)first.with(transaction,after);
    if(TriageEscalationRelay.beyond(after,limits))TriageEscalationRelay.raiseCritical(transaction,actor,after,command.commandId());
+  };
+ }
+ /** Books the message that says a reassessment is due (TriageEscalationRelay.remind), on the transaction that starts its clock. */
+ @FunctionalInterface public interface ReassessmentAlert { void remind(java.sql.Connection decision,TrustedAccessContext actor,TriageCase after,UUID command,java.time.Instant due) throws java.sql.SQLException; }
+ private volatile ReassessmentAlert reassessmentAlert;
+ public TriageAuthenticatedCommandGateway remindingReassessment(ReassessmentAlert alert){this.reassessmentAlert=alert;return this;}
+ /**
+  * The work joined to a priority or a finished reassessment, with the reminder of the next one added. The time is the hospital's own (its active
+  * acuity policy); a level without a time books nothing, and a policy that cannot be read never stops the nurse.
+  */
+ private TriageCommandCoordinator.Joined withReminder(TrustedAccessContext actor,TriageCommand command,TriageAcuityPolicy known,TriageCommandCoordinator.Joined first){
+  var alert=reassessmentAlert;
+  if(alert==null||acuity==null)return first;
+  TriageAcuityPolicy read=known;
+  if(read==null)try{read=acuity.active(actor).orElse(null);}
+  catch(RuntimeException unreadable){System.err.println("the acuity policy was not read for a reassessment reminder: "+unreadable.getClass().getSimpleName());}
+  if(read==null)return first;
+  final TriageAcuityPolicy inForce=read;
+  return (transaction,after)->{
+   if(first!=null)first.with(transaction,after);
+   if(after.clinicianPriority()==null)return;
+   var due=TriageAcuityPolicy.reassessmentBasis(after).flatMap(basis->inForce.reassessmentDueAt(after.clinicianPriority(),basis));
+   if(due.isPresent())alert.remind(transaction,actor,after,command.commandId(),due.get());
   };
  }
  private volatile SignDestination destination;

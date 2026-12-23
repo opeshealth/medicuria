@@ -14,6 +14,7 @@
  */
 import {useEffect,useRef,useState} from "react";
 import {AlertTriangle,ArrowLeftRight,Bell,Check,Clock,History,ListChecks,MessageSquare,OctagonAlert,Pencil,Repeat,Send,User,X} from "lucide-react";
+import {WordIcon} from "../ui/WordIcon";
 import Link from "next/link";
 import {InFrontDialog} from "../dashboards/kit";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -190,8 +191,8 @@ export function NurseTaskPanel({task,mine,lang,onClose,onChanged}:{task:Json;min
    {late!==null&&<div className={d2.acts}><Link className="button-secondary" href="/workforce/nurse?view=incidents"><OctagonAlert aria-hidden="true"/>{t.reportIncident}</Link></div>}
    {open&&mine&&<div className={d2.tpBox+" "+d2.tpDo}>
     <h3 className={d2.tpH}><Pencil aria-hidden="true"/>{t.record}</h3>
-    <label className={d2.tpLabel}>{t.result}<input className={d2.tpIn} value={result} maxLength={200} onChange={e=>{setError("");setResult(e.target.value);}}/></label>
-    <label className={d2.tpLabel}>{t.note}<input className={d2.tpIn} value={note} maxLength={300} onChange={e=>{setError("");setNote(e.target.value);}}/></label>
+    <label className={d2.tpLabel}><WordIcon words={t.result}/>{t.result}<input className={d2.tpIn} value={result} maxLength={200} onChange={e=>{setError("");setResult(e.target.value);}}/></label>
+    <label className={d2.tpLabel}><WordIcon words={t.note}/>{t.note}<input className={d2.tpIn} value={note} maxLength={300} onChange={e=>{setError("");setNote(e.target.value);}}/></label>
     <div className={d2.acts}><button type="button" className="button-primary" disabled={!!busy} aria-busy={busy==="perform"||undefined} onClick={markDone}><Check aria-hidden="true"/>{busy==="perform"?t.saving:t.markDone}</button>
      {repeating&&!stopped&&<button type="button" className="button-secondary" disabled={!!busy} aria-busy={busy==="skip"||undefined} onClick={()=>void skipRound()}>{t.skip}</button>}</div>
    </div>}
@@ -209,14 +210,14 @@ export function NurseTaskPanel({task,mine,lang,onClose,onChanged}:{task:Json;min
     <ol className={d2.tpLines}>{events.slice().reverse().map(e=><li key={String(e.seq)}><b>{str(e.at)?showTime(str(e.at),{part:"time"}):"—"}</b><span>{evWords(e)}</span></li>)}</ol>
    </section>
    {open&&<div className={d2.tpBox}>
-    <label className={d2.tpLabel}>{t.pass}<select className={d2.tpIn} value={to} onChange={e=>setTo(e.target.value)}><option value="">{t.choose}</option>
+    <label className={d2.tpLabel}><WordIcon words={t.pass}/>{t.pass}<select className={d2.tpIn} value={to} onChange={e=>setTo(e.target.value)}><option value="">{t.choose}</option>
      {staff.entries.filter(e=>e.userRef&&e.userRef.toLowerCase()!==str(detail.assignedTo).toLowerCase()).map(e=><option key={e.userRef!} value={e.userRef!}>{e.displayName}</option>)}</select></label>
     <div className={d2.acts}>
      <button type="button" className="button-secondary" disabled={!!busy||!to} aria-busy={busy==="assign"||undefined} onClick={()=>void send("assign",{assigneeId:to.toLowerCase()},fill(t.passed,{n:name(to)}))}><ArrowLeftRight aria-hidden="true"/>{t.reassign}</button>
      {!mine&&<button type="button" className="button-secondary" disabled={!!busy} onClick={()=>void remind()}><Bell aria-hidden="true"/>{t.remind}</button>}
      {!mine&&repeating&&!stopped&&<button type="button" className="button-secondary" disabled={!!busy} aria-busy={busy==="stopRepeat"||undefined} onClick={()=>void stopRepeating()}><X aria-hidden="true"/>{t.stopRepeat}</button>}
     </div>
-    <label className={d2.tpLabel}>{t.cancelReason}<select className={d2.tpIn} value={reason} onChange={e=>setReason(e.target.value)}><option value="">{t.choose}</option>
+    <label className={d2.tpLabel}><WordIcon words={t.cancelReason}/>{t.cancelReason}<select className={d2.tpIn} value={reason} onChange={e=>setReason(e.target.value)}><option value="">{t.choose}</option>
      {NURSING_REASONS.task.map(r=><option key={r.code} value={r.code}>{r[lang]}</option>)}</select></label>
     <div className={d2.acts}><button type="button" className="button-danger" disabled={!!busy||!reason} aria-busy={busy==="cancel"||undefined} onClick={()=>void send("cancel",{reasonCode:reason},t.cancelled)}><X aria-hidden="true"/>{t.cancel}</button></div>
    </div>}

@@ -60,6 +60,14 @@ final class EmergencyCaseEventsPgIntegrationTest {
   assertEquals(1,events.history(caseId).size());
  }
 
+ @Test void aPoliceCaseIsMarkedAlsoAfterTheOutcome() throws Exception {
+  events.record(staff,UUID.randomUUID(),caseId,patient,"OUTCOME","DISCHARGED",null,start);
+  events.record(staff,UUID.randomUUID(),caseId,patient,"POLICE_CASE","PV 12/2026","Police request received",start.plusSeconds(10));
+  events.record(staff,UUID.randomUUID(),caseId,patient,"POLICE_CASE",null,"Injury certificate given",start.plusSeconds(20));
+  assertThrows(ConsultationJdbc.Refused.class,()->events.record(staff,UUID.randomUUID(),caseId,patient,"CARE_NOTE",null,"Late note",start.plusSeconds(30)));
+  assertEquals(List.of("PV 12/2026"),events.history(caseId).stream().filter(e->"POLICE_CASE".equals(e.kind())&&e.code()!=null).map(EmergencyCaseEvents.Event::code).toList());
+ }
+
  @Test void anotherFacilitySeesNothing() throws Exception {
   events.record(staff,UUID.randomUUID(),caseId,patient,"STAGE","TREATMENT",null,start);
   assertTrue(otherEvents.history(caseId).isEmpty());

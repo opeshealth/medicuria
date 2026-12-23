@@ -14,7 +14,11 @@
  *    (M04, V700), read again after each save. The score is NEWS2 through lib/triage-news, from the last complete set of vital signs.
  * A refused or failed read is said in words inside the drawn block; it is never shown as "nothing to do".
  */
+import {useCurrentStaff} from "../app-shell/CurrentStaff";
+import {handsSince} from "../app-shell/person-now";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {BedMark} from "../ui/BedMark";
+import {WordIcon} from "../ui/WordIcon";
 import {CloudOff,ArrowUpDown,Printer,Search,Activity,ArrowLeft,ArrowLeftRight,ArrowRight,Bandage,Bed,Check,CircleHelp,ClipboardPlus,Droplet,Droplets,Footprints,HeartPulse,LineChart,LogOut,NotebookText,Pencil,Phone,Pill,Plus,RotateCw,Siren,Stethoscope,Syringe,TriangleAlert,Wind,X} from "lucide-react";
 import type {AllergyState} from "../dashboards/kit/index";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
@@ -235,10 +239,10 @@ export function WardRound({lang,role="nurse",wardLabel,beds,nameOf:givenNameOf,i
     <thead><tr>
      {([["bed",t.wardAndBed],["patient",t.patient],["inFor",t.inFor],["toCheck",t.toCheck],["last",t.lastEntry]] as [SortKey,string][]).map(([k,label])=>
       <th scope="col" key={k} aria-sort={sort.key===k?(sort.dir===1?"ascending":"descending"):undefined}><button type="button" className={styles.sortBtn} onClick={()=>setSort(s=>({key:k,dir:s.key===k?-s.dir as 1|-1:1}))}>{label}<ArrowUpDown aria-hidden="true"/></button></th>)}
-     <th scope="col">{t.action}</th>
+     <th scope="col"><WordIcon words={t.action}/>{t.action}</th>
     </tr></thead>
     <tbody>{shown.map(b=>{const p=plans.get(b.encounterId);return <tr key={b.bedId} data-ward-round-bed={b.bed}>
-     <td data-label={t.wardAndBed}><b className={styles.n}>{where(b)}</b></td>
+     <td data-label={t.wardAndBed}><b className={styles.n}><BedMark/>{where(b)}</b></td>
      <td data-label={t.patient}><b className={styles.n}>{nameOf(b.patientId)}</b></td>
      <td data-label={t.inFor}>{!p?"…":p.phase==="ready"?(p.admissionReason?p.admissionReason+(dayOf(b.assignedAt)?" · "+fill(t.dayN,{n:String(dayOf(b.assignedAt))}):""):<span className={styles.g}>{t.notListed}</span>):<span className={styles.g}>{t.planUnread}</span>}</td>
      <td data-label={t.toCheck}>{!p?"…":p.phase!=="ready"?<span className={styles.g}>{t.planUnread}</span>
@@ -303,7 +307,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
  const [addReason,setAddReason]=useState("");
  const [addBusy,setAddBusy]=useState(false);
  const [addMsg,setAddMsg]=useState<string|null>(null);
- const obsDraft=useRef<{key:string;draft:CaptureDraft}|null>(null);
+ const staffNow=useCurrentStaff(),obsDraft=useRef<{key:string;draft:CaptureDraft}|null>(null);
  const entryDraft=useRef<{key:string;commandId:string;recordedAt:string}|null>(null);
  const addDraft=useRef<{key:string;commandId:string}|null>(null);
  const escalateKeys=useRef<Record<string,string>>({});
@@ -354,6 +358,9 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
   const boundary=observationSessionBoundary();
   const current=()=>mounted.current&&observationSessionBoundary()===boundary;
   const key=JSON.stringify([pid,enc,k,values]);
+  // The same person after signing in again goes on with the same command ids, so no reading is recorded twice.
+  const begun=obsDraft.current?.draft;
+  if(begun&&begun.boundary!==boundary){const hands=await handsSince(begun.boundary,boundary,staffNow);if(!current())return;if(hands==="wait"){setFormMsg(t.uncertain);return;}if(hands==="same")begun.boundary=boundary;}
   if(!obsDraft.current||obsDraft.current.key!==key||obsDraft.current.draft.boundary!==boundary){
    const s=await read(base+"/summary");
    if(!current())return;
@@ -365,7 +372,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify(cmd)}),current);
   if(!current())return;
   if(result!=="complete"){
-   const refused=typeof result==="number"&&REFUSED.includes(result);
+   const refused=typeof result==="number"&&result!==401&&REFUSED.includes(result);
    if(refused)obsDraft.current=null;
    setFormMsg(refused?t.refused:t.uncertain);return;
   }

@@ -15,7 +15,7 @@ import {browserReferralIntents} from "../../../../lib/referrals/intents";
 import {EvidenceProofPicker} from "../../../referrals/EvidenceProofPicker";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
-import {ArrowRight,BarChart3,Bell,CalendarDays,Check,CircleAlert,CircleHelp,FolderOpen,Inbox,ListChecks,MessageSquare,MousePointerClick,PieChart,Send,LayoutGrid,User,XCircle,Archive,Building2,MailOpen} from "lucide-react";
+import {ArrowRight,BarChart3,Bell,CalendarDays,Check,CircleAlert,CircleHelp,FolderOpen,Inbox,ListChecks,MessageSquare,MousePointerClick,PieChart,Send,ArrowRightLeft,User,XCircle,Archive,Building2,MailOpen} from "lucide-react";
 import {REFERRAL_REASONS,referralReasonLabel} from "../../../../lib/referrals/reason-codes";
 import {showTime} from "../../../../lib/facility-profile";
 import {EncounterPicker,NotePicker,PatientPicker,patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers";
@@ -245,7 +245,7 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
  const levels:Record<Level,number>={routine:0,urgent:0,emergency:0};
  for(const r of [...sentAll,...received])levels[levelOf(r)]++;
  return <Dw2Page data-drawn-referrals="">
-  <DrawnHead icon={LayoutGrid} title={t.title} line={t.line} id="rf2-title" actions={<><button type="button" className={"button-primary "+drawn.headAction} onClick={()=>{setNotice("");setReferring(true);}}><Send aria-hidden="true"/>{t.refer}</button>
+  <DrawnHead icon={ArrowRightLeft} title={t.title} line={t.line} id="rf2-title" actions={<><button type="button" className={"button-primary "+drawn.headAction} onClick={()=>{setNotice("");setReferring(true);}}><Send aria-hidden="true"/>{t.refer}</button>
    <PageMore screens={["M16-S02","M16-S03","M16-S04","M16-S05"]} lang={lang}/></>}/>
   <DrawnTabs idPrefix="rf2" label={t.tabs} active={tab} onChange={v=>{setTab(v);setQuery("");}} tabs={[
    {key:"sent",label:t.sent,icon:Send,count:ready?lists.sent!.length:undefined},{key:"answer",label:t.answer,icon:Inbox,count:inbound.phase==="ready"?lists.answer!.length:undefined},

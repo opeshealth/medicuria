@@ -8,7 +8,7 @@
  */
 import {beginOneUseOidcAuthorization} from "./oidc-one-use.mjs";
 import {finishStaffOidcLogin} from "./oidc-session-orchestrator.mjs";
-import {reauthorizeClinicalStaffRequest,revokeStaffRequestSession,
+import {revokeStaffRequestSession,
  clearStaffTicketCookieOptions} from "./oidc-session-reauthorization.mjs";
 import {STAFF_TICKET_COOKIE,staffTicketCookieOptions} from "./opaque-staff-session.mjs";
 import {reauthorizeOrRevokeStaff} from "./oidc-reauthorize-or-revoke.mjs";

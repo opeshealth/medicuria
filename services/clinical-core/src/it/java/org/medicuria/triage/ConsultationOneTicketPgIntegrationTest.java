@@ -379,6 +379,19 @@ final class ConsultationOneTicketPgIntegrationTest {
 
  private HttpResponse<String> back(String token)throws Exception{return post(token,"/returns","{\"commandId\":\""+UUID.randomUUID()+"\",\"patientId\":\""+patient+"\"}");}
 
+ /** "Patient is back" pressed again after a lost reply, with the same or another command, answers the same ticket and writes nothing more. */
+ @Test void aPausedPatientMarkedBackTwiceIsBackOnce()throws Exception{
+  UUID ticket=entryId(send(NURSE,roomA,null));
+  expect(act(DOCTOR,ticket,"START",1,null),200,"IN_CONSULTATION");
+  expect(post(DOCTOR,"/"+ticket,"{\"action\":\"PAUSE\",\"expectedRevision\":2,\"reason\":\"waiting for results\"}"),200,"IN_CONSULTATION");
+  String body="{\"commandId\":\""+UUID.randomUUID()+"\",\"patientId\":\""+patient+"\"}";
+  assertEquals(200,post(DOCTOR,"/returns",body).statusCode());
+  int revision=db.find(ticket).revision();
+  assertEquals(200,post(DOCTOR,"/returns",body).statusCode());assertEquals(200,back(DOCTOR).statusCode());
+  assertEquals(revision,db.find(ticket).revision());
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action='queue.return'",ticket));
+ }
+
  @Test void onlyTheStarterFinishesAndAColleagueTakesOverWithAReason()throws Exception{
   UUID ticket=entryId(send(NURSE,roomA,null));
   expect(act(DOCTOR,ticket,"START",1,null),200,"IN_CONSULTATION");
@@ -402,6 +415,47 @@ final class ConsultationOneTicketPgIntegrationTest {
   assertEquals("REMOVED",db.find(ticket).state());
   assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action='queue.not_finished'",ticket));
   assertEquals(1,live());
+ }
+
+ /** An open critical result of a patient. Fixture only: the laboratory's own entry is not under test, so its keys and triggers are passed over. */
+ private UUID criticalResult(UUID of)throws Exception{
+  UUID result=UUID.randomUUID();
+  try(var c=SafetyPgFixture.admin()){
+   c.setAutoCommit(false);
+   SafetyPgFixture.exec(c,"SET LOCAL session_replication_role = replica");
+   SafetyPgFixture.exec(c,"INSERT INTO lab_critical_notifications(tenant_id,facility_id,notification_id,result_id,order_id,patient_id,recipient_id,interpretation,status,created_at) VALUES (?,?,?,?,?,?,?,'CRITICAL_HIGH','OPEN',now())",
+    f.tenant,f.fac,UUID.randomUUID(),result,UUID.randomUUID(),of,doctorId);
+   c.commit();
+  }
+  return result;
+ }
+ private static long audited(UUID ticket,String action,UUID result)throws Exception{
+  return SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action=? AND reason=?",ticket,action,"critical result "+result);
+ }
+ @Test void anOpenCriticalResultNeverStopsTheDoctorAndIsAlwaysInTheAudit()throws Exception{
+  UUID seen=criticalResult(patient),unsaid=criticalResult(patient),stranger=criticalResult(f.patient());
+  UUID ticket=entryId(send(NURSE,roomA,null));
+  expect(act(DOCTOR,ticket,"START",1,null),200,"IN_CONSULTATION");
+  String list="\"seenCriticalResults\":[\""+seen+"\",\""+stranger+"\"]";
+  expect(post(DOCTOR,"/"+ticket,"{\"action\":\"PAUSE\",\"expectedRevision\":2,\"reason\":\"x\","+list+"}"),400,"invalid_request");
+  expect(post(DOCTOR,"/"+ticket,"{\"action\":\"COMPLETE\",\"expectedRevision\":2,\"seenCriticalResults\":[\"x\"]}"),400,"invalid_request");
+  UUID command=UUID.randomUUID();
+  String finish="{\"action\":\"COMPLETE\",\"expectedRevision\":2,\"commandId\":\""+command+"\","+list+"}";
+  expect(post(DOCTOR,"/"+ticket,finish),200,"COMPLETED","\"replay\":false");
+  expect(post(DOCTOR,"/"+ticket,finish),200,"COMPLETED","\"replay\":true");
+  // The same command id with another list is another request.
+  expect(act(DOCTOR,ticket,"COMPLETE",2,command),409,"command_id_reused");
+  assertEquals(1,audited(ticket,"queue.critical_seen",seen));
+  assertEquals(1,audited(ticket,"queue.critical_not_confirmed",unsaid));
+  assertEquals(0,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND reason LIKE ?",ticket,"%"+stranger),"another patient's result is not recorded here");
+  assertEquals(2,SafetyPgFixture.count("SELECT count(*) FROM lab_critical_notifications WHERE patient_id=? AND status='OPEN'",patient),"finishing acknowledges nothing");
+  // A phone that does not know the field finishes too, without a command id, and the audit says that nothing was confirmed.
+  UUID byPhone=entryId(send(NURSE,roomA,null));assertNotEquals(ticket,byPhone);
+  expect(act(DOCTOR,byPhone,"START",1,null),200,"IN_CONSULTATION");
+  expect(act(DOCTOR,byPhone,"COMPLETE",2,null),200,"COMPLETED");
+  assertEquals(1,audited(byPhone,"queue.critical_not_confirmed",seen));
+  assertEquals(1,audited(byPhone,"queue.critical_not_confirmed",unsaid));
+  assertEquals(0,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action='queue.critical_seen'",byPhone));
  }
 
  @Test void aPatientComesBackWithResultsAndIsSentOnWithoutANewArrival()throws Exception{

@@ -12,6 +12,7 @@ import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space, colors, type as typeScale } from '../../src/theme';
 import { getPerformance, type Performance, type Period } from '../../src/g9/api';
 import { money } from '../../src/g7/api';
+import { hospitalHour, hospitalToday, showAs } from '../../src/drawn/wire/util';
 
 const S = {
   en: {
@@ -84,12 +85,11 @@ const S = {
 
 const PERIODS: Period[] = ['day', 'week', 'month', 'year'];
 
-function bucketLabel(iso: string, period: Period, locale: string): string {
-  const d = new Date(iso);
-  if (period === 'day') return `${String(d.getHours()).padStart(2, '0')}:00`;
-  if (period === 'week') return d.toLocaleDateString(locale, { weekday: 'short' });
-  if (period === 'month') return String(d.getDate());
-  return d.toLocaleDateString(locale, { month: 'short' });
+function bucketLabel(iso: string, period: Period, lang: 'en' | 'fr'): string {
+  if (period === 'day') return `${String(hospitalHour(iso)).padStart(2, '0')}:00`;
+  if (period === 'week') return showAs(iso, { weekday: 'short' }, lang);
+  if (period === 'month') return String(Number(hospitalToday(new Date(iso)).slice(8)));
+  return showAs(iso, { month: 'short' }, lang);
 }
 
 export default function Reports() {
@@ -119,7 +119,6 @@ export default function Reports() {
     load(period);
   }, [period, load]);
 
-  const locale = language === 'fr' ? 'fr-FR' : 'en-GB';
   const max = Math.max(1, ...(data?.series.map((b) => b.value) ?? [1]));
   const moneyKpi = (k: { key: string; value: number }) => (k.key.endsWith('_minor') ? money(k.value) : String(k.value));
 
@@ -213,7 +212,7 @@ export default function Reports() {
               <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space(1), minHeight: 160 }}>
                 {data.series.map((b) => {
                   const h = Math.round((b.value / max) * 120) + (b.value ? 6 : 3);
-                  const label = bucketLabel(b.from, data.period, locale);
+                  const label = bucketLabel(b.from, data.period, language);
                   return (
                     <View
                       key={b.from}

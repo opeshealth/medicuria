@@ -16,6 +16,7 @@ import {PatientAttributesPanel} from "../registry/PatientAttributes";
 import {canRequestCorrection} from "../../lib/registry/patient-filter";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {Activity,Clock,FolderOpen,History,IdCard,MoreVertical,MousePointerClick,Phone,User,Users} from "lucide-react";
+import {WordIcon} from "../ui/WordIcon";
 import {bff} from "../../lib/clinical-bff";
 import {findPatients} from "../../lib/registry/find-patients";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -132,7 +133,7 @@ export function NurseIdentityProfile({lang:asked}:{lang?:Lang}){
      <button key={k} type="button" aria-pressed={chip===k} onClick={()=>setChip(k)}><span>{t[k]}</span> <em>{counts[k]}</em></button>)}</div>
     {!shown.length?<p className={drawnMore.none}>{t.none}</p>:<div className="list-rows-wrap"><table className={"list-rows "+drawn.list} data-identity-rows="">
      <caption className="visually-hidden">{t.card}</caption>
-     <thead><tr><th scope="col">{t.field}</th><th scope="col">{t.value}</th><th scope="col">{t.source}</th><th scope="col"><ThIcon icon={Activity}/>{t.state}</th><th scope="col">{t.action}</th></tr></thead>
+     <thead><tr><th scope="col"><WordIcon words={t.field}/>{t.field}</th><th scope="col"><WordIcon words={t.value}/>{t.value}</th><th scope="col"><WordIcon words={t.source}/>{t.source}</th><th scope="col"><ThIcon icon={Activity}/>{t.state}</th><th scope="col"><WordIcon words={t.action}/>{t.action}</th></tr></thead>
      <tbody>{shown.map((r,i)=>{const I=r.icon;return <tr key={r.key}>
       <td data-primary="" data-label={t.field}>{I&&<I className={drawn.thIcon} aria-hidden="true"/>}{r.field}</td>
       <td data-label={t.value}>{r.value}</td>

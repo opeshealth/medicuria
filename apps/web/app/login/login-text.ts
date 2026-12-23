@@ -29,6 +29,7 @@ export const LOGIN_TEXT={
   serverOffline:"Server: not reachable",
   heartRate:"Heart rate",bloodPressure:"Blood pressure",temperature:"Temperature",breathing:"Breathing",illustration:"Illustration only",
   forgot:"I forgot my password or PIN",
+  appTitle:"Staff app for Android",appScan:"Scan the code with the phone’s camera, or download the file.",appTap:"For Android phones and tablets.",appButton:"Download the app",appCode:"Code to scan: opens the download of the staff app",
  },
  fr:{
   descriptor:"Système d’information hospitalier intégré",
@@ -40,7 +41,7 @@ export const LOGIN_TEXT={
   privacy:"Protection des données",
   staffId:"Matricule ou e-mail",pin:"Code PIN",password:"Mot de passe",signInWith:"Se connecter avec",show:"Afficher ma saisie",hide:"Masquer ma saisie",working:"Connexion en cours.",needBoth:"Saisissez votre matricule ou e-mail, et votre code PIN ou mot de passe.",
   note:"Réservé au personnel autorisé. Chaque accès est enregistré.",
-  poweredBy:"Propulsé par",
+  poweredBy:"Fonctionne avec",
   language:"Langue",
   english:"English",
   french:"Français",
@@ -59,5 +60,6 @@ export const LOGIN_TEXT={
   serverOffline:"Serveur : injoignable",
   heartRate:"Pouls",bloodPressure:"Tension",temperature:"Température",breathing:"Respiration",illustration:"Illustration seulement",
   forgot:"J’ai oublié mon mot de passe ou mon code PIN",
+  appTitle:"Application du personnel pour Android",appScan:"Scannez le code avec l’appareil photo du téléphone, ou téléchargez le fichier.",appTap:"Pour téléphones et tablettes Android.",appButton:"Télécharger l’application",appCode:"Code à scanner : ouvre le téléchargement de l’application du personnel",
  },
 } as const;

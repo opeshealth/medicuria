@@ -1,6 +1,7 @@
 import { ApiError } from '../api/client';
 import { NotInMedicuria } from '../medicuria/gateway';
 import { useA11y } from '../a11y/A11yProvider';
+import { refusalWords } from '../drawn/wire/util';
 
 const en = {
   alerts: 'Alerts', me: 'Profile', yes: 'Yes', no: 'No',
@@ -10,7 +11,7 @@ const en = {
   life: { REQUESTED: 'Requested', SCHEDULED: 'Booked', ACQUIRED: 'Acquired', REPORTED: 'Reported', VERIFIED: 'Verified' } as Record<string, string>,
   screen: { CLEARED: 'Screening cleared', PENDING_REVIEW: 'Screening review needed', REVIEW_APPROVED: 'Screening approved', REVIEW_DECLINED: 'Screening declined' } as Record<string, string>,
   cancelled: 'Cancelled', critical: 'Critical finding', contrast: 'Contrast', version: 'Version', amendment: 'Amendment', submitted: 'Submitted', verifiedAt: 'Verified',
-  exam: 'Exam', accession: 'Accession', modality: 'Modality', requested: 'Requested', patient: 'Patient', indication: 'Indication', priority: 'Priority', state: 'State', open: 'Open',
+  accession: 'Accession', modality: 'Modality', requested: 'Requested', payment: 'Payment', indication: 'Indication', state: 'State',
   bookings: 'Booking', book: 'Book appointment', appointmentRef: 'Appointment id (from scheduling)', needAppointment: 'Enter the appointment id (a UUID from scheduling).', booked: 'Appointment linked.',
   acquire: 'Record acquisition', outcome: 'Outcome', outcomes: { COMPLETED: 'Completed', PARTIAL: 'Partial' } as Record<string, string>,
   series: 'Number of series', instances: 'Number of images', studyUid: 'Study Instance UID (leave empty to use the worklist one)', worklistUid: 'Worklist study UID',
@@ -21,7 +22,7 @@ const en = {
   criticalFlag: 'Critical finding', criticalDef: 'Critical finding type', noCriticalDefs: 'No critical-finding types are configured at this hospital: the flag is recorded without a type.',
   saveDraft: 'Save draft', saved: 'Draft saved.', submit: 'Submit for verification', submittedOk: 'Report submitted. Another person verifies it.',
   verify: 'Verify', verifiedOk: 'Report verified.', returnIt: 'Return to author', returnReason: 'Return reason', returnedOk: 'Report returned to the author.',
-  selfVerifyNote: 'You wrote this report: another person must verify or return it (the service refuses your own).',
+  selfVerifyNote: 'You wrote this report. Where the hospital asks for a second reader, another person must verify or return it.',
   reportStatus: { DRAFT: 'Draft', SUBMITTED: 'Submitted', VERIFIED: 'Verified', RETURNED: 'Returned', SUPERSEDED: 'Superseded' } as Record<string, string>,
   review: 'Screening review', decision: 'Decision', decisions: { APPROVED: 'Approve the exam', DECLINED: 'Decline the exam' } as Record<string, string>, reason: 'Reason', reviewed: 'Screening decision recorded.',
   needChoice: 'Choose a decision and a reason.',
@@ -31,7 +32,36 @@ const en = {
     ADDENDUM: 'Addendum', CORRECTION: 'Correction',
   } as Record<string, string>,
   history: 'History', resume: 'The last send was not confirmed. Send again (same command, no duplicate).',
+  priorities: { URGENT: 'Urgent', ASAP: 'As soon as possible', STAT: 'Emergency' } as Record<string, string>,
   codes: {
+    payment_required: 'Not paid yet: send the patient to the cashier.',
+    payment_price_missing: 'No price yet: the cashier must price it.',
+    command_id_reused: 'The first sending had already arrived with other values. Open the record again and check what is written.',
+    patient_deceased: 'This patient is recorded as deceased.',
+    patient_merged: 'This patient record was merged with another one. Open the other record.',
+    vetting_required: 'The radiologist must accept this request first.',
+    arrival_screening_required: 'Ask the safety questions first, then record the scan.',
+    arrival_screening_not_cleared: 'A safety answer still waits for the radiologist. Do not scan yet.',
+    screening_protocol_not_configured: 'The hospital has no approved safety questions for this examination yet.',
+    contrast_answer_required: 'Say whether contrast was given.',
+    machine_out_of_service: 'This machine is out of service. Choose another one.',
+    already_arrived: 'This patient is already recorded as arrived.',
+    already_released: 'This result was already handed over.',
+    critical_unacknowledged: 'The doctor must confirm the critical finding before the result is handed over.',
+    alert_closed: 'This critical finding is already confirmed.',
+    receiver_required: 'Name the person who was told.',
+    read_back_required: 'The finding must be read back first.',
+    invalid_attempt: 'Check how the person was called and the answer.',
+    invalid_vetting: 'Check the protocol or the reason.',
+    invalid_check_in: 'Check the identity, the examination, the preparation and the receipt number.',
+    invalid_screening: 'Check the safety answers. With an allergy, write why the examination is safe.',
+    invalid_release: 'Check who collects the result and the identity check.',
+    invalid_repeat_reject: 'Check the reason and the number of images.',
+    invalid_maintenance: 'Check the texts and the result of this record.',
+    machine_required: 'Choose the room or machine used. Record the scan from the arrivals and scanning page.',
+    invalid_badge: 'Check the badge number, the month and the doses.',
+    invalid_stock: 'Check the quantity.',
+    insufficient_stock: 'There is not enough in stock for this quantity.',
     separation_of_duties: 'The service refused: the same person cannot author and verify (or request and review) this. Another person must do it.',
     stale_version: 'Someone changed this before you. Reload and try again.', conflict: 'Someone changed this before you. Reload and try again.',
     illegal_state: 'This exam is not in a state that allows this.', not_found: 'Not found or outside your scope.', permission_denied: 'You do not have permission to do this.',
@@ -46,7 +76,7 @@ const en = {
     study_already_recorded: 'The acquisition is already recorded.', viewer_launch_already_used: 'This viewer launch was already used.', configuration_not_active: 'The selected configuration is not active.',
     scheduling_unavailable: 'Scheduling is not connected at this hospital yet.', imaging_resource_not_configured: 'No imaging room or device is configured.',
   } as Record<string, string>,
-  refused: 'Refused by the service', notYet: 'Not available in Medicuria yet',
+  failed: 'Something went wrong on this device. Try again.', notYet: 'Not available in Medicuria yet',
 };
 export type ImagingStrings = typeof en;
 
@@ -58,7 +88,7 @@ const fr: ImagingStrings = {
   life: { REQUESTED: 'Demandé', SCHEDULED: 'Programmé', ACQUIRED: 'Acquis', REPORTED: 'Compte rendu', VERIFIED: 'Validé' },
   screen: { CLEARED: 'Dépistage validé', PENDING_REVIEW: 'Revue du dépistage requise', REVIEW_APPROVED: 'Dépistage approuvé', REVIEW_DECLINED: 'Dépistage refusé' },
   cancelled: 'Annulé', critical: 'Résultat critique', contrast: 'Contraste', version: 'Version', amendment: 'Rectificatif', submitted: 'Soumis', verifiedAt: 'Validé',
-  exam: 'Examen', accession: 'Accession', modality: 'Modalité', requested: 'Demandé', patient: 'Patient', indication: 'Indication', priority: 'Priorité', state: 'État', open: 'Ouvrir',
+  accession: 'Accession', modality: 'Modalité', requested: 'Demandé', payment: 'Paiement', indication: 'Indication', state: 'État',
   bookings: 'Rendez-vous', book: 'Lier un rendez-vous', appointmentRef: 'Identifiant du rendez-vous (planification)', needAppointment: 'Saisissez l’identifiant du rendez-vous (UUID de la planification).', booked: 'Rendez-vous lié.',
   acquire: 'Enregistrer l’acquisition', outcome: 'Issue', outcomes: { COMPLETED: 'Terminée', PARTIAL: 'Partielle' },
   series: 'Nombre de séries', instances: 'Nombre d’images', studyUid: 'Study Instance UID (laisser vide pour celui de la liste de travail)', worklistUid: 'UID de l’étude (liste de travail)',
@@ -69,7 +99,7 @@ const fr: ImagingStrings = {
   criticalFlag: 'Résultat critique', criticalDef: 'Type de résultat critique', noCriticalDefs: 'Aucun type de résultat critique n’est configuré : le signalement est enregistré sans type.',
   saveDraft: 'Enregistrer le brouillon', saved: 'Brouillon enregistré.', submit: 'Soumettre pour validation', submittedOk: 'Compte rendu soumis. Une autre personne le valide.',
   verify: 'Valider', verifiedOk: 'Compte rendu validé.', returnIt: 'Renvoyer à l’auteur', returnReason: 'Motif du renvoi', returnedOk: 'Compte rendu renvoyé à l’auteur.',
-  selfVerifyNote: 'Vous avez rédigé ce compte rendu : une autre personne doit le valider ou le renvoyer (le service refuse le vôtre).',
+  selfVerifyNote: 'Vous avez rédigé ce compte rendu. Si l’hôpital demande un second lecteur, une autre personne doit le valider ou le renvoyer.',
   reportStatus: { DRAFT: 'Brouillon', SUBMITTED: 'Soumis', VERIFIED: 'Validé', RETURNED: 'Renvoyé', SUPERSEDED: 'Remplacé' },
   review: 'Revue du dépistage', decision: 'Décision', decisions: { APPROVED: 'Approuver l’examen', DECLINED: 'Refuser l’examen' }, reason: 'Motif', reviewed: 'Décision de dépistage enregistrée.',
   needChoice: 'Choisissez une décision et un motif.',
@@ -79,7 +109,36 @@ const fr: ImagingStrings = {
     ADDENDUM: 'Addendum', CORRECTION: 'Correction',
   },
   history: 'Historique', resume: 'Le dernier envoi n’a pas été confirmé. Renvoyer (même commande, sans doublon).',
+  priorities: { URGENT: 'Urgent', ASAP: 'Dès que possible', STAT: 'Urgence vitale' },
   codes: {
+    payment_required: 'Pas encore payé : envoyez le patient à la caisse.',
+    payment_price_missing: 'Pas encore de prix : la caisse doit fixer le prix.',
+    command_id_reused: 'Le premier envoi était déjà arrivé avec d’autres valeurs. Rouvrez le dossier et vérifiez ce qui est écrit.',
+    patient_deceased: 'Ce patient est enregistré comme décédé.',
+    patient_merged: 'Ce dossier a été fusionné avec un autre. Ouvrez l’autre dossier.',
+    vetting_required: 'Le radiologue doit d’abord accepter cette demande.',
+    arrival_screening_required: 'Posez d’abord les questions de sécurité, puis enregistrez l’examen.',
+    arrival_screening_not_cleared: 'Une réponse de sécurité attend le radiologue. Ne faites pas encore l’examen.',
+    screening_protocol_not_configured: 'L’hôpital n’a pas encore de questions de sécurité approuvées pour cet examen.',
+    contrast_answer_required: 'Indiquez si un produit de contraste a été injecté.',
+    machine_out_of_service: 'Cet appareil est hors service. Choisissez-en un autre.',
+    already_arrived: 'L’arrivée de ce patient est déjà enregistrée.',
+    already_released: 'Ce résultat a déjà été remis.',
+    critical_unacknowledged: 'Le médecin doit confirmer le résultat critique avant la remise.',
+    alert_closed: 'Ce résultat critique est déjà confirmé.',
+    receiver_required: 'Indiquez la personne informée.',
+    read_back_required: 'Le résultat doit d’abord être relu.',
+    invalid_attempt: 'Vérifiez le moyen d’appel et la réponse.',
+    invalid_vetting: 'Vérifiez le protocole ou le motif.',
+    invalid_check_in: 'Vérifiez l’identité, l’examen, la préparation et le numéro de reçu.',
+    invalid_screening: 'Vérifiez les réponses de sécurité. En cas d’allergie, écrivez pourquoi l’examen est sans danger.',
+    invalid_release: 'Vérifiez la personne qui retire le résultat et son identité.',
+    invalid_repeat_reject: 'Vérifiez le motif et le nombre d’images.',
+    invalid_maintenance: 'Vérifiez les textes et le résultat de cette fiche.',
+    invalid_badge: 'Vérifiez le numéro du dosimètre, le mois et les doses.',
+    invalid_stock: 'Vérifiez la quantité.',
+    insufficient_stock: 'Le stock ne suffit pas pour cette quantité.',
+    machine_required: 'Choisissez la salle ou l’appareil utilisé. Enregistrez l’examen depuis la page des arrivées et examens.',
     separation_of_duties: 'Refusé par le service : la même personne ne peut pas rédiger et valider (ou demander et revoir) ceci. Une autre personne doit le faire.',
     stale_version: 'Quelqu’un a modifié ceci avant vous. Rechargez et réessayez.', conflict: 'Quelqu’un a modifié ceci avant vous. Rechargez et réessayez.',
     illegal_state: 'L’examen n’est pas dans un état qui permet ceci.', not_found: 'Introuvable ou hors de votre périmètre.', permission_denied: 'Vous n’avez pas l’autorisation de faire ceci.',
@@ -94,21 +153,25 @@ const fr: ImagingStrings = {
     study_already_recorded: 'L’acquisition est déjà enregistrée.', viewer_launch_already_used: 'Ce lancement de visionneuse a déjà été utilisé.', configuration_not_active: 'La configuration choisie n’est pas active.',
     scheduling_unavailable: 'La planification n’est pas encore connectée dans cet établissement.', imaging_resource_not_configured: 'Aucune salle ou appareil d’imagerie n’est configuré.',
   },
-  refused: 'Refusé par le service', notYet: 'Pas encore disponible dans Medicuria',
+  failed: 'Un problème est survenu sur cet appareil. Réessayez.', notYet: 'Pas encore disponible dans Medicuria',
 };
+
+export const imagingStrings = { en, fr };
+/** The words of each refusal code, shared with the drawn pages. */
+export const imagingCodes = { en: en.codes, fr: fr.codes };
 
 export function useImagingT(): ImagingStrings {
   return useA11y().language === 'fr' ? fr : en;
 }
 
-/** The server's refusal in words: a known code is translated, an unknown one is shown with its status and code. Never hidden. */
+/** The server's refusal in words: a known code by its own sentence, any other by what its status means. Never hidden, never a raw code. */
 export function imagingError(t: ImagingStrings, e: unknown): string {
   if (e instanceof NotInMedicuria) return `${t.notYet}: ${e.feature}`;
   if (e instanceof ApiError) {
     const data = e.data as { code?: unknown; title?: unknown } | undefined;
     const code = data && typeof data.code === 'string' ? data.code : data && typeof data.title === 'string' ? data.title : null;
     if (code && t.codes[code]) return t.codes[code];
-    return `${t.refused} (${e.status}${code ? ` ${code}` : ''}): ${e.message}`;
+    return refusalWords(e.status, e.message, t === fr);
   }
-  return e instanceof Error ? e.message : t.loadError;
+  return t.failed;
 }

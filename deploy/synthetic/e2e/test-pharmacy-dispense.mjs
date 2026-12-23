@@ -1,6 +1,6 @@
 // SYNTHETIC DEMO ONLY. Drives the whole medicine path as the real roles, through the same BFF routes the screens call:
 //   doctor prescribes -> prescription authorizer authorizes -> pharmacist queue shows it -> reserve -> release request (M13 asks M08 as the pharmacist)
-//   -> preparation checks -> release consumption (M08 decides) -> handover -> stock check -> accountant sees the charge.
+//   -> preparation checks -> release consumption (M08 decides) -> payment of an outpatient at the cashier -> handover -> stock check -> accountant sees the charge.
 // Nothing is bypassed: the M13/M08 gates, the roster, the two-person rules and every refusal stay in force. A step that the gates refuse is reported with its code and stops the run.
 // Re-runnable: it always prescribes a NEW order (its patient and encounter are named below). To resume with an order that is already reserved, set DISPENSE_ID.
 // Run: node deploy/synthetic/e2e/test-pharmacy-dispense.mjs
@@ -12,6 +12,7 @@
 // Finding ids (read-only): docker exec -u postgres medicuria-synthetic-pg-b-1 psql -h /var/run/postgresql -d clinical_synthetic_test -Atc "select patient_id, encounter_id from encounters limit 5"
 import {randomUUID} from "node:crypto";
 import {signIn} from "./demo-session.mjs";
+import pay from "../../../tests/helpers/pay-at-cashier.cjs";
 
 const QTY = process.env.QUANTITY || "10";
 const UNITS = "urn:synthetic-demo:units", ROUTES = "urn:synthetic-demo:routes", FREQ = "urn:synthetic-demo:frequencies";
@@ -92,8 +93,12 @@ async function main() {
   pass("M08 authorized the release for handover");
 
   // 6. Handover, then stock.
-  need(await pharmacist.post(rx + `dispenses/${dispenseId}/handover`, {recipientRef: "SYNTHETIC Journey recipient", recipientCheckCode: "NAME_CHECKED", quantity: QTY,
-    instructionsAcknowledged: true, witnessId: null}), "pharmacist hands over");
+  // An outpatient pays first: the hand-over is held, the cashier takes the payment, and it is asked again. An admitted patient and an emergency are served at once.
+  const patientRef = need(await pharmacist.get(rx + "dispenses/" + dispenseId), "dispense before the hand-over").patientRef ?? process.env.PATIENT_ID;
+  const handover = await pay.afterPayment(() => pharmacist.post(rx + `dispenses/${dispenseId}/handover`, {recipientRef: "SYNTHETIC Journey recipient", recipientCheckCode: "NAME_CHECKED", quantity: QTY,
+    instructionsAcknowledged: true, witnessId: null}), await signIn("cashier"), patientRef);
+  need(handover.answer, "pharmacist hands over");
+  if (handover.held) pass("hand-over held until the cashier took the payment", `${handover.held}; paid ${handover.paid.join(", ")}`);
   const detail = need(await pharmacist.get(rx + "dispenses/" + dispenseId), "dispense detail");
   pass("handed over", `status ${detail.status}`);
   const after = rowsOf(need(await pharmacist.get(rx + "stock"), "stock after")).filter(s => !product || s.productCode === product);

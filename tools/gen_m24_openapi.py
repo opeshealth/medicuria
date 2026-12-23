@@ -81,6 +81,8 @@ PERM_OVERRIDES = {
     ("TimeService", "listLeave"): (PERM_CONST["LEAVE_READ"], None),
     ("TimeService", "balances"): (PERM_CONST["LEAVE_READ"], None),
     ("TimeService", "review"): (PERM_CONST["DEPARTMENT_HEAD_MANAGE"], None),
+    # The checker's right, or the reading right alone (hospital director).
+    ("TimeService", "listAttendance"): (PERM_CONST["ATTENDANCE_REVIEW"], {"reading only": PERM_CONST["ATTENDANCE_READ"], "review": PERM_CONST["ATTENDANCE_REVIEW"]}),
     ("TimeService", "decideSwap"): (PERM_CONST["ROSTER_REVIEW"], None),
 }
 for _k, (_p, _) in PERM_OVERRIDES.items():
@@ -195,6 +197,10 @@ _LEAD_READ = "The head and the assistant of a department may read the own depart
 _PAY = "Another person's pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare, approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`."
 _OWN_PAY = "With `m24:payroll_read` alone only the caller's own records are returned; another person's answers `404 not_found`."
 READ_NOTES = {
+    "organisation": "Each department carries `staffIdLetters`, the letters a new staff ID of the department starts with (setting `staff_id_department_letters`).",
+    "shiftAuthority": ("`shifts` lists the published shifts, `withheld` the published shifts that give no authority. `notAllowedToWork` lists `{actor_id, reason}` for every "
+                       "account whose person HR has stopped, with or without a shift - SUSPENDED, LEFT or LICENCE_EXPIRED (the last verified licence or registration ran "
+                       "out and no renewal is waiting for a check)."),
     "staffList": "With `includeSex=true` each item carries `sex` (MALE, FEMALE, or null when it is not recorded) for `m24:staff_manage`, `m24:staff_approve` and `m24:staff_private_read`, and each such reading writes an audit record. "
                  "Otherwise `sex` is always null and `sexShown` of the page is false, so an empty value is never taken for \"not recorded\".",
     "staffGet": "`identity` (sex, birth date, nationality, identity card and `idDocumentType`, marital status) and the `reason` of a change are returned to the person, to `m24:staff_manage` or `m24:staff_approve`, and to `m24:staff_private_read`; "
@@ -216,6 +222,8 @@ READ_NOTES = {
     "rosterCopyWeek": _LEAD_WRITE,
     "rosterRevise": _LEAD_WRITE + " Starts from a PUBLISHED roster, or from a REJECTED one that was returned with a reason.",
     "rosterSubmit": _LEAD_WRITE + " Records `submittedBy`, `submittedAt` and `submittedAs` (HR, HEAD, ASSISTANT, ACTING_HEAD). `409 assistant_required` when `department_roster_needs_assistant` is on and the department has no active assistant.",
+    "runDecision": "Nobody approves their own pay (never a setting): when the run pays the approver, that one line is held out (`heldStaffId`) and waits for another approver at `/runs/{id}/held-pay/approval`; the rest of the run is approved. `403 decider_is_subject` only when several lines of the run belong to the approver.",
+    "heldPayApproval": "Approves the one line held out because it is the pay of the person who approved the run. Refused for that person (`403 decider_is_subject`) and for the preparer or sender of the run (`403 approver_must_be_independent`). Until then the line is not in the payment file, is not instructed (`409 own_pay_waiting` when nothing else is left), is no payslip, and the run cannot be reconciled.",
     "rosterReview": "Who may decide is the setting `department_roster_approver`: DIRECTOR (default, holder of `m24:department_head_manage`), REVIEWER (`m24:roster_review`) or EITHER; anybody else gets `403 permission_denied` with the detail `ROSTER_APPROVER_<setting>`. "
                     "Never a person who opened, filled, changed or submitted the roster (`403 reviewer_must_be_independent`, repeated by the database). Returning it needs a note (`422 reason_required`).",
     "rosterGet": _LEAD_READ + " Adds `createdByMe`, `preparedByMe` and `canApprove`.",
@@ -291,7 +299,7 @@ doc = {
             "Unauthorized": {"description": "identity_denied or grant_expired", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "Forbidden": {"description": "permission_denied, grant_denied or an independence rule (*_must_be_independent)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "NotFound": {"description": "Absent or outside the caller's cell/facility", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-            "Conflict": {"description": "stale_version, idempotency_collision, invalid_transition, period_locked, run_already_live, attendance_overlap, payment_exists, double_payment, roster_conflict, rest_violation, coverage_gap, insufficient_leave, effective_date_conflict, reversal_requires_correction, evidence_mismatch, rules_not_approved, contract_missing, negative_net, reconciliation_incomplete, duplicate_record, department_head_exists, department_assistant_exists, assistant_required", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+            "Conflict": {"description": "stale_version, idempotency_collision, invalid_transition, period_locked, run_already_live, attendance_overlap, payment_exists, own_pay_waiting, double_payment, roster_conflict, rest_violation, coverage_gap, insufficient_leave, effective_date_conflict, reversal_requires_correction, evidence_mismatch, rules_not_approved, contract_missing, negative_net, reconciliation_incomplete, duplicate_record, department_head_exists, department_assistant_exists, assistant_required", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "Invalid": {"description": "Semantic validation failure", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
         },
         "schemas": {"Error": {"type": "object", "required": ["error", "details"], "properties": {"error": {"type": "string"}, "details": {"type": "array", "items": {"type": "string"}}}}, **schemas},

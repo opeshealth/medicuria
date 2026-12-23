@@ -92,6 +92,18 @@ final class StockLifecyclePgTest {
   assertEquals(1, ((List<?>) life.position(boss, "ITEM", item.toString()).get("history")).size());
  }
 
+ /** A right to ask for stock (doctor, nurse) reaches the cupboard of the own department only. */
+ @Test void aPersonWhoMayOnlyRequestReportsTheCupboardOfTheirOwnDepartmentOnly() {
+  ready();
+  UUID item = newItem("LC-CUP");
+  office.setParLevel(boss, new StockOfficeService.ParRequest("WARD-A", item, 4, null, UUID.randomUUID()));
+  UUID par = admin().queryForObject("SELECT par_id FROM medicuria_operations.stock_par_levels WHERE item_id=?", UUID.class, item);
+  var nurse = actor(other, "m22:request");
+  assertEquals("not_unit_member", denied(() -> office.setCupboard(nurse, par, new StockOfficeService.CupboardRequest(2, UUID.randomUUID()))));
+  office.setCupboard(actor(other, "m22:count"), par, new StockOfficeService.CupboardRequest(3, UUID.randomUUID()));
+  assertEquals(3L, admin().queryForObject("SELECT cupboard_quantity FROM medicuria_operations.stock_par_levels WHERE par_id=?", Long.class, par));
+ }
+
  @Test void aRetiredItemCannotBePurchasedAndAnOlderRequisitionCannotBeOrdered() {
   ready();
   allowStock();

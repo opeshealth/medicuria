@@ -188,6 +188,7 @@ const MODULES=[
  {proxy:"specialty",policy:"lib/specialty/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),service:"specialty-core",contracts:[]},
  {proxy:"billing-and-cashier",policy:"lib/billing-and-cashier/proxy-policy.ts",allow:m=>m.isAllowed,up:(m,_,r)=>m.upstreamPath(r),service:"operations-core",contracts:["medicuria-operations-m19-billing-v1.json"]},
  {proxy:"hospital-settings",policy:"lib/hospital-settings/proxy-policy.ts",allow:m=>m.policy,up:(m,meth,r)=>m.upstreamRoute(meth,r,r==="hand-offs"?"3f1d2c4b-5a69-4e7f-8a1b-2c3d4e5f6a7b":"triage.payment_before_consultation"),contracts:["medicuria-clinical-workflow-rules-v1.json","medicuria-clinical-hand-offs-v1.json"],routes:4}, // two paths, read and change
+ {proxy:"restricted-records",policy:"lib/restricted-records/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),contracts:["medicuria-clinical-restricted-records-v1.json"],routes:6},
  {proxy:"blood-bank",policy:"lib/blood-bank/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),service:"operations-core",contracts:[]},
  {proxy:"devices-and-gateways",policy:"lib/devices-and-gateways/proxy-policy.mjs",allow:m=>m.allowed,up:(_,__,r)=>"/api/v1/operations/M36/"+r,service:"operations-core",contracts:[]},
  {proxy:"beds",policy:"lib/beds/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),handlers:"clinical-core",contracts:["medicuria-m04-bed-occupancy-v1.json","medicuria-m04-adt-workflow-v1.json","medicuria-m040506-restricted-v1.json"]},

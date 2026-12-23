@@ -2,6 +2,7 @@
 // Nothing here invents a fact. A value the services did not send is "not recorded"; a read that failed is "not read", never "none".
 // Only identifiers go in a URL or a QR code: no name, birth date or phone number.
 
+import {patientNumber} from "../registry/patient-number.mjs";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isObj=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
 const str=v=>typeof v==="string"&&v.trim()?v.trim():null;
@@ -12,8 +13,8 @@ export function patientQrPayload(patientId){
  return typeof patientId==="string"&&UUID.test(patientId)?"MEDICURIA:PATIENT:"+patientId.toLowerCase():null;
 }
 
-/** The short record number staff already see beside a name (first eight characters, upper case). */
-export const recordNumber=patientId=>typeof patientId==="string"&&UUID.test(patientId)?patientId.slice(0,8).toUpperCase():null;
+/** The hospital patient number, or null when this person has not been given it. */
+export const recordNumber=patientId=>patientNumber(patientId)||null;
 
 /** Up to two initials for the photo placeholder; "?" when no name was read. */
 export function initials(name){
@@ -77,7 +78,7 @@ export function visitFromQueue(body,{entryId,patientId,encounterId}={}){
  return {
   pointEn:str(e.pointNameEn),pointFr:str(e.pointNameFr),
   queuedAt:str(e.queuedAt),
-  priorityEn:str(e.priorityLabelEn),priorityFr:str(e.priorityLabelFr),emergency:e.emergency===true,
+  priorityEn:str(e.priorityLabelEn)??str(e.priorityCode),priorityFr:str(e.priorityLabelFr),emergency:e.emergency===true,
   startedBy:str(e.startedBy),
  };
 }

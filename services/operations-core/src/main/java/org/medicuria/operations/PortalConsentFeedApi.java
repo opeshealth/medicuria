@@ -13,7 +13,7 @@ import org.medicuria.operations.domain.WorkflowViolation;
 /**
  * Receive endpoint of the portal outbox relay (portal-core PortalEventRelay) for m18.consent_choice events. Only SMS_MESSAGES choices are
  * kept here (V1160); any other consent code is acknowledged and ignored, so the relay does not retry it. Idempotent on the portal event id:
- * a redelivery changes nothing. The caller is the relay's service principal, admitted like any workforce caller and holding m37:consent-feed.
+ * a redelivery changes nothing. The caller is the relay's service principal, admitted like any workforce caller and holding m37:consent_feed.
  * Contract: contracts/openapi/medicuria-m37-portal-consent-feed-v1.yaml.
  */
 @RestController
@@ -32,7 +32,7 @@ public final class PortalConsentFeedApi {
   private final OperationsStore store;private final JdbcTemplate jdbc;
   public Feed(OperationsStore store,JdbcTemplate jdbc){this.store=store;this.jdbc=jdbc;}
   public Map<String,Object> receive(OperationWorkflow.Actor a,Event e){
-   a.require("m37:consent-feed");
+   a.require("m37:consent_feed");
    Choice c=parse(a,e);
    if(c==null)return Map.of("eventId",String.valueOf(e==null?null:e.eventId()),"outcome","IGNORED");
    return store.scoped(a,()->{

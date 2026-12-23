@@ -1,0 +1,109 @@
+[
+ {
+  "key": "restrictedRecords.askReason",
+  "module": "M32",
+  "labelEn": "Ask for a reason when a marked record is opened",
+  "labelFr": "Demander un motif à l’ouverture d’un dossier marqué",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/restricted-records/settings",
+  "writeApi": "POST /api/v1/clinical/restricted-records/settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Usual practice for sensitive records: the reader states a reason and goes on. Nobody is refused; only records marked by the privacy officer are concerned.",
+  "table": "restricted_record_settings",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "On: whoever opens a record marked by the privacy officer is asked for a reason, then the record opens. Off: marked records open like any other.",
+  "helpFr": "Activé : toute personne qui ouvre un dossier marqué par le responsable de la confidentialité donne un motif, puis le dossier s’ouvre. Désactivé : ces dossiers s’ouvrent comme les autres.",
+  "web": {
+   "read": "/api/restricted-records/proxy/settings",
+   "valuePath": "askReason",
+   "write": {
+    "path": "/api/restricted-records/proxy/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "askReason",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "restrictedRecords.reasonHours",
+  "module": "M32",
+  "labelEn": "Hours one reason lasts for a marked record",
+  "labelFr": "Durée de validité d’un motif pour un dossier marqué (heures)",
+  "type": "integer",
+  "default": 12,
+  "min": 1,
+  "max": 168,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/restricted-records/settings",
+  "writeApi": "POST /api/v1/clinical/restricted-records/settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "12 hours: one shift, so a person states the reason once a day at most for the same patient.",
+  "table": "restricted_record_settings",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "The same person is not asked again for the same patient during this time.",
+  "helpFr": "La même personne n’est pas interrogée de nouveau pour le même patient pendant cette durée.",
+  "web": {
+   "read": "/api/restricted-records/proxy/settings",
+   "valuePath": "reasonHours",
+   "write": {
+    "path": "/api/restricted-records/proxy/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "reasonHours",
+      "labelEn": "Hours one reason lasts for a marked record",
+      "labelFr": "Durée de validité d’un motif pour un dossier marqué (heures)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 168
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ }
+]

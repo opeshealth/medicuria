@@ -1,7 +1,7 @@
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig,opsCookieOptions,opsDiscovery} from "../../../../../lib/operations-auth";
 import {claimsWithKeptKeys} from "../../../../../lib/issuer-keys.mjs";
-import {KEEP_SECONDS,markLocked,markUnlocked,renewToken,reportSignOut,sameSession,secondsLeft,sessionLocked,sessionTimes,signinChannel} from "../../../../../lib/session-renewal.mjs";
+import {KEEP_SECONDS,markLocked,markUnlocked,renewToken,reportSignOut,sameSession,secondsLeft,sessionLocked,sessionTimes,signinChannel,signinFault} from "../../../../../lib/session-renewal.mjs";
 import {sessionTag} from "../../../../../lib/app-shell/scope-key.mjs";
 import {clearReturnPage} from "../../../../../lib/app-shell/return-page.mjs";
 import {HELD_SESSION,clearScreenLock} from "../../../../../lib/app-shell/screen-lock-cookies";
@@ -21,6 +21,8 @@ import {LOCKED_MARKER,SCREEN_LOCK_ROUTE} from "../../../../../components/app-she
 export const dynamic="force-dynamic";
 const headers={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff"};
 const json=(body:Record<string,unknown>,status:number)=>NextResponse.json(body,{status,headers});
+/** 503, with the cause in the server log (signinFault), so a lock that does not work is never silent. */
+const unavailable=(found?:unknown)=>{signinFault("the screen lock",found);return json({error:"screen_lock_unavailable"},503);};
 
 type Claims={sub:string;exp:number;sid?:unknown;jti?:unknown;session_end?:unknown;auth_time?:unknown;iat?:unknown};
 async function sessionClaims(token:string|undefined,config:ReturnType<typeof opsConfig>):Promise<Claims|null>{
@@ -66,29 +68,29 @@ async function renew(request:NextRequest,config:ReturnType<typeof opsConfig>){
 /** The hospital's settings: wrong PINs before sign-out, idle minutes before the screen locks itself. Only for a signed-in or locked session. */
 export async function GET(request:NextRequest){
  let config;
- try{config=opsConfig();}catch{return json({error:"screen_lock_unavailable"},503);}
+ try{config=opsConfig();}catch{return unavailable();}
  const channel=signinChannel();
- if(!channel)return json({error:"screen_lock_unavailable"},503);
+ if(!channel)return unavailable();
  try{
   const who=await sessionClaims(request.cookies.get(OPS_COOKIE.token)?.value??request.cookies.get(HELD_SESSION)?.value,config);
   if(!who)return json({error:"identity_denied"},401);
   const res=await fetch(channel.url+"/internal/screen-lock-settings",{headers:{Authorization:"Bearer "+channel.secret},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
-  if(!res.ok)return json({error:"screen_lock_unavailable"},503);
+  if(!res.ok)return unavailable(res.status);
   const body=await res.json() as {unlockTries?:unknown;idleMinutes?:unknown};
-  if(!Number.isInteger(body.unlockTries)||!Number.isInteger(body.idleMinutes))return json({error:"screen_lock_unavailable"},503);
+  if(!Number.isInteger(body.unlockTries)||!Number.isInteger(body.idleMinutes))return unavailable("the sign-in service gave no usable lock settings");
   return json({unlockTries:body.unlockTries,idleMinutes:body.idleMinutes},200);
- }catch{return json({error:"screen_lock_unavailable"},503);}
+ }catch(e){return unavailable(e);}
 }
 
 export async function POST(request:NextRequest){
  let config;
- try{config=opsConfig();}catch{return json({error:"screen_lock_unavailable"},503);}
+ try{config=opsConfig();}catch{return unavailable();}
  if(!opsCheckOrigin(request,config)||!opsCheckCsrf(request))return json({error:"csrf_denied"},403);
  let body:{action?:unknown;pin?:unknown};
  try{body=await request.json();}catch{return json({error:"invalid_request"},400);}
  if(body.action==="renew"){try{return await renew(request,config);}catch{return json({state:"waiting"},200);}}
  const channel=signinChannel();
- if(!channel&&body.action!=="signout")return json({error:"screen_lock_unavailable"},503);
+ if(!channel&&body.action!=="signout")return unavailable();
  try{
   if(body.action==="lock"){
    const token=request.cookies.get(OPS_COOKIE.token)?.value;
@@ -148,7 +150,7 @@ export async function POST(request:NextRequest){
    }
    // A sub that is not a sign-in account (400) cannot be unlocked with a PIN either.
    if(res.status===400){const response=json({result:"refused",signOut:true},403);clearScreenLock(response);return response;}
-   return json({error:"screen_lock_unavailable"},503);
+   return unavailable(res.status);
   }
   if(body.action==="signout"){
    // "Not me: sign out" from the lock screen: the held session and the session cookies go together, and the session is not renewed again.
@@ -160,5 +162,5 @@ export async function POST(request:NextRequest){
    return response;
   }
   return json({error:"invalid_request"},400);
- }catch{return json({error:"screen_lock_unavailable"},503);}
+ }catch(e){return unavailable(e);}
 }

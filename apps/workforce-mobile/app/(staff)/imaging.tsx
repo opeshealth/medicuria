@@ -1,5 +1,5 @@
 /**
- * Imaging board for radiologists and sonographers, in the same console shell as the lab board (rail on tablet, bottom tabs on phone).
+ * Imaging board for radiologists and sonographers.
  * Tabs come from clinical-core ImagingHttpHandler worklists (GET imaging/worklists/{name}) and are shown only for grants the person holds.
  * "To report" is the requests list narrowed to acquired exams (the service has no separate reporting worklist).
  */
@@ -13,9 +13,10 @@ import { useSession } from '../../src/shell/session';
 import { minTarget, space, type, colors } from '../../src/theme';
 import { P, usePermissions } from '../../src/medicuria/permissions';
 import { hhmm, Pill } from '../../src/g6/ui';
-import { ConsoleRail, ICON, Icon, StaffTabBar, T, useConsole, useStatusText, type Tab } from '../../src/g8/console';
+import { ICON, Icon, T, useConsole, useStatusText } from '../../src/g8/console';
 import { worklist, type ImagingRequestRow, type ResultRow, type VerificationRow, type Worklist, type WorklistRow } from '../../src/imaging/api';
 import { imagingError, useImagingT } from '../../src/imaging/i18n';
+import { payment, words } from '../../src/drawn/wire/lab/common';
 
 type TabId = Worklist | 'report';
 const TABS: { id: TabId; source: Worklist; needs: string }[] = [
@@ -39,7 +40,7 @@ export default function ImagingBoard() {
   const tablet = width >= 768;
   const c = useConsole();
   const st = useStatusText();
-  const { palette, highContrast, textScale } = useA11y();
+  const { palette, highContrast, textScale, language } = useA11y();
   const perms = usePermissions();
   const tabs = useMemo(() => TABS.filter((x) => perms.includes(x.needs)), [perms]);
   const [tab, setTab] = useState<TabId | null>(null);
@@ -86,30 +87,32 @@ export default function ImagingBoard() {
       if (r.criticalFinding) pills.push(<Pill key="c" label={t.critical} fg={palette.danger} bg={palette.dangerBg} />);
     } else {
       const x = r as ImagingRequestRow;
-      state = x.cancelledAt ? t.cancelled : x.screeningState === 'PENDING_REVIEW' || x.screeningState === 'REVIEW_DECLINED' ? t.screen[x.screeningState] : t.life[x.lifecycleState ?? ''] ?? x.lifecycleState ?? '';
+      state = x.cancelledAt ? t.cancelled : x.screeningState === 'PENDING_REVIEW' || x.screeningState === 'REVIEW_DECLINED' ? t.screen[x.screeningState] : t.life[x.lifecycleState ?? ''] ?? words(x.lifecycleState);
       color = x.cancelledAt ? st.media : x.screeningState === 'PENDING_REVIEW' ? st.warning : st.info;
-      if (x.priority && x.priority !== 'ROUTINE') pills.push(<Pill key="p" label={x.priority} fg={palette.danger} bg={palette.dangerBg} />);
+      if (x.priority && x.priority !== 'ROUTINE') pills.push(<Pill key="p" label={t.priorities[x.priority] ?? words(x.priority)} fg={palette.danger} bg={palette.dangerBg} />);
       if (x.contrastRequired) pills.push(<Pill key="k" label={t.contrast} fg={palette.danger} bg={palette.dangerBg} />);
     }
     const sub = [r.accessionNumber, (r as ImagingRequestRow).modalityCode, hhmm((r as ImagingRequestRow).createdAt ?? null)].filter(Boolean).join(' · ');
     const key = isVerification(r) || isResult(r) ? r.versionId : r.requestId;
     const x = r as ImagingRequestRow;
+    const pays = x.arrivedAt || x.cancelledAt ? '' : payment(x as unknown as Record<string, unknown>, language);
     const tone = color === st.warning ? 'warning' as const : color === st.success ? 'success' as const : 'normal' as const;
     return (
-      <ListRow key={key} onPress={() => open(r.requestId)} accessibilityLabel={`${r.procedureDisplay ?? ''}, ${sub}, ${state}`}
+      <ListRow key={key} onPress={() => open(r.requestId)} accessibilityLabel={`${r.procedureDisplay ?? ''}, ${sub}, ${state}${pays ? `, ${pays}` : ''}`}
         title={r.procedureDisplay ?? '—'}
         values={[
           ...(r.accessionNumber ? [{ label: t.accession, value: r.accessionNumber }] : []),
           ...(x.modalityCode ? [{ label: t.modality, value: x.modalityCode }] : []),
           ...(x.createdAt ? [{ label: t.requested, value: hhmm(x.createdAt) }] : []),
           { label: t.state, value: state, tone },
+          ...(pays ? [{ label: t.payment, value: pays, tone: x.paymentHolds ? 'warning' as const : 'normal' as const }] : []),
         ]}>
         {pills.length ? <View style={styles.row}>{pills}</View> : null}
       </ListRow>
     );
   };
 
-  const tabBar = (
+  const worklists = (
     <View style={styles.tabs} accessibilityRole="tablist">
       {tabs.map((x) => {
         const n = rowsFor(x.id)?.length;
@@ -134,17 +137,12 @@ export default function ImagingBoard() {
   const body = (
     <View style={{ gap: 12 }}>
       {errors.map((e) => <StateView key={e} kind="error" message={e} onRetry={load} />)}
-      {tabBar}
+      {worklists}
       {active && !rowsFor(active) && !errors.length ? <StateView kind="loading" /> : null}
       {active ? (current.length ? current.map(renderRow) : rowsFor(active) ? <StateView kind="empty" message={term ? t.noMatch : t.none} /> : null) : <StateView kind="empty" message={t.none} />}
     </View>
   );
-  const nav: Tab[] = [
-    { label: title, icon: ICON.lab, on: true, go: () => undefined },
-    { label: t.alerts, icon: ICON.bell, on: false, go: () => router.push('/(staff)/alerts' as never) },
-    { label: t.me, icon: ICON.patients, on: false, go: () => router.push('/(staff)/profile' as never) },
-  ];
-  const headerScreen = <Stack.Screen options={{ headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, headerTitle: '' }} />;
+  const headerScreen = <Stack.Screen options={{ title: '' }} />;
   const total = active ? rowsFor(active)?.length ?? 0 : 0;
   const heading = (size: number) => (
     <View style={{ paddingHorizontal: 20, paddingTop: tablet ? 28 : 8, paddingBottom: 12, gap: 4 }}>
@@ -157,7 +155,6 @@ export default function ImagingBoard() {
     return (
       <View style={{ flex: 1, flexDirection: 'row', backgroundColor: highContrast ? colors.white : palette.glacier }}>
         {headerScreen}
-        <ConsoleRail items={nav} label={title} />
         <View style={{ flex: 1, backgroundColor: c.bg }}>
           {heading(26)}
           {searchBox}
@@ -174,15 +171,12 @@ export default function ImagingBoard() {
         {heading(32)}
         <View style={{ paddingHorizontal: 16, gap: 12 }}>{searchBox}{body}</View>
       </ScrollView>
-      <StaffTabBar items={nav} label={title} />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space(1) },
-  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space(2) },
-  card: { minHeight: minTarget, borderRadius: 18, padding: 14, gap: 6 },
   search: { minHeight: minTarget, borderRadius: 14, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
   tab: { minHeight: minTarget, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: space(4), justifyContent: 'center' },

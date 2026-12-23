@@ -24,8 +24,15 @@ function readRights():Promise<string[]|null>{
  * does not hold it, is not offered the buttons; everybody else keeps them and the service decides.
  */
 export function useMayOrderLab():boolean|null{
- const {office}=useLabViewer();const [may,setMay]=useState<boolean|null>(null);
- useEffect(()=>{let live=true;void readRights().then(r=>{if(live)setMay(r?r.includes("lab:order"):office);});return()=>{live=false;};},[office]);
- return may;
+ const right=useLabRequestRight();return right===null?null:right==="order";
+}
+/**
+ * What this person may register: "order" is any request (lab:order); "paper" only the paper request of a doctor who does not work here
+ * (lab:outside_request, the laboratory desk); false is nothing; null while it is read.
+ */
+export function useLabRequestRight():"order"|"paper"|false|null{
+ const {office}=useLabViewer();const [right,setRight]=useState<"order"|"paper"|false|null>(null);
+ useEffect(()=>{let live=true;void readRights().then(r=>{if(live)setRight(r?r.includes("lab:order")?"order":r.includes("lab:outside_request")?"paper":false:office?"order":false);});return()=>{live=false;};},[office]);
+ return right;
 }
 export function LabViewerScope({viewer,children}:{viewer:LabViewer;children:ReactNode}){return <ViewerContext.Provider value={viewer}>{children}</ViewerContext.Provider>;}

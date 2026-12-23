@@ -25,8 +25,14 @@ public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPo
  public DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPort bedside,FormularyPort formulary){this(orders,bedside,formulary,NO_WITNESS_PIN);}
 
  /** What the order owner states about one dose. alertFlags null means "not known" and refuses; an empty set is an explicit statement that no flag applies. assessedPostRevision is the safety revision the order was last assessed at: null, or a value behind the patient's current revision, refuses as order_review_required. */
- public record DoseOrder(UUID doseId,UUID patientId,UUID orderId,long orderVersion,String orderStatus,Coded medication,String medicationVersion,String medicationDisplay,BigDecimal doseValue,Coded unit,Coded route,Instant scheduledAt,Set<String> alertFlags,UUID encounterId,Long assessedPostRevision){}
+ public record DoseOrder(UUID doseId,UUID patientId,UUID orderId,long orderVersion,String orderStatus,Coded medication,String medicationVersion,String medicationDisplay,BigDecimal doseValue,Coded unit,Coded route,Instant scheduledAt,Set<String> alertFlags,UUID encounterId,Long assessedPostRevision,Instant prescribedAt){
+  /** prescribedAt: when the order was first signed; null when the order owner does not say. No dose is recorded as given before it. */
+  public DoseOrder(UUID doseId,UUID patientId,UUID orderId,long orderVersion,String orderStatus,Coded medication,String medicationVersion,String medicationDisplay,BigDecimal doseValue,Coded unit,Coded route,Instant scheduledAt,Set<String> alertFlags,UUID encounterId,Long assessedPostRevision){this(doseId,patientId,orderId,orderVersion,orderStatus,medication,medicationVersion,medicationDisplay,doseValue,unit,route,scheduledAt,alertFlags,encounterId,assessedPostRevision,null);}
+  DoseOrder withoutPrescriptionTime(){return new DoseOrder(doseId,patientId,orderId,orderVersion,orderStatus,medication,medicationVersion,medicationDisplay,doseValue,unit,route,scheduledAt,alertFlags,encounterId,assessedPostRevision);}
+ }
  public static final String ORDER_ACTIVE="ACTIVE";
+ /** The order owner closed this dose because the prescriber gave a new time for it: nothing more is recorded on it. */
+ public static final String DOSE_REPLACED="REPLACED";
 
  public interface DoseOrderPort {
   /** Called BEFORE the safety lock, without any lock, to learn which content to read from M30 and M36. Never decides: the locked order must agree with it. */
@@ -58,6 +64,8 @@ public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPo
  public interface WitnessPinPort {
   /** Refuses with witness_pin_refused, or returns a stable identifier of the proof (SHA-256, hexadecimal) that is stored so the proof serves once. */
   String verify(String proof,UUID witness,String requestHash,Instant now);
+  /** Whether the sign-in service also states in this proof that the witness's approved job may witness doses. Asked only about a proof that verify accepted; false when it does not say so. */
+  default boolean jobAttested(String proof){return false;}
  }
  public enum ContentStatus{APPROVED,WITHDRAWN,UNAVAILABLE}
  /** M30 versioned medication content (hazard H04). UNAVAILABLE is never a pass. */

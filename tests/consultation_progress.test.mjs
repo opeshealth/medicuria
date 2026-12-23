@@ -50,7 +50,7 @@ test("the consultation workspace returns to the queue, and finishing asks first 
  assert.match(ov,/<FinishConsultationDialog[^>]*patientName=\{patientName\}/);
  assert.match(ov,/ticketToFinish\(/);
  // First delivery: the finish is one repeatable command (a command id kept for the retry); sendQueueCommand applies the receipt rule.
- assert.match(ov,/queueCommand\(ticket,"COMPLETE",newIntentKey\(\)\)/);
+ assert.match(ov,/queueCommand\(ticket,"COMPLETE",newIntentKey\(\),undefined,undefined,seenRef\.current\)/);
  assert.match(ov,/sendQueueCommand\(/);
  assert.doesNotMatch(ov,/expectedRevision:/,"the chart never builds a queue action by hand");
 });
@@ -68,5 +68,21 @@ test("finishing asks one question, the same from the chart and from the queue ro
  // One source: neither screen keeps its own copy of the question, and both ask it through the one dialog.
  const ov=read("components/encounters/EncounterOverview.tsx"),queue=read("components/triage/ConsultationQueue.tsx"),own=read("components/encounters/OwnConsultations.tsx");
  for(const source of [ov,queue]){assert.doesNotMatch(source,/finishTitle|finishMessage|finishConfirm:/);assert.match(source,/<FinishConsultationDialog /);assert.doesNotMatch(source,/<ConfirmDialog /);}
- assert.match(own,/export function FinishConsultationDialog\(/);assert.match(own,/finishConfirmation\(lang,where\)/);
+ assert.match(own,/export function FinishConsultationDialog\(/);assert.match(own,/finishConfirmation\(lang,where,critical\.open\)/);
+});
+
+test("the queue row says an open or unread critical result in the question, and the doctor can still finish",()=>{
+ for(const lang of ["en","fr"]){
+  const plain=finishConfirmation(lang,"queue",[]),open=finishConfirmation(lang,"queue",[{resultId:"r",words:"K 6.9 mmol/L"}]),unread=finishConfirmation(lang,"queue",null);
+  assert.equal(plain.warns,false);
+  for(const q of [open,unread]){assert.equal(q.warns,true);assert.ok(q.message.endsWith(plain.message));}
+  assert.ok(open.message.startsWith("K 6.9 mmol/L. "),"the result is named");assert.match(open.confirmLabel,/I have seen it|Je l’ai vu/);assert.equal(unread.confirmLabel,plain.confirmLabel);
+  assert.notEqual(open.message,unread.message,"unread is never said as none, nor as one found");
+ }
+ // The chart's own sentence, word for word.
+ const ov=read("components/encounters/EncounterOverview.tsx"),queue=read("components/triage/ConsultationQueue.tsx"),own=read("components/encounters/OwnConsultations.tsx");
+ for(const lang of ["en","fr"]){const said=finishConfirmation(lang,"queue",[{resultId:"r",words:""}]).message.match(/^.*?(?:before finishing|avant de terminer)\./)?.[0];assert.ok(said&&ov.includes(said),lang);}
+ // The same server read as the chart; the patient of the row is the one asked about.
+ for(const source of [ov,own])assert.ok(source.includes("/api/lab/proxy/critical/open"));
+ assert.match(queue,/<FinishConsultationDialog open=\{finishing!==null\} where="queue" lang=\{lang\} patientId=\{finishing\?\.patientId\?\?""\}/);
 });

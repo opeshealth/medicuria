@@ -60,6 +60,7 @@ export default function Transport() {
   const [trips, setTrips] = useState<OpsItem[] | null>(null);
   const [boardRows, setBoardRows] = useState<Map<string, BoardRow>>(new Map());
   const [vehicles, setVehicles] = useState<Vehicle[] | null>(null);
+  const [vehiclesProblem, setVehiclesProblem] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<Record<string, string> | null>(null);
   const [assignFor, setAssignFor] = useState<string | null>(null);
@@ -73,7 +74,7 @@ export default function Transport() {
       setTrips(items.filter((x) => x.recordType === 'TRIP')); setError(null);
     } catch (e) { setError(errorText(t.lang, e)); }
     board().then((b) => setBoardRows(new Map(b.trips.map((r) => [r.trip_id, r]))), () => setBoardRows(new Map()));
-    availableVehicles().then(setVehicles, () => setVehicles([]));
+    availableVehicles().then((v) => { setVehicles(v); setVehiclesProblem(null); }, (e) => setVehiclesProblem(errorText(t.lang, e)));
   }, [t.lang]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -163,7 +164,7 @@ export default function Transport() {
                 {assignFor === x.id ? (
                   <View style={{ gap: space(2) }}>
                     <AppText variant="secondary" weight="medium">{t.vehicle}</AppText>
-                    {vehicles && vehicles.length ? <Chips words={Object.fromEntries(vehicles.map((v) => [v.vehicle_id, `${v.plate ?? v.vehicle_id} ${v.vehicle_type ?? ''}`.trim()]))} value={a.vehicle} onChange={(v) => setA((s) => ({ ...s, vehicle: v }))} />
+                    {vehiclesProblem ? <StateView kind="error" message={vehiclesProblem} onRetry={load} retryLabel={t.retry} /> : !vehicles ? <StateView kind="loading" message={t.loading} /> : vehicles.length ? <Chips words={Object.fromEntries(vehicles.map((v) => [v.vehicle_id, `${v.plate ?? v.vehicle_id} ${v.vehicle_type ?? ''}`.trim()]))} value={a.vehicle} onChange={(v) => setA((s) => ({ ...s, vehicle: v }))} />
                       : <StateView kind="empty" message={t.noVehicles} />}
                     <Field label={t.driver} value={a.driver} onChangeText={(v) => setA((s) => ({ ...s, driver: v }))} autoCapitalize="none" />
                     <NoticeView notice={notice} />

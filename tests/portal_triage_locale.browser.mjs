@@ -51,10 +51,10 @@ try{
  await page.evaluate(()=>window.lang("fr"));await page.waitForFunction(lang=>document.querySelector("main")?.lang===lang,query==="?lang=en"?"en":"fr");assertions++;
  }
  await open("","fr","/portal/patient/patient-message-composer");await page.evaluate(()=>window.mount(false,"S06"));await page.locator('a[href="/portal/patient/patient-message-composer?lang=en"]').waitFor();assertions++;
- await open("","fr","/portal/patient/patient-message-composer");await page.evaluate(()=>window.mount(true,"S06"));await page.locator("textarea").fill("SYNTHETIC UNSAVED DRAFT");await page.evaluate(()=>window.lang("en"));await page.getByRole("button",{name:"Send message",exact:true}).waitFor();assert.equal(await page.locator("textarea").inputValue(),"SYNTHETIC UNSAVED DRAFT");assert.equal(new URL(page.url()).pathname,"/portal/patient/patient-message-composer");assert.equal(new URL(page.url()).searchParams.has("screen"),false);assertions++;
- await page.locator('section[data-module="M18"] select').selectOption("fr");await page.getByRole("button",{name:"Envoyer le message",exact:true}).waitFor();assert.equal(new URL(page.url()).searchParams.get("lang"),"fr");assert.equal(await page.locator("main").getAttribute("lang"),"fr");assert.equal(await page.locator("textarea").inputValue(),"SYNTHETIC UNSAVED DRAFT");assertions++;
- await open("","fr");await page.evaluate(()=>window.mount(false,"S01",true));await page.waitForFunction(()=>document.querySelector('main[data-real-screen-id="M03-S04"]')?.lang==="fr");assert.equal(await page.getByRole("heading",{name:/R.vision|r.valuation|R..valuation|audit/i}).count()>0,true);assertions++;
- await page.evaluate(()=>window.lang("en"));await page.getByRole("heading",{name:"Reassessment audit review",exact:true}).waitFor();assert.equal(await page.locator("main").getAttribute("lang"),"en");assertions++;
+ await open("","fr","/portal/patient/patient-message-composer");await page.evaluate(()=>window.mount(true,"S06"));await page.locator("textarea").fill("SYNTHETIC UNSAVED DRAFT");await page.evaluate(()=>window.lang("en"));await page.locator("dialog[open] form").getByRole("button",{name:"Save",exact:true}).waitFor();assert.equal(await page.locator("textarea").inputValue(),"SYNTHETIC UNSAVED DRAFT");assert.equal(new URL(page.url()).pathname,"/portal/patient/patient-message-composer");assert.equal(new URL(page.url()).searchParams.has("screen"),false);assertions++;
+ await page.locator('header[data-module="M18"] select').selectOption("fr");await page.locator("dialog[open] form").getByRole("button",{name:"Enregistrer",exact:true}).waitFor();assert.equal(new URL(page.url()).searchParams.get("lang"),"fr");assert.equal(await page.locator("main[lang]").first().getAttribute("lang"),"fr");assert.equal(await page.locator("textarea").inputValue(),"SYNTHETIC UNSAVED DRAFT");assertions++;
+ await open("","fr");await page.evaluate(()=>window.mount(false,"S01",true));await page.waitForFunction(()=>document.querySelector('[data-real-screen-id="M03-S04"]')?.lang==="fr");assert.equal(await page.getByRole("region",{name:"Chronologie du dossier",exact:true}).count(),1);assertions++;
+ await page.evaluate(()=>window.lang("en"));await page.getByRole("region",{name:"Case timeline",exact:true}).waitFor();assert.equal(await page.locator('[data-real-screen-id="M03-S04"]').getAttribute("lang"),"en");assertions++;
  const bundle=await readFile(path.join(temporary,"bundle.js"),"utf8");
  for(const language of ["fr","en"]){
   await page.goto("https://fixture.invalid/login?lang="+language);
@@ -64,7 +64,7 @@ try{
   await page.goto("https://fixture.invalid/workforce/triage/triage-reassessment");
   await page.addScriptTag({content:bundle});
   await page.evaluate(()=>window.mount(false,"S01",true));
-  await page.waitForFunction(lang=>document.querySelector("main")?.lang===lang,language);
+  await page.waitForFunction(lang=>document.querySelector('[data-real-screen-id="M03-S04"]')?.lang===lang,language);
   assertions++;
  }
  await context.clearCookies({name:"synq_lang"});

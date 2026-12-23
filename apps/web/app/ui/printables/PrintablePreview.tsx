@@ -6,7 +6,7 @@ import type {PrintTemplate} from "./registry";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {PrintFooter,PrintLetterhead,PrintWatermark,usePrintLetterhead} from "../../../components/print/Letterhead";
 import {paperOf} from "../../../components/print/letterhead-model";
-import {profileFor,isSafetyCritical} from "./print-profiles";
+import {profileFor} from "./print-profiles";
 import {PrintMark,PrintText} from "../../../components/print-marks/PrintMark";
 import {DocumentQrCode} from "../../../components/print-marks/DocumentQrCode";
 import "./printable.css";

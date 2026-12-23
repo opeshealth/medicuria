@@ -9,7 +9,7 @@ import {DwCard,DwEmpty,DwKv,DwPill} from "../dw/Dw";
 import {runPeriod,runTone,type AccountChange,type Payment,type Run,type RuleSet} from "./data";
 import {NcForm,type NcKind} from "./forms";
 import {useAllAdjustments} from "./hooks";
-import {Failed,Kpis,NotConnected,PayBtn,PayHead,refusal,useApi,usePay,usePayRole,type Values} from "./kit";
+import {Failed,Kpis,PayBtn,PayHead,refusal,useApi,usePay,usePayRole,type Values} from "./kit";
 import {Payslips} from "./Misc";
 import {payHref} from "./routes";
 import {DeptChart} from "./Catalogue";

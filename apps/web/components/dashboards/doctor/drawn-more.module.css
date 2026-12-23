@@ -28,7 +28,7 @@
 .sum td{padding:6px 8px;border-top:1px solid var(--border)}
 .sum td:last-child,.sum th:last-child{text-align:end;font-variant-numeric:tabular-nums}
 .sum tbody td:last-child{font-weight:700}
-.sum tfoot th,.sum tfoot td{border-top:1.5px solid var(--navy);font-weight:700;color:var(--navy)}
+.sum tfoot th,.sum tfoot td{background:var(--surface-subtle);border-top:1.5px solid var(--navy);font-weight:700;color:var(--navy)}
 /* The drawn page's own grid: the drawn 10px between blocks. */
 .page{display:grid;gap:10px;min-width:0}
 /* Filter chips (17 Dec, drawing mc-ui): 32px pills, unselected white with navy text, the selected one solid navy. */

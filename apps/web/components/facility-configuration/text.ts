@@ -6,7 +6,7 @@ export type SectionKey="profile"|"structure"|"identity"|"clinical"|"billing"|"do
 
 export const AREA={
  en:{
-  index:"Settings sections",intro:"Every rule this hospital can change is listed here, section by section. Each section is saved on its own.",
+  pageTitle:"Hospital settings",index:"Settings sections",intro:"Every rule this hospital can change is listed here, section by section. Each section is saved on its own.",
   find:"Find a setting",results:"Settings found",noResults:"No setting matches this search.",clearSearch:"Clear search",
   refresh:"Refresh",retry:"Try again",
   loadingPage:"Loading the hospital settings…",signin:"Sign in again to see the hospital settings.",signinLink:"Sign in",
@@ -69,7 +69,7 @@ export const AREA={
   cfgChange:"Departments and services: {name}",
  },
  fr:{
-  index:"Sections des paramètres",intro:"Chaque règle que cet hôpital peut modifier figure ici, section par section. Chaque section s'enregistre séparément.",
+  pageTitle:"Paramètres de l’hôpital",index:"Sections des paramètres",intro:"Chaque règle que cet hôpital peut modifier figure ici, section par section. Chaque section s'enregistre séparément.",
   find:"Chercher un paramètre",results:"Paramètres trouvés",noResults:"Aucun paramètre ne correspond à cette recherche.",clearSearch:"Effacer la recherche",
   refresh:"Actualiser",retry:"Réessayer",
   loadingPage:"Chargement des paramètres de l'hôpital…",signin:"Reconnectez-vous pour voir les paramètres de l'hôpital.",signinLink:"Se connecter",

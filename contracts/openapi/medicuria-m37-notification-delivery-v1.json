@@ -937,6 +937,13 @@
             "type": "string",
             "format": "uuid"
           },
+          "namesNobody": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "True: an ACTIVE route that names no current member of staff (a job here and an active grant), neither on its shifts of the next 7 days nor, without shifts, as the person asked instead. Its messages then go to the holders of the role's jobs. Null: another status, or the staff list or the roster could not be read."
+          },
           "approvedBy": {
             "type": [
               "string",
@@ -3889,7 +3896,7 @@
     "/api/v1/operations/connectors/M37/role-routes": {
       "get": {
         "operationId": "NotificationDeliveryApi_roleRoutes",
-        "summary": "Role recipient routes (role:KEY): M02 resources that form each role, escalation target, status and the two people",
+        "summary": "Role recipient routes (role:KEY): M02 resources that form each role, escalation target, status and the two people. People of a route who do not work here now are passed over at delivery",
         "tags": [
           "M37 notification delivery"
         ],

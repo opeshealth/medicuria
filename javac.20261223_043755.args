@@ -1,0 +1,5 @@
+-XDshould-stop.ifError=GENERATE
+"@C:/Users/Flex Network/AppData/Local/Temp/claude/s/738153272853/scratchpad/J/args-cc"
+services/clinical-core/src/main/java/org/medicuria/facility/AdtWorkflowHttpHandler.java
+services/clinical-core/src/main/java/org/medicuria/facility/BedOccupancyHttpHandler.java
+services/clinical-core/src/test/java/org/medicuria/facility/DischargeWithoutPaymentBodyTest.java

@@ -26,7 +26,7 @@ public final class ArchiveAdmission {
 
  /** One token carries the rights of several areas; only the ones that open the archive are kept, and none of them is a refusal. */
  static Set<String> owned(List<String> grants){
-  if(grants==null||grants.isEmpty()||grants.size()>128||new HashSet<>(grants).size()!=grants.size())throw new WorkflowViolation("grant_denied");
+  if(grants==null||grants.isEmpty()||grants.size()>512||new HashSet<>(grants).size()!=grants.size())throw new WorkflowViolation("grant_denied");
   Set<String> kept=new HashSet<>();
   for(String g:grants)if(g!=null&&GRANT.matcher(g).matches())kept.add(g);
   if(kept.isEmpty())throw new WorkflowViolation("grant_denied");

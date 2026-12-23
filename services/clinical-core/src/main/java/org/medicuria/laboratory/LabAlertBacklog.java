@@ -52,6 +52,18 @@ final class LabAlertBacklog {
  private static int run(Connection c,String sql,Object[] facility)throws SQLException{
   try(var s=c.prepareStatement(sql)){s.setQueryTimeout(60);s.setObject(1,facility[0]);s.setObject(2,facility[1]);return s.executeUpdate();}
  }
+ /** True when the doctor who asked was told that this order is validated (LabReadyNotices): its release is then no second message. While that notice is still on
+  * its way the release waits; one that M37 refused for good, or an order without one, gives false and the release is sent. */
+ boolean toldReady(ClinicalOutboxDispatcher.Event e,java.util.UUID order)throws ClinicalOutboxDispatcher.Unavailable{
+  try(Connection c=connections.open();var s=c.prepareStatement("SELECT delivered_at IS NOT NULL FROM clinical_outbox WHERE tenant_id=? AND facility_id=? AND aggregate_type='lab_notice' AND aggregate_id=? AND event_type=? AND dead_lettered_at IS NULL")){
+   s.setQueryTimeout(10);s.setObject(1,e.tenantId());s.setObject(2,e.facilityId());s.setObject(3,order);s.setString(4,LabReadyNotices.READY);
+   boolean found,told;
+   try(var r=s.executeQuery()){found=r.next();told=found&&r.getBoolean(1);}
+   c.rollback();
+   if(found&&!told)throw new ClinicalOutboxDispatcher.Unavailable("LAB_NOTICE_PENDING");
+   return told;
+  }catch(SQLException x){throw new ClinicalOutboxDispatcher.Unavailable("LAB_NOTICE_LOOKUP");}
+ }
  /** False when it cannot be read: an alert is then kept, not given up. */
  boolean acknowledged(ClinicalOutboxDispatcher.Event e){
   try(Connection c=connections.open();var s=c.prepareStatement("SELECT 1 FROM clinical_outbox WHERE tenant_id=? AND facility_id=? AND aggregate_id=? AND event_type='lab.critical.acknowledged'")){

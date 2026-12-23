@@ -32,7 +32,7 @@ public class PortalPlatform {
    UUID cell=UUID.fromString(jwt.getClaimAsString("medicuria_cell"));
    UUID facility=UUID.fromString(jwt.getClaimAsString("medicuria_facility"));
    List<String> grants=jwt.getClaimAsStringList("medicuria_permissions");
-   if(grants==null||grants.size()>64||grants.isEmpty())throw new Problem("grant_denied");
+   if(grants==null||grants.size()>512||grants.isEmpty())throw new Problem("grant_denied");
    Set<String> set=new HashSet<>(grants);
    if(set.size()!=grants.size()||!PERMISSIONS.containsAll(set))throw new Problem("grant_denied");
    Number until=jwt.getClaim("medicuria_grant_expires");
@@ -76,7 +76,7 @@ public class PortalPlatform {
     case "not_found"->HttpStatus.NOT_FOUND;
     case "stale_version","idempotency_collision","invalid_transition","account_not_active","thread_closed","thread_team_mismatch","checkin_not_eligible","duplicate_open_account",
       "duplicate_release","duplicate_pending_change","change_not_pending","document_integrity_failed"->HttpStatus.CONFLICT;
-    case "db_role_denied","consent_unverified_unavailable","consent_check_unavailable","billing_unavailable","slots_unavailable","queue_status_unavailable","document_store_not_configured","document_store_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;
+    case "db_role_denied","consent_unverified_unavailable","consent_check_unavailable","billing_unavailable","slots_unavailable","queue_status_unavailable","document_store_not_configured","document_store_unavailable","record_copy_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };
    return ResponseEntity.status(status).header("Cache-Control","no-store").body(Map.of("error",x.code()));

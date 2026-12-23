@@ -46,7 +46,7 @@ jobs:
           cache: maven
       - name: Start-up refusal tests
         working-directory: services/clinical-core
-        run: mvn -B -ntp test -Psynthetic-test-deployment -Dtest=RuntimeStartupRefusalTest,SyntheticRuntimeStartupRefusalTest,ProductionStartupRefusalTest,SyntheticDeploymentRefusalTest,SyntheticIsolationTest
+        run: mvn -B -ntp test -Psynthetic-test-deployment -Dtest=RuntimeStartupRefusalTest,SyntheticRuntimeStartupRefusalTest,ProductionStartupRefusalTest,SyntheticDeploymentRefusalTest,SyntheticIsolationTest,SyntheticRootParityTest
       - name: Fail when a class was skipped or did not run
         working-directory: services/clinical-core
         run: |

@@ -1,4 +1,4 @@
-import type {Definition,Item,StoredDefinition} from "./template-designer";
+import type {Item,StoredDefinition} from "./template-designer";
 
 export type DefinitionRequest={id:string;generation:number};
 

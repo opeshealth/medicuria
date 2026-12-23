@@ -1,4 +1,5 @@
 "use client";
+import {SIGN_IN_AGAIN,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {clientIntents,requestIntent,uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {containDialogFocus,focusDialogCancel} from "../../lib/ui/dialog";
@@ -11,6 +12,7 @@ import {ATTRIBUTE_KINDS,EMPTY_FORM,activeCodes,attributeBody,describe,searchBody
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import act from "../shared-pickers/actions.module.css";
 import {Archive,Check,PencilLine,Plus,RefreshCw,Save,Search,Send,Trash2,X} from "lucide-react";
+import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address.ts";
 import ps from "./patient-search.module.css";
 type Lang="en"|"fr";
 const dict={
@@ -40,7 +42,8 @@ export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{p
  const ready=loadedFor===patientId&&!failed&&!denied.current;
  const validItems=(value:unknown):value is {items:AttributeItem[]}=>!!value&&typeof value==="object"&&Array.isArray((value as {items:unknown}).items)&&(value as {items:AttributeItem[]}).items.every(item=>item&&uuid.test(item.attributeId)&&ATTRIBUTE_KINDS.includes(item.kind)&&!!item.fields&&typeof item.fields==="object"&&Object.values(item.fields).every(field=>typeof field==="string"));
  const scrub=()=>{generation.current++;denied.current=true;setLoadedFor(null);setItems(null);setCodes([]);setF(EMPTY_FORM);setWhy("");setNotice("");setFailed(true);command.current=null;leaveAction.current=null;dialog.current?.close();};
- const rejected=(status:number)=>{if([401,403,404].includes(status)){scrub();return true;}return false;};
+ const rejected=(status:number)=>{if(status===401){setNotice(SIGN_IN_AGAIN[lang]);setFailed(f=>f||loadedFor!==patientId);return true;}if([403,404].includes(status)){scrub();return true;}return false;};
+ useForgetOnNewPerson(scrub);
  const load=useCallback(async()=>{
   const id=patientId,epoch=++generation.current;setLoadedFor(null);setItems(null);
   const r=await bff<{items:AttributeItem[]}>("registry","GET","attributes/"+id);
@@ -57,7 +60,7 @@ export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{p
  const requestLeave=useCallback((proceed:()=>void)=>{if(pendingCommand.current)return;if(!dirtyRef.current){proceed();return;}leaveAction.current=proceed;dialog.current?.showModal();focusDialogCancel(dialog.current);},[]);
  useEffect(()=>{onGuardReady?.(requestLeave);return()=>onGuardReady?.(proceed=>proceed());},[onGuardReady,requestLeave]);
  useEffect(()=>{const guard=(event:BeforeUnloadEvent)=>{if(dirtyRef.current||pendingCommand.current){event.preventDefault();event.returnValue="";}};window.addEventListener("beforeunload",guard);return()=>window.removeEventListener("beforeunload",guard);},[]);
- useEffect(()=>{const guard=(event:MouseEvent)=>{if((!dirtyRef.current&&!pendingCommand.current)||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element)?.closest?.("a[href]") as HTMLAnchorElement|null;if(!anchor||anchor.target==="_blank"||anchor.hasAttribute("download"))return;const target=new URL(anchor.href,location.href),current=new URL(location.href);if(!["http:","https:"].includes(target.protocol)||target.href===current.href||(target.origin===current.origin&&target.pathname===current.pathname&&target.search===current.search))return;event.preventDefault();event.stopPropagation();requestLeave(()=>window.location.assign(target.href));};document.addEventListener("click",guard,true);return()=>document.removeEventListener("click",guard,true);},[requestLeave]);
+ useEffect(()=>{const guard=(event:MouseEvent)=>{if((!dirtyRef.current&&!pendingCommand.current)||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element)?.closest?.("a[href]") as HTMLAnchorElement|null;if(!anchor||anchor.target==="_blank"||anchor.hasAttribute("download"))return;const target=linkAddress(anchor),current=new URL(fullAddress().href);if(!["http:","https:"].includes(target.protocol)||target.href===current.href||(target.origin===current.origin&&target.pathname===current.pathname&&target.search===current.search))return;event.preventDefault();event.stopPropagation();requestLeave(()=>window.location.assign(target.href));};document.addEventListener("click",guard,true);return()=>document.removeEventListener("click",guard,true);},[requestLeave]);
  const set=(k:keyof AttributeForm)=>(v:string)=>{if(!ready||pendingCommand.current)return;setNotice("");setF(s=>({...s,[k]:v}));};
  const available=activeCodes(codes,f.kind),needsCode=f.kind==="IDENTIFIER"||f.kind==="CONTACT";
  const commandId=(route:string,body:object)=>{const key=JSON.stringify({route,body});if(command.current?.key!==key)command.current={key,id:uuidV4()};return command.current.id;};

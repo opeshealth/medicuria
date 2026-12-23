@@ -11,6 +11,11 @@ export type Newborn={newbornId:string;birthId:string;babyRecordNo:string;bornAt:
 /** A list page: truncated says that older rows exist beyond it. */
 export type Page<T>={items:T[];truncated?:boolean};
 
+/** V1300: a dose given to a child, a line of the hospital's vaccine calendar, a measurement. errorReason: the line was entered in error. */
+export type ChildVaccine={recordId:string;patientId:string;vaccine:string;doseNumber:number;lot:string|null;givenOn:string;nextDueOn:string|null;givenElsewhere:boolean;note:string|null;reaction:string|null;errorReason:string|null};
+export type CalendarDose={vaccine:string;doseNumber:number;dueAgeDays:number};
+export type ChildVaccines={items:ChildVaccine[];atBirth:{care:string;doneAt:string}[];calendar:CalendarDose[]};
+export type ChildMeasurement={recordId:string;measuredOn:string;weightKg:number|null;heightCm:number|null;headCm:number|null;note:string|null;errorReason:string|null};
 export type PostnatalCheck={checkId:string;birthId:string|null;pregnancyId?:string|null;bloodLossMl?:number|null;bloodPressure?:string|null;pulse?:number|null;temperatureC?:number|null;alert?:boolean;mother:string;baby:string;checkedBy:string;checkedAt:string};
 export type NewbornCareItem="VITAMIN_K"|"EYE_CARE"|"BREASTFEEDING"|"BCG"|"POLIO_0"|"HEPATITIS_B";
 export type NewbornCare={careId:string;birthId:string;care:NewbornCareItem;doneBy:string;doneAt:string};
@@ -40,6 +45,8 @@ export function refusal(l:"en"|"fr",r:{error:string;status:number}):string{
   no_caesarean_call:["No caesarean call is waiting for this woman.","Aucune demande de césarienne n'est en attente pour cette patiente."],
   invalid_time:["The date and time cannot be in the future.","La date et l'heure ne peuvent pas être dans le futur."],
   already_recorded:["This care is already recorded for this baby.","Ce soin est déjà noté pour ce bébé."],
+  lot_required:["Write the batch number of a dose given here.","Notez le numéro de lot d'une dose donnée ici."],
+  nothing_measured:["Enter the weight, the height or the head size.","Saisissez le poids, la taille ou le périmètre crânien."],
   not_live_birth:["Newborn care is recorded only after a live birth.","Les soins du nouveau-né ne sont notés qu'après une naissance vivante."],
   second_person_required:["Another person must confirm: you checked the mother and the tag.","Une autre personne doit confirmer : vous avez vérifié la mère et le bracelet."],
   tag_not_checked:["Check the mother and the tag first.","Vérifiez d'abord la mère et le bracelet."],

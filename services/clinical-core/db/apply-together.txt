@@ -1,0 +1,7 @@
+# Numbers of the V files that share one transaction with their R file (deploy/production/images/migrator/migrate.sh). These V files put a trigger on a
+# table the running service writes, and the right to use it is in the R file: applied apart, orders, arrivals and bed releases are refused in between.
+# The same as the line "-- Apply R<n> straight after this file" in the V file, for files that are already committed and must not change.
+1231
+1241
+1242
+1249

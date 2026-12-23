@@ -43,7 +43,7 @@ public class SchedulingApplication {
    var cell=UUID.fromString(jwt.getClaimAsString("medicuria_cell"));
    var facility=UUID.fromString(jwt.getClaimAsString("medicuria_facility"));
    List<String> list=jwt.getClaimAsStringList("medicuria_permissions");
-   if(list==null||list.isEmpty()||list.size()>64||new HashSet<>(list).size()!=list.size()
+   if(list==null||list.isEmpty()||list.size()>512||new HashSet<>(list).size()!=list.size()
       ||!PERMISSIONS.containsAll(list))throw new Denied("grant_denied");
    Number exp=jwt.getClaim("medicuria_grant_expires");
    if(exp==null||exp.longValue()<=now.getEpochSecond()||exp.longValue()>now.getEpochSecond()+900)

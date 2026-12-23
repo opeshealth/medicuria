@@ -21,7 +21,10 @@ public final class BedOccupancyJdbc {
  }
  public record Placement(UUID assignmentId,UUID bedId,UUID encounterId,UUID patientId,boolean replayed){}
  private static final Pattern CODE=Pattern.compile("^[A-Z0-9][A-Z0-9_-]{0,31}$");
- private static final Set<String> RELEASE_REASONS=Set.of("DISCHARGED","TRANSFERRED","ASSIGNED_IN_ERROR","DECEASED"); // a change of bed is a move (transfer), never a release
+ private static final Set<String> RELEASE_REASONS=Set.of("DISCHARGED","ASSIGNED_IN_ERROR","DECEASED");
+ /** Never a release (V1321): a move gives the new bed in the same command, and a patient sent to another hospital has the outcome TRANSFERRED_OUT, which ends the medicines and the visit. */
+ private static final Set<String> MOVES=Set.of("TRANSFERRED","BED_CHANGE");
+ static final String NOT_A_RELEASE="transfer_is_not_a_release";
  @FunctionalInterface public interface Connections { Connection open() throws SQLException; }
  /**
   * Seam for the checks that depend on state OUTSIDE the occupancy tables (ward privilege, admission consent, the approved admission and proposed bed
@@ -207,9 +210,10 @@ public final class BedOccupancyJdbc {
  }
  /** Releases a stay (discharge, error, etc.). Replaying the same release command is a no-op that returns the same result. */
  public boolean release(TrustedAccessContext a,UUID command,UUID assignment,String reason,Instant now){return release(a,command,assignment,reason,null,now);}
- /** As above. A patient who leaves (DISCHARGED, TRANSFERRED without a new bed, or in error although care was recorded) waits for the cashier unless {@code without} gives a ground that is allowed. */
+ /** As above. A patient who leaves (DISCHARGED, or in error although care was recorded) waits for the cashier unless {@code without} gives a ground that is allowed. */
  boolean release(TrustedAccessContext a,UUID command,UUID assignment,String reason,DischargePaymentCheck.Without without,Instant now){
   need(a,"bed:assign");
+  if(reason!=null&&MOVES.contains(reason))throw new Refused(NOT_A_RELEASE);
   if(reason==null||!RELEASE_REASONS.contains(reason))throw new Refused("invalid_reason");
   DischargePaymentCheck.Decision payment=leaving(a,assignment,reason,without);
   UUID[] ended={null};
@@ -222,7 +226,7 @@ public final class BedOccupancyJdbc {
    if("DISCHARGED".equals(reason)&&visit!=null)discharged(c,a,visit[1]);
    if(payment!=null)DischargePaymentCheck.record(c,a,command,payment,now);
    releaseRow(c,a,command,assignment,reason,now,false);
-   // Sent to another bed or placed by mistake: the stay is not over.
+   // Placed by mistake: the visit it came from goes on.
    if(visit!=null&&Set.of("DISCHARGED","DECEASED").contains(reason)){
     stay.stopMedicines(c,a,command,visit[0],visit[1],"DECEASED".equals(reason),now);
     stay.closeVisit(c,a,command,visit[0],visit[1],now);
@@ -262,13 +266,13 @@ public final class BedOccupancyJdbc {
     }
    }
   });
-  return stay.length==0?null:DischargePaymentCheck.decide(billing,a,stay[0],stay[1],"TRANSFERRED".equals(reason),without);
+  return stay.length==0?null:DischargePaymentCheck.decide(billing,a,stay[0],stay[1],false,without);
  }
 
  /** Atomic move of an encounter's active stay to another bed: either both the release and the new placement commit or neither. */
  public Placement transfer(TrustedAccessContext a,UUID command,UUID encounter,UUID toBed,String reason,Instant now){
   need(a,"bed:assign");
-  if(reason==null||!Set.of("TRANSFERRED","BED_CHANGE").contains(reason))throw new Refused("invalid_reason");
+  if(reason==null||!MOVES.contains(reason))throw new Refused("invalid_reason");
   return tx(c->{
    try(PreparedStatement q=c.prepareStatement("SELECT assignment_id,bed_id,encounter_id,patient_id FROM bed_assignments WHERE command_id=?")){
     q.setQueryTimeout(5);q.setObject(1,command);

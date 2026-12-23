@@ -11,6 +11,8 @@ GRANT SELECT (tenant_id,facility_id,assignment_id,bed_id,encounter_id,patient_id
 GRANT SELECT (tenant_id,facility_id,bed_id,ward_id) ON ward_beds TO medicuria_m19_capture_reader;
 GRANT SELECT (tenant_id,facility_id,ward_id,ward_code,ward_name) ON ward_units TO medicuria_m19_capture_reader;
 GRANT SELECT (tenant_id,facility_id,patient_id,legal_name) ON patient_registration_demographics TO medicuria_m19_capture_reader;
+-- The hospital patient number printed beside the name (clinical V1380, operations V1380).
+GRANT SELECT (tenant_id,facility_id,patient_id,patient_number) ON patient_hospital_numbers TO medicuria_m19_capture_reader;
 -- Consultation fee before triage (operations V486): the revision-one ARRIVAL event of each triage case. References and time only, no clinical content.
 GRANT SELECT (tenant_id,facility_id,patient_id,case_id,event_type,created_at) ON medicuria_triage_secure_outbox_quarantine TO medicuria_m19_capture_reader;
 -- Consultation fee at reception (operations V1277, setting consultation_fee_charge_point=RECEPTION): the identified arrival and the payment choice
@@ -28,10 +30,26 @@ GRANT SELECT (baby_number,written_at) ON maternity_births TO medicuria_m19_captu
 GRANT SELECT (tenant_id,facility_id,visit_id,pregnancy_id,visited_at) ON maternity_antenatal_visits TO medicuria_m19_capture_reader;
 GRANT SELECT (tenant_id,facility_id,pregnancy_id,patient_id) ON maternity_pregnancies TO medicuria_m19_capture_reader;
 GRANT SELECT (tenant_id,facility_id,patient_id,confirmed_at,sent_to_mortuary) ON death_confirmations TO medicuria_m19_capture_reader;
+-- The active tests of the laboratory, for the list of services without a price: code, name and state only.
+GRANT SELECT (tenant_id,facility_id,config_kind,test_code,display,status) ON lab_config_versions TO medicuria_m19_capture_reader;
+-- Who is treated before paying (clinical V1249, patient_pays_later), asked at the moment a service is given: beds, emergency arrivals and cases, and how they
+-- ended. References, codes and times only; the notes of a case and the reason of an outcome are not readable.
+GRANT SELECT (released_at,release_reason) ON bed_assignments TO medicuria_m19_capture_reader;
+GRANT SELECT (service_day,entry_id) ON consultation_arrivals TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,patient_id,case_id,created_at) ON m03_emergency_intakes TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,patient_id,case_id,recorded_at) ON m03_emergency_known_arrivals TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,event_id,case_id,kind,code,recorded_at) ON emergency_case_events TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,encounter_id,status,confirmed_at) ON encounter_outcomes TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,version,options) ON consultation_arrival_settings TO medicuria_m19_capture_reader;
+-- The emergency mark of the triage nurse, on the ticket and on the case, and whose newborn a patient is (clinical V1388): references, yes or no, times.
+GRANT SELECT (emergency) ON consultation_queue_entries TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,patient_id,case_id,revision,emergency,recorded_at) ON triage_emergency_changes TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,patient_id,reason,mother_patient_id,recorded_at) ON patient_provisional_reasons TO medicuria_m19_capture_reader;
+GRANT EXECUTE ON FUNCTION patient_pays_later(uuid,uuid,uuid,timestamptz), patient_in_emergency(uuid,uuid,uuid,timestamptz) TO medicuria_m19_capture_reader;
 DO $p$
 DECLARE t text;
 BEGIN
- FOREACH t IN ARRAY ARRAY['clinical_outbox','lab_orders','lab_order_items','imaging_requests','consultation_queue_entries','consultation_points','bed_assignments','ward_beds','ward_units','patient_registration_demographics','medicuria_triage_secure_outbox_quarantine','consultation_arrivals','maternity_births','maternity_antenatal_visits','maternity_pregnancies','death_confirmations'] LOOP
+ FOREACH t IN ARRAY ARRAY['triage_emergency_changes','patient_provisional_reasons','m03_emergency_intakes','m03_emergency_known_arrivals','emergency_case_events','encounter_outcomes','consultation_arrival_settings','clinical_outbox','lab_orders','lab_order_items','imaging_requests','consultation_queue_entries','consultation_points','bed_assignments','ward_beds','ward_units','patient_registration_demographics','patient_hospital_numbers','medicuria_triage_secure_outbox_quarantine','consultation_arrivals','maternity_births','maternity_antenatal_visits','maternity_pregnancies','death_confirmations','lab_config_versions'] LOOP
   EXECUTE format('DROP POLICY IF EXISTS m19_capture_read ON %I',t);
   EXECUTE format($q$CREATE POLICY m19_capture_read ON %I FOR SELECT TO medicuria_m19_capture_reader
    USING (tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid AND facility_id=NULLIF(current_setting('app.facility_id',true),'')::uuid)$q$,t);

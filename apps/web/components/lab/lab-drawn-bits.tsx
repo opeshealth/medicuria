@@ -44,6 +44,7 @@ export function Tiles({values}:{values:[string,string][]}){
 export const num=(v:unknown):string=>{const n=typeof v==="number"?v:Number(s(v));return Number.isFinite(n)?String(Math.round(n)):"—";};
 /** Minutes as the drawing shows them ("1 h 48", "45 min"); missing stays a dash. */
 export function minutes(v:unknown,lang:string):string{
+ if(v===null||v===undefined||v==="")return "—";
  const n=typeof v==="number"?v:Number(s(v));if(!Number.isFinite(n))return "—";
  const total=Math.max(0,Math.round(n)),h=Math.floor(total/60),m=total%60;
  return h?(lang==="fr"?`${h} h ${String(m).padStart(2,"0")}`:`${h} h ${m}`):`${m} ${lang==="fr"?"min":"min"}`;

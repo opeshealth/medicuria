@@ -576,6 +576,33 @@ public class PatientStore {
    return new Reply(201,store.result("correction_requests",a,id));
   });
  }
+ /** A copy of the record (V561, RecordCopyRequests): one request at a time; a second press while the first waits gives the same one. */
+ Reply requestRecordCopy(PatientSession s,UUID key,UUID requested){
+  Actor a=actor(s);
+  Map<String,Object> input=new LinkedHashMap<>();input.put("subject",requested);
+  return store.command(a,key,"PATIENT_RECORD_COPY",input,()->{
+   UUID sub=authorize(s,a,requested,SCOPE_RECORD,null,false);
+   UUID id=UUID.randomUUID();
+   int made=jdbc.update("INSERT INTO medicuria_portal.record_copy_requests(id,cell_id,facility_id,account_id,subject_ref) VALUES(?,?,?,?,?) "+
+    "ON CONFLICT(cell_id,facility_id,account_id,subject_ref) WHERE status='WAITING' DO NOTHING",id,a.cell(),a.facility(),s.accountId(),sub);
+   if(made==0){
+    var open=jdbc.queryForList("SELECT id FROM medicuria_portal.record_copy_requests WHERE cell_id=? AND facility_id=? AND account_id=? AND subject_ref=? "+
+     "AND status='WAITING'",UUID.class,a.cell(),a.facility(),s.accountId(),sub);
+    if(open.isEmpty())throw new Problem("stale_version");
+    return new Reply(200,store.result("record_copy_requests",a,open.getFirst()));
+   }
+   store.event(a,key,"record_copy",id,"REQUESTED",1);
+   return new Reply(201,store.result("record_copy_requests",a,id));
+  });
+ }
+ List<Object> recordCopies(PatientSession s,UUID requested){
+  Actor a=actor(s);
+  return store.scoped(a,()->{
+   UUID sub=authorize(s,a,requested,SCOPE_RECORD,null,false);
+   return jsonRows("SELECT jsonb_build_object('id',id,'status',status,'createdAt',created_at,'openedAt',opened_at)::text "+
+    "FROM medicuria_portal.record_copy_requests WHERE cell_id=? AND facility_id=? AND subject_ref=? ORDER BY created_at DESC,id LIMIT 100",a.cell(),a.facility(),sub);
+  });
+ }
  public List<Object> corrections(PatientSession s,UUID requested){
   Actor a=actor(s);
   return store.scoped(a,()->{

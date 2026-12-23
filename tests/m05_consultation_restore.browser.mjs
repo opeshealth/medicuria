@@ -1,7 +1,7 @@
 // Runs the actual consultation workspace (chart) in Chromium with synthetic transport replies and the real style sheets.
 // English at 1280px and French at 375px. Opened with no patient in hand (a reload, or from the menu) the chart asks the server for the
 // clinician's own consultations in progress: one opens directly on its patient and visit, several are listed with one "Resume consultation"
-// each, none leaves the patient picker, an unreadable answer is said and can be tried again. "Finish consultation" is there after a reload,
+// each, none leaves the patient picker, an unreadable answer is said and can be tried again. "Sign and finish" is there after a reload,
 // and a lost reply to it is repeated with the same command id (once automatically, then by "Try again").
 // Nothing is kept in the address or in browser storage. The synthetic transport answers a repeated command id as the contract says.
 // Not wired into a workflow yet. Run: PLAYWRIGHT_CORE_PATH and CHROME_PATH name the driver and the browser; WEB_HARNESS_NODE_MODULES
@@ -79,6 +79,7 @@ try{
   const page200=entries=>({entries,assignedPoints:1,hidden:0,truncated:false});
   // Everything the chart reads besides its own visit is out of this test: answered "not found", which each panel shows as its own state.
   await page.route(url=>url.pathname.startsWith("/api/"),r=>r.fulfill({status:404,json:{status:404,code:"not_found"}}));
+  await page.route(url=>url.pathname==="/api/operations/auth/screen-lock",r=>r.fulfill({json:{state:"active",person:ME,tag:"t",expiresIn:900}}));
   await page.route(url=>url.pathname.startsWith("/api/registry/proxy/read/"),r=>{const id=new URL(r.request().url()).pathname.split("/").pop();return r.fulfill({json:{patientId:id,legalName:id===P1?"Synthetic patient one":"Synthetic patient two"}});});
   await page.route(url=>/^\/api\/clinical\/longitudinal\/[^/]+\/[^/]+\/summary$/.test(url.pathname),r=>{
    const [, , , , patientId,encounterId]=new URL(r.request().url()).pathname.split("/");summaries.push(patientId+"/"+encounterId);
@@ -91,7 +92,7 @@ try{
    return r.fulfill({json:{orders:[{orderId:"55555555-5555-4555-8555-555555555555",patientId,encounterId:patientId===P1?V1:V2}]}});});
   await page.route(url=>url.pathname==="/api/lab/proxy/critical/open",r=>r.fulfill({json:{notifications:critical}}));
   // The gate also reads the imaging requests; a list it cannot read stops the check before the critical results are judged.
-  await page.route(url=>url.pathname==="/api/imaging/proxy/worklists/requests",r=>r.fulfill({json:{items:[]}}));
+  await page.route(url=>/^\/api\/imaging\/proxy\/patients\/[^/]+\/requests$/.test(url.pathname),r=>r.fulfill({json:{items:[]}}));
   await page.route(url=>url.pathname===api,r=>{
    const search=new URL(r.request().url()).search;
    if(search==="?scope=mine-in-consultation"){ownReads.push(ownStatus);return ownStatus===200?r.fulfill({json:page200(own)}):r.fulfill({status:ownStatus,json:{status:ownStatus,code:"consultation_unavailable"}});}
@@ -115,7 +116,7 @@ try{
   await page.context().addCookies([{url:"https://127.0.0.1",name:"__Host-synq_ops_csrf",value:"synthetic-session",secure:true}]);
   const address="http://127.0.0.1:"+server.address().port+"/"+lang;
   const word=(en,fr)=>phone?fr:en;
-  const finish=page.getByRole("button",{name:word("Finish consultation","Terminer la consultation"),exact:true});
+  const finish=page.getByRole("button",{name:word("Sign and finish","Signer et terminer"),exact:true});
   const choose=page.getByRole("heading",{name:word("Choose a patient","Choisir un patient"),exact:true});
   const inProgress=page.getByRole("heading",{name:word("Open consultations","Consultations ouvertes"),exact:true});
   const gate=page.locator("[data-finish-gates]");
@@ -137,7 +138,7 @@ try{
    assert.ok(m.list<=0,lang+" "+step+": the list scrolls sideways by "+m.list+"px");
   };
 
-  // 1. One consultation in progress: the chart opens directly on its patient and visit, and again after a reload. "Finish consultation" is there.
+  // 1. One consultation in progress: the chart opens directly on its patient and visit, and again after a reload. "Sign and finish" is there.
   await page.goto(address);
   await finish.waitFor();
   assert.deepEqual([...new Set(summaries)],[P1+"/"+V1],"the visit of the ticket is the one opened");
@@ -157,7 +158,7 @@ try{
   // 1b. Found by the signed-in journey: the first thing a doctor entered in a consultation drawer was thrown away (the first key press of
   //     a typed title; the whole text when it was pasted or filled in one go). Every character stays, and the unsaved-input guard is armed.
   {
-   const noteTitle=page.getByRole("textbox",{name:word(/^Note title/,/^Titre de la note/)}),subjective=page.getByRole("textbox",{name:word(/^History — starts from the triage answers/,/^Anamnèse — part des réponses du triage/)});
+   const form=page.locator('[data-clinical-drawer="note"]'),noteTitle=form.getByRole("textbox",{name:word(/^Note title/,/^Titre de la note/)}),subjective=form.getByRole("textbox",{name:word(/^History — starts from the triage answers/,/^Anamnèse — part des réponses du triage/)});
    const drawer=page.locator('[data-clinical-drawer="note"]');
    await page.locator('button[data-open-drawer="note"]').first().click();
    await noteTitle.click();

@@ -250,6 +250,372 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+  # Follow-up of HIV and tuberculosis patients, and the shipped list of notifiable diseases: summaries, enums and the 201 reply are hand-written.
+  /follow-up:
+    get:
+      operationId: followUpList
+      summary: HIV and tuberculosis follow-up; state MISSED lists those whose next visit day has passed
+      description: Requires programmes:followup:read.
+      x-permission:
+      - programmes:followup:read
+      parameters:
+      - name: programme
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - HIV
+          - TB
+          - HIV_EXPOSED_INFANT
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - ACTIVE
+          - ENDED
+          - MISSED
+      - name: patient
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: permission_denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: absent or outside the facility
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: stale_version, invalid_transition, duplicate_record or another conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: refused value
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: followUpEnrol
+      summary: Start the follow-up of a patient
+      description: Requires programmes:followup:command.
+      x-permission:
+      - programmes:followup:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Enrol'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: permission_denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: absent or outside the facility
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: stale_version, invalid_transition, duplicate_record or another conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: refused value
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /follow-up/{id}:
+    get:
+      operationId: followUpDetail
+      summary: One follow-up with its visits and contacts
+      description: Requires programmes:followup:read.
+      x-permission:
+      - programmes:followup:read
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: permission_denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: absent or outside the facility
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: stale_version, invalid_transition, duplicate_record or another conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: refused value
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /follow-up/{id}/entries:
+    post:
+      operationId: followUpEntry
+      summary: Record a visit or an attempt to reach the patient
+      description: Requires programmes:followup:command.
+      x-permission:
+      - programmes:followup:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Entry'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: permission_denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: absent or outside the facility
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: stale_version, invalid_transition, duplicate_record or another conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: refused value
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /follow-up/{id}/end:
+    post:
+      operationId: followUpEnd
+      summary: End a follow-up with its outcome
+      description: Requires programmes:followup:command.
+      x-permission:
+      - programmes:followup:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/End'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: permission_denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: absent or outside the facility
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: stale_version, invalid_transition, duplicate_record or another conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: refused value
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /sur/conditions/shipped-list:
+    post:
+      operationId: surConditionCatalogue
+      summary: Add the shipped notifiable diseases as drafts
+      description: Requires programmes:surveillance:command or programmes:surveillance:approve. A condition the hospital already has is left as it is; nothing
+        is in force until a draft is approved.
+      x-permission:
+      - programmes:surveillance:command
+      - programmes:surveillance:approve
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: permission_denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: refused value
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '200':
+          description: Number of drafts added
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - added
+                properties:
+                  added:
+                    type: integer
+                    minimum: 0
 schemas:
   Demographics:
     type: object
@@ -269,4 +635,114 @@ schemas:
         - male
         description: Biological sex, male or female only. Leave it out when it is not known; there is no third value.
       localIdentifier:
+        type: string
+  Enrol:
+    type: object
+    required:
+    - patientRef
+    - programme
+    - startedOn
+    - nextDueOn
+    properties:
+      patientRef:
+        type: string
+        format: uuid
+      programme:
+        type: string
+        enum:
+        - HIV
+        - TB
+        - HIV_EXPOSED_INFANT
+      startedOn:
+        type: string
+        format: date
+      nextDueOn:
+        type: string
+        format: date
+      programmeNumber:
+        type: string
+      note:
+        type: string
+  Entry:
+    type: object
+    required:
+    - expectedVersion
+    - kind
+    - entryOn
+    - nextDueOn
+    properties:
+      expectedVersion:
+        type: integer
+      kind:
+        type: string
+        enum:
+        - SEEN
+        - CONTACT
+      entryOn:
+        type: string
+        format: date
+      nextDueOn:
+        type: string
+        format: date
+      note:
+        type: string
+  End:
+    type: object
+    required:
+    - expectedVersion
+    - outcome
+    - reason
+    properties:
+      expectedVersion:
+        type: integer
+      outcome:
+        type: string
+        enum:
+        - COMPLETED
+        - TRANSFERRED
+        - LOST
+        - DIED
+        - NOT_INFECTED
+        - ENTERED_IN_ERROR
+      reason:
+        type: string
+  RosterRequest:
+    type: object
+    additionalProperties: false
+    properties:
+      reportCode:
+        type: string
+      orgUnit:
+        type: string
+      periodStart:
+        type: string
+        format: date
+      periodEnd:
+        type: string
+        format: date
+      dueAt:
+        type: string
+        format: date-time
+        description: May be left out for a period of one week. The report is then due at the end of the hospital's weekly report day (setting surveillance_weekly_report_day)
+          that first comes on or after periodEnd.
+      conditions:
+        type: array
+        items:
+          type: string
+      routeId:
+        type: string
+        format: uuid
+      reason:
+        type: string
+  DraftRequest:
+    type: object
+    additionalProperties: false
+    properties:
+      rosterId:
+        type: string
+        format: uuid
+      zeroAttestation:
+        type: boolean
+        description: Required (zero_attestation_required) for a complete period without a case, unless the setting surveillance_zero_report_required is 0.
+      reason:
         type: string

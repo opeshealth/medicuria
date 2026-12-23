@@ -39,7 +39,8 @@ Alternatives:
 
 ### D2. Staff ID format — recommended: `PREFIX-NNNNNN-C`
 
-- `PREFIX`: 2–6 capital letters, set in the admin panel (Padre Pio: proposed `PPH`). Never in code.
+- `PREFIX`: 2–6 capital letters. Owner decision of 22 December 2026, repeated on 23 December 2026: the letters of the person's department (`NUR-001127-C`), from the HR setting `staff_id_department_letters` (`CODE=LETTERS` pairs; a department not listed uses the first three letters of its code; `HOSPITAL` gives everybody the hospital's letters, `staff_id_prefix`). The ID never changes, also after a change of department.
+- HR counts from 1001: the installed job accounts hold the numbers below. An account made in sign-in for a person without a staff ID counts from 500001.
 - `NNNNNN`: a six-digit sequence per hospital (cell), from a database sequence, zero-padded.
 - `C`: a Damm check digit, so a mistyped digit is refused at the sign-in box before any lookup.
 - Example: `PPH-000127-5`. Fits the existing `staff_number` rule.

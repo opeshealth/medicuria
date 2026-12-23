@@ -2,7 +2,6 @@ import { useA11y } from '../a11y/A11yProvider';
 
 const en = {
   labTitle: 'Laboratory',
-  rail: { lab: 'Lab', stock: 'Stock', alerts: 'Alerts', me: 'Me' },
   colOrdered: 'Ordered',
   colSample: 'Sample taken',
   colResulted: 'Result entered',
@@ -77,7 +76,6 @@ const en = {
   // Imaging (radiologist / sonographer) wording for the same board.
   img: {
     title: 'Imaging',
-    railLab: 'Imaging',
     colOrdered: 'Requested',
     colSample: 'Patient ready',
     colResulted: 'Images ready',
@@ -128,7 +126,6 @@ export type G6Strings = typeof en;
 
 const fr: G6Strings = {
   labTitle: 'Laboratoire',
-  rail: { lab: 'Labo', stock: 'Stock', alerts: 'Alertes', me: 'Moi' },
   colOrdered: 'Demandé',
   colSample: 'Prélèvement fait',
   colResulted: 'Résultat saisi',
@@ -203,7 +200,6 @@ const fr: G6Strings = {
   // Wording imagerie (radiologue / échographiste) pour le même tableau.
   img: {
     title: 'Imagerie',
-    railLab: 'Imagerie',
     colOrdered: 'Demandé',
     colSample: 'Patient prêt',
     colResulted: 'Images prêtes',

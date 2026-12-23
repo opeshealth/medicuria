@@ -9,7 +9,7 @@
  * back to role defaults below (same approach as gate-attendance.tsx). If the issuer later includes the service grants, they are used as-is.
  */
 import { useEffect, useState } from 'react';
-import { readClaims } from '../../../../packages/mobile-runtime/src/oidc.ts';
+import { hospitalClaims } from './claims';
 import { getToken } from '../api/client';
 import { MEDICURIA } from './config';
 import { useSession, type StaffRole } from '../shell/session';
@@ -31,7 +31,9 @@ export const P = {
   labResultSubmit: 'lab:result_submit',
   labVerify: 'lab:verify', // laboratory result verification
   labRelease: 'lab:release', // laboratory/LabReportService
-  labCriticalAck: 'lab:critical_ack', // laboratory/LabCriticalService contact attempts
+  labCriticalAck: 'lab:critical_ack', // laboratory/LabCriticalService.acknowledge: the clinician who has read the value
+  labCriticalCall: 'lab:critical_call', // LabCriticalService.attempt / phone acknowledgement: the laboratory's own calls
+  labOrder: 'lab:order', // LabOrderService.create, LabExpectedResultService (my expected results), LabReportService.acknowledge
   imagingRead: 'imaging:read', // clinical-core imaging
   imagingSchedule: 'imaging:schedule', // imaging/ImagingJdbc.book
   imagingAcquire: 'imaging:acquire', // ImagingJdbc.acquire
@@ -203,22 +205,26 @@ export const P = {
   mortuaryHandover: 'm27:handover', // HANDOVER (release, independent witness)
 } as const;
 
-const DOCTOR = [P.triageRead, P.bedRead, P.labRead, P.imagingRead, P.casualtyRecord, P.referralRead, P.referralCreate, P.referralAuthorize, P.referralSend, P.referralReview, P.apptRead, P.apptReadPatient, P.apptArrive, P.apptFulfil, P.apptNoShow, P.bloodRead, P.bloodReactionReview, P.allergyRead, P.allergyRecord, P.allergyCorrect, P.allergyAssess, P.allergyReconcile, P.allergyReconcileCheck, P.medicationRead, P.medicationLifecycle, P.emergencyPatientAccess, P.theatreRead, P.theatreReadiness, P.theatreChecklist, P.theatreSign, P.theatreEmergencyRecord, P.theatreEmergencyApprove, P.noteRead, P.noteWrite, P.noteSign, P.noteErrorFlag, P.observationRead, P.encounterWorklist];
+const DOCTOR = [P.triageRead, P.bedRead, P.labRead, P.imagingRead, P.casualtyRecord, P.referralRead, P.referralCreate, P.referralAuthorize, P.referralSend, P.referralReview, P.apptRead, P.apptReadPatient, P.apptFulfil, P.apptNoShow, P.bloodRead, P.bloodReactionReview, P.allergyRead, P.allergyRecord, P.allergyCorrect, P.allergyAssess, P.allergyReconcile, P.allergyReconcileCheck, P.medicationRead, P.medicationLifecycle, P.emergencyPatientAccess, P.theatreRead, P.theatreReadiness, P.theatreChecklist, P.theatreSign, P.theatreEmergencyRecord, P.theatreEmergencyApprove, P.noteRead, P.noteWrite, P.noteSign, P.noteErrorFlag, P.observationRead, P.encounterWorklist,
+  P.labOrder, P.labCriticalAck, P.referralAttend, P.referralClose, P.referralCancel, P.referralWithdraw, P.bloodBedsideVerify, P.bedAssign, P.observationWrite, P.observationVerify, P.observationInvalidate];
 const IMAGING = [P.imagingRead, P.imagingSchedule, P.imagingAcquire, P.imagingReport, P.imagingVerify, P.imagingPacsLaunch, P.imagingScreeningReview];
-const LAB = [P.labRead, P.labSpecimen, P.labResultEnter, P.labResultSubmit, P.labVerify, P.labRelease, P.labCriticalAck, P.labAmend];
+const LAB = [P.labRead, P.labSpecimen, P.labResultEnter, P.labResultSubmit, P.labVerify, P.labRelease, P.labCriticalCall, P.labAmend];
 
-/** Fallback grants per app role, used only when the token does not list the person's own grants. */
+/**
+ * Fallback grants per app role, used only when the token does not list the person's own grants. They follow the rights of the hospital's jobs
+ * (deploy/synthetic/init/job-accounts.catalog with pilot-roles.catalog): a nurse does not sign notes or verify corrections, a doctor does.
+ */
 export const ROLE_DEFAULTS: Record<StaffRole, readonly string[]> = {
   doctor: DOCTOR,
   pediatrician: DOCTOR,
   obstetrician: DOCTOR,
-  nurse: [P.triageQueue, P.triageRead, P.triageIntake, P.triageAssess, P.triageSign, P.triageHandover, P.emergencyIntake, P.patientSearch, P.casualtyRecord, P.allergyRead, P.allergyRecord, P.allergyAssess, P.emergencyPatientAccess, P.noteRead, P.noteWrite, P.noteSign, P.observationRead, P.observationWrite, P.observationVerify, P.observationInvalidate],
+  nurse: [P.triageQueue, P.triageRead, P.triageIntake, P.triageAssess, P.triageSign, P.triageHandover, P.emergencyIntake, P.patientSearch, P.casualtyRecord, P.allergyRead, P.allergyRecord, P.allergyAssess, P.emergencyPatientAccess, P.noteRead, P.noteWrite, P.observationRead, P.observationWrite],
   ward_nurse: [
     P.bedRead, P.triageRead, P.medicationRead, P.medicationCheck, P.medicationAdminister, P.medicationOutcome, P.medicationWitness, P.allergyRead,
     P.nursingTaskRead, P.nursingTaskPerform, P.nursingPlanRead, P.handoverRead, P.handoverSubmit, P.handoverAcknowledge, P.casualtyRecord,
     P.bloodRead, P.bloodBedsideVerify, P.bloodAdminister, P.bloodMonitor,
-    P.allergyRecord, P.allergyCorrect, P.allergyAssess, P.allergyReconcile, P.allergyReconcileCheck, P.bedAssign, P.emergencyPatientAccess,
-    P.noteRead, P.noteWrite, P.noteSign, P.observationRead, P.observationWrite, P.observationVerify, P.observationInvalidate,
+    P.allergyRecord, P.allergyCorrect, P.allergyAssess, P.allergyReconcile, P.bedAssign, P.emergencyPatientAccess,
+    P.noteRead, P.noteWrite, P.observationRead, P.observationWrite,
   ],
   lab: [...LAB, P.bloodRead, P.bloodIntake, P.bloodScreenReview, P.bloodReserve, P.bloodIssue, P.bloodReturn, P.bloodReturnReview],
   // Both sign in as jobradiologist; the service still refuses self-verification and self-review.
@@ -235,6 +241,7 @@ export const ROLE_DEFAULTS: Record<StaffRole, readonly string[]> = {
     P.staffRead, P.staffManage, P.reportRead, P.statRead, P.auditRead, P.auditSearch, P.auditTimeline, P.privacyRead,
     P.healthRead, P.incidentManage, P.backupRead, P.backupCreate, P.accessRead, P.accessOnboard, P.integrationRead, P.deviceRead,
     P.offlineRead, P.fleetRead, P.bedRead, P.billingRead, P.claimsRead,
+    P.bedManage, P.consultManage, P.payerConfigure, P.offlineConflictResolve,
   ],
 };
 
@@ -244,10 +251,34 @@ export function roleDefaults(role: StaffRole | null): readonly string[] {
   return role ? ROLE_DEFAULTS[role] : [];
 }
 
+/** The same fallback for the drawn desks that are not one of the app's twelve older roles. */
+const DESK_DEFAULTS: Record<string, readonly string[]> = {
+  reception: [P.apptRead, P.apptReadPatient, P.apptBook, P.triageIntake, P.emergencyIntake, P.patientSearch, P.visitorRead, P.patientMergeRequest, P.apptArrive, P.apptFulfil, P.apptNoShow, P.identityProofIssue],
+  stock: [P.storesRead, P.procRead, P.procReceive, P.storesCount, P.storesCreate, P.storesIssue, P.storesReserve],
+  buyer: [P.storesRead, P.procRead, P.procReceive],
+  emergency: ROLE_DEFAULTS.nurse,
+  theatre: [P.theatreRead, P.theatreAnaesthesia, P.theatreIntraop, P.theatreReadiness, P.theatreChecklist, P.theatreEmergencyRecord, P.theatreEmergencyApprove, P.bedRead, P.allergyRead, P.bloodRead],
+  maternity: [...ROLE_DEFAULTS.ward_nurse, P.patientSearch, P.apptRead],
+  bloodbank: [P.bloodRead, P.bloodIntake, P.bloodScreenReview, P.bloodReserve, P.bloodIssue, P.bloodReturn, P.bloodReturnReview],
+  records: [P.patientSearch, P.patientMergeRequest, P.apptRead, P.apptReadPatient],
+  insurance: [P.claimsRead, P.referralRead],
+  billing: [P.billingRead, P.billingPrint, P.claimsRead, P.billingRefundRequest, P.billingShiftApprove],
+  finance: [P.billingRead, P.claimsRead, P.billingShiftApprove],
+  hr: [P.staffRead, P.staffManage, P.leaveRead, P.rosterRead],
+  payroll: [P.staffRead],
+  director: [P.clinicalStatRead, P.opsStatRead, P.reportRead, P.bedRead, P.casualtyRead, P.emergencyDeclare],
+  biomedical: [P.maintRead, P.maintCreate, P.maintWork, P.maintVerify],
+  kitchen: [P.nutritionWorklistRead, P.nutritionDeliveryRead, P.nutritionDeliveryRecord],
+  programmes: [P.patientSearch, P.apptRead],
+};
+export function deskDefaults(desk: string | null | undefined): readonly string[] {
+  return (desk && DESK_DEFAULTS[desk]) || [];
+}
+
 /** Grants from a gateway token, or null when it carries none beyond mobile:gateway (or cannot be read). */
 export function tokenPermissions(token: string | null, now = Date.now()): string[] | null {
   if (!token) return null;
-  const c = readClaims(token, MEDICURIA.issuer, MEDICURIA.gatewayAudience, now);
+  const c = hospitalClaims(token, MEDICURIA.gatewayAudience, now);
   if (!c.ok) return null;
   const own = c.value.permissions.filter((p) => p !== GATEWAY_ONLY);
   return own.length ? own : null;
@@ -258,14 +289,14 @@ export const hasAny = (held: readonly string[], required?: readonly string[]): b
 
 /** Current grants: role defaults immediately, replaced by the token's own grants once read (if it has any). */
 export function usePermissions(): readonly string[] {
-  const { role } = useSession();
+  const { role, desk } = useSession();
   const [fromToken, setFromToken] = useState<string[] | null>(null);
   useEffect(() => {
     let live = true;
     void getToken().then((t) => { if (live) setFromToken(tokenPermissions(t)); }).catch(() => undefined);
     return () => { live = false; };
   }, [role]);
-  return fromToken ?? roleDefaults(role);
+  return fromToken ?? (role ? roleDefaults(role) : deskDefaults(desk));
 }
 
 export function useCan(...required: string[]): boolean {

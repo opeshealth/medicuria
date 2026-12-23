@@ -47,11 +47,17 @@ const WORDS:Record<string,{en:string;fr:string}>={
  "authority.revoked":{en:"Professional right withdrawn",fr:"Droit professionnel retiré"},
 };
 const SOURCE:Record<string,{en:string;fr:string}>={M10:{en:"Nursing",fr:"Soins"},M11:{en:"Laboratory",fr:"Laboratoire"}};
+/** Reads that several areas share, by their last words. */
+const TAIL:Record<string,{en:string;fr:string}>={
+ "read summary":{en:"Summary opened",fr:"Résumé ouvert"},"read witness requests":{en:"Witness requests opened",fr:"Demandes de témoin ouvertes"},
+};
 /** Plain words for an operation; an unknown one keeps its module and its own words (never an invented meaning). */
 export function activityWords(item:Pick<ActivityItem,"source"|"operation">,lang:"en"|"fr"):string{
  const w=WORDS[item.operation];if(w)return w[lang];
- const src=SOURCE[item.source]?.[lang]??item.source;
+ // An area without a name here is left out: a module code says nothing to a nurse.
+ const src=SOURCE[item.source]?.[lang]??(/^M\d+$/i.test(item.source)?"":item.source);
  const op=item.operation.replace(/^[a-z0-9]+[._]/,"").replace(/[._:-]+/g," ").trim();
+ const said=TAIL[op.toLowerCase()];if(said)return (src?src+" · ":"")+said[lang];
  return (src?src+" · ":"")+(op?op.charAt(0).toUpperCase()+op.slice(1):"—");
 }
 export function startOfToday(now=new Date()):number{return new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();}

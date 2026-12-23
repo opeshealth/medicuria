@@ -21,7 +21,7 @@ test('W3-03: config kinds match M14Service and every required kind has an EN/FR 
 });
 test('W3-05 and R-W1-01: theatre banner and identity confirmations',()=>{
  const src=readFileSync(new URL('../apps/web/components/surgery-and-theatre/M14Workbench.tsx',import.meta.url),'utf8');
- assert.match(src,/usePatientAllergyStatus\(/);assert.match(src,/caseAllergy\.status==="present"/);assert.match(src,/recordNumber\(caseRef\)/);
+ assert.match(src,/usePatientAllergyStatus\(/);assert.match(src,/caseAllergy\.status==="present"/);assert.match(src,/shortCode\(caseRef\)/);
  assert.ok(!src.includes('crypto.randomUUID()'),'no fresh id per submit');
  // Identity ticks only render, and their actions only enable, when name, birth date or age and record number are shown.
  assert.match(src,/idOk\(caseRow\.patientRef\)&&chk\(t\.identity\+" \*"/);

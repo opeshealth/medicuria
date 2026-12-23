@@ -1422,7 +1422,7 @@ This operation takes no body.
 | `entries[].pausedReason` | yes | text or null | Why the consultation is paused, set by PAUSE and cleared by RESUME (V513); null while not paused. |
 | `entries[].pausedAt` | yes | text (date-time) or null | When the consultation was paused (V513); null while not paused. |
 | `entries[].sentInAt` | yes | text (date-time) or null | When reception marked the called patient as gone in (V750, action SENT_IN); null or absent while not marked. |
-| `entries[].recordNumber` | yes | text, pattern `^[0-9A-F]{8}$` | The short record number, as printed on the patient's card. |
+| `entries[].recordNumber` | yes | text or null | The hospital patient number (M01, V1380), for example SPH-0000123, as on the patient's card; null when this facility holds none. |
 | `entries[].returnOf` | yes | [Uuid](#type-uuid) or null | The finished consultation this patient comes back from or was sent on from; null for a first ticket. |
 | `entries[].returnTo` | yes | [Uuid](#type-uuid) or null | The clinician who saw the patient and expects them back; null otherwise. |
 | `entries[].returnedAt` | yes | text (date-time) or null | When a paused patient was marked as back; null otherwise. |
@@ -1505,7 +1505,7 @@ curl -sS -X GET "$MEDICURIA_API/triage/consultation-queue" \
       "pausedReason": null,
       "pausedAt": null,
       "sentInAt": null,
-      "recordNumber": "0000000A",
+      "recordNumber": "SPH-0000123",
       "returnOf": null,
       "returnTo": null,
       "returnedAt": null
@@ -1557,7 +1557,7 @@ curl -sS -X GET "$MEDICURIA_API/triage/consultation-queue" \
       "pausedReason": null,
       "pausedAt": null,
       "sentInAt": null,
-      "recordNumber": "0000000A",
+      "recordNumber": "SPH-0000123",
       "returnOf": null,
       "returnTo": null,
       "returnedAt": null
@@ -3145,7 +3145,7 @@ Additive: every TriageQueueItem carries visitReason, what the patient came for a
 
 ### Version 1.6.0
 
-Additive: every ConsultationQueueEntry carries recordNumber, the short record number printed on the patient's card; no member and no problem code was removed.
+Additive: every ConsultationQueueEntry carries recordNumber, the hospital patient number on the patient's card; no member and no problem code was removed.
 
 ### Version 1.5.0
 

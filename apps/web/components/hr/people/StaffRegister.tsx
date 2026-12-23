@@ -25,8 +25,7 @@ import {PrintListLink} from "../../print-lists/PrintListLink";
 export const STAFF_STATUS:Record<string,{l:[string,string];tone:"w"|"i"|"g"|"r"|"n"}>={
  ONBOARDING:{l:["Onboarding","Intégration"],tone:"i"},ACTIVE:{l:["Active","Actif"],tone:"g"},SUSPENDED:{l:["Suspended","Suspendu"],tone:"w"},TERMINATED:{l:["Left","Parti"],tone:"r"}};
 
-/** embedded: the register inside another page (the director's Staff page), under a card title in place of the page title. */
-export function StaffRegister({embedded=false}:{embedded?:boolean}={}){
+export function StaffRegister(){
  const p=usePeople();const {t,lang,role}=p;
  const router=useRouter();const org=useOrg();
  const [q,setQ]=useState("");const [dept,setDept]=useState("");const [job,setJob]=useState("");const [status,setStatus]=useState("");const [page,setPage]=useState(0);const [tick,setTick]=useState(0);
@@ -60,10 +59,10 @@ export function StaffRegister({embedded=false}:{embedded?:boolean}={}){
  };
  const hire=col("applications")!;
  return <>
-  {!embedded&&<><Crumb>{pick(["Staff","Personnel"],lang)}</Crumb>
+  <Crumb>{pick(["Staff","Personnel"],lang)}</Crumb>
   <DwHead title={t("Staff register","Registre du personnel")} sub={t("One file per person.","Un dossier par personne.")} icon={icon("Users")}
    acts={canAdd?<><Btn kind="p" label={t("Record a hire","Enregistrer une embauche")} icon={UserPlus} onClick={()=>p.openForm(createSpec(hire,{lang,t,role,openForm:p.openForm,say:p.say}))}/>
-    <Btn label={t("Add staff member","Ajouter un employé")} icon={Plus} onClick={()=>setAdding(true)}/></>:undefined}/></>}
+    <Btn label={t("Add staff member","Ajouter un employé")} icon={Plus} onClick={()=>setAdding(true)}/></>:undefined}/>
   {numbers&&<IdentityImport onClose={()=>setNumbers(false)}/>}
   {hires&&<HireDates onClose={()=>{setHires(false);setTick(x=>x+1);}}/>}
   {adding&&<DepartmentRoleDialog onClose={()=>setAdding(false)} onSaved={()=>setTick(x=>x+1)}/>}
@@ -75,7 +74,6 @@ export function StaffRegister({embedded=false}:{embedded?:boolean}={}){
    <PrintListLink list="employee-list" className="button-secondary b" label={["Print employee list","Imprimer la liste du personnel"]}/><Btn label={t("Print register","Imprimer le registre")} icon={Printer} onClick={()=>void printAll()} disabled={!state.data?.items.length} title={t("Nothing to print","Rien à imprimer")}/>
   </div>
   <div className="cx-card cx-list">
-   {embedded&&<div className="ch"><h2>{t("Staff files","Dossiers du personnel")}</h2></div>}
    <DwChips label={t("Status","Statut")} value={status} onChange={s=>{setStatus(s);setPage(0);}} chips={[{key:"",label:t("All","Tous")},...Object.keys(STAFF_STATUS).map(k=>({key:k,label:statusLabel(k)}))]}/>
    <DwBar search={q} onSearch={v=>{setQ(v);setPage(0);}} searchLabel={t("Search this list","Chercher dans la liste")} count={state.data?`${rows.length} / ${state.data.total}`:undefined}
     filters={<><DwSelect label={t("Department","Service")} value={dept} onChange={v=>{setDept(v);setPage(0);}}><option value="">{t("All","Tous")}</option>{org?.departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</DwSelect>

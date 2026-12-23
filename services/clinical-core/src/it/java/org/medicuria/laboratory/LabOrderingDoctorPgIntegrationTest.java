@@ -41,6 +41,30 @@ final class LabOrderingDoctorPgIntegrationTest {
   }
  }
 
+ /** V1252: somebody alone at night entered the paper request and tells its outside doctor; a hospital that asks for a second person is obeyed. */
+ @Test void onePersonMayTellTheDoctorOfAPaperRequestUnlessTheHospitalAsksForTwo() throws Exception {
+  ready(); configured();
+  Received paper = fx.receivedSpecimen(tech, tech, "SYN-T1"), later = fx.receivedSpecimen(tech, tech, "SYN-T1"), house = fx.receivedSpecimen(tech, tech, "SYN-T1");
+  try (var c = admin()) {
+   for (Received r : List.of(paper, later)) exec(c, "UPDATE lab_orders SET outside_doctor_name='Dr Synthetic Outside', outside_doctor_phone='+237 600 00 00 00' WHERE order_id=?", r.order());
+  }
+  UUID alert = criticalFor(paper), second = criticalFor(later), inHouse = criticalFor(house);
+  var t = fx.ctx(tech, "lab:read", "lab:critical_call");
+  assertEquals("separation_of_duties", refusal(() -> critical(t).recordAttempt(t, UUID.randomUUID(), inHouse, "SYN_PHONE", "REACHED", tech, Instant.now())), "nobody records telling themselves");
+  critical(t).acknowledge(t, UUID.randomUUID(), alert, true, null, "SYN_PHONE", tech, Instant.now());
+  assertEquals("true", scalar("SELECT (n.same_person_call_allowed AND a.same_person_call_allowed AND n.acknowledged_by=n.recipient_id AND a.attempted_by=n.acknowledged_by)::text FROM lab_critical_notifications n JOIN lab_critical_attempts a USING(tenant_id,facility_id,notification_id) WHERE n.notification_id=?", alert), "the record names who did both");
+  var a = fx.ctx(UUID.randomUUID()); var s = new LabSettingsService(fx.kernel(a));
+  assertEquals(false, s.view(a).get("paperRequestCallSecondPerson"), "off until the hospital asks");
+  s.change(a, UUID.randomUUID(), 60, true, null, null, LabSettingsService.Department.UNCHANGED, null, null, new LabSettingsService.OnePerson(null, null, true), "HOSPITAL_POLICY", (Integer) s.view(a).get("version"), Instant.now());
+  assertEquals("separation_of_duties", refusal(() -> critical(t).acknowledge(t, UUID.randomUUID(), second, true, null, "SYN_PHONE", tech, Instant.now())));
+  // The database refuses it as well, whatever the caller writes in the stamp.
+  assertThrows(java.sql.SQLException.class, () -> { try (var c = fx.direct(t)) {
+   exec(c, "INSERT INTO lab_critical_attempts(tenant_id,facility_id,attempt_id,command_id,notification_id,method_code,outcome_code,attempted_by,attempted_at,reached_staff_id,same_person_call_allowed) VALUES(?,?,gen_random_uuid(),gen_random_uuid(),?,'SYN_PHONE','REACHED',?,now(),?,true)", fx.tenant, fx.fac, second, tech, tech);
+  } });
+  var colleague = fx.ctx(UUID.randomUUID(), "lab:read", "lab:critical_call");
+  assertNotNull(critical(colleague).acknowledge(colleague, UUID.randomUUID(), second, true, null, "SYN_PHONE", tech, Instant.now()), "a colleague records it");
+ }
+
  @Test void theDoctorSeesOrderReportAndAlertOfThePatientInScopeAndNothingElse() throws Exception {
   ready(); configured();
   Received mine = fx.receivedSpecimen(orderer, tech, "SYN-T1"), other = fx.receivedSpecimen(orderer, tech, "SYN-T1");
@@ -90,6 +114,25 @@ final class LabOrderingDoctorPgIntegrationTest {
   assertEquals(Set.of(received.toString()), ids(orders(d).worklist(d), "specimenId"));
   var outside = doctor(UUID.randomUUID(), UUID.randomUUID());
   assertTrue(orders(outside).worklist(outside).isEmpty());
+ }
+
+ /** A result in words is never compared with a limit: the laboratory marks it critical and the doctor has the same alert as for a value (V1356). */
+ @Test void theLaboratoryMarksAWordResultCriticalAndTheDoctorIsTold() throws Exception {
+  ready(); configured();
+  Received r = fx.receivedSpecimen(orderer, tech, "SYN-T1"); var t = fx.ctx(tech);
+  UUID result = new LabResultService(fx.kernel(t)).enter(t, UUID.randomUUID(), r.specimen(), new LabResultService.Entry("SYN-T1", "SYN-A1", "TEXT", "synthetic positive", null, null, Instant.now().minusSeconds(1)), Instant.now()).id();
+  var reader = doctor(orderer);
+  assertEquals("permission_denied", refusal(() -> critical(reader).mark(reader, UUID.randomUUID(), result, "SYN reason", Instant.now())));
+  assertEquals("invalid_note", refusal(() -> critical(t).mark(t, UUID.randomUUID(), result, " ", Instant.now())));
+  UUID command = UUID.randomUUID();
+  critical(t).mark(t, command, result, "SYN reason", Instant.now());
+  assertTrue(critical(t).mark(t, command, result, "SYN reason", Instant.now()).replayed(), "a retry after a lost reply makes no second alert");
+  assertEquals("already_decided", refusal(() -> critical(t).mark(t, UUID.randomUUID(), result, "SYN again", Instant.now())));
+  var seen = critical(reader).list(reader, true);
+  assertEquals(1, seen.size()); assertEquals("CRITICAL_MARKED", seen.get(0).get("interpretation")); assertEquals("synthetic positive", seen.get(0).get("value"));
+  assertEquals(tech.toString() + "|SYN reason", scalar("SELECT marked_by||'|'||mark_reason FROM lab_critical_notifications WHERE result_id=?", result));
+  assertEquals("1", scalar("SELECT count(*)::text FROM clinical_outbox WHERE event_type='lab.critical.created' AND payload->>'resultId'=?", result.toString()));
+  try (var c = admin()) { assertEquals("23514", assertThrows(java.sql.SQLException.class, () -> exec(c, "UPDATE lab_critical_notifications SET mark_reason='changed',version=version+1 WHERE result_id=?", result)).getSQLState()); }
  }
 
  /** Hazard H05: the addressed clinician keeps the alert after the patient left the care list; an escalated alert reaches every holder of lab:critical_ack. */

@@ -1,4 +1,5 @@
 "use client";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {clientIntents,requestIntent} from "../../lib/uuid";
 import {stateWord} from "../reliability/state-words";
@@ -106,14 +107,15 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   if(after){q.afterAt=new Date(after.created_at).toISOString();q.afterId=after.item_id;}
   const r=await api<Job[]>("GET","connectors/M37/queue",undefined,q);
   if(r.ok){setRows(p=>after?[...p,...r.data]:r.data);setState("ready");if(!after)setCheckedIds([]);}
-  else if(!quiet||r.status===401||r.status===403){setRows([]);setNotice(r.error);setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
+  else if(r.status===401){setNotice(r.error);setState(stayOpen("ready","signin"));}
+  else if(!quiet||r.status===403){setRows([]);setNotice(r.error);setState(r.status===403?"forbidden":"error");}
  },[eff]);
  // The list keeps itself fresh. A timed read never drops ticked rows or pages already shown, and a passing failure leaves the list as it is.
  useAutoRefresh(()=>load(undefined,true),screen!=="M37-S03"&&state==="ready"&&!busy&&checkedIds.length===0&&rows.length<=25);
  const loadSettings=useCallback(async()=>{
   const r=await api<Settings>("GET","connectors/M37/settings");
   if(r.ok){setCfg(r.data);setState("ready");}
-  else{setNotice(r.error);setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
+  else{setNotice(r.error);setState(r.status===401?stayOpen("ready","signin"):r.status===403?"forbidden":"error");}
  },[]);
  useEffect(()=>{if(screen!=="M37-S03")void load();else void loadSettings();},[load,loadSettings,screen]);
  const pick=async(j:Job)=>{

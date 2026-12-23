@@ -1,39 +1,51 @@
-import React, { useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Image, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { AccessibilityInfo, Keyboard, Pressable, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { AppText, Button, Screen, Watermark } from '../../src/components';
+import { AppText, Icon, Screen } from '../../src/components';
+import { DarkTopBar } from '../../src/components/Screen';
+import { Card, Credit } from '../../src/drawn/ui';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { minTarget, space, type, colors } from '../../src/theme';
-import { setToken } from '../../src/api/client';
-import { medicuriaSignIn, SignInError } from '../../src/medicuria/signIn';
-import { nativeSignInDeps } from '../../src/medicuria/native';
-import { setOfflineToken } from '../../src/offline/runtime';
-import { DEMO_LABELS, DEMO_LABELS_FR } from '../../src/medicuria/demoAccounts';
-import { setStaffSession, staffHome, type StaffRole } from '../../src/shell';
+import { minTarget, space } from '../../src/theme';
+import { continueSetUp, openStaffSession, signInHere, signInWords, type HereResult, type SetUp } from '../../src/medicuria/staffSession';
+import { SignInError } from '../../src/medicuria/signIn';
+import { staffHome } from '../../src/shell';
+import { HospitalSeal } from '../../src/hospital/HospitalSeal';
+import { useHospitalIdentity } from '../../src/hospital/identity';
 import { useT as useG9 } from '../../src/i18n/g9';
 import { useDemo } from '../../src/demo/useDemo';
 import { demoStaffSignIn } from '../../src/demo/api';
-import { DemoRoleButtons } from '../../src/demo/DemoRoleButtons';
+import { DemoLoginSelect } from '../../src/demo/DemoLoginSelect';
+import { SignInForm } from '../../src/signin/SignInForm';
+import { SetUpForm } from '../../src/signin/SetUpForm';
+import { SIGN_IN_TEXT } from '../../src/signin/words';
 
-/** StaffSignIn design: navy console, hero line on the left (tablet), Glacier card with seal, Medicuria sign-in page in the system browser, then the desk choice. */
+/** The hospital was not reached or asks to wait: what was typed can be sent again as it is. */
+const canResend = (e: unknown) => e instanceof SignInError && (e.code === 'issuer_unavailable' || e.code === 'too_many');
+
+/** Sign-in page of the staff phone drawing, with its own form; the hospital's web page stays as the second way in. Then the drawn desk choice (desk/workspace.tsx). */
 export default function StaffSignIn() {
   const router = useRouter();
-  const { palette, textScale, highContrast, language } = useA11y();
+  const { palette, language, haptic } = useA11y();
   const g = useG9();
-  const tablet = useWindowDimensions().width >= 768;
+  const { width, height } = useWindowDimensions();
+  const tablet = width >= 768 && height >= 600;
   const fr = language === 'fr';
-  const [staffId, setStaffId] = useState('');
-  const [step, setStep] = useState<'signin' | 'role'>('signin');
-  const [pending, setPending] = useState<{ token: string; sub: string; offlineToken: string | null } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const w = SIGN_IN_TEXT[fr ? 'fr' : 'en'];
+  const hospital = useHospitalIdentity();
+  const [busy, setBusy] = useState<'form' | 'web' | null>(null);
+  /** One sign-in at a time, also for two taps before the page is drawn again. */
+  const running = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const [staffId, setStaffId] = useState('');
+  const [setUp, setSetUp] = useState<SetUp | null>(null);
   const demo = useDemo();
   const [demoBusy, setDemoBusy] = useState<string | null>(null);
   const [demoError, setDemoError] = useState<string | null>(null);
 
-  // Demo mode: one tap per role, then the same PIN set-up and home as a normal sign-in.
+  // Demo mode: one choice per role, then the same PIN set-up and home as a normal sign-in.
   async function tryDemo(role: string) {
-    if (demoBusy) return;
+    if (running.current) return;
+    running.current = true;
     setDemoBusy(role);
     setDemoError(null);
     try {
@@ -43,125 +55,90 @@ export default function StaffSignIn() {
       setDemoError(g.demoFailed);
       AccessibilityInfo.announceForAccessibility(g.demoFailed);
     } finally {
+      running.current = false;
       setDemoBusy(null);
     }
   }
 
-  /** Server roles (every staff console) plus the patient account, so one tap can sign in as each app user. */
-  const demoChoices = demo.enabled ? demo.roles : [];
+  function say(text: string | null) {
+    setError(text);
+    if (text) AccessibilityInfo.announceForAccessibility(text);
+  }
+  const enter = () => router.replace({ pathname: '/lock', params: { setup: '1', next: staffHome(null) } } as never);
 
-  const input = [styles.input, { paddingHorizontal: space(4), fontSize: type.body * textScale, borderColor: highContrast ? palette.slate : palette.silverMist, color: palette.nightNavy, backgroundColor: palette.white }];
-  const ready = !busy;
+  /** Goes on after an answer of the hospital: in, or to the new password and PIN. */
+  function go(r: HereResult) {
+    if (r.step === 'done') { enter(); return; }
+    // The one-time password itself was refused: only the first form can take it again.
+    if (r.errors.current) { setSetUp(null); say(r.errors.current); return; }
+    setSetUp(r);
+    const told = Object.values(r.errors).join(' ');
+    if (told) AccessibilityInfo.announceForAccessibility(told);
+  }
 
-  /** Opens Medicuria's own sign-in page (staff ID with password or PIN, and any second step) in the system browser. */
-  async function submit() {
-    if (!ready) return;
-    setBusy(true);
+  /** Runs one way of signing in; true when the hospital was not reached and the same entry can be sent again. */
+  async function run(kind: 'form' | 'web', work: () => Promise<void>): Promise<boolean> {
+    if (running.current) return true;
+    running.current = true;
+    Keyboard.dismiss();
+    setBusy(kind);
     setError(null);
     try {
-      const s = await medicuriaSignIn(nativeSignInDeps, staffId.trim() || undefined);
-      setPending({ token: s.token, sub: s.sub, offlineToken: s.offlineToken });
-      setStep('role');
-      AccessibilityInfo.announceForAccessibility(fr ? 'Choisissez votre poste' : 'Choose your desk');
+      await work();
+      return false;
     } catch (e) {
-      const code = e instanceof SignInError ? e.code : 'failed';
-      const msg = code === 'cancelled' ? null
-        : code === 'no_mobile_access' ? (fr ? "Ce compte n'a pas accès à l'application mobile." : 'This account has no access to the mobile app.')
-        : code === 'not_configured' ? (fr ? "L'application n'est pas configurée pour Medicuria." : 'This app is not set up for Medicuria.')
-        : g.signInFailed;
-      setError(msg);
-      if (msg) AccessibilityInfo.announceForAccessibility(msg);
+      say(signInWords(e, fr));
+      if (canResend(e)) return true;
+      setSetUp(null);
+      return false;
     } finally {
-      setBusy(false);
+      running.current = false;
+      setBusy(null);
     }
   }
+  const openWebPage = () => run('web', async () => { await openStaffSession(fr ? 'fr' : 'en'); enter(); });
 
-  /** The desk only chooses the menu and home screen; every service still checks the person's own permissions. */
-  async function chooseDesk(role: StaffRole) {
-    if (!pending) return;
-    await setToken(pending.token);
-    await setOfflineToken(pending.offlineToken);
-    setStaffSession(role, staffId.trim() || pending.sub, pending.sub);
-    router.replace({ pathname: '/lock', params: { setup: '1', next: staffHome(role) } } as never);
-  }
-
-  const field = (label: string, id: string, el: React.ReactNode) => (
-    <View style={{ gap: space(1.5) }}>
-      <AppText variant="secondary" weight="semibold" color={palette.slate} nativeID={id}>{label}</AppText>
-      {el}
-    </View>
-  );
-
-  const card = (
-    <View style={[styles.card, { backgroundColor: highContrast ? palette.white : palette.glacier, width: tablet ? 440 : '100%' }]}>
-      <Image source={require('../../assets/medicuria-seal.png')} style={{ width: 84, height: 84, alignSelf: 'center' }} resizeMode="contain" accessible accessibilityLabel="Medicuria" />
-      <AppText variant="title" accessibilityRole="header">{step === 'role' ? (fr ? 'Votre poste' : 'Your desk') : g.staffSignIn}</AppText>
-
-      {step === 'signin' ? (
-        <>
-          {field(fr ? 'ID du personnel (facultatif)' : 'Staff ID (optional)', 'lbl-staffid', (
-            <TextInput style={input} value={staffId} onChangeText={setStaffId} autoCapitalize="characters" autoComplete="username"
-              textContentType="username" accessibilityLabel={fr ? 'ID du personnel' : 'Staff ID'} accessibilityLabelledBy="lbl-staffid" onSubmitEditing={submit} />
-          ))}
-          <AppText color={palette.slate} style={{ fontSize: type.body * textScale }}>
-            {fr ? 'Votre mot de passe ou code PIN se saisit sur la page de connexion sécurisée de Medicuria.' : "You enter your password or PIN on Medicuria's secure sign-in page."}
-          </AppText>
-        </>
-      ) : (
-        <View style={{ gap: space(2) }}>
-          {(Object.keys(DEMO_LABELS) as StaffRole[]).map((r) => (
-            <Button key={r} label={fr ? DEMO_LABELS_FR[r] : DEMO_LABELS[r]} variant="secondary" onPress={() => void chooseDesk(r)} />
-          ))}
-        </View>
-      )}
-
-      {error ? <AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText> : null}
-
-      {step === 'signin' ? <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={g.signIn}
-        accessibilityState={{ disabled: !ready, busy }}
-        disabled={!ready}
-        onPress={submit}
-        style={({ pressed }) => [styles.cta, { backgroundColor: pressed ? palette.imperial : highContrast ? colors.ink : palette.clinicalNavy, opacity: ready || busy ? 1 : 0.5 }]}
-      >
-        {busy ? <ActivityIndicator color={palette.white} /> : (
-          <AppText weight="semibold" color={palette.white} style={{ fontSize: type.body * textScale }}>{g.signIn}</AppText>
-        )}
-      </Pressable> : null}
-      {step === 'signin' && demoChoices.length > 0 ? (
+  const form = setUp ? (
+    <SetUpForm key={setUp.step} step={setUp.step} pinLength={setUp.pinLength} errors={setUp.errors} busy={busy === 'form'} message={error}
+      onStartAgain={() => { setSetUp(null); setError(null); }}
+      onSubmit={(v) => run('form', async () => go(await continueSetUp({
+        newPin: v.new_pin, newPin2: v.new_pin2, ...(setUp.step === 'first' ? { newPassword: v.new_password, newPassword2: v.new_password2 } : null),
+      })))} />
+  ) : (
+    <>
+      <AppText accessibilityRole="header" weight="bold" color={palette.nightNavy} style={{ fontSize: 20, lineHeight: 26 }}>{g.staffSignIn}</AppText>
+      <AppText variant="secondary" color={palette.slate}>{w.intro}</AppText>
+      <SignInForm staffId={staffId} onStaffId={setStaffId} busy={busy === 'form'} disabled={busy === 'web' || demoBusy !== null} message={error} onMessage={say}
+        onSubmit={(v) => run('form', async () => go(await signInHere({ ...v, language: fr ? 'fr' : 'en' })))} />
+      <Pressable accessibilityRole="button" accessibilityLabel={w.webPage} accessibilityState={{ disabled: busy !== null || demoBusy !== null, busy: busy === 'web' }} disabled={busy !== null || demoBusy !== null}
+        onPress={() => { haptic('tap'); void openWebPage(); }}
+        style={({ pressed }) => ({ minHeight: minTarget, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space(2), opacity: pressed ? 0.7 : 1 })}>
+        <Icon name="globe" size={18} color={palette.clinicalNavy} />
+        <AppText variant="secondary" weight="semibold" color={palette.clinicalNavy} style={{ flexShrink: 1, textDecorationLine: 'underline' }}>{busy === 'web' ? w.opening : w.webPage}</AppText>
+      </Pressable>
+      {demo.enabled && demo.roles.length > 0 ? (
         <View style={{ borderTopWidth: 1, borderTopColor: palette.silverMist, paddingTop: space(4) }}>
-          <DemoRoleButtons title={g.demoTitle} body={g.demoBody} roles={demoChoices} names={g.demoRoles} a11yLabel={g.demoAs}
-            busy={demoBusy} error={demoError} onPick={tryDemo} />
+          <DemoLoginSelect roles={demo.roles.map((r) => ({ role: r.role, label: (g.demoRoles as Record<string, string>)[r.role] ?? r.label }))} busy={demoBusy} error={demoError} onPick={(role) => { void tryDemo(role); }} />
         </View>
       ) : null}
-      {step === 'role' ? (
-        <Button label={g.back} variant="secondary" accessibilityLabel={g.backA11y} onPress={() => { setStep('signin'); setPending(null); setError(null); }} />
-      ) : null}
-    </View>
+    </>
   );
 
+  // The drawing's sign-in: a dark-blue head with the seal and the hospital, then the page on the light ground.
   return (
-    <View style={{ flex: 1, backgroundColor: highContrast ? colors.ink : palette.clinicalNavy }}>
-      <Screen dark style={{ justifyContent: "center" }}>
-        <Watermark opacity={0.05} size={tablet ? 520 : 280} offset={0} />
-        <View style={tablet ? styles.split : { gap: space(6) }}>
-          <View style={{ flex: tablet ? 1 : undefined, gap: 14 }}>
-            <AppText variant="caption" color={highContrast ? colors.white : palette.cyan} style={{ letterSpacing: 2.6, textTransform: 'uppercase' }}>{g.brand}</AppText>
-            <AppText inverse weight="bold" style={{ fontSize: (tablet ? 38 : 28) * textScale, lineHeight: (tablet ? 42 : 32) * textScale }}>
-              {g.heroLine1}{'\n'}{g.heroLine2}
-            </AppText>
-          </View>
-          {card}
+    <DarkTopBar.Provider value>
+      <Screen padded={false} avoidKeyboard>
+        <View style={{ backgroundColor: palette.clinicalNavy, paddingHorizontal: 16, paddingTop: tablet ? 40 : 20, paddingBottom: tablet ? 32 : 16, alignItems: 'center', gap: 4 }}>
+          <HospitalSeal size={tablet ? 120 : 88} white />
+          <AppText center weight="bold" color={palette.white} style={{ fontSize: 24, lineHeight: 32, letterSpacing: 1.4 }}>MEDICURIA</AppText>
+          {hospital.name ? <AppText center color={palette.white} style={{ fontSize: 14, lineHeight: 20 }}>{[hospital.name, hospital.city].filter(Boolean).join(', ')}</AppText> : null}
+          <AppText center color={palette.white} style={{ fontSize: 14, lineHeight: 20 }}>{fr ? 'L’intelligence médicale africaine synchronisée' : 'Africa medical intelligence synchronized'}</AppText>
+        </View>
+        <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', flexGrow: 1, paddingHorizontal: 14, paddingVertical: 12 }}>
+          <Card>{form}</Card>
+          <Credit />
         </View>
       </Screen>
-    </View>
+    </DarkTopBar.Provider>
   );
 }
-
-const styles = StyleSheet.create({
-  input: { minHeight: 56, borderWidth: 2, borderRadius: 14 },
-  card: { borderRadius: 28, padding: 32, gap: 16 },
-  split: { flexDirection: 'row', alignItems: 'center', gap: 40, paddingHorizontal: 36 },
-  cta: { height: 56, minHeight: minTarget, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-});

@@ -85,6 +85,19 @@ class SessionLengthPgTest {
     }
   }
 
+  @Test void aOneClickSignInIsWrittenOnceWithThePersonBehindIt() throws Exception {
+    UUID withoutAccount = UUID.randomUUID();
+    store.oneClickSignIn(cell, person, SESSION, t0);
+    store.oneClickSignIn(cell, person, SESSION, t0.plusSeconds(5));
+    store.oneClickSignIn(cell, withoutAccount, SESSION, t0);
+    try (var c = CredentialStore.scoped(this::connect, cell).open(); var s = c.createStatement();
+         var r = s.executeQuery("SELECT actor_id,staff_id,method FROM medicuria_signin.audit WHERE kind='SIGNIN_GRANTED' AND reason LIKE 'one click %' ORDER BY staff_id NULLS LAST")) {
+      assertTrue(r.next()); assertEquals(person, r.getObject(1, UUID.class)); assertEquals(staffId, r.getString(2)); assertNull(r.getString(3), "neither password nor PIN was used");
+      assertTrue(r.next()); assertEquals(withoutAccount, r.getObject(1, UUID.class)); assertNull(r.getString(2));
+      assertFalse(r.next(), "a repeated call adds nothing");
+    }
+  }
+
   @Test void somebodyWithoutASignInHereIsNamedAsUnknown() throws Exception {
     assertEquals(new CredentialStore.SessionCheck(true, false, 12), store.sessionCheck(cell, UUID.randomUUID(), SESSION, t0, t0.plusSeconds(60)));
   }
@@ -97,6 +110,9 @@ class SessionLengthPgTest {
       assertEquals("401", post(port, "session-check", UNLOCK, check).split(" ")[0]);
       assertEquals("401", post(port, "session-end", REDEEM, form).split(" ")[0]);
       assertEquals("400", post(port, "session-check", REDEEM, form).split(" ")[0]);
+      assertEquals("401", post(port, "session-start", UNLOCK, form).split(" ")[0]);
+      assertEquals("400", post(port, "session-start", REDEEM, "user_ref=" + person).split(" ")[0]);
+      assertEquals("200 {\"recorded\":true}", post(port, "session-start", REDEEM, form));
       assertEquals("200 {\"allowed\":true,\"known\":true,\"maxHours\":12}", post(port, "session-check", REDEEM, check));
       assertEquals("401", post(port, "session-state", REDEEM, check).split(" ")[0]);
       assertEquals("400", post(port, "session-state", UNLOCK, form).split(" ")[0]);

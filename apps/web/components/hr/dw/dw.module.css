@@ -8,6 +8,11 @@
 .root :global(.cx-search) svg{flex:none}
 .root :global(.cx-bar){display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
 .root :global(.cx-card)>:global(.cx-bar){padding:0 14px}
+/* A note and the tools under a list stand clear of the card's edge; a row's button and a filter keep their words on one line. */
+.root :global(.cx-list)>:is(:global(.fnote),:global(.listtools)){padding-inline:14px}
+.root :global(.cx-list)>:global(.listtools){padding-block-end:14px}
+.root :global(.cx-tb) td :global(.b),.root :global(.cx-chips) button{white-space:nowrap;flex:none}
+.root :global(.cx-tb) :global(.nowrap){white-space:nowrap}
 .root :global(.cx-tb) :global(.lnk){min-height:32px}
 .root :global(.fsel) select{min-height:44px}
 .root.root :global(.listtools) :global(.b),.root.root :global(.fsel) select,.root.root :global(.fsel) input{min-height:44px}
@@ -25,3 +30,6 @@
  .root :global(.cx-pages) button{min-height:48px}
 }
 .root :global(.bars)>div>b{display:inline;height:auto;background:none;border-radius:0;font-weight:600;font-size:13px;white-space:nowrap;text-align:right}
+/* The drawing's own sheet comes later on some pages and took the filters back to 34px: 44px on a desktop, 48px on a phone. */
+.root.root :global(.cx-chips) button,.root.root :global(.cx-search) input{min-height:44px}
+@media(max-width:900px){.root.root :global(.cx-chips) button,.root.root :global(.cx-search) input{min-height:48px}}

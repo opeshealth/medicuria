@@ -31,6 +31,9 @@ def main():
     # Clinical uses its dedicated composition root and is provisioned separately from the Spring manifest.
     assert "clinical_synthetic_test medicuria_clinical_runtime" in (INIT / "secrets.sh").read_text()
     provisioned["clinical-core"] = "clinical_synthetic_test"
+    # Made by their own one-shots (staff-signin-init.sh, identity-init.sh); audit-links.sh connects the relay to them.
+    for service, script in {"staff-signin": "staff-signin-init.sh", "identity": "identity-init.sh"}.items():
+        provisioned[service] = re.search(r"^DB=([a-z_]+_synthetic_test)$", (INIT / script).read_text(encoding="utf-8"), re.MULTILINE)[1]
     owners = {db: service for service, db in provisioned.items()}
     audit = sources("audit-relay", "sources.json")
     for entry in audit:

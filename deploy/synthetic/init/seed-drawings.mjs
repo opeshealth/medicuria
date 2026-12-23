@@ -40,6 +40,7 @@
 import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {fileURLToPath, pathToFileURL} from "node:url";
+import pay from "../../../tests/helpers/pay-at-cashier.cjs";
 import {INTERACTION_ACK} from "../../../apps/web/lib/medication/send-to-pharmacy.mjs";
 
 // ---------------------------------------------------------------------------------------------------------------- fixed values
@@ -568,7 +569,9 @@ const STEPS = {
       const step = async (role, name, path, body, ...part) => {
         if (why) return null;
         const key = ctx.k.day("lab", o.id, name, ...part);
-        const r = await ctx.post(role, L + path, {commandId: key, ...body}, key);
+        const give = () => ctx.post(role, L + path, {commandId: key, ...body}, key);
+        // An outpatient pays before the sample is taken. Where this script may take no money, the order stays with the cashier.
+        const r = ctx.moneyHeld || name !== "COLLECTED" ? await give() : (await pay.afterPayment(give, await ctx.s("cashier"), id)).answer;
         if (!r.ok && !replayed(r)) { why = `${name}: ${ctx.refusal(r)}`; return null; }
         return r.data ?? {};
       };

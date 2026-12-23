@@ -16,7 +16,9 @@
  */
 import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
 import {useEffect,useRef,useState} from "react";
-import {AlertOctagon,ArrowLeft,Baby,Check,Droplet,Flag,Footprints,History,MessageSquare,NotebookText,Scale,Send,Smile,Stethoscope,TriangleAlert} from "lucide-react";
+import {AlertOctagon,ArrowLeft,Check,Droplet,Flag,History,Send,TriangleAlert,Users} from "lucide-react";
+import {KidIcon,MessageIcon,NotesIcon,SadIcon,ScaleIcon,WalkIcon} from "../ui/drawn-glyphs";
+import {patientRef} from "../../lib/dashboards/nurse.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -25,10 +27,12 @@ import {uuidV4} from "../../lib/uuid";
 import {commandLedger,sendToPoint,sendTriageSteps,type TriageStep} from "../../lib/triage-handoff.mjs";
 import {buildObservations} from "../../lib/triage-vitals.mjs";
 import {NEWS_NOT_FOR,NEWS_RESPONSE,newsApplies,triageNews} from "../../lib/triage-news.mjs";
-import {NO_RANGE,ageInMonths,judgeVitals} from "../../lib/triage/vital-range.mjs";
+import {NOT_FOR_PREGNANCY,NO_RANGE,PREGNANT_ROUTINE,ageInMonths,judgeVitals} from "../../lib/triage/vital-range.mjs";
 import {useTriageOptions} from "../../lib/triage/use-triage-options";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
+import {allergyCall} from "../../lib/allergies/client";
+import {saveTriageAllergy} from "../../lib/triage/allergy-answer.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {readRecordedAssessment} from "../triage/signed-cases";
 import {CriticalAlert,CriticalAlerts} from "../dashboards/kit";
@@ -71,7 +75,8 @@ const post=(patientId:string,caseId:string)=>async(text:string)=>{
 };
 
 
-export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,onClose}:{patientId:string;caseId:string;waited:number|null;labels:Label[]|null;/** The priority on record; null when the first triage has none. */priority?:string|null;
+export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,onAllergyTodo,onClose}:{patientId:string;caseId:string;waited:number|null;labels:Label[]|null;/** The priority on record; null when the first triage has none. */priority?:string|null;
+ /** The allergy answer that could not be put on the allergy record: the list then asks for it. */onAllergyTodo?:(todo:{patientId:string;said:string})=>void;
  /** alarm: something was not recorded and must be acted on; the message stays until closed. */onClose:(message:string,alarm?:boolean)=>void}){
  useFacilityProfile();
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t=NURSE_TRIAGE_TEXT[L],a=TRIAGE_AGAIN_TEXT[L];
@@ -98,9 +103,10 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
  const patient={age,pregnant:form.pg==="yes"},months=ageInMonths(who),options=useTriageOptions();
  const news=triageNews(newsReadings({...measuredForm(),avpu:""}),patient);
  // Where NEWS2 does not apply, a reading is compared with the usual range of the age instead.
- const judged=judgeVitals(measuredForm(),months,options.vitalRanges);
+ const judged=judgeVitals(measuredForm(),months,options.vitalRanges,patient.pregnant);
  const vitalName=(id:string)=>t[VITALS.find(v=>v.id===id)!.label].replace(/ \(.*/,"");
  const outside=news?Object.entries(news.points).filter(([,p])=>p>0).map(([code])=>{const v=VITALS.find(x=>x.code===code||(x.id==="o2"&&code.startsWith("SPO2")));return v?t[v.label].replace(/ \(.*/,"")+" "+form[v.id]:code;}):newsApplies(patient)?[]:judged.outside.map(id=>vitalName(id)+" "+form[id]);
+ const notMade=(judged.notMade??[]).map(id=>vitalName(id)+" "+form[id]).join(", "),keptRoutine=useRef("");
  const priorities=labels?labels.map(l=>({value:l.code,label:L==="fr"?l.labelFr:l.labelEn})):[{value:"ROUTINE",label:t.routine},{value:"URGENT",label:t.urgent},{value:"EMERGENCY",label:t.emergency}];
  const emergencyCode=(labels??[]).find(l=>/emerg|urgence$/i.test(l.labelEn+" "+l.code))?.code??"EMERGENCY";
  const routineCode=(labels??[]).find(l=>/routine|non.?urgent|standard/i.test(l.labelEn+" "+l.code))?.code??"ROUTINE";
@@ -118,7 +124,8 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
   if(why.o2===undefined&&!form.oxygen)return "oxygen:"+t.eOxygen;
   if(!form.ac)return "ac:"+t.ePriority;
   if(form.ds!=="none"&&form.ac!==emergencyCode)return "ac:"+t.eDangerEm;
-  if((outside.length||Object.values(why).includes("UNOBTAINABLE"))&&form.ac===routineCode)return "ac:"+t.eAbnormal;
+  if((outside.length>(judged.notMade?.length??0)||Object.values(why).includes("UNOBTAINABLE"))&&form.ac===routineCode)return "ac:"+t.eAbnormal;
+  if(notMade&&form.ac===routineCode&&keptRoutine.current!==notMade){keptRoutine.current=notMade;return "ac:"+PREGNANT_ROUTINE[L].replace("{l}",notMade);}
   return "";
  }
  /** "Escalate now" from this card: the same case command as on the assessment screen. */
@@ -171,6 +178,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
     steps:[priority===null?{action:"CLINICIAN_PRIORITY_SET",extra:{text:form.ac}}:{action:"CLINICIAN_PRIORITY_REVISED",extra:{text:form.ac,rationale:a.rationale}}],post:post(patientId,caseId)});
    const lost=p!==null&&p.kind!=="done",checker=p?.kind==="refused"&&p.code==="maker_checker_required";
    ledger.current.forget(caseId);done.current.clear();measured.current.clear();
+   void saveTriageAllergy({patientId,answer:form.al,known:allergy,commandId:uuidV4(),child,call:allergyCall}).then(r=>{if(r==="todo")onAllergyTodo?.({patientId,said:al});});
    onClose(a.ok+(p===null?a.priorityKept:checker?t.priorityOther:lost?a.notStored:a.okPriority)+(raised?"":a.notRaised)+(sendTo?await moveTo(sendTo):""),lost&&!checker||!raised);
   }finally{setBusy(false);}
  }
@@ -185,7 +193,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
   return words.replace("{p}",place);
  }
  const name=who?.name??(who?.loading?"…":t.notRead);
- const demo=[who?.sex?(female?t.female:t.male):"",age!==null?age+" "+t.years:""].filter(Boolean).join(" · ");
+ const demo=[who?.sex?(female?t.female:t.male):"",age!==null?age+" "+t.years:"",patientRef(patientId),t.outpatients].filter(Boolean).join(" · ");
  const fld=(id:keyof Form,label:string,Icon:typeof Flag,extra:Record<string,string>={})=><div className={s.field} key={id}>
   <label className={s.label} htmlFor={"na-"+id}><Icon aria-hidden="true"/>{label}</label>
   <input className={s.in} id={"na-"+id} autoComplete="off" value={form[id]} onChange={set(id)} aria-invalid={bad===id||undefined} {...extra}/></div>;
@@ -195,7 +203,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
   <label className={s.label} htmlFor={"na-"+id}><Icon aria-hidden="true"/>{label}</label>
   <select className={s.in} id={"na-"+id} value={form[id]} onChange={set(id)} aria-invalid={bad===id||undefined}>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>;
  return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M03-S04" data-nurse-triage="again" data-case-id={caseId}>
-  <DrawnHead icon={Stethoscope} title={t.title} sub={[name,waited!==null?t.formSub.replace("{name} · ","").replace("{n}",waitText(waited,L)):"",a.repeat].filter(Boolean).join(" · ")}/>
+  <DrawnHead icon={Users} title={t.title} sub={[name,waited!==null?t.formSub.replace("{name} · ","").replace("{n}",waitText(waited,L)):"",a.repeat].filter(Boolean).join(" · ")}/>
   <section className={s.card} aria-label={name} data-nurse-triage-banner="">
    <b className={s.who}>{name}</b>{demo?<div className={s.g}>{demo}</div>:null}
    {allergy.status==="present"?<div className={s.pill+" "+s.mt8} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.allergy.replace("{a}",allergy.summary)}</div>
@@ -203,22 +211,22 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
   </section>
   {revision==="unreadable"?<section className={s.card}><p className={s.g} role="alert">{a.unreadable}</p><div className={s.end}><button type="button" className={"button-secondary "+s.btn} onClick={()=>onClose("")}><ArrowLeft aria-hidden="true"/>{t.cancel}</button></div></section>:
   <form className={s.card} onSubmit={e=>{e.preventDefault();void save();}} noValidate data-nurse-triage-card="again">
-   {opt("arr",t.arrived,Footprints,t.arrivedOpts.map((l,i)=>[String(i),l]))}
-   <div className={s.row}>{fld("cc",t.main,MessageSquare)}{fld("since",t.since,History)}</div>
+   {opt("arr",t.arrived,WalkIcon,t.arrivedOpts.map((l,i)=>[String(i),l]))}
+   <div className={s.row}>{fld("cc",t.main,MessageIcon)}{fld("since",t.since,History)}</div>
    <div className={s.row}>
     {opt("ds",t.danger,AlertOctagon,[["",t.choose],["none",t.none],...DANGER.map((d,i)=>[d,t.dangerOpts[i]] as [string,string])])}
     {opt("al",t.allergies,TriangleAlert,[["",t.choose],["none",t.noAllergy],["penicillin",t.penicillin],["other",t.otherAllergy]])}
-    {opt("pg",t.pregnant,Baby,pregnancyAsked?[["",t.choose],["no",t.no],["yes",t.yes],["unknown",t.notKnown]]:[["",t.notApplicable]])}
-    {vital("wt",t.weight,Scale)}
+    {opt("pg",t.pregnant,KidIcon,pregnancyAsked?[["",t.choose],["no",t.no],["yes",t.yes],["unknown",t.notKnown]]:[["",t.notApplicable]])}
+    {vital("wt",t.weight,ScaleIcon)}
    </div>
-   <div className={s.row}>{VITALS.map(v=>vital(v.id as VitalId,t[v.label],v.icon))}{fld("pain",t.pain,Smile,{inputMode:"numeric"})}</div>
+   <div className={s.row+" "+s.vitals}>{VITALS.map(v=>vital(v.id as VitalId,t[v.label],v.icon))}{fld("pain",t.pain,SadIcon,{inputMode:"numeric"})}</div>
    <p className={s.g} role="note">{a.readingsNote}</p>
    <div role="alert" aria-live="polite">
-    {outside.length?<div className={s.pill+" "+s.warn} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.outside.replace("{l}",outside.join(", "))}</div>:null}{newsApplies(patient)?null:<p className={s.g}>{NEWS_NOT_FOR[L]}{judged.unset.length?" "+NO_RANGE[L].replace("{l}",judged.unset.map(vitalName).join(", ")):""}</p>}
+    {outside.length?<div className={s.pill+" "+s.warn} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.outside.replace("{l}",outside.join(", "))}</div>:null}{notMade?<p className={s.g} data-not-for-pregnancy="">{NOT_FOR_PREGNANCY[L].replace("{l}",notMade)}</p>:null}{newsApplies(patient)?null:<p className={s.g}>{NEWS_NOT_FOR[L]}{judged.unset.length?" "+NO_RANGE[L].replace("{l}",judged.unset.map(vitalName).join(", ")):""}</p>}
     {news&&(news.response==="urgent"||news.response==="emergency")?<div className={c.news}><CriticalAlerts label={a.news.replace("{n}",String(news.total))}><CriticalAlert id="nurse-triage-again-news2" title={a.news.replace("{n}",String(news.total))} detail={NEWS_RESPONSE[news.response][L]}/></CriticalAlerts></div>:null}
    </div>
    {/* Not drawn: whether SpO₂ was taken on room air or oxygen (as on the first triage; CONFLICTS in FILES.md). */}
-   <div className={s.row}>{opt("oxygen",t.oxygen,Droplet,[["",t.choose],["ROOM_AIR",t.air],["SUPPLEMENTAL_OXYGEN",t.onOxygen]])}{fld("tn",t.notes,NotebookText)}</div>
+   <div className={s.row}>{opt("oxygen",t.oxygen,Droplet,[["",t.choose],["ROOM_AIR",t.air],["SUPPLEMENTAL_OXYGEN",t.onOxygen]])}{fld("tn",t.notes,NotesIcon)}</div>
    <div className={s.row}>
     {opt("ac",t.priority,Flag,[["",t.choose],...priorities.map(p=>[p.value,p.label] as [string,string])])}
     <div className={s.field}><label className={s.label} htmlFor="na-to"><Send aria-hidden="true"/>{t.narrative.sendTo}</label>

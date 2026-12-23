@@ -25,6 +25,15 @@ class WitnessJobsTest {
     assertFalse(jobs.eligible(line("jobpharmacytechnician", NURSE, "x-pharmacy=pharmacy.read,pharmacy.dispense")));
   }
 
+  /** Beside a bed only the right medication:witness counts: no job name and no pharmacy right stands in for it. */
+  @Test void aDoseIsWitnessedByJobOnlyWithTheRightItself() throws Exception {
+    var file = List.of(line("jobnurse2", NURSE, "x-operations=a;x-clinical=allergy:read,medication:witness|4|1798000000"), line("jobnurse3", CASHIER, "x-pharmacy=pharmacy.exception.resolve"));
+    var jobs = new WitnessJobs(null, List.of(p -> null, p -> WitnessJobs.lineOf(file, p)));
+    assertTrue(jobs.mayWitnessDose(NURSE));
+    assertFalse(jobs.mayWitnessDose(CASHIER));
+    assertFalse(jobs.mayWitnessDose(UUID.randomUUID()), "nobody knows this person");
+  }
+
   @Test void theHospitalMayNameOtherJobs() {
     var jobs = new WitnessJobs("jobpharmacytechnician", List.of());
     assertTrue(jobs.eligible(line("jobpharmacytechnician", NURSE, "")));

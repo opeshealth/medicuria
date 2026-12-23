@@ -27,7 +27,7 @@ export function RecordOpenings({lang}:{lang:"en"|"fr"}){
    if(r.ok){setRows(r.data.slice(0,PAGE));setMore(r.data.length>PAGE);setPage(n);}else{setRows(null);setError(t.failed);}
   }finally{setBusy(false);}
  };
- const columns:Column<Row>[]=[{key:"when",label:t.when,render:r=>showTime(r.occurred_at,{seconds:true})},{key:"staff",label:t.staff,render:r=>person(r.source_actor)},
+ const columns:Column<Row>[]=[{key:"when",label:t.when,render:r=>showTime(r.occurred_at,{seconds:true,zone:true})},{key:"staff",label:t.staff,render:r=>person(r.source_actor)},
   {key:"patient",label:t.patient,render:r=>name(r.subject_ref)},{key:"what",label:t.what,render:r=>codeLabel(r.action,lang)}];
  return <Panel title={t.title}><div className={styles.stack}>
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void search(0);}}>

@@ -58,17 +58,16 @@ export function incidentBody(input:{encounterId?:string|null;category:string;sev
  {ok:true;body:Record<string,unknown>}|{ok:false;field:"category"|"severity"|"description"} {
  if(!isIncidentCategory(input.category))return {ok:false,field:"category"};
  if(!isIncidentSeverity(input.severity))return {ok:false,field:"severity"};
- const description=input.description.trim().slice(0,2000);
- if(description.length<minDescription)return {ok:false,field:"description"};
- // the service refuses control characters, so a multi-line answer is sent as one line
+ // the service refuses control characters, so a multi-line text is sent as one line
  const line=(v:string|null|undefined,max:number)=>typeof v==="string"&&v.trim()?v.replace(/\s*[\r\n]+\s*/g,"; ").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,max):undefined;
- const opt=(v:string|null|undefined,max:number)=>typeof v==="string"&&v.trim()?v.trim().slice(0,max):undefined;
+ const description=line(input.description,2000)??"";
+ if(description.length<minDescription)return {ok:false,field:"description"};
  return {ok:true,body:{commandId,...(input.encounterId?{encounterId:input.encounterId.toLowerCase()}:{}),category:input.category,severity:input.severity,description,
-  ...(opt(input.immediateAction,1000)?{immediateAction:opt(input.immediateAction,1000)}:{}),
-  ...(opt(input.place,120)?{place:opt(input.place,120)}:{}),
+  ...(line(input.immediateAction,1000)?{immediateAction:line(input.immediateAction,1000)}:{}),
+  ...(line(input.place,120)?{place:line(input.place,120)}:{}),
   ...(input.occurredAt&&Number.isFinite(Date.parse(input.occurredAt))?{occurredAt:input.occurredAt}:{}),
-  ...(opt(input.witness,200)?{witness:opt(input.witness,200)}:{}),
-   ...(opt(input.whyItHappened,1000)?{whyItHappened:opt(input.whyItHappened,1000)}:{}),
+  ...(line(input.witness,200)?{witness:line(input.witness,200)}:{}),
+   ...(line(input.whyItHappened,1000)?{whyItHappened:line(input.whyItHappened,1000)}:{}),
   ...Object.fromEntries(INCIDENT_DETAIL_KEYS.map(k=>[k,line(input.details?.[k],DETAIL_MAX[k])]).filter(([,v])=>v)),
   ...(input.hideReporter?{hideReporter:true}:{})}};
 }

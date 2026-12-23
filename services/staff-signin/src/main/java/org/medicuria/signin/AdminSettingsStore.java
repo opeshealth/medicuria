@@ -17,15 +17,19 @@ import java.util.regex.Pattern;
  * idle minutes, idle_lock_minutes), try (wrong recovery codes before a code is closed, lock_after) and len (PIN length). Three more sign-in values rule
  * the adding of staff (V435, V436): otp (hours a one-time password works), pfx (letters before a staff ID given here) and appr (who approves a
  * new account: HUMAN_RESOURCES or SECOND_ADMINISTRATOR). hrs (V438) is the longest sign-in in hours. The others are in
- * medicuria_signin.admin_settings: ema (emergency access minutes), rev (access review months), bk (nightly backup time), keep (backup days),
- * off (offline hours), lang (default language), tz (time zone).
+ * medicuria_signin.admin_settings: ema (minutes an emergency access lasts) and rev (months between two reviews of all access), which
+ * AdministrationSettingsSync copies to the identity database where they act, lang (default language) and tz (time zone).
+ *
+ * <p>Three more rows of the page belong to other services, and the page reads and changes them there, so each value exists once: bk (the
+ * nightly backup) and keep (days a backup is kept) in reliability-core, off (longest offline work) in offline-sync-core. Their old columns here
+ * are kept and act on nothing. A change of them that was waiting for its second person can still be decided.
  *
  * <p>Every write is one transaction: the proposal or decision row, the values (on approval), the settings history row and the audit row
  * commit together or not at all. The database refuses an approval by the proposer unless the hospital allowed one person (V434 trigger).
  */
 final class AdminSettingsStore {
   /** The drawing's keys, in the drawing's order. */
-  static final List<String> KEYS = List.of("lock", "try", "len", "ema", "rev", "bk", "keep", "off", "lang", "tz", "otp", "pfx", "appr", "hrs");
+  static final List<String> KEYS = List.of("lock", "try", "len", "ema", "rev", "lang", "tz", "otp", "pfx", "appr", "hrs");
   private static final Set<String> SIGNIN_KEYS = Set.of("lock", "try", "len", "otp", "pfx", "appr", "hrs");
   private static final Set<String> APPROVERS = Set.of("HUMAN_RESOURCES", "SECOND_ADMINISTRATOR");
   private static final Pattern PREFIX = Pattern.compile("[A-Z]{2,6}");
@@ -96,7 +100,7 @@ final class AdminSettingsStore {
           m.put("ema", r.getString(1)); m.put("rev", r.getString(2)); m.put("bk", r.getString(3)); m.put("keep", r.getString(4));
           m.put("off", r.getString(5)); m.put("lang", r.getString(6)); m.put("tz", r.getString(7)); m.put("_secondPerson", String.valueOf(r.getBoolean(8)));
         } else {
-          m.put("ema", "60"); m.put("rev", "6"); m.put("bk", "02:00"); m.put("keep", "30"); m.put("off", "24"); m.put("lang", "fr");
+          m.put("ema", "30"); m.put("rev", "6"); m.put("bk", "02:00"); m.put("keep", "30"); m.put("off", "24"); m.put("lang", "fr");
           m.put("tz", "Africa/Douala"); m.put("_secondPerson", "true");
         }
       }

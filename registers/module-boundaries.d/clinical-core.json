@@ -22,8 +22,12 @@
       "clinical_outbox_resends",
       "clinical_inbox",
       "clinical_read_audit",
+      "restricted_record_marks",
+      "restricted_record_openings",
+      "restricted_record_settings",
       "clinical_workflow_rules",
       "clinical_order_flow_settings",
+      "service_payment_checks",
       "clinical_safety_settings",
       "hospital_*",
       "m39_*",
@@ -87,6 +91,7 @@
         "admission_*",
         "encounter_outcomes",
         "death_confirmations",
+        "death_civil_registrations",
         "discharge_payment_checks",
         "encounter_worklist_index",
         "practitioner_*",
@@ -235,7 +240,7 @@
         "imaging_*"
       ],
       "dependsOn": [
-        "M01"
+        "M01", "M04"
       ]
     },
     {

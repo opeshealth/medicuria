@@ -13,8 +13,8 @@ type Done = { id: string; replay?: boolean };
 
 /** Same pattern as LabKernel.REASON. */
 export const REASON = /^[A-Z][A-Z0-9_]{2,63}$/;
-/** Free text to a reason code, as apps/web lab-text asCode. */
-export const asCode = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+/** Free text to a reason code: the same rule as the drawn pages; '' when too short. */
+export { reasonCode as asCode } from '../drawn/wire/lab/common';
 
 /** The fields of a result row the amendment needs (GET /orders/{id}/results). */
 export interface AmendableResult {
@@ -34,10 +34,7 @@ export function amendResult(r: AmendableResult, reasonCode: string, value: strin
   return mx.command<Done>('clinical', 'POST', `${L}/results/${seg(r.resultId)}/amendments`, body, commandId);
 }
 
-export interface LabReport { reportId: string; reportVersion?: number | string; releasedAt: string | null; amendsReportId?: string | null; amendmentReasonCode?: string | null }
-export async function orderReports(orderId: string): Promise<LabReport[]> {
-  return (await mx.get<{ reports?: LabReport[] }>('clinical', `${L}/orders/${seg(orderId)}/reports`)).reports ?? [];
-}
+export { orderReports, type LabReport } from '../consult/results';
 
 export function amendReport(reportId: string, reasonCode: string, note: string, commandId = idempotencyKey()): Promise<Done> {
   const n = note.trim();

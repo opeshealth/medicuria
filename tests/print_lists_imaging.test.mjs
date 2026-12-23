@@ -82,9 +82,9 @@ const A="0f8fad5b-d9cb-469f-a165-70867728950e",B="1f8fad5b-d9cb-469f-a165-708677
 const op=(o)=>({caseId:o.caseId??"c",patientRef:A,procedureCode:"CS",laterality:"NOT_APPLICABLE",surgeonId:S,priority:"ELECTIVE",roomCode:"OT1",scheduledStart:"2026-12-24T08:00:00Z",scheduledEnd:"2026-12-24T09:00:00Z",state:"BOOKED",version:1,signIn:"NONE",readinessConfirmed:false,...o});
 test("theatre programme: by room and hospital time, cancelled left out, missing names said",()=>{
  const cases=[op({caseId:"1"}),op({caseId:"2",patientRef:B,scheduledStart:"2026-12-24T06:00:00Z",scheduledEnd:null,priority:"EMERGENCY",state:"PRE_OP_VERIFIED"}),op({caseId:"3",state:"CANCELLED"}),op({caseId:"4",roomCode:null,laterality:"LEFT",procedureCode:"HERNIA"})];
- const s=every(L.programmeSheet("en",f,"2026-12-24",cases,list,[{patientId:A,legalName:"Amina Test",dateOfBirth:"1990-02-01"}],[{practitionerId:S,displayName:"Dr Test"}]));
+ const s=every(L.programmeSheet("en",f,"2026-12-24",cases,list,[{patientId:A,legalName:"Amina Test",dateOfBirth:"1990-02-01",patientNumber:"SPH-0000123"}],[{practitionerId:S,displayName:"Dr Test"}]));
  assert.deepEqual(s.sections.map(x=>x.title),["No room yet","Theatre 1"]);
- assert.deepEqual(s.sections[1].rows.map(r=>r.map(txt)),[["07:00","","1F8FAD5B",null,"Caesarean section","No side","Emergency","Dr Test","Ready for theatre"],["09:00 – 10:00","Amina Test","0F8FAD5B","01/02/1990","Caesarean section","No side","Planned","Dr Test","Booked, not ready yet"]]);
+ assert.deepEqual(s.sections[1].rows.map(r=>r.map(txt)),[["07:00","","—",null,"Caesarean section","No side","Emergency","Dr Test","Ready for theatre"],["09:00 – 10:00","Amina Test","SPH-0000123","01/02/1990","Caesarean section","No side","Planned","Dr Test","Booked, not ready yet"]]);
  assert.equal(s.notes.length,2);assert.equal(fact(s,"Operations"),"3");
  const none=every(L.programmeSheet("fr",f,"2026-12-24",cases,list,null,null));assert.equal(none.notes.length,3);assert.equal(fact(none,"Jour"),"24/12/2026");
 });

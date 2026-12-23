@@ -40,6 +40,28 @@ class StaffNoticeSenderTest {
     assertTrue(fr.body().startsWith("Paul Test a mis fin à une fonction de Awa Essai.") && fr.body().endsWith("Motif : Mutation"));
   }
 
+  @Test void theReviewerReadsWhoUsedTheEmergencyAccessAndByWhenToReviewIt() {
+    var zone = java.time.ZoneId.of("Africa/Douala");
+    java.util.function.BiFunction<String, Integer, StaffNoticeSender.Notice> of = (stage, count) -> new StaffNoticeSender.Notice(MESSAGE, UUID.randomUUID(), PERSON, "EMERGENCY_REVIEW", null, count, null, stage, null, "Awa Essai",
+        null, null, null, null, null, java.time.Instant.parse("2026-12-23T15:00:00Z"));
+    var en = StaffNoticeSender.text(of.apply("DUE", 1), false, zone);
+    assertEquals("Emergency access to review", en.title());
+    assertEquals("The emergency access used by Awa Essai has ended and waits for your review.\nReview it by: 23/12/2026 16:00", en.body());
+    assertEquals("/workforce/access/emergency-access-review", en.link());
+    assertEquals("Examen d’un accès d’urgence en retard", StaffNoticeSender.text(of.apply("LATE", 1), true, zone).title());
+    assertEquals("3 accès d’urgence à examiner", StaffNoticeSender.text(of.apply("DUE", 3), true, zone).title());
+  }
+
+  @Test void theAdministratorReadsThatItIsTimeToReviewAllAccess() {
+    java.util.function.Function<String, StaffNoticeSender.Notice> of = months -> new StaffNoticeSender.Notice(MESSAGE, UUID.randomUUID(), PERSON, "ACCESS_REVIEW", null, 1, null, "DUE", null, null,
+        null, null, null, null, months);
+    var fr = StaffNoticeSender.text(of.apply("6"), true, java.time.ZoneOffset.UTC);
+    assertEquals("Il est temps de revoir tous les accès", fr.title());
+    assertTrue(fr.body().startsWith("Tous les accès sont revus tous les 6 mois."), fr.body());
+    assertEquals("/workforce/access/access-reviews-and-revocation", fr.link());
+    assertTrue(StaffNoticeSender.text(of.apply("1"), false, java.time.ZoneOffset.UTC).body().startsWith("All access is reviewed every month."));
+  }
+
   @Test void oneMessageIsSentWithItsOwnIdAndEveryFailureIsTriedAgain() throws Exception {
     var status = new AtomicInteger(201); var tokens = new AtomicInteger(); List<String> bodies = Collections.synchronizedList(new ArrayList<>());
     var web = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);

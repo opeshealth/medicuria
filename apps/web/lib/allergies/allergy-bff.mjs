@@ -7,6 +7,7 @@
  * The backend (AllergyHttpHandler) remains authoritative for every rule; nothing here supplies clinical content.
  */
 import {admission,validUuid,configuredCellOrigin} from "../clinical-cell.mjs";
+import {ASK_HEADER,reasonPatient} from "../restricted-records/record-reason.mjs";
 import {csrfMatches} from "../clinical-csrf.mjs";
 
 const privacy={"Cache-Control":"no-store, private","Pragma":"no-cache","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'","X-Robots-Tag":"noindex, nofollow","Content-Type":"application/json; charset=utf-8"};
@@ -134,7 +135,7 @@ const PASS=new Set([200,201,400,401,403,404,409,412,422,503]);
 export async function upstream(origin,path,bearer,fetcher,{method,body,ifMatch}){
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),9000);
  try{
-  const headers={Accept:"application/json",Authorization:"Bearer "+bearer};
+  const headers={Accept:"application/json",Authorization:"Bearer "+bearer,...(method==="GET"?ASK_HEADER:{})};
   if(body!==undefined){headers["Content-Type"]="application/json";}
   if(ifMatch!==undefined)headers["If-Match"]='"'+ifMatch+'"';
   const r=await fetcher(origin+path,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)}),cache:"no-store",credentials:"omit",redirect:"error",signal:controller.signal});
@@ -151,7 +152,8 @@ export async function upstream(origin,path,bearer,fetcher,{method,body,ifMatch})
   if(!value||typeof value!=="object"||Array.isArray(value))return problem(503,"allergies_protocol_error");
   if(r.status>=400){   // only the stable refusal code crosses to the browser
    const code=typeof value.code==="string"&&/^[a-z][a-z0-9_]{2,63}$/.test(value.code)?value.code:"request_failed";
-   return problem(r.status,code);
+   const patientId=reasonPatient(r.status,value);
+   return patientId?reply(409,{status:409,code,patientId}):problem(r.status,code); // the page asks for the reason and reads again
   }
   return reply(r.status,value);
  }catch{return problem(503,"allergies_unavailable");}

@@ -18,9 +18,9 @@ public final class HandoffStatus {
  /** Installation setting: after how many minutes without delivery a link or a waiting event is shown, and reported to the administrator, as late. */
  public static final String LATE_ENV="MEDICURIA_HAND_OFF_LATE_MINUTES";
  static final int DEFAULT_LATE_MINUTES=15,LIST=200;
- /** Events that wait on purpose: a reminder until its alert is answered, a patient held back until payment or vital signs. They are never late; nor is a
+ /** Events that wait on purpose: a reminder until its alert is answered, a patient held back until payment or vital signs, a reassessment until its time. They are never late; nor is a
   * laboratory result that no programme code exists for (NOT_MAPPABLE_*). */
- static final Set<String> WAIT_ON_PURPOSE=Set.of("observation_alert_reminder","consultation_intent");
+ static final Set<String> WAIT_ON_PURPOSE=Set.of("observation_alert_reminder","consultation_intent","triage_reassessment");
  public static final class Refused extends RuntimeException {
   private final String code;
   Refused(String code){super(code);this.code=code;}
@@ -72,7 +72,7 @@ public final class HandoffStatus {
   m.put("running",running);m.put("lastRoundAt",r.lastRoundAt()==null?null:r.lastRoundAt().toString());
   String of="tenant_id=? AND facility_id=? AND aggregate_type=ANY(?)"+(r.eventTypes()==null?"":" AND event_type=ANY(?)");
   Instant oldest=null;
-  try(PreparedStatement s=c.prepareStatement("SELECT count(*) FILTER (WHERE delivered_at IS NULL AND dead_lettered_at IS NULL),min(created_at) FILTER (WHERE delivered_at IS NULL AND dead_lettered_at IS NULL AND NOT aggregate_type=ANY(ARRAY['observation_alert_reminder','consultation_intent']) AND COALESCE(last_error_class,'') NOT LIKE 'NOT_MAPPABLE%'),max(delivered_at) "+
+  try(PreparedStatement s=c.prepareStatement("SELECT count(*) FILTER (WHERE delivered_at IS NULL AND dead_lettered_at IS NULL),min(created_at) FILTER (WHERE delivered_at IS NULL AND dead_lettered_at IS NULL AND NOT aggregate_type=ANY(ARRAY['observation_alert_reminder','consultation_intent','triage_reassessment']) AND COALESCE(last_error_class,'') NOT LIKE 'NOT_MAPPABLE%'),max(delivered_at) "+
     "FROM clinical_outbox WHERE "+of)){
    s.setQueryTimeout(10);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setArray(3,c.createArrayOf("text",r.aggregateTypes().toArray()));
    if(r.eventTypes()!=null)s.setArray(4,c.createArrayOf("text",r.eventTypes().toArray()));

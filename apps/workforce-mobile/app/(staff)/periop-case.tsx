@@ -5,7 +5,10 @@ import { AppText, CriticalAlert, ListRow, RowAction, Screen, StateView } from '.
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, radius, space, type } from '../../src/theme';
 import { idempotencyKey } from '../../src/medicuria/gateway';
+import { showTime } from '../../src/drawn/wire/util';
 import { P, useCan } from '../../src/medicuria/permissions';
+import { people, words, type People } from '../../src/drawn/wire/doctor/common';
+import { patientLine } from '../../src/ward/i18n';
 import { activeOf, getConfig, type ConfigRow } from '../../src/theatre/api';
 import { theatreError, theatreErrorCode, useTheatreT } from '../../src/theatre/i18n';
 import { getPeriopCase, latestCounts, recordAnaesthesia, recordCount, type PeriopDetails } from '../../src/periop/api';
@@ -27,6 +30,7 @@ export default function PeriopCase() {
 
   const [d, setD] = useState<PeriopDetails | null>(null);
   const [config, setConfig] = useState<ConfigRow[]>([]);
+  const [who, setWho] = useState<People | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,9 +49,10 @@ export default function PeriopCase() {
     if (!id) return;
     try {
       const [c, cfg] = await Promise.all([getPeriopCase(id), getConfig()]);
-      setD(c); setConfig(cfg); setError(null);
+      const names = await people([c.case.patientRef], { desk: 'theatre', lang: language, userId: '' }).catch(() => null);
+      setWho(() => names); setD(c); setConfig(cfg); setError(null);
     } catch (e) { setError(theatreError(t, e)); }
-  }, [id, t]);
+  }, [id, t, language]);
   useEffect(() => {
     if (!canRead) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -57,9 +62,9 @@ export default function PeriopCase() {
   const errText = (e: unknown) => { const c = theatreErrorCode(e); return c && p.codes[c] ? p.codes[c] : theatreError(t, e); };
   const label = (k: string, code: string | null) => {
     const c = config.find((x) => x.kind === k && x.code === code);
-    return c ? (language === 'fr' ? c.labelFr : c.labelEn) : (code ?? '—');
+    return c ? (language === 'fr' ? c.labelFr : c.labelEn) : words(code) || '—';
   };
-  const when = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleTimeString(language === 'fr' ? 'fr-FR' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : '—';
+  const when = (iso: string | null | undefined) => showTime(iso, language) || '—';
   const ask = (title: string, message: string) => new Promise<boolean>((resolve) => {
     Alert.alert(title, message, [
       { text: t.cancel, style: 'cancel', onPress: () => resolve(false) },
@@ -79,7 +84,8 @@ export default function PeriopCase() {
 
   const c = d.case;
   const open = !['COMPLETED', 'CANCELLED'].includes(c.state);
-  const subject = `${label('PROCEDURE', c.procedureCode)} · ${t.patient} ${c.patientRef}`;
+  const patient = patientLine(who, c.patientRef, { desk: 'theatre', lang: language, userId: '' });
+  const subject = `${patient} · ${label('PROCEDURE', c.procedureCode)}`;
   const input = {
     minHeight: minTarget, borderWidth: highContrast ? 2 : 1, borderColor: highContrast ? palette.ink : palette.silverMist, borderRadius: radius.sm,
     paddingHorizontal: space(3), color: palette.nightNavy, backgroundColor: palette.white, fontSize: type.body * textScale,
@@ -133,7 +139,7 @@ export default function PeriopCase() {
     <Screen avoidKeyboard>
       <View style={{ gap: space(3), paddingBottom: space(8) }}>
         <AppText variant="title" accessibilityRole="header">{p.caseTitle}</AppText>
-        <ListRow title={label('PROCEDURE', c.procedureCode)} subtitle={`${t.patient} ${c.patientRef}`}
+        <ListRow title={patient} subtitle={label('PROCEDURE', c.procedureCode)}
           values={[{ label: t.state, value: t.states[c.state] ?? c.state }, { label: t.laterality, value: t.lateralities[c.laterality] ?? c.laterality }, { label: t.room, value: c.roomCode ? label('ROOM', c.roomCode) : '—' }]}
           actions={<RowAction label={t.retry} icon="refresh" disabled={busy} onPress={load} />} />
         {bad.length > 0 ? <CriticalAlert headline={p.countBad} detail={`${bad.map((e) => `${label('COUNT_ITEM', e.itemCode)}: ${e.countBefore} / ${e.countAfter}`).join('\n')}\n${p.countBadBody}`} /> : null}

@@ -2,6 +2,7 @@ package org.medicuria.testdeployment;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import org.medicuria.registration.PatientRegistryHttpHandler;
@@ -17,6 +18,8 @@ import org.medicuria.security.*;
  */
 public final class SyntheticTestIdentityVerifier implements TrustedSessionAdmission.IdentityVerifier {
  static final Set<String> CLAIMS=Set.of("iss","aud","sub","tenant_id","facility_id","jti","iat","nbf","exp","auth_time","mfa","synthetic");
+ /** The longest a sign-in may last (the staff sign-in's own setting goes up to 24 hours; the issuer ends a session at the hospital's value). */
+ static final Duration LONGEST_SIGN_IN=Duration.ofHours(24);
  private final String issuer,audience;private final OidcTrustedRsaJwk key;private final OidcKeyRotationFence rotation;private final Clock clock;
 
  public SyntheticTestIdentityVerifier(SyntheticDeploymentConfig cfg,Clock clock,Instant keyValidUntil){
@@ -41,10 +44,11 @@ public final class SyntheticTestIdentityVerifier implements TrustedSessionAdmiss
    Map<String,Object> c=PatientRegistryHttpHandler.parse(payloadBytes.get());
    if(!c.keySet().equals(CLAIMS))return Optional.empty();
    if(!issuer.equals(c.get("iss"))||!audience.equals(c.get("aud")))return Optional.empty();
-   if(!Boolean.TRUE.equals(c.get("synthetic"))||!Boolean.TRUE.equals(c.get("mfa")))return Optional.empty();
+   // Staff sign in with a staff ID and a password or PIN: one factor. The token says so truthfully; it must say it, but either answer is admitted.
+   if(!Boolean.TRUE.equals(c.get("synthetic"))||!(c.get("mfa") instanceof Boolean))return Optional.empty();
    if(!(c.get("jti") instanceof String jti)||!jti.matches("[A-Za-z0-9_-]{12,128}"))return Optional.empty();
    Instant iat=instant(c.get("iat")),nbf=instant(c.get("nbf")),exp=instant(c.get("exp")),auth=instant(c.get("auth_time"));
-   if(!OidcTemporalFence.current(iat,nbf,exp,auth,now)||now.isBefore(nbf))return Optional.empty();
+   if(!OidcTemporalFence.current(iat,nbf,exp,auth,now,LONGEST_SIGN_IN)||now.isBefore(nbf))return Optional.empty();
    return Optional.of(new TrustedSessionAdmission.VerifiedIdentity(issuer,audience,canonical(c.get("sub")),canonical(c.get("tenant_id")),canonical(c.get("facility_id")),iat,exp,true,false));
   }catch(RuntimeException e){return Optional.empty();}
  }

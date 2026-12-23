@@ -28,7 +28,7 @@ function load(relative){
  const localRequire=name=>{
   if(name==="react"||name.startsWith("react/"))return appRequire(name);
   if(name==="next/link")return {__esModule:true,default:Link};
-  if(name==="next/navigation")return {usePathname:()=>currentPath,useRouter:()=>({refresh(){}})};
+  if(name==="next/navigation")return {usePathname:()=>currentPath.split(/[?#]/)[0],useSearchParams:()=>new URLSearchParams(currentPath.split("#")[0].split("?")[1]??""),useRouter:()=>({refresh(){}})};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
   if(name.startsWith(".")){
    const resolved=path.resolve(path.dirname(file),name);

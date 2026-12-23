@@ -85,7 +85,8 @@ public class AuditStore{
    actor.cell(),actor.facility(),id);}
   catch(EmptyResultDataAccessException e){throw new Problem("not_found");}
  }
- private void log(Actor actor,UUID key,String type,UUID id,String action,long version){
+ /** Also used by ActivityStore, inside its own scoped transaction. */
+ void log(Actor actor,UUID key,String type,UUID id,String action,long version){
   UUID event=UUID.randomUUID();
   String digest=sha("M34-ACTION|"+type+"|"+id+"|"+action+"|"+version+"|"+actor.id()+"|"+key);
   jdbc.update("INSERT INTO medicuria_audit.audit_actions(event_id,cell_id,facility_id,"+

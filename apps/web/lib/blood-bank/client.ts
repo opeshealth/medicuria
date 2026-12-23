@@ -23,7 +23,7 @@ export type LabResult={resultId:string;kind:"GROUPING"|"CROSSMATCH";patientRef:s
 export type OpenReaction={unitId:string;unitRef:string;productCode:string;groupCode:string;patientRef:string;version:number;category:string|null;severity:string|null;
  transfusionStopped:boolean|null;onsetAt:string|null;reportedBy:string|null;reportedAt:string|null};
 export type Trace={version:number;action:string;fromState:string|null;toState:string;actorId:string;patientRef:string|null;occurredAt:string};
-export type PolicyStatus={storageLocations:number;screeningRules:number;compatibilityRules:number};
+export type PolicyStatus={storageLocations:number;screeningRules:number;compatibilityRules:number;/** Units the hospital allows when the group is not known; absent from an older service. */emergencyRules?:number};
 function csrf(){
  if(typeof document==="undefined")return "";
  const v=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));

@@ -40,6 +40,10 @@ public final class PharmacyBatchCostService {
     if(!ambiguous){cost=r.unitCostMinor();currency=r.currency();}
    }
    out.put("unitCostMinor",cost);out.put("currency",currency);
+   // What procurement accepted of this batch, so the pharmacy can compare it with what it took in. Left empty when the deliveries are not
+   // plainly one medicine in one unit, or when there may be more of them than were read: a doubtful sum would accuse somebody.
+   boolean oneThing=!rows.isEmpty()&&rows.size()<50&&rows.stream().map(r->r.description()+"|"+r.unit()).distinct().count()==1;
+   out.put("quantityAccepted",oneThing?rows.stream().mapToLong(ProcurementBatchCosts.Delivery::accepted).sum():null);
    Long price=null;String priceCurrency=null,chargeCode=null;
    if(!product.isEmpty()){
     List<Map<String,Object>> t=core.jdbc.queryForList(

@@ -52,7 +52,7 @@ final class DischargeClearancePgTest {
   f.pay(f.cashierA,s.invoice,"CASH",1200,"k1","receivedMinor",1200);s.is("PARTIAL",false);
   f.pay(f.cashierA,s.invoice,"CASH",1000,"k2","receivedMinor",1000);s.is("PAID",true);
   f.postedCharge(s.account,"CC2",1);s.is("PARTIAL",false); // a service added later is owed too
-  code("permission_denied",()->s.discharges.encounter(s.reader,s.encounter,s.patient));
+  code("capability_denied",()->s.discharges.encounter(s.reader,s.encounter,s.patient));
  }
  @Test void managementReleasesAPatientWhoCannotPayAndTheDebtStays(){
   ready();var s=new Stay().billed();var f=s.f;
@@ -60,7 +60,7 @@ final class DischargeClearancePgTest {
   code("invalid_reason",()->s.discharges.release(f.c(s.director),s.encounter,s.body("x")));
   assertEquals(Boolean.TRUE,s.discharges.waiting(s.director).get("mayRelease"));assertEquals(1,s.waiting(s.director).size());
   assertEquals(Boolean.FALSE,s.discharges.waiting(s.reader).get("mayRelease"));
-  code("permission_denied",()->s.discharges.waiting(f.actor("m19:closings_read")));
+  code("capability_denied",()->s.discharges.waiting(f.actor("m19:closings_read")));
   Object owed=s.card().get("outstandingDebtMinor");
   Cmd c=f.c(s.director);var first=s.discharges.release(c,s.encounter,s.body("family without means"));
   assertEquals(String.valueOf(first.get("releaseId")),String.valueOf(s.discharges.release(c,s.encounter,s.body("family without means")).get("releaseId")),"a retry releases once");
@@ -84,12 +84,12 @@ final class DischargeClearancePgTest {
   ready();var s=new Stay();var f=s.f;s.is("NO_CHARGE",true);
   // The census runs with the question: one bed day at least, and this ward has no tariff.
   var asked=s.folios.dischargeAnswer(s.ward,s.encounter,s.patient);
-  assertEquals("CHARGES_TO_BE_PRICED",asked.get("state"));assertEquals(true,asked.get("cleared")); // said, not waited for by default
-  f.setting("discharge_waits_for_unpriced_services",1);
+  assertEquals("CHARGES_TO_BE_PRICED",asked.get("state"));assertEquals(false,asked.get("cleared")); // the discharge waits for the cashier, who sets the price
   s.is("CHARGES_TO_BE_PRICED",false);assertEquals(1,s.waiting(s.director).size());
-  code("permission_denied",()->s.folios.dischargeAnswer(s.reader,s.encounter,s.patient));
+  code("capability_denied",()->s.folios.dischargeAnswer(s.reader,s.encounter,s.patient));
   f.setting("discharge_waits_for_unpriced_services",0);
   s.is("CHARGES_TO_BE_PRICED",true); // still said, no longer waited for
+  assertEquals(Boolean.TRUE,((Map<?,?>)s.waiting(s.director).getFirst()).get("cleared"),"the cashier still sees the missing price");
  }
  @Test void aServiceOfAnotherVisitNeverHoldsTheBed(){
   ready();var s=new Stay();s.f.setting("discharge_waits_for_unpriced_services",1);var capture=new ChargeCaptureService(s.f.core,s.f.billing);
@@ -98,6 +98,17 @@ final class DischargeClearancePgTest {
   s.is("NO_CHARGE",true);
   capture.record(s.f.cell,s.f.fac,new ChargeCaptureService.Item("LAB_TEST",UUID.randomUUID(),"NOPRICE","Synthetic test",s.patient,null,java.math.BigDecimal.ONE,s.now));
   s.is("CHARGES_TO_BE_PRICED",false);
+ }
+ @Test void aPatientWhoLeftWithoutTellingAnyoneAndStillOwesIsShownToFinance(){
+  ready();var s=new Stay().billed();var f=s.f;
+  assertEquals(List.of(),s.discharges.waiting(s.director).get("left"));
+  host.admin().update("UPDATE medicuria_operations.m19_inpatient_stays SET released_at=now(),release_reason='ABSCONDED' WHERE cell_id=? AND facility_id=? AND encounter_ref=?",f.cell,f.fac,s.encounter);
+  var read=s.discharges.waiting(s.director);
+  assertEquals(List.of(),read.get("items"),"the bed is free: nobody waits");
+  var left=(Map<?,?>)((List<?>)read.get("left")).getFirst();
+  assertEquals(s.patient.toString(),left.get("patientRef"));assertEquals(2200L,left.get("owedMinor"));assertNotNull(left.get("leftAt"));
+  f.openShift(f.cashierA,0);f.pay(f.cashierA,s.invoice,"CASH",2200,"left1","receivedMinor",2200);
+  assertEquals(List.of(),s.discharges.waiting(s.director).get("left"),"paid later: no longer listed");
  }
  @Test void aSignedDischargeIsShownToTheCashierUntilItIsWithdrawn(){
   ready();var s=new Stay().billed();var f=s.f;

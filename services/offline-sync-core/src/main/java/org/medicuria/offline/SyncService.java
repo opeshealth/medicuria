@@ -76,6 +76,8 @@ public class SyncService {
  }
 
  // ------------------------------------------------------------------ devices (B02, B08)
+ /** A device works without the server until its session ends: never longer than the hospital's setting device_session_minutes. Call inside the command. */
+ private int longest(int asked){return (int)Math.min(asked,FacilitySettings.number(FacilitySettings.current(db),"device_session_minutes"));}
  public Reply registerDevice(Actor a,UUID cmd,DeviceRequest r){
   a.require(Perm.DEVICE_MANAGE);req(r);
   if(r.deviceKey()==null||!r.deviceKey().matches("[A-Za-z0-9][A-Za-z0-9_.-]{5,63}")||r.label()==null||r.label().isBlank()||r.boundUser()==null||
@@ -83,8 +85,9 @@ public class SyncService {
   return db.command(a,cmd,"DEVICE_REGISTER",r,()->{
    UUID id=UUID.randomUUID();
    String code=newCode();
+   int minutes=longest(r.sessionMinutes());
    db.jdbc.update("INSERT INTO medicuria_offline.devices(id,cell_id,facility_id,device_key,label,bound_user,status,session_expires_at,session_minutes,queue_limit,registered_by,version,enrollment_code_hash,enrollment_expires_at,enrollment_command_id) VALUES (?,?,?,?,?,?,'PENDING',?,?,?,?,1,?,?,?)",
-    id,a.cell(),a.facility(),r.deviceKey(),r.label().trim(),r.boundUser(),ts(db.clock.instant().plus(Duration.ofMinutes(r.sessionMinutes()))),r.sessionMinutes(),r.queueLimit(),a.id(),codeHash(id,code),ts(db.clock.instant().plus(ENROLL_TTL)),cmd);
+    id,a.cell(),a.facility(),r.deviceKey(),r.label().trim(),r.boundUser(),ts(db.clock.instant().plus(Duration.ofMinutes(minutes))),minutes,r.queueLimit(),a.id(),codeHash(id,code),ts(db.clock.instant().plus(ENROLL_TTL)),cmd);
    db.audit(a,cmd,"DEVICE",id,"REGISTER",null,"PENDING",1,m());
    return new Reply(201,withEnrollment(device(id),code));
   });
@@ -197,7 +200,7 @@ public class SyncService {
    Map<String,Object> d=db.rows("SELECT status,version FROM medicuria_offline.devices WHERE id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
    if(((Number)d.get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
    if(!"ACTIVE".equals(d.get("status")))throw new Violation("invalid_transition");
-   db.jdbc.update("UPDATE medicuria_offline.devices SET session_expires_at=?,version=version+1 WHERE id=?",ts(db.clock.instant().plus(Duration.ofMinutes(r.sessionMinutes()))),id);
+   db.jdbc.update("UPDATE medicuria_offline.devices SET session_expires_at=?,version=version+1 WHERE id=?",ts(db.clock.instant().plus(Duration.ofMinutes(longest(r.sessionMinutes())))),id);
    db.audit(a,cmd,"DEVICE",id,"RENEW_SESSION","ACTIVE","ACTIVE",r.expectedVersion()+1,m());
    return new Reply(200,device(id));
   });
@@ -230,8 +233,9 @@ public class SyncService {
    db.audit(a,cmd,"DEVICE",id,"REVOKE","ACTIVE","REVOKED",r.expectedVersion()+1,m());
    UUID nid=UUID.randomUUID();
    String code=newCode();
+   int minutes=longest(r.sessionMinutes());
    db.jdbc.update("INSERT INTO medicuria_offline.devices(id,cell_id,facility_id,device_key,label,bound_user,status,session_expires_at,session_minutes,queue_limit,registered_by,replaces_device_id,version,enrollment_code_hash,enrollment_expires_at,enrollment_command_id) VALUES (?,?,?,?,?,?,'PENDING',?,?,?,?,?,1,?,?,?)",
-    nid,a.cell(),a.facility(),r.newDeviceKey(),r.label().trim(),r.newUser(),ts(db.clock.instant().plus(Duration.ofMinutes(r.sessionMinutes()))),r.sessionMinutes(),r.queueLimit(),a.id(),id,codeHash(nid,code),ts(db.clock.instant().plus(ENROLL_TTL)),cmd);
+    nid,a.cell(),a.facility(),r.newDeviceKey(),r.label().trim(),r.newUser(),ts(db.clock.instant().plus(Duration.ofMinutes(minutes))),minutes,r.queueLimit(),a.id(),id,codeHash(nid,code),ts(db.clock.instant().plus(ENROLL_TTL)),cmd);
    db.audit(a,cmd,"DEVICE",nid,"REGISTER",null,"PENDING",1,m());
    return new Reply(201,m("revoked",device(id),"replacement",withEnrollment(device(nid),code)));
   });

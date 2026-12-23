@@ -253,6 +253,20 @@ export function listedChecks(plan){
 export function toCheckToday(plan){
  return [...listedChecks(plan).values()].filter(c=>c.kind!=="incident"&&c.kind!=="review").map(c=>({kind:c.kind,dueAt:c.dueAt}));
 }
+/**
+ * When a bed's vital signs are next due: the earlier of the time on its ward-check list (the ward round's own list) and the ward's round time.
+ * undefined: the list was read and asks for no vital signs, and no round time is set. null: vital signs are asked for, but no time is set.
+ */
+export function vitalsTime(nextRoundDueAt,plan){
+ const check=plan?.phase==="ready"?toCheckToday(plan).find(c=>c.kind==="vitals"):undefined;
+ const times=[check?.dueAt,nextRoundDueAt].filter(x=>Number.isFinite(Date.parse(x??""))).sort((a,b)=>Date.parse(a)-Date.parse(b));
+ return times[0]??(plan?.phase==="ready"&&!check?undefined:null);
+}
+/** Beds whose vital signs are past their time. null when none is past its time but a bed has no time set: that is never shown as 0. */
+export function vitalsDueCount(times,now=Date.now()){
+ const late=times.filter(x=>overdue(x,now)).length;
+ return late||(times.includes(null)?null:0);
+}
 /** Doctor's orders on the bedside summary: the checks that come from an order, with the order's words. */
 export function ordersOf(plan){
  return (plan?.phase==="ready"?plan.checks:[]).filter(c=>c.source==="ORDER"&&checkOf(c.kind)).map(c=>({kind:c.kind,reason:c.reason??null,dueAt:c.dueAt??null}));

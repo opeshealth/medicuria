@@ -7,6 +7,7 @@
  * without saying so. The other drawn documents stay in Reports as the hospital's blank templates.
  */
 import {useEffect,useRef,useState,type ReactNode} from "react";
+import {WordIcon} from "../ui/WordIcon";
 import {Eye,Printer,QrCode,type LucideIcon} from "lucide-react";
 import qrcode from "qrcode-generator";
 import {SheetDialog,type Paper,type Sheet} from "../dashboards/office/ReceptionOutputs";
@@ -114,8 +115,8 @@ function usePatientDocuments(patientId:string,encounterId:string){
   const times=[...new Set(d.readings.map(r=>r.measuredAt))].sort((a,b)=>Date.parse(a)-Date.parse(b));
   const chartHead=[x.time,x.by,x.item,x.observation];
   const chart=times.map(at=>{const set=d.readings.filter(r=>r.measuredAt===at);
-   return [showTime(at),[...new Set(set.map(r=>r.author).filter((a):a is string=>!!a))].map(a=>staffName(staff,a,l)).join(", ")||"—",x.vitalSigns,set.map(words).join(" · ")];});
-  const time=(v:unknown)=>str(v)?showTime(str(v)):"—";
+   return [showTime(at,{zone:true}),[...new Set(set.map(r=>r.author).filter((a):a is string=>!!a))].map(a=>staffName(staff,a,l)).join(", ")||"—",x.vitalSigns,set.map(words).join(" · ")];});
+  const time=(v:unknown)=>str(v)?showTime(str(v),{zone:true}):"—";
   const medicine=(r:Json)=>str(r.medicationDisplay)||"—",state=(r:Json)=>stateLabel(str(r.status),l);
   const sheet=(title:string,head:string[],rows:string[][],signs:string[],body:ReactNode):Sheet=>({title,file:d.id+"-"+patientRef(pid),head,rows,signs,body,record:{documentType:"NURSING_SHEET",subjectRef:pid,documentRef:"nurse-"+d.id+":"+pid}});
   if(d.id==="band"){
@@ -158,7 +159,7 @@ export function NursePatientDocuments({patientId,encounterId}:{patientId:string;
  const {t,busy,open,host}=usePatientDocuments(patientId,encounterId);
  return <section className="cx-card" aria-labelledby="nurse-patient-docs" data-nurse-patient-documents="">
   <h2 id="nurse-patient-docs">{t.documents}</h2>
-  <table className={listClass} aria-labelledby="nurse-patient-docs"><thead><tr><th scope="col">{t.document}</th><th scope="col">{t.paper}</th><th scope="col">{t.action}</th></tr></thead>
+  <table className={listClass} aria-labelledby="nurse-patient-docs"><thead><tr><th scope="col"><WordIcon words={t.document}/>{t.document}</th><th scope="col"><WordIcon words={t.paper}/>{t.paper}</th><th scope="col"><WordIcon words={t.action}/>{t.action}</th></tr></thead>
    <tbody>{(Object.keys(PAPER) as DocId[]).map(id=><tr key={id}><td data-label={t.document}><b>{TEXT.en[id]}</b><small lang="fr">{TEXT.fr[id]}</small></td><td data-label={t.paper}>{PAPER[id]}</td>
     <td data-label={t.action}><button type="button" className="button-secondary" disabled={!!busy} aria-busy={busy===id||undefined} onClick={()=>void open(id)} data-nurse-patient-document={id}><Eye aria-hidden="true"/><span>{t.preview}</span></button></td></tr>)}</tbody></table>
   {host}

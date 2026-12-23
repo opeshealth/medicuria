@@ -93,3 +93,15 @@
 .field textarea{font-size:14px}
 .actions{gap:10px}
 .primary,.secondary{min-height:var(--control-height-bedside);padding:0 16px;border-radius:5px;font-size:15px;gap:7px}
+/* The nurse's answers keep their own lines. */
+.lines{white-space:pre-line}
+/* The consultation page's triage card (2-doctor.html): label left in grey, answer right in bold, 13px, 3.5px above and below, a light rule between. */
+.rows{margin:0;font-size:13px;line-height:1.45}
+.rows>div{display:flex;justify-content:space-between;gap:var(--space-3);padding:3.5px 0;border-bottom:1px solid var(--surface-subtle)}
+.rows>div[data-long]{display:block}
+.rows dt{color:var(--muted);flex:none;max-width:60%}
+.rows dd{margin:0;font-weight:700;color:var(--text);text-align:end;white-space:pre-line;min-width:0;overflow-wrap:anywhere}
+.rows>div[data-long] dd{text-align:start}
+.rows dd[data-empty]{font-weight:400;color:var(--muted)}
+.newsRow{display:flex;gap:var(--space-2);margin:0 0 6px;padding:6px 8px;border-radius:8px;background:var(--danger-bg);color:var(--danger);font-size:13px;line-height:1.35}
+.newsRow svg{width:18px;height:18px;flex:none}

@@ -36,6 +36,14 @@ test("the doctor signs on the request form, only for an emergency, and every ref
   assert.notEqual(serverMessage(c,"en"),serverMessage(c,"fr"),c);assert.ok(!serverMessage(c,"en").includes(c),c);
  }
 });
+test("a request already sent can be signed from the transfusion form and the order panel, and a missing hospital rule is said before signing",()=>{
+ const form=read("apps/web/components/dashboards/doctor/drawn/TransfusionRequestForm.tsx"),panel=read("apps/web/components/dashboards/doctor/drawn/OrderPanel.tsx");
+ assert.match(form,/"POST","request-emergency-release\/"\+requestId/);
+ assert.match(form,/x\.urgency==="EMERGENCY"&&!x\.emergencySignedAt&&<EmergencySignature/);
+ assert.match(panel,/order\.toSign&&<EmergencySignature/);
+ assert.match(form,/emergencyRules===0/);assert.match(form,/The blood bank enters them \(Blood bank rules/);assert.match(form,/La banque de sang les saisit/);
+ assert.match(read(BLOOD+"BloodStore.java"),/count\("blood_compat_policy",EMERGENCY_LIVE,a\)\)\);/);
+});
 test("the blood bank is told of urgent requests and the doctor of a refusal",()=>{
  const requests=read(BLOOD+"BloodRequestStore.java");
  assert.match(requests,/tellBank\(a,r\.commandId\(\)/);assert.match(requests,/if\("REFUSED"\.equals\(to\)\)tell\(a,d\.commandId\(\),List\.of\(r\.requestedBy\(\)\)/);

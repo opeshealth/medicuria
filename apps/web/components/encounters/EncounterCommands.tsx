@@ -1,4 +1,5 @@
 "use client";
+import {useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {cliniciansOf} from "../../lib/hr/clinicians";
 import {uuidV4} from "../../lib/uuid";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -98,12 +99,13 @@ function useEncounter(options:EmbeddedEncounter={}){
  const change=(next:{patient:string;encounter:string})=>{if(pending.current)return;void Promise.resolve(guard.current()).then(ok=>{if(!ok||pending.current)return;clear();scope.current=next;assignPatient(next.patient);assignEncounter(next.encounter);setAutoLoad(uuid.test(next.patient)&&uuid.test(next.encounter));});};
  const scrub=(status:number)=>{clear();scope.current={patient:"",encounter:""};assignPatient("");assignEncounter("");setPhase(failure(status));options.onAccessDenied?.();};
  useEffect(()=>{handed.current=options.initialContext===undefined?(takeHandedPatient()??handed.current):options.initialContext;clear();if(!handed.current){scope.current={patient:"",encounter:""};assignPatient("");assignEncounter("");}if(handed.current){const value=handed.current;scope.current=value;assignPatient(value.patient);assignEncounter(value.encounter);setAutoLoad(true);}return()=>{epoch.current++;};},[options.initialContext]);
+ useForgetOnNewPerson(()=>scrub(403));
  const read=useCallback(async():Promise<boolean>=>{
   const request=++epoch.current,original={patient,encounter};setRevision(null);setStage("");setAdt(null);setLoadedFor("");
   const current=()=>request===epoch.current&&scope.current.patient===original.patient&&scope.current.encounter===original.encounter;
   const r=await fetch(base+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error"});
   if(!current())return false;
-  if(r.status!==200){if([401,403,404].includes(r.status))scrub(r.status);else setPhase(failure(r.status));return false;}
+  if(r.status!==200){if([403,404].includes(r.status))scrub(r.status);else setPhase(failure(r.status));return false;}
   const j=await r.json();if(!current())return false;
   if(j.patientId!==patient||j.encounterId!==encounter||!Number.isSafeInteger(j.data?.revision)||j.data.revision<minimumRevision.current||typeof j.data?.stage!=="string"){setPhase("unavailable");return false;}
   setRevision(j.data.revision);setStage(j.data.stage);setAdt(readAdt(j.data));setLoadedFor(patient+"/"+encounter);minimumRevision.current=0;handed.current=null;return true;
@@ -121,7 +123,7 @@ function useEncounter(options:EmbeddedEncounter={}){
   try{
    const r=await fetch(base+"/"+route,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({commandId:retry.current.commandId,expectedRevision:revision,operation,inputs})});
    if(!current())return;
-   if(r.status!==200){if([401,403,404].includes(r.status))scrub(r.status);else setPhase(failure(r.status));return;}
+   if(r.status!==200){if([403,404].includes(r.status))scrub(r.status);else setPhase(failure(r.status));return;}
    const j=await r.json();if(!current())return;
    if(!Number.isSafeInteger(j.revision)||j.revision!==revision+1){setPhase("unavailable");return;}
    minimumRevision.current=j.revision;setRevision(null);setLoadedFor("");
@@ -151,7 +153,7 @@ function Context({e,t,prefix,lang,embedded=false}:{e:Encounter;t:Dict;prefix:str
    {e.phase==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
    {e.phase==="saving"&&<StateMessage kind="loading" message={t.saving}/>}
    {e.phase==="done"&&<p role="status">{t.done}</p>}
-   {e.phase==="signin"&&<StateMessage kind="login" message={t.signin}/>}
+   {e.phase==="signin"&&<StateMessage kind="login" message={t.signin} action={refresh}/>}
    {e.phase==="denied"&&<StateMessage kind="denied" message={t.denied}/>}
    {(e.phase==="conflict"||e.phase==="invalid")&&<StateMessage kind="error" message={t[e.phase]} action={e.phase==="conflict"?refresh:undefined}/>}
    {e.phase==="unavailable"&&<StateMessage kind="unavailable" message={t.unavailable} action={refresh}/>}

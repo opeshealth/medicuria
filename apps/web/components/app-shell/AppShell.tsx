@@ -2,7 +2,7 @@
 import {useFacilityProfile} from "../../lib/facility-profile";
 import Link from "next/link";
 import {SupportLine,isHelpAddress} from "./SupportLine";
-import {usePathname,useRouter} from "next/navigation";
+import {usePathname,useRouter,useSearchParams} from "next/navigation";
 import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode,type MouseEvent as ReactMouseEvent} from "react";
 import catalog from "../../lib/app-shell/catalog.json";
 import roleNav,{dashboardProfile} from "../../lib/app-shell/role-nav.mjs";
@@ -12,7 +12,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {cachedGetJson} from "../../lib/request-cache.mjs";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
-import {Activity,Printer,TestTubeDiagonal,ArrowLeftRight,ArrowRightLeft,Banknote,Barcode,BarChart3,Bed,BookOpen,Box,Building2,Calendar,ChartColumn,Clock,HeartPulse,History,Hospital,House,LayoutDashboard,Microscope,ChevronDown,CircleHelp,CircleUserRound,ClipboardList,FileText,FlaskConical,HeartHandshake,Home,Keyboard,LayoutGrid,Link as LinkIcon,ListChecks,ListOrdered,Lock,LogIn,LogOut,Menu,MessageSquare,MessagesSquare,Monitor,Moon,OctagonAlert,Package,Pill,QrCode,Search,Settings,ShieldCheck,ShoppingCart,Smartphone,Stethoscope,Sun,TestTube,Truck,Tv,Undo2,User,UserCheck,UserPlus,Users,UsersRound,Wallet,Wifi,WifiOff,X,type LucideIcon,CheckCheck,FileBadge,Folders,Landmark,Receipt,ReceiptText,Tags,BriefcaseMedical,Calculator,CalendarClock,CalendarDays,CirclePlus,ClipboardCheck,Diff,DoorOpen,Droplet,FileOutput,FilePlus,FileSpreadsheet,GitCompare,IdCard,Image as ImageIcon,Inbox,Layers,LockKeyhole,MessageSquareWarning,PackageCheck,PackageMinus,PiggyBank,Radiation,Repeat,Replace,Route as RouteIcon,Scale,ScanBarcode,ScanLine,Send,Shapes,ShoppingBasket,Signature,SlidersHorizontal,SquareCheck,Store,Tag,Thermometer,Trash2,TriangleAlert,Warehouse,Wrench} from "lucide-react";
+import {Activity,Printer,TestTubeDiagonal,ArrowLeftRight,ArrowRightLeft,Banknote,Barcode,BarChart3,Bed,BookOpen,Box,Building2,Calendar,ChartColumn,Clock,HeartPulse,History,Hospital,House,LayoutDashboard,Microscope,ChevronDown,CircleHelp,CircleUserRound,ClipboardList,FileText,FlaskConical,HeartHandshake,Keyboard,LayoutGrid,Link as LinkIcon,ListChecks,ListOrdered,Lock,LogIn,LogOut,Menu,MessageSquare,MessagesSquare,Monitor,Moon,OctagonAlert,Package,Pill,QrCode,Search,Settings,ShieldCheck,ShoppingCart,Smartphone,Stethoscope,Sun,TestTube,Truck,Tv,Undo2,User,UserCheck,UserPlus,Users,UsersRound,Wallet,Wifi,WifiOff,X,type LucideIcon,CheckCheck,FileBadge,Folders,Landmark,Receipt,ReceiptText,Tags,BriefcaseMedical,Calculator,CalendarClock,CalendarDays,CirclePlus,ClipboardCheck,Diff,DoorOpen,Droplet,FileOutput,FilePlus,FileSpreadsheet,GitCompare,IdCard,Image as ImageIcon,Inbox,Layers,LockKeyhole,MessageSquareWarning,PackageCheck,PackageMinus,PiggyBank,Radiation,Repeat,Replace,Route as RouteIcon,Scale,ScanBarcode,ScanLine,Send,Shapes,ShoppingBasket,Signature,SlidersHorizontal,SquareCheck,Store,Tag,Thermometer,Trash2,TriangleAlert,Warehouse,Wrench} from "lucide-react";
 import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import {OWN_SEARCH_WORDS,patientSearchBy} from "../../lib/registry/own-patients.ts";
 import {profileHome} from "../../lib/app-shell/role-profile.mjs";
@@ -25,7 +25,8 @@ import {frenchRoleTitle} from "../../lib/app-shell/role-titles-fr.mjs";
 import {DrawnReception,DrawnSidebar,SidebarRoutes} from "./ShellControls";
 import {MORE_DRAWN_ICONS} from "./drawn-icons.mjs";
 import {DRAWN_LOGO} from "./drawn-logo.mjs";
-import {CurrentStaff} from "./CurrentStaff";
+import {CurrentFacility,CurrentStaff} from "./CurrentStaff";
+import {newPerson} from "../../lib/ui/forget-on-new-person";
 import {forgetSearchWords,searchAddress} from "../../lib/app-shell/search-words.ts";
 import {ViewerAccess,setViewerAccess} from "../../lib/app-shell/viewer-access";
 import {useMyDepartmentLink} from "./my-department-link";
@@ -39,6 +40,7 @@ import {READS_BACK} from "../../lib/steady-reads.mjs";
 import {oneAtATime} from "./session-keeper.mjs";
 import {ACTIVITY_EVENTS,LAST_USED_STORE,LOCK_CHANNEL,LOCK_NAME_STORE,SCREEN_LOCK_ROUTE,coverAfter,idleDelay,idleLeft,lastUsedEntry,lockChange,lockMarkerPresent,warningLength} from "./screen-lock.mjs";
 import {MODULE_ICONS} from "./module-icons.mjs";
+import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {appliedTheme,DARK_THEME_PREVIEW,decodePreferences,encodePreferences,PREFERENCE_KEY} from "../../lib/workforce-preferences.mjs";
 
 /** The person's own pages, reached from the account menu: preferences and accessibility (G-S06), help and support (G-S11). Never a role page. */
@@ -148,7 +150,9 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const [open,setOpen]=useState(false);
  // The laboratory drawing's Menu button: on a desktop the sidebar can leave only its icons.
  const [iconsOnly,setIconsOnly]=useState(false);
- const [currentHref,setCurrentHref]=useState(pathname);
+ // With its query from the first render, also on the server: a page such as /workforce?desk=documents was marked "My work" until the scripts ran.
+ const firstQuery=useSearchParams()?.toString();
+ const [currentHref,setCurrentHref]=useState(firstQuery?pathname+"?"+firstQuery:pathname);
  const [headerHeight,setHeaderHeight]=useState(64);
  const [signOutError,setSignOutError]=useState(false);
  const [online,setOnline]=useState(true);
@@ -210,14 +214,17 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  };
  // A changed session (another person, facility or set of permissions) clears what the open workbenches hold.
  const activeScope=state.signedIn?(state.scopeKey??state.user??""):null;
+ // The same person signing in again keeps what they typed; the lists still read again.
+ const scopeOwner=state.signedIn&&state.staffId?state.staffId+"/"+(state.facility??""):null,shownOwner=useRef<string|null>(null);
  useEffect(()=>{
+  const samePerson=scopeOwner!==null&&shownOwner.current===scopeOwner;if(scopeOwner)shownOwner.current=scopeOwner;
   try{
    if(!activeScope){sessionStorage.removeItem(SCOPE_STORE);return;}
    const previous=sessionStorage.getItem(SCOPE_STORE);
-   if(previous&&previous!==activeScope)window.dispatchEvent(new CustomEvent("medicuria:session-reset"));
+   if(previous&&previous!==activeScope)newPerson(samePerson);
    sessionStorage.setItem(SCOPE_STORE,activeScope);
   }catch{/* storage unavailable */}
- },[activeScope]);
+ },[activeScope,scopeOwner]);
  useEffect(()=>{const sync=()=>setOnline(navigator.onLine);sync();window.addEventListener("online",sync);window.addEventListener("offline",sync);return()=>{window.removeEventListener("online",sync);window.removeEventListener("offline",sync);};},[]);
  const refreshed=useRef(false);
  // The session cookie is SameSite=Strict, so the first page after the issuer's redirect arrives without it. The readable CSRF cookie
@@ -268,7 +275,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  useEffect(()=>{setOpen(false);setProfileOpen(false);},[pathname]);
  useEffect(()=>{
-  const sync=()=>{if(nextShellFocus&&nextShellFocus!==window.location.pathname)nextShellFocus=null;setCurrentHref(window.location.pathname+window.location.search+window.location.hash);};
+  const sync=()=>{if(nextShellFocus&&nextShellFocus!==fullAddress().pathname)nextShellFocus=null;setCurrentHref(fullAddress().pathname+fullAddress().search+window.location.hash);};
   sync();
   window.addEventListener("popstate",sync);
   window.addEventListener("hashchange",sync);
@@ -284,7 +291,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
   if(nextShellFocus!==pathname){nextShellFocus=null;return;}
   // Consume after the frame so StrictMode replay can cancel and reschedule safely.
   const frame=requestAnimationFrame(()=>{
-   if(nextShellFocus!==pathname||window.location.pathname!==pathname)return;
+   if(nextShellFocus!==pathname||fullAddress().pathname!==pathname)return;
    nextShellFocus=null;
    document.getElementById("app-content")?.focus({preventScroll:true});
   });
@@ -297,8 +304,8 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
    nextShellFocus=null;
    if(typeof href!=="string")return;
    try{
-    const destination=new URL(href,window.location.href);
-    if(destination.origin===window.location.origin&&destination.pathname!==window.location.pathname&&FOCUS_DESTINATIONS.has(destination.pathname))nextShellFocus=destination.pathname;
+    const destination=new URL(href,fullAddress().href);
+    if(destination.origin===window.location.origin&&destination.pathname!==fullAddress().pathname&&FOCUS_DESTINATIONS.has(destination.pathname))nextShellFocus=destination.pathname;
    }catch{/* Invalid or external hints never control focus. */}
   };
   const back=()=>{nextShellFocus=null;};
@@ -308,8 +315,15 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  },[pathname]);
  const navigateIntent=(event:ReactMouseEvent<HTMLAnchorElement>,href:string)=>{
   if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.currentTarget?.target&&event.currentTarget.target!=="_self"||event.currentTarget?.hasAttribute("download"))return;
+  const drawer=open;
   setCurrentHref(href);setOpen(false);setProfileOpen(false);
   window.dispatchEvent(new CustomEvent("medicuria:navigation-intent",{detail:href}));
+  // The links of the shell itself: many pages of the drawn menus are not in the screen catalogue, and focus goes to them all the same. Another view of the
+  // open page changes no path: then focus moves only when the closing phone menu would hide the link that has it.
+  const to=new URL(href,fullAddress().href);
+  if(to.origin!==window.location.origin||!/^\/(?:workforce|platform)(?:\/|$)/.test(to.pathname))return;
+  if(to.pathname!==fullAddress().pathname)nextShellFocus=to.pathname;
+  else if(drawer)requestAnimationFrame(()=>document.getElementById("app-content")?.focus({preventScroll:true}));
  };
  const activeScreenId=useMemo(()=>{
   const selected=resolveScreenId(catalog,currentHref);if(selected)return selected;
@@ -368,7 +382,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  /* total-reception: an old page of a fully drawn role opens its drawn page instead (the old screens stay for the roles that still use them). */
  const drawnReplacement=shell==="workforce"&&drawn?.replaces&&activeScreenId&&!(drawn.keep??[]).includes(activeScreenId)?drawn.replaces[activeScreenId]??drawn.replaces["*"]??null:null;
  // A search goes along to the drawn page, so it opens filtered: its number only (search-words.ts), never the words.
- useEffect(()=>{if(!drawnReplacement)return;const q=new URLSearchParams(window.location.search).get("search");
+ useEffect(()=>{if(!drawnReplacement)return;const q=new URLSearchParams(fullAddress().search).get("search");
   router.replace(q?drawnReplacement+(drawnReplacement.includes("?")?"&":"?")+"search="+encodeURIComponent(q):drawnReplacement);},[drawnReplacement,router]);
  // The reception drawing (4-reception.html): its typed search and bell are this role's only.
  const reception=drawn?.role==="reception";
@@ -590,13 +604,13 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
    else if(next==="open")uncover();
    else if(next==="reload"){
     if(lockingRef.current||asking)return;
-    if(message?.type==="signedOut"){window.location.reload();return;}
+    if(message?.type==="signedOut"){setLocked(true);forgetSession();window.setTimeout(()=>window.location.reload(),50);return;}
     // The lock is gone without an unlock here: the sign-in ended, or somebody signed in. Only the server says who; the cover stays until then.
     asking=true;
     void oneAtATime(askSession).then(answer=>{
      if(!live||!lockedRef.current||lockingRef.current||lockMarkerPresent(document.cookie))return;
      const after=coverAfter(answer,staffId);
-     if(after==="open"){if(answer?.tag)takeTag(answer.tag);uncover();}else if(after==="reload")window.location.reload();else if(after==="ended")setLockEnded(true);
+     if(after==="open"){if(answer?.tag)takeTag(answer.tag);uncover();}else if(after==="reload"){newPerson();window.setTimeout(()=>window.location.reload(),50);}else if(after==="ended")setLockEnded(true);
     }).finally(()=>{asking=false;});
    }
   };
@@ -677,7 +691,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
   forgetSession();
   try{
    const res=await oneAtATime(()=>fetch("/api/operations/auth/logout",{method:"POST",headers:csrfHeader(),credentials:"same-origin",cache:"no-store"}));
-   if(res.ok){window.location.href="/";return;}
+   if(res.ok){tellTabs("signedOut");window.location.href="/";return;}
   }catch{/* reported below */}
   setSignOutError(true);
  };
@@ -739,6 +753,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
         <ul>
          <li><Link href="/workforce/my-profile" onClick={event=>navigateIntent(event,"/workforce/my-profile")}><CircleUserRound size={20} aria-hidden="true"/>{t.myProfile}</Link></li>
          <li><Link prefetch={false} href="/workforce/print-lists" onClick={event=>navigateIntent(event,"/workforce/print-lists")} data-shell-print-lists><Printer size={20} aria-hidden="true"/>{lang==="fr"?"Listes à imprimer":"Print lists"}</Link></li>
+         {state.statuses["M34.activity"]==="available"&&<li><Link prefetch={false} href="/workforce/activity-log" onClick={event=>navigateIntent(event,"/workforce/activity-log")} data-shell-activity-log><History size={20} aria-hidden="true"/>{lang==="fr"?"Journal d’activité":"Activity log"}</Link></li>}
          {preferencesHref&&<li><Link href={preferencesHref} onClick={event=>navigateIntent(event,preferencesHref)}><Settings size={20} aria-hidden="true"/>{t.preferences}</Link></li>}
          {helpHref&&<li><Link href={helpHref} onClick={event=>navigateIntent(event,helpHref)}><CircleHelp size={20} aria-hidden="true"/>{t.help}</Link></li>}
          {canListAreas&&<li><button type="button" className={styles.profileMenuAction} aria-haspopup="dialog" data-shell-all-areas onClick={()=>{setProfileOpen(false);setPagesOpen(true);}}><LayoutGrid size={20} aria-hidden="true"/>{t.allAreas}</button></li>}
@@ -811,7 +826,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
     {/* The hospital seal, very faint, behind the workspace: it shows on the page background only (cards and tables are opaque), is not announced and is not printed. */}
     {/* Reception: only My work has the seal, and it draws its own (useHomeSeal); its inner pages are plain, as drawn. */}
     {state.signedIn&&onHome&&!receptionist&&<div className={styles.watermark} aria-hidden="true" data-workspace-seal><Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={480} id="workspace-seal"/></div>}
-    <ViewerAccess.Provider value={state.signedIn?state.statuses:null}><SidebarRoutes.Provider value={sidebarRoutes}><DrawnSidebar.Provider value={state.signedIn}><DrawnReception.Provider value={receptionist}><CurrentStaff.Provider value={state.signedIn?state.staffId??null:null}><main id="app-content" className={styles.main} lang={lang} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}{state.signedIn&&isHelpAddress(currentHref)&&!drawn?.total&&<SupportLine lang={lang} maySet={state.statuses["read.hospitalSettings"]==="available"}/>}</main></CurrentStaff.Provider></DrawnReception.Provider></DrawnSidebar.Provider></SidebarRoutes.Provider></ViewerAccess.Provider>
+    <ViewerAccess.Provider value={state.signedIn?state.statuses:null}><SidebarRoutes.Provider value={sidebarRoutes}><DrawnSidebar.Provider value={state.signedIn}><DrawnReception.Provider value={receptionist}><CurrentStaff.Provider value={state.signedIn?state.staffId??null:null}><CurrentFacility.Provider value={state.signedIn?state.facility??null:null}><main id="app-content" className={styles.main} lang={lang} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}{state.signedIn&&isHelpAddress(currentHref)&&!drawn?.total&&<SupportLine lang={lang} maySet={state.statuses["read.hospitalSettings"]==="available"}/>}</main></CurrentFacility.Provider></CurrentStaff.Provider></DrawnReception.Provider></DrawnSidebar.Provider></SidebarRoutes.Provider></ViewerAccess.Provider>
    </div>
   </div>
   {state.signedIn&&<GlobalSearchModal open={searchOpen&&!locked} onClose={()=>setSearchOpen(false)} screens={searchableScreens} patientSearchHref={searchHref} canSearchPatients={searchBy==="registry"} ownPatients={searchBy==="registry"?null:searchBy} lang={lang} drawnFind={Boolean(drawnBar)} patientsDesk={reception?"/workforce?desk=patients":null} onNavigate={setCurrentHref}/>}

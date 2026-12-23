@@ -12,9 +12,16 @@ import java.util.*;
  */
 public final class Relay {
  @FunctionalInterface public interface Connections{Connection open()throws SQLException;}
- public record Policy(Duration captureOverlap,int batch,int leaseSeconds,int maxPerStream,Duration baseBackoff,Duration maxBackoff){
-  public Policy{if(batch<1||batch>1000||leaseSeconds<15||leaseSeconds>600||maxPerStream<1)throw new IllegalArgumentException("relay_policy");}
-  public static Policy standard(){return new Policy(Duration.ofMinutes(5),200,60,100,Duration.ofSeconds(2),Duration.ofMinutes(5));}
+ /** deliveriesPerSecond keeps a large backlog from loading the server: the relay never sends faster than this. */
+ public record Policy(Duration captureOverlap,int batch,int leaseSeconds,int maxPerStream,Duration baseBackoff,Duration maxBackoff,int deliveriesPerSecond){
+  static final int MAX_RATE=1000;
+  public Policy{if(batch<1||batch>1000||leaseSeconds<15||leaseSeconds>600||maxPerStream<1||deliveriesPerSecond<1||deliveriesPerSecond>MAX_RATE)throw new IllegalArgumentException("relay_policy");}
+  public Policy(Duration captureOverlap,int batch,int leaseSeconds,int maxPerStream,Duration baseBackoff,Duration maxBackoff){
+   this(captureOverlap,batch,leaseSeconds,maxPerStream,baseBackoff,maxBackoff,MAX_RATE);
+  }
+  public static Policy standard(int deliveriesPerSecond){
+   return new Policy(Duration.ofMinutes(5),200,60,500,Duration.ofSeconds(2),Duration.ofMinutes(5),deliveriesPerSecond);
+  }
  }
  public record Summary(int captured,int delivered,int retrying,int awaitingAttestation,int blocked){}
  public record StreamStatus(UUID cell,UUID facility,String sourceKey,UUID streamId,long pending,long awaitingAttestation,long blocked,long delivered,
@@ -250,15 +257,84 @@ public final class Relay {
     Head h=head(scope,stream);
     if(h==null)break;
     if(lease(scope,stream,fence)==null)break;
+    long started=System.nanoTime();
     Http.Outcome o=audit.send(scope,h.envelope(),h.keyId(),h.signature());
     record(scope,stream,fence,h,o);
-    if(o.result()==Http.Result.DELIVERED){out[0]++;continue;}
+    if(o.result()==Http.Result.DELIVERED){out[0]++;if(!pace(started))break;continue;}
     switch(o.result()){case RETRY->out[1]++;case AWAITING_ATTESTATION->out[2]++;default->{out[3]++;report(null,scope,o.code());}}
     break;
    }
   }finally{release(scope,stream,fence);}
   return out;
  }
+ /** Waits out the rest of this delivery's share of a second. False when the relay is asked to stop. */
+ private boolean pace(long started){
+  long left=1_000_000_000L/policy.deliveriesPerSecond()-(System.nanoTime()-started);
+  if(left<=0)return true;
+  try{Thread.sleep(Duration.ofNanos(left));return true;}catch(InterruptedException e){Thread.currentThread().interrupt();return false;}
+ }
+
+ // ---------------------------------------------------------------- reports for the activity log
+ /** The state of every source for the technical health page of IT, and the key of each source id. Codes and counts only. */
+ public void reportSources(){
+  for(Evidence.Scope scope:scopes)try{
+   List<Map<String,Object>> rows=relayTx(scope,c->{
+    Map<UUID,Registry.Source> byStream=new HashMap<>();
+    for(Registry.Source s:sources)byStream.put(Evidence.streamId(s,scope),s);
+    List<Map<String,Object>> out=new ArrayList<>();
+    try(PreparedStatement p=c.prepareStatement("SELECT s.stream_id,s.captured_until,s.capture_blocked_code,s.last_successful_poll_at,s.last_failed_poll_at,"+
+      "(SELECT count(*) FROM medicuria_audit_relay.deliveries d WHERE d.cell_id=s.cell_id AND d.facility_id=s.facility_id AND d.stream_id=s.stream_id AND d.status<>'DELIVERED'),"+
+      "h.status,h.last_error FROM medicuria_audit_relay.streams s LEFT JOIN LATERAL (SELECT d.status,d.last_error FROM medicuria_audit_relay.deliveries d WHERE d.cell_id=s.cell_id "+
+      "AND d.facility_id=s.facility_id AND d.stream_id=s.stream_id AND d.status<>'DELIVERED' ORDER BY d.sequence LIMIT 1) h ON true");ResultSet r=p.executeQuery()){
+     while(r.next()){
+      Registry.Source s=byStream.remove(r.getObject(1,UUID.class));
+      if(s==null)continue;
+      Timestamp event=r.getTimestamp(2),good=r.getTimestamp(4),bad=r.getTimestamp(5);
+      String capture=r.getString(3),error=capture!=null?capture:r.getString(8);
+      boolean failing=bad!=null&&(good==null||bad.after(good));
+      if(error==null&&failing)error="SOURCE_CAPTURE_FAILED";
+      out.add(state(s,event,r.getLong(6),capture!=null||"BLOCKED".equals(r.getString(7)),error,good));
+     }
+    }
+    for(Registry.Source s:byStream.values())out.add(state(s,null,0,false,"SOURCE_NOT_POLLED",null));
+    return out;
+   });
+   String code=audit.report(scope,"sources",Map.of("sources",rows));
+   if(code!=null)report(null,scope,code);
+  }catch(SQLException e){report(null,scope,"RELAY_STATE_UNAVAILABLE");}
+ }
+ private static Map<String,Object> state(Registry.Source s,Timestamp event,long waiting,boolean blocked,String error,Timestamp polled){
+  Map<String,Object> m=new LinkedHashMap<>();
+  m.put("sourceId",s.sourceId());m.put("source",s.key());m.put("lastEventAt",event==null?null:event.toInstant().toString());m.put("waiting",waiting);
+  m.put("blocked",blocked);m.put("lastError",error);m.put("lastPolledAt",polled==null?null:polled.toInstant().toString());
+  return m;
+ }
+ static final String HR_SOURCE="m24.hr",ASSIGNMENT_SOURCE="m33.grants";
+ /** Copies the departments of the staff to the log. When either place cannot be read nothing is sent: a half copy would move people out of view. */
+ public void reportDepartments(){
+  Connections hr=sourceDbs.get(HR_SOURCE),identity=sourceDbs.get(ASSIGNMENT_SOURCE);
+  if(hr==null&&identity==null)return;
+  List<String> settings=List.of("medicuria.cell","medicuria.facility");
+  for(Evidence.Scope scope:scopes)try{
+   List<Departments.HrStaff> staff=new ArrayList<>();List<Departments.Transfer> transfers=new ArrayList<>();List<Departments.Head> heads=new ArrayList<>();
+   Map<UUID,String> codes=new HashMap<>();
+   if(hr!=null)scoped(hr,settings,scope.cell(),scope,c->{
+    staff.addAll(Departments.staff(c));transfers.addAll(Departments.transfers(c));heads.addAll(Departments.heads(c));codes.putAll(Departments.codes(c));return null;
+   });
+   List<Departments.Assignment> assignments=identity==null?List.of():scoped(identity,settings,scope.cell(),scope,Departments::assignments);
+   var now=Departments.build(staff,transfers,heads,codes,assignments,clock.instant());
+   List<Map<String,Object>> periods=new ArrayList<>(),chiefs=new ArrayList<>();
+   for(var p:now.staff()){
+    Map<String,Object> m=new LinkedHashMap<>();
+    m.put("staffRef",p.staffRef());m.put("departmentCode",p.departmentCode());m.put("from",p.from()==null?null:p.from().toString());m.put("to",p.to()==null?null:p.to().toString());
+    periods.add(m);
+   }
+   for(var h:now.heads())chiefs.add(Map.of("staffRef",h.staffRef(),"departmentCode",h.departmentCode()));
+   String code=audit.report(scope,"departments",Map.of("staff",periods,"heads",chiefs));
+   if(code!=null)report(null,scope,code);
+  }catch(SQLException|RuntimeException e){report(null,scope,"DEPARTMENTS_NOT_READ");}
+ }
+
  /** Written only by the holder of the current fence, so a worker that lost its lease cannot overwrite a newer result. */
  private void record(Evidence.Scope scope,UUID stream,long fence,Head h,Http.Outcome o)throws SQLException{
   Instant now=clock.instant();

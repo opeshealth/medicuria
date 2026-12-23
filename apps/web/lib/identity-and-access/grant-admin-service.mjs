@@ -11,6 +11,7 @@ export class GrantAdminError extends Error{
 }
 const CODES=[
  ["SCOPE_DENIED",403,"scope_denied"],["AUTHORITY_DENIED",403,"authority_denied"],
+ ["OWN_JOB_RIGHT_FORBIDDEN",403,"own_job_right_forbidden"],
  ["SELF_GRANT_FORBIDDEN",403,"self_grant_forbidden"],["MAKER_CHECKER_VIOLATION",403,"maker_checker_violation"],
  ["UNKNOWN_PERMISSION",422,"unknown_permission"],["IDEMPOTENCY_CONFLICT",409,"idempotency_conflict"],
  ["INVALID_TRANSITION",409,"invalid_transition"],["REQUEST_EXPIRED",409,"request_expired"],

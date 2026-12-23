@@ -95,7 +95,7 @@ public class SupplyService {
   List<Object> args=new ArrayList<>(List.of(order));args.addAll(codes);args.add(db.today());
   if(location!=null)args.add(location);
   return db.rows("SELECT s.batch_id,s.location_code,x.batch_no,x.expiry_date,x.unit,(s.on_hand-s.reserved) AS available FROM "+S+"order_feed o JOIN "+S+"batches x ON x.cell_id=o.cell_id AND x.facility_id=o.facility_id AND x.unit=o.unit "+
-   "JOIN "+S+"stock_balances s ON s.cell_id=x.cell_id AND s.facility_id=x.facility_id AND s.batch_id=x.batch_id WHERE o.order_ref=? AND x.product_code IN ("+marks(codes.size())+") AND x.status='ACTIVE' AND x.expiry_date>? AND s.on_hand>s.reserved"+
+   "JOIN "+S+"stock_balances s ON s.cell_id=x.cell_id AND s.facility_id=x.facility_id AND s.batch_id=x.batch_id WHERE o.order_ref=? AND x.product_code IN ("+marks(codes.size())+") AND x.status='ACTIVE' AND x.expiry_date>? AND s.on_hand>s.reserved AND NOT "+S+"is_quarantine_place(s.cell_id,s.facility_id,s.location_code)"+
    (location==null?"":" AND s.location_code=?")+" ORDER BY s.location_code,x.use_first DESC,x.expiry_date,x.batch_id"+(location==null?"":" FOR UPDATE OF s"),args.toArray());
  }
  private List<String> codesOf(Actor a,UUID order){

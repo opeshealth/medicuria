@@ -11,6 +11,8 @@ const p=(en:string,fr:string):Pair=>({en,fr});
 const NOT_UNDERSTOOD=p("The request was not understood. Nothing was saved.","La demande n’a pas été comprise. Rien n’a été enregistré.");
 const CHANGED=p("The record changed since you opened it. Reload it and check before trying again.","Le dossier a changé depuis son ouverture. Rechargez-le et vérifiez avant de réessayer.");
 const NO_ANSWER=p("The service gave no usable answer. Check the record before trying again.","Le service n’a pas donné de réponse exploitable. Vérifiez le dossier avant de réessayer.");
+/** A service that did not answer. The name of a whole service with _unavailable is what the web server says when it gets no answer from it. */
+const OUTAGE=/(_upstream_unavailable|_service_unavailable|_database_unavailable)$|^(analytics|audit|billing|content|evidence|fleet|hr|insurance|medication|notes|nursing|nutrition|offline|operations|portal|privacy|reliability|statistics|triage)_unavailable$/;
 const NOT_REACHED=p("The service cannot be reached. Try again, and contact support if it continues.","Le service est injoignable. Réessayez et contactez l’assistance si le problème persiste.");
 const NOT_SET_UP=p("This service is not set up on this deployment. An administrator must complete the setup.","Ce service n’est pas configuré sur ce déploiement. Un administrateur doit terminer la configuration.");
 const ROLE=p("Your role does not allow this action.","Votre rôle ne permet pas cette action.");
@@ -20,6 +22,7 @@ const KNOWN:Record<string,Pair>={
  consent_withdrawn:p("This person has withdrawn sharing with family members in their portal, so you can no longer see their information here. Nothing was changed.","Cette personne a retiré le partage avec ses proches dans son portail : vous ne pouvez plus voir ses informations ici. Rien n’a été modifié."),
  patient_deceased:p("This patient is recorded as deceased, so nothing new can be opened or ordered. If this is wrong, the mark is corrected on the patient’s identity page. Nothing was saved.","Ce patient est enregistré comme décédé : rien de nouveau ne peut être ouvert ni prescrit. En cas d’erreur, la mention se corrige sur la page d’identité du patient. Rien n’a été enregistré."),
  no_discharge_to_cancel:p("No discharge is planned or signed for this patient. Nothing was changed.","Aucune sortie n’est prévue ni signée pour ce patient. Rien n’a été modifié."),
+ invalid_icd10_code:p("This is not an ICD-10 code. It is a letter and two digits, then a point and one or two digits, for example B50.9. Nothing was saved.","Ce n’est pas un code CIM-10. Il s’écrit avec une lettre et deux chiffres, puis un point et un ou deux chiffres, par exemple B50.9. Rien n’a été enregistré."),
  stay_ended:p("The bed is already free or the death is recorded, so the discharge cannot be cancelled. Nothing was changed.","Le lit est déjà libéré ou le décès est enregistré : la sortie ne peut plus être annulée. Rien n’a été modifié."),
  discharge_not_authorized:p("The doctor has not signed the discharge yet. Sign it, or record another outcome. Nothing was saved.","Le médecin n’a pas encore signé la sortie. Signez-la, ou enregistrez une autre issue. Rien n’a été enregistré."),
  offline:p("This device is offline. Nothing was sent.","Cet appareil est hors ligne. Rien n’a été envoyé."),
@@ -66,6 +69,7 @@ const KNOWN:Record<string,Pair>={
  allergy_needs_pharmacist:p("This patient has an allergy on record. A pharmacist must decide, or ask the doctor. Nothing was released.","Une allergie est enregistrée pour ce patient. Un pharmacien doit décider, ou demandez au médecin. Rien n’a été libéré."),
  allergy_status_unread:p("The patient’s allergies could not be read, so nothing was released. Try again, or ask a pharmacist.","Les allergies du patient n’ont pas pu être lues : rien n’a été libéré. Réessayez, ou demandez à un pharmacien."),
  order_review_required:p("The doctor must reassess this prescription first: the patient’s allergies or medicines changed after it was signed. Ask the doctor to open Medication reassessment. Nothing was released.","Le médecin doit d’abord réévaluer cette ordonnance : les allergies ou les médicaments du patient ont changé après sa signature. Demandez au médecin d’ouvrir la réévaluation des médicaments. Rien n’a été libéré."),
+ allergy_match_reason_required:p("This medicine matches a recorded allergy. Read the patient's allergies, write why you go on, then try again. Nothing was saved.","Ce médicament correspond à une allergie enregistrée. Lisez les allergies du patient, écrivez pourquoi vous poursuivez, puis réessayez. Rien n’a été enregistré."),
  allergy_reason_required:p("This patient has an allergy on record. A pharmacist must write why the medicine can be given (3 letters or more), then continue. Nothing was released.","Une allergie est enregistrée pour ce patient. Un pharmacien doit écrire pourquoi le médicament peut être remis (3 lettres ou plus), puis continuer. Rien n’a été libéré."),
  allergy_unread_not_acknowledged:p("The patient’s allergies could not be read. Ask the patient, then tick “I checked the allergies myself” in Give medicine (Dispensing) and continue.","Les allergies du patient n’ont pas pu être lues. Interrogez le patient, puis cochez « J’ai vérifié les allergies moi-même » dans Remettre le médicament (Dispensation) et continuez."),
  substitute_check_not_acknowledged:p("The changed medicine has a check to read. Open Give medicine (Dispensing), read it, tick it and continue.","Le médicament changé a un contrôle à lire. Ouvrez Remettre le médicament (Dispensation), lisez-le, cochez-le et continuez."),
@@ -100,9 +104,13 @@ const KNOWN:Record<string,Pair>={
  module_not_authorized:p("This module is switched off on this deployment. An administrator must turn it on.","Ce module est désactivé sur ce déploiement. Un administrateur doit l’activer."),
  cell_not_integrated:NOT_SET_UP,
  stale_revision:CHANGED,stale_version:CHANGED,revision_conflict:CHANGED,version_conflict:CHANGED,conflict:CHANGED,concurrent_modification:CHANGED,expected_version_mismatch:CHANGED,
- not_an_urgent_transfer:p("Only a transfer goes without the cashier: choose the reason Transferred.","Seul un transfert se fait sans la caisse : choisissez le motif Transféré."),
+ not_an_urgent_transfer:p("Only a patient sent to another hospital goes without the cashier. Record that in the patient’s record first.","Seul un patient transféré vers un autre hôpital part sans passer par la caisse. Notez-le d’abord dans son dossier."),
+ transfer_is_not_a_release:p("A transfer does not free the bed this way. Use the transfer for another bed, or record “Sent to another hospital” in the patient’s record.","Un transfert ne libère pas le lit ainsi. Utilisez le transfert pour un autre lit, ou notez « Transféré vers un autre hôpital » dans le dossier du patient."),
  death_already_recorded:p("The death of this patient is already signed. If it was signed by mistake, the records office corrects it first. Nothing was saved.","Le décès de ce patient est déjà signé. S’il a été signé par erreur, le service des dossiers le corrige d’abord. Rien n’a été enregistré."),
  death_not_recorded:p("Record the death first. The bed is then freed without waiting for the cashier.","Enregistrez d’abord le décès. Le lit est alors libéré sans attendre la caisse."),
+ invalid_payment_reason:p("Write the reason (3 to 500 letters).","Écrivez le motif (3 à 500 lettres)."),
+ payment_required:p("Waiting for payment: send the patient to the cashier.","En attente du paiement : envoyez le patient à la caisse."),
+ payment_price_missing:p("Waiting for the bill, or no price yet: try again in a minute, or ask the cashier.","En attente de la facture, ou pas encore de prix : réessayez dans une minute, ou demandez à la caisse."),
  waiting_for_cashier:p("Waiting for the cashier: the bill is not settled. The bed is freed once the patient has paid, or once hospital management releases them.","En attente de la caisse : la facture n’est pas réglée. Le lit est libéré quand le patient a payé, ou quand la direction accorde la sortie."),
  billing_not_answering:p("Billing is not answering, so nobody can tell whether the patient has paid. The ward can go on by writing the reason.","La facturation ne répond pas : on ne sait pas si le patient a payé. Le service peut continuer en écrivant le motif."),
  financial_clearance_required:p("Discharge blocked: settle the patient's outstanding hospital balance or obtain an approved credit or exemption first.","Sortie bloquée : réglez d’abord le solde hospitalier du patient ou obtenez un crédit ou une exonération approuvé."),
@@ -113,7 +121,7 @@ const SUPPORT_CODE=/^[a-z0-9_.-]{1,80}$/i;
 /** True when this code has its own plain sentence (not the general one). */
 export function isKnownServerCode(code:unknown):boolean{
  if(typeof code!=="string")return false;
- return Object.hasOwn(KNOWN,code)||/(_not_configured|_not_deployed|_protocol_error|_upstream_unavailable|_service_unavailable|_database_unavailable)$/.test(code)||/^(stale_|.*_(conflict|stale|version_mismatch|revision_mismatch)$)/.test(code);
+ return Object.hasOwn(KNOWN,code)||/(_not_configured|_not_deployed|_protocol_error)$/.test(code)||OUTAGE.test(code)||/^(stale_|.*_(conflict|stale|version_mismatch|revision_mismatch)$)/.test(code);
 }
 
 /** One plain sentence for a server refusal code, in the language of the screen. */
@@ -125,7 +133,7 @@ export function serverMessage(code:unknown,lang:string):string{
  // Audit SY-14: any version or revision conflict says to reload and check, never a bare refusal.
  if(/^(stale_|.*_(conflict|stale|version_mismatch|revision_mismatch)$)/.test(c))return CHANGED[l];
  if(/_protocol_error$/.test(c))return NO_ANSWER[l];
- if(/(_upstream_unavailable|_service_unavailable|_database_unavailable)$/.test(c))return NOT_REACHED[l];
+ if(OUTAGE.test(c))return NOT_REACHED[l];
  const shown=SUPPORT_CODE.test(c)?c:"unknown";
  return l==="fr"
   ?"La demande n’a pas été acceptée. Vérifiez le dossier avant de réessayer. (code d’assistance : "+shown+")"
@@ -140,6 +148,7 @@ export function pageLang():Lang{return typeof document!=="undefined"&&document.d
  * workflow states, not clinical guidance. A state that is not listed is shown as its own words (underscores removed), unchanged in meaning.
  */
 const STATES:Record<string,Pair>={
+ PATIENT_DIED:p("The patient died","Le patient est décédé"),STAY_ENDED:p("The stay ended","Le séjour est terminé"),
  ALL:p("All","Tous"),
  ACTIVE:p("Active","Actif"),INACTIVE:p("Inactive","Inactif"),
  DRAFT:p("Draft","Brouillon"),PROPOSED:p("Proposed","Proposé"),APPROVED:p("Approved","Approuvé"),REJECTED:p("Rejected","Rejeté"),

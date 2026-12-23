@@ -23,6 +23,8 @@
 .host :is(button,a,input,select,textarea,tr[tabindex]):focus-visible{outline:3px solid var(--link);outline-offset:1px}
 .host a:global(.b){color:inherit;text-decoration:none}
 .host:global(.dw-5) :global(.bar) :global(.b){height:44px}
+/* Buttons under a table or a text keep the drawing's 14px from it (it meets the title's own 14px, so nothing else moves). */
+.host:global(.dw-5) :global(.page) :global(.bar){margin-top:14px}
 .host:global(.dw-5) td :global(.b){height:32px}
 .host:global(.dw-5) :global(.ph-q){height:44px}
 .host:global(.dw-5) :global(.ph-f) :is(select,input,textarea){min-height:44px}
@@ -135,3 +137,7 @@
 .host:global(.dw-5) :global(.page)>h2{font-size:22px;font-weight:700;color:var(--text);margin:0 0 14px}
 .host:global(.dw-5) .tbl th button{min-height:var(--control-height-row);height:auto;padding:0;background:none;border:0}
 .host:global(.dw-5) :global(.page) h3{color:var(--text);font-weight:700}
+/* A phone card has one border: the drawing's sheet drew the cell inside it once more. */
+@media(max-width:767px){.host:global(.dw-5) table.tbl:global(.list-rows) :is(td,td:first-child,td:last-child){border:0;border-radius:0;background:none}}
+/* An urgent row keeps its red edge, on the card itself. */
+@media(max-width:767px){.host:global(.dw-5) table.tbl:global(.list-rows) tr.rurg{border-color:var(--danger)}}
