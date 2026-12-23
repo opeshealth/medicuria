@@ -55,7 +55,7 @@
 .cvw-secondary{background:var(--surface);color:var(--navy);border-color:var(--control-border)}
 .cvw-secondary:hover{background:var(--surface-subtle)}
 /* A step's hidden "saved" label stays inside its step: without this it widened the whole page on a phone. */
-.cvw-step{position:relative}
+.cvw-step,.cvw-done-pill,.cvw-todo-item,.cvw{position:relative}
 .cvw-table-wrap{overflow-x:auto;border:1px solid var(--divider);border-radius:var(--radius-card);background:var(--surface)}
 .cvw-table{width:100%;border-collapse:collapse;font-size:var(--type-small)}
 .cvw-table th,.cvw-table td{padding:var(--space-3);text-align:left;border-bottom:1px solid var(--divider);vertical-align:top}
@@ -348,6 +348,6 @@
  .cv1-grid>:last-child{grid-column:auto}
  .cv1-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
  .cvw .cv1-pick input,.cvw .cv1-area.cv1-area,.cvw .cv1-dx select{font-size:16px}
- .cvw .cv1-bar :is(.cvw-primary,.cvw-secondary){min-height:var(--control-height-touch);padding:0 14px;font-size:14px}
+ .cvw .cv1-bar :is(.cvw-primary,.cvw-secondary){min-height:var(--control-height-touch);max-width:100%;padding:0 14px;font-size:14px;white-space:normal}
  .cv1-bar .cvw-actions{justify-content:flex-start}
 }

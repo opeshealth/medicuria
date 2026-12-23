@@ -13,5 +13,5 @@ CREATE POLICY service_payment_checks_insert ON service_payment_checks FOR INSERT
  WITH CHECK (tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid AND facility_id=NULLIF(current_setting('app.facility_id',true),'')::uuid
   AND decided_by=NULLIF(current_setting('app.actor_id',true),'')::uuid);
 GRANT SELECT,INSERT ON service_payment_checks TO medicuria_clinical_runtime;
-GRANT EXECUTE ON FUNCTION patient_pays_later(uuid,uuid,uuid), service_payment_checked(uuid,uuid,text,uuid) TO medicuria_clinical_runtime;
+GRANT EXECUTE ON FUNCTION patient_pays_later(uuid,uuid,uuid,timestamptz), patient_in_emergency(uuid,uuid,uuid,timestamptz), service_payment_checked(uuid,uuid,text,uuid) TO medicuria_clinical_runtime;
 COMMIT;

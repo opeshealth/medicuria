@@ -285,21 +285,21 @@ function WardInpatients({l}:{l:"en"|"fr"}){
  // HAZ-24: two inpatients of the same name are both marked, also when a search shows only one of them.
  const same=sameNames(list.map(r=>r.patientId),id=>who[id]);
  const shown=list.filter(r=>!q.trim()||(r.bed+" "+patientLabel(who[r.patientId],l)).toLowerCase().includes(q.trim().toLowerCase()));
- const ST:Record<string,[string,string]>={OCCUPIED:["In bed","Au lit"],RESERVED:["Reserved","Réservé"],BLOCKED:["Blocked","Bloqué"],CLEANING:["Cleaning","Nettoyage"]};
+ // The bed service answers IN_SERVICE or OUT_OF_SERVICE for the bed; every row here is a bed with a patient in it.
+ const ST:Record<string,[string,string]>={IN_SERVICE:["In bed","Au lit"],OUT_OF_SERVICE:["In bed; bed out of service","Au lit ; lit hors service"],OCCUPIED:["In bed","Au lit"],RESERVED:["Reserved","Réservé"],BLOCKED:["Blocked","Bloqué"],CLEANING:["Cleaning","Nettoyage"]};
  const facts=useStayFacts(l,list.flatMap(r=>r.encounterId?[r.encounterId]:[]),false);const why=(r:R)=>(r.encounterId&&facts[r.encounterId.toLowerCase()]?.reason)||"—";
  const cols:[string,string][]=[["Bed","Lit"],["Patient","Patient"],["Reason","Motif"],["Alerts","Alertes"],["State","État"]];
  const open=(r:R)=>wardViewPath("record")+"?"+new URLSearchParams({patientId:r.patientId,bed:r.bed,...(r.encounterId?{encounter:r.encounterId}:{})}).toString();
  return <>
   <Head variant="stock" icon={Users} title={tw(l,["Inpatients","Patients hospitalisés"])} sub={tw(l,["By bed.","Par lit."])}/>
-  <p className="cx-row"><input type="search" value={q} onChange={e=>setQ(e.currentTarget.value)} placeholder={tw(l,["Search a bed or a patient","Rechercher un lit ou un patient"])} aria-label={tw(l,["Search","Rechercher"])}/></p>
-  <div className="cx-row"><ListButtons l={l} file="inpatients" title={["Inpatients","Patients hospitalisés"]} cols={cols} rows={Array.isArray(rows)?shown.map(r=>[r.bed,patientLabel(who[r.patientId],l),why(r),r.alerts.join(" · ")||"—",tw(l,ST[r.status]??[r.status,r.status])]):undefined}/></div>
   {rows==="failed"&&<p className="fnote" role="status">{tw(l,["The ward boards could not be read for your role.","Les tableaux des services n’ont pas pu être lus pour votre rôle."])}</p>}
   <section className="cx-card cx-list" aria-label={tw(l,["Inpatients","Patients hospitalisés"])}>
-   <div className="list-rows-wrap"><table className="list-rows"><caption className="sr-only">{tw(l,["Inpatients","Patients hospitalisés"])}</caption>
-    <thead><tr>{cols.map(c=><th key={c[0]} scope="col">{tw(l,c)}</th>)}<th scope="col"><span className="sr-only">{tw(l,["Open","Ouvrir"])}</span></th></tr></thead>
-    <tbody>{shown.map(r=><tr key={r.key}><td data-label={tw(l,["Bed","Lit"])}><BedMark/>{r.bed}</td><td data-label={tw(l,["Patient","Patient"])}>{patientLabel(who[r.patientId],l)}<SameNameNote is={same.get(r.patientId)} lang={l}/></td><td data-label={tw(l,["Reason","Motif"])}>{why(r)}</td><td data-label={tw(l,["Alerts","Alertes"])}>{r.alerts.join(" · ")||"—"}</td><td data-label={tw(l,["State","État"])}>{tw(l,ST[r.status]??[r.status,r.status])}</td>
-     <td data-action=""><a className="button-secondary b" href={open(r)}>{tw(l,["Open","Ouvrir"])}</a></td></tr>)}</tbody></table></div>
+   <div className="cx-bar fil"><SearchBox value={q} onChange={setQ} label={tw(l,["Search a bed or a patient","Rechercher un lit ou un patient"])}/>{Array.isArray(rows)&&<span className="cx-count">{shown.length} / {list.length}</span>}</div>
+   {shown.length>0&&<Table caption={tw(l,["Inpatients","Patients hospitalisés"])} cols={[...cols.map(c=>tw(l,c)),""]} rows={shown.map(r=>({key:r.key,cells:[
+     <span key="b"><BedMark/>{r.bed}</span>,<span key="p"><b>{patientLabel(who[r.patientId],l)}</b><SameNameNote is={same.get(r.patientId)} lang={l}/></span>,why(r),r.alerts.join(" · ")||"—",tw(l,ST[r.status]??ST.IN_SERVICE),
+     <a key="o" className="button-secondary b" href={open(r)}><Play aria-hidden="true"/><span>{tw(l,["Open","Ouvrir"])}</span></a>]}))}/>}
    {rows===null?<Empty>{tw(l,["Loading…","Chargement…"])}</Empty>:shown.length===0&&rows!=="failed"?<Empty>{w14(l,"Nothing here.")}</Empty>:null}
   </section>
+  <div className="cx-row"><ListButtons l={l} file="inpatients" title={["Inpatients","Patients hospitalisés"]} cols={cols} rows={Array.isArray(rows)?shown.map(r=>[r.bed,patientLabel(who[r.patientId],l),why(r),r.alerts.join(" · ")||"—",tw(l,ST[r.status]??ST.IN_SERVICE)]):undefined}/></div>
  </>;
 }

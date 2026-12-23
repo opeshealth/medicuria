@@ -9,6 +9,8 @@ const playwright=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core"),we
 const temporary=await mkdtemp(path.join(tmpdir(),"medicuria-m06-context-"));
 const reactRoot=path.dirname(require.resolve("react/package.json",{paths:[path.join(root,"apps/web")]})),reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:[path.join(root,"apps/web")]}));
 const A="11111111-1111-4111-8111-111111111111",B="22222222-2222-4222-8222-222222222222",EA="33333333-3333-4333-8333-333333333333",EA2="66666666-6666-4666-8666-666666666666",EB="44444444-4444-4444-8444-444444444444",O="55555555-5555-4555-8555-555555555555";
+/** The hospital patient numbers the registry gives with a patient; the pages show these, never a piece of the internal reference. */
+const NUMBERS={[A]:"SPH-0000001",[B]:"SPH-0000002"};
 let browser,assertions=0,deny=0,listHold=null,postHold=null;const commands=[],errors=[];let revision=1;
 const receipts=new Map();let loseReceiptFor=null,declineOperation=null;
 const defer=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
@@ -22,8 +24,8 @@ try{
  const reply=(route,status,data)=>route.fulfill({status,contentType:"application/json",body:JSON.stringify(data)});
  await page.route("https://fixture.invalid/**",async route=>{
  const req=route.request(),url=new URL(req.url());if(url.pathname==="/"){await route.fulfill({contentType:"text/html",body:'<!doctype html><html><head><meta charset="utf-8"></head><body><div id="root"></div></body></html>'});return;}
- if(url.pathname==="/api/registry/proxy/page"){await reply(route,200,{items:[A,B].map(patientId=>({patientId,identityStatus:"VERIFIED"}))});return;}
- if(url.pathname.startsWith("/api/registry/proxy/read/")){await reply(route,200,{legalName:"SYNTHETIC",dateOfBirth:null});return;}
+ if(url.pathname==="/api/registry/proxy/page"){await reply(route,200,{items:[A,B].map(patientId=>({patientId,patientNumber:NUMBERS[patientId],identityStatus:"VERIFIED"}))});return;}
+ if(url.pathname.startsWith("/api/registry/proxy/read/")){const patientId=url.pathname.split("/").pop();await reply(route,200,{patientId,patientNumber:NUMBERS[patientId],legalName:"SYNTHETIC",dateOfBirth:null});return;}
  if(url.pathname.includes("encounter-worklist-patient/")){const id=url.pathname.split("/").pop();await reply(route,200,{items:(id===A?[EA,EA2]:[EB]).map(encounterId=>({patientId:id,encounterId,stage:"ACTIVE",revision:1}))});return;}
  if(deny){await reply(route,deny,{error:"synthetic_denied"});return;}
  const parts=url.pathname.split("/"),patientId=parts[4],encounterId=parts[5];
@@ -64,11 +66,11 @@ try{
  await choosePatient("obs",A);await chooseVisit("obs",EA);await captureReady();await single();
  await value.fill("SYNTHETIC OLD INPUT");await code.fill("SYNTHETIC");
  await button("Change patient").click();await page.locator("dialog[open]").waitFor();await page.locator("dialog[open] button").first().click();
- assert.equal(await value.inputValue(),"SYNTHETIC OLD INPUT");assert.ok((await banner.innerText()).toLowerCase().includes(A.slice(0,8)));assertions++;
+ assert.equal(await value.inputValue(),"SYNTHETIC OLD INPUT");await banner.getByText(NUMBERS[A]).first().waitFor();assertions++;
  await button("Change patient").click();await discard();await page.locator("#obs-patient").waitFor();
  assert.equal(await value.count(),0);assert.equal(await page.getByText(/SYNTHETIC OLD INPUT/).count(),0);assert.equal(commands.length,0);assertions++;
  await choosePatient("obs",B);await captureReady();await single();
- assert.ok((await banner.innerText()).toLowerCase().includes(B.slice(0,8)));assert.ok(!(await banner.innerText()).toLowerCase().includes(A.slice(0,8)));
+ await banner.getByText(NUMBERS[B]).first().waitFor();assert.ok(!(await banner.innerText()).includes(NUMBERS[A]));
  assert.equal(await value.inputValue(),"");assert.equal(await code.inputValue(),"");assertions++;
 
  // Recorded readings of patient A are shown for A. A list asked for A that answers after the change to B is dropped, and B sees only B's own.

@@ -89,21 +89,41 @@ END $guard$;
 REVOKE ALL ON FUNCTION service_payment_checks_guard() FROM PUBLIC;
 CREATE TRIGGER service_payment_checks_guard BEFORE UPDATE OR DELETE ON service_payment_checks FOR EACH ROW EXECUTE FUNCTION service_payment_checks_guard();
 
--- Who is treated before paying: a patient in a bed now; one whose latest arrival is an emergency; one with an emergency case that is still open. A case
--- ends with its outcome (an admission ends with the bed), or when the patient comes back on a later day for an ordinary visit.
-CREATE FUNCTION patient_pays_later(t uuid, f uuid, p uuid) RETURNS boolean LANGUAGE sql STABLE AS $later$
+-- Whether a patient was an emergency at one moment: an arrival registered as an emergency (visit type, or the payment choice "pays later"), or an emergency
+-- case. It ends with the visit (the outcome of the case, the confirmed end of the encounter, the discharge from the bed given for it, an ordinary visit on a
+-- later day) and at the latest after the hours the hospital set (arrival setting emergencyPaysLaterHours, 72 unless changed). Five minutes are allowed
+-- between the clocks of two servers, and for an order written just before the patient is registered.
+CREATE FUNCTION patient_in_emergency(t uuid, f uuid, p uuid, moment timestamptz) RETURNS boolean LANGUAGE sql STABLE AS $emergency$
+ SELECT EXISTS (SELECT 1 FROM (
+    SELECT a.recorded_at AS at, q.triage_case_id AS case_id, q.encounter_id FROM consultation_arrivals a
+     LEFT JOIN consultation_queue_entries q ON q.tenant_id = a.tenant_id AND q.facility_id = a.facility_id AND q.entry_id = a.entry_id
+     WHERE a.tenant_id = t AND a.facility_id = f AND a.patient_id = p AND a.state = 'REGISTERED'
+      AND (a.visit_type IS NOT DISTINCT FROM 'EMERGENCY' OR a.payment_intent IS NOT DISTINCT FROM 'EMERGENCY_PAY_LATER')
+    UNION ALL SELECT i.created_at, i.case_id, NULL::uuid FROM m03_emergency_intakes i WHERE i.tenant_id = t AND i.facility_id = f AND i.patient_id = p
+    UNION ALL SELECT k.recorded_at, k.case_id, NULL::uuid FROM m03_emergency_known_arrivals k WHERE k.tenant_id = t AND k.facility_id = f AND k.patient_id = p) e
+  WHERE e.at <= moment + interval '5 minutes'
+   AND e.at > moment - make_interval(hours => COALESCE((SELECT (s.options->>'emergencyPaysLaterHours')::integer FROM consultation_arrival_settings s
+     WHERE s.tenant_id = t AND s.facility_id = f ORDER BY s.version DESC LIMIT 1), 72))
+   -- the latest outcome counts: a corrected one replaces the one before. An admission ends with the bed, below.
+   AND COALESCE((SELECT o.code FROM emergency_case_events o WHERE o.tenant_id = t AND o.facility_id = f AND o.case_id = e.case_id AND o.kind = 'OUTCOME'
+     AND o.recorded_at <= moment ORDER BY o.recorded_at DESC, o.event_id DESC LIMIT 1), 'ADMITTED') = 'ADMITTED'
+   AND NOT EXISTS (SELECT 1 FROM encounter_outcomes v WHERE v.tenant_id = t AND v.facility_id = f AND v.encounter_id = e.encounter_id
+     AND v.status = 'CONFIRMED' AND v.confirmed_at <= moment)
+   AND NOT EXISTS (SELECT 1 FROM bed_assignments b WHERE b.tenant_id = t AND b.facility_id = f AND b.patient_id = p AND b.assigned_at >= e.at
+     AND b.release_reason = 'DISCHARGED' AND b.released_at <= moment)
+   AND NOT EXISTS (SELECT 1 FROM consultation_arrivals a WHERE a.tenant_id = t AND a.facility_id = f AND a.patient_id = p AND a.state = 'REGISTERED'
+     AND a.recorded_at <= moment AND a.service_day > (e.at AT TIME ZONE 'UTC')::date
+     AND a.visit_type IS DISTINCT FROM 'EMERGENCY' AND a.payment_intent IS DISTINCT FROM 'EMERGENCY_PAY_LATER'))
+$emergency$;
+REVOKE ALL ON FUNCTION patient_in_emergency(uuid, uuid, uuid, timestamptz) FROM PUBLIC;
+-- Who is treated before paying, the one rule of every service: a patient in a bed now, an emergency now, and what was ordered (moment "ordered") while the
+-- patient was an emergency. Laboratory and imaging read it here; billing asks it for the pharmacy, the theatre, the blood bank and the ambulance.
+CREATE FUNCTION patient_pays_later(t uuid, f uuid, p uuid, ordered timestamptz DEFAULT NULL) RETURNS boolean LANGUAGE sql STABLE AS $later$
  SELECT EXISTS (SELECT 1 FROM bed_assignments b WHERE b.tenant_id = t AND b.facility_id = f AND b.patient_id = p AND b.released_at IS NULL)
-  OR COALESCE((SELECT a.visit_type IS NOT DISTINCT FROM 'EMERGENCY' OR a.payment_intent IS NOT DISTINCT FROM 'EMERGENCY_PAY_LATER' FROM consultation_arrivals a
-   WHERE a.tenant_id = t AND a.facility_id = f AND a.patient_id = p AND a.state = 'REGISTERED' ORDER BY a.recorded_at DESC, a.arrival_id LIMIT 1), false)
-  OR EXISTS (SELECT 1 FROM (
-    SELECT i.case_id, i.created_at AS at FROM m03_emergency_intakes i WHERE i.tenant_id = t AND i.facility_id = f AND i.patient_id = p
-    UNION ALL SELECT k.case_id, k.recorded_at FROM m03_emergency_known_arrivals k WHERE k.tenant_id = t AND k.facility_id = f AND k.patient_id = p) e
-   WHERE NOT EXISTS (SELECT 1 FROM emergency_case_events o WHERE o.tenant_id = t AND o.facility_id = f AND o.case_id = e.case_id AND o.kind = 'OUTCOME'
-      AND (o.code <> 'ADMITTED' OR EXISTS (SELECT 1 FROM bed_assignments b WHERE b.tenant_id = t AND b.facility_id = f AND b.patient_id = p AND b.assigned_at >= e.at)))
-    AND NOT EXISTS (SELECT 1 FROM consultation_arrivals a WHERE a.tenant_id = t AND a.facility_id = f AND a.patient_id = p AND a.state = 'REGISTERED'
-      AND a.service_day > (e.at AT TIME ZONE 'UTC')::date AND a.visit_type IS DISTINCT FROM 'EMERGENCY' AND a.payment_intent IS DISTINCT FROM 'EMERGENCY_PAY_LATER'))
+  OR patient_in_emergency(t, f, p, now())
+  OR ordered IS NOT NULL AND patient_in_emergency(t, f, p, ordered)
 $later$;
-REVOKE ALL ON FUNCTION patient_pays_later(uuid, uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION patient_pays_later(uuid, uuid, uuid, timestamptz) FROM PUBLIC;
 
 CREATE FUNCTION service_payment_checked(t uuid, f uuid, s text, subject uuid) RETURNS boolean LANGUAGE sql STABLE AS $checked$
  SELECT EXISTS (SELECT 1 FROM service_payment_checks c WHERE c.tenant_id = t AND c.facility_id = f AND c.service = s AND c.subject_id = subject)

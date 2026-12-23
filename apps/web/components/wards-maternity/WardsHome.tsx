@@ -190,7 +190,7 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
      {/* A bed board that could not be read is named: its patients are missing from the list, the ward is not empty. */}
      {unreadWards.length>0&&<StateMessage kind="unavailable" lang={l} message={pick(l,"These wards could not be read, so their patients are not listed: ","Ces services n'ont pas pu être lus, leurs patients ne sont donc pas listés : ")+unreadWards.join(", ")} onRetry={()=>void load()} retryLabel={pick(l,"Try again","Réessayer")}/>}{wards.length>12&&<p className="fnote">{pick(l,"Patients of the first 12 wards are listed; open the bed board for the others.","Les patients des 12 premiers services sont listés ; ouvrez le tableau des lits pour les autres.")}</p>}</Card>}
    <Grid2>
-    <Card id="wh-beds" title={w("Beds used by ward")}>{wards.length===0?<Empty>{w("Nothing here.")}</Empty>:<Bars label={w("Beds used by ward")} data={wards.map(x=>[x.ward,x.occupied] as [string,number])}/>}</Card>
+    <Card id="wh-beds" title={w("Beds used by ward")}>{wards.length===0?<Empty>{w("Nothing here.")}</Empty>:<Bars label={w("Beds used by ward")} data={wards.map(x=>[x.name||x.ward,x.occupied] as [string,number])}/>}</Card>
     <Card id="wh-attn" title={w("Needs attention")}>
      {/* danger signs of maternity first: the drawing tells the doctor and the midwife at once */}
      {labourDanger.map(x=><DueRow key={x.labourId} title={patientLabel(labourWho[x.patientId],l)} sub={(x.theatreCalledAt?pick(l,"Emergency caesarean requested","Césarienne demandée")+(x.theatreIndication?" · "+x.theatreIndication:""):pick(l,"Labour reading out of range","Mesure du travail hors limites"))+" · "+w("Bed")+" "+x.bed}

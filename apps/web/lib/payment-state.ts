@@ -39,4 +39,4 @@ export const UNPAID_WHY:readonly [string,string]=["Go on unpaid: write the reaso
 /** The refusals of every service that waits for its payment, in plain words. */
 export const PAYMENT_REFUSALS:Record<string,[string,string]>={
  payment_required:["Not paid yet: send the patient to the cashier.","Pas encore payé : envoyez le patient à la caisse."],
- payment_price_missing:["No price yet: the cashier must price it.","Pas encore de prix : la caisse doit fixer le prix."]};
+ payment_price_missing:["Waiting for the bill, or no price yet: try again in a minute, or ask the cashier.","En attente de la facture, ou pas encore de prix : réessayez dans une minute, ou demandez à la caisse."]};

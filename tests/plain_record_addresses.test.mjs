@@ -3,10 +3,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {existsSync,readFileSync,readdirSync} from "node:fs";
 import {join} from "node:path";
-import {fullAddress,installPlainAddress,linkAddress,RECORD_ADDRESS_PAGES,routerMove,splitAddress} from "../apps/web/lib/patient-context/plain-address.ts";
+import {fullAddress,installPlainAddress,linkAddress,RECORD_ADDRESS_PAGES,splitAddress} from "../apps/web/lib/patient-context/plain-address.ts";
 
 const A="11111111-1111-4111-8111-111111111111",B="22222222-2222-4222-8222-222222222222",ORIGIN="https://medicuria.hospital";
-const TRIAGE="/workforce/triage/triage-assessment";
+const TRIAGE="/workforce/triage/triage-assessment",OPEN=TRIAGE+"?open=record";
 
 /** A browser tab: one list of history entries, as window.history keeps it. */
 function tab(address,state=null){
@@ -24,19 +24,30 @@ const inTab=(t,run)=>{globalThis.window=t.win;try{return run();}finally{delete g
 const NEXT={__NA:true,tree:"t"};
 
 test("only staff addresses with a long number are shortened; other keys stay",()=>{
- assert.deepEqual(splitAddress(TRIAGE+"?case="+A),{shown:TRIAGE,kept:TRIAGE+"?case="+A});
- assert.equal(splitAddress("/workforce/emergency?view=patients&case="+A).shown,"/workforce/emergency?view=patients");
- assert.equal(splitAddress("/workforce/hr/staff/"+A+"?tab=leave").shown,"/workforce/hr/staff");
- assert.equal(splitAddress("/workforce/stores/receiving-queue/"+A+"/GRN-7").shown,"/workforce/stores/receiving-queue");
+ assert.deepEqual(splitAddress(TRIAGE+"?case="+A),{shown:OPEN,kept:TRIAGE+"?case="+A});
+ assert.equal(splitAddress("/workforce/emergency?view=patients&case="+A).shown,"/workforce/emergency?view=patients&open=record");
+ assert.equal(splitAddress("/workforce/hr/staff/"+A+"?tab=leave").shown,"/workforce/hr/staff?open=record");
+ assert.equal(splitAddress("/workforce/stores/receiving-queue/"+A+"/GRN-7").shown,"/workforce/stores/receiving-queue?open=record");
  assert.equal(splitAddress("/workforce/laboratory/orders/"+A).shown,"/workforce/laboratory/orders/record");
- for(const same of ["/workforce/stock-requests/REQ-2026-0004","/workforce/wards/w-07","/workforce/emergency?view=patients","/verify/print/a/b/"+A,"/portal/patient?x="+A])
+ // The desks of the home page: the clerk who has just registered a patient sees the desk in the address, never the patient's internal number.
+ assert.deepEqual(splitAddress("/workforce?desk=identify&arrival="+A+"&patient="+B),{shown:"/workforce?desk=identify&open=record",kept:"/workforce?desk=identify&arrival="+A+"&patient="+B});
+ for(const same of ["/workforce","/workforce?desk=arrivals","/workforcex?patient="+A,"/workforce/stock-requests/REQ-2026-0004","/workforce/wards/w-07","/workforce/emergency?view=patients",OPEN,"/verify/print/a/b/"+A,"/portal/patient?x="+A])
   assert.deepEqual(splitAddress(same),{shown:same,kept:null});
+});
+
+test("a desk of the home page keeps its patient through a refresh and Back",()=>{
+ const t=tab("/workforce?desk=register&arrival="+A);installPlainAddress(t.win);
+ t.history.pushState(NEXT,"","/workforce?desk=identify&arrival="+A+"&patient="+B);
+ assert.equal(t.bar(),"/workforce?desk=identify&open=record");
+ inTab(t,()=>assert.equal(new URLSearchParams(fullAddress().search).get("patient"),B));
+ const again=tab(t.bar(),t.history.state);installPlainAddress(again.win);
+ assert.deepEqual(again.loads,["/workforce?desk=identify&arrival="+A+"&patient="+B]);
 });
 
 test("opening a record writes the plain address and the page still reads its record",()=>{
  const t=tab("/workforce/triage");installPlainAddress(t.win);
  t.history.pushState(NEXT,"",TRIAGE+"?case="+A);
- assert.equal(t.bar(),TRIAGE);
+ assert.equal(t.bar(),OPEN);
  inTab(t,()=>{assert.equal(new URLSearchParams(fullAddress().search).get("case"),A);
   assert.equal(linkAddress({getAttribute:()=>"#part",href:""}).search,"?case="+A,"a part of the page stays on the record");
   assert.equal(linkAddress({getAttribute:()=>TRIAGE,href:""}).search,"","the list is another page");});
@@ -54,7 +65,12 @@ test("a refresh asks for the full address again, a plain address alone does not"
  const t=tab(TRIAGE);installPlainAddress(t.win);t.history.replaceState(NEXT,"",TRIAGE+"?case="+A);
  const again=tab(t.bar(),t.history.state);installPlainAddress(again.win);
  assert.deepEqual(again.loads,[TRIAGE+"?case="+A]);
- const fresh=tab(TRIAGE);installPlainAddress(fresh.win);assert.deepEqual(fresh.loads,[]);
+ again.history.replaceState(NEXT,"",OPEN);
+ assert.ok(JSON.stringify(again.history.state).includes(A),"the page being left cannot lose the record");
+ assert.equal(typeof again.win.fetch,"function","and its requests are held back");
+ const fresh=tab(OPEN);installPlainAddress(fresh.win);assert.deepEqual(fresh.loads,[]);
+ // The browser keeps the entry when the address it shows is asked for again. The list has another address, so it stays the list.
+ const list=tab(TRIAGE,t.history.state);installPlainAddress(list.win);assert.deepEqual(list.loads,[],"asking for the list never opens the last record");
  const foreign=tab("/workforce/emergency",t.history.state);installPlainAddress(foreign.win);assert.deepEqual(foreign.loads,[],"a record of another page is never used");
 });
 
@@ -67,28 +83,25 @@ test("Back and Forward bring back the record of that step, never another one; ta
  t.move(-1);
  assert.equal(t.location.search,"?case="+A,"the router reads the full address of the step");
  t.history.replaceState(NEXT,"",TRIAGE+"?case="+A);
- assert.equal(t.bar(),TRIAGE,"and writes the plain one");
+ assert.equal(t.bar(),OPEN,"and writes the plain one");
  inTab(t,()=>assert.match(fullAddress().search,new RegExp(A)));
  t.move(-1);inTab(t,()=>assert.equal(fullAddress().search,"","the list has no record"));
  inTab(other,()=>assert.match(fullAddress().search,new RegExp(B)));
 });
 
-test("a link from the record to its own list is a new step, and the same record twice is one step",()=>{
+test("a record never has the address of its list, and the same record twice is one step",()=>{
  const t=tab("/workforce/home");installPlainAddress(t.win);
  t.history.pushState(NEXT,"",TRIAGE+"?case="+A);
  t.history.pushState(NEXT,"",TRIAGE+"?case="+A);
  assert.equal(t.entries.length,2);
- // The router sees the same address in the bar and only replaces it.
- inTab(t,()=>routerMove(TRIAGE,"push"));
- t.history.replaceState(NEXT,"",TRIAGE);
- assert.equal(t.entries.length,3);
- t.history.replaceState(NEXT,"",TRIAGE);assert.equal(t.entries.length,3);
+ for(const [link,list] of [[TRIAGE+"?case="+A,TRIAGE],["/workforce?desk=patients&patient="+A,"/workforce?desk=patients"],["/workforce/hr/staff/"+A,"/workforce/hr/staff"],["/workforce/billing/invoices/"+A,"/workforce/billing/invoices"]])
+  assert.notEqual(splitAddress(link).shown,list);
 });
 
 test("a jump to a part of the page keeps the record for a refresh",()=>{
  const t=tab(TRIAGE);installPlainAddress(t.win);t.history.replaceState(NEXT,"",TRIAGE+"?case="+A);
  t.hash("app-content");
- assert.equal(t.bar(),TRIAGE+"#app-content");assert.equal(t.history.state.__NA,true);
+ assert.equal(t.bar(),OPEN+"#app-content");assert.equal(t.history.state.__NA,true);
  inTab(t,()=>assert.equal(fullAddress().search,"?case="+A));
 });
 

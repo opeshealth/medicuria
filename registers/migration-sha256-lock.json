@@ -263,7 +263,7 @@
     "V1246__m11_alert_at_entry_withdrawal_and_ranges.sql": "2069f2d0b07c0950470b6136780773999084fec8a9d115276582307a549a59f1",
     "V1247__m12_reports_and_findings_for_the_doctor_in_charge.sql": "c7af18bf33f9aecac27626020ec8c227889d8440d91efbbc9b1bca15c5a9763a",
     "V1248__m08_release_given_in_error.sql": "b18693ed5723aa077e670de86e99ce623336ce91bd353cf5b6f1b5a02418a34c",
-    "V1249__m11_m12_payment_before_the_service.sql": "3a6574d674b479d9a08029d6c03f5b86af8dd9a8c7025caf6adae4d8df0e6a75",
+    "V1249__m11_m12_payment_before_the_service.sql": "637f3f4bad370db3fe000e683a032293e6f0d1df8b8c56bd6ad613d7895c4ec7",
     "V1250__m11_paper_request_of_an_outside_doctor.sql": "1646601d8bc06939f46991b1c8a02f57f22a38bc890efe3210d60d79bcf39b80",
     "V1252__m11_paper_request_call_second_person_setting.sql": "98da7480ccaa4b4a6768e85101e84ba894b2242ff2a3231bc8be186295ec61a4",
     "V1280__every_clinical_change_has_its_audit_record.sql": "8e1c06d70aa60910ff9ce6563b0da0c244b7cd9accdc49b1809a2b8b5948a810",
@@ -278,10 +278,11 @@
     "V1350__m12_machine_and_date_rules.sql": "60b9e6c7227060c8899f7250a078295b4ae7e0efb4466138feac42c09d75535e",
     "V1355__m07_kitchen_feed_asks_for_the_care_consent.sql": "ed2fa50e85c750d28d5c99fc96420bd3d4902adfd76a501b3c0690b61bbd5a0e",
     "V1356__m11_a_person_marks_a_result_critical.sql": "fe967bf8a1a880c5e347ee18357572336b03619731880aa5c1c694f3bc79a8dd",
-    "V1357__m08_medicine_compared_with_allergies.sql": "40cea507aa1202007845fe815ed5b90187cc79080a61561f7e54124a40bca978",
+    "V1357__m08_medicine_compared_with_allergies.sql": "a5ce24a5fe432ea4448d7d446b84a36aacb079dc63413a13260003f80d48a61b",
     "V1360__m01_child_linked_to_the_parents_record.sql": "bf3446ae84c415c83b63e8d17c294448adaf9b683fba520bb85005d7ef8e15e6",
     "V1361__m05_diagnosis_code_edition.sql": "03802771cd51130fff879d9059c85d0db48f09521d5420f958e354dc647c9b33",
     "V1380__m01_patient_hospital_number.sql": "0dec21a5cf961b51960f443a820aa8df61139769775459c8860ee3d4de2601f3",
-    "V1385__m10_handover_shift_check.sql": "111c1aeae4e1efe8758682b51c1ca86098e6e0545c6eedbc1c4db7b0ee1cb5d8"
+    "V1385__m10_handover_shift_check.sql": "111c1aeae4e1efe8758682b51c1ca86098e6e0545c6eedbc1c4db7b0ee1cb5d8",
+    "V1386__m11_critical_alert_stated_by_the_service.sql": "58475e29daf50a1aba690c7373029c5934fa25b11e4d0edb04ffd04cb2bc0dea"
   }
 }

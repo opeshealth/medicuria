@@ -36,6 +36,11 @@ public final class TransportRegisterService {
  private org.medicuria.operations.api.ServicePaymentGate payments=org.medicuria.operations.api.ServicePaymentGate.UNCONNECTED;
  @org.springframework.beans.factory.annotation.Autowired(required=false)
  void payments(org.medicuria.operations.api.ServicePaymentGate gate){this.payments=gate;}
+ /** Transport request, "Emergency": Yes or No. Left open, or no request at all, counts as an emergency: nobody waits for an ambulance because of a form. */
+ private static final String EMERGENCY="f6",PLANNED="No";
+ private boolean planned(OperationWorkflow.Actor a,UUID request){
+  return request!=null&&!jdbc.queryForList("SELECT 1 FROM "+S+"cases WHERE cell_id=? AND facility_id=? AND id=? AND screen='trequest' AND fields->>'"+EMERGENCY+"'=?",a.cell(),a.facility(),request,PLANNED).isEmpty();
+ }
  private static String screen(String s){if(s==null||!s.matches("[a-z]{3,24}"))throw new WorkflowViolation("not_found");return s;}
  private void audit(OperationWorkflow.Actor a,String action,UUID commandId,String digest){
   UUID subject=UUID.nameUUIDFromBytes((a.cell()+":"+a.facility()+":M25:transport-register-cases").getBytes(StandardCharsets.UTF_8));
@@ -124,6 +129,7 @@ public final class TransportRegisterService {
    a.require((String)d.getFirst().get("create_permission"));
    var prior=jdbc.queryForList("SELECT id FROM "+S+"cases WHERE cell_id=? AND facility_id=? AND created_by=? AND command_id=?",a.cell(),a.facility(),a.actor(),r.commandId());
    if(!prior.isEmpty())return one(a,(UUID)prior.getFirst().get("id"));
+   if("trequest".equals(sc)&&f.containsKey(EMERGENCY)&&!Set.of("Yes",PLANNED).contains(f.get(EMERGENCY)))throw new WorkflowViolation("invalid_field");
    for(String k:String.valueOf(d.getFirst().get("required")).replaceAll("[{}]","").split(","))
     if(!k.isBlank()&&!f.containsKey(k.strip()))throw new WorkflowViolation("field_required_"+k.strip());
    // The number typed in the first field joins the record to the one before it: assignment to request, trip to assignment. The patient follows.
@@ -166,9 +172,9 @@ public final class TransportRegisterService {
    boolean check=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","vehicle_check_before_dispatch")==1;
    String stepNote=note;
    if("assign".equals(sc)&&"a1".equals(r.step()))stepNote=dispatchable(a,c,check,note);
-   // Paid before the vehicle leaves (V1336). The charge belongs to the request, or to the assignment when nobody wrote a request.
+   // Only a trip somebody said is not an emergency waits. Paid before the vehicle leaves (V1336). The charge belongs to the request, or to the assignment when nobody wrote a request.
    var paid="assign".equals(sc)&&"a1".equals(r.step())?payments.ask(a,org.medicuria.operations.api.ServicePaymentGate.AMBULANCE,
-    c.get("source_case")==null?id:(UUID)c.get("source_case"),(UUID)c.get("patient_ref"),false,r.paymentOverrideReason()):new org.medicuria.operations.api.ServicePaymentGate.Ground(null,null,null);
+    c.get("source_case")==null?id:(UUID)c.get("source_case"),(UUID)c.get("patient_ref"),!planned(a,(UUID)c.get("source_case")),r.paymentOverrideReason()):new org.medicuria.operations.api.ServicePaymentGate.Ground(null,null,null);
    String to=(String)tr.get("to_status");long v=r.expectedVersion()+1;
    jdbc.update("UPDATE "+S+"cases SET status=?,version=?,last_actor=?,payment_basis=COALESCE(?,payment_basis),payment_state=COALESCE(?,payment_state),payment_reason=COALESCE(?,payment_reason),updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",to,v,a.actor(),paid.basis(),paid.state(),paid.reason(),a.cell(),a.facility(),id);
    jdbc.update("INSERT INTO "+S+"steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,note,version,vehicle_check_required)"

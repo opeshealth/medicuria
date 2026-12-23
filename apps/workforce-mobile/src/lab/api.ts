@@ -32,7 +32,7 @@ export interface Specimen {
   identifiersVerified: string[] | null; collectedByName: string | null; collectedByMe: boolean;
 }
 export interface Panel { testCode: string; version: number; requiredAnalytes: string[] | null; missingAnalytes: string[] | null }
-export interface OrderDetail extends LabOrderRow { tests: string[]; panels: Panel[]; specimens: Specimen[] }
+export interface OrderDetail extends LabOrderRow { tests: string[]; panels: Panel[]; specimens: Specimen[]; /** This person may receive a sample they collected (a hospital setting). */ mayReceiveOwn?: boolean }
 
 /** GET /orders/{id} -> order with tests, panels (requiredAnalytes from the TEST configuration the order was placed against) and specimens. */
 export async function orderDetail(orderId: string): Promise<OrderDetail> {
@@ -47,7 +47,7 @@ export async function orderResults(orderId: string): Promise<LabResultRow[]> {
 }
 
 /** GET /config/TEST -> active tests with requiredAnalytes (the analytes entered per test). */
-export interface TestConfig { testCode: string; display?: string | null; status?: string; requiredAnalytes?: string[] | null; unit?: string | null }
+export interface TestConfig { testCode: string; display?: string | null; specimenTypeCode?: string | null; status?: string; requiredAnalytes?: string[] | null; unit?: string | null }
 export async function testCatalogue(): Promise<TestConfig[]> {
   const r = await mx.get<{ versions?: TestConfig[] }>('clinical', `${L}/config/TEST`);
   return (r.versions ?? []).filter((v) => v.status === 'ACTIVE');

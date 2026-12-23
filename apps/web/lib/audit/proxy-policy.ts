@@ -8,7 +8,8 @@ const provenance=new RegExp("^subjects/"+uuid+"/provenance$");
 const rescindHold=new RegExp("^retention/holds/"+uuid+"/rescind$");
 const reviewRetention=new RegExp("^retention/reviews/"+uuid+"/review$");
 const getters=["events","exports","retention/holds","retention/reviews","provenance","record-openings","activity","activity/export","health/sources"];
-const writers=["exports","retention/reviews","retention/holds"];
+/** activity/people writes nothing: it is a POST so that the list of people stays out of the address. */
+const writers=["activity/people","exports","retention/reviews","retention/holds"];
 export function safeSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=4&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&

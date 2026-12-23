@@ -9,6 +9,7 @@ import { AppText } from '../../src/components';
 import { space, colors, type as typeScale } from '../../src/theme';
 import { KButton, KField, KMessage, KScreen, useKit } from '../../src/g7/kit';
 import { staffList, type StaffRow } from '../../src/admin/api';
+import { words } from '../../src/drawn/wire/reception/common';
 import { failText, Heading, useLang } from '../../src/admin/ui';
 
 const S = {
@@ -24,6 +25,7 @@ const S = {
   },
 };
 
+const STATUS: Record<string, [string, string]> = { ONBOARDING: ['joining, not active yet', 'en cours d’arrivée, pas encore actif'], SUSPENDED: ['suspended', 'suspendu'], TERMINATED: ['has left the hospital', 'a quitté l’hôpital'] };
 const norm = (v?: string | null) => (v ?? '').replace(/\s+/g, '').toUpperCase();
 
 export default function StaffIdVerify() {
@@ -36,6 +38,7 @@ export default function StaffIdVerify() {
   const [error, setError] = useState<string | null>(null);
 
   async function look() {
+    if (busy || input.trim().length < 2) return;
     setBusy(true); setError(null); setRows(null);
     try { setRows((await staffList(input.trim(), 0, 10)).items); } catch (e) { setError(failText(e, lang)); } finally { setBusy(false); }
   }
@@ -59,8 +62,8 @@ export default function StaffIdVerify() {
           <View key={r.id} accessible style={{ backgroundColor: k.panel, borderRadius: 18, borderWidth: k.hc ? 2 : 1, borderColor: active ? k.border : colors.danger, padding: space(4), gap: space(1) }}>
             <AppText weight="bold" color={k.text} style={{ fontSize: typeScale.headline }}>{`${r.givenName} ${r.familyName}`}</AppText>
             <AppText weight="bold" color={k.accent}>{r.staffId ?? r.staffNumber ?? '—'}</AppText>
-            <AppText weight="semibold" color={active ? k.text : colors.dangerBg}>{active ? s.active : `${s.inactive} (${r.status})`}</AppText>
-            <AppText variant="secondary" color={k.soft}>{`${s.position}: ${r.positionTitle ?? '—'} · ${s.dept}: ${r.departmentCode ?? '—'}`}</AppText>
+            <AppText weight="semibold" color={active ? k.text : colors.dangerBg}>{active ? s.active : `${s.inactive} (${STATUS[r.status]?.[lang === 'fr' ? 1 : 0] ?? words(r.status)})`}</AppText>
+            <AppText variant="secondary" color={k.soft}>{`${s.position}: ${r.positionTitle ?? '—'} · ${s.dept}: ${words(r.departmentCode) || '—'}`}</AppText>
           </View>
         );
       })}

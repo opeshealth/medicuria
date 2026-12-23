@@ -1041,7 +1041,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
  "disposal": {
   "en": {
    "title": "Disposal",
-   "sub": "",
+   "sub": "Expired, damaged or recalled stock is destroyed with a witness and a certificate",
    "lists": [
     {
      "cols": []
@@ -1051,7 +1051,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
   },
   "fr": {
    "title": "Élimination",
-   "sub": "",
+   "sub": "Le stock périmé, endommagé ou rappelé est détruit devant témoin, avec un certificat",
    "lists": [
     {
      "cols": []

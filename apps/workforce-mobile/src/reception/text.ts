@@ -36,6 +36,7 @@ export function useReceptionText(): ReceptionText {
 }
 
 const CODES: Record<string, [string, string]> = {
+  patient_mismatch: ['The proof is for another record. Search for the patient again.', 'La preuve concerne un autre dossier. Recherchez de nouveau le patient.'],
   evidence_mismatch: ['The name or date of birth does not match the record. Check them again.', 'Le nom ou la date de naissance ne correspond pas au dossier. Vérifiez-les.'],
   evidence_kind_not_accepted: ['This hospital does not accept a name and date of birth check. Use the desk computer.', 'Cet hôpital n’accepte pas le contrôle nom et date de naissance. Utilisez le poste du bureau.'],
   verified_identity_required: ['Booking needs a verified identity. Ask a colleague to verify it first.', 'La réservation exige une identité vérifiée. Demandez d’abord à un collègue de la vérifier.'],

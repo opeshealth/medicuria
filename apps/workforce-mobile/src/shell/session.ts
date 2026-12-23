@@ -7,6 +7,9 @@ import { offline } from '../offline/runtime';
 import { clearAllGateScans } from '../attendance/gateScanStore';
 import { USE_MOCKS } from '../medicuria/flags';
 import { clearPausedForms } from '../drawn/paused';
+import { forgetRows } from '../drawn/wire/rows';
+import { forgetMoney } from '../drawn/wire/money/kit';
+import { forgetUnits } from '../money/units';
 
 /** Staff roles the app supports (server: MobileTokens::STAFF_SCOPES). */
 export type StaffRole = 'doctor' | 'nurse' | 'ward_nurse' | 'lab' | 'radiologist' | 'sonographer' | 'pediatrician' | 'obstetrician' | 'pharmacist' | 'cashier' | 'security' | 'admin';
@@ -15,6 +18,10 @@ export type SessionKind = 'staff' | 'patient';
 export type Session = {
   kind: SessionKind | null;
   role: StaffRole | null;
+  /** The drawn desk the person chose to work at (drawing 22: thirty desks). `role` is the same desk when it is one of the app's older roles, otherwise null. */
+  desk: string | null;
+  /** The sign-in ran out while the app was open: the page stays as it was, covered, until the same person signs in again. */
+  expired: boolean;
   name: string | null;
   /** Signed-in account id (staff user id / patient UUID) — used e.g. to not alarm the emergency declarer. */
   id: string | number | null;
@@ -27,15 +34,15 @@ const KEY = 'opes.session';
 const STAFF_ROLES: StaffRole[] = ['doctor', 'nurse', 'ward_nurse', 'lab', 'radiologist', 'sonographer', 'pediatrician', 'obstetrician', 'pharmacist', 'cashier', 'security', 'admin'];
 export const DEFAULT_LOCK_MINUTES = 5;
 
-let state: Session = { kind: null, role: null, name: null, id: null, lockMinutes: DEFAULT_LOCK_MINUTES, hydrated: false };
+let state: Session = { kind: null, role: null, desk: null, expired: false, name: null, id: null, lockMinutes: DEFAULT_LOCK_MINUTES, hydrated: false };
 const listeners = new Set<() => void>();
 
 function emit(next: Partial<Session>, persist = true) {
   state = { ...state, ...next };
   listeners.forEach((l) => l());
   if (persist) {
-    const { kind, role, name, id, lockMinutes } = state;
-    void writeKey(KEY, JSON.stringify({ kind, role, name, id, lockMinutes }));
+    const { kind, role, desk, name, id, lockMinutes } = state;
+    void writeKey(KEY, JSON.stringify({ kind, role, desk, name, id, lockMinutes }));
   }
 }
 
@@ -51,6 +58,7 @@ export async function hydrateSession(): Promise<Session> {
   emit({
     kind: saved.kind ?? null,
     role: asStaffRole(saved.role ?? null),
+    desk: typeof saved.desk === 'string' ? saved.desk : asStaffRole(saved.role ?? null),
     name: saved.name ?? null,
     id: saved.id ?? null,
     lockMinutes: typeof saved.lockMinutes === 'number' ? saved.lockMinutes : DEFAULT_LOCK_MINUTES,
@@ -69,12 +77,17 @@ export function useSession(): Session {
 
 /** Call after a successful staff sign-in. */
 export function setStaffSession(role: string | null | undefined, name?: string | null, id?: string | number | null) {
-  emit({ kind: 'staff', role: asStaffRole(role), name: name ?? null, id: id ?? null });
+  emit({ kind: 'staff', role: asStaffRole(role), desk: role ?? null, expired: false, name: name ?? null, id: id ?? null });
 }
+
+/** The desk chosen on "Choose where you are working". It only sets the menu and home page; every service checks the person's own rights. */
+export function setDesk(desk: string | null) { emit({ role: asStaffRole(desk), desk }); }
+export function setSessionName(name: string) { emit({ name }); }
+export function setExpired(expired: boolean) { emit({ expired }, false); }
 
 /** Call after a successful patient sign-in. */
 export function setPatientSession(name?: string | null, id?: string | number | null) {
-  emit({ kind: 'patient', role: null, name: name ?? null, id: id ?? null });
+  emit({ kind: 'patient', role: null, desk: null, expired: false, name: name ?? null, id: id ?? null });
 }
 
 /** Staff screen-saver timeout (G9 profile setting). 0 disables it. */
@@ -96,6 +109,7 @@ export async function signOut(opts?: { expired?: boolean }): Promise<void> {
   await clearLockPin().catch(() => undefined);
   // Paused forms belong to the person signing out (drawing 22): never left for the next user.
   await clearPausedForms().catch(() => undefined);
+  forgetRows(); forgetMoney(); forgetUnits();
   await setToken(null);
-  emit({ kind: null, role: null, name: null, id: null });
+  emit({ kind: null, role: null, desk: null, expired: false, name: null, id: null });
 }

@@ -9,7 +9,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AppText, Button, Screen, Watermark } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
 import { space } from '../../../src/theme';
-import { Duty, getMyShifts, setDuty, Shift } from '../../../src/g9/api';
+import { Duty, getMyShifts, jobName, setDuty, Shift } from '../../../src/g9/api';
 import { FEATURE_READY } from '../../../src/medicuria/features';
 import { keepsDay, ShiftFilterBar, type ShiftFilter } from '../../../src/g9/shiftFilter';
 import { useT } from '../../../src/i18n/g9';
@@ -37,6 +37,7 @@ export default function ShiftDetail() {
 
   const [shifts, setShifts] = useState<Shift[] | null>(null);
   const [recent, setRecent] = useState<Shift[]>([]);
+  const [weekKnown, setWeekKnown] = useState(false);
   const [duty, setDutyState] = useState<Duty | null>(null);
   const [filter, setFilter] = useState<ShiftFilter>('all');
   const [busy, setBusy] = useState(false);
@@ -47,6 +48,7 @@ export default function ShiftDetail() {
       const r = await getMyShifts();
       setShifts(r.shifts);
       setRecent(r.recent);
+      setWeekKnown(r.weekKnown);
       setDutyState(r.duty);
       setError(null);
     } catch {
@@ -109,7 +111,7 @@ export default function ShiftDetail() {
         <Watermark />
         <View style={{ padding: space(5), gap: space(3), maxWidth: 640, alignSelf: 'center', width: '100%' }}>
           {error ? <AppText color={palette.danger} accessibilityRole="alert">{error}</AppText> : null}
-          <AppText>{t.shiftMissing}</AppText>
+          {error ? null : <AppText>{t.shiftMissing}</AppText>}
           <Button label={t.allShifts} onPress={() => router.replace('/(staff)/shifts' as never)} />
         </View>
       </Screen>
@@ -118,7 +120,7 @@ export default function ShiftDetail() {
 
   const kind = kindOf(shift);
   const status = statusText(tt, shift.attendance ?? null, shift.starts_at);
-  const dayEntries = days.map((d) => ({ d, list: (shifts ?? []).filter((s) => sameDay(s.starts_at, d)) }));
+  const dayEntries = days.map((d) => ({ d, list: all.filter((s) => sameDay(s.starts_at, d)) })).filter((x, i) => weekKnown || i === 0 || x.list.length > 0);
 
   return (
     <Screen padded={false} style={{ gap: 0 }}>
@@ -156,7 +158,7 @@ export default function ShiftDetail() {
         </Card>
 
         <Card title={t.role}>
-          <AppText weight="semibold" style={{ textTransform: 'capitalize' }}>{shift.role}</AppText>
+          <AppText weight="semibold" >{jobName(language) || '—'}</AppText>
         </Card>
 
         <Card title={t.attendance}>
@@ -204,10 +206,10 @@ export default function ShiftDetail() {
               const isCurrent = list.some((s) => s.id === shift.id);
               if (!list.length) {
                 return (
-                  <View key={`off-${d.getTime()}`} accessible accessibilityLabel={`${dayLong(d)}. ${t.restDay}`}
+                  <View key={`off-${d.getTime()}`} accessible accessibilityLabel={`${dayLong(d)}. ${t.noShiftPublished}`}
                     style={[styles.weekRow, { borderColor: highContrast ? '#000' : palette.silverMist }]}>
                     <AppText variant="secondary" weight="semibold" color={palette.slate} style={{ width: 92 }}>{d.toLocaleDateString(locale, { weekday: 'short', day: 'numeric' })}</AppText>
-                    <AppText variant="secondary" color={palette.slate} style={{ flex: 1 }}>{t.restDay}</AppText>
+                    <AppText variant="secondary" color={palette.slate} style={{ flex: 1 }}>{t.noShiftPublished}</AppText>
                   </View>
                 );
               }

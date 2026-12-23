@@ -25,7 +25,9 @@ let server,browser,assertions=0;
 const pass=()=>assertions++;
 const A="11111111-1111-4111-8111-111111111111",B="22222222-2222-4222-8222-222222222222",C="33333333-3333-4333-8333-333333333333";
 const defer=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
-const detail=id=>({patientId:id,identityStatus:"PROVISIONAL",revision:1,mergedInto:null,legalName:"SYNTHETIC",dateOfBirth:null,estimatedAgeYears:null,birthInformation:"UNKNOWN",language:"en",history:[]});
+/** Two patients the search tells apart by name; the hospital number is what the page shows beside it. */
+const NAMES={[A]:"SYNTHETIC FIRST",[B]:"SYNTHETIC SECOND"},NUMBERS={[A]:"SPH-0000001",[B]:"SPH-0000002"};
+const detail=id=>({patientId:id,patientNumber:NUMBERS[id],identityStatus:"PROVISIONAL",revision:1,mergedInto:null,legalName:NAMES[id],dateOfBirth:null,estimatedAgeYears:null,birthInformation:"UNKNOWN",language:"en",history:[]});
 const attribute=(id,value)=>({attributeId:id,kind:"ALIAS",code:null,fields:{value},createdAt:"2026-11-28T00:00:00Z"});
 const fresh=()=>({attributes:{[A]:[attribute(C,"Synthetic A alias")],[B]:[]},commands:[],status:0,invalid:false,saveHold:null,readHold:{}});
 let fixture=fresh();
@@ -41,7 +43,7 @@ try{
   const url=new URL(req.url,"http://localhost"),base="/api/registry/proxy/";
   if(url.pathname==="/"){res.setHeader("content-type","text/html");res.end('<!doctype html><html><head><meta charset="utf-8"><title>Synthetic M01 fixture</title></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>');return;}
   if(url.pathname==="/bundle.js"){res.setHeader("content-type","application/javascript");res.end(await readFile(path.join(temporary,"bundle.js")));return;}
-  if(url.pathname===base+"page"){reply(res,200,{items:[detail(A),detail(B)]});return;}
+  if(url.pathname===base+"search"){reply(res,200,{items:[A,B].map(patientId=>({patientId,identityStatus:"PROVISIONAL",revision:1,basis:"NAME"}))});return;}
   if(url.pathname.startsWith(base+"read/")){reply(res,200,detail(url.pathname.split('/').at(-1)));return;}
   if(url.pathname.startsWith(base+"candidates/")){reply(res,200,{items:[]});return;}
   if(url.pathname===base+"attribute-codes"){reply(res,200,{items:[]});return;}
@@ -61,17 +63,19 @@ try{
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
  const context=await browser.newContext(),page=await context.newPage();page.setDefaultTimeout(5000);page.on("pageerror",error=>console.error("M01_FIXTURE_CLIENT_ERROR",error.message));page.on("dialog",dialog=>dialog.dismiss());
  const button=name=>page.getByRole("button",{name,exact:true}),value=()=>page.locator('#at-value');
- const pick=async id=>{await button(id.slice(0,8)).click();await button('Open selected patient').click();};
+ // As staff do it: search, then select the patient; "Change patient" goes back to the search and asks first when something is typed.
+ const pick=async id=>{await page.locator('#m01-q').fill('SYNTHETIC');await button('Search').click();await button('Select: '+NAMES[id]).click();await page.getByText(NUMBERS[id]).first().waitFor();};
+ const change=()=>button('Change patient').click();
  const ready=()=>page.waitForFunction(()=>{const input=document.querySelector('#at-kind');return input&&!input.disabled&&!input.closest('fieldset').disabled;});
  const open=async()=>{fixture=fresh();await page.goto(origin);await pick(A);await ready();};
- await open();await page.locator('#at-kind').selectOption('ALIAS');await value().fill('SYNTHETIC UNSAVED A');await pick(B);await page.getByRole('dialog').waitFor();await button('Keep editing').click();assert.equal(await value().inputValue(),'SYNTHETIC UNSAVED A');assert.equal(fixture.commands.length,0);pass();
- await button('Open selected patient').click();await button('Discard changes').click();await ready();assert.equal(await value().inputValue(),'');assert.equal((await page.locator('[data-m01-attributes]').innerText()).includes('Synthetic A alias'),false);pass();
- await page.locator('#at-kind').selectOption('ALIAS');await value().fill('SYNTHETIC SAVED B');fixture.saveHold=defer();await button('Add').click();assert.equal(await value().isDisabled(),true);await button(A.slice(0,8)).click();await button('Open selected patient').click();assert.equal(await value().inputValue(),'SYNTHETIC SAVED B');assert.equal(fixture.commands.at(-1).id,B);fixture.saveHold.resolve();fixture.saveHold=null;await page.getByText('Saved.',{exact:true}).waitFor();assert.equal(await value().inputValue(),'');pass();
+ await open();await page.locator('#at-kind').selectOption('ALIAS');await value().fill('SYNTHETIC UNSAVED A');await change();await page.getByRole('dialog').waitFor();await button('Keep editing').click();assert.equal(await value().inputValue(),'SYNTHETIC UNSAVED A');assert.equal(fixture.commands.length,0);pass();
+ await change();await button('Discard changes').click();await pick(B);await ready();assert.equal(await value().inputValue(),'');assert.equal((await page.locator('[data-m01-attributes]').innerText()).includes('Synthetic A alias'),false);pass();
+ await page.locator('#at-kind').selectOption('ALIAS');await value().fill('SYNTHETIC SAVED B');fixture.saveHold=defer();await button('Add').click();assert.equal(await value().isDisabled(),true);await change();assert.equal(await page.getByRole('dialog').count(),0);assert.equal(await page.locator('#m01-q').count(),0);assert.equal(await value().inputValue(),'SYNTHETIC SAVED B');assert.equal(fixture.commands.at(-1).id,B);fixture.saveHold.resolve();fixture.saveHold=null;await page.getByText('Saved.',{exact:true}).waitFor();assert.equal(await value().inputValue(),'');pass();
  await page.reload();await pick(B);await ready();assert.equal((await page.locator('[data-m01-attributes]').innerText()).includes('SYNTHETIC SAVED B'),true);pass();
  await page.locator('#at-kind').selectOption('ALIAS');await value().fill('SYNTHETIC RETRY B');fixture.status=503;await button('Add').click();await page.getByText(/Refused: synthetic failure/).waitFor();assert.equal(await value().inputValue(),'SYNTHETIC RETRY B');const commandId=fixture.commands.at(-1).commandId;await button('Add').click();await page.getByText('Saved.',{exact:true}).waitFor();assert.equal(fixture.commands.at(-1).commandId,commandId);pass();
  await value().fill('SYNTHETIC INVALID ACK');fixture.invalid=true;await button('Add').click();await page.getByText('Save not confirmed. Keep these values and retry.',{exact:true}).waitFor();assert.equal(await value().inputValue(),'SYNTHETIC INVALID ACK');assert.equal(await page.getByText('Saved.',{exact:true}).count(),0);pass();
- await pick(A);await button('Save attribute and continue').click();await ready();assert.equal(fixture.commands.at(-1).id,B);assert.equal((await page.locator('[data-m01-attributes]').innerText()).includes('SYNTHETIC INVALID ACK'),false);pass();
- await open();fixture.readHold.B=defer();await pick(B);assert.equal((await page.locator('[data-m01-attributes]').innerText()).includes('Synthetic A alias'),false);await pick(A);await ready();fixture.readHold.B.resolve();await page.waitForTimeout(50);assert.equal((await page.locator('[data-m01-attributes]').innerText()).includes('Synthetic A alias'),true);pass();
+ await change();await button('Save attribute and continue').click();await pick(A);await ready();assert.equal(fixture.commands.at(-1).id,B);assert.equal((await page.locator('[data-m01-attributes]').innerText()).includes('SYNTHETIC INVALID ACK'),false);pass();
+ await open();fixture.readHold[B]=defer();await change();await pick(B);assert.equal((await page.locator('[data-m01-attributes]').innerText()).includes('Synthetic A alias'),false);await change();await pick(A);await ready();fixture.readHold[B].resolve();await page.waitForTimeout(50);assert.equal((await page.locator('[data-m01-attributes]').innerText()).includes('Synthetic A alias'),true);pass();
  await page.locator('#at-why').fill('ENTERED_IN_ERROR');await button('Retire').click();await page.getByText('Saved.',{exact:true}).waitFor();assert.equal(fixture.attributes[A].length,0);assert.equal(await page.locator('#at-why').inputValue(),'');pass();
  for(const status of [401,403,404]){await open();await page.locator('#at-kind').selectOption('ALIAS');await value().fill('SYNTHETIC PRIVATE '+status);fixture.status=status;await button('Add').click();await page.waitForFunction(()=>!document.querySelector('#at-value'));assert.equal((await page.locator('body').innerText()).includes('SYNTHETIC PRIVATE'),false);pass();}
  const storage=await page.evaluate(()=>JSON.stringify({local:{...localStorage},session:{...sessionStorage}}));assert.equal(storage.includes('SYNTHETIC PRIVATE'),false);pass();

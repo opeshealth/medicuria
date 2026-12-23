@@ -241,12 +241,12 @@ export function cashBankFigure(rows:unknown):string|null{
  return moneyOf((rows as DRow[]).reduce((n,r)=>n+nOf(r.balanceMinor),0),[...cur][0]);
 }
 /** Owed to suppliers: supplier invoices (M21 supplier statements) less supplier payments (a reversal adds back). One currency only, else null. */
-export function owedToSuppliers(st:unknown,pay:unknown):string|null{
+export function owedToSuppliers(st:unknown,pay:unknown,hospitalCurrency="",lang:"en"|"fr"="en"):string|null{
  if(!Array.isArray(st)||!Array.isArray(pay))return null;
  const cur=new Set((st as DRow[]).map(r=>String(r.currency??"")).filter(Boolean));if(cur.size>1)return null;
  const inv=(st as DRow[]).reduce((n,r)=>n+nOf(r.invoicedMinor),0);
  const paid=(pay as DRow[]).reduce((n,r)=>n+(r.reversesPaymentId?-Math.abs(nOf(r.amountMinor)):Math.abs(nOf(r.amountMinor))),0);
- return moneyOf(inv-paid,cur.size?[...cur][0]:"");
+ return moneyOf(inv-paid,cur.size?[...cur][0]:hospitalCurrency,lang);
 }
 /** Active staff headcount from the M24 staff register (m24:staff_read, held by the director). The server counts; a refusal leaves the tile "Not connected". */
 function useStaffCount(on:boolean){
@@ -384,7 +384,12 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
  const people=useRead("/api/hr/proxy/staff-directory",view==="supplies"||view==="home"||view==="approvals"||view==="delegation"||view==="followup"||view==="account"||view==="reports"||view==="announce"||view==="departments"||view==="quality",b=>{const l=listOf(b);if(!l)return null;const m=new Map<string,string>();
   for(const r of l){const u=either(r,"userRef","user_ref"),n=either(r,"displayName","display_name");if(u&&n)m.set(u,n);}return m;});
  const onDuty=useRead("/api/hr/proxy/on-duty/now",view==="staff"||view==="reports",b=>b&&typeof b==="object"&&typeof (b as {onDuty?:unknown}).onDuty==="number"?(b as {onDuty:number}).onDuty:null);
- const vacant=useRead("/api/hr/proxy/establishment",view==="staff"||view==="reports",b=>b&&typeof b==="object"&&typeof (b as {vacantTotal?:unknown}).vacantTotal==="number"?(b as {vacantTotal:number}).vacantTotal:null);
+ const vacant=useRead("/api/hr/proxy/establishment",view==="staff"||view==="reports",b=>{
+  // HR answers without a number while no post has been planned for any job: that is an answer, not a failed read.
+  if(!b||typeof b!=="object"||!("vacantTotal" in b))return null;
+  const n=(b as {vacantTotal:unknown}).vacantTotal;return typeof n==="number"?n:n===null?"unplanned" as const:null;});
+ /** The wards of this hospital by their code, so the bars name the ward; a ward the list does not know keeps the word the statistics gave. */
+ const wardList=useRead("/api/beds/proxy/census",view==="activity",b=>{const l=(b as {wards?:unknown}|null)?.wards;return Array.isArray(l)?new Map((l as DRow[]).filter(x=>x.ward&&x.name).map(x=>[String(x.ward),String(x.name)])):null;});
  const leaves=useRead("/api/hr/proxy/leave-requests?status=APPROVED&size=100",view==="staff"||view==="reports",listOf);
  const onLeave=Array.isArray(leaves)?leaves.filter(r=>either(r,"fromDate","from_date").slice(0,10)<=today&&either(r,"toDate","to_date").slice(0,10)>=today).length:leaves;
  const actions=useGovList("actions",view==="followup"||view==="home",tick);
@@ -577,7 +582,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
 
  /* Staff summary (drawn print): the HR figures read for this screen (M24 through the HR api); a figure not read prints "Not read", never zero. */
  const notRead=tr("Not read","Non lu");
- const staffSummary=()=>{const n=(v:unknown)=>typeof v==="number"?String(v):notRead;const f=staffFig&&typeof staffFig==="object"?staffFig:null;
+ const staffSummary=()=>{const n=(v:unknown)=>typeof v==="number"?String(v):v==="unplanned"?tr("No posts planned yet","Aucun poste planifié pour l’instant"):notRead;const f=staffFig&&typeof staffFig==="object"?staffFig:null;
   const abs=(f?.absenceThisMonth??null) as DRow|null;
   doc(tr("Staff summary","Synthèse du personnel"),<>
    <DocTable head={[tr("Item","Élément"),tr("Value","Valeur")]} rows={[[tr("Employed","Employés"),n(staffCount)],[tr("On duty now","En service"),n(onDuty)],[tr("On leave today","En congé"),n(onLeave)],[tr("Posts vacant","Postes vacants"),n(vacant)],
@@ -609,7 +614,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
  /* A home tile without its figure: still reading, not read, or refused. Reading is never said as "Not connected", and none of them is a zero. */
  /** A tile opens its page only when that page is on this job's menu. */
  const goTo=(v:View)=>MENUS[role].includes(v)?()=>go(v):undefined;
- const noFigure=(read:unknown)=>read===null?{value:"…"}:{value:"—",tone:"off" as const,hint:read==="unavailable"?tr("Could not be read","N’a pas pu être lu"):tr("Not read","Non lu")};
+ const noFigure=(read:unknown)=>read===null?{value:"…"}:Array.isArray(read)&&read.length===0?{value:"—",tone:"off" as const,hint:tr("Nothing recorded yet","Rien d’enregistré pour l’instant")}:{value:"—",tone:"off" as const,hint:read==="unavailable"?tr("Could not be read","N’a pas pu être lu"):tr("Not read","Non lu")};
  /* Drawn as bars, oldest day first. Days in more than one currency cannot share a scale: they stay a table. */
  const moneyFive=(all:ReturnType<typeof closingsByDay>)=>{const five=all.slice(0,5).reverse(),code=five[0]?.currency;
   return five.every(c=>c.currency===code&&c.received>=0)?<Bars items={five.map(c=>[c.day.slice(8,10)+"/"+c.day.slice(5,7),c.received] as [string,number])} empty="" fmt={v=>moneyOf(v,code,L==="fr"?"fr":"en")}/>
@@ -718,7 +723,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
    (cashBankFigure(cashBank)?{label:tr("Cash and bank","Caisse et banque"),value:cashBankFigure(cashBank)!,icon:Landmark,go:()=>dialog(tr("Cash and bank","Caisse et banque"),<Table cols={[tr("Account","Compte"),tr("Balance","Solde")]} rows={(cashBank as DRow[]).map((x,i)=>({key:String(x.accountCode??i)+String(x.currency??""),cells:[<><b>{String(x.name??"")}</b><small className="tnum">{String(x.accountCode??"")}</small></>,<span key="b" className="tnum">{amt(x.balanceMinor,x.currency)}</span>]}))}/>)}:ncKpi(tr("Cash and bank","Caisse et banque"),Landmark,cashBank)),
    (f=>({label:tr("Owed by insurers","Dû par les assureurs"),icon:Clock,...(f?{value:f,tone:"warn" as const,
     go:()=>dialog(tr("Owed by insurers","Dû par les assureurs"),<><Table cols={[tr("Currency","Devise"),tr("Owed by insurers","Dû par les assureurs")]} rows={(periodSum as DRow[]).map(x=>({key:String(x.currency),cells:[String(x.currency),<span key="o" className="tnum">{amt(x.owedByInsurersMinor,x.currency)}</span>]}))}/><FigureTable rows={perRows.filter(r=>r.indicatorKey==="finance.outstanding_patient_amount"||r.indicatorKey==="finance.outstanding_payer_amount")} caption={tr("Owed","Dû")} showArea={false}/></>)}:noFigure(periodSum))}))(summaryFigure(periodSum,"owedByInsurersMinor",L)) as Kpi,
-   (f=>f?{label:tr("Owed to suppliers","Dû aux fournisseurs"),value:f,icon:Truck,go:()=>dialog(tr("Owed to suppliers","Dû aux fournisseurs"),<Kv rows={[[tr("Owed to suppliers","Dû aux fournisseurs"),<span key="v" className="tnum">{f}</span>],[tr("Source","Source"),tr("Supplier invoices less payments recorded","Factures fournisseurs moins paiements enregistrés")]]}/>)}:ncKpi(tr("Owed to suppliers","Dû aux fournisseurs"),Truck,statements===null||supPaid===null?null:Array.isArray(statements)?supPaid:statements))(owedToSuppliers(statements,supPaid))]}/>
+   (f=>f?{label:tr("Owed to suppliers","Dû aux fournisseurs"),value:f,icon:Truck,go:()=>dialog(tr("Owed to suppliers","Dû aux fournisseurs"),<Kv rows={[[tr("Owed to suppliers","Dû aux fournisseurs"),<span key="v" className="tnum">{f}</span>],[tr("Source","Source"),tr("Supplier invoices less payments recorded","Factures fournisseurs moins paiements enregistrés")]]}/>)}:ncKpi(tr("Owed to suppliers","Dû aux fournisseurs"),Truck,statements===null||supPaid===null?null:Array.isArray(statements)?supPaid:statements))(owedToSuppliers(statements,supPaid,cur,L))]}/>
   <Card title={tr("Daily closings","Clôtures journalières")} id="mo-close">{closings===null?<Busy/>:!Array.isArray(closings)?<NcTable cols={closingCols} why={tr("The cashier’s daily closings could not be read.","Les clôtures journalières de la caisse n’ont pas pu être lues.")}/>:closings.length===0?<Empty>{tr("No closed till.","Aucune caisse clôturée.")}</Empty>
    :<Table cols={closingCols} rows={closingsByDay(closings).reverse().map(c=>({key:c.day+c.currency,cells:[<span key="d" className="tnum">{dmy(c.day)}{c.variance!==0&&<> <Pill tone="warn">{tr("Difference","Écart")}</Pill></>}</span>,<span key="r" className="tnum">{m(c.received,c.currency)}</span>,<span key="p" className="tnum">{m(c.paidOut,c.currency)}</span>,<span key="n" className="tnum">{m(c.net,c.currency)}</span>,<Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>go("money",c.day)}/>]}))}/>}</Card>
   <Grid n={2}>{areaState(period,"finance").kind!=="hide"&&<Card title={tr("Revenue by department","Recettes par service")} id="mo-dept">{waitFor(period,"finance",byDept.length===0?<p className="note">{tr("A charge does not carry its department yet, so revenue cannot be split.","Un acte ne porte pas encore son service : les recettes ne peuvent pas être réparties.")}</p>:<Bars items={byDept.map(r=>[departmentName(Object.values(r.dims).join(" · "),L)??"",num(r)??0] as [string,number])} empty="" fmt={v=>m(v,cur)}/>)}</Card>}
@@ -728,7 +733,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
  const tiles:{a:StatArea;k:string;label:string;icon:LucideIcon}[]=[
   {a:"outpatient",k:"outpatient.consultations_completed",label:tr("Outpatients","Consultants"),icon:Stethoscope},{a:"triage",k:"triage.emergency_registrations",label:tr("Emergencies","Urgences"),icon:Siren},
   {a:"inpatient",k:"inpatient.admissions",label:tr("Admissions","Admissions"),icon:BedDouble},{a:"surgery",k:"surgery.cases_completed",label:tr("Operations","Interventions"),icon:Activity}];
- const wards=bucketsOf(perRows,"inpatient.bed_occupancy_rate","ward").map(r=>[departmentName(r.dims.ward,L)??r.dims.ward,num(r)??0] as [string,number]);
+ const wards=bucketsOf(perRows,"inpatient.bed_occupancy_rate","ward").map(r=>[departmentName((wardList instanceof Map?wardList.get(r.dims.ward):undefined)??r.dims.ward,L)??r.dims.ward,num(r)??0] as [string,number]);
  const waits=([["outpatient.wait_mean_minutes",tr("Consultation","Consultation")],["triage.emergency_wait_mean_minutes",tr("Emergency","Urgences")]] as const).flatMap(([k,l])=>{const v=num(rowOf(perRows,k));return v===null?[]:[[l,Math.round(v)] as [string,number]];});
  const sexRows=bucketsOf(perRows,"outpatient.registrations","sex"),sexAll=sexRows.reduce((n,r)=>n+(num(r)??0),0);
  const sexes=sexAll===0?[]:sexRows.map(r=>[r.dims.sex==="male"?tr("Male","Hommes"):r.dims.sex==="female"?tr("Female","Femmes"):tr("Not recorded","Non renseigné"),Math.round(100*(num(r)??0)/sexAll)] as [string,number]);
@@ -794,7 +799,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
  const byDepartment=staffFig&&typeof staffFig==="object"?staffFig.byDepartment as DRow[]:[];
  /** A job without the staff files still sees the number employed: the HR figures count the active people of each department. */
  const employed=typeof staffCount==="number"?staffCount:staffCount!==null&&byDepartment.length?byDepartment.reduce((n,x)=>n+nOf(x.active),0):staffCount;
- const staffTile=(label:string,icon:LucideIcon,read:unknown,tone?:Kpi["tone"]):Kpi=>typeof read==="number"?{label,value:String(read),icon,tone}:{label,icon,...noFigure(read)};
+ const staffTile=(label:string,icon:LucideIcon,read:unknown,tone?:Kpi["tone"]):Kpi=>typeof read==="number"?{label,value:String(read),icon,tone}:read==="unplanned"?{label,value:"—",icon,tone:"off",hint:tr("No posts planned yet","Aucun poste planifié pour l’instant")}:{label,icon,...noFigure(read)};
  const staffCard=(items:[string,number][],empty:string,note?:string)=>staffFig===null?<Busy/>:typeof staffFig!=="object"?<NotConnected why={tr("HR staff figures could not be read.","Les chiffres du personnel n’ont pas pu être lus.")}/>:<><Bars items={items} empty={empty}/>{note&&<p className="fnote">{note}</p>}</>;
  const absence=(staffFig&&typeof staffFig==="object"?staffFig.absenceThisMonth??{}:{}) as DRow;
  const staff=<>

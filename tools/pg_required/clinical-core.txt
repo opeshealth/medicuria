@@ -117,3 +117,4 @@ PatientNumberPgIntegrationTest
 ReceptionQueueHttpPgIntegrationTest
 NursingHandoverNoteRolePgIntegrationTest
 ArrivalAwaitingTriagePgIntegrationTest
+RestrictedRecordsPgIntegrationTest

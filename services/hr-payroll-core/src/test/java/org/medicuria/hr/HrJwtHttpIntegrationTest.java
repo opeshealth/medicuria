@@ -147,7 +147,9 @@ class HrJwtHttpIntegrationTest {
   assertEquals(401,call("GET",path,token(KEYS,ISSUER,AUDIENCE,USER_A,read,-10,600,Map.of(),CELL,FAC),null).statusCode(),"expired grant");
   assertEquals(401,call("GET",path,token(KEYS,ISSUER,AUDIENCE,USER_A,read,3600,600,Map.of(),CELL,FAC),null).statusCode(),"grant longer than 15 minutes");
   assertEquals(403,call("GET",path,token(KEYS,ISSUER,AUDIENCE,USER_A,List.of("m24:root"),600,600,Map.of(),CELL,FAC),null).statusCode(),"a right this service does not know gives nothing");
-  assertEquals(403,call("GET",path,token(KEYS,ISSUER,AUDIENCE,USER_A,List.of("m24:staff_read","m24:staff_read"),600,600,Map.of(),CELL,FAC),null).statusCode(),"duplicate grant entries");
+  String twice=token(KEYS,ISSUER,AUDIENCE,USER_A,List.of("m24:staff_read","m24:staff_read","m24:root"),600,600,Map.of(),CELL,FAC);
+  assertEquals(200,call("GET",path,twice,null).statusCode(),"a right named twice, beside one this service does not know, is that one right");
+  assertEquals(403,call("POST","/departments",twice,"{\"code\":\"TWICE\",\"name\":\"T\"}").statusCode(),"and gives nothing more");
   assertEquals(403,call("GET",path,token(KEYS,ISSUER,AUDIENCE,USER_A,List.of(),600,600,Map.of(),CELL,FAC),null).statusCode(),"empty grant list");
   assertEquals(401,call("GET",path,token(KEYS,ISSUER,AUDIENCE,USER_A,read,600,600,Map.of("medicuria_facility","nope"),CELL,FAC),null).statusCode(),"malformed scope claim");
   var none=new PlainJWT(new JWTClaimsSet.Builder().issuer(ISSUER).audience(AUDIENCE).subject(USER_A.toString()).expirationTime(java.util.Date.from(Instant.now().plusSeconds(600))).build()).serialize();

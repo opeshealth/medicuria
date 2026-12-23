@@ -616,7 +616,7 @@ public final class MedicationJdbc extends MedicationSupport {
   for(var r:own){
    UUID patient=UUID.fromString((String)r.get("patientId"));
    r.put("paymentState",answer==null?ServicePayment.UNKNOWN:answer.together(List.of(UUID.fromString((String)r.get("orderId")))));
-   r.put("paysLater",later.contains(patient)||answer!=null&&answer.paysLater().contains(patient)||ServicePayment.urgent(((String)r.get("priority")).toUpperCase(Locale.ROOT)));
+   r.put("paysLater",later.contains(patient)||answer!=null&&answer.later(patient,List.of(UUID.fromString((String)r.get("orderId"))))||ServicePayment.urgent(((String)r.get("priority")).toUpperCase(Locale.ROOT)));
   }
   return rows;
  }

@@ -17,6 +17,8 @@ public enum ArrivalOption {
  OPEN_ARRIVAL_HOURS("openArrivalHours",0,168,24),
  /** Hours a patient who is not yet eligible stays held for a consultation point; no default here: the installation's value then applies. */
  HOLD_EXPIRY_HOURS("holdExpiryHours",1,720,null),
+ /** Hours after an emergency arrival at the latest until new orders are paid first again (V1249, patient_in_emergency holds the same default). */
+ EMERGENCY_PAYS_LATER_HOURS("emergencyPaysLaterHours",1,720,72),
  /** Whether an emergency arrival sends the escalation message at once. */
  EMERGENCY_ARRIVAL_ALERT("emergencyArrivalAlert",true),
  /** Whether the triage nurses are told when the reassessment time of the hospital's own acuity policy has passed. */

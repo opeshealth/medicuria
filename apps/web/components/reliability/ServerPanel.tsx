@@ -1,5 +1,5 @@
 "use client";
-import {AlertTriangle,Clock,Cpu,Database,HardDrive,MemoryStick,RefreshCw,Server} from "lucide-react";
+import {AlertTriangle,Clock,Cpu,Database,HardDrive,MemoryStick,RefreshCw,Server,Activity} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {Badge,Empty,FailureView,Loading,fmtTime,styles,toneFor,useLoad,useRl,humanize} from "./ui";
 import {call} from "../../lib/reliability/client";
@@ -64,7 +64,7 @@ export function ServerPanel(){
     {x.sub&&<p className={styles.hint}>{x.sub}</p>}
    </li>)}
   </ul>
-  <h3>{t("sh.services")}</h3>
+  <h3><Activity aria-hidden="true" size={18}/> {t("sh.services")}</h3>
   {d.services.length===0?<Empty message="hl.none" hint={false}/>:<>
    {down.length>0&&<p><Badge tone={toneFor("DOWN")}>{t("sh.down")}</Badge> {down.map(s=>s.name).join(", ")}</p>}
    <div className={styles.tableWrap}><table className={styles.table}>
@@ -80,7 +80,7 @@ export function ServerPanel(){
   </dl>}
   <h3><AlertTriangle aria-hidden="true" size={18}/> {t("sh.errors")}</h3>
   <ul className={styles.hub}>{counts.map(([k,n])=><li key={k} className={styles.card}><h3>{t(k)}</h3><strong className={styles.mono}>{n}</strong> </li>)}</ul>
-  <h3>{t("sh.recent")}</h3>
+  <h3><Clock aria-hidden="true" size={18}/> {t("sh.recent")}</h3>
   {e.recent.length===0?<p className={styles.hint}>{t("sh.noRecent")}</p>:
    <ul className={styles.list}>{e.recent.map((r,i)=><li key={i}><Badge tone={toneFor(r.level==="ERROR"?"DOWN":"DEGRADED")}>{enumLabel(lang,"level",r.level)}</Badge> {fmtTime(lang,r.occurredAt)} <span>{humanize(r.eventType)}</span> — {r.message}</li>)}</ul>}
  </section>;

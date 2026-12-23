@@ -12093,17 +12093,25 @@
                "NO_PRICE",
                "NOT_CHARGED"
               ]
+             },
+             "paysLater": {
+              "type": "boolean",
+              "description": "Present and true when the service was ordered while the patient was an emergency: it is given before the payment, also after the emergency has ended."
              }
             }
            }
           },
           "paysLater": {
            "type": "array",
-           "description": "Those of the given patients who are treated before they pay: admitted now, or the last arrival was an emergency that pays later.",
+           "description": "Those of the given patients who are treated before they pay: admitted now, or an emergency now (visit type, payment choice or an emergency case), read from the clinical rule at this moment. Empty and paysLaterKnown false when it cannot be read.",
            "items": {
             "type": "string",
             "format": "uuid"
            }
+          },
+          "paysLaterKnown": {
+           "type": "boolean",
+           "description": "False when it cannot be told now who is admitted or an emergency. The payment states still hold."
           }
          }
         }
@@ -12121,6 +12129,9 @@
      },
      "409": {
       "description": "The stated work cannot be done in the current state."
+     },
+     "503": {
+      "description": "billing_unavailable or module_not_authorized: billing is down. The department goes on with the care and records it."
      },
      "422": {
       "description": "Invalid input."

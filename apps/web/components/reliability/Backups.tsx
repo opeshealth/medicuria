@@ -1,5 +1,5 @@
 "use client";
-import {MousePointerClick,RefreshCw,Search,ShieldCheck} from "lucide-react";
+import {MousePointerClick,RefreshCw,Search,ShieldCheck,DatabaseBackup,ListChecks} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
 import {call} from "../../lib/reliability/client";
@@ -43,7 +43,7 @@ function Body(){
  };
  return <>
   <section className={styles.panel} aria-labelledby="c-h">
-   <h2 id="c-h">{t("bk.catalogue")}</h2>
+   <h2 id="c-h"><DatabaseBackup aria-hidden="true" size={20}/> {t("bk.catalogue")}</h2>
    <div className={styles.filters}>
     <Field id="bk-k" label={t("bk.filterKind")}><select id="bk-k" className={styles.input} value={kind} onChange={e=>{setKind(e.target.value);setPage(0);}}><option value="">{t("common.any")}</option>{["FULL","INCREMENTAL","WAL_ARCHIVE"].map(x=><option key={x} value={x}>{enumLabel(lang,"kind",x)}</option>)}</select></Field>
     <Field id="bk-s" label={t("bk.filterStatus")}><select id="bk-s" className={styles.input} value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}><option value="">{t("common.any")}</option>{["RECORDED","VERIFIED","VERIFICATION_FAILED"].map(x=><option key={x} value={x}>{enumLabel(lang,"bk",x)}</option>)}</select></Field>
@@ -67,7 +67,7 @@ function Body(){
    </>}
   </section>
   <section className={styles.panel} aria-labelledby="v-h" aria-live="polite">
-   <h2 id="v-h">{t("bk.verification")}</h2>
+   <h2 id="v-h"><ShieldCheck aria-hidden="true" size={20}/> {t("bk.verification")}</h2>
    {!sel?<p className={styles.hint}>{t("bk.pick")}</p>:detail.phase==="loading"&&!b?<Loading/>:detail.phase==="failed"?<FailureView failure={detail.failure!} onRetry={detail.reload}/>:!b?<Empty/>:<>
     <dl className={styles.kv}><dt>{t("bk.digest")}</dt><dd className={styles.mono}>{b.digest}</dd><dt>{t("bk.key")}</dt><dd className={styles.mono}>{b.keyRef}</dd>
      <dt>{t("bk.objects")}</dt><dd>{b.objectRefs.length}</dd><dt>{t("common.status")}</dt><dd><Badge tone={toneFor(b.status)}>{enumLabel(lang,"bk",b.status)}</Badge> {t("bk.size",{n:b.sizeBytes})}</dd></dl>
@@ -88,7 +88,7 @@ function Body(){
   <BackupRuns selected={b?{id:b.id,status:b.status}:null} onChanged={()=>{list.reload();detail.reload();fulls.reload();setRuns(n=>n+1);}}/>
   <Destinations refreshKey={runs}/>
   <section className={styles.panel} aria-labelledby="w-h" aria-live="polite">
-   <h2 id="w-h">{t("bk.walCheck")}</h2>
+   <h2 id="w-h"><ListChecks aria-hidden="true" size={20}/> {t("bk.walCheck")}</h2>
    <div className={styles.formGrid}>
     <Field id="bk-b" label={t("bk.baseBackup")}><select id="bk-b" className={styles.input} value={base} onChange={e=>{setBase(e.target.value);setCont(null);}}><option value="">{t("common.none")}</option>{(fulls.data?.items??[]).map(x=><option key={x.id} value={x.id}>{x.snapshotId}</option>)}</select></Field>
     <Field id="bk-t" label={t("bk.target")}><input id="bk-t" inputMode="numeric" className={styles.input} value={target} onChange={e=>{setTarget(e.target.value);setCont(null);}}/></Field>

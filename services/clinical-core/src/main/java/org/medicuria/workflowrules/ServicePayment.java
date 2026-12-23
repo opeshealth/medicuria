@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
 import org.medicuria.safety.SafetyAudit;
+import org.medicuria.safety.SafetyRefused;
 import org.medicuria.safety.ServiceReader;
 import org.medicuria.security.TrustedAccessContext;
 
@@ -22,8 +23,10 @@ public final class ServicePayment {
  /** Orders the doctor marked urgent. */
  public static boolean urgent(String priority){return Set.of("URGENT","ASAP","STAT").contains(String.valueOf(priority));}
 
- /** {@code paysLater}: the patients billing itself treats as admitted or as an emergency. */
+ /** {@code paysLater}: the patients billing calls admitted or an emergency, and the services ordered during an emergency (by their reference). */
  public record Answer(Map<UUID,String> states,Set<UUID> paysLater){
+  /** Whether these services of this patient are given before the payment. */
+  public boolean later(UUID patient,Collection<UUID> refs){return paysLater.contains(patient)||refs.stream().anyMatch(paysLater::contains);}
   /** The services of one order together: settled only when each of them is; one that has no price yet is said first. */
   public String together(Collection<UUID> refs){
    Set<String> s=new TreeSet<>();
@@ -35,7 +38,7 @@ public final class ServicePayment {
    return s.contains("PART_PAID")||s.stream().anyMatch(SETTLED::contains)?"PART_PAID":"NOT_PAID";
   }
  }
- /** Billing's answer for these services and patients, or null when it did not answer. Never throws. */
+ /** Billing's answer for these services and patients, or null when it is down. A service without a state in it is not charged yet. Never throws. */
  @FunctionalInterface public interface Billing{Answer read(TrustedAccessContext a,String kind,Collection<UUID> refs,Collection<UUID> patients);}
  /** Not connected: nothing waits for a payment that nobody can confirm. */
  public static final Billing UNCONFIGURED=(a,kind,refs,patients)->null;
@@ -57,9 +60,11 @@ public final class ServicePayment {
     for(int i=0;i<r.size();i+=MOST)ask(m19,a,kind,r.subList(i,Math.min(r.size(),i+MOST)),List.of(),states,later);
     for(int i=0;i<p.size();i+=MOST)ask(m19,a,kind,r.subList(0,1),p.subList(i,Math.min(p.size(),i+MOST)),states,later);
     return new Answer(states,later);
-   }catch(RuntimeException silent){
-    System.getLogger("service.payment").log(System.Logger.Level.WARNING,"payment states not answered: "+silent.getClass().getSimpleName());
-    return null;
+   }catch(RuntimeException e){
+    // Only a billing service that is down lets the service go on. One that is up and does not confirm a payment has not confirmed it: the service waits.
+    boolean down=e instanceof SafetyRefused&&!(e instanceof ServiceReader.Answered);
+    System.getLogger("service.payment").log(System.Logger.Level.WARNING,"payment states not "+(down?"answered, the service goes on: ":"understood, the service waits: ")+e.getClass().getSimpleName()+(e instanceof ServiceReader.Answered x?" "+x.status():""));
+    return down?null:new Answer(Map.of(),Set.of());
    }
   };
  }
@@ -70,6 +75,7 @@ public final class ServicePayment {
   for(Object x:items){
    if(!(x instanceof Map<?,?> i)||!(i.get("ref") instanceof String ref)||!(i.get("paymentState") instanceof String state)||!STATES.contains(state))throw new IllegalStateException("shape");
    states.put(UUID.fromString(ref),state);
+   if(Boolean.TRUE.equals(i.get("paysLater")))later.add(UUID.fromString(ref));
   }
   for(Object x:who)later.add(UUID.fromString(String.valueOf(x)));
  }
@@ -84,7 +90,7 @@ public final class ServicePayment {
   if(answer==null)return new Ground("BILLING_SILENT",null,null,null);
   String state=answer.together(refs);
   if(SETTLED.contains(state))return new Ground("SETTLED",state,null,null);
-  if(answer.paysLater().contains(patient))return new Ground("PAYS_LATER",state,null,null);
+  if(answer.later(patient,refs))return new Ground("PAYS_LATER",state,null,null);
   return new Ground(null,state,Set.of("NO_PRICE","NOT_CHARGED").contains(state)?"payment_price_missing":"payment_required",null);
  }
  /** Asks billing only when the answer can matter. A reason given by the person lets an unpaid service go on, and is recorded. */
@@ -128,7 +134,7 @@ public final class ServicePayment {
 
  /** The facts a list row carries for the "Paid · not done yet" tag: billing's word, whether the patient pays later, and whether the service still waits. */
  public static void tag(Map<String,Object> row,boolean asked,boolean paysLater,Answer answer,UUID patient,Collection<UUID> refs){
-  boolean later=paysLater||answer!=null&&answer.paysLater().contains(patient);
+  boolean later=paysLater||answer!=null&&answer.later(patient,refs);
   row.put("paymentState",answer==null?UNKNOWN:answer.together(refs));
   row.put("paysLater",later);
   row.put("paymentHolds",ground(asked,later,answer,patient,refs).refusal()!=null);

@@ -63,5 +63,22 @@ BEGIN
  END IF;
  RETURN NEW;
 END $f$;
+-- V002: an entry repeats its approved request. The one difference allowed is the place of a quarantined return: the request names the place it came back
+-- to, the entry a quarantine place. Type, batch, quantity and approval are compared as before.
+CREATE OR REPLACE FUNCTION medicuria_pharmacy.guard_ledger_entry() RETURNS trigger LANGUAGE plpgsql AS $f$
+DECLARE m medicuria_pharmacy.movement_requests%ROWTYPE;
+BEGIN
+ IF NEW.movement_id IS NOT NULL THEN
+  SELECT * INTO m FROM medicuria_pharmacy.movement_requests
+   WHERE cell_id = NEW.cell_id AND facility_id = NEW.facility_id AND movement_id = NEW.movement_id;
+  IF NOT FOUND OR m.status <> 'APPROVED' OR m.movement_type <> NEW.entry_type OR m.batch_id <> NEW.batch_id
+     OR m.quantity <> abs(NEW.on_hand_delta)
+     OR (m.location_code <> NEW.location_code AND NOT (m.return_outcome IS NOT DISTINCT FROM 'QUARANTINE'
+         AND medicuria_pharmacy.is_quarantine_place(NEW.cell_id,NEW.facility_id,NEW.location_code))) THEN
+   RAISE EXCEPTION 'a stock movement needs its approved request' USING ERRCODE = '23514';
+  END IF;
+ END IF;
+ RETURN NEW;
+END $f$;
 CREATE INDEX movement_requests_refund_idx ON medicuria_pharmacy.movement_requests(cell_id,facility_id,decided_at) WHERE refund_asked AND status = 'APPROVED';
 COMMIT;

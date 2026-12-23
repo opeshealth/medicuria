@@ -492,6 +492,7 @@ components:
         staffOnDutyOnly: {type: boolean}
         openArrivalHours: {type: integer, minimum: 0, maximum: 168, description: Hours an unfinished arrival of an earlier day stays listed}
         holdExpiryHours: {type: [integer, 'null'], minimum: 1, maximum: 720, description: Hours a patient stays held for a consultation point; null for the installation's own value}
+        emergencyPaysLaterHours: {type: integer, minimum: 1, maximum: 720, description: "Hours after an emergency arrival at the latest until new orders are paid before they are given; an emergency also ends with its visit (V1249)"}
         emergencyArrivalAlert: {type: boolean, description: Whether an emergency arrival tells the doctor on duty at once}
         reassessmentAlert: {type: boolean, description: Whether the triage nurses are told when the reassessment time of the acuity policy has passed}
         glucoseUnit: {type: string, enum: [MMOL_L, G_L, MG_DL], description: The unit the hospital's glucose meters show; mmol/L is stored}

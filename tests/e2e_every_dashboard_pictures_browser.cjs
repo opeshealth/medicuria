@@ -13,19 +13,22 @@ const { personaSignIn } = require("./helpers/persona-sign-in.cjs");
 const { arrivePatient } = require("./helpers/arrive-patient.cjs");
 const { setShellLanguage } = require("./helpers/shell-lang.cjs");
 const { WEB_ORIGIN: WEB } = require("./helpers/e2e-env.cjs");
-const { launch, listen, settle, reasons, report } = require("./helpers/page-evidence.cjs");
+const { TEST_SYSTEM_ONLY, launch, listen, settle, reasons, report } = require("./helpers/page-evidence.cjs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 const OUT = process.env.E2E_OUT || path.resolve(__dirname, "..", "e2e-every-dashboard-results");
 class Blocked extends Error {}
+// The screen lock settings answer 503 on the test system only (see TEST_SYSTEM_ONLY); no other failed read is left out.
+const hear = page => listen(page, { ignore: [TEST_SYSTEM_ONLY] });
 const { results, note, count, write } = report(OUT, ["PASS", "FOUND", "FAILED"]);
 const WIDE = { width: 1440, height: 900 }, PHONE = { width: 390, height: 844 };
 
 // Job -> account. Four groups of about 76 pages, so that four machines finish at about the same time. Two notes: emergency has no job account of its own
-// (its drawing belongs to the triage nurse's role), and "administrator" is the account that keeps the hospital's organisation and settings.
+// (its drawing belongs to the triage nurse's role), and "administrator" is the hospital administrator's own account (hospitalreviewer): the bare role
+// "orgeditor" behind it has no line in the identity database, so it was refused on every page about accounts, as nobody in the hospital is.
 const GROUPS = {
   1: { it: "jobitadministrator", doctor: "jobdoctor", reception: "jobreceptionist" },
   2: { stock: "jobstorekeeper", payroll: "jobpayrollofficer", "ward-nurse": "jobnurse", insurance: "jobinsuranceofficer" },
-  3: { administrator: "orgeditor", director: "jobhospitaldirector", laboratory: "joblaboratoryscientist", imaging: "jobradiographer", theatre: "jobtheatrenurse" },
+  3: { administrator: "hospitalreviewer", director: "jobhospitaldirector", laboratory: "joblaboratoryscientist", imaging: "jobradiographer", theatre: "jobtheatrenurse" },
   4: { hr: "jobhrofficer", pharmacy: "jobpharmacist", maternity: "midwife", "blood-bank": "jobbloodbankscientist", records: "jobmedicalrecordsofficer", cashier: "jobcashier", "triage-nurse": "jobtriagenurse", emergency: "triagenurse" }
 };
 const ONLY = process.env.PICTURE_GROUP || "";
@@ -60,7 +63,7 @@ async function open(page, s, address, name) {
 /** A page of its own for one account. */
 async function signedIn(browser, persona) {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: "en-CA", viewport: WIDE });
-  const page = await ctx.newPage(), s = listen(page);
+  const page = await ctx.newPage(), s = hear(page);
   try { await personaSignIn(page, WEB, persona, Blocked); await setShellLanguage(page, "en"); } catch (e) { await ctx.close(); throw e; }
   return { ctx, page, s };
 }
@@ -87,7 +90,7 @@ async function job(browser, name, persona) {
     console.log(`${name}: ${pages.length} pages`);
     // A crashed tab cannot be used again; the next page gets a new one in the same session.
     const view = async (p, size, end) => {
-      if (on.crashed) { on.page = await on.ctx.newPage(); on.s = listen(on.page); on.crashed = false; }
+      if (on.crashed) { on.page = await on.ctx.newPage(); on.s = hear(on.page); on.crashed = false; }
       on.page.once("crash", () => { on.crashed = true; });
       await on.page.setViewportSize(size);
       await open(on.page, on.s, p.address, `${name}-${p.name}${end}`);

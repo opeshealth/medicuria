@@ -6,6 +6,7 @@ import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
 import { listLabResults, listUnits, getPolicyStatus, shortRecord, stockByGroup, type LabResult, type PolicyStatus, type Unit } from '../../src/bloodBank/api';
 import { bbError, useBbT } from '../../src/bloodBank/i18n';
+import { showDate, showDateTime } from '../../src/drawn/wire/util';
 
 /**
  * Blood bank laboratory worklist (M15), as the web /workforce/blood-bank screens: stock by group (AVAILABLE units), results waiting for the
@@ -15,7 +16,7 @@ import { bbError, useBbT } from '../../src/bloodBank/i18n';
 export default function BloodBank() {
   const t = useBbT();
   const router = useRouter();
-  const { haptic } = useA11y();
+  const { haptic, language } = useA11y();
   const [data, setData] = useState<{ avail: Unit[]; reserved: Unit[]; issued: Unit[]; returned: Unit[]; lab: LabResult[]; policy: PolicyStatus } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,7 +41,7 @@ export default function BloodBank() {
     <ListRow key={u.unitId} title={`${t.unit} ${u.unitRef} · ${u.productCode} · ${u.groupCode}`}
       subtitle={u.reservation ? `${t.reservedFor}: ${t.patient} ${shortRecord(u.reservation.patientRef)} · ${u.reservation.requestRef}` : null}
       leading={u.expired ? <Badge tone="danger" label={t.expired} /> : null}
-      values={[{ label: t.expires, value: new Date(u.expiresAt).toLocaleString(), tone: u.expired ? 'danger' : 'normal' }]}
+      values={[{ label: t.expires, value: showDateTime(u.expiresAt, language), tone: u.expired ? 'danger' : 'normal' }]}
       onPress={() => open(u)} actions={<RowAction label={t.open} icon="arrowRight" onPress={() => open(u)} />} />
   );
   const section = (title: string, list: Unit[], empty: string) => (
@@ -73,7 +74,7 @@ export default function BloodBank() {
                 values={[
                   { label: t.usable, value: String(s.usable), tone: s.usable === 0 ? 'danger' : 'normal' },
                   { label: t.expiredCount, value: String(s.expired), tone: s.expired > 0 ? 'warning' : 'normal' },
-                  { label: t.soonest, value: s.soonest ? new Date(s.soonest).toLocaleDateString() : t.none },
+                  { label: t.soonest, value: showDate(s.soonest, language) || t.none },
                 ]} />
             ))}
 

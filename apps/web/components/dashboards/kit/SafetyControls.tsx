@@ -706,7 +706,7 @@ export function StaffPicker({
    <datalist id={listId}>
     {options.map((s) => (
      <option key={s.id} value={s.role ? `${s.name} (${s.role})` : s.name}>
-      {s.department || s.id.slice(0, 8)}
+      {s.department}
      </option>
     ))}
    </datalist>

@@ -4,6 +4,7 @@
 # Without --state the newest release-previous-*.env in the backup dir is used. deploy.sh calls this by itself when a swap fails.
 # PREVIOUS_STACK        -> the compose folder those services were started from; used when it is still there, else the folder of this script
 # PAYMENT_RULES_NEW=1   -> the database asks for a payment check the earlier clinical service cannot write: payment-rules.sql switches it off
+# RIGHTS_BEFORE=<stamp>  -> the rights of the staff accounts were renewed: rights-before.sh puts the earlier ones back, before the services start
 # KEEP_SERVICE=<name>    -> a service that runs well and that the migrated database needs: it is not put back
 # PREVIOUS_MODE=images  -> recreate with compose.images.yaml and MEDICURIA_IMAGE_TAG=<PREVIOUS_TAG> (pulled earlier, still on disk)
 # PREVIOUS_MODE=local   -> recreate without compose.images.yaml, on the locally built medicuria-synthetic/* images
@@ -13,7 +14,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --target) TARGET=${2:?}; shift 2 ;;
     --state) STATE_FILE=${2:?}; shift 2 ;;
-    *) sed -n '2,9p' "$0"; exit 2 ;;
+    *) sed -n '2,10p' "$0"; exit 2 ;;
   esac
 done
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -69,22 +70,40 @@ DC+=(--profile workers --profile needs-governed-config --profile m13-pharmacy --
 cd "$STACK"
 
 # Only services whose running image differs from the one recorded before the deploy are recreated.
-rc=0
+rc=0; RESTART=" "
+rights=$(sed -n 's/^RIGHTS_BEFORE=//p' "$STATE_FILE" | tail -n1)
+if [ -n "$rights" ]; then
+  if "${DC[@]}" run --rm --no-deps -T --entrypoint sh secrets-init -s restore "$rights" < "$HERE/rights-before.sh"; then
+    rm -f "$BACKUP_DIR/release-personas-$TARGET.sha256"   # so the next release renews the rights again
+    RESTART=" oidc-issuer staff-signin clinical-core "   # they read these files when they start, also when their image did not change
+  else echo "WARNING: the new rights are still in the staff accounts: the log and HR refuse the staff who got one" >&2; rc=1; fi
+fi
+# An issuer from 23 December 2026 on writes "mfa":false, which an earlier clinical-core refuses: with that pair nobody can open a patient.
+# So the issuer goes back first, it is never kept without the new clinical-core, and clinical-core stays when the issuer did not go back.
+ISSUER_BACK=1
 while IFS='=' read -r key value; do
   case "$key" in IMAGE_*) ;; *) continue ;; esac
   svc=${key#IMAGE_}; svc=${svc//_/-}
-  if grep -qxF "KEEP_SERVICE=$svc" "$STATE_FILE"; then echo "-- $svc stays on the new version: the database now needs it"; continue; fi
+  if [ "$svc" = oidc-issuer ] && grep -qxF "KEEP_SERVICE=oidc-issuer" "$STATE_FILE" && ! grep -qxF "KEEP_SERVICE=clinical-core" "$STATE_FILE"; then
+    echo "REFUSED: KEEP_SERVICE=oidc-issuer without KEEP_SERVICE=clinical-core. The earlier clinical-core refuses every token of the new issuer; the issuer goes back too." >&2
+  elif [ "$svc" = clinical-core ] && [ "$ISSUER_BACK" = 0 ]; then
+    echo "REFUSED: clinical-core stays on the new version, because the issuer did not go back and the earlier clinical-core would refuse everybody. Repair oidc-issuer, then run this again." >&2; rc=1; continue
+  elif grep -qxF "KEEP_SERVICE=$svc" "$STATE_FILE"; then echo "-- $svc stays on the new version: the database now needs it"; continue; fi
   want=${value##*@}
   id=$("${DC[@]}" ps -q "$svc" 2>/dev/null | head -n1 || true)
   cur=$([ -n "$id" ] && docker inspect -f '{{.Image}}' "$id" || echo none)
-  [ "$cur" = "$want" ] && continue
+  if [ "$cur" = "$want" ]; then case "$RESTART" in *" $svc "*) [ "$cur" != none ] || continue ;; *) continue ;; esac; fi
   echo "-- restore $svc (was ${value%@*})"
-  "${DC[@]}" up -d --no-build --no-deps --force-recreate --pull never "$svc" </dev/null || { rc=1; continue; }
-  bash ./readiness.sh --wait 600 "$svc" </dev/null || rc=1
+  "${DC[@]}" up -d --no-build --no-deps --force-recreate --pull never "$svc" </dev/null || { rc=1; [ "$svc" != oidc-issuer ] || ISSUER_BACK=0; continue; }
+  bash ./readiness.sh --wait 600 "$svc" </dev/null || { rc=1; [ "$svc" != oidc-issuer ] || ISSUER_BACK=0; }
   now=$(docker inspect -f '{{.Image}}' "$("${DC[@]}" ps -q "$svc" | head -n1)")
   [ "$now" = "$want" ] || { echo "WARNING: $svc now runs $now, not the recorded $want (tag moved?)" >&2; rc=1; }
-done < "$STATE_FILE"
-if grep -q '^PAYMENT_RULES_NEW=1' "$STATE_FILE"; then
+done < <(grep '^IMAGE_oidc_issuer=' "$STATE_FILE"; grep -v '^IMAGE_oidc_issuer=' "$STATE_FILE")
+# After the issuer: the operations rows may hold more than a sign-in carries, never less.
+if [ "$RESTART" != " " ]; then
+  "${DC[@]}" run --rm --no-deps -T --entrypoint sh seed /init/refresh-ops-grants.sh </dev/null || { echo "WARNING: the operations rights were not put back" >&2; rc=1; }
+fi
+if grep -q '^PAYMENT_RULES_NEW=1' "$STATE_FILE" && ! grep -qxF "KEEP_SERVICE=clinical-core" "$STATE_FILE"; then
   "${DC[@]}" run --rm --no-deps -T --entrypoint sh db-init -c \
     'PGPASSWORD=$(cat /run/medicuria/postgres_password) psql -X -q -h postgres -U postgres -d clinical_synthetic_test -v mode=off -f -' < "$HERE/payment-rules.sql" \
     || { echo "WARNING: the payment rules are still on: samples, scans and discharges are refused until they are switched off" >&2; rc=1; }

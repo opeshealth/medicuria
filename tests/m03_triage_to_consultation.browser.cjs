@@ -136,6 +136,8 @@ const SELECTORS = {
   visitFinish: { owner: F.visit, role: "button", name: /^(Sign and finish|Signer et terminer)$/ },
   // "Before you finish": the tests of the visit and open critical results come first; Continue opens the confirmation.
   finishGate: { owner: F.visit, css: "[data-finish-gates]" },
+  finishNoTests: { owner: F.visit, role: "checkbox", name: /^(No tests needed|Aucun examen nécessaire)$/ },
+  finishSignNote: { owner: F.visit, css: 'input[type="checkbox"][data-sign-note]' },
   finishGateContinue: { owner: F.visit, role: "button", name: /^(Continue|Continuer)$/ },
   visitFinishConfirm: { owner: F.visit, role: "button", name: /^(Finish and return to the queue|Terminer et revenir à la file)$/ },
   ownConsultations: { owner: F.own, css: "[data-own-consultations]" },
@@ -975,9 +977,11 @@ async function ensureDirective(patientId) {
       must(during.status === 409 && codeOf(during) === "in_consultation", `sending the patient to another point during the consultation answered ${during.status} ${codeOf(during)}, expected 409 in_consultation`);
       await el(page, "visitFinish").first().click();
       // No test was ordered in this journey: Continue stays closed until the doctor says that none is needed.
-      const gate = el(page, "finishGate"), noTests = gate.getByRole("checkbox");
+      const gate = el(page, "finishGate"), noTests = el(gate, "finishNoTests"), signNote = el(gate, "finishSignNote");
       await noTests.waitFor({ state: "visible", timeout: 30000 });
       must(await el(gate, "finishGateContinue").isDisabled(), "the consultation could be finished before the question about tests was answered");
+      // The other question of the drawn "Sign and finish": the doctor's own note is signed at the end, ticked until the doctor says otherwise.
+      must(!(await noTests.isChecked()) && await signNote.isChecked(), "before the doctor answers, \"No tests needed\" must be empty and \"Sign my note when I finish\" ticked");
       await noTests.check();
       await el(gate, "finishGateContinue").click();
       const [finished] = await Promise.all([
@@ -988,6 +992,8 @@ async function ensureDirective(patientId) {
       await el(page, "doctorQueue").waitFor({ state: "visible", timeout: 30000 });
       must(await el(page, "doctorRow").filter({ hasText: new RegExp(escapeRe(A.name)) }).count() === 0, "the finished patient is still listed on the doctor's screen");
       for (const q of ["", "?pointId=" + point.general.pointId, "?pointId=" + point.emergency.pointId]) must(ticketsOf(await queueOf(page, q), A.id).length === 0, `the finished patient is still in a queue (${q || "all my points"})`);
+      const signed = (await get(page, `/api/clinical/longitudinal/${A.id}/${ui.encounterA}/note-index`, "note index")).data.notes.find(n => n.id === ui.note);
+      must(signed && signed.status === "SIGNED", `the note is ${signed?.status ?? "gone"} after "Sign and finish", expected SIGNED`);
       const inProgress = await queueOf(page, "?scope=mine-in-consultation");
       must(inProgress.length === 0, `the doctor still has ${inProgress.length} consultation(s) in progress`);
       const after = await send(point.general.pointId);

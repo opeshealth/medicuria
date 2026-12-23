@@ -1,7 +1,7 @@
 /** The activity log on paper and in Excel, with what was chosen on the activity log page. */
 import {History} from "lucide-react";
-import {KINDS,OUTCOME,RESULTS,dayAfter,parseActivity,serviceQuery,type Kind,type Result} from "../../../lib/audit/activity";
-import {readPeople} from "../../../lib/audit/people";
+import {KINDS,OUTCOME,RESULTS,dayAfter,parseActivity,serviceQuery,specialActor,subjectIsStaff,type Kind,type Result} from "../../../lib/audit/activity";
+import {readPeople,shownName,withLineNames} from "../../../lib/audit/people";
 import {dayStart} from "../../../lib/dashboards/my-work-totals";
 import {activitySheet} from "../../../lib/print-lists/activity";
 import {readNamesTogether} from "../../../lib/registry/names-together";
@@ -24,10 +24,12 @@ export const ACTIVITY:PrintGroup={id:"activity",title:["Activity log","Journal d
    const id=(v?:string)=>v&&UUID.test(v)?v.toLowerCase():"";
    const staff=id(param.staff),patient=id(param.patient),department=/^[A-Z0-9][A-Z0-9_-]{0,63}$/.test(param.department??"")?param.department:"";
    const q=serviceQuery({from,to,staff,patient,department,kind,result},{from:dayStart(from,c.zone).toISOString(),to:dayStart(dayAfter(to),c.zone).toISOString()});
-   const [body,people]=await Promise.all([readJson<unknown>("/api/audit/proxy/activity/export?"+new URLSearchParams(q),signal),readPeople(signal)]);
+   const [body,known]=await Promise.all([readJson<unknown>("/api/audit/proxy/activity/export?"+new URLSearchParams(q),signal),readPeople(signal)]);
    const log=parseActivity(body);if(!log)throw new ListReadError("unavailable");
+   // The paper prints without these names rather than not at all.
+   const people=await withLineNames(known,[...log.items.flatMap(r=>[...(specialActor(r.actorRef,lang)?[]:[r.actorRef]),...(r.subjectRef&&subjectIsStaff(r.source)?[r.subjectRef]:[])]),...(staff?[staff]:[])],signal)??known;
    const names=new Map<string,string>();
    await readNamesTogether([...new Set(log.items.flatMap(r=>r.subjectRef&&UUID.test(r.subjectRef)&&!/^m(33|24)\./.test(r.source)?[r.subjectRef]:[]))],found=>{for(const [k,v] of Object.entries(found))if(v&&typeof v.legalName==="string")names.set(k.toLowerCase(),v.legalName);},{signal});
-   return activitySheet(log,people,names,c,lang,{from,to,kind,person:staff?people.byRef.get(staff)?.name??null:null,patient:!!patient});
+   return activitySheet(log,people,names,c,lang,{from,to,kind,person:staff?shownName(people,staff,lang)+(people.byRef.get(staff)?.number?" · "+people.byRef.get(staff)?.number:""):null,patient:!!patient});
   }},
 ]};

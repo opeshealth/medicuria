@@ -5,6 +5,7 @@
  * Both answer the statistics contract v1 shape below (StatResult.toMap). Each area is read on its own so one refusal does not hide the others.
  */
 import { mx, seg, type Service } from '../medicuria/gateway';
+import { hospitalToday, wireZone } from '../drawn/wire/util';
 
 export type StatIndicator = { key: string; en: string; fr: string; unit: string; counts: string };
 export type StatRow = { indicator: string; breakdown: Record<string, string>; value: string | null; numerator: string | null; denominator: string | null; status: string };
@@ -18,11 +19,9 @@ export const DIRECTOR_AREAS: AreaSpec[] = [
   { service: 'operations', area: 'finance', keys: ['finance.collected_amount', 'finance.payments_confirmed', 'finance.refunded_amount'] },
 ];
 
-/** Today as a local date in the device's IANA time zone (the hospital's phones run on hospital time). Call outside render. */
+/** Today in the hospital's own time zone, whatever the phone is set to. Call outside render. */
 export function todayPeriod(): { day: string; zone: string } {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  return { day, zone };
+  return { day: hospitalToday(), zone: wireZone() };
 }
 
 export function readArea(spec: AreaSpec, day: string, zone: string): Promise<StatReport> {

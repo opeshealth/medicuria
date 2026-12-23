@@ -6,6 +6,8 @@ import * as A from "../apps/web/lib/audit/activity.ts";
 import {speak} from "../apps/web/lib/audit/activity-words.ts";
 import {allowed,limitsOf,query} from "../apps/web/lib/audit/proxy-policy.ts";
 import {activitySheet} from "../apps/web/lib/print-lists/activity.ts";
+import {readPeople,withLineNames} from "../apps/web/lib/audit/people.ts";
+import {lineNames} from "../apps/web/lib/audit/line-names.mjs";
 import {featureStatuses,moduleStatus} from "../apps/web/lib/app-shell/module-status.mjs";
 
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
@@ -79,6 +81,49 @@ test("the printed log names people, says what it left out, and gives a record nu
   assert.deepEqual([line[1],line[2],line[3]],["Ama Test","PH-01","Pharmacy"]);assert.match(line[5],/not available|non disponible/);assert.equal(all.notes.length,1);
   assert.equal(all.facts[1][1],"Pharmacy");assert.equal(line.length,all.cols.length);
  }
+});
+test("each line has the name and the sign-in staff ID; without a name the staff ID stands there, from the sign-in accounts when HR has no file",async()=>{
+ const ref=n=>"2f8fad5b-d9cb-469f-a165-7086772895"+n,asked=[],before=globalThis.fetch;
+ const answers={"/api/hr/proxy/staff-directory":{items:[{id:"s1",userRef:ref("01"),displayName:"Ama Test",department:"Pharmacy"},{id:"s2",userRef:ref("02"),displayName:null}]},
+  "/api/hr/proxy/staff?size=100&page=0":{items:[{id:"s1",staffId:"PH-01",staffNumber:"0007"},{id:"s2",staffId:"NU-02"}]},
+  "/api/identity-and-access/workforce/staff-accounts":{accounts:[{user_ref:ref("01"),staff_id:"OTHER",given_name:"Not",family_name:"Used"},{user_ref:ref("03"),staff_id:"IT-03",given_name:"Bih",family_name:"Test"},{user_ref:ref("04"),staff_id:"IT-04"}]}};
+ globalThis.fetch=async u=>{asked.push(String(u));const body=answers[String(u)];return new Response(JSON.stringify(body??{}),{status:body?200:403,headers:{"Content-Type":"application/json"}});};
+ let people;try{people=await readPeople();}finally{globalThis.fetch=before;}
+ const seen=n=>{const p=people.byRef.get(ref(n));return [p?.name,p?.number,p?.department];};
+ assert.deepEqual(seen("01"),["Ama Test","PH-01","Pharmacy"],"HR comes first, and the ID is the one the person signs in with");
+ assert.deepEqual(seen("02"),[null,"NU-02",null]);assert.deepEqual(seen("03"),["Bih Test","IT-03",null]);assert.deepEqual(seen("04"),[null,"IT-04",null]);
+ const log=A.parseActivity(page({items:["01","02","03","04","05"].map(n=>row({actorRef:ref(n)}))}));
+ const s=activitySheet(log,people,new Map(),{zone:"Africa/Douala",dateFormat:"DD/MM/YYYY",timeFormat:"24H",now:"2026-12-23T09:00:00Z"},"en",{from:"2026-12-22",to:"2026-12-23",kind:""});
+ assert.deepEqual(s.sections[0].rows.map(r=>r[1]),["Ama Test","Staff member","Bih Test","Staff member","Name not available"]);
+ assert.doesNotMatch(JSON.stringify(s),/2f8fad5b/,"never the long number");
+});
+test("a person without a staff file is named through the log itself, asked once, and never as a number",async()=>{
+ const ref=n=>"3f8fad5b-d9cb-469f-a165-7086772895"+n,before=globalThis.fetch,sent=[];
+ const known={byRef:new Map([[ref("01"),{ref:ref("01"),name:"Ama Test",number:"PH-01",department:"Pharmacy"}]]),departments:new Map()};
+ let people,again,failed;
+ try{
+  globalThis.fetch=async(u,o)=>{sent.push([String(u),JSON.parse(o.body).refs]);return Response.json({people:[{ref:ref("02"),name:"Hospital director",staffId:"DIR-02"},{ref:ref("03"),name:null,staffId:"OPS-03"}]});};
+  people=await withLineNames(known,[ref("01"),ref("02"),ref("02"),ref("03"),ref("04")]);again=await withLineNames(people,[ref("02"),ref("03"),ref("04")]);
+  globalThis.fetch=async()=>Response.json({error:"names_unavailable"},{status:503});failed=await withLineNames(known,[ref("02")]);
+ }finally{globalThis.fetch=before;}
+ assert.deepEqual(sent,[["/api/audit/proxy/activity/people",[ref("02"),ref("03"),ref("04")]]]);assert.equal(again,people);assert.equal(failed,null);
+ const log=A.parseActivity(page({items:["01","02","03","04"].map(n=>row({actorRef:ref(n),source:"m33.identity",subjectRef:ref("03")}))}));
+ for(const [lang,member,nobody] of [["en","Staff member","Account without a name"],["fr","Membre du personnel","Compte sans nom"]]){
+  const s=activitySheet(log,people,new Map(),{zone:"Africa/Douala",dateFormat:"DD/MM/YYYY",timeFormat:"24H",now:"2026-12-23T09:00:00Z"},lang,{from:"2026-12-22",to:"2026-12-23",kind:""});
+  assert.deepEqual(s.sections[0].rows.map(r=>[r[1],r[2]]),[["Ama Test","PH-01"],["Hospital director","DIR-02"],[member,"OPS-03"],[nobody,""]]);
+  assert.equal(s.sections[0].rows[0][5],member+" · OPS-03");assert.doesNotMatch(JSON.stringify(s),/3f8fad5b/);
+ }
+});
+test("the web server asks names only for the people and the facility the audit service answered",async()=>{
+ const env={MEDICURIA_STAFF_SIGNIN_INTERNAL_URL:"http://signin:8080",MEDICURIA_STAFF_SIGNIN_UNLOCK_SECRET:"x".repeat(32)},asked=[];
+ const answer=async(u,o)=>{asked.push([u,new URLSearchParams(o.body)]);return Response.json({people:[{user_ref:STAFF,name:"Ama Test",staff_id:"PH-01",phone:"1"},{user_ref:ID,name:"Not asked",staff_id:"X-1"}]});};
+ assert.deepEqual(await lineNames({facilityId:ID,refs:[STAFF]},env,answer),{status:200,body:{people:[{ref:STAFF,name:"Ama Test",staffId:"PH-01"}]}});
+ assert.equal(asked[0][0],"http://signin:8080/internal/workforce/staff-names");assert.deepEqual([asked[0][1].get("facility_id"),asked[0][1].getAll("user_ref")],[ID,[STAFF]]);
+ assert.deepEqual(await lineNames({facilityId:ID,refs:[]},env,answer),{status:200,body:{people:[]}});assert.equal(asked.length,1);
+ for(const [visible,e,f] of [[{refs:[STAFF]},env,answer],[{facilityId:ID,refs:["all"]},env,answer],[{facilityId:ID,refs:[STAFF]},{},answer],[{facilityId:ID,refs:[STAFF]},env,async()=>Response.json({error:"unauthorized"},{status:401})]])
+  assert.equal((await lineNames(visible,e,f)).status,503);
+ assert.equal(allowed("POST","activity/people"),true);assert.equal(allowed("GET","activity/people"),false);
+ const route=read("apps/web/app/api/audit/proxy/[...segments]/route.ts");assert.match(route,/route==="activity\/people"&&res\.status===200/);
 });
 test("the page is reached from the name menu, My department and the director's page, only with the right",()=>{
  assert.match(read("apps/web/components/app-shell/AppShell.tsx"),/state\.statuses\["M34\.activity"\]==="available"&&<li><Link[^>]*href="\/workforce\/activity-log"/);

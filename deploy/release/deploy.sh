@@ -71,15 +71,18 @@ DC+=("${PROFILES[@]}")
 cd "$STACK"
 
 # Long-running services this script may swap, in swap order. Each group migrates its own databases first (step 5).
-G_SIGNIN=(staff-signin oidc-issuer clinical-peer-tokens m37-roster-token)   # the two token workers use clients the issuer reads at start
+G_SIGNIN=(staff-signin)   # has the route the new issuer reports a sign-in to
 G_MONEY=(operations-core privacy-core m33-grant-sync)                      # before clinical-core and pharmacy-core, which ask them for payment and consent
 G_CARE=(clinical-core)
+# After clinical-core, never before: this issuer says "mfa":false in its tokens (one factor, the truth), and a clinical-core from before 23 December 2026
+# refuses such a token. The two token workers use clients the issuer reads at start.
+G_ISSUER=(oidc-issuer clinical-peer-tokens m37-roster-token)
 G_PHARMACY=(pharmacy-core m13-feed-relay)
 G_OTHER=(scheduling-core analytics-core clinical-content-core cell-lifecycle-core integration-management-core offline-sync-core
   programmes-core reliability-core referrals-core hr-payroll-core nutrition-core m07-nutrition-delivery specialty-core insurance-core portal-core)
 G_LOG=(audit-core audit-relay analytics-feed)                              # after every database it reads is migrated
 G_WEB=(tls-edge web)
-SWAPPABLE=("${G_SIGNIN[@]}" "${G_MONEY[@]}" "${G_CARE[@]}" "${G_PHARMACY[@]}" "${G_OTHER[@]}" "${G_LOG[@]}" "${G_WEB[@]}")
+SWAPPABLE=("${G_SIGNIN[@]}" "${G_MONEY[@]}" "${G_CARE[@]}" "${G_ISSUER[@]}" "${G_PHARMACY[@]}" "${G_OTHER[@]}" "${G_LOG[@]}" "${G_WEB[@]}")
 # Published image names. registers/published-images.json (written by the release workflow) wins when present.
 IMAGES=(oidc-issuer clinical-core analytics-core audit-core cell-lifecycle-core clinical-content-core hr-payroll-core nutrition-core
   integration-management-core offline-sync-core programmes-core operations-core pharmacy-core portal-core privacy-core referrals-core
@@ -107,7 +110,7 @@ dir_for() {
 STAMP=$(date +%Y%m%d-%H%M%S)
 STATE="$BACKUP_DIR/release-state-$TARGET.env"        # what is deployed now (read by rollback.sh)
 PREV_STATE="$BACKUP_DIR/release-previous-$STAMP.env" # what ran before this deploy
-SWAPPED=0; CHANGED=(); APPLIED=(); NOW_MIGRATING=""; REHEARSAL=""; PLAN=""
+RIGHTS_CHANGED=0; SWAPPED=0; CHANGED=(); APPLIED=(); NOW_MIGRATING=""; REHEARSAL=""; PLAN=""
 REDO=" "   # services to swap although their image did not change (new settings or rights, read at start)
 
 on_exit() {
@@ -121,17 +124,19 @@ on_exit() {
     bash "$HERE/rollback.sh" --target "$TARGET" --state "$PREV_STATE" || echo "GOING BACK FAILED: run deploy/release/rollback.sh by hand" >&2
   else
     echo "FAILED before any service was swapped; the running services are unchanged. Backup (if taken): ${BACKUP_FILE:-none}" >&2
-    if grep -q '^PAYMENT_RULES_NEW=1' "$PREV_STATE" 2>/dev/null; then bash "$HERE/rollback.sh" --target "$TARGET" --state "$PREV_STATE" || true; fi
+    if [ "$RIGHTS_CHANGED" = 1 ] || grep -q '^PAYMENT_RULES_NEW=1' "$PREV_STATE" 2>/dev/null; then bash "$HERE/rollback.sh" --target "$TARGET" --state "$PREV_STATE" || true; fi
   fi
   if [ "${#APPLIED[@]}" -gt 0 ] || [ -n "$NOW_MIGRATING" ]; then
     echo "These migrations are in the database and stay there; no script undoes them, and nothing the hospital entered is lost by leaving them:" >&2
     [ "${#APPLIED[@]}" -eq 0 ] || printf '  %s\n' "${APPLIED[@]}" >&2
     [ -z "$NOW_MIGRATING" ] || echo "  $NOW_MIGRATING: every file before the one named in the error above" >&2
-    echo "The earlier services run with them, with these limits: a controlled medicine cannot be handed over at the pharmacy (no witness PIN)," >&2
-    echo "a returned medicine is not recorded, a bed is not freed with the reason Transferred, and payment before a sample, a scan or a discharge" >&2
-    echo "is not asked." >&2
+    echo "The earlier services run with them, with these limits: a controlled medicine cannot be handed over at the pharmacy (no witness PIN) and" >&2
+    echo "a returned medicine is not recorded." >&2
     if ! grep -q '^KEEP_SERVICE=operations-core' "$PREV_STATE"; then
-      echo "If operations V1336 is above: BLOOD CANNOT BE RELEASED, a planned operation prepared or a vehicle sent in the system. Use paper." >&2; fi
+      echo "Billing: a supplier bill cannot be paid in cash. Blood, a planned operation and a vehicle go on without a payment check (NOT_RECORDED)." >&2; fi
+    if ! grep -q '^KEEP_SERVICE=clinical-core' "$PREV_STATE"; then
+      echo "Care: a bed is not freed with the reason Transferred, and payment before a sample, a scan or a discharge is not asked." >&2; fi
+    echo "Staff added on the screens keep the new rights: the log (directors, IT, audit) and HR (director) can refuse them until the next deploy." >&2
     echo "Correct the fault and deploy again: files already applied are skipped." >&2
     echo "Restoring the backup instead loses everything entered since $STAMP: only on purpose." >&2
   fi
@@ -163,10 +168,56 @@ make_plan() {
     else
       [ "$BASELINE" = 1 ] || die "$db has no migration ledger (created by db-init). Run once with --baseline-ledger; see deploy/release/README.md"
       [ -d "$PREV_SERVICES/$svc/db" ] || die "no $PREV_SERVICES/$svc/db (MEDICURIA_BASELINE_SERVICES = the services/ folder of the release that runs now)"
+      prove_baseline "$db" "$svc"
       done_files=$(mapped "$PREV_SERVICES" "$svc")
     fi
     mapped "$REPO/services" "$svc" | { grep -vxF -f <(printf '%s\n' "$done_files") || true; } | sed "s/^/$db /" >> "$PLAN"
   done
+}
+# Every SQL file of the release must have a place: read by the migrator, by staff-signin-init.sh, by identity-init.sh or as a capture grant. One that has
+# none would be forgotten without a word, so the script does not start. These are left out on purpose: another way of installing, or reference lists.
+OTHER_WAY=" identity_schema_v1 identity_runtime_login_principals_v1 authority_commissioning_v1 staff_security_audit_v1 staff_session_janitor_v1
+ oidc_replay_roles_rls_v1 oidc_replay_state_candidate job_roles_support_request_v1 job_roles_document_store_v1 job_roles_reception_tasks_v1 job_roles_document_kinds_v1 "
+check_places() {
+  local f rel svc line known=" " lost=()
+  for line in "${DBS[@]}"; do known+="$(dir_for "${line%% *}" || true) "; done
+  while IFS= read -r f; do
+    rel=${f#"$REPO/services/"}; svc=${rel%%/*}; rel=${rel#*/db/}
+    case "$svc/$rel" in
+      staff-signin/migration/*.sql|cell-lifecycle-core/cell-ingress/*|clinical-content-core/reference/*) continue ;;
+      operations-core/source-authority/clinical__m19_*|operations-core/source-authority/pharmacy__m19_*|operations-core/source-authority/specialty__m19_*) continue ;;
+      identity/*) rel=${rel%.sql}; ! grep -qE "(^|[^a-z0-9_])$rel([^a-z0-9_]|$)" init/identity-init.sh || continue; case "$OTHER_WAY" in *[[:space:]]"$rel"[[:space:]]*) continue ;; esac ;;
+      */migration/V[0-9]*|*/runtime-authority/R[0-9]*) case "$known" in *" $svc "*) continue ;; esac ;;
+    esac
+    lost+=("${f#"$REPO/"}")
+  done < <(find "$REPO"/services/*/db -type f -name '*.sql' | LC_ALL=C sort)
+  [ "${#lost[@]}" -eq 0 ] && return
+  printf '  %s\n' "${lost[@]}" >&2
+  die "nothing applies the files above: give each a place in the order (or in OTHER_WAY of deploy.sh) first"
+}
+# Without a ledger the files of the release that runs now are taken as applied. Each one is proved first, read-only, by what it left in the database.
+prove_baseline() { # <database> <service>
+  local out sql
+  sql=$(perl "$HERE/baseline-proof.pl" "$PREV_SERVICES/$2/db") || die "the files of $2 that run now cannot be read"
+  out=$(dbadmin "$1" -f - <<<"$sql") || die "$1 could not be read"
+  out=$(tr -d '\r' <<<"$out")
+  [ "$(grep -c . <<<"$out")" = "$(mapped "$PREV_SERVICES" "$2" | grep -c .)" ] || die "$1: not every file was checked"
+  echo "taken as already applied in $1 (from $PREV_SERVICES/$2):"
+  awk -F'|' '$3=="ok"{print "  " $2 ": found"} $3=="unproved"{print "  " $2 ": NOT PROVABLE, it left nothing of its own (changed rows, or replaced later)"}
+    $3=="MISSING"{print "  " $2 ": MISSING " substr($4,1,400); bad=1; exit} END{exit bad}' <<<"$out" \
+    || die "the file above is not in $1, so nothing is taken as applied. Apply it, or name the release that really runs in MEDICURIA_BASELINE_SERVICES"
+}
+# A page that answers 200 does not prove that a signed-in person can work: the services themselves are asked, with tokens of the issuer that runs now.
+token_check() {
+  local net web s only=""
+  net=$(docker network ls -q --filter "label=com.docker.compose.project=$PROJECT" --filter label=com.docker.compose.network=backend | head -n1)
+  web=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter label=com.docker.compose.service=web --filter label=com.docker.compose.oneoff=False | head -n1)
+  [ -n "$net" ] && [ -n "$web" ] || die "the running web service and its network were not found"
+  for s in clinical-core operations-core hr-payroll-core; do
+    [ -z "$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=$s" --filter label=com.docker.compose.oneoff=False)" ] || only+="${only:+ }$s"
+  done
+  docker run --rm -i --network "$net" --user 0:0 --read-only --cap-drop ALL --cap-add DAC_OVERRIDE -v "${PROJECT}_secrets:/s:ro" -e NODE_EXTRA_CA_CERTS=/s/m37-roster-token/ca.pem \
+    -e TOKEN_CHECK_ONLY="$only" --entrypoint node "$(docker inspect -f '{{.Image}}' "$web")" --input-type=module - < "$HERE/token-check.mjs" || die "a service refuses the sign-in tokens (see above)"
 }
 waiting() { awk -v d="$1" '$1==d{print $2}' "$PLAN"; }
 signin_waiting() { # migrations of staff sign-in: that database is made and migrated by staff-signin-init.sh, with a list of its own
@@ -177,6 +228,7 @@ signin_waiting() { # migrations of staff sign-in: that database is made and migr
 # ---------------------------------------------------------------- 1. preflight
 step "1/8 preflight: $TARGET, release $SHA"
 command -v docker >/dev/null || die "docker not found"
+[ "$BASELINE" = 0 ] || command -v perl >/dev/null || die "perl not found (needed once, to prove which migrations are already applied)"
 if command -v git >/dev/null && git -C "$REPO" rev-parse HEAD >/dev/null 2>&1; then
   head=$(git -C "$REPO" rev-parse HEAD)
   [ "$head" = "$SHA" ] || die "the checkout at $REPO is $head, not $SHA (its compose files and init scripts must match the images)"
@@ -202,11 +254,14 @@ mapfile -t DBS < <("${DC[@]}" run --rm --no-deps -T --entrypoint sh db-init -c "
 [ "${#DBS[@]}" -gt 0 ] || die "no service databases listed in the secrets volume"
 PREV_SERVICES=${MEDICURIA_BASELINE_SERVICES:-}
 if [ -z "$PREV_SERVICES" ] && [ "$TARGET" = live ]; then PREV_SERVICES=${MEDICURIA_LIVE_ROOT:-/opt/medicuria}/current/services; fi
+check_places
 make_plan
 SIGNIN_PLAN=$(signin_waiting)
 echo "to apply, each file once:"
 { cat "$PLAN"; [ -z "$SIGNIN_PLAN" ] || printf '%s\n' "$SIGNIN_PLAN" | sed 's/^/signin_synthetic_test /'; } | sed 's/^/  /'
 [ -s "$PLAN" ] || echo "  no migration of a service database"
+echo "sign-in tokens on the services that run now:"
+token_check
 echo "to run again, safe to repeat:"
 for f in "$REPO"/services/operations-core/db/source-authority/*__m19_*.sql; do echo "  capture grants ${f##*/}"; done
 echo "  identity files of init/identity-init.sh, sources of the audit log, rights of the job accounts, urgent alert receivers"
@@ -467,7 +522,11 @@ signin_check() { # the page staff sign in on, from outside; a swap may need a mo
 step "5/8 sign-in"
 # Files on the secrets volume; the services read them when they start. New service clients must be there before the issuer and their users start.
 if [ "$ROLES_CHANGED" = 1 ]; then
+  "${DC[@]}" run --rm --no-deps -T --entrypoint sh secrets-init -s save "$STAMP" < "$HERE/rights-before.sh"
+  RIGHTS_CHANGED=1; echo "RIGHTS_BEFORE=$STAMP" >> "$PREV_STATE"
   "${DC[@]}" run --rm --no-deps -T --entrypoint sh secrets-init /init/refresh-personas.sh </dev/null
+  # The issuer that runs now keeps the rights it read when it started; the new one is started after the clinical service. Before the issuer hands out the new rights: the operations service refuses a sign-in with a right that its own rows lack, and accepts the opposite.
+  "${DC[@]}" run --rm --no-deps -T --entrypoint sh seed /init/refresh-ops-grants.sh </dev/null
   # Staff sign-in has its own copy (who may witness with a PIN). Rows of retired jobs stay in it: staff-signin-init.sh finds them there and locks them.
   "${DC[@]}" run --rm --no-deps -T --entrypoint sh staff-signin-init -ec 'cd /secrets; new=$(cat issuer/personas.txt; awk -F"|" "NR==FNR{k[\$1];next} /^job/&&!(\$1 in k)" issuer/personas.txt staff-signin/personas.txt)
     printf "%s\n" "$new" > staff-signin/personas.txt' </dev/null
@@ -497,8 +556,8 @@ step "5/8 billing and rights"
 migrate operations_synthetic_test
 swap operations-core
 signin_check
-# From V1336 on the database refuses to release blood, prepare a planned operation or send a vehicle until the service has written the ground of payment.
-# An earlier operations service never writes it, so once the new one runs well it stays when the others go back.
+# Once it runs well it stays when the others go back: an earlier one would charge a medicine again that the new one put on the bill when it was prescribed
+# (V1335), and cannot pay a supplier in cash (V1326).
 echo "KEEP_SERVICE=operations-core" >> "$PREV_STATE"
 migrate privacy_synthetic_test
 swap privacy-core
@@ -507,7 +566,6 @@ swap privacy-core
 # is for a hospital commissioned with identity_db_apply.sh: here the same rights come from pilot-roles.catalog, and it must not be applied by hand.
 "${DC[@]}" run --rm --no-deps -T identity-init </dev/null
 REDO+="m33-grant-sync "
-if [ "$ROLES_CHANGED" = 1 ]; then "${DC[@]}" run --rm --no-deps -T --entrypoint sh seed /init/refresh-ops-grants.sh </dev/null; fi
 swap m33-grant-sync
 signin_check
 
@@ -530,6 +588,13 @@ swap "${G_CARE[@]}"
 RULES=$(dbadmin clinical_synthetic_test -v mode=on -f - < "$HERE/payment-rules.sql" 2>&1) || die "payment rules: $RULES"
 echo "$RULES"
 signin_check
+token_check   # the new clinical service with the tokens of the earlier issuer
+# It stays too: an earlier one refuses the tokens of the new issuer, sends the alert of a critical laboratory value a second time (V1386)
+# and cannot write the payment checks. rollback.sh takes the issuer back first.
+echo "KEEP_SERVICE=clinical-core" >> "$PREV_STATE"
+swap "${G_ISSUER[@]}"
+signin_check
+token_check
 
 step "5/8 pharmacy"
 migrate pharmacy_synthetic_test
@@ -561,6 +626,7 @@ swap "${G_WEB[@]}"
 # ---------------------------------------------------------------- 7. post-checks
 step "7/8 post-checks"
 signin_check
+token_check
 bash ./readiness.sh || die "readiness of the whole stack failed"
 unhealthy=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter health=unhealthy | wc -l)
 [ "$unhealthy" -eq 0 ] || die "$unhealthy unhealthy container(s)"

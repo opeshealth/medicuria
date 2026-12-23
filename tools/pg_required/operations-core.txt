@@ -87,3 +87,5 @@ PriceListPgTest
 ArchivePgTest
 CancelledServicesPgTest
 PrescriptionChargesPgTest
+ServicePaymentsPgTest
+SpecialtySessionPgTest

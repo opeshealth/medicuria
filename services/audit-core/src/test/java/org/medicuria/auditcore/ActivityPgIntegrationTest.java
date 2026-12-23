@@ -119,6 +119,22 @@ class ActivityPgIntegrationTest{
   assertEquals(List.of(),items(activity.activity(elsewhere,ANY,null,25)));
   assertEquals(List.of(),activity.health(elsewhere));
  }
+ @Test void namesMayBeAskedOnlyForThePeopleOfTheLinesTheReaderSees(){
+  someRecords();
+  UUID stranger=UUID.randomUUID(),concerned=UUID.randomUUID(),accounts=UUID.randomUUID();
+  activity.sources(relay,UUID.randomUUID(),new SourceReport(List.of(new SourceState(accounts,"m33.identity",BASE,0,false,null,BASE))));
+  store.ingest(relay,UUID.randomUUID(),new Rules.Ingest(UUID.randomUUID(),accounts,UUID.randomUUID(),UNKNOWN,concerned,1,"STAFF_ACCOUNT_CREATED","SUCCESS","a".repeat(64),UUID.randomUUID(),BASE));
+  var asked=new PeopleAsked(List.of(LAB_STAFF,MOVED,UNKNOWN,stranger,PATIENT,concerned));
+  var all=activity.people(director,asked);
+  assertEquals(FAC.toString(),all.get("facilityId"));
+  assertEquals(Set.of(LAB_STAFF.toString(),MOVED.toString(),UNKNOWN.toString(),concerned.toString()),Set.copyOf((List<?>)all.get("refs")),"never a patient, never somebody without a line");
+  assertEquals(Set.of(LAB_STAFF.toString(),MOVED.toString()),Set.copyOf((List<?>)activity.people(head,asked).get("refs")),"a head: the lines of their department only");
+  assertEquals(List.of(),activity.people(actor(LAB_STAFF,ActivityStore.DEPARTMENT),asked).get("refs"),"the right without a department");
+  assertEquals("permission_denied",code(()->activity.people(actor(DIRECTOR,"m34:read"),asked)));
+  assertEquals(List.of(),activity.people(new Rules.Actor(DIRECTOR,CELL,UUID.randomUUID(),Set.of(ActivityStore.ALL)),asked).get("refs"),"another facility");
+  assertEquals("invalid_people",code(()->activity.people(director,new PeopleAsked(List.of()))));
+  assertEquals("invalid_people",code(()->activity.people(director,new PeopleAsked(Collections.nCopies(201,MOVED)))));
+ }
  @Test void healthNamesTheSourceItsBacklogAndItsLastError(){
   var row=activity.health(director).getFirst();
   assertEquals("m11.lab-command",row.get("source"));assertEquals(3L,row.get("waiting"));assertEquals("M34_UNREACHABLE",row.get("lastError"));assertEquals(BASE.toString(),row.get("lastEventAt"));

@@ -143,10 +143,10 @@ public final class ImagingJdbc {
  private ServicePayment.Ground paymentGround(TrustedAccessContext a,UUID requestId,boolean onlyBeforeArrival,String reason){
   record Facts(boolean asked,boolean later,UUID patient){}
   Facts f=tx((c,ref)->{
-   var r=one(c,"SELECT patient_id,priority,(arrived_at IS NOT NULL) AS arrived FROM imaging_requests WHERE request_id=?",requestId);
+   var r=one(c,"SELECT patient_id,priority,(arrived_at IS NOT NULL) AS arrived,patient_pays_later(tenant_id,facility_id,patient_id,created_at) AS later FROM imaging_requests WHERE request_id=?",requestId);
    if(r==null||onlyBeforeArrival&&Boolean.TRUE.equals(r.get("arrived")))return null;
    UUID patient=uid(r.get("patientId"));
-   return new Facts(settingsCurrent(c).rules().paymentBeforeScan(),ServicePayment.urgent(str(r.get("priority")))||ServicePayment.paysLater(c,a,patient),patient);
+   return new Facts(settingsCurrent(c).rules().paymentBeforeScan(),ServicePayment.urgent(str(r.get("priority")))||Boolean.TRUE.equals(r.get("later")),patient);
   });
   return f==null?ServicePayment.NOT_ASKED:ServicePayment.decide(billing,a,ServicePayment.IMAGING,f.asked(),f.later(),f.patient(),List.of(requestId),reason);
  }

@@ -8,10 +8,15 @@
  * which checks the person. A plain address typed or opened without its entry shows the list.
  *
  * instrumentation-client.ts installs it before the router starts, so the router and useSearchParams() keep working with the full address.
+ * The address of an open record is never the address of its list: it ends in "?open=record" or "/record". A browser treats the address it already
+ * shows as a refresh and keeps the history entry, so with one address for both, asking for the list would open the last person's record again.
+ *
  * Code that reads the address itself uses fullAddress() instead of window.location.
  */
 const NUMBER=/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
-const STAFF="/workforce/";
+/** The staff pages: /workforce/... and the desks of the home page (/workforce?desk=...). */
+const STAFF=/^\/workforce[/?]/;
+const OPEN="open",OPENED="record";
 const ENTRY="__medicuriaRecord";
 /** Record pages whose parent address is no page, or only leads on to a list: they have a small page of their own, which survives a refresh. */
 export const RECORD_ADDRESS_PAGES:readonly string[]=Object.freeze([
@@ -21,16 +26,17 @@ export const RECORD_ADDRESS_PAGES:readonly string[]=Object.freeze([
 
 /** What the address bar shows for an address (path and query, no "#"), and the full address when something was left out. */
 export function splitAddress(address:string):{shown:string;kept:string|null}{
- if(!address.startsWith(STAFF)||!NUMBER.test(decoded(address)))return {shown:address,kept:null};
+ if(!STAFF.test(address)||!NUMBER.test(decoded(address)))return {shown:address,kept:null};
  const at=address.indexOf("?"),path=at<0?address:address.slice(0,at),query=at<0?"":address.slice(at+1);
  const parts=path.split("/"),first=parts.findIndex(part=>NUMBER.test(decoded(part)));
  if(first>0){
   const base=parts.slice(0,first).join("/");
-  return {shown:RECORD_ADDRESS_PAGES.includes(base)?base+"/record":base,kept:address};
+  return {shown:base+(RECORD_ADDRESS_PAGES.includes(base)?"/record":"?"+OPEN+"="+OPENED),kept:address};
  }
  const rest=new URLSearchParams(query);
  for(const [key,value] of [...rest])if(NUMBER.test(value))rest.delete(key);
- return {shown:path+(rest.size?"?"+rest:""),kept:address};
+ rest.set(OPEN,OPENED);
+ return {shown:path+"?"+rest,kept:address};
 }
 function decoded(text:string):string{try{return decodeURIComponent(text);}catch{return text;}}
 
@@ -54,15 +60,6 @@ export function linkAddress(anchor:HTMLAnchorElement):URL{
  return new URL(raw??anchor.href,fullAddress().href);
 }
 
-/** A click that opens a page without a record, told by the router before it writes the address. */
-let opening:string|null=null;
-/** Called by instrumentation-client.ts when the router starts a move. */
-export function routerMove(url:string,type:string):void{
- opening=null;
- if(type!=="push"||typeof window==="undefined")return;
- try{const to=new URL(url,window.location.href);if(to.origin===window.location.origin)opening=to.pathname+to.search;}catch{/* not an address */}
-}
-
 type Write=(data:unknown,unused:string,url?:string|URL|null)=>void;
 const installed=new WeakSet<History>();
 /** Installed once per page load, before the router. */
@@ -72,12 +69,18 @@ export function installPlainAddress(win:Window&typeof globalThis=window):void{
  installed.add(history);
  // A refresh, or Back from another site: the server saw the plain address. The full one is asked for, in the same history entry.
  const kept=keptFor(history.state,location.pathname+location.search);
- if(kept)location.replace(kept+location.hash);
+ if(kept){
+  // This page is about to be replaced. It must do nothing any more: a sign-in renewal cut off half-way, or a write to this entry, would do harm.
+  win.fetch=()=>new Promise<Response>(()=>{});
+  history.pushState=history.replaceState=()=>{};
+  location.replace(kept+location.hash);
+  return;
+ }
 
  const push=history.pushState.bind(history) as Write,replace=history.replaceState.bind(history) as Write;
  const here=()=>location.pathname+location.search;
  /** The entry open now, for a "#part" link: the browser makes a new entry for it without any state. */
- let open:{shown:string;kept:string|null;state:unknown}={shown:here(),kept,state:history.state};
+ let open:{shown:string;kept:string|null;state:unknown}={shown:here(),kept:null,state:history.state};
  const bare=(data:unknown)=>{
   if(!data||typeof data!=="object"||!(ENTRY in data))return data;
   const {[ENTRY]:_left,...rest}=data as Record<string,unknown>;return rest;
@@ -90,11 +93,8 @@ export function installPlainAddress(win:Window&typeof globalThis=window):void{
   try{to=new URL(String(url),location.href);}catch{native(data,unused,url);return;}
   if(to.origin!==location.origin){native(data,unused,url);return;}
   const {shown,kept:next}=splitAddress(to.pathname+to.search);
-  let how=native;
-  // The router compares with the address bar to tell a new page from the same one; the bar no longer tells a record from its list.
-  if(native===push&&next&&next===now)how=replace;
-  else if(native===replace&&!next&&now&&opening===shown&&shown===here())how=push;
-  if(opening===(next??shown))opening=null;
+  // The same record again is the same step, as for any address; the router compares with the address bar and cannot see it.
+  const how=native===push&&next&&next===now?replace:native;
   const state=next?{...(data as object|null),[ENTRY]:next}:bare(data);
   how(state,unused,next?shown+to.hash:url);
   open={shown,kept:next,state};
@@ -104,7 +104,6 @@ export function installPlainAddress(win:Window&typeof globalThis=window):void{
 
  /** Before the router reads the address of the entry it goes back to, that entry shows its full address for a moment. The router then writes the plain one. */
  const reveal=()=>{
-  opening=null;
   const shown=here();
   if(!history.state&&location.hash&&open.kept&&open.shown===shown){replace(open.state,"");return;}
   const full=keptFor(history.state,shown);

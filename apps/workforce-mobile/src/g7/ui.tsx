@@ -24,29 +24,6 @@ export function Field({ label, ...rest }: TextInputProps & { label: string }) {
   );
 }
 
-/** Selectable chip (radio semantics); selection shown by border + "Selected" word, not colour alone. */
-export function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  const { palette, highContrast } = useA11y();
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityLabel={label}
-      accessibilityState={{ selected, checked: selected }}
-      onPress={onPress}
-      style={{
-        minHeight: minTarget, paddingHorizontal: space(4), justifyContent: 'center', borderRadius: 999,
-        borderWidth: selected ? 3 : highContrast ? 2 : 1,
-        borderColor: selected ? palette.techBlue : highContrast ? '#000000' : palette.silverMist,
-        backgroundColor: selected ? palette.primaryBg : palette.white,
-      }}
-    >
-      <AppText weight={selected ? 'bold' : 'medium'} color={selected ? palette.techBlue : undefined}>
-        {selected ? `✓ ${label}` : label}
-      </AppText>
-    </Pressable>
-  );
-}
-
 /** Announce to screen readers and, when read-aloud is on, speak. */
 export function useAnnounce() {
   const { speak, readAloud } = useA11y();

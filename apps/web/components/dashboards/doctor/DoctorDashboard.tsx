@@ -295,11 +295,11 @@ function AcuityRing({counts,t}:{counts:Record<Acuity,number>;t:T}){
 
 /** Words of the drawn home that are not in DOCTOR_TEXT: the short, honest lines a card shows where the drawing has data no API sends yet. */
 const HOME_WORDS={
- en:{noCount:"No count yet",followUpsNone:"No follow-up list is connected yet.",hoursNone:"No count of today's patients by hour yet.",
-  ordersNone:"Today's orders could not be read. This does not mean there are none.",ordersPart:"Not read: {list}.",ordersEmpty:"Nothing to show yet.",unreviewed:"Unreviewed by you",activityNone:"No activity history is connected yet.",
+ en:{noCount:"No count yet",followUpsNone:"No follow-up list is available yet.",hoursNone:"No count of today's patients by hour yet.",
+  ordersNone:"Today's orders could not be read. This does not mean there are none.",ordersPart:"Not read: {list}.",ordersEmpty:"Nothing to show yet.",unreviewed:"Unreviewed by you",activityNone:"No activity history is available yet.",
   activityEmpty:"Nothing recorded by you yet.",activityUnread:"Your recent actions could not be read. This does not mean there are none.",openRecord:"Open record"},
- fr:{noCount:"Pas encore de chiffre",followUpsNone:"Aucune liste de suivis n’est encore connectée.",hoursNone:"Pas encore de compte des patients du jour par heure.",
-  ordersNone:"Les demandes du jour n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune.",ordersPart:"Non lu : {list}.",ordersEmpty:"Rien à afficher pour l’instant.",unreviewed:"Non lu par vous",activityNone:"Aucun historique d’activité n’est encore connecté.",
+ fr:{noCount:"Pas encore de chiffre",followUpsNone:"Aucune liste de suivis n’est encore disponible.",hoursNone:"Pas encore de compte des patients du jour par heure.",
+  ordersNone:"Les demandes du jour n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune.",ordersPart:"Non lu : {list}.",ordersEmpty:"Rien à afficher pour l’instant.",unreviewed:"Non lu par vous",activityNone:"Aucun historique d’activité n’est encore disponible.",
   activityEmpty:"Rien n’a encore été enregistré par vous.",activityUnread:"Vos actions récentes n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune.",openRecord:"Ouvrir le dossier"},
 } as const;
 

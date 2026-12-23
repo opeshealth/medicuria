@@ -81,6 +81,8 @@ public final class PatientMergeReversal {
   new Source("lab_sendouts","sendout_id::text","requested_at"),
   // Pregnancy registration and the labour record.
   new Source("maternity_pregnancies","pregnancy_id::text","registered_at"),new Source("maternity_labours","labour_id::text","started_at"),
+  // The privacy officer's decision that this person's record asks for a reason (V1332). It stays in force on the record it was filed under.
+  new Source("restricted_record_marks","patient_id::text||':'||version","set_at"),
   // The birth record of a baby who is a patient (V1242).
   new Source("maternity_newborns","newborn_id::text","born_at"),
   // A vaccine given to a child, and a weight or height measured (V1300).
@@ -115,7 +117,11 @@ public final class PatientMergeReversal {
   "observation_correction_queue",
   // The patient's portal care-team choice, mirrored from portal events (the portal holds the record), and the audit of chart openings
   // made while it was withdrawn: consent and audit, not records of care.
-  "portal_care_team_choices","chart_openings_against_portal_choice");
+  "portal_care_team_choices","chart_openings_against_portal_choice",
+  // Who opened a marked record and why (V1332): an access log, not a record of care.
+  "restricted_record_openings",
+  // The hospital's number of each record (V1380): identity. Both records keep their own number through a merge and its reversal.
+  "patient_hospital_numbers");
  /** Services with their own database. Their records cannot be read here, so the preview names them and a person checks them. */
  static final List<String> OTHER_SERVICES=List.of("scheduling","operations","pharmacy","referrals","insurance","specialty","nutrition","portal","privacy");
 

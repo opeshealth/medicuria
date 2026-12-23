@@ -141,8 +141,12 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   if(withAudit)reqs.push(call<{items:Row[]}>("GET","audit",{base:SCREENS}));
   if(screen==="M33-S02")reqs.push(call<{items:string[]}>("GET","roles",{base:SCREENS}) as never);
   if(screen==="M33-S04")reqs.push(call<{items:string[]}>("GET","procedures",{base:SCREENS}) as never);
-  if(screen==="M33-S07")reqs.push(call<{items:string[]}>("GET","break-glass-eligible",{base:SCREENS}) as never);
-  if(screen==="M33-S07"){
+  // The administrator may see the emergency accesses without asking for one or reviewing it (VIEW). For them the list still opens; the
+  // review log, which needs more than that, is then not asked for.
+  const eligible=screen==="M33-S07"?await call<{items:string[]}>("GET","break-glass-eligible",{base:SCREENS}):null;
+  if(eligible)reqs.push(Promise.resolve(!eligible.ok&&eligible.status===403?{ok:true,status:200,data:{items:[]}}:eligible) as never);
+  if(eligible&&!eligible.ok&&eligible.status===403)setBga({state:"forbidden",chainOk:false,firstBad:"",len:"0",entries:[]});
+  else if(screen==="M33-S07"){
    if(!quiet)setBga(b=>({...b,state:"loading"}));
    void call<{chainOk:boolean;firstBadSeq:string|null;chainLength:string;entries:Row[]}>("GET","break-glass-audit",{base:SCREENS}).then(r=>{
     if(r.ok)setBga({state:"ready",chainOk:r.data.chainOk,firstBad:s(r.data.firstBadSeq),len:s(r.data.chainLength),entries:r.data.entries});

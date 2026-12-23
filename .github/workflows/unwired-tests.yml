@@ -72,6 +72,7 @@ jobs:
             tests/m34_proxy_policy_wiring.test.mjs \
             tests/activity_log.test.mjs \
             tests/activity_log_job_rights.test.mjs \
+            tests/own_job_rights_and_critical_alert.test.mjs \
             tests/m36_proxy_policy.test.mjs \
             tests/m38_native_adapters_wiring.test.mjs \
             tests/m38_queue_enrollment_web.test.mjs \

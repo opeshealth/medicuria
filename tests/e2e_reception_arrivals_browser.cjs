@@ -259,12 +259,22 @@ async function register(page, lang, s) {
   if (real.length) { await reg.locator("#rx-reg-idn").fill(`SYN${uniq}${++documentsMade}`.toUpperCase()); await reg.locator("#rx-reg-iss").fill("SYNTHETIC"); }
   await reg.locator("[data-reception-consent]").selectOption("notpossible");
   const watch = () => [awaitResponse(page, r => isPost(r, /\/api\/registry\/proxy\/register$/)), awaitResponse(page, r => isPost(r, /consent-followups$/))];
-  let [saved, follow] = watch();
-  await reg.locator("[data-reception-save-patient]").click();
+  let saved, follow;
   // A record with the same name or phone (every run registers the same synthetic number): the desk sends nothing and asks to rule it out first.
   const tick = pref(reg.locator("[data-reception-not-same]"), reg.locator('[role=alert] input[type="checkbox"]')).first();
-  const asked = tick.waitFor({ state: "visible", timeout: 20000 }).then(() => null, () => undefined);
-  let sr = await Promise.race([saved, asked]);
+  // The service limits searches per person and minute, and this run searches faster than a person: the desk then says so and saves nothing.
+  // Like the receptionist, wait for the minute to pass and press Save again (once).
+  const limited = reg.getByRole("alert").filter({ hasText: /in one minute|en une minute/ }).first();
+  const press = async () => {
+    [saved, follow] = watch();
+    await reg.locator("[data-reception-save-patient]").click();
+    const none = p => p.then(() => {}, () => new Promise(() => {}));   // a wait that ran out decides nothing
+    return Promise.race([saved.catch(() => undefined), none(tick.waitFor({ state: "visible", timeout: 20000 })).then(() => null),
+      none(limited.waitFor({ state: "visible", timeout: 20000 })).then(() => "limited")]);
+  };
+  let sr = await press();
+  if (sr === "limited") { await page.waitForTimeout(61000); sr = await press(); }
+  if (sr === "limited") throw new Error("the patient search limit still refused the save after a minute");
   if (sr === undefined) throw new Error("registration was not sent and no duplicate question was shown");
   if (sr === null) {
     await tick.check();
@@ -285,7 +295,7 @@ async function register(page, lang, s) {
   // With ?arrival= the desk returns to Confirm identity with the patient chosen.
   // The address names the desk only; the patient travels in the history entry (lib/patient-context/plain-address.ts).
   await page.waitForURL(u => u.searchParams.get("desk") === "identify" && !u.searchParams.has("patient"), { timeout: 15000 });
-  await page.waitForFunction(id => new URL(window.history.state?.__medicuriaRecord ?? "/", location.origin).searchParams.get("patient") === id, s.patientId, { timeout: 15000 });
+  await waitUntil(page, id => new URL(window.history.state?.__medicuriaRecord ?? "/", location.origin).searchParams.get("patient") === id, s.patientId, 15000);
 }
 async function registerReplay(page, lang, s) {
   const again = await replay(page, s.regCap);

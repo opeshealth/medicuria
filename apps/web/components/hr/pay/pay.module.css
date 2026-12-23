@@ -19,6 +19,7 @@
 .page :global(.cx-tb){overflow-x:auto}
 .page :global(.cx-tb) table{min-width:0}
 .page :global(.cx-chips) button{min-height:44px}
+.page :global(.su-nav) button{justify-content:flex-start}
 .page :global(.fsel) select{min-height:44px}
 .page :global(.cx-search) input{min-height:44px}
 .page :global(.cx-pages) button{min-height:44px}

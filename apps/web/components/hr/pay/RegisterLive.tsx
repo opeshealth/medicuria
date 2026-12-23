@@ -27,6 +27,8 @@ const S:Record<string,[string,string,PillTone]>={
 };
 const KIND:Record<string,[string,string]>={ADVANCE:["Salary advance","Avance sur salaire"],COURT_ORDER:["Court attachment","Saisie sur salaire"],UNION_DUES:["Union dues","Cotisation syndicale"],LOAN:["Loan","Prêt"]};
 const WHY:Record<string,[string,string]>={STARTER:["New starter","Nouvel employé"],LEAVER:["Leaver","Départ"]};
+/** The word for one kind of advance or court deduction. */
+export const advanceKind=(kind:string,lang:"en"|"fr")=>KIND[kind]?.[lang==="fr"?1:0]??kind;
 const s=(v:unknown)=>v==null?"":String(v);
 const who=(r:Row)=>`${r.familyName??""} ${r.givenName??""}`.trim();
 

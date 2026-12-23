@@ -7,7 +7,7 @@ import {PatientBackButton,QueueStepPanel} from "./QueueSteps";
 import {DetailPanel} from "../ui/DetailPanel";
 import {queueNumberText,rowIdentified} from "../../lib/consultation/patient-summary.mjs";
 import {rowFacts,waitParts,waitPhrase} from "../../lib/consultation/queue-row-words.mjs";
-import {ArrowRightLeft,CalendarPlus,CheckCheck,ChevronLeft,ChevronRight,CircleAlert,ClipboardList,ClipboardPlus,Clock,CreditCard,Dot,EllipsisVertical,Eye,FileHeart,FolderOpen,IdCard,Info,LogIn,MessageSquare,MousePointerClick,PhoneCall,PhoneMissed,Pill,MessagesSquare,Play,Plus,RefreshCw,Send,Siren,Stethoscope,TriangleAlert,CornerUpLeft,User,UserCheck,Users,UserX,X,type LucideIcon} from "lucide-react";
+import {ArrowRightLeft,CalendarPlus,CheckCheck,ChevronLeft,ChevronRight,CircleAlert,ClipboardList,ClipboardPlus,Clock,CreditCard,Dot,EllipsisVertical,Eye,FileHeart,FlaskConical,FolderOpen,IdCard,Info,LogIn,MessageSquare,MousePointerClick,PhoneCall,PhoneMissed,Pill,MessagesSquare,Play,Plus,RefreshCw,Send,Siren,Stethoscope,TriangleAlert,CornerUpLeft,User,UserCheck,Users,UserX,X,type LucideIcon} from "lucide-react";
 import {newIntentKey} from "../../lib/clinical-bff";
 import {postQueueAction,QUEUE_API} from "../../lib/consultation/queue-client";
 import {focusAfterAction,holdQueueRows,queueCommand,queueWait,refusalReason,rowAction,sameCommand,sendQueueCommand,type QueueAction,type QueueChange,type QueueCommand,type QueueRefusal} from "../../lib/consultation/queue-commands.mjs";
@@ -423,10 +423,10 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
   const n=(stage:QueueStage)=>" ("+entries.filter(inStage(stage)).length+")";
   const m=(phase:StagePhase|undefined,count:number,more=false)=>phase==="ready"?" ("+count+(more?"+":"")+")":"";
   return [
-   {key:"waiting",label:t.tabWaiting+n("waiting")},
+   {key:"waiting",label:t.tabWaiting+n("waiting"),icon:Clock},
    {key:"in_consultation",label:t.tabActive+n("in_consultation"),icon:Stethoscope},
-   {key:"investigations",label:t.tabInvestigations+m(awaiting.phase,awaiting.rows.length,awaiting.partial)},{key:"results",label:t.tabResults+m(results?.phase,results?.rows.length??0),icon:ClipboardPlus},
-   {key:"completed",label:t.tabCompleted+m(stages.phase,stages.data?.completed.length??0)},
+   {key:"investigations",label:t.tabInvestigations+m(awaiting.phase,awaiting.rows.length,awaiting.partial),icon:FlaskConical},{key:"results",label:t.tabResults+m(results?.phase,results?.rows.length??0),icon:ClipboardPlus},
+   {key:"completed",label:t.tabCompleted+m(stages.phase,stages.data?.completed.length??0),icon:CheckCheck},
   ];},[entries,t,awaiting,results,stages]);
 
  if(state==="hidden")return null;

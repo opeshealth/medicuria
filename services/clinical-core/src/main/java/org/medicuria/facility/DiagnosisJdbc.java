@@ -99,7 +99,7 @@ public final class DiagnosisJdbc {
     }
    }
   }
-  exec(c,"INSERT INTO encounter_diagnoses (tenant_id,facility_id,diagnosis_id,command_id,encounter_id,patient_id,code_system,code,display,certainty,diagnosis_role,differential_of,status,source,supersedes_id,evidence_note_ref,recorded_by,recorded_at,onset_on,code_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'ACTIVE','CLINICIAN_ENTERED',?,?,?,?,?)",
+  exec(c,"INSERT INTO encounter_diagnoses (tenant_id,facility_id,diagnosis_id,command_id,encounter_id,patient_id,code_system,code,display,certainty,diagnosis_role,differential_of,status,source,supersedes_id,evidence_note_ref,recorded_by,recorded_at,onset_on,code_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'ACTIVE','CLINICIAN_ENTERED',?,?,?,?,?,?)",
    a.tenantId(),a.facilityId(),id,command,encounter,patient,e.codeSystem(),e.code(),e.display().strip(),e.certainty(),e.role(),e.differentialOf(),supersedes,e.evidenceNoteRef(),a.actorId(),now,e.onsetOn(),e.codeVersion()==null?null:e.codeVersion().strip());
  }
 

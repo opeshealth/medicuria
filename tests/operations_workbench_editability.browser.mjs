@@ -85,7 +85,7 @@ try{
    assert.equal(result.headingCount,1);assert.equal(result.headingLanguage,language);
    assert.equal(result.oppositeLanguageVisible,false);assert.equal(result.screenMetadataVisible,false);assert.equal(result.registryCaptionVisible,false);
    assert.equal(result.safetyVisible,true);assert.equal(result.controls.length,4);assert.equal(result.overflow,false);
-   assert.equal(await page.locator('main[data-module-id="M22"][data-screen-id="M22-S01"]').count(),1);
+   assert.equal(await page.locator('[data-module-id="M22"][data-screen-id="M22-S01"]').count(),1);
    assertions++;
   }
  }
@@ -165,7 +165,7 @@ try{
  // The common staff wording must not replace distinct screen requirements.
  for(const [id,en,fr] of [["M23-S05","biomedical inspection mandatory","inspection biomédicale obligatoire"],["M25-S03","approved driver roster required","liste de conducteurs approuvée requise"],["M31-S04","consent scoped document required","document limité au consentement requis"]]){
   await page.evaluate(id=>window.__screen(id),id);
-  await page.locator('main[data-screen-id="'+id+'"]').waitFor();
+  await page.locator('[data-screen-id="'+id+'"]').waitFor();
   for(const language of ["en","fr"]){
    await page.locator('.ops-lang button[lang="'+language+'"]').click();
    const text=await page.locator('.opsHeader').first().innerText();

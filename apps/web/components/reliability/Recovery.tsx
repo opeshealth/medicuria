@@ -1,5 +1,5 @@
 "use client";
-import {Ban,KeyRound,MousePointerClick,Play,Plus} from "lucide-react";
+import {Ban,KeyRound,MousePointerClick,Play,Plus,ClipboardList,ArchiveRestore,ListChecks,History} from "lucide-react";
 import {useState} from "react";
 import {FacilityDateTimeInput} from "../dashboards/kit/SafetyControls";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
@@ -42,7 +42,7 @@ function Body(){
  const final=r&&["REOPENED","ABORTED"].includes(r.state);
  return <>
   <section className={styles.panel} aria-labelledby="p-h">
-   <h2 id="p-h">{t("rc.plan")}</h2>
+   <h2 id="p-h"><ClipboardList aria-hidden="true" size={20}/> {t("rc.plan")}</h2>
    {(bases.data?.items??[]).length===0&&bases.phase==="ready"&&<p className={styles.hint}>{t("rc.base0")}</p>}
    <div className={styles.formGrid}>
     <Field id="rc-sc" label={t("rc.scenario")}><select id="rc-sc" className={styles.input} value={scenario} onChange={e=>setScenario(e.target.value)}>{SCENARIOS.map(x=><option key={x} value={x}>{enumLabel(lang,"scenario",x)}</option>)}</select></Field>
@@ -57,7 +57,7 @@ function Body(){
    {msg&&<Notice>{msg}</Notice>}
   </section>
   <section className={styles.panel} aria-labelledby="l-h">
-   <h2 id="l-h">{t("rc.list")}</h2>
+   <h2 id="l-h"><ArchiveRestore aria-hidden="true" size={20}/> {t("rc.list")}</h2>
    {list.phase==="loading"&&!list.data?<Loading/>:list.phase==="failed"||!list.data?<FailureView failure={list.failure!} onRetry={list.reload}/>:
     list.data.items.length===0?<Empty message="rc.none" hint={false}/>:<>
     <ul className={styles.list}>{list.data.items.map(x=><li key={x.id} className={styles.card}>
@@ -69,9 +69,9 @@ function Body(){
    </>}
   </section>
   <section className={styles.panel} aria-labelledby="s-h" aria-live="polite">
-   <h2 id="s-h">{t("rc.next")}{r&&next?`: ${enumLabel(lang,"step",next)}`:""}</h2>
+   <h2 id="s-h"><ListChecks aria-hidden="true" size={20}/> {t("rc.next")}{r&&next?`: ${enumLabel(lang,"step",next)}`:""}</h2>
    {!sel?<p className={styles.hint}>{t("rc.pick")}</p>:detail.phase==="loading"&&!r?<Loading/>:detail.phase==="failed"?<FailureView failure={detail.failure!} onRetry={detail.reload}/>:!r?<Empty/>:<>
-    <h3>{t("rc.steps")}</h3>
+    <h3><History aria-hidden="true" size={18}/> {t("rc.steps")}</h3>
     <ul className={styles.timeline}>{(r.steps??[]).map((s,k)=><li key={k}><span className={styles.mono}>{s.step}</span> {s.evidenceRef??""} <span className={styles.hint}>{fmtTime(lang,s.at)}</span></li>)}</ul>
     <div className={styles.formGrid}>
      <Field id="rc-ev" label={t("rc.evidence")} wide><input id="rc-ev" className={styles.input} maxLength={160} value={ev} onChange={e=>setEv(e.target.value)}/></Field>

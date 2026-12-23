@@ -90,7 +90,9 @@ final class PriceListPgTest {
   var pharmacy=actor(UUID.randomUUID(),facility,"m19:medicine_price_read");
   for(var a:List.of(pharmacy,reader())){
    var rows=f.config().medicinePrices(a);assertEquals(1,rows.size());var one=rows.getFirst();
-   assertEquals(Set.of("productCode","amountMinor","currency","chargeCode"),one.keySet());
+   // The currency carries the hospital's own name for it, because this job may not read the billing settings. Nothing else of billing.
+   assertEquals(Set.of("productCode","amountMinor","currency","chargeCode","currencyNameEn","currencyNameFr"),one.keySet());
+   assertEquals("XTS",one.get("currencyNameEn"));assertEquals("XTS",one.get("currencyNameFr"));
    assertEquals("PROD-1",one.get("productCode"));assertEquals(1500L,((Number)one.get("amountMinor")).longValue());assertEquals("XTS",String.valueOf(one.get("currency")).trim());
   }
   assertTrue(f.config().medicinePrices(actor(UUID.randomUUID(),UUID.randomUUID(),"m19:medicine_price_read")).isEmpty(),"another facility sees nothing");

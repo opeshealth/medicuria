@@ -4,6 +4,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsConfig,opsCheckCsrf,opsCheckOrigin}
  from "../../../../../lib/operations-auth";
 import {safeSegments,allowed,query,limitsOf} from "../../../../../lib/audit/proxy-policy";
+import {lineNames} from "../../../../../lib/audit/line-names.mjs";
 
 type Context={params:Promise<{segments:string[]}>};
 function fail(error:string,status:number){
@@ -63,6 +64,10 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
   if(raw.length>limits.bytes)return fail("response_too_large",503);
   let value;
   try{value=JSON.parse(raw);}catch{return fail("audit_protocol_error",503);}
+  if(route==="activity/people"&&res.status===200){
+   const names=await lineNames(value);
+   return NextResponse.json(names.body,{status:names.status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+  }
   return NextResponse.json(value,{status:res.status,headers:{
    "Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
  }catch{return fail("audit_unavailable",503);}

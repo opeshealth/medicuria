@@ -17,7 +17,7 @@
  * Make a task opens the new task form of Tasks with the patient, the visit and the line filled in.
  */
 import {useEffect,useMemo,useRef,useState,type RefObject} from "react";
-import {ArrowLeft,CalendarDays,Check,CircleCheck,Eye,FileText,Inbox,LayoutDashboard,MessageCircleQuestion,NotebookText,Pencil,Plus,Printer,Save,Send,TriangleAlert,User,Building2,IdCard,Clock,Users,ListChecks,MousePointerClick,X} from "lucide-react";
+import {ArrowLeft,CalendarDays,Check,CircleCheck,Eye,FileText,Inbox,MessageCircleQuestion,NotebookText,Pencil,Plus,Printer,Save,Send,TriangleAlert,User,Building2,IdCard,Clock,Users,ListChecks,MousePointerClick,X,ArrowRightLeft} from "lucide-react";
 import {nursingCall} from "../../../../lib/nursing/client";
 import {refusal} from "../../../../lib/nursing/task-direction";
 import {serverMessage} from "../../../../lib/clinical/server-message";
@@ -55,8 +55,8 @@ const TEXT={
   waitingFor:"Waiting for",sendHo:"Send handover",cancel:"Cancel",chooseReceiver:"Choose who receives it",includeOne:"Include at least one patient",fillSit:"Write the situation and what to do for {n}",
   sentDone:"Handover sent to {n}",mineWhat:"your admitted patients",notSent:"the handovers you sent",
   noHistory:"past handovers",
-  noStability:"Not connected yet: the handover service keeps no stability for a patient.",
-  noTask:"Not connected yet: a doctor's task to a colleague has no service.",noAsk:"Not connected yet: questions on a handover have no service.",sheet:"Handover",printed:"Print {n}",
+  noStability:"Not available yet: the handover service keeps no stability for a patient.",
+  noTask:"Not available yet: a doctor's task to a colleague has no service.",noAsk:"Not available yet: questions on a handover have no service.",sheet:"Handover",printed:"Print {n}",
   noTodos:"Nothing to do was written.",ticked:"Done",unanswered:"Not answered yet",answerBy:"Answer",asked:"Question sent",stabilityOf:"Stability",
   nothing:"No handover is waiting for you.",reply:"Reply",replied:"Answer sent",replyTo:"Reply to: {q}",noQuestions:"No question was asked.",questionsUnread:"The questions could not be read. This does not mean that nobody asked.",toAnswer:"Questions to answer: {n}",wrote:"{n} wrote the handover",sentYou:"Sent to you",someone:"Someone",dayNight:"Day to Night",nightDay:"Night to Day"},
  fr:{with:"Repris avec cette transmission",takeAnswer:"Je réponds désormais de ces patients",takeResults:"Reprendre les résultats de laboratoire attendus qui me sont proposés",takeTickets:"Reprendre les {n} consultations que {a} n’a pas terminées",
@@ -74,8 +74,8 @@ const TEXT={
   waitingFor:"En attente de",sendHo:"Envoyer la transmission",cancel:"Annuler",chooseReceiver:"Choisissez le destinataire",includeOne:"Incluez au moins un patient",fillSit:"Écrivez la situation et ce qu’il faut faire pour {n}",
   sentDone:"Transmission envoyée à {n}",mineWhat:"vos patients hospitalisés",notSent:"les transmissions que vous avez envoyées",
   noHistory:"les transmissions passées",
-  noStability:"Pas encore relié : le service des transmissions ne garde pas la stabilité d’un patient.",
-  noTask:"Pas encore relié : une tâche d’un médecin à un collègue n’a pas de service.",noAsk:"Pas encore relié : les questions sur une transmission n’ont pas de service.",sheet:"Relève",printed:"Imprimer {n}",
+  noStability:"Pas encore disponible : le service des transmissions ne garde pas la stabilité d’un patient.",
+  noTask:"Pas encore disponible : une tâche d’un médecin à un collègue n’a pas de service.",noAsk:"Pas encore disponible : les questions sur une transmission n’ont pas de service.",sheet:"Relève",printed:"Imprimer {n}",
   noTodos:"Rien à faire n’a été écrit.",ticked:"Fait",unanswered:"Pas encore de réponse",answerBy:"Réponse",asked:"Question envoyée",stabilityOf:"Stabilité",
   nothing:"Aucune transmission ne vous attend.",reply:"Répondre",replied:"Réponse envoyée",replyTo:"Répondre à : {q}",noQuestions:"Aucune question n’a été posée.",questionsUnread:"Les questions n’ont pas pu être lues. Cela ne veut pas dire que personne n’a demandé.",toAnswer:"Questions en attente de réponse : {n}",wrote:"{n} a rédigé la transmission",sentYou:"Envoyée à vous",someone:"Quelqu’un",dayNight:"Jour vers nuit",nightDay:"Nuit vers jour"},
 } as const;
@@ -184,16 +184,16 @@ export function DoctorHandover({lang:asked}:{lang?:Lang}){
  if(open)return <Page data-drawn-doctor="handover-open"><HandoverOpen group={open} ward={wardName(open.ward)} lang={lang} who={who} name={name} steps={steps} say={say} onBack={()=>setView("list")} onDone={m=>{setView("list");say(m);setTick(n=>n+1);}}/>{toast}</Page>;
  if(outgoing)return <Page data-drawn-doctor="handover-sent"><HandoverOpen group={outgoing} ward={wardName(outgoing.ward)} lang={lang} who={who} name={name} steps={steps} say={say} sent={{...progress(outgoing,lang),mine:sentGroups.some(g=>g.key===outgoing.key)}} onBack={()=>setView("list")} onDone={say}/>{toast}</Page>;
  return <Page data-drawn-doctor="handover">
-  <Head icon={LayoutDashboard} title={t.title} line={t.line} id="ho-title" actions={<Btn primary icon={Pencil} onClick={()=>setView("write")}>{t.write}</Btn>}/>
+  <Head icon={ArrowRightLeft} title={t.title} line={t.line} id="ho-title" actions={<Btn primary icon={Pencil} onClick={()=>setView("write")}>{t.write}</Btn>}/>
   <Tiles label={t.tiles} items={[
    {key:"me",icon:Inbox,label:t.waitingMe,value:ready?list.length:null,why:t.what},
    {key:"unstable",icon:TriangleAlert,label:t.unstable,value:unstable.phase==="ready"?unstable.data:null,why:unstable.phase==="ready"?undefined:t.unstable},
    {key:"sent",icon:Send,label:t.sentNot,value:sentRead.phase==="ready"?sentGroups.filter(waiting).length:null,why:sentRead.phase==="ready"?undefined:t.notSent},
    {key:"accepted",icon:CircleCheck,label:t.accepted,value:histRead.phase==="ready"?histGroups.filter(accepted).length:null,why:histRead.phase==="ready"?undefined:t.noHistory}]}/>
   <Tabs idPrefix="ho" label={t.tabs} active={tab} onChange={setTab} tabs={[
-   {key:"mine",label:t.forMe,icon:LayoutDashboard,count:ready?list.length:null},{key:"sent",label:t.sentByMe,icon:Send,count:sentRead.phase==="ready"?sentGroups.length:null},{key:"history",label:t.history,icon:NotebookText,count:histRead.phase==="ready"?histGroups.length:null}]}/>
+   {key:"mine",label:t.forMe,icon:Inbox,count:ready?list.length:null},{key:"sent",label:t.sentByMe,icon:Send,count:sentRead.phase==="ready"?sentGroups.length:null},{key:"history",label:t.history,icon:NotebookText,count:histRead.phase==="ready"?histGroups.length:null}]}/>
   <Panel idPrefix="ho" active={tab}>
-   <Card icon={LayoutDashboard} title={t.list} id="ho-list-h">
+   <Card icon={ArrowRightLeft} title={t.list} id="ho-list-h">
     {(()=>{const r=tab==="mine"?read:tab==="sent"?sentRead:histRead,data=tab==="mine"?list:tab==="sent"?sentGroups:histGroups;
      return <><Unread phase={r.phase} lang={lang} what={tab==="mine"?t.what:tab==="sent"?t.notSent:t.noHistory}/>
       {r.phase==="ready"&&<HandoverTable rows={data} lang={lang} caption={tab==="mine"?t.list:tab==="sent"?t.sentByMe:t.history} steps={steps} who={g=>({from:g.by===me?t.me:name(g.by),to:g.to===me?t.me:name(g.to),ward:wardName(g.ward)})}

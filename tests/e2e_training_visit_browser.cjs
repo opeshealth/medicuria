@@ -18,6 +18,7 @@ const { execFileSync } = require("node:child_process");
 const { setShellLanguage } = require("./helpers/shell-lang.cjs");
 const { fieldByLabel } = require("./helpers/field-by-label.cjs");
 const { personaSignIn } = require("./helpers/persona-sign-in.cjs");
+const { waitUntil } = require("./helpers/wait-until.cjs");
 const { WEB_ORIGIN: WEB, WEB_PORT } = require("./helpers/e2e-env.cjs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 
@@ -303,7 +304,7 @@ async function registerAndSend(page, s, { document, consent, emergency = false }
 
   // The address names the desk only; the patient travels in the history entry (lib/patient-context/plain-address.ts).
   await page.waitForURL(u => u.searchParams.get("desk") === "identify" && !u.searchParams.has("patient"), { timeout: 20000 });
-  await page.waitForFunction(id => new URL(window.history.state?.__medicuriaRecord ?? "/", location.origin).searchParams.get("patient") === id, s.patientId, { timeout: 20000 });
+  await waitUntil(page, id => new URL(window.history.state?.__medicuriaRecord ?? "/", location.origin).searchParams.get("patient") === id, s.patientId, 20000);
   const identify = page.locator("[data-reception-identify-page]");
   await identify.locator("[data-reception-service-point]").selectOption(point.id, { timeout: 20000 });
   await identify.locator("[data-reception-visit-type]").selectOption(emergency ? "EMERGENCY" : "NEW_PROBLEM");
@@ -948,7 +949,7 @@ async function emergencyArrival(at) {
   must(UUID.test(emergency.patientId), "the emergency arrival answered without the patient's number");
   // Care opens at once: the assessment is one press away, for this patient, with no payment and no papers.
   await page.getByRole("link", { name: "Start triage assessment" }).click();
-  await page.waitForFunction(() => location.pathname !== "/workforce/emergency" || String(window.history.state?.__medicuriaRecord ?? "").includes("case="), null, { timeout: 20000 });
+  await waitUntil(page, () => location.pathname !== "/workforce/emergency" || String(window.history.state?.__medicuriaRecord ?? "").includes("case="), null, 20000);
   await sleep(4000);
   const said = await words(page), closed = said.find(x => /not allowed|do not have access|cannot open|not in your care|payment at the cashier/i.test(x));
   must(!closed, `the assessment does not open: "${closed}"`);

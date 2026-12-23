@@ -12,6 +12,8 @@ Files:
   that run again and the services in swap order, and changes nothing.
 - `deploy/release/payment-rules.sql`: run by the scripts only. After going back it switches the payment-before-service checks off, because the earlier
   clinical service cannot answer them; the next successful deploy switches the same ones on again.
+- `deploy/release/rights-before.sh`: run by the scripts only. Keeps the rights of the staff accounts before they are renewed, and puts them back when
+  the services go back, because an earlier service refuses a sign-in that carries a right it does not know.
 - `deploy/release/rollback.sh --target demo|live [--state <file>]`
 
 ## Demo (owner PC, Git Bash)
@@ -36,14 +38,14 @@ project is not `medicuria-synthetic`. Point `current` at the release folder afte
 If the GHCR packages are private, the server needs `docker login ghcr.io` once with a read-only token (never stored in the repo).
 
 ## What it does, in order
-1. Preflight: checkout is at `<sha>` with no local changes under `deploy/`; compose renders; every image exists (`docker manifest inspect`); ≥10 GB free (`MEDICURIA_DEPLOY_MIN_FREE_GB`). Records the image of every running service in `release-previous-<stamp>.env`.
+1. Preflight: every SQL file under `services/*/db` has a place (migrator, sign-in list, identity list, capture grant), or the script names it and does not start; checkout is at `<sha>` with no local changes under `deploy/`; compose renders; every image exists (`docker manifest inspect`); ≥10 GB free (`MEDICURIA_DEPLOY_MIN_FREE_GB`). Records the image of every running service in `release-previous-<stamp>.env`.
 2. Backup: `pg_dumpall` (gzipped) and a tar of the secrets volume, `pre-release-<stamp>-<sha12>*` in the backup dir. Files are mode 600 — they hold keys. With `MEDICURIA_BACKUP_PASSPHRASE_FILE` (the passphrase file of `backup-nightly.sh`) both are encrypted and end in `.enc`; `deploy/recovery/RECOVERY_INVENTORY.md` gives the command that opens them. Every release backup is kept unless `MEDICURIA_DEPLOY_KEEP_BACKUPS=<n>` says how many of the newest to keep. `compose.pgdata.yaml` is added when the named database volume exists, `compose.backup-share.yaml` when `MEDICURIA_BACKUP_NETWORK_DIR` is set.
 3. `docker compose pull`.
 4. Rehearsal: the backup is restored into a throw-away PostgreSQL container and every waiting migration runs there first. A failure here leaves the
    running stack untouched. `MEDICURIA_DEPLOY_REHEARSAL=0` leaves it out; `MEDICURIA_DEPLOY_REHEARSAL_MEMORY` (default 1g) limits it.
 5. Group by group: migrate the databases of the group, swap its services one at a time (`readiness.sh --wait 600`), check the sign-in page. Order:
    roles catalogue (when an `init/*.catalog` or its scripts changed), staff sign-in and issuer; billing and privacy, then the identity rights; clinical;
-   pharmacy; the other services. Only services whose image, settings or rights changed are swapped.
+   pharmacy; the other services. A `V` file with the line `-- Apply R<number> straight after this file` goes in one transaction with that `R` file. Only services whose image, settings or rights changed are swapped.
 6. The log engine (sources, `audit-core`, then `audit-relay`), then the web app last.
 7. Sign-in page returns 200 (`MEDICURIA_SIGNIN_URL` to override), optional `MEDICURIA_SIGNIN_SMOKE` command, full `readiness.sh`, 0 unhealthy containers.
 8. Any failure after the first swap runs `rollback.sh` (images only, from the compose folder that ran before) and lists the migrations that stay.
@@ -62,6 +64,8 @@ git -C /d/Medicuria archive <running-sha> services | tar -x -C "$SCRATCH"   # sc
 MEDICURIA_BASELINE_SERVICES="$SCRATCH/services" bash deploy/release/deploy.sh <new-sha> --target demo --baseline-ledger
 ```
 
-Only do this when you are sure the running release's migrations were all applied (live migrations were applied by hand with psql).
+Every file taken as applied is printed and proved first, read-only, by what it left in the database: a table, column, index, constraint, trigger, policy,
+function text or grant (`baseline-proof.pl`, needs perl). The first one that is missing stops the script; nothing is recorded. A file that only changed
+rows, or whose objects a later file replaced, is printed as `NOT PROVABLE`: check those by hand. `--dry-run --baseline-ledger` does the same check.
 
 Never run `docker compose down -v`. Rollback by hand: `bash deploy/release/rollback.sh --target live`.

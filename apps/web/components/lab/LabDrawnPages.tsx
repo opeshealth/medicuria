@@ -27,6 +27,7 @@ import {Team,Settings,StockRequests} from "./drawn/LabTeamSettings";
 import {AnalyserResults,SentOutTests} from "./drawn/LabAnalyserSendout";
 import {NotConnected} from "./drawn/NotConnected";
 import {DrawnTable as Table,EmptyLine as Empty,ReadLine,StaleLine} from "./lab-drawn-bits";
+import {mayRead,useMayRead} from "../../lib/app-shell/viewer-access";
 import {call as billingCall} from "../../lib/billing-and-cashier/client";
 import {pages as css,f as flow} from "./lab-classes";
 import {SidePanel} from "./drawn/SidePanel";
@@ -141,6 +142,7 @@ function useLabTestPrices(lang:"en"|"fr"):Map<string,Price>|null|"refused"{
   const own=await billingCall<Row[]>("GET","lab-test-prices");
   if(!live)return;
   if(own.ok&&Array.isArray(own.data)){const out=new Map<string,Price>();for(const p of own.data){const minor=Number(p.amountMinor);if(Number.isFinite(minor)&&!out.has(s(p.testCode)))out.set(s(p.testCode),fmt(minor,s(p.currency),lang==="fr"?p.currencyNameFr:p.currencyNameEn));}setV(out);return;}
+  if(!mayRead("billing")){setV("refused");return;} // the full price setup is for whoever may open billing
   const [maps,prices]=await Promise.all([billingCall<Row[]>("GET","config/service-tariffs"),billingCall<Row[]>("GET","config/tariff-prices")]);
   if(!live)return;
   if(!maps.ok||!prices.ok||!Array.isArray(maps.data)||!Array.isArray(prices.data)){setV("refused");return;}
@@ -161,12 +163,6 @@ function useLabTestPrices(lang:"en"|"fr"):Map<string,Price>|null|"refused"{
  return v;
 }
 
-/** Whether billing opens its price list to this person (its own read decides); only then the way there is shown. */
-function useMaySetPrice():boolean{
- const [may,setMay]=useState(false);
- useEffect(()=>{let live=true;void billingCall<unknown>("GET","config/tariff-prices").then(r=>{if(live)setMay(r.ok);});return()=>{live=false;};},[]);
- return may;
-}
 /** The drawn words of the proposal panel (FORMS.test, range, reason, timer). A range and a limit share one form, told apart by its Kind field. */
 const PROPOSE:Record<"en"|"fr",{titles:Record<Kind,string>;kind:string;send:string;sent:string}>={
  en:{titles:{TEST:"Propose a test",REFERENCE_INTERVAL:"Propose a range or critical limit",CRITICAL_LIMIT:"Propose a range or critical limit",REJECTION_REASON:"Propose a rejection reason",ESCALATION_TIMER:"Propose escalation timer"},
@@ -184,7 +180,7 @@ function TestCatalog({t}:{t:LabPageText}){
  const [sampleTypes,setSampleTypes]=useState(false),[onePerson,setOnePerson]=useState(false);
  useEffect(()=>{let live=true;void get<{showSampleTypesTab?:unknown;retireSecondPerson?:unknown}>("lab-settings",true).then(r=>{if(live){setSampleTypes(r?.showSampleTypesTab===true);setOnePerson(r?.retireSecondPerson===false);}});return()=>{live=false;};},[get]);
  const staff=useStaffNames();
- const prices=useLabTestPrices(own),maySetPrice=useMaySetPrice();
+ const prices=useLabTestPrices(own),maySetPrice=useMayRead("billing"); // the way to the price list, only for whoever may open billing
  const priceOf=(r:Row)=>prices instanceof Map?prices.get(s(r.testCode))?.text??"—":"—";
  // Proposals to retire (GET config/retirements): they wait on the same tab as the other proposals, for another person's decision.
  const [retiring,setRetiring]=useState<Row[]|null>(null),[retiringFailed,setRetiringFailed]=useState(false);

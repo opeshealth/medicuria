@@ -5,6 +5,8 @@ on:
   pull_request:
     paths:
       - 'tests/e2e_activity_log_browser.cjs'
+      - 'tests/helpers/head-of-department.mjs'
+      - 'services/audit-relay/**'
       - '.github/workflows/activity-log-browser.yml'
       - 'apps/web/components/audit/**'
       - 'apps/web/lib/audit/**'

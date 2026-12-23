@@ -24,6 +24,7 @@ import {labSettingBody} from "../../../lib/lab/settings";
 import {nursingCall} from "../../../lib/nursing/client";
 import {canReassign,commandIds,directedTaskRequest,isId} from "../../../lib/nursing/task-direction";
 import {call as hrCall} from "../../../lib/hr/client";
+import {mayRead} from "../../../lib/app-shell/viewer-access";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {WardPicker} from "../../shared-pickers/pickers";
 import {listRequests,type StockRequestSummary} from "../../../lib/stock-requests/api";
@@ -145,9 +146,10 @@ export function Team({t}:{t:LabPageText}){
  const [settingShift,setSettingShift]=useState(false),[shiftStaff,setShiftStaff]=useState(""),[shiftTemplate,setShiftTemplate]=useState(""),[shiftDate,setShiftDate]=useState(today);
  const [shiftErr,setShiftErr]=useState(""),[shiftSaved,setShiftSaved]=useState(false);
  const loadRoster=useCallback(async()=>{
-  const org=await hrCall<{departments:Row[]}>("GET","organisation");
+  // The whole organisation is for whoever may read staff files; anyone else is answered with their own departments only.
+  const org=mayRead("hrStaff")?await hrCall<{departments:Row[]}>("GET","organisation"):await hrCall<{items:Row[]}>("GET","me/departments");
   if(!org.ok){setDeptFailed(true);setRosterLoaded(true);return;}
-  const dept=(org.data.departments??[]).find(d=>/LAB/i.test(s(d.code)+" "+s(d.name)));
+  const dept=(("departments" in org.data?org.data.departments:org.data.items)??[]).find(d=>/LAB/i.test(s(d.code)+" "+s(d.name)));
   if(!dept){setDeptId(null);setDeptFailed(false);setRosterLoaded(true);return;}
   setDeptId(s(dept.id));setDeptFailed(false);
   const listFor=async(status:string)=>{

@@ -5,17 +5,15 @@ import { useA11y } from '../a11y/A11yProvider';
 import { space } from '../theme';
 import { Attendance, TimetableShift } from './api';
 import { useT } from '../i18n/timetable';
+import { hospitalToday, showTime } from '../drawn/wire/util';
 
-const pad = (n: number) => String(n).padStart(2, '0');
-export const hh = (iso: string) => pad(new Date(iso).getHours());
-export const hm = (iso: string) => {
-  const d = new Date(iso);
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
+/** Hours are the hospital's, whatever the phone is set to. */
+export const hm = (iso: string) => showTime(iso, 'en');
+export const hh = (iso: string) => hm(iso).slice(0, 2);
 
 export function isNight(s: TimetableShift) {
   if (s.night !== undefined) return s.night;
-  const h = new Date(s.starts_at).getHours();
+  const h = Number(hh(s.starts_at));
   return h >= 18 || h < 5;
 }
 
@@ -24,7 +22,7 @@ export function statusText(t: ReturnType<typeof useT>, a: Attendance | null, sta
   if (!a) return null;
   switch (a.status) {
     case 'present':
-      return a.clocked_in_at && new Date(startsAt).toDateString() === new Date().toDateString() ? t.inAt(hm(a.clocked_in_at)) : t.present;
+      return a.clocked_in_at && hospitalToday(new Date(startsAt)) === hospitalToday() ? t.inAt(hm(a.clocked_in_at)) : t.present;
     case 'late':
       return t.lateMin(a.late_minutes);
     case 'not_in_yet':

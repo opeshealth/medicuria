@@ -2,7 +2,7 @@
 -- Three settings of M19, 1 = yes unless a hospital stored 0: procedures_wait_for_payment, transfusions_wait_for_payment, trips_wait_for_payment.
 -- The step that waits: a booked case becomes ready for theatre, a reserved unit leaves the blood bank, a vehicle is sent. Later steps never wait.
 -- The ground is stamped on the row in the update of that step and never changes afterwards.
---  SETTLED paid or covered; PAYS_LATER admitted, emergency or urgent; NOBODY_TO_BILL no registered patient; BILLING_SILENT billing is not in use;
+--  SETTLED paid or covered; PAYS_LATER admitted, emergency or urgent; NOBODY_TO_BILL no registered patient; BILLING_SILENT billing is not in use, or cannot say now who is an emergency;
 --  NOT_ASKED the hospital switched the setting off; OVERRIDE a person went on, with a reason;
 --  NOT_RECORDED written by this database when the service sent no ground. Only an operations service from before this file does that: it keeps releasing
 --  blood, above all in an emergency, preparing cases and sending vehicles, and what it did can be found afterwards.

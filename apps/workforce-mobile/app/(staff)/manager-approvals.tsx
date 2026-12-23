@@ -15,6 +15,8 @@ import { P, useCan } from '../../src/medicuria/permissions';
 import { serviceCode } from '../../src/referrals/text';
 import { decideLeave, reviewRoster, submittedLeave, submittedRosters, type LeaveRow, type Page, type RosterRow } from '../../src/manager/api';
 import { managerError, useManagerText } from '../../src/manager/text';
+import { bi, own } from '../../src/drawn/wire/office/base';
+import { LEAVE } from '../../src/drawn/wire/office/decisions';
 
 type Kind = 'leave' | 'roster';
 const day = (iso: string, lang: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -86,7 +88,7 @@ export default function ManagerApprovals() {
     <>
       {refuseFor === id ? (
         <View style={{ gap: space(2) }}>
-          <Field label={t.note} value={note} maxLength={500} multiline onChangeText={setNote} />
+          <Field label={t.note} value={note} maxLength={300} multiline onChangeText={setNote} />
           <RowAction label={t.cancel} icon="close" onPress={() => { setRefuseFor(null); setNote(''); }} />
         </View>
       ) : null}
@@ -109,10 +111,10 @@ export default function ManagerApprovals() {
             {leave?.items.map((x) => {
               const summary = `${x.familyName} · ${day(x.fromDate, t.lang)} – ${day(x.toDate, t.lang)}`;
               return (
-                <ListRow key={x.id} title={x.familyName} accessibilityLabel={`${x.familyName}, ${x.leaveType}, ${summary}`}
+                <ListRow key={x.id} title={x.familyName} accessibilityLabel={`${x.familyName}, ${bi(own(LEAVE, x.leaveType), t.lang)}, ${summary}`}
                   values={[
                     { label: t.staff, value: x.staffNumber },
-                    { label: t.type, value: `${x.leaveType} (${x.paid ? t.paid : t.unpaid})` },
+                    { label: t.type, value: `${bi(own(LEAVE, x.leaveType), t.lang)} (${x.paid ? t.paid : t.unpaid})` },
                     { label: t.dates, value: `${day(x.fromDate, t.lang)} – ${day(x.toDate, t.lang)}` },
                     { label: t.days, value: String(x.days) },
                   ]}

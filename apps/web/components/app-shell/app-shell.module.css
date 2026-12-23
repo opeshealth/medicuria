@@ -491,7 +491,9 @@ html:has(dialog.lockScreen) body :not(dialog.lockScreen,dialog.lockScreen *){vis
  .placeSeal{width:36px;height:36px}
  .brand{flex:0 1 auto;min-width:0;margin-inline-end:auto}
  .drawnLogo{flex:0 1 auto;width:120px;max-width:100%}
- .search,.barSearch{order:0;flex:0 0 48px;width:48px;min-width:48px;max-width:48px;height:48px;margin:0;padding:0;justify-content:center;border:0;background:transparent}
+ .search,.barSearch{order:0;flex:0 0 48px;width:48px;min-width:48px;max-width:48px;height:48px;margin:0;padding:0;justify-content:center;align-content:center;border:0;background:transparent}
+ /* Same height and line as the bell and the account button beside it (the drawn bar's own size and left margin are for the desktop). */
+ .shell .top .barSearch.barSearch{flex:0 0 48px;height:48px;margin:0;padding:0}
  .search>span,.search kbd,.barSearchOpen>span,.barScan{display:none}
  .barSearchOpen{width:48px;min-width:48px;height:48px;padding:0;justify-content:center;border:0;background:transparent}
  .online[data-online="false"]{order:0;flex:none;flex-basis:auto;font-size:var(--type-small);gap:var(--space-1);width:auto;padding:0 var(--space-2)}

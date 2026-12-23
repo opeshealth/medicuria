@@ -89,6 +89,7 @@ class StaffAccountPgTest {
       public void unlock(String s, UUID by, String why) throws Exception { real.unlock(s, by, why); }
       public void resetPin(String s, UUID by, String why) throws Exception { real.resetPin(s, by, why); }
       public Map<UUID, CredentialStore.FirstSignIn> firstSignIns(Collection<UUID> p) throws Exception { return real.firstSignIns(p); }
+      public Map<UUID, String> staffIds(Collection<UUID> p) throws Exception { return real.staffIds(p); }
       public void endSessions(UUID p, String why) throws Exception { ended.add(p); real.endSessions(p, why); }
     });
   }
@@ -331,6 +332,30 @@ class StaffAccountPgTest {
     ok(api.endJob(form(checker, UUID.randomUUID(), "reason", "No longer needed there"), again.toString()));
     assertEquals(0, count("workforce_grants", "actor_id='" + n[1] + "' AND active"));
     refusal(404, "no_access", entitlements(n[1]));
+  }
+
+  /** staff_line_names_v1.sql: name and staff ID of the people asked for, for the lines of the activity log. */
+  @Test void theLinesOfTheActivityLogGetNameAndStaffIdOnlyForThePeopleAsked() throws Exception {
+    String[] n = nurse(), other = nurse();
+    UUID installed = UUID.randomUUID(), foreign = UUID.randomUUID(), bare = UUID.randomUUID(), nobody = UUID.randomUUID(), elsewhere = UUID.randomUUID();
+    String people = "INSERT INTO medicuria_identity.staff_request_people(cell_id,facility_id,person_id,display_name,approves_staff_accounts,active,valid_until) VALUES(?,?,?,?,false,true,now()+interval '1 day')";
+    owner(people, cell, fac, installed, "Hospital director"); owner(people, cell, elsewhere, foreign, "Other hospital");
+    String bareId = StaffId.format("OPS", 77);
+    for (var x : Map.of(bare, bareId, foreign, StaffId.format("OPS", 78)).entrySet()) store.createAccount(cell, x.getValue(), x.getKey(), "one-time-word-1".toCharArray(), maker);
+    var body = ok(names("Bearer web", fac, n[1], installed.toString(), bare.toString(), foreign.toString(), nobody.toString())).getBody();
+    assertTrue(body.contains(n[1]) && body.contains("Hervé Essai") && body.contains(n[2]), body);
+    assertTrue(body.contains("Hospital director") && body.contains(bareId), body);
+    for (String hidden : List.of(other[1], other[2], foreign.toString(), "Other hospital", StaffId.format("OPS", 78), nobody.toString(), "status", "jobs")) assertFalse(body.contains(hidden), hidden);
+    // From the other facility the nurse and the director are not told.
+    var there = ok(names("Bearer web", elsewhere, n[1], installed.toString(), foreign.toString())).getBody();
+    assertTrue(there.contains("Other hospital") && !there.contains("Essai") && !there.contains("Hospital director") && !there.contains(n[2]), there);
+    refusal(401, "unauthorized", names("Bearer issuer", fac, n[1]));
+    refusal(400, "invalid_request", names("Bearer web", fac));
+    refusal(400, "invalid_request", names("Bearer web", fac, "everyone"));
+    refusal(400, "invalid_request", names("Bearer web", fac, Collections.nCopies(201, n[1]).toArray(String[]::new)));
+  }
+  ResponseEntity<String> names(String auth, UUID facility, String... people) {
+    return api.names(new StaffAccountController.Form(auth, Map.of("facility_id", List.of(facility.toString()), "user_ref", List.of(people))));
   }
 
   /** staff_administrator_authority_v1.sql: the authority of a real IT administrator comes with the approved job and ends with it. */

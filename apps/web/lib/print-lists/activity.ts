@@ -1,7 +1,7 @@
 /** The rows of the printed activity log. Pure: the reads are in components/print-lists/lists/activity.ts. */
 import type {Cell,Lang,Sheet} from "../../components/print-lists/types.ts";
 import {KINDS,RESULTS,kindOf,recordNumber,resultOf,sourceWords,specialActor,subjectIsStaff,whatOf,type ActivityPage,type Kind} from "../audit/activity.ts";
-import type {People} from "../audit/people.ts";
+import {shownName,type People} from "../audit/people.ts";
 import {showDateTime} from "../facility-format.ts";
 import type {Clock} from "./wards.ts";
 
@@ -12,8 +12,8 @@ export function activitySheet(log:ActivityPage,people:People,names:ReadonlyMap<s
  const department=(code:string|null)=>code?people.departments.get(code)??code:"";
  const rows:Cell[][]=log.items.filter(r=>!covers.kind||kindOf(r)===covers.kind).map(r=>{
   const p=people.byRef.get(r.actorRef.toLowerCase()),result=resultOf(r.outcome),about=r.subjectRef?.toLowerCase();
-  return [when(r.occurredAt),p?.name??specialActor(r.actorRef,lang)??w("Name not available","Nom non disponible"),p?.number??"",department(r.departmentCode)||p?.department||"",whatOf(r.action,lang),
-   about?(subjectIsStaff(r.source)?people.byRef.get(about)?.name:names.get(about))??(recordNumber(about)==="—"?w("Name not available","Nom non disponible"):w("No. ","N° ")+recordNumber(about)):"",
+  return [when(r.occurredAt),specialActor(r.actorRef,lang)??shownName(people,r.actorRef,lang),p?.number??"",department(r.departmentCode)||p?.department||"",whatOf(r.action,lang),
+   about?subjectIsStaff(r.source)?[shownName(people,about,lang),people.byRef.get(about)?.name?null:people.byRef.get(about)?.number].filter(Boolean).join(" · "):names.get(about)??(recordNumber(about)==="—"?w("Name not available","Nom non disponible"):w("No. ","N° ")+recordNumber(about)):"",
    {text:RESULTS[result][i],tone:result==="done"?"normal":"danger"},sourceWords(r.source,lang)];
  });
  const notes:string[]=[];

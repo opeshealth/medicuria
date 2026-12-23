@@ -1,5 +1,4 @@
-import { ApiError } from '../api/client';
-import { NotInMedicuria } from '../medicuria/gateway';
+import { answerCode, answerWords } from '../ward/answers';
 import { useA11y } from '../a11y/A11yProvider';
 
 type W = Record<string, string>;
@@ -36,7 +35,7 @@ const CHECKPOINTS = {
   fr: { BASELINE: 'Avant le début', T15MIN: '15 minutes', HOURLY: 'Horaire', END: 'Fin de l’unité', POST_1H: '1 heure après' },
 };
 
-const en = {
+export const en = {
   title: 'Blood transfusion', loading: 'Loading…', retry: 'Try again', loadError: 'Could not load. Try again.',
   toVerify: 'Waiting for bedside checks', running: 'Transfusing now', openReactions: 'Reactions waiting for a doctor',
   noneToVerify: 'No issued unit is waiting at the bedside.', noneRunning: 'No transfusion is running.', noneReactions: 'No open reaction.',
@@ -64,7 +63,7 @@ const en = {
   reviewSaved: 'Reaction reviewed.', notOwnReview: 'The person who reported the reaction cannot review it.',
   timeline: 'Transfusion record', kinds: { START: 'Started', OBSERVATION: 'Observation', REACTION: 'Reaction', REACTION_REVIEW: 'Reaction review', COMPLETE: 'Completed' } as W,
   invalid: 'Check the highlighted entries.', cancel: 'Cancel', confirm: 'Confirm', resend: 'Not confirmed: send again (same command, no duplicate).',
-  refused: 'Refused by the service', notYet: 'Not yet available in Medicuria',
+  notYet: 'Not yet available in Medicuria',
   codes: {
     stale_version: 'Someone changed this unit before you. It has been reloaded: check and try again.',
     bedside_identity_mismatch: 'Identity mismatch recorded: do not transfuse.',
@@ -88,7 +87,7 @@ const en = {
 };
 export type TxStrings = typeof en;
 
-const fr: TxStrings = {
+export const fr: TxStrings = {
   title: 'Transfusion sanguine', loading: 'Chargement…', retry: 'Réessayer', loadError: 'Chargement impossible. Réessayez.',
   toVerify: 'En attente des contrôles au chevet', running: 'Transfusions en cours', openReactions: 'Réactions en attente d’un médecin',
   noneToVerify: 'Aucune unité délivrée n’attend au chevet.', noneRunning: 'Aucune transfusion en cours.', noneReactions: 'Aucune réaction ouverte.',
@@ -116,7 +115,7 @@ const fr: TxStrings = {
   reviewSaved: 'Réaction revue.', notOwnReview: 'La personne qui a signalé la réaction ne peut pas la revoir.',
   timeline: 'Dossier transfusionnel', kinds: { START: 'Début', OBSERVATION: 'Surveillance', REACTION: 'Réaction', REACTION_REVIEW: 'Revue de la réaction', COMPLETE: 'Terminée' },
   invalid: 'Vérifiez les champs signalés.', cancel: 'Annuler', confirm: 'Confirmer', resend: 'Non confirmé : renvoyer (même commande, sans doublon).',
-  refused: 'Refusé par le service', notYet: 'Pas encore disponible dans Medicuria',
+  notYet: 'Pas encore disponible dans Medicuria',
   codes: {
     stale_version: 'Quelqu’un a modifié cette unité avant vous. Elle a été rechargée : vérifiez et réessayez.',
     bedside_identity_mismatch: 'Discordance d’identité enregistrée : ne pas transfuser.',
@@ -143,19 +142,6 @@ export function useTxT(): TxStrings {
   return useA11y().language === 'fr' ? fr : en;
 }
 
-/** The server's code ({"error": code}) in words; an unknown code is shown with it. 403/503 wording comes from the gateway. */
-export function txErrorCode(e: unknown): string | null {
-  if (!(e instanceof ApiError)) return null;
-  const d = e.data as { error?: unknown; code?: unknown } | undefined;
-  return d && typeof d.error === 'string' ? d.error : d && typeof d.code === 'string' ? d.code : null;
-}
-export function txError(t: TxStrings, e: unknown): string {
-  if (e instanceof NotInMedicuria) return `${t.notYet}: ${e.feature}`;
-  if (e instanceof ApiError) {
-    const code = txErrorCode(e);
-    if (code && t.codes[code]) return t.codes[code];
-    if (e.status === 403 || e.status === 503) return e.message;
-    return `${t.refused} (${e.status}${code ? ` ${code}` : ''}): ${e.message}`;
-  }
-  return e instanceof Error ? e.message : t.loadError;
-}
+/** The server's code, and its words. */
+export const txErrorCode = answerCode;
+export function txError(t: TxStrings, e: unknown): string { return answerWords(t, t === fr, e); }

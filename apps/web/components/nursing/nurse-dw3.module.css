@@ -88,7 +88,8 @@
 .root.root [data-critical-alert]>a:hover{background:var(--surface-hover);border-color:var(--navy)}
 .root.root [data-home-skeleton]>span{height:44px;border-radius:var(--radius-card)}
 /* Drawn at phone width too: the button stays at the side of the words. */
-@media(max-width:767px){.root.root [data-critical-alert]{flex-wrap:nowrap}.root.root [data-critical-alert]>a{min-height:var(--control-height-bedside)}}
+/* On a phone the action keeps to its words: at full width it covered the alert. */
+@media(max-width:767px){.root.root [data-critical-alert]{flex-wrap:nowrap}.root.root [data-critical-alert]>a{inline-size:auto;min-height:var(--control-height-bedside)}}
 
 /* Forms (.cx-form): controls 44px desktop, 48px phone; the field the drawing marks disabled reads as quiet. */
 .root.root :global(.in){min-height:var(--control-height)}

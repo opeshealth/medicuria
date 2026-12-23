@@ -97,8 +97,13 @@ async function bffPost(page, url, body, key) {
 const facilityDate = n => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Douala", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + n * 86400e3));
 // "Identity checked with": the fourth drawn choice, "Known patient, date of birth asked" (DEMOGRAPHICS), then the date of birth.
 async function proveIdentity(form, t) {
-  await form.getByLabel(t.proof, { exact: true }).selectOption("3");
-  await form.getByLabel(t.proofDob, { exact: true }).fill(DOB);
+  // A choice made before the page has started its scripts is put back to "Choose": it is made again until the field it opens is there.
+  const dob = form.getByLabel(t.proofDob, { exact: true });
+  for (let i = 0; i < 10 && !(await dob.isVisible()); i++) {
+    await form.getByLabel(t.proof, { exact: true }).selectOption("3");
+    await dob.waitFor({ timeout: 2000 }).catch(() => {});
+  }
+  await dob.fill(DOB);
 }
 
 const uniq = Date.now().toString(36);
@@ -113,7 +118,11 @@ async function registerPatient(page, label) {
   const resp = await bffPost(page, "/api/registry/proxy/register", { commandId, legalName, dateOfBirth: DOB, estimatedAgeYears: null, birthInformation: "KNOWN",
     language: label.startsWith("fr") ? "fr" : "en", administrativeSex: "female", duplicateReviewCleared: true, identityDocumentType: "NONE" }, commandId);
   if (resp.status !== 201 || !resp.json?.patientId) throw new Blocked(`M01 registration unavailable (${resp.status})`);
-  return { patient: resp.json.patientId, legalName };
+  // The hospital patient number (SPH-0000123; the prefix is a setting), as every list and form shows it.
+  const read = await page.evaluate(async u => { const r = await fetch(u, { cache: "no-store" }); return { status: r.status, json: await r.json().catch(() => null) }; }, "/api/registry/proxy/read/" + resp.json.patientId);
+  const number = read.json?.patientNumber;
+  if (!/^[A-Z0-9]{1,6}-\d{5,18}$/.test(number || "")) throw new Error(`the registered patient has no hospital number (${read.status} ${number})`);
+  return { patient: resp.json.patientId, legalName, number };
 }
 // A scheduling resource (the desk's "Service") made by the scheduler through the scheduling BFF; the desk has no resource form.
 async function makeResource(page, code) {
@@ -210,7 +219,7 @@ async function receptionMayPublishBothWays(page, lang, s) {
 // and each entry is [role=option][data-patient-id]. Chosen by keyboard alone; an entry stays aria-disabled until its name has been read.
 async function pickPatient(form, id, s) {
   const box = form.locator(`#${id}-name`);
-  await box.fill(s.patient.slice(0, 8)); // the record number: the search does not take a name with digits, as this synthetic one has
+  await box.fill(s.number); // the hospital patient number: the search does not take a name with digits, as this synthetic one has
   await box.press("Enter");
   const option = form.locator(`[role=option][data-patient-id="${s.patient}"]:not([aria-disabled])`);
   await option.waitFor({ timeout: 15000 });
@@ -218,7 +227,8 @@ async function pickPatient(form, id, s) {
   for (let i = 0; i < total && (await box.getAttribute("aria-activedescendant")) !== `${id}-opt-${s.patient}`; i++) await box.press("ArrowDown");
   await box.press("Enter");
   if ((await form.locator(`#${id}`).inputValue()) !== s.patient) throw new Error("the patient was not chosen with the keyboard");
-  if (!(await box.inputValue()).includes(s.patient.slice(0, 8).toUpperCase())) throw new Error("the chosen patient does not read name and record number");
+  const said = await box.inputValue();
+  if (!said.includes(s.legalName) || !said.includes(s.number)) throw new Error("the chosen patient does not read name and record number");
 }
 // Calendar tab: book through the drawn BookForm (patient preselected by the patient row's Book appointment link, ?book=<id>), reload, retry.
 async function book(page, lang, s) {

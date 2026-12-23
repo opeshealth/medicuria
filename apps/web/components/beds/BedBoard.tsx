@@ -539,7 +539,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
    <CareChartLink patient={b.patientId} encounter={b.encounterId} lang={lang} className="button-secondary b"/>
    {bedsideLink("M04-S06",b.patientId,b.encounterId,<><LogOut aria-hidden="true"/>{t.discharge}</>)}
   </div>:"—";
-  const drawnBoard=<WardShell>
+  const drawnBoard=<>
    <Head variant="stock" icon={BedDouble} title={wardDrawnTitle} sub={screen==="M04-S04"?t.inpatientsSub:undefined} actions={<>
     {screen==="M04-S04"&&state==="ready"&&<>
      <button type="button" className="button-primary b" data-open-assign-bed="" aria-haspopup="dialog" onClick={()=>openBedForm("assign")}><UserPlus aria-hidden="true"/><span>{t.assignBed}</span></button>
@@ -616,9 +616,9 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
       b.room||"—",stateOf(b),<b key="o">{occupantOf(b)}</b>,b.assignedAt?showTime(b.assignedAt):"—",bedLinks(b)]}))}/></Card>}
     </>}
    </>}
-  </WardShell>;
+  </>;
 
-  return <div lang={lang} data-screen-id={screen}>
+  return <div lang={lang} data-screen-id={screen}><WardShell>
   {drawnBoard}
   <section className={styles.root+" "+drawnStyles.page}>
   {ward&&bedView==="rounds"&&activeWard&&<div className="cx-card"><WardRoundsPanel
@@ -715,5 +715,5 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
   />
   {dialog}
   <p className={styles.footer}>{t.notCertified}</p>
- </section></div>;
+ </section></WardShell></div>;
 }

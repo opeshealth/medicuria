@@ -37,8 +37,9 @@ test("one result is handed over once, and only an identifier is accepted",()=>{
 });
 test("the link of a message is a page and form the notification service accepts",()=>{
  const relay=read(CORE+"laboratory/LabNotificationRelay.java"),imaging=read(CORE+"imaging/ImagingAlertRelay.java");
- const java=read("services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java").match(/STAFF_PAGE\s*=\s*(?:java\.util\.regex\.)?Pattern\.compile\("((?:[^"\\]|\\.)*)"/);
+ const java=read("services/operations-core/src/main/java/org/medicuria/operations/domain/OperationWorkflow.java").match(/STAFF_PAGE\s*=\s*(?:java\.util\.regex\.)?Pattern\.compile\("((?:[^"\\]|\\.)*)"/);
  assert.ok(java,"STAFF_PAGE is found");
+ assert.match(read("services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java"),/OperationWorkflow\.staffPage\(link\)/,"the composer asks the same rule");
  const accepted=new RegExp("^(?:"+java[1].replace(/\\\\/g,"\\")+")$");
  const page="/workforce/laboratory/critical-result-acknowledgement?result=",nurse="/workforce/laboratory/results?order=";
  for(const [source,link] of [[relay,page],[relay,nurse],[imaging,page]]){

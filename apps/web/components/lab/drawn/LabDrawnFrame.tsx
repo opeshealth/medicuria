@@ -138,7 +138,7 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
  return <LabContext.Provider value={lab}><StepContext.Provider value={steps}>
   <Dw6 className={drawnOverrides.host}><section className="page cx" lang={lang} data-lab-page={page} aria-busy={busy}>
    <div className={pages.bar} style={{margin:0,alignItems:"flex-start"}}><div><h1 className={drawnOverrides.title}>{title}</h1><div className={f.sub}>{sub}</div></div><span className={pages.spacer}/>
-    {!blocked&&!topScan&&scanButton}<div ref={setHeadSlot}/></div>
+    {!blocked&&!topScan&&scanButton}<div ref={setHeadSlot} data-lab-head-slot/></div>
    <LabScanDialog open={scanOpen} lang={lang} onClose={()=>setScanOpen(false)} onOrder={id=>setStep({kind:"order",id})}/>
    {blocked?<div role="alert" className={pages.w+" "+f.wr}><span><b>{t.blocked[blocked][0]}</b> {t.blocked[blocked][1]}</span>
      <button type="button" className={pages.chip} onClick={()=>{setBlocked("");setChanged(n=>n+1);}}><RotateCw aria-hidden="true"/>{t.retry}</button></div>

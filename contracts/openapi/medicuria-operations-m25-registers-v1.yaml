@@ -88,7 +88,9 @@ components:
       properties:
         commandId: {type: string, format: uuid}
         screen: {type: string, enum: [trequest, assign, trips, exceptions]}
-        fields: {$ref: '#/components/schemas/Fields'}
+        fields:
+          $ref: '#/components/schemas/Fields'
+          description: "On trequest, f6 (Emergency) is Yes or No. Left out it counts as an emergency, and the trip never waits for a payment."
         patientRef: {type: [string, 'null'], format: uuid}
     StepRequest:
       type: object
@@ -98,7 +100,7 @@ components:
         expectedVersion: {type: integer, minimum: 1}
         step: {type: string, pattern: '^a[0-9]$'}
         note: {type: [string, 'null'], maxLength: 500}
-        paymentOverrideReason: {type: [string, 'null'], minLength: 3, maxLength: 500, description: "Dispatch (assign a1) only, V1336. While M19 trips_wait_for_payment is 1, the vehicle of a registered patient who is neither admitted nor an emergency leaves only once billing calls the trip settled; otherwise 409 payment_required or payment_price_missing. With this reason it leaves unpaid, stored on the case and audited."}
+        paymentOverrideReason: {type: [string, 'null'], minLength: 3, maxLength: 500, description: "Dispatch (assign a1) only, V1336. While M19 trips_wait_for_payment is 1, the vehicle of a registered patient who is neither admitted nor an emergency, on a request whose f6 (Emergency) is No, leaves only once billing calls the trip settled; otherwise 409 payment_required or payment_price_missing. With this reason it leaves unpaid, stored on the case and audited."}
     Case:
       type: object
       properties:

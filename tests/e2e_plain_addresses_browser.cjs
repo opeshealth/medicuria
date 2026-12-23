@@ -121,7 +121,10 @@ async function step(page, way, kind, r, other) {
   throw new Error(`no record came back with ${way === "goBack" ? "Back" : "Forward"}`);
 }
 async function lock(page) {
-  await page.locator("[data-shell-lock]").first().click();
+  // The cover goes up before the server answers. A refresh in between leaves a session the server has locked and the browser does not hold: the sign-in page.
+  const [held] = await Promise.all([page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/auth/screen-lock") && /"lock"/.test(r.request().postData() || ""), { timeout: 20000 }),
+    page.locator("[data-shell-lock]").first().click()]);
+  must(held.ok(), `the server did not lock the screen: ${held.status()}`);
   await page.locator("dialog[data-screen-lock][open]").waitFor({ timeout: 20000 });
 }
 async function unlock(page, pin) {
@@ -129,6 +132,13 @@ async function unlock(page, pin) {
   await page.locator("[data-screen-unlock]").click();
   await page.locator("dialog[data-screen-lock][open]").waitFor({ state: "detached", timeout: 30000 }).catch(() => { throw new Error("the right PIN did not open the screen"); });
   await calm(page);
+}
+/** Each step starts on its own: a screen left locked or signed out by the step before is opened again. */
+async function startStep(page, kind, pin) {
+  await page.bringToFront();
+  await goTo(page, kind.list);
+  if (await page.locator("dialog[data-screen-lock][open]").count()) await unlock(page, pin);
+  if (new URL(page.url()).pathname === "/login") await signInWithOwnPin(page, WEB, kind.who, Blocked);
 }
 
 /** One step: its result, and a picture of the page it ended on. */
@@ -153,9 +163,11 @@ async function journey(browser, name, people) {
   const steps = ["open from the list, plain address", "refresh keeps the record", "Back shows the right record", "Forward shows the right record", "two tabs never mix",
     "locked, refreshed and unlocked, the same record", "a full old link opens the record", "a plain address alone opens no record", "the print is of the right record"];
   if (!ready) { for (const s of steps) note(`${name}: ${s}`, "NOT PROVEN", "no two records to open"); await ctx.close(); return people; }
-  const [a, b] = people, go = (i, on, fn) => prove(`${name}: ${steps[i]}`, on, fn);
+  const [a, b] = people, go = (i, on, fn) => prove(`${name}: ${steps[i]}`, on, async () => { await startStep(on, kind, pin); await fn(); });
+  /** A triage case gets its number only when the card is opened for the first time. */
+  const known = async on => { for (const r of [a, b]) if (!r.id) await openFromList(on, kind, r); must(a.id && b.id, "the number of a record is not known"); };
   await go(0, page, async () => { for (const [r, o] of [[b, a], [a, b]]) { await openFromList(page, kind, r); await shows(page, kind, r, o); } });
-  await go(1, page, async () => { await page.reload({ waitUntil: "domcontentloaded" }); await calm(page); await shows(page, kind, a, b); });
+  await go(1, page, async () => { await openFromList(page, kind, a); await shows(page, kind, a, b); await page.reload({ waitUntil: "domcontentloaded" }); await calm(page); await shows(page, kind, a, b); });
   // History: a, another page, then b. Back must end on a and Forward on b.
   await go(2, page, async () => {
     await openFromList(page, kind, a); await shows(page, kind, a, b);
@@ -165,7 +177,13 @@ async function journey(browser, name, people) {
     await leaveBack(page, kind);
     await step(page, "goBack", kind, a, b);
   });
-  await go(3, page, async () => { await leaveBack(page, kind, "goForward"); await step(page, "goForward", kind, b, a); });
+  await go(3, page, async () => {
+    await openFromList(page, kind, a); await shows(page, kind, a, b);
+    await leave(page, kind);
+    await openFromList(page, kind, b); await shows(page, kind, b, a);
+    await leaveBack(page, kind); await step(page, "goBack", kind, a, b);
+    await leaveBack(page, kind, "goForward"); await step(page, "goForward", kind, b, a);
+  });
 
   const second = hear(await ctx.newPage());
   await go(4, second, async () => {
@@ -177,7 +195,8 @@ async function journey(browser, name, people) {
   });
   await go(5, page, async () => {
     if (!pin) throw new Blocked("no PIN of this account is known");
-    await page.bringToFront();
+    await openFromList(second, kind, b); await shows(second, kind, b, a);
+    await page.bringToFront(); await openFromList(page, kind, a); await shows(page, kind, a, b);
     await lock(page); await unlock(page, pin); await shows(page, kind, a, b);
     await lock(page);
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -193,12 +212,15 @@ async function journey(browser, name, people) {
 
   // The old link is written from the number itself, not taken from what the page kept.
   const third = hear(await ctx.newPage());
-  await go(6, third, async () => { for (const [r, o] of [[a, b], [b, a]]) { await goTo(third, kind.link(r.id)); await shows(third, kind, r, o); } });
-  const bare = new URL(third.url()).pathname + new URL(third.url()).search;
+  await go(6, third, async () => { await known(third); for (const [r, o] of [[a, b], [b, a]]) { await goTo(third, kind.link(r.id)); await shows(third, kind, r, o); } });
   await third.close();
-  const fourth = hear(await ctx.newPage());
+  let fourth = hear(await ctx.newPage());
   await go(7, fourth, async () => {
-    must(!LONG.test(bare), "the plain address of a record is not known");
+    // The address as the bar shows it, typed in another tab.
+    await openFromList(fourth, kind, a); await shows(fourth, kind, a, b);
+    const at = new URL(fourth.url()), bare = at.pathname + at.search;
+    must(bare !== kind.list, "the record has the address of its list");
+    await fourth.close(); fourth = hear(await ctx.newPage());
     await goTo(fourth, bare); await pause(1500);
     must(!await fourth.locator(kind.record).filter({ hasText: /\S/ }).count(), "a record opened without being chosen");
   });

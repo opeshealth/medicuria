@@ -1,8 +1,9 @@
 import React from 'react';
 import Svg, { Path } from 'react-native-svg';
+import { DRAWN_ICONS as D } from './drawnIcons.generated';
 
-/** Stroke icon paths taken from the approved designs (24x24 viewBox). */
-export const ICONS = {
+/** The app's own icons, for things the phone drawing has no icon for (24x24 viewBox). */
+const OWN = {
   arrowRight: 'M5 12h14M13 6l6 6-6 6',
   back: 'M15 6l-6 6 6 6',
   chevronRight: 'M9 6l6 6-6 6',
@@ -78,6 +79,14 @@ export const ICONS = {
   box: 'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8',
   wave: 'M2 12h3l2-5 3 10 3-14 3 12 2-3h4',
   archive: 'M3 4h18v4H3zM5 8v12h14V8M10 12h4',
+} as const;
+
+/** One icon set: the phone drawing's icons, also under the names older screens use for the same thing. */
+export const ICONS = {
+  ...OWN, ...D,
+  chevronRight: D.go, tick: D.check, close: D.x, profile: D.user, users: D.people, menu: D.list, calendar: D.cal, clipboard: D.tasks,
+  stethoscope: D.steth, syringe: D.syr, thermometer: D.thermo, pulse: D.activity, records: D.file, siren: D.amb, settings: D.sliders, dashboard: D.chart,
+  shieldCheck: D.check2, archive: D.folder, wave: D.probe,
 } as const;
 
 export type IconName = keyof typeof ICONS;

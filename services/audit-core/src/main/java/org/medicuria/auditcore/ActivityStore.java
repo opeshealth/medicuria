@@ -21,7 +21,7 @@ public class ActivityStore{
  public static final String ALL="m34:activity_all",DEPARTMENT="m34:activity_department",INGEST="m34:ingest";
  /** Aggregate id of a reading of the whole log: the log is one thing per facility, so it has one fixed identity. */
  static final UUID LOG=UUID.fromString("4d333400-0000-4000-8000-000000000002");
- static final int EXPORT_ROWS=10_000,MAX_STAFF=20_000;
+ static final int EXPORT_ROWS=10_000,MAX_STAFF=20_000,MAX_PEOPLE=200;
  private static final String OWN_SOURCE="m34.audit";
 
  public record Query(Instant from,Instant to,UUID staff,UUID patient,String department,String action,String outcome,String source){
@@ -33,6 +33,7 @@ public class ActivityStore{
    if(source!=null&&!source.matches("[a-z0-9][a-z0-9.-]{1,79}"))throw new Problem("invalid_source");
   }
  }
+ public record PeopleAsked(List<UUID> refs){}
  public record StaffDepartment(UUID staffRef,String departmentCode,Instant from,Instant to){}
  public record Head(UUID staffRef,String departmentCode){}
  public record Departments(List<StaffDepartment> staff,List<Head> heads){}
@@ -169,6 +170,37 @@ public class ActivityStore{
    out.put("truncated",more);
    return out;
   });
+ }
+ /**
+  * Which of these members of staff stand on a line this reader may see: as the person who acted, or as the person an account or staff-file line is
+  * about. The web server then asks the sign-in service for the names of exactly these people, in the facility answered here. Changes nothing and
+  * gives no line; the reading of the lines themselves is recorded by activity() and export().
+  */
+ public Map<String,Object> people(Actor actor,PeopleAsked asked){
+  mayRead(actor);
+  if(asked==null||asked.refs()==null||asked.refs().isEmpty()||asked.refs().size()>MAX_PEOPLE||asked.refs().contains(null))throw new Problem("invalid_people");
+  return store.scoped(actor,()->{
+   View v=view(actor,new Query(null,null,null,null,null,null,null,null));
+   List<String> refs=List.of();
+   if(v.codes()==null||!v.codes().isEmpty()&&v.snapshot()!=null){
+    List<Object> args=new ArrayList<>(List.of(String.join(",",new LinkedHashSet<>(asked.refs().stream().map(UUID::toString).toList()))));
+    String acted=seen("medicuria_audit.evidence_events","source_actor","occurred_at","e.source_actor=a.ref",actor,v,args),
+     own=seen("medicuria_audit.audit_actions","actor_id","created_at","e.actor_id=a.ref AND e.action<>'INGEST'",actor,v,args),
+     about=seen("medicuria_audit.evidence_events","source_actor","occurred_at","e.subject_ref=a.ref AND EXISTS(SELECT 1 FROM medicuria_audit.relay_sources r "+
+      "WHERE r.cell_id=e.cell_id AND r.facility_id=e.facility_id AND r.source_id=e.source_id AND r.source_key ~ '^m(24|33)[.]')",actor,v,args);
+    refs=jdbc.queryForList("SELECT a.ref::text FROM (SELECT unnest(string_to_array(?,',')::uuid[]) AS ref) a WHERE "+acted+" OR "+own+" OR "+about+" ORDER BY 1",String.class,args.toArray());
+   }
+   return Map.of("facilityId",actor.facility().toString(),"refs",refs);
+  });
+ }
+ /** Is there such a line? For a head of department only a line whose author belonged, at that time, to a department they head. */
+ private static String seen(String table,String by,String at,String which,Actor actor,View v,List<Object> args){
+  args.add(actor.cell());args.add(actor.facility());
+  String line="EXISTS(SELECT 1 FROM "+table+" e WHERE e.cell_id=? AND e.facility_id=? AND "+which;
+  if(v.codes()==null)return line+")";
+  args.add(v.snapshot());args.add(String.join(",",v.codes()));
+  return line+" AND EXISTS(SELECT 1 FROM medicuria_audit.staff_departments d WHERE d.cell_id=e.cell_id AND d.facility_id=e.facility_id AND d.snapshot_id=? AND d.staff_ref=e."+by+
+   " AND d.department_code=ANY(string_to_array(?,',')) AND (d.valid_from IS NULL OR d.valid_from<=e."+at+") AND (d.valid_to IS NULL OR e."+at+"<d.valid_to)))";
  }
  /** Technical health for IT: the state of each source as the relay last reported it. No reference to a person or a patient. */
  public List<Map<String,Object>> health(Actor actor){

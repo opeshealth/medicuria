@@ -124,7 +124,7 @@ public class DispenseService {
   if(!asked)return new PaymentGround(false,"NOT_ASKED",null);
   if(urgent)return new PaymentGround(true,"PAYS_LATER",null);
   if(answer==null)return new PaymentGround(true,"NOT_ANSWERED",null);
-  if(answer.paysLater().contains(patient))return new PaymentGround(true,"PAYS_LATER",null);
+  if(answer.later(patient,refs))return new PaymentGround(true,"PAYS_LATER",null);
   String state=paymentState(answer,refs);
   if(MedicinePayments.SETTLED.contains(state))return new PaymentGround(true,"SETTLED",null);
   return new PaymentGround(true,null,"NO_PRICE".equals(state)||"NOT_CHARGED".equals(state)?"payment_price_missing":"payment_required");
@@ -1151,7 +1151,7 @@ public class DispenseService {
    UUID patient=Db.uuid(r.get("patientRef"));boolean urgent=URGENT_WORDS.contains(String.valueOf(r.get("priority")).toUpperCase(Locale.ROOT));
    List<UUID> own=new ArrayList<>(List.of(Db.uuid(r.get("orderRef"))));if(r.get("latestDispenseId")!=null)own.add(Db.uuid(r.get("latestDispenseId")));
    r.put("paymentState",answer==null?MedicinePayments.UNKNOWN:paymentState(answer,own));
-   r.put("paysLater",urgent||answer!=null&&answer.paysLater().contains(patient));
+   r.put("paysLater",urgent||answer!=null&&answer.later(patient,own));
    r.put("paymentHolds",paymentGround(asked,urgent,answer,patient,own).refusal()!=null);
   }
  }

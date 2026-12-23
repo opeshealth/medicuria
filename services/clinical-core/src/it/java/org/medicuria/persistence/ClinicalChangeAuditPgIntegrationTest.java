@@ -51,14 +51,14 @@ final class ClinicalChangeAuditPgIntegrationTest {
    boundTenant.toString(),boundFacility.toString(),boundActor.toString());
   return c;
  }
- private void dayStep(Connection c,UUID command)throws SQLException{
-  exec(c,"INSERT INTO patient_reception_day_steps(tenant_id,facility_id,step_id,command_id,actor_id,work_date,step_time,step_en,step_fr,settings_version,done_at) VALUES(?,?,?,?,?,DATE '2026-12-23','08:00','Open the desk','Ouvrir le guichet',0,now())",
+ private void dayStep(Connection c,UUID command,String time)throws SQLException{
+  exec(c,"INSERT INTO patient_reception_day_steps(tenant_id,facility_id,step_id,command_id,actor_id,work_date,step_time,step_en,step_fr,settings_version,done_at) VALUES(?,?,?,?,?,DATE '2026-12-23','"+time+"','Open the desk','Ouvrir le guichet',0,now())",
    tenant,fac,UUID.randomUUID(),command,actor);
  }
  @Test void aChangeWritesItsAuditRowInTheSameTransaction()throws Exception{
   UUID saved=UUID.randomUUID(),undone=UUID.randomUUID();
-  try(Connection c=runtime(tenant,fac,actor)){dayStep(c,saved);c.commit();}
-  try(Connection c=runtime(tenant,fac,actor)){dayStep(c,undone);c.rollback();}
+  try(Connection c=runtime(tenant,fac,actor)){dayStep(c,saved,"08:00");c.commit();}
+  try(Connection c=runtime(tenant,fac,actor)){dayStep(c,undone,"09:00");c.rollback();}
   assertEquals(1,count("SELECT count(*) FROM safety_command_audit WHERE command_id='"+saved+"' AND actor_id='"+actor+"' AND module='M01' AND operation='reception.day_step_done' AND outcome='OK' AND patient_id IS NULL"));
   assertEquals(0,count("SELECT count(*) FROM safety_command_audit WHERE command_id='"+undone+"'"),"no change, no row");
  }

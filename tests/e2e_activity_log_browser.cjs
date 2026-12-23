@@ -18,9 +18,17 @@ const check=(what,ok,why="")=>note(what,ok?"PASS":"FAILED",ok?"":why);
 const LOG="/workforce/activity-log",FOREIGN=/Laborator|Imaging|Billing|Finance|Maternity|Theatre/i;
 async function as(browser,who,work){
  const ctx=await browser.newContext({ignoreHTTPSErrors:true,locale:"en-CA",viewport:{width:1280,height:900}}),page=await ctx.newPage();
+ // The print dialog is replaced before the page's own scripts run: the platform keeps the browser's print function from its first moment.
+ await ctx.addInitScript(()=>{window.print=()=>{document.documentElement.dataset.printed="1";};});
  try{await personaSignIn(page,WEB,who,Blocked);await setShellLanguage(page,"en");await work(page);}
  catch(e){await page.screenshot({path:path.join(OUT,who+"-failed.png")}).catch(()=>{});note(who,"FAILED",String(e).split("\n")[0].slice(0,220));}
  finally{await ctx.close().catch(()=>{});}
+}
+/** The pharmacist is made head of the pharmacy through the app, as HR and the director do it. The relay takes the departments to the log every five minutes. */
+async function headOfPharmacy(){
+ process.env.DEMO_WEB_ORIGIN=WEB;
+ try{const {makeHead}=await import("./helpers/head-of-department.mjs");const code=await makeHead("jobpharmacist2","SYNK-041");check("the pharmacist is named head of the pharmacy",true);return code;}
+ catch(e){note("the pharmacist is named head of the pharmacy","FAILED",String(e.message??e).slice(0,220));return "";}
 }
 /** The page has answered: a sentence about what the reader sees, or a refusal. */
 async function openLog(page){
@@ -33,17 +41,22 @@ const inMenu=async page=>{await page.locator("[data-shell-profile] summary").cli
 (async()=>{
  fs.mkdirSync(OUT,{recursive:true});
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:[`--host-resolver-rules=MAP web-synthetic.test 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC}`,"--no-sandbox"]});
+ const pharmacy=await headOfPharmacy(),named=Date.now();
  for(const who of ["hospitaldirector","orgeditor","itadmin"])await as(browser,who,async page=>{
   check(who+" sees the whole hospital",await openLog(page)==="hospital","another answer");
   check(who+" has the entry in the name menu",await inMenu(page),"no entry");
-  await page.locator('[data-activity-view="signin"]').click();
   const rows=page.locator("[data-activity-rows] tbody tr"),empty=page.locator('[data-activity-log] [data-kind="empty"]');
-  await rows.first().or(empty.first()).waitFor({timeout:30000});
+  // This reader signed in a moment ago, so the log must hold a sign-in once the relay has brought it: the page is opened again until it does, two minutes at most.
+  for(const until=Date.now()+120000;;await openLog(page)){
+   await page.locator('[data-activity-view="signin"]').click();await rows.first().or(empty.first()).waitFor({timeout:30000});
+   if(await rows.count()||Date.now()>until)break;
+   await new Promise(r=>setTimeout(r,5000));
+  }
   if(await rows.count()){
    check(who+" sees sign-ins in words",!/[A-Z]{3,}_[A-Z]/.test(await page.locator("[data-activity-rows]").innerText()),"a code is shown");
    await rows.first().getByRole("button").click();await page.locator("dialog[open]").waitFor({timeout:10000});
    await page.screenshot({path:path.join(OUT,who+"-detail.png")});await page.keyboard.press("Escape");
-  }else note(who+" sees sign-ins in words","NOT PROVEN","the log of this stack holds no sign-in");
+  }else check(who+" sees sign-ins in words",false,"the log holds no sign-in two minutes after this one");
   await page.screenshot({path:path.join(OUT,who+"-en.png"),fullPage:true});
   await page.locator('[role="tab"][data-tab-key="health"]').click();
   await page.locator('[data-activity-health],#activity-panel-health [data-kind]:not([data-kind="loading"])').first().waitFor({timeout:30000});
@@ -56,7 +69,6 @@ const inMenu=async page=>{await page.locator("[data-shell-profile] summary").cli
   await page.setViewportSize({width:1280,height:900});await setShellLanguage(page,"en");
   await page.locator("[data-activity-print]").click();
   await page.locator('[data-print-list="activity-log"][data-state="ready"]').waitFor({timeout:60000});
-  await page.evaluate(()=>{window.print=()=>{document.documentElement.dataset.printed="1";};});
   const button=page.locator("button.pl-main");
   if(await button.isDisabled()){note("print","NOT PROVEN","nothing to print");return;}
   await button.click();await page.locator("html[data-printed]").waitFor({state:"attached",timeout:20000});
@@ -64,10 +76,12 @@ const inMenu=async page=>{await page.locator("[data-shell-profile] summary").cli
   check("print with a reference",/LOG-\d{8}-\d{4}-\d{2}/.test(await page.locator(".pl-root").textContent()),"no reference");
  });
  await as(browser,"jobpharmacist2",async page=>{
-  const scope=await openLog(page);await page.screenshot({path:path.join(OUT,"pharmacy-head.png"),fullPage:true});
+  let scope=await openLog(page);
+  while(pharmacy&&scope!=="department"&&Date.now()<named+420000){await new Promise(r=>setTimeout(r,15000));scope=await openLog(page);}
+  await page.screenshot({path:path.join(OUT,"pharmacy-head.png"),fullPage:true});
   check("a pharmacy head never sees the whole hospital",["department","none","stale"].includes(scope),scope);
   check("a pharmacy head has no technical health",await page.locator('[data-tab-key="health"]').count()===0,"the tab is offered");
-  if(scope!=="department"){note("a pharmacy head sees only the pharmacy","NOT PROVEN","the page says: "+await page.locator("[data-activity-scope]").innerText());return;}
+  if(scope!=="department"){note("a pharmacy head sees only the pharmacy",pharmacy?"FAILED":"NOT PROVEN","the page says: "+await page.locator("[data-activity-scope]").innerText());return;}
   const rows=page.locator("[data-activity-rows] tbody tr");
   if(!await rows.count())note("a pharmacy head sees only the pharmacy","NOT PROVEN","no line yet");
   else check("a pharmacy head sees only the pharmacy",!(await rows.locator("td:nth-child(2)").allInnerTexts()).some(x=>FOREIGN.test(x)),"a line of another department");

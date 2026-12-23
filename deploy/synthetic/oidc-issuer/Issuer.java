@@ -439,6 +439,33 @@ public final class Issuer {
   private static final String RENEWAL = "urn:medicuria:params:oauth:grant-type:session-renewal";
   /** Longest sign-in in hours on a stack without the staff sign-in service, which otherwise answers with the hospital's setting. */
   private static final int DEFAULT_SESSION_HOURS = 12;
+  /** Tells the sign-in service one form of a one-click sign-in; true when it was written down. Replaced in tests. */
+  private static java.util.function.Predicate<String> oneClickRecord = Issuer::oneClickOverBackChannel;
+  private static boolean oneClickOverBackChannel(String form) {
+    try {
+      var req = java.net.http.HttpRequest.newBuilder(java.net.URI.create(staffSigninInternalUrl + "/internal/session-start"))
+          .timeout(java.time.Duration.ofSeconds(5)).header("Authorization", "Bearer " + staffSigninSecret).header("Content-Type", "application/x-www-form-urlencoded")
+          .POST(java.net.http.HttpRequest.BodyPublishers.ofString(form)).build();
+      return BACK_CHANNEL.send(req, java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode() == 200;
+    } catch (Exception e) { return false; }
+  }
+  /**
+   * A job account opened with one click never passes the sign-in pages, which write every other sign-in to the sign-in audit; it is told to the same
+   * audit here, for the activity log. In the background and three times at most: a sign-in service that is away must not keep a person out.
+   */
+  private static void recordOneClick(String sub, String sid) {
+    if (sid == null) return;
+    String form = "user_ref=" + URLEncoder.encode(sub, StandardCharsets.UTF_8) + "&session_id=" + URLEncoder.encode(sid, StandardCharsets.UTF_8);
+    Thread.ofVirtual().start(() -> {
+      try {
+        for (int i = 0; i < 3; i++) {
+          if (oneClickRecord.test(form)) return;
+          Thread.sleep(2000L * (i + 1));
+        }
+      } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+      System.err.println("a one-click sign-in was not written to the sign-in audit");
+    });
+  }
   /** Asks the sign-in service whether a session may go on: takes the form, returns its JSON answer, or null when it does not answer 200. Replaced in tests. */
   private static java.util.function.UnaryOperator<String> sessionCheck = Issuer::sessionCheckOverBackChannel;
   private static String sessionCheckOverBackChannel(String form) {
@@ -588,7 +615,9 @@ public final class Issuer {
       Grant g = f.get("code") == null ? null : CODES.remove(f.get("code"));
       if (g == null || g.expiresAt < System.currentTimeMillis() || !"authorization_code".equals(grant) || !g.client.equals(f.get("client_id")) || !g.redirect.equals(f.get("redirect_uri"))
           || f.get("code_verifier") == null || !challenge(f.get("code_verifier")).equals(g.challenge)) { json(x, 400, "{\"error\":\"invalid_grant\"}"); return; }
-      json(x, 200, "{\"access_token\":" + q(firstSession(g.p, g.client, g.role, g.how)) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
+      String first = firstSession(g.p, g.client, g.role, g.how);
+      if (staffSigninUrl != null && !BY_PASSWORD.equals(g.how)) recordOneClick(g.p.sub, claim(sessionClaims(first, g.client), "sid"));
+      json(x, 200, "{\"access_token\":" + q(first) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
     } catch (Exception e) { json(x, 500, "{\"error\":\"server_error\"}"); }
   }
 

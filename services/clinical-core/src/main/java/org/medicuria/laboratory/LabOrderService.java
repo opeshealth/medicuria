@@ -258,11 +258,11 @@ public final class LabOrderService {
  private ServicePayment.Ground paymentGround(TrustedAccessContext a, UUID specimenId, String reason) {
   record Facts(boolean asked, boolean later, UUID patient, List<UUID> items, boolean overridden) {}
   Facts f = k.tx(c -> {
-   Object[] o = one(c, "SELECT o.order_id, o.patient_id, o.priority, o.outside_doctor_name IS NOT NULL FROM lab_specimens sp JOIN lab_orders o ON o.tenant_id=sp.tenant_id AND o.facility_id=sp.facility_id AND o.order_id=sp.order_id WHERE sp.specimen_id = ?",
-    r -> new Object[]{r.getObject(1, UUID.class), r.getObject(2, UUID.class), r.getString(3), r.getBoolean(4)}, specimenId);
+   Object[] o = one(c, "SELECT o.order_id, o.patient_id, o.priority, o.outside_doctor_name IS NOT NULL, patient_pays_later(o.tenant_id, o.facility_id, o.patient_id, o.requested_at) FROM lab_specimens sp JOIN lab_orders o ON o.tenant_id=sp.tenant_id AND o.facility_id=sp.facility_id AND o.order_id=sp.order_id WHERE sp.specimen_id = ?",
+    r -> new Object[]{r.getObject(1, UUID.class), r.getObject(2, UUID.class), r.getString(3), r.getBoolean(4), r.getBoolean(5)}, specimenId);
    if (o == null) throw new Refused("not_found");
    // The desk writes the priority of a paper request, so it never spares the patient the cashier; only an admission or an emergency does.
-   return new Facts(WorkflowRules.on(c, a, WorkflowRule.LAB_PAYMENT_BEFORE_COLLECTION), !((Boolean) o[3]) && ServicePayment.urgent((String) o[2]) || ServicePayment.paysLater(c, a, (UUID) o[1]), (UUID) o[1],
+   return new Facts(WorkflowRules.on(c, a, WorkflowRule.LAB_PAYMENT_BEFORE_COLLECTION), !((Boolean) o[3]) && ServicePayment.urgent((String) o[2]) || (Boolean) o[4], (UUID) o[1],
     query(c, "SELECT item_id FROM lab_order_items WHERE order_id = ? ORDER BY item_id", r -> r.getObject(1, UUID.class), o[0]), ServicePayment.overridden(c, a, ServicePayment.LAB, (UUID) o[0]));
   });
   // The next sample of an order that a person already let go on: the first reason counts for it too.

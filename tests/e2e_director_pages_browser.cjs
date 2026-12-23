@@ -11,7 +11,7 @@ const path=require("node:path");
 const {personaSignIn}=require("./helpers/persona-sign-in.cjs");
 const {setShellLanguage}=require("./helpers/shell-lang.cjs");
 const {WEB_ORIGIN:WEB}=require("./helpers/e2e-env.cjs");
-const {pause,launch,listen,settle,reasons,report}=require("./helpers/page-evidence.cjs");
+const {TEST_SYSTEM_ONLY,pause,launch,listen,settle,reasons,report}=require("./helpers/page-evidence.cjs");
 const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
 const OUT=process.env.E2E_OUT||path.resolve(__dirname,"..","e2e-director-pages-results");
 // The job account a real director signs in with (the sum of its roles), not the narrower single role "hospitaldirector".
@@ -40,7 +40,8 @@ async function detail(page,s,view){
  try{
   await page.goto(address(view),{waitUntil:"domcontentloaded"});
   await page.locator(`[data-director-workspace][data-view="${view}"]`).waitFor({timeout:30000});await settle(s);
-  const b=page.locator("[data-director-workspace] table tbody").getByRole("button",{name:/^(Review|Open)$/}).first();
+  // On Approvals the first card lists rosters; their "Open" shows the roster as a paper on the same page, so the requests are found by "Review".
+  const b=page.locator("[data-director-workspace] table tbody").getByRole("button",{name:view==="approvals"?/^Review$/:/^(Review|Open)$/}).first();
   if(!await b.count()){note(name,"NOT PROVEN","the stack holds no row to open");return;}
   s.failed.length=0;const before=page.url();await b.click();
   for(let i=0;i<50&&page.url()===before;i++)await pause(100);
@@ -83,7 +84,9 @@ async function staffTabs(page,s){
     await next.click();await settle(s);
    }
    const left=[...d.people],foreign=[];
-   for(const r of rows){const i=left.findIndex(n=>r.includes(n)||r.includes(n.split(" ").reverse().join(" ")));if(i<0)foreign.push(r.slice(0,40));else left.splice(i,1);}
+   // The longest name that fits: "Staff Nurse" is also the beginning of "Staff Nurse Colleague", who is another person.
+   const fits=(r,n)=>r.includes(n)||r.includes(n.split(" ").reverse().join(" "));
+   for(const r of rows){const i=left.reduce((best,n,k)=>fits(r,n)&&(best<0||n.length>left[best].length)?k:best,-1);if(i<0)foreign.push(r.slice(0,40));else left.splice(i,1);}
    if(foreign.length)why.push(`${foreign.length} line(s) of nobody in this department: `+foreign.slice(0,3).join(" | "));
    if(left.length)why.push(`${left.length} of its people missing: `+left.slice(0,3).join(", "));
    const said=(labels[at(d)].match(/(\d+)\s*$/)||[])[1];
@@ -95,23 +98,30 @@ async function staffTabs(page,s){
 }
 (async()=>{
  const browser=await launch(chromium);
- const ctx=await browser.newContext({ignoreHTTPSErrors:true,locale:"en-CA",viewport:{width:1440,height:900}}),page=await ctx.newPage();
- const s=listen(page);
- try{
+ let page,s;
+ // Every part signs in afresh. A sign-in that is not renewed ends after fifteen minutes, and the test system has no renewal (see TEST_SYSTEM_ONLY),
+ // so one sign-in for all pages would judge the end of the sign-in instead of the pages.
+ const signIn=async viewport=>{
+  await page?.context().close();
+  const ctx=await browser.newContext({ignoreHTTPSErrors:true,locale:"en-CA",viewport});
+  page=await ctx.newPage();s=listen(page,{ignore:[TEST_SYSTEM_ONLY]});
   await personaSignIn(page,WEB,WHO,Blocked);await setShellLanguage(page,"en");
+ };
+ try{
+  await signIn({width:1440,height:900});
   for(const v of VIEWS)await open(page,s,v,v+"-1440-en");
   await staffTabs(page,s);
   for(const v of DETAILS)await detail(page,s,v);
-  await page.setViewportSize({width:390,height:844});
+  await signIn({width:390,height:844});
   for(const v of VIEWS)await open(page,s,v,v+"-390-en");
-  await page.setViewportSize({width:1440,height:900});
+  await signIn({width:1440,height:900});
   await page.goto(address("home"),{waitUntil:"domcontentloaded"});await setShellLanguage(page,"fr");
   for(const v of FRENCH){
    if(!await open(page,s,v,v+"-1440-fr"))continue;
    const lang=await page.locator("[data-director-workspace]").getAttribute("lang");
    note(v+" is in French",lang==="fr"?"PASS":"FAILED",lang==="fr"?"":"the page says "+lang);
   }
- }catch(e){await page.screenshot({path:path.join(OUT,"stopped.png")}).catch(()=>{});note(WHO,"FAILED",String(e).split("\n")[0].slice(0,220));}
+ }catch(e){await page?.screenshot({path:path.join(OUT,"stopped.png")}).catch(()=>{});note(WHO,"FAILED",String(e).split("\n")[0].slice(0,220));}
  console.log("\n"+write());
  await browser.close();process.exit(count("FAILED")||!results.length?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});

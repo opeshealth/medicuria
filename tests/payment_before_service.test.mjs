@@ -52,7 +52,7 @@ test("the server decides, records the ground, and the database refuses a service
 test("billing answers the state only, never an amount",()=>{
  const doc=JSON.parse(read("contracts/openapi/medicuria-operations-m19-billing-v1.json")).paths["/api/v1/operations/M19/billing/payment-states"].get;
  const item=doc.responses["200"].content["application/json"].schema.properties.items.items;
- assert.deepEqual(Object.keys(item.properties).sort(),["paymentState","ref"]);
+ assert.deepEqual(Object.keys(item.properties).sort(),["paymentState","paysLater","ref"]);
  assert.ok(!/[Mm]inor|amount/i.test(read(ops+"billing/ServicePaymentsApi.java").replace(/\/\*[\s\S]*?\*\/|\/\/.*/g,"")));
 });
 test("a procedure, a transfusion and a planned trip ask the same reading, and a doctor reads the state of the own orders",()=>{
@@ -60,6 +60,20 @@ test("a procedure, a transfusion and a planned trip ask the same reading, and a 
  for(const f of ["M14Service.java","blood/BloodStore.java","TransportRegisterService.java"])assert.ok(read(ops+f).includes("ServicePaymentGate"),f);
  assert.ok(!/[Mm]inor|amount/i.test(gate.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g,"")),"the gate holds no money");
  for(const m of ["medicuria-m08-medication-v1","medicuria-m11-laboratory-v1","medicuria-m12-imaging-v1"])assert.ok(read("contracts/openapi/"+m+".json").includes("paymentState"),m);
+});
+test("emergency or admitted is one rule: the clinical database holds it, and billing asks it and copies nothing",()=>{
+ const sql=read("services/clinical-core/db/migration/V1249__m11_m12_payment_before_the_service.sql"),pay=read(ops+"billing/ServicePayments.java");
+ assert.match(sql,/visit_type IS NOT DISTINCT FROM 'EMERGENCY' OR a\.payment_intent IS NOT DISTINCT FROM 'EMERGENCY_PAY_LATER'/);
+ assert.ok(pay.includes("patient_pays_later(")&&!/m19_inpatient_stays|m19_patient_arrivals/.test(pay));
+ assert.match(read("services/operations-core/db/source-authority/clinical__m19_capture.sql"),/GRANT EXECUTE ON FUNCTION patient_pays_later\(uuid,uuid,uuid,timestamptz\), patient_in_emergency/);
+ // the default of the time limit is the same in the database, the service and the register
+ assert.match(sql,/emergencyPaysLaterHours'\)::integer[\s\S]{0,200}?, 72\)/);
+ assert.match(read(clinical+"triage/ArrivalOption.java"),/"emergencyPaysLaterHours",1,720,72\)/);
+ assert.equal(JSON.parse(read("registers/facility-settings.d/registration-triage-workflow.json")).find(x=>x.key==="m03.emergency.paysLaterHours").default,72);
+});
+test("an ambulance waits for its payment only when somebody said that it is no emergency",()=>{
+ assert.match(read(ops+"TransportRegisterService.java"),/EMERGENCY="f6",PLANNED="No"/);
+ assert.match(read("apps/web/components/drawn-support/register/spec17.ts").split('"id": "trequest"')[1].split('"acts"')[0],/"k": "f6",\n\s+"l": \{\n\s+"en": "Emergency",\n\s+"fr": "Urgence"/);
 });
 test("a typed receipt number never makes an unpaid scan paid",()=>{
  assert.match(read(clinical+"imaging/ImagingJdbc.java"),/paymentReceiptRef\(\)!=null&&asked\.state\(\)!=null&&Set\.of\("NO_PRICE","NOT_CHARGED"\)\.contains\(asked\.state\(\)\)/);

@@ -665,6 +665,29 @@ paths:
         '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '403': {description: 'authority_denied', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/workforce/staff-names:
+    post:
+      operationId: readStaffNames
+      summary: 'Name and staff ID of the people named in the call, for the lines of the activity log. Nothing else about them, and no list of everybody. A person of another facility is left out.'
+      description: 'Called by the web server only, with the people and the facility that selectActivityPeople of the audit service answered for the signed-in person. Never reachable from a browser path.'
+      security:
+      - unlockSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [facility_id, user_ref]
+              properties:
+                facility_id: {type: string, format: uuid}
+                user_ref: {type: array, minItems: 1, maxItems: 200, items: {type: string, format: uuid}, description: 'The field is repeated'}
+      responses:
+        '200': {description: 'The people found', content: {application/json: {schema: {type: object, additionalProperties: false, required: [people], properties: {people: {type: array, items: {type: object, additionalProperties: false, required: [user_ref, name, staff_id], properties: {user_ref: {type: string, format: uuid}, name: {type: [string, 'null']}, staff_id: {type: [string, 'null']}}}}}}}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /internal/workforce/staff-accounts:
     get:
       operationId: listStaffAccounts
@@ -946,6 +969,27 @@ paths:
         '409': {description: 'invalid_transition or idempotency_conflict', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '422': {description: 'reason_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/session-start:
+    post:
+      operationId: recordOneClickSignIn
+      summary: 'For the sign-in issuer only: a job account was opened with one click. It is audited (SIGNIN_GRANTED, without a method); a repeated call changes nothing.'
+      security:
+      - redeemSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [user_ref, session_id]
+              properties:
+                user_ref: {type: string, format: uuid, description: The person the session was opened for}
+                session_id: {type: string, pattern: '^[A-Za-z0-9_-]{16,64}$'}
+      responses:
+        '200': {description: Recorded, content: {application/json: {schema: {type: object, required: [recorded], properties: {recorded: {type: boolean, const: true}}}}}}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '503': {description: unavailable, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /internal/session-check:
     post:
       operationId: checkSession

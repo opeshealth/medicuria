@@ -648,7 +648,8 @@ paths:
     get:
       operationId: organisation
       summary: Organisation
-      description: Requires `m24:staff_read`. Each department carries `staffIdLetters`, the letters a new staff ID of the department starts with (setting `staff_id_department_letters`).
+      description: Requires `m24:staff_read`. Each department carries `staffIdLetters`, the letters a new staff ID of the department starts with
+        (setting `staff_id_department_letters`).
       x-permission: m24:staff_read
       responses:
         '401':
@@ -3017,9 +3018,9 @@ paths:
     get:
       operationId: shiftAuthority
       summary: Shift authority
-      description: Requires `m24:shift_authority_read`. `shifts` lists the published shifts, `withheld` the published shifts that give no authority. `notAllowedToWork`
-        lists `{actor_id, reason}` for every account whose person HR has stopped, with or without a shift - SUSPENDED, LEFT or LICENCE_EXPIRED (the
-        last verified licence or registration ran out and no renewal is waiting for a check).
+      description: Requires `m24:shift_authority_read`. `shifts` lists the published shifts, `withheld` the published shifts that give no authority.
+        `notAllowedToWork` lists `{actor_id, reason}` for every account whose person HR has stopped, with or without a shift - SUSPENDED, LEFT
+        or LICENCE_EXPIRED (the last verified licence or registration ran out and no renewal is waiting for a check).
       parameters:
       - name: horizonMinutes
         in: query

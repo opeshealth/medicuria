@@ -14,7 +14,7 @@ import {ViewerAccess,useMayRead} from "../../lib/app-shell/viewer-access";
 import {KINDS,RESULTS,dayAfter,daysBefore,matches,parseActivity,parseHealth,recordNumber,resultOf,serviceQuery,sortedHere,sourceWords,specialActor,subjectIsStaff,whatOf,
  type ActivityPage,type ActivityRow,type Asked,type Kind,type Result,type SourceHealth} from "../../lib/audit/activity";
 import {call} from "../../lib/audit/client";
-import {readPeople,type People} from "../../lib/audit/people";
+import {readPeople,shownName,withLineNames,type People} from "../../lib/audit/people";
 import {facilityInstant,facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {InFrontDialog,StateMessage,TabList,TabPanel} from "../dashboards/kit";
 import {PatientPicker,usePatientIdentities} from "../shared-pickers/pickers";
@@ -47,7 +47,7 @@ function Log(){
  const [shell]=useShellLanguage(),lang=shell==="fr"?"fr":"en",i=lang==="fr"?1:0,t=(en:string,fr:string)=>i?fr:en;
  const profile=useFacilityProfile(),zone=profile.timeZone??null,mayNames=useMayRead("patients");
  const [asked,setAsked]=useState<Asked|null>(null),[find,setFind]=useState(""),[words,setWords]=useState(""),[view,setView]=useState<View>("all");
- const [people,setPeople]=useState<People|null>(null);
+ const [people,setPeople]=useState<People|null>(null),[namesBusy,setNamesBusy]=useState(false);
  // rows: what this question has given so far. cursor: undefined before the first page, null after the last.
  const [st,setSt]=useState<{rows:ActivityRow[];cursor:string|null|undefined;scope:ActivityPage|null;busy:boolean;problem:Problem}>({rows:[],cursor:undefined,scope:null,busy:true,problem:null});
  const [page,setPage]=useState(0),[open,setOpen]=useState<ActivityRow|null>(null),[turn,setTurn]=useState(0);
@@ -59,8 +59,16 @@ function Log(){
  useEffect(()=>{const timer=setTimeout(()=>setWords(find.trim()),400);return()=>clearTimeout(timer);},[find]);
 
  const departmentName=useCallback((code:string|null)=>code?people?.departments.get(code)??code:"",[people]);
+ // The names of the people on the lines just read, for those the staff directory did not name (an account without a staff file, a reader without HR).
+ useEffect(()=>{
+  if(!people||!st.rows.length)return;
+  const c=new AbortController();setNamesBusy(true);
+  void withLineNames(people,st.rows.flatMap(r=>[...(specialActor(r.actorRef,lang)?[]:[r.actorRef]),...(r.subjectRef&&subjectIsStaff(r.source)?[r.subjectRef]:[])]),c.signal)
+   .then(p=>{if(c.signal.aborted)return;setNamesBusy(false);if(p&&p!==people)setPeople(p);});
+  return()=>c.abort();
+ },[people,st.rows,lang]);
  const lineOf=useCallback((r:ActivityRow)=>{const p=people?.byRef.get(lower(r.actorRef));
-  return [p?.name??specialActor(r.actorRef,lang)??"",p?.number??"",departmentName(r.departmentCode)||p?.department||"",whatOf(r.action,lang),sourceWords(r.source,lang),RESULTS[resultOf(r.outcome)][i],r.subjectRef?recordNumber(r.subjectRef):""].join(" ");},[people,lang,i,departmentName]);
+  return [specialActor(r.actorRef,lang)??shownName(people,r.actorRef,lang),p?.number??"",departmentName(r.departmentCode)||p?.department||"",whatOf(r.action,lang),sourceWords(r.source,lang),RESULTS[resultOf(r.outcome)][i],r.subjectRef?recordNumber(r.subjectRef):""].join(" ");},[people,lang,i,departmentName]);
  const lineRef=useRef(lineOf);lineRef.current=lineOf;
  const kind=asked?.kind??"",here=sortedHere(kind)||!!words;
  const query=useMemo(()=>asked&&asked.from<=asked.to?serviceQuery(asked,{from:facilityInstant(asked.from,"00:00"),to:facilityInstant(dayAfter(asked.to),"00:00")}):null,[asked]);
@@ -93,12 +101,12 @@ function Log(){
  const names=usePatientIdentities(mayNames?patients:[]);
  const about=(r:ActivityRow):string=>{
   if(!r.subjectRef)return "–";
-  if(subjectIsStaff(r.source))return people?.byRef.get(lower(r.subjectRef))?.name??t("Staff member not named","Membre du personnel non nommé");
+  if(subjectIsStaff(r.source)){const p=people?.byRef.get(lower(r.subjectRef));return !p&&(!people||namesBusy)?t("Loading name…","Chargement du nom…"):shownName(people,r.subjectRef,lang)+(p&&!p.name&&p.number?" · "+p.number:"");}
   const who=mayNames?names[r.subjectRef]:undefined;
   return who?.loading?t("Loading name…","Chargement du nom…"):who?.name??t("Record no. ","Dossier n° ")+recordNumber(r.subjectRef);
  };
  const who=(r:ActivityRow)=>{const p=people?.byRef.get(lower(r.actorRef));
-  return {name:p?.name??specialActor(r.actorRef,lang)??(people?t("Name not available","Nom non disponible"):t("Loading name…","Chargement du nom…")),number:p?.number??null,department:departmentName(r.departmentCode)||p?.department||null};};
+  return {name:specialActor(r.actorRef,lang)??(!p&&(!people||namesBusy)?t("Loading name…","Chargement du nom…"):shownName(people,r.actorRef,lang)),number:p?.number??null,department:departmentName(r.departmentCode)||p?.department||null};};
 
  const change=(part:Partial<Asked>,next?:View)=>{setAsked(a=>a&&{...a,...part});if(next)setView(next);};
  const start=(v:View)=>{setFind("");setWords("");
@@ -112,7 +120,7 @@ function Log(){
   const list=own?own.map(c=>[c,departmentName(c)] as const):own===null?[...(people?.departments??[])]:[];
   return [...list].sort((a,b)=>a[1].localeCompare(b[1]));
  },[own,people,departmentName]);
- const staff=useMemo(()=>[...(people?.byRef.values()??[])].sort((a,b)=>a.name.localeCompare(b.name)),[people]);
+ const staff=useMemo(()=>[...(people?.byRef.values()??[])].map(p=>({...p,name:shownName(people,p.ref,lang)})).sort((a,b)=>a.name.localeCompare(b.name)),[people,lang]);
  const print=asked?"/workforce/print-lists/activity-log?"+new URLSearchParams(Object.entries(asked).filter(([,v])=>v)):"";
  const step=(n:number)=>{setPage(n);if(found.length<(n+1)*SHOWN&&more)void fill((n+1)*SHOWN,here,kind,words);};
 
@@ -129,7 +137,7 @@ function Log(){
    <label>{t("From","Du")}<DateInput type="date" value={asked.from} max={asked.to} onChange={e=>{if(e.target.value)change({from:e.target.value});}}/></label>
    <label>{t("To","Au")}<DateInput type="date" value={asked.to} min={asked.from} max={facilityToday()} onChange={e=>{if(e.target.value)change({to:e.target.value});}}/></label>
    <label>{t("Person","Personne")}<select value={asked.staff} data-activity-person="" onChange={e=>change({staff:e.target.value})}><option value="">{view==="person"?t("Choose a person","Choisir une personne"):t("Everyone","Tout le monde")}</option>
-    {asked.staff&&!staff.some(p=>p.ref===asked.staff)&&<option value={asked.staff}>{t("Name not available","Nom non disponible")}</option>}
+    {asked.staff&&!staff.some(p=>p.ref===asked.staff)&&<option value={asked.staff}>{shownName(people,asked.staff,lang)}</option>}
     {staff.map(p=><option key={p.ref} value={p.ref}>{p.name+(p.number?" · "+p.number:"")+(p.department?" · "+p.department:"")}</option>)}</select></label>
    {departments.length>1&&<label>{t("Department","Service")}<select value={asked.department} data-activity-department="" onChange={e=>change({department:e.target.value})}><option value="">{own?t("All my departments","Tous mes services"):t("All departments","Tous les services")}</option>{departments.map(([c,n])=><option key={c} value={c}>{n}</option>)}</select></label>}
    <label>{t("Kind","Type")}<select value={kind} data-activity-kind="" onChange={e=>{const k=e.target.value as ""|Kind;change({kind:k},k==="signin"||k==="emergency"?k:view==="signin"||view==="emergency"||view==="patient"&&k!=="record"?"all":view);}}><option value="">{t("Every kind","Tous les types")}</option>{Object.entries(KINDS).map(([k,l])=><option key={k} value={k}>{l[i]}</option>)}</select></label>

@@ -68,8 +68,12 @@ final class HttpMedicinePayments implements MedicinePayments {
   for(JsonNode x:n.path("items")){
    String state=x.path("paymentState").asString("");
    if(!STATES.contains(state))throw new IOException("shape");
-   states.put(UUID.fromString(x.path("ref").asString("")),state);
+   UUID ref=UUID.fromString(x.path("ref").asString(""));
+   states.put(ref,state);
+   if(x.path("paysLater").asBoolean(false))later.add(ref);
   }
   for(JsonNode x:n.path("paysLater"))later.add(UUID.fromString(x.asString("")));
+  // Billing could not ask who is admitted or an emergency: such a patient must not be refused, so an unpaid medicine is then not answered for.
+  if(!n.path("paysLaterKnown").asBoolean(true)&&refs.stream().anyMatch(r->!SETTLED.contains(states.getOrDefault(r,"NOT_CHARGED"))))throw new IOException("emergency_unknown");
  }
 }

@@ -31,11 +31,12 @@ for my $f (@files) {
     if ($t=~/^DO\b.*?[\x01\x02](\d+)[\x01\x02]/i) {   # a block that drops something it names in full
       my $x=$b[$1]; $x=~s/--[^\n]*//g;
       while ($x=~/DROP\s+(TABLE|FUNCTION|TRIGGER|POLICY|CONSTRAINT|INDEX|VIEW|COLUMN)\s+(?:IF\s+EXISTS\s+)?($Q)/gi) { my $n=base($2); gone(qr/\|\Q$n\E$/) }
+      while ($x=~/pg_get_functiondef\(\s*'($Q)/gi) { my $n=name($1); if (my $w=delete $body{$n}) { made($w->[0],'function',$n) } }   # its text is changed in place
       next;
     }
     if ($t=~/^CREATE (?:UNLOGGED )?TABLE (?:IF NOT EXISTS )?($Q)/i) { made($f,'table',name($1)) }
     elsif ($t=~/^CREATE (?:OR REPLACE )?(?:MATERIALIZED )?VIEW (?:IF NOT EXISTS )?($Q)/i) { made($f,'table',name($1)) }
-    elsif ($t=~/^CREATE (?:OR REPLACE )?(?:FUNCTION|PROCEDURE) ($Q) ?\(/i) { my $n=name($1); if ($t=~/\bAS ?[\x01\x02](\d+)[\x01\x02]/i) { $body{$n}=[$f,$b[$1]] } else { made($f,'function',$n) } }
+    elsif ($t=~/^CREATE (?:OR REPLACE )?(?:FUNCTION|PROCEDURE) ($Q) ?\(/i) { my $n=name($1); next if $n=~/^pg_temp/; if ($t=~/\bAS ?[\x01\x02](\d+)[\x01\x02]/i) { $body{$n}=[$f,$b[$1]] } else { made($f,'function',$n) } }
     elsif ($t=~/^CREATE SCHEMA (?:IF NOT EXISTS )?($W)/i) { made($f,'schema',name($1)) }
     elsif ($t=~/^CREATE (?:UNIQUE )?INDEX (?:CONCURRENTLY )?(?:IF NOT EXISTS )?($W) ON (?:ONLY )?($Q)/i) { made($f,'index',name($2),name($1)) }
     elsif ($t=~/^CREATE (?:OR REPLACE )?(?:CONSTRAINT )?TRIGGER ($W) .*? ON ($Q)/i) { made($f,'trigger',name($2),name($1)) }
@@ -90,4 +91,4 @@ for my $f (@files) {
     : "SELECT $i,".main::q($f).",'unproved',''";
 }
 sub fn { my $n=shift; my $s='public'; $s=$1 if $n=~s/^(.*)\.//; 'n.nspname='.main::q($s).' AND p.proname='.main::q(substr($n,0,63)) }
-print "SET default_transaction_read_only=on;\n$_;\n" for join(";\n",@rows);
+print "SET client_encoding='UTF8';\nSET default_transaction_read_only=on;\n$_;\n" for join(";\n",@rows);

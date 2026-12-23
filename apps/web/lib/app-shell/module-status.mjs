@@ -69,6 +69,8 @@ const READS=Object.freeze({
  "read.patients":["clinical",["patient:read"]],
  "read.patientSearch":["clinical",["patient:search"]],
  "read.duplicates":["clinical",["patient:identity-review"]],
+ // The hospital's incident reports; without it a person reads their own only.
+ "read.hospitalIncidents":["clinical",["incident:read_unit"]],
  "read.allergies":["clinical",["allergy:read"]],
  "read.bedOutcomes":["clinical",["adt:outcome:propose","adt:outcome:confirm"]],
  "read.maternity":["clinical",["maternity:read","maternity:write"]],
@@ -85,6 +87,7 @@ const READS=Object.freeze({
  "read.bloodRequests":["operations",["m15:read","m15:request"]],
  "read.billing":["operations",["m19:read"]],
  "read.medicinePrices":["operations",["m19:medicine_price_read","m19:read"]],
+ "read.stockItems":["operations",["m22:read"]],
  "read.stockRequests":["operations",["m22:request"]],
  "read.adminSteps":["operations",["m31:read"]],
  // The access review is read with the right that shows who has access (AdminStepStore.steps).
@@ -101,6 +104,8 @@ const READS=Object.freeze({
  "read.hrAttendanceImports":["hr",["m24:attendance_review","m24:attendance_capture"]],
  "read.hrProfileReviews":["hr",["m24:staff_approve"]],
  "read.hrVisitors":["hr",["m24:gate_record","m24:visitor_read"]],
+ "read.referrals":["referrals",["m16:read"]],
+ "read.transport":["operations",["m25:read"]],
  "read.operationsList":["content",["m30:catalogue_read","m30:stocklist_manage"]],
 });
 /**

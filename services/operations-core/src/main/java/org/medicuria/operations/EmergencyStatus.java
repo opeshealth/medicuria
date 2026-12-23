@@ -22,6 +22,7 @@ public final class EmergencyStatus {
  static final String MODULE="M29",KEY="emergency_status";
  /** DECLARE: every change. START: begin an alert or raise it, never lower it. Who holds which is decided in the job rights. */
  static final String DECLARE="m29:emergency_declare",START="m29:emergency_start";
+ static final Set<String> HISTORY_READERS=Set.of(DECLARE,START,"m29:read","m29:casualty_read","m29:casualty_record");
  public static final List<String> LEVELS=List.of("NORMAL","ALERT","MASS_CASUALTY");
  public static final List<String> KINDS=List.of("ROAD_TRAFFIC","FIRE","BUILDING_COLLAPSE","VIOLENCE","OUTBREAK","CHEMICAL","FLOOD","OTHER");
  private static final JsonMapper READER=JsonMapper.builder().build();
@@ -102,9 +103,10 @@ public final class EmergencyStatus {
   return view(store.scoped(member,()->load(member)),canDeclare);
  }
 
- /** The last 20 changes, newest first: level, incident, reason, who and when. Needs m29:emergency_declare or m29:read. */
+ /** The last 20 changes, newest first: level, incident, reason, who and when. Whoever may open the casualty list of the incident
+  *  (declare, start, read or record casualties) also reads how the status changed; nobody else. */
  public Map<String,Object> history(OperationWorkflow.Actor a){
-  if(!a.permissions().contains(DECLARE)&&!a.permissions().contains(START))a.require("m29:read");
+  if(HISTORY_READERS.stream().noneMatch(a.permissions()::contains))a.require("m29:read");
   return store.scoped(a,()->{
    var rows=jdbc.queryForList("SELECT version,value::text AS value,reason,actor_id::text AS actor,occurred_at FROM medicuria_operations.facility_setting_history "+
     "WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=? ORDER BY version DESC LIMIT 20",a.cell(),a.facility(),MODULE,KEY);

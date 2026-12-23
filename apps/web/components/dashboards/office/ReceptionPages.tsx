@@ -84,7 +84,7 @@ const P={
   scope:"This patient is not available to you.",forbidden:"Your role cannot do this.",unknown:"Not recorded. Try again: nothing is recorded twice.",answerRequired:"This point asks a question that must be answered first.",
   identify:"Confirm identity",arrivedBy:"arrived",by:"by",back:"Arrivals",step1:"1. Is this person already registered?",
   askId:"Ask for name, date of birth and an identity document. Never pick a record on the name alone.",same:"Same person",linked:"Linked",
-  noMatch:"No matching record",searching:"Looking for records with this name…",searchFailed:"The patient list could not be read.",other:"Search by other details",
+  noMatch:"No matching record",searching:"Looking for records with this name…",searchFailed:"The patient list could not be read.",searchLimited:"Too many patient searches in one minute. Nothing was saved. Wait a moment, then press Save patient again.",other:"Search by other details",
   newPatient:"Register as a new patient",step2:"2. Visit and payment",visitType:"Visit type",visitTypes:["New problem","Follow-up","Emergency"],seenBefore:"Already seen at this consultation on {d} ({p}). A return within {n} days is a follow-up.",useFollowUp:"Set visit type to Follow-up",payUnknown:"payment not recorded",
   payments:["Send to cashier","Insurance card checked","Emergency: pay later"],payLater:"Reason for payment later (emergency only)",
   patientLeft:"Patient left",sendQueue:"Send to triage queue",gone:"This ticket is not waiting for an identity check any more.",joined:"Joined the triage queue.",
@@ -151,7 +151,7 @@ const P={
   scope:"Ce patient ne vous est pas accessible.",forbidden:"Votre rôle ne permet pas cette action.",unknown:"Non enregistré. Réessayez : rien n’est enregistré deux fois.",answerRequired:"Ce point pose une question à laquelle il faut d’abord répondre.",
   identify:"Confirmer l’identité",arrivedBy:"arrivé(e) à",by:"par",back:"Arrivées",step1:"1. Cette personne est-elle déjà enregistrée ?",
   askId:"Demandez le nom, la date de naissance et une pièce d’identité. Ne choisissez jamais un dossier sur le nom seul.",same:"Même personne",linked:"Lié",
-  noMatch:"Aucun dossier correspondant",searching:"Recherche des dossiers à ce nom…",searchFailed:"La liste des patients n’a pas pu être lue.",other:"Chercher par d’autres informations",
+  noMatch:"Aucun dossier correspondant",searching:"Recherche des dossiers à ce nom…",searchFailed:"La liste des patients n’a pas pu être lue.",searchLimited:"Trop de recherches de patients en une minute. Rien n’a été enregistré. Patientez un instant, puis appuyez de nouveau sur Enregistrer le patient.",other:"Chercher par d’autres informations",
   newPatient:"Enregistrer comme nouveau patient",step2:"2. Visite et paiement",visitType:"Type de visite",visitTypes:["Nouveau problème","Suivi","Urgence"],seenBefore:"Déjà vu à cette consultation le {d} ({p}). Un retour dans les {n} jours est un suivi.",useFollowUp:"Choisir le type Suivi",payUnknown:"paiement non enregistré",
   payments:["Envoyer à la caisse","Carte d’assurance vérifiée","Urgence : payer plus tard"],payLater:"Motif du paiement différé (urgence seulement)",
   patientLeft:"Patient parti",sendQueue:"Envoyer dans la file du triage",gone:"Ce ticket n’attend plus de contrôle d’identité.",joined:"Dans la file du triage.",
@@ -604,13 +604,14 @@ async function readMatch(id:string,status?:string|null):Promise<Match>{
  return {patientId:id,name:d.ok?d.data.legalName:null,dob:d.ok?d.data.dateOfBirth:null,age:d.ok?d.data.estimatedAgeYears??null:null,sex:d.ok?d.data.administrativeSex??null:null,
   status:(d.ok?d.data.identityStatus:null)??status??null,phone:attr.ok&&Array.isArray(attr.data?.items)?phoneOf(attr.data.items):null};
 }
-async function postSearch(body:Record<string,string>):Promise<Match[]|null>{
+/** refused: told the reason when the service does not answer the search (rate_limited: this person asked too often in one minute). */
+async function postSearch(body:Record<string,string>,refused?:(error:string)=>void):Promise<Match[]|null>{
  const r=await bff<{items:{patientId:string;identityStatus?:string}[]}>("registry","POST","search",{body});
- if(!r.ok||!Array.isArray(r.data?.items))return null;
+ if(!r.ok||!Array.isArray(r.data?.items)){refused?.(r.ok?"invalid_response":r.error);return null;}
  return Promise.all(r.data.items.slice(0,25).map(h=>readMatch(h.patientId,h.identityStatus)));
 }
-async function searchRegistry(name:string,dob?:string):Promise<Match[]|null>{
- return postSearch(dob&&/^\d{4}-\d{2}-\d{2}$/.test(dob)?{legalName:name,dateOfBirth:dob}:{legalName:name});
+async function searchRegistry(name:string,dob?:string,refused?:(error:string)=>void):Promise<Match[]|null>{
+ return postSearch(dob&&/^\d{4}-\d{2}-\d{2}$/.test(dob)?{legalName:name,dateOfBirth:dob}:{legalName:name},refused);
 }
 /**
  * The Patients page search, by the words typed: a name (the keyed name index), a phone number (the
@@ -868,12 +869,17 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
    if(!v.notSame){
     // The same name (same words, whatever the order, case or accents) or the same phone, as drawn: a date of birth is not needed, so an
     // age-only or unknown-birth registration is checked and saved too. The phone search reads six digits or more.
-    const words=nameWords(full).split(" "),named=await searchRegistry(full);
+    let limited=false;const refused=(e:string)=>{if(e==="rate_limited")limited=true;};
+    const words=nameWords(full).split(" "),named=await searchRegistry(full,undefined,refused);
     // A letter typed otherwise ("Mbarga", "Mbargo"): the records that share one of the two names are read too, and only near names are kept.
-    const near=named&&words.length>1&&!named.some(m=>nameWords(m.name??"")===nameWords(full))?(await Promise.all([...new Set([v.fn.trim(),v.gn.trim(),...words])].filter(w=>w.length>1).slice(0,6).map(w=>searchRegistry(w)))).flatMap(l=>l??[]).filter(m=>nearName(m.name??"",full)):[];
-    const byName=named&&[...named.filter(m=>nameWords(m.name??"")===nameWords(full)),...near],byPhone=byName&&v.ph.replace(/\D/g,"").length>=6?await postSearch({phone:v.ph.trim()}):[];
+    // The service counts searches per person and minute, so the same words are asked once ("Mbarga" typed, "mbarga" compared). A near search
+    // that was refused stops the save as well: a possible duplicate is never passed over in silence. An initial ("J.") is too short to search.
+    const parts=[...new Map([v.fn.trim(),v.gn.trim(),...words].map(w=>[nameWords(w),w] as const).filter(([k])=>k.replace(/ /g,"").length>1)).values()].slice(0,6);
+    const nearRead:(Match[]|null)[]=named&&words.length>1&&!named.some(m=>nameWords(m.name??"")===nameWords(full))?await Promise.all(parts.map(w=>searchRegistry(w,undefined,refused))):[];
+    const near=nearRead.includes(null)?null:nearRead.flatMap(l=>l??[]).filter(m=>nearName(m.name??"",full));
+    const byName=named&&near&&[...named.filter(m=>nameWords(m.name??"")===nameWords(full)),...near],byPhone=byName&&v.ph.replace(/\D/g,"").length>=6?await postSearch({phone:v.ph.trim()},refused):[];
     const found=byName&&byPhone?[...byName,...byPhone].filter((m,i,all)=>m.status!=="MERGED"&&all.findIndex(x=>x.patientId===m.patientId)===i):null;
-    if(found===null){setError(t.searchFailed);return;}
+    if(found===null){setError(limited?t.searchLimited:t.searchFailed);return;}
     if(found.length){const m=found[0];setAlike(found);setMsg(found.length>1?t.dupMany:fill(t.dupFound,{n:m.name||"—",m:recordNumber(m.patientId),d:dmy(m.dob)}));return;}
    }
    const payload={legalName:full,dateOfBirth:dob,estimatedAgeYears:v.bk==="ESTIMATED_AGE"?Number(v.age):null,birthInformation:v.bk,language:v.lg,administrativeSex:v.sex,duplicateReviewCleared:true,...documentBody(docForm,docLater)};

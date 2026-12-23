@@ -17,15 +17,21 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
 const launch = chromium => chromium.launch({ executablePath: process.env.CHROME_PATH || undefined,
   args: [`--host-resolver-rules=MAP web-synthetic.test 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC}`, "--no-sandbox"] });
 
-/** Every /api/ read of the page: how many still run, and which failed. */
-function listen(page) {
+/**
+ * The one answer of the test system that says nothing about a page. The two screen lock settings are read from the sign-in service, which the
+ * test system does not give to the web server from the start, so that read answers 503 on every page there. Exactly this address with exactly this status is left out, by the tests that name it; any other answer of it, and every other read, counts.
+ */
+const TEST_SYSTEM_ONLY = "503 /api/operations/auth/screen-lock";
+
+/** Every /api/ read of the page: how many still run, and which failed. ignore: failures ("503 /api/...") that do not count. */
+function listen(page, { ignore = [] } = {}) {
   const s = { open: new Set(), failed: [], last: Date.now() };
   const api = r => new URL(r.url()).pathname.startsWith("/api/"), end = r => { if (s.open.delete(r)) s.last = Date.now(); };
   page.on("request", r => { if (api(r)) { s.open.add(r); s.last = Date.now(); } });
   page.on("requestfinished", end);
   // A read cancelled because the page was left is no failure; the browser names it ERR_ABORTED.
   page.on("requestfailed", r => { end(r); if (api(r) && !/ERR_ABORTED/.test(r.failure()?.errorText || "")) s.failed.push("lost " + new URL(r.url()).pathname); });
-  page.on("response", r => { if (api(r.request()) && r.status() >= 400) s.failed.push(r.status() + " " + new URL(r.url()).pathname); });
+  page.on("response", r => { if (!api(r.request()) || r.status() < 400) return; const said = r.status() + " " + new URL(r.url()).pathname; if (!ignore.includes(said)) s.failed.push(said); });
   return s;
 }
 /** Until no read has been running for half a second; at most `most` milliseconds, since the shell also polls. */
@@ -112,4 +118,4 @@ function report(out, kinds) {
     }
   };
 }
-module.exports = { LONG, PIECE, WRONG, pause, launch, listen, settle, measure, reasons, report };
+module.exports = { LONG, PIECE, WRONG, TEST_SYSTEM_ONLY, pause, launch, listen, settle, measure, reasons, report };

@@ -726,6 +726,21 @@ public final class CredentialStore {
     }
   }
 
+  /** A job account was opened with one click (no staff ID, password or PIN): one audit row per session, naming the person. A repeated call adds nothing. */
+  public void oneClickSignIn(UUID cell, UUID userRef, String sessionId, Instant now) throws Exception {
+    try (var c = tx()) {
+      try (var q = c.prepareStatement("INSERT INTO medicuria_signin.audit(cell_id,staff_id,kind,actor_id,reason,occurred_at) "
+          + "SELECT ?,(SELECT staff_id FROM medicuria_signin.credentials WHERE cell_id=? AND user_ref=?),'SIGNIN_GRANTED',?,?,? "
+          + "WHERE NOT EXISTS(SELECT 1 FROM medicuria_signin.audit WHERE cell_id=? AND kind='SIGNIN_GRANTED' AND actor_id=? AND reason=?)")) {
+        String reason = "one click " + sessionId;
+        q.setObject(1, cell); q.setObject(2, cell); q.setObject(3, userRef); q.setObject(4, userRef); q.setString(5, reason); q.setTimestamp(6, Timestamp.from(now));
+        q.setObject(7, cell); q.setObject(8, userRef); q.setString(9, reason);
+        q.executeUpdate();
+      }
+      c.commit();
+    }
+  }
+
   /** One sign-in attempt in the person's history (V430). */
   public record SignInEvent(Instant at, boolean succeeded, String device, String address) {}
 
@@ -923,6 +938,17 @@ public final class CredentialStore {
     }
   }
 
+  /** The staff ID each of these people signs in with; a person without credentials is left out. */
+  public java.util.Map<UUID, String> staffIds(UUID cell, java.util.Collection<UUID> people) throws Exception {
+    var out = new java.util.HashMap<UUID, String>();
+    if (people.isEmpty()) return out;
+    try (var c = db.open(); var q = c.prepareStatement("SELECT user_ref,staff_id FROM medicuria_signin.credentials WHERE cell_id=? AND user_ref=ANY(?)")) {
+      q.setObject(1, cell);
+      q.setArray(2, c.createArrayOf("uuid", people.toArray()));
+      try (var r = q.executeQuery()) { while (r.next()) out.put(r.getObject(1, UUID.class), r.getString(2)); }
+    }
+    return out;
+  }
   /** The sign-in half of an account's state, by person: is their own password set, and until when does the one-time password work, and does a lock refuse them. */
   public record FirstSignIn(boolean ownPasswordSet, Instant oneTimePasswordExpiresAt, boolean locked) {
     public FirstSignIn(boolean ownPasswordSet, Instant oneTimePasswordExpiresAt) { this(ownPasswordSet, oneTimePasswordExpiresAt, false); }

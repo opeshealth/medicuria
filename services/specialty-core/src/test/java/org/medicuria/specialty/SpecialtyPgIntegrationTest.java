@@ -283,7 +283,9 @@ class SpecialtyPgIntegrationTest{
   assertEquals(session,id(store.assess(clin,command,ep,request)),"a retry records nothing new");
   store.assess(clin,key(),ep,new AssessRequest("FIRST_VISIT",Map.of("note","corrected"),session));
   assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_specialty.session_handoffs",Integer.class));
-  var rt=new JdbcTemplate(ds("medicuria_specialty_runtime","m17-ci-only"));
+  // As in the service: the store and the relay work on one connection source, so the scope the store sets holds for what the relay reads.
+  var runtime=ds("medicuria_specialty_runtime","m17-ci-only");var rt=new JdbcTemplate(runtime);
+  var shared=new SpecialtyStore(rt,JsonMapper.builder().build(),new DataSourceTransactionManager(runtime),(actor,patient)->verified,"medicuria_specialty_runtime");
   var sent=new ArrayList<Map<String,Object>>();var keys=new ArrayList<UUID>();int[] answer={0};
   var now=new Instant[]{Instant.now().plusSeconds(5)};
   Clock clock=new Clock(){
@@ -291,7 +293,7 @@ class SpecialtyPgIntegrationTest{
    @Override public Clock withZone(ZoneId z){return this;}
    @Override public Instant instant(){return now[0];}
   };
-  var relay=new SpecialtySessionRelay(store,rt,(f,body,k)->{sent.add(body);keys.add(k);if(answer[0]==0)throw new java.io.IOException("down");return answer[0];},
+  var relay=new SpecialtySessionRelay(shared,rt,(f,body,k)->{sent.add(body);keys.add(k);if(answer[0]==0)throw new java.io.IOException("down");return answer[0];},
    new SpecialtySessionRelay.Settings(key(),List.of(new SpecialtySessionRelay.Scope(CELL,FAC)),2,Duration.ofSeconds(60),Duration.ofSeconds(30),10),clock);
   assertEquals(0,relay.runOnce());assertEquals(0,relay.runOnce(),"not asked again before the pause");assertEquals(1,sent.size());
   // A right that is not given yet never loses the session.

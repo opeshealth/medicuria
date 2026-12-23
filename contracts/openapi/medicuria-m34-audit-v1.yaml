@@ -153,6 +153,19 @@ components:
         departments: {type: [array, 'null'], items: {type: string}}
         departmentsCurrent: {type: boolean}
         truncated: {type: boolean, description: True when more than 10000 records match; the oldest are left out.}
+    ActivityPeopleRequest:
+      type: object
+      additionalProperties: false
+      required: [refs]
+      properties:
+        refs: {type: array, minItems: 1, maxItems: 200, items: {type: string, format: uuid}}
+    ActivityPeople:
+      type: object
+      additionalProperties: false
+      required: [facilityId, refs]
+      properties:
+        facilityId: {type: string, format: uuid}
+        refs: {type: array, maxItems: 200, items: {type: string, format: uuid}}
     SourceHealth:
       type: object
       additionalProperties: false
@@ -380,6 +393,27 @@ paths:
         '200':
           description: The matching records, newest first.
           content: {application/json: {schema: {$ref: '#/components/schemas/ActivityExport'}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/audit/activity/people:
+    post:
+      operationId: selectActivityPeople
+      summary: Which of these members of staff stand on a line of the log this reader may see
+      description: >
+        For the names beside the lines. The answer keeps only the asked people who acted on, or are the staff member concerned by, a record the reader
+        may see (a head of department only on the lines of their department). It gives no name and no line, and changes nothing. The web server passes
+        exactly these people and this facility to readStaffNames of the sign-in service.
+      x-permission: [m34:activity_all, m34:activity_department]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ActivityPeopleRequest'}}}
+      responses:
+        '200':
+          description: The people of the visible lines, and the reader's facility.
+          content: {application/json: {schema: {$ref: '#/components/schemas/ActivityPeople'}}}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}

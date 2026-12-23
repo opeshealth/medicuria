@@ -174,3 +174,16 @@
 :global(.dw-13).root :global(#box) label{line-height:normal}
 :global(.dw-13).root :global(#box) :is(input,select,textarea){font-size:14px}
 @media(max-width:700px){:global(.dw-13).root :global(#box) :is(input,select,textarea){font-size:16px}}
+/* Stock office, compared with the pictures of 23 December: words keep the box's own 14px edge, form strips do not touch the next box, a heading icon
+   stands clear of its words. */
+.root.root:global(.dw-7) :global(.cx-list>.ch){padding:12px 14px;margin:0}
+.root.root:global(.dw-7) :global(.cx-list>.fnote){padding-inline:14px}
+.root.root:global(.dw-7) :global(.cx-list>.cx-kv){margin:12px 14px}
+.root.root:global(.dw-7) :global(.ch h2){display:inline-flex;align-items:center;gap:var(--space-2)}
+.root.root:global(.dw-7) :global(.cx-acts[role=group]){margin-block:12px}
+.root.root:global(.dw-7) :global(.cx-search:not(.cx-bar *)){margin-block-end:12px}
+@media(max-width:900px){
+ .root.root:global(.dw-7) :global(.cx-chips button){flex:none;white-space:nowrap}
+ .root.root:global(.dw-7) :global(.fsel){white-space:nowrap;overflow-wrap:normal}
+ .root.root:global(.dw-7) :global(.fsel :is(input,select)){flex:1 1 0;min-inline-size:0;max-inline-size:100%}
+}

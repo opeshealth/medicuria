@@ -1,10 +1,9 @@
-import { ApiError } from '../api/client';
-import { NotInMedicuria } from '../medicuria/gateway';
+import { answerCode, answerWords } from '../ward/answers';
 import { useA11y } from '../a11y/A11yProvider';
 
 type W = Record<string, string>;
 
-const en = {
+export const en = {
   title: 'Blood bank', labTitle: 'Grouping and crossmatch', loading: 'Loading…', retry: 'Try again', loadError: 'Could not load. Try again.',
   open: 'Open', unit: 'Unit', patient: 'Patient', expires: 'Expires', expired: 'Expired', state: 'Step', none: '—',
   stock: 'Stock by blood group', stockNone: 'No units available.', usable: 'Usable', expiredCount: 'Expired', soonest: 'First to expire',
@@ -18,7 +17,7 @@ const en = {
   patientRead: 'Patient read', groupCode: 'Blood group code', unitPick: 'Unit for crossmatch', resultCode: 'Crossmatch result code', acceptedCodes: 'Result codes in the hospital rules',
   sampleRef: 'Sample reference', validHours: 'Valid for (hours)', save: 'Save result', saved: 'Result saved. A different person must verify it.',
   verify: 'Verify', reject: 'Reject', revoke: 'Withdraw', note: 'Note', reason: 'Reason code', verified: 'Verified.', rejected: 'Rejected.', revoked: 'Withdrawn.',
-  recordedBy: 'Recorded', status: 'Status', yours: 'You recorded this: a different person must verify it.',
+  recordedBy: 'Recorded', status: 'Status',
   statuses: { RECORDED: 'Waiting for second check', VERIFIED: 'Verified', REJECTED: 'Rejected', REVOKED: 'Withdrawn' } as W,
   rejectNote: 'A note of at least 3 characters is needed to reject.',
   // unit
@@ -30,7 +29,7 @@ const en = {
   review: 'Review returned unit', backToStock: 'Back to stock', discard: 'Discard', storage: 'Approved storage code', reviewedOk: 'Review recorded.',
   checks: 'Bedside checks', serverChecks: 'The service checks the patient’s verified group, the compatibility rule and the crossmatch, and refuses anything that does not match.',
   invalid: 'Check the entries.', cancel: 'Cancel', confirm: 'Confirm', resend: 'Not confirmed: send again (same command, no duplicate).',
-  refused: 'Refused by the service', notYet: 'Not yet available in Medicuria',
+  notYet: 'Not yet available in Medicuria',
   states: { RECEIVED: 'Received', QUARANTINED: 'Quarantined', AVAILABLE: 'Available', RESERVED: 'Reserved', ISSUED: 'Issued', ADMINISTERED: 'Transfusing', RETURNED: 'Returned', DISCARDED: 'Discarded' } as W,
   codes: {
     stale_version: 'Someone changed this before you. It has been reloaded: check and try again.',
@@ -54,7 +53,7 @@ const en = {
 };
 export type BbStrings = typeof en;
 
-const fr: BbStrings = {
+export const fr: BbStrings = {
   title: 'Banque de sang', labTitle: 'Groupage et épreuve de compatibilité', loading: 'Chargement…', retry: 'Réessayer', loadError: 'Chargement impossible. Réessayez.',
   open: 'Ouvrir', unit: 'Unité', patient: 'Patient', expires: 'Expire', expired: 'Expirée', state: 'Étape', none: '—',
   stock: 'Stock par groupe sanguin', stockNone: 'Aucune unité disponible.', usable: 'Utilisables', expiredCount: 'Expirées', soonest: 'Première à expirer',
@@ -67,7 +66,7 @@ const fr: BbStrings = {
   patientRead: 'Patient lu', groupCode: 'Code du groupe sanguin', unitPick: 'Unité pour la compatibilité', resultCode: 'Code du résultat de compatibilité', acceptedCodes: 'Codes de résultat des règles de l’établissement',
   sampleRef: 'Référence de l’échantillon', validHours: 'Valable (heures)', save: 'Enregistrer le résultat', saved: 'Résultat enregistré. Une autre personne doit le vérifier.',
   verify: 'Vérifier', reject: 'Rejeter', revoke: 'Retirer', note: 'Note', reason: 'Code du motif', verified: 'Vérifié.', rejected: 'Rejeté.', revoked: 'Retiré.',
-  recordedBy: 'Saisi', status: 'Statut', yours: 'Vous avez saisi ce résultat : une autre personne doit le vérifier.',
+  recordedBy: 'Saisi', status: 'Statut',
   statuses: { RECORDED: 'En attente de second contrôle', VERIFIED: 'Vérifié', REJECTED: 'Rejeté', REVOKED: 'Retiré' },
   rejectNote: 'Une note d’au moins 3 caractères est nécessaire pour rejeter.',
   reservedFor: 'Réservée pour', requestRef: 'Référence de la demande', reserve: 'Réserver pour le patient', reserved: 'Réservée.',
@@ -78,7 +77,7 @@ const fr: BbStrings = {
   review: 'Revoir l’unité retournée', backToStock: 'Remettre en stock', discard: 'Détruire', storage: 'Code de stockage approuvé', reviewedOk: 'Revue enregistrée.',
   checks: 'Contrôles au chevet', serverChecks: 'Le service vérifie le groupe vérifié du patient, la règle de compatibilité et l’épreuve de compatibilité, et refuse toute discordance.',
   invalid: 'Vérifiez les saisies.', cancel: 'Annuler', confirm: 'Confirmer', resend: 'Non confirmé : renvoyer (même commande, sans doublon).',
-  refused: 'Refusé par le service', notYet: 'Pas encore disponible dans Medicuria',
+  notYet: 'Pas encore disponible dans Medicuria',
   states: { RECEIVED: 'Reçue', QUARANTINED: 'En quarantaine', AVAILABLE: 'Disponible', RESERVED: 'Réservée', ISSUED: 'Délivrée', ADMINISTERED: 'En transfusion', RETURNED: 'Retournée', DISCARDED: 'Détruite' },
   codes: {
     stale_version: 'Quelqu’un a modifié ceci avant vous. Rechargé : vérifiez et réessayez.',
@@ -105,18 +104,5 @@ export function useBbT(): BbStrings {
   return useA11y().language === 'fr' ? fr : en;
 }
 
-export function bbErrorCode(e: unknown): string | null {
-  if (!(e instanceof ApiError)) return null;
-  const d = e.data as { error?: unknown; code?: unknown } | undefined;
-  return d && typeof d.error === 'string' ? d.error : d && typeof d.code === 'string' ? d.code : null;
-}
-export function bbError(t: BbStrings, e: unknown): string {
-  if (e instanceof NotInMedicuria) return `${t.notYet}: ${e.feature}`;
-  if (e instanceof ApiError) {
-    const code = bbErrorCode(e);
-    if (code && t.codes[code]) return t.codes[code];
-    if (e.status === 403 || e.status === 503) return e.message;
-    return `${t.refused} (${e.status}${code ? ` ${code}` : ''}): ${e.message}`;
-  }
-  return e instanceof Error ? e.message : t.loadError;
-}
+export const bbErrorCode = answerCode;
+export function bbError(t: BbStrings, e: unknown): string { return answerWords(t, t === fr, e); }

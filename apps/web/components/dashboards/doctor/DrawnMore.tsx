@@ -96,7 +96,8 @@ export function useJsonRead<T>(url:string|null,parse:(body:unknown)=>T|null,agai
 export function DrawnFirst({drawn,existing,drawnLabel,existingLabel}:{drawn:ReactNode;existing:ReactNode;drawnLabel:{en:string;fr:string};existingLabel:{en:string;fr:string}}){
  const [mode,setMode]=useState<"unknown"|"task"|"menu">("unknown"),[asked,setAsked]=useState(false),[lang]=useShellLanguage();
  useEffect(()=>{
-  const keys=[...new URLSearchParams(fullAddress().search).keys()],toResult=keys.includes("result");
+  // "open" only says that a record was open here (plain-address.ts); alone it opens nothing.
+  const keys=[...new URLSearchParams(fullAddress().search).keys()].filter(key=>key!=="open"),toResult=keys.includes("result");
   // ?result= is a message of the bell: the drawn inbox opens it, also when another task was open here.
   if(toResult){startTransition(()=>{setAsked(false);setMode("menu");});return;}
   const keyed=keys.length>0;

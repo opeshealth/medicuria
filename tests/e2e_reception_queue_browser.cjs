@@ -475,8 +475,9 @@ async function callNext(page, lang, s) {
     if (!res.released) throw new Blocked(`arrival not released: ${res.blockedReason}`);
     await signIn(page, "registrar");
     await open(page, lang, "queue");
+    // The list is read after the page opens: wait for the row before deciding that it is not there.
     row = page.locator(`main tr[data-row="${s.arrivalId}"]`);
-    if (!(await row.count()) && s.queueNumber) row = page.locator("main table.list-rows tbody tr").filter({ hasText: new RegExp(`\\b${s.queueNumber}\\b`) });
+    await row.first().waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
     call = row.locator('[data-reception-queue="CALL"]').first();
     await call.waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
   }

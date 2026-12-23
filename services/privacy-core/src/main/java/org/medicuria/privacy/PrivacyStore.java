@@ -392,7 +392,8 @@ public class PrivacyStore {
    if(decision.approve()&&Set.of("RESTRICTION","OBJECTION").contains(c.get("category")))
     for(var d:jdbc.queryForList("SELECT id FROM medicuria_privacy.directives WHERE cell_id=? AND facility_id=? AND subject_ref=? AND purpose NOT IN ('CARE','PATIENT_ACCESS') ORDER BY id",
       actor.cell(),actor.facility(),c.get("subject_ref")))reevaluateDisclosures(actor,key,(UUID)d.get("id"),"USE_LIMITED");
-   return new Reply(200,result("privacy_cases",actor,id));
+   var out=new LinkedHashMap<>(result("privacy_cases",actor,id));out.put("granted",decision.approve());
+   return new Reply(200,out);
   });
  }
  // ---- Retention policy: configurable, versioned, independently reviewed.

@@ -74,7 +74,7 @@ test("the arrival modes are the same on the screen, in the web service and in th
 });
 test("every added setting is registered with the name and the default of the service",()=>{
  const java=read(J+"triage/ArrivalOption.java"),list=JSON.parse(read("registers/facility-settings.d/registration-triage-workflow.json"));
- assert.equal(list.length,6);
+ assert.equal(list.length,7);
  for(const s of list)assert.ok(java.includes(s.web.write.fixed.setting+'("'+s.web.valuePath+'"'),s.key);
 });
 test("the relay knows each message it is given, and the database lets the service write them",()=>{

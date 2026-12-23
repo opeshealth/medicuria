@@ -1,4 +1,5 @@
 "use client";
+import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {Home} from "./reception-home";
 import {useEffect} from "react";
 import {useRouter} from "next/navigation";
@@ -50,7 +51,8 @@ export function ReceptionStockOff({lang,known}:{lang:Lang;known:boolean}){
  *  Shown under the front desk's list on the shared page (StockRequestList). */
 export function EarlierRequests({lang,on}:{lang:Lang;on:boolean}){
  const t=W[lang];
- const {state}=useRead<OldItem[]>(on?OLD:null,0,isList<OldItem>);
+ const may=useMayRead("stockItems");
+ const {state}=useRead<OldItem[]>(on&&may?OLD:null,0,isList<OldItem>);
  const rows=state.phase==="ready"?state.data.filter(i=>i.recordType==="STOCK_REQUEST"):[];
  if(!rows.length)return null;
  const old:Record<string,[string,string]>={STOCK_REQUESTED:["Submitted","Transmis"],STOCK_APPROVED:["Approved","Approuvé"],STOCK_FULFILLED:["Issued","Délivré"],STOCK_CANCELLED:["Cancelled","Annulé"]};

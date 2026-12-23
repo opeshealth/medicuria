@@ -475,6 +475,11 @@ class PharmacyPgIntegrationTest {
   stock.decideMovement(second,k(),id(apart,"movementId"),new StockService.Decide(true,null));
   assertEquals("1.0000",scalar("SELECT on_hand::text FROM medicuria_pharmacy.stock_balances WHERE batch_id=? AND location_code='QUARANTINE'",b));
   assertEquals("10.0000",scalar("SELECT on_hand::text FROM medicuria_pharmacy.stock_balances WHERE batch_id=? AND location_code='"+LOC+"'",b));
+  // Only a quarantined return may enter another place than its request names: one for the shelf never does, whatever is written.
+  Reply shelf=stock.proposeMovement(pharm,k(),new StockService.NewMovement("RETURN",b,LOC,"1","SYN-SOURCE","SYN_RETURN",null,"BACK_TO_STOCK","SEALED_GOOD",patient,null));
+  stock.decideMovement(second,k(),id(shelf,"movementId"),new StockService.Decide(true,null));
+  assertEquals("11.0000",scalar("SELECT on_hand::text FROM medicuria_pharmacy.stock_balances WHERE batch_id=? AND location_code='"+LOC+"'",b));
+  assertEquals("23514",attempt(second,"INSERT INTO medicuria_pharmacy.stock_ledger(entry_id,cell_id,facility_id,batch_id,location_code,entry_type,on_hand_delta,reserved_delta,movement_id,actor_id) VALUES (?,?,?,?,'QUARANTINE','RETURN',1,0,?,?)",UUID.randomUUID(),cell,fac,b,id(shelf,"movementId"),second.id()),"the entry repeats the place of its request");
  }
  @Test void theDoctorIsToldOfAQuestionOnceAndALostMessageIsSentAgain(){
   UUID o=order("5");m08.away=true;

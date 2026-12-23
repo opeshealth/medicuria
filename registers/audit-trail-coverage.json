@@ -163,6 +163,9 @@
   "patient_registration_review_events": {
    "recordedIn": "patient_registration_review_audit"
   },
+  "restricted_record_openings": {
+   "recordedIn": "clinical_read_audit"
+  },
   "safety_revision_log": {
    "recordedIn": "safety_command_audit"
   },

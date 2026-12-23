@@ -151,7 +151,7 @@ export function Reagents({t}:{t:LabPageText}){
    <span className={css.spacer}/>
    <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} aria-haspopup="dialog" onClick={()=>ask()}><Send aria-hidden="true"/>{t.requestFromStore}</button>
   </div>
-  <p className={css.hint}>{t.rgMarkerNote}</p>
+  <p className={css.hint} style={{marginBlock:8}}>{t.rgMarkerNote}</p>
   {done&&<p className={css.okNote} role="status">{lt.saved}</p>}
   {sent&&<p className={css.okNote} role="status">{t.rgRequestSent} <Link href={"/workforce/stock-requests/"+sent}>{sent}</Link></p>}
   <SidePanel open={asking} onClose={()=>setAsking(false)} title={t.requestFromStore} closeLabel={t.close}>

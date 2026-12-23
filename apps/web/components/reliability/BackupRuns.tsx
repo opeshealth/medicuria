@@ -36,7 +36,7 @@ export function BackupRuns({selected,onChanged}:{selected:{id:string;status:stri
  const verifyWhy=!selected?t("disabled.select"):selected.status!=="RECORDED"?t("disabled.status",{status:enumLabel(lang,"bk",selected.status)}):readiness.trim().length<3?t("disabled.input"):null;
  const requestWhy=!selected?t("disabled.select"):selected.status!=="VERIFIED"?t("disabled.status",{status:enumLabel(lang,"bk",selected.status)}):reason.trim().length<5?t("disabled.input"):null;
  return <section className={styles.panel} aria-labelledby="br-h" aria-live="polite">
-  <h2 id="br-h">{t("bk.runs")}</h2>
+  <h2 id="br-h"><Play aria-hidden="true" size={20}/> {t("bk.runs")}</h2>
   {sched.phase==="loading"&&!sched.data?<Loading/>:sched.phase==="failed"||!sched.data?<FailureView failure={sched.failure!} onRetry={sched.reload}/>:<>
    <p>{t("bk.schedule",{h:sched.data.intervalHours,d:sched.data.retentionDays,next:fmtTime(lang,sched.data.nextDueAt)})}</p>
    {sched.data.due&&<Notice>{t("bk.due")}</Notice>}
@@ -56,7 +56,7 @@ export function BackupRuns({selected,onChanged}:{selected:{id:string;status:stri
    <Field id="br-why" label={t("bk.restoreReason")} wide><input id="br-why" className={styles.input} maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
   </div>
   <div className={styles.actions}><ActionButton label={t("bk.requestAction")} icon={ArchiveRestore} tone="danger" busy={busy} reason={requestWhy} onClick={()=>selected&&void run("POST",`backups/${selected.id}/restore-requests`,{reason:reason.trim()},()=>t("bk.requested"))}/></div>
-  <h3>{t("bk.restores")}</h3>
+  <h3><ArchiveRestore aria-hidden="true" size={18}/> {t("bk.restores")}</h3>
   {rrs.phase==="loading"&&!rrs.data?<Loading/>:rrs.phase==="failed"||!rrs.data?<FailureView failure={rrs.failure!} onRetry={rrs.reload}/>:rrs.data.items.length===0?<Empty message="bk.noRestores" hint={false}/>:
    <ul className={styles.list}>{rrs.data.items.map(r=><li key={r.id}>
     <Badge tone={toneFor(r.status)}>{enumLabel(lang,"rr",r.status)}</Badge> <span className={styles.mono}>{r.target}</span> {fmtTime(lang,r.createdAt)}

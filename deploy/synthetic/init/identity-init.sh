@@ -47,7 +47,7 @@ $D -c "CREATE SCHEMA IF NOT EXISTS medicuria_identity AUTHORIZATION medicuria_id
 # It is the one file here that cannot be applied twice, so it is applied only when its table is absent.
 $D -tAc "SELECT to_regclass('medicuria_identity.staff_sessions') IS NOT NULL" | grep -q t || $D -f /services/identity/db/staff_sessions_v1.sql
 for f in workforce_grant_admin_v1 workforce_grant_revocation_reason_v1 workforce_grant_feed_reader_v1 hospital_role_profiles_v1 \
-         hospital_role_profiles_v2 job_roles_v1 break_glass_v1 break_glass_audit_reader_v1 m33_screens_v1 m33_p03_session_registry_v1 break_glass_care_scope_v1 break_glass_review_overview_v1 m33_account_lifecycle_v1 m33_account_lifecycle_guard_v1 m33_account_changes_fk_index_v1 staff_onboarding_v1 staff_account_approval_v1 staff_leaving_v1 staff_administrator_authority_v1 access_review_viewer_v1 staff_job_holders_feed_v1 break_glass_review_delay_v1 job_roles_activity_log_v1 break_glass_request_by_job_v1 job_roles_reserved_rights_v1 job_roles_added_rights_v1 break_glass_review_notice_v1; do
+         hospital_role_profiles_v2 job_roles_v1 break_glass_v1 break_glass_audit_reader_v1 m33_screens_v1 m33_p03_session_registry_v1 break_glass_care_scope_v1 break_glass_review_overview_v1 m33_account_lifecycle_v1 m33_account_lifecycle_guard_v1 m33_account_changes_fk_index_v1 staff_onboarding_v1 staff_account_approval_v1 staff_leaving_v1 staff_administrator_authority_v1 access_review_viewer_v1 staff_job_holders_feed_v1 break_glass_review_delay_v1 job_roles_activity_log_v1 break_glass_request_by_job_v1 job_roles_reserved_rights_v1 job_rights_second_person_v1 job_roles_added_rights_v1 break_glass_review_notice_v1 staff_line_names_v1; do
   $D -c "SET ROLE medicuria_identity_owner" -f "/services/identity/db/$f.sql"
 done
 $D <<SQL
@@ -127,12 +127,11 @@ V="now()+interval '1 year'"
   done
   # The retired job can no longer be given to anyone. Its rows stay: they are the history of who held it.
   echo "UPDATE medicuria_identity.job_access SET active=false,updated_at=clock_timestamp() WHERE cell_id='$CELL' AND profile_code='JOB_ACCESS_ADMINISTRATOR' AND active;"
-  # Staff account requests: the names of the installed accounts, for lists and messages, and which of them approve for Human Resources: those
+  # Staff account requests: the names of all installed accounts, for lists, messages and the activity log, and which of them approve for Human Resources: those
   # whose job holds m33:staff_account_approve (pilot-roles.catalog). Written afresh on every run, so a right taken from a job ends here too.
   echo "UPDATE medicuria_identity.staff_request_people SET approves_staff_accounts=false WHERE cell_id='$CELL';"
   grep -v '^#' "$S/issuer/personas.txt" | awk -F'|' -v c="$CELL" -v f="$FAC" -v v="$V" -v q="'" '
     $3!="" && $2!="" && !seen[$3]++ { a=($7 ~ /(^|[=,])m33:staff_account_approve([,;]|$)/)?"true":"false";
-      if(a=="false" && $1!~/^(itadmin|identityreviewer|orgeditor|hospitalreviewer[345]?|jobitadministrator2?)$/) next;
       n=$2; gsub(q,q q,n);
       print "INSERT INTO medicuria_identity.staff_request_people VALUES(" q c q "," q f q "," q $3 q "," q n q "," a ",true," v ") ON CONFLICT(cell_id,facility_id,person_id) DO UPDATE SET display_name=EXCLUDED.display_name,approves_staff_accounts=EXCLUDED.approves_staff_accounts,valid_until=EXCLUDED.valid_until;" }'
   [ -n "$REVIEWER" ] && echo "INSERT INTO medicuria_identity.admin_authorities VALUES('$CELL','$FAC','$REVIEWER',false,true,true,true,$V) ON CONFLICT DO NOTHING;

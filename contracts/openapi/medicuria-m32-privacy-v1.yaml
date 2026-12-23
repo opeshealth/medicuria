@@ -359,7 +359,7 @@ paths:
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/Decision'}}}
-      responses: {'200': {description: Independently closed privacy case}}
+      responses: {'200': {description: 'Independently closed privacy case: id, status, version and granted (whether the request was accepted)'}}
   /api/v1/privacy/consent-followups:
     get:
       operationId: listConsentFollowups

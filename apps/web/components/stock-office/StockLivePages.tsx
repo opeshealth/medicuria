@@ -6,9 +6,10 @@
  * head, chips, filters, columns and empty line; a chip or column the service does not give stays with no count or "—". Nothing is computed
  * here except counting the rows that were read. The decisions stay on the existing stores screens, which the service re-authorises.
  */
+import {useStaffNames} from "../notes/use-staff-names";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
-import {ArrowRight} from "lucide-react";
+import {ArrowRight,Check,ClipboardList,Eye,FilePlus,Flag,Printer,Snowflake,Trash2,X} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {uuidV4} from "../../lib/uuid";
@@ -63,9 +64,9 @@ async function read(route:string):Promise<Read>{
 
 const W={
  en:{status:{EXPIRED:"Expired",EXPIRING:"Expiring",PENDING:"Waiting",APPROVED:"Approved",REJECTED:"Rejected",COUNT_WAITING:"Waiting approval",BELOW:"At or below reorder"},
-  dir:{INCREASE:"+",DECREASE:"−"},open:"Open",notBuilt:"Not available yet: no service records this step.",noRead:"This list could not be read. This does not mean it is empty.",
+  dir:{INCREASE:"+",DECREASE:"−"},open:"Open",notBuilt:"Not available yet.",noRead:"This list could not be read. This does not mean it is empty.",
   denied:"Your job does not include this list.",off:"Stores is not switched on for this hospital.",login:"Sign in again to continue.",
-  partial:"Not available yet: the stores service does not give this view.",days:(n:number)=>n<0?`${-n} days ago`:`in ${n} days`,today:"Today this work is done on: ",
+  partial:"Not available yet.",days:(n:number)=>n<0?`${-n} days ago`:`in ${n} days`,today:"Today this work is done on: ",
   useFirst:"Use first",dispose:"Dispose",approve:"Approve",reject:"Reject",createReq:"Create requisition",reqCreated:"Requisition created.",print:"Print",buckets:(a:number,b:number,c:number)=>`Expiring within 30d: ${a} · 90d: ${b} · 180d: ${c}`,ven:(v:string)=>`VEN ${v}`,recount:"Recount needed on variance",
   search:"Search this list",reasons:{DAMAGED:"Damaged",EXPIRED_WRITE_OFF:"Expired write-off",LOST:"Lost",FOUND:"Found",DATA_CORRECTION:"Data correction",COUNT_VARIANCE:"Count variance"} as Record<string,string>},
  fr:{status:{EXPIRED:"Périmé",EXPIRING:"Bientôt périmé",PENDING:"En attente",APPROVED:"Approuvé",REJECTED:"Refusé",COUNT_WAITING:"En attente d’approbation",BELOW:"Au seuil de commande ou en dessous"},
@@ -92,23 +93,23 @@ const KNOWN:Record<LivePage,number[]>={reorder:[0],"batches-and-expiry":[1,2],ad
 // quick: setting stock_show_batch_quick_actions ("Use first" and "Dispose" on batch rows), shown as shipped.
 type RowActions={useFirst:(r:Row)=>void;decide:(r:Row,accept:boolean)=>void;createReq:(r:Row)=>void;busy:boolean;quick?:boolean};
 function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNode[]{
- const open=<Link key="o" className={cx("button-secondary",css.rowBtn)} href={href}>{w.open}</Link>;
+ const open=<Link key="o" className={cx("button-secondary",css.rowBtn)} href={href}><Eye aria-hidden="true"/>{w.open}</Link>;
  const item=<span key="i"><b>{str(r.title)||"—"}</b>{str(r.sku)&&<small className={css.sub}>{str(r.sku)}</small>}{str(r.venClass)&&<small className={css.sub}>{w.ven(str(r.venClass))}</small>}</span>;
  switch(page){
   // On order and suggested come from the service's reorder suggestions (what is already on order is taken off).
   case "reorder":return [item,num(r.usableAvailable)??"—",num(r.reorderPoint)??"—",num(r.onOrder)??"—",num(r.suggestedQuantity)??"—",
-   <span key="a" className={css.actions}>{open}<button type="button" className={cx("button-secondary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.createReq(r)}>{w.createReq}</button></span>];
+   <span key="a" className={css.actions}>{open}<button type="button" className={cx("button-secondary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.createReq(r)}><FilePlus aria-hidden="true"/>{w.createReq}</button></span>];
   case "batches-and-expiry":{const d=num(r.daysToExpiry);const st=str(r.status);
    return [item,<span key="b">{str(r.lot)}<small className={css.sub}>{str(r.bin)}</small></span>,<span key="e">{str(r.expiryDate)||"—"}{d!==null&&<small className={css.sub}>{w.days(d)}</small>}</span>,
     num(r.onHand)??"—",<span key="s" className={cx(css.opill,st==="EXPIRED"?css.urg:css.warn)}>{w.status[st as "EXPIRED"]??st}</span>,
-    <span key="a" className={css.actions}>{open}{acts.quick!==false&&r.useFirst!==true&&<button type="button" className={cx("button-secondary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.useFirst(r)}>{w.useFirst}</button>}
-     {acts.quick!==false&&<Link className={cx("button-secondary",css.rowBtn)} href="/workforce/stores/disposal">{w.dispose}</Link>}</span>];}
+    <span key="a" className={css.actions}>{open}{acts.quick!==false&&r.useFirst!==true&&<button type="button" className={cx("button-secondary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.useFirst(r)}><Flag aria-hidden="true"/>{w.useFirst}</button>}
+     {acts.quick!==false&&<Link className={cx("button-secondary",css.rowBtn)} href="/workforce/stores/disposal"><Trash2 aria-hidden="true"/>{w.dispose}</Link>}</span>];}
   case "adjustments":{const st=str(r.state);const reason=str(r.reasonCode);
    return [<span key="a"><b>{str(r.adjustmentId).slice(0,8).toUpperCase()}</b>{str(r.requestedAt)&&<small className={css.sub}>{showTime(str(r.requestedAt))}</small>}</span>,
     <span key="i">{str(r.lot)}<small className={css.sub}>{str(r.bin)}</small></span>,(w.dir[str(r.direction) as "INCREASE"]??"")+(num(r.quantity)??"—"),
     w.reasons[reason]??reason,<span key="s" className={cx(css.opill,st==="APPROVED"?css.ok:st==="REJECTED"?css.urg:css.warn)}>{w.status[st as "PENDING"]??st}</span>,
-    <span key="a" className={css.actions}>{open}<Link key="p" className={cx("button-secondary",css.rowBtn)} href={"/workforce/stores/adjustments/"+str(r.adjustmentId)+"/print"}>{w.print}</Link>{st==="PENDING"&&<><button type="button" className={cx("button-primary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.decide(r,true)}>{w.approve}</button>
-     <button type="button" className={cx("button-secondary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.decide(r,false)}>{w.reject}</button></>}</span>];}
+    <span key="a" className={css.actions}>{open}<Link key="p" className={cx("button-secondary",css.rowBtn)} href={"/workforce/stores/adjustments/"+str(r.adjustmentId)+"/print"}><Printer aria-hidden="true"/>{w.print}</Link>{st==="PENDING"&&<><button type="button" className={cx("button-primary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.decide(r,true)}>{w.approve}</button>
+     <button type="button" className={cx("button-secondary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.decide(r,false)}><X aria-hidden="true"/>{w.reject}</button></>}</span>];}
   case "stock-counts":return [<span key="c"><b>{str(r.countId).slice(0,8).toUpperCase()}</b>{str(r.requestedAt)&&<small className={css.sub}>{showTime(str(r.requestedAt))}</small>}</span>,
    <span key="w">{str(r.title)||"—"}<small className={css.sub}>{str(r.lot)}</small></span>,str(r.bin)||"—",1,<span key="s" className={cx(css.opill,css.warn)}>{w.status.COUNT_WAITING}</span>,open];
  }
@@ -192,7 +193,7 @@ export function StockLivePage({page}:{page:LivePage}){
     :<Table caption={spec.title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map((r,i)=>{const c=cells(page,r,w,href,rowActs);
      const picked=!!sel&&selId(sel)===selId(r);
      return {key:str(r.adjustmentId)||str(r.countId)||(str(r.itemId)+str(r.lot)+str(r.bin))||String(i),
-      cells:selectable?[...c.slice(0,-1),<span key="sel" className={css.actions}>{c[c.length-1]}<button type="button" className={cx("button-secondary",css.rowBtn)} aria-pressed={picked} onClick={()=>setSel(picked?null:r)}>{lang==="fr"?"Formulaires":"Forms"}</button></span>]:c};})}/>}
+      cells:selectable?[...c.slice(0,-1),<span key="sel" className={css.actions}>{c[c.length-1]}<button type="button" className={cx("button-secondary",css.rowBtn)} aria-pressed={picked} onClick={()=>setSel(picked?null:r)}><ClipboardList aria-hidden="true"/>{lang==="fr"?"Formulaires":"Forms"}</button></span>]:c};})}/>}
    <StockPager page={at} pages={pages} onPage={setPg} lang={lang}/>
   </section>
   {page==="adjustments"&&<ShortDeliveries/>}
@@ -210,8 +211,9 @@ export function StockLivePage({page}:{page:LivePage}){
 /** Count freeze (start needs a reason; ending needs another person) and the cycle-count due list. */
 /** hideIdle: setting stock_show_count_freeze is off; the panel then shows only while a freeze is active, so an active freeze is never hidden. */
 function FreezePanel({lang,hideIdle=false}:{lang:Lang;hideIdle?:boolean}){
+ const staff=useStaffNames();
  const fr=lang==="fr";
- const L=fr?{title:"Gel des mouvements pendant l’inventaire",reason:"Motif du gel",start:"Démarrer le gel",end:"Terminer le gel",active:"Gel actif — les sorties et réceptions sont bloquées.",none:"Aucun gel actif.",by:"Démarré par",at:"le"}:{title:"Movement freeze during a count",reason:"Reason for the freeze",start:"Start freeze",end:"End freeze",active:"Freeze active — dispatch and GRN stock creation are blocked.",none:"No active freeze.",by:"Started by",at:"at"};
+ const L=fr?{title:"Gel des mouvements pendant l’inventaire",reason:"Motif du gel",start:"Démarrer le gel",end:"Terminer le gel",active:"Gel actif — les sorties et réceptions sont bloquées.",none:"Aucun gel actif.",by:"Démarré par",at:"le"}:{title:"Movement freeze during a count",reason:"Reason for the freeze",start:"Start freeze",end:"End freeze",active:"Freeze active — nothing can be issued or received.",none:"No active freeze.",by:"Started by",at:"at"};
  const [rows,setRows]=useState<Row[]|null>(null);const [reason,setReason]=useState("");const [problem,setProblem]=useState<string|null>(null);const [busy,setBusy]=useState(false);
  const load=useCallback(async()=>{try{setRows(await call<Row[]>(OFFICE+"count-freezes?limit=20"));}catch{setRows([]);}},[]);
  useEffect(()=>{void load();},[load]);
@@ -222,11 +224,11 @@ function FreezePanel({lang,hideIdle=false}:{lang:Lang;hideIdle?:boolean}){
   <div className={css.bar}><h2 className={css.cardTitle}>{L.title}</h2></div>
   {problem&&<p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {rows===null?<StateMessage kind="loading" lang={lang} message={fr?"Chargement…":"Loading…"}/>
-   :active?<><p className={css.line} role="status">{L.active} {L.by} {str(active.startedBy).slice(0,8)} {L.at} {showTime(str(active.startedAt))} — {str(active.reason)}</p>
-    <div className={css.bar}><button type="button" className={cx("button-primary",css.rowBtn)} disabled={busy} onClick={()=>void run(async()=>{await call(OFFICE+"count-freezes/"+str(active.freezeId)+"/end",{method:"POST",body:{commandId:uuidV4()}});})}>{L.end}</button></div></>
+   :active?<><p className={css.line} role="status">{L.active} {L.by} {staff.people.find(p=>p.practitionerId.toLowerCase()===str(active.startedBy).toLowerCase())?.displayName??(fr?"un membre du personnel":"a member of staff")} {L.at} {showTime(str(active.startedAt))} — {str(active.reason)}</p>
+    <div className={css.bar}><button type="button" className={cx("button-primary",css.rowBtn)} disabled={busy} onClick={()=>void run(async()=>{await call(OFFICE+"count-freezes/"+str(active.freezeId)+"/end",{method:"POST",body:{commandId:uuidV4()}});})}><Check aria-hidden="true"/>{L.end}</button></div></>
    :<><p className={css.line}>{L.none}</p>
     <div className={css.bar}><label className={css.filter}>{L.reason}<input className={css.select} value={reason} onChange={e=>setReason(e.target.value)}/></label>
-    <button type="button" className={cx("button-secondary",css.rowBtn)} disabled={busy||reason.trim().length<5} onClick={()=>void run(async()=>{await call(OFFICE+"count-freezes",{method:"POST",body:{reason:reason.trim(),commandId:uuidV4()}});})}>{L.start}</button></div></>}
+    <button type="button" className={cx("button-secondary",css.rowBtn)} disabled={busy||reason.trim().length<5} onClick={()=>void run(async()=>{await call(OFFICE+"count-freezes",{method:"POST",body:{reason:reason.trim(),commandId:uuidV4()}});})}><Snowflake aria-hidden="true"/>{L.start}</button></div></>}
  </section>;
 }
 function CountPlanPanel({lang}:{lang:Lang}){

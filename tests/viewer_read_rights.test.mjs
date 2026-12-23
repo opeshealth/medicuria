@@ -63,3 +63,16 @@ test("a right for one side task does not open another job's My work",()=>{
  assert.equal(featureStatuses({operations:answer(["m22:request","m22:read"])})["home.M22"],"check");assert.equal(featureStatuses({})["home.M22"],"check");
  assert.match(web("app/workforce/page.tsx"),/state\.statuses\["home\."\+workArea\]==="role"/);
 });
+test("the pages of 23 December do not send reads their viewer may not make",()=>{
+ const lab=featureStatuses({clinical:answer(["lab:read"]),operations:answer(["m22:request"]),hr:answer(["m24:self"]),referrals:{ok:false,status:403}});
+ for(const read of ["billing","hrStaff","referrals","transport"])assert.equal(lab["read."+read],"role",read);
+ assert.match(web("components/lab/drawn/LabTeamSettings.tsx"),/mayRead\("hrStaff"\)\?await hrCall<[^>]+>\("GET","organisation"\)/);
+ assert.match(web("components/lab/LabDrawnPages.tsx"),/if\(!mayRead\("billing"\)\)\{setV\("refused"\);return;\}/);
+ const settings=web("components/drawn-support/register/settings-17.ts");
+ assert.match(settings,/if\(!mayRead\("referrals"\)\)return null/);assert.match(settings,/module==="M25"&&!mayRead\("transport"\)/);
+});
+test("the payroll approvals page reads advances, allowances and overtime",()=>{
+ const page=web("components/hr/pay/PayApprovals.tsx");
+ assert.match(page,/useApi<Page<Advance>>\("advances",\{status:"REQUESTED"/);assert.match(page,/useApi<Page<Overtime>>\("overtime",\{status:"REQUESTED"/);
+ assert.match(page,/advances\/\$\{id\}\/decision/);assert.doesNotMatch(page,/NotConnected/);
+});

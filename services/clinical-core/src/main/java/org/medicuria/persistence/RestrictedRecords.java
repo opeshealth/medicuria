@@ -49,7 +49,7 @@ public final class RestrictedRecords {
   Settings s=settings(c,a);
   if(!s.askReason()||reasonHolds(c,a,patient,s.reasonHours()))return;
   if(Boolean.TRUE.equals(ASKS.get()))throw new RecordReasonRequired(patient);
-  // One line an hour for each person and patient: a screen that reads again every minute must not fill the list.
+  // One line an hour for each person and patient: a screen that reads again every minute must not fill the list. The reading itself is in clinical_read_audit, which the central log gets.
   try(PreparedStatement q=c.prepareStatement("INSERT INTO restricted_record_openings(tenant_id,facility_id,opening_id,patient_id,actor_id) SELECT ?,?,?,?,? WHERE NOT EXISTS"
     +" (SELECT 1 FROM restricted_record_openings o WHERE o.tenant_id=? AND o.facility_id=? AND o.actor_id=? AND o.patient_id=? AND o.opened_at>transaction_timestamp()-interval '1 hour')")){
    q.setQueryTimeout(5);q.setObject(1,a.tenantId());q.setObject(2,a.facilityId());q.setObject(3,UUID.randomUUID());q.setObject(4,patient);q.setObject(5,a.actorId());

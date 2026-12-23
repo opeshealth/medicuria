@@ -141,6 +141,10 @@ public class AuditApi{
     @RequestParam(required=false)String outcome,@RequestParam(required=false)String source){
   return ok(activity.export(actor(jwt),query(from,to,staff,patient,department,action,outcome,source)));
  }
+ @PostMapping("/activity/people")
+ public ResponseEntity<Map<String,Object>> activityPeople(@AuthenticationPrincipal Jwt jwt,@RequestBody ActivityStore.PeopleAsked body){
+  return ok(activity.people(actor(jwt),body));
+ }
  @GetMapping("/health/sources")
  public ResponseEntity<List<Map<String,Object>>> sourceHealth(@AuthenticationPrincipal Jwt jwt){
   return ok(activity.health(actor(jwt)));

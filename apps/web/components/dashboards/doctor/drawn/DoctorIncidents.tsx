@@ -14,8 +14,9 @@
  */
 import {DateInput} from "../../../ui/DateInput";
 import {useEffect,useRef,useState} from "react";
-import {ArrowLeft,ClipboardList,Clock,Eye,FileText,FolderOpen,Hash,LayoutDashboard,MapPin,MousePointerClick,OctagonAlert,Save,Send,Shapes,Stethoscope,TriangleAlert,User,AlarmClock,Check,X,ListOrdered,Plus,Printer,RefreshCw} from "lucide-react";
+import {ArrowLeft,ClipboardList,Clock,Eye,FileText,FolderOpen,Hash,MapPin,MousePointerClick,OctagonAlert,Save,Send,Shapes,Stethoscope,TriangleAlert,User,AlarmClock,Check,X,ListOrdered,Plus,Printer,RefreshCw} from "lucide-react";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
+import {mayRead} from "../../../../lib/app-shell/viewer-access";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {EncounterPicker,PatientPicker,patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers";
 import {printElement} from "../../../consultation/print-document";
@@ -71,10 +72,12 @@ const word=(code:string,list:readonly {code:string;en:string;fr:string}[],lang:L
 function useReports(scope:"unit"|"mine",tick:number){
  const [state,setState]=useState<{phase:"reading"|"ready"|"failed";rows:IncidentRow[];ownOnly?:boolean}>({phase:"reading",rows:[]});
  useEffect(()=>{let live=true;setState(p=>({...p,phase:"reading"}));
-  void Promise.all(scope==="mine"?[listIncidents("mine")]:[listIncidents("open"),listIncidents("closed")]).then(async first=>{
+  // Someone known to lack the right to the hospital's list is not made to ask for it: their own reports are read at once.
+  const own=scope==="unit"&&!mayRead("hospitalIncidents");
+  void Promise.all(scope==="mine"||own?[listIncidents("mine")]:[listIncidents("open"),listIncidents("closed")]).then(async first=>{
    // A refused hospital list can reach the page as 403 or, when the refusal carries no JSON body, as a failed read (503). Either way the
    // doctor's own reports (scope=mine) are read instead and the page says only their own are shown; a real outage then fails on "mine" too.
-   const ownOnly=scope==="unit"&&first.some(r=>r.status===403||r.failed),all=ownOnly?[await listIncidents("mine")]:first;if(!live)return;
+   const refused=scope==="unit"&&!own&&first.some(r=>r.status===403||r.failed),ownOnly=own||refused,all=refused?[await listIncidents("mine")]:first;if(!live)return;
    const failed=all.some(r=>r.failed||!r.rows),byId=new Map(all.flatMap(r=>r.rows??[]).map(r=>[r.id,r]));
    setState({phase:failed?"failed":"ready",ownOnly,rows:[...byId.values()].sort((x,y)=>(y.createdAt??"").localeCompare(x.createdAt??""))});});
   return()=>{live=false;};},[scope,tick]);
@@ -200,7 +203,7 @@ export function DoctorIncidents({lang:asked}:{lang?:Lang}){
  if(selected)return <IncidentPage row={selected} lang={lang} onBack={()=>setSelected(null)}/>;
  const titles:Record<Tab,string>={open:t.openReports,mine:t.mineReports,closed:t.closedReports};
  return <Page data-drawn-doctor="incidents">
-  <Head icon={LayoutDashboard} title={t.title} line={t.line} id="in-title" actions={<Btn primary icon={OctagonAlert} onClick={()=>openForm()}>{t.report}</Btn>}/>
+  <Head icon={OctagonAlert} title={t.title} line={t.line} id="in-title" actions={<Btn primary icon={OctagonAlert} onClick={()=>openForm()}>{t.report}</Btn>}/>
   <Tiles label={t.tiles} items={[{key:"open",icon:FolderOpen,label:t.open,value:open.phase==="ready"?open.rows.length:null,why:open.phase==="ready"?undefined:t.noIncident},{key:"mine",icon:User,label:t.mine,value:mine.phase==="ready"?mine.rows.length:null,why:mine.phase==="ready"?undefined:t.noIncident},
    {key:"harm",icon:TriangleAlert,label:t.harm,value:harmCount,why:harmCount===null?t.noIncident:undefined},{key:"missed",icon:AlarmClock,label:t.missedNow,value:read.phase==="ready"?missed.length:null,why:t.tasksWhat}]}/>
   <Card icon={AlarmClock} title={t.missed} id="in-missed">
@@ -213,7 +216,7 @@ export function DoctorIncidents({lang:asked}:{lang?:Lang}){
      <td><span data-row-actions=""><Btn primary icon={Eye} href={screenPath("M10-S03")}>{t.openTask}</Btn><Btn icon={OctagonAlert} onClick={()=>openForm({category:"MISSED_OR_DELAYED_CARE",text:x.title})}>{t.reportShort}</Btn></span></td></tr>)}
    </Table>}
   </Card>
-  <Tabs idPrefix="in" label={t.tabs} active={tab} onChange={setTab} tabs={[{key:"open",label:t.open,icon:LayoutDashboard,count:open.phase==="ready"?open.rows.length:null},{key:"mine",label:t.mine,icon:FileText,count:mine.phase==="ready"?mine.rows.length:null},{key:"closed",label:t.closed,icon:LayoutDashboard,count:closed.phase==="ready"?closed.rows.length:null}]}/>
+  <Tabs idPrefix="in" label={t.tabs} active={tab} onChange={setTab} tabs={[{key:"open",label:t.open,icon:FolderOpen,count:open.phase==="ready"?open.rows.length:null},{key:"mine",label:t.mine,icon:FileText,count:mine.phase==="ready"?mine.rows.length:null},{key:"closed",label:t.closed,icon:Check,count:closed.phase==="ready"?closed.rows.length:null}]}/>
   <Panel idPrefix="in" active={tab}>
    <Card icon={Stethoscope} title={titles[tab]} id="in-list">
     <Unread phase={current.phase==="failed"?"failed":current.phase} lang={lang} what={t.noIncident}/>

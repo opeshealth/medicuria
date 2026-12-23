@@ -13,10 +13,10 @@ import { P, useCan } from '../../src/medicuria/permissions';
 import { money } from '../../src/g7/api';
 import { confirmedPayments, listRefunds, refundableMinor, requestRefund, settleRefund, type MxPaymentRow, type Refund } from '../../src/cashier/api';
 import { toMinor } from '../../src/cashier/panels';
+import { plain, tenderName } from '../../src/drawn/wire/money/kit';
+import { showDateTime } from '../../src/drawn/wire/util';
 import { useCashierT } from '../../src/cashier/i18n';
 
-const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 const tone = (s: string) => (s === 'REJECTED' ? 'danger' as const : s === 'SETTLED' ? 'success' as const : s === 'APPROVED' ? 'warning' as const : 'normal' as const);
 
 export default function CashierRefunds() {
@@ -38,8 +38,8 @@ export default function CashierRefunds() {
   const load = useCallback(async () => {
     setErr(null);
     try { const [p, r] = await Promise.all([confirmedPayments(), listRefunds()]); setPayments(p); setRefunds(r); }
-    catch (e) { setErr(errText(e)); }
-  }, []);
+    catch (e) { setErr(plain(e, t.lang)); }
+  }, [t.lang]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (canRead) void load(); }, [canRead, load]);
   const refresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
@@ -47,20 +47,20 @@ export default function CashierRefunds() {
 
   const sendRequest = async (p: MxPaymentRow) => {
     const left = refundableMinor(p, refunds ?? []);
-    const m = toMinor(amountIn);
+    const m = toMinor(amountIn, false, p.currency);
     if (m === null) return setMsg({ text: t.badAmount, error: true });
     if (m > left) return setMsg({ text: `${t.refundTooMuch}: ${money(left, p.currency)}`, error: true });
     if (!text.trim()) return setMsg({ text: t.needReason, error: true });
     setBusy(true);
     try { await requestRefund(p.paymentId, m, text); setForm(null); setMsg({ text: t.refundSent }); await load(); }
-    catch (e) { setMsg({ text: errText(e), error: true }); }
+    catch (e) { setMsg({ text: plain(e, t.lang, true), error: true }); }
     finally { setBusy(false); }
   };
   const sendPayOut = async (r: Refund) => {
     if (!text.trim()) return setMsg({ text: t.needRef, error: true });
     setBusy(true);
     try { await settleRefund(r.refundId, text); setForm(null); setMsg({ text: t.paidOut }); await load(); }
-    catch (e) { setMsg({ text: errText(e), error: true }); }
+    catch (e) { setMsg({ text: plain(e, t.lang, true), error: true }); }
     finally { setBusy(false); }
   };
 
@@ -82,7 +82,7 @@ export default function CashierRefunds() {
                   <ListRow key={r.refundId} title={`${money(r.amountMinor, r.currency)} · ${t.refundStatus[r.status] ?? r.status}`} subtitle={r.reason}
                     values={[
                       { label: t.status, value: t.refundStatus[r.status] ?? r.status, tone: tone(r.status) },
-                      { label: t.requestedAt, value: when(r.requestedAt) },
+                      { label: t.requestedAt, value: showDateTime(r.requestedAt, t.lang) },
                       ...(r.decisionNote ? [{ label: t.decisionNote, value: r.decisionNote }] : []),
                     ]}
                     actions={canPayOut && r.status === 'APPROVED' ? <RowAction label={t.payOut} icon="cash" tone="primary" onPress={() => open({ kind: 'payout', id: r.refundId })} /> : undefined}>
@@ -105,8 +105,8 @@ export default function CashierRefunds() {
                 {payments.length === 0 ? <StateView kind="empty" message={t.noPayments} /> : payments.slice(0, 50).map((p) => {
                   const left = refundableMinor(p, refunds);
                   return (
-                    <ListRow key={p.paymentId} title={p.receiptNumber ?? p.paymentId.slice(0, 8).toUpperCase()} subtitle={when(p.createdAt)}
-                      values={[{ label: t.paid, value: money(p.amountMinor, p.currency) }, { label: t.refundable, value: money(left, p.currency) }, { label: t.method, value: p.tenderCode }]}
+                    <ListRow key={p.paymentId} title={p.receiptNumber ?? p.paymentId.slice(0, 8).toUpperCase()} subtitle={showDateTime(p.createdAt, t.lang)}
+                      values={[{ label: t.paid, value: money(p.amountMinor, p.currency) }, { label: t.refundable, value: money(left, p.currency) }, { label: t.method, value: tenderName(p.tenderCode, t.lang) }]}
                       actions={left > 0 ? <RowAction label={t.requestRefund} icon="refresh" onPress={() => open({ kind: 'request', id: p.paymentId })} /> : undefined}>
                       {form?.kind === 'request' && form.id === p.paymentId ? (
                         <View style={{ gap: space(2) }}>
