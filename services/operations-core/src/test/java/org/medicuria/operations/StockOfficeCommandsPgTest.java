@@ -200,7 +200,7 @@ final class StockOfficeCommandsPgTest {
     new StockOfficeCommandsService.BelowParRequest("WARD-A", LocalDate.now().plusDays(1).toString(), "ROUTINE", "Weekly top-up", true, UUID.randomUUID()))));
  }
 
- /** The last price was for a box of 100: the reorder is counted in pieces, so its price is per piece. */
+ /** The last price was for a box of 100: the reorder is counted in pieces (30 at most, 5 in stock), so its price is per piece. */
  @Test @SuppressWarnings("unchecked") void reorderPriceOfALinePerPackIsPerIssueUnit() {
   ready(); var c = commands();
   UUID item = stockItem("RO-P"), req = UUID.randomUUID();
@@ -215,7 +215,7 @@ final class StockOfficeCommandsPgTest {
     + " VALUES(?,?,?,?,1,'gauze',1,5000,?,?,'box')", UUID.randomUUID(), cell, facility, req, keeper, item);
   var groups = (List<Map<String, Object>>) c.reorderPreview(actor(keeper, facility, "m22:read")).get("groups");
   assertEquals(1, groups.size());
-  assertEquals(30L * 50L, ((Number) groups.getFirst().get("amountMinor")).longValue());
+  assertEquals(25L * 50L, ((Number) groups.getFirst().get("amountMinor")).longValue());
  }
 
  @Test @SuppressWarnings("unchecked") void createRequisitionForAllSkipsItemsWithoutSupplierOrCostCentre() {

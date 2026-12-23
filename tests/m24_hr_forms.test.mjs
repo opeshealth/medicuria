@@ -6,7 +6,7 @@ import {registerHooks} from "node:module";
 registerHooks({resolve(name,context,next){try{return next(name,context);}catch(e){if(!name.startsWith("."))throw e;try{return next(name+".ts",context);}catch{return next(name+".tsx",context);}}}});
 const {actionSpec,createSpec,mayCreate,noteSpec}=await import("../apps/web/components/hr/people/forms.ts");
 const {col}=await import("../apps/web/lib/hr/people/model.ts");
-const {adoptFacilityProfile,NEUTRAL_PROFILE}=await import("../apps/web/lib/facility-profile.ts").then(async m=>({...m,NEUTRAL_PROFILE:m.NEUTRAL_PROFILE??(await import("../apps/web/lib/facility-profile-values.ts").catch(()=>({}))).NEUTRAL_PROFILE}));
+const {adoptFacilityProfile}=await import("../apps/web/lib/facility-profile.ts"),{NEUTRAL_PROFILE}=await import("../apps/web/lib/facility-configuration/facility-settings.ts");
 const env=role=>({lang:"en",t:en=>en,role,openForm(){},say(){}});
 const KEY="123e4567-e89b-42d3-a456-426614174000",ME="223e4567-e89b-42d3-a456-426614174000",ID="323e4567-e89b-42d3-a456-426614174000";
 /** Runs a form with every answer 200 and returns the changes that were sent. */
@@ -55,7 +55,7 @@ test("a new shift template saves its minimum people with a key the service accep
  assert.equal(a.length,2);assert.match(a[1].key,/^[0-9a-f-]{36}$/);assert.notEqual(a[1].key,a[0].key);assert.equal(a[1].key,b[1].key);
 });
 test("clock times are hospital time and a night shift ends the next day",async()=>{
- if(NEUTRAL_PROFILE)adoptFacilityProfile({...NEUTRAL_PROFILE,timeZone:"Africa/Douala"});
+ adoptFacilityProfile({...NEUTRAL_PROFILE,timeZone:"Africa/Douala"});
  const add=v=>sent(()=>createSpec(col("attendance"),env("officer")).run({staff:ME,date:"2026-12-26",...v},KEY));
  let b=(await add({in:"19:00",out:"07:00"}))[0].body;
  assert.deepEqual([b.clockIn,b.clockOut],["2026-12-26T18:00:00.000Z","2026-12-27T06:00:00.000Z"]);

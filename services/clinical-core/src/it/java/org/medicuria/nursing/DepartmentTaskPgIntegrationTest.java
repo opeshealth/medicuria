@@ -113,9 +113,14 @@ final class DepartmentTaskPgIntegrationTest {
   var st=f.admitted();f.activate("DEPT-X",0,false,false,null);
   var care=f.tasks(strong).create(strong,UUID.randomUUID(),new NursingTaskJdbc.Create(st.encounter(),st.patient(),null,f.cat("DEPT-X"),"synthetic care","ROUTINE",f.now.plusSeconds(600)),f.now);
   refused("not_found",()->service(f,hr,head).cancel(head,UUID.randomUUID(),care.taskId(),1,"DUPLICATE_TASK",f.now));
-  // the database keeps the rules by itself: no patient, no change of department, a shift still needed on a patient's task
+  // the database keeps the rules by itself: no patient, no change of department, the shift of a patient's task as the hospital chose
   for(String sql:List.of("UPDATE nursing_tasks SET department_id=gen_random_uuid(),version=version+1 WHERE task_id=?","UPDATE nursing_tasks SET is_critical=true,escalate_after_seconds=1,version=version+1 WHERE task_id=?"))
    assertEquals("23514",assertThrows(java.sql.SQLException.class,()->f.execAdmin(sql,r.taskId())).getSQLState());
-  assertEquals("23514",assertThrows(java.sql.SQLException.class,()->f.execAdmin("UPDATE nursing_tasks SET status='ASSIGNED',assigned_to=gen_random_uuid(),assigned_by=gen_random_uuid(),assigned_at=now(),version=version+1 WHERE task_id=?",care.taskId())).getSQLState());
+  // Whether a patient's task needs a published shift is the hospital's choice (V1455): refused by the database while the hospital asks for one, accepted otherwise.
+  String assign="UPDATE nursing_tasks SET status='ASSIGNED',assigned_to=gen_random_uuid(),assigned_by=gen_random_uuid(),assigned_at=now(),version=version+1 WHERE task_id=?";
+  f.taskWithoutShift(false);
+  assertEquals("23514",assertThrows(java.sql.SQLException.class,()->f.execAdmin(assign,care.taskId())).getSQLState());
+  f.taskWithoutShift(true);
+  f.execAdmin(assign,care.taskId());
  }
 }
