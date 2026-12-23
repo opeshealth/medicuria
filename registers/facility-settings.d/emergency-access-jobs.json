@@ -1,0 +1,26 @@
+[
+ {
+  "key": "m33.emergencyAccess.requestJobs",
+  "module": "M33",
+  "labelEn": "Jobs that may ask for emergency access",
+  "labelFr": "Fonctions qui peuvent demander un accès d'urgence",
+  "type": "text",
+  "default": "JOB_DOCTOR,JOB_SPECIALIST_DOCTOR,JOB_SURGEON,JOB_ANAESTHETIST,JOB_NURSE,JOB_TRIAGE_NURSE,JOB_WARD_MANAGER,JOB_THEATRE_NURSE",
+  "scope": "facility",
+  "ownerService": "web identity administration",
+  "readApi": "GET /api/identity-and-access/screens/break-glass",
+  "writeApi": "",
+  "screenId": "M33-S07",
+  "permission": "emergency access reviewer",
+  "effect": "immediate",
+  "basis": "The jobs that care for patients. Industry default: short access with a reason, recorded and reviewed afterwards by another person.",
+  "table": "medicuria_identity.job_access.may_ask_emergency_access",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Stored per job in the identity database (empty = this default). No settings screen or write API yet; the installer changes it there.",
+  "gapFr": "Enregistré par fonction dans la base d'identité (vide = cette valeur par défaut). Pas encore d'écran ni d'API d'écriture ; l'installateur le modifie dans cette base.",
+  "web": {
+   "read": ""
+  }
+ }
+]

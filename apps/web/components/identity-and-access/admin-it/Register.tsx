@@ -20,7 +20,7 @@ import {actLabel,actsFor,bi,canCreate,csvText,fieldLabel,LIST_PAGE,readerWords,r
 import type {ActDef,ScreenDef,ToolDef} from "../../../lib/identity-and-access/admin-it/spec-types";
 import {FormDialog,type FormSpec} from "./FormDialog";
 import {pageHref} from "./nav";
-import {Btn,Card,Empty,Head,Ico,Kv,NotConnected,Pages,PhaseMessage,Pill,Timeline,Toast,cx,stateText} from "./ui";
+import {Btn,Card,Empty,Head,Ico,Kv,NotConnected,Pages,PhaseMessage,Pill,Timeline,Toast,stateText} from "./ui";
 import {useAdminData,type AdminData} from "./useAdminData";
 import css from "./admin-it.module.css";
 

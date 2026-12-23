@@ -14,7 +14,7 @@
   "screenId": "M33-S01",
   "permission": "m29:settings_manage",
   "effect": "after_restart",
-  "basis": "A hospital often reaches the server through one shared address, so a class or a shift change signs in from the same one. Wrong tries never freeze an account; they only slow the answer.",
+  "basis": "A hospital often reaches the server through one shared address, so a class or a shift change signs in from the same one. Wrong tries never freeze an account; they only slow the answer. Behind the hospital's own reverse proxy (MEDICURIA_EDGE_BEHIND_PROXY=1) each visitor's own address counts.",
   "state": "gap",
   "clinical": false,
   "gapEn": "Set at installation as MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE on the sign-in service; it applies when that service restarts. No settings screen yet.",

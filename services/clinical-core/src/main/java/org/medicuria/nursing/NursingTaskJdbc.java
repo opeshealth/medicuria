@@ -664,6 +664,8 @@ public final class NursingTaskJdbc {
     try(ResultSet r=s.executeQuery()){while(r.next())rows.add(row(r));}
    }
    wardLate(c,a,rows);
+   // The nursing work of one stay is part of the patient's record: opening it is written like opening the chart. A worklist of many patients is not.
+   if(encounter!=null&&!rows.isEmpty()&&rows.getFirst().get("patientId") instanceof String patient)org.medicuria.persistence.RecordReadAudit.write(c,a,UUID.fromString(patient),"nursing:read");
    return page(rows,limit);
   });
  }

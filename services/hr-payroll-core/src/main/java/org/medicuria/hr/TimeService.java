@@ -793,7 +793,7 @@ public class TimeService {
   });
  }
  public Map<String,Object> listAttendance(Actor a,UUID staff,String status,LocalDate from,LocalDate to,int page,int size){
-  a.require(Perm.ATTENDANCE_REVIEW);
+  if(!a.has(Perm.ATTENDANCE_READ))a.require(Perm.ATTENDANCE_REVIEW);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
   return db.scoped(a,()->{
    List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");

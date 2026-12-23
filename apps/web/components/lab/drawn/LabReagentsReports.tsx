@@ -9,6 +9,7 @@
  * universal letterhead like the bench worklist and exported as CSV from the same read. Money stays in billing:
  * its report carries the verified-test counts and says amounts are not in the laboratory service.
  */
+import {formatMinor} from "../../../lib/billing-and-cashier/format";
 import {DateInput} from "../../ui/DateInput";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {createPortal} from "react-dom";
@@ -273,8 +274,8 @@ export function Reports({t}:{t:LabPageText}){
   void billingCall<Row[]>("GET","lab-money",{query:{from,to}}).then(r=>{if(live)setMoney(r.ok&&Array.isArray(r.data)?r.data:"refused");});
   return()=>{live=false;};
  },[report,data]);
- const amount=(minor:unknown,cur:unknown)=>{const m=Number(minor),c=s(cur);if(!Number.isFinite(m))return "—";let dp=0;try{dp=new Intl.NumberFormat("en",{style:"currency",currency:c}).resolvedOptions().maximumFractionDigits??0;}catch{dp=0;}
-  return (m/10**dp).toLocaleString(undefined,{minimumFractionDigits:dp,maximumFractionDigits:dp})+" "+c;};
+ const amount=(minor:unknown,row:Row)=>{const m=Number(minor),c=s(row.currency);if(!Number.isFinite(m))return "—";let dp=0;try{dp=new Intl.NumberFormat("en",{style:"currency",currency:c}).resolvedOptions().maximumFractionDigits??0;}catch{dp=0;}
+  return formatMinor(Math.round(m),dp,s(lang==="fr"?row.currencyNameFr:row.currencyNameEn)||c,lang==="fr"?"fr":"en");};
  useEffect(()=>{
   if(!printedAt)return;
   document.body.dataset.labPrint="reports";
@@ -333,9 +334,9 @@ export function Reports({t}:{t:LabPageText}){
     rows:(stock.lots??[]).map(l=>[l.title,l.lot||"—","—","—","—","—",num(l.onHand),l.expiryDate||"—","—"])};
    default:return Array.isArray(money)
     ?{note:money.length?"":t.repMoneyNone,head:[t.cols.test,t.repTestsBilledMoney,t.repAmount,t.repPaid,t.repFreeProgrammes],
-      rows:money.map(r=>[s(r.description)||s(r.chargeCode),num(r.testsBilled),amount(r.billedMinor,r.currency),amount(r.paidMinor,r.currency),num(r.freeTests)]),
+      rows:money.map(r=>[s(r.description)||s(r.chargeCode),num(r.testsBilled),amount(r.billedMinor,r),amount(r.paidMinor,r),num(r.freeTests)]),
       // Amounts are added only when every line is in the same currency.
-      total:money.length?[t.repTotal,num(sum(money,"testsBilled")),oneCurrency?amount(sum(money,"billedMinor"),money[0].currency):"—",oneCurrency?amount(sum(money,"paidMinor"),money[0].currency):"—",num(sum(money,"freeTests"))]:undefined}
+      total:money.length?[t.repTotal,num(sum(money,"testsBilled")),oneCurrency?amount(sum(money,"billedMinor"),money[0]):"—",oneCurrency?amount(sum(money,"paidMinor"),money[0]):"—",num(sum(money,"freeTests"))]:undefined}
     :{note:t.repMoneyNote,head:[t.cols.test,t.repTestsBilled,t.repAmount],
     rows:byTest.map(r=>[testNames(r.testCode),num(r.verified),"—"]),total:byTest.length?[t.repTotal,num(sum(byTest,"verified")),"—"]:undefined};
   }

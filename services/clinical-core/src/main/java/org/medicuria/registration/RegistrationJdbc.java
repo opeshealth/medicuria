@@ -13,7 +13,10 @@ final class RegistrationJdbc {
  public enum State { COMMITTED, REPLAYED, CONFLICT, REJECTED, UNAVAILABLE, SEX_REQUIRED, IDENTITY_DOCUMENT_REQUIRED }
  /** Keeps the presented identity document on the new record, in the registration's own transaction. */
  @FunctionalInterface interface DocumentStore { void keep(Connection c,UUID patient,RegistrationIdentityDocument document) throws SQLException; }
- public record Result(State state, UUID patientId){public Result{if((state==State.COMMITTED||state==State.REPLAYED)!=(patientId!=null))throw new IllegalArgumentException("State mismatch");}}
+ /** patientNumber: the hospital patient number issued with the record (V1380); a retry returns the same one. */
+ public record Result(State state, UUID patientId, String patientNumber){
+  public Result(State state,UUID patientId){this(state,patientId,null);}
+  public Result{if((state==State.COMMITTED||state==State.REPLAYED)!=(patientId!=null))throw new IllegalArgumentException("State mismatch");}}
  private final Connections connections;
  public RegistrationJdbc(Connections connections){this.connections=Objects.requireNonNull(connections);}
  private static int exec(Connection c,String sql,Object... binds) throws SQLException {
@@ -47,8 +50,10 @@ final class RegistrationJdbc {
      try(ResultSet r=s.executeQuery()){
       if(r.next()){
        UUID earlier=r.getObject(1,UUID.class);byte[] seen=r.getBytes(2);
+       boolean same=earlier!=null&&seen!=null&&java.security.MessageDigest.isEqual(seen,command.fingerprintHmac());
+       String number=same?org.medicuria.registration.api.PatientRecordNumbers.of(c,earlier):null;
        try{c.rollback();}catch(SQLException ignored){}
-       return earlier!=null&&seen!=null&&java.security.MessageDigest.isEqual(seen,command.fingerprintHmac())?new Result(State.REPLAYED,earlier):new Result(State.CONFLICT,null);
+       return same?new Result(State.REPLAYED,earlier,number):new Result(State.CONFLICT,null);
       }
      }
     }
@@ -70,7 +75,8 @@ final class RegistrationJdbc {
      try{store.keep(c,command.patientId(),document);}
      catch(SQLException e){if("23505".equals(e.getSQLState()))throw new PatientIdentityJdbc.Refused("identifier_in_use");throw e;}
     }
-    c.commit();return new Result(State.COMMITTED,command.patientId());
+    String number=org.medicuria.registration.api.PatientRecordNumbers.of(c,command.patientId());
+    c.commit();return new Result(State.COMMITTED,command.patientId(),number);
    }catch(PatientIdentityJdbc.Refused r){try{c.rollback();}catch(SQLException ignored){}throw r;
    }catch(Exception e){try{c.rollback();}catch(SQLException ignored){}return new Result(State.UNAVAILABLE,null);}
   }catch(PatientIdentityJdbc.Refused r){throw r;

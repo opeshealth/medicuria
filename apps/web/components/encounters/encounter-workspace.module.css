@@ -28,3 +28,7 @@
  .action{flex-basis:100%;justify-items:stretch}
  .root :is(input,select,button,a){min-height:var(--control-height-touch)}
 }
+/* The drawn consultation page (2-doctor.html): 8px between the patient bar and the cards, and no empty line above for messages that are not there. */
+.consult{gap:8px}
+.consult>header{display:contents}
+.consult [data-finish-status]:empty,.consult>[data-visit-status]:empty{display:none}

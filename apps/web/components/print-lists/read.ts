@@ -1,4 +1,5 @@
 /** Reads for the printable lists: a list is printed whole or not at all, so every failed read stops it with the reason in words. */
+import {rememberPatientNumbers} from "../../lib/registry/patient-number.mjs";
 export type ReadProblem="unauthorized"|"forbidden"|"off"|"offline"|"unavailable";
 export class ListReadError extends Error{kind:ReadProblem;constructor(kind:ReadProblem){super(kind);this.kind=kind;}}
 
@@ -11,7 +12,7 @@ export async function readJson<T>(url:string,signal?:AbortSignal):Promise<T>{
  if(r.status===403)throw new ListReadError("forbidden");
  if(r.status===404)throw new ListReadError("off");
  if(!r.ok)throw new ListReadError("unavailable");
- try{return await r.json() as T;}catch{throw new ListReadError("unavailable");}
+ try{const body=await r.json() as T;rememberPatientNumbers(body);return body;}catch{throw new ListReadError("unavailable");}
 }
 /** A part that only adds a column (prices, names): null when it is refused or not there, so the column is left out and a note says so. */
 export async function readExtra<T>(url:string,signal?:AbortSignal):Promise<T|null>{
@@ -27,4 +28,3 @@ export async function readAll<P,R>(first:string,rows:(p:P)=>R[],next:(p:P,read:n
  return all;
 }
 export const DASH="–";
-export const orDash=(v:unknown):string=>v===null||v===undefined||String(v).trim()===""?DASH:String(v).trim();

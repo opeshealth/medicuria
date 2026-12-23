@@ -15,6 +15,7 @@ import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {PAYMENT_REFUSALS,UNPAID_WHY} from "../../lib/payment-state";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -210,6 +211,8 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
  const [form,setForm]=useState<Form>(initial),[screenRows,setScreenRows]=useState<ScreenRow[]>(EMPTY_ROWS),[formError,setFormError]=useState("");
  const [units,setUnits]=useState<Unit[]>([]),[policy,setPolicy]=useState<PolicyStatus|null>(null);
  const [selected,setSelected]=useState<Unit|null>(null);
+ /** The unit whose issue was refused because it is not paid, and the reason to go on. */
+ const [unpaid,setUnpaid]=useState({unit:"",why:""});
  const [screening,setScreening]=useState<Screening[]|null>(null),[events,setEvents]=useState<TxEvent[]|null>(null),[trace,setTrace]=useState<Trace[]|null>(null),[detailFor,setDetailFor]=useState("");
  const [tab,setTab]=useState(WORK[screen]?"WORK":"ALL"),[query,setQuery]=useState(""),[section,setSection]=useState<"work"|"lab"|"rules">("work");
  const [lab,setLab]=useState<LabResult[]|null|undefined>(undefined),[openRx,setOpenRx]=useState<OpenReaction[]|null|undefined>(undefined),[xmAccepted,setXmAccepted]=useState<string[]>([]);
@@ -279,7 +282,8 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
    const r=await api<Unit>("POST",route,{body:commandField?{...body,[commandField]:intents.id(key,body)}:body});
    if(!r.ok){
     if(r.error==="bedside_identity_mismatch")setStop(true);
-    else setNotice({kind:"problem",text:r.error==="stale_version"?t.changed:t.denied+explain(r.error)});
+    else if(PAYMENT_REFUSALS[r.error]&&keep)setUnpaid(u=>({unit:keep,why:u.unit===keep?u.why:""}));
+    if(r.error!=="bedside_identity_mismatch")setNotice({kind:"problem",text:r.error==="stale_version"?t.changed:t.denied+explain(r.error)});
     await refresh(keep);return;
    }
    intents.done(key);clearEntries();if(preserve)setForm(f=>({...f,...preserve}));setNotice({kind:"saved",text:t.success});await refresh(keep?(r.data.unitId??keep):undefined);
@@ -420,6 +424,7 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
    {stale&&<StateMessage kind="unavailable" message={t.stale} action={retry}/>}
    {!policy&&<StateMessage kind="unavailable" message={t.policyUnread}/>}
    {blocked.length>0&&<div className={ui.notice} role="note"><p>{t.notConfigured}{blocked.join(", ")}</p>{hasRules&&section==="work"&&<button type="button" className={ui.secondary} onClick={()=>setSection("rules")}><ClipboardCheck aria-hidden="true"/>{t.rules}</button>}</div>}
+   {policy?.emergencyRules===0&&policy.compatibilityRules>0&&(screen==="M15-S03"||screen==="M15-S05")&&<div className={ui.notice} role="note"><p>{serverMessage("emergency_units_not_configured",lang)}</p></div>}
    {hasRules&&<TabList tabs={[{key:"work" as const,label:t.work},...(screen==="M15-S03"?[{key:"lab" as const,label:t.labTab,count:(lab??[]).filter(x=>x.status==="RECORDED").length}]:[]),{key:"rules" as const,label:t.rules}]} active={section} onChange={setSection} label={TITLES[screen][lang]} idPrefix="m15-section"/>}
    {section==="lab"&&screen==="M15-S03"&&<TabPanel idPrefix="m15-section" tabKey="lab" active><div className={ui.stack}>
     <p className="form-note">{t.labIntro}</p>
@@ -572,10 +577,11 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
      {sel.state==="RESERVED"&&<div className={ui.rowActions}><button className={ui.secondary} type="button" disabled={busy} onClick={()=>void act("RELEASE_RESERVATION",{},{label:t.release,question:t.confirmRelease})}><Unlock aria-hidden="true"/>{t.release}</button></div>}
     </>}
     {screen==="M15-S04"&&<>
-     {sel.state==="RESERVED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!uuid.test(form.receiver)||!ref.test(form.transport)){invalid();return;}void act("ISSUE",{receiverId:form.receiver,transportRef:form.transport},{label:t.issue,question:t.confirmIssue,extra:`${t.receiver}: ${staffName(staffList,form.receiver,lang)}`});}}>
+     {sel.state==="RESERVED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!uuid.test(form.receiver)||!ref.test(form.transport)){invalid();return;}void act("ISSUE",{receiverId:form.receiver,transportRef:form.transport,...(unpaid.unit===sel.unitId&&unpaid.why.trim()?{paymentOverrideReason:unpaid.why.trim()}:{})},{label:t.issue,question:t.confirmIssue,extra:`${t.receiver}: ${staffName(staffList,form.receiver,lang)}`});}}>
       <RequiredNote lang={lang}/>
       <FormSection legend={t.issueSection} columns={2} note={receivers===null?<span role="alert">{t.receiversUnread}</span>:receivers&&receivers.length===0?<span role="alert">{t.noReceivers}</span>:undefined}>
-       {field(t.receiver,<select value={form.receiver} required onChange={e=>change("receiver")(e.target.value)}><option value="">{t.choose}</option>{(receivers??[]).map(r=><option key={r.receiverId} value={r.receiverId}>{staffName(staffList,r.receiverId,lang)} ({t.shiftUntil} {showTime(r.shiftUntil)})</option>)}</select>)}{text(t.transport,"transport")}</FormSection>
+       {field(t.receiver,<select value={form.receiver} required onChange={e=>change("receiver")(e.target.value)}><option value="">{t.choose}</option>{(receivers??[]).map(r=><option key={r.receiverId} value={r.receiverId}>{staffName(staffList,r.receiverId,lang)} ({t.shiftUntil} {showTime(r.shiftUntil)})</option>)}</select>)}{text(t.transport,"transport")}
+       {unpaid.unit===sel.unitId&&field(UNPAID_WHY[lang==="fr"?1:0],<input value={unpaid.why} maxLength={500} autoComplete="off" onChange={e=>setUnpaid({unit:sel.unitId,why:e.target.value})}/>)}</FormSection>
       {submit(t.issue,<Send aria-hidden="true"/>)}</form>}
      {sel.state==="ISSUED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(form.condition)){invalid();return;}void act("RETURN",{conditionCode:form.condition},{label:t.returnUnit,question:t.confirmReturn,extra:form.condition});}}>
       <FormSection legend={t.returnSection}>{text(t.condition,"condition")}</FormSection>

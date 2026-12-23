@@ -32,6 +32,9 @@ writes.push("registers/(?:"+register+")","registers/(?:"+register+")/"+id+"/a[0-
 const signoff="pregnancy|vaccine|delivery|plan|severe|mtest|labreview|classify|mcase|caselist|renew|check|lookup|enrol|support|recon|decisions|idsr|mreport|notify|expend",correctable="fever|events|plan|outcome|outcomes|pregnancy|vaccine|caselist";
 reads["drawn/(?:"+signoff+")"]={page:whole,size:whole};reads["drawn/(?:"+signoff+"|"+correctable+")/"+id]={};
 writes.push("drawn/(?:"+signoff+")/"+id+"/a[0-9]","drawn/(?:"+correctable+")/"+id+"/corrections");
+// HIV and tuberculosis follow-up and its missed-visit list (programmes-core FollowUps, V107).
+reads["follow-up"]={programme:"HIV|TB|HIV_EXPOSED_INFANT",state:"ACTIVE|ENDED|MISSED",patient:id,page:whole,size:whole};reads["follow-up/"+id]={};
+writes.push("follow-up","follow-up/"+id+"/(?:entries|end)");
 const full=(pattern:string,value:string)=>new RegExp("^(?:"+pattern+")$").test(value);
 export function safeSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=4&&parts.every(x=>typeof x==="string"&&/^[A-Za-z0-9_.-]{1,80}$/.test(x)&&!/^\.+$/.test(x));

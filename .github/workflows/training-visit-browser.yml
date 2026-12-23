@@ -16,6 +16,8 @@ on:
       - 'apps/web/components/triage/EmergencyIntakeWorkbench.tsx'
       - 'apps/web/components/medication/**'
       - 'apps/web/components/pharmacy/drawn/**'
+      - 'apps/web/components/imaging-drawn/**'
+      - 'deploy/synthetic/e2e/seed-demo-charge-tariff.mjs'
       - 'services/clinical-core/src/main/java/org/medicuria/medication/**'
       - 'services/privacy-core/**'
       - 'deploy/synthetic/e2e/seed-demo-clinical-config.mjs'
@@ -72,6 +74,14 @@ jobs:
       - name: Prepare the laboratory tests, the medicines, the prescribing rules, the release policy and the pharmacy stock
         continue-on-error: true
         run: node deploy/synthetic/e2e/seed-demo-clinical-config.mjs
+      # Laboratory tests, scans and medicines have a price, so that an outpatient pays them before the service.
+      - name: Prepare the prices of tests, scans and medicines (invented SYNTHETIC values)
+        continue-on-error: true
+        run: node deploy/synthetic/e2e/seed-demo-charge-tariff.mjs
+      # The bed the admitted patient of the visit is placed in.
+      - name: Prepare the wards and beds
+        continue-on-error: true
+        run: bash deploy/synthetic/init/create-demo-wards.sh "$DEMO_WEB_ORIGIN"
       - name: Install browser driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
       - name: Run the training visits (EN desktop; reception, triage and consultation also in French at 375px)

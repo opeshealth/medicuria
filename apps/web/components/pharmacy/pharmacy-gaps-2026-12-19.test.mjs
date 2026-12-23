@@ -36,3 +36,10 @@ test("retiring the interaction list asks first and shows the drawn warning",()=>
  assert.match(pages,/Retire the interaction list/);
  assert.match(pages,/Screening will answer Not configured until a new list is approved\./);
 });
+
+test("the batch page compares what procurement accepted with what the pharmacy took in",()=>{
+ const stock=read("./PharmacyStockPages.tsx");
+ assert.match(stock,/quantityAccepted/);assert.match(stock,/deliveryGap!==0&&<Note/);
+ assert.match(stock,/sameUnit&&!wait\.some/,"different units and a receipt still waiting are not called a difference");
+ assert.match(read("../../../../services/operations-core/src/main/java/org/medicuria/operations/billing/PharmacyBatchCostService.java"),/quantityAccepted/);
+});

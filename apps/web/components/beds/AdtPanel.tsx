@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {clientIntents,requestIntent} from "../../lib/uuid";
 import {AlertTriangle,Check,ClipboardPen,Printer,Save,Search,Send,ShieldCheck,Undo2,Wallet} from "lucide-react";
@@ -224,11 +225,11 @@ export function DispositionPanel({lang}:{lang:Locale}){
     </div>
     <Link className="button-secondary b" href={`${screenPath("M19-S01")}?tab=folios&patientId=${f.patient.toLowerCase()}${current.clearance.accountId?`&accountId=${current.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>
    </div>}
-   {clearanceBlockedOutcome&&<PaymentWait lang={lang} code={clearanceBlockedOutcome.code} busy={busy} patientId={uuid.test(f.patient)?f.patient:null} transfer={!current||current.outcome==="DISCHARGED"}
+   {clearanceBlockedOutcome&&<PaymentWait lang={lang} code={clearanceBlockedOutcome.code} busy={busy} patientId={uuid.test(f.patient)?f.patient:null} transfer={current?.outcome==="TRANSFERRED_OUT"}
     onRetry={()=>{void run(clearanceBlockedOutcome.route,{}).then(ok=>{if(ok)void readOutcome(f.encounter);});}} onGoOn={g=>{void run(clearanceBlockedOutcome.route,{withoutPayment:g}).then(ok=>{if(ok)void readOutcome(f.encounter);});}}/>}
    <FormSection legend={t.propose} columns={2}>
     <Field label={t.outcome} lang={lang} required><select id="dp-out" value={f.outcome} onChange={e=>setF(s=>({...s,outcome:e.target.value as typeof OUTCOMES[number]}))}>{OUTCOMES.map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></Field>
-    {f.outcome==="ABSCONDED"&&<><Field label={t.seen} lang={lang} required><input id="dp-seen" type="datetime-local" value={f.seen} onChange={e=>setF(s=>({...s,seen:e.target.value}))}/></Field>
+    {f.outcome==="ABSCONDED"&&<><Field label={t.seen} lang={lang} required><DateInput id="dp-seen" type="datetime-local" value={f.seen} onChange={e=>setF(s=>({...s,seen:e.target.value}))}/></Field>
      <Field label={t.told} lang={lang} required><input id="dp-told" maxLength={200} value={f.told} onChange={e=>setF(s=>({...s,told:e.target.value}))}/></Field></>}
     {f.outcome==="TRANSFERRED_OUT"&&<Field label={t.destination} lang={lang} required><input id="dp-to" maxLength={200} value={f.destination} onChange={e=>setF(s=>({...s,destination:e.target.value}))}/></Field>}
     <Field label={t.reason} lang={lang} required wide><textarea id="dp-reason" rows={3} maxLength={500} value={f.reason} onChange={e=>setF(s=>({...s,reason:e.target.value}))}/></Field>

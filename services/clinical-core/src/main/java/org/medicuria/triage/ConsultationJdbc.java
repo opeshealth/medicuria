@@ -198,6 +198,18 @@ public final class ConsultationJdbc {
  public Optional<Entry> consultedFor(UUID patient,UUID triageCase){
   return tx(c->SafetySql.one(c,ENTRY+"WHERE e.patient_id=? AND e.triage_case_id=? AND e.state='COMPLETED' ORDER BY e.ended_at DESC,e.entry_id LIMIT 1",ConsultationJdbc::entry,patient,triageCase));
  }
+ /** The latest finished consultation of a patient at one point, and how it was paid as the ticket recorded it (null: not recorded). */
+ public record Earlier(UUID pointId,Instant endedAt,String paymentState){}
+ /** One line per point, newest first, for the days a return counts as a follow-up (V1340); none when the hospital set 0. */
+ public List<Earlier> earlierFor(UUID patient,Instant now){
+  return tx(c->{
+   int days=homeSettings(c).followUpDays();
+   if(days==0)return List.of();
+   return SafetySql.query(c,"SELECT point_id,ended_at,payment_state FROM (SELECT DISTINCT ON (point_id) point_id,ended_at,payment_state FROM consultation_queue_entries "
+     +"WHERE patient_id=? AND state='COMPLETED' AND ended_at>=? ORDER BY point_id,ended_at DESC) x ORDER BY ended_at DESC LIMIT 20",
+    r->new Earlier(r.getObject(1,UUID.class),instant(r,2),r.getString(3)),patient,now.minus(days,java.time.temporal.ChronoUnit.DAYS));
+  });
+ }
  /** How many of a member of staff's own consultations one answer shows. */
  public static final int OWN_CONSULTATIONS=20;
  /** The consultations this member of staff started and has not finished, oldest first: what the chart reopens after a reload. One more than is shown is read, so the caller can tell that there are more. */
@@ -254,13 +266,15 @@ public final class ConsultationJdbc {
  /** The settings in force: version 0 (with no author) while the facility uses the install defaults. */
  /** After how many hours an unfinished consultation no longer holds the patient (V1238); the CHECK there holds the same range. */
  public static final int OPEN_HOURS_DEFAULT=24,OPEN_HOURS_MAX=168;
- public record HomeSettings(boolean showAllWorkflows,int orderLookback,int openTicketHours,long version,Instant changedAt,UUID changedBy,String reasonCode){}
+ /** Within how many days a patient who comes back to the same point is proposed as a follow-up (V1340); 0 proposes nothing. The CHECK there holds the same range. */
+ public static final int FOLLOW_UP_DAYS_DEFAULT=15,FOLLOW_UP_DAYS_MAX=90;
+ public record HomeSettings(boolean showAllWorkflows,int orderLookback,int openTicketHours,boolean closeVisitAtFinish,int followUpDays,long version,Instant changedAt,UUID changedBy,String reasonCode){}
  public record HomeSettingsOutcome(boolean replayed,long version){}
  private static HomeSettings homeSettings(Connection c) throws SQLException {
   // Row level security limits the rows to the connection's tenant and facility.
-  return SafetySql.one(c,"SELECT show_all_workflows,order_lookback,open_ticket_hours,version,changed_at,changed_by,reason_code FROM consultation_home_settings ORDER BY version DESC LIMIT 1",
-   r->new HomeSettings(r.getBoolean(1),r.getInt(2),r.getInt(3),r.getLong(4),instant(r,5),r.getObject(6,UUID.class),r.getString(7)))
-   .orElse(new HomeSettings(SHOW_ALL_WORKFLOWS_DEFAULT,LOOKBACK_DEFAULT,OPEN_HOURS_DEFAULT,0,null,null,null));
+  return SafetySql.one(c,"SELECT show_all_workflows,order_lookback,open_ticket_hours,close_visit_at_finish,follow_up_days,version,changed_at,changed_by,reason_code FROM consultation_home_settings ORDER BY version DESC LIMIT 1",
+   r->new HomeSettings(r.getBoolean(1),r.getInt(2),r.getInt(3),r.getBoolean(4),r.getInt(5),r.getLong(6),instant(r,7),r.getObject(8,UUID.class),r.getString(9)))
+   .orElse(new HomeSettings(SHOW_ALL_WORKFLOWS_DEFAULT,LOOKBACK_DEFAULT,OPEN_HOURS_DEFAULT,false,FOLLOW_UP_DAYS_DEFAULT,0,null,null,null));
  }
  public HomeSettings homeSettings(){return tx(c->homeSettings(c));}
  /**
@@ -269,29 +283,35 @@ public final class ConsultationJdbc {
   * {@code conflict}. The settings row and its audit row are written in one transaction. No outbox event: nothing outside this service acts on it.
   */
  public HomeSettingsOutcome changeHomeSettings(TrustedAccessContext a,UUID command,long seenVersion,boolean showAllWorkflows,int orderLookback,String reasonCode,Instant now){
-  return changeHomeSettings(a,command,seenVersion,showAllWorkflows,orderLookback,null,reasonCode,now);
+  return changeHomeSettings(a,command,seenVersion,showAllWorkflows,orderLookback,null,null,null,reasonCode,now);
  }
- /** {@code openTicketHours} null: the hours in force are kept. */
  public HomeSettingsOutcome changeHomeSettings(TrustedAccessContext a,UUID command,long seenVersion,boolean showAllWorkflows,int orderLookback,Integer openTicketHours,String reasonCode,Instant now){
+  return changeHomeSettings(a,command,seenVersion,showAllWorkflows,orderLookback,openTicketHours,null,null,reasonCode,now);
+ }
+ /** {@code openTicketHours}, {@code closeVisit}, {@code followUpDays} null: the value in force is kept. */
+ public HomeSettingsOutcome changeHomeSettings(TrustedAccessContext a,UUID command,long seenVersion,boolean showAllWorkflows,int orderLookback,Integer openTicketHours,Boolean closeVisit,Integer followUpDays,String reasonCode,Instant now){
+  if(followUpDays!=null&&(followUpDays<0||followUpDays>FOLLOW_UP_DAYS_MAX))throw new IllegalArgumentException("settings");
   if(openTicketHours!=null&&(openTicketHours<1||openTicketHours>OPEN_HOURS_MAX))throw new IllegalArgumentException("settings");
   if(command==null||seenVersion<0||orderLookback<1||orderLookback>LOOKBACK_MAX||reasonCode==null||!SETTING_REASON.matcher(reasonCode).matches())throw new IllegalArgumentException("settings");
   return tx(c->{
    // One writer per facility at a time, so versions stay gap-free.
    SafetySql.one(c,"SELECT pg_advisory_xact_lock(hashtextextended(?::text,0))::text",r->1,"m03-home-settings|"+a.tenantId()+"|"+a.facilityId());
-   var replay=SafetySql.one(c,"SELECT show_all_workflows,order_lookback,open_ticket_hours,version,changed_by,reason_code FROM consultation_home_settings WHERE command_id=?",
-    r->new HomeSettings(r.getBoolean(1),r.getInt(2),r.getInt(3),r.getLong(4),null,r.getObject(5,UUID.class),r.getString(6)),command);
+   var replay=SafetySql.one(c,"SELECT show_all_workflows,order_lookback,open_ticket_hours,close_visit_at_finish,follow_up_days,version,changed_by,reason_code FROM consultation_home_settings WHERE command_id=?",
+    r->new HomeSettings(r.getBoolean(1),r.getInt(2),r.getInt(3),r.getBoolean(4),r.getInt(5),r.getLong(6),null,r.getObject(7,UUID.class),r.getString(8)),command);
    if(replay.isPresent()){
     var o=replay.get();
-    if(o.version()!=seenVersion+1||o.showAllWorkflows()!=showAllWorkflows||o.orderLookback()!=orderLookback||openTicketHours!=null&&o.openTicketHours()!=openTicketHours||!a.actorId().equals(o.changedBy())||!reasonCode.equals(o.reasonCode()))throw new Refused("conflict");
+    if(o.version()!=seenVersion+1||o.showAllWorkflows()!=showAllWorkflows||o.orderLookback()!=orderLookback||openTicketHours!=null&&o.openTicketHours()!=openTicketHours||closeVisit!=null&&o.closeVisitAtFinish()!=closeVisit||followUpDays!=null&&o.followUpDays()!=followUpDays||!a.actorId().equals(o.changedBy())||!reasonCode.equals(o.reasonCode()))throw new Refused("conflict");
     return new HomeSettingsOutcome(true,o.version());
    }
    var inForce=homeSettings(c);
    if(inForce.version()!=seenVersion)throw new Refused("stale_revision");
    int openHours=openTicketHours!=null?openTicketHours:inForce.openTicketHours();
+   boolean close=closeVisit!=null?closeVisit:inForce.closeVisitAtFinish();
+   int followUp=followUpDays!=null?followUpDays:inForce.followUpDays();
    long version=seenVersion+1;
-   SafetySql.exec(c,"INSERT INTO consultation_home_settings(tenant_id,facility_id,version,command_id,show_all_workflows,order_lookback,open_ticket_hours,reason_code,changed_by,changed_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
-    a.tenantId(),a.facilityId(),version,command,showAllWorkflows,orderLookback,openHours,reasonCode,a.actorId(),now);
-   audit(c,a,a.facilityId(),null,"home.settings_changed",reasonCode+"; showAllWorkflows="+showAllWorkflows+"; orderLookback="+orderLookback+"; openTicketHours="+openHours,now);
+   SafetySql.exec(c,"INSERT INTO consultation_home_settings(tenant_id,facility_id,version,command_id,show_all_workflows,order_lookback,open_ticket_hours,close_visit_at_finish,follow_up_days,reason_code,changed_by,changed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),version,command,showAllWorkflows,orderLookback,openHours,close,followUp,reasonCode,a.actorId(),now);
+   audit(c,a,a.facilityId(),null,"home.settings_changed",reasonCode+"; showAllWorkflows="+showAllWorkflows+"; orderLookback="+orderLookback+"; openTicketHours="+openHours+"; closeVisitAtFinish="+close+"; followUpDays="+followUp,now);
    return new HomeSettingsOutcome(false,version);
   });
  }
@@ -489,6 +509,11 @@ public final class ConsultationJdbc {
    });
   }catch(Refused unavailable){return Map.of();}
  }
+ /** The hospital patient numbers of one answer, in one read; a patient without one here has no entry. */
+ public Map<UUID,String> patientNumbers(Collection<UUID> patients){
+  if(patients.isEmpty())return Map.of();
+  try{return tx(c->org.medicuria.registration.api.PatientRecordNumbers.of(c,patients));}catch(Refused unavailable){return Map.of();}
+ }
  /** A missed call returns the same ticket to waiting. Its last call time and append-only attempt history are retained. */
  public Entry act(TrustedAccessContext a,UUID entryId,String action,int expected,String reason,Instant now){
   act(a,entryId,action,expected,reason,null,null,now);
@@ -616,6 +641,8 @@ public final class ConsultationJdbc {
   var live=liveFor(patient);
   if(live.isPresent()&&!live.get().state().equals("IN_CONSULTATION"))return live.get();
   if(live.isPresent()&&live.get().pausedAt()==null)throw new Refused("in_consultation");
+  // Already marked as back while the consultation is paused: the same press after a lost reply, or a second person at the desk. Nothing is written again.
+  if(live.isPresent()){var back=returning(List.of(live.get())).get(live.get().entryId());if(back!=null&&back.backAt()!=null)return live.get();}
   Entry of=live.isPresent()?live.get():tx(c->SafetySql.one(c,ENTRY+"WHERE e.patient_id=? AND e.state='COMPLETED' ORDER BY e.ended_at DESC,e.entry_id LIMIT 1",ConsultationJdbc::entry,patient)).orElseThrow(()->new Refused("not_found"));
   act(a,of.entryId(),"RETURN",of.revision(),null,command,null,now);
   return liveFor(patient).orElseThrow(()->new Refused("conflict"));

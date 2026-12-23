@@ -56,14 +56,45 @@ public class ChargeCaptureWorker implements SmartLifecycle {
   // A deceased patient sent to the mortuary: once per patient, so the reference is the patient (the mortuary's own intake uses the same one).
   new Source("MORTUARY","MORTUARY_WARD",false,"SELECT x.ref,'ADMISSION','Mortuary admission',x.ref,NULL::uuid,1::numeric,x.at FROM (SELECT tenant_id,facility_id,patient_id AS ref,min(confirmed_at) AS at "+
    "FROM death_confirmations WHERE sent_to_mortuary GROUP BY tenant_id,facility_id,patient_id) x WHERE x.tenant_id=? AND x.facility_id=?"),
-  new Source("DISPENSE",true,"SELECT x.ref,x.code,x.code,x.patient,NULL::uuid,x.quantity,x.at FROM (SELECT h.cell_id,h.facility_id,h.dispense_id AS ref,d.product_code AS code,d.patient_ref AS patient,h.quantity,h.occurred_at AS at "+
+  new Source("DISPENSE",true,"SELECT x.ref,x.code,x.code,x.patient,NULL::uuid,x.quantity,x.at,x.line FROM (SELECT h.cell_id,h.facility_id,d.order_ref AS line,h.dispense_id AS ref,d.product_code AS code,d.patient_ref AS patient,h.quantity,h.occurred_at AS at "+
    "FROM medicuria_pharmacy.handovers h JOIN medicuria_pharmacy.dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id) x WHERE x.cell_id=? AND x.facility_id=?"));
 
- /** M19 setting: 1 (shipped) = a prepared medicine is on the bill before it is handed over, so the patient can pay first; 0 = at the handover. */
+ /**
+  * A specialty session: an assessment recorded in a specialty episode (specialty service, event m17.assessment.recorded), once. A correction of one is not
+  * another session. The specialty is the code, so each has its own price. Read from the specialty database when its address is set (V1337).
+  */
+ static final Source SPECIALTY=new Source("SPECIALTY",false,"SELECT x.ref,x.code,'Specialty session',x.patient,NULL::uuid,1::numeric,x.at FROM (SELECT s.cell_id,s.facility_id,s.id AS ref,e.package_code AS code,e.patient_ref AS patient,s.recorded_at AS at "+
+  "FROM medicuria_specialty.assessments s JOIN medicuria_specialty.episodes e ON e.cell_id=s.cell_id AND e.facility_id=s.facility_id AND e.id=s.episode_id WHERE s.supersedes_id IS NULL) x WHERE x.cell_id=? AND x.facility_id=?");
+ /**
+  * M19 setting: when a medicine is on the bill. 2 (shipped) = when its prescription reaches the pharmacy, so the patient pays first
+  * ({@link PrescriptionCharges}); 1 = when the pharmacy has prepared it; 0 = at the handover.
+  */
  static final String AT_PREPARATION="medicine_charged_when_prepared";
  /** The same dispense as at the handover (same kind, same reference), read as soon as the pharmacy has prepared it. A dispense is billed once. */
- static final Source PREPARED=new Source("DISPENSE","DISPENSE_READY",true,"SELECT x.ref,x.code,x.code,x.patient,NULL::uuid,x.quantity,x.at FROM (SELECT cell_id,facility_id,dispense_id AS ref,product_code AS code,patient_ref AS patient,quantity,prepared_at AS at "+
+ static final Source PREPARED=new Source("DISPENSE","DISPENSE_READY",true,"SELECT x.ref,x.code,x.code,x.patient,NULL::uuid,x.quantity,x.at,x.line FROM (SELECT cell_id,facility_id,order_ref AS line,dispense_id AS ref,product_code AS code,patient_ref AS patient,quantity,prepared_at AS at "+
   "FROM medicuria_pharmacy.dispenses WHERE prepared_at IS NOT NULL AND status NOT IN('DENIED','RESERVATION_RELEASED','RECONCILED')) x WHERE x.cell_id=? AND x.facility_id=?");
+ /**
+  * Prescription lines in the order they changed: received, changed by the prescriber, prepared, handed over, returned, given in error or not supplied.
+  * Read before the supplies, so a line is charged once. Parameters: two scope ids for each part, then after-time and after-ref.
+  */
+ static final String LINES_CURSOR="PRESCRIPTION_LINES";
+ private static final String P="medicuria_pharmacy.";
+ static final String LINES_CHANGED="SELECT x.ref,x.at FROM ("+
+  "SELECT cell_id,facility_id,order_ref AS ref,updated_at AS at FROM "+P+"order_feed UNION ALL "+
+  "SELECT cell_id,facility_id,order_ref,status_changed_at FROM "+P+"dispenses UNION ALL "+
+  "SELECT cell_id,facility_id,order_ref,given_in_error_at FROM "+P+"dispenses WHERE given_in_error_at IS NOT NULL UNION ALL "+
+  // Medicine brought back for its money, once a second person approved the return (pharmacy V573).
+  "SELECT r.cell_id,r.facility_id,d.order_ref,r.decided_at FROM "+P+"movement_requests r JOIN "+P+"dispenses d ON d.cell_id=r.cell_id AND d.facility_id=r.facility_id AND d.dispense_id=r.dispense_id WHERE r.refund_asked AND r.status='APPROVED' UNION ALL "+
+  "SELECT cell_id,facility_id,order_ref,recorded_at FROM "+P+"not_supplied_records) x WHERE x.cell_id=? AND x.facility_id=? AND (x.at,x.ref)>(?,?::uuid) ORDER BY x.at,x.ref LIMIT "+PAGE;
+ /** The facts of some lines. A "not supplied" ends the line while the prescription is unchanged and nothing was prepared after it. */
+ static final String LINE_FACTS="SELECT o.order_ref,o.patient_ref,o.product_code,o.quantity,o.status,o.source_status,COALESCE(o.received_at,o.updated_at),"+
+  "(o.status<>'ACTIVE' OR o.supplied_at IS NOT NULL OR EXISTS(SELECT 1 FROM "+P+"not_supplied_records n WHERE n.cell_id=o.cell_id AND n.facility_id=o.facility_id AND n.order_ref=o.order_ref AND n.order_version=o.order_version "+
+  "AND NOT EXISTS(SELECT 1 FROM "+P+"dispenses y WHERE y.cell_id=o.cell_id AND y.facility_id=o.facility_id AND y.order_ref=o.order_ref AND y.reserved_at>n.recorded_at))) AS ended,"+
+  "d.dispense_id,d.product_code,d.quantity,(d.status NOT IN('DENIED','RESERVATION_RELEASED') AND d.given_in_error_at IS NULL AND (d.status<>'RECONCILED' OR h.dispense_id IS NOT NULL)) AS live,"+
+  "(SELECT COALESCE(sum(r.quantity),0) FROM "+P+"movement_requests r WHERE r.cell_id=d.cell_id AND r.facility_id=d.facility_id AND r.dispense_id=d.dispense_id AND r.refund_asked AND r.status='APPROVED') AS brought_back "+
+  "FROM "+P+"order_feed o LEFT JOIN "+P+"dispenses d ON d.cell_id=o.cell_id AND d.facility_id=o.facility_id AND d.order_ref=o.order_ref "+
+  "LEFT JOIN "+P+"handovers h ON h.cell_id=d.cell_id AND h.facility_id=d.facility_id AND h.dispense_id=d.dispense_id "+
+  "WHERE o.cell_id=? AND o.facility_id=? AND o.order_ref=ANY(?) ORDER BY o.order_ref,d.reserved_at,d.dispense_id";
  /** What a department cancelled after it was captured (V1330): reference and time. The kind is that of the captured service. */
  static final List<Source> CANCELLATIONS=List.of(
   new Source("LAB_TEST","LAB_CANCELLED",false,"SELECT x.ref,x.at FROM (SELECT i.tenant_id,i.facility_id,i.item_id AS ref,o.cancelled_at AS at FROM lab_order_items i JOIN lab_orders o ON o.tenant_id=i.tenant_id AND o.facility_id=i.facility_id AND o.order_id=i.order_id "+
@@ -78,6 +109,7 @@ public class ChargeCaptureWorker implements SmartLifecycle {
  private final BillingCore core;
  private final CancelledServices cancelled;
  private final ChargeCaptureService capture;
+ private final PrescriptionCharges prescriptions;
  private final ConsultationFeeService fees;
  /** Consultation fee at reception, read instead of the triage ARRIVAL source when the facility chose RECEPTION (V1277). */
  private final ReceptionArrivalCharges reception;
@@ -89,14 +121,15 @@ public class ChargeCaptureWorker implements SmartLifecycle {
  private long delaySeconds=-1;
  // M39: the source connections declare the cell placement like every other connection of this service.
  private final org.medicuria.operations.CellPlacements placements;
- public ChargeCaptureWorker(BillingCore core,ChargeCaptureService capture,ConsultationFeeService fees,ReceptionArrivalCharges reception,ConsultationFeePoints points,org.medicuria.operations.CellPlacements placements,CancelledServices cancelled){this.cancelled=cancelled;this.core=core;this.capture=capture;this.fees=fees;this.reception=reception;this.points=points;this.placements=placements;}
+ public ChargeCaptureWorker(BillingCore core,ChargeCaptureService capture,ConsultationFeeService fees,ReceptionArrivalCharges reception,ConsultationFeePoints points,org.medicuria.operations.CellPlacements placements,CancelledServices cancelled,PrescriptionCharges prescriptions){this.prescriptions=prescriptions;this.cancelled=cancelled;this.core=core;this.capture=capture;this.fees=fees;this.reception=reception;this.points=points;this.placements=placements;}
 
- record Settings(UUID cell,UUID tenant,UUID facility,Instant from,String clinicalUrl,String pharmacyUrl,String user,String password){
+ record Settings(UUID cell,UUID tenant,UUID facility,Instant from,String clinicalUrl,String pharmacyUrl,String user,String password,String specialtyUrl){
+  Settings(UUID cell,UUID tenant,UUID facility,Instant from,String clinicalUrl,String pharmacyUrl,String user,String password){this(cell,tenant,facility,from,clinicalUrl,pharmacyUrl,user,password,"");}
   /** Null when capture is not configured. A partly configured capture stops the start instead of billing a guessed scope. */
   static Settings of(Map<String,String> env){
    if(env.getOrDefault(PREFIX+"CLINICAL_JDBC_URL","").isBlank())return null;
    return new Settings(UUID.fromString(need(env,"CELL")),UUID.fromString(need(env,"TENANT")),UUID.fromString(need(env,"FACILITY")),Instant.parse(need(env,"FROM")),
-    need(env,"CLINICAL_JDBC_URL"),env.getOrDefault(PREFIX+"PHARMACY_JDBC_URL",""),need(env,"DB_USERNAME"),need(env,"DB_PASSWORD"));
+    need(env,"CLINICAL_JDBC_URL"),env.getOrDefault(PREFIX+"PHARMACY_JDBC_URL",""),need(env,"DB_USERNAME"),need(env,"DB_PASSWORD"),env.getOrDefault(PREFIX+"SPECIALTY_JDBC_URL",""));
   }
   private static String need(Map<String,String> env,String key){
    String v=env.getOrDefault(PREFIX+key,"");
@@ -138,6 +171,9 @@ public class ChargeCaptureWorker implements SmartLifecycle {
   return Math.min(ceiling,last*2);
  }
 
+ /** Whether services reach the bill on their own here: M19 is on and the capture is set up. */
+ static boolean inUse(){return org.medicuria.operations.Issue71ModuleGateFilter.authorized("M19",System::getenv)&&Settings.of(System.getenv())!=null;}
+
  /** Returns true when the run stored, charged or prepared anything, so the next run comes at the normal interval. */
  boolean runOnce(Settings s){
   if(!org.medicuria.operations.Issue71ModuleGateFilter.authorized("M19",System::getenv))return false;
@@ -157,6 +193,10 @@ public class ChargeCaptureWorker implements SmartLifecycle {
   // The source not in force keeps its cursor at now, so switching the setting later never charges the visits the other point already charged.
   try{skipTo(s,atReception?ConsultationFeeService.KIND:ReceptionArrivalCharges.CURSOR);}
   catch(RuntimeException e){LOG.error("m19 capture cursor of the unused charge point not moved: {}",e.getClass().getSimpleName());}
+  // The prescriptions before the supplies, so a medicine charged with its prescription is not charged again when it is prepared or handed over.
+  if(!s.pharmacyUrl().isBlank()){
+   try{if(prescriptions(s)>0)work=true;}catch(SQLException|RuntimeException e){LOG.error("m19 capture of {} failed: {}",LINES_CURSOR,e.getClass().getSimpleName());}
+  }
   // One failing source never holds back the others, and its cursor stays where it was.
   for(Source source:SOURCES){
    if(source.pharmacy()&&s.pharmacyUrl().isBlank())continue;
@@ -165,10 +205,13 @@ public class ChargeCaptureWorker implements SmartLifecycle {
   }
   if(!s.pharmacyUrl().isBlank()){
    try{
-    if(setting(s,AT_PREPARATION)==1){if(read(s,PREPARED)>0)work=true;}
+    if(setting(s,AT_PREPARATION)>=1){if(read(s,PREPARED)>0)work=true;}
     // Off: what is being prepared now is billed at its handover, also when the hospital switches the setting on later.
     else skipTo(s,PREPARED.cursor());
    }catch(SQLException|RuntimeException e){LOG.error("m19 capture of {} failed: {}",PREPARED.cursor(),e.getClass().getSimpleName());}
+  }
+  if(!s.specialtyUrl().isBlank()){
+   try{if(read(s,SPECIALTY)>0)work=true;}catch(SQLException|RuntimeException e){LOG.error("m19 capture of {} failed: {}",SPECIALTY.cursor(),e.getClass().getSimpleName());}
   }
   for(Source source:CANCELLATIONS){
    if(source.pharmacy()&&s.pharmacyUrl().isBlank())continue;
@@ -195,18 +238,74 @@ public class ChargeCaptureWorker implements SmartLifecycle {
   core.scoped(ChargeCaptureService.principal(s.cell(),s.facility()),()->core.jdbc.update("INSERT INTO medicuria_operations.m19_capture_cursors AS k(cell_id,facility_id,source_kind,captured_until) VALUES(?,?,?,clock_timestamp()+make_interval(mins=>?)) "+
    "ON CONFLICT(cell_id,facility_id,source_kind) DO UPDATE SET captured_until=GREATEST(k.captured_until,EXCLUDED.captured_until)",s.cell(),s.facility(),cursor,overlap));
  }
- Connection source(Settings s,boolean pharmacy)throws SQLException{
-  Connection c=SourcePools.borrow(pharmacy?s.pharmacyUrl():s.clinicalUrl(),placements.connect(s.user(),s.password()),placements);
+ Connection source(Settings s,boolean pharmacy)throws SQLException{return open(s,pharmacy?s.pharmacyUrl():s.clinicalUrl(),pharmacy);}
+ /** {@code byCell}: the pharmacy and specialty databases separate hospitals by cell and facility, the clinical one by tenant and facility. */
+ private Connection open(Settings s,String url,boolean byCell)throws SQLException{
+  Connection c=SourcePools.borrow(url,placements.connect(s.user(),s.password()),placements);
   try{
    c.setAutoCommit(false);c.setReadOnly(true);
    try(PreparedStatement p=c.prepareStatement("SELECT set_config(?,?,true),set_config(?,?,true)")){
-    p.setString(1,pharmacy?"medicuria.cell":"app.tenant_id");p.setString(2,(pharmacy?s.cell():s.tenant()).toString());
-    p.setString(3,pharmacy?"medicuria.facility":"app.facility_id");p.setString(4,s.facility().toString());p.execute();
+    p.setString(1,byCell?"medicuria.cell":"app.tenant_id");p.setString(2,(byCell?s.cell():s.tenant()).toString());
+    p.setString(3,byCell?"medicuria.facility":"app.facility_id");p.setString(4,s.facility().toString());p.execute();
    }
    return c;
   }catch(SQLException e){c.close();throw e;}
  }
 
+ /**
+  * Prescription lines that changed since the last run, brought in step with their charges. The first run only marks the present moment: what the pharmacy
+  * already had is charged when it is prepared, as before. The mark never passes a line that could not be done. Returns how many lines changed.
+  */
+ int prescriptions(Settings s)throws SQLException{
+  var actor=ChargeCaptureService.principal(s.cell(),s.facility());
+  List<Timestamp> mark=core.scoped(actor,()->core.jdbc.queryForList("SELECT captured_until FROM medicuria_operations.m19_capture_cursors WHERE cell_id=? AND facility_id=? AND source_kind=?",Timestamp.class,s.cell(),s.facility(),LINES_CURSOR));
+  if(mark.isEmpty()){skipTo(s,LINES_CURSOR);return 0;}
+  boolean fresh=setting(s,AT_PREPARATION)==2;
+  Instant after=mark.getFirst().toInstant().minus(Duration.ofMinutes(setting(s,OVERLAP_SETTING)));
+  if(after.isBefore(s.from()))after=s.from();
+  UUID afterRef=new UUID(0,0);Instant high=null;boolean held=false;int changed=0;Set<UUID> done=new HashSet<>();
+  try(Connection c=source(s,true);PreparedStatement p=c.prepareStatement(LINES_CHANGED);PreparedStatement f=c.prepareStatement(LINE_FACTS)){
+   while(true){
+    p.setQueryTimeout(30);p.setObject(1,s.cell());p.setObject(2,s.facility());p.setTimestamp(3,Timestamp.from(after));p.setObject(4,afterRef);
+    List<CancelledServices.Cancelled> page=new ArrayList<>();
+    try(ResultSet r=p.executeQuery()){while(r.next())page.add(new CancelledServices.Cancelled(r.getObject(1,UUID.class),r.getTimestamp(2).toInstant()));}
+    if(page.isEmpty())break;
+    Map<UUID,Instant> wanted=new LinkedHashMap<>();
+    for(var x:page)if(!done.contains(x.sourceRef()))wanted.put(x.sourceRef(),x.at());
+    Map<UUID,PrescriptionCharges.Line> lines=wanted.isEmpty()?Map.of():lines(s,c,f,wanted);
+    for(var x:page){
+     var line=done.add(x.sourceRef())?lines.get(x.sourceRef()):null;
+     try{if(line!=null&&prescriptions.settle(s.cell(),s.facility(),line,fresh))changed++;if(!held)high=x.at();}
+     catch(RuntimeException e){held=true;LOG.error("m19 prescription line not charged: {}",e.getClass().getSimpleName());}
+    }
+    if(page.size()<PAGE)break;
+    after=page.getLast().at();afterRef=page.getLast().sourceRef();
+   }
+  }
+  if(high!=null){
+   Timestamp until=Timestamp.from(high);
+   core.scoped(actor,()->core.jdbc.update("UPDATE medicuria_operations.m19_capture_cursors SET captured_until=GREATEST(captured_until,?) WHERE cell_id=? AND facility_id=? AND source_kind=?",until,s.cell(),s.facility(),LINES_CURSOR));
+  }
+  if(changed>0)LOG.info("m19 prescription lines changed={}",changed);
+  return changed;
+ }
+ private static Map<UUID,PrescriptionCharges.Line> lines(Settings s,Connection c,PreparedStatement f,Map<UUID,Instant> wanted)throws SQLException{
+  Map<UUID,PrescriptionCharges.Line> out=new HashMap<>();
+  f.setQueryTimeout(30);f.setObject(1,s.cell());f.setObject(2,s.facility());f.setArray(3,c.createArrayOf("uuid",wanted.keySet().toArray()));
+  try(ResultSet r=f.executeQuery()){
+   while(r.next()){
+    UUID ref=r.getObject(1,UUID.class);var line=out.get(ref);
+    if(line==null){
+     line=new PrescriptionCharges.Line(ref,r.getObject(2,UUID.class),r.getString(3),r.getBigDecimal(4),r.getBoolean(8),!"ACTIVE".equals(r.getString(5))&&"HELD".equals(r.getString(6)),
+      r.getTimestamp(7).toInstant(),wanted.get(ref),new ArrayList<>());
+     out.put(ref,line);
+    }
+    UUID dispense=r.getObject(9,UUID.class);
+    if(dispense!=null)line.supplies().add(new PrescriptionCharges.Supply(dispense,r.getString(10),r.getBigDecimal(11),r.getBoolean(12),r.getBigDecimal(13)));
+   }
+  }
+  return out;
+ }
  private long setting(Settings s,String key){
   return core.scoped(ChargeCaptureService.principal(s.cell(),s.facility()),()->org.medicuria.operations.FacilitySettings.number(core.jdbc,s.cell(),s.facility(),"M19",key));
  }
@@ -251,17 +350,20 @@ public class ChargeCaptureWorker implements SmartLifecycle {
   Instant after=mark.isEmpty()?s.from():mark.getFirst().toInstant().minus(Duration.ofMinutes(overlapMinutes));
   if(after.isBefore(s.from()))after=s.from();
   UUID afterRef=new UUID(0,0);Instant high=null;int stored=0;
-  try(Connection c=source(s,source.pharmacy());
+  boolean specialty=source==SPECIALTY,byCell=specialty||source.pharmacy();
+  try(Connection c=specialty?open(s,s.specialtyUrl(),true):source(s,source.pharmacy());
       PreparedStatement p=c.prepareStatement(source.sql()+" AND (x.at,x.ref)>(?,?::uuid) ORDER BY x.at,x.ref LIMIT "+PAGE)){
    while(true){
-    p.setQueryTimeout(30);p.setObject(1,source.pharmacy()?s.cell():s.tenant());p.setObject(2,s.facility());p.setTimestamp(3,Timestamp.from(after));p.setObject(4,afterRef);
+    p.setQueryTimeout(30);p.setObject(1,byCell?s.cell():s.tenant());p.setObject(2,s.facility());p.setTimestamp(3,Timestamp.from(after));p.setObject(4,afterRef);
     List<ChargeCaptureService.Item> page=new ArrayList<>();
     try(ResultSet r=p.executeQuery()){
-     while(r.next())page.add(new ChargeCaptureService.Item(source.kind(),r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getObject(4,UUID.class),r.getObject(5,UUID.class),r.getBigDecimal(6),r.getTimestamp(7).toInstant()));
+     while(r.next())page.add(new ChargeCaptureService.Item(source.kind(),r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getObject(4,UUID.class),r.getObject(5,UUID.class),r.getBigDecimal(6),r.getTimestamp(7).toInstant(),source.pharmacy()?r.getObject(8,UUID.class):null));
     }
     // The overlap window is read again every run: only records not stored yet are inserted (the insert stays ON CONFLICT DO NOTHING).
     Set<UUID> known=page.isEmpty()?Set.of():capture.known(s.cell(),s.facility(),source.kind(),page.stream().map(ChargeCaptureService.Item::sourceRef).toList());
-    for(var item:page)if(!known.contains(item.sourceRef())&&capture.record(s.cell(),s.facility(),item))stored++;
+    // A supply of a line that is charged by its prescription adds nothing to the bill.
+    Set<UUID> byLine=source.pharmacy()?prescriptions.chargedByPrescription(s.cell(),s.facility(),page.stream().map(ChargeCaptureService.Item::prescriptionRef).filter(Objects::nonNull).distinct().toList()):Set.of();
+    for(var item:page)if(!known.contains(item.sourceRef())&&(item.prescriptionRef()==null||!byLine.contains(item.prescriptionRef()))&&capture.record(s.cell(),s.facility(),item))stored++;
     if(page.isEmpty())break;
     after=page.getLast().occurredAt();afterRef=page.getLast().sourceRef();high=after;
     if(page.size()<PAGE)break;

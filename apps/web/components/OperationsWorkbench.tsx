@@ -99,12 +99,6 @@ const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
   D("severity","Escalation severity"),D("retryPolicy","Bounded retry policy"),
   D("escalationRef","Escalation route"),D("routingRef","Route identifier"),D("description","Nonclinical message description")]}
 };
-const SCREENS:Record<string,string>={
- M21:"Procurement and supplier qualification",M22:"General stores and non-medication stock",
- M23:"Biomedical assets and maintenance",M25:"Ambulance and transport operations",
- M29:"Facility and service configuration",M31:"Governed forms, documents and signatures",
- M37:"Notifications, communication and escalation"
-};
 /** Closed lists the service enforces or documents; the stored value is the code. */
 const CHOICES:Record<string,string[]>={
  "M23.severity":["LOW","MEDIUM","HIGH","CRITICAL"],"M23.safetyClass":["LOW","MEDIUM","HIGH","CRITICAL"],

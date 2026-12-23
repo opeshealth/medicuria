@@ -253,7 +253,7 @@
     "V1230__m08_automatic_recheck_and_cleared_release.sql": "ef05b02daf1459b7cbf90266e4c1385a3d4bf6d2d1ab9457e7ef570abaf8a970",
     "V1222__m04_placement_without_ward_grant.sql": "c8e783ab12c5a5b0d9bf6b806ef977cfaff9d947f6de31f472c5384176b10218",
     "V1231__m04_discharge_waits_for_the_cashier.sql": "2f81277ebe262cdc43fed775d516474b99d965d76154eb73543552f4b4788c7d",
-    "V1244__undelivered_hand_offs_sent_again.sql": "494fedcbc8e660b335838b3f54ed35ed25b86e18a0d5415632eae024a1b4afb1",
+    "V1244__undelivered_hand_offs_sent_again.sql": "06bc5674c5f2cc3dd2341324771b2316e0710c524a0743e241b1bf39660d6652",
     "V1248__m08_release_given_in_error.sql": "b18693ed5723aa077e670de86e99ce623336ce91bd353cf5b6f1b5a02418a34c",
     "V1233__m04_m05_death_scope_and_record_read_audit.sql": "999b5f436c34448248e6e396c093acdcad51bbdd5b68cb90f57364fe2223247c",
     "V1238__m03_consultation_take_over_return_and_time_limit.sql": "f299fad4c80d2fd491b36cdd23bc764310a3c07d77460de5a6b2e018b80dc983",
@@ -262,6 +262,23 @@
     "V1241__m01_patient_death_mark.sql": "9bec9ea86580bf831ac2b31a0fe90713dd416664e1d606254ad4cd41e5c45b9a",
     "V1242__m10_maternity_babies_pressure_and_closures.sql": "c82498e463b9844bc60bb97a15f2f08104c120cc277d7afbf6dc2eea8352a04c",
     "V1246__m11_alert_at_entry_withdrawal_and_ranges.sql": "2069f2d0b07c0950470b6136780773999084fec8a9d115276582307a549a59f1",
-    "V1247__m12_reports_and_findings_for_the_doctor_in_charge.sql": "c7af18bf33f9aecac27626020ec8c227889d8440d91efbbc9b1bca15c5a9763a"
+    "V1247__m12_reports_and_findings_for_the_doctor_in_charge.sql": "c7af18bf33f9aecac27626020ec8c227889d8440d91efbbc9b1bca15c5a9763a",
+    "V1249__m11_m12_payment_before_the_service.sql": "3a6574d674b479d9a08029d6c03f5b86af8dd9a8c7025caf6adae4d8df0e6a75",
+    "V1250__m11_paper_request_of_an_outside_doctor.sql": "1646601d8bc06939f46991b1c8a02f57f22a38bc890efe3210d60d79bcf39b80",
+    "V1280__every_clinical_change_has_its_audit_record.sql": "8e1c06d70aa60910ff9ce6563b0da0c244b7cd9accdc49b1809a2b8b5948a810",
+    "V1300__m10_child_vaccines_and_growth.sql": "79ffa9bdf1e43aef490ccdb61968117286014cc3e7cbf691911cf55ff93c6a0f",
+    "V1310__m03_police_case_mark.sql": "19099df640d9ddbfc518638f1ea4faf1ac98255a3ead04d5b60fb98122cf0746",
+    "V1330__m04_death_civil_registration.sql": "7568662b01a366913332c32eb9d8092134988f8752163a891b41b679135155f4",
+    "V1331__record_read_audit_medicines_allergies_nursing.sql": "86f86b71eea7abb191a655fb0a1091d587708f894a6e58d0a1378b3e0560986a",
+    "V1332__restricted_records_ask_a_reason.sql": "ee223e2ba9f345a07502423d23a4fe33014df6e7b4184eefb2946ca1d42a4b0e",
+    "V1320__m04_ward_diet_reaches_the_kitchen.sql": "2757a9a591764c90bc607853eeeb93c68db130d2fabbf2f1e99d2d6e661bf16d",
+    "V1321__m04_a_bed_is_never_released_as_a_transfer.sql": "b93345ba8e8f7eb12175c6752619c0be2974e491adbfa410e815a62cc8ab3e1c",
+    "V1340__m03_follow_up_window_and_visit_end.sql": "56c1c8415955c9f0a9ab92bd8eee1b92aec1887835def62b8dfd94f5880e715b",
+    "V1350__m12_machine_and_date_rules.sql": "60b9e6c7227060c8899f7250a078295b4ae7e0efb4466138feac42c09d75535e",
+    "V1360__m01_child_linked_to_the_parents_record.sql": "bf3446ae84c415c83b63e8d17c294448adaf9b683fba520bb85005d7ef8e15e6",
+    "V1380__m01_patient_hospital_number.sql": "0dec21a5cf961b51960f443a820aa8df61139769775459c8860ee3d4de2601f3",
+    "V1355__m07_kitchen_feed_asks_for_the_care_consent.sql": "ed2fa50e85c750d28d5c99fc96420bd3d4902adfd76a501b3c0690b61bbd5a0e",
+    "V1356__m11_a_person_marks_a_result_critical.sql": "fe967bf8a1a880c5e347ee18357572336b03619731880aa5c1c694f3bc79a8dd",
+    "V1357__m08_medicine_compared_with_allergies.sql": "40cea507aa1202007845fe815ed5b90187cc79080a61561f7e54124a40bca978"
   }
 }

@@ -8,7 +8,7 @@
  * and workforce authorization on clinical reads.
  */
 import {sealOpaqueStaffTicket,openOpaqueStaffTicket,
- staffTicketReferenceDigest,StaffTicketError} from "./opaque-staff-session.mjs";
+ staffTicketReferenceDigest} from "./opaque-staff-session.mjs";
 
 export class StaffSessionStoreError extends Error {
  constructor(){super("staff_session_store_unavailable");this.name="StaffSessionStoreError";}

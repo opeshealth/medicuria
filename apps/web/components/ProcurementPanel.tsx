@@ -11,7 +11,7 @@ import {Field,FormActions,FormError,FormSection,RequiredNote} from "./dashboards
 import {UnreadList,type ReadFailure} from "./app-shell/ListRead";
 import {isWhole,useItems,whole} from "./ProcurementExtPanel";
 import {codeLabel,langOf,useT,type TFn} from "./OpsLang";
-import type {Key,Lang} from "../lib/ops-lang/i18n";
+import type {Lang} from "../lib/ops-lang/i18n";
 import {useIntentCall} from "../lib/operations/use-intent-call";
 
 type Call=<T>(path:string,init?:{method?:"POST";body?:unknown})=>Promise<T>;

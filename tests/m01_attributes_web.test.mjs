@@ -51,3 +51,17 @@ test("screens mount the panels on existing routes, bilingual, labelled, and hone
  assert.doesNotMatch(panel,/dangerouslySetInnerHTML/);
  assert.doesNotMatch(panel+read("apps/web/lib/registry/attributes.ts"),/\b(MRN|NATIONAL_ID|PASSPORT|LUHN)\b/i,"no identifier system is shipped");
 });
+
+test("REG-13: a missing middle name or one other letter is a possible match, a shared single name is not", async () => {
+ const {nearName,nameWords}=await import("../apps/web/lib/registry/near-name.ts");
+ assert.equal(nameWords("MBARGA Éric"),nameWords("Eric Mbarga"));
+ assert.equal(nearName("Mbarga Eric","Mbarga Jean Eric"),true);assert.equal(nearName("Mbarga Jean Eric","Eric Mbargo"),true);
+ assert.equal(nearName("Mbarga Eric","Mbarga Paul"),false);assert.equal(nearName("Mbarga","Mbarga Eric"),false);
+});
+test("REG-16: a child's record is linked to the parent's, at registration and afterwards, and the link is part of the immutable record", () => {
+ const page=read("apps/web/components/dashboards/office/ReceptionPages.tsx"),sql=read("services/clinical-core/db/migration/V1360__m01_child_linked_to_the_parents_record.sql"),
+  java=read("services/clinical-core/src/main/java/org/medicuria/registration/PatientAttributeService.java");
+ assert.match(page,/kind:"PARENT",value:v\.parent/);assert.match(page,/kind:"PARENT",value:parent/);assert.match(page,/Frère ou sœur/);
+ assert.match(sql,/OLD\.related_patient_id\)/);assert.match(sql,/related_patient_id IS DISTINCT FROM patient_id/);
+ assert.match(java,/"PARENT"->/);assert.match(java,/'SIBLING'/);
+});

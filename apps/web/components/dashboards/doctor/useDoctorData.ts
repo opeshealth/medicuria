@@ -3,8 +3,8 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {cachedGetJson,setRequestCacheScope} from "../../../lib/request-cache.mjs";
-import {LIMITS,SOURCES,homePatients,navigable,parseAllergies,parseName,parsePlacement,patientsToName,pool,readPhase,sourceUrl,viewSources,
- type Allergy,type Data,type DoctorView,type PatientName,type Phase,type Placement,type SourceId} from "../../../lib/dashboards/doctor.mjs";
+import {LIMITS,SOURCES,homePatients,navigable,notReviewed,parseAllergies,parseName,parsePlacement,patientsToName,pool,readPhase,sourceUrl,viewSources,
+ type Allergy,type Data,type DoctorView,type PatientName,type Phase,type Placement,type Result,type SourceId} from "../../../lib/dashboards/doctor.mjs";
 
 export type Loaded=Phase|"loading"|"off";
 /** A patient detail: the value, "denied"/"unavailable" when the read failed, undefined while loading. */
@@ -90,10 +90,13 @@ export function useDoctorData(state:ShellState,day?:string|null,view:DoctorView=
   // never hold a connection or a database reader the queue is waiting for; they start by themselves after LATER_WAIT_MS at the latest.
   const turn=view==="home"&&first?Promise.race([first,new Promise<void>(go=>setTimeout(go,LATER_WAIT_MS))]):null;
   void (async()=>{
+   // What this doctor already reviewed leaves My work as it leaves the Results inbox. A failed read hides nothing: every result then stays.
+   const reviews=sources.some(s=>s.id==="labResults")?getJson("/api/beds/proxy/result-reviews",signal):null;
    const results=await Promise.all(sources.map(async source=>{
     if(turn&&LATER.includes(source.id)){await turn;if(signal.aborted)return [source.id,null] as const;}
     const {status,body}=await getJson(sourceUrl(source,now),signal);
-    const rows=status>=200&&status<300?source.parse(body):null;
+    let rows=status>=200&&status<300?source.parse(body):null;
+    if(rows&&reviews&&source.id==="labResults")rows=notReviewed(rows as Result[],(await reviews).body);
     const phase=readPhase(status,rows);
     if(!signal.aborted){setPhases(p=>({...p,[source.id]:phase}));if(rows!==null)setData(d=>({...d,[source.id]:rows}));}
     if(!signal.aborted&&rows&&view==="home"&&namesConnected&&(source.id==="labCritical"||source.id==="imagingResults"||source.id==="labResults"))

@@ -1230,7 +1230,9 @@ paths:
     get:
       operationId: backupSchedule
       summary: Backup schedule
-      description: Requires `m40:backup_read`.
+      description: >-
+        Requires `m40:backup_read`. `keyRef` names the key the automatic backups of this facility use (never the key itself), so a backup by hand
+        can use the same one; it is null when automatic backups are not set up.
       x-permission: m40:backup_read
       responses:
         '401':

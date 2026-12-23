@@ -38,7 +38,10 @@ test("the manager's own proposal is offered for approval only when the service s
 
 test("buttons a person may not use are not shown, and the refusals have words in both languages",()=>{
  const flow=read("apps/web/components/lab/drawn/LabFlow.tsx"),words=read("apps/web/components/lab/lab-text.ts");
- assert.match(flow,/\{mayOrder&&<button[^>]*onClick=\{\(\)=>openRegister\(\)\}/);
+ assert.match(flow,/mayRegister=useLabRequestRight\(\)/);assert.match(flow,/\{mayRegister&&<button[^>]*onClick=\{\(\)=>openRegister\(\)\}/);
+ assert.match(flow,/\{mayOrder&&<Act onClick=\{\(\)=>openRegister\(who\)\}/);
+ // The right comes from the server's own list: the full request, the paper request of an outside doctor, or nothing.
+ assert.match(read("apps/web/components/lab/drawn/LabViewer.tsx"),/includes\("lab:order"\)\?"order":r\.includes\("lab:outside_request"\)\?"paper":false/);
  assert.match(flow,/\{mayOrder&&<Act onClick=\{\(\)=>cancelling/);
  for(const code of ["invalid_collection","invalid_result","self_receipt_refused","self_review_refused"])assert.equal(words.split(code+":\"").length-1,2,code);
 });

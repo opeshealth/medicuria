@@ -134,6 +134,9 @@
 .tab{display:inline-flex;align-items:center;gap:var(--space-2);min-height:max(var(--tab-height,44px),var(--control-height));padding:var(--space-2) var(--space-3);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font:inherit;font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;cursor:pointer;white-space:normal;overflow-wrap:anywhere;text-align:start}
 .tab:hover{border-color:var(--navy);background:var(--surface-hover)}
 .tab[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+/* The drawn sheets give every button under the pointer a light background, which beat the rule above: the chosen tab turned white on white.
+   Named twice, the chosen tab stays navy with white words with or without the pointer. */
+.tabs.tabs .tab[aria-selected="true"],.tabs.tabs .tab[aria-selected="true"]:hover{background-color:var(--navy);color:var(--surface)}
 .tab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .tabCount{display:inline-flex;align-items:center;justify-content:center;min-width:var(--badge-height);padding:0 var(--space-1);border-radius:var(--radius-tag);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;font-variant-numeric:tabular-nums;background:var(--surface-subtle);color:var(--navy)}
 .tab[aria-selected="true"] .tabCount{background:var(--surface);color:var(--navy)}

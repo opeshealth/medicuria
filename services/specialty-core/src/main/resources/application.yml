@@ -31,3 +31,5 @@ medicuria:
     issuer: ${MEDICURIA_SPECIALTY_OIDC_ISSUER}
     audience: ${MEDICURIA_SPECIALTY_OIDC_AUDIENCE}
     role: ${MEDICURIA_SPECIALTY_DB_RUNTIME_ROLE:medicuria_specialty_runtime}
+    # Install setting: package codes, separated by commas, whose episodes are shown only with the right m17:restricted_specialty.
+    restricted-packages: ${MEDICURIA_SPECIALTY_RESTRICTED_PACKAGES:PSYCHIATRY}

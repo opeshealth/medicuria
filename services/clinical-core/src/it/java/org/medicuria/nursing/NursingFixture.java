@@ -84,6 +84,11 @@ final class NursingFixture {
   policies(checker).review(checker,res.policyId(),true,"synthetic test activation",now);
  }
  /** First publication needs an approver different from the author. */
+ /** Switches on m10.carePlan.secondPerson (off at installation) for this hospital, through the real setting. */
+ void secondPersonForCarePlans(){
+  var admin=who(Set.of("clinical:workflow_rules"));
+  new CarePlanSettings(scoped(admin),AUTH).change(admin,UUID.randomUUID(),0,true,"HOSPITAL_POLICY",now);
+ }
  CarePlanJdbc.Result publishByOther(UUID plan,long version){var b=who();return plans(b).publish(b,UUID.randomUUID(),plan,version,now);}
  static String content(String title){
   return "{\"title\":\""+title+"\",\"goals\":[{\"description\":\"synthetic goal\"}],\"activities\":[{\"description\":\"synthetic activity\",\"frequencyText\":\"synthetic\"}]}";

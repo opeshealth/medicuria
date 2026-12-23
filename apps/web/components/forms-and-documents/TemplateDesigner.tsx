@@ -14,6 +14,7 @@ import {FIELD_TYPES,blankDefinition,blankField,blankSection,linesOf,normalise,op
 import type {Definition,FieldType,Item,Section,StoredDefinition,TemplateField} from "../../lib/forms-and-documents/template-designer";
 import {DefinitionRequests,editorValueKey,isStoredDefinition,isTemplateItem,languageLinesComplete} from "../../lib/forms-and-documents/template-editor-state";
 import type {DefinitionRequest} from "../../lib/forms-and-documents/template-editor-state";
+import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address.ts";
 import {OperationsError,TemplateFrame,TemplateList,call,message,useLocale,useTemplates} from "./TemplateFrame";
 
 type PendingAction={kind:"open";item:Item}|{kind:"create"}|{kind:"navigate";href:string};
@@ -87,7 +88,7 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
    if((!dirty&&!title.trim()&&!busyRef.current)||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
    const anchor=(event.target as Element)?.closest?.("a[href]") as HTMLAnchorElement|null;
    if(!anchor||anchor.target==="_blank"||anchor.hasAttribute("download"))return;
-   const target=new URL(anchor.href,window.location.href),current=new URL(window.location.href);
+   const target=linkAddress(anchor),current=new URL(fullAddress().href);
    if(!["http:","https:"].includes(target.protocol)||target.href===current.href||(target.origin===current.origin&&target.pathname===current.pathname&&target.search===current.search))return;
    event.preventDefault();event.stopPropagation();if(!busyRef.current)setPending({kind:"navigate",href:target.href});
   };

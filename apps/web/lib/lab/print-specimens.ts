@@ -18,6 +18,8 @@ export function stamp(value:unknown,zone="UTC"):string{
  return new Intl.DateTimeFormat("sv-SE",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}).format(d)+" "+zone;
 }
 export const cell=(v:unknown,gap:Gap="notRecorded"):Cell=>s(v)?{value:s(v)}:{gap};
+/** The hospital patient number the registry gave with the name. */
+const numberOf=(o:Optional|undefined):Cell=>o&&"body" in o?cell(obj(o.body).patientNumber):{gap:o?o.gap:"noSource"};
 
 const STATUS:Record<Locale,Record<string,string>>={
  en:{AWAITING_COLLECTION:"Awaiting collection",COLLECTED:"Collected",RECEIVED:"Received",REJECTED:"Rejected",reason:"reason"},
@@ -52,7 +54,7 @@ export function specimenFields(order:Json,locale:Locale,zone="UTC"):Record<strin
 
 /** Fields patient_1..5 from the order and the registry read; the second identifier needs a hospital policy. */
 export function patientFields(order:Json,patient:Optional|undefined):Record<string,Cell>{
- const f:Record<string,Cell>={patient_2:cell(order.patientId),patient_3:{gap:"policy"}};
+ const f:Record<string,Cell>={patient_2:numberOf(patient),patient_3:{gap:"policy"}};
  if(patient&&"body" in patient){const b=obj(patient.body);f.patient_1=cell(b.legalName);f.patient_4=cell(b.dateOfBirth);f.patient_5=cell(b.identityStatus);}
  else for(const k of ["patient_1","patient_4","patient_5"])f[k]={gap:patient?patient.gap:"noSource"};
  return f;

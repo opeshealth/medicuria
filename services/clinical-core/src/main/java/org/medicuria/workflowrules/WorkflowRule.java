@@ -44,6 +44,8 @@ public enum WorkflowRule {
   *  The doctor's discharge, a death and an urgent transfer never wait. A release in error waits once care was recorded. When billing does not answer the ward goes on with a recorded reason. The database
   *  stamps the rule on the stay it ends. */
  DISCHARGE_PAYMENT_BEFORE_BED_RELEASE("discharge.payment_before_bed_release",true),
+ /** M11 (V1249): an outpatient's sample is taken only once the test is paid. An admitted patient, an emergency and an urgent order never wait. Imaging keeps its own setting, payment_before_scan. */
+ LAB_PAYMENT_BEFORE_COLLECTION("lab.payment_before_collection",true),
  // The doctor finishes alone (V1219; owner, 22 December 2026: the doctor has the final say on their notes, results, consultations and treatment).
  // Each rule below asks for a second person at one step, and is off until a hospital switches it on. The step still needs its own right, and the
  // record always names who did it. The database reads the same rule and stamps it on the row.

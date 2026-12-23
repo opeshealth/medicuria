@@ -21,7 +21,7 @@ import org.medicuria.workflowrules.WorkflowRules;
 public final class EmergencyCaseEvents {
  public static final String AGGREGATE="emergency_case_event",RECORDED="emergency.case.event.recorded";
  public static final Set<String> KINDS=Set.of("ARRIVAL_MODE","STAGE","OBS_BED","OBS_REVIEW","OUTCOME","DOCUMENT","CARE_NOTE","ESCALATION","SECOND_OPINION","OUTCOME_CONFIRMED",
-  "HANDOVER_SENT","HANDOVER_ACCEPTED","MORTUARY_SENT");
+  "HANDOVER_SENT","HANDOVER_ACCEPTED","MORTUARY_SENT","POLICE_CASE");
  /** V1169: the hand-off steps that follow an outcome. */
  static final Set<String> HANDOFFS=Set.of("HANDOVER_SENT","HANDOVER_ACCEPTED","MORTUARY_SENT");
  private static final int MAX_DUE_MINUTES=1440;
@@ -70,6 +70,8 @@ public final class EmergencyCaseEvents {
    case "ARRIVAL_MODE","OBS_BED"->{if(code==null)throw new IllegalArgumentException("code");}
    case "ESCALATION"->{if(code==null||!ESCALATE_TO.contains(code)||n==null)throw new IllegalArgumentException(code==null||!ESCALATE_TO.contains(code)?"code":"note");}
    case "SECOND_OPINION"->{if(code==null)throw new IllegalArgumentException("code");if(n==null)throw new IllegalArgumentException("note");}
+   // V1310: the reference of the police request when there is one, and always what was brought and by whom.
+   case "POLICE_CASE"->{if(n==null)throw new IllegalArgumentException("note");}
    // V1169: who receives is the party member (checked in extra()); the note is optional.
    case "HANDOVER_SENT","HANDOVER_ACCEPTED","MORTUARY_SENT"->{if(code!=null)throw new IllegalArgumentException("code");}
    default->{if(n==null)throw new IllegalArgumentException("note");if(code!=null)throw new IllegalArgumentException("code");}
@@ -156,9 +158,9 @@ public final class EmergencyCaseEvents {
     if(SafetySql.one(c,"SELECT 1 FROM emergency_case_events WHERE case_id=? AND kind='OUTCOME_CONFIRMED' AND recorded_at>=? LIMIT 1",r->1,caseId,last[2]).isPresent())
      throw new ConsultationJdbc.Refused("already_confirmed");
    }
-   else if(!"OUTCOME".equals(kind)&&!"DOCUMENT".equals(kind)){
+   else if(!"OUTCOME".equals(kind)&&!"DOCUMENT".equals(kind)&&!"POLICE_CASE".equals(kind)){
 
-    // Nothing but documents is added once the case has its outcome; a different outcome is a correction and is allowed.
+    // Nothing but documents and the police case mark is added once the case has its outcome; a different outcome is a correction and is allowed.
     var closed=SafetySql.one(c,"SELECT 1 FROM emergency_case_events WHERE case_id=? AND kind='OUTCOME' LIMIT 1",r->1,caseId);
     if(closed.isPresent())throw new ConsultationJdbc.Refused("case_closed");
    }

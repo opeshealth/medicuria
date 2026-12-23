@@ -83,7 +83,7 @@ A missing or expired token does not stop clinical-core. M08 answers `formulary_u
 
 1. clinical-core receives `MEDICURIA_M11_ALERTS_` + `ORIGIN`, `ISSUER`, `AUDIENCE`, `SERVICE_ACTOR_ID` and `TOKEN_DIR` (`/run/medicuria/m11-alerts`).
 2. Tokens follow the steps above. The store path is `clinical-core/m11-alerts/<facility UUID>/token`. The permission list is exactly `m37:create`.
-3. In M37, register, approve and activate the templates `M11_REPORT_RELEASED`, `M11_REPORT_AMENDED`, `M11_CRITICAL_RESULT`, `M11_CRITICAL_ESCALATED`, `M11_ORDER_RETURNED`, `M11_SPECIMEN_REJECTED`, `M11_OUTSIDE_RESULT` and `M11_ANALYSER_FAULT`, and a role route for `MAINTENANCE_TEAM` (who hears of an analyser fault).
+3. In M37, register, approve and activate the templates `M11_CRITICAL_RESULT`, `M11_CRITICAL_ESCALATED`, `M11_ORDER_RETURNED`, `M11_SPECIMEN_REJECTED`, `M11_OUTSIDE_RESULT` and `M11_ANALYSER_FAULT`, and a role route for `MAINTENANCE_TEAM` (who hears of an analyser fault). The messages that results are ready, corrected or withdrawn need no template: they use the staff message M37 always has. They open the exact order, so operations-core must be updated before clinical-core.
 4. Nothing has to be decided about events that are already pending. On its first start in a facility the relay compares each one with the current report version and the acknowledgement. It closes a report message that a later amendment replaced, and a critical alert that was already acknowledged, and records both event ids in `lab_alert_suppressions`. Everything else is sent once, unacknowledged critical results first. A critical alert nobody acknowledged is never closed, also not after repeated refusals; the database refuses it too.
 
 A missing or expired token keeps the event pending with `last_error_class` `M37_UNAVAILABLE` and an ERROR log line. Alert on that line and on dead-lettered `lab_report` and `lab_critical` events.
@@ -142,3 +142,7 @@ No NetworkPolicy changes. clinical-core already reaches the database and the edg
 ## M10 caesarean call to theatre (M14)
 
 A caesarean call opens the theatre request in operations-core and alerts theatre. The chart has no settings group for it yet: clinical-core reads `MEDICURIA_M14_REQUESTS_ORIGIN`, `_ISSUER`, `_AUDIENCE`, `_TOKEN_ENDPOINT`, `_CLIENT_ID` and `_CLIENT_SECRET_FILE`. While they are not set the call still reaches the doctor on duty, it waits for theatre, and it is sent when the connection is configured if the labour is still open.
+
+## M01 corrected identities and deaths to scheduling (M02)
+
+When the identity of a patient is corrected, the check-in proofs made from it end in scheduling-core; when a death is recorded, the open appointments are cancelled there. clinical-core reads `MEDICURIA_M01_SCHEDULING_ORIGIN`, `_ISSUER`, `_AUDIENCE`, `_SERVICE_ACTOR_ID` and `_TOKEN_DIR` (or `_TOKEN_ENDPOINT`, `_CLIENT_ID`, `_CLIENT_SECRET_FILE`). The service identity holds exactly `m02:proof_revoke`. While they are not set the events wait and a start-up warning says so; nothing is lost. The installed stack gets the identity from `init/round3-links.sh`.

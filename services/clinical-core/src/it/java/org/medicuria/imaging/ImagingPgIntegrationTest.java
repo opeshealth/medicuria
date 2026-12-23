@@ -12,6 +12,7 @@ import org.medicuria.facility.BedOccupancyJdbc;
 import org.medicuria.facility.ScopedDbTransaction;
 import org.medicuria.imaging.ImagingPorts.*;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.ServicePayment;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.medicuria.imaging.ImagingPgSupport.*;
 
@@ -397,4 +398,35 @@ final class ImagingPgIntegrationTest {
   refused("not_found",()->s.svc(rq()).list(rq(),"everything"));
   var nobody=s.who(UUID.randomUUID(),Set.of());refused("permission_denied",()->s.svc(nobody).list(nobody,"requests"));
  }
+
+ /** V1350: with the setting on, a scan without its machine is refused by the service; off, the default, it is recorded. */
+ @Test void aScanNamesItsMachineWhenTheHospitalAsksForIt()throws Exception{
+  ready();s.fixtures();s.seedConfiguration("CT");UUID p=s.patient();UUID first=create(p,"CT","CLEARED"),second=create(p,"CT","CLEARED");book(first,p,1);book(second,p,1);
+  s.svc(rg()).acquire(rg(),UUID.randomUUID(),first,acquisition("CT","1.2.3.91.1",s.now),2,s.now);
+  var k=s.who(s.checker,CONFIG_CHECKER);
+  s.svc(k).changeImagingSettings(k,UUID.randomUUID(),30,null,false,"SYN_MACHINE",new ImagingJdbc.WorkflowRules(false,false,false,true,true,false,true,"fr-FR"),s.now);
+  refused("machine_required",()->s.svc(rg()).acquire(rg(),UUID.randomUUID(),second,acquisition("CT","1.2.3.91.2",s.now),2,s.now));
+ }
+
+ /** V1249: an outpatient pays before the scan; the reason of a person, an urgent order and a silent billing let it go on, and each ground is kept. */
+ @Test void aScanWaitsForThePayment()throws Exception{
+  ready();s.fixtures();s.seedConfiguration("CT");UUID p=s.patient();
+  var state=new java.util.concurrent.atomic.AtomicReference<>("NOT_PAID");
+  ServicePayment.Billing billing=(a,kind,refs,patients)->{
+   if(state.get()==null)return null;
+   Map<UUID,String> said=new HashMap<>();refs.forEach(r->said.put(r,state.get()));return new ServicePayment.Answer(said,Set.of());
+  };
+  UUID paid=create(p,"CT","CLEARED"),excused=create(p,"CT","CLEARED"),silent=create(p,"CT","CLEARED");
+  for(UUID r:List.of(paid,excused,silent))book(r,p,1);
+  refused("payment_required",()->scan(billing,paid,"1.2.3.90.1",null));
+  state.set("NO_PRICE");refused("payment_price_missing",()->scan(billing,paid,"1.2.3.90.1",null));
+  scan(billing,excused,"1.2.3.90.2","Synthetic reason of the radiographer");
+  state.set("PAID");scan(billing,paid,"1.2.3.90.1",null);
+  state.set(null);scan(billing,silent,"1.2.3.90.3",null);
+  assertEquals("SETTLED",basis(paid));assertEquals("OVERRIDE",basis(excused));assertEquals("BILLING_SILENT",basis(silent));
+ }
+ private void scan(ServicePayment.Billing billing,UUID request,String uid,String reason){
+  s.svc(rg()).withServicePayment(billing).acquire(rg(),UUID.randomUUID(),request,acquisition("CT",uid,s.now),2,null,reason,s.now);
+ }
+ private String basis(UUID request)throws Exception{return s.str("SELECT basis FROM service_payment_checks WHERE service='IMAGING' AND subject_id=?",request);}
 }

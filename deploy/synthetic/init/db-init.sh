@@ -4,6 +4,7 @@
 set -eu
 export PGHOST=postgres PGUSER=postgres PGPASSWORD="$(cat /run/medicuria/postgres_password)"
 PSQL="psql -v ON_ERROR_STOP=1 -q"
+. "$(dirname "$0")/source-db.sh"
 ATTRS="LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS"
 
 until pg_isready -q; do sleep 1; done
@@ -96,14 +97,16 @@ for f in /authority/*.sql; do
   [ -f "$f" ] || continue
   filename=$(basename "$f")
   db=${filename%%__*}
+  # Staff sign-in and identity have no database yet at this point; audit-links.sh applies theirs.
+  made_later "$db" && continue
   # An empty database name makes psql fall back to the current user's database.
   dir_for "$db" >/dev/null || exit 1
   if ! $PSQL -d "$db" -f "$f" >/tmp/out 2>&1; then echo "FAIL authority $(basename "$f"): $(grep -m1 ERROR /tmp/out)"; rc=1; fi
 done
 
-# M19 charge capture: the read-only login (created from helper_roles above) and the grants operations-core ships for it. Clinical and pharmacy databases only.
+# M19 charge capture: the read-only login (created from helper_roles above) and the grants operations-core ships for it. Clinical, pharmacy and specialty databases only.
 if grep -q '^medicuria_m19_capture_reader ' /run/medicuria/helper_roles; then
-  for pair in clinical_synthetic_test:clinical pharmacy_synthetic_test:pharmacy; do
+  for pair in clinical_synthetic_test:clinical pharmacy_synthetic_test:pharmacy specialty_synthetic_test:specialty; do
     db=${pair%%:*}
     # m19_capture first, then any later grant for the same login (m19_inpatient_folios, operations V499): names sort in that order.
     for f in /services/operations-core/db/source-authority/${pair##*:}__m19_*.sql; do

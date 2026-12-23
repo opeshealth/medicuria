@@ -92,6 +92,25 @@ final class LabOrderingDoctorPgIntegrationTest {
   assertTrue(orders(outside).worklist(outside).isEmpty());
  }
 
+ /** A result in words is never compared with a limit: the laboratory marks it critical and the doctor has the same alert as for a value (V1356). */
+ @Test void theLaboratoryMarksAWordResultCriticalAndTheDoctorIsTold() throws Exception {
+  ready(); configured();
+  Received r = fx.receivedSpecimen(orderer, tech, "SYN-T1"); var t = fx.ctx(tech);
+  UUID result = new LabResultService(fx.kernel(t)).enter(t, UUID.randomUUID(), r.specimen(), new LabResultService.Entry("SYN-T1", "SYN-A1", "TEXT", "synthetic positive", null, null, Instant.now().minusSeconds(1)), Instant.now()).id();
+  var reader = doctor(orderer);
+  assertEquals("permission_denied", refusal(() -> critical(reader).mark(reader, UUID.randomUUID(), result, "SYN reason", Instant.now())));
+  assertEquals("invalid_note", refusal(() -> critical(t).mark(t, UUID.randomUUID(), result, " ", Instant.now())));
+  UUID command = UUID.randomUUID();
+  critical(t).mark(t, command, result, "SYN reason", Instant.now());
+  assertTrue(critical(t).mark(t, command, result, "SYN reason", Instant.now()).replayed(), "a retry after a lost reply makes no second alert");
+  assertEquals("already_decided", refusal(() -> critical(t).mark(t, UUID.randomUUID(), result, "SYN again", Instant.now())));
+  var seen = critical(reader).list(reader, true);
+  assertEquals(1, seen.size()); assertEquals("CRITICAL_MARKED", seen.get(0).get("interpretation")); assertEquals("synthetic positive", seen.get(0).get("value"));
+  assertEquals(tech.toString() + "|SYN reason", scalar("SELECT marked_by||'|'||mark_reason FROM lab_critical_notifications WHERE result_id=?", result));
+  assertEquals("1", scalar("SELECT count(*)::text FROM clinical_outbox WHERE event_type='lab.critical.created' AND payload->>'resultId'=?", result.toString()));
+  try (var c = admin()) { assertEquals("23514", assertThrows(java.sql.SQLException.class, () -> exec(c, "UPDATE lab_critical_notifications SET mark_reason='changed',version=version+1 WHERE result_id=?", result)).getSQLState()); }
+ }
+
  /** Hazard H05: the addressed clinician keeps the alert after the patient left the care list; an escalated alert reaches every holder of lab:critical_ack. */
  @Test void theAddressedClinicianAndAnEscalationStillReachTheAlert() throws Exception {
   ready(); configured();

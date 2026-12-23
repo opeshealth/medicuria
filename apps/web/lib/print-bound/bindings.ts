@@ -110,7 +110,7 @@ export async function load(code:BoundCode,reference:string|null,read:Read):Promi
    const [lab,medication]=await Promise.all([maybe("/api/lab/proxy/patients/"+outcome.patientId.toLowerCase()+"/orders"),maybe("/api/medication/proxy/reconciliations/"+outcome.patientId.toLowerCase())]);
    return {records:{outcome,summary,texts,diagnoses,lab,medication,patient:person}};
   }
-  if(code==="P09")return {records:{referral:await must("/api/referrals/proxy/detail/"+ref)}};
+  if(code==="P09"){const referral=obj(await must("/api/referrals/proxy/detail/"+ref));return {records:{referral,patient:await patient(referral.patient_ref)}};}
   if(code==="P13"){
    const details=obj(await must("/api/operations/proxy/M14/cases/"+ref)),c=obj(details.case);
    if(s(c.caseId).toLowerCase()!==ref)throw new Refusal("unavailable");
@@ -118,7 +118,8 @@ export async function load(code:BoundCode,reference:string|null,read:Read):Promi
    const [person,signing]=await Promise.all([patient(c.patientRef),maybe("/api/operations/proxy/M14/cases/"+ref+"/operative-summary")]);
    return {records:{details,signing,patient:person}};
   }
-  return {records:{unit:await must("/api/blood-bank/proxy/unit/"+ref),events:await must("/api/blood-bank/proxy/transfusion/"+ref)}};
+  const unit=obj(await must("/api/blood-bank/proxy/unit/"+ref)),events=await must("/api/blood-bank/proxy/transfusion/"+ref);
+  return {records:{unit,events,patient:await patient(obj(unit.reservation).patientRef)}};
  }catch(e){return {reason:e instanceof Refusal?e.reason:"unavailable"};}
 }
 
@@ -140,10 +141,11 @@ export function present(code:BoundCode,records:Record<string,unknown>,locale:Loc
  const fact=(label:string,v:unknown,gap?:Gap)=>{facts.push([t[label],cell(v,gap)]);};
  const person=(id:unknown,missing:Gap="notRecorded")=>{
   const o=(records.patient??{gap:"noSource"}) as Optional;
-  fields.patient_2=cell(id,missing);fields.patient_3={gap:"policy"};
-  if(!("body" in o)){for(const k of ["patient_1","patient_4","patient_5"])fields[k]={gap:o.gap};return;}
+  fields.patient_3={gap:"policy"};
+  if(!("body" in o)){fields.patient_2=s(id)?{gap:o.gap}:cell(id,missing);for(const k of ["patient_1","patient_4","patient_5"])fields[k]={gap:o.gap};return;}
   const p=obj(o.body);
   fields.patient_1=cell(p.legalName);
+  fields.patient_2=cell(p.patientNumber,missing);
   fields.patient_4=cell(s(p.dateOfBirth)||(s(p.estimatedAgeYears)?t.estimatedAge+" "+s(p.estimatedAgeYears):""));
   fields.patient_5=cell(p.mergedInto?word("MERGED")+" → "+s(p.mergedInto):word(p.identityStatus));
  };
@@ -206,7 +208,7 @@ export function present(code:BoundCode,records:Record<string,unknown>,locale:Loc
   for(const n of notes)texts.push({heading:t.signedText+": "+s(n.title)+" / "+word("note_"+s(n.status))+" / "+at(n.signedAt)+" / "+s(n.signer),
    body:[s(n.body),...Object.entries(obj(n.sections)).map(([k,v])=>k+": "+s(v))].filter(Boolean).join("\n\n")});
  }
- if(code==="P09"){const r=obj(records.referral);fields.patient_2=cell(r.patient_ref);fields.referral_1=cell(r.recipientName||r.recipient_facility);fields.referral_2=cell(join(r.reason_code,r.urgency));}
+ if(code==="P09"){const r=obj(records.referral);person(r.patient_ref);fields.referral_1=cell(r.recipientName||r.recipient_facility);fields.referral_2=cell(join(r.reason_code,r.urgency));}
  if(code==="P13"){
   const d=obj(records.details),c=obj(d.case),o=obj(d.outcome),h=obj(d.handover);
   const started=list(d.audit).find(a=>a.action==="PROCEDURE_STARTED");
@@ -233,7 +235,7 @@ export function present(code:BoundCode,records:Record<string,unknown>,locale:Loc
  }
  if(code==="P14"){
   const u=obj(records.unit),r=obj(u.reservation);
-  fields.patient_2=cell(r.patientRef);fields.transfusion_1=cell(join(u.unitRef,u.productCode));fields.transfusion_3=cell(r.issuedAt);
+  person(r.patientRef);fields.transfusion_1=cell(join(u.unitRef,u.productCode));fields.transfusion_3=cell(r.issuedAt);
   fields.transfusion_4=cell(list(records.events).map(e=>join(e.recordedAt,e.kind,e.observationCode)).join("; "));
  }
  return {fields,facts,texts};

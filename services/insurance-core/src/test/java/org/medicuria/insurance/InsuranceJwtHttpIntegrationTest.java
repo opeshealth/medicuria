@@ -132,7 +132,7 @@ class InsuranceJwtHttpIntegrationTest{
   assertEquals(401,call("POST",url,token(KEYS,ISSUER,AUDIENCE,CREATOR,List.of("m20:configure"),600,-60,Map.of()),body).statusCode(),"expired token");
   assertEquals(401,call("POST",url,token(KEYS,ISSUER,AUDIENCE,CREATOR,List.of("m20:configure"),-10,600,Map.of()),body).statusCode(),"expired grant");
   assertEquals(401,call("POST",url,token(KEYS,ISSUER,AUDIENCE,CREATOR,List.of("m20:configure"),3600,600,Map.of()),body).statusCode(),"grant over 15 minutes");
-  assertEquals(403,call("POST",url,token(KEYS,ISSUER,AUDIENCE,CREATOR,List.of("m20:configure","m20:root"),600,600,Map.of()),body).statusCode(),"unknown permission");
+  assertEquals(403,call("POST",url,token(KEYS,ISSUER,AUDIENCE,CREATOR,List.of("m20:root"),600,600,Map.of()),body).statusCode(),"a right this service does not know gives nothing");
   assertEquals(401,call("POST",url,token(KEYS,ISSUER,AUDIENCE,CREATOR,List.of("m20:configure"),600,600,Map.of("medicuria_cell","not-a-uuid")),body).statusCode(),"malformed scope");
   var alg=new PlainJWT(new JWTClaimsSet.Builder().issuer(ISSUER).audience(AUDIENCE).subject(CREATOR.toString()).expirationTime(java.util.Date.from(Instant.now().plusSeconds(600))).build()).serialize();
   assertEquals(401,call("POST",url,alg,body).statusCode(),"alg none");

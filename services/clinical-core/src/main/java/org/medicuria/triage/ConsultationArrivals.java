@@ -124,6 +124,18 @@ public final class ConsultationArrivals {
   }
   return ContentJson.canonical(out);
  }
+ /**
+  * Whether ticket {@code e} belongs to the visit that arrival {@code arrival} started: a ticket at the arrival's own point, or, when the nurse sent the
+  * patient on to another point (REG-06), the ticket there. A ticket elsewhere is never taken when it could belong to another arrival of the same patient:
+  * one at that point, or one that also has no ticket at its own point yet. Then the arrival simply stays open.
+  */
+ private static String ofVisit(String arrival){
+  return ("(e.point_id=@.point_id OR (NOT EXISTS (SELECT 1 FROM consultation_queue_entries o WHERE o.tenant_id=@.tenant_id AND o.facility_id=@.facility_id AND o.patient_id=@.patient_id "
+   +"AND o.point_id=@.point_id AND o.queued_at>=@.recorded_at) AND NOT EXISTS (SELECT 1 FROM consultation_arrivals m WHERE m.tenant_id=@.tenant_id AND m.facility_id=@.facility_id "
+   +"AND m.patient_id=@.patient_id AND m.arrival_id<>@.arrival_id AND m.state<>'CANCELLED' AND m.recorded_at<=e.queued_at AND m.service_day=@.service_day AND (m.point_id=e.point_id OR m.point_id<>@.point_id "
+   +"AND NOT EXISTS (SELECT 1 FROM consultation_queue_entries mo WHERE mo.tenant_id=m.tenant_id AND mo.facility_id=m.facility_id AND mo.patient_id=m.patient_id AND mo.point_id=m.point_id "
+   +"AND mo.queued_at>=m.recorded_at))))) ").replace("@",arrival);
+ }
  private static final String ARRIVAL="SELECT a.arrival_id,a.point_id,p.code,p.name_en,p.name_fr,p.active,a.service_day,a.queue_number,a.channel,a.patient_id,a.declared_name,a.declared_phone,a.language,"
   +"a.answers::text,a.state,"
   // The stage follows the gate: queued once a ticket exists, else the open hold's waiting reason (AWAITING_PAYMENT = at the cashier), else what
@@ -137,19 +149,19 @@ public final class ConsultationArrivals {
   +"FROM consultation_arrivals a JOIN consultation_points p ON p.tenant_id=a.tenant_id AND p.facility_id=a.facility_id AND p.point_id=a.point_id "
   // The queue state of the visit this arrival started: the patient's latest entry at the point since the arrival.
   +"LEFT JOIN LATERAL (SELECT e.entry_id,e.state,e.payment_state,e.end_reason FROM consultation_queue_entries e WHERE a.patient_id IS NOT NULL AND e.tenant_id=a.tenant_id AND e.facility_id=a.facility_id "
-  +"AND e.patient_id=a.patient_id AND e.point_id=a.point_id AND e.queued_at>=a.recorded_at "
+  +"AND e.patient_id=a.patient_id AND e.queued_at>=a.recorded_at AND "+ofVisit("a")
   // A ticket placed after the patient came back belongs to the later arrival.
   +"AND NOT EXISTS (SELECT 1 FROM consultation_arrivals n WHERE n.tenant_id=a.tenant_id AND n.facility_id=a.facility_id AND n.patient_id=a.patient_id AND n.point_id=a.point_id "
-  +"AND n.state<>'CANCELLED' AND n.recorded_at>a.recorded_at AND n.recorded_at<=e.queued_at) ORDER BY e.queued_at DESC,e.entry_id DESC LIMIT 1) q ON true "
+  +"AND n.state<>'CANCELLED' AND n.recorded_at>a.recorded_at AND n.recorded_at<=e.queued_at) ORDER BY (e.point_id=a.point_id) DESC,e.queued_at DESC,e.entry_id DESC LIMIT 1) q ON true "
   // The open held request for the patient at the point since the arrival (one at most: V488 unique open index).
   +"LEFT JOIN LATERAL (SELECT hr.waiting_reason FROM consultation_held_requests hr WHERE a.patient_id IS NOT NULL AND hr.tenant_id=a.tenant_id "
   +"AND hr.facility_id=a.facility_id AND hr.patient_id=a.patient_id AND hr.point_id=a.point_id AND hr.released_at IS NULL AND hr.held_at>=a.recorded_at LIMIT 1) h ON true "
   // The latest request since the arrival, when it ran out while the patient was still not eligible (V1237): reception may send the patient again.
   +"LEFT JOIN LATERAL (SELECT lr.expired_at FROM (SELECT hx.expired_at FROM consultation_held_requests hx WHERE a.patient_id IS NOT NULL AND hx.tenant_id=a.tenant_id "
   +"AND hx.facility_id=a.facility_id AND hx.patient_id=a.patient_id AND hx.point_id=a.point_id AND hx.held_at>=a.recorded_at ORDER BY hx.held_at DESC LIMIT 1) lr WHERE lr.expired_at IS NOT NULL) x ON true ";
- /** True when the visit an arrival {@code v} started has ended: its latest ticket at the point was completed or removed. The person may arrive again. */
+ /** True when the visit an arrival {@code v} started has ended: its latest ticket (see ofVisit) was completed or removed. The person may arrive again. */
  private static final String ENDED="COALESCE((SELECT e.state FROM consultation_queue_entries e WHERE e.tenant_id=v.tenant_id AND e.facility_id=v.facility_id AND e.patient_id=v.patient_id "
-  +"AND e.point_id=v.point_id AND e.queued_at>=v.recorded_at ORDER BY e.queued_at DESC,e.entry_id DESC LIMIT 1),'WAITING') IN ('COMPLETED','REMOVED')";
+  +"AND e.queued_at>=v.recorded_at AND "+ofVisit("v")+"ORDER BY (e.point_id=v.point_id) DESC,e.queued_at DESC,e.entry_id DESC LIMIT 1),'WAITING') IN ('COMPLETED','REMOVED')";
  private static Arrival arrival(ResultSet r) throws SQLException {
   var answers=ContentJson.objects(ContentJson.parse(r.getString(14).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
   return new Arrival(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),r.getString(4),r.getString(5),r.getBoolean(6),r.getObject(7,LocalDate.class),r.getInt(8),

@@ -7,6 +7,8 @@
  * Before a patient is chosen the doctor sees the documents they wrote over all patients (MyDocuments). Notes carry the document number the
  * hospital's database gave them (DOC-n, V1177); the other kinds keep the number of their own form.
  */
+import {PaperSheetLine} from "../notes/PaperSheetLine";
+import {withPaperLine} from "../../lib/clinical/paper-sheet";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {CalendarDays,ChartPie,ClipboardList,FileBadge,Files,FileSignature,FileText,FlaskConical,Hash,ListTree,LogOut,Lock,Check,MousePointerClick,PenLine,Pill,Printer,RefreshCw,ScanLine,Send,TriangleAlert,UserSearch,X,type LucideIcon} from "lucide-react";
 import Link from "next/link";
@@ -580,6 +582,7 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
    <div className={styles.field}><label htmlFor="ddc-reason">{t.sickReason}</label>
     <input id="ddc-reason" maxLength={500} value={reason} aria-describedby="ddc-reason-note" onChange={e=>setReason(e.target.value)}/><span id="ddc-reason-note">{t.sickReasonNote}</span></div>
   </>}
+  <PaperSheetLine lang={lang==="fr"?"fr":"en"} onAdd={line=>setBody(v=>withPaperLine(v,line).slice(0,8000))}/>
   <div className={styles.field}><label htmlFor="ddc-body">{t.docBody}</label>
    <textarea id="ddc-body" rows={6} maxLength={8000} value={body} aria-invalid={bad==="body"||undefined} aria-required="true" onChange={e=>setBody(e.target.value)}/></div>
   {savedNote?<p role="status">{t.savedDraftDoc} <PatientTaskLink screen="M05-S02" patient={patientId} encounter={encounter} note={savedNote} className="button-secondary"><Check aria-hidden="true"/>{t.editor}</PatientTaskLink></p>:null}

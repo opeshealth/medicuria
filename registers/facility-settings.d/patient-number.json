@@ -1,0 +1,47 @@
+[
+ {
+  "module": "M01",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/patients/reception-settings",
+  "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+  "screenId": "M01-S01",
+  "permission": "m01:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "key": "m01.registration.patientNumberPrefix",
+  "type": "text",
+  "default": "SPH",
+  "allowed": "1 to 6 capital letters or digits",
+  "labelEn": "Letters in front of the patient number",
+  "labelFr": "Lettres devant le numéro de patient",
+  "basis": "Owner decision, 23 December 2026: every patient has a hospital patient number such as SPH-0000123, and its prefix is the hospital's choice. A changed prefix applies to new patients only; numbers already given never change and the count goes on. The hospital's own record number, not the national Health ID, which comes only from OHN (V1380)."
+ },
+ {
+  "module": "M01",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/patients/reception-settings",
+  "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+  "screenId": "M01-S01",
+  "permission": "m01:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "key": "m01.registration.patientNumberDigits",
+  "type": "choice",
+  "options": [
+   "5",
+   "6",
+   "7",
+   "8",
+   "9",
+   "10"
+  ],
+  "default": "7",
+  "labelEn": "Digits in the patient number",
+  "labelFr": "Nombre de chiffres du numéro de patient",
+  "basis": "Owner decision, 23 December 2026: seven digits, SPH-0000123. A change applies to new patients only, and a count that needs more digits is never cut (V1380)."
+ }
+]

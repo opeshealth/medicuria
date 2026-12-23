@@ -7,7 +7,7 @@ import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
 import {alertVerdict,UNREAD_ALERTS} from "../../../lib/dashboards/alert-verdict.mjs";
 import {plainCode} from "../../../lib/dashboards/plain-code";
-import {AlertTriangle,ArrowDownRight,ArrowRight,Barcode,Check,CheckCircle2,ChevronLeft,ChevronRight,ChevronsDownUp,ChevronsUpDown,ClipboardCheck,Clock,Droplet,Ellipsis,FileCheck2,FileText,Filter,FlaskConical,MessageCircle,Microscope,Package,PackageX,Phone,Pill,PillBottle,RefreshCw,ScanBarcode,ScanLine,Search,ShieldAlert,ShieldCheck,ShieldHalf,Siren,TrendingDown,TrendingUp,User,UserRound,Users,Warehouse,X} from "lucide-react";
+import {AlertTriangle,ArrowDownRight,ArrowRight,Barcode,Check,CheckCircle2,ChevronLeft,ChevronRight,ChevronsDownUp,ChevronsUpDown,ClipboardCheck,Clock,Droplet,Ellipsis,FileText,Filter,FlaskConical,MessageCircle,Package,Phone,Pill,PillBottle,RefreshCw,ScanBarcode,ScanLine,Search,ShieldAlert,ShieldCheck,ShieldHalf,Siren,TrendingDown,TrendingUp,User,UserRound,Users,Warehouse,X} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {handoffLabTask,handoffCriticalNotification} from "../../lab/lab-workflow";
@@ -27,7 +27,7 @@ import {readLabSettings,useLabStock} from "../../lab/lab-drawn-bits";
 import {HomeScan,LabPatientPanel,MachineIcon,MachineLog,WaitingOrders,isReleased,machineState,onHospitalDay} from "./LabHomePanels";
 import {LAB_PAGE_ROUTES} from "../../lab/lab-pages-text";
 import {pages as panelClass} from "../../lab/lab-classes";
-import {useMayOrderLab} from "../../lab/drawn/LabViewer";
+import {useLabRequestRight} from "../../lab/drawn/LabViewer";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
 import {allergyGapWords} from "../../../lib/allergies/allergy-reading.mjs";
@@ -41,15 +41,14 @@ import {DIAGNOSTICS_TEXT,ROW_LIMIT,SOURCES,TARGETS,bloodView,combinedPhase,faile
 import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,Panel,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 // One icon set (Lucide, UI rules): the laboratory drawing's Tabler names are kept as aliases so each card still reads like the drawing.
 import {TriangleAlert as IconAlertTriangle,ScanBarcode as IconBarcode,CalendarDays as IconCalendar,ChartLine as IconChartLine,SquareCheck as IconCheckbox,CircleCheck as IconCircleCheck,
- Clock as IconClock,FileText as IconFileText,FlaskConical as IconFlask,ListChecks as IconListDetails,Printer as IconPrinter,QrCode as IconQrcode,Search as IconSearch,TestTube as IconTestPipe,
- PackageCheck,Package as IconPackage,ShieldCheck as IconShieldCheck,Wrench as IconTool,CalendarX as IconCalendarX,CalendarClock as IconCalendarClock,type LucideIcon as Icon} from "lucide-react";
+ Clock as IconClock,FileText as IconFileText,FlaskConical as IconFlask,ListChecks as IconListDetails,Printer as IconPrinter,QrCode as IconQrcode,Search as IconSearch,TestTube as IconTestPipe,Package as IconPackage,ShieldCheck as IconShieldCheck,Wrench as IconTool,CalendarX as IconCalendarX,CalendarClock as IconCalendarClock,type LucideIcon as Icon} from "lucide-react";
 import styles from "./diagnostics.module.css";
 import lab from "./lab-home.module.css";
 import ph from "./pharmacy-home.module.css";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import type {ShellPerson} from "../../../lib/app-shell/shell-person";
-import {PatientBanner,SameNameNote} from "../kit";
+import {SameNameNote} from "../kit";
 import {HOME_TEXT,HomeFailed,HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 
 /** The drawn pharmacy drawers (dispense, check, hand over, more, scan, cover), read only when somebody opens one. */
@@ -130,10 +129,6 @@ function elapsedMinutes(v:unknown,now:number):number|null{
 }
 function daysUntil(v:unknown,now:number):number|null{
  const ms=parseMs(v);return ms===null?null:Math.ceil((ms-now)/86400000);
-}
-function formatDuration(mins:number,lang:Lang){
- const m=Math.abs(Math.round(mins)),h=Math.floor(m/60),r=m%60;
- return h>0?(lang==="fr"?`${h} h ${String(r).padStart(2,"0")}`:`${h} h ${r} min`):`${r} min`;
 }
 /** Refresh of the home, for the "Try again" of a list that failed to load. */
 const Retry=createContext<{refresh:()=>void;lang:Lang}>({refresh:()=>{},lang:"en"});
@@ -743,8 +738,8 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
  // Today against yesterday up to the same hour, in the hospital's day (GET day-figures). A refused or failed read keeps the counts of the lists.
  const [day,setDay]=useState<{today?:Record<string,number>;previousDay?:Record<string,number>;late?:number}|null>(null);
  useEffect(()=>{let live=true;void bff<NonNullable<typeof day>>("lab","GET","day-figures").then(r=>{if(live&&r.ok)setDay(r.data);});return()=>{live=false;};},[round]);
- // Register Sample creates a laboratory request, so it is offered only to who may order one (lab:order).
- const mayOrder=useMayOrderLab();
+ // Register Sample creates a laboratory request, so it is offered only to who may order one, or enter the paper request of an outside doctor.
+ const mayRegister=useLabRequestRight();
  const figure=(key:string,other:number|null)=>typeof day?.today?.[key]==="number"?day.today[key]!:other;
  const trendOf=(i:number)=>{
   if(i===3)return typeof day?.late==="number"?day.late+" "+w("late","en retard"):"—";
@@ -758,7 +753,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
   // Drawn "Pending (time)": every sample not yet with a result entered (requested, to collect, collected, received), as the drawing counts it.
   {title:w("Pending (time)","En attente (durée)"),sub:w("Since receipt","Depuis la réception"),n:count(["REQUESTED","ACCEPTED","COLLECTED","RECOLLECT_REQUIRED","RECEIVED"]),icon:IconClock,tone:("warn "+lab.lhWarn),to:g.bench}];
  // Drawn: Scan Barcode, Enter Results and Validate Results open a side panel here ("panel:..."); the others open their page.
- const quick:[Icon,string,string|null][]=[...(mayOrder?[[IconBarcode,w("Register Sample","Enregistrer un échantillon"),href("M11-S01")?href("M11-S01")+"?register=1":null] as [Icon,string,string|null]]:[]),[IconQrcode,w("Scan Barcode","Scanner le code-barres"),"panel:scan"],[IconListDetails,w("View Worklist","Voir la liste de travail"),g.bench],
+ const quick:[Icon,string,string|null][]=[...(mayRegister?[[IconBarcode,w("Register Sample","Enregistrer un échantillon"),href("M11-S01")?href("M11-S01")+"?register=1":null] as [Icon,string,string|null]]:[]),[IconQrcode,w("Scan Barcode","Scanner le code-barres"),"panel:scan"],[IconListDetails,w("View Worklist","Voir la liste de travail"),g.bench],
   [IconFileText,w("Enter Results","Saisir les résultats"),"panel:enter"],[IconCircleCheck,w("Validate Results","Valider les résultats"),"panel:validate"],[IconPrinter,w("Print Report","Imprimer"),"M11-S09"],[IconChartLine,w("Manage QC","Gérer le CQ"),LAB_PAGE_ROUTES.qc],[IconSearch,w("Patient Search","Patients"),LAB_PAGE_ROUTES.patients]];
  const retry=useContext(Retry);
  // Alerts of the drawing, each with a second line, a time and its page. Every line comes from a read of this page; a time nobody recorded is a dash.

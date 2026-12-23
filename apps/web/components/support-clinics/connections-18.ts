@@ -3,7 +3,8 @@
  * (lib/nutrition/client, lib/specialty/client, lib/analytics/client, lib/statistics, the operations items proxy). A register or a step with no
  * service call yet has no entry: the screen then says "Not connected" with the reason written here. No row or value is invented.
  */
-import {call as nutrition,parseCodes,type AwaitingMeal,type Incident,type Order,type Page,type Batch,type Tray,type WorklistRow,type AuditEvent,type Result as NResult} from "../../lib/nutrition/client";
+import {patientNumber,shownPatientNumber} from "../../lib/registry/patient-number.mjs";
+import {call as nutrition,parseCodes,wardDietRequest,type AwaitingMeal,type Incident,type Order,type Page,type Batch,type Tray,type WorklistRow,type AuditEvent,type Result as NResult} from "../../lib/nutrition/client";
 import {call as analytics,type Result as AResult} from "../../lib/analytics/client";
 import {api as specialty,sessionMarker,type CommandAttempt,type Config as SpecConfig,type Row as SpecRow} from "../../lib/specialty/client";
 import {bff} from "../../lib/clinical-bff";
@@ -55,7 +56,7 @@ async function registryPatients():Promise<(readonly [string,string])[]|null>{
  const rows=r.data.items.filter(x=>x.identityStatus!=="MERGED");
  const named=await Promise.all(rows.map(async x=>{
   const d=await bff<{legalName:string|null}>("registry","GET","read/"+x.patientId);
-  return {id:x.patientId,label:[d.ok?d.data?.legalName??"":"",x.patientId.slice(0,8).toUpperCase()].filter(Boolean).join(" · ")};
+  return {id:x.patientId,label:[d.ok?d.data?.legalName??"":"",patientNumber(x.patientId)].filter(Boolean).join(" · ")};
  }));
  patientPick.clear();
  for(const p of named)patientPick.set(p.label,p.id);
@@ -110,10 +111,16 @@ const patients:Conn={
   a1:async(row,v,key)=>trim(v.why)?act(await nutrition("POST","patients/"+encodeURIComponent(row.id)+"/diet-closure",{key,body:{reason:trim(v.why)}})):bad("reason_required"),
  },
  list:({signal})=>nutList<WorklistRow>("worklist",{sort:"ward",dir:"asc",page:0,size:100},w=>(fastRaw.set(w.patientRef,w),{
-  id:w.patientRef,patientRef:w.patientRef,ref:w.bedCode?w.wardCode+" "+w.bedCode:w.patientRef.slice(0,8).toUpperCase(),state:w.hasException?"ALERT":"ACTIVE",urgent:w.hasException,at:w.mealUpdatedAt??undefined,
-  values:{f0:w.patientLabel||"",f1:[w.wardCode,w.bedCode].filter(Boolean).join(" "),f2:[codeWords(w.dietCategory),w.texture&&w.texture!=="NONE"?codeWords(w.texture):""].filter(Boolean).join(", "),
+  id:w.patientRef,patientRef:w.patientRef,ref:w.bedCode?w.wardCode+" "+w.bedCode:shownPatientNumber(w.patientRef),state:w.hasException?"ALERT":"ACTIVE",urgent:w.hasException,at:w.mealUpdatedAt??undefined,
+  values:{f0:w.patientLabel||"",f1:[w.wardCode,w.bedCode].filter(Boolean).join(" "),f2:dietNow(w),
    f3:[...(w.restrictions??[]),...(w.excludedAllergens??[])].map(codeWords).join(", "),f4:w.fastingReason?"Yes":"No"}}),signal),
 };
+/** The approved diet, and beside it what the ward wrote on the stay while no order answers it. */
+function dietNow(w:WorklistRow):string{
+ const order=[codeWords(w.dietCategory),w.texture&&w.texture!=="NONE"?codeWords(w.texture):""].filter(Boolean).join(", "),ward=wardDietRequest(w);
+ if(!ward)return order;
+ return ward.ordered?bi(order+" · Ward: "+ward.text,order+" · Service : "+ward.text):bi("Ward request, no diet order yet: "+ward.text,"Demande du service, pas encore de prescription : "+ward.text);
+}
 /** The worklist rows last read, by patient: the update step needs the ward fasting entry and its version. */
 const fastRaw=new Map<string,WorklistRow>();
 const history=async(path:string,row:Row,signal?:AbortSignal):Promise<LogLine[]|null>=>{

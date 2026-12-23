@@ -39,15 +39,47 @@ public final class LabCriticalService {
  static final String ON_DUTY = "DOCTOR_ON_DUTY";
  /** Called inside the transaction that enters a CRITICAL_* value (or validates one entered before V1246). The recipient is the ordering clinician of the order. */
  static void create(Connection c, LabKernel k, TrustedAccessContext a, UUID resultId, UUID orderId, UUID patientId, String interpretation, UUID correlation, Instant at, boolean validated) throws SQLException {
+  create(c, k, a, resultId, orderId, patientId, interpretation, correlation, at, validated, null);
+ }
+ /** {@code markReason}: why a person marked the result critical (MARKED only, V1356); null for a value outside a critical limit. */
+ private static void create(Connection c, LabKernel k, TrustedAccessContext a, UUID resultId, UUID orderId, UUID patientId, String interpretation, UUID correlation, Instant at, boolean validated, String markReason) throws SQLException {
   UUID recipient = one(c, "SELECT ordering_clinician_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), orderId);
   Object[] timer = LabConfigService.active(c, "ESCALATION_TIMER", null, null, null, null);
   UUID id = UUID.randomUUID();
   Instant created = at.truncatedTo(ChronoUnit.MICROS);
   int secs = timer == null ? Math.toIntExact(LabSettingsService.criticalEscalationMinutes(c) * 60L) : (Integer) timer[3];
-  exec(c, "INSERT INTO lab_critical_notifications (tenant_id,facility_id,notification_id,result_id,order_id,patient_id,recipient_id,interpretation,status,created_at,timer_config_id,timer_seconds,escalate_to_role_code,due_at) VALUES (?,?,?,?,?,?,?,?,'OPEN',?,?,?,?,?)",
-   a.tenantId(), a.facilityId(), id, resultId, orderId, patientId, recipient, interpretation, created, timer == null ? null : timer[0], secs, timer == null ? ON_DUTY : timer[4], created.plusSeconds(secs));
+  exec(c, "INSERT INTO lab_critical_notifications (tenant_id,facility_id,notification_id,result_id,order_id,patient_id,recipient_id,interpretation,status,created_at,timer_config_id,timer_seconds,escalate_to_role_code,due_at,marked_by,mark_reason) VALUES (?,?,?,?,?,?,?,?,'OPEN',?,?,?,?,?,?,?)",
+   a.tenantId(), a.facilityId(), id, resultId, orderId, patientId, recipient, interpretation, created, timer == null ? null : timer[0], secs, timer == null ? ON_DUTY : timer[4], created.plusSeconds(secs), markReason == null ? null : a.actorId(), markReason);
   k.outbox(c, a, "lab_critical", id, 1, "lab.critical.created", correlation, Map.of("notificationId", id.toString(), "resultId", resultId.toString(), "orderId", orderId.toString(),
    "patientId", patientId.toString(), "recipientId", recipient.toString(), "interpretation", interpretation, "validated", String.valueOf(validated)));
+ }
+
+ static final String MARKED = "CRITICAL_MARKED";
+ /**
+  * Laboratory staff mark a result critical themselves: a result in words (a positive culture, a malaria film) or a value without a limit is never
+  * compared, so nothing else would raise the alert. Whoever enters or validates results may; the doctor is told at once, as for any critical value.
+  */
+ public Result mark(TrustedAccessContext a, UUID command, UUID resultId, String reason, Instant now) {
+  String ref = a.capabilities().contains("lab:verify") ? k.guard(a, "lab:verify") : k.guard(a, "lab:result_enter");
+  String why = reason == null ? "" : reason.strip();
+  if (why.length() < 2 || why.length() > 300) throw new Refused("invalid_note");
+  String d = digest("lab.critical.mark", resultId.toString(), why);
+  return k.tx(c -> {
+   UUID done = k.replay(c, command, "lab.critical.mark", d);
+   if (done != null) return new Result(done, true);
+   UUID orderId = one(c, "SELECT order_id FROM lab_results WHERE result_id = ?", r -> r.getObject(1, UUID.class), resultId);
+   if (orderId == null) throw new Refused("not_found");
+   // the panel first, then the result, as in verify: a validation or a correction at the same moment waits
+   LabOrderService.lockPanel(c, a, orderId);
+   Object[] r = one(c, "SELECT status, patient_id, value_kind FROM lab_results WHERE result_id = ?", x -> new Object[]{x.getString(1), x.getObject(2, UUID.class), x.getString(3)}, resultId);
+   if (r == null) throw new Refused("not_found");
+   k.checkPatient(c, a, (UUID) r[1]);
+   if (!Set.of("ENTERED", "VERIFIED").contains(r[0]) || "NOT_PERFORMED".equals(r[2])) throw new Refused("result_state");
+   if (LabResultService.alerted(c, resultId)) throw new Refused("already_decided");
+   create(c, k, a, resultId, orderId, (UUID) r[1], MARKED, command, now, "VERIFIED".equals(r[0]), why);
+   k.audit(c, a, ref, command, "lab.critical.mark", "lab_result", resultId, resultId, d);
+   return new Result(resultId, false);
+  });
  }
 
  /**
@@ -194,13 +226,15 @@ public final class LabCriticalService {
   return k.tx(c -> {
    List<Map<String, Object>> rows = query(c, "SELECT n.notification_id,n.result_id,n.order_id,n.patient_id,n.recipient_id,n.interpretation,n.status,n.version,n.created_at,n.due_at,n.escalate_to_role_code,n.escalated_at,n.acknowledged_by,n.acknowledged_at,n.read_back_confirmed,"
     + "(SELECT count(*) FROM lab_critical_attempts t WHERE t.notification_id = n.notification_id), r.test_code, r.analyte_code, coalesce(r.value_numeric::text, r.value_text), r.unit, n.ack_channel, n.told_staff_id, "
-    + "CASE r.status WHEN 'ENTERED' THEN 'NOT_VALIDATED' WHEN 'VERIFIED' THEN 'VALIDATED' ELSE 'REPLACED' END, r.verified_at, nv.val, nv.unit, nv.kind FROM lab_critical_notifications n "
+    + "CASE r.status WHEN 'ENTERED' THEN 'NOT_VALIDATED' WHEN 'VERIFIED' THEN 'VALIDATED' ELSE 'REPLACED' END, r.verified_at, nv.val, nv.unit, nv.kind, o.outside_doctor_name, o.outside_doctor_phone FROM lab_critical_notifications n "
+    // A paper request (V1250): the doctor to telephone does not work here, so the row carries the name and number.
+    + "LEFT JOIN lab_orders o ON o.tenant_id = n.tenant_id AND o.facility_id = n.facility_id AND o.order_id = n.order_id "
     + "LEFT JOIN lab_results r ON r.tenant_id = n.tenant_id AND r.facility_id = n.facility_id AND r.result_id = n.result_id "
     // The value that took its place, when it was corrected or withdrawn after the alert.
     + "LEFT JOIN LATERAL (SELECT coalesce(x.value_numeric::text, x.value_text) AS val, x.unit, x.value_kind AS kind FROM lab_results x WHERE x.tenant_id = r.tenant_id AND x.facility_id = r.facility_id AND x.order_id = r.order_id "
     + "AND (x.supersedes_id = r.result_id OR x.amends_result_id = r.result_id) AND x.status IN ('ENTERED','VERIFIED') ORDER BY x.entered_at DESC, x.result_id LIMIT 1) nv ON true "
     + "WHERE (? OR n.patient_id = ANY(?) OR n.recipient_id = ? OR (? AND n.escalated_at IS NOT NULL)) " + (openOnly ? "AND n.status = 'OPEN' " : "") + "ORDER BY n.created_at, n.notification_id LIMIT 200",
-    LabRows.map("notificationId", "resultId", "orderId", "patientId", "recipientId", "interpretation", "status", "version", "createdAt", "dueAt", "escalateToRoleCode", "escalatedAt", "acknowledgedBy", "acknowledgedAt", "readBackConfirmed", "attempts", "testCode", "analyteCode", "value", "unit", "ackChannel", "toldStaffId", "resultState", "validatedAt", "replacedByValue", "replacedByUnit", "replacedByKind"),
+    LabRows.map("notificationId", "resultId", "orderId", "patientId", "recipientId", "interpretation", "status", "version", "createdAt", "dueAt", "escalateToRoleCode", "escalatedAt", "acknowledgedBy", "acknowledgedAt", "readBackConfirmed", "attempts", "testCode", "analyteCode", "value", "unit", "ackChannel", "toldStaffId", "resultState", "validatedAt", "replacedByValue", "replacedByUnit", "replacedByKind", "outsideDoctorName", "outsideDoctorPhone"),
     facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()), a.actorId(), a.capabilities().contains("lab:critical_ack"));
    if (rows.isEmpty()) return rows;
    Map<String, List<Map<String, Object>>> calls = new HashMap<>();

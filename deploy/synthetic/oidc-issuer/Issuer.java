@@ -255,12 +255,12 @@ public final class Issuer {
   }
   /** A token for exactly one service, in that service's own claim contract. The claims come from the issuer's persona file or the person's approved jobs, never from the request. */
   private static String mint(Persona p, String aud) throws Exception { return mint(p, aud, Instant.now().getEpochSecond()); }
-  /** signedIn: when the person signed in, said to every service but the clinical one, whose contract reads auth_time as the time of the token. */
+  /** signedIn: when the person signed in, said to every service. mfa is false: a staff ID with a password or PIN is one factor, and the token says so. */
   private static String mint(Persona p, String aud, long signedIn) throws Exception {
     if (!aud.equals(clinicalAudience)) return platform(aud, p.sub, p.cell, p.facility, p.entitlements.get(aud), p.tenant, p.revision, p.until, signedIn);
     long now = Instant.now().getEpochSecond();
     return sign("{\"alg\":\"RS256\",\"typ\":\"at+jwt\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(aud) + ",\"sub\":" + q(p.sub) + ",\"tenant_id\":" + q(p.tenant) + ",\"facility_id\":" + q(p.facility)
-        + ",\"jti\":" + q(jti()) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, p.until) + ",\"auth_time\":" + now + ",\"mfa\":true,\"synthetic\":true}");
+        + ",\"jti\":" + q(jti()) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, p.until) + ",\"auth_time\":" + signedIn + ",\"mfa\":false,\"synthetic\":true}");
   }
   private static String sign(String header, String payload) throws Exception {
     String input = B64.encodeToString(header.getBytes(StandardCharsets.UTF_8)) + "." + B64.encodeToString(payload.getBytes(StandardCharsets.UTF_8));
@@ -535,6 +535,11 @@ public final class Issuer {
     if (!body.contains("\"aud\":[" + q(audience) + "]")) return null;
     return person(claim(body, "sub"));
   }
+  /** When the person of this service token (already checked by servicePersona) signed in; now for a token that does not say. */
+  private static long signedInOf(String token) {
+    long at = number(new String(Base64.getUrlDecoder().decode(token.split("\\.")[1]), StandardCharsets.UTF_8), "auth_time");
+    return at > 0 ? at : Instant.now().getEpochSecond();
+  }
   private static void exchange(HttpExchange x, Map<String, String> f) throws Exception {
     ExchangeClient service = f.get("client_id") == null ? null : exchangeClients.get(f.get("client_id"));
     if (service != null) {
@@ -544,7 +549,7 @@ public final class Issuer {
       if (who == null) { json(x, 400, "{\"error\":\"invalid_grant\"}"); return; }
       String target = f.get("audience");
       if (target == null || !service.targetAudiences.contains(target) || !who.entitlements.containsKey(target)) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
-      json(x, 200, "{\"access_token\":" + q(mint(who, target)) + ",\"issued_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"token_type\":\"Bearer\",\"expires_in\":900}");
+      json(x, 200, "{\"access_token\":" + q(mint(who, target, signedInOf(f.get("subject_token")))) + ",\"issued_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"token_type\":\"Bearer\",\"expires_in\":900}");
       return;
     }
     MobileClient mobile = f.get("client_id") == null ? null : mobileClients.get(f.get("client_id"));

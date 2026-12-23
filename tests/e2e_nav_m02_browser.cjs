@@ -404,7 +404,7 @@ async function journey(page, lang, vp) {
 }
 
 // Unsaved entries on the drawn booking form (m01.reception.unsavedChangesWarning, reception-kit.tsx useUnsavedWarning): ON -> leaving by a
-// menu link with typed entries asks (window.confirm, html[data-reception-unsaved-dialog] while asking) and "stay" keeps the page; OFF (the
+// menu link with typed entries asks (the shared dialog, html[data-reception-unsaved-dialog] while asking) and "stay" keeps the page; OFF (the
 // default) -> leaves freely. The setting is changed as identityadmin and restored in finally (tests/helpers/reception-settings.cjs).
 async function unsavedGuard(page, lang, value) {
   const t = T[lang];
@@ -418,20 +418,12 @@ async function unsavedGuard(page, lang, value) {
     const away = page.locator('#app-sidebar nav a[href^="/workforce"]:not([href*="desk=appointments"])').first(); // the closed profile menu has links too
     if (!(await away.count())) throw new NotVerified("no sidebar link to leave by");
     if (!(await away.isVisible())) await shellControls.openPhoneMenu(page); // a phone keeps the menu closed
-    let asked = null;
-    // The page is frozen while the browser asks, so nothing can be read from it then: the mark is noted by the page itself as it asks.
-    await page.evaluate(() => {
-      const ask = window.confirm.bind(window);
-      window.__unsavedHook = null;
-      window.confirm = words => { window.__unsavedHook = document.documentElement.hasAttribute("data-reception-unsaved-dialog"); return ask(words); };
-    });
-    const onDialog = async d => { asked = { message: d.message() }; await d.dismiss(); };
-    page.on("dialog", onDialog);
-    try { await away.click(); await page.waitForTimeout(1500); } finally { page.off("dialog", onDialog); }
+    // The question is the shared dialog of the app (reception-kit.tsx, confirmAccessible), not the browser's own box.
+    const asked = await settingsKit.leaveAndStay(page, lang, () => away.click());
     const stayed = new URL(page.url()).searchParams.get("desk") === "appointments";
     if (value === "ON") {
       if (!asked) throw new Error("unsavedChangesWarning=ON: leaving the booking form with typed entries did not ask");
-      if ((await page.evaluate(() => window.__unsavedHook)) !== true) throw new Error("unsavedChangesWarning=ON: [data-reception-unsaved-dialog] not set while asking");
+      if (!asked.marked) throw new Error("unsavedChangesWarning=ON: [data-reception-unsaved-dialog] not set while asking");
       if (!stayed) throw new Error("unsavedChangesWarning=ON: answering stay still left the page");
     } else {
       if (asked) throw new Error(`unsavedChangesWarning=OFF: leaving asked "${asked.message}"`);

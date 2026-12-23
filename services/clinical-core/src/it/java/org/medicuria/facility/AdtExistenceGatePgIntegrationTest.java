@@ -159,7 +159,9 @@ final class AdtExistenceGatePgIntegrationTest {
   assertThrows(NullPointerException.class,()->new AdtWorkflowJdbc(()->null,EncounterAdmissionGateway.FAIL_CLOSED,null));
   String root=Files.readString(Path.of("src/main/java/org/medicuria/production/ProductionCompositionRoot.java"));
   assertTrue(root.contains("new AdtWorkflowHttpHandler(bearer,beds,clock,encounters,patientGate)"));
-  assertTrue(root.contains("new LongitudinalJdbcProvisioning(clinical,longitudinalKeys),patientGate,clock)"),"aggregate provisioning stays gated");
+  // A new visit also needs a living patient: the gate is the stricter one, which checks that the patient exists too.
+  assertTrue(root.contains("new LongitudinalJdbcProvisioning(clinical,longitudinalKeys),livingPatients,clock)"),"aggregate provisioning stays gated");
+  assertTrue(root.contains("new PatientExistence(()->scoped.open(a)).requireLiving(a,p)"));
   assertTrue(root.contains("new GatedPlacementGuard(encounters,clock,patientGate)"));
   assertTrue(root.contains("new PatientExistence(()->scoped.open(a)).requireActive(a,p)"));
   assertFalse(root.contains("PatientGate.NONE"));

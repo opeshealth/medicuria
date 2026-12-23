@@ -8,6 +8,9 @@
 #   MEDICURIA_BACKUP_DIR               folder for the backup sets, outside the repository, ideally on another disk
 #   MEDICURIA_BACKUP_PASSPHRASE_FILE   file whose first line is the backup passphrase (chmod 600, never inside the backup folder)
 #   MEDICURIA_BACKUP_AT                HH:MM in the server's own time. Default 01:15.
+#   MEDICURIA_BACKUP_NETWORK_DIR       optional: second place for every set, a mounted network share (existing folder)
+#   MEDICURIA_BACKUP_OFFSITE_DIR       optional: a place outside the building, mounted as a folder
+#   MEDICURIA_HOSPITAL_ENV             optional: the installation settings, when they are not in /opt/medicuria/hospital.env
 #   MEDICURIA_BACKUP_KEEP_DAYS         optional: days to keep (backup-nightly.sh keeps 14 by default)
 # A night that fails writes a FAIL line into <backup folder>/medicuria-backup.log and leaves no .sha256 file for that night. When the
 # server can send mail to the crontab's owner (MAILTO), cron also mails one line on a failed night, and nothing on a good one.
@@ -56,12 +59,20 @@ if [ -n "$DOCS" ]; then
   [ -d "$DOCS" ] || die "MEDICURIA_DOCUMENT_STORE_HOST_DIR is not an existing folder"
   DOCS="$(cd "$DOCS" && pwd -P)"; DOCSET=" MEDICURIA_DOCUMENT_STORE_HOST_DIR='$DOCS'"
 fi
+# Second places and the installation settings, only when they are named.
+MORE=""; MORE_PATHS=()
+for name in MEDICURIA_BACKUP_NETWORK_DIR MEDICURIA_BACKUP_OFFSITE_DIR MEDICURIA_HOSPITAL_ENV; do
+  value="${!name:-}"; [ -n "$value" ] || continue
+  [ -e "$value" ] || die "$name does not exist: $value"
+  value="$(cd "$(dirname -- "$value")" && pwd -P)/$(basename -- "$value")" || die "cannot resolve $name"
+  MORE+=" $name='$value'"; MORE_PATHS+=("$value")
+done
 # cron reads % as a line break and the paths sit between single quotes, so neither character may be in a path.
-for path in "$DIR" "$PASSFILE" "$HERE" "$DOCS"; do
+for path in "$DIR" "$PASSFILE" "$HERE" "$DOCS" ${MORE_PATHS[@]+"${MORE_PATHS[@]}"}; do
   case "$path" in *"'"*|*%*|*$'\n'*) die "a path with a quote, a percent sign or a line break cannot be scheduled: $path" ;; esac
 done
 
-LINE="$MINUTE $HOUR * * * PATH=/usr/local/bin:/usr/bin:/bin MEDICURIA_BACKUP_DIR='$DIR' MEDICURIA_BACKUP_PASSPHRASE_FILE='$PASSFILE'$KEEP$DOCSET bash '$HERE/backup-nightly.sh' >/dev/null 2>&1 || echo 'Medicuria nightly backup FAILED. Read $DIR/medicuria-backup.log' $MARK"
+LINE="$MINUTE $HOUR * * * PATH=/usr/local/bin:/usr/bin:/bin MEDICURIA_BACKUP_DIR='$DIR' MEDICURIA_BACKUP_PASSPHRASE_FILE='$PASSFILE'$KEEP$DOCSET$MORE bash '$HERE/backup-nightly.sh' >/dev/null 2>&1 || echo 'Medicuria nightly backup FAILED. Read $DIR/medicuria-backup.log' $MARK"
 
 if [ "$MODE" = --install ]; then
   if [ -n "$others" ]; then write "$others"$'\n'"$LINE"; else write "$LINE"; fi || die "crontab did not accept the change"

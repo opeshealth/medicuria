@@ -133,7 +133,7 @@ const SELECTORS = {
   // Doctor: the visit
   visit: { owner: F.visit, css: '[data-real-screen-id="M05-S01"]' },
   visitReady: { owner: F.visit, css: '[data-visit-status="ready"]' },
-  visitFinish: { owner: F.visit, role: "button", name: /^(Finish consultation|Terminer la consultation)$/ },
+  visitFinish: { owner: F.visit, role: "button", name: /^(Sign and finish|Signer et terminer)$/ },
   // "Before you finish": the tests of the visit and open critical results come first; Continue opens the confirmation.
   finishGate: { owner: F.visit, css: "[data-finish-gates]" },
   finishGateContinue: { owner: F.visit, role: "button", name: /^(Continue|Continuer)$/ },
@@ -144,9 +144,11 @@ const SELECTORS = {
   chart: { owner: F.chart, css: "section.cvw" },
   chartWriteNote: { owner: F.chart, css: 'button[data-open-drawer="note"]' },
   chartNoteTitles: { owner: F.chart, css: ".cvw-note-title" },
+  chartFullRecord: { owner: F.chart, css: "[data-patient-summary-card] button[aria-expanded]" },
+  chartBack: { owner: F.chart, css: "[data-back-consultation]" },
   chartNotesTab: { owner: F.chart, role: "tab", name: /^(Notes and diagnoses|Notes et diagnostics)/ },
   noteTitle: { owner: F.drawers, role: "textbox", name: /^(Note title|Titre de la note)/ },
-  noteSubjective: { owner: F.drawers, role: "textbox", name: /^(History — starts from the triage answers|Anamnèse — part des réponses du triage)/ },
+  noteSubjective: { owner: F.drawers, css: '[data-clinical-drawer="note"] textarea' },
   noteSave: { owner: F.drawers, role: "button", name: /^(Save SOAP Note|Enregistrer la note SOAP)$/ },
   noteSaved: { owner: F.drawers, css: '[role="status"]', text: /(Note saved as a draft in the patient's chart\.|Note enregistrée comme brouillon dans le dossier du patient\.)/ },
 };
@@ -927,7 +929,7 @@ async function ensureDirective(patientId) {
       const commands = `/api/clinical/longitudinal/${A.id}/${ui.encounterA}/commands`, answers = [], collect = r => { if (isPost(r, commands)) answers.push(r); };
       await el(page, "chartWriteNote").first().click();
       await el(page, "noteTitle").fill(title);
-      await el(page, "noteSubjective").fill(text);
+      await el(page, "noteSubjective").first().fill(text);
       page.on("response", collect);
       await el(page, "noteSave").click();
       await el(page, "noteSaved").first().waitFor({ state: "visible", timeout: 45000 });
@@ -946,12 +948,15 @@ async function ensureDirective(patientId) {
       }, { timeout: 45000, interval: 1000 });
       await el(fresh, "visitReady").first().waitFor({ state: "attached", timeout: 45000 });
       await seenName(fresh, A.name);
-      // The chart opens on its first tab; the notes of the visit are under "Notes and diagnoses", whose count already says one is there.
+      // The consultation opens on its one page; the chart with its tabs is under "Full record". The notes of the visit are under "Notes and diagnoses", whose count already says one is there.
+      await el(fresh, "chartFullRecord").first().click();
       const notesTab = el(fresh, "chartNotesTab").first();
       await notesTab.waitFor({ state: "visible", timeout: 30000 });
-      must(/\b1\b/.test(await notesTab.innerText()), `the "Notes and diagnoses" tab does not count the saved note: ${await notesTab.innerText()}`);
+      // The notes are read after the page is drawn: wait for the count, and refuse any other number.
+      await until(`the "Notes and diagnoses" tab to count the saved note`, async () => /\b1\b/.test(await notesTab.innerText()), { timeout: 30000, interval: 500 });
       await notesTab.click();
       await el(fresh, "chartNoteTitles").filter({ hasText: title }).first().waitFor({ state: "visible", timeout: 30000 });
+      await el(fresh, "chartBack").first().click();
       await el(fresh, "visitFinish").first().waitFor({ state: "visible", timeout: 20000 });
       const index = (await get(fresh, `/api/clinical/longitudinal/${A.id}/${ui.encounterA}/note-index`, "note index")).data.notes;
       const stored = index.find(n => n.title === title);

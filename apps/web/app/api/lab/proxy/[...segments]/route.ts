@@ -1,5 +1,6 @@
 import {LAB_FIELDS,plainFields,plainLabNames} from "../../../../../lib/plain-label.mjs";
 import {serviceBearer} from "../../../../../lib/service-token";
+import {ASK_HEADER} from "../../../../../lib/restricted-records/record-reason.mjs";
 import {NextRequest,NextResponse} from "next/server";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
@@ -38,6 +39,7 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  const endpoint=new URL(upstreamRoute(route),source);
  let body:string|undefined;
  const headers:Record<string,string>={"Accept":"application/json","Authorization":"Bearer "+access};
+ if(method==="GET")Object.assign(headers,ASK_HEADER); // a marked record asks its reader for a reason (record-reason.mjs)
  if(method==="POST"){
   if(request.headers.get("content-type")?.split(";")[0].trim()!=="application/json")
    return fail("json_required",415);

@@ -8,7 +8,9 @@
  *   "Published". Reads only; writing and approving stay on the care plan screens.
  */
 import {useEffect,useMemo,useState} from "react";
+import {BedMark} from "../ui/BedMark";
 import {ClipboardList,FolderOpen} from "lucide-react";
+import {WordIcon} from "../ui/WordIcon";
 import {nursingCall} from "../../lib/nursing/client";
 import {showDate} from "../../lib/facility-profile";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
@@ -103,9 +105,9 @@ export function InpatientCarePlans({lang,stays,nameOf,refOf,initials}:{lang:Lang
     {failed&&<p className={d2.quiet} role="status">{t.unread}</p>}
     <table className={listClass}>
      <caption className="visually-hidden">{t.carePlans}</caption>
-     <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.problem}</th><th scope="col">{t.review}</th><th scope="col">{t.state}</th><th scope="col">{t.action}</th></tr></thead>
+     <thead><tr><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={t.problem}/>{t.problem}</th><th scope="col"><WordIcon words={t.review}/>{t.review}</th><th scope="col"><WordIcon words={t.state}/>{t.state}</th><th scope="col"><WordIcon words={t.action}/>{t.action}</th></tr></thead>
      <tbody>{shown.map(r=>{const name=nameOf(r.patientId);return <tr key={r.planId}>
-      <td data-label={t.patient}><span className={d2.who}><span className={d2.avatar} aria-hidden="true">{initials(name)}</span><span><b>{name}</b><small>{[refOf(r.patientId),r.where].filter(Boolean).join(" · ")}</small></span></span></td>
+      <td data-label={t.patient}><span className={d2.who}><span className={d2.avatar} aria-hidden="true">{initials(name)}</span><span><b>{name}</b><small>{refOf(r.patientId)}{r.where?<> · <BedMark/>{r.where}</>:null}</small></span></span></td>
       <td data-label={t.problem}>{r.title||"—"}</td>
       <td data-label={t.review}>{r.reviewDate?showDate(r.reviewDate,lang):"—"}</td>
       <td data-label={t.state}><span className={d2.pill} data-tone={tone(r.status)}>{word(r.status)}</span></td>

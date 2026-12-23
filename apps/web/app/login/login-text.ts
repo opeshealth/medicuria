@@ -40,7 +40,7 @@ export const LOGIN_TEXT={
   privacy:"Protection des données",
   staffId:"Matricule ou e-mail",pin:"Code PIN",password:"Mot de passe",signInWith:"Se connecter avec",show:"Afficher ma saisie",hide:"Masquer ma saisie",working:"Connexion en cours.",needBoth:"Saisissez votre matricule ou e-mail, et votre code PIN ou mot de passe.",
   note:"Réservé au personnel autorisé. Chaque accès est enregistré.",
-  poweredBy:"Propulsé par",
+  poweredBy:"Fonctionne avec",
   language:"Langue",
   english:"English",
   french:"Français",

@@ -7,6 +7,9 @@
 services:
   tls-edge:
     ports: !override ["127.0.0.1:13443:8444"]
+    # Only Caddy reaches that address, so the sign-in limit counts by the visitor's address Caddy passes on, not by Caddy's own.
+    environment:
+      MEDICURIA_EDGE_BEHIND_PROXY: "1"
 
   # The mortuary death gate's synthetic-unlinked mode (compose.e2e.yaml) is for the demo only: live keeps the fail-closed default until the
   # clinical-http link to M01 death confirmations is configured.

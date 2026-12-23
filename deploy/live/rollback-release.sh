@@ -17,8 +17,14 @@ DC=(docker compose -p "$PROJECT" -f compose.yaml -f compose.e2e.yaml -f compose.
 # The named database volume (once the database was moved to it) and the second backup place, as in deploy/release/deploy.sh.
 if docker volume inspect "${PROJECT}_pgdata" >/dev/null 2>&1; then DC+=(-f compose.pgdata.yaml); fi
 if [ -n "${MEDICURIA_BACKUP_NETWORK_DIR:-}" ]; then DC+=(-f compose.backup-share.yaml); fi
+if [ -n "${MEDICURIA_BACKUP_OFFSITE_DIR:-}" ] && [ -f compose.backup-offsite.yaml ]; then DC+=(-f compose.backup-offsite.yaml); fi
+if [ "${MEDICURIA_MEMORY_LIMITS:-0}" = 1 ] && [ -f compose.limits.yaml ]; then DC+=(-f compose.limits.yaml); fi
+# What deploy.sh wrote down when it deployed that release: services the migrated database needs, and whether the payment rules came with it.
+notes=$(grep -lF "before deploying $SHA" "${MEDICURIA_LIVE_BACKUP_DIR:-/opt/medicuria/backups}"/release-previous-*.env 2>/dev/null || true)
+noted() { [ -n "$notes" ] && tr '\n' '\0' <<<"$notes" | xargs -0 cat 2>/dev/null | grep -xF "$1" >/dev/null; }
 rc=0
 for svc in $("${DC[@]}" ps --services --status running); do
+  if noted "KEEP_SERVICE=$svc"; then echo "-- $svc stays on the new version: the database now needs it"; continue; fi
   img="ghcr.io/opeshealth/medicuria-$svc:pre-$SHA"
   docker image inspect "$img" >/dev/null 2>&1 || continue
   id=$("${DC[@]}" ps -q "$svc" | head -n1)
@@ -27,5 +33,11 @@ for svc in $("${DC[@]}" ps --services --status running); do
   "${DC[@]}" up -d --no-build --no-deps --force-recreate --pull never "$svc" || { rc=1; continue; }
   bash ./readiness.sh --wait 600 "$svc" || rc=1
 done
+# Only when that release brought them in (deploy.sh wrote it down): the earlier clinical service cannot write the payment check the database asks for.
+if noted "PAYMENT_RULES_NEW=1"; then
+  "${DC[@]}" run --rm --no-deps -T --entrypoint sh db-init -c \
+    'PGPASSWORD=$(cat /run/medicuria/postgres_password) psql -X -q -h postgres -U postgres -d clinical_synthetic_test -v mode=off -f -' < "$HERE/../release/payment-rules.sql" \
+    || { echo "WARNING: the payment rules are still on: samples, scans and discharges are refused until they are switched off" >&2; rc=1; }
+fi
 echo "rollback finished rc=$rc. The database was NOT restored; pre-release dumps are in /opt/medicuria/backups."
 exit "$rc"

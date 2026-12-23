@@ -14,6 +14,7 @@ import {ReportView} from "./ReportView";
 import {DetailPanel} from "../ui/DetailPanel";
 import {monthOf} from "./periods";
 import {Busy,DueZoneNote,Fail,Nothing,PageHead,StatProvider,StatusBadge,an,fmtTime,periodWords,screenHref,styles,typeName,useLoad,useStat} from "./ui";
+import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import type {Key} from "./i18n";
 
 type Tab="due"|"DRAFT"|"READY"|"APPROVED"|"SUBMITTED"|"RETURNED";
@@ -28,13 +29,13 @@ export function useReportParam():[string|null|undefined,(id:string|null)=>void]{
  // Not known until the address has been read in the browser.
  const [id,setId]=useState<string|null|undefined>(undefined);
  useEffect(()=>{
-  const read=()=>{const v=new URLSearchParams(window.location.search).get("report");setId(v&&UUID_RE.test(v)?v:null);};
+  const read=()=>{const v=new URLSearchParams(fullAddress().search).get("report");setId(v&&UUID_RE.test(v)?v:null);};
   read();
   window.addEventListener("popstate",read);
   return()=>window.removeEventListener("popstate",read);
  },[]);
  const open=useCallback((next:string|null)=>{
-  const url=new URL(window.location.href);
+  const url=new URL(fullAddress().href);
   if(next)url.searchParams.set("report",next);else url.searchParams.delete("report");
   window.history.pushState(null,"",url);
   setId(next);

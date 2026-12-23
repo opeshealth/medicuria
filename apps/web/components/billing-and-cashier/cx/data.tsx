@@ -28,7 +28,7 @@ export function catOf(code:unknown):Cat{
  if(k==="LAB_TEST"||k==="LABORATORY")return "Laboratory";
  if(k==="IMAGING")return "Imaging";
  if(k==="MEDICATION"||k==="DISPENSE"||k==="PHARMACY")return "Pharmacy";
- if(k==="PROCEDURE"||k==="PROCEDURES"||k==="TRANSFUSION"||k==="PHYSIOTHERAPY")return "Procedures";
+ if(k==="PROCEDURE"||k==="PROCEDURES"||k==="TRANSFUSION"||k==="PHYSIOTHERAPY"||k==="SPECIALTY")return "Procedures";
  if(k==="BED"||k==="WARD")return "Ward";
  if(k==="THEATRE"||k==="SURGERY")return "Theatre";
  if(k==="MATERNITY"||k==="DELIVERY"||k==="BIRTH"||k==="ANTENATAL")return "Maternity";

@@ -11,6 +11,7 @@ import org.medicuria.medication.api.AcceptedUnknownInputs;
 import org.medicuria.safety.*;
 import org.medicuria.safety.PatientSafetyState.*;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.ServicePayment;
 import org.medicuria.workflowrules.WorkflowRule;
 import org.medicuria.workflowrules.WorkflowRules;
 
@@ -278,12 +279,14 @@ public final class MedicationJdbc extends MedicationSupport {
   */
  public Map<String,Object> authorize(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,String interactionAck,String interactionOverride,Instant now){return authorize(a,command,order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,null,now);}
  public Map<String,Object> authorize(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,String interactionAck,String interactionOverride,String allergiesRead,Instant now){return authorize(a,command,order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,allergiesRead,null,now);}
- public Map<String,Object> authorize(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,String interactionAck,String interactionOverride,String allergiesRead,Collection<String> acceptedUnknown,Instant now){
-  Map<String,Object> out=sign(a,command,order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,allergiesRead,acceptedUnknown,now);
+ public Map<String,Object> authorize(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,String interactionAck,String interactionOverride,String allergiesRead,Collection<String> acceptedUnknown,Instant now){return authorize(a,command,order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,allergiesRead,acceptedUnknown,null,now);}
+ /** allergyMatchReason: why the prescriber goes on although the medicine matches a recorded allergy by name or family (MedicationAllergyMatch); asked only then. */
+ public Map<String,Object> authorize(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,String interactionAck,String interactionOverride,String allergiesRead,Collection<String> acceptedUnknown,String allergyMatchReason,Instant now){
+  Map<String,Object> out=sign(a,command,order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,allergiesRead,acceptedUnknown,MedicationAllergyMatch.reason(allergyMatchReason),now);
   recheckOthers(a,command,null,order,now);
   return out;
  }
- private Map<String,Object> sign(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,String interactionAck,String interactionOverride,String allergiesRead,Collection<String> acceptedUnknown,Instant now){
+ private Map<String,Object> sign(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,String interactionAck,String interactionOverride,String allergiesRead,Collection<String> acceptedUnknown,String matchReason,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:authorize");
   if(overrideReason!=null)MedicationModel.reason(overrideReason);
   if(interactionOverride!=null)MedicationModel.reason(interactionOverride);
@@ -291,7 +294,8 @@ public final class MedicationJdbc extends MedicationSupport {
   if(allergiesRead!=null&&!allergiesRead.matches("[0-9a-f]{64}"))throw new SafetyRefused("invalid_request");
   SortedSet<String> named=MedicationUnknownInputs.named(acceptedUnknown);
   // Without a confirmation the fingerprint is the one of before V1211, so a command sent then still replays.
-  String hash=!named.isEmpty()?MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,allergiesRead,List.copyOf(named)):allergiesRead==null?MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride):MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,allergiesRead);Target t=target(a,order);UUID patient=t.patient();
+  String asked=!named.isEmpty()?MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,allergiesRead,List.copyOf(named)):allergiesRead==null?MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride):MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason,interactionAck,interactionOverride,allergiesRead);
+  String hash=matchReason==null?asked:MedicationModel.fingerprint(asked,matchReason);Target t=target(a,order);UUID patient=t.patient();
   return guarded(a,patient,"medication.authorize",command,auth,"medication:authorize",t.evaluator(),(rulesOf,fresh)->c->{
    Locked l=PatientSafetyState.lock(c,a,patient);
    var prior=replay(c,a,command,"medication.authorize",hash);if(prior.isPresent())return prior.get();
@@ -322,6 +326,9 @@ public final class MedicationJdbc extends MedicationSupport {
    MedicationInteractions.Screen interactions=MedicationInteractions.screen(c,a,patient,order,h.version());
    MedicationInteractions.enforce(interactions,a,interactionAck,interactionOverride);
    MedicationAllergyReading.enforce(MedicationAllergyReading.required(c,a,allergies,allergyStatus),allergies,allergiesRead);
+   // V1357: the medicine itself matches a recorded allergy by name or family. The doctor goes on with a reason; the setting is the one of the reading.
+   var matches=MedicationAllergyMatch.find(x.display(),allergies,MedicationAllergyMatch.families(c));
+   if(!matches.isEmpty()&&matchReason==null&&MedicationAllergyReading.required(c,a,allergies,allergyStatus))throw new SafetyRefused(MedicationAllergyMatch.NOT_ANSWERED);
    // V1219: a second person checks a high-alert prescription only where the hospital asks for it. The automatic checks above always ran.
    if(x.highAlert()&&WorkflowRules.on(c,a,WorkflowRule.MEDICATION_HIGH_ALERT_SECOND_CHECK)){
     var checker=SafetySql.one(c,"SELECT checked_by FROM medication_independent_checks WHERE tenant_id=? AND order_id=? AND order_version=?",r->r.getObject(1,UUID.class),a.tenantId(),order,h.version());
@@ -333,7 +340,7 @@ public final class MedicationJdbc extends MedicationSupport {
    insertVersion(c,a,order,v,"AUTHORIZED",command,x,overrideReason,null,now,auth);
    UUID id=recordAssessment(c,a,h,v,command,"AUTHORIZE",g,outcome,"OVERRIDDEN".equals(outcome)?overrideReason:null,goOn?gaps:List.of(),adv.safetyRevision(),now,auth);
    MedicationInteractions.record(c,a,command,order,v,patient,MedicationInteractions.STAGE_PRESCRIBE,interactions,interactionOverride,now,auth);
-   MedicationAllergyReading.record(c,a,command,order,v,patient,allergies,allergyStatus,allergiesRead!=null,now,auth);
+   MedicationAllergyReading.record(c,a,command,order,v,patient,allergies,allergyStatus,allergiesRead!=null,matches,matchReason,now,auth);
    SafetySql.exec(c,"UPDATE medication_orders SET current_version=?,status='AUTHORIZED',authorized_by=?,assessed_post_revision=? WHERE tenant_id=? AND order_id=?",v,a.actorId(),adv.safetyRevision(),a.tenantId(),order);
    orderEvent(c,a,order,patient,v,"AUTHORIZED",adv.safetyRevision(),command);
    int doses=scheduleDoses(c,a,order,h.encounterId(),x,command,now);
@@ -592,9 +599,26 @@ public final class MedicationJdbc extends MedicationSupport {
   if(patient!=null&&outside(a,patient))return List.of();
   // Reading one patient's medicines leaves its trace with the read, like the allergies do.
   if(patient!=null)return tx(c->{var rows=SafetySql.query(c,"SELECT "+WORK_COLS+TAKEN_COLS+WORK_FROM+" AND o.patient_id=? ORDER BY o.updated_at DESC LIMIT 200",MedicationJdbc::patientRow,a.tenantId(),a.facilityId(),patient);
-   if(!rows.isEmpty())SafetyAudit.record(c,a,patient,MedicationModel.MODULE,"medication.read.list",null,auth,"OK",null);
+   if(!rows.isEmpty()){SafetyAudit.record(c,a,patient,MedicationModel.MODULE,"medication.read.list",null,auth,"OK",null);org.medicuria.persistence.RecordReadAudit.write(c,a,patient,"medication:read");}
    return rows;});
   return tx(c->SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND (? OR o.patient_id=ANY(?)) AND o.status IN ('DRAFT','AUTHORIZED','HELD') ORDER BY o.updated_at DESC LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId(),a.capabilities().contains(MedicationModel.FACILITY),scope(c,a)));
+ }
+ /**
+  * The payment state of the reader's own authorized prescriptions, so a doctor sees whether the medicine was paid: billing's word (UNKNOWN when it did
+  * not answer) and whether the patient pays later. Never an amount. Whether the pharmacy waits for the payment is the pharmacy's own rule.
+  */
+ public List<Map<String,Object>> withPayment(TrustedAccessContext a,List<Map<String,Object>> rows,ServicePayment.Billing billing){
+  var own=rows.stream().filter(r->"AUTHORIZED".equals(r.get("status"))&&a.actorId().toString().equals(r.get("prescriberId"))).toList();
+  if(own.isEmpty())return rows;
+  Set<UUID> patients=new HashSet<>();own.forEach(r->patients.add(UUID.fromString((String)r.get("patientId"))));
+  Set<UUID> later=tx(c->ServicePayment.paysLater(c,a,patients));
+  var answer=billing.read(a,ServicePayment.MEDICINE,own.stream().map(r->UUID.fromString((String)r.get("orderId"))).toList(),patients);
+  for(var r:own){
+   UUID patient=UUID.fromString((String)r.get("patientId"));
+   r.put("paymentState",answer==null?ServicePayment.UNKNOWN:answer.together(List.of(UUID.fromString((String)r.get("orderId")))));
+   r.put("paysLater",later.contains(patient)||answer!=null&&answer.paysLater().contains(patient)||ServicePayment.urgent(((String)r.get("priority")).toUpperCase(Locale.ROOT)));
+  }
+  return rows;
  }
  /** S07. Which inputs changed comes from the revision log, so nothing can be queued without a recorded change. */
  public List<Map<String,Object>> reassessmentQueue(TrustedAccessContext a){
@@ -697,6 +721,10 @@ public final class MedicationJdbc extends MedicationSupport {
      Timestamp hand=r.getTimestamp(9);var given=r.getBigDecimal(12);
      return map("ticketId",r.getObject(1,UUID.class).toString(),"dispenseId",r.getObject(2,UUID.class).toString(),"orderVersion",(long)r.getInt(3),"quantity",r.getBigDecimal(4).stripTrailingZeros().toPlainString(),"unitCode",r.getString(5),"expiresAt",r.getTimestamp(6).toInstant().toString(),"decision",r.getString(7),"denialCode",r.getString(8),"handedOverAt",hand==null?null:hand.toInstant().toString(),"handedOverQuantity",given==null?null:given.stripTrailingZeros().toPlainString(),"handedOverUnitCode",r.getString(13),"stopReason",r.getString(10),"stopResolution",r.getString(11));},a.tenantId(),order));
    m.put("allergiesRead",MedicationAllergyReading.latest(c,a,order));
+   // Compared with the list as it is now, also for a signed order: the pharmacist and the nurse see an allergy that was recorded later.
+   var recorded=recordedAllergies(c,a,h.patientId());var matches=MedicationAllergyMatch.find(x.display(),recorded,MedicationAllergyMatch.families(c));
+   m.put("allergyMatches",MedicationAllergyMatch.json(matches));
+   m.put("allergyMatchReasonRequired",!matches.isEmpty()&&MedicationAllergyReading.required(c,a,recorded,MedicationAllergyReading.status(c,a,h.patientId())));
    m.put("unknownInputsAllowed",MedicationUnknownInputs.allowed(c,a));
    m.put("administrations",null);   // M09 is not built: null means not available, never "none given"
    return m;

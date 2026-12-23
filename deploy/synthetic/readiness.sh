@@ -19,10 +19,12 @@ fi
 check() {
   local id status health code started age
   id=$(docker ps -aq --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=$1" --filter "label=com.docker.compose.oneoff=False" | head -n1)
+  # An update runs this step as a throwaway container (deploy/release/deploy.sh), so a stack made before it exists has none left to look at.
+  [ -n "$id" ] || [ "$1" != audit-links-init ] || { echo "run by the update"; return 0; }
   [ -n "$id" ] || { echo missing; return 2; }
   read -r status health code started <<<"$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} {{.State.ExitCode}} {{.State.StartedAt}}' "$id")"
   case "$1" in
-    secrets-init|db-init|job-clinicians-init|*-authority)
+    secrets-init|db-init|job-clinicians-init|audit-links-init|*-authority)
       [ "$status/$code" = exited/0 ] && { echo completed; return 0; }
       echo "$status exit=$code"; [ "$status" = exited ] && return 2; return 1 ;;
   esac

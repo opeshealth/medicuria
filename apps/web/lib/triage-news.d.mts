@@ -5,6 +5,10 @@ export function triageNews(readings:{code:string;value:unknown;takenAt?:string|n
 /** What decides whether NEWS2 may be used: it is not for under-16s or pregnancy. */
 export type NewsPatient={age?:number|null;pregnant?:boolean};
 export const NEWS_FROM_AGE:number;
+export type PregnancyAnswer=""|"yes"|"no"|"unknown";
+export function pregnancyAsked(who?:{sex?:string|null;age?:number|null}|null):boolean;
+export function pregnancyInNote(note:string|null|undefined):PregnancyAnswer;
+export function noteWithPregnancy(note:string,answer:PregnancyAnswer,lang:"en"|"fr"):string;
 export function newsApplies(who?:NewsPatient|null):boolean;
 export const NEWS_NOT_FOR:Readonly<{en:string;fr:string}>;
 export const NEWS_RESPONSE:Readonly<Record<NewsResponse,{en:string;fr:string}>>;

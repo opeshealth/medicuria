@@ -139,6 +139,9 @@ final class TriagePgIntegrationTest {
   assertEquals(15L,count("SELECT count(*) FROM medicuria_triage_secure_outbox_quarantine WHERE case_id=? AND published_at IS NULL",id));
   assertEquals(15L,count("SELECT count(*) FROM medicuria_triage_secure_receipts_quarantine WHERE case_id=?",id));
   assertEquals(1L,count("SELECT count(*) FROM medicuria_triage_secure_cases_quarantine WHERE case_id=? AND revision=15",id));
+  // V1280: each step names its person, tied to its event by the digest.
+  assertEquals(15L,count("SELECT count(*) FROM triage_command_audit t JOIN medicuria_triage_secure_events_quarantine e USING(tenant_id,facility_id,patient_id,case_id,revision) WHERE t.case_id=? AND t.event_digest=e.event_digest AND t.command_id=e.command_id",id));
+  assertEquals(1L,count("SELECT count(*) FROM triage_command_audit WHERE case_id=? AND actor_id=? AND operation='triage.clinician_priority_set'",id,prioritizer));
   try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT encrypted_snapshot FROM medicuria_triage_secure_cases_quarantine WHERE case_id=?")){
    s.setObject(1,id);try(ResultSet r=s.executeQuery()){r.next();String raw=new String(r.getBytes(1),java.nio.charset.StandardCharsets.ISO_8859_1);assertFalse(raw.contains(MARKER),"snapshot is ciphertext, no plaintext clinical content");assertFalse(raw.contains("pulse"));}
   }

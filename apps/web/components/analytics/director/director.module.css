@@ -11,3 +11,11 @@
 .page :global(.button-secondary.b){border-color:var(--control-border)}
 .page :global(.cx-search) input{min-height:44px}
 @media(max-width:900px){.page :global(.b),.page :global(.cx-search) input{min-height:48px}}
+/* The mark of a department before its name, and two buttons on one line of a list. */
+.mark{inline-size:16px;block-size:16px;margin-inline-end:7px;vertical-align:-3px;flex:none}
+.acts{display:inline-flex;flex-wrap:wrap;gap:8px}
+/* Department tabs of the Staff page: one line for some thirty departments, scrolled sideways; the page itself never gets wider. */
+.deptTabs.deptTabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding:3px 3px 10px}
+.deptTabs.deptTabs>button{flex:none;white-space:nowrap}
+.page :global(.cx-pages){display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 0 4px}
+@media(max-width:900px){.deptTabs.deptTabs>button{min-height:48px}}

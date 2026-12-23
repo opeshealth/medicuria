@@ -9,6 +9,9 @@ import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.ServicePayment;
+import org.medicuria.workflowrules.WorkflowRule;
+import org.medicuria.workflowrules.WorkflowRules;
 
 /**
  * M11 slices 1 and 2: laboratory orders (FHIR R4 ServiceRequest shape), specimen identity and collection / receipt / rejection (FHIR R4 Specimen shape).
@@ -32,9 +35,19 @@ public final class LabOrderService {
  private static final Set<String> STATUSES = Set.of("REQUESTED", "ACCEPTED", "COLLECTED", "RECEIVED", "PROCESSED", "VERIFIED", "RECOLLECT_REQUIRED", "CANCELLED");
  private final LabKernel k;
 
- public LabOrderService(LabKernel k) { this.k = Objects.requireNonNull(k); }
+ private final ServicePayment.Billing billing;
 
- public record NewOrder(UUID patientId, UUID encounterId, String priority, List<String> tests, String indication, String collectionConstraints, String requestingUnit) {
+ public LabOrderService(LabKernel k) { this(k, ServicePayment.UNCONFIGURED); }
+ /** With billing's answer whether the tests are paid (V1249); without it nothing waits. */
+ public LabOrderService(LabKernel k, ServicePayment.Billing billing) { this.k = Objects.requireNonNull(k); this.billing = Objects.requireNonNull(billing); }
+
+ /** {@code outsideDoctorName}, {@code outsideDoctorPhone}: a paper request of a doctor who does not work here (V1250). It has a visit of its own, for the laboratory only. */
+ public record NewOrder(UUID patientId, UUID encounterId, String priority, List<String> tests, String indication, String collectionConstraints, String requestingUnit, String outsideDoctorName, String outsideDoctorPhone) {
+  /** An order of a doctor of the hospital. */
+  public NewOrder(UUID patientId, UUID encounterId, String priority, List<String> tests, String indication, String collectionConstraints, String requestingUnit) {
+   this(patientId, encounterId, priority, tests, indication, collectionConstraints, requestingUnit, null, null);
+  }
+  boolean outside() { return outsideDoctorName != null || outsideDoctorPhone != null; }
   /** Without a requesting unit: the server stamps the patient's current ward, if any (V862). */
   public NewOrder(UUID patientId, UUID encounterId, String priority, List<String> tests, String indication, String collectionConstraints) {
    this(patientId, encounterId, priority, tests, indication, collectionConstraints, null);
@@ -43,6 +56,15 @@ public final class LabOrderService {
  public record Collection(List<String> identifiersVerified, String labelReadback, String containerCode, Instant collectedAt, String comment) {
   /** Without a collection comment (callers before V741). */
   public Collection(List<String> identifiersVerified, String labelReadback, String containerCode, Instant collectedAt) { this(identifiersVerified, labelReadback, containerCode, collectedAt, null); }
+ }
+
+ /** The visit of a paper request: known to the laboratory alone, so it waits in no doctor's queue. The same command always names the same visit. */
+ public static UUID laboratoryVisit(UUID command) { return UUID.nameUUIDFromBytes(("medicuria.laboratory-visit|" + command).getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+ private static final java.util.regex.Pattern PHONE = java.util.regex.Pattern.compile("\\+?[0-9][0-9 ().-]{5,29}");
+ private static boolean validOutsideDoctor(NewOrder o) {
+  if (!o.outside()) return true;
+  String name = o.outsideDoctorName(), phone = o.outsideDoctorPhone();
+  return name != null && name.strip().length() >= 2 && name.strip().length() <= 120 && name.chars().noneMatch(ch -> ch < 0x20) && phone != null && PHONE.matcher(phone.strip()).matches();
  }
 
  private static String newAccession(Connection c) throws SQLException {
@@ -56,14 +78,17 @@ public final class LabOrderService {
 
  // ---------------------------------------------------------------- slice 1: order + specimen identity
  public Result createOrder(TrustedAccessContext a, UUID command, NewOrder o, Instant now) {
-  String ref = k.guard(a, "lab:order");
+  // The laboratory desk may enter a paper request of an outside doctor, and nothing else: any other order needs the right of a doctor.
+  String ref = o != null && o.outside() && !a.capabilities().contains("lab:order") ? k.guard(a, "lab:outside_request") : k.guard(a, "lab:order");
   if (o == null || o.patientId() == null || o.encounterId() == null || !PRIORITIES.contains(o.priority()) || o.tests() == null || o.tests().isEmpty() || o.tests().size() > 50
       || new HashSet<>(o.tests()).size() != o.tests().size() || !o.tests().stream().allMatch(t -> t != null && CODE.matcher(t).matches())
       || (o.indication() != null && (o.indication().isBlank() || o.indication().length() > 300))
       || (o.collectionConstraints() != null && (o.collectionConstraints().isBlank() || o.collectionConstraints().length() > 300))
       || (o.requestingUnit() != null && (o.requestingUnit().isBlank() || o.requestingUnit().strip().length() > 120))) throw new Refused("invalid_order");
+  if (!validOutsideDoctor(o)) throw new Refused("invalid_outside_doctor");
   String d = digest("lab.order.request", o.patientId().toString(), o.encounterId().toString(), o.priority(), String.join(",", o.tests()), String.valueOf(o.indication()), String.valueOf(o.collectionConstraints()))
-   + (o.requestingUnit() == null ? "" : "|unit=" + o.requestingUnit().strip());
+   + (o.requestingUnit() == null ? "" : "|unit=" + o.requestingUnit().strip())
+   + (o.outside() ? "|outside=" + o.outsideDoctorName().strip() + "|" + o.outsideDoctorPhone().strip() : "");
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.order.request", d);
    if (done != null) return new Result(done, true);
@@ -86,8 +111,9 @@ public final class LabOrderService {
    String unit = o.requestingUnit() != null ? o.requestingUnit().strip()
     : one(c, org.medicuria.facility.api.BedWorkReads.CURRENT_WARD_OF_PATIENT, r -> r.getString(1), a.tenantId(), a.facilityId(), o.patientId());
    String unitSource = o.requestingUnit() != null ? "ORDERER" : unit != null ? "PATIENT_WARD" : null;
-   exec(c, "INSERT INTO lab_orders (tenant_id,facility_id,order_id,command_id,patient_id,encounter_id,ordering_clinician_id,priority,indication,collection_constraints,status,requested_at,requesting_unit,requesting_unit_source) VALUES (?,?,?,?,?,?,?,?,?,?,'REQUESTED',?,?,?)",
-    a.tenantId(), a.facilityId(), id, command, o.patientId(), o.encounterId(), a.actorId(), o.priority(), o.indication() == null ? null : o.indication().strip(), o.collectionConstraints() == null ? null : o.collectionConstraints().strip(), now, unit, unitSource);
+   exec(c, "INSERT INTO lab_orders (tenant_id,facility_id,order_id,command_id,patient_id,encounter_id,ordering_clinician_id,priority,indication,collection_constraints,status,requested_at,requesting_unit,requesting_unit_source,outside_doctor_name,outside_doctor_phone) VALUES (?,?,?,?,?,?,?,?,?,?,'REQUESTED',?,?,?,?,?)",
+    a.tenantId(), a.facilityId(), id, command, o.patientId(), o.encounterId(), a.actorId(), o.priority(), o.indication() == null ? null : o.indication().strip(), o.collectionConstraints() == null ? null : o.collectionConstraints().strip(), now, unit, unitSource,
+    o.outside() ? o.outsideDoctorName().strip() : null, o.outside() ? o.outsideDoctorPhone().strip() : null);
    for (var e : configs.entrySet())
     exec(c, "INSERT INTO lab_order_items (tenant_id,facility_id,item_id,order_id,test_code,test_config_id) VALUES (?,?,?,?,?,?)", a.tenantId(), a.facilityId(), UUID.randomUUID(), id, e.getKey(), e.getValue());
    k.outbox(c, a, "lab_order", id, 1, "lab.order.requested", command, Map.of("orderId", id.toString(), "patientId", o.patientId().toString()));
@@ -227,7 +253,23 @@ public final class LabOrderService {
 
  // ---------------------------------------------------------------- slice 2: collection / receipt / rejection
  public Result collect(TrustedAccessContext a, UUID command, UUID specimenId, Collection col, Instant now) { return collect(a, command, specimenId, col, null, now); }
- public Result collect(TrustedAccessContext a, UUID command, UUID specimenId, Collection col, Integer expectedVersion, Instant now) {
+ public Result collect(TrustedAccessContext a, UUID command, UUID specimenId, Collection col, Integer expectedVersion, Instant now) { return collect(a, command, specimenId, col, expectedVersion, null, now); }
+ /** The ground of payment before service (V1249), decided before the transaction opens so that a slow billing service never holds a lock. */
+ private ServicePayment.Ground paymentGround(TrustedAccessContext a, UUID specimenId, String reason) {
+  record Facts(boolean asked, boolean later, UUID patient, List<UUID> items, boolean overridden) {}
+  Facts f = k.tx(c -> {
+   Object[] o = one(c, "SELECT o.order_id, o.patient_id, o.priority, o.outside_doctor_name IS NOT NULL FROM lab_specimens sp JOIN lab_orders o ON o.tenant_id=sp.tenant_id AND o.facility_id=sp.facility_id AND o.order_id=sp.order_id WHERE sp.specimen_id = ?",
+    r -> new Object[]{r.getObject(1, UUID.class), r.getObject(2, UUID.class), r.getString(3), r.getBoolean(4)}, specimenId);
+   if (o == null) throw new Refused("not_found");
+   // The desk writes the priority of a paper request, so it never spares the patient the cashier; only an admission or an emergency does.
+   return new Facts(WorkflowRules.on(c, a, WorkflowRule.LAB_PAYMENT_BEFORE_COLLECTION), !((Boolean) o[3]) && ServicePayment.urgent((String) o[2]) || ServicePayment.paysLater(c, a, (UUID) o[1]), (UUID) o[1],
+    query(c, "SELECT item_id FROM lab_order_items WHERE order_id = ? ORDER BY item_id", r -> r.getObject(1, UUID.class), o[0]), ServicePayment.overridden(c, a, ServicePayment.LAB, (UUID) o[0]));
+  });
+  // The next sample of an order that a person already let go on: the first reason counts for it too.
+  return ServicePayment.decide(billing, a, ServicePayment.LAB, f.asked() && !(f.overridden() && reason == null), f.later(), f.patient(), f.items(), reason);
+ }
+ /** {@code paymentOverrideReason}: why the sample is taken before the test is paid; recorded with the person's name. */
+ public Result collect(TrustedAccessContext a, UUID command, UUID specimenId, Collection col, Integer expectedVersion, String paymentOverrideReason, Instant now) {
   String ref = k.guard(a, "lab:specimen");
   if (col == null || col.identifiersVerified() == null || col.identifiersVerified().size() < 2 || col.identifiersVerified().size() > 6
       || new HashSet<>(col.identifiersVerified()).size() != col.identifiersVerified().size()
@@ -236,10 +278,14 @@ public final class LabOrderService {
       || col.collectedAt() == null) throw new Refused("invalid_collection");
   String comment = col.comment() == null || col.comment().isBlank() ? null : col.comment().strip();
   if (comment != null && (comment.length() > 500 || comment.chars().anyMatch(ch -> ch < 0x20))) throw new Refused("invalid_collection");
+  String unpaidReason = ServicePayment.reason(paymentOverrideReason);
+  if (!ServicePayment.validReason(unpaidReason)) throw new Refused("invalid_payment_override");
+  ServicePayment.Ground ground = paymentGround(a, specimenId, unpaidReason);
   // V741: the comment joins the digest only when present, so a retry of an earlier request without one still replays.
-  String d = comment == null
+  String d0 = comment == null
    ? digest("lab.specimen.collect", specimenId.toString(), String.join(",", col.identifiersVerified()), col.labelReadback(), col.containerCode(), col.collectedAt().toString())
    : digest("lab.specimen.collect", specimenId.toString(), String.join(",", col.identifiersVerified()), col.labelReadback(), col.containerCode(), col.collectedAt().toString(), comment);
+  String d = unpaidReason == null ? d0 : digest("lab.specimen.collect", d0, unpaidReason);
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.specimen.collect", d);
    if (done != null) return new Result(done, true);
@@ -253,6 +299,9 @@ public final class LabOrderService {
    if (!s[2].equals(col.labelReadback())) throw new Refused("label_mismatch");
    // The form gives the time to the minute: a sample taken in the same minute as the request is accepted.
    if (col.collectedAt().isAfter(now) || col.collectedAt().isBefore(((Instant) s[6]).truncatedTo(java.time.temporal.ChronoUnit.MINUTES))) throw new Refused("invalid_collection_time");
+   // Payment before service (V1249). Inside the command, so a retry of a collection already done is answered as done.
+   if (ground.refusal() != null) throw new Refused(ground.refusal());
+   ServicePayment.record(c, a, "M11", ref, ServicePayment.LAB, (UUID) s[3], (UUID) s[4], command, ground, now);
    if (exec(c, "UPDATE lab_specimens SET status='COLLECTED', version=version+1, container_code=?, collected_by=?, collected_at=?, identifiers_verified=?, collect_label_readback=? WHERE specimen_id=? AND status='AWAITING_COLLECTION' AND version=?",
      col.containerCode(), a.actorId(), col.collectedAt(), col.identifiersVerified().toArray(new String[0]), col.labelReadback(), specimenId, s[1]) != 1) throw new Refused("specimen_state");
    if (comment != null && exec(c, "INSERT INTO lab_specimen_collect_comments (tenant_id,facility_id,specimen_id,comment,written_by,written_at) VALUES (?,?,?,?,?,?)",
@@ -390,6 +439,11 @@ public final class LabOrderService {
    default -> null;
   };
   if (event != null) k.outbox(c, a, "lab_order", orderId, version + 1L, event, correlation, Map.of("orderId", orderId.toString()));
+  // The whole order is validated: it is in the doctor's lists from now on, so the doctor (and the ward of a patient in a bed) is told now.
+  if ("VERIFIED".equals(to)) {
+   UUID[] who = one(c, "SELECT patient_id, ordering_clinician_id FROM lab_orders WHERE order_id = ?", r -> new UUID[]{r.getObject(1, UUID.class), r.getObject(2, UUID.class)}, orderId);
+   LabReadyNotices.validated(c, k, a, orderId, who[0], who[1], correlation);
+  }
   return version + 1;
  }
 
@@ -401,13 +455,13 @@ public final class LabOrderService {
  private static final String ORDER_COLS = "order_id,patient_id,encounter_id,ordering_clinician_id,priority,indication,collection_constraints,status,version,requested_at,accepted_at,"
   + LAST_CALL.formatted("pc.called_at") + "," + LAST_CALL.formatted("pc.outcome") + ","
   + LAST_CALL.formatted("(SELECT pr.display_name FROM practitioner_registry pr WHERE pr.tenant_id = pc.tenant_id AND pr.facility_id = pc.facility_id AND pr.practitioner_id = pc.called_by)") + ",requesting_unit,"
-  + RETURN.formatted("rt.reason_code") + "," + RETURN.formatted("rt.note") + "," + RETURN.formatted("rt.returned_at");
- private static final LabKernel.RowMap<Map<String, Object>> ORDER_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName", "requestingUnit", "returnReasonCode", "returnNote", "returnedAt");
- private static final LabKernel.RowMap<Map<String, Object>> ORDER_LIST_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName", "requestingUnit", "returnReasonCode", "returnNote", "returnedAt", "testCodes", "releasedAt",
-  "testNames", "specimenTypeCodes", "accessionNos", "mainResultTestCode", "mainResultAnalyteCode", "mainResultValueKind", "mainResultValueNumeric", "mainResultValueText", "mainResultUnit", "mainResultInterpretation", "mainResultStatus", "latestReportId");
+  + RETURN.formatted("rt.reason_code") + "," + RETURN.formatted("rt.note") + "," + RETURN.formatted("rt.returned_at") + ",outside_doctor_name,outside_doctor_phone";
+ private static final LabKernel.RowMap<Map<String, Object>> ORDER_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName", "requestingUnit", "returnReasonCode", "returnNote", "returnedAt", "outsideDoctorName", "outsideDoctorPhone");
+ private static final LabKernel.RowMap<Map<String, Object>> ORDER_LIST_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName", "requestingUnit", "returnReasonCode", "returnNote", "returnedAt", "outsideDoctorName", "outsideDoctorPhone", "testCodes", "releasedAt",
+  "testNames", "specimenTypeCodes", "accessionNos", "mainResultTestCode", "mainResultAnalyteCode", "mainResultValueKind", "mainResultValueNumeric", "mainResultValueText", "mainResultUnit", "mainResultInterpretation", "mainResultStatus", "latestReportId", "reportAcknowledged", "orderedByMe");
  /** Most rows one order list answers; the answer always carries the full count beside them (listOrdersPage), so a shorter list is never silent. */
  private static final int LIST_ROWS = 500;
- private static final String LIST_FILTER = " WHERE (?::text IS NULL OR status = ?) AND (?::uuid IS NULL OR patient_id = ?) AND (? OR patient_id = ANY(?))";
+ private static final String LIST_FILTER = " WHERE (?::text IS NULL OR status = ?) AND (?::uuid IS NULL OR patient_id = ?) AND (? OR patient_id = ANY(?) OR ordering_clinician_id = ?)";
 
  /** Registered names of staff by id (text keys, as the read models carry them). A person who is not in the register has no entry. */
  static Map<String, String> staffNames(Connection c, java.util.Collection<UUID> ids) throws SQLException {
@@ -424,10 +478,12 @@ public final class LabOrderService {
   var names = staffNames(c, ids);
   for (var row : rows) for (int i = 0; i < idThenName.length; i += 2) row.put(idThenName[i + 1], row.get(idThenName[i]) == null ? null : names.get(String.valueOf(row.get(idThenName[i]))));
  }
- /** The short record number shown for a patient, from M01's own rule. */
- static void putRecordNumber(Map<String, Object> row) {
-  Object patient = row.get("patientId");
-  row.put("patientRecordNumber", patient == null ? null : org.medicuria.registration.api.PatientRecordNumbers.of(UUID.fromString(String.valueOf(patient))));
+ /** Adds the hospital patient number to rows that name a patient: one read for the whole list. */
+ static void putRecordNumbers(Connection c, List<Map<String, Object>> rows) throws SQLException {
+  Map<Map<String, Object>, UUID> of = new IdentityHashMap<>();
+  for (var row : rows) if (row.get("patientId") != null) of.put(row, UUID.fromString(String.valueOf(row.get("patientId"))));
+  var numbers = org.medicuria.registration.api.PatientRecordNumbers.of(c, of.values());
+  for (var row : rows) row.put("patientRecordNumber", of.get(row) == null ? null : numbers.get(of.get(row)));
  }
  private static final LabKernel.RowMap<Map<String, Object>> SPECIMEN_ROW = LabRows.map("specimenId", "orderId", "patientId", "accessionNo", "specimenTypeCode", "replacesSpecimenId", "status", "version", "containerCode", "collectedAt", "receivedAt", "rejectedAt", "rejectReasonCode", "identifiersVerified", "collectedByName", "collectedByMe");
  private static final String SPECIMEN_COLS = "specimen_id,order_id,patient_id,accession_no,specimen_type_code,replaces_specimen_id,status,version,container_code,collected_at,received_at,rejected_at,reject_reason_code,identifiers_verified,"
@@ -446,7 +502,7 @@ public final class LabOrderService {
   return k.tx(c -> {
    var rows = orderRows(c, a, status, patientId);
    Object total = rows.size() < LIST_ROWS ? (Object) rows.size() : one(c, "SELECT count(*) FROM lab_orders" + LIST_FILTER, r -> r.getLong(1),
-    status, status, patientId, patientId, facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()));
+    status, status, patientId, patientId, facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()), a.actorId());
    Map<String, Object> out = new LinkedHashMap<>();
    out.put("orders", rows);
    out.put("total", total);
@@ -464,14 +520,17 @@ public final class LabOrderService {
      + "ARRAY(SELECT coalesce(cv.display, i.test_code) FROM lab_order_items i JOIN lab_config_versions cv ON cv.tenant_id=i.tenant_id AND cv.facility_id=i.facility_id AND cv.config_id=i.test_config_id WHERE i.tenant_id=lab_orders.tenant_id AND i.facility_id=lab_orders.facility_id AND i.order_id=lab_orders.order_id ORDER BY i.test_code),"
      + "ARRAY(SELECT DISTINCT cv.specimen_type_code FROM lab_order_items i JOIN lab_config_versions cv ON cv.tenant_id=i.tenant_id AND cv.facility_id=i.facility_id AND cv.config_id=i.test_config_id WHERE i.tenant_id=lab_orders.tenant_id AND i.facility_id=lab_orders.facility_id AND i.order_id=lab_orders.order_id AND cv.specimen_type_code IS NOT NULL ORDER BY cv.specimen_type_code),"
      + "ARRAY(SELECT sp.accession_no FROM lab_specimens sp WHERE sp.tenant_id=lab_orders.tenant_id AND sp.facility_id=lab_orders.facility_id AND sp.order_id=lab_orders.order_id AND sp.status<>'REJECTED' ORDER BY sp.created_at, sp.specimen_id),"
-     + "mr.main_test,mr.main_analyte,mr.main_kind,mr.main_numeric,mr.main_text,mr.main_unit,mr.main_flag,mr.main_state,(SELECT rp.report_id FROM lab_reports rp WHERE rp.tenant_id=lab_orders.tenant_id AND rp.facility_id=lab_orders.facility_id AND rp.order_id=lab_orders.order_id ORDER BY rp.report_version DESC LIMIT 1) FROM lab_orders "
+     + "mr.main_test,mr.main_analyte,mr.main_kind,mr.main_numeric,mr.main_text,mr.main_unit,mr.main_flag,mr.main_state,(SELECT rp.report_id FROM lab_reports rp WHERE rp.tenant_id=lab_orders.tenant_id AND rp.facility_id=lab_orders.facility_id AND rp.order_id=lab_orders.order_id ORDER BY rp.report_version DESC LIMIT 1),"
+     // Whether somebody confirmed reading the latest report: a colleague's list may then drop it; the doctor who asked keeps it until they read it.
+     + "EXISTS (SELECT 1 FROM lab_report_acknowledgements k WHERE k.tenant_id=lab_orders.tenant_id AND k.facility_id=lab_orders.facility_id AND k.report_id=(SELECT rp.report_id FROM lab_reports rp WHERE rp.tenant_id=lab_orders.tenant_id AND rp.facility_id=lab_orders.facility_id AND rp.order_id=lab_orders.order_id ORDER BY rp.report_version DESC LIMIT 1)),"
+     + "ordering_clinician_id = ? FROM lab_orders "
      + "LEFT JOIN LATERAL (SELECT r.test_code AS main_test,r.analyte_code AS main_analyte,r.value_kind AS main_kind,r.value_numeric AS main_numeric,r.value_text AS main_text,r.unit AS main_unit,r.interpretation AS main_flag,r.status AS main_state "
      + "FROM lab_results r WHERE r.tenant_id=lab_orders.tenant_id AND r.facility_id=lab_orders.facility_id AND r.order_id=lab_orders.order_id AND r.status IN ('ENTERED','VERIFIED') AND r.value_kind<>'NOT_PERFORMED' "
      + "ORDER BY (CASE WHEN r.interpretation LIKE 'CRITICAL%' THEN 0 WHEN r.interpretation='OUTSIDE_REFERENCE' THEN 1 ELSE 2 END), (r.status='ENTERED'), r.test_code, r.analyte_code, r.result_id LIMIT 1) mr ON true"
      + LIST_FILTER + " ORDER BY requested_at DESC, order_id LIMIT " + LIST_ROWS, ORDER_LIST_ROW,
-     status, status, patientId, patientId, facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()));
+     a.actorId(), status, status, patientId, patientId, facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()), a.actorId());
+   putRecordNumbers(c, rows);
    for (var row : rows) {
-    putRecordNumber(row);
     // A value no range was set up for says so, as on the results themselves.
     if (row.get("mainResultStatus") != null && row.get("mainResultInterpretation") == null) row.put("mainResultInterpretation", "NOT_EVALUATED");
    }
@@ -480,11 +539,31 @@ public final class LabOrderService {
    return rows;
  }
 
+ /** Adds the payment facts of V1249 to orders whose sample is still awaited, for the people who take samples and for the doctor on their own orders. Billing is asked once for the whole list. */
+ public void putPayment(TrustedAccessContext a, List<Map<String, Object>> orders) {
+  boolean desk = a.capabilities().contains("lab:specimen");
+  var waiting = orders.stream().filter(o -> (desk || a.actorId().toString().equals(String.valueOf(o.get("orderingClinicianId")))) && Set.of("REQUESTED", "ACCEPTED", "RECOLLECT_REQUIRED").contains(String.valueOf(o.get("status")))).toList();
+  if (waiting.isEmpty()) return;
+  Map<UUID, List<UUID>> items = new HashMap<>();
+  Set<UUID> patients = new HashSet<>(), later = new HashSet<>();
+  waiting.forEach(o -> { items.put(UUID.fromString(String.valueOf(o.get("orderId"))), new ArrayList<>()); patients.add(UUID.fromString(String.valueOf(o.get("patientId")))); });
+  boolean asked = k.tx(c -> {
+   query(c, "SELECT order_id, item_id FROM lab_order_items WHERE order_id = ANY(?)", r -> items.get(r.getObject(1, UUID.class)).add(r.getObject(2, UUID.class)), c.createArrayOf("uuid", items.keySet().toArray()));
+   later.addAll(ServicePayment.paysLater(c, a, patients));
+   return WorkflowRules.on(c, a, WorkflowRule.LAB_PAYMENT_BEFORE_COLLECTION);
+  });
+  var answer = billing.read(a, ServicePayment.LAB, items.values().stream().flatMap(List::stream).toList(), patients);
+  for (var o : waiting) {
+   UUID patient = UUID.fromString(String.valueOf(o.get("patientId")));
+   ServicePayment.tag(o, asked, o.get("outsideDoctorName") == null && ServicePayment.urgent(String.valueOf(o.get("priority"))) || later.contains(patient), answer, patient, items.get(UUID.fromString(String.valueOf(o.get("orderId")))));
+  }
+ }
+
  public Map<String, Object> orderDetail(TrustedAccessContext a, UUID orderId) {
   k.guard(a, "lab:read");
   return k.tx(c -> {
    Map<String, Object> o = one(c, "SELECT " + ORDER_COLS + " FROM lab_orders WHERE order_id = ?", ORDER_ROW, orderId);
-   if (o == null || !inScope(a, UUID.fromString((String) o.get("patientId")))) throw new Refused("not_found");
+   if (o == null || !(a.actorId().toString().equals(String.valueOf(o.get("orderingClinicianId"))) || inScope(a, UUID.fromString((String) o.get("patientId"))))) throw new Refused("not_found");
    o.put("tests", query(c, "SELECT test_code FROM lab_order_items WHERE order_id = ? ORDER BY test_code", r -> r.getString(1), orderId));
    // The ids billing keeps against each ordered test: the Accept panel asks billing for the payment state of these, and nothing else.
    o.put("itemIds", query(c, "SELECT item_id::text FROM lab_order_items WHERE order_id = ? ORDER BY test_code, item_id", r -> r.getString(1), orderId));
@@ -497,6 +576,8 @@ public final class LabOrderService {
      + "JOIN lab_sendout_events rev ON rev.tenant_id=s.tenant_id AND rev.facility_id=s.facility_id AND rev.sendout_id=s.sendout_id AND rev.event_kind='REVIEWED' "
      + "WHERE s.order_id = ? AND s.status = 'REVIEWED' ORDER BY rev.performed_at, s.sendout_no",
     LabRows.map("sendoutId", "sendoutNo", "testText", "outsideLabName", "resultText", "theirReportNo", "comment", "reviewedAt"), orderId));
+   // The outside laboratory's answer is a result of the patient: showing it is a read.
+   if (!((List<?>) o.get("outsideResults")).isEmpty()) org.medicuria.persistence.RecordReadAudit.write(c, a, UUID.fromString((String) o.get("patientId")), "lab_result:read");
    o.put("panels", query(c, "SELECT i.test_code,c.version,c.required_analytes,CASE WHEN c.required_analytes IS NOT NULL THEN ARRAY(SELECT a FROM unnest(c.required_analytes) a " +
     "WHERE NOT EXISTS(SELECT FROM lab_results r WHERE (r.tenant_id,r.facility_id,r.order_id,r.test_code,r.analyte_code)=" +
     "(i.tenant_id,i.facility_id,i.order_id,i.test_code,a) AND r.status='VERIFIED') ORDER BY a) END " +
@@ -525,7 +606,7 @@ public final class LabOrderService {
     + "ORDER BY sp.received_at, sp.specimen_id LIMIT 500",
     LabRows.map("specimenId", "orderId", "accessionNo", "specimenTypeCode", "receivedAt", "priority", "orderStatus", "enteredResults", "verifiedResults", "patientId", "testCodes", "testNames", "requestedAt"),
     facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()));
-   rows.forEach(LabOrderService::putRecordNumber);
+   putRecordNumbers(c, rows);
    return rows; });
  }
 }

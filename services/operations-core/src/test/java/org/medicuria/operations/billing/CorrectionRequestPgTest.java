@@ -69,8 +69,14 @@ final class CorrectionRequestPgTest {
   ready();var d=new Desk();var f=d.f;UUID inv=f.issuedInvoice();
   for(long part:new long[]{7,333,1,859,1000})d.adjustments.creditNote(f.c(f.issuer),inv,f.m("amountMinor",part,"reason","part"));
   assertEquals(2200L,host.admin().queryForObject("SELECT credited_minor FROM medicuria_operations.m19_invoices WHERE facility_id=? AND invoice_id=?",Long.class,f.fac,inv));
+  assertEquals("SETTLED",f.invoice(inv).get("status"),"nothing is left to pay");
   var t=host.admin().queryForMap("SELECT COALESCE(sum(CASE WHEN account_code='A_TAX' THEN debit_minor END),0) tax,COALESCE(sum(CASE WHEN account_code='A_REV' THEN debit_minor END),0) net FROM medicuria_operations.m19_journal_lines WHERE facility_id=?",f.fac);
   assertEquals(200L,((Number)t.get("tax")).longValue());assertEquals(2000L,((Number)t.get("net")).longValue());
+  // the database still refuses a settled bill whose money and credits are not exactly its total
+  UUID open=f.issuedInvoice();d.adjustments.creditNote(f.c(f.issuer),open,f.m("amountMinor",2199,"reason","all but one"));
+  assertEquals("ISSUED",f.invoice(open).get("status"));
+  var refused=assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->host.admin().update("UPDATE medicuria_operations.m19_invoices SET status='SETTLED',settled_at=now(),version=version+1 WHERE facility_id=? AND invoice_id=?",f.fac,open));
+  assertTrue(String.valueOf(refused.getMessage()).contains("m19_inv_settled_balance"));
   f.balancedLedger();
  }
 

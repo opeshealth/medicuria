@@ -125,6 +125,19 @@ test("schedule UI: S02 queued only, future-and-30-day validation, confirmation, 
  assert.ok(ui.includes('(screen==="M37-S02"||screen==="M37-S04")'));
 });
 
+test("one notification opens on its own page for every role, and the list links to it",async()=>{
+ const {readFileSync}=await import("node:fs");const at=p=>readFileSync(new URL("../apps/web/"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
+ const page=at("app/workforce/clinical/[screenId]/page.tsx"),list=at("components/dashboards/doctor/drawn/DoctorNotifications.tsx");
+ const branch=page.slice(page.indexOf('if(screenId==="M37-S01"||screenId==="M37-S02")'));
+ const answer=branch.slice(0,branch.indexOf("<InboxNotificationDetail"));
+ assert.ok(answer.length<700,"the detail is answered in the first notifications branch, which every request of these addresses takes");
+ assert.match(answer,/if\(notification===undefined\)return <DoctorNotifications\/>;/);
+ assert.match(answer,/!validRecordId\.test\(notification\)\)notFound\(\);/);
+ assert.equal(page.split("<InboxNotificationDetail").length,2,"answered once");
+ assert.match(list,/href=\{notificationHref\(pick\.id\)\}>\{t\.details\}/);
+ assert.match(list,/if\(!wanted\)return;setChosen\(wanted\)/,"the bell opens the chosen notification for every role");
+});
+
 test("M37: the loading label is localized, one language at a time",async()=>{
  const {readFileSync}=await import("node:fs");
  const src=readFileSync(new URL("../apps/web/components/notifications/NotificationWorkbench.tsx",import.meta.url),"utf8");

@@ -99,6 +99,14 @@ services:
       MEDICURIA_M14_REQUESTS_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_M14_REQUESTS_CLIENT_ID: medicuria-synthetic-m14-requests
       MEDICURIA_M14_REQUESTS_CLIENT_SECRET_FILE: /run/medicuria/m14_requests_client_secret
+      # A corrected identity ends the check-in proofs, and a recorded death the appointments, at M02 (init/round3-links.sh makes the client; the
+      # actor id arrives in service.env).
+      MEDICURIA_M01_SCHEDULING_ORIGIN: https://scheduling-api-synthetic.test:8443
+      MEDICURIA_M01_SCHEDULING_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
+      MEDICURIA_M01_SCHEDULING_AUDIENCE: medicuria-synthetic-scheduling
+      MEDICURIA_M01_SCHEDULING_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_M01_SCHEDULING_CLIENT_ID: medicuria-synthetic-m01-scheduling
+      MEDICURIA_M01_SCHEDULING_CLIENT_SECRET_FILE: /run/medicuria/m01_scheduling_client_secret
       # M08 reads the active, reviewed M30 formulary and rule package as a service principal (the issuer client is made by init/clinical-peers.sh; the actor id
       # arrives in service.env). The governed M08 settings and the M30 package of this key come from e2e/seed-demo-clinical-config.mjs.
       MEDICURIA_M08_CONTENT_ORIGIN: https://content-api-synthetic.test:8443
@@ -353,6 +361,9 @@ services:
       MEDICURIA_EDGE_HTTP2: ${MEDICURIA_EDGE_HTTP2:-1}
       MEDICURIA_EDGE_UPSTREAM_SOCKETS: ${MEDICURIA_EDGE_UPSTREAM_SOCKETS:-64}
       MEDICURIA_EDGE_KEEPALIVE_MS: ${MEDICURIA_EDGE_KEEPALIVE_MS:-65000}
+      # 1 only when the published port is reachable by the server's own reverse proxy alone (compose.live.yaml): then the sign-in limit counts by the
+      # address that proxy saw. registers/facility-settings.d/sign-in-tries.json
+      MEDICURIA_EDGE_BEHIND_PROXY: ${MEDICURIA_EDGE_BEHIND_PROXY:-0}
       MEDICURIA_EDGE_MAX_BODY_BYTES: ${MEDICURIA_EDGE_MAX_BODY_BYTES:-209715200}
       MEDICURIA_SYNTHETIC_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
       MEDICURIA_SYNTHETIC_WEB_HOST: ${MEDICURIA_SYNTHETIC_WEB_HOST:-web-synthetic.test}
@@ -408,7 +419,7 @@ services:
       MEDICURIA_NUTRITION_RELAY_AUDIENCE: medicuria-synthetic-nutrition
       MEDICURIA_NUTRITION_RELAY_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
       MEDICURIA_NUTRITION_RELAY_CONSENT_ORIGIN: https://privacy-api-synthetic.test:8443
-      MEDICURIA_NUTRITION_RELAY_RECIPIENT: SYNTHETIC_CARE_TEAM
+      MEDICURIA_NUTRITION_RELAY_RECIPIENT: CARE_TEAM
       MEDICURIA_NUTRITION_RELAY_WRITER_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_NUTRITION_RELAY_WRITER_CLIENT_ID: medicuria-synthetic-m07-writer
       MEDICURIA_NUTRITION_RELAY_WRITER_CLIENT_SECRET_FILE: /run/medicuria/writer_client_secret
@@ -470,7 +481,9 @@ services:
       MEDICURIA_CLINICAL_OIDC_AUDIENCE: medicuria-synthetic-clinical
       # Lets the BFF keep an exchanged clinical token in memory. It must equal what clinical-core accepts: the synthetic verifier
       # (SyntheticTestIdentityVerifier) applies OidcTemporalFence's recent-authentication limit of 300 seconds. Unset, no clinical token is cached.
-      MEDICURIA_OIDC_MAX_LOGIN_AGE_SECONDS: "300"
+      # How old a sign-in may be when the clinical service still takes its token: the same day as in SyntheticTestIdentityVerifier. The issuer ends
+      # a session at the hospital's own setting, which is shorter.
+      MEDICURIA_OIDC_MAX_LOGIN_AGE_SECONDS: "86400"
       MEDICURIA_SCHEDULING_OIDC_AUDIENCE: medicuria-synthetic-scheduling
       MEDICURIA_HR_OIDC_AUDIENCE: medicuria-synthetic-hr
       MEDICURIA_NUTRITION_OIDC_AUDIENCE: medicuria-synthetic-nutrition

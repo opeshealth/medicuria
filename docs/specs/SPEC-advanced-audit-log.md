@@ -138,3 +138,10 @@ Each item is opened, explained and closed by the officer with a note; closing it
 1. Retention is 10 years until the hospital's legal adviser confirms.
 2. The Hospital director sees summaries and the "Needs review" list, not every record.
 3. The Hospital director reviews alerts about the Privacy and audit officer's own activity.
+
+## Decision (owner, 23 December 2026): the activity log
+This replaces success criterion 6 and any earlier decision that kept IT away from the log. Heads of department read the log of their own department; the hospital administrator, the hospital director (also acting and deputy), the IT department and the privacy and audit officer read all of it.
+- Page: `/workforce/activity-log`, from the name menu, My department (heads) and the director's Quality and safety page. The older audit screens stay, with their own rights: the activity log does not open them, and it shows no clinical content, only who did what, when, about which patient or person, and the result.
+- Rights: `m34:activity_all` and `m34:activity_department`. The starting choice is in `job-accounts.catalog` and `pilot-roles.catalog`; afterwards an administrator adds or removes them for a job like any other right (`job_roles_activity_log_v1.sql`).
+- The audit service works out which departments a person heads. A head for whom it has none is told why nothing is shown and that human resources can link the sign-in to the department.
+- A patient is named only to a reader who may see patients; others see a record number. Reading, printing and exporting the log are themselves recorded.

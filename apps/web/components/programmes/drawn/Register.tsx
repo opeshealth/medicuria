@@ -6,10 +6,10 @@
  */
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import Link from "next/link";
-import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import {Download,Eye,Paperclip,Pencil,Plus,Printer,Search} from "lucide-react";
 import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
-import {SPEC,type Screen,type Step} from "../../../lib/programmes/drawn/spec.generated.ts";
+import {SPEC,type Step} from "../../../lib/programmes/drawn/spec.generated.ts";
 import {WHY_ATTACH,WHY_CORRECT,connectorOf,stateLabel,stepWrite,whyNoCreate,whyNoRead,whyNoStep,type Item} from "../../../lib/programmes/drawn/connectors.ts";
 import {canCreate,csvOf,fieldLabel,pick,searchText,showValue,stateCounts,stepLabel,stepsFor,titleField,type Lang} from "../../../lib/programmes/drawn/logic.ts";
 import {canOpen,hrefOf,type RoleId} from "../../../lib/programmes/drawn/routes.ts";

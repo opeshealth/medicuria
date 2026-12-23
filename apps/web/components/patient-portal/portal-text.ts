@@ -65,7 +65,7 @@ const EN={
  invoice:"Invoice",date:"Date",total:"Total",yourShare:"Your share",ask:"Ask about this bill",pay:"Start payment",receipt:"Receipt",
  askNo:"Not connected: the billing service has no question about a bill yet. Ask the cashier.",
  // prefs
- request:"Request",newValue:"New value",askChange:"Ask for a change",reqLanguage:"Language",reqChannel:"Contact channel",reqPrivacy:"Privacy preference",reqCorrect:"Correct my details",
+ request:"Request",newValue:"New value",askChange:"Ask for a change",askCopy:"Ask for a copy of my record",askCopySubject:"Copy of my record",askCopyBody:"Please prepare a copy of my medical record. Period wanted: all my visits. I will collect it at the hospital.",reqLanguage:"Language",reqChannel:"Contact channel",reqPrivacy:"Privacy preference",reqCorrect:"Correct my details",
  recordItem:"Record item",done:"Done",
  // reports / notices / help
  register:"Register",reportsNo:"No data",noticesNo:"The portal service returns no notifications yet, so none are listed. Unread messages and open bills are on My work.",
@@ -97,7 +97,7 @@ const FR:Words={
  familyActing:"Vous consultez le dossier d'une autre personne. Vous ne pouvez voir et faire que ce qui vous a été autorisé.",
  invoice:"Facture",date:"Date",total:"Total",yourShare:"Votre part",ask:"Question sur la facture",pay:"Démarrer le paiement",receipt:"Reçu",
  askNo:"Non connecté : le service de facturation n'a pas encore de question sur une facture. Demandez à la caisse.",
- request:"Demande",newValue:"Nouvelle valeur",askChange:"Demander",reqLanguage:"Langue",reqChannel:"Canal de contact",reqPrivacy:"Confidentialité",reqCorrect:"Corriger mes informations",
+ request:"Demande",newValue:"Nouvelle valeur",askChange:"Demander",askCopy:"Demander une copie de mon dossier",askCopySubject:"Copie de mon dossier",askCopyBody:"Merci de préparer une copie de mon dossier médical. Période souhaitée : toutes mes visites. Je la retirerai à l’hôpital.",reqLanguage:"Langue",reqChannel:"Canal de contact",reqPrivacy:"Confidentialité",reqCorrect:"Corriger mes informations",
  recordItem:"Élément du dossier",done:"Fait",
  register:"Registre",reportsNo:"Aucune donnée",noticesNo:"Le service du portail ne renvoie pas encore de notifications : aucune n'est listée. Les messages non lus et les factures ouvertes sont dans Mon travail.",
  noticeSettings:"Réglages",markAllRead:"Tout marquer lu",when2:"Quand",messageCol:"Message",priority:"Priorité",commonTasks:"Tâches courantes",

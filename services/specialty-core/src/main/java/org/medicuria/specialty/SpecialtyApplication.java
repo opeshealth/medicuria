@@ -41,8 +41,10 @@ public class SpecialtyApplication{
    if(!permissions.contains(permission))throw new Problem("permission_denied");
   }
  }
+ /** Episodes of the specialties the hospital keeps apart (mental health by default) are shown and changed only with this right, on top of the usual one. */
+ public static final String RESTRICTED="m17:restricted_specialty";
  public static final Set<String> PERMISSIONS=Set.of("m17:read","m17:enrol","m17:assess","m17:advance",
-  "m17:followup","m17:link","m17:close","m17:cancel","m17:configure","m17:approve_config","m17:statistics_read");
+  "m17:followup","m17:link","m17:close","m17:cancel","m17:configure","m17:approve_config","m17:statistics_read",RESTRICTED);
  public static final class Problem extends RuntimeException{
   public final String code;
   public Problem(String code){super(code);this.code=code;}

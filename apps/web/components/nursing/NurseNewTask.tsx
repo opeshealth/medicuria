@@ -16,6 +16,7 @@
 import {DateInput} from "../ui/DateInput";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {Check,X} from "lucide-react";
+import {WordIcon} from "../ui/WordIcon";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
@@ -113,27 +114,27 @@ export function NurseNewTask({onClose,onSaved,initialTo=""}:{onClose:()=>void;on
  return <form className="cx-form" aria-labelledby="nt-new-title" noValidate data-nurse-new-task="" onSubmit={e=>{e.preventDefault();void save();}}>
   <h3 id="nt-new-title">{t.title}</h3>
   <div className="cx-fields">
-   <label>{t.patientOpt}<select className="in" id="nt-new-patient" value={f.encounter} disabled={!!patientWhy} aria-describedby={patientWhy?"nt-new-patient-why":undefined} onChange={e=>set("encounter")(e.target.value)}>
+   <label><WordIcon words={t.patientOpt}/>{t.patientOpt}<select className="in" id="nt-new-patient" value={f.encounter} disabled={!!patientWhy} aria-describedby={patientWhy?"nt-new-patient-why":undefined} onChange={e=>set("encounter")(e.target.value)}>
     <option value="">{t.noPatient}</option>{(beds.rows??[]).map(r=><option key={r.encounterId} value={r.encounterId}>{patientLabel(who[r.patientId],lang)} · {t.bed} {r.bed}</option>)}</select>
     {patientWhy&&<span id="nt-new-patient-why" className="visually-hidden">{patientWhy}</span>}</label>
-   <label>{t.what}<input className="in" id="nt-new-what" autoComplete="off" maxLength={500} value={f.what} onChange={e=>set("what")(e.target.value)}/></label>
-   <label>{t.to}<select className="in" id="nt-new-to" value={f.to} disabled={!!staffWhy} aria-describedby={staffWhy?"nt-new-to-why":undefined} onChange={e=>set("to")(e.target.value)}>
+   <label><WordIcon words={t.what}/>{t.what}<input className="in" id="nt-new-what" autoComplete="off" maxLength={500} value={f.what} onChange={e=>set("what")(e.target.value)}/></label>
+   <label><WordIcon words={t.to}/>{t.to}<select className="in" id="nt-new-to" value={f.to} disabled={!!staffWhy} aria-describedby={staffWhy?"nt-new-to-why":undefined} onChange={e=>set("to")(e.target.value)}>
     <option value="">{t.choose}</option>{people.map(e=><option key={e.userRef!} value={e.userRef!}>{e.displayName}</option>)}</select>
     {staffWhy&&<span id="nt-new-to-why" className="visually-hidden">{staffWhy}</span>}</label>
-   <label>{t.ins}<textarea className="in" id="nt-new-ins" rows={2} maxLength={2000} value={f.ins} onChange={e=>set("ins")(e.target.value)}/></label>
-    <label>{t.due}<DateInput className="in" id="nt-new-due" type="datetime-local" value={f.due} onChange={e=>set("due")(e.target.value)}/></label>
-    <label>{t.often}<select className="in" id="nt-new-often" value={f.often} onChange={e=>set("often")(e.target.value)}>
+   <label><WordIcon words={t.ins}/>{t.ins}<textarea className="in" id="nt-new-ins" rows={2} maxLength={2000} value={f.ins} onChange={e=>set("ins")(e.target.value)}/></label>
+    <label><WordIcon words={t.due}/>{t.due}<DateInput className="in" id="nt-new-due" type="datetime-local" value={f.due} onChange={e=>set("due")(e.target.value)}/></label>
+    <label><WordIcon words={t.often}/>{t.often}<select className="in" id="nt-new-often" value={f.often} onChange={e=>set("often")(e.target.value)}>
      <option value="ONCE">{t.once}</option><option value="DAILY">{t.daily}</option><option value="WEEKLY">{t.weekly}</option>
      {([["EVERY_2H",t.h2],["EVERY_4H",t.h4],["EVERY_8H",t.h8],["TWICE_DAILY",t.twice]] as const).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
     {repeats&&<>
-     <label>{t.hour}<select className="in" id="nt-new-hour" value={f.hour} onChange={e=>set("hour")(e.target.value)}>
+     <label><WordIcon words={t.hour}/>{t.hour}<select className="in" id="nt-new-hour" value={f.hour} onChange={e=>set("hour")(e.target.value)}>
       {["08","10","12","14","16","18","20"].map(h=><option key={h} value={h}>{h}</option>)}</select></label>
-     <label>{t.times}<select className="in" id="nt-new-times" value={f.times} onChange={e=>set("times")(e.target.value)}>
+     <label><WordIcon words={t.times}/>{t.times}<select className="in" id="nt-new-times" value={f.times} onChange={e=>set("times")(e.target.value)}>
       {["2","3","4","6","8","12"].map(n=><option key={n} value={n}>{n}</option>)}</select></label></>}
-    <label>{t.priority}<select className="in" id="nt-new-pri" value={f.pri} onChange={e=>set("pri")(e.target.value)}>
+    <label><WordIcon words={t.priority}/>{t.priority}<select className="in" id="nt-new-pri" value={f.pri} onChange={e=>set("pri")(e.target.value)}>
      <option value="ROUTINE">{t.routine}</option><option value="URGENT">{t.urgent}</option></select></label>
    {/* Not drawn: shown only when the hospital has more than one active task category (the command needs one). */}
-   {active.length>1&&<label>{t.kind}<select className="in" id="nt-new-kind" value={f.policy} onChange={e=>set("policy")(e.target.value)}>
+   {active.length>1&&<label><WordIcon words={t.kind}/>{t.kind}<select className="in" id="nt-new-kind" value={f.policy} onChange={e=>set("policy")(e.target.value)}>
     <option value="">{t.choose}</option>{active.map(p=><option key={str(p.policyId)} value={str(p.policyId)}>{str(p.categoryDisplay)||str(p.categoryCode)}</option>)}</select></label>}
   </div>
   {error&&<p className="cx-note urg" role="alert" data-nurse-new-task-error="">{error}</p>}

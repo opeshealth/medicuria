@@ -21,14 +21,15 @@ import "../drawn/Dw3";
 import {useEffect,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
-import {Activity,ArrowLeft,Brain,Check,Droplet,HeartPulse,NotebookText,Scale,Smile,Thermometer,TriangleAlert,Wind} from "lucide-react";
+import {ArrowLeft,Brain,Check,Droplet,TriangleAlert,type LucideIcon} from "lucide-react";
+import {ActivityBeatIcon,HeartbeatIcon,KidIcon,LungsIcon,NotesIcon,SadIcon,ScaleIcon,TemperatureIcon} from "../ui/drawn-glyphs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {uuidV4} from "../../lib/uuid";
 import {observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
-import {NEWS_NOT_FOR,NEWS_RESPONSE,newsApplies,triageNews} from "../../lib/triage-news.mjs";
-import {ageInMonths,judgeVitals} from "../../lib/triage/vital-range.mjs";
+import {NEWS_NOT_FOR,NEWS_RESPONSE,newsApplies,pregnancyAsked,triageNews} from "../../lib/triage-news.mjs";
+import {NOT_FOR_PREGNANCY,ageInMonths,judgeVitals} from "../../lib/triage/vital-range.mjs";
 import {useTriageOptions} from "../../lib/triage/use-triage-options";
 import {VITAL_CODES,checkVitals,newsReadings,vitalsCommands,type VitalsForm} from "../../lib/nursing/carry-out.mjs";
 import {patientRef} from "../../lib/dashboards/nurse.mjs";
@@ -49,7 +50,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 export const VITALS_RECORD_TEXT={
  en:{title:"Record vital signs",years:"years",female:"Female",male:"Male",notRecorded:"Not recorded",allergy:"Allergy: {a}",
   temp:"Temperature (°C)",sys:"BP top (mmHg)",dia:"BP bottom (mmHg)",hr:"Pulse (per minute)",rr:"Breathing (per minute)",o2:"SpO₂ (%)",pain:"Pain (0 to 10)",
-  weight:"Weight (kg)",comment:"Comment",oxygen:"SpO₂ taken on",air:"Room air",onOxygen:"Oxygen",avpu:"Consciousness",choose:"Choose",
+  weight:"Weight (kg)",comment:"Comment",oxygen:"SpO₂ taken on",air:"Room air",onOxygen:"Oxygen",avpu:"Consciousness",choose:"Choose",pregnant:"Pregnant?",no:"No",yes:"Yes",notKnown:"Not known",
   avpuOpts:[["A","Alert"],["C","New confusion"],["V","Responds to voice"],["P","Responds to pain"],["U","Unresponsive"]],
   cancel:"Cancel",toList:"Back to the list",save:"Save readings",saving:"Saving…",outside:"Outside normal range: {l}",
   news:"NEWS2 {n}",newsWard:"NEWS2 {n}: keep observing",
@@ -62,7 +63,7 @@ export const VITALS_RECORD_TEXT={
   partial:"Some readings were saved before the service stopped. Press Save readings again to send the rest."},
  fr:{title:"Noter les constantes",years:"ans",female:"Femme",male:"Homme",notRecorded:"Non renseigné",allergy:"Allergie : {a}",
   temp:"Température (°C)",sys:"TA systolique (mmHg)",dia:"TA diastolique (mmHg)",hr:"Pouls (par minute)",rr:"Respiration (par minute)",o2:"SpO₂ (%)",pain:"Douleur (0 à 10)",
-  weight:"Poids (kg)",comment:"Commentaire",oxygen:"SpO₂ prise sous",air:"Air ambiant",onOxygen:"Oxygène",avpu:"Conscience",choose:"Choisir",
+  weight:"Poids (kg)",comment:"Commentaire",oxygen:"SpO₂ prise sous",air:"Air ambiant",onOxygen:"Oxygène",avpu:"Conscience",choose:"Choisir",pregnant:"Enceinte ?",no:"Non",yes:"Oui",notKnown:"Ne sait pas",
   avpuOpts:[["A","Éveillé"],["C","Confusion nouvelle"],["V","Répond à la voix"],["P","Répond à la douleur"],["U","Ne répond pas"]],
   cancel:"Annuler",toList:"Retour à la liste",save:"Enregistrer les mesures",saving:"Enregistrement…",outside:"Hors de la plage normale : {l}",
   news:"NEWS2 {n}",newsWard:"NEWS2 {n} : poursuivre la surveillance",
@@ -77,7 +78,7 @@ export const VITALS_RECORD_TEXT={
 type T=typeof VITALS_RECORD_TEXT.en|typeof VITALS_RECORD_TEXT.fr;
 
 /** The drawn readings (codes, units and typing-error bounds from lib/nursing/carry-out) with their icons. */
-const ICONS={t:Thermometer,sys:Activity,dia:Activity,hr:HeartPulse,rr:Wind,o2:Droplet} as const;
+const ICONS={t:TemperatureIcon,sys:ActivityBeatIcon,dia:ActivityBeatIcon,hr:HeartbeatIcon,rr:LungsIcon,o2:Droplet} as const;
 export const VITALS=VITAL_CODES.map(v=>({...v,icon:ICONS[v.id]}));
 type Form=VitalsForm;
 /** What was saved, kept so that the alerts can be read again without sending a reading twice. */
@@ -113,9 +114,9 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
  // setToast: what was refused or must be corrected (stays until closed).
  const notice=useSavedNotice(),setToast=notice.fail;
  const set=(k:keyof Form)=>(e:{target:{value:string}})=>{setBad("");setF(x=>({...x,[k]:e.target.value}));};
- const patient={age:who?.age??null},applies=newsApplies(patient),options=useTriageOptions();
+ const [pg,setPg]=useState(""),asked=pregnancyAsked(who),patient={age:who?.age??null,pregnant:asked&&pg==="yes"},applies=newsApplies(patient),options=useTriageOptions();
  const news=triageNews(newsReadings(f),patient);
- const judged=judgeVitals(f as unknown as Record<string,string>,ageInMonths(who),options.vitalRanges);
+ const judged=judgeVitals(f as unknown as Record<string,string>,ageInMonths(who),options.vitalRanges,patient.pregnant);
  const complete=(!!news||!applies)&&VITALS.every(v=>v.id==="dia"||f[v.id].trim())&&!!f.avpu&&!!f.oxygen;
  // "Outside normal range": the readings that score NEWS2 points (the NEWS2 normal band). BP bottom and pain are not scored by NEWS2.
  const outside=news?Object.entries(news.points).filter(([,p])=>p>0).map(([code])=>{
@@ -143,7 +144,7 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
   if(busy)return;
   const problem=checkVitals(f,t as unknown as Record<string,string>);
   if(problem){const i=problem.indexOf(":");setBad(problem.slice(0,i));setToast(problem.slice(i+1));requestAnimationFrame(()=>document.getElementById("nv-"+problem.slice(0,i))?.focus());return;}
-  const key=JSON.stringify([patientId,encounterId,f]);
+  const key=JSON.stringify([patientId,encounterId,f,patient.pregnant]);
   const boundary=observationSessionBoundary();
   setBusy(true);setToast("");
   try{
@@ -187,14 +188,14 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
  }
  const demo=[who?.sex?(/^f/i.test(who.sex)?t.female:t.male):"",who?.age!=null?who.age+" "+t.years:"",UUID.test(patientId)?patientRef(patientId):"",where??""].filter(Boolean).join(" · ");
  const name=who?.name??(who?.loading?"…":t.notRecorded);
- const fld=(id:keyof Form,label:string,Icon:typeof Activity,extra:Record<string,string>={})=><div className={s.field} key={id}>
+ const fld=(id:keyof Form,label:string,Icon:LucideIcon,extra:Record<string,string>={})=><div className={s.field} key={id}>
   <label className={s.label} htmlFor={"nv-"+id}><Icon aria-hidden="true"/>{label}</label>
   <input className={s.in} id={"nv-"+id} autoComplete="off" value={f[id]} onChange={set(id)} aria-invalid={bad===id||undefined} {...extra}/></div>;
- const opt=(id:keyof Form,label:string,Icon:typeof Activity,options:readonly (readonly [string,string])[])=><div className={s.field} key={id}>
+ const opt=(id:keyof Form,label:string,Icon:LucideIcon,options:readonly (readonly [string,string])[])=><div className={s.field} key={id}>
   <label className={s.label} htmlFor={"nv-"+id}><Icon aria-hidden="true"/>{label}</label>
   <select className={s.in} id={"nv-"+id} value={f[id]} onChange={set(id)} aria-invalid={bad===id||undefined}>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>;
  return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M06-S01" data-nurse-vitals-record="" data-patient-id={patientId}>
-  <DrawnHead icon={HeartPulse} title={t.title} sub={[name,where].filter(Boolean).join(" · ")}/>
+  <DrawnHead icon={HeartbeatIcon} title={t.title} sub={[name,where].filter(Boolean).join(" · ")}/>
   <section className={s.card} aria-label={name} data-nurse-vitals-banner="">
    <b className={s.who}>{name}</b>
    {demo?<div className={s.g}>{demo}</div>:null}
@@ -211,12 +212,12 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
     {after.raised?<NurseTellDoctor patientId={patientId} direct={{note:after.note,encounterId}}/>:null}
    </div>
   </section>:<form className={s.card} noValidate onSubmit={e=>{e.preventDefault();void save();}} data-nurse-vitals-card="">
-   <div className={s.row}>
+   <div className={s.row+" "+s.vitals}>
     {VITALS.map(v=>fld(v.id,t[v.label],v.icon,{inputMode:"decimal"}))}
-    {fld("pain",t.pain,Smile,{inputMode:"numeric"})}
+    {fld("pain",t.pain,SadIcon,{inputMode:"numeric"})}
    </div>
    <div role="alert" aria-live="polite" data-nurse-vitals-warn="">
-    {outside.length?<div className={s.pill+" "+s.warn} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.outside.replace("{l}",outside.join(", "))}</div>:null}{applies?null:<p className={s.g}>{NEWS_NOT_FOR[L]}</p>}
+    {outside.length?<div className={s.pill+" "+s.warn} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.outside.replace("{l}",outside.join(", "))}</div>:null}{applies?null:<p className={s.g}>{NEWS_NOT_FOR[L]}{judged.notMade?.length?" "+NOT_FOR_PREGNANCY[L].replace("{l}",outside.join(", ")):""}</p>}
     {complete&&news&&(news.response==="urgent"||news.response==="emergency")?<div className={c.news}><CriticalAlerts label={t.news.replace("{n}",String(news.total))}>
      <CriticalAlert id="nurse-vitals-news2" title={t.news.replace("{n}",String(news.total))} detail={NEWS_RESPONSE[news.response][L]}/></CriticalAlerts></div>
      :complete&&news?<div className={s.pill+" "+s.warn} data-tone={news.response==="ward"?"warn":"ok"} data-news2={news.total}>{t.newsWard.replace("{n}",String(news.total))}</div>:null}
@@ -224,9 +225,11 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
    {/* Not drawn: NEWS2 needs these two answers (CONFLICTS in FILES.md). */}
    <div className={s.row}>
     {opt("oxygen",t.oxygen,Droplet,[["",t.choose],["ROOM_AIR",t.air],["SUPPLEMENTAL_OXYGEN",t.onOxygen]])}
+    {asked&&<div className={s.field}><label className={s.label} htmlFor="nv-pg"><KidIcon aria-hidden="true"/>{t.pregnant}</label>
+     <select className={s.in} id="nv-pg" value={pg} onChange={e=>setPg(e.target.value)}><option value="">{t.choose}</option><option value="no">{t.no}</option><option value="yes">{t.yes}</option><option value="unknown">{t.notKnown}</option></select></div>}
     {opt("avpu",t.avpu,Brain,[["",t.choose],...t.avpuOpts])}
    </div>
-   <div className={s.row}>{fld("wt",t.weight,Scale,{inputMode:"decimal"})}{fld("com",t.comment,NotebookText,{maxLength:"500"})}</div>
+   <div className={s.row}>{fld("wt",t.weight,ScaleIcon,{inputMode:"decimal"})}{fld("com",t.comment,NotesIcon,{maxLength:"500"})}</div>
    <div className={s.end}>
     <button type="button" className={"button-secondary "+s.btn} onClick={()=>onClose("")} disabled={busy}><ArrowLeft aria-hidden="true"/>{t.cancel}</button>
     <button type="submit" className={"button-primary "+s.btn} disabled={busy} aria-busy={busy||undefined} data-nurse-vitals-save=""><Check aria-hidden="true"/>{busy?t.saving:t.save}</button>
@@ -246,7 +249,7 @@ export function NurseVitalsRecordRoute(){
  const back=()=>{router.push("/workforce/nurse?view=vitals");};
  if(who===undefined)return null;
  if(who===null)return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M06-S01" data-nurse-vitals-record="none">
-  <DrawnHead icon={HeartPulse} title={t.title}/>
+  <DrawnHead icon={HeartbeatIcon} title={t.title}/>
   <section className={s.card}><p className={s.g} role="status">{t.noPatient}</p>
    <div className={s.end}><a className={"button-primary "+s.btn} href="/workforce/nurse?view=vitals"><ArrowLeft aria-hidden="true"/>{lang==="fr"?"Signes vitaux":"Vital signs"}</a></div></section>
  </Dw3Page>;

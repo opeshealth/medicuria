@@ -57,7 +57,7 @@ const POST_ROUTES:RegExp[]=[
  // "Check for overdue releases": it also sends again what the medication service was not told yet.
  new RegExp("^exceptions/sweep$"),
  // The doctor's answer: the service asks for pharmacy.question.reply and that this doctor may open the prescription.
- new RegExp("^questions/"+U+"/reply$"),
+ new RegExp("^questions/"+U+"/(reply|tell-doctor)$"),
  // The pharmacist writes what was done after the doctor stopped the prescription.
  new RegExp("^stops/"+U+"/confirmation$"),
  new RegExp("^holds/"+U+"/release$"),

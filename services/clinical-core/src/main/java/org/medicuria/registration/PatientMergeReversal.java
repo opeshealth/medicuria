@@ -55,6 +55,10 @@ public final class PatientMergeReversal {
   // Discharge plan, stay details and transfer details: one revision per encounter, written by the ward team.
   new Source("adt_discharge_plan_lines","encounter_id::text||':'||revision","recorded_at"),new Source("adt_stay_details","encounter_id::text||':'||revision","recorded_at"),
   new Source("ward_transfer_details","encounter_id::text||':'||revision","recorded_at"),
+  // A discharge taken back, with the reason (V1240).
+  new Source("adt_discharge_cancellations","cancellation_id::text","cancelled_at"),
+  // Why a laboratory test or an examination was done: paid, pays later, or a person's reason (V1249).
+  new Source("service_payment_checks","check_id::text","decided_at"),
   // The ward asked and the reason of an admission request (V1163).
   new Source("admission_request_details","encounter_id::text||':'||revision","recorded_at"),
   // A doctor's ward round note saved on a stay (V1176).
@@ -64,6 +68,8 @@ public final class PatientMergeReversal {
   // A fluid intake or output measured on the ward.
   new Source("adt_fluid_balance_entries","entry_id::text","recorded_at"),
   // A doctor's confirmation of death, and a nurse's report of finding a patient dead.
+  // The mark that follows a death (V1241) is listed too: it stops new visits and orders, so nobody keeps the other person's mark unseen.
+  new Source("patient_death_marks","patient_id::text||':'||revision","recorded_at"),
   new Source("death_confirmations","confirmation_id::text","confirmed_at"),new Source("nurse_death_reports","report_id::text","reported_at"),
   // Emergency case events and the resuscitation record: what was done and found in the emergency room.
   new Source("emergency_case_events","event_id::text","recorded_at"),new Source("emergency_resuscitation_events","event_id::text","recorded_at"),
@@ -77,6 +83,8 @@ public final class PatientMergeReversal {
   new Source("maternity_pregnancies","pregnancy_id::text","registered_at"),new Source("maternity_labours","labour_id::text","started_at"),
   // The birth record of a baby who is a patient (V1242).
   new Source("maternity_newborns","newborn_id::text","born_at"),
+  // A vaccine given to a child, and a weight or height measured (V1300).
+  new Source("maternity_child_vaccines","record_id::text","recorded_at"),new Source("maternity_child_measurements","record_id::text","recorded_at"),
   // The check a nurse made of a dose's effect.
   new Source("medication_dose_effect_checks","effect_check_id::text","checked_at"),
   // The stability a nurse marked for the patient at handover.

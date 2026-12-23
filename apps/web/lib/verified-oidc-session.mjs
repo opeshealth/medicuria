@@ -33,7 +33,6 @@ function validUuid(s){return typeof s==="string"&&UUID.test(s);}
 function jwtAudience(a,needed){
  return typeof a==="string"?a===needed:Array.isArray(a)&&a.length>0&&a.length<=8&&a.every(x=>typeof x==="string")&&a.includes(needed);
 }
-function objectClaim(o,k){return Object.prototype.hasOwnProperty.call(o,k)?o[k]:undefined;}
 
 /**
  * Verify against *trusted, independently fetched* issuer JWKS.

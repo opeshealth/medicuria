@@ -170,6 +170,22 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
     r->1,patient,point,since).isPresent());
   }catch(RuntimeException unreadable){return false;}
  }
+ /**
+  * The payment answer for the routine call at the triage desk. A visit whose payment reception deferred as an emergency is called without the
+  * cashier, as the consultation queue already admits it; every other visit gets billing's own answer. Only the patient's latest live arrival
+  * decides, so an earlier emergency never clears a later visit. Unreadable: billing decides.
+  */
+ public TriagePaymentClearance atTriage(){
+  return (a,patient,caseId)->{
+   boolean deferred;
+   try{
+    java.sql.Timestamp since=java.sql.Timestamp.from(clock.instant().minus(period(a)));
+    deferred=read(a,c->SafetySql.one(c,"SELECT payment_deferred FROM consultation_arrivals WHERE patient_id=? AND state='REGISTERED' AND recorded_at>=? ORDER BY recorded_at DESC LIMIT 1",
+     r->r.getBoolean(1),patient,since).orElse(false));
+   }catch(RuntimeException unreadable){deferred=false;}
+   return deferred?DEFERRED:payment.current(a,patient,caseId);
+  };
+ }
  /** The hospital's workflow rules (V504). Without them the catalogue defaults apply; both composition roots wire the facility's own rules. */
  private volatile WorkflowRules.Reader rules=WorkflowRules.DEFAULTS;
  public ConsultationEligibility workflowRules(WorkflowRules.Reader reader){this.rules=Objects.requireNonNull(reader);return this;}

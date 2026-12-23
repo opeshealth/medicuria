@@ -15,7 +15,7 @@ import org.medicuria.operations.domain.OperationWorkflow;
  *
  * Finished: nothing owed, paid, covered by an insurer's claim, approved credit or exemption, or released by hospital management. A release never
  * touches the ledger: the debt stays owed. Services of the stay without a price are never "nothing owed": the answer is CHARGES_TO_BE_PRICED, and the
- * bed waits for them only when the setting {@value #UNPRICED_SETTING} is 1 (0 by default). A release needs one of the jobs of the M19 setting {@value #JOBS_SETTING}.
+ * bed waits for them while the setting {@value #UNPRICED_SETTING} is 1 (the default); at 0 the bed does not wait, and the cashier still sees the stay. A release needs one of the jobs of the M19 setting {@value #JOBS_SETTING}.
  */
 @Service
 public class DischargeClearance {
@@ -61,11 +61,11 @@ public class DischargeClearance {
  }
  /**
   * Is a price expected for this unpriced service {@code i}? Tests, imaging, medicines, bed days, doses and procedures: always. A service many hospitals do not
-  * bill apart (registration, the bed itself beside the bed day, a ward round, a birth, an antenatal visit, a transfusion, an ambulance trip, the mortuary): only once the hospital
+  * bill apart (registration, the bed itself beside the bed day, a ward round, a birth, an antenatal visit, a transfusion, an ambulance trip, the mortuary, a specialty session): only once the hospital
   * has priced one of that kind. A consultation: not when the fee is taken at the arrival. A service whose price is zero is free, not unpriced.
   */
  private static final String MAPPED="EXISTS(SELECT 1 FROM "+T+"m19_service_tariffs st WHERE st.cell_id=i.cell_id AND st.facility_id=i.facility_id AND st.status='ACTIVE' AND st.source_kind=",
-  EXPECTED="i.reason IS DISTINCT FROM 'zero_value_charge' AND (i.source_kind NOT IN('REGISTRATION','BED','WARD_ROUND','BIRTH','ANTENATAL','TRANSFUSION','AMBULANCE','MORTUARY') OR "+MAPPED+"i.source_kind)) "+
+  EXPECTED="i.reason IS DISTINCT FROM 'zero_value_charge' AND (i.source_kind NOT IN('REGISTRATION','BED','WARD_ROUND','BIRTH','ANTENATAL','TRANSFUSION','AMBULANCE','MORTUARY','SPECIALTY') OR "+MAPPED+"i.source_kind)) "+
    "AND (i.source_kind<>'CONSULTATION' OR NOT "+MAPPED+"'"+ConsultationFeeService.KIND+"'))";
  /** Setting on (shipped): a transfer or mobile payment the cashier recorded ends the wait at once and is checked by a second person afterwards. Money an operator has not confirmed yet never counts. */
  private boolean transferCounts(OperationWorkflow.Actor a,UUID account,PaymentClearance.Decision d){
@@ -113,33 +113,40 @@ public class DischargeClearance {
  }
 
  /**
-  * The admitted patients whose bed cannot be freed yet, those with a signed discharge first (at most 200), and whether the caller may release one.
+  * The admitted patients whose bed cannot be freed yet or whose services have no price, those with a signed discharge first (at most 200), and whether the caller may release one.
+  * {@code left}: patients who left without telling anyone and still owe (the latest 200 such stays are read). Their bed is free already, so nothing waits; the debt stays owed.
   * Open to the billing readers and to the jobs that may release: the hospital director has no other billing right.
   */
  public Map<String,Object> waiting(OperationWorkflow.Actor a){
   return core.scoped(a,()->{
    boolean may=releaseJob(a).isPresent();
    if(!may)a.require("m19:read");
-   List<Map<String,Object>> stays=core.jdbc.queryForList("SELECT s.encounter_ref,s.patient_ref,s.ward_code,s.ward_name,s.bed_code,s.discharge_signed_at,l.display_name FROM "+T+"m19_inpatient_stays s "+
-    "LEFT JOIN "+T+"m19_patient_labels l ON l.cell_id=s.cell_id AND l.facility_id=s.facility_id AND l.patient_ref=s.patient_ref "+
-    "WHERE s.cell_id=? AND s.facility_id=? AND s.released_at IS NULL ORDER BY s.discharge_signed_at NULLS LAST,s.admitted_at,s.stay_ref LIMIT 200",a.cell(),a.facility());
-   List<Map<String,Object>> items=new ArrayList<>();
-   for(Map<String,Object> s:stays){
-    UUID encounter=(UUID)s.get("encounter_ref"),patient=(UUID)s.get("patient_ref");
-    Answer x=answer(a,encounter,patient);
-    if(x.cleared())continue;
-    Map<String,Object> m=new LinkedHashMap<>();
-    m.put("encounterRef",encounter.toString());m.put("patientRef",patient.toString());m.put("patientName",s.get("display_name"));
-    m.put("wardCode",s.get("ward_code"));m.put("wardName",s.get("ward_name"));m.put("bedCode",s.get("bed_code"));
-    m.put("dischargeSignedAt",s.get("discharge_signed_at") instanceof Timestamp t?t.toInstant().toString():null);
-    m.put("state",x.state());m.put("owedMinor",x.owedMinor());m.put("currency",x.currency());
-    items.add(m);
-   }
+   List<Map<String,Object>> items=unsettled(a,"s.released_at IS NULL ORDER BY s.discharge_signed_at NULLS LAST,s.admitted_at,s.stay_ref"),
+    left=unsettled(a,"s.release_reason='ABSCONDED' ORDER BY s.released_at DESC,s.stay_ref");
    // Reading patient names is a disclosure: recorded with who read the list and the patients shown (same rule as the other cashier lists).
-   List<String> named=items.stream().filter(x->x.get("patientName")!=null).map(x->x.get("patientRef").toString()).sorted().toList();
+   List<String> named=java.util.stream.Stream.concat(items.stream(),left.stream()).filter(x->x.get("patientName")!=null).map(x->x.get("patientRef").toString()).distinct().sorted().toList();
    if(!named.isEmpty())core.event(new Cmd(a,UUID.randomUUID()),"PATIENT_LABELS",a.facility(),"DISCLOSED",null,null,null,Map.of("list","DISCHARGES_WAITING","patients",named));
-   Map<String,Object> out=new LinkedHashMap<>();out.put("mayRelease",may);out.put("items",items);return out;
+   Map<String,Object> out=new LinkedHashMap<>();out.put("mayRelease",may);out.put("items",items);out.put("left",left);return out;
   });
+ }
+ /** The stays chosen by {@code which} (a constant of this class, never a caller's text) whose bill is not settled. Call inside the scoped transaction. */
+ private List<Map<String,Object>> unsettled(OperationWorkflow.Actor a,String which){
+  List<Map<String,Object>> out=new ArrayList<>();
+  for(Map<String,Object> s:core.jdbc.queryForList("SELECT s.encounter_ref,s.patient_ref,s.ward_code,s.ward_name,s.bed_code,s.discharge_signed_at,s.released_at,l.display_name FROM "+T+"m19_inpatient_stays s "+
+    "LEFT JOIN "+T+"m19_patient_labels l ON l.cell_id=s.cell_id AND l.facility_id=s.facility_id AND l.patient_ref=s.patient_ref "+
+    "WHERE s.cell_id=? AND s.facility_id=? AND "+which+" LIMIT 200",a.cell(),a.facility())){
+   UUID encounter=(UUID)s.get("encounter_ref"),patient=(UUID)s.get("patient_ref");
+   Answer x=answer(a,encounter,patient);
+   if(x.cleared()&&!"CHARGES_TO_BE_PRICED".equals(x.state()))continue; // a missing price is always shown, also where the bed does not wait for it
+   Map<String,Object> m=new LinkedHashMap<>();
+   m.put("encounterRef",encounter.toString());m.put("patientRef",patient.toString());m.put("patientName",s.get("display_name"));
+   m.put("wardCode",s.get("ward_code"));m.put("wardName",s.get("ward_name"));m.put("bedCode",s.get("bed_code"));
+   m.put("dischargeSignedAt",s.get("discharge_signed_at") instanceof Timestamp t?t.toInstant().toString():null);
+   m.put("leftAt",s.get("released_at") instanceof Timestamp t?t.toInstant().toString():null);
+   m.put("state",x.state());m.put("cleared",x.cleared());m.put("owedMinor",x.owedMinor());m.put("currency",x.currency());
+   out.add(m);
+  }
+  return out;
  }
 
  /** The discharges the ward has signed and not finished (admission and time). An open stay that is not in the list is no longer signed. */

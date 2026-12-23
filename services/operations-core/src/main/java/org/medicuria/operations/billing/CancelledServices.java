@@ -1,5 +1,6 @@
 package org.medicuria.operations.billing;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
@@ -61,6 +62,36 @@ public class CancelledServices {
    return true;
   });
  }
+ /**
+  * Takes {@code over} off a medicine item because less is supplied than was charged (V1335). An unpaid charge can only leave whole, so the answer may
+  * be more than asked and the caller charges the rest again; on a bill with money or a decision only the part is listed for correction.
+  * Zero: the item is being priced at this moment, and the next run does it. Call inside the scoped transaction of the caller.
+  */
+ BigDecimal reduce(UUID cell,UUID facility,UUID ref,BigDecimal over,Instant at){
+  OperationWorkflow.Actor a=principal(cell,facility);
+  return core.scoped(a,()->{
+   String where=" WHERE cell_id=? AND facility_id=? AND source_kind='DISPENSE' AND source_ref=?";
+   Map<String,Object> item=core.jdbc.queryForMap("SELECT quantity,corrected_quantity,service_cancelled_at FROM "+T+"m19_billable_items"+where,cell,facility,ref);
+   BigDecimal quantity=(BigDecimal)item.get("quantity"),before=(BigDecimal)item.get("corrected_quantity");
+   if(item.get("service_cancelled_at")==null){
+    if(!apply(cell,facility,"DISPENSE",new Cancelled(ref,at)))return BigDecimal.ZERO;
+    String outcome=core.jdbc.queryForObject("SELECT cancel_outcome FROM "+T+"m19_billable_items"+where,String.class,cell,facility,ref);
+    if("REMOVED".equals(outcome)||over.compareTo(quantity)>=0)return quantity;
+    core.jdbc.update("UPDATE "+T+"m19_billable_items SET corrected_quantity=?"+where,over,cell,facility,ref);
+    return over;
+   }
+   // Partly listed before: a little more of it is not supplied.
+   if(before==null)return BigDecimal.ZERO;
+   BigDecimal less=over.min(quantity.subtract(before));
+   core.jdbc.update("UPDATE "+T+"m19_billable_items SET corrected_quantity=?"+where,before.add(less),cell,facility,ref);
+   core.event(cmd(a,"quantity|"+before.add(less).stripTrailingZeros().toPlainString(),ref),"BILLABLE_ITEM",ref,"SUPPLY_REDUCED","TO_CORRECT","TO_CORRECT","m19.cancelled_service.to_correct",Map.of("kind","DISPENSE"));
+   return less;
+  });
+ }
+ /** The money of an item that was not supplied: all of its charge, or the part of its quantity (V1335). */
+ private static String part(String item,String charge){
+  return "round(("+charge+".net_minor+"+charge+".tax_minor)*COALESCE("+item+".corrected_quantity,"+item+".quantity)/"+item+".quantity)::bigint";
+ }
  /** Takes the charge back when that touches nobody's money or decision. False: the bill needs a person. */
  private boolean takeBack(OperationWorkflow.Actor a,UUID charge){
   Map<String,Object> ch=core.jdbc.queryForMap("SELECT status,invoice_id FROM "+T+"m19_charges WHERE cell_id=? AND facility_id=? AND charge_id=?",a.cell(),a.facility(),charge);
@@ -97,7 +128,7 @@ public class CancelledServices {
   "AND (SELECT COALESCE(sum(k.amount_minor),0) FROM "+T+"m19_credit_notes k WHERE k.cell_id=i.cell_id AND k.facility_id=i.facility_id AND k.invoice_id=i.invoice_id "+
    "AND k.credited_at>=(SELECT min(z.service_cancelled_at) FROM "+T+"m19_billable_items z JOIN "+T+"m19_charges y ON y.cell_id=z.cell_id AND y.facility_id=z.facility_id AND y.charge_id=z.charge_id "+
     "WHERE z.cell_id=i.cell_id AND z.facility_id=i.facility_id AND y.invoice_id=i.invoice_id AND z.cancel_outcome='TO_CORRECT'))"+
-  "<(SELECT sum(y.net_minor+y.tax_minor) FROM "+T+"m19_billable_items z JOIN "+T+"m19_charges y ON y.cell_id=z.cell_id AND y.facility_id=z.facility_id AND y.charge_id=z.charge_id "+
+  "<(SELECT sum("+part("z","y")+") FROM "+T+"m19_billable_items z JOIN "+T+"m19_charges y ON y.cell_id=z.cell_id AND y.facility_id=z.facility_id AND y.charge_id=z.charge_id "+
    "WHERE z.cell_id=i.cell_id AND z.facility_id=i.facility_id AND y.invoice_id=i.invoice_id AND z.cancel_outcome='TO_CORRECT')";
  public Map<String,Object> toCorrect(OperationWorkflow.Actor a,int offset,int limit){
   a.require("m19:read");
@@ -105,11 +136,11 @@ public class CancelledServices {
   return core.scoped(a,()->{
    Long total=core.jdbc.queryForObject("SELECT count(*) "+FROM,Long.class,a.cell(),a.facility());
    List<Map<String,Object>> items=core.jdbc.queryForList("SELECT b.source_kind AS \"sourceKind\",b.source_ref AS \"sourceRef\",c.description,b.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",i.invoice_id AS \"invoiceId\",i.invoice_number AS \"invoiceNumber\","+
-    "i.account_id AS \"accountId\",c.currency,(c.net_minor+c.tax_minor) AS \"amountMinor\",i.paid_minor AS \"paidMinor\",b.service_cancelled_at AS \"cancelledAt\","+
+    "i.account_id AS \"accountId\",c.currency,"+part("b","c")+" AS \"amountMinor\",i.paid_minor AS \"paidMinor\",b.service_cancelled_at AS \"cancelledAt\","+
     // A refund asked for and not paid out yet: nobody asks for the same money twice.
     "EXISTS(SELECT 1 FROM "+T+"m19_refunds r WHERE r.cell_id=i.cell_id AND r.facility_id=i.facility_id AND r.invoice_id=i.invoice_id AND r.with_credit_note AND r.status IN('REQUESTED','APPROVED')) AS \"refundOpen\","+
     "(SELECT p.payment_id FROM "+T+"m19_payments p WHERE p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.invoice_id=i.invoice_id AND p.status='CONFIRMED' AND p.amount_minor-COALESCE((SELECT sum(r.amount_minor) FROM "+T+"m19_refunds r "+
-     "WHERE r.cell_id=p.cell_id AND r.facility_id=p.facility_id AND r.payment_id=p.payment_id AND r.status<>'REJECTED'),0)>=c.net_minor+c.tax_minor ORDER BY p.created_at DESC,p.payment_id LIMIT 1) AS \"paymentId\" "+
+     "WHERE r.cell_id=p.cell_id AND r.facility_id=p.facility_id AND r.payment_id=p.payment_id AND r.status<>'REJECTED'),0)>="+part("b","c")+" ORDER BY p.created_at DESC,p.payment_id LIMIT 1) AS \"paymentId\" "+
     FROM+" ORDER BY b.service_cancelled_at,b.source_ref LIMIT ? OFFSET ?",a.cell(),a.facility(),limit,offset);
    // Reading patient names is a disclosure: recorded as in the other cashier lists.
    List<String> named=items.stream().filter(x->x.get("patientName")!=null).map(x->x.get("patientRef").toString()).distinct().sorted().toList();

@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useMemo,useRef,useState,type MouseEvent} from "react";
+import {BedMark} from "../../ui/BedMark";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
 import {AlertTriangle,ArrowRight,BellRing,Check,CircleCheck,ClipboardList,FileCheck,FileText,Filter,Printer,QrCode,Search,ShieldCheck,X} from "lucide-react";
@@ -518,7 +519,7 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
       <thead>
        <tr style={{borderBottom:"1px solid var(--border-subtle, #e2e8f0)",textAlign:"left"}}>
         <th style={{padding:"0.5rem"}}>{fr?"Patient":"Patient"}</th>
-        <th style={{padding:"0.5rem"}}>{fr?"Service / Lit":"Ward / Bed"}</th>
+        <th style={{padding:"0.5rem"}}><BedMark/>{fr?"Service / Lit":"Ward / Bed"}</th>
         <th style={{padding:"0.5rem",textAlign:"right"}}>{fr?"En-cours non facturé (4181)":"Unbilled WIP (4181)"}</th>
         <th style={{padding:"0.5rem",textAlign:"right"}}>{fr?"Facturé dû (4111)":"Billed Due (4111)"}</th>
         <th style={{padding:"0.5rem",textAlign:"right"}}>{fr?"Dette en cours (4181 + 4111)":"Outstanding Debt (4181 + 4111)"}</th>
@@ -545,7 +546,7 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
         const bd=(r.chargeBreakdown&&typeof r.chargeBreakdown==="object")?(r.chargeBreakdown as Record<string,number>):{};
         return <tr key={aid} style={{borderBottom:"1px solid var(--border-subtle, #f1f5f9)"}}>
          <td style={{padding:"0.55rem 0.5rem"}}><strong>{pname}</strong></td>
-         <td style={{padding:"0.55rem 0.5rem"}}>{[r.wardCode,r.bedCode].filter(Boolean).join(" · ")||"—"}</td>
+         <td style={{padding:"0.55rem 0.5rem"}}>{r.bedCode?<BedMark/>:null}{[r.wardCode,r.bedCode].filter(Boolean).join(" · ")||"—"}</td>
          <td style={{padding:"0.55rem 0.5rem",textAlign:"right"}}>
           <div>{fmt(wip,r.currency)}</div>
           <small style={{opacity:0.75,fontSize:"0.75rem"}}>

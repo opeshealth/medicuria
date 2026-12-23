@@ -14,7 +14,7 @@ const BILLING={
  UNPAID:["Not paid","Non payé"],
  PARTIAL:["Partly paid","Payé en partie"],
  DISPUTED:["Bill in dispute","Facture contestée"],
- CHARGES_TO_BE_PRICED:["Services still to be priced","Prestations à tarifer"],
+ CHARGES_TO_BE_PRICED:["Price missing","Prix manquant"],
  UNVERIFIED_ELECTRONIC:["Payment still to be checked","Paiement encore à vérifier"],
 };
 export function billingStateWords(state,lang){

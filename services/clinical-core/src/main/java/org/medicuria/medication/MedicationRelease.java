@@ -40,6 +40,25 @@ public final class MedicationRelease extends MedicationSupport {
   return PatientSafetyState.lockAndRead(c,a,patient,(List<String>)rules.payload().get("requiredInputIds"),now);
  }
 
+ /**
+  * The pharmacist asked the prescriber a question (M13 keeps the question): one notice for the prescriber leaves through the outbox. The command id is the
+  * question's own id, so sending it again never makes a second notice. Urgent when the prescription is.
+  */
+ public Map<String,Object> questionAsked(TrustedAccessContext a,UUID question,UUID order){
+  String auth=gate.authorizationRef();Objects.requireNonNull(question);need(a,"medication:release:request");
+  UUID patient=patientOf(a,order);
+  String hash=MedicationModel.fingerprint(order,question);
+  return guarded(a,patient,"medication.question.asked",question,auth,"medication:release:request",c->{
+   PatientSafetyState.lock(c,a,patient);
+   var prior=replay(c,a,question,"medication.question.asked",hash);if(prior.isPresent())return prior.get();
+   OrderHead h=lockOrder(c,a,order);
+   if(!h.patientId().equals(patient))throw new SafetyRefused("not_found");
+   boolean urgent=SafetySql.one(c,"SELECT priority<>'routine' FROM medication_order_versions WHERE tenant_id=? AND order_id=? AND version=?",r->r.getBoolean(1),a.tenantId(),order,h.version()).orElse(false);
+   event(c,a,PharmacyQuestionRelay.AGGREGATE,question,1,PharmacyQuestionRelay.ASKED,question,map("questionId",question.toString(),"orderId",order.toString(),"recipientId",h.prescriberId().toString(),"urgent",String.valueOf(urgent)));
+   return finish(c,a,question,"medication.question.asked",hash,auth,patient,map("questionId",question.toString(),"orderId",order.toString()));
+  });
+ }
+
  /** 22.2 step 3. */
  public Map<String,Object> issue(TrustedAccessContext a,UUID command,UUID order,UUID dispense,int orderVersion,UUID patient,String reservationDigest,Quantity proposed,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:release:request");

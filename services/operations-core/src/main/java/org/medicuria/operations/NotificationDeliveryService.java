@@ -1217,11 +1217,11 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  public OperationWorkflow.Item compose(OperationWorkflow.Actor a,UUID commandId,String recipientRef,
    String title,String body,String severity,String locale,String link){
   a.require("m37:create");
-  // Only an address inside the staff pages: never another site, never a query that could carry data.
+  // Only an address inside the staff pages: never another site, and no query except the record number of one result or order.
   if(link!=null&&!STAFF_PAGE.matcher(link).matches())throw new WorkflowViolation("invalid_reference");
   return message(a,link==null?null:"page:"+link,commandId,recipientRef,title,body,severity,locale,false);
  }
- private static final java.util.regex.Pattern STAFF_PAGE=java.util.regex.Pattern.compile("/workforce(/[A-Za-z0-9_-]{1,64}){1,6}");
+ private static final java.util.regex.Pattern STAFF_PAGE=java.util.regex.Pattern.compile("/workforce(/[A-Za-z0-9_-]{1,64}){1,6}(\\?(result|order)=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?");
  /** SystemMessages: a message another module sends through M37's api, recorded as created by onBehalfOf and sent by the module. */
  @Override public UUID sendToStaff(OperationWorkflow.Actor onBehalfOf,String fromModule,UUID commandId,UUID recipientStaff,String title,String body,String locale){
   if(fromModule==null||!fromModule.matches("[A-Z0-9]{2,8}"))throw new WorkflowViolation("invalid_reference");

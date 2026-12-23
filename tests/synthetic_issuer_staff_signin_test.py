@@ -106,7 +106,7 @@ public final class HandoffProbe {
   Class<?>[] dated={persona,String.class,long.class};
   Object both=make.newInstance("k","l","s","t","f","c",Map.of("svc-operations",List.of("m22:read"),"svc-clinical",List.of()));
   String opsAt=new String(Base64.getUrlDecoder().decode(((String)call("mint",dated,both,"svc-operations",signed)).split("\\.")[1])),careAt=new String(Base64.getUrlDecoder().decode(((String)call("mint",dated,both,"svc-clinical",signed)).split("\\.")[1]));
-  System.out.println("SIGNEDINAT "+opsAt.contains("\"auth_time\":"+signed+",")+" "+careAt.contains("\"auth_time\":"+signed+","));
+  System.out.println("SIGNEDINAT "+opsAt.contains("\"auth_time\":"+signed+",")+" "+careAt.contains("\"auth_time\":"+signed+",")+(careAt.contains("\"mfa\":false")?" one factor":""));
   // Far more unfinished sign-ins than any hospital has: the newest still works and the memory stays small.
   String last=null;for(int i=0;i<5100;i++)last=(String)call("startStaffSignin",new Class<?>[]{Map.class},q);
   Field waiting=Class.forName("Issuer").getDeclaredField("PENDING");waiting.setAccessible(true);
@@ -180,7 +180,7 @@ class StaffSigninHandoff(unittest.TestCase):
         self.assertEqual(self.lines["USED"], "true true false false false false false false 4", "only a clear no refuses; each session was asked about once")
 
     def test_services_hear_when_the_person_signed_in(self):
-        self.assertEqual(self.lines["SIGNEDINAT"], "true false", "the clinical contract keeps the time of the token")
+        self.assertEqual(self.lines["SIGNEDINAT"], "true true one factor", "every service hears the real time, and one factor is not called two")
 
     def test_unfinished_sign_ins_never_fill_the_memory_or_stop_the_next_person(self):
         self.assertEqual(self.lines["WAITING"], "5000 GRANT clinician https://app.example.org/cb web-state-1")

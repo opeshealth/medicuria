@@ -39,6 +39,18 @@ function newestPerSign(rows){
 export const NEWS_FROM_AGE=16;
 export const newsApplies=who=>!(who?.pregnant===true||Number.isInteger(who?.age)&&who.age<NEWS_FROM_AGE);
 export const NEWS_NOT_FOR=Object.freeze({en:"NEWS2 does not apply under 16 years or in pregnancy. Judge the readings yourself.",fr:"NEWS2 ne s’applique pas avant 16 ans ni pendant la grossesse. Jugez les mesures vous-même."});
+/** A pregnancy is asked of women and girls from 12 to 55 years, as on the triage card. */
+export const pregnancyAsked=who=>/^f/i.test(who?.sex??"")&&Number.isInteger(who?.age)&&who.age>=12&&who.age<=55;
+const PREGNANT_LINE=/(^|\n)(?:Pregnant|Enceinte) ?: *(Not known|Ne sait pas|Yes|Oui|Non|No)\b[^\n]*/i;
+/** The answer in a triage note ("Pregnant: Yes" / "Enceinte : Oui"): "yes", "no", "unknown", or "" when it was not asked. */
+export function pregnancyInNote(note){const m=PREGNANT_LINE.exec(String(note??""));return !m?"":/^(yes|oui)$/i.test(m[2])?"yes":/^(no|non)$/i.test(m[2])?"no":"unknown";}
+/** The note with this answer: replaced where it stands, added at the end otherwise. */
+export function noteWithPregnancy(note,answer,lang){
+ const words={yes:["Yes","Oui"],no:["No","Non"],unknown:["Not known","Ne sait pas"]}[answer],text=String(note??"");
+ if(!words||pregnancyInNote(text)===answer)return text;
+ const line=lang==="fr"?"Enceinte : "+words[1]:"Pregnant: "+words[0];
+ return PREGNANT_LINE.test(text)?text.replace(PREGNANT_LINE,(_,start)=>start+line):text?text+"\n"+line:line;
+}
 /** @param who {age, pregnant} when known: no score is given to a patient NEWS2 is not made for. */
 export function triageNews(readings,who){
  if(!newsApplies(who))return null;

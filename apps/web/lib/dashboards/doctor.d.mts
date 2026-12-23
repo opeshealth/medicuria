@@ -1,7 +1,7 @@
 export type Phase="ready"|"empty"|"denied"|"login"|"unavailable";
 export type Encounter={patientId:string;encounterId:string;stage:string;startedAt:string|null;updatedAt:string|null;responsibleIsMe?:boolean;onMyCareTeam?:boolean};
 export type Appointment={id:string;patientId:string|null;status:string;startsAt:string;endsAt:string|null;resource:string|null};
-export type Result={id:string;patientId:string;at:string|null;critical:boolean;interpretation?:string|null;status?:string;escalated?:boolean;dueAt?:string|null;priority?:string|null;procedure?:string|null;modality?:string|null;source?:"lab"|"imaging"};
+export type Result={id:string;/** The laboratory order or the imaging request the result belongs to. */sourceId?:string|null;versionRef?:string|null;readByColleague?:boolean;patientId:string;at:string|null;critical:boolean;interpretation?:string|null;status?:string;escalated?:boolean;dueAt?:string|null;priority?:string|null;procedure?:string|null;modality?:string|null;source?:"lab"|"imaging"};
 export type Note={id:string;patientId:string;kind:"SIGN"|"COSIGN";since:string|null};
 export type MedicationOrder={id:string;patientId:string;medication:string|null;status:string;priority:string|null;reviewRequired:boolean;openStop:boolean;at:string|null};
 export type Referral={id:string;patientId:string|null;status:string;urgency:string|null;side:string|null;deadline:string|null;at:string|null};
@@ -42,6 +42,7 @@ export const NEEDS:readonly Need[];
 export type NeedRow={need:Need;key:string;patientId:string;screen:string;urgent:boolean;at:string|null;detail:string|null;encounterId?:string;orderId?:string;caseId?:string;noteId?:string;wardId?:string};
 export function patientNeeds(data:Data,patients?:MyPatient[]):NeedRow[];
 export function assignedPatients(assigned:Encounter[]|undefined,placements?:Record<string,Placement|null|"unavailable">,now?:Date):MyPatient[];
+export function notReviewed(labResults:Result[]|null,reviewsBody:unknown):Result[]|null;
 export function resultsToReview(data:{labCritical?:Result[];labResults?:Result[];imagingResults?:Result[]}):Result[];
 export function urgentItems(data:Data):Urgent[];
 export function criticalResults(data:Data):Result[];
