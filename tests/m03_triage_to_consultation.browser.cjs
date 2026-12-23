@@ -398,7 +398,11 @@ const inFlight = new WeakMap();
 function watch(page, persona) {
   const open = new Map();
   inFlight.set(page, open);
-  page.on("request", r => open.set(r, Date.now()));
+  // A new document ends what the one before it had asked, and the browser reports neither an end nor a failure for all of it (run job 51438672271:
+  // two bed reads of an earlier page were told as open for 40 s). They are taken off once the new document is there.
+  let left = 0;
+  page.on("request", r => { const at = Date.now(); if (r.isNavigationRequest() && r.frame() === page.mainFrame()) left = at; open.set(r, at); });
+  page.on("domcontentloaded", () => { for (const [r, at] of open) if (at < left) open.delete(r); });
   page.on("requestfinished", r => open.delete(r));
   const notes = [], add = s => { notes.push(s); if (notes.length > 30) notes.shift(); };
   const short = u => { try { const x = new URL(u); return x.pathname + (x.search ? "?…" : ""); } catch { return String(u).slice(0, 80); } };

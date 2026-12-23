@@ -308,6 +308,8 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
  const [addBusy,setAddBusy]=useState(false);
  const [addMsg,setAddMsg]=useState<string|null>(null);
  const staffNow=useCurrentStaff(),obsDraft=useRef<{key:string;draft:CaptureDraft}|null>(null);
+ /** The sign-in under which the open check was begun. */
+ const begunUnder=useRef<string|null>(null);
  const entryDraft=useRef<{key:string;commandId:string;recordedAt:string}|null>(null);
  const addDraft=useRef<{key:string;commandId:string}|null>(null);
  const escalateKeys=useRef<Record<string,string>>({});
@@ -330,7 +332,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
  const label=(k:string)=>t[k]??k;
  const name=nameOf(pid);
 
- const choose=(k:CheckId)=>{setKind(k);setValues(initialValues(k));setErrors({});setFormMsg(null);obsDraft.current=null;entryDraft.current=null;};
+ const choose=(k:CheckId)=>{begunUnder.current=observationSessionBoundary();setKind(k);setValues(initialValues(k));setErrors({});setFormMsg(null);obsDraft.current=null;entryDraft.current=null;};
  const set=(id:string,v:string|boolean)=>{setValues(p=>({...p,[id]:v}));setErrors(e=>{const n={...e};delete n[id];return n;});};
  const summary=(k:CheckId,v:Values)=>{
   if(k==="fluids"){const f=fluidTotals(v);return fill(t.fluidsLine,{i:f.inMl,o:f.outMl});}
@@ -409,7 +411,14 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
   const v=validateCheck(kind,values);
   if(!v.ok){setErrors(v.errors);setFormMsg(firstError(v.errors));return;}
   setBusy(true);setFormMsg(null);setStatus("");
-  try{if(check.record==="entry")await saveEntry(kind);else await saveObservation(kind);}
+  try{
+   // On a shared computer: what one person typed is never recorded in the name of the person who signed in after them.
+   const now=observationSessionBoundary(),hands=await handsSince(begunUnder.current,now,staffNow);
+   if(!mounted.current)return;
+   if(hands==="other"){choose(kind);setFormMsg(t.otherPerson);return;}
+   if(hands==="wait"){setFormMsg(t.uncertain);return;}
+   begunUnder.current=now;
+   if(check.record==="entry")await saveEntry(kind);else await saveObservation(kind);}
   catch{if(mounted.current)setFormMsg(t.uncertain);}
   finally{if(mounted.current)setBusy(false);}
  };

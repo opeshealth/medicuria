@@ -284,8 +284,9 @@
 @media(max-width:1199px){
  .phWelcome>small,.phStat>small,.phHome .tbtn,.phHome .tbtn b,.phAuto,.phSearch input,.phHome table.phTable,.phHome table.phTable th,.phPick,.phAv,.phPresc,.phPresc+small,.pill,.phHome .dark,.phPager,
  .phBox>span,.phTabBody,.phHome table.phMeds,.phMeds th,.phMeds td b,.phMeds td small,.phNote,.phNew,.w,.phNotes,.phHome .b,.phFoot>p,.phHome .phQTile,.phQTile>small,.phMsg,.phFind,.phFind input,.phTile,.phLink,.phStock li a,.phStock .pillA{font-size:14px}
- /* The pills also carry the drawing's own class (.dw-5 .pill, 11.5px): below the drawn page the shared helper size wins over it. */
- .phHome .pillP.pillP,.phHome .pillS.pillS{font-size:var(--type-helper)}
+ /* The pills also carry the drawing's own class: globals.css gives it 12px with the weight of three classes and one element, so four classes
+    are needed here for the shared helper size to win below the drawn page. */
+ .phHome .pillP.pillP.pillP,.phHome .pillS.pillS.pillS,.phHome .pillA.pillA.pillA{font-size:var(--type-helper)}
  .phStat0>small{font-size:14px}
  .phBox>.phCnps,.phBox>.phCover,.phFacts,.phFoot>p b{font-size:14px}
  .phHome .tbtn,.phHome .dark,.phPick,.phLink,.phName,.phHome .phRefresh,.phHome .phPager button,.phHome .phMoreBtn,.phHome .phScan,.phHome .b,.phTile,.phStock li a,.phHome .phFilterBtn{min-height:44px}
@@ -299,11 +300,11 @@
  .phHome .dark{height:auto}
  .phHome .phMoreBtn{width:auto;height:auto}
  .phTile{height:auto;min-height:99px}
- .phBox{height:auto;min-height:131px;padding:8px 8px 10px 95px}
+ .phBox{height:auto;min-height:146px;padding:8px 8px 10px 95px}
  .phBox>b,.phBox>span,.phBox>p{position:static;display:block;margin:0 0 4px}
  .phBox>p{display:flex;flex-wrap:wrap;gap:8px 16px}
  .phFacts>span:nth-child(n){width:auto}
- .phBox>.phCnps{display:inline-flex;width:auto;padding:0 10px}
+ .phBox>.phCnps{display:inline-flex;width:auto;height:auto;min-height:44px;padding:0 10px}
  .phVerified{font-size:14px}
  /* Quick actions: equal tiles, as many in a row as fit without breaking a word. */
  .phHome .phQuick>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px}
@@ -327,6 +328,7 @@
 }
 @media(max-width:767px),(pointer:coarse){
  .phHome .tbtn,.phHome .dark,.phPick,.phLink,.phName,.phHome .phRefresh,.phHome .phPager button,.phHome .phMoreBtn,.phHome .phScan,.phHome .b,.phTile,.phStock li a,.phHome .phFilterBtn,.phFind,.phSearch{min-height:48px}
+ .phBox>.phCnps{min-height:48px}
  .phHome .dark{line-height:48px}
  .phHome .phMoreBtn,.phHome .phScan,.phHome .phPager button,.phHome .phRefresh{min-width:48px}
  /* Common Medicines on a phone: "View All" keeps a finger's space from the barcode button. */

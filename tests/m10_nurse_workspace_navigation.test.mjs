@@ -124,9 +124,12 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
   await choose(TASK);
   for(const width of [320,768,1024,1440]){await page.setViewportSize({width,height:1000});const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);assert.ok(overflow<=2,`overflow${width}:${overflow}`);assert.equal(await page.locator(".root").first().evaluate(element=>getComputedStyle(element).fontSize),"16px");if(width===320||width===1440)await page.screenshot({path:path.join(artifactDirectory,`nurse-tasks-fr-${width}.png`),fullPage:true});}
   assert.ok((await page.locator("body").innerText()).includes("Assign\u00e9e"));assert.doesNotMatch(await page.locator("body").innerText(),/ASSIGNED|ROUTINE|M10-S0/);
-  // A role that may not read the tasks sees the refusal and nothing of the patient or the task.
-  fixture.deny=403;await page.reload();await page.getByRole("alert").first().waitFor();assert.equal(await page.locator("#nw-task").count(),0);assert.equal((await page.locator("body").innerText()).includes("Synthetic care task"),false);assert.equal((await page.content()).includes(PATIENT),false);
-  fixture.deny=503;await page.goto(origin+"/workforce/nursing/ward-nursing-worklist");await page.getByRole("alert").waitFor();assert.equal(await page.locator("#nw-ward").count(),0);
+  // The owner's rule (RefusalState): what a role may not open, or what is switched off, is absent and carries no notice. So the locked page holds
+  // its one empty alert region, no list, no way to add a task, no patient and no task; anything shown beside the heading would fail here.
+  const locked=async()=>{await page.locator('[data-real-screen-id] [role="alert"]').waitFor({state:"attached"});assert.equal(await page.getByRole("alert",{includeHidden:true}).count(),1);
+   assert.equal(await page.locator("[data-refusal]").count(),0);assert.equal(await page.locator("[data-real-screen-id] :is(table,[data-nursing-kpis],[data-drawn-list],[data-nurse-new-task-open])").count(),0);};
+  fixture.deny=403;await page.reload();await locked();assert.equal(await page.locator("#nw-task").count(),0);assert.equal((await page.locator("body").innerText()).includes("Synthetic care task"),false);assert.equal((await page.content()).includes(PATIENT),false);
+  fixture.deny=503;await page.goto(origin+"/workforce/nursing/ward-nursing-worklist");await locked();assert.equal(await page.locator("#nw-ward").count(),0);
   assert.deepEqual(errors,[]);await writeFile(path.join(artifactDirectory,"results.json"),JSON.stringify({qualification:"real_react_chrome_synthetic_http_ui_only",clinicalAcceptance:false,passed:true,contextCarry:true,saveRetry:true,malformedAckRetention:true,wrongPatientDenial:true,denialScrubbing:true,widths:[320,768,1024,1440],languages:["en","fr"]},null,2));console.log(JSON.stringify({nurseUiArtifacts:artifactDirectory}));await context.close();
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));await rm(directory,{recursive:true,force:true});}
 });

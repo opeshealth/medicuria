@@ -32,5 +32,6 @@ test("every step of the dispense drawer holds for the name, and the title follow
 });
 test("the queue pills of the pharmacy home use the shared 14px type below the drawn page",()=>{
  const css=read("dashboards/diagnostics/pharmacy-home.module.css"),small=css.slice(css.indexOf("@media(max-width:1199px)"));
- assert.match(small,/\.phHome \.pillP\.pillP,\.phHome \.pillS\.pillS\{font-size:var\(--type-helper\)\}/);
+ // Four classes: globals.css sets the drawn .pill with three classes and one element, and that rule won over a lighter one on 23 December.
+ for(const pill of ["pillP","pillS","pillA"])assert.match(small,new RegExp("\\.phHome (?:\\."+pill+"){3,}[,{][^}]*font-size:var\\(--type-helper\\)"),pill);
 });

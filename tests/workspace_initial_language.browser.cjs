@@ -126,6 +126,8 @@ async function run() {
     await page.goto(new URL("/login", origin).href);
     await page.getByRole("link", {name: "Passer en français"}).click();
     await page.waitForFunction(() => document.documentElement.lang === "fr");
+    // The page saves the choice once it runs. Leaving in the same instant would lose it, and every page below would rightly arrive in English.
+    await page.waitForFunction(() => /(?:^|;\s*)synq_lang=fr(?:;|$)/.test(document.cookie), null, {timeout: 30000});
     await scan(page, "fr", cases);
     if (process.argv.includes("--all-routes")) catalogue.push(...await scanCatalogue(page, "fr"));
     await page.goto(new URL("/workforce", origin).href, {waitUntil: "networkidle"});

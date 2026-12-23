@@ -117,6 +117,8 @@ try{
   assert.doesNotMatch(await page.locator("[data-diagnostics-home]").innerText(),/\bM\d{2}(?:-S\d{2})?\b|\bG-S\d{2}\b/,label+" shows no specification codes");
   // The owner's approved laboratory drawing uses smaller desktop type and 32px controls; every other view keeps 14px and 44px.
   // Updated 2026-12-13: the approved pharmacy drawing (5-pharmacy.html) too, from 1200px: drawn type, 24px targets (WCAG 2.2 AA), 32px row controls.
+  // The approved imaging (8-imaging.html) and blood bank (16-blood-bank-mortuary.html) drawings use 11 to 13 px type too; their controls keep 44px.
+  const drawnType=/^(laboratory|pharmacy|imaging|blood)/.test(label)&&page.viewportSize().width>=1200;
   const drawn=(label.startsWith("laboratory")||label.startsWith("pharmacy"))&&page.viewportSize().width>=1200;
   const pharmacyDrawn=drawn&&label.startsWith("pharmacy");
   const r=await page.evaluate(({minText,minTarget})=>{
@@ -130,7 +132,7 @@ try{
    // Only what is on the page now can be pressed: a control inside a closed tab has no size and is measured when its own tab is open (below).
    const targets=[...document.querySelectorAll("[data-diagnostics-home] a,[data-diagnostics-home] button")].filter(e=>e.getClientRects().length&&!(minTarget===24&&e.closest("#diag-stock li"))&&hit(e)<(e.closest("td")?32:minTarget)).map(e=>e.textContent.slice(0,30));
    return {overflow:document.documentElement.scrollWidth-innerWidth,small,hrefs,targets};
-  },{minText:drawn?10.5:14,minTarget:pharmacyDrawn?24:drawn?32:44});
+  },{minText:drawnType?10.5:14,minTarget:pharmacyDrawn?24:drawn?32:44});
   assert.ok(r.overflow<=1,label+" horizontal overflow "+r.overflow);
   assert.deepEqual(r.small,[],label+" text under 14px");
   // Updated 2026-12-13: the drawn laboratory pages have plain-word addresses of their own (lab-pages-text.ts, LAB_PAGE_ROUTES).

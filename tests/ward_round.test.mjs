@@ -224,3 +224,11 @@ test("a doctor's menu gets the doctor's round; any other or unknown role gets th
  for(const menu of ["R01","R02","R03","R04","R20"])assert.equal(wr.wardRoundRole(menu),"doctor",menu);
  for(const menu of ["R06","R07","R05","R57",null,undefined,"","JOB-DOCTOR"])assert.equal(wr.wardRoundRole(menu),"nurse",String(menu));
 });
+
+test("values typed by one person are never recorded under the next person on a shared computer",()=>{
+ const src=read("apps/web/components/nursing/WardRound.tsx"),save=src.slice(src.indexOf("const save=async()"),src.indexOf("const add=async()"));
+ assert.match(src,/const choose=\(k:CheckId\)=>\{begunUnder\.current=observationSessionBoundary\(\)/,"the sign-in is noted when a check is opened");
+ const asks=save.indexOf("handsSince(begunUnder.current"),clears=save.indexOf('if(hands==="other"){choose(kind);setFormMsg(t.otherPerson);return;}');
+ assert.ok(asks>0&&clears>asks,"somebody else: the values are cleared and the save ends");
+ for(const send of ["await saveEntry(kind)","await saveObservation(kind)"])assert.ok(save.indexOf(send)>clears,send+" comes only after the question who is signed in");
+});

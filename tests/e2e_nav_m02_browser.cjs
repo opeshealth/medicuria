@@ -212,7 +212,12 @@ async function pickPatient(form, id, s) {
   await box.fill(s.number); // the hospital patient number: the search does not take a name with digits, as this synthetic one has
   await box.press("Enter");
   const option = form.locator(`[role=option][data-patient-id="${s.patient}"]:not([aria-disabled])`);
-  await option.waitFor({ timeout: 15000 });
+  await option.waitFor({ timeout: 15000 }).catch(async e => {
+    // Still a failure; it now says what the person saw: the words in the box, the list, and the field's own message (searching, failed, none found).
+    const seen = await form.evaluate((f, k) => { const b = f.querySelector(`#${k}-name`), l = f.querySelector(`#${k}-list`);
+      return { box: b?.value, focused: document.activeElement === b, listOpen: b?.getAttribute("aria-expanded"), entries: l?.children.length, says: f.querySelector(`#${k}-status`)?.textContent }; }, id).catch(() => null);
+    throw new Error(`the patient is no choice in the form; seen: ${JSON.stringify(seen)}; ${e.message}`);
+  });
   const total = await form.locator(`#${id}-list [role=option]`).count();
   for (let i = 0; i < total && (await box.getAttribute("aria-activedescendant")) !== `${id}-opt-${s.patient}`; i++) await box.press("ArrowDown");
   await box.press("Enter");

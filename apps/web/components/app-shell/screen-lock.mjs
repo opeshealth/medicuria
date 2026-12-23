@@ -46,6 +46,17 @@ export function unlockAnswer(status,body){
 export const LAST_USED_STORE="medicuria.lastUsed";
 /** The channel on which one tab tells the others that the screen was locked or unlocked. */
 export const LOCK_CHANNEL="medicuria-screen-lock";
+/**
+ * This tab's one line to the other open tabs. It listens and tells through the same channel object, because a browser gives a message to every
+ * channel object but the one that sent it: told through a second one, the tab heard its own sign-out and read the page again while it was
+ * already leaving for the sign-in page.
+ */
+export function joinTabs(hear,Channel=globalThis.BroadcastChannel){
+ if(typeof Channel!=="function")return {tell(){},leave(){}};
+ const channel=new Channel(LOCK_CHANNEL);
+ channel.addEventListener("message",event=>hear(event.data));
+ return {tell:message=>channel.postMessage(message),leave:()=>channel.close()};
+}
 /** What is stored for one use of the screen. */
 export function lastUsedEntry(tag,at){return (tag||"none")+":"+at;}
 /**

@@ -38,7 +38,7 @@ import {SessionKeeper,askSession} from "./SessionKeeper";
 import {IdleWarning} from "./IdleWarning";
 import {READS_BACK} from "../../lib/steady-reads.mjs";
 import {oneAtATime} from "./session-keeper.mjs";
-import {ACTIVITY_EVENTS,LAST_USED_STORE,LOCK_CHANNEL,LOCK_NAME_STORE,SCREEN_LOCK_ROUTE,coverAfter,idleDelay,idleLeft,lastUsedEntry,lockChange,lockMarkerPresent,warningLength} from "./screen-lock.mjs";
+import {ACTIVITY_EVENTS,LAST_USED_STORE,LOCK_NAME_STORE,SCREEN_LOCK_ROUTE,coverAfter,idleDelay,idleLeft,joinTabs,lastUsedEntry,lockChange,lockMarkerPresent,warningLength,type Tabs} from "./screen-lock.mjs";
 import {MODULE_ICONS} from "./module-icons.mjs";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {appliedTheme,DARK_THEME_PREVIEW,decodePreferences,encodePreferences,PREFERENCE_KEY} from "../../lib/workforce-preferences.mjs";
@@ -592,10 +592,8 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
   if(state.signedIn)window.dispatchEvent(new Event(READS_BACK));else router.refresh();
  },[state.signedIn,router]);
  const staffId=state.staffId??null;
- const tellTabs=(type:"locked"|"unlocked"|"signedOut")=>{
-  if(typeof BroadcastChannel!=="function")return;
-  const channel=new BroadcastChannel(LOCK_CHANNEL);channel.postMessage({type,tag:signInTag});channel.close();
- };
+ const tabs=useRef<Tabs|null>(null);
+ const tellTabs=(type:"locked"|"unlocked"|"signedOut")=>tabs.current?.tell({type,tag:signInTag});
  useEffect(()=>{
   let live=true,asking=false;
   const follow=(message?:{type?:string;tag?:string|null}|null)=>{
@@ -616,10 +614,10 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
   };
   follow();
   const seen=()=>{if(document.visibilityState==="visible"&&!lockingRef.current)follow();};
-  const channel=typeof BroadcastChannel==="function"?new BroadcastChannel(LOCK_CHANNEL):null;
-  channel?.addEventListener("message",event=>follow(event.data));
+  const line=joinTabs(follow);
+  tabs.current=line;
   document.addEventListener("visibilitychange",seen);window.addEventListener("pageshow",seen);window.addEventListener("focus",seen);
-  return()=>{live=false;channel?.close();document.removeEventListener("visibilitychange",seen);window.removeEventListener("pageshow",seen);window.removeEventListener("focus",seen);};
+  return()=>{live=false;tabs.current=null;line.leave();document.removeEventListener("visibilitychange",seen);window.removeEventListener("pageshow",seen);window.removeEventListener("focus",seen);};
  },[signInTag,staffId,uncover,takeTag]);
  const lockable=state.signedIn||locked;
  useEffect(()=>{
