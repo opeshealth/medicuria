@@ -22,14 +22,15 @@ async function one(page,who,id,lang){
  try{
   await page.goto(WEB+"/workforce/print-lists/"+id,{waitUntil:"domcontentloaded"});
   const box=page.locator("[data-print-list]");
-  await page.waitForFunction(()=>{const s=document.querySelector("[data-print-list]")?.getAttribute("data-state");return s&&s!=="reading";},null,{timeout:45000});
+  // Locators only: the site's content security policy refuses scripts made from text (page.waitForFunction).
+  await page.locator('[data-print-list]:not([data-state="reading"])').waitFor({timeout:45000});
   const state=await box.getAttribute("data-state");
   if(state!=="ready")return {id,who,lang,result:state==="forbidden"||state==="off"?"REFUSED":"FAILED",why:state,refused};
   const lines=await page.locator(".pl-paper tbody tr").count();
   // The print dialog is replaced: the paper stays on the page until it is kept.
-  await page.evaluate(()=>{window.print=()=>{window.__printed=true;};});
+  await page.evaluate(()=>{window.print=()=>{document.documentElement.dataset.printed="1";};});
   await page.locator("button.pl-main").click();
-  await page.waitForFunction(()=>window.__printed===true,null,{timeout:20000});
+  await page.locator("html[data-printed]").waitFor({state:"attached",timeout:20000});
   const paper=await page.evaluate(()=>{const p=document.querySelector(".pl-root");return {seal:!!p?.querySelector("img"),text:(p?.textContent||"").slice(0,400),qr:[...(p?.querySelectorAll("img,svg")||[])].some(x=>/qr/i.test((x.getAttribute("alt")||"")+(x.getAttribute("class")||"")+(x.getAttribute("aria-label")||"")+(x.getAttribute("src")||"").slice(0,0)))||/Scan to verify|Scannez/i.test(p?.textContent||"")};});
   await page.pdf({path:path.join(OUT,id+(lang==="fr"?".fr":"")+".pdf"),preferCSSPageSize:true,printBackground:true});
   const ref=/[A-Z]{2,6}-\d{8}-\d{4}-\d{2}/.test(await page.locator(".pl-root").innerText().catch(()=>paper.text));
