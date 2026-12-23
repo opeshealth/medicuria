@@ -1422,7 +1422,7 @@ This operation takes no body.
 | `entries[].pausedReason` | yes | text or null | Why the consultation is paused, set by PAUSE and cleared by RESUME (V513); null while not paused. |
 | `entries[].pausedAt` | yes | text (date-time) or null | When the consultation was paused (V513); null while not paused. |
 | `entries[].sentInAt` | yes | text (date-time) or null | When reception marked the called patient as gone in (V750, action SENT_IN); null or absent while not marked. |
-| `entries[].recordNumber` | yes | text or null | The hospital patient number (M01, V1380), for example SPH-0000123, as on the patient's card; null when this facility holds none. |
+| `entries[].recordNumber` | yes | text or null | The hospital patient number, for example SPH-0000123, as on the patient's card; null when this facility holds none. |
 | `entries[].returnOf` | yes | [Uuid](#type-uuid) or null | The finished consultation this patient comes back from or was sent on from; null for a first ticket. |
 | `entries[].returnTo` | yes | [Uuid](#type-uuid) or null | The clinician who saw the patient and expects them back; null otherwise. |
 | `entries[].returnedAt` | yes | text (date-time) or null | When a paused patient was marked as back; null otherwise. |
@@ -1685,7 +1685,7 @@ START opens the visit. Before the ticket changes, the service opens the visit (e
 
 Every answer carries `encounterId` (the visit linked to the ticket, or null) and `replay`.
 
-Safe repeat. The request may carry a `commandId`. The same identifier with the identical request (same ticket, action, expectedRevision and reason, by the same person) returns the first answer with `replay` true and changes nothing. The same identifier with anything different is refused with 409 command_id_reused. Without a `commandId`, repeating an action that was already done is refused with 409 stale_revision, because the ticket's revision has moved on. A refused request stores nothing, so its `commandId` may be sent again with a corrected request. A repeat is answered before the caller's permission and assignment are looked at again: only the person who sent the first request can receive its answer, so a repeat still succeeds after the ticket has moved on or the caller's assignment has changed, and it shows nothing that person was not already told.
+Safe repeat. The request may carry a `commandId`. The same identifier with the identical request (same ticket, action, expectedRevision, reason, pointId and seenCriticalResults, by the same person) returns the first answer with `replay` true and changes nothing. The same identifier with anything different is refused with 409 command_id_reused. Without a `commandId`, repeating an action that was already done is refused with 409 stale_revision, because the ticket's revision has moved on. A refused request stores nothing, so its `commandId` may be sent again with a corrected request. A repeat is answered before the caller's permission and assignment are looked at again: only the person who sent the first request can receive its answer, so a repeat still succeeds after the ticket has moved on or the caller's assignment has changed, and it shows nothing that person was not already told.
 
 #### Who may call it
 
@@ -1708,6 +1708,7 @@ Body (JSON, required):
 | `reason` | no | text or null, 1 to 200 characters, pattern `^[^\u0000-\u001F\u007F-\u009F<>]*$` | Required for REMOVE. Recorded with the action. 1 to 200 characters once leading and trailing spaces are removed; no control characters and no angle brackets. |
 | `commandId` | no | [Uuid](#type-uuid) or null | Chosen by the screen, once per intended action, and sent again unchanged when the same action is retried. Makes the request safe to repeat. |
 | `pointId` | no | text (uuid), pattern `^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$` | Required for SEND_TO and refused with any other action: the consultation point the patient is sent on to. |
+| `seenCriticalResults` | no | list of [Uuid](#type-uuid), at most 50 items, no item twice | COMPLETE only, refused with any other action: the critical laboratory results the doctor confirmed having seen. An open critical result never stops the finish. Each one is written to the audit with its id in the same transaction: queue.critical_seen when it is named here, queue.critical_not_confirmed when it is still open and not named. An id that is not a critical result of this patient is not recorded. The result itself stays open until it is acknowledged in the laboratory module. |
 
 Rules:
 

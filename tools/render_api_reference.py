@@ -42,7 +42,7 @@ PLANNED_NOTE = "Planned: agreed but not yet implemented."
 # Every keyword this tool knows how to print. Anything else stops the run.
 SCHEMA_KEYS = {"type", "$ref", "description", "properties", "required", "additionalProperties", "const", "oneOf", "enum", "minimum",
                "maximum", "format", "items", "maxLength", "minLength", "pattern", "allOf", "if", "then", "else", "not", "maxItems",
-               "minItems", "discriminator", "default", "x-status", "x-planned-values"}
+               "minItems", "uniqueItems", "discriminator", "default", "x-status", "x-planned-values"}
 OPERATION_KEYS = {"operationId", "tags", "summary", "description", "security", "x-required-capabilities", "x-state-transitions",
                   "x-retry", "parameters", "requestBody", "responses", "x-status"}
 PATH_ITEM_KEYS = set(METHODS) | {"parameters", "x-method-not-allowed"}
@@ -219,6 +219,8 @@ class Reference:
             out.append("at least %s item%s" % (low, "" if low == 1 else "s"))
         if high is not None:
             out.append("at most %s items" % high)
+        if schema.get("uniqueItems"):
+            out.append("no item twice")
         if "pattern" in schema:
             out.append("pattern " + code(schema["pattern"]))
         if "default" in schema:
@@ -282,7 +284,7 @@ class Reference:
             kinds = flat["type"] if isinstance(flat["type"], list) else [flat["type"]]
             return "%s is %s" % (subject, " or ".join(plain.get(kind, kind) for kind in kinds))
         limits = self.limits(flat)
-        if limits and not (set(flat) - {"minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems", "pattern", "default"}):
+        if limits and not (set(flat) - {"minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems", "uniqueItems", "pattern", "default"}):
             return "%s has %s" % (subject, ", ".join(limits))
         return "%s is %s" % (subject, self.kind(member, where))
 

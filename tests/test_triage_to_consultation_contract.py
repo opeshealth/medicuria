@@ -89,7 +89,7 @@ HANDLERS = {
         "source": "triage/ReceptionQueueHttpHandler.java",
         # a Spring MVC controller (its own @RequestMapping): the composition root hands it to the server in the list of controllers
         "wired": "new org.medicuria.triage.ReceptionQueueHttpHandler(",
-        "listed": ",receptionQueue,handOffs),Map.of());",
+        "listed": ",receptionQueue,handOffs,restrictedRecords),Map.of());",
         "paths": ["/triage/reception-queue", "/triage/reception-queue/{entryId}"],
         # status(code) answers the store's database refusals mapped by SafetySql (forbidden, lock_timeout, unavailable, ...)
         "also": [("safety/SafetySql.java", r'->\s*"([a-z_]+)";')],
@@ -430,7 +430,8 @@ class Shape(unittest.TestCase):
         self.assertGreater(len(found), 40)
         for value in found:
             self.assertRegex(value, r"^00000000-0000-4000-8000-0000[0-9a-f]{8}$")
-        self.assertNotRegex(re.sub(uuid, "", text), r"@|\+237|\b\d{7,}\b", "no e-mail address, phone number or real-looking number in an example")
+        # the one documented invented hospital patient number, whole and exactly; any other number of that form is still refused
+        self.assertNotRegex(re.sub(uuid, "", text).replace('"SPH-0000123"', '""'), r"@|\+237|\b\d{7,}\b", "no e-mail address, phone number or real-looking number in an example")
 
     def test_fixed_objects_are_closed(self):
         open_on_purpose = {"/components/schemas/Note/properties/sections", "/components/schemas/PatientForDoctor/properties/addresses/items"}
@@ -689,18 +690,21 @@ class ProblemCodes(unittest.TestCase):
         # what makes two requests the same: ticket, action, expected revision, reason and the person
         self.assertIn('TriageAudit.hash("consultation-queue-v1|"+entryId+"|"+action+"|"+expected+"|"+(reason==null?"":reason.length()+":"+reason)+"|"+a.actorId())', store)
         description = SPEC["paths"]["/triage/consultation-queue/{entryId}"]["post"]["description"]
-        self.assertIn("same ticket, action, expectedRevision and reason, by the same person", description)
+        self.assertIn("same ticket, action, expectedRevision, reason, pointId and seenCriticalResults, by the same person", description)
         # the same identifier sent for two tickets at the same moment: the second receipt is not stored, and the answer is the same refusal
         self.assertIn('+"VALUES (?,?,?,?,?,?,?,?,?::uuid,?,?) ON CONFLICT (tenant_id,facility_id,command_id) DO NOTHING",', store)
         self.assertIn('==0)throw new Refused("command_id_reused");', store)
         # a repeat is answered from the receipt before permission and assignment are looked at again, and only to the person who sent the
         # first request: the receipt must match the identifier, the ticket, the request and that person
         handler = java("triage/ConsultationHttpHandler.java")
-        repeat = "var repeat=db.replayed(a,entryId,action,expected,reason,target,command);"
+        repeat = "var repeat=db.replayed(a,entryId,action,expected,reason,target,seen,command);"
         self.assertEqual(handler.count(repeat), 1)
         self.assertLess(handler.index(repeat), handler.index('if(clinicians)need(a,"triage:receive");else need(a,"triage:queue","triage:receive");'))
         self.assertIn("WHERE command_id=? AND entry_id=? AND request_digest=? AND actor_id=?", store)
-        self.assertIn("command,entryId,requestDigest(a,entryId,action,expected,digestReason(reason,target)),a.actorId()));", store)
+        self.assertIn("command,entryId,requestDigest(a,entryId,action,expected,digestReason(reason,target,seen)),a.actorId()));", store)
+        # the target point and the critical results confirmed as seen are part of what makes two requests the same
+        self.assertIn('String said=target==null?reason:"to "+target+"|"+(reason==null?"":reason);', store)
+        self.assertIn('return seen.isEmpty()?said:"seen "+seen.stream().sorted()', store)
         self.assertIn("A repeat is answered before the caller's permission and assignment are looked at again", description)
         # only a removal leaves its reason on the ticket
         self.assertIn("end_reason=CASE WHEN ? THEN ?::text ELSE end_reason END", store)
@@ -981,7 +985,10 @@ class Enumerations(unittest.TestCase):
         self.assertIsNotNone(act)
         request = self.schemas["QueueActionRequest"]
         self.assertEqual(set(request["properties"]), {"action", "expectedRevision"} | set(act.group(1).replace('"', "").split(",")))
-        self.assertEqual(set(request["properties"]), {"action", "expectedRevision", "reason", "commandId", "pointId"})
+        self.assertEqual(set(request["properties"]), {"action", "expectedRevision", "reason", "commandId", "pointId", "seenCriticalResults"})
+        # the confirmed critical results are optional and go with a finish only
+        self.assertIn('if(!seen.isEmpty()&&!action.equals("COMPLETE"))throw new IllegalArgumentException("seenCriticalResults");', handler)
+        self.assertIn('ids(b,"seenCriticalResults",%d)' % request["properties"]["seenCriticalResults"]["maxItems"], handler)
         self.assertEqual(sorted(request["required"]), ["action", "expectedRevision"])
         # the command identifier is optional, and null counts as absent
         self.assertIn('UUID command=b.get("commandId")==null?null:id(b,"commandId");', handler)
@@ -1106,7 +1113,7 @@ class Permissions(unittest.TestCase):
         op = SPEC["paths"]["/triage/consultation-queue/{entryId}"]["post"]
         # only for a START that can succeed, and before the ticket changes
         opened = 'if(action.equals("START")&&open!=null&&current.revision()==expected&&(current.state().equals("WAITING")||current.state().equals("CALLED")))visit=open.open(a,current,db.finishedVisits(current),now);'
-        changed = "var done=db.act(a,entryId,action,expected,reason,command,visit,target,now);"
+        changed = "var done=db.act(a,entryId,action,expected,reason,command,visit,target,seen,now);"
         self.assertEqual((handler.count(opened), handler.count(changed)), (1, 1))
         self.assertLess(handler.index(opened), handler.index(changed))
         self.assertIn("return consultationVisits.open(a,ticket.entryId(),ticket.patient(),ticket.encounterId(),finished,at);}", COMPOSITION)
