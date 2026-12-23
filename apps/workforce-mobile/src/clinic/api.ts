@@ -3,21 +3,21 @@
  * (CONFIRMED -> ARRIVED / NO_SHOW, ARRIVED -> FULFILLED), the patient identity proof and the version check; this file shapes requests.
  * Gateway path `scheduling/<rest>` -> /api/v1/<rest>, so `scheduling/scheduling/appointments/day` -> /api/v1/scheduling/appointments/day.
  */
+import { addDays, dayBounds } from '../drawn/wire/reception/common';
+import { hospitalToday } from '../drawn/wire/util';
 import { idempotencyKey, mx, seg } from '../medicuria/gateway';
 
 export type ApptStatus = 'REQUESTED' | 'CONFIRMED' | 'ARRIVED' | 'FULFILLED' | 'CANCELLED' | 'NO_SHOW';
 /** One row of GET /scheduling/appointments/day. patientRef is present only with m02:read_patient. */
 export interface DayAppointment {
   appointmentId: string; status: ApptStatus; version: number; patientRef?: string;
-  startsAt: string; endsAt: string; resourceCode: string; resourceType: string;
+  startsAt: string; endsAt: string; resourceCode: string; resourceType: string; resourceNameEn?: string | null; resourceNameFr?: string | null;
 }
 export interface DayList { from: string; to: string; items: DayAppointment[]; hasMore: boolean; total: number; statusCounts: Record<string, number> }
 
-/** Local midnight to the next local midnight (the service allows windows up to 36 hours, at most 100 rows). */
+/** One day on the hospital's clock, whatever zone the phone is set to (the service allows windows up to 36 hours, at most 100 rows). */
 export function dayWindow(offsetDays = 0): { from: string; to: string } {
-  const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() + offsetDays);
-  const end = new Date(start); end.setDate(end.getDate() + 1);
-  return { from: start.toISOString(), to: end.toISOString() };
+  return dayBounds(addDays(hospitalToday(), offsetDays));
 }
 export async function appointmentsDay(offsetDays = 0): Promise<DayList> {
   const r = await mx.get<Partial<DayList>>('scheduling', 'scheduling/appointments/day', { ...dayWindow(offsetDays), limit: 100 });

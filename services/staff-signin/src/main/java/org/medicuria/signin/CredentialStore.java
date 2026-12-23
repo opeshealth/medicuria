@@ -726,6 +726,21 @@ public final class CredentialStore {
     }
   }
 
+  /** A job account was opened with one click (no staff ID, password or PIN): one audit row per session, naming the person. A repeated call adds nothing. */
+  public void oneClickSignIn(UUID cell, UUID userRef, String sessionId, Instant now) throws Exception {
+    try (var c = tx()) {
+      try (var q = c.prepareStatement("INSERT INTO medicuria_signin.audit(cell_id,staff_id,kind,actor_id,reason,occurred_at) "
+          + "SELECT ?,(SELECT staff_id FROM medicuria_signin.credentials WHERE cell_id=? AND user_ref=?),'SIGNIN_GRANTED',?,?,? "
+          + "WHERE NOT EXISTS(SELECT 1 FROM medicuria_signin.audit WHERE cell_id=? AND kind='SIGNIN_GRANTED' AND actor_id=? AND reason=?)")) {
+        String reason = "one click " + sessionId;
+        q.setObject(1, cell); q.setObject(2, cell); q.setObject(3, userRef); q.setObject(4, userRef); q.setString(5, reason); q.setTimestamp(6, Timestamp.from(now));
+        q.setObject(7, cell); q.setObject(8, userRef); q.setString(9, reason);
+        q.executeUpdate();
+      }
+      c.commit();
+    }
+  }
+
   /** One sign-in attempt in the person's history (V430). */
   public record SignInEvent(Instant at, boolean succeeded, String device, String address) {}
 
@@ -955,6 +970,13 @@ public final class CredentialStore {
     try (var c = db.open(); var q = c.prepareStatement("SELECT default_language FROM medicuria_signin.admin_settings WHERE cell_id=?")) {
       q.setObject(1, cell);
       try (var r = q.executeQuery()) { return r.next() ? r.getString(1) : "fr"; }
+    }
+  }
+  /** Hospital time zone (V434), for the times written in a message. */
+  public String timeZone(UUID cell) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT time_zone FROM medicuria_signin.admin_settings WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) { return r.next() ? r.getString(1) : "Africa/Douala"; }
     }
   }
   /** Hospital setting m33.staff.accountApprover (V436): who approves a new staff account or an added job. Stamped on the request. */

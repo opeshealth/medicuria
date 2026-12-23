@@ -285,7 +285,7 @@ public final class ProductionCompositionRoot {
   // V513: the note second-review rule (off by default) stamps new drafts at creation in the longitudinal gateway.
   longitudinal.workflowRules(workflowRules).readAudit(org.medicuria.persistence.RecordReadAudit::writeForChart);
   eligibility.workflowRules(workflowRules);
-  var triageCommands=new TriageCommandHttpHandler(bearer,evidence,new TriageAuthenticatedCommandGateway(coordinator,acuity,payment)
+  var triageCommands=new TriageCommandHttpHandler(bearer,evidence,new TriageAuthenticatedCommandGateway(coordinator,acuity,eligibility.atTriage())
     .workflowRules(workflowRules)
     // The hospital's second-clinician setting for the triage priority (V503, off by default), read in the caller's facility scope.
     .prioritySecondCheck(a->{try(var c=scoped.open(a)){return org.medicuria.orderflow.OrderFlowSettings.current(c).triageSecondCheck();}})
@@ -295,6 +295,7 @@ public final class ProductionCompositionRoot {
     // transaction), and the answer says where the patient is.
     .sendingSignedTo(eligibility)
     .alertingEscalations(org.medicuria.triage.TriageEscalationRelay::raise)
+    .remindingReassessment(org.medicuria.triage.TriageEscalationRelay::remind)
     // V1237: a signed reading beyond the hospital's own critical limit for the patient's age tells the doctor on duty.
     .alertingCritical((a,patient,at)->{try(var c=scoped.open(a)){return org.medicuria.observation.api.CriticalLimits.of(c,patient,java.time.LocalDate.ofInstant(at,java.time.ZoneOffset.UTC));}})
     // V490: a committed triage call, call again or no answer is recorded with the number and the door, and a call tells the patient.
@@ -307,6 +308,7 @@ public final class ProductionCompositionRoot {
     .opening(new org.medicuria.triage.ConsultationHttpHandler.EncounterOpener(){
      @Override public UUID open(TrustedAccessContext a,org.medicuria.triage.ConsultationJdbc.Entry ticket,java.time.Instant at){return open(a,ticket,java.util.Set.of(),at);}
      @Override public UUID open(TrustedAccessContext a,org.medicuria.triage.ConsultationJdbc.Entry ticket,java.util.Set<UUID> finished,java.time.Instant at){return consultationVisits.open(a,ticket.entryId(),ticket.patient(),ticket.encounterId(),finished,at);}
+     @Override public void finished(TrustedAccessContext a,org.medicuria.triage.ConsultationJdbc.Entry ticket,java.time.Instant at){consultationVisits.close(a,ticket.patient(),ticket.encounterId(),at);}
     });
   // Calling patients (V490): the waiting-room display, the patient's live call, the call history and each point's door.
   var queueCalls=new org.medicuria.triage.QueueCallHttpHandler(bearer,a->new org.medicuria.triage.QueueCalls(()->scoped.open(a)),evidence,clock);
@@ -322,10 +324,13 @@ public final class ProductionCompositionRoot {
   org.medicuria.safety.HospitalDay.in(facilityZone::of);
   // My workday at reception (V1156): the day plan's "Mark done" belongs to the hospital's calendar day.
   registry.hospitalDay(facilityZone::today);
+  deathConfirmations.inZone(facilityZone); // a year of the deaths register is a year of the hospital
   var arrivalsHandler=new org.medicuria.triage.ConsultationArrivalHttpHandler(bearer,a->()->scoped.open(a),eligibility::store,evidence,triageGate,
     org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env::get,cfg.tenant(),warnings),facilityZone,clock)
     // Charge point RECEPTION: the same M19 clearance reader, asked by arrival id, keeps an identified arrival "At cashier" until its fee clears.
     .withPaymentClearance(payment)
+    // Charge point TRIAGE: the triage desk's own answer, so an unpaid patient held there is "At cashier" at reception too.
+    .withTriageHold(eligibility::heldAtTriage)
     // V1157: an M02 appointment marked Arrived becomes an arrival (read through the M02 API); the patient phone words the point's floor.
     .withAppointments(org.medicuria.triage.AppointmentReads.configured(env,cfg.cell(),cfg.tenant(),clock))
     // The registered phone of someone who came for an appointment: opened in M01, only for a caller with patient:attribute-read and the patient in scope.
@@ -362,7 +367,7 @@ public final class ProductionCompositionRoot {
     // The nurse's screen reads again where a case stands: the same rule as the answer to a signature, and it changes nothing.
     .reportingHandoff((a,patient,caseId)->{var h=eligibility.handoff(a,patient,caseId);return new TriageReadHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason(),h.ticketState());});
   var triageWorklist=new TriageWorklistHttpHandler(bearer,evidence,reader,clock);
-  var triageFacilityQueue=new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIdsByPatient,reader,clock).withPaymentClearance(payment)
+  var triageFacilityQueue=new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIdsByPatient,reader,clock).withPaymentClearance(eligibility.atTriage())
     // The lists of signed cases say where each patient stands, by the rule of the single handoff read.
     .reportingStandings((a,patient,caseId)->{var h=eligibility.handoff(a,patient,caseId);return new TriageReadHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason(),h.ticketState());});
   var triageAnnotations=new TriageQueueAnnotationHttpHandler(bearer,evidence,reader,acuity::active,clock);
@@ -376,8 +381,10 @@ public final class ProductionCompositionRoot {
   var imagingViewer=new ImagingFacilityConnections(env::get,a->()->scoped.open(a),cfg.tenant(),clock);
   var imagingWorklist=imagingViewer.worklist();
   var viewerGate=org.medicuria.imaging.ImagingViewerGate.configured(env::get,a->()->scoped.open(a),imagingGate,cfg.tenant(),clock);
+  // V1249: a test and a scan wait for their payment; asked of M19 with the clearance identity.
+  var servicePayment=org.medicuria.workflowrules.ServicePayment.configured(env,cfg.cell(),cfg.tenant(),clock);
   var imaging=new ImagingHttpHandler(bearer,a->()->scoped.open(a),
-    connections->new ImagingJdbc(connections,imagingGate,imagingAppointments,imagingViewer,imagingWorklist),imagingGate,clock);
+    connections->new ImagingJdbc(connections,imagingGate,imagingAppointments,imagingViewer,imagingWorklist).withServicePayment(servicePayment),imagingGate,clock);
   // M12: unconfirmed scanner worklist entries are retried by the approved M12 service identity, not only by Send again.
   var worklistWorker=ImagingWorklistWorker.configured(env::get,cfg.tenant(),
     a->new ImagingJdbc(()->scoped.open(a),imagingGate,imagingAppointments,imagingViewer,imagingWorklist).syncModalityWorklist(a),warnings);
@@ -404,7 +411,7 @@ public final class ProductionCompositionRoot {
   // The end of a stay ends its medicines and closes the visit in the same transaction.
   var stayEnding=org.medicuria.facility.api.StayEnding.of(new org.medicuria.medication.MedicationStayEnding(a->()->scoped.open(a),medicationServices),new org.medicuria.longitudinal.StayVisits(persistence));
   adt.withStayEnding(stayEnding);deathConfirmations.withStayEnding(stayEnding);bed.withStayEnding(stayEnding);
-  var medication=new MedicationHttpHandler(bearer,a->()->scoped.open(a),medicationServices,medicationGate,clock);
+  var medication=new MedicationHttpHandler(bearer,a->()->scoped.open(a),medicationServices,medicationGate,clock).withServicePayment(servicePayment);
   // An allergy change moves the patient's safety revision on: M08 assesses the prescriptions in force again right after it.
   var allergies=new AllergyHttpHandler(bearer,a->()->scoped.open(a),clock,new ModuleGate("M07",env::get),
     (a,command,patient,now)->medicationServices.orders(()->scoped.open(a)).recheckOthers(a,command,patient,null,now));
@@ -426,7 +433,7 @@ public final class ProductionCompositionRoot {
   // M11: the handler answers 503 module_not_authorized before authentication unless the flag and reference are both set.
   var laboratory=new LabHttpHandler(bearer,a->()->scoped.open(a),clock,new LabModuleGate(env::get))
     // Laboratory days are hospital days; age and sex on the laboratory lists come from the same patient facts as the doctor's queue.
-    .inZone(facilityZone::of).withPatientFacts((a,ids,at)->{
+    .inZone(facilityZone::of).withServicePayment(servicePayment).withPatientFacts((a,ids,at)->{
      var out=new java.util.HashMap<java.util.UUID,java.util.Map<String,Object>>();
      patientFacts.apply(a).basics(ids,at).forEach((id,b)->{var m=new java.util.HashMap<String,Object>();m.put("administrativeSex",b.administrativeSex());m.put("ageYears",b.ageYears());m.put("ageEstimated",b.ageEstimated());out.put(id,m);});
      return out;});
@@ -458,6 +465,8 @@ public final class ProductionCompositionRoot {
   // Endpoints served by Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). Each owns() is the predicate its route had here; the legacy servlet hands
   // those paths to the dispatcher before this router sees them, so the order of the routes below no longer matters for them.
   var wardListSettings=new org.medicuria.wardlist.WardListSettingsHttpHandler(bearer,beds,clock);
+  var handOffs=new org.medicuria.events.HandoffHttpHandler(bearer,a->scoped.open(a),clock,handOffLate);
+  var restrictedRecords=new org.medicuria.audit.RestrictedRecordsHttpHandler(bearer,a->scoped.open(a),clock);
   org.medicuria.boot.ClinicalMvc.Ported mvc=new org.medicuria.boot.ClinicalMvc.Ported(path->
     org.medicuria.wardlist.WardListSettingsHttpHandler.owns(path)||DeathConfirmationHttpHandler.owns(path)
     ||org.medicuria.consent.PortalConsentEventsHttpHandler.owns(path)||org.medicuria.longitudinal.OrderSearchHttpHandler.owns(path)
@@ -465,9 +474,10 @@ public final class ProductionCompositionRoot {
     ||org.medicuria.triage.ShiftHandoverHttpHandler.owns(path)||org.medicuria.triage.PatientCallHttpHandler.owns(path)
     ||org.medicuria.triage.EmergencyCaseEventHttpHandler.owns(path)||org.medicuria.triage.PreAlertHttpHandler.owns(path)
     ||org.medicuria.incidents.IncidentHttpHandler.owns(path)||org.medicuria.nursing.MaternityHttpHandler.owns(path)
-    ||org.medicuria.triage.ReceptionQueueHttpHandler.owns(path),
+    ||org.medicuria.triage.ReceptionQueueHttpHandler.owns(path)||org.medicuria.events.HandoffHttpHandler.owns(path)
+    ||org.medicuria.audit.RestrictedRecordsHttpHandler.owns(path),
    List.of(wardListSettings,deathConfirmations,portalConsentEvents,orderSearch,consultationSummary,resuscitations,shiftHandovers,patientCalls,
-    emergencyCaseEvents,preAlerts,incidents,maternity,receptionQueue),Map.of());
+    emergencyCaseEvents,preAlerts,incidents,maternity,receptionQueue,handOffs,restrictedRecords),Map.of());
   List<ProductionRouter.Route> routes=List.of(
     route("health",u->"/health/live".equals(u.getRawPath())||"/health/ready".equals(u.getRawPath()),health),
     route("staff-cell",u->StaffCellHttpHandler.handles(u.getRawPath()),new StaffCellHttpHandler(bearer,clinical,consent,clock)),
@@ -485,7 +495,6 @@ public final class ProductionCompositionRoot {
     route("beds",u->BedOccupancyHttpHandler.handles(u.getRawPath()),bed),
     route("nurse-assignments",u->org.medicuria.facility.NurseShiftAssignmentHttpHandler.handles(u.getRawPath()),nurseAssignments),
     route("workflow-rules",u->org.medicuria.workflowrules.WorkflowRulesHttpHandler.handles(u.getRawPath()),new org.medicuria.workflowrules.WorkflowRulesHttpHandler(bearer,beds,clock)),
-    route("hand-offs",u->org.medicuria.events.HandoffHttpHandler.handles(u.getRawPath()),new org.medicuria.events.HandoffHttpHandler(bearer,a->scoped.open(a),clock,handOffLate)),
     route("diagnoses",u->DiagnosisHttpHandler.handles(u.getRawPath()),diagnoses),
     route("attachments",u->AttachmentAuthorityHttpHandler.handles(u.getRawPath()),attachments),
     route("practitioners",u->PractitionerRegistryHttpHandler.handles(u.getRawPath()),practitioners),
@@ -523,11 +532,17 @@ public final class ProductionCompositionRoot {
    var imagingAlerts=org.medicuria.imaging.ImagingAlertRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),a->()->scoped.open(a),cfg.cell(),cfg.tenant(),clock,warnings);
    if(imagingAlerts!=null)imagingAlerts.start(Duration.ofSeconds(5));
    // An escalation at triage becomes one CRITICAL M37 message to the doctor on duty (copied to hospital management), over the same alert connection.
-   var triageEscalations=org.medicuria.triage.TriageEscalationRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
+   var triageEscalations=org.medicuria.triage.TriageEscalationRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),a->scoped.open(a),cfg.cell(),cfg.tenant(),clock,warnings);
    if(triageEscalations!=null)triageEscalations.start(Duration.ofSeconds(5));
+   // A serious incident report (the harm levels of the hospital's setting) reaches hospital management, over the same alert connection.
+   var incidentAlerts=org.medicuria.incidents.IncidentAlertRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
+   if(incidentAlerts!=null)incidentAlerts.start(Duration.ofSeconds(5));
    // What a nurse reports to the doctor (V1165): sent to M37 over the MEDICURIA_M06_ALERTS_* connection. Without it the reports are kept and stay "not delivered".
    var doctorReports=org.medicuria.nursing.NurseDoctorReportRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),a->()->scoped.open(a),cfg.cell(),cfg.tenant(),clock,warnings);
    if(doctorReports!=null)doctorReports.start(Duration.ofSeconds(5));
+   // The pharmacist's question on a prescription reaches the prescriber's messages, over the same alert connection.
+   var pharmacyQuestions=org.medicuria.medication.PharmacyQuestionRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
+   if(pharmacyQuestions!=null)pharmacyQuestions.start(Duration.ofSeconds(5));
    var queueCallMessages=org.medicuria.triage.QueueCallRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
    if(queueCallMessages!=null)queueCallMessages.start(Duration.ofSeconds(5));
    // Emergency arrivals open their consent follow-up at M32, off unless MEDICURIA_M32_FOLLOWUPS_* is set.
@@ -574,7 +589,6 @@ public final class ProductionCompositionRoot {
   "/api/v1/clinical/patients/00000000-0000-4000-8000-000000000001/health-id-link",
   "/api/v1/clinical/cross-facility/patient-lookups",
   "/api/v1/clinical/wards",
-  "/api/v1/clinical/hand-offs",
   "/api/v1/clinical/wards/occupancy",
   "/api/v1/clinical/encounters/00000000-0000-4000-8000-000000000001/bed",
   "/api/v1/clinical/encounters/00000000-0000-4000-8000-000000000001/diagnoses",

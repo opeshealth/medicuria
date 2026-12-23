@@ -27,4 +27,10 @@
  .links a{width:100%}
  .action{flex-basis:100%;justify-items:stretch}
  .root :is(input,select,button,a){min-height:var(--control-height-touch)}
+ /* The drawn small buttons keep one line; on a phone a long French label takes two instead of passing the edge. */
+ .root.root :global(.sm){height:auto;max-width:100%;white-space:normal}
 }
+/* The drawn consultation page (2-doctor.html): 8px between the patient bar and the cards, and no empty line above for messages that are not there. */
+.consult{gap:8px}
+.consult>header{display:contents}
+.consult [data-finish-status]:empty,.consult>[data-visit-status]:empty{display:none}

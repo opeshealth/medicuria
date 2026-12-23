@@ -9,6 +9,7 @@ import {
   type Balance, type OpenCount, type ProcSummary,
 } from '../../src/stores/api';
 import { Chips, errorText, Field, NoticeView, Section, useSender, useWords } from '../../src/stores/kit';
+import { money } from '../../src/drawn/wire/supply/common';
 
 /**
  * Storekeeper (non-medication stores M22 and goods receiving M21, operations-core). Pharmacy stock stays on pharmacy-stock.
@@ -54,6 +55,8 @@ const W = {
   recorded: { en: 'Delivery recorded.', fr: 'Livraison enregistrée.' },
   markReceived: { en: 'Mark order received', fr: 'Marquer la commande reçue' },
   ordered: { en: 'Ordered', fr: 'Commandé' },
+  orderNo: { en: 'Order number', fr: 'Numéro de commande' },
+  needsBatch: { en: 'This order holds articles kept by batch and bin. Record the delivery with “Receive goods” on the receiving page, or on the hospital computer.', fr: 'Cette commande contient des articles suivis par lot et par case. Enregistrez la livraison avec « Réceptionner » sur la page des réceptions, ou sur l’ordinateur de l’hôpital.' },
   line: { en: 'Line', fr: 'Ligne' },
   noLines: { en: 'This order has no lines.', fr: 'Cette commande n’a pas de lignes.' },
   supplier: { en: 'Supplier', fr: 'Fournisseur' },
@@ -206,7 +209,7 @@ export default function Stores() {
               <View key={x.id} style={{ gap: space(2) }}>
                 <ListRow title={fieldText(x, 'title')} subtitle={`${t.supplier} ${fieldText(x, 'supplierRef') || t.none}`}
                   leading={<Badge tone="primary" label={t.ordered} />}
-                  values={fieldText(x, 'purchaseRef') ? [{ label: 'PO', value: fieldText(x, 'purchaseRef') }] : []}
+                  values={fieldText(x, 'purchaseRef') ? [{ label: t.orderNo, value: fieldText(x, 'purchaseRef') }] : []}
                   actions={<RowAction label={t.receive} icon="box" tone={open === x.id ? 'primary' : 'secondary'} onPress={() => choose(x.id)} />} />
                 {open === x.id ? <ReceivePanel item={x} t={t} busy={busy} notice={notice} send={send} setNotice={setNotice} step={step} /> : null}
               </View>
@@ -251,7 +254,7 @@ export default function Stores() {
             {submitted.length === 0 ? <StateView kind="empty" message={t.noSubmitted} /> : null}
             {submitted.map((x) => (
               <ListRow key={x.id} title={fieldText(x, 'title')} subtitle={`${t.supplier} ${fieldText(x, 'supplierRef') || t.none}`}
-                values={[{ label: t.amount, value: `${fieldText(x, 'amountMinor')} ${fieldText(x, 'currency')}` }, { label: t.costCentre, value: fieldText(x, 'costCentre') || t.none }]}
+                values={[{ label: t.amount, value: money(fieldText(x, 'amountMinor'), fieldText(x, 'currency'), t.lang) || t.none }, { label: t.costCentre, value: fieldText(x, 'costCentre') || t.none }]}
                 actions={
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
                     <RowAction label={t.approve} icon="tick" disabled={busy} onPress={() => step('M21', x, 'APPROVE', {}, t.approved)} />
@@ -291,7 +294,9 @@ function ReceivePanel({ item, t, busy, notice, send, setNotice, step }: PanelPro
     if (!REF.test(ref.trim())) { setNotice({ kind: 'problem', text: ref.trim() ? t.badRef : t.required }); return; }
     const lines = sum.lines.map((l) => ({ lineNo: l.lineNo, quantityReceived: Number(row(l.lineNo).rec), quantityAccepted: Number(row(l.lineNo).acc), condition: row(l.lineNo).cond }));
     if (lines.some((l) => !Number.isInteger(l.quantityReceived) || !Number.isInteger(l.quantityAccepted) || row(l.lineNo).rec === '' || row(l.lineNo).acc === '')) { setNotice({ kind: 'problem', text: t.required }); return; }
-    send(`grn|${item.id}|${ref.trim()}|${JSON.stringify(lines)}`, (k) => recordReceipt(item, ref.trim(), lines, k), t.recorded, () => { void load(); });
+    // A line of a stock article needs its batch and bin (ProcurementService: invalid_receipt), which this small form does not ask.
+    if (sum.lines.some((l, i) => l.stockItemId && lines[i].quantityAccepted > 0)) { setNotice({ kind: 'problem', text: t.needsBatch }); return; }
+    send(`grn|${item.id}|${ref.trim()}|${JSON.stringify(lines)}`, (k) => recordReceipt(item, ref.trim(), lines, k), t.recorded, () => { setRef(''); setRows({}); void load(); });
   };
   if (err) return <StateView kind="error" message={err} onRetry={load} retryLabel={t.retry} />;
   if (!sum) return <StateView kind="loading" message={t.loading} />;

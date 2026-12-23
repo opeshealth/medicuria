@@ -48,7 +48,8 @@ export function HomePage({role,user}:{role:RoleKey;user?:string|null}){
    <HomeUrgentAlerts lang={lang} href={pageHref("notices")}/>
    <div className="hero"><div className="greet"><span>{t.welcome}</span><b>{user||roleWords(role,lang)}</b><span>{roleWords(role,lang)} · {showDate(new Date().toISOString(),lang)}</span></div>
     {first?<Btn primary label={t.nextItem} icon="player-play" onClick={()=>go(first[0],first[1])}/>:mine[0]&&<Btn primary label={bi(SPEC.screens[mine[0]].n,lang)} icon="player-play" onClick={()=>go(mine[0])}/>}
-    {mine.map(p=><Btn key={p} label={bi(SPEC.screens[p].n,lang)} icon={SPEC.screens[p].icon} onClick={()=>go(p)}/>)}
+    {/* Without a next item the first area is the main button already: the two beside it are the next two, never the same one twice. */}
+    {(first?mine:regs.slice(1,3)).map(p=><Btn key={p} label={bi(SPEC.screens[p].n,lang)} icon={SPEC.screens[p].icon} onClick={()=>go(p)}/>)}
    </div>
    {refused.length>0&&<p className="note" role="status" data-not-yours="">{t.notYoursLine(notYoursList(refused,lang))}</p>}
    {(unread.length>0||unconnected.length>0)&&<p className="note" role="status">

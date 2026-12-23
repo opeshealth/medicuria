@@ -30,7 +30,7 @@ async function send<T>(path:string,body:Record<string,unknown>):Promise<Result<T
 export const readAccounts=()=>access<AccountList>("GET","staff-accounts",{base:BASE});
 export const readAccount=(id:string)=>access<{account:StaffAccount}>("GET","staff-accounts/"+id,{base:BASE});
 export const readJobs=()=>access<{jobs:StaffJob[]}>("GET","staff-jobs",{base:BASE});
-export type NewAccount={givenName:string;familyName:string;staffId?:string;departmentId:string;departmentName?:string;jobs:{code:string;head:boolean}[];startsAt?:string;endsAt?:string};
+export type NewAccount={givenName:string;familyName:string;staffId?:string;staffIdLetters?:string;departmentId:string;departmentName?:string;jobs:{code:string;head:boolean}[];startsAt?:string;endsAt?:string};
 export const prepareAccount=(a:NewAccount)=>send<{account:StaffAccount}>("staff-accounts",a);
 export const decideAccount=(id:string,approve:boolean,note?:string)=>send<{account:StaffAccount}>("staff-accounts/"+id+"/decision",{approve,...(note?{note}:{})});
 export const addJob=(id:string,x:{job:{code:string;head:boolean};departmentId:string;departmentName?:string;startsAt?:string;endsAt?:string})=>send<{account:StaffAccount}>("staff-accounts/"+id+"/jobs",x);

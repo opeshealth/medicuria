@@ -21,6 +21,8 @@ const reactRoot=path.dirname(require.resolve("react/package.json",{paths:[path.j
 const reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:[path.join(root,"apps/web")]}));
 const ts=require.resolve("typescript");
 const P="11111111-1111-4111-8111-111111111111",P2="22222222-2222-4222-8222-222222222222",E="33333333-3333-4333-8333-333333333333",N="44444444-4444-4444-8444-444444444444",REVIEWER="55555555-5555-4555-8555-555555555555";
+/** The hospital patient numbers the registry gives with a patient; the banner shows these, never a piece of the internal reference. */
+const NUMBERS={[P]:"SPH-0000001",[P2]:"SPH-0000002"};
 let assertions=0,server,browser;
 const pass=()=>{assertions++;};
 const fresh=()=>({revision:1,notes:new Map([[N,{id:N,status:"DRAFT",author:REVIEWER,title:"Synthetic stored title",body:"Synthetic stored body",confidential:false,signer:null,signedAt:null,cosignPending:false,sections:{history:"Synthetic stored history",assessment:"Synthetic stored assessment"}}]]),commands:[],ledger:new Map(),nextStatus:0,invalidRevision:false,failAfterCommit:false,noteReadStatus:0,summaryReadStatus:0,concurrentReadWrite:false,commandHold:null,readHold:null});
@@ -40,8 +42,8 @@ try{
    if(url.pathname==="/"){res.setHeader("content-type","text/html");res.end('<!doctype html><html><head><meta charset="utf-8"><title>Synthetic M05 regression fixture</title><link rel="stylesheet" href="/styles.css"></head><body><a id="synthetic-shell-link" href="/shell-target">Synthetic shell navigation</a><div id="root"></div><script src="/bundle.js"></script></body></html>');return;}
    if(url.pathname==="/bundle.js"){res.setHeader("content-type","application/javascript");res.end(await readFile(path.join(temporary,"bundle.js")));return;}
    if(url.pathname==="/styles.css"){res.setHeader("content-type","text/css");res.end(await readFile(path.join(root,"apps/web/components/notes/note-workbench.css")));return;}
-   if(url.pathname==="/api/registry/proxy/page"){reply(res,200,{items:[{patientId:P,identityStatus:"VERIFIED"},{patientId:P2,identityStatus:"VERIFIED"}]});return;}
-   if(url.pathname.startsWith("/api/registry/proxy/read/")){reply(res,200,{legalName:"SYNTHETIC PATIENT",dateOfBirth:null});return;}
+   if(url.pathname==="/api/registry/proxy/page"){reply(res,200,{items:[P,P2].map(patientId=>({patientId,patientNumber:NUMBERS[patientId],identityStatus:"VERIFIED"}))});return;}
+   if(url.pathname.startsWith("/api/registry/proxy/read/")){const patientId=url.pathname.split("/").at(-1);reply(res,200,{patientId,patientNumber:NUMBERS[patientId],legalName:"SYNTHETIC PATIENT",dateOfBirth:null});return;}
    if(url.pathname.startsWith("/api/beds/proxy/encounter-worklist-patient/")){reply(res,200,{items:[{patientId:P,encounterId:E,stage:"ACTIVE",revision:fixture.revision,startedAt:null,updatedAt:"2026-11-28T00:00:00Z"}]});return;}
    const base=`/api/clinical/longitudinal/${P}/${E}`;
    if(url.pathname===base+"/note-index"){
@@ -91,8 +93,9 @@ try{
  const page=await context.newPage();const clientErrors=[];page.on("pageerror",error=>clientErrors.push(error.message));
  await page.goto(origin+"/");await page.locator('[data-clinical-status="ready"]').waitFor({state:"attached"});
  // A patient handed over is shown at once in the banner, with the record number and the visit; the two lists appear only after Change patient.
+ await page.locator('[data-patient-context="note"]').getByText(NUMBERS[P]).waitFor();
  const banner=(await page.locator('[data-patient-context="note"]').innerText()).toLowerCase();
- assert.ok(banner.includes(P.slice(0,8)),"the banner names the handed-over patient");assert.ok(banner.includes(E.slice(0,8)),"the banner names the handed-over visit");
+ assert.ok(banner.includes("synthetic patient"),"the banner names the handed-over patient");assert.ok(!banner.includes(P.slice(0,8)),"no piece of the internal patient reference");assert.ok(banner.includes(E.slice(0,8)),"the banner names the handed-over visit");
  assert.equal(await page.locator("#note-id").inputValue(),N);
  assert.equal(await page.getByLabel("Title",{exact:true}).inputValue(),"Synthetic stored title");pass();
  assert.equal(await page.evaluate(()=>window.__taskContext.takeContext()),null,"actual takeContext consumed the handoff once under StrictMode");

@@ -10,8 +10,8 @@ const inWords=async(words:Words):Promise<Metadata>=>({title:words[(await request
 
 /** Drawings 18 and 21: the address segment names the screen. An address the page itself refuses falls back to the area's name. */
 export function registerTitle(spec:{screens:Record<string,{n:readonly [string,string]}>},slugs:Record<string,string>,area:Words,fixed?:string){
- return async(props:{params?:Promise<{screen?:string}>}={}):Promise<Metadata>=>{
-  const slug=fixed??(await props.params)?.screen??"home",id=slugs[slug]??slug;
+ return async(props:{params:Promise<{screen?:string}>}):Promise<Metadata>=>{
+  const slug=fixed??(await props.params).screen??"home",id=slugs[slug]??slug;
   return inWords(spec.screens[id]?.n??COMMON[id]??area);
  };
 }

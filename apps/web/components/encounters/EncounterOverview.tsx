@@ -18,7 +18,9 @@ import {takeContext as takeTaskContext} from "../../lib/clinical-notes-and-diagn
 import {observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {takeClinicalWorkspaceEntry} from "../../lib/clinical-notes-and-diagnoses/clinical-workspace-entry";
 import {Badge,StateMessage} from "../dashboards/kit";
-import ConsultationOverview from "../consultation/ConsultationOverview";
+import ConsultationOverview,{type ConsultView} from "../consultation/ConsultationOverview";
+import {useVisitNote} from "../consultation/use-visit-note";
+import {DeceasedNote} from "../registry/DeathMark";
 import {useM05NavigationHandoff} from "../notes/M05TaskLinks";
 import {StartVisit} from "../notes/StartVisit";
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
@@ -26,7 +28,7 @@ import {CareChartLink} from "../care-chart/CareChartLink";
 import {CareConsentNotice} from "../privacy/CareConsentNotice";
 import {PatientTaskLink} from "./PatientTaskLink";
 import {EncounterStatePanel} from "./EncounterCommands";
-import {QueueTriageRecord} from "../triage/QueueTriageRecord";
+import {QueueTriageRecord,type TriageRead} from "../triage/QueueTriageRecord";
 import {PatientContextBar,takeHandedPatient,type PatientVisit} from "./PatientContext";
 import {FinishConsultationDialog,useOwnConsultations} from "./OwnConsultations";
 import {ConsultationsPage} from "./ConsultationsPage";
@@ -49,27 +51,33 @@ const focusOnOpen=(heading:HTMLElement|null)=>{heading?.focus();};
 const QUEUE_HOME=roleHomes.M05;
 /** The question asked before finishing is shared with the doctor's queue row (FinishConsultationDialog); these are the chart's own words around it. */
 const finishText={
- en:{back:"Back to the consultation queue",finish:"Finish consultation",finishing:"Finishing the consultation.",
+ en:{back:"Back to the consultation queue",finish:"Sign and finish",finishing:"Finishing the consultation.",
   finishGone:"This patient is no longer in your consultation queue: the consultation was already finished or the patient was removed.",
   finishNotStarted:"The consultation has not been started from the queue, so it cannot be finished here. Start it from the queue first.",
   finishRefused:"The consultation was not finished. Check the consultation queue before trying again.",
   finishUnread:"The consultation queue could not be read, so nothing was sent and the consultation is not finished. Try again.",
   finishNoReply:"The answer did not arrive, so it is not known yet whether the consultation was finished. Try again: it is never recorded twice.",
+  signMine:"Sign my note when I finish",unsent:"Chosen on the page but not sent: {l}",
+  noteNotKept:"Your note is not saved yet, so nothing was finished. Your text is kept: see the message under it and try again.",
+  noteNotSigned:"Your note was not signed, so the consultation is not finished. Try again, or untick “Sign my note when I finish”.",
   signIn:"Sign in"},
- fr:{back:"Retour à la file de consultation",finish:"Terminer la consultation",finishing:"Clôture de la consultation.",
+ fr:{back:"Retour à la file de consultation",finish:"Signer et terminer",finishing:"Clôture de la consultation.",
   finishGone:"Ce patient n’est plus dans votre file de consultation\u00a0: la consultation était déjà terminée ou le patient a été retiré.",
   finishNotStarted:"La consultation n’a pas été commencée depuis la file\u00a0; elle ne peut pas être terminée ici. Commencez-la d’abord depuis la file.",
   finishRefused:"La consultation n’a pas été terminée. Vérifiez la file de consultation avant de réessayer.",
   finishUnread:"La file de consultation n’a pas pu être lue\u00a0: rien n’a été envoyé et la consultation n’est pas terminée. Réessayez.",
   finishNoReply:"La réponse n’est pas arrivée\u00a0: on ne sait pas encore si la consultation a été terminée. Réessayez\u00a0: elle n’est jamais enregistrée deux fois.",
+  signMine:"Signer ma note en terminant",unsent:"Choisi sur la page mais non envoyé\u00a0: {l}",
+  noteNotKept:"Votre note n’est pas encore enregistrée\u00a0: rien n’a été terminé. Votre texte est conservé\u00a0; voyez le message sous la note et réessayez.",
+  noteNotSigned:"Votre note n’a pas été signée\u00a0: la consultation n’est pas terminée. Réessayez, ou décochez «\u00a0Signer ma note en terminant\u00a0».",
   signIn:"Se connecter"}
 } as const;
 /** The drawn "Pause and see next": why the consultation is set aside is written on the queue ticket, then the next waiting patient is opened. */
 const pauseText={
- en:{pause:"Pause and see next",title:"Pause the consultation",why:"Why is it paused? *",hint:"Shown under “Why paused” in your open consultations.",cancel:"Cancel",need:"Write the reason first.",pausing:"Pausing the consultation.",
+ en:{short:"Pause",note:"Your note is not saved yet, so the consultation was not paused. Your text is kept. Try again.",pause:"Pause and see next",title:"Pause the consultation",why:"Why is it paused? *",hint:"Shown under “Why paused” in your open consultations.",cancel:"Cancel",need:"Write the reason first.",pausing:"Pausing the consultation.",
   gone:"This consultation is no longer open in your queue, so it was not paused.",unread:"Your consultations could not be read, so nothing was sent. Try again.",lost:"The answer did not arrive. Press Pause again: it is never recorded twice.",refused:"The consultation was not paused. Check your open consultations.",
   noNext:"Paused. Nobody else is waiting.",nextFailed:"Paused. The next patient could not be opened: choose one from the list.",stillPaused:"The chart is open, but the consultation still shows as paused in the queue."},
- fr:{pause:"Mettre en pause et voir le suivant",title:"Mettre la consultation en pause",why:"Pourquoi est-elle en pause ? *",hint:"Affiché sous « Motif de la pause » dans vos consultations ouvertes.",cancel:"Annuler",need:"Indiquez d’abord le motif.",pausing:"Mise en pause de la consultation.",
+ fr:{short:"Pause",note:"Votre note n’est pas encore enregistrée : la consultation n’a pas été mise en pause. Votre texte est conservé. Réessayez.",pause:"Mettre en pause et voir le suivant",title:"Mettre la consultation en pause",why:"Pourquoi est-elle en pause ? *",hint:"Affiché sous « Motif de la pause » dans vos consultations ouvertes.",cancel:"Annuler",need:"Indiquez d’abord le motif.",pausing:"Mise en pause de la consultation.",
   gone:"Cette consultation n’est plus ouverte dans votre file : elle n’a pas été mise en pause.",unread:"Vos consultations n’ont pas pu être lues : rien n’a été envoyé. Réessayez.",lost:"La réponse n’est pas arrivée. Appuyez de nouveau : ce n’est jamais enregistré deux fois.",refused:"La consultation n’a pas été mise en pause. Vérifiez vos consultations ouvertes.",
   noNext:"En pause. Personne d’autre n’attend.",nextFailed:"En pause. Le patient suivant n’a pas pu être ouvert : choisissez-le dans la liste.",stillPaused:"Le dossier est ouvert, mais la consultation apparaît encore en pause dans la file."}
 } as const;
@@ -167,6 +175,17 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  const again=useCallback(()=>setAttempt(n=>n+1),[]);
  const onVisitsLoaded=useCallback((rows:unknown[],listed?:boolean)=>setNoVisits(listed===true&&rows.length===0),[]);
  const chartReady=phase==="ready"&&opened.current===visit.patient+"/"+visit.encounter;
+ // The drawn consultation page (2-doctor.html) opens first; "Full record" and "Step view" switch it. Another patient or visit starts on it again.
+ const consulting=screen==="M05-S01"&&chartReady;
+ const [view,setView]=useState<ConsultView>("one"),[triageRead,setTriageRead]=useState<TriageRead|null>(null),[noteStop,setNoteStop]=useState<""|"kept"|"signed">("");
+ const unsent=useRef<string[]>([]),[gateUnsent,setGateUnsent]=useState<string[]>([]),onUnsent=useCallback((names:string[])=>{unsent.current=names;},[]);
+ useEffect(()=>{setView("one");setTriageRead(null);setNoteStop("");unsent.current=[];},[visit.patient,visit.encounter]);
+ const note=useVisitNote(visit.patient,visit.encounter,consulting);
+ /** true when nothing the doctor wrote is still unsaved: the consultation is never finished or paused over a note that did not arrive. */
+ const noteKept=async()=>await note.flush()||!note.current().dirty;
+ const [signNote,setSignNote]=useState(true),[onlyMine,setOnlyMine]=useState(false);
+ /** A draft of this doctor that the service lets its author sign alone; a note that needs a second person keeps its own signing page. */
+ const maySign=consulting&&note.state.created&&!note.state.secondReview&&note.state.phase!=="signed";
  const sendNoteContext=useM05NavigationHandoff(chartReady?visit:null);
  // Finishing from the chart: the queue ticket the patient came from is read again for its current revision, finished,
  // and only a receipt for that ticket at the next revision counts; then the doctor is back on the queue, which reads itself again.
@@ -179,7 +198,16 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  const [gate,setGate]=useState<FinishGate|{phase:"reading";unread:GatePart[];tests:number;criticalOpen:number}>(READING_GATE);
  useEffect(()=>{setGateNoTests(false);setGateOpen(false);},[visit.patient,visit.encounter]);
  // Every opening starts as "reading": the answer of an earlier opening is never shown, nor lets Continue be pressed, before the new one arrives.
- const openGate=()=>{setGate(READING_GATE);setGateOpen(true);};
+ const openingGate=useRef(false);
+ const openGate=async()=>{
+  if(openingGate.current)return;
+  openingGate.current=true;
+  try{
+   setNoteStop("");
+   if(!await noteKept()){setNoteStop("kept");return;}
+   setSignNote(true);setGateUnsent(unsent.current);setGate(READING_GATE);setGateOpen(true);
+  }finally{openingGate.current=false;}
+ };
  useEffect(()=>{if(!gateOpen||!uuid.test(visit.patient)||!uuid.test(visit.encounter))return;
   const c=new AbortController();setGate(READING_GATE);
   void (async()=>{
@@ -192,11 +220,17 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    if(c.signal.aborted)return;
    // What the record still lacks is said in the same place; it warns and never stops the doctor.
    void Promise.all([get("/api/clinical/longitudinal/"+visit.patient+"/"+visit.encounter+"/note-index"),get("/api/diagnoses/proxy/lineage/"+visit.encounter)])
-    .then(([notes,diagnoses])=>{if(!c.signal.aborted)setGateWarn(finishWarnings({notes,diagnoses}));});
+    .then(([notes,diagnoses])=>{if(c.signal.aborted)return;
+     setGateWarn(finishWarnings({notes,diagnoses}));
+     // When the only unsigned note is the one signed on finishing, saying "not signed yet" would be wrong.
+     const listed=(notes.body as {data?:{notes?:{id?:string;status?:string}[]}}|null)?.data?.notes,open=Array.isArray(listed)?listed.filter(n=>["DRAFT","REVIEW","READY"].includes(String(n.status))):[];
+     setOnlyMine(open.length>0&&open.every(n=>n.id===ownNote.current));});
    // "No tests" and "no critical result" may only be said after all three were really read; a read that failed is named and blocks finishing.
    setGate(finishGate({lab,imaging,critical},visit.patient,visit.encounter));
   })();
   return()=>c.abort();},[gateOpen,gateRetry,visit.patient,visit.encounter]);
+ const ownNote=useRef<string|null>(null);ownNote.current=note.state.noteId;
+ const warnings=gateWarn.filter(w=>w!=="unsignedNote"||!(maySign&&signNote&&onlyMine));
  const g=gateText[lang];
  const unreadParts=gate.unread.map(x=>g[`unread_${x}`]).join(", "),gateUnread=g.unread.replace("{l}",unreadParts);
  const gateBlocked=gate.phase==="failed"?gateUnread:gate.phase==="ready"&&gate.criticalOpen>0?g.criticalBlocked:gate.phase==="ready"&&gate.tests===0&&!gateNoTests?g.testsBlocked:null;
@@ -252,6 +286,16 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    router.push(QUEUE_HOME);
   }catch{setConfirmFinish(false);setFinish("refused");}
  },[ticketId,finish,router,forgetOwn,gateBlocked]);
+ /** Sign and finish: the note is signed first, by the service; a signature that did not come through stops the finish. */
+ const signAndFinish=async()=>{
+  if(maySign&&signNote){
+   setFinish("busy");
+   const signed=await note.sign();
+   setFinish("idle");
+   if(!signed){setConfirmFinish(false);setNoteStop("signed");return;}
+  }
+  await finishConsultation();
+ };
  // Pause and see next: PAUSE with its reason, then START for the first patient waiting; with nobody waiting the list of consultations opens.
  const pt=pauseText[lang];
  const [pauseOpen,setPauseOpen]=useState(false),[pauseWhy,setPauseWhy]=useState(""),[pauseBusy,setPauseBusy]=useState(false),[pauseError,setPauseError]=useState(""),[pauseSaid,setPauseSaid]=useState("");
@@ -264,6 +308,7 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
   if(!reason){setPauseError(pt.need);return;}
   pausing.current=true;setPauseBusy(true);setPauseError("");
   try{
+   if(!await noteKept()){setPauseError(pt.note);return;}
    const {outcome,command}=await setPause(ticketId,"PAUSE",reason,keptPause.current);
    keptPause.current=command;
    if(outcome.kind!=="done"){setPauseError(outcome.kind==="gone"?pt.gone:outcome.kind==="unread"?pt.unread:outcome.kind==="unreachable"?pt.lost:pt.refused);return;}
@@ -292,12 +337,13 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  // No patient open on the clinical workspace: the drawn Consultations page (own consultations, the queue, Continue), then the patient picker.
  const listing=seeded&&screen==="M05-S01"&&!uuid.test(visit.patient);
  const backToQueue=<Link href={QUEUE_HOME} className="sm" prefetch={false}><ArrowLeft className="icon-md" aria-hidden="true"/>{f.back}</Link>;
- return <DrawnPage2 data-drawn-doctor="consultation"><section className={baseStyles.root+" "+workspace.root+" "+workspace.stack} lang={lang} data-real-screen-id={screen}>
+ return <DrawnPage2 data-drawn-doctor="consultation"><section className={baseStyles.root+" "+workspace.root+" "+workspace.stack+(consulting?" "+workspace.consult:"")} lang={lang} data-real-screen-id={screen}>
   {/* Opened with no patient: the drawn Consultations page (2-doctor.html) carries the page title; the chart keeps its own heading. */}
-  <header className={workspace.stack}>{!listing&&<><h1>{screenLabel(screen,lang)}</h1>{!(screen==="M05-S01"&&chartReady)&&<p className="form-note">{t.intro}</p>}
+  <header className={workspace.stack}>{!listing&&<>{/* The drawn page has no heading above the patient; it stays for screen readers and the document outline. */}<h1 className={consulting?"visually-hidden":undefined}>{screenLabel(screen,lang)}</h1>{!(screen==="M05-S01"&&chartReady)&&<p className="form-note">{t.intro}</p>}
    {screen==="M05-S01"&&!chartReady&&<div className={workspace.context}>{backToQueue}</div>}</>}
    {/* Each message announces itself (status, or alert for a failure); none is removed by a timer. */}
    <div data-finish-status={finish}>
+    {noteStop&&<StateMessage kind="error" message={noteStop==="kept"?f.noteNotKept:f.noteNotSigned}/>}
     {finish==="busy"&&<StateMessage kind="loading" message={f.finishing}/>}
     {finish==="gone"&&<StateMessage kind="unavailable" message={f.finishGone}/>}
     {finish==="not-started"&&<StateMessage kind="unavailable" message={f.finishNotStarted}/>}
@@ -326,9 +372,11 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
       ?<><p role="alert">{g.criticalBlocked}</p><PatientTaskLink screen="M11-S08" patient={visit.patient} encounter={visit.encounter} className="sm"><FileText className="icon-md" aria-hidden="true"/>{g.openResults}</PatientTaskLink></>
       :<p role="status">✓ {g.criticalOk}</p>}</div>
      {gateBlocked&&gate.tests===0&&gate.criticalOpen===0&&<p role="alert">{g.testsBlocked}</p>}
-     {gateWarn.length>0&&<div role="status" data-finish-warnings="">{gateWarn.map(w=><p key={w}><AlertTriangle className="icon-md" aria-hidden="true"/> {finishWarnText[lang][w]}</p>)}
-      <div className={workspace.context}>{gateWarn.some(w=>w==="unsignedNote"||w==="notesUnread")&&<PatientTaskLink screen="M05-S04" patient={visit.patient} encounter={visit.encounter} className="sm"><FileText className="icon-md" aria-hidden="true"/>{finishWarnText[lang].sign}</PatientTaskLink>}
-       {gateWarn.some(w=>w==="noDiagnosis"||w==="diagnosisUnread")&&<PatientTaskLink screen="M05-S03" patient={visit.patient} encounter={visit.encounter} className="sm"><FileText className="icon-md" aria-hidden="true"/>{finishWarnText[lang].dx}</PatientTaskLink>}</div></div>}
+     {gateUnsent.length>0&&<p role="alert" data-finish-unsent=""><AlertTriangle className="icon-md" aria-hidden="true"/> {f.unsent.replace("{l}",gateUnsent.join(", "))}</p>}
+     {maySign&&<label><input type="checkbox" data-sign-note="" checked={signNote} onChange={e=>setSignNote(e.target.checked)}/> {f.signMine}</label>}
+     {warnings.length>0&&<div role="status" data-finish-warnings="">{warnings.map(w=><p key={w}><AlertTriangle className="icon-md" aria-hidden="true"/> {finishWarnText[lang][w]}</p>)}
+      <div className={workspace.context}>{warnings.some(w=>w==="unsignedNote"||w==="notesUnread")&&<PatientTaskLink screen="M05-S04" patient={visit.patient} encounter={visit.encounter} className="sm"><FileText className="icon-md" aria-hidden="true"/>{finishWarnText[lang].sign}</PatientTaskLink>}
+       {warnings.some(w=>w==="noDiagnosis"||w==="diagnosisUnread")&&<PatientTaskLink screen="M05-S03" patient={visit.patient} encounter={visit.encounter} className="sm"><FileText className="icon-md" aria-hidden="true"/>{finishWarnText[lang].dx}</PatientTaskLink>}</div></div>}
     </>}
     <div className={workspace.context}>
      <button type="button" className="sm" onClick={()=>setGateOpen(false)}>{g.cancelGate}</button>{" "}
@@ -337,9 +385,11 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
     </div>
    </section>}
    <FinishConsultationDialog open={confirmFinish} where="chart" lang={lang} patientName={patientName} busy={finish==="busy"}
-   onConfirm={()=>void finishConsultation()} onCancel={()=>setConfirmFinish(false)}/>
+   onConfirm={()=>void signAndFinish()} onCancel={()=>setConfirmFinish(false)}/>
   {listing&&<ConsultationsPage lang={lang} own={own.own} ownPhase={own.phase} onResume={continueOwn} onRetryOwn={own.retry} queueHref={QUEUE_HOME}/>}
-  {seeded&&!(own.phase==="reading"&&!uuid.test(visit.patient))&&<PatientContextBar idPrefix="cw" lang={lang} disabled={stateBusy} compact={screen==="M05-S01"} leading={screen==="M05-S01"&&chartReady?backToQueue:undefined} patient={visit.patient} encounter={visit.encounter} autoSelectSingle={unlinkedTicket!==visit.patient} onChange={next=>{restoreAtLoad.current=false;if(visit.patient!==next.patient){setTriage(null);setTicket(null);setUnlinkedTicket("");setNoVisits(false);}setVisit(next);}} visitListKey={String(visitListKey)} onVisitsLoaded={onVisitsLoaded}>
+  {/* Changing patient and going back to the queue sit in the full record; that a patient has died is said on every view. */}
+  {consulting&&view!=="record"&&<DeceasedNote patient={visit.patient} lang={lang}/>}
+  {seeded&&!(own.phase==="reading"&&!uuid.test(visit.patient))&&!(consulting&&view!=="record")&&<PatientContextBar idPrefix="cw" lang={lang} disabled={stateBusy} compact={screen==="M05-S01"} leading={screen==="M05-S01"&&chartReady?backToQueue:undefined} patient={visit.patient} encounter={visit.encounter} autoSelectSingle={unlinkedTicket!==visit.patient} onChange={next=>{restoreAtLoad.current=false;if(visit.patient!==next.patient){setTriage(null);setTicket(null);setUnlinkedTicket("");setNoVisits(false);}setVisit(next);}} visitListKey={String(visitListKey)} onVisitsLoaded={onVisitsLoaded}>
    {noVisits&&<StartVisit patient={visit.patient} lang={lang} onStarted={id=>{setVisitListKey(n=>n+1);setVisit({patient:visit.patient,encounter:id});}}/>}
   </PatientContextBar>}
   {uuid.test(visit.patient)&&(phase==="ready"||phase==="denied"||phase==="unavailable")&&<CareConsentNotice patientId={visit.patient} lang={lang} source="CONSULTATION" onStop={setConsentStops} onSaved={again}/>}
@@ -355,15 +405,20 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
     :"This patient withdrew “Care team can read my record” in their portal. You can still treat them: this opening of the chart is recorded."}</p>}
    {screen!=="M05-S01"&&<p className={workspace.context}>{t.status} <Badge tone={stage==="ACTIVE"?"good":undefined}>{stateLabel(stage,lang)}</Badge> <CareChartLink patient={visit.patient} encounter={visit.encounter} lang={lang}/> {sidebar.includes(screenPath("M31-S04"))&&<PatientTaskLink screen="M31-S04" patient={visit.patient} encounter={visit.encounter} className="sm"><FileText className="icon-md" aria-hidden="true"/>{t.documents}</PatientTaskLink>}</p>}
    {stage==="PLANNED"&&<EncounterStatePanel embedded initialContext={visit} onBusyChange={setStateBusy} onCommandComplete={again}/>}
-   <ConsultationOverview patientId={visit.patient} encounterId={visit.encounter} locale={lang} onWriteNote={sendNoteContext}
+   <ConsultationOverview key={visit.patient+"/"+visit.encounter} patientId={visit.patient} encounterId={visit.encounter} locale={lang} onWriteNote={sendNoteContext}
     visitStage={stage||undefined}
     // On the patient page the visit's other ways in sit in the one action row, and finishing the consultation ends it (owner design 2026-12-12).
     extraActions={screen==="M05-S01"?<>
-     {fromQueue&&<li className="cvw-step"><button type="button" className="cvw-secondary" aria-haspopup="dialog" disabled={finish==="busy"||pauseBusy} onClick={()=>{setPauseError("");setPauseOpen(true);}}><PauseCircle aria-hidden="true"/>{pt.pause}</button></li>}
      <li className="cvw-step"><CareChartLink patient={visit.patient} encounter={visit.encounter} lang={lang} className="cvw-secondary"/></li>
      {sidebar.includes(screenPath("M31-S04"))&&<li className="cvw-step"><PatientTaskLink screen="M31-S04" patient={visit.patient} encounter={visit.encounter} className="cvw-secondary"><FileText aria-hidden="true"/>{t.documents}</PatientTaskLink></li>}
     </>:undefined}
-    finishAction={screen==="M05-S01"&&fromQueue?<button type="button" className="cvw-secondary" aria-haspopup="dialog" disabled={finish==="busy"||who[visit.patient]?.loading===true} onClick={openGate}><CheckCheck aria-hidden="true"/>{f.finish}</button>:undefined}
+    page={screen==="M05-S01"?{view,setView,triageRead,noTests:{on:gateNoTests,set:setGateNoTests},onUnsent,
+     triage:triage&&triage.patient===visit.patient
+      ?<QueueTriageRecord key={"ro"+triage.entry} entryId={triage.entry} patientId={visit.patient} lang={lang} part="rows" onRead={setTriageRead}/>
+      :<QueueTriageRecord key={"rw"+visit.encounter} encounterId={visit.encounter} patientId={visit.patient} lang={lang} part="rows" onRead={setTriageRead}/>,
+     pause:fromQueue?<button type="button" className="cvw-secondary" aria-haspopup="dialog" disabled={finish==="busy"||pauseBusy} onClick={()=>{setPauseError("");setPauseOpen(true);}}><PauseCircle aria-hidden="true"/>{view==="steps"?pt.pause:pt.short}</button>:undefined,
+     documents:sidebar.includes(screenPath("M31-S04"))?<PatientTaskLink screen="M31-S04" patient={visit.patient} encounter={visit.encounter} className="cvw-secondary"><FileText aria-hidden="true"/>Document</PatientTaskLink>:undefined}:undefined}
+    finishAction={screen==="M05-S01"&&fromQueue?<button type="button" className="cvw-secondary" aria-haspopup="dialog" disabled={finish==="busy"||who[visit.patient]?.loading===true} onClick={()=>void openGate()}><CheckCheck aria-hidden="true"/>{f.finish}</button>:undefined}
     triageReason={triage&&triage.patient===visit.patient
      ?<QueueTriageRecord key={"re"+triage.entry} entryId={triage.entry} patientId={visit.patient} lang={lang} part="reason"/>
      :<QueueTriageRecord key={"rv"+visit.encounter} encounterId={visit.encounter} patientId={visit.patient} lang={lang} part="reason"/>}

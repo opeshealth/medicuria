@@ -293,6 +293,7 @@ class LogicalBackupRestorePgTest {
  @Test void scheduleFollowsTheFacilityInterval(){
   Map<String,Object> s=lb.schedule(ops);
   assertEquals(Boolean.TRUE,s.get("due"));assertEquals(24L,((Number)s.get("intervalHours")).longValue());
+  assertNull(s.get("keyRef"),"no automatic backups, so no key to fill in");
   body(settings.change(admin40,k(),"backup_full_interval_hours",new FacilitySettings.Change(6,0L,"Pilot wants four backups a day")));
   created("reliability");
   s=lb.schedule(ops);
@@ -306,6 +307,7 @@ class LogicalBackupRestorePgTest {
   AutoBackup auto=new AutoBackup(db,lb,cfg);
   assertEquals(0,auto.run(),"no facility is named for automatic backups yet");
   Files.writeString(secrets.resolve("auto-scopes"),"# cell facility key\n"+cell+" "+facility+" k1\n");
+  assertEquals("k1",lb.schedule(ops).get("keyRef"),"the backup screen fills in the key of the automatic backups");
   assertEquals(2,auto.run(),"one backup per configured target");
   String verified="SELECT count(*) FROM "+M40+".backups WHERE status='VERIFIED' AND recorded_by='"+AutoBackup.RECORDER+"' AND verified_by='"+AutoBackup.VERIFIER+"'";
   assertEquals(2,admin.queryForObject(verified,Integer.class));
@@ -321,6 +323,7 @@ class LogicalBackupRestorePgTest {
   clock.now=clock.now.plus(Duration.ofHours(25));
   assertEquals(0,auto.run(),"the hospital turned automatic backups off");
   Files.writeString(secrets.resolve("auto-scopes"),"not-a-uuid "+facility+" k1\n");
+  assertNull(lb.schedule(ops).get("keyRef"),"an unreadable list does not close the backup screen");
   assertThrows(IllegalStateException.class,auto::run);
  }
  /** A backup that cannot be taken, or that fails its checks, is told to people once, not at every retry. */

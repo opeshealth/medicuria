@@ -28,7 +28,7 @@ def java_routes():
 def records():
     out = {}
     for name, fields in re.findall(r"record (\w+Request)\(([^)]*)\)", API):
-        out[name] = [f.strip().split()[-1] for f in fields.split(",") if f.strip()]
+        out[name] = [f.strip().split()[-1] for f in re.sub(r"<[^()]*?>(?=\s)", "", fields).split(",") if f.strip()]
     return out
 
 
@@ -37,11 +37,11 @@ class M37OpenApiParity(unittest.TestCase):
         spec = {(m, p) for p, ms in DOC["paths"].items() for m in ms}
         self.assertEqual(java_routes(), spec, {
             "missing_in_contract": sorted(java_routes() - spec), "stale": sorted(spec - java_routes())})
-        self.assertEqual(41, len(spec))  # V1278: inbox/read, history, critical-acknowledgement-note GET and PUT; reception: GET sent (messages sent list); round 2: role-route decisions, told-another-way, emergency alert role and others
+        self.assertEqual(43, len(spec))  # V1278: inbox/read, history, critical-acknowledgement-note GET and PUT; reception: GET sent (messages sent list); round 2: role-route decisions, told-another-way, emergency alert role and others
 
     def test_request_schemas_match_java_records(self):
         recs = records()
-        self.assertEqual({"PreferenceRequest", "TemplateRequest", "ActivateRequest", "RedriveRequest", "ScheduleRequest", "SettingsRequest", "AllocationRequest", "LimitsRequest", "RoleRouteRequest", "RoleRouteActivateRequest", "ComposeRequest", "TypePreferenceRequest", "TypePreferencesRequest", "EmergencyAlertRoleRequest", "RoleRouteDecisionRequest", "ToldAnotherWayRequest", "AcknowledgeRequest", "ReadRequest", "CriticalNoteRequest", "UrgentAlertReceiversRequest"}, set(recs))
+        self.assertEqual({"PreferenceRequest", "TemplateRequest", "ActivateRequest", "RedriveRequest", "ScheduleRequest", "SettingsRequest", "AllocationRequest", "LimitsRequest", "RoleRouteRequest", "RoleRouteActivateRequest", "ComposeRequest", "TypePreferenceRequest", "TypePreferencesRequest", "EmergencyAlertRoleRequest", "RoleRouteDecisionRequest", "ToldAnotherWayRequest", "AcknowledgeRequest", "ReadRequest", "CriticalNoteRequest", "UrgentAlertReceiversRequest", "AlertCoverRequest"}, set(recs))
         # The acknowledgement note is optional: screens without a note field send none and keep working.
         optional = {"AcknowledgeRequest": {"note"}, "ComposeRequest": {"link"}}
         for name, fields in recs.items():

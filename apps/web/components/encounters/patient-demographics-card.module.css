@@ -3,11 +3,11 @@
 .head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-3)}
 .head h2{display:flex;align-items:center;gap:var(--space-2);margin:0;font-size:var(--type-section-title);line-height:var(--lh-section-title);font-weight:var(--weight-title)}
 .head svg,.section h3 svg{width:var(--icon-md);height:var(--icon-md);stroke-width:var(--icon-stroke);flex:none}
-.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:var(--space-3) var(--space-5);margin:0}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:var(--space-3) var(--space-5);margin:0}
 .facts div{min-width:0}
 .facts dt{font-size:var(--type-label);color:var(--text-muted);font-weight:var(--weight-label)}
 .facts dd{margin:0}
-.sections{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:var(--space-4)}
+.sections{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:var(--space-4)}
 .section{border-top:1px solid var(--divider);padding-top:var(--space-3);min-width:0}
 .section h3{display:flex;align-items:center;gap:var(--space-2);margin:0 0 var(--space-2);font-size:var(--type-subheading);font-weight:var(--weight-title)}
 .section ul{margin:0;padding:0;list-style:none;display:grid;gap:var(--space-1)}

@@ -68,7 +68,6 @@ const TEXT={
   noAdmission:"Aucune admission n’est demandée pour cette visite.",noTransfer:"Aucun transfert n’est demandé pour cette visite.",confirmApprove:"Approuver cette admission ?",
   confirmAccept:"Accepter ce transfert ?",confirmCancel:"Annuler cette demande de transfert ?",confirmRecord:"Enregistrer que le patient a rejoint le service ?",confirmAuthorise:"Autoriser cette sortie ? L’autorisation met fin à la visite."}
 } as const;
-type W=(typeof TEXT)[Lang];
 
 /** `clear` empties the fields of the form. It runs whenever another patient, or another visit, is chosen: what was written about one patient
  *  is never left on the form of the next. */

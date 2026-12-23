@@ -10,7 +10,7 @@ import {clientIntents,requestIntent} from "../../../lib/uuid";
 import {currencyCodeNow} from "../../../lib/facility-currency";
 import {bff} from "../../../lib/clinical-bff";
 import {facilityZone} from "../../../lib/facility-profile";
-import type {ActFn,ActResult,Bi,Connector,Connectors,Field,Input,ReadResult,RegRow} from "./types";
+import type {ActFn,ActResult,Bi,Connectors,Field,Input,ReadResult,RegRow} from "./types";
 
 const PROXY="/api/operations/proxy/M27/";
 const CASES=PROXY+"cases?limit=100";

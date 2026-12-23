@@ -17,11 +17,8 @@ export const OPEN: Record<string, string> = {
   'w-offline-sync': '/(staff)/offline-sync',
   'w-user-manual': '/(staff)/manual',
   'w-about': '/(staff)/about',
-  'w-my-shifts': '/(staff)/shifts',
-  'w-my-leave': '/(staff)/my-leave',
   'w-language-and-accessibility': '/(staff)/profile',
   'w-duty-timetable': '/(staff)/timetable',
-  cert: '/(staff)/certifications',
 };
 
 /** Menu entries that are actions, not pages. */
@@ -47,7 +44,7 @@ export const WORK: Record<string, string> = {
 };
 
 /** Screens with no permission rule in the app's menu (help pages, profile). */
-const FREE = new Set(['/(staff)/manual', '/(staff)/about', '/(staff)/profile', '/(staff)/timetable', '/(staff)/certifications', '/(staff)/shifts', '/(staff)/my-leave']);
+const FREE = new Set(['/(staff)/manual', '/(staff)/about', '/(staff)/profile', '/(staff)/timetable', '/(staff)/certifications', '/(staff)/shifts', '/(staff)/my-leave', '/(staff)/edit-profile', '/(staff)/desk/w-gate-code']);
 const base = (h: string) => h.split('?')[0];
 
 /** Existing app routes the signed-in person may open (the same rule the app menu uses). A link is only shown when allowed. */

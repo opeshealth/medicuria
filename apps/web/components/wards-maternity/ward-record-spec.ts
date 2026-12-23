@@ -17,7 +17,7 @@ export type RecordTab={key:string;label:Bi;icon:LucideIcon;cards:RecordCard[];wh
 const YES:Bi=["Save","Enregistrer"];
 const opts=(xs:Bi[])=>xs;
 export const RECORD_FORMS:Record<string,RecordForm>={
- care:{key:"care",title:["Precautions and diet","Précautions et régime"],note:["The kitchen does not receive the diet written here. Ask for a diet order, or tell the kitchen.","La cuisine ne reçoit pas le régime écrit ici. Demandez une prescription de régime, ou prévenez la cuisine."],fields:[
+ care:{key:"care",title:["Precautions and diet","Précautions et régime"],note:["The kitchen sees the diet written here as a request. What is served still needs a diet order.","La cuisine voit le régime écrit ici comme une demande. Le repas servi demande toujours une prescription de régime."],fields:[
   {name:"precaution",label:["Precautions","Précautions"],type:"select",required:true,options:opts([["None","Aucune"],["Contact","Contact"],["Droplet","Gouttelettes"],["Airborne","Aérienne"]])},
   {name:"diet",label:["Diet","Régime"]},
   {name:"code",label:["Resuscitation status","Statut"],type:"select",required:true,options:opts([["Full treatment","Traitement complet"],["Limited treatment (doctor’s order)","Traitement limité (prescription médicale)"]])},
@@ -26,7 +26,9 @@ export const RECORD_FORMS:Record<string,RecordForm>={
  vitals:{key:"vitals",title:["Observations","Constantes"],fields:[
   {name:"bp",label:["Blood pressure","Tension"],required:true},{name:"hr",label:["Pulse","Pouls"],type:"number",required:true,min:0,max:300},
   {name:"rr",label:["Breathing rate","Fréquence resp."],type:"number",required:true,min:0,max:80},{name:"temp",label:["Temperature","Température"],type:"number",required:true,min:25,max:45},
-  {name:"spo2",label:["SpO2 %","SpO2 %"],type:"number",required:true,min:0,max:100}]},
+  {name:"spo2",label:["SpO2 %","SpO2 %"],type:"number",required:true,min:0,max:100},
+  {name:"day",label:["Copied from paper: date measured","Recopié du papier : date de la mesure"],type:"date"},{name:"time",label:["Copied from paper: time measured","Recopié du papier : heure de la mesure"],type:"time"},
+  {name:"sheet",label:["Copied from paper: sheet number","Recopié du papier : numéro de la feuille"]}]},
  prescribe:{key:"prescribe",title:["Prescribe","Prescrire"],fields:[
   {name:"seen",label:["I have checked the allergy","Allergie vérifiée"],type:"checkbox"},{name:"name",label:["Medicine","Médicament"],required:true},
   {name:"dose",label:["Dose and route","Dose et voie"],required:true},{name:"freq",label:["How often","Fréquence"],required:true}]},

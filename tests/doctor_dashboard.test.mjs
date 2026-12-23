@@ -189,7 +189,7 @@ test("renders real rows with names, location, stay, flags and canonical links; f
  const html=render("en"),rows=lists("en");
  assert.match(html,/data-doctor-dashboard/);
  assert.match(html,/Synthetic Patient One/);assert.match(rows,/MED-A · Bed 12/);assert.match(rows,/3 d/);assert.match(rows,/High-risk allergy/);
- assert.match(rows,/Name not available/,"a refused name read shows the reference only");assert.match(rows,/Ref\. 00000000/);
+ assert.match(rows,/Name not available/,"a refused name read shows no piece of the reference");assert.doesNotMatch(rows,/Ref\. 00000000/);
  // The drawn "Results ready" card shows one line; with only a critical result it is that one, said as drawn.
  assert.match(html,/data-doctor-panel="results"[\s\S]*?Laboratory result \(critical\)/);
  // One critical alert for critical results, naming the first patient, with "Review result".

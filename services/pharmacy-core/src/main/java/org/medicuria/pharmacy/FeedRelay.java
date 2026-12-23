@@ -186,7 +186,7 @@ public final class FeedRelay {
    if("STOP".equals(r.kind()))o=classifyStop(client.stop(s,r.eventId(),r.dispenseId()));
    else{
     Feed feed=source(s,c->loadOrder(c,s,r));
-    if(feed.body()!=null)shown=feed.body();
+    if(feed.shown()!=null)shown=feed.shown();
     if(feed.skip()!=null){o=new Outcome(Result.DELIVERED,feed.skip());skipped=true;}
     else if(feed.refusal()!=null)o=new Outcome(Result.BLOCKED,feed.refusal());
     else o=classifyOrder(client.order(s,r.eventId(),r.orderRef(),feed.body()));
@@ -199,7 +199,10 @@ public final class FeedRelay {
    case BLOCKED->{totals[3]++;report(s,o.code());}
   }
  }
- record Feed(Map<String,Object> body,String skip,String refusal){}
+ /** {@code shown}: what the delivery keeps to name the prescription; the sent order itself, or the patient and medicine of one that is not sent. */
+ record Feed(Map<String,Object> body,String skip,String refusal,Map<String,Object> shown){
+  Feed(Map<String,Object> body,String skip,String refusal){this(body,skip,refusal,body);}
+ }
 
  private Feed loadOrder(Connection c,Scope s,Row r)throws SQLException{
   try(PreparedStatement p=c.prepareStatement("SELECT v.status,v.formulary_entry_id,v.priority,v.dispense_quantity_value,v.dispense_unit_system,v.dispense_unit_code,o.patient_id,d.legal_name "+
@@ -215,14 +218,20 @@ public final class FeedRelay {
  }
  /** The pharmacy queue shows who the order is for: the recorded name of the patient of this order, nothing else. Without one the reference stays. */
  static void named(Feed feed,String legalName){
-  if(feed.body()==null||legalName==null||legalName.isBlank())return;
+  if(feed.shown()==null||legalName==null||legalName.isBlank())return;
   String name=legalName.strip();
-  feed.body().put("patientLabel",name.length()>120?name.substring(0,120):name);
+  feed.shown().put("patientLabel",name.length()>120?name.substring(0,120):name);
  }
- /** A draft never reaches pharmacy, and an order with no dispense quantity is not a dispensing order. Every other non-active status closes the order at M13, so no new reservation can start. */
+ /** A draft never reaches pharmacy, and an order with no dispense quantity cannot be dispensed: it is listed as "quantity missing" (V572) until the doctor writes it. Every other non-active status closes the order at M13, so no new reservation can start. */
  static Feed feedOf(UUID event,long version,String status,UUID formularyEntry,String priority,BigDecimal quantity,String unitSystem,String unitCode,UUID patient){
   if("DRAFT".equals(status))return new Feed(null,"ORDER_DRAFT",null);
-  if(quantity==null)return new Feed(null,"NO_DISPENSE_QUANTITY",null);
+  if(quantity==null){
+   // Stopped or finished before a quantity was written: nobody has to fill it any more.
+   if(!"AUTHORIZED".equals(status))return new Feed(null,"ORDER_CLOSED",null);
+   Map<String,Object> who=new LinkedHashMap<>();
+   who.put("patientRef",patient);who.put("productCode",formularyEntry.toString().toUpperCase(Locale.ROOT));
+   return new Feed(null,"NO_DISPENSE_QUANTITY",null,who);
+  }
   BigDecimal exact=quantity.stripTrailingZeros();
   if(exact.scale()<0)exact=exact.setScale(0);
   if(exact.scale()>4||exact.precision()-exact.scale()>14)return new Feed(null,null,"QUANTITY_NOT_REPRESENTABLE");
@@ -267,10 +276,10 @@ public final class FeedRelay {
   String status=o.result()==Result.DELIVERED?(skipped?"SKIPPED":"DELIVERED"):o.result()==Result.BLOCKED?"BLOCKED":"PENDING";
   boolean retry=o.result()==Result.RETRY,finished=o.result()==Result.DELIVERED;
   local(s,c->{
-   try(PreparedStatement p=c.prepareStatement("UPDATE "+S+"feed_deliveries SET status=?,last_error=?,next_attempt_at=?,finished_at=?,patient_label=COALESCE(?,patient_label),product_code=COALESCE(?,product_code),lease_owner=NULL,lease_until=NULL WHERE cell_id=? AND facility_id=? AND source_event_id=? AND status='PENDING' AND lease_owner=? AND attempts=?")){
+   try(PreparedStatement p=c.prepareStatement("UPDATE "+S+"feed_deliveries SET status=?,last_error=?,next_attempt_at=?,finished_at=?,patient_label=COALESCE(?,patient_label),product_code=COALESCE(?,product_code),patient_ref=COALESCE(?,patient_ref),lease_owner=NULL,lease_until=NULL WHERE cell_id=? AND facility_id=? AND source_event_id=? AND status='PENDING' AND lease_owner=? AND attempts=?")){
     p.setString(1,status);p.setString(2,o.code());p.setTimestamp(3,retry?Timestamp.from(next):null);p.setTimestamp(4,finished?Timestamp.from(now):null);
-    p.setString(5,(String)shown.get("patientLabel"));p.setString(6,(String)shown.get("productCode"));
-    p.setObject(7,s.cell());p.setObject(8,s.facility());p.setObject(9,r.eventId());p.setObject(10,worker);p.setInt(11,r.attempts());return p.executeUpdate();
+    p.setString(5,(String)shown.get("patientLabel"));p.setString(6,(String)shown.get("productCode"));p.setObject(7,shown.get("patientRef"),Types.OTHER);
+    p.setObject(8,s.cell());p.setObject(9,s.facility());p.setObject(10,r.eventId());p.setObject(11,worker);p.setInt(12,r.attempts());return p.executeUpdate();
    }
   });
  }

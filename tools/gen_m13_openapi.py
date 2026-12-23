@@ -18,8 +18,8 @@ OPTIONAL = {"sourceStatus"}
 # The same, for one record only: an older screen sends no reason, and a count scope has only the parts that narrow it.
 OPTIONAL_IN = {("ReleaseReservation", "reason"), ("ReleaseQuarantine", "reason"), ("StartCount", "locationCode"), ("StartCount", "medicineClass"),
                ("ReleaseRequest", "allergyUnreadAcknowledged"), ("ReleaseRequest", "substituteCheckDigest"), ("ReleaseRequest", "substituteOverrideReasonCode"), ("ReleaseRequest", "allergyReason"),
-               ("Handover", "occurredAt"), ("Handover", "witnessProof"), ("Handover", "collectedBy"), ("Handover", "recipientName"), ("Handover", "recipientPhone"),
-               ("Reserve", "restFollows"), ("AskDoctor", "hold"), ("NewMovement", "dispenseId"), ("NewMovement", "returnOutcome"), ("NotSupplied", "note")}
+               ("Handover", "occurredAt"), ("Handover", "witnessProof"), ("Handover", "collectedBy"), ("Handover", "recipientName"), ("Handover", "recipientPhone"), ("Handover", "paymentOverrideReason"),
+               ("Reserve", "restFollows"), ("AskDoctor", "hold"), ("NewMovement", "dispenseId"), ("NewMovement", "returnOutcome"), ("NewMovement", "returnCondition"), ("NewMovement", "patientRef"), ("NewMovement", "refundAsked"), ("NotSupplied", "note")}
 NOTES = {
     "configList": "Every version of this kind, never cut. Above 10,000 rows it answers 409 list_too_long instead of a cut list.",
     "stockList": "Every batch with its balances, earliest expiry first, never cut. Above 10,000 rows it answers 409 list_too_long instead of a cut list. "
@@ -35,7 +35,9 @@ NOTES = {
                            "(AUTHORIZED) and was never collected is freed here too: 409 release_reason_required without a reason, 409 stop_requested after a stop from the prescriber. "
                            "The prescribing service is then told that nothing was given; m08Told is false when it did not answer yet, and it is sent again later."),
     "queue": ("Prescriptions still to give first (waiting true): urgent ones, then the newest, at most 200; waitingTotal counts all of them, so a cut list is known. A part supply stays there "
-              "with suppliedQuantity. Then the 100 latest supplied or not supplied ones (waiting false, suppliedAt or notSuppliedReason)."),
+              "with suppliedQuantity. Then the 100 latest supplied or not supplied ones (waiting false, suppliedAt or notSuppliedReason). "
+              "Each waiting one carries paymentState (PAID, PART_PAID, NOT_PAID, INSURED, EXEMPT, NO_PRICE, NOT_CHARGED, or UNKNOWN when billing did not answer), paysLater, and "
+              "paymentHolds when the hand-over would be refused now. No amount."),
     "reasons": "The reasons a prescription can be recorded as not supplied (setting DISPENSING/NOT_SUPPLIED_REASONS).",
     "notSupplied": ("The patient does not take the medicine, or not the rest of it. The prescription leaves the waiting list and the prescriber reads the reason. A new reservation or a new version "
                     "puts it back. 409 reservation_open while stock is reserved; 409 already_supplied; 409 order_not_active."),
@@ -46,9 +48,14 @@ NOTES = {
                      "409 already_recorded."),
     "register": ("The controlled medicines register between two dates of the hospital, both included, at most 366 days: for each medicine and unit the opening balance, every line with its balance, and the "
                  "closing balance. 409 invalid_period."),
-    "askDoctor": "hold true also puts the prescription on hold; a pharmacist lifts it after reading the answer.",
+    "askDoctor": ("hold true also puts the prescription on hold; a pharmacist lifts it after reading the answer. The question is saved, then the prescriber is told by one message through "
+                  "the medication service: doctorTold false means the message did not leave (send it again with questions/{id}/tell-doctor, or call)."),
+    "tellDoctor": "Sends the prescriber the message of a saved question again; never a second message. Answers doctorTold.",
+    "countDetail": "While counting, a line carries moved true when its place changed since the count began (count it again); no expected quantity and no amount of the change is given.",
     "proposeMovement": ("dispenseId ties a RETURN to what was given: 409 return_batch_mismatch, 409 return_more_than_given. returnOutcome BACK_TO_STOCK or DESTROY; without one the setting "
-                        "DISPENSING/RETURN_DEFAULT applies (default DESTROY). A return to be destroyed never becomes stock."),
+                        "DISPENSING/RETURN_DEFAULT applies (default DESTROY). A return to be destroyed never becomes stock. "
+                        "A RETURN without dispenseId needs patientRef and returnCondition (409 return_details_required). returnCondition SEALED_GOOD, DAMAGED or UNKNOWN; only SEALED_GOOD may go "
+                        "BACK_TO_STOCK (409 return_not_for_stock), the others go to QUARANTINE or DESTROY. refundAsked (with dispenseId): once approved, billing takes the charge off or shows it to refund."),
     "proposeTransfer": "409 batch_expired, batch_recalled or batch_quarantined, unless the destination is a quarantine place (setting DISPENSING/QUARANTINE_PLACES).",
     "batchDispenses": "Every patient who had this batch, also from a ward's stock (status WARD_USE). The whole list, or 409 list_too_long; never cut.",
     "releaseQuarantine": ("Returns a batch to use; a different person from the one who quarantined it. reason (3 to 200 letters) is kept on the batch and in the "
@@ -70,7 +77,9 @@ NOTES = {
                  "sign-in service (contracts/openapi/medicuria-staff-signin-v1.yaml /internal/step-up, purpose PHARMACY_WITNESS) that this person typed their own staff ID and PIN for this "
                  "dispense and this caller. The PIN is never sent here. 409 witness_required; 403 witness_not_confirmed without a proof; 403 witness_pin_refused for a proof that is wrong "
                  "or too old; 403 witness_must_be_independent for the caller; 503 witness_pin_unavailable when this service has no key to check a proof. "
-                 "collectedBy is PATIENT, RELATIVE or WARD_STAFF; 409 recipient_name_required when someone else collects and the setting DISPENSING/RECIPIENT_NAME_REQUIRED asks for the name."),
+                 "collectedBy is PATIENT, RELATIVE or WARD_STAFF; 409 recipient_name_required when someone else collects and the setting DISPENSING/RECIPIENT_NAME_REQUIRED asks for the name. "
+                 "Payment comes first unless DISPENSING/MEDICINES_WAIT_FOR_PAYMENT is false: 409 payment_required (not paid) or payment_price_missing (no price yet), unless the patient "
+                 "is admitted, an emergency or the order urgent, the bill is covered, billing does not answer, or paymentOverrideReason says why it is given unpaid."),
     "reserve": ("Reserves on the earliest-expiring eligible batch of the medicine, also one saved with its product code. 409 medicine_code_ambiguous: the usable stock "
                 "carries a product code of more than one medicine. 409 medicines_list_unavailable: the list needed to check a product code could not be read. A patient who needs counselling (setting DISPENSING/COUNSELLING_REQUIRED_FOR) is put on the "
                 "counselling list in the same transaction, once for an order, with topic NEW_MEDICINE or CONTROLLED_MEDICINE."),
@@ -166,7 +175,7 @@ def build():
                                           "PARTIAL_REASONS {\"codes\":[...]}, SECOND_CHECK_SCOPE {\"codes\":[\"CONTROLLED\"]} or {\"codes\":[\"ALL\"]}, "
                                           "COUNSELLING_REQUIRED_FOR {\"codes\":[\"NEW_MEDICINE\",\"CONTROLLED\"]} or {\"codes\":[\"NONE\"]}, "
                                           "COUNSELLING_BLOCKS_HANDOVER {\"required\":boolean}, PRESCRIPTION_GROUP_MINUTES {\"minutes\":0..1440} and "
-                                          "TECHNICIAN_MAY_DISPENSE {\"required\":boolean}, default true; NOT_SUPPLIED_REASONS and QUARANTINE_PLACES {\"codes\":[...]}; one code each: "
+                                          "TECHNICIAN_MAY_DISPENSE and MEDICINES_WAIT_FOR_PAYMENT {\"required\":boolean}, default true; NOT_SUPPLIED_REASONS and QUARANTINE_PLACES {\"codes\":[...]}; one code each: "
                                           "SUBSTITUTION_SECOND_PERSON ALWAYS, NOT_APPROVED_SUBSTITUTE or NEVER, RECIPIENT_NAME_REQUIRED ALWAYS, CONTROLLED or NEVER, RETURN_DEFAULT BACK_TO_STOCK or DESTROY; "
                                           "defaults apply until a version is approved).")
         if method == "resolve":

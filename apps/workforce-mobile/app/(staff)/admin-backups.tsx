@@ -8,9 +8,8 @@ import { View } from 'react-native';
 import { AppText } from '../../src/components';
 import { space } from '../../src/theme';
 import { KButton, KField, KMessage, KPanel, KScreen, useKit } from '../../src/g7/kit';
-import { idempotencyKey } from '../../src/medicuria/gateway';
 import { P, useCan } from '../../src/medicuria/permissions';
-import { backupCreate, backupList, backupSchedule, KEY_REF } from '../../src/admin/api';
+import { backupCreate, backupList, backupSchedule, codeWord, KEY_REF, oneSend } from '../../src/admin/api';
 import { failText, Heading, LoadView, Row, useLang, useLoad, when } from '../../src/admin/ui';
 
 const S = {
@@ -40,15 +39,15 @@ export default function AdminBackups() {
   const [target, setTarget] = useState('');
   const [keyRef, setKeyRef] = useState('');
   const [busy, setBusy] = useState(false);
-  const [cmd, setCmd] = useState<string | null>(null);
+  const [send] = useState(oneSend);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function create() {
-    const commandId = cmd ?? idempotencyKey();
-    setCmd(commandId); setBusy(true); setMsg(null);
+    const ref = keyRef.trim();
+    setBusy(true); setMsg(null);
     try {
-      await backupCreate(target, keyRef.trim(), commandId);
-      setCmd(null); setMsg({ ok: true, text: s.done }); reloadList(); reloadSched();
+      if (!(await send(JSON.stringify([target, ref]), (key) => backupCreate(target, ref, key)))) return;
+      setMsg({ ok: true, text: s.done }); reloadList(); reloadSched();
     } catch (e) {
       setMsg({ ok: false, text: failText(e, lang) });
     } finally { setBusy(false); }
@@ -68,10 +67,10 @@ export default function AdminBackups() {
                 <AppText variant="secondary" color={k.soft}>{s.target}</AppText>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
                   {sc.targets.map((t) => (
-                    <KButton key={t} k={k} height={44} kind={target === t ? 'primary' : 'ghost'} label={t} a11yLabel={`${s.target}: ${t}`} onPress={() => { setTarget(t); setCmd(null); }} />
+                    <KButton key={t} k={k} height={44} kind={target === t ? 'primary' : 'ghost'} label={t} a11yLabel={`${s.target}: ${t}`} onPress={() => setTarget(t)} />
                   ))}
                 </View>
-                <KField k={k} label={s.key} value={keyRef} onChangeText={(v) => { setKeyRef(v); setCmd(null); }} autoCapitalize="none" autoCorrect={false} maxLength={81} placeholder={s.keyHint} />
+                <KField k={k} label={s.key} value={keyRef} onChangeText={setKeyRef} autoCapitalize="none" autoCorrect={false} maxLength={81} placeholder={s.keyHint} />
                 <KButton k={k} label={s.run} onPress={() => void create()} loading={busy} disabled={!target || !KEY_REF.test(keyRef.trim())} height={48} />
                 {msg ? <KMessage k={k} text={msg.text} error={!msg.ok} /> : null}
               </KPanel>
@@ -81,7 +80,7 @@ export default function AdminBackups() {
       </LoadView>
       <LoadView k={k} state={list} onRetry={reloadList} loading={s.loading} empty={s.empty} isEmpty={(p) => p.items.length === 0}>
         {(p) => <View style={{ gap: space(2) }}>{p.items.map((b) => (
-          <Row key={b.id} k={k} title={`${b.kind} · ${when(b.finishedAt)}`} badge={b.status}
+          <Row key={b.id} k={k} title={`${codeWord(b.kind, lang)} · ${when(b.finishedAt)}`} badge={codeWord(b.status, lang)}
             lines={[b.snapshotId, [b.sizeBytes != null ? s.size((b.sizeBytes / 1048576).toFixed(1)) : null, b.expired ? s.expired : null].filter(Boolean).join(' · ')]} />
         ))}</View>}
       </LoadView>

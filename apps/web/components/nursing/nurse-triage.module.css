@@ -21,6 +21,16 @@
 .g{color:var(--muted);font-size:16px;line-height:normal}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
 .field{flex:1 1 170px;min-width:0}
+/* The vital signs: one row of seven, as drawn, also in the narrower main area of the app. The label, the box and the answers under it share
+   their lines across the row, so a label on two lines never pushes one box lower than its neighbours. Fewer across on a small screen. */
+.row.vitals{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0 10px}
+.vitals>.field{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:subgrid;grid-row:span 3}
+.vitals .label.label{align-self:end}
+@media(max-width:1199px){.row.vitals{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:767px){.row.vitals{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* The drawn line under the title is 16px on these pages, the picture in the tile 25px. */
+.page.page [data-drawn-head] p{font-size:16px;line-height:normal}
+.page.page [data-drawn-head] :global(.cx-mark) svg{width:25px;height:25px}
 .label.label{display:block;margin:0 0 5px;font-size:13px;font-weight:700;line-height:normal;color:var(--text)}
 .label svg{width:15px;height:15px;margin-right:6px;vertical-align:-2px;color:var(--navy)}
 .in.in{box-sizing:border-box;display:block;width:100%;height:var(--control-height);min-height:var(--control-height);margin:0;padding:0 12px;border:1px solid var(--border-soft);border-radius:6px;background:var(--surface);color:var(--text);font:400 14px var(--font-ui)}

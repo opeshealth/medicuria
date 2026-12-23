@@ -6,11 +6,25 @@ import {DateInput} from "../../ui/DateInput";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {facilityToday} from "../../../lib/facility-profile";
-import {Field,Note,Ok,isId,s,qty as num,useIo,useRead,useSay,type Row} from "./kit";
+import {Check,Field,Note,Ok,isId,s,qty as num,useIo,useRead,useSay,type Row} from "./kit";
 import {nameOf,type MedicineNames} from "./data";
 import {codesOf,refusalWords} from "./dispense";
 import {NOT_SUPPLIED,notSuppliedWords} from "../../../lib/pharmacy/not-supplied";
 import {DocPreview} from "./prints";
+
+/** The state of a medicine that comes back, and what becomes of it, in words. The service refuses "back in stock" for anything but a closed, well-kept box. */
+export const RETURN_STATE:Record<string,[string,string]>={SEALED_GOOD:["Closed box, kept as it should be","Boîte fermée, bien conservée"],DAMAGED:["Opened or damaged","Ouverte ou abîmée"],UNKNOWN:["Not known","Inconnu"]};
+export const RETURN_FATE:Record<string,[string,string]>={BACK_TO_STOCK:["Put it back in stock","Le remettre en stock"],QUARANTINE:["Keep it apart (quarantine)","Le mettre à part (quarantaine)"],DESTROY:["Destroy it","Le détruire"]};
+/** What a return sends: the choice made, or the safe one for its condition. */
+export const returnFate=(state:string,chosen:string,rule?:string)=>state&&state!=="SEALED_GOOD"?(chosen==="DESTROY"?"DESTROY":"QUARANTINE"):chosen||(rule==="BACK_TO_STOCK"?"BACK_TO_STOCK":"DESTROY");
+/** The two questions of every return. */
+export function ReturnState({state,onState,fate,onFate}:{state:string;onState:(v:string)=>void;fate:string;onFate:(v:string)=>void}){
+ const {say}=useSay();const doubtful=!!state&&state!=="SEALED_GOOD";
+ return <><Field label={say("Condition of the medicine","État du médicament")}><select value={state} onChange={e=>onState(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{Object.entries(RETURN_STATE).map(([v,[en,fr]])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>
+  <Field label={say("What happens to it","Ce qu’il devient")}><select value={fate} onChange={e=>onFate(e.target.value)}>{Object.entries(RETURN_FATE).filter(([v])=>!doubtful||v!=="BACK_TO_STOCK").map(([v,[en,fr]])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>
+  {fate==="BACK_TO_STOCK"&&<Note tone="warn" icon={AlertTriangle}>{say("Only if the box never left the hospital, is closed and was kept as it should be.","Seulement si la boîte n’a jamais quitté l’hôpital, est fermée et a été bien conservée.")}</Note>}
+  {fate==="QUARANTINE"&&<Note icon={Info}>{say("It is kept in the quarantine place. Nobody can give it from there.","Il est gardé en quarantaine. Personne ne peut le remettre depuis cet endroit.")}</Note>}</>;
+}
 
 const working=(busy:boolean,say:(en:string,fr:string)=>string)=>busy&&say("Working…","En cours…");
 
@@ -49,20 +63,22 @@ export function GivenInErrorForm({d,done}:{d:Row;done:(m:string)=>void}){
 export function ReturnGivenForm({d,x,done}:{d:Row;x:Row;done:(m:string)=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();
  const reasons=codesOf(useRead<Row[]>("config/MOVEMENT_REASONS"),"RETURN"),rule=codesOf(useRead<Row[]>("config/DISPENSING"),"RETURN_DEFAULT")?.[0];
- const [n,setN]=useState(num(d.quantity)),[code,setCode]=useState(""),[out,setOut]=useState(""),[err,setErr]=useState("");
- const outcome=out||(rule==="BACK_TO_STOCK"?"BACK_TO_STOCK":"DESTROY");
+ const [n,setN]=useState(num(d.quantity)),[code,setCode]=useState(""),[out,setOut]=useState(""),[state,setState]=useState(""),[refund,setRefund]=useState(false),[err,setErr]=useState("");
+ const outcome=returnFate(state,out,rule);
  const go=()=>{
   if(!/^[0-9]+([.][0-9]{1,4})?$/.test(n)||Number(n)<=0||Number(n)>Number(s(d.quantity)))return setErr(say("Write a quantity above 0, not above what was given.","Écrivez une quantité supérieure à 0, sans dépasser ce qui a été remis."));
   if(!code)return setErr(say("Choose the reason.","Choisissez le motif."));
-  void post("movements",{movementType:"RETURN",batchId:s(x.batchId).toLowerCase(),locationCode:s(x.locationCode),quantity:n,sourceRef:s(d.dispenseId).slice(0,8).toUpperCase(),reasonCode:code,dispenseId:s(d.dispenseId).toLowerCase(),returnOutcome:outcome})
+  if(!state)return setErr(say("Choose the condition of the medicine.","Choisissez l’état du médicament."));
+  void post("movements",{movementType:"RETURN",batchId:s(x.batchId).toLowerCase(),locationCode:s(x.locationCode),quantity:n,sourceRef:s(d.dispenseId).slice(0,8).toUpperCase(),reasonCode:code,dispenseId:s(d.dispenseId).toLowerCase(),returnOutcome:outcome,returnCondition:state,refundAsked:refund})
    .then(r=>r.ok?done(say("Return recorded, waiting for a second person","Retour noté, en attente d’une seconde personne")):setErr(refusalWords(r.error,lang)));
  };
  return <><p>{say("Batch","Lot")} <b>{s(x.batchNo)||"—"}</b></p>
   <Field label={say("Quantity brought back","Quantité rapportée")}><input inputMode="decimal" value={n} onChange={e=>{setN(e.target.value);setErr("");}}/></Field>
   <Field label={say("Reason code","Code motif")}><select value={code} onChange={e=>{setCode(e.target.value);setErr("");}}><option value="">{say("Choose…","Choisir…")}</option>{(reasons??[]).map(c=><option key={c} value={c}>{stateLabel(c,lang)}</option>)}</select></Field>
   {reasons&&!reasons.length&&<Note tone="warn" icon={AlertTriangle}>{say("No reason for returns is set up. An authorised person adds it under Settings.","Aucun motif de retour n’est défini. Une personne autorisée l’ajoute dans Réglages.")}</Note>}
-  <Field label={say("What happens to it","Ce qu’il devient")}><select value={outcome} onChange={e=>setOut(e.target.value)}><option value="DESTROY">{say("Destroy it","Le détruire")}</option><option value="BACK_TO_STOCK">{say("Put it back in stock","Le remettre en stock")}</option></select></Field>
-  {outcome==="BACK_TO_STOCK"&&<Note tone="warn" icon={AlertTriangle}>{say("Only if the box never left the hospital, is closed and was kept as it should be.","Seulement si la boîte n’a jamais quitté l’hôpital, est fermée et a été bien conservée.")}</Note>}
+  <ReturnState state={state} onState={v=>{setState(v);setErr("");}} fate={outcome} onFate={setOut}/>
+  <Check label={say("Take it off the bill, or give the money back","Le retirer de la facture, ou rendre l’argent")} checked={refund} onChange={setRefund}/>
+  {refund&&<Note icon={Info}>{say("After the second person approves, the cashier sees it: an unpaid bill is reduced, a paid one is to be refunded.","Après l’approbation de la seconde personne, le caissier le voit : une facture non payée est réduite, une facture payée est à rembourser.")}</Note>}
   <Ok err={err} icon={Undo2} off={working(busy,say)} onClick={go}>{say("Record the return","Noter le retour")}</Ok></>;
 }
 

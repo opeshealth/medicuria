@@ -6,7 +6,7 @@ import { AppText, Screen, Watermark } from '../../src/components';
 import { getVersionLabel } from '../../src/release';
 import { TextSize, useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space, colors, type as typeScale } from '../../src/theme';
-import { getMe, getStaffProfile, Me } from '../../src/g9/api';
+import { getMe, getStaffProfile, jobName, Me } from '../../src/g9/api';
 import { getMyAttendance, type AttendanceToday } from '../../src/g8/adminApi';
 import { setLockMinutes as shellSetLockMinutes, signOut as shellSignOut } from '../../src/shell';
 import { getLockMinutes, LOCK_CHOICES, setLockMinutes } from '../../src/g9/prefs';
@@ -53,9 +53,7 @@ export default function StaffProfile() {
 
   async function signOut() {
     setBusy(true);
-    await shellSignOut();
-    setBusy(false);
-    router.replace('/');
+    try { await shellSignOut(); } finally { setBusy(false); router.replace('/'); }
   }
 
   const sizes: TextSize[] = ['standard', 'large', 'xlarge'];
@@ -151,7 +149,7 @@ export default function StaffProfile() {
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <AppText accessibilityRole="header" weight="bold" color={c.text} style={{ fontSize: typeScale.title * a.textScale }}>{me?.name ?? t.profile}</AppText>
-          {me ? <AppText color={c.muted} style={{ fontSize: typeScale.body * a.textScale }}>{[me.role, me.email].filter(Boolean).join(' · ')}</AppText> : null}
+          {me ? <AppText color={c.muted} style={{ fontSize: typeScale.body * a.textScale }}>{[jobName(a.language), me.email].filter(Boolean).join(' · ')}</AppText> : null}
         </View>
       </View>
       <View style={tablet ? styles.split : { gap: 14 }}>

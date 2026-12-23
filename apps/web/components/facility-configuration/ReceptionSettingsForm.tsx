@@ -24,13 +24,13 @@ const SCREEN={noAnswerButton:"HIDDEN",panelVisitType:"HIDDEN",emergencyMark:"SHO
  appointmentPreparationFr:"Venez 15 minutes avant avec une pièce d’identité et votre carte d’assurance.",
  appointmentPreparationEn:"Come 15 minutes early with an identity document and your insurance card.",
  dayPlan:"07:00|Open the desk and check-in points|Ouvrir le guichet et les points d’enregistrement\n07:05|Read the night handover|Lire la transmission de nuit\n08:00|Arrivals and registration|Arrivées et enregistrement\n12:30|Break|Pause\n14:45|Hand over to the afternoon shift|Transmettre à l’équipe de l’après-midi",
- workdayGateScan:"OFF",installationType:"ON_PREMISES",identityDocumentType:"REQUIRED"};
+ workdayGateScan:"OFF",installationType:"ON_PREMISES",identityDocumentType:"REQUIRED",patientNumberPrefix:"SPH",patientNumberDigits:"7"};
 type ScreenKey=keyof typeof SCREEN;
 const SCREEN_KEYS=Object.keys(SCREEN) as ScreenKey[];
 /** The settings with two fixed values, in the order they are shown. */
 const CHOICES=[["noAnswerButton",["HIDDEN","SHOWN"]],["panelVisitType",["HIDDEN","SHOWN"]],["emergencyMark",["SHOWN","HIDDEN"]],["reviewQuestionRow",["HIDDEN","SHOWN"]],
  ["phonePointPicker",["HIDDEN","SHOWN"]],["teamView",["DRAWN","EXTENDED"]],["consentRemindersOnTasks",["HIDDEN","SHOWN"]],["workdayGateScan",["OFF","ON"]],
- ["installationType",["ON_PREMISES","HOSTED"]],["identityDocumentType",["REQUIRED","OPTIONAL"]]] as const;
+ ["installationType",["ON_PREMISES","HOSTED"]],["identityDocumentType",["REQUIRED","OPTIONAL"]],["patientNumberDigits",["5","6","7","8","9","10"]]] as const;
 type Values={pointBlocks:string;pointFloors:string;pointDepartments:string;defaultRegistrationLanguage:string;stockRequestsScreen:string;frenchWording:string;
  unsavedChangesWarning:string;displayLocaleFr:string;displayLocaleEn:string;reasonCode:string}&Record<ScreenKey,string>;
 /** Reason codes offered for a change (the server accepts any upper-case code; these are the plain ones). */
@@ -48,8 +48,9 @@ const W={
   pages:"What the reception pages show",
   screen:{noAnswerButton:"No answer button on a called person",panelVisitType:"Visit type line in the arrival panel",emergencyMark:"Red Emergency mark on arrivals and the queue",
    reviewQuestionRow:"Pregnancy question row on Review of a check-in point",phonePointPicker:"Check-in point list above the patient phone",teamView:"Team and roster",
-   consentRemindersOnTasks:"Consent reminders on Tasks",workdayGateScan:"Gate QR scan on My workday",installationType:"Where the hospital’s server runs",identityDocumentType:"Type of identity document at registration (“No document presented” is always a choice)"},
-  option:{SHOWN:"Show",HIDDEN:"Hide",DRAWN:"Today’s team only",EXTENDED:"Also another date and vacant shifts",ON:"On",OFF:"Off",ON_PREMISES:"In the hospital: Online (Local)",HOSTED:"Outside the hospital: Online",REQUIRED:"Must be chosen",OPTIONAL:"May be left empty"},
+   consentRemindersOnTasks:"Consent reminders on Tasks",workdayGateScan:"Gate QR scan on My workday",installationType:"Where the hospital’s server runs",identityDocumentType:"Type of identity document at registration (“No document presented” is always a choice)",patientNumberDigits:"Digits of a patient number"},
+  option:{SHOWN:"Show",HIDDEN:"Hide",DRAWN:"Today’s team only",EXTENDED:"Also another date and vacant shifts",ON:"On",OFF:"Off",ON_PREMISES:"In the hospital: Online (Local)",HOSTED:"Outside the hospital: Online",REQUIRED:"Must be chosen",OPTIONAL:"May be left empty","5":"5","6":"6","7":"7","8":"8","9":"9","10":"10"},
+  numberPrefix:"Letters at the start of a patient number",numberHint:"1 to 6 capital letters or digits, for example SPH for SPH-0000123. A change applies to new patients only; a patient keeps the number already given.",
   taskWard:"Department of a task added at reception",taskKind:"Kind of a task added at reception",taskHint:"Code of an active nursing task kind. While the department or the kind is empty, the form asks for both.",
   role:"Message role of the records office",roleHint:"Capital letters, for example RECORDS_OFFICE. Leave empty to remove it from Messages. The role needs an active message route.",
   prepFr:"Before an appointment, French",prepEn:"Before an appointment, English",plan:"Steps of the day on My workday",planHint:"One per line: 07:00|English|French"},
@@ -65,8 +66,9 @@ const W={
   pages:"Ce que montrent les pages de l’accueil",
   screen:{noAnswerButton:"Bouton Pas de réponse pour une personne appelée",panelVisitType:"Ligne Type de visite dans le détail de l’arrivée",emergencyMark:"Marque rouge Urgence sur les arrivées et la file",
    reviewQuestionRow:"Ligne de la question sur la grossesse à la vérification d’un point",phonePointPicker:"Liste des points au-dessus du téléphone du patient",teamView:"Équipe et planning",
-   consentRemindersOnTasks:"Rappels de consentement dans les tâches",workdayGateScan:"Scan du QR code du poste de garde dans Ma journée",installationType:"Emplacement du serveur de l’hôpital",identityDocumentType:"Type de pièce d’identité à l’enregistrement (« Aucun document présenté » reste toujours possible)"},
-  option:{SHOWN:"Afficher",HIDDEN:"Masquer",DRAWN:"L’équipe du jour seulement",EXTENDED:"Aussi une autre date et les postes vacants",ON:"Activé",OFF:"Désactivé",ON_PREMISES:"Dans l’hôpital : en ligne (local)",HOSTED:"Hors de l’hôpital : en ligne",REQUIRED:"À choisir obligatoirement",OPTIONAL:"Peut rester vide"},
+   consentRemindersOnTasks:"Rappels de consentement dans les tâches",workdayGateScan:"Scan du QR code du poste de garde dans Ma journée",installationType:"Emplacement du serveur de l’hôpital",identityDocumentType:"Type de pièce d’identité à l’enregistrement (« Aucun document présenté » reste toujours possible)",patientNumberDigits:"Chiffres du numéro de patient"},
+  option:{SHOWN:"Afficher",HIDDEN:"Masquer",DRAWN:"L’équipe du jour seulement",EXTENDED:"Aussi une autre date et les postes vacants",ON:"Activé",OFF:"Désactivé",ON_PREMISES:"Dans l’hôpital : en ligne (local)",HOSTED:"Hors de l’hôpital : en ligne",REQUIRED:"À choisir obligatoirement",OPTIONAL:"Peut rester vide","5":"5","6":"6","7":"7","8":"8","9":"9","10":"10"},
+  numberPrefix:"Lettres au début du numéro de patient",numberHint:"1 à 6 majuscules ou chiffres, par exemple SPH pour SPH-0000123. Un changement ne vaut que pour les nouveaux patients ; un patient garde le numéro déjà donné.",
   taskWard:"Service d’une tâche ajoutée à l’accueil",taskKind:"Type d’une tâche ajoutée à l’accueil",taskHint:"Code d’un type de tâche infirmière actif. Tant que le service ou le type est vide, le formulaire demande les deux.",
   role:"Rôle de messagerie du bureau des dossiers",roleHint:"En majuscules, par exemple RECORDS_OFFICE. Laissez vide pour le retirer des messages. Le rôle a besoin d’un acheminement actif.",
   prepFr:"Avant un rendez-vous, en français",prepEn:"Avant un rendez-vous, en anglais",plan:"Étapes du jour dans Ma journée",planHint:"Une par ligne : 07:00|anglais|français"},
@@ -88,7 +90,7 @@ export function ReceptionSettingsForm({locale}:{locale:Locale}){
   const val=(k:string)=>r.data.settings.find(s=>s.key==="m01.reception."+k)?.value;
   setProblem(false);setVersion(r.data.version);
   // The day plan comes back as a list like the three point lists; the others are plain text.
-  const screen=Object.fromEntries(SCREEN_KEYS.map(k=>{const x=r.data.settings.find(s=>s.key==="m01.reception."+k||s.key==="m01.facility."+k)?.value??SCREEN[k];
+  const screen=Object.fromEntries(SCREEN_KEYS.map(k=>{const x=r.data.settings.find(s=>s.key==="m01.reception."+k||s.key==="m01.facility."+k||s.key==="m01.registration."+k)?.value??SCREEN[k];
    return [k,Array.isArray(x)?lines(x):String(x)];})) as Record<ScreenKey,string>;
   setV({...screen,pointBlocks:lines(val("pointBlocks")),pointFloors:lines(val("pointFloors")),pointDepartments:lines(val("pointDepartments")),
    defaultRegistrationLanguage:String(val("defaultRegistrationLanguage")??"fr"),stockRequestsScreen:String(val("stockRequestsScreen")??"STOCK_REQUESTS"),
@@ -126,6 +128,7 @@ export function ReceptionSettingsForm({locale}:{locale:Locale}){
     <Field lang={locale} label={t.unsaved} required><select value={v.unsavedChangesWarning} onChange={e=>set("unsavedChangesWarning",e.target.value)}><option value="OFF">{t.off}</option><option value="ON">{t.on}</option></select></Field>
     <Field lang={locale} label={t.localeFr} hint={t.localeHint} required><input type="text" maxLength={5} autoComplete="off" pattern="fr-[A-Z]{2}" value={v.displayLocaleFr} onChange={e=>set("displayLocaleFr",e.target.value.trim())}/></Field>
     <Field lang={locale} label={t.localeEn} hint={t.localeHint} required><input type="text" maxLength={5} autoComplete="off" pattern="en-[A-Z]{2}" value={v.displayLocaleEn} onChange={e=>set("displayLocaleEn",e.target.value.trim())}/></Field>
+    <Field lang={locale} label={t.numberPrefix} hint={t.numberHint} required><input type="text" maxLength={6} autoComplete="off" pattern="[A-Z0-9]{1,6}" value={v.patientNumberPrefix} onChange={e=>set("patientNumberPrefix",e.target.value.trim().toUpperCase())}/></Field>
    </FormSection>
    <FormSection legend={t.pages} columns={2}>
     {CHOICES.map(([k,options])=><Field key={k} lang={locale} label={t.screen[k]} required><select id={"reception-setting-"+k} value={v[k]} onChange={e=>set(k,e.target.value)}>{options.map(o=><option key={o} value={o}>{t.option[o]}</option>)}</select></Field>)}

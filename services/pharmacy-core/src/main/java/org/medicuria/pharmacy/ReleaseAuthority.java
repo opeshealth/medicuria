@@ -87,6 +87,9 @@ public interface ReleaseAuthority {
  /** Contract 4.5, GIVEN_IN_ERROR: the handover happened, to the wrong person. The quantity can be released again. */
  default void givenInError(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,UUID recordedBy){throw new Violation("release_authority_unavailable");}
 
+ /** The pharmacist asked the prescriber a question: M08 sends the prescriber one message. Idempotent per question. */
+ default void questionAsked(Actor actor,UUID question,UUID order){throw new Violation("release_authority_unavailable");}
+
  /** The default when no M08 endpoint is configured: fail closed. */
  final class Unavailable implements ReleaseAuthority {
   private static Violation refused(){return new Violation("release_authority_unavailable");}

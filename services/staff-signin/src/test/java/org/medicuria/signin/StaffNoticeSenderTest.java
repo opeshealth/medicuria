@@ -40,6 +40,18 @@ class StaffNoticeSenderTest {
     assertTrue(fr.body().startsWith("Paul Test a mis fin à une fonction de Awa Essai.") && fr.body().endsWith("Motif : Mutation"));
   }
 
+  @Test void theReviewerReadsWhoUsedTheEmergencyAccessAndByWhenToReviewIt() {
+    var zone = java.time.ZoneId.of("Africa/Douala");
+    java.util.function.BiFunction<String, Integer, StaffNoticeSender.Notice> of = (stage, count) -> new StaffNoticeSender.Notice(MESSAGE, UUID.randomUUID(), PERSON, "EMERGENCY_REVIEW", null, count, null, stage, null, "Awa Essai",
+        null, null, null, null, null, java.time.Instant.parse("2026-12-23T15:00:00Z"));
+    var en = StaffNoticeSender.text(of.apply("DUE", 1), false, zone);
+    assertEquals("Emergency access to review", en.title());
+    assertEquals("The emergency access used by Awa Essai has ended and waits for your review.\nReview it by: 23/12/2026 16:00", en.body());
+    assertEquals("/workforce/access/emergency-access-review", en.link());
+    assertEquals("Examen d’un accès d’urgence en retard", StaffNoticeSender.text(of.apply("LATE", 1), true, zone).title());
+    assertEquals("3 accès d’urgence à examiner", StaffNoticeSender.text(of.apply("DUE", 3), true, zone).title());
+  }
+
   @Test void oneMessageIsSentWithItsOwnIdAndEveryFailureIsTriedAgain() throws Exception {
     var status = new AtomicInteger(201); var tokens = new AtomicInteger(); List<String> bodies = Collections.synchronizedList(new ArrayList<>());
     var web = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);

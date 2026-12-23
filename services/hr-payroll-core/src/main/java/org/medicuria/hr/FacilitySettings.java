@@ -6,6 +6,7 @@ import java.util.*;
 import org.springframework.stereotype.Service;
 import org.medicuria.hr.Db.Reply;
 import org.medicuria.hr.domain.Domain.*;
+import org.medicuria.hr.domain.StaffIds;
 
 /**
  * Per-facility settings. No row means the shipped default, which is the value that was fixed in code before. Audited with the previous value and reason.
@@ -18,7 +19,10 @@ public class FacilitySettings {
  static final List<SettingSpec> SPECS=java.util.stream.Stream.concat(List.of(
   SettingSpec.number("shift_template_minutes","Length suggested for a new shift template, in minutes","Durée proposée pour un nouveau modèle de poste, en minutes",480,30,960),
   SettingSpec.governed("min_rest_hours","Minimum rest between two shifts of one person, in hours","Repos minimal entre deux postes d’une même personne, en heures",0,24),
-  SettingSpec.text("staff_id_prefix","Letters at the start of every new staff ID (2 to 6 capital letters)","Lettres au début de chaque nouvel identifiant d’agent (2 à 6 majuscules)","STF",2,6,"[A-Z]{2,6}"),
+  // Owner decision, 22 and 23 December 2026: a staff ID starts with the letters of the person's department (NUR-000127-5).
+  SettingSpec.text("staff_id_department_letters","Letters of each department at the start of a new staff ID: department code=letters, separated by commas; a department not listed uses the first three letters of its code. HOSPITAL gives everybody the hospital's letters","Lettres de chaque service au début d’un nouvel identifiant : code du service=lettres, séparés par des virgules ; un service absent de la liste prend les trois premières lettres de son code. HOSPITAL donne à tous les lettres de l’hôpital",
+   StaffIds.DEPARTMENT_LETTERS,4,4000,StaffIds.DEPARTMENT_LETTERS_PATTERN),
+  SettingSpec.text("staff_id_prefix","Hospital letters at the start of a new staff ID when the department has none (2 to 6 capital letters)","Lettres de l’hôpital au début d’un nouvel identifiant quand le service n’en a pas (2 à 6 majuscules)","STF",2,6,"[A-Z]{2,6}"),
   // Pay calendar (drawn payroll settings). Industry defaults for Cameroon: salaries paid at month end (day 28 is safe in every month),
   // changes for the month accepted until the 20th, and no 13th month unless the employer's agreement grants one. Each hospital sets its own.
   SettingSpec.number("pay_day_of_month","Day of the month salaries are paid","Jour du mois où les salaires sont payés",28,1,31),

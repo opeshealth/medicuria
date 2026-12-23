@@ -69,7 +69,7 @@ export function formBody(path, body, identity) {
     }
     if (typeof body.departmentId !== "string" || !uuid.test(body.departmentId)) return { error: "invalid_request" };
     f.set("department_id", body.departmentId);
-    const fields = [["startsAt", "starts_at", 40], ["endsAt", "ends_at", 40], ["departmentName", "department_name", 120], ...(create ? [["givenName", "given_name", 120], ["familyName", "family_name", 120], ["staffId", "staff_id", 40]] : [])];
+    const fields = [["startsAt", "starts_at", 40], ["endsAt", "ends_at", 40], ["departmentName", "department_name", 120], ...(create ? [["givenName", "given_name", 120], ["familyName", "family_name", 120], ["staffId", "staff_id", 40], ["staffIdLetters", "staff_id_letters", 6]] : [])];
     for (const [from, to, max] of fields) {
       const v = body[from];
       if (v == null || v === "") continue;

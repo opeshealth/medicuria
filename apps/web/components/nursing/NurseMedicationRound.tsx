@@ -19,9 +19,11 @@
  */
 // The drawing's own sheet first, so this page's overrides come after it.
 import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
+import {BedMark} from "../ui/BedMark";
 import "../drawn/Dw3";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {ArrowLeft,ArrowRight,Check,HelpCircle,Pencil,Phone,Pill,Play,RefreshCw,ScanLine,Send,SquareUser,TriangleAlert,UserCheck,Users,X} from "lucide-react";
+import {WordIcon} from "../ui/WordIcon";
 import {uuidV4} from "../../lib/uuid";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {serverMessage} from "../../lib/clinical/server-message";
@@ -388,7 +390,7 @@ export function NurseMedicationRound(){
  const pill=(tone:"urg"|"warn"|"rou"|"ok",icon:ReactNode,text:ReactNode,alert?:boolean)=><span className={css.pill} data-tone={tone} role={alert?"alert":undefined}>{icon}{text}</span>;
  const btn=(text:string,onClick:()=>void,o?:{primary?:boolean;icon?:ReactNode;row?:boolean;disabled?:boolean})=><button type="button" className={(o?.primary?"button-primary ":"button-secondary ")+css.btn+(o?.row?" "+css.rowBtn:"")} onClick={onClick} disabled={busy||o?.disabled}>{o?.icon}{text}</button>;
  const facts=(rows:[string,ReactNode][])=><div className={css.facts}>{rows.map(([k,v])=><span key={k}><small>{k}</small><b className={css.n}>{v??"—"}</b></span>)}</div>;
- const field=(id:string,label:string,control:ReactNode,hint?:string)=><div className={css.field}><label className={css.label} htmlFor={id}>{label}</label>{control}{hint&&<small id={id+"-h"} className={css.hint}>{hint}</small>}</div>;
+ const field=(id:string,label:string,control:ReactNode,hint?:string)=><div className={css.field}><label className={css.label} htmlFor={id}><WordIcon words={label}/>{label}</label>{control}{hint&&<small id={id+"-h"} className={css.hint}>{hint}</small>}</div>;
  /** One typed field of the form; the maximum length is the contract's. */
  const typed=(id:string,label:string,k:keyof typeof form,maxLength:number,placeholder?:string)=>field(id,label,<input className={css.in} id={id} autoComplete="off" maxLength={maxLength} placeholder={placeholder} value={form[k]} onChange={e=>up(k)(e.target.value)}/>);
  const dash=<span className={css.dash} title={t("notSent")}>—</span>;
@@ -557,7 +559,7 @@ export function NurseMedicationRound(){
    </>;
   };
   return <Dw3Page className={css.page} lang={lang} data-nurse-medication-round="patient">
-   <DrawnHead icon={Pill} title={t("give")} sub={[name(cur),mar?.ward,mar?.bed].filter(Boolean).join(" · ")}>
+   <DrawnHead icon={Pill} title={t("give")} sub={<>{name(cur)}{mar?.ward||mar?.bed?<> · <BedMark/>{[mar?.ward,mar?.bed].filter(Boolean).join(" · ")}</>:null}</>}>
     {btn(t("back"),back,{icon:<ArrowLeft aria-hidden="true"/>})}
     {rest&&btn(t("next"),next,{primary:true,icon:<ArrowRight aria-hidden="true"/>})}
    </DrawnHead>
@@ -597,9 +599,9 @@ export function NurseMedicationRound(){
   <h2 id={id} className={css.title}>{title}</h2>
   {!asNeeded&&<p className={css.line}>{t("noTimesWho")}</p>}
   <div className={"list-rows-wrap "+listIn}><table className={listClass}><caption className="visually-hidden">{title}</caption>
-   <thead><tr><th scope="col">{t("colWardBed")}</th><th scope="col">{t("colPatient")}</th><th scope="col">{t("colMedicine")}</th><th scope="col">{t("colAmount")}</th><th scope="col">{t("lastGiven")}</th><th scope="col">{t("orderedBy")}</th><th scope="col">{asNeeded?t("colAction"):t("colState")}</th></tr></thead>
+   <thead><tr><th scope="col"><WordIcon words={t("colWardBed")}/>{t("colWardBed")}</th><th scope="col"><WordIcon words={t("colPatient")}/>{t("colPatient")}</th><th scope="col"><WordIcon words={t("colMedicine")}/>{t("colMedicine")}</th><th scope="col"><WordIcon words={t("colAmount")}/>{t("colAmount")}</th><th scope="col"><WordIcon words={t("lastGiven")}/>{t("lastGiven")}</th><th scope="col"><WordIcon words={t("orderedBy")}/>{t("orderedBy")}</th><th scope="col"><WordIcon words={asNeeded?t("colAction"):t("colState")}/>{asNeeded?t("colAction"):t("colState")}</th></tr></thead>
    <tbody>{rows.map(o=><tr key={o.orderId}>
-    <td data-label={t("colWardBed")}><b className={css.n}>{o.ward??dash}</b><small className={css.small}>{o.bed??dash}</small></td>
+    <td data-label={t("colWardBed")}><b className={css.n}>{o.ward??dash}</b><small className={css.small}>{o.bed?<BedMark/>:null}{o.bed??dash}</small></td>
     <td data-primary="" data-label={t("colPatient")}><b className={css.n}>{name(o.patientId)}</b></td>
     <td data-label={t("colMedicine")}><b className={css.n}>{o.medicationDisplay??"—"}</b><small className={css.small}>{[routeWords(codeOf(o.route),lang),codeOf(o.frequency).replaceAll("_"," ").toLowerCase()].filter(Boolean).join(" · ")}</small></td>
     <td data-label={t("colAmount")}>{o.doseValue?`${o.doseValue} ${codeOf(o.unit)}`:dash}</td>
@@ -622,10 +624,10 @@ export function NurseMedicationRound(){
     {work.total>items.length&&<p className={css.small}>{t("moreDue")}</p>}
     {shown.length===0?<StateMessage kind="empty" message={t("noMatch")}/>:<div className={"list-rows-wrap "+listIn}><table className={listClass}>
      <caption className="visually-hidden">{t("title")}</caption>
-     <thead><tr>{head("ward",t("colWardBed"))}{head("patient",t("colPatient"))}{head("medicine",t("colMedicine"))}<th scope="col">{t("colAmount")}</th>{head("due",t("colDue"))}{head("state",t("colState"))}<th scope="col">{t("colAction")}</th></tr></thead>
+     <thead><tr>{head("ward",t("colWardBed"))}{head("patient",t("colPatient"))}{head("medicine",t("colMedicine"))}<th scope="col"><WordIcon words={t("colAmount")}/>{t("colAmount")}</th>{head("due",t("colDue"))}{head("state",t("colState"))}<th scope="col"><WordIcon words={t("colAction")}/>{t("colAction")}</th></tr></thead>
      <tbody>{paged.part.map(d=>{const c=chipOf(d),check=c==="soon"||c==="stop"||c==="pharmacy";
       return <tr key={d.doseId}>
-       <td data-label={t("colWardBed")}><b className={css.n}>{d.ward??dash}</b><small className={css.small}>{d.bed??dash}</small></td>
+       <td data-label={t("colWardBed")}><b className={css.n}>{d.ward??dash}</b><small className={css.small}>{d.bed?<BedMark/>:null}{d.bed??dash}</small></td>
        <td data-primary="" data-label={t("colPatient")}><b className={css.n}>{name(d.patientId)}</b><small className={css.small}>{d.recordNumber??dash}</small></td>
        <td data-label={t("colMedicine")}><b className={css.n}>{d.medicationDisplay??"—"}</b><small className={css.small}>{routeWords(codeOf(d.route),lang)||"—"}</small></td>
        <td data-label={t("colAmount")}>{d.doseValue?`${d.doseValue} ${codeOf(d.unit)}`:dash}</td>
@@ -651,7 +653,7 @@ export function NurseMedicationRound(){
    <h2 id="mr-wq" className={css.title}><UserCheck className={css.thIcon} aria-hidden="true"/>{t("wq")}</h2>
    {witnessQ.state==="loading"?<StateMessage kind="loading" message={t("loading")}/>:witnessQ.state==="failed"?<StateMessage kind="error" message={t("workFailed")} action={btn(t("retry"),()=>void loadWitnessQueue(),{icon:<RefreshCw aria-hidden="true"/>})}/>
    :witnessQ.items.length===0?<StateMessage kind="empty" message={t("noDue")}/>:<div className={"list-rows-wrap "+listIn}><table className={listClass}><caption className="visually-hidden">{t("wq")}</caption>
-    <thead><tr><th scope="col">{t("colPatient")}</th><th scope="col">{t("colMedicine")}</th><th scope="col">{t("wqChecked")}</th><th scope="col">{t("wqValid")}</th><th scope="col">{t("colAction")}</th></tr></thead>
+    <thead><tr><th scope="col"><WordIcon words={t("colPatient")}/>{t("colPatient")}</th><th scope="col"><WordIcon words={t("colMedicine")}/>{t("colMedicine")}</th><th scope="col"><WordIcon words={t("wqChecked")}/>{t("wqChecked")}</th><th scope="col"><WordIcon words={t("wqValid")}/>{t("wqValid")}</th><th scope="col"><WordIcon words={t("colAction")}/>{t("colAction")}</th></tr></thead>
     <tbody>{witnessQ.items.map(w=><tr key={w.checkId}><td data-primary="" data-label={t("colPatient")}><b className={css.n}>{name(w.patientId)}</b></td><td data-label={t("colMedicine")}><b className={css.n}>{w.medicationDisplay??"—"}</b><small className={css.small}>{[w.doseValue&&`${w.doseValue} ${codeOf(w.unit)}`,codeOf(w.route)].filter(Boolean).join(" · ")}</small></td>
      <td data-label={t("wqChecked")}>{staffName(w.checkedBy)}</td><td data-label={t("wqValid")}>{showTime(w.validUntil,{part:"time"})}</td>
      <td data-action="">{btn(t("wqWitness"),()=>void witnessFromQueue(w),{primary:true,row:true,icon:<UserCheck aria-hidden="true"/>})}</td></tr>)}</tbody></table></div>}

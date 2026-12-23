@@ -1,4 +1,5 @@
 "use client";
+import {rememberPatientNumbers,shortCode} from "../../lib/registry/patient-number.mjs";
 import {useEffect,useState,type ReactNode} from "react";
 import {CalendarSearch,UserRoundPen} from "lucide-react";
 import {Panel,PatientBanner} from "../dashboards/kit";
@@ -41,6 +42,7 @@ function usePatientIdentity(patient:string):Who|"unread"|null{
     const r=await fetch("/api/registry/proxy/read/"+encodeURIComponent(patient),{method:"GET",headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:controller.signal});
     if(r.status!==200){if(!controller.signal.aborted)setUnread(patient);return;}
     const v=await r.json() as {patientId?:unknown;legalName?:unknown;dateOfBirth?:unknown;estimatedAgeYears?:unknown;administrativeSex?:unknown;deceased?:unknown};
+    rememberPatientNumbers(v);
     if(controller.signal.aborted)return;
     if(String(v.patientId).toLowerCase()!==patient.toLowerCase()){setUnread(patient);return;}
     const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?v.dateOfBirth:null;
@@ -91,7 +93,7 @@ export function PatientContextBar({idPrefix,lang,patient,encounter,onChange,disa
   {leading}
   {deceased}
   <PatientBanner name={who?.name??(identity==="unread"?t.nameUnread:t.unnamed)} identifier={recordNumber(patient)} demographics={demographics||undefined}
-   location={[uuid.test(encounter)?t.visit+" "+recordNumber(encounter):"",details??""].filter(Boolean).join(" · ")||undefined} allergy={flag} lang={lang}
+   location={[uuid.test(encounter)?t.visit+" "+shortCode(encounter):"",details??""].filter(Boolean).join(" · ")||undefined} allergy={flag} lang={lang}
    action={<>
     {!lockVisit&&visitRequired&&uuid.test(encounter)&&<button type="button" className="button-secondary" disabled={disabled} onClick={()=>onChange({patient,encounter:""})}><CalendarSearch className="icon-md" aria-hidden="true"/>{t.changeVisit}</button>}
     <button type="button" className="button-secondary" disabled={disabled} onClick={()=>onChange({patient:"",encounter:""})}><UserRoundPen className="icon-md" aria-hidden="true"/>{t.change}</button></>}/>

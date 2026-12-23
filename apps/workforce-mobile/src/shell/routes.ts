@@ -1,4 +1,4 @@
-import type { StaffRole } from './session';
+import { getSession, type StaffRole } from './session';
 import { hasAny, P } from '../medicuria/permissions';
 import type { IconName } from '../components/Icon';
 
@@ -128,7 +128,7 @@ export function staffMenu(role: StaffRole | null, permissions?: readonly string[
 
 /** Home screen after staff sign-in, by role: the first role screen the person may open, else Alerts. */
 export function staffHome(role: StaffRole | null, permissions?: readonly string[]): string {
-  if (!role) return '/(staff)/sign-in';
+  if (!role && getSession().kind !== 'staff') return '/(staff)/sign-in';
   // Every staff role has a drawn desk (src/drawn/spec.ts DESK_FOR_ROLE): its home lists the role's screens.
   void permissions;
   return '/(staff)/desk';

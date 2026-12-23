@@ -17,7 +17,9 @@
  * opens when a live birth is recorded. Nothing here invents a
  * pregnancy, a dilation, a fetal heart or a birth.
  */
+import {DateInput} from "../ui/DateInput";
 import {Baby,BedDouble,Check,ClipboardCheck,DoorClosed,Download,HeartPulse,PencilLine,Printer,Undo2} from "lucide-react";
+import {BedMark} from "../ui/BedMark";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
 import {bff,uuid} from "../../lib/clinical-bff";
@@ -44,6 +46,7 @@ import {mayRead,useMayRead} from "../../lib/app-shell/viewer-access";
 import type {FieldSpec} from "../drawn-work/DrawnKit";
 import {WARD_ROUTES,type MaternityView} from "./ward-routes";
 import {WardShell} from "./WardShell";
+import {ChildHealth,ChildVaccinesDue} from "./ChildHealth";
 import {ListButtons} from "../drawn-support/ListButtons";
 
 const T={
@@ -213,8 +216,8 @@ const w=(s:string)=>w14(locale,s);
   const why=(en:string,fr:string)=>pick(locale,en,fr);
   /** Said wherever a list stops at its page, so nobody takes it for the whole register. */
   const cutNote=(k:string)=>cut.includes(k)?<p className="fnote" role="status">{why("Only the 200 most recent are shown. Older records exist: choose a period.","Seuls les 200 plus récents sont affichés. Il existe des dossiers plus anciens : choisissez une période.")}</p>:null;
-  const periodFilter=<div className="cx-bar fil"><label className="fsel" htmlFor="mat-from"><span>{why("From","Du")}</span><input id="mat-from" type="date" value={period.from} max={period.to||undefined} onChange={e=>setPeriod(p=>({...p,from:e.target.value}))}/></label>
-   <label className="fsel" htmlFor="mat-to"><span>{why("To","Au")}</span><input id="mat-to" type="date" value={period.to} min={period.from||undefined} onChange={e=>setPeriod(p=>({...p,to:e.target.value}))}/></label></div>;
+  const periodFilter=<div className="cx-bar fil"><label className="fsel" htmlFor="mat-from"><span>{why("From","Du")}</span><DateInput id="mat-from" type="date" value={period.from} max={period.to||undefined} onChange={e=>setPeriod(p=>({...p,from:e.target.value}))}/></label>
+   <label className="fsel" htmlFor="mat-to"><span>{why("To","Au")}</span><DateInput id="mat-to" type="date" value={period.to} min={period.from||undefined} onChange={e=>setPeriod(p=>({...p,to:e.target.value}))}/></label></div>;
   const notRecorded=why("Not recorded","Non renseigné");
   const formOpener=(k:MaternityFormKey,icon:typeof Baby,primary?:boolean)=>{const s=maternityForm(k,locale);const I=icon;
    return <button type="button" className={(primary?"button-primary":"button-secondary")+" b"} aria-haspopup="dialog" style={{minBlockSize:"var(--control-height)",whiteSpace:"nowrap"}} onClick={()=>{setIntent(newIntentKey());setOpened(new Date().toISOString());setPregPatient("");setForm(k);}}><I aria-hidden="true"/><span>{s.title}</span></button>;};
@@ -463,7 +466,7 @@ const w=(s:string)=>w14(locale,s);
      {activeLabours.length===0&&!matErr&&<Empty>{why("No woman is in labour.","Aucune femme n'est en travail.")}</Empty>}
     </Card>
     <Card id="lab-rec" title={w("Partograph")} actions={<>{formOpener("labstart",BedDouble)}{formOpener("reading",HeartPulse,true)}{formOpener("birth",Baby)}{formOpener("caesarean",ClipboardCheck)}{labourSelected?.theatreCalledAt&&formOpener("withdraw",Undo2)}{labourSelected&&formOpener("closure",DoorClosed)}{labourSelected&&printBtnFor("parto",w("Partograph"))}</>}>
-     {labourSelected&&<Line>{matWho(labourSelected.patientId)+" · "+w("Bed")+" "+labourSelected.bed}</Line>}
+     {labourSelected&&<Line>{matWho(labourSelected.patientId)} · <BedMark/>{w("Bed")+" "+labourSelected.bed}</Line>}
      {labourSelected?.theatreCalledAt&&<Line>{w("Sent to theatre")+" · "+showTime(labourSelected.theatreCalledAt)+(labourSelected.theatreIndication?" · "+w("Indication")+": "+labourSelected.theatreIndication:"")}</Line>}
      {labourSelected?.theatreCalledAt&&<p className="fnote" role="status">{labourSelected.theatreToldAt?why("Theatre was told at ","Le bloc a été prévenu à ")+showTime(labourSelected.theatreToldAt):why("Theatre has not confirmed the request yet. Call theatre by phone too.","Le bloc n’a pas encore confirmé la demande. Appelez aussi le bloc par téléphone.")}</p>}
      {(labourSelected?.babies??0)>0&&<Line>{why("Babies already born in this labour: ","Bébés déjà nés dans ce travail : ")+labourSelected?.babies}</Line>}
@@ -527,6 +530,7 @@ const w=(s:string)=>w14(locale,s);
      {newborns.length===0&&!matErr&&<Empty>{why("No newborn record yet. It opens when a live birth is recorded.","Aucun dossier de nouveau-né. Il s'ouvre lorsqu'une naissance vivante est enregistrée.")}</Empty>}
     </Card>
     {careCard}
+    {birthSelected?.babyPatientId?<ChildHealth key={birthSelected.babyPatientId} patientId={birthSelected.babyPatientId} lang={locale}/>:mayMat&&<ChildVaccinesDue lang={locale}/>}
     <Card id="mat-reg" title={t.registers}><Line>{t.registersNote}</Line><div className="cx-row">{boardLink}</div></Card>
    </>}
    {formDialog}

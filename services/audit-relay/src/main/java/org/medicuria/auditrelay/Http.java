@@ -32,11 +32,12 @@ public final class Http {
  }
 
  public static final class AuditClient{
-  private final HttpClient http;private final URI ingest;private final Tokens tokens;
+  private final HttpClient http;private final URI ingest,relay;private final Tokens tokens;
   public AuditClient(String baseUrl,Tokens tokens){
    if(baseUrl==null||!baseUrl.matches("https?://.+"))throw new IllegalStateException("relay_audit_endpoint_not_configured");
    this.http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build();
-   this.ingest=URI.create(baseUrl.replaceAll("/+$","")+"/api/v1/audit/ingest");this.tokens=Objects.requireNonNull(tokens);
+   this.ingest=URI.create(baseUrl.replaceAll("/+$","")+"/api/v1/audit/ingest");
+   this.relay=URI.create(baseUrl.replaceAll("/+$","")+"/api/v1/audit/relay/");this.tokens=Objects.requireNonNull(tokens);
   }
   public Outcome send(Evidence.Scope scope,Evidence.Envelope e,String signatureKeyId,String signature){
    String bearer;
@@ -57,6 +58,17 @@ public final class Http {
     return classify(r.statusCode(),errorCode(r.body()));
    }catch(InterruptedException x){Thread.currentThread().interrupt();return new Outcome(Result.RETRY,"M34_UNREACHABLE");}
    catch(IOException x){return new Outcome(Result.RETRY,"M34_UNREACHABLE");}
+  }
+  /** Sends one report (sources or departments). Null when it was taken, otherwise a code for the log; the next report replaces it. */
+  public String report(Evidence.Scope scope,String kind,Map<String,Object> body){
+   try{
+    HttpRequest req=HttpRequest.newBuilder(relay.resolve(kind)).timeout(Duration.ofSeconds(30))
+     .header("Authorization","Bearer "+tokens.token(scope)).header("Content-Type","application/json").header("Idempotency-Key",UUID.randomUUID().toString())
+     .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
+    int status=http.send(req,HttpResponse.BodyHandlers.discarding()).statusCode();
+    return status==200?null:"REPORT_REFUSED_"+status;
+   }catch(InterruptedException x){Thread.currentThread().interrupt();return "REPORT_NOT_SENT";}
+   catch(Exception x){return "REPORT_NOT_SENT";}
   }
   private static String errorCode(String body){
    try{JsonNode n=JSON.readTree(body);return n.has("error")?n.get("error").asString():null;}catch(RuntimeException x){return null;}

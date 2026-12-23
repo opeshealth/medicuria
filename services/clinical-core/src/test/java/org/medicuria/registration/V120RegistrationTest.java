@@ -7,7 +7,7 @@ public final class V120RegistrationTest {
  static Object def(Class<?> t){if(t==boolean.class)return false;if(t==int.class)return 0;if(t==long.class)return 0L;return null;}
  @SuppressWarnings("unchecked")static <T>T proxy(Class<T> t,InvocationHandler h){return (T)Proxy.newProxyInstance(t.getClassLoader(),new Class<?>[]{t},h);}
  static class FakeDb {
-  boolean auto=false,readOnly=false,committed=false,rolled=false,closed=false,failCommit=false,sexRequired=true;int failAt=0,count=0;UUID claimedPatient=null;byte[] claimedFingerprint=null;List<String> sql=new ArrayList<>();
+  boolean auto=false,readOnly=false,committed=false,rolled=false,closed=false,failCommit=false,sexRequired=true;int failAt=0,count=0;UUID claimedPatient=null,numbered=null;byte[] claimedFingerprint=null;List<String> sql=new ArrayList<>();
   Connection open(){return proxy(Connection.class,(self,m,a)->switch(m.getName()){
    case "getAutoCommit"->auto;case "isReadOnly"->readOnly;
    case "prepareStatement"->{sql.add((String)a[0]);yield statement((String)a[0]);}
@@ -17,10 +17,12 @@ public final class V120RegistrationTest {
   PreparedStatement statement(String q){return proxy(PreparedStatement.class,(self,m,a)->switch(m.getName()){
    case "setObject","setString","setTimestamp","setDate","setBytes","setQueryTimeout","close"->null;
    case "executeUpdate"->{count++;if(count==failAt)throw new SQLException("injected write failure");yield 1;}
-   case "executeQuery"->q.contains("patient_registration_command_claim")?claim():rule();
+   case "executeQuery"->q.contains("patient_registration_command_claim")?claim():q.contains("patient_hospital_numbers")?number():rule();
    default->def(m.getReturnType());});}
   /** An earlier claim of the same command id (none unless the test sets one). */
   ResultSet claim(){boolean[] read={false};return proxy(ResultSet.class,(self,m,a)->switch(m.getName()){case "next"->{boolean has=claimedPatient!=null&&!read[0];read[0]=true;yield has;}case "getObject"->claimedPatient;case "getBytes"->claimedFingerprint.clone();default->def(m.getReturnType());});}
+  /** The hospital patient number the database issued with the record (V1380): one row for the patient the test names. */
+  ResultSet number(){boolean[] read={false};return proxy(ResultSet.class,(self,m,a)->switch(m.getName()){case "next"->{boolean has=numbered!=null&&!read[0];read[0]=true;yield has;}case "getObject"->numbered;case "getString"->"SPH-0000123";default->def(m.getReturnType());});}
   /** The facility rule registration.sex_required as SELECT clinical_workflow_rule_on(...) answers it. */
   ResultSet rule(){return proxy(ResultSet.class,(self,m,a)->switch(m.getName()){case "next"->true;case "getBoolean"->sexRequired;default->def(m.getReturnType());});}
  }
@@ -60,8 +62,9 @@ public final class V120RegistrationTest {
   ok(!RegistrationRequestPolicy.allowed(actor,cmd,true,true,true,false,false,now.plusSeconds(301)));
   byte[] fingerprint=cmd.fingerprintHmac();fingerprint[0]=12;ok(cmd.fingerprintHmac()[0]==0);
   bad(()->new RegistrationCommand(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),new byte[31],draft,now));
-  FakeDb good=new FakeDb();var result=new RegistrationJdbc(good::open).create(actor,cmd,true,true,true,false,now);
+  FakeDb good=new FakeDb();good.numbered=cmd.patientId();var result=new RegistrationJdbc(good::open).create(actor,cmd,true,true,true,false,now);
   ok(result.state()==RegistrationJdbc.State.COMMITTED&&cmd.patientId().equals(result.patientId()));
+  ok("SPH-0000123".equals(result.patientNumber()));
   ok(good.committed&&!good.rolled&&good.closed&&good.count==5);
   ok(good.sql.stream().anyMatch(s->s.contains("patient_master_index")));
   ok(good.sql.stream().anyMatch(s->s.contains("patient_registration_audit")));
@@ -73,9 +76,9 @@ public final class V120RegistrationTest {
   FakeDb readOnly=new FakeDb();readOnly.readOnly=true;ok(new RegistrationJdbc(readOnly::open).create(actor,cmd,true,true,true,false,now).state()==RegistrationJdbc.State.UNAVAILABLE&&!readOnly.committed);
   // A repeated command (a retry after a lost reply) answers with the patient it first created and writes nothing; the same command id
   // with different details is a conflict, never a second patient.
-  FakeDb again=new FakeDb();UUID first=UUID.randomUUID();again.claimedPatient=first;again.claimedFingerprint=cmd.fingerprintHmac();
+  FakeDb again=new FakeDb();UUID first=UUID.randomUUID();again.claimedPatient=first;again.numbered=first;again.claimedFingerprint=cmd.fingerprintHmac();
   var replay=new RegistrationJdbc(again::open).create(actor,cmd,true,true,true,false,now);
-  ok(replay.state()==RegistrationJdbc.State.REPLAYED&&first.equals(replay.patientId())&&again.count==0&&!again.committed&&again.closed);
+  ok(replay.state()==RegistrationJdbc.State.REPLAYED&&first.equals(replay.patientId())&&"SPH-0000123".equals(replay.patientNumber())&&again.count==0&&!again.committed&&again.closed);
   FakeDb reused=new FakeDb();reused.claimedPatient=first;reused.claimedFingerprint=new byte[32];reused.claimedFingerprint[0]=1;
   var conflict=new RegistrationJdbc(reused::open).create(actor,cmd,true,true,true,false,now);
   ok(conflict.state()==RegistrationJdbc.State.CONFLICT&&conflict.patientId()==null&&reused.count==0&&!reused.committed);

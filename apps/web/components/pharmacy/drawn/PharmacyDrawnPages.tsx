@@ -20,22 +20,23 @@ import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {AlertTriangle,Archive,ArrowLeft,ArrowLeftRight,ArrowUpCircle,Barcode,BookOpen,CalendarClock,Check as CheckIcon,CheckCheck,CircleCheck,ClipboardCheck,Download,Eye,FileText,FolderOpen,Hand,Info,List as ListIcon,Lock,MessageCircleQuestion,MoreHorizontal,PauseCircle,Pill,Play,Plus,Printer,RefreshCw,Send,ShieldCheck,Replace,ShoppingCart,SlidersHorizontal,X,Trash2,Truck,Undo2,Users} from "lucide-react";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {sameNames} from "../../../lib/registry/same-name";
-import {usePatientIdentities} from "../../shared-pickers/pickers";
+import {PatientPicker,usePatientIdentities} from "../../shared-pickers/pickers";
 import {SameNameNote} from "../../dashboards/kit";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {stateLabel,serverMessage} from "../../../lib/clinical/server-message";
 import {batchHref,medicineHref,prescriptionHref,stockViewHref} from "../detail-links";
 import {Dw5} from "../../drawn/Dw5";
-import {B,Bar,Card,Check,Field,Lead,Line,List,Note,Ok,Packs,PharmacyFrame,Table2,Tabs,Tag,Todo,css,drawnOverrides,isId,rowsOf,s,qty,monthYear,useDrawer,useIo,useRead,useSay,useUnread,fromRead,NOT_READ,NOT_YET,type Col,type Row,type Rows} from "./kit";
-import {NotSuppliedForm,GivenInErrorForm,ReturnGivenForm,RegisterForm as ControlledRegisterForm} from "./SupplyForms";
+import {B,Bar,Card,Check,Field,Lead,Line,List,Note,Ok,Packs,PaymentTag,PharmacyFrame,Table2,Tabs,Tag,css,drawnOverrides,isId,rowsOf,s,qty,monthYear,useDrawer,useIo,useRead,useSay,useUnread,fromRead,NOT_READ,NOT_YET,type Col,type Row,type Rows} from "./kit";
+import {RETURN_FATE,RETURN_STATE,ReturnState,returnFate,NotSuppliedForm,GivenInErrorForm,ReturnGivenForm,RegisterForm as ControlledRegisterForm} from "./SupplyForms";
+import {paymentFilterOf,paymentFilters,paymentWords} from "../../../lib/payment-state";
 import {notSuppliedWords} from "../../../lib/pharmacy/not-supplied";
 import {doseLine,doseParts} from "../../../lib/pharmacy/dose-line.mjs";
-import {isFinished,isPart,notListed,actWord,daysTo,nameOf,priorityOf,since,sortedWaiting,stageOf,statusOf,stockState,useClock,useMedicineNames,word} from "./data";
+import {isFinished,isPart,notListed,actWord,nameOf,priorityOf,since,sortedWaiting,stageOf,statusOf,stockState,useClock,useMedicineNames,word} from "./data";
 import {refusalWords,DispenseDrawer,PatientOf,PharmacyTechnician,codesOf,drawerTitle,type CareKind} from "./dispense";
 import {DocPreview} from "./prints";
 import {NotReceived} from "./NotReceived";
 import {MedicineList} from "./MedicineList";
-import {DOCLIST,type DocData,type DocId} from "./prints-data";
+import {type DocData,type DocId} from "./prints-data";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {usePrintLetterhead} from "../../print/Letterhead";
 import {medicationCall} from "../../../lib/medication/client";
@@ -162,12 +163,13 @@ function QueueList({rows,q,time}:{rows:Rows<Row>;q:ReturnType<typeof useQueue>;t
  const cols:Col<Row>[]=[{head:say("Time","Heure"),cell:r=>time(since(r)),sort:r=>since(r)},{head:say("Patient","Patient"),cell:r=><>{nameOf(r,q.names)}{q.sameNote(r)}</>,sort:r=>nameOf(r,q.names)},
   {head:say("Prescription","Ordonnance"),cell:r=><Link className={css.blue} href={prescriptionHref(r.orderRef)??"#"} >{pid(r)}</Link>,sort:r=>pid(r)},
   {head:say("Priority","Priorité"),cell:r=><Tag tone={priorityOf(r)} text={word(lang,priorityOf(r))}/>,sort:r=>priorityOf(r)},
+  {head:say("Payment","Paiement"),cell:r=><PaymentTag r={r}/>,sort:r=>paymentWords(r,"pharmacy",lang==="fr")},
   {head:say("Status","État"),cell:r=><><Tag tone={statusOf(r)} text={word(lang,statusOf(r))}/>{isPart(r)&&<><br/><small>{say(`${qty(r.suppliedQuantity)} of ${qty(r.quantity)} given`,`${qty(r.suppliedQuantity)} sur ${qty(r.quantity)} remis`)}</small></>}
    {s(r.questionStatus)==="OPEN"&&<><br/><small>{say("Asked the doctor","Demandé au médecin")}</small></>}{s(r.questionStatus)==="REPLIED"&&<><br/><small><b>{say("The doctor answered","Le médecin a répondu")}</b></small></>}
    {s(r.notSuppliedReason)&&<><br/><small>{notSuppliedWords(r.notSuppliedReason,lang)}</small></>}</>,sort:r=>statusOf(r)},
   {head:"",cell:r=><span className={css.rowActions}><B icon={Pill} primary onClick={()=>q.disp(r)}>{say(...actWord(r))}</B><B icon={MoreHorizontal} onClick={()=>q.drawer.open({title:<PatientOf r={r}/>,body:<More r={r} q={q}/>})}>{say("More","Plus")}</B></span>}];
  return <List rows={rows} per={12} urgent={r=>priorityOf(r)==="Urgent"} keyOf={r=>s(r.orderRef)+s(r.productCode)} label={say("Prescription Queue","File des ordonnances")} search={r=>nameOf(r,q.names)+" "+q.med(r.productCode)}
-  chips={[{key:"Urgent",text:say("Urgent","Urgent")},{key:"Normal",text:say("Normal","Normal")},{key:"Counselling",text:say("Counselling","Conseil")}]} chipOf={r=>r.counsellingRequired===true?[priorityOf(r),"Counselling"]:[priorityOf(r)]}
+  chips={[{key:"Urgent",text:say("Urgent","Urgent")},{key:"Normal",text:say("Normal","Normal")},{key:"Counselling",text:say("Counselling","Conseil")},...paymentFilters("pharmacy",lang==="fr")]} chipOf={r=>[priorityOf(r),...(r.counsellingRequired===true?["Counselling"]:[]),...(paymentFilterOf(r)?[paymentFilterOf(r)!]:[])]}
   empty={say("Nothing is waiting.","Rien en attente.")} cols={cols} open={r=>location.assign(prescriptionHref(r.orderRef)??"#")}/>;
 }
 const ASK_REASONS:[string,string,string][]=[["ALLERGY","Allergy","Allergie"],["INTERACTION","Interaction","Interaction"],["DOSE","Dose","Dose"],["QUANTITY","Quantity","Quantité"],["OTHER","Other","Autre"]];
@@ -177,7 +179,7 @@ export function AskForm({r,done}:{r:Row;done:(m:string)=>void}){
   <Field label={say("Question for the doctor (3 to 1000 letters)","Question pour le médecin (3 à 1000 lettres)")}><textarea rows={4} value={msg} onChange={e=>{setMsg(e.target.value);setErr("");}}/></Field>
   {s(r.holdStatus)!=="ACTIVE"&&<Check label={say("Hold the medicine until I read the answer","Retenir le médicament jusqu’à ce que je lise la réponse")} checked={hold} onChange={setHold}/>}
   <Ok err={err} icon={Send} off={busy&&say("Working…","En cours…")} onClick={()=>{if(msg.trim().length<3||msg.length>1000)return setErr(say("Write the question (at least 3 letters).","Écrivez la question (au moins 3 lettres)."));
-   void post("orders/"+s(r.orderRef).toLowerCase()+"/questions",{reasonCode:code,message:msg.trim(),dispenseId:isId(r.latestDispenseId)?s(r.latestDispenseId).toLowerCase():null,...(hold?{hold:true}:{})}).then(x=>x.ok?done(say("Question sent to the doctor","Question envoyée au médecin")):setErr(serverMessage(x.error,lang)));}}>{say("Send question","Envoyer la question")}</Ok></>;
+   void post("orders/"+s(r.orderRef).toLowerCase()+"/questions",{reasonCode:code,message:msg.trim(),dispenseId:isId(r.latestDispenseId)?s(r.latestDispenseId).toLowerCase():null,...(hold?{hold:true}:{})}).then(x=>x.ok?done(x.data?.doctorTold===false?say("Question saved, but the message did not reach the doctor. Call them.","Question enregistrée, mais le message n’est pas parvenu au médecin. Appelez-le."):say("Question sent to the doctor","Question envoyée au médecin")):setErr(serverMessage(x.error,lang)));}}>{say("Send question","Envoyer la question")}</Ok></>;
 }
 export function HoldForm({r,release,done}:{r:Row;release?:boolean;done:(m:string)=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();const [why,setWhy]=useState(""),[err,setErr]=useState("");
@@ -558,6 +560,8 @@ const moveState=(m:Row)=>({PROPOSED:"Proposed",PENDING:"Proposed",APPROVED:"Appr
 export function MoveForm({kind,stock,med,done}:{kind?:string;stock:Row[]|null;med:ReturnType<typeof useMedicineNames>;done:()=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();
  const [place,setPlace]=useState("");const [k,setK]=useState(kind??""),[batch,setBatch]=useState(""),[qty,setQty]=useState(""),[src,setSrc]=useState(""),[other,setOther]=useState(false),[code,setCode]=useState(""),[err,setErr]=useState("");
+ // A return says whose medicine it is and in which state it comes back: the service refuses it otherwise.
+ const [patient,setPatient]=useState(""),[state,setState]=useState(""),[out,setOut]=useState(""),back=k==="RETURN",rule=codesOf(useRead<Row[]>("config/DISPENSING"),"RETURN_DEFAULT")?.[0],fate=returnFate(state,out,rule);
  const reasons=codesOf(useRead<Row[]>("config/MOVEMENT_REASONS"),k||"RECEIPT");
  const b=stock?.find(x=>s(x.batchId).toLowerCase()===batch);
  return <>{kind?<p><b>{say(...TYPE[kind])}</b></p>:<Field label={say("Movement","Mouvement")}><select value={k} onChange={e=>setK(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{["RETURN","ADJUST_IN","ADJUST_OUT"].map(t=><option key={t} value={t}>{say(...TYPE[t])}</option>)}</select></Field>}
@@ -566,12 +570,14 @@ export function MoveForm({kind,stock,med,done}:{kind?:string;stock:Row[]|null;me
   <Field label={say("Source or location","Source ou emplacement")}><select value={other?"*":src} onChange={e=>{const v=e.target.value;setOther(v==="*");setSrc(v==="*"?"":v);}}><option value="">{say("Choose…","Choisir…")}</option>{SOURCES.map(([en,fr])=><option key={en} value={en}>{say(en,fr)}</option>)}{[...new Set((stock??[]).map(x=>s(x.locationCode)).filter(Boolean))].map(l=><option key={l} value={l}>{placeWord(l,lang)}</option>)}<option value="*">{say("Other","Autre")}</option></select></Field>
   {other&&<Field label={say("Write the source or location","Écrivez la source ou l’emplacement")}><input value={src} maxLength={120} onChange={e=>setSrc(e.target.value)}/></Field>}
   <Field label={say("Reason code","Code motif")}><select value={code} onChange={e=>setCode(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{(reasons??[]).map(c=><option key={c} value={c}>{stateLabel(c,lang)}</option>)}</select></Field>
+  {back&&<><PatientPicker id="ph-return-patient" value={patient} onChange={v=>{setPatient(v);setErr("");}} lang={lang} label={say("Patient who brings it back","Patient qui le rapporte")}/><ReturnState state={state} onState={v=>{setState(v);setErr("");}} fate={fate} onFate={setOut}/></>}
   {/* A batch that was never received has no place yet: without one the service refuses the movement. */}
   {b&&!s(b.locationCode)&&<PlacePick value={place} onChange={setPlace} stock={stock}/>}
   <Note icon={Info}>{say("Stock changes only after a different person approves.","Le stock ne change qu’après l’approbation d’une autre personne.")}</Note>
   <Ok err={err} icon={Send} off={busy&&say("Working…","En cours…")} onClick={()=>{const location=s(b?.locationCode)||placeCode(place);if(!k||!b||!location||!/^[0-9]+$/.test(qty)||+qty<=0||!src.trim()||!code)return setErr(say("Fill every field. Quantity is a whole number above 0.","Remplissez chaque champ. La quantité est un nombre entier supérieur à 0."));
+   if(back&&(!isId(patient)||!state))return setErr(refusalWords("return_details_required",lang));
    if(k==="ADJUST_OUT"&&+qty>Number(s(b.available)||"0"))return setErr(say(`Only ${s(b.available)} in this batch.`,`Seulement ${s(b.available)} dans ce lot.`));
-   void post("movements",{movementType:k,batchId:batch,locationCode:location,quantity:qty,sourceRef:src.trim(),reasonCode:code}).then(r=>r.ok?done():setErr(stockRefusal(r.error,lang)));}}>{say("Propose","Proposer")}</Ok></>;
+   void post("movements",{movementType:k,batchId:batch,locationCode:location,quantity:qty,sourceRef:src.trim(),reasonCode:code,...(back?{patientRef:patient.toLowerCase(),returnCondition:state,returnOutcome:fate}:{})}).then(r=>r.ok?done():setErr(stockRefusal(r.error,lang)));}}>{say("Propose","Proposer")}</Ok></>;
 }
 /** The unit of a new batch: it must be the one of the medicine's rule and of the prescription, or the batch could never be given. */
 function useUnits(m:string,med:ReturnType<typeof useMedicineNames>,stock:Row[]|null){
@@ -642,9 +648,11 @@ export function RegisterForm({med,stock,done}:{med:ReturnType<typeof useMedicine
    const last=new Date(Date.UTC(+mm[2],+mm[1],0)).toISOString().slice(0,10);
    void post("batches",{productCode:m,batchNo:n.trim(),expiryDate:last,unit:u.trim()}).then(r=>r.ok?done():setErr(stockRefusal(r.error,lang)));}}>{say("Register","Enregistrer")}</Ok></>;
 }
+/** The state a medicine came back in and what becomes of it; empty for any other movement. */
+const returnWords=(m:Row,say:(en:string,fr:string)=>string)=>[RETURN_STATE[s(m.returnCondition)],RETURN_FATE[s(m.returnOutcome)]].filter(Boolean).map(w=>say(...w)).join(" · ");
 function Decide({m,med,by,done}:{m:Row;med:(c:unknown)=>string;by:string;done:()=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();const [dec,setDec]=useState(""),[note,setNote]=useState(""),[err,setErr]=useState("");
- return <><p>{med(m.productCode)} × {qty(m.quantity)} · {sourceWord(m.sourceRef,say)||"—"} · {s(m.reasonCode)?stateLabel(m.reasonCode,lang):"—"}<br/><small>{say("Proposed by ","Proposé par ")}{by}</small></p>
+ return <><p>{med(m.productCode)} × {qty(m.quantity)} · {sourceWord(m.sourceRef,say)||"—"} · {s(m.reasonCode)?stateLabel(m.reasonCode,lang):"—"}<br/>{returnWords(m,say)&&<>{returnWords(m,say)}<br/></>}<small>{say("Proposed by ","Proposé par ")}{by}</small></p>
   <Field label={say("Decision","Décision")}><select value={dec} onChange={e=>setDec(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option><option value="1">{say("Approve","Approuver")}</option><option value="0">{say("Reject","Rejeter")}</option></select></Field>
   <Field label={say("Note","Note")}><textarea rows={3} value={note} onChange={e=>setNote(e.target.value)}/></Field>
   <Ok err={err} icon={CheckCheck} off={busy&&say("Working…","En cours…")} onClick={()=>{if(!dec)return setErr(say("Choose approve or reject.","Choisissez approuver ou rejeter."));void post("movements/"+s(m.movementId).toLowerCase()+"/decision",{approve:dec==="1",note:note.trim()||null}).then(r=>r.ok?done():setErr(serverMessage(r.error,lang)));}}>{say("Record decision","Enregistrer la décision")}</Ok></>;
@@ -839,7 +847,7 @@ function ReturnsPage(){
    <B icon={Trash2} onClick={()=>drawer.open({title:say("Stock movement","Mouvement de stock"),body:<MoveForm kind="ADJUST_OUT" stock={x.stock} med={x.med} done={ok(say("Movement proposed, waiting for a second person","Mouvement proposé, en attente d’une seconde personne"))}/>})}>{say("Record waste","Noter une perte")}</B></>}
    <B icon={FileText} onClick={()=>openDoc("moves",x.moves)}>{say("Stock movement report","Rapport des mouvements de stock")}</B></Bar>
   <List rows={fromRead(x.movesRead,()=>[...(waste??[])].sort((a,b)=>s(b.proposedAt).localeCompare(s(a.proposedAt))))} keyOf={m=>s(m.movementId)} label={say("Returns & Waste","Retours et pertes")} search={m=>x.med(m.productCode)+s(m.movementType)} empty={say("Nothing matches.","Rien ne correspond.")}
-   cols={[{head:say("Date","Date"),cell:m=>date(m.proposedAt)},{head:say("Medicine","Médicament"),cell:m=><Link className={css.blue} style={{fontWeight:700,textDecoration:"underline"}} href={medicineHref(m.productCode)??"#"}>{x.med(m.productCode)}</Link>,sort:m=>x.med(m.productCode)},{head:say("Type","Type"),cell:m=>say(...(TYPE[s(m.movementType)]??["—","—"])),sort:m=>s(m.movementType)},{head:say("Quantity","Quantité"),cell:m=>qty(m.quantity),sort:m=>Number(qty(m.quantity)||0)}]}/>
+   cols={[{head:say("Date","Date"),cell:m=>date(m.proposedAt)},{head:say("Medicine","Médicament"),cell:m=><Link className={css.blue} style={{fontWeight:700,textDecoration:"underline"}} href={medicineHref(m.productCode)??"#"}>{x.med(m.productCode)}</Link>,sort:m=>x.med(m.productCode)},{head:say("Type","Type"),cell:m=>say(...(TYPE[s(m.movementType)]??["—","—"])),sort:m=>s(m.movementType)},{head:say("Quantity","Quantité"),cell:m=>qty(m.quantity),sort:m=>Number(qty(m.quantity)||0)},{head:say("Condition and outcome","État et suite"),cell:m=>returnWords(m,say)||"—"}]}/>
   <Card title={say("Returns and write-offs waiting","Retours et pertes en attente")}>{waste===null&&<p className={css.g} role="status">{unread(x.movesRead)}</p>}{(waste??[]).filter(m=>moveState(m)==="Proposed").map(m=><Line key={s(m.movementId)}><span>{s(m.movementId).slice(0,8).toUpperCase()} · {x.med(m.productCode)} × {qty(m.quantity)} · {say(...(TYPE[s(m.movementType)]??["",""]))}</span><span><Tag tone="Proposed" text={word(lang,"Proposed")}/> {ownMove(m,me)?say("Another person approves","Une autre personne approuve"):!rights.approve?say("The pharmacist approves","Le pharmacien approuve"):<B icon={CheckCheck} onClick={()=>drawer.open({title:s(m.movementId).slice(0,8).toUpperCase()+" · "+say(...(TYPE[s(m.movementType)]??["",""])),body:<Decide m={m} med={x.med} by={who(m.proposedBy)} done={ok(say("Decision recorded","Décision enregistrée"))}/>})}>{say("Approve or reject","Approuver ou rejeter")}</B>}</span></Line>)}</Card>
   {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{stock:x.stock??[],moves:x.moves??[],med:x.med,person:()=> "—",today:todayStr()}}/>}
   {drawer.node}</>;
@@ -1127,7 +1135,7 @@ function UsersPage(){
  </>;
 }
 const RULE_KINDS:[string,string,string][]=[["PRODUCT_CONTROL","Controlled medicines and limits","Médicaments contrôlés et limites"],["MOVEMENT_REASONS","Stock movement reasons","Motifs de mouvement de stock"],["RECIPIENT_CHECKS","Recipient checks","Contrôles du destinataire"],["PREPARATION_CHECKS","Preparation checks","Contrôles de préparation"],["RELEASE_TIMING","Release timing","Délai de libération"],["COUNT_REASONS","Count reasons","Motifs d’inventaire"],["STATISTICS","Statistics","Statistiques"],["DISPENSING","Second check and giving less","Second contrôle et remise partielle"]];
-const DISPENSING_WORDS:Record<string,[string,string]>={SECOND_CHECK_SCOPE:["Medicines that need a second person","Médicaments qui exigent une seconde personne"],PARTIAL_REASON_REQUIRED:["Giving less needs a reason","Remettre moins exige un motif"],PARTIAL_REASONS:["Reasons for giving less","Motifs de remise partielle"],ALLERGY_HOLD:["Hold a medicine when the patient has an allergy","Retenir un médicament quand le patient a une allergie"],TECHNICIAN_MAY_DISPENSE:["Pharmacy technicians may dispense","Les préparateurs en pharmacie peuvent dispenser"],
+const DISPENSING_WORDS:Record<string,[string,string]>={SECOND_CHECK_SCOPE:["Medicines that need a second person","Médicaments qui exigent une seconde personne"],PARTIAL_REASON_REQUIRED:["Giving less needs a reason","Remettre moins exige un motif"],PARTIAL_REASONS:["Reasons for giving less","Motifs de remise partielle"],ALLERGY_HOLD:["Hold a medicine when the patient has an allergy","Retenir un médicament quand le patient a une allergie"],TECHNICIAN_MAY_DISPENSE:["Pharmacy technicians may dispense","Les préparateurs en pharmacie peuvent dispenser"],MEDICINES_WAIT_FOR_PAYMENT:["Medicines wait for payment","Les médicaments attendent le paiement"],
  SUBSTITUTION_SECOND_PERSON:["Change of medicine needs a second person","Le changement de médicament exige une seconde personne"],RECIPIENT_NAME_REQUIRED:["Name of the person who collects is needed","Le nom de la personne qui retire est exigé"],
  NOT_SUPPLIED_REASONS:["Reasons for not supplying","Motifs de non-remise"],RETURN_DEFAULT:["What happens to a returned medicine","Ce que devient un médicament rendu"],QUARANTINE_PLACES:["Quarantine places","Emplacements de quarantaine"]};
 /** The DISPENSING rules that hold one of a few choices; the first is the default. */
@@ -1157,7 +1165,7 @@ function SettingsProposeForm({done}:{done:(m:string)=>void}){
   {kind==="STATISTICS"&&<Field label={say("Definition","Définition")}><select value={f.key||"TRACER_MEDICINES"} onChange={set("key")}>{[["TRACER_MEDICINES","Tracer medicines (medicine codes)","Médicaments traceurs (codes)"],["LOSS_REASONS","Adjustment reasons that are losses","Motifs d’ajustement qui sont des pertes"],["RELEASE_WAIT_HOURS","Hours before a dispense counts as stuck in release","Heures avant qu’une délivrance soit comptée bloquée"],["MOVEMENT_WAIT_HOURS","Hours before a movement request counts as waiting too long","Heures avant qu’une demande de mouvement soit comptée en attente"]].map(([v,en,fr])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>}
   {kind==="DISPENSING"&&<Field label={say("Rule","Règle")}><select value={f.key||"SECOND_CHECK_SCOPE"} onChange={e=>setF(x=>({source:x.source??"",key:e.target.value}))}>{Object.entries(DISPENSING_WORDS).map(([v,[en,fr]])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>}
   {kind==="DISPENSING"&&(f.key||"SECOND_CHECK_SCOPE")==="SECOND_CHECK_SCOPE"?<Field label={say("Applies to","S’applique à")}><select value={f.scope??"CONTROLLED"} onChange={set("scope")}><option value="CONTROLLED">{say("Controlled medicines","Médicaments contrôlés")}</option><option value="ALL">{say("Every medicine","Tous les médicaments")}</option></select></Field>
-   :kind==="DISPENSING"&&(f.key==="PARTIAL_REASON_REQUIRED"||f.key==="ALLERGY_HOLD"||f.key==="TECHNICIAN_MAY_DISPENSE")?<Field label={f.key==="TECHNICIAN_MAY_DISPENSE"?say("Technicians dispense ordinary medicines","Les préparateurs dispensent les médicaments ordinaires"):f.key==="ALLERGY_HOLD"?say("Hold until a reason is written","Retenir jusqu’à ce qu’un motif soit écrit"):say("Reason needed","Motif exigé")}><select value={f.required??"true"} onChange={set("required")}><option value="true">{say("Yes","Oui")}</option><option value="false">{say("No","Non")}</option></select></Field>
+   :kind==="DISPENSING"&&(f.key==="PARTIAL_REASON_REQUIRED"||f.key==="ALLERGY_HOLD"||f.key==="TECHNICIAN_MAY_DISPENSE"||f.key==="MEDICINES_WAIT_FOR_PAYMENT")?<Field label={f.key==="MEDICINES_WAIT_FOR_PAYMENT"?say("An outpatient pays before the medicine is handed over","Un patient externe paie avant la remise du médicament"):f.key==="TECHNICIAN_MAY_DISPENSE"?say("Technicians dispense ordinary medicines","Les préparateurs dispensent les médicaments ordinaires"):f.key==="ALLERGY_HOLD"?say("Hold until a reason is written","Retenir jusqu’à ce qu’un motif soit écrit"):say("Reason needed","Motif exigé")}><select value={f.required??"true"} onChange={set("required")}><option value="true">{say("Yes","Oui")}</option><option value="false">{say("No","Non")}</option></select></Field>
    :kind==="DISPENSING"&&CHOICES[f.key]?<Field label={say("Choice","Choix")}><select value={f.codes??CHOICES[f.key][0][0]} onChange={set("codes")}>{CHOICES[f.key].map(([v,en,fr])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>
    :kind==="STATISTICS"&&(f.key==="RELEASE_WAIT_HOURS"||f.key==="MOVEMENT_WAIT_HOURS")?field("hours",say("Hours","Heures"),"number")
    :kind==="RELEASE_TIMING"?<>{field("unconfirmed",say("Seconds before an unconfirmed release becomes an exception","Secondes avant qu’une libération non confirmée devienne une exception"),"number")}{field("escalation",say("Seconds before the exception is escalated","Secondes avant l’escalade de l’exception"),"number")}</>

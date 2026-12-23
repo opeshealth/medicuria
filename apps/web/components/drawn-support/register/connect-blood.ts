@@ -4,6 +4,7 @@
  * a scanned bag or a patient identifier the drawn form does not carry stay on the working screen (the "classic" link), never guessed.
  * M15 is a gated module: a 503 module_not_authorized reads as "not switched on", never as an empty list.
  */
+import {patientNumberSearch} from "../../../lib/registry/patient-number.mjs";
 import {allUnits,api,type LabResult,type Result,type TxEvent,type OpenReaction,type Unit} from "../../../lib/blood-bank/client";
 import {b,day,fromClient,str,upper,words} from "./connect-util";
 import {findPatients} from "../../../lib/registry/find-patients";
@@ -16,7 +17,6 @@ import type {ActResult,Bi,Connector,Connectors,Input,RegRow} from "./types";
 const base="/workforce/blood-bank";
 const WHY_CODED:Bi=b("the blood bank service takes a coded reason (letters, digits and . _ : / -) and the unit's version, not a free note, and some steps also need a scanned bag or a named person. Use the working screen.",
  "le service de la banque de sang attend un motif codé (lettres, chiffres et . _ : / -) et la version de l’unité, pas une note libre ; certaines étapes demandent aussi un sac scanné ou une personne nommée. Utilisez l’écran de travail.");
-const WHY_NONE:Bi=b("the blood bank service keeps no record of this register.","le service de la banque de sang ne tient aucun registre de ce type.");
 const unitRow=(u:Unit,st:string,v:Record<string,string>):RegRow=>({id:u.unitRef,key:u.unitId,st,version:u.version,raw:u,patientRef:u.reservation?.patientRef,
  v:{...v},at:u.receivedAt,log:[]});
 const expired=(u:Unit)=>u.expired===true;
@@ -70,8 +70,8 @@ async function patientOf(v:unknown):Promise<string|null>{
  if(PATIENT_REF.test(x))return x.toLowerCase();
  if(x.length<2||x.length>80)return null;
  try{
-  // The record number is the first block of the patient reference (registry search by recordPrefix).
-  const hits=/^[0-9a-f]{8}$/i.test(x)?(await findPatients(x)).patients.filter(p=>p.id.startsWith(x.toLowerCase())):[];
+  // The patient number (SPH-0000123, also 123), or the eight characters printed on papers made before the numbers.
+  const hits=patientNumberSearch(x)?(await findPatients(x)).patients:/^[0-9a-f]{8}$/i.test(x)?(await findPatients(x)).patients.filter(p=>p.id.startsWith(x.toLowerCase())):[];
   const id=hits.length===1?hits[0].id:"";
   return PATIENT_REF.test(id)?id:null;
  }catch{return null;}
@@ -194,7 +194,7 @@ const issue:Connector={
   const full=rs.data.filter(x=>called(x)===carrier);
   const who=byRef.length?byRef:full.length?full:rs.data.filter(x=>{const n=called(x).split(" ");return carrier.split(" ").every(w=>n.includes(w));});
   if(who.length!==1)return fail(who.length?"custody_receiver_ambiguous":"custody_receiver_not_on_shift",409);
-  return done(await unitStep(u,"ISSUE",{receiverId:who[0].receiverId,transportRef:codeOf(input.f4)}));
+  return done(await unitStep(u,"ISSUE",{receiverId:who[0].receiverId,transportRef:codeOf(input.f4),...(str(input.unpaidWhy).trim()?{paymentOverrideReason:str(input.unpaidWhy).trim()}:{})}));
  },
  classic:base+"/blood-unit-issue-and-return?classic=1",
 };

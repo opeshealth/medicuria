@@ -1,6 +1,8 @@
 /** EN/FR copy for the phone referral screens, plus plain words for referrals-core refusal codes. */
 import { useA11y } from '../a11y/A11yProvider';
 import { ApiError } from '../api/client';
+import { serviceCode } from '../drawn/wire/util';
+import { errorText } from '../consult/text';
 
 const en = {
   title: 'Referrals', detailTitle: 'Referral', loading: 'Loading…', retry: 'Try again', loadFail: 'Referrals could not be read.',
@@ -64,23 +66,8 @@ const CODES: Record<string, [string, string]> = {
   grant_denied: ['You do not have permission to do this.', 'Vous n’avez pas l’autorisation de faire ceci.'],
   not_found: ['This referral was not found.', 'Cette référence est introuvable.'],
 };
-/** referrals-core and scheduling-core answer refusals as {error: code}; some gateways use {code}. */
-export function serviceCode(e: unknown): string {
-  if (e instanceof ApiError && e.data && typeof e.data === 'object') {
-    const d = e.data as { error?: unknown; code?: unknown };
-    if (typeof d.error === 'string') return d.error;
-    if (typeof d.code === 'string') return d.code;
-  }
-  return 'unavailable';
-}
+export { serviceCode };
 export function referralError(e: unknown, lang: 'en' | 'fr'): string {
-  if (e instanceof ApiError) {
-    if (e.status === 403 || e.status === 503 || e.status === 0) return e.message;
-    const code = serviceCode(e);
-    if (code === 'unavailable') return e.message;
-    const t = CODES[code];
-    if (t) return t[lang === 'fr' ? 1 : 0];
-    return lang === 'fr' ? `Refusé par le service (${code}).` : `Refused by the service (${code}).`;
-  }
-  return e instanceof Error ? e.message : String(e);
+  const own = e instanceof ApiError ? CODES[serviceCode(e)] : undefined;
+  return own ? own[lang === 'fr' ? 1 : 0] : errorText(e, lang);
 }

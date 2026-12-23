@@ -39,7 +39,7 @@ public final class MedicationHttpHandler implements HttpHandler {
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final String P="^/api/v1/medication/";
  private static final Pattern WORKLIST=Pattern.compile(P+"worklists/(orders|reassessment|review-due)$"),PATIENT_ORDERS=Pattern.compile(P+"patients/("+U+")/orders$"),PATIENT_RECON=Pattern.compile(P+"patients/("+U+")/reconciliations$"),
-  ORDERS=Pattern.compile(P+"orders$"),ORDER=Pattern.compile(P+"orders/("+U+")$"),ORDER_CMD=Pattern.compile(P+"orders/("+U+")/(revise|assessments|independent-checks|authorize|reassess|transition|release-tickets|doses|as-needed-dose)$"),INTERACTIONS=Pattern.compile(P+"orders/("+U+")/interaction-screen$"),IX_REVIEW=Pattern.compile(P+"orders/("+U+")/interaction-reviews$"),
+  ORDERS=Pattern.compile(P+"orders$"),ORDER=Pattern.compile(P+"orders/("+U+")$"),ORDER_CMD=Pattern.compile(P+"orders/("+U+")/(revise|assessments|independent-checks|authorize|reassess|transition|release-tickets|pharmacy-questions|doses|as-needed-dose)$"),INTERACTIONS=Pattern.compile(P+"orders/("+U+")/interaction-screen$"),IX_REVIEW=Pattern.compile(P+"orders/("+U+")/interaction-reviews$"),
   RECON_DECIDE=Pattern.compile(P+"reconciliations/("+U+")/decision$"),TICKET_CMD=Pattern.compile(P+"release-tickets/("+U+")/(consume|handover-confirmation|stop-resolution)$"),BY_DISPENSE=Pattern.compile(P+"release-decisions/by-dispense/("+U+")$"),ORDER_RX=Pattern.compile(P+"orders/("+U+")/prescription$"),
   REVIEW=Pattern.compile(P+"content-review$"),CONFIG=Pattern.compile(P+"config$"),CONFIG_CMD=Pattern.compile(P+"config/(M08_RULE_PACKAGE|M08_RELEASE_POLICY|M08_INTERACTION_CONTENT)/([1-9][0-9]{0,8})/(approve|retire)$"),INTERACTION_LIST=Pattern.compile(P+"interaction-list$"),REVIEW_SETTINGS=Pattern.compile(P+"review-settings$"),ROUND_TIMES=Pattern.compile(P+"round-times$"),
   ENTRY_ROUTES=Pattern.compile(P+"formulary/("+U+")/versions/([1-9][0-9]{0,8})/routes$"),ALLERGY_CHECK=Pattern.compile(P+"patients/("+U+")/allergy-check$");
@@ -48,6 +48,9 @@ public final class MedicationHttpHandler implements HttpHandler {
  public MedicationHttpHandler(BearerAdmission bearer,ScopedConnections connections,Services services,ModuleGate gate,Clock clock){
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.services=Objects.requireNonNull(services);this.gate=Objects.requireNonNull(gate);this.clock=Objects.requireNonNull(clock);
  }
+ private volatile org.medicuria.workflowrules.ServicePayment.Billing billing=org.medicuria.workflowrules.ServicePayment.UNCONFIGURED;
+ /** Billing's answer whether a prescription is paid, shown to the doctor who wrote it. Set once, by the composition root. */
+ public MedicationHttpHandler withServicePayment(org.medicuria.workflowrules.ServicePayment.Billing source){billing=Objects.requireNonNull(source);return this;}
  private static void allow(Map<String,Object> b,Set<String> required,Set<String> optional){
   if(!b.keySet().containsAll(required))throw new IllegalArgumentException("missing");
   Set<String> all=new HashSet<>(required);all.addAll(optional);
@@ -92,7 +95,7 @@ public final class MedicationHttpHandler implements HttpHandler {
    case "not_found"->404;
    case "stale_version","stale_revision"->412;
    case "command_id_reused","conflict","patient_merged","patient_deceased","order_not_as_needed","patient_not_in_bed","illegal_state","not_review_required","safety_inputs_incomplete","rule_rejected","review_required","override_not_permitted","independent_check_required","reconciliation_open","reconciliation_closed","unresolved_lines",
-        "allergies_not_acknowledged","allergies_changed","interaction_screening_not_acknowledged","interaction_contraindicated","interaction_override_required","interaction_review_required",
+        "allergies_not_acknowledged","allergies_changed","allergy_match_reason_required","interaction_screening_not_acknowledged","interaction_contraindicated","interaction_override_required","interaction_review_required",
         "dispense_already_ticketed","order_not_active","order_version_changed","order_review_required","release_quantity_exceeded","ticket_binding_mismatch","ticket_already_decided","no_authorized_decision","no_open_stop"->409;
    case "invalid_order","invalid_reconciliation","invalid_quantity","unit_mismatch","quantity_exceeds_ticket","reason_required","invalid_config","constraint_violation","invalid_settings","no_round_times","formulary_entry_not_active","invalid_safety_change"->422;
    case "invalid_request"->400;
@@ -140,10 +143,10 @@ public final class MedicationHttpHandler implements HttpHandler {
    var conn=connections.forActor(a);var svc=services.orders(conn);var rel=services.release(conn);var doses=services.doses(conn);
    try{
     if(read){
-     if(isWork)send(x,200,items(work.group(1).equals("orders")?svc.worklist(a,null):work.group(1).equals("review-due")?svc.reviewDue(a,now):svc.reassessmentQueue(a)),rid);
+     if(isWork)send(x,200,items(work.group(1).equals("orders")?svc.withPayment(a,svc.worklist(a,null),billing):work.group(1).equals("review-due")?svc.reviewDue(a,now):svc.reassessmentQueue(a)),rid);
      else if(isRt)replyOk(x,new MedicationRoundTimes(new MedicationDoses(conn,gate)).settings(a),rid);
      else if(isRs)replyOk(x,svc.reviewSettings(a),rid);
-     else if(isPo)send(x,200,items(svc.worklist(a,UUID.fromString(po.group(1)))),rid);
+     else if(isPo)send(x,200,items(svc.withPayment(a,svc.worklist(a,UUID.fromString(po.group(1))),billing)),rid);
      else if(isPr)send(x,200,items(svc.reconciliations(a,UUID.fromString(pr.group(1)))),rid);
      else if(isOne)send(x,200,SafetyJson.render(svc.detail(a,UUID.fromString(one.group(1)))),rid);
      else if(isBd)replyOk(x,rel.byDispense(a,UUID.fromString(bd.group(1))),rid);
@@ -176,6 +179,7 @@ public final class MedicationHttpHandler implements HttpHandler {
    }catch(IllegalArgumentException | ClassCastException | NullPointerException e){
     send(x,400,problem(400,"invalid_request"),rid);
    }
+  }catch(org.medicuria.persistence.RecordReasonRequired ask){send(x,409,ask.problem(),rid);
   }catch(RuntimeException e){send(x,503,problem(503,"unavailable"),rid);}
  }
  private static void orderCommand(HttpExchange x,MedicationJdbc svc,MedicationRelease rel,MedicationDoses doses,TrustedAccessContext a,UUID id,String verb,Map<String,Object> b,Instant now,UUID rid)throws IOException{
@@ -184,9 +188,10 @@ public final class MedicationHttpHandler implements HttpHandler {
    case "revise"->{Set<String> req=new HashSet<>(ORDER_REQ);req.add("ifVersion");allow(b,req,ORDER_OPT);replyOk(x,svc.revise(a,command,id,integer(b,"ifVersion"),order(b),now),rid);}
    case "assessments"->{allow(b,Set.of("commandId","ifVersion"),Set.of());reply(x,svc.requestAssessment(a,command,id,integer(b,"ifVersion"),now),rid);}
    case "independent-checks"->{allow(b,Set.of("commandId","ifVersion"),Set.of());reply(x,svc.independentCheck(a,command,id,integer(b,"ifVersion"),now),rid);}
-   case "authorize"->{allow(b,Set.of("commandId","ifVersion","basisRevision"),Set.of("overrideReasonCode","interactionAcknowledgement","interactionOverrideReasonCode","allergiesReadDigest","acceptedUnknownInputs"));replyOk(x,svc.authorize(a,command,id,integer(b,"ifVersion"),longer(b,"basisRevision"),optText(b,"overrideReasonCode"),optText(b,"interactionAcknowledgement"),optText(b,"interactionOverrideReasonCode"),optText(b,"allergiesReadDigest"),optTexts(b,"acceptedUnknownInputs"),now),rid);}
+   case "authorize"->{allow(b,Set.of("commandId","ifVersion","basisRevision"),Set.of("overrideReasonCode","interactionAcknowledgement","interactionOverrideReasonCode","allergiesReadDigest","acceptedUnknownInputs","allergyMatchReason"));replyOk(x,svc.authorize(a,command,id,integer(b,"ifVersion"),longer(b,"basisRevision"),optText(b,"overrideReasonCode"),optText(b,"interactionAcknowledgement"),optText(b,"interactionOverrideReasonCode"),optText(b,"allergiesReadDigest"),optTexts(b,"acceptedUnknownInputs"),optText(b,"allergyMatchReason"),now),rid);}
    case "reassess"->{allow(b,Set.of("commandId"),Set.of());reply(x,svc.reassess(a,command,id,now),rid);}
    case "transition"->{allow(b,Set.of("commandId","ifVersion","action","reasonCode","effectiveAt"),Set.of());replyOk(x,svc.transition(a,command,id,integer(b,"ifVersion"),text(b,"action"),text(b,"reasonCode"),instant(b,"effectiveAt"),now),rid);}
+   case "pharmacy-questions"->{allow(b,Set.of("commandId"),Set.of());reply(x,rel.questionAsked(a,command,id),rid);}
    case "as-needed-dose"->{allow(b,Set.of("commandId"),Set.of());reply(x,doses.issueNow(a,command,id,now),rid);}
    case "doses"->{allow(b,Set.of("commandId","ifVersion"),Set.of("scheduledTimes"));if(!b.containsKey("scheduledTimes")){reply(x,doses.issue(a,command,id,integer(b,"ifVersion"),null,now),rid);return;}if(!(b.get("scheduledTimes") instanceof List<?> l))throw new IllegalArgumentException("times");List<Instant> times=new ArrayList<>();for(Object o:l){if(!(o instanceof String s))throw new IllegalArgumentException("time");try{times.add(Instant.parse(s));}catch(DateTimeParseException e){throw new IllegalArgumentException("time");}}reply(x,doses.issue(a,command,id,integer(b,"ifVersion"),times,now),rid);}
    default->{allow(b,Set.of("commandId","dispenseId","orderVersion","patientId","reservationDigest","proposedQuantity"),Set.of());reply(x,rel.issue(a,command,id,uuid(b.get("dispenseId")),integer(b,"orderVersion"),uuid(b.get("patientId")),text(b,"reservationDigest"),quantity(b.get("proposedQuantity")),now),rid);}

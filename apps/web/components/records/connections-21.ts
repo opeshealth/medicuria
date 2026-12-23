@@ -2,6 +2,7 @@
  * What each register of drawing 21 reads and which steps its service accepts. A register with no service call that lists its records has no
  * `list`: the screen draws it and says "Not connected" with the reason written here. Nothing is invented.
  */
+import {shortCode} from "../../lib/registry/patient-number.mjs";
 import {bff} from "../../lib/clinical-bff";
 import {api as scheduling,type Row as SchedRow} from "../../lib/scheduling/client";
 import {BLOCK_REASONS} from "../../lib/scheduling/reason-codes";
@@ -16,7 +17,6 @@ import {showTime,facilityZone} from "../../lib/facility-profile";
 
 const b=(en:string,fr:string):Both=>[en,fr];
 const link=(id:string)=>{try{return screenPath(id);}catch{return undefined;}};
-const none=(why:Both,actWhy:Both,l?:string):Conn=>({why,actWhy,link:l?link(l):undefined});
 
 /* ---------- patient registry: the merge queue ---------- */
 type Queue={merges:{requestId:string;sourcePatientId:string;targetPatientId:string;evidenceRef:string;requestedAt:string}[];unmerges?:unknown[]};
@@ -37,7 +37,7 @@ const merges:Conn={
   if(signal?.aborted)return {ok:false,phase:"unavailable"};
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.merges))return {ok:false,phase:"unavailable"};
-  return {ok:true,rows:r.data.merges.map(m=>({id:m.requestId,ref:recordNumber(m.requestId),patientRef:m.targetPatientId,state:"PENDING",at:m.requestedAt,
+  return {ok:true,rows:r.data.merges.map(m=>({id:m.requestId,ref:shortCode(m.requestId),patientRef:m.targetPatientId,state:"PENDING",at:m.requestedAt,
    values:{f0:recordNumber(m.targetPatientId),f1:recordNumber(m.sourcePatientId),f2:m.evidenceRef}}))};
  },
  acts:{a0:decide(true),a1:decide(false)},
@@ -107,7 +107,7 @@ async function m31Docs(status:string|null,signal?:AbortSignal):Promise<{ok:true;
  }
  return {ok:true,docs};
 }
-const docRow=(d:M31Doc,draft:"NEW"|"PENDING",values:Record<string,string>):Row=>({id:d.itemId,ref:d.title??recordNumber(d.itemId),
+const docRow=(d:M31Doc,draft:"NEW"|"PENDING",values:Record<string,string>):Row=>({id:d.itemId,ref:d.title??shortCode(d.itemId),
  state:m31State(d.status,draft),version:d.itemVersion,at:d.signedAt??undefined,patientRef:d.patientRef??undefined,values});
 const m31Link=link("M31-S06");
 const workbench:Conn={
@@ -175,7 +175,7 @@ const obsverify:Conn={
    const r:Http<QPage>=await http<QPage>("GET","/api/clinical/observation-governance/quarantine?limit=50"+(after?"&afterId="+after:""),{signal});
    if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
    if(!Array.isArray(r.data?.items))return {ok:false,phase:"unavailable"};
-   rows.push(...r.data.items.map(q=>({id:q.quarantineId,ref:recordNumber(q.quarantineId),patientRef:q.patientId,state:"NEW",at:q.at,
+   rows.push(...r.data.items.map(q=>({id:q.quarantineId,ref:shortCode(q.quarantineId),patientRef:q.patientId,state:"NEW",at:q.at,
     values:{f0:recordNumber(q.patientId),f1:codeWords(q.code),f2:q.unit?codeWords(q.unit):"",f3:codeWords(q.reason),f4:showTime(q.at)}})));
    after=r.data.nextCursor;if(!after)break;
   }
@@ -201,7 +201,7 @@ const allergyfix:Conn={
   const r=await http<{reconciliations:Recon[]}>("GET","/api/allergies/proxy/pending");
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.reconciliations))return {ok:false,phase:"unavailable"};
-  return {ok:true,rows:r.data.reconciliations.map(x=>({id:x.reconciliationId,ref:recordNumber(x.reconciliationId),patientRef:x.patientId,state:"PENDING",at:x.preparedAt,
+  return {ok:true,rows:r.data.reconciliations.map(x=>({id:x.reconciliationId,ref:shortCode(x.reconciliationId),patientRef:x.patientId,state:"PENDING",at:x.preparedAt,
    // Drawn columns: the allergen(s), the new status, and why (the preparer's reason codes; the context when none was given).
    values:{f0:recordNumber(x.patientId),f1:x.allergens||String(x.lineCount),f2:codeWords(x.declaredState),
     f3:x.reasonCodes?x.reasonCodes.split(", ").map(codeWords).join(", "):codeWords(x.contextType)}}))};
@@ -220,7 +220,7 @@ const transfers:Conn={
   const r=await http<Transfer[]>("GET",STORES+"/office/transfers?limit=200",{signal});
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data))return {ok:false,phase:"unavailable"};
-  return {ok:true,rows:r.data.map(t=>({id:t.transferId,ref:t.referenceCode??recordNumber(t.transferId),state:t.state==="IN_TRANSIT"?"SENT":"DONE",
+  return {ok:true,rows:r.data.map(t=>({id:t.transferId,ref:t.referenceCode??shortCode(t.transferId),state:t.state==="IN_TRANSIT"?"SENT":"DONE",
    at:t.transferredAt??t.dispatchedAt??undefined,values:{f0:t.fromBin??"",f1:t.toBin??"",f2:[t.title??t.sku??"",String(t.quantity)].filter(Boolean).join(" × "),f3:t.lot??""}}))};
  },
  acts:{a1:async(row,v,key)=>{const r=await http("POST",STORES+"/office/transfers/"+row.id+"/receive",{key,body:{commandId:key,note:(v.why??"").trim()||null}});
@@ -235,7 +235,7 @@ const returns:Conn={
   const r=await http<Return[]>("GET",STORES+"/reports/returns-review?limit=200",{signal});
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data))return {ok:false,phase:"unavailable"};
-  return {ok:true,rows:r.data.map(x=>({id:x.movementId,ref:x.referenceCode??recordNumber(x.movementId),state:"PENDING",at:x.returnedAt??undefined,
+  return {ok:true,rows:r.data.map(x=>({id:x.movementId,ref:x.referenceCode??shortCode(x.movementId),state:"PENDING",at:x.returnedAt??undefined,
    values:{f0:x.unitRef?codeWords(x.unitRef):"",f1:x.bin??"",f2:String(x.heldQuantity||x.quantity)+(x.lot?" · "+x.lot:""),f3:x.conditionCode?codeWords(x.conditionCode):""}}))};
  },
  actFields:{a0:[{k:"note",en:"What was checked (at least 5 characters)",fr:"Ce qui a été vérifié (au moins 5 caractères)",type:"area",req:true,opts:[]}]},
@@ -294,7 +294,7 @@ const obsfix:Conn={
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.items))return {ok:false,phase:"unavailable"};
   return {ok:true,rows:r.data.items.map(c=>{encounters.set(c.correctionId,c.encounterId);
-   return {id:c.correctionId,ref:recordNumber(c.correctionId),patientRef:c.patientId,state:"PENDING",at:c.recordedAt,
+   return {id:c.correctionId,ref:shortCode(c.correctionId),patientRef:c.patientId,state:"PENDING",at:c.recordedAt,
     values:{f0:recordNumber(c.patientId),f1:codeWords(c.code),f2:"",f3:c.correctedValue+(c.unit?" "+c.unit:""),f4:""}};})};
  },
  acts:{
@@ -316,7 +316,7 @@ const medreassess:Conn={
   const r=await http<{items:DueOrder[]}>("GET",MED+"reviewDue",{signal});
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.items))return {ok:false,phase:"unavailable"};
-  return {ok:true,rows:r.data.items.map(o=>({id:o.orderId,ref:recordNumber(o.orderId),patientRef:o.patientId,state:"OPEN",version:o.version,at:o.updatedAt,
+  return {ok:true,rows:r.data.items.map(o=>({id:o.orderId,ref:shortCode(o.orderId),patientRef:o.patientId,state:"OPEN",version:o.version,at:o.updatedAt,
    values:{f0:recordNumber(o.patientId),f1:o.medication??"",f2:o.startedAt?showTime(o.startedAt):"",f3:showTime(o.reviewDueAt)}}))};
  },
  acts:{
@@ -347,8 +347,8 @@ const medfix:Conn={
     // Drawn: "Medicine and time" (name of the original dose with its time) and "What was recorded" (the original dose, never changed).
    const first=[k.originalDoseValue?k.originalDoseValue+(k.originalDoseUnitCode?" "+k.originalDoseUnitCode:""):"",k.originalRouteCode?codeWords(k.originalRouteCode):"",k.originalOccurredAt?showTime(k.originalOccurredAt):""].filter(Boolean).join(" · ");
    const when=k.originalOccurredAt??k.occurredAt??k.recordedAt;
-   return {id:k.correctionId,ref:recordNumber(k.correctionId),patientRef:k.patientId,state:"PENDING",by:k.correctedBy,at:k.recordedAt,
-    values:{f0:recordNumber(k.patientId),f1:(k.medicationDisplay?k.medicationDisplay+" · ":"")+showTime(when),f2:first||recordNumber(k.doseId),
+   return {id:k.correctionId,ref:shortCode(k.correctionId),patientRef:k.patientId,state:"PENDING",by:k.correctedBy,at:k.recordedAt,
+    values:{f0:recordNumber(k.patientId),f1:(k.medicationDisplay?k.medicationDisplay+" · ":"")+showTime(when),f2:first||shortCode(k.doseId),
      f3:codeWords(k.kind)+(amended?": "+amended:"")+" ("+codeWords(k.reasonCode)+")"}};
   })};
  },

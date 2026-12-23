@@ -79,6 +79,8 @@ const WORDS:Record<Locale,Record<string,string>>={
 export function presentBlood(code:BloodCode,records:Record<string,unknown>,locale:Locale,zone="UTC"):Presented{
  const w=WORDS[locale],fields:Record<string,Cell>={},facts:[string,Cell][]=[],texts:Presented["texts"]=[];
  const cell=(v:unknown,gap:Gap="notRecorded"):Cell=>s(v)?{value:s(v)}:{gap};
+ /** The hospital patient number the registry gave with the name. */
+ const numberOf=(o:Optional|undefined):Cell=>o&&"body" in o?cell(obj(o.body).patientNumber):{gap:o?o.gap:"noSource"};
  const u=obj(records.unit),p=records.patient as Optional|undefined;
  const unitLine=join(u.unitRef,w.product+" "+s(u.productCode),w.group+" "+s(u.groupCode),s(u.expiresAt)?w.expires+" "+stamp(u.expiresAt,zone):"");
  if(p&&"body" in p){const b=obj(p.body);fields.patient_1=cell(b.legalName);fields.patient_4=cell(b.dateOfBirth);fields.patient_5=cell(b.identityStatus);}
@@ -91,21 +93,21 @@ export function presentBlood(code:BloodCode,records:Record<string,unknown>,local
  facts.push([w.unit,cell(unitLine)]);
  if(code==="HT-BLO-005"){
   const x=obj(records.crossmatch),g=records.grouping?obj(records.grouping):null;
-  fields.patient_2=cell(x.patientRef);
+  fields.patient_2=numberOf(p);
   fields.transfusion_1=cell(join(unitLine,w.crossmatch+" "+s(x.resultCode),w.sample+" "+s(x.sampleRef),w.validUntil+" "+stamp(x.validUntil,zone)));
   fields.transfusion_2=g?cell(join(w.grouping+" "+s(g.groupCode),w.sample+" "+s(g.sampleRef),w.verifiedAt+" "+stamp(g.decidedAt,zone))):{value:w.noGrouping};
   facts.push([w.crossmatch,cell(x.resultCode)],[w.recordedBy,cell(join(x.recordedBy,stamp(x.recordedAt,zone)))],[w.verifiedBy,cell(join(x.decidedBy,stamp(x.decidedAt,zone)))]);
   if(s(x.note))facts.push([w.note,cell(x.note)]);
  }else if(code==="HT-BLO-006"){
   const i=obj(records.issue),r=obj(u.reservation);
-  fields.patient_2=cell(i.patientRef);
+  fields.patient_2=numberOf(p);
   fields.transfusion_1=cell(unitLine);
   fields.transfusion_3=cell(join(w.issued+" "+stamp(i.occurredAt,zone),w.issuedBy+" "+s(i.actorId),s(r.issueReceiver)?w.receiver+" "+s(r.issueReceiver):"",s(r.reservationId)?w.checks+" "+s(r.bedsideChecksPassed):""));
   fields.transfusion_4=cell(list(records.trace).map(t=>join(stamp(t.occurredAt,zone),s(t.action),s(t.toState),s(t.actorId))).join("\n"));
   facts.push([w.issued,cell(stamp(i.occurredAt,zone))],[w.issuedBy,cell(i.actorId)]);
  }else{
   const ev=list(records.events),rx=ev.filter(e=>e.kind==="REACTION"),rv=ev.filter(e=>e.kind==="REACTION_REVIEW");
-  fields.patient_2=cell(records.patientRef);
+  fields.patient_2=numberOf(p);
   fields.transfusion_1=cell(unitLine);
   fields.transfusion_4=cell(rx.map(e=>join(stamp(e.recordedAt,zone),w.reaction+" "+s(e.reactionCategory),w.severity+" "+s(e.reactionSeverity),
    s(e.reactionOnsetAt)?w.onset+" "+stamp(e.reactionOnsetAt,zone):"",e.transfusionStopped===true?w.stopped:e.transfusionStopped===false?w.notStopped:"",

@@ -28,11 +28,11 @@
 .root.root .pg :global(.g4head){justify-content:space-between}
 .links{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-bottom:8px}
 /* The head's day button as drawn (icon, "Today, 4 Dec 2026", chevron); the date box lies invisible over it. Same size as the day chip of the other pages. */
-.day{position:relative;display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 16px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--text);font-size:16px;font-weight:700;white-space:nowrap;cursor:pointer}
+.day.day{position:relative;display:inline-flex;margin:0;align-items:center;gap:10px;min-height:46px;padding:0 16px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--text);font-size:16px;font-weight:700;white-space:nowrap;cursor:pointer}
 .day:hover{background:var(--surface-subtle)}
 .day:focus-within{outline:2px solid var(--focus);outline-offset:2px}
 .day input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;cursor:pointer}
-@media(max-width:767px){.day{min-height:48px}}
+@media(max-width:767px){.day.day{min-height:48px}}
 @media(forced-colors:active){.day{border-color:CanvasText}}
 
 /* .sm: the drawing's 33px button is the 32px row control; a page action is 44px (HANDOVER 3.4), 48px on a phone. */

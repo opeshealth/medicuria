@@ -62,7 +62,7 @@ class CareConsentsPgTest {
   try(Connection c=administrator.getConnection();Statement s=c.createStatement()){
    for(String f:List.of("V001__m32_consent_privacy_governance.sql","V002__m32_evidence_revocation_advisory_fence.sql","V003__m32_retention_erasure_legal_hold.sql",
      "V004__m32_directive_lifecycle_capture_fields.sql","V008__m32_consent_followups.sql","V009__m32_care_consent_at_desk.sql","V010__m32_care_consent_optional.sql",
-     "V011__m32_case_types_due_dates_breach_and_consent_giver.sql"))
+     "V011__m32_case_types_due_dates_breach_and_consent_giver.sql","V012__m32_restriction_takes_effect_and_guardian_of_a_child.sql"))
     s.execute(Files.readString(Path.of("db","migration",f)));
   }
   var runtime=new DriverManagerDataSource(url,"medicuria_privacy_runtime","m32-ci-only");
@@ -78,6 +78,21 @@ class CareConsentsPgTest {
   assertEquals("Mother Synthetic|MOTHER|fr",admin.queryForObject("SELECT giver_name||'|'||giver_relationship||'|'||consent_language FROM medicuria_privacy.directives WHERE subject_ref=?",String.class,child));
   var saved=body(consents.saveSetting(OFFICER,key(),new CareConsents.Setting(null,null,null,null,15)));
   assertEquals(15,saved.get("caseDueDays"));assertEquals(true,saved.get("required"),"the other values stay");
+ }
+
+ @Test void aChildsConsentNamesTheGuardianAndTheAgeIsASetting(){
+  UUID child=UUID.randomUUID();
+  assertEquals("guardian_required",assertThrows(Problem.class,()->consents.record(DESK,key(),new CareConsents.Statement(child,"GIVEN","PATIENT",null,null,null,null,17))).code());
+  assertEquals("guardian_required",assertThrows(Problem.class,()->consents.record(DESK,key(),new CareConsents.Statement(child,"GIVEN","RELATIVE","Mother Synthetic",null,null,null,17))).code());
+  consents.record(DESK,key(),new CareConsents.Statement(child,"GIVEN","RELATIVE","Mother Synthetic","MOTHER",null,null,17));opens(child);
+  // The database keeps the rule by itself.
+  assertThrows(DataAccessException.class,()->admin.update("INSERT INTO medicuria_privacy.directives(id,cell_id,facility_id,subject_ref,purpose,recipient,operation,effective_at,expires_at,creator_id,status,activated_by,approval_mode,given_by,guardian_needed) "+
+   "VALUES(gen_random_uuid(),?,?,?,'CARE','CARE_TEAM','READ',now(),now()+interval '1 day',?,'ACTIVE',?,'AT_DESK','PATIENT',true)",CELL,FAC,UUID.randomUUID(),DESK.id(),DESK.id()));
+  // An adult, or a hospital that does not ask, needs nobody else.
+  UUID adult=UUID.randomUUID(),other=UUID.randomUUID();
+  consents.record(DESK,key(),new CareConsents.Statement(adult,"GIVEN","PATIENT",null,null,null,null,18));opens(adult);
+  assertEquals(0,body(consents.saveSetting(OFFICER,key(),new CareConsents.Setting(null,null,null,null,null,0))).get("guardianUnderAge"));
+  consents.record(DESK,key(),new CareConsents.Statement(other,"GIVEN","PATIENT",null,null,null,null,3));opens(other);
  }
 
  @Test void consentAtTheDeskOpensTheRecordAtOnceAndOnlyHere(){

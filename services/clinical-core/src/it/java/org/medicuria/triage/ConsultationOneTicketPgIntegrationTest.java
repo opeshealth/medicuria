@@ -379,6 +379,19 @@ final class ConsultationOneTicketPgIntegrationTest {
 
  private HttpResponse<String> back(String token)throws Exception{return post(token,"/returns","{\"commandId\":\""+UUID.randomUUID()+"\",\"patientId\":\""+patient+"\"}");}
 
+ /** "Patient is back" pressed again after a lost reply, with the same or another command, answers the same ticket and writes nothing more. */
+ @Test void aPausedPatientMarkedBackTwiceIsBackOnce()throws Exception{
+  UUID ticket=entryId(send(NURSE,roomA,null));
+  expect(act(DOCTOR,ticket,"START",1,null),200,"IN_CONSULTATION");
+  expect(post(DOCTOR,"/"+ticket,"{\"action\":\"PAUSE\",\"expectedRevision\":2,\"reason\":\"waiting for results\"}"),200,"IN_CONSULTATION");
+  String body="{\"commandId\":\""+UUID.randomUUID()+"\",\"patientId\":\""+patient+"\"}";
+  assertEquals(200,post(DOCTOR,"/returns",body).statusCode());
+  int revision=db.find(ticket).revision();
+  assertEquals(200,post(DOCTOR,"/returns",body).statusCode());assertEquals(200,back(DOCTOR).statusCode());
+  assertEquals(revision,db.find(ticket).revision());
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action='queue.return'",ticket));
+ }
+
  @Test void onlyTheStarterFinishesAndAColleagueTakesOverWithAReason()throws Exception{
   UUID ticket=entryId(send(NURSE,roomA,null));
   expect(act(DOCTOR,ticket,"START",1,null),200,"IN_CONSULTATION");

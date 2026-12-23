@@ -12,7 +12,7 @@
  * says so plainly (or, when embedded in M14-S01, stays silent and lets the workbench's
  * own state explain).
  */
-import {Activity,CalendarCheck,ClipboardCheck,Download,ListChecks,Printer,Scissors,Search,ShieldCheck} from "lucide-react";
+import {Activity,CalendarCheck,ClipboardCheck,Download,ListChecks,Printer,Scissors,ShieldCheck} from "lucide-react";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -22,7 +22,7 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {useNurseSheet} from "../nursing/NursePrintSheet";
-import type {CaseRow,ConfigRow,Details,Locale} from "../../lib/surgery-and-theatre/theatre-workflow";
+import type {CaseRow,ConfigRow,Details} from "../../lib/surgery-and-theatre/theatre-workflow";
 import {Card,Chips,Empty,Head,Kpis,Line,Pill,SearchBox,Table} from "../drawn-work/DrawnWork";
 import {TheatreShell} from "./TheatreShell";
 import {w13} from "../drawn-work/words13";

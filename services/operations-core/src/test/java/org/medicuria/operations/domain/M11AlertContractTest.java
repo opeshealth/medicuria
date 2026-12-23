@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 final class M11AlertContractTest {
  @Test void everySharedMessageIsAValidM37Message()throws Exception{
   List<?> messages=JsonMapper.builder().build().readValue(Files.readString(Path.of("../../contracts/m11-alerts-m37.json")),List.class);
-  assertEquals(4,messages.size());
+  assertEquals(2,messages.size()); // messages about results go through compose (NotificationInboxPgTest)
   for(Object m:messages){
    Map<?,?> request=(Map<?,?>)m;Map<String,Object> fields=new HashMap<>();((Map<?,?>)request.get("fields")).forEach((k,v)->fields.put((String)k,v));
    var sender=new OperationWorkflow.Actor(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),Set.of("m37:create"));

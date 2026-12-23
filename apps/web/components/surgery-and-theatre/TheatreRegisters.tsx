@@ -19,7 +19,7 @@ import {Grid3,pick,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
 import {TheatreShell} from "./TheatreShell";
 import {dash,getAllCases,useTheatreCases,type CaseRow} from "./theatre-data";
-import {useCssd,useCssdPaged,type CssdCycle,type Programme} from "./cssd-data";
+import {useCssdPaged,type CssdCycle,type Programme} from "./cssd-data";
 import {kindWord,type Implant,type Incident} from "./CaseIncidentsImplants";
 
 export function TheatreRegisters(){

@@ -10,6 +10,7 @@ import { space } from '../theme';
 import { P, useCan } from '../medicuria/permissions';
 import { Field } from '../g8/ui';
 import { errorText } from '../consult/text';
+import { num } from '../g5/ui';
 import { correctReading, markInError, readings, verifyCorrection, type Reading } from './api';
 
 const TEXT = {
@@ -18,7 +19,7 @@ const TEXT = {
     correct: 'Correct', error: 'Entered in error', verify: 'Verify correction', value: 'Corrected value', reason: 'Reason', cancel: 'Cancel',
     saveCorrection: 'Save correction', confirmError: 'Mark this reading as entered in error? It stays in the record, struck out.',
     saved: 'Saved. A second person must verify a correction.', verified: 'Correction verified.', corrected: 'correction',
-    codes: { BODY_TEMPERATURE: 'Temperature', HEART_RATE: 'Pulse', BP_SYSTOLIC: 'Systolic BP', BP_DIASTOLIC: 'Diastolic BP', RESPIRATORY_RATE: 'Breathing rate', BODY_WEIGHT: 'Weight', BODY_HEIGHT: 'Height' } as Record<string, string>,
+    codes: { BODY_TEMPERATURE: 'Temperature', HEART_RATE: 'Pulse', BP_SYSTOLIC: 'Systolic BP', BP_DIASTOLIC: 'Diastolic BP', RESPIRATORY_RATE: 'Breathing rate', BODY_WEIGHT: 'Weight', BODY_HEIGHT: 'Height', SPO2_ROOM_AIR: 'Oxygen (room air)', SPO2_ON_OXYGEN: 'Oxygen (on oxygen)' } as Record<string, string>,
     status: { CAPTURED: 'Recorded', PENDING: 'Awaiting verification', VERIFIED: 'Verified', REJECTED: 'Rejected', INVALIDATED: 'Entered in error', CORRECTED: 'Replaced by a correction' } as Record<string, string>,
   },
   fr: {
@@ -26,7 +27,7 @@ const TEXT = {
     correct: 'Corriger', error: 'Saisie erronée', verify: 'Vérifier la correction', value: 'Valeur corrigée', reason: 'Motif', cancel: 'Annuler',
     saveCorrection: 'Enregistrer la correction', confirmError: 'Marquer cette mesure comme saisie erronée ? Elle reste au dossier, barrée.',
     saved: 'Enregistré. Une deuxième personne doit vérifier la correction.', verified: 'Correction vérifiée.', corrected: 'correction',
-    codes: { BODY_TEMPERATURE: 'Température', HEART_RATE: 'Pouls', BP_SYSTOLIC: 'PA systolique', BP_DIASTOLIC: 'PA diastolique', RESPIRATORY_RATE: 'Fréquence respiratoire', BODY_WEIGHT: 'Poids', BODY_HEIGHT: 'Taille' } as Record<string, string>,
+    codes: { BODY_TEMPERATURE: 'Température', HEART_RATE: 'Pouls', BP_SYSTOLIC: 'PA systolique', BP_DIASTOLIC: 'PA diastolique', RESPIRATORY_RATE: 'Fréquence respiratoire', BODY_WEIGHT: 'Poids', BODY_HEIGHT: 'Taille', SPO2_ROOM_AIR: 'Oxygène (air ambiant)', SPO2_ON_OXYGEN: 'Oxygène (sous oxygène)' } as Record<string, string>,
     status: { CAPTURED: 'Enregistrée', PENDING: 'En attente de vérification', VERIFIED: 'Vérifiée', REJECTED: 'Rejetée', INVALIDATED: 'Saisie erronée', CORRECTED: 'Remplacée par une correction' } as Record<string, string>,
   },
 } as const;
@@ -65,6 +66,9 @@ export function VitalsCorrectionPanel({ patientId, encounterId }: { patientId: s
 
   if (!canRead) return null;
   const label = (r: Reading) => t.codes[r.code] ?? r.code;
+  // The service corrects a verified or rejected reading; one only recorded can be marked entered in error.
+  const correctable = (r: Reading) => r.status === 'VERIFIED' || r.status === 'REJECTED';
+  const figure = num(value);
   const fixable = (r: Reading) => r.status === 'CAPTURED' || r.status === 'VERIFIED' || r.status === 'REJECTED';
 
   return (
@@ -76,7 +80,7 @@ export function VitalsCorrectionPanel({ patientId, encounterId }: { patientId: s
             subtitle={[new Date(r.measuredAt).toLocaleString(language), r.replaces ? t.corrected : null].filter(Boolean).join(' · ')}
             values={[{ label: '', value: t.status[r.status] ?? r.status, tone: r.status === 'INVALIDATED' ? 'danger' : r.status === 'PENDING' ? 'warning' : 'normal' }]}
             actions={<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-              {canWrite && fixable(r) && r.sourceType !== 'DEVICE' ? <RowAction label={t.correct} icon="edit" onPress={() => start({ kind: 'correct', r })} accessibilityLabel={`${t.correct}, ${label(r)}`} /> : null}
+              {canWrite && correctable(r) && r.sourceType !== 'DEVICE' ? <RowAction label={t.correct} icon="edit" onPress={() => start({ kind: 'correct', r })} accessibilityLabel={`${t.correct}, ${label(r)}`} /> : null}
               {canInvalidate && fixable(r) ? <RowAction label={t.error} icon="noEntry" tone="danger" onPress={() => start({ kind: 'error', r })} accessibilityLabel={`${t.error}, ${label(r)}`} /> : null}
               {canVerify && r.status === 'PENDING' && r.replaces ? <RowAction label={t.verify} icon="shieldCheck" disabled={busy} onPress={() => act(() => verifyCorrection(patientId, encounterId, r.id), t.verified)} accessibilityLabel={`${t.verify}, ${label(r)}`} /> : null}
             </View>} />
@@ -88,8 +92,8 @@ export function VitalsCorrectionPanel({ patientId, encounterId }: { patientId: s
           <Field label={`${t.value} (${mode.r.unit})`} value={value} onChangeText={setValue} keyboardType="decimal-pad" maxLength={32} />
           <Field label={t.reason} value={reason} onChangeText={setReason} maxLength={512} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-            <RowAction label={t.saveCorrection} icon="tick" tone="primary" disabled={busy || !value.trim() || !reason.trim()}
-              onPress={() => act(() => correctReading(patientId, encounterId, mode.r, value.trim(), reason.trim(), mode.r.measuredAt), t.saved)} />
+            <RowAction label={t.saveCorrection} icon="tick" tone="primary" disabled={busy || figure === undefined || !reason.trim()}
+              onPress={() => act(() => correctReading(patientId, encounterId, mode.r, String(figure), reason.trim(), mode.r.measuredAt), t.saved)} />
             <RowAction label={t.cancel} icon="close" onPress={() => setMode({ kind: 'none' })} />
           </View>
         </View>

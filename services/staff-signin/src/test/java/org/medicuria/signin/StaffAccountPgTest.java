@@ -196,6 +196,9 @@ class StaffAccountPgTest {
     // A refused request takes no number: the next person has the next one.
     refusal(422, "unknown_job", create(maker, UUID.randomUUID(), "job", "JOB_WIZARD"));
     assertEquals(StaffId.format("ACC", 2), field(ok(create(maker, UUID.randomUUID())), "staff_id"));
+    // The letters of the department, in the numbers HR never reaches.
+    assertEquals(StaffId.format("NUR", 500_001), field(ok(create(maker, UUID.randomUUID(), "staff_id_letters", "NUR")), "staff_id"));
+    refusal(422, "invalid_staff_id", create(maker, UUID.randomUUID(), "staff_id_letters", "nur"));
     // HR's own ID is kept, once.
     String hr = StaffId.format("PPH", 41);
     assertEquals(hr, field(ok(create(maker, UUID.randomUUID(), "staff_id", hr.toLowerCase(Locale.ROOT))), "staff_id"));
@@ -428,7 +431,7 @@ class StaffAccountPgTest {
     UUID hr = humanResources();
     var sent = new ArrayList<String>();
     var answers = new ArrayDeque<StaffNoticeSender.Answer>();
-    var sender = new StaffNoticeSender(() -> cell, lifecycle, () -> "en", (n, text, locale) -> {
+    var sender = new StaffNoticeSender(() -> cell, lifecycle, () -> "en", () -> java.time.ZoneOffset.UTC, (n, text, locale) -> {
       sent.add(n.message() + "|" + n.recipient() + "|" + text.title() + "|" + text.body() + "|" + text.link());
       return answers.isEmpty() ? StaffNoticeSender.Answer.DELIVERED : answers.poll();
     });
@@ -462,6 +465,35 @@ class StaffAccountPgTest {
     assertTrue(sent.stream().anyMatch(x -> x.contains("|3 staff accounts to approve|") && x.endsWith("|/workforce/hr/accounts")), sent.toString());
     assertTrue(sent.stream().anyMatch(x -> x.contains("|Account approved: Hervé Essai|")), sent.toString());
     assertEquals(0, count("staff_notices", "status='PENDING'"));
+  }
+
+  /** break_glass_review_notice_v1.sql: the reviewers are told when an emergency access has ended and when its review is late, never the person who used it. */
+  @Test void anEmergencyAccessThatEndedIsToldToItsReviewers() throws Exception {
+    UUID user = UUID.randomUUID(), reviewer = UUID.randomUUID(), former = UUID.randomUUID();
+    owner("INSERT INTO medicuria_identity.bg_authorities(cell_id,facility_id,actor_id,can_request,can_review,active,valid_until) SELECT ?,?,x,true,x<>?,true,CASE WHEN x=? THEN now()-interval '1 day' ELSE now()+interval '1 day' END FROM unnest(ARRAY[?,?,?]) x",
+        cell, fac, stranger, former, user, reviewer, former);
+    var sent = new ArrayList<String>();
+    var sender = new StaffNoticeSender(() -> cell, lifecycle, () -> "en", () -> java.time.ZoneOffset.UTC, (n, text, locale) -> {
+      sent.add(n.recipient() + "|" + text.title() + "|" + text.body() + "|" + text.link()); return StaffNoticeSender.Answer.DELIVERED;
+    });
+    String grant = "INSERT INTO medicuria_identity.break_glass_grants(grant_id,cell_id,facility_id,actor_id,permissions,reason,granted_at,expires_at) SELECT ?,?,?,?,ARRAY['clinical:emergency-patient-access'],'Unconscious patient',t,t+interval '30 minutes' FROM (SELECT now()-?::interval AS t) x";
+    UUID first = UUID.randomUUID();
+    owner(grant, first, cell, fac, user, "10 minutes");
+    assertEquals(0, sender.run(), "the access still runs");
+    UUID ended = UUID.randomUUID();
+    owner(grant, ended, cell, fac, user, "1 hour");
+    assertEquals(1, sender.run()); assertEquals(0, sender.run(), "told once");
+    assertTrue(sent.get(0).startsWith(reviewer + "|Emergency access to review|") && sent.get(0).contains("Review it by: ") && sent.get(0).endsWith("/workforce/access/emergency-access-review"), sent.get(0));
+    assertFalse(sent.get(0).contains("Unconscious"), "the reason stays on the review page");
+    // Past the deadline (24 hours after the end): one more message; a reviewed access is not announced.
+    owner("INSERT INTO medicuria_identity.bg_review_delays(cell_id,facility_id,review_hours) VALUES(?,?,1)", cell, fac);
+    owner(grant, UUID.randomUUID(), cell, fac, user, "3 hours");
+    UUID reviewed = UUID.randomUUID();
+    owner(grant, reviewed, cell, fac, user, "4 hours");
+    owner("UPDATE medicuria_identity.break_glass_grants SET review_status='ACCEPTED',reviewed_by=?,reviewed_at=now() WHERE grant_id=?", reviewer, reviewed);
+    sent.clear();
+    assertEquals(1, sender.run()); assertTrue(sent.get(0).startsWith(reviewer + "|Emergency access review is late|"), sent.get(0));
+    assertEquals(2, count("staff_notices", "kind='EMERGENCY_REVIEW'")); assertEquals(0, count("staff_notices", "recipient IN('" + user + "','" + former + "')"));
   }
 
   /** V439: helping a person who cannot get in. The same administrators as the one-time password, a reason, never for oneself. */

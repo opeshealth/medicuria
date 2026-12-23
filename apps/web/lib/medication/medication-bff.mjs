@@ -6,6 +6,7 @@
  * The backend (MedicationHttpHandler) stays authoritative. No clinical content lives here. The M13 release routes are service-to-service and deliberately not exposed to the browser.
  */
 import {admission,validUuid,configuredCellOrigin} from "../clinical-cell.mjs";
+import {ASK_HEADER,reasonPatient} from "../restricted-records/record-reason.mjs";
 
 const privacy={"Cache-Control":"no-store, private","Pragma":"no-cache","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'","X-Robots-Tag":"noindex, nofollow","Content-Type":"application/json; charset=utf-8"};
 const reply=(status,value)=>new Response(JSON.stringify(value),{status,headers:privacy});
@@ -113,7 +114,7 @@ export function parseBody(verb,v){
   case "draft":{const b=closed(v,ORDER_REQ,[...ORDER_OPT,"category"]);return b&&order(b)&&opt(b,"category",x=>["INPATIENT","OUTPATIENT","DISCHARGE"].includes(x))?Object.freeze(clean(b)):null;}
   case "revise":{const b=closed(v,[...ORDER_REQ,"ifVersion"],ORDER_OPT);return b&&order(b)&&count(b.ifVersion)?Object.freeze(clean(b)):null;}
   case "assess":case "check":{const b=closed(v,["commandId","ifVersion"]);return b&&cmd(b.commandId)&&count(b.ifVersion)?Object.freeze(b):null;}
-  case "authorize":{const b=closed(v,["commandId","ifVersion","basisRevision"],["overrideReasonCode","interactionAcknowledgement","interactionOverrideReasonCode","allergiesReadDigest","acceptedUnknownInputs"]);return b&&cmd(b.commandId)&&count(b.ifVersion)&&count(b.basisRevision)&&opt(b,"overrideReasonCode",reason)&&opt(b,"interactionAcknowledgement",x=>x===INTERACTION_ACK)&&opt(b,"interactionOverrideReasonCode",reason)&&opt(b,"allergiesReadDigest",x=>typeof x==="string"&&/^[0-9a-f]{64}$/.test(x))&&opt(b,"acceptedUnknownInputs",x=>Array.isArray(x)&&x.length>0&&x.length<=64&&x.every(i=>typeof i==="string"&&/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/.test(i)))?Object.freeze(clean(b)):null;}
+  case "authorize":{const b=closed(v,["commandId","ifVersion","basisRevision"],["overrideReasonCode","interactionAcknowledgement","interactionOverrideReasonCode","allergiesReadDigest","acceptedUnknownInputs","allergyMatchReason"]);return b&&cmd(b.commandId)&&count(b.ifVersion)&&count(b.basisRevision)&&opt(b,"overrideReasonCode",reason)&&opt(b,"interactionAcknowledgement",x=>x===INTERACTION_ACK)&&opt(b,"interactionOverrideReasonCode",reason)&&opt(b,"allergyMatchReason",x=>typeof x==="string"&&x.trim().length>=2&&x.length<=300&&!/[\u0000-\u001f]/.test(x))&&opt(b,"allergiesReadDigest",x=>typeof x==="string"&&/^[0-9a-f]{64}$/.test(x))&&opt(b,"acceptedUnknownInputs",x=>Array.isArray(x)&&x.length>0&&x.length<=64&&x.every(i=>typeof i==="string"&&/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/.test(i)))?Object.freeze(clean(b)):null;}
   case "interactionReview":{const b=closed(v,["commandId","ifVersion"],["acknowledgement","overrideReasonCode"]);return b&&cmd(b.commandId)&&count(b.ifVersion)&&opt(b,"acknowledgement",x=>x===INTERACTION_ACK)&&opt(b,"overrideReasonCode",reason)?Object.freeze(clean(b)):null;}
   case "doses":{
    // Without times the service makes them from the frequency and the hospital's round times.
@@ -173,7 +174,7 @@ const PASS=new Set([200,201,400,401,403,404,409,412,422,503]);
 async function upstream(origin,path,bearer,fetcher,{method,body}){
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),9000);
  try{
-  const headers={Accept:"application/json",Authorization:"Bearer "+bearer};
+  const headers={Accept:"application/json",Authorization:"Bearer "+bearer,...(method==="GET"?ASK_HEADER:{})};
   if(body!==undefined)headers["Content-Type"]="application/json";
   const r=await fetcher(origin+path,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)}),cache:"no-store",credentials:"omit",redirect:"error",signal:controller.signal});
   if(r.redirected===true||(r.url&&new URL(r.url).origin!==origin)||!PASS.has(r.status))return problem(503,"medication_upstream_unavailable");
@@ -189,7 +190,8 @@ async function upstream(origin,path,bearer,fetcher,{method,body}){
   if(!value||typeof value!=="object"||Array.isArray(value))return problem(503,"medication_protocol_error");
   if(r.status>=400){   // only the stable refusal code crosses to the browser
    const code=typeof value.code==="string"&&/^[a-z][a-z0-9_]{2,63}$/.test(value.code)?value.code:"request_failed";
-   return problem(r.status,code);
+   const patientId=reasonPatient(r.status,value);
+   return patientId?reply(409,{status:409,code,patientId}):problem(r.status,code); // the page asks for the reason and reads again
   }
   return reply(r.status,value);
  }catch{return problem(503,"medication_unavailable");}

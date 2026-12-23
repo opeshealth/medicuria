@@ -3,7 +3,8 @@
  * GET /api/v1/insurance/claims?status&limit, GET /api/v1/insurance/claims/{id} (versions, validations, adjudications, appeals, settlement),
  * GET /api/v1/insurance/claims/{id}/history. No commands are sent from this screen.
  */
-import { mx, seg } from '../medicuria/gateway';
+import { seg } from '../medicuria/gateway';
+import { mxMoney as mx } from '../money/units';
 
 export type ClaimRow = { id: string; status: string; payer_id: string; currency: string; total_minor: number; approved_minor?: number | null; service_date?: string | null; created_at: string; submitted_at?: string | null };
 export type Adjudication = { id: string; claim_version: number; outcome: 'PAID' | 'PARTIAL' | 'DENIED'; approved_minor: number; denied_lines: unknown[]; remittance_ref: string; status: 'RECORDED' | 'CONFIRMED'; recorded_at: string; confirmed_at?: string | null };

@@ -73,7 +73,7 @@ public class PrivacyPlatform {
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
     case "permission_denied","grant_denied","independent_checker_required"->HttpStatus.FORBIDDEN;
     case "not_found"->HttpStatus.NOT_FOUND;
-    case "stale_version","idempotency_collision","invalid_transition","consent_not_active",
+    case "stale_version","idempotency_collision","invalid_transition","consent_not_active","use_limited",
       "authority_evidence_required","privacy_proof_revoked","legal_hold_active",
       "retention_period_running","retention_policy_required","evidence_request_already_decided","evidence_not_issued",
       "evidence_claim_changed","setting_proposal_open","setting_already_decided"->HttpStatus.CONFLICT;

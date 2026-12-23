@@ -18,7 +18,7 @@ test("the clearance card says what billing says",()=>{
  assert.deepEqual(dischargeStatus({dischargeCleared:false,dischargeState:"UNPAID",dischargeSignedAt:"2026-12-22T10:00:00Z"},"en"),{done:false,signed:true,text:"Discharge signed, waiting for the cashier · Not paid"});
  assert.equal(dischargeStatus({dischargeCleared:true,dischargeState:"RELEASED"},"en").text,"Released by management, still owed");
  assert.equal(dischargeStatus({dischargeCleared:true,dischargeState:"UNVERIFIED_ELECTRONIC"},"en").text,"Paid");
- assert.equal(billingStateWords("CHARGES_TO_BE_PRICED","fr"),"Prestations à tarifer");
+ assert.equal(billingStateWords("CHARGES_TO_BE_PRICED","fr"),"Prix manquant");
  assert.equal(billingStateWords("SOMETHING_NEW","en"),"Not settled");
 });
 test("going on without the cashier needs a reason",()=>{
@@ -30,6 +30,21 @@ test("the doctor's discharge succeeds while the bed waits, and both desks read t
  for(const f of ["billing-and-cashier/cx/CashierDesk.tsx","dashboards/office/OfficeDashboard.tsx"])assert.match(read("apps/web/components/"+f),/dischargeStatus\(/);
  for(const f of ["dashboards/office/OfficeDashboard.tsx","analytics/director/DirectorWorkspace.tsx"])assert.match(read("apps/web/components/"+f),/<DischargesWaiting /);
  for(const f of ["beds/AdtPanel.tsx","beds/BedBoard.tsx"]){const s=read("apps/web/components/"+f);assert.match(s,/<PaymentWait /);assert.doesNotMatch(s,/forceEmergencyOverride/);}
+});
+test("a transfer is not a release, and a plain discharge is no urgent transfer",()=>{
+ const java=read("services/clinical-core/src/main/java/org/medicuria/facility/BedOccupancyJdbc.java");
+ assert.match(java,/RELEASE_REASONS=Set\.of\("DISCHARGED","ASSIGNED_IN_ERROR","DECEASED"\)/);
+ assert.match(read("services/clinical-core/src/main/java/org/medicuria/facility/AdtWorkflowJdbc.java"),/elsewhere\[0\]="TRANSFERRED_OUT"\.equals/);
+ const sql=read("services/clinical-core/db/migration/V1321__m04_a_bed_is_never_released_as_a_transfer.sql");
+ for(const t of ["medication_dose_records","nursing_ward_check_entries","lab_specimens","imaging_acquisitions","medicuria_longitudinal_events_quarantine"])assert.ok(sql.includes(t),t);
+ for(const f of ["beds/BedBoard.tsx","dashboards/doctor/drawn/DoctorInpatients.tsx"])assert.match(read("apps/web/components/"+f),/<NotARelease /);
+ assert.doesNotMatch(read("apps/web/components/dashboards/doctor/drawn/DoctorInpatients.tsx"),/<option value="TRANSFERRED">/);
+});
+test("a missing price holds the discharge by default and the cashier always sees it",()=>{
+ const s=JSON.parse(read("registers/facility-settings.d/discharge-payment.json")).find(x=>x.key==="discharge_waits_for_unpriced_services");
+ assert.equal(s.default,1);
+ assert.match(read("services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java"),/"discharge_waits_for_unpriced_services"[^;]*?n'ont pas de prix \(1 = oui, 0 = non\)",1,0,1\)/);
+ assert.match(read("services/operations-core/src/main/java/org/medicuria/operations/billing/DischargeClearance.java"),/x\.cleared\(\)&&!"CHARGES_TO_BE_PRICED"\.equals\(x\.state\(\)\)/);
 });
 test("the service and the database read the same rule, on by default",()=>{
  const sql=read("services/clinical-core/db/migration/V1231__m04_discharge_waits_for_the_cashier.sql");

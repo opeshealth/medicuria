@@ -4,14 +4,16 @@
  * declare, change and stand down with a reason; every change is kept with who and why. Declaring sets off the full-screen alarm on every
  * other staff phone (EmergencyMonitor).
  */
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { AppText, CriticalAlert, ListRow } from '../../src/components';
 import { space } from '../../src/theme';
 import { KButton, KField, KMessage, KPanel, KScreen, useKit } from '../../src/g7/kit';
 import { idempotencyKey } from '../../src/medicuria/gateway';
-import { failText, Heading, LoadView, useLang, useLoad, when } from '../../src/admin/ui';
-import { KIND_TEXT, KINDS, LEVEL_TEXT, LEVELS, statusChange, statusGet, statusHistory, type EmergencyKind, type EmergencyLevel, type EmergencyState } from '../../src/emergency/api';
+import { unanswered } from '../../src/api/intents';
+import { useKept } from '../../src/emergency/useKept';
+import { Heading, LoadView, useLang, useLoad, when } from '../../src/admin/ui';
+import { emergencyRefusal, KIND_TEXT, KINDS, LEVEL_TEXT, LEVELS, statusChange, statusGet, statusHistory, type EmergencyKind, type EmergencyLevel, type EmergencyState } from '../../src/emergency/api';
 
 const S = {
   en: {
@@ -36,10 +38,12 @@ export default function Emergency() {
   const k = useKit(true);
   const loadStatus = useCallback(() => statusGet(), []);
   const [state, reload] = useLoad(loadStatus, lang, 15_000);
+  const [shown, stale] = useKept(state);
   return (
     <KScreen dark label={s.title}>
       <Heading k={k} eyebrow={s.eyebrow} title={s.title} />
-      <LoadView k={k} state={state} onRetry={reload} loading={s.loading}>
+      {stale ? <KMessage k={k} text={stale} error /> : null}
+      <LoadView k={k} state={shown} onRetry={reload} loading={s.loading}>
         {(st) => <Body st={st} onChanged={reload} />}
       </LoadView>
     </KScreen>
@@ -57,23 +61,28 @@ function Body({ st, onChanged }: { st: EmergencyState; onChanged: () => void }) 
   const [casualties, setCasualties] = useState(st.expectedCasualties != null ? String(st.expectedCasualties) : '');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  const [cmd, setCmd] = useState<string | null>(null);
+  // A command without an answer keeps its id and the version it was made against, so a retry is the same command even after a refresh.
+  const [cmd, setCmd] = useState<{ id: string; version: number; target: EmergencyLevel } | null>(null);
+  const sending = useRef(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const edit = <T,>(set: (v: T) => void) => (v: T) => { set(v); setCmd(null); };
   const n = casualties.trim() === '' ? null : Number(casualties);
   const numOk = n === null || (Number.isInteger(n) && n >= 0 && n <= 5000);
 
   async function send(target: EmergencyLevel) {
-    const commandId = cmd ?? idempotencyKey();
-    setCmd(commandId); setBusy(true); setMsg(null);
+    if (sending.current) return;
+    sending.current = true;
+    const command = cmd?.target === target ? cmd : { id: idempotencyKey(), version: st.version, target };
+    setCmd(command); setBusy(true); setMsg(null);
     try {
       await statusChange(target === 'NORMAL'
-        ? { level: 'NORMAL', expectedVersion: st.version, reason: reason.trim() }
-        : { level: target, kind, incident: incident.trim(), location: location.trim(), expectedCasualties: n, expectedVersion: st.version, reason: reason.trim() }, commandId);
+        ? { level: 'NORMAL', expectedVersion: command.version, reason: reason.trim() }
+        : { level: target, kind, incident: incident.trim(), location: location.trim(), expectedCasualties: n, expectedVersion: command.version, reason: reason.trim() }, command.id);
       setCmd(null); setReason(''); setMsg({ ok: true, text: s.done }); onChanged();
     } catch (e) {
-      setMsg({ ok: false, text: failText(e, lang) });
-    } finally { setBusy(false); }
+      if (!unanswered(e)) setCmd(null);
+      setMsg({ ok: false, text: emergencyRefusal(e, lang) });
+    } finally { sending.current = false; setBusy(false); }
   }
 
   const histLoad = useCallback(() => statusHistory(), []);
@@ -95,7 +104,7 @@ function Body({ st, onChanged }: { st: EmergencyState; onChanged: () => void }) 
           <AppText weight="bold" color={k.text}>{s.change}</AppText>
           <AppText variant="secondary" color={k.soft}>{s.level}</AppText>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-            {LEVELS.filter((l) => l !== 'NORMAL').map((l) => (
+            {LEVELS.filter((l) => l !== 'NORMAL' && (st.canStandDown !== false || LEVELS.indexOf(l) >= LEVELS.indexOf(st.level))).map((l) => (
               <KButton key={l} k={k} height={44} kind={level === l ? 'primary' : 'ghost'} label={LEVEL_TEXT[lang][l]} onPress={() => edit(setLevel)(l)} />
             ))}
           </View>
@@ -111,7 +120,7 @@ function Body({ st, onChanged }: { st: EmergencyState; onChanged: () => void }) 
           <KField k={k} label={s.reason} value={reason} onChangeText={edit(setReason)} maxLength={300} />
           <KButton k={k} label={`${s.declare}: ${LEVEL_TEXT[lang][level]}`} onPress={() => void send(level)} loading={busy} height={48}
             disabled={incident.trim().length === 0 || reason.trim().length < 5 || !numOk} />
-          {st.level !== 'NORMAL' ? (
+          {st.level !== 'NORMAL' && st.canStandDown !== false ? (
             <KButton k={k} kind="ghost" label={s.standDown} onPress={() => void send('NORMAL')} disabled={busy || reason.trim().length < 5} height={48} />
           ) : null}
           {msg ? <KMessage k={k} text={msg.text} error={!msg.ok} /> : null}

@@ -23,28 +23,8 @@ export function fromResult<T>(r:{ok:true;data:unknown;status:number}|{ok:false;e
 /** A service id in the answer, or null: a missing id is never replaced by one made up here. */
 export const idFrom=(key:string)=>(b:Record<string,unknown>)=>typeof b[key]==="string"&&uuid.test(b[key] as string)?(b[key] as string).toLowerCase():null;
 
-/** A note command answer: the encounter revision must move by exactly one (or be a replay of that step). */
-export function noteRevision(expected:number){
- return (b:Record<string,unknown>)=>{
-  const r=b.revision;
-  if(!Number.isSafeInteger(r))return null;
-  if(r===expected+1)return r as number;
-  return b.replay===true&&(r as number)>expected?r as number:null;
- };
-}
-
 /** The SOAP fields map onto the note sections the service stores (M05-S02 keys). Empty sections are not sent. */
 export const NOTE_SECTIONS=[["subjective","history"],["objective","examination"],["assessment","assessment"],["plan","plan"]] as const;
-export type NoteStep={operation:string;inputs:Record<string,string>};
-export function noteSteps(noteId:string,created:boolean,title:string,sections:Record<string,string>,confidential:boolean):NoteStep[]{
- const steps:NoteStep[]=[];
- if(!created)steps.push({operation:"note.create_draft",inputs:{noteId}});
- if(title.trim())steps.push({operation:"note.title_draft",inputs:{noteId,title:title.trim()}});
- for(const [field,section] of NOTE_SECTIONS){const text=(sections[field]??"").trim();if(text)steps.push({operation:"note.set_section",inputs:{noteId,section,text}});}
- if(confidential)steps.push({operation:"note.mark_confidential",inputs:{noteId,confidential:"true"}});
- return steps;
-}
-export const stepKey=(s:NoteStep)=>s.operation+" "+JSON.stringify(Object.entries(s.inputs).sort(([a],[b])=>a.localeCompare(b)));
 
 const WORDS={
  en:{

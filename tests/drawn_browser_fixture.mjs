@@ -17,16 +17,17 @@ export {defer};
 
 /**
  * entry: the source of entry.tsx (it may import with web(...) paths, JSON-quoted). api: async ({method,path,query,body,key})=>[status,json]|undefined;
- * undefined answers 404 {error:"fixture_missing"}. Returns the page, the recorded API calls and a close().
+ * undefined answers 404 {error:"fixture_missing"}. watch: [{file,from,to}] adds a listening point to a component's source while it is bundled (the
+ * file on disk is untouched); a text that is no longer there stops the fixture instead of silently listening to nothing. Returns the page, the recorded API calls and a close().
  */
-export async function drawnFixture({name,entry,api,viewport={width:1440,height:1000}}){
+export async function drawnFixture({name,entry,api,viewport={width:1440,height:1000},watch=[]}){
  const playwright=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core"),webpackModule=require("next/dist/compiled/webpack/webpack"),webpack=webpackModule.webpack;
  const reactRoot=path.dirname(require.resolve("react/package.json",{paths:[web("")]})),reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:[web("")]}));
  const temporary=await mkdtemp(path.join(tmpdir(),"medicuria-"+name+"-"));
  let browser;
  try{
   const loader=path.join(temporary,"loader.cjs"),css=path.join(temporary,"css.cjs"),link=path.join(temporary,"link.cjs"),navigation=path.join(temporary,"navigation.cjs"),entryFile=path.join(temporary,"entry.tsx");
-  await writeFile(loader,`const ts=require(${JSON.stringify(require.resolve("typescript"))});module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};`);
+  await writeFile(loader,`const ts=require(${JSON.stringify(require.resolve("typescript"))});const watch=${JSON.stringify(watch)};module.exports=function(source){for(const point of watch)if(this.resourcePath.endsWith(point.file)){if(!source.includes(point.from))throw Error("watched text not found in "+point.file+": "+point.from);source=source.replace(point.from,point.to);}return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};`);
   // Module class names stay as written (no hashing), so the copied drawing CSS applies as it is; :global(x) becomes x.
   await writeFile(css,`module.exports=function(source){const text=source.replace(/:global\\(([^)]*)\\)/g,"$1");return "const style=document.createElement('style');style.textContent="+JSON.stringify(text)+";document.head.append(style);export default new Proxy({}, {get:(_,key)=>String(key)});";};`);
   // A link records where it would go (window.__followed) and stays on the page; onClick handlers (hand-overs) still run.

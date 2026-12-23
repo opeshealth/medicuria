@@ -49,6 +49,10 @@ public class Platform {
  @Bean MedicineList medicineList(Clock clock,tools.jackson.databind.json.JsonMapper json,@Value("${medicuria.pharmacy.issuer}")String issuer){
   return HttpMedicineList.select(System::getenv,clock,json,issuer);
  }
+ /** Whether a prescription is paid, asked of billing. Not connected without MEDICURIA_M13_M19_BASE_URL: then no hand-over waits for a payment. */
+ @Bean MedicinePayments medicinePayments(Clock clock,tools.jackson.databind.json.JsonMapper json,@Value("${medicuria.pharmacy.issuer}")String issuer){
+  return HttpMedicinePayments.select(System::getenv,clock,json,issuer);
+ }
  /** Checks the second person's own confirmation at the hand-over. Without MEDICURIA_M13_WITNESS_PROOF_KEY_FILE a medicine that needs a witness is refused. */
  @Bean WitnessPin witnessPin(){return WitnessPin.select(System::getenv);}
  @Bean FilterRegistrationBean<PharmacyModuleGate.Filter> pharmacyGateFilter(PharmacyModuleGate gate){return gateRegistration(gate);}

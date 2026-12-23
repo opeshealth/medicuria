@@ -1,0 +1,7 @@
+# A place for backup copies outside the building (a mounted folder: a disk in another building, or the mount of an online store the hospital chose).
+# Used only when MEDICURIA_BACKUP_OFFSITE_DIR names that folder. It must exist and be writable for user 10001. The backup screen then shows the
+# offsite place as connected. The same rule as compose.backup-share.yaml, which is the place on the hospital's own network.
+services:
+  reliability-core:
+    volumes:
+      - { type: bind, source: "${MEDICURIA_BACKUP_OFFSITE_DIR:?the folder of the offsite backup place}", target: /mnt/backup-offsite }

@@ -8,7 +8,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { AppText, Screen, Watermark } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
 import { minTarget, space } from '../../../src/theme';
-import { getAlerts, markRead, type StaffAlert } from '../../../src/g9/api';
+import { getAlerts, isUrgentAlert, markRead, type StaffAlert } from '../../../src/g9/api';
 import { useT, type G9Strings } from '../../../src/i18n/g9';
 import { G9_ICONS, StrokeIcon, useConsole } from '../../../src/g9/ui';
 
@@ -48,8 +48,9 @@ export default function AlertDetail() {
       const found = list.find((a) => a.id === String(id)) ?? null;
       setAlert(found);
       if (found && !found.read_at) {
-        await markRead([found.id]).catch(() => undefined);
-        setAlert({ ...found, read_at: new Date().toISOString() });
+        // When this is not received the alert stays new, here and in the list.
+        const kept = await markRead([found.id]).then(() => true, () => false);
+        if (kept) setAlert({ ...found, read_at: new Date().toISOString() });
       }
       setError(null);
     } catch {
@@ -61,7 +62,7 @@ export default function AlertDetail() {
   useEffect(() => { void load(); }, [load]);
 
   const a = alert;
-  const red = !!a && (a.priority === 'emergency' || a.priority === 'high');
+  const red = !!a && isUrgentAlert(a);
   const title = a?.title ?? (a ? kindWord(t, a.kind) : '');
   const prio = a?.priority ? `${t.priority}: ${t.priorityWord[a.priority] ?? a.priority}` : '';
   const status = !a ? '' : a.read_at ? t.read : t.unread;
@@ -116,7 +117,7 @@ export default function AlertDetail() {
         </View>
       ) : null}
 
-      {!a ? <AppText color={c.body}>{a === undefined ? t.loadError : t.notFound}</AppText> : null}
+      {!a && !error ? <AppText color={c.body}>{a === undefined ? t.loading : t.notFound}</AppText> : null}
     </Screen>
   );
 }

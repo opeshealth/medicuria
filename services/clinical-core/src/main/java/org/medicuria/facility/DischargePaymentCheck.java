@@ -14,7 +14,7 @@ import org.medicuria.workflowrules.WorkflowRules;
 final class DischargePaymentCheck {
  private DischargePaymentCheck(){}
  static final String WAITING="waiting_for_cashier",SILENT="billing_not_answering",NOT_A_TRANSFER="not_an_urgent_transfer",DEATH_MISSING="death_not_recorded";
- /** SQL on an alias o or x with tenant, facility and encounter: care was recorded on the ward during this admission (V1231). */
+ /** SQL on an alias o or x with tenant, facility and encounter: care was given during this admission (V1231, V1321). */
  static String care(String alias){return "bed_stay_has_care("+alias+".tenant_id,"+alias+".facility_id,"+alias+".encounter_id)";}
  private static final Set<String> BASES=Set.of("URGENT_TRANSFER","BILLING_SILENT");
  /** The person's own ground to free the bed without the cashier, always with a reason. */
@@ -34,7 +34,7 @@ final class DischargePaymentCheck {
 
  static boolean applies(Connection c,TrustedAccessContext a) throws SQLException {return WorkflowRules.on(c,a,WorkflowRule.DISCHARGE_PAYMENT_BEFORE_BED_RELEASE);}
 
- /** Settled: free the bed. Urgent transfer: never asks, and only where the patient is transferred ({@code transfer}). Billing silent: only with a reason, and only while it really is silent. Otherwise the bed waits. */
+ /** Settled: free the bed. Urgent transfer: never asks, and only for a patient sent to another hospital ({@code transfer}: the outcome names it). Billing silent: only with a reason, and only while it really is silent. Otherwise the bed waits. */
  static Decision decide(DischargePaymentClearance billing,TrustedAccessContext a,UUID patient,UUID encounter,boolean transfer,Without without){
   if(without!=null&&"URGENT_TRANSFER".equals(without.basis())&&!transfer)throw new BedOccupancyJdbc.Refused(NOT_A_TRANSFER);
   if(without!=null&&"URGENT_TRANSFER".equals(without.basis()))return new Decision(patient,encounter,without.basis(),null,null,without.reason());

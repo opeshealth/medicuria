@@ -172,7 +172,7 @@ test("times, ADT today and staffing are derived from the rows, in EN and FR",()=
  assert.equal(nurse.dueText(at(11,5),"en",now,false),"due in 1 h 5 min");
  assert.equal(nurse.dueText(at(11,5),"fr",now,false),"dans 1 h 05");
  assert.equal(nurse.dueText(null,"fr",now),"sans heure");
- assert.equal(nurse.patientRef(P1),"AAAA-AAAA");assert.equal(nurse.patientRef(null),"—");
+ assert.equal(nurse.patientRef(P1),"—");assert.equal(nurse.patientRef(null),"—");
  const enc=[{encounterId:T1,patientId:P1,stage:"ACTIVE",startedAt:at(8),updatedAt:at(8)},{encounterId:T2,patientId:P2,stage:"DISCHARGE_PLANNED",startedAt:new Date(2026,11,1).toISOString(),updatedAt:at(9)},
   {encounterId:D1,patientId:P2,stage:"DISCHARGED",startedAt:new Date(2026,11,1).toISOString(),updatedAt:new Date(2026,11,3).toISOString()}];
  const day=nurse.adtToday(enc,now);

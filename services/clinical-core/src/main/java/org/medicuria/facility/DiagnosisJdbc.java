@@ -19,14 +19,16 @@ public final class DiagnosisJdbc {
   public Refused(String code){super(code);this.code=code;}
   public String code(){return code;}
  }
- public record Entry(String codeSystem,String code,String display,String certainty,String role,UUID differentialOf,UUID evidenceNoteRef,java.time.LocalDate onsetOn){
-  public Entry(String codeSystem,String code,String display,String certainty,String role,UUID differentialOf,UUID evidenceNoteRef){this(codeSystem,code,display,certainty,role,differentialOf,evidenceNoteRef,null);}
+ public record Entry(String codeSystem,String code,String display,String certainty,String role,UUID differentialOf,UUID evidenceNoteRef,java.time.LocalDate onsetOn,String codeVersion){
+  public Entry(String codeSystem,String code,String display,String certainty,String role,UUID differentialOf,UUID evidenceNoteRef){this(codeSystem,code,display,certainty,role,differentialOf,evidenceNoteRef,null,null);}
  }
  public record Result(UUID diagnosisId,boolean replayed){}
  private static final Set<String> SYSTEMS=Set.of("ICD-10","ICD-11","SNOMED-CT","LOCAL");
  private static final Set<String> CERTAINTY=Set.of("CONFIRMED","PROVISIONAL","SUSPECTED","RULED_OUT");
  private static final Set<String> ROLES=Set.of("PRIMARY","SECONDARY","COMPLICATION");
  private static final Pattern CODE=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9.\\-]{0,31}$");
+ /** A WHO ICD-10 code: a letter, two digits, then at most two digits after the point. "Z99.99X" is not one. */
+ private static final Pattern ICD10=Pattern.compile("^[A-Za-z][0-9]{2}(\\.[0-9]{1,2})?$");
  private static final Pattern REASON=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$");
  private final BedOccupancyJdbc.Connections connections;
  public DiagnosisJdbc(BedOccupancyJdbc.Connections connections){this.connections=Objects.requireNonNull(connections);}
@@ -62,6 +64,8 @@ public final class DiagnosisJdbc {
  private static void validate(Entry e){
   if(e==null||!SYSTEMS.contains(e.codeSystem())||e.code()==null||!CODE.matcher(e.code()).matches()||e.display()==null||e.display().isBlank()||e.display().length()>200
      ||!CERTAINTY.contains(e.certainty())||!ROLES.contains(e.role()))throw new Refused("invalid_diagnosis");
+  if("ICD-10".equals(e.codeSystem())&&!ICD10.matcher(e.code()).matches())throw new Refused("invalid_icd10_code");
+  if(e.codeVersion()!=null&&(e.codeVersion().isBlank()||e.codeVersion().length()>80))throw new Refused("invalid_diagnosis");
   if(e.differentialOf()!=null&&!"SUSPECTED".equals(e.certainty()))throw new Refused("differential_must_be_suspected");
  }
  private void outbox(Connection c,TrustedAccessContext a,UUID id,String type,UUID correlation) throws SQLException {
@@ -95,8 +99,8 @@ public final class DiagnosisJdbc {
     }
    }
   }
-  exec(c,"INSERT INTO encounter_diagnoses (tenant_id,facility_id,diagnosis_id,command_id,encounter_id,patient_id,code_system,code,display,certainty,diagnosis_role,differential_of,status,source,supersedes_id,evidence_note_ref,recorded_by,recorded_at,onset_on) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'ACTIVE','CLINICIAN_ENTERED',?,?,?,?,?)",
-   a.tenantId(),a.facilityId(),id,command,encounter,patient,e.codeSystem(),e.code(),e.display().strip(),e.certainty(),e.role(),e.differentialOf(),supersedes,e.evidenceNoteRef(),a.actorId(),now,e.onsetOn());
+  exec(c,"INSERT INTO encounter_diagnoses (tenant_id,facility_id,diagnosis_id,command_id,encounter_id,patient_id,code_system,code,display,certainty,diagnosis_role,differential_of,status,source,supersedes_id,evidence_note_ref,recorded_by,recorded_at,onset_on,code_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'ACTIVE','CLINICIAN_ENTERED',?,?,?,?,?,?)",
+   a.tenantId(),a.facilityId(),id,command,encounter,patient,e.codeSystem(),e.code(),e.display().strip(),e.certainty(),e.role(),e.differentialOf(),supersedes,e.evidenceNoteRef(),a.actorId(),now,e.onsetOn(),e.codeVersion()==null?null:e.codeVersion().strip());
  }
 
  public Result record(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,Entry e,Instant now){
@@ -156,11 +160,11 @@ public final class DiagnosisJdbc {
   if(!a.permittedPatientIds().contains(patient))throw new Refused("not_found");
   return tx(c->{
    List<Map<String,Object>> out=new ArrayList<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT diagnosis_id,encounter_id,code_system,code,display,certainty,diagnosis_role,status,recorded_by,recorded_at,onset_on FROM encounter_diagnoses WHERE patient_id IN (SELECT patient_chart_records(?)) AND status='ACTIVE' AND certainty<>'RULED_OUT' ORDER BY recorded_at DESC,diagnosis_id LIMIT 500")){
+   try(PreparedStatement s=c.prepareStatement("SELECT diagnosis_id,encounter_id,code_system,code,display,certainty,diagnosis_role,status,recorded_by,recorded_at,onset_on,code_version FROM encounter_diagnoses WHERE patient_id IN (SELECT patient_chart_records(?)) AND status='ACTIVE' AND certainty<>'RULED_OUT' ORDER BY recorded_at DESC,diagnosis_id LIMIT 500")){
     s.setQueryTimeout(5);s.setObject(1,patient);
     try(ResultSet r=s.executeQuery()){while(r.next()){
      Map<String,Object> m=new LinkedHashMap<>();m.put("diagnosisId",r.getString(1));m.put("encounterId",r.getString(2));m.put("codeSystem",r.getString(3));m.put("code",r.getString(4));m.put("display",r.getString(5));m.put("certainty",r.getString(6));m.put("role",r.getString(7));
-     m.put("status",r.getString(8));m.put("recordedBy",r.getString(9));m.put("recordedAt",r.getTimestamp(10).toInstant().toString());m.put("onsetOn",r.getString(11));out.add(m);
+     m.put("status",r.getString(8));m.put("recordedBy",r.getString(9));m.put("recordedAt",r.getTimestamp(10).toInstant().toString());m.put("onsetOn",r.getString(11));m.put("codeVersion",r.getString(12));out.add(m);
     }}
    }
    if(!out.isEmpty())org.medicuria.persistence.RecordReadAudit.write(c,a,patient,"diagnosis:read");
@@ -173,11 +177,11 @@ public final class DiagnosisJdbc {
   need(a,"diagnosis:read");
   return tx(c->{
    List<Map<String,Object>> out=new ArrayList<>();Set<UUID> read=new LinkedHashSet<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT diagnosis_id,code_system,code,display,certainty,diagnosis_role,differential_of,status,supersedes_id,error_reason,recorded_by,recorded_at,onset_on,patient_id FROM encounter_diagnoses WHERE encounter_id=? ORDER BY recorded_at,diagnosis_id")){
+   try(PreparedStatement s=c.prepareStatement("SELECT diagnosis_id,code_system,code,display,certainty,diagnosis_role,differential_of,status,supersedes_id,error_reason,recorded_by,recorded_at,onset_on,patient_id,code_version FROM encounter_diagnoses WHERE encounter_id=? ORDER BY recorded_at,diagnosis_id")){
     s.setQueryTimeout(5);s.setObject(1,encounter);
     try(ResultSet r=s.executeQuery()){while(r.next()){
      Map<String,Object> m=new LinkedHashMap<>();m.put("diagnosisId",r.getString(1));m.put("codeSystem",r.getString(2));m.put("code",r.getString(3));m.put("display",r.getString(4));m.put("certainty",r.getString(5));m.put("role",r.getString(6));
-     m.put("differentialOf",r.getString(7));m.put("status",r.getString(8));m.put("supersedes",r.getString(9));m.put("errorReason",r.getString(10));m.put("recordedBy",r.getString(11));m.put("recordedAt",r.getTimestamp(12).toInstant().toString());m.put("onsetOn",r.getString(13));out.add(m);read.add(r.getObject(14,UUID.class));
+     m.put("differentialOf",r.getString(7));m.put("status",r.getString(8));m.put("supersedes",r.getString(9));m.put("errorReason",r.getString(10));m.put("recordedBy",r.getString(11));m.put("recordedAt",r.getTimestamp(12).toInstant().toString());m.put("onsetOn",r.getString(13));m.put("codeVersion",r.getString(15));out.add(m);read.add(r.getObject(14,UUID.class));
     }}
    }
    for(UUID patient:read)org.medicuria.persistence.RecordReadAudit.write(c,a,patient,"diagnosis:read");

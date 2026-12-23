@@ -235,6 +235,20 @@ final class MedicationPgIntegrationTest {
   assertEquals(true,kept.get("confirmed"));assertEquals(true,kept.get("confirmationRequired"));assertEquals(2L,kept.get("orderVersion"));assertEquals(a.actorId().toString(),kept.get("readBy"));
   assertEquals("Synthetic W1",((List<Map<String,Object>>)kept.get("allergies")).get(0).get("substance"));
  }
+ /** V1357: a medicine that matches a recorded allergy by name asks the same prescriber for a reason, keeps it, and never asks a second person. */
+ @Test @SuppressWarnings("unchecked") void aMedicineThatMatchesARecordedAllergyAsksTheDoctorForAReason()throws Exception{
+  ready();s.configured();s.drugName="Amoxicillin 500 mg capsule";var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);
+  s.allergies(s.fx.scoped(a)).record(a,UUID.randomUUID(),p,allergy("PENICILLIN"),s.now());
+  UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");long r=rev(p);String read=allergiesRead(a,p);
+  var seen=s.svc(a).detail(seeing(a,p),o);assertEquals(true,seen.get("allergyMatchReasonRequired"));
+  assertEquals("SAME_FAMILY",((List<Map<String,Object>>)seen.get("allergyMatches")).get(0).get("kind"));
+  refused("allergy_match_reason_required",()->s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,read,s.now()));
+  assertEquals("DRAFT",str("SELECT status FROM medication_orders WHERE order_id=?",o));
+  s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,read,null,"Tolerated in 2025",s.now());
+  assertEquals("AUTHORIZED",str("SELECT status FROM medication_orders WHERE order_id=?",o));
+  var kept=(Map<String,Object>)s.svc(a).detail(seeing(a,p),o).get("allergiesRead");
+  assertEquals("Tolerated in 2025",kept.get("matchReason"));assertEquals(1,((List<?>)kept.get("matchedAllergies")).size());
+ }
  /** An empty list is not "no allergy": a patient nobody asked needs one tick by the same prescriber, and the database holds it (V1217). */
  @Test void allergiesNeverAssessedAreSaidAndNeedOneTick()throws Exception{
   ready();s.configured();var a=s.prescriber();UUID p=patient(),o=UUID.randomUUID();

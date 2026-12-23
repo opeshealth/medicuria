@@ -13,7 +13,6 @@ import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-inten
 import {PointPosters} from "../../consultation/PointPosters";
 import {readPlaces,usePointPlace,type PointPlace} from "../../consultation/PointDoor";
 import {POINTS_BASE,checkInUrl,readPoints,request,type Point} from "../../../lib/consultation/admin";
-import {arrivalStage} from "../../../lib/consultation/arrivals.mjs";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {facilityZone,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {useHomeSeal} from "../../../lib/nursing/home-seal";
@@ -26,7 +25,7 @@ import {csrfHeader} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
 import {List,ticketNo as screenNo,useReceptionSettings as usePlaceLists,type Col} from "./reception-kit";   // check-in points, phone and waiting room screen pages
 import {alertOutcome} from "../../../lib/alert-outcome";
-import {Chart,Columns,Donut,Empty,HBars,Head,Note,Pill,Problem,Who,call,getJson,reason,receptionStage,shownCount,ticketNo,useDisplayLocale,useRead,type Arrival,type Day,type DayState} from "./reception-kit";
+import {Chart,Columns,Donut,Empty,HBars,Head,Note,Pill,Problem,Who,call,reason,receptionStage,shownCount,ticketNo,useDisplayLocale,useRead,type Arrival,type Day,type DayState} from "./reception-kit";
 import {RECEPTION_QUEUE_API} from "../../../lib/consultation/reception-queue-client";
 import {nursingCall} from "../../../lib/nursing/client";
 import {RECEPTION_VIEWS} from "./reception-views";
@@ -447,11 +446,6 @@ function AlertNurse({t,lang}:{t:T;lang:Lang}){
  return <><button type="button" className="button-secondary" disabled={st==="busy"} aria-busy={st==="busy"} title={msg||undefined} onClick={()=>void send()} data-reception-action="alert-nurse">
   <Ambulance aria-hidden="true"/><span>{t.alertNurse}</span></button><SavedNotice notice={{text:msg,error:st!=="sent",clear:()=>setSt("idle")}} className="toast" data={{"data-reception-said":""}}/></>;
 }
-/** A drawn action with no service behind it yet: kept in its drawn place, switched off, and it says so. */
-function NotYet({icon:I,label,t,data,primary}:{icon:LucideIcon;label:string;t:T;data:string;primary?:boolean}){
- return <button type="button" className={primary?"button-primary":"button-secondary"} disabled title={t.notYet} data-reception-action={data} data-not-available>
-  <I aria-hidden="true"/><span>{label}</span><span className="visually-hidden"> ({t.notYet})</span></button>;
-}
 function Line({title,sub,right,href,onOpen}:{title:string;sub:string;right:ReactNode;href?:string;onOpen?:()=>void}){
  const body=<><span>{title}<small>{sub}</small></span><b>{right}</b></>;
  if(href)return <Link href={href} className="cx-line" onClick={e=>workspaceNavigationIntent(e,href)}>{body}</Link>;
@@ -587,27 +581,6 @@ function PosterPreview({point:p,sheet,lang,onClose}:{point:Point;sheet:"poster"|
 export function pointLinks(p:Pick<Point,"pointId"|"qrToken">,lang:Lang){
  const token=p.qrToken&&/^[A-Za-z0-9_-]{43}$/.test(p.qrToken)?p.qrToken:null;
  return {screen:"/queue-display?point="+encodeURIComponent(p.pointId)+"&lang="+lang,phone:token?"/check-in?point="+token+"&lang="+lang:null};
-}
-function PointRow({point:p,lang,admin,onPrint}:{point:Point;lang:Lang;admin?:string;onPrint:()=>void}){
- const t=TEXT[lang],{departments}=usePlaceLists();
- const where=placeWords(t,usePointPlace(p.pointId,p.revision));
- const doctors=(p.staff??[]).filter(s=>s.role==="DOCTOR").map(s=>s.displayName),others=(p.staff??[]).filter(s=>s.role!=="DOCTOR").map(s=>s.displayName);
- const printable=!!p.qrToken;   // as drawn: a closed point keeps its poster and door card printable
- const adminAct=(icon:LucideIcon,label:string,data:string)=>{const I=icon;return admin
-  ?<Link href={admin} className="button-secondary" onClick={e=>workspaceNavigationIntent(e,admin)} data-point-admin={data}><I aria-hidden="true"/><span>{label}</span></Link>
-  :<button type="button" className="button-secondary" disabled title={t.denied} data-point-admin={data}><I aria-hidden="true"/><span>{label}</span></button>;};
- return <tr data-point={p.pointId}>
-  <td data-label={t.point}><b>{lang==="fr"?p.nameFr:p.nameEn}</b><small>{[lang==="fr"?p.nameEn:p.nameFr,departmentWord(p.department,lang,departments)].filter(Boolean).join(" · ")}</small></td>
-  <td data-label={t.place}>{where||t.notSet}</td>
-  <td data-label={t.doctorNurse}>{doctors.length?<><b>{doctors.join(", ")}</b><small>{others.join(", ")||t.noStaff}</small></>:<Pill tone="warn">{t.noDoctor}</Pill>}</td>
-  <td data-label={t.state}><Pill tone={p.active?"ok":"off"}>{p.active?t.open:t.closed}</Pill></td>
-  <td data-label={t.action}><div className="rc-row-acts">
-   <button type="button" className="button-primary" disabled={!printable} title={printable?undefined:t.noQr} onClick={onPrint} data-point-poster><QrCode aria-hidden="true"/><span>{t.poster}</span></button>
-   <button type="button" className="button-secondary" disabled={!printable} title={printable?undefined:t.noQr} onClick={onPrint} data-point-door-card><DoorOpen aria-hidden="true"/><span>{t.doorCard}</span></button>
-   {adminAct(Pencil,t.edit,"edit")}
-   {adminAct(p.active?Lock:LockOpen,p.active?t.closePoint:t.openPoint,"toggle")}
-  </div></td>
- </tr>;
 }
 
 /** Patient phone as drawn (phonePage()): what a patient sees after scanning, inside a phone frame. It is the point's real check-in page

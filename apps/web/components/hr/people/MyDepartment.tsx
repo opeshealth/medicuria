@@ -3,8 +3,10 @@
  * "My department": the page of the head (or assistant head) of any department, whatever that person's job is. On duty today, the staff, the
  * roster of the week, leave and swaps, and the tasks of the department (kept by the clinical service, shown by its own list). The HR service answers for the caller's own department only and decides every command; the page shows its reasons.
  */
-import {ArrowLeftRight,Building2,CalendarDays,CalendarPlus,Check,ChevronLeft,ChevronRight,ClipboardList,Copy,ListChecks,Pencil,Send,Trash2,Users,UserCheck,X,type LucideIcon} from "lucide-react";
-import {useCallback,useEffect,useState,type ReactNode} from "react";
+import {ArrowLeftRight,Building2,CalendarDays,CalendarPlus,Check,ChevronLeft,ChevronRight,ClipboardList,Copy,History,ListChecks,Pencil,Send,Trash2,Users,UserCheck,X,type LucideIcon} from "lucide-react";
+import Link from "next/link";
+import {useCallback,useContext,useEffect,useState,type ReactNode} from "react";
+import {ViewerAccess} from "../../../lib/app-shell/viewer-access";
 import {call,weekDates,type Failure,type Page,type Result} from "../../../lib/hr/client";
 import {enumLabel,safetyLabel} from "../../../lib/hr/i18n";
 import {ledDepartments,rosterDays,rosterOfWeek,weekLines,type MyDepartment as Dept,type MyDepartments,type RosterRow,type ShiftRow} from "../../../lib/hr/my-department";
@@ -60,6 +62,7 @@ const hours=(a:string,b:string)=>`${showTime(a).split(" ").pop()} → ${showTime
 type Tab="duty"|"staff"|"roster"|"requests"|"tasks";
 export function MyDepartment(){
  const {t}=usePeople();
+ const seesLog=useContext(ViewerAccess)?.["M34.activity"]==="available";
  useFacilityProfile();
  const mine=useAnswer<MyDepartments>(s=>call("GET","me/departments",{signal:s}),"mine");
  const [picked,setPicked]=useState("");const [tab,setTab]=useState<Tab>("duty");
@@ -72,6 +75,7 @@ export function MyDepartment(){
    acts={led.length>1&&d?<DwSelect label={t("Department","Service")} value={d.id} onChange={setPicked}>{led.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</DwSelect>:undefined}/>
   <Answer d={mine}>{()=>!d?<DwEmpty>{t("You are not the head or the assistant head of a department.","Vous n’êtes ni chef ni adjoint d’un service.")}</DwEmpty>:<>
    <DwCard><DwKv rows={[[t("Head","Chef"),(d.head?.name??(d.head?t("name not shown","nom non affiché"):nobody))+(d.headAway?" · "+t("away","absent"):"")],[t("Assistant head","Adjoint"),d.assistant?.name??(d.assistant?t("name not shown","nom non affiché"):nobody)]]}/></DwCard>
+   {seesLog&&<DwCard title={t("Activity log","Journal d’activité")}><p>{t("What the staff of your department did: sign-ins, records opened, orders, medicines and stock.","Ce que le personnel de votre service a fait : connexions, dossiers ouverts, demandes, médicaments et stock.")}</p><Link className="button-secondary" href="/workforce/activity-log" data-my-department-activity=""><History aria-hidden="true"/>{t("Open the activity log","Ouvrir le journal d’activité")}</Link></DwCard>}
    <div className="ptabs" role="tablist" aria-label={t("My department","Mon service")}>{tabs.map(([k,I,l])=><button key={k} type="button" role="tab" aria-selected={tab===k} onClick={()=>setTab(k)}><I aria-hidden="true"/><span>{l}</span></button>)}</div>
    <div className="stack" role="tabpanel" key={d.id+tab}>{tab==="duty"?<OnDuty d={d}/>:tab==="staff"?<StaffTab d={d}/>:tab==="roster"?<RosterTab d={d}/>:tab==="requests"?<Requests d={d}/>:<DwCard label={t("Tasks","Tâches")}><DepartmentTasks departmentId={d.id}/></DwCard>}</div>
   </>}</Answer>

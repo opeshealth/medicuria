@@ -18,9 +18,9 @@ import tools.jackson.databind.json.JsonMapper;
  * contracts/openapi/medicuria-operations-document-store-v1.yaml. Built on the V1240 administration attachment pattern, but the bytes go to
  * the hospital's backup server or drive ({@link DocumentFiles}); the row keeps metadata only. One transaction writes the row, its audit row
  * and an outbox row with opaque ids. A retry with the same command id returns the same row. Never updated or deleted: a retraction is a new
- * row. Reading needs documents:read, storing documents:attach; the facility comes from the grant and row-level security. A job may also be
- * limited to the kinds of file its work needs: documents:kind_incident, documents:kind_ward_record ... A person with at least one such right
- * reads and stores those kinds only; a person with none keeps every kind (a grant issued before the kinds existed, or a doctor).
+ * row. Reading needs documents:read, storing documents:attach; the facility comes from the grant and row-level security. Each job
+ * also names the kinds of file its work needs: documents:kind_incident, documents:kind_ward_record ... A person reads and stores those kinds
+ * only; a person with none opens no file. Doctors and directors hold all six (job_roles_document_kinds_v1.sql, pilot-roles.catalog).
  * Owner modules are a fixed list (the subjects they name belong to them); the size and media type limits are M31 facility settings.
  */
 @Service
@@ -36,7 +36,7 @@ public final class DocumentStore {
 
  private static final String KIND="documents:kind_";
  static boolean mayUse(Set<String> rights,String owner){
-  return rights.stream().noneMatch(p->p.startsWith(KIND))||rights.contains(KIND+owner.replace('-','_'));
+  return rights.contains(KIND+owner.replace('-','_'));
  }
  private static void requireKind(OperationWorkflow.Actor a,String owner){
   if(!mayUse(a.permissions(),owner))throw new WorkflowViolation("capability_denied");

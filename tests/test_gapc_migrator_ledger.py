@@ -55,6 +55,21 @@ class MigratorLedgerGuards(unittest.TestCase):
             (self.work / "out" / name).unlink(missing_ok=True)
         return subprocess.run(["sh", SCRIPT.as_posix()], env=env, capture_output=True, text=True, timeout=300)
 
+    def test_a_file_that_asks_for_it_shares_one_transaction_with_its_overlay(self):
+        self.files(["V1__a.sql", "V20__pair.sql", "V30__c.sql", "R1__a.sql", "R20__pair.sql", "R30__c.sql"])
+        pair = self.services / "svc-core/db/migration/V20__pair.sql"
+        pair.write_text("-- Apply R20 straight after this file: a reason.\nCREATE TABLE t(id int);\n", encoding="utf-8", newline="\n")
+        self.assertEqual(self.migrate().returncode, 0)
+        steps = re.findall(r"^ *(BEGIN;|COMMIT;|\\set migration '\w[\w-]*/([VR]\d+))", self.plan(), re.M)
+        names = [name or word for word, name in steps]
+        self.assertEqual([n for n in names if n[0] in "VR"], ["V1", "R1", "V20", "R20", "V30", "R30"])
+        at = names.index("V20")
+        self.assertEqual(names[at - 1:at + 3], ["BEGIN;", "V20", "R20", "COMMIT;"])
+        (self.services / "svc-core/db/runtime-authority/R20__pair.sql").unlink()
+        refused = self.migrate()
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("needs its R20", refused.stderr)
+
     def plan(self):
         return (self.work / "out" / "plan").read_text(encoding="utf-8")
 

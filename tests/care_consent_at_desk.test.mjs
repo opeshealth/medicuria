@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {careConsentText,CHOICES,consentFailure,consentNotice,consentRequest} from "../apps/web/lib/privacy/care-consent.mjs";
+import {ageFrom,guardianProblem,careConsentText,CHOICES,consentFailure,consentNotice,consentRequest} from "../apps/web/lib/privacy/care-consent.mjs";
 import {isAllowed,safeQuery} from "../apps/web/lib/privacy/proxy-policy.ts";
 const P="11111111-1111-4111-8111-111111111111",Q="22222222-2222-4222-8222-222222222222";
 const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8").replaceAll("\r\n","\n");
@@ -50,6 +50,23 @@ test("both languages carry the same words, and a failure is said loudly",()=>{
  for(const c of CHOICES)assert.ok(careConsentText("fr")[c]);
  assert.match(consentFailure({status:0},"en"),/not saved/);assert.match(consentFailure({status:403},"fr"),/réception/);
 });
+test("a child's consent names the parent or guardian, and nothing is asked where the hospital does not ask",()=>{
+ const day=new Date(2026,11,23);
+ assert.equal(ageFrom("2008-12-23",day),18);assert.equal(ageFrom("2008-12-24",day),17);assert.equal(ageFrom("",day),null);
+ const child={ageYears:9,underAge:18};
+ assert.match(guardianProblem("given",child,"en"),/parent or guardian/);assert.match(guardianProblem("relative",{...child,relativeName:"Mother Synthetic"},"fr"),/tuteur/);
+ assert.equal(guardianProblem("relative",{...child,relativeName:"Mother Synthetic",relationship:"Mother"}),"");
+ // Care and registration never wait for it.
+ for(const c of ["","notpossible","refused"])assert.equal(guardianProblem(c,child),"");
+ assert.equal(guardianProblem("given",{ageYears:9,underAge:0}),"");assert.equal(guardianProblem("given",{ageYears:18,underAge:18}),"");assert.equal(guardianProblem("given",{ageYears:null,underAge:18}),"");
+ const sent=consentRequest("relative",P,{relativeName:"Mother Synthetic",relationship:"Mother",ageYears:9}).body;
+ assert.equal(sent.subjectAgeYears,9);assert.equal(sent.giverRelationship,"Mother");
+ assert.match(consentFailure({status:422,code:"guardian_required"},"en"),/parent or guardian/);
+ assert.match(read("services/privacy-core/db/migration/V012__m32_restriction_takes_effect_and_guardian_of_a_child.sql"),/NOT guardian_needed OR/);
+});
+test("the usual retention periods are one browser route, and only that one",()=>{
+ assert.ok(isAllowed("POST","retention-policies/usual"));assert.ok(!isAllowed("GET","retention-policies/usual"));
+});
 test("the browser reaches the consent routes for one patient only",()=>{
  assert.ok(isAllowed("GET","care-consents"));assert.ok(isAllowed("POST","care-consents"));assert.ok(isAllowed("POST","care-consents/settings"));
  assert.ok(!isAllowed("POST","care-consents/"+P+"/activate"));
@@ -68,6 +85,11 @@ test("the purpose the desk records is the one the patient record asks for",()=>{
  assert.match(java,/PURPOSE="CARE",RECIPIENT="CARE_TEAM",OPERATION="READ"/);
  assert.match(read("deploy/synthetic/init/care-consent-link.sh"),/\|CARE\|CARE_TEAM\|READ/);
  assert.match(read("deploy/synthetic/init/secrets.sh"),/care-consent-link\.sh/);
+ // Nobody asks for a consent that no desk can record: neither the chart nor the kitchen's allergy feed.
+ for(const f of ["init/secrets.sh","compose.e2e.yaml"])assert.doesNotMatch(read("deploy/synthetic/"+f),/SYNTHETIC_E2E_CARE|SYNTHETIC_CARE_TEAM/,f);
+ assert.match(read("deploy/synthetic/init/secrets.sh"),/allergy:feed\|CARE\|CARE_TEAM\|READ/);
+ assert.match(read("deploy/synthetic/compose.e2e.yaml"),/MEDICURIA_NUTRITION_RELAY_RECIPIENT: CARE_TEAM/);
+ assert.match(read("services/clinical-core/db/migration/V1355__m07_kitchen_feed_asks_for_the_care_consent.sql"),/SET consent_recipient='CARE_TEAM'/);
  const catalog=read("deploy/synthetic/init/pilot-roles.catalog");
  for(const who of ["clinician","wardnurse","triagenurse"])assert.match(catalog,new RegExp("^"+who+"\\|privacy\\|\\|m32:care_consent_record$","m"));
 });

@@ -60,4 +60,10 @@ BEGIN
  RETURN NEW;
 END
 $guard$;
+-- The new table is covered by the M39 cell write fence (V145), same idempotent attach call as V1231.
+DO $fence$ BEGIN
+ IF to_regprocedure('public.m39_attach_cell_write_fence()') IS NOT NULL THEN
+  PERFORM public.m39_attach_cell_write_fence();
+ END IF;
+END $fence$;
 COMMIT;

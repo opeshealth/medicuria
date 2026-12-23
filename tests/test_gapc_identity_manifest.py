@@ -37,6 +37,22 @@ def committed(path):
     return path.read_bytes().replace(b"\r\n", b"\n")
 
 
+class EveryUpdateRunsTheFilesAgain(unittest.TestCase):
+    def test_a_file_never_narrows_a_check_that_a_later_file_widened(self):
+        # identity-init.sh applies the whole list at each update. An older list of values would then refuse the rows written since.
+        order = [line for line in (DB / "restore-order.txt").read_text(encoding="utf-8").split() if line.endswith(".sql")]
+        seen = {}
+        for name in order:
+            for stmt in committed(DB / name).decode("utf-8").split(";"):
+                found = re.search(r"ALTER TABLE (\S+) ADD CONSTRAINT (\w+)\s+CHECK", stmt)
+                if found:
+                    seen.setdefault(found.groups(), []).append((name, set(re.findall(r"'([^']*)'", stmt))))
+        self.assertGreater(len(seen), 3)
+        for constraint, uses in seen.items():
+            for name, values in uses:
+                self.assertEqual(values, uses[-1][1], f"{name}: {constraint}")
+
+
 class ManifestMatchesTheRepository(unittest.TestCase):
     def test_it_lists_every_script_once_with_its_checksum(self):
         rows = entries()

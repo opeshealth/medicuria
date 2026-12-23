@@ -10,7 +10,7 @@ import {admission,ok,reject,safeFetch,validUuid} from "./clinical-cell.mjs";
 const BASE="/api/v1/triage/emergency";
 const lower=id=>validUuid(id)&&id===id.toLowerCase();
 const REFUSALS=["own_handover","already_sent","already_accepted","no_handover","wrong_outcome","not_confirmed","command_id_reused","case_closed","bed_in_use","stale_version","not_a_setting","already_decided","own_proposal","own_outcome","no_outcome","outcome_changed","already_confirmed","second_person_required","constraint_violation","conflict","serialization_conflict"];
-export const KINDS=["ARRIVAL_MODE","STAGE","OBS_BED","OBS_REVIEW","OUTCOME","DOCUMENT","CARE_NOTE","ESCALATION","SECOND_OPINION","OUTCOME_CONFIRMED","HANDOVER_SENT","HANDOVER_ACCEPTED","MORTUARY_SENT"];
+export const KINDS=["ARRIVAL_MODE","STAGE","OBS_BED","OBS_REVIEW","OUTCOME","DOCUMENT","CARE_NOTE","ESCALATION","SECOND_OPINION","OUTCOME_CONFIRMED","HANDOVER_SENT","HANDOVER_ACCEPTED","MORTUARY_SENT","POLICE_CASE"];
 const CODE=/^[A-Za-z0-9][A-Za-z0-9 _./-]{0,39}$/;
 const CONTROL=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 

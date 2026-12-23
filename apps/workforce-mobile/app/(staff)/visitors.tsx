@@ -4,6 +4,10 @@ import { View } from 'react-native';
 import { AppText } from '../../src/components';
 import { radius, space, colors, type as typeScale } from '../../src/theme';
 import { blockVisitor, checkOut, issuePass, listBlocked, onSite, OnSite, unblockVisitor, Visitor } from '../../src/g7/api';
+import { passRefusal } from '../../src/drawn/wire/reception/gate';
+import { showDate } from '../../src/drawn/wire/util';
+import { errorWords } from '../../src/drawn/useLoad';
+import { useA11y } from '../../src/a11y/A11yProvider';
 import { useAnnounce } from '../../src/g7/ui';
 import { elapsed, KAvatar, KButton, KField, KIcon, KMessage, KPill, KScreen, KTabs, toneColors, useKit , usePoll } from '../../src/g7/kit';
 import { useT } from '../../src/i18n/g7';
@@ -16,6 +20,7 @@ export default function Visitors() {
   const c = t.k7;
   const k = useKit(true);
   const announce = useAnnounce();
+  const fr = useA11y().language === 'fr';
 
   const [tab, setTab] = useState<Tab>('inside');
   const [site, setSite] = useState<OnSite | null>(null);
@@ -43,30 +48,27 @@ export default function Visitors() {
       const [s, b] = await Promise.all([onSite(), listBlocked()]);
       setSite(s);
       setBlocked(b);
-    } catch (e) { setMsg({ text: e instanceof Error ? e.message : t.error, error: true }); }
-  }, [t.error]);
+    } catch (e) { setMsg({ text: errorWords(e, fr), error: true }); }
+  }, [fr]);
   usePoll(load);
 
   const say = (text: string, error = false) => { setMsg({ text, error }); announce(text); };
   const run = async (fn: () => Promise<string>) => {
     setBusy(true);
-    try { say(await fn()); await load(); } catch (e) { say(e instanceof Error ? e.message : t.error, true); } finally { setBusy(false); }
+    try { say(await fn()); await load(); } catch (e) { say(passRefusal(e)?.split('|')[fr ? 1 : 0] ?? errorWords(e, fr), true); } finally { setBusy(false); }
   };
 
-  const add = () => run(async () => {
-    if (!phone.trim()) throw new Error(t.needPhone);
-    if (!reason.trim()) throw new Error(t.needReason);
+  const add = () => (!phone.trim() ? say(t.needPhone, true) : !reason.trim() ? say(t.needReason, true) : run(async () => {
     await blockVisitor({ phone: phone.trim(), full_name: name.trim() || undefined, id_number: idNo.trim() || undefined, reason: reason.trim() });
     setName(''); setPhone(''); setIdNo(''); setReason(''); setAdding(false);
     return t.blockedDone;
-  });
+  }));
 
-  const issue = () => run(async () => {
-    if (!vName.trim()) throw new Error(t.needVisitorName);
+  const issue = () => (!vName.trim() ? say(t.needVisitorName, true) : run(async () => {
     const pass = await issuePass({ visitorName: vName.trim(), phone: vPhone.trim() || undefined, patientRef: vPatient.trim() || undefined, wardLabel: vWard.trim() || undefined, hours });
     setVName(''); setVPhone(''); setVPatient(''); setVWard(''); setIssuing(false);
     return `${t.issuedCode} ${pass.pass_code}`;
-  });
+  }));
 
   const row = { backgroundColor: k.panel, borderRadius: radius.lg, paddingHorizontal: space(3.5), paddingVertical: space(3), flexDirection: 'row' as const, gap: space(3), alignItems: 'center' as const, borderWidth: k.hc ? 2 : 0, borderColor: colors.ink };
   const danger = toneColors(k, 'danger');
@@ -125,7 +127,7 @@ export default function Visitors() {
       {blocked?.length === 0 && <AppText color={k.muted}>{t.noneBlocked}</AppText>}
       {blocked?.map((v) => {
         const who = v.full_name ?? v.phone ?? '?';
-        const since = v.blocked_at ? new Date(v.blocked_at).toLocaleDateString([], { day: 'numeric', month: 'short' }) : null;
+        const since = v.blocked_at ? showDate(v.blocked_at, fr ? 'fr' : 'en') : null;
         return (
           <View key={v.id} style={[row, { borderWidth: k.hc ? 2 : 1, borderColor: k.hc ? colors.ink : danger.fg, flexWrap: 'wrap' }]}>
             <KIcon ban color={k.hc ? colors.ink : k.p.glacier} />

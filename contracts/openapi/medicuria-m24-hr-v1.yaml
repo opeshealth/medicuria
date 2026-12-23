@@ -648,7 +648,8 @@ paths:
     get:
       operationId: organisation
       summary: Organisation
-      description: Requires `m24:staff_read`.
+      description: Requires `m24:staff_read`. Each department carries `staffIdLetters`, the letters a new staff ID of the department starts with
+        (setting `staff_id_department_letters`).
       x-permission: m24:staff_read
       responses:
         '401':
@@ -3017,7 +3018,9 @@ paths:
     get:
       operationId: shiftAuthority
       summary: Shift authority
-      description: Requires `m24:shift_authority_read`.
+      description: Requires `m24:shift_authority_read`. `shifts` lists the published shifts, `withheld` the published shifts that give no authority.
+        `notAllowedToWork` lists `{actor_id, reason}` for every account whose person HR has stopped, with or without a shift - SUSPENDED, LEFT
+        or LICENCE_EXPIRED (the last verified licence or registration ran out and no renewal is waiting for a check).
       parameters:
       - name: horizonMinutes
         in: query
@@ -3187,7 +3190,7 @@ paths:
     get:
       operationId: attendance
       summary: Attendance
-      description: Requires `m24:attendance_review`.
+      description: Requires `m24:attendance_read` (reading only), `m24:attendance_review` (review).
       parameters:
       - name: staffId
         in: query
@@ -3238,6 +3241,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+      x-permission-by:
+        reading only: m24:attendance_read
+        review: m24:attendance_review
     post:
       operationId: capture
       summary: Capture
@@ -9296,6 +9302,7 @@ components:
 x-permissions:
   vocabulary:
   - m24:attendance_capture
+  - m24:attendance_read
   - m24:attendance_review
   - m24:comp_read
   - m24:confidential_read

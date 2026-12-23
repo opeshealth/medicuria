@@ -9,7 +9,7 @@
  * by screen readers (Btn `why`, Unread).
  */
 import {SavedNotice,useSavedNotice} from "../../../ui/SavedNotice";
-import {useEffect,useId,useRef,useState,type ComponentType,type ReactNode,type SVGProps} from "react";
+import {useEffect,useId,useRef,type ComponentType,type ReactNode,type SVGProps} from "react";
 import Link from "next/link";
 import {X} from "lucide-react";
 import {useShellLanguage} from "../../../../lib/app-shell/lang-sync";

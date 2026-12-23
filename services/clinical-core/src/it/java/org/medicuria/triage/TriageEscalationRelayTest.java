@@ -47,6 +47,19 @@ class TriageEscalationRelayTest {
   assertEquals(2,seen.size());assertNotEquals(seen.get(0).get("title"),seen.get(1).get("title"));
   for(var m:seen){assertEquals("alert:doctor-on-duty",m.get("recipientRef"));assertEquals("CRITICAL",m.get("severity"));assertFalse(m.toString().contains(P.toString()));}
  }
+ @Test void aDueReassessmentTellsTheTriageNursesWithoutPatientData()throws Exception{
+  var seen=new ArrayList<Map<String,Object>>();
+  new TriageEscalationRelay(m37(seen,accepted())).publish(event(TriageEscalationRelay.REASSESS_DUE));
+  var sent=seen.getFirst();
+  assertEquals("alert:emergency",sent.get("recipientRef"));assertEquals("HIGH",sent.get("severity"));
+  assertFalse(sent.toString().contains(P.toString())||sent.toString().contains(CASE.toString()));
+ }
+ @Test void aReassessmentThatCannotBeCheckedStaysPending(){
+  var seen=new ArrayList<Map<String,Object>>();
+  TriageEscalationRelay.ScopedConnections down=a->{throw new java.sql.SQLException("down");};
+  assertThrows(ClinicalOutboxDispatcher.Unavailable.class,()->new TriageEscalationRelay(m37(seen,accepted()),down).publish(event(TriageEscalationRelay.REASSESS_DUE)));
+  assertTrue(seen.isEmpty());
+ }
  @Test void onlyTheLimitOfTheAgeIsApplied(){
   var every=new org.medicuria.observation.api.CriticalLimits.Limit(UUID.randomUUID(),"HEART_RATE","/min",new java.math.BigDecimal("1"),new java.math.BigDecimal("2"),null,null);
   var baby=new org.medicuria.observation.api.CriticalLimits.Limit(UUID.randomUUID(),"HEART_RATE","/min",null,new java.math.BigDecimal("9"),0,12);

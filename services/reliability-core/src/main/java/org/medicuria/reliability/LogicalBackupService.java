@@ -253,7 +253,7 @@ public class LogicalBackupService {
    long hours=FacilitySettings.number(c,"backup_full_interval_hours");
    Object last=db.rows("SELECT max(finished_at) AS last FROM medicuria_reliability.backups WHERE kind='FULL' AND status<>'VERIFICATION_FAILED'").getFirst().get("last");
    Instant now=db.clock.instant(),due=last==null?now:Instant.parse((String)last).plus(Duration.ofHours(hours));
-   return m("intervalHours",hours,"retentionDays",FacilitySettings.number(c,"backup_retention_days"),"lastFullAt",last,"nextDueAt",due.toString(),"due",!due.isAfter(now),"targets",cfg.names());
+   return m("intervalHours",hours,"retentionDays",FacilitySettings.number(c,"backup_retention_days"),"lastFullAt",last,"nextDueAt",due.toString(),"due",!due.isAfter(now),"targets",cfg.names(),"keyRef",cfg.facilityKeyRef(a.cell(),a.facility()));
   });
  }
 

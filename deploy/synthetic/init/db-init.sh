@@ -4,6 +4,7 @@
 set -eu
 export PGHOST=postgres PGUSER=postgres PGPASSWORD="$(cat /run/medicuria/postgres_password)"
 PSQL="psql -v ON_ERROR_STOP=1 -q"
+. "$(dirname "$0")/source-db.sh"
 ATTRS="LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS"
 
 until pg_isready -q; do sleep 1; done
@@ -96,6 +97,8 @@ for f in /authority/*.sql; do
   [ -f "$f" ] || continue
   filename=$(basename "$f")
   db=${filename%%__*}
+  # Staff sign-in and identity have no database yet at this point; audit-links.sh applies theirs.
+  made_later "$db" && continue
   # An empty database name makes psql fall back to the current user's database.
   dir_for "$db" >/dev/null || exit 1
   if ! $PSQL -d "$db" -f "$f" >/tmp/out 2>&1; then echo "FAIL authority $(basename "$f"): $(grep -m1 ERROR /tmp/out)"; rc=1; fi

@@ -65,6 +65,11 @@ public class BackupConfig {
    return out;
   }catch(IOException e){throw new IllegalStateException("backup_auto_scope_invalid");}
  }
+ /** The key reference this facility's automatic backups use, so that nobody has to know it to take one by hand; null when none is set up. Never the key. */
+ String facilityKeyRef(UUID cell,UUID facility){
+  try{return autoScopes().stream().filter(s->s.cell().equals(cell)&&s.facility().equals(facility)).map(AutoScope::keyRef).findFirst().orElse(null);}
+  catch(IllegalStateException e){return null;}
+ }
  public List<String> names(){return targets.stream().map(Target::name).toList();}
  Target target(String name){return targets.stream().filter(t->t.name().equals(name)).findFirst().orElseThrow(()->new Violation("backup_target_unknown"));}
  Path archive(String file){

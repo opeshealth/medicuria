@@ -10,11 +10,17 @@ import { AppText, Card, ListRow, RowAction, StateView } from '../../src/componen
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
 import { SectionTitle } from '../../src/g8/ui';
-import { errorText } from '../../src/consult/text';
+import { codeWords, pick, plain } from '../../src/drawn/wire/money/kit';
+import { WORKING } from '../../src/drawn/wire/money/insurance';
 import { money } from '../../src/g7/api';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { claimHistory, getClaim, listClaims, listPayers, type ClaimDetail, type ClaimRow, type Transition } from '../../src/director/claims';
 import { useDirectorText } from '../../src/director/text';
+
+/** What the insurer answered, on a claim (PAID, PARTIAL, DENIED) and on an appeal (UPHELD: the refusal stays; OVERTURNED: it is lifted). */
+const ANSWER: Record<string, string> = {
+  PAID: 'Accepted|Acceptée', PARTIAL: 'Accepted in part|Acceptée en partie', DENIED: 'Refused|Refusée', UPHELD: 'Refusal kept|Refus maintenu', OVERTURNED: 'Refusal lifted|Refus levé', SUBMITTED: 'Waiting for the answer|En attente de réponse',
+};
 
 export default function BillingOffice() {
   const t = useDirectorText();
@@ -26,6 +32,8 @@ export default function BillingOffice() {
   const [refreshing, setRefreshing] = useState(false);
   const [open, setOpen] = useState<{ id: string; detail: ClaimDetail | null; history: Transition[]; error: string | null } | null>(null);
   const loc = t.lang === 'fr' ? 'fr-FR' : 'en-GB';
+  const stage = (code?: string | null) => (code ? pick(WORKING[code]?.label ?? codeWords(code), t.lang) : '—');
+  const answer = (code?: string | null) => (code ? pick(ANSWER[code] ?? codeWords(code), t.lang) : '');
   const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(loc, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
   const load = useCallback(async () => {
@@ -33,7 +41,7 @@ export default function BillingOffice() {
     try {
       const [c, p] = await Promise.all([listClaims(), listPayers().catch(() => [])]);
       setClaims(c); setPayers(Object.fromEntries(p.map((x) => [x.id, x.name])));
-    } catch (e) { setErr(errorText(e, t.lang)); }
+    } catch (e) { setErr(plain(e, t.lang)); }
   }, [t.lang]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (canRead) void load(); }, [canRead, load]);
@@ -44,7 +52,7 @@ export default function BillingOffice() {
     setOpen({ id, detail: null, history: [], error: null });
     Promise.all([getClaim(id), claimHistory(id)])
       .then(([detail, history]) => setOpen((o) => (o?.id === id ? { id, detail, history, error: null } : o)))
-      .catch((e) => setOpen((o) => (o?.id === id ? { ...o, error: errorText(e, t.lang) } : o)));
+      .catch((e) => setOpen((o) => (o?.id === id ? { ...o, error: plain(e, t.lang) } : o)));
   };
 
   const detail = (c: ClaimRow) => {
@@ -56,7 +64,7 @@ export default function BillingOffice() {
       <View style={{ gap: space(2) }}>
         <AppText weight="semibold">{t.payerReplies}</AppText>
         {d.adjudications.length === 0 ? <AppText variant="secondary">{t.none}</AppText> : d.adjudications.map((a) => (
-          <ListRow key={a.id} title={`${a.outcome} · ${money(a.approved_minor, c.currency)}`} subtitle={`${t.remittance}: ${a.remittance_ref}`}
+          <ListRow key={a.id} title={`${answer(a.outcome)} · ${money(a.approved_minor, c.currency)}`} subtitle={`${t.remittance}: ${a.remittance_ref}`}
             values={[
               { label: t.status, value: a.status === 'CONFIRMED' ? `${t.confirmed} ${day(a.confirmed_at)}` : `${t.recorded} ${day(a.recorded_at)}`, tone: a.outcome === 'DENIED' ? 'danger' : a.outcome === 'PARTIAL' ? 'warning' : 'success' },
               { label: t.denied, value: String(a.denied_lines?.length ?? 0) },
@@ -64,12 +72,12 @@ export default function BillingOffice() {
         ))}
         <AppText weight="semibold">{t.appeals}</AppText>
         {d.appeals.length === 0 ? <AppText variant="secondary">{t.none}</AppText> : d.appeals.map((a) => (
-          <ListRow key={a.id} title={`${t.ground}: ${a.ground_code}`} subtitle={a.status === 'DECIDED' ? `${t.decision}: ${a.outcome ?? ''}${a.approved_minor != null ? ` · ${money(a.approved_minor, c.currency)}` : ''}` : a.status} />
+          <ListRow key={a.id} title={`${t.ground}: ${a.ground_code}`} subtitle={a.status === 'DECIDED' ? `${t.decision}: ${answer(a.outcome)}${a.approved_minor != null ? ` · ${money(a.approved_minor, c.currency)}` : ''}` : answer(a.status)} />
         ))}
         <AppText weight="semibold">{t.settlement}</AppText>
         {d.settlement ? <ListRow title={money(d.settlement.amount_minor, d.settlement.currency)} subtitle={`${t.paymentRef}: ${d.settlement.payment_ref} · ${day(d.settlement.settled_at)}`} /> : <AppText variant="secondary">{t.none}</AppText>}
         <AppText weight="semibold">{t.history}</AppText>
-        {open.history.map((h) => <AppText key={`${h.version}-${h.occurred_at}`} variant="secondary">{`${day(h.occurred_at)} · ${h.from_status ?? '—'} → ${h.to_status}`}</AppText>)}
+        {open.history.map((h) => <AppText key={`${h.version}-${h.occurred_at}`} variant="secondary">{`${day(h.occurred_at)} · ${stage(h.from_status)} → ${stage(h.to_status)}`}</AppText>)}
       </View>
     );
   };
@@ -89,7 +97,7 @@ export default function BillingOffice() {
             {claims?.map((c) => {
               const payer = payers[c.payer_id] ?? '—';
               return (
-                <ListRow key={c.id} title={payer} subtitle={`${t.status}: ${c.status}`} accessibilityLabel={`${payer}, ${c.status}, ${money(c.total_minor, c.currency)}`}
+                <ListRow key={c.id} title={payer} subtitle={`${t.status}: ${stage(c.status)}`} accessibilityLabel={`${payer}, ${stage(c.status)}, ${money(c.total_minor, c.currency)}`}
                   values={[
                     { label: t.total, value: money(c.total_minor, c.currency) },
                     { label: t.approved, value: c.approved_minor != null ? money(c.approved_minor, c.currency) : '—' },

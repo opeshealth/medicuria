@@ -172,12 +172,13 @@ written into the secrets volume by `deploy/synthetic/init/round3-links.sh`: `sec
 | `MEDICURIA_INSURANCE_REMINDERS_BASE_URL`, `_TOKEN_ENDPOINT`, `_CLIENT_ID`, `_CLIENT_SECRET_FILE`, `_AUDIENCE`, `_MAX_ATTEMPTS`, `_RETRY_SECONDS`, `_LEASE_SECONDS`, `_BATCH`, `_INTERVAL_SECONDS`, `_TIMEOUT_SECONDS` | insurance-core | compose.e2e.yaml | Same file |
 | `MEDICURIA_INSURANCE_REMINDERS_SERVICE_ACTOR_ID`, `_SCOPES` and `/run/medicuria/reminders_client_secret` | insurance-core | service.env; client `medicuria-synthetic-m20-reminders` with `m37:create` plus an operations workforce grant (`seed/ops_grants.txt`) | round3-links.sh, then `refresh-ops-grants.sh` |
 | `MEDICURIA_REFERRALS_REMINDERS_*` (same names) | referrals-core | compose.e2e.yaml + service.env; client `medicuria-synthetic-m16-reminders` | As for insurance |
+| `MEDICURIA_SPECIALTY_BILLING_*` (same names) and `/run/medicuria/billing_client_secret` | specialty-core | compose.e2e.yaml + service.env; client `medicuria-synthetic-m17-sessions` with `m19:session_capture` plus an operations workforce grant | As for insurance |
 | M37 role routes `role:INSURANCE_OFFICER`, `role:REFERRAL_COORDINATOR` and templates `M20_PAYER_CHASE`, `M16_REFERRAL_ANSWER` | operations-core | `m37-seed` service (seed-m37-routing.mjs reads `m37-seed/role-routes.json`): insurance officer job and receptionist job | Run `m37-seed` once on live too |
 | `MEDICURIA_OPS_MORTUARY_DEATH_GATE_MODE` | operations-core | `synthetic-unlinked` in compose.e2e.yaml (with the three synthetic switches) | `deny` in compose.live.yaml until `clinical-http` (`_BASE_URI`, `_TOKEN`) is configured |
 | IT administrator: `m31:read,create,amend`, `m35:replay_request,replay_review,app_review`, `m36:gateway` | issuer personas | `init/pilot-roles.catalog` (itadmin, applied to the IT administrator job) | Production job-role catalogue |
 
 Order on an existing stack: secrets-init with `refresh-personas.sh`, restart `oidc-issuer`, `refresh-ops-grants.sh` in the seed container,
-recreate `portal-core`, `hr-payroll-core`, `operations-core`, `insurance-core`, `referrals-core`, then run `m37-seed`. Recreating portal-core,
+recreate `portal-core`, `hr-payroll-core`, `operations-core`, `insurance-core`, `referrals-core`, `specialty-core`, then run `m37-seed`. Recreating portal-core,
 insurance-core or referrals-core before the script has run stops them at start-up (partial connection), by design.
 
 ## Staff sign-in back channel: screen lock and emergency-access PIN step-up (19 December 2026)

@@ -106,7 +106,7 @@ public final class HandoffProbe {
   Class<?>[] dated={persona,String.class,long.class};
   Object both=make.newInstance("k","l","s","t","f","c",Map.of("svc-operations",List.of("m22:read"),"svc-clinical",List.of()));
   String opsAt=new String(Base64.getUrlDecoder().decode(((String)call("mint",dated,both,"svc-operations",signed)).split("\\.")[1])),careAt=new String(Base64.getUrlDecoder().decode(((String)call("mint",dated,both,"svc-clinical",signed)).split("\\.")[1]));
-  System.out.println("SIGNEDINAT "+opsAt.contains("\"auth_time\":"+signed+",")+" "+careAt.contains("\"auth_time\":"+signed+","));
+  System.out.println("SIGNEDINAT "+opsAt.contains("\"auth_time\":"+signed+",")+" "+careAt.contains("\"auth_time\":"+signed+",")+(careAt.contains("\"mfa\":false")?" one factor":""));
   // Far more unfinished sign-ins than any hospital has: the newest still works and the memory stays small.
   String last=null;for(int i=0;i<5100;i++)last=(String)call("startStaffSignin",new Class<?>[]{Map.class},q);
   Field waiting=Class.forName("Issuer").getDeclaredField("PENDING");waiting.setAccessible(true);
@@ -180,7 +180,7 @@ class StaffSigninHandoff(unittest.TestCase):
         self.assertEqual(self.lines["USED"], "true true false false false false false false 4", "only a clear no refuses; each session was asked about once")
 
     def test_services_hear_when_the_person_signed_in(self):
-        self.assertEqual(self.lines["SIGNEDINAT"], "true false", "the clinical contract keeps the time of the token")
+        self.assertEqual(self.lines["SIGNEDINAT"], "true true one factor", "every service hears the real time, and one factor is not called two")
 
     def test_unfinished_sign_ins_never_fill_the_memory_or_stop_the_next_person(self):
         self.assertEqual(self.lines["WAITING"], "5000 GRANT clinician https://app.example.org/cb web-state-1")
@@ -230,6 +230,20 @@ public final class ReviewersProbe {
    String s=(String)m("firstSession",persona,String.class,String.class,String.class).invoke(null,ps.get("jobnurse"),"web",null,how),next=(String)m("renew",String.class,String.class).invoke(null,s,"web");
    out.append(next.indexOf('.')<0?next:new String(Base64.getUrlDecoder().decode(next.split("\\.")[1])).contains("\"medicuria_sign_in\":\""+how+"\"")).append(' ');}
   System.out.println("RENEW "+out.toString().strip());
+  // One click and no sign-in pages: the sign-in service is told, again when it did not answer; a sign-in by password is written down by the pages themselves.
+  var told=Collections.synchronizedList(new ArrayList<String>());
+  set("oneClickRecord",(Predicate<String>)f->{told.add(f);return told.size()>1;});
+  Method issue=m("issueCode",HttpExchange.class,persona,String.class,String.class,String.class,String.class,String.class,String.class),challenge=m("challenge",String.class);
+  Field cf=Class.forName("Issuer").getDeclaredField("CODES");cf.setAccessible(true);
+  StringBuilder record=new StringBuilder();
+  for(String how:new String[]{"password","reviewer"}){
+   ((Map<?,?>)cf.get(null)).clear();
+   issue.invoke(null,new Ask("GET",base,""),ps.get("jobnurse"),challenge.invoke(null,"verifier-1"),"https://h.test/cb","st","web",null,how);
+   Ask t2=new Ask("POST","","grant_type=authorization_code&client_id=web&redirect_uri=https%3A%2F%2Fh.test%2Fcb&code_verifier=verifier-1&code="+((Map<?,?>)cf.get(null)).keySet().iterator().next());
+   m("token",HttpExchange.class).invoke(null,t2);
+   for(int i=0;i<60&&how.equals("reviewer")&&told.size()<2;i++)Thread.sleep(100);
+   record.append(t2.code).append(' ').append(told.size()).append(' ');}
+  System.out.println("RECORD "+record.toString()+(told.size()==2&&told.get(0).equals(told.get(1))&&told.get(0).matches("user_ref="+sub+"&session_id=[0-9a-f]{32}")));
  }
 }
 """
@@ -270,6 +284,9 @@ class ReviewersOnly(unittest.TestCase):
 
     def test_a_made_up_old_or_moved_ticket_opens_nothing(self):
         self.assertEqual(self.lines["FORGED"], " ".join(["403"] * 6), "other key, changed, old, other account, other attempt, other challenge")
+
+    def test_a_one_click_sign_in_is_told_to_the_sign_in_audit(self):
+        self.assertEqual(self.lines["RECORD"], "200 0 200 2 true", "never for a password sign-in; repeated with the same session until it is written")
 
     def test_the_web_servers_ticket_opens_the_job_marked_as_a_reviewers(self):
         self.assertEqual(self.lines["TICKET"], "303-code reviewer")

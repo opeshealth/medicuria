@@ -5,6 +5,7 @@
  * Rendered for the nurse (R06) only, from the marked block in NurseDashboard.tsx.
  */
 import {useEffect,useState} from "react";
+import {WordIcon} from "../ui/WordIcon";
 import {readRecordedAssessment} from "../triage/signed-cases";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {activityWords,parseOwnActivity,type ActivityItem} from "../../lib/clinical/own-activity";
@@ -67,7 +68,7 @@ export function LatestActivity({lang}:{lang:Lang}){
   <h2 id="nurse-activity">{t.activityTitle}</h2><small>{t.activitySub}</small>
   {words?<p className="g" role={rows==="failed"?"alert":"status"}>{words}</p>
    :<table className="list-rows cx-tb" aria-labelledby="nurse-activity">
-    <thead><tr><th scope="col">{t.time}</th><th scope="col">{t.patient}</th><th scope="col">{t.what}</th></tr></thead>
+    <thead><tr><th scope="col"><WordIcon words={t.time}/>{t.time}</th><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={t.what}/>{t.what}</th></tr></thead>
     <tbody>{list.map((r,i)=><tr key={r.id||i}><td data-label={t.time}><time dateTime={r.at}>{showTime(r.at,{part:"time"})}</time></td>
      <td data-label={t.patient}><b>{name(r.patientId)}</b></td><td data-label={t.what}>{activityWords(r,lang)}</td></tr>)}</tbody>
    </table>}

@@ -12,7 +12,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {cachedGetJson} from "../../lib/request-cache.mjs";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
-import {Activity,Printer,TestTubeDiagonal,ArrowLeftRight,ArrowRightLeft,Banknote,Barcode,BarChart3,Bed,BookOpen,Box,Building2,Calendar,ChartColumn,Clock,HeartPulse,History,Hospital,House,LayoutDashboard,Microscope,ChevronDown,CircleHelp,CircleUserRound,ClipboardList,FileText,FlaskConical,HeartHandshake,Home,Keyboard,LayoutGrid,Link as LinkIcon,ListChecks,ListOrdered,Lock,LogIn,LogOut,Menu,MessageSquare,MessagesSquare,Monitor,Moon,OctagonAlert,Package,Pill,QrCode,Search,Settings,ShieldCheck,ShoppingCart,Smartphone,Stethoscope,Sun,TestTube,Truck,Tv,Undo2,User,UserCheck,UserPlus,Users,UsersRound,Wallet,Wifi,WifiOff,X,type LucideIcon,CheckCheck,FileBadge,Folders,Landmark,Receipt,ReceiptText,Tags,BriefcaseMedical,Calculator,CalendarClock,CalendarDays,CirclePlus,ClipboardCheck,Diff,DoorOpen,Droplet,FileOutput,FilePlus,FileSpreadsheet,GitCompare,IdCard,Image as ImageIcon,Inbox,Layers,LockKeyhole,MessageSquareWarning,PackageCheck,PackageMinus,PiggyBank,Radiation,Repeat,Replace,Route as RouteIcon,Scale,ScanBarcode,ScanLine,Send,Shapes,ShoppingBasket,Signature,SlidersHorizontal,SquareCheck,Store,Tag,Thermometer,Trash2,TriangleAlert,Warehouse,Wrench} from "lucide-react";
+import {Activity,Printer,TestTubeDiagonal,ArrowLeftRight,ArrowRightLeft,Banknote,Barcode,BarChart3,Bed,BookOpen,Box,Building2,Calendar,ChartColumn,Clock,HeartPulse,History,Hospital,House,LayoutDashboard,Microscope,ChevronDown,CircleHelp,CircleUserRound,ClipboardList,FileText,FlaskConical,HeartHandshake,Keyboard,LayoutGrid,Link as LinkIcon,ListChecks,ListOrdered,Lock,LogIn,LogOut,Menu,MessageSquare,MessagesSquare,Monitor,Moon,OctagonAlert,Package,Pill,QrCode,Search,Settings,ShieldCheck,ShoppingCart,Smartphone,Stethoscope,Sun,TestTube,Truck,Tv,Undo2,User,UserCheck,UserPlus,Users,UsersRound,Wallet,Wifi,WifiOff,X,type LucideIcon,CheckCheck,FileBadge,Folders,Landmark,Receipt,ReceiptText,Tags,BriefcaseMedical,Calculator,CalendarClock,CalendarDays,CirclePlus,ClipboardCheck,Diff,DoorOpen,Droplet,FileOutput,FilePlus,FileSpreadsheet,GitCompare,IdCard,Image as ImageIcon,Inbox,Layers,LockKeyhole,MessageSquareWarning,PackageCheck,PackageMinus,PiggyBank,Radiation,Repeat,Replace,Route as RouteIcon,Scale,ScanBarcode,ScanLine,Send,Shapes,ShoppingBasket,Signature,SlidersHorizontal,SquareCheck,Store,Tag,Thermometer,Trash2,TriangleAlert,Warehouse,Wrench} from "lucide-react";
 import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import {OWN_SEARCH_WORDS,patientSearchBy} from "../../lib/registry/own-patients.ts";
 import {profileHome} from "../../lib/app-shell/role-profile.mjs";
@@ -39,6 +39,7 @@ import {READS_BACK} from "../../lib/steady-reads.mjs";
 import {oneAtATime} from "./session-keeper.mjs";
 import {ACTIVITY_EVENTS,LAST_USED_STORE,LOCK_CHANNEL,LOCK_NAME_STORE,SCREEN_LOCK_ROUTE,coverAfter,idleDelay,idleLeft,lastUsedEntry,lockChange,lockMarkerPresent,warningLength} from "./screen-lock.mjs";
 import {MODULE_ICONS} from "./module-icons.mjs";
+import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {appliedTheme,DARK_THEME_PREVIEW,decodePreferences,encodePreferences,PREFERENCE_KEY} from "../../lib/workforce-preferences.mjs";
 
 /** The person's own pages, reached from the account menu: preferences and accessibility (G-S06), help and support (G-S11). Never a role page. */
@@ -268,7 +269,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  useEffect(()=>{setOpen(false);setProfileOpen(false);},[pathname]);
  useEffect(()=>{
-  const sync=()=>{if(nextShellFocus&&nextShellFocus!==window.location.pathname)nextShellFocus=null;setCurrentHref(window.location.pathname+window.location.search+window.location.hash);};
+  const sync=()=>{if(nextShellFocus&&nextShellFocus!==fullAddress().pathname)nextShellFocus=null;setCurrentHref(fullAddress().pathname+fullAddress().search+window.location.hash);};
   sync();
   window.addEventListener("popstate",sync);
   window.addEventListener("hashchange",sync);
@@ -284,7 +285,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
   if(nextShellFocus!==pathname){nextShellFocus=null;return;}
   // Consume after the frame so StrictMode replay can cancel and reschedule safely.
   const frame=requestAnimationFrame(()=>{
-   if(nextShellFocus!==pathname||window.location.pathname!==pathname)return;
+   if(nextShellFocus!==pathname||fullAddress().pathname!==pathname)return;
    nextShellFocus=null;
    document.getElementById("app-content")?.focus({preventScroll:true});
   });
@@ -297,8 +298,8 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
    nextShellFocus=null;
    if(typeof href!=="string")return;
    try{
-    const destination=new URL(href,window.location.href);
-    if(destination.origin===window.location.origin&&destination.pathname!==window.location.pathname&&FOCUS_DESTINATIONS.has(destination.pathname))nextShellFocus=destination.pathname;
+    const destination=new URL(href,fullAddress().href);
+    if(destination.origin===window.location.origin&&destination.pathname!==fullAddress().pathname&&FOCUS_DESTINATIONS.has(destination.pathname))nextShellFocus=destination.pathname;
    }catch{/* Invalid or external hints never control focus. */}
   };
   const back=()=>{nextShellFocus=null;};
@@ -368,7 +369,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  /* total-reception: an old page of a fully drawn role opens its drawn page instead (the old screens stay for the roles that still use them). */
  const drawnReplacement=shell==="workforce"&&drawn?.replaces&&activeScreenId&&!(drawn.keep??[]).includes(activeScreenId)?drawn.replaces[activeScreenId]??drawn.replaces["*"]??null:null;
  // A search goes along to the drawn page, so it opens filtered: its number only (search-words.ts), never the words.
- useEffect(()=>{if(!drawnReplacement)return;const q=new URLSearchParams(window.location.search).get("search");
+ useEffect(()=>{if(!drawnReplacement)return;const q=new URLSearchParams(fullAddress().search).get("search");
   router.replace(q?drawnReplacement+(drawnReplacement.includes("?")?"&":"?")+"search="+encodeURIComponent(q):drawnReplacement);},[drawnReplacement,router]);
  // The reception drawing (4-reception.html): its typed search and bell are this role's only.
  const reception=drawn?.role==="reception";
@@ -739,6 +740,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
         <ul>
          <li><Link href="/workforce/my-profile" onClick={event=>navigateIntent(event,"/workforce/my-profile")}><CircleUserRound size={20} aria-hidden="true"/>{t.myProfile}</Link></li>
          <li><Link prefetch={false} href="/workforce/print-lists" onClick={event=>navigateIntent(event,"/workforce/print-lists")} data-shell-print-lists><Printer size={20} aria-hidden="true"/>{lang==="fr"?"Listes à imprimer":"Print lists"}</Link></li>
+         {state.statuses["M34.activity"]==="available"&&<li><Link prefetch={false} href="/workforce/activity-log" onClick={event=>navigateIntent(event,"/workforce/activity-log")} data-shell-activity-log><History size={20} aria-hidden="true"/>{lang==="fr"?"Journal d’activité":"Activity log"}</Link></li>}
          {preferencesHref&&<li><Link href={preferencesHref} onClick={event=>navigateIntent(event,preferencesHref)}><Settings size={20} aria-hidden="true"/>{t.preferences}</Link></li>}
          {helpHref&&<li><Link href={helpHref} onClick={event=>navigateIntent(event,helpHref)}><CircleHelp size={20} aria-hidden="true"/>{t.help}</Link></li>}
          {canListAreas&&<li><button type="button" className={styles.profileMenuAction} aria-haspopup="dialog" data-shell-all-areas onClick={()=>{setProfileOpen(false);setPagesOpen(true);}}><LayoutGrid size={20} aria-hidden="true"/>{t.allAreas}</button></li>}

@@ -68,7 +68,7 @@ scheduling|*|clear||appointments, slots, waiting list and message queues
 signin|*|keep||sign-in accounts, settings and history
 specialty|audit_events package_definitions package_activations compiled_definition_installations correlation_issuers closure_reasons statistics_settings|keep||audit history, specialty packages and settings
 specialty|*|clear||episodes, assessments and message queues
-clinical|clinical_read_audit consultation_audit patient_registration_audit patient_registration_review_audit safety_command_audit|orphans||audit history: only the lines about removed patients go, all others stay
+clinical|clinical_read_audit consultation_audit patient_registration_audit patient_registration_review_audit safety_command_audit triage_command_audit|orphans||audit history: only the lines about removed patients go, all others stay
 clinical|lab_qc_plan_versions|orphans||quality-control plans of analysers that stay
 clinical|hospital_cells hospital_tenants hospital_facilities|keep||the installation itself
 clinical|bindings|keep||delivery authority of this installation

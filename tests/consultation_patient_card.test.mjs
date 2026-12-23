@@ -1,4 +1,5 @@
 import test from "node:test";
+import {rememberPatientNumbers} from "../apps/web/lib/registry/patient-number.mjs";
 import assert from "node:assert/strict";
 import {patientQrPayload,recordNumber,initials,phoneOf,maskPhone,bloodGroupOf,visitFromQueue} from "../apps/web/lib/consultation/patient-card.mjs";
 
@@ -8,7 +9,9 @@ const E="9f1e2d3c-1111-4222-8333-444455556666";
 test("QR and record number carry only the patient reference, in the wristband format scanners read",()=>{
  assert.equal(patientQrPayload(P.toUpperCase()),"MEDICURIA:PATIENT:"+P);
  assert.equal(patientQrPayload("Hervé Fotsing"),null);
- assert.equal(recordNumber(P),"03BCDAC6");
+ assert.equal(recordNumber(P),null,"never a piece of the reference");
+ globalThis.window??={};rememberPatientNumbers({patientId:P,patientNumber:"SPH-0000123"});delete globalThis.window;
+ assert.equal(recordNumber(P),"SPH-0000123");
  assert.equal(recordNumber(""),null);
 });
 

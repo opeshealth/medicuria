@@ -68,6 +68,23 @@ class SpecialtyPgIntegrationTest{
   admin.update("INSERT INTO medicuria_specialty.correlation_issuers VALUES(?::regrole,?,?,?, ?,true)",role,role,CELL,FAC,module);
   return new JdbcTemplate(ds(role,password));
  }
+ @Test void aRestrictedSpecialtyNeedsItsOwnRightAndTheListNamesTheLastEntry(){
+  UUID path=configure("CARDIOLOGY"),ep=enrol(path,"CARDIOLOGY");
+  store.assess(actor(CLIN,"m17:assess"),key(),ep,new AssessRequest("FIRST_VISIT",Map.of("note","x"),null));
+  var reader=actor(CLIN,"m17:read");
+  var row=store.worklist(reader,25,null,null,null,PATIENT).get(0);
+  assertEquals("FIRST_VISIT",row.get("last_entry_kind"));assertNotNull(row.get("last_entry_at"));
+  try{
+   store.restrictedPackages("CARDIOLOGY, PSYCHIATRY");
+   assertTrue(store.worklist(reader,25,null,null,null,PATIENT).isEmpty());
+   assertEquals("permission_denied",err(()->store.detail(reader,ep)));
+   assertEquals("permission_denied",err(()->store.transitions(reader,ep,5)));
+   assertEquals("permission_denied",err(()->store.startTreatment(actor(CLIN,"m17:advance"),key(),ep,new Action(2))));
+   var trusted=actor(CLIN,"m17:read",SpecialtyApplication.RESTRICTED);
+   assertEquals(1,store.worklist(trusted,25,null,null,null,PATIENT).size());
+   assertEquals("CARDIOLOGY",store.detail(trusted,ep).get("package_code"));
+  }finally{store.restrictedPackages("PSYCHIATRY");}
+ }
  long nextRevision=0;
  void issue(JdbcTemplate owner,UUID cell,UUID facility,UUID patient,UUID episode,String module,String kind,UUID ref){
   owner.update("INSERT INTO medicuria_specialty.record_correlations(cell_id,facility_id,patient_ref,episode_id,owner_module,link_kind,external_ref,source_revision,expires_at) VALUES(?,?,?,?,?,?,?,?,clock_timestamp()+interval '3 minutes')",
@@ -258,9 +275,46 @@ class SpecialtyPgIntegrationTest{
   assertEquals("invalid_status",err(()->store.worklist(actor(CLIN,"m17:read"),10,"NOPE",null,null)));
  }
 
+ @Test void aRecordedSessionReachesBillingOnceAndACorrectionIsNotAnotherSession()throws Exception{
+  UUID path=configure("CARDIOLOGY"),ep=enrol(path,"CARDIOLOGY");
+  var clin=actor(CLIN,"m17:assess");UUID command=key();
+  var request=new AssessRequest("FIRST_VISIT",Map.of("note","private words"),null);
+  UUID session=id(store.assess(clin,command,ep,request));
+  assertEquals(session,id(store.assess(clin,command,ep,request)),"a retry records nothing new");
+  store.assess(clin,key(),ep,new AssessRequest("FIRST_VISIT",Map.of("note","corrected"),session));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_specialty.session_handoffs",Integer.class));
+  // As in the service: the store and the relay work on one connection source, so the scope the store sets holds for what the relay reads.
+  var runtime=ds("medicuria_specialty_runtime","m17-ci-only");var rt=new JdbcTemplate(runtime);
+  var shared=new SpecialtyStore(rt,JsonMapper.builder().build(),new DataSourceTransactionManager(runtime),(actor,patient)->verified,"medicuria_specialty_runtime");
+  var sent=new ArrayList<Map<String,Object>>();var keys=new ArrayList<UUID>();int[] answer={0};
+  var now=new Instant[]{Instant.now().plusSeconds(5)};
+  Clock clock=new Clock(){
+   @Override public ZoneId getZone(){return ZoneOffset.UTC;}
+   @Override public Clock withZone(ZoneId z){return this;}
+   @Override public Instant instant(){return now[0];}
+  };
+  var relay=new SpecialtySessionRelay(shared,rt,(f,body,k)->{sent.add(body);keys.add(k);if(answer[0]==0)throw new java.io.IOException("down");return answer[0];},
+   new SpecialtySessionRelay.Settings(key(),List.of(new SpecialtySessionRelay.Scope(CELL,FAC)),2,Duration.ofSeconds(60),Duration.ofSeconds(30),10),clock);
+  assertEquals(0,relay.runOnce());assertEquals(0,relay.runOnce(),"not asked again before the pause");assertEquals(1,sent.size());
+  // A right that is not given yet never loses the session.
+  answer[0]=403;for(int i=0;i<4;i++){now[0]=now[0].plusSeconds(120);assertEquals(0,relay.runOnce());}
+  assertEquals("PENDING",admin.queryForObject("SELECT state FROM medicuria_specialty.session_handoffs",String.class));
+  answer[0]=200;now[0]=now[0].plusSeconds(120);assertEquals(1,relay.runOnce());
+  now[0]=now[0].plusSeconds(120);assertEquals(0,relay.runOnce());
+  assertEquals(6,sent.size());assertEquals(1,new HashSet<>(keys).size(),"every try carries the same key");
+  assertEquals(Set.of("sessionId","patientRef","specialtyCode","recordedAt"),sent.getLast().keySet());
+  assertEquals(session.toString(),sent.getLast().get("sessionId"));assertEquals("CARDIOLOGY",sent.getLast().get("specialtyCode"));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_specialty.outbox WHERE event_type='m17.session.billing_delivered'",Integer.class));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_specialty.session_handoffs SET state='PENDING',delivered_at=NULL"));
+  // A session billing refuses twice is set aside with its reason.
+  store.assess(clin,key(),ep,new AssessRequest("SECOND_VISIT",Map.of("note","x"),null));
+  answer[0]=422;for(int i=0;i<3;i++){now[0]=now[0].plusSeconds(120);relay.runOnce();}
+  assertEquals("M19_REFUSED_422",admin.queryForObject("SELECT last_error FROM medicuria_specialty.session_handoffs WHERE state='DEAD_LETTERED'",String.class));
+ }
+
  @Test void everyTableForcesRlsAndRuntimeRoleIsRestricted(){
-  // V104-V106 add four tables and V107 the statistics settings. The full post-migration inventory must force RLS.
-  assertEquals(18,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_specialty' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
+  // V104-V106 add four tables V107 the statistics settings and V110 the session hand-offs. The full post-migration inventory must force RLS.
+  assertEquals(19,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_specialty' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
   for(String name:List.of("package_definitions","compiled_definition_installations","typed_episode_bindings","typed_clinical_records")){
    assertTrue(admin.queryForObject("SELECT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_specialty' AND c.relname=? AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity)",Boolean.class,name));
    assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_specialty_runtime',?, 'INSERT')",Boolean.class,"medicuria_specialty."+name));
