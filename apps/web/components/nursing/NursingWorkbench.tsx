@@ -449,7 +449,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   :<InpatientPicker lang={lang} t={t} disabled={dirty} encounter={f.encounter} patientName={f.patient?patientName(f.patient):""} initialWard={f.ward} onPick={(patient,encounter)=>{pickStay(patient,encounter);if(patient&&encounter)setChangingStay(false);}}/>;
  const noSubmit=(e:FormEvent)=>e.preventDefault();
 
- // Drawn Handover page (3-nurse.html): the notes to accept come first, then "Print handover sheet" and "From today's ward round", then the page head.
+ // Drawn Handover page (3-nurse.html): the page heading, the notes to accept, then "Print handover sheet" and "From today's ward round".
  const staff=useStaffDirectory();
  const staffName=(ref:unknown)=>staff.find(str(ref))?.displayName??(staff.phase==="loading"?"…":"—");
  const hoOpen=(received.rows??[]).find(h=>str(h.handoverId)===hoOpenId)??null;
@@ -495,8 +495,8 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  </section>;
  // <total-nurse-3> end
  return <Dw3Page className={styles.root+" "+kit.page} lang={lang} data-real-screen-id={view}>
-  {view==="M10-S04"&&!locked&&hoTop}
   {head}
+  {view==="M10-S04"&&!locked&&hoTop}
   {/* PATIENT SAFETY: the handover the last shift wrote for the whole ward, accepted here by another nurse. Not drawn: after the drawn page head. */}
   {view==="M10-S04"&&!locked&&<WardNotes l={lang==="fr"?"fr":"en"}/>}
   {/* Drawn Tasks and Handover have no patient strip: it shows there only once a patient is chosen (a task or a handover opened). */}

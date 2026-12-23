@@ -7,13 +7,13 @@
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {createContext,useCallback,useContext,useEffect,useId,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
-import {ArrowUpDown,ChevronLeft,ChevronRight,House as HomeIcon,Lock as LockIcon,LogIn as LogInIcon,X,type LucideIcon} from "lucide-react";
+import {ArrowUpDown,Banknote,ChevronLeft,ChevronRight,House as HomeIcon,Lock as LockIcon,LogIn as LogInIcon,X,type LucideIcon} from "lucide-react";
 import {bff,uuid} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
 import {keepReading,mayReadAgain} from "../../../lib/pharmacy/keep-reading.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {Dw5} from "../../drawn/Dw5";
-import {paymentKind,paymentWords,type PaymentFacts} from "../../../lib/payment-state";
+import {isPaymentWait,paymentKind,paymentWords,type PaymentFacts} from "../../../lib/payment-state";
 import {css,drawnOverrides as over} from "./dw-classes";
 
 export {css,drawnOverrides} from "./dw-classes";
@@ -198,7 +198,7 @@ export function useDrawer(){
 /** A drawer form's own end: the error line (#ph-err) and the one wide action button, as the drawer draws them. */
 export function Ok({err,icon:Icon,children,off,onClick}:{err:string;icon:LucideIcon;children:ReactNode;off?:string|false;onClick:()=>void}){
  const id=useId();
- return <><div className={css.err} role="alert">{err}</div>
+ return <>{isPaymentWait(err)?<div role="status"><Note tone="warn" icon={Banknote}>{err}</Note></div>:<div className={css.err} role="alert">{err}</div>}
   <button type="button" className={cx(css.b,css.p)} style={{width:"100%",justifyContent:"center",marginTop:10}} disabled={Boolean(off)} aria-describedby={off?id:undefined} onClick={onClick}><Icon aria-hidden="true"/><span>{children}</span></button>
   {off&&<span id={id} className={css.srOnly}>{off}</span>}</>;
 }

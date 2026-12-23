@@ -194,7 +194,7 @@ function QuoteRows({itemId,lang,row}:{itemId:string;lang:Lang;row:WireRow}){
  return <section aria-label={fr?"Comparaison des devis":"Quotation comparison"}>
   {rows.length===0?<p>{fr?"Aucun devis pour l’instant":"No quotation yet"}</p>:
   <table className="list-rows"><caption>{fr?"Comparaison des devis":"Quotation comparison"}</caption>
-   <thead><tr><th scope="col">{fr?"Fournisseur":"Supplier"}</th><th scope="col">{fr?"Total":"Total"}</th><th scope="col">{fr?"Valable jusqu’au":"Valid until"}</th><th scope="col"><span className="sr-only">{fr?"Action":"Action"}</span></th></tr></thead>
+   <thead><tr><th scope="col">{fr?"Fournisseur":"Supplier"}</th><th scope="col">{fr?"Total":"Total"}</th><th scope="col">{fr?"Valable jusqu’au":"Valid until"}</th><th scope="col"><span className="visually-hidden">{fr?"Action":"Action"}</span></th></tr></thead>
    <tbody>{rows.map(q=>{const sup=String(q.supplier_ref??"");return <tr key={sup+String(q.quote_ref??"")}>
     <td>{names[sup]??(fr?"Fournisseur non nommé":"Supplier not named")}</td><td>{typeof q.amount_minor==="number"?q.amount_minor.toLocaleString(fr?"fr-FR":"en-GB")+" "+(q.currency??""):"—"}</td>
     <td>{String(q.valid_until??"—")}</td>

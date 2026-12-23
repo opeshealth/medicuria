@@ -12,6 +12,7 @@ import { keepsDay, keepsShift, ShiftFilterBar, type ShiftFilter } from '../../sr
 import { useT } from '../../src/i18n/g9';
 import { useT as useTT } from '../../src/i18n/timetable';
 import { hm, isNight, StatusLine, statusText } from '../../src/timetable/ui';
+import { daysAfter, hospitalHour, hospitalToday, showAs } from '../../src/drawn/wire/util';
 
 export default function Shifts() {
   const t = useT();
@@ -68,19 +69,19 @@ export default function Shifts() {
     }
   }
 
-  const locale = language === 'fr' ? 'fr-FR' : 'en-GB';
-  const today0 = new Date(); today0.setHours(0, 0, 0, 0);
+  // Days are the hospital's ("2026-12-24"), whatever the phone is set to.
+  const today0 = hospitalToday();
   // Seven days from today: each day shows its shifts, or that none is published.
-  const days = Array.from({ length: 7 }, (_, i) => new Date(today0.getTime() + i * 86400000));
-  const sameDay = (iso: string, d: Date) => new Date(iso).toDateString() === d.toDateString();
-  const dayLong = (d: Date) => d.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+  const days = Array.from({ length: 7 }, (_, i) => daysAfter(today0, i));
+  const sameDay = (iso: string, d: string) => hospitalToday(new Date(iso)) === d;
+  const dayLong = (d: string) => showAs(d, { weekday: 'long', day: 'numeric', month: 'long' }, language);
   const shiftKind = (s: Shift): 'day' | 'evening' | 'night' => {
     if (isNight({ ...s, attendance: s.attendance ?? null })) return 'night';
-    return new Date(s.starts_at).getHours() >= 14 ? 'evening' : 'day';
+    return hospitalHour(s.starts_at) >= 14 ? 'evening' : 'day';
   };
   const kindWord = (k: 'day' | 'evening' | 'night' | 'off') => (k === 'day' ? tt.day : k === 'night' ? tt.night : k === 'evening' ? t.evening : tt.off);
   // A night shift that began yesterday and still runs belongs to today; a shift of today that has ended stays on today.
-  const onDay = (s: Shift, d: Date) => sameDay(s.starts_at, d) || (d.getTime() === today0.getTime() && Date.parse(s.starts_at) < d.getTime());
+  const onDay = (s: Shift, d: string) => sameDay(s.starts_at, d) || (d === today0 && hospitalToday(new Date(s.starts_at)) < d);
   const todayShift = shifts?.find((s) => onDay(s, today0));
   const hc = highContrast;
 
@@ -90,8 +91,8 @@ export default function Shifts() {
         : k === 'night' ? { bg: palette.clinicalNavy, fg: palette.glacier }
           : { bg: palette.primaryBg, fg: palette.techBlue };
 
-  const dayRow = (d: Date, s: Shift | null, key: string) => {
-    const now = d.getTime() === today0.getTime();
+  const dayRow = (d: string, s: Shift | null, key: string) => {
+    const now = d === today0;
     const k = s ? shiftKind(s) : 'off';
     const tc = tagColors(k);
     const time = s ? `${hm(s.starts_at)} – ${hm(s.ends_at)}` : '—';
@@ -104,8 +105,8 @@ export default function Shifts() {
     const body = (
       <>
         <View style={{ width: 46, alignItems: 'center' }}>
-          <AppText variant="caption" color={palette.slate}>{d.toLocaleDateString(locale, { weekday: 'short' })}</AppText>
-          <AppText variant="headline" weight="bold" color={palette.clinicalNavy}>{d.getDate()}</AppText>
+          <AppText variant="caption" color={palette.slate}>{showAs(d, { weekday: 'short' }, language)}</AppText>
+          <AppText variant="headline" weight="bold" color={palette.clinicalNavy}>{Number(d.slice(8))}</AppText>
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <AppText weight="semibold">{time}</AppText>
@@ -173,7 +174,7 @@ export default function Shifts() {
   const dayEntries = days.map((d) => ({ d, list: [...recent.filter((s) => sameDay(s.starts_at, d)), ...(shifts ?? []).filter((s) => onDay(s, d))] })).filter((x, i) => weekKnown || i === 0 || x.list.length > 0);
   const weekRows = dayEntries.flatMap(({ d, list }) => {
     if (!keepsDay(filter, list)) return [];
-    return list.length ? list.map((s) => dayRow(d, s, s.id)) : [dayRow(d, null, `off-${d.getTime()}`)];
+    return list.length ? list.map((s) => dayRow(d, s, s.id)) : [dayRow(d, null, `off-${d}`)];
   });
   const recentRows = recent.filter((s) => !sameDay(s.starts_at, today0) && keepsShift(filter, s));
 
@@ -189,7 +190,7 @@ export default function Shifts() {
         <>
           <AppText variant="caption" weight="bold" color={palette.slate} accessibilityRole="header" style={[styles.label, { marginTop: space(3) }]}>{tt.recent}</AppText>
           <View accessibilityRole="list" style={{ gap: 8 }}>
-            {recentRows.map((s) => dayRow(new Date(new Date(s.starts_at).setHours(0, 0, 0, 0)), s, `r-${s.id}`))}
+            {recentRows.map((s) => dayRow(hospitalToday(new Date(s.starts_at)), s, `r-${s.id}`))}
           </View>
         </>
       ) : null}

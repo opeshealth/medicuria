@@ -6,6 +6,7 @@ import { labCatalogue } from '../consult/orders';
 import { order as rxOrder, queue as rxQueue, reorderReport } from '../pharmacy/api';
 
 import { USE_MOCKS } from '../medicuria/flags';
+import { hospitalInstant, hospitalToday, typedDate } from '../drawn/wire/util';
 export { USE_MOCKS };
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
@@ -86,7 +87,7 @@ export function errorMessage(data: unknown): string | undefined {
 
 // ---------- mocks (sample data taken from the LabTablet / LabResultEntry / PharmacyTablet / PharmacyStock designs) ----------
 
-const at = (h: number, m: number) => { const d = new Date(); d.setHours(h, m, 0, 0); return d.toISOString(); };
+const at = (h: number, m: number) => hospitalInstant(typedDate(hospitalToday()), `${h}:${String(m).padStart(2, '0')}`)!;
 const num = (key: string, label: string, unit: string, low: number, high: number, extra: Partial<LabParameter> = {}): LabParameter =>
   ({ key, label, type: 'numeric', unit, ranges: [{ low, high }], ...extra });
 
@@ -389,7 +390,7 @@ export async function getPrescription(number: string): Promise<Prescription> {
   return p;
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => hospitalToday();
 async function stockRows(): Promise<MxStockRow[]> {
   return (await mx.get<MxStockRow[]>('pharmacy', 'pharmacy/stock')) ?? [];
 }

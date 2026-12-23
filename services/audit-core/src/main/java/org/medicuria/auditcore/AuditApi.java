@@ -142,7 +142,9 @@ public class AuditApi{
   return ok(activity.export(actor(jwt),query(from,to,staff,patient,department,action,outcome,source)));
  }
  @PostMapping("/activity/people")
- public ResponseEntity<Map<String,Object>> activityPeople(@AuthenticationPrincipal Jwt jwt,@RequestBody ActivityStore.PeopleAsked body){
+ public ResponseEntity<Map<String,Object>> activityPeople(@AuthenticationPrincipal Jwt jwt,
+    @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ActivityStore.PeopleAsked body){
+  key(key); // Every POST of this service carries one; this one changes nothing, so there is nothing to replay.
   return ok(activity.people(actor(jwt),body));
  }
  @GetMapping("/health/sources")

@@ -8,6 +8,7 @@ import type { Bi } from '../../spec';
 import { doc, freeBeds, int, missing, opens, people, profile, rawOf, rows, say, sent, str, visitOptions, wardOptions, words, type Raw } from '../doctor/common';
 import type { Ctx, FormWire, HomeWire, Option, ScreenMap, ScreenWire, Tone, Values, WireField, WireRow } from '../types';
 import { hospitalToday, join, showDateTime, showTime, stepKey } from '../util';
+import { VITAL_LIMITS as LIMIT } from '../../../g5/vitalLimits';
 import { asked, bedName, bedside, inpatientOptions, inpatients, orNone, pair, post, pressure, pressureProblem, ranges, readings, tellDoctor, todayAt, wardReadings, YES_NO } from './common';
 
 const now = () => Date.now();
@@ -46,7 +47,7 @@ const recordReadings: FormWire = {
   ],
   initial: (_c, row): Values => (row ? { picked: 'yes' } : {}),
   check: (v) => [
-    ...ranges(v, [[1, 'Temperature|Température', 30, 45], [2, 'Pulse|Pouls', 20, 300], [4, 'Breathing|Respiration', 4, 80], [5, 'SpO₂', 50, 100], [7, 'Pain|Douleur', 0, 10]]), ...pressureProblem(v[3]),
+    ...ranges(v, [[1, 'Temperature|Température', ...LIMIT.temp], [2, 'Pulse|Pouls', ...LIMIT.pulse], [4, 'Breathing|Respiration', ...LIMIT.rr], [5, 'SpO₂', ...LIMIT.spo2], [7, 'Pain|Douleur', ...LIMIT.pain]]), ...pressureProblem(v[3]),
     ...([1, 2, 3, 4, 5, 7, 8].some((i) => v[i]?.trim()) ? [] : ['Write at least one reading.|Saisissez au moins une mesure.']),
   ],
   submit: async ({ values: v, row, key, ctx }) => {

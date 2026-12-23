@@ -335,6 +335,17 @@ services:
       MEDICURIA_PORTAL_DOCUMENTS_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_PORTAL_DOCUMENTS_CLIENT_ID: medicuria-synthetic-m18-documents
       MEDICURIA_PORTAL_DOCUMENTS_AUDIENCE: medicuria-synthetic-operations
+      # What a patient chose on the portal goes to the chart (clinical-core) and to the SMS sender (operations-core), each through its own service
+      # client with one right (PortalEventRelay; init/round3-links.sh). The lists are in the order of the targets. The relay reads the outbox with its
+      # own database login (init/portal-dispatcher.sh on an existing stack); while a part is missing it waits and catches up, and no choice is lost.
+      MEDICURIA_PORTAL_EVENT_RELAY_TARGETS: https://clinical-api-synthetic.test:8443/api/v1/clinical/portal-consent-events,https://ops-api-synthetic.test:8443/api/v1/operations/M37/portal-consent-events
+      MEDICURIA_PORTAL_EVENT_RELAY_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_PORTAL_EVENT_RELAY_CLIENT_IDS: medicuria-synthetic-m18-chart-choices,medicuria-synthetic-m18-sms-choices
+      MEDICURIA_PORTAL_EVENT_RELAY_AUDIENCES: medicuria-synthetic-clinical,medicuria-synthetic-operations
+      MEDICURIA_PORTAL_EVENT_RELAY_CLIENT_SECRET_FILES: /run/medicuria/chart_choices_client_secret,/run/medicuria/sms_choices_client_secret
+      MEDICURIA_PORTAL_DISPATCHER_JDBC_URL: jdbc:postgresql://postgres:5432/portal_synthetic_test
+      MEDICURIA_PORTAL_DISPATCHER_USER: medicuria_portal_dispatcher
+      MEDICURIA_PORTAL_DISPATCHER_PASSWORD_FILE: /run/medicuria/dispatcher_password
 
   # SYNTHETIC-DEMO values, NOT real policy: no labour rule or clinical window is approved by them. They exist only so the CI browser lanes can
   # start hr-payroll-core and nutrition-core on a throw-away synthetic stack. compose.yaml keeps them empty, so a default stack still refuses to start them.

@@ -187,7 +187,7 @@ export function WardAdminPanel({lang,ward,onChanged,onManage}:{lang:Locale;ward:
  const grantWhy=!ward?t.needWard:!uuid.test(staff)?t.needStaff:until&&!(Date.parse(until)>Date.now())?t.badUntil:"";
 
  /** A person whose name is not in the staff list is said in words, never as a piece of an internal number. */
- const nameOf=(id:string)=>people.people.some(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?staffName(people,id,lang):lang==="fr"?"Nom non connu":"Name not known";
+ const named=(id:string)=>people.people.some(p=>p.practitionerId.toLowerCase()===id.toLowerCase());
  const privLabel=(p:string)=>{
   const k=`priv_${p}` as keyof typeof t;
   return k in t?String(t[k]):stateLabel(p,lang);
@@ -248,7 +248,8 @@ export function WardAdminPanel({lang,ward,onChanged,onManage}:{lang:Locale;ward:
   </div>
 
   {/* Active Ward Staff & Cross-Ward Float-Pass Registry (visible to authorized ward readers; revocable only by bed:manage) */}
-  {ward&&<div className={bb.grantsBlock}>
+  {/* Only who manages wards is given this list: for everybody else it is left out, never shown as empty. */}
+  {ward&&canManage!==false&&<div className={bb.grantsBlock}>
    <h3 className={bb.subHeading}>{t.registryTitle}</h3>
    {!grants.length?<p className="fnote" role="status">{t.noGrants}</p>:<div className="cx-tb">
     <table className="list-rows">
@@ -262,7 +263,7 @@ export function WardAdminPanel({lang,ward,onChanged,onManage}:{lang:Locale;ward:
      </thead>
      <tbody>
       {grants.map(g=><tr key={g.grantId}>
-       <td data-label={t.colStaff}><strong>{nameOf(g.staffId)}</strong></td>
+       <td data-label={t.colStaff}><strong>{named(g.staffId)?staffName(people,g.staffId,lang):lang==="fr"?"Nom non connu":"Name not known"}</strong></td>
        <td data-label={t.colPrivilege}>{privLabel(g.privilege)}</td>
        <td data-label={t.colExpiry}>{g.validUntil?showTime(g.validUntil):t.permanent}</td>
        {canManage&&<td data-action="">

@@ -177,6 +177,9 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  // <total-pharmacy-lab> Pharmacist (R11) and laboratory (R15): only the drawn pages are reachable (owner, 13 Dec 2026: "a TOTAL REPLACEMENT of UI";
  // "if the drawing doesn't have it, the dashboard shouldn't have it"). A screen the drawing does not have is not reachable for these roles.
  const drawnRole=dashboardProfile(shellState.roleProfile);
+  // The administrators' menu opens the list drawn for them (drawing 15: no preview beside it, so nothing twice). The bell (?item=, ?view=all) opens the shared page with its filters.
+  const m37Admin=(screenId==="M37-S01"||screenId==="M37-S02")&&shellState.statuses.M37!=="role"&&shellState.statuses.M37!=="off"?adminItProfile(shellState.roleProfile):null;
+  if(m37Admin){const asked=await searchParams;if(!asked?.notification&&!asked?.item&&asked?.view!=="all")return <AdminItWithClassic screenId={screenId} profile={m37Admin}/>;}
   // Drawn Notifications (the shared layer of drawings 1 to 8: bell page, preview, settings) for every role, before the total-replacement branches below refuse it: the pharmacist's and laboratory's drawn menus refuse M37 on their own routes, and the bell must open the drawn page. The older inbox workbench stays for M37-S03/S04; one notification (?notification=, see lib/notification-links.ts) opens on its own page.
   if(screenId==="M37-S01"||screenId==="M37-S02"){const m37=shellState.statuses.M37;if(m37==="role"||m37==="off")redirect("/workforce?refused=1");
    const notification=screenId==="M37-S02"?(await searchParams)?.notification:undefined;

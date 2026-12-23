@@ -44,8 +44,8 @@ fi
 cleanup() { [ "$LOGGED_IN" = 1 ] && docker logout ghcr.io >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
-# A dry run lists what would happen and changes nothing: no tag, no backup, no link.
-case " $* " in *" --dry-run "*) bash "$REPO/deploy/release/deploy.sh" "$SHA" --target live "$@"; exit ;; esac
+# A dry run lists what would happen, a rehearsal works on a copy of its own: no tag, no backup, no link.
+case " $* " in *" --dry-run "*|*" --rehearse "*) bash "$REPO/deploy/release/deploy.sh" "$SHA" --target live "$@"; exit ;; esac
 
 # ---- 2. keep what runs now as :pre-<sha>, so rollback never needs a pull or a rebuild and a prune never deletes it
 echo "== tagging running images as :pre-$SHA"

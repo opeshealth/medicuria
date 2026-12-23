@@ -326,6 +326,8 @@
  .phHome .tbtn,.phHome .dark,.phPick,.phLink,.phName,.phHome .phRefresh,.phHome .phPager button,.phHome .phMoreBtn,.phHome .phScan,.phHome .b,.phTile,.phStock li a,.phHome .phFilterBtn,.phFind,.phSearch{min-height:48px}
  .phHome .dark{line-height:48px}
  .phHome .phMoreBtn,.phHome .phScan,.phHome .phPager button,.phHome .phRefresh{min-width:48px}
+ /* Common Medicines on a phone: "View All" keeps a finger's space from the barcode button. */
+ .phHome .phCommonAll{margin-inline-start:var(--space-3)}
 }
 @media(forced-colors:active){.phCard,.phWelcome,.phHome .tbtn,.pill,.phHome .dark,.phHome .phQTile,.phNew{border:1px solid CanvasText}}
 /* Cover chip: the name billing recorded, cut with dots when long (the full name is its title and in its pop-up); the dot is green while a cover is active. */

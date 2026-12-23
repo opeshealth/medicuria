@@ -8,7 +8,8 @@ ROOT=${MEDICURIA_MIGRATOR_SERVICES_ROOT:-/opt/medicuria/services}/$MEDICURIA_SER
 [ -d "$ROOT/migration" ] || { echo "REFUSED: migration directory missing" >&2; exit 1; }
 PLAN=$(mktemp)
 FILES=$(mktemp)
-trap 'rm -f "$PLAN" "$FILES"' EXIT
+ERR=$(mktemp)
+trap 'rm -f "$PLAN" "$FILES" "$ERR"' EXIT
 trap 'exit 1' HUP INT TERM
 
 # The ledger guards (all refuse, none repairs):
@@ -17,6 +18,9 @@ trap 'exit 1' HUP INT TERM
 #  3. a pending file with a lower version than one already applied is refused. Emergency only: name the exact files, as the
 #     refusal prints them, comma-separated in MEDICURIA_MIGRATOR_ALLOW_OUT_OF_ORDER. Every use is written to the job log, and a
 #     name left in that variable permits nothing else.
+# How long a file may wait for a table that is in use.
+LOCK_TIMEOUT=${MEDICURIA_MIGRATOR_LOCK_TIMEOUT:-10s}
+case "$LOCK_TIMEOUT" in *[!0-9smin]*|'') echo "REFUSED: MEDICURIA_MIGRATOR_LOCK_TIMEOUT must be like 10s" >&2; exit 1 ;; esac
 ALLOW_OUT_OF_ORDER=${MEDICURIA_MIGRATOR_ALLOW_OUT_OF_ORDER:-}
 case "$ALLOW_OUT_OF_ORDER" in *[!a-zA-Z0-9_./,-]*) echo "REFUSED: MEDICURIA_MIGRATOR_ALLOW_OUT_OF_ORDER must be comma-separated migration file names" >&2; exit 1 ;; esac
 [ -z "$ALLOW_OUT_OF_ORDER" ] || echo "OVERRIDE requested: out-of-order migrations permitted for $ALLOW_OUT_OF_ORDER" >&2
@@ -28,7 +32,7 @@ PAIRS=" "
 for f in "$ROOT"/migration/V[0-9]*.sql; do
   [ -f "$f" ] || continue
   n=${f##*/V}; n=${n%%[!0-9]*}
-  if grep -q "^-- Apply R$n straight after this file" "$f"; then
+  if grep -q "^-- Apply R$n straight after this file" "$f" || grep -qxE "$n[[:space:]]*" "$ROOT/apply-together.txt" 2>/dev/null; then
     set -- "$ROOT/runtime-authority/R${n}"[!0-9]*.sql
     [ -f "$1" ] || { echo "REFUSED: ${f##*/} needs its R$n, which is missing" >&2; exit 1; }
     PAIRS="$PAIRS$n "
@@ -103,6 +107,8 @@ REVOKE ALL ON SCHEMA medicuria_migrator FROM PUBLIC;
 CREATE TABLE IF NOT EXISTS medicuria_migrator.applied (
   file text PRIMARY KEY, sha256 char(64) NOT NULL, applied_at timestamptz NOT NULL DEFAULT clock_timestamp());
 SQL
+  # A file that cannot get its lock stops cleanly: behind one long open transaction every reader of the table would wait too. It is tried again below.
+  echo "SET lock_timeout='$LOCK_TIMEOUT';"
   check_role
   # Decided inside the lock, against the ledger as it is now, and before any file of this run is applied.
   echo "CREATE TEMP TABLE medicuria_present (file text PRIMARY KEY, kind text NOT NULL, version numeric NOT NULL);"
@@ -176,5 +182,12 @@ SQL
   check_role
 } > "$PLAN"
 
-psql -X -q -v ON_ERROR_STOP=1 -v runtime_role="$MEDICURIA_RUNTIME_ROLE" -v allow_out_of_order="$ALLOW_OUT_OF_ORDER" -f "$PLAN"
+# Files already applied are skipped, so trying again after a lock that was not free goes on where it stopped.
+try=1
+until psql -X -q -v ON_ERROR_STOP=1 -v runtime_role="$MEDICURIA_RUNTIME_ROLE" -v allow_out_of_order="$ALLOW_OUT_OF_ORDER" -f "$PLAN" 2>"$ERR"; do
+  cat "$ERR" >&2
+  grep -q 'due to lock timeout' "$ERR" && [ "$try" -lt 3 ] || exit 3
+  echo "a table was busy for $LOCK_TIMEOUT; trying again" >&2; try=$((try+1)); sleep 10
+done
+cat "$ERR" >&2
 echo "migrated $MEDICURIA_SERVICE_DIR"

@@ -44,7 +44,8 @@ If the GHCR packages are private, the server needs `docker login ghcr.io` once w
 4. Rehearsal: the backup is restored into a throw-away PostgreSQL container and every waiting migration runs there first. A failure here leaves the
    running stack untouched. `MEDICURIA_DEPLOY_REHEARSAL=0` leaves it out; `MEDICURIA_DEPLOY_REHEARSAL_MEMORY` (default 1g) limits it.
 5. Group by group: migrate the databases of the group, swap its services one at a time (`readiness.sh --wait 600`), check the sign-in page. Order:
-   roles catalogue (when an `init/*.catalog` or its scripts changed), staff sign-in and issuer; billing and privacy, then the identity rights; clinical;
+   roles catalogue (when an `init/*.catalog` or its scripts changed), staff sign-in; billing and privacy, the identity rights, HR; clinical; then the
+   issuer, never before the clinical service that accepts its tokens; `token-check.mjs` proves with real reads that the services accept them;
    pharmacy; the other services. A `V` file with the line `-- Apply R<number> straight after this file` goes in one transaction with that `R` file. Only services whose image, settings or rights changed are swapped.
 6. The log engine (sources, `audit-core`, then `audit-relay`), then the web app last.
 7. Sign-in page returns 200 (`MEDICURIA_SIGNIN_URL` to override), optional `MEDICURIA_SIGNIN_SMOKE` command, full `readiness.sh`, 0 unhealthy containers.

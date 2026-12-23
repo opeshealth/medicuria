@@ -1,14 +1,17 @@
 import { useSyncExternalStore } from 'react';
-import { setToken } from '../api/client';
+import { Alert } from 'react-native';
+import { within } from '../../../../packages/mobile-runtime/src/limit.ts';
+import { currentRequestLanguage, setToken } from '../api/client';
 import { readKey, writeKey } from './storage';
 import { clearLockPin } from '../security/pin';
 import { unregisterPush } from '../push/register';
 import { offline } from '../offline/runtime';
-import { clearAllGateScans } from '../attendance/gateScanStore';
+import { clearAllGateScans, countGateScans } from '../attendance/gateScanStore';
 import { USE_MOCKS } from '../medicuria/flags';
 import { clearPausedForms } from '../drawn/paused';
 import { forgetRows } from '../drawn/wire/rows';
 import { forgetMoney } from '../drawn/wire/money/kit';
+import { keepUnanswered } from '../api/intents';
 import { forgetUnits } from '../money/units';
 
 /** Staff roles the app supports (server: MobileTokens::STAFF_SCOPES). */
@@ -93,23 +96,40 @@ export function setPatientSession(name?: string | null, id?: string | number | n
 /** Staff screen-saver timeout (G9 profile setting). 0 disables it. */
 export function setLockMinutes(minutes: number) { emit({ lockMinutes: Math.max(0, Math.round(minutes)) }); }
 
+/** No step of a sign-out may hold the phone: each gets this long, then the next one runs. */
+const STEP_MS = 4_000;
+const step = async (work: () => Promise<unknown>): Promise<void> => { try { await within(work(), STEP_MS); } catch { /* the sign-out goes on */ } };
+
+/** The words about what this person entered that has not reached the hospital. Read on demand: that file starts its own resend timer. */
+async function whatIsLeft(): Promise<string | null> {
+  const notKept = await keepUnanswered();
+  const waiting = await import('../api/offline');
+  const { pending, blocked } = await waiting.countWaiting();
+  const unanswered = await (await import('../api/oneRecord')).countUnanswered().catch(() => 0);
+  return waiting.signOutWords(pending + blocked + unanswered, await countGateScans(), currentRequestLanguage() === 'fr', notKept);
+}
+
 /** Clears the token locally and forgets the role. Medicuria tokens expire on their own; no server sign-out call is needed.
  *  `expired` (a 401 from the gateway): the offline queue is locked and its token dropped from memory, but an unconfirmed gate scan
  *  is kept so the same person can sign in again and retry it with the same key (SM-04). A real sign-out clears both. */
 export async function signOut(opts?: { expired?: boolean }): Promise<void> {
-  if (opts?.expired) await offline.expire().catch(() => undefined);
+  let left: string | null = null;
+  if (opts?.expired) await step(() => offline.expire());
   else {
-    await offline.signOut().catch(() => undefined);
-    await clearAllGateScans().catch(() => undefined);
+    if (state.kind === 'staff') left = await within(whatIsLeft(), STEP_MS).catch(() => null);
+    await step(() => offline.signOut());
+    await step(() => clearAllGateScans());
   }
   // Drop this device's push token while the bearer token is still valid, then forget the lock PIN.
   if (!USE_MOCKS) {
-    await unregisterPush().catch(() => undefined);
+    await step(() => unregisterPush());
   }
-  await clearLockPin().catch(() => undefined);
+  await step(() => clearLockPin());
   // Paused forms belong to the person signing out (drawing 22): never left for the next user.
-  await clearPausedForms().catch(() => undefined);
+  await step(() => clearPausedForms());
   forgetRows(); forgetMoney(); forgetUnits();
-  await setToken(null);
+  await step(() => setToken(null));
   emit({ kind: null, role: null, desk: null, expired: false, name: null, id: null });
+  // Said once the person is out, whichever button they used. The entries stay theirs (api/offline.ts).
+  if (left) Alert.alert(currentRequestLanguage() === 'fr' ? 'Pas encore envoyé' : 'Not sent yet', left);
 }

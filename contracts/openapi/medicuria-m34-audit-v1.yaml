@@ -407,6 +407,7 @@ paths:
         may see (a head of department only on the lines of their department). It gives no name and no line, and changes nothing. The web server passes
         exactly these people and this facility to readStaffNames of the sign-in service.
       x-permission: [m34:activity_all, m34:activity_department]
+      parameters: [{$ref: '#/components/parameters/Idempotency'}]
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/ActivityPeopleRequest'}}}

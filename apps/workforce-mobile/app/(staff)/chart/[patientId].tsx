@@ -17,8 +17,9 @@ import { currentRequestLanguage } from '../../../src/api/client';
 import { flagText, useConsultText } from '../../../src/consult/text';
 import { patientOrders, type MedOrder } from '../../../src/medOrders/api';
 import { useMedOrdersText } from '../../../src/medOrders/text';
+import { showAs } from '../../../src/drawn/wire/util';
 
-const date = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(currentRequestLanguage() === 'fr' ? 'fr-FR' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '');
+const date = (iso?: string | null) => (iso ? showAs(iso, { day: '2-digit', month: 'short', year: 'numeric' }, currentRequestLanguage()) : '');
 
 type Point = { at: string; value: number; flag: string };
 

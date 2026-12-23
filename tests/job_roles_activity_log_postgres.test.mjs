@@ -55,3 +55,13 @@ test("rights added to an installed job reach an edited job once",async()=>{
  run(`UPDATE medicuria_identity.role_profiles SET permissions=array_remove(permissions,'m19:read'),version=version+1 WHERE cell_id='${cell}' AND profile_code='JOB_HOSPITAL_DIRECTOR';`);
  run(file);assert.deepEqual(held().sort(),["m21:read","maternity:read"]);
 });
+test("the doctor, the nurse and the theatre nurse may ask for stock; no other job, and no right to issue or approve",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const file=readFileSync(new URL("../services/identity/db/job_roles_added_rights_v1.sql",import.meta.url),"utf8");
+ const held=code=>run(`SELECT array_to_string(permissions,',') FROM medicuria_identity.role_profiles WHERE cell_id='${cell}' AND profile_code='${code}';`).split(",").sort();
+ install(["JOB_DOCTOR","JOB_NURSE","JOB_THEATRE_NURSE","JOB_CASHIER"].map(c=>job(c,false,"operations","m21:read")));
+ run(file);run(file);
+ assert.deepEqual(held("JOB_DOCTOR"),["m21:read","m22:request","nursing_policy:read"]);
+ for(const c of ["JOB_NURSE","JOB_THEATRE_NURSE"])assert.deepEqual(held(c),["m21:read","m22:request"]);
+ assert.deepEqual(held("JOB_CASHIER"),["m21:read"]);
+});

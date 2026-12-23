@@ -213,6 +213,8 @@ table.list-rows td[data-action]{inline-size:1%;white-space:nowrap}
 @media(min-width:768px){table.list-rows.list-rows.list-rows td>:is(.b,.pill){white-space:nowrap}}
 /* A drawn list card has no inner space of its own: its title, note and tools keep the distance the drawing gives to its search bar. */
 .cx-card.cx-list.cx-list>:is(.ch,.fnote,.listtools){margin:var(--space-3) 14px}
+/* On a phone a filter takes the width its longest choice needs ("Working here"), on a line of its own where two do not fit beside each other. */
+@media(max-width:900px){.cx-bar.fil.fil>.fsel{flex:1 1 max-content;max-inline-size:100%}}
 /* On a phone the filter chips slide sideways; they are never squeezed into each other. */
 .cx-chips.cx-chips>button{flex:none}
 button:disabled,.button[aria-disabled="true"],.button-primary[aria-disabled="true"],.button-secondary[aria-disabled="true"],.button-danger[aria-disabled="true"]{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong);cursor:not-allowed}
@@ -238,6 +240,8 @@ button:disabled,.button[aria-disabled="true"],.button-primary[aria-disabled="tru
 /* WCAG 2.2 SC 2.4.11, technique C43: skip destinations and focused content scroll clear of the sticky staff header.
    Off while the header itself has focus, so using its controls never moves the page. */
 html:has([data-shell-header]):not(:has([data-shell-header] :focus)){scroll-padding-block-start:calc(var(--nav-top,64px) + 8px)}
+/* The same at the foot of the screen, where the phone menu bar covers the last 57px. */
+@media(max-width:900px){html:has([data-shell-mbar]){scroll-padding-block-end:calc(64px + env(safe-area-inset-bottom))}}
 .locale-switch{border:0;display:flex;gap:4px;padding:0;margin:0 0 0 auto;min-width:max-content}
 .locale-switch button{min-width:var(--control-height);min-height:var(--control-height);background:var(--surface);color:var(--text);padding:8px}
 .locale-switch button[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}

@@ -64,6 +64,15 @@ test("forwards only allowed request headers and the body of a write",async()=>{
  assert.equal(init.headers.get("Cookie"),null);assert.equal(init.headers.get("X-Forwarded-For"),null);
  assert.equal(new TextDecoder().decode(init.body),'{"a":1}');
 });
+test("a kept entry goes out only with the token of the person and the hospital that made it",async()=>{
+ const claims={sub:"u1",medicuria_cell:"c1",medicuria_facility:"f1"};
+ const send=async headers=>{const {g,calls}=gateway({claims});const r=await g(req("/api/mobile/v1/clinical/x",{method:"POST",body:"{}",headers}),["clinical","x"]);return [r.status,(await r.json()).error,calls.length];};
+ assert.deepEqual(await send({"X-Medicuria-Entry-Author":"u2","X-Medicuria-Entry-Scope":"c1/f1"}),[403,"entry_author_mismatch",0]);
+ assert.deepEqual(await send({"X-Medicuria-Entry-Author":"u1","X-Medicuria-Entry-Scope":"c1/f2"}),[403,"entry_scope_mismatch",0]);
+ assert.deepEqual(await send({"X-Medicuria-Entry-Author":""}),[403,"entry_author_mismatch",0]);
+ assert.equal((await send({"X-Medicuria-Entry-Author":"U1","X-Medicuria-Entry-Scope":"c1/f1"}))[0],200);
+ assert.equal((await send({}))[0],200);
+});
 test("refuses a body over the limit",async()=>{
  const {g}=gateway();
  const r=await g(req("/api/mobile/v1/clinical/x",{method:"POST",body:"x".repeat(1_048_577),headers:{"Content-Type":"application/json"}}),["clinical","x"]);

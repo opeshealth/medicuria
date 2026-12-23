@@ -186,6 +186,8 @@ try {
   await page.addStyleTag({content:globalStyles+"\n"+operationsStyles+"\n"+shellStyles});
   await page.addScriptTag({ path: path.join(temporary, "bundle.js") });
   const record = title => page.locator(".opsRecords button").filter({ hasText: title }).first();
+  // The application asks in its own dialog, never in a dialog of the browser.
+  const answer = leave => page.getByRole("button", { name: leave ? /^(?:Discard and continue|Abandonner et continuer)$/ : /^(?:Keep editing|Continuer la saisie)$/ }).click();
   const notice = () => page.locator('[data-module-id] > p[role="alert"]').innerText();
   const positive = async () => /Transactional state updated|État transactionnel mis à jour|Stock movement recorded atomically|Mouvement de stock enregistré de façon atomique/.test(await notice());
   async function setup(language = process.env.OPERATIONS_RECOVERY_LANGUAGE || "en") {
@@ -229,8 +231,8 @@ try {
         if(kind==="transition")await release(language).click();else await section.locator('button[type="submit"]').click();
         await uncertain();const original=clone(state.posts[0]);state.mode="ok";
         if(path!=="stay"){
-          page.once("dialog",dialog=>dialog.accept());
           if(path==="switch")await record("SYNTHETIC B").click();else await page.getByRole("button",{name:closeLabel,exact:true}).click();
+          await answer(true);
           await page.getByRole("button",{name:refreshLabel,exact:true}).first().click();
           await record("SYNTHETIC A").click();
         }
@@ -251,7 +253,7 @@ try {
       assert.equal(emptyFieldCreate.afterHeading,"SYNTHETIC A");assert.equal(emptyFieldCreate.retryVisible,true);
       for(const mode of ["read-denied","read-unauthorized","read-wrong-facility"]){
         await setup(language);state.mode="lost";await release(language).click();await uncertain();
-        page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:closeLabel,exact:true}).click();
+        await page.getByRole("button",{name:closeLabel,exact:true}).click();await answer(true);
         state.hideA=true;state.mode="ok";
         await page.getByRole("button",{name:refreshLabel,exact:true}).first().click();
         state.mode=mode;
@@ -261,7 +263,7 @@ try {
         if(mode==="read-unauthorized")assert.equal(await page.getByRole("button",{name:reviewLabel}).count(),0);
       }
       await setup(language);state.mode="lost";await release(language).click();await uncertain();
-      const original=clone(state.posts[0]);page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:closeLabel,exact:true}).click();
+      const original=clone(state.posts[0]);await page.getByRole("button",{name:closeLabel,exact:true}).click();await answer(true);
       state.hideA=true;state.mode="ok";
       await page.getByRole("button",{name:refreshLabel,exact:true}).first().click();
       await page.getByRole("button",{name:reviewLabel}).click();
@@ -273,9 +275,9 @@ try {
 
       // Distinct numbered reviews reveal only live authorized titles; neither directly resubmits.
       await setup(language);state.mode="lost";await release(language).click();await uncertain();
-      page.once("dialog",dialog=>dialog.accept());await record("SYNTHETIC B").click();
+      await record("SYNTHETIC B").click();await answer(true);
       state.mode="lost";await release(language).click();await uncertain();
-      page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:closeLabel,exact:true}).click();
+      await page.getByRole("button",{name:closeLabel,exact:true}).click();await answer(true);
       const secondReview=language==="fr"?"Vérifier la demande 2":"Review request 2";
       state.mode="ok";await page.getByRole("button",{name:secondReview,exact:true}).click();
       await page.waitForFunction(()=>document.querySelector("#record-detail-heading")?.textContent==="SYNTHETIC B");
@@ -290,9 +292,9 @@ try {
 
       // Cancelling review of A preserves the unrelated unsent B draft exactly.
       await setup(language);state.mode="lost";await release(language).click();await uncertain();
-      page.once("dialog",dialog=>dialog.accept());await record("SYNTHETIC B").click();
+      await record("SYNTHETIC B").click();await answer(true);
       await page.locator("#change-M22-sku").fill("UNRELATED_B_DRAFT");
-      page.once("dialog",dialog=>dialog.dismiss());await page.getByRole("button",{name:reviewLabel}).click();
+      await page.getByRole("button",{name:reviewLabel}).click();await answer(false);
       assert.equal(await page.locator("#record-detail-heading").innerText(),"SYNTHETIC B");
       assert.equal(await page.locator("#change-M22-sku").inputValue(),"UNRELATED_B_DRAFT");assert.equal(state.posts.length,1);
 
@@ -316,7 +318,7 @@ try {
 
       // A late old-session denial cannot clear a newly authorized B draft after module re-entry.
       await setup(language);state.mode="lost";await release(language).click();await uncertain();
-      page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:closeLabel,exact:true}).click();
+      await page.getByRole("button",{name:closeLabel,exact:true}).click();await answer(true);
       const lateGate={started:deferred(),release:deferred()};state.itemHold=lateGate;state.mode="read-denied";
       await page.getByRole("button",{name:reviewLabel}).click();await lateGate.started.promise;
       await page.evaluate(language=>{document.cookie="__Host-synq_ops_csrf=synthetic-late-denial-"+language+";Secure;Path=/";window.dispatchEvent(new Event("focus"));window.scope("M29-S02");},language);
@@ -330,9 +332,9 @@ try {
       // A refused A review preserves the independently selected B draft and removes cached A.
       for(const refusal of ["read-denied","read-notfound"]){
         await setup(language);state.mode="lost";await release(language).click();await uncertain();
-        page.once("dialog",dialog=>dialog.accept());await record("SYNTHETIC B").click();
+        await record("SYNTHETIC B").click();await answer(true);
         await page.locator("#change-M22-sku").fill("B_MUST_SURVIVE_REFUSAL");state.mode=refusal;
-        page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:reviewLabel}).click();
+        await page.getByRole("button",{name:reviewLabel}).click();await answer(true);
         await page.waitForFunction(()=>document.querySelector('[data-module-id] > p[role="alert"]'));
         assert.equal(await page.locator("#record-detail-heading").innerText(),"SYNTHETIC B");
         assert.equal(await page.locator("#change-M22-sku").inputValue(),"B_MUST_SURVIVE_REFUSAL");
@@ -342,7 +344,7 @@ try {
       // A superseded original stock replay remains an explicit refusal, never a confirmed movement.
       await setup(language);const oldStock=await stockFields();state.mode="lost";
       await oldStock.locator('button[type="submit"]').click();await uncertain();const oldCommand=clone(state.posts[0]);
-      page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:closeLabel,exact:true}).click();
+      await page.getByRole("button",{name:closeLabel,exact:true}).click();await answer(true);
       state.items[0].version++;state.mode="ok";
       await page.getByRole("button",{name:reviewLabel}).click();await page.locator("#record-detail-heading").waitFor();
       await page.getByRole("button",{name:retryLabel,exact:true}).click();
@@ -351,7 +353,7 @@ try {
 
       // A session change while the review read is held cannot reveal a cached title or send a POST.
       await setup(language);state.mode="lost";await release(language).click();await uncertain();
-      page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:closeLabel,exact:true}).click();
+      await page.getByRole("button",{name:closeLabel,exact:true}).click();await answer(true);
       state.mode="ok";const reviewGate={started:deferred(),release:deferred()};state.itemHold=reviewGate;
       await page.getByRole("button",{name:reviewLabel}).click();await reviewGate.started.promise;
       await page.evaluate(language=>{document.cookie="__Host-synq_ops_csrf=synthetic-review-"+language+";Secure;Path=/";window.dispatchEvent(new Event("focus"));},language);
@@ -421,12 +423,10 @@ try {
 
       await setup(language);
       await page.locator("#change-M22-sku").fill("KEEP_A");
-      page.once("dialog", dialog => dialog.dismiss());
-      await record("SYNTHETIC B").click();
+      await record("SYNTHETIC B").click();await answer(false);
       assert.equal(await page.locator("#record-detail-heading").innerText(), "SYNTHETIC A");
       assert.equal(await page.locator("#change-M22-sku").inputValue(), "KEEP_A");
-      page.once("dialog", dialog => dialog.accept());
-      await record("SYNTHETIC B").click();
+      await record("SYNTHETIC B").click();await answer(true);
       assert.equal(await page.locator("#record-detail-heading").innerText(), "SYNTHETIC B");
       assert.equal(await page.locator("#change-M22-sku").inputValue(), "");
       groups++;
@@ -616,12 +616,10 @@ try {
     await page.locator("#navigation-probe").click();
     assert.equal(await page.evaluate(()=>window.allowedNavigation),1);groups++;
     await page.locator("#change-M22-sku").fill("KEEP_THIS_DRAFT");
-    page.once("dialog",dialog=>dialog.dismiss());
-    await page.locator("#navigation-probe").click();
+    await page.locator("#navigation-probe").click();await answer(false);
     assert.equal(await page.evaluate(()=>window.allowedNavigation),1);
     assert.equal(await page.locator("#change-M22-sku").inputValue(),"KEEP_THIS_DRAFT");groups++;
-    page.once("dialog",dialog=>dialog.accept());
-    await page.locator("#navigation-probe").click();
+    await page.locator("#navigation-probe").click();await answer(true);
     assert.equal(await page.evaluate(()=>window.allowedNavigation),2);groups++;
     state.hold={started:deferred(),release:deferred()};
     await release("en").click();await state.hold.started.promise;

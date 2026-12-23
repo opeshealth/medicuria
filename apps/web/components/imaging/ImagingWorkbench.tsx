@@ -39,7 +39,7 @@ import {recordPath} from "../record-detail/detail-routes.mjs";
 import {imagingPrintPath} from "../../lib/imaging/print";
 import {asksPregnancy,needsPregnancyReason,PREGNANCY_ANSWERS,protocolQuestions} from "../../lib/imaging/screening";
 import styles from "./imaging.module.css";
-import {CalendarPlus,ScanLine,Check,CheckCheck,CircleAlert,ClipboardCheck,Clock,ExternalLink,FilePen,FileText,FolderOpen,Hash,LayoutDashboard,ListChecks,MousePointerClick,Printer,RefreshCw,Save,Send,ShieldCheck,Undo2,User,X,type LucideIcon} from "lucide-react";
+import {CalendarPlus,ScanLine,Banknote,Check,CheckCheck,CircleAlert,ClipboardCheck,Clock,ExternalLink,FilePen,FileText,FolderOpen,Hash,LayoutDashboard,ListChecks,MousePointerClick,Printer,RefreshCw,Save,Send,ShieldCheck,Undo2,User,X,type LucideIcon} from "lucide-react";
 import {PAYMENT_REFUSALS,paymentKind} from "../../lib/payment-state";
 import {ThIcon} from "../dashboards/doctor/DrawnPage";
 import {ImagingShell} from "../imaging-drawn/ImagingShell";
@@ -632,7 +632,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
      <Field label={t.instances} lang={lang} required><input id="im-ins" type="number" min={0} max={1000000} step={1} inputMode="numeric" value={f.instances} onChange={e=>set("instances")(e.target.value)}/></Field>
      <FacilityDateTimeInput id="im-at" label={t.performed} lang={lang} required value={f.performed} onChange={set("performed")}/>
      {/* A walk-in who was not checked in meets the payment check here. */}
-     {chosen.paymentHolds===true&&!chosen.arrivedAt&&<><p className="form-note" role="note"><strong>{PAYMENT_REFUSALS[paymentKind(chosen)==="price"?"payment_price_missing":"payment_required"][lang==="fr"?1:0]}</strong></p>
+     {chosen.paymentHolds===true&&!chosen.arrivedAt&&<><p className="form-note" role="note"><Banknote size={16} aria-hidden="true"/> <strong>{PAYMENT_REFUSALS[paymentKind(chosen)==="price"?"payment_price_missing":"payment_required"][lang==="fr"?1:0]}</strong></p>
       <Field label={lang==="fr"?"Examiner sans paiement : écrivez le motif":"Scan unpaid: write the reason"} lang={lang}><input id="im-unpaid" value={f.unpaidWhy} maxLength={500} autoComplete="off" onChange={e=>set("unpaidWhy")(e.target.value)}/></Field></>}
      {chosen.arrivalScreening===null&&<p className="form-note" role="note"><strong>{lang==="fr"?"Les questions de sécurité n’ont pas été posées à l’arrivée.":"The safety questions were not asked at arrival."}</strong> {lang==="fr"?"Posez-les avant l’examen (Arrivées, Dépistage de sécurité).":"Ask them before the scan (Arrivals, Safety screening)."}</p>}
      <CheckField id="im-id" label={t.identity} lang={lang} required checked={f.identity} onChange={set("identity")} error={need("acquire",f.identity)}/>

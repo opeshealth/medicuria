@@ -106,7 +106,7 @@ const KNOWN:Record<string,Pair>={
  death_already_recorded:p("The death of this patient is already signed. If it was signed by mistake, the records office corrects it first. Nothing was saved.","Le décès de ce patient est déjà signé. S’il a été signé par erreur, le service des dossiers le corrige d’abord. Rien n’a été enregistré."),
  death_not_recorded:p("Record the death first. The bed is then freed without waiting for the cashier.","Enregistrez d’abord le décès. Le lit est alors libéré sans attendre la caisse."),
  invalid_payment_reason:p("Write the reason (3 to 500 letters).","Écrivez le motif (3 à 500 lettres)."),
- payment_required:p("Not paid yet: send the patient to the cashier.","Pas encore payé : envoyez le patient à la caisse."),
+ payment_required:p("Waiting for payment: send the patient to the cashier.","En attente du paiement : envoyez le patient à la caisse."),
  payment_price_missing:p("Waiting for the bill, or no price yet: try again in a minute, or ask the cashier.","En attente de la facture, ou pas encore de prix : réessayez dans une minute, ou demandez à la caisse."),
  waiting_for_cashier:p("Waiting for the cashier: the bill is not settled. The bed is freed once the patient has paid, or once hospital management releases them.","En attente de la caisse : la facture n’est pas réglée. Le lit est libéré quand le patient a payé, ou quand la direction accorde la sortie."),
  billing_not_answering:p("Billing is not answering, so nobody can tell whether the patient has paid. The ward can go on by writing the reason.","La facturation ne répond pas : on ne sait pas si le patient a payé. Le service peut continuer en écrivant le motif."),

@@ -26,7 +26,7 @@ public final class ProductionConfig {
  private final Duration maxLoginAge;
  private final Database clinicalDb,rosterDb;
  private final Database outboxDb;
- private final Database lookupIndexerDb;private final String patientAttributeKeyId,patientLookupKeyId;private final int patientSearchesPerMinute;
+ private final Database lookupIndexerDb;private final String patientAttributeKeyId,patientLookupKeyId;
  private final String longitudinalKeyId,triageKeyId,fingerprintKeyId,quarantineKeyId;
  private final Set<String> retiredKeyIds;
  private final Map<String,Set<String>> noteSigningCodes;
@@ -108,9 +108,6 @@ public final class ProductionConfig {
   quarantineKeyId=keyId(e,"MEDICURIA_KMS_QUARANTINE_KEY_ID","kms_quarantine_key_missing");
   patientAttributeKeyId=opt(e,"MEDICURIA_KMS_PATIENT_ATTRIBUTE_KEY_ID")==null?null:keyId(e,"MEDICURIA_KMS_PATIENT_ATTRIBUTE_KEY_ID","kms_key_id_invalid");
   patientLookupKeyId=opt(e,"MEDICURIA_KMS_PATIENT_LOOKUP_KEY_ID")==null?null:keyId(e,"MEDICURIA_KMS_PATIENT_LOOKUP_KEY_ID","kms_key_id_invalid");
-  String searchLimit=opt(e,"MEDICURIA_PATIENT_SEARCHES_PER_MINUTE");
-  try{patientSearchesPerMinute=searchLimit==null?0:Integer.parseInt(searchLimit);}catch(NumberFormatException x){throw no("patient_search_limit_invalid");}
-  if(patientSearchesPerMinute<0||patientSearchesPerMinute>100000)throw no("patient_search_limit_invalid");
   Set<String> retired=new HashSet<>();
   String retiredRaw=opt(e,"MEDICURIA_KMS_RETIRED_KEY_IDS");
   if(retiredRaw!=null)for(String id:retiredRaw.split(",")){
@@ -169,7 +166,6 @@ public final class ProductionConfig {
  public Database lookupIndexerDb(){return lookupIndexerDb;}
  public String patientAttributeKeyId(){return patientAttributeKeyId;}
  public String patientLookupKeyId(){return patientLookupKeyId;}
- public int patientSearchesPerMinute(){return patientSearchesPerMinute;}
  public String issuer(){return issuer;}
  public String audience(){return audience;}
  public URI jwksUri(){return jwksUri;}

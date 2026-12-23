@@ -207,6 +207,22 @@ final class PatientAttributePgIntegrationTest {
   pool.shutdown();assertEquals(1,ok);
  }
 
+ /** V1387: the limit per person and minute is the hospital's own setting, 120 until an administrator changes it, and it can never be off. */
+ @Test void theSearchLimitIsAHospitalSettingWithinItsRange()throws Exception{
+  ready();fixtures();var a=who(fac,ALL);var admin=who(fac,Set.of(ReceptionSettings.CHANGE));
+  for(int i=0;i<31;i++)new PatientAttributeService(scoped(a),KEYS).searchByName(a,"Nobody Here",now);   // the former fixed limit was 30
+  var d=ReceptionSettings.DEFAULT;assertEquals(120,d.patientSearchesPerMinute());
+  for(String bad:List.of("0","29","601","","off","1000"))
+   assertEquals("invalid_settings",refused(()->ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),limited(d,bad),"HOSPITAL_POLICY",now)),bad);
+  assertEquals("permission_denied",refused(()->ReceptionSettings.change(scoped(a),who(fac,Set.of()),UUID.randomUUID(),limited(d,"600"),"HOSPITAL_POLICY",now)));
+  ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),limited(d,"30"),"HOSPITAL_POLICY",now);
+  assertEquals("rate_limited",refused(()->new PatientAttributeService(scoped(a),KEYS).searchByName(a,"Nobody Here",now)));
+  assertEquals(1L,count("SELECT count(*) FROM patient_search_audit WHERE actor_id=? AND outcome='RATE_LIMITED'",a.actorId()));
+ }
+ private static ReceptionSettings limited(ReceptionSettings d,String perMinute){
+  return new ReceptionSettings(0,d.pointBlocks(),d.pointFloors(),d.pointDepartments(),d.defaultRegistrationLanguage(),null,null,null,null,null,Map.of("patientSearchesPerMinute",perMinute));
+ }
+
  @Test void unconfiguredKeysAndRateLimitRefuseAndAreAudited()throws Exception{
   ready();fixtures();var a=who(fac,ALL);UUID p=register(a,"No Key");
   var noKeys=new PatientAttributeService(scoped(a),PatientAttributeKeys.UNCONFIGURED,5);

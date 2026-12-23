@@ -279,7 +279,7 @@ export async function listClaims(): Promise<Claim[]> {
   return rows.map((c) => {
     const status = claimStatus(c);
     const paid = status === 'paid' || status === 'partially_paid' ? (c.approved_minor ?? 0) : 0;
-    const day = (c.service_date ?? c.created_at).slice(0, 10);
+    const day = c.service_date?.slice(0, 10) ?? hospitalToday(new Date(c.created_at));
     return {
       number: c.id, status, payer: { id: null, code: null, name: null }, period_from: day, period_to: day, currency: cur(c.currency),
       total_claimed: c.total_minor, total_paid: paid, total_written_off: status === 'rejected' ? c.total_minor : 0,

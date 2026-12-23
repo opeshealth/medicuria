@@ -16,6 +16,7 @@ import { money } from '../../src/g7/api';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { claimHistory, getClaim, listClaims, listPayers, type ClaimDetail, type ClaimRow, type Transition } from '../../src/director/claims';
 import { useDirectorText } from '../../src/director/text';
+import { showAs } from '../../src/drawn/wire/util';
 
 /** What the insurer answered, on a claim (PAID, PARTIAL, DENIED) and on an appeal (UPHELD: the refusal stays; OVERTURNED: it is lifted). */
 const ANSWER: Record<string, string> = {
@@ -31,10 +32,9 @@ export default function BillingOffice() {
   const [err, setErr] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [open, setOpen] = useState<{ id: string; detail: ClaimDetail | null; history: Transition[]; error: string | null } | null>(null);
-  const loc = t.lang === 'fr' ? 'fr-FR' : 'en-GB';
   const stage = (code?: string | null) => (code ? pick(WORKING[code]?.label ?? codeWords(code), t.lang) : '—');
   const answer = (code?: string | null) => (code ? pick(ANSWER[code] ?? codeWords(code), t.lang) : '');
-  const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(loc, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+  const day = (iso?: string | null) => (iso ? showAs(iso, { day: 'numeric', month: 'short', year: 'numeric' }, t.lang) : '—');
 
   const load = useCallback(async () => {
     setErr(null);

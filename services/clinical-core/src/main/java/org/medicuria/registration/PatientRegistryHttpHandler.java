@@ -277,7 +277,7 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
     if(settings&&reception){ // reception desk settings: lists are code|English|French lines (StrictJson bodies are flat)
      allow(body,"commandId","expectedVersion","pointBlocks","pointFloors","pointDepartments","defaultRegistrationLanguage","stockRequestsScreen","frenchWording","unsavedChangesWarning","displayLocaleFr","displayLocaleEn","reasonCode",
       "noAnswerButton","panelVisitType","emergencyMark","reviewQuestionRow","phonePointPicker","teamView","consentRemindersOnTasks","defaultTaskWard","defaultTaskKind","recordsOfficeRole",
-      "appointmentPreparationFr","appointmentPreparationEn","dayPlan","workdayGateScan","installationType","identityDocumentType","patientNumberPrefix","patientNumberDigits");
+      "appointmentPreparationFr","appointmentPreparationEn","dayPlan","workdayGateScan","installationType","identityDocumentType","patientNumberPrefix","patientNumberDigits","patientSearchesPerMinute");
      // V1156: every choice is optional in the body; one left out keeps the value in force.
      Map<String,String> screen=new LinkedHashMap<>();
      for(var o:ReceptionSettings.ScreenOption.values())if(body.containsKey(o.field()))screen.put(o.field(),text(body,o.field(),true));

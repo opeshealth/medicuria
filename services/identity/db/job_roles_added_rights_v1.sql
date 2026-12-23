@@ -4,6 +4,9 @@
 --   JOB_HOSPITAL_DIRECTOR  m19:read, maternity:read        the director sees the money lists and the births (owner, 23 December 2026). Reading only.
 --   JOB_TRIAGE_NURSE       allergy:record, allergy:assess  the allergy answer of the triage card goes to the allergy record.
 --   JOB_LABORATORY_*       lab:outside_request             the laboratory desk enters the paper request of an outside doctor.
+--   JOB_DOCTOR, JOB_NURSE, JOB_THEATRE_NURSE  m22:request  the page "Stock requests": asks the store for the person's own department. Issuing and the
+--                                                          store's approval are other rights (m22:issue, m22:approve).
+--   JOB_DOCTOR             nursing_policy:read             the reasons and time limits offered with a nursing task. No patient in them.
 --
 -- A job nobody has edited receives them from init/job-access.sh, as any other right. A job an administrator has edited keeps its own list there, so it
 -- receives them here, once: only when no version the job ever had held the right. A right the administrator took away is never given back.
@@ -18,7 +21,8 @@ BEGIN
  FOR j IN SELECT r.cell_id,r.facility_id,r.profile_code,n.rights,r.permissions FROM medicuria_identity.role_profiles r
    JOIN (VALUES('JOB_HOSPITAL_DIRECTOR',ARRAY['m19:read','maternity:read']),
                ('JOB_TRIAGE_NURSE',ARRAY['allergy:record','allergy:assess']),
-               ('JOB_LABORATORY_MANAGER',ARRAY['lab:outside_request']),('JOB_LABORATORY_SCIENTIST',ARRAY['lab:outside_request'])) n(code,rights) ON n.code=r.profile_code
+               ('JOB_LABORATORY_MANAGER',ARRAY['lab:outside_request']),('JOB_LABORATORY_SCIENTIST',ARRAY['lab:outside_request']),
+               ('JOB_DOCTOR',ARRAY['m22:request','nursing_policy:read']),('JOB_NURSE',ARRAY['m22:request']),('JOB_THEATRE_NURSE',ARRAY['m22:request'])) n(code,rights) ON n.code=r.profile_code
    FOR UPDATE OF r LOOP
   SELECT array_agg(p ORDER BY p) INTO v_add FROM unnest(j.rights) p
    WHERE p<>ALL(j.permissions) AND NOT EXISTS(SELECT 1 FROM medicuria_identity.role_profile_versions v

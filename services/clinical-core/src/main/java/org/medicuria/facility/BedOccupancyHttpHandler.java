@@ -9,7 +9,7 @@ import java.util.*;
 import java.util.regex.Pattern;
 import org.medicuria.http.BearerAdmission;
 import org.medicuria.http.ClinicalResponse;
-import org.medicuria.registration.PatientRegistryHttpHandler;
+import org.medicuria.http.StrictJson;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -149,7 +149,7 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
    if(!read){
     byte[] raw=x.getRequestBody().readNBytes(4097);
     if(raw.length>4096||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
-    try{body=PatientRegistryHttpHandler.parse(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+    try{body=StrictJson.parse(raw,16,400,Set.of("withoutPayment"));}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    }
    var svc=new BedOccupancyJdbc(connections.forActor(a),guard).dischargePayment(billing).stay(stay);
    var boardSvc=new WardBoardJdbc(connections.forActor(a));

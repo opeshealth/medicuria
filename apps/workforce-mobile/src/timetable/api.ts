@@ -1,7 +1,7 @@
 import { mx, seg } from '../medicuria/gateway';
 import { USE_MOCKS } from '../medicuria/flags';
 import { currentRequestLanguage } from '../api/client';
-import { hospitalToday, showTime, wireZone } from '../drawn/wire/util';
+import { hospitalInstant, hospitalToday, showTime, typedDate, wireZone } from '../drawn/wire/util';
 
 export type AttendanceStatus = 'upcoming' | 'present' | 'late' | 'not_in_yet' | 'absent';
 export type Attendance = { status: AttendanceStatus; clocked_in_at: string | null; late_minutes: number };
@@ -42,7 +42,7 @@ function mondayOf(day: string) {
 function mock(week?: string): Timetable {
   const mon = mondayOf(week ?? hospitalToday());
   const days = Array.from({ length: 7 }, (_, i) => iso(new Date(mon.getTime() + i * 86400000)));
-  const at = (day: string, h: number) => new Date(`${day}T${String(h).padStart(2, '0')}:00:00`).toISOString();
+  const at = (day: string, h: number) => hospitalInstant(typedDate(day), `${h}:00`)!;
   const shift = (day: string, from: number, to: number, status: AttendanceStatus | null, late = 0): TimetableShift => ({
     id: `${day}-${from}`, role: null, starts_at: at(day, from), ends_at: at(day, to), department: null, consult_point: null, notes: null,
     night: from >= 18, attendance: status ? { status, clocked_in_at: null, late_minutes: late } : null,

@@ -2254,7 +2254,8 @@
                               "m01.facility.installationType",
                               "m01.reception.identityDocumentType",
                               "m01.registration.patientNumberPrefix",
-                              "m01.registration.patientNumberDigits"
+                              "m01.registration.patientNumberDigits",
+                              "m01.registration.patientSearchesPerMinute"
                             ]
                           },
                           "value": {
@@ -2498,6 +2499,11 @@
                     "type": "string",
                     "enum": ["5", "6", "7", "8", "9", "10"],
                     "description": "V1380. How many digits a new patient number has (default 7). Left out: the value in force is kept."
+                  },
+                  "patientSearchesPerMinute": {
+                    "type": "string",
+                    "pattern": "^([3-9][0-9]|[1-5][0-9]{2}|600)$",
+                    "description": "V1387. Patient searches one person may make in a minute, 30 to 600 (default 120); a search beyond it answers 429 rate_limited. It cannot be switched off. Left out: the value in force is kept."
                   }
                 }
               }

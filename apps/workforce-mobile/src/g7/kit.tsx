@@ -11,7 +11,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { AppText, Watermark } from '../components';
 import { DarkTopBar } from '../components/Screen';
 import { useA11y } from '../a11y/A11yProvider';
-import { wireZone } from '../drawn/wire/util';
+import { showTime } from '../drawn/wire/util';
 import { fonts, minTarget, radius, space, tintBorder } from '../theme';
 
 export const KI = {
@@ -203,7 +203,7 @@ export function KAvatar({ k, name, size = 40 }: { k: Kit; name: string; size?: n
 /** The amount without its currency (design shows "6 500" in lists). */
 export { figure as amount } from '../money/units';
 /** Time of day on the hospital's clock, whatever the phone's own clock zone. */
-export const hhmm = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: wireZone() }) : '');
+export const hhmm = (iso?: string | null) => showTime(iso, 'en');
 /** Elapsed h:mm since an ISO time. */
 export function elapsed(iso?: string | null, now = Date.now()) {
   if (!iso) return '';

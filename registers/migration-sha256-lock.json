@@ -283,6 +283,7 @@
     "V1361__m05_diagnosis_code_edition.sql": "03802771cd51130fff879d9059c85d0db48f09521d5420f958e354dc647c9b33",
     "V1380__m01_patient_hospital_number.sql": "0dec21a5cf961b51960f443a820aa8df61139769775459c8860ee3d4de2601f3",
     "V1385__m10_handover_shift_check.sql": "111c1aeae4e1efe8758682b51c1ca86098e6e0545c6eedbc1c4db7b0ee1cb5d8",
-    "V1386__m11_critical_alert_stated_by_the_service.sql": "58475e29daf50a1aba690c7373029c5934fa25b11e4d0edb04ffd04cb2bc0dea"
+    "V1386__m11_critical_alert_stated_by_the_service.sql": "58475e29daf50a1aba690c7373029c5934fa25b11e4d0edb04ffd04cb2bc0dea",
+    "V1387__m01_patient_search_limit_setting.sql": "e561458b6d8dca20937153c9001efa98023c5b45a92ec3ab40b5e187e2bfbd80"
   }
 }

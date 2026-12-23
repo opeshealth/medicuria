@@ -1,25 +1,33 @@
 #!/usr/bin/env bash
 # Deploys one commit to the demo or to live from PREBUILT images (ghcr.io/opeshealth/medicuria-<image>:<sha>). Nothing is compiled.
-#   deploy/release/deploy.sh <full-sha> [--target demo|live] [--baseline-ledger] [--dry-run]
-# --dry-run lists what would be applied and swapped, and changes nothing. Order: preflight -> backup, read back -> pull -> rehearsal of the migrations on
+#   deploy/release/deploy.sh <full-sha> [--target demo|live] [--baseline-ledger] [--dry-run | --rehearse [--backup <file>] [--secrets <file>]]
+# --rehearse does the whole order twice on a throw-away copy made from a backup, then removes it; the running stack is not touched. --dry-run lists what would be applied and swapped, and changes nothing. Order: preflight -> backup, read back -> pull -> rehearsal of the migrations on
 # a copy -> group by group: migrate, swap, check health and sign-in -> post-checks. A failure after the first swap runs rollback.sh by itself (images only).
 # The database is never rolled back. Never removes a volume of the stack, never runs "docker compose down", never seeds. Prints no secret.
 # The repository checkout this script lives in supplies the compose files and init scripts; it should be at <sha>.
 set -euo pipefail
 
-usage() { sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 SHA=${1:-}; [ -n "$SHA" ] || usage; shift
-TARGET=demo; BASELINE=0; DRY=0
+TARGET=demo; BASELINE=0; DRY=0; REHEARSE=0; FROM=""; FROM_SECRETS=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --target) TARGET=${2:?}; shift 2 ;;
     --baseline-ledger) BASELINE=1; shift ;;
     --dry-run) DRY=1; shift ;;
+    --rehearse) REHEARSE=1; BASELINE=1; shift ;;
+    --backup) FROM=${2:?}; shift 2 ;;
+    --secrets) FROM_SECRETS=${2:?}; shift 2 ;;
     -h|--help) usage ;;
     *) echo "unknown argument: $1" >&2; usage ;;
   esac
 done
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "refused: give the full 40-character git sha" >&2; exit 2; }
+[ "$REHEARSE" = 1 ] || [ -z "$FROM$FROM_SECRETS" ] || { echo "refused: --backup and --secrets belong to --rehearse" >&2; exit 2; }
+[ "$REHEARSE$DRY" != 11 ] || { echo "refused: --dry-run or --rehearse, not both" >&2; exit 2; }
+for f in "$FROM" "$FROM_SECRETS"; do [ -z "$f" ] || [ -r "$f" ] || { echo "refused: cannot read $f" >&2; exit 2; }; done
+[ -z "$FROM" ] || FROM=$(cd "$(dirname "$FROM")" && pwd)/${FROM##*/}
+[ -z "$FROM_SECRETS" ] || FROM_SECRETS=$(cd "$(dirname "$FROM_SECRETS")" && pwd)/${FROM_SECRETS##*/}
 case "$TARGET" in demo|live) ;; *) echo "refused: --target demo|live" >&2; exit 2 ;; esac
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -62,7 +70,17 @@ if [ "${MEDICURIA_MEMORY_LIMITS:-0}" = 1 ]; then FILES+=(compose.limits.yaml); f
 # A hospital without internet: the images were brought on a disk (deploy/synthetic/offline-release.sh load), so nothing is asked of the registry.
 if [ "${MEDICURIA_DEPLOY_OFFLINE:-0}" = 1 ]; then export MEDICURIA_IMAGE_PULL=never; fi
 export MEDICURIA_IMAGE_TAG=$SHA MEDICURIA_REVISION=$SHA
+[ "${MEDICURIA_M19_ENABLED:-}" != false ] || die "MEDICURIA_M19_ENABLED=false in the settings: billing would be off and nobody would wait for a payment"
 PROJECT=${MEDICURIA_COMPOSE_PROJECT:-medicuria-synthetic}
+if [ "$REHEARSE" = 1 ]; then
+  # The same compose files under a name of their own: Docker gives it its own network without a way out, its own volumes and no port. Only the database
+  # server runs, small; the rest are the one-shot steps of the release. Nothing of the running stack is joined, and its secrets are only read.
+  RUNNING=$PROJECT; PROJECT=medicuria-rehearsal-$(date +%Y%m%d-%H%M%S); WORK=$(mktemp -d)
+  export MEDICURIA_PG_SHARED_BUFFERS=256MB MEDICURIA_PG_EFFECTIVE_CACHE_SIZE=512MB MEDICURIA_PG_SHM_SIZE=256m
+  printf 'services:\n  postgres: { restart: "no", mem_limit: %s, cpus: 1.0 }\n' "${MEDICURIA_DEPLOY_REHEARSAL_MEMORY:-1g}" > "$WORK/small.yaml"
+  FILES=(compose.yaml compose.e2e.yaml); [ "$TARGET" = demo ] || FILES+=(compose.live.yaml)
+  FILES+=(compose.staff-signin.yaml compose.identity.yaml compose.images.yaml compose.pgdata.yaml "$WORK/small.yaml")
+fi
 export MEDICURIA_SYNTHETIC_PROJECT=$PROJECT
 PROFILES=(--profile workers --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance)
 DC=(docker compose -p "$PROJECT")
@@ -72,14 +90,14 @@ cd "$STACK"
 
 # Long-running services this script may swap, in swap order. Each group migrates its own databases first (step 5).
 G_SIGNIN=(staff-signin)   # has the route the new issuer reports a sign-in to
-G_MONEY=(operations-core privacy-core m33-grant-sync)                      # before clinical-core and pharmacy-core, which ask them for payment and consent
+G_MONEY=(operations-core privacy-core m33-grant-sync hr-payroll-core)                      # before clinical-core and pharmacy-core, which ask them for payment and consent
 G_CARE=(clinical-core)
 # After clinical-core, never before: this issuer says "mfa":false in its tokens (one factor, the truth), and a clinical-core from before 23 December 2026
 # refuses such a token. The two token workers use clients the issuer reads at start.
 G_ISSUER=(oidc-issuer clinical-peer-tokens m37-roster-token)
 G_PHARMACY=(pharmacy-core m13-feed-relay)
 G_OTHER=(scheduling-core analytics-core clinical-content-core cell-lifecycle-core integration-management-core offline-sync-core
-  programmes-core reliability-core referrals-core hr-payroll-core nutrition-core m07-nutrition-delivery specialty-core insurance-core portal-core)
+  programmes-core reliability-core referrals-core nutrition-core m07-nutrition-delivery specialty-core insurance-core portal-core)
 G_LOG=(audit-core audit-relay analytics-feed)                              # after every database it reads is migrated
 G_WEB=(tls-edge web)
 SWAPPABLE=("${G_SIGNIN[@]}" "${G_MONEY[@]}" "${G_CARE[@]}" "${G_ISSUER[@]}" "${G_PHARMACY[@]}" "${G_OTHER[@]}" "${G_LOG[@]}" "${G_WEB[@]}")
@@ -107,14 +125,35 @@ dir_for() {
   esac
 }
 
+image_of() {
+  case "$1" in m13-feed-relay) echo pharmacy-core ;; m07-nutrition-delivery) echo clinical-core ;;
+    tls-edge|m33-grant-sync|clinical-peer-tokens|m37-roster-token) echo web ;; *) echo "$1" ;; esac
+}
 STAMP=$(date +%Y%m%d-%H%M%S)
 STATE="$BACKUP_DIR/release-state-$TARGET.env"        # what is deployed now (read by rollback.sh)
 PREV_STATE="$BACKUP_DIR/release-previous-$STAMP.env" # what ran before this deploy
 RIGHTS_CHANGED=0; SWAPPED=0; CHANGED=(); APPLIED=(); NOW_MIGRATING=""; REHEARSAL=""; PLAN=""
 REDO=" "   # services to swap although their image did not change (new settings or rights, read at start)
 
+# Takes away what this rehearsal made, found by its own project name; the name is checked again before anything is removed.
+clean_rehearsal() {
+  local v
+  [[ "$PROJECT" =~ ^medicuria-rehearsal-[0-9]{8}-[0-9]{6}$ ]] || return 0
+  for v in $(docker ps -aq --filter "label=com.docker.compose.project=$PROJECT"); do docker rm -fv "$v" >/dev/null || true; done
+  for v in $(docker network ls -q --filter "label=com.docker.compose.project=$PROJECT"); do docker network rm "$v" >/dev/null || true; done
+  for v in $(docker volume ls -q --filter "label=com.docker.compose.project=$PROJECT"); do
+    case "$v" in "$PROJECT"_*) docker volume rm "$v" >/dev/null || true ;; esac
+  done
+  rm -rf -- "$WORK"
+  v=$(docker volume ls -q --filter "name=$PROJECT"; docker ps -aq --filter "name=$PROJECT")
+  if [ -z "$v" ]; then echo "the copy $PROJECT is removed; the running stack was not touched"; else echo "LEFT BEHIND of $PROJECT, remove by hand: $v" >&2; fi
+}
 on_exit() {
   local rc=$?
+  if [ "$REHEARSE" = 1 ]; then
+    [ -z "$PLAN" ] || rm -f -- "$PLAN"
+    clean_rehearsal; [ "$rc" -eq 0 ] || echo "REHEARSAL FAILED (see above)" >&2; return
+  fi
   [ -z "$REHEARSAL" ] || docker rm -fv "$REHEARSAL" >/dev/null 2>&1 || true   # the throw-away copy and its own nameless volume, nothing else
   [ -z "$PLAN" ] || rm -f -- "$PLAN"
   [ "$rc" -eq 0 ] && return
@@ -195,6 +234,32 @@ check_places() {
   printf '  %s\n' "${lost[@]}" >&2
   die "nothing applies the files above: give each a place in the order (or in OTHER_WAY of deploy.sh) first"
 }
+# The same for everything of the services that differs from the release that runs now: its image must be one that a service in the swap order runs, or the
+# change would stay behind. A migration that both releases have must be the same file: it is never edited or taken away once merged.
+check_changed() {
+  local old s f owner places="" lost=() seen=" "
+  [ -n "$PREV_SERVICES" ] || { echo "changed files were not compared: MEDICURIA_BASELINE_SERVICES does not name the release that runs now"; return 0; }
+  old=$(cd "$PREV_SERVICES/.." 2>/dev/null && pwd -P) && [ -d "$old/services" ] || die "no $PREV_SERVICES (MEDICURIA_BASELINE_SERVICES = the services/ folder of the release that runs now)"
+  # "<image> <path>": the folder of its name, and the paths of the published image list.
+  places=$(for s in "${SWAPPABLE[@]}" migrator; do s=$(image_of "$s"); echo "$s services/$s/"; done | sort -u; echo "oidc-issuer deploy/synthetic/oidc-issuer/"
+    [ ! -f "$REG" ] || awk -F'"' '$2=="image"{i=$4; sub(/.*medicuria-/,"",i); p=0} $2=="paths"{p=1; next} /\]/{p=0} p&&$2!=""{print i, $2}' "$REG")
+  files_of() { ( cd "$1" && find services deploy/synthetic/oidc-issuer -type d \( -name target -o -name node_modules \) -prune -o -type f -print0 2>/dev/null | xargs -0 sha256sum | sed 's/^\\//; s/ [ *]/ /' | LC_ALL=C sort ) || true; }
+  while IFS= read -r f; do
+    case "$f" in
+      services/*/db/migration/*.sql|services/*/db/runtime-authority/*.sql)
+        [ ! -f "$old/$f" ] || lost+=("$f (applied already; it must stay as it was)"); continue ;;
+      services/*/db/*|*/src/test/*|*.md) continue ;;   # check_places looks at every SQL file; the rest does not run
+    esac
+    owner=$(awk -v f="$f" 'index(f,$2)==1{print $1; exit}' <<<"$places")
+    if [ -n "$owner" ] && { [ "$owner" = migrator ] || grep -qx "$owner" <<<"$(for s in "${SWAPPABLE[@]}"; do image_of "$s"; done)"; }; then
+      case "$seen" in *" $owner "*) ;; *) seen+="$owner " ;; esac
+    else lost+=("$f (no service in the swap order runs it)"); fi
+  done < <(LC_ALL=C comm -3 <(files_of "$old") <(files_of "$REPO") | sed -E 's/^\t?[0-9a-f]{64} //' | LC_ALL=C sort -u)
+  [ "${#lost[@]}" -eq 0 ] || { printf '  %s\n' "${lost[@]}" >&2; die "changed since $old, and without a place in the order"; }
+  echo "services with changes since $old:${seen% }"
+}
+# The settings with which laboratory, imaging and pharmacy ask billing. Read in the secrets volume; names only.
+settings_check() { "${DC[@]}" run --rm --no-deps -T --entrypoint sh secrets-init -s "$1" < "$HERE/settings-check.sh" || die "without these settings nobody waits for a payment (see above)"; }
 # Without a ledger the files of the release that runs now are taken as applied. Each one is proved first, read-only, by what it left in the database.
 prove_baseline() { # <database> <service>
   local out sql
@@ -209,7 +274,7 @@ prove_baseline() { # <database> <service>
 }
 # A page that answers 200 does not prove that a signed-in person can work: the services themselves are asked, with tokens of the issuer that runs now.
 token_check() {
-  local net web s only=""
+  local net web s only="" pay=${1:-0}
   net=$(docker network ls -q --filter "label=com.docker.compose.project=$PROJECT" --filter label=com.docker.compose.network=backend | head -n1)
   web=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter label=com.docker.compose.service=web --filter label=com.docker.compose.oneoff=False | head -n1)
   [ -n "$net" ] && [ -n "$web" ] || die "the running web service and its network were not found"
@@ -217,13 +282,80 @@ token_check() {
     [ -z "$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=$s" --filter label=com.docker.compose.oneoff=False)" ] || only+="${only:+ }$s"
   done
   docker run --rm -i --network "$net" --user 0:0 --read-only --cap-drop ALL --cap-add DAC_OVERRIDE -v "${PROJECT}_secrets:/s:ro" -e NODE_EXTRA_CA_CERTS=/s/m37-roster-token/ca.pem \
-    -e TOKEN_CHECK_ONLY="$only" --entrypoint node "$(docker inspect -f '{{.Image}}' "$web")" --input-type=module - < "$HERE/token-check.mjs" || die "a service refuses the sign-in tokens (see above)"
+    -e TOKEN_CHECK_ONLY="$only" -e TOKEN_CHECK_PAYMENT="$pay" --entrypoint node "$(docker inspect -f '{{.Image}}' "$web")" --input-type=module - < "$HERE/token-check.mjs" || die "a service refuses the sign-in tokens (see above)"
 }
 waiting() { awk -v d="$1" '$1==d{print $2}' "$PLAN"; }
 signin_waiting() { # migrations of staff sign-in: that database is made and migrated by staff-signin-init.sh, with a list of its own
   local have; have=$(dbread signin_synthetic_test -c 'SELECT name FROM signin_migrations')
   for f in "$REPO"/services/staff-signin/db/migration/*.sql; do basename "$f"; done | { grep -vxF -f <(printf '%s\n' "$have") || true; }
 }
+
+# With the passphrase file of the nightly backup both files are encrypted as they are written (same openssl settings as backup-nightly.sh).
+# Without it they are written as before, readable for the owner only, and this says so.
+SEAL_EXT=""; PASS=""; seal() { cat; }; unseal() { cat -- "$1"; }
+sealing() {
+if [ -n "${MEDICURIA_BACKUP_PASSPHRASE_FILE:-}" ]; then
+  [ -r "$MEDICURIA_BACKUP_PASSPHRASE_FILE" ] || die "cannot read MEDICURIA_BACKUP_PASSPHRASE_FILE"
+  command -v openssl >/dev/null || die "openssl not found (needed to encrypt the backup)"
+  PASS=$(head -n 1 -- "$MEDICURIA_BACKUP_PASSPHRASE_FILE" | tr -d '\r\n')
+  [ "${#PASS}" -ge 20 ] || die "the backup passphrase must be at least 20 characters"
+  SEAL_EXT=.enc
+  seal() { MEDICURIA_BACKUP_PASSPHRASE="$PASS" openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt -pass env:MEDICURIA_BACKUP_PASSPHRASE; }
+  unseal() { MEDICURIA_BACKUP_PASSPHRASE="$PASS" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:MEDICURIA_BACKUP_PASSPHRASE <"$1"; }
+else
+  echo "note: MEDICURIA_BACKUP_PASSPHRASE_FILE is not set, so this backup is not encrypted"
+fi
+}
+
+# ---------------------------------------------------------------- the copy of a rehearsal
+# "<database> <table> <rows>" of every table, as the administrator, so no row rule hides anything.
+row_counts() {
+  local db
+  for db in $(dbread postgres -c "SELECT datname FROM pg_database WHERE datallowconn AND NOT datistemplate AND datname !~ '^restore_' ORDER BY 1"); do
+    dbread "$db" -c "SELECT current_database()||' '||n.nspname||'.'||c.relname||' '||(xpath('/row/n/text()',query_to_xml(format('SELECT count(*) AS n FROM %I.%I',n.nspname,c.relname),false,true,'')))[1]::text
+      FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND n.nspname !~ '^(pg_|information_schema)' ORDER BY 1"
+  done | tr -d '\r'
+}
+compare_counts() { # <before> <after>: prints what changed and the largest tables; a table that is gone or holds fewer rows is a failure
+  awk 'NR==FNR{was[$1" "$2]=$3; next} {k=$1" "$2; now[k]=$3}
+    END{for(k in was){ if(!(k in now)){print "  GONE   " k " (had " was[k] ")"; bad=1} else if(now[k]+0<was[k]+0){print "  FEWER  " k ": " was[k] " -> " now[k]; bad=1}
+          else if(now[k]+0>was[k]+0) print "  more   " k ": " was[k] " -> " now[k]; else same++ }
+        for(k in now) if(!(k in was)) print "  new    " k ": " now[k]
+        print "  same   " same+0 " tables hold the same number of rows"; exit bad}' "$1" "$2" | LC_ALL=C sort
+}
+make_copy() {
+  local f have bad up=0 free
+  step "rehearsal copy $PROJECT, from a backup"
+  free=$(awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo 2>/dev/null || true)
+  [ -z "$free" ] || [ "$free" -ge "${MEDICURIA_REHEARSAL_MIN_FREE_MB:-2500}" ] || die "only $free MB of memory is free; the running services need it more"
+  [ -n "$FROM" ] || FROM=$(ls -1t "$BACKUP_DIR" | grep -E '\.sql(\.gz)?(\.enc)?$' | grep -v globals | head -n1 | sed "s#^#$BACKUP_DIR/#" || true)
+  [ -n "$FROM" ] || die "no backup in $BACKUP_DIR; name one with --backup"
+  case "$FROM" in *.enc) [ -n "${MEDICURIA_BACKUP_PASSPHRASE_FILE:-}" ] || die "$FROM is encrypted; set MEDICURIA_BACKUP_PASSPHRASE_FILE" ;; esac
+  [ -n "$FROM_SECRETS" ] || { f=${FROM%%.sql*}; for f in "$f-secrets.tar.gz" "$f-secrets.tar.gz.enc"; do [ ! -r "$f" ] || FROM_SECRETS=$f; done; }
+  sealing
+  opened() { case "$1" in *.enc) unseal "$1" ;; *) cat -- "$1" ;; esac | case "$1" in *.gz|*.gz.enc) gzip -dc ;; *) cat ;; esac; }
+  echo "database: $FROM ($(date -r "$FROM" '+%Y-%m-%d %H:%M'))"; echo "secrets:  ${FROM_SECRETS:-read from the volume of the running stack}"
+  [ "${MEDICURIA_DEPLOY_OFFLINE:-0}" = 1 ] || "${DC[@]}" --profile release pull --quiet migrator secrets-init audit-relay-authority db-init
+  docker volume create --label "com.docker.compose.project=$PROJECT" --label com.docker.compose.volume=secrets "${PROJECT}_secrets" >/dev/null
+  if [ -n "$FROM_SECRETS" ]; then
+    # Some archives hold the files themselves, others a folder "secrets".
+    opened "$FROM_SECRETS" | docker run --rm -i --network none --user 0:0 -v "${PROJECT}_secrets:/to" --entrypoint sh "$PG_IMAGE" -ec \
+      'tar --numeric-owner -C /to -xpf -; if [ ! -d /to/db ]; then d=$(dirname "$(dirname "$(find /to -path "*/db/postgres_password" | head -n1)")"); cp -a "$d/." /to/; fi; test -s /to/db/postgres_password'
+  else
+    docker run --rm --network none --user 0:0 -v "${RUNNING}_secrets:/from:ro" -v "${PROJECT}_secrets:/to" --entrypoint sh "$PG_IMAGE" -ec 'cp -a /from/. /to/; test -s /to/db/postgres_password'
+  fi
+  "${DC[@]}" up -d --no-build --no-deps postgres
+  for _ in $(seq 60); do if "${DC[@]}" exec -T postgres pg_isready -q -h 127.0.0.1 -U postgres </dev/null; then up=1; break; fi; sleep 2; done
+  [ "$up" = 1 ] || die "the database server of the copy did not start"
+  # A copy that is thrown away needs no careful writing to disk.
+  "${DC[@]}" exec -T postgres psql -XqAt -h /var/run/postgresql -U postgres -c "ALTER SYSTEM SET fsync=off" -c "SELECT pg_reload_conf()" </dev/null >/dev/null
+  bad=$(opened "$FROM" | "${DC[@]}" exec -T postgres psql -X -q -h /var/run/postgresql -U postgres -d postgres 2>&1 >/dev/null | grep -E 'ERROR|FATAL' | grep -vF 'role "postgres" already exists' || true)
+  [ -z "$bad" ] || { head -n 5 <<<"$bad" >&2; die "the backup cannot be restored without errors"; }
+  have=$(dbread postgres -c "SELECT datname FROM pg_database")
+  while read -r f _; do grep -qx "$f" <<<"$have" || die "the backup does not hold $f"; done < <("${DC[@]}" run --rm --no-deps -T --entrypoint sh db-init -c "cat /run/medicuria/role_passwords" </dev/null)
+  echo "the backup is restored without errors"
+}
+PG_IMAGE=postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
 
 # ---------------------------------------------------------------- 1. preflight
 step "1/8 preflight: $TARGET, release $SHA"
@@ -250,29 +382,33 @@ docker_root=$(docker info -f '{{.DockerRootDir}}' 2>/dev/null || true)
 if [ -n "$docker_root" ] && [ -d "$docker_root" ]; then
   [ "$(free_kb "$docker_root")" -ge $((need*1024*1024)) ] || die "less than ${need} GB free for docker at $docker_root"
 fi
+if [ "$REHEARSE" = 1 ]; then make_copy; fi
 mapfile -t DBS < <("${DC[@]}" run --rm --no-deps -T --entrypoint sh db-init -c "cut -d' ' -f1,2 /run/medicuria/role_passwords" </dev/null)
 [ "${#DBS[@]}" -gt 0 ] || die "no service databases listed in the secrets volume"
 PREV_SERVICES=${MEDICURIA_BASELINE_SERVICES:-}
 if [ -z "$PREV_SERVICES" ] && [ "$TARGET" = live ]; then PREV_SERVICES=${MEDICURIA_LIVE_ROOT:-/opt/medicuria}/current/services; fi
 check_places
+check_changed
+settings_check before
 make_plan
 SIGNIN_PLAN=$(signin_waiting)
 echo "to apply, each file once:"
 { cat "$PLAN"; [ -z "$SIGNIN_PLAN" ] || printf '%s\n' "$SIGNIN_PLAN" | sed 's/^/signin_synthetic_test /'; } | sed 's/^/  /'
 [ -s "$PLAN" ] || echo "  no migration of a service database"
-echo "sign-in tokens on the services that run now:"
-token_check
+if [ "$REHEARSE" = 0 ]; then echo "sign-in tokens on the services that run now:"; token_check; fi
 echo "to run again, safe to repeat:"
 for f in "$REPO"/services/operations-core/db/source-authority/*__m19_*.sql; do echo "  capture grants ${f##*/}"; done
 echo "  identity files of init/identity-init.sh, sources of the audit log, rights of the job accounts, urgent alert receivers"
 CATALOGS=$(cat init/*.catalog init/refresh-personas.sh init/round3-links.sh init/pilot-roles.sh init/job-accounts.sh init/mobile-gateway.sh init/staff-self-profile.sh | sha256sum | cut -d' ' -f1)
 PHASH_FILE="$BACKUP_DIR/release-personas-$TARGET.sha256"
-ROLES_CHANGED=1; [ "$(cat "$PHASH_FILE" 2>/dev/null || true)" != "$CATALOGS" ] || ROLES_CHANGED=0
+ROLES_CHANGED=1; [ "$REHEARSE" = 1 ] || [ "$(cat "$PHASH_FILE" 2>/dev/null || true)" != "$CATALOGS" ] || ROLES_CHANGED=0
 echo "roles catalogue: $([ "$ROLES_CHANGED" = 1 ] && echo 'changed; staff sign in again afterwards' || echo unchanged)"
 if [ "$DRY" = 1 ]; then
   echo "services in swap order (only those whose image changed):"; printf '  %s\n' "${SWAPPABLE[@]}"
   step "dry run done: nothing was changed. Backups would go to $BACKUP_DIR"; exit 0
 fi
+prev_stack=""
+if [ "$REHEARSE" = 0 ]; then   # up to the end of step 3
 # Previous state, for rollback: the image each running service uses now.
 {
   echo "# written by deploy.sh $STAMP before deploying $SHA"
@@ -294,20 +430,7 @@ echo "previous state: $PREV_STATE"
 # ---------------------------------------------------------------- 2. backup
 step "2/8 backup to $BACKUP_DIR"
 umask 077
-# With the passphrase file of the nightly backup both files are encrypted as they are written (same openssl settings as backup-nightly.sh).
-# Without it they are written as before, readable for the owner only, and this says so.
-SEAL_EXT=""; PASS=""; seal() { cat; }; unseal() { cat -- "$1"; }
-if [ -n "${MEDICURIA_BACKUP_PASSPHRASE_FILE:-}" ]; then
-  [ -r "$MEDICURIA_BACKUP_PASSPHRASE_FILE" ] || die "cannot read MEDICURIA_BACKUP_PASSPHRASE_FILE"
-  command -v openssl >/dev/null || die "openssl not found (needed to encrypt the backup)"
-  PASS=$(head -n 1 -- "$MEDICURIA_BACKUP_PASSPHRASE_FILE" | tr -d '\r\n')
-  [ "${#PASS}" -ge 20 ] || die "the backup passphrase must be at least 20 characters"
-  SEAL_EXT=.enc
-  seal() { MEDICURIA_BACKUP_PASSPHRASE="$PASS" openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt -pass env:MEDICURIA_BACKUP_PASSPHRASE; }
-  unseal() { MEDICURIA_BACKUP_PASSPHRASE="$PASS" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:MEDICURIA_BACKUP_PASSPHRASE <"$1"; }
-else
-  echo "note: MEDICURIA_BACKUP_PASSPHRASE_FILE is not set, so this backup is not encrypted"
-fi
+sealing
 BACKUP_FILE="$BACKUP_DIR/pre-release-$STAMP-${SHA:0:12}.sql.gz$SEAL_EXT"
 # db-init is a postgres:18.6 one-shot that already mounts the admin password; it reaches the current leader through "postgres".
 "${DC[@]}" run --rm --no-deps -T --entrypoint sh db-init -c \
@@ -355,6 +478,8 @@ for img in "${IMAGES[@]}"; do
   [[ "$want" =~ ^sha256:[0-9a-f]{64}$ ]] || die "no digest for $img in $MEDICURIA_IMAGE_DIGESTS"
   grep -qxF "$want" <<<"$got" || die "$img is not the published image: want $want"
 done
+
+else PREV_STATE="$WORK/previous.env"; : > "$PREV_STATE"; fi
 
 # ---------------------------------------------------------------- 4. rehearsal
 MIG=("${DC[@]}" --profile release run --rm --no-deps -T)
@@ -405,17 +530,17 @@ capture_grants() { # <clinical|pharmacy>: what the billing login may read there,
     dbadmin "$db" -c "GRANT CONNECT ON DATABASE $db TO medicuria_m19_capture_reader" -f - < "$f"
   done
 }
-# The order of the databases: billing first (operations V1325 before clinical V1231), then care, pharmacy, the rest, and the log engine last.
-order=(operations_synthetic_test privacy_synthetic_test clinical_synthetic_test pharmacy_synthetic_test); late=(); rest=()
+# The order of the databases: billing first (operations V1325 before clinical V1231), HR, then care, pharmacy, the rest, and the log engine last.
+order=(operations_synthetic_test privacy_synthetic_test hr_synthetic_test clinical_synthetic_test pharmacy_synthetic_test); late=(); rest=()
 for line in "${DBS[@]}"; do
   db=${line%% *}
-  case "$db" in operations_*|privacy_*|clinical_*|pharmacy_*) ;; audit_*|analytics_feed_*) late+=("$db") ;; *) rest+=("$db") ;; esac
+  case "$db" in operations_*|privacy_*|hr_*|clinical_*|pharmacy_*) ;; audit_*|analytics_feed_*) late+=("$db") ;; *) rest+=("$db") ;; esac
 done
 order+=("${rest[@]}" "${late[@]}")
 
 # The backup is restored into a throw-away server and every migration runs there first: this proves the backup and finds a migration that this
 # hospital's own data refuses, before anything is touched. MEDICURIA_DEPLOY_REHEARSAL=0 leaves it out (then a refusal shows on the running stack).
-if [ "${MEDICURIA_DEPLOY_REHEARSAL:-1}" = 1 ] && [ -s "$PLAN" ]; then
+if [ "$REHEARSE" = 0 ] && [ "${MEDICURIA_DEPLOY_REHEARSAL:-1}" = 1 ] && [ -s "$PLAN" ]; then
   step "4/8 rehearsal on a copy made from the backup"
   net=$(docker network ls -q --filter "label=com.docker.compose.project=$PROJECT" --filter label=com.docker.compose.network=backend | head -n1)
   [ -n "$net" ] || die "the backend network of $PROJECT was not found"
@@ -442,10 +567,6 @@ if [ "${MEDICURIA_DEPLOY_REHEARSAL:-1}" = 1 ] && [ -s "$PLAN" ]; then
 fi
 
 # ---------------------------------------------------------------- 5. migrate and swap, group by group
-image_of() {
-  case "$1" in m13-feed-relay) echo pharmacy-core ;; m07-nutrition-delivery) echo clinical-core ;;
-    tls-edge|m33-grant-sync|clinical-peer-tokens|m37-roster-token) echo web ;; *) echo "$1" ;; esac
-}
 # Swap mode (MEDICURIA_SWAP_MODE): "overlap" (default) starts the new container NEXT TO the old one, waits until the new one is
 # healthy, takes the old one off the network, lets in-flight requests drain, then stops it, so callers never see the service gone.
 # Used only where that is safe: the service has a healthcheck, publishes no host port, and is not in NO_OVERLAP (identity keeps
@@ -519,12 +640,17 @@ signin_check() { # the page staff sign in on, from outside; a swap may need a mo
   if [ -n "${MEDICURIA_SIGNIN_SMOKE:-}" ]; then bash -c "$MEDICURIA_SIGNIN_SMOKE" || die "sign-in smoke failed"; fi
 }
 
+# On the copy no service runs: the databases, rights and settings files go through the same steps, the services are only named.
+if [ "$REHEARSE" = 1 ]; then swap() { echo "-- here the running stack swaps: $*"; }; signin_check() { :; }; token_check() { :; }; fi
+
+apply_all() {   # steps 5 and 6: everything that changes the installation, in order
 step "5/8 sign-in"
 # Files on the secrets volume; the services read them when they start. New service clients must be there before the issuer and their users start.
 if [ "$ROLES_CHANGED" = 1 ]; then
   "${DC[@]}" run --rm --no-deps -T --entrypoint sh secrets-init -s save "$STAMP" < "$HERE/rights-before.sh"
   RIGHTS_CHANGED=1; echo "RIGHTS_BEFORE=$STAMP" >> "$PREV_STATE"
   "${DC[@]}" run --rm --no-deps -T --entrypoint sh secrets-init /init/refresh-personas.sh </dev/null
+  settings_check after
   # The issuer that runs now keeps the rights it read when it started; the new one is started after the clinical service. Before the issuer hands out the new rights: the operations service refuses a sign-in with a right that its own rows lack, and accepts the opposite.
   "${DC[@]}" run --rm --no-deps -T --entrypoint sh seed /init/refresh-ops-grants.sh </dev/null
   # Staff sign-in has its own copy (who may witness with a PIN). Rows of retired jobs stay in it: staff-signin-init.sh finds them there and locks them.
@@ -567,6 +693,9 @@ swap privacy-core
 "${DC[@]}" run --rm --no-deps -T identity-init </dev/null
 REDO+="m33-grant-sync "
 swap m33-grant-sync
+# Before the clinical service, which reads there who may not work, and before the issuer, whose tokens carry a right the earlier HR service does not know.
+migrate hr_synthetic_test
+swap hr-payroll-core
 signin_check
 
 step "5/8 care"
@@ -594,7 +723,7 @@ token_check   # the new clinical service with the tokens of the earlier issuer
 echo "KEEP_SERVICE=clinical-core" >> "$PREV_STATE"
 swap "${G_ISSUER[@]}"
 signin_check
-token_check
+token_check 1
 
 step "5/8 pharmacy"
 migrate pharmacy_synthetic_test
@@ -622,11 +751,39 @@ signin_check
 
 step "6/8 screens"
 swap "${G_WEB[@]}"
+}
+if [ "$REHEARSE" = 1 ]; then
+  step "rows before"; row_counts > "$WORK/before"; echo "$(grep -c . "$WORK/before") tables"
+  apply_all
+  step "the first time is done: is every file applied, and did it leave what it says?"
+  rm -f -- "$PLAN"; make_plan; [ ! -s "$PLAN" ] || { cat "$PLAN" >&2; die "these files were not applied"; }
+  SIGNIN_PLAN=$(signin_waiting); [ -z "$SIGNIN_PLAN" ] || die "not applied to staff sign-in: $SIGNIN_PLAN"
+  for line in "${DBS[@]}"; do
+    db=${line%% *}; svc=$(dir_for "$db"); proof=$(perl "$HERE/baseline-proof.pl" "$REPO/services/$svc/db" | dbadmin "$db" -f - | tr -d '\r')
+    awk -F'|' -v d="$db" '$3=="ok"{ok++} $3=="unproved"{un++} $3=="MISSING"{print "  CHECK BY HAND " d " " $2 ": " substr($4,1,300)} END{print "  " d ": " ok+0 " files found, " un+0 " leave nothing to look for"}' <<<"$proof"
+  done
+  row_counts > "$WORK/after"; ok=1
+  step "rows after the first time"; compare_counts "$WORK/before" "$WORK/after" || ok=0
+  echo "  the largest tables:"; sort -k3,3nr "$WORK/after" | head -n 30 | sed 's/^/    /'
+  step "the same again, as a repeated release does it"
+  STAMP=$(date +%Y%m%d-%H%M%S); apply_all
+  row_counts > "$WORK/again"
+  step "rows after the second time, compared with the first"; compare_counts "$WORK/after" "$WORK/again" || ok=0
+  [ "$ok" = 1 ] || die "a table lost rows (GONE or FEWER above)"
+  step "REHEARSAL PASSED for $SHA: restored, applied, repeated; no table lost a row. Read the lines with WARNING, FAIL or CHECK BY HAND above, if any"
+  exit 0
+fi
+apply_all
 
 # ---------------------------------------------------------------- 7. post-checks
 step "7/8 post-checks"
 signin_check
-token_check
+token_check 1
+# What the services said when they started: does billing answer the question "is it paid?". A wrong answer stops no patient, so it stops no release.
+for s in operations-core clinical-core pharmacy-core; do
+  said=$("${DC[@]}" logs --no-log-prefix --tail 5000 "$s" 2>/dev/null | grep -o 'payment question:.*' | tail -n1 || true)
+  case "$said" in *answered*|*"address found"*) echo "$s: $said" ;; *) echo "WARNING: $s: ${said:-payment question: nothing in the log}. Unpaid services may not be held" ;; esac
+done
 bash ./readiness.sh || die "readiness of the whole stack failed"
 unhealthy=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter health=unhealthy | wc -l)
 [ "$unhealthy" -eq 0 ] || die "$unhealthy unhealthy container(s)"

@@ -12,6 +12,7 @@ import {Bars,Btn,Card,Empty,Head,Ico,Kv,NotConnected,Pill,Timeline,cx,stateText}
 import {pageHref} from "./nav";
 import {useAdminData} from "./useAdminData";
 import {m37When,useM37Inbox} from "../../../lib/m37-client";
+import {notificationHref} from "../../../lib/notification-links";
 import {M37PrefToggles} from "../../notifications/M37PrefToggles";
 import {HomeUrgentAlerts} from "../../notifications/HomeUrgentAlerts";
 import {decideSettings,proposeSettings,readSettings,type SettingsChange,type SettingsRead} from "../../../lib/identity-and-access/admin-it/settings";
@@ -54,7 +55,7 @@ export function HomePage({role,user}:{role:RoleKey;user?:string|null}){
    {refused.length>0&&<p className="note" role="status" data-not-yours="">{t.notYoursLine(notYoursList(refused,lang))}</p>}
    {(unread.length>0||unconnected.length>0)&&<p className="note" role="status">
     {unread.length>0&&t.someNotRead(unread.length)}{unread.length>0&&unconnected.length>0&&" "}
-    {unconnected.length>0&&(lang==="fr"?unconnected.length+" liste(s) ne sont pas encore connectées et ne sont pas comptées.":unconnected.length+" list(s) are not connected yet and are not counted.")}</p>}
+    {unconnected.length>0&&(lang==="fr"?unconnected.length+" liste(s) ne sont pas encore disponibles et ne sont pas comptées.":unconnected.length+" list(s) are not available yet and are not counted.")}</p>}
    <div className="cx-kpis">
     <button type="button" className="cx-kpi warn" onClick={()=>first?go(first[0],first[1]):regs[0]&&go(regs[0])}><span><Ico name="clock"/></span><div><small>{t.waitingForMe}</small><b>{loading?"…":atLeast(todo.length,waitingCut)}</b></div></button>
     {regs.slice(0,3).map(p=>{const ph=data.reads[p]?.phase;return <button key={p} type="button" className="cx-kpi" onClick={()=>go(p)}><span><Ico name={SPEC.screens[p].icon}/></span><div><small>{bi(SPEC.screens[p].n,lang)}</small><b>{ph==="ready"?atLeast((data.rows[p]??[]).length,full(p)):ph==="loading"||!ph?"…":ph==="forbidden"?t.notYours:t.notRead}</b></div></button>;})}
@@ -91,11 +92,10 @@ export function ReportsPage({role}:{role:RoleKey}){
    const states=[...new Set(rows.map(r=>r.st))];
    const name=bi(s.n,lang);
    const cols=s.f.slice(0,3);
-   return <Card key={p} title={name} extra={undefined}>
+   return <Card key={p} title={name} extra={<Btn label={t.register} icon="printer" haspopup disabled={ph!=="ready"||!rows.length}
+     onClick={()=>preview.open({title:t.registerPaper+" · "+name.toUpperCase(),table:{columns:[...cols.map(c=>fieldLabel(c,lang)),t.state],rows:rows.map(r=>[...cols.map(c=>r.v[c.k]||""),stateText(r.st,lang)])}})}/>}>
     {ph==="ready"?<Bars items={states.map(k=>[stateText(k,lang),rows.filter(r=>r.st===k).length] as [string,number])} empty={t.nothingYet}/>
      :<Empty text={ph==="loading"||!ph?t.loading:ph==="none"?t.notConnected:ph==="forbidden"?t.notYoursLine(notYoursList([p],lang)):t.notRead} icon="alert-circle"/>}
-    <div className="cx-row"><Btn label={t.register} icon="printer" haspopup disabled={ph!=="ready"||!rows.length}
-     onClick={()=>preview.open({title:t.registerPaper+" · "+name.toUpperCase(),table:{columns:[...cols.map(c=>fieldLabel(c,lang)),t.state],rows:rows.map(r=>[...cols.map(c=>r.v[c.k]||""),stateText(r.st,lang)])}})}/></div>
    </Card>;})}</div>
   {preview.node}
  </Dw15>;
@@ -106,6 +106,7 @@ export function NoticesPage(){
  const data=useAdminData([]);
  const {lang}=data,t=TEXT[lang];
  const inbox=useM37Inbox();
+ const router=useRouter();
  const [problem,setProblem]=useState("");
  const fr=lang==="fr";
  const unread=inbox.items.some(x=>!x.read);
@@ -133,7 +134,7 @@ export function NoticesPage(){
     <td data-l={fr?"Quand":"When"}><div>{m37When(n.at)}</div></td>
     <td data-l="Message"><div>{n.read?n.title:<b>{n.title}</b>}</div></td>
     <td data-l={fr?"Priorité":"Priority"}><div><span className={cx("pill",n.urgent?"urg":n.read?"rou":"warn")}>{n.urgent?(fr?"Urgent":"Urgent"):n.read?(fr?"Lu":"Read"):(fr?"Nouveau":"New")}</span></div></td>
-    <td><div>{!n.read&&<Btn label={fr?"Marquer lu":"Mark read"} icon="eye" onClick={()=>void inbox.ack(n.id).then(()=>inbox.reload())}/>}</div></td></tr>)}</tbody></table></div>
+    <td><div><Btn label={t.open} icon="eye" onClick={()=>router.push(notificationHref(n.id))}/>{!n.read&&<Btn label={fr?"Marquer lu":"Mark read"} icon="checks" onClick={()=>void inbox.ack(n.id).then(()=>inbox.reload())}/>}</div></td></tr>)}</tbody></table></div>
    :<Empty text={inbox.phase==="loading"?t.loading:inbox.phase==="ready"?t.noNotice:inbox.phase==="denied"?(fr?"Vous n’avez pas accès à vos notifications.":"You do not have access to your notifications."):(fr?"Vos notifications n’ont pas pu être lues. Rien n’a été modifié.":"Your notifications could not be read. Nothing was changed.")} icon={inbox.phase==="ready"||inbox.phase==="loading"?"circle-check":"alert-circle"}/>}</div>
  </Dw15>;
 }

@@ -434,14 +434,14 @@ const w=(s:string)=>w14(locale,s);
 
    {view==="anc"&&id&&(()=>{const e=ancEpisode;return <>
     <p className="crumb"><Link className="lnk" href={tab("anc")}>{w("Antenatal care")}</Link> / {ancPreg?matWho(ancPreg.patientId):e?who(e.patient_ref):"…"}</p>
-    <Card id="anc-bg" title={w("Background")} actions={ancPreg?<>{formOpener("background",ClipboardCheck)}{printBtnFor("anc",w("Antenatal card"))}</>:formOpener("pregnancy",ClipboardCheck,true)}>
+    <Card id="anc-bg" title={w("Background")} actions={ancPreg?<div className="cx-row">{formOpener("background",ClipboardCheck)}{printBtnFor("anc",w("Antenatal card"))}</div>:formOpener("pregnancy",ClipboardCheck,true)}>
      {(e||ancPreg)&&<Kv rows={[...(e?[[t.status,stateLabel(e.status,locale)],[t.since,e.episode_start?showTime(e.episode_start):"—"],[t.nextDue,e.next_followup_due??"—"]] as [string,string][]:[]),
       ...(ancPreg?[[w("Pregnancies (gravida)"),String(ancPreg.gravida)],[w("Births (para)"),String(ancPreg.para)],[w("Due date"),ancPreg.dueDate??notRecorded],[w("Blood group"),ancPreg.bloodGroup??notRecorded],
        [w("HIV"),ancPreg.hivStatus?stateLabel(ancPreg.hivStatus,locale):"—"],[w("Risk"),ancPreg.risk??"—"]] as [string,string][]:[])]}/>}
      {matError}
      {!ancPreg&&!matErr&&<Line>{why("No pregnancy is registered for this woman yet.","Aucune grossesse n'est encore enregistrée pour cette patiente.")}</Line>}
     </Card>
-    <Card id="anc-visits" title={w("Visits")} actions={<>{formOpener("visit",Baby,true)}{e&&<Link className="button-secondary b" href={screenPath("M17-P01-S03")} onClick={()=>handOffEpisode(e.id)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>}</>}>
+    <Card id="anc-visits" title={w("Visits")} actions={<div className="cx-row">{formOpener("visit",Baby,true)}{e&&<Link className="button-secondary b" href={screenPath("M17-P01-S03")} onClick={()=>handOffEpisode(e.id)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>}</div>}>
      <Table caption={w("Visits")} cols={[w("Date"),w("Weeks"),w("Pressure"),w("Weight"),w("Fundal height"),w("Fetal heart"),w("Note"),w("Next")]} rows={visits.map(x=>({key:x.visitId,cells:[
       showTime(x.visitedAt),x.gestationWeeks==null?"—":String(x.gestationWeeks),x.alert?<span key="p"><span className="pill warn">{why("Check now","À vérifier")}</span> {x.bloodPressure}</span>:x.bloodPressure,String(x.weightKg),x.fundalHeightCm==null?"—":String(x.fundalHeightCm),x.fetalHeartRate==null?"—":String(x.fetalHeartRate),x.note??"—",x.nextVisitOn]}))}/>
      {visits.length===0&&<Empty>{ancPreg?why("No visit is recorded yet.","Aucune visite n'est encore enregistrée."):why("Register the pregnancy to record visits.","Enregistrez la grossesse pour noter les visites.")}</Empty>}
@@ -465,7 +465,7 @@ const w=(s:string)=>w14(locale,s);
       <button key="o" type="button" className="button-secondary b" style={{whiteSpace:"nowrap"}} aria-pressed={labourSel===x.labourId} onClick={()=>setLabourSel(x.labourId)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></button>]}))}/>
      {activeLabours.length===0&&!matErr&&<Empty>{why("No woman is in labour.","Aucune femme n'est en travail.")}</Empty>}
     </Card>
-    <Card id="lab-rec" title={w("Partograph")} actions={<>{formOpener("labstart",BedDouble)}{formOpener("reading",HeartPulse,true)}{formOpener("birth",Baby)}{formOpener("caesarean",ClipboardCheck)}{labourSelected?.theatreCalledAt&&formOpener("withdraw",Undo2)}{labourSelected&&formOpener("closure",DoorClosed)}{labourSelected&&printBtnFor("parto",w("Partograph"))}</>}>
+    <Card id="lab-rec" title={w("Partograph")} actions={<div className="cx-row">{formOpener("labstart",BedDouble)}{formOpener("reading",HeartPulse,true)}{formOpener("birth",Baby)}{formOpener("caesarean",ClipboardCheck)}{labourSelected?.theatreCalledAt&&formOpener("withdraw",Undo2)}{labourSelected&&formOpener("closure",DoorClosed)}{labourSelected&&printBtnFor("parto",w("Partograph"))}</div>}>
      {labourSelected&&<Line>{matWho(labourSelected.patientId)} · <BedMark/>{w("Bed")+" "+labourSelected.bed}</Line>}
      {labourSelected?.theatreCalledAt&&<Line>{w("Sent to theatre")+" · "+showTime(labourSelected.theatreCalledAt)+(labourSelected.theatreIndication?" · "+w("Indication")+": "+labourSelected.theatreIndication:"")}</Line>}
      {labourSelected?.theatreCalledAt&&<p className="fnote" role="status">{labourSelected.theatreToldAt?why("Theatre was told at ","Le bloc a été prévenu à ")+showTime(labourSelected.theatreToldAt):why("Theatre has not confirmed the request yet. Call theatre by phone too.","Le bloc n’a pas encore confirmé la demande. Appelez aussi le bloc par téléphone.")}</p>}
@@ -491,7 +491,7 @@ const w=(s:string)=>w14(locale,s);
     {motherAlerts.length>0&&<CriticalAlerts label={checkMother}>{motherAlerts.map(b=><CriticalAlert key={b.birthId} id={"mother-"+b.birthId} title={checkMother}
      detail={matWho(b.motherPatientId)+" · "+showTime(b.bornAt)+" · "+(b.placentaComplete===false?w("Placenta complete")+": "+w("No"):w("Blood loss (mL)")+": "+b.bloodLossMl)}
      href={tab("births")} actionLabel={w("Open")} onNavigate={(e)=>{e.preventDefault();setBirthSel(b.birthId);}}/>)}</CriticalAlerts>}
-    <Card id="mat-births" title={w("Births and newborns")} actions={<>{formOpener("birth",Baby,true)}{formOpener("notify",Printer)}{printBtnFor("birthreg",w("Birth register"))}</>}>
+    <Card id="mat-births" title={w("Births and newborns")} actions={<div className="cx-row">{formOpener("birth",Baby,true)}{formOpener("notify",Printer)}{printBtnFor("birthreg",w("Birth register"))}</div>}>
      {matError}{periodFilter}{cutNote("births")}
      <Table caption={w("Births and newborns")} cols={[w("Mother"),w("Time"),w("Baby"),w("Notified"),""]} rows={births.map(b=>({key:b.birthId,cells:[
       <b key="m">{matWho(b.motherPatientId)}</b>,showTime(b.bornAt),b.babyRecordNo?babyLine(b)+" · "+w(b.babySex==="F"?"Female":"Male")+" · "+b.weightGrams+" g":w("Stillbirth"),

@@ -41,6 +41,10 @@
 .under svg{width:14px;height:14px;flex:none}
 .under:disabled{color:var(--success);cursor:default}
 .under:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+/* Copied from a paper sheet, and the critical-limit note with its button: they do not touch the fields beside them. */
+.card p:has(>button){margin:10px 0 0}
+.card [data-escalation-reminder]{display:grid;justify-items:start;gap:10px;margin-top:14px}
+.card [data-escalation-reminder]>p{margin:0}
 .end{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:14px}
 .btn.btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:48px;height:auto;padding:0 16px;border-radius:5px;font:600 15px var(--font-ui);white-space:nowrap}
 .btn svg{width:15px;height:15px;flex:none}
@@ -64,7 +68,7 @@
 .small{display:block;font-size:12.5px;line-height:1.3;color:var(--muted)}
 .dash{color:var(--muted)}
 .thIcon{width:16px;height:16px;margin-right:6px;vertical-align:-2px;color:var(--navy)}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:var(--layer-toast);max-width:min(90vw,640px);padding:11px 20px;border-radius:8px;background:var(--text);color:var(--surface);font:400 14px var(--font-ui);line-height:normal}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:var(--layer-toast);width:max-content;max-width:min(90vw,640px);padding:11px 20px;border-radius:8px;background:var(--text);color:var(--surface);font:400 14px var(--font-ui);line-height:normal}
 .toast:empty{display:none}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:767px){

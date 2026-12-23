@@ -43,7 +43,7 @@ public final class Issuer {
       this(key, label, sub, tenant, facility, cell, entitlements, 1, Long.MAX_VALUE);
     }
   }
-  private record ServiceClient(String id, String secret, String aud, String cell, String facility, List<String> perms, String sub) {}
+  private record ServiceClient(String id, String secret, String aud, String cell, String facility, List<String> perms, String sub, String tenant) {}
   /**
    * A service that exchanges the token of the person it is serving for a token of one other service (RFC 8693), the production design of M13 asking M08. It names the
    * only audience its subject token may carry and the only audience it may ask for. The claims of the new token still come from the persona file.
@@ -601,7 +601,11 @@ public final class Issuer {
     if (client == null || !same(secret, client.secret)) { json(x, 401, "{\"error\":\"invalid_client\"}"); return; }
     if (!client.aud.equals(f.get("audience")) || !client.facility.equals(f.get("medicuria_facility"))) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
     String sub = client.sub != null ? client.sub : UUID.nameUUIDFromBytes(client.id.getBytes(StandardCharsets.UTF_8)).toString();
-    String token = platform(client.aud, sub, client.cell, client.facility, client.perms);
+    // clinical-core has its own claim contract (a tenant, no permissions: its roster says what the service may do), so its clients name the tenant (field 8).
+    if (client.aud.equals(clinicalAudience) && client.tenant == null) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
+    String token = client.aud.equals(clinicalAudience)
+        ? mint(new Persona(client.id, client.id, sub, client.tenant, client.facility, client.cell, Map.of(client.aud, client.perms), 1, Long.MAX_VALUE), client.aud)
+        : platform(client.aud, sub, client.cell, client.facility, client.perms);
     json(x, 200, "{\"access_token\":" + q(token) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
   }
   private static void token(HttpExchange x) throws IOException {
@@ -640,7 +644,7 @@ public final class Issuer {
     for (String line : Files.readAllLines(Path.of(dir + "service_clients"), StandardCharsets.UTF_8)) {
       if (line.isBlank()) continue;
       String[] sc = line.split("\\|", -1);
-      clients.put(sc[0], new ServiceClient(sc[0], sc[1], sc[2], sc[3], sc[4], List.of(sc[5].split(",")), sc.length > 6 && !sc[6].isBlank() ? sc[6] : null));
+      clients.put(sc[0], new ServiceClient(sc[0], sc[1], sc[2], sc[3], sc[4], List.of(sc[5].split(",")), sc.length > 6 && !sc[6].isBlank() ? sc[6] : null, sc.length > 7 && !sc[7].isBlank() ? sc[7] : null));
     }
     serviceClients = Map.copyOf(clients);
     publicKey = (RSAPublicKey) KeyFactory.getInstance("RSA").generatePublic(new RSAPublicKeySpec(new BigInteger(1, Base64.getUrlDecoder().decode(read(dir + "jwk_n"))), BigInteger.valueOf(65537)));

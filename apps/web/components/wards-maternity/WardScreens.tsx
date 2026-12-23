@@ -4,10 +4,10 @@
  * Their drawn head, buttons, columns and cards stay in place; no service lists handovers, ward orders or ward registers yet, so each shows one
  * honest "Not available yet" line and its buttons cannot be pressed (SpecPage). Contract sketches: docs/drawings/contracts-needed/14-wards-maternity.yaml.
  */
-import {ArrowLeftRight,ChartColumn,Check,ClipboardList,FileText,FlaskConical,Package,Printer,Plus,Users} from "lucide-react";
+import {ArrowLeftRight,ChartColumn,Check,ClipboardList,FileText,FlaskConical,Package,Play,Printer,Plus,Users} from "lucide-react";
 import {BedMark} from "../ui/BedMark";
 import {useEffect,useState} from "react";
-import {Card,Empty,Head,Table} from "../drawn-work/DrawnWork";
+import {Card,Empty,Head,SearchBox,Table} from "../drawn-work/DrawnWork";
 import {bff} from "../../lib/clinical-bff";
 import {parseOrderSearch} from "../../lib/dashboards/order-search";
 import {readBoards} from "../../lib/beds/read-boards";

@@ -7,6 +7,7 @@ import type { Bi } from '../../spec';
 import { by, doc, int, opens, people, profile, rawOf, rows, say, sent, str, type Raw } from '../doctor/common';
 import type { Ctx, FormWire, HomeWire, Option, ScreenMap, Tone, Values, WireRow } from '../types';
 import { isoDate, join, num, showDateTime, showTime, stepKey } from '../util';
+import { VITAL_LIMITS as LIMIT } from '../../../g5/vitalLimits';
 import { asked, assess, orNone, post, queue, ranges, readingName, readingValue, readings, T, tellDoctor, YES_NO } from './common';
 
 // ---------------------------------------------------------------- find a patient
@@ -78,8 +79,8 @@ const vitalsForm: FormWire = {
   ],
   initial: (_c, row): Values => (notLooked(row) ? {} : { looked: 'yes' }),
   check: (v) => [
-    ...ranges(v, [[0, 'Temperature|Température', 30, 45], [1, 'BP top|TA systolique', 40, 300], [2, 'BP bottom|TA diastolique', 20, 200], [3, 'Pulse|Pouls', 20, 300],
-      [4, 'Breathing|Respiration', 4, 80], [5, 'SpO₂', 50, 100], [6, 'Pain|Douleur', 0, 10], [9, 'Weight|Poids', 0.3, 400]]),
+    ...ranges(v, [[0, 'Temperature|Température', ...LIMIT.temp], [1, 'BP top|TA systolique', ...LIMIT.bp_sys], [2, 'BP bottom|TA diastolique', ...LIMIT.bp_dia], [3, 'Pulse|Pouls', ...LIMIT.pulse],
+      [4, 'Breathing|Respiration', ...LIMIT.rr], [5, 'SpO₂', ...LIMIT.spo2], [6, 'Pain|Douleur', ...LIMIT.pain], [9, 'Weight|Poids', ...LIMIT.weight]]),
     ...((num(v[1] ?? '') ?? 999) <= (num(v[2] ?? '') ?? 0) ? ['The top blood pressure must be higher than the bottom one.|La systolique doit être plus haute que la diastolique.'] : []),
   ],
   submit: async ({ values: v, row, key, ctx }) => {

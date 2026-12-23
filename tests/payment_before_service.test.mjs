@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {paymentKind,paymentWords,paymentFilters,paymentFilterOf,PAYMENT_REFUSALS} from "../apps/web/lib/payment-state.ts";
+import {isPaymentWait,paymentKind,paymentWords,paymentFilters,paymentFilterOf,PAYMENT_REFUSALS} from "../apps/web/lib/payment-state.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
 const clinical="services/clinical-core/src/main/java/org/medicuria/",ops="services/operations-core/src/main/java/org/medicuria/operations/";
 
@@ -28,7 +28,11 @@ test("each list has the two filters, and a patient who pays later is in neither"
   const src=read("apps/web/components/"+f);assert.ok(src.includes("paymentFilters("),f);assert.ok(src.includes("paymentWords("),f);}
 });
 test("the refusal is said in plain words in both languages wherever a service is given",()=>{
- assert.deepEqual(PAYMENT_REFUSALS.payment_required,["Not paid yet: send the patient to the cashier.","Pas encore payé : envoyez le patient à la caisse."]);
+ assert.deepEqual(PAYMENT_REFUSALS.payment_required,["Waiting for payment: send the patient to the cashier.","En attente du paiement : envoyez le patient à la caisse."]);
+ // A notice with the way to the cashier, not a red fault: also behind a lead-in, and only for payment.
+ assert.ok(isPaymentWait("Refused: "+PAYMENT_REFUSALS.payment_required[0])&&isPaymentWait(PAYMENT_REFUSALS.payment_price_missing[1]));
+ assert.ok(!isPaymentWait("")&&!isPaymentWait("The label does not match."));
+ for(const f of ["lab/drawn/LabFlow.tsx","imaging-drawn/ImagingDrawnForms.tsx","pharmacy/drawn/kit.tsx"])assert.ok(read("apps/web/components/"+f).includes("isPaymentWait("),f+" shows it as a notice");
  for(const f of ["components/lab/lab-text.ts","lib/imaging/messages.ts","lib/clinical/server-message.ts"])for(const pair of Object.values(PAYMENT_REFUSALS))for(const w of pair)
   assert.ok(read("apps/web/"+f).includes(w),f+": "+w);
  for(const f of ["lab/drawn/LabFlow.tsx","nursing/NurseSamples.tsx","imaging-drawn/ImagingDrawnForms.tsx","imaging/ImagingWorkbench.tsx","pharmacy/drawn/dispense.tsx"])
@@ -48,6 +52,34 @@ test("the server decides, records the ground, and the database refuses a service
  assert.match(read("services/pharmacy-core/src/main/java/org/medicuria/pharmacy/DispenseService.java"),/if\(ground\.refusal\(\)!=null&&unpaidReason==null\)throw new Violation\(ground\.refusal\(\)\)/);
  const shared=read(clinical+"workflowrules/ServicePayment.java");
  assert.ok(shared.indexOf('if(paysLater)return')<shared.indexOf("if(answer==null)return")&&shared.indexOf("if(answer==null)return")<shared.indexOf('"payment_required"'),"emergency first, then a silent billing, then the refusal");
+});
+test("the service that runs asks billing: every connection of the production start is in the start of the image too",()=>{
+ // The image starts the second one. It lacked the question for a while, so unpaid samples were taken while every test of the rule itself passed.
+ const prod=read(clinical+"production/ProductionCompositionRoot.java"),image=read(clinical+"testdeployment/SyntheticTestCompositionRoot.java");
+ assert.ok(read("services/clinical-core/Dockerfile").includes("org.medicuria.testdeployment.SyntheticTestCompositionRoot"));
+ const times=src=>src.split(".withServicePayment(servicePayment)").length-1;
+ assert.equal(times(prod),3);assert.equal(times(image),3,"laboratory, imaging, prescriptions");
+ const links=src=>new Set(src.match(/\.with[A-Z][A-Za-z]*(?=\()/g));
+ assert.deepEqual([...links(prod)].filter(x=>!links(image).has(x)),[]);
+ for(const [src,name] of [[prod,"production"],[image,"image"]])assert.ok(src.includes("ServicePayment.checkAtStart("),name+" says in its log whether billing answers");
+});
+test("the payment question has its address, client, right and roster line in the stack",()=>{
+ const secrets=read("deploy/synthetic/init/secrets.sh"),links=read("deploy/synthetic/init/round3-links.sh"),roles=read("deploy/synthetic/init/pilot-roles.catalog");
+ for(const k of ["ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE","CELL_ID","TENANT_ID"])assert.ok(secrets.includes(`export MEDICURIA_M03_CLEARANCE_${k}=`),k);
+ assert.match(secrets,/medicuria-synthetic-m03-clearance\|%s\|medicuria-synthetic-operations\|%s\|%s\|m19:clearance_read\|%s/);
+ assert.match(secrets,/^\$CLEARANCESVC\|m19:clearance_read$/m,"the operations service knows the client");
+ assert.ok(links.includes("MEDICURIA_M13_M19_BASE_URL='https://ops-api-synthetic.test:8443' MEDICURIA_M13_M19_AUDIENCE='medicuria-synthetic-operations'"));
+ assert.ok(links.includes("/medicuria-synthetic-operations/!s/$/,medicuria-synthetic-operations/"),"the pharmacy may exchange a token for billing");
+ for(const job of ["pharmacist","pharmtech"])assert.match(roles,new RegExp(`^${job}\\|operations\\|.*m19:medicine_price_read`,"m"),job+" may ask billing");
+ for(const k of ["CELL","TENANT","FACILITY","FROM","DB_PASSWORD"])assert.ok(secrets.includes("MEDICURIA_M19_CAPTURE_"+k+"="),k);
+});
+test("the pharmacy asks who pays later from the medication service when billing cannot say it",()=>{
+ const ph="services/pharmacy-core/src/main/java/org/medicuria/pharmacy/";
+ assert.match(read(ph+"DispenseService.java"),/!answer\.laterKnown\(\).*authority\.paysLater\(a,f\.order\(\)\)/);
+ assert.ok(read(ph+"HttpReleaseAuthority.java").includes('"/orders/"+order+"/prescription"'));
+ assert.ok(read(clinical+"medication/MedicationRelease.java").includes('out.put("paysLater",'));
+ assert.match(read("contracts/openapi/medicuria-m08-pharmacy-prescription-v1.yaml"),/paysLater:\n\s+type: boolean/);
+ for(const f of [ph+"HttpMedicinePayments.java",clinical+"workflowrules/ServicePayment.java",ops+"billing/ServicePayments.java"])assert.ok(read(f).includes("payment question: "),f);
 });
 test("billing answers the state only, never an amount",()=>{
  const doc=JSON.parse(read("contracts/openapi/medicuria-operations-m19-billing-v1.json")).paths["/api/v1/operations/M19/billing/payment-states"].get;

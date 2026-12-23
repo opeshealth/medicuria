@@ -95,13 +95,14 @@ function SupportHomeView({Dw,spec,user}:{Dw:DrawingWrap;spec:HomeSpec;user?:stri
    </div>
    <div className="stack">
     <div className={cx("cx-card",css.gl)}><div className="ch"><h2>{w.work}</h2></div>
-     <div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{w.what}</th><th scope="col">{w.where}</th><th scope="col">{w.state}</th><th scope="col"><span className="visually-hidden">{w.open}</span></th></tr></thead>
-      <tbody>{todo.length?todo.slice(0,8).map(({a,i})=><tr key={a.id+i.key} className={i.urgent?css.rurg:undefined}>
+     {todo.length?<div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{w.what}</th><th scope="col">{w.where}</th><th scope="col">{w.state}</th><th scope="col"><span className="visually-hidden">{w.open}</span></th></tr></thead>
+      <tbody>{todo.slice(0,8).map(({a,i})=><tr key={a.id+i.key} className={i.urgent?css.rurg:undefined}>
        <td data-l={w.what}><div><b>{titleOf(i)}</b>{i.ref&&i.ref!==titleOf(i)&&<small>{i.ref}</small>}</div></td>
        <td data-l={w.where}><div>{a.label[l]}</div></td>
        <td data-l={w.state}><div><Pill tone={i.tone}>{i.state[l]}</Pill></div></td>
-       <td data-l={w.open}><div><Link className={cx("button-secondary","b",css.lnk)} href={open(a)}><Eye aria-hidden="true"/><span>{w.open}</span></Link></div></td></tr>)
-       :<tr><td colSpan={4}><div className="cx-empty">{!loading&&!unread.length&&<CircleCheck aria-hidden="true"/>}<b>{loading?w.loading:unread.length?w.notRead:w.nothing}</b></div></td></tr>}</tbody></table></div>
+       <td data-l={w.open}><div><Link className={cx("button-secondary","b",css.lnk)} href={open(a)}><Eye aria-hidden="true"/><span>{w.open}</span></Link></div></td></tr>)}</tbody></table></div>
+     /* As drawn: with nothing waiting, the message alone, without the headings of an empty table. */
+     :<div className="cx-empty">{!loading&&!unread.length&&<CircleCheck aria-hidden="true"/>}<b>{loading?w.loading:unread.length?w.notRead:w.nothing}</b></div>}
     </div>
     <div className="grid2">
      <div className={cx("cx-card",css.gl)}><div className="ch"><h2>{w.byArea}</h2></div>

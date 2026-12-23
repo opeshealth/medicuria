@@ -47,6 +47,9 @@ const LINKS=[
  ["consultation_intent","Patients held back until paid or measured","Patients retenus jusqu’au paiement ou aux mesures"],
  ["lab_result","Laboratory results to the health programmes","Résultats du laboratoire aux programmes de santé"],
  ["patient","Patient identity to the other services","Identité du patient aux autres services"],
+ ["maternity_caesarean","Caesarean requests to the theatre","Demandes de césarienne au bloc"],
+ ["medication_question","Questions about medicines","Questions sur les médicaments"],
+ ["nursing_incident","Incident reports","Signalements d’incidents"],
  ["bed","Bed board","Tableau des lits"],
 ];
 /** @param {unknown} aggregates @param {Lang} lang */

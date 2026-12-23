@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText } from '../components';
+import { useSession } from '../shell/session';
 import { useA11y } from '../a11y/A11yProvider';
 import { minTarget, space } from '../theme';
 import { dropBlocked, onSyncChange, queueIsStored, triggerFlush, type QueuedWrite } from '../api/offline';
@@ -13,6 +14,7 @@ import { dropBlocked, onSyncChange, queueIsStored, triggerFlush, type QueuedWrit
 export default function SyncBanner() {
   const { language, highContrast } = useA11y();
   const fr = language === 'fr';
+  const { id } = useSession();
   const [items, setItems] = useState<QueuedWrite[]>([]);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -20,7 +22,8 @@ export default function SyncBanner() {
   useEffect(() => {
     const off = onSyncChange(setItems);
     return off;
-  }, []);
+    // Another person sees their own entries only.
+  }, [id]);
 
   const pending = items.filter((i) => !i.blocked_reason).length;
   const blocked = items.filter((i) => !!i.blocked_reason).length;

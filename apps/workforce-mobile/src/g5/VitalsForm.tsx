@@ -11,6 +11,7 @@ import {
   type Avpu, type Mobility, type RedFlagBoard, type TewsPart, type TewsResult, type VitalsInput, type WorkItem,
 } from './api';
 import { Choices, num } from './ui';
+import { canConfirm, insideLimits, VITAL_LIMITS as RANGE } from './vitalLimits';
 import { idempotencyKey } from '../medicuria/gateway';
 import { FEATURE_READY } from '../medicuria/features';
 import { P, useCan } from '../medicuria/permissions';
@@ -26,7 +27,7 @@ const TX = {
     handover: 'Request handover to the doctor', handedOver: 'Handover requested.', nothing: 'Enter at least one vital sign.',
     atLeast: 'at least', notComplete: 'Not complete', stillMissing: 'Still missing', adult: 'Adult chart: not for children.',
     already: 'These signs are already recorded.', bpPair: 'Enter both blood pressure figures.', bpOrder: 'The first figure must be higher than the second.',
-    unsaved: 'Save the signs you typed before signing.',
+    unsaved: 'Save the signs you typed before signing.', confirm: 'Confirm this value',
     look: 'First look: I see no emergency signs', needLook: 'Say what you saw at first look: tick “no emergency signs”, or mark an emergency.',
     overrideFirstLook: 'Emergency first look (recorded with your reason). The priority itself is set on the triage desk.',
   },
@@ -39,18 +40,16 @@ const TX = {
     handover: 'Demander la transmission au médecin', handedOver: 'Transmission demandée.', nothing: 'Saisissez au moins une constante.',
     atLeast: 'au moins', notComplete: 'Incomplet', stillMissing: 'Manque encore', adult: 'Échelle adulte : pas pour les enfants.',
     already: 'Ces constantes sont déjà enregistrées.', bpPair: 'Saisissez les deux chiffres de la tension.', bpOrder: 'Le premier chiffre doit être plus grand que le second.',
-    unsaved: 'Enregistrez les constantes saisies avant de signer.',
+    unsaved: 'Enregistrez les constantes saisies avant de signer.', confirm: 'Confirmer cette valeur',
     look: 'Premier regard : je ne vois aucun signe d’urgence', needLook: 'Indiquez ce que vous avez vu au premier regard : cochez « aucun signe d’urgence » ou signalez une urgence.',
     overrideFirstLook: 'Premier regard d’urgence (enregistré avec votre motif). La priorité est fixée au poste de triage.',
   },
 } as const;
 import { Icon, ICON } from './icons';
+import { showTime } from '../drawn/wire/util';
 
 type Key = 'temp' | 'pulse' | 'bp_sys' | 'bp_dia' | 'spo2' | 'rr' | 'weight' | 'height';
-/** Server validation ranges (VitalsInput in docs/api/openapi.yaml). */
-const RANGE: Record<Key, [number, number]> = {
-  temp: [25, 45], pulse: [20, 300], bp_sys: [40, 300], bp_dia: [20, 200], spo2: [30, 100], rr: [0, 120], weight: [0, 500], height: [0, 300],
-};
+const KEYS: readonly Key[] = ['temp', 'pulse', 'bp_sys', 'bp_dia', 'spo2', 'rr', 'weight', 'height'];
 /** Which TEWS part a field feeds (for the highlighted border). */
 const PART: Partial<Record<Key, TewsPart>> = { temp: 'temp', pulse: 'hr', rr: 'rr', bp_sys: 'sbp' };
 
@@ -77,6 +76,8 @@ export function VitalsForm({ id, onSaved }: { id: string; onSaved?: (item: WorkI
   const [readback, setReadback] = useState('');
   const [ackBusy, setAckBusy] = useState(false);
   const [vals, setVals] = useState<Record<Key, string>>({ temp: '', pulse: '', bp_sys: '', bp_dia: '', spo2: '', rr: '', weight: '', height: '' });
+  /** Unusual values the person confirmed, as typed: another value must be confirmed again. */
+  const [confirmed, setConfirmed] = useState<Partial<Record<Key, string>>>({});
   const [mobility, setMobility] = useState<Mobility[]>([]);
   const [avpu, setAvpu] = useState<Avpu[]>([]);
   const [trauma, setTrauma] = useState<boolean | undefined>(undefined);
@@ -95,7 +96,7 @@ export function VitalsForm({ id, onSaved }: { id: string; onSaved?: (item: WorkI
   useEffect(() => {
 // eslint-disable-next-line react-hooks/set-state-in-effect
     setItem(null); setSaved(null); setError(null); keyRef.current = newIdempotencyKey(); setPhase('edit'); setNotice(null);
-    stepIds.current.clear(); obsKept.current.clear(); setRecordedAs('');
+    stepIds.current.clear(); obsKept.current.clear(); setRecordedAs(''); setConfirmed({});
     getItem(id).then(setItem).catch(() => setError(t.loadError));
     getRedFlags(id).then((b) => {
       setRed(b);
@@ -118,20 +119,21 @@ export function VitalsForm({ id, onSaved }: { id: string; onSaved?: (item: WorkI
 
   const errors = useMemo(() => {
     const e: Partial<Record<Key, string>> = {};
-    (Object.keys(RANGE) as Key[]).forEach((k) => {
+    KEYS.forEach((k) => {
       const n = num(vals[k]);
-      if (vals[k] !== '' && (n === undefined || n < RANGE[k][0] || n > RANGE[k][1])) e[k] = `${t.outOfRange} ${RANGE[k][0]}–${RANGE[k][1]}`;
+      const ok = n !== undefined && (insideLimits(k, n) || (confirmed[k] === vals[k] && canConfirm(k, n)));
+      if (vals[k] !== '' && !ok) e[k] = `${t.outOfRange} ${RANGE[k][0]}–${RANGE[k][1]}`;
     });
     const [sys, dia] = [num(vals.bp_sys), num(vals.bp_dia)];
-    if (!e.bp_sys && !e.bp_dia && sys !== undefined && dia !== undefined && dia >= sys) e.bp_dia = x.bpOrder;
+    if (!e.bp_sys && !e.bp_dia && sys !== undefined && dia !== undefined && dia >= sys && !(sys === 0 && dia === 0)) e.bp_dia = x.bpOrder;
     return e;
-  }, [vals, t.outOfRange, x.bpOrder]);
+  }, [vals, confirmed, t.outOfRange, x.bpOrder]);
   const typed = JSON.stringify([vals, avpu, vals.spo2 ? oxygen : []]);
   const unsaved = typed !== recordedAs && (avpu.length > 0 || Object.values(vals).some((v) => v.trim() !== ''));
 
   const input: VitalsInput = useMemo(() => {
     const v: VitalsInput = {};
-    (Object.keys(RANGE) as Key[]).forEach((k) => { const n = num(vals[k]); if (n !== undefined && !errors[k]) v[k] = n; });
+    KEYS.forEach((k) => { const n = num(vals[k]); if (n !== undefined && !errors[k]) v[k] = n; });
     if (mobility[0]) v.mobility = mobility[0];
     if (avpu[0]) v.avpu = avpu[0];
     if (trauma !== undefined) v.trauma = trauma;
@@ -279,6 +281,12 @@ export function VitalsForm({ id, onSaved }: { id: string; onSaved?: (item: WorkI
           <AppText variant="secondary" color={palette.slate}>{unit}</AppText>
         </View>
         {err ? <AppText variant="caption" color={palette.danger}>{err}</AppText> : null}
+        {(k === 'bp' ? ['bp_sys', 'bp_dia'] as const : [k]).filter((f) => { const n = num(vals[f]); return errors[f] && n !== undefined && canConfirm(f, n); }).map((f) => (
+          <Pressable key={f} testID={`confirm-${f}`} accessibilityRole="button" accessibilityLabel={`${x.confirm}: ${vals[f]} ${unit}`} onPress={() => setConfirmed((c) => ({ ...c, [f]: vals[f] }))}
+            style={{ minHeight: minTarget, borderRadius: 10, borderWidth: 1, borderColor: palette.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space(2) }}>
+            <AppText weight="semibold" color={palette.danger}>{`${x.confirm}: ${vals[f]}`}</AppText>
+          </Pressable>
+        ))}
       </View>
     );
   };
@@ -306,7 +314,7 @@ export function VitalsForm({ id, onSaved }: { id: string; onSaved?: (item: WorkI
         </View>
       ))}
       {acked ? (
-        <AppText variant="caption" color={highContrast ? '#000000' : palette.slate}>{t.redFlagAckedBy} {acked.name ?? ''}{acked.at ? ` · ${new Date(acked.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}</AppText>
+        <AppText variant="caption" color={highContrast ? '#000000' : palette.slate}>{t.redFlagAckedBy} {acked.name ?? ''}{acked.at ? ` · ${showTime(acked.at, language)}` : ''}</AppText>
       ) : (
         <>
           <TextInput

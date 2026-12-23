@@ -32,7 +32,6 @@
   "foreign-import:clinical-core:M03->M05:org.medicuria.longitudinal.LongitudinalHttpHandler:services/clinical-core/src/main/java/org/medicuria/triage/TriageFacilityQueueHttpHandler.java",
   "foreign-import:clinical-core:M04->M01:org.medicuria.registration.PatientIdentityJdbc:services/clinical-core/src/main/java/org/medicuria/facility/AdtWorkflowJdbc.java",
   "foreign-import:clinical-core:M04->M01:org.medicuria.registration.PatientRegistryHttpHandler:services/clinical-core/src/main/java/org/medicuria/facility/AttachmentAuthorityHttpHandler.java",
-  "foreign-import:clinical-core:M04->M01:org.medicuria.registration.PatientRegistryHttpHandler:services/clinical-core/src/main/java/org/medicuria/facility/BedOccupancyHttpHandler.java",
   "foreign-import:clinical-core:M04->M01:org.medicuria.registration.PatientRegistryHttpHandler:services/clinical-core/src/main/java/org/medicuria/facility/DiagnosisHttpHandler.java",
   "foreign-import:clinical-core:M04->M01:org.medicuria.registration.PatientRegistryHttpHandler:services/clinical-core/src/main/java/org/medicuria/facility/NurseShiftAssignmentHttpHandler.java",
   "foreign-import:clinical-core:M04->M01:org.medicuria.registration.PatientRegistryHttpHandler:services/clinical-core/src/main/java/org/medicuria/facility/PractitionerRegistryHttpHandler.java",

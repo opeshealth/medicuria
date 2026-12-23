@@ -7,7 +7,7 @@
 import {createContext,useContext} from "react";
 
 export type ReadName="staffNames"|"patients"|"patientSearch"|"duplicates"|"allergies"|"bedOutcomes"|"maternity"|"imagingAudit"|"specialty"|"restrictedSpecialty"|"theatre"|"theatreIncoming"|"theatreReceivers"|"theatreAnaesthesiaEntry"|"theatreMedicineEntry"|"theatreSettingsPropose"|"theatreSettingsApprove"
- |"bloodRequests"|"billing"|"medicinePrices"|"stockRequests"|"stockItems"|"hospitalIncidents"|"accessRequests"|"adminSteps"|"accessReviewSteps"|"inbox"|"hospitalSettings"|"programmeCoverage"|"programmeFollowUp"|"programmeFinance"|"hrStaff"|"hrAttendance"|"hrAttendanceImports"|"hrProfileReviews"|"hrVisitors"|"operationsList"|"referrals"|"transport";
+ |"bloodRequests"|"billing"|"medicinePrices"|"stockRequests"|"stockItems"|"hospitalIncidents"|"accessRequests"|"adminSteps"|"accessReviewSteps"|"inbox"|"hospitalSettings"|"programmeCoverage"|"programmeFollowUp"|"programmeFinance"|"hrStaff"|"hrRosters"|"hrAttendance"|"hrAttendanceImports"|"hrProfileReviews"|"hrVisitors"|"operationsList"|"referrals"|"transport";
 type Statuses=Readonly<Record<string,string>>;
 
 const allowed=(statuses:Statuses|null,read:ReadName)=>statuses?.["read."+read]!=="role";

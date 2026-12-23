@@ -46,7 +46,9 @@ export function MassCasualtyView({keyId,nav}:{keyId:string|null;nav:(key:string|
  const mass=useMass();
  const {send}=useCommand();
  const forms=useForms();
- const {status,board,history}=mass;
+ const {status,board}=mass;
+ // A history that could not be read is said so: it is never shown as "no change recorded".
+ const unread=mass.history==="unread",history=mass.history==="unread"?null:mass.history;
  const ok=status!==null&&typeof status!=="string"?status:null;
  const boss=!!ok?.canDeclare;
  const kinds=KINDS.map(k=>[k,t.kinds[k]] as [string,string]);
@@ -138,7 +140,7 @@ const bd=board&&board!=="denied"?board:null;
    :<Table cols={[tr("Tag","Étiquette"),tr("Casualty","Victime"),tr("Sex","Sexe"),tr("Where","Lieu"),""]} rows={[...casualties].sort((a,b)=>order(a)-order(b)).map(c=>({key:c.casualtyId,urgent:c.triageTag==="IMMEDIATE",cells:[
      <Pill key="t" tone={TAG_TONE[c.triageTag]??"off"}>{t.tags[c.triageTag]??c.triageTag}</Pill>,<><b>{c.tag}</b><small>{c.description??"—"}</small></>,sexWord(c.sex,tr),t.dispositions[c.disposition]??c.disposition,
      <Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>nav(c.casualtyId)}/>]}))}/>}</div>}
-  {ok&&<Card title={t.mcHistory} id="mc-hist"><Timeline empty={tr("No change recorded yet.","Aucun changement enregistré.")} items={(history??[]).map((h,i)=>({key:String(i),what:(h.level==="NORMAL"?t.mcNormal:h.level==="ALERT"?t.mcAlert:t.mcMass)+([h.incident,h.location].filter(Boolean).length?" · "+[h.incident,h.location].filter(Boolean).join(" · "):""),meta:h.recordedAt?showTime(h.recordedAt):"—",note:h.reason}))}/></Card>}
+  {ok&&<Card title={t.mcHistory} id="mc-hist"><Timeline empty={unread?tr("The history could not be read.","L’historique n’a pas pu être lu."):history===null?t.loading:tr("No change recorded yet.","Aucun changement enregistré.")} items={(history??[]).map((h,i)=>({key:String(i),what:(h.level==="NORMAL"?t.mcNormal:h.level==="ALERT"?t.mcAlert:t.mcMass)+([h.incident,h.location].filter(Boolean).length?" · "+[h.incident,h.location].filter(Boolean).join(" · "):""),meta:h.recordedAt?showTime(h.recordedAt):"—",note:h.reason}))}/></Card>}
   {ok&&<ListTools><Btn icon={Printer} label={tr("Incident report","Rapport d’incident")} onClick={incidentDoc}/></ListTools>}
   {forms.node}</>;
 }

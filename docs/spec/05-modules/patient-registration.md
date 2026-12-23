@@ -45,6 +45,7 @@ Registered today in `registers/facility-settings.json` and `registers/facility-s
 |---|---|---|
 | `m01.registration.patientNumberPrefix` | Letters at the start of a new hospital patient number (1 to 6 capitals or digits) | `SPH` |
 | `m01.registration.patientNumberDigits` | Digits of a new hospital patient number (5 to 10) | `7` |
+| `m01.registration.patientSearchesPerMinute` | Patient searches one person may make in a minute (30 to 600, never off) | `120` |
 | `m01.identityProof.verifiedDays` | Validity of a verified identity proof (days) | `90` |
 | `m01.identityProof.provisionalDays` | Validity of a provisional identity proof (days) | `7` |
 | `m01.identityProof.presentMinutes` | Time to present a proof (minutes) | `10` |

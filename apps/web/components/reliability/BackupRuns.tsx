@@ -4,6 +4,7 @@ import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,FailureView,Field,Loading,Notice,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
 import {call} from "../../lib/reliability/client";
 import type {Failure,Page} from "../../lib/reliability/client";
+import {partWord} from "./state-words";
 import {enumLabel} from "../../lib/reliability/i18n";
 
 type Schedule={intervalHours:number;retentionDays:number;lastFullAt:string|null;nextDueAt:string;due:boolean;targets:string[];keyRef?:string|null};
@@ -41,7 +42,7 @@ export function BackupRuns({selected,onChanged}:{selected:{id:string;status:stri
    <p>{t("bk.schedule",{h:sched.data.intervalHours,d:sched.data.retentionDays,next:fmtTime(lang,sched.data.nextDueAt)})}</p>
    {sched.data.due&&<Notice>{t("bk.due")}</Notice>}
    <div className={styles.formGrid}>
-    <Field id="br-t" label={t("bk.targetDb")}><select id="br-t" className={styles.input} value={target} onChange={e=>setTarget(e.target.value)}><option value="">{t("common.none")}</option>{sched.data.targets.map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
+    <Field id="br-t" label={t("bk.targetDb")}><select id="br-t" className={styles.input} value={target} onChange={e=>setTarget(e.target.value)}><option value="">{t("common.none")}</option>{sched.data.targets.map(x=><option key={x} value={x}>{partWord(lang,x)}</option>)}</select></Field>
     <Field id="br-k" label={t("bk.keyRef")}><input id="br-k" className={`${styles.input} ${styles.mono}`} maxLength={81} value={keyRef} onChange={e=>setKeyRef(e.target.value.trim())}/></Field>
    </div>
    <div className={styles.actions}><ActionButton label={t("bk.createAction")} icon={DatabaseBackup} busy={busy} reason={createWhy} onClick={()=>void run("POST","backup-runs",{target,keyRef},()=>t("bk.created"))}/>
@@ -59,7 +60,7 @@ export function BackupRuns({selected,onChanged}:{selected:{id:string;status:stri
   <h3><ArchiveRestore aria-hidden="true" size={18}/> {t("bk.restores")}</h3>
   {rrs.phase==="loading"&&!rrs.data?<Loading/>:rrs.phase==="failed"||!rrs.data?<FailureView failure={rrs.failure!} onRetry={rrs.reload}/>:rrs.data.items.length===0?<Empty message="bk.noRestores" hint={false}/>:
    <ul className={styles.list}>{rrs.data.items.map(r=><li key={r.id}>
-    <Badge tone={toneFor(r.status)}>{enumLabel(lang,"rr",r.status)}</Badge> <span className={styles.mono}>{r.target}</span> {fmtTime(lang,r.createdAt)}
+    <Badge tone={toneFor(r.status)}>{enumLabel(lang,"rr",r.status)}</Badge> <span>{partWord(lang,r.target)}</span> {fmtTime(lang,r.createdAt)}
     {r.outcome&&<> · {t("bk.outcome")}: <span className={styles.mono}>{r.outcome}</span></>}
     {r.status==="REQUESTED"&&<ActionButton label={t("bk.approveAction")} icon={Check} tone="secondary" busy={busy} onClick={()=>void run("POST",`restore-requests/${r.id}/approval`,{expectedVersion:r.version},()=>t("enum.rr.APPROVED"))}/>}
     {r.status==="APPROVED"&&<ActionButton label={t("bk.runAction")} icon={Play} tone="danger" busy={busy} onClick={()=>void run("POST",`restore-requests/${r.id}/execution`,{expectedVersion:r.version},d=>t("bk.restoreDone",{outcome:String(d.outcome??"")}))}/>}

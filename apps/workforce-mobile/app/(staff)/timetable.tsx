@@ -9,7 +9,7 @@ import { useT } from '../../src/i18n/timetable';
 import { ApiError } from '../../src/api/client';
 import { bi, own } from '../../src/drawn/wire/office/base';
 import { SHIFT } from '../../src/drawn/wire/office/decisions';
-import { hospitalToday } from '../../src/drawn/wire/util';
+import { hospitalToday, showAs } from '../../src/drawn/wire/util';
 
 function Pill({ label, a11y, onPress, wide }: { label: string; a11y: string; onPress: () => void; wide?: boolean }) {
   const { palette, highContrast } = useA11y();
@@ -32,7 +32,6 @@ export default function TimetableScreen() {
   const { palette, language, highContrast } = useA11y();
   const { width } = useWindowDimensions();
   const tablet = width >= 768;
-  const locale = language === 'fr' ? 'fr-FR' : 'en-GB';
   const [data, setData] = useState<Timetable | null>(null);
   const [week, setWeek] = useState<string | undefined>(undefined);
   const [day, setDay] = useState<string>(todayIso());
@@ -56,7 +55,7 @@ export default function TimetableScreen() {
 // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(week); }, [load, week]);
 
-  const dayLabel = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00:00`).toLocaleDateString(locale, opts);
+  const dayLabel = (iso: string, opts: Intl.DateTimeFormatOptions) => showAs(iso, opts, language);
   const range = data ? `${dayLabel(data.days[0], { day: 'numeric' })} – ${dayLabel(data.days[6], { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
   const describe = (s: TimetableShift) => t.shiftLabel(isNight(s) ? t.night : t.day, hh(s.starts_at), hh(s.ends_at), statusText(t, s.attendance, s.starts_at) ?? '');
 

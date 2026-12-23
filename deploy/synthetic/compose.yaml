@@ -232,6 +232,9 @@ services:
       MEDICURIA_M10_REMINDER_SWEEP_SECONDS: ${MEDICURIA_M10_REMINDER_SWEEP_SECONDS:-60}
       # Minutes after which something waiting between two services is shown as late to the administrator.
       MEDICURIA_HAND_OFF_LATE_MINUTES: ${MEDICURIA_HAND_OFF_LATE_MINUTES:-15}
+      # Hours a patient stays held for a consultation point before the request expires, and hours an open visit is used again. Empty = 24.
+      MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS: ${MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS:-}
+      MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS: ${MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS:-}
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: clinical-core } }
     depends_on:
@@ -435,6 +438,7 @@ services:
       MEDICURIA_PORTAL_SETTING_PORTAL_OPEN: "${MEDICURIA_PORTAL_SETTING_PORTAL_OPEN:-true}"
       MEDICURIA_PORTAL_SETTING_RESULTS_RELEASE_HOURS: "${MEDICURIA_PORTAL_SETTING_RESULTS_RELEASE_HOURS:-72}"
       MEDICURIA_PORTAL_SETTING_APPOINTMENT_REQUESTS: "${MEDICURIA_PORTAL_SETTING_APPOINTMENT_REQUESTS:-true}"
+      MEDICURIA_PORTAL_SETTING_PHONE_PAYMENTS: "${MEDICURIA_PORTAL_SETTING_PHONE_PAYMENTS:-false}"
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: portal-core } }
 
@@ -447,6 +451,8 @@ services:
       MEDICURIA_PRIVACY_DB_USERNAME: medicuria_privacy_runtime
       MEDICURIA_PRIVACY_OIDC_ISSUER: *issuer
       MEDICURIA_PRIVACY_OIDC_AUDIENCE: medicuria-synthetic-privacy
+      # Hours to settle the consent follow-up of an emergency arrival, until the hospital changes it on screen.
+      MEDICURIA_PRIVACY_CONSENT_FOLLOWUP_DUE_HOURS: ${MEDICURIA_PRIVACY_CONSENT_FOLLOWUP_DUE_HOURS:-24}
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: privacy-core } }
 

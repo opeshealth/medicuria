@@ -100,6 +100,7 @@ const READS=Object.freeze({
  "read.programmeCoverage":["programmes",["programmes:coverage:read"]],
  "read.programmeFinance":["programmes",["programmes:finance:read"]],
  "read.hrStaff":["hr",["m24:staff_read"]],
+ "read.hrRosters":["hr",["m24:roster_read"]],
  "read.hrAttendance":["hr",["m24:attendance_review","m24:attendance_read"]],
  "read.hrAttendanceImports":["hr",["m24:attendance_review","m24:attendance_capture"]],
  "read.hrProfileReviews":["hr",["m24:staff_approve"]],

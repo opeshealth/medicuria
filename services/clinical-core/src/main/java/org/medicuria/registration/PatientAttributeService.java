@@ -53,10 +53,12 @@ public final class PatientAttributeService {
   new DefaultCode("CONTACT_USE","NEXT_OF_KIN_PHONE","Next of kin phone","Téléphone du proche"));
  public record Added(UUID attributeId,boolean replayed){}
  public record CodeResult(UUID codeId,String status,boolean replayed){}
- private final RegistrationJdbc.Connections connections;private final PatientAttributeKeys keys;private final int searchesPerMinute;
- /** @param searchesPerMinute per-actor limit from deployment configuration; zero or less means no limit is configured and search is refused. */
- public PatientAttributeService(RegistrationJdbc.Connections connections,PatientAttributeKeys keys,int searchesPerMinute){
-  this.connections=Objects.requireNonNull(connections);this.keys=keys==null?PatientAttributeKeys.UNCONFIGURED:keys;this.searchesPerMinute=searchesPerMinute;
+ private final RegistrationJdbc.Connections connections;private final PatientAttributeKeys keys;private final Integer fixedLimit;
+ /** The limit of searches per person and minute is the hospital's setting m01.registration.patientSearchesPerMinute, read at each search. */
+ public PatientAttributeService(RegistrationJdbc.Connections connections,PatientAttributeKeys keys){this(connections,keys,null);}
+ /** For tests of this package: a fixed limit instead of the setting; zero refuses every search. */
+ PatientAttributeService(RegistrationJdbc.Connections connections,PatientAttributeKeys keys,Integer fixedLimit){
+  this.connections=Objects.requireNonNull(connections);this.keys=keys==null?PatientAttributeKeys.UNCONFIGURED:keys;this.fixedLimit=fixedLimit;
  }
  private static PatientIdentityJdbc.Refused no(String c){return new PatientIdentityJdbc.Refused(c);}
  private interface Work<T>{T run(Connection c)throws SQLException;}
@@ -413,10 +415,11 @@ public final class PatientAttributeService {
   });
  }
 
+ private long searchLimit(Connection c)throws SQLException{return fixedLimit!=null?fixedLimit:ReceptionSettings.current(c).patientSearchesPerMinute();}
  /** Exact keyed name and birth-date match, bounded. The search text is never stored; the audit keeps actor, time, outcome and the returned patient ids. */
  public List<Map<String,Object>> search(TrustedAccessContext a,String legalName,LocalDate dob,Instant now){
   if(a==null)throw no("permission_denied");
-  boolean cap=a.capabilities().contains(SEARCH),ready=PatientAttributeKeys.usable(keys)&&searchesPerMinute>0;
+  boolean cap=a.capabilities().contains(SEARCH),ready=PatientAttributeKeys.usable(keys)&&(fixedLimit==null||fixedLimit>0);
   List<byte[]> token=cap&&ready&&legalName!=null&&legalName.length()<=200?new PatientLookupIndexer(()->null,keys.hmacKey()).searchTokens(legalName,dob):List.of();
   String[] refusal={null};
   List<Map<String,Object>> out=tx(c->{
@@ -426,7 +429,7 @@ public final class PatientAttributeService {
    if(token.isEmpty()){audit(c,a,"INVALID",List.of(),now);refusal[0]="invalid_lookup";return List.of();}
    long recent;
    try(PreparedStatement s=c.prepareStatement("SELECT count(*) FROM patient_search_audit WHERE actor_id=? AND outcome='EXECUTED' AND searched_at>?")){bind(s,a.actorId(),now.minusSeconds(60));try(ResultSet r=s.executeQuery()){r.next();recent=r.getLong(1);}}
-   if(recent>=searchesPerMinute){audit(c,a,"RATE_LIMITED",List.of(),now);refusal[0]="rate_limited";return List.of();}
+   if(recent>=searchLimit(c)){audit(c,a,"RATE_LIMITED",List.of(),now);refusal[0]="rate_limited";return List.of();}
    List<Map<String,Object>> items=new ArrayList<>();List<UUID> ids=new ArrayList<>();
    try(PreparedStatement s=c.prepareStatement("SELECT DISTINCT m.patient_id,m.identity_status,m.revision FROM patient_identity_lookup l JOIN patient_master_index m ON m.tenant_id=l.tenant_id AND m.patient_id=l.patient_id WHERE l.lookup_hmac=ANY(?) AND l.candidate_revision=m.revision AND m.identity_status<>'MERGED' ORDER BY m.patient_id LIMIT "+MAX_SEARCH_RESULTS)){
     s.setQueryTimeout(5);s.setArray(1,c.createArrayOf("bytea",token.toArray(new byte[0][])));try(ResultSet r=s.executeQuery()){while(r.next()){UUID p=r.getObject(1,UUID.class);ids.add(p);Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",p.toString());m.put("identityStatus",r.getString(2));m.put("revision",r.getLong(3));m.put("basis","EXACT_KEYED_NAME_AND_BIRTH_DATE");items.add(m);}}
@@ -441,7 +444,7 @@ public final class PatientAttributeService {
  private interface SearchBody{List<Map<String,Object>> run(Connection c,List<UUID> ids)throws SQLException;}
  private List<Map<String,Object>> searched(TrustedAccessContext a,Instant now,SearchBody body){
   if(a==null)throw no("permission_denied");
-  boolean cap=a.capabilities().contains(SEARCH),ready=PatientAttributeKeys.usable(keys)&&searchesPerMinute>0;
+  boolean cap=a.capabilities().contains(SEARCH),ready=PatientAttributeKeys.usable(keys)&&(fixedLimit==null||fixedLimit>0);
   String[] refusal={null};List<UUID> ids=new ArrayList<>();
   List<Map<String,Object>> out=tx(c->{
    try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){bind(s,a.tenantId()+"|"+a.facilityId()+"|"+a.actorId());s.execute();}
@@ -449,7 +452,7 @@ public final class PatientAttributeService {
    if(!ready){audit(c,a,"NOT_CONFIGURED",List.of(),now);refusal[0]="search_not_configured";return List.of();}
    long recent;
    try(PreparedStatement s=c.prepareStatement("SELECT count(*) FROM patient_search_audit WHERE actor_id=? AND outcome='EXECUTED' AND searched_at>?")){bind(s,a.actorId(),now.minusSeconds(60));try(ResultSet r=s.executeQuery()){r.next();recent=r.getLong(1);}}
-   if(recent>=searchesPerMinute){audit(c,a,"RATE_LIMITED",List.of(),now);refusal[0]="rate_limited";return List.of();}
+   if(recent>=searchLimit(c)){audit(c,a,"RATE_LIMITED",List.of(),now);refusal[0]="rate_limited";return List.of();}
    List<Map<String,Object>> items=body.run(c,ids);
    audit(c,a,"EXECUTED",ids,now);
    return PatientIdentityJdbc.numbered(c,items,"patientId","patientNumber");

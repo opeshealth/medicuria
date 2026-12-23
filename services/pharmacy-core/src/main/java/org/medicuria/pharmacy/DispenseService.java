@@ -127,6 +127,8 @@ public class DispenseService {
   if(answer.later(patient,refs))return new PaymentGround(true,"PAYS_LATER",null);
   String state=paymentState(answer,refs);
   if(MedicinePayments.SETTLED.contains(state))return new PaymentGround(true,"SETTLED",null);
+  // Neither billing nor the medication service could say who is admitted or an emergency: such a patient must not be refused.
+  if(!answer.laterKnown())return new PaymentGround(true,"NOT_ANSWERED",null);
   return new PaymentGround(true,null,"NO_PRICE".equals(state)||"NOT_CHARGED".equals(state)?"payment_price_missing":"payment_required");
  }
  /** The prescription's own charge answers first; a supply billed when it was prepared answers under its own reference. */
@@ -143,7 +145,9 @@ public class DispenseService {
    return new Facts(medicinesWaitForPayment(),Boolean.TRUE.equals(o.get("urgent")),Db.uuid(o.get("patientRef")),Db.uuid(o.get("orderRef")));
   });
   List<UUID> refs=List.of(f.order(),dispense);
-  return paymentGround(f.asked(),f.urgent(),f.asked()&&!f.urgent()?payments.read(a,refs,List.of(f.patient())):null,f.patient(),refs);
+  MedicinePayments.Answer answer=f.asked()&&!f.urgent()?payments.read(a,refs,List.of(f.patient())):null;
+  if(answer!=null&&!answer.laterKnown()&&!MedicinePayments.SETTLED.contains(paymentState(answer,refs)))answer=answer.with(f.patient(),authority.paysLater(a,f.order()));
+  return paymentGround(f.asked(),f.urgent(),answer,f.patient(),refs);
  }
  /**
   * A pharmacy technician or assistant: may dispense but does not hold the pharmacist's own right to settle exceptions. A person who holds both jobs is a
@@ -1138,7 +1142,8 @@ public class DispenseService {
  }
  /**
   * What the queue says about payment, read outside the transaction for the prescriptions still to give: paymentState (billing's word, UNKNOWN when it
-  * did not answer), paysLater, and paymentHolds when the hand-over would be refused now.
+  * did not answer), paysLater, and paymentHolds when the hand-over would be refused now. While billing cannot say who pays later, nothing is marked as
+  * held here: the hand-over itself asks the medication service.
   */
  private void payments(Actor a,List<Map<String,Object>> rows){
   List<Map<String,Object>> open=rows.stream().filter(r->Boolean.TRUE.equals(r.get("waiting"))&&r.get("orderRef")!=null&&r.get("patientRef")!=null).toList();

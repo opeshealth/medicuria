@@ -43,5 +43,25 @@
   "labelEn": "Digits in the patient number",
   "labelFr": "Nombre de chiffres du numéro de patient",
   "basis": "Owner decision, 23 December 2026: seven digits, SPH-0000123. A change applies to new patients only, and a count that needs more digits is never cut (V1380)."
+ },
+ {
+  "module": "M01",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/patients/reception-settings",
+  "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+  "screenId": "M01-S01",
+  "permission": "m01:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "key": "m01.registration.patientSearchesPerMinute",
+  "type": "integer",
+  "default": 120,
+  "min": 30,
+  "max": 600,
+  "labelEn": "Patient searches one person may make in a minute",
+  "labelFr": "Recherches de patients qu’une personne peut faire en une minute",
+  "basis": "23 December 2026: one registration at the desk can need up to eight searches, so the former fixed 30 stopped a busy desk. 120 leaves room for that work; the limit still protects the register against reading it in bulk and cannot be switched off (30 to 600). An emergency is registered whatever the limit (V1387)."
  }
 ]

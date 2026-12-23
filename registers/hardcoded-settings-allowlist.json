@@ -1325,7 +1325,7 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/production/ProductionCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 15,
+   "count": 16,
    "category": "technical_timeout",
    "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, task reminders); software timing, not a hospital choice."
   },
@@ -1637,7 +1637,7 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticTestCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 15,
+   "count": 16,
    "category": "technical_timeout",
    "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, task reminders); software timing, not a hospital choice."
   },

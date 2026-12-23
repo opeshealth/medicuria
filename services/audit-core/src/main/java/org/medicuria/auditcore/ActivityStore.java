@@ -178,7 +178,7 @@ public class ActivityStore{
   */
  public Map<String,Object> people(Actor actor,PeopleAsked asked){
   mayRead(actor);
-  if(asked==null||asked.refs()==null||asked.refs().isEmpty()||asked.refs().size()>MAX_PEOPLE||asked.refs().contains(null))throw new Problem("invalid_people");
+  if(asked==null||asked.refs()==null||asked.refs().isEmpty()||asked.refs().size()>MAX_PEOPLE||asked.refs().stream().anyMatch(Objects::isNull))throw new Problem("invalid_people");
   return store.scoped(actor,()->{
    View v=view(actor,new Query(null,null,null,null,null,null,null,null));
    List<String> refs=List.of();

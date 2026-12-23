@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - 'tests/e2e_training_visit_browser.cjs'
+      - 'tests/helpers/pay-at-cashier.cjs'
       - '.github/workflows/training-visit-browser.yml'
       - 'apps/web/components/dashboards/office/ReceptionPages.tsx'
       - 'apps/web/components/privacy/**'
@@ -85,7 +86,7 @@ jobs:
       - name: Install browser driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
       - name: Run the training visits (EN desktop; reception, triage and consultation also in French at 375px)
-        timeout-minutes: 45
+        timeout-minutes: 60
         env:
           CHROME_PATH: /usr/bin/google-chrome
           PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core

@@ -39,7 +39,8 @@ ALLOW = {
                                 'noAnswerButton', 'panelVisitType', 'emergencyMark', 'reviewQuestionRow', 'phonePointPicker', 'teamView', 'consentRemindersOnTasks', 'defaultTaskWard', 'defaultTaskKind',
                                 'recordsOfficeRole', 'appointmentPreparationFr', 'appointmentPreparationEn', 'dayPlan', 'workdayGateScan', 'installationType',  # V1156
                                 'identityDocumentType',  # V1215
-                                'patientNumberPrefix', 'patientNumberDigits'},  # V1380
+                                'patientNumberPrefix', 'patientNumberDigits',  # V1380
+                                'patientSearchesPerMinute'},  # V1387
     'markReceptionDayStepDone': {'commandId', 'stepTime'},
     'changeDeathMark': {'commandId', 'expectedRevision', 'deceased', 'reason', 'occurredAt'},
 }

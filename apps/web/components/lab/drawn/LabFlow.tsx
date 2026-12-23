@@ -11,7 +11,7 @@ import Link from "next/link";
 import {DateInput} from "../../ui/DateInput";
 import {Fragment,useCallback,useEffect,useState,useSyncExternalStore,type CSSProperties,type MouseEvent as ReactMouseEvent,type ReactNode} from "react";
 import {createPortal} from "react-dom";
-import {AlertTriangle,CalendarPlus,Check,CircleCheck,ClipboardCheck,Clock4,FileText,FlaskConical,IdCard,Info,Languages,NotebookPen,Pencil,Phone,PhoneMissed,Pill as PillIcon,Plus,Printer,QrCode,RefreshCw,ScanLine,Search,Send,Settings,UserRound,Users,X,type LucideIcon} from "lucide-react";
+import {AlertTriangle,Banknote,CalendarPlus,Check,CircleCheck,ClipboardCheck,Clock4,FileText,FlaskConical,IdCard,Info,Languages,NotebookPen,Pencil,Phone,PhoneMissed,Pill as PillIcon,Plus,Printer,QrCode,RefreshCw,ScanLine,Search,Send,Settings,UserRound,Users,X,type LucideIcon} from "lucide-react";
 import {CriticalAlert,CriticalAlerts,SameNameNote} from "../../dashboards/kit";
 import {sameNames,type SameName} from "../../../lib/registry/same-name";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
@@ -31,7 +31,7 @@ import {stateLabel} from "../../../lib/clinical/server-message";
 import {bff,reason,uuid} from "../../../lib/clinical-bff";
 import {classifyQuery,phoneSearchRequest,searchRequest} from "../../../lib/registry/patient-search";
 import {call as billingCall} from "../../../lib/billing-and-cashier/client";
-import {PAYMENT_REFUSALS,paymentFilterOf,paymentFilters,paymentKind,paymentWords} from "../../../lib/payment-state";
+import {PAYMENT_REFUSALS,isPaymentWait,paymentFilterOf,paymentFilters,paymentKind,paymentWords} from "../../../lib/payment-state";
 import {announceQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
 import {staffName,useStaffNames,type StaffList} from "../../notes/use-staff-names";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
@@ -188,7 +188,8 @@ function W({tone,icon,children}:{tone:"r"|"y"|"k"|"b";icon:ReactNode;children:Re
 function Act({primary,onClick,off,children}:{primary?:boolean;onClick?:()=>void;off?:boolean;children:ReactNode}){
  const {busy}=useLab();return <button type="button" className={pages.chip+(primary?" "+pages.chipPrimary:"")} disabled={busy||off} onClick={onClick}>{children}</button>;
 }
-function Problem({text}:{text:string}){return text?<p className={f.err} role="alert">{text}</p>:null;}
+/** What went wrong. Waiting for the cashier is no fault: it is a notice. */
+function Problem({text}:{text:string}){if(isPaymentWait(text))return <div role="status"><W tone="y" icon={<Banknote aria-hidden="true"/>}>{text}</W></div>;return text?<p className={f.err} role="alert">{text}</p>:null;}
 const nowLocal=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);};
 const fromLocal=(v:string)=>{const d=new Date(v);return Number.isFinite(d.getTime())?d.toISOString():"";};
 const ver=(x:Row|undefined)=>Number.isSafeInteger(x?.version)?{expectedVersion:x!.version as number}:{};
@@ -366,7 +367,7 @@ function Collect({order,problem}:P){
   <CollectionNote order={order}/>
   <PaymentLine order={order}/>
   {/* Payment before the sample (V1249): the service decides again at that moment, so a payment made meanwhile is seen. */}
-  {order.paymentHolds===true&&<><W tone="y" icon={<Info aria-hidden="true"/>}>{say(...PAYMENT_REFUSALS[paymentKind(order)==="price"?"payment_price_missing":"payment_required"])}</W>
+  {order.paymentHolds===true&&<><W tone="y" icon={<Banknote aria-hidden="true"/>}>{say(...PAYMENT_REFUSALS[paymentKind(order)==="price"?"payment_price_missing":"payment_required"])}</W>
    <label htmlFor="lc-unpaid">{say("Take it unpaid: write the reason","Prélever sans paiement : écrivez le motif")}</label><input id="lc-unpaid" className={f.in} maxLength={500} value={unpaidWhy} onChange={e=>{setUnpaidWhy(e.target.value);setErr("");}}/></>}
   {s(order.indication)&&<p className={pages.hint}>{t.indication}: {s(order.indication)}</p>}
   {waiting.length>1&&<><label htmlFor="lc-pick">{say("Sample","Échantillon")}</label><select id="lc-pick" className={f.in} value={pick} onChange={e=>setPick(e.target.value)}>{waiting.map(x=><option key={s(x.specimenId)} value={s(x.specimenId)}>{s(x.accessionNo)} · {plainCode(s(x.specimenTypeCode),lang)}</option>)}</select></>}

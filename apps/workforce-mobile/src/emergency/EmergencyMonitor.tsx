@@ -14,6 +14,7 @@ import { writeKey } from '../shell/storage';
 import { useSession } from '../shell/session';
 import { useT } from '../i18n/g9';
 import { getEmergencyStatus, type EmergencyIncident } from './api';
+import { showDateTime } from '../drawn/wire/util';
 
 const ACK_KEY = 'opes.emergency.ack';
 const POLL_MS = 15_000;
@@ -107,7 +108,7 @@ export default function EmergencyMonitor() {
             <AppText variant="headline" color="#FCA5A5" style={{ textAlign: 'center' }}>{incident.type_label}</AppText>
             {incident.expected_casualties > 0 ? <AppText variant="headline" color="#FFFFFF">{t.emergencyExpected(incident.expected_casualties)}</AppText> : null}
             {incident.location ? <AppText variant="secondary" color="#FCA5A5">{incident.location}</AppText> : null}
-            <AppText variant="caption" color="#FECACA">{t.declaredAt} {new Date(incident.declared_at).toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB')}</AppText>
+            <AppText variant="caption" color="#FECACA">{t.declaredAt} {showDateTime(incident.declared_at, language)}</AppText>
           </View>
         ) : null}
         <AppText variant="secondary" color="#FECACA" style={{ textAlign: 'center' }}>{t.emergencyInstruction}</AppText>

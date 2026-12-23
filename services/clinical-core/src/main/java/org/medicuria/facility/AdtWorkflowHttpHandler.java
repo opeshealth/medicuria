@@ -116,7 +116,7 @@ public final class AdtWorkflowHttpHandler implements HttpHandler {
    if(!read){
     byte[] raw=x.getRequestBody().readNBytes(4097);
     if(raw.length>4096||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
-    try{body=StrictJson.parse(raw,16,1000);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+    try{body=StrictJson.parse(raw,16,1000,Set.of("withoutPayment"));}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    }
    var svc=new AdtWorkflowJdbc(connections.forActor(a),gateway,patients).dischargePayment(billing).stay(stay);
    try{

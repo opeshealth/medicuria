@@ -48,7 +48,7 @@ export function CountRing({rows,label,total:totalWord}:{rows:readonly Count[];la
  const total=rows.reduce((n,r)=>n+r.value,0);
  const [shell]=useShellLanguage();
  const words=shell==="fr"?{what:"Libellé",n:"Nombre",total:"Total"}:{what:"Item",n:"Number",total:"Total"};
- return <table className={s.sum+" list-rows"} aria-label={label}>
+ return <table className={s.sum} aria-label={label}>
   <thead><tr><th scope="col">{words.what}</th><th scope="col">{words.n}</th></tr></thead>
   <tbody>{rows.map(r=><tr key={r.key}><td>{r.label}</td><td>{r.value}</td></tr>)}</tbody>
   <tfoot><tr><th scope="row">{totalWord??words.total}</th><td>{total}</td></tr></tfoot>

@@ -309,8 +309,15 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  },[pathname]);
  const navigateIntent=(event:ReactMouseEvent<HTMLAnchorElement>,href:string)=>{
   if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.currentTarget?.target&&event.currentTarget.target!=="_self"||event.currentTarget?.hasAttribute("download"))return;
+  const drawer=open;
   setCurrentHref(href);setOpen(false);setProfileOpen(false);
   window.dispatchEvent(new CustomEvent("medicuria:navigation-intent",{detail:href}));
+  // The links of the shell itself: many pages of the drawn menus are not in the screen catalogue, and focus goes to them all the same. Another view of the
+  // open page changes no path: then focus moves only when the closing phone menu would hide the link that has it.
+  const to=new URL(href,fullAddress().href);
+  if(to.origin!==window.location.origin||!/^\/(?:workforce|platform)(?:\/|$)/.test(to.pathname))return;
+  if(to.pathname!==fullAddress().pathname)nextShellFocus=to.pathname;
+  else if(drawer)requestAnimationFrame(()=>document.getElementById("app-content")?.focus({preventScroll:true}));
  };
  const activeScreenId=useMemo(()=>{
   const selected=resolveScreenId(catalog,currentHref);if(selected)return selected;

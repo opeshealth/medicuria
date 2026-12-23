@@ -235,6 +235,19 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
   throw new Violation(status==401?"identity_denied":"release_authority_unavailable");
  }
 
+ /** GET /api/v1/medication/orders/{id}/prescription (contract medicuria-m08-pharmacy-prescription-v1): its paysLater only. */
+ @Override public Boolean paysLater(Actor actor,UUID order){
+  try{
+   gate.require();
+   HttpResponse<InputStream> response=client.send(read(actor,"/orders/"+order+"/prescription"),HttpResponse.BodyHandlers.ofInputStream());
+   byte[] raw;try(InputStream in=response.body()){raw=in.readNBytes(MAX_BODY+1);}
+   if(response.statusCode()!=200||raw.length>MAX_BODY)return null;
+   JsonNode later=json.readTree(raw).path("paysLater");
+   return later.isBoolean()?later.asBoolean():null;
+  }catch(InterruptedException e){Thread.currentThread().interrupt();return null;}
+  catch(IOException|RuntimeException e){return null;}
+ }
+
  @Override public Ticket requestTicket(Actor actor,TicketRequest r){
   Reply reply=expectOk(actor,"POST","/orders/"+r.orderRef()+"/release-tickets",Db.m("commandId",r.commandId().toString(),"dispenseId",r.dispenseId().toString(),"orderVersion",r.orderVersion(),
    "patientId",r.patientRef().toString(),"reservationDigest",r.reservationDigest(),"proposedQuantity",q(r.quantity())));

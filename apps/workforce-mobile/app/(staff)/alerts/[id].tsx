@@ -11,6 +11,8 @@ import { minTarget, space } from '../../../src/theme';
 import { getAlerts, isUrgentAlert, markRead, type StaffAlert } from '../../../src/g9/api';
 import { useT, type G9Strings } from '../../../src/i18n/g9';
 import { G9_ICONS, StrokeIcon, useConsole } from '../../../src/g9/ui';
+import { hospitalToday, showAs, showTime } from '../../../src/drawn/wire/util';
+import { currentRequestLanguage } from '../../../src/api/client';
 
 function kindWord(t: G9Strings, kind: string | null) {
   if (kind === 'called') return t.kind_called;
@@ -25,13 +27,10 @@ function kindIcon(kind: string | null) {
   return G9_ICONS.message;
 }
 
-function full(t: G9Strings, iso: string | null) {
+function full(lang: 'en' | 'fr', iso: string | null) {
   if (!iso) return '';
-  const d = new Date(iso);
-  const today = new Date();
-  const sameDay = d.toDateString() === today.toDateString();
-  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  return sameDay ? time : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} · ${time}`;
+  const time = showTime(iso, lang);
+  return hospitalToday(new Date(iso)) === hospitalToday() ? time : `${showAs(iso, { day: 'numeric', month: 'short' }, lang)} · ${time}`;
 }
 
 export default function AlertDetail() {
@@ -98,7 +97,7 @@ export default function AlertDetail() {
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5), alignItems: 'center' }}>
                 {pill(status, false)}
                 {prio ? pill(prio, red) : null}
-                <AppText variant="caption" color={c.muted} accessible>{full(t, a.created_at)}</AppText>
+                <AppText variant="caption" color={c.muted} accessible>{full(currentRequestLanguage(), a.created_at)}</AppText>
               </View>
             </View>
           </View>

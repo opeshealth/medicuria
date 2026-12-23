@@ -18,8 +18,10 @@ const launch = chromium => chromium.launch({ executablePath: process.env.CHROME_
   args: [`--host-resolver-rules=MAP web-synthetic.test 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC}`, "--no-sandbox"] });
 
 /**
- * The one answer of the test system that says nothing about a page. The two screen lock settings are read from the sign-in service, which the
- * test system does not give to the web server from the start, so that read answers 503 on every page there. Exactly this address with exactly this status is left out, by the tests that name it; any other answer of it, and every other read, counts.
+ * The one answer of the test system that says nothing about a page. The two screen lock settings are read from the sign-in service, and on the
+ * test system that read answers 503 on every page (seen in the runs of 23 December 2026).
+ * The web server gives this answer whenever the sign-in service (staff-signin) is not running or cannot be reached. up-e2e.sh prepares that service but
+ * does not start it, so a test system brought up with that script alone answers 503 here. A workflow that starts staff-signin as well should not see it. Exactly this address with exactly this status is left out, by the tests that name it; any other answer of it, and every other read, counts.
  */
 const TEST_SYSTEM_ONLY = "503 /api/operations/auth/screen-lock";
 

@@ -10,6 +10,8 @@ import { G9_ICONS, StrokeIcon, useConsole } from '../../src/g9/ui';
 import { useStatusText } from '../../src/g8/console';
 import { errorText } from '../../src/consult/text';
 import { errMsg } from '../../src/g4/ui';
+import { showAs } from '../../src/drawn/wire/util';
+import { currentRequestLanguage } from '../../src/api/client';
 
 function kindWord(t: G9Strings, kind: string | null) {
   if (kind === 'called') return t.kind_called;
@@ -31,7 +33,7 @@ function when(t: G9Strings, iso: string | null) {
   if (mins < 60) return t.minAgo(mins);
   if (mins < 24 * 60) return t.hAgo(Math.floor(mins / 60));
   if (mins < 48 * 60) return t.yesterday;
-  return new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short' });
+  return showAs(iso, { day: 'numeric', month: 'short' }, currentRequestLanguage());
 }
 
 /** StaffNotifications design: Night Navy, sound toggle, alert cards with an icon tile; emergencies outlined red. */

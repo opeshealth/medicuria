@@ -7,6 +7,7 @@ import type { Bi } from '../../spec';
 import { doc, int, people, profile, rawOf, rows, say, sent, str, words, type Raw } from '../doctor/common';
 import type { Ctx, Figure, FormWire, HomeWire, Option, ScreenMap, Tone, Values, WireField, WireRow } from '../types';
 import { join, num, showDateTime, showTime, stepKey } from '../util';
+import { VITAL_LIMITS as LIMIT } from '../../../g5/vitalLimits';
 import { asked, assess, orNone, pair, post, pressure, pressureProblem, queue, ranges, readings, refused, T, YES_NO } from './common';
 import { BEFORE, caseOf, caseRows, priorityOptions, statusOf, VITALS_PAGE } from './nurse';
 import { lines } from './ward';
@@ -86,7 +87,7 @@ const assessNow: FormWire = {
     { l: 'Breathing (per minute)|Respiration (/min)', ty: 'number', req: true }, { l: 'SpO₂ (%)|SpO₂ (%)', ty: 'number', req: true }, { l: 'SpO₂ taken on|SpO₂ mesurée sous', ty: 'select', req: true, o: ['Room air|Air ambiant', 'Oxygen|Oxygène'] },
     { l: 'Conscious|Conscience', ty: 'select', req: true, o: ['Alert|Alerte', 'Voice|Réagit à la voix', 'Pain|Réagit à la douleur', 'No response|Aucune réponse'] }, { l: 'I sign this assessment|Je signe cette évaluation', ty: 'checkbox', req: true },
   ],
-  check: (v) => ranges(v, [[1, 'BP top|TA systolique', 40, 300], [2, 'Pulse|Pouls', 20, 300], [3, 'Breathing|Respiration', 4, 80], [4, 'SpO₂', 50, 100]]),
+  check: (v) => ranges(v, [[1, 'BP top|TA systolique', ...LIMIT.bp_sys], [2, 'Pulse|Pouls', ...LIMIT.pulse], [3, 'Breathing|Respiration', ...LIMIT.rr], [4, 'SpO₂', ...LIMIT.spo2]]),
   submit: async ({ values: v, row, key, ctx }) => {
     await assess(ctx, caseOf(row), key, { sign: true, priority: { code: v[0] },
       readings: readings({ BP_SYSTOLIC: v[1], HEART_RATE: v[2], RESPIRATORY_RATE: v[3], [v[5] === 'Oxygen' ? 'SPO2_ON_OXYGEN' : 'SPO2_ROOM_AIR']: v[4], AVPU: AWAKE[v[6]] }) });
@@ -182,7 +183,7 @@ const repeat: FormWire = {
   note: 'Fill only what you measured. It is kept as a review in the emergency file.|Ne remplissez que ce que vous avez mesuré. C’est gardé comme revue dans le dossier des urgences.',
   fields: [{ l: 'Patient', ty: 'select', req: true, options: inDepartment }, { l: 'Pulse (per minute)|Pouls (/min)', ty: 'number' }, { l: 'Blood pressure|Tension', ty: 'text', hint: 'For example 120/80|Par exemple 120/80' }, { l: 'SpO₂ (%)|SpO₂ (%)', ty: 'number' }, { l: 'Temperature (°C)|Température (°C)', ty: 'number' },
     { l: 'Next review|Prochaine revue', ty: 'select', req: true, o: ['In 15 minutes|Dans 15 minutes', 'In 30 minutes|Dans 30 minutes', 'In 1 hour|Dans 1 heure', 'In 2 hours|Dans 2 heures', 'In 4 hours|Dans 4 heures'] }],
-  check: (v) => [...ranges(v, [[1, 'Pulse|Pouls', 20, 300], [3, 'SpO₂', 50, 100], [4, 'Temperature|Température', 30, 45]]), ...pressureProblem(v[2]), ...([1, 2, 3, 4].some((i) => v[i]?.trim()) ? [] : ['Write at least one reading.|Saisissez au moins une mesure.' as Bi])],
+  check: (v) => [...ranges(v, [[1, 'Pulse|Pouls', ...LIMIT.pulse], [3, 'SpO₂', ...LIMIT.spo2], [4, 'Temperature|Température', ...LIMIT.temp]]), ...pressureProblem(v[2]), ...([1, 2, 3, 4].some((i) => v[i]?.trim()) ? [] : ['Write at least one reading.|Saisissez au moins une mesure.' as Bi])],
   submit: async ({ values: v, key, ctx }) => {
     const bp = pressure(v[2]), note = join(v[1] && `${say('Pulse|Pouls', ctx)} ${v[1]} /min`, bp && `${say('BP|TA', ctx)} ${bp.join('/')} mmHg`, v[3] && `SpO₂ ${v[3]} %`, v[4] && `${say('Temp.|Temp.', ctx)} ${v[4]} °C`);
     await event(ctx, picked(v[0]), 'OBS_REVIEW', { note, dueMinutes: MINUTES[v[5]] }, key);

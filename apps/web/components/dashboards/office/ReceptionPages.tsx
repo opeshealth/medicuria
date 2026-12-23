@@ -84,7 +84,7 @@ const P={
   scope:"This patient is not available to you.",forbidden:"Your role cannot do this.",unknown:"Not recorded. Try again: nothing is recorded twice.",answerRequired:"This point asks a question that must be answered first.",
   identify:"Confirm identity",arrivedBy:"arrived",by:"by",back:"Arrivals",step1:"1. Is this person already registered?",
   askId:"Ask for name, date of birth and an identity document. Never pick a record on the name alone.",same:"Same person",linked:"Linked",
-  noMatch:"No matching record",searching:"Looking for records with this name…",searchFailed:"The patient list could not be read.",searchLimited:"Too many patient searches in one minute. Nothing was saved. Wait a moment, then press Save patient again.",other:"Search by other details",
+  noMatch:"No matching record",searching:"Looking for records with this name…",searchFailed:"The patient list could not be read.",searchLimited:"Too many patient searches in one minute. Nothing was saved; what you typed is still here. Wait a moment, then press Save patient again.",searchWaiting:"Many patient searches were made in this minute. Medicuria tries again by itself in a few seconds. Leave this page open; nothing you typed is lost.",changedWhileChecking:"The details changed during the check. Nothing was saved. Press Save patient again.",notChecked:" The check for an existing record could not be made. Look for a second record when there is time.",other:"Search by other details",
   newPatient:"Register as a new patient",step2:"2. Visit and payment",visitType:"Visit type",visitTypes:["New problem","Follow-up","Emergency"],seenBefore:"Already seen at this consultation on {d} ({p}). A return within {n} days is a follow-up.",useFollowUp:"Set visit type to Follow-up",payUnknown:"payment not recorded",
   payments:["Send to cashier","Insurance card checked","Emergency: pay later"],payLater:"Reason for payment later (emergency only)",
   patientLeft:"Patient left",sendQueue:"Send to triage queue",gone:"This ticket is not waiting for an identity check any more.",joined:"Joined the triage queue.",
@@ -151,7 +151,7 @@ const P={
   scope:"Ce patient ne vous est pas accessible.",forbidden:"Votre rôle ne permet pas cette action.",unknown:"Non enregistré. Réessayez : rien n’est enregistré deux fois.",answerRequired:"Ce point pose une question à laquelle il faut d’abord répondre.",
   identify:"Confirmer l’identité",arrivedBy:"arrivé(e) à",by:"par",back:"Arrivées",step1:"1. Cette personne est-elle déjà enregistrée ?",
   askId:"Demandez le nom, la date de naissance et une pièce d’identité. Ne choisissez jamais un dossier sur le nom seul.",same:"Même personne",linked:"Lié",
-  noMatch:"Aucun dossier correspondant",searching:"Recherche des dossiers à ce nom…",searchFailed:"La liste des patients n’a pas pu être lue.",searchLimited:"Trop de recherches de patients en une minute. Rien n’a été enregistré. Patientez un instant, puis appuyez de nouveau sur Enregistrer le patient.",other:"Chercher par d’autres informations",
+  noMatch:"Aucun dossier correspondant",searching:"Recherche des dossiers à ce nom…",searchFailed:"La liste des patients n’a pas pu être lue.",searchLimited:"Trop de recherches de patients en une minute. Rien n’a été enregistré ; votre saisie est toujours là. Patientez un instant, puis appuyez de nouveau sur Enregistrer le patient.",searchWaiting:"Beaucoup de recherches de patients ont été faites en une minute. Medicuria réessaie automatiquement dans quelques secondes. Laissez cette page ouverte ; votre saisie n’est pas perdue.",changedWhileChecking:"Les informations ont changé pendant la vérification. Rien n’a été enregistré. Appuyez de nouveau sur Enregistrer le patient.",notChecked:" La recherche d’un dossier existant n’a pas pu être faite. Cherchez un éventuel deuxième dossier dès que possible.",other:"Chercher par d’autres informations",
   newPatient:"Enregistrer comme nouveau patient",step2:"2. Visite et paiement",visitType:"Type de visite",visitTypes:["Nouveau problème","Suivi","Urgence"],seenBefore:"Déjà vu à cette consultation le {d} ({p}). Un retour dans les {n} jours est un suivi.",useFollowUp:"Choisir le type Suivi",payUnknown:"paiement non enregistré",
   payments:["Envoyer à la caisse","Carte d’assurance vérifiée","Urgence : payer plus tard"],payLater:"Motif du paiement différé (urgence seulement)",
   patientLeft:"Patient parti",sendQueue:"Envoyer dans la file du triage",gone:"Ce ticket n’attend plus de contrôle d’identité.",joined:"Dans la file du triage.",
@@ -796,7 +796,7 @@ function FamilyRecords({patientId,family,lang,onLinked}:{patientId:string;family
     <button type="button" className="button-secondary" onClick={()=>{setOpen(false);setParent("");setError("");}}><X aria-hidden="true"/><span>{w.cancel}</span></button></Row></>}
  </div>;
 }
-type ConsentDue={id:string;key:string;request:{route:string;body:Record<string,string|number>};missed:string[]};
+type ConsentDue={id:string;key:string;request:{route:string;body:Record<string,string|number>};missed:string[];/** What else is said once the patient is saved. */note:string};
 function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const lang=ctx.lang,arrival=ctx.params.get("arrival");
  // The form's first language is the hospital setting m01.reception.defaultRegistrationLanguage (default French).
@@ -807,6 +807,9 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  useEffect(()=>{if(!touchedLg.current)setV(x=>({...x,lg:regSettings.registrationLanguage}));},[regSettings.registrationLanguage]);
  const [codes,setCodes]=useState<GovernedCode[]|null>(null),[msg,setMsg]=useState(""),[error,setError]=useState(""),[ok,setOk]=useState(""),[busy,setBusy]=useState(false);
  const [alike,setAlike]=useState<Match[]>([]);   // the records the duplicate check found, shown until the person at the desk decides
+ const [waiting,setWaiting]=useState(false);     // the search limit was reached: the check is tried again by itself
+ const typed=useRef(v),here=useRef(true);typed.current=v;
+ useEffect(()=>{here.current=true;return()=>{here.current=false;};},[]);
  const command=useRef<{key:string;id:string}|null>(null);
  useEffect(()=>{let live=true;void bff<{items:GovernedCode[]}>("registry","GET","attribute-codes").then(r=>{if(live)setCodes(r.ok&&Array.isArray(r.data?.items)?r.data.items:[]);});return()=>{live=false;};},[]);
  const set=<K extends keyof Reg>(k:K)=>(x:Reg[K])=>{setV(s=>({...s,[k]:x,...(k==="fn"||k==="gn"||k==="dob"||k==="ph"?{notSame:false}:{})}));if(k==="fn"||k==="gn"||k==="dob"||k==="ph")setMsg("");setError("");};
@@ -829,9 +832,9 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const [consentDue,setConsentDue]=useState<(ConsentDue&{why:string})|null>(null);
  async function recordConsent(due:ConsentDue){
   const r=await privacyCall<Partial<CareConsent>>("POST",due.request.route,{key:due.key,body:due.request.body});
-  if(!r.ok){setOk(fill(t.saved,{m:recordNumber(due.id)})+(due.missed.length?" "+t.partial+due.missed.join(", "):""));setConsentDue({...due,why:consentFailure(r,lang)});return;}
+  if(!r.ok){setOk(fill(t.saved,{m:recordNumber(due.id)})+due.note+(due.missed.length?" "+t.partial+due.missed.join(", "):""));setConsentDue({...due,why:consentFailure(r,lang)});return;}
   setConsentDue(null);
-  finish(due.id,due.request.route==="consent-followups"?" "+t.consentLater:r.data.state==="WAITING_APPROVAL"?" "+careConsentText(lang).WAITING_APPROVAL:"",due.missed);
+  finish(due.id,due.note+(due.request.route==="consent-followups"?" "+t.consentLater:r.data.state==="WAITING_APPROVAL"?" "+careConsentText(lang).WAITING_APPROVAL:""),due.missed);
  }
  /** The registration is complete: on to Confirm identity, or to the desk. */
  function finish(id:string,later:string,missed:string[]){
@@ -863,24 +866,38 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
   if(guardian){setError(guardian);return;}
   const missing=documentProblem(docForm,{required:docRequired,later:docLater,issuerRequired:!!idCodes.find(c=>c.code===v.idt)?.issuerRequired});
   if(missing){setError(problemText(missing,lang));document.getElementById(missing==="type"?"rx-reg-idt":missing==="number"?"rx-reg-idn":"rx-reg-iss")?.focus();return;}
-  setBusy(true);
+  setBusy(true);let unchecked=false;
   try{
    // The duplicate check reads the register before anything is created; a found record must be ruled out by the person at the desk.
    if(!v.notSame){
     // The same name (same words, whatever the order, case or accents) or the same phone, as drawn: a date of birth is not needed, so an
     // age-only or unknown-birth registration is checked and saved too. The phone search reads six digits or more.
-    let limited=false;const refused=(e:string)=>{if(e==="rate_limited")limited=true;};
-    const words=nameWords(full).split(" "),named=await searchRegistry(full,undefined,refused);
+    // A search refused by the limit per minute is asked again for a few seconds; an emergency does not wait for it.
+    const emergency=from?.visitType==="EMERGENCY",until=Date.now()+10_000;let limited=false;
+    const ask=async(search:(refused:(e:string)=>void)=>Promise<Match[]|null>):Promise<Match[]|null>=>{
+     for(;;){
+      let why="";const found=await search(e=>{why=e;});
+      if(found||why!=="rate_limited")return found;
+      if(emergency||!here.current||Date.now()>=until){limited=true;return null;}
+      setWaiting(true);await new Promise(done=>setTimeout(done,2500));
+     }
+    };
+    const words=nameWords(full).split(" "),named=await ask(r=>searchRegistry(full,undefined,r));
     // A letter typed otherwise ("Mbarga", "Mbargo"): the records that share one of the two names are read too, and only near names are kept.
     // The service counts searches per person and minute, so the same words are asked once ("Mbarga" typed, "mbarga" compared). A near search
     // that was refused stops the save as well: a possible duplicate is never passed over in silence. An initial ("J.") is too short to search.
     const parts=[...new Map([v.fn.trim(),v.gn.trim(),...words].map(w=>[nameWords(w),w] as const).filter(([k])=>k.replace(/ /g,"").length>1)).values()].slice(0,6);
-    const nearRead:(Match[]|null)[]=named&&words.length>1&&!named.some(m=>nameWords(m.name??"")===nameWords(full))?await Promise.all(parts.map(w=>searchRegistry(w,undefined,refused))):[];
+    const nearRead:(Match[]|null)[]=named&&words.length>1&&!named.some(m=>nameWords(m.name??"")===nameWords(full))?await Promise.all(parts.map(w=>ask(r=>searchRegistry(w,undefined,r)))):[];
     const near=nearRead.includes(null)?null:nearRead.flatMap(l=>l??[]).filter(m=>nearName(m.name??"",full));
-    const byName=named&&near&&[...named.filter(m=>nameWords(m.name??"")===nameWords(full)),...near],byPhone=byName&&v.ph.replace(/\D/g,"").length>=6?await postSearch({phone:v.ph.trim()},refused):[];
+    const byName=named&&near&&[...named.filter(m=>nameWords(m.name??"")===nameWords(full)),...near],byPhone=byName&&v.ph.replace(/\D/g,"").length>=6?await ask(r=>postSearch({phone:v.ph.trim()},r)):[];
     const found=byName&&byPhone?[...byName,...byPhone].filter((m,i,all)=>m.status!=="MERGED"&&all.findIndex(x=>x.patientId===m.patientId)===i):null;
-    if(found===null){setError(limited?t.searchLimited:t.searchFailed);return;}
-    if(found.length){const m=found[0];setAlike(found);setMsg(found.length>1?t.dupMany:fill(t.dupFound,{n:m.name||"—",m:recordNumber(m.patientId),d:dmy(m.dob)}));return;}
+    setWaiting(false);
+    if(!here.current)return;   // the page was left during the wait: nothing is saved behind the person's back
+    if(typed.current!==v){setError(t.changedWhileChecking);return;}
+    // An emergency is registered whatever the search limit says; the message asks to look for a second record later.
+    unchecked=found===null&&limited&&emergency;
+    if(found===null&&!unchecked){setError(limited?t.searchLimited:t.searchFailed);return;}
+    if(found?.length){const m=found[0];setAlike(found);setMsg(found.length>1?t.dupMany:fill(t.dupFound,{n:m.name||"—",m:recordNumber(m.patientId),d:dmy(m.dob)}));return;}
    }
    const payload={legalName:full,dateOfBirth:dob,estimatedAgeYears:v.bk==="ESTIMATED_AGE"?Number(v.age):null,birthInformation:v.bk,language:v.lg,administrativeSex:v.sex,duplicateReviewCleared:true,...documentBody(docForm,docLater)};
    const key=JSON.stringify(payload);if(command.current?.key!==key)command.current={key,id:uuidV4()};
@@ -906,13 +923,14 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
    // limited time. One Idempotency-Key per registered patient. A failure never undoes the registration, but the patient cannot be treated without
    // it: the page stays, says so, and offers Try again.
    const request=consentRequest(v.cs,id,{emergency:from?.visitType==="EMERGENCY",...giver});
-   const due:ConsentDue|null=request?{id,key:uuidV4(),request,missed}:null;
+   const note=unchecked?t.notChecked:"";
+   const due:ConsentDue|null=request?{id,key:uuidV4(),request,missed,note}:null;
    setV(reg0);setMsg("");
    forgetHalfDone();
    markSaved();  // the patient is registered (2xx); attribute or consent steps that missed are reported, not left as unsaved edits
    setOk(fill(t.saved,{m:recordNumber(id)}));
-   if(due)await recordConsent(due);else finish(id,"",missed);
-  }finally{setBusy(false);}
+   if(due)await recordConsent(due);else finish(id,note,missed);
+  }finally{setBusy(false);setWaiting(false);}
  }
  const text=(k:"fn"|"gn"|"al"|"dob"|"age"|"ph"|"addr"|"kin"|"rel"|"kph"|"old"|"idn"|"iss",label:string,type="text",extra?:{disabled?:boolean})=>
   // A switched-off field says why in visible text, linked with aria-describedby (a title alone is not announced or shown on touch).
@@ -943,6 +961,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
     <tbody>{alike.map(m=><tr key={m.patientId}><td data-label={t.record}><Who name={m.name||"—"} sub={[recordNumber(m.patientId),sexShort(m.sex,lang)].filter(Boolean).join(" · ")}/></td>
      <td data-label={t.born}>{m.dob?dmy(m.dob):m.age!=null?"≈ "+m.age:"—"}</td><td data-label={t.phone}>{m.phone||"—"}</td>
      <td data-label={t.action}><Go href={arrival?deskHref("identify","arrival="+encodeURIComponent(arrival)+"&patient="+encodeURIComponent(m.patientId)):deskHref("patients","patient="+encodeURIComponent(m.patientId))} icon={Check} data="use-record">{t.useRecord}</Go></td></tr>)}</tbody></table></div>}</div>}
+  {waiting&&<Note icon={Clock} tone="warn" role="status">{t.searchWaiting}</Note>}
   {error&&<p className="cx-note urg" role="alert">{error}</p>}
   {ok&&<Note icon={CircleCheck} tone="ok" role="status">{ok}</Note>}
   {consentDue&&<div role="alert" data-reception-consent-failed><Note icon={TriangleAlert} tone="urg">{consentDue.why}</Note>

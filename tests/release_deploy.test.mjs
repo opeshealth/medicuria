@@ -19,7 +19,8 @@ const DOCKER=String.raw`#!/usr/bin/env bash
 RUNS=" staff-signin oidc-issuer operations-core privacy-core clinical-core pharmacy-core hr-payroll-core m07-nutrition-delivery audit-core audit-relay tls-edge web "
 F=$FAKE; all="$*"; note() { echo "$*" >> "$F/calls"; }
 case "$1 $2" in
- "volume inspect") exit 1 ;; "manifest inspect"|"tag "*|"network disconnect") exit 0 ;; "network ls") echo net1; exit 0 ;;
+ "volume inspect") exit 1 ;; "volume ls"|"network ls") case "$all" in *project=medicuria-rehearsal-*) p=$(sed 's/.*project=//' <<<"$all"); [ ! -f "$F/copy" ] || { [ "$1" = network ] && echo "\${p}_backend" || echo "\${p}_secrets"; }; exit 0 ;; *name=*) exit 0 ;; esac; [ "$1" != network ] || echo net1; exit 0 ;;
+ "volume create") : > "$F/copy"; exit 0 ;; "volume rm"|"network rm") note "docker $all"; exit 0 ;; "manifest inspect"|"tag "*|"network disconnect") exit 0 ;;
  "image inspect") case "$all" in *RepoDigests*) echo "ghcr.io/opeshealth/medicuria-x@sha256:0" ;; *) echo new ;; esac; exit 0 ;;
 esac
 case "$1" in
@@ -36,18 +37,22 @@ case "$1" in
 esac
 [ "$1" = compose ] || { echo "pretend docker: $all" >&2; exit 9; }
 case "$all" in
+ *query_to_xml*) echo "one public.a \${ROWS:-3}"; if grep -q identity "$F/calls"; then echo "one public.b \${ROWS_AFTER:-3}"; else echo "one public.b 3"; fi; exit 0 ;;
+ *" exec -T postgres psql"*) cat >/dev/null; exit 0 ;; *" logs "*) echo "payment question: answered"; exit 0 ;;
+ *"secrets-init -s before"*|*"secrets-init -s after"*) cat >/dev/null; [ -z "$NO_SETTINGS" ]; exit $? ;;
  *" config"*) echo clinical-core; exit 0 ;; *" pull"*) exit 0 ;;
  *" ps -q"*) s=\${@: -1}; [[ "$RUNS" != *" $s "* ]] || echo "c-$s"; exit 0 ;;
  *" up -d"*) s=\${@: -1}; note "up $s"; [ "$s" != "$UP_FAILS" ] || case "$all" in *compose.images.yaml*) ;; *) exit 1 ;; esac; case "$all" in *compose.images.yaml*) echo new ;; *) echo old ;; esac > "$F/image-$s"; exit 0 ;;
  *"/opt/medicuria/migrate.sh"*) db=$(sed -n 's/.*PGDATABASE=\([a-z_]*\).*/\1/p' <<<"$all"); host=$(sed -n 's/.*PGHOST=\([A-Za-z0-9-]*\).*/\1/p' <<<"$all")
-   [ "$host" = postgres ] || host=copy
+   [ "$host" = postgres ] || host=copy; [[ "$all" != *"-p medicuria-rehearsal-"* ]] || host=copy2
    note "migrate $host $db"; [ "$host $db" != "$FAIL_AT" ] || { echo "ERROR in a migration" >&2; exit 3; }; exit 0 ;;
  *--entrypoint\ sh\ migrator*) case "$all" in *to_regclass*) echo f ;; *) cat >/dev/null; note "ledger" ;; esac; exit 0 ;;
  *role_passwords*) printf '%s\n' "audit_synthetic_test r" "clinical_synthetic_test r" "hr_synthetic_test r" "operations_synthetic_test r" "pharmacy_synthetic_test r" "privacy_synthetic_test r" "specialty_synthetic_test r"; exit 0 ;;
  *pg_dumpall*) note backup; for d in postgres audit_synthetic_test clinical_synthetic_test hr_synthetic_test operations_synthetic_test privacy_synthetic_test specialty_synthetic_test $DUMP_LAST; do echo "\\connect $d"; done
    echo "-- PostgreSQL database cluster dump complete"; exit 0 ;;
  *"clinical_synthetic_test -f -"*|*"_synthetic_test -f -"*) sql=$(cat); case "$sql" in *default_transaction_read_only*) grep -oE "^SELECT [0-9]+,'[^']+'" <<<"$sql" | sed -E "s/SELECT ([0-9]+),'(.*)'/\\1|\\2|ok|/" | { [ -z "$NOT_THERE" ] && cat || sed "s#$NOT_THERE|ok|#$NOT_THERE|MISSING|table a#"; }; exit 0 ;; *) note "kitchen feed"; exit 0 ;; esac ;;
- *to_regclass*) echo f; exit 0 ;; *"FROM signin_migrations"*) ls "$F/new/services/staff-signin/db/migration"; exit 0 ;;
+ *to_regclass*) if [ -f "$F/copy" ] && grep -q "migrate copy2 audit" "$F/calls"; then echo t; else echo f; fi; exit 0 ;;
+ *"SELECT file FROM medicuria_migrator.applied"*) s=$(sed -n 's/.*db-init .* sh \([a-z]*\)_synthetic_test .*/\1/p' <<<"$all"); s=$(ls -d "$F"/new/services/$s-*core | head -n1); (cd "$s/db"; ls migration/*.sql runtime-authority/*.sql 2>/dev/null); exit 0 ;; *"FROM signin_migrations"*) ls "$F/new/services/staff-signin/db/migration"; exit 0 ;;
  *"FROM pg_database"*) printf '%s\n' postgres audit_synthetic_test clinical_synthetic_test hr_synthetic_test operations_synthetic_test privacy_synthetic_test specialty_synthetic_test pharmacy_synthetic_test; exit 0 ;;
  *"FROM pg_roles"*) echo 1; exit 0 ;;
  *"GRANT CONNECT"*) cat >/dev/null; note "capture $(sed -n 's/.*DATABASE \([a-z]*\)_.*/\1/p' <<<"$all")"; exit 0 ;;
@@ -65,7 +70,7 @@ const FILES={ // service: [files of the release that runs, new files]
  "pharmacy-core":[["migration/V001__a.sql"],["migration/V568__w.sql"]],"hr-payroll-core":[["migration/V001__a.sql"],[]],
  "privacy-core":[["migration/V001__a.sql"],["migration/V011__a.sql"]],"specialty-core":[["migration/V001__a.sql"],[]],
  "audit-core":[["migration/V001__a.sql"],["migration/V008__s.sql"]],"staff-signin":[["migration/V001__a.sql"],[]]};
-function release({args=[],env={},extra=[],after}={}){
+function release({args=[],env={},extra=[],files={},after}={}){
  const dir=mkdtempSync(join(tmpdir(),"release-")),put=(p,s)=>{mkdirSync(join(dir,p,".."),{recursive:true});writeFileSync(join(dir,p),s);};
  try{
   for(const d of ["release","synthetic"])cpSync(join(root,"deploy",d),join(dir,"new/deploy",d),{recursive:true});
@@ -81,7 +86,8 @@ function release({args=[],env={},extra=[],after}={}){
   for(const f of ["db/postgres_password","db/role_passwords","issuer/personas.txt","clinical-core/roster.txt","staff-signin/service.env"])put(`secrets/${f}`,"x\n");
   if(!env.NO_RELAY)put("secrets/audit-relay/relay.json",JSON.stringify({sources:"x".repeat(200)}));
   for(const f of extra)put(`new/services/${f}`,"SELECT 1;\n");
-  mkdirSync(join(dir,"backups"));put("live.env","A=1\n");put("calls","");
+  for(const [f,text] of Object.entries(files))put(f,text);
+  mkdirSync(join(dir,"backups"),{recursive:true});put("live.env","A=1\n");put("calls","");
   put("bin/docker",DOCKER);put("bin/curl",'#!/usr/bin/env bash\n[ -z "$PAGE_DOWN" ] || { grep -q "$PAGE_DOWN" "$FAKE/calls" && { printf 502; exit 0; }; }\nprintf 200\n');put("bin/sleep","#!/bin/sh\nexit 0\n");
   put("first.sh",'PATH="$FAKE/bin:$PATH"\n');
   for(const b of ["docker","curl","sleep"])chmodSync(join(dir,"bin",b),0o755);
@@ -97,7 +103,7 @@ function release({args=[],env={},extra=[],after}={}){
    put("backups/release-previous-1.env",["clinical_core","oidc_issuer"].map(s=>`IMAGE_${s}=x@old\n`).join("")+`PREVIOUS_MODE=local\nPREVIOUS_STACK=${posix(join(dir,"old/deploy/synthetic"))}\n`+(after.keep?`KEEP_SERVICE=${after.keep}\n`:""));
    for(const s of ["clinical-core","oidc-issuer"])put(`image-${s}`,"new\n");
   }
-  const r=spawnSync(bash,after?[join(dir,"new/deploy/release/rollback.sh").replaceAll("\\","/"),"--target","live"]:[join(dir,"new/deploy/release/deploy.sh").replaceAll("\\","/"),SHA,"--target","live","--baseline-ledger",...args],run);
+  const r=spawnSync(bash,after?[join(dir,"new/deploy/release/rollback.sh").replaceAll("\\","/"),"--target","live"]:[join(dir,"new/deploy/release/deploy.sh").replaceAll("\\","/"),SHA,"--target","live",...(args.includes("--rehearse")?[]:["--baseline-ledger"]),...args],run);
   const images=Object.fromEntries(readdirSync(dir).filter(f=>f.startsWith("image-")).map(f=>[f.slice(6),readFileSync(join(dir,f),"utf8").trim()]));
   return {code:r.status,out:r.stdout+r.stderr,calls:readFileSync(join(dir,"calls"),"utf8").trim().split("\n").filter(Boolean),backups:readdirSync(join(dir,"backups")),image:s=>images[s]??"old"};
  }finally{rmSync(dir,{recursive:true,force:true});}
@@ -118,6 +124,41 @@ test("a migration that nothing applies is named and the script does not start",(
   assert.notEqual(r.code,0);assert.ok(r.out.includes(f),r.out);assert.match(r.out,/nothing applies the files above/);
  }
 });
+test("a change of a service without a place in the order stops the script, and so does an edited migration",()=>{
+ for(const [files,why] of [[{"new/services/new-client/src/main/A.java":"x"},/new-client\/src\/main\/A\.java \(no service in the swap order runs it\)/],
+  [{"new/services/clinical-core/db/migration/V001__a.sql":"SELECT 2;\n"},/V001__a\.sql \(applied already; it must stay as it was\)/]]){
+  const r=release({args:["--dry-run"],files});
+  assert.notEqual(r.code,0,r.out);assert.match(r.out,why);
+ }
+ const r=release({args:["--dry-run"],files:{"new/services/clinical-core/src/main/A.java":"x"}});
+ assert.equal(r.code,0,r.out);assert.match(r.out,/services with changes since .*: clinical-core/);
+});
+test("without the settings that ask billing the script does not start; the check names them and prints no value",()=>{
+ const r=release({args:["--dry-run"],env:{NO_SETTINGS:"1"}});assert.notEqual(r.code,0);assert.match(r.out,/nobody waits for a payment/);
+ const dir=mkdtempSync(join(tmpdir(),"settings-")),put=(p,s)=>{mkdirSync(join(dir,p,".."),{recursive:true});writeFileSync(join(dir,p),s);};
+ const sh=a=>spawnSync(bash,["-s",a],{encoding:"utf8",input:readFileSync(join(root,"deploy/release/settings-check.sh"),"utf8").replaceAll("\r",""),env:{...process.env,MEDICURIA_SECRETS_DIR:posix(dir)}});
+ try{
+  put("clinical-core/service.env","ORIGIN ISSUER AUDIENCE SERVICE_ACTOR_ID TOKEN_ENDPOINT CLIENT_ID CLIENT_SECRET_FILE CELL_ID TENANT_ID".split(" ").map(n=>`export MEDICURIA_M03_CLEARANCE_${n}='v'\n`).join(""));
+  put("clinical-core/m03_clearance_client_secret","topsecret");put("issuer/service_clients","medicuria-synthetic-m03-clearance|topsecret|a\n");
+  put("operations-core/service.env","export "+"CELL TENANT FACILITY FROM DB_PASSWORD".split(" ").map(n=>`MEDICURIA_M19_CAPTURE_${n}='topsecret'`).join(" ")+"\n");
+  assert.equal(sh("before").status,0,sh("before").stderr);
+  put("operations-core/service.env","export MEDICURIA_M19_CAPTURE_CELL='topsecret' MEDICURIA_M19_CAPTURE_TENANT=''\n");
+  const bad=sh("before");assert.equal(bad.status,1);assert.match(bad.stderr,/MEDICURIA_M19_CAPTURE_TENANT in/);assert.match(bad.stderr,/CAPTURE_DB_PASSWORD/);assert.doesNotMatch(bad.stderr,/topsecret|CAPTURE_CELL/);
+  assert.equal(sh("after").status,1);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+test("a rehearsal does everything twice on its own copy, swaps nothing, compares the rows and removes only the copy",()=>{
+ const backup={"backups/pre-release-1.sql":"x\n"};
+ let r=release({args:["--rehearse"],files:backup});
+ assert.equal(r.code,0,r.out);assert.match(r.out,/REHEARSAL PASSED/);
+ const own=c=>/^(migrate copy2 |ledger|rights save|roles refreshed|operations grants|consent link|identity|capture |kitchen feed|payment rules on|audit links|up postgres|docker (rm -fv|volume rm|network rm) .*|docker run rehearsal)/.test(c);
+ assert.deepEqual(r.calls.filter(c=>!own(c)),[],"nothing else is done");
+ for(const c of r.calls.filter(c=>/^docker (volume|network) rm/.test(c)))assert.match(c,/ medicuria-rehearsal-\d{8}-\d{6}_(secrets|backend)$/);
+ assert.equal(r.calls.filter(c=>c==="migrate copy2 clinical_synthetic_test").length,2);assert.equal(r.calls.filter(c=>c==="identity").length,2);
+ assert.deepEqual(r.backups,["pre-release-1.sql"]);
+ r=release({args:["--rehearse"],files:backup,env:{ROWS_AFTER:"2"}});
+ assert.notEqual(r.code,0);assert.match(r.out,/FEWER\s+one public\.b: 3 -> 2/);assert.ok(r.calls.some(c=>c.startsWith("docker volume rm medicuria-rehearsal-")));
+});
 test("what is taken as applied is printed and proved; the first file that left nothing stops the script before the backup",()=>{
  assert.match(release({args:["--dry-run"]}).out,/clinical-core\):\n  migration\/V001__a\.sql: found/);
  const r=release({env:{NOT_THERE:"migration/V001__a.sql"}});
@@ -133,10 +174,10 @@ test("the order: rehearsal, sign-in, billing before care, pharmacy, the log engi
  const r=release();
  assert.equal(r.code,0,r.out);
  inOrder(r.calls,"backup","docker run rehearsal","migrate copy operations_synthetic_test","migrate copy clinical_synthetic_test","migrate copy audit_synthetic_test","rights save","roles refreshed","operations grants","consent link","up staff-signin",
-  "migrate postgres operations_synthetic_test","up operations-core","migrate postgres privacy_synthetic_test","up privacy-core","identity","migrate postgres clinical_synthetic_test","capture clinical","kitchen feed","up clinical-core","payment rules on","token check old new","up oidc-issuer","token check new new",
-  "migrate postgres pharmacy_synthetic_test","capture pharmacy","up pharmacy-core","migrate postgres hr_synthetic_test","up hr-payroll-core","up m07-nutrition-delivery","audit links","migrate postgres audit_synthetic_test","up audit-core","up audit-relay","up web");
+  "migrate postgres operations_synthetic_test","up operations-core","migrate postgres privacy_synthetic_test","up privacy-core","identity","migrate postgres hr_synthetic_test","up hr-payroll-core","migrate postgres clinical_synthetic_test","capture clinical","kitchen feed","up clinical-core","payment rules on","token check old new","up oidc-issuer","token check new new",
+  "migrate postgres pharmacy_synthetic_test","capture pharmacy","up pharmacy-core","up m07-nutrition-delivery","audit links","migrate postgres audit_synthetic_test","up audit-core","up audit-relay","up web");
  assert.equal(r.calls.filter(c=>c==="migrate postgres clinical_synthetic_test").length,1);
- assert.equal(r.calls.at(-1),"up web");
+ assert.deepEqual(r.calls.slice(-2),["up web","token check new new"]);
 });
 test("a migration that the hospital's own data refuses is found on the copy: nothing on the running stack is touched",()=>{
  const r=release({env:{FAIL_AT:"copy clinical_synthetic_test"}});
@@ -192,7 +233,9 @@ test("a sign-in page that stops answering after a group goes back too",()=>{
 test("no script of the release removes a volume of the hospital or takes the stack down, and live refuses the failover files",()=>{
  for(const f of ["release/deploy.sh","release/rollback.sh","live/deploy-release.sh","live/rollback-release.sh"]){
   const code=readFileSync(join(root,"deploy",f),"utf8").split("\n").filter(l=>!l.trim().startsWith("#")).join("\n");
-  assert.doesNotMatch(code,/\bdown\s+(-v|--volumes)|compose down|volume\s+rm|system\s+prune/,f);
+  // The one exception: the volumes of a rehearsal, whose name is checked twice.
+  const guarded=code.replace(/\[\[ "\$PROJECT" =~ \^medicuria-rehearsal-[^\n]+\|\| return 0([\s\S]*?)case "\$v" in "\$PROJECT"_\*\) docker volume rm "\$v"/,"$1");
+  assert.doesNotMatch(guarded,/\bdown\s+(-v|--volumes)|compose down|volume\s+rm|system\s+prune/,f);
  }
  const r=release({args:["--dry-run"],env:{MEDICURIA_SYNTHETIC_EXTRA_COMPOSE:"compose.ha.yaml"}});
  assert.notEqual(r.code,0);assert.match(r.out,/never used on live/);

@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - 'tests/e2e_results_reach_doctor_browser.cjs'
+      - 'tests/helpers/pay-at-cashier.cjs'
       - '.github/workflows/results-reach-doctor-browser.yml'
       - 'apps/web/components/dashboards/doctor/**'
       - 'apps/web/components/app-shell/NotificationBell.tsx'

@@ -259,6 +259,29 @@
   }
  },
  {
+  "module": "M01",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/patients/reception-settings",
+  "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+  "screenId": "M01-S01",
+  "permission": "m01:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "key": "m01.registration.patientSearchesPerMinute",
+  "type": "integer",
+  "default": 120,
+  "min": 30,
+  "max": 600,
+  "labelEn": "Patient searches one person may make in a minute",
+  "labelFr": "Recherches de patients qu’une personne peut faire en une minute",
+  "basis": "23 December 2026: one registration at the desk can need up to eight searches, so the former fixed 30 stopped a busy desk. 120 leaves room for that work; the limit still protects the register against reading it in bulk and cannot be switched off (30 to 600). An emergency is registered whatever the limit (V1387).",
+  "web": {
+   "read": ""
+  }
+ },
+ {
   "key": "m01.reception.pointBlocks",
   "module": "M01",
   "type": "list",

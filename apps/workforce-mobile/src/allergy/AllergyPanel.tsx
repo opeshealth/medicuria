@@ -17,6 +17,7 @@ import {
   type AllergyEntry, type AllergySummary, type Reconciliation,
 } from './api';
 import { useAllergyText } from './text';
+import { showDateTime } from '../drawn/wire/util';
 
 type Mode = { kind: 'none' } | { kind: 'record' } | { kind: 'correct'; entry: AllergyEntry } | { kind: 'assess'; what: 'NO_KNOWN_ALLERGIES' | 'UNKNOWN' } | { kind: 'reconcile' };
 
@@ -219,7 +220,7 @@ function OpenRecon({ r, canCheck, canCancel, busy, onDecide }: { r: Reconciliati
   return (
     <View style={{ gap: space(2) }}>
       <ListRow title={t.openRecon} subtitle={`${t.v[r.contextType] ?? r.contextType} · ${t.v[r.declaredState] ?? r.declaredState}`}
-        values={[{ label: t.preparedAt, value: new Date(r.preparedAt).toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB') }, { label: t.status, value: t.v[r.status] ?? r.status, tone: 'warning' }]}
+        values={[{ label: t.preparedAt, value: showDateTime(r.preparedAt, language) }, { label: t.status, value: t.v[r.status] ?? r.status, tone: 'warning' }]}
         actions={<>
           {canCheck ? <RowAction label={t.confirm} icon="tick" tone="primary" disabled={busy} onPress={() => decide('CONFIRM')} /> : null}
           {canCheck ? <RowAction label={t.reject} icon="close" tone="danger" disabled={busy || !reason} onPress={() => decide('REJECT', reason)} /> : null}

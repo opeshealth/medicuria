@@ -3,6 +3,7 @@ import { AccessibilityInfo, Pressable, TextInput, TextInputProps, View } from 'r
 import { AppText } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
 import { fonts, minTarget, space, type } from '../theme';
+import { hospitalToday, showAs, showTime } from '../drawn/wire/util';
 
 /** Announce to screen readers, speak when read-aloud is on, and vibrate. */
 export function useAnnounce() {
@@ -92,14 +93,13 @@ export function ErrorCard({ text, onRetry, retry }: { text: string; onRetry?: ()
 }
 
 export function fmtTime(iso: string, lang: 'en' | 'fr') {
-  return new Date(iso).toLocaleTimeString(lang === 'fr' ? 'fr-FR' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+  return showTime(iso, lang);
 }
 export function fmtDay(d: Date, lang: 'en' | 'fr') {
-  return d.toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  return showAs(d, { weekday: 'short', day: 'numeric', month: 'short' }, lang);
 }
 export function isoDate(d: Date) {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  return hospitalToday(d);
 }
 export function errMsg(e: unknown, fallback: string) {
   const m = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : '';

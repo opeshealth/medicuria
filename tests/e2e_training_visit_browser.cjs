@@ -19,6 +19,7 @@ const { setShellLanguage } = require("./helpers/shell-lang.cjs");
 const { fieldByLabel } = require("./helpers/field-by-label.cjs");
 const { personaSignIn } = require("./helpers/persona-sign-in.cjs");
 const { waitUntil } = require("./helpers/wait-until.cjs");
+const { DESK, heldForPayment, takePayment } = require("./helpers/pay-at-cashier.cjs");
 const { WEB_ORIGIN: WEB, WEB_PORT } = require("./helpers/e2e-env.cjs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 
@@ -33,7 +34,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i;
 const ROUTES = {
   settings: "/workforce/facility/facility-hierarchy?view=settings&section=structure",
   billingSetup: "/workforce/billing/prices-and-billing-setup",
-  cashier: "/workforce/billing/cashier-payment",
+  cashier: DESK,
   triage: "/workforce/triage/triage-queue",
   doctor: "/workforce/doctor",
   chart: "/workforce/clinical-notes/clinical-workspace",
@@ -393,28 +394,17 @@ async function takeFee(at, s) {
   need(s.opened, "the nurse has not opened this patient, so no fee has arisen");
   const page = at(await as(WHO.cashier));
   await go(page, ROUTES.cashier);
-  await page.locator(".cx-list").first().waitFor({ timeout: 30000 });
-  const row = page.locator(".cx-list tbody tr[data-row]").filter({ hasText: is(s.given) }).first();
-  await until(`the consultation fee of ${s.given} at the cashier desk`, async () => {
-    await page.getByLabel("Search this list").first().fill(s.given);
-    return row.isVisible();
-  }, 90000, 3000);
-  await row.click();
-  const panel = page.locator("aside.cx-panel");
-  await panel.getByRole("button", { name: "Take payment", exact: true }).first().click({ timeout: 15000 });
-  await panel.locator("#f_how").selectOption("CASH");
-  const amount = await panel.locator("#f_amt").inputValue();
-  must(/[1-9]/.test(amount), `the amount to pay is "${amount}"`);
-  await panel.locator("#f_got").fill(amount);
-  const payment = await accepted(await press(page, panel.getByRole("button", { name: "Record payment and print receipt" }), /\/payments$/), "the payment");
-  must(payment.status === "CONFIRMED", `the payment is ${payment.status}`);
+  const amount = await until(`the consultation fee of ${s.given} at the cashier desk`, () => takePayment(page, s.given, 3000), 90000, 1000);
   s.paid = true;
-  // The desk goes on to Receipts & refunds with this receipt open.
+  await receiptShown(page, s);
+  return `fee ${amount} taken in cash; the receipt is shown with the patient's name`;
+}
+/** After a payment the desk goes on to Receipts & refunds with this receipt open. */
+async function receiptShown(page, s) {
   await page.getByRole("heading", { level: 1, name: "Receipts & refunds" }).waitFor({ timeout: 20000 });
   const receipt = page.locator("aside.cx-panel");
   await receipt.filter({ hasText: is(s.given) }).first().waitFor({ timeout: 20000 })
     .catch(() => { throw new Error("the money was taken but the receipt with the patient's name is not shown"); });
-  return `fee ${amount} taken in cash; the receipt is shown with the patient's name`;
 }
 
 /** Everything the patient owes now, until `settled` says so: orders of several departments may reach the desk one after the other. */
@@ -422,13 +412,11 @@ async function payEverything(at, s, settled) {
   const page = at(await as(WHO.cashier)), taken = [];
   await until(`${s.given}'s orders at the cashier desk, paid`, async () => {
     await go(page, ROUTES.cashier);
-    await page.locator(".cx-list").first().waitFor({ timeout: 30000 });
-    await page.getByLabel("Search this list").first().fill(s.given);
-    const row = page.locator(".cx-list tbody tr[data-row]").filter({ hasText: is(s.given) }).first();
-    if (await row.waitFor({ timeout: 8000 }).then(() => true, () => false)) { taken.push(await takeFee(at, s)); return false; }
+    const amount = await takePayment(page, s.given);
+    if (amount) { taken.push(amount); await receiptShown(page, s); return false; }
     return taken.length > 0 && await settled();
   }, 240000, 4000);
-  return taken.map(x => x.split(";")[0]).join(", ");
+  return "taken in cash: " + taken.join(", ");
 }
 
 /* ---------------- 07 doctor ---------------- */
@@ -627,8 +615,11 @@ async function pressCollected(at, s) {
 async function refusedUnpaid(response, page, what) {
   const body = await response.json().catch(() => ({}));
   must(!ok2xx(response), `${what} was accepted although it is not paid`);
-  must((body.code || body.error) === "payment_required", `${what} was refused, but for ${response.status()} ${body.code || body.error || ""}`);
-  await page.getByText(/Not paid yet: send the patient to the cashier/).locator("visible=true").first().waitFor({ timeout: 10000 });
+  // "payment_price_missing" is the same wait, in the moment before the bill has reached the cashier.
+  must(heldForPayment(body), `${what} was refused, but for ${response.status()} ${body.code || body.error || ""}`);
+  const said = page.getByText(/Waiting for payment: send the patient to the cashier|Waiting for the bill/).locator("visible=true").first();
+  await said.waitFor({ timeout: 10000 });
+  must(await page.locator('[role="alert"]:visible').filter({ hasText: /Waiting for/ }).count() === 0, `${what}: the wait for the cashier is shown as an error`);
 }
 async function sampleRefusedUnpaid(at, s) {
   need(s.orderId, "no laboratory order was sent");
@@ -828,10 +819,11 @@ async function medicineRefusedUnpaid(at, s) {
   return "both were prepared unpaid, the queue says Not paid, and neither can be handed over";
 }
 async function handOverBoth(at, s) {
-  need(s.medicinesPaid, "the medicines were not paid");
+  need(s.prepared, "the medicines were not prepared");
+  need(s.medicinesPaid || s.payLater, "the medicines were not paid");
   const page = at(await as(WHO.pharmacist));
   for (const m of s.medicines) await accepted(await pressHandOver(page, s, m), `handing over ${m.name}`);
-  return "both are handed over after the payment";
+  return "both are handed over " + (s.payLater ? "without payment" : "after the payment");
 }
 const medicinesPaid = async s => {
   const page = await as(WHO.pharmacist);
@@ -872,11 +864,12 @@ async function scanRefusedUnpaid(at, s) {
   return "the arrival queue says Not paid; the check-in is refused";
 }
 async function scanCheckedIn(at, s) {
-  need(s.scanPaid, "the scan was not paid");
+  need(s.scan, "no scan was requested");
+  need(s.scanPaid || s.payLater, "the scan was not paid");
   const page = at(await as(WHO.radiographer));
-  must(await scanRow(page, s), "the paid scan is no longer in the arrival queue");
+  await until("the scan in the arrival queue", () => scanRow(page, s), 60000, 3000);
   await accepted(await pressCheckIn(page), "the check-in for the scan");
-  return "the patient is let in for the scan after the payment";
+  return "the patient is let in for the scan " + (s.payLater ? "without payment" : "after the payment");
 }
 const scanPaid = async s => { const row = await scanRow(await as(WHO.radiographer), s); return s.scanPaid = Boolean(row && /Paid · not done yet/.test(await row.innerText())); };
 
@@ -987,6 +980,14 @@ async function cashierIsRefused(at, s) {
 }
 
 /* ---------------- the visits ---------------- */
+/** A patient who pays later, after the sample: the scan and the medicines are given unpaid too. */
+async function servedUnpaid(id, s, who) {
+  await step(id + "2-scan-requested", `A routine scan is requested for ${who}`, at => { need(s.payLater, `${who} is not one who pays later`); return requestScan(at, s); });
+  await step(id + "3-scan-unpaid", `Imaging checks ${who} in without payment`, at => scanCheckedIn(at, s));
+  await step(id + "4-medicines", `Doctor prescribes two medicines for ${who}`, at => prescribeTwo(at, s));
+  await step(id + "5-medicines-ready", `Pharmacist prepares the medicines of ${who}`, at => releaseBoth(at, s));
+  await step(id + "6-medicines-unpaid", `Pharmacist hands over the medicines of ${who} without payment`, at => handOverBoth(at, s));
+}
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   prepared.push("price item, currency, cash tender, an open cashier shift and a general consultation fee: seed-demo-registration-payments.mjs",
@@ -1051,6 +1052,7 @@ async function main() {
     await step("08j-admitted-bed", "Patient 3 is admitted and placed in a bed", at => admit(at, P3));
     await step("08k-admitted-order", "Doctor orders a test for the admitted patient", at => { need(P3.payLater, "patient 3 has no bed"); return orderTest(at, P3); });
     await step("08l-admitted-unpaid", "The sample of the admitted patient is taken without payment", at => collectSample(at, P3));
+    await servedUnpaid("08l", P3, "the admitted patient");
     await step("08m-emergency-register", "Reception registers patient 4 as an emergency who pays later", async at => {
       await registerAndSend(at(await as(WHO.reception)), P4, { document: false, consent: "", emergency: true });
       P4.payLater = P4.paid = true; // nothing to take: triage and the doctor do not wait
@@ -1063,6 +1065,7 @@ async function main() {
     });
     await step("08o-emergency-order", "Doctor sees the emergency patient and orders a test", async at => { await consultation(at, P4); return orderTest(at, P4); });
     await step("08p-emergency-unpaid", "The sample of the emergency patient is taken without payment", at => collectSample(at, P4));
+    await servedUnpaid("08p", P4, "the emergency patient");
 
     await step("09a-emergency", "Emergency arrival without identity: care opens at once", emergencyArrival);
     await step("09b-emergency-consent", "\"Consent is still to be collected\" is shown for the emergency patient at reception", emergencyConsent);

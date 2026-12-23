@@ -237,14 +237,13 @@ public final class ProductionCompositionRoot {
   var diagnoses=new DiagnosisHttpHandler(bearer,diagnosesScope,clock);
   var attachments=new AttachmentAuthorityHttpHandler(bearer,diagnosesScope,clock);
   var practitioners=new PractitionerRegistryHttpHandler(bearer,diagnosesScope,clock,SigningAttestation.configured(env,cfg.cell(),warnings));
-  // M01 attributes and name/birth-date search: both keys are optional configuration. Without them, or without a configured search limit, these routes refuse.
+  // M01 attributes and name/birth-date search: both keys are optional configuration. Without them these routes refuse. The search limit is the hospital setting m01.registration.patientSearchesPerMinute.
   PatientAttributeKeys attributeKeys=PatientAttributeKeys.UNCONFIGURED;
   if(cfg.patientAttributeKeyId()!=null&&cfg.patientLookupKeyId()!=null){
    try{var envelopeKeys=new KmsKeyResolver(kms,cfg.patientAttributeKeyId(),cfg.retiredKeyIds());byte[] hmac=new KmsKeyResolver(kms,cfg.patientLookupKeyId(),Set.of()).activeKey().getEncoded();
     attributeKeys=new PatientAttributeKeys(){@Override public org.medicuria.longitudinal.LongitudinalEnvelopeCrypto.KeyResolver envelope(){return envelopeKeys;}@Override public byte[] hmacKey(){return hmac.clone();}};
    }catch(RuntimeException e){throw no("kms_key_unavailable");}
   }else warnings.add("Patient attribute or lookup key is not configured: patient identifiers, contacts, address, aliases and name search refuse.");
-  if(cfg.patientSearchesPerMinute()==0)warnings.add("MEDICURIA_PATIENT_SEARCHES_PER_MINUTE is not configured: patient name search refuses.");
   final PatientAttributeKeys patientKeys=attributeKeys;
   PatientAttributeHttpHandler.IndexRunners indexRunners=null;
   if(cfg.lookupIndexerDb()!=null&&PatientAttributeKeys.usable(patientKeys)){
@@ -253,18 +252,18 @@ public final class ProductionCompositionRoot {
   }
   var autoIndex=indexRunners==null?null:new org.medicuria.registration.PatientLookupAutoIndex(indexRunners);
   if(autoIndex==null)warnings.add("MEDICURIA_LOOKUP_INDEXER_DB_URL or the patient keys are not configured: registered patients are not indexed for name search.");
-  var patientAttributes=new PatientAttributeHttpHandler(bearer,a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()),indexRunners,clock).autoIndexing(autoIndex);
+  var patientAttributes=new PatientAttributeHttpHandler(bearer,a->new PatientAttributeService(()->scoped.open(a),patientKeys),indexRunners,clock).autoIndexing(autoIndex);
   // M01 local identity proofs: without a signing key the proof route refuses; a key that is set but cannot be read refuses start.
   org.medicuria.registration.IdentityProofSigner proofSigner;
   try{proofSigner=org.medicuria.registration.IdentityProofSigner.fromEnvironment(cfg.environment()::get);}catch(IllegalStateException e){throw no("identity_proof_key_invalid");}
   if(proofSigner==null)warnings.add("MEDICURIA_IDENTITY_PROOF_KEY_FILE is not configured: patient identity proofs for booking are refused.");
   var registry=new PatientRegistryHttpHandler(bearer,a->()->scoped.open(a),roster,clock,fingerprint.activeKey().getEncoded(),proofSigner,
-   org.medicuria.registration.PatientIdentityProofService.attributes(a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute())),
-   (a,p,t)->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()).identityDocuments(a,p,t)).autoIndexing(autoIndex)
+   org.medicuria.registration.PatientIdentityProofService.attributes(a->new PatientAttributeService(()->scoped.open(a),patientKeys)),
+   (a,p,t)->new PatientAttributeService(()->scoped.open(a),patientKeys).identityDocuments(a,p,t)).autoIndexing(autoIndex)
    // Reception Patients list phone column: decrypted in the attribute service, shown only with patient:attribute-read.
-   .recentPhones((a,ids,t)->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()).primaryPhones(a,ids,t))
+   .recentPhones((a,ids,t)->new PatientAttributeService(()->scoped.open(a),patientKeys).primaryPhones(a,ids,t))
    // The old numbers of the change history and the same-phone part of the possible duplicates, under the same permission.
-   .patientPhones(a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()));
+   .patientPhones(a->new PatientAttributeService(()->scoped.open(a),patientKeys));
 
   // Triage.
   var triagePort=new TriageJdbcPersistence(clinical,triageKeys);
@@ -334,7 +333,7 @@ public final class ProductionCompositionRoot {
     // V1157: an M02 appointment marked Arrived becomes an arrival (read through the M02 API); the patient phone words the point's floor.
     .withAppointments(org.medicuria.triage.AppointmentReads.configured(env,cfg.cell(),cfg.tenant(),clock))
     // The registered phone of someone who came for an appointment: opened in M01, only for a caller with patient:attribute-read and the patient in scope.
-    .withRegisteredPhones(org.medicuria.registration.api.PatientPhoneReads.over(a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute())))
+    .withRegisteredPhones(org.medicuria.registration.api.PatientPhoneReads.over(a->new PatientAttributeService(()->scoped.open(a),patientKeys)))
     .withReceptionSettings(a->org.medicuria.registration.ReceptionSettings.read(()->scoped.open(a),a));
   // V1157: the doctor and nurse lists of a check-in point hold staff on duty today (published M24 roster) unless the hospital switched that off.
   consultationHandler.withDutyRoster(org.medicuria.triage.PointDutyRoster.configured(env,cfg.cell(),cfg.tenant(),facilityZone::of,clock),
@@ -361,7 +360,7 @@ public final class ProductionCompositionRoot {
     (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),patientFacts,
     a->new org.medicuria.triage.EmergencySettings(()->scoped.open(a)),facilityZone::of,clock).closingWith(new org.medicuria.triage.TriageOutcomeClosure(triagePort));
   var consultationPatients=new org.medicuria.triage.ConsultationPatientSummaryHttpHandler(bearer,eligibility::store,patientFacts,
-    a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()),evidence,clock);
+    a->new PatientAttributeService(()->scoped.open(a),patientKeys),evidence,clock);
   var triageIntake=new TriageIntakeHttpHandler(bearer,evidence,coordinator,clock);
   var triageRead=new TriageReadHttpHandler(bearer,evidence,reader,clock)
     // The nurse's screen reads again where a case stands: the same rule as the answer to a signature, and it changes nothing.
@@ -383,6 +382,8 @@ public final class ProductionCompositionRoot {
   var viewerGate=org.medicuria.imaging.ImagingViewerGate.configured(env::get,a->()->scoped.open(a),imagingGate,cfg.tenant(),clock);
   // V1249: a test and a scan wait for their payment; asked of M19 with the clearance identity.
   var servicePayment=org.medicuria.workflowrules.ServicePayment.configured(env,cfg.cell(),cfg.tenant(),clock);
+  String paymentFacilities=env.get(org.medicuria.laboratory.LabCriticalSweepWorker.FACILITIES);
+  org.medicuria.workflowrules.ServicePayment.checkAtStart(env,cfg.cell(),cfg.tenant(),paymentFacilities==null||paymentFacilities.isBlank()?List.of():List.of(paymentFacilities.strip().split("\\s*,\\s*")),clock);
   var imaging=new ImagingHttpHandler(bearer,a->()->scoped.open(a),
     connections->new ImagingJdbc(connections,imagingGate,imagingAppointments,imagingViewer,imagingWorklist).withServicePayment(servicePayment),imagingGate,clock);
   // M12: unconfirmed scanner worklist entries are retried by the approved M12 service identity, not only by Send again.
@@ -662,6 +663,7 @@ public final class ProductionCompositionRoot {
   if(a.observationAlerts()!=null)a.observationAlerts().start(Duration.ofSeconds(5));
   if(a.identityProofs()!=null)a.identityProofs().start(Duration.ofSeconds(5));
   if(a.ohnMerges()!=null)a.ohnMerges().start(Duration.ofSeconds(5));
+  if(a.laboratoryProgrammes()!=null)a.laboratoryProgrammes().start(Duration.ofSeconds(5));
   return a;
  }
  /** Opens the port on Spring Boot: 32 request threads, and requests in flight get 5 seconds to finish when the process is told to stop. */

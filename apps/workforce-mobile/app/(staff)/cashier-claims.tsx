@@ -12,9 +12,10 @@ import { useCashierT } from '../../src/cashier/i18n';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { plain, tenderName } from '../../src/drawn/wire/money/kit';
 import { P, useCan } from '../../src/medicuria/permissions';
+import { showAs, showDate } from '../../src/drawn/wire/util';
 
 const claimTone: Record<string, Tone> = { draft: 'neutral', submitted: 'primary', partially_paid: 'warning', paid: 'success', rejected: 'danger' };
-const dmy = (d: string, lang: string) => { const x = new Date(d); return Number.isNaN(x.getTime()) ? d : x.toLocaleDateString(lang, { day: 'numeric', month: 'short' }); };
+const dmy = (d: string, lang: 'en' | 'fr') => showAs(d, { day: 'numeric', month: 'short' }, lang) || d;
 
 export default function CashierClaims() {
   const t = useT();
@@ -85,7 +86,7 @@ export default function CashierClaims() {
   const reportPane = (
     <View accessibilityLabel={c.shiftReportTitle} style={{ flex: tablet ? 1 : undefined, backgroundColor: navy ? k.p.clinicalNavy : colors.white, borderWidth: navy ? 0 : 2, borderColor: colors.ink, borderRadius: radius.hero, padding: space(5.5), gap: space(3.5) }}>
       <AppText variant="caption" accessibilityRole="header" color={navy ? k.p.iceCyan : fg}>
-        {c.shiftReportTitle} · {c.today}{report?.from ? ` · ${new Date(report.from).toLocaleDateString(language)}` : ''}
+        {c.shiftReportTitle} · {c.today}{report?.from ? ` · ${showDate(report.from, language)}` : ''}
       </AppText>
       <AppText accessibilityLabel={money(tot?.total ?? 0, tot?.currency ?? 'XAF')} variant="display" color={fg} style={{ fontSize: typeScale.display, letterSpacing: -0.8 }}>
         {amount(tot?.total ?? 0, tot?.currency)} <AppText variant="headline" weight="bold" color={navy ? k.p.iceCyan : fg} style={{ fontSize: typeScale.headline }}>{tot?.currency ?? 'XAF'}</AppText>

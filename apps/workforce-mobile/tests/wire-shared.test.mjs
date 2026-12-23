@@ -289,6 +289,7 @@ test('entries waiting on the phone: a word for each, a refused one stands out, a
   globalThis.setInterval = (...a) => { const t = real(...a); t.unref(); return t; }; // the resend timer must not keep this test running
   try {
     const offline = await app('src/api/offline.ts');
+    (await app('src/shell/session.ts')).setStaffSession(null, null, 'staff-1');
     await offline.enqueue({ cid: KEY, method: 'POST', path: `queue/${U(1)}/vitals`, body: {}, born_at: Date.now() });
     const [r] = await SCREENS['w-offline-sync'].list.load(ctx('nurse'));
     assert.deepEqual([r.title, r.status.label], ['Vital signs', 'Waiting to be sent|En attente d’envoi']);

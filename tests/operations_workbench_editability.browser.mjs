@@ -98,13 +98,10 @@ try{
  await page.setViewportSize({width:1440,height:1000});
  const record=name=>page.getByRole("button",{name:new RegExp(name)});
  async function switchDirtyRecord(name,discard){
-  const decide=page.waitForEvent("dialog").then(async dialog=>{
-   const type=dialog.type(),message=dialog.message();
-   if(discard)await dialog.accept();else await dialog.dismiss();
-   assert.equal(type,"confirm");
-   assert.match(message,/Unsent fields will be discarded/);
-  });
-  await Promise.all([decide,record(name).click()]);
+  // The application asks in its own dialog, never in a dialog of the browser.
+  await record(name).click();const question=page.getByRole("dialog",{name:"Unsaved changes"});
+  assert.match(await question.innerText(),/Unsent fields will be discarded/);
+  await question.getByRole("button",{name:discard?"Discard and continue":"Keep editing",exact:true}).click();
  }
  await record("SYNTHETIC A").click();await page.getByText("No further transition is defined for this record state.",{exact:true}).waitFor();
  assert.equal(await page.locator('[id^="change-M22-"]').count(),0,"read-only M22-S01 offers editable fields with no committing action");assert.equal(await page.getByText("SKU_A",{exact:true}).count(),1);assertions++;

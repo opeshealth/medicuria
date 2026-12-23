@@ -8,6 +8,8 @@ import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.medicuria.operations.api.FacilitySettingValues;
 import org.medicuria.operations.api.ServicePaymentGate;
@@ -100,6 +102,28 @@ public class ServicePayments implements ServicePaymentGate {
  Supplier<ChargeCaptureWorker.Settings> scope=()->ChargeCaptureWorker.Settings.of(System.getenv());
  ReceptionArrivalCharges.Opener clinical;
  @Autowired(required=false) void clinical(ChargeCaptureWorker worker){clinical=()->worker.source(scope.get(),false);}
+ /**
+  * One line in the log at start: whether the clinical database says who pays later. The other departments ask this service; theatre, blood and the
+  * ambulance are answered here. Asked about nobody. Repeated while there is no answer: that database may get its rule or its rights later in a release.
+  */
+ @EventListener(ApplicationReadyEvent.class) void checkAtStart(){
+  ChargeCaptureWorker.Settings s=scope.get();
+  if(!inUse.getAsBoolean()||s==null||clinical==null){LOG.warn("payment question: not connected (MEDICURIA_M19_CAPTURE_* or M19 is off), nobody waits for a payment");return;}
+  Thread.ofVirtual().name("payment-question").start(()->{
+   String before=null;
+   try{
+    for(int i=0;i<60;i++){
+     String said;
+     try{rule(s,List.of(new Asked(UUID.randomUUID(),null)));LOG.info("payment question: answered");return;}
+     catch(SQLException e){said=String.valueOf(e.getSQLState());}
+     catch(RuntimeException e){said=e.getClass().getSimpleName();}
+     if(!said.equals(before))LOG.error("payment question: refused ({}), who is admitted or an emergency is not known; asked again",said);
+     before=said;
+     Thread.sleep(10_000);
+    }
+   }catch(InterruptedException e){Thread.currentThread().interrupt();}
+  });
+ }
  /** Which questions concern a patient who is treated before paying; null when the clinical database does not answer in time. */
  private Set<Integer> later(OperationWorkflow.Actor a,List<Asked> questions){
   if(questions.isEmpty())return Set.of();

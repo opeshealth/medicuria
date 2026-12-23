@@ -12,6 +12,7 @@ import { useBT } from '../src/i18n/blockers';
 import { setLocked, signOut } from '../src/shell';
 import { HospitalSeal } from '../src/hospital/HospitalSeal';
 import { checkLockPin, getLockPin, isValidPin, setLockPin } from '../src/security/pin';
+import { showAs, showTime } from '../src/drawn/wire/util';
 
 function useClock() {
   const [now, setNow] = useState(new Date());
@@ -111,9 +112,8 @@ export default function LockScreen() {
   }
   const pinLabel = savedPin || firstPin === null ? g.enterPin : bt.pinAgain;
 
-  const locale = language === 'fr' ? 'fr-FR' : 'en-GB';
-  const time = now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-  const date = now.toLocaleDateString(locale, tablet ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'long' });
+  const time = showTime(now.toISOString(), language);
+  const date = showAs(now, tablet ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'long' }, language);
   // Saved PIN length is known, so the dots match it and the PIN submits itself when complete.
   const pinLen = savedPin ? savedPin.length : Math.max(4, pin.length);
   const showPad = !tablet || revealed || setupMode;

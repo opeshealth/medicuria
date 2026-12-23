@@ -1,6 +1,7 @@
 "use client";
 import {AlertTriangle,Clock,Cpu,Database,HardDrive,MemoryStick,RefreshCw,Server,Activity} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
+import {partWord} from "./state-words";
 import {Badge,Empty,FailureView,Loading,fmtTime,styles,toneFor,useLoad,useRl,humanize} from "./ui";
 import {call} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
@@ -66,12 +67,12 @@ export function ServerPanel(){
   </ul>
   <h3><Activity aria-hidden="true" size={18}/> {t("sh.services")}</h3>
   {d.services.length===0?<Empty message="hl.none" hint={false}/>:<>
-   {down.length>0&&<p><Badge tone={toneFor("DOWN")}>{t("sh.down")}</Badge> {down.map(s=>s.name).join(", ")}</p>}
+   {down.length>0&&<p><Badge tone={toneFor("DOWN")}>{t("sh.down")}</Badge> {down.map(s=>partWord(lang,s.name)).join(", ")}</p>}
    <div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t("sh.svcName")}</th><th>{t("sh.svcState")}</th><th>{t("sh.svcMs")}</th></tr></thead>
-    <tbody>{d.services.map(s=><tr key={s.name}><td className={styles.mono}>{s.name}</td><td><Badge tone={toneFor(s.up?"HEALTHY":"DOWN")}>{t(s.up?"sh.up":"sh.down")}</Badge></td><td>{s.responseMs??"—"}</td></tr>)}</tbody>
+    <tbody>{d.services.map(s=><tr key={s.name}><td>{partWord(lang,s.name)}</td><td><Badge tone={toneFor(s.up?"HEALTHY":"DOWN")}>{t(s.up?"sh.up":"sh.down")}</Badge></td><td>{s.responseMs??"—"}</td></tr>)}</tbody>
    </table></div>
-   <ul className={styles.cards}>{d.services.map(s=><li key={s.name} className={styles.card}><span className={styles.mono}>{s.name}</span> <Badge tone={toneFor(s.up?"HEALTHY":"DOWN")}>{t(s.up?"sh.up":"sh.down")}</Badge></li>)}</ul>
+   <ul className={styles.cards}>{d.services.map(s=><li key={s.name} className={styles.card}><span>{partWord(lang,s.name)}</span> <Badge tone={toneFor(s.up?"HEALTHY":"DOWN")}>{t(s.up?"sh.up":"sh.down")}</Badge></li>)}</ul>
   </>}
   {d.database.reachable&&<dl className={styles.kv}>
    <dt>{t("sh.dbVersion")}</dt><dd className={styles.mono}>{d.database.version}</dd>

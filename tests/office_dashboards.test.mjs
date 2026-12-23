@@ -445,7 +445,11 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
  // The desk calls and reads through the front-desk queue (consultation:arrival), never the clinical queue that needs triage:read / triage:queue.
  assert.match(src,/useRead<\{entries:Entry\[\]\}>\(RECEPTION_QUEUE_API,/);assert.doesNotMatch(src,/\bQUEUE_API\b|postQueueAction/);assert.match(src,/q\.act\(a,"REMOVE",why\)/);
  // The duplicate check reads the register before a record is made; a failed read stops the save.
- assert.match(src,/if\(found===null\)\{setError\(limited\?t\.searchLimited:t\.searchFailed\);return;\}/);
+ assert.match(src,/if\(found===null&&!unchecked\)\{setError\(limited\?t\.searchLimited:t\.searchFailed\);return;\}/);
+ // The limit per minute: asked again for a few seconds, never for an emergency, which is registered whatever the limit says.
+ assert.match(src,/why!=="rate_limited"\)return found;/);assert.match(src,/if\(emergency\|\|!here\.current\|\|Date\.now\(\)>=until\)\{limited=true;return null;\}/);
+ assert.match(src,/unchecked=found===null&&limited&&emergency;/);assert.match(src,/if\(typed\.current!==v\)\{setError\(t\.changedWhileChecking\);return;\}/);
+ assert.equal((src.match(/searchWaiting:"/g)??[]).length,2);assert.equal((src.match(/notChecked:" (?:The check|La recherche)/g)??[]).length,2);
  assert.match(src,/nearRead\.includes\(null\)\?null:/,"a refused near-name search stops the save too");
  assert.match(src,/map\(w=>\[nameWords\(w\),w\] as const\)\.filter\(/,"the same words are searched once: the service limits searches per minute");
  // Row buttons follow AGENTS §6: the row height on the desk, the bedside height on a phone.

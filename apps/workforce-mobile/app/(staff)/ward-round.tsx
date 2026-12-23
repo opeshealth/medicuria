@@ -3,6 +3,7 @@ import { ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText, ListRow, RowAction, Screen, StateView } from '../../src/components';
 import { currentRequestLanguage } from '../../src/api/client';
+import { showDateTime } from '../../src/drawn/wire/util';
 import { space } from '../../src/theme';
 import { useCan, P } from '../../src/medicuria/permissions';
 import { myRound, type RoundRow } from '../../src/round/api';
@@ -27,7 +28,7 @@ export default function WardRound() {
     if (canRead) load();
   }, [canRead, load]);
 
-  const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(currentRequestLanguage() === 'fr' ? 'fr-FR' : 'en-GB') : '—');
+  const when = (iso: string | null) => showDateTime(iso, currentRequestLanguage()) || '—';
 
   return (
     <Screen scroll={false}>

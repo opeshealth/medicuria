@@ -14,7 +14,7 @@ test("the reviewers are told; never the person who used the access, and no reaso
  const facts=sql.slice(sql.indexOf("jsonb_build_object('request',d.stage"),sql.indexOf("ON CONFLICT(event_id,recipient)"));
  assert.doesNotMatch(facts,/reason|patient/);
  assert.match(read("services/identity/db/MANIFEST.sha256"),new RegExp(createHash("sha256").update(sql).digest("hex")+" identity owner break_glass_review_notice_v1.sql"));
- for(const f of ["deploy/synthetic/init/identity-init.sh",".github/workflows/staff-signin-ci.yml"])assert.match(read(f),/job_roles_added_rights_v1 break_glass_review_notice_v1; do/);
+ for(const f of ["deploy/synthetic/init/identity-init.sh",".github/workflows/staff-signin-ci.yml"])assert.match(read(f),/job_roles_added_rights_v1 break_glass_review_notice_v1[ ;]/);
 });
 
 test("the message opens the review page of the workspace",async()=>{

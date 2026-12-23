@@ -9,7 +9,7 @@
 import {DateInput} from "../ui/DateInput";
 import {NcField} from "./DrawnExtras";
 import {useRef,useState,type FormEvent,type ReactNode} from "react";
-import {Check,Phone,Save,Send,UserX} from "lucide-react";
+import {Banknote,Check,Phone,Save,Send,UserX} from "lucide-react";
 import {imaging,reason as reasonRe,type Result} from "../../lib/imaging/client";
 import {uuidV4} from "../../lib/uuid";
 import {mayRead} from "../../lib/app-shell/viewer-access";
@@ -17,7 +17,7 @@ import {imagingMessage} from "../../lib/imaging/messages";
 import {departmentDateTime} from "../../lib/imaging/date-format";
 import {facilityZone} from "../../lib/facility-profile";
 import {serverMessage} from "../../lib/clinical/server-message";
-import {PAYMENT_REFUSALS,paymentKind,type PaymentFacts} from "../../lib/payment-state";
+import {PAYMENT_REFUSALS,isPaymentWait,paymentKind,type PaymentFacts} from "../../lib/payment-state";
 import {call} from "../../lib/billing-and-cashier/client";
 import {everyPage} from "../../lib/billing-and-cashier/price-list";
 import type {PriceItem} from "../../lib/billing-and-cashier/price-list";
@@ -29,7 +29,7 @@ import type {ImagingText} from "./imaging-drawn-text";
 /** Staff write a reason in their own words; the service stores it as a code (the old imaging screens' conversion). */
 export const reasonCode=(words:string)=>words.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^[_0-9]+|_+$/g,"").slice(0,64);
 export const refusalText=(code:string,lang:Lang)=>imagingMessage(code,lang)??serverMessage(code,lang);
-type Notice={kind:"ok"|"err";text:string}|null;
+type Notice={kind:"ok"|"err"|"wait";text:string}|null;
 
 /** One command id per intent, kept until the service gives a definite answer: a retry after an outage cannot act twice. */
 export function useImagingPost(){
@@ -44,8 +44,11 @@ export function useImagingPost(){
 /** Same, for commands whose body carries no commandId (config approve/retire, modality sync): the service reads the empty body. */
 export const postImagingEmpty=(route:string)=>imaging<Record<string,unknown>>("POST",route,{});
 
+/** The service waits for the cashier: a notice, not a fault. */
+function PaymentWait({text,role}:{text:string;role:"note"|"status"}){return <p className={cx(fcss.notice,fcss.wait)} role={role}><Banknote aria-hidden="true"/><span>{text}</span></p>;}
 function NoticeBox({notice}:{notice:Notice}){
  if(!notice)return null;
+ if(notice.kind==="wait")return <PaymentWait role="status" text={notice.text}/>;
  return <p className={cx(fcss.notice,notice.kind==="err"&&fcss.err)} role={notice.kind==="err"?"alert":"status"}>{notice.text}</p>;
 }
 function Field({label,hint,children}:{label:string;hint?:string;children:ReactNode}){
@@ -120,7 +123,7 @@ export function CheckInForm({requestId,payment,expectedVersion,lang,t,onDone}:{r
   setBusy(true);setNotice(null);
   const r=await post("requests/"+requestId+"/check-in",{expectedVersion,nameConfirmed:true,dobConfirmed:true,examConfirmed:true,preparation:prep,...(rc?{paymentReceiptRef:rc}:{}),...(unpaidWhy.trim()?{paymentOverrideReason:unpaidWhy.trim()}:{})});
   setBusy(false);
-  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  if(!r.ok){const why=refusalText(r.error,lang),wait=isPaymentWait(why);setNotice({kind:wait?"wait":"err",text:wait?why:t.refused+why});return;}
   setNotice({kind:"ok",text:t.saved});onDone();
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
@@ -130,7 +133,7 @@ export function CheckInForm({requestId,payment,expectedVersion,lang,t,onDone}:{r
   <CheckField label={t.examConfirmed} checked={exam} onChange={setExam}/>
   <Field label={t.preparation}><select className={fcss.input} value={prep} onChange={e=>setPrep(e.target.value)}>
    <option value="YES">{t.prepYes}</option><option value="NO">{t.prepNo}</option><option value="NOT_NEEDED">{t.prepNa}</option></select></Field>
-  {payment?.paymentHolds&&<p className={cx(fcss.notice,fcss.err)} role="note">{held}</p>}
+  {payment?.paymentHolds&&<PaymentWait role="note" text={held}/>}
   <Field label={lang==="fr"?"Numéro du reçu de caisse (si la caisse ne montre pas le paiement)":"Cashier receipt number (when the payment is not shown here)"}
    hint={lang==="fr"?"Jamais pour une urgence. L’imagerie n’encaisse pas.":"Never for an emergency. Imaging takes no money."}><input className={fcss.input} value={receipt} maxLength={64} onChange={e=>setReceipt(e.target.value)}/></Field>
   {payment?.paymentHolds&&<Field label={lang==="fr"?"Recevoir sans paiement : écrivez le motif":"Let in unpaid: write the reason"}><input className={fcss.input} value={unpaidWhy} maxLength={500} onChange={e=>setUnpaidWhy(e.target.value)}/></Field>}
@@ -414,7 +417,7 @@ export function BadgeForm({lang,t,onDone}:{lang:Lang;t:ImagingText;onDone:()=>vo
     <option value="">{t.chooseOne}</option>{staff.people.map(p=><option key={p.practitionerId} value={p.practitionerId}>{p.displayName}</option>)}</select></Field>
    <Field label={t.badgeCode}><input className={fcss.input} value={v.badgeCode} maxLength={32} onChange={set("badgeCode")} required/></Field>
   </div>
-  <Field label={t.periodLabel}><input className={fcss.input} value={v.periodLabel} maxLength={80} onChange={set("periodLabel")} required/></Field>
+  <Field label={t.periodLabel}><input className={fcss.input} value={v.periodLabel} placeholder="2026-09" maxLength={80} onChange={set("periodLabel")} required/></Field>
   <div className={fcss.row2}>
    <Field label={lang==="fr"?"Lecture (mSv)":"Reading (mSv)"}><input className={fcss.input} inputMode="decimal" value={v.monthMsv} onChange={set("monthMsv")} required/></Field>
    <Field label={t.yearMsv}><input className={fcss.input} inputMode="decimal" value={v.yearMsv} onChange={set("yearMsv")} required/></Field>

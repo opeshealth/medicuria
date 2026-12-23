@@ -14,7 +14,7 @@ import org.medicuria.security.TrustedAccessContext;
 /** One facility-scoped call to a peer service. An empty read means the peer answered 404. Every other failure refuses, so a caller can never mistake an outage for an answer. */
 @FunctionalInterface public interface ServiceReader {
  Optional<Object> get(TrustedAccessContext actor,String path);
- /** The peer is up and answered, but with a status the caller does not take. Not an outage (those are 502, 503, 504 or no answer at all). Same code as any refused read. */
+ /** The peer (or the issuer of its token) is up and answered, but with a status the caller does not take. Not an outage (those are 502, 503, 504 or no answer at all). Same code as any refused read. */
  final class Answered extends SafetyRefused{
   private final int status;
   public Answered(int status){super("unavailable");this.status=status;}
@@ -116,7 +116,7 @@ import org.medicuria.security.TrustedAccessContext;
     if(!"application/json".equalsIgnoreCase(response.headers().firstValue("Content-Type").orElse("").split(";",2)[0].strip()))throw unavailable();
     return new Reply(response.statusCode(),ContentJson.parse(response.body()));
    }catch(InterruptedException e){Thread.currentThread().interrupt();throw unavailable();}
-   catch(IOException|RuntimeException e){System.getLogger("service.reader").log(System.Logger.Level.WARNING,"service read refused: "+e.getClass().getSimpleName()+(e instanceof Answered x?" "+x.status():"")+" "+String.valueOf(e.getMessage())+(e.getCause()==null?"":" cause "+e.getCause().getClass().getSimpleName())+(e.getStackTrace().length>1?" at "+e.getStackTrace()[1]:""));if(e instanceof Answered x)throw x;throw unavailable();}
+   catch(IOException|RuntimeException e){System.getLogger("service.reader").log(System.Logger.Level.WARNING,"service read refused: "+e.getClass().getSimpleName()+(e instanceof Answered x?" "+x.status():"")+" "+String.valueOf(e.getMessage())+(e.getCause()==null?"":" cause "+e.getCause().getClass().getSimpleName())+(e.getStackTrace().length>1?" at "+e.getStackTrace()[1]:""));if(e instanceof Answered x)throw x;if(e instanceof IssuedServiceToken.Refused r)throw new Answered(r.status());throw unavailable();}
   }
  }
 }

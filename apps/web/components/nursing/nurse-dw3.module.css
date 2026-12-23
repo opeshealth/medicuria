@@ -47,6 +47,9 @@
 /* On a phone the row is one card (globals.css): the red edge is the card's, not each cell's. */
 @media(max-width:767px){.root.root table:global(.list-rows) tr[data-urgent] td:first-child{border-left:0}}
 
+/* A line that says a list is empty keeps clear of the rule under or above it. */
+.root.root :global(.cx-card)>p:global(.g){margin-block:8px}
+
 /* The drawn alert bar (.cx-note.urg) and the quiet bar beside the home's large actions. */
 .root.root :global(.cx-note)>div,.root.root :global(.cx-note)>span{flex:1;min-width:0}
 .root.root :global(.cx-note) :global(.button-secondary),.root.root :global(.cx-note) a{flex:none}

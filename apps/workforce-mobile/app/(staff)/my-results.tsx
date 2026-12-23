@@ -17,10 +17,11 @@ import {
   type CriticalResult, type ExpectedResult, type ImagingResult,
 } from '../../src/consult/results';
 import { errorText, useConsultText, type ConsultText } from '../../src/consult/text';
+import { showAs } from '../../src/drawn/wire/util';
 
 type Part<T> = { kind: 'loading' } | { kind: 'ok'; items: T[] } | { kind: 'fail'; message: string };
 const short = (id: string) => id.slice(0, 8).toUpperCase();
-const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString(currentRequestLanguage() === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+const when = (iso?: string | null) => (iso ? showAs(iso, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, currentRequestLanguage()) : '');
 
 function PartState<T>({ p, empty, loading, onRetry }: { p: Part<T>; empty: string; loading: string; onRetry: () => void }) {
   if (p.kind === 'loading') return <StateView kind="loading" message={loading} />;

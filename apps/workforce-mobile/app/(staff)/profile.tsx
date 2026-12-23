@@ -12,6 +12,7 @@ import { setLockMinutes as shellSetLockMinutes, signOut as shellSignOut } from '
 import { getLockMinutes, LOCK_CHOICES, setLockMinutes } from '../../src/g9/prefs';
 import { getLockPin } from '../../src/security/pin';
 import { useT } from '../../src/i18n/g9';
+import { showTime } from '../../src/drawn/wire/util';
 import { initials } from '../../src/timetable/ui';
 import { G9_ICONS, StrokeIcon, useConsole } from '../../src/g9/ui';
 
@@ -68,7 +69,7 @@ export default function StaffProfile() {
         icon: G9_ICONS.clock,
         value: attendance == null ? '—'
           : attendance.checked_in && !attendance.checked_out_at
-            ? (attendance.checked_in_at ? `${t.clockInOut.since} ${new Date(attendance.checked_in_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : t.clockInOut.on)
+            ? (attendance.checked_in_at ? `${t.clockInOut.since} ${showTime(attendance.checked_in_at, a.language === 'fr' ? 'fr' : 'en')}` : t.clockInOut.on)
             : t.clockInOut.off,
       }],
     },

@@ -74,7 +74,7 @@ function Inner(){
        <span className={styles.mono}><StaffIdCell r={r}/></span>,
        `${deptName(r.departmentCode)} · ${r.positionTitle}`,
        <DwPill tone={pillTone(toneFor(r.status))}>{enumLabel(lang,"staff",r.status)}</DwPill>,
-       hireDateText(r,lang==="fr",fmtDay),
+       <span className="nowrap">{hireDateText(r,lang==="fr",fmtDay)}</span>,
        <Link className="button-secondary b" href={HR_PATH.file(r.id)}><FolderOpen aria-hidden="true"/><span>{t("dir.file")}</span></Link>])}/>
      <DwPages page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage} previous={t("common.previous")} next={t("common.next")}/></>}
    </div>

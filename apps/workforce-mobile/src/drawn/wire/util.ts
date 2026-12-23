@@ -61,6 +61,12 @@ const fmt = (iso: string | null | undefined, o: Intl.DateTimeFormatOptions, lang
   const t = new Date(dateOnly ? iso + 'T12:00:00Z' : iso);
   return Number.isNaN(t.getTime()) ? '' : new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', { ...o, timeZone: dateOnly ? 'UTC' : zone }).format(t);
 };
+/** Any other shape of a date or time on a page: always the hospital's clock, never the phone's (tests/hospital-clock.test.mjs). */
+export const showAs = (at: string | Date | null | undefined, o: Intl.DateTimeFormatOptions, lang: Lang) => fmt(at instanceof Date ? at.toISOString() : at, o, lang);
+/** The hour on the hospital's clock, 0 to 23. */
+export const hospitalHour = (iso: string) => Number(showTime(iso, 'en').slice(0, 2));
+/** "2026-12-24" and n days later. */
+export const daysAfter = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 export const showDate = (iso: string | null | undefined, lang: Lang) => fmt(iso, { day: '2-digit', month: '2-digit', year: 'numeric' }, lang);
 export const showTime = (iso: string | null | undefined, lang: Lang) => fmt(iso, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, lang);
 export const showDateTime = (iso: string | null | undefined, lang: Lang) => fmt(iso, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, lang);

@@ -9,7 +9,7 @@ import {DateInput} from "../../ui/DateInput";
 import {WordIcon} from "../../ui/WordIcon";
 import {createContext,useContext,useEffect,useId,useRef,useState,type ComponentType,type CSSProperties,type FormEvent,type ReactNode} from "react";
 import type {LucideIcon} from "lucide-react";
-import {CircleCheck,Info,Send,X,Check} from "lucide-react";
+import {CircleCheck,Info,Send,Undo2,X,Check} from "lucide-react";
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
 import {useFacilityProfile} from "../../../lib/facility-profile";
@@ -212,7 +212,7 @@ export function SetupPage({title,sub,icon:I,sections,at,onAt,off,acts,children}:
    </section>
    <div className="su-bar"><span>{tr("No unsaved change","Aucun changement")}</span>
     <input placeholder={tr("Reason for the change","Motif du changement")} aria-label={tr("Reason","Motif")} disabled/>
-    <Btn icon={X} label={tr("Discard","Annuler")} why={off}/><Btn primary icon={Send} label={tr("Send for approval","Envoyer pour approbation")} why={off}/></div>
+    <Btn icon={Undo2} label={tr("Discard","Annuler")} why={off}/><Btn primary icon={Check} label={tr("Send for approval","Envoyer pour approbation")} why={off}/></div>
    </div></div></>;
 }
 

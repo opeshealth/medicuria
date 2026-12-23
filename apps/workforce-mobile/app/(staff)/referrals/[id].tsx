@@ -19,9 +19,10 @@ import {
   type IssuedProof, type ProofKind, type ReferralAction, type ReferralDetail, type Transition,
 } from '../../../src/referrals/api';
 import { referralError, serviceCode, useReferralText } from '../../../src/referrals/text';
+import { showAs } from '../../../src/drawn/wire/util';
 
 const short = (id: string) => id.slice(0, 8).toUpperCase();
-const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString(currentRequestLanguage() === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+const when = (iso?: string | null) => (iso ? showAs(iso, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, currentRequestLanguage()) : '');
 const PROOF: Partial<Record<ReferralAction, ProofKind>> = { accept: 'RECEIVING_DECISION', reject: 'RECEIVING_DECISION', attend: 'FOLLOWUP_VERIFICATION' };
 const NEEDS_REASON: ReferralAction[] = ['reject', 'withdraw', 'reopen'];
 const DANGER: ReferralAction[] = ['cancel', 'withdraw', 'reject'];

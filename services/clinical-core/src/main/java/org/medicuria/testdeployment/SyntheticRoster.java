@@ -91,7 +91,7 @@ public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeS
    var m=KEY.matcher(e.getKey());if(!m.matches())throw bad("unknown_key:"+e.getKey());
    byGrant.computeIfAbsent(m.group(1),x->new HashMap<>()).put(m.group(2),e.getValue());
   }
-  if(byGrant.isEmpty()||byGrant.size()>200)throw bad("size");
+  if(byGrant.isEmpty()||byGrant.size()>400)throw bad("size");
   Map<Key,Grant> out=new HashMap<>();
   for(var g:byGrant.values()){
    for(String f:List.of("actor","tenant","facility","capabilities","patients","facilityActive","shiftActive","revoked"))if(!g.containsKey(f))throw bad("missing:"+f);

@@ -19,6 +19,7 @@ import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
 import {actLabel,actsFor,bi,canCreate,csvText,fieldLabel,LIST_PAGE,readerWords,registerText,savedWord,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
 import type {ActDef,ScreenDef,ToolDef} from "../../../lib/identity-and-access/admin-it/spec-types";
 import {FormDialog,type FormSpec} from "./FormDialog";
+import {OlderFormsButton} from "./OlderForms";
 import {pageHref} from "./nav";
 import {Btn,Card,Empty,Head,Ico,Kv,NotConnected,Pages,PhaseMessage,Pill,Timeline,Toast,stateText} from "./ui";
 import {useAdminData,type AdminData} from "./useAdminData";
@@ -128,6 +129,7 @@ function ListView({s,page,role,user,data,rows,phase,forms,preview,name,why,onOpe
   {/* A person whose job may not read this list is not offered to add to it; asking for access is meant for exactly that person. */}
   {canCreate(s,role)&&(phase!=="forbidden"||page==="requests")&&<Btn primary label={lang==="fr"?s.create!.fr:s.create!.en} icon="plus" haspopup onClick={forms.create}/>}
   {s.tools.map(x=><Btn key={x.id} label={lang==="fr"?x.fr:x.en} icon={x.icon} haspopup onClick={()=>forms.tool(x)}/>)}
+  <OlderFormsButton lang={lang}/>
  </>;
  const ready=phase==="ready";
  return <>
@@ -198,6 +200,7 @@ function RecordView({s,page,role,user,row,data,forms,preview,onBack,under}:{unde
      disabled={secondBlocked(a,row,user)} title={secondBlocked(a,row,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(a,row)}/>)}
     {canCreate(s,role)&&<Btn label={t.correct} icon="pencil" haspopup onClick={()=>forms.correct(row)}/>}
     <Btn label={t.print} icon="printer" haspopup onClick={print}/>
+    <OlderFormsButton lang={lang}/>
    </>}/>
   <Card title={t.details}><Kv rows={details} missing="—"/>
    {row.link&&<div className="cx-row"><Link className="button-secondary b" href={row.link.href}><Ico name="arrow-right"/><span>{row.link.label}</span></Link></div>}</Card></>}

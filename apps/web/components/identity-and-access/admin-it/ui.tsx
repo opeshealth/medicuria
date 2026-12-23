@@ -20,8 +20,8 @@ import type {Phase} from "./useAdminData";
 export const cx=(...c:(string|false|null|undefined)[])=>c.filter(Boolean).join(" ");
 export function Ico({name,className}:{name:string;className?:string}){const I=icon(name);return <I aria-hidden="true" className={cx(css.ico,className)}/>;}
 
-export function Btn({label,icon:name,onClick,primary,disabled,title,haspopup,describedBy,type="button"}:{label:string;icon:string;onClick?:()=>void;primary?:boolean;disabled?:boolean;title?:string;haspopup?:boolean;describedBy?:string;type?:"button"|"submit"}){
- return <button type={type} className={(primary?"button-primary":"button-secondary")+" b"} onClick={onClick} disabled={disabled} title={title} aria-haspopup={haspopup?"dialog":undefined} aria-describedby={describedBy}><Ico name={name}/><span>{label}</span></button>;
+export function Btn({label,icon:name,onClick,primary,disabled,title,haspopup,describedBy,type="button",expanded,controls}:{expanded?:boolean;controls?:string;label:string;icon:string;onClick?:()=>void;primary?:boolean;disabled?:boolean;title?:string;haspopup?:boolean;describedBy?:string;type?:"button"|"submit"}){
+ return <button type={type} className={(primary?"button-primary":"button-secondary")+" b"} onClick={onClick} disabled={disabled} title={title} aria-haspopup={haspopup?"dialog":undefined} aria-describedby={describedBy} aria-expanded={expanded} aria-controls={controls}><Ico name={name}/><span>{label}</span></button>;
 }
 export function Head({icon:name,title,sub,acts,id}:{icon:string;title:string;sub?:string;acts?:ReactNode;id?:string}){
  return <div className="cx-head"><div className="cx-title"><span className="cx-mark"><Ico name={name}/></span><div><h1 id={id}>{title}</h1>{sub&&<p>{sub}</p>}</div></div>{acts&&<div className="cx-acts">{acts}</div>}</div>;

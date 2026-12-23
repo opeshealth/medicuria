@@ -15,6 +15,7 @@ const { randomUUID } = require("node:crypto");
 const { setShellLanguage } = require("./helpers/shell-lang.cjs");
 const { personaSignIn } = require("./helpers/persona-sign-in.cjs");
 const { releaseArrival, api } = require("./helpers/release-arrival.cjs");
+const { DESK, heldForPayment, takePayment } = require("./helpers/pay-at-cashier.cjs");
 const { WEB_ORIGIN: WEB, WEB_PORT } = require("./helpers/e2e-env.cjs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 
@@ -23,7 +24,7 @@ const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const FRENCH = !process.argv.includes("--no-french");
 const DESKTOP = { width: 1280, height: 900 }, PHONE = { width: 375, height: 812 };
 const uniq = Date.now().toString(36).slice(-6);
-const HOME = "/workforce/doctor", INBOX = "/workforce/laboratory/critical-result-acknowledgement", CASHIER = "/workforce/billing/cashier-payment";
+const HOME = "/workforce/doctor", INBOX = "/workforce/laboratory/critical-result-acknowledgement";
 const LAB = "/api/lab/proxy/", IMG = "/api/imaging/proxy/", BILL = "/api/billing-and-cashier/proxy/", QUEUE = "/api/clinical/triage/consultation/queue";
 // Sign-in names of the synthetic stack (deploy/synthetic/init/personas.catalog). The other doctor is a job account with the same job.
 const WHO = { reception: "registrar", nurse: "wardnurse", cashier: "cashier", doctor: "clinician", otherDoctor: "jobdoctor2", collector: "labtech", receiver: "labreceiver",
@@ -140,7 +141,7 @@ async function refusedUnpaid(s) {
   const picture = await api(await as(WHO.radiographer), "POST", `${IMG}requests/${s.requestId}/acquire`, scanBody(await scan(s)));
   const why = r => `${r.status} ${r.json?.code || r.json?.error || ""}`;
   for (const [what, r] of [["the sample", sample], ["the scan", picture]])
-    must(r.status === 409 && /payment_(required|price_missing)/.test(why(r)), `${what} was not held for the payment of an outpatient: ${why(r)}`);
+    must(r.status === 409 && heldForPayment(r.json), `${what} was not held for the payment of an outpatient: ${why(r)}`);
   return `sample: ${why(sample)}; scan: ${why(picture)}`;
 }
 /** The cashier takes what this patient owes, on the desk; the test and the scan may stand in one line or in two. */
@@ -148,23 +149,9 @@ async function paid(at, s) {
   need(s.requestId, "the orders were not sent");
   const page = at(await as(WHO.cashier)), took = [];
   await until("the test and the scan at the cashier desk, paid", async () => {
-    await go(page, CASHIER);
-    await page.locator(".cx-list").first().waitFor({ timeout: 30000 });
-    await page.getByLabel("Search this list").first().fill(s.given);
-    const row = page.locator(".cx-list tbody tr[data-row]").filter({ hasText: new RegExp(s.given, "i") }).first();
-    if (!await row.waitFor({ timeout: 6000 }).then(() => true, () => false)) return took.length > 0 && await settled(s);
-    await row.click();
-    const panel = page.locator("aside.cx-panel");
-    await panel.getByRole("button", { name: "Take payment", exact: true }).first().click({ timeout: 15000 });
-    await panel.locator("#f_how").selectOption("CASH");
-    const amount = await panel.locator("#f_amt").inputValue();
-    must(/[1-9]/.test(amount), `the amount to pay is "${amount}"`);
-    await panel.locator("#f_got").fill(amount);
-    const answer = page.waitForResponse(r => r.request().method() === "POST" && /\/payments$/.test(new URL(r.url()).pathname), { timeout: 45000 });
-    answer.catch(() => {});
-    await panel.getByRole("button", { name: "Record payment and print receipt" }).click({ timeout: 15000 });
-    const done = await answer.catch(() => { throw new Error("recording the payment sent nothing"); });
-    must(done.ok(), `the payment was refused: ${done.status()}`);
+    await go(page, DESK);
+    const amount = await takePayment(page, s.given, 6000);
+    if (!amount) return took.length > 0 && await settled(s);
     took.push(amount);
     return settled(s);
   }, 180000, 3000);

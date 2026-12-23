@@ -77,6 +77,10 @@ test("billing that does not answer lets a routine patient go on, marked to be pa
 
 test("a retry on the phone is the same command; the full or old queue is never emptied by itself",()=>{
  const intents=read("apps/workforce-mobile/src/api/intents.ts"),offline=read("apps/workforce-mobile/src/api/offline.ts");
- assert.match(intents,/if \(!unanswered\(e\)\) waiting\.delete\(intent\)/);
+ // Only a definite answer ends the command: no answer keeps it, and after a lost answer a refused sign-in keeps it too.
+ assert.match(intents,/if \(unanswered\(e\)\) command\.lost = true;\s*else if \(!\(command\.lost && signInRefused\(e\)\)\) await settle\(\);/);
+ assert.match(intents,/if \(waiting\.get\(key\) === command\) waiting\.delete\(key\)/);
+ // The next person's press never repeats it: the author is part of the key.
+ assert.match(intents,/const key = `\$\{author\?\.by \?\? ''\}\|\$\{author\?\.scope \?\? ''\}\|\$\{intent\}`/);
  assert.match(offline,/opes\.sync\.item\./);assert.doesNotMatch(offline,/\.shift\(\)|slice\(-200\)/);
 });

@@ -12,6 +12,7 @@ import { Field } from '../g8/ui';
 import { errorText } from '../consult/text';
 import { num } from '../g5/ui';
 import { correctReading, markInError, readings, verifyCorrection, type Reading } from './api';
+import { showDateTime } from '../drawn/wire/util';
 
 const TEXT = {
   en: {
@@ -77,7 +78,7 @@ export function VitalsCorrectionPanel({ patientId, encounterId }: { patientId: s
       {err ? <StateView kind="error" message={err} onRetry={load} retryLabel={t.retry} /> : !rows ? <StateView kind="loading" message={t.loading} /> :
         rows.length === 0 ? <StateView kind="empty" message={t.none} /> : rows.map((r) => (
           <ListRow key={r.id} title={`${label(r)}: ${r.value} ${r.unit}`}
-            subtitle={[new Date(r.measuredAt).toLocaleString(language), r.replaces ? t.corrected : null].filter(Boolean).join(' · ')}
+            subtitle={[showDateTime(r.measuredAt, language), r.replaces ? t.corrected : null].filter(Boolean).join(' · ')}
             values={[{ label: '', value: t.status[r.status] ?? r.status, tone: r.status === 'INVALIDATED' ? 'danger' : r.status === 'PENDING' ? 'warning' : 'normal' }]}
             actions={<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
               {canWrite && correctable(r) && r.sourceType !== 'DEVICE' ? <RowAction label={t.correct} icon="edit" onPress={() => start({ kind: 'correct', r })} accessibilityLabel={`${t.correct}, ${label(r)}`} /> : null}

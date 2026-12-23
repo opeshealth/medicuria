@@ -9,6 +9,7 @@ import { errorText } from '../consult/text';
 import { Pick } from '../allergy/AllergyPanel';
 import { allowed, patientOrders, REASONS, transition, type Action, type MedOrder } from './api';
 import { useMedOrdersText } from './text';
+import { showDateTime } from '../drawn/wire/util';
 
 export function MedOrdersPanel({ patientId }: { patientId: string }) {
   const t = useMedOrdersText();
@@ -44,7 +45,7 @@ export function MedOrdersPanel({ patientId }: { patientId: string }) {
       {err ? <StateView kind="error" message={err} onRetry={load} retryLabel={t.retry} /> : !orders ? <StateView kind="loading" message={t.loading} />
         : orders.length === 0 ? <StateView kind="empty" message={t.none} /> : orders.map((o) => (
           <View key={o.orderId} style={{ gap: space(2) }}>
-            <ListRow title={o.medication ?? '—'} subtitle={new Date(o.updatedAt).toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB')}
+            <ListRow title={o.medication ?? '—'} subtitle={showDateTime(o.updatedAt, language)}
               values={[{ label: t.status, value: t.v[o.status] ?? o.status, tone: o.status === 'HELD' ? 'warning' : 'normal' }]}
               actions={<>{allowed(o).map((a) => <RowAction key={a} label={t.v[a]} icon={a === 'HOLD' ? 'clock' : a === 'DISCONTINUE' ? 'noEntry' : 'close'} tone={a === 'HOLD' ? 'secondary' : 'danger'}
                 disabled={busy} onPress={() => choose(o, a)} accessibilityLabel={`${t.v[a]}, ${o.medication ?? ''}`} />)}</>}>

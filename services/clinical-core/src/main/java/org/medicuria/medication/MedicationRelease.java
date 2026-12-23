@@ -204,6 +204,8 @@ public final class MedicationRelease extends MedicationSupport {
    out.put("dose",p.dose());out.put("route",p.route());out.put("frequency",p.frequency());out.put("asNeeded",p.asNeeded());out.put("duration",p.duration());
    out.put("quantityOrdered",p.quantityOrdered());out.put("indication",p.indication());out.put("weight",p.weight());
    out.put("patientState",states.of(c,a,p.patientId(),Instant.now()).json());
+   // Admitted now, or an emergency (V1249): the pharmacy asks this when billing does not know it.
+   out.put("paysLater",org.medicuria.workflowrules.ServicePayment.paysLater(c,a,p.patientId(),Instant.parse(p.prescribedAt())));
    return out;
   });
  }

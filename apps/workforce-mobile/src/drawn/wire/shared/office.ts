@@ -292,16 +292,21 @@ const WHAT: [RegExp, Bi][] = [
 ];
 /** Read only when the page is used: that file starts its own resend timer as soon as it is loaded. */
 const waitingList = () => import('../../../api/offline');
+const OTHERS = 'others';
 const sync: ScreenWire = {
   list: {
-    load: async (ctx) => (await (await waitingList()).listQueued()).map((q): WireRow => ({
+    load: async (ctx) => [...(await (await waitingList()).listQueued()).map((q): WireRow => ({
       id: q.cid, title: say(WHAT.find(([re]) => re.test(q.path))?.[1] ?? 'Entry|Saisie', ctx.lang), sub: showDateTime(new Date(q.born_at).toISOString(), ctx.lang),
       status: q.blocked_reason ? { label: 'Refused, needs you|Refusée, à revoir', tone: 'bad' } : { label: 'Waiting to be sent|En attente d’envoi', tone: 'warn' }, raw: { cid: q.cid },
-    })),
+    })), ...await (await waitingList()).countOthers().then((n): WireRow[] => (n ? [{
+      id: OTHERS, title: say(`${n} from another person|${n} d’une autre personne`, ctx.lang), sub: say('Sent when that person signs in on this phone.|Envoi quand cette personne se connecte sur ce téléphone.', ctx.lang),
+      status: { label: 'Kept for them|Gardé pour elle', tone: 'plain' }, raw: {},
+    }] : []))],
     empty: 'Everything on this phone has reached the hospital.|Tout ce qui est sur ce téléphone est arrivé à l’hôpital.',
   },
   rowActions: {
     'Send now': {
+      when: (r) => r.id !== OTHERS,
       fields: [],
       note: 'Everything waiting on this phone is sent, not only this entry.|Tout ce qui attend sur ce téléphone est envoyé, pas seulement cette saisie.',
       async submit() {

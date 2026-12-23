@@ -36,7 +36,9 @@ export function paymentFilterOf(r:PaymentFacts):"pay:paid"|"pay:unpaid"|null{
 }
 /** Procedure, blood and ambulance: the field offered after a refusal, for the person who goes on without payment. */
 export const UNPAID_WHY:readonly [string,string]=["Go on unpaid: write the reason","Continuer sans paiement : écrivez le motif"];
-/** The refusals of every service that waits for its payment, in plain words. */
+/** What every service that waits for its payment says: where the patient goes now. */
 export const PAYMENT_REFUSALS:Record<string,[string,string]>={
- payment_required:["Not paid yet: send the patient to the cashier.","Pas encore payé : envoyez le patient à la caisse."],
+ payment_required:["Waiting for payment: send the patient to the cashier.","En attente du paiement : envoyez le patient à la caisse."],
  payment_price_missing:["Waiting for the bill, or no price yet: try again in a minute, or ask the cashier.","En attente de la facture, ou pas encore de prix : réessayez dans une minute, ou demandez à la caisse."]};
+/** True for the words above, also behind a lead-in: a form shows them as a notice, because waiting for the cashier is not a fault. */
+export const isPaymentWait=(text:string):boolean=>Object.values(PAYMENT_REFUSALS).some(pair=>pair.some(words=>text.includes(words)));

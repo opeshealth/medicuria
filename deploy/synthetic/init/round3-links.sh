@@ -10,6 +10,9 @@
 #   specialty-core  recorded sessions to billing (MEDICURIA_SPECIALTY_BILLING_*): one principal with m19:session_capture;
 #   clinical-core  the caesarean call to theatre (MEDICURIA_M14_REQUESTS_*): one principal with m14:request (plus its operations workforce grant);
 #                 the end of check-in proofs and appointments (MEDICURIA_M01_SCHEDULING_*): one principal with m02:proof_revoke;
+#   portal-core  a patient's portal choices to the chart and the SMS sender (MEDICURIA_PORTAL_EVENT_RELAY_*): one principal per receiver, with
+#                 portal.consent.feed at clinical-core and m37:consent_feed at operations-core, and the login medicuria_portal_dispatcher that
+#                 reads the portal's outbox (init/db-init.sh makes it on a new stack, init/portal-dispatcher.sh on an existing one);
 #   staff-signin  notices about staff accounts to M37 (MEDICURIA_SIGNIN_NOTICES_*, compose.staff-signin.yaml): one principal with m37:create.
 # The static halves (addresses, client ids, audiences, timings) are in compose.e2e.yaml; only secrets and stack ids are written here.
 # Usage: round3-links.sh [secrets-root]. Idempotent. Run by secrets.sh on a new stack and by refresh-personas.sh on an existing one; then restart
@@ -85,6 +88,32 @@ for spec in medicuria-synthetic-clinical-scheduling:clinical-core:file:MEDICURIA
 done
 chown -R 10001:10001 "$OUT/clinical-core/scheduling_client_secret" "$OUT/clinical-core/service.env" "$OUT/programmes-core/scheduling_client_secret" "$OUT/programmes-core/service.env" 2>/dev/null || true
 fi
+
+# What a patient chose on the portal reaches the chart (clinical-core) and the SMS sender (operations-core): portal-core PortalEventRelay. One
+# principal per receiver with the single right to hand choices in; neither can read anything. clinical-core has its own claim contract, so its
+# client names the tenant (field 8), and its roster says what the principal may do.
+ROSTER="$OUT/clinical-core/roster.txt"
+TENANT=$(sed -n 's/^grant\.1\.tenant=//p' "$ROSTER" 2>/dev/null | head -n1)
+if [ -z "$TENANT" ]; then echo "no clinical roster: a patient's portal choices will not reach the chart" >&2
+elif ! grep -q '^medicuria-synthetic-m18-chart-choices|' "$OUT/issuer/service_clients"; then
+  S=$(hex); A=$(uuid); nl "$ROSTER"
+  N=$(($(sed -n 's/^grant\.\([0-9]*\)\.actor=.*/\1/p' "$ROSTER" | sort -n | tail -n1) + 1))
+  printf '%s' "$S" > "$OUT/portal-core/chart_choices_client_secret"
+  printf 'grant.%s.actor=%s\ngrant.%s.tenant=%s\ngrant.%s.facility=%s\ngrant.%s.capabilities=portal.consent.feed\ngrant.%s.patients=\ngrant.%s.facilityActive=true\ngrant.%s.shiftActive=true\ngrant.%s.revoked=false\n' \
+    "$N" "$A" "$N" "$TENANT" "$N" "$FACILITY" "$N" "$N" "$N" "$N" "$N" >> "$ROSTER"
+  printf 'medicuria-synthetic-m18-chart-choices|%s|medicuria-synthetic-clinical|%s|%s|portal.consent.feed|%s|%s\n' "$S" "$CELL" "$FACILITY" "$A" "$TENANT" >> "$OUT/issuer/service_clients"
+fi
+if ! grep -q '^medicuria-synthetic-m18-sms-choices|' "$OUT/issuer/service_clients"; then
+  S=$(hex); A=$(uuid)
+  printf '%s' "$S" > "$OUT/portal-core/sms_choices_client_secret"
+  printf '%s|m37:consent_feed\n' "$A" >> "$OUT/seed/ops_grants.txt"
+  printf 'medicuria-synthetic-m18-sms-choices|%s|medicuria-synthetic-operations|%s|%s|m37:consent_feed|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+fi
+# The relay's own database login: it reads the portal's outbox and changes delivery state only (portal V340).
+if [ -f "$OUT/db/helper_roles" ] && ! grep -q '^medicuria_portal_dispatcher ' "$OUT/db/helper_roles"; then
+  nl "$OUT/db/helper_roles"; printf 'medicuria_portal_dispatcher %s\n' "$(hex)" >> "$OUT/db/helper_roles"
+fi
+if [ -f "$OUT/db/helper_roles" ]; then sed -n 's/^medicuria_portal_dispatcher //p' "$OUT/db/helper_roles" | tr -d '\n' > "$OUT/portal-core/dispatcher_password"; fi
 
 # HR staff card signing key (at least 32 characters).
 grep -q 'MEDICURIA_HR_CARD_SIGNING_KEY=' "$OUT/hr-payroll-core/service.env" ||

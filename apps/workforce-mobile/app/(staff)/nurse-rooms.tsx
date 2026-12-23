@@ -17,6 +17,7 @@ import { FEATURE_READY } from '../../src/medicuria/features';
 import { Icon as PathIcon } from '../../src/g5/icons';
 import { deptIconPath } from '../../src/icons/departments';
 import { Choices } from '../../src/g5/ui';
+import { showTime } from '../../src/drawn/wire/util';
 
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? '');
 /** The hospital does not tell the phone whether the doctor is at the desk: say so, never that the doctor is absent. */
@@ -311,7 +312,7 @@ export default function NurseRooms() {
             {moves.length ? moves.map((m) => (
               <AppText key={m.id} style={{ fontSize: typeScale.body * textScale }}>
                 <AppText weight="bold" style={{ fontSize: typeScale.body * textScale }}>{m.ticket}</AppText> {m.from_room} → {m.to_room} ·{' '}
-                <AppText color={palette.slate} style={{ fontSize: typeScale.body * textScale }}>{new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</AppText>
+                <AppText color={palette.slate} style={{ fontSize: typeScale.body * textScale }}>{showTime(m.at, language)}</AppText>
               </AppText>
             )) : <AppText color={palette.slate}>{t.noTransfers}</AppText>}
           </View>

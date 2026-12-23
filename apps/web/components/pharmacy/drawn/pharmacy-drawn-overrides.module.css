@@ -23,6 +23,8 @@
 .host :is(button,a,input,select,textarea,tr[tabindex]):focus-visible{outline:3px solid var(--link);outline-offset:1px}
 .host a:global(.b){color:inherit;text-decoration:none}
 .host:global(.dw-5) :global(.bar) :global(.b){height:44px}
+/* Buttons under a table or a text keep the drawing's 14px from it (it meets the title's own 14px, so nothing else moves). */
+.host:global(.dw-5) :global(.page) :global(.bar){margin-top:14px}
 .host:global(.dw-5) td :global(.b){height:32px}
 .host:global(.dw-5) :global(.ph-q){height:44px}
 .host:global(.dw-5) :global(.ph-f) :is(select,input,textarea){min-height:44px}

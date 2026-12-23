@@ -14,8 +14,10 @@ test("staff by sex: women and men as drawn, and people not recorded are said in 
 });
 test("latest activity is written in words, in both languages, and shows no code",()=>{
  const x={id:U,type:"LEAVE",kind:null,reference:"1A2B3C4D",change:"APPROVED",at:"2026-12-22T08:00:00Z",byName:null},time=()=>"08:00";
- assert.deepEqual(activityLine(x,false,time,()=>undefined),{title:"Leave request 1A2B3C4D · Approved",sub:"08:00 · a member of staff"});
- assert.deepEqual(activityLine({...x,byName:"A B"},true,time,()=>undefined),{title:"Demande de congé 1A2B3C4D · Approbation",sub:"08:00 · A B"});
+ assert.deepEqual(activityLine(x,false,time,()=>undefined),{title:"Leave request · Approved",sub:"08:00 · a member of staff"});
+ assert.deepEqual(activityLine({...x,byName:"A B"},true,time,()=>undefined),{title:"Demande de congé · Approbation",sub:"08:00 · A B"});
+ // The first signs of an internal number are left out; a reference with a name of its own is kept.
+ assert.equal(activityLine({...x,reference:"L-2026-014"},false,time,()=>undefined).title,"Leave request L-2026-014 · Approved");
  assert.match(activityLine({...x,type:"STAFFRECORD",kind:"missions"},false,time,k=>k==="missions"?"Mission":undefined).title,/^Mission /);
  assert.match(activityLine({...x,type:"SOMETHING_NEW"},false,time,()=>undefined).title,/^HR record /);
 });

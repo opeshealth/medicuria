@@ -75,6 +75,8 @@ public interface ReleaseAuthority {
   * Asked for people outside the pharmacy before they read or answer anything on an order. Fails closed: no answer refuses.
   */
  default boolean prescriptionVisible(Actor actor,UUID order){throw new Violation("release_authority_unavailable");}
+ /** Whether the patient of this prescription is treated before paying (admitted now, or an emergency), as the medication service sees it; null when it cannot say. Never throws. */
+ default Boolean paysLater(Actor actor,UUID order){return null;}
  /** Idempotent per command id: a repeat returns the same ticket. */
  Ticket requestTicket(Actor actor,TicketRequest request);
  /** One use. M08 locks safety state then order and records the decision: the protocol's serialization point. */

@@ -2811,6 +2811,15 @@ class HrPgIntegrationTest {
   ok(time.decideAttendance(attReviewer,k(),id(rec),new TimeService.Decision(ver(rec),true,null)));
   ok(time.authorizeOvertime(rosterRev,k(),shift));
  }
+ /** The Approve button of the payroll approvals page: an allowance entered by a colleague is still not approved by the person it pays. */
+ @Test void nobodyApprovesTheirOwnAllowanceWhenAColleagueEnteredIt(){
+  UUID s=activeStaff("S1","400000");approvedRules();UUID p=openPeriod();
+  Actor self=a(member("S1",s).id(),Perm.PAYROLL_APPROVE,Perm.PAYROLL_READ);
+  Map<String,Object> adj=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(p,s,"ARREARS","20000","Q3 correction",null))));
+  assertEquals("decider_is_subject",code(()->payroll.decideAdjustment(self,k(),id(adj),new PayrollService.Decision(ver(adj),true,null))));
+  // a colleague still can
+  ok(payroll.decideAdjustment(approver,k(),id(adj),new PayrollService.Decision(ver(adj),true,null)));
+ }
  @Test void theHeadDecidesSwapsAfterPublicationButNeverTheirOwn(){
   Actor director=rosterRev;
   UUID h=activeStaff("H1","1000"),n=activeStaff("N1","1000"),c=activeStaff("C1","1000");

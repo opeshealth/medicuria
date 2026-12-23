@@ -26,9 +26,12 @@ function clinical(){
 const CHECKS=[["clinical-core",clinical,process.env.TOKEN_CHECK_CLINICAL??"http://clinical-core:8480","/api/v1/clinical/workflow-rules",[200,403]],
  ["operations-core",()=>service("medicuria-synthetic-m20-ledger"),process.env.TOKEN_CHECK_OPERATIONS??"http://operations-core:8094","/api/v1/operations/M19/billing/tariff-prices",[200]],
  ["hr-payroll-core",()=>service("medicuria-synthetic-m10-roster"),process.env.TOKEN_CHECK_HR??"http://hr-payroll-core:8103","/api/v1/hr/shift-authority?horizonMinutes=1",[200]]];
+// With TOKEN_CHECK_PAYMENT=1 also: the login with which laboratory and imaging ask whether something is paid. It asks about a service nobody ordered.
+if(process.env.TOKEN_CHECK_PAYMENT==="1")CHECKS.push(["operations-core",()=>service("medicuria-synthetic-m03-clearance"),process.env.TOKEN_CHECK_OPERATIONS??"http://operations-core:8094",
+ "/api/v1/operations/M19/billing/payment-states?kind=LAB_TEST&ref="+randomUUID(),[200],"the payment question"]);
 let bad=0;
 const only=process.env.TOKEN_CHECK_ONLY?.split(" ");
-for(const [name,make,base,path,good] of CHECKS){
+for(const [name,make,base,path,good,what=""] of CHECKS){
  if(only&&!only.includes(name))continue;
  let said="";
  for(let i=0;i<6;i++){  // a service that was just swapped may need a moment
@@ -38,6 +41,6 @@ for(const [name,make,base,path,good] of CHECKS){
    await r.arrayBuffer();said=String(r.status);if(good.includes(r.status)){said="";break;}
   }catch(e){said=e.message;}
  }
- console.log(said?`token REFUSED by ${name}: ${said}`:`token accepted by ${name}`);if(said)bad=1;
+ console.log((said?`token REFUSED by ${name}: ${said}`:`token accepted by ${name}`)+(what&&` (${what})`));if(said)bad=1;
 }
 process.exitCode=bad;

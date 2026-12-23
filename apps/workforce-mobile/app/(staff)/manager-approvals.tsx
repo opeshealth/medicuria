@@ -17,9 +17,10 @@ import { decideLeave, reviewRoster, submittedLeave, submittedRosters, type Leave
 import { managerError, useManagerText } from '../../src/manager/text';
 import { bi, own } from '../../src/drawn/wire/office/base';
 import { LEAVE } from '../../src/drawn/wire/office/decisions';
+import { showAs } from '../../src/drawn/wire/util';
 
 type Kind = 'leave' | 'roster';
-const day = (iso: string, lang: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const day = (iso: string, lang: 'en' | 'fr') => showAs(iso.slice(0, 10), { day: 'numeric', month: 'short', year: 'numeric' }, lang);
 
 export default function ManagerApprovals() {
   const t = useManagerText();

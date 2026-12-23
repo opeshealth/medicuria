@@ -76,3 +76,19 @@ test("the payroll approvals page reads advances, allowances and overtime",()=>{
  assert.match(page,/useApi<Page<Advance>>\("advances",\{status:"REQUESTED"/);assert.match(page,/useApi<Page<Overtime>>\("overtime",\{status:"REQUESTED"/);
  assert.match(page,/advances\/\$\{id\}\/decision/);assert.doesNotMatch(page,/NotConnected/);
 });
+
+test("the laboratory timetable is read in full only by whoever may read every timetable",()=>{
+ const without=featureStatuses({hr:answer(["m24:self"])}),withRight=featureStatuses({hr:answer(["m24:roster_read"])});
+ assert.equal(without["read.hrRosters"],"role");assert.notEqual(withRight["read.hrRosters"],"role");
+ const source=web("components/lab/drawn/LabTeamSettings.tsx");
+ assert.match(source,/!named&&readsAll/);assert.match(source,/teamAskDept/);
+});
+test("counts and adjustments are never named by a piece of an internal number",()=>{
+ for(const f of ["stock-office/StockLivePages.tsx","stock-office/StockDetailPages.tsx","stock-office/StockDrawnPages.tsx","stores/StockApprovalQueue.tsx"])
+  assert.doesNotMatch(web("components/"+f),/(?:countId\)?|adjustmentId\)|selId\(sel\)|\|\|id)\.slice\(0, ?8\)/,f);
+});
+test("nobody approves their own overtime, allowance or advance on the server",()=>{
+ const body=(file,start)=>{const t=fs.readFileSync(new URL("../services/hr-payroll-core/src/main/java/org/medicuria/hr/"+file,import.meta.url),"utf8"),i=t.indexOf(start);assert.ok(i>0,start);return t.slice(i,t.indexOf("\n public ",i+10));};
+ for(const [file,start] of [["TimeService.java","public Reply authorizeOvertime("],["PayrollService.java","public Reply decideAdjustment("]])assert.match(body(file,start),/decider_is_subject/,start);
+ assert.match(body("PayRegisterService.java","public Reply decideAdvance("),/notSubject\(x\)/);
+});

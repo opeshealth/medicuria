@@ -47,7 +47,37 @@ public final class ServicePayment {
  public static Billing configured(Map<String,String> env,UUID cell,UUID tenant,Clock clock){
   String origin=env.get(PREFIX+"ORIGIN");
   if(origin==null||origin.isBlank())return UNCONFIGURED;
-  return over(new ServiceReader.Https(env,PREFIX,Set.of("m19:clearance_read"),cell,tenant,clock));
+  return over(reader(env,cell,tenant,clock));
+ }
+ private static ServiceReader reader(Map<String,String> env,UUID cell,UUID tenant,Clock clock){return new ServiceReader.Https(env,PREFIX,Set.of("m19:clearance_read"),cell,tenant,clock);}
+ /** How often a billing service that starts later is asked again. Not a hospital choice. */
+ private static final int TRIES=60;private static final long PAUSE_MILLIS=10_000;
+ /** One line in the log at start: whether billing answers the payment question. It asks about a service nobody ordered, so no patient is read. */
+ public static void checkAtStart(Map<String,String> env,UUID cell,UUID tenant,Collection<String> facilities,Clock clock){
+  var log=System.getLogger("service.payment");
+  String origin=env.get(PREFIX+"ORIGIN");
+  if(origin==null||origin.isBlank()){log.log(System.Logger.Level.WARNING,"payment question: not connected ("+PREFIX+"ORIGIN is missing), nobody waits for a payment");return;}
+  if(facilities.isEmpty()){log.log(System.Logger.Level.WARNING,"payment question: not asked at start, no facility is named");return;}
+  ServiceReader m19=reader(env,cell,tenant,clock);
+  var asker=new TrustedAccessContext(tenant,UUID.fromString(facilities.iterator().next()),UUID.randomUUID(),Set.of(),Set.of());
+  Thread.ofVirtual().name("payment-question").start(()->{
+   try{
+    for(int i=0;i<TRIES;i++){
+     String said=question(m19,asker);
+     if(said!=null){log.log("answered".equals(said)?System.Logger.Level.INFO:System.Logger.Level.ERROR,"payment question: "+said);return;}
+     if(i==0)log.log(System.Logger.Level.WARNING,"payment question: no answer yet, asked again");
+     Thread.sleep(PAUSE_MILLIS);
+    }
+    log.log(System.Logger.Level.ERROR,"payment question: no answer, services go on without a payment");
+   }catch(InterruptedException e){Thread.currentThread().interrupt();}
+  });
+ }
+ /** "answered", "refused (status)", "not understood", or null while billing is down. */
+ static String question(ServiceReader m19,TrustedAccessContext a){
+  try{ask(m19,a,LAB,List.of(UUID.randomUUID()),List.of(),new HashMap<>(),new HashSet<>());return "answered";}
+  catch(ServiceReader.Answered e){return "refused ("+e.status()+")";}
+  catch(SafetyRefused e){return null;}
+  catch(RuntimeException e){return "not understood";}
  }
  /** References in one question: the address stays well under the 8 KB a server accepts. */
  private static final int MOST=80;
@@ -112,6 +142,13 @@ public final class ServicePayment {
    try(ResultSet r=s.executeQuery()){while(r.next())out.add(r.getObject(1,UUID.class));}
   }
   return out;
+ }
+ /** The same for one order: also when it was written during an emergency that has ended since. */
+ public static boolean paysLater(Connection c,TrustedAccessContext a,UUID patient,Instant ordered)throws SQLException{
+  try(PreparedStatement s=c.prepareStatement("SELECT patient_pays_later(?,?,?,?)")){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,patient);s.setTimestamp(4,Timestamp.from(ordered));
+   try(ResultSet r=s.executeQuery()){return r.next()&&r.getBoolean(1);}
+  }
  }
  /** Whether a person already let this order go on without payment: the next sample of the same order does not ask again. */
  public static boolean overridden(Connection c,TrustedAccessContext a,String kind,UUID subject)throws SQLException{
