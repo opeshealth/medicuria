@@ -14,6 +14,8 @@ import java.security.cert.CertificateFactory;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -24,7 +26,8 @@ import javax.net.ssl.TrustManagerFactory;
 /**
  * Hands the notices about staff accounts (identity database, staff_notices; staff_account_approval_v1.sql) to the notification service: the
  * person who approves hears that a request waits, the administrator who prepared it hears the answer with its reason, and Human Resources hear
- * that a job was ended (staff_administrator_authority_v1.sql).
+ * that a job was ended (staff_administrator_authority_v1.sql). The reviewers of emergency accesses hear that a review waits, and once more when
+ * it is late (break_glass_review_notice_v1.sql). The administrators hear when it is time to review all access (administration_settings_v1.sql).
  *
  * <p>The notice is written in the transaction of the request or decision. Here it is leased, sent outside any transaction and marked; the
  * message id is the command id at M37, so a repeat after a lost answer makes no second message. Nothing depends on the delivery: the waiting
@@ -33,7 +36,13 @@ import javax.net.ssl.TrustManagerFactory;
 final class StaffNoticeSender {
   /** One message: the words come from facts, the address from kind and approver. No secret and nothing about a patient. */
   record Notice(UUID message, UUID facility, UUID recipient, String kind, UUID account, int count, String approver, String request, String outcome,
-      String person, String sender, String department, String jobsEn, String jobsFr, String reason) {}
+      String person, String sender, String department, String jobsEn, String jobsFr, String reason, Instant deadline) {
+    /** A message about a staff account: it has no deadline. */
+    Notice(UUID message, UUID facility, UUID recipient, String kind, UUID account, int count, String approver, String request, String outcome,
+        String person, String sender, String department, String jobsEn, String jobsFr, String reason) {
+      this(message, facility, recipient, kind, account, count, approver, request, outcome, person, sender, department, jobsEn, jobsFr, reason, null);
+    }
+  }
   record Text(String title, String body, String link) {}
   /** What the notification service answered. */
   enum Answer { DELIVERED, REFUSED, UNREACHABLE }
@@ -44,14 +53,37 @@ final class StaffNoticeSender {
   private final java.util.function.Supplier<UUID> cell;
   private final StaffAdminController identity;
   private final java.util.function.Supplier<String> language;
+  /** The hospital's own time, for the deadline of a review. */
+  private final java.util.function.Supplier<ZoneId> zone;
   private final Channel channel;
 
-  StaffNoticeSender(java.util.function.Supplier<UUID> cell, StaffAdminController identity, java.util.function.Supplier<String> language, Channel channel) {
-    this.cell = cell; this.identity = identity; this.language = language; this.channel = channel;
+  StaffNoticeSender(java.util.function.Supplier<UUID> cell, StaffAdminController identity, java.util.function.Supplier<String> language, java.util.function.Supplier<ZoneId> zone, Channel channel) {
+    this.cell = cell; this.identity = identity; this.language = language; this.zone = zone; this.channel = channel;
   }
 
   // ---- words -----------------------------------------------------------------------------------------------------------------
 
+  /** An emergency access that ended and waits for its review; LATE when the deadline has passed. */
+  private static Text review(Notice n, boolean fr, ZoneId zone) {
+    boolean late = "LATE".equals(n.request());
+    String who = n.person() == null ? (fr ? "un membre du personnel" : "a member of staff") : n.person();
+    String until = n.deadline() == null ? "" : DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(zone).format(n.deadline());
+    String link = "/workforce/access/emergency-access-review";
+    if (n.count() > 1) return new Text(fr ? n.count() + (late ? " examens d’accès d’urgence en retard" : " accès d’urgence à examiner") : n.count() + (late ? " emergency access reviews are late" : " emergency accesses to review"),
+        fr ? n.count() + " accès d’urgence sont terminés et attendent un examen." + (late ? " Leur délai est dépassé." : "") : n.count() + " emergency accesses have ended and wait for a review." + (late ? " Their deadline has passed." : ""), link);
+    return new Text(fr ? late ? "Examen d’un accès d’urgence en retard" : "Accès d’urgence à examiner" : late ? "Emergency access review is late" : "Emergency access to review",
+        (fr ? "L’accès d’urgence utilisé par " + who + " est terminé et attend votre examen." : "The emergency access used by " + who + " has ended and waits for your review.")
+            + (until.isEmpty() ? "" : fr ? (late ? "\nÀ examiner avant le (dépassé) : " : "\nÀ examiner avant le : ") + until : (late ? "\nIt was due by: " : "\nReview it by: ") + until), link);
+  }
+  /** The months between two reviews of all access have passed; the reason carries their number. */
+  private static Text accessReview(Notice n, boolean fr) {
+    boolean one = "1".equals(n.reason());
+    return new Text(fr ? "Il est temps de revoir tous les accès" : "Time to review all access",
+        fr ? (one ? "Tous les accès sont revus chaque mois. " : "Tous les accès sont revus tous les " + n.reason() + " mois. ") + "Ouvrez la revue des accès et vérifiez pour chaque personne que ses accès sont encore justes."
+            : (one ? "All access is reviewed every month. " : "All access is reviewed every " + n.reason() + " months. ") + "Open the access review and check for each person that the access is still right.",
+        "/workforce/access/access-reviews-and-revocation");
+  }
+  static Text text(Notice n, boolean fr, ZoneId zone) { return "EMERGENCY_REVIEW".equals(n.kind()) ? review(n, fr, zone) : "ACCESS_REVIEW".equals(n.kind()) ? accessReview(n, fr) : text(n, fr); }
   static Text text(Notice n, boolean fr) {
     boolean many = n.count() > 1, job = "JOB".equals(n.request());
     String by = n.sender() == null ? (fr ? "Un administrateur" : "An administrator") : n.sender();
@@ -95,11 +127,12 @@ final class StaffNoticeSender {
           + "f->>'person',f->>'sender',f->>'department',"
           + "(SELECT string_agg((j->>'en')||CASE WHEN (j->>'head')::boolean THEN ' (head of department)' ELSE '' END,', ') FROM jsonb_array_elements(f->'jobs') j),"
           + "(SELECT string_agg((j->>'fr')||CASE WHEN (j->>'head')::boolean THEN ' (chef de service)' ELSE '' END,', ') FROM jsonb_array_elements(f->'jobs') j),"
-          + "f->>'reason' FROM jsonb_array_elements(medicuria_identity.staff_notices_lease(?,?,?)) e CROSS JOIN LATERAL (SELECT e->'facts'->0 AS f) x")) {
+          + "f->>'reason',f->>'deadline' FROM jsonb_array_elements(medicuria_identity.staff_notices_lease(?,?,?)) e CROSS JOIN LATERAL (SELECT e->'facts'->0 AS f) x")) {
         s.setObject(1, c); s.setInt(2, BATCH); s.setInt(3, LEASE_SECONDS);
         try (var r = s.executeQuery()) {
-          while (r.next()) due.add(new Notice(UUID.fromString(r.getString(1)), UUID.fromString(r.getString(2)), UUID.fromString(r.getString(3)), r.getString(4), UUID.fromString(r.getString(5)),
-              Integer.parseInt(r.getString(6)), r.getString(7), r.getString(8), r.getString(9), r.getString(10), r.getString(11), r.getString(12), r.getString(13), r.getString(14), r.getString(15)));
+          while (r.next()) due.add(new Notice(UUID.fromString(r.getString(1)), UUID.fromString(r.getString(2)), UUID.fromString(r.getString(3)), r.getString(4), r.getString(5) == null ? null : UUID.fromString(r.getString(5)),
+              Integer.parseInt(r.getString(6)), r.getString(7), r.getString(8), r.getString(9), r.getString(10), r.getString(11), r.getString(12), r.getString(13), r.getString(14), r.getString(15),
+              r.getString(16) == null ? null : Instant.parse(r.getString(16))));
         }
       }
       return "";
@@ -108,7 +141,7 @@ final class StaffNoticeSender {
     String locale = "en".equals(language.get()) ? "en" : "fr";
     int sent = 0;
     for (var n : due) {
-      var t = text(n, locale.equals("fr"));
+      var t = text(n, locale.equals("fr"), zone.get());
       Answer a = channel.send(n, new Text(cut(t.title(), 200), cut(t.body(), 2000), t.link()), locale);
       if (a == Answer.DELIVERED) sent++;
       identity.inTx(c, db -> {
@@ -178,6 +211,8 @@ final class StaffNoticeSender {
     } catch (Exception e) { LOG.log(System.Logger.Level.WARNING, "staff account notices are off: settings unreadable (" + e.getClass().getSimpleName() + ")"); return; }
     var sender = new StaffNoticeSender(cell, identity, () -> {
       try { return store.defaultLanguage(cell.get()); } catch (Exception e) { return "fr"; }
+    }, () -> {
+      try { return ZoneId.of(store.timeZone(cell.get())); } catch (Exception e) { return ZoneId.of("Africa/Douala"); }
     }, channel);
     var timer = Executors.newSingleThreadScheduledExecutor(r -> { var t = new Thread(r, "staff-notices"); t.setDaemon(true); return t; });
     timer.scheduleWithFixedDelay(() -> {
@@ -187,7 +222,7 @@ final class StaffNoticeSender {
     }, 15, 15, TimeUnit.SECONDS);
   }
   /** The hospital's own certificate authority, when its file is given; otherwise the system's. */
-  private static HttpClient client(String caFile) throws Exception {
+  static HttpClient client(String caFile) throws Exception {
     var b = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).followRedirects(HttpClient.Redirect.NEVER);
     if (caFile != null && !caFile.isBlank()) {
       var keys = KeyStore.getInstance(KeyStore.getDefaultType());

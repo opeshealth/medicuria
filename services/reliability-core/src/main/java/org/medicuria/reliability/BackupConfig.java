@@ -29,10 +29,13 @@ public class BackupConfig {
  public record Target(String name,String schema,String jdbcUrl,String readerUser,String readerSecretRef,String migrationsDir,String restoreJdbcUrl,String restoreUser,String restoreSecretRef,String restoreOwnerRole){}
  static final String REF="[a-z0-9][a-z0-9._-]{1,80}";
  final Path archiveDir,secretsDir;final List<Target> targets;
+ /** The hospital's time zone (medicuria.reliability.facility-zone), for the time the nightly backup starts. */
+ java.time.ZoneId zone=java.time.ZoneOffset.UTC;
  @org.springframework.beans.factory.annotation.Autowired public BackupConfig(Environment env){
   this(Binder.get(env).bind("medicuria.reliability.backup.archive-dir",String.class).orElse(""),
    Binder.get(env).bind("medicuria.reliability.backup.secrets-dir",String.class).orElse(""),
    Binder.get(env).bind("medicuria.reliability.backup.targets",Bindable.listOf(Target.class)).orElse(List.of()));
+  Binder.get(env).bind("medicuria.reliability.facility-zone",String.class).ifBound(z->this.zone=java.time.ZoneId.of(z));
  }
  public BackupConfig(String archiveDir,String secretsDir,List<Target> targets){
   this.archiveDir=archiveDir==null||archiveDir.isBlank()?null:Path.of(archiveDir).toAbsolutePath().normalize();
@@ -64,6 +67,11 @@ public class BackupConfig {
    }
    return out;
   }catch(IOException e){throw new IllegalStateException("backup_auto_scope_invalid");}
+ }
+ /** The key reference this facility's automatic backups use, so that nobody has to know it to take one by hand; null when none is set up. Never the key. */
+ String facilityKeyRef(UUID cell,UUID facility){
+  try{return autoScopes().stream().filter(s->s.cell().equals(cell)&&s.facility().equals(facility)).map(AutoScope::keyRef).findFirst().orElse(null);}
+  catch(IllegalStateException e){return null;}
  }
  public List<String> names(){return targets.stream().map(Target::name).toList();}
  Target target(String name){return targets.stream().filter(t->t.name().equals(name)).findFirst().orElseThrow(()->new Violation("backup_target_unknown"));}

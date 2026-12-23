@@ -60,16 +60,26 @@ export function finishConfirmed(ticket,receipt){
 const FINISH={
  en:{title:"Finish this consultation?",
   message:"The patient leaves your consultation queue. Notes, diagnoses and orders already saved stay on the chart; anything not saved is lost.",
-  chart:"Finish and return to the queue",queue:"Finish consultation"},
+  chart:"Finish and return to the queue",queue:"Finish consultation",
+  critical:"A critical result for this patient has not been acknowledged yet. Read it in the Results inbox before finishing. You can still finish now: your confirmation is recorded.",
+  seen:"I have seen it: finish",
+  criticalUnread:"This patient's critical results could not be read. This does not mean there are none: check the Results inbox. You can still finish now."},
  fr:{title:"Terminer cette consultation\u00a0?",
   message:"Le patient quitte votre file de consultation. Les notes, diagnostics et prescriptions déjà enregistrés restent au dossier\u00a0; ce qui n’est pas enregistré est perdu.",
-  chart:"Terminer et revenir à la file",queue:"Terminer la consultation"}
+  chart:"Terminer et revenir à la file",queue:"Terminer la consultation",
+  critical:"Un résultat critique de ce patient n’a pas encore été acquitté. Lisez-le dans la boîte des résultats avant de terminer. Vous pouvez tout de même terminer maintenant\u00a0: votre confirmation est enregistrée.",
+  seen:"Je l’ai vu\u00a0: terminer",
+  criticalUnread:"Les résultats critiques de ce patient n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a pas\u00a0: vérifiez la boîte des résultats. Vous pouvez tout de même terminer maintenant."}
 };
 /**
  * The one question asked before a consultation is finished, from the chart and from the doctor's queue row alike.
  * Only the confirm button differs: the chart goes back to the queue, the queue is already there.
+ * critical (queue row): the patient's critical results still open ({resultId,words}), null when they could not be read. Each one is named in the
+ * question, the button then says "I have seen it", and it never stops the doctor. The chart asks it before this question, so it passes nothing.
  */
-export function finishConfirmation(lang,where){
+export function finishConfirmation(lang,where,critical=[]){
  const t=FINISH[lang==="fr"?"fr":"en"];
- return {title:t.title,message:t.message,confirmLabel:where==="queue"?t.queue:t.chart};
+ const open=critical!==null&&critical.length>0,named=open?critical.map(r=>r.words).filter(Boolean).join(", "):"";
+ const warning=critical===null?t.criticalUnread:open?(named?named+". ":"")+t.critical:"";
+ return {title:t.title,message:warning?warning+" "+t.message:t.message,warns:warning!=="",confirmLabel:open?t.seen:where==="queue"?t.queue:t.chart};
 }

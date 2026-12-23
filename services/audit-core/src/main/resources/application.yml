@@ -32,3 +32,5 @@ medicuria:
     issuer: ${MEDICURIA_AUDIT_OIDC_ISSUER}
     audience: ${MEDICURIA_AUDIT_OIDC_AUDIENCE}
     db-runtime-role: ${MEDICURIA_AUDIT_DB_RUNTIME_ROLE:medicuria_audit_runtime}
+    # Install setting m34.audit.departmentMaxAgeHours: how old the copy of the departments may be before a head of department sees no records.
+    department-max-age-hours: ${MEDICURIA_AUDIT_DEPARTMENT_MAX_AGE_HOURS:24}

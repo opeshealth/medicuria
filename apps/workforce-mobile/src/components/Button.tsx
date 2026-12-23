@@ -1,3 +1,4 @@
+/** The one button. It keeps the smallest touch size and tells a screen reader when it is busy or off. */
 import React from 'react';
 import { AccessibilityRole, AccessibilityState, ActivityIndicator, Pressable, StyleProp, View, ViewStyle } from 'react-native';
 import { useA11y } from '../a11y/A11yProvider';

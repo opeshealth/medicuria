@@ -13,6 +13,8 @@ export type Detail={id:string;patient_ref:string;package_code:string;pathway_id:
  referral_ref:string|null;referral_owner_status:OwnerStatus|null;
  episode_start:string;closure_reason_code:string|null;outcome:string|null;transfer_facility:string|null;
  assessments:Assessment[];followups:Followup[];orderLinks:OrderLink[]};
+/** The session the patient came for, where the hospital asks for the payment first (V111). */
+export type PlannedSession={waits:boolean;sessionId:string|null;state:"WAITING"|"STARTED"|null;paymentState:string|null;paysLater:boolean;paymentHolds:boolean};
 export type History={from_status:string;to_status:string;actor_id:string;version:number;occurred_at:string;reason_code:string|null};
 export type Config={packages:{id:string;package_code:string;protocol_ref:string;status:string;version:number;proposed_by?:string|null;approved_by?:string|null}[];
  pathways:{id:string;package_code:string;pathway_code:string;pathway_version:number;label_en:string;label_fr:string;status:string;version:number;proposed_by?:string|null;approved_by?:string|null}[];

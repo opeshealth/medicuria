@@ -314,6 +314,7 @@
         }
       },
       "get": {
+        "description": "A closed report also carries closedAt; its closingNote and closedById are given only to holders of incident:read_unit, null for everybody else.",
         "operationId": "listIncidents",
         "summary": "List incident reports. ?scope=mine (default; reports by the caller; needs incident:read or incident:report) or ?scope=unit (every report of the caller's facility; needs incident:read_unit). ?limit=1..100 (default 50). Newest first.",
         "security": [

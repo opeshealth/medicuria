@@ -18,8 +18,9 @@ test("two services that charge for the same thing are named when both are priced
 });
 test("the hospital's choices ship so that work goes on, and are registered with the same default",()=>{
  const spec=java("FacilitySettings.java");const reg=JSON.parse(read("registers/facility-settings.d/m19-service-charges.json"));
- assert.deepEqual(Object.fromEntries(reg.map(s=>[s.key,s.default])),{cashier_collects_own_posted_charges:1,automatic_charges_go_to_cashier:1,medicine_charged_when_prepared:1,claim_refused_part_written_off:0});
- for(const s of reg)assert.match(spec,new RegExp('number\\("'+s.key+'","[^\\n]*\\n\\s+"[^\\n]*",'+s.default+',0,1\\)'),s.key);
+ assert.deepEqual(Object.fromEntries(reg.map(s=>[s.key,s.default])),{cashier_collects_own_posted_charges:1,automatic_charges_go_to_cashier:1,medicine_charged_when_prepared:2,claim_refused_part_written_off:0,
+  procedures_wait_for_payment:1,transfusions_wait_for_payment:1,trips_wait_for_payment:1,specialty_sessions_wait_for_payment:0});
+ for(const s of reg)assert.match(spec,new RegExp('number\\("'+s.key+'","[^\\n]*\\n\\s+"[^\\n]*",'+s.default+',0,'+(s.key==="medicine_charged_when_prepared"?2:1)+'\\)'),s.key);
 });
 test("the kinds of service are the same in the database, the price list and the setup form",()=>{
  const sql=read("services/operations-core/db/migration/V1330__m19_cancelled_services_and_refund_corrections.sql"),web=read("apps/web/lib/billing-and-cashier/i18n.ts");

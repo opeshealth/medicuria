@@ -1,3 +1,4 @@
+/** One specialty clinic. A coded address of an older bookmark leads to its plain one. */
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {notFound,redirect} from "next/navigation";
 import {SupportClinicsScreen} from "../../../../components/support-clinics/SupportClinicsScreen";

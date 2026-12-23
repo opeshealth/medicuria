@@ -9,6 +9,10 @@ import org.medicuria.operations.domain.ModuleCatalog;
 import org.medicuria.operations.domain.OperationWorkflow;
 import org.medicuria.operations.domain.WorkflowViolation;
 
+/**
+ * Common addresses of the operations modules. The person's rights are read again for every request, not taken from the token alone. Documents are
+ * printed and signed through their own checked addresses, so those steps are refused here.
+ */
 @RestController
 @RequestMapping("/api/v1/operations")
 public final class OperationsApi {

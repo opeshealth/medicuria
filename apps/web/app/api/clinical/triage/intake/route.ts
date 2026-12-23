@@ -1,3 +1,4 @@
+/** Records an arrival at triage. */
 import {writeArrival} from "../../../../../lib/triage-arrival.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";

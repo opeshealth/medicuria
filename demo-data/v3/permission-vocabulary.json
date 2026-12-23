@@ -417,7 +417,7 @@
   "m37:acknowledge",
   "m37:activate",
   "m37:approve",
-  "m37:consent-feed",
+  "m37:consent_feed",
   "m37:create",
   "m37:deliver",
   "m37:escalate",

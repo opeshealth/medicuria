@@ -34,7 +34,7 @@ test("setup: applied twice as the owner; forced row security; nothing seeded",()
   IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_identity_admin_runtime') THEN CREATE ROLE medicuria_identity_admin_runtime NOLOGIN NOINHERIT NOBYPASSRLS; END IF;
  END $$;
  CREATE SCHEMA IF NOT EXISTS medicuria_identity; ALTER SCHEMA medicuria_identity OWNER TO medicuria_identity_admin_owner;`);
- for(const n of ["workforce_grant_admin_v1","workforce_grant_revocation_reason_v1","hospital_role_profiles_v1","hospital_role_profiles_v2","job_roles_v1","job_roles_v1"])run(file(n));
+ for(const n of ["workforce_grant_admin_v1","workforce_grant_revocation_reason_v1","hospital_role_profiles_v1","hospital_role_profiles_v2","job_roles_v1","job_roles_v1","job_rights_second_person_v1","job_rights_second_person_v1"])run(file(n));
  assert.equal(run(`SELECT count(*) FROM pg_class WHERE relnamespace='medicuria_identity'::regnamespace AND relname IN('staff_assignments','job_head_permissions','job_conflicts') AND relrowsecurity AND relforcerowsecurity`),"3");
  assert.equal(run("SELECT count(*) FROM medicuria_identity.staff_assignments"),"0");
  run(owner+`INSERT INTO medicuria_identity.admin_authorities VALUES
@@ -103,6 +103,35 @@ test("an assignment that has run out stops giving access, and nobody can end or 
  run(scope()+propose(s,p,"DOCTOR"));run(scope()+decide(s));
  assert.match(run(scope()+`SELECT medicuria_identity.end_assignment('${s}','${cell}','${fac}','${p}');`,{fail:true}),/SELF_GRANT_FORBIDDEN/);
  assert.match(run(scope()+`SELECT medicuria_identity.refresh_assignment_grant('${cell}','${fac}','${p}','${p}');`,{fail:true}),/SELF_GRANT_FORBIDDEN/);
+});
+test("whoever holds a job, or is proposed for it, can take rights away from it but not add one",()=>{
+ const boss=randomUUID(),mine=randomUUID(),wait=randomUUID();
+ run(owner+`INSERT INTO medicuria_identity.admin_authorities VALUES('${cell}','${fac}','${boss}',true,true,true,true,now()+interval '1 day');`);
+ const save=(by,code,perms,{active=true,expected}={})=>scope()+`SELECT medicuria_identity.save_role_profile('${cell}','${fac}','${by}','${code}',
+  ${expected??`(SELECT version FROM medicuria_identity.role_profiles WHERE profile_code='${code}')`},'CLINICAL','Job ${code}','Poste ${code}',ARRAY['clinical'],string_to_array('${perms}',','),${active});`;
+ const heads=(by,code,perms)=>scope()+`SELECT medicuria_identity.save_job_head_permissions('${cell}','${fac}','${by}','${code}',string_to_array('${perms}',','));`;
+ run(save(checker,"JOB_OWN","patient:read,lab:read",{expected:0}));
+ run(save(boss,"JOB_OWN","patient:read,lab:read,facility:view")); // not their job yet
+ run(scope()+propose(mine,boss,"JOB_OWN"));
+ assert.match(run(save(boss,"JOB_OWN","patient:read,lab:read,facility:view,lab:verify"),{fail:true}),/OWN_JOB_RIGHT_FORBIDDEN/,"already while the assignment waits");
+ run(scope()+decide(mine));
+ assert.match(run(save(boss,"JOB_OWN","patient:read,lab:read,facility:view,lab:verify"),{fail:true}),/OWN_JOB_RIGHT_FORBIDDEN/);
+ assert.match(run(save(boss,"JOB_OWN","patient:read,lab:verify"),{fail:true}),/OWN_JOB_RIGHT_FORBIDDEN/,"one right exchanged for another");
+ assert.match(run(heads(boss,"JOB_OWN","lab:verify"),{fail:true}),/OWN_JOB_RIGHT_FORBIDDEN/);
+ run(save(boss,"JOB_OWN","patient:read,lab:read"));
+ assert.match(run(save(boss,"JOB_OWN","patient:read,lab:read,facility:view"),{fail:true}),/OWN_JOB_RIGHT_FORBIDDEN/,"nor one they took away");
+ run(save(boss,"JOB_OWN","patient:read,lab:read",{active:false}));
+ assert.match(run(save(boss,"JOB_OWN","patient:read,lab:read"),{fail:true}),/OWN_JOB_RIGHT_FORBIDDEN/,"switching it on again");
+ // another administrator does all of it
+ run(save(checker,"JOB_OWN","patient:read,lab:read,lab:verify"));run(heads(checker,"JOB_OWN","lab:critical_ack,lab:amend"));
+ run(heads(boss,"JOB_OWN","lab:critical_ack"));
+ // a copy of the job gives nothing, and nobody takes it, or decides it, for themselves
+ run(save(boss,"JOB_COPY","patient:read,lab:read,lab:verify,lab:release",{expected:0}));
+ assert.equal(effective(boss,"lab:release"),"f");
+ assert.match(run(scope()+propose(randomUUID(),boss,"JOB_COPY",{by:boss}),{fail:true}),/SELF_GRANT_FORBIDDEN/);
+ run(scope()+propose(wait,boss,"JOB_COPY"));
+ assert.match(run(scope()+decide(wait,true,boss),{fail:true}),/MAKER_CHECKER_VIOLATION/);
+ assert.match(run(scope()+`SELECT medicuria_identity.submit_grant_request('${randomUUID()}','${cell}','${fac}','${boss}',ARRAY['lab:release'],now(),now()+interval '1 hour',now()+interval '1 hour','${boss}');`,{fail:true}),/SELF_GRANT_FORBIDDEN/);
 });
 test("every step is in the audit chain",()=>{
  const kinds=run(owner+`SELECT kind||':'||count(*) FROM medicuria_identity.admin_audit WHERE request_id IN('${a1}','${a2}') GROUP BY kind ORDER BY kind;`).split("\n").filter(x=>/^GRANT_/.test(x)).join(",");

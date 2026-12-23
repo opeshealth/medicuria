@@ -1,4 +1,5 @@
 "use client";
+/** Arrivals that wait for staff: confirm who the person is and place them in the queue. */
 import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {Ban,Check,IdCard,RefreshCw,Ticket,UserPlus,X} from "lucide-react";

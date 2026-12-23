@@ -1,4 +1,5 @@
 "use client";
+/** Structured entry for a specialty record. Every field starts empty and nothing is suggested or graded. */
 
 import {DateInput} from "../ui/DateInput";
 import { useState } from "react";

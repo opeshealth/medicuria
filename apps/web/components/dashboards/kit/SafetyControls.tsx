@@ -2,7 +2,7 @@
 import {DateInput} from "../../ui/DateInput";
 import {useCallback,useEffect,useId,useMemo,useState,useSyncExternalStore,type ReactNode} from "react";
 import {ChevronLeft,ChevronRight,Clock,RefreshCw,Search,X} from "lucide-react";
-import {useFacilityProfile} from "../../../lib/facility-profile";
+import {facilityZone,useFacilityProfile} from "../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {useStaffNames} from "../../notes/use-staff-names";
 import styles from "./kit.module.css";
@@ -15,6 +15,14 @@ export const DEFAULT_FACILITY_TIMEZONE =
  (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_FACILITY_TIMEZONE) ||
  (typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "") ||
  "UTC";
+
+/**
+ * The hospital's zone from its profile; this machine's only while the profile is not read. A time typed in FacilityDateTimeInput is read in the
+ * hospital's zone, so the conversion must use the same one: on a computer set to another zone the saved time was wrong.
+ */
+function hospitalZone(): string {
+ return facilityZone() ?? DEFAULT_FACILITY_TIMEZONE;
+}
 
 function getOffsetMinutesForZone(date: Date, timeZone: string): number {
  try {
@@ -44,7 +52,7 @@ function formatOffset(offsetMinutes: number): string {
  return `${sign}${hh}:${mm}`;
 }
 
-export function getFacilityZoneLabel(timeZone = DEFAULT_FACILITY_TIMEZONE): string {
+export function getFacilityZoneLabel(timeZone = hospitalZone()): string {
  try {
   const now = new Date();
   const offset = formatOffset(getOffsetMinutesForZone(now, timeZone));
@@ -58,7 +66,7 @@ export function getFacilityZoneLabel(timeZone = DEFAULT_FACILITY_TIMEZONE): stri
 }
 
 /** Converts a Date or ISO string into a `YYYY-MM-DDTHH:mm` value in the facility timezone. */
-export function isoToFacilityInput(value?: string | Date | null, timeZone = DEFAULT_FACILITY_TIMEZONE): string {
+export function isoToFacilityInput(value?: string | Date | null, timeZone = hospitalZone()): string {
  if (!value) return "";
  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/.test(value)) return value;
  const date = value instanceof Date ? value : new Date(value);
@@ -82,22 +90,22 @@ export function isoToFacilityInput(value?: string | Date | null, timeZone = DEFA
 }
 
 /** Converts a `YYYY-MM-DDTHH:mm` input string, read in the facility timezone, into a UTC instant such as `2026-12-07T09:30:00Z`. */
-export function facilityInputToIso(localValue: string, timeZone = DEFAULT_FACILITY_TIMEZONE): string {
+export function facilityInputToIso(localValue: string, timeZone = hospitalZone()): string {
  if (!localValue) return "";
- const match = localValue.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/);
+ const match = localValue.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/);
  if (!match) return localValue;
- const [, y, m, d, hh, mm, ss = "00"] = match;
- const approxUtc = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), Number(ss)));
+ const [, y, m, d, hh, mm, ss = "00", ms = "0"] = match;
+ const approxUtc = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), Number(ss), Number(ms.padEnd(3, "0"))));
  // The services accept an instant ending in Z only, so the facility wall-clock time is converted to UTC here.
  const offsetMinutes = getOffsetMinutesForZone(approxUtc, timeZone);
- return new Date(approxUtc.getTime() - offsetMinutes * 60000).toISOString().replace(/\.\d{3}Z$/, "Z");
+ return new Date(approxUtc.getTime() - offsetMinutes * 60000).toISOString().replace(/\.000Z$/, "Z");
 }
 
-export function facilityNowInput(timeZone = DEFAULT_FACILITY_TIMEZONE): string {
+export function facilityNowInput(timeZone = hospitalZone()): string {
  return isoToFacilityInput(new Date(), timeZone);
 }
 
-export function formatFacilityDateTime(value?: string | Date | null, lang: "en" | "fr" = "en", timeZone = DEFAULT_FACILITY_TIMEZONE): string {
+export function formatFacilityDateTime(value?: string | Date | null, lang: "en" | "fr" = "en", timeZone = hospitalZone()): string {
  if (!value) return "—";
  const date = value instanceof Date ? value : new Date(value);
  if (Number.isNaN(date.getTime())) return String(value);
@@ -706,7 +714,7 @@ export function StaffPicker({
    <datalist id={listId}>
     {options.map((s) => (
      <option key={s.id} value={s.role ? `${s.name} (${s.role})` : s.name}>
-      {s.department || s.id.slice(0, 8)}
+      {s.department}
      </option>
     ))}
    </datalist>

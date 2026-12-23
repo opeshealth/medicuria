@@ -96,8 +96,17 @@ public final class FacilitySettings {
     "Un caissier peut encaisser une facture contenant un acte qu'il a validé lui-même (1 = oui, 0 = non : une autre personne encaisse)",1,0,1),
    SettingSpec.number("automatic_charges_go_to_cashier","Charges captured automatically at the approved price are on the cashier desk at once (1 = yes, 0 = no: a person posts them first)",
     "Les actes saisis automatiquement au tarif approuvé arrivent aussitôt à la caisse (1 = oui, 0 = non : une personne les valide d'abord)",1,0,1),
-   SettingSpec.number("medicine_charged_when_prepared","A medicine is on the bill as soon as the pharmacy has prepared it (1 = yes, 0 = no: when it is handed over)",
-    "Un médicament est sur la facture dès que la pharmacie l'a préparé (1 = oui, 0 = non : à la remise)",1,0,1),
+   // Payment before service (V1336). The database reads the same three values.
+   SettingSpec.number("procedures_wait_for_payment","A planned procedure waits until the patient has paid (1 = yes, 0 = no)",
+    "Une intervention programmée attend que le patient ait payé (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("transfusions_wait_for_payment","Blood leaves the blood bank once the patient has paid (1 = yes, 0 = no)",
+    "Le sang quitte la banque de sang quand le patient a payé (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("trips_wait_for_payment","A planned ambulance trip leaves once the patient has paid (1 = yes, 0 = no)",
+    "Un trajet d'ambulance programmé part quand le patient a payé (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("specialty_sessions_wait_for_payment","A clinic session (dialysis, dental, physiotherapy and other specialties) waits until the patient has paid (1 = yes, 0 = no)",
+    "Une séance de spécialité (dialyse, soins dentaires, kinésithérapie et autres) attend que le patient ait payé (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("medicine_charged_when_prepared","When a medicine is on the bill (2 = when the prescription reaches the pharmacy, 1 = when the pharmacy has prepared it, 0 = when it is handed over)",
+    "Quand un médicament est sur la facture (2 = quand l'ordonnance arrive à la pharmacie, 1 = quand la pharmacie l'a préparé, 0 = à la remise)",2,0,2),
    SettingSpec.number("claim_refused_part_written_off","The part of a claim the insurer does not pay is written off with a credit note (1 = yes, 0 = no: the patient owes it)",
     "La part refusée par l'assureur est annulée par un avoir (1 = oui, 0 = non : le patient la doit)",0,0,1),
    SettingSpec.number("payer_share_needs_second_person","A payer's share typed on the invoice waits for a second person (1 = yes, 0 = no)",
@@ -162,8 +171,17 @@ public final class FacilitySettings {
    // ward's rule discharge.payment_before_bed_release (clinical-core V1231).
    SettingSpec.codes("discharge_release_jobs","Jobs that may let a patient who cannot pay leave","Postes pouvant laisser sortir un patient qui ne peut pas payer",48,Set.of(),
     "JOB_HOSPITAL_DIRECTOR","Hospital director","Directeur de l'hôpital","JOB_FINANCE_MANAGER","Finance manager","Responsable financier"),
+   // Nobody who may release an unpaid patient is on duty at night: during these hours the ward does it, with a reason that is kept. The debt stays owed.
+   SettingSpec.number("discharge_night_release","At night the ward may let an unpaid patient leave, with a written reason; the debt stays owed (1 = yes, 0 = no)",
+    "La nuit, le service peut laisser sortir un patient qui n'a pas payé, avec un motif écrit ; la somme reste due (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("discharge_night_release_from_hour","From this hour the ward may let an unpaid patient leave, with a written reason (facility time; the same hour in both settings = never)",
+    "À partir de cette heure, le service peut laisser sortir un patient qui n'a pas payé, avec un motif écrit (heure de l'établissement ; la même heure aux deux paramètres = jamais)",20,0,23),
+   SettingSpec.number("discharge_night_release_until_hour","Until this hour the ward may let an unpaid patient leave, with a written reason (facility time)",
+    "Jusqu'à cette heure, le service peut laisser sortir un patient qui n'a pas payé, avec un motif écrit (heure de l'établissement)",7,0,23),
+   SettingSpec.number("finance_lists_night_releases","Finance and billing see the list of patients who left unpaid at night (1 = yes, 0 = no)",
+    "Les finances et la facturation voient la liste des patients sortis la nuit sans payer (1 = oui, 0 = non)",1,0,1),
    SettingSpec.number("discharge_waits_for_unpriced_services","The bed of a patient who leaves waits while services of the stay have no price yet (1 = yes, 0 = no)",
-    "Le lit d'un patient sortant attend tant que des prestations du séjour n'ont pas de prix (1 = oui, 0 = non)",0,0,1),
+    "Le lit d'un patient sortant attend tant que des prestations du séjour n'ont pas de prix (1 = oui, 0 = non)",1,0,1),
    SettingSpec.number("discharge_accepts_unverified_transfer","A transfer or mobile payment recorded by the cashier ends the wait at discharge before a second person has checked it (1 = yes, 0 = no)",
     "Un virement ou paiement mobile enregistré par le caissier met fin à l'attente de sortie avant le contrôle d'une seconde personne (1 = oui, 0 = non)",1,0,1),
    SettingSpec.number("bed_day_minimum_one","Charge one bed day for a stay that ends before the first census (1 = yes, 0 = no)",
@@ -307,7 +325,22 @@ public final class FacilitySettings {
     SettingSpec.number("request_receipt_by_other_required","The person who issued stock cannot confirm its receipt (1 = yes, 0 = no)",
      "La personne qui a servi le stock ne peut pas confirmer sa réception (1 = oui, 0 = non)",1,0,1),
     // Owner decision 21 Dec 2026: laboratory staff may request stock (drawn default on); StockRequestService refuses a LABORATORY request when 0.
-    SettingSpec.number("m22.laboratory.mayRequestStock","Laboratory staff may raise stock requests (1 = yes, 0 = no)",
+    // Blocks of the stock office pages that the drawing does not have. The pages read these keys already; until now the service did not know them, so
+    // a change was refused. The defaults are what the pages ship (StockOfficeShared.STOCK_DISPLAY).
+    SettingSpec.number("stock_show_other_screen_links","Stock pages show the link to the earlier screen where the same work can be done (1 = shown, 0 = hidden)",
+     "Les pages du magasin montrent le lien vers l'écran antérieur où le même travail se fait (1 = affiché, 0 = masqué)",0,0,1),
+    SettingSpec.number("stock_show_count_freeze","Stock counts page shows the freeze of stock movements during a count (1 = shown, 0 = hidden)",
+     "La page Inventaires montre le gel des mouvements pendant un inventaire (1 = affiché, 0 = masqué)",1,0,1),
+    SettingSpec.number("stock_show_count_plan","Stock counts page shows the cycle count plan by ABC and VEN class (1 = shown, 0 = hidden)",
+     "La page Inventaires montre le plan d'inventaire tournant par classe ABC et VEN (1 = affiché, 0 = masqué)",0,0,1),
+    SettingSpec.number("stock_show_batch_quick_actions","Batches and expiry shows Use first and Dispose on each batch row (1 = shown, 0 = hidden)",
+     "Lots et péremption montre À utiliser en premier et Détruire sur chaque lot (1 = affiché, 0 = masqué)",0,0,1),
+    SettingSpec.number("stock_show_expiry_windows","Batches and expiry shows the number of batches expiring within 30, 90 and 180 days (1 = shown, 0 = hidden)",
+     "Lots et péremption montre le nombre de lots qui périment sous 30, 90 et 180 jours (1 = affiché, 0 = masqué)",0,0,1),
+    SettingSpec.number("stock_show_send_to_finance","Stock ledger shows Send to finance, which posts the closed month's stores journal (1 = shown, 0 = hidden)",
+     "Le registre des stocks montre Envoyer à la comptabilité, qui transmet le journal du mois clôturé (1 = affiché, 0 = masqué)",0,0,1),
+    // The key was "m22.laboratory.mayRequestStock": the table takes only small letters, digits and underscores (V200), so it could never be saved.
+    SettingSpec.number("laboratory_may_request_stock","Laboratory staff may raise stock requests (1 = yes, 0 = no)",
      "Le personnel du laboratoire peut faire des demandes de stock (1 = oui, 0 = non)",1,0,1),
     // Stores journal posted to finance (StockOfficeCommandsService, V661). Account numbers ship with the SYSCOHADA (revised 2017) chart used in
     // Cameroon; the hospital's accountant confirms them at installation. The journal of a month is posted once, only after the period is closed.
@@ -500,6 +533,10 @@ public final class FacilitySettings {
  public static Set<String> codes(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key){
   Object v=stored(jdbc,cell,facility,module,key);
   return SettingSpec.codesOf(v==null?spec(module,key).fallback():v);
+ }
+ /** The stored value, or the shipped default when the hospital set none. Call inside the scoped transaction that uses it. */
+ public static Object storedOrDefault(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key){
+  Object v=stored(jdbc,cell,facility,module,key);return v==null?spec(module,key).fallback():v;
  }
  static void requireCode(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key,String code,String refusal){
   Object v=stored(jdbc,cell,facility,module,key);

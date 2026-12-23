@@ -2,6 +2,7 @@
  * The worklist passes an opaque episode UUID to the longitudinal view through a one-use, 15-minute sessionStorage entry instead of the URL.
  * The destination still reads the episode through /api/specialty/proxy, which re-checks session, role, cell scope and the Issue #71 gate.
  */
+import {fullAddress} from "../patient-context/plain-address.ts";
 export const EPISODE_KEY="medicuria.m17.episode";
 export const TTL_MS=15*60*1000;
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
@@ -19,10 +20,10 @@ export function handOffEpisode(episode:string){
 }
 /** Reads and removes the hand-off. Older links carried ?episode=: honour it once, then scrub it from the address bar and history entry. */
 export function takeEpisode():string|null{
- const query=new URLSearchParams(window.location.search),legacy=query.get("episode");
+ const query=new URLSearchParams(fullAddress().search),legacy=query.get("episode");
  if(legacy!==null){
   query.delete("episode");
-  window.history.replaceState(window.history.state,"",window.location.pathname+(query.size?"?"+query:"")+window.location.hash);
+  window.history.replaceState(window.history.state,"",fullAddress().pathname+(query.size?"?"+query:"")+window.location.hash);
  }
  let stored:string|null=null;
  try{

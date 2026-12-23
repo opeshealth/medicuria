@@ -19,7 +19,7 @@ final class BillCategories {
  private static final String CATEGORY="CASE WHEN c.source_kind IN('CONSULTATION','TRIAGE_ARRIVAL','REGISTRATION') THEN 'CONSULTATION' WHEN c.source_kind IN('LAB_TEST','LABORATORY') THEN 'LAB_TEST' "+
   "WHEN c.source_kind='IMAGING' THEN 'IMAGING' WHEN c.source_kind IN('DISPENSE','EMAR_DOSE','MEDICATION','PHARMACY') THEN 'MEDICATION' "+
   "WHEN c.source_kind IN('BED','BED_DAY','WARD_ROUND','WARD') THEN 'WARD' WHEN c.source_kind IN('THEATRE','SURGERY') THEN 'THEATRE' WHEN c.source_kind IN('MATERNITY','DELIVERY','BIRTH','ANTENATAL') THEN 'MATERNITY' "+
-  "WHEN c.source_kind IN('TRANSFUSION','PHYSIOTHERAPY') THEN 'PROCEDURE' WHEN c.source_kind IN('PROCEDURE','PROCEDURES') THEN CASE WHEN EXISTS(SELECT 1 FROM medicuria_operations.m19_billable_items b WHERE b.cell_id=c.cell_id AND b.facility_id=c.facility_id "+
+  "WHEN c.source_kind IN('TRANSFUSION','PHYSIOTHERAPY','SPECIALTY') THEN 'PROCEDURE' WHEN c.source_kind IN('PROCEDURE','PROCEDURES') THEN CASE WHEN EXISTS(SELECT 1 FROM medicuria_operations.m19_billable_items b WHERE b.cell_id=c.cell_id AND b.facility_id=c.facility_id "+
   "AND b.source_kind='PROCEDURE' AND b.source_ref::text=c.source_ref) THEN 'THEATRE' ELSE 'PROCEDURE' END ELSE 'OTHER' END";
 
  /** [{category, amountMinor}] of each invoice, in the drawn order. Call inside the scoped transaction of the list that shows them. */

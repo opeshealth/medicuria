@@ -9,6 +9,9 @@ import org.springframework.web.bind.annotation.*;
 import static org.medicuria.integrationmanagement.IntegrationApplication.*;
 import static org.medicuria.integrationmanagement.IntegrationStore.*;
 
+/**
+ * Addresses of the integration service. It only reads the request; rights and rules are in the store.
+ */
 @RestController
 @RequestMapping("/api/v1/integrations")
 public class IntegrationApi{

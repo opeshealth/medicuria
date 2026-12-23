@@ -20,7 +20,7 @@ import {CriticalAlert,CriticalAlerts,StateMessage} from "../dashboards/kit";
 import {Bars,Card,Cols,Empty,GoButton,Head,Kpis,Line,SpecPage,Table,Tabs,cx,drawnCss as css,glassClass,type Icon,type Lang} from "../drawn-work/DrawnWork";
 import {StockShell} from "./StockShell";
 import {StockFormBar} from "./StockDrawnForms";
-import {HOME_QUEUES,HomeQueue,QueueHead,RoleHomeFigures,TAB_ICONS,IssuedToDepartments,useQueueCounts} from "./StockHomeQueues";
+import {HOME_QUEUES,HomeQueue,QueueHead,RoleHomeFigures,StockAgainstMovements,TAB_ICONS,IssuedToDepartments,useQueueCounts} from "./StockHomeQueues";
 import {PROCUREMENT_PAGES,STOCK_EXISTING,STOCK_HELP_STEPS,STOCK_SPEC,lastStockRecord,lastStockRole,rememberStockRecord,rememberStockRole,type StockHomeRole,type StockSpecPage} from "./stock-office-text";
 import {OFFICE_BASE} from "../stores/StockRequestQueue";
 import {OfficePriorityTag,OfficeStatusTag} from "../stores/OfficeTags";
@@ -44,7 +44,7 @@ export const isStockSpecPage=(v:string):v is StockSpecPage=>Object.hasOwn(STOCK_
 export const stockHref=(page:StockSpecPage|"scan"|"help"|"request-queue"|"picking-queue"|"approval-queue")=>(PROCUREMENT_PAGES as readonly string[]).includes(page)?"/workforce/procurement/"+page:"/workforce/stores/"+page;
 
 function useLang():Lang{const [raw]=useShellLanguage();return raw==="fr"?"fr":"en";}
-const NOT_BUILT={en:"Not available yet: no service records this step.",fr:"Pas encore disponible : aucun service n’enregistre cette étape."};
+const NOT_BUILT={en:"Not available yet.",fr:"Pas encore disponible."};
 
 /** One drawn stock office page with no service yet. */
 export function StockSpecRoute({page}:{page:StockSpecPage}){
@@ -78,7 +78,7 @@ export function StockScan(){
  const label=fr?"Code-barres, code article ou lot":"Barcode, item code or batch";
  const withCode=(codes??[]).filter(r=>str(r.sku));
  return <StockShell>
-  <Head variant="stock" icon={ScanBarcode} title={fr?"Scanner":"Scan"} sub={fr?"Scannez ou saisissez un code-barres, un code article ou un numéro de lot. Un lecteur USB écrit dans cette case. La lecture par caméra reste à construire":"Scan or type a barcode, item code or batch number. A USB scanner types into this box. Camera scanning is to be built"}
+  <Head variant="stock" icon={ScanBarcode} title={fr?"Scanner":"Scan"} sub={fr?"Scannez ou saisissez un code-barres, un code article ou un numéro de lot. Un lecteur USB écrit dans cette case.":"Scan or type a barcode, item code or batch number. A USB scanner types into this box."}
    actions={<button type="button" className={cx("button-primary",css.btn)} onClick={()=>setAsking(true)}><ScanBarcode aria-hidden="true"/>{fr?"Saisir un code-barres":"Enter a barcode"}</button>}/>
   <StockDialog open={asking} title={fr?"Scanner":"Scan"} lang={lang} onClose={()=>setAsking(false)}>
    <form onSubmit={e=>{e.preventDefault();if(!code.trim())return;setAsking(false);void go();}}>
@@ -293,6 +293,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
   {finding&&<StockFindDialog lang={lang} department={role==="requester"} onClose={()=>setFinding(false)} onOpen={(href,label)=>{rememberStockRecord(href,label);setResume({href,label});}}/>}
   {/* S350: one critical line naming every vital item that is out, for every office role but the requester (drawing). The full list is named, never cut. */}
   {role!=="requester"&&extra.vitalOut&&extra.vitalOut.length>0&&<CriticalAlerts label={w.alerts}><CriticalAlert id="vital-out" title={w.vitalOut(extra.vitalOut.map(v=>v.title).join(", "))} href={stockHref("items")} actionLabel={w.open}/></CriticalAlerts>}
+  {(role==="storekeeper"||role==="manager"||role==="auditor")&&<StockAgainstMovements lang={lang}/>}
   {role==="manager"||role==="auditor"||role==="requester"?<RoleHomeFigures role={role} lang={lang}/>:<Kpis label={w[role]} items={kpis}/>}
   <div className={css.split}>
    <section className={cx(css.card,css.flush)} aria-label={w.tabs[role][tab]}>

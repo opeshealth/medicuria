@@ -1,3 +1,4 @@
+/** Words of the cashier in English and French. */
 import { useA11y } from '../a11y/A11yProvider';
 
 const en = {

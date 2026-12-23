@@ -7,6 +7,8 @@
  * editor (the signing flow needs its reviewer step there). One command id per step per intent: a retry
  * after a lost answer replays the same commands, never a second document.
  */
+import {PaperSheetLine} from "../notes/PaperSheetLine";
+import {withPaperLine} from "../../lib/clinical/paper-sheet";
 import {useEffect,useRef,useState} from "react";
 import {Check,PenLine,X} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -139,6 +141,7 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
   </>}
   {kind==="discharge"&&<div className={styles.field}><label htmlFor="ndc-x2">{t.followUp}</label>
    <input id="ndc-x2" maxLength={500} value={extra2} onChange={e=>setExtra2(e.target.value)}/></div>}
+  <PaperSheetLine lang={lang==="fr"?"fr":"en"} onAdd={line=>setBody(v=>withPaperLine(v,line).slice(0,8000))}/>
   <div className={styles.field}><label htmlFor="ndc-body">{t.body} *</label>
    <textarea id="ndc-body" rows={6} maxLength={8000} value={body} aria-invalid={bad==="body"||undefined} aria-required="true" onChange={e=>setBody(e.target.value)}/></div>
   {savedNote?<p role="status">{t.savedDraft} <PatientTaskLink screen="M05-S02" patient={patientId} encounter={encounter} note={savedNote} className="button-secondary"><Check aria-hidden="true"/>{t.openEditor}</PatientTaskLink></p>:null}

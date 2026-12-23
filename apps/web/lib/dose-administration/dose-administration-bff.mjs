@@ -77,8 +77,8 @@ export const SCAN_UNAVAILABLE=Object.freeze(["SCANNER_UNAVAILABLE","WRISTBAND_UN
 export function parseBody(verb,v){
  switch(verb){
   case "check":{
-   const b=closed(v,["commandId","doseId","patientId","orderVersion","identityMethod","medication","doseValue","unit","route"],["scanRef","scanUnavailableReason"]);
-   if(!b||!id(b.commandId)||!id(b.doseId)||!id(b.patientId)||!version(b.orderVersion)||typeof b.identityMethod!=="string"||!TOKEN.test(b.identityMethod)||!given(b)||!opt(b,"scanRef",ref)||!opt(b,"scanUnavailableReason",x=>SCAN_UNAVAILABLE.includes(x))||(b.scanRef!==undefined&&b.scanUnavailableReason!==undefined))return null;
+   const b=closed(v,["commandId","doseId","patientId","orderVersion","identityMethod","medication","doseValue","unit","route"],["scanRef","scanUnavailableReason","givenAt","alreadyGiven"]);
+   if(!b||!id(b.commandId)||!id(b.doseId)||!id(b.patientId)||!version(b.orderVersion)||typeof b.identityMethod!=="string"||!TOKEN.test(b.identityMethod)||!given(b)||!opt(b,"scanRef",ref)||!opt(b,"scanUnavailableReason",x=>SCAN_UNAVAILABLE.includes(x))||!opt(b,"givenAt",when)||!opt(b,"alreadyGiven",x=>x===true&&b.givenAt!==undefined)||(b.scanRef!==undefined&&b.scanUnavailableReason!==undefined))return null;
    return Object.freeze({...b});
   }
   case "witness":{

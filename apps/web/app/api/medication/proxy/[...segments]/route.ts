@@ -1,3 +1,7 @@
+/**
+ * Web door to the prescribing service. Answers 503 until the module is switched on with its authorisation reference. The address shape and the size of
+ * what is sent are checked here; the service decides who may prescribe.
+ */
 import {handleMedicationRequest,moduleAuthorized,MAX_BODY} from "../../../../../lib/medication/medication-bff.mjs";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 export const runtime="nodejs";

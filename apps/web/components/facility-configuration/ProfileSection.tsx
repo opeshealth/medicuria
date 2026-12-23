@@ -1,4 +1,5 @@
 "use client";
+/** Hospital name, address, currency, language and formats. A save names the version it was read from, so two people cannot overwrite each other. */
 import {uuidV4} from "../../lib/uuid";
 import {RefreshCw,RotateCcw,Save,Trash2} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";

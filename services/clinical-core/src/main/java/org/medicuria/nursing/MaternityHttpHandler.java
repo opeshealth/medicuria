@@ -48,24 +48,28 @@ public final class MaternityHttpHandler {
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);
   this.gate=Objects.requireNonNull(gate);this.clock=Objects.requireNonNull(clock);
  }
+ private volatile org.medicuria.workflowrules.ServicePayment.Billing billing=org.medicuria.workflowrules.ServicePayment.UNCONFIGURED;
+ /** Whether planned care is paid (V1396). Not connected: nothing waits for a payment that nobody can confirm. */
+ public MaternityHttpHandler withServicePayment(org.medicuria.workflowrules.ServicePayment.Billing source){billing=Objects.requireNonNull(source);return this;}
  /** A parsed route: name and optional id. Null when the path is not a maternity route. Package-visible for MaternityHttpHandlerTest. */
  record Route(String name,UUID id){}
  static Route route(String path){
   if(path==null||!path.startsWith(B+"/"))return null;
   String[] p=path.substring(B.length()+1).split("/",-1);
-  if(p.length==1&&Set.of("settings","birth-alert-settings","newborn-settings","pressure-settings","pregnancies","labours","births","newborns","caesarean-calls").contains(p[0]))return new Route(p[0],null);
+  if(p.length==1&&Set.of("settings","birth-alert-settings","newborn-settings","pressure-settings","pregnancies","labours","births","newborns","caesarean-calls","vaccine-calendar","vaccines-due","planned-care").contains(p[0]))return new Route(p[0],null);
   if(p.length==3&&p[1].matches(U)){
    String key=p[0]+"/"+p[2];
    if(Set.of("pregnancies/background","pregnancies/visits","labours/readings","labours/birth","births/notification","newborns/tag-check","labours/caesarean","births/checks","births/care","newborns/confirmation",
-     "labours/caesarean-withdrawal","labours/closure","births/correction","pregnancies/checks").contains(key))
+     "labours/caesarean-withdrawal","labours/closure","births/correction","pregnancies/checks","pregnancies/planned-care","planned-care/start","planned-care/cancellation",
+     "children/vaccines","children/measurements","child-records/marks").contains(key))
     return new Route(key,UUID.fromString(p[1]));
   }
   return null;
  }
  static boolean allowed(String route,boolean read){
   return switch(route){
-   case "settings","birth-alert-settings","newborn-settings","pressure-settings","pregnancies","labours","pregnancies/visits","pregnancies/checks","labours/readings","births/checks","births/care"->true;
-   case "births","newborns","caesarean-calls"->read;
+   case "settings","birth-alert-settings","newborn-settings","pressure-settings","pregnancies","labours","pregnancies/visits","pregnancies/checks","labours/readings","births/checks","births/care","vaccine-calendar","children/vaccines","children/measurements"->true;
+   case "births","newborns","caesarean-calls","vaccines-due","planned-care"->read;
    default->!read;
   };
  }
@@ -73,7 +77,8 @@ public final class MaternityHttpHandler {
   return switch(code){
    case "permission_denied","forbidden","second_person_required"->403;
    case "not_found"->404;
-   case "version_conflict","conflict","labour_closed","labour_has_birth","no_caesarean_call","already_notified","already_recorded","tag_not_checked"->409;
+   case "version_conflict","conflict","labour_closed","labour_has_birth","no_caesarean_call","already_notified","already_recorded","tag_not_checked",
+    "payment_required","payment_price_missing","payment_first_off","already_planned","already_started","plan_ended"->409;
    case "module_not_authorized","unavailable"->503;
    default->422;
   };
@@ -83,6 +88,7 @@ public final class MaternityHttpHandler {
  private static String optText(Map<String,Object> b,String k){return b.get(k)==null?null:text(b,k);}
  private static long num(Map<String,Object> b,String k){if(!(b.get(k) instanceof Long n))throw new IllegalArgumentException(k);return n;}
  private static BigDecimal dec(Map<String,Object> b,String k){Object v=b.get(k);if(v instanceof Long n)return BigDecimal.valueOf(n);if(v instanceof BigDecimal d)return d;throw new IllegalArgumentException(k);}
+ private static BigDecimal optDec(Map<String,Object> b,String k){return b.get(k)==null?null:dec(b,k);}
  /** Optional version check: the settings-area form sends none (the change is serialised by an advisory lock and versioned). */
  private static Long optNum(Map<String,Object> b,String k){return b.get(k)==null?null:num(b,k);}
  private static boolean bool(Map<String,Object> b,String k){if(!(b.get(k) instanceof Boolean v))throw new IllegalArgumentException(k);return v;}
@@ -121,7 +127,8 @@ public final class MaternityHttpHandler {
    UUID patientFilter=null;String stateFilter=null;var period=MaternityJdbc.Period.ALL;
    String q=uri.getRawQuery();
    if(q!=null){
-    if(read&&(r.name().equals("births")||r.name().equals("newborns"))){
+    if(read&&r.name().equals("births")&&q.matches("patientId="+U))patientFilter=UUID.fromString(q.substring(10));
+    else if(read&&(r.name().equals("births")||r.name().equals("newborns"))){
      try{period=period(q);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
     }else{
     boolean ok=read&&q.matches("(patientId="+U+"|state=(ACTIVE|DELIVERED|CLOSED))")&&
@@ -148,7 +155,8 @@ public final class MaternityHttpHandler {
     if(raw.length>MAX_BYTES||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
     try{b=NursingJson.parseRichObject(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    }
-   var svc=new MaternityJdbc(connections,authRef.get(),newbornPatients);
+   var svc=new MaternityJdbc(connections,authRef.get(),newbornPatients);var child=new ChildHealthJdbc(connections,authRef.get());
+   var planned=new MaternityPlannedCare(connections,authRef.get(),billing);
    try{
     if(read){
      Object out=switch(r.name()){
@@ -161,10 +169,15 @@ public final class MaternityHttpHandler {
       case "pregnancies/visits"->svc.visits(a,r.id());
       case "labours"->svc.labours(a,stateFilter);
       case "labours/readings"->svc.readings(a,r.id());
-      case "births"->svc.births(a,period);
+      case "births"->patientFilter==null?svc.births(a,period):svc.birthsOf(a,patientFilter);
       case "caesarean-calls"->svc.caesareanCalls(a);
+      case "planned-care"->planned.open(a);
       case "births/checks"->svc.postnatalChecks(a,r.id());
       case "births/care"->svc.newbornCare(a,r.id());
+      case "vaccine-calendar"->child.calendar(a);
+      case "vaccines-due"->child.vaccinesDue(a,now);
+      case "children/vaccines"->child.vaccines(a,r.id());
+      case "children/measurements"->child.measurements(a,r.id());
       default->svc.newborns(a,period);
      };
      send(x,200,NursingJson.render(out),rid);return;
@@ -178,6 +191,12 @@ public final class MaternityHttpHandler {
       yield svc.background(a,uuid(b.get("commandId")),r.id(),num(b,"expectedVersion"),text(b,"hivStatus"),optText(b,"risk"),optDate(b,"dueDate"),optText(b,"bloodGroup"),now);}
      case "pregnancies/visits"->{allow(b,Set.of("commandId","bloodPressure","weightKg","nextVisitOn"),Set.of("fundalHeightCm","fetalHeartRate","note"));
       yield svc.recordVisit(a,uuid(b.get("commandId")),r.id(),text(b,"bloodPressure"),dec(b,"weightKg"),optNum(b,"fundalHeightCm"),optNum(b,"fetalHeartRate"),optText(b,"note"),date(b,"nextVisitOn"),now);}
+     case "pregnancies/planned-care"->{allow(b,Set.of("commandId","kind"),Set.of("birthMode"));
+      yield planned.plan(a,uuid(b.get("commandId")),r.id(),text(b,"kind"),optText(b,"birthMode"),now);}
+     case "planned-care/start"->{allow(b,Set.of("commandId"),Set.of("paymentOverrideReason"));
+      yield planned.start(a,uuid(b.get("commandId")),r.id(),optText(b,"paymentOverrideReason"),now);}
+     case "planned-care/cancellation"->{allow(b,Set.of("commandId","reason"),Set.of());
+      yield planned.cancel(a,uuid(b.get("commandId")),r.id(),text(b,"reason"),now);}
      case "labours"->{allow(b,Set.of("commandId","pregnancyId","bed","membranes"),Set.of());
       yield svc.startLabour(a,uuid(b.get("commandId")),uuid(b.get("pregnancyId")),text(b,"bed"),text(b,"membranes"),now);}
      case "labours/readings"->{allow(b,Set.of("commandId","dilationCm","fetalHeartRate","contractionsPer10Min","bloodPressure"),Set.of("note","takenAt"));
@@ -212,6 +231,14 @@ public final class MaternityHttpHandler {
        new MaternityJdbc.CheckMeasures(optNum(b,"bloodLossMl"),optText(b,"bloodPressure"),optNum(b,"pulse"),b.get("temperatureC")==null?null:dec(b,"temperatureC")),now);}
      case "births/care"->{allow(b,Set.of("commandId","care"),Set.of());
       yield svc.recordNewbornCare(a,uuid(b.get("commandId")),r.id(),text(b,"care"),now);}
+     case "vaccine-calendar"->{allow(b,Set.of("commandId","vaccine","doseNumber","dueAgeDays","inUse","reasonCode"),Set.of());
+      yield child.changeCalendar(a,uuid(b.get("commandId")),text(b,"vaccine"),num(b,"doseNumber"),num(b,"dueAgeDays"),bool(b,"inUse"),text(b,"reasonCode"),now);}
+     case "children/vaccines"->{allow(b,Set.of("commandId","vaccine","doseNumber","givenOn","givenElsewhere"),Set.of("lot","nextDueOn","note"));
+      yield child.recordVaccine(a,uuid(b.get("commandId")),r.id(),new ChildHealthJdbc.Dose(text(b,"vaccine"),num(b,"doseNumber"),optText(b,"lot"),date(b,"givenOn"),optDate(b,"nextDueOn"),bool(b,"givenElsewhere"),optText(b,"note")),now);}
+     case "children/measurements"->{allow(b,Set.of("commandId","measuredOn"),Set.of("weightKg","heightCm","headCm","note"));
+      yield child.measure(a,uuid(b.get("commandId")),r.id(),date(b,"measuredOn"),optDec(b,"weightKg"),optDec(b,"heightCm"),optDec(b,"headCm"),optText(b,"note"),now);}
+     case "child-records/marks"->{allow(b,Set.of("commandId","kind","words"),Set.of());
+      yield child.mark(a,uuid(b.get("commandId")),r.id(),text(b,"kind"),text(b,"words"),now);}
      default->throw new IllegalArgumentException("route");
     };
     Map<String,Object> m=new LinkedHashMap<>(res.body());m.put("replay",res.replayed());

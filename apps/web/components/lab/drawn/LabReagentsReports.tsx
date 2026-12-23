@@ -9,6 +9,7 @@
  * universal letterhead like the bench worklist and exported as CSV from the same read. Money stays in billing:
  * its report carries the verified-test counts and says amounts are not in the laboratory service.
  */
+import {formatMinor} from "../../../lib/billing-and-cashier/format";
 import {DateInput} from "../../ui/DateInput";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {createPortal} from "react-dom";
@@ -150,7 +151,7 @@ export function Reagents({t}:{t:LabPageText}){
    <span className={css.spacer}/>
    <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} aria-haspopup="dialog" onClick={()=>ask()}><Send aria-hidden="true"/>{t.requestFromStore}</button>
   </div>
-  <p className={css.hint}>{t.rgMarkerNote}</p>
+  <p className={css.hint} style={{marginBlock:8}}>{t.rgMarkerNote}</p>
   {done&&<p className={css.okNote} role="status">{lt.saved}</p>}
   {sent&&<p className={css.okNote} role="status">{t.rgRequestSent} <Link href={"/workforce/stock-requests/"+sent}>{sent}</Link></p>}
   <SidePanel open={asking} onClose={()=>setAsking(false)} title={t.requestFromStore} closeLabel={t.close}>
@@ -273,8 +274,8 @@ export function Reports({t}:{t:LabPageText}){
   void billingCall<Row[]>("GET","lab-money",{query:{from,to}}).then(r=>{if(live)setMoney(r.ok&&Array.isArray(r.data)?r.data:"refused");});
   return()=>{live=false;};
  },[report,data]);
- const amount=(minor:unknown,cur:unknown)=>{const m=Number(minor),c=s(cur);if(!Number.isFinite(m))return "—";let dp=0;try{dp=new Intl.NumberFormat("en",{style:"currency",currency:c}).resolvedOptions().maximumFractionDigits??0;}catch{dp=0;}
-  return (m/10**dp).toLocaleString(undefined,{minimumFractionDigits:dp,maximumFractionDigits:dp})+" "+c;};
+ const amount=(minor:unknown,row:Row)=>{const m=Number(minor),c=s(row.currency);if(!Number.isFinite(m))return "—";let dp=0;try{dp=new Intl.NumberFormat("en",{style:"currency",currency:c}).resolvedOptions().maximumFractionDigits??0;}catch{dp=0;}
+  return formatMinor(Math.round(m),dp,s(lang==="fr"?row.currencyNameFr:row.currencyNameEn)||c,lang==="fr"?"fr":"en");};
  useEffect(()=>{
   if(!printedAt)return;
   document.body.dataset.labPrint="reports";
@@ -333,9 +334,9 @@ export function Reports({t}:{t:LabPageText}){
     rows:(stock.lots??[]).map(l=>[l.title,l.lot||"—","—","—","—","—",num(l.onHand),l.expiryDate||"—","—"])};
    default:return Array.isArray(money)
     ?{note:money.length?"":t.repMoneyNone,head:[t.cols.test,t.repTestsBilledMoney,t.repAmount,t.repPaid,t.repFreeProgrammes],
-      rows:money.map(r=>[s(r.description)||s(r.chargeCode),num(r.testsBilled),amount(r.billedMinor,r.currency),amount(r.paidMinor,r.currency),num(r.freeTests)]),
+      rows:money.map(r=>[s(r.description)||s(r.chargeCode),num(r.testsBilled),amount(r.billedMinor,r),amount(r.paidMinor,r),num(r.freeTests)]),
       // Amounts are added only when every line is in the same currency.
-      total:money.length?[t.repTotal,num(sum(money,"testsBilled")),oneCurrency?amount(sum(money,"billedMinor"),money[0].currency):"—",oneCurrency?amount(sum(money,"paidMinor"),money[0].currency):"—",num(sum(money,"freeTests"))]:undefined}
+      total:money.length?[t.repTotal,num(sum(money,"testsBilled")),oneCurrency?amount(sum(money,"billedMinor"),money[0]):"—",oneCurrency?amount(sum(money,"paidMinor"),money[0]):"—",num(sum(money,"freeTests"))]:undefined}
     :{note:t.repMoneyNote,head:[t.cols.test,t.repTestsBilled,t.repAmount],
     rows:byTest.map(r=>[testNames(r.testCode),num(r.verified),"—"]),total:byTest.length?[t.repTotal,num(sum(byTest,"verified")),"—"]:undefined};
   }
@@ -396,15 +397,15 @@ export function Reports({t}:{t:LabPageText}){
   <p className={css.foot}>{signature}</p>
   {(printedAt||previewAt)&&data&&(()=>{
    const stamp=printedAt||previewAt;
-   const line=signature+` (${showTime(s(data.periodStart))} - ${showTime(s(data.periodEnd))})`;
+   const line=signature+` (${showTime(s(data.periodStart),{zone:true})} - ${showTime(s(data.periodEnd),{zone:true})})`;
    const sheet=(x:ReportTable)=><table><thead><tr>{x.head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
     <tbody>{x.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}{totalRow(x)}</tbody></table>;
    const grid=<>{sheet(table)}{origin&&sheet(origin)}{table.note&&<p>{table.note}</p>}</>;
    const paper=<>
     <PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/>
-    <PrintTitle title={t.reportNames[report]} lang={lang} date={showTime(stamp)}/>
+    <PrintTitle title={t.reportNames[report]} lang={lang} date={showTime(stamp,{zone:true})}/>
     <p>{line}</p>{grid}
-    <PrintFooter model={model} lang={lang} printedAt={showTime(stamp)} printedBy={person||null}/>
+    <PrintFooter model={model} lang={lang} printedAt={showTime(stamp,{zone:true})} printedBy={person||null}/>
    </>;
    return <>
     {previewAt&&<LabPaperPreview title={t.reportNames[report]} lang={lang} paper={paper} onClose={()=>setPreviewAt("")} printDisabled={!!printedAt} onPrint={()=>setPrintedAt(new Date().toISOString())}

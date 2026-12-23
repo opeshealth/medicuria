@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+/** Duty timetable of the week by department. */
+import React, { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText, Card, Screen } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
@@ -6,6 +7,10 @@ import { minTarget, space, colors } from '../../src/theme';
 import { getTimetable, shiftWeek, Timetable, TimetableShift } from '../../src/timetable/api';
 import { Avatar, Bar, hh, isNight, OffBlock, ShiftBlock, StatusDot, StatusLine, statusText } from '../../src/timetable/ui';
 import { useT } from '../../src/i18n/timetable';
+import { ApiError } from '../../src/api/client';
+import { bi, own } from '../../src/drawn/wire/office/base';
+import { SHIFT } from '../../src/drawn/wire/office/decisions';
+import { hospitalToday, showAs } from '../../src/drawn/wire/util';
 
 function Pill({ label, a11y, onPress, wide }: { label: string; a11y: string; onPress: () => void; wide?: boolean }) {
   const { palette, highContrast } = useA11y();
@@ -21,17 +26,13 @@ function Pill({ label, a11y, onPress, wide }: { label: string; a11y: string; onP
   );
 }
 
-const todayIso = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+const todayIso = () => hospitalToday();
 
 export default function TimetableScreen() {
   const t = useT();
   const { palette, language, highContrast } = useA11y();
   const { width } = useWindowDimensions();
   const tablet = width >= 768;
-  const locale = language === 'fr' ? 'fr-FR' : 'en-GB';
   const [data, setData] = useState<Timetable | null>(null);
   const [week, setWeek] = useState<string | undefined>(undefined);
   const [day, setDay] = useState<string>(todayIso());
@@ -45,18 +46,22 @@ export default function TimetableScreen() {
       setData(r);
       setError(null);
       setDay((d) => (r.days.includes(d) ? d : r.days.includes(todayIso()) ? todayIso() : r.days[0]));
-    } catch {
-      setError(t.loadError);
-      AccessibilityInfo.announceForAccessibility(t.loadError);
+    } catch (e) {
+      const m = e instanceof ApiError && e.status === 403 ? e.message : t.loadError;
+      setError(m);
+      AccessibilityInfo.announceForAccessibility(m);
     }
   }, [t]);
 
 // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(week); }, [load, week]);
 
-  const dayLabel = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00:00`).toLocaleDateString(locale, opts);
+  const dayLabel = (iso: string, opts: Intl.DateTimeFormatOptions) => showAs(iso, opts, language);
   const range = data ? `${dayLabel(data.days[0], { day: 'numeric' })} – ${dayLabel(data.days[6], { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
   const describe = (s: TimetableShift) => t.shiftLabel(isNight(s) ? t.night : t.day, hh(s.starts_at), hh(s.ends_at), statusText(t, s.attendance, s.starts_at) ?? '');
+
+  // The rosters give the shift's name; an old answer gives the person's job.
+  const roleName = (r: string) => t.roles[r] ?? (r ? bi(own(SHIFT, r), language === 'fr' ? 'fr' : 'en') : '');
 
   const go = (by: number) => {
     if (!data) return;
@@ -99,7 +104,7 @@ export default function TimetableScreen() {
                 <Avatar name={r.user.name} />
                 <View style={{ flex: 1 }}>
                   <AppText variant="secondary" weight="medium" numberOfLines={1}>{r.user.name}</AppText>
-                  <AppText variant="caption" weight="regular" color={palette.steelGrey} numberOfLines={1}>{[t.roles[r.role] ?? r.role, r.place].filter(Boolean).join(' · ')}</AppText>
+                  <AppText variant="caption" weight="regular" color={palette.steelGrey} numberOfLines={1}>{[roleName(r.role), r.place].filter(Boolean).join(' · ')}</AppText>
                 </View>
               </View>
               {data.days.map((d) => (
@@ -152,7 +157,7 @@ export default function TimetableScreen() {
               <Avatar name={r.user.name} />
               <View style={{ flex: 1 }}>
                 <AppText weight="medium" numberOfLines={1}>{r.user.name}</AppText>
-                <AppText variant="caption" weight="regular" color={palette.steelGrey} numberOfLines={1}>{[t.roles[r.role] ?? r.role, r.place].filter(Boolean).join(' · ')}</AppText>
+                <AppText variant="caption" weight="regular" color={palette.steelGrey} numberOfLines={1}>{[roleName(r.role), r.place].filter(Boolean).join(' · ')}</AppText>
               </View>
               <View style={{ width: 112, gap: space(1.5) }}>
                 {items.length === 0 ? <OffBlock /> : items.map((s) => (
@@ -170,7 +175,8 @@ export default function TimetableScreen() {
     </>
   ) : null;
 
-  const month = data ? (
+  // Rosters carry no worked shifts: without a month the card would say, wrongly, that nobody worked.
+  const month = data?.month.label ? (
     <Card>
       <View>
         <AppText weight="semibold" accessibilityRole="header">{t.monthTitle(data.month.label)}</AppText>

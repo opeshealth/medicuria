@@ -15,7 +15,7 @@ import {call as content} from "../../content/client";
 import {uuidV4} from "../../uuid";
 import {mayRead} from "../../app-shell/viewer-access";
 import {call as operations,OperationsError} from "../../facility-configuration/api";
-import {showDate,showTime} from "../../facility-profile";
+import {showDate,showTime,facilityToday} from "../../facility-profile";
 import {stateWord as word} from "../../../components/reliability/state-words";
 import {titleIn} from "../../service-names";
 import {screenPath} from "../../app-shell/workforce-routes.mjs";
@@ -99,6 +99,8 @@ const row=(key:string,st:string,v:Record<string,string>,x:Partial<Row>={}):Row=>
 /* ---- M33: accounts, privileges, sessions, emergency access (screens service) and requests, grants, profiles (grant-admin service) ---- */
 type R=Record<string,unknown>;
 const screensList=async(path:string):Promise<ReadResult>=>listOf(await access<unknown>("GET",path,{base:SCREENS}) as Plain);
+/** The answer for a list this person is known not to be allowed to read: it is not asked for. */
+const NOT_YOURS:ReadResult={ok:false,kind:"forbidden",code:"authority_denied"};
 const grantList=async(path:string):Promise<ReadResult>=>listOf(await access<unknown>("GET",path) as Plain);
 const post=async(path:string,body:unknown,base?:string):Promise<ActResult>=>{
  const r=await access<unknown>("POST",path,{body,base});
@@ -122,7 +124,7 @@ const wfIntents=new Map<string,string>();
 const wfPost=async(intent:string,path:string,body:R):Promise<ActResult>=>{
  let cmd=wfIntents.get(intent);if(!cmd){cmd=uuidV4();wfIntents.set(intent,cmd);}
  const r=await access<unknown>("POST",path,{body:{...body,commandId:cmd},base:WORKFORCE});
- if(r.ok||(r.status>0&&r.status<500))wfIntents.delete(intent);
+ if(r.ok||(r.status>0&&r.status<500&&r.status!==401))wfIntents.delete(intent);
  return r.ok?{ok:true}:refusal(r);
 };
 type Lifecycle={roles:R[];accountChanges:R[]};
@@ -211,7 +213,11 @@ const reviewState=(st:unknown)=>{const c=s(st).toUpperCase();return c==="PENDING
 const minutes=(a:unknown,b:unknown)=>{const x=Date.parse(s(a)),y=Date.parse(s(b));return Number.isNaN(x)||Number.isNaN(y)?"":String(Math.max(0,Math.round((y-x)/60000)));};
 const review=(decision:"ACCEPTED"|"ESCALATED"):Wire=>({run:async (row,v)=>post("break-glass/"+row.key+"/review",{decision,note:s(v.why).trim()},SCREENS)});
 const EMERGENCY:Binding={
- read:()=>screensList("break-glass"),
+ // Who sees this list is written in the identity database, not in the sign-in: the page asks first what this person may do there.
+ read:async()=>{
+  const mine=await access<{emergencyAccess?:unknown}>("GET","my-authorities",{base:SCREENS});
+  return mine.ok&&Array.isArray(mine.data.emergencyAccess)&&!mine.data.emergencyAccess.length?NOT_YOURS:screensList("break-glass");
+ },
  map:(r,ctx)=>row(s(r.grant_id),reviewState(r.review_status),{who:ctx.who(r.actor_id),patient:ctx.patient(r.resource_ref),reason:s(r.reason),mins:minutes(r.granted_at,r.expires_at),did:joinWords(r.permissions,ctx.lang)},
   {title:ctx.who(r.actor_id),at:s(r.granted_at),urgent:Boolean(r.overdue)}),
  patientRefs:r=>[r.resource_ref],
@@ -261,7 +267,7 @@ const REVIEWS:Binding={
  why:["The list shows the access held today; the service does not record when it was last used or a periodic review, so Start a review and Keep the access have no step yet. Removing an access works at once.",
   "La liste montre l’accès détenu aujourd’hui ; le service n’enregistre ni le dernier usage ni une revue périodique : Lancer une revue et Maintenir l’accès n’ont pas encore d’étape. Retirer un accès agit tout de suite."],
  acts:{revoke:{
-  check:v=>{const at=s(v.at);return at&&at>new Date().toISOString().slice(0,10)?"at":s(v.why).trim().length>=5?null:"reason";},
+  check:v=>{const at=s(v.at);return at&&at>facilityToday()?"at":s(v.why).trim().length>=5?null:"reason";},
   run:async (row,v)=>post("grants/revoke",{actorId:row.key,reason:s(v.why).trim()})
  }}
 };
@@ -340,7 +346,7 @@ const contentList=async(path:string,query:Record<string,string|number>={page:0,s
 const versions=new Map<string,number>();
 const contentPost=async(path:string,body:unknown):Promise<ActResult>=>{const r=await content<unknown>("POST",path,{body});return r.ok?{ok:true}:{ok:false,code:r.code};};
 const COMPETENCY:Binding={
- read:()=>contentList("governance/competencies"),
+ read:async()=>mayRead("competencies")?contentList("governance/competencies"):NOT_YOURS,
  map:(r,ctx)=>{const live=!r.revokedAt&&Date.parse(s(r.validUntil))>Date.now();
   return row(s(r.id),r.revokedAt?"RETIRED":live?"ACTIVE":"CLOSED",{who:ctx.who(r.reviewerId),mod:s(r.moduleId),to:dateOnly(r.validUntil,ctx.lang),ev:[s(r.qualification),s(r.registrationRef),s(r.evidenceRef)].filter(Boolean).join(" · ")},
    {title:ctx.who(r.reviewerId),at:s(r.verifiedAt),by:ctx.who(r.verifiedBy),
@@ -442,14 +448,14 @@ const opsIntents=new Map<string,string>();
 const opsTransition=async(module:string,row:Row,action:string,fields:Record<string,unknown>={}):Promise<ActResult>=>{
  const intent=module+"|"+row.key+"|"+action;let cmd=opsIntents.get(intent);if(!cmd){cmd=uuidV4();opsIntents.set(intent,cmd);}
  try{await operations(module+"/items/"+row.key+"/transitions",{method:"POST",body:{action,expectedVersion:versions.get("o:"+row.key)??0,commandId:cmd,fields}});opsIntents.delete(intent);return {ok:true};}
- catch(e){if(e instanceof OperationsError&&e.status>0&&e.status<500)opsIntents.delete(intent);return {ok:false,code:e instanceof OperationsError?e.message:"unavailable"};}
+ catch(e){if(e instanceof OperationsError&&e.status>0&&e.status<500&&e.status!==401)opsIntents.delete(intent);return {ok:false,code:e instanceof OperationsError?e.message:"unavailable"};}
 };
 const opsPost=async(path:string,body:unknown):Promise<ActResult>=>{try{await operations(path,{method:"POST",body});return {ok:true};}catch(e){return {ok:false,code:e instanceof OperationsError?e.message:"unavailable"};}};
 const tplFields=new Map<string,R>();
 const opsCreate=async(module:string,recordType:string,fields:R,intentKey:string):Promise<ActResult>=>{
  const intent=module+"|"+intentKey;let cmd=opsIntents.get(intent);if(!cmd){cmd=uuidV4();opsIntents.set(intent,cmd);}
  try{await operations(module+"/items",{method:"POST",body:{recordType,commandId:cmd,fields}});opsIntents.delete(intent);return {ok:true};}
- catch(e){if(e instanceof OperationsError&&e.status>0&&e.status<500)opsIntents.delete(intent);return {ok:false,code:e instanceof OperationsError?e.message:"unavailable"};}
+ catch(e){if(e instanceof OperationsError&&e.status>0&&e.status<500&&e.status!==401)opsIntents.delete(intent);return {ok:false,code:e instanceof OperationsError?e.message:"unavailable"};}
 };
 /** One command id per intended step, kept until the service answers, so a retry after a lost reply makes no duplicate. */
 const intentOf=(k:string)=>{let c=opsIntents.get(k);if(!c){c=uuidV4();opsIntents.set(k,c);}return c;};
@@ -698,11 +704,10 @@ const BACKUPS:Binding={
  acts:{verify:{noReason:true,check:v=>{const x=s(v.res).trim();return x&&x.length<=500?null:"res";},
   run:async (row,v)=>relPost("backups/"+row.key+"/artifact-verification",{restoreReadinessEvidence:s(v.res).trim()})}},
  read:()=>pageList(reliability("GET","backups",{query:{page:0,size:50}})),
- /* Back up now: one encrypted full backup of every configured database (the service's own targets), under the key reference given. */
- toolAdd:{now:[{k:"keyRef",en:"Encryption key reference",fr:"Référence de la clé de chiffrement",type:"text",opts:"",req:true}]},
- tools:{now:async(_items,_ctx,v)=>{
-  const keyRef=s(v?.keyRef).trim();if(!/^[A-Za-z0-9._:-]{1,80}$/.test(keyRef))return {ok:false,code:"keyRef"};
-  const sc=await reliability<{targets?:string[]}>("GET","backup-schedule");if(!sc.ok)return {ok:false,code:sc.code};
+ /* Back up now: one encrypted full backup of every configured database (the service's own targets), with the key the automatic backups use. */
+ tools:{now:async()=>{
+  const sc=await reliability<{targets?:string[];keyRef?:string|null}>("GET","backup-schedule");if(!sc.ok)return {ok:false,code:sc.code};
+  const keyRef=s(sc.data.keyRef);if(!keyRef)return {ok:false,code:"backup_key_unavailable"};
   const targets=sc.data.targets??[];if(!targets.length)return {ok:false,code:"backup_target_unknown"};
   for(const target of targets){const r=await reliability<unknown>("POST","backup-runs",{body:{target,keyRef}});if(!r.ok)return {ok:false,code:r.code};}
   return {ok:true,text:"done"};}},

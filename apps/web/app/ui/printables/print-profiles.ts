@@ -1,3 +1,4 @@
+/** Paper size, columns and signatures of each printable document, and which ones need an approved source before they are used. */
 import type {PrintTemplate} from "./registry";
 
 export type PrintMedia="a4-portrait"|"a4-landscape"|"a5-proof"|"label-proof"|"receipt-proof";

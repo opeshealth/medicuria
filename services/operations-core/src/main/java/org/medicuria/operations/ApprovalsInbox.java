@@ -46,7 +46,7 @@ public final class ApprovalsInbox {
   long limit=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M21","two_signatures_above_minor");
   List<Map<String,Object>> out=new ArrayList<>();
   for(var r:jdbc.queryForList(
-   "SELECT i.id,i.created_by,i.fields->>'title' AS title,i.fields->>'amountMinor' AS amount,i.fields->>'currency' AS currency,i.updated_at,i.version,s.signer "+
+   "SELECT i.id,i.created_by,i.fields->>'title' AS title,i.fields->>'description' AS reason,i.fields->>'costCentre' AS cost_centre,i.fields->>'amountMinor' AS amount,i.fields->>'currency' AS currency,i.updated_at,i.version,s.signer "+
    "FROM medicuria_operations.items i LEFT JOIN medicuria_operations.m21_requisition_signatures s ON s.cell_id=i.cell_id AND s.facility_id=i.facility_id AND s.item_id=i.id "+
    "WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M21' AND i.record_type='REQUISITION' AND i.status='SUBMITTED' AND i.created_by<>? "+
    "AND (s.signer IS NULL OR s.signer<>?) AND NOT EXISTS(SELECT 1 FROM medicuria_operations.procurement_conflict_declarations d "+
@@ -61,6 +61,20 @@ public final class ApprovalsInbox {
    m.put("since",String.valueOf(r.get("updated_at")));m.put("version",r.get("version"));
    m.put("stage",!two?"APPROVE":r.get("signer")==null?"FIRST_SIGNATURE":"SECOND_SIGNATURE");
    m.put("twoSignatures",two);m.put("decidePermission","m21:approve");
+   // What the approver decides on: why it is asked, which department pays, and the quotations received so far.
+   m.put("reason",r.get("reason"));m.put("costCentre",r.get("cost_centre"));m.put("quotes",quotes(a,(UUID)r.get("id")));
+   out.add(m);
+  }
+  return out;
+ }
+
+ /** The quotations of one requisition, cheapest first; an expired one stays in the list and says so. */
+ private List<Map<String,Object>> quotes(Actor a,UUID item){
+  List<Map<String,Object>> out=new ArrayList<>();
+  for(var q:jdbc.queryForList("SELECT quote_ref,amount_minor,currency,(valid_until<medicuria_operations.hospital_today()) AS expired FROM medicuria_operations.procurement_quotations "+
+   "WHERE cell_id=? AND facility_id=? AND item_id=? ORDER BY amount_minor,quote_ref LIMIT 20",a.cell(),a.facility(),item)){
+   Map<String,Object> m=new LinkedHashMap<>();
+   m.put("quoteRef",q.get("quote_ref"));m.put("amountMinor",q.get("amount_minor"));m.put("currency",String.valueOf(q.get("currency")).trim());m.put("expired",q.get("expired"));
    out.add(m);
   }
   return out;
@@ -69,14 +83,14 @@ public final class ApprovalsInbox {
  private List<Map<String,Object>> stockRequests(Actor a){
   List<Map<String,Object>> out=new ArrayList<>();
   for(var r:jdbc.queryForList(
-   "SELECT r.request_no,r.requested_by,r.unit_code,r.priority,r.needed_by,r.submitted_at,r.version FROM medicuria_operations.stock_requests r "+
+   "SELECT r.request_no,r.requested_by,r.unit_code,r.priority,r.reason,r.needed_by,r.submitted_at,r.version FROM medicuria_operations.stock_requests r "+
    "WHERE r.cell_id=? AND r.facility_id=? AND r.status='SUBMITTED' AND r.requested_by<>? ORDER BY r.submitted_at NULLS LAST,r.request_no LIMIT ?",
    a.cell(),a.facility(),a.actor(),LIMIT)){
    Map<String,Object> m=new LinkedHashMap<>();
    m.put("source","M22");m.put("kind","STOCK_REQUEST");m.put("id",r.get("request_no"));m.put("requestedBy",String.valueOf(r.get("requested_by")));
    m.put("title","Stock request "+r.get("request_no")+" ("+r.get("unit_code")+")");m.put("priority",r.get("priority"));
    m.put("neededBy",String.valueOf(r.get("needed_by")));m.put("since",String.valueOf(r.get("submitted_at")));m.put("version",r.get("version"));
-   m.put("decidePermission","m22:approve");
+   m.put("reason",r.get("reason"));m.put("decidePermission","m22:approve");
    out.add(m);
   }
   return out;

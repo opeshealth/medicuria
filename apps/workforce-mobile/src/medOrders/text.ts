@@ -1,3 +1,4 @@
+/** Words of medicine orders in English and French. */
 import { useA11y } from '../a11y/A11yProvider';
 const en = {
   title: 'Medicine orders', loading: 'Reading medicine orders…', retry: 'Try again', none: 'No active medicine orders.', reason: 'Reason', reasonNeeded: 'Choose a reason.',

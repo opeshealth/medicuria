@@ -15,7 +15,9 @@ const rows = readFileSync(`${init}/job-accounts.catalog`, "utf8").split("\n").fi
 const catalogKeys = readFileSync(`${init}/personas.catalog`, "utf8").split("\n").filter((l) => l && !l.startsWith("#")).map((l) => l.split("|")[1]);
 // Not staff jobs: a patient, a wall display and the test-only account (SPEC-job-roles, "Accounts that are not jobs").
 // The access administrator job was retired on 22 December 2026 (0ddaa5e5a): its approver account stays for the browser checks, in no job.
-const NOT_A_JOB = ["patient", "portalpatient", "queuedisplay", "revoked", "pharmacistdenied", "identityreviewer"];
+const NOT_A_JOB = ["patient", "portalpatient", "queuedisplay", "revoked", "pharmacistdenied", "identityreviewer",
+  // The HIV and tuberculosis follow-up is confidential: the hospital chooses the job that sees it (23 December 2026).
+  "followupcare"];
 
 test("37 jobs, each with a unique key and at least one member", () => {
   assert.equal(rows.length, 37);
@@ -28,6 +30,8 @@ test("37 jobs, each with a unique key and at least one member", () => {
 // kitchen menus have staff self-service and stock requests). Anything else in two jobs is still refused.
 const SHARED = {
   analyticsviewer: ["jobdoctor", "jobstatistician"],
+  // Owner, 23 December 2026: whoever can be head of a department reads the activity log of that department.
+  departmenthead: ["jobbiomedicalandfacilitiestechnician", "jobbloodbankscientist", "jobdietitian", "jobdoctor", "jobfinancemanager", "jobhrofficer", "jobinsuranceofficer", "joblaboratorymanager", "jobmedicaldirector", "jobmedicalrecordsofficer", "jobnurse", "jobpharmacist", "jobradiologist", "jobreceptionist", "jobspecialistdoctor", "jobstorekeeper", "jobsurgeon", "jobtransportofficer", "jobwardmanager"],
   // Owner decision of 21 December 2026 (9b08b7846): the laboratory manager also enters and verifies results.
   labtech: ["joblaboratorymanager", "joblaboratoryscientist"],
   // 22 December 2026: the scientist proposes a range or a test (lab:config_propose); only the manager approves (labconfigchecker stays with one job).
@@ -99,7 +103,43 @@ test("a job account holds what its members hold together, is a new person, and a
   const before = [readFileSync(join(dir, "issuer/personas.txt"), "utf8"), roster, readFileSync(join(dir, "seed/ops_grants.txt"), "utf8")];
   run();
   assert.deepEqual([readFileSync(join(dir, "issuer/personas.txt"), "utf8"), readFileSync(join(dir, "clinical-core/roster.txt"), "utf8"), readFileSync(join(dir, "seed/ops_grants.txt"), "utf8")], before);
+  // The limit is the clinical service's own: a longer list would keep that service from starting.
+  const max = Number(/byGrant\.size\(\)>(\d+)/.exec(readFileSync("services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticRoster.java", "utf8"))[1]);
+  assert.equal(Number(/^CLINICAL_GRANTS_MAX=(\d+)\r?$/m.exec(readFileSync(`${init}/job-accounts.sh`, "utf8"))[1]), max);
+  const have = lines.filter((l) => /^grant\.\d+\.actor=/.test(l)).length;
+  const more = (n) => Array.from({ length: n - have }, (_, i) => grant(500 + i, `cccccccc-0000-4000-8000-${String(i).padStart(12, "0")}`, "lab:verify", "")).join("\n") + "\n";
+  writeFileSync(join(dir, "clinical-core/roster.txt"), roster + more(max)); run();
+  writeFileSync(join(dir, "clinical-core/roster.txt"), roster + more(max + 1)); assert.throws(run, /more than 400 grants/);
+  writeFileSync(join(dir, "clinical-core/roster.txt"), roster);
   // A member that does not exist stops the run.
   writeFileSync(join(dir, "cat"), "jobx|X|nobody;\n");
   assert.throws(run, /unknown member nobody/);
+});
+
+// What a job holds in one service: the lines of its member accounts in personas.catalog and pilot-roles.catalog together.
+const lines = (f) => readFileSync(`${init}/${f}`, "utf8").split(/\r?\n/).filter((l) => l && !l.startsWith("#")).map((l) => l.split("|"));
+const heldIn = (job, audience) => {
+  const members = (k, r = rows.find((x) => x.key === k)) => (r ? [...r.own, ...r.head].flatMap((m) => members(m)) : [k]);
+  const mine = members(job);
+  return new Set([...lines("personas.catalog").filter((l) => mine.includes(l[1]) && l[3] === audience).map((l) => l[4]),
+    ...lines("pilot-roles.catalog").filter((l) => mine.includes(l[0]) && l[1] === audience).map((l) => l[3])].flatMap((p) => (p ?? "").split(",").filter(Boolean)));
+};
+
+test("REC-7: the two laboratory jobs may report a notifiable disease, and hold nothing else of the programmes service", () => {
+  for (const job of ["joblaboratorymanager", "joblaboratoryscientist"]) assert.deepEqual([...heldIn(job, "programmes")].sort(), ["programmes:surveillance:read", "programmes:surveillance:signal"], job);
+  for (const job of ["jobcashier", "jobreceptionist", "jobpharmacist"]) assert.equal(heldIn(job, "programmes").size, 0, job);
+  // The right gives no menu of the surveillance office: the laboratory keeps its own.
+  const nav = JSON.parse(readFileSync("apps/web/lib/app-shell/job-nav.json", "utf8"));
+  for (const menu of ["JOB-LABORATORYMANAGER", "JOB-LABORATORYSCIENTIST"]) assert.doesNotMatch(JSON.stringify(nav.roles[menu]), /programmes\/surveillance/);
+});
+
+test("visitor passes: the guard, reception and the HR officer read and give them; only the guard refuses a person entry", () => {
+  const holders = (right) => rows.map((r) => r.key).filter((job) => heldIn(job, "hr").has(right)).sort();
+  const pages = ["jobgateattendant", "jobhrofficer", "jobreceptionist"];
+  assert.deepEqual(holders("m24:visitor_read"), pages);
+  assert.deepEqual(holders("m24:visitor_issue"), pages);
+  assert.deepEqual(holders("m24:visitor_block"), ["jobgateattendant"]);
+  assert.ok(!heldIn("jobreceptionist", "hr").has("m24:gate_record"), "letting a visitor in stays with the guard");
+  // pilot-roles.catalog reaches a stack that already runs; a line of personas.catalog alone does not (refresh-personas.sh skips accounts it has).
+  assert.ok(lines("pilot-roles.catalog").some((l) => l[0] === "gateattendant" && l[1] === "hr" && l[3].includes("m24:visitor_issue")));
 });

@@ -1,5 +1,6 @@
 "use client";
 /** Payment files (11-payroll.html): after approval the payment instructions, their confirmation or failure, and the reconciliation. Connected to the payroll service. */
+import {facilityInputToIso} from "../../dashboards/kit";
 import {BadgeCheck,Download,Eye,FileDown,Landmark,Printer,Scale,Send,X} from "lucide-react";
 import {useState} from "react";
 import {call,showMoney,validMoney} from "../../../lib/hr/client";
@@ -76,7 +77,7 @@ export function PaymentDetail({runId}:{runId:string}){
   {["APPROVED","RECONCILED"].includes(r.status)&&<DwCard title={t("pay.reconciliation")}>
    {recon.phase==="loading"&&!recon.data?<Loading/>:recon.phase==="failed"&&recon.failure?<Failed failure={recon.failure} onRetry={recon.reload}/>:recon.data?<>
     <DwKv rows={[[t("pay.expected"),`${showMoney(recon.data.expectedTotal,lang)} ${c}`],[t("pay.confirmedTotal"),`${showMoney(recon.data.confirmedTotal,lang)} ${c}`]]}/>
-    {recon.data.reconciled?<p><DwPill tone="ok">{t("pay.clean")}</DwPill></p>:recon.data.discrepancies.length>0&&<ul className="tl">{recon.data.discrepancies.map((d,i)=><li key={i}><b>{d.staffNumber}</b><small>{d.kind}</small></li>)}</ul>}
+    {recon.data.reconciled?<p><DwPill tone="ok">{t("pay.clean")}</DwPill></p>:recon.data.discrepancies.length>0&&<ul className="tl">{recon.data.discrepancies.map((d,i)=><li key={i}><b>{d.staffNumber}</b><small>{d.kind==="HELD_FOR_APPROVAL"?t("run.heldShort"):d.kind}</small></li>)}</ul>}
     <ul className="tl">{recon.data.lines.map(l=><li key={l.staffId}><b>{l.staffNumber} {l.familyName}</b><small>{showMoney(l.expected,lang)} · {enumLabel(lang,"recon",l.state)}</small></li>)}</ul>
     <Acts><PayBtn kind="p" label={t("pay.reconcile")} icon={Scale} need={M24.reconcile} busy={cmd.busy} confirmFor={label} reason={r.status==="APPROVED"?null:t("c.notPending")}
      onClick={()=>void cmd.run(()=>call("POST",`runs/${r.id}/reconcile`,{body:{expectedVersion:r.version}}),reload,t("pay.reconciled"))}/></Acts></>:<DwEmpty>—</DwEmpty>}
@@ -88,7 +89,7 @@ export function PaymentDetail({runId}:{runId:string}){
    onSubmit={async v=>{
     if(!/^[A-Za-z0-9._:/-]{6,120}$/.test(v.ref.trim()))return t("pay.refBad");
     if(!validMoney(v.amount.trim()))return t("pay.amountBad");
-    const x=await call("POST",`payments/${dlg.p.id}/confirmation`,{body:{success:true,providerRef:v.ref.trim(),amount:v.amount.trim(),currency:v.currency.trim().toUpperCase(),confirmedAt:new Date(v.at).toISOString()}});
+    const x=await call("POST",`payments/${dlg.p.id}/confirmation`,{body:{success:true,providerRef:v.ref.trim(),amount:v.amount.trim(),currency:v.currency.trim().toUpperCase(),confirmedAt:new Date(facilityInputToIso(v.at)).toISOString()}});
     if(x.ok){reload();return null;}return refusal(lang,x);}}/>}
   {dlg?.kind==="fail"&&<PayForm title={t("pay.failTitle")} intro={`${dlg.p.staffNumber} · ${showMoney(dlg.p.amount,lang)}`} submit={t("c.save")} onClose={()=>setDlg(null)}
    fields={[{name:"why",label:t("pay.bankSaid"),type:"area",required:true,maxLength:300}]}

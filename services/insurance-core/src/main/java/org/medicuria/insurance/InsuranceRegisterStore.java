@@ -61,8 +61,10 @@ public class InsuranceRegisterStore{
   "amount_minor,currency,version,source_case::text AS source_case,created_by::text AS created_by,last_actor::text AS last_actor,created_at,updated_at";
  private Map<String,Object> shape(Map<String,Object> r){
   Map<String,Object> m=new LinkedHashMap<>(r);m.put("fields",decode((String)r.get("fields")));m.put("source","REGISTER");
-  m.put("created_at",String.valueOf(r.get("created_at")));m.put("updated_at",String.valueOf(r.get("updated_at")));return m;
+  m.put("created_at",moment(r.get("created_at")));m.put("updated_at",moment(r.get("updated_at")));return m;
  }
+ /** A moment with its time zone (UTC). The text of a Timestamp names none, so a screen would read the server's clock as its own. */
+ static String moment(Object at){return at instanceof java.sql.Timestamp t?t.toInstant().toString():at==null?null:String.valueOf(at);}
  public List<Map<String,Object>> list(Actor a,String screen,int limit){
   a.require("m20:read");String sc=screen(screen);int l=Math.max(1,Math.min(limit,100));
   return store.scoped(a,()->jdbc.queryForList("SELECT "+COLS+" FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND screen=? ORDER BY updated_at DESC LIMIT ?",

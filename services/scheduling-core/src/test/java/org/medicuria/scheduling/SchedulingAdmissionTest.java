@@ -40,10 +40,10 @@ class SchedulingAdmissionTest{
   for(String key:List.of("sub","medicuria_cell","medicuria_facility"))assertEquals("identity_denied",code(without(key)),key);
   for(String key:List.of("sub","medicuria_cell","medicuria_facility"))assertEquals("identity_denied",code(with(key,"not-a-uuid")),key);
  }
- @Test void grantsOutsideTheClosedVocabularyOrWithDuplicatesOrWithoutAnyAreRefused(){
-  assertEquals("grant_denied",code(with("medicuria_permissions",List.of("m02:read","m02:root"))));
+ @Test void noKnownGrantOrTooManyAreRefusedAndAnUnknownOneIsIgnored(){
+  // A right this service does not know, or one named twice, takes nothing else away and gives nothing.
+  assertEquals(Set.of("m02:read"),actor(jwt(with("medicuria_permissions",List.of("m02:read","m02:read","m02:root"))),NOW).grants());
   assertEquals("grant_denied",code(with("medicuria_permissions",List.of("m21:close"))));
-  assertEquals("grant_denied",code(with("medicuria_permissions",List.of("m02:read","m02:read"))));
   assertEquals("grant_denied",code(with("medicuria_permissions",List.of())));
   assertEquals("grant_denied",code(without("medicuria_permissions")));
   var many=new ArrayList<String>();for(int i=0;i<65;i++)many.add("m02:read"+i);

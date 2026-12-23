@@ -219,6 +219,7 @@ class SpecialtyStatisticsPgIntegrationTest{
   assertEquals("stale_version",problem(()->s.change(configurer,SpecialtyStatisticsSettings.ANTENATAL_PURPOSES,change(List.of("SYNTH_CONTACT"),2))));
   assertEquals(1L,s.change(configurer,SpecialtyStatisticsSettings.ANTENATAL_PURPOSES,change(List.of("SYNTH_CONTACT"),0)).get("version"));
   assertEquals(2L,s.change(configurer,SpecialtyStatisticsSettings.ANTENATAL_PURPOSES,change(List.of("SYNTH_CONTACT","SYNTH_VISIT"),1)).get("version"));
+  assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_specialty.audit_events WHERE action='STATISTICS_SETTING_CHANGED' AND actor_id=? AND cell_id=?",Long.class,MAKER,CELL),"each change has its audit row");
 
   var after=read(statistician);
   assertTrue(list(after,"notCaptured").stream().noneMatch(g->"specialty.antenatal_contact_number".equals(g.get("key"))));

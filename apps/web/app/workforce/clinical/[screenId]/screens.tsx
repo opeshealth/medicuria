@@ -19,6 +19,7 @@ export const ReferralWorkbench=nextDynamic(()=>import("../../../../components/re
 export const GovernedConfigPanel=nextDynamic(()=>import("../../../../components/clinical/GovernedConfigPanel").then(m=>m.GovernedConfigPanel));
 export const ProxyAccessWorkbench=nextDynamic(()=>import("../../../../components/patient-portal/ProxyAccessWorkbench").then(m=>m.ProxyAccessWorkbench));
 export const M14Workbench=nextDynamic(()=>import("../../../../components/surgery-and-theatre/M14Workbench").then(m=>m.M14Workbench));
+export const TheatreNotices=nextDynamic(()=>import("../../../../components/surgery-and-theatre/TheatreNotices").then(m=>m.TheatreNotices));
 export const SpecialtyPackageScreen=nextDynamic(()=>import("../../../../components/specialty/SpecialtyPackageScreen").then(m=>m.SpecialtyPackageScreen));
 export const DrawnInsurance=nextDynamic(()=>import("../../../../components/billing-and-cashier/cx/InsuranceRoute").then(m=>m.DrawnInsurance));
 export const BloodBankWorkbench=nextDynamic(()=>import("../../../../components/blood-bank/BloodBankWorkbench").then(m=>m.BloodBankWorkbench));

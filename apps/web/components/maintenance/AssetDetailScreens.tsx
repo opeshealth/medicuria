@@ -5,12 +5,12 @@ import {serverMessage} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import type {ReactNode} from "react";
-import {Archive,Gauge,PackagePlus,Receipt,FileText,Power,RotateCcw,ShieldAlert,ShieldCheck,ClipboardCheck,Send,Unlock,type LucideIcon} from "lucide-react";
+import {Archive,Gauge,PackagePlus,ReceiptText as Receipt,FileText,Power,RotateCcw,ShieldAlert,ShieldCheck,ClipboardCheck,Send,Unlock,type LucideIcon} from "lucide-react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {codeLabel,langOf,useLabels,useT,type TFn} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
 import {useFacilityCodes} from "../../lib/settings/use-facility-codes";
-import {FacilityDateTimeInput,Field as KitField,RequiredNote} from "../dashboards/kit";
+import {facilityInputToIso,FacilityDateTimeInput,Field as KitField,RequiredNote} from "../dashboards/kit";
 import {useIntentCall} from "../../lib/operations/use-intent-call";
 
 /**
@@ -71,7 +71,7 @@ export function compact(values:Record<string,string>,instants:string[]=[]){
  const out:Record<string,string>={};
  for(const [k,raw] of Object.entries(values)){
   const v=(raw||"").trim();if(!v)continue;
-  if(instants.includes(k)){const d=new Date(v);if(Number.isNaN(d.getTime()))throw new Error("invalid_date_"+k);out[k]=d.toISOString();}
+  if(instants.includes(k)){const d=new Date(facilityInputToIso(v));if(Number.isNaN(d.getTime()))throw new Error("invalid_date_"+k);out[k]=d.toISOString();}
   else out[k]=v;
  }
  return out;

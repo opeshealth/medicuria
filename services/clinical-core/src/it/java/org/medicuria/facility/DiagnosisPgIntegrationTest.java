@@ -69,6 +69,9 @@ final class DiagnosisPgIntegrationTest {
   ready();fixtures();var a=who();var s=svc(a);UUID enc=UUID.randomUUID(),p=patient();
   refused("invalid_diagnosis",()->s.record(a,UUID.randomUUID(),enc,p,new DiagnosisJdbc.Entry("MADE-UP","X1","d","CONFIRMED","PRIMARY",null,null),now));
   refused("invalid_diagnosis",()->s.record(a,UUID.randomUUID(),enc,p,new DiagnosisJdbc.Entry("ICD-10","bad code!","d","CONFIRMED","PRIMARY",null,null),now));
+  refused("invalid_icd10_code",()->s.record(a,UUID.randomUUID(),enc,p,dx("Z99.99X","CONFIRMED","PRIMARY"),now));
+  UUID apart=UUID.randomUUID();s.record(a,UUID.randomUUID(),apart,p,new DiagnosisJdbc.Entry("ICD-10","A09","Synthetic A09","CONFIRMED","SECONDARY",null,null,null,"ICD-10 WHO 2019"),now);
+  assertEquals("ICD-10 WHO 2019",s.lineage(a,apart).getFirst().get("codeVersion"),"the edition the code was chosen from is kept with it");
   refused("invalid_diagnosis",()->s.record(a,UUID.randomUUID(),enc,p,new DiagnosisJdbc.Entry("ICD-10","J18.9"," ","CONFIRMED","PRIMARY",null,null),now));
   refused("invalid_diagnosis",()->s.record(a,UUID.randomUUID(),enc,p,dx("J18.9","LIKELY","PRIMARY"),now));
   refused("invalid_diagnosis",()->s.record(a,UUID.randomUUID(),enc,p,dx("J18.9","CONFIRMED","BOSS"),now));

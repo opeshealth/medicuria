@@ -8,6 +8,9 @@ import org.springframework.web.bind.annotation.*;
 import static org.medicuria.referrals.ReferralApplication.*;
 import static org.medicuria.referrals.ReferralStore.*;
 
+/**
+ * Addresses of the referral service. It only reads the request; rights and rules are in the store.
+ */
 @RestController @RequestMapping("/api/v1/referrals")
 public class ReferralApi{
  private final ReferralStore store;private final Clock clock;

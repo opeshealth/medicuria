@@ -4,6 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 import { AppText } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
 import { minTarget, space } from '../theme';
+import { showTime } from '../drawn/wire/util';
 
 /** Monospace face for codes such as tickets (A102) and batch numbers. */
 
@@ -30,9 +31,7 @@ export function Seal({ size = 44 }: { size?: number }) {
 
 /** "HH:MM" from an ISO timestamp, or '' */
 export function hhmm(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return showTime(iso, 'en');
 }
 
 /** "MM/YYYY" from a YYYY-MM-DD date. */

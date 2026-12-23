@@ -17,16 +17,25 @@ import java.util.regex.Pattern;
  * idle minutes, idle_lock_minutes), try (wrong recovery codes before a code is closed, lock_after) and len (PIN length). Three more sign-in values rule
  * the adding of staff (V435, V436): otp (hours a one-time password works), pfx (letters before a staff ID given here) and appr (who approves a
  * new account: HUMAN_RESOURCES or SECOND_ADMINISTRATOR). hrs (V438) is the longest sign-in in hours. The others are in
- * medicuria_signin.admin_settings: ema (emergency access minutes), rev (access review months), bk (nightly backup time), keep (backup days),
- * off (offline hours), lang (default language), tz (time zone).
+ * medicuria_signin.admin_settings: ema (minutes an emergency access lasts) and rev (months between two reviews of all access), which
+ * AdministrationSettingsSync copies to the identity database where they act, lang (default language) and tz (time zone).
+ *
+ * <p>Six values were stored and in force but had no way to be changed: unl (wrong PINs at the lock screen, V004), rcm, rcs and rci (minutes a
+ * recovery code works, and whether a supervisor or the IT desk may issue one, V005), epr (the PIN is asked again before emergency access,
+ * V432) and sp (a settings change needs a second person, V434). sp follows itself: while it is on, a second person approves switching it off.
+ *
+ * <p>Three more rows of the page belong to other services, and the page reads and changes them there, so each value exists once: bk (the
+ * nightly backup) and keep (days a backup is kept) in reliability-core, off (longest offline work) in offline-sync-core. Their old columns here
+ * are kept and act on nothing. A change of them that was waiting for its second person can still be decided.
  *
  * <p>Every write is one transaction: the proposal or decision row, the values (on approval), the settings history row and the audit row
  * commit together or not at all. The database refuses an approval by the proposer unless the hospital allowed one person (V434 trigger).
  */
 final class AdminSettingsStore {
   /** The drawing's keys, in the drawing's order. */
-  static final List<String> KEYS = List.of("lock", "try", "len", "ema", "rev", "bk", "keep", "off", "lang", "tz", "otp", "pfx", "appr", "hrs");
-  private static final Set<String> SIGNIN_KEYS = Set.of("lock", "try", "len", "otp", "pfx", "appr", "hrs");
+  static final List<String> KEYS = List.of("lock", "try", "len", "ema", "rev", "lang", "tz", "otp", "pfx", "appr", "hrs",
+      "unl", "rcm", "rcs", "rci", "epr", "sp");
+  private static final Set<String> SIGNIN_KEYS = Set.of("lock", "try", "len", "otp", "pfx", "appr", "hrs", "unl", "rcm", "rcs", "rci", "epr");
   private static final Set<String> APPROVERS = Set.of("HUMAN_RESOURCES", "SECOND_ADMINISTRATOR");
   private static final Pattern PREFIX = Pattern.compile("[A-Z]{2,6}");
   private static final Pattern TIME = Pattern.compile("([01][0-9]|2[0-3]):[0-5][0-9]");
@@ -60,6 +69,9 @@ final class AdminSettingsStore {
         case "off" -> range(v, 1, 720);
         case "otp" -> range(v, 1, 336);
         case "hrs" -> range(v, 1, 24);
+        case "unl" -> range(v, 1, 10);
+        case "rcm" -> range(v, 5, 60);
+        case "rcs", "rci", "epr", "sp" -> { if (!v.equals("true") && !v.equals("false")) throw new Refused("invalid_value", 422); }
         case "pfx" -> { if (!PREFIX.matcher(v).matches()) throw new Refused("invalid_value", 422); }
         case "appr" -> { if (!APPROVERS.contains(v)) throw new Refused("invalid_value", 422); }
         case "bk" -> { if (!TIME.matcher(v).matches()) throw new Refused("invalid_value", 422); }
@@ -78,12 +90,15 @@ final class AdminSettingsStore {
   /** The values in force, by drawing key, as strings. Missing admin_settings row: the install defaults (the V434 column defaults). */
   Map<String, String> values(Connection c, UUID cell, boolean lock) throws SQLException {
     Map<String, String> m = new LinkedHashMap<>();
-    try (var q = c.prepareStatement("SELECT idle_lock_minutes,lock_after,pin_length,admin_lock_after,one_time_password_hours,staff_account_id_prefix,staff_account_approver,session_max_hours "
+    try (var q = c.prepareStatement("SELECT idle_lock_minutes,lock_after,pin_length,admin_lock_after,one_time_password_hours,staff_account_id_prefix,staff_account_approver,session_max_hours,"
+        + "screen_unlock_tries,recovery_code_minutes,recovery_supervisor_issues,recovery_it_desk_issues,emergency_access_pin_recheck "
         + "FROM medicuria_signin.settings WHERE cell_id=?" + (lock ? " FOR UPDATE" : ""))) {
       q.setObject(1, cell);
       try (var r = q.executeQuery()) {
         if (r.next()) { m.put("lock", r.getString(1)); m.put("try", r.getString(2)); m.put("len", r.getString(3)); m.put("_adminLockAfter", r.getString(4));
-          m.put("otp", r.getString(5)); m.put("pfx", r.getString(6)); m.put("appr", r.getString(7)); m.put("hrs", r.getString(8)); }
+          m.put("otp", r.getString(5)); m.put("pfx", r.getString(6)); m.put("appr", r.getString(7)); m.put("hrs", r.getString(8));
+          m.put("unl", r.getString(9)); m.put("rcm", r.getString(10)); m.put("rcs", String.valueOf(r.getBoolean(11)));
+          m.put("rci", String.valueOf(r.getBoolean(12))); m.put("epr", String.valueOf(r.getBoolean(13))); }
       }
     }
     // The admin row is made with its defaults the first time it is read inside a write, so the lock below always has a row to hold.
@@ -96,9 +111,10 @@ final class AdminSettingsStore {
           m.put("ema", r.getString(1)); m.put("rev", r.getString(2)); m.put("bk", r.getString(3)); m.put("keep", r.getString(4));
           m.put("off", r.getString(5)); m.put("lang", r.getString(6)); m.put("tz", r.getString(7)); m.put("_secondPerson", String.valueOf(r.getBoolean(8)));
         } else {
-          m.put("ema", "60"); m.put("rev", "6"); m.put("bk", "02:00"); m.put("keep", "30"); m.put("off", "24"); m.put("lang", "fr");
+          m.put("ema", "30"); m.put("rev", "6"); m.put("bk", "02:00"); m.put("keep", "30"); m.put("off", "24"); m.put("lang", "fr");
           m.put("tz", "Africa/Douala"); m.put("_secondPerson", "true");
         }
+        m.put("sp", m.get("_secondPerson"));
       }
     }
     return m;
@@ -190,6 +206,7 @@ final class AdminSettingsStore {
         if (changed.isEmpty()) throw new Refused("nothing_changed", 422);
         // V001 CHECK admin_lock_after > lock_after; wrong tries pause nobody (V439).
         if (changed.containsKey("try") && Integer.parseInt(changed.get("try")) >= Integer.parseInt(now.get("_adminLockAfter"))) throw new Refused("invalid_value", 422);
+        requireRecoveryIssuer(changed, now);
         boolean single = !Boolean.parseBoolean(now.get("_secondPerson"));
         UUID id = UUID.randomUUID();
         Instant at = Instant.now();
@@ -253,27 +270,41 @@ final class AdminSettingsStore {
           shift = Integer.parseInt(to.getOrDefault("hrs", now.get("hrs")));
       String prefix = to.getOrDefault("pfx", now.get("pfx")), approver = to.getOrDefault("appr", now.get("appr"));
       if (tries >= Integer.parseInt(now.get("_adminLockAfter"))) throw new Refused("invalid_value", 422);
+      requireRecoveryIssuer(to, now);
+      int unlock = Integer.parseInt(to.getOrDefault("unl", now.get("unl"))), codeMinutes = Integer.parseInt(to.getOrDefault("rcm", now.get("rcm")));
+      boolean supervisor = Boolean.parseBoolean(to.getOrDefault("rcs", now.get("rcs"))), itDesk = Boolean.parseBoolean(to.getOrDefault("rci", now.get("rci"))),
+          pinAgain = Boolean.parseBoolean(to.getOrDefault("epr", now.get("epr")));
       long version;
       try (var q = c.prepareStatement("UPDATE medicuria_signin.settings SET idle_lock_minutes=?,lock_after=?,pin_length=?,one_time_password_hours=?,"
-          + "staff_account_id_prefix=?,staff_account_approver=?,session_max_hours=?,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE cell_id=? RETURNING version")) {
+          + "staff_account_id_prefix=?,staff_account_approver=?,session_max_hours=?,"
+          + "screen_unlock_tries=?,recovery_code_minutes=?,recovery_supervisor_issues=?,recovery_it_desk_issues=?,emergency_access_pin_recheck=?,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE cell_id=? RETURNING version")) {
         q.setInt(1, idle); q.setInt(2, tries); q.setInt(3, len); q.setInt(4, hours); q.setString(5, prefix); q.setString(6, approver);
-        q.setInt(7, shift); q.setObject(8, actor); q.setObject(9, cell);
+        q.setInt(7, shift); q.setInt(8, unlock); q.setInt(9, codeMinutes); q.setBoolean(10, supervisor); q.setBoolean(11, itDesk); q.setBoolean(12, pinAgain);
+        q.setObject(13, actor); q.setObject(14, cell);
         try (var r = q.executeQuery()) { if (!r.next()) throw new Refused("signin_settings_missing", 409); version = r.getLong(1); }
       }
       exec(c, "INSERT INTO medicuria_signin.settings_history(change_id,cell_id,version,value,reason,actor_id) VALUES (?,?,?,?::jsonb,?,?)",
           UUID.randomUUID(), cell, version, String.format("{\"idle_lock_minutes\":%d,\"lock_after\":%d,\"pin_length\":%d,\"one_time_password_hours\":%d,"
-              + "\"staff_account_id_prefix\":\"%s\",\"staff_account_approver\":\"%s\",\"session_max_hours\":%d,\"proposal_id\":\"%s\"}", idle, tries, len, hours, prefix, approver, shift, proposal),
+              + "\"staff_account_id_prefix\":\"%s\",\"staff_account_approver\":\"%s\",\"session_max_hours\":%d,"
+              + "\"screen_unlock_tries\":%d,\"recovery_code_minutes\":%d,\"recovery_supervisor_issues\":%b,\"recovery_it_desk_issues\":%b,\"emergency_access_pin_recheck\":%b,"
+              + "\"proposal_id\":\"%s\"}", idle, tries, len, hours, prefix, approver, shift, unlock, codeMinutes, supervisor, itDesk, pinAgain, proposal),
           "approved settings change " + proposal, actor);
     }
     if (to.keySet().stream().anyMatch(k -> !SIGNIN_KEYS.contains(k))) {
       exec(c, "UPDATE medicuria_signin.admin_settings SET emergency_access_minutes=?,access_review_months=?,backup_time=?,backup_keep_days=?,offline_hours=?,"
-          + "default_language=?,time_zone=?,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE cell_id=?",
+          + "default_language=?,time_zone=?,second_person_required=?,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE cell_id=?",
           Short.valueOf(to.getOrDefault("ema", now.get("ema"))), Short.valueOf(to.getOrDefault("rev", now.get("rev"))),
           LocalTime.parse(to.getOrDefault("bk", now.get("bk"))), Short.valueOf(to.getOrDefault("keep", now.get("keep"))),
-          Short.valueOf(to.getOrDefault("off", now.get("off"))), to.getOrDefault("lang", now.get("lang")), to.getOrDefault("tz", now.get("tz")), actor, cell);
+          Short.valueOf(to.getOrDefault("off", now.get("off"))), to.getOrDefault("lang", now.get("lang")), to.getOrDefault("tz", now.get("tz")),
+          Boolean.parseBoolean(to.getOrDefault("sp", now.get("sp"))), actor, cell);
     }
     audit(c, cell, "SETTINGS_CHANGED", actor, "approved settings change " + proposal, at);
     return "APPROVED";
+  }
+
+  /** Someone must be able to help a person who lost their sign-in (the V005 CHECK settings_recovery_issuer_check). */
+  static void requireRecoveryIssuer(Map<String, String> to, Map<String, String> now) throws Refused {
+    if ("false".equals(to.getOrDefault("rcs", now.get("rcs"))) && "false".equals(to.getOrDefault("rci", now.get("rci")))) throw new Refused("invalid_value", 422);
   }
 
   private static void audit(Connection c, UUID cell, String kind, UUID actor, String reason, Instant at) throws SQLException {

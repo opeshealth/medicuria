@@ -74,19 +74,22 @@ public final class NoteSignatureWorklistHttpHandler implements HttpHandler {
    var actor=id.get();
    if(!actor.capabilities().contains("note.read")){problem(x,403,"forbidden",rid);return;}
    if(actor.permittedPatientIds().isEmpty()){ClinicalResponse.send(x,200,page(new StringBuilder(),page,size,0),rid);return;}
+   // "Signed today" starts at midnight at the hospital, not at midnight UTC.
+   var zone=org.medicuria.safety.HospitalDay.zone(actor);
+   var dayStart=java.time.OffsetDateTime.ofInstant(clock.instant().atZone(zone).toLocalDate().atStartOfDay(zone).toInstant(),java.time.ZoneOffset.UTC);
    String where=signedToday
-    ?" FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND signer_id=? AND signed_at IS NOT NULL AND signed_at>=date_trunc('day',now()) AND patient_id=ANY(?)"
+    ?" FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND signer_id=? AND signed_at IS NOT NULL AND patient_id=ANY(?) AND signed_at>=?"
     :" FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND awaiting_actor=? AND patient_id=ANY(?)";
    var items=new StringBuilder();long total;
    var visits=new ArrayList<UUID>();var rows=new ArrayList<String>();
    try(Connection c=connections.forActor(actor).open()){
     Array scope=c.createArrayOf("uuid",actor.permittedPatientIds().toArray());
     try(PreparedStatement p=c.prepareStatement("SELECT count(*)"+where)){
-     p.setQueryTimeout(10);p.setObject(1,actor.tenantId());p.setObject(2,actor.facilityId());p.setObject(3,actor.actorId());p.setArray(4,scope);
+     p.setQueryTimeout(10);p.setObject(1,actor.tenantId());p.setObject(2,actor.facilityId());p.setObject(3,actor.actorId());p.setArray(4,scope);if(signedToday)p.setObject(5,dayStart);
      try(ResultSet r=p.executeQuery()){r.next();total=r.getLong(1);}
     }
     try(PreparedStatement p=c.prepareStatement("SELECT patient_id,encounter_id,note_id,kind,updated_at,signed_at"+where+(signedToday?" ORDER BY signed_at DESC,note_id":" ORDER BY updated_at,note_id")+" LIMIT ? OFFSET ?")){
-     p.setQueryTimeout(10);p.setObject(1,actor.tenantId());p.setObject(2,actor.facilityId());p.setObject(3,actor.actorId());p.setArray(4,scope);p.setInt(5,size);p.setLong(6,(long)page*size);
+     p.setQueryTimeout(10);p.setObject(1,actor.tenantId());p.setObject(2,actor.facilityId());p.setObject(3,actor.actorId());p.setArray(4,scope);int n=5;if(signedToday)p.setObject(n++,dayStart);p.setInt(n++,size);p.setLong(n,(long)page*size);
      try(ResultSet r=p.executeQuery()){
       while(r.next()){
        visits.add(r.getObject(2,UUID.class));

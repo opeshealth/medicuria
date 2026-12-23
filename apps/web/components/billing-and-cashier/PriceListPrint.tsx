@@ -64,7 +64,7 @@ export function PriceListPrint({lang,label,title,head,load,empty}:{lang:"en"|"fr
   if(!all){setCut(true);return;}setLines(all);setOpenedAt(new Date().toISOString());};
  /** The same list straight to a file: the numbered copy the billing service keeps has no Excel button. */
  const exportAll=async()=>{setCut(false);setReading(true);const all=await load().catch(()=>null);setReading(false);if(!all){setCut(true);return;}excel(all);};
- const date=openedAt?showTime(openedAt):"";
+ const date=openedAt?showTime(openedAt,{zone:true}):"";
  const table=<table><thead><tr>{head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
   <tbody>{lines.map(l=><tr key={l.key}>{l.cells.map((cell,i)=><td key={i}>{cell}</td>)}</tr>)}</tbody></table>;
  const sheet=(cls:string)=><article className={cls+" mc-lh-paper"}>

@@ -106,7 +106,7 @@
       },
       "post": {
         "operationId": "changeDeathMark",
-        "summary": "Mark a death outside the hospital, or take a wrong mark back, with a reason (patient:identity-verify). While the mark is in force new visits, arrivals, appointment proofs and orders are refused with 409 patient_deceased.",
+        "summary": "Mark a death outside the hospital, or take a wrong mark back, with a reason (patient:identity-verify). While the mark is in force new visits, arrivals, appointment proofs and orders are refused with 409 patient_deceased. Marking a death stops every open medicine order of the patient in the same transaction (reason PATIENT_DIED) and asks the pharmacy to stop. Taking the mark back starts no order again: the doctor orders again.",
         "parameters": [
           {
             "name": "patientId",
@@ -312,10 +312,10 @@
             "description": "Unavailable (fail closed)"
           },
           "201": {
-            "description": "Provisional patient created"
+            "description": "Provisional patient created: {patientId, patientNumber, identityStatus, revision}. patientNumber is the hospital patient number issued with the record (V1380, for example SPH-0000123); it never changes. It is not the national Health ID, which comes only from OHN."
           },
           "200": {
-            "description": "Replay: this command id already registered a patient with the same details (for example a retry after a lost reply). Nothing new is written; the body names the patient first created, with replay true."
+            "description": "Replay: this command id already registered a patient with the same details (for example a retry after a lost reply). Nothing new is written; the body names the patient first created and the same patientNumber, with replay true."
           },
           "409": {
             "description": "command_id_reused: this command id already registered a patient with different details. identifier_in_use: the document number is already on another patient of this hospital. code_not_active: the hospital does not use this document type. Nothing was written."
@@ -423,6 +423,11 @@
                           "patientId": {
                             "type": "string",
                             "format": "uuid"
+                          },
+                          "patientNumber": {
+                            "type": ["string", "null"],
+                            "pattern": "^[A-Z0-9]{1,6}-[0-9]{5,19}$",
+                            "description": "The hospital patient number (V1380), for example SPH-0000123."
                           },
                           "identityStatus": {
                             "type": "string",
@@ -540,7 +545,7 @@
             "description": "Unavailable (fail closed)"
           },
           "200": {
-            "description": "Patient, current demographics (null when none is recorded) and superseded lineage"
+            "description": "Patient with patientNumber (the hospital patient number, V1380), current demographics (null when none is recorded) and superseded lineage"
           }
         }
       }
@@ -925,7 +930,7 @@
         ],
         "responses": {
           "200": {
-            "description": "items: patientId, candidateRevision, identityStatus, basis; phoneStatus"
+            "description": "items: patientId, patientNumber, candidateRevision, identityStatus, basis; phoneStatus"
           },
           "400": {
             "description": "Malformed request or query string"
@@ -1194,7 +1199,7 @@
         "summary": "Merge and unmerge history of one patient.",
         "responses": {
           "200": {
-            "description": "See the handler contract",
+            "description": "merges and unmerges; each names both records with sourcePatientId, sourcePatientNumber, targetPatientId and targetPatientNumber",
             "content": {
               "application/json": {
                 "schema": {
@@ -1244,7 +1249,7 @@
         "summary": "Merge and unmerge requests waiting for a decision.",
         "responses": {
           "200": {
-            "description": "See the handler contract",
+            "description": "merges and unmerges; each names both records with sourcePatientId, sourcePatientNumber, targetPatientId and targetPatientNumber",
             "content": {
               "application/json": {
                 "schema": {
@@ -1748,7 +1753,7 @@
         "summary": "Provisional identities with a recorded reason that are not verified or merged yet.",
         "responses": {
           "200": {
-            "description": "{items:[{patientId,reason,motherPatientId,recordedAt,revision}] (oldest first, one page), total (every unreconciled provisional identity of the caller's facility, uncapped), nextCursor (only when more rows follow)}. Explicit facility predicate and FORCE RLS.",
+            "description": "{items:[{patientId,patientNumber,reason,motherPatientId,motherPatientNumber,recordedAt,revision}] (oldest first, one page), total (every unreconciled provisional identity of the caller's facility, uncapped), nextCursor (only when more rows follow)}. Explicit facility predicate and FORCE RLS.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2046,7 +2051,7 @@
             "name": "ids",
             "in": "query",
             "required": true,
-            "description": "1 to 50 patient ids separated by commas. No other key is accepted.",
+            "description": "1 to 50 patient ids separated by commas, written as , or as %2C. No other key is accepted.",
             "style": "form",
             "explode": false,
             "schema": {"type": "array", "minItems": 1, "maxItems": 50, "items": {"type": "string", "format": "uuid"}}
@@ -2068,9 +2073,10 @@
                       "items": {
                         "type": "object",
                         "additionalProperties": false,
-                        "required": ["patientId", "legalName", "dateOfBirth", "estimatedAgeYears", "administrativeSex"],
+                        "required": ["patientId", "patientNumber", "legalName", "dateOfBirth", "estimatedAgeYears", "administrativeSex"],
                         "properties": {
                           "patientId": {"type": "string", "format": "uuid"},
+                          "patientNumber": {"type": ["string", "null"], "pattern": "^[A-Z0-9]{1,6}-[0-9]{5,19}$", "description": "The hospital patient number (V1380), for example SPH-0000123."},
                           "legalName": {"type": ["string", "null"]},
                           "dateOfBirth": {"type": ["string", "null"], "format": "date"},
                           "estimatedAgeYears": {"type": ["integer", "null"]},
@@ -2246,7 +2252,10 @@
                               "m01.reception.dayPlan",
                               "m01.reception.workdayGateScan",
                               "m01.facility.installationType",
-                              "m01.reception.identityDocumentType"
+                              "m01.reception.identityDocumentType",
+                              "m01.registration.patientNumberPrefix",
+                              "m01.registration.patientNumberDigits",
+                              "m01.registration.patientSearchesPerMinute"
                             ]
                           },
                           "value": {
@@ -2480,6 +2489,21 @@
                     "type": "string",
                     "enum": ["REQUIRED", "OPTIONAL"],
                     "description": "V1215. Must the identity document type be chosen at registration? REQUIRED (default): yes, and No document presented is a valid choice. OPTIONAL: it may be left empty. Left out: the value in force is kept."
+                  },
+                  "patientNumberPrefix": {
+                    "type": "string",
+                    "pattern": "^[A-Z0-9]{1,6}$",
+                    "description": "V1380. What stands in front of the dash of a new patient number (default SPH). Numbers already given stay and the count goes on. Left out: the value in force is kept."
+                  },
+                  "patientNumberDigits": {
+                    "type": "string",
+                    "enum": ["5", "6", "7", "8", "9", "10"],
+                    "description": "V1380. How many digits a new patient number has (default 7). Left out: the value in force is kept."
+                  },
+                  "patientSearchesPerMinute": {
+                    "type": "string",
+                    "pattern": "^([3-9][0-9]|[1-5][0-9]{2}|600)$",
+                    "description": "V1387. Patient searches one person may make in a minute, 30 to 600 (default 120); a search beyond it answers 429 rate_limited. It cannot be switched off. Left out: the value in force is kept."
                   }
                 }
               }

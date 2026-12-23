@@ -885,6 +885,12 @@ class ExchangePgIntegrationTest {
   assertEquals("ALERT",row.get("status"),"the threshold follows the facility setting");
   assertEquals("permission_denied",code(()->o.weeklyCounts(new Actor(k(),cell,facility,Set.of(Perm.FINANCE_READ)))));
  }
+ /** 23:30 UTC is 00:30 in Douala: the week and the month have already changed at the hospital. */
+ @Test void theWeekAndTheMonthOfTheBoardsTurnAtMidnightInTheHospital(){
+  var o=new ProgrammeOverviews(db,"Africa/Douala");
+  clock.now=Instant.parse("2026-06-14T23:30:00Z");assertEquals("2026-06-15",o.weeklyCounts(maker).get("weekStart"));
+  clock.now=Instant.parse("2026-06-30T23:30:00Z");assertEquals("2026-07-01",o.malBreakdown(maker,1).get("from"));
+ }
  @SuppressWarnings("unchecked") @Test void payersCarryBilledAndReceivedAndPreauthorisationsAreReadFromInsurance(){
   var views=new OwnerViews(db,ownerReads());UUID i1=k();
   ownerAnswers.put("M19 "+OwnerViews.M19_ISSUED,List.of(invoice(i1,9000,2000,clock.now.minus(Duration.ofDays(5)))));

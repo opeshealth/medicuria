@@ -9,7 +9,7 @@ import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {CSSProperties,ReactNode} from "react";
-import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Inbox,Info,Meh,Search,X} from "lucide-react";
+import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Inbox,Info,LayoutList,Meh,Search,X} from "lucide-react";
 import {Dw1} from "../../drawn/Dw1";
 import "./cx-overrides.css";
 import {useW} from "./words";
@@ -189,7 +189,7 @@ export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,pa
  const next=()=>{if(pg<pages-1)setPage(pg+1);else if(more?.has){more.load();setPage(pg+1);}};
  return <div className={cx("cx-split",selected&&panel&&"two")}><div className={cx("cx-card","cx-list")}>
   <div className="cx-bar"><label className="cx-search"><Search aria-hidden="true" size={16}/><input value={q} onChange={e=>{setQ(e.target.value);setPage(0);}} placeholder={w("Search")} aria-label={w("Search this list")} autoComplete="off"/></label><span className="cx-count" aria-live="polite">{server?server.total:shown.length} {w("of")} {server?server.all??server.total:all}</span></div>
-  {chips&&<div className="cx-chips" role="group" aria-label={label}>{[{key:"All",label:w("All")},...chips].map(ch=><button key={ch.key} type="button" aria-pressed={chip===ch.key} onClick={()=>{setChip(ch.key);setPage(0);}}>{chipIcons?.[ch.key]}{ch.label}<em>{counts[ch.key]??0}</em></button>)}</div>}
+  {chips&&<div className="cx-chips" role="group" aria-label={label}>{[{key:"All",label:w("All")},...chips].map(ch=><button key={ch.key} type="button" aria-pressed={chip===ch.key} onClick={()=>{setChip(ch.key);setPage(0);}}>{chipIcons?.[ch.key]??(chipIcons&&ch.key==="All"?<LayoutList aria-hidden="true"/>:null)}{ch.label}<em>{counts[ch.key]??0}</em></button>)}</div>}
   {part.length?<table className="list-rows cx-tb"><caption className="sr">{label}</caption><thead><tr>{cols.map((col,k)=><th key={col.t} scope="col" className={col.num?"n":undefined} aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{col.sort?<button type="button" onClick={()=>setSort(sort===k+1?-(k+1):k+1)}>{col.t}{sort===k+1?<ArrowUp aria-hidden="true"/>:sort===-(k+1)?<ArrowDown aria-hidden="true"/>:<ArrowUpDown aria-hidden="true"/>}</button>:col.t}</th>)}</tr></thead>
    <tbody>{part.map(r=>{const k=rowKey(r);return <tr key={k} className={cx(k===sel&&"on",rowUrgent?.(r)&&"rurg")||undefined} {...(panel?{"data-row":k,tabIndex:0,"aria-selected":k===sel,onClick:()=>onSel?.(k),onKeyDown:(e:React.KeyboardEvent)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSel?.(k);}}}:{})}>
     {cols.map(col=><td key={col.t} className={col.num?"n":undefined} data-l={col.t} data-label={col.t}>{col.f(r)}</td>)}</tr>;})}</tbody></table>

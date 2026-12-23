@@ -1,4 +1,5 @@
 "use client";
+/** Hands a record from one owner to another so that only one place may change it at a time. */
 import {useState} from "react";
 import {Ban,Check,CircleCheckBig,Lock,Send,ShieldCheck,SquarePen,X} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,OfFrame,Pager,styles,toneFor,useLoad,useOf,humanize} from "./ui";

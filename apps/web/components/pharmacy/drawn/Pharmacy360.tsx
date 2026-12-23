@@ -8,7 +8,7 @@
  */
 import Link from "next/link";
 import {useEffect,useState,type ReactNode} from "react";
-import {ArrowLeft,Building2,Coins,Contact,Files,FileText,History,Lock,Package,Receipt,ReceiptText,Truck,Undo2,type LucideIcon} from "lucide-react";
+import {ArrowLeft,Building2,Coins,Contact,Files,FileText,History,Lock,Package,ReceiptText,Truck,Undo2,type LucideIcon} from "lucide-react";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {stateLabel} from "../../../lib/clinical/server-message";
@@ -109,7 +109,7 @@ const SUP_TABS:[SK,LucideIcon,Pair][]=[["info",Building2,["Business information"
  ["history",History,["Supply history","Historique des livraisons"]],["expected",Truck,["Expected next","Prochaines livraisons"]],["orders",FileText,["Purchase orders","Bons de commande"]],
  ["claims",Undo2,["Returns and claims","Retours et réclamations"]],["docs",Files,["Documents","Documents"]]];
 /** The head of pharmacy's money tabs (drawing: shown only when HEAD()), placed after Purchase orders. */
-const HEAD_TABS:[SK,LucideIcon,Pair][]=[["money",Coins,["Balance and payments","Solde et paiements"]],["invoices",Receipt,["Invoices","Factures"]],["receipts",ReceiptText,["Receipts","Reçus"]]];
+const HEAD_TABS:[SK,LucideIcon,Pair][]=[["money",Coins,["Balance and payments","Solde et paiements"]],["invoices",FileText,["Invoices","Factures"]],["receipts",ReceiptText,["Receipts","Reçus"]]];
 /** The supplier profile page (drawing: Supplier profile), opened with ?supplier=<supplier id or name>. Business information, contacts,
  * supply history, expected deliveries, purchase orders and (head of pharmacy) invoices come from the procurement office reads
  * (GET M21/procurement/office/suppliers|orders|receipts|invoices, m21:read checked by the service). Products supplied, returns, payments,

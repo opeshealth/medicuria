@@ -179,7 +179,10 @@ paths:
                             queueing when reception deferred payment. Also AWAITING_PAYMENT right after identification, before any queue
                             ticket or hold, when M19 charges the consultation fee at reception (M19 setting consultation_fee_charge_point =
                             RECEPTION, fee keyed by this arrivalId) and M19's clearance by arrivalId is not cleared; once paid it is null and
-                            the arrival moves on to triage. NO_ACCOUNT by arrivalId (charge point TRIAGE) or an M19 outage leaves it null.
+                            the arrival moves on to triage. NO_ACCOUNT by arrivalId (charge point TRIAGE) means the triage desk's own answer decides -
+                            AWAITING_PAYMENT while the patient's open triage case has not been called and its routine call would be refused as
+                            payment_not_cleared, the same answer as paymentCleared=false on the triage list; never for an emergency or a deferred
+                            payment, nor when the hospital does not ask for payment before the consultation. An M19 outage leaves it null.
                             counts.byStage applies the same rule. null otherwise.
                         paymentDeferred:
                           type: boolean
@@ -347,8 +350,8 @@ paths:
               properties:
                 commandId: {type: string, format: uuid}
                 expectedVersion: {type: integer, minimum: 0, description: The version the administrator saw; 0 for the install defaults}
-                setting: {type: string, enum: [APPOINTMENT_POINTS, STAFF_ON_DUTY_ONLY, OPEN_ARRIVAL_HOURS, HOLD_EXPIRY_HOURS, EMERGENCY_ARRIVAL_ALERT, GLUCOSE_UNIT, VITAL_RANGES]}
-                value: {description: 'V1237. For the last five settings only: hours (whole number), true or false, MMOL_L, G_L or MG_DL, or lines "SIGN:fromMonths:toMonths:low:high"'}
+                setting: {type: string, enum: [APPOINTMENT_POINTS, STAFF_ON_DUTY_ONLY, OPEN_ARRIVAL_HOURS, HOLD_EXPIRY_HOURS, EMERGENCY_ARRIVAL_ALERT, REASSESSMENT_ALERT, GLUCOSE_UNIT, VITAL_RANGES]}
+                value: {description: 'V1237. For the last six settings only: hours (whole number), true or false, MMOL_L, G_L or MG_DL, or lines "SIGN:fromMonths:toMonths:low:high"'}
                 appointmentPoints:
                   type: array
                   maxItems: 100
@@ -489,11 +492,14 @@ components:
         staffOnDutyOnly: {type: boolean}
         openArrivalHours: {type: integer, minimum: 0, maximum: 168, description: Hours an unfinished arrival of an earlier day stays listed}
         holdExpiryHours: {type: [integer, 'null'], minimum: 1, maximum: 720, description: Hours a patient stays held for a consultation point; null for the installation's own value}
+        emergencyPaysLaterHours: {type: integer, minimum: 1, maximum: 720, description: "Hours after an emergency arrival at the latest until new orders are paid before they are given; an emergency also ends with its visit (V1249)"}
+        emergencyEndsAfterFinishHours: {type: integer, minimum: 1, maximum: 720, description: "Hours after the doctor finished the consultation until an emergency patient pays first again, unless the emergency file still has the patient (V1395)"}
         emergencyArrivalAlert: {type: boolean, description: Whether an emergency arrival tells the doctor on duty at once}
+        reassessmentAlert: {type: boolean, description: Whether the triage nurses are told when the reassessment time of the acuity policy has passed}
         glucoseUnit: {type: string, enum: [MMOL_L, G_L, MG_DL], description: The unit the hospital's glucose meters show; mmol/L is stored}
         vitalRanges:
           type: array
-          items: {type: string, pattern: '^(BPS|BPD|HR|TEMP|RR|SPO2):[0-9]{1,4}:[0-9]{1,4}:[0-9.]+:[0-9.]+$'}
+          items: {type: string, pattern: '^(BPS|BPD|HR|TEMP|RR|SPO2):(PREGNANT|[0-9]{1,4}:[0-9]{1,4}):[0-9.]+:[0-9.]+$'}
         version: {type: integer, minimum: 0}
         changedAt: {type: [string, 'null'], format: date-time}
         changedBy: {type: [string, 'null'], format: uuid}

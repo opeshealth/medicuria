@@ -17,7 +17,7 @@
     },
     {
       "version": "1.6.0",
-      "summary": "Additive: every ConsultationQueueEntry carries recordNumber, the short record number printed on the patient's card; no member and no problem code was removed."
+      "summary": "Additive: every ConsultationQueueEntry carries recordNumber, the hospital patient number on the patient's card; no member and no problem code was removed."
     },
     {
       "version": "1.5.0",
@@ -1478,7 +1478,7 @@
                           "pausedReason": null,
                           "pausedAt": null,
                           "sentInAt": null,
-                          "recordNumber": "0000000A",
+                          "recordNumber": "SPH-0000123",
                           "returnOf": null,
                           "returnTo": null,
                           "returnedAt": null
@@ -1525,7 +1525,7 @@
                           "pausedReason": null,
                           "pausedAt": null,
                           "sentInAt": null,
-                          "recordNumber": "0000000A",
+                          "recordNumber": "SPH-0000123",
                           "returnOf": null,
                           "returnTo": null,
                           "returnedAt": null
@@ -5223,9 +5223,8 @@
             "description": "When reception marked the called patient as gone in (V750, action SENT_IN); null or absent while not marked."
           },
           "recordNumber": {
-            "type": "string",
-            "pattern": "^[0-9A-F]{8}$",
-            "description": "The short record number, as printed on the patient's card."
+            "type": ["string", "null"],
+            "description": "The hospital patient number (M01, V1380), for example SPH-0000123, as on the patient's card; null when this facility holds none."
           },
           "returnOf": {
             "description": "The finished consultation this patient comes back from or was sent on from; null for a first ticket.",
@@ -5337,6 +5336,15 @@
                 "$ref": "#/components/schemas/Uuid"
               }
             ]
+          },
+          "seenCriticalResults": {
+            "description": "COMPLETE only, refused with any other action: the critical laboratory results the doctor confirmed having seen. An open critical result never stops the finish. Each one is written to the audit with its id in the same transaction: queue.critical_seen when it is named here, queue.critical_not_confirmed when it is still open and not named. An id that is not a critical result of this patient is not recorded. The result itself stays open until it is acknowledged in the laboratory module.",
+            "type": "array",
+            "maxItems": 50,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/Uuid"
+            }
           }
         },
         "if": {

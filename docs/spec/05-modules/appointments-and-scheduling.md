@@ -1,6 +1,6 @@
 # Appointments and scheduling
 
-**State:** Partly built. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built; not accepted. Checked against the code on 23 December 2026. How the work goes, step by step: [workflow page](../../workflows/19-appointments-and-follow-ups.md). All modules: [module table](README.md).
 
 ## Purpose
 
@@ -36,12 +36,14 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (4 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `m02.facilityTimeZone` | Facility time zone | none (entered at installation) |
-| `m02.staffResourceMap` | Staff to bookable resource | `{}` |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `m02.doctor.mayManageAppointments` | Doctors may confirm, cancel, mark not come and complete appointments | `1` | Yes |
+| `m02.facilityTimeZone` | Facility time zone | none (entered by the hospital) | Yes |
+| `m02.reception.mayPublishSlots` | Reception may also publish, block and reopen clinic slots | `ON` | Yes |
+| `m02.staffResourceMap` | Staff to bookable resource | `{}` | Yes |
 
 Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
 
@@ -51,14 +53,13 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Partly built. scheduling-core (about 2,100 lines) plus a quarantined copy inside clinical-core (about 1,500 lines, fenced by CI), 17 migrations, one contract.
+- Service: scheduling-core. Contract: 3 files, 45 operations, 10 with a described answer.
 - Acceptance: 0 of 42 items in `registers/acceptance/modules/appointments-and-scheduling.json` are verified. Engineering accepted: no.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
 - The facility time-zone reader is copied into seven services that poll scheduling; the plan replaces this with a "facility settings changed" event.
 - The dead scheduling copy in clinical-core is to be deleted once nothing reads it.
-- Only 3 of 33 contract operations describe their success response.
 
 ## Open decisions for the owner
 
@@ -71,7 +72,7 @@ None recorded.
 | Module ID | M02 |
 | File stem | appointments-and-scheduling |
 | Issue #71 gate | not gated |
-| Contracts (`contracts/openapi/`) | medicuria-appointments-quarantine.yaml, medicuria-m02-scheduling-v1.yaml |
+| Contracts (`contracts/openapi/`) | `medicuria-appointments-quarantine.yaml`, `medicuria-m02-follow-ups-v1.yaml`, `medicuria-m02-scheduling-v1.yaml` |
 | Screens | M02-S01, M02-S02, M02-S03, M02-S04, M02-S05 |
 | Requirement IDs (`registers/acceptance/specifications/appointments-and-scheduling.json`) | M02-SPEC-LIFECYCLE, M02-UX-PERSONAS, M02-UX-WORKFLOW, M02-S01-FIELDS, M02-S01-ACTION, M02-S02-FIELDS, M02-S02-ACTION, M02-S03-FIELDS, M02-S03-ACTION, M02-S04-FIELDS, M02-S04-ACTION, M02-S05-FIELDS, M02-S05-ACTION, M02-FLOW-W02, M02-PRINT-P02, M02-UX01, M02-UX02, M02-UX03, M02-UX04, M02-UX05, M02-UX06, M02-UX07, M02-UX08, M02-UX09, M02-UX10 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-W02, PLATFORM-P02 |

@@ -279,7 +279,8 @@
     operationId: pendingHrDecisions
     summary: HR items waiting for a decision the caller may make
     description: Read by the operations approvals inbox ("Waiting for you"). Leave needs `m24:leave_decide`, payroll runs `m24:payroll_approve`;
-      never an item the caller asked for, prepared or submitted. A caller with neither permission gets an empty list. Read-only.
+      never an item the caller asked for, prepared or submitted. The kind `PAYROLL_HELD_PAY` is the pay of the person who approved a run,
+      held out of it, and is shown to the other approvers (approve it with `POST /runs/{id}/held-pay/approval`). A caller with neither permission gets an empty list. Read-only.
     responses:
       '200': &id002
         $ref: '#/components/responses/Result'

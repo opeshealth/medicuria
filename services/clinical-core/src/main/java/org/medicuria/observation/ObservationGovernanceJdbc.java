@@ -204,14 +204,14 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
    return out;
   });
  }
- /** PolicySource: ACTIVE reviewed policies only; any database failure surfaces as SourceUnavailableException so the guard fails closed. */
+ /** PolicySource: ACTIVE reviewed policies only. A critical limit is matched to a reading by the rule triage uses ({@link org.medicuria.observation.api.CriticalLimits#judges}); the other kinds by their exact code. Any database failure surfaces as SourceUnavailableException so the guard fails closed. */
  @Override public List<ActivePolicy> active(UUID tenant,UUID facility,String code,String unit){
   try{
    return tx(c->{
     List<ActivePolicy> out=new ArrayList<>();
-    try(PreparedStatement s=c.prepareStatement("SELECT policy_id,policy_kind,observation_code,unit,version,lower_bound,upper_bound,max_age_seconds,max_future_skew_seconds FROM observation_policy_versions WHERE tenant_id=? AND facility_id=? AND observation_code=? AND unit=? AND status='ACTIVE'")){
-      s.setQueryTimeout(5);s.setObject(1,tenant);s.setObject(2,facility);s.setString(3,code);s.setString(4,unit);
-      try(ResultSet r=s.executeQuery()){while(r.next())out.add(new ActivePolicy(r.getObject(1,UUID.class),PolicyKind.valueOf(r.getString(2)),r.getString(3),r.getString(4),r.getInt(5),
+    try(PreparedStatement s=c.prepareStatement("SELECT policy_id,policy_kind,observation_code,unit,version,lower_bound,upper_bound,max_age_seconds,max_future_skew_seconds FROM observation_policy_versions WHERE tenant_id=? AND facility_id=? AND (observation_code=? OR policy_kind='CRITICAL') AND unit=? AND status='ACTIVE' ORDER BY observation_code=? DESC,observation_code")){
+      s.setQueryTimeout(5);s.setObject(1,tenant);s.setObject(2,facility);s.setString(3,code);s.setString(4,unit);s.setString(5,code);
+      try(ResultSet r=s.executeQuery()){while(r.next())if(org.medicuria.observation.api.CriticalLimits.judges(r.getString(3),r.getString(4),code,unit))out.add(new ActivePolicy(r.getObject(1,UUID.class),PolicyKind.valueOf(r.getString(2)),r.getString(3),r.getString(4),r.getInt(5),
         r.getBigDecimal(6),r.getBigDecimal(7),(Integer)r.getObject(8),(Integer)r.getObject(9)));}
     }
     return out;

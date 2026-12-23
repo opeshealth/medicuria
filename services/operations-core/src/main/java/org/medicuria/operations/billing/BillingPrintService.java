@@ -935,8 +935,12 @@ public class BillingPrintService {
     "FROM medicuria_operations.m19_print_documents WHERE cell_id=? AND facility_id=? AND document_id=?",a.cell(),a.facility(),documentId);
    if(r.isEmpty())throw BillingException.notFound("not_found");
    Map<String,Object> out=new LinkedHashMap<>(r.getFirst());
-   out.put("snapshot",core.decode((String)out.get("snapshot")));
+   Map<String,Object> snapshot=core.decode((String)out.get("snapshot"));
+   out.put("snapshot",snapshot);
    out.put("duplicate",((Number)out.get("copyNo")).intValue()>1);
+   // A copy that names a patient is a part of that patient's bill: who opened it (V1392). Reports of a day or a drawer name none.
+   Object patient=snapshot.get("patientRef");
+   if(patient!=null&&String.valueOf(patient).matches("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"))core.opened(a,"PRINTED_COPY",documentId,patient);
    return out;
   });
  }
@@ -1058,6 +1062,13 @@ public class BillingPrintService {
   List<String> n=core.jdbc.queryForList("SELECT display_name FROM medicuria_operations.m19_patient_labels WHERE cell_id=? AND facility_id=? AND patient_ref=?",String.class,a.cell(),a.facility(),ref);
   return n.isEmpty()?null:n.getFirst();
  }
+ /** The hospital patient number (SPH-0000123) copied with the name; null while it is not known here. */
+ private String patientNumber(OperationWorkflow.Actor a,String patientRef){
+  UUID ref=patientRef==null?null:uuidOrNull(patientRef);
+  if(ref==null)return null;
+  List<String> n=core.jdbc.queryForList("SELECT patient_number FROM medicuria_operations.m19_patient_labels WHERE cell_id=? AND facility_id=? AND patient_ref=? AND patient_number IS NOT NULL",String.class,a.cell(),a.facility(),ref);
+  return n.isEmpty()?null:n.getFirst();
+ }
  /** What became of the payment or invoice since it was printed; null for other documents. */
  private String recordState(OperationWorkflow.Actor a,String sourceType,UUID id){
   if("INVOICE".equals(sourceType)){
@@ -1174,12 +1185,12 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
   try{return FacilitySettingValues.codes(core.jdbc,a.cell(),a.facility(),"M19",key);}
   catch(WorkflowViolation notInCatalogue){return drawn;}
  }
- /** The snapshot as it reads on paper: the patient's name with the short reference, and every time in the hospital's own zone. The stored snapshot is unchanged. */
+ /** The snapshot as it reads on paper: the patient's name with the hospital patient number, and every time in the hospital's own zone. The stored snapshot is unchanged. */
  private Map<String,Object> printed(OperationWorkflow.Actor a,Map<String,Object> snapshot,ZoneId zone){
   Map<String,Object> d=PrintRender.localTimes(snapshot,zone);
   if(d.get("patientRef")!=null){
    String ref=String.valueOf(d.get("patientRef")),name=patientName(a,ref);
-   if(name!=null)d.put("patientRef",name+" · "+PrintRender.shortRef(ref));
+   if(name!=null){String number=patientNumber(a,ref);d.put("patientRef",number==null?name:name+" · "+number);}
   }
   return d;
  }

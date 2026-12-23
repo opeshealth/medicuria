@@ -68,7 +68,7 @@ public final class AdtWorkflowHttpHandler implements HttpHandler {
   return switch(code){
    case "permission_denied","ward_privilege_required","self_grant_refused","maker_checker_required"->403;
    case "not_found"->404;
-   case "conflict","command_id_reused","outcome_exists","outcome_final","grant_exists","already_revoked","ward_closed","patient_merged","encounter_unverified","encounter_patient_mismatch","discharge_not_authorized","encounter_closed","admission_not_requested","no_discharge_to_cancel","stay_ended",DischargePaymentCheck.WAITING,DischargePaymentCheck.SILENT,DischargePaymentCheck.NOT_A_TRANSFER,DischargePaymentCheck.DEATH_MISSING->409;
+   case "conflict","command_id_reused","outcome_exists","outcome_final","grant_exists","already_revoked","ward_closed","patient_merged","encounter_unverified","encounter_patient_mismatch","discharge_not_authorized","encounter_closed","admission_not_requested","no_discharge_to_cancel","stay_ended",DischargePaymentCheck.WAITING,DischargePaymentCheck.SILENT,DischargePaymentCheck.NOT_A_TRANSFER,DischargePaymentCheck.NIGHT_CLOSED,DischargePaymentCheck.DEATH_MISSING->409;
    case "invalid_input","constraint_violation"->422;
    default->503;
   };
@@ -116,7 +116,7 @@ public final class AdtWorkflowHttpHandler implements HttpHandler {
    if(!read){
     byte[] raw=x.getRequestBody().readNBytes(4097);
     if(raw.length>4096||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
-    try{body=StrictJson.parse(raw,16,1000);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+    try{body=StrictJson.parse(raw,16,1000,Set.of("withoutPayment"));}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    }
    var svc=new AdtWorkflowJdbc(connections.forActor(a),gateway,patients).dischargePayment(billing).stay(stay);
    try{

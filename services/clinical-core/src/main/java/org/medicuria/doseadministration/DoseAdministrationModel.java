@@ -22,7 +22,10 @@ public final class DoseAdministrationModel {
  static final Pattern REASON=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$"),INPUT=Pattern.compile("^[a-z][a-z0-9_.]{2,63}$"),DOSE=Pattern.compile("^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,6})?$");
 
  public record Coded(String system,String code){}
- public record CheckInput(UUID doseId,UUID patientId,long orderVersion,String identityMethod,String scanRef,Coded medication,BigDecimal doseValue,Coded unit,Coded route,String scanUnavailableReason){
+ public record CheckInput(UUID doseId,UUID patientId,long orderVersion,String identityMethod,String scanRef,Coded medication,BigDecimal doseValue,Coded unit,Coded route,String scanUnavailableReason,Instant givenAt,boolean alreadyGiven){
+  /** givenAt: when the dose was given, for a dose that is checked and typed in afterwards; null, as older phones send, means now.
+   * alreadyGiven: the nurse states that the dose WAS given at that time, also when that was after the late limit: it is then recorded as given late. */
+  public CheckInput(UUID doseId,UUID patientId,long orderVersion,String identityMethod,String scanRef,Coded medication,BigDecimal doseValue,Coded unit,Coded route,String scanUnavailableReason){this(doseId,patientId,orderVersion,identityMethod,scanRef,medication,doseValue,unit,route,scanUnavailableReason,null,false);}
   public CheckInput(UUID doseId,UUID patientId,long orderVersion,String identityMethod,String scanRef,Coded medication,BigDecimal doseValue,Coded unit,Coded route){this(doseId,patientId,orderVersion,identityMethod,scanRef,medication,doseValue,unit,route,null);}
  }
  /** Why a scan could not be made. A manual check needs one of these, and a second person. A scan that did not match is not a reason. */

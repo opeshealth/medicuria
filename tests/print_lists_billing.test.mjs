@@ -89,6 +89,16 @@ test("unpaid bills: issued first, the rest apart, a missing name is empty",()=>{
  assert.deepEqual(rows(s),[["Factures émises",[["Eto Paul","44","01/12/2026","Hospitalisé · Maternity","Hospitalisation","9 000","4 000"]]],["Prestations pas encore facturées",[[null,null,"01/12/2026",null,"Hospitalisation","9 000","4 000"]]]]);
  assert.equal(fact(s,"Reste à payer par les patients"),"8 000 FCFA");
 });
+test("left unpaid at night: owed then and now to the franc, who allowed it and why; other departures are not on it",()=>{
+ const x=(o)=>({ground:"NIGHT_RELEASE",encounterRef:ID(1),patientRef:ID(2),patientName:"Eto Paul",wardCode:"MED",wardName:"Medicine",bedCode:"B1",leftAt:"2026-12-22T22:30:00Z",state:"PARTIAL",owedMinor:150001,currency:"XAF",owedAtLeavingMinor:220001,currencyAtLeaving:"XAF",allowedBy:ID(50),reason:"No money until Monday",...o});
+ const list=[x({}),x({ground:"ABSCONDED",patientName:"Other"}),x({leftAt:"2026-12-20T22:00:00Z",patientName:null,owedAtLeavingMinor:null,currencyAtLeaving:null,owedMinor:5000,state:"UNPAID",allowedBy:ID(51)})];
+ const words=(st,lang)=>st==="PARTIAL"?(lang==="fr"?"Payé en partie":"Partly paid"):"Not paid",who=id=>id===ID(50)?"Awa Ndi":null;
+ const s=sound(L.leftAtNightSheet(list,false,who,words,en,null));
+ assert.deepEqual(rows(s)[0][1],[[null,"Medicine · B1","20/12/2026 23:00",null,"5 000","Not paid",null,"No money until Monday"],["Eto Paul","Medicine · B1","22/12/2026 23:30","220 001","150 001","Partly paid","Awa Ndi","No money until Monday"]]);
+ assert.equal(fact(s,"Owed now in all"),"155 001 FCFA");assert.equal(fact(s,"Owed at leaving in all"),"220 001 FCFA");assert.equal(s.notes.length,3);
+ const f=sound(L.leftAtNightSheet([x({owedMinor:0})],true,who,words,fr,"2026-12"));
+ assert.match(fact(f,"Affichage"),/décembre 2026/);assert.equal(fact(f,"Total dû maintenant"),"0 FCFA");assert.match(f.notes[1],/200/);
+});
 test("refunds, discounts and write-offs of a month: a refused one is not in the total, a refused part is said",()=>{
  const r=(o)=>({refundId:ID(1),amountMinor:1000,currency:"XAF",reason:"Paid twice",status:"SETTLED",requestedAt:"2026-12-05T10:00:00Z",settledAt:"2026-12-06T10:00:00Z",...o});
  const s=sound(L.givenSheet({refunds:[r({}),r({status:"REJECTED",settledAt:null,amountMinor:300}),r({requestedAt:"2026-11-05T10:00:00Z"})],deposits:[],credits:[{creditNoteNumber:7,amountMinor:200,currency:"XAF",reason:"Error",creditedAt:"2026-12-07T10:00:00Z"}],
@@ -109,8 +119,8 @@ test("months, and sums beyond what a floating number holds",()=>{
 });
 test("every address read is allowed by the proxies, with its query",()=>{
  const src=readFileSync(new URL("../apps/web/components/print-lists/lists/billing.ts",import.meta.url),"utf8");
- for(const p of ["price-list","tariff-prices","config/charge-codes/page","config/service-tariffs","worklists/unpriced","config/tender-types","config/ledger-accounts","config/tax-rates","config/currencies","settings","ledger/journals","payments","shifts","worklists/unpaid","refunds","deposit-refunds","credit-notes","worklists/discount-requests"]){assert.ok(src.includes(p),p);assert.ok(isAllowed("GET",p),p);}
- for(const q of ["inForce=true&group=WARD&sort=name&limit=200&after=x","kind=PAYMENT&from=2026-12-01&to=2026-12-31&limit=200&offset=0","status=ACTIVE&limit=200&after=LAB-1"])assert.ok(safeQuery(new URLSearchParams(q)),q);
+ for(const p of ["price-list","tariff-prices","config/charge-codes/page","config/service-tariffs","worklists/unpriced","config/tender-types","config/ledger-accounts","config/tax-rates","config/currencies","settings","ledger/journals","payments","shifts","worklists/unpaid","refunds","deposit-refunds","credit-notes","worklists/discount-requests","discharges/waiting"]){assert.ok(src.includes(p),p);assert.ok(isAllowed("GET",p),p);}
+ for(const q of ["inForce=true&group=WARD&sort=name&limit=200&after=x","kind=PAYMENT&from=2026-12-01&to=2026-12-31&limit=200&offset=0","status=ACTIVE&limit=200&after=LAB-1","from=2026-12-01&to=2026-12-31"])assert.ok(safeQuery(new URLSearchParams(q)),q);
  for(const p of ["payers","claim-writeoffs","rules/"+ID(1)])assert.ok(policy("GET",p),p);
  assert.ok(scopedQuery("GET",new URLSearchParams("limit=100")));
 });

@@ -1,3 +1,4 @@
+/** Start page of the patient portal, open to everybody. It holds no patient data. */
 import Link from "next/link";
 import {ArrowRight, Files, House, Languages, LogIn, ShieldCheck, UserRound} from "lucide-react";
 import {requestLanguage} from "../../lib/app-shell/request-language";

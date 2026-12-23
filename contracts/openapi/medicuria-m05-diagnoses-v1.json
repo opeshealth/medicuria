@@ -149,6 +149,14 @@
            "null"
           ],
           "format": "date"
+         },
+         "codeVersion": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 80,
+          "description": "Edition of the code list the code was chosen from; null when it was typed by hand or not recorded"
          }
         }
        }
@@ -277,6 +285,14 @@
            "null"
           ],
           "format": "date"
+         },
+         "codeVersion": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 80,
+          "description": "Edition of the code list the code was chosen from; null when it was typed by hand or not recorded"
          }
         }
        }

@@ -1,3 +1,4 @@
+/** Workflow maps of the design catalogue. */
 import Link from "next/link";
 import {catalogPath} from "../../../../lib/app-shell/public-page-routes.mjs";
 import {screenLabel,specificationLabel} from "../../../../lib/app-shell/workforce-routes.mjs";

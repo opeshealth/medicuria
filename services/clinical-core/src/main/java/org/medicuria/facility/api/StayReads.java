@@ -28,10 +28,7 @@ public final class StayReads {
   return "(EXISTS (SELECT 1 FROM admission_request_details x WHERE "+same+") AND NOT EXISTS (SELECT 1 FROM bed_assignments x WHERE "+same+" AND x.release_reason<>'ASSIGNED_IN_ERROR'))";
  }
  /** stage of the visit as the worklist shows it (null when the visit is not listed) and whether a bed is held now. */
- public record Now(boolean inBed,String stage){
-  /** Medicines ordered now are for the ward: a bed is held and no discharge is planned or signed. */
-  public boolean wardOrders(){return inBed&&!"DISCHARGE_PLANNED".equals(stage)&&!"DISCHARGED".equals(stage);}
- }
+ public record Now(boolean inBed,String stage){}
  public static Now now(Connection c,UUID tenant,UUID facility,UUID encounter)throws SQLException{
   try(PreparedStatement p=c.prepareStatement("SELECT EXISTS (SELECT 1 FROM bed_assignments b WHERE b.tenant_id=? AND b.facility_id=? AND b.encounter_id=? AND b.released_at IS NULL),"
    +"(SELECT i.stage FROM encounter_worklist_index i WHERE i.tenant_id=? AND i.facility_id=? AND i.encounter_id=?)")){

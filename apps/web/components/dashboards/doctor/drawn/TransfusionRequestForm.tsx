@@ -7,15 +7,15 @@
  * as the drawing's red line does. A reaction stays here until a physician has reviewed it.
  */
 import {useEffect,useRef,useState} from "react";
-import {Check} from "lucide-react";
+import {Check,Signature} from "lucide-react";
 import {uuidV4} from "../../../../lib/uuid";
-import {api as bloodApi,type OpenReaction} from "../../../../lib/blood-bank/client";
+import {api as bloodApi,type OpenReaction,type PolicyStatus} from "../../../../lib/blood-bank/client";
 import {showTime} from "../../../../lib/facility-profile";
 import {serverMessage} from "../../../../lib/clinical/server-message";
 import {CriticalAlert,CriticalAlerts} from "../../kit";
 import {Acts,Btn,Drawer,Field,cx,type Lang} from "./Kit";
 
-export type BloodRequest={requestId:string;patientRef:string;product:string;units:number;urgency:string;status:string;version:number;createdAt:string};
+export type BloodRequest={requestId:string;patientRef:string;product:string;units:number;urgency:string;status:string;version:number;createdAt:string;emergencySignedAt?:string|null;emergencyReviewedAt?:string|null};
 const PRODUCTS=["PACKED_RED_CELLS","WHOLE_BLOOD","PLATELETS","PLASMA"] as const;
 const URGENCY=["ROUTINE","URGENT","EMERGENCY"] as const;
 const REQ={
@@ -23,18 +23,58 @@ const REQ={
   hb:"Haemoglobin g/dL",why:"Why it is needed *",consent:"Patient consented after risks were explained",
   now:"The blood cannot wait for the blood group and cross-match. I sign the emergency release.",nowWhy:"Why it cannot wait *",nowHelp:"The blood bank gives a unit the hospital allows for a patient whose group is not known. The two checks at the bedside stay. The group and cross-match are done afterwards, and another person reviews this release.",nowNeed:"Write why the blood cannot wait.",send:"Send request",close:"Close",
   sent:"Sent to the blood bank.",refused:"Not sent: ",need:"Choose the patient and write why it is needed.",badHb:"Haemoglobin must be a number from 0 to 30.",
-  rx:"Reaction reported",rxStopped:"Transfusion stopped. Keep the line open with saline, call the senior, send the bag and samples to the blood bank.",rxRunning:"The transfusion is not recorded as stopped. See the patient now.",rxOpen:"Open the reaction",bag:"Bag",rxUnread:"Transfusion reactions could not be read. This does not mean there are none."},
+  rx:"Reaction reported",rxStopped:"Transfusion stopped. Keep the line open with saline, call the senior, send the bag and samples to the blood bank.",rxRunning:"The transfusion is not recorded as stopped. See the patient now.",rxOpen:"Open the reaction",bag:"Bag",rxUnread:"Transfusion reactions could not be read. This does not mean there are none.",
+  waiting:"Requests already sent",signed:"Emergency release signed",signNow:"Sign the emergency release",signDone:"Signed. The blood bank can give the blood now.",sentUnread:"The requests already sent could not be read.",
+  noRule:"This hospital has not yet named the units that may be given when the blood group is not known, so the blood bank cannot give blood on this signature. The blood bank enters them (Blood bank rules, compatibility rule, recipient GROUP_NOT_KNOWN) and a second person approves. Call the blood bank now."},
  fr:{title:"Transfusion",request:"Demande",patient:"Patient *",choose:"Choisir…",product:"Produit",products:["Culot globulaire","Sang total","Plaquettes","Plasma"],units:"Unités",urgency:"Urgence",urg:["Routine","Urgente","Extrême urgence"],
   hb:"Hémoglobine g/dL",why:"Motif de la demande *",consent:"Le patient a consenti après explication des risques",
   now:"Le sang ne peut pas attendre le groupage et l’épreuve de compatibilité. Je signe la délivrance en urgence vitale.",nowWhy:"Pourquoi il ne peut pas attendre *",nowHelp:"La banque de sang délivre une poche que l’hôpital autorise quand le groupe est inconnu. Les deux contrôles au chevet restent. Le groupage et l’épreuve de compatibilité sont faits après, et une autre personne revoit cette délivrance.",nowNeed:"Indiquez pourquoi le sang ne peut pas attendre.",send:"Envoyer la demande",close:"Fermer",
   sent:"Envoyée à la banque de sang.",refused:"Non envoyée : ",need:"Choisissez le patient et indiquez le motif.",badHb:"L’hémoglobine doit être un nombre entre 0 et 30.",
-  rx:"Réaction signalée",rxStopped:"Transfusion arrêtée. Garder la voie ouverte avec du sérum physiologique, appeler le senior, envoyer la poche et les échantillons à la banque de sang.",rxRunning:"L’arrêt de la transfusion n’est pas enregistré. Voir le patient maintenant.",rxOpen:"Ouvrir la réaction",bag:"Poche",rxUnread:"Les réactions transfusionnelles n’ont pas pu être lues. Cela ne veut pas dire qu’il n’y en a pas."},
+  rx:"Réaction signalée",rxStopped:"Transfusion arrêtée. Garder la voie ouverte avec du sérum physiologique, appeler le senior, envoyer la poche et les échantillons à la banque de sang.",rxRunning:"L’arrêt de la transfusion n’est pas enregistré. Voir le patient maintenant.",rxOpen:"Ouvrir la réaction",bag:"Poche",rxUnread:"Les réactions transfusionnelles n’ont pas pu être lues. Cela ne veut pas dire qu’il n’y en a pas.",
+  waiting:"Demandes déjà envoyées",signed:"Délivrance en urgence vitale signée",signNow:"Signer la délivrance en urgence vitale",signDone:"Signée. La banque de sang peut délivrer le sang maintenant.",sentUnread:"Les demandes déjà envoyées n’ont pas pu être lues.",
+  noRule:"Cet hôpital n’a pas encore indiqué les poches utilisables quand le groupe sanguin est inconnu : la banque de sang ne peut pas délivrer de sang sur cette signature. La banque de sang les saisit (Règles de la banque de sang, règle de compatibilité, receveur GROUP_NOT_KNOWN) et une deuxième personne approuve. Appelez la banque de sang maintenant."},
 } as const;
 
-export function TransfusionRequestDrawer({lang,onClose,patients,onSent}:{lang:Lang;onClose:()=>void;patients:{id:string;label:string}[];onSent?:()=>void}){
+/** Statuses in which blood can still be given on the request. */
+const OPEN=["REQUESTED","ACKNOWLEDGED","CROSSMATCHED","RESERVED"];
+/** Said when the hospital has named no unit for a patient whose group is not known. Nothing is assumed: the rule is the hospital's, entered by the blood bank. */
+export function NoEmergencyUnits({lang}:{lang:Lang}){
+ const [none,setNone]=useState(false);
+ useEffect(()=>{let live=true;void bloodApi<PolicyStatus>("GET","policy").then(r=>{if(live)setNone(r.ok&&r.data?.emergencyRules===0);});return()=>{live=false;};},[]);
+ return none?<p role="alert" className={cx.note} data-no-emergency-units=""><strong>{REQ[lang].noRule}</strong></p>:null;
+}
+/**
+ * TST4: the emergency release of a request that was already sent, so no second request is needed. The service keeps one signature per request and
+ * takes the same command again after a lost reply; the two checks at the bedside and the review by another person stay.
+ */
+export function EmergencySignature({lang,requestId,onSigned}:{lang:Lang;requestId:string;onSigned?:()=>void}){
+ const t=REQ[lang],[open,setOpen]=useState(false),[why,setWhy]=useState(""),[busy,setBusy]=useState(false),[done,setDone]=useState(false),[msg,setMsg]=useState<string|null>(null);
+ const kept=useRef<{intent:string;commandId:string}|null>(null),id="txs-"+requestId;
+ const sign=async()=>{
+  const reason=why.trim();if(reason.length<3){setMsg(t.nowNeed);return;}
+  if(kept.current?.intent!==reason)kept.current={intent:reason,commandId:uuidV4()};
+  setBusy(true);setMsg(null);
+  const r=await bloodApi<BloodRequest>("POST","request-emergency-release/"+requestId,{body:{commandId:kept.current.commandId,reason}});
+  setBusy(false);
+  if(r.ok){setDone(true);onSigned?.();return;}
+  if(r.status>0&&r.status<500&&r.status!==401)kept.current=null;
+  setMsg(serverMessage(r.error,lang));
+ };
+ if(done)return <p role="status">{t.signDone}</p>;
+ if(!open)return <Acts><Btn icon={Signature} onClick={()=>setOpen(true)}>{t.signNow}</Btn></Acts>;
+ return <><NoEmergencyUnits lang={lang}/><p id={id+"-help"}>{t.now} {t.nowHelp}</p>
+  <Field id={id} label={t.nowWhy}><textarea id={id} className={cx.in} rows={2} value={why} aria-describedby={id+"-help"} onChange={e=>setWhy(e.target.value)} maxLength={500}/></Field>
+  {msg&&<p role="alert">{msg}</p>}
+  <Acts><Btn primary icon={Signature} busy={busy} onClick={()=>void sign()}>{t.signNow}</Btn></Acts></>;
+}
+
+/** The blood products a doctor may ask for, with their names, for the consultation page's own search field. */
+export const bloodProducts=(lang:Lang):{code:string;label:string}[]=>PRODUCTS.map((code,i)=>({code,label:REQ[lang].products[i]}));
+
+export function TransfusionRequestDrawer({lang,onClose,patients,onSent,firstProduct}:{lang:Lang;/** The product already chosen on the consultation page. */firstProduct?:string;onClose:()=>void;patients:{id:string;label:string}[];onSent?:()=>void}){
  const t=REQ[lang];
  // Opened from one patient's chart, the form already names that patient.
- const [patient,setPatient]=useState(patients.length===1?patients[0].id:""),[product,setProduct]=useState<string>(PRODUCTS[0]),[units,setUnits]=useState("1"),[urgency,setUrgency]=useState<string>(URGENCY[0]);
+ const [patient,setPatient]=useState(patients.length===1?patients[0].id:""),[product,setProduct]=useState<string>(PRODUCTS.find(x=>x===firstProduct)??PRODUCTS[0]),[units,setUnits]=useState("1"),[urgency,setUrgency]=useState<string>(URGENCY[0]);
  const [hb,setHb]=useState(""),[why,setWhy]=useState(""),[consent,setConsent]=useState(false),[now,setNow]=useState(false),[nowWhy,setNowWhy]=useState(""),[busy,setBusy]=useState(false),[msg,setMsg]=useState<string|null>(null);
  const pending=useRef<Record<string,string>>({});
  // Open reactions: null = could not be read (said on the form); a person without the right to read them (403) simply sees none here.
@@ -44,6 +84,13 @@ export function TransfusionRequestDrawer({lang,onClose,patients,onSent}:{lang:La
   void bloodApi<OpenReaction[]>("GET","open-reactions").then(r=>{if(live)setReactions(r.ok&&Array.isArray(r.data)?r.data:!r.ok&&[401,403].includes(r.status)?[]:null);});
   return()=>{live=false;};
  },[]);
+ // The requests of this patient the blood bank still works on; null = could not be read.
+ const [sent,setSent]=useState<BloodRequest[]|null>([]),[sentTurn,setSentTurn]=useState(0);
+ useEffect(()=>{
+  let live=true;if(!patient){setSent([]);return;}
+  void bloodApi<BloodRequest[]>("GET","requests",{query:{limit:200,patientRef:patient}}).then(r=>{if(live)setSent(r.ok&&Array.isArray(r.data)?r.data.filter(x=>x.patientRef?.toLowerCase()===patient.toLowerCase()&&OPEN.includes(x.status)):null);});
+  return()=>{live=false;};
+ },[patient,sentTurn]);
  const mine=(reactions??[]).flatMap(x=>{const p=patients.find(y=>y.id.toLowerCase()===x.patientRef.toLowerCase());return p?[{...x,label:p.label}]:[];});
  /** Another patient: nothing written about the previous one stays on the form, the consent tick included. */
  const pickPatient=(id:string)=>{
@@ -62,8 +109,8 @@ export function TransfusionRequestDrawer({lang,onClose,patients,onSent}:{lang:La
   setBusy(true);
   const r=await bloodApi<BloodRequest>("POST","requests",{body:{...body,commandId}});
   setBusy(false);
-  if(r.ok||(r.status>0&&r.status<500))delete pending.current[intent];
-  if(r.ok){setMsg(t.sent);onSent?.();}else setMsg(t.refused+serverMessage(r.error,lang));
+  if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete pending.current[intent];
+  if(r.ok){setMsg(t.sent);setSentTurn(n=>n+1);onSent?.();}else setMsg(t.refused+serverMessage(r.error,lang));
  };
  return <Drawer title={t.title} onClose={onClose} lang={lang}>
   {mine.length>0&&<CriticalAlerts label={t.rx}>{mine.map(x=><CriticalAlert key={x.unitId} id={"tx-reaction-"+x.unitId} title={t.rx+" · "+x.label}
@@ -72,6 +119,10 @@ export function TransfusionRequestDrawer({lang,onClose,patients,onSent}:{lang:La
   {reactions===null&&<p role="alert">{t.rxUnread}</p>}
   <h3>{t.request}</h3>
   <Field id="txr-pt" label={t.patient}><select id="txr-pt" className={cx.in} value={patient} disabled={busy} onChange={e=>pickPatient(e.target.value)}><option value="">{t.choose}</option>{patients.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select></Field>
+  {sent===null&&<p role="alert">{t.sentUnread}</p>}
+  {!!sent?.length&&<section aria-label={t.waiting} data-blood-sent=""><h3>{t.waiting}</h3>{sent.map(x=><div key={x.requestId}>
+   <p>{(t.products[PRODUCTS.findIndex(y=>y===x.product)]??x.product)+" × "+x.units+" · "+(t.urg[URGENCY.findIndex(y=>y===x.urgency)]??x.urgency)+" · "+showTime(x.createdAt)}{x.emergencySignedAt?" · "+t.signed:""}</p>
+   {x.urgency==="EMERGENCY"&&!x.emergencySignedAt&&<EmergencySignature lang={lang} requestId={x.requestId} onSigned={()=>onSent?.()}/>}</div>)}</section>}
   <Field id="txr-p" label={t.product}><select id="txr-p" className={cx.in} value={product} onChange={e=>setProduct(e.target.value)}>{PRODUCTS.map((x,i)=><option key={x} value={x}>{t.products[i]}</option>)}</select></Field>
   <Field id="txr-u" label={t.units}><select id="txr-u" className={cx.in} value={units} onChange={e=>setUnits(e.target.value)}>{["1","2","3","4"].map(x=><option key={x}>{x}</option>)}</select></Field>
   <Field id="txr-g" label={t.urgency}><select id="txr-g" className={cx.in} value={urgency} onChange={e=>setUrgency(e.target.value)}>{URGENCY.map((x,i)=><option key={x} value={x}>{t.urg[i]}</option>)}</select></Field>
@@ -80,6 +131,7 @@ export function TransfusionRequestDrawer({lang,onClose,patients,onSent}:{lang:La
   <label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> {t.consent}</label>
   {urgency==="EMERGENCY"&&<label><input type="checkbox" checked={now} aria-describedby="txr-now-help" onChange={e=>setNow(e.target.checked)}/> {t.now}</label>}
   {urgency==="EMERGENCY"&&<p id="txr-now-help">{t.nowHelp}</p>}
+  {urgency==="EMERGENCY"&&now&&<NoEmergencyUnits lang={lang}/>}
   {urgency==="EMERGENCY"&&now&&<Field id="txr-nw" label={t.nowWhy}><textarea id="txr-nw" className={cx.in} rows={2} value={nowWhy} onChange={e=>setNowWhy(e.target.value)} maxLength={500}/></Field>}
   {msg&&<p role="status">{msg}</p>}
   <Acts><Btn primary icon={Check} busy={busy} onClick={()=>void submit()}>{t.send}</Btn><Btn onClick={onClose}>{t.close}</Btn></Acts>

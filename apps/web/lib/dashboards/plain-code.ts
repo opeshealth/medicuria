@@ -3,6 +3,7 @@ import { stateLabel } from "../clinical/server-message.ts";
 const WORDS: Record<string, [string, string]> = {
   CRITICAL_HIGH: ["Critical high", "Critique élevé"],
   CRITICAL_LOW: ["Critical low", "Critique bas"],
+  CRITICAL_MARKED: ["Critical", "Critique"],
   CRITICAL: ["Critical", "Critique"],
   HIGH: ["High", "Élevé"],
   LOW: ["Low", "Bas"],

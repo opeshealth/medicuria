@@ -1,3 +1,4 @@
+/** Page of the component gallery in the design catalogue. */
 import {ArrowLeft} from "lucide-react";
 import Link from "next/link";
 import {screens as catalogueScreens} from "../../../../lib/app-shell/workforce-routes.mjs";

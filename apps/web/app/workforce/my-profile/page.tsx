@@ -2,6 +2,7 @@ import {MyProfile} from "../../../components/profile/MyProfile";
 import {RoleChoice} from "../../../components/hr/pay/RoleChoice";
 import {DoctorProfile} from "../../../components/dashboards/doctor/drawn/DoctorProfile";
 import {PrivacyNoticeLink} from "../../../components/privacy/PrivacyNoticeLink";
+import {ReportIncident} from "../../../components/profile/ReportIncident";
 import {bilingualTitle} from "../../../lib/app-shell/page-title";
 import {loadShellState} from "../../../lib/app-shell/load-shell-state";
 import {dashboardProfile} from "../../../lib/app-shell/role-nav.mjs";
@@ -13,6 +14,6 @@ const PHYSICIAN_MENUS=new Set(["R01","R03","R04"]);
 export default async function MyProfilePage({searchParams}:{searchParams?:Promise<{view?:string}>}){
  if((await searchParams)?.view==="workspace")return <RoleChoice/>;
  const shellState=await loadShellState();
- if(PHYSICIAN_MENUS.has(dashboardProfile(shellState.roleProfile)??""))return <><DoctorProfile/><PrivacyNoticeLink/></>;
- return <><MyProfile/><PrivacyNoticeLink/></>;
+ if(PHYSICIAN_MENUS.has(dashboardProfile(shellState.roleProfile)??""))return <><DoctorProfile/><ReportIncident/><PrivacyNoticeLink/></>;
+ return <><MyProfile/><ReportIncident/><PrivacyNoticeLink/></>;
 }

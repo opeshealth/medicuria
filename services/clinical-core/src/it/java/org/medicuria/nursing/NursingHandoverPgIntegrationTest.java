@@ -119,6 +119,54 @@ final class NursingHandoverPgIntegrationTest {
   assertEquals(3,replays);
  }
 
+ /** V1385: with the rule off, the sender and the receiver need a published shift; taking back one's own handover never does. */
+ @Test void theHospitalMayAskForAPublishedShift()throws Exception{
+  var f=fixture();var st=f.admitted();var sender=f.who();var receiver=f.who();var hs=f.handovers(sender);var rs=f.handovers(receiver);
+  f.handoverWithoutShift(false);
+  UUID cmd=UUID.randomUUID();
+  refused("handover_needs_shift",()->hs.submit(sender,cmd,st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now));
+  f.shifts.stale=true;refused("shift_authority_unavailable",()->hs.submit(sender,cmd,st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now));f.shifts.stale=false;
+  f.shifts.put(sender.actorId());
+  var h=hs.submit(sender,cmd,st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now);
+  f.shifts.onShift.clear();
+  assertTrue(hs.submit(sender,cmd,st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now).replayed(),"the same request sent again after the shift ended is answered, not refused");
+  refused("handover_needs_shift",()->rs.acknowledge(receiver,UUID.randomUUID(),h.handoverId(),f.now));
+  refused("handover_needs_shift",()->rs.reject(receiver,UUID.randomUUID(),h.handoverId(),"NOT_READY",f.now));
+  assertEquals("WITHDRAWN",hs.withdraw(sender,UUID.randomUUID(),h.handoverId(),"WRONG_RECEIVER",f.now).status());
+  // Allowed again: the next handover carries the rule of its own moment.
+  f.handoverWithoutShift(true);
+  var open=hs.submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now);
+  assertEquals("NOT_ON_ROSTER true",f.str("SELECT sender_shift_check||' '||sender_unverified_allowed FROM nursing_handovers WHERE handover_id=?",open.handoverId()));
+  f.handoverWithoutShift(false);f.shifts.put(receiver.actorId());
+  assertEquals("ACKNOWLEDGED",rs.acknowledge(receiver,UUID.randomUUID(),open.handoverId(),f.now).status(),"a later change of the rule does not undo what was sent");
+ }
+ /** V1385: whom HR has stopped is refused at every step, with the rule on or off, by the service and by the database. */
+ @Test void aNurseWhomHrHasStoppedIsAlwaysRefused()throws Exception{
+  var f=fixture();var st=f.admitted();var sender=f.who();var receiver=f.who();var hs=f.handovers(sender);var rs=f.handovers(receiver);
+  f.shifts.put(sender.actorId());f.shifts.put(receiver.actorId());
+  var h=hs.submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now);
+  f.shifts.withheld.add(sender.actorId());f.shifts.withheld.add(receiver.actorId());
+  var other=f.admittedTo(st.ward());
+  for(boolean allowed:new boolean[]{true,false}){
+   if(!allowed)f.handoverWithoutShift(false);
+   refused("withheld_by_hr",()->hs.submit(sender,UUID.randomUUID(),other.encounter(),other.patient(),receiver.actorId(),sbar(),List.of(),f.now));
+   refused("withheld_by_hr",()->hs.submitWard(sender,UUID.randomUUID(),st.ward(),receiver.actorId(),null,null,sbar(),null,List.of(),null,List.of(),List.of(),f.now));
+   refused("withheld_by_hr",()->hs.withdraw(sender,UUID.randomUUID(),h.handoverId(),"WRONG_RECEIVER",f.now));
+   refused("withheld_by_hr",()->rs.acknowledge(receiver,UUID.randomUUID(),h.handoverId(),f.now));
+   refused("withheld_by_hr",()->rs.reject(receiver,UUID.randomUUID(),h.handoverId(),"NOT_READY",f.now));
+  }
+  f.handoverWithoutShift(true);
+  try(Connection c=NursingFixture.runtime()){
+   String decide="UPDATE nursing_handovers SET status='ACKNOWLEDGED',decided_by=receiver_id,decided_at=now(),decision_command_id=gen_random_uuid(),decision_authorization_ref='SYN-TEST-AUTH-0001',decision_shift_check=";
+   for(String answer:List.of("'WITHHELD'","'WITHHELD',decision_shift_id=gen_random_uuid()","'VERIFIED'")){
+    c.setAutoCommit(false);org.medicuria.facility.ScopedDbTransaction.bind(c,receiver);
+    var e=assertThrows(SQLException.class,()->{try(Statement s=c.createStatement()){s.execute(decide+answer);}},answer);
+    assertEquals("23514",e.getSQLState(),answer);c.rollback();
+   }
+  }
+  assertEquals("SUBMITTED",f.str("SELECT status FROM nursing_handovers WHERE handover_id=?",h.handoverId()));
+ }
+
  @Test void theDatabaseEnforcesSenderNotReceiverWhateverTheServiceDoes()throws Exception{
   var f=fixture();var st=f.admitted();var sender=f.who();var receiver=f.who();f.shifts.put(sender.actorId());f.shifts.put(receiver.actorId());
   var h=f.handovers(sender).submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now);

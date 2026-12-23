@@ -1,4 +1,6 @@
 "use client";
+/** Diagnoses of one visit. A mistake is corrected by a new entry that replaces the old one; nothing is erased. */
+import {SIGN_IN_AGAIN,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
@@ -69,6 +71,7 @@ export function DiagnosisWorkbench(){
  const changeScope=(patient:string,encounter:string)=>{if(inFlight.current)return;void discard().then(ok=>{if(!ok||inFlight.current)return;clearPrivate();scope.current=patient.toLowerCase()+"/"+encounter.toLowerCase();setF(s=>({...s,...emptyFields,patient,encounter}));setState("idle");setNotice("");setAutoLoad(uuid.test(patient)&&uuid.test(encounter));});};
  useUnsavedNavigation({dirty,pending:inFlight,lang});
  useEffect(()=>()=>{epoch.current++;},[]);
+ useForgetOnNewPerson(()=>{clearPrivate();setF(s=>({...s,patient:"",encounter:""}));setState("idle");setNotice("");});
  const encounterOk=uuid.test(f.encounter);
  // One-use M05/encounter hand-off; any legacy URL query parameters are scrubbed immediately and the BFF re-authorizes the read.
  const [handed,setHanded]=useState<M05Context|null>(null),[autoLoad,setAutoLoad]=useState(false);
@@ -85,7 +88,7 @@ export function DiagnosisWorkbench(){
   if(ticket!==epoch.current||scope.current!==requested)return false;
   if(r.ok&&Array.isArray(r.data?.diagnoses)){setRows(r.data.diagnoses);setLoaded(true);setLoadedFor(requested);setState("ready");return true;}
   setNotice("");setState(!r.ok&&r.status===401?"signin":!r.ok&&(r.status===403||r.status===404)?"forbidden":"error");
-  if(!r.ok&&[401,403,404].includes(r.status))clearPrivate();
+  if(!r.ok&&[403,404].includes(r.status))clearPrivate();
   return false;
  },[f.patient,f.encounter,t.invalid]);
  useEffect(()=>{if(autoLoad&&uuid.test(f.patient)&&uuid.test(f.encounter)){setAutoLoad(false);void load();}},[autoLoad,f.patient,f.encounter,load]);
@@ -99,7 +102,8 @@ export function DiagnosisWorkbench(){
    const response=await fetch("/api/diagnoses/proxy/"+route,{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":command.key,...csrfHeader()},cache:"no-store",credentials:"same-origin",body:JSON.stringify(command.body)});
    const value=await response.json().catch(()=>null);
    if(scope.current!==requested)return;
-   if(!response.ok){if([401,403,404].includes(response.status)){clearPrivate();setState(response.status===401?"signin":"forbidden");}setNotice(t.denied+serverMessage(value?.error||value?.code||"request_failed",lang));return;}
+   if(response.status===401){setNotice(SIGN_IN_AGAIN[lang]);return;}
+   if(!response.ok){if([403,404].includes(response.status)){clearPrivate();setState("forbidden");}setNotice(t.denied+serverMessage(value?.error||value?.code||"request_failed",lang));return;}
    // Require an object acknowledgement. An uncertain response retains the exact retry identity.
    if(!value||typeof value!=="object"||Array.isArray(value)||(route.startsWith("error/")?value.status!=="ENTERED_IN_ERROR":!uuid.test(value.diagnosisId)||typeof value.replay!=="boolean")){setNotice(t.denied+serverMessage("invalid_response",lang));return;}
    retry.current=null;setTried(false);setF(s=>({...s,...emptyFields}));setLoaded(false);setLoadedFor("");
@@ -145,7 +149,7 @@ export function DiagnosisWorkbench(){
   <PatientContextBar idPrefix="dg" lang={lang} patient={f.patient} encounter={f.encounter} disabled={busy} onChange={next=>changeScope(next.patient,next.encounter)}/>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
-  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
+  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/><button type="button" className={act.secondary} onClick={()=>{void load();}}><RefreshCcw className="icon-md" aria-hidden="true"/>{t.retry}</button></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<StateMessage kind="unavailable" message={t.unavailable} action={<button type="button" className={act.secondary} onClick={()=>{void load();}}><RefreshCcw className="icon-md" aria-hidden="true"/>{t.retry}</button>}/>}
   {state==="ready"&&<div className={styles.panel}><div className={styles.head}><h2>{t.listTitle}</h2>

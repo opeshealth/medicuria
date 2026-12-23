@@ -95,6 +95,12 @@ public class BillingCore {
   }
  }
 
+ /** Who opened a bill (V1392). Call inside the transaction of the read: without the line the bill is not shown. */
+ void opened(OperationWorkflow.Actor a,String what,UUID record,Object patient){
+  jdbc.update("INSERT INTO medicuria_operations.m19_bill_reads(cell_id,facility_id,opened,record_id,patient_ref,actor_id) VALUES(?,?,?,?,?::uuid,?)",
+   a.cell(),a.facility(),what,record,patient==null?null:patient.toString(),a.actor());
+ }
+
  long nextNumber(OperationWorkflow.Actor a,String kind){
   return jdbc.queryForObject("INSERT INTO medicuria_operations.m19_counters(cell_id,facility_id,kind,last_value) VALUES(?,?,?,1) "+
    "ON CONFLICT(cell_id,facility_id,kind) DO UPDATE SET last_value=medicuria_operations.m19_counters.last_value+1 RETURNING last_value",

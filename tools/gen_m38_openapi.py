@@ -49,13 +49,16 @@ def split_components(s: str):
     return out
 
 
+# Words for a field whose name alone would mislead; written here so that they survive the next generation.
+DESCRIBED = {"sessionMinutes": "Minutes asked for. The device never gets more than the hospital setting device_session_minutes."}
+
 schemas = {}
 for body in services.values():
     for name, comps in re.findall(r"public record (\w+)\((.*?)\)\s*\{\}", body, re.S):
         props, required = {}, []
         for c in split_components(comps):
             t, n = c.strip().rsplit(" ", 1)
-            props[n] = schema_of(t)
+            props[n] = {**schema_of(t), "description": DESCRIBED[n]} if n in DESCRIBED else schema_of(t)
             if t.strip() in ("int", "long", "boolean"):
                 required.append(n)
         schemas[name] = {"type": "object", "additionalProperties": False, "properties": props, **({"required": required} if required else {})}

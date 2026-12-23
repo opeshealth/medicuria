@@ -153,7 +153,7 @@ const keyed=async(path:string,body:Record<string,unknown>)=>{
  const commandId=pending.get(intent)??crypto.randomUUID();
  pending.set(intent,commandId);
  const r=await caseCall(path,{commandId,...body});
- if(r.ok||(r.status>=400&&r.status<500))pending.delete(intent);
+ if(r.ok||(r.status>=400&&r.status<500&&r.status!==401))pending.delete(intent);
  return r;
 };
 const io:CaseIO={

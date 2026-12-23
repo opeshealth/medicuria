@@ -83,7 +83,7 @@ public final class OrderSearchHttpHandler {
    if(!"GET".equals(x.getRequestMethod())){problem(x,405,"method_not_allowed",rid);return;}
    var h=x.getRequestHeaders();
    for(String n:FORBIDDEN)if(h.containsKey(n)){problem(x,400,"invalid_request",rid);return;}
-   String q=null,kind=null;UUID only=null;Instant from=Instant.EPOCH;int limit=DEFAULT_LIMIT;
+   String q=null,kind=null;UUID only=null;Instant start=Instant.EPOCH;LocalDate fromDay=null;int limit=DEFAULT_LIMIT;
    String raw=uri.getRawQuery();
    if(raw!=null&&!raw.isEmpty()){
     if(!QUERY.matcher(raw).matches()){problem(x,400,"invalid_request",rid);return;}
@@ -96,7 +96,7 @@ public final class OrderSearchHttpHandler {
        case "q"->{String t=URLDecoder.decode(v,StandardCharsets.UTF_8).strip();if(t.length()>MAX_Q||t.chars().anyMatch(Character::isISOControl))throw new IllegalArgumentException();q=t.isEmpty()?null:t;}
        case "patient"->{only=UUID.fromString(v);if(!only.toString().equals(v))throw new IllegalArgumentException();}
        case "kind"->kind=v;
-       case "from"->from=v.length()==10?LocalDate.parse(v).atStartOfDay(ZoneOffset.UTC).toInstant():Instant.parse(v);
+       case "from"->{if(v.length()==10)fromDay=LocalDate.parse(v);else start=Instant.parse(v);}
        default->{limit=Integer.parseInt(v);if(limit<1||limit>MAX_LIMIT)throw new IllegalArgumentException();}
       }
      }catch(RuntimeException e){problem(x,400,"invalid_request",rid);return;}
@@ -105,6 +105,8 @@ public final class OrderSearchHttpHandler {
    var id=bearer.admit(h,clock.instant());
    if(id.isEmpty()){problem(x,401,"authentication_required",rid);return;}
    TrustedAccessContext a=id.get();
+   // A plain day starts at midnight at the hospital, which is known only with the caller.
+   final Instant from=fromDay==null?start:fromDay.atStartOfDay(org.medicuria.safety.HospitalDay.zone(a)).toInstant();
    List<String> kinds=kind==null?List.of("medication","lab","imaging"):List.of(kind);
    if(kinds.stream().noneMatch(k->READ_CAPS.get(k).stream().anyMatch(a.capabilities()::contains))){problem(x,403,"forbidden",rid);return;}
    Set<UUID> patients=only==null?a.permittedPatientIds():a.permittedPatientIds().contains(only)?Set.of(only):Set.of();

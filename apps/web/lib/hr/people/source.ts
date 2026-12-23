@@ -1,5 +1,6 @@
 // What the HR service (M24) serves today for the drawn lists. A list that is not here is drawn in full but shows "Not connected":
 // nothing is made up. Responses are read defensively: a missing field is shown as a dash, never replaced by a guess.
+import {facilityDayOf,facilityToday,showTime} from "../../facility-profile";
 import {allPages} from "../all-pages";
 import {call,type Failure,type Page,type Result} from "../client";
 import {mayRead,type ReadName} from "../../app-shell/viewer-access";
@@ -12,7 +13,9 @@ type Item=Record<string,any>;
 const s=(v:unknown)=>v===null||v===undefined?"":String(v);
 const name=(x:Item)=>[x.givenName,x.familyName].filter(Boolean).join(" ");
 const day=(v:unknown)=>s(v).slice(0,10);
-const clock=(v:unknown)=>{if(!v)return "";const d=new Date(s(v));return Number.isNaN(d.getTime())?s(v).slice(11,16):d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",hour12:false});};
+/** The hospital's day of a moment: a night shift that starts at 00:30 in Douala is still "yesterday" in UTC. */
+const dayAt=(v:unknown)=>v?facilityDayOf(s(v))??day(v):"";
+const clock=(v:unknown)=>{if(!v)return "";const d=new Date(s(v));return Number.isNaN(d.getTime())?s(v).slice(11,16):showTime(d,{part:"time"});};
 const hours=(a:unknown,b:unknown)=>{const x=Date.parse(s(a)),y=Date.parse(s(b));return Number.isFinite(x)&&Number.isFinite(y)&&y>x?String(Math.round((y-x)/360_000)/10):"";};
 const ref=(x:Item)=>s(x.reference??x.code??x.runNo??String(x.id??"").slice(0,8).toUpperCase());
 const base=(x:Item,status:string):Row=>({id:s(x.id),ref:ref(x),createdAt:s(x.createdAt??x.requestedAt??x.workDate??x.fromDate??x.effectiveDate??x.periodStart??""),status,staffId:x.staffId?s(x.staffId):undefined,staffName:name(x)||undefined,staffNo:x.staffNumber?s(x.staffNumber):undefined,version:typeof x.version==="number"?x.version:undefined,f:{}});
@@ -34,8 +37,8 @@ async function latestPeriodAdjustments(signal?:AbortSignal):Promise<Result<any>>
  if(!r.ok)return r;
  return {ok:true,status:r.status,data:{items:listOf(r.data).map((x:Item)=>({...x,_period:s(latest.month??latest.code??day(latest.periodStart).slice(0,7))}))}};
 }
-/** Days from today (local calendar) to an ISO date; NaN when there is no date. */
-const daysTo=(v:unknown)=>{const d=day(v);if(!d)return NaN;const t=new Date();const a=Date.UTC(t.getFullYear(),t.getMonth(),t.getDate());return Math.round((Date.parse(d+"T00:00:00Z")-a)/86_400_000);};
+/** Days from the hospital's today to an ISO date; NaN when there is no date. */
+const daysTo=(v:unknown)=>{const d=day(v);if(!d)return NaN;return Math.round((Date.parse(d+"T00:00:00Z")-Date.parse(facilityToday()+"T00:00:00Z"))/86_400_000);};
 /** Fallback only while the facility setting hr_expiry_warning_days is read (its install default). Screens pass the setting's value. */
 export const EXPIRY_FALLBACK_DAYS=90;
 let WATCH_DAYS=EXPIRY_FALLBACK_DAYS;
@@ -49,7 +52,7 @@ const ADAPTERS:Record<string,Adapter>={
  leave:{path:"leave-requests",map:x=>{const r=base(x,s(x.status));r.f={type:s(x.leaveTypeCode??x.leaveType??x.typeCode),from:day(x.fromDate),to:day(x.toDate),days:s(x.days??x.workingDays),cover:"",reason:""};return r;}},
  shifts:{path:"roster-swaps",map:x=>{const r=base(x,remap({REQUESTED:"COLLEAGUE",PROPOSED:"COLLEAGUE",ACCEPTED:"SUBMITTED"})(x.status));
   r.staffName=[x.requesterGivenName??x.givenName,x.requesterFamilyName??x.familyName].filter(Boolean).join(" ")||undefined;
-  r.f={date:day(x.startsAt??x.shiftDate),shift:s(x.templateCode),with:[x.colleagueGivenName,x.colleagueFamilyName].filter(Boolean).join(" "),reason:s(x.reason)};return r;}},
+  r.f={date:x.startsAt?dayAt(x.startsAt):day(x.shiftDate),shift:s(x.templateCode),with:[x.colleagueGivenName,x.colleagueFamilyName].filter(Boolean).join(" "),reason:s(x.reason)};return r;}},
  "pay-periods":{path:"periods",items:d=>d?.items??(Array.isArray(d)?d:[]),map:x=>{const r=base(x,s(x.status));r.f={period:s(x.month??x.code??day(x.periodStart).slice(0,7)),from:day(x.periodStart),to:day(x.periodEnd),payday:day(x.payDate??x.paymentDate)};return r;}},
  accounts:{path:"payment-account-changes",query:{size:100},map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED"})(x.status));r.f={method:s(x.method??x.kind),mask:s(x.accountMask??x.mask),holder:s(x.holder)};return r;}},
  "shift-templates":{path:"shift-templates",items:d=>d?.items??(Array.isArray(d)?d:[]),map:x=>{const r=base(x,s(x.status??"ACTIVE"));r.f={dept:s(x.departmentCode),name:s(x.code??x.name),hours:hours("2000-01-01T"+s(x.startTime)+":00Z",x.endTime?"2000-01-01T"+s(x.endTime)+":00Z":null),cover:s(x.minimumCover??x.cover),rest:""};return r;}},
@@ -75,7 +78,7 @@ const ADAPTERS:Record<string,Adapter>={
  "attendance-imports":{path:"attendance/imports",map:x=>{const n=Number(x.records)||0,ok=Number(x.approved)||0;const r=base({...x,createdAt:x.importedAt},n>0&&ok===n?"APPLIED":"UPLOADED");
   r.f={name:[day(x.fromDate),day(x.toDate)].filter(Boolean).join(" → "),rows:s(x.records),errors:s(x.skipped)};return r;}},
  overtime:{path:"overtime",map:x=>{const r=base({...x,createdAt:x.startsAt},x.worked===true?"WORKED":remap({REQUESTED:"SUBMITTED",AUTHORIZED:"AUTHORISED"})(x.status));
-  r.f={date:day(x.startsAt),hours:hours(x.startsAt,x.endsAt),why:s(x.templateCode),worked:x.worked===true?"1":""};return r;}},
+  r.f={date:dayAt(x.startsAt),hours:hours(x.startsAt,x.endsAt),why:s(x.templateCode),worked:x.worked===true?"1":""};return r;}},
  visitors:{path:"visitors/passes",map:x=>{const r=base({...x,createdAt:x.checkedInAt??x.issuedAt},remap({CHECKED_IN:"IN",CHECKED_OUT:"OUT"})(x.status));
   r.f={name:s(x.visitorName),host:"",date:day(x.validFrom??x.checkedInAt),why:s(x.wardLabel),code:s(x.code)};return r;}},
  assignments:{path:"changes",query:{size:100,kind:"TRANSFER,ACTIVATE"},items:changesOf(["TRANSFER","ACTIVATE"]),map:x=>{const r=base(x,remap({REQUESTED:"REQUESTED",APPROVED:"REQUESTED",SCHEDULED:"REQUESTED",APPLIED:"ACTIVE",REJECTED:"REJECTED",CANCELLED:"ENDED"})(x.status));
@@ -187,7 +190,7 @@ function loadedOf(a:Adapter,data:any,status:number,opts?:{staffId?:string}):Resu
  return {ok:true,status:res.status,data:{rows,total,capped:total>rows.length}};
 }
 
-export type Org={departments:{id:string;code:string;name:string}[];positions:{id:string;code:string;title:string;departmentId:string}[]};
+export type Org={departments:{id:string;code:string;name:string;/** The letters a new staff ID of the department starts with. */staffIdLetters?:string}[];positions:{id:string;code:string;title:string;departmentId:string}[]};
 /** Staff files and the departments with their positions are read with the right to staff records; a job without it does not ask. */
 const NOT_ALLOWED:Failure={ok:false,kind:"forbidden",status:403,code:"forbidden",details:[]};
 export const loadOrg=async(signal?:AbortSignal):Promise<Result<Org>>=>mayRead("hrStaff")?call<Org>("GET","organisation",{signal}):NOT_ALLOWED;

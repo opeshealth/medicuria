@@ -1,5 +1,7 @@
 # Handover — drawn dashboards migrated to the frontend (18 December 2026)
 
+> **Older document.** Parts of it are wrong now. For the current handover, read [HANDOVER-2026-12-13.md](HANDOVER-2026-12-13.md).
+
 For the next agent/engineer (Claude Code). Read this first, then `AGENTS.md` (project rules win over everything here).
 
 ## 0. State right now

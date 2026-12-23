@@ -166,6 +166,8 @@ const ERR:Record<string,[string,string]>={
  attendance_overlap:["Attendance overlaps: recalculate the run.","Présences en double : recalculez la paie."],
  reversal_requires_correction:["Money was already confirmed: a correcting run is needed.","Des paiements sont confirmés : une paie rectificative est nécessaire."],
  decider_must_be_independent:["Another person must decide: nobody decides their own request.","Une autre personne doit décider : personne ne décide sa propre demande."],
+ own_pay_unknown:["Your sign-in is not linked to a staff file. Open the payroll and confirm there that none of its lines is your own pay.","Votre connexion n’est pas liée à un dossier du personnel. Ouvrez la paie et confirmez-y qu’aucune ligne n’est votre propre paie."],
+ own_pay_waiting:["Only the approver's own pay is left. The hospital administrator or the finance manager approves it on the payroll page first.","Il ne reste que la paie de l’approbateur. L’administrateur de l’hôpital ou le responsable financier l’approuve d’abord sur la page de la paie."],
  decider_is_subject:["Nobody approves their own request.","Personne n’approuve sa propre demande."],
  reviewer_must_be_independent:["Another person must review: nobody reviews their own work.","Une autre personne doit vérifier : personne ne vérifie son propre travail."],
  attachment_too_large:["The file is larger than the hospital allows.","Le fichier dépasse la taille admise par l’hôpital."],

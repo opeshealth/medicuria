@@ -52,13 +52,13 @@
  {
   "key": "medicine_charged_when_prepared",
   "module": "M19",
-  "labelEn": "A medicine is on the bill as soon as the pharmacy has prepared it (1 = yes, 0 = no: when it is handed over)",
-  "labelFr": "Un médicament est sur la facture dès que la pharmacie l'a préparé (1 = oui, 0 = non : à la remise)",
+  "labelEn": "When a medicine is on the bill (2 = when the prescription reaches the pharmacy, 1 = when the pharmacy has prepared it, 0 = when it is handed over)",
+  "labelFr": "Quand un médicament est sur la facture (2 = quand l'ordonnance arrive à la pharmacie, 1 = quand la pharmacie l'a préparé, 0 = à la remise)",
   "type": "INTEGER",
-  "default": 1,
+  "default": 2,
   "min": 0,
-  "max": 1,
-  "allowed": "1 (yes) or 0 (no)",
+  "max": 2,
+  "allowed": "2, 1 or 0",
   "scope": "facility",
   "ownerService": "operations-core",
   "readApi": "GET /api/v1/operations/M19/facility-settings",
@@ -68,7 +68,7 @@
   "effect": "immediate",
   "state": "working",
   "clinical": false,
-  "basis": "Cameroon practice: the patient pays before collecting. The handover never waits for the payment. A preparation that is released again leaves the bill.",
+  "basis": "Owner decision of 23 December 2026: an outpatient pays before receiving a medicine, so the cashier sees the prescription when the pharmacy does. What is not supplied leaves the bill, or is listed for correction once paid. Whether the handover waits is the pharmacy setting MEDICINES_WAIT_FOR_PAYMENT.",
   "web": {
    "read": "/api/billing-and-cashier/proxy/settings",
    "valuePath": "settings.key=medicine_charged_when_prepared.value"
@@ -97,6 +97,106 @@
   "web": {
    "read": "/api/billing-and-cashier/proxy/settings",
    "valuePath": "settings.key=claim_refused_part_written_off.value"
+  }
+ },
+ {
+  "key": "procedures_wait_for_payment",
+  "module": "M19",
+  "labelEn": "A planned procedure waits until the patient has paid (1 = yes, 0 = no)",
+  "labelFr": "Une intervention programmée attend que le patient ait payé (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision of 23 December 2026: everybody except admitted and emergency patients pays first. The booked case becomes ready for theatre only once it is paid, covered by an insurer, a credit or an exemption. An urgent or emergency case never waits. A person may go on with a written reason, which is audited. The database reads the same setting (V1336).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=procedures_wait_for_payment.value"
+  }
+ },
+ {
+  "key": "transfusions_wait_for_payment",
+  "module": "M19",
+  "labelEn": "Blood leaves the blood bank once the patient has paid (1 = yes, 0 = no)",
+  "labelFr": "Le sang quitte la banque de sang quand le patient a payé (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision of 23 December 2026: everybody except admitted and emergency patients pays first. Each reserved unit is on the cashier's desk at once and leaves the bank only once it is settled. An urgent request and an emergency release never wait, and no step after the issue asks again. A person may go on with a written reason, which is audited. The database reads the same setting (V1336).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=transfusions_wait_for_payment.value"
+  }
+ },
+ {
+  "key": "trips_wait_for_payment",
+  "module": "M19",
+  "labelEn": "A planned ambulance trip leaves once the patient has paid (1 = yes, 0 = no)",
+  "labelFr": "Un trajet d'ambulance programmé part quand le patient a payé (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision of 23 December 2026: everybody except admitted and emergency patients pays first. The transport request is on the cashier's desk at once and the vehicle is sent only once it is settled. A trip without a registered patient has nobody to bill and never waits. A person may go on with a written reason, which is audited. The database reads the same setting (V1336).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=trips_wait_for_payment.value"
+  }
+ },
+ {
+  "key": "specialty_sessions_wait_for_payment",
+  "module": "M19",
+  "labelEn": "A clinic session (dialysis, dental, physiotherapy and other specialties) waits until the patient has paid (1 = yes, 0 = no)",
+  "labelFr": "Une séance de spécialité (dialyse, soins dentaires, kinésithérapie et autres) attend que le patient ait payé (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision of 23 December 2026: \"Make them configurable\"; off as shipped, so a session is charged when it is recorded. 1: the arrival of the patient puts the session on the bill and the session starts once it is settled. Admitted and emergency patients never wait, nor does anybody when billing does not answer. A person may go on with a written reason, which is audited. A finding is always recorded. The specialty database refuses a start without its ground (specialty V111).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=specialty_sessions_wait_for_payment.value"
   }
  }
 ]

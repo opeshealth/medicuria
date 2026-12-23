@@ -1,3 +1,8 @@
+/**
+ * Web door to the operations service: purchasing, stores, maintenance, transport, hospital settings, documents, notices and the mortuary. An address
+ * passes only when a pattern below names it for that method; everything else is refused, so a new service address is closed until it is listed here. The
+ * service itself decides who may do what.
+ */
 import {operationsSegmentAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
 import {serviceBearer} from "../../../../../lib/service-token";
 import {NextRequest,NextResponse} from "next/server";
@@ -33,7 +38,7 @@ const m37TypePreferences=/^connectors\/M37\/notification-preferences$/;
 // M37 redrive of a dead-lettered notification (POST) and hospital delivery settings (GET/PUT, optimistic revision). Scheduling is allowed (POST only); the provider callback is NOT proxied.
 const m37Redrive=new RegExp("^connectors/M37/"+uuid+"/redrive$");
 // settings/critical-acknowledgement-note (V1278): when a critical message needs a note to be acknowledged; m37:deliver reads, m37:approve changes.
-const m37Settings=/^connectors\/M37\/(?:settings|settings\/critical-acknowledgement-note|settings\/urgent-alert-receivers|settings\/alert-cover|allocation|limits)$/;
+const m37Settings=/^connectors\/M37\/(?:settings|settings\/critical-acknowledgement-note|settings\/urgent-alert-receivers|settings\/alert-cover|settings\/emergency-alert-role|settings\/doctor-on-duty-role|allocation|limits)$/;
 // M37 schedule a QUEUED notification (POST {at}); the server validates the window (not past, at most 30 days) and state.
 const m37Schedule=new RegExp("^connectors/M37/"+uuid+"/schedule$");
 const mortuaryList=/^M27\/cases$/;
@@ -90,6 +95,9 @@ extraQuery.push({test:p=>m27Registers.test(p),keys:["kind"],validate:(sp,url)=>{
 // Facility settings of one module: read, and change one setting (optimistic version, reason and commandId in the body).
 extraGet.push(/^M(?:21|22|23|25|27)\/facility-settings$/);
 extraPost.push(/^M(?:21|22|23|25|27)\/facility-settings\/[a-z][a-z0-9_]{2,59}$/);
+// The M31 settings (largest file, file types, second person of an administration step) had an API but no way in from the browser.
+extraGet.push(/^M31\/facility-settings$/);
+extraPost.push(/^M31\/facility-settings\/[a-z][a-z0-9_]{2,59}$/);
 // ===== proxy slot M21 begin =====
 // M21 procurement evidence: requisition lines, goods receipt, supplier invoice, three-way read model and PO/GRN print data models.
 const m21Read=new RegExp("^M21/procurement/"+uuid+"(?:/documents/purchase-order|/goods-receipt-document/[A-Za-z0-9_.:-]{1,80})?$");

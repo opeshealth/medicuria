@@ -37,6 +37,9 @@ public final class LabSettingsService {
  /** lab.managerMayApproveOwnProposal default (same file): ON, so a laboratory with one manager can set up its tests. */
  static final boolean DEFAULT_MANAGER_MAY_APPROVE_OWN = true;
 
+ /** lab.paperRequestCallSecondPerson default (registers/facility-settings.d/lab-one-person.json): OFF, whoever is on duty may telephone the outside doctor. */
+ static final boolean DEFAULT_PAPER_CALL_SECOND_PERSON = false;
+
  /** lab.ownResultValidationAllowed default (registers/facility-settings.d/lab-results-safety.json): OFF, another person validates. */
  static final boolean DEFAULT_OWN_RESULT_VALIDATION = false;
 
@@ -127,6 +130,11 @@ public final class LabSettingsService {
   Boolean v = one(c, "SELECT self_review_allowed FROM lab_settings_versions ORDER BY version DESC LIMIT 1", r -> r.getBoolean(1));
   return v == null ? DEFAULT_MANAGER_MAY_APPROVE_OWN : v;
  }
+ /** lab.paperRequestCallSecondPerson in force (V1252). The database stamps and checks it on the call and on the telephoned acknowledgement. */
+ static boolean paperCallSecondPerson(Connection c) throws SQLException {
+  Boolean v = one(c, "SELECT paper_call_second_person FROM lab_settings_versions ORDER BY version DESC LIMIT 1", r -> r.getBoolean(1));
+  return v == null ? DEFAULT_PAPER_CALL_SECOND_PERSON : v;
+ }
  /** lab.ownResultValidationAllowed in force (V1246). The database stamps and checks it on the validation; the qualification of the person still applies. */
  static boolean ownResultValidation(Connection c) throws SQLException {
   Boolean v = one(c, "SELECT own_result_validation_allowed FROM lab_settings_versions ORDER BY version DESC LIMIT 1", r -> r.getBoolean(1));
@@ -164,6 +172,7 @@ public final class LabSettingsService {
    out.put("emptyLinesAllowed", emptyLinesAllowed(c));
    out.put("samePersonMayReceive", samePersonMayReceive(c));
    out.put("managerMayApproveOwnProposal", managerMayApproveOwn(c));
+   out.put("paperRequestCallSecondPerson", paperCallSecondPerson(c));
    out.put("ownResultValidationAllowed", ownResultValidation(c));
    out.put("criticalEscalationMinutes", criticalEscalationMinutes(c));
    out.put("readerIsSupervisor", supervisor(a));
@@ -192,9 +201,10 @@ public final class LabSettingsService {
  public Result change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, Boolean analyserSecondPerson, Boolean phoneAcknowledgement, Department sent, Boolean managerMayValidate, Boolean emptyLinesAllowed, String reasonCode, int expectedVersion, Instant now) {
   return change(a, command, statMinutes, qcStop, analyserSecondPerson, phoneAcknowledgement, sent, managerMayValidate, emptyLinesAllowed, OnePerson.UNCHANGED, reasonCode, expectedVersion, now);
  }
- /** The one-person choices of V1221. In a change, a null member means "not sent": the value in force is kept. */
- public record OnePerson(Boolean samePersonMayReceive, Boolean managerMayApproveOwnProposal) {
+ /** The one-person choices of V1221 and V1252. In a change, a null member means "not sent": the value in force is kept. */
+ public record OnePerson(Boolean samePersonMayReceive, Boolean managerMayApproveOwnProposal, Boolean paperRequestCallSecondPerson) {
   static final OnePerson UNCHANGED = new OnePerson(null, null);
+  public OnePerson(Boolean samePersonMayReceive, Boolean managerMayApproveOwnProposal) { this(samePersonMayReceive, managerMayApproveOwnProposal, null); }
  }
  /** The V1246 choices about results. In a change, a null member means "not sent": the value in force is kept. */
  public record ResultSafety(Boolean ownResultValidationAllowed, Integer criticalEscalationMinutes) {
@@ -229,14 +239,15 @@ public final class LabSettingsService {
    boolean mayValidate = managerMayValidate == null ? managerMayValidate(c) : managerMayValidate, emptyAllowed = emptyLinesAllowed == null ? emptyLinesAllowed(c) : emptyLinesAllowed;
    boolean ownReceipt = onePerson.samePersonMayReceive() == null ? samePersonMayReceive(c) : onePerson.samePersonMayReceive(),
     ownReview = onePerson.managerMayApproveOwnProposal() == null ? managerMayApproveOwn(c) : onePerson.managerMayApproveOwnProposal(),
+    paperCall = onePerson.paperRequestCallSecondPerson() == null ? paperCallSecondPerson(c) : onePerson.paperRequestCallSecondPerson(),
     ownResult = safety.ownResultValidationAllowed() == null ? ownResultValidation(c) : safety.ownResultValidationAllowed();
    int escalation = safety.criticalEscalationMinutes() == null ? criticalEscalationMinutes(c) : safety.criticalEscalationMinutes();
    exec(c, "INSERT INTO lab_settings_versions (tenant_id,facility_id,settings_id,command_id,version,stat_turnaround_minutes,qc_stop_on_fail,analyser_second_person,phone_acknowledgement,reason_code,changed_by,changed_at,"
-    + "result_release_roles,retire_second_person,urgent_turnaround_minutes,show_sample_types_tab,show_equipment_administration,show_control_run_table,settings_visible_to,stock_requests_page,reagent_store_categories,manager_may_validate,empty_lines_allowed,same_person_receipt_allowed,self_review_allowed,own_result_validation_allowed,critical_escalation_minutes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    + "result_release_roles,retire_second_person,urgent_turnaround_minutes,show_sample_types_tab,show_equipment_administration,show_control_run_table,settings_visible_to,stock_requests_page,reagent_store_categories,manager_may_validate,empty_lines_allowed,same_person_receipt_allowed,self_review_allowed,own_result_validation_allowed,critical_escalation_minutes,paper_call_second_person) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(), a.facilityId(), id, command, cur.version() + 1, statMinutes, qcStop,
     analyserSecondPerson == null ? cur.analyserSecondPerson() : analyserSecondPerson, phoneAcknowledgement == null ? cur.phoneAcknowledgement() : phoneAcknowledgement, reasonCode, a.actorId(), now,
     dep.resultReleaseRoles(), dep.retireSecondPerson(), dep.urgentTurnaroundMinutes(), dep.showSampleTypesTab(), dep.showEquipmentAdministration(), dep.showControlRunTable(), dep.settingsVisibleTo(), dep.stockRequestsPage(),
-    dep.reagentStoreCategories().toArray(String[]::new), mayValidate, emptyAllowed, ownReceipt, ownReview, ownResult, escalation);
+    dep.reagentStoreCategories().toArray(String[]::new), mayValidate, emptyAllowed, ownReceipt, ownReview, ownResult, escalation, paperCall);
    k.outbox(c, a, "lab_settings", id, cur.version() + 1, "lab.settings.changed", command, Map.of("settingsId", id.toString(), "version", String.valueOf(cur.version() + 1)));
    k.audit(c, a, ref, command, "lab.settings.change", "lab_settings", id, id, d);
    return new Result(id, false);

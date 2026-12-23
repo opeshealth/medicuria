@@ -19,7 +19,13 @@ public class OrderService {
 
  // ------------------------------------------------------------------ clinical feed (consumed contracts)
  public record PatientContext(UUID sourceEventId,long identityVersion,String patientLabel,String wardCode,String bedCode,
-   boolean admitted,Instant verifiedAt){}
+   boolean admitted,Instant verifiedAt,
+   /* The ward's own words for the diet and when they were written (V010): a request, never an order. Absent: the ward wrote none. */
+   @JsonInclude(JsonInclude.Include.NON_NULL) String wardDiet,@JsonInclude(JsonInclude.Include.NON_NULL) Instant wardDietAt){
+  public PatientContext(UUID sourceEventId,long identityVersion,String patientLabel,String wardCode,String bedCode,boolean admitted,Instant verifiedAt){
+   this(sourceEventId,identityVersion,patientLabel,wardCode,bedCode,admitted,verifiedAt,null,null);
+  }
+ }
  public record Allergies(UUID sourceEventId,long sourceVersion,List<String> allergenCodes,Instant verifiedAt,
                          @JsonInclude(JsonInclude.Include.NON_NULL) String state){
   public Allergies(UUID sourceEventId,long sourceVersion,List<String> allergenCodes,Instant verifiedAt){
@@ -41,28 +47,42 @@ public class OrderService {
   a.require(Perm.CLINICAL_FEED);
   return db.command(a,cmd,"FEED_PATIENT|"+patient,r,()->{
    requireFresh(r.verifiedAt(),db.clock.instant());
-   if(r.patientLabel()==null||r.patientLabel().isBlank()||r.patientLabel().length()>120||r.identityVersion()<1)
+   if(r.patientLabel()==null||r.patientLabel().isBlank()||r.patientLabel().length()>120||r.identityVersion()<1
+     ||(r.wardDiet()==null)!=(r.wardDietAt()==null)||(r.wardDiet()!=null&&(r.wardDiet().isBlank()||r.wardDiet().length()>200)))
     throw new Violation("invalid_patient_context");
    if(!consume(a,r.sourceEventId(),"PATIENT_CONTEXT"))return new Reply(200,m("status","already_applied"));
    List<Map<String,Object>> cur=db.rows("SELECT identity_version,ward_code,bed_code FROM medicuria_nutrition.patient_context WHERE patient_ref=? FOR UPDATE",patient);
    boolean moved=!cur.isEmpty()&&!(Objects.equals(r.wardCode(),cur.getFirst().get("wardCode"))&&Objects.equals(r.bedCode(),cur.getFirst().get("bedCode")));
    if(cur.isEmpty())
     db.jdbc.update("INSERT INTO medicuria_nutrition.patient_context(cell_id,facility_id,patient_ref,patient_label,ward_code,bed_code,"+
-     "admitted,identity_version,verified_at,source_event_id) VALUES (?,?,?,?,?,?,?,?,?,?)",a.cell(),a.facility(),patient,
-     r.patientLabel(),r.wardCode(),r.bedCode(),r.admitted(),r.identityVersion(),Timestamp(r.verifiedAt()),r.sourceEventId());
+     "admitted,identity_version,verified_at,source_event_id,ward_diet,ward_diet_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",a.cell(),a.facility(),patient,
+     r.patientLabel(),r.wardCode(),r.bedCode(),r.admitted(),r.identityVersion(),Timestamp(r.verifiedAt()),r.sourceEventId(),
+     r.wardDiet(),r.wardDietAt()==null?null:Timestamp(r.wardDietAt()));
    else{
     if(((Number)cur.getFirst().get("identityVersion")).longValue()>=r.identityVersion())throw new Violation("stale_source_version");
     db.jdbc.update("UPDATE medicuria_nutrition.patient_context SET patient_label=?,ward_code=?,bed_code=?,admitted=?,identity_version=?,"+
-     "verified_at=?,source_event_id=?,updated_at=clock_timestamp() WHERE patient_ref=?",r.patientLabel(),r.wardCode(),r.bedCode(),
-     r.admitted(),r.identityVersion(),Timestamp(r.verifiedAt()),r.sourceEventId(),patient);
+     "verified_at=?,source_event_id=?,ward_diet=?,ward_diet_at=?,updated_at=clock_timestamp() WHERE patient_ref=?",r.patientLabel(),r.wardCode(),r.bedCode(),
+     r.admitted(),r.identityVersion(),Timestamp(r.verifiedAt()),r.sourceEventId(),r.wardDiet(),r.wardDietAt()==null?null:Timestamp(r.wardDietAt()),patient);
     // bed move / discharge triggers review now, not at the door: undelivered meals planned for the old location are held
-    if(!r.admitted())reviewOpenMeals(a,cmd,patient,"PATIENT_DISCHARGED");
+    if(!r.admitted()){reviewOpenMeals(a,cmd,patient,"PATIENT_DISCHARGED");endStay(a,cmd,patient);}
     else if(moved)reviewOpenMeals(a,cmd,patient,"PATIENT_MOVED");
    }
    db.audit(a,cmd,"PATIENT_CONTEXT",patient,"FEED_APPLIED",null,r.admitted()?"ADMITTED":"NOT_ADMITTED",r.identityVersion(),
     m("sourceEventId",r.sourceEventId().toString(),"locationChanged",moved));
    return new Reply(200,m("status","applied","identityVersion",r.identityVersion()));
   });
+ }
+
+ /** A discharge or a death ends the diet with the stay: nobody closes it by hand, and a later admission never starts on the diet of an earlier one. */
+ private void endStay(Actor a,UUID cmd,UUID patient){
+  for(Map<String,Object> o:db.rows("SELECT id,status,version FROM medicuria_nutrition.dietary_orders WHERE patient_ref=? AND status IN ('PRESCRIBED','APPROVED') FOR UPDATE",patient)){
+   String from=(String)o.get("status"),to="APPROVED".equals(from)?"EXPIRED":"CANCELLED";
+   db.jdbc.update("UPDATE medicuria_nutrition.dietary_orders SET status=?,status_reason='STAY_ENDED',version=version+1,updated_at=clock_timestamp() WHERE id=?",to,o.get("id"));
+   db.audit(a,cmd,"ORDER",(UUID)o.get("id"),"EXPIRED".equals(to)?"EXPIRE":"CANCEL",from,to,((Number)o.get("version")).longValue()+1,m("trigger","STAY_ENDED"));
+  }
+  for(Map<String,Object> f:db.rows("UPDATE medicuria_nutrition.fasting_instructions SET status='COMPLETED',source_version=source_version+1,change_reason='STAY_ENDED',updated_at=clock_timestamp() "+
+    "WHERE patient_ref=? AND origin='WARD' AND status='ACTIVE' RETURNING instruction_ref,source_version",patient))
+   db.audit(a,cmd,"FASTING",(UUID)f.get("instructionRef"),"WARD_UPDATE","ACTIVE","COMPLETED",((Number)f.get("sourceVersion")).longValue(),m("trigger","STAY_ENDED"));
  }
 
  public Reply feedAllergies(Actor a,UUID cmd,UUID patient,Allergies r){

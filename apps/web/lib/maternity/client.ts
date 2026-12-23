@@ -1,5 +1,6 @@
 /** Same-origin client (pass one commandId per user intent so a retry after a lost reply is not a second record) for the maternity BFF (/api/maternity/proxy). Never builds scope; the server derives it from the session. */
 import {csrfHeader,newIntentKey,type Result} from "../clinical-bff";
+import {PAYMENT_REFUSALS} from "../payment-state";
 import {invalidateRequests} from "../request-cache.mjs";
 
 export type Pregnancy={pregnancyId:string;patientId:string;gravida:number;para:number;dueDate:string|null;bloodGroup:string|null;registeredAt:string;hivStatus:string|null;risk:string|null;backgroundVersion:number};
@@ -8,9 +9,17 @@ export type Labour={labourId:string;pregnancyId:string;patientId:string;bed:stri
 export type Reading={readingId:string;recordedAt:string;dilationCm:number;fetalHeartRate:number;contractionsPer10Min:number;bloodPressure:string;note:string|null;alert:boolean};
 export type Birth={birthId:string;labourId:string;motherPatientId:string;bornAt:string;mode:string;outcome:string;babySex:"F"|"M";weightGrams:number;newbornId:string|null;babyRecordNo:string|null;notified:boolean;apgar1?:number;apgar5?:number;bloodLossMl?:number;placentaComplete?:boolean;perineum?:string|null;notifiedAt?:string|null;motherAlert?:boolean|null;bloodLossAlertMl?:number|null;babyNumber?:number;lastBaby?:boolean;writtenAt?:string;babyPatientId?:string|null;babyPatientNumber?:string|null;babyName?:string|null;correctedAt?:string|null;correctionReason?:string|null};
 export type Newborn={newbornId:string;birthId:string;babyRecordNo:string;bornAt:string;sex:"F"|"M";weightGrams:number;motherPatientId:string;registeredBy:string;tagCheckedAt:string|null;motherChecked:boolean|null;tagApplied:boolean|null;tagCheckedBy?:string|null;confirmedAt?:string|null;confirmedBy?:string|null;corrected?:boolean|null;babyName?:string|null;confirmedBornAt?:string|null;confirmedSex?:"F"|"M"|null;confirmedWeightGrams?:number|null;babyNumber?:number;babyPatientId?:string|null;babyPatientNumber?:string|null};
+/** V1396: a visit or a planned birth that is paid first; the payment facts are there while it waits. */
+export type PlannedCare={planId:string;kind:"ANTENATAL"|"BIRTH";pregnancyId:string;patientId:string;birthMode:string|null;plannedAt:string;state:"WAITING"|"STARTED";paymentState?:string;paysLater?:boolean;paymentHolds?:boolean};
+export type PlannedCareList={visitPaidFirst:boolean;birthPaidFirst:boolean;items:PlannedCare[]};
 /** A list page: truncated says that older rows exist beyond it. */
 export type Page<T>={items:T[];truncated?:boolean};
 
+/** V1300: a dose given to a child, a line of the hospital's vaccine calendar, a measurement. errorReason: the line was entered in error. */
+export type ChildVaccine={recordId:string;patientId:string;vaccine:string;doseNumber:number;lot:string|null;givenOn:string;nextDueOn:string|null;givenElsewhere:boolean;note:string|null;reaction:string|null;errorReason:string|null};
+export type CalendarDose={vaccine:string;doseNumber:number;dueAgeDays:number};
+export type ChildVaccines={items:ChildVaccine[];atBirth:{care:string;doneAt:string}[];calendar:CalendarDose[]};
+export type ChildMeasurement={recordId:string;measuredOn:string;weightKg:number|null;heightCm:number|null;headCm:number|null;note:string|null;errorReason:string|null};
 export type PostnatalCheck={checkId:string;birthId:string|null;pregnancyId?:string|null;bloodLossMl?:number|null;bloodPressure?:string|null;pulse?:number|null;temperatureC?:number|null;alert?:boolean;mother:string;baby:string;checkedBy:string;checkedAt:string};
 export type NewbornCareItem="VITAMIN_K"|"EYE_CARE"|"BREASTFEEDING"|"BCG"|"POLIO_0"|"HEPATITIS_B";
 export type NewbornCare={careId:string;birthId:string;care:NewbornCareItem;doneBy:string;doneAt:string};
@@ -31,7 +40,11 @@ export async function maternity<T>(method:"GET"|"POST",path:string,opts?:{body?:
 }
 /** One plain sentence for a refusal, English or French. */
 export function refusal(l:"en"|"fr",r:{error:string;status:number}):string{
- const m:Record<string,[string,string]>={
+ const m:Record<string,[string,string]>={...PAYMENT_REFUSALS,
+  payment_first_off:["This hospital does not ask for the payment first. Record the visit or the birth directly.","Cet hôpital ne demande pas le paiement d'abord. Notez directement la visite ou la naissance."],
+  already_planned:["This is already on the bill for this woman.","C'est déjà sur la facture de cette patiente."],
+  already_started:["This has already started.","C'est déjà commencé."],
+  plan_ended:["This is already recorded or cancelled.","C'est déjà noté ou annulé."],
   module_not_authorized:["Maternity records are not switched on at this hospital.","Les dossiers de maternité ne sont pas activés dans cet hôpital."],
   permission_denied:["You do not have permission to do this.","Vous n'avez pas l'autorisation de faire ceci."],
   patient_not_female:["This patient is recorded as male: a pregnancy cannot be registered.","Ce patient est enregistré comme homme : aucune grossesse ne peut être enregistrée."],
@@ -40,6 +53,8 @@ export function refusal(l:"en"|"fr",r:{error:string;status:number}):string{
   no_caesarean_call:["No caesarean call is waiting for this woman.","Aucune demande de césarienne n'est en attente pour cette patiente."],
   invalid_time:["The date and time cannot be in the future.","La date et l'heure ne peuvent pas être dans le futur."],
   already_recorded:["This care is already recorded for this baby.","Ce soin est déjà noté pour ce bébé."],
+  lot_required:["Write the batch number of a dose given here.","Notez le numéro de lot d'une dose donnée ici."],
+  nothing_measured:["Enter the weight, the height or the head size.","Saisissez le poids, la taille ou le périmètre crânien."],
   not_live_birth:["Newborn care is recorded only after a live birth.","Les soins du nouveau-né ne sont notés qu'après une naissance vivante."],
   second_person_required:["Another person must confirm: you checked the mother and the tag.","Une autre personne doit confirmer : vous avez vérifié la mère et le bracelet."],
   tag_not_checked:["Check the mother and the tag first.","Vérifiez d'abord la mère et le bracelet."],

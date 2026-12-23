@@ -42,10 +42,10 @@ public final class MaternityJdbc {
   this.authRef=NursingDb.authRef(authorizationRef);
  }
 
- private static void read(TrustedAccessContext a){
+ static void read(TrustedAccessContext a){
   if(!a.capabilities().contains("maternity:read")&&!a.capabilities().contains("maternity:write"))throw new Refused("permission_denied");
  }
- private static PreparedStatement ps(Connection c,String sql,Object... binds) throws SQLException {
+ static PreparedStatement ps(Connection c,String sql,Object... binds) throws SQLException {
   PreparedStatement s=c.prepareStatement(sql);s.setQueryTimeout(5);
   for(int i=0;i<binds.length;i++){Object b=binds[i];
    if(b instanceof Instant t)s.setTimestamp(i+1,Timestamp.from(t));
@@ -58,7 +58,7 @@ public final class MaternityJdbc {
    return r.next()?r.getObject(1,UUID.class):null;
   }
  }
- private static List<Map<String,Object>> rows(Connection c,String sql,Object... binds) throws SQLException {
+ static List<Map<String,Object>> rows(Connection c,String sql,Object... binds) throws SQLException {
   List<Map<String,Object>> out=new ArrayList<>();
   try(PreparedStatement s=ps(c,sql,binds);ResultSet r=s.executeQuery()){
    var md=r.getMetaData();
@@ -76,7 +76,7 @@ public final class MaternityJdbc {
   }
   return out;
  }
- private static Map<String,Object> one(Connection c,String sql,Object... binds) throws SQLException {
+ static Map<String,Object> one(Connection c,String sql,Object... binds) throws SQLException {
   var l=rows(c,sql,binds);if(l.isEmpty())throw new Refused("not_found");return l.get(0);
  }
  private void event(Connection c,TrustedAccessContext a,String aggregate,UUID id,long revision,String event,UUID command,String extra) throws SQLException {
@@ -252,7 +252,8 @@ public final class MaternityJdbc {
    // Pressure or fetal heart outside the hospital's limits: the V1242 guard recomputes the same warning.
    Settings st=settings(c,a);PressureSettings limits=pressureSettings(c,a);
    boolean alert=limits.alert(p[0],p[1])||(h!=null&&(h<st.fhrLow()||h>st.fhrHigh()));
-   UUID id=UUID.randomUUID();
+   // A visit that was charged at the arrival keeps that id, so it is on the bill once (V1396).
+   UUID id=MaternityPlannedCare.take(c,a,pregnancy,MaternityPlannedCare.ANTENATAL,null,command,now,authRef);
    try(PreparedStatement s=ps(c,"INSERT INTO maternity_antenatal_visits (tenant_id,facility_id,visit_id,command_id,pregnancy_id,visited_at,gestation_weeks,systolic,diastolic,weight_kg,fundal_height_cm,fetal_heart_rate,note,next_visit_on,alert,settings_version,pressure_settings_version,recorded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
      a.tenantId(),a.facilityId(),id,command,pregnancy,now,weeks,p[0],p[1],weightKg,f,h,n,next,alert,st.version(),limits.version(),a.actorId())){s.executeUpdate();}
    event(c,a,"maternity_visit",id,1,"visit_recorded",command,null);
@@ -345,15 +346,22 @@ public final class MaternityJdbc {
   +"LEFT JOIN maternity_newborn_confirmations cf ON cf.newborn_id=n.newborn_id "
   +"LEFT JOIN LATERAL (SELECT k.born_at,k.baby_sex,k.weight_grams,k.corrected_at,k.reason FROM maternity_birth_corrections k WHERE k.birth_id=b.birth_id ORDER BY k.corrected_at DESC LIMIT 1) co ON true ";
  /** Adds the baby's hospital record number to rows that name the baby's patient record. */
- private static List<Map<String,Object>> withPatientNumber(List<Map<String,Object>> rows){
-  for(var m:rows)m.put("babyPatientNumber",m.get("babyPatientId") instanceof String id?PatientRecordNumbers.of(UUID.fromString(id)):null);
+ private static List<Map<String,Object>> withPatientNumber(Connection c,List<Map<String,Object>> rows) throws SQLException {
+  List<UUID> babies=new ArrayList<>();for(var m:rows)if(m.get("babyPatientId") instanceof String id)babies.add(UUID.fromString(id));
+  var numbers=PatientRecordNumbers.of(c,babies);
+  for(var m:rows)m.put("babyPatientNumber",m.get("babyPatientId") instanceof String id?numbers.get(UUID.fromString(id)):null);
   return rows;
  }
  private static Map<String,Object> birth(Connection c,UUID id) throws SQLException {
-  var found=withPatientNumber(rows(c,BIRTH+"WHERE b.birth_id=?",id));if(found.isEmpty())throw new Refused("not_found");return found.get(0);
+  var found=withPatientNumber(c,rows(c,BIRTH+"WHERE b.birth_id=?",id));if(found.isEmpty())throw new Refused("not_found");return found.get(0);
+ }
+ /** The births of one mother, newest first, for the timeline of her record. */
+ public Map<String,Object> birthsOf(TrustedAccessContext a,UUID mother){
+  read(a);NursingDb.ownPatient(a,mother);
+  return NursingDb.tx(connections.forActor(a),c->page(withPatientNumber(c,rows(c,BIRTH+"WHERE b.mother_patient_id=? ORDER BY b.born_at DESC LIMIT 201",mother))));
  }
  public Map<String,Object> births(TrustedAccessContext a,Period period){
-  read(a);return NursingDb.tx(connections.forActor(a),c->page(withPatientNumber(rows(c,BIRTH+"WHERE b.born_at>=? AND b.born_at<? ORDER BY b.born_at DESC LIMIT 201",period.start(a),period.end(a)))));
+  read(a);return NursingDb.tx(connections.forActor(a),c->page(withPatientNumber(c,rows(c,BIRTH+"WHERE b.born_at>=? AND b.born_at<? ORDER BY b.born_at DESC LIMIT 201",period.start(a),period.end(a)))));
  }
  public Result recordBirth(TrustedAccessContext a,UUID command,UUID labour,BirthInput in,Instant now){
   NursingDb.need(a,"maternity:write");
@@ -379,7 +387,8 @@ public final class MaternityJdbc {
    boolean last=in.lastBaby()||!open;
    if(number>9)throw new Refused("invalid_birth");
    UUID mother=UUID.fromString((String)l.get("patientId"));
-   UUID id=UUID.randomUUID();
+   // Billing charges a delivery by its first baby; a planned birth was charged under the id of its plan (V1396).
+   UUID id=number==1?MaternityPlannedCare.take(c,a,UUID.fromString((String)l.get("pregnancyId")),MaternityPlannedCare.BIRTH,mode,command,now,authRef):UUID.randomUUID();
    try(PreparedStatement s=ps(c,"INSERT INTO maternity_births (tenant_id,facility_id,birth_id,command_id,labour_id,mother_patient_id,born_at,mode,outcome,baby_sex,weight_grams,apgar1,apgar5,blood_loss_ml,placenta_complete,perineum,baby_number,last_baby,written_at,recorded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
      a.tenantId(),a.facilityId(),id,command,labour,mother,bornAt,mode,outcome,sex,w,a1,a5,loss,in.placentaComplete(),per,number,last,now,a.actorId())){s.executeUpdate();}
    if(open&&last)try(PreparedStatement s=ps(c,"UPDATE maternity_labours SET state='DELIVERED',closed_at=? WHERE labour_id=? AND state='ACTIVE'",now,labour)){if(s.executeUpdate()!=1)throw new Refused("conflict");}
@@ -453,7 +462,7 @@ public final class MaternityJdbc {
   +"LEFT JOIN maternity_newborn_confirmations cf ON cf.newborn_id=n.newborn_id "
   +"LEFT JOIN LATERAL (SELECT k.born_at,k.baby_sex,k.weight_grams FROM maternity_birth_corrections k WHERE k.birth_id=n.birth_id ORDER BY k.corrected_at DESC LIMIT 1) co ON true ";
  public Map<String,Object> newborns(TrustedAccessContext a,Period period){
-  read(a);return NursingDb.tx(connections.forActor(a),c->page(withPatientNumber(rows(c,NEWBORN+"WHERE n.born_at>=? AND n.born_at<? ORDER BY n.born_at DESC LIMIT 201",period.start(a),period.end(a)))));
+  read(a);return NursingDb.tx(connections.forActor(a),c->page(withPatientNumber(c,rows(c,NEWBORN+"WHERE n.born_at>=? AND n.born_at<? ORDER BY n.born_at DESC LIMIT 201",period.start(a),period.end(a)))));
  }
  public Result tagCheck(TrustedAccessContext a,UUID command,UUID newborn,boolean motherChecked,boolean tagApplied,Instant now){
   NursingDb.need(a,"maternity:write");

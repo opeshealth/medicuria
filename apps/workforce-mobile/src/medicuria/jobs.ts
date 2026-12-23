@@ -1,0 +1,22 @@
+/**
+ * The person's job, as the hospital's sign-in names it (claim medicuria_persona of the session token), with the desk it works at and the rights it
+ * holds. Nobody chooses a job in the app. The list only decides what is shown: every service checks the person's own rights on every call.
+ */
+import raw from './jobRights.generated.json';
+
+/** `also`: other desks of the same job, offered in the menu. `home`: the working page of a job the phone drawing has no desk for. */
+export type Job = { desk?: string; home?: string; also?: readonly string[]; rights: readonly string[] };
+const JOBS = raw as Record<string, Job>;
+export const jobOf = (key: string | null | undefined): Job | null => (key && Object.hasOwn(JOBS, key) ? JOBS[key] : null);
+
+/** Every desk of the job, its own first. */
+export const desksOf = (key: string | null | undefined): string[] => { const j = jobOf(key); return j?.desk ? [j.desk, ...(j.also ?? [])] : []; };
+
+/** The job key of a session token the app has just received from the hospital; it is not kept as proof of anything. */
+export function jobInToken(token: string): string | null {
+  try {
+    const body = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const v = (JSON.parse(decodeURIComponent(escape(atob(body)))) as { medicuria_persona?: unknown }).medicuria_persona;
+    return typeof v === 'string' ? v : null;
+  } catch { return null; }
+}

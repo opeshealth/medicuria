@@ -21,6 +21,8 @@ export type DispenseStatus =
 export interface QueueRow {
   orderRef: string; patientRef: string; patientLabel: string | null; orderVersion: number; productCode: string; quantity: number | string;
   unit: string | null; priority: string | null; status: string; dispenseCount: number; latestDispenseStatus: string | null; latestDispenseId: string | null;
+  /** Set when another medicine was approved in place of the prescribed one. */
+  approvedSubstitutionId?: string | null;
 }
 /** GET pharmacy/orders/{order}/dispenses row (DispenseService.dispensesOf). */
 export interface DispenseRow {
@@ -32,7 +34,11 @@ export interface DispenseRow {
 export interface StockRow {
   batchId: string; productCode: string; batchNo: string; expiryDate: string; unit: string | null; status: string;
   locationCode: string | null; onHand: number | string | null; reserved: number | string | null; available: number | string | null;
+  /** Every code that names this medicine (the list's entry and its product code). */
+  medicineCodes?: string[] | null;
 }
+/** A batch may be saved under the medicine's other code than the prescription. */
+export const sameMedicine = (b: StockRow, productCode: string) => [b.productCode, ...(b.medicineCodes ?? [])].some((c) => c.toUpperCase() === productCode.toUpperCase());
 
 // ---------------------------------------------------------------- reads
 
@@ -88,7 +94,9 @@ async function send<T>(step: string, path: string, body?: unknown): Promise<T> {
 }
 
 /** POST pharmacy/dispenses {orderRef, productCode, quantity, unit, locationCode, substitutionId?} (pharmacy.reserve). Quantity may be part of the order. */
-export function reserve(row: QueueRow, quantity: string, locationCode: string) {
+export async function reserve(row: QueueRow, quantity: string, locationCode: string) {
+  // The changed medicine has its own checks to read, which only the computer shows: the phone never prepares the replaced one instead.
+  if (row.approvedSubstitutionId) throw new ApiError(422, 'substitution_on_computer', { error: 'substitution_on_computer' });
   return send<{ dispenseId: string; batchId: string; status: DispenseStatus }>(`reserve:${row.orderRef}`, 'pharmacy/dispenses',
     { orderRef: row.orderRef, productCode: row.productCode, quantity, unit: row.unit, locationCode });
 }

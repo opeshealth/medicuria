@@ -33,6 +33,24 @@ class ServerWatchTest {
   assertEquals(1,ServerWatch.nightly(Instant.EPOCH,NOW,30).size());
   assertTrue(ServerWatch.nightly(Instant.EPOCH,NOW,0).isEmpty(),"0 switches it off");
  }
+ @Test void aCopyThatDidNotLeaveTheServerAndThePublicCertificateAreReported(){
+  assertTrue(ServerWatch.outsideCopy("OK").isEmpty());
+  assertTrue(ServerWatch.outsideCopy("NOT_WANTED").isEmpty(),"the hospital chose this in writing");
+  assertTrue(ServerWatch.outsideCopy(null).isEmpty(),"the nightly script never ran: its own notice says so");
+  assertEquals(1,ServerWatch.outsideCopy("FAILED").size());assertEquals(1,ServerWatch.outsideCopy("NONE").size());
+  assertTrue(ServerWatch.publicCertificate(null,NOW,30).isEmpty());assertTrue(ServerWatch.publicCertificate("not a date",NOW,30).isEmpty());
+  assertTrue(ServerWatch.publicCertificate("2027-03-01T00:00:00Z",NOW,30).isEmpty());
+  assertTrue(ServerWatch.publicCertificate("2027-01-05T00:00:00Z",NOW,30).getFirst().title().contains("2027-01-05"));
+  for(var f:List.of(ServerWatch.outsideCopy("FAILED"),ServerWatch.outsideCopy("NONE"),ServerWatch.publicCertificate("2027-01-05T00:00:00Z",NOW,30),
+    ServerWatch.certificate(NOW,NOW,30),ServerWatch.nightly(Instant.EPOCH,NOW,30),ServerWatch.nightly(NOW.minus(Duration.ofDays(40)),NOW,720)))
+   assertTrue(f.getFirst().title().length()<=200&&f.getFirst().title().contains(" / "),f.getFirst().title());
+ }
+ @Test void theStatusFileOfTheNightlyScriptIsRead(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir)throws Exception{
+  java.nio.file.Files.writeString(dir.resolve("medicuria-server.status"),"outside-copy=FAILED\npublic-certificate-ends=2027-01-05T00:00:00Z\n");
+  var places=new BackupDestinations(null,null,List.of(new BackupDestinations.Destination("host-disk","LOCAL_DISK","Server",dir.toString())));
+  var w=new ServerWatch(null,null,null,places,(f,c,t,r)->true);
+  assertEquals(Map.of("outside-copy","FAILED","public-certificate-ends","2027-01-05T00:00:00Z"),w.serverStatus());
+ }
  @Test void oneNoticePerSubjectAndDayAndARefusedOneIsTriedAgain(){
   UUID facility=UUID.randomUUID();var sent=new ArrayList<UUID>();boolean[] works={false};
   var w=watch((f,c,t,r)->{sent.add(c);return works[0];});

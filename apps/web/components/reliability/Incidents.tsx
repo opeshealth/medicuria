@@ -1,4 +1,5 @@
 "use client";
+/** Technical incidents: declare, acknowledge, follow and close. */
 import {ArrowUp,Check,CheckCheck,MousePointerClick,Plus,ShieldCheck,Siren,UserPlus,Wrench} from "lucide-react";
 import {stateWord} from "./state-words";
 import {useState} from "react";

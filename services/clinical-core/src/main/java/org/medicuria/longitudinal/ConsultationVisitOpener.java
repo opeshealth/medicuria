@@ -115,6 +115,39 @@ public final class ConsultationVisitOpener {
  }
 
  /**
+  * Ends an outpatient visit when its consultation is finished, through the two commands staff use to end a visit (setting m03.consultation.closeVisitAtFinish).
+  * It stays open when the patient is admitted or an admission is asked for, when a test of this visit has no result yet (it is then ended when the
+  * patient comes back and the doctor finishes again), and when the caller may not authorize a discharge. Results that come later and amendments to notes
+  * are still recorded on an ended visit. The consultation is already finished here: a failure only leaves the visit open, as before.
+  */
+ public void close(TrustedAccessContext actor,UUID patient,UUID visit,Instant at){
+  final Instant now=at.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+  // Both steps or none: a plan without its authorization would leave the visit half ended.
+  if(visit==null||!actor.capabilities().contains("encounter.discharge.authorize"))return;
+  try{
+   var read=evidence.resolve(actor,patient,"encounter.read",now);var write=evidence.resolve(actor,patient,"encounter.write",now);
+   if(read==null||read.isEmpty()||write==null||write.isEmpty())return;
+   Scope scope=new Scope(actor.tenantId(),actor.facilityId(),patient,visit);
+   var s=gateway.summary(actor,read.get(),scope,now);
+   if(s.stage()!=Stage.ACTIVE||s.onLeave()||s.admissionRequested()||s.admissionApproved()||awaitsResult(actor,patient,visit))return;
+   gateway.command(actor,write.get(),scope,new Command(UUID.randomUUID(),s.revision(),now),"encounter.submit_discharge_plan",Map.of("plan","Consultation finished"),now);
+   gateway.command(actor,write.get(),scope,new Command(UUID.randomUUID(),s.revision()+1,now),"encounter.authorize_discharge",Map.of("authority","consultation.finished"),now);
+  }catch(RuntimeException left){
+   System.err.println("consultation visit left open: "+left.getClass().getSimpleName());
+  }
+ }
+ /** Whether a laboratory or imaging order of this visit has no result yet. More orders than are read counts as waiting. */
+ private boolean awaitsResult(TrustedAccessContext actor,UUID patient,UUID visit){
+  final int max=OpenOrders.MAX_ROWS;
+  return read(actor,c->{
+   var lab=org.medicuria.laboratory.api.LabOrderReads.openFor(c,actor.tenantId(),actor.facilityId(),patient,max);
+   var scans=org.medicuria.imaging.api.ImagingOrderReads.openFor(c,actor.tenantId(),actor.facilityId(),patient,max);
+   return lab.size()==max||scans.size()==max||lab.stream().anyMatch(o->visit.equals(o.encounterId())&&"RESULT_AWAITED".equals(o.state()))
+    ||scans.stream().anyMatch(o->visit.equals(o.encounterId())&&"RESULT_AWAITED".equals(o.state()));
+  });
+ }
+
+ /**
   * The doctor who starts the consultation answers for the visit when nobody does yet. Without a responsible clinician a visit can never be given a
   * discharge plan, so it could not be closed, and an admitted patient was on no doctor's list. It is the same command staff use, for a caller who
   * holds encounter.assign; a visit that already has a responsible clinician keeps that person (the command is refused without a change).

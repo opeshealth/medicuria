@@ -1,3 +1,4 @@
+/** Vital signs of one patient. After saving, the page returns to the list it came from. */
 import React from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -11,7 +12,7 @@ export default function VitalsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: highContrast ? palette.white : palette.glacier }}>
       <Watermark size={280} />
-      <VitalsForm id={String(id)} onSaved={() => setTimeout(() => (router.canGoBack() ? router.back() : router.replace('/(staff)/triage')), 1500)} />
+      <VitalsForm key={String(id)} id={String(id)} onSaved={() => setTimeout(() => (router.canGoBack() ? router.back() : router.replace('/(staff)/triage')), 1500)} />
     </View>
   );
 }

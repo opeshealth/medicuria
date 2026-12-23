@@ -1,4 +1,5 @@
 "use client";
+/** Preview of a screen from its field list, for design review. */
 import {ChevronLeft,ChevronRight,CircleHelp,Columns3,Eraser,Eye,Filter,FilterX,Kanban,LayoutGrid,List,ListChecks,Lock,Table,Undo2,Workflow} from "lucide-react";
 import {useEffect,useId,useRef,useState} from "react";
 import type {KeyboardEvent,ReactNode} from "react";

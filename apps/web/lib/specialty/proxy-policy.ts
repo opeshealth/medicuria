@@ -3,8 +3,8 @@ import {INSTALLED_SPECIALTY_CODES} from "./installed-specialty-codes.ts";
 const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 export const STATUSES=["REGISTERED","ASSESSED","TREATMENT_FOLLOWUP","CLOSED","CANCELLED"];
 export const PACKAGES=[...INSTALLED_SPECIALTY_CODES];
-const reads=new RegExp("^(detail|history)/"+uuid+"$");
-const idWrites=new RegExp("^(assess|start|followup|link|close|cancel|resolve)/"+uuid+"$");
+const reads=new RegExp("^(detail|history|session)/"+uuid+"$");
+const idWrites=new RegExp("^(assess|start|followup|link|close|cancel|resolve|session|session-start|session-cancel)/"+uuid+"$");
 const cfgActions=new RegExp("^cfg-(package|pathway)/"+uuid+"/(approve|suspend|retire)$");
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&
@@ -24,9 +24,10 @@ export function upstreamRoute(route:string){
  if(fixed[route])return fixed[route];
  let m=route.match(new RegExp("^(detail|history)/("+uuid+")$"));
  if(m)return base+"/episodes/"+m[2]+(m[1]==="history"?"/history":"");
- m=route.match(new RegExp("^(assess|start|followup|link|close|cancel)/("+uuid+")$"));
+ m=route.match(new RegExp("^(assess|start|followup|link|close|cancel|session|session-start|session-cancel)/("+uuid+")$"));
  if(m){
-  const suffix:Record<string,string>={assess:"assessments",start:"start-treatment",followup:"followups",link:"order-links",close:"close",cancel:"cancel"};
+  const suffix:Record<string,string>={assess:"assessments",start:"start-treatment",followup:"followups",link:"order-links",close:"close",cancel:"cancel",
+   session:"planned-session","session-start":"planned-session/start","session-cancel":"planned-session/cancel"};
   return base+"/episodes/"+m[2]+"/"+suffix[m[1]];
  }
  m=route.match(new RegExp("^resolve/("+uuid+")$"));

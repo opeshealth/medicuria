@@ -109,7 +109,7 @@ final class TriageAcuityPolicyPgIntegrationTest {
   var clin=new TrustedAccessContext(tenant,fac,UUID.randomUUID(),CLIN,Set.of(patient));
   var port=new TriageJdbcPersistence(runtimeSource(),KEYS);
   var coordinator=new TriageCommandCoordinator(port,TestPatientGates.ALLOW_ALL);
-  var enforcing=new TriageAuthenticatedCommandGateway(coordinator,s);
+  var enforcing=new TriageAuthenticatedCommandGateway(coordinator,s).remindingReassessment(TriageEscalationRelay::remind);
   var scope=new TriagePersistencePort.Scope(tenant,fac,patient,caseId);
   java.util.function.Function<Integer,TriageCommand> cmd=rev->new TriageCommand(UUID.randomUUID(),clin.actorId(),rev==0?Instant.now():Instant.now().plusSeconds(5),rev,"Reviewed rationale");
   java.util.function.Supplier<TrustedClinicalAccessEvidence> proof=()->{Instant n=Instant.now();return new TrustedClinicalAccessEvidence(tenant,fac,clin.actorId(),patient,n.minusSeconds(600),n.plusSeconds(600),true,true,true,true,true,true,true,clin.capabilities());};
@@ -133,6 +133,7 @@ final class TriageAcuityPolicyPgIntegrationTest {
   r=enforcing.execute(clin2,proof2.get(),scope,cmd2.apply(atPriority),TriageAuthenticatedCommandGateway.Input.text("CLINICIAN_PRIORITY_SET","SYN-A")).revision();
   var loaded=port.transaction(tx->tx.loadLocked(scope));
   assertEquals("SYN-A",loaded.clinicianPriority());
+  assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='triage.reassessment.due' AND next_attempt_at IS NOT NULL AND delivered_at IS NULL",caseId),"the reminder is booked with the priority");
   assertEquals(p.id()+"@v1",loaded.metadata().get("priorityPolicy"),"the policy version is recorded in the audited state");
   // overdue: the policy interval for SYN-A is 1 second -> overdue later, never earlier; SYN-B has no interval -> never reported
   var policy=s.active(maker).orElseThrow();

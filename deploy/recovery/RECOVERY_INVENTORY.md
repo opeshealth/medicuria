@@ -35,12 +35,12 @@ Since 12 December 2026 `backup-nightly.sh` puts the **whole secrets volume** int
 | Database administrator and per-service role passwords | `db/postgres_password`, `db/role_passwords`, `db/backup_roles`, and each `<service>/service.env` | Starting the database and letting each service log in. | In the nightly set. Restore not witnessed. |
 | Token-signing private key | `issuer/signing.pk8` (copy of `probe/signing.pk8`) | Staff sign-in tokens. Regenerating it signs every staff member out. | In the nightly set. Restore not witnessed. |
 | Identity-proof signing key | `clinical-core/identity-proof.pk8`, public half in `scheduling-core/identity-proof-keys/` | M01 signs identity proofs that M02 checks. | In the nightly set. Restore not witnessed. |
-| The stack's own certificate authority (public certificate only), TLS keystores and trust stores | `issuer/tls.p12`, `tls-edge/tls.p12`, `db/server.crt`, `db/server.key`, `*/truststore.p12`, `web/ca.pem`, `tls-edge/ca.pem`, `m37-seed/ca.pem`, `m37-roster-token/ca.pem` | Encrypted connections between the services. The authority's private key is thrown away when `secrets.sh` ends, so no new certificate can be issued from a restored volume. Certificates expire (`MEDICURIA_SYNTHETIC_CERT_DAYS`, default 90 days): a set older than that restores expired certificates. | In the nightly set. Restore not witnessed. **gap**: no written procedure renews the certificates of a stack that keeps its data. |
+| The stack's own certificate authority (public certificate only), TLS keystores and trust stores | `issuer/tls.p12`, `tls-edge/tls.p12`, `db/server.crt`, `db/server.key`, `*/truststore.p12`, `web/ca.pem`, `tls-edge/ca.pem`, `m37-seed/ca.pem`, `m37-roster-token/ca.pem` | Encrypted connections between the services. The authority's private key is thrown away when `secrets.sh` ends, so no new certificate can be issued from a restored volume. Certificates expire (`MEDICURIA_SYNTHETIC_CERT_DAYS`, default 825 days; 90 on a stack made before 22 December 2026): a set older than that restores expired certificates. | In the nightly set. Restore not witnessed. `renew-certificates.sh` renews them on a stack that keeps its data. |
 | Staff sign-in database password and redeem secret shared with the issuer | `staff-signin/service.env`, `issuer/staff_signin_redeem_secret` | Staff sign-in; the two belong together. | In the nightly set (one archive, so always a matching pair). Restore not witnessed. |
 | Audit relay signing key | `audit-relay/signing.pk8` | Signing audit batches. | In the nightly set. Restore not witnessed. |
 | Service client secrets (each service's own login at the issuer) and the web app's database logins | `issuer/service_clients`, `issuer/client_secret`, the `*_client_secret` files, `clinical-peer-tokens/clients.json`, `m37-roster-token/client.json`, `m37-seed/`, `identity/`, `web/service.env` | Services calling each other; the access administration screens. | In the nightly set. Restore not witnessed. |
 | M40 backup logins and the facility backup key | `reliability-core/backup/*` | Opening the M40 archives in the `backup-archive` volume. | In the nightly set. The key must still be held off the server (see the passphrase row). |
-| **The backup passphrase** | Not in any volume and not in the set: the first line of the file named by `MEDICURIA_BACKUP_PASSPHRASE_FILE` on the server | Opening every file of a nightly set. | **gap**: the hospital has to name who keeps a copy away from the server (password manager or sealed envelope). A set without its passphrase is lost. |
+| **The backup passphrase** | Not in any volume and not in the set: the first line of the file named by `MEDICURIA_BACKUP_PASSPHRASE_FILE` on the server | Opening every file of a nightly set. | `install-hospital.sh` asks for the names of two holders before it installs. **gap** on an installation made before 23 December 2026: the hospital has to name them. A set without its passphrase is lost. |
 
 ### Other volumes of the stack
 
@@ -63,7 +63,7 @@ Since 12 December 2026 `backup-nightly.sh` puts the **whole secrets volume** int
 
 | Item | Status |
 |---|---|
-| Object and document stores (attachments, imaging, printables) | One folder on the server (`MEDICURIA_DOCUMENT_STORE_HOST_DIR`). In the nightly set as `medicuria-<stamp>-documents.tar.gz.enc` when that setting is given to `backup-nightly.sh` or `backup-schedule.sh`. Restore: open it like the secrets archive and unpack it into the same folder, keeping the numeric owners. Restore not witnessed. |
+| Object and document stores (attachments, imaging, printables) | One folder on the server (`MEDICURIA_DOCUMENT_STORE_HOST_DIR`). In the nightly set as `medicuria-<stamp>-documents.tar.gz.enc` from that setting, or, when it is not given, from the folder the running operations-core uses. Restore: open it like the secrets archive and unpack it into the same folder, keeping the numeric owners. Restore not witnessed. |
 | Chart values and image digests of the running release | Images carry `org.opencontainers.image.revision` only once PR G lands; record the deployed digests with each backup set. |
 
 ## 6. What can delete the stack, and what stops it
@@ -81,7 +81,7 @@ The stack is "live" for the guard when `MEDICURIA_LIVE=1` is set, when the overl
 | Backup | Encrypted | Scheduled | Covers |
 |---|---|---|---|
 | M40 automatic backups (reliability-core, `AutoBackup`) | Yes, AES-256-GCM with the facility backup key | Yes, by the service itself while reliability-core runs: on by default, every 24 hours, each archive checked, kept 30 days (facility settings) | The data schemas in `deploy/synthetic/backup/targets.yml`. Not the roles, not the secrets, not the patient-data key. The archives and their key sit in volumes that `down -v` deletes. Whether reliability-core runs on the live server has to be checked there. |
-| `backup-nightly.sh` | Yes since 12 December 2026 (it was clear text before) | **Only when somebody installs it**: `backup-schedule.sh --install` adds one crontab line. Nothing in the repository schedules it otherwise. On Windows use Task Scheduler. | Every database, the roles, the whole secrets volume. |
+| `backup-nightly.sh` | Yes since 12 December 2026 (it was clear text before) | `install-hospital.sh` schedules it on a new hospital. On an older installation **only when somebody installs it**: `backup-schedule.sh --install` adds one crontab line. On Windows use Task Scheduler. | Every database, the roles, the whole secrets volume. |
 
 ## What a backup set from `backup-nightly.sh` holds
 
@@ -90,6 +90,8 @@ The stack is "live" for the guard when `MEDICURIA_LIVE=1` is set, when the overl
 | `medicuria-<stamp>-<database>.dump.enc` | One per database: `pg_dump` custom format, encrypted. |
 | `medicuria-<stamp>-globals.sql.enc` | Roles and memberships (no passwords), encrypted. |
 | `medicuria-<stamp>-secrets.tar.gz.enc` | The whole secrets volume (section 3), owners stored as numbers, encrypted. |
+| `medicuria-<stamp>-documents.tar.gz.enc` | Images and attachments, encrypted. |
+| `medicuria-<stamp>-settings.env.enc` | The installation settings (`/opt/medicuria/hospital.env` or `MEDICURIA_HOSPITAL_ENV`), encrypted, when that file exists. |
 | `medicuria-<stamp>-databases.txt` | The database names. Not secret, not encrypted. |
 | `medicuria-<stamp>.sha256` | Checksums of all of the above. **Written only when the whole set was made and read back**: a night without this file failed. |
 
@@ -110,7 +112,11 @@ unset MEDICURIA_BACKUP_PASSPHRASE
 
 `MEDICURIA_BACKUP_PASSPHRASE_FILE=/path/to/passphrase-file restore-drill.sh /path/to/medicuria-<stamp>.sha256` restores every dump into a throw-away database server, with roles, owners and grants, and checks that the secrets archive opens. It refuses a set without the globals export, the database list or (for an encrypted set) the secrets archive, and fails when a listed database has no dump. Sets written before 12 December 2026 (not encrypted) are still accepted.
 
-### Restoring the secrets volume (outline, **not yet run**)
+### Bringing a whole server back (**not yet run on a real machine**)
+
+`restore-server.sh /path/to/medicuria-<stamp>.sha256` does the full sequence on an empty machine: keys and passwords, roles, every database with owners and rights, images and attachments, services. `--check` only verifies that the set is complete and opens. It leaves `init/db-init.sh` out, which is for a new hospital only. `deploy/synthetic/tests/full_restore_rehearsal.sh` proves the sequence on a throw-away machine (installation, backup, loss, restore, comparison), and `.github/workflows/server-restore-rehearsal.yml` runs it there; no run is recorded yet. Steps for the person on duty: `docs/deployment-manager/operations/RUNBOOK.md`. Rehearse it on a spare machine and record the time.
+
+### Restoring the secrets volume by hand
 
 On a rebuilt server, before the stack is started for the first time, into a new and empty secrets volume:
 
@@ -123,4 +129,4 @@ openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:MEDICURIA_
 unset MEDICURIA_BACKUP_PASSPHRASE
 ```
 
-The restored volume carries the marker `.done`, so `init/secrets.sh` keeps it and generates nothing new. Then the database server is started, the roles come from the globals export, each login role gets its password from `db/role_passwords` and `db/backup_roles`, and each database is restored from its dump, as `restore-drill.sh` does into its scratch server. **gap**: this full sequence, and how `init/db-init.sh` behaves on a database restored this way, has not been run end to end. Rehearse it on a spare machine before it is needed.
+The restored volume carries the marker `.done`, so `init/secrets.sh` keeps it and generates nothing new. Then the database server is started, the roles come from the globals export, each login role gets its password from `db/role_passwords` and `db/backup_roles`, and each database is restored from its dump, as `restore-drill.sh` does into its scratch server. `restore-server.sh` does all of this. **gap**: it has not been run end to end on a spare machine.

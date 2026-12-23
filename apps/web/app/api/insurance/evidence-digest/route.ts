@@ -1,3 +1,4 @@
+import {readBoundedForm} from "../../../../lib/bounded-bytes.mjs";
 import {createHash} from "node:crypto";
 import {NextRequest,NextResponse} from "next/server";
 import {moduleAuthorized} from "../../../../lib/issue71-module-gate.mjs";
@@ -23,8 +24,10 @@ export async function POST(request:NextRequest){
  if(request.headers.get("content-type")?.split(";")[0].trim()!=="multipart/form-data")return fail("multipart_required",415);
  const declared=Number(request.headers.get("content-length")||"0");
  if(!Number.isFinite(declared)||declared>EVIDENCE_MAX_BYTES+65536)return fail("file_too_large",413);
- let file:FormDataEntryValue|null;
- try{file=(await request.formData()).get("file");}catch{return fail("invalid_upload",400);}
+ // The declared length can be missing or wrong, so the size is counted while reading.
+ const sent=await readBoundedForm(request,EVIDENCE_MAX_BYTES+65536);
+ if(!sent.ok)return fail(sent.status===413?"file_too_large":"invalid_upload",sent.status);
+ const file=sent.form.get("file");
  if(!file||typeof file==="string")return fail("file_required",400);
  if(file.size===0)return fail("file_empty",400);
  if(file.size>EVIDENCE_MAX_BYTES)return fail("file_too_large",413);

@@ -1,3 +1,8 @@
+/**
+ * Web door for the patient, not for staff: it uses the patient's own session cookie and reaches only the "me" addresses of the portal service, so one
+ * patient can never name another here. Each write also carries an idempotency key, so a retry after a lost answer is not done twice. Answers 503 until
+ * the module is switched on with its authorisation reference.
+ */
 import {moduleAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {NextRequest,NextResponse} from "next/server";

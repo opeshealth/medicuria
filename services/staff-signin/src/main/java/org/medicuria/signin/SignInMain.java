@@ -13,6 +13,7 @@ import java.util.UUID;
  * Optional: _PHARMACY_WITNESS_JOBS (job accounts that may witness a controlled medicine at the pharmacy; WitnessJobs) and _PERSONAS_FILE.
  * Notices about staff accounts to the notification service (StaffNoticeSender): MEDICURIA_SIGNIN_NOTICES_BASE_URL (unset: off), _TOKEN_ENDPOINT,
  * _CLIENT_ID, _CLIENT_SECRET_FILE, _AUDIENCE, _CA_FILE.
+ * Staff administration (StaffTokenGate): MEDICURIA_SIGNIN_STAFF_ISSUER, _STAFF_AUDIENCE (the operations audience) and _STAFF_CA_FILE; unset: refused.
  * Demo stack only: {@code seed-demo <personas.txt> <handout>} gives each synthetic persona an account (see DemoAccounts).
  */
 public final class SignInMain {
@@ -43,9 +44,13 @@ public final class SignInMain {
         System.getenv().getOrDefault("MEDICURIA_SIGNIN_UNLOCK_SECRET", ""));
     var server = new SignInServer(store, config, Clock.systemUTC());
     server.withWitnessJobs(WitnessJobs.fromEnvironment(new StaffAdminController(server), server::cell));
+    var staffTokens = StaffTokenVerifier.fromEnvironment(System.getenv());
+    if (staffTokens == null) System.getLogger("medicuria.signin").log(System.Logger.Level.WARNING, "staff administration is off: MEDICURIA_SIGNIN_STAFF_ISSUER and _STAFF_AUDIENCE are not set");
+    server.withStaffTokens(staffTokens);
     int port = server.start("0.0.0.0", Integer.parseInt(System.getenv().getOrDefault("MEDICURIA_SIGNIN_PORT", "8095")));
     System.out.println("staff-signin listening on " + port);
     StaffNoticeSender.startFromEnvironment(server::cell, new StaffAdminController(server), store);
+    AdministrationSettingsSync.start(server::cell, new StaffAdminController(server), store);
   }
 
   private static String need(String name) {

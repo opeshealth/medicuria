@@ -11,7 +11,7 @@ import {WorkByJobSetting} from "./WorkByJobSetting";
 import {mayRead} from "../../lib/app-shell/viewer-access";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import actions from "../shared-pickers/actions.module.css";
-import {FacilityDateTimeInput,Field,FormActions,FormSection,InFrontDisclosure,RequiredNote,StaffPicker} from "../dashboards/kit";
+import {facilityInputToIso,FacilityDateTimeInput,Field,FormActions,FormSection,InFrontDisclosure,RequiredNote,StaffPicker} from "../dashboards/kit";
 import type {StaffDirectoryEntry} from "../dashboards/kit/SafetyControls";
 
 type Person={practitionerId:string;displayName:string;professionCode:string};
@@ -65,7 +65,7 @@ function WorkByJobList({lang}:{lang:"en"|"fr"}){
 }
 const uniq=(xs:(string|null|undefined)[])=>[...new Set(xs.filter((x):x is string=>!!x))].sort();
 /** A local date and time of the form as an instant, "" when empty, or null when it is not a date. */
-const instant=(v:string)=>{if(!v)return "";const d=new Date(v);return Number.isFinite(d.getTime())?d.toISOString():null;};
+const instant=(v:string)=>{if(!v)return "";const d=new Date(facilityInputToIso(v));return Number.isFinite(d.getTime())?d.toISOString():null;};
 /** M33-S04: M05 practitioner registry, credentials verified by a second person, and the privileges that rest on them. The server decides who may do what. */
 export function PractitionerRegistry(){
  useFacilityProfile();
@@ -106,7 +106,7 @@ export function PractitionerRegistry(){
   })();
   return()=>{live=false;};
  },[people]);
- useEffect(()=>{void operations<SigningRules>("M31/signing-settings").then(v=>setRuleCodes(uniq([...(v.settings?.operativePrivileges??[]),...(v.settings?.documentRules??[]).flatMap(r=>[...(r.authorPrivileges??[]),...(r.countersignPrivileges??[])])]))).catch(()=>setRuleCodes([]));},[]);
+ useEffect(()=>{if(!mayRead("staffNames"))return;void operations<SigningRules>("M31/signing-settings").then(v=>setRuleCodes(uniq([...(v.settings?.operativePrivileges??[]),...(v.settings?.documentRules??[]).flatMap(r=>[...(r.authorPrivileges??[]),...(r.countersignPrivileges??[])])]))).catch(()=>setRuleCodes([]));},[]);
  const send=(route:string,fields:(f:FormData)=>Record<string,unknown>|null,withCommand=true)=>(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();const form=e.currentTarget,body=fields(new FormData(form));
   if(!body){setNotice(t.failed+t.invalidDate);return;}

@@ -33,7 +33,7 @@ import {InertHtml} from "../../print/InertHtml";
 type Lang="en"|"fr";
 const W={
  en:{cancel:"Cancel",save:"Save",choose:"Choose",notRecorded:"Not recorded by the service yet",need:"Fill in: ",reasonLen:"The reason must be 2 to 500 characters",busy:"Saving…",saved:"Saved",
-  stale:"Someone changed this record. The list has been read again.",forbidden:"Your role cannot do this.",unknown:"Not confirmed. Try again: nothing is recorded twice.",
+  stale:"Someone changed this record. The list has been read again.",forbidden:"Your role cannot do this.",askCorrection:"This identity is verified. Ask the records officer or the head of reception to correct it.",unknown:"Not confirmed. Try again: nothing is recorded twice.",
   takenNow:"That time is already taken",overlap:"It overlaps another slot",
   past:"That date has passed",taken:"No open clinic slot of this service starts at that time",endBefore:"The end date is before the start date",endAfter:"The end must be after the start",
   patient:"Patient",proof:"Identity checked with",proofs:["Identity document","Hospital card","Guardian","Known patient, date of birth asked"],proofDob:"Date of birth told by the patient",proofOff:"The record has no name and date of birth to ask for",docType:"Type of document",proofRef:"Document or note reference (8 to 200 characters, no document number)",numType:"Type of number",numValue:"Number on the card",relation:"Relationship to the patient",relations:["Mother","Father","Legal guardian","Next of kin"],
@@ -58,7 +58,7 @@ const W={
   createdMsg:"{n} created with its own QR code. Print the poster and door card.",savedMsg:"{n} saved. The change is recorded with your name and the time.",
   paper:"Paper",languageL:"Language",print:"Print",export:"Export",close:"Close",inPlatform:"In platform",toBuild:"To be built",preview:"Print preview",paperView:"Print preview",exported:"Saved as a spreadsheet file",onScreen:"On screen",onScreenFailed:"The on-screen copy could not be read.",working:"Working…",exportOff:"This document has no spreadsheet export yet",langOff:"The printed document follows the hospital's print language",both:"FR + EN",printRecorded:"Print recorded.",printNotRecorded:"Printed, but the print could not be recorded."},
  fr:{cancel:"Annuler",save:"Enregistrer",choose:"Choisir",notRecorded:"Pas encore enregistré par le service",need:"À remplir : ",reasonLen:"Le motif doit compter de 2 à 500 caractères",busy:"Enregistrement…",saved:"Enregistré",
-  stale:"Quelqu’un a modifié ce dossier. La liste a été relue.",forbidden:"Votre rôle ne permet pas cette action.",unknown:"Non confirmé. Réessayez : rien n’est enregistré deux fois.",
+  stale:"Quelqu’un a modifié ce dossier. La liste a été relue.",forbidden:"Votre rôle ne permet pas cette action.",askCorrection:"Cette identité est vérifiée. Demandez la correction au responsable des dossiers ou au chef de l’accueil.",unknown:"Non confirmé. Réessayez : rien n’est enregistré deux fois.",
   takenNow:"Cette heure est déjà prise",overlap:"Il chevauche un autre créneau",
   past:"Cette date est passée",taken:"Aucun créneau ouvert de ce service ne commence à cette heure",endBefore:"La date de fin est avant la date de début",endAfter:"La fin doit être après le début",
   patient:"Patient",proof:"Identité contrôlée avec",proofs:["Pièce d’identité","Carte de l’hôpital","Tuteur","Patient connu, date de naissance demandée"],proofDob:"Date de naissance dite par le patient",proofOff:"Le dossier n’a pas de nom et de date de naissance à demander",docType:"Type de document",proofRef:"Référence du document ou de la note (8 à 200 caractères, sans numéro de pièce)",numType:"Type de numéro",numValue:"Numéro sur la carte",relation:"Lien avec le patient",relations:["Mère","Père","Tuteur légal","Proche"],
@@ -134,7 +134,7 @@ function useCommand(t:WT){
  return async(route:string,body:object):Promise<Run>=>{
   const intent=route+"|"+JSON.stringify(body),key=(keys.current[intent]??=uuidV4());
   const r=await scheduling<{id?:string}>("POST",route,{body,idempotencyKey:key});
-  if(r.ok||(r.status>=400&&r.status<500))delete keys.current[intent];
+  if(r.ok||(r.status>=400&&r.status<500&&r.status!==401))delete keys.current[intent];
   if(r.ok)return {ok:true,data:r.data};
   return {ok:false,message:r.status===409?conflictText(t,route,r.error):r.status===412?t.stale:r.status===403||r.status===404?t.forbidden:r.status===0||r.status>=500?t.unknown:t.unknown};
  };
@@ -378,7 +378,7 @@ export function CorrectForm({patientId,detail,phone,t,onDone}:{patientId:string;
      birthInformation:dob?"KNOWN":age!==null?"ESTIMATED_AGE":"UNKNOWN",language:f.cl,administrativeSex:f.cs};
     const k=JSON.stringify(body);if(key.current?.k!==k)key.current={k,id:uuidV4()};
     const r=await bff("registry","POST","demographics/"+patientId,{body:{commandId:key.current.id,...body},idempotencyKey:key.current.id});
-    if(!r.ok){setError(r.status===409||r.status===412?t.stale:r.status===403?t.forbidden:t.unknown);return;}
+    if(!r.ok){setError(r.status===409||r.status===412?t.stale:r.status===403?(body.correction?t.askCorrection:t.forbidden):t.unknown);return;}
     key.current=null;
    }
    if(f.cp.trim()&&f.cp.trim()!==phone){

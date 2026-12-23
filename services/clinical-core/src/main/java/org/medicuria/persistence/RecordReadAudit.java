@@ -13,6 +13,8 @@ public final class RecordReadAudit {
  private RecordReadAudit(){}
  /** On a connection already bound to the caller's tenant, facility and person. */
  public static void write(Connection c,TrustedAccessContext a,UUID patient,String operation) throws SQLException {
+  // A record the privacy officer marked asks who opens it for a reason; a record without a mark goes straight on.
+  RestrictedRecords.opened(c,a,patient);
   AuditWriteJdbc.insert(c,new ClinicalAuditEntry(UUID.randomUUID(),UUID.randomUUID(),a.actorId(),a.tenantId(),a.facilityId(),patient,operation,Instant.now()));
  }
  /** On the chart's own transaction, which is bound to the tenant, facility, patient and encounter but not to a person: it is told who reads. */

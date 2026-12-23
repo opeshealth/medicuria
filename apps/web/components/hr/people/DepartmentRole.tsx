@@ -3,6 +3,7 @@
  * The HR dialogs "Add staff member" and "Department and role" around the shared fields (DepartmentRoleFields.tsx).
  * Adding a person has two parts, the staff record and the post. When the first is saved and the second is refused, only the second is sent again.
  */
+import {facilityToday} from "../../../lib/facility-profile";
 import {DateInput} from "../../ui/DateInput";
 import {Check,RefreshCw,X} from "lucide-react";
 import {useEffect,useMemo,useRef,useState} from "react";
@@ -25,7 +26,7 @@ export function DepartmentRoleDialog({person,onClose,onSaved}:{person?:Existing;
  const {lang,t,say}=usePeople();
  const ref=useRef<HTMLDialogElement>(null);
  const lists=useDepartmentLists();
- const [who,setWho]=useState({given:"",family:"",hire:new Date().toISOString().slice(0,10),cls:"STANDARD",number:""});
+ const [who,setWho]=useState({given:"",family:"",hire:facilityToday(),cls:"STANDARD",number:""});
  const [choice,setChoice]=useState<DepartmentChoice>({...NO_CHOICE,departmentId:person?.departmentId??""});
  const [saved,setSaved]=useState<Saved|null>(null);
  const [failure,setFailure]=useState<Failure|null>(null);const [busy,setBusy]=useState(false);

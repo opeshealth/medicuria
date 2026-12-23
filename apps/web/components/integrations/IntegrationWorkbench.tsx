@@ -1,4 +1,6 @@
 "use client";
+/** Partners, published interfaces, applications and messages exchanged with other organisations. */
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {Archive,Check,CheckCheck,CirclePause,Eye,LogIn,Plus,Power,RefreshCw,RotateCcw,ShieldCheck,Upload,X,type LucideIcon} from "lucide-react";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -132,8 +134,9 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
  const refresh=useCallback(async()=>{
   const result=await api<Row[]>("GET",table,{query:{limit:50}});
   if(!result.ok){
+   if(result.status===401){setState(stayOpen("ready","signin"));return;}
    setRows([]);setSelected(null);
-   setState(result.status===401?"signin":result.status===403?"forbidden":"error");
+   setState(result.status===403?"forbidden":"error");
    return;
   }
   setRows(result.data);

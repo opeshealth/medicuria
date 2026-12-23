@@ -1,5 +1,6 @@
 "use client";
 // The drawing's own sheet first, so this page's overrides come after it.
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw21";
 import {uuidV4} from "../../lib/uuid";
@@ -89,7 +90,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
  const load=useCallback(async()=>{
   const r=await bff<Page>("registry","GET","page",{query:{limit:25}});
   if(r.ok)setState("ready");
-  else{setNotice(serverMessage(r.error,lang));setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
+  else{setNotice(serverMessage(r.error,lang));setState(r.status===401?stayOpen("ready","signin"):r.status===403?"forbidden":"error");}
  },[]);
  useEffect(()=>{void load();},[load]);
  // Each pick gets an epoch: the pane clears at once and a slow reply for an earlier patient is ignored.

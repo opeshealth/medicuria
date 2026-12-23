@@ -1,9 +1,9 @@
+/** Words of triage and vital signs in English and French. */
 import { useA11y } from '../a11y/A11yProvider';
 
 const en = {
   station: 'Triage station',
   nurseNav: 'Nurse',
-  rail: { triage: 'Triage', walkIn: 'Walk-in', rooms: 'Rooms', wards: 'Wards', alerts: 'Alerts', me: 'Me' },
   accessCard: 'Access card',
   v: { temp: 'Temperature', hr: 'Heart rate', bp: 'Blood pressure', spo2: 'SpO2', rr: 'Respiratory rate', weight: 'Weight', height: 'Height' },
   part: { temp: 'Temperature', hr: 'Heart rate', rr: 'Respiratory rate', sbp: 'Blood pressure', mobility: 'Mobility', avpu: 'Consciousness', trauma: 'Trauma' } as Record<string, string>,
@@ -79,7 +79,7 @@ const en = {
   missing: 'Not yet entered',
   override: 'Emergency override',
   overrideHint: 'Marks the patient as emergency whatever the score.',
-  save: 'Save vitals · send to doctor',
+  save: 'Save vital signs',
   saved: 'Vitals saved for ticket',
   saveError: 'Could not save the vitals. Try again: it will not be saved twice.',
   outOfRange: 'Check the value: out of range',
@@ -122,7 +122,6 @@ type Strings = typeof en;
 const fr: Strings = {
   station: 'Poste de triage',
   nurseNav: 'Infirmier',
-  rail: { triage: 'Triage', walkIn: 'Arrivée', rooms: 'Salles', wards: 'Services', alerts: 'Alertes', me: 'Moi' },
   accessCard: 'Carte d’accès',
   v: { temp: 'Température', hr: 'Fréquence cardiaque', bp: 'Tension artérielle', spo2: 'SpO2', rr: 'Fréquence respiratoire', weight: 'Poids', height: 'Taille' },
   part: { temp: 'Température', hr: 'Fréquence cardiaque', rr: 'Fréquence respiratoire', sbp: 'Tension artérielle', mobility: 'Mobilité', avpu: 'Conscience', trauma: 'Traumatisme' },
@@ -198,7 +197,7 @@ const fr: Strings = {
   missing: 'Pas encore saisi',
   override: 'Forcer en urgence',
   overrideHint: 'Classe le patient en urgence quel que soit le score.',
-  save: 'Enregistrer · envoyer au médecin',
+  save: 'Enregistrer les constantes',
   saved: 'Constantes enregistrées pour le ticket',
   saveError: 'Échec de l’enregistrement. Réessayez : rien ne sera enregistré deux fois.',
   outOfRange: 'Vérifiez la valeur : hors limites',

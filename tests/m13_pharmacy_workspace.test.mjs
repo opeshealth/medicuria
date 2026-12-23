@@ -44,7 +44,7 @@ test("dispensing reference handoffs validate, expire and are consumed once witho
 });
 test("record reads and refusal rendering have explicit scope and pending protections",()=>{
  assert.match(source,/ticket===epoch\.current&&active\.current===requested/);assert.match(source,/s\(r\.dispenseId\)\.toLowerCase\(\)===requested/);assert.match(source,/setD\(null\);setRawId/);
- assert.match(source,/!blocked&&<fieldset key=\{screen\} disabled=\{busy\}/);assert.match(source,/if\(status===403&&!\(action&&/);assert.match(source,/_must_be_independent/);assert.match(source,/admissionDenied\.current=true;clearPharmacySelection\(\)/);
+ assert.match(source,/!blocked&&<fieldset key=\{screen\+":"\+person\} disabled=\{busy\}/);assert.match(source,/if\(status===403&&!\(action&&/);assert.match(source,/_must_be_independent/);assert.match(source,/admissionDenied\.current=true;clearPharmacySelection\(\)/);
  assert.match(source,/pending\.current\|\|admissionDenied\.current/);assert.match(source,/ask\(\{title:t\.dispense,message:t\.discard/);
 });
 test("release uncertainty and backend authorisation remain the action authority",()=>{

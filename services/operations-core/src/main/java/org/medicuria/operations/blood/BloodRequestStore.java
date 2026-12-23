@@ -215,21 +215,30 @@ public final class BloodRequestStore {
  }
 
  // ---------- Messages (M37), in the same transaction; the text carries the request number, never the patient ----------
- /** Everyone on shift who prepares blood (m15:reserve). */
+ /**
+  * Everyone on shift who prepares blood (m15:reserve). With nobody on shift, everybody who holds that right is told, for too many people is better than
+  * nobody, and the person who asked reads that they must call.
+  */
  private void tellBank(OperationWorkflow.Actor a,UUID cmd,UUID request,String title,String body){
   if(messages==null)return;
-  tell(a,cmd,jdbc.queryForList("SELECT g.actor_id FROM medicuria_operations.workforce_grants g WHERE g.cell_id=? AND g.facility_id=? AND g.active AND g.shift_from<=clock_timestamp() "+
-   "AND g.shift_until>clock_timestamp() AND g.valid_until>clock_timestamp() AND 'm15:reserve'=ANY(g.permissions)",UUID.class,a.cell(),a.facility()),request,title,body);
+  String holders="SELECT DISTINCT g.actor_id FROM medicuria_operations.workforce_grants g WHERE g.cell_id=? AND g.facility_id=? AND g.active AND g.valid_until>clock_timestamp() AND 'm15:reserve'=ANY(g.permissions)";
+  List<UUID> to=jdbc.queryForList(holders+" AND g.shift_from<=clock_timestamp() AND g.shift_until>clock_timestamp()",UUID.class,a.cell(),a.facility());
+  if(to.stream().allMatch(a.actor()::equals)){
+   to=jdbc.queryForList(holders,UUID.class,a.cell(),a.facility());
+   LOG.log(System.Logger.Level.WARNING,"blood_request_nobody_on_shift command="+cmd);
+   send(a,cmd,a.actor(),request,"Nobody of the blood bank is on shift: call them / Personne de la banque du sang n’est de service : appelez",
+    "Blood request {ref} is saved, but nobody who prepares blood is on shift in Medicuria. Call the blood bank now.\nLa demande de sang {ref} est enregistrée, mais personne qui prépare le sang n’est de service dans Medicuria. Appelez la banque du sang maintenant.");
+  }
+  tell(a,cmd,to,request,title,body);
  }
  private void tell(OperationWorkflow.Actor a,UUID cmd,List<UUID> to,UUID request,String title,String body){
-  if(messages==null)return;
+  if(messages!=null)for(UUID who:to)if(!who.equals(a.actor()))send(a,cmd,who,request,title,body);
+ }
+ private void send(OperationWorkflow.Actor a,UUID cmd,UUID who,UUID request,String title,String body){
   String ref=request.toString().substring(0,8).toUpperCase(Locale.ROOT);
-  for(UUID who:to){
-   if(who.equals(a.actor()))continue;
-   try{
-    nested.executeWithoutResult(s->messages.sendToStaff(a,"M15",UUID.nameUUIDFromBytes((cmd+"|"+who+"|blood-request").getBytes(StandardCharsets.UTF_8)),who,title,body.replace("{ref}",ref),"en"));
-   }catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"blood_request_message_not_delivered command="+cmd,e);}
-  }
+  try{
+   nested.executeWithoutResult(s->messages.sendToStaff(a,"M15",UUID.nameUUIDFromBytes((cmd+"|"+who+"|blood-request").getBytes(StandardCharsets.UTF_8)),who,title,body.replace("{ref}",ref),"en"));
+  }catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"blood_request_message_not_delivered command="+cmd,e);}
  }
  private RequestView one(OperationWorkflow.Actor a,String where,Object...args){
   List<Object> p=new ArrayList<>(List.of(a.cell(),a.facility()));p.addAll(List.of(args));

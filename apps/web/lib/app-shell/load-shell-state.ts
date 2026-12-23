@@ -1,3 +1,7 @@
+/**
+ * Reads who is signed in and what they may open, on the server, for the bar and the menu. It decides what is shown; every service still checks each
+ * request itself.
+ */
 import {createHash} from "node:crypto";
 import {cache} from "react";
 import {cookies} from "next/headers";

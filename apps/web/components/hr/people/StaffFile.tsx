@@ -27,7 +27,7 @@ import {icon} from "./icons";
 import {cellValue,fmtDate,useOrg,useRows} from "./lists";
 import {STAFF_STATUS} from "./StaffRegister";
 import {AccountCard,MonthClock,MonthRoster,OverviewFigures,overviewDays,PlaceOfWork,useStaffWork,WeekCard,WeeklySummary,type WorkRead} from "./StaffWork";
-import {facilityToday,useFacilityProfile} from "../../../lib/facility-profile";
+import {facilityToday,useFacilityProfile,facilityDayOf,showTime} from "../../../lib/facility-profile";
 import {rememberResume} from "./Home";
 
 type Staff={id:string;staffId?:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string;hireDateKnown?:boolean;terminationDate:string|null;version:number;privateShown?:boolean;identity?:Record<string,any>|null;grade?:{grade:string;since:string}|null;contracts?:any[];history?:any[];changes?:any[]};
@@ -63,17 +63,19 @@ function useAsync<T>(load:(signal:AbortSignal)=>Promise<Result<T>>,key:string){
   return()=>c.abort();},[key]);// eslint-disable-line react-hooks/exhaustive-deps
  return st;
 }
-const hhmm=(v:string)=>{const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",hour12:false});};
+const hhmm=(v:string)=>{const d=new Date(v);return Number.isNaN(d.getTime())?"—":showTime(d,{part:"time"});};
 /** The person's shifts read from the latest rosters. days limits to the coming week; otherwise the month of today. */
 function PersonShifts({staffId,span}:{staffId:string;span:"week"|"month"}){
  const {t,lang}=usePeople();
  const d=useAsync<PersonShift[]>(sig=>loadPersonShifts(staffId,sig),staffId);
  if(d.phase==="loading")return <p className="fnote" role="status">{t("Loading…","Chargement…")}</p>;
  if(d.phase==="failed")return <NotConnected reason={t("The rosters could not be read for this person (not allowed or not answered).","Les plannings n’ont pas pu être lus pour cette personne (non autorisé ou sans réponse).")}/>;
- const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),span==="week"?now.getDate():1),end=span==="week"?new Date(start.getTime()+7*86_400_000):new Date(now.getFullYear(),now.getMonth()+1,1);
- const list=(d.data??[]).filter(x=>{const a=Date.parse(x.startsAt);return a>=start.getTime()&&a<end.getTime();});
+ // Hospital days, not this computer's: a night shift belongs to the day it starts on at the hospital.
+ const today=facilityToday(),weekEnd=new Date(Date.parse(today+"T00:00:00Z")+7*86_400_000).toISOString().slice(0,10);
+ const dayOf=(at:string)=>facilityDayOf(at)??at.slice(0,10);
+ const list=(d.data??[]).filter(x=>{const day=dayOf(x.startsAt);return span==="week"?day>=today&&day<weekEnd:day.slice(0,7)===today.slice(0,7);});
  return list.length?<DwTable cols={[t("Date","Date"),t("Shift","Garde"),t("From","De"),t("To","À"),t("Overtime","Heures sup.")]} keys={list.map(x=>x.id)}
-  rows={list.map(x=>[fmtDate(x.startsAt.slice(0,10),lang),x.template||"—",hhmm(x.startsAt),hhmm(x.endsAt),x.overtime?t("Yes","Oui"):"—"])}/>:<DwEmpty>{t("No shift in the published rosters for this period.","Aucune garde dans les plannings pour cette période.")}</DwEmpty>;
+  rows={list.map(x=>[fmtDate(dayOf(x.startsAt),lang),x.template||"—",hhmm(x.startsAt),hhmm(x.endsAt),x.overtime?t("Yes","Oui"):"—"])}/>:<DwEmpty>{t("No shift in the published rosters for this period.","Aucune garde dans les plannings pour cette période.")}</DwEmpty>;
 }
 /** The service refuses pay to every other job; the page says who sees it. */
 const SEES_PAY=(t:(en:string,fr:string)=>string)=>t("Only Human Resources, payroll and the director see pay.","Seuls les ressources humaines, la paie et le directeur voient la paie.");

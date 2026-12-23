@@ -94,3 +94,25 @@ test("own gate scan and own workday come to every staff account from staff-self-
  const refresh=readFileSync(new URL("../deploy/synthetic/init/refresh-personas.sh",import.meta.url),"utf8");
  assert.ok(refresh.indexOf('sh /init/staff-self-profile.sh "$OUT"')>0&&refresh.indexOf('sh /init/staff-self-profile.sh "$OUT"')<refresh.indexOf("sh /init/pilot-roles.sh"));
 });
+
+// A midwife is a ward nurse of the maternity ward: the ward handover, the stay and the tasks of the patients there were refused to them (23 December 2026).
+test("the midwife reads the ward handover and the stay as every ward nurse does, and manages no ward",()=>{
+ const secrets=readFileSync(new URL("../deploy/synthetic/init/secrets.sh",import.meta.url),"utf8");
+ const base=secrets.split("\n").filter(l=>l.startsWith("$WARDNURSE|P|")).join("\n");
+ assert.ok(base,"the ward nurse is a persona of secrets.sh");
+ for(const p of ["observation.read","observation.write","nursing_plan:read","nursing_task:read","nursing_task:perform","nursing_handover:read","nursing_handover:acknowledge","bed:read"]){
+  assert.ok(base.includes(p)||held("wardnurse").has(p),"ward nurse "+p);assert.ok(held("midwife").has(p),"midwife "+p);
+ }
+ for(const p of ["bed:manage","bed:assign","adt:outcome:confirm-death","nursing_plan:publish","nursing_plan:review","nursing_task:verify","medication:witness","medication:prescribe"])assert.ok(!held("midwife").has(p),"midwife must not hold "+p);
+});
+
+test("the ward handover and the stay stay inside the hospital of the reader, and staff access to a ward needs bed:manage",()=>{
+ const src=p=>readFileSync(new URL("../services/clinical-core/src/main/java/org/medicuria/"+p,import.meta.url),"utf8");
+ assert.match(src("nursing/NursingHandoverJdbc.java"),/nursing_handover:read/);
+ assert.match(src("wardlist/StayDetailsHttpHandler.java"),/nursing_task:read/);
+ const web=readFileSync(new URL("../apps/web/lib/adt-commands.mjs",import.meta.url),"utf8");
+ const guard=web.indexOf("if(!canManage)return ok("),call=web.indexOf('"/staff-grants"',guard);
+ assert.ok(guard>0&&call>guard,"the list of who may work in another ward is never asked for without bed:manage");
+ const panel=readFileSync(new URL("../apps/web/components/beds/WardAdminPanel.tsx",import.meta.url),"utf8");
+ assert.match(panel,/ward&&canManage!==false&&<div className=\{bb\.grantsBlock\}/);
+});

@@ -70,7 +70,7 @@ export const WARDS:PrintGroup={id:"wards",title:["Wards and beds","Services et l
   load:async({lang,param,signal})=>{
    const c=await hospitalClock(),zone=zoneOf(c),r=await readDay(dayStart(param.day,zone).getTime(),dayStart(nextDay(param.day),zone).getTime(),signal);
    return appointmentsSheet(param.day,r.items,r.complete,await readPeople(r.items.map(x=>x.patientRef),signal),lang,c);}},
- {id:"births",title:["Birth register","Registre des naissances"],say:["Every birth of the chosen month","Toutes les naissances du mois choisi"],icon:Baby,ref:"BIRTH",module:"M10",landscape:true,signs:true,
+ {id:"births",read:"maternity",title:["Birth register","Registre des naissances"],say:["Every birth of the chosen month","Toutes les naissances du mois choisi"],icon:Baby,ref:"BIRTH",module:"M10",landscape:true,signs:true,
   params:[{key:"month",label:["Month","Mois"],kind:"month"}],
   load:async({lang,param,signal})=>{
    const [r,c]=await Promise.all([readJson<{items:Birth[]}>("/api/maternity/proxy/births",signal),hospitalClock()]);zoneOf(c);

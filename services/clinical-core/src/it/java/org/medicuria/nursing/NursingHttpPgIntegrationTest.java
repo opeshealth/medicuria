@@ -69,45 +69,67 @@ final class NursingHttpPgIntegrationTest {
     enable();
     var stay=f.admitted();
     UUID nurse=actors.get(tok("NURSE")),receiver=actors.get(tok("NURSE2"));
-    String path=BASE+"/encounters/"+stay.encounter()+"/handovers",command=id();
-    String body=NursingJson.render(Map.of("commandId",command,"patientId",stay.patient().toString(),"receiverId",receiver.toString(),
+    // Assigning work needs the assignee's published shift and fails closed. A handover goes on without one and says so (V1240), checked further down.
+    f.activate("ROSTER-1",60,false,false,null);var planner=f.who();
+    var task=f.tasks(planner).create(planner,UUID.randomUUID(),new NursingTaskJdbc.Create(stay.encounter(),stay.patient(),null,f.cat("ROSTER-1"),"synthetic","ROUTINE",Instant.now().plusSeconds(1800)),f.now);
+    String path=BASE+"/tasks/"+task.taskId()+"/assign",command=id();
+    String body="{\"commandId\":\""+command+"\",\"expectedVersion\":1,\"assigneeId\":\""+nurse+"\"}";
+    String handovers=BASE+"/encounters/"+stay.encounter()+"/handovers";
+    java.util.function.Function<String,String> note=cmd->NursingJson.render(Map.of("commandId",cmd,"patientId",stay.patient().toString(),"receiverId",receiver.toString(),
      "situation","s","background","b","assessment","a","recommendation","r","outstandingTaskIds",List.of()));
-    assertEquals(503,call("POST",path,tok("NURSE"),body).statusCode(),"unprovisioned facility denies");
+    assertEquals(503,call("POST",path,tok("LEAD"),body).statusCode(),"unprovisioned facility denies");
     peer.issue(f.cell,f.fac);
     roster(f.cell,f.fac2,nurse);
     roster(UUID.randomUUID(),f.fac,nurse);
-    assertEquals(403,call("POST",path,tok("NURSE"),body).statusCode(),"other facility and other cell rows confer no shift");
+    assertEquals(403,call("POST",path,tok("LEAD"),body).statusCode(),"other facility and other cell rows confer no shift");
+    String early=id();var unverified=call("POST",handovers,tok("NURSE"),note.apply(early));
+    assertEquals(201,unverified.statusCode(),unverified.body());
+    assertNull(f.str("SELECT sender_shift_id::text FROM nursing_handovers WHERE command_id=?",UUID.fromString(early)),"the handover names no shift: rows of another facility or cell are never borrowed");
+    var withdrawn=call("POST",BASE+"/handovers/"+field(unverified.body(),"handoverId")+"/withdraw",tok("NURSE"),"{\"commandId\":\""+id()+"\",\"reasonCode\":\"WRONG_RECEIVER\"}");
+    assertEquals(200,withdrawn.statusCode(),withdrawn.body());
     var local=roster(f.cell,f.fac,nurse);
     for(var invalid:List.of(Map.<String,Object>of("medicuria_cell",f.tenant.toString()),Map.<String,Object>of("medicuria_facility",f.fac2.toString()),
      Map.<String,Object>of("aud","another"),Map.<String,Object>of("sub",nurse.toString()),Map.<String,Object>of("medicuria_permissions",List.of("m24:shift_authority_read","m24:roster_read")),
      Map.<String,Object>of("medicuria_grant_expires",Instant.now().minusSeconds(10).getEpochSecond()))){
      peer.token(f.fac,f.cell,f.fac,invalid,peer.signingKey.getPrivate());
-     assertEquals(503,call("POST",path,tok("NURSE"),body).statusCode());
+     assertEquals(503,call("POST",path,tok("LEAD"),body).statusCode());
     }
     var wrongSigner=java.security.KeyPairGenerator.getInstance("RSA");wrongSigner.initialize(2048);
     peer.token(f.fac,f.cell,f.fac,Map.of(),wrongSigner.generateKeyPair().getPrivate());
-    assertEquals(503,call("POST",path,tok("NURSE"),body).statusCode(),"M24 validates the signature before releasing a roster");
+    assertEquals(503,call("POST",path,tok("LEAD"),body).statusCode(),"M24 validates the signature before releasing a roster");
     peer.issue(f.cell,f.fac);
     var overlap=roster(f.cell,f.fac,nurse);
-    assertEquals(503,call("POST",path,tok("NURSE"),body).statusCode(),"two covering published rows refuse");
+    assertEquals(503,call("POST",path,tok("LEAD"),body).statusCode(),"two covering published rows refuse");
     f.execAdmin("UPDATE medicuria_hr.rosters SET status='SUPERSEDED' WHERE id=?",overlap.roster());
-    assertEquals(0L,f.count("SELECT count(*) FROM nursing_handovers WHERE command_id=?",UUID.fromString(command)));
-    var result=call("POST",path,tok("NURSE"),body);
+    assertEquals(0L,f.count("SELECT count(*) FROM nursing_task_events WHERE command_id=?",UUID.fromString(command)),"no refused call assigned anything");
+    var assigned=call("POST",path,tok("LEAD"),body);
+    assertEquals(201,assigned.statusCode(),assigned.body());
+    assertEquals(local.shift().toString(),f.str("SELECT assignment_shift_id::text FROM nursing_tasks WHERE task_id=?",task.taskId()));
+    String sent=id();var result=call("POST",handovers,tok("NURSE"),note.apply(sent));
     assertEquals(201,result.statusCode(),result.body());
     String handover=field(result.body(),"handoverId");
-    assertEquals(local.shift().toString(),f.str("SELECT sender_shift_id::text FROM nursing_handovers WHERE command_id=?",UUID.fromString(command)));
+    assertEquals(local.shift().toString(),f.str("SELECT sender_shift_id::text FROM nursing_handovers WHERE command_id=?",UUID.fromString(sent)));
     java.nio.file.Files.delete(temp.resolve(f.fac+".jwt"));
-    assertEquals(503,call("POST",path,tok("NURSE"),body).statusCode(),"removing the mounted credential denies the next lookup");
+    String again="{\"commandId\":\""+id()+"\",\"expectedVersion\":2,\"assigneeId\":\""+receiver+"\"}";
+    assertEquals(503,call("POST",path,tok("LEAD"),again).statusCode(),"removing the mounted credential denies the next lookup");
     peer.issue(f.cell,f.fac);
     var incoming=roster(f.cell,f.fac,receiver);
     f.execAdmin("UPDATE medicuria_hr.staff SET status='SUSPENDED' WHERE id=?",incoming.staff());
-    String ackPath=BASE+"/handovers/"+handover+"/acknowledge",ackBody=NursingJson.render(Map.of("commandId",id()));
-    assertEquals(403,call("POST",ackPath,tok("NURSE2"),ackBody).statusCode(),"withheld employee cannot acknowledge");
+    assertEquals(403,call("POST",path,tok("LEAD"),again).statusCode(),"a withheld employee is given no work");
     f.execAdmin("UPDATE medicuria_hr.staff SET status='ACTIVE' WHERE id=?",incoming.staff());
     f.execAdmin("UPDATE medicuria_hr.rosters SET status='SUPERSEDED' WHERE id=?",incoming.roster());
-    assertEquals(403,call("POST",ackPath,tok("NURSE2"),ackBody).statusCode(),"withdrawn row cannot authorize the receiver");
-    roster(f.cell,f.fac,receiver);
-    assertEquals(200,call("POST",ackPath,tok("NURSE2"),ackBody).statusCode(),"same command succeeds after a current shift is published");
+    // Stopped by HR while no shift names the person: the handover, open to somebody merely off the roster, is refused.
+    f.execAdmin("UPDATE medicuria_hr.staff SET status='SUSPENDED' WHERE id=?",incoming.staff());
+    var stopped=call("POST",BASE+"/handovers/"+handover+"/acknowledge",tok("NURSE2"),NursingJson.render(Map.of("commandId",id())));
+    assertEquals(403,stopped.statusCode(),stopped.body());assertEquals("withheld_by_hr",field(stopped.body(),"code"));
+    f.execAdmin("UPDATE medicuria_hr.staff SET status='ACTIVE' WHERE id=?",incoming.staff());
+    assertEquals(403,call("POST",path,tok("LEAD"),again).statusCode(),"withdrawn row cannot authorize the assignee");
+    var current=roster(f.cell,f.fac,receiver);
+    assertEquals(201,call("POST",path,tok("LEAD"),again).statusCode(),"same command succeeds after a current shift is published");
+    String ackPath=BASE+"/handovers/"+handover+"/acknowledge",ackBody=NursingJson.render(Map.of("commandId",id()));
+    assertEquals(403,call("POST",ackPath,tok("NURSE"),ackBody).statusCode(),"the sender never acknowledges, with or without a roster");
+    assertEquals(200,call("POST",ackPath,tok("NURSE2"),ackBody).statusCode());
+    assertEquals(current.shift().toString(),f.str("SELECT decision_shift_id::text FROM nursing_handovers WHERE handover_id=?",UUID.fromString(handover)));
    }finally{server.stop(0);}
   }
  }
@@ -145,7 +167,8 @@ final class NursingHttpPgIntegrationTest {
    assertEquals(201,p.statusCode(),p.body());String pid=field(p.body(),"policyId");
    assertEquals(403,call("POST",BASE+"/policies/"+pid+"/review",tok("LEAD"),"{\"decision\":\"ACTIVATE\"}").statusCode(),"the proposer cannot activate");
    assertEquals(200,call("POST",BASE+"/policies/"+pid+"/review",tok("NURSE2"),"{\"decision\":\"ACTIVATE\"}").statusCode());
-   // care plan
+   // care plan; this hospital asks for a second person (setting m10.carePlan.secondPerson, off by default)
+   f.secondPersonForCarePlans();
    String content="{\"title\":\"Synthetic plan\",\"goals\":[{\"description\":\"synthetic goal\"}]}";
    var c=call("POST",BASE+"/encounters/"+enc+"/care-plans",tok("NURSE"),"{\"commandId\":\""+id()+"\",\"patientId\":\""+pat+"\",\"content\":"+content+"}");
    assertEquals(201,c.statusCode(),c.body());String plan=field(c.body(),"planId");
@@ -178,8 +201,8 @@ final class NursingHttpPgIntegrationTest {
    assertEquals(403,call("POST",BASE+"/handovers/"+ho+"/acknowledge",tok("LEAD"),"{\"commandId\":\""+id()+"\"}").statusCode(),"not the designated receiver");
    assertEquals(404,call("POST",BASE+"/handovers/"+ho+"/acknowledge",tok("ELSE"),"{\"commandId\":\""+id()+"\"}").statusCode(),"other facility");
    assertTrue(call("GET",BASE+"/my-handovers",tok("NURSE2"),null).body().contains(ho));
-   f.shifts.stale=true;
-   assertEquals(503,call("POST",BASE+"/handovers/"+ho+"/acknowledge",tok("NURSE2"),"{\"commandId\":\""+id()+"\"}").statusCode(),"stale feed fails closed");
+   f.handoverWithoutShift(false);f.shifts.stale=true;
+   assertEquals(503,call("POST",BASE+"/handovers/"+ho+"/acknowledge",tok("NURSE2"),"{\"commandId\":\""+id()+"\"}").statusCode(),"the hospital asks for a published shift and the roster cannot be read");
    f.shifts.stale=false;String ack=id();
    assertEquals(200,call("POST",BASE+"/handovers/"+ho+"/acknowledge",tok("NURSE2"),"{\"commandId\":\""+ack+"\"}").statusCode());
    assertEquals(200,call("POST",BASE+"/handovers/"+ho+"/acknowledge",tok("NURSE2"),"{\"commandId\":\""+ack+"\"}").statusCode(),"replay");

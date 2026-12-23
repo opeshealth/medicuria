@@ -32,89 +32,148 @@ In order, once contracts are complete: an API catalogue rendered from the contra
 
 Existing: about 50 static tests compare contracts with source code; one workflow is checked against a running service. To add (tools need decision D3): an OpenAPI linter with house rules; a breaking-change diff against `main`; contract checks on every pull request instead of path filters; a failure when code and contract differ.
 
-## 5. Current deviations (13 December 2026)
+## 5. Current deviations (23 December 2026)
 
-- Routes with **no contract**: patient portal (52 routes), specialty packages (21), devices (30), blood bank (17), most of surgery and theatre, referral evidence (9), about 25 clinical-core routes (queue calls, arrivals, nurse assignments, staff cell), identity and access.
-- About 44% of operations describe no success response; billing, laboratory, imaging, nursing, insurance, stores, transport and procurement contracts are route lists.
-- Errors come in four shapes in contracts and two at runtime; none is problem+json; no correlation IDs.
-- Retries use either `Idempotency-Key` or `commandId`; pagination is mixed; security schemes have 11 names.
-- No linter, no breaking-change check, no version or deprecation policy, no catalogue, no partner credentials, no FHIR server.
-
-Closing these is backend plan phase C; each module file lists its own contract gaps.
+- The contracts describe about 2,400 operations. About 1,470 of them describe a successful answer. The others are lists of addresses: most of laboratory, imaging, pharmacy, insurance, stores and billing.
+- **No contract file:** devices and specialty packages. **Partly covered:** patient portal, blood bank, identity and access, and some clinical-core addresses.
+- Errors come in more than one shape. New work uses `application/problem+json`.
+- Retries use either `Idempotency-Key` or `commandId`. Pagination is mixed.
+- There is no linter, no check for breaking changes, no catalogue, no partner credentials and no FHIR server.
 
 ## 6. Contract list
 
-All files in `contracts/openapi/` declare OpenAPI 3.1.0. Counts below are a rough reading on 13 December 2026: an operation counts as described when a success response has content or is a 204.
+All files in `contracts/openapi/` declare OpenAPI 3.1.0. Counts below are a rough reading on 23 December 2026: an operation counts as described when a success response has content or is a 204.
 
 <!-- BEGIN GENERATED: contract-table -->
-| Contract | Modules | Operations | With a described success response |
+| Contract | Modules | Operations | With a described answer |
 |---|---|---|---|
 | `medicuria-appointments-quarantine.yaml` | Appointments and scheduling | 1 | 1 |
-| `medicuria-clinical-workflow-rules-v1.json` | Triage and emergency intake | 2 | 2 |
+| `medicuria-clinical-death-confirmations-v1.json` | Encounters, admission and beds | 4 | 3 |
+| `medicuria-clinical-hand-offs-v1.json` | shared | 2 | 2 |
+| `medicuria-clinical-order-search-v1.json` | Clinical notes and diagnoses | 1 | 1 |
+| `medicuria-clinical-portal-consent-events-v1.yaml` | Patient portal | 1 | 1 |
+| `medicuria-clinical-restricted-records-v1.json` | Consent and privacy | 6 | 6 |
+| `medicuria-clinical-staff-session-v1.json` | shared | 2 | 2 |
+| `medicuria-clinical-workflow-rules-v1.json` | Triage and emergency intake, Facility configuration | 2 | 2 |
+| `medicuria-consultation-point-places-v1.json` | Triage and emergency intake | 5 | 5 |
+| `medicuria-director-governance-v1.yaml` | Operations and analytics | 28 | 26 |
 | `medicuria-foundation.yaml` | shared | 2 | 2 |
+| `medicuria-incidents-v1.json` | Nursing care | 10 | 0 |
+| `medicuria-insurance-registers-v1.yaml` | Insurance and claims | 7 | 7 |
 | `medicuria-loopback-read-boundary.yaml` | shared | 4 | 0 |
 | `medicuria-m01-identity-extensions-fail-closed-v1.json` | Patient registration | 3 | 0 |
-| `medicuria-m01-patient-attributes-v1.json` | Patient registration | 9 | 0 |
-| `medicuria-m01-patient-registry-v1.json` | Patient registration | 21 | 13 |
-| `medicuria-m02-scheduling-v1.yaml` | Appointments and scheduling | 33 | 3 |
+| `medicuria-m01-patient-attributes-v1.json` | Patient registration | 10 | 1 |
+| `medicuria-m01-patient-registry-v1.json` | Patient registration | 30 | 22 |
+| `medicuria-m02-follow-ups-v1.yaml` | Appointments and scheduling | 3 | 3 |
+| `medicuria-m02-scheduling-v1.yaml` | Appointments and scheduling | 41 | 6 |
 | `medicuria-m03-acuity-policy-v1.yaml` | Triage and emergency intake | 4 | 1 |
+| `medicuria-m03-arrival-identify-v1.yaml` | Triage and emergency intake | 7 | 6 |
+| `medicuria-m03-doctor-home-v1.json` | Triage and emergency intake | 4 | 4 |
+| `medicuria-m03-emergency-case-events-v1.yaml` | Triage and emergency intake | 5 | 5 |
 | `medicuria-m03-emergency-intake-v1.yaml` | Triage and emergency intake | 1 | 1 |
+| `medicuria-m03-emergency-pre-alerts-v1.yaml` | Triage and emergency intake | 3 | 3 |
+| `medicuria-m03-emergency-resuscitation-v1.yaml` | Triage and emergency intake | 5 | 5 |
+| `medicuria-m03-emergency-shift-handover-v1.yaml` | Triage and emergency intake | 4 | 4 |
 | `medicuria-m03-queue-annotations-v1.yaml` | Triage and emergency intake | 2 | 2 |
 | `medicuria-m03-triage-restricted-v1.yaml` | Triage and emergency intake | 5 | 5 |
-| `medicuria-m04-adt-workflow-v1.json` | Encounters, admission and beds | 13 | 0 |
+| `medicuria-m04-adt-workflow-v1.json` | Encounters, admission and beds | 36 | 20 |
 | `medicuria-m04-bed-occupancy-v1.json` | Encounters, admission and beds | 17 | 7 |
+| `medicuria-m04-encounter-worklist-v1.json` | Encounters, admission and beds | 1 | 1 |
+| `medicuria-m04-transfer-details-v1.json` | Encounters, admission and beds | 2 | 2 |
 | `medicuria-m040506-restricted-v1.json` | Encounters, admission and beds, Clinical notes and diagnoses, Observations and vitals | 7 | 3 |
 | `medicuria-m05-attachments-authority-v1.json` | Clinical notes and diagnoses | 7 | 0 |
-| `medicuria-m05-diagnoses-v1.json` | Clinical notes and diagnoses | 4 | 0 |
+| `medicuria-m05-consultation-summary-v1.json` | Clinical notes and diagnoses | 3 | 3 |
+| `medicuria-m05-diagnoses-v1.json` | Clinical notes and diagnoses | 5 | 0 |
+| `medicuria-m05-doctor-desk-v1.json` | Clinical notes and diagnoses | 5 | 5 |
 | `medicuria-m05-note-signature-worklist-v1.json` | Clinical notes and diagnoses | 1 | 1 |
-| `medicuria-m05-practitioner-registry-v1.json` | Clinical notes and diagnoses | 7 | 0 |
-| `medicuria-m06-observation-governance-v1.json` | Observations and vitals | 14 | 10 |
-| `medicuria-m07-allergies-v1.json` | Allergies | 13 | 1 |
-| `medicuria-m08-medication-v1.json` | Medication prescribing | 27 | 27 |
-| `medicuria-m09-medication-administration-v1.json` | Medication administration | 16 | 5 |
-| `medicuria-m10-nursing-v1.json` | Nursing care | 35 | 0 |
-| `medicuria-m11-laboratory-v1.json` | Laboratory | 48 | 0 |
-| `medicuria-m12-imaging-v1.json` | Imaging and radiology | 22 | 0 |
-| `medicuria-m13-pharmacy-v1.json` | Pharmacy dispensing | 38 | 1 |
-| `medicuria-m14-case-records-v1.json` | Surgery and theatre | 6 | 6 |
+| `medicuria-m05-patient-calls-v1.json` | Clinical notes and diagnoses | 2 | 2 |
+| `medicuria-m05-practitioner-registry-v1.json` | Clinical notes and diagnoses | 9 | 2 |
+| `medicuria-m06-observation-governance-v1.json` | Observations and vitals | 21 | 17 |
+| `medicuria-m07-allergies-v1.json` | Allergies | 15 | 2 |
+| `medicuria-m08-medication-v1.json` | Medication prescribing | 38 | 38 |
+| `medicuria-m08-pharmacy-prescription-v1.yaml` | Medication prescribing | 1 | 1 |
+| `medicuria-m09-medication-administration-v1.json` | Medication administration | 21 | 13 |
+| `medicuria-m10-nursing-v1.json` | Nursing care | 100 | 28 |
+| `medicuria-m11-laboratory-v1.json` | Laboratory | 93 | 0 |
+| `medicuria-m12-imaging-v1.json` | Imaging and radiology | 47 | 0 |
+| `medicuria-m13-pharmacy-admin-requests-v1.yaml` | Pharmacy dispensing | 3 | 3 |
+| `medicuria-m13-pharmacy-medicine-reference-v1.yaml` | Pharmacy dispensing | 9 | 2 |
+| `medicuria-m13-pharmacy-order-deliveries-v1.yaml` | Pharmacy dispensing | 2 | 2 |
+| `medicuria-m13-pharmacy-supplier-follow-up-v1.yaml` | Pharmacy dispensing | 5 | 1 |
+| `medicuria-m13-pharmacy-v1.json` | Pharmacy dispensing | 81 | 4 |
+| `medicuria-m14-case-records-v1.json` | Surgery and theatre | 8 | 8 |
+| `medicuria-m14-cases-list-v1.json` | Surgery and theatre | 3 | 3 |
 | `medicuria-m14-cssd-v1.json` | Surgery and theatre | 18 | 18 |
+| `medicuria-m14-drawn-rules-v1.json` | Surgery and theatre | 8 | 8 |
+| `medicuria-m14-periop-v1.json` | Surgery and theatre | 8 | 8 |
 | `medicuria-m14-recovery-handover-v1.json` | Surgery and theatre | 4 | 4 |
-| `medicuria-m16-referrals-v1.yaml` | Referrals and transitions | 12 | 1 |
-| `medicuria-m20-insurance-v1.json` | Insurance and claims | 31 | 0 |
+| `medicuria-m14-ward-links-v1.json` | Surgery and theatre | 5 | 5 |
+| `medicuria-m16-referrals-v1.yaml` | Referrals and transitions | 16 | 3 |
+| `medicuria-m18-portal-admin-v1.yaml` | Patient portal | 6 | 6 |
+| `medicuria-m18-portal-care-family-v1.yaml` | Patient portal | 21 | 21 |
+| `medicuria-m18-portal-death-marks-v1.yaml` | Patient portal | 1 | 1 |
+| `medicuria-m18-portal-releases-v1.yaml` | Patient portal | 4 | 2 |
+| `medicuria-m20-insurance-v1.json` | Insurance and claims | 40 | 0 |
 | `medicuria-m21-procurement-code-governance-routes-v1.json` | Procurement and suppliers | 3 | 0 |
 | `medicuria-m21-procurement-ext-routes-v1.json` | Procurement and suppliers | 9 | 0 |
 | `medicuria-m21-procurement-governance-routes-v1.json` | Procurement and suppliers | 10 | 0 |
-| `medicuria-m21-procurement-routes-v1.json` | Procurement and suppliers | 6 | 0 |
+| `medicuria-m21-procurement-routes-v1.json` | Procurement and suppliers | 35 | 2 |
 | `medicuria-m23-maintenance-v1.yaml` | Assets and maintenance | 25 | 25 |
-| `medicuria-m24-hr-v1.yaml` | Human resources and payroll | 93 | 93 |
-| `medicuria-m26-nutrition-v1.yaml` | Catering and diets | 40 | 40 |
+| `medicuria-m24-hr-v1.yaml` | Human resources and payroll | 231 | 229 |
+| `medicuria-m24-leaving-v1.yaml` | Human resources and payroll | 11 | 11 |
+| `medicuria-m24-self-requests-v1.json` | Human resources and payroll | 4 | 3 |
+| `medicuria-m26-nutrition-v1.yaml` | Catering and diets | 44 | 44 |
+| `medicuria-m27-mortuary-registers-v1.yaml` | Mortuary | 5 | 5 |
 | `medicuria-m27-mortuary-v1.yaml` | Mortuary | 15 | 15 |
-| `medicuria-m28-analytics-v1.yaml` | Operations and analytics | 71 | 71 |
-| `medicuria-m30-content-v1.yaml` | Terminology and clinical content | 56 | 56 |
-| `medicuria-m32-privacy-v1.yaml` | Consent and privacy | 32 | 7 |
-| `medicuria-m34-audit-v1.yaml` | Audit and provenance | 16 | 3 |
+| `medicuria-m28-analytics-v1.yaml` | Operations and analytics | 77 | 77 |
+| `medicuria-m29-casualty-history-v1.yaml` | Facility configuration | 1 | 1 |
+| `medicuria-m29-public-hospital-identity-v1.yaml` | Facility configuration | 1 | 1 |
+| `medicuria-m30-content-v1.yaml` | Terminology and clinical content | 59 | 59 |
+| `medicuria-m32-privacy-v1.yaml` | Consent and privacy | 44 | 18 |
+| `medicuria-m34-audit-v1.yaml` | Audit and provenance | 24 | 11 |
 | `medicuria-m35-integrations-v1.yaml` | Interoperability | 22 | 8 |
-| `medicuria-m37-notification-delivery-v1.json` | Notifications | 24 | 24 |
+| `medicuria-m37-notification-delivery-v1.json` | Notifications | 43 | 43 |
+| `medicuria-m37-portal-consent-feed-v1.yaml` | Notifications, Patient portal | 1 | 1 |
 | `medicuria-m38-offline-v1.yaml` | Offline synchronization | 36 | 36 |
 | `medicuria-m39-fleet-v1.yaml` | Tenant and cell fleet | 40 | 40 |
-| `medicuria-m40-reliability-v1.yaml` | Reliability and recovery | 50 | 50 |
+| `medicuria-m40-reliability-v1.yaml` | Reliability and recovery | 54 | 54 |
+| `medicuria-m40-support-requests-v1.json` | Reliability and recovery | 2 | 2 |
+| `medicuria-maternity-v1.json` | Nursing care | 42 | 42 |
 | `medicuria-ohn-exchange-v1.yaml` | Interoperability, Health programmes | 5 | 4 |
+| `medicuria-operations-admin-records-v1.yaml` | Forms and documents | 6 | 6 |
 | `medicuria-operations-controller-routes-v1.json` | shared | 21 | 0 |
+| `medicuria-operations-document-store-v1.yaml` | Forms and documents | 3 | 3 |
 | `medicuria-operations-evidence-issuance-v1.json` | Referrals and transitions, Mortuary, Consent and privacy | 3 | 3 |
-| `medicuria-operations-facility-settings-v1.json` | Facility configuration | 2 | 0 |
-| `medicuria-operations-m19-billing-v1.json` | Billing and cashier | 102 | 0 |
-| `medicuria-operations-m22-stores-v1.json` | Stores | 16 | 0 |
-| `medicuria-operations-m25-transport-v1.json` | Transport and ambulances | 12 | 0 |
+| `medicuria-operations-facility-settings-v1.json` | Facility configuration | 3 | 0 |
+| `medicuria-operations-former-records-v1.json` | Forms and documents | 2 | 2 |
+| `medicuria-operations-m15-blood-donors-v1.yaml` | Blood bank | 4 | 4 |
+| `medicuria-operations-m15-blood-requests-v1.yaml` | Blood bank | 5 | 5 |
+| `medicuria-operations-m15-blood-units-v1.yaml` | Blood bank | 3 | 3 |
+| `medicuria-operations-m19-batch-cost-v1.yaml` | Billing and cashier | 1 | 1 |
+| `medicuria-operations-m19-billing-v1.json` | Billing and cashier | 176 | 18 |
+| `medicuria-operations-m19-pharmacy-cover-v1.yaml` | Billing and cashier | 1 | 1 |
+| `medicuria-operations-m21-procurement-forms-v1.json` | Procurement and suppliers | 17 | 17 |
+| `medicuria-operations-m22-stock-requests-v1.json` | Stores | 29 | 29 |
+| `medicuria-operations-m22-stores-v1.json` | Stores | 112 | 3 |
+| `medicuria-operations-m22-transfers-returns-v1.yaml` | Stores | 4 | 2 |
+| `medicuria-operations-m25-fleet-v1.yaml` | Transport and ambulances | 8 | 8 |
+| `medicuria-operations-m25-registers-v1.yaml` | Transport and ambulances | 5 | 5 |
+| `medicuria-operations-m25-transport-v1.json` | Transport and ambulances | 13 | 0 |
 | `medicuria-operations-m29-facility-profile-v1.json` | Facility configuration | 4 | 4 |
-| `medicuria-operations-m31-documents-v1.json` | Forms and documents | 10 | 10 |
+| `medicuria-operations-m31-documents-v1.json` | Forms and documents | 11 | 11 |
+| `medicuria-operations-m31-print-releases-v1.yaml` | Forms and documents | 3 | 3 |
 | `medicuria-operations-native-signing-v1.json` | Forms and documents | 17 | 0 |
 | `medicuria-operations-record-dtos-v1.json` | shared | 0 | 0 |
 | `medicuria-operations-shared-v1.json` | shared | 21 | 21 |
-| `medicuria-programmes-v1.yaml` | Health programmes | 106 | 106 |
+| `medicuria-portal-thread-files-v1.yaml` | Patient portal | 3 | 1 |
+| `medicuria-programmes-v1.yaml` | Health programmes | 133 | 133 |
+| `medicuria-referrals-registers-v1.yaml` | Referrals and transitions | 10 | 10 |
 | `medicuria-registration-draft.yaml` | Patient registration | 0 | 0 |
 | `medicuria-registration-release-gate.yaml` | Patient registration | 0 | 0 |
+| `medicuria-staff-signin-leaving-v1.yaml` | Identity and access | 2 | 2 |
+| `medicuria-staff-signin-v1.yaml` | Identity and access | 36 | 36 |
 | `medicuria-statistics-v1.yaml` | Operations and analytics | 15 | 15 |
-| `medicuria-triage-to-consultation-v1.json` | Triage and emergency intake, Clinical notes and diagnoses | 16 | 16 |
+| `medicuria-triage-to-consultation-v1.json` | Triage and emergency intake, Clinical notes and diagnoses | 19 | 19 |
 <!-- END GENERATED: contract-table -->
 
 ## Open decisions for the owner

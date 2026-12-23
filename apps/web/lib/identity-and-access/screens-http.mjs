@@ -92,6 +92,8 @@ export async function handleScreens({method,segments,body,idempotencyKey,identit
   if(!service)throw new GrantAdminError("m33_not_configured",503);
   const route=segments.join("/");
   if(method==="GET"){
+   // What the signed-in person themselves may do here, so that a page does not ask for a list it would be refused. Names only, no one else's data.
+   if(route==="my-authorities")return {status:200,body:{screens:await held(service,"screensAuthority",identity),emergencyAccess:await held(service,"breakGlassAuthority",identity)}};
    if(!Object.hasOwn(READS,route))throw new GrantAdminError("route_denied",404);
    const read=READS[route];
    const names=await held(service,read.ask,identity);

@@ -1,3 +1,7 @@
+/**
+ * First step of staff sign-in: sends the browser to the sign-in service. The in-process branch is for the synthetic stack only and never runs where that
+ * switch is off.
+ */
 import {NextRequest,NextResponse} from "next/server";
 import {operationsSignInError} from "../../../../../lib/auth-navigation-error.mjs";
 import {OPS_COOKIE,opsBeginLogin,opsCallback,opsChallenge,opsConfig,opsCookieOptions,opsRandom,opsRequestOrigin} from "../../../../../lib/operations-auth";

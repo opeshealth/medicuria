@@ -1,3 +1,4 @@
+/** Reads one triage case. */
 import {readTriageCase} from "../../../../../../lib/clinical-cell.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";

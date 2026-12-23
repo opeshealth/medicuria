@@ -200,6 +200,7 @@ public final class PatientIdentityProofService {
     s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setQueryTimeout(5);
     try(ResultSet r=s.executeQuery()){r.next();total=r.getLong(1);}
    }
+   PatientIdentityJdbc.numbered(c,out,"patientId","patientNumber","motherPatientId","motherPatientNumber");
    Map<String,Object> o=new LinkedHashMap<>();o.put("items",out);o.put("total",total);
    if(more)o.put("nextCursor",Base64.getUrlEncoder().withoutPadding().encodeToString(("prov|"+lastAt+"|"+lastId).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
    return o;

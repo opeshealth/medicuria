@@ -416,6 +416,16 @@ class NutritionPgIntegrationTest {
   assertEquals("PATIENT_DISCHARGED",admin.queryForObject("SELECT hold_reason FROM medicuria_nutrition.meal_services WHERE id=?",String.class,m1));
   assertEquals("DELIVERED",status("meal_services",m2));
   assertEquals("DELIVERED",status("trays",id(t)));
+  assertEquals(0L,admin.queryForObject("SELECT count(*) FROM medicuria_nutrition.dietary_orders WHERE patient_ref IN (?,?) AND status IN ('PRESCRIBED','APPROVED')",Long.class,p1,p2),"the diet ends with the stay");
+  assertEquals("STAY_ENDED",admin.queryForObject("SELECT DISTINCT status_reason FROM medicuria_nutrition.dietary_orders WHERE patient_ref=? AND status='EXPIRED'",String.class,p1));
+ }
+
+ @Test void theDietTheWardWroteIsStoredUntilTheStayEnds(){
+  baseline();String sql="SELECT ward_diet FROM medicuria_nutrition.patient_context WHERE patient_ref=?";
+  ok(orders.feedPatient(integrator,k(),p1,new OrderService.PatientContext(k(),2,"SYNTHETIC-PATIENT-001","W1","B01",true,clock.instant(),"No salt",clock.instant())));
+  assertEquals("No salt",admin.queryForObject(sql,String.class,p1));
+  ok(orders.feedPatient(integrator,k(),p1,new OrderService.PatientContext(k(),3,"SYNTHETIC-PATIENT-001","W1","B01",false,clock.instant())));
+  assertNull(admin.queryForObject(sql,String.class,p1));
  }
 
  @Test void allergyAddedAfterPlanningHoldsOnlyAffectedUndeliveredMeals(){

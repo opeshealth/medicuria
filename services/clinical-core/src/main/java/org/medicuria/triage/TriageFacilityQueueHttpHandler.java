@@ -71,8 +71,10 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
   Item(UUID patient,TriageReadService.Summary summary,TriagePaymentClearance.Answer live,Instant liveAt){this(patient,summary,live,liveAt,null);}
   Item(UUID patient,TriageReadService.Summary summary){this(patient,summary,null,null,null);}
  }
- static boolean needsClearance(TriageReadService.Summary s){
-  return !s.emergency()&&!"EMERGENCY".equals(s.firstLook())&&(s.stage()==TriageCase.Stage.ARRIVED||s.stage()==TriageCase.Stage.WAITING);
+ static boolean needsClearance(TriageReadService.Summary s){return needsClearance(s.stage(),s.emergency(),s.firstLook());}
+ /** Also asked by reception's list ({@link ConsultationEligibility#heldAtTriage}). */
+ static boolean needsClearance(TriageCase.Stage stage,boolean emergency,String firstLook){
+  return !emergency&&!"EMERGENCY".equals(firstLook)&&(stage==TriageCase.Stage.ARRIVED||stage==TriageCase.Stage.WAITING);
  }
  private static String quote(String s){return TriageReadHttpHandler.quoteJson(s);}
  private static String text(String s){return s==null?"null":quote(s);}

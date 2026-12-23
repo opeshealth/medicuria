@@ -18,6 +18,7 @@ import {uuidV4} from "../../lib/uuid";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {facilityInputToIso} from "../dashboards/kit";
 import {Check,FileBadge,Repeat} from "lucide-react";
+import {WordIcon} from "../ui/WordIcon";
 import {FormDialog,type L} from "../drawn-work/DrawnKit";
 
 const DEATH={
@@ -149,7 +150,7 @@ export function MySwapRequests({lang}:{lang:L}){
  if(!rows.length)return <p className="g" role="status">{t.none}</p>;
  const zone=profile.timeZone||null;
  return <><table className="list-rows" data-nurse-swaps=""><caption className="visually-hidden">{t.caption}</caption>
-  <thead><tr><th scope="col">{t.date}</th><th scope="col">{t.shift}</th><th scope="col">{t.cover}</th><th scope="col">{t.state}</th><th scope="col">{t.action}</th></tr></thead>
+  <thead><tr><th scope="col"><WordIcon words={t.date}/>{t.date}</th><th scope="col"><WordIcon words={t.shift}/>{t.shift}</th><th scope="col"><WordIcon words={t.cover}/>{t.cover}</th><th scope="col"><WordIcon words={t.state}/>{t.state}</th><th scope="col"><WordIcon words={t.action}/>{t.action}</th></tr></thead>
   <tbody>{rows.map((x,i)=>{
    const id=sx(x.id),asked=!!own.current&&sx(x.colleagueStaffId)===own.current,done=accepted.has(id)||!!sx(x.colleagueAcceptedAt);
    return <tr key={id||i} data-swap-asks-me={asked||undefined}><td data-label={t.date}>{sx(x.startsAt)?facilityDay(sx(x.startsAt),zone):"—"}</td>

@@ -4,10 +4,10 @@ import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {FormEvent} from "react";
-import {BarChart3,Check,CircleCheck,Plus,Printer,Receipt,Send,TriangleAlert,X} from "lucide-react";
+import {BarChart3,Check,CircleCheck,Plus,Printer,ReceiptText as Receipt,Send,TriangleAlert,X} from "lucide-react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import styles from "../../app/workforce/operations/operations.module.css";
-import {FacilityDateTimeInput,StateMessage} from "../dashboards/kit";
+import {facilityInputToIso,FacilityDateTimeInput,StateMessage} from "../dashboards/kit";
 import {codeLabel,langOf,useLabels,useT,type TFn} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
 import {useFacilityCodes} from "../../lib/settings/use-facility-codes";
@@ -185,7 +185,7 @@ function TripEvent(){
  const [lon,setLon]=useState("");
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState<Notice>(null);
- const atOk=at===""||!Number.isNaN(new Date(at).getTime());
+ const atOk=at===""||!Number.isNaN(new Date(facilityInputToIso(at)).getTime());
  const pos=(lat===""&&lon==="")||(lat!==""&&lon!==""&&!Number.isNaN(Number(lat))&&!Number.isNaN(Number(lon)));
  const valid=uuid.test(trip.trim())&&atOk&&pos&&(type!=="POSITION"||lat!=="");
  const pendingEvent=useRef<Pending|null>(null);
@@ -193,7 +193,7 @@ function TripEvent(){
   e.preventDefault();if(!valid||busy)return;
   setBusy(true);setNotice(null);
   // The event id and, when no time was typed, the event time are frozen for this intent, so a retry is seen as the same event.
-  const p=keep(pendingEvent,JSON.stringify([trip.trim(),type,at,lat,lon]),()=>(at===""?new Date():new Date(at)).toISOString());
+  const p=keep(pendingEvent,JSON.stringify([trip.trim(),type,at,lat,lon]),()=>(at===""?new Date():new Date(facilityInputToIso(at))).toISOString());
   try{
    const r=await call<{duplicate:boolean}>("trips/"+trip.trim()+"/events",{type,occurredAt:p.occurredAt,
     latitude:lat===""?null:Number(lat),longitude:lon===""?null:Number(lon),source:"web-console",sourceEventId:p.id});
@@ -381,7 +381,7 @@ function Utilisation(){
  const vehicle=(ref:unknown)=>{const v=typeof ref==="string"?ref:"";return names[v]??(uuid.test(v)?(lang==="fr"?"Véhicule (nom indisponible)":"Vehicle (name not available)"):text(v));};
  async function show(e:FormEvent){
   e.preventDefault();
-  const f=new Date(from),u=new Date(to);
+  const f=new Date(facilityInputToIso(from)),u=new Date(facilityInputToIso(to));
   if(Number.isNaN(f.getTime())||Number.isNaN(u.getTime())||u<=f||(u.getTime()-f.getTime())>REPORT_MAX_MS){setNotice({kind:"error",text:C.badRange});return;}
   setBusy(true);setNotice(null);
   try{setRows(await call<Record<string,unknown>[]>("reports/utilization?from="+encodeURIComponent(f.toISOString())+"&to="+encodeURIComponent(u.toISOString())+"&limit=200"));}
@@ -400,7 +400,7 @@ function Utilisation(){
   </form>
   <Message notice={notice}/>
   {rows&&(rows.length===0?<p>{C.none}</p>:<div className={styles.opsTableWrap} role="region" aria-label={C.title}><table className={styles.opsTable}>
-   <caption>{C.title} · {when(from?new Date(from).toISOString():"")} – {when(to?new Date(to).toISOString():"")}</caption>
+   <caption>{C.title} · {when(from?new Date(facilityInputToIso(from)).toISOString():"")} – {when(to?new Date(facilityInputToIso(to)).toISOString():"")}</caption>
    <thead><tr><th scope="col">{C.vehicle}</th><th scope="col">{C.trips}</th><th scope="col">{C.completed}</th><th scope="col">{C.cancelled}</th><th scope="col">{C.inProgress}</th><th scope="col">{C.minutes}</th></tr></thead>
    <tbody>{rows.map((r,i)=><tr key={i}><td>{vehicle(r.vehicle_ref??r.vehicleRef)}</td><td>{text(r.trips)}</td><td>{text(r.completed)}</td><td>{text(r.cancelled)}</td><td>{text(r.in_progress??r.inProgress)}</td><td>{text(r.active_minutes??r.activeMinutes)}</td></tr>)}</tbody>
   </table></div>)}

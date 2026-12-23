@@ -1,4 +1,5 @@
 "use client";
+/** A person's own display choices: language, density, contrast and motion. They change how pages look, never what the person may do. */
 import {useCallback,useContext,useEffect,useState} from "react";
 import {appliedTheme,DARK_THEME_PREVIEW,defaultPreferences,decodePreferences,encodePreferences,formatTime,PREFERENCE_KEY,sessionOnlyPreferences} from "../../../lib/workforce-preferences.mjs";
 import type {UiPreferences} from "../../../lib/workforce-preferences.mjs";
@@ -61,13 +62,14 @@ export default function StaffPreferences(){
  return <section className="syn-settings" data-real-screen-id="G-S06" lang={p.language}>
   <header><h1>{screenLabel("G-S06",p.language)}</h1><p className="form-note">{t.intro}</p></header>
   <form onSubmit={e=>{e.preventDefault();persist(p);}} className="form-stack">
+   {/* Open once the saved choices are read: a choice made before that would be lost without a word. */}
    <FormSection legend={t.display} columns={2}>
-    <Field label={t.language} lang={p.language}><select value={p.language} onChange={e=>update("language",e.target.value as UiPreferences["language"])}><option value="en" lang="en">English</option><option value="fr" lang="fr">Français</option></select></Field>
-    <Field label={t.time} lang={p.language}><select value={p.timeFormat} onChange={e=>update("timeFormat",e.target.value as UiPreferences["timeFormat"])}><option value="24h">{t.hours24}</option><option value="12h">{t.hours12}</option></select></Field>
-    <Field label={t.density} lang={p.language}><select value={p.density} onChange={e=>update("density",e.target.value as UiPreferences["density"])}><option value="comfortable">{t.comfortable}</option><option value="compact">{t.compact}</option></select></Field>
-    <Field label={t.contrast} lang={p.language}><select value={p.contrast} onChange={e=>update("contrast",e.target.value as UiPreferences["contrast"])}><option value="standard">{t.standard}</option><option value="high">{t.high}</option></select></Field>
-    <Field label={t.motion} lang={p.language}><select value={p.motion} onChange={e=>update("motion",e.target.value as UiPreferences["motion"])}><option value="system">{t.system}</option><option value="reduced">{t.reduced}</option></select></Field>
-    <Field label={t.theme} lang={p.language}><select value={appliedTheme(p.theme)} onChange={e=>update("theme",e.target.value as UiPreferences["theme"])}><option value="light">{t.themeLight}</option>{DARK_THEME_PREVIEW&&<option value="dark">{t.themeDark}</option>}</select></Field>
+    <Field label={t.language} lang={p.language}><select disabled={!mounted} value={p.language} onChange={e=>update("language",e.target.value as UiPreferences["language"])}><option value="en" lang="en">English</option><option value="fr" lang="fr">Français</option></select></Field>
+    <Field label={t.time} lang={p.language}><select disabled={!mounted} value={p.timeFormat} onChange={e=>update("timeFormat",e.target.value as UiPreferences["timeFormat"])}><option value="24h">{t.hours24}</option><option value="12h">{t.hours12}</option></select></Field>
+    <Field label={t.density} lang={p.language}><select disabled={!mounted} value={p.density} onChange={e=>update("density",e.target.value as UiPreferences["density"])}><option value="comfortable">{t.comfortable}</option><option value="compact">{t.compact}</option></select></Field>
+    <Field label={t.contrast} lang={p.language}><select disabled={!mounted} value={p.contrast} onChange={e=>update("contrast",e.target.value as UiPreferences["contrast"])}><option value="standard">{t.standard}</option><option value="high">{t.high}</option></select></Field>
+    <Field label={t.motion} lang={p.language}><select disabled={!mounted} value={p.motion} onChange={e=>update("motion",e.target.value as UiPreferences["motion"])}><option value="system">{t.system}</option><option value="reduced">{t.reduced}</option></select></Field>
+    <Field label={t.theme} lang={p.language}><select disabled={!mounted} value={appliedTheme(p.theme)} onChange={e=>update("theme",e.target.value as UiPreferences["theme"])}><option value="light">{t.themeLight}</option>{DARK_THEME_PREVIEW&&<option value="dark">{t.themeDark}</option>}</select></Field>
     <div className="syn-settings-note form-note"><span>{t.sample}</span><p>{mounted?formatTime("2026-11-05T14:15:00.000Z",p.language,p.timeFormat):"—"}</p></div>
     <p role="status" aria-live="polite" className="syn-settings-status">{message}</p>
     <FormActions primary={t.save} icon={<Save aria-hidden="true"/>} secondary={<Button icon={RotateCcw} onClick={reset}>{t.reset}</Button>}/>

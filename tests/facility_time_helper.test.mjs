@@ -87,3 +87,9 @@ test("the 24-hour clock of a moment is on the same zone as its day (booking matc
  for(const zone of [null,undefined,"Not/AZone"])assert.equal(facilityClockIn(local,zone),"09:05","an unknown zone falls back to this machine, never to an empty time");
  assert.equal(facilityClockIn("nonsense",WEST_AFRICA),"");
 });
+
+test("a home page shows the hospital's clock without the name of its zone",()=>{
+ const f={dateFormat:"DD/MM/YYYY",timeFormat:"24H"},at="2026-12-23T04:21:00Z",zone=["Pacific/Kiritimati","America/New_York"].find(z=>/ \S+\/\S+$/.test(showDateTime(at,f,{},z)));
+ assert.ok(zone);
+ assert.equal(showDateTime(at,f,{noZone:true},zone)+" "+zone,showDateTime(at,f,{},zone));
+});

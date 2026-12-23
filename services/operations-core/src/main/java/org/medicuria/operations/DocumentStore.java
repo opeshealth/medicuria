@@ -17,10 +17,10 @@ import tools.jackson.databind.json.JsonMapper;
  * One document store for images and attachments of every module (owner decision 19 Dec 2026; V1140). Contract:
  * contracts/openapi/medicuria-operations-document-store-v1.yaml. Built on the V1240 administration attachment pattern, but the bytes go to
  * the hospital's backup server or drive ({@link DocumentFiles}); the row keeps metadata only. One transaction writes the row, its audit row
- * and an outbox row with opaque ids. A retry with the same command id returns the same row. Never updated or deleted: a retraction is a new
- * row. Reading needs documents:read, storing documents:attach; the facility comes from the grant and row-level security. A job may also be
- * limited to the kinds of file its work needs: documents:kind_incident, documents:kind_ward_record ... A person with at least one such right
- * reads and stores those kinds only; a person with none keeps every kind (a grant issued before the kinds existed, or a doctor).
+ * and an outbox row with opaque ids. Opening a file writes who read it (V1392). A retry with the same command id returns the same row. Never updated or deleted: a retraction is a new
+ * row. Reading needs documents:read, storing documents:attach; the facility comes from the grant and row-level security. Each job
+ * also names the kinds of file its work needs: documents:kind_incident, documents:kind_ward_record ... A person reads and stores those kinds
+ * only; a person with none opens no file. Doctors and directors hold all six (job_roles_document_kinds_v1.sql, pilot-roles.catalog).
  * Owner modules are a fixed list (the subjects they name belong to them); the size and media type limits are M31 facility settings.
  */
 @Service
@@ -36,7 +36,7 @@ public final class DocumentStore {
 
  private static final String KIND="documents:kind_";
  static boolean mayUse(Set<String> rights,String owner){
-  return rights.stream().noneMatch(p->p.startsWith(KIND))||rights.contains(KIND+owner.replace('-','_'));
+  return rights.contains(KIND+owner.replace('-','_'));
  }
  private static void requireKind(OperationWorkflow.Actor a,String owner){
   if(!mayUse(a.permissions(),owner))throw new WorkflowViolation("capability_denied");
@@ -51,6 +51,9 @@ public final class DocumentStore {
   if(!ROLE.equals(role))throw new IllegalStateException("document_store_non_owner_runtime_required");
   this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);this.json=json;this.files=files;
  }
+ private org.medicuria.operations.api.PatientOfFile patients=org.medicuria.operations.api.PatientOfFile.UNKNOWN;
+ @org.springframework.beans.factory.annotation.Autowired(required=false)
+ void patients(org.medicuria.operations.api.PatientOfFile p){this.patients=p;}
  private <T> T scoped(UUID cell,UUID facility,Supplier<T> op){
   return Objects.requireNonNull(tx.execute(s->{
    String user=jdbc.queryForObject("SELECT current_user",String.class);
@@ -157,12 +160,15 @@ public final class DocumentStore {
  public FileContent file(OperationWorkflow.Actor a,UUID document){
   a.require("documents:read");
   if(document==null)throw new WorkflowViolation("not_found");
-  var row=scoped(a.cell(),a.facility(),()->{
-   var l=jdbc.query("SELECT file_name,media_type,sha256,owner_module FROM medicuria_operations.stored_documents WHERE cell_id=? AND facility_id=? AND document_id=?",
-    (rs,n)->new String[]{rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4)},a.cell(),a.facility(),document);
+  return scoped(a.cell(),a.facility(),()->{
+   var l=jdbc.query("SELECT file_name,media_type,sha256,owner_module,subject_ref FROM medicuria_operations.stored_documents WHERE cell_id=? AND facility_id=? AND document_id=?",
+    (rs,n)->new String[]{rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5)},a.cell(),a.facility(),document);
    if(l.isEmpty()||!mayUse(a.permissions(),l.getFirst()[3])||l.getFirst()[2]==null)throw new WorkflowViolation("not_found"); // a retraction with no file has nothing to download
-   return l.getFirst();
+   String[] row=l.getFirst();
+   // Who opened it, in the same transaction (V1392): a line that cannot be written gives no file, and a file that cannot be read leaves no line.
+   jdbc.update("INSERT INTO medicuria_operations.stored_document_reads(cell_id,facility_id,document_id,owner_module,patient_ref,actor_id) VALUES(?,?,?,?,?,?)",
+    a.cell(),a.facility(),document,row[3],patients.find(a.cell(),a.facility(),row[3],row[4]).orElse(null),a.actor());
+   return new FileContent(row[0],row[1],files.read(row[2]));
   });
-  return new FileContent(row[0],row[1],files.read(row[2]));
  }
 }

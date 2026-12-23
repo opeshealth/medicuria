@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Compiles the clinical service and runs its security, access and consent checks one by one.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p /tmp/medicuria-security-classes

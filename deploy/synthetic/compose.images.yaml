@@ -7,95 +7,95 @@ services:
   oidc-issuer:
     image: ghcr.io/opeshealth/medicuria-oidc-issuer:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   clinical-core:
     image: ghcr.io/opeshealth/medicuria-clinical-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   analytics-core:
     image: ghcr.io/opeshealth/medicuria-analytics-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   audit-core:
     image: ghcr.io/opeshealth/medicuria-audit-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   cell-lifecycle-core:
     image: ghcr.io/opeshealth/medicuria-cell-lifecycle-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   clinical-content-core:
     image: ghcr.io/opeshealth/medicuria-clinical-content-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   hr-payroll-core:
     image: ghcr.io/opeshealth/medicuria-hr-payroll-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   nutrition-core:
     image: ghcr.io/opeshealth/medicuria-nutrition-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   integration-management-core:
     image: ghcr.io/opeshealth/medicuria-integration-management-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   offline-sync-core:
     image: ghcr.io/opeshealth/medicuria-offline-sync-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   programmes-core:
     image: ghcr.io/opeshealth/medicuria-programmes-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   operations-core:
     image: ghcr.io/opeshealth/medicuria-operations-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   pharmacy-core:
     image: ghcr.io/opeshealth/medicuria-pharmacy-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   portal-core:
     image: ghcr.io/opeshealth/medicuria-portal-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   privacy-core:
     image: ghcr.io/opeshealth/medicuria-privacy-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   referrals-core:
     image: ghcr.io/opeshealth/medicuria-referrals-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   reliability-core:
     image: ghcr.io/opeshealth/medicuria-reliability-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   scheduling-core:
     image: ghcr.io/opeshealth/medicuria-scheduling-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   insurance-core:
     image: ghcr.io/opeshealth/medicuria-insurance-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   specialty-core:
     image: ghcr.io/opeshealth/medicuria-specialty-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   audit-relay:
     image: ghcr.io/opeshealth/medicuria-audit-relay:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   analytics-feed:
     image: ghcr.io/opeshealth/medicuria-analytics-feed:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   web:
     image: ghcr.io/opeshealth/medicuria-web:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   # Services that run an image built for another service.
   secrets-init:
     image: ghcr.io/opeshealth/medicuria-clinical-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
@@ -141,6 +141,10 @@ services:
     image: ghcr.io/opeshealth/medicuria-web:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
     pull_policy: missing
+  m33-grant-sync:
+    image: ghcr.io/opeshealth/medicuria-web:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: missing
   tls-edge:
     image: ghcr.io/opeshealth/medicuria-web:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
@@ -149,7 +153,7 @@ services:
   staff-signin:
     image: ghcr.io/opeshealth/medicuria-staff-signin:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
   staff-signin-seed:
     image: ghcr.io/opeshealth/medicuria-staff-signin:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
     build: !reset null
@@ -162,7 +166,7 @@ services:
   # files. deploy/release/deploy.sh runs it per service database: docker compose ... run --rm --no-deps -e ... migrator -c "sh /opt/medicuria/migrate.sh"
   migrator:
     image: ghcr.io/opeshealth/medicuria-migrator:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
-    pull_policy: always
+    pull_policy: ${MEDICURIA_IMAGE_PULL:-always}
     profiles: [release]
     user: postgres
     networks: [backend]

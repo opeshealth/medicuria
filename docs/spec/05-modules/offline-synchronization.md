@@ -1,6 +1,6 @@
 # Offline synchronization
 
-**State:** Partly built. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built; not accepted. Checked against the code on 23 December 2026. Offline work not proven end to end. How the work goes, step by step: [workflow page](../../workflows/22-offline-and-phones.md). All modules: [module table](README.md).
 
 ## Purpose
 
@@ -35,17 +35,20 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (6 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `device_stale_minutes` | Minutes without contact before a device is shown as stale | `60` |
-| `device_session_minutes` | Suggested session length when a device is registered, in minutes | `480` |
-| `conflict_reasons` | Reasons for a conflict decision | `[{"code": "CLINICAL_REVIEW", "en": "Clinical review", "fr...` |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `conflict_reasons` | Reasons for a conflict decision | `[{"code": "CLINICAL_REVIEW", "en": "Clinical review", "fr...` | Yes |
+| `device_session_minutes` | Longest time a device works without the server, in minutes (also suggested when it is registered) | `480` | Yes |
+| `device_stale_minutes` | Minutes without contact before a device is shown as stale | `60` | Yes |
+| `mobile.outsideUpdates` | Phone apps fetch new versions from the app builder's servers abroad | Off | No |
+| `mobile.pausedForm.ttlHours` | Hours a paused form is kept on a staff phone before it is erased | `12` | No |
+| `web.staffAppDownload` | Address of the staff app offered on the sign-in page | `https://www.medicuria.com/downloads/Medicuria.apk` | No |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | A device enrolment verified by a second person before use | `workflowRules.offline.device_enrolment_second_person` | Off | hardcoded | Single-administrator sites; the device is still bound to a signed-in administrator. |
 | An offline conflict resolved by someone other than the author | `workflowRules.offline.conflict_resolver_differs` | Off | hardcoded | Shortest real path. |
@@ -59,10 +62,10 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Partly built. offline-sync-core (about 1,350 lines), 6 migrations, contract, 2 ADRs, staff phone app offline queue.
+- Service: offline-sync-core. Contract: 1 file, 36 operations, 36 with a described answer.
 - Acceptance: 0 of 42 items in `registers/acceptance/modules/offline-synchronization.json` are verified. Engineering accepted: no.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
 - Offline or hybrid working is not proven end to end.
 
@@ -77,7 +80,7 @@ None recorded.
 | Module ID | M38 |
 | File stem | offline-synchronization |
 | Issue #71 gate | not gated |
-| Contracts (`contracts/openapi/`) | medicuria-m38-offline-v1.yaml |
+| Contracts (`contracts/openapi/`) | `medicuria-m38-offline-v1.yaml` |
 | Screens | M38-S01, M38-S02, M38-S03, M38-S04, M38-S05, G-S10 |
 | Requirement IDs (`registers/acceptance/specifications/offline-synchronization.json`) | M38-SPEC-LIFECYCLE, M38-UX-PERSONAS, M38-UX-WORKFLOW, M38-S01-FIELDS, M38-S01-ACTION, M38-S02-FIELDS, M38-S02-ACTION, M38-S03-FIELDS, M38-S03-ACTION, M38-S04-FIELDS, M38-S04-ACTION, M38-S05-FIELDS, M38-S05-ACTION, M38-FLOW-W12, M38-SAFETY-H06, M38-UX01, M38-UX02, M38-UX03, M38-UX04, M38-UX05, M38-UX06, M38-UX07, M38-UX08, M38-UX09, M38-UX10 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-T15, PLATFORM-W12, PLATFORM-H06 |

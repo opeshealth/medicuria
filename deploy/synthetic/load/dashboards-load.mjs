@@ -1,7 +1,6 @@
 // SYNTHETIC demo only. Signs in demo roles and hammers the read endpoints that role homes auto-refresh, to find slow or failing paths.
 // Usage: node dashboards-load.mjs [users=60] [seconds=60]   (needs MEDICURIA web at https://medicuria.hospital:13443; run on the host)
 import {request} from "node:https";
-import tls from "node:tls";
 const WEB="medicuria.hospital",PORT=13443;
 const users=Number(process.argv[2]||60),seconds=Number(process.argv[3]||60);
 process.env.NODE_TLS_REJECT_UNAUTHORIZED="0";

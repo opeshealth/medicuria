@@ -57,6 +57,9 @@ public final class LabHttpHandler implements HttpHandler {
  /** The hospital's time zone decides which day it is in the reports, tiles and control summary. Without it they count UTC days, as before. */
  public LabHttpHandler inZone(java.util.function.Function<TrustedAccessContext, java.time.ZoneId> facilityZone) { this.zone = Objects.requireNonNull(facilityZone); return this; }
  public LabHttpHandler withPatientFacts(PatientFacts source) { this.facts = Objects.requireNonNull(source); return this; }
+ private volatile org.medicuria.workflowrules.ServicePayment.Billing billing = org.medicuria.workflowrules.ServicePayment.UNCONFIGURED;
+ /** Billing's answer whether the ordered tests are paid (V1249). Without it no sample waits for a payment. */
+ public LabHttpHandler withServicePayment(org.medicuria.workflowrules.ServicePayment.Billing source) { this.billing = Objects.requireNonNull(source); return this; }
  private java.time.ZoneId zone(Ctx x) { return zone.apply(x.a()); }
  /** Adds administrativeSex, ageYears and ageEstimated to rows that name a patient. The rows were already limited to the caller's patients; without a source they stay as they are. */
  private List<Map<String, Object>> people(Ctx x, List<Map<String, Object>> rows) {
@@ -71,6 +74,7 @@ public final class LabHttpHandler implements HttpHandler {
  @SuppressWarnings("unchecked") private Out orders(Ctx x, String status, UUID patient) {
   var page = new LabOrderService(x.k()).listOrdersPage(x.a(), status, patient);
   people(x, (List<Map<String, Object>>) page.get("orders"));
+  new LabOrderService(x.k(), billing).putPayment(x.a(), (List<Map<String, Object>>) page.get("orders"));
   return new Out(200, page);
  }
  private static Instant optInstant(Map<String, Object> b, String k) { return b.get(k) == null ? null : instant(b, k); }
@@ -94,7 +98,7 @@ public final class LabHttpHandler implements HttpHandler {
  private static UUID command(Map<String, Object> b) { return uuid(b.get("commandId")); }
  private static Set<String> s(String... v) { return Set.of(v); }
  private static LabResultService.Entry entry(Map<String, Object> b) {
-  return new LabResultService.Entry(text(b, "testCode"), text(b, "analyteCode"), text(b, "valueKind"), text(b, "value"), optText(b, "unit"), optText(b, "methodCode"), instant(b, "observedAt"), optText(b, "analyzerCode"));
+  return new LabResultService.Entry(text(b, "testCode"), text(b, "analyteCode"), text(b, "valueKind"), text(b, "value"), optText(b, "unit"), optText(b, "methodCode"), instant(b, "observedAt"), optText(b, "analyzerCode"), optText(b, "paperSheet"));
  }
  private static LabReportService.Lineage lineage(Map<String, Object> b) {
   return new LabReportService.Lineage(optUuid(b, "m31DocumentId"), optInt(b, "m31DocumentVersion"), optText(b, "m31ContentDigest"));
@@ -170,15 +174,23 @@ public final class LabHttpHandler implements HttpHandler {
   });
 
   // ---- slice 1: orders and specimen identity
-  post("/orders", s("patientId", "encounterId", "priority", "tests"), s("indication", "collectionConstraints", "requestingUnit"), x -> {
+  post("/orders", s("patientId", "priority", "tests"), s("encounterId", "indication", "collectionConstraints", "requestingUnit", "outsideDoctorName", "outsideDoctorPhone"), x -> {
    Map<String, Object> b = x.body();
-   var o = new LabOrderService.NewOrder(uuid(b.get("patientId")), uuid(b.get("encounterId")), text(b, "priority"), list(b, "tests"), optText(b, "indication"), optText(b, "collectionConstraints"), optText(b, "requestingUnit"));
+   // A paper request of an outside doctor has its own visit, for the laboratory only; every other order names the visit it belongs to.
+   boolean paper = b.get("outsideDoctorName") != null;
+   if (paper && b.get("encounterId") != null) throw new IllegalArgumentException("encounterId");
+   var o = new LabOrderService.NewOrder(uuid(b.get("patientId")), paper ? LabOrderService.laboratoryVisit(command(b)) : uuid(b.get("encounterId")), text(b, "priority"), list(b, "tests"), optText(b, "indication"), optText(b, "collectionConstraints"), optText(b, "requestingUnit"), optText(b, "outsideDoctorName"), optText(b, "outsideDoctorPhone"));
    return created(res(new LabOrderService(x.k()).createOrder(x.a(), command(b), o, x.now())));
   });
   get("/orders", x -> orders(x, null, null));
   get("/orders/status/([A-Z_]{4,30})", x -> orders(x, x.m().group(1), null));
   get("/patients/(" + U + ")/orders", x -> orders(x, null, x.id(1)));
-  get("/orders/(" + U + ")", x -> new Out(200, new LabOrderService(x.k()).orderDetail(x.a(), x.id(1))));
+  get("/orders/(" + U + ")", x -> {
+   var orders = new LabOrderService(x.k(), billing);
+   var o = orders.orderDetail(x.a(), x.id(1));
+   orders.putPayment(x.a(), List.of(o));
+   return new Out(200, o);
+  });
   // expectedVersion (optional): the version of the order / specimen the user acted on; a row changed since is refused with stale_version (409).
   post("/orders/(" + U + ")/accept", s(), s("expectedVersion"), x -> created(res(new LabOrderService(x.k()).accept(x.a(), command(x.body()), x.id(1), optInt(x.body(), "expectedVersion"), x.now()))));
   // Patient call (lab:specimen): callOutcome CALLED or NO_ANSWER while the order's specimen is awaited; recorded, never a status change.
@@ -202,10 +214,10 @@ public final class LabHttpHandler implements HttpHandler {
   post("/expected-results/(" + U + ")/chase", s("revision","outcome"), s(), x -> expectedChange(x, LabExpectedResultService.Action.CHASE));
 
   // ---- slice 2: collection, receipt, rejection
-  post("/specimens/(" + U + ")/collect", s("identifiersVerified", "labelReadback", "containerCode", "collectedAt"), s("expectedVersion", "comment"), x -> {
+  post("/specimens/(" + U + ")/collect", s("identifiersVerified", "labelReadback", "containerCode", "collectedAt"), s("expectedVersion", "comment", "paymentOverrideReason"), x -> {
    Map<String, Object> b = x.body();
    var col = new LabOrderService.Collection(list(b, "identifiersVerified"), text(b, "labelReadback"), text(b, "containerCode"), instant(b, "collectedAt"), optText(b, "comment"));
-   return created(res(new LabOrderService(x.k()).collect(x.a(), command(b), x.id(1), col, optInt(b, "expectedVersion"), x.now())));
+   return created(res(new LabOrderService(x.k(), billing).collect(x.a(), command(b), x.id(1), col, optInt(b, "expectedVersion"), optText(b, "paymentOverrideReason"), x.now())));
   });
   post("/specimens/(" + U + ")/receive", s("labelReadback", "conditionAcceptable"), s("expectedVersion"), x ->
    created(res(new LabOrderService(x.k()).receive(x.a(), command(x.body()), x.id(1), text(x.body(), "labelReadback"), bool(x.body(), "conditionAcceptable"), optInt(x.body(), "expectedVersion"), x.now()))));
@@ -217,7 +229,10 @@ public final class LabHttpHandler implements HttpHandler {
   Set<String> entryReq = s("testCode", "analyteCode", "valueKind", "value", "observedAt"), entryOpt = s("unit", "methodCode", "analyzerCode");
   Set<String> submitOpt = new HashSet<>(entryOpt);
   submitOpt.add("machineNote");
-  post("/specimens/(" + U + ")/results", entryReq, entryOpt, x -> created(res(new LabResultService(x.k()).enter(x.a(), command(x.body()), x.id(1), entry(x.body()), x.now()))));
+  // Copied from a paper sheet after a power cut (V1398): only what a person types carries it, never a message of an analyser.
+  Set<String> typedOpt = new HashSet<>(entryOpt);
+  typedOpt.add("paperSheet");
+  post("/specimens/(" + U + ")/results", entryReq, typedOpt, x -> created(res(new LabResultService(x.k()).enter(x.a(), command(x.body()), x.id(1), entry(x.body()), x.now()))));
   routes.add(new Route("POST", Pattern.compile("^" + BASE + "/results/submissions$"), s("sourceSystem", "sourceMessageId", "accessionNo", "testCode", "analyteCode", "valueKind", "value", "observedAt"), submitOpt, x -> {
    Map<String, Object> b = x.body();
    var sub = new LabResultService.Submission(text(b, "sourceSystem"), text(b, "sourceMessageId"), text(b, "accessionNo"), entry(b), optText(b, "machineNote"));
@@ -231,12 +246,14 @@ public final class LabHttpHandler implements HttpHandler {
    created(res(new LabAnalyserInboxService(x.k()).match(x.a(), command(x.body()), x.id(1), text(x.body(), "accessionNo"), text(x.body(), "checkedHow"), x.now()))));
   post("/analyser-messages/(" + U + ")/reject", s("reasonCode"), s(), x ->
    created(res(new LabAnalyserInboxService(x.k()).reject(x.a(), command(x.body()), x.id(1), text(x.body(), "reasonCode"), x.now()))));
-  post("/results/(" + U + ")/supersede", entryReq, entryOpt, x -> created(res(new LabResultService(x.k()).supersede(x.a(), command(x.body()), x.id(1), entry(x.body()), x.now()))));
+  post("/results/(" + U + ")/supersede", entryReq, typedOpt, x -> created(res(new LabResultService(x.k()).supersede(x.a(), command(x.body()), x.id(1), entry(x.body()), x.now()))));
   post("/results/(" + U + ")/verifications", s("decision"), s("note"), x ->
    created(res(new LabResultService(x.k()).verify(x.a(), command(x.body()), x.id(1), text(x.body(), "decision"), optText(x.body(), "note"), x.now()))));
   // Analyser result accepted by one person; another verifies it (V1167).
   post("/results/(" + U + ")/accept", s(), s("note", "criticalToldTo"), x ->
    created(res(new LabResultService(x.k()).accept(x.a(), command(x.body()), x.id(1), optText(x.body(), "note"), optText(x.body(), "criticalToldTo"), x.now()))));
+  // A person marks a result critical (V1356): a result in words is never compared with a limit.
+  post("/results/(" + U + ")/critical", s("reason"), s(), x -> created(res(new LabCriticalService(x.k()).mark(x.a(), command(x.body()), x.id(1), text(x.body(), "reason"), x.now()))));
   Set<String> amendReq = new HashSet<>(entryReq);
   amendReq.add("reasonCode");
   post("/results/(" + U + ")/amendments", amendReq, entryOpt, x ->
@@ -336,14 +353,14 @@ public final class LabHttpHandler implements HttpHandler {
   get("/lab-settings", x -> new Out(200, new LabSettingsService(x.k()).view(x.a())));
   // The version seen is required, as version (laboratory Settings page) or expectedVersion (the administration settings form).
   post("/lab-settings", s("statTurnaroundMinutes", "qcStopOnFail", "reasonCode"), s("version", "expectedVersion", "analyserSecondPerson", "phoneAcknowledgement",
-    "resultReleaseRoles", "retireSecondPerson", "urgentTurnaroundMinutes", "showSampleTypesTab", "showEquipmentAdministration", "showControlRunTable", "settingsVisibleTo", "stockRequestsPage", "reagentStoreCategories", "managerMayValidate", "emptyLinesAllowed", "samePersonMayReceive", "managerMayApproveOwnProposal", "ownResultValidationAllowed", "criticalEscalationMinutes"), x -> {
+    "resultReleaseRoles", "retireSecondPerson", "urgentTurnaroundMinutes", "showSampleTypesTab", "showEquipmentAdministration", "showControlRunTable", "settingsVisibleTo", "stockRequestsPage", "reagentStoreCategories", "managerMayValidate", "emptyLinesAllowed", "samePersonMayReceive", "managerMayApproveOwnProposal", "paperRequestCallSecondPerson", "ownResultValidationAllowed", "criticalEscalationMinutes"), x -> {
    Map<String, Object> b = x.body();
    Integer minutes = optInt(b, "statTurnaroundMinutes"), version = optInt(b, b.containsKey("version") ? "version" : "expectedVersion");
    if (minutes == null || version == null) throw new IllegalArgumentException("lab-settings");
    var department = new LabSettingsService.Department(optText(b, "resultReleaseRoles"), optBool(b, "retireSecondPerson"), optInt(b, "urgentTurnaroundMinutes"), optBool(b, "showSampleTypesTab"),
     optBool(b, "showEquipmentAdministration"), optBool(b, "showControlRunTable"), optText(b, "settingsVisibleTo"), optText(b, "stockRequestsPage"), b.get("reagentStoreCategories") == null ? null : list(b, "reagentStoreCategories"));
    return created(res(new LabSettingsService(x.k()).change(x.a(), command(b), minutes, bool(b, "qcStopOnFail"), optBool(b, "analyserSecondPerson"), optBool(b, "phoneAcknowledgement"), department, optBool(b, "managerMayValidate"), optBool(b, "emptyLinesAllowed"),
-    new LabSettingsService.OnePerson(optBool(b, "samePersonMayReceive"), optBool(b, "managerMayApproveOwnProposal")),
+    new LabSettingsService.OnePerson(optBool(b, "samePersonMayReceive"), optBool(b, "managerMayApproveOwnProposal"), optBool(b, "paperRequestCallSecondPerson")),
     new LabSettingsService.ResultSafety(optBool(b, "ownResultValidationAllowed"), optInt(b, "criticalEscalationMinutes")), text(b, "reasonCode"), version, x.now())));
   });
  }
@@ -390,7 +407,7 @@ public final class LabHttpHandler implements HttpHandler {
    case "not_found": return 404;
    case "command_id_reused": case "conflict": case "command_in_progress": case "result_already_entered": case "result_already_verified": case "amendment_pending":
    case "specimen_exists": case "proposal_pending": case "already_decided": case "report_already_exists": case "source_message_conflict": case "specimen_state": case "specimen_has_results":
-   case "order_state": case "result_state": case "notification_closed": case "patient_merged": case "patient_deceased": case "config_not_proposed": case "config_not_active":
+   case "payment_required": case "payment_price_missing": case "order_state": case "result_state": case "notification_closed": case "patient_merged": case "patient_deceased": case "config_not_proposed": case "config_not_active":
    case "self_review_refused": case "self_receipt_refused": case "results_incomplete": case "no_verified_amendment": case "acceptance_required": case "phone_ack_off": case "report_superseded": case "qc_failed": case "analyzer_out_of_service": case "stale_version": case "sendout_state": case "outside_lab_not_active": case "report_mismatch": case "retirement_proposal_required": case "task_state": case "message_state": case "list_too_long": return 409;
    case "panel_definition_required": case "analyte_not_in_panel": case "configuration_empty": case "test_not_configured": case "reason_not_configured": case "test_not_ordered": case "specimen_not_received": case "condition_not_acceptable":
    case "read_back_required": case "receiver_required": case "constraint_violation": case "critical_notification_missing": case "label_mismatch":
@@ -452,6 +469,7 @@ public final class LabHttpHandler implements HttpHandler {
    } catch (IllegalArgumentException e) {
     send(x, 400, ClinicalResponse.problem(400, "invalid_request"), rid);
    }
+  } catch (org.medicuria.persistence.RecordReasonRequired ask) { send(x, 409, ask.problem(), rid);
   } catch (RuntimeException e) { send(x, 503, ClinicalResponse.problem(503, "unavailable"), rid); }
  }
 

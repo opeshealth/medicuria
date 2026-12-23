@@ -65,7 +65,12 @@ public final class DoseTimes {
   * routine: the next round times. Any other priority: the first dose now, then the same number of doses a day at equal intervals; a bedtime dose waits for bedtime.
   * courseStart is the first signature, so signing again after a pause never makes the course longer.
   */
- public static List<Instant> from(String frequency,String priority,BigDecimal duration,String durationUnit,Instant courseStart,Instant now,Rounds rounds,ZoneId zone){
+ public static List<Instant> from(String frequency,String priority,BigDecimal duration,String durationUnit,Instant courseStart,Instant now,Rounds rounds,ZoneId zone){return from(frequency,priority,duration,durationUnit,courseStart,null,now,rounds,zone);}
+ /**
+  * last is the due time of the latest dose the order already had, or the time it was given when that is later; null when it had none. Doses at equal intervals then go on from it: the next one is due one interval
+  * after it and never earlier than now, so running out of times never brings a dose too early.
+  */
+ public static List<Instant> from(String frequency,String priority,BigDecimal duration,String durationUnit,Instant courseStart,Instant last,Instant now,Rounds rounds,ZoneId zone){
   String code=normal(frequency);
   if(SINGLE.contains(code))return List.of(now);
   Optional<Instant> end=courseEnd(courseStart,duration,durationUnit,zone);
@@ -78,7 +83,10 @@ public final class DoseTimes {
   if(soon||every>0){
    Duration step=every>0?Duration.ofHours(every):Duration.ofMinutes(1440L/clock.size());
    Instant t=now;
-   if(!soon){ // counted from the morning round of today
+   if(last!=null){
+    t=last.plus(step);
+    if(t.isBefore(now)){if(soon)t=now;else while(t.isBefore(now))t=t.plus(step);}
+   }else if(!soon){ // counted from the morning round of today
     t=now.atZone(zone).toLocalDate().atTime(rounds.once().getFirst()).atZone(zone).toInstant();
     while(!t.minus(step).isBefore(now))t=t.minus(step);
     while(t.isBefore(now))t=t.plus(step);

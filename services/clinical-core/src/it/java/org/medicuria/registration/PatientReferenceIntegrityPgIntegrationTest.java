@@ -35,6 +35,10 @@ final class PatientReferenceIntegrityPgIntegrationTest {
   // The index of the triage case store above (open cases per patient): bound when those tables are, never before, so the index
   // cannot refuse a case the store accepted.
   "medicuria_triage_open_patients",
+  // V1280: who did each step of a triage case. Every row is bound by a foreign key to its event of the case store above and inherits its patient.
+  "triage_command_audit",
+  // V1388: the emergency mark of a triage case. Bound by a foreign key to the case store above and inherits its patient.
+  "triage_emergency_changes",
   // V1140: the portal CARE_TEAM_READ choice arrives from the portal outbox relay and must be stored even before (or without) a local
   // index row, or a withdrawal could be lost; the chart-opening audit inherits the choice's patient. Bound when the relay maps ids.
   "portal_care_team_choices","chart_openings_against_portal_choice");

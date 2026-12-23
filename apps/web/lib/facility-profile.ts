@@ -33,8 +33,11 @@ export function useFacilityProfile():Profile{
  const seed=useContext(FacilitySeed),read=useSyncExternalStore(subscribe,()=>current,()=>NEUTRAL_PROFILE);
  return read===NEUTRAL_PROFILE?seed:read;
 }
-/** Date and time in the hospital's format and time zone. style.part gives the date alone, or the time alone. */
-export function showTime(value:string|number|Date,style:DateStyle={}):string{return showDateTime(value,current.values,style,current.timeZone);}
+/** Date and time in the hospital's format and on the hospital's clock. style.part gives the date alone, or the time alone. Staff pages do not name the
+ * time zone; a printed document, an export and the activity log ask for it with style.zone (it is written when this device's clock differs). */
+export function showTime(value:string|number|Date,style:DateStyle={}):string{return showDateTime(value,current.values,{...style,noZone:style.noZone??!style.zone},current.timeZone);}
+/** The same on a home page: always the hospital's clock, without the name of its time zone. */
+export function homeTime(value:string|number|Date,style:DateStyle={}):string{return showTime(value,{...style,noZone:true});}
 /** The hospital's currency code from its profile, or null when the profile has none (never guessed). */
 export function facilityCurrencyCode():string|null{return current.values.defaultCurrency;}
 /** Today (YYYY-MM-DD) at the hospital: for "not after today" on a date field, and for an age. */

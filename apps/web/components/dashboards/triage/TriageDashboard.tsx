@@ -10,7 +10,8 @@ import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-inten
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {setPatientHandoff} from "../../encounters/patient-handoff";
 import {isEncounterNavigation} from "../../encounters/encounter-context";
-import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {homeTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {countWords} from "../../../lib/dashboards/count-words";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {
  PANEL_ROWS,QUEUE_ROWS,REFRESH_MS,SCREENS,SOURCES,SOURCE_KEYS,TRIAGE_TEXT,afterRefresh,caseRoute,durationText,edBoard,failedReads,hasRows,isStale,mayRead,
@@ -119,7 +120,7 @@ const stateOf=(phase:Phase|undefined,t:T):StateProps=>{
  return {kind:"unavailable",message:t.unavailable};
 };
 /** Time of day only, in the hospital's format and time zone. */
-const clockOnly=(v:string|number)=>{const s=showTime(typeof v==="number"?new Date(v).toISOString():v);const i=s.lastIndexOf(" ");return i>=0?s.slice(i+1):s;};
+const clockOnly=(v:string|number)=>homeTime(v).replace(/^\S+ /,"");
 
 const caseQuery=(screen:string,caseId:string,patientId:string)=>
  `${screenRoute(screen)}?${new URLSearchParams({patient:patientId,case:caseId}).toString()}`;
@@ -276,7 +277,7 @@ function TriageDesk({state,lang}:{state:ShellState;lang:Lang;workArea?:string}){
  const strip=<section className={styles.strip} aria-labelledby="triage-urgent" data-triage-urgent data-hot={view.hot||undefined}>
   <h2 id="triage-urgent"><TriangleAlert aria-hidden="true"/>{t.urgent}</h2>
   {view.allLocked?<p className={styles.note} role="status"><Lock aria-hidden="true"/>{t.deniedAll}</p>
-   :attention.length?<><CriticalAlerts label={t.urgent}>{attention.filter(f=>f.count!==undefined).map(f=><CriticalAlert key={f.key} id={f.key} title={(f.more?t.more:"")+f.count+" "+(s=>s.charAt(0).toLocaleLowerCase()+s.slice(1))(t["u_"+f.key])} detail={t.attention} href={screenRoute(f.screen)} actionLabel={t.open}/>)}</CriticalAlerts>{attention.some(f=>f.count===undefined)&&<TileList label={t.urgent}>{attention.map(f=>{
+   :attention.length?<><CriticalAlerts label={t.urgent}>{attention.filter(f=>f.count!==undefined).map(f=><CriticalAlert key={f.key} id={f.key} title={countWords(t,f)} detail={t.attention} href={screenRoute(f.screen)} actionLabel={t.open}/>)}</CriticalAlerts>{attention.some(f=>f.count===undefined)&&<TileList label={t.urgent}>{attention.map(f=>{
      const label=t["u_"+f.key],href=screenRoute(f.screen);
      return f.count===undefined
       ?<StatTile key={f.key} label={label} icon={ICONS[f.key]} state={{...stateOf(f.phase,t),action:<HomeRetry lang={lang} onRetry={home.reload}/>}}/>

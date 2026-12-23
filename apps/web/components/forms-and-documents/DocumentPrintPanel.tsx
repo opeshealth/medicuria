@@ -41,7 +41,8 @@ export function DocumentPrintPanel({call,itemId,locale,onChanged,attempts}:Props
   catch(e){
    setFailed(true);
    // a refusal hides the document; an outage keeps what is already shown, including a print just released
-   if([401,403,404].includes(status(e)||0)){setDetail(null);setRelease(null);if(status(e)===401)onChanged();}
+   if(status(e)===401)onChanged();
+   else if([403,404].includes(status(e)||0)){setDetail(null);setRelease(null);}
   }
  },[call,base,onChanged]);
  useEffect(()=>{load();},[load]);

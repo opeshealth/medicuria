@@ -34,7 +34,8 @@
    are never cut to make room for it. */
 .search{flex:0 1 472px;min-width:180px;min-height:0;margin-left:clamp(16px,calc((var(--window-w) - 1536px) * .39),53px);display:flex;flex-wrap:wrap;align-content:flex-start;overflow:hidden;align-items:center;gap:12px 16px;height:43px;padding:0 9px 0 13px;background:transparent;border:1px solid var(--border-strong);border-radius:8px;color:var(--text);font:inherit;text-align:start;cursor:pointer}
 .search svg{flex:none;width:22px;height:22px;fill:none}
-.search>span{flex:1 1 auto;min-width:0;max-width:calc(100% - 38px);overflow:hidden;white-space:nowrap;line-height:41px;font-size:14.5px;color:var(--kbd-text)}
+/* The hint is never cut: where the box is short it takes a second line inside the box. */
+.search>span{flex:1 1 auto;min-width:0;max-width:calc(100% - 38px);min-height:41px;display:flex;align-items:center;overflow:hidden;white-space:normal;text-align:start;line-height:17px;font-size:14.5px;color:var(--kbd-text)}
 .search kbd{flex:none;padding:2px 8px;border:1px solid var(--border);border-radius:5px;background:var(--neutral-bg);color:var(--text);font:inherit;font-size:13px;line-height:normal;white-space:nowrap}
 .online{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:9px;min-width:175px;height:33px;margin:0 0 0 clamp(16px,calc((var(--window-w) - 1536px) * .34),47px);padding:0 10px;border-radius:7px;background:var(--success-bg);color:var(--text);font-size:13.5px;white-space:nowrap}
 .online>span:first-child{flex:none;width:10px;height:10px;border-radius:50%;background:var(--status-online)}
@@ -189,7 +190,7 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
  .sidebar a{padding-inline:10px 0;gap:10px}
  .sideLabel{width:auto;margin:0 0 3px 10px}
  .navBadge{left:auto;inset-inline-end:6px}
- .place{flex:0 1 auto;max-width:240px}
+ .place{flex:0 0 auto;max-width:240px}
  .search{flex:0 1 472px;min-width:120px}
 }
 @media(min-width:768px) and (max-width:1199px){.drawnLogo{width:150px}}
@@ -314,6 +315,18 @@ html body dialog.lockScreen:modal::backdrop{background:var(--sidebar-bg)}
 /* While locked nothing else in the document is drawn, printed or read out, wherever it hangs (menus, drawers, print copies). The page keeps its
    place and what was typed. */
 html:has(dialog.lockScreen) body :not(dialog.lockScreen,dialog.lockScreen *){visibility:hidden!important}
+/* It is not known who is signed in: nothing of the page is drawn, also no open window, until the server names the person (SessionKeeper). */
+html[data-who-unknown] body :not(dialog.whoCover,dialog.whoCover *,dialog.lockScreen,dialog.lockScreen *){visibility:hidden!important}
+html body dialog.whoCover,html body dialog.whoCover:modal{visibility:visible;box-sizing:border-box;width:min(560px,calc(var(--window-w) - var(--space-6)));margin:auto;padding:var(--space-6);background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-control);font-size:var(--type-body)}
+html body dialog.whoCover:modal::backdrop{background:var(--sidebar-bg)}
+.whoCover p{margin:0}
+/* The question before a sign-out that would clear typed words. */
+html body dialog.signOutAsk,html body dialog.signOutAsk:modal{box-sizing:border-box;width:min(560px,calc(var(--window-w) - var(--space-6)));margin:auto;padding:var(--space-6);background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-control);font-size:var(--type-body)}
+.signOutAsk::backdrop{background:var(--overlay)}
+.signOutAsk :is(h2,p){margin:0}
+.signOutAsk p{margin-top:var(--space-2)}
+.signOutAsk>div{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-3);margin-top:var(--space-4)}
+.whoCover>div{display:flex;flex-wrap:wrap;gap:var(--space-3);margin-top:var(--space-4)}
 @media(prefers-reduced-motion:reduce){.lockScreen{transition:none}}
 /* Drawn frame (owner's drawings, 13 Dec 2026): on a desktop the top bar is one 68px row (a long hospital, department or staff name wraps inside its own box instead of pushing the bar onto a second row), and the page sits 8px under the bar, 21px from the sidebar and 16px from the right edge. */
 @media(min-width:1280px){.top{flex-wrap:nowrap}.place{flex:0 0 auto}.main{padding:8px 16px 20px 21px}}
@@ -327,17 +340,37 @@ html:has(dialog.lockScreen) body :not(dialog.lockScreen,dialog.lockScreen *){vis
 .shell:not([data-drawn-bar]) .barSearchOpen{font-size:14.5px}
 /* Where the bar is short: the hospital name is always whole; the department under it takes no more width than that name, then the search narrows. */
 @media(min-width:1024px){
- /* The search box narrows first, down to its smallest width; the hospital name takes its second line only after that. */
- .shell:not([data-drawn-bar]) .barSearch{min-width:230px;flex-shrink:1000}
- .shell:not([data-drawn-bar]) .top:has(.barSearch) .place{flex:0 1 auto}
+ /* The search box gives way, never the hospital name: a name that shares the shrinking loses a fraction of a pixel and breaks onto a second line. Only a name longer than its own box wraps. */
+ .shell:not([data-drawn-bar]) .barSearch{min-width:0}
+ .place{flex:0 0 auto}
 }
 @media(min-width:1024px) and (max-width:1599px){
  .shell:not([data-drawn-bar]) .top:has(.barSearch) .place>span{flex:0 1 auto}
  .shell:not([data-drawn-bar]) .top:has(.barSearch) .place>span>span{width:0;min-width:100%}
+ /* The laboratory's page is not made smaller to fit, so its long hint stands in up to three small lines inside the 44px box. */
+ .shell:not([data-drawn-bar]) .barSearch{margin-left:16px;gap:8px}
+ .shell:not([data-drawn-bar]) .barSearchOpen{gap:8px;font-size:12px}
+ .shell:not([data-drawn-bar]) .barSearchOpen span{line-height:14px}
+}
+@media(min-width:1024px) and (max-width:1439px){
+ .search>span{font-size:12.5px;line-height:13.5px}
+ .searchType::placeholder{font-size:12.5px}
+ .shell:not([data-drawn-bar]) .top:has(.barSearch) .drawnLogo{width:150px}
+ .shell:not([data-drawn-bar]) .top:has(.barSearch) .profileName{max-width:112px;line-height:18px}
+}
+/* 1024 to 1199: the name of the person is already in the account menu only; the job title joins it there (screen readers still read both), so the hospital name and the search hint stay whole. */
+@media(min-width:1024px) and (max-width:1199px){
+ .shell:not([data-drawn-bar]) .profileText{position:absolute;width:1px;height:1px;min-width:0;margin:0;overflow:hidden;clip-path:inset(50%)}
+ .shell:not([data-drawn-bar]) .place{margin-left:12px}
+ .shell:not([data-drawn-bar]) .top:has(.barSearch) .drawnLogo{width:120px}
+ .shell:not([data-drawn-bar]) .search,.shell:not([data-drawn-bar]) .barSearch{margin-left:12px}
+ .shell:not([data-drawn-bar]) .online{min-width:0;margin-left:12px;padding:0 8px;gap:7px;font-size:12.5px}
+ .shell:not([data-drawn-bar]) .tools{padding-left:10px}
+ .shell:not([data-drawn-bar]) .afterBell,.shell:not([data-drawn-bar]) .barRule+.profile{margin-left:12px}
 }
 .barSearchOpen{flex:1;min-width:0;display:flex;align-items:center;gap:16px;align-self:stretch;padding:0;border:0;background:transparent;color:var(--muted);font:inherit;font-size:16px;text-align:start;cursor:text}
 .barSearchOpen svg{flex:none;width:24px;height:24px;fill:none;color:var(--link)}
-.barSearchOpen span{flex:1;min-width:0;overflow:hidden;white-space:nowrap}
+.barSearchOpen span{flex:1;min-width:0;overflow:hidden;white-space:normal;line-height:1.25}
 .barScan{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:var(--control-height);min-height:var(--control-height);margin-right:-7px;padding:0;border:0;background:transparent;color:var(--text);cursor:not-allowed}
 .barScan svg{width:30px;height:30px;fill:none}
 .hospitalPick{flex:none;display:inline-flex;align-items:center;gap:14px;min-width:228px;max-width:320px;min-height:50px;margin-left:32px;padding:0 14px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:13.5px;font-weight:500;line-height:19px;text-align:start;cursor:default}
@@ -351,7 +384,8 @@ html:has(dialog.lockScreen) body :not(dialog.lockScreen,dialog.lockScreen *){vis
 @media(min-width:1200px){.shell[data-drawn-bar] .profile>summary{min-width:220px;min-height:44px}}
 .shell[data-drawn-bar] .profile>summary>svg:last-child{width:18px;height:18px;margin-left:auto;margin-right:4px}
 .shell[data-drawn-bar] .avatar{width:44px;height:44px;background:var(--navy);color:var(--surface)}
-.shell[data-drawn-bar] .avatar svg{width:28px;height:28px}
+/* The person stands white on the navy disc: the platform's icon colour is the same navy, so it is taken from the disc here. */
+.shell[data-drawn-bar] .avatar svg{width:28px;height:28px;color:inherit}
 .shell[data-drawn-bar] .profileText>*{line-height:19px}
 .shell[data-drawn-bar] .profileName{font-size:13.5px}
 .shell[data-drawn-bar] .profileTitle{color:var(--muted)}
@@ -478,7 +512,7 @@ html:has(dialog.lockScreen) body :not(dialog.lockScreen,dialog.lockScreen *){vis
  .mbar>a:focus-visible,.mbar>button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
  .shell:has([data-shell-mbar]) .menu{display:none}
  .shell:has([data-shell-mbar]) .main{padding-bottom:90px}
- .shell:has([data-shell-mbar]) .sidebar{padding-bottom:90px}
+ .shell:has([data-shell-mbar]) .sidebar{padding-bottom:90px;scroll-padding-bottom:70px}
 }
 @media print{.mbar{display:none}}
 /* Phones, below 768 (W8): one 58px row as drawn: the seal and the logo, then search, the bell and the person. Language, lock and the
@@ -491,7 +525,9 @@ html:has(dialog.lockScreen) body :not(dialog.lockScreen,dialog.lockScreen *){vis
  .placeSeal{width:36px;height:36px}
  .brand{flex:0 1 auto;min-width:0;margin-inline-end:auto}
  .drawnLogo{flex:0 1 auto;width:120px;max-width:100%}
- .search,.barSearch{order:0;flex:0 0 48px;width:48px;min-width:48px;max-width:48px;height:48px;margin:0;padding:0;justify-content:center;border:0;background:transparent}
+ .search,.barSearch{order:0;flex:0 0 48px;width:48px;min-width:48px;max-width:48px;height:48px;margin:0;padding:0;justify-content:center;align-content:center;border:0;background:transparent}
+ /* Same height and line as the bell and the account button beside it (the drawn bar's own size and left margin are for the desktop). */
+ .shell .top .barSearch.barSearch{flex:0 0 48px;height:48px;margin:0;padding:0}
  .search>span,.search kbd,.barSearchOpen>span,.barScan{display:none}
  .barSearchOpen{width:48px;min-width:48px;height:48px;padding:0;justify-content:center;border:0;background:transparent}
  .online[data-online="false"]{order:0;flex:none;flex-basis:auto;font-size:var(--type-small);gap:var(--space-1);width:auto;padding:0 var(--space-2)}
@@ -506,7 +542,7 @@ html:has(dialog.lockScreen) body :not(dialog.lockScreen,dialog.lockScreen *){vis
 .shell[data-phone-bar="top"] .top{padding-left:18px}
 @media(min-width:768px){.shell[data-phone-bar="top"] .brand+.barRule{margin-left:12px}}
 .shell[data-drawn-role="reception"] .search{cursor:text}
-.searchType{flex:1 1 300px;min-width:0;max-width:calc(100% - 38px);width:auto;height:41px;min-height:0;padding:0;border:0;background:transparent;color:var(--text);font:inherit;font-size:14.5px}
+.searchType{flex:1 1 352px;min-width:0;max-width:calc(100% - 38px);width:auto;height:41px;min-height:0;padding:0;border:0;background:transparent;color:var(--text);font:inherit;font-size:14.5px}
 .searchType::placeholder{color:var(--kbd-text);opacity:1}
 .searchType:focus{outline:none}
 /* Nothing happens until Enter is pressed, so once there are words the key hint says so. */

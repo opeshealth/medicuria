@@ -51,11 +51,11 @@ const WEEKDAY={en:["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","
 const TEXT={
  en:{back:"Back",title:"My workday",line:"Your day in one place",duty:"On duty",open:"Still open",openLine:"{t} tasks · {r} results · {h} handover",today:"Today",leave:"Ask for leave or a swap",
   soFar:"My day so far",seen:"Seen",waiting:"Still waiting",patients:"patients",notOnDuty:"No published shift today.",onCall:"on call:",noOnCall:"No on-call duty is confirmed for today.",moreAppts:"{n} more appointments today are not listed here. Open Appointments to see them all.",what:"your shifts",
-  noPlan:"Nothing is planned for you today: no shift, appointment or task due.",noLeave:"Not connected yet: leave and swap requests have no service for the doctor.",noSeen:"Your recent actions could not be read.",seenWhy:"Patients you recorded an action for today.",
+  noPlan:"Nothing is planned for you today: no shift, appointment or task due.",noLeave:"Not available yet: leave and swap requests have no service for the doctor.",noSeen:"Your recent actions could not be read.",seenWhy:"Patients you recorded an action for today.",
   timelineNote:"Your day from today's reads: published shifts, today's appointments and tasks due today.",openAction:"Open",taskWord:"Task",apptWord:"Appointment",shiftWord:"Shift"},
  fr:{back:"Retour",title:"Ma journée",line:"Votre journée en un seul endroit",duty:"En service",open:"Toujours ouvert",openLine:"{t} tâches · {r} résultats · {h} transmission",today:"Aujourd’hui",leave:"Demander un congé ou un échange",
   soFar:"Ma journée",seen:"Vus",waiting:"Encore en attente",patients:"patients",notOnDuty:"Aucune garde publiée aujourd’hui.",onCall:"d’astreinte :",noOnCall:"Aucune astreinte n’est confirmée pour aujourd’hui.",moreAppts:"{n} autres rendez-vous du jour ne figurent pas ici. Ouvrez Rendez-vous pour tous les voir.",what:"vos gardes",
-  noPlan:"Rien n’est prévu pour vous aujourd’hui : ni garde, ni rendez-vous, ni tâche à faire.",noLeave:"Pas encore relié : les demandes de congé et d’échange n’ont pas de service pour le médecin.",noSeen:"Vos actions récentes n’ont pas pu être lues.",seenWhy:"Patients pour lesquels vous avez enregistré une action aujourd’hui.",
+  noPlan:"Rien n’est prévu pour vous aujourd’hui : ni garde, ni rendez-vous, ni tâche à faire.",noLeave:"Pas encore disponible : les demandes de congé et d’échange n’ont pas de service pour le médecin.",noSeen:"Vos actions récentes n’ont pas pu être lues.",seenWhy:"Patients pour lesquels vous avez enregistré une action aujourd’hui.",
   timelineNote:"Votre journée d’après les lectures du jour : gardes publiées, rendez-vous du jour et tâches dues aujourd’hui.",openAction:"Ouvrir",taskWord:"Tâche",apptWord:"Rendez-vous",shiftWord:"Poste"},
 } as const;
 

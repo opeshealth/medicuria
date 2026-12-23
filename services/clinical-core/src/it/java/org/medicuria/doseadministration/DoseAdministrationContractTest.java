@@ -45,8 +45,9 @@ final class DoseAdministrationContractTest {
    {var x=new LinkedHashMap<>(policy());x.put("administrationSites",bad);assertThrows(SafetyRefused.class,()->DoseAdministrationModel.parsePolicy(1,x),String.valueOf(bad));}
  }
  /** A proof in the format of the sign-in service (/internal/step-up). */
- static String proof(byte[] key,UUID person,String purpose,String hash,long expires){
-  byte[] payload=("v1|"+person+"|"+purpose+"|"+hash+"|"+expires+"|c3ludGhldGljLW5vbmNl").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+ static String proof(byte[] key,UUID person,String purpose,String hash,long expires){return proof(key,person,purpose,hash,expires,"c3ludGhldGljLW5vbmNl");}
+ static String proof(byte[] key,UUID person,String purpose,String hash,long expires,String nonce){
+  byte[] payload=("v1|"+person+"|"+purpose+"|"+hash+"|"+expires+"|"+nonce).getBytes(java.nio.charset.StandardCharsets.UTF_8);
   var b64=Base64.getUrlEncoder().withoutPadding();
   return b64.encodeToString(payload)+"."+b64.encodeToString(WitnessPinProof.hmac(key,payload));
  }
@@ -58,6 +59,15 @@ final class DoseAdministrationContractTest {
   for(String bad:Arrays.asList(null,"","x.y",good+"A",proof(other,w,"MEDICATION_WITNESS",hash,exp),proof(key,w,"EMERGENCY_ACCESS",hash,exp),proof(key,UUID.randomUUID(),"MEDICATION_WITNESS",hash,exp),proof(key,w,"MEDICATION_WITNESS","0".repeat(64),exp),proof(key,w,"MEDICATION_WITNESS",hash,now.getEpochSecond()-1)))
    assertEquals("witness_pin_refused",assertThrows(SafetyRefused.class,()->verifier.verify(bad,w,hash,now)).code());
   assertTrue(WitnessPinProof.configured(Map.of()).isEmpty());assertTrue(WitnessPinProof.configured(Map.of(WitnessPinProof.KEY_FILE,"does-not-exist")).isEmpty());
+ }
+ /** Only a proof with the right key and the exact mark says that the witness's job may witness doses. */
+ @Test void aProofSaysWhetherTheJobMayWitness(){
+  byte[] key=new byte[32],other=new byte[32];Arrays.fill(other,(byte)1);var verifier=new WitnessPinProof(key);
+  UUID w=UUID.randomUUID();String hash="0".repeat(64),job="JOB-"+"A".repeat(22);long exp=1_800_000_060L;
+  String good=proof(key,w,"MEDICATION_WITNESS",hash,exp,job);
+  assertTrue(verifier.jobAttested(good));assertTrue(verifier.verify(good,w,hash,java.time.Instant.ofEpochSecond(1_800_000_000L)).matches("[0-9a-f]{64}"));
+  for(String bad:Arrays.asList(null,"","x.y",proof(key,w,"MEDICATION_WITNESS",hash,exp),proof(key,w,"MEDICATION_WITNESS",hash,exp,"A".repeat(22)),proof(key,w,"EMERGENCY_ACCESS",hash,exp,job),proof(other,w,"MEDICATION_WITNESS",hash,exp,job)))
+   assertFalse(verifier.jobAttested(bad),String.valueOf(bad));
  }
  @Test void doseValuesAreExactPositiveDecimals(){
   assertEquals(0,DoseAdministrationModel.parseDose("2.50").compareTo(DoseAdministrationModel.parseDose("2.5")));

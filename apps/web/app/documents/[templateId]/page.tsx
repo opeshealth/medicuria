@@ -1,3 +1,4 @@
+/** Preview of one document template. */
 import {notFound} from "next/navigation";
 import documentCatalog from "../../../../../registers/hospital-document-template-catalog-v1.json";
 import fieldLibrary from "../../../../../registers/hospital-document-field-library.json";

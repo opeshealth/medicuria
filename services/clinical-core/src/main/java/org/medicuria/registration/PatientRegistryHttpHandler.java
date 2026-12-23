@@ -108,6 +108,9 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
   for(var m:items)m.put("phone",found.get(UUID.fromString((String)m.get("patientId"))));
   return page;
  }
+ private volatile org.medicuria.registration.api.RecordedDeaths recordedDeaths=org.medicuria.registration.api.RecordedDeaths.NONE;
+ /** What stops the medicine orders when a death is marked on the identity record. */
+ public PatientRegistryHttpHandler recordedDeaths(org.medicuria.registration.api.RecordedDeaths d){this.recordedDeaths=Objects.requireNonNull(d);return this;}
  private volatile org.medicuria.registration.api.MergedRecords mergedRecords=org.medicuria.registration.api.MergedRecords.NONE;
  /** Wires who is told of a merge, its reversal and a record given to the other patient. */
  public PatientRegistryHttpHandler mergedRecords(org.medicuria.registration.api.MergedRecords m){this.mergedRecords=Objects.requireNonNull(m);return this;}
@@ -235,7 +238,7 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
    var svc=new PatientIdentityJdbc(connections.forActor(a),mergedRecords);
    try{
     if(deathMark){
-     var marks=new PatientDeathMarks(connections.forActor(a));
+     var marks=new PatientDeathMarks(connections.forActor(a),recordedDeaths);
      if(isRead){if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");send(x,200,render(marks.read(a,patient)),rid);return;}
      allow(body,"commandId","expectedRevision","deceased","reason","occurredAt");
      if(!(body.get("deceased") instanceof Boolean dead))throw new IllegalArgumentException("deceased");
@@ -256,7 +259,8 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
     if(isRead&&"names".equals(m.group(9))){
      // One list, one read: exactly one key, 1 to 50 distinct ids. Ids the caller may not see are left out, never named.
      String q=uri.getRawQuery();if(q==null||!q.startsWith("ids="))throw new IllegalArgumentException("query");
-     String[] parts=q.substring(4).split(",",-1);if(parts.length>PatientIdentityJdbc.MAX_NAMES)throw new IllegalArgumentException("ids");
+     // Phones and URL builders write the comma as %2C; both spellings are the same list.
+     String[] parts=q.substring(4).split(",|%2[Cc]",-1);if(parts.length>PatientIdentityJdbc.MAX_NAMES)throw new IllegalArgumentException("ids");
      Set<UUID> ids=new LinkedHashSet<>();for(String v:parts)ids.add(uuid(v));
      send(x,200,render(svc.names(a,ids)),rid);return;
     }
@@ -277,7 +281,7 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
     if(settings&&reception){ // reception desk settings: lists are code|English|French lines (StrictJson bodies are flat)
      allow(body,"commandId","expectedVersion","pointBlocks","pointFloors","pointDepartments","defaultRegistrationLanguage","stockRequestsScreen","frenchWording","unsavedChangesWarning","displayLocaleFr","displayLocaleEn","reasonCode",
       "noAnswerButton","panelVisitType","emergencyMark","reviewQuestionRow","phonePointPicker","teamView","consentRemindersOnTasks","defaultTaskWard","defaultTaskKind","recordsOfficeRole",
-      "appointmentPreparationFr","appointmentPreparationEn","dayPlan","workdayGateScan","installationType","identityDocumentType");
+      "appointmentPreparationFr","appointmentPreparationEn","dayPlan","workdayGateScan","installationType","identityDocumentType","patientNumberPrefix","patientNumberDigits","patientSearchesPerMinute");
      // V1156: every choice is optional in the body; one left out keeps the value in force.
      Map<String,String> screen=new LinkedHashMap<>();
      for(var o:ReceptionSettings.ScreenOption.values())if(body.containsKey(o.field()))screen.put(o.field(),text(body,o.field(),true));
@@ -357,8 +361,8 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
      RegistrationJdbc.DocumentStore store=attributes==null?null:(c,p,doc)->attributes.addAtRegistration(c,a,command,p,doc,now);
      var r=new RegistrationJdbc(connections.forActor(a)).create(a,cmd,posture.facilityActive(a),posture.shiftValid(a,now),posture.grantsCurrent(a,now),false,now,document,store);
      switch(r.state()){
-      case COMMITTED->send(x,201,"{\"patientId\":"+json(r.patientId().toString())+",\"identityStatus\":\"PROVISIONAL\",\"revision\":1}",rid);
-      case REPLAYED->send(x,200,"{\"patientId\":"+json(r.patientId().toString())+",\"replay\":true}",rid);
+      case COMMITTED->send(x,201,"{\"patientId\":"+json(r.patientId().toString())+",\"patientNumber\":"+json(r.patientNumber())+",\"identityStatus\":\"PROVISIONAL\",\"revision\":1}",rid);
+      case REPLAYED->send(x,200,"{\"patientId\":"+json(r.patientId().toString())+",\"patientNumber\":"+json(r.patientNumber())+",\"replay\":true}",rid);
       case CONFLICT->send(x,409,ClinicalResponse.problem(409,"command_id_reused"),rid);
       case REJECTED->send(x,403,ClinicalResponse.problem(403,"registration_refused"),rid);
       case SEX_REQUIRED->send(x,422,ClinicalResponse.problem(422,"administrative_sex_required"),rid);

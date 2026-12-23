@@ -1,3 +1,8 @@
+/**
+ * Web door to the insurance service. Only the addresses and filters on its fixed list pass; the access token stays in the server-side cookie, a change
+ * needs the page's own origin and form token, and bodies and answers have a size limit. Each write also carries an idempotency key, so a retry after a
+ * lost answer is not done twice. Answers 503 until the module is switched on with its authorisation reference.
+ */
 import {moduleAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
 import {serviceBearer} from "../../../../../lib/service-token";
 import {readBoundedBody} from "../../../../../lib/bounded-body";

@@ -1,3 +1,4 @@
+/** Build step that turns TypeScript into JavaScript. It does not check types. */
 const ts = require("typescript");
 module.exports = function(source) {
   return ts.transpileModule(source, {

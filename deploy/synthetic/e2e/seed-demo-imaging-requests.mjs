@@ -25,13 +25,16 @@ const PLAN = [
   ["SYN-US", "Abdominal ultrasound", "US", "ROUTINE", "APPROVED"], ["SYN-CXR", "Chest X-ray", "DX", "ROUTINE", "APPROVED"],
   ["SYN-CXR", "Chest X-ray", "DX", "ROUTINE", "DECLINED"],
 ].slice(0, Number(process.env.LIMIT || 1e9));
+// The doctor answers every question of the hospital's screening protocol, as the order form requires ("NO" is an invented answer).
+const protocols = (await doctor.get(img + "config/screening-protocols")).data?.items ?? [];
+const answers = modality => Object.fromEntries((protocols.find(p => p.configKey === modality && p.status === "ACTIVE")?.content?.questions ?? []).map((q, i) => [q?.code ?? "Q" + (i + 1), "NO"]));
 const refusal = r => `HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`;
 let stopped = 0, n = 0;
 for (const [code, display, modality, priority, target] of PLAN) {
   const v = visits[n++ % visits.length];
   let why = "";
   const made = await doctor.post(img + "requests", {commandId: randomUUID(), patientId: v.patient, encounterId: v.encounter, procedureSystem: "LOCAL", procedureCode: code, procedureDisplay: display,
-    modalityCode: modality, priority, indication: "Request entered at set-up, not a clinical indication", contrastRequired: false, screeningOutcome: target === "REQUESTED" ? "CLEARED" : "REFERRED_TO_REVIEWER", screeningAnswers: {}});
+    modalityCode: modality, priority, indication: "Request entered at set-up, not a clinical indication", contrastRequired: false, screeningOutcome: target === "REQUESTED" ? "CLEARED" : "REFERRED_TO_REVIEWER", screeningAnswers: answers(modality)});
   if (!made.ok) why = "request as clinician: " + refusal(made);
   const id = made.data?.requestId;
   if (id && (target === "APPROVED" || target === "DECLINED")) {

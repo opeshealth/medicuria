@@ -1,13 +1,17 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { AppText, Badge, Button, ListRow, RowAction, Screen, StateView } from '../../src/components';
+import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
 import { P, useCan } from '../../src/medicuria/permissions';
 import {
-  CODE, decideLab, getPolicies, GROUP, listLabResults, listUnits, readWristband, recordLab, REF, shortRecord,
+  CODE, decideLab, getPolicies, GROUP, listLabResults, listUnits, readWristband, recordLab, REF,
   type LabRecord, type LabResult, type Unit,
 } from '../../src/bloodBank/api';
 import { bbError, useBbT } from '../../src/bloodBank/i18n';
+import { usePatientNumberMap } from '../../src/reception/numbers';
+import { recordNo } from '../../src/drawn/wire/reception/common';
+import { showDateTime } from '../../src/drawn/wire/util';
 import { Chips, confirmBox, Field, NoticeView, useSender } from '../../src/bloodBank/ui';
 
 /**
@@ -20,22 +24,27 @@ const untilIso = (hours: number): string => new Date(Date.now() + hours * HOUR).
 
 export default function BloodBankLab() {
   const t = useBbT();
+  const { language } = useA11y();
   const canRecord = useCan(P.bloodIntake);
   const canDecide = useCan(P.bloodScreenReview);
   const [results, setResults] = useState<LabResult[] | null>(null);
   const [units, setUnits] = useState<Unit[]>([]);
+  const [unitsProblem, setUnitsProblem] = useState<string | null>(null);
   const [accepted, setAccepted] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try { setResults(await listLabResults()); setError(null); } catch (e) { setError(bbError(t, e)); }
   }, [t]);
+  const loadUnits = useCallback(() => {
+    Promise.all([listUnits('AVAILABLE'), listUnits('RESERVED')]).then(([a, r]) => { setUnits([...a, ...r]); setUnitsProblem(null); }, (e) => setUnitsProblem(bbError(t, e)));
+  }, [t]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
-    Promise.all([listUnits('AVAILABLE'), listUnits('RESERVED')]).then(([a, r]) => setUnits([...a, ...r]), () => setUnits([]));
+    loadUnits();
     getPolicies().then((p) => setAccepted([...new Set(p.map((x) => x.crossmatchAcceptedResult).filter((x): x is string => !!x))]), () => setAccepted([]));
-  }, [load]);
+  }, [load, loadUnits]);
   const { send, busy, notice, setNotice } = useSender(t, load);
 
   // record form
@@ -46,7 +55,9 @@ export default function BloodBankLab() {
   const [resultCode, setResultCode] = useState('');
   const [sampleRef, setSampleRef] = useState('');
   const [hours, setHours] = useState('72');
-  const wrist = readWristband(scan);
+  const numbers = usePatientNumberMap((results ?? []).map((r) => r.patientRef));
+  const no = (p: string) => recordNo(p, numbers.get(p.toLowerCase()));
+  const wrist = readWristband(scan, numbers);
   const patientRef = wrist.kind === 'patient' ? wrist.patientId : '';
   const h = Number(hours);
   const formOk = !!patientRef && REF.test(sampleRef.trim()) && Number.isInteger(h) && h >= 1 && h <= 24 * 30
@@ -78,7 +89,7 @@ export default function BloodBankLab() {
     if (!(await confirmBox(t, t.revoke, describe(r), true))) return;
     void send(JSON.stringify(['revoke', r.resultId, r.version, reasonCode, note]), () => ({ decision: 'REVOKE' as const, reasonCode, note }), (b, k) => decideLab(r, b, k), t.revoked);
   };
-  const describe = (r: LabResult) => `${r.kind === 'GROUPING' ? t.grouping : t.crossmatch} · ${t.patient} ${shortRecord(r.patientRef)} · `
+  const describe = (r: LabResult) => `${r.kind === 'GROUPING' ? t.grouping : t.crossmatch} · ${t.patient} ${no(r.patientRef)} · `
     + (r.kind === 'GROUPING' ? (r.groupCode ?? '') : `${t.unit} ${r.unitRef ?? ''} · ${r.resultCode ?? ''}`);
 
   return (
@@ -92,12 +103,13 @@ export default function BloodBankLab() {
             <AppText variant="headline" accessibilityRole="header">{t.record}</AppText>
             <Chips words={{ GROUPING: t.grouping, CROSSMATCH: t.crossmatch }} value={kind} onChange={(v) => setKind(v as 'GROUPING' | 'CROSSMATCH')} />
             <Field label={t.patientRef} value={scan} onChangeText={setScan} autoCapitalize="none" maxLength={512}
-              hint={patientRef ? `${t.patientRead}: ${shortRecord(patientRef)}` : undefined} />
+              hint={patientRef ? `${t.patientRead}: ${no(patientRef)}` : wrist.kind === 'empty' ? undefined : t.scanRefused} />
             {kind === 'GROUPING'
               ? <Field label={t.groupCode} value={groupCode} onChangeText={setGroupCode} autoCapitalize="characters" maxLength={40} />
               : (
                 <>
                   <AppText variant="secondary" weight="medium">{t.unitPick}</AppText>
+                  {unitsProblem ? <StateView kind="error" message={unitsProblem} onRetry={loadUnits} retryLabel={t.retry} /> : null}
                   <Chips words={Object.fromEntries(units.map((u) => [u.unitId, `${u.unitRef} · ${u.productCode} · ${u.groupCode}`]))} value={unitId} onChange={setUnitId} />
                   <Field label={t.resultCode} value={resultCode} onChangeText={setResultCode} autoCapitalize="characters" maxLength={80} />
                   {accepted.length ? <AppText variant="caption">{`${t.acceptedCodes}: ${accepted.join(', ')}`}</AppText> : null}
@@ -118,8 +130,8 @@ export default function BloodBankLab() {
             leading={<Badge tone={r.status === 'RECORDED' ? 'warning' : r.status === 'VERIFIED' ? 'success' : 'neutral'} label={t.statuses[r.status] ?? r.status} />}
             values={[
               { label: t.sampleRef, value: r.sampleRef },
-              { label: t.recordedBy, value: new Date(r.recordedAt).toLocaleString() },
-              { label: t.expires, value: new Date(r.validUntil).toLocaleString() },
+              { label: t.recordedBy, value: showDateTime(r.recordedAt, language) },
+              { label: t.expires, value: showDateTime(r.validUntil, language) },
             ]}
             actions={canDecide && (r.status === 'RECORDED' || r.status === 'VERIFIED') ? (
               <>

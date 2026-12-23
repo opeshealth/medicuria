@@ -1,6 +1,6 @@
 # Allergies
 
-**State:** Gated by Issue #71. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. How the work goes, step by step: [workflow page](../../workflows/04-consultation.md). All modules: [module table](README.md).
 
 ## Purpose
 
@@ -32,15 +32,16 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (2 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `m07.safetyConfig` | Allergy safety configuration | none (entered at installation) |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `m07.safetyConfig` | Allergy safety configuration | none (entered by the hospital) | Yes |
+| `workflowRules.allergy.reconciliation_second_person` | Another person must confirm an allergy reconciliation | Off | Yes |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | Allergy reconciliation confirmed by a second person | `workflowRules.allergy.reconciliation_second_person` | Off | hardcoded | Single-clinician reconciliation is the norm. |
 
@@ -53,14 +54,13 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Gated by Issue #71. Allergy code (about 1,000 lines), 4 migrations, contract (1 of 13 operations has a response schema).
+- Service: clinical-core. Contract: 1 file, 15 operations, 2 with a described answer.
 - Acceptance: 0 of 42 items in `registers/acceptance/modules/allergies.json` are verified. Engineering accepted: no.
-- Issue #71: gated. Dark in production until the independent reviewer's reference is configured; on in the demo with a synthetic reference.
+- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
 - Needs allergy terminology and severity lists approved by the hospital's clinical governance (Issue #71 input).
-- Reconciliation needs a second person today (see Settings).
 
 ## Open decisions for the owner
 
@@ -73,7 +73,7 @@ None recorded.
 | Module ID | M07 |
 | File stem | allergies |
 | Issue #71 gate | `MEDICURIA_M07_ENABLED` and `MEDICURIA_M07_AUTHORIZATION_REF` |
-| Contracts (`contracts/openapi/`) | medicuria-m07-allergies-v1.json |
+| Contracts (`contracts/openapi/`) | `medicuria-m07-allergies-v1.json` |
 | Screens | M07-S01, M07-S02, M07-S03, M07-S04, M07-S05 |
 | Requirement IDs (`registers/acceptance/specifications/allergies.json`) | M07-SPEC-LIFECYCLE, M07-UX-PERSONAS, M07-UX-WORKFLOW, M07-S01-FIELDS, M07-S01-ACTION, M07-S02-FIELDS, M07-S02-ACTION, M07-S03-FIELDS, M07-S03-ACTION, M07-S04-FIELDS, M07-S04-ACTION, M07-S05-FIELDS, M07-S05-ACTION, M07-SAFETY-H02, M07-UX01, M07-UX02, M07-UX03, M07-UX04, M07-UX05, M07-UX06, M07-UX07, M07-UX08, M07-UX09, M07-UX10, M07-ARCH-001 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-H02 |

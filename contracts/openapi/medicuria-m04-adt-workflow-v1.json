@@ -259,7 +259,7 @@
       "description": "Unavailable (fail closed, including an unavailable encounter-aggregate seam)"
      }
     },
-    "description": "An item, while its outcome is PROPOSED and a bed would be freed, carries payment {state, billingState}: state is CLEARED, WAITING_FOR_CASHIER, BILLING_NOT_ANSWERING or NOT_NEEDED (rule off, a death, a cancelled admission, or no bed to free); billingState is the billing word (UNPAID, PARTIAL, DISPUTED, RELEASED ...) or null."
+    "description": "An item, while its outcome is PROPOSED and a bed would be freed, carries payment {state, billingState, wardMayRelease}: wardMayRelease is true when the bill is not settled and it is night by the hospital's hours, so the ward may confirm with withoutPayment NIGHT_RELEASE; state is CLEARED, WAITING_FOR_CASHIER, BILLING_NOT_ANSWERING or NOT_NEEDED (rule off, a death, a cancelled admission, or no bed to free); billingState is the billing word (UNPAID, PARTIAL, DISPUTED, RELEASED ...) or null."
    },
    "post": {
     "operationId": "proposeEncounterOutcome",
@@ -500,7 +500,7 @@
       "description": "Unavailable"
      }
     },
-    "description": "An item, while its outcome is PROPOSED and a bed would be freed, carries payment {state, billingState}: state is CLEARED, WAITING_FOR_CASHIER, BILLING_NOT_ANSWERING or NOT_NEEDED (rule off, a death, a cancelled admission, or no bed to free); billingState is the billing word (UNPAID, PARTIAL, DISPUTED, RELEASED ...) or null."
+    "description": "An item, while its outcome is PROPOSED and a bed would be freed, carries payment {state, billingState, wardMayRelease}: wardMayRelease is true when the bill is not settled and it is night by the hospital's hours, so the ward may confirm with withoutPayment NIGHT_RELEASE; state is CLEARED, WAITING_FOR_CASHIER, BILLING_NOT_ANSWERING or NOT_NEEDED (rule off, a death, a cancelled admission, or no bed to free); billingState is the billing word (UNPAID, PARTIAL, DISPUTED, RELEASED ...) or null."
    }
   },
   "/api/v1/clinical/adt/outcomes/{outcomeId}/confirm": {
@@ -545,12 +545,13 @@
            "basis",
            "reason"
           ],
-          "description": "Lets the bed be freed without the cashier, with a recorded reason. URGENT_TRANSFER: the patient leaves for care elsewhere and never waits. BILLING_SILENT: accepted only while billing really does not answer.",
+          "description": "Lets the bed be freed without the cashier, with a recorded reason. URGENT_TRANSFER: the patient leaves for care elsewhere and never waits. BILLING_SILENT: accepted only while billing really does not answer. NIGHT_RELEASE: an unpaid patient leaves at night, accepted only while the hospital's switch discharge_night_release is on and during the hours it set in billing (discharge_night_release_from_hour and discharge_night_release_until_hour), otherwise 409 night_release_closed; the debt stays owed.",
           "properties": {
            "basis": {
             "enum": [
              "URGENT_TRANSFER",
-             "BILLING_SILENT"
+             "BILLING_SILENT",
+             "NIGHT_RELEASE"
             ]
            },
            "reason": {
@@ -582,7 +583,7 @@
       "description": "Not found in the scope of the verified caller"
      },
      "409": {
-      "description": "Outcome already final. While the hospital rule discharge.payment_before_bed_release is on (default) and billing is not settled: waiting_for_cashier; when billing does not answer: billing_not_answering (send withoutPayment to go on). Nothing changes on either refusal. not_an_urgent_transfer: URGENT_TRANSFER is accepted only for the outcome DISCHARGED. ADMISSION_CANCELLED waits too once care was recorded on the ward; a death never waits."
+      "description": "Outcome already final. While the hospital rule discharge.payment_before_bed_release is on (default) and billing is not settled: waiting_for_cashier; when billing does not answer: billing_not_answering (send withoutPayment to go on). Nothing changes on either refusal. not_an_urgent_transfer: URGENT_TRANSFER is accepted only for the outcome TRANSFERRED_OUT. ADMISSION_CANCELLED waits too once care was recorded on the ward; a death never waits."
      },
      "503": {
       "description": "Unavailable (fail closed, including an unavailable encounter-aggregate seam)"

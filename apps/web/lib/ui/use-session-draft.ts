@@ -1,9 +1,19 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
+import {samePersonReset} from "./forget-on-new-person";
 
 const PREFIX="medicuria.draft.v1.";
 
-function storageKey(scope:string){return PREFIX+scope;}
+function storageKey(owner:string,scope:string){return PREFIX+owner+"."+scope;}
+/** Removes the kept drafts; with `except`, only those of other people. */
+function removeDrafts(except?:string){
+ try{
+  for(let i=window.sessionStorage.length-1;i>=0;i--){
+   const k=window.sessionStorage.key(i);
+   if(k?.startsWith(PREFIX)&&!(except&&k.startsWith(PREFIX+except+".")))window.sessionStorage.removeItem(k);
+  }
+ }catch{/* storage unavailable */}
+}
 
 function readDraft(key:string):Record<string,string>|null{
  try{
@@ -22,13 +32,16 @@ function readDraft(key:string):Record<string,string>|null{
 /**
  * Session-scoped form draft recovery.
  * Stores non-sensitive form inputs in sessionStorage (never localStorage) and
- * wipes automatically on medicuria:session-reset or explicit clearDraft().
+ * wipes automatically when the person signs out or another person signs in, or on explicit clearDraft().
+ * A draft belongs to `owner`, the signed-in person: nobody else gets it back, and while the person is not known nothing is kept or read.
  */
 export function useSessionDraft({
+ owner,
  scope,
  values,
  onRestore,
 }:{
+ owner:string|null;
  scope:string;
  values:Record<string,string>;
  onRestore:(restored:Record<string,string>)=>void;
@@ -37,9 +50,11 @@ export function useSessionDraft({
  const onRestoreRef=useRef(onRestore);
  onRestoreRef.current=onRestore;
  const hydratedKey=useRef<string|null>(null);
- const activeKey=storageKey(scope);
+ const activeKey=owner?storageKey(owner,scope):null;
 
  useEffect(()=>{
+  if(!owner||!activeKey){hydratedKey.current=null;return;}
+  removeDrafts(owner);
   const found=readDraft(activeKey);
   if(found){
    onRestoreRef.current(found);
@@ -48,21 +63,17 @@ export function useSessionDraft({
    setRestored(false);
   }
   hydratedKey.current=activeKey;
-  const onReset=()=>{
-   try{
-    for(let i=window.sessionStorage.length-1;i>=0;i--){
-     const k=window.sessionStorage.key(i);
-     if(k?.startsWith(PREFIX))window.sessionStorage.removeItem(k);
-    }
-   }catch{/* storage unavailable */}
+  const onReset=(event:Event)=>{
+   if(samePersonReset(event))return;
+   removeDrafts();
    setRestored(false);
   };
   window.addEventListener("medicuria:session-reset",onReset);
   return()=>window.removeEventListener("medicuria:session-reset",onReset);
- },[activeKey]);
+ },[owner,activeKey]);
 
  useEffect(()=>{
-  if(hydratedKey.current!==activeKey)return;
+  if(!activeKey||hydratedKey.current!==activeKey)return;
   const nonEmpty:Record<string,string>={};
   for(const [k,v] of Object.entries(values)){
    if(typeof v==="string"&&v.trim())nonEmpty[k]=v;
@@ -74,7 +85,7 @@ export function useSessionDraft({
  },[activeKey,values]);
 
  const clearDraft=useCallback(()=>{
-  try{window.sessionStorage.removeItem(activeKey);}catch{/* storage unavailable */}
+  try{if(activeKey)window.sessionStorage.removeItem(activeKey);}catch{/* storage unavailable */}
   setRestored(false);
  },[activeKey]);
 

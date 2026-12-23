@@ -88,7 +88,7 @@ try{
  assert.equal(calls.some(c=>c.path.includes(DC)),false,"the other order's dispense is never read or acted on");pass();
  await close();wrongScope=false;
 
- // A refused command stops the flow and is said in the drawer; signed out replaces the page.
+ // A refused command stops the flow and is said in the drawer; an ended sign-in keeps the drawer.
  for(const [status,error] of [[403,"permission_denied"],[404,"order_not_found"],[409,"order_version_conflict"]]){
   reserveAnswer=[status,{error}];const before=commands().length;
   await open(OA);await dialog().getByLabel("I reviewed this interaction").check();
@@ -100,7 +100,11 @@ try{
  reserveAnswer=[401,{error:"authentication_required"}];
  await open(OA);await dialog().getByLabel("I reviewed this interaction").check();
  await dialog().getByRole("button",{name:"Reserve stock and mark ready",exact:true}).click();
- await page.getByRole("heading",{name:"Signed out",exact:true}).waitFor();assert.equal(await page.getByText("SYNTHETIC PATIENT",{exact:false}).count(),0);pass();
+ // The sign-in ended: the drawer stays with what was typed, says so, and nothing is reserved. Another person who takes the screen finds none of it.
+ await page.getByText(/Your sign-in has ended/).first().waitFor();assert.equal(await dialog().count(),1);assert.equal(await dialog().getByLabel(/^Quantity/).inputValue(),"2");
+ assert.equal(await dialog().getByLabel("I reviewed this interaction").isChecked(),true);
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent("medicuria:session-reset",{detail:{samePerson:false}})));
+ await page.waitForFunction(()=>!document.querySelector('[role="dialog"]'));pass();
  reserveAnswer=null;
 
  const storage=await page.evaluate(()=>JSON.stringify({...localStorage,...sessionStorage}));for(const id of [OA,OC,DA,DC,PA,PC])assert.equal(storage.includes(id),false);

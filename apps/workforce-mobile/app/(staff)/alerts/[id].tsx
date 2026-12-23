@@ -8,9 +8,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { AppText, Screen, Watermark } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
 import { minTarget, space } from '../../../src/theme';
-import { getAlerts, markRead, type StaffAlert } from '../../../src/g9/api';
+import { getAlerts, isUrgentAlert, markRead, type StaffAlert } from '../../../src/g9/api';
 import { useT, type G9Strings } from '../../../src/i18n/g9';
 import { G9_ICONS, StrokeIcon, useConsole } from '../../../src/g9/ui';
+import { hospitalToday, showAs, showTime } from '../../../src/drawn/wire/util';
+import { currentRequestLanguage } from '../../../src/api/client';
 
 function kindWord(t: G9Strings, kind: string | null) {
   if (kind === 'called') return t.kind_called;
@@ -25,13 +27,10 @@ function kindIcon(kind: string | null) {
   return G9_ICONS.message;
 }
 
-function full(t: G9Strings, iso: string | null) {
+function full(lang: 'en' | 'fr', iso: string | null) {
   if (!iso) return '';
-  const d = new Date(iso);
-  const today = new Date();
-  const sameDay = d.toDateString() === today.toDateString();
-  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  return sameDay ? time : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} · ${time}`;
+  const time = showTime(iso, lang);
+  return hospitalToday(new Date(iso)) === hospitalToday() ? time : `${showAs(iso, { day: 'numeric', month: 'short' }, lang)} · ${time}`;
 }
 
 export default function AlertDetail() {
@@ -48,8 +47,9 @@ export default function AlertDetail() {
       const found = list.find((a) => a.id === String(id)) ?? null;
       setAlert(found);
       if (found && !found.read_at) {
-        await markRead([found.id]).catch(() => undefined);
-        setAlert({ ...found, read_at: new Date().toISOString() });
+        // When this is not received the alert stays new, here and in the list.
+        const kept = await markRead([found.id]).then(() => true, () => false);
+        if (kept) setAlert({ ...found, read_at: new Date().toISOString() });
       }
       setError(null);
     } catch {
@@ -61,7 +61,7 @@ export default function AlertDetail() {
   useEffect(() => { void load(); }, [load]);
 
   const a = alert;
-  const red = !!a && (a.priority === 'emergency' || a.priority === 'high');
+  const red = !!a && isUrgentAlert(a);
   const title = a?.title ?? (a ? kindWord(t, a.kind) : '');
   const prio = a?.priority ? `${t.priority}: ${t.priorityWord[a.priority] ?? a.priority}` : '';
   const status = !a ? '' : a.read_at ? t.read : t.unread;
@@ -97,7 +97,7 @@ export default function AlertDetail() {
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5), alignItems: 'center' }}>
                 {pill(status, false)}
                 {prio ? pill(prio, red) : null}
-                <AppText variant="caption" color={c.muted} accessible>{full(t, a.created_at)}</AppText>
+                <AppText variant="caption" color={c.muted} accessible>{full(currentRequestLanguage(), a.created_at)}</AppText>
               </View>
             </View>
           </View>
@@ -116,7 +116,7 @@ export default function AlertDetail() {
         </View>
       ) : null}
 
-      {!a ? <AppText color={c.body}>{a === undefined ? t.loadError : t.notFound}</AppText> : null}
+      {!a && !error ? <AppText color={c.body}>{a === undefined ? t.loading : t.notFound}</AppText> : null}
     </Screen>
   );
 }

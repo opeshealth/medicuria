@@ -22,7 +22,7 @@ import org.medicuria.reliability.domain.Domain.Perm;
  */
 @Component
 public class ServerWatch {
- /** key names the subject and stays the same all day; title is the sentence the administrator reads. */
+ /** key names the subject and stays the same all day; title is the sentence the administrator reads, in both languages (M37 takes 200 characters). */
  record Finding(String key,String title){}
  static final UUID WATCHER=UUID.nameUUIDFromBytes("medicuria:m40:server-watch".getBytes(StandardCharsets.UTF_8));
  private static final Logger log=LoggerFactory.getLogger(ServerWatch.class);
@@ -57,6 +57,9 @@ public class ServerWatch {
    found.addAll(connections(watcher,FacilitySettings.number(settings,"saturation_warn_pct")));
    if(FacilitySettings.number(settings,"backup_auto_enabled")==1)found.addAll(lateBackups(watcher,now,FacilitySettings.number(settings,"backup_full_interval_hours")));
    found.addAll(nightly(newestNightlySet(),now,FacilitySettings.number(settings,"nightly_backup_max_age_hours")));
+   Map<String,String> server=serverStatus();
+   if(FacilitySettings.number(settings,"nightly_backup_max_age_hours")!=0)found.addAll(outsideCopy(server.get("outside-copy")));
+   found.addAll(publicCertificate(server.get("public-certificate-ends"),now,FacilitySettings.number(settings,"certificate_warn_days")));
    sent+=tell(s.facility(),found,LocalDate.ofInstant(now,ZoneOffset.UTC));
   }
   return sent;
@@ -79,7 +82,7 @@ public class ServerWatch {
   Set<String> down=new TreeSet<>();
   for(var p:probes){String name=(String)p.get("name");if(Boolean.TRUE.equals(p.get("up")))seenUp.add(name);else down.add(name);}
   List<Finding> out=new ArrayList<>();
-  for(String name:down)if(seenUp.contains(name)&&downBefore.contains(name))out.add(new Finding("service-"+name,"The service "+name+" does not answer"));
+  for(String name:down)if(seenUp.contains(name)&&downBefore.contains(name))out.add(new Finding("service-"+name,"The service "+name+" does not answer / Le service "+name+" ne répond pas"));
   downBefore=Set.copyOf(down);
   return out;
  }
@@ -89,20 +92,22 @@ public class ServerWatch {
   List<Finding> out=new ArrayList<>();
   for(var d:(List<Map<String,Object>>)host.getOrDefault("disks",List.of())){
    if(!(d.get("totalBytes") instanceof Long total)||!(d.get("freeBytes") instanceof Long free)||total<=0)continue;
-   if(free*100.0/total<warnFreePct)out.add(new Finding("disk-"+d.get("name"),"Less than "+warnFreePct+" % is free on the "+("backups".equals(d.get("name"))?"backup":"server")+" disk"));
+   if(free*100.0/total<warnFreePct)out.add(new Finding("disk-"+d.get("name"),"backups".equals(d.get("name"))
+    ?"Less than "+warnFreePct+" % is free on the backup disk / Moins de "+warnFreePct+" % libres sur le disque des sauvegardes"
+    :"Less than "+warnFreePct+" % is free on the server disk / Moins de "+warnFreePct+" % libres sur le disque du serveur"));
   }
   return out;
  }
 
  static List<Finding> certificate(Instant ends,Instant now,long warnDays){
   if(ends==null||ends.isAfter(now.plus(Duration.ofDays(warnDays))))return List.of();
-  return List.of(new Finding("certificate","The server certificate ends on "+LocalDate.ofInstant(ends,ZoneOffset.UTC)+"; sign-in stops that day unless it is renewed"));
+  return List.of(new Finding("certificate","The server certificate ends on "+LocalDate.ofInstant(ends,ZoneOffset.UTC)+"; sign-in stops then / Le certificat du serveur prend fin à cette date ; la connexion s'arrêtera"));
  }
 
  private List<Finding> connections(Actor a,long warnPct){
   var r=db.scoped(a,()->db.rows("SELECT (SELECT count(*) FROM pg_stat_activity) AS used,current_setting('max_connections')::int AS most").getFirst());
   long used=((Number)r.get("used")).longValue(),most=((Number)r.get("most")).longValue();
-  return used*100<most*warnPct?List.of():List.of(new Finding("connections","More than "+warnPct+" % of the database connections are in use"));
+  return used*100<most*warnPct?List.of():List.of(new Finding("connections","More than "+warnPct+" % of the database connections are in use / Plus de "+warnPct+" % des connexions à la base sont utilisées"));
  }
 
  /** The service's own automatic backups: one interval and six hours without a good one is late. */
@@ -114,7 +119,7 @@ public class ServerWatch {
   long late=0;
   // A target without any backup yet is not counted: a new one gets its first within the hour, and a failing one has its own notice.
   for(String t:cfg.names()){Instant last=good.get("target/"+t);if(last!=null&&last.isBefore(limit))late++;}
-  return late==0?List.of():List.of(new Finding("backup-late","Automatic backups are late: no good backup for more than "+(intervalHours+6)+" hours"));
+  return late==0?List.of():List.of(new Finding("backup-late","Automatic backups are late: none for more than "+(intervalHours+6)+" hours / Sauvegardes automatiques en retard : aucune depuis plus de "+(intervalHours+6)+" heures"));
  }
 
  /** Newest checksum file of backup-nightly.sh in the backup folder; EPOCH when there is none, null when the folder cannot be read. */
@@ -133,6 +138,34 @@ public class ServerWatch {
  }
  static List<Finding> nightly(Instant newest,Instant now,long maxAgeHours){
   if(maxAgeHours==0||newest==null||newest.isAfter(now.minus(Duration.ofHours(maxAgeHours))))return List.of();
-  return List.of(new Finding("nightly-set",newest.equals(Instant.EPOCH)?"No nightly backup set was found in the backup folder of the server":"No new nightly backup set for more than "+maxAgeHours+" hours"));
+  return List.of(new Finding("nightly-set",newest.equals(Instant.EPOCH)
+   ?"No nightly backup was found on the server / Aucune sauvegarde de nuit trouvée sur le serveur"
+   :"No new nightly backup for more than "+maxAgeHours+" hours / Aucune nouvelle sauvegarde de nuit depuis plus de "+maxAgeHours+" heures"));
+ }
+
+ /** What backup-nightly.sh wrote down about things only the server itself can see. Empty when it never ran or the folder cannot be read. */
+ Map<String,String> serverStatus(){
+  Map<String,String> out=new HashMap<>();
+  for(var d:destinations.destinations){
+   if(!"LOCAL_DISK".equals(d.kind()))continue;
+   Path file=BackupDestinations.root(d).resolve("medicuria-server.status");
+   if(!Files.isReadable(file))continue;
+   try{for(String line:Files.readAllLines(file,StandardCharsets.UTF_8)){int at=line.indexOf('=');if(at>0)out.put(line.substring(0,at),line.substring(at+1).strip());}}
+   catch(IOException e){log.warn("server status not read: {}",e.getMessage());}
+  }
+  return out;
+ }
+ /** The nightly set is good but did not leave the server: the set's own age cannot show that. NOT_WANTED is the hospital's written choice. */
+ static List<Finding> outsideCopy(String state){
+  if("FAILED".equals(state))return List.of(new Finding("outside-copy","The backup copy outside the server failed; see the backup log / La copie de sauvegarde hors du serveur a échoué ; voir le journal des sauvegardes"));
+  if("NONE".equals(state))return List.of(new Finding("outside-copy","No backup leaves this server; name a second place / Aucune sauvegarde ne quitte ce serveur ; indiquez un second emplacement"));
+  return List.of();
+ }
+ /** The certificate of the address staff open; a proxy in front of the stack may hold one of its own. */
+ static List<Finding> publicCertificate(String ends,Instant now,long warnDays){
+  Instant end;
+  try{end=ends==null?null:Instant.parse(ends);}catch(java.time.format.DateTimeParseException e){return List.of();}
+  if(end==null||end.isAfter(now.plus(Duration.ofDays(warnDays))))return List.of();
+  return List.of(new Finding("public-certificate","The certificate of the web address ends on "+LocalDate.ofInstant(end,ZoneOffset.UTC)+"; renew it / Le certificat de l'adresse web prend fin à cette date ; renouvelez-le"));
  }
 }

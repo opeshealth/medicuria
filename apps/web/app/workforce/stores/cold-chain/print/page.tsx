@@ -1,3 +1,4 @@
+/** Prints the temperature log of the cold chain. */
 import {OfficeDocPrint} from "../../../../../components/stock-office/StockDetailPages";
 import {guardStockArea} from "../../../../../components/stock-office/StockPageRoute";
 import {recordTitle} from "../../../../../components/record-detail/guard";

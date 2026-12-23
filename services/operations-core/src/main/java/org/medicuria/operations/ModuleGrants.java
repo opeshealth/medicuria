@@ -17,7 +17,7 @@ public final class ModuleGrants {
  private static final Pattern WELL_FORMED=Pattern.compile("m[0-9]{2}:[a-z_]{1,40}|(documents|gov|identity):[a-z_]{1,40}|ops:statistics_read");
  private ModuleGrants(){}
  public static Set<String> owned(List<String> grants,Pattern ownedByThisPath){
-  if(grants==null||grants.isEmpty()||grants.size()>128)throw new WorkflowViolation("grant_denied");
+  if(grants==null||grants.isEmpty()||grants.size()>512)throw new WorkflowViolation("grant_denied");
   Set<String> distinct=new HashSet<>(grants);
   if(distinct.size()!=grants.size()||distinct.stream().anyMatch(v->v==null||!WELL_FORMED.matcher(v).matches()))
    throw new WorkflowViolation("grant_denied");

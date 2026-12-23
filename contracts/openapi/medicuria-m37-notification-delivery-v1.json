@@ -937,6 +937,13 @@
             "type": "string",
             "format": "uuid"
           },
+          "namesNobody": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "True: an ACTIVE route that names no current member of staff (a job here and an active grant), neither on its shifts of the next 7 days nor, without shifts, as the person asked instead. Its messages then go to the holders of the role's jobs. Null: another status, or the staff list or the roster could not be read."
+          },
           "approvedBy": {
             "type": [
               "string",
@@ -3889,7 +3896,7 @@
     "/api/v1/operations/connectors/M37/role-routes": {
       "get": {
         "operationId": "NotificationDeliveryApi_roleRoutes",
-        "summary": "Role recipient routes (role:KEY): M02 resources that form each role, escalation target, status and the two people",
+        "summary": "Role recipient routes (role:KEY): M02 resources that form each role, escalation target, status and the two people. People of a route who do not work here now are passed over at delivery",
         "tags": [
           "M37 notification delivery"
         ],
@@ -4583,6 +4590,172 @@
       "put": {
         "operationId": "NotificationDeliveryApi_putEmergencyAlertRole",
         "summary": "Change the emergency alert role (m37:approve, optimistic revision; audited by trigger in the same transaction)",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:approve",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmergencyAlertRoleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "revision"
+                  ],
+                  "properties": {
+                    "revision": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, or no current workforce grant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: missing m37 permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or deliberately concealed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting or stale state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable command.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/connectors/M37/settings/doctor-on-duty-role": {
+      "get": {
+        "operationId": "NotificationDeliveryApi_doctorOnDutyRole",
+        "summary": "The role a ward nurse's Escalate (recipientRef alert:doctor-on-duty) reaches; DOCTOR until set (V641)",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:deliver",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
+        "responses": {
+          "200": {
+            "description": "Current role key and settings revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "roleKey",
+                    "revision"
+                  ],
+                  "properties": {
+                    "roleKey": {
+                      "type": "string",
+                      "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "409": {
+            "description": "Conflicting or stale state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "NotificationDeliveryApi_putDoctorOnDutyRole",
+        "summary": "Change the role a ward nurse's Escalate reaches (m37:approve, optimistic revision; audited by trigger in the same transaction)",
         "tags": [
           "M37 notification delivery"
         ],

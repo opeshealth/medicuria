@@ -1,3 +1,4 @@
+/** Fields of the installation wizard, stage by stage, with their checks. */
 import React, {useEffect, useRef, useState} from "react";
 import {Plus, Trash2, ShieldCheck} from "lucide-react";
 import moduleRegister from "../../../registers/canonical-modules.json";

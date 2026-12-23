@@ -1,3 +1,4 @@
+/** Frame of the platform pages. Nobody sees them without a staff sign-in. */
 import {AppShell} from "../../components/app-shell/AppShell";
 import {FacilitySeedProvider} from "../../components/app-shell/FacilitySeedProvider";
 import {readPublicIdentity} from "../../lib/patient-portal/read-public-identity";

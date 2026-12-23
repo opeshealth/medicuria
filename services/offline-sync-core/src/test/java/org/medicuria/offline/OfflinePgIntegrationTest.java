@@ -579,6 +579,23 @@ class OfflinePgIntegrationTest {
   return ((List<Map<String,Object>>)view.get("settings")).stream().filter(x->key.equals(x.get("key"))).findFirst().orElseThrow();
  }
  @SuppressWarnings("unchecked") Object staleFlag(){return ((List<Map<String,Object>>)sync.status(maker).get("devices")).get(0).get("stale");}
+ /** "Longest offline work" on the administrator's settings page: no device session outlives it, whoever registers, renews or replaces the device. */
+ @Test void theHospitalSetsHowLongADeviceWorksWithoutTheServer(){
+  FacilitySettings fs=new FacilitySettings(db);
+  baseline();
+  ok(fs.change(maker,k(),"device_session_minutes",new FacilitySettings.Change(120,0L,"Two hours in the wards")));
+  Reply reg=ok(sync.registerDevice(maker,k(),new DeviceRequest("dev-long-1","Ward tablet",nurse.id(),1440,100)));
+  String ends="SELECT round(extract(epoch FROM session_expires_at-?::timestamptz)/60)::int FROM medicuria_offline.devices WHERE id=?";
+  assertEquals(120,admin.queryForObject(ends,Integer.class,clock.instant().toString(),id(body(reg))));
+  assertEquals(120,admin.queryForObject("SELECT session_minutes FROM medicuria_offline.devices WHERE id=?",Integer.class,id(body(reg))));
+  UUID dev=enrolled(reg);
+  clock.now=clock.now.plus(Duration.ofMinutes(119));ok(submit(nurse,dev,cmd("note.add","n1",1,1)));
+  clock.now=clock.now.plus(Duration.ofMinutes(2));assertEquals("device_session_expired",code(()->submit(nurse,dev,cmd("note.add","n1",2,1))));
+  ok(sync.renewSession(maker,k(),dev,new Renew(admin.queryForObject("SELECT version FROM medicuria_offline.devices WHERE id=?",Long.class,dev),1440)));
+  assertEquals(120,admin.queryForObject(ends,Integer.class,clock.instant().toString(),dev));
+  ok(sync.renewSession(maker,k(),dev,new Renew(admin.queryForObject("SELECT version FROM medicuria_offline.devices WHERE id=?",Long.class,dev),30)));
+  assertEquals(30,admin.queryForObject(ends,Integer.class,clock.instant().toString(),dev),"a shorter session stays possible");
+ }
  @Test void facilitySettingsChangeTheDeviceLimitAndTheConflictReasonsForThisHospitalOnly(){
   FacilitySettings fs=new FacilitySettings(db);
   baseline();UUID dev=device(nurse);UUID cf=staleConflict(dev,"n1",false);Map<String,Object> detail=sync.conflict(resolver,cf);

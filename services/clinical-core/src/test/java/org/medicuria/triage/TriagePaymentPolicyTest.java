@@ -93,6 +93,18 @@ public final class TriagePaymentPolicyTest {
   ok(TriageRoutineCallRefused.NOT_CLEARED.equals(refusal(()->q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,screenedRoutine(),cmd(),new TriagePaymentClearance.Answer("UNPAID",false,"acc:8"),true,true))),"both on behave as before");
   var urgentAnyRules=q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,emergency(),cmd(),null,true,true);
   ok(urgentAnyRules.stage()==TriageCase.Stage.CALLED&&"EMERGENCY_BYPASS".equals(urgentAnyRules.metadata().get("paymentState")),"emergency bypass whatever the rules");
+  // The mark the payment rule reads: a wrong first look is withdrawn also while the alert the screen raised for it is open.
+  var priority=new TriagePriorityService();
+  var look=emergency();
+  current=priority.raiseManualEscalation(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,look,firstLookEmergency());var alerted=current;
+  ok(TriageQueueService.emergencyMark(look,alerted)==null,"the alert of an emergency first look changes nothing");
+  current=q.firstLook(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,alerted,cmd(),"NO_EMERGENCY_SIGNS");var corrected=current;
+  ok(Boolean.FALSE.equals(TriageQueueService.emergencyMark(alerted,corrected)),"withdrawn while its own alert is open");
+  ok(corrected.escalationReason()!=null,"the alert itself stays open until a person resolves it");
+  ok(Boolean.TRUE.equals(TriageQueueService.emergencyMark(corrected,q.firstLook(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,corrected,firstLookEmergency(),"EMERGENCY"))),"found again: marked again");
+  var other=emergency();
+  current=priority.raiseManualEscalation(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,other,cmd());other=current;
+  ok(TriageQueueService.emergencyMark(other,q.firstLook(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,other,cmd(),"NO_EMERGENCY_SIGNS"))==null,"an alert raised for another reason keeps the mark");
   System.out.println("TriagePaymentPolicyTest PASS: "+assertions+" assertions");
  }
  static String refusal(Runnable r){try{r.run();}catch(TriageRoutineCallRefused x){return x.code();}throw new AssertionError("expected refusal");}

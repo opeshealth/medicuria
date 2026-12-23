@@ -8,15 +8,18 @@ import { Modal, View } from 'react-native';
 import { useNavigation } from 'expo-router';
 import { AppText } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
+import { useCloseOnLock } from '../shell/locked';
 import { space } from '../theme';
 import { ButtonGrid, R, Vb } from './ui';
 
 type Pending = { proceed: () => void } | null;
 
-export function useLeaveGuard(dirty: boolean, onPause: () => Promise<void> | void) {
+export function useLeaveGuard(dirty: boolean, onPause: () => Promise<void> | void, onDiscard?: () => Promise<void> | void) {
   const navigation = useNavigation();
   const [pending, setPending] = useState<Pending>(null);
   const allow = useRef(false);
+  // Locking keeps the form as it is; the question is asked again at the next try.
+  useCloseOnLock(() => setPending(null));
   useEffect(() => {
     type Ev = { preventDefault: () => void; data: { action: unknown } };
     const nav = navigation as unknown as { addListener: (n: 'beforeRemove', cb: (e: Ev) => void) => () => void };
@@ -36,7 +39,7 @@ export function useLeaveGuard(dirty: boolean, onPause: () => Promise<void> | voi
       open={!!pending}
       onKeep={() => setPending(null)}
       onPause={async () => { const p = pending; setPending(null); await onPause(); p?.proceed(); }}
-      onDiscard={() => { const p = pending; setPending(null); p?.proceed(); }}
+      onDiscard={async () => { const p = pending; setPending(null); await onDiscard?.(); p?.proceed(); }}
     />
   );
   return { dialog, ask, release };

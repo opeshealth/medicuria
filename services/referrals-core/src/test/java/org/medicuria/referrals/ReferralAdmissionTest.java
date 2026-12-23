@@ -42,10 +42,10 @@ class ReferralAdmissionTest{
    assertEquals("identity_denied",code(with(key,"not-a-uuid")),key);
   }
  }
- @Test void grantsOutsideTheClosedVocabularyOrDuplicatedOrEmptyOrOversizedAreRefused(){
-  assertEquals("grant_denied",code(with("medicuria_permissions",List.of("m16:read","m16:root"))));
+ @Test void noKnownGrantOrTooManyAreRefusedAndAnUnknownOneIsIgnored(){
+  // A right this service does not know, or one named twice, takes nothing else away and gives nothing.
+  assertEquals(Set.of("m16:read"),actor(jwt(with("medicuria_permissions",List.of("m16:read","m16:read","m16:root"))),NOW).permissions());
   assertEquals("grant_denied",code(with("medicuria_permissions",List.of("m02:book"))));
-  assertEquals("grant_denied",code(with("medicuria_permissions",List.of("m16:read","m16:read"))));
   assertEquals("grant_denied",code(with("medicuria_permissions",List.of())));
   assertEquals("grant_denied",code(without("medicuria_permissions")));
   var many=new ArrayList<String>();for(int i=0;i<65;i++)many.add("m16:read"+i);

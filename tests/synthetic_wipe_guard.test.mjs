@@ -40,7 +40,8 @@ function sandbox() {
   const stack = join(dir, 'deploy/synthetic');
   mkdirSync(join(stack, 'e2e'), { recursive: true });
   mkdirSync(join(dir, 'bin'));
-  for (const f of ['up.sh', 'upgrade.sh', 'readiness.sh', 'data-guards.sh', 'e2e/up-e2e.sh']) {
+  for (const f of ['up.sh', 'upgrade.sh', 'readiness.sh', 'data-guards.sh', 'e2e/up-e2e.sh', 'install-hospital.sh', 'hospital-settings.sh', 'backup-schedule.sh',
+    'restart-unhealthy.sh', 'restore-server.sh', 'restore-drill.sh', 'compose.staff-signin.yaml', 'compose.identity.yaml', 'compose.limits.yaml', 'compose.backup-share.yaml']) {
     if (existsSync(join(synthetic, f))) copyFileSync(join(synthetic, f), join(stack, f));
   }
   writeFileSync(join(dir, 'bin/docker'), STUB);
@@ -190,7 +191,126 @@ test('compose.pgdata.yaml mounts the named volume where the PostgreSQL 18 image 
   assert.doesNotMatch(readFileSync(join(synthetic, 'compose.yaml'), 'utf8'), /pgdata/);
 });
 
-for (const f of ['up.sh', 'upgrade.sh', 'data-guards.sh', 'e2e/up-e2e.sh']) {
+// --- a new hospital (install-hospital.sh) ---
+function installRun(env = {}, box = sandbox()) {
+  mkdirSync(join(box.dir, 'sets'), { recursive: true }); mkdirSync(join(box.dir, 'share'), { recursive: true });
+  writeFileSync(join(box.dir, 'bin/crontab'), '#!/usr/bin/env bash\nif [ "${1:-}" = -l ]; then echo "no crontab for x" >&2; exit 1; fi\ncat >/dev/null\n');
+  chmodSync(join(box.dir, 'bin/crontab'), 0o755);
+  const fwd = (p) => join(box.dir, p).replaceAll('\\', '/');
+  const r = run(box, 'install-hospital.sh', [], { MEDICURIA_HOSPITAL_ENV: fwd('site/hospital.env'), MEDICURIA_BACKUP_SCHEDULED_ELSEWHERE: '1', ...env });
+  return { ...r, box, fwd, settings: existsSync(fwd('site/hospital.env')) ? readFileSync(fwd('site/hospital.env'), 'utf8') : '' };
+}
+const DECIDED = (box) => ({ MEDICURIA_SYNTHETIC_WEB_HOST: 'emr.hospital.test', MEDICURIA_BACKUP_DIR: join(box.dir, 'sets').replaceAll('\\', '/'),
+  MEDICURIA_BACKUP_PASSPHRASE_FILE: join(box.dir, 'keys/passphrase').replaceAll('\\', '/'), MEDICURIA_BACKUP_KEY_HOLDERS: 'Head of IT, Director',
+  MEDICURIA_BACKUP_NETWORK_DIR: join(box.dir, 'share').replaceAll('\\', '/'), MEDICURIA_BACKUP_SAME_DISK: '1' });
+
+test('install-hospital.sh: without the backup and address decisions nothing starts, and everything missing is listed at once', () => {
+  const r = installRun();
+  assert.equal(r.status, 2, r.out);
+  for (const w of ['WEB_HOST', 'BACKUP_DIR', 'PASSPHRASE_FILE', 'KEY_HOLDERS', 'NETWORK_DIR or']) assert.ok(r.out.includes(w), w);
+  assert.deepEqual(r.calls.filter((c) => /^(compose|run)\b/.test(c)), []);
+  assert.equal(r.settings, '');
+});
+
+test('install-hospital.sh: a new hospital has no sign-in without a password, a named database volume and memory limits, and keeps its settings', () => {
+  const box = sandbox(), r = installRun(DECIDED(box), box);
+  const started = r.calls.filter((c) => /^compose\b.*\sbuild\s/.test(c));
+  assert.ok(started.length > 0, r.out);
+  for (const f of ['compose.pgdata.yaml', 'compose.limits.yaml', 'compose.backup-share.yaml', 'compose.staff-signin.yaml']) assert.ok(started[0].includes('-f ' + f), f);
+  for (const l of ['MEDICURIA_DEMO_LOGIN_FOR=reviewers', 'MEDICURIA_SYNTHETIC_DEMO_PERSONAS=0', 'MEDICURIA_SYNTHETIC_DEMO_RECORDS=0', 'MEDICURIA_SYNTHETIC_PGDATA=1',
+    'MEDICURIA_SYNTHETIC_ISSUER=https://emr.hospital.test:13443/oidc', 'MEDICURIA_DEPLOY_KEEP_BACKUPS=5']) assert.ok(r.settings.split('\n').includes(l), l + '\n' + r.settings);
+  const phrase = readFileSync(join(box.dir, 'keys/passphrase'), 'utf8').trim();
+  assert.ok(phrase.length >= 20);
+  assert.ok(!r.out.includes(phrase) && !r.settings.includes(phrase), 'the passphrase is neither shown nor copied');
+});
+
+test('install-hospital.sh: a second place on a disk of this server is refused before anything starts', () => {
+  const box = sandbox(), r = installRun({ ...DECIDED(box), MEDICURIA_BACKUP_SAME_DISK: '' }, box);
+  assert.equal(r.status, 2, r.out); assert.match(r.out, /a second place on another machine or disk/);
+  assert.deepEqual(r.calls.filter((c) => /^(compose|run)\b/.test(c)), []);
+});
+
+test('install-hospital.sh: a machine that has the stack is refused before anything is written', () => {
+  const box = sandbox(), r = installRun({ ...DECIDED(box), ...HAS_DATA }, box);
+  assert.equal(r.status, 2); assert.equal(r.settings, ''); assert.ok(!existsSync(join(box.dir, 'keys')));
+});
+
+test('upgrade.sh: uses the settings of the hospital as text, and a value given to the command wins', () => {
+  const box = sandbox(), file = join(box.dir, 'h.env');
+  writeFileSync(file, '# c\nMEDICURIA_SYNTHETIC_EXTRA_COMPOSE=compose.staff-signin.yaml,compose.identity.yaml\nMEDICURIA_X=$(touch ran)\nPATH=/nowhere\n');
+  const env = { ...HAS_DATA, MEDICURIA_HOSPITAL_ENV: file.replaceAll('\\', '/') };
+  const r = run(box, 'upgrade.sh', ['web'], env);
+  assert.ok(r.builds[0].includes('-f compose.identity.yaml'), r.out);
+  assert.ok(!existsSync(join(box.stack, 'ran')));
+  assert.ok(!run(sandbox(), 'upgrade.sh', ['web'], { ...env, MEDICURIA_SYNTHETIC_EXTRA_COMPOSE: 'compose.staff-signin.yaml' }).builds[0].includes('identity'));
+});
+
+test('upgrade.sh: makes the login of the portal relay before the new portal starts, and only then; a failure does not stop the update', () => {
+  const relay = (c) => c.includes('db-init /init/portal-dispatcher.sh');
+  const swap = (c) => c.includes('--force-recreate portal-core');
+  for (const fails of ['', '1']) {
+    const box = sandbox();
+    writeFileSync(join(box.dir, 'bin/docker'), STUB.replace('if [ "$1" = compose ]', 'case "$*" in *portal-dispatcher.sh*) [ -z "${STUB_RELAY_FAILS:-}" ] || exit 1 ;; esac\nif [ "$1" = compose ]'));
+    const r = run(box, 'upgrade.sh', ['portal-core'], { STUB_BUILD_OK: '1', STUB_RELAY_FAILS: fails });
+    const calls = readFileSync(box.log, 'utf8').split('\n');
+    assert.equal(calls.filter(relay).length, 1);
+    assert.ok(calls.findIndex((c) => / build portal-core/.test(c)) < calls.findIndex(relay) && calls.findIndex(relay) < calls.findIndex(swap), calls.join('\n'));
+    assert.equal(/portal relay login was not made/.test(JSON.stringify(r)), fails === '1');
+  }
+  const other = sandbox(); run(other, 'upgrade.sh', ['web'], { STUB_BUILD_OK: '1' });
+  assert.ok(!readFileSync(other.log, 'utf8').includes('portal-dispatcher'));
+});
+
+test('restore-server.sh: the login of the portal relay comes after the databases and before the services, and its password is not set before the login is there', () => {
+  const s = readFileSync(join(synthetic, 'restore-server.sh'), 'utf8');
+  const at = ['say "3/5 databases"', 'db-init /init/portal-dispatcher.sh', 'open="$(db psql', 'up -d --no-build --no-deps "${SERVICES[@]}"'].map((x) => s.indexOf(x));
+  assert.ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), String(at));
+  assert.ok(s.includes('sed "/^medicuria_portal_dispatcher /d" db/helper_roles'));
+});
+
+test('restore-server.sh: asks only for the services it started, gives the backup service its volume, and looks for the backup folders first', () => {
+  const s = readFileSync(join(synthetic, 'restore-server.sh'), 'utf8');
+  // db-init, the seeds and the other first-start steps have no container after a restore: the unnamed list would always end in "not ready".
+  assert.match(s, /readiness\.sh --wait "[^"]+" "\$\{SERVICES\[@\]\}"/);
+  assert.match(s, /_backup-archive:\/vol" "\$IMAGE" -c 'chown 10001:10001/);
+  assert.ok(s.indexOf('MEDICURIA_BACKUP_OFFSITE_DIR; do') < s.indexOf('docker volume create'));
+});
+
+test('full_restore_rehearsal.sh: refuses without the written word that the machine may be emptied, and where the stack already is', () => {
+  const box = sandbox();
+  mkdirSync(join(box.stack, 'tests')); copyFileSync(join(synthetic, 'tests/full_restore_rehearsal.sh'), join(box.stack, 'tests/full_restore_rehearsal.sh'));
+  const plain = run(box, 'tests/full_restore_rehearsal.sh');
+  assert.equal(plain.status, 2, plain.out); assert.match(plain.out, /refused/); assert.deepEqual(plain.calls, []);
+  const used = run(box, 'tests/full_restore_rehearsal.sh', [], { ...HAS_DATA, MEDICURIA_RESTORE_REHEARSAL: 'this-machine-may-be-emptied' });
+  assert.equal(used.status, 2, used.out); assert.match(used.out, /already has the stack/);
+  assert.ok(used.calls.every((c) => /^(volume ls|ps) /.test(c)), used.calls.join('\n'));
+});
+
+test('restore-server.sh: refused on a machine that already has the stack', () => {
+  const r = run(sandbox(), 'restore-server.sh', ['/nowhere/medicuria-20260101T000000Z.sha256'], HAS_DATA);
+  assert.equal(r.status, 2); assert.match(r.out, /refused/); assert.deepEqual(r.calls.filter((c) => /^(compose|run|volume create)\b/.test(c)), []);
+});
+
+test('compose.limits.yaml: every long-running service has a limit except the database', () => {
+  const names = (f) => [...readFileSync(join(synthetic, f), 'utf8').replaceAll('\r', '').split(/^services:$/m)[1].split(/^\S/m)[0].matchAll(/^ {2}([a-z0-9-]+):/gm)].map((m) => m[1]);
+  const limited = new Set(names('compose.limits.yaml'));
+  const all = new Set(['compose.yaml', 'compose.e2e.yaml', 'compose.staff-signin.yaml', 'compose.identity.yaml'].flatMap(names));
+  assert.deepEqual([...all].filter((s) => !limited.has(s) && !/^(seed|db-init|.*-(init|seed|authority|probe|handout))$/.test(s)), ['postgres']);
+  assert.deepEqual([...limited].filter((s) => !all.has(s)), []);
+});
+
+test('restart-unhealthy.sh: only a service that failed two looks in a row, a limited number of times, and never when the database is ill', () => {
+  const box = sandbox(), state = join(box.dir, 'state').replaceAll('\\', '/');
+  writeFileSync(join(box.dir, 'bin/docker'), '#!/usr/bin/env bash\nprintf "%s\\n" "$*" >>"$STUB_LOG"\ncase "$1" in ps) printf "%b" "$STUB_SICK" ;; esac\n');
+  const look = (sick, max = '1') => run(box, 'restart-unhealthy.sh', [], { STUB_SICK: sick, MEDICURIA_RESTART_STATE_DIR: state, MEDICURIA_RESTART_HUNG_MAX: max }).calls.filter((c) => c.startsWith('restart')).length;
+  assert.equal(look('a1 web\\n'), 0, 'first look');
+  assert.equal(look('a1 web\\nb2 postgres\\n'), 0, 'the database is ill');
+  assert.equal(look('a1 web\\n'), 1);
+  assert.equal(look('a1 web\\n'), 1, 'no second restart in the hour');
+});
+
+for (const f of ['up.sh', 'upgrade.sh', 'data-guards.sh', 'e2e/up-e2e.sh', 'install-hospital.sh', 'hospital-settings.sh', 'restart-unhealthy.sh', 'restore-server.sh',
+  'tests/full_restore_rehearsal.sh', 'renew-certificates.sh']) {
   test(`bash -n and LF line endings: ${f}`, () => {
     const p = join(synthetic, f);
     assert.equal(spawnSync('bash', ['-n', p], { encoding: 'utf8' }).status, 0);

@@ -50,6 +50,9 @@ public final class StockOfficeFormsService {
   Map.entry("KIT_LINE", new Kind("m22:configure", false, false, true)),
   Map.entry("ITEM_EDIT", new Kind("m22:configure", false, false, true)));
 
+ /** Forms that only take a batch out of the usable stock (StockOfficeService.requireHold). */
+ private static final Set<String> HOLDS = Set.of("QUARANTINE", "BATCH_RECALL");
+
  private final OperationsStore store;
  private final JdbcTemplate jdbc;
  private final StockOfficeService office;
@@ -89,7 +92,8 @@ public final class StockOfficeFormsService {
   if (r == null || r.commandId() == null || r.kind() == null) throw new WorkflowViolation("invalid_stock_form");
   Kind k = KINDS.get(r.kind());
   if (k == null) throw new WorkflowViolation("invalid_stock_form");
-  a.require(k.permission());
+  // Stopping the use of a batch is also the storekeeper's step; every other form keeps its own permission.
+  if (HOLDS.contains(r.kind())) StockOfficeService.requireHold(a); else a.require(k.permission());
   String page = r.page() == null ? "" : r.page();
   if (!page.matches("[a-z0-9-]{1,40}")) throw new WorkflowViolation("invalid_stock_form");
   String subject = r.subjectRef() == null || r.subjectRef().isBlank() ? null : StockOfficeService.code(r.subjectRef().strip());
@@ -123,8 +127,11 @@ public final class StockOfficeFormsService {
    switch (r.kind()) {
     case "DESTRUCTION" -> { if (r.subjectId() != null)
       office.completeDisposal(a, r.subjectId(), "DESTRUCTION-" + id, stepCommand(r.commandId(), "disposal-complete")); }
-    case "QUARANTINE", "BATCH_RECALL" -> office.startRecall(a, new StockOfficeService.RecallRequest(subject,
-      String.valueOf(fields.getOrDefault("why", r.kind().equals("QUARANTINE") ? "Quarantine" : "Recall")), stepCommand(r.commandId(), "recall")));
+    // A quarantine is not a recall: no department is asked for the batch, and closing it gives the stock back.
+    case "QUARANTINE" -> office.startQuarantine(a, new StockOfficeService.RecallRequest(subject,
+      String.valueOf(fields.getOrDefault("why", "Quarantine")), stepCommand(r.commandId(), "recall")));
+    case "BATCH_RECALL" -> office.startRecall(a, new StockOfficeService.RecallRequest(subject,
+      String.valueOf(fields.getOrDefault("why", "Recall")), stepCommand(r.commandId(), "recall")));
     default -> { }
    }
    return view(id);

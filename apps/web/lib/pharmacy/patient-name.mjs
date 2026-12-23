@@ -1,5 +1,6 @@
 // Whose medicine this is. A medicine is never given under a title without the patient's name, so the drawer waits for it and says so.
 // Pure functions only: unit-tested in tests/pharmacy_patient_name_before_giving.test.mjs.
+import {patientNumber} from "../registry/patient-number.mjs";
 
 /** The registry's answer for one patient: a record, null (refused, or no such patient) or undefined (the read failed). */
 export function patientNameOf(record){
@@ -12,7 +13,7 @@ export function patientNameOf(record){
 const TITLE={reading:["Reading the patient’s name…","Lecture du nom du patient…"],failed:["Patient’s name not read","Nom du patient non lu"],
  refused:["Patient’s name not available","Nom du patient indisponible"],unrecorded:["Patient without a recorded name","Patient sans nom enregistré"]};
 export function patientTitle({state,name},ref,lang){
- const short=String(ref??"").slice(0,8);
+ const short=patientNumber(ref);
  return (state==="known"?name:TITLE[state][lang==="fr"?1:0])+(short?" · "+short:"");
 }
 const HOLD={

@@ -75,7 +75,7 @@ function AccountList({st,lang,role}:{st:ReturnType<typeof useStaffAccounts>;lang
  const known=new Set(all.map(a=>a.account_id)),before=(earlier.rows.accounts??[]).filter(r=>!known.has(r.key)),title=t("Staff accounts","Comptes du personnel");
  return <>
   <Head icon="users" title={title} sub={t("Who can sign in, with which job and until when.","Qui se connecte, avec quel poste et jusqu’à quand.")} id="admin-it-h"
-   acts={preparesAccounts(role)&&<Btn primary label={t("New account","Nouveau compte")} icon="plus" onClick={()=>router.push(pageHref("onboarding"))}/>}/>
+   acts={preparesAccounts(role)&&st.phase!=="forbidden"&&<Btn primary label={t("New account","Nouveau compte")} icon="plus" onClick={()=>router.push(pageHref("onboarding"))}/>}/>
   {st.list&&<WhoApproves list={st.list} lang={lang}/>}
   <div className="cx-card">
    {st.phase!=="ready"?<PhaseMessage bare phase={st.phase} lang={lang} onRetry={()=>void st.retry()}/>:<>

@@ -151,7 +151,7 @@ public final class CellEdgeForwarder {
     throw new Denied("clinical_cell_scope_denied");
    List<String> grants=jwt.getClaimAsStringList("medicuria_permissions");
    Number permissionExpiry=jwt.getClaim("medicuria_grant_expires");
-   if(grants==null || grants.isEmpty() || grants.size()>64 ||
+   if(grants==null || grants.isEmpty() || grants.size()>512 ||
       grants.stream().anyMatch(v->v==null || !v.matches("[a-z][a-z0-9:_-]{2,90}")) ||
       permissionExpiry==null || permissionExpiry.longValue()<=now.getEpochSecond() ||
       permissionExpiry.longValue()>now.plusSeconds(900).getEpochSecond())

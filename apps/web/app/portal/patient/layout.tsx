@@ -1,3 +1,4 @@
+/** Title and language of the patient's pages. They are kept out of search engines. */
 import type {Metadata} from "next";
 import {requestLanguage} from "../../../lib/app-shell/request-language";
 

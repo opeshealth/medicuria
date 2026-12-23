@@ -1,3 +1,4 @@
+/** Sends an admission, transfer or discharge command for one visit to the clinical service. */
 import {writeAdtEncounterCommand} from "../../../../../../../lib/adt-commands.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";

@@ -25,6 +25,7 @@ import type {Act,Col} from "./Kit";
 import {CATS,CAT_ICON,catOf,listOf,numv,stateWord,str,useCursorList,useFmt,useGet} from "./data";
 import type {Cat,Row as R} from "./data";
 import {refusal} from "./CashierDesk";
+import {WithoutPrice} from "./BillingGaps";
 import {useFeeAct} from "./ConsultationFee";
 import type {FeeSetup} from "../../../lib/billing-and-cashier/consultation-fee";
 import {useW} from "./words";
@@ -136,6 +137,8 @@ export function PriceListPage(){
    chips={CATS.map(k=>({key:k,label:w(k)}))} chipIcons={CAT_ICON}
    server={{q:list.typed,onQ:list.setTyped,chip,onChip:setChip,counts:chipCounts,sort,onSort:setSort,page:list.page,onPage:list.onPage,total:list.total,all:whole?.total,hasNext:list.hasNext,busy:list.busy}}
    sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={panel}/>
+  {/* What the hospital still has to price: an outpatient is refused these. The hospital sets the price; none is proposed here. */}
+  <WithoutPrice tick={tick} onlyGaps/>
   <Grid2 insight>
    <Chart title={w("Items by category")} sub={w("Number of items")}><HBars rows={byCat} fmt={String} none={w("Nothing yet")}/></Chart>
    <Chart title={w("Price state")} sub={w("Number of items")}><HBars rows={byState} fmt={String} none={w("Nothing yet")}/></Chart>

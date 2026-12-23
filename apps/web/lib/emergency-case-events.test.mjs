@@ -14,6 +14,10 @@ test("route table is fixed",()=>{
  assert.equal(caseEventsUpstream("GET",["cases","AAAAAAAA-0000-4000-8000-000000000001","events"],""),null);
  assert.equal(caseEventsUpstream("GET",["board"],"x=1"),null);
  assert.equal(caseEventsUpstream("GET",["handovers"],""),null);
+ assert.equal(caseEventsUpstream("GET",["patients",P,"events"],"").path,"/api/v1/triage/emergency/patients/"+P+"/events");
+ assert.equal(caseEventsUpstream("GET",["patients",P,"events"],"").capability,"triage:read");
+ assert.equal(caseEventsUpstream("POST",["patients",P,"events"],""),null);assert.equal(caseEventsUpstream("GET",["patients","x","events"],""),null);
+ assert.ok(servesCaseEvents(["patients",P,"events"]));assert.ok(!servesCaseEvents(["patients",P]));
  assert.ok(servesCaseEvents(["board"]));assert.ok(!servesCaseEvents(["handovers"]));assert.ok(!servesCaseEvents(["resuscitations"]));
 });
 
@@ -35,6 +39,11 @@ test("settings body is allowlisted, lists one value per line",()=>{
  assert.equal(parseCaseEventCommand("settings",{...ok,expectedVersion:-1}),null);
  assert.equal(parseCaseEventCommand("settings",{...ok,observationBeds:["OBS 1"]}),null);
  assert.equal(parseCaseEventCommand("settings",{...ok,extra:1}),null);
+});
+
+test("V1310: a police case passes with or without the reference of the request",()=>{
+ assert.deepEqual(parseCaseEventCommand("event",{commandId:K,patientId:P,kind:"POLICE_CASE",code:"PV 12/2026",note:" Brought by the police "}),{commandId:K,patientId:P,kind:"POLICE_CASE",code:"PV 12/2026",note:"Brought by the police"});
+ assert.equal(parseCaseEventCommand("event",{commandId:K,patientId:P,kind:"POLICE_CASE",note:"Road accident"})?.code,undefined);
 });
 
 test("V840 kinds pass: care notes, escalations, second opinions",()=>{

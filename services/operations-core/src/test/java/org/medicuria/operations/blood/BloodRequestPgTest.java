@@ -219,5 +219,10 @@ final class BloodRequestPgTest {
   assertThrows(RuntimeException.class,()->store.emergencyReview(other,made.requestId(),new BloodRequestStore.EmergencyReview(UUID.randomUUID(),"NOT_JUSTIFIED","Other view")));
   store.decide(prepares,made.requestId(),new BloodRequestStore.Decision(UUID.randomUUID(),1,"REFUSE","No stock, synthetic test"));
   assertEquals(3,sent.size());assertEquals(doctor,sent.getLast().to());
+  // Nobody of the blood bank is on shift: they are told all the same, and the doctor reads that they must call.
+  admin().update("UPDATE medicuria_operations.workforce_grants SET shift_from=clock_timestamp()-interval '2 hours',shift_until=clock_timestamp()-interval '1 hour' WHERE cell_id=? AND actor_id=?",cell,bank);
+  sent.clear();
+  store.create(asks,new BloodRequestStore.NewRequest(UUID.randomUUID(),patient,"PACKED_RED_CELLS",1,"URGENT",null,"Bleeding at night, synthetic test",true,null,null));
+  assertEquals(List.of(doctor,bank),sent.stream().map(Sent::to).toList());assertTrue(sent.getFirst().title().startsWith("Nobody of the blood bank is on shift"));
  }
 }

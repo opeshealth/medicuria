@@ -25,6 +25,22 @@ import static org.medicuria.privacy.Rules.*;
 public class PrivacyPlatform {
  public static void main(String[] args){SpringApplication.run(PrivacyPlatform.class,args);}
  @Bean Clock clock(){return Clock.systemUTC();}
+ private static final Set<String> UNKNOWN_SEEN=java.util.concurrent.ConcurrentHashMap.newKeySet();
+ /**
+  * The rights of a verified token this service knows. One it does not know gives nothing and is named once in the server log: it must not lock the
+  * person out, for a job can get a new right before every service runs the version that knows it. Nothing known at all is a refusal.
+  */
+ static Set<String> known(List<?> grants){
+  if(grants==null||grants.isEmpty()||grants.size()>512)throw new Problem("grant_denied");
+  Set<String> kept=new java.util.HashSet<>();
+  for(Object grant:grants){
+   if(grant instanceof String name&&PERMISSIONS.contains(name))kept.add(name);
+   else if(UNKNOWN_SEEN.size()<200&&UNKNOWN_SEEN.add(String.valueOf(grant)))
+    System.getLogger("org.medicuria.grants").log(System.Logger.Level.WARNING,"a right this service does not know was ignored: "+String.valueOf(grant).replaceAll("[^A-Za-z0-9:._-]","?"));
+  }
+  if(kept.isEmpty())throw new Problem("grant_denied");
+  return Set.copyOf(kept);
+ }
  public static Actor actor(Jwt jwt,Instant now){
   if(jwt==null)throw new Problem("identity_denied");
   try {
@@ -32,9 +48,7 @@ public class PrivacyPlatform {
    UUID cell=UUID.fromString(jwt.getClaimAsString("medicuria_cell"));
    UUID facility=UUID.fromString(jwt.getClaimAsString("medicuria_facility"));
    List<String> grants=jwt.getClaimAsStringList("medicuria_permissions");
-   if(grants==null||grants.size()>64||grants.isEmpty())throw new Problem("grant_denied");
-   Set<String> set=new HashSet<>(grants);
-   if(set.size()!=grants.size()||!PERMISSIONS.containsAll(set))throw new Problem("grant_denied");
+   Set<String> set=known(grants);
    Number until=jwt.getClaim("medicuria_grant_expires");
    long sec=now.getEpochSecond();
    if(until==null||until.longValue()<=sec||until.longValue()>sec+900)
@@ -73,7 +87,7 @@ public class PrivacyPlatform {
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
     case "permission_denied","grant_denied","independent_checker_required"->HttpStatus.FORBIDDEN;
     case "not_found"->HttpStatus.NOT_FOUND;
-    case "stale_version","idempotency_collision","invalid_transition","consent_not_active",
+    case "stale_version","idempotency_collision","invalid_transition","consent_not_active","use_limited",
       "authority_evidence_required","privacy_proof_revoked","legal_hold_active",
       "retention_period_running","retention_policy_required","evidence_request_already_decided","evidence_not_issued",
       "evidence_claim_changed","setting_proposal_open","setting_already_decided"->HttpStatus.CONFLICT;

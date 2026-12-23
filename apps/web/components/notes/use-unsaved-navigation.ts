@@ -1,7 +1,9 @@
 "use client";
+/** Asks before a page with unsaved text is left, also by the browser's back button. */
 
 import {useEffect, useRef, type MutableRefObject} from "react";
 import {M05_LEAVE_PROMPT} from "./M05TaskLinks";
+import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address.ts";
 import {confirmAccessible} from "../dashboards/kit";
 
 type EditorNavigation = {
@@ -27,7 +29,7 @@ export function useUnsavedNavigation({dirty, pending, lang}: EditorNavigation) {
     const navigation = (window as Window & {navigation?: EventTarget}).navigation;
 
     function sameRoute(target: URL) {
-      return target.origin === location.origin && target.pathname === location.pathname && target.search === location.search;
+      return target.origin === location.origin && target.pathname === fullAddress().pathname && target.search === fullAddress().search;
     }
 
     function beforeUnload(event: BeforeUnloadEvent) {
@@ -47,7 +49,7 @@ export function useUnsavedNavigation({dirty, pending, lang}: EditorNavigation) {
       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
       if (!anchor || anchor.hasAttribute("download") || (anchor.target && anchor.target.toLowerCase() !== "_self")) return;
       let target: URL;
-      try { target = new URL(anchor.href, location.href); } catch { return; }
+      try { target = linkAddress(anchor); } catch { return; }
       if (target.protocol !== "http:" && target.protocol !== "https:") return;
       if (sameRoute(target) && (anchor.getAttribute("href")?.startsWith("#") || target.hash !== location.hash)) return;
 

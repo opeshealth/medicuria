@@ -55,7 +55,7 @@ export function useM37Inbox(){
   let key=keys.current.get(id);if(!key){key=uuidV4();keys.current.set(id,key);}
   try{
    const r=await fetch(BASE+encodeURIComponent(id)+"/acknowledge",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",body:"{}"});
-   if(r.status>0&&r.status<500)keys.current.delete(id);
+   if(r.status>0&&r.status<500&&r.status!==401)keys.current.delete(id);
    return r.ok;
   }catch{return false;}
  },[]);

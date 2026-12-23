@@ -261,6 +261,24 @@ export function givenSheet(g:Given,{lang,money,when}:Ctx,month:string):Sheet{
   facts:[[at(["Month","Mois"],lang),monthName(month,lang)],...kept.filter(p=>p.rows).map((p):[string,string]=>{const live=p.mine.filter(r=>status(p,r)!=="REJECTED"),t=live.reduce((x,r)=>x.add(r.currency,r[p.amount]),new Sums()).text(money);return [at(p.title,lang),live.length+(t?" · "+t:"")];})],notes};
 }
 
+// ---------------------------------------------------------------- 12. left unpaid at night
+/** The billing words of the state of an account (lib/beds/discharge-payment.mjs says the same on the screen) come with the caller, so there is one set of words. */
+export function leftAtNightSheet(left:Row[],more:boolean,nameOfStaff:(id:unknown)=>string|null,stateWords:(state:string,lang:Lang)=>string,{lang,money,when}:Ctx,month:string|null):Sheet{
+ const rows=left.filter(r=>r.ground==="NIGHT_RELEASE").sort((a,b)=>Date.parse(String(a.leftAt))-Date.parse(String(b.leftAt))),m=amounts(rows,money),then=new Sums(),now=new Sums();
+ for(const r of rows){then.add(r.currencyAtLeaving,r.owedAtLeavingMinor);now.add(r.currency,r.owedMinor);}
+ const one=new Set(rows.flatMap(r=>[cur(r.currency),cur(r.currencyAtLeaving)]).filter(Boolean)).size<=1;
+ const line=(r:Row):Cell[]=>[s(r.patientName),[s(r.wardName)??s(r.wardCode),s(r.bedCode)].filter(Boolean).join(" · ")||null,when.date(r.leftAt)?when.date(r.leftAt)+" "+(when.time(r.leftAt)??""):null,
+  money.text(r.owedAtLeavingMinor,r.currencyAtLeaving,!one),{text:money.text(r.owedMinor,r.currency,!one)??"",bold:true},stateWords(String(r.state),lang),nameOfStaff(r.allowedBy),s(r.reason)];
+ return {cols:[{label:["Patient","Patient"],width:"16%"},{label:["Ward and bed","Service et lit"],width:"13%"},{label:["Left on","Sorti le"],nowrap:true,width:"12%"},m.col(["Owed at leaving","Dû à la sortie"],"11%"),m.col(["Owed now","Dû maintenant"],"11%"),{label:["State","État"],width:"11%"},{label:["Allowed by","Autorisé par"],width:"12%"},{label:["Reason","Motif"]}],
+  sections:[{rows:rows.map(line)}],
+  facts:[[at(["Shown","Affichage"],lang),month?monthName(month,lang)+at([", also those who paid since",", y compris ceux qui ont payé depuis"],lang):at(["Everybody who still owes","Tous ceux qui doivent encore"],lang)],[at(["Patients","Patients"],lang),String(rows.length)],
+   [at(["Owed at leaving in all","Total dû à la sortie"],lang),then.text(money)??""],[at(["Owed now in all","Total dû maintenant"],lang),now.text(money)??""]],
+  notes:[at(["The ward let these patients leave at night with a written reason. The debt stays on the account. This paper names patients: keep it in the finance office.","Le service a laissé sortir ces patients la nuit avec un motif écrit. La somme reste due sur le compte. Ce document nomme des patients : gardez-le au service financier."],lang),
+   ...(more?[cutNote(200,lang,["departures","sorties les plus récentes"])]:[]),
+   ...(rows.some(r=>whole(r.owedMinor)===null||whole(r.owedAtLeavingMinor)===null)?[at(["An amount shown as – is not known, or is in several currencies; it is not in the totals.","Un montant indiqué par – n’est pas connu, ou est en plusieurs devises ; il n’est pas dans les totaux."],lang)]:[]),
+   ...(rows.some(r=>!nameOfStaff(r.allowedBy))?[at(["A person shown as – could not be named from the staff list.","Une personne indiquée par – n’a pas pu être nommée d’après la liste du personnel."],lang)]:[])]};
+}
+
 // ---------------------------------------------------------------- 11. budgets
 export function budgetsSheet(rows:Row[],{lang,money}:Ctx):Sheet{
  const m=amounts(rows,money),cmp=byText(lang),limit=new Sums(),left=new Sums();

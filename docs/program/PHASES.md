@@ -1,5 +1,7 @@
 # MEDICURIA — Canonical Engineering Phases
 
+> **Older document.** Parts of it are wrong now. For the order of work, read [06-quality-and-release.md](../spec/06-quality-and-release.md).
+
 **Status:** planned, not built or certified. **Cadence:** hourly attempts; not one phase guaranteed per hour. Target up to sixty meaningful, independently verified implementation batches per run, reporting fewer when limits or gates prevent them. Multiple phases per run only when their exit gates pass.
 
 ## P00 — Recovery and authoritative inventory

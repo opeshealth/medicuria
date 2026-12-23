@@ -194,14 +194,14 @@ export function theatreRoomSheet(lang:Lang,f:Fmt,entries:TheatreEntry[]):Sheet{
 }
 
 export type TheatreCase={caseId:string;patientRef:string;procedureCode:string;laterality:string;surgeonId:string|null;priority:string;roomCode:string|null;scheduledStart:string|null;scheduledEnd:string|null;state:string};
-export type PatientName={patientId:string;legalName?:unknown;dateOfBirth?:unknown;estimatedAgeYears?:unknown};
+export type PatientName={patientId:string;legalName?:unknown;dateOfBirth?:unknown;estimatedAgeYears?:unknown;patientNumber?:unknown};
 export type StaffPerson={practitionerId:string;displayName:string};
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const isPatientId=(v:string)=>UUID.test(v);
-/** The record number the staff see on every screen; a reference from outside is printed as it was written. */
-const record=(ref:string)=>isPatientId(ref)?ref.slice(0,8).toUpperCase():ref;
+/** The hospital patient number the registry gave with the name; a reference from outside is printed as it was written. */
+const record=(ref:string,p:PatientName|undefined)=>isPatientId(ref)?text(p?.patientNumber)??"—":ref;
 const patientOf=(names:PatientName[]|null,ref:string)=>names?.find(n=>String(n.patientId).toLowerCase()===ref.toLowerCase());
-const unnamed=(lang:Lang)=>at(lang,["Some patient names could not be read for your job: the record number stands for them.","Certains noms de patients n’ont pas pu être lus pour votre poste : le numéro de dossier les remplace."]);
+const unnamed=(lang:Lang)=>at(lang,["Some patient names could not be read for your job.","Certains noms de patients n’ont pas pu être lus pour votre poste."]);
 const label=(lang:Lang,entries:TheatreEntry[],kind:string,code:string|null)=>{const e=code?entries.find(x=>x.kind===kind&&x.code===code):undefined;return e?named(lang,e.labelEn,e.labelFr):spaced(code);};
 
 export function programmeSheet(lang:Lang,f:Fmt,day:string,cases:TheatreCase[],entries:TheatreEntry[],names:PatientName[]|null,staff:StaffPerson[]|null):Sheet{
@@ -213,7 +213,7 @@ export function programmeSheet(lang:Lang,f:Fmt,day:string,cases:TheatreCase[],en
  const surgeon=(id:string|null)=>id?text(staff?.find(s=>s.practitionerId.toLowerCase()===id.toLowerCase())?.displayName):null;
  const noRoom=at(lang,["No room yet","Pas encore de salle"]);
  const sections=grouped(lang,kept,c=>c.roomCode??"",k=>k?label(lang,entries,"ROOM",k)??noRoom:noRoom,[],c=>{const p=patientOf(names,c.patientRef),end=clock(c.scheduledEnd,f);
-  return [(clock(c.scheduledStart,f)??"–")+(end?" – "+end:""),{text:text(p?.legalName)??"",bold:true},record(c.patientRef),born(p),label(lang,entries,"PROCEDURE",c.procedureCode),SIDE[c.laterality]?at(lang,SIDE[c.laterality]):null,urgency(c.priority),surgeon(c.surgeonId),STATE[c.state]?at(lang,STATE[c.state]):null];});
+  return [(clock(c.scheduledStart,f)??"–")+(end?" – "+end:""),{text:text(p?.legalName)??"",bold:true},record(c.patientRef,p),born(p),label(lang,entries,"PROCEDURE",c.procedureCode),SIDE[c.laterality]?at(lang,SIDE[c.laterality]):null,urgency(c.priority),surgeon(c.surgeonId),STATE[c.state]?at(lang,STATE[c.state]):null];});
  const notes:string[]=[];
  if(off)notes.push(at(lang,["Cancelled operations are not printed: "+off+".","Les interventions annulées ne sont pas imprimées : "+off+"."]));
  if(kept.some(c=>!text(patientOf(names,c.patientRef)?.legalName)))notes.push(unnamed(lang));
@@ -253,6 +253,6 @@ export function implantSheet(lang:Lang,f:Fmt,month:string,items:Implant[],entrie
  const rows=[...items].sort((a,b)=>a.recordedAt.localeCompare(b.recordedAt));
  const [y,m]=month.split("-").map(Number),words=new Intl.DateTimeFormat(lang==="fr"?"fr":"en-GB",{timeZone:"UTC",month:"long",year:"numeric"}).format(new Date(Date.UTC(y,m-1,1)));
  return {cols:[{label:["Recorded on","Enregistré le"],width:"11%",nowrap:true},{label:["Implant","Implant"]},{label:["Batch or serial number","Lot ou numéro de série"],width:"18%"},{label:["Patient","Patient"],width:"20%"},{label:["Record no.","N° de dossier"],width:"11%"},{label:["Procedure","Intervention"],width:"20%"}],
-  sections:[{rows:rows.map(i=>[dayOf(i.recordedAt,f),i.description,i.lotOrSerial,text(patientOf(names,i.patientRef)?.legalName),record(i.patientRef),label(lang,entries,"PROCEDURE",i.procedureCode)])}],
+  sections:[{rows:rows.map(i=>[dayOf(i.recordedAt,f),i.description,i.lotOrSerial,text(patientOf(names,i.patientRef)?.legalName),record(i.patientRef,patientOf(names,i.patientRef)),label(lang,entries,"PROCEDURE",i.procedureCode)])}],
   facts:[[at(lang,["Month","Mois"]),words],[at(lang,["Implants recorded","Implants enregistrés"]),String(rows.length)]],notes:rows.some(i=>!text(patientOf(names,i.patientRef)?.legalName))?[unnamed(lang)]:[]};
 }

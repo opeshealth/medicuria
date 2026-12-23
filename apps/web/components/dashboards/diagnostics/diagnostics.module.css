@@ -184,4 +184,6 @@
 .pick{display:inline-flex;align-items:center}
 .detailHead{margin:0;font-size:var(--type-card-title);line-height:var(--lh-card-title);font-weight:var(--weight-title)}
 @media(max-width:767px),(pointer:coarse){.segments button{min-height:48px}}
+/* Below 1200px no words are smaller than the shared helper size (14px). */
+@media(max-width:1199px){.expandBtn,.counts h4,.filterChip,.filterChipActive,.clearChip,.toggleChip,.toggleChipActive,.chipPrimary,.chipUrgent,.chipAction,.calloutBox,.qcOperator,.qcShift,.qcSummary{font-size:var(--type-helper)}}
 @media(forced-colors:active){.segments button{border-color:CanvasText}}

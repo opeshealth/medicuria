@@ -162,12 +162,17 @@ public class Api {
  // ---- order care: prescriber questions, holds, pharmacist notes, medication review decisions (drawn pages)
  @GetMapping("/orders/{order}/care")
  public ResponseEntity<Map<String,Object>> orderCare(@PathVariable UUID order,@AuthenticationPrincipal Jwt jwt){return ok(dispense.orderCare(actor(jwt),order));}
+ @GetMapping("/orders/{order}/delivery")
+ public ResponseEntity<Map<String,Object>> orderDelivery(@PathVariable UUID order,@AuthenticationPrincipal Jwt jwt){return ok(dispense.orderDelivery(actor(jwt),order));}
  @GetMapping("/questions/open")
  public ResponseEntity<List<Map<String,Object>>> openQuestions(@AuthenticationPrincipal Jwt jwt){return ok(dispense.openQuestions(actor(jwt)));}
  @GetMapping("/orders/{order}/questions")
  public ResponseEntity<List<Map<String,Object>>> questionsOf(@PathVariable UUID order,@AuthenticationPrincipal Jwt jwt){return ok(dispense.questionsOf(actor(jwt),order));}
  @PostMapping("/orders/{order}/questions")
  public ResponseEntity<Object> askDoctor(@PathVariable UUID order,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.AskDoctor b,@AuthenticationPrincipal Jwt jwt){return out(dispense.askDoctor(actor(jwt),key(k),order,req(b)));}
+ /** The question is saved but its message did not reach the doctor: send it again. Never a second message. */
+ @PostMapping("/questions/{id}/tell-doctor")
+ public ResponseEntity<Map<String,Object>> tellDoctor(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@AuthenticationPrincipal Jwt jwt){return ok(dispense.tellAgain(actor(jwt),key(k),id));}
  @PostMapping("/questions/{id}/reply")
  public ResponseEntity<Object> replyQuestion(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.ReplyQuestion b,@AuthenticationPrincipal Jwt jwt){return out(dispense.replyQuestion(actor(jwt),key(k),id,req(b)));}
  @GetMapping("/orders/{order}/holds")

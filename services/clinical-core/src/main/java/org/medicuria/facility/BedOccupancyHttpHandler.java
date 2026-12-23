@@ -9,7 +9,7 @@ import java.util.*;
 import java.util.regex.Pattern;
 import org.medicuria.http.BearerAdmission;
 import org.medicuria.http.ClinicalResponse;
-import org.medicuria.registration.PatientRegistryHttpHandler;
+import org.medicuria.http.StrictJson;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -97,7 +97,7 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
  private static int statusFor(String code){
   return switch(code){
    case "permission_denied","ward_privilege_required","second_person_required"->403;case "proposal_open","already_decided"->409;case "not_found","patient_not_found"->404;
-   case DischargePaymentCheck.WAITING,DischargePaymentCheck.SILENT,DischargePaymentCheck.NOT_A_TRANSFER,DischargePaymentCheck.DEATH_MISSING,"discharge_not_authorized","bed_occupied","encounter_already_placed","command_id_reused","conflict","stale_revision","already_released","patient_merged","patient_deceased","bed_not_clean","bed_out_of_service","ward_closed","not_placed","same_bed","no_change","consent_required","encounter_unverified","encounter_patient_mismatch","admission_not_approved","bed_not_proposed","encounter_not_active"->409;
+   case BedOccupancyJdbc.NOT_A_RELEASE,DischargePaymentCheck.WAITING,DischargePaymentCheck.SILENT,DischargePaymentCheck.NOT_A_TRANSFER,DischargePaymentCheck.NIGHT_CLOSED,DischargePaymentCheck.DEATH_MISSING,"discharge_not_authorized","bed_occupied","encounter_already_placed","command_id_reused","conflict","stale_revision","already_released","patient_merged","patient_deceased","bed_not_clean","bed_out_of_service","ward_closed","not_placed","same_bed","no_change","consent_required","encounter_unverified","encounter_patient_mismatch","admission_not_approved","bed_not_proposed","encounter_not_active"->409;
    case "invalid_input","invalid_reason","constraint_violation","note_required"->422;
    default->503;
   };
@@ -149,7 +149,7 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
    if(!read){
     byte[] raw=x.getRequestBody().readNBytes(4097);
     if(raw.length>4096||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
-    try{body=PatientRegistryHttpHandler.parse(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+    try{body=StrictJson.parse(raw,16,400,Set.of("withoutPayment"));}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    }
    var svc=new BedOccupancyJdbc(connections.forActor(a),guard).dischargePayment(billing).stay(stay);
    var boardSvc=new WardBoardJdbc(connections.forActor(a));

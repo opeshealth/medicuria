@@ -3,7 +3,7 @@
  * workbenches use) are listed; a row's tone comes from its stored status, never from its wording (COLOURS.md). Nothing is invented: an area
  * whose read failed shows "Not read", never zero.
  */
-import {Activity,Ambulance,ArrowLeftRight,Banknote,BookOpen,Check,ChefHat,CircleAlert,Clipboard,Clock,Droplet,Eye,FileBadge,FileCheck,FilePlus,FileText,FlaskConical,FolderCheck,Gavel,Globe2,HeartHandshake,IdCard,Inbox,Landmark,ListChecks,Map as MapIcon,PhoneCall,Receipt,RefreshCw,Replace,Route,ScanLine,Send,ShieldCheck,TestTubeDiagonal,TriangleAlert,Truck,Users,Utensils} from "lucide-react";
+import {Activity,Ambulance,ArrowLeftRight,Banknote,BookOpen,Check,ChefHat,CircleAlert,Clipboard,Clock,Droplet,Eye,FileBadge,FileCheck,FilePlus,FileText,FlaskConical,FolderCheck,Gavel,Globe2,HeartHandshake,IdCard,Inbox,Landmark,ListChecks,Map as MapIcon,PhoneCall,ReceiptText as Receipt,RefreshCw,Replace,Route,ScanLine,Send,ShieldCheck,TestTubeDiagonal,TriangleAlert,Truck,Users,Utensils} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 
 export type Both={en:string;fr:string};

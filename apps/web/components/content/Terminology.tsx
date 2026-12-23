@@ -5,7 +5,7 @@ import {call,contentChecksum,newKey,parseConceptCsv} from "../../lib/content/cli
 import type {Failure,Page} from "../../lib/content/client";
 import {enumLabel,safetyLabel} from "../../lib/content/i18n";
 import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
-import {FacilityDateTimeInput} from "../dashboards/kit";
+import {facilityInputToIso,FacilityDateTimeInput,facilityNowInput} from "../dashboards/kit";
 import {ConceptPicker} from "./pickers";
 
 type Sys={id:string;systemUri:string;name:string;licensingClass:string;rejectedImports:number;effectiveVersion:null|{id:string;versionLabel:string;conceptCount:number}};
@@ -21,7 +21,7 @@ function Inner(){
  const [pick,setPick]=useState<{versionId:string;code:string}|null>(null);
  const [failure,setFailure]=useState<Failure|null>(null);const [done,setDone]=useState<string|null>(null);const [busy,setBusy]=useState(false);
  const [reg,setReg]=useState({uri:"",name:"",licensing:"OPEN",licenseRef:""});
- const [imp,setImp]=useState({label:"",from:new Date().toISOString().slice(0,16),provenance:"",csv:"code,status,displayEn,displayFr,parent,synonyms\n"});
+ const [imp,setImp]=useState({label:"",from:facilityNowInput(),provenance:"",csv:"code,status,displayEn,displayFr,parent,synonyms\n"});
  const [sum,setSum]=useState("");
  const [map,setMap]=useState({targetVersion:"",targetCode:"",relation:"EQUIVALENT"});
  const [mapStatus,setMapStatus]=useState("PROPOSED");const [mapPage,setMapPage]=useState(0);
@@ -143,7 +143,7 @@ function Inner(){
       <p className={styles.hint}>{t("tm.checksum")}: <span className={styles.mono}>{sum||"—"}</span> · {parsed.concepts.length}</p>
       {parsed.problems.length>0&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status"><strong>{t("tm.csvProblems")}</strong><ul>{parsed.problems.slice(0,10).map((p,i)=><li key={i}>{p}</li>)}</ul></div>}
       <div className={styles.actions}><ActionButton icon={Upload} label={t("tm.importAction")} reason={impReason} busy={busy}
-       onClick={()=>void run(()=>call("POST",`code-systems/${sys.id}/imports`,{key:impKey.current,body:{versionLabel:imp.label,declaredChecksum:sum,effectiveFrom:new Date(imp.from).toISOString(),provenance:imp.provenance.trim(),concepts:parsed.concepts}}),()=>{impKey.current=newKey();setDone(t("tm.importDone"));systems.reload();hits.reload();})}/></div>
+       onClick={()=>void run(()=>call("POST",`code-systems/${sys.id}/imports`,{key:impKey.current,body:{versionLabel:imp.label,declaredChecksum:sum,effectiveFrom:new Date(facilityInputToIso(imp.from)).toISOString(),provenance:imp.provenance.trim(),concepts:parsed.concepts}}),()=>{impKey.current=newKey();setDone(t("tm.importDone"));systems.reload();hits.reload();})}/></div>
      </form>}
      {sys&&<><h3>{t("tm.versions")}</h3>
       {versions.data&&<ul className={styles.list}>{versions.data.map((v:any)=><li key={v.id} className={styles.card}>

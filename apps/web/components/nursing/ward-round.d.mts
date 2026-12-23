@@ -29,6 +29,7 @@ export function readNumber(v:unknown):number|null;
 export function validateCheck(kindId:string,values?:Values):{ok:boolean;errors:Record<string,string>};
 export function initialValues(kindId:string):Values;
 export function entryAnswers(kindId:string,values?:Values):Record<string,string|number|null>|null;
+export function inChartUnits(kindId:string,values?:Values,glucoseUnit?:"MMOL_L"|"G_L"|"MG_DL"):Values;
 export function observationEntries(kindId:string,values?:Values):{context:string|null;entries:ObservationEntry[]}|null;
 export function fluidTotals(values?:Values):{inMl:number;outMl:number;balance:number};
 export function newsFor(values?:Values,who?:{age?:number|null;pregnant?:boolean}|null):News|null;
@@ -40,6 +41,8 @@ export function checksFor(role:Role,plan:Plan|null|undefined):{ids:CheckId[];pla
 export function listedChecks(plan:Plan|null|undefined):Map<CheckId,PlanCheck>;
 export function toCheckToday(plan:Plan|null|undefined):{kind:CheckId;dueAt:string|null}[];
 export function ordersOf(plan:Plan|null|undefined):{kind:CheckId;reason:string|null;dueAt:string|null}[];
+export function vitalsTime(nextRoundDueAt:string|null|undefined,plan:Plan|null|undefined):string|null|undefined;
+export function vitalsDueCount(times:readonly (string|null|undefined)[],now?:number):number|null;
 export function overdue(dueAt:string|null|undefined,now?:number):boolean;
 export function reasonError(reason:unknown):"reasonShort"|"reasonLong"|null;
 export const WARD_CHECK_ROUTES:{readonly checks:(id:string)=>string;readonly entries:(id:string)=>string;readonly settings:()=>string};

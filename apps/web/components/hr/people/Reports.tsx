@@ -9,7 +9,7 @@ import {call} from "../../../lib/hr/client";
 import {bySex,hourTotals,movedThisYear,staffCost,type PaySummary} from "../../../lib/hr/people/report-figures";
 import {facilityToday} from "../../../lib/facility-profile";
 import {DwCard,DwEmpty,DwHead} from "../dw/Dw";
-import {Bars,Btn,NotConnected,Row} from "./blocks";
+import {Bars,Btn,Row} from "./blocks";
 import {usePeople} from "./Frame";
 import {icon} from "./icons";
 import {cellValue,exportCsv,fmtDate,useOrg,useRows,type RowsState} from "./lists";
@@ -30,10 +30,10 @@ export function Reports(){
  const byDept=count(active.map(s=>dept(s.departmentCode))),byJob=count(active.map(s=>s.positionTitle)).slice(0,10);
  const lc=col("leave")!;
  const byLeave=count(leave.rows.map(r=>statusOf(lc,r.status).l[lang==="fr"?1:0]));
- const staffDoc=()=>p.openPreview({name:t("Staff register","Registre du personnel"),no:"REG-"+new Date().getFullYear(),title:t("STAFF REGISTER","REGISTRE DU PERSONNEL"),body:
+ const staffDoc=()=>p.openPreview({name:t("Staff register","Registre du personnel"),no:"REG-"+facilityToday().slice(0,4),title:t("STAFF REGISTER","REGISTRE DU PERSONNEL"),body:
   <table><thead><tr><th>{t("Staff ID","Matricule")}</th><th>{t("Name","Nom")}</th><th>{t("Job","Poste")}</th><th>{t("Department","Service")}</th><th>{t("Hired","Embauché le")}</th></tr></thead>
    <tbody>{(staff?.rows??[]).map(s=><tr key={s.id}><td>{s.staffNumber}</td><td>{s.familyName} {s.givenName}</td><td>{s.positionTitle}</td><td>{dept(s.departmentCode)}</td><td>{hireDateText(s,lang==="fr",d=>fmtDate(d,lang))}</td></tr>)}</tbody></table>});
- const leaveDoc=()=>p.openPreview({name:t("Leave register","Registre des congés"),no:"LV-"+new Date().getFullYear(),title:t("LEAVE REGISTER","REGISTRE DES CONGÉS"),body:
+ const leaveDoc=()=>p.openPreview({name:t("Leave register","Registre des congés"),no:"LV-"+facilityToday().slice(0,4),title:t("LEAVE REGISTER","REGISTRE DES CONGÉS"),body:
   <table><thead><tr><th>{t("Employee","Employé")}</th><th>{t("First day","Premier jour")}</th><th>{t("Last day","Dernier jour")}</th><th>{t("Status","Statut")}</th></tr></thead>
    <tbody>{leave.rows.map(r=><tr key={r.id}><td>{r.staffName??"—"}</td><td>{cellValue(lc.fields.find(f=>f.k==="from")!,r.f.from,lang,org)}</td><td>{cellValue(lc.fields.find(f=>f.k==="to")!,r.f.to,lang,org)}</td><td>{statusOf(lc,r.status).l[lang==="fr"?1:0]}</td></tr>)}</tbody></table>});
  const deptOf=useMemo(()=>new Map((staff?.rows??[]).map(s=>[s.id,s.departmentCode])),[staff]);

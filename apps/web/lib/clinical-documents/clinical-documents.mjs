@@ -5,6 +5,7 @@
  * Pure helpers only: no clinical rule, values are shown as recorded. A source whose read fails is reported; it is never turned into
  * "no documents". Imaging reports have no patient-scoped read yet (see IMAGING_GAP).
  */
+import {inChart} from "../patients/chart-of.mjs";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const STATUSES=new Set(["DRAFT","REVIEW","READY","SIGNED","AMENDED","ENTERED_IN_ERROR"]);
 /** At most this many visits are read, so a long history cannot flood the service. */
@@ -32,7 +33,7 @@ export function statusGroup(status){
 /** The patient's visits to read, most recent first. */
 export function visitsToRead(rows,patient,max=MAX_VISITS){
  if(!Array.isArray(rows))return [];
- return rows.filter(r=>isObject(r)&&same(r.patientId,patient)&&UUID.test(r.encounterId??""))
+ return rows.filter(r=>isObject(r)&&inChart(r,patient)&&UUID.test(r.encounterId??""))
   .sort((a,b)=>(time(b.startedAt)||time(b.updatedAt))-(time(a.startedAt)||time(a.updatedAt)))
   .slice(0,max);
 }
@@ -111,7 +112,7 @@ export function dischargeDoc(body,patient,visit){
 /** The patient's laboratory orders, newest first; null when the answer is not an order list. */
 export function labOrders(body,patient){
  if(!isObject(body)||!Array.isArray(body.orders))return null;
- return body.orders.filter(o=>isObject(o)&&same(o.patientId,patient)&&UUID.test(o.orderId??""))
+ return body.orders.filter(o=>isObject(o)&&inChart(o,patient)&&UUID.test(o.orderId??""))
   .sort((a,b)=>time(b.requestedAt)-time(a.requestedAt));
 }
 

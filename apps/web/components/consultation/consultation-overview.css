@@ -49,15 +49,22 @@
 .cvw-step[data-step-state="saved"] .cvw-secondary{border-color:var(--success-border)}
 .cvw-primary{background:var(--action);color:var(--on-action)}
 .cvw-primary:hover{background:var(--action-hover)}
+/* The drawn sheet gives every button under the pointer a light background; a navy button keeps its white words readable. */
+.cvw .cvw-primary.cvw-primary:hover:not(:disabled),.cvw .cvw-bar .cvw-step-end .cvw-secondary.cvw-secondary:hover:not(:disabled){background-color:var(--navy-hover-drawn);color:var(--surface)}
+.cvw .cvw-doc-view.cvw-doc-view[aria-pressed="true"]:hover{background-color:var(--navy);color:var(--surface)}
 .cvw-secondary{background:var(--surface);color:var(--navy);border-color:var(--control-border)}
 .cvw-secondary:hover{background:var(--surface-subtle)}
 /* A step's hidden "saved" label stays inside its step: without this it widened the whole page on a phone. */
-.cvw-step{position:relative}
+.cvw-step,.cvw-done-pill,.cvw-todo-item,.cvw{position:relative}
 .cvw-table-wrap{overflow-x:auto;border:1px solid var(--divider);border-radius:var(--radius-card);background:var(--surface)}
 .cvw-table{width:100%;border-collapse:collapse;font-size:var(--type-small)}
 .cvw-table th,.cvw-table td{padding:var(--space-3);text-align:left;border-bottom:1px solid var(--divider);vertical-align:top}
 .cvw-table th{background:var(--surface-subtle);font-weight:var(--weight-title)}
 .cvw-table tr:last-child td{border-bottom:0}
+/* A column is never narrower than its longest word, and a state stays on one line; the two row actions stand one under the other when there is no room. */
+.cvw-table :is(th,td),.cvw-table :is(th,td) *{overflow-wrap:break-word;word-break:normal;min-width:auto}
+.cvw-table .cvw-tags>*,.cvw-table .cvw-row-actions>*{white-space:nowrap}
+.cvw-row-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 .cvw :is(a,button):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .cvw-step-label{min-width:0;text-align:left}
 /* One main column for the current step, a context column (allergies, vitals, medicines) beside it on wide screens, below it otherwise. */
@@ -120,6 +127,8 @@
  .cvw-table tr:last-child{border-bottom:0}
  .cvw-table td{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:var(--space-2);padding:var(--space-1) var(--space-3);border-bottom:0}
  .cvw-table td::before{content:attr(data-label);font-weight:var(--weight-title);color:var(--text-muted)}
+ .cvw-table :is(th,td),.cvw-table :is(th,td) *{min-width:0}
+ .cvw-table .cvw-row-actions>*{white-space:normal}
 }
 @media print{
  .cvw-noprint,.cvw-pick,.cvw-tabs{display:none}
@@ -238,3 +247,114 @@
 .cvw-flow-subs button{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height-row)}
 .cvw-flow-subs svg{width:16px;height:16px}
 @media (max-width:767px){.cvw-flow-list[data-steps="5"]{grid-template-columns:minmax(0,1fr)}.cvw-flow-subs button{min-height:48px}}
+
+/* ---- The consultation on one page (ConsultationOnePage.tsx, 2-doctor.html `onePage` and `journeyPage`). Measures from the drawing: cards with a 1px
+   border, radius 10, padding 10px 12px, 8px apart; columns 330 / rest / 500 at the drawn 1398px. The columns shrink in the same proportion, so the
+   page never scrolls sideways beside the sidebar. Fields are 44px (48px on a phone) where the drawing has 36px: the smallest target allowed. */
+.cv1{display:grid;gap:8px;min-width:0}
+.cv1-grid{display:grid;grid-template-columns:minmax(0,33fr) minmax(0,56fr) minmax(0,50fr);gap:8px;align-items:start}
+.cv1-col{display:grid;gap:8px;align-content:start;min-width:0}
+.cv1-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
+.cv1-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:start}
+.cv1-box{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface);min-width:0}
+.cv1-head{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.cvw .cv1-head h3{flex:1;margin:0;font-size:15px;line-height:1.3;font-weight:700;color:var(--text)}
+.cv1-n{display:flex;align-items:center;justify-content:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--navy);color:var(--surface);font-size:12px;font-weight:700}
+/* The tick of "Vital signs" is white on the navy circle, like the numbers; without this it took the navy of every icon and was not seen. */
+.cvw .cv1-n svg{width:14px;height:14px;stroke-width:3;color:inherit}
+.cvw .cv1-icon{width:18px;height:18px;color:var(--navy)}
+.cv1-muted{margin:0;font-size:12.5px;line-height:1.4;color:var(--muted)}
+.cvw .cv1-link{display:inline-flex;align-items:center;gap:4px;min-height:var(--control-height);margin-block:-11px;padding:0 4px;border:0;background:none;color:var(--link);font-size:12.5px;font-weight:600;cursor:pointer}
+.cvw .cv1-link svg{width:15px;height:15px}
+.cv1-drop-more .cv1-link{margin-block:0;width:100%;padding:0 10px}
+/* Vital signs: two tiles in a row, red when out of range. */
+.cv1-vitals{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.cv1-vitals li{display:flex;align-items:center;gap:7px;padding:5px 8px;border-radius:8px;background:var(--surface-hover);color:var(--text)}
+.cv1-vitals li[data-abnormal]{background:var(--danger-bg);color:var(--danger)}
+.cvw .cv1-vitals svg{width:19px;height:19px}
+.cv1-vitals li>span{font-size:11px;line-height:1.25}
+.cv1-vitals b{display:block;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.cv1-safety{display:grid;gap:6px;justify-items:start;font-size:13px;line-height:1.45}
+.cv1-safety p{margin:0}
+.cv1-pill{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:4px 10px;border-radius:6px;font-size:13.5px;font-weight:700;background:var(--danger-bg);color:var(--danger)}
+.cv1-pill[data-tone="good"]{background:var(--success-bg);color:var(--success)}
+/* Written on the page: history and examination 92px, the plan 74px, the radiologist's question 44px. */
+.cvw .cv1-area.cv1-area{display:block;width:100%;height:92px;min-height:44px;margin:0 0 6px;padding:9px 12px;border:1px solid var(--control-border);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;font-size:13.5px;line-height:1.45;resize:vertical}
+.cvw .cv1-area.cv1-area[data-size="p"]{height:74px;margin-top:6px}
+.cvw .cv1-area.cv1-area[data-size="s"]{height:44px;margin-top:6px}
+.cv1-area::placeholder,.cv1-pick input::placeholder{color:var(--muted);opacity:1}
+.cv1-area:read-only{background:var(--surface-subtle)}
+.cv1[data-consult-view="steps"] .cv1-areas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cv1[data-consult-view="steps"] .cv1-area[data-size="h"]{height:120px}
+.cv1-saved{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0;font-size:12.5px;line-height:1.4;color:var(--muted)}
+.cvw .cv1-saved svg{width:15px;height:15px;color:var(--success)}
+.cv1-fail{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--danger-border);border-radius:8px;background:var(--danger-bg);color:var(--danger-fg);font-size:13px;line-height:1.4}
+.cv1-fail>span{flex:1 1 180px}
+/* The search field with its list (SearchPick.tsx). */
+.cv1-pick{position:relative;margin-bottom:6px}
+.cvw .cv1-pick input{width:100%;height:var(--control-height);min-height:var(--control-height);padding:0 34px 0 38px;border:1px solid var(--control-border);border-radius:6px;background:var(--surface);color:var(--text);font-size:13.5px;text-overflow:ellipsis}
+.cvw .cv1-pick-icon,.cvw .cv1-pick-arrow{position:absolute;top:calc((var(--control-height) - 18px)/2);width:18px;height:18px;color:var(--navy);pointer-events:none}
+.cv1-pick-icon{left:11px}
+.cv1-pick-arrow{right:10px}
+.cv1-drop{position:absolute;left:0;right:0;top:calc(var(--control-height) + 3px);z-index:var(--layer-menu);max-height:300px;overflow:auto;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface)}
+.cv1-drop-say{margin:0;padding:10px;font-size:13px;color:var(--muted)}
+.cv1-drop-group{margin:0;padding:4px 10px;background:var(--surface-subtle);font-size:12px;font-weight:700}
+.cv1-opt{display:flex;align-items:center;gap:9px;min-height:var(--control-height);padding:7px 10px;border-bottom:1px solid var(--surface-subtle);font-size:13.5px;cursor:pointer}
+.cv1-opt>span{flex:1}
+.cv1-opt small{display:block;font-size:12px;color:var(--muted)}
+.cvw .cv1-opt svg{width:18px;height:18px;color:var(--navy)}
+.cv1-opt:hover,.cv1-opt[data-at]{background:var(--surface-hover)}
+.cv1-opt[data-at]{outline:2px solid var(--focus);outline-offset:-2px}
+.cv1-opt[aria-selected="true"]{background:var(--selected-bg);font-weight:700}
+.cv1-drop-more{position:sticky;bottom:0;border-top:1px solid var(--border);background:var(--surface)}
+/* Chosen and sent lines: 13px, a light rule between; the state is a word with an icon, never a colour alone. */
+.cv1-lines{list-style:none;margin:0;padding:0}
+.cv1-lines li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-height:32px;padding:3px 0;border-bottom:1px solid var(--surface-subtle);font-size:13px;line-height:1.4}
+.cv1-line-name{flex:1 1 120px;font-weight:600}
+.cv1-state{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:6px;background:var(--warning-bg);color:var(--warning);font-size:12px;font-weight:700}
+.cvw .cv1-state svg{width:14px;height:14px}
+.cv1-state[data-tone="good"]{background:var(--success-bg);color:var(--success)}
+.cv1-state[data-tone="urgent"]{background:var(--danger-bg);color:var(--danger)}
+.cvw .cv1-view{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height-row);padding:0 10px;border:1px solid var(--border-strong);border-radius:5px;background:var(--surface);color:var(--text);font-size:12.5px;font-weight:600;text-decoration:none}
+.cvw .cv1-view svg{width:16px;height:16px}
+.cvw .cv1-x{display:inline-flex;align-items:center;justify-content:center;width:var(--control-height-row);height:var(--control-height-row);padding:0;border:0;border-radius:5px;background:none;color:var(--muted);cursor:pointer}
+.cv1-dx{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px;font-size:13px}
+.cvw .cv1-dx select{width:auto;min-height:var(--control-height);padding:0 8px;border:1px solid var(--control-border);border-radius:6px;background:var(--surface);font-size:13px}
+.cvw .cv1-send{background-color:var(--navy);border-color:var(--navy);color:var(--surface);width:100%;justify-content:center;cursor:pointer;font-size:13.5px}
+.cv1-lines-text{white-space:pre-line}
+/* The drawn steps: six in a row, 54px, the 30px round icon; green once done, navy for the open one. */
+.cv1-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.cvw .cv1-step.cv1-step{display:flex;align-items:center;gap:8px;width:100%;min-height:54px;height:100%;padding:6px 10px;border:1px solid var(--border-strong);border-radius:10px;background-color:var(--surface);color:var(--text);font-size:13px;font-weight:600;text-align:start;cursor:pointer}
+.cv1-step-i{display:flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;border-radius:50%;background:var(--selected-bg);color:var(--navy)}
+.cvw .cv1-step-i svg{width:17px;height:17px}
+.cvw .cv1-step.cv1-step[data-done]{background-color:var(--success-bg);border-color:var(--success-border)}
+.cvw .cv1-step.cv1-step[aria-current="step"]{background-color:var(--navy);border-color:var(--navy);color:var(--surface)}
+/* The bar at the foot stays in view while the cards scroll. */
+.cv1-bar{position:sticky;bottom:0;z-index:var(--layer-sticky);display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.cv1-bar .cvw-actions{flex:1 1 auto;justify-content:flex-end;gap:8px}
+.cvw .cv1-bar :is(.cvw-primary,.cvw-secondary){gap:7px;padding:0 12px;border:1px solid var(--border-strong);border-radius:5px;font-size:13.5px;font-weight:600;white-space:nowrap;cursor:pointer}
+.cvw .cv1-bar .cvw-secondary{color:var(--text)}
+.cv1-bar .cvw-step-end{margin-inline-start:0}
+.cvw .cv1-bar .cvw-step-end :is(.cvw-primary,.cvw-secondary),.cvw .cv1-bar .cvw-step-end :is(.cvw-primary,.cvw-secondary):hover:not(:disabled){background-color:var(--navy);border-color:var(--navy);color:var(--surface);font-size:15px}
+.cvw-record-head{padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.cvw-form-plain{margin:0;padding:0;border:0;min-width:0}
+/* Beside the sidebar on a 1280 screen the same single row is kept with smaller gaps. */
+@media(max-width:1599px){
+ .cv1-bar{gap:6px;padding:8px}
+ .cv1-bar .cvw-actions,.cv1-bar .cvw-done{gap:5px}
+ .cvw .cv1-bar :is(.cvw-primary,.cvw-secondary){padding:0 7px;gap:5px;font-size:12.5px}
+ .cvw .cv1-bar .cvw-step-end :is(.cvw-primary,.cvw-secondary),.cvw .cv1-bar .cvw-step-end :is(.cvw-primary,.cvw-secondary):hover:not(:disabled){font-size:13.5px}
+ .cv1-bar .cvw-done-pill{padding:0 6px;gap:4px;font-size:12px}
+ .cvw .cv1-bar svg{width:16px;height:16px}
+}
+/* A tablet has two columns (the orders move under), a phone one; there the bar takes its place at the end of the page. */
+@media(max-width:1099px){.cv1-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cv1-grid>:last-child{grid-column:1/-1}.cv1-three{grid-template-columns:minmax(0,1fr)}.cv1-steps{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.cv1-bar{position:static}}
+@media(max-width:767px){
+ .cv1-grid,.cv1-two,.cv1[data-consult-view="steps"] .cv1-areas{grid-template-columns:minmax(0,1fr)}
+ .cv1-grid>:last-child{grid-column:auto}
+ .cv1-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cvw .cv1-pick input,.cvw .cv1-area.cv1-area,.cvw .cv1-dx select{font-size:16px}
+ .cvw .cv1-bar :is(.cvw-primary,.cvw-secondary){min-height:var(--control-height-touch);max-width:100%;padding:0 14px;font-size:14px;white-space:normal}
+ .cv1-bar .cvw-actions{justify-content:flex-start}
+}

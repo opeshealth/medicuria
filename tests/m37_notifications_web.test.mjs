@@ -125,6 +125,19 @@ test("schedule UI: S02 queued only, future-and-30-day validation, confirmation, 
  assert.ok(ui.includes('(screen==="M37-S02"||screen==="M37-S04")'));
 });
 
+test("one notification opens on its own page for every role, and the list links to it",async()=>{
+ const {readFileSync}=await import("node:fs");const at=p=>readFileSync(new URL("../apps/web/"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
+ const page=at("app/workforce/clinical/[screenId]/page.tsx"),list=at("components/dashboards/doctor/drawn/DoctorNotifications.tsx");
+ const branch=page.slice(page.indexOf('if(screenId==="M37-S01"||screenId==="M37-S02")'));
+ const answer=branch.slice(0,branch.indexOf("<InboxNotificationDetail"));
+ assert.ok(answer.length<700,"the detail is answered in the first notifications branch, which every request of these addresses takes");
+ assert.match(answer,/if\(notification===undefined\)return <DoctorNotifications\/>;/);
+ assert.match(answer,/!validRecordId\.test\(notification\)\)notFound\(\);/);
+ assert.equal(page.split("<InboxNotificationDetail").length,2,"answered once");
+ assert.match(list,/href=\{notificationHref\(pick\.id\)\}>\{t\.details\}/);
+ assert.match(list,/if\(!wanted\)return;setChosen\(wanted\)/,"the bell opens the chosen notification for every role");
+});
+
 test("M37: the loading label is localized, one language at a time",async()=>{
  const {readFileSync}=await import("node:fs");
  const src=readFileSync(new URL("../apps/web/components/notifications/NotificationWorkbench.tsx",import.meta.url),"utf8");
@@ -156,6 +169,14 @@ test("M37-S03 role routes: proxy allows read/propose/activate only, and the form
  // no client-side shortcut: the form never sends an approver or a status
  assert.ok(!/approvedBy\s*:/.test(ui.slice(ui.indexOf("const propose"))));
  for (const k of ["heading","propose","activate","twoPeople","none"]) assert.ok(/fr:\{heading:"Qui reçoit les messages envoyés à un rôle"/.test(ui)&&ui.includes(k+":"),k);
+});
+
+test("M37-S03 says when a list of receivers names nobody who works here, and offers the correction (EN and FR)", () => {
+ const ui=read(root+"components/notifications/RoleRoutes.tsx");
+ assert.ok(ui.includes('stranger:"This list names nobody who works here"')&&ui.includes('stranger:"Cette liste ne nomme personne qui travaille ici"'));
+ assert.ok(ui.includes('known.filter(x=>x.status==="ACTIVE"&&x.namesNobody===true)')&&ui.includes("onClick={()=>correct(x.roleKey)}"),"only a certain answer of the server is shown");
+ const s=read("services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java");
+ assert.ok(s.includes("working(granted(a,listed),staff)")&&s.includes("if(strangers||target.isEmpty())target.addAll(holders)"),"strangers are passed over and the jobs of the role are told");
 });
 
 test("M37-S03 names receivers without typed ids, sets the critical note rule, and reception says when nobody is named (EN and FR)", () => {

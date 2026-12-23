@@ -4,7 +4,7 @@ import {screenPath,screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "../offline/offline.module.css";
-import {InFrontDisclosure,StateMessage} from "../dashboards/kit";
+import {facilityInputToIso,InFrontDisclosure,StateMessage} from "../dashboards/kit";
 import {PatientPicker} from "../shared-pickers/pickers";
 import type {MalSlug} from "../../lib/programmes/pages";
 import {Badge,Decide,Loaded,Pick,Table,Text,lines,s,useCommand,useData,when,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
@@ -149,7 +149,7 @@ function Deliveries({c,kind}:{c:Ctx;kind:"ANTENATAL"|"CAMPAIGN"}){
    <label className={styles.check}><input type="checkbox" checked={synthetic} onChange={e=>setSynthetic(e.target.checked)}/>{c.w("synthetic")}</label>
    <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||!f.at||(anc&&!patient)} onClick={()=>void cmd.run("mal/interventions",{kind,patientRef:anc?patient:null,
     obstetricEpisodeRef:anc?f.episode:null,campaignRound:anc?null:f.round,productCode:f.product,quantity:f.qty,unit:f.unit,deliveryStatus:f.status,notDeliveredReason:f.status==="NOT_DELIVERED"?f.why:null,
-    deliveredAt:f.at?new Date(f.at).toISOString():null,policyVersion:f.policy,synthetic,reason:f.reason})}><Save aria-hidden="true"/>{c.w("record")}</button></div>{cmd.view}</section></>;
+    deliveredAt:f.at?new Date(facilityInputToIso(f.at)).toISOString():null,policyVersion:f.policy,synthetic,reason:f.reason})}><Save aria-hidden="true"/>{c.w("record")}</button></div>{cmd.view}</section></>;
 }
 
 

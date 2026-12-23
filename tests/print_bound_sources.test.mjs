@@ -12,7 +12,7 @@ const ok=body=>({status:200,body}),no=(status,code="x")=>({status,body:{error:co
 const server=routes=>{const seen=[];const f=async url=>{seen.push(url);const r=routes[url];if(r===undefined)throw new Error("unexpected "+url);return r;};f.seen=seen;return f;};
 const reason=async(code,routes,ref=R)=>(await load(code,ref,server(routes))).reason;
 const show=async(code,routes,locale="en")=>{const r=await load(code,R,server(routes));assert.ok(!r.reason,r.reason);return present(code,r.records,locale);};
-const patient=(over={})=>({patientId:P,identityStatus:"VERIFIED",revision:3,mergedInto:null,legalName:"Synthetic Person",dateOfBirth:"1990-05-17",estimatedAgeYears:null,birthInformation:"KNOWN",language:"en",history:[],...over});
+const patient=(over={})=>({patientId:P,identityStatus:"VERIFIED",revision:3,mergedInto:null,legalName:"Synthetic Person",patientNumber:"SPH-0000123",dateOfBirth:"1990-05-17",estimatedAgeYears:null,birthInformation:"KNOWN",language:"en",history:[],...over});
 const REG="/api/registry/proxy/read/";
 
 test("an invalid reference and every main-source refusal stop the whole document without reading further",async()=>{
@@ -31,7 +31,7 @@ test("an invalid reference and every main-source refusal stop the whole document
 test("P01 needs a current record with a name, shows the revision and states every missing item",async()=>{
  const own=over=>({[REG+R]:ok(patient({patientId:R,...over}))});
  const d=await show("P01",own());
- assert.deepEqual([1,2,4,5].map(n=>d.fields["patient_"+n]),[{value:"Synthetic Person"},{value:R},{value:"1990-05-17"},{value:"Verified"}]);
+ assert.deepEqual([1,2,4,5].map(n=>d.fields["patient_"+n]),[{value:"Synthetic Person"},{value:"SPH-0000123"},{value:"1990-05-17"},{value:"Verified"}]);
  assert.deepEqual(d.fields.document_6,{value:"Patient record "+R+" / Record revision 3"});
  for(const n of [1,2,3,4,5])assert.deepEqual(d.fields["document_"+n],{gap:"notIssued"});
  assert.deepEqual(d.fields.patient_3,{gap:"policy"});
@@ -55,7 +55,7 @@ test("P02 reads the one appointment with time, place and version, and refuses a 
  assert.equal(d.fields.encounter_5,undefined,"a booked time is not an encounter start");assert.deepEqual(facts["Date and time"],{value:when});
  assert.deepEqual(d.fields.encounter_2,{value:"Clinic / CARD-1"});assert.deepEqual(facts["Record version"],{value:"2"});assert.deepEqual(facts.Appointment,{value:R});
  assert.deepEqual(d.fields.encounter_1,{gap:"notRecorded"},"an appointment id is not an encounter id");
- assert.deepEqual(d.fields.patient_1,{value:"Synthetic Person"});assert.deepEqual(d.fields.patient_2,{value:P});
+ assert.deepEqual(d.fields.patient_1,{value:"Synthetic Person"});assert.deepEqual(d.fields.patient_2,{value:"SPH-0000123"});
  for(const n of [1,2,4,5,6])assert.deepEqual(d.fields["education_"+n],{gap:"noPreparation"});
  assert.deepEqual((await show("P02",slip({},{[S+"appointments/"+R+"/links"]:ok({encounterRef:N,referralRef:null,linkedAt:"x"})}))).fields.encounter_1,{value:N});
  for(const status of ["CANCELLED","NO_SHOW","FULFILLED"])assert.equal(await reason("P02",slip({status})),"closed");
@@ -134,7 +134,7 @@ const operation=(over={},row={})=>({[C]:ok({case:{caseId:R,patientRef:P,procedur
  audit:[{action:"PROCEDURE_STARTED",occurredAt:"2026-12-01T07:20:00Z"}],...over}),[REG+P]:ok(patient())});
 test("P13 prints recorded times and findings, never the planned slot, and refuses a case without an outcome",async()=>{
  const d=await show("P13",operation()),facts=Object.fromEntries(d.facts);
- assert.deepEqual(d.fields.procedure_1,{value:"PROC1 / Left"});assert.deepEqual(d.fields.patient_2,{value:P});
+ assert.deepEqual(d.fields.procedure_1,{value:"PROC1 / Left"});assert.deepEqual(d.fields.patient_2,{value:"SPH-0000123"});
  assert.deepEqual(d.fields.procedure_2,{value:"Start: 2026-12-01 07:20 UTC / End: 2026-12-01 09:10 UTC"});
  assert.deepEqual(d.fields.procedure_4,{value:"Surgeon "+STAFF+"; SCRUB / "+A});
  assert.deepEqual(d.fields.procedure_5,{value:"F1: right (2026-12-01 08:00 UTC)"},"a corrected entry is not printed as current");

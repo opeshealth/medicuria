@@ -13,6 +13,7 @@ export function noticeWhen(at:string|null|undefined,lang:"en"|"fr"):string{
 }
 const KINDS:Record<string,{en:string;fr:string}>={"staff-message":{en:"Message",fr:"Message"},"staff-reply":{en:"Reply",fr:"Réponse"},
  // Laboratory hand-offs (LabNotificationRelay, clinical-core).
+ "M11_CRITICAL_RESULT":{en:"Critical laboratory result",fr:"Résultat de laboratoire critique"},"M11_CRITICAL_ESCALATED":{en:"Critical laboratory result not acknowledged",fr:"Résultat critique sans accusé de réception"},
  "M11_ORDER_RETURNED":{en:"Laboratory request returned",fr:"Demande de laboratoire renvoyée"},"M11_SPECIMEN_REJECTED":{en:"Laboratory sample rejected",fr:"Échantillon rejeté"},
  "M11_OUTSIDE_RESULT":{en:"Outside laboratory result",fr:"Résultat d’un laboratoire extérieur"},"M11_ANALYSER_FAULT":{en:"Analyser fault",fr:"Panne d’automate"}};
 /** The kind of a notification from its template reference; an unknown one is shown by its reference with spaces, a missing one is empty. */

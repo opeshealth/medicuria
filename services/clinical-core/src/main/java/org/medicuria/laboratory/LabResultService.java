@@ -42,7 +42,11 @@ public final class LabResultService {
 
  public LabResultService(LabKernel k) { this.k = Objects.requireNonNull(k); }
 
- public record Entry(String testCode, String analyteCode, String valueKind, String value, String unit, String methodCode, Instant observedAt, String analyzerCode) {
+ public record Entry(String testCode, String analyteCode, String valueKind, String value, String unit, String methodCode, Instant observedAt, String analyzerCode, String paperSheet) {
+  /** Entry typed directly: {@code paperSheet} is the number of the paper sheet a person copied it from (V1398), null here. */
+  public Entry(String testCode, String analyteCode, String valueKind, String value, String unit, String methodCode, Instant observedAt, String analyzerCode) {
+   this(testCode, analyteCode, valueKind, value, unit, methodCode, observedAt, analyzerCode, null);
+  }
   /** Entry without an analyzer (the older callers): no analyzer stop-check applies. */
   public Entry(String testCode, String analyteCode, String valueKind, String value, String unit, String methodCode, Instant observedAt) {
    this(testCode, analyteCode, valueKind, value, unit, methodCode, observedAt, null);
@@ -57,7 +61,7 @@ public final class LabResultService {
  static void validate(Entry e) {
   if (e == null || e.testCode() == null || !CODE.matcher(e.testCode()).matches() || e.analyteCode() == null || !CODE.matcher(e.analyteCode()).matches()
       || e.observedAt() == null || (e.methodCode() != null && !CODE.matcher(e.methodCode()).matches())
-   || (e.analyzerCode() != null && !CODE.matcher(e.analyzerCode()).matches()) || e.value() == null) throw new Refused("invalid_result");
+   || (e.analyzerCode() != null && !CODE.matcher(e.analyzerCode()).matches()) || (e.paperSheet() != null && (e.paperSheet().isBlank() || e.paperSheet().length() > 60)) || e.value() == null) throw new Refused("invalid_result");
   if ("QUANTITY".equals(e.valueKind())) {
    if (!NUM.matcher(e.value()).matches() || e.unit() == null || !e.unit().matches("^[^\\s]{1,64}$")) throw new Refused("invalid_result");
   } else if ("TEXT".equals(e.valueKind())) {
@@ -67,7 +71,9 @@ public final class LabResultService {
   } else throw new Refused("invalid_result");
  }
  private static String digestOf(String op, String scope, Entry e, String extra) {
-  return digest(op, scope, e.testCode(), e.analyteCode(), e.valueKind(), e.value(), String.valueOf(e.unit()), String.valueOf(e.methodCode()), e.observedAt().toString(), String.valueOf(e.analyzerCode()), extra);
+  return digest(op, scope, e.testCode(), e.analyteCode(), e.valueKind(), e.value(), String.valueOf(e.unit()), String.valueOf(e.methodCode()), e.observedAt().toString(), String.valueOf(e.analyzerCode()),
+   // Joined only when there is a sheet, so a repeat of a command sent before this change still matches.
+   e.paperSheet() == null ? extra : extra + "|paper:" + e.paperSheet());
  }
 
  /** Exact-match evaluation against ACTIVE governed policies only, for the sex and age of the patient on the day of the measurement. */
@@ -90,9 +96,10 @@ public final class LabResultService {
   return new Interpretation(interp, ref == null ? null : (UUID) ref[0], crit == null ? null : (UUID) crit[0]);
  }
 
- /** Two columns every value list reads: was a critical limit compared with this result, and is there one in force for the same line in another unit. */
+ /** Three columns every value list reads: did a person mark the result critical (last), was a critical limit compared with this result, and is there one in force for the same line in another unit. */
  private static final String CRITICAL_COLUMNS = "r.critical_policy_id IS NOT NULL,EXISTS (SELECT 1 FROM lab_config_versions cl WHERE cl.tenant_id=r.tenant_id AND cl.facility_id=r.facility_id "
-   + "AND cl.config_kind='CRITICAL_LIMIT' AND cl.status='ACTIVE' AND cl.test_code=r.test_code AND cl.analyte_code=r.analyte_code AND cl.unit IS DISTINCT FROM r.unit)";
+   + "AND cl.config_kind='CRITICAL_LIMIT' AND cl.status='ACTIVE' AND cl.test_code=r.test_code AND cl.analyte_code=r.analyte_code AND cl.unit IS DISTINCT FROM r.unit),"
+   + "EXISTS (SELECT 1 FROM lab_critical_notifications cn WHERE cn.tenant_id=r.tenant_id AND cn.facility_id=r.facility_id AND cn.result_id=r.result_id AND cn.interpretation='CRITICAL_MARKED')";
  /**
   * Why no critical limit was compared with a result, or null when one was (or the test was not done). No critical alert can be raised for such a result,
   * so the validator and the doctor are told in words. WORD_RESULT: the value is text. OTHER_UNIT: the limit in force is in another unit, and nothing is
@@ -103,9 +110,10 @@ public final class LabResultService {
   if ("TEXT".equals(valueKind)) return "WORD_RESULT";
   return limitInOtherUnit ? "OTHER_UNIT" : "NO_LIMIT";
  }
- /** Replaces the two columns above by criticalCheck (CHECKED, NOT_EVALUATED, NOT_APPLICABLE) and criticalCheckReason. Worked out on each read, never stored. */
+ /** Replaces the three columns above by criticalCheck (MARKED, CHECKED, NOT_EVALUATED, NOT_APPLICABLE) and criticalCheckReason. Worked out on each read, never stored. */
  private static void putCriticalCheck(Map<String, Object> m) {
   boolean compared = Boolean.TRUE.equals(m.remove("criticalCompared")), other = Boolean.TRUE.equals(m.remove("criticalOtherUnit"));
+  if (Boolean.TRUE.equals(m.remove("criticalMarked"))) { m.put("criticalCheck", "MARKED"); m.put("criticalCheckReason", null); return; }
   String kind = String.valueOf(m.get("valueKind")), gap = criticalGap(kind, compared, other);
   m.put("criticalCheck", gap != null ? "NOT_EVALUATED" : compared ? "CHECKED" : "NOT_APPLICABLE");
   m.put("criticalCheckReason", gap);
@@ -138,10 +146,11 @@ public final class LabResultService {
   Interpretation i = evaluate(c, e, who.sex() == null ? null : who.sex().toUpperCase(Locale.ROOT), who.ageInDays(org.medicuria.safety.HospitalDay.of(a, e.observedAt())));
   UUID id = UUID.randomUUID();
   boolean quantity = "QUANTITY".equals(e.valueKind());
-  exec(c, "INSERT INTO lab_results (tenant_id,facility_id,result_id,command_id,order_id,specimen_id,patient_id,test_code,analyte_code,value_kind,value_numeric,value_text,unit,method_code,observed_at,source,source_system,source_message_id,payload_digest,reference_policy_id,critical_policy_id,interpretation,status,supersedes_id,amends_result_id,amendment_reason_code,entered_by,entered_at,machine_note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'ENTERED',?,?,?,?,?,?)",
+  // critical_alert_at_entry (V1386): this service alerts at the entry, so the database refuses a critical value from it without the alert.
+  exec(c, "INSERT INTO lab_results (tenant_id,facility_id,result_id,command_id,order_id,specimen_id,patient_id,test_code,analyte_code,value_kind,value_numeric,value_text,unit,method_code,observed_at,source,source_system,source_message_id,payload_digest,reference_policy_id,critical_policy_id,interpretation,status,supersedes_id,amends_result_id,amendment_reason_code,entered_by,entered_at,machine_note,paper_sheet,critical_alert_at_entry) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'ENTERED',?,?,?,?,?,?,?,true)",
    a.tenantId(), a.facilityId(), id, command, orderId, specimenId, patientId, e.testCode(), e.analyteCode(), e.valueKind(), quantity ? new BigDecimal(e.value()) : null, quantity ? null : e.value().strip(),
    quantity ? e.unit() : null, e.methodCode(), e.observedAt(), source, sourceSystem, sourceMessageId, digestOf("payload", specimenId.toString(), e, source + sourceSystem + sourceMessageId),
-   i.referencePolicyId(), i.criticalPolicyId(), i.interpretation(), supersedes, amends, amendReason, a.actorId(), now, machineNote);
+   i.referencePolicyId(), i.criticalPolicyId(), i.interpretation(), supersedes, amends, amendReason, a.actorId(), now, machineNote, e.paperSheet() == null ? null : e.paperSheet().strip());
   k.outbox(c, a, "lab_result", id, 1, "lab.result.entered", command, Map.of("resultId", id.toString(), "orderId", orderId.toString(), "specimenId", specimenId.toString()));
   // The doctor hears of a critical value now, marked "not yet validated"; waiting for the validation could take the whole night.
   if (critical(i.interpretation())) LabCriticalService.create(c, k, a, id, orderId, patientId, i.interpretation(), command, now, false);
@@ -351,9 +360,10 @@ public final class LabResultService {
     + "AND NOT EXISTS (SELECT 1 FROM lab_report_results rr WHERE rr.tenant_id=rp.tenant_id AND rr.facility_id=rp.facility_id AND rr.report_id=rp.report_id AND rr.result_id=r.result_id)))) "
     + "ORDER BY r.entered_at, r.result_id LIMIT 500",
    LabRows.map("resultId", "orderId", "patientId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "interpretation", "status", "source", "enteredBy", "enteredAt",
-    "amendsResultId", "amendmentReasonCode", "replacedValueNumeric", "replacedValueText", "replacedUnit", "acceptedBy", "priority", "waitingFor", "criticalCompared", "criticalOtherUnit"),
+    "amendsResultId", "amendmentReasonCode", "replacedValueNumeric", "replacedValueText", "replacedUnit", "acceptedBy", "priority", "waitingFor", "criticalCompared", "criticalOtherUnit", "criticalMarked"),
    LabSettingsService.current(c).analyserSecondPerson(), facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()));
-   for (var m : rows) { LabOrderService.putRecordNumber(m); putCriticalCheck(m); }
+   LabOrderService.putRecordNumbers(c, rows);
+   for (var m : rows) putCriticalCheck(m);
    return rows; });
  }
 
@@ -393,17 +403,17 @@ public final class LabResultService {
     + "AND p.test_code=r.test_code AND p.analyte_code=r.analyte_code AND p.order_id<>r.order_id AND p.status='VERIFIED' AND p.value_kind<>'NOT_PERFORMED' AND p.observed_at<r.observed_at "
     + "ORDER BY p.observed_at DESC, p.result_id LIMIT 1) pv ON true WHERE r.source='INBOUND_SUBMISSION' AND r.status='ENTERED' AND NOT EXISTS (SELECT 1 FROM lab_result_acceptances ac WHERE ac.tenant_id=r.tenant_id AND ac.facility_id=r.facility_id AND ac.result_id=r.result_id) ORDER BY r.entered_at DESC, r.result_id LIMIT 500",
     LabRows.map("resultId", "orderId", "specimenId", "accessionNo", "patientId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "methodCode", "observedAt", "sourceSystem", "interpretation", "status", "enteredAt",
-     "machineNote", "referenceLower", "referenceUpper", "previousValueNumeric", "previousValueText", "previousUnit", "previousObservedAt", "criticalCompared", "criticalOtherUnit"));
+     "machineNote", "referenceLower", "referenceUpper", "previousValueNumeric", "previousValueText", "previousUnit", "previousObservedAt", "criticalCompared", "criticalOtherUnit", "criticalMarked"));
    List<Map<String, Object>> out = new ArrayList<>();
    for (var m : rows) {
     Object p = m.get("patientId");
     UUID patient = p instanceof UUID u ? u : p == null ? null : UUID.fromString(p.toString());
     if (patient == null || !inScope(a, patient)) continue;
     if (m.get("interpretation") == null) m.put("interpretation", "NOT_EVALUATED");
-    LabOrderService.putRecordNumber(m);
     putCriticalCheck(m);
     out.add(m);
    }
+   LabOrderService.putRecordNumbers(c, out);
    return out;
   });
  }
@@ -415,8 +425,9 @@ public final class LabResultService {
  public Map<String, Object> forOrder(TrustedAccessContext a, UUID orderId) {
   k.guard(a, "lab:read");
   return k.tx(c -> {
-   UUID patient = one(c, "SELECT patient_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), orderId);
-   if (patient == null || !inScope(a, patient)) throw new Refused("not_found");
+   UUID[] who = one(c, "SELECT patient_id, ordering_clinician_id FROM lab_orders WHERE order_id = ?", r -> new UUID[]{r.getObject(1, UUID.class), r.getObject(2, UUID.class)}, orderId);
+   if (who == null || !mayReadOrder(c, a, who[0], who[1])) throw new Refused("not_found");
+   UUID patient = who[0];
    List<Map<String, Object>> rows = query(c, "SELECT r.result_id,r.specimen_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.method_code,r.observed_at,r.source,r.source_system,r.interpretation,r.reference_policy_id,r.critical_policy_id,r.status,r.supersedes_id,r.amends_result_id,r.amendment_reason_code,r.entered_by,r.entered_at,r.verified_by,r.verified_at,c.lower_bound,c.upper_bound,c.applies_to_sex,c.age_from_days,c.age_to_days,"
     + "ac.accepted_by,ac.accepted_at,ac.note,ac.critical_told_to,pv.value_numeric,pv.value_text,pv.unit,pv.observed_at,"
     + "(r.status='ENTERED' AND r.source='INBOUND_SUBMISSION' AND ac.result_id IS NULL AND ?)," + CRITICAL_COLUMNS + " FROM lab_results r LEFT JOIN lab_config_versions c ON c.tenant_id=r.tenant_id AND c.facility_id=r.facility_id AND c.config_id=r.reference_policy_id "
@@ -425,7 +436,7 @@ public final class LabResultService {
     + "AND p.test_code=r.test_code AND p.analyte_code=r.analyte_code AND p.order_id<>r.order_id AND p.status='VERIFIED' AND p.value_kind<>'NOT_PERFORMED' AND p.observed_at<r.observed_at "
     + "ORDER BY p.observed_at DESC, p.result_id LIMIT 1) pv ON true WHERE r.order_id = ? ORDER BY r.entered_at, r.result_id",
     LabRows.map("resultId", "specimenId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "methodCode", "observedAt", "source", "sourceSystem", "interpretation", "referencePolicyId", "criticalPolicyId", "status", "supersedesId", "amendsResultId", "amendmentReasonCode", "enteredBy", "enteredAt", "verifiedBy", "verifiedAt", "referenceLower", "referenceUpper", "referenceSex", "referenceAgeFromDays", "referenceAgeToDays",
-     "acceptedBy", "acceptedAt", "acceptanceNote", "criticalToldTo", "previousValueNumeric", "previousValueText", "previousUnit", "previousObservedAt", "acceptanceRequired", "criticalCompared", "criticalOtherUnit"),
+     "acceptedBy", "acceptedAt", "acceptanceNote", "criticalToldTo", "previousValueNumeric", "previousValueText", "previousUnit", "previousObservedAt", "acceptanceRequired", "criticalCompared", "criticalOtherUnit", "criticalMarked"),
     LabSettingsService.current(c).analyserSecondPerson(), orderId);
    for (var m : rows) { if (m.get("interpretation") == null) m.put("interpretation", "NOT_EVALUATED"); putCriticalCheck(m); }
    // Names for the signature lines of the printed report; null when the person is not in the staff register.
@@ -434,6 +445,7 @@ public final class LabResultService {
    for (var m : rows) m.put("ownValidationAllowed", "ENTERED".equals(m.get("status")) && ownAllowed);
    // Shown and printed: the hospital let the person who entered or accepted this value validate it too (lab.ownResultValidationAllowed).
    for (var m : rows) m.put("validatedBySamePerson", m.get("verifiedBy") != null && (m.get("verifiedBy").equals(m.get("enteredBy")) || m.get("verifiedBy").equals(m.get("acceptedBy"))));
+   putPaperSheets(c, orderId, rows);
    Map<String, Object> out = new LinkedHashMap<>();
    out.put("results", rows);
    out.put("deltaCheck", "NOT_CONFIGURED");
@@ -442,6 +454,14 @@ public final class LabResultService {
    out.put("qualityControl", one(c, "SELECT 1 FROM lab_qc_runs LIMIT 1", r -> 1) == null ? "NOT_CONFIGURED" : "RECORDED");
    return out;
   });
+ }
+
+ /** paperSheet: the sheet a value was copied from during a power cut (V1398), null when typed directly. Whoever validates compares it with the sheet. */
+ private static void putPaperSheets(Connection c, UUID orderId, List<Map<String, Object>> rows) throws SQLException {
+  Map<String, Object> sheets = new HashMap<>();
+  for (var m : query(c, "SELECT result_id,paper_sheet FROM lab_results WHERE order_id = ? AND paper_sheet IS NOT NULL", LabRows.map("resultId", "paperSheet"), orderId))
+   sheets.put(String.valueOf(m.get("resultId")), m.get("paperSheet"));
+  for (var m : rows) m.put("paperSheet", sheets.get(String.valueOf(m.get("resultId"))));
  }
 
  /** Which order a result belongs to, for a reader that holds only the result id (the programmes relay on lab.result.amended). Care scope applies as on the order. */

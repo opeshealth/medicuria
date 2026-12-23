@@ -25,7 +25,7 @@ function validPayload(x,now){
  if(!uuid.test(x.actorId)||!uuid.test(x.tenantId)||!uuid.test(x.facilityId))return false;
  if(!bearer.test(x.bearer))return false;
  if(!Number.isSafeInteger(x.issuedAt)||!Number.isSafeInteger(x.expiresAt)||x.issuedAt>now+5000||x.issuedAt<now-3600000||x.expiresAt<=now||x.expiresAt>x.issuedAt+3600000)return false;
- if(!Array.isArray(x.capabilities)||x.capabilities.length>128||new Set(x.capabilities).size!==x.capabilities.length||!x.capabilities.every(c=>typeof c==="string"&&capability.test(c)))return false;
+ if(!Array.isArray(x.capabilities)||x.capabilities.length>512||new Set(x.capabilities).size!==x.capabilities.length||!x.capabilities.every(c=>typeof c==="string"&&capability.test(c)))return false;
  return true;
 }
 /** Server-side OIDC callback only. Never expose a route that accepts self-asserted claims. */

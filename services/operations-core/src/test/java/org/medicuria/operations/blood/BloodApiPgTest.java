@@ -736,6 +736,7 @@ final class BloodApiPgTest {
   assertEquals(physician,signed.emergencySignedBy());
   String req=signed.requestId().toString();
   step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",pat,"requestRef",req),409,"emergency_units_not_configured");
+  as(clinic,fac,CLIN);assertTrue(mvc.perform(get("/api/v1/operations/M15/policy-status")).andReturn().getResponse().getContentAsString().contains("\"emergencyRules\":0"),"the screens can say that no unit is named");
   policyCompat("PROD-E","GROUP_NOT_KNOWN","GRP-U",false,null);
   step(mvc,other,clinic,CLIN,with(act("RESERVE",2),"patientRef",pat,"requestRef",req),409,"emergency_unit_not_allowed");
   step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",UUID.randomUUID(),"requestRef",req),409,"patient_grouping_evidence_required");

@@ -670,7 +670,6 @@
          "reason": {
           "enum": [
            "DISCHARGED",
-           "TRANSFERRED",
            "ASSIGNED_IN_ERROR",
            "DECEASED"
           ]
@@ -682,12 +681,13 @@
            "basis",
            "reason"
           ],
-          "description": "Lets the bed be freed without the cashier, with a recorded reason. URGENT_TRANSFER: the patient leaves for care elsewhere and never waits. BILLING_SILENT: accepted only while billing really does not answer.",
+          "description": "Lets the bed be freed without the cashier, with a recorded reason. URGENT_TRANSFER: the patient leaves for care elsewhere and never waits. BILLING_SILENT: accepted only while billing really does not answer. NIGHT_RELEASE: an unpaid patient leaves at night, accepted only while the hospital's switch discharge_night_release is on and during the hours it set in billing (discharge_night_release_from_hour and discharge_night_release_until_hour), otherwise 409 night_release_closed; the debt stays owed.",
           "properties": {
            "basis": {
             "enum": [
              "URGENT_TRANSFER",
-             "BILLING_SILENT"
+             "BILLING_SILENT",
+             "NIGHT_RELEASE"
             ]
            },
            "reason": {
@@ -722,13 +722,13 @@
       "description": "Released or replayed"
      },
      "409": {
-      "description": "Bed occupied, encounter already placed, command id reused, stale revision, out of service, closed ward or merged patient. While the hospital rule discharge.payment_before_bed_release is on (default) and billing is not settled: waiting_for_cashier; when billing does not answer: billing_not_answering (send withoutPayment to go on). Nothing changes on either refusal. not_an_urgent_transfer: URGENT_TRANSFER is accepted only with the reason TRANSFERRED. death_not_recorded: record the death first, then the bed is freed without waiting. ASSIGNED_IN_ERROR waits like a discharge once care was recorded on the ward. A change of bed is a move (bed-transfer), not a release."
+      "description": "Bed occupied, encounter already placed, command id reused, stale revision, out of service, closed ward or merged patient. While the hospital rule discharge.payment_before_bed_release is on (default) and billing is not settled: waiting_for_cashier; when billing does not answer: billing_not_answering (send withoutPayment to go on). Nothing changes on either refusal. not_an_urgent_transfer: URGENT_TRANSFER is accepted only when the outcome TRANSFERRED_OUT is confirmed, never here. transfer_is_not_a_release: the reason was TRANSFERRED or BED_CHANGE. death_not_recorded: record the death first, then the bed is freed without waiting. ASSIGNED_IN_ERROR waits like a discharge once care was given during the stay (round, vital signs, note, dose, check, sample or image). A change of bed is a move (bed-transfer), not a release."
      },
      "422": {
       "description": "Invalid reason"
      }
     },
-    "description": "DISCHARGED and TRANSFERRED (the patient leaves the hospital's beds) wait for billing; the other reasons never do."
+    "description": "DISCHARGED waits for billing, and ASSIGNED_IN_ERROR too once care was given. DECEASED needs the recorded death. A transfer is never a release: TRANSFERRED and BED_CHANGE are refused with transfer_is_not_a_release (use bed-transfer, or the outcome TRANSFERRED_OUT of the ADT workflow)."
    }
   },
   "/api/v1/clinical/encounters/{encounterId}/bed-transfer": {

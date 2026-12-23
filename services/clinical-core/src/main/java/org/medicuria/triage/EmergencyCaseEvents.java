@@ -1,5 +1,6 @@
 package org.medicuria.triage;
 
+import org.medicuria.registration.api.ChartRecords;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.sql.*;
@@ -21,7 +22,7 @@ import org.medicuria.workflowrules.WorkflowRules;
 public final class EmergencyCaseEvents {
  public static final String AGGREGATE="emergency_case_event",RECORDED="emergency.case.event.recorded";
  public static final Set<String> KINDS=Set.of("ARRIVAL_MODE","STAGE","OBS_BED","OBS_REVIEW","OUTCOME","DOCUMENT","CARE_NOTE","ESCALATION","SECOND_OPINION","OUTCOME_CONFIRMED",
-  "HANDOVER_SENT","HANDOVER_ACCEPTED","MORTUARY_SENT");
+  "HANDOVER_SENT","HANDOVER_ACCEPTED","MORTUARY_SENT","POLICE_CASE");
  /** V1169: the hand-off steps that follow an outcome. */
  static final Set<String> HANDOFFS=Set.of("HANDOVER_SENT","HANDOVER_ACCEPTED","MORTUARY_SENT");
  private static final int MAX_DUE_MINUTES=1440;
@@ -50,6 +51,9 @@ public final class EmergencyCaseEvents {
 
  private final org.medicuria.persistence.TenantScopedPatientJdbc.Connections connections;
  public EmergencyCaseEvents(org.medicuria.persistence.TenantScopedPatientJdbc.Connections connections){this.connections=Objects.requireNonNull(connections);}
+ private org.medicuria.facility.api.StayEnding stay=org.medicuria.facility.api.StayEnding.NONE;
+ /** What stops the medicines of a patient whose death is confirmed here, as on the ward. */
+ public EmergencyCaseEvents stay(org.medicuria.facility.api.StayEnding ending){this.stay=Objects.requireNonNull(ending);return this;}
  private interface Work<T>{T run(Connection c) throws SQLException;}
  private <T> T tx(Work<T> work){
   try(Connection c=connections.open()){
@@ -70,6 +74,8 @@ public final class EmergencyCaseEvents {
    case "ARRIVAL_MODE","OBS_BED"->{if(code==null)throw new IllegalArgumentException("code");}
    case "ESCALATION"->{if(code==null||!ESCALATE_TO.contains(code)||n==null)throw new IllegalArgumentException(code==null||!ESCALATE_TO.contains(code)?"code":"note");}
    case "SECOND_OPINION"->{if(code==null)throw new IllegalArgumentException("code");if(n==null)throw new IllegalArgumentException("note");}
+   // V1310: the reference of the police request when there is one, and always what was brought and by whom.
+   case "POLICE_CASE"->{if(n==null)throw new IllegalArgumentException("note");}
    // V1169: who receives is the party member (checked in extra()); the note is optional.
    case "HANDOVER_SENT","HANDOVER_ACCEPTED","MORTUARY_SENT"->{if(code!=null)throw new IllegalArgumentException("code");}
    default->{if(n==null)throw new IllegalArgumentException("note");if(code!=null)throw new IllegalArgumentException("code");}
@@ -118,6 +124,18 @@ public final class EmergencyCaseEvents {
   return tx(c->SafetySql.query(c,"SELECT "+COLS+" FROM emergency_case_events WHERE case_id=? ORDER BY recorded_at,event_id LIMIT 500",EmergencyCaseEvents::event,caseId));
  }
 
+ /** The most events one patient's timeline gives. */
+ public static final int PATIENT_EVENTS=500;
+ /** REC-14: the emergency events of one patient over every case, newest first, with those of a record merged into this one. The read is recorded with it. */
+ public List<Event> ofPatient(TrustedAccessContext a,UUID patient){
+  return tx(c->{
+   var rows=SafetySql.query(c,"SELECT "+COLS+" FROM emergency_case_events e WHERE "+ChartRecords.belongs("emergency_case_events","e.event_id::text","e.patient_id")
+    +" ORDER BY recorded_at DESC,event_id LIMIT "+(PATIENT_EVENTS+1),EmergencyCaseEvents::event,patient,patient,patient);
+   if(!rows.isEmpty())org.medicuria.persistence.RecordReadAudit.write(c,a,patient,"chart:read");
+   return rows;
+  });
+ }
+
  /**
   * Whether this facility already recorded emergency steps for this case of this patient. A case handed over to the doctor is no longer open triage
   * work, but its treatment, observation, outcome and hand-off are still recorded on it.
@@ -137,7 +155,7 @@ public final class EmergencyCaseEvents {
   Extra x=extra(kind,code,rawExtra);
   String digest=digest(caseId,patientId,kind,code,note,x);
   Instant due=x.dueMinutes()==null?null:now.plusSeconds(60L*x.dueMinutes());
-  return tx(c->{
+  Result done=tx(c->{
    var prior=SafetySql.one(c,"SELECT "+COLS+",content_digest FROM emergency_case_events WHERE command_id=?",r->new Object[]{event(r),r.getString(12)},command);
    if(prior.isPresent()){
     Event e=(Event)prior.get()[0];
@@ -156,9 +174,9 @@ public final class EmergencyCaseEvents {
     if(SafetySql.one(c,"SELECT 1 FROM emergency_case_events WHERE case_id=? AND kind='OUTCOME_CONFIRMED' AND recorded_at>=? LIMIT 1",r->1,caseId,last[2]).isPresent())
      throw new ConsultationJdbc.Refused("already_confirmed");
    }
-   else if(!"OUTCOME".equals(kind)&&!"DOCUMENT".equals(kind)){
+   else if(!"OUTCOME".equals(kind)&&!"DOCUMENT".equals(kind)&&!"POLICE_CASE".equals(kind)){
 
-    // Nothing but documents is added once the case has its outcome; a different outcome is a correction and is allowed.
+    // Nothing but documents and the police case mark is added once the case has its outcome; a different outcome is a correction and is allowed.
     var closed=SafetySql.one(c,"SELECT 1 FROM emergency_case_events WHERE case_id=? AND kind='OUTCOME' LIMIT 1",r->1,caseId);
     if(closed.isPresent())throw new ConsultationJdbc.Refused("case_closed");
    }
@@ -178,11 +196,15 @@ public final class EmergencyCaseEvents {
     a.tenantId(),a.facilityId(),id,command,caseId,patientId,kind,code,note,digest,a.actorId(),Timestamp.from(now),x.party(),x.sealNumber(),due==null?null:Timestamp.from(due));
    ConsultationJdbc.audit(c,a,caseId,patientId,"emergency.case."+kind.toLowerCase(Locale.ROOT),code,now);
    if("OUTCOME_CONFIRMED".equals(kind)&&TriageOutcomeClosure.GONE.contains(code))leaveQueues(c,a,caseId,patientId,code,now);
+   // A confirmed death stops every open medicine order in this transaction, with its audit record and the stop for the pharmacy; if that fails, nothing is recorded.
+   if("OUTCOME_CONFIRMED".equals(kind)&&DEATHS.contains(code))stay.stopMedicines(c,a,command,patientId,null,true,now);
    // References only: no note, no patient.
    SafetySql.exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,?,?,1,?,?::jsonb)",
     a.tenantId(),a.facilityId(),UUID.randomUUID(),AGGREGATE,id,1,RECORDED,caseId,"{\"eventId\":\""+id+"\",\"caseId\":\""+caseId+"\",\"kind\":\""+kind+"\"}");
    return new Result(new Event(id,caseId,patientId,kind,code,note,a.actorId(),now,x.party(),x.sealNumber(),due),false);
   });
+  if(!done.replayed()&&"OUTCOME_CONFIRMED".equals(kind)&&DEATHS.contains(code))stay.afterCommit(a,patientId);
+  return done;
  }
 
  /** A patient who left or died waits for no doctor: the case's waiting tickets and held requests end with the confirmation. A consultation under way is the doctor's to end. */
@@ -191,10 +213,11 @@ public final class EmergencyCaseEvents {
   String why="emergency outcome confirmed: "+outcome;
   for(UUID held:SafetySql.query(c,"SELECT hold_id FROM consultation_held_requests WHERE patient_id=? AND triage_case_id=? AND released_at IS NULL ORDER BY held_at,hold_id",r->r.getObject(1,UUID.class),patientId,caseId))
    ConsultationJdbc.closeHold(c,a,held,patientId,"NOT_NEEDED",null,"hold.dropped",why,now);
-  for(UUID entry:SafetySql.query(c,"SELECT entry_id FROM consultation_queue_entries WHERE patient_id=? AND triage_case_id=? AND state IN ('WAITING','CALLED') FOR NO KEY UPDATE",r->r.getObject(1,UUID.class),patientId,caseId)){
-   SafetySql.exec(c,"UPDATE consultation_queue_entries SET state='REMOVED',ended_at=?,end_reason=?,revision=revision+1,updated_by=?,updated_at=? WHERE entry_id=?",now,why,a.actorId(),now,entry);
-   ConsultationJdbc.audit(c,a,entry,patientId,"queue.remove",why,now);
-  }
+  for(UUID entry:SafetySql.query(c,"SELECT entry_id FROM consultation_queue_entries WHERE patient_id=? AND triage_case_id=? AND state IN ('WAITING','CALLED') FOR NO KEY UPDATE",r->r.getObject(1,UUID.class),patientId,caseId))
+   ConsultationJdbc.remove(c,a,entry,patientId,why,now);
+  // The person left when the outcome was recorded, not when it was confirmed: who came back in between is a new visit.
+  Instant left=SafetySql.one(c,"SELECT max(recorded_at) FROM emergency_case_events WHERE case_id=? AND kind='OUTCOME'",r->r.getTimestamp(1),caseId).map(Timestamp::toInstant).orElse(now);
+  ConsultationArrivals.departed(c,a,caseId,patientId,left,why,now);
  }
 
  /** V1169 rules of the hand-off steps (the database trigger emergency_handoff_guard checks the same). */

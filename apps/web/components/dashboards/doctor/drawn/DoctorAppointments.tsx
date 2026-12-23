@@ -11,7 +11,7 @@
  */
 import {DateInput} from "../../../ui/DateInput";
 import {useEffect,useMemo,useRef,useState} from "react";
-import {ArrowLeft,ArrowRight,Bandage,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,Check,ChevronRight,CircleCheck,Clock,DoorOpen,Eye,FlaskConical,FolderOpen,History,LayoutDashboard,List,Loader,Lock,
+import {ArrowLeft,ArrowRight,Bandage,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,Check,ChevronRight,CircleCheck,Clock,DoorOpen,Eye,FlaskConical,FolderOpen,History,List,Loader,Lock,
  MessageSquare,MousePointerClick,Plus,Printer,Shapes,Stethoscope,User,UserX,X} from "lucide-react";
 import {api,serviceName,uuid as uuidRe,type Result} from "../../../../lib/scheduling/client";
 import {CLOSURE_REASONS,reasonLabel} from "../../../../lib/scheduling/reason-codes";
@@ -120,7 +120,7 @@ export function DoctorAppointments({lang:asked,initialSub=0}:{lang?:Lang;initial
  /** The diary: every booking and every free time of the day, by the clock. */
  const lines=[...onDay.map(x=>({at:x.startsAt,item:x,free:null})),...freeOnDay.map(x=>({at:x.startsAt,item:null,free:x}))].sort((p,q)=>Date.parse(p.at)-Date.parse(q.at));
  return <Page data-drawn-doctor="appointments">
-  <Head icon={LayoutDashboard} title={t.title} line={t.line} id="ap-title" actions={<><Btn icon={CalendarDays} onClick={()=>setSub(1)}>{t.detail}</Btn><Btn primary icon={CalendarPlus} onClick={()=>setBooking({})}>{t.book}</Btn></>}/>
+  <Head icon={CalendarCheck} title={t.title} line={t.line} id="ap-title" actions={<><Btn icon={CalendarDays} onClick={()=>setSub(1)}>{t.detail}</Btn><Btn primary icon={CalendarPlus} onClick={()=>setBooking({})}>{t.book}</Btn></>}/>
   {toast}
   <Tiles label={t.tiles} items={[
    {key:"booked",icon:CalendarCheck,label:t.booked,value:n(live),why:t.what},{key:"arrived",icon:DoorOpen,label:t.arrived,value:n(x=>stepOf(x)===1),why:t.what},

@@ -2,7 +2,7 @@
 import {StateMessage,Badge} from "../dashboards/kit";
 import type {Tone} from "../dashboards/kit";
 import type {Failure} from "../../lib/hr/client";
-import {showTime} from "../../lib/facility-profile";
+import {showTime,facilityToday} from "../../lib/facility-profile";
 import styles from "./profile.module.css";
 
 export type Lang="en"|"fr";
@@ -75,7 +75,7 @@ export function CredentialBadge({c,lang}:{c:{kind:string;status:string;documentR
 }
 export function StatusBadge({status,lang}:{status:string;lang:Lang}){return <Badge tone={TONE[status]??"info"}>{label(status,lang)}</Badge>;}
 export const day=(value:string|null|undefined)=>value?showTime(value+"T12:00:00Z",{utc:true}).split(" ")[0]:"—";
-export const expired=(c:Credential)=>!!c.expiresOn&&c.expiresOn<new Date().toISOString().slice(0,10);
+export const expired=(c:Credential)=>!!c.expiresOn&&c.expiresOn<facilityToday();
 
 const ERRORS:Record<string,Record<Lang,string>>={
  stale_version:{en:"This changed since you opened it. Reload and try again.",fr:"Ces données ont changé depuis leur ouverture. Rechargez puis réessayez."},

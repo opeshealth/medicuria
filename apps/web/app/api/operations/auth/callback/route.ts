@@ -1,3 +1,8 @@
+/**
+ * Last step of staff sign-in: exchanges the one-time code for a session. The state and the verifier must match the cookies set at the start, so an
+ * answer meant for another browser is refused. The session cookie is short, and a new sign-in clears the screen lock and the session of the person
+ * before.
+ */
 import {operationsSignInError} from "../../../../../lib/auth-navigation-error.mjs";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCallback,opsConfig,opsCookieOptions,

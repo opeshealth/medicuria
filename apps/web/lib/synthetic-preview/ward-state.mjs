@@ -713,12 +713,13 @@ export function handleWardPost(path, body, claims, jsonRes) {
     return jsonRes({assignmentId: bed.assignmentId, bedId: bed.bedId}, 201);
   }
 
-  // 4. Release bed assignment (a patient who leaves waits for the cashier; an urgent transfer never does)
+  // 4. Release bed assignment (a patient who leaves waits for the cashier; a transfer is not a release)
   const relBed = /^\/api\/v1\/clinical\/bed-assignments\/([0-9a-f-]{36})\/release$/i.exec(path);
   if (relBed && body) {
     const bed = st.beds.find((b) => b.assignmentId === relBed[1].toLowerCase());
     if (!bed) return jsonRes({error: "not_found"}, 404);
-    if ((body.reason === "DISCHARGED" || body.reason === "TRANSFERRED") && bed.patientId && !(body.reason === "TRANSFERRED" && body.withoutPayment?.basis === "URGENT_TRANSFER")
+    if (body.reason === "TRANSFERRED" || body.reason === "BED_CHANGE") return jsonRes({error: "transfer_is_not_a_release", code: "transfer_is_not_a_release"}, 409);
+    if (body.reason === "DISCHARGED" && bed.patientId
       && !evaluatePatientDischargeClearance(bed.patientId).cleared) return jsonRes({error: "waiting_for_cashier", code: "waiting_for_cashier"}, 409);
     bed.assignmentId = null;
     bed.encounterId = null;
@@ -922,7 +923,7 @@ export function handleWardPost(path, body, claims, jsonRes) {
     const found = st.outcomes.find((o) => o.outcomeId === oid);
     if (!found) return jsonRes({error: "not_found"}, 404);
     if (actOutcome[2] === "confirm") {
-      if (["DISCHARGED", "LEFT_AGAINST_ADVICE"].includes(found.outcome) && found.patientId && body?.withoutPayment?.basis !== "URGENT_TRANSFER"
+      if (["DISCHARGED", "LEFT_AGAINST_ADVICE", "TRANSFERRED_OUT"].includes(found.outcome) && found.patientId && !(found.outcome === "TRANSFERRED_OUT" && body?.withoutPayment?.basis === "URGENT_TRANSFER")
         && !evaluatePatientDischargeClearance(found.patientId).cleared) return jsonRes({error: "waiting_for_cashier", code: "waiting_for_cashier"}, 409);
       found.status = "CONFIRMED";
       found.confirmedAt = nowIso(0);

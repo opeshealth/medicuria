@@ -1026,7 +1026,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire"
       }
@@ -1335,7 +1335,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire"
       }
@@ -1783,7 +1783,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire"
       }
@@ -2223,7 +2223,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire"
       }
@@ -3204,7 +3204,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire"
       }
@@ -3583,7 +3583,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire"
       }
@@ -4116,7 +4116,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire"
       }
@@ -4453,7 +4453,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire"
       }
@@ -4542,7 +4542,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire"
       }
@@ -4648,7 +4648,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire"
       }

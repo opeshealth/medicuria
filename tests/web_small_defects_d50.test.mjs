@@ -57,3 +57,7 @@ test("the sign-in page is titled in the reader's language",()=>{
  assert.ok(!/export const metadata/.test(page));
  assert.match(page,/export const generateMetadata=bilingualTitle\("Sign in · Medicuria","Connexion · Medicuria",\{robots:\{index:false,follow:false\}\}\);/);
 });
+
+test("search engines are told to stay out of the whole site",()=>{
+ assert.match(readFileSync(new URL("../apps/web/public/robots.txt",import.meta.url),"utf8"),/^User-agent: \*\r?\nDisallow: \/\r?$/m);
+});

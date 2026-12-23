@@ -87,6 +87,8 @@ export async function readWardPrivilegeGrants(request,wardId,options={}){
  const scope=await admission(request,{...options,capability:"bed:read"});
  if(scope.error)return scope.error;
  const canManage=Array.isArray(scope.staff?.capabilities)&&scope.staff.capabilities.includes("bed:manage");
+ // The service lists the grants for bed:manage only. Whoever may only read beds is told so, and the service is not asked for a list it refuses.
+ if(!canManage)return ok({wardId,facilityId:scope.staff.facilityId,canManage:false,grants:[]});
  const r=await safeFetch(scope.origin,"/api/v1/clinical/adt/wards/"+wardId+"/staff-grants",scope.staff.bearer,scope.fetcher,{method:"GET",maxBytes:65536});
  if(r.status!==200)return upstreamRefusal(r,"ward_grant_unavailable");
  const grants=Array.isArray(r.body?.grants)?r.body.grants:[];

@@ -1,44 +1,86 @@
+/* The way back from the hospital-services screens (stores, mortuary, hospital settings, documents). The link "Back to your workspace" at the foot of
+ * each screen was removed on purpose on 7 December (commit 32b074062, "One shell, one home per role"): the menu is the same on every page, so its
+ * first line, "My work", is the way back, and on a phone the bar at the foot of the screen has it. Real shell, home and screens in Chrome,
+ * synthetic same-origin answers; nothing is written. */
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
-import {mkdtemp,writeFile,readFile,rm} from "node:fs/promises";
-import {tmpdir} from "node:os";
-import path from "node:path";
-import {fileURLToPath} from "node:url";
-const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),".."),require=createRequire(import.meta.url),webpack=require("next/dist/compiled/webpack/webpack").webpack;
-const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
-const temporary=await mkdtemp(path.join(tmpdir(),"medicuria-workspace-return-"));let browser,groups=0,posts=0;const errors=[];
+import {drawnFixture,shellEntry,web} from "./drawn_browser_fixture.mjs";
+import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
+const require=createRequire(import.meta.url),mortuary=require("../apps/web/lib/mortuary-screen-catalog.json"),ops=require("../apps/web/lib/operations-screen-catalog.json");
+const ids=["M22-S01",...Array.from({length:5},(_,i)=>"M27-S0"+(i+1)),"M29-S01","M29-S04","M31-S02","M31-S03"];
+const REGISTER=screenPath("M27-S01"),DRAFT="SYNTHETIC UNSENT TITLE";
+const catalogued=id=>(id.startsWith("M27")?mortuary.screens:ops.modules.find(m=>m.id===id.slice(0,3)).screens).find(s=>s.id===id);
+const api=async({method,path})=>{
+ if(method!=="GET")return [503,{error:"fixture_closed"}];
+ if(path.endsWith("/cases/reports/summary"))return [200,{generatedAt:"2026-11-29T00:00:00Z",totalCases:0,byState:{},occupiedBays:0,awaitingReleaseAuthorization:0,activeLegalHolds:0,oldestUnreleasedReceivedAt:null}];
+ if(path==="/api/operations/proxy/catalog")return [200,[{id:"M22",steps:[]}]];
+ return path.startsWith("/api/operations/proxy/")?[200,[]]:undefined;
+};
+const from=(name,file)=>`import {${name}} from ${JSON.stringify(web(file))};`;
+const entry=shellEntry({
+ // As in the running application, a typed title is kept for the session, for the signed-in person only. React's development double mount would drop it, so this script mounts once.
+ strict:false,
+ imports:[from("ModuleHome","components/app-shell/ModuleHome.tsx"),from("OperationsWorkbench","components/OperationsWorkbench.tsx"),from("MortuaryWorkbench","components/MortuaryWorkbench.tsx"),
+  from("M29ScreenFrame","components/facility-configuration/M29ScreenFrame.tsx"),from("TemplateFrame","components/forms-and-documents/TemplateFrame.tsx"),from("STRINGS as M31","lib/forms-and-documents/template-designer.ts"),
+  from("useShellLanguage","lib/app-shell/lang-sync.ts"),
+  `const SCREENS=${JSON.stringify(Object.fromEntries(ids.map(id=>[screenPath(id),{...catalogued(id),id}])))};
+function Screen({screen}){
+ const [lang,setLang]=useShellLanguage(),module=screen.id.slice(0,3),common={screenId:screen.id,name:screen.name,nameFr:screen.nameFr};
+ if(module==="M22")return <OperationsWorkbench {...common} moduleId={module} action={screen.primaryAction} inputGroups={screen.dataInputGroups}/>;
+ if(module==="M27")return <MortuaryWorkbench {...common} primaryAction={screen.primaryAction}/>;
+ const kept=<button id="retained-action" onClick={()=>window.retainedActions=(window.retainedActions||0)+1}>{lang==="fr"?"Action conservée":"Retained action"}</button>,refresh=()=>window.refreshes=(window.refreshes||0)+1;
+ return module==="M29"?<M29ScreenFrame screenId={screen.id} title={lang==="fr"?screen.nameFr:screen.name} locale={lang} setLocale={setLang} state="authorized" onRefresh={refresh}>{kept}</M29ScreenFrame>
+  :<TemplateFrame {...common} locale={lang} setLocale={setLang} t={M31[lang]} state="authorized" notice="" onRefresh={refresh}>{kept}</TemplateFrame>;
+}`].join("\n"),
+ body:'{at==="/workforce"?<ModuleHome scope="workforce" state={state}/>:SCREENS[at]?<Screen key={at} screen={SCREENS[at]}/>:<h1>Existing destination</h1>}'
+});
+let fixture,groups=0;
 try{
- const loader=path.join(temporary,"loader.cjs"),css=path.join(temporary,"css.cjs"),link=path.join(temporary,"link.tsx"),entry=path.join(temporary,"entry.tsx");
- await writeFile(loader,`const ts=require(${JSON.stringify(require.resolve("typescript"))});module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};`);
- await writeFile(css,`module.exports=function(source){return "const style=document.createElement('style');style.textContent="+JSON.stringify(source)+";document.head.append(style);export default new Proxy({}, {get:(_,key)=>String(key)});";};`);
- await writeFile(link,'import React from "react";export default function Link({children,href,...props}){return <a {...props} href={href} onClick={event=>{event.preventDefault();window.clickedHref=href;}}>{children}</a>;}');
- await writeFile(entry,`import React,{useState} from "react";import {createRoot} from "react-dom/client";
- import {OperationsWorkbench} from ${JSON.stringify(path.join(root,"apps/web/components/OperationsWorkbench.tsx"))};
- import {MortuaryWorkbench} from ${JSON.stringify(path.join(root,"apps/web/components/MortuaryWorkbench.tsx"))};
- import {M29ScreenFrame} from ${JSON.stringify(path.join(root,"apps/web/components/facility-configuration/M29ScreenFrame.tsx"))};
- import {TemplateFrame} from ${JSON.stringify(path.join(root,"apps/web/components/forms-and-documents/TemplateFrame.tsx"))};
- import {STRINGS as M29} from ${JSON.stringify(path.join(root,"apps/web/lib/facility-configuration/hierarchy.ts"))};
- import {STRINGS as M31} from ${JSON.stringify(path.join(root,"apps/web/lib/forms-and-documents/template-designer.ts"))};
- import {useShellLanguage} from ${JSON.stringify(path.join(root,"apps/web/lib/app-shell/lang-sync.ts"))};
- import ops from ${JSON.stringify(path.join(root,"apps/web/lib/operations-screen-catalog.json"))};import mortuary from ${JSON.stringify(path.join(root,"apps/web/lib/mortuary-screen-catalog.json"))};
- function Fixture(){const [id,setId]=useState(null),[lang,setLang]=useShellLanguage();window.view=setId;if(!id)return null;const module=id.slice(0,3),screen=module==="M27"?mortuary.screens.find(s=>s.id===id):ops.modules.find(m=>m.id===module).screens.find(s=>s.id===id);
- if(module==="M22")return <OperationsWorkbench key={id} moduleId={module} screenId={id} name={screen.name} nameFr={screen.nameFr} action={screen.primaryAction} inputGroups={screen.dataInputGroups}/>;
- if(module==="M27")return <MortuaryWorkbench key={id} screenId={id} name={screen.name} nameFr={screen.nameFr} primaryAction={screen.primaryAction}/>;
- const Frame=module==="M29"?M29ScreenFrame:TemplateFrame,t=module==="M29"?M29[lang]:M31[lang];return <Frame key={id} screenId={id} name={screen.name} nameFr={screen.nameFr} locale={lang} setLocale={setLang} t={t} state="authorized" notice="" onRefresh={()=>window.refreshes=(window.refreshes||0)+1}><button id="retained-action" onClick={()=>window.retainedActions=(window.retainedActions||0)+1}>{lang==="fr"?"Action conservée":"Retained action"}</button></Frame>;
- }createRoot(document.getElementById("root")).render(<React.StrictMode><Fixture/></React.StrictMode>);`);
- await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js",publicPath:"/"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},resolve:{extensions:[".tsx",".ts",".mjs",".js"],modules:[path.join(root,"node_modules")],alias:{"next/link$":link,react:path.dirname(require.resolve("react/package.json")),"react-dom":path.dirname(require.resolve("react-dom/package.json"))}},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
- browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||"C:/Program Files/Google/Chrome/Application/chrome.exe"});
- const ids=["M22-S01",...Array.from({length:5},(_,i)=>"M27-S0"+(i+1)),"M29-S01","M29-S04","M31-S02","M31-S03"];
- for(const width of [320,1440])for(const language of ["en","fr"]){const context=await browser.newContext({viewport:{width,height:1000}});await context.addInitScript(lang=>localStorage.setItem("synq_lang",lang),language);const page=await context.newPage();page.on("pageerror",e=>errors.push(e.name));
- await page.route("https://workspace-return.fixture/**",async route=>{const req=route.request(),url=new URL(req.url());if(url.pathname.startsWith("/api/")){if(req.method()!=="GET"){posts++;await route.abort("blockedbyclient");return;}await route.fulfill({json:url.pathname.endsWith("/cases/reports/summary")?{generatedAt:"2026-11-29T00:00:00Z",totalCases:0,byState:{},occupiedBays:0,awaitingReleaseAuthorization:0,activeLegalHolds:0,oldestUnreleasedReceivedAt:null}:[]});return;}await route.fulfill({contentType:"text/html",body:'<!doctype html><html><meta charset="utf-8"><style>html,body{margin:0;font:20px system-ui}*{box-sizing:border-box}#root{padding:16px}</style><script>window.process={env:{}}</script><div id="root"></div></html>'});});
- await page.goto("https://workspace-return.fixture/");await page.addScriptTag({path:path.join(temporary,"bundle.js")});
- for(const id of ids){await page.evaluate(id=>window.view(id),id);const scope=page.locator('[data-screen-id="'+id+'"]');await scope.locator('h1').waitFor();await page.waitForFunction(({id,language})=>document.querySelector('[data-screen-id="'+id+'"]')?.getAttribute("lang")===language,{id,language});
- const header=scope.locator(':scope > :first-child');assert.doesNotMatch(await header.innerText(),/\bM\d{2}(?:-S\d{2})?\b/);assert.equal(await scope.getAttribute("data-screen-id"),id);groups++;
- const home=scope.getByRole("link",{name:language==="fr"?"Retour à votre espace de travail":"Back to your workspace",exact:true});assert.equal(await home.getAttribute("href"),"/workforce#app-content");assert.equal(await scope.locator('a[href="/workforce/operations"],a[href="/workforce/mortuary"]').count(),0);await home.click();assert.equal(await page.evaluate(()=>window.clickedHref),"/workforce#app-content");groups++;
- if(id.startsWith("M27")){const expectedFr={"M27-S01":"Ouvrir le dossier de garde","M27-S02":"Enregistrer l’admission","M27-S03":"Enregistrer le transfert de garde","M27-S04":"Autoriser la remise","M27-S05":"Confirmer la remise"};const expectedEn=require("../apps/web/lib/mortuary-screen-catalog.json").screens.find(screen=>screen.id===id).primaryAction;assert.equal(await scope.locator("header p").first().innerText(),language==="fr"?expectedFr[id]:expectedEn);groups++;const register=scope.locator('a[href="/workforce/mortuary/mortuary-register#app-content"]');assert.equal(await register.count(),id==="M27-S01"?0:1);if(id!=="M27-S01")assert.equal(await register.innerText(),language==="fr"?"Retour au registre mortuaire":"Back to the mortuary register");groups++;}
- if(id.startsWith("M29")||id.startsWith("M31")){const before=await page.evaluate(()=>window.retainedActions||0);await page.locator('#retained-action').click();assert.equal(await page.evaluate(()=>window.retainedActions),before+1);const refreshBefore=await page.evaluate(()=>window.refreshes||0);await scope.getByRole("button",{name:language==="fr"?"Actualiser":"Refresh",exact:true}).click();assert.equal(await page.evaluate(()=>window.refreshes),refreshBefore+1);groups++;}
- assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);groups++;
+ fixture=await drawnFixture({name:"workspace-return",entry,api});const {page,errors}=fixture;
+ const path=()=>page.evaluate(()=>location.pathname),onContent=()=>page.waitForFunction(()=>document.activeElement?.id==="app-content");
+ // The mortuary addresses open the drawn register; the working screens with their own frame stand behind ?classic=1.
+ const address=id=>screenPath(id)+(id.startsWith("M27")?"?classic=1":"");
+ for(const width of [320,1440])for(const language of ["en","fr"]){
+  await page.setViewportSize({width,height:1000});
+  const home=()=>page.locator(width<=900?"[data-shell-mbar] a":"#app-sidebar nav a").first();
+  for(const id of ids){
+   const route=screenPath(id);
+   await page.evaluate(value=>window.__scenario(value),{route:address(id),language,state:{staffId:"SYNTHETIC-STAFF-A",statuses:{M22:"available",M27:"available",M29:"available",M31:"available"}}});
+   const scope=page.locator(`[data-screen-id="${id}"][lang="${language}"]`);await scope.locator("h1").waitFor();
+   assert.doesNotMatch(await scope.locator(":scope > :first-child").innerText(),/\bM\d{2}(?:-S\d{2})?\b/);
+   assert.equal(await scope.locator('a[href^="/workforce#"],a[href="/workforce"],a[href="/workforce/operations"],a[href="/workforce/mortuary"]').count(),0,"the page does not repeat the menu");groups++;
+   if(id.startsWith("M27")){
+    const subtitleFr={"M27-S01":"Ouvrir le dossier de garde","M27-S02":"Enregistrer l’admission","M27-S03":"Enregistrer le transfert de garde","M27-S04":"Autoriser la remise","M27-S05":"Confirmer la remise"};
+    assert.equal(await scope.locator("header p").first().innerText(),language==="fr"?subtitleFr[id]:catalogued(id).primaryAction);groups++;
+    // The register keeps its own line in the menu, one press away from every mortuary screen.
+    if(width<=900)await page.locator('[data-shell-mbar] button[aria-controls="app-sidebar"]').click();
+    const register=page.locator(`#app-sidebar a[href="${REGISTER}"]`);assert.equal(await register.count(),1);await register.click();
+    if(id!=="M27-S01"){await page.waitForFunction(to=>location.pathname===to,REGISTER);await page.locator('[data-screen-id="M27-S01"] h1').first().waitFor();await onContent();await page.evaluate(()=>history.back());await page.waitForFunction(to=>location.pathname===to,route);await scope.locator("h1").waitFor();}
+    else await page.waitForFunction(narrow=>!narrow||document.activeElement?.id==="app-content",width<=900);
+    groups++;
+   }
+   if(id.startsWith("M29")||id.startsWith("M31")){
+    const before=await page.evaluate(()=>[window.retainedActions||0,window.refreshes||0]);
+    await page.locator("#retained-action").click();await scope.getByRole("button",{name:language==="fr"?"Actualiser":"Refresh",exact:true}).click();
+    assert.deepEqual(await page.evaluate(()=>[window.retainedActions,window.refreshes]),before.map(n=>n+1));groups++;
+   }
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,id+" fits "+width);
+   // The way back, by its name, with the keyboard: the person's own page, and the focus in it.
+   assert.equal((await home().innerText()).trim(),language==="fr"?"Mon travail":"My work");assert.equal(await home().getAttribute("href"),"/workforce");
+   if(id==="M22-S01"){
+    const title=page.locator("#create-M22-title"),question=page.locator("dialog[open]");await title.fill(DRAFT);
+    await home().press("Enter");await question.getByRole("button",{name:language==="fr"?"Continuer la saisie":"Keep editing",exact:true}).click();
+    assert.equal(await path(),route,"staying keeps the page");assert.equal(await title.inputValue(),DRAFT,"staying keeps what was typed");
+    await home().press("Enter");await question.getByRole("button",{name:language==="fr"?"Abandonner et continuer":"Discard and continue",exact:true}).click();
+   }else await home().press("Enter");
+   await page.waitForFunction(()=>location.pathname==="/workforce");await onContent();
+   assert.equal(await page.locator("#app-content h1").first().innerText(),language==="fr"?"Mon travail":"My work");groups++;
+   // The browser's Back opens the screen again; a title typed before is still there.
+   await page.evaluate(()=>history.back());await page.waitForFunction(to=>location.pathname===to,route);await page.locator(`[data-screen-id="${id}"] h1`).first().waitFor();
+   if(id==="M22-S01"){await page.waitForFunction(text=>document.querySelector("#create-M22-title")?.value===text,DRAFT);await page.evaluate(()=>window.dispatchEvent(new CustomEvent("medicuria:session-reset")));}
+   groups++;
+  }
  }
- await context.close();}
- assert.equal(posts,0);assert.deepEqual(errors,[]);console.log(JSON.stringify({scope:"real_React_StrictMode_existing_workspace_frames",renders:40,assertionGroups:groups,syntheticCommands:0,liveHospitalIntegration:false}));
-}finally{await browser?.close();if(!temporary.startsWith(path.join(tmpdir(),"medicuria-workspace-return-")))throw Error("Unsafe cleanup");await rm(temporary,{recursive:true,force:true});}
+ assert.equal(fixture.calls.filter(call=>call.method!=="GET"&&call.body?.action!=="renew").length,0);assert.deepEqual(errors,[]);
+ console.log(JSON.stringify({scope:"real_shell_home_and_screens_way_back",renders:ids.length*4,assertionGroups:groups,syntheticCommands:0,liveHospitalIntegration:false}));
+}finally{await fixture?.close();}

@@ -1,5 +1,6 @@
 "use client";
-import {RefreshCw} from "lucide-react";
+/** Health of the services and of the standby database. */
+import {RefreshCw,ServerCog,HeartPulse} from "lucide-react";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {stateWord} from "./state-words";
 import {ServerPanel} from "./ServerPanel";
@@ -21,7 +22,7 @@ function Failover(){
  if(!f.data)return null;
  const d=f.data;
  return <section className={styles.panel} aria-labelledby="fo-h">
-  <h2 id="fo-h">{t("fo.title")}</h2>
+  <h2 id="fo-h"><ServerCog aria-hidden="true" size={20}/> {t("fo.title")}</h2>
   {!d.configured?<p className={styles.hint}>{t("fo.off")}</p>:!d.reachable?<p><Badge tone={toneFor("DOWN")}>{t("fo.down")}</Badge></p>:<>
    <p className={styles.hint}>{t("fo.intro")}</p>
    <p><Badge tone={toneFor(d.standbyReady?"HEALTHY":"DOWN")}>{t(d.standbyReady?"fo.ready":"fo.notReady")}</Badge></p>
@@ -52,7 +53,7 @@ function Body(){
   </ul>
   <p className={styles.hint}>{t("hl.freshness",{n:b.data.freshnessSeconds})}</p>
   <section className={styles.panel} aria-labelledby="sv-h">
-   <h2 id="sv-h">{t("hl.services")}</h2>
+   <h2 id="sv-h"><HeartPulse aria-hidden="true" size={20}/> {t("hl.services")}</h2>
    <div className={styles.actions}><button type="button" className="button-secondary" onClick={()=>{b.reload();open.reload();}}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button></div>
    {sv.length===0?<Empty message="hl.none" hint={false}/>:<>
     <div className={styles.tableWrap}><table className={styles.table}>

@@ -1,4 +1,5 @@
 "use client";
+/** Draws one document template on paper size from its sections and fields. */
 import {ArrowLeft,FileCheck2,FileSearch,Languages,Printer,Workflow} from "lucide-react";
 import {useState} from "react";
 import {PROTOTYPE_CATALOG_LINKS} from "../../lib/app-shell/prototype-catalog.mjs";

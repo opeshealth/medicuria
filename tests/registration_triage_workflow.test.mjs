@@ -3,10 +3,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {ageInMonths,glucoseToMmol,judgeVitals,usualRange} from "../apps/web/lib/triage/vital-range.mjs";
-import {newsApplies,triageNews} from "../apps/web/lib/triage-news.mjs";
+import {newsApplies,noteWithPregnancy,pregnancyAsked,pregnancyInNote,triageNews} from "../apps/web/lib/triage-news.mjs";
 import {limitsForAge,outsideLimits} from "../apps/web/lib/triage/limit-reminder.mjs";
 import {sameComing,withoutQueued} from "../apps/web/lib/triage/waiting-arrivals.mjs";
 import {parsePolicyProposal} from "../apps/web/lib/observation-governance.mjs";
+import {saveTriageAllergy,triageAllergyStep} from "../apps/web/lib/triage/allergy-answer.mjs";
+import {parseBody} from "../apps/web/lib/allergies/allergy-bff.mjs";
 import {ARRIVAL_MODES} from "../apps/web/lib/triage-emergency-intake.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const J="services/clinical-core/src/main/java/org/medicuria/";
@@ -22,6 +24,25 @@ test("a newborn's pulse and pressure are not judged by a child's range, and fast
  assert.deepEqual(judgeVitals({rr:"40"},30).outside,["rr"]);
  assert.deepEqual(usualRange("hr",60),[70,120]);assert.deepEqual(usualRange("hr",null),[60,100],"as drawn when the age is not recorded");
  assert.deepEqual(judgeVitals({hr:"140"},0,["HR:0:3:100:130"]),{outside:["hr"],unset:[]},"the hospital's own range comes first");
+});
+test("in pregnancy no range is invented: the adult range only warns, and the hospital's own line decides",()=>{
+ assert.deepEqual(judgeVitals({hr:"105"},360,[],true),{outside:["hr"],unset:[],notMade:["hr"]});
+ assert.deepEqual(judgeVitals({hr:"105"},360,["HR:PREGNANT:60:110"],true),{outside:[],unset:[],notMade:[]});
+ assert.deepEqual(judgeVitals({hr:"115"},360,["HR:PREGNANT:60:110"],true),{outside:["hr"],unset:[],notMade:[]});
+ assert.deepEqual(judgeVitals({hr:"105"},360,["HR:PREGNANT:60:110"]),{outside:["hr"],unset:[]},"the line is only for pregnancy");
+});
+test("the pregnancy answer is asked, kept in the triage note, and read back by both nurse screens",()=>{
+ assert.equal(pregnancyAsked({sex:"FEMALE",age:30}),true);assert.equal(pregnancyAsked({sex:"MALE",age:30}),false);assert.equal(pregnancyAsked({sex:"FEMALE",age:60}),false);
+ assert.equal(pregnancyInNote("Toux\nEnceinte : Oui"),"yes");assert.equal(pregnancyInNote("Pregnant: Not known"),"unknown");assert.equal(pregnancyInNote("Cough"),"");
+ assert.equal(noteWithPregnancy("Cough\nPregnant: No\nNotes: x","yes","en"),"Cough\nPregnant: Yes\nNotes: x");assert.equal(noteWithPregnancy("Toux","yes","fr"),"Toux\nEnceinte : Oui");assert.equal(noteWithPregnancy("Cough","","en"),"Cough");
+ assert.match(read("apps/web/components/nursing/NurseVitalsRecord.tsx"),/pregnant:asked&&pg==="yes"/);
+ assert.match(read("apps/web/components/triage/TriageAssessmentWorkspace.tsx"),/newsApplies\(\{age,pregnant\}\)/);
+});
+test("the ward screen stores mmol/L from the meter's own unit, and gives no NEWS2 total in pregnancy",()=>{
+ const w=read("apps/web/components/observations/ObservationCapture.tsx");
+ assert.match(w,/glucoseToMmol\(vitals\.glucose,glucoseUnit\),"BLOOD_GLUCOSE"/);assert.match(w,/unit:typedUnit==="MMOL_L"\?unit\.trim\(\):"mmol\/L"/);
+ assert.equal(glucoseToMmol("1.1","G_L"),"6.11");
+ assert.match(w,/vitals\.scale==="NEWS2"&&!newsCounts\?"—"/);
 });
 test("NEWS2 gives no score under 16 or in pregnancy",()=>{
  const rows=[{code:"RESPIRATORY_RATE",value:"30"}];
@@ -53,13 +74,84 @@ test("the arrival modes are the same on the screen, in the web service and in th
 });
 test("every added setting is registered with the name and the default of the service",()=>{
  const java=read(J+"triage/ArrivalOption.java"),list=JSON.parse(read("registers/facility-settings.d/registration-triage-workflow.json"));
- assert.equal(list.length,5);
+ assert.equal(list.length,8);
  for(const s of list)assert.ok(java.includes(s.web.write.fixed.setting+'("'+s.web.valuePath+'"'),s.key);
 });
 test("the relay knows each message it is given, and the database lets the service write them",()=>{
  const relay=read(J+"triage/TriageEscalationRelay.java"),grants=read("services/clinical-core/db/runtime-authority/R1237__m01_m03_registration_and_triage_repairs_runtime_scope.sql");
  for(const type of ["triage.critical.signed","triage.emergency.arrived"]){assert.ok(relay.includes('"'+type+'"'));assert.ok(grants.includes("'"+type+"'"));}
 });
+test("the allergy answer of a triage card reaches the allergy record and never replaces what is there",async()=>{
+ const id="11111111-1111-4111-8111-111111111111";
+ assert.deepEqual(triageAllergyStep("none",{status:"unknown"},id),{verb:"assess",body:{commandId:id,kind:"NO_KNOWN_ALLERGIES",sourceType:"PATIENT"}});
+ assert.equal(triageAllergyStep("none",{status:"present",summary:"Latex"},id),"nothing");
+ assert.equal(triageAllergyStep("none",{status:"none"},id),"nothing");
+ assert.equal(triageAllergyStep("penicillin",{status:"present",summary:"Pénicilline"},id),"nothing");
+ const step=triageAllergyStep("penicillin",{status:"present",summary:"Latex"},id,true);
+ assert.equal(step.verb,"record");assert.equal(step.body.sourceType,"CAREGIVER");
+ for(const s of [step,triageAllergyStep("none",undefined,id)])assert.ok(parseBody(s.verb,s.body),"the web service accepts it");
+ assert.equal(triageAllergyStep("other",{status:"unknown"},id),"todo");
+ const save=call=>saveTriageAllergy({patientId:id,answer:"none",known:null,commandId:id,call});
+ assert.equal(await save(async()=>({ok:true})),"saved");
+ assert.equal(await save(async()=>({ok:false})),"todo");
+ assert.equal(await save(async()=>{throw new Error("lost");}),"todo");
+});
+test("a due reassessment is booked for its time, told to the triage nurses, and never counts as a late hand-off",()=>{
+ const relay=read(J+"triage/TriageEscalationRelay.java"),grant=read("services/clinical-core/db/runtime-authority/R1310__m03_reassessment_reminder_runtime_scope.sql"),status=read(J+"events/HandoffStatus.java");
+ for(const word of ["triage_reassessment","triage.reassessment.due"]){assert.ok(relay.includes('"'+word+'"'));assert.ok(grant.includes("'"+word+"'"));}
+ assert.ok(status.includes('"triage_reassessment"')&&status.includes("'triage_reassessment'"));
+ for(const root of ["production/ProductionCompositionRoot.java","testdeployment/SyntheticTestCompositionRoot.java"])assert.ok(read(J+root).includes(".remindingReassessment("),root);
+});
 test("brought in dead is the same outcome everywhere",()=>{
  for(const f of [J+"triage/EmergencyCaseEvents.java",J+"triage/TriageOutcomeClosure.java","services/clinical-core/db/migration/V1237__m01_m03_registration_and_triage_repairs.sql","apps/web/components/dashboards/triage/emergency/ed-events.ts","apps/web/components/dashboards/triage/emergency/ed-forms.ts","contracts/openapi/medicuria-m03-emergency-case-events-v1.yaml"])assert.ok(read(f).includes("DEAD_ON_ARRIVAL"),f);
+});
+
+test("a triage or note copied from a paper sheet carries the sheet number and the real time",async()=>{
+ const {paperLine,paperProblem,withPaperLine}=await import("../apps/web/lib/clinical/paper-sheet.ts");
+ assert.equal(paperProblem("","2026-12-23T14:05","2026-12-23T15:00"),"sheet");assert.equal(paperProblem("PAPTRI-1","","2026-12-23T15:00"),"time");
+ assert.equal(paperProblem("PAPTRI-1","2026-12-23T16:05","2026-12-23T15:00"),"future");assert.equal(paperProblem("PAPTRI-1","2026-12-23T14:05","2026-12-23T15:00"),null);
+ const line=paperLine(" PAPTRI-1 ","2026-12-23T14:05","en");
+ assert.equal(line,"Copied from paper sheet PAPTRI-1, written on 23/12/2026 14:05.");
+ assert.equal(withPaperLine("Fever",line),line+"\nFever");
+ assert.equal(withPaperLine("Fever",line,true),"Fever\n"+line,"in a triage the reason stays the first line, which the lists show");
+ assert.equal(withPaperLine("Fever\n"+line,line,true),"Fever\n"+line);
+ assert.equal(withPaperLine(line+"\nFever",paperLine("PAPNOT-2","2026-12-23T14:10","fr")),"Recopié de la feuille papier PAPNOT-2, écrite le 23/12/2026 14:10.\nFever","a second press replaces the line");
+});
+
+test("orders and results copied from a paper sheet say so and keep the real time",async()=>{
+ const {orderReason,paperLine}=await import("../apps/web/lib/clinical/paper-sheet.ts"),line=paperLine("PAPLAB-7","2026-12-23T02:15","en");
+ assert.equal(orderReason(" Fever ",line,300),"Fever "+line,"the reason stays first, as the lists show it");
+ assert.equal(orderReason("",line,300),line);assert.equal(orderReason("Fever","",300),"Fever");assert.equal(orderReason("","",300),"");
+ assert.equal(orderReason("x".repeat(280),line,300),null,"too long is told to the person, never cut");
+ const flow=read("apps/web/components/lab/drawn/LabFlow.tsx"),drawers=read("apps/web/components/consultation/ConsultationDrawers.tsx"),imaging=read("apps/web/components/imaging/ImagingWorkbench.tsx");
+ assert.match(flow,/setSheet\(no\);setAt\(toLocal\(real\)\)/,"the real time of the sheet becomes the time of the measurement");
+ assert.match(flow,/\.\.\.\(sheet\?\{paperSheet:sheet\}:\{\}\)/);assert.match(flow,/s\(r\.paperSheet\)&&/,"whoever validates sees the sheet");
+ assert.match(flow,/orderReason\(indication,copied,300\)/);assert.match(drawers,/orderReason\(labIndication,labPaper,300\)/);assert.match(drawers,/orderReason\(imgQuestion,imgPaper,1000\)/);
+ assert.match(imaging,/set\("findings"\)\(withPaperLine\(f\.findings,line\)\)/);
+ const api=JSON.parse(read("contracts/openapi/medicuria-m11-laboratory-v1.json")).paths,body=p=>api["/api/v1/clinical/lab"+p].post.requestBody.content["application/json"].schema.properties;
+ assert.equal(body("/specimens/{id}/results").paperSheet.maxLength,60);assert.ok(body("/results/{id}/supersede").paperSheet);
+ assert.equal(body("/results/submissions").paperSheet,undefined,"an analyser message never carries a sheet");
+ const service=read(J+"laboratory/LabResultService.java");
+ assert.match(service,/machine_note,paper_sheet,critical_alert_at_entry/);assert.match(service,/e\.paperSheet\(\) == null \? extra : extra \+ "\|paper:"/,"the sheet is part of the audited command");
+ assert.match(read("services/clinical-core/db/migration/V1398__m11_result_copied_from_a_paper_sheet.sql"),/BETWEEN 1 AND 60 AND source = 'MANUAL_ENTRY'/);
+});
+
+test("a visit that ended leaves the lists and the payment rule",()=>{
+ const arrivals=read(J+"triage/ConsultationArrivals.java"),events=read(J+"triage/EmergencyCaseEvents.java");
+ assert.ok(events.includes("ConsultationArrivals.departed(")&&arrivals.includes('DEPARTED="DEPARTED"'));
+ assert.ok(arrivals.includes("(point_id=? OR triage_case_id=?) AND released_at IS NULL"),"a cancelled arrival also closes its request at another point");
+ const rule=read("services/clinical-core/db/migration/V1395__m03_emergency_ends_with_the_visit.sql"),before=read("services/clinical-core/db/migration/V1394__m11_m12_who_pays_later_merged_records.sql"),grants=read("services/operations-core/db/source-authority/clinical__m19_capture.sql");
+ assert.match(rule,/q\.emergency AND q\.return_of IS NULL\) e/);
+ // V1395 replaces the function of V1394: every line of it that reads merged records must still be there
+ const merged=s=>s.split("patient_in_emergency(t uuid")[1].split("$emergency$;")[0].split("patient_chart_records(").length-1;
+ assert.equal(merged(rule),merged(before)+2);
+ assert.match(grants,/GRANT SELECT \(ended_at,return_of\) ON consultation_queue_entries/);
+ assert.match(rule,/emergencyEndsAfterFinishHours'\)::integer[\s\S]{0,200}?, 12\)/);
+ assert.match(read(J+"triage/ArrivalOption.java"),/"emergencyEndsAfterFinishHours",1,720,12\)/);
+ assert.equal(JSON.parse(read("registers/facility-settings.d/registration-triage-workflow.json")).find(x=>x.key==="m03.emergency.endsAfterFinishHours").default,12);
+});
+test("an emergency first look recorded by mistake can be corrected on the queue, with a reason",()=>{
+ const queue=read("apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx");
+ assert.ok(queue.includes('{text:"NO_EMERGENCY_SIGNS",...why},"lookN")')&&queue.includes('pending.kind!=="enq"?!reason.trim()'));
+ assert.equal(queue.split("lookWithdraw:").length,3,"English and French");
 });

@@ -1,0 +1,41 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M18 death marks from registration
+  version: 1.0.0
+  description: >
+    Registration (clinical-core, M01) tells the portal that a patient has died, or that the mark was taken back. Service-to-service only: the relay holds
+    m18:death_mark and no job does. While the latest revision says deceased and the setting m18.deathClosesAccess is on, every patient route
+    (/me/**) refuses with 403 subject_deceased, for the patient's own account and for everybody who acted for the patient. Accounts and family grants are not
+    changed, so a mark taken back opens the same access again. Revisions may arrive in any order; the highest one decides.
+servers:
+  - url: /api/v1/portal
+security:
+  - bearerAuth: []
+paths:
+  /patient-deaths:
+    post:
+      operationId: recordPatientDeathMark
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}, description: The event id; a repeat records nothing twice.}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [patientRef, revision, deceased, sourceEventId]
+              properties:
+                patientRef: {type: string, format: uuid}
+                revision: {type: integer, minimum: 1}
+                deceased: {type: boolean}
+                sourceEventId: {type: string, format: uuid}
+      responses:
+        '200': {description: Recorded, content: {application/json: {schema: {type: object, required: [status], properties: {status: {const: RECORDED}}}}}}
+        '401': {description: identity_denied or grant_expired}
+        '403': {description: permission_denied}
+        '409': {description: idempotency_collision}
+        '422': {description: invalid_reference or invalid_version}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}

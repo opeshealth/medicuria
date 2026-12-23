@@ -75,8 +75,12 @@ final class StockOfficeFormsPgTest {
   admin().update("INSERT INTO medicuria_operations.stock_balances(cell_id,facility_id,item_id,lot_code,bin_code,on_hand,reserved,version)"
     + " VALUES(?,?,?,'QL1','B1',9,0,1)", cell, facility, item);
   var req = new StockOfficeFormsService.FormRequest("QUARANTINE", "batches-and-expiry", "QL1", null, null, Map.of("why", "damp boxes"), UUID.randomUUID());
-  var first = f.record(actor(keeper, facility), req);
+  // The storekeeper's job: receives and reads, never corrects the stock (no m22:adjust). A person who only reads is refused.
+  var storekeeper = new OperationWorkflow.Actor(keeper, cell, facility, Set.of("m22:read", "m22:receive"));
+  assertEquals("permission_denied", denied(() -> f.record(new OperationWorkflow.Actor(keeper, cell, facility, Set.of("m22:read")), req)));
+  var first = f.record(storekeeper, req);
   assertEquals("RECORDED", first.get("state"));
+  assertEquals("QUARANTINE", admin().queryForObject("SELECT kind FROM medicuria_operations.stock_recalls WHERE cell_id=? AND lot_code='QL1'", String.class, cell));
   assertEquals(9L, admin().queryForObject("SELECT held FROM medicuria_operations.stock_balances WHERE item_id=? AND lot_code='QL1'", Long.class, item));
   assertEquals(first.get("formId"), f.record(actor(keeper, facility), req).get("formId"), "retry is the same form and the same hold");
   // a second quarantine while the recall is open is refused by the recall step, and the form is rolled back with it

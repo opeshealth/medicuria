@@ -43,7 +43,7 @@ public class StaffFileReads {
    // The same lines as the person's own list (PayrollService.myPayslips): a run that is not approved is no payslip.
    List<Map<String,Object>> lines=slips?db.rows("SELECT l.id,l.run_id,r.status AS run_status,p.period_start,p.period_end,l.currency,l.gross,l.total_deductions,l.net,l.breakdown "+
     "FROM medicuria_hr.payroll_lines l JOIN medicuria_hr.payroll_runs r ON r.id=l.run_id JOIN medicuria_hr.pay_periods p ON p.id=r.period_id "+
-    "WHERE l.staff_id=? AND r.status IN ('APPROVED','RECONCILED') ORDER BY p.period_start DESC,r.run_no DESC LIMIT 24",staffId):List.of();
+    "WHERE l.staff_id=? AND r.status IN ('APPROVED','RECONCILED') AND (r.held_staff_id IS DISTINCT FROM l.staff_id OR r.held_approved_by IS NOT NULL) ORDER BY p.period_start DESC,r.run_no DESC LIMIT 24",staffId):List.of();
    if(!own)db.auditPrivateRead(a,staffId,slips?"cnps-registration,payslips":"cnps-registration");
    return m("registration",registration,"masked",!full,"payslipsShown",slips,"payslips",lines);
   });

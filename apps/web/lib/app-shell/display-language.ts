@@ -1,3 +1,4 @@
+/** Which language a page is shown in: the address, then the saved choice, then the browser. Only English and French exist. */
 export type DisplayLanguage = "en" | "fr";
 export const LANGUAGE_PREFERENCE = "synq_lang";
 export const LANGUAGE_HEADER = "x-medicuria-display-language";

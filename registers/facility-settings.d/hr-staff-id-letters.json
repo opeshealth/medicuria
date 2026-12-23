@@ -1,0 +1,22 @@
+[
+ {
+  "key": "staff_id_department_letters",
+  "module": "M24",
+  "labelEn": "Letters of each department at the start of a new staff ID: department code=letters, separated by commas; a department not listed uses the first three letters of its code. HOSPITAL gives everybody the hospital's letters",
+  "labelFr": "Lettres de chaque service au début d’un nouvel identifiant : code du service=lettres, séparés par des virgules ; un service absent de la liste prend les trois premières lettres de son code. HOSPITAL donne à tous les lettres de l’hôpital",
+  "type": "TEXT",
+  "default": "EMERGENCY=EMG,RECEPTION=RCP,BLOOD_BANK=BLB,HUMAN_RESOURCES=HR,INFORMATION_TECHNOLOGY=ICT,TRANSPORT=TRP,DOCTORS=MED",
+  "min": 4,
+  "max": 4000,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "new staff IDs only; an ID already given never changes, also after a change of department",
+  "clinical": false,
+  "basis": "Owner decision, 22 December 2026, repeated 23 December 2026: staff IDs start with the letters of the department. The defaults are the letters of the installed job accounts.",
+  "allowed": "HOSPITAL, or CODE=LETTERS pairs (2 to 6 capital letters) separated by commas"
+ }
+]

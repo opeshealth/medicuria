@@ -13,6 +13,7 @@ import {ModuleSettingsPanel} from "../../settings/ModuleSettingsPanel";
 import {Actions,Badge,Btn,Card,Head,KV,List,Note,Page,Pager,Row,Tabs,useToast} from "./Kit";
 import type {Act,Col,Field,FormDef} from "./Kit";
 import {listOf,str,useCursorList,useGet} from "./data";
+import {WithoutPrice} from "./BillingGaps";
 import {facilityCurrencyCode} from "../../../lib/facility-profile";
 import type {Row as R} from "./data";
 import {refusal} from "./CashierDesk";
@@ -110,6 +111,7 @@ export function BillingSetup(){
    :<p style={{color:"var(--muted)"}}>{auto.busy?w("Searching…"):w("Nothing to show.")}</p>}
    {(auto.hasNext||auto.page>0)&&<Pager page={auto.page} pages={Math.ceil(auto.total/12)} hasNext={auto.hasNext} busy={auto.busy} onPage={auto.onPage}/>}
   </Card>
+  <WithoutPrice tick={tick}/>
   <Card title={w("Receipt and invoice templates")}>
    {tpl.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
    :listOf(tpl.data).length?<table className="list-rows cx-tb"><caption className="sr">{w("Receipt and invoice templates")}</caption><thead><tr><th scope="col">{w("Document")}</th><th scope="col">{w("Language")}</th><th scope="col">{w("Issuer")}</th><th scope="col">{w("Tax ID, address, legal notice")}</th><th scope="col">{w("State")}</th></tr></thead>

@@ -5,7 +5,7 @@ import type {Action,Collection,Field,Role} from "../../../lib/hr/people/catalogu
 import {pick,type Lang} from "../../../lib/hr/people/model";
 import {RECORD_KINDS,loadPersonShifts,type Row} from "../../../lib/hr/people/source";
 import {localiseCurrency} from "../../../lib/facility-currency";
-import {facilityCurrencyCode} from "../../../lib/facility-profile";
+import {facilityCurrencyCode,facilityToday} from "../../../lib/facility-profile";
 import type {FormField,FormSpec} from "./Frame";
 /** Drops empty values: the service keeps only what was filled in. */
 const clean=(v:Record<string,string|undefined>)=>Object.fromEntries(Object.entries(v).filter(([,x])=>typeof x==="string"&&x.trim()!=="").map(([k,x])=>[k,(x as string).trim()]));
@@ -194,7 +194,7 @@ const CREATE_CALLS:Record<string,(env:Env,staffId?:string)=>FormSpec["run"]>={
   const id=fixed??v.staff;if(!id)return local(env.t("Choose the employee.","Choisissez l’employé."));
   const months=Math.max(1,Number(v.months||1));const total=Number(v.amount);
   if(!(total>0))return local(env.t("Give the amount.","Indiquez le montant."));
-  const d=new Date();const first=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-01`;
+  const first=facilityToday().slice(0,7)+"-01";
   return call("POST","advances",{key,body:{staffId:id,kind:v.kind==="LOAN"?"LOAN":"ADVANCE",totalAmount:String(total),monthlyAmount:String(Math.ceil(total/months)),firstMonth:first,reference:null,reason:v.reason}});
  },
  // A swap on the person's own shift of that day: the shift is found on the roster, never guessed.

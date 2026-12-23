@@ -32,6 +32,7 @@
   "medicuria_pharmacy.outbox": "M13 is a dark gated build (Issue #71): no analytics feed is authorized for pharmacy events until enablement review decides one",
   "medicuria_analytics.outbox": "M28 itself; feeding it back would loop",
   "medicuria_audit.outbox": "M34 events are evidence bookkeeping, not an operational measure",
+  "clinical_outbox_resends": "Who asked for an undelivered clinical event to be sent again; not an event of its own",
   "clinical_outbox": "Clinical event volumes need the CLINICAL domain, suppression policy and clinical review; not proposed here",
   "medicuria_operations.mortuary_outbox": "Death-related counts need specific governance before any aggregation",
   "medicuria_operations.mortuary_register_outbox": "Mortuary register events are death-related, like mortuary_outbox: they need specific governance before any aggregation",

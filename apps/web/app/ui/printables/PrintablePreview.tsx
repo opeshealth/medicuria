@@ -1,4 +1,5 @@
 "use client";
+/** Blank proof of a printable document. It is marked as a sample, so a print of it can never pass for an issued document. */
 import {ArrowLeft,Languages,Printer} from "lucide-react";
 import Link from "next/link";
 import {moduleLabel,formReference} from "../../../lib/app-shell/workforce-routes.mjs";
@@ -6,7 +7,7 @@ import type {PrintTemplate} from "./registry";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {PrintFooter,PrintLetterhead,PrintWatermark,usePrintLetterhead} from "../../../components/print/Letterhead";
 import {paperOf} from "../../../components/print/letterhead-model";
-import {profileFor,isSafetyCritical} from "./print-profiles";
+import {profileFor} from "./print-profiles";
 import {PrintMark,PrintText} from "../../../components/print-marks/PrintMark";
 import {DocumentQrCode} from "../../../components/print-marks/DocumentQrCode";
 import "./printable.css";

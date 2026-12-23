@@ -1,4 +1,5 @@
 // The reviewing hospital administrator's "Switch account" (owner, 22 December 2026), and the retired access administrator job.
+import * as bounded from "../apps/web/lib/bounded-bytes.mjs";
 import * as returnPage from "../apps/web/lib/app-shell/return-page.mjs";
 import {personMark} from "../apps/web/lib/app-shell/person-mark.mjs";
 import test from "node:test";
@@ -65,6 +66,7 @@ function browser({mode,secret=SECRET}={}){
    if(name.endsWith("reviewer-proof.mjs"))return proofs;
    if(name.endsWith("/reviewer.mjs"))return {isReviewerToken:t=>isReviewerToken(token(known[t]??{}))};
    if(name.endsWith("issuer-keys.mjs"))return {claimsWithKeptKeys:async t=>known[t]?.exp>seconds()?known[t]:null};
+   if(name.endsWith("bounded-bytes.mjs"))return bounded;
    if(name.endsWith("session-renewal.mjs"))return {sessionId,reportSignOut:async()=>true};
    if(name.endsWith("auth-navigation-error.mjs"))return {operationsSignInError:(_,status,error)=>new Reply({error},status)};
    if(name.endsWith("synthetic-preview/oidc.mjs"))return {syntheticInProcessEnabled:()=>false};
@@ -88,7 +90,7 @@ function browser({mode,secret=SECRET}={}){
  };
  return {jar,known,land,
   /** Chooses a job in the list; returns the status, and follows the redirect when there is one. */
-  choose:async(role,more)=>{const before=[...jar],res=await start.POST({cookies,formData:async()=>new Map([["role",role]])});
+  choose:async(role,more)=>{const before=[...jar],res=await start.POST({cookies,headers:new Headers({"content-type":"application/x-www-form-urlencoded"}),body:new Response("role="+encodeURIComponent(role)).body});
    if(res.status!==303){assert.deepEqual([...jar],before,"a refusal sets and removes nothing");return res.status;}
    await land(res.body.hint,res.body.ticket?"reviewer":null,more);return res.status;},
   out:()=>logout.POST({cookies}),session:()=>known[jar.get(TOKEN)]};

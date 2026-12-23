@@ -20,6 +20,12 @@ class CasualtyBoardCheckTest {
   assertThrows(IllegalArgumentException.class,()->CasualtyBoard.checkRegister(new CasualtyBoard.Register("DELAYED","MALE",3,"<script>",C)));
   assertThrows(IllegalArgumentException.class,()->CasualtyBoard.checkRegister(new CasualtyBoard.Register("DELAYED","MALE",3,null,null)));
  }
+ @Test void timesCarryTheirZone(){
+  var at=java.time.Instant.parse("2026-12-23T10:15:30.123Z");
+  assertEquals("2026-12-23T10:15:30.123Z",CasualtyBoard.instant(java.sql.Timestamp.from(at)));
+  assertEquals("2026-12-23T10:15:30.123Z",CasualtyBoard.instant(at.atOffset(java.time.ZoneOffset.ofHours(1))));
+  assertNull(CasualtyBoard.instant(null));
+ }
  @Test void onlyTwoSexes(){
   assertEquals(java.util.List.of("MALE","FEMALE"),CasualtyBoard.SEXES);
  }

@@ -102,7 +102,7 @@ test("Discard and continue follows the link inside the app, so the chosen patien
  const location={href:"https://h.test/workforce/note",origin:"https://h.test",pathname:"/workforce/note",search:"",hash:"",assign(){assigned++;}};
  const add=(n,f)=>{listeners[n]=f;},window={addEventListener:add,removeEventListener(){},setTimeout:()=>1,clearTimeout(){},location};
  const {useUnsavedNavigation}=load("apps/web/components/notes/use-unsaved-navigation.ts",name=>name==="react"?{useEffect:f=>effects.push(f),useRef:v=>({current:v})}
-  :name.includes("M05TaskLinks")?{M05_LEAVE_PROMPT:{en:"?",fr:"?"}}:{confirmAccessible:()=>new Promise(r=>{say=r;})},{window,document:{addEventListener:add,removeEventListener(){}},location,Element:El});
+  :name.includes("plain-address")?load("apps/web/lib/patient-context/plain-address.ts",()=>({}),{window,location,URL}):name.includes("M05TaskLinks")?{M05_LEAVE_PROMPT:{en:"?",fr:"?"}}:{confirmAccessible:()=>new Promise(r=>{say=r;})},{window,document:{addEventListener:add,removeEventListener(){}},location,Element:El});
  useUnsavedNavigation({dirty:true,pending:{current:false},lang:"en"});effects[0]();
  const link=new El();
  link.click();assert.deepEqual(link.followed,[]);say(false);await new Promise(r=>setImmediate(r));assert.deepEqual(link.followed,[]);

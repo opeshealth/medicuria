@@ -35,7 +35,8 @@ test("OPS001 seven exact canonical IDs mount distinct source-backed screen flows
  assert.ok(src.includes('window.addEventListener("medicuria:session-reset",erase)'));
  assert.ok(src.includes('const erase=useCallback(()=>{ctrl.current?.abort();setMatches([]);setQuery("");setDob("");setPhone("");'));
  assert.ok(src.includes('fetch("/api/registry/proxy/search",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",signal:ctl.signal,'));
- assert.ok(src.includes('body:JSON.stringify({...(q?{legalName:q}:{})'));
+ // A patient number goes in the body too; anything else is a name.
+ assert.ok(src.includes('body:JSON.stringify(patientNumberSearch(q)??{...(q?{legalName:q}:{})'));
 });
 test("OPS001 auth, lookup and logout Next routes are source wired to the same verified provider",()=>{
  const expected=[

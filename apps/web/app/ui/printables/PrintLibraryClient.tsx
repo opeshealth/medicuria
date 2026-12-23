@@ -1,4 +1,5 @@
 "use client";
+/** Library of printable hospital documents, with search and pages. It shows blank templates only. */
 import {useMemo,useState} from "react";
 import {PROTOTYPE_CATALOG_LINKS} from "../../../lib/app-shell/prototype-catalog.mjs";
 import Link from "next/link";

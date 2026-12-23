@@ -9,10 +9,13 @@ import org.springframework.web.bind.annotation.*;
 import static org.medicuria.specialty.SpecialtyApplication.*;
 import static org.medicuria.specialty.SpecialtyStore.*;
 
+/**
+ * Addresses of the specialty clinics service. Every change needs an idempotency key; rights and rules are in the store.
+ */
 @RestController @RequestMapping("/api/v1/specialty")
 public class SpecialtyApi{
- private final SpecialtyStore store;private final Clock clock;
- public SpecialtyApi(SpecialtyStore store,Clock clock){this.store=store;this.clock=clock;}
+ private final SpecialtyStore store;private final SpecialtyPlannedSessions sessions;private final Clock clock;
+ public SpecialtyApi(SpecialtyStore store,SpecialtyPlannedSessions sessions,Clock clock){this.store=store;this.sessions=sessions;this.clock=clock;}
  private Actor a(Jwt jwt){return actor(jwt,clock.instant());}
  private static UUID key(String text){
   try{return UUID.fromString(Objects.requireNonNull(text));}
@@ -47,6 +50,26 @@ public class SpecialtyApi{
  public ResponseEntity<Object> assess(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
    @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody AssessRequest req){
   return reply(store.assess(a(jwt),key(key),id,req));
+ }
+ /** The session the patient came for, where the hospital asks for the payment first (V111). */
+ @GetMapping("/episodes/{id}/planned-session")
+ public ResponseEntity<Map<String,Object>> plannedSession(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
+  return ok(sessions.view(a(jwt),id));
+ }
+ @PostMapping("/episodes/{id}/planned-session")
+ public ResponseEntity<Object> planSession(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+   @RequestHeader(value="Idempotency-Key",required=false)String key){
+  return reply(sessions.plan(a(jwt),key(key),id));
+ }
+ @PostMapping("/episodes/{id}/planned-session/start")
+ public ResponseEntity<Object> startSession(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody SpecialtyPlannedSessions.StartRequest req){
+  return reply(sessions.start(a(jwt),key(key),id,req));
+ }
+ @PostMapping("/episodes/{id}/planned-session/cancel")
+ public ResponseEntity<Object> cancelSession(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody SpecialtyPlannedSessions.EndRequest req){
+  return reply(sessions.cancel(a(jwt),key(key),id,req));
  }
  @PostMapping("/episodes/{id}/start-treatment")
  public ResponseEntity<Object> start(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,

@@ -39,7 +39,7 @@ test("the laboratory BFF allows exactly the documented routes", () => {
   assert.equal(lab.upstreamRoute(concrete),path.replaceAll("{id}",ID).replace("{kind}","TEST").replace("{status}","REQUESTED").replace("{range}","2026-12-01_2026-12-10").replace("{section}","SYN-SECTION").replace("{orders}",ID));
  }
  assert.equal(gets,40); // +1 results/first/{orders} (22 Dec)
- assert.equal(posts,51); // +1 orders/{id}/return (V860, 19 Dec), +1 sendouts/{id}/return (22 Dec)
+ assert.equal(posts,52); // +1 results/{id}/critical (V1356), +1 orders/{id}/return (V860, 19 Dec), +1 sendouts/{id}/return (22 Dec)
  for (const r of ["delete/"+ID,"orders/"+ID+"/purge","orders/not-a-uuid","config/test","config/TEST/extra","results/"+ID+"/verifications/x","../orders","orders//accept","critical/"+ID+"/sweep","specimens/"+ID]) {
   assert.ok(!lab.policy("POST",r)&&!lab.policy("GET",r), r);
  }
@@ -66,7 +66,7 @@ test("M11-S01..S09 render through the one canonical route, bilingual, labelled, 
  assert.ok(!ui.includes("localStorage")&&!ui.includes("sessionStorage"));
  // One command id per user intent (SY-04): reused on retry, freed only by a definite answer; never a fresh id on every call.
  assert.ok(!/commandId\s*:\s*crypto\.randomUUID\(\)/.test(ui),"no per-call command id");
- assert.ok(ui.includes("if(r.ok||(r.status>0&&r.status<500))delete commands.current[intent];"),"the id is freed only by a definite answer");
+ assert.ok(ui.includes("if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[intent];"),"the id is freed only by a definite answer");
  // no scope, provenance or server-derived member can be sent from the browser
  assert.ok(!/tenantId|facilityId|actorId|[{,]\s*(enteredBy|verifiedBy|interpretation|status)\s*:/.test(code.join(" ").replaceAll("{status:unknown}","")), "no forged scope or flag members in request bodies");
  // no clinical vocabulary, unit, range or threshold literal

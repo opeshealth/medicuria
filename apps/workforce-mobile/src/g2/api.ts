@@ -1,3 +1,4 @@
+/** Calls and types for check-in and the patient's ticket. */
 import { api, ApiError } from '../api/client';
 import type { Ticket } from '../patient/types';
 

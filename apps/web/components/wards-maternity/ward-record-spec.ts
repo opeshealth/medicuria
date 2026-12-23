@@ -17,7 +17,7 @@ export type RecordTab={key:string;label:Bi;icon:LucideIcon;cards:RecordCard[];wh
 const YES:Bi=["Save","Enregistrer"];
 const opts=(xs:Bi[])=>xs;
 export const RECORD_FORMS:Record<string,RecordForm>={
- care:{key:"care",title:["Precautions and diet","Précautions et régime"],note:["The kitchen does not receive the diet written here. Ask for a diet order, or tell the kitchen.","La cuisine ne reçoit pas le régime écrit ici. Demandez une prescription de régime, ou prévenez la cuisine."],fields:[
+ care:{key:"care",title:["Precautions and diet","Précautions et régime"],note:["The kitchen sees the diet written here as a request. What is served still needs a diet order.","La cuisine voit le régime écrit ici comme une demande. Le repas servi demande toujours une prescription de régime."],fields:[
   {name:"precaution",label:["Precautions","Précautions"],type:"select",required:true,options:opts([["None","Aucune"],["Contact","Contact"],["Droplet","Gouttelettes"],["Airborne","Aérienne"]])},
   {name:"diet",label:["Diet","Régime"]},
   {name:"code",label:["Resuscitation status","Statut"],type:"select",required:true,options:opts([["Full treatment","Traitement complet"],["Limited treatment (doctor’s order)","Traitement limité (prescription médicale)"]])},
@@ -26,7 +26,9 @@ export const RECORD_FORMS:Record<string,RecordForm>={
  vitals:{key:"vitals",title:["Observations","Constantes"],fields:[
   {name:"bp",label:["Blood pressure","Tension"],required:true},{name:"hr",label:["Pulse","Pouls"],type:"number",required:true,min:0,max:300},
   {name:"rr",label:["Breathing rate","Fréquence resp."],type:"number",required:true,min:0,max:80},{name:"temp",label:["Temperature","Température"],type:"number",required:true,min:25,max:45},
-  {name:"spo2",label:["SpO2 %","SpO2 %"],type:"number",required:true,min:0,max:100}]},
+  {name:"spo2",label:["SpO2 %","SpO2 %"],type:"number",required:true,min:0,max:100},
+  {name:"day",label:["Copied from paper: date measured","Recopié du papier : date de la mesure"],type:"date"},{name:"time",label:["Copied from paper: time measured","Recopié du papier : heure de la mesure"],type:"time"},
+  {name:"sheet",label:["Copied from paper: sheet number","Recopié du papier : numéro de la feuille"]}]},
  prescribe:{key:"prescribe",title:["Prescribe","Prescrire"],fields:[
   {name:"seen",label:["I have checked the allergy","Allergie vérifiée"],type:"checkbox"},{name:"name",label:["Medicine","Médicament"],required:true},
   {name:"dose",label:["Dose and route","Dose et voie"],required:true},{name:"freq",label:["How often","Fréquence"],required:true}]},
@@ -55,8 +57,8 @@ export const RECORD_FORMS:Record<string,RecordForm>={
   {name:"summary",label:["Summary of stay","Résumé"],type:"textarea",required:true},{name:"meds",label:["Medicines to take home","Médicaments"],type:"textarea",required:true},
   {name:"followup",label:["Follow-up","Suivi"],required:true},{name:"pending",label:["Results still awaited (or None)","Résultats attendus"],required:true}]},
  dcok:{key:"dcok",title:["Authorise discharge","Autoriser la sortie"],ok:["Authorise","Autoriser"],fields:[{name:"seen",label:["Someone will follow the awaited results","Les résultats seront suivis"],type:"checkbox"},
-  // The bed of an unpaid patient waits for the cashier; the ward goes on only for these two grounds, with a reason that is kept.
-  {name:"nopay",label:["Without the cashier","Sans la caisse"],type:"select",options:opts([["No, normal discharge","Non, sortie normale"],["Urgent transfer","Transfert urgent"],["Billing is not answering","La facturation ne répond pas"]])},
+  // The bed of an unpaid patient waits for the cashier; the ward goes on only for these three grounds, with a reason that is kept.
+  {name:"nopay",label:["Without the cashier","Sans la caisse"],type:"select",options:opts([["No, normal discharge","Non, sortie normale"],["Urgent transfer","Transfert urgent"],["Night, cashier closed","Nuit, caisse fermée"],["Billing is not answering","La facturation ne répond pas"]])},
   {name:"nopaywhy",label:["Reason to go on without the cashier","Motif pour continuer sans la caisse"]}]},
  dcback:{key:"dcback",title:["Send back","Renvoyer"],fields:[{name:"why",label:["What is missing","Manque"],type:"textarea",required:true}]},
  ama:{key:"ama",title:["Left against advice","Sortie contre avis"],fields:[{name:"risks",label:["Risks explained","Risques expliqués"],type:"textarea",required:true}]},

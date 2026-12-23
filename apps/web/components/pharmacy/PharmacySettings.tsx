@@ -1,4 +1,5 @@
 "use client";
+/** Pharmacy settings with their versions and review. */
 import {stateLabel} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useState} from "react";
 import styles from "./pharmacy.module.css";

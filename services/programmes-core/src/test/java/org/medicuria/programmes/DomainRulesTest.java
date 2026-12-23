@@ -36,6 +36,13 @@ class DomainRulesTest {
    assertEquals("health_id_from_ohn",code(()->HealthIds.notTyped(new Governance.LinkRequest(patient,typed[0],typed[1],"ISSUER_CONFIRMED",null,List.of("EV-1"),"Synthetic"))),String.join(" ",typed));
   assertEquals("NO_ERROR",code(()->HealthIds.notTyped(new Governance.LinkRequest(patient,"NID-SYN","EXT-0001","ISSUER_CONFIRMED",null,List.of("EV-1"),"Synthetic"))));
  }
+ /** 2026-12-14 is a Monday; a week ends, exclusive, on Monday 2026-12-21. */
+ @Test void aWeeklyReportIsDueAtTheEndOfTheHospitalsReportDay(){
+  LocalDate end=LocalDate.of(2026,12,21);ZoneId zone=ZoneId.of("Africa/Douala");
+  assertEquals(Instant.parse("2026-12-21T23:00:00Z"),Surveillance.weeklyDueAt(end,1,zone));
+  assertEquals(Instant.parse("2026-12-23T23:00:00Z"),Surveillance.weeklyDueAt(end,3,zone));
+  assertEquals(Instant.parse("2026-12-27T23:00:00Z"),Surveillance.weeklyDueAt(end,7,zone));
+ }
  @Test void backoffGrowsToTheCeiling(){
   assertEquals(30,Domain.backoffSeconds(1,30,3600,0));assertEquals(120,Domain.backoffSeconds(3,30,3600,0));assertEquals(3600,Domain.backoffSeconds(99,30,3600,0));assertEquals(2880,Domain.backoffSeconds(99,30,3600,1));
  }

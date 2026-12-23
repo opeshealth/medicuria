@@ -6,6 +6,7 @@ import { COPY } from './copy';
 import type { Copy, NotAvailableTopic } from './copy';
 import { NOT_CONNECTED, classify, outcomeUnknown, useLoad, useSend } from './data';
 import type { Failure, Load, Portal } from './data';
+import { cancelReasonCode, refusedPayment } from './requests';
 import { AppText, Badge, Button, Card, Icon, LinkRow, NavyHeader, Notice, Tile, palette, useDisplay } from './ui';
 import type { TextSize } from './ui';
 import { minTarget, monoFont, radius, space } from './theme';
@@ -147,7 +148,7 @@ export function AppointmentScreen({ portal, locale, go, appointmentId }: Nav & {
   if (!d || busy) return;
   setBusy(kind); setMsg(null);
   const route = 'appointments/' + encodeURIComponent(d.id) + (kind === 'checkin' ? '/check-in' : '/cancel');
-  const r = await send(route, kind === 'checkin' ? { expectedVersion: d.version } : { expectedVersion: d.version, reason: reason.trim() || null });
+  const r = await send(route, kind === 'checkin' ? { expectedVersion: d.version } : { expectedVersion: d.version, reason: cancelReasonCode(reason) });
   setBusy(null);
   if (r.ok) { setMsg({ text: kind === 'checkin' ? t.checkedIn : t.cancelled, tone: 'success' }); setConfirm(false); }
   else setMsg({ text: failureText(r as Failure, t), tone: 'warning' });
@@ -194,7 +195,7 @@ export function PayScreen({ portal, locale, go }: Nav) {
   setBusy(ref); setMsg(null);
   const r = await send('bills/pay', {}, { invoice: ref });
   setBusy(null);
-  setMsg(r.ok ? { text: t.paymentStarted, tone: 'success' } : { text: failureText(r as Failure, t), tone: 'warning' });
+  setMsg(r.ok ? { text: t.paymentStarted, tone: 'success' } : { text: refusedPayment((r as Failure).code, locale) ?? failureText(r as Failure, t), tone: 'warning' });
   void b.reload();
  }
  return <Page title={t.billsTitle} t={t} go={go}>

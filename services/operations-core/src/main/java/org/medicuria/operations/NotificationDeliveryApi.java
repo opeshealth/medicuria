@@ -156,6 +156,12 @@ public final class NotificationDeliveryApi {
  @PutMapping("/api/v1/operations/connectors/M37/settings/emergency-alert-role")
  public Map<String,Long> putEmergencyAlertRole(@RequestBody EmergencyAlertRoleRequest r,@AuthenticationPrincipal Jwt jwt){
   return Map.of("revision",service.putEmergencyAlertRole(actor(jwt),r.roleKey(),r.expectedRevision()));}
+ /** V641: the role "alert:doctor-on-duty" reaches (a ward nurse's Escalate); DOCTOR until the hospital sets another. */
+ @GetMapping("/api/v1/operations/connectors/M37/settings/doctor-on-duty-role")
+ public NotificationDeliveryService.EmergencyAlertRole doctorOnDutyRole(@AuthenticationPrincipal Jwt jwt){return service.getDoctorOnDutyRole(actor(jwt));}
+ @PutMapping("/api/v1/operations/connectors/M37/settings/doctor-on-duty-role")
+ public Map<String,Long> putDoctorOnDutyRole(@RequestBody EmergencyAlertRoleRequest r,@AuthenticationPrincipal Jwt jwt){
+  return Map.of("revision",service.putDoctorOnDutyRole(actor(jwt),r.roleKey(),r.expectedRevision()));}
  /** V1278: FORM (default) a form that offers the note must carry it for a critical message; ALWAYS every screen must; OFF never. */
  public record CriticalNoteRequest(String rule,long expectedRevision){}
  @GetMapping("/api/v1/operations/connectors/M37/settings/critical-acknowledgement-note")

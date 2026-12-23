@@ -8,7 +8,8 @@ ROOT=${MEDICURIA_MIGRATOR_SERVICES_ROOT:-/opt/medicuria/services}/$MEDICURIA_SER
 [ -d "$ROOT/migration" ] || { echo "REFUSED: migration directory missing" >&2; exit 1; }
 PLAN=$(mktemp)
 FILES=$(mktemp)
-trap 'rm -f "$PLAN" "$FILES"' EXIT
+ERR=$(mktemp)
+trap 'rm -f "$PLAN" "$FILES" "$ERR"' EXIT
 trap 'exit 1' HUP INT TERM
 
 # The ledger guards (all refuse, none repairs):
@@ -17,11 +18,26 @@ trap 'exit 1' HUP INT TERM
 #  3. a pending file with a lower version than one already applied is refused. Emergency only: name the exact files, as the
 #     refusal prints them, comma-separated in MEDICURIA_MIGRATOR_ALLOW_OUT_OF_ORDER. Every use is written to the job log, and a
 #     name left in that variable permits nothing else.
+# How long a file may wait for a table that is in use.
+LOCK_TIMEOUT=${MEDICURIA_MIGRATOR_LOCK_TIMEOUT:-10s}
+case "$LOCK_TIMEOUT" in *[!0-9smin]*|'') echo "REFUSED: MEDICURIA_MIGRATOR_LOCK_TIMEOUT must be like 10s" >&2; exit 1 ;; esac
 ALLOW_OUT_OF_ORDER=${MEDICURIA_MIGRATOR_ALLOW_OUT_OF_ORDER:-}
 case "$ALLOW_OUT_OF_ORDER" in *[!a-zA-Z0-9_./,-]*) echo "REFUSED: MEDICURIA_MIGRATOR_ALLOW_OUT_OF_ORDER must be comma-separated migration file names" >&2; exit 1 ;; esac
 [ -z "$ALLOW_OUT_OF_ORDER" ] || echo "OVERRIDE requested: out-of-order migrations permitted for $ALLOW_OUT_OF_ORDER" >&2
 
-# One line per file: kind order (V before R), version digits, relative name. Applied in numeric version order.
+# One line per file: kind order (V before R), version digits, relative name, part. Applied in numeric version order.
+# A V file with the line "-- Apply R<its number> straight after this file" and that R file are applied in ONE transaction, so the running service never sees
+# one without the other. Everything with a lower number, V and then R, comes before the two (part 0), the two are part 1, the rest follows (part 2).
+PAIRS=" "
+for f in "$ROOT"/migration/V[0-9]*.sql; do
+  [ -f "$f" ] || continue
+  n=${f##*/V}; n=${n%%[!0-9]*}
+  if grep -q "^-- Apply R$n straight after this file" "$f" || grep -qxE "$n[[:space:]]*" "$ROOT/apply-together.txt" 2>/dev/null; then
+    set -- "$ROOT/runtime-authority/R${n}"[!0-9]*.sql
+    [ -f "$1" ] || { echo "REFUSED: ${f##*/} needs its R$n, which is missing" >&2; exit 1; }
+    PAIRS="$PAIRS$n "
+  fi
+done
 for f in "$ROOT"/migration/V[0-9]*.sql "$ROOT"/runtime-authority/R[0-9]*.sql; do
   [ -f "$f" ] || continue
   rel=${f#"$ROOT"/}
@@ -29,9 +45,11 @@ for f in "$ROOT"/migration/V[0-9]*.sql "$ROOT"/runtime-authority/R[0-9]*.sql; do
   base=${rel##*/}
   digits=${base#?}; digits=${digits%%[!0-9]*}
   case "$base" in V*) kind=1 ;; *) kind=2 ;; esac
-  printf '%s %s %s\n' "$kind" "$digits" "$rel"
+  part=0
+  for n in $PAIRS; do if [ "$digits" -gt "$n" ]; then part=$((part+2)); elif [ "$digits" -eq "$n" ]; then part=$((part+1)); fi; done
+  printf '%s %s %s %s\n' "$kind" "$digits" "$rel" "$part"
 done > "$FILES"
-LC_ALL=C sort -k1,1n -k2,2n -k3,3 -o "$FILES" "$FILES"
+LC_ALL=C sort -k4,4n -k1,1n -k2,2n -k3,3 -o "$FILES" "$FILES"
 [ -s "$FILES" ] || { echo "REFUSED: no migrations found" >&2; exit 1; }
 awk '{ key=$1 " " ($2+0)
        if (key in seen) { print "REFUSED: duplicate migration version: " seen[key] " and " $3 > "/dev/stderr"; bad=1 }
@@ -89,6 +107,8 @@ REVOKE ALL ON SCHEMA medicuria_migrator FROM PUBLIC;
 CREATE TABLE IF NOT EXISTS medicuria_migrator.applied (
   file text PRIMARY KEY, sha256 char(64) NOT NULL, applied_at timestamptz NOT NULL DEFAULT clock_timestamp());
 SQL
+  # A file that cannot get its lock stops cleanly: behind one long open transaction every reader of the table would wait too. It is tried again below.
+  echo "SET lock_timeout='$LOCK_TIMEOUT';"
   check_role
   # Decided inside the lock, against the ledger as it is now, and before any file of this run is applied.
   echo "CREATE TEMP TABLE medicuria_present (file text PRIMARY KEY, kind text NOT NULL, version numeric NOT NULL);"
@@ -122,7 +142,10 @@ SELECT count(*) FILTER (WHERE NOT allowed) > 0 AS late_refused,
 \endif
 SQL
   count=0
-  while read -r kind digits rel; do
+  while read -r kind digits rel part; do
+    # In a pair the first file opens the transaction and the second one closes it.
+    open='BEGIN;'; close='COMMIT;'
+    if [ $((part%2)) = 1 ]; then open=; close=; [ "$kind" = 2 ] || echo 'BEGIN;'; fi
     f=$ROOT/$rel
     sum=$(sha256sum "$f" | cut -d' ' -f1)
     count=$((count+1))
@@ -138,17 +161,17 @@ SELECT NOT EXISTS (SELECT 1 FROM medicuria_migrator.applied WHERE file=:'migrati
 \endif
 \if :pending
   \echo applying :migration
-  BEGIN;
 SQL
+    printf '  %s\n' "$open"
     printf 'SELECT pg_temp.apply_migration(%s\n' "$delimiter"
     prepare_body "$f"
     printf '%s);\n' "$delimiter"
     check_role
     cat <<'SQL'
   INSERT INTO medicuria_migrator.applied(file,sha256) VALUES (:'migration',:'checksum');
-  COMMIT;
-\endif
 SQL
+    printf '  %s\n\\endif\n' "$close"
+    if [ $((part%2)) = 1 ] && [ "$kind" = 2 ]; then echo 'COMMIT;'; fi
   done < "$FILES"
   [ "$count" -gt 0 ] || { echo "REFUSED: no migrations found" >&2; exit 1; }
   # Tables from any migration of this run, in whichever order they were merged, join the M39 cell write fence of this database.
@@ -159,5 +182,12 @@ SQL
   check_role
 } > "$PLAN"
 
-psql -X -q -v ON_ERROR_STOP=1 -v runtime_role="$MEDICURIA_RUNTIME_ROLE" -v allow_out_of_order="$ALLOW_OUT_OF_ORDER" -f "$PLAN"
+# Files already applied are skipped, so trying again after a lock that was not free goes on where it stopped.
+try=1
+until psql -X -q -v ON_ERROR_STOP=1 -v runtime_role="$MEDICURIA_RUNTIME_ROLE" -v allow_out_of_order="$ALLOW_OUT_OF_ORDER" -f "$PLAN" 2>"$ERR"; do
+  cat "$ERR" >&2
+  grep -q 'due to lock timeout' "$ERR" && [ "$try" -lt 3 ] || exit 3
+  echo "a table was busy for $LOCK_TIMEOUT; trying again" >&2; try=$((try+1)); sleep 10
+done
+cat "$ERR" >&2
 echo "migrated $MEDICURIA_SERVICE_DIR"

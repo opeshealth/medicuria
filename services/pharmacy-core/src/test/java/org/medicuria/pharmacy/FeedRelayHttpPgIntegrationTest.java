@@ -211,6 +211,11 @@ class FeedRelayHttpPgIntegrationTest {
   var r=relay().runOnce();
   assertEquals(1,r.blocked());assertEquals(1,r.delivered());
   assertEquals("BLOCKED",delivery(bad));assertEquals("DELIVERED",delivery(good));
+  // HND-02: the doctor who wrote it reads the refusal and its reason
+  var asker=new Actor(UUID.randomUUID(),cell,fac,Set.of(Perm.READ));
+  var told=dispense.orderDelivery(asker,order);
+  assertEquals("REFUSED",told.get("state"));assertEquals("QUANTITY_NOT_REPRESENTABLE",told.get("reason"));
+  assertEquals("not_found",assertThrows(Violation.class,()->dispense.orderDelivery(asker,UUID.randomUUID())).code());
   assertEquals(0L,m13Count("SELECT count(*) FROM medicuria_pharmacy.order_feed WHERE order_ref=?",order));
   var st=relay().status().getFirst();
   assertEquals(1,st.blocked());assertEquals("QUANTITY_NOT_REPRESENTABLE",st.lastError());

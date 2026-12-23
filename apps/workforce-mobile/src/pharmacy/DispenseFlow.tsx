@@ -6,7 +6,7 @@ import { minTarget, space } from '../theme';
 import { P, useCan } from '../medicuria/permissions';
 import { allergies, allergyName, type AllergySummary } from '../consult/orders';
 import * as rx from './api';
-import { pharmacyError, usePharmacyText } from './text';
+import { codeWord, pharmacyError, usePharmacyText } from './text';
 
 const n = (v: number | string | null | undefined) => Number(v ?? 0) || 0;
 const LIVE: rx.DispenseStatus[] = ['RESERVED', 'RELEASE_REQUESTED', 'PREPARED', 'CONSUME_PENDING', 'AUTHORIZED'];
@@ -97,7 +97,7 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
     rx.activeCodes('RECIPIENT_CHECKS').then((c) => live && setRecip(c), (e) => live && setError(pharmacyError(e, lang)));
     rx.stock().then((s) => {
       if (!live) return;
-      const p = [...new Set(s.filter((b) => b.productCode === row.productCode && b.status === 'ACTIVE' && n(b.available) > 0 && b.locationCode).map((b) => b.locationCode as string))];
+      const p = [...new Set(s.filter((b) => rx.sameMedicine(b, row.productCode) && b.status === 'ACTIVE' && n(b.available) > 0 && b.locationCode).map((b) => b.locationCode as string))];
       setPlaces(p);
       setPlace((cur) => cur || (p.length === 1 ? p[0] : ''));
     }, (e) => live && setError(pharmacyError(e, lang)));
@@ -153,7 +153,7 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
               style={[styles.input, { borderColor: palette.silverMist, color: palette.nightNavy }]} />
             {places.length ? (
               <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={t.location}>
-                {places.map((p) => <Check key={p} on={place === p} label={p} onPress={() => setPlace(p)} />)}
+                {places.map((p) => <Check key={p} on={place === p} label={codeWord(p, lang)} onPress={() => setPlace(p)} />)}
               </View>
             ) : <AppText variant="secondary" color={palette.danger}>{t.noLocation}</AppText>}
             <AppText variant="caption">{t.reserveNote}</AppText>
@@ -175,7 +175,7 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
         canDispense ? (
           <View style={{ gap: space(2) }}>
             <AppText variant="caption" weight="bold">{t.prepChecks}</AppText>
-            {(prep ?? []).map((c) => <Check key={c} on={picked.includes(c)} label={c} onPress={() => setPicked((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]))} />)}
+            {(prep ?? []).map((c) => <Check key={c} on={picked.includes(c)} label={codeWord(c, lang)} onPress={() => setPicked((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]))} />)}
             <Button label={t.prepare} loading={busy} disabled={busy || !prep?.length || prep.some((c) => !picked.includes(c))}
               onPress={() => void run(() => rx.prepare(id, picked))} />
           </View>
@@ -194,7 +194,7 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
               style={[styles.input, { borderColor: palette.silverMist, color: palette.nightNavy }]} />
             <AppText variant="caption" weight="bold">{t.recipientCheck}</AppText>
             <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={t.recipientCheck}>
-              {(recip ?? []).map((c) => <Check key={c} on={check === c} label={c} onPress={() => setCheck(c)} />)}
+              {(recip ?? []).map((c) => <Check key={c} on={check === c} label={codeWord(c, lang)} onPress={() => setCheck(c)} />)}
             </View>
             <Check on={ack} label={t.instructions} onPress={() => setAck((a) => !a)} />
             {current.witnessRequired ? (

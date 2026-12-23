@@ -1,3 +1,4 @@
+/** The hospital's triage levels in use, with their English and French names. */
 import {readActiveAcuityLabels} from "../../../../../lib/triage-connected.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";

@@ -1,3 +1,4 @@
+/** Work orders for equipment. */
 import {SupportClinicsScreen} from "../../../../components/support-clinics/SupportClinicsScreen";
 import {registerTitle} from "../../../../lib/app-shell/drawn-title";
 import {SPEC_18} from "../../../../components/support-clinics/spec-18";

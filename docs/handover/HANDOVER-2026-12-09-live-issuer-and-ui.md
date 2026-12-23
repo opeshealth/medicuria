@@ -1,5 +1,7 @@
 # Handover 2026-12-09: live issuer, mobile, UI completion
 
+> **Older document.** Parts of it are wrong now. For the current handover, read [HANDOVER-2026-12-13.md](HANDOVER-2026-12-13.md).
+
 Written by the "Platform audit and UI/UX cleanup" Claude session before an account switch. Read this together with
 `HANDOVER-2026-12-09-batches-1-2.md` (the deployment session's handover).
 

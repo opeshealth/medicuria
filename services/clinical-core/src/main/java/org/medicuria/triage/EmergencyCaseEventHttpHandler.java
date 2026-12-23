@@ -22,6 +22,7 @@ import org.medicuria.security.TrustedAccessContext;
  * verified bearer; an event or case of a patient the reader has no evidence for is left out (counted in casesNotShown / eventsNotShown).
  *   GET  /api/v1/triage/emergency/board                    the department today: cases, arrivals by mode, outcomes by sex, beds, deaths (triage:read)
  *   GET  /api/v1/triage/emergency/cases/{caseId}/events    the per-casualty history (triage:read)
+ *   GET  /api/v1/triage/emergency/patients/{patientId}/events  the emergency events of one patient over every case, for the record's timeline (triage:read)
  *   POST /api/v1/triage/emergency/cases/{caseId}/events    {commandId,patientId,kind,code,note,party,sealNumber,dueMinutes} (triage:assess); the case must be open
  *                                                          for the patient, or already have emergency steps recorded (handed over to the doctor)
  *   GET  /api/v1/triage/emergency/settings                 observation beds, arrival modes, common concerns in force (triage:read)
@@ -29,7 +30,7 @@ import org.medicuria.security.TrustedAccessContext;
  * Writes answer 201 (200 for a replay of the same command).
  */
 @Controller
-@RequestMapping({"/api/v1/triage/emergency/board","/api/v1/triage/emergency/settings","/api/v1/triage/emergency/settings/**","/api/v1/triage/emergency/cases/{caseId}/events"})
+@RequestMapping({"/api/v1/triage/emergency/board","/api/v1/triage/emergency/settings","/api/v1/triage/emergency/settings/**","/api/v1/triage/emergency/cases/{caseId}/events","/api/v1/triage/emergency/patients/{patientId}/events"})
 public final class EmergencyCaseEventHttpHandler {
  /** The raw request paths this endpoint answers; the legacy servlet hands exactly these to Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). */
  public static boolean owns(String rawPath){return handles(rawPath);}
@@ -40,7 +41,7 @@ public final class EmergencyCaseEventHttpHandler {
 
  public static final String READ="triage:read",WRITE="triage:assess",CONFIRM="triage:confirm_outcome";
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
- private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/emergency/(?:board|(settings)(/proposals(?:/("+U+")/decision)?)?|cases/("+U+")/events)$");
+ private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/emergency/(?:board|(settings)(/proposals(?:/("+U+")/decision)?)?|cases/("+U+")/events|patients/("+U+")/events)$");
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private static final int MAX_BODY=8192;
 
@@ -55,6 +56,9 @@ public final class EmergencyCaseEventHttpHandler {
   this.bearer=Objects.requireNonNull(bearer);this.store=Objects.requireNonNull(store);this.evidence=Objects.requireNonNull(evidence);
   this.openCases=Objects.requireNonNull(openCases);this.facts=Objects.requireNonNull(facts);this.zone=Objects.requireNonNull(zone);this.clock=Objects.requireNonNull(clock);
  }
+ private volatile org.medicuria.facility.api.StayEnding stay=org.medicuria.facility.api.StayEnding.NONE;
+ /** A death confirmed here stops the patient's medicine orders in the same transaction. */
+ public EmergencyCaseEventHttpHandler withStayEnding(org.medicuria.facility.api.StayEnding ending){this.stay=Objects.requireNonNull(ending);return this;}
  private volatile TriageOutcomeClosure closure;
  public EmergencyCaseEventHttpHandler closingWith(TriageOutcomeClosure outcomeClosure){this.closure=outcomeClosure;return this;}
  private boolean covered(TrustedAccessContext a,UUID patient,Instant now){
@@ -138,7 +142,7 @@ public final class EmergencyCaseEventHttpHandler {
    var uri=x.getRequestURI();
    var m=uri.getRawPath()==null||uri.getRawFragment()!=null?null:ROUTE.matcher(uri.getRawPath());
    if(m==null||!m.matches()){refuse(x,404,"not_found",rid);return;}
-   boolean isSettings=m.group(1)!=null,isProposals=m.group(2)!=null;String proposalText=m.group(3);String caseText=m.group(4);String method=x.getRequestMethod();boolean write="POST".equals(method);
+   boolean isSettings=m.group(1)!=null,isProposals=m.group(2)!=null;String proposalText=m.group(3);String caseText=m.group(4),patientText=m.group(5);String method=x.getRequestMethod();boolean write="POST".equals(method);
    if(!write&&!"GET".equals(method)||write&&caseText==null&&!isSettings){refuse(x,405,"method_not_allowed",rid);return;}
    if(uri.getRawQuery()!=null){refuse(x,400,"invalid_request",rid);return;}
    var h=x.getRequestHeaders();
@@ -155,7 +159,7 @@ public final class EmergencyCaseEventHttpHandler {
     if(raw.length>MAX_BODY){refuse(x,413,"too_large",rid);return;}
     try{b=org.medicuria.http.StrictJson.parse(raw);}catch(RuntimeException e){refuse(x,400,"invalid_request",rid);return;}
    }
-   var db=store.apply(a);
+   var db=store.apply(a).stay(stay);
    Map<UUID,Boolean> seen=new HashMap<>();
    java.util.function.Predicate<UUID> visible=p->seen.computeIfAbsent(p,q->covered(a,q,now));
    try{
@@ -184,6 +188,13 @@ public final class EmergencyCaseEventHttpHandler {
     }
     if(!write){
      need(a,READ);
+     if(patientText!=null){
+      UUID patient=UUID.fromString(patientText);
+      if(!covered(a,patient,now))throw new ConsultationJdbc.Refused("not_found");
+      var all=db.ofPatient(a,patient);var rows=new ArrayList<Map<String,Object>>();
+      for(var e:all.subList(0,Math.min(all.size(),EmergencyCaseEvents.PATIENT_EVENTS)))rows.add(view(e));
+      send(x,200,Map.of("patientId",patient.toString(),"events",rows,"more",all.size()>rows.size()),rid);return;
+     }
      if(caseText==null){
       var pf=facts.apply(a);
       var board=db.board(Resuscitations.midnight(now,zone.apply(a)),ids->{

@@ -1,4 +1,5 @@
 "use client";
+/** Bell in the top bar: this person's own notices. Reading a critical notice does not close it; it stays open until somebody acknowledges it. */
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
@@ -418,7 +419,7 @@ export function NotificationBell({
        </ul>
       )}
       <Link
-       href={href}
+       href={`${href}?view=all`}
        className={styles.bellFooterLink}
        onClick={() => {
         setOpen(false);

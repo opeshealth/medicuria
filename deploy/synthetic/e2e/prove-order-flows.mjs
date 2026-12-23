@@ -6,6 +6,7 @@
 // Run: PATIENT_ID=<care-scope patient> node deploy/synthetic/e2e/prove-order-flows.mjs   (DOCTOR=jobdoctor by default; FLOWS=rx,dispense,lab,img)
 import {randomUUID} from "node:crypto";
 import {signIn} from "./demo-session.mjs";
+import pay from "../../../tests/helpers/pay-at-cashier.cjs";
 import {sendToPharmacy, INTERACTION_ACK} from "../../../apps/web/lib/medication/send-to-pharmacy.mjs";
 import {dispenseInOne} from "../../../apps/web/lib/pharmacy/dispense-in-one.mjs";
 
@@ -61,7 +62,11 @@ if (flows.has("rx")) {
             return r.ok;
           };
           const io = {review, get: async route => { const r = await pharmacist.get(rx + route); return r.ok ? r.data : null; },
-            post: async (route, body) => { const r = await pharmacist.post(rx + route, body); if (!r.ok) refusal = `HTTP ${r.status} ${JSON.stringify(r.data ?? "").slice(0, 160)}`; return r.ok; }};
+            post: async (route, body) => {
+              // An outpatient pays before the hand-over: held for that, the cashier takes the payment and the hand-over is asked again.
+              const {answer: r, held, paid} = await pay.afterPayment(() => pharmacist.post(rx + route, body), await signIn("cashier"), patientId);
+              if (held) report("medicine held until the cashier took the payment", r.ok, `${held}; paid ${paid.join(", ") || "nothing"}`);
+              if (!r.ok) refusal = `HTTP ${r.status} ${JSON.stringify(r.data ?? "").slice(0, 160)}`; return r.ok; }};
           const out = !place ? {done: false, stoppedAt: "dispenses", reason: "no stock of " + seen.productCode} : await dispenseInOne(io, {orderRef: String(orderId).toLowerCase(), productCode: seen.productCode, quantity: String(seen.quantity), unit: seen.unit,
             locationCode: place.locationCode, checks: await codes("PREPARATION_CHECKS"), recipientRef: "SYNTHETIC patient in person", recipientCheckCode: (await codes("RECIPIENT_CHECKS"))[0], instructionsAcknowledged: true, witnessId: "", occurredAt: new Date().toISOString()});
           report("pharmacist dispenses in one action", out.done, out.done ? `dispense ${out.dispenseId} is handed over` : `stopped at ${out.stoppedAt}: ${out.reason} ${refusal}`);

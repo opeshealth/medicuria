@@ -1,0 +1,55 @@
+[
+ {
+  "key": "workflowRules.lab.payment_before_collection",
+  "module": "M11",
+  "labelEn": "A laboratory test is paid before the sample is taken",
+  "labelFr": "Une analyse est payée avant le prélèvement",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/lab.payment_before_collection",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision, 23 December 2026: an outpatient pays before the service. Never waits: an admitted patient, an emergency, an urgent order, and what an insurer, a credit or an exemption covers. When billing does not answer the sample is taken. Enforced by the service and the database (V1249). Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "On (default): the sample waits until the cashier has the payment; a person may go on with a recorded reason. Off: the laboratory list only shows whether the test is paid.",
+  "helpFr": "Activé (défaut) : le prélèvement attend le paiement à la caisse ; une personne peut continuer avec un motif enregistré. Désactivé : la liste du laboratoire indique seulement si l'analyse est payée.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "lab_payment_before_collection",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "lab.payment_before_collection"
+    }
+   }
+  }
+ }
+]

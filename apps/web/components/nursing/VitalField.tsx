@@ -39,12 +39,14 @@ export function vitalProblem(ids:readonly {id:string;label:string}[],form:Record
 export function VitalField({prefix,id,label,icon:Icon,value,onValue,why,onWhy,sure,onSure,invalid,lang}:{prefix:string;id:string;label:string;icon:LucideIcon;value:string;onValue:(v:string)=>void;
  /** undefined: measured. */why:string|undefined;onWhy:(v:string|undefined)=>void;sure:boolean;onSure:()=>void;invalid:boolean;lang:Lang}){
  const w=VITAL_FIELD_TEXT[lang],at=prefix+"-"+id,not=why!==undefined;
- return <div className={s.field}>
+ return <div className={s.field} data-vital={id}>
   <label className={s.label} htmlFor={at}><Icon aria-hidden="true"/>{not?w.why.replace("{l}",label):label}</label>
   {not?<select className={s.in} id={at} value={why} onChange={e=>onWhy(e.target.value)} aria-invalid={invalid||undefined} data-not-measured={id}>
     <option value="">{w.choose}</option>{NOT_MEASURED.map(r=><option key={r.why} value={r.why}>{r[lang]}</option>)}</select>
    :<input className={s.in} id={at} autoComplete="off" inputMode="decimal" value={value} onChange={e=>onValue(e.target.value)} aria-invalid={invalid||undefined}/>}
+  <div>
   {!not&&canConfirm(VITAL_KEY[id],value)?<button type="button" className={s.under} aria-pressed={sure} disabled={sure} onClick={onSure} data-confirm-value={id}><Check aria-hidden="true"/>{sure?w.confirmed:w.confirm}<span className={s.sr}> {label}</span></button>:null}
   <button type="button" className={s.under} onClick={()=>onWhy(not?undefined:"")} data-not-measurable={id}>{not?<PenLine aria-hidden="true"/>:<Ban aria-hidden="true"/>}{not?w.type:w.not}<span className={s.sr}> {label}</span></button>
+  </div>
  </div>;
 }

@@ -1,4 +1,6 @@
 "use client";
+/** Specialty episodes: enrol, assess, treat, follow up and close. */
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {Archive,Ban,CalendarPlus,Check,FolderOpen,Link2,Pause,Play,Plus,RefreshCw,RotateCw,Save,Send,UserPlus,X} from "lucide-react";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -123,7 +125,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  const mod=(code:string)=>{const found=OWNERS.find(o=>o[0]===code);return found?found[lang==="fr"?2:1]:code;};
  const reasonText=(code:string)=>{const found=cfg?.closureReasons.find(r=>r.code===code);return found?(lang==="fr"?found.label_fr:found.label_en):code;};
  const fail=useCallback((status:number,error:string)=>{
-  setNotice(error);setState(status===401?"signin":status===403?"forbidden":"error");
+  setNotice(error);setState(status===401?stayOpen("ready","signin"):status===403?"forbidden":"error");
  },[]);
  // The list is read whole and sorted here, so the tabs can show how many episodes wait in each state.
  const refresh=useCallback(async(quiet?:boolean)=>{
@@ -134,7 +136,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
   const refused=!list.ok?list:!conf.ok?conf:null;
   // A background refresh that fails for a passing reason keeps the list on screen; the next one tries again.
   if(!refused||(quiet===true&&refused.status!==401&&refused.status!==403))return;
-  if(list.ok)setCfg(null);
+  if(list.ok&&refused.status!==401)setCfg(null);
   fail(refused.status,refused.error);
  },[fail]);
  useEffect(()=>{void refresh();},[refresh]);
@@ -144,11 +146,12 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
   if(id)setSelected(id);
  },[]);
  const loadDetail=useCallback(async(id:string)=>{
-  const request=details.current.begin();setDetail(null);setHist([]);
+  const request=details.current.begin();setDetail(now=>now?.id===id?now:null);setHist([]);
   const [d,h]=await Promise.all([api<Detail>("GET","detail/"+id,{signal:request.signal}),api<History[]>("GET","history/"+id,{query:{limit:100},signal:request.signal})]);
   if(!request.current())return;
   const denied=!d.ok?d:!h.ok?h:null;
-  if(denied&&(denied.status===401||denied.status===403)){setDetail(null);setHist([]);setRows([]);setCfg(null);fail(denied.status,denied.error);return;}
+  if(denied?.status===401){fail(401,denied.error);return;}
+  if(denied&&(denied.status===403)){setDetail(null);setHist([]);setRows([]);setCfg(null);fail(denied.status,denied.error);return;}
   if(d.ok&&h.ok&&d.data.id===id){setDetail(d.data);setHist(h.data);}
   else{setDetail(null);setHist([]);setNotice(t.denied+refusalText(!d.ok?d.error:!h.ok?h.error:"record_context_mismatch",lang));}
  },[t.denied,lang,fail]);

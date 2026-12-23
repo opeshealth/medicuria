@@ -24,13 +24,13 @@ async function send<T>(path:string,body:Record<string,unknown>):Promise<Result<T
  const intent=path+"|"+JSON.stringify(body);
  let id=commands.get(intent);if(!id){id=uuidV4();commands.set(intent,id);}
  const r=await access<T>("POST",path,{body:{...body,commandId:id},key:id,base:BASE});
- if(r.ok||(r.status>=400&&r.status<500&&r.status!==408&&r.status!==429))commands.delete(intent);
+ if(r.ok||(r.status>=400&&r.status<500&&r.status!==401&&r.status!==408&&r.status!==429))commands.delete(intent);
  return r;
 }
 export const readAccounts=()=>access<AccountList>("GET","staff-accounts",{base:BASE});
 export const readAccount=(id:string)=>access<{account:StaffAccount}>("GET","staff-accounts/"+id,{base:BASE});
 export const readJobs=()=>access<{jobs:StaffJob[]}>("GET","staff-jobs",{base:BASE});
-export type NewAccount={givenName:string;familyName:string;staffId?:string;departmentId:string;departmentName?:string;jobs:{code:string;head:boolean}[];startsAt?:string;endsAt?:string};
+export type NewAccount={givenName:string;familyName:string;staffId?:string;staffIdLetters?:string;departmentId:string;departmentName?:string;jobs:{code:string;head:boolean}[];startsAt?:string;endsAt?:string};
 export const prepareAccount=(a:NewAccount)=>send<{account:StaffAccount}>("staff-accounts",a);
 export const decideAccount=(id:string,approve:boolean,note?:string)=>send<{account:StaffAccount}>("staff-accounts/"+id+"/decision",{approve,...(note?{note}:{})});
 export const addJob=(id:string,x:{job:{code:string;head:boolean};departmentId:string;departmentName?:string;startsAt?:string;endsAt?:string})=>send<{account:StaffAccount}>("staff-accounts/"+id+"/jobs",x);

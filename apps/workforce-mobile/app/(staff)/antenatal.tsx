@@ -1,3 +1,4 @@
+/** Antenatal queue on the phone. */
 import React, { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, ScrollView, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
@@ -14,7 +15,7 @@ export default function Antenatal() {
   const a = t.antenatal;
   const { width } = useWindowDimensions();
   const tablet = width >= 768;
-  const { palette, highContrast, speak, readAloud, haptic } = useA11y();
+  const { palette, highContrast, speak, readAloud, haptic, language } = useA11y();
   const [entries, setEntries] = useState<QueueEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -37,14 +38,16 @@ export default function Antenatal() {
 // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); const h = setInterval(load, 30_000); return () => clearInterval(h); }, [load]);
 
+  const notRecorded = language === 'fr' ? 'Non renseigné' : 'Not recorded';
   function gestationOf(e: QueueEntry): string {
     const row = e.answers.find((x) => /weeks pregnant/i.test(x.question) || /gestation/i.test(x.question));
-    return row ? row.answer : '—';
+    return row?.answer?.trim() ? `${row.answer.trim()} ${a.weeks}` : notRecorded;
   }
   function dangerOf(e: QueueEntry): string {
     const row = e.answers.find((x) => /danger/i.test(x.question) || /Do you have any/i.test(x.question));
     const ans = row?.answer?.trim();
-    if (!ans || /^none$/i.test(ans)) return a.none;
+    if (!ans) return notRecorded;
+    if (/^(none|aucun)$/i.test(ans)) return a.none;
     return ans;
   }
 
@@ -79,9 +82,9 @@ export default function Antenatal() {
           {entries.map((e) => (
             <ListRow key={e.id} title={e.patient_name} subtitle={`${e.ticket} · ${acuityWord(e.acuity)}`}
               values={[
-                { label: a.gestation, value: `${gestationOf(e)} ${a.weeks}` },
+                { label: a.gestation, value: gestationOf(e) },
                 { label: a.nextVisit, value: '—' },
-                { label: a.dangerSigns, value: dangerOf(e), tone: dangerOf(e) === a.none ? 'normal' : 'danger' },
+                { label: a.dangerSigns, value: dangerOf(e), tone: dangerOf(e) === a.none ? 'normal' : dangerOf(e) === notRecorded ? 'warning' : 'danger' },
               ]}
               actions={<RowAction label={a.startConsult} icon="stethoscope" tone="primary" accessibilityLabel={`${a.startConsult} ${e.ticket}`}
                 disabled={busyId !== null} onPress={() => start(e)} />} />

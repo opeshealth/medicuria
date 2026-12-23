@@ -3072,7 +3072,7 @@
             }
           }
         },
-        "x-required-permission": "m22:adjust"
+        "x-required-permission": "m22:receive|m22:adjust"
       },
       "get": {
         "x-java-service-method": "service.recalls",
@@ -4804,7 +4804,7 @@
           }
         },
         "operationId": "StockOfficeApi_post_excursions",
-        "x-required-permission": "m22:adjust"
+        "x-required-permission": "m22:receive|m22:adjust"
       }
     },
     "/api/v1/operations/M22/stores/office/intake-holds/{holdId}/decision": {
@@ -6127,7 +6127,7 @@
             }
           }
         },
-        "description": "DESTRUCTION with subjectId completes that approved disposal (existing complete step, stock decreases); QUARANTINE and BATCH_RECALL open the batch recall (existing step, stock held). Same transaction: a refused stock step records nothing. The returned row (and the sign reply) carries stockEffect: STOCK_MOVED when this call ran a stock step, RECORD_ONLY when the form is a record only and the stock step is taken on its own screen; the screen words its message from it."
+        "description": "DESTRUCTION with subjectId completes that approved disposal (existing complete step, stock decreases); QUARANTINE and BATCH_RECALL hold the batch (existing steps of kind QUARANTINE and RECALL; quantity and value stay) and need m22:receive or m22:adjust; ending the hold needs m22:adjust and another person. Same transaction: a refused stock step records nothing. The returned row (and the sign reply) carries stockEffect: STOCK_MOVED when this call ran a stock step, RECORD_ONLY when the form is a record only and the stock step is taken on its own screen; the screen words its message from it."
       }
     },
     "/api/v1/operations/M22/stores/office/forms/{formId}/sign": {

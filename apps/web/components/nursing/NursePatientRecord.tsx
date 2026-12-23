@@ -14,7 +14,9 @@
  * wrapper below takes them from the shared patient context, like the vital-signs form.
  */
 import {useEffect,useState} from "react";
+import {BedMark} from "../ui/BedMark";
 import {Activity,ClipboardList,FileText,HeartPulse,LayoutGrid,NotebookText,Pill,Stethoscope,TriangleAlert} from "lucide-react";
+import {WordIcon} from "../ui/WordIcon";
 import {useRouter} from "next/navigation";
 import {takeActivePatient,handOffActivePatient} from "../../lib/patient-context/active-patient";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -146,7 +148,7 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
   if(vitals.phase==="failed")return failedLine(vitals);
   if(vitals.phase==="loading")return <p className={s.g} role="status">{t.loading}</p>;
   if(!rows.length)return failedLine(vitals)??<p className={s.g}>{t.noReadings}</p>;
-  return <>{failedLine(vitals)}<div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col">{t.when}</th><th scope="col">{t.by}</th><th scope="col">{t.readings}</th></tr></thead>
+  return <>{failedLine(vitals)}<div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col"><WordIcon words={t.when}/>{t.when}</th><th scope="col"><WordIcon words={t.by}/>{t.by}</th><th scope="col"><WordIcon words={t.readings}/>{t.readings}</th></tr></thead>
    <tbody>{rows.map((r,i)=>{const authors=[...new Set(itemsOf(r).map(x=>str(x.author)).filter(Boolean))];return <tr key={i}><td data-time="" data-label={t.when}>{str(r.at)?showTime(str(r.at)):"—"}</td>
     <td data-label={t.by}>{authors.map(a=>staffName(staff,a,L)).join(", ")||"—"}</td>
     <td data-label={t.readings}>{itemsOf(r).map(x=>vitLabel(str(x.code))+" "+(str(x.code)==="CONSCIOUSNESS_AVPU"?w["opt_"+str(x.value)]??str(x.value):str(x.value)+(str(x.unit)?" "+str(x.unit):""))+(VOID_STATES.includes(str(x.status))?" ("+stateLabel(str(x.status),L)+")":"")).join(" · ")||"—"}</td></tr>;})}</tbody></table></div></>;
@@ -155,7 +157,7 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
   if(meds.phase==="failed")return failedLine(meds);
   if(meds.phase==="loading")return <p className={s.g} role="status">{t.loading}</p>;
   if(!meds.rows.length)return <p className={s.g}>{t.noMedicine}</p>;
-  return <div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col">{t.medicine}</th><th scope="col">{t.route}</th><th scope="col">{t.due}</th><th scope="col">{t.state}</th></tr></thead>
+  return <div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col"><WordIcon words={t.medicine}/>{t.medicine}</th><th scope="col"><WordIcon words={t.route}/>{t.route}</th><th scope="col"><WordIcon words={t.due}/>{t.due}</th><th scope="col"><WordIcon words={t.state}/>{t.state}</th></tr></thead>
    <tbody>{meds.rows.map((r,i)=><tr key={i}><td data-label={t.medicine}><b>{str(r.medicationDisplay)||"—"}</b><small className={s.small}>{[str(r.doseValue),str(r.unit).split(" | ").pop()].filter(Boolean).join(" ")||"—"}</small></td>
     <td data-label={t.route}>{str(r.route).split(" | ").pop()||"—"}</td>
     <td data-time="" data-label={t.due}>{str(r.scheduledAt)?showTime(str(r.scheduledAt)):"—"}</td>
@@ -165,7 +167,7 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
   if(tasks.phase==="loading"||lab.phase==="loading")return <p className={s.g} role="status">{t.loading}</p>;
   const failedPart=failedLine(tasks)??failedLine(lab);
   if(!tasks.rows.length&&!lab.rows.length)return failedPart??<p className={s.g}>{t.noOrder}</p>;
-  return <>{failedPart}<div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col">{t.orderOrSample}</th><th scope="col">{t.by}</th><th scope="col">{t.state}</th></tr></thead>
+  return <>{failedPart}<div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col"><WordIcon words={t.orderOrSample}/>{t.orderOrSample}</th><th scope="col"><WordIcon words={t.by}/>{t.by}</th><th scope="col"><WordIcon words={t.state}/>{t.state}</th></tr></thead>
    <tbody>
     {tasks.rows.map((r,i)=><tr key={"t"+(str(r.taskId)||i)}><td data-label={t.orderOrSample}><b>{str(r.description)||str(r.categoryDisplay)||"—"}</b>{str(r.dueAt)?<small className={s.small}>{t.due+" "+showTime(str(r.dueAt))}</small>:null}</td>
      <td data-label={t.by}>—</td><td data-label={t.state}>{stateLabel(str(r.status),L)}</td></tr>)}
@@ -198,7 +200,7 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
   <section id="npr-panel" role="tabpanel" aria-labelledby={"npr-tab-"+tab} data-nurse-record-panel={tab}>
    {summary&&<>
     <ChartGrid data-nurse-record-summary="">
-     <ChartCard title={t.today}><dl className="cx-kv"><dt>{t.where}</dt><dd>{where==="waiting-for-bed"?(lang==="fr"?"En attente d’un lit":"Waiting for a bed"):where||"—"}</dd>
+     <ChartCard title={t.today}><dl className="cx-kv"><dt>{t.where}</dt><dd>{where==="waiting-for-bed"?(lang==="fr"?"En attente d’un lit":"Waiting for a bed"):where?<><BedMark/>{where}</>:"—"}</dd>
       <dt>{t.inFor}</dt><dd>{plan===null?"…":ready?(ready.admissionReason??"—"):<span className={s.g}>{t.planUnread}</span>}</dd>
       <dt>{t.bloodGroup}</dt><dd>—</dd><dt>{t.score}</dt><dd>{score!==null&&newsApplies(who)?score:"—"}</dd></dl></ChartCard>
      <ChartCard title={t.latestVitals}>{vitalsTable(vitals.rows.slice(0,1))}</ChartCard>

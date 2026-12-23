@@ -58,15 +58,15 @@ public final class DiagnosisHttpHandler implements HttpHandler {
   if(!all.containsAll(b.keySet()))throw new IllegalArgumentException("fields");
  }
  private static final Set<String> ENTRY=Set.of("codeSystem","code","display","certainty","role");
- private static final Set<String> ENTRY_OPT=Set.of("differentialOf","evidenceNoteRef","onsetOn");
+ private static final Set<String> ENTRY_OPT=Set.of("differentialOf","evidenceNoteRef","onsetOn","codeVersion");
  private static DiagnosisJdbc.Entry entry(Map<String,Object> b){
-  return new DiagnosisJdbc.Entry(text(b,"codeSystem"),text(b,"code"),text(b,"display"),text(b,"certainty"),text(b,"role"),optUuid(b,"differentialOf"),optUuid(b,"evidenceNoteRef"),optDate(b,"onsetOn"));
+  return new DiagnosisJdbc.Entry(text(b,"codeSystem"),text(b,"code"),text(b,"display"),text(b,"certainty"),text(b,"role"),optUuid(b,"differentialOf"),optUuid(b,"evidenceNoteRef"),optDate(b,"onsetOn"),b.get("codeVersion")==null?null:text(b,"codeVersion"));
  }
  private static int statusFor(String code){
   return switch(code){
    case "permission_denied"->403;case "not_found"->404;
    case "primary_exists","code_already_recorded","command_id_reused","conflict","diagnosis_closed","patient_merged","invalid_differential"->409;
-   case "invalid_diagnosis","differential_must_be_suspected","invalid_reason","constraint_violation"->422;
+   case "invalid_diagnosis","invalid_icd10_code","differential_must_be_suspected","invalid_reason","constraint_violation"->422;
    default->503;
   };
  }
@@ -129,6 +129,7 @@ public final class DiagnosisHttpHandler implements HttpHandler {
    }catch(IllegalArgumentException e){
     send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);
    }
+  }catch(org.medicuria.persistence.RecordReasonRequired ask){send(x,409,ask.problem(),rid);
   }catch(RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
  }
 }

@@ -1,3 +1,4 @@
+/** One prescription in the pharmacy. */
 import React from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { AppText, Screen, Watermark } from '../../../src/components';

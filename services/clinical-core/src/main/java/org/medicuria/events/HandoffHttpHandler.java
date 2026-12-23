@@ -1,7 +1,7 @@
 package org.medicuria.events;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -12,10 +12,14 @@ import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.medicuria.http.BearerAdmission;
+import org.medicuria.http.ClinicalExchange;
 import org.medicuria.http.ClinicalResponse;
 import org.medicuria.http.StrictJson;
 import org.medicuria.safety.ContentJson;
 import org.medicuria.security.TrustedAccessContext;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 
 /**
  * The administrator's list of links between services and undelivered hand-offs ({@link HandoffStatus}). Scope comes only from the verified bearer; both
@@ -23,18 +27,24 @@ import org.medicuria.security.TrustedAccessContext;
  *   GET  /api/v1/clinical/hand-offs                         links, and the events nobody received
  *   POST /api/v1/clinical/hand-offs/{eventId}/send-again    {commandId}
  */
-public final class HandoffHttpHandler implements HttpHandler {
+@Controller
+@RequestMapping({"/api/v1/clinical/hand-offs","/api/v1/clinical/hand-offs/{eventId}/send-again"})
+public final class HandoffHttpHandler {
  public static final String PATH="/api/v1/clinical/hand-offs";
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final Pattern AGAIN=Pattern.compile("^"+PATH+"/("+U+")/send-again$");
  @FunctionalInterface public interface Connections { Connection open(TrustedAccessContext actor) throws SQLException; }
- /** True when this handler owns the path; the routers dispatch on it. */
- public static boolean handles(String rawPath){return rawPath!=null&&(PATH.equals(rawPath)||AGAIN.matcher(rawPath).matches());}
+ /** The raw request paths this endpoint answers; the legacy servlet hands exactly these to Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). */
+ public static boolean owns(String rawPath){return rawPath!=null&&(PATH.equals(rawPath)||AGAIN.matcher(rawPath).matches());}
 
  private final BearerAdmission bearer;private final Connections connections;private final Clock clock;private final Duration late;
  public HandoffHttpHandler(BearerAdmission bearer,Connections connections,Clock clock,Duration late){
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);this.late=Objects.requireNonNull(late);
  }
+ /** Spring MVC entry; path, method, header and sign-in checks stay in {@link #handle}. */
+ @RequestMapping public void serve(HttpServletRequest request,HttpServletResponse response)throws IOException{ClinicalExchange.serve(request,response,this::handle);}
+ /** OPTIONS is not matched by a mapping without methods; {@link #handle} refuses it. */
+ @RequestMapping(method=RequestMethod.OPTIONS) public void options(HttpServletRequest request,HttpServletResponse response)throws IOException{serve(request,response);}
  static int statusFor(String code){
   return switch(code){
    case "permission_denied"->403;
@@ -50,9 +60,9 @@ public final class HandoffHttpHandler implements HttpHandler {
    catch(SQLException|RuntimeException e){c.rollback();throw e;}
   }
  }
- private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
+ private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
 
- @Override public void handle(HttpExchange x)throws IOException{
+ public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
    var uri=x.getRequestURI();String path=uri.getRawPath(),method=x.getRequestMethod();

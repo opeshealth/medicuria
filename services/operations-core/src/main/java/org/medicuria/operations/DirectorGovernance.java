@@ -21,9 +21,15 @@ public final class DirectorGovernance {
  private static final String S="medicuria_operations.";
  private static final Set<String> SOURCES=Set.of("PATIENT","FAMILY","STAFF","VISITOR","OTHER");
  private final OperationsStore store;private final JdbcTemplate jdbc;private final JsonMapper json;private final org.medicuria.operations.api.SystemMessages notices;
+ private final java.util.function.BiFunction<UUID,UUID,Optional<java.time.ZoneId>> zones;
  public DirectorGovernance(OperationsStore store,JdbcTemplate jdbc,JsonMapper json){this(store,jdbc,json,null);}
+ public DirectorGovernance(OperationsStore store,JdbcTemplate jdbc,JsonMapper json,org.medicuria.operations.api.SystemMessages notices){this(store,jdbc,json,notices,"");}
  @org.springframework.beans.factory.annotation.Autowired
- public DirectorGovernance(OperationsStore store,JdbcTemplate jdbc,JsonMapper json,org.medicuria.operations.api.SystemMessages notices){this.store=store;this.jdbc=jdbc;this.json=json;this.notices=notices;}
+ public DirectorGovernance(OperationsStore store,JdbcTemplate jdbc,JsonMapper json,org.medicuria.operations.api.SystemMessages notices,
+   @org.springframework.beans.factory.annotation.Value("${medicuria.ops.facility-zone:}") String facilityZone){
+  this.store=store;this.jdbc=jdbc;this.json=json;this.notices=notices;this.zones=org.medicuria.operations.api.FacilityClock.zones(facilityZone);}
+ /** Today at the hospital (UTC while no zone is set). Read before the transaction: it may ask M02 over the network. */
+ private LocalDate today(Actor a){return LocalDate.now(zones.apply(a.cell(),a.facility()).orElse(java.time.ZoneOffset.UTC));}
 
  /* ---------- small helpers ---------- */
  static String text(Object o,int min,int max,String err){
@@ -79,11 +85,12 @@ public final class DirectorGovernance {
   String source=String.valueOf(b.get("source"));if(!SOURCES.contains(source))throw new WorkflowViolation("invalid_source");
   String subject=text(b.get("subject"),3,200,"invalid_subject"),detail=text(b.get("detail"),3,2000,"invalid_detail");
   UUID dept=b.get("departmentId")==null?null:uuid(b.get("departmentId"),"invalid_department");
+  int year=today(a).getYear();
   return store.scoped(a,()->{
    var r=replay(a,cmd,"complaint:");if(r!=null)return r;
    UUID id=UUID.randomUUID();
    Long n=jdbc.queryForObject("SELECT count(*)+1 FROM "+S+"gov_complaints WHERE cell_id=? AND facility_id=?",Long.class,a.cell(),a.facility());
-   String code="CMP-"+LocalDate.now().getYear()+"-"+String.format("%05d",n)+"-"+id.toString().substring(0,4).toUpperCase(Locale.ROOT);
+   String code="CMP-"+year+"-"+String.format("%05d",n)+"-"+id.toString().substring(0,4).toUpperCase(Locale.ROOT);
    jdbc.update("INSERT INTO "+S+"gov_complaints(cell_id,facility_id,complaint_id,code,source,subject,detail,department_id,created_by) VALUES(?,?,?,?,?,?,?,?,?)",
     a.cell(),a.facility(),id,code,source,subject,detail,dept,a.actor());
    audit(a,cmd,"complaint:"+id,"COMPLAINT_REGISTERED",null,"OPEN",1,Map.of("source",source));
@@ -132,10 +139,11 @@ public final class DirectorGovernance {
  /* ---------- follow-up actions ---------- */
  public Map<String,Object> actions(Actor a,String state,Integer lim){
   a.require("gov:read");
+  LocalDate today=today(a);
   return store.scoped(a,()->Map.of("items",jdbc.queryForList(
-   "SELECT action_id::text AS \"actionId\",title,owner_id::text AS \"ownerId\",due_on AS \"dueOn\",state,(state='OPEN' AND due_on<current_date) AS late,"+
+   "SELECT action_id::text AS \"actionId\",title,owner_id::text AS \"ownerId\",due_on AS \"dueOn\",state,(state='OPEN' AND due_on<?::date) AS late,"+
    "done_at AS \"doneAt\",done_note AS \"doneNote\",created_by::text AS \"createdBy\",created_at AS \"createdAt\",version FROM "+S+"gov_actions "+
-   "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR state=?) ORDER BY due_on,created_at LIMIT ?",a.cell(),a.facility(),state,state,limit(lim))));
+   "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR state=?) ORDER BY due_on,created_at LIMIT ?",java.sql.Date.valueOf(today),a.cell(),a.facility(),state,state,limit(lim))));
  }
  public Map<String,Object> giveAction(Actor a,Map<String,Object> b){
   a.require("gov:actions_manage");
@@ -229,10 +237,11 @@ public final class DirectorGovernance {
  /* ---------- acting director (V1220) ---------- */
  public Map<String,Object> delegations(Actor a,Integer lim){
   a.require("gov:read");
+  LocalDate today=today(a);
   return store.scoped(a,()->Map.of("items",jdbc.queryForList(
    "SELECT delegation_id::text AS \"delegationId\",delegate_id::text AS \"delegateId\",starts_on AS \"startsOn\",ends_on AS \"endsOn\",reason,"+
-   "CASE WHEN state='ACTIVE' AND ends_on<current_date THEN 'EXPIRED' ELSE state END AS state,created_by::text AS \"createdBy\",created_at AS \"createdAt\",version FROM "+S+"gov_delegations "+
-   "WHERE cell_id=? AND facility_id=? ORDER BY starts_on DESC LIMIT ?",a.cell(),a.facility(),limit(lim))));
+   "CASE WHEN state='ACTIVE' AND ends_on<?::date THEN 'EXPIRED' ELSE state END AS state,created_by::text AS \"createdBy\",created_at AS \"createdAt\",version FROM "+S+"gov_delegations "+
+   "WHERE cell_id=? AND facility_id=? ORDER BY starts_on DESC LIMIT ?",java.sql.Date.valueOf(today),a.cell(),a.facility(),limit(lim))));
  }
  public Map<String,Object> delegate(Actor a,Map<String,Object> b){
   a.require("gov:actions_manage");
@@ -378,13 +387,13 @@ public final class DirectorGovernance {
   if(!subject.matches("[A-Z0-9]{2,4}:[A-Z_]{2,30}:[A-Za-z0-9._-]{1,80}"))throw new WorkflowViolation("invalid_subject");
   String question=text(b.get("question"),3,500,"invalid_question");
   String title=("Information requested: "+question);if(title.length()>200)title=title.substring(0,197)+"...";
-  String fTitle=title;
+  String fTitle=title;LocalDate today=today(a);
   return store.scoped(a,()->{
    var r=replay(a,cmd,"action:");if(r!=null)return r;
    long days=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M19","director_info_request_days");
    UUID id=UUID.randomUUID();
-   jdbc.update("INSERT INTO "+S+"gov_actions(cell_id,facility_id,action_id,title,owner_id,due_on,created_by,subject_ref) VALUES(?,?,?,?,?,current_date+?::int,?,?)",
-    a.cell(),a.facility(),id,fTitle,owner,(int)days,a.actor(),subject);
+   jdbc.update("INSERT INTO "+S+"gov_actions(cell_id,facility_id,action_id,title,owner_id,due_on,created_by,subject_ref) VALUES(?,?,?,?,?,?::date+?::int,?,?)",
+    a.cell(),a.facility(),id,fTitle,owner,java.sql.Date.valueOf(today),(int)days,a.actor(),subject);
    audit(a,cmd,"action:"+id,"INFO_REQUESTED",null,"OPEN",1,Map.of("owner",owner.toString(),"subject",subject));
    // Told through M37's api as a system message sent by governance on the director's behalf; no user permission is added.
    if(notices!=null)notices.sendToStaff(a,"GOV",UUID.nameUUIDFromBytes((cmd+"|notice").getBytes(StandardCharsets.UTF_8)),owner,

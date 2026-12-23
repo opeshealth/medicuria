@@ -7,6 +7,9 @@
  * Before a patient is chosen the doctor sees the documents they wrote over all patients (MyDocuments). Notes carry the document number the
  * hospital's database gave them (DOC-n, V1177); the other kinds keep the number of their own form.
  */
+import {inChart} from "../../lib/patients/chart-of.mjs";
+import {PaperSheetLine} from "../notes/PaperSheetLine";
+import {withPaperLine} from "../../lib/clinical/paper-sheet";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {CalendarDays,ChartPie,ClipboardList,FileBadge,Files,FileSignature,FileText,FlaskConical,Hash,ListTree,LogOut,Lock,Check,MousePointerClick,PenLine,Pill,Printer,RefreshCw,ScanLine,Send,TriangleAlert,UserSearch,X,type LucideIcon} from "lucide-react";
 import Link from "next/link";
@@ -47,7 +50,7 @@ type DocType="note"|"lab"|"imaging"|"referral"|"discharge"|"prescription";
 type Filter="all"|DocType;
 type SourceState="loading"|"ready"|"partial"|"limited"|"failed"|"denied"|"login"|"unavailable";
 type LabResult={id:string;testCode:string;analyteCode:string;value:string;unit:string;interpretation:string;status:string;referenceLower:unknown;referenceUpper:unknown;observedAt:string|null;verifiedAt:string|null;verifiedBy:string};
-/** patientId is set only on a document opened from the list over all patients; the others belong to the patient of the page. */
+/** patientId is set on a document opened from the list over all patients and on a note of a merged record; the others belong to the patient of the page. */
 type Doc={key:string;type:DocType;id:string;encounterId:string|null;patientId?:string;title:string;status:string;at:string|null;
  confidential?:boolean;parent?:string|null;visitAt?:string|null;visitStage?:string;data?:Record<string,unknown>};
 type Note={id:string;status:string;author:string;title:string;body:string;confidential:boolean;signer:string|null;signedAt:string|null;cosignPending:boolean;sections:Record<string,string>};
@@ -144,17 +147,18 @@ const failedSource=(type:DocType,status:number):Source=>({type,state:failureStat
 async function readVisits(patient:string,visits:EncounterRow[],signal:AbortSignal):Promise<[Source,Source]>{
  const [notes,outcomes]=await Promise.all([
   Promise.all(visits.map(async visit=>{
-   const r=await getJson("/api/clinical/longitudinal/"+patient+"/"+visit.encounterId+"/note-index?limit=100",signal);
+   const r=await getJson("/api/clinical/longitudinal/"+visit.patientId+"/"+visit.encounterId+"/note-index?limit=100",signal);
    if(r.status!==200)return {kind:"failed" as const,status:r.status};
-   const found=documentRows(r.body,patient,visit) as Doc[]|null;
-   return found?{kind:"ok" as const,rows:found}:{kind:"failed" as const,status:502};
+   const found=documentRows(r.body,visit.patientId,visit) as Doc[]|null;
+   // A note of a record that was merged into this one is opened under the record it was written on.
+   return found?{kind:"ok" as const,rows:inChart({patientId:visit.patientId},patient)?found:found.map(d=>({...d,patientId:visit.patientId.toLowerCase()}))}:{kind:"failed" as const,status:502};
   })),
   Promise.all(visits.map(async visit=>{
    const r=await getJson("/api/beds/proxy/outcome/"+visit.encounterId,signal);
    // No outcome recorded for a visit is the ordinary case, not a failure.
    if(r.status===404)return {kind:"ok" as const,rows:[] as Doc[]};
    if(r.status!==200)return {kind:"failed" as const,status:r.status};
-   const doc=dischargeDoc(r.body,patient,visit) as Doc|null;
+   const doc=dischargeDoc(r.body,visit.patientId,visit) as Doc|null;
    return {kind:"ok" as const,rows:doc?[doc]:[]};
   }))
  ]);
@@ -193,7 +197,7 @@ async function readImaging(patient:string,signal:AbortSignal):Promise<Source>{
  if(r.status!==200)return failedSource("imaging",r.status);
  const items=r.body&&typeof r.body==="object"&&Array.isArray((r.body as {items?:unknown}).items)?(r.body as {items:Record<string,unknown>[]}).items:null;
  if(!items)return failedSource("imaging",502);
- const docs:Doc[]=items.filter(x=>typeof x.patientId==="string"&&(x.patientId as string).toLowerCase()===patient.toLowerCase()&&typeof x.requestId==="string")
+ const docs:Doc[]=items.filter(x=>inChart(x,patient)&&typeof x.requestId==="string")
   .map(x=>({key:"imaging:"+String(x.requestId),type:"imaging" as const,id:String(x.requestId),encounterId:typeof x.encounterId==="string"?x.encounterId:null,
    title:typeof x.procedureDisplay==="string"?x.procedureDisplay:typeof x.modalityCode==="string"?x.modalityCode:"",
    status:typeof x.lifecycleState==="string"?x.lifecycleState:"",at:typeof x.requestedAt==="string"?x.requestedAt:typeof x.createdAt==="string"?x.createdAt:null,data:{}}));
@@ -256,7 +260,7 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
   const controller=new AbortController(),signal=controller.signal;
   void (async()=>{
    const visitRead=(async():Promise<Source[]>=>{
-    const list=await bff<{items:EncounterRow[]}>("beds","GET","encounter-worklist-patient/"+patient);
+    const list=await bff<{items:EncounterRow[]}>("beds","GET","encounter-worklist-chart/"+patient);
     if(!list.ok)return [failedSource("note",list.status),failedSource("discharge",list.status)];
     const all=Array.isArray(list.data?.items)?list.data.items:null;
     if(!all)return [failedSource("note",502),failedSource("discharge",502)];
@@ -307,6 +311,8 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
 
  // The patient of the open document: its own when it was opened from the list over all patients.
  const openPatient=opened?.doc.patientId??patient;
+ // A note of a merged record is read and printed here; it is not taken further from the chart of the record in use.
+ const ofMerged=uuid.test(patient)&&openPatient.toLowerCase()!==patient.toLowerCase();
  const openNumber=opened?.doc.type==="note"?documentNo(numbers[opened.doc.id.toLowerCase()]??openedNo):"—";
  const d=opened?.doc,note=opened?.note,data=d?.data??{};
  const fact=(label:string,value:ReactNode,show=true)=>show?<div key={label}><dt>{label}</dt><dd>{value}</dd></div>:null;
@@ -405,8 +411,8 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
    actions={d&&opened?.phase==="ready"&&<>
     <button type="button" className="button-primary" onClick={()=>printDocument(printable.current,titleOf(d,note))}><Printer className="icon-md" aria-hidden="true"/>{t.print}</button>
     {printForm(d)&&<a className="button-secondary" href={printForm(d)} target="_blank" rel="noopener"><FileSignature className="icon-md" aria-hidden="true"/>{t.printForm}</a>}
-    {d.type==="note"&&d.encounterId&&(d.status==="SIGNED"||d.status==="AMENDED"||d.status==="ENTERED_IN_ERROR")&&<PatientTaskLink screen="M05-S05" patient={openPatient} encounter={d.encounterId} note={d.id} className="button-secondary"><FileSignature className="icon-md" aria-hidden="true"/>{t.signing}</PatientTaskLink>}
-    {d.type==="note"&&d.encounterId&&["DRAFT","REVIEW","READY"].includes(d.status)&&<PatientTaskLink screen={d.status==="DRAFT"?"M05-S02":"M05-S04"} patient={openPatient} encounter={d.encounterId} note={d.id} className="button-secondary"><PenLine className="icon-md" aria-hidden="true"/>{d.status==="DRAFT"?t.editor:t.previewSign}</PatientTaskLink>}
+    {d.type==="note"&&d.encounterId&&!ofMerged&&(d.status==="SIGNED"||d.status==="AMENDED"||d.status==="ENTERED_IN_ERROR")&&<PatientTaskLink screen="M05-S05" patient={openPatient} encounter={d.encounterId} note={d.id} className="button-secondary"><FileSignature className="icon-md" aria-hidden="true"/>{t.signing}</PatientTaskLink>}
+    {d.type==="note"&&d.encounterId&&!ofMerged&&["DRAFT","REVIEW","READY"].includes(d.status)&&<PatientTaskLink screen={d.status==="DRAFT"?"M05-S02":"M05-S04"} patient={openPatient} encounter={d.encounterId} note={d.id} className="button-secondary"><PenLine className="icon-md" aria-hidden="true"/>{d.status==="DRAFT"?t.editor:t.previewSign}</PatientTaskLink>}
     <button type="button" className="button-secondary" disabled title={t.showFrNc} aria-label={t.showFr+". "+t.showFrNc}><ListTree className="icon-md" aria-hidden="true"/>{t.showFr}</button>
     {d.type==="note"&&(d.status==="SIGNED"||d.status==="AMENDED")&&<button type="button" className="button-secondary" onClick={()=>setSending(true)}><Send className="icon-md" aria-hidden="true"/>{t.sendPt}</button>}
    </>}>
@@ -481,7 +487,7 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
      {fact(t.review,t.yes,data.reviewRequired===true)}
      {fact(t.stop,t.yes,data.openStop===true)}
     </dl>}
-    <div className={styles.printOnlyTitle}><PrintFooter model={head} lang={lang as Lang} printedAt={showTime(new Date())}/></div>
+    <div className={styles.printOnlyTitle}><PrintFooter model={head} lang={lang as Lang} printedAt={showTime(new Date(),{zone:true})}/></div>
    </div>}
    {sending&&d&&<section className={styles.doc} aria-label={t.sendPt} data-send-to-patient="">
     <h3>{t.sendPt}</h3>
@@ -580,6 +586,7 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
    <div className={styles.field}><label htmlFor="ddc-reason">{t.sickReason}</label>
     <input id="ddc-reason" maxLength={500} value={reason} aria-describedby="ddc-reason-note" onChange={e=>setReason(e.target.value)}/><span id="ddc-reason-note">{t.sickReasonNote}</span></div>
   </>}
+  <PaperSheetLine lang={lang==="fr"?"fr":"en"} onAdd={line=>setBody(v=>withPaperLine(v,line).slice(0,8000))}/>
   <div className={styles.field}><label htmlFor="ddc-body">{t.docBody}</label>
    <textarea id="ddc-body" rows={6} maxLength={8000} value={body} aria-invalid={bad==="body"||undefined} aria-required="true" onChange={e=>setBody(e.target.value)}/></div>
   {savedNote?<p role="status">{t.savedDraftDoc} <PatientTaskLink screen="M05-S02" patient={patientId} encounter={encounter} note={savedNote} className="button-secondary"><Check aria-hidden="true"/>{t.editor}</PatientTaskLink></p>:null}

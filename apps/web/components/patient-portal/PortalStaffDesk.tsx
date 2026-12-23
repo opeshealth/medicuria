@@ -4,6 +4,7 @@
  * confirm or decline, result releases (approve or withdraw) and correction requests (accept or decline).
  * Every action goes through /api/patient-portal/proxy; the portal service checks the permission, the version and the
  * independent checker. Each user intent keeps one Idempotency-Key until it succeeds or its inputs change. */
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {uuidV4} from "../../lib/uuid";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Ban,CalendarCheck,CalendarX,Check,Eye,LogIn,Pause,Play,Plus,Power,PowerOff,RefreshCw,Send,ShieldCheck,Undo2,UserPlus,X} from "lucide-react";
@@ -160,6 +161,7 @@ export function useStaffList<R extends {id:string}>(route:string){
   const r=await call<R[]>("GET",route,{query:{limit:100}});
   if(r.ok&&Array.isArray(r.data)){shown.current=true;setRows(r.data);setPhase("ready");return;}
   if(quiet&&shown.current&&!r.ok&&r.status!==401&&r.status!==403)return;
+  if(!r.ok&&r.status===401&&shown.current){setPhase("ready");stayOpen("ready","signin");return;}
   shown.current=false;setRows([]);
   setPhase(!r.ok&&r.status===401?"signin":!r.ok&&r.status===403?"forbidden":"error");
  },[route]);
@@ -216,9 +218,12 @@ function MessagesDesk(s:Shared){
  const [body,setBody]=useState("");const [error,setError]=useState("");const intent=useIntentKey();
  const who=usePatientIdentities(list.rows.map(r=>r.subject_ref));
  const name=(id:string)=>who[id]?.name?patientLabel(who[id],lang):t.noName;
+ const wanted=useRef("");
  const load=async(id:string)=>{
-  setOpenFail("");
+  wanted.current=id;setOpenFail("");
   const r=await call<ThreadDetail>("GET","threads/"+id);
+  // A slow answer for another patient's conversation never replaces the one opened since.
+  if(wanted.current!==id)return;
   if(r.ok){setOpen(r.data);}else{setOpen(null);setOpenFail(r.status===403?t.forbidden:t.threadFail+" "+failText(t,r,lang));}
  };
  const q=query.trim().toLowerCase();

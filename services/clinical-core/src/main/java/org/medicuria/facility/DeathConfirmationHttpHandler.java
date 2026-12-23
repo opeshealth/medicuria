@@ -46,6 +46,15 @@ public final class DeathConfirmationHttpHandler {
   this.clock=Objects.requireNonNull(clock);this.gateway=Objects.requireNonNull(gateway);
   this.patients=Objects.requireNonNull(patients,"patient gate required");
  }
+ /** POST: the declaration at the civil registry and the codes of the causes of one signed death (V1330). */
+ private static final java.util.regex.Pattern CIVIL=java.util.regex.Pattern.compile("^/api/v1/clinical/death-confirmations/("+U+")/civil-registration$");
+ /** GET ?year=2026: one calendar year of the hospital. Without it, the last 90 days. */
+ private static final java.util.regex.Pattern YEAR=java.util.regex.Pattern.compile("year=((?:19|20)[0-9]{2})");
+ /** The most rows one answer of the register holds; {@code truncated} says when there are more. */
+ private static final int REGISTER_ROWS=2000;
+ private volatile FacilityZone zone=FacilityZone.fixed(java.time.ZoneOffset.UTC);
+ /** The hospital's time zone: a register year starts and ends at its midnight. */
+ public DeathConfirmationHttpHandler inZone(FacilityZone z){this.zone=Objects.requireNonNull(z);return this;}
  private volatile org.medicuria.facility.api.StayEnding stay=org.medicuria.facility.api.StayEnding.NONE;
  /** What ends with a stay: the medicine orders and the visit. */
  public DeathConfirmationHttpHandler withStayEnding(org.medicuria.facility.api.StayEnding ending){this.stay=Objects.requireNonNull(ending);return this;}
@@ -63,8 +72,8 @@ public final class DeathConfirmationHttpHandler {
   return switch(code){
    case "permission_denied"->403;
    case "not_found"->404;
-   case "command_id_reused","death_already_recorded","encounter_closed","patient_merged","encounter_unverified","encounter_patient_mismatch"->409;
-   case "invalid_death_confirmation","constraint_violation"->422;
+   case "command_id_reused","death_already_recorded","encounter_closed","patient_merged","encounter_unverified","encounter_patient_mismatch","stale_revision"->409;
+   case "invalid_death_confirmation","invalid_civil_registration","constraint_violation"->422;
    default->503;
   };
  }
@@ -77,8 +86,12 @@ public final class DeathConfirmationHttpHandler {
   return b.append('"').toString();
  }
 
- /** GET: the deaths register, or with {@code mortuary} the bodies sent to the mortuary: the last 90 days, newest first; patients outside the reader's coverage are counted in notShown, never listed. */
- private void register(ClinicalExchange x,UUID rid,boolean mortuary)throws IOException{
+ private static String civil(AdtWorkflowJdbc.CivilRegistration v){
+  return v==null?"null":"{\"revision\":"+v.revision()+",\"declaredOn\":"+json(v.declaredOn()==null?null:v.declaredOn().toString())+",\"actNumber\":"+json(v.actNumber())+",\"registryOffice\":"+json(v.registryOffice())
+   +",\"codeDirect\":"+json(v.codeDirect())+",\"codeDueTo\":"+json(v.codeDueTo())+",\"codeUnderlying\":"+json(v.codeUnderlying())+"}";
+ }
+ /** GET: the deaths register, or with {@code mortuary} the bodies sent to the mortuary: the last 90 days or one year, newest first; patients outside the reader's coverage are counted in notShown, never listed. */
+ private void register(ClinicalExchange x,UUID rid,boolean mortuary,Integer year)throws IOException{
   var h=x.getRequestHeaders();
   for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
    if(h.containsKey(n)){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
@@ -93,19 +106,24 @@ public final class DeathConfirmationHttpHandler {
     for(var r:new AdtWorkflowJdbc(connections.forActor(a),gateway,patients).sentToMortuary(a,since)){
      if(!a.permittedPatientIds().contains(r.patientId())){hidden++;continue;}
      j.add("{\"confirmationId\":"+json(r.confirmationId().toString())+",\"patientId\":"+json(r.patientId().toString())
-      +",\"recordNumber\":"+json(org.medicuria.registration.api.PatientRecordNumbers.of(r.patientId()))+",\"sex\":"+json(r.administrativeSex())+",\"ward\":"+json(r.ward())
+      +",\"recordNumber\":"+json(r.patientNumber())+",\"sex\":"+json(r.administrativeSex())+",\"ward\":"+json(r.ward())
       +",\"confirmedAt\":"+json(r.confirmedAt().toString())+",\"belongingsListed\":"+r.belongingsListed()+"}");
     }
     send(x,200,"{\"items\":"+j+",\"notShown\":"+hidden+"}",rid);return;
    }
-   var rows=new AdtWorkflowJdbc(connections.forActor(a),gateway,patients).deathRegister(a,since);
+   var z=zone.of(a);
+   if(year!=null)since=java.time.LocalDate.of(year,1,1).atStartOfDay(z).toInstant();
+   Instant until=java.time.LocalDate.of((year!=null?year:java.time.LocalDate.ofInstant(now,z).getYear())+1,1,1).atStartOfDay(z).toInstant();
+   var rows=new AdtWorkflowJdbc(connections.forActor(a),gateway,patients).deathRegister(a,since,until,REGISTER_ROWS+1);
+   boolean truncated=rows.size()>REGISTER_ROWS;if(truncated)rows=rows.subList(0,REGISTER_ROWS);
    var j=new StringJoiner(",","[","]");int hidden=0;
    for(var r:rows){
     if(!a.permittedPatientIds().contains(r.patientId())){hidden++;continue;}
     j.add("{\"confirmationId\":"+json(r.confirmationId().toString())+",\"patientId\":"+json(r.patientId().toString())+",\"encounterId\":"+json(r.encounterId().toString())
-     +",\"confirmedBy\":"+json(r.confirmedBy().toString())+",\"confirmedAt\":"+json(r.confirmedAt().toString())+",\"causeDirect\":"+json(r.causeDirect())+",\"manner\":"+json(r.manner())+"}");
+     +",\"confirmedBy\":"+json(r.confirmedBy().toString())+",\"confirmedAt\":"+json(r.confirmedAt().toString())+",\"causeDirect\":"+json(r.causeDirect())+",\"causeDueTo\":"+json(r.causeDueTo())+",\"causeUnderlying\":"+json(r.causeUnderlying())+",\"manner\":"+json(r.manner())
+     +",\"corrected\":"+r.corrected()+",\"civil\":"+civil(r.civil())+"}");
    }
-   send(x,200,"{\"items\":"+j+",\"notShown\":"+hidden+"}",rid);
+   send(x,200,"{\"items\":"+j+",\"notShown\":"+hidden+",\"truncated\":"+truncated+"}",rid);
   }catch(BedOccupancyJdbc.Refused rf){int st=statusFor(rf.code());send(x,st,ClinicalResponse.problem(st,rf.code()),rid);}
  }
 
@@ -113,9 +131,12 @@ public final class DeathConfirmationHttpHandler {
   UUID rid=UUID.randomUUID();
   try{
    var uri=x.getRequestURI();
-   if(uri.getRawFragment()!=null||uri.getRawQuery()!=null||uri.getRawPath()==null||!(PATH.equals(uri.getRawPath())||TO_MORTUARY.equals(uri.getRawPath()))){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+   String query=uri.getRawQuery();var year=query==null?null:YEAR.matcher(query);var registration=uri.getRawPath()==null?null:CIVIL.matcher(uri.getRawPath());
+   boolean isCivil=registration!=null&&registration.matches();
+   boolean byYear=year!=null&&year.matches()&&PATH.equals(uri.getRawPath())&&"GET".equals(x.getRequestMethod());
+   if(uri.getRawFragment()!=null||(query!=null&&!byYear)||uri.getRawPath()==null||!(isCivil||PATH.equals(uri.getRawPath())||TO_MORTUARY.equals(uri.getRawPath()))){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
    boolean mortuary=TO_MORTUARY.equals(uri.getRawPath());
-   if("GET".equals(x.getRequestMethod())){register(x,rid,mortuary);return;}
+   if(!isCivil&&"GET".equals(x.getRequestMethod())){register(x,rid,mortuary,byYear?Integer.valueOf(year.group(1)):null);return;}
    if(mortuary||!"POST".equals(x.getRequestMethod())){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
    var h=x.getRequestHeaders();
    for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
@@ -134,6 +155,16 @@ public final class DeathConfirmationHttpHandler {
    Map<String,Object> body;
    try{body=StrictJson.parse(raw,20,1000);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    try{
+    if(isCivil){
+     allow(body,Set.of("commandId","expectedRevision"),Set.of("declaredOn","actNumber","registryOffice","codeDirect","codeDueTo","codeUnderlying"));
+     if(!(body.get("expectedRevision") instanceof Long seen)||seen<0||seen>1_000_000)throw new IllegalArgumentException("expectedRevision");
+     String day=optText(body,"declaredOn");java.time.LocalDate declared=null;
+     if(day!=null)try{declared=java.time.LocalDate.parse(day);}catch(java.time.format.DateTimeParseException e){throw new IllegalArgumentException("declaredOn");}
+     var saved=new AdtWorkflowJdbc(connections.forActor(a),gateway,patients).registerDeath(a,uuid(body.get("commandId")),UUID.fromString(registration.group(1)),
+      new AdtWorkflowJdbc.CivilRegistration(seen,declared,optText(body,"actNumber"),optText(body,"registryOffice"),optText(body,"codeDirect"),optText(body,"codeDueTo"),optText(body,"codeUnderlying")),
+      java.time.LocalDate.ofInstant(now,zone.of(a)),now);
+     send(x,200,"{\"civil\":"+civil(saved)+"}",rid);return;
+    }
     allow(body,Set.of("commandId","patientId","encounterId","identityConfirmed","examined","noSignsOfLife","causeDirect","manner","witnessName"),
      Set.of("causeDueTo","causeUnderlying","familyTold","familyNextSteps","sentToMortuary","belongingsListed"));
     var svc=new AdtWorkflowJdbc(connections.forActor(a),gateway,patients).stay(stay);

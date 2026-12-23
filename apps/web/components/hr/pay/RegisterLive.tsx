@@ -4,6 +4,7 @@
  * final settlement and pay questions. Lists, record pages and forms keep the drawn layout of Registers.tsx; this file only supplies the rows,
  * the record values and the form submissions. Every figure comes from the service (the server computes pay, settlement lines and schedules).
  */
+import {facilityToday} from "../../../lib/facility-profile";
 import Link from "next/link";
 import {useCallback,type ReactNode} from "react";
 import {call,showMoney,type Page} from "../../../lib/hr/client";
@@ -13,6 +14,8 @@ import {PayForm,refusal,useApi,usePay,type FieldSpec,type PayRow,type Values} fr
 import {payHref,type PaySlug} from "./routes";
 import type {NcKind} from "./forms";
 import type {RegisterRows} from "./RegisterData";
+/** The month (YYYY-MM) that lies n months from the hospital's present month. */
+const monthFromToday=(n:number)=>{const [y,m]=facilityToday().split("-").map(Number);return new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7);};
 
 export type LiveReg="advances"|"part-month"|"settlement"|"questions";
 export const LIVE_REGS:LiveReg[]=["advances","part-month","settlement","questions"];
@@ -27,6 +30,8 @@ const S:Record<string,[string,string,PillTone]>={
 };
 const KIND:Record<string,[string,string]>={ADVANCE:["Salary advance","Avance sur salaire"],COURT_ORDER:["Court attachment","Saisie sur salaire"],UNION_DUES:["Union dues","Cotisation syndicale"],LOAN:["Loan","Prêt"]};
 const WHY:Record<string,[string,string]>={STARTER:["New starter","Nouvel employé"],LEAVER:["Leaver","Départ"]};
+/** The word for one kind of advance or court deduction. */
+export const advanceKind=(kind:string,lang:"en"|"fr")=>KIND[kind]?.[lang==="fr"?1:0]??kind;
 const s=(v:unknown)=>v==null?"":String(v);
 const who=(r:Row)=>`${r.familyName??""} ${r.givenName??""}`.trim();
 
@@ -122,7 +127,7 @@ export function LiveRegisterForm({kind,reg,onClose,onDone,record}:{kind:NcKind;r
  const staff=useStaffOptions();
  const staffSel=(label:string):FieldSpec=>({name:"staff",label,type:"select",required:true,options:staff.items.map(x=>({value:x.id,label:`${x.familyName} ${x.givenName} · ${x.staffNumber}`}))});
  const n=(name:string,label:string,more?:Partial<FieldSpec>):FieldSpec=>({name,label,type:"number",required:true,...more});
- const months=Array.from({length:12},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);return d.toISOString().slice(0,7);});
+ const months=Array.from({length:12},(_,i)=>{return monthFromToday(-i);});
  const monthSel:FieldSpec={name:"month",label:l("Month","Mois"),type:"select",required:true,options:months.map(m=>({value:m,label:m}))};
  const post=async(path:string,body:unknown)=>{const r=await call("POST",path,{body});if(r.ok)onDone();return refusal(lang,r);};
  const first=(m:string)=>m?`${m.slice(0,7)}-01`:"";
@@ -131,7 +136,7 @@ export function LiveRegisterForm({kind,reg,onClose,onDone,record}:{kind:NcKind;r
  if(kind==="loan"&&reg==="advances")spec={title:l("Advance or deduction","Avance ou saisie"),submit:send,fields:[staffSel(l("Employee","Employé")),
   {name:"kind",label:l("Kind","Type"),type:"select",required:true,options:Object.entries(KIND).map(([value,[en,fr]])=>({value,label:l(en,fr)}))},
   n("amount",l("Total amount","Montant total")),n("monthly",l("Taken each month","Retenu par mois")),{...monthSel,name:"first",label:l("First month","Premier mois"),
-   options:Array.from({length:6},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+i);return d.toISOString().slice(0,7);}).map(m=>({value:m,label:m}))},
+   options:Array.from({length:6},(_,i)=>{return monthFromToday(i);}).map(m=>({value:m,label:m}))},
   {name:"ref",label:l("Court order or reference","Référence du tribunal ou autre")},{name:"why",label:l("Why","Motif"),type:"area",required:true,maxLength:300}],
   go:v=>post("advances",{staffId:v.staff,kind:v.kind,totalAmount:v.amount,monthlyAmount:v.monthly,firstMonth:first(v.first),reference:v.ref||null,reason:v.why})};
  const pm=(correct:boolean)=>({title:correct?l("Correct details","Corriger"):l("Add","Ajouter"),submit:save,fields:[staffSel(l("Staff member","Employé")),monthSel,

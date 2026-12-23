@@ -1,7 +1,7 @@
 /**
  * My leave (every staff member): balances, a request form and the last 50 requests, from hr-payroll-core GET me/leave and
- * POST me/leave-requests (staff:self_profile; the service resolves the caller's own staff record). The service has no self cancel
- * route, so withdrawal is not offered here.
+ * POST me/leave-requests (staff:self_profile; the service resolves the caller's own staff record). Withdrawing a
+ * waiting request is on the drawn page w-my-leave.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -13,13 +13,14 @@ import { Chip, Field, SectionTitle, useAnnounce } from '../../src/g8/ui';
 import { idempotencyKey } from '../../src/medicuria/gateway';
 import { myLeave, requestMyLeave, type MyLeave } from '../../src/self/api';
 import { selfError, useSelfText } from '../../src/self/text';
+import { leaveName } from '../../src/drawn/wire/shared/work';
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 type Load = { kind: 'loading' } | { kind: 'ok'; data: MyLeave } | { kind: 'fail'; message: string };
 
 export default function MyLeaveScreen() {
   const t = useSelfText();
-  const { palette } = useA11y();
+  const { palette, language } = useA11y();
   const announce = useAnnounce();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [type, setType] = useState('');
@@ -62,14 +63,14 @@ export default function MyLeaveScreen() {
         <View style={{ gap: space(3) }}>
           {(load.data.balances ?? []).length ? <SectionTitle>{t.balances}</SectionTitle> : null}
           {(load.data.balances ?? []).map((b) => (
-            <ListRow key={b.leaveType} title={b.leaveType} values={[{ label: t.days, value: b.paid ? b.balance ?? t.hireDateToConfirm : t.unpaid }]} />
+            <ListRow key={b.leaveType} title={leaveName(b.leaveType, language)} values={[{ label: t.days, value: b.paid ? b.balance ?? t.hireDateToConfirm : t.unpaid }]} />
           ))}
 
           <SectionTitle>{t.requestTitle}</SectionTitle>
           <AppText variant="secondary" weight="semibold">{t.type}</AppText>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }} accessibilityRole="radiogroup" accessibilityLabel={t.type}>
             {(load.data.leaveTypes ?? []).map((lt) => (
-              <Chip key={lt.id} label={lt.code} selected={type === lt.id} onPress={() => edit(setType)(type === lt.id ? '' : lt.id)} />
+              <Chip key={lt.id} label={leaveName(lt.code, language)} selected={type === lt.id} onPress={() => edit(setType)(type === lt.id ? '' : lt.id)} />
             ))}
           </View>
           <Field label={t.from} value={from} onChangeText={edit(setFrom)} placeholder="2026-12-24" autoCapitalize="none" maxLength={10} />
@@ -80,7 +81,7 @@ export default function MyLeaveScreen() {
           <SectionTitle>{t.history}</SectionTitle>
           {(load.data.requests ?? []).length === 0 ? <StateView kind="empty" message={t.none} /> : null}
           {(load.data.requests ?? []).map((r) => (
-            <ListRow key={r.id} title={r.leaveType} subtitle={`${r.fromDate} – ${r.toDate}`}
+            <ListRow key={r.id} title={leaveName(r.leaveType, language)} subtitle={`${r.fromDate} – ${r.toDate}`}
               leading={<Badge tone={r.status === 'APPROVED' ? 'success' : r.status === 'REJECTED' ? 'danger' : 'primary'} label={t.status[r.status] ?? r.status} />}
               values={[{ label: t.days, value: String(r.days) }, ...(r.decisionNote ? [{ label: t.note, value: r.decisionNote }] : [])]} />
           ))}

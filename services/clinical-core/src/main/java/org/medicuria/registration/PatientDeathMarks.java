@@ -4,6 +4,7 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.*;
 import org.medicuria.registration.api.DeathMarks;
+import org.medicuria.registration.api.RecordedDeaths;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -12,7 +13,8 @@ import org.medicuria.security.TrustedAccessContext;
  */
 final class PatientDeathMarks {
  private final PatientIdentityJdbc db;
- PatientDeathMarks(RegistrationJdbc.Connections connections){this.db=new PatientIdentityJdbc(connections);}
+ private final RecordedDeaths followers;
+ PatientDeathMarks(RegistrationJdbc.Connections connections,RecordedDeaths followers){this.db=new PatientIdentityJdbc(connections);this.followers=Objects.requireNonNull(followers);}
  record Outcome(int revision,boolean deceased,boolean replayed){}
 
  /** The mark in force; without one only {@code deceased:false} and revision 0. */
@@ -38,7 +40,7 @@ final class PatientDeathMarks {
   if(command==null||patient==null||reason==null||reason.strip().length()<3||reason.strip().length()>500||reason.chars().anyMatch(ch->ch<32))throw new PatientIdentityJdbc.Refused("invalid_reason");
   if(!deceased&&occurredAt!=null||occurredAt!=null&&occurredAt.isAfter(now))throw new PatientIdentityJdbc.Refused("invalid_value");
   String why=reason.strip(),state=deceased?"DECEASED":"CORRECTED";
-  return db.tx(c->{
+  Outcome done=db.tx(c->{
    try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended('patient-death|' || ?::text || '|' || ?::text, 0))")){
     s.setQueryTimeout(5);PatientIdentityJdbc.bind(s,a.tenantId().toString(),patient.toString());s.executeQuery().close();
    }
@@ -57,8 +59,13 @@ final class PatientDeathMarks {
    if(last!=expectedRevision||state.equals(current))throw new PatientIdentityJdbc.Refused("stale_revision");
    PatientIdentityJdbc.exec(c,"INSERT INTO patient_death_marks (tenant_id,facility_id,patient_id,revision,state,source,source_id,reason,occurred_at,recorded_by,recorded_at) VALUES (?,?,?,?,?,'RECORDS',?,?,?,?,?)",
     a.tenantId(),a.facilityId(),patient,last+1,state,command,why,occurredAt==null?now:occurredAt,a.actorId(),now);
+   // A mark stops the open medicine orders here, in this transaction. So does taking it back: an order still open then is from before the death (new ones are refused
+   // while the mark is in force) and must not start again by itself. The doctor orders again.
+   followers.stopOrders(c,a,command,patient,now);
    return new Outcome(last+1,deceased,false);
   });
+  if(!done.replayed())followers.committed(a,patient);
+  return done;
  }
  private static void known(Connection c,UUID patient)throws SQLException{
   try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM patient_master_index WHERE patient_id=?")){

@@ -14,7 +14,11 @@
  *    (M04, V700), read again after each save. The score is NEWS2 through lib/triage-news, from the last complete set of vital signs.
  * A refused or failed read is said in words inside the drawn block; it is never shown as "nothing to do".
  */
+import {useCurrentStaff} from "../app-shell/CurrentStaff";
+import {handsSince} from "../app-shell/person-now";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {BedMark} from "../ui/BedMark";
+import {WordIcon} from "../ui/WordIcon";
 import {CloudOff,ArrowUpDown,Printer,Search,Activity,ArrowLeft,ArrowLeftRight,ArrowRight,Bandage,Bed,Check,CircleHelp,ClipboardPlus,Droplet,Droplets,Footprints,HeartPulse,LineChart,LogOut,NotebookText,Pencil,Phone,Pill,Plus,RotateCw,Siren,Stethoscope,Syringe,TriangleAlert,Wind,X} from "lucide-react";
 import type {AllergyState} from "../dashboards/kit/index";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
@@ -38,12 +42,14 @@ import {sendBedsideCapture,type BedsideCapture} from "../../lib/observations/bed
 import {observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {MAX_ALLERGY_READS,SOURCES,allergyStateOfRead,boardUrl,hasRows,parserFor,readPhase,validId as validRecordId,type Allergy,type Read} from "../../lib/dashboards/nurse.mjs";
 import {
- ADDABLE,addWardCheck,buildCaptureDraft,checkOf,checksFor,fluidTotals,initialValues,listedChecks,newsFor,nextBed,observationEntries,ordersOf,overdue,
+ ADDABLE,addWardCheck,buildCaptureDraft,checkOf,checksFor,fluidTotals,inChartUnits,initialValues,listedChecks,newsFor,nextBed,observationEntries,ordersOf,overdue,
  readWardChecks,readWardChecksTogether,reasonError,reasonWords,recordWardCheckEntry,roundBeds,toCheckToday,validateCheck,worryOf,WARD_ROUND_TEXT,
  type AlertRead,type CaptureDraft,type CheckId,type NursingCall,type Plan,type ReadyPlan,type Role,type Values,type Worry,
 } from "./ward-round.mjs";
 import {readAllergies} from "../../lib/dashboards/read-allergies";
 import {PageMore} from "../dashboards/doctor/PageMore";
+import {useTriageOptions} from "../../lib/triage/use-triage-options";
+import {GLUCOSE_UNITS} from "../../lib/triage/vital-range.mjs";
 import styles from "./ward-round.module.css";
 
 type Lang="en"|"fr";
@@ -235,10 +241,10 @@ export function WardRound({lang,role="nurse",wardLabel,beds,nameOf:givenNameOf,i
     <thead><tr>
      {([["bed",t.wardAndBed],["patient",t.patient],["inFor",t.inFor],["toCheck",t.toCheck],["last",t.lastEntry]] as [SortKey,string][]).map(([k,label])=>
       <th scope="col" key={k} aria-sort={sort.key===k?(sort.dir===1?"ascending":"descending"):undefined}><button type="button" className={styles.sortBtn} onClick={()=>setSort(s=>({key:k,dir:s.key===k?-s.dir as 1|-1:1}))}>{label}<ArrowUpDown aria-hidden="true"/></button></th>)}
-     <th scope="col">{t.action}</th>
+     <th scope="col"><WordIcon words={t.action}/>{t.action}</th>
     </tr></thead>
     <tbody>{shown.map(b=>{const p=plans.get(b.encounterId);return <tr key={b.bedId} data-ward-round-bed={b.bed}>
-     <td data-label={t.wardAndBed}><b className={styles.n}>{where(b)}</b></td>
+     <td data-label={t.wardAndBed}><b className={styles.n}><BedMark/>{where(b)}</b></td>
      <td data-label={t.patient}><b className={styles.n}>{nameOf(b.patientId)}</b></td>
      <td data-label={t.inFor}>{!p?"…":p.phase==="ready"?(p.admissionReason?p.admissionReason+(dayOf(b.assignedAt)?" · "+fill(t.dayN,{n:String(dayOf(b.assignedAt))}):""):<span className={styles.g}>{t.notListed}</span>):<span className={styles.g}>{t.planUnread}</span>}</td>
      <td data-label={t.toCheck}>{!p?"…":p.phase!=="ready"?<span className={styles.g}>{t.planUnread}</span>
@@ -303,7 +309,9 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
  const [addReason,setAddReason]=useState("");
  const [addBusy,setAddBusy]=useState(false);
  const [addMsg,setAddMsg]=useState<string|null>(null);
- const obsDraft=useRef<{key:string;draft:CaptureDraft}|null>(null);
+ const staffNow=useCurrentStaff(),obsDraft=useRef<{key:string;draft:CaptureDraft}|null>(null);
+ /** The sign-in under which the open check was begun. */
+ const begunUnder=useRef<string|null>(null);
  const entryDraft=useRef<{key:string;commandId:string;recordedAt:string}|null>(null);
  const addDraft=useRef<{key:string;commandId:string}|null>(null);
  const escalateKeys=useRef<Record<string,string>>({});
@@ -323,12 +331,15 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
  const done=new Set(saved.map(s=>s.kind));
  const isDue=(k:CheckId)=>shown.due[k]!==undefined&&!done.has(k);
  const check=kind?checkOf(kind):null;
- const label=(k:string)=>t[k]??k;
+ // The word beside blood sugar is the unit the hospital's meters show; the chart keeps mmol/L.
+ const glucoseUnit=useTriageOptions().glucoseUnit;
+ const label=(k:string)=>k==="glucose_value"?(t[k]??k).replace("mmol/L",GLUCOSE_UNITS[glucoseUnit].word):t[k]??k;
  const name=nameOf(pid);
 
- const choose=(k:CheckId)=>{setKind(k);setValues(initialValues(k));setErrors({});setFormMsg(null);obsDraft.current=null;entryDraft.current=null;};
+ const choose=(k:CheckId)=>{begunUnder.current=observationSessionBoundary();setKind(k);setValues(initialValues(k));setErrors({});setFormMsg(null);obsDraft.current=null;entryDraft.current=null;};
  const set=(id:string,v:string|boolean)=>{setValues(p=>({...p,[id]:v}));setErrors(e=>{const n={...e};delete n[id];return n;});};
  const summary=(k:CheckId,v:Values)=>{
+  if(k==="glucose")v={...v,value:String(inChartUnits(k,v,glucoseUnit).value)+" mmol/L"};
   if(k==="fluids"){const f=fluidTotals(v);return fill(t.fluidsLine,{i:f.inMl,o:f.outMl});}
   return (checkOf(k)?.fields??[]).filter(f=>f.type==="check"?v[f.id]===true:String(v[f.id]??"").trim()!=="")
    .map(f=>label(k+"_"+f.id).replace(/ \(.*\)$/,"")+": "+(f.type==="check"?t.opt_YES:f.type==="select"?label("opt_"+v[f.id]):String(v[f.id]).trim())).join(" · ");
@@ -347,13 +358,16 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
  };
 
  const saveObservation=async(k:CheckId)=>{
-  const obs=observationEntries(k,values);
+  const sent=inChartUnits(k,values,glucoseUnit),obs=observationEntries(k,sent);
   if(!obs||!obs.entries.length)return;
   if(typeof navigator!=="undefined"&&!navigator.onLine){setFormMsg(t.offline);return;}
   const base=`/api/clinical/longitudinal/${encodeURIComponent(pid)}/${encodeURIComponent(enc)}`;
   const boundary=observationSessionBoundary();
   const current=()=>mounted.current&&observationSessionBoundary()===boundary;
-  const key=JSON.stringify([pid,enc,k,values]);
+  const key=JSON.stringify([pid,enc,k,sent]);
+  // The same person after signing in again goes on with the same command ids, so no reading is recorded twice.
+  const begun=obsDraft.current?.draft;
+  if(begun&&begun.boundary!==boundary){const hands=await handsSince(begun.boundary,boundary,staffNow);if(!current())return;if(hands==="wait"){setFormMsg(t.uncertain);return;}if(hands==="same")begun.boundary=boundary;}
   if(!obsDraft.current||obsDraft.current.key!==key||obsDraft.current.draft.boundary!==boundary){
    const s=await read(base+"/summary");
    if(!current())return;
@@ -365,7 +379,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify(cmd)}),current);
   if(!current())return;
   if(result!=="complete"){
-   const refused=typeof result==="number"&&REFUSED.includes(result);
+   const refused=typeof result==="number"&&result!==401&&REFUSED.includes(result);
    if(refused)obsDraft.current=null;
    setFormMsg(refused?t.refused:t.uncertain);return;
   }
@@ -399,10 +413,17 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
 
  const save=async()=>{
   if(!kind||!check||busy||check.record==="notes")return;
-  const v=validateCheck(kind,values);
+  const v=validateCheck(kind,inChartUnits(kind,values,glucoseUnit));
   if(!v.ok){setErrors(v.errors);setFormMsg(firstError(v.errors));return;}
   setBusy(true);setFormMsg(null);setStatus("");
-  try{if(check.record==="entry")await saveEntry(kind);else await saveObservation(kind);}
+  try{
+   // On a shared computer: what one person typed is never recorded in the name of the person who signed in after them.
+   const now=observationSessionBoundary(),hands=await handsSince(begunUnder.current,now,staffNow);
+   if(!mounted.current)return;
+   if(hands==="other"){choose(kind);setFormMsg(t.otherPerson);return;}
+   if(hands==="wait"){setFormMsg(t.uncertain);return;}
+   begunUnder.current=now;
+   if(check.record==="entry")await saveEntry(kind);else await saveObservation(kind);}
   catch{if(mounted.current)setFormMsg(t.uncertain);}
   finally{if(mounted.current)setBusy(false);}
  };

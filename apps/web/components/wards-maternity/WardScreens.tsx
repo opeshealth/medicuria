@@ -4,9 +4,10 @@
  * Their drawn head, buttons, columns and cards stay in place; no service lists handovers, ward orders or ward registers yet, so each shows one
  * honest "Not available yet" line and its buttons cannot be pressed (SpecPage). Contract sketches: docs/drawings/contracts-needed/14-wards-maternity.yaml.
  */
-import {ArrowLeftRight,ChartColumn,Check,ClipboardList,FileText,FlaskConical,Package,Printer,Plus,Users} from "lucide-react";
+import {ArrowLeftRight,ChartColumn,Check,ClipboardList,FileText,FlaskConical,Package,Play,Printer,Plus,Users} from "lucide-react";
+import {BedMark} from "../ui/BedMark";
 import {useEffect,useState} from "react";
-import {Card,Empty,Head,Table} from "../drawn-work/DrawnWork";
+import {Card,Empty,Head,SearchBox,Table} from "../drawn-work/DrawnWork";
 import {bff} from "../../lib/clinical-bff";
 import {parseOrderSearch} from "../../lib/dashboards/order-search";
 import {readBoards} from "../../lib/beds/read-boards";
@@ -18,7 +19,7 @@ import {SpecPage,type PageSpec,type PageText} from "../drawn-work/DrawnWork";
 import {w14} from "../drawn-work/words14";
 import {WardShell} from "./WardShell";
 import {MaternityDrawn} from "./MaternityDrawn";
-import {wardViewPath,type WardView} from "./ward-routes";
+import {wardViewPath} from "./ward-routes";
 import {RegisterButtons,useStayFacts} from "./WardLists";
 import {ListButtons} from "../drawn-support/ListButtons";
 import {HANDOVER_CHANGED,PrintListButton,WardFormButton} from "./WardDialogs";
@@ -198,7 +199,7 @@ function WardOrders({l}:{l:"en"|"fr"}){
   {notes.map(n=><p key={n} className="fnote" role="status">{n}</p>)}
   <section className="cx-card cx-list" aria-label={w14(l,"Tests, imaging and blood")}>
    <Table caption={w14(l,"Tests, imaging and blood")} cols={ORDER_COLS.map(c=>tw(l,c))}
-    rows={(rows??[]).map(r=>({key:r.key,cells:[<span key="p"><b>{patientLabel(who[r.patientId],l)}</b><small> {r.bed}</small></span>,r.where,r.what,r.state]}))}/>
+    rows={(rows??[]).map(r=>({key:r.key,cells:[<span key="p"><b>{patientLabel(who[r.patientId],l)}</b><small> <BedMark/>{r.bed}</small></span>,r.where,r.what,r.state]}))}/>
    {rows===null?<Empty>{tw(l,["Loading…","Chargement…"])}</Empty>:rows.length===0?<Empty>{w14(l,"Nothing here.")}</Empty>:null}
   </section>
  </>;
@@ -284,21 +285,21 @@ function WardInpatients({l}:{l:"en"|"fr"}){
  // HAZ-24: two inpatients of the same name are both marked, also when a search shows only one of them.
  const same=sameNames(list.map(r=>r.patientId),id=>who[id]);
  const shown=list.filter(r=>!q.trim()||(r.bed+" "+patientLabel(who[r.patientId],l)).toLowerCase().includes(q.trim().toLowerCase()));
- const ST:Record<string,[string,string]>={OCCUPIED:["In bed","Au lit"],RESERVED:["Reserved","Réservé"],BLOCKED:["Blocked","Bloqué"],CLEANING:["Cleaning","Nettoyage"]};
+ // The bed service answers IN_SERVICE or OUT_OF_SERVICE for the bed; every row here is a bed with a patient in it.
+ const ST:Record<string,[string,string]>={IN_SERVICE:["In bed","Au lit"],OUT_OF_SERVICE:["In bed; bed out of service","Au lit ; lit hors service"],OCCUPIED:["In bed","Au lit"],RESERVED:["Reserved","Réservé"],BLOCKED:["Blocked","Bloqué"],CLEANING:["Cleaning","Nettoyage"]};
  const facts=useStayFacts(l,list.flatMap(r=>r.encounterId?[r.encounterId]:[]),false);const why=(r:R)=>(r.encounterId&&facts[r.encounterId.toLowerCase()]?.reason)||"—";
  const cols:[string,string][]=[["Bed","Lit"],["Patient","Patient"],["Reason","Motif"],["Alerts","Alertes"],["State","État"]];
  const open=(r:R)=>wardViewPath("record")+"?"+new URLSearchParams({patientId:r.patientId,bed:r.bed,...(r.encounterId?{encounter:r.encounterId}:{})}).toString();
  return <>
   <Head variant="stock" icon={Users} title={tw(l,["Inpatients","Patients hospitalisés"])} sub={tw(l,["By bed.","Par lit."])}/>
-  <p className="cx-row"><input type="search" value={q} onChange={e=>setQ(e.currentTarget.value)} placeholder={tw(l,["Search a bed or a patient","Rechercher un lit ou un patient"])} aria-label={tw(l,["Search","Rechercher"])}/></p>
-  <div className="cx-row"><ListButtons l={l} file="inpatients" title={["Inpatients","Patients hospitalisés"]} cols={cols} rows={Array.isArray(rows)?shown.map(r=>[r.bed,patientLabel(who[r.patientId],l),why(r),r.alerts.join(" · ")||"—",tw(l,ST[r.status]??[r.status,r.status])]):undefined}/></div>
   {rows==="failed"&&<p className="fnote" role="status">{tw(l,["The ward boards could not be read for your role.","Les tableaux des services n’ont pas pu être lus pour votre rôle."])}</p>}
   <section className="cx-card cx-list" aria-label={tw(l,["Inpatients","Patients hospitalisés"])}>
-   <div className="list-rows-wrap"><table className="list-rows"><caption className="sr-only">{tw(l,["Inpatients","Patients hospitalisés"])}</caption>
-    <thead><tr>{cols.map(c=><th key={c[0]} scope="col">{tw(l,c)}</th>)}<th scope="col"><span className="sr-only">{tw(l,["Open","Ouvrir"])}</span></th></tr></thead>
-    <tbody>{shown.map(r=><tr key={r.key}><td data-label={tw(l,["Bed","Lit"])}>{r.bed}</td><td data-label={tw(l,["Patient","Patient"])}>{patientLabel(who[r.patientId],l)}<SameNameNote is={same.get(r.patientId)} lang={l}/></td><td data-label={tw(l,["Reason","Motif"])}>{why(r)}</td><td data-label={tw(l,["Alerts","Alertes"])}>{r.alerts.join(" · ")||"—"}</td><td data-label={tw(l,["State","État"])}>{tw(l,ST[r.status]??[r.status,r.status])}</td>
-     <td data-action=""><a className="button-secondary b" href={open(r)}>{tw(l,["Open","Ouvrir"])}</a></td></tr>)}</tbody></table></div>
+   <div className="cx-bar fil"><SearchBox value={q} onChange={setQ} label={tw(l,["Search a bed or a patient","Rechercher un lit ou un patient"])}/>{Array.isArray(rows)&&<span className="cx-count">{shown.length} / {list.length}</span>}</div>
+   {shown.length>0&&<Table caption={tw(l,["Inpatients","Patients hospitalisés"])} cols={[...cols.map(c=>tw(l,c)),""]} rows={shown.map(r=>({key:r.key,cells:[
+     <span key="b"><BedMark/>{r.bed}</span>,<span key="p"><b>{patientLabel(who[r.patientId],l)}</b><SameNameNote is={same.get(r.patientId)} lang={l}/></span>,why(r),r.alerts.join(" · ")||"—",tw(l,ST[r.status]??ST.IN_SERVICE),
+     <a key="o" className="button-secondary b" href={open(r)}><Play aria-hidden="true"/><span>{tw(l,["Open","Ouvrir"])}</span></a>]}))}/>}
    {rows===null?<Empty>{tw(l,["Loading…","Chargement…"])}</Empty>:shown.length===0&&rows!=="failed"?<Empty>{w14(l,"Nothing here.")}</Empty>:null}
   </section>
+  <div className="cx-row"><ListButtons l={l} file="inpatients" title={["Inpatients","Patients hospitalisés"]} cols={cols} rows={Array.isArray(rows)?shown.map(r=>[r.bed,patientLabel(who[r.patientId],l),why(r),r.alerts.join(" · ")||"—",tw(l,ST[r.status]??ST.IN_SERVICE)]):undefined}/></div>
  </>;
 }

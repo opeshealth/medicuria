@@ -7,6 +7,7 @@ import {SETTING_RIGHTS,settingRight,whoChanges} from "../apps/web/lib/facility-c
 import {forgetSearchWords,keepSearchWords,searchAddress,searchWords} from "../apps/web/lib/app-shell/search-words.ts";
 import {actsFor,savedWords} from "../apps/web/lib/identity-and-access/admin-it/model.ts";
 import {SPEC} from "../apps/web/lib/identity-and-access/admin-it/spec.ts";
+import {MODULE_ROWS,shownValue,storedValue} from "../apps/web/lib/identity-and-access/admin-it/module-rows.mjs";
 
 const read=f=>fs.readFileSync(new URL("../"+f,import.meta.url),"utf8");
 const json=f=>JSON.parse(read(f));
@@ -105,4 +106,24 @@ test("a form is withheld only when the service said the right is missing, and ne
  for(const right of Object.keys(SETTING_RIGHTS))assert.ok("set."+right in featureStatuses({}),right);
  const card=read("apps/web/components/facility-configuration/SettingsRegister.tsx");
  assert.match(card,/useMayChange\(settingRight\(s\.permission\)\)/);assert.match(card,/whoChanges\(s\.permission,locale\)/);
+});
+
+test("every drawn row of the settings page has one real value: in staff sign-in, or in the service it rules",()=>{
+ const rows=SPEC.settings.flatMap(x=>x.rows.map(r=>r.k));
+ for(const k of ["ema","rev","bk","keep","off"])assert.ok(rows.includes(k),k+" is drawn");
+ const list=text=>[...text.matchAll(/"([a-z]+)"/g)].map(m=>m[1]).join();
+ const page=list(read("apps/web/components/identity-and-access/admin-it/Pages.tsx").match(/const SETTING_KEYS=(\[.*?\])/)[1]);
+ assert.equal(page,list(read("apps/web/lib/identity-and-access/workforce-proxy.mjs").match(/const SETTING_KEYS = (\[.*?\])/)[1]));
+ assert.equal(page,list(read("services/staff-signin/src/main/java/org/medicuria/signin/AdminSettingsStore.java").match(/KEYS = List\.of\((.*?)\);/)[1]));
+ for(const k of ["ema","rev"])assert.ok(page.split(",").includes(k),k);
+ for(const [k,x] of Object.entries(MODULE_ROWS)){
+  assert.ok(!page.split(",").includes(k),k+" has one source only");
+  const service=x.base.includes("reliability")?"services/reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java":"services/offline-sync-core/src/main/java/org/medicuria/offline/FacilitySettings.java";
+  assert.ok(read(service).includes('"'+x.key+'"'),x.key);
+ }
+ assert.equal(featureStatuses({reliability:ok(["m40:support_request"])})["read.backupSettings"],"role");
+ for(const [k,typed,stored] of [["bk","02:00",120],["bk","23:59",1439],["keep","30",30],["off","8",480],["off","1.5",90]]){
+  assert.equal(storedValue(k,typed),stored);assert.equal(shownValue(k,stored),typed);
+ }
+ for(const [k,typed] of [["bk","24:00"],["bk",""],["keep","-1"],["keep","2.5"],["off","abc"]])assert.equal(storedValue(k,typed),null,k+" "+typed);
 });

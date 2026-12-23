@@ -96,6 +96,17 @@ public class BillingService implements BillingLedgerPort {
   });
  }
 
+ // ------------------------------------------------------------------ opened by a person: the same reads, with the line that says who opened the bill
+ public Map<String,Object> openedAccount(OperationWorkflow.Actor a,UUID accountId){
+  return core.scoped(a,()->{var acc=accountDetail(a,accountId);core.opened(a,"ACCOUNT",accountId,acc.get("patientRef"));return acc;});
+ }
+ public Map<String,Object> openedInvoice(OperationWorkflow.Actor a,UUID invoiceId){
+  return core.scoped(a,()->{var inv=invoiceDetail(a,invoiceId);core.opened(a,"INVOICE",invoiceId,inv.get("patientRef"));return inv;});
+ }
+ public InvoiceView openedLedgerInvoice(OperationWorkflow.Actor a,UUID invoiceId){
+  return core.scoped(a,()->{var inv=invoice(a,invoiceId);core.opened(a,"INVOICE",invoiceId,inv.patientRef());return inv;});
+ }
+
  // ------------------------------------------------------------------ charge capture
  /** Calculated charge at the currently approved tariff price. No active tariff entry => fail closed. */
  public Map<String,Object> capture(Cmd c,Map<String,Object> raw){

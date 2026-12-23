@@ -10,7 +10,7 @@ const K="[A-Z_]{4,30}";
 const GET_ROUTES:RegExp[]=[
  new RegExp("^config/"+K+"$"),
  new RegExp("^queue$"),
- new RegExp("^orders/"+U+"/(dispenses|substitutions|questions|holds|notes|reviews|care)$"),
+ new RegExp("^orders/"+U+"/(dispenses|substitutions|questions|holds|notes|reviews|care|delivery)$"),
  // Every substitution waiting for approval, and the prescriptions with a question for the doctor (references only).
  new RegExp("^substitutions$"),
  // The allergy and interaction check of one changed medicine.
@@ -57,7 +57,7 @@ const POST_ROUTES:RegExp[]=[
  // "Check for overdue releases": it also sends again what the medication service was not told yet.
  new RegExp("^exceptions/sweep$"),
  // The doctor's answer: the service asks for pharmacy.question.reply and that this doctor may open the prescription.
- new RegExp("^questions/"+U+"/reply$"),
+ new RegExp("^questions/"+U+"/(reply|tell-doctor)$"),
  // The pharmacist writes what was done after the doctor stopped the prescription.
  new RegExp("^stops/"+U+"/confirmation$"),
  new RegExp("^holds/"+U+"/release$"),

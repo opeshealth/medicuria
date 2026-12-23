@@ -1,5 +1,7 @@
 # Handover: owner's feature list, batches 1–2 (2026-12-09)
 
+> **Older document.** Parts of it are wrong now. For the current handover, read [HANDOVER-2026-12-13.md](HANDOVER-2026-12-13.md).
+
 Written at the weekly-limit cut-off. Repository: https://github.com/opeshealth/medicuria. Folder: `D:\Medicuria`. The local branch `restore/owner-dec-7-8` follows `main`; always push with `git push origin HEAD:main`.
 
 ## Live state

@@ -1,5 +1,6 @@
-import type { StaffRole } from './session';
+import { asStaffRole, getSession, type StaffRole } from './session';
 import { hasAny, P } from '../medicuria/permissions';
+import { desksOf, jobOf } from '../medicuria/jobs';
 import type { IconName } from '../components/Icon';
 
 /** `requires`: any one of these permissions shows the item (none = always shown). `roles`: also limited to these roles. */
@@ -105,6 +106,9 @@ const COMMON: MenuItem[] = [
 const allowed = (role: StaffRole | null, permissions?: readonly string[]) => (i: MenuItem) =>
   (!i.roles || (role != null && i.roles.includes(role))) && (permissions === undefined || hasAny(permissions, i.requires));
 
+/** Drawn desks without older screens of their own that use those of a close one. */
+const LIKE: Record<string, StaffRole[]> = { emergency: ['nurse'], maternity: ['ward_nurse', 'obstetrician'], kiosk: [] };
+
 /** Role items the person may open (filtered by permissions when given). */
 export function roleItems(role: StaffRole | null, permissions?: readonly string[]): MenuItem[] {
   const own = (role ? ROLE_ITEMS[role] : []).filter(allowed(role, permissions));
@@ -113,7 +117,11 @@ export function roleItems(role: StaffRole | null, permissions?: readonly string[
   if (permissions === undefined) return own;
   const seen = new Set(own.map((i) => i.href.split('?')[0]));
   const extra: MenuItem[] = [];
-  for (const list of Object.values(ROLE_ITEMS)) for (const i of list) {
+  // A job the hospital's sign-in named sees the screens of the desks it works at, not of every desk whose records it may read: a ward nurse
+  // may read a laboratory result, which does not make the laboratory board theirs to work. Desks without older screens of their own keep all.
+  const desks = desksOf(getSession().job).flatMap((d) => LIKE[d] ?? [asStaffRole(d)]);
+  const near = desks.length && desks.every(Boolean) ? (desks as StaffRole[]).map((r) => ROLE_ITEMS[r]) : Object.values(ROLE_ITEMS);
+  for (const list of near) for (const i of list) {
     const path = i.href.split('?')[0];
     if (seen.has(path) || !i.requires?.length || i.roles || !hasAny(permissions, i.requires)) continue;
     seen.add(path); extra.push(i);
@@ -128,10 +136,11 @@ export function staffMenu(role: StaffRole | null, permissions?: readonly string[
 
 /** Home screen after staff sign-in, by role: the first role screen the person may open, else Alerts. */
 export function staffHome(role: StaffRole | null, permissions?: readonly string[]): string {
-  if (!role) return '/(staff)/sign-in';
+  if (!role && getSession().kind !== 'staff') return '/(staff)/sign-in';
   // Every staff role has a drawn desk (src/drawn/spec.ts DESK_FOR_ROLE): its home lists the role's screens.
   void permissions;
-  return '/(staff)/desk';
+  // A job without a drawn desk opens its own working page.
+  return jobOf(getSession().job)?.home ?? '/(staff)/desk';
 }
 
 /** Patient tabs; "Visits" opens appointments (book and see upcoming visits). */

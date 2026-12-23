@@ -5,9 +5,9 @@ import {call,dietProblem,keyFor,newKey,parseCodes,settle,validCodes} from "../..
 import {NutritionPrintPreview} from "./PrintPreview";
 import type {AuditEvent,Failure,Order,Page,WorklistRow} from "../../lib/nutrition/client";
 import {allergyCall} from "../../lib/allergies/client";
-import {enumLabel,errorKey,safetyLabel} from "../../lib/nutrition/i18n";
+import {enumLabel,errorKey} from "../../lib/nutrition/i18n";
 import {Ban,Check,Hourglass,Pencil,Plus,RefreshCw,Send,X} from "lucide-react";
-import {FacilityDateTimeInput,InFrontDialog,facilityNowInput,isoToFacilityInput} from "../dashboards/kit";
+import {facilityInputToIso,FacilityDateTimeInput,InFrontDialog,facilityNowInput,isoToFacilityInput} from "../dashboards/kit";
 import {ActionButton,M26,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,carriedPatient,PatientSelect,useStaffLabel,useWardPatients} from "./ui";
 
 const DIETS=["REGULAR","DIABETIC","RENAL","CARDIAC","LOW_SODIUM","HIGH_PROTEIN","CLEAR_LIQUID","FULL_LIQUID","PUREED","NIL_BY_MOUTH"];
@@ -86,7 +86,7 @@ function Inner(){
  function body(){
   return {patientRef:form.patientRef,clinicalOrderRef:clinicalRef,diet:form.diet,texture:form.texture,restrictions,
    excludedAllergens:excluded,mealTiming:form.diet==="NIL_BY_MOUTH"?[]:form.mealTiming,specialInstructions:form.specialInstructions.trim(),
-   effectiveFrom:new Date(form.effectiveFrom).toISOString(),effectiveTo:form.effectiveTo?new Date(form.effectiveTo).toISOString():null};
+   effectiveFrom:new Date(facilityInputToIso(form.effectiveFrom)).toISOString(),effectiveTo:form.effectiveTo?new Date(facilityInputToIso(form.effectiveTo)).toISOString():null};
  }
  async function submit(){
   if(formError||busy)return;
@@ -217,7 +217,7 @@ function Inner(){
       <dt>{t("or.field.approver")}</dt><dd>{staff(order.approverId)}</dd>
       <dt>{t("or.field.allergyVersion")}</dt><dd>{order.reconciledAllergyVersion??"—"}</dd>
       {order.supersedesId&&<><dt>{t("or.field.supersedes")}</dt><dd>{lang==="fr"?"Oui":"Yes"}</dd></>}
-      {order.statusReason&&<><dt>{t("common.reason")}</dt><dd>{order.statusReason}</dd></>}
+      {order.statusReason&&<><dt>{t("common.reason")}</dt><dd>{order.statusReason==="STAY_ENDED"?t("or.stayEnded"):order.statusReason}</dd></>}
       <dt>{t("common.version")}</dt><dd>{order.version}</dd>
      </dl>
      <div className={styles.actions}>

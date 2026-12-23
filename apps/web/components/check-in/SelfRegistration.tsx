@@ -1,4 +1,5 @@
 "use client";
+/** A patient registers at a consultation point by scanning its QR code and receives a queue number. No sign-in; the identity is confirmed later by staff. */
 import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
 import {Bell,CircleCheck,Info,Printer,QrCode,RefreshCw,Ticket,UserPlus} from "lucide-react";
 import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit";

@@ -68,7 +68,8 @@ function api(req,res){
  const EARLIER={BODY_TEMPERATURE:{...obs("BODY_TEMPERATURE","37.2","°C"),id:"t0",measuredAt:"2026-12-12T06:55:00Z"},HEART_RATE:{...obs("HEART_RATE","104","/min"),id:"h0",measuredAt:"2026-12-12T06:55:00Z"}};
  if(p===`/api/clinical/longitudinal/${PATIENT}/${VISIT}/observations`){const c=url.searchParams.get("code"),o=VITALS[c];return json(200,{data:{observations:o?[o,...(EARLIER[c]?[EARLIER[c]]:[])]:[]}});}
  if(p===`/api/clinical/longitudinal/${PATIENT}/${VISIT}/summary`)return json(200,{resource:"summary",patientId:PATIENT,encounterId:VISIT,data:{encounterId:VISIT,revision:3,stage:"ACTIVE",onLeave:false,notes:0,observations:5}});
- if(p===`/api/registry/proxy/read/${PATIENT}`)return json(200,{patientId:PATIENT,legalName:"Hervé Fotsing",identityStatus:"VERIFIED",dateOfBirth:"1970-07-01",administrativeSex:"male"});
+ if(p==="/api/operations/auth/screen-lock")return json(200,{state:"active",person:DOCTOR,tag:"t",expiresIn:900});
+ if(p===`/api/registry/proxy/read/${PATIENT}`)return json(200,{patientId:PATIENT,patientNumber:"SPH-0000123",legalName:"Hervé Fotsing",identityStatus:"VERIFIED",dateOfBirth:"1970-07-01",administrativeSex:"male"});
  if(p===`/api/clinical/triage/consultation/queue/${ENTRY}/triage`)return json(200,{patientId:PATIENT,encounterId:VISIT,signed:true,arrivalReason:"Fever and headache for 3 days",narrative:"Alert, warm to touch, no neck stiffness.",addenda:[],
   observations:[{code:"BODY_TEMPERATURE",value:38.4,unit:"°C",takenAt:"2026-12-12T07:58:00Z"},{code:"HEART_RATE",value:96,unit:"/min",takenAt:"2026-12-12T07:58:00Z"}]});
  if(p===`/api/clinical/longitudinal/${PATIENT}/${VISIT}/note-index`)return json(200,{data:{notes:[]}});
@@ -83,8 +84,10 @@ function api(req,res){
   {patientId:PATIENT,encounterId:OLD,stage:"FINISHED",revision:9,startedAt:"2026-10-12T09:00:00Z",updatedAt:"2026-10-12T11:00:00Z"}]});
  if(p===`/api/clinical/triage/consultation-patient/encounter/${VISIT}`||p===`/api/clinical/triage/consultation-patient/entry/${ENTRY}`)return json(200,{patientId:PATIENT,
   demographics:{legalName:"Hervé Fotsing",dateOfBirth:"1970-07-01",ageYears:56,ageEstimated:false,administrativeSex:"male",language:"fr",identityStatus:"VERIFIED"},
-  attributesStatus:"available",identifiers:[{type:"OHN_HEALTH_ID",labelEn:"Health ID",labelFr:"Identifiant santé",value:"CM-OHN-4471-208",issuer:"OHN"}],
+  attributesStatus:"available",identifiers:[],
   contacts:[{use:"MOBILE",labelEn:"Mobile phone",labelFr:"Téléphone mobile",value:"+237 677 123 412"}],occupations:[],addresses:["Bonapriso, Douala"],aliases:[]});
+ // The Health ID is a link kept by the identity service (PatientSummaryCard.tsx), the hospital number comes from the registry: two numbers, two places.
+ if(p==="/api/programmes/proxy/identity/health-id-links"&&url.searchParams.get("patientRef")===PATIENT)return json(200,{items:[{patientRef:PATIENT,healthId:"CM-OHN-4471-208",status:"LINKED"}]});
  if(p==="/api/insurance/proxy/coverages")return json(200,[]);
  if(p==="/api/insurance/proxy/payers")return json(200,[]);
  if(p==="/api/blood-bank/proxy/lab-results")return json(200,[]);
@@ -112,27 +115,53 @@ try{
  for(const [lang,width,height] of [["en",1440,1000],["en",1024,900],["fr",768,1000],["en",375,812],["fr",375,812]]){
   const page=await browser.newPage({viewport:{width,height}});
   const errors=[];page.on("pageerror",e=>errors.push(String(e)));
+  await page.context().addCookies([{url:"https://127.0.0.1",name:"__Host-synq_ops_csrf",value:"synthetic-session",secure:true}]);
   try{
    await page.goto(origin+"/?lang="+lang,{waitUntil:"domcontentloaded"});
    const card=page.locator("[data-patient-summary-card]");
    // The drawn band (owner's final drawings, 13 Dec) keeps the name and the allergy in sight; every other fact opens under it with "Full record".
    await card.getByRole("heading",{name:"Hervé Fotsing"}).waitFor({timeout:15000});
    await card.getByText(/Penicillin/).first().waitFor();
+   // The consultation opens on the drawn page (2-doctor.html): its cards, no page heading, one finish button in the bar at the foot.
+   assert.deepEqual(await page.locator("[data-consult-card]").evaluateAll(l=>l.map(x=>x.getAttribute("data-consult-card"))),["triage","vitals","safety","note","dx","rx","lab","img","blood"],lang+" "+width+": the drawn cards in the drawn order");
+   assert.equal(await page.getByRole("tab").count(),0,"the tabs are in the full record");
+   // Names what stands past the right edge, words as well as boxes, so a failure says which element to correct.
+   const sideways=async what=>{
+    const m=await page.evaluate(()=>{const edge=document.documentElement.clientWidth;return {by:document.documentElement.scrollWidth-edge,past:[...document.querySelectorAll("body *")].flatMap(e=>{
+     const own=[...e.childNodes].filter(n=>n.nodeType===3&&n.data.trim()).map(n=>{const r=document.createRange();r.selectNodeContents(n);return [r.getBoundingClientRect().right,n.data.trim().slice(0,30)];});
+     return [[e.getBoundingClientRect().right,""],...own].filter(([right])=>right>edge+0.01).map(([right,words])=>e.tagName+"."+String(e.getAttribute("class")??"")+" "+words+" "+Math.round(right));}).slice(0,10)};});
+    assert.ok(m.by<=0,lang+" "+width+": "+what+" does not scroll sideways ("+m.by+"px): "+m.past.join(" | "));
+   };
+   await sideways("the consultation page");
+   if(shots)await page.screenshot({path:path.join(shots,`consultation-one-page-${lang}-${width}.png`),fullPage:true});
+   const finishName=lang==="fr"?"Signer et terminer":"Sign and finish";
+   assert.equal(await page.getByRole("button",{name:finishName,exact:true}).count(),1,"one finish button");
+   assert.equal(await page.locator(".cvw-actions").getByRole("button",{name:finishName,exact:true}).count(),1,"finish sits in the action row");
+   // Step view: six real steps with Next and Back, then back to one page.
+   await page.locator("[data-step-view]").click();
+   assert.equal(await page.locator("[data-step]").count(),6);
+   await page.locator("[data-step-next]").click();
+   assert.equal(await page.locator('[data-step="1"]').getAttribute("aria-current"),"step");
+   assert.equal(await page.locator('[data-consult-card="note"]').count(),1);assert.equal(await page.locator('[data-consult-card="triage"]').count(),0);
+   await sideways("the step view");
+   await page.locator("[data-step-view]").click();
    const more=card.getByRole("button",{name:lang==="fr"?"Dossier complet":"Full record",exact:true});
    assert.equal(await more.getAttribute("aria-expanded"),"false","the other facts start folded");
    await more.click();
    assert.equal(await more.getAttribute("aria-expanded"),"true","Full record says it is open");
    await card.getByText(lang==="fr"?"Salle de consultation générale 1":"General consultation room 1").waitFor({timeout:15000});
    await page.getByText(lang==="fr"?"Dernières consultations":"Last visits").waitFor();
+   // The hospital number stands in the band beside the name, the Health ID with its own label in the full record; neither takes the place of the other.
+   await card.getByText("CM-OHN-4471-208").waitFor();
+   assert.match(await card.locator("h2 + span").innerText(),lang==="fr"?/N° de dossier SPH-0000123/:/MRN SPH-0000123/,lang+" "+width+": the patient number in the band");
+   assert.equal(await card.locator("dl > div").filter({hasText:"CM-OHN-4471-208"}).locator("dt").innerText(),lang==="fr"?"Identifiant santé":"Health ID",lang+" "+width+": the Health ID under its own label");
    const t=await card.innerText();
-   for(const fact of ["Hervé Fotsing","56","CM-OHN-4471-208","+237 6•• ••• 412",lang==="fr"?"Non déterminé":"Not typed",lang==="fr"?"Pénicilline|Penicillin":"Penicillin","Urgent"])
+   for(const fact of ["Hervé Fotsing","56","SPH-0000123","CM-OHN-4471-208","+237 6•• ••• 412",lang==="fr"?"Non déterminé":"Not typed",lang==="fr"?"Pénicilline|Penicillin":"Penicillin","Urgent"])
     assert.match(t,new RegExp(fact.replace(/[+•]/g,m=>"\\"+m)),lang+" "+width+": card shows "+fact);
    assert.ok(!/\+237 677 123 412/.test(t),"phone is masked");
    assert.match(t,lang==="fr"?/il y a 1 h \d+ min/:/1 h \d+ min ago/,"arrival reads how long ago");
    assert.equal(await page.locator("[data-patient-context]").getByText("Hervé Fotsing").count(),0,"no second patient banner above the card");
    assert.equal(await page.getByRole("button",{name:lang==="fr"?"Changer de patient":"Change patient"}).count(),1,"change patient stays");
-   assert.equal(await page.getByRole("button",{name:lang==="fr"?"Terminer la consultation":"Finish consultation",exact:true}).count(),1,"one finish button");
-   assert.ok(await page.locator(".cvw-actions").getByRole("button",{name:lang==="fr"?"Terminer la consultation":"Finish consultation",exact:true}).count()===1,"finish sits in the action row");
    await page.locator(".cvw-reason").getByText(lang==="fr"?/Fever|Fièvre/:/Fever and headache/).first().waitFor();
    assert.match(await page.locator(".cvw-vitals").innerText(),lang==="fr"?/en hausse depuis 37.2/:/up from 37.2/,"temperature trend");
    assert.equal(await card.locator('img[alt]').count(),1,"QR code with alt text");
@@ -140,8 +169,7 @@ try{
    assert.equal(tabs.length,8,lang+" "+width+": eight tabs");
    assert.equal(await page.getByRole("tab",{selected:true}).count(),1);
    assert.match((await page.getByRole("tab",{selected:true}).innerText()),lang==="fr"?/Vue d’ensemble/:/Overview/,"opens on Overview");
-   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
-   assert.ok(overflow<=0,lang+" "+width+": no sideways scroll ("+overflow+"px)");
+   await sideways("the full record");
    // Every action keeps a usable target: 32px on a desktop, 44px or more on a phone.
    const small=await page.evaluate(min=>[...document.querySelectorAll(".cvw-actions a,.cvw-actions button")].filter(b=>b.getBoundingClientRect().height<min).map(b=>b.textContent),width<768?44:32);
    assert.deepEqual(small,[],lang+" "+width+": action targets");

@@ -6,6 +6,7 @@
  * Nothing here invents a patient, a reading or a dose.
  */
 import {readOpenAlerts} from "../../lib/nursing/patient-alerts.mjs";
+import {BedMark} from "../ui/BedMark";
 import {useEffect,useState} from "react";
 import {ArrowLeft,ArrowLeftRight,BedDouble,Check,DoorOpen,Lock,Settings,ShieldAlert,X} from "lucide-react";
 import Link from "next/link";
@@ -141,7 +142,8 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
    const [o,dp]=await Promise.all([bff<{outcome?:string;status?:string}>("beds","GET","outcome/"+e),bff<{plan?:{followUp?:string;awaitedResults?:string}|null}>("beds","GET","discharge-plan/"+e)]);
    const awaited=(dp.ok?dp.data?.plan?.awaitedResults??"":"").trim();
    if(o.ok&&o.data?.outcome==="DISCHARGED"&&awaited&&!NONE_WORDS.test(awaited)&&v.seen!=="1")return tr(l,["Results are still awaited: confirm that someone will follow them.","Des résultats sont encore attendus : confirmez que quelqu’un les suivra."]);
-   const basis=v.nopay==="Urgent transfer"?"URGENT_TRANSFER":v.nopay==="Billing is not answering"?"BILLING_SILENT":null;
+   const basis=v.nopay==="Urgent transfer"?"URGENT_TRANSFER":v.nopay==="Billing is not answering"?"BILLING_SILENT":v.nopay==="Night, cashier closed"?"NIGHT_RELEASE":null;
+   if(basis==="URGENT_TRANSFER"&&o.ok&&o.data?.outcome!=="TRANSFERRED_OUT")return serverMessage("not_an_urgent_transfer",l==="fr"?"fr":"en");
    const ground=basis?withoutPayment(basis,v.nopaywhy??""):null;
    if(basis&&!ground)return tr(l,["Write why the bed is freed without the cashier.","Écrivez pourquoi le lit est libéré sans la caisse."]);
    const bad=await settle("outcome-confirm",ground??undefined)();if(bad)return bad;
@@ -206,7 +208,12 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
   // SpO2 is not saved here: the drawn form does not ask room air or oxygen, and the service keeps them as different readings.
   if(k==="vitals")return async v=>{
    const bp=/^\s*(\d{2,3})\s*\/\s*(\d{2,3})\s*$/.exec(v.bp??"");if(!bp||Number(bp[2])>=Number(bp[1]))return tr(l,["Write the pressure as 120/80.","Format 120/80."]);
-   const at=new Date().toISOString();
+   // Copied from a paper sheet after a power cut: the real time of the measurement, never the time of typing, and the number of the sheet.
+   const day=(v.day??"").trim(),time=(v.time??"").trim(),sheet=(v.sheet??"").trim().replace(/\s+/g," ").slice(0,60);
+   if((day||sheet)&&!time)return tr(l,["Write the time of the measurement on the paper sheet.","Écrivez l’heure de la mesure notée sur la feuille papier."]);
+   const at=time?facilityInputToIso((day||facilityToday())+"T"+time,profile.timeZone||undefined):new Date().toISOString();
+   if(!at)return tr(l,["Check the time.","Vérifiez l’heure."]);
+   if(Date.parse(at)>Date.now()+60_000)return tr(l,["The time of the measurement is in the future. Check the date and the time.","L’heure de la mesure est dans le futur. Vérifiez la date et l’heure."]);
    const readings:[string,string,string][]=[["BODY_TEMPERATURE",String(v.temp).replace(",","."),"°C"],["BP_SYSTOLIC",bp[1],"mmHg"],["BP_DIASTOLIC",bp[2],"mmHg"],["HEART_RATE",String(v.hr),"/min"],["RESPIRATORY_RATE",String(v.rr),"/min"]];
    const base="/api/clinical/longitudinal/"+p+"/"+e;
    const sum=await fetch(base+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}}).catch(()=>null);
@@ -216,7 +223,7 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
    let i=0;
    for(const [code,value,unit] of readings){
     const observationId=uuidV5ish(cmd,i++);
-    for(const [j,[operation,inputs]] of ([["observation.capture_numeric",{observationId,code,value,unit,measuredAt:at}],["observation.attach_source",{observationId,source:"MANUAL_ENTRY"}],["observation.request_verification",{observationId}]] as [string,Record<string,string>][]).entries()){
+    for(const [j,[operation,inputs]] of ([["observation.capture_numeric",{observationId,code,value,unit,measuredAt:at}],["observation.attach_source",{observationId,source:"MANUAL_ENTRY"}],...(sheet?[["observation.record_context",{observationId,context:"PAPER_SHEET "+sheet}]]:[]),["observation.request_verification",{observationId}]] as [string,Record<string,string>][]).entries()){
      const r=await fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
       body:JSON.stringify({operation,inputs,commandId:uuidV5ish(cmd,100+i*10+j),expectedRevision:rev})}).catch(()=>null);
      if(!r||r.status!==200)return refused(r?.status??0);
@@ -360,7 +367,7 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
    notice={(form==="dcplan"||form==="dcok")&&patientId&&encounter?<OpenOrdersNotice patient={patientId} encounter={encounter} lang={l}/>:undefined}/>;})();
  return <div lang={l} data-ward-view="record"><WardShell>
   <Crumb label={tr(l,["Inpatients","Patients"])} here={name} href={screenPath("M04-S04")}/>
-  <Profile initials={name.split(/\s+/).map(x=>x[0]).join("").slice(0,2).toUpperCase()} name={name} line={(bed?tr(l,["Bed","Lit"])+" "+bed:"—")}/>
+  <Profile initials={name.split(/\s+/).map(x=>x[0]).join("").slice(0,2).toUpperCase()} name={name} line={bed?<><BedMark/>{tr(l,["Bed","Lit"])+" "+bed}</>:"—"}/>
   {/* Drawn: an allergy stays in red at the top of the record. The hospital's list first, then what was told on the ward. */}
   {ids&&(allergy.status==="present"||allergyNamed?<CriticalAlerts label={tr(l,["Allergies","Allergies"])}><CriticalAlert id="ward-allergy" title={tr(l,["Allergies","Allergies"])} detail={allergyNamed||tr(l,["Documented allergies","Allergies documentées"])}/></CriticalAlerts>:null)}
   {ids&&allergy.status==="unknown"&&<div><Pill tone="waiting"><ShieldAlert aria-hidden="true"/> {allergyGapWords(allergy.why,l)}</Pill></div>}
@@ -690,9 +697,9 @@ async function fetchTab(tab:string,p:string,e:string,l:L):Promise<TabRead>{
     const rows=[...by.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([t,v])=>[t,v["8480-6"]||v["8462-4"]?(v["8480-6"]??"—")+"/"+(v["8462-4"]??"—"):"—",v["8867-4"]??"—",v["9279-1"]??"—",v["8310-5"]??"—",v["2708-6"]??"—",v.by??"—"]);
     return({connected:true,loading:false,cards:{0:rows}});
    }else if(tab==="meds"){
-    const r=await medicationCall<{doses?:{medication:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;scheduledAt:string|null;status:string;record:{occurredAt:string}|null}[]}>("GET","mar/"+p);
+    const r=await medicationCall<{doses?:{medication:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;scheduledAt:string|null;status:string;record:{occurredAt:string;givenLate?:boolean}|null}[]}>("GET","mar/"+p);
     if(!r.ok){return fail(r.status);}
-    const rows=(Array.isArray(r.data.doses)?r.data.doses:[]).map(d=>[d.medicationDisplay??d.medication,[d.doseValue,d.unit,d.route].filter(Boolean).join(" ")||"—",hhmm(d.scheduledAt),d.record?hhmm(d.record.occurredAt):d.status,""]);
+    const rows=(Array.isArray(r.data.doses)?r.data.doses:[]).map(d=>[d.medicationDisplay??d.medication,[d.doseValue,d.unit,d.route].filter(Boolean).join(" ")||"—",hhmm(d.scheduledAt),d.record?hhmm(d.record.occurredAt)+(d.record.givenLate?" · "+tr(l,["Given late","Donnée en retard"]):""):d.status,""]);
     return({connected:true,loading:false,cards:{0:rows}});
    }else if(tab==="move"){
     // Longitudinal ADT summary: the requested destination ward (named from the occupancy read) and whether the receiving side accepted.

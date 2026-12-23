@@ -15,6 +15,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 import static org.medicuria.scheduling.SchedulingApplication.*;
 
+/**
+ * Database side of appointments. Every query runs with the cell and facility of the signed-in person set for the row rules. A change, its audit record
+ * and its outbox event are written in one transaction, and the same idempotency key returns the first answer instead of doing the work twice.
+ */
 @Component
 public class SchedulingStore {
  public record Reply(int status,Object body){}

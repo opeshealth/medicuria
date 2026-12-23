@@ -44,6 +44,16 @@ public enum WorkflowRule {
   *  The doctor's discharge, a death and an urgent transfer never wait. A release in error waits once care was recorded. When billing does not answer the ward goes on with a recorded reason. The database
   *  stamps the rule on the stay it ends. */
  DISCHARGE_PAYMENT_BEFORE_BED_RELEASE("discharge.payment_before_bed_release",true),
+ /** M11 (V1249): an outpatient's sample is taken only once the test is paid. An admitted patient, an emergency and an urgent order never wait. Imaging keeps its own setting, payment_before_scan. */
+ LAB_PAYMENT_BEFORE_COLLECTION("lab.payment_before_collection",true),
+ /** M10 (V1396): a planned antenatal visit is charged when the woman arrives and starts only once it is paid. Off by default. Recording a visit is never refused;
+  *  an admitted woman, an emergency and a woman in labour never wait. */
+ MATERNITY_PAYMENT_BEFORE_VISIT("maternity.payment_before_visit",false),
+ /** M10 (V1396): a planned birth is charged when it is planned, and the woman is received for it only once it is paid. Off by default. A labour or a birth under way never waits. */
+ MATERNITY_PAYMENT_BEFORE_PLANNED_BIRTH("maternity.payment_before_planned_birth",false),
+ /** M10 (V1385): a handover goes on when no published shift covers the nurse, or the roster cannot be read, and says so. On by default: work never stops
+  *  on an empty roster. Off: the sender and the receiver need a published shift. A nurse whom HR has stopped is refused in both cases. */
+ NURSING_HANDOVER_WITHOUT_VERIFIED_SHIFT("nursing.handover_without_verified_shift",true),
  // The doctor finishes alone (V1219; owner, 22 December 2026: the doctor has the final say on their notes, results, consultations and treatment).
  // Each rule below asks for a second person at one step, and is off until a hospital switches it on. The step still needs its own right, and the
  // record always names who did it. The database reads the same rule and stamps it on the row.
@@ -69,6 +79,9 @@ public enum WorkflowRule {
  MEDICATION_RECONCILIATION_SECOND_PERSON("medication.reconciliation_second_person",false),
  /** Somebody else checks a high-alert prescription before it is signed. The automatic allergy, interaction and dose checks and the pharmacist's checks are not this rule. */
  MEDICATION_HIGH_ALERT_SECOND_CHECK("medication.high_alert_second_check",false),
+ /** M09 (V1390): a second person confirms a dose given without scanning, before it is given. On by default. Off: the nurse who states why no scan was made goes on alone. A controlled
+  *  medicine, and one the administration policy names, always keep their witness. The database stamps the rule on the check and on the dose record. */
+ MEDICATION_MANUAL_DOSE_SECOND_PERSON("medication.manual_dose_second_person",true),
  /** A second reader verifies an imaging report. Off: the radiologist who wrote it may verify it. */
  IMAGING_REPORT_SECOND_READER("imaging.report_second_reader",false);
 

@@ -16,6 +16,7 @@
   "permission": "m22:configure",
   "effect": "immediate",
   "basis": "Owner decision 21 December 2026 (\"yes AND MAKE THAT CONFIGURABLE WE WILL NO LONGHER HARDCODE CRITICAL DECISIONS\"): laboratory technicians, scientists and the laboratory manager hold m22:request; the drawn stock request page lists the Laboratory as a requesting department (7-stock-office.html), so the default is on. When 0, StockRequestService refuses LABORATORY department requests with laboratory_stock_requests_off.",
-  "state": "working"
+  "state": "working",
+  "serviceKey": "laboratory_may_request_stock"
  }
 ]

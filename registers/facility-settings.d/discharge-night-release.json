@@ -1,0 +1,102 @@
+[
+ {
+  "key": "discharge_night_release",
+  "module": "M19",
+  "labelEn": "At night the ward may let an unpaid patient leave, with a written reason; the debt stays owed (1 = yes, 0 = no)",
+  "labelFr": "La nuit, le service peut laisser sortir un patient qui n'a pas payé, avec un motif écrit ; la somme reste due (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "At night neither the hospital director nor the finance manager is there to release a patient who cannot pay, and the bed may be needed. Between 20:00 and 7:00 the ward releases the patient with a written reason; who, when, why, the hours in force and what billing said are kept (discharge_payment_checks, clinical V1393 and V1397) and the debt stays owed. On by default, with its own switch discharge_night_release (owner decision, 23 December 2026). Switched off, an unpaid patient waits at night as by day.",
+  "web": {
+   "read": "/api/m19/proxy/settings",
+   "valuePath": "settings.key=discharge_night_release.value"
+  },
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)"
+ },
+ {
+  "key": "discharge_night_release_from_hour",
+  "module": "M19",
+  "labelEn": "From this hour the ward may let an unpaid patient leave, with a written reason (facility time; the same hour in both settings = never)",
+  "labelFr": "À partir de cette heure, le service peut laisser sortir un patient qui n'a pas payé, avec un motif écrit (heure de l'établissement ; la même heure aux deux paramètres = jamais)",
+  "type": "INTEGER",
+  "default": 20,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "At night neither the hospital director nor the finance manager is there to release a patient who cannot pay, and the bed may be needed. Between 20:00 and 7:00 the ward releases the patient with a written reason; who, when, why, the hours in force and what billing said are kept (discharge_payment_checks, clinical V1393 and V1397) and the debt stays owed. On by default, with its own switch discharge_night_release (owner decision, 23 December 2026).",
+  "web": {
+   "read": "/api/m19/proxy/settings",
+   "valuePath": "settings.key=discharge_night_release_from_hour.value"
+  },
+  "min": 0,
+  "max": 23,
+  "allowed": "Whole hour, 0 to 23"
+ },
+ {
+  "key": "discharge_night_release_until_hour",
+  "module": "M19",
+  "labelEn": "Until this hour the ward may let an unpaid patient leave, with a written reason (facility time)",
+  "labelFr": "Jusqu'à cette heure, le service peut laisser sortir un patient qui n'a pas payé, avec un motif écrit (heure de l'établissement)",
+  "type": "INTEGER",
+  "default": 7,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "At night neither the hospital director nor the finance manager is there to release a patient who cannot pay, and the bed may be needed. Between 20:00 and 7:00 the ward releases the patient with a written reason; who, when, why, the hours in force and what billing said are kept (discharge_payment_checks, clinical V1393 and V1397) and the debt stays owed. On by default, with its own switch discharge_night_release (owner decision, 23 December 2026).",
+  "web": {
+   "read": "/api/m19/proxy/settings",
+   "valuePath": "settings.key=discharge_night_release_until_hour.value"
+  },
+  "min": 0,
+  "max": 23,
+  "allowed": "Whole hour, 0 to 23"
+ },
+ {
+  "key": "finance_lists_night_releases",
+  "module": "M19",
+  "labelEn": "Finance and billing see the list of patients who left unpaid at night (1 = yes, 0 = no)",
+  "labelFr": "Les finances et la facturation voient la liste des patients sortis la nuit sans payer (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "The debt of a patient let go at night is only collected when finance knows of it the next morning. The list shows who left, when, from which ward, what was owed then and now, who allowed it and why; a line goes when nothing is owed any more, and stays readable by date. On by default (owner decision, 23 December 2026).",
+  "web": {
+   "read": "/api/m19/proxy/settings",
+   "valuePath": "settings.key=finance_lists_night_releases.value"
+  },
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)"
+ }
+]

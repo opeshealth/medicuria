@@ -14,7 +14,7 @@ import org.medicuria.security.TrustedAccessContext;
 public final class PatientLookupAutoIndex {
  private static final UUID SYSTEM_ACTOR=UUID.nameUUIDFromBytes("medicuria.m01.lookup-auto-index".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
  private final PatientAttributeHttpHandler.IndexRunners runners;private final Executor executor;
- private final Set<String> queued=ConcurrentHashMap.newKeySet(),current=ConcurrentHashMap.newKeySet();
+ private final Set<String> queued=ConcurrentHashMap.newKeySet(),complete=ConcurrentHashMap.newKeySet(),current=ConcurrentHashMap.newKeySet();
 
  public PatientLookupAutoIndex(PatientAttributeHttpHandler.IndexRunners runners){
   this(runners,Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"m01-lookup-index");t.setDaemon(true);return t;}));
@@ -33,7 +33,10 @@ public final class PatientLookupAutoIndex {
  private void pass(String scope,TrustedAccessContext system){
   try{
    var runner=runners.forActor(system);UUID after=null;
-   do{after=runner.run(system,after,500).nextAfter();}while(after!=null);
+   // Once after each start every record is read again: what was indexed under earlier rules is corrected, an unchanged one costs a read.
+   boolean all=!complete.contains(scope);
+   do{after=runner.run(system,after,500,all).nextAfter();}while(after!=null);
+   complete.add(scope);
    current.add(scope);
   }catch(RuntimeException e){
    current.remove(scope);

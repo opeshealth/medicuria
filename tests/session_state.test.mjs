@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createRequire} from "node:module";
-import {markLocked,markUnlocked,reportSignOut,sessionRefused} from "../apps/web/lib/session-renewal.mjs";
+import {markLocked,markUnlocked,reportLock,reportSignOut,sessionRefused} from "../apps/web/lib/session-renewal.mjs";
 import {withSessionCheck} from "../apps/web/lib/service-token-exchange.mjs";
 const env={MEDICURIA_STAFF_SIGNIN_INTERNAL_URL:"http://signin.test",MEDICURIA_STAFF_SIGNIN_UNLOCK_SECRET:"x".repeat(32)};
 const T0=Math.floor(Date.now()/1000);let n=0;
@@ -42,6 +42,16 @@ test("a locked session opens nothing until the PIN; a token from after the lock 
  assert.equal(await sessionRefused(token(c),{env:{}}),true);
  assert.equal(await sessionRefused(token({...c,iat:T0+60}),{env:{}}),false);
  markUnlocked(c);assert.equal(await sessionRefused(token(c),{env:{}}),false);
+});
+test("the sign-in service keeps the lock: after a restart the session is refused, and it opens at once after the PIN",async()=>{
+ const c=claims(),t=token(c),sent=[];let locked=false;
+ const fetcher=async(url,init)=>{sent.push(url);if(url.endsWith("/session-lock")){assert.match(init.body,/^user_ref=.*&session_id=sign-in-number-\d+$/);locked=true;return {status:200};}return {status:200,json:async()=>({allowed:!locked})};};
+ // markLocked is left out on purpose: this is the web server that was started again and remembers nothing.
+ assert.equal(await reportLock(c,{env,fetcher}),true);assert.deepEqual(sent,["http://signin.test/internal/session-lock"]);
+ assert.equal(await sessionRefused(t,{env,fetcher}),true);
+ locked=false;markUnlocked(c);assert.equal(await sessionRefused(t,{env,fetcher}),false);
+ assert.equal(await reportLock(c,{env,fetcher:async()=>({status:404})}),false,"an older sign-in service does not stop the lock");
+ assert.equal(await reportLock(c,{env,fetcher:async()=>{throw new Error("down");}}),false);
 });
 test("a refused session gets no service token, also not one still in memory",async()=>{
  let refused=false,used=0;const exchange=withSessionCheck(async()=>{used++;return {ok:true,token:"kept"};},async()=>refused);

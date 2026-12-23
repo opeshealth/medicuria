@@ -20,6 +20,7 @@ import type { Head, Part } from '../../../../packages/mobile-runtime/src/paging.
 import { codeLabel, codeWords } from '../../../../packages/mobile-runtime/src/labels.ts';
 import { apiCall } from '../../../../packages/mobile-runtime/src/enrollment.ts';
 import { P, useCan } from '../../src/medicuria/permissions';
+import { showDateTime } from '../../src/drawn/wire/util';
 
 type Tab = 'S01' | 'S02' | 'S03' | 'S04' | 'S05';
 type Operation = OfflineView['operations'][number];
@@ -111,7 +112,7 @@ function DevicePanel({ k, t, x, locale }: { k: Kit; t: Dict; x: Extra; locale: L
       {s.deviceId ? <Row k={k} label={t.deviceId} value={s.deviceId} /> : null}
       {s.verificationCode ? <>
         <Row k={k} label={t.codeLabel} value={s.verificationCode} />
-        {s.codeExpiresAt ? <Row k={k} label={t.codeExpires} value={new Date(s.codeExpiresAt).toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-GB')} /> : null}
+        {s.codeExpiresAt ? <Row k={k} label={t.codeExpires} value={showDateTime(s.codeExpiresAt, locale)} /> : null}
         <AppText color={k.muted}>{t.codeHelp}</AppText>
       </> : s.status === 'AWAITING_VERIFICATION' ? <AppText color={k.muted}>{t.codeGone}</AppText> : null}
       {s.status === 'SIGNED_OUT' ? <KButton k={k} kind="ghost" label={x.signIn} onPress={() => router.navigate('/(staff)/sign-in' as never)} /> : null}
@@ -134,8 +135,8 @@ function Status({ k, t, x, locale, v, open, openConflicts }: { k: Kit; t: Dict; 
         <KPill k={k} tone={!v ? 'neutral' : alert ? 'warning' : v.indicator === 'READY' ? 'success' : 'primary'} label={v ? t.indicator[v.indicator] : t.loading} />
       </View>
       <Row k={k} label={t.ownerCell} value={str(s.scope?.split('/')[0])} />
-      <Row k={k} label={t.lastSync} value={v?.lastSyncAt ? new Date(v.lastSyncAt).toLocaleString(locale) : t.never} />
-      <Row k={k} label={t.referenceData} value={v?.referenceAt ? new Date(v.referenceAt).toLocaleString(locale) : t.noReference} />
+      <Row k={k} label={t.lastSync} value={v?.lastSyncAt ? showDateTime(new Date(v.lastSyncAt).toISOString(), locale) : t.never} />
+      <Row k={k} label={t.referenceData} value={v?.referenceAt ? showDateTime(new Date(v.referenceAt).toISOString(), locale) : t.noReference} />
       {n ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
         {(Object.keys(t.counts) as (keyof Dict['counts'])[]).map((key) => <KStat key={key} k={k} size={24} label={t.counts[key]} value={String(n[key])} />)}
       </View> : null}
@@ -162,7 +163,7 @@ function RowCard({ k, t, locale, r }: { k: Kit; t: Dict; locale: Locale; r: Queu
       <Row k={k} label={t.state_} value={known ?? codeWords(r.state)} />
       {open ? <>
         <Row k={k} label={t.record} value={r.recordTag} />
-        <Row k={k} label={t.localTime} value={new Date(r.createdLocalAt).toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-GB')} />
+        <Row k={k} label={t.localTime} value={showDateTime(r.createdLocalAt, locale)} />
         <Row k={k} label={t.attempts} value={r.attempts} />
         {r.code ? <Row k={k} label={t.reason} value={codeLabel('reason', r.code, locale)} /> : null}
       </> : null}

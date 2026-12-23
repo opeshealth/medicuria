@@ -103,6 +103,7 @@ final class TriagePgIntegrationTest {
   assertTrue(gated.execute(me,proof(me,patient),scope(c),call,TriageAuthenticatedCommandGateway.Input.simple("QUEUE_CALL")).replay());assertEquals(before,asked.get());
   var called=port.<TriageCase>transaction(t->t.loadLocked(scope(c)));
   assertEquals(List.of("PAID","acc:3"),List.of(called.metadata().get("paymentState"),called.metadata().get("paymentReference")));
+  assertEquals(0L,count("SELECT count(*) FROM triage_emergency_changes WHERE case_id=?",c),"a routine case never carries the mark");
   // care that has begun is never interrupted by a later refund or outage
   run.apply(c,done.revision()).apply("ASSESSMENT_BEGIN",null);
   // an emergency first look and a manual escalation are called with M19 down and never ask it
@@ -113,7 +114,18 @@ final class TriagePgIntegrationTest {
    run.apply(e,q).apply("QUEUE_CALL",null);assertEquals(asks,asked.get());
    var bypass=port.<TriageCase>transaction(t->t.loadLocked(scope(e)));
    assertEquals(TriageCase.Stage.CALLED,bypass.stage());assertEquals("EMERGENCY_BYPASS",bypass.metadata().get("paymentState"));
+   // the payment rule reads the mark outside the encrypted case (V1388); a corrected first look withdraws it
+   assertEquals(1L,count("SELECT count(*) FROM triage_emergency_changes WHERE case_id=? AND emergency",e));
+   if(kind.equals("FIRST_LOOK"))run.apply(e,bypass.revision()).apply("FIRST_LOOK","NO_EMERGENCY_SIGNS");
+   assertEquals(kind.equals("FIRST_LOOK")?1L:0L,count("SELECT count(*) FROM triage_emergency_changes WHERE case_id=? AND NOT emergency",e));
   }
+  // the screen tells the doctor with the reason of the first look; a wrong first look is withdrawn while that alert is still open
+  UUID w=UUID.randomUUID();int k=arrive(w).revision();
+  k=run.apply(w,k).apply("FIRST_LOOK","EMERGENCY").revision();k=run.apply(w,k).apply("ESCALATION_RAISED",null).revision();
+  k=run.apply(w,k).apply("FIRST_LOOK","NO_EMERGENCY_SIGNS").revision();
+  assertEquals(1L,count("SELECT count(*) FROM triage_emergency_changes WHERE case_id=? AND NOT emergency",w));
+  run.apply(w,k).apply("FIRST_LOOK","EMERGENCY");
+  assertEquals(2L,count("SELECT count(*) FROM triage_emergency_changes WHERE case_id=? AND emergency",w),"found again: marked again");
  }
  @Test void theM19AnswerIsReadStrictly(){
   UUID c=UUID.randomUUID();var me=who(tenant,facility,actor,patient,CAPS);
@@ -139,6 +151,9 @@ final class TriagePgIntegrationTest {
   assertEquals(15L,count("SELECT count(*) FROM medicuria_triage_secure_outbox_quarantine WHERE case_id=? AND published_at IS NULL",id));
   assertEquals(15L,count("SELECT count(*) FROM medicuria_triage_secure_receipts_quarantine WHERE case_id=?",id));
   assertEquals(1L,count("SELECT count(*) FROM medicuria_triage_secure_cases_quarantine WHERE case_id=? AND revision=15",id));
+  // V1280: each step names its person, tied to its event by the digest.
+  assertEquals(15L,count("SELECT count(*) FROM triage_command_audit t JOIN medicuria_triage_secure_events_quarantine e USING(tenant_id,facility_id,patient_id,case_id,revision) WHERE t.case_id=? AND t.event_digest=e.event_digest AND t.command_id=e.command_id",id));
+  assertEquals(1L,count("SELECT count(*) FROM triage_command_audit WHERE case_id=? AND actor_id=? AND operation='triage.clinician_priority_set'",id,prioritizer));
   try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT encrypted_snapshot FROM medicuria_triage_secure_cases_quarantine WHERE case_id=?")){
    s.setObject(1,id);try(ResultSet r=s.executeQuery()){r.next();String raw=new String(r.getBytes(1),java.nio.charset.StandardCharsets.ISO_8859_1);assertFalse(raw.contains(MARKER),"snapshot is ciphertext, no plaintext clinical content");assertFalse(raw.contains("pulse"));}
   }

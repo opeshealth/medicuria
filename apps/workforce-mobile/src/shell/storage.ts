@@ -1,3 +1,4 @@
+/** Keeps small values on the phone: in the secure store on a device, in local storage in a browser. A failure reads as "nothing kept". */
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 

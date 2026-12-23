@@ -56,7 +56,7 @@ public final class StockRequestService {
  static final String SETTING_RECEIPT_OTHER = "request_receipt_by_other_required";
  /** Owner decision 21 Dec 2026: laboratory staff (technicians, scientists, laboratory manager) may raise stock requests for the
   *  LABORATORY unit; an administrator can switch this off (1 = allowed, the drawn default; 0 = refused even with m22:request). */
- static final String SETTING_LAB_MAY_REQUEST = "m22.laboratory.mayRequestStock";
+ static final String SETTING_LAB_MAY_REQUEST = "laboratory_may_request_stock";
  static final String LAB_UNIT = "LABORATORY";
  /** 1 = the department HR recorded for a person gives their request unit (default); 0 = only people added by the stock office may request. */
  static final String SETTING_UNIT_FROM_DEPARTMENT = "request_unit_from_department";
@@ -156,7 +156,7 @@ public final class StockRequestService {
   if (role == null || (headOnly && !"HEAD".equals(role))) throw new WorkflowViolation("not_unit_member");
  }
  /** Refuses a laboratory department request when the hospital switched laboratory stock requests off (setting
-  *  m22.laboratory.mayRequestStock = 0), even though the person holds m22:request and is a unit member. */
+  *  laboratory_may_request_stock = 0), even though the person holds m22:request and is a unit member. */
  private void requireLaboratoryAllowed(OperationWorkflow.Actor a, String unit) {
   if (LAB_UNIT.equals(unit) && !settingOn(a, SETTING_LAB_MAY_REQUEST)) throw new WorkflowViolation("laboratory_stock_requests_off");
  }

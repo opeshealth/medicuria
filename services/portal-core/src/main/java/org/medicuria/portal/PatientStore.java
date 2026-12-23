@@ -174,6 +174,7 @@ public class PatientStore {
    for(var g:jdbc.queryForList("SELECT subject_ref,relationship_code FROM medicuria_portal.proxy_grants WHERE cell_id=? AND facility_id=? "+
      "AND proxy_account_id=? AND status='ACTIVE' AND effective_at<=? AND expires_at>? ORDER BY effective_at,subject_ref",
      a.cell(),a.facility(),s.accountId(),now,now)){
+    if(store.closedByDeath(a,(UUID)g.get("subject_ref")))continue; // a person who died is no longer offered to act for
     String id=String.valueOf(g.get("subject_ref"));
     dependants.computeIfAbsent(id,k->{Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",k);m.put("relationship",g.get("relationship_code"));return m;});
    }
@@ -576,6 +577,33 @@ public class PatientStore {
    return new Reply(201,store.result("correction_requests",a,id));
   });
  }
+ /** A copy of the record (V561, RecordCopyRequests): one request at a time; a second press while the first waits gives the same one. */
+ Reply requestRecordCopy(PatientSession s,UUID key,UUID requested){
+  Actor a=actor(s);
+  Map<String,Object> input=new LinkedHashMap<>();input.put("subject",requested);
+  return store.command(a,key,"PATIENT_RECORD_COPY",input,()->{
+   UUID sub=authorize(s,a,requested,SCOPE_RECORD,null,false);
+   UUID id=UUID.randomUUID();
+   int made=jdbc.update("INSERT INTO medicuria_portal.record_copy_requests(id,cell_id,facility_id,account_id,subject_ref) VALUES(?,?,?,?,?) "+
+    "ON CONFLICT(cell_id,facility_id,account_id,subject_ref) WHERE status='WAITING' DO NOTHING",id,a.cell(),a.facility(),s.accountId(),sub);
+   if(made==0){
+    var open=jdbc.queryForList("SELECT id FROM medicuria_portal.record_copy_requests WHERE cell_id=? AND facility_id=? AND account_id=? AND subject_ref=? "+
+     "AND status='WAITING'",UUID.class,a.cell(),a.facility(),s.accountId(),sub);
+    if(open.isEmpty())throw new Problem("stale_version");
+    return new Reply(200,store.result("record_copy_requests",a,open.getFirst()));
+   }
+   store.event(a,key,"record_copy",id,"REQUESTED",1);
+   return new Reply(201,store.result("record_copy_requests",a,id));
+  });
+ }
+ List<Object> recordCopies(PatientSession s,UUID requested){
+  Actor a=actor(s);
+  return store.scoped(a,()->{
+   UUID sub=authorize(s,a,requested,SCOPE_RECORD,null,false);
+   return jsonRows("SELECT jsonb_build_object('id',id,'status',status,'createdAt',created_at,'openedAt',opened_at)::text "+
+    "FROM medicuria_portal.record_copy_requests WHERE cell_id=? AND facility_id=? AND subject_ref=? ORDER BY created_at DESC,id LIMIT 100",a.cell(),a.facility(),sub);
+  });
+ }
  public List<Object> corrections(PatientSession s,UUID requested){
   Actor a=actor(s);
   return store.scoped(a,()->{
@@ -654,6 +682,7 @@ public class PatientStore {
     a.cell(),a.facility(),s.accountId());
    if(rows.isEmpty())throw new Problem("account_not_found");
    UUID own=(UUID)rows.get(0).get("subject_ref");
+   if(store.closedByDeath(a,own))throw new Problem("subject_deceased");
    if(requested!=null&&!requested.equals(own))throw new Problem("scope_not_granted");
    return jsonRows("SELECT jsonb_build_object('id',id,'proxyAccountId',proxy_account_id,'relationship',relationship_code,'scopes',to_jsonb(scopes),"+
     "'evidenceOnFile',verification_ref IS NOT NULL,'version',version,'state',CASE WHEN status='ACTIVE' AND expires_at<=clock_timestamp() THEN 'EXPIRED' ELSE status END,"+
@@ -707,6 +736,7 @@ public class PatientStore {
   if(rows.isEmpty())throw new Problem("account_not_found");
   Object sub=rows.get(0).get("subject_ref");
   if(sub==null)throw new Problem("scope_not_granted");
+  if(store.closedByDeath(a,(UUID)sub))throw new Problem("subject_deceased");
   return (UUID)sub;
  }
  public Reply requestProxy(PatientSession s,UUID key,ProxyRequest r){
@@ -878,6 +908,7 @@ public class PatientStore {
     "WHERE cell_id=? AND facility_id=? AND id=? AND status='ACTIVE'",a.cell(),a.facility(),s.accountId());
    if(rows.isEmpty())throw new Problem("account_not_found");
    var r=rows.get(0);
+   if(store.closedByDeath(a,(UUID)r.get("subject_ref")))throw new Problem("subject_deceased");
    Long acting=jdbc.queryForObject("SELECT count(*) FROM medicuria_portal.proxy_grants WHERE cell_id=? AND facility_id=? AND proxy_account_id=? "+
     "AND status='ACTIVE' AND expires_at>clock_timestamp()",Long.class,a.cell(),a.facility(),s.accountId());
    Map<String,Object> out=new LinkedHashMap<>();

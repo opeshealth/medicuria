@@ -1,4 +1,8 @@
 "use client";
+/** Emergency arrival. A patient without a known identity can be registered, so care does not wait. */
+import {useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
+import {useCurrentStaff} from "../app-shell/CurrentStaff";
+import {handsSince} from "../app-shell/person-now";
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {findPatients} from "../../lib/registry/find-patients";
@@ -75,7 +79,7 @@ const dict={
 } as const;
 const ERRORS=new Set<Notice>(["invalid","e401","e404","e503","reconcile"]);
 export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}){
- const [lang,setLang]=useShellLanguage();const t=dict[lang];
+ const [lang,setLang]=useShellLanguage();const t=dict[lang],staff=useCurrentStaff();
  useFacilityProfile();
  const {ask,dialog}=useConfirmDialog(lang);
  // E28/E29: the emergency settings (V711, changed on Emergency settings) choose which arrival modes the drawn form offers and
@@ -168,6 +172,7 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
   }catch{setNotice("e503");}
   finally{sending.current=false;setBusy(false);}
  };
+ useForgetOnNewPerson(()=>{setPending(null);setF(emptyArrival());setConcern("");setDone(null);setNotice(null);});
  const submit=async()=>{
   if(sending.current||done)return;
   if(embedded&&f.known&&!pending){await submitKnown();return;}
@@ -175,6 +180,8 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
   const headers=csrfHeader();
   const csrf=headers["x-synq-ops-csrf"];
   const previous=pending;
+  // The same person after signing in again repeats the same request; for anybody else it is forgotten.
+  if(previous&&previous.csrf!==csrf){const hands=await handsSince(previous.csrf,csrf,staff);if(sending.current)return;if(hands==="wait"){setNotice("e401");return;}if(hands==="same")previous.csrf=csrf;}
   if(previous&&previous.csrf!==csrf){setPending(null);setF(emptyArrival());setNotice("reconcile");return;}
   const request=previous??{body:JSON.stringify(body()),csrf};
   setPending(request);sending.current=true;setBusy(true);setNotice(null);
@@ -186,8 +193,11 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
    if(res.status===200&&value&&typeof value.patientId==="string"&&uuid.test(value.patientId)&&typeof value.caseId==="string"&&uuid.test(value.caseId)&&typeof value.revision==="number"&&Number.isSafeInteger(value.revision)&&value.revision>0&&value.identityStatus==="PROVISIONAL"&&value.stage==="ARRIVED"&&typeof value.replay==="boolean"){
     setDone({patientId:value.patientId,caseId:value.caseId,revision:value.revision,replay:value.replay,name:f.name.trim(),arrival:f.arrival,at:new Date().toISOString()});
     setNotice(value.replay?"replay":"ok");setPending(null);
-   }else if(res.status===401||res.status===403||res.status===404){
-    setPending(null);setF(emptyArrival());setNotice(previous?"reconcile":res.status===401?"e401":"e404");
+   }else if(res.status===401){
+    // Not recorded; without an earlier unanswered try the form opens again, else the original request stays.
+    if(!previous)setPending(null);setNotice("e401");
+   }else if(res.status===403||res.status===404){
+    setPending(null);setF(emptyArrival());setNotice(previous?"reconcile":"e404");
    }else if((res.status===400||res.status===422)&&!previous){
     setPending(null);setNotice("invalid");
    }else setNotice("e503");

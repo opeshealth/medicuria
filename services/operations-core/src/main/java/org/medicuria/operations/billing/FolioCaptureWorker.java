@@ -14,6 +14,7 @@ import org.medicuria.operations.FacilitySettings;
 import org.medicuria.operations.FacilityZones;
 import org.medicuria.operations.api.AmbulanceTripReads;
 import org.medicuria.operations.api.BillableEvents;
+import org.medicuria.operations.api.TheatreCaseReads;
 import org.medicuria.operations.blood.api.TransfusionReads;
 import org.medicuria.operations.mortuary.api.MortuaryIntakeReads;
 
@@ -41,6 +42,9 @@ public class FolioCaptureWorker implements SmartLifecycle {
   "WHERE a.tenant_id=? AND a.facility_id=? AND (a.released_at IS NULL OR a.released_at>?)";
  /** Discharges the ward signed and has not finished: the admission and the time only, never the reason. Parameters: two scope ids. */
  static final String SIGNED_SQL="SELECT encounter_id,proposed_at FROM encounter_outcomes WHERE tenant_id=? AND facility_id=? AND status='PROPOSED' AND outcome IN('DISCHARGED','LEFT_AGAINST_ADVICE')";
+ /** Night releases of unpaid patients (clinical V1393): the reader's row rule shows no other release. Parameters: two scope ids, after-time and after-ref. */
+ static final String NIGHTS="NIGHT_RELEASE",NIGHT_SQL="SELECT k.check_id,k.encounter_id,(SELECT a.patient_id FROM bed_assignments a WHERE a.tenant_id=k.tenant_id AND a.facility_id=k.facility_id AND a.encounter_id=k.encounter_id LIMIT 1),"+
+  "k.decided_at,k.decided_by,k.reason,k.billing_state,k.billing_ref FROM discharge_payment_checks k WHERE k.tenant_id=? AND k.facility_id=? AND k.basis='NIGHT_RELEASE' AND (k.decided_at,k.check_id)>(?,?::uuid) ORDER BY k.decided_at,k.check_id LIMIT "+PAGE;
  /** Parameters: round types, two scope ids, after-time and after-ref. */
  static final String ROUND_SQL="SELECT x.ref,x.code,x.patient,x.encounter,x.at,x.at FROM (SELECT tenant_id,facility_id,round_id AS ref,round_type AS code,patient_id AS patient,encounter_id AS encounter,recorded_at AS at "+
   "FROM ward_rounds WHERE round_type=ANY(?)) x WHERE x.tenant_id=? AND x.facility_id=? AND (x.at,x.ref)>(?,?::uuid) ORDER BY x.at,x.ref LIMIT "+PAGE;
@@ -54,6 +58,7 @@ public class FolioCaptureWorker implements SmartLifecycle {
  private final DischargeClearance discharges;
  private final ChargeCaptureService capture;
  private final FolioService folios;
+ private final CancelledServices cancelled;
  /** The facility time zone: M02's setting when the M02 client is configured, else the install default medicuria.ops.facility-zone
   *  (application.yml, overridable per hospital). Before this, an empty default left the bed-day census without a zone on installs
   *  that have no M02 client keys, so it was skipped with "facility time zone is not configured". */
@@ -65,7 +70,7 @@ public class FolioCaptureWorker implements SmartLifecycle {
  private volatile boolean running;
  // M39: the clinical source connection declares the cell placement like every other connection of this service.
  private final org.medicuria.operations.CellPlacements placements;
- public FolioCaptureWorker(BillingCore core,ChargeCaptureService capture,FolioService folios,org.medicuria.operations.CellPlacements placements,DischargeClearance discharges){this.discharges=discharges;this.core=core;this.capture=capture;this.folios=folios;this.placements=placements;}
+ public FolioCaptureWorker(BillingCore core,ChargeCaptureService capture,FolioService folios,org.medicuria.operations.CellPlacements placements,DischargeClearance discharges,CancelledServices cancelled){this.cancelled=cancelled;this.discharges=discharges;this.core=core;this.capture=capture;this.folios=folios;this.placements=placements;}
 
  @Override public synchronized void start(){
   if(running)return;
@@ -88,10 +93,12 @@ public class FolioCaptureWorker implements SmartLifecycle {
   try{stays(s);}catch(SQLException|RuntimeException e){LOG.error("m19 folio stay copy failed: {}",e.getClass().getSimpleName());}
   // Without it the cashier still sees who owes; only "discharge signed" is missing (grant: db/source-authority/clinical__m19_inpatient_folios.sql).
   try{signed(s);}catch(SQLException|RuntimeException e){LOG.warn("m19 signed discharges copy failed: {}",e.getClass().getSimpleName());}
+  try{nights(s);}catch(SQLException|RuntimeException e){LOG.warn("m19 night releases copy failed: {}",e.getClass().getSimpleName());}
   try{clinical(s,ROUNDS,ROUND_SQL,rules.rounds().toArray(String[]::new));}catch(SQLException|RuntimeException e){LOG.error("m19 folio ward round capture failed: {}",e.getClass().getSimpleName());}
   if(rules.doses())try{clinical(s,DOSES,DOSE_SQL,null);}catch(SQLException|RuntimeException e){LOG.error("m19 folio eMAR capture failed: {}",e.getClass().getSimpleName());}
   try{procedures(s);}catch(RuntimeException e){LOG.error("m19 folio procedure capture failed: {}",e.getClass().getSimpleName());}
   for(Local x:LOCAL)try{local(s,x);}catch(RuntimeException e){LOG.error("m19 folio capture of {} failed: {}",x.cursor(),e.getClass().getSimpleName());}
+  for(Local x:NOT_GIVEN)try{notGiven(s,x);}catch(RuntimeException e){LOG.error("m19 cancelled services of {} not applied: {}",x.kind(),e.getClass().getSimpleName());}
   try{
    Optional<ZoneId> zone=zones.read(s.cell(),s.facility());
    if(zone.isEmpty())LOG.warn("m19 bed-day census skipped: the facility time zone is not configured");
@@ -150,6 +157,23 @@ public class FolioCaptureWorker implements SmartLifecycle {
   discharges.markSigned(s.cell(),s.facility(),out);
  }
 
+ /** The ward's night releases since the last copy, each stored once, for the list of finance. */
+ void nights(ChargeCaptureWorker.Settings s)throws SQLException{
+  Instant after=since(s,NIGHTS),high=null;UUID afterRef=new UUID(0,0);
+  try(Connection c=clinicalSource(s);PreparedStatement p=c.prepareStatement(NIGHT_SQL)){
+   for(int rows=PAGE;rows==PAGE;){
+    rows=0;p.setQueryTimeout(30);p.setObject(1,s.tenant());p.setObject(2,s.facility());p.setTimestamp(3,Timestamp.from(after));p.setObject(4,afterRef);
+    try(ResultSet r=p.executeQuery()){
+     while(r.next()){
+      rows++;afterRef=r.getObject(1,UUID.class);after=high=r.getTimestamp(4).toInstant();
+      discharges.copyNightRelease(s.cell(),s.facility(),new DischargeClearance.NightRelease(afterRef,r.getObject(2,UUID.class),r.getObject(3,UUID.class),after,r.getObject(5,UUID.class),r.getString(6),r.getString(7),r.getString(8)));
+     }
+    }
+   }
+  }
+  if(high!=null)mark(s,NIGHTS,high);
+ }
+
  /** Keyset read of one clinical source (ward rounds or eMAR doses), stored once each. */
  void clinical(ChargeCaptureWorker.Settings s,String kind,String sql,String[] roundTypes)throws SQLException{
   if(roundTypes!=null&&roundTypes.length==0)return;
@@ -182,17 +206,39 @@ public class FolioCaptureWorker implements SmartLifecycle {
  /** A service another module of this database recorded, read through that module's api after the mark. */
  private record Local(String kind,String cursor,BillableEvents source){}
  private static final List<Local> LOCAL=List.of(
+  // Charged when it is ordered, so that the patient can pay first (V1336); the reference stays the same when it is given, so it is charged once.
+  new Local("PROCEDURE","PROCEDURE_BOOKED",TheatreCaseReads::booked),
+  new Local("TRANSFUSION","TRANSFUSION_RESERVED",TransfusionReads::reserved),
+  new Local("AMBULANCE","AMBULANCE_ASKED",AmbulanceTripReads::asked),
   // One per unit of blood started, coded by the blood product.
   new Local("TRANSFUSION","TRANSFUSION",TransfusionReads::started),
   // An ambulance trip that ended with its patient handed over. A trip without a patient, or for a patient not registered, has nobody to bill.
   new Local("AMBULANCE","AMBULANCE",AmbulanceTripReads::completed),
   // The mortuary's own intake; the same reference as a death confirmed on the ward, so a patient is charged one admission.
   new Local("MORTUARY","MORTUARY",MortuaryIntakeReads::received));
- private void local(ChargeCaptureWorker.Settings s,Local x){
+ /** Ordered and then not given: the charge is taken back, or listed for correction when money is on the bill. */
+ private static final List<Local> NOT_GIVEN=List.of(
+  new Local("PROCEDURE","PROCEDURE_CANCELLED",TheatreCaseReads::cancelled),
+  new Local("TRANSFUSION","TRANSFUSION_NOT_USED",TransfusionReads::notUsed),
+  new Local("AMBULANCE","AMBULANCE_GIVEN_UP",AmbulanceTripReads::givenUp));
+ private void notGiven(ChargeCaptureWorker.Settings s,Local x){
   var actor=ChargeCaptureService.principal(s.cell(),s.facility());
   Instant after=since(s,x.cursor()),high=null;
   for(BillableEvents.Event r:core.scoped(actor,()->x.source().after(core.jdbc,s.cell(),s.facility(),Timestamp.from(after),PAGE))){
+   cancelled.apply(s.cell(),s.facility(),x.kind(),new CancelledServices.Cancelled(r.ref(),r.at().toInstant()));
+   high=r.at().toInstant();
+  }
+  if(high!=null)mark(s,x.cursor(),high);
+ }
+ private void local(ChargeCaptureWorker.Settings s,Local x){
+  var actor=ChargeCaptureService.principal(s.cell(),s.facility());
+  Instant after=since(s,x.cursor()),high=null;
+  List<BillableEvents.Event> found=core.scoped(actor,()->x.source().after(core.jdbc,s.cell(),s.facility(),Timestamp.from(after),PAGE));
+  Set<UUID> before=capture.known(s.cell(),s.facility(),x.kind(),found.stream().map(BillableEvents.Event::was).filter(Objects::nonNull).toList());
+  for(BillableEvents.Event r:found){
    high=r.at().toInstant();UUID patient=r.patient();
+   // Charged by an earlier release under its old reference.
+   if(r.was()!=null&&before.contains(r.was()))continue;
    capture.record(s.cell(),s.facility(),new ChargeCaptureService.Item(x.kind(),r.ref(),r.code(),r.label(),patient,
     folios.encounterAt(s.cell(),s.facility(),patient,high),java.math.BigDecimal.ONE,high));
   }

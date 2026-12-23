@@ -1,4 +1,5 @@
 "use client";
+/** A person's own shifts and attendance for one day. */
 
 import {DateInput} from "../ui/DateInput";
 import {useEffect,useState} from "react";
