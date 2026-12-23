@@ -50,12 +50,12 @@ const everyDepartment=(lang:Lang):Option=>({value:ALL,label:words(lang,"All depa
 const DEPARTMENT:[string,string]=["Department","Service"];
 
 export const PEOPLE:PrintGroup={id:"people",title:["Human resources","Ressources humaines"],icon:Users,lists:[
- {id:"employee-list",title:["Employee list","Liste du personnel"],say:["Every employee by department: staff ID, job, contract, hire date, work telephone","Chaque employé par service : matricule, poste, contrat, date d’embauche, téléphone professionnel"],icon:Users,ref:"EMP",module:"M24",landscape:true,
+ {id:"employee-list",read:"hrStaff",title:["Employee list","Liste du personnel"],say:["Every employee by department: staff ID, job, contract, hire date, work telephone","Chaque employé par service : matricule, poste, contrat, date d’embauche, téléphone professionnel"],icon:Users,ref:"EMP",module:"M24",landscape:true,
   params:[{key:"who",label:["Employees","Employés"],kind:"choice",options:({lang})=>[{value:"active",label:words(lang,"Active employees","Employés actifs")},{value:"all",label:words(lang,"All, those who have left included","Tous, y compris les départs")}]}],
   load:async({lang,param,signal})=>{
    const [env,staff,departments,contracts,directory]=await Promise.all([envOf(lang,signal),staffOf(signal),organisation(signal),every<Contract>("contracts",{status:"ACTIVE"},signal),ifAllowed(directoryOf(signal))]);
    return employeeSheet(env,{staff,departments,contracts,directory,activeOnly:param.who!=="all"});}},
- {id:"employee-record",title:["Employee record","Fiche de l’employé"],say:["One employee: identity, job, contracts, licences, training and leave. Never pay or health","Un employé : identité, poste, contrats, autorisations, formations et congés. Jamais le salaire ni la santé"],icon:IdCard,ref:"EMPREC",module:"M24",signs:true,
+ {id:"employee-record",read:"hrStaff",title:["Employee record","Fiche de l’employé"],say:["One employee: identity, job, contracts, licences, training and leave. Never pay or health","Un employé : identité, poste, contrats, autorisations, formations et congés. Jamais le salaire ni la santé"],icon:IdCard,ref:"EMPREC",module:"M24",signs:true,
   // Nobody is chosen at first: opening a file is written in the audit log, so it happens only for the person asked for.
   params:[{key:"person",label:["Employee","Employé"],kind:"choice",options:async({lang,signal})=>[{value:"",label:words(lang,"Choose a person","Choisir une personne")},
    ...(await staffOf(signal)).map(x=>({value:x.id,label:x.familyName+" "+x.givenName+" – "+(x.staffId??x.staffNumber)})).sort((a,b)=>a.label.localeCompare(b.label,lang))]}],
@@ -68,7 +68,7 @@ export const PEOPLE:PrintGroup={id:"people",title:["Human resources","Ressources
     ifAllowed(readJson<NonNullable<EmployeeRecord["balances"]>>(HR+"leave-balances/"+encodeURIComponent(id),signal)),ifAllowed(every<Leave>("leave-requests",{staffId:id},signal)),
     every<Training>("staff-records",{kind:"training,mandatory",staffId:id},signal)]);
    return employeeRecordSheet(env,{staff,departments,heads:heads?.items??null,contracts,credentials,profile,balances,leave,training});}},
- {id:"duty-roster",title:["Duty roster","Planning de service"],say:["One line per person and the shifts of the month or the week, with the shift times","Une ligne par personne et les services du mois ou de la semaine, avec les horaires"],icon:CalendarDays,ref:"ROST",module:"M24",landscape:true,signs:true,
+ {id:"duty-roster",read:"hrStaff",title:["Duty roster","Planning de service"],say:["One line per person and the shifts of the month or the week, with the shift times","Une ligne par personne et les services du mois ou de la semaine, avec les horaires"],icon:CalendarDays,ref:"ROST",module:"M24",landscape:true,signs:true,
   params:[{key:"department",label:DEPARTMENT,kind:"choice",options:async({lang,signal})=>{const d=await departmentsOf(signal);return [...options(lang,d.items,"id"),...(d.items.length===1?[]:[everyDepartment(lang)])];}},
    {key:"view",label:["Period","Période"],kind:"choice",options:({lang})=>[{value:"month",label:words(lang,"The whole month","Le mois entier")},{value:"week",label:words(lang,"One week, with the times","Une semaine, avec les horaires")}]},
    {key:"date",label:["A day in that month or week","Un jour de ce mois ou de cette semaine"],kind:"date"}],
@@ -93,7 +93,7 @@ export const PEOPLE:PrintGroup={id:"people",title:["Human resources","Ressources
    const withWaiting=param.state!=="approved";
    const [env,leave,staff,departments]=await Promise.all([envOf(lang,signal),Promise.all(["APPROVED",...(withWaiting?["SUBMITTED"]:[])].map(status=>every<Leave>("leave-requests",{status},signal))),ifAllowed(staffOf(signal)),departmentsOf(signal)]);
    return leaveSheet(env,{month:param.month,leave:leave.flat(),departments:departments.items,staff,withWaiting});}},
- {id:"attendance-list",title:["Attendance of the month","Présences du mois"],say:["Days and hours present for each employee, or every arrival and departure","Jours et heures de présence de chaque employé, ou chaque arrivée et départ"],icon:Fingerprint,ref:"ATT",module:"M24",landscape:true,
+ {id:"attendance-list",read:"hrAttendance",title:["Attendance of the month","Présences du mois"],say:["Days and hours present for each employee, or every arrival and departure","Jours et heures de présence de chaque employé, ou chaque arrivée et départ"],icon:Fingerprint,ref:"ATT",module:"M24",landscape:true,
   params:[{key:"month",label:["Month","Mois"],kind:"month"},{key:"view",label:["Show","Afficher"],kind:"choice",options:({lang})=>[{value:"summary",label:words(lang,"One line per employee","Une ligne par employé")},{value:"records",label:words(lang,"Every arrival and departure","Chaque arrivée et départ")}]},
    {key:"department",label:DEPARTMENT,kind:"choice",options:async({lang,signal})=>[everyDepartment(lang),...options(lang,await ifAllowed(organisation(signal))??[],"code")]}],
   load:async({lang,param,signal})=>{
@@ -101,24 +101,24 @@ export const PEOPLE:PrintGroup={id:"people",title:["Human resources","Ressources
    const [env,records,staff,departments]=await Promise.all([envOf(lang,signal,true),every<ClockRecord>("attendance",{from:days[0],to:days[days.length-1]},signal),ifAllowed(staffOf(signal)),ifAllowed(organisation(signal))]);
    const chosen=departments?.find(d=>d.code===department);
    return attendanceSheet(env,{month:param.month,records,staff,departments:departments??[],view:param.view==="records"?"records":"summary",department,chosen:chosen?departmentName(chosen.name,lang)??chosen.name:everyDepartment(lang).label});}},
- {id:"licence-list",title:["Professional licences and expiry","Autorisations d’exercer et échéances"],say:["Licences, registrations and certificates, those that have ended first","Autorisations, inscriptions et certificats, les expirés en premier"],icon:ShieldCheck,ref:"LIC",module:"M24",landscape:true,
+ {id:"licence-list",read:"hrStaff",title:["Professional licences and expiry","Autorisations d’exercer et échéances"],say:["Licences, registrations and certificates, those that have ended first","Autorisations, inscriptions et certificats, les expirés en premier"],icon:ShieldCheck,ref:"LIC",module:"M24",landscape:true,
   params:[{key:"kind",label:["Documents","Documents"],kind:"choice",options:({lang})=>[{value:"licences",label:words(lang,"Licences and registrations","Autorisations et inscriptions à l’Ordre")},{value:"all",label:words(lang,"All, with certificates and qualifications","Tous, avec certificats et diplômes")}]}],
   load:async({lang,param,signal})=>{
    const all=param.kind==="all";
    const [env,credentials,staff,departments,settings]=await Promise.all([envOf(lang,signal),every<Credential>("credentials",all?{}:{kind:"LICENCE,REGISTRATION"},signal),staffOf(signal),organisation(signal),readExtra<unknown>(HR+"facility-settings",signal)]);
    const days=valueAt(settings,"settings.key=hr_expiry_warning_days.value");
    return licenceSheet(env,{credentials,staff,departments,warnDays:typeof days==="number"?days:null,chosen:all?words(lang,"All professional documents","Tous les documents professionnels"):words(lang,"Licences and registrations","Autorisations et inscriptions à l’Ordre")});}},
- {id:"department-heads",title:["Departments and their heads","Services et chefs de service"],say:["Every department with its head, assistant, telephone and number of staff","Chaque service avec son chef, son adjoint, le téléphone et l’effectif"],icon:Building2,ref:"DEPT",module:"M24",landscape:true,
+ {id:"department-heads",read:"hrStaff",title:["Departments and their heads","Services et chefs de service"],say:["Every department with its head, assistant, telephone and number of staff","Chaque service avec son chef, son adjoint, le téléphone et l’effectif"],icon:Building2,ref:"DEPT",module:"M24",landscape:true,
   load:async({lang,signal})=>{
    const [env,heads,staff,directory]=await Promise.all([envOf(lang,signal),readJson<{items:Head[]}>(HR+"departments/heads",signal),ifAllowed(staffOf(signal)),ifAllowed(directoryOf(signal))]);
    return departmentSheet(env,{heads:heads.items,staff,directory});}},
- {id:"job-list",title:["Jobs and posts","Postes de travail et effectifs"],say:["Every job by department: posts planned, filled and vacant","Chaque poste par service : effectif prévu, pourvu et vacant"],icon:Briefcase,ref:"JOBS",module:"M24",
+ {id:"job-list",read:"hrStaff",title:["Jobs and posts","Postes de travail et effectifs"],say:["Every job by department: posts planned, filled and vacant","Chaque poste par service : effectif prévu, pourvu et vacant"],icon:Briefcase,ref:"JOBS",module:"M24",
   load:async({lang,signal})=>{const [env,posts]=await Promise.all([envOf(lang,signal),readJson<Establishment>(HR+"establishment",signal)]);return jobsSheet(env,posts);}},
- {id:"shift-times",title:["Shift times","Horaires des services"],say:["Every shift of the hospital with its start, end and length","Chaque service de l’hôpital avec son début, sa fin et sa durée"],icon:Clock,ref:"SHIFT",module:"M24",
+ {id:"shift-times",read:"hrStaff",title:["Shift times","Horaires des services"],say:["Every shift of the hospital with its start, end and length","Chaque service de l’hôpital avec son début, sa fin et sa durée"],icon:Clock,ref:"SHIFT",module:"M24",
   load:async({lang,signal})=>{const [env,templates]=await Promise.all([envOf(lang,signal),readJson<Template[]>(HR+"shift-templates",signal)]);return shiftTimesSheet(env,templates);}},
  {id:"staff-phones",title:["Staff telephone directory","Annuaire téléphonique du personnel"],say:["Work telephones by department. Never a personal number","Téléphones professionnels par service. Jamais un numéro personnel"],icon:Phone,ref:"TEL",module:"M24",
   load:async({lang,signal})=>{const [env,directory,staff]=await Promise.all([envOf(lang,signal),directoryOf(signal),ifAllowed(staffOf(signal))]);return phoneSheet(env,{directory,staff});}},
- {id:"training-list",title:["Training","Formations"],say:["Training sessions and mandatory courses, with dates and validity","Sessions de formation et formations obligatoires, avec dates et validité"],icon:GraduationCap,ref:"TRAIN",module:"M24",landscape:true,
+ {id:"training-list",read:"hrStaff",title:["Training","Formations"],say:["Training sessions and mandatory courses, with dates and validity","Sessions de formation et formations obligatoires, avec dates et validité"],icon:GraduationCap,ref:"TRAIN",module:"M24",landscape:true,
   load:async({lang,signal})=>{
    const [env,training,staff,departments]=await Promise.all([envOf(lang,signal),every<Training>("staff-records",{kind:"training,mandatory"},signal),staffOf(signal),organisation(signal)]);
    return trainingSheet(env,{training,staff,departments});}},
