@@ -31,7 +31,7 @@ import {CATALOGUE_REGISTER,DrawnOrClassic} from "../drawn-support/register/Drawn
 import {type Screen} from "../../lib/blood-bank/screens";
 import {BloodPolicySettings} from "./BloodPolicySettings";
 import {EmergencyReleases} from "./EmergencyReleases";
-import {clearUnit,peekUnit} from "./unit-handoff";
+import {clearUnit,coded,peekUnit} from "./unit-handoff";
 import {patientNumberSearch} from "../../lib/registry/patient-number.mjs";
 import {findPatients} from "../../lib/registry/find-patients";
 import ui from "../lab/lab-workspace.module.css";
@@ -343,6 +343,12 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
   void post("action/"+sel.unitId,{action,expectedVersion:sel.version,...fields},sel.unitId,`${action}:${sel.unitId}:${sel.version}`);
  };
  const invalid=(message:string=t.invalid)=>setFormError(message);
+ // Short texts the service keeps as codes: "Box 4" is sent as Box-4 instead of being refused.
+ const reason=coded(form.reason),condition=coded(form.condition),transport=coded(form.transport),obsCode=coded(form.obsCode),obsRef=coded(form.obsRef);
+ /** The bag number read at the bedside. Small letters typed for this same bag are not another bag, which would stop the transfusion for good; any other number is sent as read. */
+ const bagRead=()=>{const typed=coded(form.scannedUnit),same=units.filter(u=>u.unitRef.toUpperCase()===typed.toUpperCase());return same.length===1&&same[0].unitId===sel?.unitId?same[0].unitRef:typed;};
+ /** Whose blood is cross-matched with the open unit: the patient it is reserved for (after an emergency release), or the one chosen here. */
+ const xmPatient=sel?.state==="RESERVED"?res?.patientRef??"":form.patient;
  // One possible answer is already chosen: the only colleague on shift who may take the blood, the only open request of the patient. Both can be changed.
  const receiver=form.receiver||(receivers?.length===1?receivers[0].receiverId:""),request=form.request||(!typedRef&&asked?.length===1?asked[0].requestId:"");
  /** Issues the open unit. From the dashboard the bag and the patient number are read and compared here, exactly as on the register's form, so the
@@ -350,8 +356,8 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
  const check=ISSUE_CHECK[lang],[held,setHeld]=useState({bag:"",patient:""}),checking=useRef(false);
  const issue=async()=>{
   if(!sel||checking.current)return;
-  if(!uuid.test(receiver)||!ref.test(form.transport)){invalid();return;}
-  const fields={receiverId:receiver,transportRef:form.transport,...(unpaid.unit===sel.unitId&&unpaid.why.trim()?{paymentOverrideReason:unpaid.why.trim()}:{})};
+  if(!uuid.test(receiver)||!ref.test(transport)){invalid();return;}
+  const fields={receiverId:receiver,transportRef:transport,...(unpaid.unit===sel.unitId&&unpaid.why.trim()?{paymentOverrideReason:unpaid.why.trim()}:{})};
   if(!first){void act("ISSUE",fields,{label:t.issue,question:t.confirmIssue,extra:`${t.receiver}: ${staffName(staffList,receiver,lang)}`});return;}
   if(held.bag.trim().toUpperCase()!==sel.unitRef.toUpperCase()){invalid(check.bagWrong);return;}
   checking.current=true;setBusy(true);
@@ -371,16 +377,18 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
  const verifiedGroup=(p:string)=>forPatient(p).find(x=>x.kind==="GROUPING"&&x.status==="VERIFIED"&&future(x.validUntil));
  const recordGrouping=()=>{
   const until=isoOf(form.grpUntil);
-  if(!uuid.test(form.grpPatient)||!/^[A-Za-z0-9_.:/+-]{1,40}$/.test(form.grpCode)||!ref.test(form.grpSample)||!future(until)){invalid(t.invalidLab);return;}
-  void post("lab-results",{kind:"GROUPING",patientRef:form.grpPatient,groupCode:form.grpCode,sampleRef:form.grpSample,validUntil:until},undefined,"lab:grouping");
+  const sample=coded(form.grpSample);
+  if(!uuid.test(form.grpPatient)||!/^[A-Za-z0-9_.:/+-]{1,40}$/.test(form.grpCode)||!ref.test(sample)||!future(until)){invalid(t.invalidLab);return;}
+  void post("lab-results",{kind:"GROUPING",patientRef:form.grpPatient,groupCode:form.grpCode,sampleRef:sample,validUntil:until},undefined,"lab:grouping");
  };
  /** Records a crossmatch between the chosen unit and one patient, with its sample and end of validity. An end in the past is refused here and by the
   * service. */
  const recordCrossmatch=()=>{
   if(!sel)return;
   const until=isoOf(form.xmUntil);
-  if(!uuid.test(form.patient)||!ref.test(form.xmResult)||!ref.test(form.xmSample)||!future(until)){invalid(t.invalidLab);return;}
-  void post("lab-results",{kind:"CROSSMATCH",patientRef:form.patient,unitId:sel.unitId,resultCode:form.xmResult,sampleRef:form.xmSample,validUntil:until},sel.unitId,"lab:crossmatch:"+sel.unitId,"commandId",{patient:form.patient,request:form.request});
+  const sample=coded(form.xmSample);
+  if(!uuid.test(xmPatient)||!ref.test(form.xmResult)||!ref.test(sample)||!future(until)){invalid(t.invalidLab);return;}
+  void post("lab-results",{kind:"CROSSMATCH",patientRef:xmPatient,unitId:sel.unitId,resultCode:form.xmResult,sampleRef:sample,validUntil:until},sel.unitId,"lab:crossmatch:"+sel.unitId,"commandId",{patient:form.patient,request:form.request});
  };
  /** The laboratory's second look at a grouping or crossmatch: verify, confirm, reject or withdraw. A rejection needs a note, a withdrawal a coded
   * reason, and the person confirms unit and patient before it is sent. */
@@ -570,11 +578,11 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
      {res&&<div><dt>{t.checks}</dt><dd>{res.bedsideChecksPassed} / 2</dd></div>}
     </dl>
     {screen==="M15-S01"&&<>
-     {["RECEIVED","QUARANTINED","AVAILABLE","RETURNED"].includes(sel.state)&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(form.reason)){invalid();return;}void act("DISCARD",{reasonCode:form.reason},{label:t.discard,question:t.confirmDiscard,extra:form.reason,danger:true});}}>
+     {["RECEIVED","QUARANTINED","AVAILABLE","RETURNED"].includes(sel.state)&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(reason)){invalid();return;}void act("DISCARD",{reasonCode:reason},{label:t.discard,question:t.confirmDiscard,extra:reason,danger:true});}}>
       <FormSection legend={t.quarantineSection}>{text(t.reason,"reason")}
        <FormError message={formError}/>
        <div className="form-actions">
-        {["RECEIVED","AVAILABLE"].includes(sel.state)&&<button className={ui.secondary} type="button" disabled={busy} onClick={()=>{if(!ref.test(form.reason)){invalid();return;}void act("QUARANTINE",{reasonCode:form.reason},{label:t.quarantine,question:t.confirmQuarantine,extra:form.reason,danger:true});}}><ShieldAlert aria-hidden="true"/>{t.quarantine}</button>}
+        {["RECEIVED","AVAILABLE"].includes(sel.state)&&<button className={ui.secondary} type="button" disabled={busy} onClick={()=>{if(!ref.test(reason)){invalid();return;}void act("QUARANTINE",{reasonCode:reason},{label:t.quarantine,question:t.confirmQuarantine,extra:reason,danger:true});}}><ShieldAlert aria-hidden="true"/>{t.quarantine}</button>}
         <button className={ui.danger} type="submit" disabled={busy}><Trash2 aria-hidden="true"/>{t.discard}</button>
        </div></FormSection></form>}
      <Panel title={t.trace}>
@@ -602,10 +610,10 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
     {sel.paymentHolds===true&&<div className={ui.notice} role="note"><p>{PAYMENT_REFUSALS[paymentKind(sel)==="price"?"payment_price_missing":"payment_required"][lang==="fr"?1:0]}</p></div>}
     {screen==="M15-S03"&&<>
      {sel.state==="AVAILABLE"&&<FormSection legend={t.reserveSection}><PatientPicker id="m15-patient" lang={lang} label={t.patient} value={form.patient} onChange={change("patient")}/></FormSection>}
-     {sel.state==="AVAILABLE"&&uuid.test(form.patient)&&(()=>{
-      const g=verifiedGroup(form.patient),xms=forPatient(form.patient).filter(x=>x.kind==="CROSSMATCH"&&x.unitId===sel.unitId);
-      const xm=xms.find(x=>x.status==="VERIFIED"&&future(x.validUntil)),waiting=forPatient(form.patient).filter(x=>x.status==="RECORDED"&&(x.kind==="GROUPING"||x.unitId===sel.unitId));
-      return <Panel title={t.patientEvidence} description={patientName(form.patient)}>
+     {["AVAILABLE","RESERVED"].includes(sel.state)&&uuid.test(xmPatient)&&(()=>{
+      const g=verifiedGroup(xmPatient),xms=forPatient(xmPatient).filter(x=>x.kind==="CROSSMATCH"&&x.unitId===sel.unitId);
+      const xm=xms.find(x=>x.status==="VERIFIED"&&future(x.validUntil)),waiting=forPatient(xmPatient).filter(x=>x.status==="RECORDED"&&(x.kind==="GROUPING"||x.unitId===sel.unitId));
+      return <Panel title={t.patientEvidence} description={patientName(xmPatient)}>
        {lab===null?<StateMessage kind="unavailable" message={t.labUnread} action={retry}/>:<dl className={ui.facts}>
         <div><dt>{t.verifiedGroup}</dt><dd>{g?<Badge tone="good">{g.groupCode}</Badge>:t.noneYet}</dd></div>
         <div><dt>{t.verifiedXm}</dt><dd>{xm?<Badge tone="good">{xm.resultCode}</Badge>:t.noneYet}</dd></div>
@@ -613,10 +621,11 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
        </dl>}
        {xms.length>0&&<div className={ui.rowActions}>{xms.filter(x=>x.status!=="REJECTED").slice(0,1).map(x=><button key={x.resultId} type="button" className={ui.secondary} onClick={()=>printCrossmatch(x)}><Printer aria-hidden="true"/>{t.printCrossmatch}</button>)}</div>}
       </Panel>;})()}
-     {sel.state==="AVAILABLE"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();recordCrossmatch();}}>
+     {/* Also for a reserved bag: after an emergency release the cross-match is done while the bag is already kept for the patient. */}
+     {["AVAILABLE","RESERVED"].includes(sel.state)&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();recordCrossmatch();}}>
       <RequiredNote lang={lang}/>
       <FormSection legend={t.crossmatchSection} columns={2} note={xmAccepted.length?t.xmHint+xmAccepted.join(" · "):t.xmNoRule}>
-       <p className="form-note field-wide">{t.patient}: {uuid.test(form.patient)?patientName(form.patient):t.choose}</p>
+       <p className="form-note field-wide">{t.patient}: {uuid.test(xmPatient)?patientName(xmPatient):t.choose}</p>
        {field(t.xmResult,<input value={form.xmResult} required list="m15-xm-accepted" spellCheck={false} autoComplete="off" onChange={e=>change("xmResult")(e.target.value)}/>)}
        <datalist id="m15-xm-accepted">{xmAccepted.map(x=><option key={x} value={x}/>)}</datalist>
        {text(t.sampleRef,"xmSample")}
@@ -644,11 +653,11 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
        {field(t.receiver,<select value={receiver} required onChange={e=>change("receiver")(e.target.value)}><option value="">{t.choose}</option>{(receivers??[]).map(r=><option key={r.receiverId} value={r.receiverId}>{staffName(staffList,r.receiverId,lang)} ({t.shiftUntil} {showTime(r.shiftUntil)})</option>)}</select>)}{text(t.transport,"transport")}
        {unpaid.unit===sel.unitId&&field(UNPAID_WHY[lang==="fr"?1:0],<input value={unpaid.why} maxLength={500} autoComplete="off" onChange={e=>setUnpaid({unit:sel.unitId,why:e.target.value})}/>)}</FormSection>
       {submit(t.issue,<Send aria-hidden="true"/>)}</form>}
-     {sel.state==="ISSUED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(form.condition)){invalid();return;}void act("RETURN",{conditionCode:form.condition},{label:t.returnUnit,question:t.confirmReturn,extra:form.condition});}}>
+     {sel.state==="ISSUED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(condition)){invalid();return;}void act("RETURN",{conditionCode:condition},{label:t.returnUnit,question:t.confirmReturn,extra:condition});}}>
       <FormSection legend={t.returnSection}>{text(t.condition,"condition")}</FormSection>
       {submit(t.returnUnit,<Undo2 aria-hidden="true"/>)}</form>}
-     {sel.state==="RETURNED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(form.reason)||(form.disposition==="AVAILABLE"&&!ref.test(form.storage))){invalid();return;}
-       void act("RETURN_REVIEW",{reasonCode:form.reason,disposition:form.disposition,storageCode:form.disposition==="AVAILABLE"?form.storage:null},form.disposition==="DISCARD"?{label:t.discard,question:t.confirmDiscard,extra:form.reason,danger:true}:undefined);}}>
+     {sel.state==="RETURNED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(reason)||(form.disposition==="AVAILABLE"&&!ref.test(form.storage))){invalid();return;}
+       void act("RETURN_REVIEW",{reasonCode:reason,disposition:form.disposition,storageCode:form.disposition==="AVAILABLE"?form.storage:null},form.disposition==="DISCARD"?{label:t.discard,question:t.confirmDiscard,extra:reason,danger:true}:undefined);}}>
       <RequiredNote lang={lang}/>
       <FormSection legend={t.returnReview} columns={2}>
        {field(t.disposition,<select value={form.disposition} onChange={e=>change("disposition")(e.target.value)}><option value="AVAILABLE">{t.backToStock}</option><option value="DISCARD">{t.discard}</option></select>)}
@@ -665,7 +674,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
      <Panel title={t.checkSection} description={t.checkIntro}>
       <ul className={styles.checks}>{[1,2].map(n=>{const done=(res?.bedsideChecksPassed??0)>=n;return <li key={n} data-done={done||undefined}>{t.checker} {n} <Badge tone={done?"good":undefined}>{done?t.checkDone:t.checkWaiting}</Badge></li>;})}</ul>
      </Panel>
-     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(form.scannedUnit)||!uuid.test(bedsidePatient)){invalid(wrist.kind==="recordNumberOnly"?t.recordOnly:wrist.kind==="unreadable"?t.unreadable:t.invalid);return;}void act("BEDSIDE_CHECK",{scannedUnitRef:form.scannedUnit,scannedPatientRef:bedsidePatient});}}>
+     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(coded(form.scannedUnit))||!uuid.test(bedsidePatient)){invalid(wrist.kind==="recordNumberOnly"?t.recordOnly:wrist.kind==="unreadable"?t.unreadable:t.invalid);return;}void act("BEDSIDE_CHECK",{scannedUnitRef:bagRead(),scannedPatientRef:bedsidePatient});}}>
       <RequiredNote lang={lang}/>
       <FormSection legend={t.check} columns={2}>{text(t.scannedUnit,"scannedUnit")}
        {pickPatient?<PatientPicker id="m15-bedside-patient" lang={lang} label={t.patient} value={form.scannedPatient} onChange={change("scannedPatient")}/>
@@ -684,7 +693,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
     </>}
     {screen==="M15-S06"&&sel.state==="ADMINISTERED"&&<>
      {res?.reactionOpen&&<div role="alert"><StateMessage kind="error" message={t.reactionOpen}/></div>}
-     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(form.obsCode)||(form.obsRef&&!ref.test(form.obsRef))){invalid();return;}void act("RECORD_OBSERVATION",{observationCode:form.obsCode,observationRef:form.obsRef||null});}}>
+     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(obsCode)||(obsRef&&!ref.test(obsRef))){invalid();return;}void act("RECORD_OBSERVATION",{observationCode:obsCode,observationRef:obsRef||null});}}>
       <RequiredNote lang={lang}/>
       <FormSection legend={t.observeSection} columns={2}>{text(t.obsCode,"obsCode")}{text(t.obsRef,"obsRef",false)}</FormSection>
       {submit(t.observe,<Activity aria-hidden="true"/>)}</form>

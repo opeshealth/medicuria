@@ -45,7 +45,7 @@ import {STOCK_ICON,stockHref} from "./StockOfficePages";
 import {useStockFilters} from "./StockFilterBar";
 import {showForm,useOpenOnce,useOpenStep} from "./open-step";
 import {OrderSentButton} from "./OrderSentButton";
-import {isShortDated,nextReceiptNumber,openLines,receiptDefaults,receiptMissing, shortDatedRule} from "./receiving";
+import {isShortDated,nextReceiptNumber,openLines,receiptDefaults,receiptMissing,receiptToClose, shortDatedRule} from "./receiving";
 const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
 
 export type Row = Record<string, unknown>;
@@ -1139,16 +1139,36 @@ function ReceivingForm({lang, onDone, order = "", onClose}: {lang: Lang; onDone:
   // What was received is accepted while the condition is good: the usual answer, which can be changed.
   setVals(o => ({...o, [k]: v, ...(k === "received" && (o.condition || "GOOD") === "GOOD" && (o.accepted ?? "") === (o.received ?? "") ? {accepted: v} : {})}));
  };
- const NAMES: Record<string, string> = {order: L.order, line: L.line, received: L.received, accepted: L.accepted, lot: L.lot, bin: L.bin, ref: L.ref, shortReason: L.shortReason, shortBy: L.shortBy};
+ const codeHint = fr ? " (lettres, chiffres et - _ . : / sans espace)" : " (letters, digits and - _ . : / without spaces)";
+ const NAMES: Record<string, string> = {order: L.order, line: L.line, received: L.received, accepted: L.accepted, condition: L.condition, lot: L.lot + (vals.lot?.trim() ? codeHint : ""), bin: L.bin + (vals.bin?.trim() ? codeHint : ""), ref: L.ref + (vals.receiptRef?.trim() ? codeHint : ""), shortReason: L.shortReason, shortBy: L.shortBy};
  const shortDated = isShortDated(vals.expiry, facilityToday(), rules), askShort = shortDated !== false || problem === "short_dated_receipt_refused" || problem === "short_dated_person_not_allowed";
  const missing = receiptMissing(vals, !!line?.stockItemId, shortDated, acceptance).map(k => NAMES[k]);
+ // Everything arrived: the order itself becomes "received". Without this step it stays in the waiting list and its invoice is refused.
+ const closeOrder = async (d: Row) => {
+  const receiptRef = receiptToClose(d); if (!receiptRef) return true;
+  try { await post("M21/items/" + str(d.itemId) + "/transitions", {action: "RECEIVE", expectedVersion: d.aggregateVersion, fields: {receiptRef}, commandId: uuidV4()}); return true; }
+  catch (e) {
+   const code = e instanceof OperationsError ? e.message : "operations_unavailable";
+   setProblem(code === "trusted_evidence_required" ? "receive_evidence" : "receive_not_closed"); return false;
+  }
+ };
+ const closedNow = () => setOrders(o => o.filter(x => str(x.itemId) !== orderId));
+ const finish = async () => {
+  if (!read) return; setBusy(true); setProblem(null);
+  try {
+   // Read again: a step whose answer was lost may already be done.
+   const now = await call<Row>("M21/procurement/" + orderId); setDoc(now);
+   if (await closeOrder(now)) { setDone(fr ? "Commande reçue en entier." : "Order fully received."); closedNow(); if (order) setDoc({...now, status: "RECEIVED"}); else setVals({order: ""}); onDone(); }
+  } catch { setProblem("receive_not_closed"); } finally { setBusy(false); }
+ };
  const submit = async () => {
   setBusy(true); setProblem(null); setDone(null);
   try {
    const saved = await post("M21/procurement/" + vals.order + "/receipts", {commandId: uuidV4(), receiptRef: vals.receiptRef.trim(), lines: [{
     lineNo: Number(vals.lineNo), quantityReceived: Number(vals.received), quantityAccepted: Number(vals.accepted), condition: vals.condition || "GOOD",
     stockItemId: vals.itemId || null, lot: vals.lot?.trim() || null, bin: vals.bin?.trim() || null, expiryDate: vals.expiry || null,
-    purchaseUnits: vals.purchaseUnits === "true", quarantine: vals.quarantine !== "false",
+    // The item could not be read: the service takes the unit of the order line.
+    purchaseUnits: line?.stockItemId && !vals.purchaseUnits && !items.some(i => str(i.itemId) === line.stockItemId) ? null : vals.purchaseUnits === "true", quarantine: vals.quarantine !== "false",
     packagingOk: vals.packaging === "true" ? true : null, labelOk: vals.label === "true" ? true : null,
     lotOk: vals.lotOk === "true" ? true : null, expiryOk: vals.expiryOk === "true" ? true : null,
     temperatureOk: vals.tempOk === "true" ? true : null, coaOk: vals.coa === "true" ? true : null,
@@ -1156,7 +1176,10 @@ function ReceivingForm({lang, onDone, order = "", onClose}: {lang: Lang; onDone:
    // The service answers with the order as it is now: the next line follows by itself.
    const left = Array.isArray(saved?.lines) ? openLines(saved) : null;
    setDone((fr ? "Enregistré. " : "Recorded. ") + (left === null ? "" : left.length ? (fr ? `Encore ${left.length} ligne(s) à recevoir.` : `${left.length} line(s) still to receive.`) : fr ? "Toute la commande est arrivée." : "The whole order has arrived."));
-   setMore(false); setVals({order: left && !left.length && !order ? "" : orderId}); if (left && saved) setDoc(saved); onDone();
+   // The goods are saved whatever comes next; an order that could not be closed stays open here with its button.
+   const closed = left && !left.length && saved ? await closeOrder(saved) : true;
+   if (left && !left.length && closed) closedNow();
+   setMore(false); setVals({order: left && !left.length && !order && closed ? "" : orderId}); if (left && saved) setDoc(closed && !left.length ? {...saved, status: "RECEIVED"} : saved); onDone();
   } catch (e) {
    const code = e instanceof OperationsError ? e.message : "operations_unavailable"; setProblem(code);
    // The hospital may have changed its rule while this form was open.
@@ -1176,7 +1199,10 @@ function ReceivingForm({lang, onDone, order = "", onClose}: {lang: Lang; onDone:
  return <section className={css.card} aria-label={L.title}>
   <div className={css.cardHead}><h2>{order && orderRow ? L.title + " · " + str(orderRow.purchaseRef) + (str(orderRow.supplierTitle) ? " · " + str(orderRow.supplierTitle) : "") : L.title}</h2></div>
   {done && <p role="status"><CircleCheck aria-hidden="true"/> {done}</p>}
-  {problem && <p className={css.crit} role="alert">{problem === "receiver_is_orderer" ? (fr ? "La personne qui a demandé ou commandé ne peut pas réceptionner." : "The person who asked for or ordered the goods cannot receive them.") : officeRefusal(lang,problem)}</p>}
+  {problem && <p className={css.crit} role="alert">{problem === "receiver_is_orderer" ? (fr ? "La personne qui a demandé ou commandé ne peut pas réceptionner." : "The person who asked for or ordered the goods cannot receive them.")
+   : problem === "receive_evidence" ? (fr ? "La livraison est enregistrée, mais l’hôpital demande que le bureau des dossiers enregistre la preuve de livraison avant de clore la commande." : "The delivery is saved, but the hospital asks the records office to record the proof of delivery before the order is closed.")
+   : problem === "receive_not_closed" ? (fr ? "La livraison est enregistrée, mais la commande n’a pas pu être marquée comme reçue. Appuyez sur « Marquer la commande reçue »." : "The delivery is saved, but the order could not be marked as received. Press “Mark order received”.")
+   : officeRefusal(lang,problem)}</p>}
   {allIn && !done && <p className={css.line} role="status">{fr ? "Toutes les lignes de cette commande sont déjà arrivées." : "All lines of this order have already arrived."}</p>}
   {line && <p className={css.line} role="status"><b>{line.description}</b>{fr ? ` : commandé ${line.ordered}${unit}, reçu ${line.received}, encore attendu ${line.left}${unit}.` : `: ordered ${line.ordered}${unit}, received ${line.received}, still to come ${line.left}${unit}.`}</p>}
   {!allIn && <><div className={css.fields}>
@@ -1210,6 +1236,8 @@ function ReceivingForm({lang, onDone, order = "", onClose}: {lang: Lang; onDone:
   </fieldset>}
   {orderId && missing.length > 0 && <p className={css.line}>{(fr ? "À remplir : " : "Fill in: ") + missing.join(", ")}</p>}</>}
   <div className={css.actions}>{onClose && <button type="button" className={cx("button-secondary", css.btn)} onClick={onClose}><X aria-hidden="true"/>{fr ? "Fermer" : "Close"}</button>}
+   {allIn && !order && <button type="button" className={cx("button-secondary", css.btn)} onClick={() => { setDone(null); start({order: ""}); }}>{fr ? "Autre commande" : "Another order"}</button>}
+   {allIn && receiptToClose(read) !== "" && <button type="button" className={cx("button-primary", css.btn)} disabled={busy} onClick={() => void finish()}><CircleCheck aria-hidden="true"/>{fr ? "Marquer la commande reçue" : "Mark order received"}</button>}
    {!allIn && <button type="button" className={cx("button-primary", css.btn)} disabled={busy || missing.length > 0} onClick={() => void submit()}><CircleCheck aria-hidden="true"/>{L.go}</button>}</div>
  </section>;
 }

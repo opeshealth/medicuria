@@ -26,6 +26,7 @@
    "valuePath": "workByJobAllowed",
    "write": {
     "path": "/api/diagnoses/proxy/settings/work-by-job",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {

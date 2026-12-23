@@ -55,13 +55,13 @@ public final class PharmacyQuestionRelay implements ClinicalOutboxDispatcher.Sin
    "title",urgent?"Urgent: question from the pharmacist on your prescription / Urgent : question du pharmacien sur votre ordonnance":"Question from the pharmacist on your prescription / Question du pharmacien sur votre ordonnance",
    "body","Open your orders to read it and answer. / Ouvrez vos prescriptions pour la lire et répondre.","severity",urgent?"HIGH":"MEDIUM","locale","en","link",PAGE);
  }
- /** Why the pharmacy did not take it, in plain words. The same reasons are worded for the pharmacy and the administrator in apps/web/lib/service-links.mjs. */
+ /** Why the pharmacy did not take it, in plain words. A signed prescription is never changed (MedicationJdbc.revise), so the doctor is told to stop it and prescribe again. The same reasons are worded for the pharmacy and the administrator in apps/web/lib/service-links.mjs. */
  static String refusal(String reason){
   return switch(reason){
-   case "QUANTITY_NOT_REPRESENTABLE","INVALID_QUANTITY"->"The quantity to give cannot be used. Open the prescription and write the quantity again. / La quantité à remettre n’est pas utilisable. Ouvrez l’ordonnance et réécrivez la quantité.";
-   case "NO_DISPENSE_QUANTITY"->"The quantity to give is missing. Open the prescription and write it. / La quantité à remettre manque. Ouvrez l’ordonnance et écrivez-la.";
-   case "UNIT_SYSTEM_REQUIRED","UNIT_MISMATCH"->"The unit to give is missing or not known. Open the prescription and choose it again. / L’unité à remettre manque ou n’est pas connue. Ouvrez l’ordonnance et choisissez-la de nouveau.";
-   case "INVALID_CODE"->"The pharmacy does not know this medicine. Open the prescription and choose another, or call the pharmacy. / La pharmacie ne connaît pas ce médicament. Ouvrez l’ordonnance et choisissez-en un autre, ou appelez la pharmacie.";
+   case "QUANTITY_NOT_REPRESENTABLE","INVALID_QUANTITY"->"The quantity to give cannot be used. Stop this prescription, then prescribe the medicine again with another quantity. / La quantité à remettre n’est pas utilisable. Arrêtez cette ordonnance, puis prescrivez de nouveau le médicament avec une autre quantité.";
+   case "NO_DISPENSE_QUANTITY"->"The quantity to give is missing. Stop this prescription, then prescribe the medicine again with the quantity. / La quantité à remettre manque. Arrêtez cette ordonnance, puis prescrivez de nouveau le médicament avec la quantité.";
+   case "UNIT_SYSTEM_REQUIRED","UNIT_MISMATCH"->"The unit to give is missing or not known. Stop this prescription, then prescribe the medicine again and choose the unit. / L’unité à remettre manque ou n’est pas connue. Arrêtez cette ordonnance, puis prescrivez de nouveau le médicament en choisissant l’unité.";
+   case "INVALID_CODE"->"The pharmacy does not know this medicine. Call the pharmacy, or stop this prescription and prescribe another medicine. / La pharmacie ne connaît pas ce médicament. Appelez la pharmacie, ou arrêtez cette ordonnance et prescrivez un autre médicament.";
    default->"The pharmacy could not read it, so the medicine is not prepared. Open the prescription and call the pharmacy. / La pharmacie n’a pas pu la lire : le médicament n’est pas préparé. Ouvrez l’ordonnance et appelez la pharmacie.";
   };
  }

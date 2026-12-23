@@ -8,6 +8,8 @@ import "../drawn/Dw3";
 import "../drawn/Dw14";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {refusal} from "../../lib/nursing/task-direction";
+import {handoverRefusal} from "./handover-records.mjs";
 import {containDialogFocus} from "../../lib/ui/dialog";
 
 import {screenPath,screenIdForHref} from "../../lib/app-shell/workforce-routes.mjs";
@@ -113,6 +115,8 @@ function csrf(){
  const v=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";
 }
+/** Refusals that end by themselves (a shift is published, Human Resources lifts a stop): the button stays usable. */
+const NOT_THE_ROLE=["handover_needs_shift","withheld_by_hr","not_on_shift","assignee_not_on_shift","shift_authority_unavailable"];
 /** One call to the nursing service. Offline and refusals come back as a result, never as an exception. */
 async function call(method:"GET"|"POST",route:string,body?:unknown,query?:string):Promise<Res>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
@@ -331,8 +335,10 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   // The sign-in ended: what was typed and the command ids stay, so the same person signs in again and presses the same button.
   if(r.status===401){if(!opened.current)setState(now=>now==="idle"?"signin":now);setNotice(SIGN_IN_AGAIN[lang]);return;}
   // A refusal after the page has loaded is shown inline: drafts and the selected patient are kept. Only a refused first read shows the role refusal.
-  if(r.status===403){if(stateRef.current==="idle"){setState("forbidden");return;}setNotice(t.roleRefused);return;}
-  setNotice(t.refused+serverMessage(r.error,lang));
+  // A refusal about the shift, Human Resources or an open handover says so: it is not the role that is missing.
+  const own=NOT_THE_ROLE.includes(r.error)?refusal(r.error,lang,serverMessage):handoverRefusal(r.error,lang);
+  if(r.status===403){if(stateRef.current==="idle"){setState("forbidden");return;}setNotice(own?t.refused+own:t.roleRefused);return;}
+  setNotice(t.refused+(own||serverMessage(r.error,lang)));
  },[t.refused,lang]);
  const read=useCallback(async(route:string,query?:string)=>{
   const epoch=loadingEpoch.current;
@@ -345,7 +351,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   if(writing.current)return;writing.current=true;setBusy(true);setNotice("");
   try{
    const r=await call("POST",route,{commandId:commandId(key+JSON.stringify(body)),...body});
-   if(!r.ok){if(r.status===403)setDeniedActs(d=>new Set(d).add(actKind(route)));fail(r);if(r.status!==0&&r.status!==401&&r.status!==503)delete pending.current[key+JSON.stringify(body)];return;}
+   if(!r.ok){if(r.status===403&&!NOT_THE_ROLE.includes(r.error))setDeniedActs(d=>new Set(d).add(actKind(route)));fail(r);if(r.status!==0&&r.status!==401&&r.status!==503)delete pending.current[key+JSON.stringify(body)];return;}
    const identity=route.includes("care-plans")?"planId":route.startsWith("tasks/")||route.endsWith("/tasks")?"taskId":"handoverId";
    const expected=route.match(/^(?:care-plans|tasks|handovers)\/([a-f0-9-]{36})(?:\/|$)/)?.[1];
    if(!UUID.test(str(r.data[identity]))||expected&&r.data[identity]!==expected||typeof r.data.status!=="string"||identity!=="handoverId"&&(typeof r.data.version!=="number"||!Number.isSafeInteger(r.data.version)||r.data.version<1)){setNotice(t.badAnswer);return;}
@@ -501,7 +507,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   <PrintRow start><button type="button" className={printButton} disabled={!received.rows?.length} onClick={()=>handoverSheet.print(t.sheetTitle)}><Printer aria-hidden="true"/>{t.printSheet}</button></PrintRow>
   {handoverSheet.sheet(t.sheetTitle,<table><thead><tr><th>{t.patient}</th><th>{t.colNote}</th><th>{t.colReceived}</th><th>{t.colState}</th></tr></thead>
    <tbody>{(received.rows??[]).map(h=><tr key={str(h.handoverId)}><td>{patientName(h.patientId)}</td><td>{str(h.situation)||"—"}</td><td>{when(h.submittedAt)}{unverified(h)}</td><td>{t.waitingAccept}</td></tr>)}</tbody></table>)}
-  <NurseHandoverRound lang={lang}/>
+  <NurseHandoverRound lang={lang} onSent={()=>setTick(n=>n+1)}/>
  </>;
  // <total-nurse-3> begin: Handover > Write handover is the drawn full page for the nurse (the side panel below stays for the other roles)
  if(drawnOnly&&view==="M10-S04"&&writingHandover&&!locked)return <section className={styles.root} lang={lang} data-real-screen-id={view}>

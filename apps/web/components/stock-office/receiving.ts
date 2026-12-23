@@ -50,15 +50,24 @@ export function shortDatedRule(settings:{key?:string;value?:unknown}[]|null):Sho
  const v=settings?.find(x=>x.key==="short_dated_acceptance")?.value;
  return v==="OTHER_PERSON_CONFIRMS"||v==="RECEIVER_ALONE"?v:"OTHER_PERSON_NAMED";
 }
+/** The receipt number that closes an order: its last receipt, once every line has arrived and the order still waits. Empty: nothing to close. */
+export function receiptToClose(doc:unknown):string{
+ const d=(doc??{}) as Row;
+ return s(d.status)==="ORDERED"&&rows(d.lines).length>0&&!openLines(d).length?s(rows(d.receipts).at(-1)?.receipt_ref):"";
+}
 /** What is still missing before the receipt can be saved, by field name. Stock needs its batch and its bin, as the service asks. */
 export function receiptMissing(v:Record<string,string|undefined>,lineHasItem:boolean,shortDated:boolean|null=false,rule:ShortDatedRule="OTHER_PERSON_NAMED"):string[]{
  const whole=(x?:string)=>/^\d+$/.test((x??"").trim()),out:string[]=[];
+ // Codes as the service takes them: letters, digits and _ . : / - without spaces.
+ const code=(x?:string)=>/^[A-Za-z0-9_.:/-]{1,160}$/.test((x??"").trim());
  if(!v.order)out.push("order");
  if(!whole(v.lineNo))out.push("line");
  if(!whole(v.received))out.push("received");
  if(!whole(v.accepted)||Number(v.accepted)>Number(v.received))out.push("accepted");
- if((v.itemId||lineHasItem)&&Number(v.accepted)>0){if(!v.lot?.trim())out.push("lot");if(!v.bin?.trim())out.push("bin");}
+ // The service refuses "Good" when a part is not accepted, and "Damaged" or "Rejected" when everything is.
+ else if(whole(v.received)){const all=Number(v.accepted)===Number(v.received),c=v.condition||"GOOD";if(all?c==="DAMAGED"||c==="REJECTED":c==="GOOD")out.push("condition");}
+ if((v.itemId||lineHasItem)&&Number(v.accepted)>0){if(!code(v.lot))out.push("lot");if(!code(v.bin))out.push("bin");}
  if(shortDated&&(v.itemId||lineHasItem)&&Number(v.accepted)>0){if((v.shortReason??"").trim().length<5)out.push("shortReason");if(rule!=="RECEIVER_ALONE"&&!v.shortBy)out.push("shortBy");}
- if(!v.receiptRef?.trim())out.push("ref");
+ if(!code(v.receiptRef))out.push("ref");
  return out;
 }

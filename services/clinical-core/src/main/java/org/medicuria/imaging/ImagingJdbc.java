@@ -1607,9 +1607,10 @@ public final class ImagingJdbc {
  private static List<Map<String,Object>> summaryCounts(Connection c,TrustedAccessContext a) throws SQLException {
   var row=one(c,"SELECT"
    +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL) AS requests,"
-   +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND vetting_state='NEW' AND lifecycle_state='REQUESTED') AS to_vet,"
+   +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND vetting_state='NEW' AND lifecycle_state='REQUESTED' AND arrived_at IS NULL AND screening_state IN ('CLEARED','REVIEW_APPROVED')) AS to_vet,"
    +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND vetting_state='RETURNED') AS returned_orders,"
-   +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND screening_state='PENDING_REVIEW') AS screening,"
+   // A patient held by the answers given at arrival waits for the same review.
+   +" (SELECT count(*) FROM imaging_requests r WHERE cancelled_at IS NULL AND (screening_state='PENDING_REVIEW' OR (SELECT s.outcome FROM imaging_arrival_screenings s WHERE s.tenant_id=r.tenant_id AND s.facility_id=r.facility_id AND s.request_id=r.request_id ORDER BY s.recorded_at DESC,s.screening_id DESC LIMIT 1)='REVIEW')) AS screening,"
    +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state IN ('REQUESTED','SCHEDULED') AND screening_state IN ('CLEARED','REVIEW_APPROVED')) AS schedule,"
    +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state='SCHEDULED' AND arrived_at IS NULL AND no_show_at IS NULL) AS awaiting_arrival,"
    +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND arrived_at IS NOT NULL AND lifecycle_state IN ('REQUESTED','SCHEDULED')) AS arrived,"

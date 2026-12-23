@@ -419,6 +419,35 @@ final class TriageSignAndSendPgIntegrationTest {
   assertEquals(UNPAID,eligibility.atTriage().current(nurse,patient,UUID.randomUUID()));
  }
 
+ /** Paid at reception for room A; the triage case was opened apart from the arrival and the nurse sends the patient to room B. */
+ @Test void aFeePaidAtReceptionCountsAtAnotherPointAndOnlyForItsOwnVisit()throws Exception{
+  var none=new TriagePaymentClearance.Answer("NO_ACCOUNT",false,null);
+  var arrivals=new ConsultationArrivals(f.scoped(nurse));
+  var day=LocalDate.now(ZoneId.of("Africa/Douala"));
+  Instant earlier=Instant.now().minusSeconds(300);
+  var first=arrivals.record(nurse,new ConsultationArrivals.NewArrival(UUID.randomUUID(),roomA,"GATE",null,"Synthetic Paid",null,"en",List.of()),day,earlier);
+  arrivals.identify(nurse,first.arrivalId(),first.revision(),patient,"NEW_PROBLEM","SEND_TO_CASHIER",null,earlier);
+  UUID caseId=UUID.randomUUID();
+  payments.put(caseId,PAID);readyToSign(caseId,false);payments.put(caseId,none);
+  payments.put(first.arrivalId(),UNPAID);
+  assertEquals("UNPAID",eligibility.atTriage().current(nurse,patient,caseId).state(),"unpaid stays held");
+  payments.put(first.arrivalId(),PAID);
+  assertEquals("PAID",eligibility.atTriage().current(nurse,patient,caseId).state());
+  expect(post(NURSE,caseId,sign(UUID.randomUUID(),stored(caseId).revision(),roomB)),200,queuedAt(roomB));
+  // A doctor has finished this visit. A later case of the patient is another visit: the first fee does not pay for it.
+  try(var c=SafetyPgFixture.admin()){
+   SafetyPgFixture.exec(c,"UPDATE consultation_queue_entries SET state='COMPLETED',started_at=clock_timestamp(),ended_at=clock_timestamp() WHERE triage_case_id='"+caseId+"'");
+  }
+  UUID later=UUID.randomUUID();payments.put(later,none);
+  assertEquals("NO_ACCOUNT",eligibility.atTriage().current(nurse,patient,later).state(),"the fee of a finished visit clears nothing");
+  assertEquals("PAID",eligibility.atTriage().current(nurse,patient,caseId).state(),"the same case keeps its own fee");
+  // Reception registers the patient again; the new visit's own arrival has no account yet. The older paid arrival must not answer.
+  var second=arrivals.record(nurse,new ConsultationArrivals.NewArrival(UUID.randomUUID(),roomB,"GATE",null,"Synthetic Again",null,"en",List.of()),day,Instant.now());
+  arrivals.identify(nurse,second.arrivalId(),second.revision(),patient,"NEW_PROBLEM","SEND_TO_CASHIER",null,Instant.now());
+  payments.put(second.arrivalId(),none);
+  assertEquals("NO_ACCOUNT",eligibility.atTriage().current(nurse,patient,second.arrivalId()).state());
+ }
+
  /** Reception, the triage desk and the cashier say the same about one patient: held for payment, then released, then called. */
  @Test void receptionShowsAtTheCashierWhileTriageHoldsAnUnpaidPatient()throws Exception{
   var arrivals=new ConsultationArrivals(f.scoped(nurse));

@@ -42,6 +42,7 @@ import {useSignedCases} from "../triage/SignedPatients";
 import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,SortHead,kit,listClass,matches,usePages} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
 import {EscalationReminder} from "../triage/EscalationReminder";
+import {noteServiceTime,serviceNow} from "../triage/service-clock";
 import {VITAL_KEY,VitalField,declinedSteps,vitalProblem,type NotMeasured} from "./VitalField";
 import type {Reading} from "../../lib/triage/limit-reminder.mjs";
 import {NOT_FOR_PREGNANCY,NO_RANGE,PREGNANT_ROUTINE,GLUCOSE_UNITS,ageInMonths,glucoseToMmol,judgeVitals} from "../../lib/triage/vital-range.mjs";
@@ -200,7 +201,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
 
  const load=useCallback(async()=>{
   try{
-   const r=await fetch("/api/clinical/triage/facility-queue?view=FACILITY_QUEUE",READ);
+   const r=await fetch("/api/clinical/triage/facility-queue?view=FACILITY_QUEUE",READ);noteServiceTime(r);
    if(r.status===401||r.status===403||r.status===404){setRows([]);setPhase("denied");return null;}
    if(r.status!==200){setPhase(p=>p==="ready"?p:"failed");return null;}
    const v=await r.json() as {items?:Row[];canSendToConsultation?:boolean};notePriorityRight(v);
@@ -424,7 +425,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
   const problem=check();
   if(problem){const [field,words]=[problem.slice(0,problem.indexOf(":")),problem.slice(problem.indexOf(":")+1)];setBad(field);setToast(words);requestAnimationFrame(()=>document.getElementById("nt-"+field)?.focus());return;}
   const read=(id:"t"|"sys"|"dia"|"hr"|"rr"|"o2"|"wt")=>why[id]===undefined?form[id]:"",keys=(ids:string[])=>ids.map(id=>VITAL_KEY[id]);
-  const built=buildObservations({takenAt:form.paperAt&&Date.parse(form.paperAt)<Date.parse(row.arrivedAt)?row.arrivedAt:form.paperAt,temperature:read("t"),systolic:read("sys"),diastolic:read("dia"),heartRate:read("hr"),respRate:read("rr"),spo2:read("o2"),oxygen:form.oxygen,pain:form.pain,weight:read("wt"),avpu:form.avpu,gcs:form.gcs,glucose:glucoseToMmol(form.glucose,options.glucoseUnit),height:form.height,oxygenFlow:form.oxygen==="SUPPLEMENTAL_OXYGEN"?form.flow:""},new Date(),()=>uuidV4(),row.arrivedAt,{confirmed:keys(sure),notMeasured:keys(Object.keys(why))}) as {errors:Record<string,string>;observations:Record<string,string>[]};
+  const built=buildObservations({takenAt:form.paperAt&&Date.parse(form.paperAt)<Date.parse(row.arrivedAt)?row.arrivedAt:form.paperAt,temperature:read("t"),systolic:read("sys"),diastolic:read("dia"),heartRate:read("hr"),respRate:read("rr"),spo2:read("o2"),oxygen:form.oxygen,pain:form.pain,weight:read("wt"),avpu:form.avpu,gcs:form.gcs,glucose:glucoseToMmol(form.glucose,options.glucoseUnit),height:form.height,oxygenFlow:form.oxygen==="SUPPLEMENTAL_OXYGEN"?form.flow:""},serviceNow(),()=>uuidV4(),row.arrivedAt,{confirmed:keys(sure),notMeasured:keys(Object.keys(why))}) as {errors:Record<string,string>;observations:Record<string,string>[]};
   if(Object.keys(built.errors).length){const k=Object.keys(built.errors)[0];const v=VIT.find(x=>x.key===k),more=EXTRA[k];if(more){setBad(more);setToast(t.eWrong.replace("{l}",MORE[L][more]));requestAnimationFrame(()=>document.getElementById("nt-"+more)?.focus());return;}setBad(v?.id??(k==="weight"?"wt":k==="pain"?"pain":"t"));setToast(v?t.eWrong.replace("{l}",t[v.label]):t.refused);return;}
   setBusy(true);setBad("");
   try{

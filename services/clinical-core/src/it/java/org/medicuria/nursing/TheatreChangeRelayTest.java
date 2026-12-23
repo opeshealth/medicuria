@@ -74,5 +74,8 @@ class TheatreChangeRelayTest {
   assertFalse(NursingDb.<Boolean>tx(connections,c->TheatreChangeRelay.keep(c,a,surgeon,NursingFixture.AUTH,Instant.now())),"the surgeon has theatre's own message");
   var elsewhere=new TheatreChangeRelay.Change(UUID.randomUUID(),UUID.randomUUID(),"MOVED",null);
   assertFalse(NursingDb.<Boolean>tx(connections,c->TheatreChangeRelay.keep(c,a,elsewhere,NursingFixture.AUTH,Instant.now())));
+  // This stay belongs to no registered patient, and other tests read every stay: it goes again.
+  try(var c=NursingFixture.admin()){c.setAutoCommit(false);try(var s=c.createStatement()){s.execute("SET LOCAL session_replication_role=replica");}
+   f.exec(c,"DELETE FROM bed_assignments WHERE encounter_id=?",encounter);f.exec(c,"DELETE FROM encounter_worklist_index WHERE encounter_id=?",encounter);c.commit();}
  }
 }

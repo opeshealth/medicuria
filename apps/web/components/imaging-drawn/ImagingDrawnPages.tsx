@@ -129,7 +129,9 @@ type Ord={id:string;acc:string;patientId:string;exam:string;mod:"XR"|"CT"|"US"|"
  kind?:string;crit?:Crit;alertId?:string;critFlag?:boolean;version:number;vettingState:string;vettingProtocol:string|null;arrivedAt:string|null;noShowCount?:number;
  releasedAt:string|null;releasedToCode:string|null;releaseCollectorName:string|null;procedureCode:string;requesterId:string;requesterName?:string|null;encounterId:string;reportOpen?:boolean;reportByMe?:boolean;returnReason?:string|null;paymentState?:string;paysLater?:boolean;paymentHolds?:boolean;
  /** Outcome of the safety questions at arrival; undefined when this list does not say. */
- arrival?:string|null;requestedByMe?:boolean};
+ arrival?:string|null;requestedByMe?:boolean;/** The finding of this row: one examination can have two. */row?:string};
+/** What tells one row of a list from the next. */
+const rowOf=(o:Ord)=>o.row??o.id;
 const modOf=(code:string):Ord["mod"]=>/^(CT)$/i.test(code)?"CT":/^(US)$/i.test(code)?"US":/^(CR|DX|RF|MG|XA|DR|XR|PX|IO)$/i.test(code)?"XR":"OTHER";
 const priOf=(p:string):Pri=>p==="STAT"?"Emergency":p==="ASAP"||p==="URGENT"?"Urgent":"Routine";
 /** The latest report version waits for its author: not submitted yet, or returned for correction. */
@@ -217,7 +219,8 @@ const payTone=(o:Ord)=>{const k=paymentKind(o);return k==="paid"?"ok":k==="later
 type QueueDef={source:Source[];rows:(l:Lists)=>Ord[]|null;tabs:(t:ImagingText)=>{key:string;label:string;test?:(o:Ord)=>boolean;unknown?:string}[];
  cols?:"slot"|"images"|"crit";missing?:keyof (typeof MISSING)["en"]};
 const reqs=(l:Lists,f:(o:Ord)=>boolean)=>l.requests?l.requests.map(fromRow).filter(f):null;
-const withAlerts=(rows:Ord[],l:Lists)=>{const open=new Map((l.alerts??[]).map(a=>[a.requestId,a]));return rows.map(o=>{const a=open.get(o.id);return a?{...o,crit:critOf(a),alertId:a.alertId}:o;});};
+// The service lists open findings first; read backwards, the open one of an examination is kept, not an older one already acknowledged.
+const withAlerts=(rows:Ord[],l:Lists)=>{const open=new Map([...(l.alerts??[])].reverse().map(a=>[a.requestId,a]));return rows.map(o=>{const a=open.get(o.id);return a?{...o,crit:critOf(a),alertId:a.alertId}:o;});};
 const QUEUES:Partial<Record<ImagingPage,QueueDef>>={
  "request-queue":{source:["requests"],rows:l=>reqs(l,o=>o.st==="New"||o.st==="Returned"||o.st==="To schedule"&&o.vettingState==="NEW"),tabs:t=>[{key:"new",label:t.new,test:o=>o.st==="New"},{key:"returned",label:t.returnedToDoctor,test:o=>o.st==="Returned"},{key:"urgent",label:t.urgentOrEmergency,test:o=>o.pri!=="Routine"&&(o.st==="New"||o.st==="Returned")}]},
  "screening-review":{source:["screening"],rows:l=>l.screening?l.screening.map(fromRow):null,tabs:t=>[{key:"Emergency",label:t.emergency,test:o=>o.pri==="Emergency"},{key:"Urgent",label:t.urgent,test:o=>o.pri==="Urgent"},{key:"Routine",label:t.routine,test:o=>o.pri==="Routine"}]},
@@ -230,7 +233,7 @@ const QUEUES:Partial<Record<ImagingPage,QueueDef>>={
   return l.verification.map(v=>{const r=by.get(v.requestId);const base=r?fromRow(r):{id:v.requestId,acc:v.accessionNumber,patientId:v.patientId??"",exam:v.accessionNumber,mod:"OTHER" as const,pri:"Routine" as const,question:"",screening:"",at:null,version:0,vettingState:"",vettingProtocol:null,arrivedAt:null,releasedAt:null,releasedToCode:null,releaseCollectorName:null,procedureCode:"",requesterId:"",encounterId:""};
    return {...base,st:"To verify" as Drawn,kind:v.kind,critFlag:v.criticalFinding,at:v.submittedAt};});},
   tabs:t=>[{key:"US",label:t.ultrasound,test:o=>o.mod==="US"},{key:"XRCT",label:t.xrayAndCt,test:o=>o.mod==="XR"||o.mod==="CT"},{key:"AM",label:t.amendments,test:o=>o.kind==="AMENDMENT"}]},
- "critical-findings":{source:["alerts"],cols:"crit",rows:l=>l.alerts?l.alerts.map(a=>({id:a.requestId,acc:a.accessionNumber,patientId:a.patientId,exam:a.procedureDisplay||a.accessionNumber,mod:modOf(a.modalityCode),pri:"Routine" as Pri,st:"To verify" as Drawn,question:"",screening:"",at:a.raisedAt,crit:critOf(a),alertId:a.alertId,version:0,vettingState:"",vettingProtocol:null,arrivedAt:null,releasedAt:null,releasedToCode:null,releaseCollectorName:null,procedureCode:"",requesterId:"",encounterId:""})):null,
+ "critical-findings":{source:["alerts"],cols:"crit",rows:l=>l.alerts?l.alerts.map(a=>({row:a.alertId,id:a.requestId,acc:a.accessionNumber,patientId:a.patientId,exam:a.procedureDisplay||a.accessionNumber,mod:modOf(a.modalityCode),pri:"Routine" as Pri,st:"To verify" as Drawn,question:"",screening:"",at:a.raisedAt,crit:critOf(a),alertId:a.alertId,version:0,vettingState:"",vettingProtocol:null,arrivedAt:null,releasedAt:null,releasedToCode:null,releaseCollectorName:null,procedureCode:"",requesterId:"",encounterId:""})):null,
   tabs:t=>[{key:"nc",label:t.notCommunicated,test:o=>o.crit==="Not communicated"},{key:"wa",label:t.waitingAck,test:o=>o.crit==="Communicated"},{key:"ak",label:t.acknowledged,test:o=>o.crit==="Acknowledged"}]},
  "results-to-release":{source:["requests","alerts"],rows:l=>{const r=reqs(l,o=>o.st==="Verified"||o.st==="Released");return r&&withAlerts(r,l);},tabs:t=>[{key:"vf",label:t.verified,test:o=>o.st==="Verified"},{key:"rl",label:t.releasedTab,test:o=>o.st==="Released"}]},
  "studies-and-images":{source:["requests"],cols:"images",rows:l=>reqs(l,o=>o.st==="To report"||o.st==="Draft"||o.st==="To verify"||o.st==="Verified"),tabs:t=>[{key:"XR",label:t.xray,test:o=>o.mod==="XR"},{key:"CT",label:t.ct,test:o=>o.mod==="CT"},{key:"US",label:t.ultrasound,test:o=>o.mod==="US"},{key:"ny",label:t.notYetReported,test:o=>o.st==="To report"||o.st==="Draft"}]},
@@ -252,7 +255,7 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
  const side=useRef<HTMLElement>(null),[asked,setAsked]=useState("");
  const choose=(id:string)=>{setSel(id);setAsked(id);};
  useEffect(()=>{const id=takeCarried();if(id){setSel(id);setAsked(id);}},[page]);
- const here=!!asked&&!!rows?.some(o=>o.id===asked);
+ const here=!!asked&&!!rows?.some(o=>o.id===asked||rowOf(o)===asked);
  useEffect(()=>{
   if(!here)return;
   const box=side.current,form=box?.querySelector<HTMLElement>("[data-side-form] :is(input,select,textarea):not(:disabled)")??box?.querySelector<HTMLElement>("[data-side-form] button:not(:disabled)");
@@ -268,7 +271,7 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
  const by:SortBy<Ord>=[[t.order,o=>o.acc],[t.patient,o=>identities[o.patientId]?.name??recordNumber(o.patientId)],[t.exam,o=>o.exam],[t.priority,o=>["Emergency","Urgent","Routine"].indexOf(o.pri)],[t.status,o=>STATUS[lang][o.st]]];
  const shown=sorted(current?.unknown?[]:all.filter(o=>(!current?.test||current.test(o))&&(!n||[o.acc,o.exam,identities[o.patientId]?.name??"",recordNumber(o.patientId)].join(" ").toLowerCase().includes(n))),by,sort);
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
- const picked=shown.find(o=>o.id===sel)??shown[0];
+ const picked=shown.find(o=>rowOf(o)===sel)??shown.find(o=>o.id===sel)??shown[0];
  // The scanning queue holds orders cleared for acquisition: its drawn action records the scan on the acquisition screen.
  // A patient without a booking is checked in here. An order no radiologist has accepted yet waits for that only where the hospital asks for it.
  const walkIn=(o:Ord)=>page==="arrival-queue"&&(o.st==="To schedule"||o.st==="New"&&!vettingRequired);
@@ -277,7 +280,7 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
  const asksSafety=(o:Ord)=>role!=="reception"&&role!=="radiologist"&&o.arrival===null&&(page==="scanning-queue"||page==="arrival-queue"&&o.st==="Arrived");
   // The drawn steps that live on this page (vet, check in, release, record a critical call) select the row: the form is in the side panel.
   const selectAction=(o:Ord):ReactNode=>{
-   const pick=(label:string,Ic:Icon)=><button key="pick" type="button" className={cx("button-secondary",css.rowBtn)} onClick={()=>choose(o.id)}><Ic aria-hidden="true"/><span>{label}</span></button>;
+   const pick=(label:string,Ic:Icon)=><button key="pick" type="button" className={cx("button-secondary",css.rowBtn)} onClick={()=>choose(rowOf(o))}><Ic aria-hidden="true"/><span>{label}</span></button>;
    if(page==="request-queue"&&o.st==="New"&&(role==="radiologist"||role==="head"))return pick(t.vetOrder,ClipboardCheck);
    if(page==="request-queue"&&o.st==="Returned"&&o.requestedByMe!==false)return pick(t.resendBtn,Send);
    if(page==="arrival-queue"&&o.st==="Scheduled"||walkIn(o)&&!step(o))return pick(t.checkIn,DoorOpen);
@@ -337,7 +340,7 @@ const count=<T,>(rows:T[],f:(r:T)=>string):[string,number][]=>{const m=new Map<s
 function OrderSide({o,who,lang,step,onPick,options,form}:{o:Ord;who:PatientIdentity|undefined;lang:Lang;step:Step|null;onPick:(id:string)=>void;options:Ord[];form?:ReactNode}){
  const t=T[lang];
  return <div className={css.col}>
-  {options.length>1&&<label className={css.filter}><span className="visually-hidden">{t.order}</span><select className={css.select} value={o.id} onChange={e=>onPick(e.target.value)}>{options.map(x=><option key={x.id} value={x.id}>{x.acc}</option>)}</select></label>}
+  {options.length>1&&<label className={css.filter}><span className="visually-hidden">{t.order}</span><select className={css.select} value={rowOf(o)} onChange={e=>onPick(e.target.value)}>{options.map(x=><option key={rowOf(x)} value={rowOf(x)}>{x.acc}</option>)}</select></label>}
   <h2>{who?.name??recordNumber(o.patientId)}</h2>
   <p>{o.acc} · {o.exam}</p>
   <p className={css.pills}><Pill tone={STATUS_TONE[o.st]}>{STATUS[lang][o.st]}</Pill><Pill tone={PRIORITY_TONE[o.pri]}>{PRIORITY[lang][o.pri]}</Pill>{isHeld(o)&&<Pill tone="crit">{HELD[lang]}</Pill>}</p>
@@ -354,7 +357,7 @@ function OrderSide({o,who,lang,step,onPick,options,form}:{o:Ord;who:PatientIdent
    <div><dt>{t.payment}</dt><dd>{paymentKind(o)?paymentWords(o,"imaging",lang==="fr"):t.notRead}</dd></div>
   </dl>
   {/* A form belongs to one order: ticks made for one patient never stay for the next. */}
-  <div data-side-form="" style={{display:"contents"}}><Fragment key={o.id}>{form}</Fragment></div>
+  <div data-side-form="" style={{display:"contents"}}><Fragment key={rowOf(o)}>{form}</Fragment></div>
    {(!form||o.st==="To schedule"||o.st==="New"||o.st==="Ready"||o.st==="Arrived")&&step&&<StepButton step={step} o={o} primary/>}
   <GoButton href={openHref(o)} icon={Eye} label={t.open} primary={!step}/>
  </div>;

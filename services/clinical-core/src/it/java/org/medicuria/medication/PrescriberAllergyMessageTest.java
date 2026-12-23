@@ -25,6 +25,8 @@ class PrescriberAllergyMessageTest {
    var m=PharmacyQuestionRelay.request(event(PharmacyQuestionRelay.REFUSED,"{\"recipientId\":\""+prescriber+"\",\"orderId\":\""+order+"\",\"reason\":\""+reason+"\"}"));
    assertEquals(prescriber.toString(),m.get("recipientRef"));assertEquals("/workforce/prescriptions/orders/"+order,m.get("link"));
    assertTrue(m.get("body").toString().contains(" / "),"both languages");assertFalse(m.get("body").toString().contains(reason),"words, not a code");
+   assertFalse(m.get("body").toString().contains("write the quantity again"),"a signed prescription cannot be changed");
+   if(!reason.equals("SOMETHING_NEW"))assertTrue(m.get("body").toString().contains("top this prescription")&&m.get("body").toString().contains("rrêtez cette ordonnance"),"the step that works");
   }
   assertThrows(RuntimeException.class,()->PharmacyQuestionRelay.request(event(PharmacyQuestionRelay.REFUSED,"{\"recipientId\":\""+prescriber+"\",\"reason\":\"INVALID_CODE\"}")),"no prescription, no link");
  }

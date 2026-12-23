@@ -375,8 +375,11 @@ identity_step() {
 }
 # The identity file that the earlier sign-in service would word wrongly: identity_step leaves it out, and it follows the swap of that service.
 identity_late() {
-  local f=$REPO/services/identity/db/access_request_notice_v1.sql
+  local had f=$REPO/services/identity/db/access_request_notice_v1.sql
   [ -f "$f" ] || return 0   # registers/release-files.txt already proved that the release is complete
+  # New with this release: going back takes these notices out again (rollback.sh), because an earlier sign-in service words them as a new account.
+  had=$(dbread identity_synthetic_test -c "SELECT count(*) FROM pg_trigger WHERE tgname='access_request_waits'" | tr -d '\r')
+  [ "${had:-0}" != 0 ] || echo "ACCESS_NOTICES_NEW=1" >> "$PREV_STATE"
   echo "-- identity file access_request_notice_v1.sql (after the new sign-in service)"
   dbadmin identity_synthetic_test -c "SET ROLE medicuria_identity_owner" -f - < "$f"
 }

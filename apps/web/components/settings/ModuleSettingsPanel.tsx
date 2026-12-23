@@ -13,7 +13,22 @@ const CHOICE_WORDS:Record<string,{en:string;fr:string}>={TRIAGE:{en:"At triage",
  // M22 short_dated_acceptance.
  OTHER_PERSON_NAMED:{en:"The receiver names another person who accepted it",fr:"La personne qui réceptionne nomme une autre personne qui l’a acceptée"},
  OTHER_PERSON_CONFIRMS:{en:"The named person confirms in their own account before the stock is used",fr:"La personne nommée confirme dans son propre compte avant l’usage du stock"},
- RECEIVER_ALONE:{en:"The receiver accepts it alone, with a reason",fr:"La personne qui réceptionne l’accepte seule, avec un motif"}};
+ RECEIVER_ALONE:{en:"The receiver accepts it alone, with a reason",fr:"La personne qui réceptionne l’accepte seule, avec un motif"},
+ // M28 stat_census_method and M29 emergency_status_audience.
+ EXACT_TIME:{en:"Each stay to the minute",fr:"Chaque séjour à la minute"},MIDNIGHT:{en:"Patients present at midnight",fr:"Patients présents à minuit"},
+ ALL_STAFF:{en:"All staff",fr:"Tout le personnel"},ED:{en:"Emergency department",fr:"Service des urgences"},WRD:{en:"Wards",fr:"Services d’hospitalisation"},
+ THR:{en:"Operating theatre",fr:"Bloc opératoire"},EMERGENCY_TEAM:{en:"Emergency team",fr:"Équipe d’urgence"},
+ // M24: who decides, and the payslip language.
+ DIRECTOR:{en:"Hospital director",fr:"Directeur de l’hôpital"},MEDICAL_DIRECTOR:{en:"Medical director",fr:"Directeur médical"},HR:{en:"Human resources",fr:"Ressources humaines"},
+ REVIEWER:{en:"Roster reviewer in human resources",fr:"Vérificateur des plannings aux ressources humaines"},EITHER:{en:"Either of them",fr:"L’un ou l’autre"},
+ EN:{en:"English",fr:"Anglais"},FR:{en:"French",fr:"Français"},BOTH:{en:"English and French",fr:"Anglais et français"}};
+const choiceWord=(code:string,lang:Lang)=>CHOICE_WORDS[code]?.[lang]??code;
+/** The options of a setting that has a fixed list. A service may also send the list as the rule of a required text (HR|EITHER): nobody should have to type such a code. */
+export function choicesOf(s:Setting):string[]{
+ if(s.type==="CHOICE")return s.options??[];
+ const rule=(s.pattern??"").replace(/^\^|\$$/g,"");
+ return s.type==="TEXT"&&s.min>0&&/^[A-Z][A-Z_]*(\|[A-Z][A-Z_]*)+$/.test(rule)?rule.split("|"):[];
+}
 
 type Lang="en"|"fr";
 const TEXT={
@@ -67,10 +82,10 @@ export function ModuleSettingsPanel({base,lang}:{base:string;lang:Lang}){
  </InFrontDisclosure>;
 }
 /** One line for a value of a module setting. */
-export function shown(value:Value,lang:Lang){
+export function shown(value:Value,lang:Lang,choice=false){
  if(value===null||value===undefined)return TEXT[lang].empty;
  if(typeof value==="number")return String(value);
- if(typeof value==="string")return value||TEXT[lang].empty;
+ if(typeof value==="string")return (choice?choiceWord(value,lang):value)||TEXT[lang].empty;
  if(!value.length)return TEXT[lang].empty;
  const first=value[0];
  if(typeof first==="number")return showWholeNumbers(value as number[]);
@@ -89,6 +104,7 @@ export function SettingRow({base,lang,setting:s,canEdit,onView,reload,notice,set
  const [busy,setBusy]=useState(false);const [tried,setTried]=useState(false);const [asking,setAsking]=useState(false);
  const attempt=useRef<{content:string;id:string}|null>(null);
  const label=lang==="fr"?s.labelFr:s.labelEn;
+ const choices=choicesOf(s),choice=s.type==="CHOICE"||choices.length>0;
  // A governed setting (two-person rule) carries its open proposal, or null: saving only proposes the change.
  const governed="proposal" in s;
  const reserved=s.reserved??[],most=s.maxEntries??6;
@@ -104,7 +120,7 @@ export function SettingRow({base,lang,setting:s,canEdit,onView,reload,notice,set
  const changePair=(i:number,part:Partial<PayerCategory>)=>setPairs(old=>old.map((x,n)=>n===i?{...x,...part}:x));
  // Inside the in-front settings dialog the question is asked in that dialog's own bar, so no second modal stacks on it.
  const inFrontConfirm=useInFrontConfirm();
- const question=()=>(safety&&s.value!==0&&value===0?t.safetyOff+" ":"")+(governed?t.confirmGoverned:t.confirmBody).replace("{name}",label).replace("{from}",shown(s.value,lang)).replace("{to}",list?shown(entries,lang):payers?shown(pairs,lang):value===null||(Array.isArray(value)&&!numbers)?number:shown(value,lang));
+ const question=()=>(safety&&s.value!==0&&value===0?t.safetyOff+" ":"")+(governed?t.confirmGoverned:t.confirmBody).replace("{name}",label).replace("{from}",shown(s.value,lang,choice)).replace("{to}",list?shown(entries,lang):payers?shown(pairs,lang):value===null||(Array.isArray(value)&&!numbers)?number:shown(value,lang,choice));
  const ask=()=>{
   setTried(true);
   if(value===null||!valueOk||!reasonOk){setNotice(t.invalid);return;}
@@ -127,9 +143,9 @@ export function SettingRow({base,lang,setting:s,canEdit,onView,reload,notice,set
  const off=!canEdit||busy;
  const textRule=(s.min>0?t.textRequired.replace("{min}",String(s.min)):t.textRule).replace("{max}",String(s.max));
  const numbersRule=(amounts?t.amountsRule:t.numbersRule).replace("{n}",String(most)).replace("{min}",String(s.min)).replace("{max}",String(s.max));
- const rules=list?(own?t.ownCodes:t.list)+(s.locked.length?" "+t.locked+": "+s.locked.join(", ")+".":""):s.type==="TEXT"?textRule:s.type==="CHOICE"?t.range+": "+(s.options??[]).join(", ")+".":
+ const rules=list?(own?t.ownCodes:t.list)+(s.locked.length?" "+t.locked+": "+s.locked.join(", ")+".":""):choice?t.range+": "+choices.map(o=>choiceWord(o,lang)).join(", ")+".":s.type==="TEXT"?textRule:
   numbers?numbersRule:payers?t.payersRule.replace("{reserved}",reserved.join(", ")):t.range+": "+s.min+" – "+s.max+".";
- const standard=t.shipped+": "+shown(s.default,lang)+". "+rules;
+ const standard=t.shipped+": "+shown(s.default,lang,choice)+". "+rules;
  const saved=notice===t.saved||notice===t.proposed||notice===t.stale;
  return <form className={"form-stack "+styles.row} noValidate onSubmit={e=>{e.preventDefault();ask();}}>
   <FormSection legend={label} note={standard}>
@@ -144,10 +160,10 @@ export function SettingRow({base,lang,setting:s,canEdit,onView,reload,notice,set
     {canEdit&&<button type="button" className={"button-secondary "+styles.remove} disabled={busy} aria-label={t.remove+": "+(x.payer||t.entry+" "+(i+1))} onClick={()=>setPairs(old=>old.filter((_,n)=>n!==i))}><Trash2 aria-hidden="true"/>{t.remove}</button>}
    </div>;})}
    {payers&&canEdit&&pairs.length<s.max&&<button type="button" className={"button-secondary "+styles.add} disabled={busy} onClick={()=>setPairs(old=>[...old,{payer:"",category:""}])}><Plus aria-hidden="true"/>{t.add}</button>}
-   {s.type==="TEXT"&&<Field label={label} lang={lang} hint={textRule} error={tried&&!valueOk?t.badText.replace("{max}",String(s.max)):null}>
+   {s.type==="TEXT"&&!choice&&<Field label={label} lang={lang} hint={textRule} error={tried&&!valueOk?t.badText.replace("{max}",String(s.max)):null}>
     <input type="text" autoComplete="off" spellCheck={false} maxLength={s.max} value={number} disabled={off} onChange={e=>setNumber(e.target.value)}/></Field>}
-   {s.type==="CHOICE"&&<Field label={label} lang={lang} required error={tried&&!valueOk?t.badChoice:null}>
-    <select value={number} disabled={off} onChange={e=>setNumber(e.target.value)}>{!(s.options??[]).includes(number)&&<option value="">{t.choose}</option>}{(s.options??[]).map(o=><option key={o} value={o}>{CHOICE_WORDS[o]?.[lang==="fr"?"fr":"en"]??o}</option>)}</select></Field>}
+   {choice&&<Field label={label} lang={lang} required error={tried&&!valueOk?t.badChoice:null}>
+    <select value={number} disabled={off} onChange={e=>setNumber(e.target.value)}>{!choices.includes(number)&&<option value="">{t.choose}</option>}{choices.map(o=><option key={o} value={o}>{choiceWord(o,lang)}</option>)}</select></Field>}
    {list&&entries.map((x,i)=><div key={i} className={styles.entry} role="group" aria-label={t.entry+" "+(i+1)}>
     <Field label={t.code} lang={lang} required error={tried?codeError(x,i):null}>
      <input value={x.code} maxLength={s.max} disabled={off} readOnly={s.locked.includes(x.code)&&(s.value as Code[]).some(y=>y.code===x.code)} autoComplete="off" spellCheck={false} onChange={e=>change(i,{code:own?e.target.value:e.target.value.toUpperCase()})}/></Field>

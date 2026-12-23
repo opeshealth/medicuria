@@ -169,3 +169,39 @@ test("a bill that changed is said in both languages, and the claim can be prepar
  const page=readFileSync(new URL("../apps/web/components/billing-and-cashier/cx/Insurance.tsx",import.meta.url),"utf8");
  assert.match(page,/\(s==="DRAFT"\|\|s==="VALIDATED"\)&&revise/);assert.doesNotMatch(page,/authorizationIds:\[\]/);assert.match(page,/share_waiting===true/);
 });
+
+test("a record of the register before this one is read in its own words: the vehicle is never the pick-up place",async()=>{
+ answers={["registers/cases/"+REQ]:request,["registers/cases/"+ASN+"/steps"]:[{step:"a1",from_status:"OK",to_status:"SENT",actor_id:"x",occurred_at:"2026-12-24T10:00:00Z"}],
+  ["registers/cases/"+REQ+"/steps"]:[{step:"a0",from_status:"NEW",to_status:"PROGRESS",actor_id:"x",occurred_at:"2026-12-24T09:00:00Z"}]};
+ const waiting=await TRANSPORT.trips.detail(row(assignment));
+ assert.equal(words(waiting,"Vehicle"),"LT 123 AB");assert.equal(words(waiting,"Crew"),"Driver A, Nurse B");assert.equal(words(waiting,"Pickup"),"Ward B");
+ assert.match(waiting.log[0].what.en,/^Dispatch/);
+ const asked=await TRANSPORT.assign.detail(row(request));
+ assert.equal(words(asked,"Clinical needs"),"Oxygen, stretcher");
+ assert.match(asked.log[0].what.en,/^Accept/);
+});
+test("a vehicle check sent again after a lost answer is the same check; the next one is a new check",async()=>{
+ const input={f0:"LT 9",f1:"Full",f2:"Full",f3:"Yes",f4:""},fleet=[{registration:"LT 9",status:"IN_SERVICE",kind:"AMBULANCE",vehicleId:"w"}];
+ sent=[];answers={vehicles:fleet};
+ assert.equal((await TRANSPORT.checks.create(input)).ok,false);
+ answers={vehicles:fleet,"vehicle-checks":{checkId:"c"}};
+ assert.equal((await TRANSPORT.checks.create(input)).ok,true);
+ assert.equal((await TRANSPORT.checks.create(input)).ok,true);
+ const keys=sent.map(x=>x.body.commandId);
+ assert.equal(keys.length,3);assert.equal(keys[0],keys[1]);assert.notEqual(keys[1],keys[2]);
+});
+test("each transport step names the right its service asks for",()=>{
+ const service=["TransportRegisterService","TransportFleetService","TransportTrackingService","TransportService"].map(f=>readFileSync(new URL("../services/operations-core/src/main/java/org/medicuria/operations/"+f+".java",import.meta.url),"utf8")).join("\n");
+ const sql=readFileSync(new URL("../services/operations-core/db/migration/V920__m25_drawn_transport_register_cases.sql",import.meta.url),"utf8");
+ for(const screen of ["trequest","assign","trips","exceptions"])
+  for(const [step,right] of Object.entries(TRANSPORT[screen].rights.act))assert.match(sql,new RegExp("\\('"+screen+"','"+step+"',[^)]*'"+right+"'\\)"),screen+" "+step);
+ for(const screen of ["assign","trips","exceptions"])assert.match(sql,new RegExp("\\('"+screen+"','[A-Z]+','"+TRANSPORT[screen].rights.create+"'"));
+ for(const screen of ["board","fleet","checks","tripcost"])for(const right of Object.values(TRANSPORT[screen].rights.act))assert.ok(service.includes('a.require("'+right+'")'),screen);
+});
+test("a refused dispatch says what to do in both languages, not a support code",async()=>{
+ const {refusedWords}=await import("../apps/web/components/drawn-support/register/text.ts");
+ for(const code of ["vehicle_check_required","vehicle_out_of_service","vehicle_fault_open","trip_already_started","vehicle_not_registered","vehicle_already_registered","cost_already_recorded","decider_must_be_independent"]){
+  assert.ok(refusedWords(code,"en"),code);assert.ok(refusedWords(code,"fr"),code);assert.notEqual(refusedWords(code,"en"),refusedWords(code,"fr"));
+ }
+ assert.equal(refusedWords("something_else","en"),null);
+});

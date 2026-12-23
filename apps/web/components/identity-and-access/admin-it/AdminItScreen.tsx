@@ -10,6 +10,7 @@ import {Dw15} from "../../drawn/Dw15";
 import {canOpen,isRegister,pageFor,roleForProfile,type RoleKey} from "../../../lib/identity-and-access/admin-it/model";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
+import {uuid} from "../../../lib/identity-and-access/client";
 import {Head,PhaseMessage} from "./ui";
 import {HelpPage,HomePage,NoticesPage,ReportsPage,SettingsPage} from "./Pages";
 import {RegisterPage} from "./Register";
@@ -44,7 +45,9 @@ export function StaffPageFromAddress({page}:{page:"accounts"|"onboarding"}){
 /** `profile` is the shell's role profile (R-code); `role` names the drawing's role directly. Either one is enough. */
 export function AdminItFromAddress({screenId,profile,role,user,job,below}:Person&{screenId:string;role?:RoleKey;below?:(page:string)=>ReactNode}){
  const q=useSearchParams();
- const page=pageFor(screenId,q.get("view"));
+ // A notice about an access request names the request by its id and no view: messages take only ?record= (Onboarding is opened with a staff ID).
+ const view=q.get("view")??(screenId==="M33-S02"&&uuid.test(q.get("record")??"")?"requests":null);
+ const page=pageFor(screenId,view);
  const r=role??roleForProfile(profile,page);
  if(!r||!page)return null;
  const forms=canOpen(r,page)?below?.(page):null;

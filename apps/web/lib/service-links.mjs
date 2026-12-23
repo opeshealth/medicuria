@@ -40,6 +40,7 @@ const LINKS=[
  ["observation_alert","Critical vital signs to the doctor","Signes vitaux critiques au médecin"],
  ["lab_critical","Laboratory results and notices to the doctor","Résultats et avis du laboratoire au médecin"],
  ["triage_escalation","Triage escalations to the doctor on duty","Escalades du triage au médecin de garde"],
+ ["consultation_takeover","Consultations taken over, to the first doctor","Consultations reprises, au premier médecin"],
  ["imaging_critical","Critical imaging findings to the doctor","Constats critiques d’imagerie au médecin"],
  ["nurse_doctor_report","Nurses’ reports to the doctor","Signalements des infirmiers au médecin"],
  ["nursing_task","Nursing task reminders","Rappels de tâches infirmières"],
@@ -81,7 +82,7 @@ const EVENTS={
  "lab.notice.results_ready":["Laboratory results ready","Résultats de laboratoire prêts"],"lab.notice.ward_results_ready":["Laboratory results ready, for the ward","Résultats de laboratoire prêts, pour le service"],
  "lab.notice.ward_results_corrected":["Laboratory report corrected, for the ward","Compte rendu du laboratoire corrigé, pour le service"],"lab.notice.result_withdrawn":["Laboratory result withdrawn","Résultat de laboratoire retiré"],
  "lab.notice.critical_team":["Critical laboratory result, for the responsible doctor and the ward","Résultat de laboratoire critique, pour le médecin responsable et le service"],"lab.notice.outside_result":["Outside laboratory result","Résultat d’un laboratoire extérieur"],"lab.notice.analyser_fault":["Laboratory analyser fault","Panne d’automate du laboratoire"],
- "consultation.queue.called":["Call to a waiting patient","Appel d’un patient en attente"],"emergency.consent.not_possible":["Consent to ask for after an emergency","Consentement à demander après une urgence"],
+ "consultation.taken_over":["Consultation taken over by another doctor","Consultation reprise par un autre médecin"],"consultation.queue.called":["Call to a waiting patient","Appel d’un patient en attente"],"emergency.consent.not_possible":["Consent to ask for after an emergency","Consentement à demander après une urgence"],
 };
 /** @param {unknown} eventType @param {unknown} aggregateType @param {Lang} lang */
 export function eventName(eventType,aggregateType,lang){

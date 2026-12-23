@@ -54,7 +54,10 @@ export function MyShift(){
   form:{title:w("Open a shift"),ok:w("Open shift"),icon:<LockOpen aria-hidden="true"/>,info:w("One shift per cashier. Cash cannot be taken without one."),
    fields:[{k:"cur",label:w("Currency"),type:"select",options:active.map(x=>({v:str(x.code),l:str(x.code)})),def:active.length===1?str(active[0].code):undefined},{k:"float",label:w("Cash in the drawer at the start"),type:"money"}],
    run:async v=>{const m=toMinor(v.float,decimalsFor(digits,v.cur));if(!m.ok||m.minor<0)return w("Fill in:")+" "+w("Cash in the drawer at the start");
-    const r=await call("POST","shifts",{body:{currency:v.cur,openingFloatMinor:m.minor}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
+    const r=await call("POST","shifts",{body:{currency:v.cur,openingFloatMinor:m.minor}});
+    // Sent twice, or opened on another screen: the shift is there, so the page shows it.
+    if(!r.ok&&r.code==="shift_already_open"){setOpen(null);done(refusal(w,r.code));return "keep";}
+    if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
  const cur=str(current?.currency);const dec=decimalsFor(digits,cur);const exp=numv(current?.expectedCashMinor);
  const counted=(v:Record<string,string>)=>den?den.reduce((s,d)=>s+d*(Number.parseInt(v["d"+d]||"0",10)||0),0):(()=>{const m=toMinor(v.total??"",dec);return m.ok?m.minor:null;})();
  // The cashier may count and close the own shift: the hospital asks for no second person.
@@ -68,9 +71,13 @@ export function MyShift(){
   form:{title:w(alone?"Count and close":"Count and close (not the cashier)"),ok:w("Close shift"),icon:<Checks aria-hidden="true"/>,
    fields:[...(den&&dec!==null?den.map(d=>({k:"d"+d,label:f.money(d,cur)+" × "+w("how many"),type:"text" as const,optional:true})):[{k:"total",label:w("Counted"),type:"money" as const}]),{k:"why",label:w("Variance reason, if different"),type:"area",optional:true}],
    live:v=>{const t=counted(v);return <p className="cx-big" aria-live="polite">{w("Counted:")} {t===null?"—":f.money(t,cur)}</p>;},
-   run:async v=>{const t=counted(v);if(t===null||(den&&t===0))return w("Count the drawer first");const diff=t-exp;
+   run:async v=>{const t=counted(v);// An empty drawer that should be empty, or whose difference is explained, can be closed; otherwise nothing was counted yet.
+    if(t===null||(den&&t===0&&exp!==0&&!v.why?.trim()))return w("Count the drawer first");const diff=t-exp;
     if(diff&&!v.why?.trim())return w("Expected")+" "+f.money(exp,cur)+". "+w("Give the reason for")+" "+f.money(Math.abs(diff),cur)+" "+(diff>0?w("over"):w("short"))+".";
-    const r=await call("POST","shifts/"+str(current?.shiftId)+"/close",{body:{countedCashMinor:t,varianceReason:v.why?.trim()||undefined,expectedVersion:numv(current?.version)}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
+    const r=await call("POST","shifts/"+str(current?.shiftId)+"/close",{body:{countedCashMinor:t,varianceReason:v.why?.trim()||undefined,expectedVersion:numv(current?.version)}});
+    // Money came in or went out since this page was read: the figures are read again, and what was counted stays in the form.
+    if(!r.ok&&["variance_reason_required","stale_version"].includes(r.code))setTick(x=>x+1);
+    if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
  const transferForm=(kindDef:string)=>({title:w(kindDef==="BANK_DEPOSIT"?"Deposit to bank":"Move money"),ok:w("Record"),icon:<Landmark aria-hidden="true"/>,
    info:w("Between two of the hospital's accounts, in one currency. The service refuses a locked month."),
    fields:[...(kindDef==="BANK_DEPOSIT"?[]:[{k:"kind",label:w("Kind"),type:"select" as const,options:[{v:"INTERNAL_TRANSFER",l:w("Internal transfer")},{v:"PETTY_CASH",l:w("Petty cash")},{v:"BANK_DEPOSIT",l:w("Deposit to bank")}],def:"INTERNAL_TRANSFER"}]),

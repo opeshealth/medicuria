@@ -90,6 +90,8 @@ jobs:
             tests/diet_order_allergies.test.mjs tests/hr_and_accounts_one_press.test.mjs tests/one_press_doctor.test.mjs tests/one_press_lab_imaging_blood.test.mjs \
             tests/one_press_support.test.mjs tests/one_press_support_steps.test.mjs tests/one_press_wards.test.mjs tests/support_known_values.test.mjs \
             tests/reception_one_press.test.mjs tests/triage_one_press.test.mjs \
+            tests/access_request_notice_link.test.mjs tests/beds_nothing_carried_over.test.mjs tests/blood_bedside_and_retries.test.mjs tests/document_draft_steps.test.mjs tests/follow_up_drawer_phone.test.mjs \
+            tests/m24_hr_forms.test.mjs tests/nurse_handover_carry_over.test.mjs tests/theatre_forms_time_and_refusal.test.mjs tests/ward_record_save_again.test.mjs \
             tests/ops_proxy_route_execution.test.mjs \
             tests/demo_login.test.mjs \
             tests/own_staff_id_everywhere.test.mjs \

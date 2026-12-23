@@ -153,6 +153,13 @@ const dict={
 /** Words for the refusal of a bed that is not cleaned yet (ward setting m04.wards.cleanBeforeReuse). */
 /** What is missing when the service refuses a bed, and who completes it. */
 const BED_REFUSED:Record<string,{en:string;fr:string}>={
+ bed_occupied:{en:"another patient is in this bed now. Choose another free bed.",fr:"un autre patient occupe maintenant ce lit. Choisissez un autre lit libre."},
+ encounter_already_placed:{en:"this patient already has a bed. Use “Move to another bed” on that bed.",fr:"ce patient a déjà un lit. Utilisez « Changer de lit » sur ce lit."},
+ bed_out_of_service:{en:"this bed is out of service. Choose another free bed.",fr:"ce lit est hors service. Choisissez un autre lit libre."},
+ same_bed:{en:"the patient is already in this bed. Choose another free bed.",fr:"le patient est déjà dans ce lit. Choisissez un autre lit libre."},
+ not_placed:{en:"this patient has no bed now, so there is nothing to move. Give a bed first.",fr:"ce patient n’a pas de lit en ce moment : il n’y a rien à déplacer. Attribuez d’abord un lit."},
+ encounter_not_active:{en:"this visit is not open, or the patient is on leave. Check the visit before giving a bed.",fr:"cette visite n’est pas ouverte, ou le patient est en permission. Vérifiez la visite avant de donner un lit."},
+ already_released:{en:"the patient has already left this bed. Refresh the board.",fr:"le patient a déjà quitté ce lit. Actualisez le tableau."},
  bed_not_clean:{en:"this bed is not cleaned yet. Mark it clean once it is ready.",fr:"ce lit n’est pas encore nettoyé. Marquez-le propre dès qu’il est prêt."},
  ward_privilege_required:{en:"you are not named for this ward. Another person who manages beds must name you under the ward's staff rights.",fr:"vous n’êtes pas désigné pour ce service. Une autre personne qui gère les lits doit vous désigner dans les droits du personnel du service."},
  consent_required:{en:"the patient's consent to admission is not recorded. Record it first, then assign the bed.",fr:"le consentement du patient à l’admission n’est pas enregistré. Enregistrez-le d’abord, puis attribuez le lit."},
@@ -538,6 +545,8 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
  const picked=useRef("");
  const openBedForm=(kind:"assign"|"release")=>{
   setBedSheet(false);setNotice("");
+  // The cashier's wait and the reason belong to the patient before: kept, "Night release" would free that other patient's bed.
+  setClearanceBlocked(null);if(kind==="release")setF(s=>({...s,releaseReason:"DISCHARGED"}));
   if(kind==="release"&&bed&&picked.current!==bed.bedId)setBed(null);
   // A bed held for an admission already names its patient and stay.
   if(kind==="assign"&&bed&&!bed.assignmentId&&bed.reservation)setF(s=>({...s,patient:bed.reservation!.patientId,encounter:bed.reservation!.encounterId}));

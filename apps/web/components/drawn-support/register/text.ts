@@ -1,6 +1,30 @@
 /** The words of the register engine that are not in a drawing's data: English and French, as the drawings write them. */
 import type {Lang} from "../support-text";
 
+/** Refusals of these registers that need their own sentence: what is wrong and what to do next. Without it the person read only a support code. */
+const REFUSED:Record<string,Record<Lang,string>>={
+ vehicle_check_required:{en:"This vehicle has no signed check that is recent enough. Record and sign one under Vehicle checks, then dispatch.",fr:"Ce véhicule n’a pas de contrôle signé assez récent. Faites et signez un contrôle dans Contrôles du véhicule, puis envoyez."},
+ vehicle_out_of_service:{en:"This vehicle is out of service. Choose another one, or return it to service first.",fr:"Ce véhicule est hors service. Choisissez-en un autre, ou remettez-le d’abord en service."},
+ vehicle_fault_open:{en:"A fault of this vehicle is not fixed yet. Choose another one, or mark the fault as fixed under Vehicle checks.",fr:"Une panne de ce véhicule n’est pas encore réparée. Choisissez-en un autre, ou marquez la panne comme réparée dans Contrôles du véhicule."},
+ vehicle_not_registered:{en:"This vehicle is not in the fleet. Add it under Fleet first.",fr:"Ce véhicule n’est pas dans le parc. Ajoutez-le d’abord dans le parc."},
+ vehicle_already_registered:{en:"A vehicle with this registration is already in the fleet.",fr:"Un véhicule avec cette immatriculation est déjà dans le parc."},
+ invalid_vehicle:{en:"Check the registration: 2 to 20 letters, figures, spaces or hyphens.",fr:"Vérifiez l’immatriculation : 2 à 20 lettres, chiffres, espaces ou tirets."},
+ vehicles_unavailable:{en:"The fleet could not be read. Try again.",fr:"Le parc n’a pas pu être lu. Réessayez."},
+ trips_unavailable:{en:"The trips could not be read. Try again.",fr:"Les trajets n’ont pas pu être lus. Réessayez."},
+ trip_already_started:{en:"The trip of this assignment has already started. Open it in the list.",fr:"Le trajet de cette affectation a déjà commencé. Ouvrez-le dans la liste."},
+ trip_not_found:{en:"No trip has this number. Choose it from the list.",fr:"Aucun trajet ne porte ce numéro. Choisissez-le dans la liste."},
+ trip_reference_ambiguous:{en:"More than one trip has this number. Write its full reference.",fr:"Plusieurs trajets portent ce numéro. Écrivez sa référence complète."},
+ cost_already_recorded:{en:"This cost is already recorded for this trip. For a second one of the same kind, write its receipt number.",fr:"Ce coût est déjà enregistré pour ce trajet. Pour un second du même type, écrivez le numéro de son reçu."},
+ cost_already_decided:{en:"This cost has already been decided.",fr:"Ce coût a déjà fait l’objet d’une décision."},
+ decider_must_be_independent:{en:"Another person must do this: you recorded it or took the step before.",fr:"Une autre personne doit le faire : vous l’avez enregistré ou avez fait l’étape précédente."},
+ maker_checker_denied:{en:"Another person must do this: you recorded it.",fr:"Une autre personne doit le faire : vous l’avez enregistré."},
+ invalid_amount:{en:"Check the amount.",fr:"Vérifiez le montant."},
+ reason_required:{en:"Write the reason in a few words (500 letters at most).",fr:"Écrivez le motif en quelques mots (500 lettres au plus)."},
+ invalid_transition:{en:"This step is no longer possible: the record has moved on. Reload the list.",fr:"Cette étape n’est plus possible : le dossier a avancé. Rechargez la liste."},
+ use_working_screen:{en:"This record belongs to the working screen. Open it there to take this step.",fr:"Ce dossier appartient à l’écran de travail. Ouvrez-le là pour faire cette étape."},
+};
+export const refusedWords=(code:string,lang:Lang):string|null=>Object.hasOwn(REFUSED,code)?REFUSED[code][lang]:null;
+
 export const R={
  en:{
   sayWhy:"Say why, in a few words.",moreDetails:"More details",notInHospital:"This patient is not in the hospital list",numberAsWritten:"Number as written on the paper",notWaiting:"This item is not in this list, or it was just finished. Choose it below.",nothingToDo:"Nothing is left for you to do on this record.",noNotice:"No notice yet.",all:"All",search:"Search this list",searchAria:"Search",sort:"Sort",asListed:"As listed",byName:"By name",export:"Export",printList:"Print list",nothing:"Nothing here.",

@@ -558,7 +558,9 @@ public class InsuranceStore{
   if(side==null)throw new Problem("answer_recorder_other_job");
   return side;
  }
- private static void mayAnswer(Actor a){if(!a.permissions().contains(ANSWER_OFFICER))a.require(ANSWER_MANAGER);}
+ private static void mayAnswer(Actor a){
+  if(!a.permissions().contains("m20:auth_record_officer"))a.require("m20:auth_record");
+ }
  /**
   * Records the insurer's answer with its reference and document fingerprint. Needs the right of the job the hospital chose. An approval needs an amount and an end date in the
   * future; a refusal needs its reason code.
@@ -588,7 +590,8 @@ public class InsuranceStore{
  }
  /** action: cancel (DRAFT or APPROVED) or expire (APPROVED past valid_until; the clock decides, the caller cannot force it). */
  public Reply closeAuthorization(Actor a,UUID key,UUID authId,long expected,String action){
-  if(action.equals("expire"))mayAnswer(a);else a.require("m20:cancel");
+  if(!action.equals("expire"))a.require("m20:cancel");
+  else if(!a.permissions().contains("m20:auth_record_officer"))a.require("m20:auth_record");
   if(!List.of("cancel","expire").contains(action))throw new Problem("invalid_request");
   return command(a,key,"authorization."+action,Map.of("id",id(authId),"v",expected),()->{
    var au=lock(a,"authorizations",authId);expect(au,expected);

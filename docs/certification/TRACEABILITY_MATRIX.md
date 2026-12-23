@@ -11,9 +11,9 @@ Rows: **1279**; by status: blocked=0, engineering_verified=101, not_applicable=0
 | Module | Rows | unverified | partial | engineering_verified | candidate src/test/contract/migration/workflow/web | Note |
 |---|---|---|---|---|---|---|
 | M01 Patient registration and master identity; identi | 77 | 51 | 12 | 14 | 95/49/3/12/2/13 |  |
-| M02 Appointments and resource scheduling | 72 | 43 | 11 | 18 | 98/96/3/36/3/12 |  |
-| M03 Triage, emergency intake and queues | 71 | 45 | 15 | 11 | 72/74/10/7/5/22 |  |
-| M04 Encounters, admission, transfers, discharge and  | 83 | 56 | 17 | 10 | 82/81/5/9/1/14 |  |
+| M02 Appointments and resource scheduling | 72 | 43 | 11 | 18 | 98/96/3/37/3/12 |  |
+| M03 Triage, emergency intake and queues | 71 | 45 | 15 | 11 | 72/75/10/7/5/22 |  |
+| M04 Encounters, admission, transfers, discharge and  | 83 | 56 | 17 | 10 | 83/82/5/9/1/14 |  |
 | M05 Clinical notes, diagnoses and encounter document | 72 | 43 | 16 | 13 | 2/16/8/4/1/9 |  |
 | M06 Observations, vitals and longitudinal clinical m | 71 | 42 | 15 | 14 | 14/18/2/1/1/21 |  |
 | M07 Allergies, intolerances and reconciliation | 72 | 50 | 19 | 3 | 0/0/0/0/0/0 | no module-specific implementation found (gated) |
@@ -26,7 +26,7 @@ Rows: **1279**; by status: blocked=0, engineering_verified=101, not_applicable=0
 | M21 Procurement and supplier management | 45 | 45 | 0 | 0 | 15/10/4/2/0/3 |  |
 | M22 General stores and non-medication inventory | 41 | 41 | 0 | 0 | 4/5/3/4/0/3 |  |
 | M23 Assets, biomedical maintenance and facilities | 40 | 40 | 0 | 0 | 4/9/1/3/1/4 |  |
-| M24 Human resources, staffing and payroll | 43 | 43 | 0 | 0 | 44/18/3/66/1/92 |  |
+| M24 Human resources, staffing and payroll | 43 | 43 | 0 | 0 | 44/19/3/67/1/94 |  |
 | M25 Transport and ambulance coordination | 40 | 40 | 0 | 0 | 12/11/3/4/0/1 |  |
 | M26 Catering and dietary orders | 37 | 37 | 0 | 0 | 18/10/1/14/1/15 |  |
 | M27 Mortuary and decedent release | 41 | 41 | 0 | 0 | 12/13/2/6/4/6 |  |
@@ -84,7 +84,7 @@ Rows: **1279**; by status: blocked=0, engineering_verified=101, not_applicable=0
 
 ## Migrations
 
-889 service migrations; 172 attributed to one of the 20 modules; 717 belong to other modules or shared foundations (not listed here).
+899 service migrations; 174 attributed to one of the 20 modules; 725 belong to other modules or shared foundations (not listed here).
 
 ## Row detail
 

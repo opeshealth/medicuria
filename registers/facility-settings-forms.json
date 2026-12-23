@@ -464,6 +464,7 @@
    "read": "/api/nursing/proxy/ward-round-settings",
    "write": {
     "path": "/api/nursing/proxy/ward-round-settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -523,6 +524,7 @@
    "read": "/api/clinical/observation-governance/device-verification",
    "write": {
     "path": "/api/clinical/observation-governance/device-verification",
+    "secondPersonFrom": "setting.secondPerson",
     "command": true,
     "versionFrom": "setting.version",
     "versionName": "version",
@@ -1864,6 +1866,7 @@
    "read": "/api/operations/proxy/connectors/M37/settings/critical-acknowledgement-note",
    "write": {
     "path": "/api/operations/proxy/connectors/M37/settings/critical-acknowledgement-note",
+    "secondPerson": false,
     "method": "PUT",
     "versionFrom": "revision",
     "versionName": "expectedRevision",
@@ -1904,6 +1907,7 @@
    "read": "/api/operations/proxy/connectors/M37/settings/urgent-alert-receivers",
    "write": {
     "path": "/api/operations/proxy/connectors/M37/settings/urgent-alert-receivers",
+    "secondPerson": false,
     "method": "PUT",
     "versionFrom": "revision",
     "versionName": "expectedRevision",

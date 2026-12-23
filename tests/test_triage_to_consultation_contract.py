@@ -89,7 +89,7 @@ HANDLERS = {
         "source": "triage/ReceptionQueueHttpHandler.java",
         # a Spring MVC controller (its own @RequestMapping): the composition root hands it to the server in the list of controllers
         "wired": "new org.medicuria.triage.ReceptionQueueHttpHandler(",
-        "listed": ",receptionQueue,handOffs,restrictedRecords),Map.of());",
+        "listed": ",receptionQueue,handOffs,restrictedRecords,directorNotes),Map.of());",
         "paths": ["/triage/reception-queue", "/triage/reception-queue/{entryId}"],
         # status(code) answers the store's database refusals mapped by SafetySql (forbidden, lock_timeout, unavailable, ...)
         "also": [("safety/SafetySql.java", r'->\s*"([a-z_]+)";')],

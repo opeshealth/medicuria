@@ -30,5 +30,5 @@ test("stock is not received without its batch and its bin",()=>{
  const v={order:"o",lineNo:"1",received:"5",accepted:"5",receiptRef:"G"};
  assert.deepEqual(R.receiptMissing(v,true),["lot","bin"]);assert.deepEqual(R.receiptMissing(v,false),[]);
  assert.deepEqual(R.receiptMissing({...v,accepted:"6"},false),["accepted"]);
- assert.deepEqual(R.receiptMissing({...v,accepted:"0"},true),[]);
+ assert.deepEqual(R.receiptMissing({...v,accepted:"0",condition:"REJECTED"},true),[]);
 });

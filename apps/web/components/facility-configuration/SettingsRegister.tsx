@@ -14,7 +14,7 @@ import {useMayChange} from "../../lib/app-shell/viewer-access";
 import {TEXT,changedAt,changedBy,describe,limits,presentInput,proposal,reviewState,rowsOf,switchedOff,unanswered,valueAt} from "../../lib/facility-configuration/facility-settings";
 import type {Setting} from "../../lib/facility-configuration/facility-settings";
 import type {Setting as ModuleSetting} from "../../lib/settings/client";
-import {SettingRow,shown} from "../settings/ModuleSettingsPanel";
+import {SettingRow,choicesOf,shown} from "../settings/ModuleSettingsPanel";
 import {showTime} from "../../lib/facility-profile";
 import {Badge,CheckField,ConfirmDialog,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage,useInFrontConfirm} from "../dashboards/kit";
 import {stateWord} from "../reliability/state-words";
@@ -100,15 +100,17 @@ export function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read
  const own=view?.settings?.find(x=>x.key===inModule!.key);
  const mayEdit=!!own&&view?.canEdit===true;
  const installed=s.state==="installation";
- const secondPerson=!!s.clinical||!!s.web.decision||s.web.write?.secondPerson===true||(!!s.web.write?.secondPersonFrom&&valueAt(data,s.web.write.secondPersonFrom)===true);
+ // A clinical value waits for a second person unless its form says how it is saved: a workflow rule, for one, applies at once, and the page must not say it was only sent.
+ const how=s.web.write,stated=how?.secondPerson!==undefined||!!how?.secondPersonFrom;
+ const secondPerson=!!s.web.decision||(stated?how?.secondPerson===true||(!!how?.secondPersonFrom&&valueAt(data,how.secondPersonFrom)===true):!!s.clinical);
  const single=rows.length===1&&(s.web.valuePath||rows[0]===data);
- const current=own?shown(own.value,locale):!s.web.read?installed?t.installationValue:t.valueElsewhere:!read||read.state==="loading"?t.valueLoading:read.state==="denied"?t.valueDenied:read.state==="failed"?null:
+ const current=own?shown(own.value,locale,choicesOf(own).length>0):!s.web.read?installed?t.installationValue:t.valueElsewhere:!read||read.state==="loading"?t.valueLoading:read.state==="denied"?t.valueDenied:read.state==="failed"?null:
   rows.length===0?t.noEntries:single?show(rows[0]):fill(t.entries,{n:rows.length});
  const who=single?person(changedBy(meta(rows[0])),t):"",at=single?when(changedAt(meta(rows[0]))):"";
  return <article className={styles.row} aria-label={name} data-setting-key={s.key}>
   <div className={styles.rowHead}><h4>{name}</h4>
-   {s.clinical&&<Badge tone="info">{t.secondPerson}</Badge>}{s.state==="gap"&&<Badge tone="warning">{t.notReady}</Badge>}{installed&&<Badge tone="info">{t.installation}</Badge>}</div>
-  {s.clinical&&<p className={styles.note}>{t.clinicalValueNote}</p>}
+   {s.clinical&&secondPerson&&<Badge tone="info">{t.secondPerson}</Badge>}{s.state==="gap"&&<Badge tone="warning">{t.notReady}</Badge>}{installed&&<Badge tone="info">{t.installation}</Badge>}</div>
+  {s.clinical&&secondPerson&&<p className={styles.note}>{t.clinicalValueNote}</p>}
   {help&&<p className={styles.note}>{help}</p>}
   {installed&&<p className={styles.note} data-setting-installation>{t.installationWhere}: {locale==="fr"?s.changedFr:s.changedEn}</p>}
   {gap&&<p className={styles.note}>{programmeDisplayText(gap,locale)}</p>}

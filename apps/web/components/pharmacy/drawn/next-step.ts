@@ -13,6 +13,17 @@ export function readyNow(rows:unknown,orderRef:string,productCode:string,stageOf
  * outpatient. When it does not know, or for a controlled or witnessed medicine, nothing is chosen: a guess would be a false hand-over record.
  */
 export const receiverOf=(chosen:string|null,ordinary:boolean,admitted:unknown)=>chosen??(!ordinary?"":admitted===true?"Ward nurse":admitted===false?"The patient":"");
+/**
+ * The boxes a reserved prescription gives: its own supply and, for a quantity taken from several batches, the other supplies of the same prescription
+ * that are ready, exactly those the hand-over sends. A witnessed supply is always alone. Empty until it is certain: a part of the quantity is never shown as all of it.
+ */
+export function boxesToGive(own:Row|null,parts:unknown,orderRef:string):Row[]{
+ if(!own)return [];
+ if(s(own.status)!=="AUTHORIZED"||own.witnessRequired===true)return [own];
+ if(!Array.isArray(parts))return [];
+ const id=s(own.dispenseId).toLowerCase();
+ return [...(parts as Row[]).filter(x=>s(x.status)==="AUTHORIZED"&&s(x.orderRef).toLowerCase()===orderRef.toLowerCase()&&s(x.dispenseId).toLowerCase()!==id&&x.witnessRequired!==true&&x.stopRequested!==true),own];
+}
 /** The problem of one supply that still waits for a decision. */
 export function openProblemOf(rows:Row[],dispenseId:string,stopOnly:boolean):Row|undefined{
  return rows.find(x=>s(x.status)!=="RESOLVED"&&s(x.dispenseId).toLowerCase()===dispenseId.toLowerCase()&&(!stopOnly||s(x.kind)==="STOP_REQUESTED"));

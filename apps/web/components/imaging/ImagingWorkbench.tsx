@@ -355,7 +355,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   }finally{pending.current=false;if(live.current)setBusy(false);}
  };
  const invalid=(form:string)=>{setTried(form);setNotice(t.invalid);};
- const resetTarget=()=>{slotTicket.current++;arrival.current=null;setTarget(null);setSlots(null);setSlotsFailure(null);setTried("");setF(previous=>({...previous,appointment:"",day:"",modality:"",outcome:"COMPLETED",series:"1",instances:"1",performed:"",machine:"",identity:false,contrastGiven:"",contrastAgent:"",contrastVolume:"",ctdi:"",dlp:"",dap:"",fluoro:"",reasonText:""}));};
+ const resetTarget=()=>{slotTicket.current++;arrival.current=null;setTarget(null);setSlots(null);setSlotsFailure(null);setTried("");setF(previous=>({...previous,appointment:"",day:"",modality:"",outcome:"COMPLETED",series:"1",instances:"1",performed:"",machine:"",identity:false,contrastGiven:"",contrastAgent:"",contrastVolume:"",ctdi:"",dlp:"",dap:"",fluoro:"",reasonText:"",unpaidWhy:""}));};
  const choose=(r:Row,mode:"book"|"acquire")=>{resetTarget();setNotice("");setTarget({id:r.requestId,mode});};
  const chosen=rows?.find(r=>r.requestId===target?.id)??null;
  const acquiredModality=chosen?.modalityCode||"";

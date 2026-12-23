@@ -2,6 +2,7 @@
 // every state, step and menu entry refers to something that exists, and the counts match the integrator checklists.
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {SPEC_18} from "../apps/web/components/support-clinics/spec-18.ts";
 import {SPEC_21} from "../apps/web/components/records/spec-21.ts";
 
@@ -36,4 +37,9 @@ test("drawing 21: every form of the checklist is built",()=>{
  assert.equal(forms.length,34);
  const have=built(SPEC_21);
  for(const f of forms)assert.ok(have.has(f),f);
+});
+test("a clinic without an approved pathway says so when the enrolment form opens",()=>{
+ const src=readFileSync(new URL("../apps/web/components/support-clinics/connections-18.ts",import.meta.url),"utf8");
+ assert.match(src,/createAbout:\(_v,lang\)=>pathwayPick\.size\?null:/);
+ assert.match(src,/pathwayPick\.clear\(\);[^\n]*\n\s*const \[staff,conf\]=await/,"another clinic's pathways are never offered after a failed reading");
 });

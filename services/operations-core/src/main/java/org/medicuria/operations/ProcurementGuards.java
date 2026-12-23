@@ -85,7 +85,8 @@ final class ProcurementGuards {
    "WHERE cell_id=? AND facility_id=? AND item_id=?",Long.class,item.cell(),item.facility(),item.id());
   if(any==null||any==0)return;
   UUID supplier;
-  try{supplier=UUID.fromString(text(item,"supplierRef"));}
+  // The drawn requisition names no supplier: the chosen quotation does, exactly as the ORDER step reads it.
+  try{supplier=item.fields().get("supplierRef")!=null?UUID.fromString(text(item,"supplierRef")):chosenSupplier(jdbc,item);}
   catch(IllegalArgumentException e){throw new WorkflowViolation("quotation_mismatch");}
   Long ok=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_quotations "+
    "WHERE cell_id=? AND facility_id=? AND item_id=? AND supplier_ref=? AND currency=? AND amount_minor=? "+

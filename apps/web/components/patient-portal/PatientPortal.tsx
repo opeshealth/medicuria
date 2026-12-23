@@ -178,7 +178,8 @@ function S02({c}:{c:Ctx}){
   if(!reasonOk(reason)){setErr(w.needStatement);return;}
   if(await c.act("corrections",{subject:c.subject||null,targetRef:item.resourceRef,statementText:reason.trim()})){setReason("");setErr("");setFormItem(null);c.setCorrectionTarget("");void cl.reload(true);}
  };
- const form2=<FormDialog c={c} open={formItem!==null} onClose={()=>{setFormItem(null);setErr("");c.setCorrectionTarget("");}} title={x.reportMistake+(formItem?" · "+titleOf(formItem):"")} icon={FileText} dirty={!!reason}>
+ // Words given up are gone: they never appear in the form of another document, nor hold the page back as unsent work.
+ const form2=<FormDialog c={c} open={formItem!==null} onClose={()=>{setFormItem(null);setReason("");setErr("");c.setCorrectionTarget("");}} title={x.reportMistake+(formItem?" · "+titleOf(formItem):"")} icon={FileText} dirty={!!reason}>
   <DrawnForm okLabel={x.reportMistake} busy={c.busy} disabled={c.offline} error={err} onSubmit={()=>void report()}>
    <FormField label={x.reportReason} required><textarea rows={4} maxLength={2000} value={reason} onChange={e=>{setReason(e.target.value);setErr("");}}/></FormField>
   </DrawnForm></FormDialog>;
@@ -278,7 +279,8 @@ function S03({c}:{c:Ctx}){
   if(!r.ok&&losesScope(r))c.scopeLost(r.status);
   setSlots(r.ok?{phase:"ready",code:"",rows:r.data}:{phase:classify(r),code:r.code,rows:[]});
  };
- const close=()=>{setOpen(false);setErrors({});};
+ // A request given up is gone: the next booking starts empty, and an appointment that was to be moved is no longer named in it.
+ const close=()=>{setOpen(false);setErrors({});c.setReschedule(null);setF({service:"",day:"",from:"",to:"",location:""});setSelectedSlotIso("");setSlots(null);};
  const submit=async()=>{
   if(!valid())return;
   if(await c.act("appointments",{subject:c.subject||null,serviceCode:f.service,locationRef:f.location.trim()||null,
@@ -412,7 +414,7 @@ function S05({c,compose}:{c:Ctx;compose?:boolean}){
       {m.attachmentRefs?.length?<small>{t.attached}: {m.attachmentRefs.join(", ")}</small>:null}</li>)}</ol>
       <PortalThreadFiles thread={d.id} subject={c.subject||undefined} lang={lang} canAttach={d.status==="OPEN"} offline={c.offline}/></Card>}
      history={<Timeline empty={x.nothingRecorded} events={d.messages.map(m=>({key:m.id,what:statusWord(m.senderKind,lang),small:portalTime(m.createdAt,lang,c.zone)}))}/>}/>
-    <FormDialog c={c} open={replying} onClose={()=>setReplying(false)} title={x.reply} icon={MailOpen} dirty={!!text}>
+    <FormDialog c={c} open={replying} onClose={()=>{setReplying(false);setText("");}} title={x.reply} icon={MailOpen} dirty={!!text}>
      <DrawnForm okLabel={x.reply} okIcon="send" busy={c.busy} disabled={c.offline||!text.trim()} intro={t.emergency} onSubmit={async()=>{
       if(!text.trim())return;
       if(await c.act("threads/"+detail.data!.id+"/messages",{teamCode:detail.data!.teamCode,body:text,attachmentRefs:[]},{subject:c.subject||undefined})){setText("");setReplying(false);reloadAll();}}}>

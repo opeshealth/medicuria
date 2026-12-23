@@ -88,9 +88,11 @@ export function withCases(conn:Connector,screen:string,io:CaseIO,opts?:{amountFi
   if(!isCase(row))return conn.detail?conn.detail(row):null;
   const [r,extra]=await Promise.all([io.steps(row.key),opts?.facts?.(row)]);
   if(!r.ok||!Array.isArray(r.data))return extra?{extra}:null;
-  // The step's own words and the state it led to, as the drawing writes them.
+  // The step's own words and the state it led to, as the drawing writes them. A record of the register before this one also waits in the list
+  // (an accepted request on the assignment page): its steps are read in the words of its own register, where "a1" is another step.
+  const from=str((row.raw as Rec).screen),spoken=from&&from!==screen?specOf(from):found;
   const what=(s:Rec):Bi=>{
-   const act=found?.screen.acts.find(a=>a.id===str(s.step))?.l,to=found?.spec.states[str(s.to_status)]?.l;
+   const act=spoken?.screen.acts.find(a=>a.id===str(s.step))?.l,to=spoken?.spec.states[str(s.to_status)]?.l;
    const say=(l:"en"|"fr")=>[act?.[l],str(s.from_status)===str(s.to_status)&&act?"":to?.[l]].filter(Boolean).join(" → ");
    return {en:say("en"),fr:say("fr")};
   };

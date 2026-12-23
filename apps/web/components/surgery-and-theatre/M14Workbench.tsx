@@ -15,9 +15,10 @@ import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {identityShown,usePatientCards} from "./usePatientCards";
 import {M14ConfigPanel} from "./M14ConfigPanel";
+import {NowInput} from "./NowInput";
 import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FileText,FolderOpen,History,LayoutDashboard,Play,Plus,Printer,Scissors,Send,Settings,ShieldAlert,ShieldCheck,Activity,BedDouble,X,Bed,Calendar,ChartLine,Users,FlaskConical,Syringe} from "lucide-react";
 import type {FormEvent,ReactNode} from "react";
-import {FacilityDateTimeInput,facilityNowInput,StaffPicker,StateMessage,useInFrontAwareConfirm,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
+import {FacilityDateTimeInput,StaffPicker,StateMessage,useInFrontAwareConfirm,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {TheatreDrawnHome} from "./TheatreDrawn";
 import {TheatreShell} from "./TheatreShell";
@@ -75,11 +76,6 @@ const WORDS={
 let carried:{id:string;expires:number}|null=null;
 /** What was just recorded, said once on the page the case moves on to. */
 let saidNext="";
-/** Date and time, already at this moment in the hospital's time; whoever records something done earlier changes it. */
-function NowInput({name,label,lang}:{name:string;label:string;lang:Locale}){
- const [at,setAt]=useState(()=>facilityNowInput());
- return <FacilityDateTimeInput name={name} label={label} lang={lang} required value={at} onChange={setAt}/>;
-}
 const base="/api/operations/proxy/M14/";
 const surgeryModule=workstationCatalog.groups.flatMap(group=>group.modules).find(module=>module.id==="M14")!;
 function csrf(){
@@ -177,6 +173,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  // The request a booking answers; once the case exists the request is ended with it, so it leaves the waiting list.
  const [fromRequest,setFromRequest]=useState<{id:string}|null>(null);
  const [closing,setClosing]=useState<string>("");
+ // A form in front opens without the message of an earlier step; its own refusal is then said inside it (inFront below).
+ useEffect(()=>{if(bookOpen||closing)setNotice(null);},[bookOpen,closing]);
  const [ncForm,setNcForm]=useState<""|"chart">("");
  const [sheetOpen,setSheetOpen]=useState("");
 
@@ -228,7 +226,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  useEffect(()=>{setIdentity({});},[selected]);
  useEffect(()=>{if(saidNext){setCtab("");setNotice({kind:"ok",text:saidNext});saidNext="";}},[screen]);
  /** After the start the case is worked on the operation page: it opens there by itself, and says what was saved. */
- const goOn=(id:ScreenId)=>()=>{saidNext=t.done;router.push(screenPath(id)+"?case="+selected);};
+ const goOn=(id:ScreenId)=>()=>{saidNext=t.done;carried={id:selected,expires:Date.now()+300_000};router.push(screenPath(id)+"?case="+selected);};
  useEffect(()=>{selectedRef.current=selected;void loadDetails(selected);},[selected,loadDetails]);
  useEffect(()=>()=>detailFence.current.cancel(),[]);
  // R-W3-06: exceptions waiting for a second person, across the open emergency cases (no list route exists, so each case is read).
@@ -275,6 +273,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  const caseAllergy=usePatientAllergyStatus(uuid.test(caseRef)?caseRef:null,locale);
  // One command id per user intent: a retry of the same step with the same inputs reuses it (W3-08).
  const intents=useRef(intentKeys());
+ // The time of an anaesthesia note is taken once for the same words: a retry after a lost answer sends the same note, not a second one.
+ const noteAt=useRef({sig:"",at:""});
  // The menu entry "Theatre settings" opens this page with ?view=settings: a query, unlike a #, reaches the server, so the right menu line is lit from
  // the start. Pressed again on the open page the address does not change, so the press itself is listened to. An old bookmark with the # still works.
  const [configOpen,setConfigOpen]=useState(false);
@@ -555,6 +555,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
   </>;
  };
 
+ /** The form in front covers the page's message line, so a refusal is said in the form, beside its button. */
+ const inFront=notice?.kind==="error"?<div role="alert"><StateMessage kind="error" message={notice.text}/></div>:null;
  const bookingDialog=bookOpen&&<DrawnDialog label={t.submitBooking} onClose={()=>{setBookOpen(false);setFromRequest(null);}} wide>
   <form className="cx-form" noValidate onSubmit={form((f,reset)=>{
    const input={patientRef:patient||externalRef.trim(),procedureCode:String(f.get("procedureCode")||""),laterality:String(f.get("laterality")||""),surgeonId:surgeonId.trim(),priority:String(f.get("priority")||"")};
@@ -578,6 +580,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
     <StaffPicker id="m14-surgeon" label={x.surgeon} value={surgeonId} onChange={setSurgeonId} lang={locale} required roleFilter="surgeon"/>
     {F(t.priority+" *",<select name="priority" required defaultValue={fromCall?"EMERGENCY":""}>{choose}{PRIORITY.map(p=><option key={p} value={p}>{state(p)}</option>)}</select>)}
     {F(t.resources,<textarea name="resourceNeeds" maxLength={2000} rows={3}/>,true)}</>)}
+   {inFront}
    {submit(t.submitBooking,<CalendarPlus aria-hidden="true"/>,disabled)}
   </form></DrawnDialog>;
  const configDialog=configOpen&&<DrawnDialog label={x.configure} onClose={()=>setConfigOpen(false)} wide>
@@ -592,7 +595,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    {missing.length>0&&<div role="alert" className="crit"><ShieldAlert aria-hidden="true"/><div><b>{x.setup}</b><span>{missing.map(m=>configKindLabel(m,locale)).join(" · ")}</span></div></div>}
    {missing.length>0&&<section id="theatre-configuration" aria-label={x.configure} style={{marginBlock:12}}>
     <div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" aria-expanded={configOpen} onClick={()=>setConfigOpen(true)}><Settings aria-hidden="true"/><span>{w("Theatre settings")}</span></button></div></section>}
-   {selected===""&&<div role="status" aria-live="polite">{notice&&(notice.kind==="error"?<StateMessage kind="error" message={notice.text}/>:<Line>{notice.text}</Line>)}</div>}
+   {selected===""&&!bookOpen&&!closing&&<div role="status" aria-live="polite">{notice&&(notice.kind==="error"?<StateMessage kind="error" message={notice.text}/>:<Line>{notice.text}</Line>)}</div>}
 
    {screen==="M14-S02"&&selected===""&&<>
     {sentIn&&<Card id="m14-sent-in" title={locale==="fr"?"Patients envoyés au bloc":"Patients sent to theatre"}>
@@ -616,6 +619,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
        act("theatre-requests/"+closing+"/close",{reason},()=>setClosing(""));})}>
       <div className="ch"><h2>{locale==="fr"?"Fermer la demande":"Close the request"}</h2><button type="button" className="button-secondary b" onClick={()=>setClosing("")}><X aria-hidden="true"/><span>{w("Close")}</span></button></div>
       {F((locale==="fr"?"Pourquoi aucune opération n’est programmée":"Why no operation is booked")+" *",<textarea name="reason" required minLength={3} maxLength={500} rows={3}/>,true)}
+      {inFront}
       {submit(locale==="fr"?"Fermer la demande":"Close the request",<X aria-hidden="true"/>,busy)}
      </form></DrawnDialog>}
     <Card id="m14-booking" title={w("Booking")}>
@@ -784,7 +788,9 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
       <form className="cx-form" noValidate onSubmit={form((f,reset)=>{
         const note=String(f.get("note")||"").trim(),why=String(f.get("why")||"").trim();
         if(!note||!why){setNotice({kind:"error",text:locale==="fr"?"Écrivez la note et sa raison.":"Write the note and its reason."});return;}
-        act("cases/"+selected+"/anaesthesia",{entryKind:"NOTE",value:(note+" — "+why).slice(0,500),observedAt:new Date().toISOString()},reset);})}>
+        const value=(note+" — "+why).slice(0,500),sig=selected+"|"+value;
+        if(noteAt.current.sig!==sig)noteAt.current={sig,at:new Date().toISOString()};
+        act("cases/"+selected+"/anaesthesia",{entryKind:"NOTE",value,observedAt:noteAt.current.at},()=>{noteAt.current={sig:"",at:""};reset();});})}>
        <h3>{locale==="fr"?"Ajouter une note":"Add a note"}</h3>
        {fields(<>
         {F((locale==="fr"?"Note":"Note")+" *",<textarea name="note" required maxLength={400}/>,true)}

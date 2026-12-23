@@ -1,4 +1,5 @@
 "use client";
+import {noteServiceTime,serviceNow} from "./service-clock";
 import {PaperSheetLine} from "../notes/PaperSheetLine";
 import {withPaperLine} from "../../lib/clinical/paper-sheet";
 import {uuidV4} from "../../lib/uuid";
@@ -253,7 +254,7 @@ export function TriageAssessmentWorkspace(){
   const fail=(state:"login"|"denied"|"error")=>{if(loaded.current)setStale(true);else{setRows([]);setQueueState(state);}return null;};
   const reading:Promise<Row[]|null>=(async()=>{
    try{
-    const r=await fetch("/api/clinical/triage/facility-queue?view=FACILITY_QUEUE",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+    const r=await fetch("/api/clinical/triage/facility-queue?view=FACILITY_QUEUE",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});noteServiceTime(r);
     const v=r.status===200?await r.json() as {items?:Row[];canSendToConsultation?:unknown}:null;
     // A newer read has started since: its answer is the one shown, and the one this caller receives.
     if(!queueOrder.newest(turn))return latestQueue.current;
@@ -380,7 +381,7 @@ export function TriageAssessmentWorkspace(){
  async function begin(){if(busy||!row)return;setBusy("begin");setNotice(null);try{const {result,fresh}=await run(row,[{action:"ASSESSMENT_BEGIN"}]);if(result.kind!=="done")explain(result,row,fresh,"begin");}finally{setBusy("");}}
  async function save(e:React.FormEvent){
   e.preventDefault();if(busy||!row)return;setNotice(null);
-  const built=buildObservations({...form,glucose:glucoseToMmol(form.glucose,options.glucoseUnit)},new Date(),()=>uuidV4(),row?.arrivedAt) as {errors:Record<string,string>;observations:Record<string,string>[]};
+  const built=buildObservations({...form,glucose:glucoseToMmol(form.glucose,options.glucoseUnit)},serviceNow(),()=>uuidV4(),row?.arrivedAt) as {errors:Record<string,string>;observations:Record<string,string>[]};
   const complaint=form.complaint.trim(),flags=form.redFlags.trim();
   const typed=flags?complaint+"\n"+t.redFlagsPrefix+flags:complaint;
   // The pregnancy answer stands in the triage note, where the doctor's screens read it; without a new complaint the recorded note is kept.

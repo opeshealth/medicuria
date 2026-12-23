@@ -326,15 +326,20 @@ public final class NursingHandoverJdbc {
    allowed(c,a,senderShift);
    SettingsNow cur=settingsNow(c,a);
    UUID batchId=UUID.randomUUID();
-   int created=0;
    send(c,a,batchId,receiver,label,general,authRef,now); // V1175: a ward handover has a number too
    String questionsJson=NursingJson.canonical(wardQuestions);
-   for(BedRow bed:bedsPreRead){
+   // A patient whose handover still waits for its receiver is left out.
+   List<BedRow> going=new ArrayList<>();
+   for(BedRow bed:bedsPreRead)try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM nursing_handovers WHERE encounter_id=? AND status='SUBMITTED'")){
+    s.setQueryTimeout(5);s.setObject(1,bed.encounter());try(ResultSet r=s.executeQuery()){if(!r.next())going.add(bed);}
+   }
+   if(going.isEmpty())throw new Refused(bedsPreRead.isEmpty()?"invalid_handover":"handover_open_exists");
+   // The ward handover comes first: every patient's handover points at it (nursing_handovers_batch_fk).
+   NursingDb.exec(c,"INSERT INTO nursing_ward_handovers (tenant_id,facility_id,batch_id,command_id,ward_id,sender_id,receiver_id,sender_shift_id,shift_label,general_message,questions,patient_count,status,authorization_ref,submitted_at,settings_version,escalation_due_at,sender_shift_check) VALUES (?,?,?,?,?,?,?,?,?,?,?::jsonb,?,'SUBMITTED',?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),batchId,command,wardId,a.actorId(),receiver,senderShift.shiftId(),label,general,questionsJson,going.size(),authRef,now,cur.version(),java.sql.Timestamp.from(now.plus(cur.hours(),java.time.temporal.ChronoUnit.HOURS)),senderShift.check());
+   for(BedRow bed:going){
     WardPatient entry=byEncounter.get(bed.encounter());
     if(entry!=null&&!bed.patient().equals(entry.patientId()))throw new Refused("invalid_handover");
-    try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM nursing_handovers WHERE encounter_id=? AND status='SUBMITTED'")){
-     s.setQueryTimeout(5);s.setObject(1,bed.encounter());try(ResultSet r=s.executeQuery()){if(r.next())continue;}
-    }
     context.requireInpatient(a,bed.encounter(),bed.patient());
     String sit=entry!=null&&entry.situation()!=null?optPart(entry.situation(),1000):wSit;
     String rec=entry!=null&&entry.recommendation()!=null?optPart(entry.recommendation(),1000):wRec;
@@ -356,13 +361,9 @@ public final class NursingHandoverJdbc {
     String todosJson=NursingJson.canonical(pTodos);
     NursingDb.exec(c,"INSERT INTO nursing_handovers (tenant_id,facility_id,handover_id,command_id,patient_id,encounter_id,sender_id,receiver_id,sender_shift_id,situation,background,assessment,recommendation,outstanding_task_ids,status,authorization_ref,submitted_at,due_dose_ids,ward_batch_id,ward_id,stability,todos,waiting_for,send_id,sender_shift_check) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,'SUBMITTED',?,?,?::jsonb,?,?,?,?::jsonb,?,?,?)",
      a.tenantId(),a.facilityId(),UUID.randomUUID(),UUID.nameUUIDFromBytes((command+"|"+bed.encounter()).getBytes(java.nio.charset.StandardCharsets.UTF_8)),bed.patient(),bed.encounter(),a.actorId(),receiver,senderShift.shiftId(),sit,bkg==null?"":bkg,ass==null?"":ass,rec,tasksJson,authRef,now,dosesJson,batchId,wardId,stab,todosJson,pWaiting,batchId,senderShift.check());
-    created++;
    }
-   if(created==0)throw new Refused("invalid_handover");
-   NursingDb.exec(c,"INSERT INTO nursing_ward_handovers (tenant_id,facility_id,batch_id,command_id,ward_id,sender_id,receiver_id,sender_shift_id,shift_label,general_message,questions,patient_count,status,authorization_ref,submitted_at,settings_version,escalation_due_at,sender_shift_check) VALUES (?,?,?,?,?,?,?,?,?,?,?::jsonb,?,'SUBMITTED',?,?,?,?,?)",
-    a.tenantId(),a.facilityId(),batchId,command,wardId,a.actorId(),receiver,senderShift.shiftId(),label,general,questionsJson,created,authRef,now,cur.version(),java.sql.Timestamp.from(now.plus(cur.hours(),java.time.temporal.ChronoUnit.HOURS)),senderShift.check());
    NursingDb.outbox(c,a,"nursing_ward_handover",batchId,1,"nursing_ward_handover.submitted",command,authRef,null);
-   return new WardResult(batchId,"SUBMITTED",false,created);
+   return new WardResult(batchId,"SUBMITTED",false,going.size());
   });
  }
  /** Accepts a ward handover: every open patient handover in it, and the listed tasks of each. Only the named receiver may. */
@@ -381,6 +382,7 @@ public final class NursingHandoverJdbc {
    }
    if(a.actorId().equals(sender))throw new Refused("maker_checker_violation");
    if(!a.actorId().equals(receiver))throw new Refused("not_designated_receiver");
+   if(!"SUBMITTED".equals(status))throw new Refused("already_decided");
    allowed(c,a,shift);
    record OpenRow(UUID id,UUID patient,String outstanding){}
    List<OpenRow> open=new ArrayList<>();
@@ -390,8 +392,10 @@ public final class NursingHandoverJdbc {
    for(OpenRow row:open){
     List<UUID> listed=new ArrayList<>();for(String t:ids(row.outstanding()))listed.add(UUID.fromString(t));
     List<String> moved=NursingTaskJdbc.transferOnHandover(c,a,row.id(),command,sender,row.patient(),listed,shift.shiftId(),now,authRef).stream().map(UUID::toString).sorted().toList();
+    // A decision command id is unique per handover: the id of the ward's decision itself would be refused at the second patient.
+    UUID decision=UUID.nameUUIDFromBytes((command+"|"+row.id()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
     if(NursingDb.exec(c,"UPDATE nursing_handovers SET status='ACKNOWLEDGED',decision_command_id=?,decided_by=?,decided_at=?,decision_shift_id=?,decision_authorization_ref=?,transferred_task_ids=?::jsonb,decision_shift_check=? WHERE handover_id=? AND status='SUBMITTED'",
-     command,a.actorId(),now,shift.shiftId(),authRef,NursingJson.canonical(moved),shift.check(),row.id())!=1)throw new Refused("already_decided");
+     decision,a.actorId(),now,shift.shiftId(),authRef,NursingJson.canonical(moved),shift.check(),row.id())!=1)throw new Refused("already_decided");
    }
    if(NursingDb.exec(c,"UPDATE nursing_ward_handovers SET status='ACKNOWLEDGED',decision_command_id=?,decided_by=?,decided_at=?,decision_shift_id=?,decision_authorization_ref=?,decision_shift_check=? WHERE batch_id=?",
     command,a.actorId(),now,shift.shiftId(),authRef,shift.check(),batchId)!=1)throw new Refused("already_decided");

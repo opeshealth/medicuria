@@ -57,7 +57,8 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
  }
 
  /** The doctor's results inbox opens on the request named here; a nurse reads the report in the imaging requests. */
- static final String DOCTOR_PAGE="/workforce/laboratory/critical-result-acknowledgement?result=",NURSE_PAGE="/workforce/radiology/imaging-requests";
+ static final String DOCTOR_PAGE="/workforce/laboratory/critical-result-acknowledgement?result=",NURSE_PAGE="/workforce/radiology/imaging-requests",
+  /** Where the doctor who asked answers a returned request and sends it again. */ANSWER_PAGE="/workforce/radiology/request-queue";
  /** The M37 message of one event. An unknown event fails, so it is never marked delivered. */
  static Map<String,Object> message(UUID event,String type,Map<String,Object> payload){
   String to,title;
@@ -79,7 +80,7 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
     boolean returned=RETURNED.equals(type);
     return Map.of("commandId",event.toString(),"recipientRef",to,"title",returned?"Imaging request sent back to you / Demande d’imagerie renvoyée vers vous":"Imaging examination refused at the safety check / Examen d’imagerie refusé au contrôle de sécurité",
      "body",returned?"Imaging has a question. Open the request, answer and send it again. / L’imagerie a une question. Ouvrez la demande, répondez et renvoyez-la."
-      :"The examination will not be done as asked. Open the request to read why. / L’examen ne sera pas fait tel que demandé. Ouvrez la demande pour lire la raison.","severity","HIGH","locale","en","link",NURSE_PAGE);
+      :"The examination will not be done as asked. Open the request to read why. / L’examen ne sera pas fait tel que demandé. Ouvrez la demande pour lire la raison.","severity","HIGH","locale","en","link",returned?ANSWER_PAGE:NURSE_PAGE);
    }
    // Finance has the price list, imaging does not change a price: the message carries what was asked. No patient belongs to it.
    case PRICE->{return Map.of("commandId",event.toString(),"recipientRef","role:IMAGING_PRICE_REVIEWER","title","Imaging asks for a price change / L’imagerie demande un changement de prix",

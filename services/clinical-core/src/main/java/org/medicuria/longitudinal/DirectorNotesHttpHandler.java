@@ -1,7 +1,7 @@
 package org.medicuria.longitudinal;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.sql.*;
 import java.time.Clock;
@@ -10,6 +10,7 @@ import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.medicuria.http.BearerAdmission;
+import org.medicuria.http.ClinicalExchange;
 import org.medicuria.http.ClinicalResponse;
 import org.medicuria.persistence.RecordReadAudit;
 import org.medicuria.persistence.RecordReasonRequired;
@@ -17,6 +18,9 @@ import org.medicuria.registration.api.PatientRecordNumbers;
 import org.medicuria.security.TrustedAccessContext;
 import org.medicuria.workflowrules.WorkflowRule;
 import org.medicuria.workflowrules.WorkflowRules;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 
 /**
  * The hospital director reads the signed notes of one patient, when the hospital opened this (rule {@code note.director_reads}, closed by default).
@@ -26,7 +30,9 @@ import org.medicuria.workflowrules.WorkflowRules;
  *   POST /api/v1/clinical/director-notes       {patientNumber}                the signed notes of the patient's latest visits
  *   POST /api/v1/clinical/director-notes/open  {patientNumber,encounterId,noteId}   one note
  */
-public final class DirectorNotesHttpHandler implements HttpHandler {
+@Controller
+@RequestMapping({"/api/v1/clinical/director-notes","/api/v1/clinical/director-notes/open"})
+public class DirectorNotesHttpHandler {
  public static final String PATH="/api/v1/clinical/director-notes";
  /** The kind of reading in the audit log. */
  public static final String READ=org.medicuria.persistence.ClinicalAuditEntry.DIRECTOR_READ;
@@ -34,6 +40,12 @@ public final class DirectorNotesHttpHandler implements HttpHandler {
  private static final String U="([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})";
  private static final Pattern BODY=Pattern.compile("^\\{\"patientNumber\":\"([A-Za-z0-9-]{1,40})\"(?:,\"encounterId\":\""+U+"\",\"noteId\":\""+U+"\")?}$");
  public static boolean handles(String path){return PATH.equals(path)||(PATH+"/open").equals(path);}
+ /** Whether this controller owns the raw path; the servlet dispatch asks this before the legacy router. */
+ public static boolean owns(String rawPath){return handles(rawPath);}
+ /** The one entry of every method and path above. */
+ @RequestMapping public void serve(HttpServletRequest request,HttpServletResponse response)throws IOException{ClinicalExchange.serve(request,response,this::handle);}
+ /** OPTIONS is otherwise answered by Spring itself; the endpoint answers it, as it does every other method. */
+ @RequestMapping(method=RequestMethod.OPTIONS) public void options(HttpServletRequest request,HttpServletResponse response)throws IOException{serve(request,response);}
 
  private final BearerAdmission bearer;private final LongitudinalHttpHandler.ClinicalEvidenceSource evidence;
  private final LongitudinalAuthenticatedGateway notes;private final OrderSearchHttpHandler.ScopedConnections connections;private final Clock clock;
@@ -51,9 +63,9 @@ public final class DirectorNotesHttpHandler implements HttpHandler {
   try(Connection c=connections.forActor(a).open()){boolean on=WorkflowRules.on(c,a,WorkflowRule.NOTE_DIRECTOR_READS);c.rollback();return on;}
  }
  private static String q(String s){return LongitudinalHttpHandler.json(s);}
- private static void refuse(HttpExchange x,int status,String code,UUID id)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),id);}
+ private static void refuse(ClinicalExchange x,int status,String code,UUID id)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),id);}
 
- @Override public void handle(HttpExchange x)throws IOException{
+ void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
    String path=x.getRequestURI().getRawPath(),method=x.getRequestMethod();var h=x.getRequestHeaders();

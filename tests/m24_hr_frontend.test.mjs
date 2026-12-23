@@ -147,7 +147,10 @@ test("the six canonical routes, hub and guarded proxy exist", () => {
   const screenId = `M24-S0${index + 1}`;
   const page = `app/workforce/hr/${dir}/page.tsx`;
   assert.ok(existsSync(join(web, page)), page);
-  assert.ok(read(page).includes(`redirect(screenPath("${screenId}"))`));
+  // The approvals address sends the director to their own page and everybody else to this screen.
+  assert.ok(read(dir === "approval" ? "app/workforce/hr/decisions-address.ts" : page).includes(`screenPath("${screenId}")`));
+  if (dir === "approval") assert.match(read(page), /return decisionsAddress\(\)/);
+  else assert.ok(read(page).includes(`redirect(screenPath("${screenId}"))`));
   assert.match(canonical, new RegExp(`"${screenId}"\\s*:\\s*${comp}\\b`));
   assert.ok(existsSync(join(web, `components/hr/${comp}.tsx`)));
  }

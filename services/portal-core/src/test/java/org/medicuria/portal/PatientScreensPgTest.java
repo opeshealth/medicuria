@@ -159,6 +159,7 @@ class PatientScreensPgTest {
   feed.set(0,new BookingChanges.Change(key(),booking,PATIENT,true,to,Instant.now()));assertEquals(0,worker.runOnce(),"a fresh cancellation may be the patient's own");
   feed.set(0,new BookingChanges.Change(key(),booking,PATIENT,true,to,old));assertEquals(1,worker.runOnce());assertEquals(0,worker.runOnce());
   assertEquals("CANCELLED",ps.appointment(sess(patientAcct),null,id).get("status"));
+  assertTrue(ps.notices(sess(patientAcct),null).stream().map(o->(Map<?,?>)o).anyMatch(n->"APPOINTMENT_CANCELLED".equals(n.get("kind"))&&id.toString().equals(n.get("targetId"))&&"URGENT".equals(n.get("priority"))),"the patient hears that the desk cancelled");
   assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_portal.outbox WHERE aggregate_id=? AND event_type LIKE 'm18.appointment.BOOKING_%'",Long.class,id));
  }
  @Test void appointmentLifecycleAndCheckIn(){

@@ -32,7 +32,7 @@ import {useRegisterRead} from "./useRead";
 import {useSearchParams} from "next/navigation";
 import {NEW,pressDone,pressFor} from "../../drawn-support/one-press";
 import {caseSources,formsAfter} from "../../../lib/programmes/drawn/cases.ts";
-import {maternity,type ChildVaccines} from "../../../lib/maternity/client";
+import {maternity,refusal as cardRefusal,type ChildVaccines} from "../../../lib/maternity/client";
 import {already,cardAnswer,doseBody} from "../../../lib/programmes/drawn/child-vaccines.ts";
 import {diseaseField,type Disease,type DiseaseAsk} from "../../../lib/programmes/drawn/diseases.ts";
 import {fullAddress} from "../../../lib/patient-context/plain-address";
@@ -133,7 +133,7 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
   // returning nothing when the reason is empty; then the form asks for it ("Reason or note") instead of the step being refused.
   const needsWhy=usable&&!!wr&&wr.body({},r)===null&&wr.body({why:"?"},r)!==null;
   setForm({title:stepLabel(step,lang),fields:ask?.field?[ask.field]:step.id==="sent"?SENT_FIELDS:[],values:ask?.first?{condition:ask.first}:undefined,confirm:step.confirm,reason:step.reason||needsWhy,submit:stepLabel(step,lang),
-   intro:titleOf(r),notConnected:ask&&!ask.field?ask.why??(lang==="fr"?"Aucune maladie n'est encore approuvée dans cet hôpital. Approuvez-la d'abord dans la surveillance.":"No disease is approved in this hospital yet. Approve it first in surveillance."):usable?null:whyNoStep(id)[lang==="en"?0:1],
+   intro:titleOf(r),notConnected:ask&&!ask.field?ask.why??(id==="labreview"?lang==="fr"?"Aucune maladie du programme paludisme (MAL) n'est encore approuvée dans cet hôpital. Approuvez-la d'abord dans la surveillance.":"No disease of the malaria programme (MAL) is approved in this hospital yet. Approve it first in surveillance.":lang==="fr"?"Aucune maladie n'est encore approuvée dans cet hôpital. Approuvez-la d'abord dans la surveillance.":"No disease is approved in this hospital yet. Approve it first in surveillance."):usable?null:whyNoStep(id)[lang==="en"?0:1],
    send:async v=>{const out=await sendWrite(step,r)(ask?{...v,condition:ask.codes[v.condition]??""}:v);if(!out&&ask)say(lang==="fr"?"Le cas est dans la liste des cas.":"The case is in the case list.");return out;}});
  };
  const openCreate=(asked="")=>{
@@ -152,13 +152,16 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
     const dose=doseBody(vals,childCard.current);
     if(!dose)return w.refused;
     const doses="children/"+vals.f0+"/vaccines",found=already(childCard.current,vals,read.items);
-    let answer=found==="line"?"saved":found==="twice"?"twice":cardAnswer(await maternity<unknown>("POST",doses,{commandId:keys.id("child-dose|"+vals.f0+"|"+JSON.stringify(dose)),body:dose}));
+    const put=found==="new"?await maternity<unknown>("POST",doses,{commandId:keys.id("child-dose|"+vals.f0+"|"+JSON.stringify(dose)),body:dose}):null;
+    let answer=put?cardAnswer(put):found==="line"?"saved":"twice";
     // The record knows this dose although the form did not (not read, or written meanwhile): it is read again before the person is refused.
     if(answer==="twice"&&found==="new"){
      const now=await maternity<ChildVaccines>("GET",doses);
      if(now.ok&&Array.isArray(now.data?.items)&&already(now.data,vals,read.items)==="line")answer="saved";
     }
     if(answer==="twice")return lang==="fr"?"Cette dose est déjà notée pour cet enfant. Rien n'a été enregistré.":"This dose is already recorded for this child. Nothing was saved.";
+    // A value the record refuses (a day to come, a next dose before this one) is refused again however often it is sent: the person is told to check it.
+    if(answer==="failed"&&put&&!put.ok&&(put.status===400||put.status===422))return cardRefusal(lang,put);
     if(answer==="failed")return lang==="fr"?"Le carnet de l'enfant n'a pas pris la dose. Rien n'a été enregistré. Réessayez.":"The child's vaccine record did not take the dose. Nothing was saved. Try again.";
     apart=answer==="apart";
    }
@@ -181,7 +184,8 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
  useEffect(()=>{
   if(!press){pressed.current="";return;}
   const mark=(recordKey??"")+"|"+press;
-  if(pressed.current===mark||read.phase==="loading")return;
+  // While the line is still looked for on the next pages, the press waits: spent now, its form would never open.
+  if(pressed.current===mark||read.phase==="loading"||seek)return;
   pressed.current=mark;
   window.history.replaceState(null,"",pressDone(fullAddress().href));
   if(!allowed||read.phase!=="ready")return;

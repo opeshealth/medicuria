@@ -42,6 +42,7 @@ import {againSteps} from "../../lib/nursing/carry-out.mjs";
 import {DrawnHead,kit} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
 import {EscalationReminder} from "../triage/EscalationReminder";
+import {noteServiceTime,serviceNow} from "../triage/service-clock";
 import {VITAL_KEY,VitalField,declinedSteps,vitalProblem,type NotMeasured} from "./VitalField";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
@@ -89,7 +90,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
  const [revision,setRevision]=useState<number|null|"unreadable">(null);
  // >>> enable-nurse-2: the drawn "Send to" list, read from the triage service's consultation points.
  const [sendTo,setSendTo]=useState(""),[points,setPoints]=useState<{pointId:string;nameEn:string;nameFr:string;active:boolean}[]>([]);
- useEffect(()=>{let live=true;void fetch("/api/clinical/triage/consultation/points",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}})
+ useEffect(()=>{let live=true;void fetch("/api/clinical/triage/consultation/points",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}}).then(r=>{noteServiceTime(r);return r;})
   .then(async r=>{if(live&&r.status===200){const v=await r.json() as {points?:{pointId:string;nameEn:string;nameFr:string;active:boolean}[]};
    if(live)setPoints((v.points??[]).filter(p=>p&&p.active&&typeof p.pointId==="string"));}}).catch(()=>{});return()=>{live=false;};},[]);
  // <<< enable-nurse-2
@@ -150,7 +151,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
    [n.pregnant,pregnancyAsked?({no:t.no,yes:t.yes,unknown:t.notKnown} as Record<string,string>)[form.pg]:""],[n.notes,form.tn.trim()],
    [n.priority,priorities.find(p=>p.value===form.ac)?.label??""]].filter(([,v])=>v).map(([k,v])=>k+": "+v).join("\n").slice(0,2000);
   const m=measuredForm(),keys=(ids:string[])=>ids.map(id=>VITAL_KEY[id]);
-  const built=buildObservations({temperature:m.t,systolic:m.sys,diastolic:m.dia,heartRate:m.hr,respRate:m.rr,spo2:m.o2,oxygen:m.oxygen,pain:m.pain,weight:m.wt},new Date(),()=>uuidV4(),null,{confirmed:keys(sure),notMeasured:keys(Object.keys(why))}) as {errors:Record<string,string>;observations:Record<string,string>[]};
+  const built=buildObservations({temperature:m.t,systolic:m.sys,diastolic:m.dia,heartRate:m.hr,respRate:m.rr,spo2:m.o2,oxygen:m.oxygen,pain:m.pain,weight:m.wt},serviceNow(),()=>uuidV4(),null,{confirmed:keys(sure),notMeasured:keys(Object.keys(why))}) as {errors:Record<string,string>;observations:Record<string,string>[]};
   if(Object.keys(built.errors).length){const k=Object.keys(built.errors)[0];const idOf:Record<string,string>={temperature:"t",systolic:"sys",diastolic:"dia",heartRate:"hr",respRate:"rr",spo2:"o2",pain:"pain",weight:"wt"};
    const v=VITALS.find(x=>x.id===idOf[k]);setBad(idOf[k]??"t");setToast(v?t.eWrong.replace("{l}",t[v.label]):t.refused);return;}
   // The same values keep the same observation (same id) across presses, so a repeat after a lost reply is a replay, never a second reading.

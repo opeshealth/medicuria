@@ -638,8 +638,8 @@ public final class ProcurementFormsService {
    if (centre != null) fields.put("costCentre", centre);
    var item = store.create(a, "M21", new OperationsApi.NewItem("REQUISITION", fields, derived(r.commandId(), "requisition")));
    List<ProcurementService.LineInput> lines = new ArrayList<>();
-   lines.add(new ProcurementService.LineInput(1, null, r.packs, p1, null, r.stockItemId, null));
-   if (two) lines.add(new ProcurementService.LineInput(2, null, r.packs2, p2, null, r.stockItemId2, null));
+   lines.add(new ProcurementService.LineInput(1, null, r.packs, p1, null, r.stockItemId, packUnit(a, r.stockItemId)));
+   if (two) lines.add(new ProcurementService.LineInput(2, null, r.packs2, p2, null, r.stockItemId2, packUnit(a, r.stockItemId2)));
    procurement.recordLines(a, item.id(), new ProcurementService.LinesRequest(lines, derived(r.commandId(), "lines")));
    // Submitted at once when the requester may submit and a cost centre is known (shortest path); otherwise it stays a draft.
    var now = item;
@@ -655,6 +655,12 @@ public final class ProcurementFormsService {
   });
  }
 
+ /** The unit an item is bought in, when its settings turn packs into issue units; null leaves the item's own unit. Without it packs would be received as single pieces. */
+ private String packUnit(OperationWorkflow.Actor a, UUID stockItemId) {
+  var u = jdbc.queryForList("SELECT purchase_unit FROM medicuria_operations.stock_item_profiles WHERE cell_id=? AND facility_id=? AND item_id=?"
+    + " AND pack_factor IS NOT NULL AND btrim(purchase_unit)<>'' AND purchase_unit IS DISTINCT FROM issue_unit", String.class, a.cell(), a.facility(), stockItemId);
+  return u.isEmpty() ? null : u.getFirst();
+ }
  /** The requester's department code (first stores request unit they belong to), or null. */
  private String requesterUnit(OperationWorkflow.Actor a) {
   if (!a.permissions().contains("m22:request")) return null;

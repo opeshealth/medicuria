@@ -21,6 +21,7 @@ const CODE_WORDS:Record<string,[string,string]>={
  READ_REPLY:["Read the reply","Lire la réponse"],AWAIT_REVIEW:["Wait for the review","Attendre l'examen"],
  NEW_REPLY:["New reply from the care team","Nouvelle réponse de l'équipe de soins"],
  APPOINTMENT_CONFIRMED:["Appointment confirmed","Rendez-vous confirmé"],APPOINTMENT_DECLINED:["Appointment declined","Rendez-vous refusé"],
+ APPOINTMENT_CANCELLED:["Appointment cancelled by the hospital","Rendez-vous annulé par l'hôpital"],
  RESULT_RELEASED:["New item in your record","Nouvel élément dans votre dossier"],
  CORRECTION_ACCEPTED:["Correction accepted","Correction acceptée"],CORRECTION_DECLINED:["Correction declined","Correction refusée"],
  ROUTINE:["Routine","Routine"],URGENT:["Urgent","Urgent"],UNREAD:["Unread","Non lu"],EXPIRED:["Expired","Expiré"]
@@ -57,6 +58,8 @@ function ProxyAskDialog({c,open,onClose,onSent}:{c:Ctx;open:boolean;onClose:()=>
   </DrawnForm></Dw20>
  </InFrontDialog>;
 }
+/** A reason the service accepts. Until one is written the button waits, instead of a press that does nothing. */
+const REASON=/^[A-Z][A-Z0-9_]{1,63}$/;
 type NoticeRow={id:string;kind:string;text:string;priority:string;at:string};
 
 /** My care: What · When · Action needed · State, from the patient's open appointments, unread replies and open corrections. */
@@ -103,8 +106,8 @@ export function SFamilyScreen({c,proxies,onAct}:{c:Ctx;proxies:{id:string;name:s
     {label:x.state,render:g=><Pill tone={g.state==="ACTIVE"?"ok":g.state==="REVOKED"||g.state==="EXPIRED"?"urg":"warn"}>{st(g.state,lang)}</Pill>},
     {label:"",render:g=>g.state==="ACTIVE"?<Btn icon="x" label={lang==="fr"?"Retirer":"Remove access"} disabled={c.busy||c.offline} onClick={()=>setRemoving(g)}/>:null}]}/>}
   {own&&<InFrontDialog open={!!removing} onClose={()=>{setRemoving(null);setWhy("");}} lang={lang} busy={c.busy} dirty={!!why} icon={Users} initialFocus="close" title={lang==="fr"?"Retirer l’accès":"Remove access"}>
-   <Dw20><DrawnForm okLabel={lang==="fr"?"Retirer":"Remove access"} okIcon="x" busy={c.busy} disabled={c.offline} intro={lang==="fr"?"L’accès prend fin immédiatement.":"Access ends at once."} onSubmit={async()=>{
-    const code=toCode(why);if(!/^[A-Z][A-Z0-9_]{1,63}$/.test(code))return;
+   <Dw20><DrawnForm okLabel={lang==="fr"?"Retirer":"Remove access"} okIcon="x" busy={c.busy} disabled={c.offline||!REASON.test(toCode(why))} intro={lang==="fr"?"L’accès prend fin immédiatement.":"Access ends at once."} onSubmit={async()=>{
+    const code=toCode(why);if(!REASON.test(code))return;
     if(removing&&await c.act("family/"+removing.id+"/remove",{expectedVersion:removing.version,reason:code})){setRemoving(null);setWhy("");void r.reload(true);}}}>
     <FormField label={lang==="fr"?"Motif":"Reason"} required><input required maxLength={60} autoComplete="off" value={why} onChange={e=>setWhy(e.target.value)}/></FormField>
    </DrawnForm></Dw20></InFrontDialog>}

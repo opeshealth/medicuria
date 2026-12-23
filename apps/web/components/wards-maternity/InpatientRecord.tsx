@@ -22,6 +22,7 @@ import {WardTheatreCard} from "../surgery-and-theatre/TheatreCare";
 import {StoredDocuments} from "../document-store/StoredDocuments";
 import {GOES_STRAIGHT,MAIN_ACTIONS,PRINT_ICON as Printer,RECORD_TABS,WARD_SETTINGS,recordForm,tabOfForm,tr} from "./ward-record-spec";
 import {WardShell} from "./WardShell";
+import {sendCommands,type SentCommands} from "./send-again";
 import {bff,csrfHeader,uuid,type Result} from "../../lib/clinical-bff";
 import {isDischargeWait,stayPaymentWords,withoutPayment,type StayPayment,type WithoutPayment} from "../../lib/beds/discharge-payment.mjs";
 import {serverMessage} from "../../lib/clinical/server-message";
@@ -58,6 +59,7 @@ const useL=():L=>{const [lang]=useShellLanguage();return lang==="fr"?"fr":"en";}
  * Record of an inpatient with its drawn tabs and forms: fluids, care plan, discharge. Each open form has one command id, so a repeat after a lost
  * answer is not recorded twice.
  */
+type Attempt={cmd:string;base:string;values:string;at:string;settled:boolean;/** Who prepared the discharge that was sent back. */to?:string;sent:SentCommands};
 /** The forms that end the stay: they show what is still open for the patient. */
 const ENDS_STAY=["dcplan","dcok","ama","gone","sentout","death"];
 export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:string;bed?:string;patientId?:string;encounter?:string;/** The form to open at once, asked by the list button that was pressed. */act?:string}){
@@ -86,6 +88,15 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
  const wards=useWardChoices(form==="transfer"),freeBeds=useFreeBeds(form==="transfer",wards);
  /** Forms wired to a service: the fluid chart (V700) and a new care-plan draft (M10). The command id is fixed per open form, so a retry after a
   *  lost reply makes no duplicate. Every other form keeps its drawn "Not connected" notice. */
+ /** What the open form already did, by its command id: the time it was first sent, a discharge already decided, and each observation command sent.
+  *  Pressing Save again after a lost answer must repeat the very same command; a new time or revision under an old id is refused by the service. */
+ const attempt=useRef<Attempt|null>(null);
+ const tryOf=(v:Record<string,string>):Attempt=>{
+  const values=JSON.stringify(v),was=attempt.current?.cmd===cmd?attempt.current:null;
+  if(was&&was.values===values)return was;
+  // Other words after a first try are another command, except for a decision that was already saved.
+  const fresh:Attempt={cmd,base:was?crypto.randomUUID():cmd,values,at:was?.at??new Date().toISOString(),settled:was?.settled??false,to:was?.to,sent:{}};
+  attempt.current=fresh;return fresh;};
  /** One button of the record: its form, or straight to the page that does the work for this patient. */
  const press=(k:string)=>{if(ids&&GOES_STRAIGHT.includes(k))void save(k)?.({});else setForm(k);};
  const save=(k:string):((v:Record<string,string>)=>Promise<string|null>)|undefined=>{
@@ -101,7 +112,8 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
     const from=v.start?clock(v.start):null,to=v.end?clock(v.end):null;
     if(v.dir==="Out"||!from||!to||from>to)return tr(l,["For an infusion going in, write the start and the end, in that order.","Pour une perfusion, écrivez le début puis la fin."]);
     ran={startedAt:from,endedAt:to};}
-   const r=await bff("beds","POST","fluid-balance/"+encounter!.toLowerCase(),{body:{commandId:cmd,direction:v.dir==="Out"?"OUT":"IN",description:(v.what??"").trim(),volumeMl:ml,measuredAt:new Date().toISOString(),...ran}});
+   const t=tryOf(v);
+   const r=await bff("beds","POST","fluid-balance/"+encounter!.toLowerCase(),{body:{commandId:cmd,direction:v.dir==="Out"?"OUT":"IN",description:(v.what??"").trim(),volumeMl:ml,measuredAt:t.at,...ran}});
    return r.ok?done():refused(r.status);};
   if(k==="plan")return async v=>{
    const r=await nursingCall("POST","encounters/"+encounter!.toLowerCase()+"/care-plans",{commandId:cmd,patientId:patientId!.toLowerCase(),content:{title:(v.need??"").trim(),goals:[{description:(v.goal??"").trim()}],activities:[{description:(v.actions??"").trim()}],reviewDate:v.review}});
@@ -112,13 +124,14 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    const why=reason(v).trim().slice(0,500);if(why.length<3)return tr(l,["Enter a reason of at least 3 characters.","Saisissez un motif d’au moins 3 caractères."]);
    const r=await bff("beds","POST","outcome/"+e,{body:{commandId:cmd,patientId:p,outcome,reason:why,...more},idempotencyKey:cmd});
    return r.ok?done():r.error==="discharge_not_authorized"?serverMessage(r.error,l==="fr"?"fr":"en"):refused(r.status);};
-  const settle=(kind:"outcome-confirm"|"outcome-withdraw",ground?:WithoutPayment)=>async()=>{
+  /** The form stays open: what follows the decision (a note to somebody) may still fail, and that must be seen. The caller closes it. */
+  const settle=async(kind:"outcome-confirm"|"outcome-withdraw",ground?:WithoutPayment):Promise<string|null>=>{
    const o=await bff<{outcomeId?:string}>("beds","GET","outcome/"+e);
    if(!o.ok||typeof o.data?.outcomeId!=="string")return o.status===404?tr(l,["No discharge has been proposed.","Aucune sortie n’a été proposée."]):refused(o.status);
    const r=await bff("beds","POST",kind+"/"+o.data.outcomeId.toLowerCase(),{body:kind==="outcome-confirm"?{commandId:cmd,...(ground?{withoutPayment:ground}:{})}:{},idempotencyKey:cmd});
    // The bed waits for the cashier, or billing is silent: the form says which, and how to go on.
    if(!r.ok&&isDischargeWait(r.error))return serverMessage(r.error,l==="fr"?"fr":"en")+" "+tr(l,["To go on without the cashier, choose why below and write the reason.","Pour continuer sans la caisse, choisissez pourquoi ci-dessous et écrivez le motif."]);
-   return r.ok?done():refused(r.status);};
+   return r.ok?null:refused(r.status);};
   // V822 plan lines first (fixed command id per open form), then the outcome proposal that another person confirms.
   if(k==="dcplan")return async v=>{
    const cur=await bff<{revision?:number}>("beds","GET","discharge-plan/"+e);
@@ -169,12 +182,22 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    if(basis==="URGENT_TRANSFER"&&o.ok&&o.data?.outcome!=="TRANSFERRED_OUT")return serverMessage("not_an_urgent_transfer",l==="fr"?"fr":"en");
    const ground=basis?withoutPayment(basis,v.nopaywhy??""):null;
    if(basis&&!ground)return tr(l,["Write why the bed is freed without the cashier.","Écrivez pourquoi le lit est libéré sans la caisse."]);
-   const bad=await settle("outcome-confirm",ground??undefined)();if(bad)return bad;
+   const t=tryOf(v);
+   if(!t.settled){const bad=await settle("outcome-confirm",ground??undefined);if(bad)return bad;t.settled=true;setN(x=>x+1);}
    const follow=(dp.ok?dp.data?.plan?.followUp??"":"").replace(/\s+/g," ").trim();
-   if(!o.ok||o.data?.outcome!=="DISCHARGED"||!follow||NONE_WORDS.test(follow))return null;
+   if(!o.ok||o.data?.outcome!=="DISCHARGED"||!follow||NONE_WORDS.test(follow))return done();
    const note=await nursingCall("POST","handover-notes",{commandId:uuidV5ish(cmd,902),toRole:"RECEPTION",body:(tr(l,["Follow-up to book after discharge","Rendez-vous de suivi à prendre après la sortie"])+" — "+name+": "+follow).slice(0,1000)});
-   return note.ok?null:tr(l,["Discharge authorised, but the reception was NOT told about the follow-up. Tell the reception: ","Sortie autorisée, mais l’accueil n’a PAS été informé du suivi. Prévenez l’accueil : "])+follow;};
-  if(k==="dcback")return settle("outcome-withdraw");
+   return note.ok?done():tr(l,["Discharge authorised, but the reception was NOT told about the follow-up. Tell the reception: ","Sortie autorisée, mais l’accueil n’a PAS été informé du suivi. Prévenez l’accueil : "])+follow;};
+  // Sent back: the withdrawal itself keeps no words, so what is missing goes as a note to the person who prepared the discharge.
+  if(k==="dcback")return async v=>{
+   const what=(v.why??"").replace(/\s+/g," ").trim(),t=tryOf(v);
+   if(!t.settled){
+    // Read before: a withdrawn outcome is not read again.
+    const o=await bff<{proposedBy?:string|null}>("beds","GET","outcome/"+e),by=o.ok?o.data?.proposedBy?.toLowerCase():undefined;
+    const bad=await settle("outcome-withdraw");if(bad)return bad;
+    t.settled=true;t.to=by&&uuid.test(by)?by:undefined;setN(x=>x+1);}
+   const note=await nursingCall("POST","handover-notes",{commandId:uuidV5ish(t.base,905),toRole:"DOCTOR",...(t.to?{toUserId:t.to}:{}),body:(tr(l,["Discharge sent back","Sortie renvoyée"])+" — "+name+": "+what).slice(0,1000)});
+   return note.ok?done():tr(l,["The discharge is sent back, but the person who prepared it was NOT told why. Tell them: ","La sortie est renvoyée, mais la personne qui l’a préparée n’a PAS été informée du motif. Prévenez-la : "])+what;};
   // Request a transfer: the receiving ward goes to the visit (encounter.request_transfer), the bed and the handover to the transfer details (V801).
   //  Nobody moves yet: the receiving person accepts under Transfers. The ward is chosen from those the server lets this user read, and the bed is found on its board.
   if(k==="transfer")return async v=>{
@@ -232,7 +255,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    // Copied from a paper sheet after a power cut: the real time of the measurement, never the time of typing, and the number of the sheet.
    const day=(v.day??"").trim(),time=(v.time??"").trim(),sheet=(v.sheet??"").trim().replace(/\s+/g," ").slice(0,60);
    if((day||sheet)&&!time)return tr(l,["Write the time of the measurement on the paper sheet.","Écrivez l’heure de la mesure notée sur la feuille papier."]);
-   const at=time?facilityInputToIso((day||facilityToday())+"T"+time,profile.timeZone||undefined):new Date().toISOString();
+   const at=time?facilityInputToIso((day||facilityToday())+"T"+time,profile.timeZone||undefined):tryOf(v).at;
    if(!at)return tr(l,["Check the time.","Vérifiez l’heure."]);
    if(Date.parse(at)>Date.now()+60_000)return tr(l,["The time of the measurement is in the future. Check the date and the time.","L’heure de la mesure est dans le futur. Vérifiez la date et l’heure."]);
    const readings:[string,string,string][]=[["BODY_TEMPERATURE",String(v.temp).replace(",","."),"°C"],["BP_SYSTOLIC",bp[1],"mmHg"],["BP_DIASTOLIC",bp[2],"mmHg"],["HEART_RATE",String(v.hr),"/min"],["RESPIRATORY_RATE",String(v.rr),"/min"],
@@ -241,20 +264,20 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    const base="/api/clinical/longitudinal/"+p+"/"+e;
    const sum=await fetch(base+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}}).catch(()=>null);
    if(!sum||!sum.ok)return refused(sum?.status??0);
-   let rev=((await sum.json().catch(()=>null)) as {data?:{revision?:number}}|null)?.data?.revision;
+   const rev=((await sum.json().catch(()=>null)) as {data?:{revision?:number}}|null)?.data?.revision;
    if(!Number.isSafeInteger(rev))return refused(503);
-   let i=0;
-   for(const [code,value,unit] of readings){
-    const observationId=uuidV5ish(cmd,i++);
-    for(const [j,[operation,inputs]] of ([["observation.capture_numeric",{observationId,code,value,unit,measuredAt:at}],["observation.attach_source",{observationId,source:"MANUAL_ENTRY"}],...(sheet?[["observation.record_context",{observationId,context:"PAPER_SHEET "+sheet}]]:[]),["observation.request_verification",{observationId}]] as [string,Record<string,string>][]).entries()){
-     const r=await fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
-      body:JSON.stringify({operation,inputs,commandId:uuidV5ish(cmd,100+i*10+j),expectedRevision:rev})}).catch(()=>null);
-     if(!r||r.status!==200)return refused(r?.status??0);
-     rev=((await r.json().catch(()=>null)) as {revision?:number}|null)?.revision;if(!Number.isSafeInteger(rev))return refused(503);
-    }
-   }
+   const t=tryOf(v);
+   const commands=readings.flatMap(([code,value,unit],i)=>{
+    const observationId=uuidV5ish(t.base,i);
+    return ([["observation.capture_numeric",{observationId,code,value,unit,measuredAt:at}],["observation.attach_source",{observationId,source:"MANUAL_ENTRY"}],...(sheet?[["observation.record_context",{observationId,context:"PAPER_SHEET "+sheet}]]:[]),["observation.request_verification",{observationId}]] as [string,Record<string,string>][])
+     .map(([operation,inputs],j)=>({operation,inputs,commandId:uuidV5ish(t.base,110+i*10+j)}));});
+   const status=await sendCommands(commands,rev!,t.sent,async(c,revision)=>{
+    const r=await fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
+     body:JSON.stringify({...c,expectedRevision:revision})}).catch(()=>null);
+    return {status:r?.status??0,next:r?.status===200?((await r.json().catch(()=>null)) as {revision?:number}|null)?.revision:undefined};});
+   if(status!==200)return refused(status);
    // What the hospital's limits made of these readings: a dangerous value is not closed over in silence.
-   const saved=readings.map((_,j)=>uuidV5ish(cmd,j)),note=readings.map(([,value,unit])=>value+" "+unit).join(" · ");
+   const saved=readings.map((_,j)=>uuidV5ish(t.base,j)),note=readings.map(([,value,unit])=>value+" "+unit).join(" · ");
    const reads=await Promise.all(saved.map(async id=>{const r=await fetch("/api/clinical/observation-governance/alerts?observationId="+id,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}}).catch(()=>null);
     const j=r?.status===200?await r.json().catch(()=>null) as {items?:unknown[]}|null:null;return Array.isArray(j?.items)?j.items.length:null;}));
    const outside=judgeVitals({t:readings[0][1],sys:bp[1],dia:bp[2],hr:readings[3][1],rr:readings[4][1],o2:readings[5][1]},ageInMonths(who0),ranges).outside.length>0;
@@ -275,7 +298,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
   // M10 task result (same calls as the nurse's doctor orders): done, or not done with the drawn reason codes.
   if(k==="taskdone")return async v=>{
    const t=read.tasks?.find(x=>x.taskId===v.task);if(!t)return tr(l,["Choose the task.","Choisissez la tâche."]);
-   const r=v.v==="DONE"?await nursingCall("POST","tasks/"+t.taskId+"/perform",{commandId:cmd,expectedVersion:t.version})
+   const r=v.v==="DONE"?await nursingCall("POST","tasks/"+t.taskId+"/perform",{commandId:cmd,expectedVersion:t.version,...((v.n??"").trim()?{note:(v.n??"").trim()}:{})})
     :await nursingCall("POST","tasks/"+t.taskId+"/not-done",{commandId:cmd,expectedVersion:t.version,reasonCode:v.v,...((v.n??"").trim()?{note:(v.n??"").trim()}:{})});
    return r.ok?done():refused(r.status);};
   // Prescribe and Stop open the doctor's Orders screen, Record a dose the nurse's medicines round, for this patient and stay (active-patient

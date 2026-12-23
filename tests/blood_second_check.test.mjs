@@ -36,7 +36,7 @@ test("the second person sees every detail of the record before confirming",()=>{
 
 test("the bedside witness scans bag and wristband; finishing asks the volume given",()=>{
  const verify=blood.slice(blood.indexOf("const verifyScreen:"),blood.indexOf("const monitor:")),monitor=blood.slice(blood.indexOf("const monitor:"),blood.indexOf("const reactions:"));
- assert.match(verify,/act:\{a0:/);assert.match(verify,/BEDSIDE_CHECK/);assert.match(verify,/scannedUnitRef:codeOf\(input\.unit\)/);
+ assert.match(verify,/act:\{a0:/);assert.match(verify,/BEDSIDE_CHECK/);assert.match(verify,/readOn\(u,input\.unit\)/);
  assert.match(monitor,/"COMPLETE_TRANSFUSION",\{volumeMl/);
  assert.match(monitor,/actFields/);
 });

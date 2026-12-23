@@ -181,7 +181,7 @@ const claimsToAppeal=(conn:Connector):Connector=>({...conn,read:async()=>{
   seen.add(of);   // newest first: the last answer of a claim is the one that counts
   if(upper(s.status)!=="ALERT"||taken.has(of))continue;
   const claim=all.find(c=>str(c.id)===of),left=m?unpaidPart(claim,s,m.digits):"";
-  rows.push({...waitingRow({...s,id:of} as Row,"ALERT",{f0:short(of),f1:"",f2:"",f3:left},b("Not appealed yet","Pas encore de recours")),patientRef:str(claim?.patient_ref??s.patient_ref)||undefined});
+  rows.push({...waitingRow({...s,id:of,screen:"claims"} as Row,"ALERT",{f0:short(of),f1:"",f2:"",f3:left},b("Not appealed yet","Pas encore de recours")),patientRef:str(claim?.patient_ref??s.patient_ref)||undefined});
   fill[of]={f0:short(of),...(left?{f3:left}:{})};
  }
  return {...r,rows:[...rows,...r.rows],ctx:{...((r.ctx as object|undefined)??{}),fill}};
@@ -212,5 +212,5 @@ export const INSURANCE:Connectors={payers,
  preauth:{waits:{may:"insurerAnswer",steps:["a1","a2"],who:FINANCE,ask:askAnswer},...withPatient({...payerChoices(withCases(preauth,"preauth",io,{amountField:"f4",patient:pf,more:(step,input)=>step==="a1"?limit(input):{}})),actFields:(row,step)=>step==="a1"&&registered(row)?[LIMIT]:[]},"f0"),plain:["a0"],follow:preauthKnown,start:()=>({f5:facilityToday()})},
  tracking:{waits:{may:"insurerAnswer",steps:["a0","a1"],create:true,who:FINANCE,ask:askAnswer},...withCases(tracking,"tracking",io,{amountField:"f2",more:(step,input)=>step==="a1"?answer(input):{}}),actFields:(row,step)=>step==="a1"&&registered(row)?ANSWER:[]},
  claims:{...withPatient(payerChoices(withCases(claims,"claims",io,{amountField:"f5",patient:pf})),"f0"),plain:["a0"],later:["f6"],follow:claimKnown},
- submissions:{waits:{may:"claimAnswer",steps:["a0","a1"],who:FINANCE},...claimsToSend(claimChoices(withCases(submissions,"submissions",io,{amountField:"f4",facts:moneyPlace,note:paidNote}))),later:["f3","f4"],start:()=>({f1:"1",f2:facilityToday()}),actFields:(row,step)=>step==="a1"&&registered(row)?[PAID]:[]},
+ submissions:{waits:{may:"claimAnswer",steps:["a0","a1"],who:ANSWER_WHO.INSURANCE_OFFICER},...claimsToSend(claimChoices(withCases(submissions,"submissions",io,{amountField:"f4",facts:moneyPlace,note:paidNote}))),later:["f3","f4"],start:()=>({f1:"1",f2:facilityToday()}),actFields:(row,step)=>step==="a1"&&registered(row)?[PAID]:[]},
  appeals:{...claimsToAppeal(claimChoices(withCases(appeals,"appeals",io,{amountField:"f3"}))),plain:["a0"]}};

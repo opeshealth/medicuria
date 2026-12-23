@@ -34,7 +34,7 @@ import {allergyStateFrom} from "../../lib/allergies/use-patient-allergy";
 import {allergyWords} from "../../lib/allergies/allergy-reading.mjs";
 import {mayRead} from "../../lib/app-shell/viewer-access";
 import {isoToFacilityInput} from "../dashboards/kit";
-import {fillFromRecords,type StayRecords} from "./handover-records.mjs";
+import {fillFromRecords,handoverRefusal,ownTodo,type StayRecords} from "./handover-records.mjs";
 import {commandIds,isId,refusal} from "../../lib/nursing/task-direction";
 import {handoverBody} from "../../lib/nursing/carry-out.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
@@ -124,7 +124,7 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
   const saved:Record<string,Note>=kept&&kept.ward===ward?kept.notes:{};
   // The list of received handovers may be read again while the nurse writes: a card already on screen keeps what it holds.
   setNotes(was=>beds.rows!.map(b=>{const on=was.find(n=>n.patientId===b.patientId&&n.encounterId===b.encounterId);const h=latest(b.patientId);const base:Note={patientId:b.patientId,encounterId:b.encounterId,bed:b.bed,include:true,lv:"",
-   s:str(h?.situation),b:str(h?.background),a:str(h?.assessment),r:str(h?.recommendation),td:"",pd:""};
+   s:str(h?.situation),b:str(h?.background),a:str(h?.assessment),r:ownTodo(h?.recommendation),td:"",pd:""};
    if(on)return {...on,bed:b.bed,s:on.s||base.s,b:on.b||base.b,a:on.a||base.a,r:on.r||base.r};
    const d=saved[b.patientId];return d?{...d,encounterId:b.encounterId,bed:b.bed}:base;}));},[beds.rows,received]);
  // What the nurse has changed herself ("patient-field"), and what could not be read, per patient.
@@ -183,7 +183,7 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
      const k=await nursingCall("POST","handovers/"+id+"/stability",{commandId:cmds.id("stability",said),stability:said.stability});
      if(!k.ok){setToast(t.levelNotKept+refusal(k.error,L,serverMessage));return;}
      cmds.done("stability",said);}
-    if(!r.ok){setToast((sent.current.size?t.sentSome.replace("{k}",String(sent.current.size)).replace("{t}",String(built.length))+" ":"")+t.refused+refusal(r.error,L,serverMessage));return;}
+    if(!r.ok){setToast((sent.current.size?t.sentSome.replace("{k}",String(sent.current.size)).replace("{t}",String(built.length))+" ":"")+t.refused+name(n.patientId)+": "+(handoverRefusal(r.error,L)||refusal(r.error,L,serverMessage)));return;}
     cmds.done("handover",b.body);sent.current.add(n.patientId);
    }
    kept=null;

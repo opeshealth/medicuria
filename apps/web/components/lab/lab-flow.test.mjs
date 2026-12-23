@@ -161,3 +161,27 @@ test("steps follow the person's rights, and a refused action does not close the 
 test("the report reads the critical calls of its own order",()=>{
  assert.match(read("./drawn/LabFlow.tsx"),/"orders\/"\+s\(order\.orderId\)\+"\/critical"/);
 });
+
+test("an everyday refusal is said in words in both languages, never as a support code",()=>{
+ const blocks=[...read("./lab-text.ts").replace(/\r\n/g,"\n").matchAll(/^ errors:\{([\s\S]*?)\} as Record<string,string>/gm)].map(m=>[...m[1].matchAll(/(?:^|[,\n]) *([a-z_]+):"/g)].map(x=>x[1]).sort());
+ assert.equal(blocks.length,2,"English and French");
+ assert.deepEqual(blocks[0],blocks[1]);
+ for(const code of ["invalid_observed_time","separation_of_duties","verifier_not_qualified","result_already_entered","already_decided","result_state","order_state","specimen_state","results_incomplete","report_already_exists","notification_closed","not_recipient","patient_merged"])
+  assert.ok(blocks[0].includes(code),code);
+});
+
+test("a refused time opens the folded time field, and a panel that waits for somebody else still says what was refused",()=>{
+ const flow=read("./drawn/LabFlow.tsx"),waiting=flow.slice(flow.indexOf("function Waiting("),flow.indexOf("function CollectionNote("));
+ assert.match(flow,/refusedFor\(problem,t\.errors\.invalid_collection_time\)/);
+ assert.match(flow,/refusedFor\(problem,t\.errors\.invalid_observed_time\)/);
+ assert.match(waiting,/<Problem text=\{problem\}\/>/,"the second value refused after the first was saved");
+ assert.match(waiting,/r\.status==="ENTERED"&&isCriticalValue\(r\)/,"the alerted nurse reads the value here");
+});
+
+test("a form the service would refuse is not offered to a doctor or nurse; the doctor may still cancel before the sample is taken",()=>{
+ const flow=read("./drawn/LabFlow.tsx");
+ for(const step of ["accept","collect","receive"])assert.match(flow,new RegExp('case "'+step+'":return may\\("lab:specimen"\\)\\?<'),step);
+ assert.match(flow,/case "enter":return !may\("lab:result_enter"\)\?wait\(/);
+ assert.match(flow,/const mayEnter=[^\n]*step\)&&may\("lab:result_enter"\)\|\|[^\n]*&&may\("lab:result_enter"\);/);
+ assert.match(flow,/case "collect":[^\n]*\{mayOrder&&<CancelOrder order=\{order\}\/>\}/);
+});

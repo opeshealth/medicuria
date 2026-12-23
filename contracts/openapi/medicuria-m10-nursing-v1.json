@@ -1847,7 +1847,7 @@
          "assigneeId": {
           "type": "string",
           "format": "uuid",
-          "description": "Assign in the same command; the nurse must be on a published shift now or at dueAt"
+          "description": "Assign in the same command; the nurse's published shift now or at dueAt is recorded. Without one the workflow rule nursing.task_without_verified_shift decides (V1455, on by default: accepted; off: refused)"
          },
          "repeatInterval": {
           "type": [
@@ -2063,7 +2063,7 @@
          "assigneeId": {
           "type": "string",
           "format": "uuid",
-          "description": "Assign in the same command; the nurse must be on a published shift now or at dueAt"
+          "description": "Assign in the same command; the nurse's published shift now or at dueAt is recorded. Without one the workflow rule nursing.task_without_verified_shift decides (V1455, on by default: accepted; off: refused)"
          },
          "repeatInterval": {
           "type": [
@@ -2351,7 +2351,7 @@
   "/api/v1/clinical/nursing/tasks/{taskId}/assign": {
    "post": {
     "operationId": "assignNursingTask",
-    "summary": "Assign or re-assign to a nurse who is on a published shift (M24 feed). V496: nursing_task:ward_assign may (re)assign ward-level tasks only; the assignee may instead be on the shift covering dueAt",
+    "summary": "Assign or re-assign to a nurse; the published shift (M24 feed) is recorded. V1455: without one, or while the roster cannot be read, the workflow rule nursing.task_without_verified_shift decides (on by default: accepted; off: 403 assignee_not_on_shift or 503 shift_authority_unavailable), as it does for taking a task and recording it done, not done, skipped or verified (403 not_on_shift). A person whom HR has stopped is always refused. V496: nursing_task:ward_assign may (re)assign ward-level tasks only; the assignee may instead be on the shift covering dueAt",
     "x-kind": "task.assign",
     "security": [
      {

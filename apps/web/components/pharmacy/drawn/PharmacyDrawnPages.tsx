@@ -132,7 +132,7 @@ export function useQueue(){
   const st=stageOf(r);
   if(st==="Handed over"&&isId(r.latestDispenseId)){setLabelFor(s(r.latestDispenseId));return;}
   // A problem opens as itself, not as the list it stands in.
-  if(st==="Exception"){drawer.open({title:<>{say("Problem","Problème")} · <PatientOf r={r}/></>,body:<StopException r={r} patient={nameOf(r,names)} done={settled}/>});return;}
+  if(st==="Exception"){drawer.open({title:<>{say("Problem","Problème")} · <PatientOf r={r}/></>,body:s(r.latestDispenseStatus)==="DENIED"?<DeniedRelease r={r} patient={nameOf(r,names)} done={settled}/>:<StopException r={r} patient={nameOf(r,names)} done={settled}/>});return;}
   drawer.open({title:<>{drawerTitle(st,say)} · <PatientOf r={r}/></>,body:<>{sameNote(r)}<DispenseDrawer key={s(r.orderRef)+" "+s(r.latestDispenseId)+" "+st} row={r} med={med} onDone={(m,handOverNow)=>{if(handOverNow){void goOn(r,m);return;}drawer.close();toast(m);setTick(n=>n+1);}} onLabel={id=>setLabelFor(id)} onCare={kind=>care(kind,r)}/></>});
  };
  return {raw,rows,names,sameNote,med,disp,care,drawer,refresh:()=>setTick(n=>n+1),labelFor,setLabelFor};
@@ -196,7 +196,7 @@ export function HoldForm({r,release,done}:{r:Row;release?:boolean;done:(m:string
   <Field label={say("Reason","Motif")}><textarea rows={3} value={why} onChange={e=>{setWhy(e.target.value);setErr("");}}/></Field>
   <Ok err={err} icon={release?Play:PauseCircle} off={busy&&say("Working…","En cours…")} onClick={()=>{if(!release&&(why.trim().length<3||why.length>400))return setErr(say("Write a reason of at least 3 letters.","Écrivez un motif d’au moins 3 lettres."));
    if(why.trim()&&why.trim().length<3)return setErr(say("Write a reason of at least 3 letters.","Écrivez un motif d’au moins 3 lettres."));
-   void post(release?"holds/"+s(r.holdId).toLowerCase()+"/release":"orders/"+s(r.orderRef).toLowerCase()+"/holds",release?{reason:why.trim()}:{reason:why.trim(),dispenseId:isId(r.latestDispenseId)?s(r.latestDispenseId).toLowerCase():null}).then(x=>x.ok?done(release?say("Hold removed","Attente levée"):say("Prescription on hold","Ordonnance mise en attente")):setErr(serverMessage(x.error,lang)));}}>{release?say("Remove hold","Lever l’attente"):say("Put on hold","Suspendre")}</Ok></>;
+   void post(release?"holds/"+s(r.holdId).toLowerCase()+"/release":"orders/"+s(r.orderRef).toLowerCase()+"/holds",release?{reason:why.trim()}:{reason:why.trim(),dispenseId:isId(r.latestDispenseId)?s(r.latestDispenseId).toLowerCase():null}).then(x=>x.ok?done(release?say("Hold removed","Attente levée"):say("Prescription on hold","Ordonnance mise en attente")):setErr(refusalWords(x.error,lang)));}}>{release?say("Remove hold","Lever l’attente"):say("Put on hold","Suspendre")}</Ok></>;
 }
 /** Drawn "Change medicine": another medicine for the prescribed one, with a reason. A different person approves it before it can be given.
  *  The hospital's stocked medicines come first, then the rest of the approved list. The choice is saved as the medicines-list entry, the code
@@ -236,6 +236,21 @@ function ReleaseStockForm({r,patient,done}:{r:Row;patient:string;done:(m:string)
   <Field label={say("Reason","Motif")}><textarea rows={3} maxLength={400} value={why} onChange={e=>{setWhy(e.target.value);setErr("");}}/></Field>
   <Ok err={err} icon={Undo2} off={busy&&say("Working…","En cours…")} onClick={()=>void go()}>{say("Release","Libérer")}</Ok></>;
 }
+/** The answer to the release was lost: asks the medication service what it decided. It never gives a second release. */
+function AskAnswer({id,done}:{id:string;done:(m:string)=>void}){
+ const {lang,say}=useSay();const {post,busy,toast,fail}=useIo();
+ return <B icon={RefreshCw} off={busy&&say("Working…","En cours…")} onClick={()=>void post("dispenses/"+id.toLowerCase()+"/status-lookup",{}).then(r=>!r.ok?fail(refusalWords(r.error,lang)):s(r.data?.status)==="CONSUME_PENDING"?toast(say("There is still no answer. Try again in a moment.","Il n’y a toujours pas de réponse. Réessayez dans un instant.")):done(say("The answer was read. The prescription is up to date","La réponse a été lue. L’ordonnance est à jour")))}>{say("Look up the release answer","Consulter la réponse de libération")}</B>;
+}
+/** Why the medication service refused, in words; the codes the counter already has words for are not repeated here. */
+const DENIAL:Record<string,[string,string]>={ticket_expired:["too much time passed since the release was asked","trop de temps a passé depuis la demande de libération"],order_version_changed:["the doctor changed the prescription","le médecin a modifié l’ordonnance"],
+ rule_package_changed:["the hospital’s medicine rules changed meanwhile","les règles de l’hôpital sur les médicaments ont changé entre-temps"],safety_revision_changed:["the patient’s allergies, weight or other safety facts changed meanwhile","les allergies, le poids ou d’autres données de sécurité du patient ont changé entre-temps"],
+ safety_inputs_incomplete:["safety facts of the patient are missing","des données de sécurité du patient manquent"]};
+/** The medication service refused the release. No problem is opened for that, so this drawer says why and puts the stock back; then the prescription starts again. */
+function DeniedRelease({r,patient,done}:{r:Row;patient:string;done:(m:string)=>void}){
+ const {lang,say}=useSay();const read=useRead<Row>("dispenses/"+s(r.latestDispenseId).toLowerCase()),why=read&&read!=="failed"&&Array.isArray(read.decision)?s((read.decision as Row[])[0]?.denialCode):"";
+ return <><Note tone="danger" icon={Hand}><b>{say("The medication service refused this release.","Le service des médicaments a refusé cette libération.")}</b> {why&&<>{say("Reason: ","Motif : ")}{DENIAL[why]?say(...DENIAL[why]):refusalWords(why,lang)}{DENIAL[why]?". ":" "}</>}{say("Do not hand it over. Put the stock back, then start again or ask the doctor.","Ne le remettez pas. Remettez le stock en rayon, puis recommencez ou demandez au médecin.")}</Note>
+  <ReleaseStockForm r={r} patient={patient} done={done}/></>;
+}
 /** A stop asked after the release: the exception of that dispense, proposed by one person and confirmed by another. */
 function StopException({r,patient,done}:{r:Row;patient:string;done:(m:string)=>void}){
  const {say}=useSay();const read=useRead<Row[]>("exceptions"),rows=rowsOf(read);
@@ -245,7 +260,7 @@ function StopException({r,patient,done}:{r:Row;patient:string;done:(m:string)=>v
  const stop=r.stopRequested===true,e=openProblemOf(rows,s(r.latestDispenseId),stop);
  const warn=!stop?<Note tone="warn" icon={AlertTriangle}>{say("This supply has a problem. It cannot be handed over before it is settled.","Cette remise a un problème. Elle ne peut pas être faite avant qu’il soit réglé.")}</Note>:<Note tone="danger" icon={Hand}><b>{say("The doctor asked to stop this prescription.","Le médecin a demandé l’arrêt de cette ordonnance.")}</b> {say("It cannot be handed over.","Elle ne peut pas être remise.")}</Note>;
  return e?<>{warn}<ExceptionBody e={{...e,patientRef:s(e.patientRef)||s(r.patientRef)}} patient={patient} done={done}/></>
-  :<>{warn}<Bar><B icon={FolderOpen} href={screenPath("M13-S02")+"?view=exceptions"}>{say("Open Exceptions","Ouvrir les exceptions")}</B></Bar></>;
+  :<>{warn}<Bar>{s(r.latestDispenseStatus)==="CONSUME_PENDING"&&<AskAnswer id={s(r.latestDispenseId)} done={done}/>}<B icon={FolderOpen} href={screenPath("M13-S02")+"?view=exceptions"}>{say("Open Exceptions","Ouvrir les exceptions")}</B></Bar></>;
 }
 /** The drawn "Stop requested" drawer: the pharmacist writes what was done, the reserved stock is freed and the doctor reads it on the prescription. */
 function StopForm({r,med,done}:{r:Row;med:(c:unknown)=>string;done:(m:string)=>void}){
@@ -411,7 +426,7 @@ function ExceptionBody({e,patient,done}:{e:Row;patient:string;done:(m:string)=>v
     :<Ok err={err} icon={CheckCheck} off={busy&&say("Working…","En cours…")} onClick={()=>void post("exceptions/"+id+"/resolution",{}).then(r=>r.ok?done(say("Problem resolved","Problème résolu")):setErr(refusalWords(r.error,lang)))}>{say("Confirm","Confirmer")}</Ok>}</>;
  }
  return <>{lead}<ProposeOutcome e={e} done={done}>
-   <Bar>{s(e.kind)==="UNCONFIRMED_HANDOVER"&&isId(e.dispenseId)&&<B icon={Send} off={busy&&say("Working…","En cours…")} onClick={()=>void post("dispenses/"+s(e.dispenseId).toLowerCase()+"/handover-confirmation",{}).then(r=>r.ok?toast(say("Confirmation sent","Confirmation envoyée")):fail(refusalWords(r.error,lang)))}>{say("Send confirmation to prescriber again","Renvoyer la confirmation au prescripteur")}</B>}
+   <Bar>{s(e.dispenseStatus)==="CONSUME_PENDING"&&isId(e.dispenseId)&&<AskAnswer id={s(e.dispenseId)} done={done}/>}{s(e.kind)==="UNCONFIRMED_HANDOVER"&&isId(e.dispenseId)&&<B icon={Send} off={busy&&say("Working…","En cours…")} onClick={()=>void post("dispenses/"+s(e.dispenseId).toLowerCase()+"/handover-confirmation",{}).then(r=>r.ok?toast(say("Confirmation sent","Confirmation envoyée")):fail(refusalWords(r.error,lang)))}>{say("Send confirmation to prescriber again","Renvoyer la confirmation au prescripteur")}</B>}
     <B icon={Printer} onClick={()=>setPrint(true)}>{say("Print problem list","Imprimer la liste des problèmes")}</B></Bar></ProposeOutcome>
   {print&&all&&<DocPreview docId="problems" lang={lang} onClose={()=>setPrint(false)} data={{exceptions:all.map(x=>s(x.exceptionId)===s(e.exceptionId)?{...x,patientRef:s(x.patientRef)||s(e.patientRef)}:x),med,person:v=>s(v)&&s(v)===s(e.patientRef)?patient:names(v),today:todayStr()}}/>}</>;
 }
@@ -683,8 +698,8 @@ function ApproveReject({err,busy,decide}:{err:string;busy:boolean;decide:(approv
 function Decide({m,med,by,done}:{m:Row;med:(c:unknown)=>string;by:string;done:()=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();const [note,setNote]=useState(""),[err,setErr]=useState("");
  return <><p>{med(m.productCode)} × {qty(m.quantity)} · {sourceWord(m.sourceRef,say)||"—"} · {s(m.reasonCode)?stateLabel(m.reasonCode,lang):"—"}<br/>{returnWords(m,say)&&<>{returnWords(m,say)}<br/></>}<small>{say("Proposed by ","Proposé par ")}{by}</small></p>
-  <Field label={say("Note","Note")}><textarea rows={3} value={note} onChange={e=>setNote(e.target.value)}/></Field>
-  <ApproveReject err={err} busy={busy} decide={approve=>void post("movements/"+s(m.movementId).toLowerCase()+"/decision",{approve,note:note.trim()||null}).then(r=>r.ok?done():setErr(serverMessage(r.error,lang)))}/></>;
+  <Field label={say("Note","Note")}><textarea rows={3} maxLength={400} value={note} onChange={e=>setNote(e.target.value)}/></Field>
+  <ApproveReject err={err} busy={busy} decide={approve=>void post("movements/"+s(m.movementId).toLowerCase()+"/decision",{approve,note:note.trim()||null}).then(r=>r.ok?done():setErr(refusalWords(r.error,lang)))}/></>;
 }
 function moveList(rows:Rows<Row>,med:(c:unknown)=>string,say:(en:string,fr:string)=>string,lang:"en"|"fr",open:(m:Row)=>void,who:(id:unknown)=>string,me:string|null,approve:boolean){
  return <List rows={rows} per={8} keyOf={m=>s(m.movementId)} label={say("Movements","Mouvements")} search={m=>s(m.batchNo)+med(m.productCode)+s(m.movementType)+s(m.sourceRef)} chips={[{key:"Proposed",text:say("Proposed","Proposé")},{key:"Approved",text:say("Approved","Approuvé")},{key:"Rejected",text:say("Rejected","Rejeté")}]} chipOf={moveState}
@@ -713,13 +728,13 @@ function TransferForm({stock,med,done}:{stock:Row[]|null;med:ReturnType<typeof u
   <Note icon={Info}>{say("Stock moves only after a different person approves.","Le stock ne se déplace qu’après l’approbation d’une autre personne.")}</Note>
   <Ok err={err} icon={Send} off={busy&&say("Working…","En cours…")} onClick={()=>{const to=dest.trim().toUpperCase();if(!row||!/^[A-Z0-9_.-]{1,40}$/.test(to)||to===s(row.locationCode)||!/^[0-9]+$/.test(qty)||+qty<=0||why.trim().length<3)return setErr(say("Choose a batch, a different destination store, a quantity above 0 and a reason.","Choisissez un lot, un magasin de destination différent, une quantité supérieure à 0 et un motif."));
    if(+qty>Number(s(row.available)||"0"))return setErr(say(`Only ${s(row.available)} available in this store.`,`Seulement ${s(row.available)} disponibles dans ce magasin.`));
-   void post("transfers",{batchId:s(row.batchId).toLowerCase(),sourceLocationCode:s(row.locationCode),destinationLocationCode:to,quantity:qty,reason:why.trim()}).then(r=>r.ok?done():setErr(["batch_expired","batch_recalled","batch_quarantined"].includes(r.error)?say("This batch is expired, recalled or on hold: it may only go to a quarantine place.","Ce lot est périmé, rappelé ou bloqué : il ne peut aller que dans un emplacement de quarantaine."):serverMessage(r.error,lang)));}}>{say("Propose transfer","Proposer le transfert")}</Ok></>;
+   void post("transfers",{batchId:s(row.batchId).toLowerCase(),sourceLocationCode:s(row.locationCode),destinationLocationCode:to,quantity:qty,reason:why.trim()}).then(r=>r.ok?done():setErr(["batch_expired","batch_recalled","batch_quarantined"].includes(r.error)?say("This batch is expired, recalled or on hold: it may only go to a quarantine place.","Ce lot est périmé, rappelé ou bloqué : il ne peut aller que dans un emplacement de quarantaine."):refusalWords(r.error,lang)));}}>{say("Propose transfer","Proposer le transfert")}</Ok></>;
 }
 function TransferDecideForm({t,done}:{t:Row;done:()=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();const [note,setNote]=useState(""),[err,setErr]=useState("");
  return <><p>{s(t.batchNo)} · {s(t.sourceLocationCode)} → {s(t.destinationLocationCode)} · {qty(t.quantity)}<br/><small>{s(t.reason)}</small></p>
-  <Field label={say("Note","Note")}><textarea rows={2} value={note} onChange={e=>setNote(e.target.value)}/></Field>
-  <ApproveReject err={err} busy={busy} decide={approve=>void post("transfers/"+s(t.transferId).toLowerCase()+"/decision",{approve,note:note.trim()||null}).then(r=>r.ok?done():setErr(serverMessage(r.error,lang)))}/></>;
+  <Field label={say("Note","Note")}><textarea rows={2} maxLength={400} value={note} onChange={e=>setNote(e.target.value)}/></Field>
+  <ApproveReject err={err} busy={busy} decide={approve=>void post("transfers/"+s(t.transferId).toLowerCase()+"/decision",{approve,note:note.trim()||null}).then(r=>r.ok?done():setErr(refusalWords(r.error,lang)))}/></>;
 }
 type OutRows=ReturnType<typeof outOfStock>;
 /** The drawn out-of-stock table: why, who waits for the medicine, Substitute, Request from stores, and what the stock office holds in the same group. */

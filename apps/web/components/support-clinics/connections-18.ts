@@ -633,9 +633,9 @@ function clinic(code:string,screen:string):Conn{
   /** Enrolling names the patient, the clinic's approved pathway and the responsible clinician (the service requires all three). The sex is the
    * one recorded in the patient's registry record; the referral and team are kept as the enrolment's team note. */
   createFields:async env=>{
+   pathwayPick.clear();   // before the reading: a failed one must not leave another clinic's pathways to choose
    const [staff,conf]=await Promise.all([staffChoices(env.signal),specialty<SpecConfig>("GET","config",{signal:env.signal})]);
    if(!staff||!conf.ok)return null;
-   pathwayPick.clear();
    for(const p of conf.data.pathways??[])if(p.package_code===code&&p.status==="APPROVED")pathwayPick.set(bi(p.label_en,p.label_fr)+" · v"+p.pathway_version,p.id);
    return [
     fd("f0","Patient record","Dossier","patient",true),
@@ -646,6 +646,9 @@ function clinic(code:string,screen:string):Conn{
     usual(fd("start","Episode start","Début de l'épisode","date",true),facilityToday),
    ];
   },
+  /** Without an approved pathway nobody can be enrolled: said when the form opens, not after it is filled in. */
+  createAbout:(_v,lang)=>pathwayPick.size?null:{notes:[],warn:lang==="fr"?"Aucun parcours approuvé n'a été trouvé pour cette clinique : aucun patient ne peut être inscrit. Il se propose et s'approuve dans le poste des spécialités."
+   :"No approved pathway was found for this clinic, so no patient can be enrolled. It is proposed and approved in the specialty workbench."},
   create:async(v,key)=>{
    const patientRef=trim(v.f0),pathwayId=pathwayPick.get(v.pathway??""),clinician=staffPick.get(v.clinician??"");
    if(!patientRef||!pathwayId||!clinician||!v.start)return bad("invalid_enrolment");

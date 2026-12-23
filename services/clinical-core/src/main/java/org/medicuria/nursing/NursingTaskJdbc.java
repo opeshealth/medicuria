@@ -9,6 +9,8 @@ import org.medicuria.nursing.NursingDb.Coding;
 import org.medicuria.nursing.NursingDb.Refused;
 import org.medicuria.registration.api.ReceptionTaskDefaults;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.WorkflowRule;
+import org.medicuria.workflowrules.WorkflowRules;
 
 /**
  * M10 inpatient nursing tasks (V082) in the shape of an HL7 FHIR R4 Task. Lifecycle PLANNED -> ASSIGNED (re-assignable) -> PERFORMED ->
@@ -16,8 +18,9 @@ import org.medicuria.security.TrustedAccessContext;
  * version, and writes an append-only ledger row plus an outbox event in one transaction.
  *  - A task can only be created for a category that has an ACTIVE governed policy (V080, empty by default); the policy values are snapshotted
  *    onto the task, so a later policy change never rewrites history.
- *  - Assignment needs the assignee to be on a PUBLISHED shift, and recording an outcome needs the performer to be the assignee AND on shift,
- *    both through the M24 shift-authority feed contract; a stale or unreadable feed refuses the command (fail closed).
+ *  - Recording an outcome needs the performer to be the assignee. The published shift of the assignee and of the performer (M24 shift-authority
+ *    feed contract) is recorded when there is one. Without one, or when the roster cannot be read, the rule nursing.task_without_verified_shift
+ *    (on by default) lets the work go on (V1455); off: the command is refused. A person whom HR has stopped is refused in both cases.
  *  - Independent verification (verifier != performer) exists only for categories whose policy marks it; it is also a database constraint.
  *  - Overdue is COMPUTED (stored due instant + snapshotted grace + the database clock), never stored and never taken from client time.
  *  - Overdue CRITICAL tasks are escalated through the transactional outbox (event nursing_task.escalation_required, PHI-free, set once);
@@ -25,7 +28,7 @@ import org.medicuria.security.TrustedAccessContext;
  *  - V496 (directed tasks): the head of department or an administrator assigns a task to a named nurse, for a patient on a stay or for
  *    the ward (no patient), with instructions, a due instant and a priority, optionally in the same command as the creation. Patient
  *    tasks need nursing_task:create / nursing_task:assign; ward tasks may also be created and (re)assigned with nursing_task:ward_assign
- *    (administrators: no patient data). The assignee must be on a published shift now or at the due instant. The assigned nurse
+ *    (administrators: no patient data). The assignee's published shift is the one now or at the due instant. The assigned nurse
  *    accepts the task (ACCEPTED, set once per assignment; a reassignment to another nurse clears it). The assigner reads the
  *    status of everything they assigned (assignedByMe). Every step is ledgered, outboxed and hash-chain audited.
  */
@@ -97,14 +100,25 @@ public final class NursingTaskJdbc {
   NursingDb.exec(c,"INSERT INTO nursing_task_events (tenant_id,facility_id,task_id,seq,command_id,event_type,actor_id,occurred_at,shift_id,target_actor_id,reason_code,authorization_ref,note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
    a.tenantId(),a.facilityId(),task,seq,command,type,a.actorId(),at,shift,target,reason,authRef,note);
  }
- private UUID shiftOf(UUID actor,Instant at,String refusal){
-  return shifts.covering(actor,at).orElseThrow(()->new Refused(refusal)).shiftId();
+ /** What the roster and HR say about the caller now. A person whom HR has stopped goes no further, whatever the hospital's rule says. */
+ private ShiftAuthority.Standing ownShift(UUID actor,Instant now){
+  var s=shifts.standing(actor,now);
+  if("WITHHELD".equals(s.check()))throw new Refused("withheld_by_hr");
+  return s;
  }
- /** The assignee's published shift now, or else the one covering the due instant (work planned for the coming shift). Fail closed. */
- private UUID assigneeShift(UUID assignee,Instant now,Instant due){
-  Optional<ShiftAuthority.Shift> s=shifts.covering(assignee,now);
-  if(s.isEmpty()&&due!=null&&due.isAfter(now))s=shifts.covering(assignee,due);
-  return s.orElseThrow(()->new Refused("assignee_not_on_shift")).shiftId();
+ /** The assignee's published shift now, or else the one covering the due instant (work planned for the coming shift). */
+ private ShiftAuthority.Standing assigneeShift(Connection c,TrustedAccessContext a,UUID assignee,Instant now,Instant due) throws SQLException {
+  var s=shifts.standing(assignee,now);
+  if("NOT_ON_ROSTER".equals(s.check())&&due!=null&&due.isAfter(now))s=shifts.standing(assignee,due);
+  // the person who assigns is not told what HR recorded about a colleague
+  if("WITHHELD".equals(s.check()))throw new Refused("assignee_not_on_shift");
+  allowed(c,a,s,"assignee_not_on_shift");
+  return s;
+ }
+ /** Without a verified shift the step goes on only while the hospital allows it; the database checks the row against the same rule (V1455). */
+ private static void allowed(Connection c,TrustedAccessContext a,ShiftAuthority.Standing s,String refusal) throws SQLException {
+  if(s.shiftId()!=null||WorkflowRules.on(c,a,WorkflowRule.NURSING_TASK_WITHOUT_VERIFIED_SHIFT))return;
+  throw new Refused("ROSTER_UNREADABLE".equals(s.check())?"shift_authority_unavailable":refusal);
  }
  private static boolean has(TrustedAccessContext a,String capability){return a.capabilities().contains(capability);}
  /** The desk works on its own tasks: which ones those are is decided by {@link #requireDeskTask}. */
@@ -189,10 +203,10 @@ public final class NursingTaskJdbc {
    UUID created=UUID.randomUUID();event(c,a,id,created,"CREATED",now,null,null,null);
    NursingDb.outbox(c,a,"nursing_task",id,1,"nursing_task.created",command,authRef,"\"categoryCode\":"+NursingJson.quote(in.category().code())+(ward?",\"wardLevel\":true":""));
    if(in.assignee()==null)return new Result(id,"PLANNED",1,false);
-   // created and assigned in ONE transaction: a refused assignment (assignee not on shift) leaves no half-made task behind
-   UUID shift=assigneeShift(in.assignee(),now,due);
-   bump(c,"status='ASSIGNED',assigned_to=?,assigned_by=?,assigned_at=?,assignment_shift_id=?",1,id,in.assignee(),a.actorId(),now,shift);
-   event(c,a,id,UUID.randomUUID(),"ASSIGNED",now,shift,in.assignee(),null);
+   // created and assigned in ONE transaction: a refused assignment leaves no half-made task behind
+   var shift=assigneeShift(c,a,in.assignee(),now,due);
+   bump(c,"status='ASSIGNED',assigned_to=?,assigned_by=?,assigned_at=?,assignment_shift_id=?,assignment_shift_check=?",1,id,in.assignee(),a.actorId(),now,shift.shiftId(),shift.check());
+   event(c,a,id,UUID.randomUUID(),"ASSIGNED",now,shift.shiftId(),in.assignee(),null);
    NursingDb.outbox(c,a,"nursing_task",id,2,"nursing_task.assigned",command,authRef,null);
    return new Result(id,"ASSIGNED",2,false);
   });
@@ -208,12 +222,12 @@ public final class NursingTaskJdbc {
    if(replayed(c,command,taskId,Set.of("ASSIGNED","REASSIGNED")))return now(c,taskId,true);
    if(!Set.of("PLANNED","ASSIGNED").contains(t.status()))throw new Refused("task_state");
    if(t.version()!=expectedVersion)throw new Refused("version_conflict");
-   UUID shift=assigneeShift(assignee,now,t.dueAt());
+   var shift=assigneeShift(c,a,assignee,now,t.dueAt());
    boolean re="ASSIGNED".equals(t.status());
    // a reassignment to ANOTHER nurse clears the acceptance; the same nurse keeps it
-   bump(c,"status='ASSIGNED',assigned_to=?,assigned_by=?,assigned_at=?,assignment_shift_id=?,accepted_by=CASE WHEN assigned_to IS NOT DISTINCT FROM ?::uuid THEN accepted_by END,accepted_at=CASE WHEN assigned_to IS NOT DISTINCT FROM ?::uuid THEN accepted_at END",
-    expectedVersion,taskId,assignee,a.actorId(),now,shift,assignee,assignee);
-   event(c,a,taskId,command,re?"REASSIGNED":"ASSIGNED",now,shift,assignee,null);
+   bump(c,"status='ASSIGNED',assigned_to=?,assigned_by=?,assigned_at=?,assignment_shift_id=?,assignment_shift_check=?,accepted_by=CASE WHEN assigned_to IS NOT DISTINCT FROM ?::uuid THEN accepted_by END,accepted_at=CASE WHEN assigned_to IS NOT DISTINCT FROM ?::uuid THEN accepted_at END",
+    expectedVersion,taskId,assignee,a.actorId(),now,shift.shiftId(),shift.check(),assignee,assignee);
+   event(c,a,taskId,command,re?"REASSIGNED":"ASSIGNED",now,shift.shiftId(),assignee,null);
    NursingDb.outbox(c,a,"nursing_task",taskId,expectedVersion+1,re?"nursing_task.reassigned":"nursing_task.assigned",command,authRef,null);
    return new Result(taskId,"ASSIGNED",expectedVersion+1,false);
   });
@@ -221,8 +235,8 @@ public final class NursingTaskJdbc {
 
  /**
   * The assigned nurse accepts the task (set once per assignment). Acceptance is an acknowledgement, so no shift is needed to give it.
-  * V1159: the desk permission starts a reception task nobody holds: it is given to the caller (who must be on a published shift, like any
-  * assignee) and accepted in one transaction, so the version advances by two.
+  * V1159: the desk permission starts a reception task nobody holds: it is given to the caller (whose shift is checked like any
+  * assignee's) and accepted in one transaction, so the version advances by two.
   */
  public Result accept(TrustedAccessContext a,UUID command,UUID taskId,long expectedVersion,Instant now){
   if(!has(a,"nursing_task:perform")&&!has(a,DESK))throw new Refused("permission_denied");
@@ -233,9 +247,9 @@ public final class NursingTaskJdbc {
    if(claim||deskOnly(a))requireDeskTask(c,a,taskId,t);
    if(claim){
     if(t.version()!=expectedVersion)throw new Refused("version_conflict");
-    UUID shift=shiftOf(a.actorId(),now,"not_on_shift");
-    bump(c,"status='ASSIGNED',assigned_to=?,assigned_by=?,assigned_at=?,assignment_shift_id=?",expectedVersion,taskId,a.actorId(),a.actorId(),now,shift);
-    event(c,a,taskId,UUID.randomUUID(),"ASSIGNED",now,shift,a.actorId(),null);
+    var shift=ownShift(a.actorId(),now);allowed(c,a,shift,"not_on_shift");
+    bump(c,"status='ASSIGNED',assigned_to=?,assigned_by=?,assigned_at=?,assignment_shift_id=?,assignment_shift_check=?",expectedVersion,taskId,a.actorId(),a.actorId(),now,shift.shiftId(),shift.check());
+    event(c,a,taskId,UUID.randomUUID(),"ASSIGNED",now,shift.shiftId(),a.actorId(),null);
     NursingDb.outbox(c,a,"nursing_task",taskId,expectedVersion+1,"nursing_task.assigned",command,authRef,null);
     bump(c,"accepted_by=?,accepted_at=?",expectedVersion+1,taskId,a.actorId(),now);
     event(c,a,taskId,command,"ACCEPTED",now,null,null,null);
@@ -265,7 +279,8 @@ public final class NursingTaskJdbc {
  /**
   * Handover transfer (called by NursingHandoverJdbc inside the acknowledging transaction): every listed task still ASSIGNED to the sender
   * moves to the receiving nurse, who is recorded as having accepted it (she acknowledged the handover that names it). Tasks that are no
-  * longer open, unassigned or held by somebody else are left as they are. Returns the ids that moved.
+  * longer open, unassigned or held by somebody else are left as they are. Without a verified shift of the receiver none is recorded: the sender's
+  * shift is not theirs, and the handover itself says what the roster answered. Returns the ids that moved.
   */
  static List<UUID> transferOnHandover(Connection c,TrustedAccessContext receiver,UUID handoverId,UUID decisionCommand,UUID sender,UUID patient,List<UUID> taskIds,UUID receiverShift,Instant now,String authRef) throws SQLException {
   List<UUID> moved=new ArrayList<>();
@@ -273,7 +288,7 @@ public final class NursingTaskJdbc {
    T t;
    try{t=lock(c,id);}catch(Refused r){continue;}
    if(!"ASSIGNED".equals(t.status())||!sender.equals(t.assignedTo())||!patient.equals(t.patient()))continue;
-   if(NursingDb.exec(c,"UPDATE nursing_tasks SET assigned_to=?,assigned_at=?,assignment_shift_id=COALESCE(?::uuid,assignment_shift_id),accepted_by=?,accepted_at=?,handover_id=?,version=version+1 WHERE task_id=? AND version=?",
+   if(NursingDb.exec(c,"UPDATE nursing_tasks SET assigned_to=?,assigned_at=?,assignment_shift_id=?,assignment_shift_check=NULL,accepted_by=?,accepted_at=?,handover_id=?,version=version+1 WHERE task_id=? AND version=?",
      receiver.actorId(),now,receiverShift,receiver.actorId(),now,handoverId,id,t.version())!=1)throw new Refused("version_conflict");
    UUID cmd=UUID.nameUUIDFromBytes((decisionCommand+":"+id).getBytes(java.nio.charset.StandardCharsets.UTF_8));
    int seq;
@@ -286,11 +301,11 @@ public final class NursingTaskJdbc {
   return moved;
  }
 
- /** Record that the task was performed. Only the assignee, on a published shift. */
+ /** Record that the task was performed. Only the assignee. */
  public Result perform(TrustedAccessContext a,UUID command,UUID taskId,long expectedVersion,String note,Instant now){
   if(!has(a,"nursing_task:perform")&&!has(a,DESK))throw new Refused("permission_denied");
   if(note!=null&&(note.isBlank()||note.length()>500))throw new Refused("invalid_note");
-  UUID shift=shiftOf(a.actorId(),now,"not_on_shift");
+  var shift=ownShift(a.actorId(),now);
   return NursingDb.tx(connections,c->{
    T t=lock(c,taskId);
    if(replayed(c,command,taskId,Set.of("PERFORMED")))return now(c,taskId,true);
@@ -298,10 +313,11 @@ public final class NursingTaskJdbc {
    if(!"ASSIGNED".equals(t.status()))throw new Refused("task_state");
    if(!a.actorId().equals(t.assignedTo()))throw new Refused("not_assignee");
    if(t.version()!=expectedVersion)throw new Refused("version_conflict");
-   bump(c,"status='PERFORMED',outcome_by=?,outcome_at=?,outcome_shift_id=?,outcome_note=?",expectedVersion,taskId,a.actorId(),now,shift,note==null?null:note.strip());
-   event(c,a,taskId,command,"PERFORMED",now,shift,null,null);
+   allowed(c,a,shift,"not_on_shift");
+   bump(c,"status='PERFORMED',outcome_by=?,outcome_at=?,outcome_shift_id=?,outcome_shift_check=?,outcome_note=?",expectedVersion,taskId,a.actorId(),now,shift.shiftId(),shift.check(),note==null?null:note.strip());
+   event(c,a,taskId,command,"PERFORMED",now,shift.shiftId(),null,null);
    NursingDb.outbox(c,a,"nursing_task",taskId,expectedVersion+1,"nursing_task.performed",command,authRef,null);
-   spawnNext(c,a,command,t,taskId,now);
+   spawnNext(c,a,command,t,taskId,shift,now);
    return new Result(taskId,"PERFORMED",expectedVersion+1,false);
   });
  }
@@ -310,15 +326,16 @@ public final class NursingTaskJdbc {
  public Result notDone(TrustedAccessContext a,UUID command,UUID taskId,long expectedVersion,String reasonCode,String note,Instant now){
   NursingDb.need(a,"nursing_task:perform");NursingDb.reason(reasonCode);
   if(note!=null&&(note.isBlank()||note.length()>500))throw new Refused("invalid_note");
-  UUID shift=shiftOf(a.actorId(),now,"not_on_shift");
+  var shift=ownShift(a.actorId(),now);
   return NursingDb.tx(connections,c->{
    T t=lock(c,taskId);
    if(replayed(c,command,taskId,Set.of("NOT_DONE")))return now(c,taskId,true);
    if(!"ASSIGNED".equals(t.status()))throw new Refused("task_state");
    if(!a.actorId().equals(t.assignedTo()))throw new Refused("not_assignee");
    if(t.version()!=expectedVersion)throw new Refused("version_conflict");
-   bump(c,"status='NOT_DONE',outcome_by=?,outcome_at=?,outcome_shift_id=?,outcome_note=?,exception_reason_code=?",expectedVersion,taskId,a.actorId(),now,shift,note==null?null:note.strip(),reasonCode);
-   event(c,a,taskId,command,"NOT_DONE",now,shift,null,reasonCode);
+   allowed(c,a,shift,"not_on_shift");
+   bump(c,"status='NOT_DONE',outcome_by=?,outcome_at=?,outcome_shift_id=?,outcome_shift_check=?,outcome_note=?,exception_reason_code=?",expectedVersion,taskId,a.actorId(),now,shift.shiftId(),shift.check(),note==null?null:note.strip(),reasonCode);
+   event(c,a,taskId,command,"NOT_DONE",now,shift.shiftId(),null,reasonCode);
    NursingDb.outbox(c,a,"nursing_task",taskId,expectedVersion+1,"nursing_task.not_done",command,authRef,null);
    return new Result(taskId,"NOT_DONE",expectedVersion+1,false);
   });
@@ -327,7 +344,7 @@ public final class NursingTaskJdbc {
  /** Independent verification, only for tasks whose governed policy marks it; the verifier must differ from the performer. */
  public Result verify(TrustedAccessContext a,UUID command,UUID taskId,long expectedVersion,Instant now){
   NursingDb.need(a,"nursing_task:verify");
-  UUID shift=shiftOf(a.actorId(),now,"not_on_shift");
+  var shift=ownShift(a.actorId(),now);
   return NursingDb.tx(connections,c->{
    T t=lock(c,taskId);
    if(replayed(c,command,taskId,Set.of("VERIFIED")))return now(c,taskId,true);
@@ -335,8 +352,9 @@ public final class NursingTaskJdbc {
    if(!t.requiresVerification())throw new Refused("verification_not_required");
    if(a.actorId().equals(t.outcomeBy()))throw new Refused("independent_verification_required");
    if(t.version()!=expectedVersion)throw new Refused("version_conflict");
+   allowed(c,a,shift,"not_on_shift");
    bump(c,"status='REVIEWED',verified_by=?,verified_at=?",expectedVersion,taskId,a.actorId(),now);
-   event(c,a,taskId,command,"VERIFIED",now,shift,null,null);
+   event(c,a,taskId,command,"VERIFIED",now,shift.shiftId(),null,null);
    NursingDb.outbox(c,a,"nursing_task",taskId,expectedVersion+1,"nursing_task.verified",command,authRef,null);
    return new Result(taskId,"REVIEWED",expectedVersion+1,false);
   });
@@ -399,8 +417,10 @@ public final class NursingTaskJdbc {
   *  Number of times"): same assignee, patient/visit and governed policy snapshot, due one interval after
   *  this occurrence. The deterministic derived command id plus the series+index existence check make a
   *  replayed perform harmless. The assignee shift is not re-checked for a future occurrence: the task
-  *  still needs accepting when its shift comes. */
- void spawnNext(Connection c,TrustedAccessContext a,UUID command,T t,UUID taskId,Instant now) throws SQLException {
+  *  still needs accepting when its shift comes. An occurrence assigned without a verified shift takes the one of the
+  *  assignee who has just recorded it (holder; null for a department task), so that a series begun before the hospital
+  *  asked for a shift can go on. */
+ void spawnNext(Connection c,TrustedAccessContext a,UUID command,T t,UUID taskId,ShiftAuthority.Standing holder,Instant now) throws SQLException {
   if(t.repeatInterval==null||t.repeatStopped||t.repeatTotal==null||t.repeatIndex>=t.repeatTotal)return;
   UUID series=t.seriesId!=null?t.seriesId:taskId;
   try(PreparedStatement s=c.prepareStatement("SELECT task_id FROM nursing_tasks WHERE series_id=? AND repeat_index=?")){
@@ -424,12 +444,14 @@ public final class NursingTaskJdbc {
   UUID nextCommand=UUID.nameUUIDFromBytes((command+"|repeat|"+(t.repeatIndex+1)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
   Instant nextDue=t.dueAt.plus(repeatGap(t.repeatInterval));
   boolean assigned=assignedTo!=null;
+  if(assignShift==null&&holder!=null)assignShift=holder.shiftId();
+  String assignCheck=assignShift!=null?"VERIFIED":holder==null?null:holder.check();
   NursingDb.exec(c,"INSERT INTO nursing_tasks (tenant_id,facility_id,task_id,command_id,patient_id,encounter_id,care_plan_id,category_system,category_code,category_display,description,priority,status,due_at,policy_id,policy_version,grace_seconds,is_critical,requires_verification,escalate_after_seconds,version,authorization_ref,created_by,created_at,ward_id,instructions,series_id,repeat_interval_code,repeat_total,repeat_index,assigned_to,assigned_by,assigned_at,assignment_shift_id,department_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'PLANNED',?,?,?,?,?,?,?,1,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
    a.tenantId(),a.facilityId(),nextId,nextCommand,patient,encounter,carePlan,catSys,catCode,catDisp,description,priority,nextDue,
    policy,polVer,grace,critical,requiresVerification,escAfter,authRef,a.actorId(),now,ward,instructions,series,t.repeatInterval,t.repeatTotal,t.repeatIndex+1,null,null,null,null,t.department);
   event(c,a,nextId,nextCommand,"CREATED",now,null,null,null);
   // inserted PLANNED (R082 m10_task_insert admits only PLANNED rows) and assigned in the same transaction, as create() does
-  if(assigned)bump(c,"status='ASSIGNED',assigned_to=?,assigned_by=?,assigned_at=?,assignment_shift_id=?,assigned_staff_id=?",1,nextId,assignedTo,assignedBy,assignedAt,assignShift,assignedStaff);
+  if(assigned)bump(c,"status='ASSIGNED',assigned_to=?,assigned_by=?,assigned_at=?,assignment_shift_id=?,assignment_shift_check=?,assigned_staff_id=?",1,nextId,assignedTo,assignedBy,assignedAt,assignShift,assignCheck,assignedStaff);
   NursingDb.outbox(c,a,"nursing_task",nextId,1,"nursing_task.created",nextCommand,authRef,"\"categoryCode\":"+NursingJson.quote(catCode));
   if(assigned){
    event(c,a,nextId,UUID.randomUUID(),"ASSIGNED",now,assignShift,assignedTo,null);
@@ -443,7 +465,7 @@ public final class NursingTaskJdbc {
  public Result skipRound(TrustedAccessContext a,UUID command,UUID taskId,long expectedVersion,String reasonCode,String note,Instant now){
   NursingDb.need(a,"nursing_task:perform");NursingDb.reason(reasonCode);
   if(note!=null&&(note.isBlank()||note.length()>500))throw new Refused("invalid_note");
-  UUID shift=shiftOf(a.actorId(),now,"not_on_shift");
+  var shift=ownShift(a.actorId(),now);
   return NursingDb.tx(connections,c->{
    T t=lock(c,taskId);
    if(replayed(c,command,taskId,Set.of("ROUND_SKIPPED")))return now(c,taskId,true);
@@ -452,10 +474,11 @@ public final class NursingTaskJdbc {
    if(!a.actorId().equals(t.assignedTo()))throw new Refused("not_assignee");
    if(t.version()!=expectedVersion)throw new Refused("version_conflict");
    String n=note==null?null:note.strip();
-   bump(c,"status='NOT_DONE',outcome_by=?,outcome_at=?,outcome_shift_id=?,outcome_note=?,exception_reason_code=?",expectedVersion,taskId,a.actorId(),now,shift,n,reasonCode);
-   eventNote(c,a,taskId,command,"ROUND_SKIPPED",now,shift,null,reasonCode,n);
+   allowed(c,a,shift,"not_on_shift");
+   bump(c,"status='NOT_DONE',outcome_by=?,outcome_at=?,outcome_shift_id=?,outcome_shift_check=?,outcome_note=?,exception_reason_code=?",expectedVersion,taskId,a.actorId(),now,shift.shiftId(),shift.check(),n,reasonCode);
+   eventNote(c,a,taskId,command,"ROUND_SKIPPED",now,shift.shiftId(),null,reasonCode,n);
    NursingDb.outbox(c,a,"nursing_task",taskId,expectedVersion+1,"nursing_task.round_skipped",command,authRef,null);
-   spawnNext(c,a,command,t,taskId,now);
+   spawnNext(c,a,command,t,taskId,shift,now);
    return new Result(taskId,"NOT_DONE",expectedVersion+1,false);
   });
  }

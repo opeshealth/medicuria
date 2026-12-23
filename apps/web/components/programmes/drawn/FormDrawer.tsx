@@ -36,6 +36,8 @@ export type FormSpec={
 export function FormDrawer({spec,lang,onClose}:{spec:FormSpec;lang:Lang;onClose:()=>void}){
  const w=W[lang],id=useId(),box=useRef<HTMLDivElement>(null);
  const [vals,setVals]=useState<Record<string,string>>(spec.values??{});
+ /** The patient the chosen case names. A patient chosen by hand stays in view, so that a wrong choice can be changed. */
+ const [ofCase,setOfCase]=useState("");
  const [err,setErr]=useState(""),[busy,setBusy]=useState(false);
  useEffect(()=>{
   const back=document.activeElement as HTMLElement|null;
@@ -70,7 +72,7 @@ export function FormDrawer({spec,lang,onClose}:{spec:FormSpec;lang:Lang;onClose:
  // Another patient has other orders.
  const setPatient=(k:string,v:string)=>setVals(x=>({...x,[k]:v,ownerRef:""}));
  // The chosen case also names its patient, so the patient is not asked a second time.
- const setCase=(k:string,c:CaseChoice|null)=>setVals(x=>({...x,[k]:c?.value??"",...(spec.order&&c&&c.patient!==x.patientRef?{patientRef:c.patient,ownerRef:""}:{}),...(c&&spec.cases?caseFills(spec.cases.screen,c):{})}));
+ const setCase=(k:string,c:CaseChoice|null)=>{setOfCase(c?.patient??"");setVals(x=>({...x,[k]:c?.value??"",...(spec.order&&c&&c.patient!==x.patientRef?{patientRef:c.patient,ownerRef:""}:{}),...(c&&spec.cases?caseFills(spec.cases.screen,c):{})}));};
  const control=(f:Field)=>{
   const name=id+f.k,v=vals[f.k]??"";
   if(f.type==="select")return <select id={name} name={f.k} value={v} required={f.req} aria-required={f.req} onChange={e=>set(f.k,e.target.value)}><option value="">—</option>{f.opts.map(o=><option key={o} value={o}>{L2(o,lang)}</option>)}</select>;
@@ -84,7 +86,7 @@ export function FormDrawer({spec,lang,onClose}:{spec:FormSpec;lang:Lang;onClose:
      <button type="button" className="button-secondary b" onClick={onClose}><X aria-hidden="true"/><span>{w.close}</span></button></div>
     {spec.intro&&<p className="fnote">{spec.intro}</p>}
     {spec.notConnected&&<p className={css.nc} role="status">{w.notConnectedLine}{spec.notConnected}</p>}
-    {spec.order&&!spec.order.patient&&!spec.fields.some(isPatientField)&&!(spec.cases&&vals.patientRef)&&<PatientCombobox id={id+"patient"} value={vals.patientRef??""} onChange={v=>setPatient("patientRef",v)} lang={lang}/>}
+    {spec.order&&!spec.order.patient&&!spec.fields.some(isPatientField)&&!(ofCase&&vals.patientRef===ofCase)&&<PatientCombobox id={id+"patient"} value={vals.patientRef??""} onChange={v=>setPatient("patientRef",v)} lang={lang}/>}
     {spec.fields.map(f=>isPatientField(f)
      ?<PatientCombobox key={f.k} id={id+f.k} value={vals[f.k]??""} onChange={v=>setPatient(f.k,v)} lang={lang}/>
      :spec.cases&&isCaseField(f)

@@ -121,7 +121,7 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
    <FormSection legend={t.propose} columns={2}>
     {kinds.length>1&&<Field label={t.kind} lang={lang} wide><select value={kind} onChange={e=>{setKind(e.target.value as Kind);setFormError("");}}>{kinds.map(k=><option key={k} value={k}>{t.kinds[k]}</option>)}</select></Field>}
     {FIELDS[kind].map(input)}
-    {kind==="COMPATIBILITY"&&<><Field label={t.crossmatchRequired} lang={lang}><select value={f.crossmatchRequired??"false"} onChange={e=>set("crossmatchRequired")(e.target.value)}><option value="false">{t.no}</option><option value="true">{t.yes}</option></select></Field>{input("crossmatchAcceptedResult")}</>}
+    {kind==="COMPATIBILITY"&&<><Field label={t.crossmatchRequired} lang={lang}><select value={f.crossmatchRequired??"false"} onChange={e=>{const yes=e.target.value==="true";set("crossmatchRequired")(e.target.value);/* The code the "New cross-match" form sends for "Compatible"; it can be changed. */if(yes&&!f.crossmatchAcceptedResult)set("crossmatchAcceptedResult")("COMPATIBLE");}}><option value="false">{t.no}</option><option value="true">{t.yes}</option></select></Field>{input("crossmatchAcceptedResult")}</>}
     {input("source")}
     <FacilityDateTimeInput label={t.from} lang={lang} required value={f.from??""} onChange={set("from")}/>
     <FacilityDateTimeInput label={t.until} lang={lang} required value={f.until??""} onChange={set("until")}/>

@@ -60,7 +60,7 @@ final class DecisionNotices {
  static void checkJob(Db db,Actor a,UUID cmd,Object staffNumber){
   write(db,a,cmd,null,Job.ADMINISTRATOR,"Check this person’s job: "+staffNumber+" / Vérifiez la fonction de cette personne : "+staffNumber,
    "This person moved to another department or post. Their sign-in still has the rights of the earlier job. Check the job on Staff accounts.\n"
-   +"Cette personne a changé de service ou de poste. Sa connexion garde les droits de l’ancienne fonction. Vérifiez la fonction dans Comptes du personnel.","/workforce/staff-accounts");
+   +"Cette personne a changé de service ou de poste. Sa connexion garde les droits de l’ancienne fonction. Vérifiez la fonction dans Comptes du personnel.","/workforce/access/workforce-accounts");
  }
  /** Tells the person that their approved leave was ended early; lastDay is null when the whole leave was cancelled. */
  static void leaveEnded(Db db,Actor a,UUID cmd,Object from,Object to,LocalDate lastDay,Object person){

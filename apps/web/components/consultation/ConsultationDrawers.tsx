@@ -19,7 +19,7 @@ import {prescribeAgain} from "../../lib/medication/prescribe-again.mjs";
 import {imaging} from "../../lib/imaging/client";
 import {asksPregnancy,needsPregnancyReason,PREGNANCY_ANSWERS,protocolQuestions,SCREEN_OUTCOMES} from "../../lib/imaging/screening";
 import {intentIds,uuidV4} from "../../lib/uuid";
-import {fromResult,idFrom,notSavedMessage,type Outcome} from "./drawer-commands";
+import {draftStillOpen,fromResult,idFrom,notSavedMessage,type Outcome} from "./drawer-commands";
 import {showDate} from "../../lib/facility-profile";
 import {PrintFooter,PrintLetterhead,PrintPatient,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
@@ -449,17 +449,20 @@ export function ConsultationDrawers({
    const matched=!sent.sent&&sent.reason==="allergy_match_reason_required"?sent.matches??[]:[];
    setUnknownAsk(missing);setUnknownTicked(false);
    if(matched.length)setMatchAsk(matched);else if(!waiting){setMatchAsk([]);setMatchWhy("");}
-   unsent.current=waiting?{intent,orderId:o.value.orderId}:null;
    // The allergies stay ticked while only another tick is missing; otherwise the next prescription asks both again.
    if(waiting){if(!sent.sent&&sent.reason==="interaction_not_acknowledged")setIxAsk(true);}else{setAllergyTurn(n=>n+1);setIxTicked(false);}
    // The medicine's name and the review flag are the service's: read back, never composed here.
    const d=await medicationCall<Record<string,unknown>>("GET","detail/"+o.value.orderId);
    const text=(k:string)=>d.ok&&typeof d.data?.[k]==="string"?d.data[k] as string:"";
-   onRxSaved({orderId:o.value.orderId,medication:text("medicationDisplay"),doseLine:`${dose.value} ${dose.unitCode} · ${routeWords(order.route.code,locale)} · ${order.frequency.code}`,status:text("status")||(sent.sent?"AUTHORIZED":o.value.status),priority:rx.priority,
+   // The answer to the signature can be lost although it was recorded: what the service holds decides. While it is still a draft, or could not be
+   // read, the next press goes on with this prescription instead of writing the same medicine a second time.
+   const went=sent.sent||text("status")==="AUTHORIZED";
+   unsent.current=!went&&(waiting||draftStillOpen(d.ok?d.data:null))?{intent,orderId:o.value.orderId}:null;
+   onRxSaved({orderId:o.value.orderId,medication:text("medicationDisplay"),doseLine:`${dose.value} ${dose.unitCode} · ${routeWords(order.route.code,locale)} · ${order.frequency.code}`,status:text("status")||(went?"AUTHORIZED":o.value.status),priority:rx.priority,
     openStop:false,reviewRequired:d.ok&&d.data?.reviewRequired===true,updatedAt:new Date().toISOString()});
    announceQueueChanged(); // this tab and other open billing tabs
    setTried(false);
-   setFeedback(sent.sent?{ok:true,msg:fr?"Prescription envoyée à la pharmacie.":"Prescription sent to the pharmacy."}:{ok:false,msg:notSentText(sent.reason,fr)});
+   setFeedback(sent.sent||went?{ok:true,msg:fr?"Prescription envoyée à la pharmacie.":"Prescription sent to the pharmacy."}:{ok:false,msg:notSentText(sent.reason,fr)});
   }finally{setBusy(false);}
  }
 
@@ -484,7 +487,7 @@ export function ConsultationDrawers({
    announceQueueChanged(); // this tab and other open billing tabs
    setFeedback({ok:true,msg:fr?"Demande d’analyses envoyée au laboratoire.":"Laboratory order sent to the laboratory."});
    // Sent: the ticks and the words of this order are cleared, so the next order never repeats them.
-   setLabSelected([]);setLabIndication("");setLabPaper("");setLabFasting(false);
+   setLabSelected([]);setLabIndication("");setLabPaper("");setLabFasting(false);setLabPriority("ROUTINE");
    return true;
   }finally{setBusy(false);}
  }
@@ -520,7 +523,7 @@ export function ConsultationDrawers({
    const read=(k:string)=>d.ok&&typeof d.data?.[k]==="string"?d.data[k] as string:"";
    onImgSaved({requestId:o.value,accessionNumber:read("accessionNumber"),procedureDisplay:request.procedureDisplay,modalityCode:imgExam.exam.modalityCode,priority:imgPriority,lifecycleState:read("lifecycleState"),screeningState:read("screeningState")});
    announceQueueChanged(); // this tab and other open billing tabs
-   setImgExam(null);setImgQuestion("");setImgPaper("");setImgContrast(false);setScrAnswers({});setScrOutcome("");setScrWhy("");setTried(false);
+   setImgExam(null);setImgQuestion("");setImgPaper("");setImgContrast(false);setImgPriority("ROUTINE");setScrAnswers({});setScrOutcome("");setScrWhy("");setTried(false);
    setFeedback({ok:true,msg:scrOutcome==="CLEARED"?(fr?"Demande d’imagerie envoyée à la radiologie.":"Imaging request sent to radiology.")
     :(fr?"Demande d’imagerie envoyée ; la sécurité doit être revue avant la programmation.":"Imaging request sent; the safety screening must be reviewed before it can be scheduled.")});
   }finally{setBusy(false);}

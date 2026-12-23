@@ -12,26 +12,30 @@ import {Acts,Btn,Drawer,Field,cx,dayWords} from "../dashboards/doctor/drawn/Kit"
 import {PatientTaskLink} from "./PatientTaskLink";
 
 const T={
- en:{title:"Follow-up",date:"Date *",reason:"Why should the patient come back? *",phone:"Phone to call if missed",save:"Save follow-up",needDate:"Choose the date.",needWhy:"Write why the patient should come back.",
+ en:{title:"Follow-up",date:"Date *",reason:"Why should the patient come back? *",phone:"Phone to call if missed",save:"Save follow-up",needDate:"Choose the date.",needWhy:"Write why the patient should come back.",needPhone:"Enter the phone number with digits only, without words.",
   soon:"Choose a day",days:[[7,"In 1 week"],[14,"In 2 weeks"],[28,"In 4 weeks"],[84,"In 12 weeks"]],done:"Follow-up saved for {d}. Reception sees it and gives the time.",full:"Book a time",
   lost:"The answer did not arrive. Press again: it is never recorded twice."},
- fr:{title:"Suivi",date:"Date *",reason:"Pourquoi le patient doit-il revenir\u00a0? *",phone:"Téléphone à appeler en cas d’absence",save:"Enregistrer le suivi",needDate:"Choisissez la date.",needWhy:"Indiquez pourquoi le patient doit revenir.",
+ fr:{title:"Suivi",date:"Date *",reason:"Pourquoi le patient doit-il revenir\u00a0? *",phone:"Téléphone à appeler en cas d’absence",save:"Enregistrer le suivi",needDate:"Choisissez la date.",needWhy:"Indiquez pourquoi le patient doit revenir.",needPhone:"Saisissez le numéro de téléphone avec des chiffres uniquement, sans mots.",
   soon:"Choisir un jour",days:[[7,"Dans 1 semaine"],[14,"Dans 2 semaines"],[28,"Dans 4 semaines"],[84,"Dans 12 semaines"]],done:"Suivi enregistré pour {d}. L’accueil le voit et donne l’heure.",full:"Réserver une heure",
   lost:"La réponse n’est pas arrivée. Appuyez de nouveau\u00a0: ce n’est jamais enregistré deux fois."}
 } as const;
 
+/** What the appointment service accepts as a phone number (scheduling-core FollowUpStore). */
+const PHONE=/^\+?[0-9 ()-]{6,32}$/;
 export function FollowUpDrawer({patient,encounter,name,lang,onClose,onSaved}:{patient:string;encounter:string;name:string;lang:"en"|"fr";onClose:()=>void;onSaved?:()=>void}){
  const t=T[lang],today=facilityToday();
  const [date,setDate]=useState(""),[reason,setReason]=useState(""),[phone,setPhone]=useState("");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState("");
  const save=async()=>{
-  const why=reason.trim();
+  const why=reason.trim(),tel=phone.replace(/[./]/g," ").trim();
   if(!date){setError(t.needDate);return;}
   if(why.length<2){setError(t.needWhy);return;}
+  // The service refuses such a number with "check the date and the reason", which does not say what is wrong.
+  if(tel&&!PHONE.test(tel)){setError(t.needPhone);return;}
   if(busy||!uuid.test(patient))return;
   setBusy(true);setError("");
   // The scheduling client keeps the key of this exact request until a definite answer, so pressing again after a lost reply makes no second follow-up.
-  const r=await api("POST","follow-ups",{body:{patientRef:patient.toLowerCase(),dueOn:date,reason:why,contactPhone:phone.trim()||null,waitlistId:null}});
+  const r=await api("POST","follow-ups",{body:{patientRef:patient.toLowerCase(),dueOn:date,reason:why,contactPhone:tel||null,waitlistId:null}});
   setBusy(false);
   if(!r.ok){setError(r.status===0||r.status>=500?t.lost:refusalWords(r.error,lang));return;}
   setDone(t.done.replace("{d}",dayWords(date,lang)));onSaved?.();

@@ -977,6 +977,7 @@
    "valuePath": "registration_sex_required",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -1237,6 +1238,7 @@
    "valuePath": "emergency_outcome_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -1626,6 +1628,7 @@
    "valuePath": "triage_emergency_handover_same_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -2405,6 +2408,7 @@
    "valuePath": "triageSecondCheck",
    "write": {
     "path": "/api/lab/proxy/order-flow-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -2631,6 +2635,7 @@
    "valuePath": "reception_emergency_visit_bypasses_payment",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -2915,6 +2920,7 @@
    "valuePath": "emergencyArrivalAlert",
    "write": {
     "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -2971,6 +2977,7 @@
    "valuePath": "reassessmentAlert",
    "write": {
     "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -3032,6 +3039,7 @@
    "valuePath": "glucoseUnit",
    "write": {
     "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -3091,6 +3099,7 @@
    "valuePath": "vitalRanges",
    "write": {
     "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -3147,6 +3156,7 @@
    "valuePath": "triage_first_look_before_call",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -3201,6 +3211,7 @@
    "valuePath": "triage_payment_before_consultation",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -3255,6 +3266,7 @@
    "valuePath": "triage_triage_before_consultation",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -3309,6 +3321,7 @@
    "valuePath": "triage_signed_assessment_before_consultation",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -3363,6 +3376,7 @@
    "valuePath": "admission_consent_required",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -3471,6 +3485,7 @@
    "valuePath": "encounter_admission_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -3525,6 +3540,7 @@
    "valuePath": "encounter_transfer_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -3579,6 +3595,7 @@
    "valuePath": "encounter_outcome_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -5361,6 +5378,7 @@
    "valuePath": "reviewActions",
    "write": {
     "path": "/api/beds/proxy/doctor-desk-settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -5674,6 +5692,7 @@
    "valuePath": "note_registration_before_signing",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -5728,6 +5747,7 @@
    "valuePath": "note_second_review_required",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -5782,6 +5802,7 @@
    "valuePath": "note_director_reads",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -6185,6 +6206,7 @@
    "valuePath": "observation_verification_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -6239,6 +6261,7 @@
    "valuePath": "observation_alert_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -6293,6 +6316,7 @@
    "valuePath": "observation_policy_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -6346,6 +6370,7 @@
    "read": "/api/clinical/observation-governance/device-verification",
    "write": {
     "path": "/api/clinical/observation-governance/device-verification",
+    "secondPersonFrom": "setting.secondPerson",
     "command": true,
     "versionFrom": "setting.version",
     "versionName": "version",
@@ -6470,6 +6495,7 @@
    "valuePath": "allergy_reconciliation_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -6547,6 +6573,7 @@
    "valuePath": "medication_reconciliation_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -6601,6 +6628,7 @@
    "valuePath": "medication_high_alert_second_check",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -6657,6 +6685,7 @@
    "valuePath": "reviewAfterHours",
    "write": {
     "path": "/api/medication/proxy/reviewSettingsChange",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -6717,6 +6746,7 @@
    "valuePath": "onceDaily",
    "write": {
     "path": "/api/medication/proxy/roundTimesChange",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -6818,6 +6848,7 @@
    "valuePath": "twiceDaily",
    "write": {
     "path": "/api/medication/proxy/roundTimesChange",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -6919,6 +6950,7 @@
    "valuePath": "threeTimesDaily",
    "write": {
     "path": "/api/medication/proxy/roundTimesChange",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -7020,6 +7052,7 @@
    "valuePath": "fourTimesDaily",
    "write": {
     "path": "/api/medication/proxy/roundTimesChange",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -7121,6 +7154,7 @@
    "valuePath": "bedtime",
    "write": {
     "path": "/api/medication/proxy/roundTimesChange",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -7224,6 +7258,7 @@
    "valuePath": "daysAhead",
    "write": {
     "path": "/api/medication/proxy/roundTimesChange",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -7325,6 +7360,7 @@
    "valuePath": "prescription_allergies_read_before_signing",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -7381,6 +7417,7 @@
    "valuePath": "prescription_unknown_inputs_doctor_may_proceed",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -7594,6 +7631,7 @@
    "valuePath": "medication_manual_dose_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -7732,6 +7770,7 @@
    "valuePath": "doses",
    "write": {
     "path": "/api/maternity/proxy/vaccine-calendar",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -8820,6 +8859,7 @@
    "valuePath": "fetalHeartLow",
    "write": {
     "path": "/api/maternity/proxy/settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -8892,6 +8932,7 @@
    "valuePath": "fetalHeartHigh",
    "write": {
     "path": "/api/maternity/proxy/settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -8964,6 +9005,7 @@
    "valuePath": "maxContractionsPer10Min",
    "write": {
     "path": "/api/maternity/proxy/settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -9036,6 +9078,7 @@
    "valuePath": "bloodLossAlertMl",
    "write": {
     "path": "/api/maternity/proxy/birth-alert-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -9090,6 +9133,7 @@
    "valuePath": "singlePersonAllowed",
    "write": {
     "path": "/api/maternity/proxy/newborn-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -9141,6 +9185,7 @@
    "valuePath": "systolicLow",
    "write": {
     "path": "/api/maternity/proxy/pressure-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -9213,6 +9258,7 @@
    "valuePath": "systolicHigh",
    "write": {
     "path": "/api/maternity/proxy/pressure-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -9285,6 +9331,7 @@
    "valuePath": "diastolicHigh",
    "write": {
     "path": "/api/maternity/proxy/pressure-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -10166,6 +10213,60 @@
   }
  },
  {
+  "key": "workflowRules.nursing.task_without_verified_shift",
+  "module": "M10",
+  "labelEn": "A nursing task goes on without a published shift",
+  "labelFr": "Une tâche infirmière est possible sans service publié",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/nursing.task_without_verified_shift",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, so that nursing work never stops while the roster is empty or cannot be read; the shift is recorded when there is one, and the task keeps what the roster answered when there is none. A hospital that publishes every roster may switch it off. Never a setting: a person whom HR has suspended, who has left or whose licence has run out is refused in both cases, and a task that needs verification is verified by a different person. Enforced by the service and, for the assignment and the outcome, by the database (V1455). Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "On (default): a nurse without a published shift may be given a task, take it, and record it as done or not done. Off: a published shift is needed.",
+  "helpFr": "Activé (défaut) : un infirmier sans service publié peut recevoir une tâche, la prendre et la noter faite ou non faite. Désactivé : un service publié est nécessaire.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "nursing_task_without_verified_shift",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "nursing.task_without_verified_shift"
+    }
+   },
+   "screen": "form"
+  }
+ },
+ {
   "key": "nursingWardRound.diagnosisChecks",
   "module": "M10",
   "labelEn": "Checks each diagnosis brings to the ward round",
@@ -10194,6 +10295,7 @@
    "read": "/api/nursing/proxy/ward-round-settings",
    "write": {
     "path": "/api/nursing/proxy/ward-round-settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -10377,6 +10479,7 @@
    "read": "/api/nursing/proxy/ward-round-settings",
    "write": {
     "path": "/api/nursing/proxy/ward-round-settings",
+    "secondPerson": false,
     "command": true,
     "versionFrom": "version",
     "fields": [
@@ -10787,6 +10890,7 @@
    "valuePath": "lab_critical_tells_responsible_doctor",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -10841,6 +10945,7 @@
    "valuePath": "lab_critical_tells_ward_nurses",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -10899,6 +11004,7 @@
    "valuePath": "resultReleaseRoles",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -10969,6 +11075,7 @@
    "valuePath": "retireSecondPerson",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -11540,6 +11647,7 @@
    "valuePath": "emptyLinesAllowed",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -11607,6 +11715,7 @@
    "valuePath": "managerMayValidate",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -11674,6 +11783,7 @@
    "valuePath": "samePersonMayReceive",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -11741,6 +11851,7 @@
    "valuePath": "managerMayApproveOwnProposal",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -11808,6 +11919,7 @@
    "valuePath": "paperRequestCallSecondPerson",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -11929,6 +12041,7 @@
    "valuePath": "ownResultValidationAllowed",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -11996,6 +12109,7 @@
    "valuePath": "criticalEscalationMinutes",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -12120,6 +12234,7 @@
    "valuePath": "qcStopOnFail",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -12180,6 +12295,7 @@
    "valuePath": "analyserSecondPerson",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -12245,6 +12361,7 @@
    "valuePath": "phoneAcknowledgement",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -12557,6 +12674,7 @@
    "valuePath": "imaging_report_second_reader",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -25055,7 +25173,6 @@
   "screenId": "M29-S01",
   "permission": "m30:governance_settings",
   "effect": "immediate",
-  "clinical": true,
   "basis": "Owner, 24 December 2026: every decision is a configuration. The medical director by default. Whoever sent a review in never decides it, and the person who changes this setting may not give the decision to themselves. The database checks the same rule and stamps for which job it was decided (V563).",
   "state": "working",
   "web": {
@@ -27692,6 +27809,7 @@
    "valuePath": "workByJobAllowed",
    "write": {
     "path": "/api/diagnoses/proxy/settings/work-by-job",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
@@ -28580,6 +28698,7 @@
    "valuePath": "rule",
    "write": {
     "path": "/api/operations/proxy/connectors/M37/settings/critical-acknowledgement-note",
+    "secondPerson": false,
     "method": "PUT",
     "versionFrom": "revision",
     "versionName": "expectedRevision",
@@ -28643,6 +28762,7 @@
    "valuePath": "jobs",
    "write": {
     "path": "/api/operations/proxy/connectors/M37/settings/urgent-alert-receivers",
+    "secondPerson": false,
     "method": "PUT",
     "versionFrom": "revision",
     "versionName": "expectedRevision",

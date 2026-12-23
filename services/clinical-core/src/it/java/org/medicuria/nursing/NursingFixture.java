@@ -93,10 +93,13 @@ final class NursingFixture {
   new CarePlanSettings(scoped(admin),AUTH).change(admin,UUID.randomUUID(),0,true,"HOSPITAL_POLICY",now);
  }
  /** Sets the rule nursing.handover_without_verified_shift (on at installation) for this hospital, as its administrator does. */
- void handoverWithoutShift(boolean allowed)throws SQLException{
+ void handoverWithoutShift(boolean allowed)throws SQLException{rule(org.medicuria.workflowrules.WorkflowRule.NURSING_HANDOVER_WITHOUT_VERIFIED_SHIFT,allowed);}
+ /** Sets the rule nursing.task_without_verified_shift (on at installation) for this hospital. */
+ void taskWithoutShift(boolean allowed)throws SQLException{rule(org.medicuria.workflowrules.WorkflowRule.NURSING_TASK_WITHOUT_VERIFIED_SHIFT,allowed);}
+ private void rule(org.medicuria.workflowrules.WorkflowRule rule,boolean on)throws SQLException{
   var admin=who(Set.of("clinical:workflow_rules"));
   try(Connection c=scoped(admin).open()){
-   org.medicuria.workflowrules.WorkflowRules.change(c,admin,UUID.randomUUID(),org.medicuria.workflowrules.WorkflowRule.NURSING_HANDOVER_WITHOUT_VERIFIED_SHIFT.key(),null,allowed,"HOSPITAL_POLICY",now);c.commit();
+   org.medicuria.workflowrules.WorkflowRules.change(c,admin,UUID.randomUUID(),rule.key(),null,on,"HOSPITAL_POLICY",now);c.commit();
   }
  }
  CarePlanJdbc.Result publishByOther(UUID plan,long version){var b=who();return plans(b).publish(b,UUID.randomUUID(),plan,version,now);}

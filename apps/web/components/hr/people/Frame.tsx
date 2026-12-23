@@ -27,7 +27,9 @@ import styles from "./people.module.css";
 
 export type FormField={k:string;label:string;type:"text"|"area"|"date"|"number"|"select"|"staff"|"dept"|"file";req?:boolean;opts?:[string,string][];hint?:string;
  /** shown but not editable (a value another path owns, such as the grade) */
- readOnly?:boolean};
+ readOnly?:boolean;
+ /** longest text of an area; empty: the 300 characters the service keeps for a note or a reason */
+ max?:number};
 export type FormSpec={title:string;intro?:string;fields:FormField[];ok:string;icon?:LucideIcon;initial?:Record<string,string>;
  /** Sends the command. Absent: the form is drawn in full and its Save is disabled with `notConnected`. */
  run?:(values:Record<string,string>,key:string)=>Promise<Result<unknown>>;notConnected?:string;note?:string;onDone?:()=>void;
@@ -113,7 +115,7 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
    <div className="ch"><h2 id="hrp-form-title">{spec.title}</h2><Btn label={t("Close","Fermer")} icon={X} onClick={onClose}/></div>
    {spec.intro&&<p className="fnote">{spec.intro}</p>}
    {spec.fields.map(f=><label key={f.k}><span>{f.label}{f.req?" *":""}</span>
-    {f.type==="area"?<textarea rows={3} value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req} maxLength={1000}/>:
+    {f.type==="area"?<textarea rows={3} value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req} maxLength={f.max??300}/>:
      f.type==="select"||f.type==="staff"||f.type==="dept"?<select value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req}>
       <option value="">—</option>
       {f.type==="select"&&f.opts?.map(o=><option key={o[0]} value={o[0]}>{o[1]}</option>)}

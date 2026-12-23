@@ -24,6 +24,7 @@
    "valuePath": "reception_emergency_visit_bypasses_payment",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {

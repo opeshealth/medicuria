@@ -223,6 +223,20 @@ test("cash and shift settings are the hospital's, never assumed", () => {
  assert.ok(route.includes("isSettingsChange(method,path)") && route.includes("commandId:key") && route.includes("idempotency_key_mismatch"), "a settings change carries the request's idempotency key as its command id");
 });
 
+test("a drawer can always be opened, counted and closed, and money forms open with the amount known", () => {
+ const shift = cx("MyShift.tsx"), desk = cx("CashierDesk.tsx"), receipts = cx("ReceiptsRefunds.tsx"), words = cx("words.ts");
+ // A drawer that should be empty is closed with a count of nothing; an unexplained zero is still refused.
+ assert.ok(shift.includes("den&&t===0&&exp!==0&&!v.why?.trim()"), "an empty drawer closes");
+ // A second press, or money taken since the page was read: the page reads the shifts again instead of refusing for ever.
+ assert.match(shift, /r\.code==="shift_already_open"\)\{setOpen\(null\);done\(/);
+ assert.match(shift, /\["variance_reason_required","stale_version"\]\.includes\(r\.code\)\)setTick/);
+ assert.ok(receipts.includes("def:dec===null?undefined:minorToMajorInput(back.left,dec)"), "a refund opens with what can still be given back");
+ for (const code of ["shift_already_open", "variance_reason_required", "stale_version", "m19_refund_exceeds_payment"]) {
+  const said = new RegExp("[ ,{]" + code + ':"([^"]+)"').exec(desk)?.[1];
+  assert.ok(said, code + " is said in words"); assert.ok(words.includes('"' + said + '":'), "in French too: " + said);
+ }
+});
+
 test("every billing write keeps ONE idempotency key per intent: reused on retry, new after success or changed inputs", async () => {
  const {IntentKeys, intentOf, stableJson} = await import("../apps/web/lib/billing-and-cashier/intent-key.ts");
  let n = 0; const keys = new IntentKeys(() => "k" + (++n), 3);

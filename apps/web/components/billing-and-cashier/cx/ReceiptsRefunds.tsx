@@ -12,6 +12,7 @@ import {Banknote,Clock,FileMinus,FileText,PiggyBank,Printer,ReceiptText,Search,S
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
+import {minorToMajorInput} from "../../../lib/billing-and-cashier/format";
 import {journalItems,journalLines} from "../../../lib/billing-and-cashier/journal";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {useBilling,useBillingFlow} from "../ui";
@@ -193,7 +194,7 @@ function ReceiptPanel({p,name,back,printNow,state,open,setOpen,done}:{p:R;name:s
  useEffect(()=>{if(printNow())void printReceipt();},[]); // eslint-disable-line react-hooks/exhaustive-deps
  const ask:Act={id:"refund",label:w("Ask for a refund"),icon:<Undo2 aria-hidden="true"/>,disabled:flow.can("m19:refund_request")?undefined:w("Your job does not ask for refunds."),
   form:{title:w("Ask for a refund"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,info:w("For a cancelled service, a wrong amount or a returned medicine, the bill goes down by the same amount when the money is given back."),
-   fields:[{k:"amt",label:w("Amount to give back"),type:"money"},{k:"why",label:w("Why"),type:"select",options:["Service cancelled","Charged too much","Medicine returned","Other"].map(x=>({v:x,l:w(x)}))}],
+   fields:[{k:"amt",label:w("Amount to give back"),type:"money",def:dec===null?undefined:minorToMajorInput(back.left,dec)},{k:"why",label:w("Why"),type:"select",options:["Service cancelled","Charged too much","Medicine returned","Other"].map(x=>({v:x,l:w(x)}))}],
    run:async v=>{const m=toMinor(v.amt,dec);if(!m.ok||m.minor<=0||m.minor>back.left)return w("No more than")+" "+f.money(back.left,cur);
     const res=await call("POST","payments/"+str(p.paymentId)+"/refunds",{body:{amountMinor:m.minor,reason:w(v.why),correctBill:v.why!=="Other"}});if(!res.ok)return refusal(w,res.code);done(w("Saved"));return "";}}};
  const settle:Act={id:"settle",label:w("Pay back"),icon:<Banknote aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:cashier")?undefined:w("Your job does not pay money out."),

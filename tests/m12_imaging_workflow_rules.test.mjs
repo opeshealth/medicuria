@@ -84,7 +84,7 @@ test("V1350: the machine rule and the date format are read by the service, the d
 test("the arrival queue checks in a patient without a booking, names the doctor and shows no time zone",()=>{
  assert.match(pages,/const walkIn=\(o:Ord\)=>page==="arrival-queue"&&\(o\.st==="To schedule"\|\|o\.st==="New"&&!vettingRequired\)/);
  assert.match(pages,/if\(walkIn\(o\)\)return <CheckInForm requestId=\{o\.id\} payment=\{o\}/);
- assert.match(pages,/<Fragment key=\{o\.id\}>\{form\}<\/Fragment>/,"the identity ticks of one patient never stay for the next");
+ assert.match(pages,/<Fragment key=\{rowOf\(o\)\}>\{form\}<\/Fragment>/,"the identity ticks of one patient never stay for the next");
  assert.match(pages,/<dt>\{t\.orderedBy\}<\/dt><dd>\{o\.requesterName\|\|/);
  assert.match(pages,/const when=.*showTime\(v,\{noZone:true\}\)/);
  assert.match(jdbc,/Set\.of\("requests","screening","schedule","acquisition"\)\.contains\(name\)\)putRequesterNames\(out\)/);

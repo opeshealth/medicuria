@@ -405,3 +405,32 @@ test("My work: the emergency alert leads to its page, the next approval is the u
  ANSWERS={};
  assert.ok(part("shared.tsx").LINKS.quality.some(l=>l.href==="/workforce/emergency?view=mass"));
 });
+
+// 25 December 2026: steps the incident service refuses are not offered, and a note is read in the reader's language.
+test("an incident: the acting director is offered no step they may not take, and nobody closes their own report",async()=>{
+ const incident={incidentId:id(81),number:12,category:"PATIENT_FALL",severity:"MINOR",harm:"MINOR",description:"A synthetic fall",occurredAt:"2026-12-22T08:00:00Z",reportedAt:"2026-12-22T09:00:00Z",status:"ASSIGNED",place:"Laboratory",version:2,assigneeId:id(21),reportedByMe:false};
+ try{
+  ANSWERS={"incidents/proxy/reports":{incidents:[incident]}};
+  let page=await open("?view=quality&key="+id(81));
+  assert.ok(button(page.host,"Assign"));assert.equal(button(page.host,"Close incident").disabled,false);await page.done();
+  page=await open("?role=acting&view=quality&key="+id(81));
+  assert.match(words(page.host),/A synthetic fall/,"the incident is still read");
+  assert.equal(button(page.host,"Assign"),undefined);assert.equal(button(page.host,"Close incident"),undefined);await page.done();
+  ANSWERS={"incidents/proxy/reports":{incidents:[{...incident,reportedByMe:true}]}};
+  page=await open("?view=quality&key="+id(81));
+  assert.equal(button(page.host,"Close incident").disabled,true);assert.match(words(page.host),/Another person closes your own report/);await page.done();
+ }finally{ANSWERS={};}
+});
+test("the parts of a patient's note are named in the reader's language",async()=>{
+ const {PatientNotes}=part("PatientNotes.tsx"),real=globalThis.fetch;
+ const line={encounterId:id(61),noteId:id(62),title:"Note",author:id(21),signedAt:"2026-12-22T08:00:00Z"};
+ globalThis.fetch=async(_url,init={})=>init.method!=="POST"?answer({open:true}):answer(JSON.parse(init.body).noteId?{...line,body:"",sections:{history:"Toux",plan:"Repos"}}:{notes:[line],more:false});
+ const host=document.createElement("div");document.body.append(host);const page=createRoot(host);
+ try{
+  await act(async()=>{page.render(React.createElement(PatientNotes,{tr:(_en,fr)=>fr,personName:()=>"Ada Example"}));});await wait();
+  await fill(host.querySelector("#qu-notes-no"),"SYN-1");
+  await act(async()=>{host.querySelector("form").dispatchEvent(new dom.window.Event("submit",{bubbles:true,cancelable:true}));});await wait();
+  await click(button(host,"Ouvrir"));
+  assert.match(words(host),/Anamnèse/);assert.match(words(host),/Toux/);assert.doesNotMatch(words(host),/history/);
+ }finally{globalThis.fetch=real;await act(async()=>page.unmount());host.remove();}
+});

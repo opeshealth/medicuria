@@ -10,3 +10,5 @@ export function handOffUnit(screen:string,unit:unknown,now=Date.now()):boolean{
 /** Looks without taking: a page may be drawn twice before it is shown. clearUnit() is called once it is on screen. */
 export const peekUnit=(screen:string,now=Date.now()):string=>handed&&handed.screen===screen&&handed.expires>=now?handed.unit:"";
 export const clearUnit=():void=>{handed=null;};
+/** What a person wrote, as the code the service keeps: "Box 4" is Box-4, "Poche cassée" is Poche-cassee. Letters keep their size. */
+export const coded=(written:string):string=>written.trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g,"-");

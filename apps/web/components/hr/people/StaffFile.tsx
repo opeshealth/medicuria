@@ -20,8 +20,9 @@ import {DwCard,DwEmpty,DwHead,DwKv,DwTable} from "../dw/Dw";
 import {Btn,Crumb,Kpi,Kpis,NotConnected,Pill,Row,Timeline,Two} from "./blocks";
 import {Entries} from "./entries";
 import {DepartmentRoleDialog} from "./DepartmentRole";
-import {createSpec,editDetailsSpec,EXTRA_KINDS,extraSpec,type Env} from "./forms";
+import {createSpec,mayCreate,editDetailsSpec,EXTRA_KINDS,extraSpec,type Env} from "./forms";
 import {StaffLeaving,startLeavingSpec} from "./Leaving";
+import {M24} from "../ui";
 import {usePeople,type FormField,type FormSpec} from "./Frame";
 import {icon} from "./icons";
 import {cellValue,fmtDate,useOrg,useRows} from "./lists";
@@ -118,12 +119,12 @@ function RecCard({title,keys,staffId,own}:{title:string;keys:string[];staffId:st
  const cs=keys.map(col).filter((c):c is Collection=>!!c&&(listed(c,role)||own));
  const connected=cs.filter(c=>isConnected(c.key)),missing=cs.filter(c=>!isConnected(c.key));
  const env:Env={lang,t,role,openForm:p.openForm,say:p.say};
- const add=mayAdd(role,own)?cs.filter(c=>c.create.includes(role)&&hasStaff(c)&&(own||role!=="self")):[];
+ const add=mayAdd(role,own)?cs.filter(c=>c.create.includes(role)&&hasStaff(c)&&(own||role!=="self")&&mayCreate(c,own,p.caps.can(M24.staffManage))):[];
  return <DwCard title={title}>
   {connected.map(c=><RecRows key={c.key} c={c} staffId={staffId}/>)}
   {connected.length===0&&<DwEmpty>{t("Nothing recorded.","Rien d’enregistré.")}</DwEmpty>}
   {missing.length>0&&<NotConnected reason={t("No service yet for: ","Pas encore de service pour : ")+missing.map(c=>pick(c.title,lang)).join(", ")+"."}/>}
-  {add.length>0&&<Row>{add.map(c=><Btn key={c.key} label={pick(c.createLabel??c.one,lang)} icon={Plus} onClick={()=>p.openForm(createSpec(c,env,{staffId}))}/>)}</Row>}
+  {add.length>0&&<Row>{add.map(c=><Btn key={c.key} label={pick(c.createLabel??c.one,lang)} icon={Plus} onClick={()=>p.openForm(createSpec(c,env,{staffId,own}))}/>)}</Row>}
  </DwCard>;
 }
 /** A list the job may not read was refused on purpose: it is said in words, never as a service that failed. */
@@ -147,7 +148,8 @@ function ExtraButtons({tab,env,p,staffId,own,only}:{tab:string;env:Env;p:ReturnT
  if(!kinds)return null;
  const shown=kinds.filter(x=>!only||only.includes(x.k));
  return <><Entries kinds={shown.map(x=>x.k)} staffId={staffId} tick={tick} labels={Object.fromEntries(shown.map(x=>[x.k,pick(x.title,env.lang)]))}/>
-  {mayAdd(role,own)&&<Row>{kinds.map(x=><Btn key={x.k} label={env.t("Add","Ajouter")+": "+pick(x.title,env.lang)} icon={Plus} onClick={()=>p.openForm(extraSpec(x,env,staffId,()=>setTick(n=>n+1)))}/>)}</Row>}</>;
+  {/* The service takes these entries only from who keeps the staff records. */}
+  {mayAdd(role,own)&&p.caps.can(M24.staffManage)!==false&&<Row>{kinds.map(x=><Btn key={x.k} label={env.t("Add","Ajouter")+": "+pick(x.title,env.lang)} icon={Plus} onClick={()=>p.openForm(extraSpec(x,env,staffId,()=>setTick(n=>n+1)))}/>)}</Row>}</>;
 }
 
 /** Said instead of "not recorded" when the service keeps these fields from this job. */
@@ -225,7 +227,7 @@ export function StaffFile({id}:{id:string}){
     <Pill tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill></div>
    <div className="cx-row">
     {(staffAdmin||own)&&<Btn kind="p" label={t("Edit details","Modifier")} icon={Pencil} onClick={()=>p.openForm(editDetailsSpec(env,own||!staffAdmin,{staffId:s.id,staffVersion:s.version,identity:s.identity,names:{given:s.givenName,family:s.familyName},profile:(own||!staffAdmin)?mine.data?.profile??null:prof.data?.profile??null,grade:s.grade?.grade??null,onDone:reload}))}/>}
-    {(own||role==="officer"||role==="head"||role==="manager")&&<Btn label={t("Request leave","Demander un congé")} icon={CalendarPlus} onClick={()=>p.openForm(createSpec(col("leave")!,env,{staffId:s.id,onDone:reload}))}/>}
+    {(own||role==="officer"||role==="head"||role==="manager")&&<Btn label={t("Request leave","Demander un congé")} icon={CalendarPlus} onClick={()=>p.openForm(createSpec(col("leave")!,env,{staffId:s.id,own,onDone:reload}))}/>}
     <Btn label={t("Staff card","Fiche")} icon={Printer} onClick={card}/>
     {seesFiles&&role!=="self"&&<Btn label={t("Employment record","Dossier d’emploi")} icon={FolderOpen} href={`${screenPath("M24-S02")}?staffId=${s.id}`}/>}
     {gradeDecider&&!own&&proposal&&<>
@@ -319,10 +321,10 @@ function TabBody({tab,s,id,own,contacts,credentials,work,deptName,env,p,transfer
    {rc(t("Assignments and movements","Affectations et mouvements"),["assignments","transfers","promotions","secondments","acting","missions"])}
    <StaffLeaving key={left} staffId={s.id} name={`${s.givenName} ${s.familyName}`} ended={s.status==="TERMINATED"}/>
    {rc(t("Leaving","Départ"),["exits","retirement","redundancy","clearances","settlements","exit-interviews","rehires"])}
-   <Row>{(role==="officer"||role==="manager"||own)&&<Btn label={t("Request a letter","Demander un courrier")} icon={Plus} onClick={()=>p.openForm(createSpec(col("letters")!,env,{staffId:s.id}))}/>}
+   <Row>{(role==="officer"||role==="manager"||own)&&mayCreate(col("letters")!,own,p.caps.can(M24.staffManage))&&<Btn label={t("Request a letter","Demander un courrier")} icon={Plus} onClick={()=>p.openForm(createSpec(col("letters")!,env,{staffId:s.id,own}))}/>}
     {(role==="officer"||role==="manager")&&!own&&s.status!=="TERMINATED"&&<DepartmentRoleButton s={s} onSaved={reload}/>}
     {(role==="officer"||role==="manager")&&<Btn label={t("Request a transfer","Demander un transfert")} icon={Plus} onClick={transfer}/>}
-    {mayAdd(role,own)&&<Btn label={t("Request a mission","Demander une mission")} icon={Plus} onClick={()=>p.openForm(createSpec(col("missions")!,env,{staffId:s.id}))}/>}</Row></>;
+    {mayAdd(role,own)&&mayCreate(col("missions")!,own,p.caps.can(M24.staffManage))&&<Btn label={t("Request a mission","Demander une mission")} icon={Plus} onClick={()=>p.openForm(createSpec(col("missions")!,env,{staffId:s.id,own}))}/>}</Row></>;
   case "time":return <>
    <WeekCard read={work} fallback={<PersonShifts staffId={s.id} span="week"/>} extra={weekly}/>
    <MonthRoster staffId={s.id} fallback={<PersonShifts staffId={s.id} span="month"/>}/>

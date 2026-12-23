@@ -23,6 +23,7 @@ import {nursingCall} from "../../lib/nursing/client";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {ordersOf,readWardChecks,readWardChecksTogether,toCheckToday,WARD_ROUND_TEXT,type NursingCall,type Plan} from "./ward-round.mjs";
+import {handoverRefusal} from "./handover-records.mjs";
 import {checksMadeToday} from "./WardRound";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import d2 from "./nurse-drawn-2.module.css";
@@ -51,8 +52,8 @@ const get=async(url:string,key:string,signal:AbortSignal):Promise<Read<any>>=>{
  catch{return {phase:"unavailable"};}
 };
 
-/** Hands the whole ward over to one nurse in a single command, with what is due and open for each bed. */
-export function NurseHandoverRound({lang}:{lang:Lang}){
+/** Hands the whole ward over to one nurse in a single command, with what is due and open for each bed. onSent: the page reads its lists again. */
+export function NurseHandoverRound({lang,onSent}:{lang:Lang;onSent?:()=>void}){
  const t=ROUND_TEXT[lang],w=WARD_ROUND_TEXT[lang] as Record<string,string>;
  const [ward,setWard]=useState<Ward|null>(null),[phase,setPhase]=useState<"loading"|"ready"|"failed"|"none">("loading");
  const [beds,setBeds]=useState<Bed[]>([]),[plans,setPlans]=useState<Record<string,Plan>>({});
@@ -110,15 +111,17 @@ export function NurseHandoverRound({lang}:{lang:Lang}){
   if(!isId(to)){setMsg(t.chooseReceiver);document.getElementById("ho-round-to")?.focus();return;}
   if(!beds.length){setMsg(t.noBeds);return;}
   const rec=extra.trim().slice(0,1000)||t.defaultRec;
-  const body={wardId:ward.wardId.toLowerCase(),receiverId:to.toLowerCase(),...(extra.trim()?{generalMessage:extra.trim().slice(0,1000)}:{}),
-   patients:beds.map(b=>({encounterId:(b.encounterId as string).toLowerCase(),patientId:(b.patientId as string).toLowerCase(),situation:line(b).slice(0,1000),recommendation:rec}))};
+  // One sentence for the whole ward goes once: written again for each patient, a full ward would be larger than the service accepts.
+  const body={wardId:ward.wardId.toLowerCase(),receiverId:to.toLowerCase(),recommendation:rec,...(extra.trim()?{generalMessage:extra.trim().slice(0,1000)}:{}),
+   patients:beds.map(b=>({encounterId:(b.encounterId as string).toLowerCase(),patientId:(b.patientId as string).toLowerCase(),situation:line(b).slice(0,1000)}))};
   setBusy(true);setMsg("");
   try{
    const r=await nursingCall("POST","handovers/ward",{commandId:cmds.id("ward-handover",body),...body});
-   if(!r.ok){setMsg(t.refused+refusal(r.error,lang,serverMessage));return;}
+   if(!r.ok){setMsg(t.refused+(handoverRefusal(r.error,lang)||refusal(r.error,lang,serverMessage)));return;}
    cmds.done("ward-handover",body);
    const n=typeof r.data.patientCount==="number"?r.data.patientCount:beds.length;
    setMsg(t.sentOk.replace("{n}",String(n)).replace("{name}",staff.find(to)?.displayName??to.slice(0,8)));
+   onSent?.();
   }finally{setBusy(false);}
  };
  return <section className={d2.roundCard} aria-labelledby="ho-round-title" data-handover-round="">

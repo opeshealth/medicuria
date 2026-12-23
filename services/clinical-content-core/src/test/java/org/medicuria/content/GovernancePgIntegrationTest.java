@@ -97,6 +97,11 @@ class GovernancePgIntegrationTest {
   UUID s=id(svc.submit(author,k(),sub("1.0",digest)));
   assertEquals("MEDICAL_DIRECTOR",svc.settings(administrator).get("governanceDecider"));
   assertEquals(true,svc.settings(medical).get("mayDecide"));assertEquals(false,svc.settings(director).get("mayDecide"));
+  // The page offers only the steps the service accepts from this person.
+  assertEquals(false,svc.settings(medical).get("mayConfirmCompetency"));assertEquals(true,svc.settings(director).get("mayConfirmCompetency"));
+  assertEquals(true,svc.settings(medical).get("mayRevokeDecision"));assertEquals(false,svc.settings(director).get("mayRevokeDecision"));
+  assertEquals(false,svc.settings(administrator).get("maySubmit"));assertEquals(true,svc.settings(administrator).get("mayChangeSettings"));
+  assertEquals(false,svc.settings(medical).get("mayChangeSettings"));
   assertEquals("decider_other_job",code(()->svc.decide(director,k(),s,dec(digest,true))));
   assertEquals("permission_denied",code(()->svc.confirmCompetency(medical,k(),comp(director.id(),"M12"))),"only where the director decides");
   assertEquals("own_access_forbidden",code(()->svc.putSettings(director,k(),new SettingsRequest(365,100,0,null,"EITHER"))));
@@ -106,6 +111,7 @@ class GovernancePgIntegrationTest {
   assertEquals("HOSPITAL_DIRECTOR",svc.settings(administrator).get("governanceDecider"),"a caller that does not send it keeps it");
   assertEquals("decider_other_job",code(()->svc.decide(medical,k(),s,dec(digest,true))));
   assertEquals("approver_must_be_independent",code(()->svc.confirmCompetency(director,k(),comp(director.id(),"M12"))));
+  assertEquals(true,svc.settings(medical).get("mayConfirmCompetency"));assertEquals(true,svc.settings(director).get("mayRevokeDecision"));
   svc.confirmCompetency(medical,k(),comp(director.id(),"M12"));
   svc.decide(director,k(),s,dec(digest,true));
   assertEquals("HOSPITAL_DIRECTOR",admin.queryForObject("SELECT decided_as FROM medicuria_content.governance_decisions",String.class));

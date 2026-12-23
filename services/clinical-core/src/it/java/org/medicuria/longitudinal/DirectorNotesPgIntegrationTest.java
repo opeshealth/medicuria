@@ -1,6 +1,5 @@
 package org.medicuria.longitudinal;
 
-import com.sun.net.httpserver.HttpServer;
 import java.lang.reflect.Proxy;
 import java.net.*;
 import java.net.http.*;
@@ -13,6 +12,8 @@ import javax.crypto.spec.SecretKeySpec;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.*;
 import org.medicuria.facility.ScopedDbTransaction;
+import org.medicuria.boot.ClinicalCoreApplication;
+import org.medicuria.boot.ClinicalMvc;
 import org.medicuria.http.BearerAdmission;
 import org.medicuria.security.*;
 import org.medicuria.workflowrules.WorkflowRules;
@@ -43,7 +44,7 @@ final class DirectorNotesPgIntegrationTest {
  private final Actor author=new Actor(AUTHOR,ALL),reviewer=new Actor(REVIEWER,ALL);
  private final ClinicalCaseCore core=new ClinicalCaseCore(new LongitudinalJdbcPersistence(source(),KEYS));
  private int tick=0;
- private HttpServer server;private final HttpClient client=HttpClient.newHttpClient();private URI base;
+ private ClinicalCoreApplication.Listening server;private final HttpClient client=HttpClient.newHttpClient();private URI base;
  private final Map<String,TrustedAccessContext> people=new ConcurrentHashMap<>();
 
  private static void exec(Connection c,String sql,Object...a)throws SQLException{try(PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);s.executeUpdate();}}
@@ -73,23 +74,24 @@ final class DirectorNotesPgIntegrationTest {
   people.put(tok("DIRECTOR"),ctx(DIRECTOR,scope.facility(),Set.of(WorkflowRules.DIRECTOR_READER,WorkflowRules.CHANGE),Set.of()));
   people.put(tok("DOCTOR"),ctx(AUTHOR,scope.facility(),Set.of("note.read"),Set.of(scope.patient())));
   people.put(tok("ELSEWHERE"),ctx(DIRECTOR,elsewhere,Set.of(WorkflowRules.DIRECTOR_READER),Set.of()));
-  try(Connection c=admin()){exec(c,"INSERT INTO patient_hospital_numbers(tenant_id,facility_id,patient_id,sequence_value,patient_number) VALUES(?,?,?,1,?)",scope.tenant(),scope.facility(),scope.patient(),NUMBER);}
-  server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);
-  server.createContext("/",x->{
-   String raw=x.getRequestHeaders().getFirst("Authorization");
-   var who=raw==null?null:people.get(raw.substring("Bearer ".length()));
-   Instant at=Instant.now();
-   var bearer=new BearerAdmission(new TrustedSessionAdmission(t->who==null?Optional.empty():Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer","medicuria-tests",who.actorId(),scope.tenant(),who.facilityId(),at.minusSeconds(60),at.plusSeconds(900),true,false)),
-     v->who==null?Optional.empty():Optional.of(new TrustedSessionAdmission.Privileges(who.capabilities(),who.permittedPatientIds(),true,true)),"synthetic-issuer","medicuria-tests"));
+  // The database gives every registered patient a hospital number; the director searches by that one.
+  try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT patient_number FROM patient_hospital_numbers WHERE tenant_id=? AND patient_id=?")){
+   s.setObject(1,scope.tenant());s.setObject(2,scope.patient());try(ResultSet r=s.executeQuery()){assertTrue(r.next());NUMBER=r.getString(1);}}
+  // The person of the token, for the second question of the sign-in check in the same request.
+  ThreadLocal<TrustedAccessContext> caller=new ThreadLocal<>();
+  var bearer=new BearerAdmission(new TrustedSessionAdmission(t->{var who=people.get(t);caller.set(who);Instant at=Instant.now();
+     return who==null?Optional.empty():Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer","medicuria-tests",who.actorId(),scope.tenant(),who.facilityId(),at.minusSeconds(60),at.plusSeconds(900),true,false));},
+   v->{var who=caller.get();return who==null?Optional.empty():Optional.of(new TrustedSessionAdmission.Privileges(who.capabilities(),who.permittedPatientIds(),true,true));},"synthetic-issuer","medicuria-tests"));
    // The consent answer as in production: only for this patient and this right, and it can be withdrawn.
    LongitudinalHttpHandler.ClinicalEvidenceSource evidence=(who2,p,cap,t)->!consent||!who2.permittedPatientIds().contains(p)?Optional.empty():Optional.of(new TrustedClinicalAccessEvidence(
      who2.tenantId(),who2.facilityId(),who2.actorId(),p,t.minusSeconds(1),t.plusSeconds(60),true,true,true,true,true,true,true,who2.capabilities()));
-   new DirectorNotesHttpHandler(bearer,evidence,new LongitudinalJdbcPersistence(source(),KEYS),a->scoped(a)::open,Clock.systemUTC()).handle(x);
-  });
-  server.start();base=URI.create("http://127.0.0.1:"+server.getAddress().getPort());
+  var notes=new DirectorNotesHttpHandler(bearer,evidence,new LongitudinalJdbcPersistence(source(),KEYS),a->scoped(a)::open,Clock.systemUTC());
+  server=ClinicalCoreApplication.serve(ClinicalCoreApplication.class,x->{throw new AssertionError("legacy router reached for "+x.getRequestURI());},
+   new ClinicalMvc.Ported(DirectorNotesHttpHandler::owns,List.of(notes),Map.of()),"127.0.0.1",0,4,0);
+  base=URI.create("http://127.0.0.1:"+server.port());
  }
- @AfterEach void down(){if(server!=null)server.stop(0);}
- private static final String NUMBER="SPH-0000001";
+ @AfterEach void down(){if(server!=null)server.close();}
+ private String NUMBER;
  private final UUID DIRECTOR=UUID.randomUUID(),ITADMIN=UUID.randomUUID();
  private volatile boolean consent=true;
  private static org.medicuria.facility.BedOccupancyJdbc.Connections scoped(TrustedAccessContext a){return ()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;};}

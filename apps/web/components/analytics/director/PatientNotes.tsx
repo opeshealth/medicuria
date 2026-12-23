@@ -6,6 +6,7 @@ import {Eye,FileText,Search,X} from "lucide-react";
 import {type FormEvent,useState} from "react";
 import {Btn,Card,Empty,Kv,Row,Table} from "../../dashboards/dw/dw";
 import {showTime} from "../../../lib/facility-profile";
+import {sectionLabel} from "../../../lib/clinical-documents/clinical-documents.mjs";
 import {opsCsrf,useRead} from "./shared";
 
 const URL_="/api/hospital-settings/proxy/director-notes";
@@ -47,7 +48,7 @@ export function PatientNotes({tr,personName}:{tr:(en:string,fr:string)=>string;p
   <p className="fnote">{tr("Reading only. Each opening is recorded.","Lecture seule. Chaque ouverture est enregistrée.")}</p>
   {problem&&<p role="alert">{problem}</p>}
   {note?<><h4><FileText aria-hidden="true"/> {note.title||tr("Note","Note")}</h4>
-    <Kv rows={[[tr("Signed","Signée"),showTime(note.signedAt)],[tr("Author","Auteur"),personName(note.author)],...Object.entries(note.sections)]}/>
+    <Kv rows={[[tr("Signed","Signée"),showTime(note.signedAt)],[tr("Author","Auteur"),personName(note.author)],...Object.entries(note.sections).map(([k,text])=>[sectionLabel(k,tr("en","fr")),text] as [string,string])]}/>
     <p style={{whiteSpace:"pre-wrap"}}>{note.body}</p>
     <Row><Btn icon={X} label={tr("Close the note","Fermer la note")} onClick={()=>setNote(null)}/></Row></>
    :list&&(list.notes.length===0?<Empty>{tr("No signed note.","Aucune note signée.")}</Empty>

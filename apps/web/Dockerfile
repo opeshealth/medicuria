@@ -12,7 +12,9 @@ COPY packages/ux-core packages/ux-core
 COPY registers registers
 COPY packages/offline-device-sdk packages/offline-device-sdk
 COPY apps/web apps/web
-ENV NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=2048
+# Memory of the build in MB. The type check needs a little over 2 GB; a small server skips it (below) and asks for less.
+ARG MEDICURIA_BUILD_HEAP_MB=3584
+ENV NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=$MEDICURIA_BUILD_HEAP_MB
 # 1 only when this exact revision already passed the type check (GitHub or tsc): a small server then builds without the 2 GB it needs.
 ARG MEDICURIA_TYPES_CHECKED=0
 ENV MEDICURIA_TYPES_CHECKED=$MEDICURIA_TYPES_CHECKED

@@ -15,6 +15,8 @@ import {mayRead} from "../../lib/app-shell/viewer-access";
 import {phaseOf,codeWords,day,http,type Http} from "../support-clinics/register/http";
 import type {ActCheck,ActResult,Both,Conn,Conns,Env,FieldDef,ListResult,Row,SettingToggle} from "../support-clinics/register/types";
 import {showTime,facilityZone} from "../../lib/facility-profile";
+import {printSrc} from "../../lib/forms-and-documents/document-print";
+import {printAndReturn} from "../print/print-frame";
 
 const b=(en:string,fr:string):Both=>[en,fr];
 const link=(id:string)=>{try{return screenPath(id);}catch{return undefined;}};
@@ -122,7 +124,8 @@ const waitlist:Conn={
 type M31Doc={itemId:string;title?:string|null;status:string;itemVersion:number;documentVersion?:number|null;language?:string|null;
  signedAt?:string|null;printCount?:number|null;printRefusal?:string|null;signatureRef?:string|null;patientRef?:string|null};
 const OPS="/api/operations/proxy/M31/documents";
-const m31State=(s:string,draft:"NEW"|"PENDING")=>s==="DOCUMENT_DRAFT"?draft:s==="DOCUMENT_SIGNED"?"DONE":s==="DOCUMENT_AMENDED"?"CLOSED":"OPEN";
+// An amended document waits for its new signature, like a draft: shown as closed, nobody was asked to sign it.
+const m31State=(s:string,draft:"NEW"|"PENDING")=>s==="DOCUMENT_DRAFT"||s==="DOCUMENT_AMENDED"?draft:s==="DOCUMENT_SIGNED"?"DONE":"OPEN";
 /** 400 documents at first, 400 more each time the person asks for more. */
 async function m31Docs(status:string|null,{signal,more=1}:Env):Promise<{ok:true;docs:M31Doc[];cut?:"more"}|{ok:false;res:ListResult}>{
  const docs:M31Doc[]=[];
@@ -138,8 +141,9 @@ async function m31Docs(status:string|null,{signal,more=1}:Env):Promise<{ok:true;
 const docRow=(d:M31Doc,draft:"NEW"|"PENDING",values:Record<string,string>):Row=>({id:d.itemId,ref:d.title??shortCode(d.itemId),
  state:m31State(d.status,draft),version:d.itemVersion,at:d.signedAt??undefined,patientRef:d.patientRef??undefined,values});
 const m31Link=link("M31-S06");
-/** The very document, open at its step in the archive: it is not looked for a second time. */
-const openDoc=(work:"sign"|"fill",steps:string[])=>(row:Row,step?:string)=>m31Link&&(!step||steps.includes(step))?m31Link+"?record="+encodeURIComponent(row.id)+"&do="+work:null;
+/** The very document, open at its step in the archive: it is not looked for a second time. A signed document is amended by writing its new content
+ * first; the signing step finds nothing to sign before that. */
+const openDoc=(work:"sign"|"fill",steps:string[])=>(row:Row,step?:string)=>m31Link&&(!step||steps.includes(step))?m31Link+"?record="+encodeURIComponent(row.id)+"&do="+(row.state==="DONE"?"fill":work):null;
 const workbench:Conn={
  openAt:openDoc("fill",["a0"]),
  why:b("The document service did not give the documents being written.","Le service des documents n'a pas donné les documents en cours de rédaction."),link:link("M31-S04"),
@@ -147,14 +151,28 @@ const workbench:Conn={
  list:async env=>{const r=await m31Docs("DOCUMENT_DRAFT",env);if(!r.ok)return r.res;
   return {ok:true,cut:r.cut,rows:r.docs.map(d=>docRow(d,"NEW",{f0:d.patientRef?recordNumber(d.patientRef):"",f1:d.title??"",f2:"",f3:d.language??""}))};},
 };
-/** The paper copy: the service records the release and its copy number first, then gives the page to print. Never printed without a number. */
-function printPage(html:string){
- if(typeof window==="undefined")return;
- const url=URL.createObjectURL(new Blob([html],{type:"text/html"}));
- const w=window.open(url,"_blank","noopener=no");
- if(w)w.addEventListener("load",()=>{w.focus();w.print();},{once:true});
- setTimeout(()=>URL.revokeObjectURL(url),60_000);
+/**
+ * The paper copy: the service records the release and its copy number first, then its page is printed from a hidden frame. A pop-up window was used
+ * before; a browser that blocks pop-ups printed nothing and the step still said "saved". False: the page did not open.
+ */
+function printPage(itemId:string,printId:string):Promise<boolean>{
+ return new Promise(done=>{
+  const f=document.createElement("iframe");
+  f.setAttribute("aria-hidden","true");f.tabIndex=-1;f.setAttribute("sandbox","allow-same-origin allow-modals");
+  f.style.cssText="position:fixed;left:-10000px;top:0;border:0;width:820px;height:900px";
+  const end=(ok:boolean)=>{window.clearTimeout(late);if(!ok)f.remove();done(ok);},late=window.setTimeout(()=>end(false),20_000);
+  f.onload=()=>{
+   const w=f.contentWindow;
+   // Another page than the recorded print (signed out, refused) is never printed.
+   if(!w||w.document.body?.dataset.printRelease!==printId){end(false);return;}
+   w.addEventListener("afterprint",()=>window.setTimeout(()=>f.remove(),0),{once:true});
+   end(true);printAndReturn(w);
+  };
+  f.src=printSrc(itemId,printId);document.body.appendChild(f);
+ });
 }
+/** The print command of one press, kept until its paper came out: after a lost answer the very same command is sent, so no copy is counted twice. */
+const printAsked=new Map<string,Record<string,unknown>>();
 const signing:Conn={
  openAt:openDoc("sign",["a0","a2"]),
  why:b("The document service did not give the documents waiting for a signature.","Le service des documents n'a pas donné les documents en attente de signature."),link:m31Link,
@@ -169,13 +187,18 @@ const archive:Conn={
   return {ok:true,cut:r.cut,rows:r.docs.map(d=>({...docRow(d,"PENDING",{f0:d.title??"",f1:d.patientRef?recordNumber(d.patientRef):"",f2:d.documentVersion!=null?String(d.documentVersion):"",f3:day(d.signedAt)})}))};},
  acts:{
   a0:async(row,v,key)=>{
-   const d=await http<M31Doc>("GET",OPS+"/"+row.id);
-   if(!d.ok)return {ok:false,status:d.status,error:d.error};
-   if(d.data.printRefusal)return {ok:false,status:409,error:d.data.printRefusal};
-   const r=await http<{html?:string;copyNumber?:number}>("POST",OPS+"/"+row.id+"/print-releases",{key,body:{documentVersion:d.data.documentVersion,
-    expectedVersion:d.data.itemVersion,printPurpose:(v.why??"").trim(),printKind:(d.data.printCount??0)===0?"ORIGINAL":"COPY",commandId:key}});
-   if(!r.ok)return {ok:false,status:r.status,error:r.error};
-   if(typeof r.data?.html==="string")printPage(r.data.html);
+   let body=printAsked.get(key);
+   if(!body){
+    const d=await http<M31Doc>("GET",OPS+"/"+row.id);
+    if(!d.ok)return {ok:false,status:d.status,error:d.error};
+    if(d.data.printRefusal)return {ok:false,status:409,error:d.data.printRefusal};
+    body={documentVersion:d.data.documentVersion,expectedVersion:d.data.itemVersion,printPurpose:(v.why??"").trim(),printKind:(d.data.printCount??0)===0?"ORIGINAL":"COPY",commandId:key};
+    printAsked.set(key,body);
+   }
+   const r=await http<{printId?:string}>("POST",OPS+"/"+row.id+"/print-releases",{key,body});
+   if(!r.ok){if(r.status>=400&&r.status<500)printAsked.delete(key);return {ok:false,status:r.status,error:r.error};}
+   if(!r.data?.printId||!await printPage(row.id,r.data.printId))return {ok:false,status:503,error:"unavailable"};
+   printAsked.delete(key);
    return {ok:true};
   },
   // Release to patient: an M18 release request, checked against the patient's consent (M32) and approved by a different person in the portal.

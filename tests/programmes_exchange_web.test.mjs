@@ -148,3 +148,11 @@ test("UHC adapters: configuration, checks and tariffs are allowlisted; consumpti
  for(const k of ["notBinding","checkEligibility","searchRegistry","askAuthority","lookupTariff","adapters","tariffs"])assert.notEqual(word("en",k),word("fr",k),k);
  assert.notEqual(errorText("en","authority_answer_conflict"),errorText("fr","authority_answer_conflict"));
 });
+test("a form named by an address waits until its line is found, and a patient chosen by hand can be changed",()=>{
+ const web=p=>readFileSync(new URL("../apps/web/components/"+p,import.meta.url),"utf8");
+ for(const p of ["programmes/drawn/Register.tsx","support-clinics/register/Workspace.tsx"])
+  assert.match(web(p),/if\(pressed\.current===mark\|\|read\.phase==="loading"\|\|seek\)return;/,p+": a line on the second page keeps its press");
+ const form=web("programmes/drawn/FormDrawer.tsx");
+ assert.match(form,/!\(ofCase&&vals\.patientRef===ofCase\)&&<PatientCombobox/,"only the patient of the chosen case is not asked again");
+ assert.match(web("programmes/drawn/Register.tsx"),/put\.status===422\)\)return cardRefusal\(lang,put\)/,"a value the child's record refuses is not called a failure to try again");
+});

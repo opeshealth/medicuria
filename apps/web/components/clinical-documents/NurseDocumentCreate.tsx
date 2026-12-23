@@ -15,6 +15,8 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
 import {showTime} from "../../lib/facility-profile";
 import {uuidV4} from "../../lib/uuid";
+import {stateLabel} from "../../lib/clinical/server-message";
+import {afterStep,draftFor,type Draft} from "./draft-steps";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import styles from "./clinical-documents.module.css";
 
@@ -52,7 +54,7 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
  const [extra1,setExtra1]=useState(""),[extra2,setExtra2]=useState("");
  const [busy,setBusy]=useState(false),[toast,setToast]=useState(""),[bad,setBad]=useState("");
  const [savedNote,setSavedNote]=useState<string|null>(null);
- const intent=useRef<{key:string;noteId:string;ids:string[];next:number;revision:number|null}|null>(null);
+ const intent=useRef<Draft|null>(null);
  const alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  useEffect(()=>{let live=true;setVisits({phase:"loading",rows:[]});
@@ -76,10 +78,11 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
  };
  /** One step of saving the draft: create, title or body. The ids are kept with the step reached, so pressing Save again after a lost answer continues
   * there and never makes a second document. */
- async function runStep(op:string,inputs:Record<string,string>,cmd:{key:string;noteId:string;ids:string[];next:number;revision:number|null},base:string):Promise<number|null>{
+ async function runStep(op:string,inputs:Record<string,string>,cmd:Draft,base:string):Promise<number|null>{
   const r=await fetch(base+"/commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
    body:JSON.stringify({commandId:cmd!.ids[cmd!.next],expectedRevision:cmd!.revision,operation:op,inputs})});
+  afterStep(cmd,r.status,uuidV4);
   if(r.status===401){if(alive.current)setToast(t.session);return null;}
   if(r.status===403||r.status===404){if(alive.current)setToast(t.denied);return null;}
   if(r.status===409){if(alive.current)setToast(t.conflict);return null;}
@@ -97,9 +100,9 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
   }
   if(!body.trim()){setBad("body");setToast(t.eBody);document.getElementById("ndc-body")?.focus();return;}
   const text=fullBody();
-  const key=JSON.stringify([patientId,encounter,kind,title,text]);
-  if(!intent.current||intent.current.key!==key)intent.current={key,noteId:uuidV4(),ids:[uuidV4(),uuidV4(),uuidV4()],next:0,revision:null};
-  const cmd=intent.current;
+  // The note service refuses an empty title: a cleared one falls back to the kind of document.
+  const named=(title.trim()||TITLES[kind][L]).slice(0,160);
+  const cmd=intent.current=draftFor(intent.current,JSON.stringify([patientId,encounter,kind]),JSON.stringify([named,text]),uuidV4);
   const base="/api/clinical/longitudinal/"+encodeURIComponent(patientId.toLowerCase())+"/"+encodeURIComponent(encounter.toLowerCase());
   setBusy(true);setToast("");setBad("");
   try{
@@ -111,15 +114,9 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
     if(!j||j.patientId?.toLowerCase()!==patientId.toLowerCase()||j.encounterId?.toLowerCase()!==encounter.toLowerCase()||!Number.isSafeInteger(j.data?.revision)){setToast(t.loadFailed);return;}
     cmd.revision=j.data!.revision as number;
    }
-   const steps:[string,Record<string,string>][]=[["note.create_draft",{noteId:cmd.noteId}],["note.title_draft",{noteId:cmd.noteId,title:title.trim().slice(0,200)}],["note.write_draft",{noteId:cmd.noteId,body:text}]];
+   const steps:[string,Record<string,string>][]=[["note.create_draft",{noteId:cmd.noteId}],["note.title_draft",{noteId:cmd.noteId,title:named}],["note.write_draft",{noteId:cmd.noteId,body:text}]];
    for(let i=cmd.next;i<steps.length;i++){
-    const before=cmd.ids[i];
-    const rev=await runStep(steps[i][0],steps[i][1],cmd,base);
-    if(rev===null){
-     // A definite refusal renews the remaining command ids (a new intent); a lost answer (5xx) keeps them for replay.
-     if(!toast.includes(t.lost))for(let k=i;k<cmd.ids.length;k++)cmd.ids[k]=uuidV4();
-     void before;return;
-    }
+    if(await runStep(steps[i][0],steps[i][1],cmd,base)===null)return;
    }
    setSavedNote(cmd.noteId);intent.current=null;onSaved?.();
   }catch{setToast(t.lost);}
@@ -131,10 +128,10 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
   <div className={styles.field}><label htmlFor="ndc-visit">{t.visit}</label>
    <select id="ndc-visit" value={encounter} aria-invalid={bad==="visit"||undefined} disabled={visits.phase!=="ready"} onChange={e=>{intent.current=null;setEncounter(e.target.value);}}>
     <option value="">{t.chooseVisit}</option>
-    {visits.rows.map(v=><option key={v.encounterId} value={v.encounterId}>{[v.stage,v.startedAt?showTime(v.startedAt):""].filter(Boolean).join(" · ")}</option>)}
+    {visits.rows.map(v=><option key={v.encounterId} value={v.encounterId}>{[v.stage?stateLabel(v.stage,L):"",v.startedAt?showTime(v.startedAt):""].filter(Boolean).join(" · ")}</option>)}
    </select></div>
   <div className={styles.field}><label htmlFor="ndc-title">{t.title}</label>
-   <input id="ndc-title" maxLength={200} value={title} onChange={e=>setTitle(e.target.value)}/></div>
+   <input id="ndc-title" maxLength={160} value={title} onChange={e=>setTitle(e.target.value)}/></div>
   {kind==="transfer"&&<>
    <div className={styles.field}><label htmlFor="ndc-x1">{t.destination} *</label>
     <input id="ndc-x1" maxLength={200} value={extra1} aria-invalid={bad==="x1"||undefined} aria-required="true" onChange={e=>setExtra1(e.target.value)}/></div>

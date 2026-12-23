@@ -67,8 +67,18 @@ public class GovernanceService {
   db.jdbc.queryForList("SELECT pg_advisory_xact_lock_shared(hashtextextended(?,0))::text",lockName(a,"settings",""));
   return rulePackageApproval(db);
  }
- /** mayDecide tells the page whether to offer the decision to this person, or to say who it waits for. */
- private static Map<String,Object> view(Actor a,Limits l){return m("governanceDecider",l.decider(),"mayDecide",decidesAs(a.grants(),l.decider())!=null,"competencyMaxDays",l.competency(),"approvalMaxDays",l.approval(),"rulePackageApproval",l.rulePackageApproval(),"revision",l.revision());}
+ /** The may... values tell the page which steps to offer to this person (mayDecide: or to say who it waits for). Each command checks its right again. */
+ private static Map<String,Object> view(Actor a,Limits l){
+  Set<String> g=a.grants();
+  Map<String,Object> v=values(a,l);
+  v.put("maySubmit",g.contains(Perm.GOV_SUBMIT));
+  v.put("mayConfirmCompetency",g.contains(Perm.COMPETENCY_VERIFY)||(g.contains(Perm.GOV_DECIDE)&&!MEDICAL_DIRECTOR.equals(l.decider())));
+  v.put("mayRevokeCompetency",g.contains(Perm.GOV_REVOKE));
+  v.put("mayRevokeDecision",g.contains(Perm.GOV_REVOKE)||(g.contains(Perm.GOV_DECIDE_DIRECTOR)&&decidesAs(g,l.decider())!=null));
+  v.put("mayChangeSettings",g.contains(Perm.GOV_SETTINGS)||g.contains(Perm.COMPETENCY_VERIFY));
+  return v;
+ }
+ private static Map<String,Object> values(Actor a,Limits l){return m("governanceDecider",l.decider(),"mayDecide",decidesAs(a.grants(),l.decider())!=null,"competencyMaxDays",l.competency(),"approvalMaxDays",l.approval(),"rulePackageApproval",l.rulePackageApproval(),"revision",l.revision());}
  public Map<String,Object> settings(Actor a){if(!a.grants().contains(Perm.GOV_READ))a.require(Perm.GOV_SETTINGS);return db.scoped(a,()->view(a,limits()));}
  /** Applies to new records at once. Records already made keep their own dates. */
  public Reply putSettings(Actor a,UUID cmd,SettingsRequest r){

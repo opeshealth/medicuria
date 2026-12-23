@@ -30,7 +30,7 @@ test("the administrators save the setting from Hospital settings; their right op
   assert.equal(grants(who).includes("m30:package_read"),who==="hospitaldirector",who+" m30:package_read");}
  for(const who of ["contentauthor","contentclinicalreviewer","contentpolicyreviewer"])assert.ok(!grants(who).includes("m30:governance_settings"),who);
  const service=read(J+"GovernanceService.java");
- assert.equal(service.split("Perm.GOV_SETTINGS").length-1,2,"the read and the save of the settings only");
+ assert.equal(service.split("Perm.GOV_SETTINGS").length-1,3,"the read, the save and the offer of the save (mayChangeSettings) only");
  // The medical director confirms a competence only at a hospital where the hospital director decides: a director cannot confirm their own (V563).
  assert.match(service,/confirmCompetency\(Actor a[^{]*\{[^}]*if\(!a\.grants\(\)\.contains\(Perm\.GOV_DECIDE\)\)a\.require\(Perm\.COMPETENCY_VERIFY\)/);
  assert.match(service,/!a\.grants\(\)\.contains\(Perm\.COMPETENCY_VERIFY\)&&MEDICAL_DIRECTOR\.equals\(limits\(\)\.decider\(\)\)\)throw new Violation\("permission_denied"\)/);

@@ -549,12 +549,15 @@ function WalkInForm({ctx,t,onDone}:{ctx:DeskCtx;t:T;onDone:(arrivalId:string|nul
 }
 /* ---------------- Visit today: service, reason, visit type and payment, and one press ---------------- */
 const VISIT_WORD={
- en:{title:"Visit today",saveSend:"Save and send",saveOnly:"Save only",needWhy:"Write the reason for the visit",finish:"Finish the rest",saveOnlySaid:" No visit was opened today.",
+ en:{title:"Visit today",saveSend:"Save and send",saveOnly:"Save only",needWhy:"Write the reason for the visit",signs:"Write the reason without the signs < and >: they cannot be recorded.",finish:"Finish the rest",saveOnlySaid:" No visit was opened today.",
   cashier:"{p} was sent to the cashier. Queue number {n}.",triage:"{p} is in the triage queue. Queue number {n}.",left:"The record is kept. Still missing: {m}. Press Finish the rest: nothing is recorded twice.",visit:"today's visit ({w})",consent:"the consent ({w})",
   noAnswer:"no answer came",questions:"The questions of the consultation could not be read. Try again.",openRecord:"Open the record",next:"Next patient"},
- fr:{title:"Visite du jour",saveSend:"Enregistrer et envoyer",saveOnly:"Enregistrer seulement",needWhy:"Écrivez le motif de la visite",finish:"Terminer le reste",saveOnlySaid:" Aucune visite n’a été ouverte aujourd’hui.",
+ fr:{title:"Visite du jour",saveSend:"Enregistrer et envoyer",saveOnly:"Enregistrer seulement",needWhy:"Écrivez le motif de la visite",signs:"Écrivez le motif sans les signes < et > : ils ne peuvent pas être enregistrés.",finish:"Terminer le reste",saveOnlySaid:" Aucune visite n’a été ouverte aujourd’hui.",
   cashier:"{p} a été envoyé à la caisse. Numéro {n}.",triage:"{p} est dans la file du triage. Numéro {n}.",left:"Le dossier est gardé. Il manque : {m}. Appuyez sur Terminer le reste : rien n’est enregistré deux fois.",visit:"la visite du jour ({w})",consent:"le consentement ({w})",
   noAnswer:"aucune réponse reçue",questions:"Les questions de la consultation n’ont pas pu être lues. Réessayez.",openRecord:"Ouvrir le dossier",next:"Patient suivant"}} as const;
+/** The phone as the arrival accepts it. The register also keeps two numbers or a word beside the number; the arrival refuses those, and there is no field to
+ * correct them, so the visit then goes without a phone and the number stays in the record. */
+const arrivalPhone=(raw:string)=>{const p=raw.replace(/[-./()]/g," ").replace(/ {2,}/g," ").trim();return /^\+?[0-9 ]{6,20}$/.test(p)?p:"";};
 /** Whether this job may open an arrival and send it on, now that the day is read. */
 const canSendVisit=(ctx:DeskCtx)=>ctx.day.kind==="ready"&&ctx.day.day.canRegister&&ctx.day.day.canIdentify;
 /** An open ticket of this patient at this consultation: nobody gets a second number. */
@@ -581,6 +584,8 @@ function useVisitChoice(ctx:DeskCtx,ticket:Arrival|null){
  async function problem():Promise<string>{
   if(!point)return t.chooseService;
   if(pay==="EMERGENCY_PAY_LATER"&&(type!=="EMERGENCY"||!later.trim()))return t.payLaterNeed;
+  // The service refuses these signs ("fever > 39"). Said before anything is recorded.
+  if(/[<>]/.test(why+later))return VISIT_WORD[lang].signs;
   if(ticket)return "";
   const all=read.current??await readQuestions();
   if(!all)return VISIT_WORD[lang].questions;
@@ -590,7 +595,7 @@ function useVisitChoice(ctx:DeskCtx,ticket:Arrival|null){
  function job(patientId:string,name:string,phone:string,language:string):VisitJob{
   const q=read.current?written(read.current):undefined;
   return {patientId,pointId:point,type,pay,later:later.trim(),arrival:ticket?{id:ticket.arrivalId,revision:ticket.revision,number:ticket.queueNumber,pointId:ticket.pointId}:null,
-   ticket:ticket?null:{commandId:uuidV4(),pointId:point,name:name.trim()||"—",...(phone.trim()?{phone:phone.trim()}:{}),language,...(q?{answers:[{questionId:q.questionId,value:why.trim()}]}:{})}};
+   ticket:ticket?null:{commandId:uuidV4(),pointId:point,name:name.trim()||"—",...(arrivalPhone(phone)?{phone:arrivalPhone(phone)}:{}),language,...(q?{answers:[{questionId:q.questionId,value:why.trim()}]}:{})}};
  }
  const clear=()=>{setPoint(null);setWhy("");setType(VISIT_CODES[0]);setPay(PAY_CODES[0]);setLater("");};
  /** "Emergency: pay later" exists only for an emergency, so choosing it says the visit is one. */
@@ -607,10 +612,10 @@ function VisitFields({ctx,t,visit:v,patient}:{ctx:DeskCtx;t:T;visit:VisitChoice;
    {(points.length+(own?1:0)>1||!v.point)&&<Field label={t.service}><select className="in" value={v.point} onChange={e=>v.setPoint(e.target.value)} data-reception-service-point>{!v.point&&<option value="">{t.choose}</option>}
     {own&&<option value={own.pointId}>{(lang==="fr"?own.pointNameFr:own.pointNameEn)||"—"}</option>}
     {points.map(p=><option key={p.pointId} value={p.pointId}>{lang==="fr"?p.nameFr:p.nameEn}</option>)}</select></Field>}
-   {asks?<Field label={t.visitReason}><input id="rx-visit-why" className="in" value={v.why} onChange={e=>v.setWhy(e.target.value)} autoComplete="off" data-reception-visit-reason/></Field>:null}
+   {asks?<Field label={t.visitReason}><input id="rx-visit-why" className="in" maxLength={200} value={v.why} onChange={e=>v.setWhy(e.target.value)} autoComplete="off" data-reception-visit-reason/></Field>:null}
    <Field label={t.visitType}><select className="in" value={v.type} onChange={e=>v.setType(e.target.value)} data-reception-visit-type>{VISIT_CODES.map((c,i)=><option key={c} value={c}>{t.visitTypes[i]}</option>)}</select></Field>
    <Field label={t.payment}><select className="in" value={v.pay} onChange={e=>v.choosePay(e.target.value)} data-reception-payment-intent>{PAY_CODES.map((c,i)=><option key={c} value={c}>{t.payments[i]}</option>)}</select></Field>
-   {v.pay==="EMERGENCY_PAY_LATER"&&<Field label={t.payLater}><input className="in" value={v.later} onChange={e=>v.setLater(e.target.value)} autoComplete="off" data-reception-pay-later/></Field>}
+   {v.pay==="EMERGENCY_PAY_LATER"&&<Field label={t.payLater}><input className="in" maxLength={200} value={v.later} onChange={e=>v.setLater(e.target.value)} autoComplete="off" data-reception-pay-later/></Field>}
   </div>
   {!asks&&!v.ticket&&<p className="cx-note">{t.reasonAtTriage}</p>}
   {seen&&earlier&&v.type!=="EMERGENCY"&&<div data-reception-seen-before=""><Note icon={Clock}>{fill(t.seenBefore,{d:showTime(seen.endedAt),p:seen.paymentState?payWords(seen.paymentState,lang):t.payUnknown,n:String(earlier.followUpDays)})}

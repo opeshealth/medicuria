@@ -41,6 +41,6 @@ test("the director reads every tab of a file and changes nothing in it; the job 
  assert.match(src("lib/hr/people/page.tsx"),/dashboardProfile\(state\.roleProfile\)/);
  const file=src("components/hr/people/StaffFile.tsx");
  assert.match(file,/const add=mayAdd\(role,own\)\?/);
- assert.match(file,/\{mayAdd\(role,own\)&&<Row>\{kinds\.map/);
- assert.match(file,/\{mayAdd\(role,own\)&&<Btn label=\{t\("Request a mission"/);
+ assert.match(file,/\{mayAdd\(role,own\)&&p\.caps\.can\(M24\.staffManage\)!==false&&<Row>\{kinds\.map/);
+ assert.match(file,/\{mayAdd\(role,own\)&&mayCreate\(col\("missions"\)!,own,p\.caps\.can\(M24\.staffManage\)\)&&<Btn label=\{t\("Request a mission"/);
 });

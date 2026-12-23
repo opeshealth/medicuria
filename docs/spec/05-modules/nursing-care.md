@@ -73,6 +73,7 @@ Other pages in the menus: Vital signs, Doctor's orders, Samples, Inpatients, My 
 | `workflowRules.maternity.payment_before_planned_birth` | A planned birth is paid before the woman is received for it | off | on a page |
 | `workflowRules.maternity.payment_before_visit` | An antenatal visit is paid before it starts | off | on a page |
 | `workflowRules.nursing.handover_without_verified_shift` | A handover goes on without a published shift | on | on a page |
+| `workflowRules.nursing.task_without_verified_shift` | A nursing task goes on without a published shift | on | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 

@@ -19,6 +19,10 @@ test("starting a visit uses the provisioning route once per attempt and checks t
  assert.match(start,/receipt\.encounterId===encounter/);
  assert.match(start,/if\(pending\.current\)return/);
 });
+test("a visit opened by an attempt whose answer was lost is used, not called a conflict",()=>{
+ assert.match(start,/r\.status===409&&typeof await readVisit\(chosen,encounter\)==="object"/);
+ assert.doesNotMatch(start,/Choose it from the list above|Choisissez-la dans la liste/,"the list above is empty here");
+});
 test("a role that may not provision is told who to ask, in both languages",()=>{
  assert.match(start,/Ask reception or the ward/);
  assert.match(start,/Demandez à l’accueil ou au service/);

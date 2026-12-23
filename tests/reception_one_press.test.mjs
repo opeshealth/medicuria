@@ -106,3 +106,18 @@ test("paying later belongs to an emergency and needs its reason",async()=>{
  assert.equal(p.host.querySelector("[data-reception-visit-type]").value,"EMERGENCY");await send(p);assert.deepEqual(s.names(),[]);assert.match(p.host.textContent,/Enregistrer et envoyer/);
  await change(p.host.querySelector("[data-reception-pay-later]"),"Accident");await send(p);assert.equal([...s.arrivals.values()][0].sent.payLaterReason,"Accident");assert.match(p.host.textContent,/file du triage/);
 });
+/** The arrival service refuses a phone that is not one number, as ConsultationArrivalHttpHandler.phone does. */
+const strictPhone=s=>{const was=s.answer;s.answer=(url,init)=>{const b=init?.body?JSON.parse(init.body):null;
+ if(url.endsWith("/triage/arrivals")&&b?.phone&&!/^\+?[0-9 ]{6,20}$/.test(b.phone.replace(/[-./()]/g," ").replace(/ {2,}/g," ").trim()))return {status:400,body:{code:"invalid_request"}};return was(url,init);};return s;};
+test("two phone numbers in one field: the record keeps them and the patient still reaches the queue",async()=>{
+ const s=strictPhone(hospital()),p=await page(s);await fill(p);await change(p.host.querySelector("#rx-reg-ph"),"677 12 34 56 / 699 00 00 00");await send(p);
+ assert.equal([...s.arrivals.values()][0]?.patientId,NEW,p.host.textContent.slice(-600));assert.equal(p.host.querySelector("[data-reception-rest]"),null);
+});
+test("one phone number still goes with the arrival",async()=>{
+ const s=strictPhone(hospital()),p=await page(s);await fill(p);await change(p.host.querySelector("#rx-reg-ph"),"677-12-34-56");await send(p);
+ assert.equal(s.calls.find(c=>c.name==="arrival").body.phone,"677 12 34 56");
+});
+test("a sign the service refuses in the reason is said before anything is recorded",async()=>{
+ const s=hospital(),p=await page(s);await fill(p,{why:"Fever > 39"});await send(p);
+ assert.deepEqual(s.names(),[]);assert.match(p.host.textContent,/without the signs/);
+});

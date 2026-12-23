@@ -14,6 +14,7 @@ import {DepartmentRoleDialog} from "./DepartmentRole";
 import {refusalWords} from "./DepartmentRoleFields";
 import styles from "./people.module.css";
 import {actionSpec,attachSpec,noteSpec} from "./forms";
+import {M24} from "../ui";
 import {usePeople} from "./Frame";
 import {Entries} from "./entries";
 import {icon} from "./icons";
@@ -80,6 +81,8 @@ function Inner({c,id}:{c:Collection;id:string}){
  };
  const visible=(f:Field)=>!f.secret||role==="health"||role==="officer"||role==="manager"||role==="self";
  const reload=data.reload;
+ // A note and a file name are register entries: the service takes them only from who keeps the staff records.
+ const writes=p.caps.can(M24.staffManage)!==false;
  const [tick,setTick]=useState(0);const bump=()=>setTick(n=>n+1);
  const docs=c.docs.filter(d=>!row||d.states.includes(row.status));
  const heading=row?.staffName??row?.ref??pick(c.one,lang);
@@ -96,7 +99,7 @@ function Inner({c,id}:{c:Collection;id:string}){
    <div>
     <DwCard title={t("Next action","Action suivante")}>
      {asks&&<div className="cx-form"><label><span>{t("Note, or the reason if you refuse","Note, ou motif en cas de refus")}</span>
-      <textarea ref={noteBox} rows={2} maxLength={1000} value={words} disabled={busy} onChange={e=>{setWords(e.target.value);setProblem("");}}/></label>
+      <textarea ref={noteBox} rows={2} maxLength={300} value={words} disabled={busy} onChange={e=>{setWords(e.target.value);setProblem("");}}/></label>
       {problem&&<p className={styles.err} role="alert">{problem}</p>}</div>}
      <Line>{row?(offers.length?offers.map(a=><Btn key={a.k} kind={a.primary?"p":"s"} label={pick(a.l,lang)} icon={icon(a.danger?"X":a.decide?"Check":"ArrowRight")}
        disabled={busy} onClick={()=>onePress(a)?void decide(a):p.openForm(specOf(a,row))}/>):<p className="fnote">{t("Nothing for you to do on this record.","Aucune action pour vous sur cette fiche.")}</p>)
@@ -108,7 +111,7 @@ function Inner({c,id}:{c:Collection;id:string}){
    </div>
    <div>
     {(row?.staffName||hasStaffField(c))&&<DwCard title={t("Employee","Employé")}>{row?.staffName?<DwWho name={row.staffName} sub={row.staffNo} onOpen={row.staffId?()=>router.push(HR_PATH.file(row.staffId!)):undefined}/>:<p className="fnote">—</p>}</DwCard>}
-    <DwCard title={t("History","Historique")} extra={<Btn label={t("Add note","Ajouter une note")} icon={MessageSquarePlus} onClick={()=>p.openForm(noteSpec(env,row?.ref??c.key,row?.staffId,bump))}/>}>
+    <DwCard title={t("History","Historique")} extra={writes&&<Btn label={t("Add note","Ajouter une note")} icon={MessageSquarePlus} onClick={()=>p.openForm(noteSpec(env,row?.ref??c.key,row?.staffId,bump))}/>}>
      <Entries kinds={["note","attachment"]} on={row?.ref??c.key} tick={tick} labels={{note:t("Note","Note"),attachment:t("Attached file","Fichier joint")}}/>
     </DwCard>
    </div>
@@ -116,9 +119,9 @@ function Inner({c,id}:{c:Collection;id:string}){
   {/* An accepted candidate needs a staff file: the same form as the staff register, with the name filled in. */}
   {hired&&row&&<DepartmentRoleDialog candidate={row.f.name} onClose={()=>setHired(false)} onSaved={reload}/>}
   <DwCard title={t("Attachments and tools","Pièces jointes et outils")}>
-   <Line>
+   {writes&&<Line>
     <Btn label={t("Note the file’s name","Noter le nom du fichier")} icon={Paperclip} onClick={()=>p.openForm(attachSpec(env,row?.ref??c.key,row?.staffId,bump))}/>
-   </Line>
+   </Line>}
    <NotConnected reason={t("Attached files are not stored by the HR service yet.","Les fichiers joints ne sont pas encore stockés par le service RH.")}/>
   </DwCard>
   {row&&data.rows.length>0&&<DwCard title={t("Other records of this list","Autres fiches de cette liste")}><DwTable cols={[t("Reference","Référence"),t("Status","Statut")]} keys={data.rows.slice(0,5).map(r=>r.id)}

@@ -129,6 +129,10 @@ class StaffNoticeSenderTest {
     assertEquals("Access request to approve: Awa Essai", ask.title());
     assertEquals("Paul Test asks for your approval.\nReason: Covers the night shift", ask.body());
     assertEquals("/workforce/hr/list/access", ask.link());
+    // The answer, and a request a second administrator decides, open that request and not Onboarding, by a link that M37 takes (OperationWorkflow.staffPage).
+    String request = "/workforce/access/account-onboarding-and-verification?record=" + ACCOUNT;
+    assertEquals(request, StaffNoticeSender.text(notice("DECISION", 1, "HUMAN_RESOURCES", "ACCESS", "APPROVED", null), false).link());
+    assertEquals(request, StaffNoticeSender.text(notice("REQUEST", 1, "SECOND_ADMINISTRATOR", "ACCESS", null, null), false).link());
     assertEquals("Demande d’accès : demande approuvée, Awa Essai", StaffNoticeSender.text(notice("DECISION", 1, "HUMAN_RESOURCES", "ACCESS", "APPROVED", null), true).title());
   }
 

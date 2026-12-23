@@ -6,6 +6,9 @@ import {readFileSync} from "node:fs";
 import {load,mount,settle,press,change,serve,h,dom} from "./one_press_harness.mjs";
 import {nextForTriage,priorityWords} from "../apps/web/lib/triage/next-patient.mjs";
 const P="5f2a6c1e-8b4d-4e2f-9a1b-0c2d3e4f5a6b",C="3f2a6c1e-8b4d-4e2f-9a1b-0c2d3e4f5a6b",POINT="7f2a6c1e-8b4d-4e2f-9a1b-0c2d3e4f5a6b",STATION="8f2a6c1e-8b4d-4e2f-9a1b-0c2d3e4f5a6b";
+/** The service has its own clock; its answers carry it, as every web server's do. This computer's clock plays no part. */
+const SERVICE_NOW="2026-12-24T07:05:00Z",plainFetch=globalThis.fetch;
+globalThis.fetch=async(...a)=>{const r=await plainFetch(...a);r.headers.set("date",new Date(SERVICE_NOW).toUTCString());return r;};
 const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8");
 /** The triage service, with its own order of steps: anything out of order is refused as clinical-core refuses it. */
 function triageService({emergency=false,firstLook=null,late=0,cleared=true}={}){
@@ -15,7 +18,7 @@ function triageService({emergency=false,firstLook=null,late=0,cleared=true}={}){
   QUEUE_ENQUEUE:b=>{need(s.stage==="ARRIVED"&&b.reference===STATION,"stage");s.stage="WAITING";},
   QUEUE_CALL:()=>{need(s.stage==="WAITING","stage");need(s.emergency||s.firstLook,"first_look_required");need(s.emergency||s.cleared,"payment_not_cleared");s.stage="CALLED";},
   ASSESSMENT_BEGIN:()=>{need(s.stage==="CALLED","stage");s.stage="ASSESSING";},
-  ASSESSMENT_NARRATIVE:b=>{need(s.stage==="ASSESSING","stage");s.note=b.text;},OBSERVATION_RECORD:()=>need(s.stage==="ASSESSING","stage"),
+  ASSESSMENT_NARRATIVE:b=>{need(s.stage==="ASSESSING","stage");s.note=b.text;},OBSERVATION_RECORD:b=>{need(s.stage==="ASSESSING","stage");const at=Date.parse(b.observation.takenAt);need(at>=Date.parse("2026-12-24T07:00:00Z")&&at<=Date.parse(SERVICE_NOW)+60000,"observation_time");},
   MEASUREMENT_DECLINED:()=>need(s.stage==="ASSESSING","stage"),ESCALATION_RAISED:()=>{},
   ASSESSMENT_ATTEST:b=>{need(s.stage==="ASSESSING","stage");s.stage="ASSESSED";s.doctor=b.reference;},CLINICIAN_PRIORITY_SET:b=>{need(s.stage==="ASSESSED","stage");s.stage="PRIORITIZED";s.priority=b.text;}};
  s.answer=(url,init)=>{
@@ -50,6 +53,14 @@ test("from Arrived to signed and in the doctor's queue: one form, one press",asy
  assert.deepEqual(s.refused,[]);assert.deepEqual(s.done.slice(0,5),["FIRST_LOOK","QUEUE_ENQUEUE","QUEUE_CALL","ASSESSMENT_BEGIN","ASSESSMENT_NARRATIVE"]);
  assert.equal(s.doctor,POINT,p.host.textContent);assert.equal(s.stage,"PRIORITIZED");assert.match(s.note,/Fever since Tuesday/);
  assert.match(p.host.textContent,/Patient is in the doctor's queue/);
+});
+test("a workstation whose clock is days behind or ahead still signs: the readings carry the service's time",async()=>{
+ const real=Date.now;
+ for(const days of [-3,3]){
+  Date.now=()=>Date.parse(SERVICE_NOW)+days*864e5+(real()%60000);
+  try{const s=triageService(),p=await open(s);await fill(p);await press(p.host.querySelector('[data-nurse-triage-card] button[type="submit"]'));await settle();
+   assert.deepEqual(s.refused,[],String(days));assert.equal(s.doctor,POINT,p.host.textContent);await p.close();}finally{Date.now=real;}
+ }
 });
 test("an emergency is called and started by opening its form; every earlier state opens the same form",async()=>{
  const s=triageService({emergency:true}),p=await open(s);

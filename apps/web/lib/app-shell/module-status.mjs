@@ -111,6 +111,9 @@ const READS=Object.freeze({
  "read.stockItems":["operations",["m22:read"]],
  "read.stockRequests":["operations",["m22:request"]],
  "read.adminSteps":["operations",["m31:read"]],
+ // Rights to write and to sign a document: the archive offers these steps only to the jobs that hold them.
+ "read.documentCreate":["operations",["m31:create"]],
+ "read.documentSign":["operations",["m31:sign"]],
  // Adding a correction, a file or a drawn step to a record of the administration pages.
  "read.recordTrail":["operations",["m31:amend"]],
  // The access review is read with the right that shows who has access (AdminStepStore.steps).

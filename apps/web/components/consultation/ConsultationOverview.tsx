@@ -870,8 +870,9 @@ export default function ConsultationOverview({
  /** One button that opens a task over the patient; the full page of the task stays one press away inside it. */
  const overButton=(task:OverTask,Icon:LucideIcon,word:string)=><button type="button" className="cvw-secondary" aria-haspopup="dialog" data-over={task} onClick={()=>setOver(task)}><Icon aria-hidden="true"/>{word}</button>;
  const dischargeLink=(word:string)=>overButton("discharge",LogOut,word);
- /** "Refer" signs the doctor's own note of this visit when nothing signed exists yet; a note that needs a second person is signed on its own page. */
- const signForReferral=written.created&&!written.secondReview&&written.phase!=="signed"?async()=>{
+ /** "Refer" signs the doctor's own note of this visit when nothing signed exists yet; a note that needs a second person is signed on its own page.
+  * A confidential draft is never taken by itself: the doctor chooses the note in the form. */
+ const signForReferral=written.created&&!written.confidential&&!written.secondReview&&written.phase!=="signed"?async()=>{
   if(!await note.flush()&&note.current().dirty)return null;
   return await note.sign()?note.current().noteId:null;}:undefined;
  const printButton=(word:string)=><button type="button" className="cvw-secondary" data-open-drawer="print" onClick={()=>setDrawer("print")}><Printer aria-hidden="true"/>{word}</button>;

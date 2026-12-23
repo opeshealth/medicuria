@@ -102,7 +102,8 @@ final class WardRoundPgIntegrationTest {
 
  /** The bed board: a real check stops "Round overdue"; the warning score is the last one recorded for the visit and stays empty until there is one. */
  @Test void theBedBoardShowsTheLastScoreAndCountsARecordedCheckAsARound()throws Exception{
-  ready();var f=new NursingFixture();var stay=f.admitted();var other=f.admittedTo(stay.ward());var nurse=f.who(WARD);
+  ready();var f=new NursingFixture();var stay=f.admitted();var other=f.admittedTo(stay.ward());
+  Set<String> rights=new HashSet<>(WARD);rights.add("observation.write");var nurse=f.who(rights);
   UUID bed=UUID.fromString(f.str("SELECT bed_id::text FROM bed_assignments WHERE encounter_id=?",stay.encounter()));
   UUID otherBed=UUID.fromString(f.str("SELECT bed_id::text FROM bed_assignments WHERE encounter_id=?",other.encounter()));
   var board=new org.medicuria.facility.WardBoardJdbc(f.scoped(nurse),org.medicuria.nursing.api.WardCheckTimes::last);

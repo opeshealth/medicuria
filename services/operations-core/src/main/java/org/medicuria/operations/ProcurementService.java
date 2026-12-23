@@ -231,7 +231,7 @@ public final class ProcurementService {
    if(!orderAudit.isEmpty())ordererId=(UUID)orderAudit.getFirst().get("actor_id");
    boolean separationChecked=false;
    for(ReceiptLineInput l:request.lines()){
-    var ordered=jdbc.queryForList("SELECT quantity,unit_price_minor,stock_item_id FROM medicuria_operations.procurement_lines "+
+    var ordered=jdbc.queryForList("SELECT quantity,unit_price_minor,stock_item_id,unit FROM medicuria_operations.procurement_lines "+
      "WHERE cell_id=? AND facility_id=? AND item_id=? AND line_no=?",actor.cell(),actor.facility(),itemId,l.lineNo());
     if(ordered.size()!=1)throw new WorkflowViolation("receipt_line_unknown");
     long orderedQty=((Number)ordered.getFirst().get("quantity")).longValue();
@@ -282,7 +282,7 @@ public final class ProcurementService {
      acceptedBy,quarantined,shortRule);
     if(shortRule!=null)audit(actor,request.commandId(),itemId,req,"SHORT_DATED_"+shortRule,
      sha(receipt+"|"+l.lineNo()+"|"+shortRule+"|"+acceptedBy+"|"+l.shortDatedReason().strip()));
-    if(createsStock)createReceiptStock(actor,receipt,request,l,stockItemId,linePrice,supplierRef,orderCurrency,quarantined,expiry);
+    if(createsStock)createReceiptStock(actor,receipt,request,l,stockItemId,(String)ordered.getFirst().get("unit"),linePrice,supplierRef,orderCurrency,quarantined,expiry);
    }
    audit(actor,request.commandId(),itemId,req,"GOODS_RECEIPT_RECORDED",digest);
    return summary(actor,itemId);
@@ -298,7 +298,7 @@ public final class ProcurementService {
   * pack factor and the unit cost divided, so stock is always held in issue units.
   */
  private void createReceiptStock(OperationWorkflow.Actor actor,UUID receiptId,ReceiptRequest request,
-   ReceiptLineInput l,UUID stockItemId,long linePriceMinor,String supplierRef,String currency,boolean quarantined,
+   ReceiptLineInput l,UUID stockItemId,String lineUnit,long linePriceMinor,String supplierRef,String currency,boolean quarantined,
    java.time.LocalDate expiry){
   var itemRows=jdbc.queryForList("SELECT fields->>'medication' AS med FROM medicuria_operations.items "
    +"WHERE cell_id=? AND facility_id=? AND id=? AND module_id='M22' AND record_type='STOCK_ITEM'",
@@ -307,7 +307,11 @@ public final class ProcurementService {
   if("true".equals(String.valueOf(itemRows.getFirst().get("med"))))throw new WorkflowViolation("m22_medication_item_refused");
   BigDecimal factor=BigDecimal.ONE;
   BigDecimal accepted=BigDecimal.valueOf(l.quantityAccepted());
-  if(Boolean.TRUE.equals(l.purchaseUnits())){
+  // Not said by the receiver (null): the unit of the order line says whether these are packs.
+  boolean packs=l.purchaseUnits()!=null?l.purchaseUnits():lineUnit!=null&&!jdbc.queryForList("SELECT 1 FROM medicuria_operations.stock_item_profiles "
+   +"WHERE cell_id=? AND facility_id=? AND item_id=? AND pack_factor IS NOT NULL AND purchase_unit=? AND purchase_unit IS DISTINCT FROM issue_unit",
+   actor.cell(),actor.facility(),stockItemId,lineUnit).isEmpty();
+  if(packs){
    var prof=jdbc.queryForList("SELECT pack_factor FROM medicuria_operations.stock_item_profiles "
     +"WHERE cell_id=? AND facility_id=? AND item_id=?",actor.cell(),actor.facility(),stockItemId);
    if(prof.isEmpty()||prof.getFirst().get("pack_factor")==null)throw new WorkflowViolation("pack_factor_missing");

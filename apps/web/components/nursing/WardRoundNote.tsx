@@ -14,6 +14,7 @@ import {uuidV4} from "../../lib/uuid";
 import {observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {handsSince} from "../app-shell/person-now";
+import {isWrittenNote} from "./handover-records.mjs";
 import {DOSE_WORD,ROUND_WORD,word} from "../wards-maternity/ward-words";
 import styles from "./ward-round.module.css";
 
@@ -47,11 +48,11 @@ export function WardRoundNote({lang,role,wardId,bedId,patientId,encounterId,vita
  useEffect(()=>{let on=true;
   void bff<{rounds?:Round[]}>("beds","GET","stay-rounds/"+encounterId).then(r=>{if(!on)return;
    if(!r.ok||!Array.isArray(r.data?.rounds)){setLast("failed");return;}
-   setLast(r.data.rounds.find(x=>x.encounterId?.toLowerCase()===encounterId.toLowerCase()&&x.note?.trim())??"none");});
+   setLast(r.data.rounds.find(x=>x.encounterId?.toLowerCase()===encounterId.toLowerCase()&&isWrittenNote(x.note))??"none");});
   return()=>{on=false;};},[encounterId,tick]);
  const write=(v:string)=>{if(!note)begun.current=observationSessionBoundary();typed.current=!!v.trim();setNote(v);setMsg(null);};
  const save=async(goOn:boolean)=>{
-  const text=note.trim();
+  const text=note.replace(/[^\S\n]/g," ").trim(); // a pasted tab would be refused by the service
   if(busy)return;
   if(text.length<5){setMsg({bad:true,text:t.short});area.current?.focus();return;}
   setBusy(true);setMsg(null);

@@ -41,6 +41,7 @@ import {usePatientIdentities} from "../shared-pickers/pickers";
 import {Ring} from "../dashboards/nurse/NurseCharts";
 import nursingTemplates from "../../app/ui/printables/catalog-nur.json";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
+import {afterStep,draftFor,type Draft} from "./draft-steps";
 import {NurseDocumentCreate,type NurseDocumentKind} from "./NurseDocumentCreate";
 import {NurseCarePlanRoute} from "../nursing/NurseCarePlanForm";
 import {printFrameWithRelease} from "../print/print-release";
@@ -333,9 +334,9 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
    <button type="button" className={styles.newButton} aria-expanded={doctorKind==="report"} onClick={()=>setDoctorKind(k=>k==="report"?null:"report")} data-doctor-new-note="report"><ClipboardList aria-hidden="true"/><span className={styles.newText}>{t.newReport}</span></button>
    <p id="cd-new-not-yet" className="visually-hidden">{t.newNotYet}</p>
   </div>}
-  {role==="nurse"&&createKind&&uuid.test(patient)&&<NurseDocumentCreate patientId={patient} kind={createKind} onClose={()=>setCreateKind(null)} onSaved={()=>setReload(n=>n+1)}/>}
+  {role==="nurse"&&createKind&&uuid.test(patient)&&<NurseDocumentCreate key={createKind+patient} patientId={patient} kind={createKind} onClose={()=>setCreateKind(null)} onSaved={()=>setReload(n=>n+1)}/>}
   {role==="nurse"&&carePlanOpen&&<NurseCarePlanRoute/>}
-  {!nurse&&doctorKind&&uuid.test(patient)&&<DoctorDocumentCreate patientId={patient} kind={doctorKind} lang={lang as Lang} onClose={()=>setDoctorKind(null)} onSaved={()=>setReload(n=>n+1)}/>}
+  {!nurse&&doctorKind&&uuid.test(patient)&&<DoctorDocumentCreate key={doctorKind+patient} patientId={patient} kind={doctorKind} lang={lang as Lang} onClose={()=>setDoctorKind(null)} onSaved={()=>setReload(n=>n+1)}/>}
   {!nurse&&doctorKind&&!uuid.test(patient)&&<StateMessage kind="empty" message={t.pickFirst}/>}
   {seeded&&(!pageMore||byPatient||!!doctorKind||uuid.test(patient))&&<PatientContextBar idPrefix="cd" lang={lang as Lang} patient={patient} encounter="" visitRequired={false} onChange={next=>{setOpened(null);setCreateKind(null);setPatient(next.patient);}}/>}
   {nurse&&uuid.test(patient)&&merged&&<DrawnTabs idPrefix="cd" label={t.stateTabs} active={stateTab} onChange={setStateTab}
@@ -512,7 +513,7 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
  // The last day follows from the first day and the number of days, the first day included.
  const lastDay=/^\d{4}-\d{2}-\d{2}$/.test(from)&&/^\d{1,3}$/.test(days.trim())&&Number(days)>0?new Date(Date.parse(from+"T00:00:00Z")+(Number(days)-1)*86400000).toISOString().slice(0,10):"";
  const [busy,setBusy]=useState(false),[toast,setToast]=useState(""),[bad,setBad]=useState(""),[savedNote,setSavedNote]=useState<string|null>(null);
- const intent=useRef<{key:string;noteId:string;ids:string[];next:number;revision:number|null}|null>(null);
+ const intent=useRef<Draft|null>(null);
  const alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  useEffect(()=>{let live=true;setVisits({phase:"loading",rows:[]});
@@ -526,10 +527,11 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
   return()=>{live=false;};},[patientId]);
  /** One step of saving a note: create, title or body. Each step carries its own command id and the revision it was read at; `cmd.next` moves on only
   * after a confirmed answer, so a retry continues at the step that failed. */
- const runStep=async(op:string,inputs:Record<string,string>,cmd:{ids:string[];next:number;revision:number|null},base:string):Promise<number|null>=>{
+ const runStep=async(op:string,inputs:Record<string,string>,cmd:Draft,base:string):Promise<number|null>=>{
   const r=await fetch(base+"/commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
    body:JSON.stringify({commandId:cmd.ids[cmd.next],expectedRevision:cmd.revision,operation:op,inputs})});
+  afterStep(cmd,r.status,uuidV4);
   if(r.status===401){if(alive.current)setToast(t.docSession);return null;}
   if(r.status===403||r.status===404){if(alive.current)setToast(t.docDenied);return null;}
   if(r.status===409){if(alive.current)setToast(t.docConflict);return null;}
@@ -546,9 +548,9 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
   }
   if(!body.trim()){setBad("body");setToast(t.eBodyDoc);document.getElementById("ddc-body")?.focus();return;}
   const text=[kind==="sick"?t.sickDays.replace(" *","")+": "+days.trim():null,kind==="sick"?t.sickOffer+": "+showDate(from,lang)+" - "+showDate(lastDay,lang):null,kind==="sick"&&reason.trim()?t.sickReason.replace(/ \(.*\)$/,"")+": "+reason.trim():null,body.trim()].filter(Boolean).join("\n").slice(0,8000);
-  const key=JSON.stringify([patientId,encounter,kind,title,text]);
-  if(!intent.current||intent.current.key!==key)intent.current={key,noteId:uuidV4(),ids:[uuidV4(),uuidV4(),uuidV4()],next:0,revision:null};
-  const cmd=intent.current;
+  // The note service refuses an empty title: a cleared one falls back to the kind of document.
+  const named=(title.trim()||(kind==="sick"?t.newSick:t.newReport)).slice(0,160);
+  const cmd=intent.current=draftFor(intent.current,JSON.stringify([patientId,encounter,kind]),JSON.stringify([named,text]),uuidV4);
   const base="/api/clinical/longitudinal/"+encodeURIComponent(patientId.toLowerCase())+"/"+encodeURIComponent(encounter.toLowerCase());
   setBusy(true);setToast("");setBad("");
   try{
@@ -560,10 +562,9 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
     if(!j||j.patientId?.toLowerCase()!==patientId.toLowerCase()||j.encounterId?.toLowerCase()!==encounter.toLowerCase()||!Number.isSafeInteger(j.data?.revision)){setToast(t.docLoadFailed);return;}
     cmd.revision=j.data!.revision as number;
    }
-   const steps:[string,Record<string,string>][]=[["note.create_draft",{noteId:cmd.noteId}],["note.title_draft",{noteId:cmd.noteId,title:title.trim().slice(0,160)}],["note.write_draft",{noteId:cmd.noteId,body:text}]];
+   const steps:[string,Record<string,string>][]=[["note.create_draft",{noteId:cmd.noteId}],["note.title_draft",{noteId:cmd.noteId,title:named}],["note.write_draft",{noteId:cmd.noteId,body:text}]];
    for(let i=cmd.next;i<steps.length;i++){
-    const rev=await runStep(steps[i][0],steps[i][1],cmd,base);
-    if(rev===null){if(!toast.includes(t.docLost))for(let k=i;k<cmd.ids.length;k++)cmd.ids[k]=uuidV4();return;}
+    if(await runStep(steps[i][0],steps[i][1],cmd,base)===null)return;
    }
    setSavedNote(cmd.noteId);intent.current=null;onSaved?.();
   }catch{setToast(t.docLost);}

@@ -69,8 +69,8 @@ final class NursingHttpPgIntegrationTest {
     enable();
     var stay=f.admitted();
     UUID nurse=actors.get(tok("NURSE")),receiver=actors.get(tok("NURSE2"));
-    // Assigning work needs the assignee's published shift and fails closed. A handover goes on without one and says so (V1240), checked further down.
-    f.activate("ROSTER-1",60,false,false,null);var planner=f.who();
+    // This hospital asks for a published shift to assign work (V1455). A handover goes on without one and says so (V1240), checked further down.
+    f.taskWithoutShift(false);f.activate("ROSTER-1",60,false,false,null);var planner=f.who();
     var task=f.tasks(planner).create(planner,UUID.randomUUID(),new NursingTaskJdbc.Create(stay.encounter(),stay.patient(),null,f.cat("ROSTER-1"),"synthetic","ROUTINE",Instant.now().plusSeconds(1800)),f.now);
     String path=BASE+"/tasks/"+task.taskId()+"/assign",command=id();
     String body="{\"commandId\":\""+command+"\",\"expectedVersion\":1,\"assigneeId\":\""+nurse+"\"}";

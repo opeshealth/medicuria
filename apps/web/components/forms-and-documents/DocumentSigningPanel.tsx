@@ -26,8 +26,8 @@ type Pending={path:string;key:string;commandId:string};
  * M31-S05: the signer opens the exact stored document (recorded by the server), this browser recomputes the SHA-256 of the
  * bytes it displays, and only those bytes can be signed. An amendment takes its digest from the stored content; none is typed.
  */
-/** `initial`: the document a list or a link already named; it opens without being chosen again. */
-export function DocumentSigningPanel({initial=""}:{initial?:string}){
+/** `initial`: the document a list or a link already named; it opens without being chosen again. `onChanged`: the list beside it is read again. */
+export function DocumentSigningPanel({initial="",onChanged}:{initial?:string;onChanged?:()=>void}){
  useFacilityProfile();
  const [locale]=useShellLanguage();
  const t=STRINGS[locale],n=SIGNING[locale];
@@ -112,7 +112,7 @@ export function DocumentSigningPanel({initial=""}:{initial?:string}){
   try{
    await call("M31/documents/"+stored.itemId+path,{method:"POST",body:{...fields,...fresh,commandId:pending.current.commandId}});
    if(mine!==epoch.current)return;
-   await list();await open(stored.itemId);setNotice(done);
+   await list();await open(stored.itemId);setNotice(done);onChanged?.();
   }catch(e){
    if(mine!==epoch.current)return;
    if(uncertainOutcome(e instanceof OperationsError?e.status:0))setNotice(t.signUncertain);

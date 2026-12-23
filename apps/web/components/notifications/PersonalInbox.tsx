@@ -19,9 +19,11 @@ export type InboxRow={item_id:string;title:string|null;body?:string|null;deep_li
 type Row=InboxRow;
 
 const PAGE=25;
+/** The hospital can ask for a note on every critical message (CriticalNoteRule). This list has no note field, so it says where the note is written. */
+const NOTE_NEEDED="acknowledgement_note_required";
 const dict={
- en:{heading:"Messages to you",message:"Message",severity:"Priority",state:"State",received:"Received",deadline:"Acknowledge by",action:"Action",open:"Open laboratory record",openRecovery:"Open Recovery and handover",ack:"Acknowledge",ackSelected:"Acknowledge selected",selectAll:"Select all waiting",selectRow:"Select message",batchDone:"Acknowledged",batchPartial:"acknowledged, failed",more:"Show more",empty:"No messages are addressed to you.",ok:"The message is acknowledged.",refused:"Action refused: ",failed:"Your messages could not be read: ",waiting:"Not delivered yet",raised:"Urgent: raised here because the outside delivery is not confirmed",refresh:"Refresh",note:"Acknowledging a message does not acknowledge a critical result. Do that on the laboratory record."},
- fr:{heading:"Messages pour vous",message:"Message",severity:"Priorité",state:"État",received:"Reçu",deadline:"À acquitter avant",action:"Action",open:"Ouvrir le dossier de laboratoire",openRecovery:"Ouvrir Réveil et transmission",ack:"Acquitter",ackSelected:"Acquitter la sélection",selectAll:"Tout sélectionner (en attente)",selectRow:"Sélectionner le message",batchDone:"Acquittés",batchPartial:"acquittés, échecs",more:"Charger la suite",empty:"Aucun message ne vous est adressé.",ok:"Le message est acquitté.",refused:"Action refusée : ",failed:"Vos messages n'ont pas pu être lus : ",waiting:"Pas encore livré",raised:"Urgent : signalé ici car la livraison extérieure n'est pas confirmée",refresh:"Actualiser",note:"Acquitter un message n'acquitte pas un résultat critique. Faites-le dans le dossier de laboratoire."}
+ en:{heading:"Messages to you",message:"Message",severity:"Priority",state:"State",received:"Received",deadline:"Acknowledge by",action:"Action",open:"Open laboratory record",openRecovery:"Open Recovery and handover",ack:"Acknowledge",ackSelected:"Acknowledge selected",selectAll:"Select all waiting",selectRow:"Select message",batchDone:"Acknowledged",batchPartial:"acknowledged, failed",more:"Show more",empty:"No messages are addressed to you.",ok:"The message is acknowledged.",refused:"Action refused: ",noteNeeded:"The hospital asks for a note on an urgent message. Open the message, write what you did, then acknowledge it.",failed:"Your messages could not be read: ",waiting:"Not delivered yet",raised:"Urgent: raised here because the outside delivery is not confirmed",refresh:"Refresh",note:"Acknowledging a message does not acknowledge a critical result. Do that on the laboratory record."},
+ fr:{heading:"Messages pour vous",message:"Message",severity:"Priorité",state:"État",received:"Reçu",deadline:"À acquitter avant",action:"Action",open:"Ouvrir le dossier de laboratoire",openRecovery:"Ouvrir Réveil et transmission",ack:"Acquitter",ackSelected:"Acquitter la sélection",selectAll:"Tout sélectionner (en attente)",selectRow:"Sélectionner le message",batchDone:"Acquittés",batchPartial:"acquittés, échecs",more:"Charger la suite",empty:"Aucun message ne vous est adressé.",ok:"Le message est acquitté.",refused:"Action refusée : ",noteNeeded:"L’hôpital demande une note pour un message urgent. Ouvrez le message, écrivez ce que vous avez fait, puis acquittez-le.",failed:"Vos messages n'ont pas pu être lus : ",waiting:"Pas encore livré",raised:"Urgent : signalé ici car la livraison extérieure n'est pas confirmée",refresh:"Actualiser",note:"Acquitter un message n'acquitte pas un résultat critique. Faites-le dans le dossier de laboratoire."}
 } as const;
 /** The M11 screen that owns the referenced record. The record itself is read there, inside the reader's own care scope. */
 /** The theatre handover message (title fixed in M14Service.HANDOVER_TITLE) opens Recovery and handover, where the receiver accepts. */
@@ -54,7 +56,7 @@ export function PersonalInbox({api,lang,onAvailable}:{api:NotificationApi;lang:"
  const isAckable=(m:Row)=>m.state==="DELIVERED"||m.state==="ESCALATED"||(Boolean(m.local_escalated_at)&&m.state!=="ACKNOWLEDGED");
  const acknowledge=async(id:string)=>{
   if(busy)return;setBusy(true);setNotice("");
-  try{const r=await api("POST","connectors/M37/"+id+"/acknowledge");setNotice(r.ok?t.ok:t.refused+stateWord(lang,r.error));if(r.ok)window.dispatchEvent(new Event("medicuria:inbox-updated"));}
+  try{const r=await api("POST","connectors/M37/"+id+"/acknowledge");setNotice(r.ok?t.ok:r.error===NOTE_NEEDED?t.noteNeeded:t.refused+stateWord(lang,r.error));if(r.ok)window.dispatchEvent(new Event("medicuria:inbox-updated"));}
   finally{setBusy(false);}
  };
  const ackSelected=async()=>{
@@ -64,7 +66,8 @@ export function PersonalInbox({api,lang,onAvailable}:{api:NotificationApi;lang:"
    const res=await Promise.allSettled(checkedIds.map(id=>api("POST","connectors/M37/"+id+"/acknowledge")));
    const okCount=res.filter(x=>x.status==="fulfilled"&&x.value.ok).length;
    const failCount=res.length-okCount;
-   setNotice(failCount===0?`${t.batchDone}: ${okCount}`:`${okCount} ${t.batchPartial}: ${failCount}`);
+   const note=res.some(x=>x.status==="fulfilled"&&!x.value.ok&&x.value.error===NOTE_NEEDED);
+   setNotice(failCount===0?`${t.batchDone}: ${okCount}`:`${okCount} ${t.batchPartial}: ${failCount}${note?". "+t.noteNeeded:""}`);
    if(okCount>0)window.dispatchEvent(new Event("medicuria:inbox-updated"));
   }finally{setBusy(false);}
  };

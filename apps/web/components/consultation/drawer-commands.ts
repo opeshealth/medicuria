@@ -23,6 +23,10 @@ export function fromResult<T>(r:{ok:true;data:unknown;status:number}|{ok:false;e
 /** A service id in the answer, or null: a missing id is never replaced by one made up here. */
 export const idFrom=(key:string)=>(b:Record<string,unknown>)=>typeof b[key]==="string"&&uuid.test(b[key] as string)?(b[key] as string).toLowerCase():null;
 
+/** A saved prescription that was not signed, as read back from the service (null: it could not be read). True: the next press goes on with it, so a
+ * signature whose answer was lost never leads to a second prescription of the same medicine. */
+export const draftStillOpen=(order:Record<string,unknown>|null):boolean=>order===null||order.status==="DRAFT";
+
 /** The SOAP fields map onto the note sections the service stores (M05-S02 keys). Empty sections are not sent. */
 export const NOTE_SECTIONS=[["subjective","history"],["objective","examination"],["assessment","assessment"],["plan","plan"]] as const;
 

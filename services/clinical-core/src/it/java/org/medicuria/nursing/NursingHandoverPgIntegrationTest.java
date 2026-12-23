@@ -69,6 +69,31 @@ final class NursingHandoverPgIntegrationTest {
   assertEquals(open,f.handovers(receiver).inbox(receiver).getFirst().get("dueDoseIds"),"the ward handover names them too");
  }
 
+ /** A whole ward: one press hands over every patient who is not waiting already, and one press of the receiver accepts them all, with each one's tasks. */
+ @Test void aWardOfSeveralPatientsIsHandedOverAndAccepted()throws Exception{
+  var f=fixture();var st=f.admitted();var st2=f.admittedTo(st.ward());var waiting=f.admittedTo(st.ward());
+  var sender=f.who();var receiver=f.who();f.shifts.put(sender.actorId());f.shifts.put(receiver.actorId());
+  var hs=f.handovers(sender);var rs=f.handovers(receiver);f.activate("HO-W",60,false,false,null);
+  List<UUID> tasks=new ArrayList<>();
+  for(var s:List.of(st,st2))tasks.add(f.tasks(sender).create(sender,UUID.randomUUID(),new NursingTaskJdbc.Create(s.encounter(),s.patient(),null,f.cat("HO-W"),"synthetic","ROUTINE",f.now.plusSeconds(600)),f.now).taskId());
+  for(UUID t:tasks)f.tasks(sender).assign(sender,UUID.randomUUID(),t,sender.actorId(),1,f.now);
+  hs.submit(sender,UUID.randomUUID(),waiting.encounter(),waiting.patient(),receiver.actorId(),sbar(),List.of(),f.now);
+  UUID cmd=UUID.randomUUID();
+  var w=hs.submitWard(sender,cmd,st.ward(),receiver.actorId(),null,null,sbar(),null,List.of(),null,List.of(),List.of(),f.now);
+  assertEquals(2,w.patientCount(),"the patient who already waits for the receiver is left out");
+  assertEquals(2L,f.count("SELECT count(*) FROM nursing_handovers WHERE ward_batch_id=?",w.batchId()));
+  var again=hs.submitWard(sender,cmd,st.ward(),receiver.actorId(),null,null,sbar(),null,List.of(),null,List.of(),List.of(),f.now);
+  assertTrue(again.replayed());assertEquals(w.batchId(),again.batchId());
+  refused("handover_open_exists",()->hs.submitWard(sender,UUID.randomUUID(),st.ward(),receiver.actorId(),null,null,sbar(),null,List.of(),null,List.of(),List.of(),f.now));
+  UUID ack=UUID.randomUUID();
+  assertEquals("ACKNOWLEDGED",rs.ackWard(receiver,ack,w.batchId(),f.now).status());
+  assertTrue(rs.ackWard(receiver,ack,w.batchId(),f.now).replayed());
+  refused("already_decided",()->rs.ackWard(receiver,UUID.randomUUID(),w.batchId(),f.now));
+  assertEquals(2L,f.count("SELECT count(*) FROM nursing_handovers WHERE ward_batch_id=? AND status='ACKNOWLEDGED'",w.batchId()));
+  for(UUID t:tasks)assertEquals(receiver.actorId().toString(),f.str("SELECT assigned_to::text FROM nursing_tasks WHERE task_id=?",t));
+  assertEquals(1,rs.inbox(receiver).size(),"the handover sent before stays open");
+ }
+
  /** V1240: without a published shift, or when the roster cannot be read, the handover goes on and says that the shift was not verified. */
  @Test void aHandoverGoesOnWithoutAPublishedShift()throws Exception{
   var f=fixture();var st=f.admitted();var sender=f.who();var receiver=f.who();var hs=f.handovers(sender);var rs=f.handovers(receiver);

@@ -100,7 +100,7 @@ public class M19ApprovalsSource implements ApprovalsSource {
   List<Map<String,Object>> out=new ArrayList<>();
   for(var r:core.jdbc.queryForList(PRICE_SELECT+"WHERE tp.cell_id=? AND tp.facility_id=? AND tp.status='DRAFT' AND tp.created_by<>? ORDER BY tp.created_at,tp.price_id LIMIT ?",a.cell(),a.facility(),a.actor(),LIMIT)){
    Map<String,Object> m=line("PRICE_CHANGE",r,"Price: "+r.get("title"));
-   m.put("since",r.get("asked_at"));m.put("decidePermission",permission);
+   m.put("since",ApprovalsSource.moment(r.get("asked_at")));m.put("decidePermission",permission);
    out.add(priced(m,r));
   }
   return out;
@@ -148,7 +148,7 @@ public class M19ApprovalsSource implements ApprovalsSource {
  }
  private static Map<String,Object> item(Source s,Map<String,Object> r,String permission){
   Map<String,Object> m=line(kind(s,r),r,title(s,r));
-  m.put("since",r.get("asked_at"));m.put("version",r.get("version"));m.put("decidePermission",permission);
+  m.put("since",ApprovalsSource.moment(r.get("asked_at")));m.put("version",r.get("version"));m.put("decidePermission",permission);
   return m;
  }
  /** What both lists show: what it is, the amount, who asked and why. A request without an amount has no amount field, so no screen shows a zero. */
@@ -166,7 +166,7 @@ public class M19ApprovalsSource implements ApprovalsSource {
   return m;
  }
  private static Map<String,Object> decision(Map<String,Object> m,Map<String,Object> r,String decision,Object at){
-  m.put("decision",decision);m.put("decidedAt",String.valueOf(at));
+  m.put("decision",decision);m.put("decidedAt",ApprovalsSource.moment(at));
   if(r.get("note")!=null)m.put("note",r.get("note"));
   return m;
  }

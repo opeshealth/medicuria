@@ -3,7 +3,7 @@
  * The nurse's assigned tasks (M10, V496) for the nurse home and the "My tasks" list: each open task shows who it is for (a patient or
  * the whole ward), the instructions, the due time and the priority, with Accept, Done and Not done (reason from the governed nursing
  * reason list, optional note). 48px bedside buttons. "Saved" is shown only after the server confirms; one command id per intent.
- * The server checks that the nurse is the assignee and (for an outcome) on a published shift; a refusal is shown in plain words.
+ * The server checks that the nurse is the assignee and, where the hospital asks for it (V1455), on a published shift; a refusal is shown in plain words.
  */
 import {useEffect,useRef,useState} from "react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";

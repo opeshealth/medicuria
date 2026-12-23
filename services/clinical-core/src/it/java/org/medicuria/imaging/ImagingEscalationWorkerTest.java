@@ -40,6 +40,7 @@ final class ImagingEscalationWorkerTest {
   assertTrue(ImagingAlertRelay.refusal(ImagingAlertRelay.ARRIVAL_REVIEWED,Map.of("decision","DECLINED")));
   assertFalse(ImagingAlertRelay.refusal(ImagingAlertRelay.REVIEWED,Map.of("decision","APPROVED")));
   assertFalse(ImagingAlertRelay.refusal(ImagingAlertRelay.ARRIVAL_REVIEWED,Map.of("decision","CLEARED")));
+  assertEquals("/workforce/radiology/request-queue",ImagingAlertRelay.message(event,ImagingAlertRelay.RETURNED,Map.of("requestingClinicianId",actor.toString())).get("link"),"the page where the doctor answers and sends again");
   for(String type:List.of(ImagingAlertRelay.RETURNED,ImagingAlertRelay.REVIEWED,ImagingAlertRelay.ARRIVAL_REVIEWED)){
    var told=ImagingAlertRelay.message(event,type,Map.of("requestingClinicianId",actor.toString(),"reasonCode","UNCLEAR_INDICATION"));
    assertEquals(actor.toString(),told.get("recipientRef"));assertEquals(event.toString(),told.get("commandId"),"a retry sends the same command");

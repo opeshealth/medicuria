@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {orderNumber} from "./order-sent.ts";
-import {isShortDated,receiptMissing,shortDatedRule} from "./receiving.ts";
+import {isShortDated,receiptMissing,receiptToClose,shortDatedRule} from "./receiving.ts";
 const read=f=>readFileSync(new URL(f,import.meta.url),"utf8");
 const ID="0a1b2c3d-0000-4000-8000-000000000001";
 test("the order number is made from the day and the request, in the shape the service takes",()=>{
@@ -26,7 +26,7 @@ test("short-dated goods are not sent without the reason and the person who accep
  const v={order:ID,lineNo:"1",received:"5",accepted:"5",itemId:ID,lot:"L",bin:"B",receiptRef:"R"};
  assert.deepEqual(receiptMissing(v,true,true),["shortReason","shortBy"]);
  assert.deepEqual(receiptMissing({...v,shortReason:"needed today",shortBy:ID},true,true),[]);
- assert.deepEqual(receiptMissing(v,true,false),[]);assert.deepEqual(receiptMissing({...v,accepted:"0"},true,true),[]);
+ assert.deepEqual(receiptMissing(v,true,false),[]);assert.deepEqual(receiptMissing({...v,accepted:"0",condition:"REJECTED"},true,true),[]);
  const page=read("./StockDrawnPages.tsx");
  assert.ok(page.includes("shortDatedApprovedBy:"));assert.ok(page.includes("!== me?.toLowerCase()"),"the receiver is not in the list");
 });
@@ -45,4 +45,17 @@ test("the service decides who accepts short-dated goods, and a count is chosen, 
  assert.ok(read(dir+"ProcurementService.java").includes("ShortDatedDelivery.accept(shortRule,"));
  assert.ok(read(dir+"StockOfficeService.java").includes("ShortDatedDelivery.release("));
  assert.match(read("./StockStepActions.tsx"),/name:"subjectRef",label:fr\?"Comptage":"Count",type:"select"/);
+});
+test("an order whose lines have all arrived is closed with its last receipt, once",()=>{
+ const line={lineNo:1,quantity:5},rc=(ref,q)=>({receipt_ref:ref,line_no:1,quantity_received:q});
+ assert.equal(receiptToClose({status:"ORDERED",lines:[line],receipts:[rc("A",2)]}),"");
+ assert.equal(receiptToClose({status:"ORDERED",lines:[line],receipts:[rc("A",2),rc("B",3)]}),"B");
+ assert.equal(receiptToClose({status:"RECEIVED",lines:[line],receipts:[rc("A",5)]}),"");assert.equal(receiptToClose(null),"");
+ assert.ok(read("./StockDrawnPages.tsx").includes('action: "RECEIVE", expectedVersion: d.aggregateVersion'));
+});
+test("the condition agrees with what is accepted, and codes have no spaces, as the service asks",()=>{
+ const v={order:ID,lineNo:"1",received:"5",accepted:"5",itemId:ID,lot:"L",bin:"B",receiptRef:"R"};
+ assert.deepEqual(receiptMissing({...v,accepted:"4"},true),["condition"]);assert.deepEqual(receiptMissing({...v,accepted:"4",condition:"DAMAGED"},true),[]);
+ assert.deepEqual(receiptMissing({...v,condition:"REJECTED"},true),["condition"]);assert.deepEqual(receiptMissing({...v,condition:"SHORT"},true),[]);
+ assert.deepEqual(receiptMissing({...v,lot:"LOT 7",bin:"A 1"},true),["lot","bin"]);
 });

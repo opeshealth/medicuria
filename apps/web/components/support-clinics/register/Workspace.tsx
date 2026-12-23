@@ -235,7 +235,8 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
  useEffect(()=>{
   if(!p.press){pressed.current="";return;}
   const mark=(p.recordId??"")+"|"+p.press;
-  if(pressed.current===mark||read.phase==="loading")return;
+  // While the line is still looked for on the next pages, the press waits: spent now, its form would never open.
+  if(pressed.current===mark||read.phase==="loading"||seek)return;
   pressed.current=mark;
   window.history.replaceState(null,"",pressDone(fullAddress().href));
   if(read.phase!=="ready"||looks)return;

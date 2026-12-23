@@ -341,7 +341,9 @@ public final class StockOfficeCommandsService {
  private Map<String, Object> reorderPlan(OperationWorkflow.Actor a) {
   var rows = jdbc.queryForList("SELECT i.id AS item_id,i.fields->>'sku' AS sku,i.fields->>'title' AS title,"
     + "p.preferred_supplier_ref AS supplier,p.cost_centre AS centre,c.currency,"
-    + "COALESCE((SELECT pl.unit_price_minor FROM medicuria_operations.procurement_lines pl WHERE pl.cell_id=i.cell_id"
+    // The need is in issue units: the price of a line bought in packs is divided by the pack factor.
+    + "COALESCE((SELECT round(pl.unit_price_minor/(CASE WHEN p.pack_factor IS NOT NULL AND pl.unit=p.purchase_unit"
+    + "  AND pl.unit IS DISTINCT FROM p.issue_unit THEN p.pack_factor ELSE 1 END))::bigint FROM medicuria_operations.procurement_lines pl WHERE pl.cell_id=i.cell_id"
     + "  AND pl.facility_id=i.facility_id AND pl.stock_item_id=i.id ORDER BY pl.recorded_at DESC LIMIT 1),round(c.weighted_avg_minor)::bigint) AS price,"
     + "CASE WHEN r.max_level IS NOT NULL THEN r.max_level-q.available ELSE r.reorder_quantity END AS need,"
     + "NOT (NOT EXISTS(SELECT 1 FROM medicuria_operations.stock_retirements z WHERE z.cell_id=i.cell_id AND z.facility_id=i.facility_id AND z.item_id=i.id AND z.restored_at IS NULL)) AS retired"

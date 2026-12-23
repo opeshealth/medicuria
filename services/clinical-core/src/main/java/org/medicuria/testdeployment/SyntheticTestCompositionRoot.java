@@ -441,7 +441,7 @@ public final class SyntheticTestCompositionRoot {
   // M06 critical limits, held measurements, alert worklist and facility alert settings: the production handler and services, as ProductionCompositionRoot wires them.
   var observationGovernance=new org.medicuria.observation.ObservationGovernanceHttpHandler(bearer,observationStore::apply,clock,
     new org.medicuria.observation.ObservationReentryService(observationStore,chart,evidence::resolve),observationAlerts);
-  routes.put("/api/v1/clinical",marked(x->{String p=x.getRequestURI().getRawPath();if(org.medicuria.observation.ObservationGovernanceHttpHandler.handles(p))observationGovernance.handle(x);else if(DiagnosisHttpHandler.handles(p))diagnoses.handle(x);else if(PractitionerRegistryHttpHandler.handles(p))practitioners.handle(x);else if(AttachmentAuthorityHttpHandler.handles(p))attachments.handle(x);else if(org.medicuria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.medicuria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else if(org.medicuria.facility.NurseShiftAssignmentHttpHandler.handles(p))nurseAssignments.handle(x);else if(org.medicuria.workflowrules.WorkflowRulesHttpHandler.handles(p))workflowRulesHandler.handle(x);else if(org.medicuria.longitudinal.DirectorNotesHttpHandler.handles(p))directorNotes.handle(x);else beds.handle(x);}));
+  routes.put("/api/v1/clinical",marked(x->{String p=x.getRequestURI().getRawPath();if(org.medicuria.observation.ObservationGovernanceHttpHandler.handles(p))observationGovernance.handle(x);else if(DiagnosisHttpHandler.handles(p))diagnoses.handle(x);else if(PractitionerRegistryHttpHandler.handles(p))practitioners.handle(x);else if(AttachmentAuthorityHttpHandler.handles(p))attachments.handle(x);else if(org.medicuria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.medicuria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else if(org.medicuria.facility.NurseShiftAssignmentHttpHandler.handles(p))nurseAssignments.handle(x);else if(org.medicuria.workflowrules.WorkflowRulesHttpHandler.handles(p))workflowRulesHandler.handle(x);else beds.handle(x);}));
   // The dispatcher role is separate from the runtime role. Without its settings events stay pending in the outbox, and the banner says so.
   org.medicuria.events.ClinicalOutboxRunner outbox=null,laboratoryAlerts=null,laboratoryProgrammes=null,ohnMerges=null;List<String> lines=new ArrayList<>(banner(cfg));lines.addAll(attestationWarnings);lines.addAll(arrivalWarnings);lines.addAll(observationWarnings);
   if(noteSigningCodes.isEmpty())lines.add("MEDICURIA_NOTE_SIGNING_CODES is not configured: every clinical note signature is refused.");
@@ -514,7 +514,7 @@ public final class SyntheticTestCompositionRoot {
    if(cell!=null&&tenant!=null){
     Map<String,String> theatreChanges=new HashMap<>(theatreRequests);theatreChanges.putAll(imagingAlertEnv);
     String wards=env.apply(org.medicuria.nursing.NursingReminderSweepWorker.FACILITIES);
-    org.medicuria.nursing.TheatreChangeRelay.start(theatreChanges,dispatcher,a->()->scoped.forActor(a).open(),wards==null||wards.isBlank()?String.join(",",listed.facilities(tenant)):wards,UUID.fromString(cell),UUID.fromString(tenant),clock,lines);
+    org.medicuria.nursing.TheatreChangeRelay.start(theatreChanges,dispatcher,a->()->scoped.forActor(a).open(),wards==null||wards.isBlank()?String.join(",",listed.facilities(UUID.fromString(tenant))):wards,UUID.fromString(cell),UUID.fromString(tenant),clock,lines);
    }
    // The administrator hears of a hand-off that was refused or is late, as in production.
    if(cell!=null&&tenant!=null){var handOffWatch=org.medicuria.events.HandoffWatch.configured(imagingAlertEnv,dispatcher,UUID.fromString(cell),UUID.fromString(tenant),clock,handOffLate,lines);if(handOffWatch!=null)handOffWatch.start();}
@@ -533,8 +533,8 @@ public final class SyntheticTestCompositionRoot {
     ||org.medicuria.triage.EmergencyCaseEventHttpHandler.owns(path)||org.medicuria.triage.PreAlertHttpHandler.owns(path)
     ||org.medicuria.incidents.IncidentHttpHandler.owns(path)||org.medicuria.nursing.MaternityHttpHandler.owns(path)
     ||org.medicuria.triage.ReceptionQueueHttpHandler.owns(path)||org.medicuria.events.HandoffHttpHandler.owns(path)
-    ||org.medicuria.audit.RestrictedRecordsHttpHandler.owns(path),
-   List.of(wardListSettings,deathConfirmations,portalConsentEvents,orderSearch,consultationSummary,resuscitations,shiftHandovers,patientCalls,emergencyCaseEvents,preAlerts,incidents,maternity,receptionQueue,handOffs,restrictedRecords),
+    ||org.medicuria.audit.RestrictedRecordsHttpHandler.owns(path)||org.medicuria.longitudinal.DirectorNotesHttpHandler.owns(path),
+   List.of(wardListSettings,deathConfirmations,portalConsentEvents,orderSearch,consultationSummary,resuscitations,shiftHandovers,patientCalls,emergencyCaseEvents,preAlerts,incidents,maternity,receptionQueue,handOffs,restrictedRecords,directorNotes),
    MARKING);
   return new Assembly(Collections.unmodifiableMap(routes),mvc,List.copyOf(lines),outbox,laboratoryAlerts,laboratoryProgrammes,ohnMerges);
  }

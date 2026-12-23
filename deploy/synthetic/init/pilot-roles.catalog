@@ -283,6 +283,8 @@ surgeon|clinical|care|note.single_sign,note.error.flag,attachment:read,attachmen
 # Workflow steps that had no holder: the dispatcher dispatches, tracks, cancels, escalates and records the cost of a trip; the purchase
 # approver closes a purchase order; the storekeeper raises a reorder (approval stays with the stores supervisor); the gate clerk records gate events.
 dispatcher|operations||m25:dispatch,m25:track,m25:cancel,m25:escalate,m25:cost,m23:read,m37:inbox,m25:respond,m25:resolve
+# Ambulance crew (drawing 17): adds an event to its trip and escalates a problem. It never dispatches a trip and never records or approves a cost.
+transportcrew|operations||m25:track,m25:escalate
 procurementapprover|operations||m21:close
 # Theatre: the ward nurse receives a patient back from theatre; the receiving ward nurse sees the stay and its bed. The theatre nurse does the
 # checklist, counts and intraoperative record and sees the patient and allergies.
@@ -309,9 +311,10 @@ clinician|scheduling||m02:read,m02:read_patient,m02:book,m02:waitlist,m02:offer,
 # Doctor: drafts, signs and prints patient documents; template approval stays with the template approver.
 # Department stock requester (part of the doctor's, nurse's and theatre nurse's job): asks the store for supplies and follows the requests of the own department.
 storesrequester|operations||m22:request
-clinician|operations||m29:emergency_start,m31:read,m31:create,m31:sign,m31:print,m29:casualty_record,m37:inbox,m15:read,m15:bedside_verify,m15:request,m15:reaction_review,m37:create,documents:read,documents:attach,documents:kind_ward_record,documents:kind_ed_case,documents:kind_incident,documents:kind_imaging_study,documents:kind_blood_register,documents:kind_portal_message,m14:read,m25:request
+# m31:amend (drawing 21): the doctor and the surgeon add an amendment to a signed document; the signed text itself never changes.
+clinician|operations||m29:emergency_start,m31:read,m31:create,m31:amend,m31:sign,m31:print,m29:casualty_record,m37:inbox,m15:read,m15:bedside_verify,m15:request,m15:reaction_review,m37:create,documents:read,documents:attach,documents:kind_ward_record,documents:kind_ed_case,documents:kind_incident,documents:kind_imaging_study,documents:kind_blood_register,documents:kind_portal_message,m14:read,m25:request
 # Surgeon: drafts, signs and prints operation letters and certificates.
-surgeon|operations||m31:read,m31:create,m31:sign,m31:print,m37:inbox,m25:request
+surgeon|operations||m31:read,m31:create,m31:amend,m31:sign,m31:print,m37:inbox,m25:request
 # Triage nurse: records vital signs at triage; verification stays with another person. Reads allergies (drawing 3: check the name and allergies first).
 # Sets the triage priority as well (22 December 2026): that is the triage nurse's work. A hospital that wants a second person switches the rule of the emergency settings on.
 # patient:update: name, age and sex of a patient who came in unknown, on the emergency case. triage:manage: a safety hold and its release.

@@ -67,7 +67,7 @@ const DETAILS:[keyof Incident,string,string][]=[["affectedPerson","Person affect
 
 export function qualityPage(w:Director){
  const {incidents,one,tr,L,part,key,complaints,go,assignComplaint,complaintSheet,personName,personLink,levelWord,incidentPill,form_,doc,incidentWord,tick,more,
-  incidentCols,incidentRow,reread,allowedModule,audit,state,chip,setChip,listBar,sv,openFor,gov,F,refusal}=w;
+  incidentCols,incidentRow,reread,allowedModule,audit,state,chip,setChip,listBar,sv,openFor,gov,F,refusal,role}=w;
  const incAll=Array.isArray(incidents)?incidents:[];
  const incRows=sv("inc",incAll.filter(i=>chip==="open"?i.status!=="CLOSED":chip==="closed"?i.status==="CLOSED":true),i=>i.description);
  /** The report's own facts, for the page and for the paper. */
@@ -125,8 +125,10 @@ export function qualityPage(w:Director){
    <Crumb items={[{label:PAGE.quality[L],go:()=>go("quality")}]} current={oneNo}/>
    <Head icon={ShieldAlert} title={one?one.description.slice(0,80):oneNo} sub={one?levelWord(one.severity)+" · "+showTime(one.occurredAt):""}>
     {one&&incidentPill(one)}
-    {one&&one.status!=="CLOSED"&&<><Btn icon={UserCog} label={tr("Assign","Confier")} onClick={form_("assign")}/>
-     <Btn primary icon={Check} label={tr("Close incident","Clore")} why={one.assigneeId?undefined:tr("Assign it first.","Confiez-le d’abord.")}
+    {/* The acting director reads incidents; only the director holds the right to assign and close them. */}
+    {one&&one.status!=="CLOSED"&&role!=="acting"&&<><Btn icon={UserCog} label={tr("Assign","Confier")} onClick={form_("assign")}/>
+     <Btn primary icon={Check} label={tr("Close incident","Clore")} why={one.reportedByMe?tr("Another person closes your own report.","Une autre personne clôt votre propre signalement.")
+      :one.assigneeId?undefined:tr("Assign it first.","Confiez-le d’abord.")}
       onClick={form_("closeInc")}/></>}
     <Btn icon={Printer} label={tr("Print","Imprimer")} disabled={!one}
      onClick={()=>one

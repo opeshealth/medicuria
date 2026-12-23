@@ -41,7 +41,6 @@
   "screenId": "M29-S01",
   "permission": "m30:governance_settings",
   "effect": "immediate",
-  "clinical": true,
   "basis": "Owner, 24 December 2026: every decision is a configuration. The medical director by default. Whoever sent a review in never decides it, and the person who changes this setting may not give the decision to themselves. The database checks the same rule and stamps for which job it was decided (V563)."
  },
  {
@@ -90,6 +89,7 @@
    "valuePath": "note_director_reads",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {

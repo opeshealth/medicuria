@@ -37,7 +37,7 @@ import {iconOf} from "./icons";
 import {specOf} from "./spec-lookup";
 import {SPEC16} from "./spec16";
 import {SPEC17} from "./spec17";
-import {R} from "./text";
+import {R,refusedWords} from "./text";
 import {attachable,fileHref,listDocs,storeDoc,type DocList} from "./documents";
 import type {ActResult,Bi,Choices,Connector,Extra,Field,Input,Phase,ReadResult,RegRow,RegScreen,RegSpec,Step} from "./types";
 
@@ -63,7 +63,7 @@ function csvDownload(name:string,rows:string[][]){
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([body],{type:"text/csv"}));a.download=name+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 
-type Dialog={kind:"create";fill?:Record<string,string>}|{kind:"act";step:Step;row:RegRow}|{kind:"correct";row:RegRow}|{kind:"attach";row:RegRow};
+type Dialog={kind:"create";fill?:Record<string,string>}|{kind:"act";step:Step;row:RegRow;/** The answer "not paid" to a step that ran on its press. */refused?:string}|{kind:"correct";row:RegRow}|{kind:"attach";row:RegRow};
 export type Loaded={phase:Phase|"unconnected";rows:RegRow[];ctx?:unknown;warn?:Bi};
 
 const STALE:Bi={en:"The list could not be refreshed. What you see may be old.",fr:"La liste n’a pas pu être actualisée. Elle peut être ancienne."};
@@ -179,7 +179,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
    const res=await fn(x,{},state.ctx);
    if(res.ok){setNotice({ok:true,text:a.l[lang]+": "+r.saved});reload();}
    // Not paid: the form opens, where the reason to go on can be written.
-   else if(PAYMENT_REFUSALS[res.error])setDialog({kind:"act",step:a,row:x});
+   else if(PAYMENT_REFUSALS[res.error])setDialog({kind:"act",step:a,row:x,refused:refusalText(res,lang)});
    else{setNotice({ok:false,text:refusalText(res,lang)});if(res.error==="stale_version")reload();}
   }catch{setNotice({ok:false,text:r.notSaved});}
   finally{runningNow.current=false;setRunning("");}
@@ -292,7 +292,8 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
 
 /** Why a step or a new record was refused, in plain words. */
 function refusalText(res:Extract<ActResult,{ok:false}>,lang:Lang):string{
- const r=R[lang];
+ const r=R[lang],own=refusedWords(res.error,lang);
+ if(own)return r.notSaved+own;
  return res.status===0?r.offline:res.status===401?r.login:res.status===403&&!isKnownServerCode(res.error)?r.denied:res.error==="stale_version"?r.changed:
   // The mismatch itself was saved: "Not saved" would send the bag back to the bed.
   res.error==="bedside_identity_mismatch"?serverMessage(res.error,lang):r.notSaved+serverMessage(res.error,lang);
@@ -308,9 +309,10 @@ const show=(v:string|undefined,f:Field,lang:Lang)=>{
 
 function FormDialog({spec,screen,conn,dialog,ctx,lang,facts,onClose,onDone}:{spec:RegSpec;screen:RegScreen;conn:Connector|undefined;dialog:Dialog;ctx:unknown;lang:Lang;/** What the record says, for the person who checks it. */facts?:[string,string][];onClose:()=>void;onDone:(text:string)=>void}){
  const r=R[lang];
- const [err,setErr]=useState(""),[busy,setBusy]=useState(false);
+ const refused=dialog.kind==="act"?dialog.refused??"":"";
+ const [err,setErr]=useState(refused),[busy,setBusy]=useState(false);
  /** The last answer was "not paid": the reason to go on is then offered. */
- const [unpaid,setUnpaid]=useState(false);
+ const [unpaid,setUnpaid]=useState(!!refused);
  const sending=useRef(false);
  const step=dialog.kind==="act"?dialog.step:null;
  const row=dialog.kind==="create"?null:dialog.row;

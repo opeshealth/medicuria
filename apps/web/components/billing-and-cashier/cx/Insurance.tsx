@@ -172,7 +172,7 @@ export function CoverPermission(){
    fields:[{k:"d",label:w("Decision"),type:"select",options:["APPROVED","DENIED"].map(x=>({v:x,l:lbl(x,lang)}))},{k:"r",label:w("Permission number or letter reference"),type:"text"},{k:"amt",label:w("Approved amount"),type:"money",optional:true},
     {k:"units",label:w("Units allowed"),type:"text",def:"1",optional:true},{k:"until",label:w("Valid until"),type:"date",optional:true},{k:"reason",label:w("Denial reason code, if denied"),type:"text",optional:true},fileField("f",w("Evidence file"),setSha)],
    run:async o=>{if(!sha)return w("Fill in:")+" "+w("Evidence file");const ok=o.d==="APPROVED";const m=toMinor(o.amt||"0",units(str(a.currency))??0);
-    if(ok&&(!m.ok||!o.until))return w("Fill in:")+" "+w(!o.until?"Valid until":"Approved amount");if(!ok&&!/^[A-Za-z0-9_.-]{1,64}$/.test(o.reason.trim()))return w("Fill in:")+" "+w("Denial reason code, if denied");
+    if(ok&&(!o.amt||!m.ok||!o.until))return w("Fill in:")+" "+w(!o.until?"Valid until":"Approved amount");if(!ok&&!/^[A-Za-z0-9_.-]{1,64}$/.test(o.reason.trim()))return w("Fill in:")+" "+w("Denial reason code, if denied");
     const r=await post("auth-decision/"+str(a.id),{...v,outcome:o.d,decisionRef:o.r.trim(),decisionSha256:sha,...(ok?{approvedMinor:m.ok?m.minor:0,limitUnits:o.units?Number(o.units):null,validUntil:endOfDay(o.until)}:{denialReasonCode:o.reason.trim()})});
     if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
   const exp:Act={id:"pexp",label:w(s==="APPROVED"?"Mark expired":"Cancel request"),icon:<X aria-hidden="true"/>,form:{title:w("Expire or cancel"),ok:w("Save"),
@@ -182,7 +182,7 @@ export function CoverPermission(){
   const asked=((str(authDetail.data?.id)===str(a.id)?authDetail.data?.services:a.services) as R[]|undefined)??[];
   return <><Who n={names(a.patient_ref)} sub={short(a.id)}/><KV rows={[[w("Insurer"),payerName(a.payer_id)],[w("Service"),str(asked[0]?.service_code)||"—"],
    [w("Expected cost"),f.money(a.estimate_minor,a.currency)],[w("State"),<Badge key="s" s={lbl(s,lang)} code={s}/>],[w("Reference"),str(a.decision_ref)||"—"]]}/>
-   <Actions items={[s==="DRAFT"&&sub,s==="SUBMITTED"&&dec,["DRAFT","SUBMITTED","APPROVED"].includes(s)&&exp]} open={open} setOpen={setOpen} onDone={done}/></>;};
+   <Actions items={[s==="DRAFT"&&sub,s==="SUBMITTED"&&dec,["DRAFT","APPROVED"].includes(s)&&exp]} open={open} setOpen={setOpen} onDone={done}/></>;};
  const coverCols:Col<R>[]=[{t:w("Patient"),f:cv=><Who n={names(cv.patient_ref)}/>,sort:cv=>names(cv.patient_ref)},{t:w("Insurer"),f:cv=>payerName(cv.payer_id),sort:cv=>payerName(cv.payer_id)},{t:w("Card"),f:cv=><code>{card(cv)}</code>},
   {t:w("Pays"),num:true,f:cv=>payerPays(cv.payer_id)},{t:w("Valid to"),f:cv=>str(cv.coverage_to)||"—",sort:cv=>str(cv.coverage_to)},{t:w("Eligibility"),f:eligibilityOf},{t:w("State"),f:cv=><Badge s={lbl(cv.status,lang)} code={cv.status}/>}];
  const authCols:Col<R>[]=[{t:w("Request"),f:a=><b>{short(a.id)}</b>},{t:w("Patient"),f:a=><Who n={names(a.patient_ref)}/>},{t:w("Insurer"),f:a=>payerName(a.payer_id)},

@@ -5,11 +5,11 @@ import {useRouter} from "next/navigation";
 import {useMemo,useState} from "react";
 import {areaOf,col,columnsOf,filtersOf,hasStaff,pick,statusOf,URGENCY} from "../../../lib/hr/people/model";
 import {HR_PATH} from "../../../lib/hr/people/routes";
-import {isConnected,RECORD_KINDS} from "../../../lib/hr/people/source";
+import {isConnected} from "../../../lib/hr/people/source";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {DwBar,DwCard,DwChips,DwEmpty,DwHead,DwPages,DwSelect,DwTable,DwWho} from "../dw/Dw";
 import {Bars,Btn,Crumb,NotConnected,Pill} from "./blocks";
-import {createSpec,ownReport} from "./forms";
+import {createSpec,mayCreate,ownReport} from "./forms";
 import {usePeople} from "./Frame";
 import {icon} from "./icons";
 import {cellValue,exportCsv,statusLabel,useOrg,useRows} from "./lists";
@@ -36,7 +36,7 @@ function Inner({listKey}:{listKey:string}){
  const area=areaOf(listKey);
  // A record of the staff register is entered with the right to staff files; people raise their own requests from their own pages.
  // Everybody can report their own blood exposure or accident.
- const canCreate=ownReport(listKey,role)||c.create.includes(role)&&(role==="self"||!(RECORD_KINDS as readonly string[]).includes(listKey)||p.caps.can(M24.staffManage)!==false);
+ const canCreate=ownReport(listKey,role)||c.create.includes(role)&&mayCreate(c,role==="self",p.caps.can(M24.staffManage));
  const open=()=>p.openForm(createSpec(c,{lang,t,role,openForm:p.openForm,say:p.say},{onDone:data.reload}));
  const view=useMemo(()=>{
   const lc=q.trim().toLowerCase();

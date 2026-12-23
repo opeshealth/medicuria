@@ -130,7 +130,7 @@ public class ReceptionArrivalCharges {
   int hours=(int)(long)core.scoped(actor,()->org.medicuria.operations.FacilitySettings.number(core.jdbc,s.cell(),s.facility(),"M19",ConsultationFeeService.WINDOW_SETTING));
   Instant after=mark.isEmpty()?s.from():mark.getFirst().toInstant().minus(Duration.ofMinutes(overlap));
   if(after.isBefore(s.from()))after=s.from();
-  UUID afterRef=new UUID(0,0);Instant high=null;int stored=0;
+  UUID afterRef=new UUID(0,0);Instant high=null;boolean held=false;int stored=0;
   try(Connection c=source.open();PreparedStatement p=c.prepareStatement(sql)){
    while(true){
     p.setQueryTimeout(30);p.setInt(1,hours);p.setInt(2,hours);p.setObject(3,s.tenant());p.setObject(4,s.facility());p.setTimestamp(5,Timestamp.from(after));p.setObject(6,afterRef);
@@ -139,11 +139,12 @@ public class ReceptionArrivalCharges {
      while(r.next())page.add(new Arrival(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getTimestamp(3).toInstant(),r.getString(4),r.getString(5),r.getObject(6,UUID.class),r.getString(7),r.getObject(8,UUID.class)));
     }
     for(Arrival a:page){
-     try{if(keep.test(a))stored++;}
-     catch(RuntimeException e){LOG.error("m19 reception arrival not stored: {}",e.getClass().getSimpleName());}
+     try{if(keep.test(a))stored++;if(!held)high=a.identifiedAt();}
+     // The mark stays before an arrival that could not be stored, so the next run tries it again; the ones after it are still done now.
+     catch(RuntimeException e){held=true;LOG.error("m19 reception arrival not stored: {}",e.getClass().getSimpleName());}
     }
     if(page.isEmpty())break;
-    after=page.getLast().identifiedAt();afterRef=page.getLast().arrivalRef();high=after;
+    after=page.getLast().identifiedAt();afterRef=page.getLast().arrivalRef();
     if(page.size()<PAGE)break;
    }
   }
@@ -153,6 +154,8 @@ public class ReceptionArrivalCharges {
     s.cell(),s.facility(),cursor,done));
   }
   if(stored>0)LOG.info("m19 capture {} stored={}",cursor,stored);
+  // The worker counts it as a failed run, so a fee that keeps failing is told to a person (CaptureFaults), not only written in the log.
+  if(held)throw new IllegalStateException("arrival_not_stored");
   return stored;
  }
 

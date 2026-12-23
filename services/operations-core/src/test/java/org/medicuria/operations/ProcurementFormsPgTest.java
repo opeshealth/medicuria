@@ -183,6 +183,29 @@ final class ProcurementFormsPgTest {
   assertEquals(1L,count("SELECT count(*) FROM medicuria_operations.procurement_lines WHERE item_id=?::uuid",out.get("itemId")));
  }
 
+ /** Packs keep the purchase unit, so that a delivery of 5 boxes of 100 becomes 500 pieces. */
+ @Test void requisitionInPacksIsRecordedInThePurchaseUnit(){
+  ready();var s=svc();
+  UUID gloves=item("M22","STOCK_ITEM","AVAILABLE",maker,"{\"title\":\"Gloves\",\"sku\":\"GLV-2\",\"unit\":\"piece\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
+  admin().update("INSERT INTO medicuria_operations.stock_item_profiles(cell_id,facility_id,item_id,purchase_unit,issue_unit,pack_factor,updated_by) VALUES(?,?,?,'box','piece',100,?)",
+   cell,facility,gloves,maker);
+  var out=s.newRequisition(actor(maker,"m21:create"),new ProcurementFormsService.RequisitionRequest(gloves,5L,2500L,null,null,null,"below reorder level","XAF",UUID.randomUUID()));
+  assertEquals("box",admin().queryForObject("SELECT unit FROM medicuria_operations.procurement_lines WHERE item_id=?::uuid",String.class,out.get("itemId")));
+ }
+
+ /** The drawn requisition names no supplier: the order follows the supplier of the chosen quotation. */
+ @Test void orderFollowsTheChosenQuotationWhenTheRequisitionNamesNoSupplier(){
+  ready();var s=svc();
+  UUID sup=item("M21","SUPPLIER","SUPPLIER_QUALIFIED",maker,"{\"title\":\"synthetic supplier\"}");
+  UUID req=item("M21","REQUISITION","APPROVED",maker,"{\"title\":\"synthetic requisition\",\"currency\":\"XAF\",\"amountMinor\":1000}");
+  s.addQuotation(actor(maker,"m21:create"),req,new ProcurementFormsService.QuotationRequest(sup,1000L,"XAF",3,true,UUID.randomUUID()));
+  var record=new OperationWorkflow.Item(req,cell,facility,"M21","REQUISITION","APPROVED",1,maker,maker,Map.of("currency","XAF","amountMinor",1000L));
+  assertEquals("supplier_not_chosen",assertThrows(WorkflowViolation.class,()->ProcurementGuards.requireQuotationIfCollected(admin(),record,1000L)).getMessage());
+  s.chooseQuotation(actor(maker,"m21:order"),req,new ProcurementFormsService.ChoiceRequest(sup,"lowest price",null,null,UUID.randomUUID()));
+  assertDoesNotThrow(()->ProcurementGuards.requireQuotationIfCollected(admin(),record,1000L));
+  assertEquals("quotation_mismatch",assertThrows(WorkflowViolation.class,()->ProcurementGuards.requireQuotationIfCollected(admin(),record,999L)).getMessage());
+ }
+
  /** Budgets page: spent is the accepted deliveries, on order is what has not come, and spent is empty while nothing came. */
  @Test void budgetsShowWhatWasReceivedAndWhatIsStillOnOrder(){
   ready();var j=admin();

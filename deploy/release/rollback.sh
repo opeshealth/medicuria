@@ -4,6 +4,7 @@
 # Without --state the newest release-previous-*.env in the backup dir is used. deploy.sh calls this by itself when a swap fails.
 # PREVIOUS_STACK        -> the compose folder those services were started from; used when it is still there, else the folder of this script
 # PAYMENT_RULES_NEW=1   -> the database asks for a payment check the earlier clinical service cannot write: payment-rules.sql switches it off
+# ACCESS_NOTICES_NEW=1  -> notices about access requests came with that release: they are taken out for the earlier sign-in service
 # RIGHTS_BEFORE=<stamp>  -> the rights of the staff accounts were renewed: rights-before.sh puts the earlier ones back, before the services start
 # KEEP_SERVICE=<name>    -> a service that runs well and that the migrated database needs: it is not put back
 # PREVIOUS_MODE=images  -> recreate with compose.images.yaml and MEDICURIA_IMAGE_TAG=<PREVIOUS_TAG> (pulled earlier, still on disk)
@@ -15,7 +16,7 @@ while [ $# -gt 0 ]; do
     --target) TARGET=${2:?}; shift 2 ;;
     --images-local) export MEDICURIA_DEPLOY_OFFLINE=1; shift ;;   # no registry is asked, also not for the one-shot steps
     --state) STATE_FILE=${2:?}; shift 2 ;;
-    *) sed -n '2,10p' "$0"; exit 2 ;;
+    *) sed -n '2,11p' "$0"; exit 2 ;;
   esac
 done
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -95,6 +96,12 @@ if [ -n "$rights" ]; then
     rm -f "$BACKUP_DIR/release-personas-$TARGET.sha256"   # so the next release renews the rights again
     RESTART=" oidc-issuer staff-signin clinical-core "   # they read these files when they start, also when their image did not change
   else echo "WARNING: the new rights are still in the staff accounts: the log and HR refuse the staff who got one" >&2; rc=1; fi
+fi
+# The notices about access requests came with that release (deploy.sh wrote it down). The earlier sign-in service would word them as a new staff account.
+if grep -q '^ACCESS_NOTICES_NEW=1' "$STATE_FILE" && ! grep -qxF "KEEP_SERVICE=staff-signin" "$STATE_FILE"; then
+  "${DC[@]}" run --rm --no-deps -T --entrypoint sh db-init -c \
+    'PGPASSWORD=$(cat /run/medicuria/postgres_password) exec psql -X -q -v ON_ERROR_STOP=1 -h postgres -U postgres -d identity_synthetic_test -c "DROP TRIGGER IF EXISTS access_request_waits ON medicuria_identity.grant_requests; DROP TRIGGER IF EXISTS access_request_decided ON medicuria_identity.grant_requests"' </dev/null \
+    || { echo "WARNING: a request for access is still announced, and the earlier sign-in service words it as a new staff account" >&2; rc=1; }
 fi
 # An issuer from 23 December 2026 on writes "mfa":false, which an earlier clinical-core refuses: with that pair nobody can open a patient.
 # So the issuer goes back first, it is never kept without the new clinical-core, and clinical-core stays when the issuer did not go back.

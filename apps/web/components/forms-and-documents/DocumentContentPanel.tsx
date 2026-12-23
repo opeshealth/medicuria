@@ -21,8 +21,8 @@ type Attempt={key:string;commandId:string};
  * M31-S04: fills a document from its published template. The server renders and stores the exact document, and derives the
  * digest that is later signed (M31-S05) and the rendition that is later printed (M31-S06).
  */
-/** `initial`: the document a list or a link already named; it opens without being chosen again. */
-export function DocumentContentPanel({initial=""}:{initial?:string}){
+/** `initial`: the document a list or a link already named; it opens without being chosen again. `onChanged`: the list beside it is read again. */
+export function DocumentContentPanel({initial="",onChanged}:{initial?:string;onChanged?:()=>void}){
  const [locale]=useShellLanguage();
  const t=STRINGS[locale];
  const [rows,setRows]=useState<ArchiveRow[]>([]);
@@ -58,7 +58,7 @@ export function DocumentContentPanel({initial=""}:{initial?:string}){
   try{
    const saved=await call<Content>("M31/documents/"+content.itemId+"/content",{method:"POST",body:{...body,commandId:attempt.current.commandId}});
    if(mine!==epoch.current)return;
-   attempt.current=null;show(saved);setNotice(t.saved);
+   attempt.current=null;show(saved);setNotice(t.saved);onChanged?.();
   }catch(e){
    if(mine!==epoch.current)return;
    setNotice(uncertainOutcome(e instanceof OperationsError?e.status:0)?t.contentUncertain:t.contentFailed+reason(e instanceof Error?e.message:"",t));

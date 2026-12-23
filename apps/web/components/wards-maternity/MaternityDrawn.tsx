@@ -285,6 +285,8 @@ const w=(s:string)=>w14(locale,s);
   const toConfirm=newborns.filter(x=>x.tagApplied&&x.motherChecked&&!x.confirmedAt);
   const newbornSel=toConfirm.find(x=>x.birthId===birthSel);
   const labourSelected=labours.find(x=>x.labourId===labourSel);
+  /** The labour a form is about. One that ended meanwhile is asked for again, so that a late twin can still be added. */
+  const labourOpen=labourSelected?.state==="ACTIVE"?labourSel:null;
   const birthSelected=births.find(b=>b.birthId===birthSel);
   /** Day, clock and instant in the hospital's time zone, not the computer's. */
   const localDate=(iso:string)=>facilityDayOf(iso)??"",localTime=(iso:string)=>facilityClock(iso);
@@ -301,7 +303,7 @@ const w=(s:string)=>w14(locale,s);
   const fieldsFor=(k:MaternityFormKey,base:FieldSpec[]):FieldSpec[]=>{
    if(k==="pregnancy"&&!ancEpisode)return base.filter(f=>f.name!=="record"&&f.name!=="age"); // the woman is picked above the fields
    if(k==="background")return base.map(f=>({...f,value:!ancPreg?f.value:f.name==="edd"?ancPreg.dueDate??"":f.name==="blood"?ancPreg.bloodGroup??"":f.name==="risk"?ancPreg.risk??"":f.value}));
-   if(k==="reading")return labourSel?timed(base,opened):[sel("labourId",w("Woman"),activeLabours.map(x=>[x.labourId,matWho(x.patientId)+" · "+x.bed])),...timed(base,opened)];
+   if(k==="reading")return labourOpen?timed(base,opened):[sel("labourId",w("Woman"),activeLabours.map(x=>[x.labourId,matWho(x.patientId)+" · "+x.bed])),...timed(base,opened)];
    if(k==="correct"&&birthSelected)return timed(base,birthSelected.bornAt).map(f=>f.name==="sex"?{...f,value:birthSelected.babySex}:f.name==="weight"?{...f,value:String(birthSelected.weightGrams)}:f);
    if(k==="pregnancy")return base.map(f=>f.name==="record"?{...f,value:ancEpisode?who(ancEpisode.patient_ref):""}:f.name==="age"?{...f,required:false}:f);
    if(k==="labstart")return [sel("pregnancyId",w("Woman"),preg.filter(p=>!p.delivered&&!p.closedAt&&!activeLabours.some(x=>x.pregnancyId===p.pregnancyId)).map(p=>[p.pregnancyId,matWho(p.patientId)+(p.dueDate?" · "+w("Due date")+" "+p.dueDate:"")])),
@@ -313,8 +315,8 @@ const w=(s:string)=>w14(locale,s);
     const names=(x:Labour)=>matWho(x.patientId)+" · "+x.bed+((x.babies??0)>0?" · "+why("baby ","bébé ")+((x.babies??0)+1):"");
     const extra:FieldSpec[]=[{name:"again",label:why("One more baby of a finished delivery","Un bébé de plus après un accouchement terminé"),type:"checkbox"}];
     const all=timed(base,opened);
-    return labourSel?all:[sel("labourId",w("Woman"),[...activeLabours,...recent].map(x=>[x.labourId,names(x)+(x.state==="DELIVERED"?" · "+why("finished","terminé"):"")])),...all,...(recent.length?extra:[])];}
-   if(k==="caesarean"&&!labourSel)return [sel("labourId",w("Woman"),activeLabours.map(x=>[x.labourId,matWho(x.patientId)+" · "+x.bed])),...base];
+    return labourOpen?all:[sel("labourId",w("Woman"),[...activeLabours,...recent].map(x=>[x.labourId,names(x)+(x.state==="DELIVERED"?" · "+why("finished","terminé"):"")])),...all,...(recent.length?extra:[])];}
+   if(k==="caesarean"&&!labourOpen)return [sel("labourId",w("Woman"),activeLabours.map(x=>[x.labourId,matWho(x.patientId)+" · "+x.bed])),...base];
    if(k==="pncheck"&&view!=="anc"&&!birthSel)return [sel("birthId",w("Mother"),births.map(b=>[b.birthId,matWho(b.motherPatientId)+" · "+showTime(b.bornAt)])),...base];
    if(k==="newbornRegister"){const nb=newbornSel&&newbornDetails(newbornSel);
     const filled=base.map(f=>({...f,value:!nb?f.value:f.name==="date"?localDate(nb.bornAt):f.name==="time"?localTime(nb.bornAt):f.name==="sex"?nb.sex:f.name==="weight"?String(nb.weightGrams):f.value}));
@@ -364,15 +366,15 @@ const w=(s:string)=>w14(locale,s);
       if(bad)return bad;
      }else if(r.ok)setBedNote(null);
      break;}
-    case "reading":{const lab=labourSel??v.labourId;if(!lab)return need;r=await post("labours/"+lab+"/readings",{dilationCm:n(v.cm),fetalHeartRate:n(v.fhr),contractionsPer10Min:n(v.contr),bloodPressure:v.bp,note:v.note||null,takenAt:at(v,opened)});if(r.ok&&lab!==labourSel)setLabourSel(lab);break;}
-    case "birth":{const lab=labourSel??v.labourId;if(!lab)return need;
+    case "reading":{const lab=labourOpen??v.labourId;if(!lab)return need;r=await post("labours/"+lab+"/readings",{dilationCm:n(v.cm),fetalHeartRate:n(v.fhr),contractionsPer10Min:n(v.contr),bloodPressure:v.bp,note:v.note||null,takenAt:at(v,opened)});if(r.ok&&lab!==labourSel)setLabourSel(lab);break;}
+    case "birth":{const lab=labourOpen??v.labourId;if(!lab)return need;
      r=await post("labours/"+lab+"/birth",{mode:v.how,outcome:v.outcome,babySex:v.sex,weightGrams:n(v.weight),apgar1:n(v.a1),apgar5:n(v.a5),bloodLossMl:n(v.loss),placentaComplete:v.placenta==="1",perineum:v.perineum||null,
       bornAt:at(v,opened),lastBaby:v.more!=="1",additionalBaby:v.again==="1"});break;}
     case "pregend":if(!ancPreg)return need;r=await post("pregnancies/"+ancPreg.pregnancyId+"/closure",{reason:v.reason,note:v.note||null});break;
     case "closure":if(!labourSel)return need;r=await post("labours/"+labourSel+"/closure",{reason:v.reason,note:v.note||null});break;
     case "withdraw":if(!labourSel)return need;r=await post("labours/"+labourSel+"/caesarean-withdrawal",{reason:v.why});break;
     case "correct":if(!birthSelected)return need;r=await post("births/"+birthSelected.birthId+"/correction",{bornAt:at(v,birthSelected.bornAt)??birthSelected.bornAt,babySex:v.sex,weightGrams:n(v.weight),reason:v.why});break;
-    case "caesarean":{const lab=labourSel??v.labourId;if(!lab)return need;r=await post("labours/"+lab+"/caesarean",{indication:v.why});break;}
+    case "caesarean":{const lab=labourOpen??v.labourId;if(!lab)return need;r=await post("labours/"+lab+"/caesarean",{indication:v.why});break;}
     case "pncheck":{const seen={mother:v.mother,baby:v.baby,bloodLossMl:n(v.loss??""),bloodPressure:v.bp||null,pulse:n(v.pulse??""),temperatureC:n(v.temp??"")};
      if(view==="anc"){if(!ancPreg)return need;r=await post("pregnancies/"+ancPreg.pregnancyId+"/checks",seen);break;}
      const bid=birthSel??v.birthId;if(!bid)return need;r=await post("births/"+bid+"/checks",seen);if(r.ok&&bid!==birthSel)setBirthSel(bid);break;}
@@ -381,7 +383,8 @@ const w=(s:string)=>w14(locale,s);
      const was=newbornDetails(nb).bornAt,bornAt=at(v,was)??was;
      r=await post("newborns/"+nb.newbornId+"/confirmation",{bornAt,sex:v.sex,weightGrams:n(v.weight),babyName:v.baby||null,reasonCode:v.reason});break;}
     case "notify":r=await post("births/"+v.birthId+"/notification",{});break;
-    case "tag":r=await post("newborns/"+v.newbornId+"/tag-check",{motherChecked:v.motherChecked==="1",tagApplied:v.tagApplied==="1"});break;
+    case "tag":if(v.motherChecked!=="1"&&v.tagApplied!=="1")return why("Tick what was done: the mother's band, the baby's tag.","Cochez ce qui a été fait : le bracelet de la mère, celui du bébé.");
+     r=await post("newborns/"+v.newbornId+"/tag-check",{motherChecked:v.motherChecked==="1",tagApplied:v.tagApplied==="1"});break;
     default:return null;
    }
    if(!r.ok)return refusal(locale,r);
@@ -599,8 +602,9 @@ const w=(s:string)=>w14(locale,s);
      {matError}{periodFilter}{cutNote("newborns")}
      <Table caption={w("Newborn records")} cols={[why("Mother record","Dossier de la mère"),why("Birth date","Date de naissance"),w("Baby"),w("State"),""]} rows={newborns.map(b=>({key:b.newbornId,cells:[
       matWho(b.motherPatientId),showTime(b.confirmedBornAt??b.bornAt),<b key="b">{b.babyRecordNo+(b.babyPatientNumber?" · "+why("Patient record ","Dossier patient ")+b.babyPatientNumber:"")+(b.babyName?" · "+b.babyName:"")+" · "+w((b.confirmedSex??b.sex)==="F"?"Female":"Male")+" · "+(b.confirmedWeightGrams??b.weightGrams)+" g"}</b>,
-      b.confirmedAt?why("Number confirmed ","Numéro confirmé ")+showTime(b.confirmedAt)+(b.corrected?" · "+why("details corrected","détails corrigés"):""):b.tagCheckedAt?why("Tag checked ","Bracelet vérifié ")+showTime(b.tagCheckedAt):"—",
-      <span key="o" className="cx-row">{mayWrite&&!b.tagCheckedAt&&<button type="button" className="button-primary b" style={{whiteSpace:"nowrap"}} aria-haspopup="dialog" onClick={()=>openForm("tag",b.newbornId)}><Check aria-hidden="true"/><span>{w("Check mother and tag")}</span></button>}
+      b.confirmedAt?why("Number confirmed ","Numéro confirmé ")+showTime(b.confirmedAt)+(b.corrected?" · "+why("details corrected","détails corrigés"):""):!b.tagCheckedAt?"—":b.motherChecked&&b.tagApplied?why("Tag checked ","Bracelet vérifié ")+showTime(b.tagCheckedAt):
+       <span key="t" className="pill warn">{b.motherChecked?why("Baby's tag not applied","Bracelet du bébé non posé"):why("Mother not checked","Mère non vérifiée")}</span>,
+      <span key="o" className="cx-row">{mayWrite&&!b.confirmedAt&&!(b.motherChecked&&b.tagApplied)&&<button type="button" className="button-primary b" style={{whiteSpace:"nowrap"}} aria-haspopup="dialog" onClick={()=>openForm("tag",b.newbornId)}><Check aria-hidden="true"/><span>{w("Check mother and tag")}</span></button>}
        <button type="button" className="button-secondary b" style={{whiteSpace:"nowrap"}} aria-pressed={birthSel===b.birthId} onClick={()=>setBirthSel(b.birthId)}><ClipboardCheck aria-hidden="true"/><span>{w("Open")}</span></button></span>]}))}/>
      {matRead&&newborns.length===0&&!matErr&&<Empty>{why("No newborn record yet. It opens when a live birth is recorded.","Aucun dossier de nouveau-né. Il s'ouvre lorsqu'une naissance vivante est enregistrée.")}</Empty>}
     </Card>

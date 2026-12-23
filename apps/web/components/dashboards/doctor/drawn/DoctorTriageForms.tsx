@@ -28,6 +28,7 @@ import {commandLedger,sendTriageSteps} from "../../../../lib/triage-handoff.mjs"
 import {againSteps} from "../../../../lib/nursing/carry-out.mjs";
 import {TriageCasePicker,type TriageRow} from "../../../shared-pickers/pickers";
 import {deriveProgress} from "../../../triage/TriageCommandPanel";
+import {noteServiceTime,serviceNow} from "../../../triage/service-clock";
 import {Btn,Field,cx,useLang,type Lang} from "./Kit";
 
 const TEXT={
@@ -84,7 +85,7 @@ type AcuityLabel={code:string;labelEn:string;labelFr:string};
 function useAcuityLabels(){
  const [labels,setLabels]=useState<AcuityLabel[]|null|undefined>(undefined);
  useEffect(()=>{let live=true;void (async()=>{
-  try{const r=await fetch("/api/clinical/triage/acuity-labels",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+  try{const r=await fetch("/api/clinical/triage/acuity-labels",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});noteServiceTime(r);
    const v=r.status===200?await r.json() as {active?:{labels?:AcuityLabel[]}|null}:null;
    if(live)setLabels(v?.active&&Array.isArray(v.active.labels)?v.active.labels:null);
   }catch{if(live)setLabels(null);}
@@ -170,7 +171,7 @@ export function TriageAssessmentDrawn({lang:asked}:{lang?:Lang}){
   const parts=bp.split("/").map(x=>x.trim());
   const form={...f,systolic:parts[0]??"",diastolic:parts[1]??""};
   if(parts.length===2&&(parts[0]&&!parts[1]||parts[1]&&!parts[0])){setError(t.badBp);return;}
-  const built=buildObservations(form,new Date(),uuidV4,row.arrivedAt) as {errors:Record<string,string>;observations:Record<string,string>[]};
+  const built=buildObservations(form,serviceNow(),uuidV4,row.arrivedAt) as {errors:Record<string,string>;observations:Record<string,string>[]};
   const complaint=f.complaint.trim(),flags=f.redFlags.trim();
   const errs={...built.errors};
   if(errs.form==="empty"&&complaint)delete errs.form;

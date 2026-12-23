@@ -177,10 +177,15 @@ export function WardRoundsPanel({
  const [notice,setNotice]=useState("");
  const [roundType,setRoundType]=useState<RoundEntry["roundType"]>("NURSING_HOURLY");
  const [checks,setChecks]=useState({pain:true,position:true,potty:true,possessions:true,ivSite:true,skinFalls:true});
- const [painScore,setPainScore]=useState("2");
+ const [painScore,setPainScore]=useState("");
  const [news2Score,setNews2Score]=useState("");
  const [escalationNeeded,setEscalationNeeded]=useState(false);
  const [note,setNote]=useState("");
+ /** Pain and NEWS2 are measured at the bed: they start empty, never with a usual value or the last score. Nothing written for one patient stays for the next. */
+ const clearRound=useCallback(()=>{
+  setPainScore("");setNews2Score("");setEscalationNeeded(false);setNote("");
+  setChecks({pain:true,position:true,potty:true,possessions:true,ivSite:true,skinFalls:true});
+ },[]);
  const roundIntent=useRef<Record<string,string>>({});
  const staff=useStaffDirectory();
 
@@ -211,8 +216,7 @@ export function WardRoundsPanel({
     appliedInitial.current=want;
     if(theirs.bedId!==selectedBedId){
      setSelectedBedId(theirs.bedId);
-     setNews2Score(theirs.lastNews2!=null?String(theirs.lastNews2):"");
-     setEscalationNeeded(Boolean(theirs.lastNews2!=null&&theirs.lastNews2>=7));
+     clearRound();
     }
     return;
    }
@@ -220,9 +224,9 @@ export function WardRoundsPanel({
   if(!occupied.some(b=>b.bedId===selectedBedId)){
    const firstDue=occupied.find(b=>dueStatus(b.nextRoundDueAt,Date.now())==="overdue")??occupied[0];
    setSelectedBedId(firstDue.bedId);
-   setNews2Score(firstDue.lastNews2!=null?String(firstDue.lastNews2):"");
+   clearRound();
   }
- },[occupied,selectedBedId,initialPatient]);
+ },[occupied,selectedBedId,initialPatient,clearRound]);
 
  const allPids=useMemo(()=>{
   const s=new Set<string>();
@@ -255,8 +259,7 @@ export function WardRoundsPanel({
  const selectBed=(b:RoundBed)=>{
   setSheetOpen(true);
   setSelectedBedId(b.bedId);
-  setNews2Score(b.lastNews2!=null?String(b.lastNews2):"");
-  setEscalationNeeded(Boolean(b.lastNews2!=null&&b.lastNews2>=7));
+  if(b.bedId!==selectedBedId)clearRound();
   setNotice("");
  };
 
@@ -298,8 +301,7 @@ export function WardRoundsPanel({
    setNotice(serverMessage(r.error,lang));
    return;
   }
-  setNote("");
-  setEscalationNeeded(false);
+  clearRound();
   setNotice(t.saved);
   if(typeof window!=="undefined")window.dispatchEvent(new Event("medicuria:ward-rounds-changed"));
   await loadRounds();
@@ -363,7 +365,7 @@ export function WardRoundsPanel({
       </div>
      </div>
      <span className={bb.roundFormMeta}>
-      {selectedBed.lastRoundBy?`${t.lastRound}: ${selectedBed.lastRoundBy}`:t.unrounded}
+      {selectedBed.lastRoundAt?`${t.lastRound}: ${showTime(selectedBed.lastRoundAt)}`:t.unrounded}
       {selectedBed.nextRoundDueAt?` · ${t.nextDue}: ${showTime(selectedBed.nextRoundDueAt)}`:""}
      </span>
     </div>

@@ -113,6 +113,31 @@ final class ReceptionArrivalChargesPgTest {
   }finally{admin.execute("DROP SCHEMA IF EXISTS "+schema+" CASCADE");}
  }
 
+ /** An arrival that cannot be stored: the run counts as failed, the ones after it are charged, and it is charged itself once it can be, however late. */
+ @Test void anArrivalThatCannotBeStoredIsTriedAgainAndNeverSkipped()throws Exception{
+  ready();var d=new Desk();var f=d.f;var admin=host.admin();UUID tenant=UUID.randomUUID();
+  String schema="held_fee_"+UUID.randomUUID().toString().replace("-","");
+  try{
+   admin.execute("CREATE SCHEMA "+schema);
+   admin.execute("CREATE TABLE "+schema+".clinical_outbox(tenant_id uuid,facility_id uuid,aggregate_type text,aggregate_id uuid,event_type text,created_at timestamptz)");
+   admin.execute("CREATE TABLE "+schema+".consultation_arrivals(tenant_id uuid,facility_id uuid,arrival_id uuid,patient_id uuid,state text,payment_intent text,pay_later_reason text,updated_by uuid,visit_type text,recorded_at timestamptz)");
+   admin.execute("CREATE TABLE "+schema+".medicuria_triage_secure_outbox_quarantine(tenant_id uuid,facility_id uuid,patient_id uuid,case_id uuid,event_type text,created_at timestamptz)");
+   var settings=new ChargeCaptureWorker.Settings(f.cell,tenant,f.fac,Instant.now().minusSeconds(86400),"","","","");
+   ReceptionArrivalCharges.Opener open=()->{var c=admin.getDataSource().getConnection();c.setAutoCommit(false);try(var s=c.createStatement()){s.execute("SET LOCAL search_path TO "+schema);}return c;};
+   UUID bad=UUID.randomUUID(),good=UUID.randomUUID();int hoursAgo=3;
+   for(UUID id:List.of(bad,good)){
+    admin.update("INSERT INTO "+schema+".consultation_arrivals VALUES(?,?,?,?,'REGISTERED',?,NULL,?,'NEW_PROBLEM',clock_timestamp()-make_interval(hours=>?))",tenant,f.fac,id,UUID.randomUUID(),id.equals(bad)?"NOT_KNOWN":"SEND_TO_CASHIER",d.receptionist,hoursAgo);
+    admin.update("INSERT INTO "+schema+".clinical_outbox VALUES(?,?,'consultation_arrival',?,'consultation.arrival.identified',clock_timestamp()-make_interval(hours=>?))",tenant,f.fac,id,hoursAgo--);
+   }
+   String items="SELECT count(*) FROM medicuria_operations.m19_billable_items WHERE cell_id=? AND facility_id=? AND source_ref=?";
+   assertThrows(IllegalStateException.class,()->d.reception.read(settings,open));
+   assertEquals(0L,d.count(items,f.cell,f.fac,bad));assertEquals(1L,d.count(items,f.cell,f.fac,good));
+   admin.update("UPDATE "+schema+".consultation_arrivals SET payment_intent='SEND_TO_CASHIER' WHERE arrival_id=?",bad);
+   assertEquals(1,d.reception.read(settings,open));assertEquals(1L,d.count(items,f.cell,f.fac,bad));
+   assertEquals(0,d.reception.read(settings,open));
+  }finally{admin.execute("DROP SCHEMA IF EXISTS "+schema+" CASCADE");}
+ }
+
  @Test void insuranceCheckedIsNotedOnTheFee(){
   ready();var d=new Desk();UUID arrival=UUID.randomUUID(),patient=UUID.randomUUID();
   assertTrue(d.identify(arrival,patient,"INSURANCE_CHECKED",null));

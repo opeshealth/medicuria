@@ -9,7 +9,7 @@
  */
 import {Activity,ClipboardCheck,FileText,PenLine,Syringe} from "lucide-react";
 import {useState} from "react";
-import {facilityInstant,showTime} from "../../lib/facility-profile";
+import {facilityClock,facilityDayOf,facilityInstant,showTime} from "../../lib/facility-profile";
 import {Empty,Table} from "../drawn-work/DrawnWork";
 import {FormDialog,Kv,pick,type FieldSpec,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
@@ -44,7 +44,8 @@ export function AssessmentCard({caseId,lang}:{caseId:string;lang:L}){
   {name:"asa",label:"ASA",type:"select",required:true,options:["1","2","3","4","5","6"].map(x=>[x,"ASA "+x] as [string,string]),value:a?String(a.asaClass):""},
   {name:"em",label:pick(lang,"Emergency (E)","Urgence (E)"),type:"checkbox",value:a?.emergency?"1":""},
   {name:"airway",label:w("Airway"),required:true,value:a?.airway},
-  {name:"foodDay",label:w("Last food"),type:"date"},{name:"foodTime",label:w("Last food")+" · "+w("Time"),type:"time"},
+  // An update keeps the last food already recorded: the new entry takes the place of the old one, and an empty time would lose the fasting time.
+  {name:"foodDay",label:w("Last food"),type:"date",value:a?.lastFoodAt?facilityDayOf(a.lastFoodAt)??"":""},{name:"foodTime",label:w("Last food")+" · "+w("Time"),type:"time",value:a?.lastFoodAt?facilityClock(a.lastFoodAt):""},
   {name:"plan",label:w("Planned anaesthesia"),type:"select",required:true,options:PLANS.map(p=>[p[0],lang==="fr"?p[2]:p[1]] as [string,string]),value:a?.plannedAnaesthesia},
   {name:"blood",label:w("Blood reserved"),type:"checkbox",value:a?.bloodReserved?"1":""},
   {name:"seen",label:w("Results seen"),type:"checkbox",value:a?.resultsSeen?"1":""},
@@ -121,7 +122,8 @@ export function MedicationCard({caseId,lang,canRecord}:{caseId:string;lang:L;can
  const w=(s:string)=>w13(lang,s);
  const list=useCssd<{items:Medication[]}>(path(caseId,"medications"));
  const staff=useStaffNames();
- const [form,setForm]=useState<{command:string;corrects?:Medication}|null>(null);
+ // at: the time the form opens with. A correction keeps the time already recorded; a new entry starts at this moment and can be changed.
+ const [form,setForm]=useState<{command:string;at:string;corrects?:Medication}|null>(null);
  const rows=list.data?.items??[];const corrected=new Set(rows.map(r=>r.correctsId).filter(Boolean));
  const name=(id:string)=>staff.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??"—";
  return <>
@@ -130,13 +132,13 @@ export function MedicationCard({caseId,lang,canRecord}:{caseId:string;lang:L;can
    :rows.length===0?<Empty>{w("Nothing recorded.")}</Empty>
    :<Table caption={w("Medicine or fluid given")} cols={[w("Time"),w("Medicine or fluid"),w("Dose and route"),w("Given by"),""]} rows={rows.map(m=>({key:m.entryId,cells:[
      showTime(m.givenAt),corrected.has(m.entryId)?<s key="n">{m.name}</s>:<b key="n">{m.name}{m.correctsId?" · "+pick(lang,"correction","correction"):""}</b>,m.dose+" · "+m.route,name(m.givenBy),
-     canRecord&&!corrected.has(m.entryId)?<button key="c" type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>setForm({command:newCommand(),corrects:m})}><span>{w("Correct details")}</span></button>:(m.correctionReason??"")]}))}/>}
-  {canRecord&&<div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"} onClick={()=>setForm({command:newCommand()})}><Syringe aria-hidden="true"/><span>{w("Medicine or fluid")}</span></button></div>}
+     canRecord&&!corrected.has(m.entryId)?<button key="c" type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>setForm({command:newCommand(),at:m.givenAt,corrects:m})}><span>{w("Correct details")}</span></button>:(m.correctionReason??"")]}))}/>}
+  {canRecord&&<div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"} onClick={()=>setForm({command:newCommand(),at:new Date().toISOString()})}><Syringe aria-hidden="true"/><span>{w("Medicine or fluid")}</span></button></div>}
   {form&&<FormDialog title={w("Medicine or fluid given")} ok={w("Save")} lang={lang} close={w("Close")} onClose={()=>setForm(null)}
    fields={[{name:"kind",label:pick(lang,"Kind","Type"),type:"select",required:true,options:[["MEDICINE",pick(lang,"Medicine","Médicament")],["FLUID",pick(lang,"Fluid","Soluté")]],value:form.corrects?.kind},
     {name:"name",label:w("Medicine or fluid"),required:true,value:form.corrects?.name},{name:"dose",label:pick(lang,"Dose","Dose"),required:true,value:form.corrects?.dose},
     {name:"route",label:pick(lang,"Route","Voie"),type:"select",required:true,options:ROUTES.map(r=>[r,r] as [string,string]),value:form.corrects?.route},
-    {name:"day",label:pick(lang,"Date","Date"),type:"date",required:true},{name:"at",label:w("Time"),type:"time",required:true},
+    {name:"day",label:pick(lang,"Date","Date"),type:"date",required:true,value:facilityDayOf(form.at)??""},{name:"at",label:w("Time"),type:"time",required:true,value:facilityClock(form.at)},
     {name:"by",label:w("Given by"),type:"select",required:true,options:staff.people.map(p=>[p.practitionerId,p.displayName] as [string,string]),value:form.corrects?.givenBy},
     // Drawn "Allergies checked" (V1315): ticked before a medicine; the service refuses a medicine without it while the hospital's setting is on (default).
     {name:"allergy",label:pick(lang,"Allergies checked before giving the medicine","Allergies vérifiées avant de donner le médicament"),type:"checkbox",value:form.corrects?.allergiesChecked?"1":""},

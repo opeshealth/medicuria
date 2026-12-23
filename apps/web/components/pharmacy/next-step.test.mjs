@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {deliveryReason,openProblemOf,readyNow,receiverOf} from "./drawn/next-step.ts";
+import {boxesToGive,deliveryReason,openProblemOf,readyNow,receiverOf} from "./drawn/next-step.ts";
 const stageOf=r=>r.stage;
 test("after the stock is reserved the same prescription opens for the hand-over, never another one",()=>{
  const own={orderRef:"A1",productCode:"P",stage:"Ready to hand over"},other={orderRef:"B2",productCode:"P",stage:"Ready to hand over"};
@@ -25,4 +25,18 @@ test("a delivery from the stores is not called a supplier delivery",()=>{
 test("the identity check, the ticks and the witness start empty",()=>{
  const drawer=readFileSync(new URL("./drawn/dispense.tsx",import.meta.url),"utf8");
  for(const start of ['[idc,setIdc]=useState("")','[wit,setWit]=useState("")','[ack,setAck]=useState(false)','[c2,setC2]=useState(false)'])assert.ok(drawer.includes(start),start);
+});
+test("the hand-over names every reserved box, and never a part as all of it",()=>{
+ const own={dispenseId:"D1",orderRef:"A",status:"AUTHORIZED",batchNo:"B1",quantity:"5"},first={...own,dispenseId:"D0",batchNo:"B0",quantity:"25"};
+ assert.deepEqual(boxesToGive(own,[own,first,{...first,dispenseId:"D2",status:"HANDED_OVER"},{...first,dispenseId:"D3",orderRef:"B"},{...first,dispenseId:"D4",stopRequested:true},{...first,dispenseId:"D5",witnessRequired:true}],"a").map(b=>b.batchNo+" "+b.quantity),["B0 25","B1 5"]);
+ for(const unread of [null,"failed"])assert.deepEqual(boxesToGive(own,unread,"A"),[]);
+ assert.deepEqual(boxesToGive({...own,witnessRequired:true},[own,first],"A").length,1);assert.deepEqual(boxesToGive({...own,status:"RESERVED"},null,"A").length,1);assert.deepEqual(boxesToGive(null,[own],"A"),[]);
+});
+test("a reservation is taken up again although no free stock is left, and a lost list never reserves twice",()=>{
+ const drawer=readFileSync(new URL("./drawn/dispense.tsx",import.meta.url),"utf8");
+ assert.match(drawer,/!reserved&&batches!==null&&!fefo/);assert.match(drawer,/!reserved&&\(!QTY\.test\(qty\)/);assert.match(drawer,/const own=s\(r\.data\?\.dispenseId\)/);
+});
+test("a refused release and a lost answer each have a next step",()=>{
+ const pages=readFileSync(new URL("./drawn/PharmacyDrawnPages.tsx",import.meta.url),"utf8");
+ assert.match(pages,/==="DENIED"\?<DeniedRelease/);assert.match(pages,/function DeniedRelease[\s\S]{0,1200}<ReleaseStockForm/);assert.equal(pages.match(/<AskAnswer /g).length,2);
 });

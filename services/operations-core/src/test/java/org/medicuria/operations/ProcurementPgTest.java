@@ -221,6 +221,25 @@ final class ProcurementPgTest {
    List.of(new ProcurementService.ReceiptLineInput(1,1,1,"GOOD")),UUID.randomUUID())));
  }
 
+ /** The receiver does not say in which unit he counted: a line ordered in boxes is counted in boxes and becomes pieces, a line in pieces stays pieces. */
+ @Test void aLineOrderedInPacksIsReceivedInIssueUnitsWhenTheReceiverDoesNotSay(){
+  ready();var s=store();var p=procurement(s);UUID item=UUID.randomUUID();String centre="cc-"+UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) "+
+   "VALUES(?,?,?,'M22','STOCK_ITEM','AVAILABLE',1,?,?,'{\"title\":\"synthetic gauze\",\"sku\":\"PACK-1\",\"unit\":\"piece\",\"stockClass\":\"GENERAL_SUPPLIES\"}'::jsonb)",item,cell,facility,clerk,clerk);
+  admin().update("INSERT INTO medicuria_operations.stock_item_profiles(cell_id,facility_id,item_id,purchase_unit,issue_unit,pack_factor,updated_by) VALUES(?,?,?,'box','piece',100,?)",cell,facility,item,clerk);
+  budget(centre,1_000_000);
+  var r=requisition(s,supplier(s),centre,10_050);
+  p.recordLines(officer(),r.id(),new ProcurementService.LinesRequest(List.of(new ProcurementService.LineInput(1,null,2,5000,null,item,"box"),
+   new ProcurementService.LineInput(2,null,1,50,null,item,null)),UUID.randomUUID()));
+  r=next(s,r,"SUBMIT",officer(),Map.of());r=next(s,r,"APPROVE",approver(),Map.of());
+  var po=next(s,r,"ORDER",officer(),Map.of("purchaseRef","PO-"+UUID.randomUUID().toString().substring(0,8)));
+  p.recordReceipt(actor(outsider,"m21:receive","m21:read"),po.id(),new ProcurementService.ReceiptRequest("GRN-"+po.id().toString().substring(0,8),List.of(
+   new ProcurementService.ReceiptLineInput(1,2,2,"GOOD",null,"PK1","B1",null,null,null,null,null,null,null,null,null,null,null),
+   new ProcurementService.ReceiptLineInput(2,1,1,"GOOD",null,"PK2","B1",null,null,null,null,null,null,null,null,null,null,null)),UUID.randomUUID()));
+  String onHand="SELECT on_hand FROM medicuria_operations.stock_balances WHERE item_id=? AND lot_code=?";
+  assertEquals(200L,admin().queryForObject(onHand,Long.class,item,"PK1"));assertEquals(1L,admin().queryForObject(onHand,Long.class,item,"PK2"));
+ }
+
  /** As installed, delivered goods wait for the inspection of a second person. A release puts them into use, a refusal takes them out again. */
  @Test void deliveredGoodsWaitForInspectionAndASecondPersonReleasesOrRefusesThem(){
   ready();var s=store();var p=procurement(s);var office=new StockOfficeService(s,new JdbcTemplate(ds));

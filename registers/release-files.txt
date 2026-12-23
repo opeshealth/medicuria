@@ -355,6 +355,7 @@ services/clinical-core/db/migration/V1446__m05_open_work_when_a_stay_ends.sql
 services/clinical-core/db/migration/V1450__undelivered_hand_offs_told_another_way.sql
 services/clinical-core/db/migration/V1451__m10_pregnancy_that_ended_is_closed.sql
 services/clinical-core/db/migration/V1453__m05_director_reads_notes_when_opened.sql
+services/clinical-core/db/migration/V1455__m10_task_without_published_shift.sql
 services/clinical-core/db/migration/V145__m39_cell_write_fence.sql
 services/clinical-core/db/migration/V147__m08_m09_content_pins.sql
 services/clinical-core/db/migration/V148__m12_scheduling_resource_and_result_receipt.sql
@@ -594,6 +595,8 @@ services/clinical-core/db/runtime-authority/R1450__undelivered_hand_offs_told_an
 services/clinical-core/db/runtime-authority/R1451__m10_pregnancy_that_ended_is_closed_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R1452__m03_takeover_tells_the_first_doctor_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R1453__m05_director_reads_notes_when_opened_runtime_scope.sql
+services/clinical-core/db/runtime-authority/R1454__m08_m10_messages_of_24_december_runtime_scope.sql
+services/clinical-core/db/runtime-authority/R1455__m10_task_without_published_shift_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R147__m08_m09_content_pins_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R152__m04_bed_projection_lag_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R160__m06_observation_alerts_runtime_scope.sql
@@ -705,6 +708,8 @@ services/clinical-core/db/undo/U1450__undelivered_hand_offs_told_another_way.sql
 services/clinical-core/db/undo/U1451__m10_pregnancy_that_ended_is_closed.sql
 services/clinical-core/db/undo/U1452__m03_takeover_tells_the_first_doctor.sql
 services/clinical-core/db/undo/U1453__m05_director_reads_notes_when_opened.sql
+services/clinical-core/db/undo/U1454__m08_m10_messages_of_24_december.sql
+services/clinical-core/db/undo/U1455__m10_task_without_published_shift.sql
 services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql
 services/hr-payroll-core/db/migration/V002__m24_db_bound_maker_checker.sql
 services/hr-payroll-core/db/migration/V003__m24_payment_account_maker_checker.sql

@@ -479,6 +479,8 @@ public final class ProductionCompositionRoot {
   var wardListSettings=new org.medicuria.wardlist.WardListSettingsHttpHandler(bearer,beds,clock);
   var handOffs=new org.medicuria.events.HandoffHttpHandler(bearer,a->scoped.open(a),clock,handOffLate);
   var restrictedRecords=new org.medicuria.audit.RestrictedRecordsHttpHandler(bearer,a->scoped.open(a),clock);
+  // The hospital director reads signed notes only when the hospital opened this (note.director_reads).
+  var directorNotes=new org.medicuria.longitudinal.DirectorNotesHttpHandler(bearer,evidence,persistence,a->beds.forActor(a)::open,clock);
   org.medicuria.boot.ClinicalMvc.Ported mvc=new org.medicuria.boot.ClinicalMvc.Ported(path->
     org.medicuria.wardlist.WardListSettingsHttpHandler.owns(path)||DeathConfirmationHttpHandler.owns(path)
     ||org.medicuria.consent.PortalConsentEventsHttpHandler.owns(path)||org.medicuria.longitudinal.OrderSearchHttpHandler.owns(path)
@@ -487,9 +489,9 @@ public final class ProductionCompositionRoot {
     ||org.medicuria.triage.EmergencyCaseEventHttpHandler.owns(path)||org.medicuria.triage.PreAlertHttpHandler.owns(path)
     ||org.medicuria.incidents.IncidentHttpHandler.owns(path)||org.medicuria.nursing.MaternityHttpHandler.owns(path)
     ||org.medicuria.triage.ReceptionQueueHttpHandler.owns(path)||org.medicuria.events.HandoffHttpHandler.owns(path)
-    ||org.medicuria.audit.RestrictedRecordsHttpHandler.owns(path),
+    ||org.medicuria.audit.RestrictedRecordsHttpHandler.owns(path)||org.medicuria.longitudinal.DirectorNotesHttpHandler.owns(path),
    List.of(wardListSettings,deathConfirmations,portalConsentEvents,orderSearch,consultationSummary,resuscitations,shiftHandovers,patientCalls,
-    emergencyCaseEvents,preAlerts,incidents,maternity,receptionQueue,handOffs,restrictedRecords),Map.of());
+    emergencyCaseEvents,preAlerts,incidents,maternity,receptionQueue,handOffs,restrictedRecords,directorNotes),Map.of());
   List<ProductionRouter.Route> routes=List.of(
     route("health",u->"/health/live".equals(u.getRawPath())||"/health/ready".equals(u.getRawPath()),health),
     route("staff-cell",u->StaffCellHttpHandler.handles(u.getRawPath()),new StaffCellHttpHandler(bearer,clinical,consent,clock)),
@@ -498,8 +500,6 @@ public final class ProductionCompositionRoot {
     route("allergies",u->AllergyHttpHandler.handles(u.getRawPath()),allergies),
     route("provisioning",u->EncounterProvisioningHttpHandler.handles(u.getRawPath()),provisioning),
     route("longitudinal",u->LongitudinalHttpHandler.handles(u.getRawPath()),longitudinalHandler),
-    // The hospital director reads signed notes only when the hospital opened this (note.director_reads).
-    route("director-notes",u->org.medicuria.longitudinal.DirectorNotesHttpHandler.handles(u.getRawPath()),new org.medicuria.longitudinal.DirectorNotesHttpHandler(bearer,evidence,persistence,a->beds.forActor(a)::open,clock)),
     route("encounter-worklist",u->EncounterWorklistHttpHandler.handles(u.getRawPath()),encounterWorklist),
     route("note-signature-worklist",u->org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler.handles(u.getRawPath()),noteSignatures),
     route("patient-attributes",u->PatientAttributeHttpHandler.handles(u.getRawPath()),patientAttributes),

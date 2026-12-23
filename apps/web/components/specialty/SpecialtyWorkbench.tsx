@@ -179,19 +179,20 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
   if(!need()||!detail)return;
   const kind=toCode(f.kind);
   if(!code.test(kind)||f.content.trim().length<1||(f.supersedes&&!uuid.test(f.supersedes))){setNotice(t.invalid);return;}
-  void run("assess/"+detail.id,{kindCode:kind,content:{text:f.content.trim()},supersedesId:f.supersedes||null});
+  // Emptied once saved: a second press would record, and bill, a second session.
+  void run("assess/"+detail.id,{kindCode:kind,content:{text:f.content.trim()},supersedesId:f.supersedes||null},()=>setF(s=>({...s,kind:"",content:"",supersedes:""})));
  };
  const startTreatment=()=>{if(need()&&detail)void run("start/"+detail.id,{expectedVersion:detail.version});};
  const schedule=()=>{
   if(!need()||!detail)return;
   const purpose=toCode(f.purpose);
   if(!f.due||!code.test(purpose)){setNotice(t.invalid);return;}
-  void run("followup/"+detail.id,{dueOn:f.due,purposeCode:purpose});
+  void run("followup/"+detail.id,{dueOn:f.due,purposeCode:purpose},()=>setF(s=>({...s,due:"",purpose:""})));
  };
  const link=()=>{
   if(!need()||!detail)return;
   if(!pickable(f.owner,f.linkKind)||!uuid.test(f.ext)||!/^M[0-9]{2}$/.test(f.owner)||f.owner==="M17"){setNotice(t.invalid);return;}
-  void run("link/"+detail.id,{linkKind:f.linkKind,ownerModule:f.owner,externalRef:f.ext});
+  void run("link/"+detail.id,{linkKind:f.linkKind,ownerModule:f.owner,externalRef:f.ext},()=>setF(s=>({...s,ext:""})));
  };
  const close=async()=>{
   if(!need()||!detail)return;

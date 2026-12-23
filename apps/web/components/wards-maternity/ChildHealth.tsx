@@ -24,7 +24,7 @@ const MEASURES=[["weightKg","kg"],["heightCm","cm"],["headCm","cm"]] as const;
 const BIRTH_CARE:Record<string,[string,string]>={BCG:["BCG","BCG"],POLIO_0:["Polio dose 0","Polio dose 0"],HEPATITIS_B:["Hepatitis B dose","Dose d’hépatite B"]};
 
 /** Vaccines and growth of a child, with the forms to add an entry. first: the vaccine form opens at once on this dose. */
-export function ChildHealth({patientId,lang,first}:{patientId:string;lang:L;first?:{vaccine:string;doseNumber:number}}){
+export function ChildHealth({patientId,lang,first,onSaved}:{patientId:string;lang:L;first?:{vaccine:string;doseNumber:number};/** After an entry was saved: the list around this record is read again. */onSaved?:()=>void}){
  const id=patientId.toLowerCase(),t=(en:string,fr:string)=>pick(lang,en,fr);
  const who=usePatientIdentities([patientId])[patientId],name=patientLabel(who,lang);
  const [vaccines,setVaccines]=useState<ChildVaccines|null>(null),[growth,setGrowth]=useState<Page<ChildMeasurement>|null>(null),[err,setErr]=useState<string|null>(null);
@@ -76,7 +76,7 @@ export function ChildHealth({patientId,lang,first}:{patientId:string;lang:L;firs
    :["child-records/"+("record" in open?open.record:"")+"/marks",{kind:open.form,words:v.words}];
   const r=await maternity<unknown>("POST",path as string,{body:body as Record<string,unknown>,commandId:intent});
   if(!r.ok)return r.error==="already_recorded"?t("This dose is already on file for this child.","Cette dose est déjà enregistrée pour cet enfant."):refusal(lang,r);
-  setOpen(null);await load();return null;
+  setOpen(null);onSaved?.();await load();return null;
  };
  const title=t("Vaccines and growth","Vaccins et croissance");
  const formTitle=!open?"":open.form==="dose"?t("Record a vaccine","Noter un vaccin"):open.form==="measure"?t("Record weight and height","Noter le poids et la taille"):open.form==="REACTION"?t("Reaction after a vaccine","Réaction après un vaccin"):t("Entered in error","Saisi par erreur");
@@ -114,8 +114,8 @@ export function ChildVaccinesDue({lang}:{lang:L}){
  const t=(en:string,fr:string)=>pick(lang,en,fr);
  const [due,setDue]=useState<Page<ChildVaccine>|null>(null),[err,setErr]=useState<string|null>(null),[child,setChild]=useState("");
  /** The dose of the row that was pressed: its form opens at once. n: a second press on the same row opens it again. */
- const [asked,setAsked]=useState<{vaccine:string;doseNumber:number;n:number}|null>(null),mayAdd=useMayRead("maternityForms");
- useEffect(()=>{let live=true;void maternity<Page<ChildVaccine>>("GET","vaccines-due").then(r=>{if(!live)return;setDue(r.ok?r.data:null);setErr(r.ok?null:refusal(lang,r));});return()=>{live=false;};},[lang,child]);
+ const [asked,setAsked]=useState<{vaccine:string;doseNumber:number;n:number}|null>(null),mayAdd=useMayRead("maternityForms"),[saved,setSaved]=useState(0);
+ useEffect(()=>{let live=true;void maternity<Page<ChildVaccine>>("GET","vaccines-due").then(r=>{if(!live)return;setDue(r.ok?r.data:null);setErr(r.ok?null:refusal(lang,r));});return()=>{live=false;};},[lang,child,saved]);
  const names=usePatientIdentities((due?.items??[]).map(x=>x.patientId));
  return <><Card id="child-due" title={t("Child vaccines due","Vaccins d’enfants à donner")}>
    <PatientCombobox id="child-pick" value={child} onChange={v=>{setAsked(null);setChild(v);}} lang={lang} label={t("Child","Enfant")}/>
@@ -124,5 +124,5 @@ export function ChildVaccinesDue({lang}:{lang:L}){
      x.vaccine+" · "+x.doseNumber,showDate(x.nextDueOn+"T12:00:00Z",lang),<span key="o" className="cx-row">{mayAdd&&<button type="button" className="button-primary b" aria-haspopup="dialog" onClick={()=>{setAsked(a=>({vaccine:x.vaccine,doseNumber:x.doseNumber+1,n:(a?.n??0)+1}));setChild(x.patientId);}}><Syringe aria-hidden="true"/><span>{t("Record a vaccine","Noter un vaccin")}</span></button>}
       <button type="button" className="button-secondary b" aria-pressed={child===x.patientId} onClick={()=>{setAsked(null);setChild(x.patientId);}}><FolderOpen aria-hidden="true"/><span>{t("Open","Ouvrir")}</span></button></span>]}))}/>)}
    {due?.truncated&&<Line>{t("The list is longer than one page: the oldest are shown.","La liste dépasse une page : les plus anciennes sont affichées.")}</Line>}
-  </Card>{child&&<ChildHealth key={child+(asked?.n??"")} patientId={child} lang={lang} first={asked??undefined}/>}</>;
+  </Card>{child&&<ChildHealth key={child+(asked?.n??"")} patientId={child} lang={lang} first={asked??undefined} onSaved={()=>setSaved(x=>x+1)}/>}</>;
 }

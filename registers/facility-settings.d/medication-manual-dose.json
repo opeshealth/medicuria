@@ -24,6 +24,7 @@
    "valuePath": "medication_manual_dose_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
     "command": true,
     "fields": [
      {
