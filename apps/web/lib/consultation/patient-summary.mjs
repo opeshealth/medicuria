@@ -57,7 +57,7 @@ export function parseAllergies(body){
 export function parseCoverages(rows,payers){
  if(!Array.isArray(rows))return null;
  const names=new Map((Array.isArray(payers)?payers:[]).filter(isObj).map(p=>[String(p.id),str(p.name)]));
- return rows.filter(isObj).map(r=>({id:String(r.id??""),payer:names.get(String(r.payer_id))??null,policyRef:str(r.policy_ref),memberRef:str(r.member_ref),
+ return rows.filter(isObj).map(r=>({id:String(r.id??""),payer:str(r.payer_name)??names.get(String(r.payer_id))??null,policyRef:str(r.policy_ref),memberRef:str(r.member_ref),
   from:str(r.coverage_from),to:str(r.coverage_to),status:str(r.status)})).filter(r=>r.id);
 }
 

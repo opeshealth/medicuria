@@ -21,9 +21,10 @@ import { useSession } from '../../src/shell';
 import { offline } from '../../src/offline/runtime';
 import { apiCall } from '../../../../packages/mobile-runtime/src/enrollment.ts';
 import type { Api } from '../../../../packages/mobile-runtime/src/enrollment.ts';
-import { readClaims } from '../../../../packages/mobile-runtime/src/oidc.ts';
+import { hospitalClaims } from '../../src/medicuria/claims';
 import { isCrossing, recordCrossing, scanKind } from '../../../../packages/mobile-runtime/src/attendance.ts';
 import type { Crossing, Direction, ScanKind, Witness } from '../../../../packages/mobile-runtime/src/attendance.ts';
+import { wireZone } from '../../src/drawn/wire/util';
 import { forgetGateScan, gateScanGeneration, gateScanSlot, readGateScan, saveGateScan } from '../../src/attendance/gateScanStore';
 import * as ExpoCrypto from 'expo-crypto';
 
@@ -79,7 +80,7 @@ function useAttendanceAccess(): Access | null | 'none' {
     let live = true;
     void getToken().then((token) => {
       if (!live) return;
-      const c = token ? readClaims(token, MEDICURIA.issuer, MEDICURIA.gatewayAudience, Date.now()) : null;
+      const c = token ? hospitalClaims(token, MEDICURIA.gatewayAudience) : null;
       if (!token || !c?.ok) { setAccess('none'); return; }
       const claims = c.value;
       // The gateway token carries the person's permissions when the issuer includes them; otherwise the desk decides which
@@ -194,7 +195,7 @@ function Attendance({ access, deviceId, locale, badgeFirst }: { access: Access; 
     armed.current = false; setCamera(false);
     void submit({ scan: data, direction, key: access.api.uuid() });
   }
-  const format = (date: string) => new Date(date).toLocaleString(locale, { timeZone: workday?.timeZone });
+  const format = (date: string) => new Date(date).toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-GB', { timeZone: workday?.timeZone ?? wireZone() });
   const last = workday?.lastGate;
   const phone = Platform.OS === 'ios' || Platform.OS === 'android';
   const row = (label: string, value: string) => (

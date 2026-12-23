@@ -34,6 +34,8 @@ final class SyntheticIdentityAndRosterTest {
  }
  private String hdr(String alg,String typ,String kid){return "{\"alg\":\""+alg+"\",\"typ\":\""+typ+"\",\"kid\":\""+kid+"\"}";}
  private long t(long delta){return now.getEpochSecond()+delta;}
+ /** A payload whose sign-in time differs from the time of the token. */
+ private String good0(long iat,long exp,long signedIn){return payload(ISSUER,AUDIENCE,actor.toString(),"",true,true,iat,exp).replace("\"auth_time\":"+iat,"\"auth_time\":"+signedIn);}
  private String good(String extra,boolean mfa,boolean synthetic,long iat,long exp){return SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt",KEY.kid()),payload(ISSUER,AUDIENCE,actor.toString(),extra,mfa,synthetic,iat,exp));}
 
  @Test void aTokenFromThePinnedSyntheticIssuerIsAdmittedWithRosterPrivilegesOnly()throws Exception{
@@ -61,7 +63,10 @@ final class SyntheticIdentityAndRosterTest {
   assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt",KEY.kid()),payload("https://accounts.google.com",AUDIENCE,actor.toString(),"",true,true,t(-5),t(295))),now).isEmpty(),"real issuer claim, even validly signed by the pinned key");
   assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt",KEY.kid()),payload(ISSUER,"medicuria-clinical-prod",actor.toString(),"",true,true,t(-5),t(295))),now).isEmpty(),"audience");
   assertTrue(admission.admit(good("",true,false,t(-5),t(295)),now).isEmpty(),"synthetic:false");
-  assertTrue(admission.admit(good("",false,true,t(-5),t(295)),now).isEmpty(),"mfa:false");
+  assertTrue(admission.admit(good("",false,true,t(-5),t(295)),now).isPresent(),"mfa:false is the truth for a staff ID and PIN");
+  assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt",KEY.kid()),good0(t(-5),t(295),t(-7200))),now).isPresent(),"signed in two hours ago, token is new");
+  assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt",KEY.kid()),good0(t(-5),t(295),t(-86401))),now).isEmpty(),"signed in more than a day ago");
+  assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt",KEY.kid()),good0(t(-5),t(295),t(-5)).replace("\"mfa\":true","\"mfa\":\"yes\"")),now).isEmpty(),"mfa must be true or false");
   assertTrue(admission.admit(good(",\"role\":\"admin\"",true,true,t(-5),t(295)),now).isEmpty(),"unknown claim");
   assertTrue(admission.admit(good("",true,true,t(-1000),t(-700)),now).isEmpty(),"expired");
   assertTrue(admission.admit(good("",true,true,t(600),t(900)),now).isEmpty(),"issued in the future");
@@ -85,6 +90,14 @@ final class SyntheticIdentityAndRosterTest {
   var r=SyntheticRoster.parse(Arrays.asList((HEADER+rosterLine(1,revoked,TENANT,FACILITY,"bed:read","",true,true,true)+rosterLine(2,off,TENANT,FACILITY,"bed:read","",false,true,false)+rosterLine(3,noShift,TENANT,FACILITY,"bed:read","",true,false,false)).split("\n")));
   var adm=new TrustedSessionAdmission(verifier,r,cfg.issuer(),cfg.audience(),r);
   for(UUID a:List.of(revoked,off,noShift))assertTrue(adm.admit(SyntheticTestKit.mint(priv,KEY.kid(),ISSUER,AUDIENCE,a,TENANT,FACILITY,now.minusSeconds(5),300),now).isEmpty(),a.toString());
+ }
+ /** A retired job leaves its line with no permission: it gives nothing and the service still starts with everybody else. */
+ @Test void aLineWithoutPermissionsIsSkippedAndTheOthersStay()throws Exception{
+  UUID retired=UUID.randomUUID();
+  var r=SyntheticRoster.parse(Arrays.asList((HEADER+rosterLine(1,retired,TENANT,FACILITY,"","",true,true,true)+rosterLine(2,actor,TENANT,FACILITY,"","",true,true,false)+rosterLine(3,actor,TENANT,FACILITY,"bed:read","",true,true,false)).split("\n")));
+  var adm=new TrustedSessionAdmission(verifier,r,cfg.issuer(),cfg.audience(),r);
+  assertTrue(adm.admit(SyntheticTestKit.mint(priv,KEY.kid(),ISSUER,AUDIENCE,retired,TENANT,FACILITY,now.minusSeconds(5),300),now).isEmpty());
+  assertEquals(Set.of("bed:read"),adm.admit(token(),now).orElseThrow().capabilities());
  }
  @Test void theVerifierCannotBeBuiltForARealLookingIssuer()throws Exception{
   var env=env(rosterFile(dir,HEADER+rosterLine(1,actor,TENANT,FACILITY,"bed:read","",true,true,false)));

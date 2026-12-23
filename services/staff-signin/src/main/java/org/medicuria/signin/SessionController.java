@@ -37,6 +37,21 @@ class SessionController {
   }
 
   /**
+   * For the issuer only: a job account was opened with one click, without the sign-in pages. It is written to the sign-in audit like any other
+   * sign-in, so the activity log shows it. Repeating it changes nothing.
+   */
+  @PostMapping("/internal/session-start")
+  ResponseEntity<String> start(HttpServletRequest q) {
+    if (!server.issuerCaller(q.getHeader("Authorization"))) return answer(401, "{\"error\":\"unauthorized\"}");
+    String ref = q.getParameter("user_ref"), session = q.getParameter("session_id");
+    if (!valid(ref, session)) return answer(400, "{\"error\":\"invalid_request\"}");
+    try {
+      server.store().oneClickSignIn(server.cell(), UUID.fromString(ref), session, Instant.now());
+      return answer(200, "{\"recorded\":true}");
+    } catch (Exception e) { return unavailable("one-click sign-in record", e); }
+  }
+
+  /**
    * For the web server only: the same decision about a running session, so it stops using one that was ended elsewhere without waiting for the
    * next renewal. Anything but 200 means "not known now", and the web server goes on.
    */

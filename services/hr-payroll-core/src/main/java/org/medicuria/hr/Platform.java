@@ -102,7 +102,7 @@ public class Platform {
   static HttpStatus status(String code){
    return switch(code){
     case "not_found"->HttpStatus.NOT_FOUND;
-    case "stale_version","setting_not_approved","department_head_exists","department_assistant_exists","assistant_required","idempotency_collision","duplicate_record","invalid_transition","period_locked","run_already_live","attendance_overlap","payment_exists",
+    case "stale_version","setting_not_approved","department_head_exists","department_assistant_exists","assistant_required","idempotency_collision","duplicate_record","invalid_transition","period_locked","run_already_live","attendance_overlap","payment_exists","own_pay_waiting",
      "double_payment","roster_conflict","coverage_gap","rest_violation","insufficient_leave","hire_date_to_confirm","effective_date_conflict","reversal_requires_correction",
      "evidence_mismatch","staff_record_not_linked","rules_not_approved","contract_missing","negative_net",
      "leaving_steps_open","leaving_access_not_closed","leaving_employment_not_ended","leaving_shifts_remain"->HttpStatus.CONFLICT;

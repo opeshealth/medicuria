@@ -114,7 +114,8 @@ class StatisticsPgIntegrationTest {
   releaseRequested(order("1","ACTIVE"),"1");     // nothing handed over; left waiting for release
   order("6","CANCELLED");                        // cancelled, nothing handed over
   movement("ADJUST_OUT",a2,"1","SYN_ADJ");
-  movement("RETURN",a2,"2","SYN_RETURN");
+  UUID back=id(stock.proposeMovement(pharm,k(),new StockService.NewMovement("RETURN",a2,LOC,"2","SYN-SOURCE","SYN_RETURN",null,"BACK_TO_STOCK","SEALED_GOOD",UUID.randomUUID(),null)),"movementId");
+  stock.decideMovement(second,k(),back,new StockService.Decide(true,null));
   UUID b1=batch(B,"B1",200,"7");
   movement("ADJUST_OUT",b1,"7","SYN_ADJ");
  }

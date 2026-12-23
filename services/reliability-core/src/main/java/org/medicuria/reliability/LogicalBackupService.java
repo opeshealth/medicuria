@@ -245,15 +245,29 @@ public class LogicalBackupService {
   return backups.verify(a,cmd,backupId,new BackupService.Verification(checks));
  }
 
- /** When the next full backup is due, from the facility interval and the last full backup recorded for the facility; also the configured targets. */
+ /**
+  * When the next full backup is due after {@code last}. With an interval of a day or more it is the hospital's backup time (backup_night_minute) at or
+  * before the end of the interval, so a backup taken by hand in the day does not move the nightly one; a shorter interval simply counts from the last backup.
+  */
+ static Instant nextDue(Instant last,Map<String,Object> settings,java.time.ZoneId zone){
+  long hours=FacilitySettings.number(settings,"backup_full_interval_hours");
+  Instant end=last.plus(Duration.ofHours(hours));
+  if(hours<24)return end;
+  java.time.LocalTime at=java.time.LocalTime.ofSecondOfDay(60*FacilitySettings.number(settings,"backup_night_minute"));
+  java.time.LocalDate day=end.atZone(zone).toLocalDate();
+  Instant slot=day.atTime(at).atZone(zone).toInstant();
+  if(slot.isAfter(end))slot=day.minusDays(1).atTime(at).atZone(zone).toInstant();
+  return slot.isAfter(last)?slot:end;
+ }
+ /** When the next full backup is due, from the facility interval and backup time and the last full backup recorded for the facility; also the configured targets. */
  public Map<String,Object> schedule(Actor a){
   a.require(Perm.BACKUP_READ);
   return db.scoped(a,()->{
    Map<String,Object> c=FacilitySettings.current(db);
    long hours=FacilitySettings.number(c,"backup_full_interval_hours");
    Object last=db.rows("SELECT max(finished_at) AS last FROM medicuria_reliability.backups WHERE kind='FULL' AND status<>'VERIFICATION_FAILED'").getFirst().get("last");
-   Instant now=db.clock.instant(),due=last==null?now:Instant.parse((String)last).plus(Duration.ofHours(hours));
-   return m("intervalHours",hours,"retentionDays",FacilitySettings.number(c,"backup_retention_days"),"lastFullAt",last,"nextDueAt",due.toString(),"due",!due.isAfter(now),"targets",cfg.names());
+   Instant now=db.clock.instant(),due=last==null?now:nextDue(Instant.parse((String)last),c,cfg.zone);
+   return m("intervalHours",hours,"retentionDays",FacilitySettings.number(c,"backup_retention_days"),"lastFullAt",last,"nextDueAt",due.toString(),"due",!due.isAfter(now),"targets",cfg.names(),"keyRef",cfg.facilityKeyRef(a.cell(),a.facility()));
   });
  }
 

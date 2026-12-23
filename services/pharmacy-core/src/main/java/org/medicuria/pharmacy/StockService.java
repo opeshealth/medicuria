@@ -17,8 +17,12 @@ public class StockService {
  public record Hold(String reason){}
  /** Why the batch may be used again. Optional in the contract so an older caller still works; the drawn screen requires it. */
  public record ReleaseQuarantine(String reason){}
- /** dispenseId and returnOutcome: only for a RETURN that starts from what was given. Without an outcome the hospital's default applies. */
- public record NewMovement(String movementType,UUID batchId,String locationCode,String quantity,String sourceRef,String reasonCode,UUID dispenseId,String returnOutcome){
+ /**
+  * The last five are for a RETURN only. dispenseId: it starts from what was given; otherwise patientRef and returnCondition say whose it is and its state.
+  * Without an outcome the hospital's default applies, and quarantine for one that is damaged or not known. refundAsked: billing takes it off the bill.
+  */
+ public record NewMovement(String movementType,UUID batchId,String locationCode,String quantity,String sourceRef,String reasonCode,UUID dispenseId,String returnOutcome,String returnCondition,UUID patientRef,Boolean refundAsked){
+  public NewMovement(String movementType,UUID batchId,String locationCode,String quantity,String sourceRef,String reasonCode,UUID dispenseId,String returnOutcome){this(movementType,batchId,locationCode,quantity,sourceRef,reasonCode,dispenseId,returnOutcome,null,null,null);}
   public NewMovement(String movementType,UUID batchId,String locationCode,String quantity,String sourceRef,String reasonCode){this(movementType,batchId,locationCode,quantity,sourceRef,reasonCode,null,null);}
  }
  public record Decide(boolean approve,String note){}
@@ -29,6 +33,10 @@ public class StockService {
  /** Settings of kind DISPENSING. QUARANTINE_PLACES: the only places an expired, recalled or quarantined batch may be moved to. RETURN_DEFAULT: what happens to a returned medicine when nobody chooses. */
  public static final String QUARANTINE_PLACES="QUARANTINE_PLACES",RETURN_DEFAULT="RETURN_DEFAULT";
  static final Set<String> RETURN_OUTCOMES=Set.of("BACK_TO_STOCK","DESTROY");
+ /** A returned medicine that may be put back only when closed and well kept; every other one waits in the quarantine place, or is destroyed. */
+ static final String QUARANTINE="QUARANTINE",SEALED_GOOD="SEALED_GOOD";
+ static final Set<String> RETURN_CONDITIONS=Set.of(SEALED_GOOD,"DAMAGED","UNKNOWN");
+ private List<String> quarantinePlaces(){return settingCodes(QUARANTINE_PLACES,List.of("QUARANTINE"));}
  private List<String> settingCodes(String key,List<String> otherwise){
   var found=db.rows("SELECT body FROM "+S+"governed_config_versions WHERE kind=? AND config_key=? AND status='ACTIVE'",DispenseService.DISPENSING_KIND,key);
   return found.size()==1&&db.map(found.getFirst().get("body")).get("codes") instanceof List<?> l&&!l.isEmpty()?l.stream().map(String::valueOf).toList():otherwise;
@@ -37,7 +45,7 @@ public class StockService {
  private void movable(UUID batch,String destination){
   Map<String,Object> b=db.one("SELECT status,expiry_date>? AS in_date FROM "+S+"batches WHERE batch_id=? FOR SHARE",db.today(),batch);
   if("ACTIVE".equals(b.get("status"))&&Boolean.TRUE.equals(b.get("inDate")))return;
-  if(settingCodes(QUARANTINE_PLACES,List.of("QUARANTINE")).contains(destination))return;
+  if(quarantinePlaces().contains(destination))return;
   throw new Violation("RECALLED".equals(b.get("status"))?"batch_recalled":"ACTIVE".equals(b.get("status"))?"batch_expired":"batch_quarantined");
  }
  private final Db db;private final MedicineList medicines;
@@ -114,8 +122,14 @@ public class StockService {
   String location=Domain.code(b.locationCode(),"invalid_code");
   Domain.text(b.sourceRef(),1,120,"invalid_text");
   Domain.code(b.reasonCode(),"invalid_code");
-  if((b.dispenseId()!=null||b.returnOutcome()!=null)&&!"RETURN".equals(b.movementType()))throw new Violation("malformed_request");
-  if(b.returnOutcome()!=null&&!RETURN_OUTCOMES.contains(b.returnOutcome()))throw new Violation("invalid_code");
+  boolean other=!"RETURN".equals(b.movementType()),refund=Boolean.TRUE.equals(b.refundAsked());
+  if(other&&(b.dispenseId()!=null||b.returnOutcome()!=null||b.returnCondition()!=null||b.patientRef()!=null||refund))throw new Violation("malformed_request");
+  if(b.returnOutcome()!=null&&!QUARANTINE.equals(b.returnOutcome())&&!RETURN_OUTCOMES.contains(b.returnOutcome()))throw new Violation("invalid_code");
+  if(b.returnCondition()!=null&&!RETURN_CONDITIONS.contains(b.returnCondition()))throw new Violation("invalid_code");
+  // Without a supply nothing says whose medicine it is or how it was kept: both are asked. Money is only given back on a supply that was billed.
+  if(!other&&b.dispenseId()==null&&(b.patientRef()==null||b.returnCondition()==null||refund))throw new Violation("return_details_required");
+  boolean doubtful=b.returnCondition()!=null&&!SEALED_GOOD.equals(b.returnCondition());
+  if(doubtful&&"BACK_TO_STOCK".equals(b.returnOutcome()))throw new Violation("return_not_for_stock");
   return db.command(a,key,"movement.propose",b,()->{
    Map<String,Object> cfg=db.activeConfig("MOVEMENT_REASONS",b.movementType(),"movement_reasons_not_configured");
    Object codes=db.map(cfg.get("body")).get("codes");
@@ -128,12 +142,12 @@ public class StockService {
     if(!b.batchId().equals(Db.uuid(d.get("batchId"))))throw new Violation("return_batch_mismatch");
     BigDecimal back=db.jdbc.queryForObject("SELECT coalesce(sum(quantity),0) FROM "+S+"movement_requests WHERE dispense_id=? AND status<>'REJECTED'",BigDecimal.class,b.dispenseId());
     if(back.add(q).compareTo(new BigDecimal(d.get("quantity").toString()))>0)throw new Violation("return_more_than_given",List.of(new BigDecimal(d.get("quantity").toString()).subtract(back).toPlainString()));
-    if(outcome==null)outcome=settingCodes(RETURN_DEFAULT,List.of("DESTROY")).getFirst();
    }
+   if(outcome==null&&!other)outcome=doubtful?QUARANTINE:settingCodes(RETURN_DEFAULT,List.of("DESTROY")).getFirst();
    UUID id=UUID.randomUUID();
-   db.jdbc.update("INSERT INTO "+S+"movement_requests(movement_id,cell_id,facility_id,movement_type,batch_id,location_code,quantity,source_ref,reason_code,reason_config_id,status,proposed_by,dispense_id,return_outcome) VALUES (?,?,?,?,?,?,?,?,?,?,'PROPOSED',?,?,?)",
-    id,a.cell(),a.facility(),b.movementType(),b.batchId(),location,q,b.sourceRef(),b.reasonCode(),Db.uuid(cfg.get("configId")),a.id(),b.dispenseId(),outcome);
-   db.audit(a,key,"MOVEMENT",id,"PROPOSED",null,"PROPOSED",outcome==null?m("type",b.movementType()):m("type",b.movementType(),"returnOutcome",outcome));
+   db.jdbc.update("INSERT INTO "+S+"movement_requests(movement_id,cell_id,facility_id,movement_type,batch_id,location_code,quantity,source_ref,reason_code,reason_config_id,status,proposed_by,dispense_id,return_outcome,return_condition,return_patient_ref,refund_asked) VALUES (?,?,?,?,?,?,?,?,?,?,'PROPOSED',?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),b.movementType(),b.batchId(),location,q,b.sourceRef(),b.reasonCode(),Db.uuid(cfg.get("configId")),a.id(),b.dispenseId(),outcome,b.returnCondition(),b.patientRef(),refund);
+   db.audit(a,key,"MOVEMENT",id,"PROPOSED",null,"PROPOSED",outcome==null?m("type",b.movementType()):m("type",b.movementType(),"returnOutcome",outcome,"returnCondition",String.valueOf(b.returnCondition()),"refundAsked",refund));
    return new Reply(201,outcome==null?m("movementId",id,"status","PROPOSED"):m("movementId",id,"status","PROPOSED","returnOutcome",outcome));
   });
  }
@@ -150,7 +164,9 @@ public class StockService {
    if(b.approve()&&!"DESTROY".equals(mv.get("returnOutcome"))){
     BigDecimal q=new BigDecimal(mv.get("quantity").toString());
     String type=(String)mv.get("movementType");
-    UUID batch=Db.uuid(mv.get("batchId"));String loc=(String)mv.get("locationCode");
+    UUID batch=Db.uuid(mv.get("batchId"));
+    // A return in doubt is kept apart: it enters the quarantine place, never the shelf it came from.
+    String loc=QUARANTINE.equals(mv.get("returnOutcome"))?quarantinePlaces().getFirst():(String)mv.get("locationCode");
     if("ADJUST_OUT".equals(type)){
      var bal=db.rows("SELECT on_hand,reserved FROM "+S+"stock_balances WHERE batch_id=? AND location_code=? FOR UPDATE",batch,loc);
      if(bal.isEmpty()||new BigDecimal(bal.getFirst().get("onHand").toString()).subtract(new BigDecimal(bal.getFirst().get("reserved").toString())).compareTo(q)<0)throw new Violation("insufficient_unreserved_stock");
@@ -311,6 +327,6 @@ public class StockService {
  /** Every movement waiting for a second person (an opening stock has one for each medicine, about 850), then the 200 latest decided ones. */
  public List<Map<String,Object>> movements(Actor a){
   a.require(Perm.READ);
-  return db.scoped(a,()->db.rows("SELECT r.movement_id,r.movement_type,r.batch_id,b.batch_no,b.product_code,r.location_code,r.quantity,r.source_ref,r.reason_code,r.dispense_id,r.return_outcome,r.status,r.proposed_by,r.proposed_at,r.decided_by,r.decided_at FROM "+S+"movement_requests r JOIN "+S+"batches b ON b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.batch_id=r.batch_id WHERE r.status='PROPOSED' OR r.movement_id IN (SELECT x.movement_id FROM "+S+"movement_requests x WHERE x.status<>'PROPOSED' ORDER BY x.proposed_at DESC LIMIT 200) ORDER BY (r.status<>'PROPOSED'),r.proposed_at DESC"));
+  return db.scoped(a,()->db.rows("SELECT r.movement_id,r.movement_type,r.batch_id,b.batch_no,b.product_code,r.location_code,r.quantity,r.source_ref,r.reason_code,r.dispense_id,r.return_outcome,r.return_condition,r.return_patient_ref,r.refund_asked,r.status,r.proposed_by,r.proposed_at,r.decided_by,r.decided_at FROM "+S+"movement_requests r JOIN "+S+"batches b ON b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.batch_id=r.batch_id WHERE r.status='PROPOSED' OR r.movement_id IN (SELECT x.movement_id FROM "+S+"movement_requests x WHERE x.status<>'PROPOSED' ORDER BY x.proposed_at DESC LIMIT 200) ORDER BY (r.status<>'PROPOSED'),r.proposed_at DESC"));
  }
 }

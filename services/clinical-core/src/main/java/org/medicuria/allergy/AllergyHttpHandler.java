@@ -212,6 +212,7 @@ public final class AllergyHttpHandler implements HttpHandler {
    }catch(IllegalArgumentException | ClassCastException | NullPointerException e){
     send(x,400,problem(400,"invalid_request"),rid);
    }
+  }catch(org.medicuria.persistence.RecordReasonRequired ask){send(x,409,ask.problem(),rid);
   }catch(RuntimeException e){send(x,503,problem(503,"unavailable"),rid);}
  }
  private void changed(TrustedAccessContext a,UUID command,UUID patient,Instant now){
@@ -233,7 +234,8 @@ public final class AllergyHttpHandler implements HttpHandler {
   List<Object> out=new ArrayList<>();
   for(UUID patient:patients){
    Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",patient.toString());
-   try{m.put("summary",svc.summary(a,patient,now));m.put("code",null);}
+   // A list of patients never stops for the question of one restricted record (V1332).
+   try{m.put("summary",org.medicuria.persistence.RestrictedRecords.withoutAsking(()->svc.summary(a,patient,now)));m.put("code",null);}
    catch(SafetyRefused r){if(r.code().equals("permission_denied")||r.code().equals("module_not_authorized"))throw r;m.put("summary",null);m.put("code",r.code());}
    out.add(m);
   }

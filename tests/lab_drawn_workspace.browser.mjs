@@ -36,7 +36,7 @@ const lab=async({method,path})=>{
  if(rel==="orders/status/PROCESSED")return [200,{orders:[all[OC],all[OD]]}];
  if(rel==="orders/status/VERIFIED")return [200,{orders:[all[OE]]}];
  if(rel==="worklist")return [200,{specimens:[]}];
- if(rel==="critical/open")return [200,{notifications:state.critical?[{notificationId:N1,orderId:OD,patientId:PD,testCode:"SYNTHETIC_A",analyteCode:"SYNTHETIC_ANALYTE",value:"9.9",unit:"SYNTHETIC_UNIT",interpretation:"CRITICAL_HIGH",dueAt:"2026-12-13T09:00:00Z",attempts:0}]:[]}];
+ if(rel==="critical/open")return [200,{notifications:state.critical?[{notificationId:N1,orderId:OD,patientId:PD,testCode:"SYNTHETIC_A",analyteCode:"SYNTHETIC_ANALYTE",value:"9.9",unit:"SYNTHETIC_UNIT",interpretation:"CRITICAL_HIGH",dueAt:"2026-12-13T09:00:00Z",attempts:0,canRecordCall:true,canRecordPhoneAcknowledgement:true}]:[]}];
  if(rel.startsWith("config/"))return [200,{versions:[]}];
  const m=rel.match(/^orders\/([0-9a-f-]{36})(?:\/(results|reports))?$/);
  if(m&&all[m[1]]){if(m[2]==="results")return [200,{results:results[m[1]]}];if(m[2]==="reports")return [200,{reports:m[1]===OE?[{reportId:REPORT,releasedAt:"2026-12-13T09:10:00Z",reportVersion:1}]:[]}];return [200,all[m[1]]];}
@@ -119,7 +119,8 @@ try{
  const {commandId,...said}=attempt[0].body;assert.ok(commandId);assert.deepEqual(said,{methodCode:"PHONE",outcomeCode:"REACHED",reachedStaffId:DOCTOR});
  await dialog().getByLabel("The clinician read the result back correctly").check();
  await dialog().getByRole("button",{name:"Record acknowledgement",exact:true}).click();await dialog().waitFor({state:"detached"});
- assert.equal(posts(`/api/lab/proxy/critical/${N1}/acknowledge`)[0].body.readBackConfirmed,true);pass();
+ // The laboratory records what the doctor read back on the telephone: the record names that doctor and the way they were reached.
+ const {commandId:readBackCommand,...readBack}=posts(`/api/lab/proxy/critical/${N1}/acknowledge`)[0].body;assert.ok(readBackCommand);assert.deepEqual(readBack,{readBackConfirmed:true,methodCode:"PHONE",reachedStaffId:DOCTOR});pass();
 
  // A wrong verified result is corrected by a new version (kept pending owner decision, patient safety): reachable from the released report.
  await page.getByRole("button",{name:/^Released \(/}).click();await page.getByRole("button",{name:"Open report",exact:true}).click();

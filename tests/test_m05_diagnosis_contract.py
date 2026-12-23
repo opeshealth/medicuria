@@ -6,9 +6,10 @@ SPEC = json.loads((ROOT / 'contracts/openapi/medicuria-m05-diagnoses-v1.json').r
 JAVA = (ROOT / 'services/clinical-core/src/main/java/org/medicuria/facility/DiagnosisHttpHandler.java').read_text(encoding='utf-8')
 P = '/api/v1/clinical'
 ROUTES = {('GET', P + '/encounters/{id}/diagnoses'), ('POST', P + '/encounters/{id}/diagnoses'),
-          ('POST', P + '/diagnoses/{id}/correction'), ('POST', P + '/diagnoses/{id}/error')}
+          ('POST', P + '/diagnoses/{id}/correction'), ('POST', P + '/diagnoses/{id}/error'),
+          ('GET', P + '/diagnoses/patients/{id}')}
 ENTRY = {'codeSystem', 'code', 'display', 'certainty', 'role'}
-OPT = {'differentialOf', 'evidenceNoteRef', 'onsetOn'}
+OPT = {'differentialOf', 'evidenceNoteRef', 'onsetOn', 'codeVersion'}
 FIELDS = {'recordDiagnosis': ENTRY | OPT | {'commandId', 'patientId'}, 'correctDiagnosis': ENTRY | OPT | {'commandId'}, 'markDiagnosisEnteredInError': {'reasonCode'}}
 
 class Parity(unittest.TestCase):

@@ -96,7 +96,7 @@ try{
  assert.equal(why.length,1,"the reason is recorded once, not again by the retry");assert.match(why[0].body.note,/SYNTHETIC ALLERGEN.*SYNTHETIC REASON/);
  assert.ok(fixture.calls.indexOf(why[0])<fixture.calls.indexOf(reserves[0]),"the reason is recorded before anything is reserved");
  assert.equal(reserves.length,2);assert.ok(reserves[0].key);assert.equal(reserves[0].key,reserves[1].key,"the retry reuses the Idempotency-Key");
- assert.deepEqual(reserves[1].body,{orderRef:OA,productCode:"SYNTHETIC_PRODUCT_A",quantity:"2",unit:"UNIT",locationCode:"SYNTHETIC_LOCATION",substitutionId:null,partialReasonCode:null});pass();
+ assert.deepEqual(reserves[1].body,{orderRef:OA,productCode:"SYNTHETIC_PRODUCT_A",quantity:"2",unit:"UNIT",locationCode:"SYNTHETIC_LOCATION",substitutionId:null,partialReasonCode:null,restFollows:false});pass();
  const review=fixture.calls.filter(c=>c.method==="POST"&&c.path==="/api/medication/proxy/interactionReview/"+OA);
  assert.equal(review.length,1,"the interaction review is recorded before the release is asked");assert.equal(review[0].body.ifVersion,3);assert.ok(review[0].body.acknowledgement);assert.ok(review[0].body.commandId);
  const order=fixture.calls.filter(c=>c.method==="POST").map(c=>c.path.replace(/^\/api\/[a-z]+\/proxy\//,""));

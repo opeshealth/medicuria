@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Medicuria M34 Audit, Provenance and Evidence Governance API
-  version: 1.1.0
+  version: 1.2.0
   description: >
     Cell/facility-scoped metadata-only, independently attested source evidence.
     Export is an integrity manifest, not a clinical data file. Retention review
@@ -30,6 +30,13 @@ components:
       schema: {type: integer, minimum: 1, maximum: 100, default: 25}
     Patient: {name: patient, in: query, required: false, schema: {type: string, format: uuid}}
     Staff: {name: staff, in: query, required: false, schema: {type: string, format: uuid}}
+    From: {name: from, in: query, required: false, description: Records at or after this moment., schema: {type: string, format: date-time}}
+    To: {name: to, in: query, required: false, description: Records before this moment., schema: {type: string, format: date-time}}
+    Department: {name: department, in: query, required: false, description: Narrows the answer to one department. It never widens what the reader may see., schema: {type: string, pattern: '^[A-Z0-9][A-Z0-9_-]{0,63}$'}}
+    Action: {name: action, in: query, required: false, schema: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$'}}
+    Outcome: {name: outcome, in: query, required: false, schema: {type: string, enum: [SUCCESS, DENIED, ERROR]}}
+    Source: {name: source, in: query, required: false, schema: {type: string, pattern: '^[a-z0-9][a-z0-9.-]{1,79}$'}}
+    Cursor: {name: cursor, in: query, required: false, description: The nextCursor of the page before., schema: {type: string, maxLength: 200}}
     Offset:
       name: offset
       in: query
@@ -114,6 +121,103 @@ components:
         id: {type: string, format: uuid}
         status: {const: RESCINDED}
         recordsDisposed: {const: false}
+    ActivityRow:
+      type: object
+      additionalProperties: false
+      required: [eventId, occurredAt, actorRef, departmentCode, action, outcome, subjectRef, source, sourceEventId]
+      properties:
+        eventId: {type: string, format: uuid}
+        occurredAt: {type: string, format: date-time}
+        actorRef: {type: string, format: uuid, description: 'The person or service that acted. 4d333300-0000-4000-8000-000000000001 is a sign-in attempt with a staff ID nobody holds; 4d333300-0000-4000-8000-000000000002 is the sign-in service itself.'}
+        departmentCode: {type: [string, 'null'], description: The department of the person at the time of the record; null when it is not known.}
+        action: {type: string}
+        outcome: {type: string, enum: [SUCCESS, DENIED, ERROR]}
+        subjectRef: {type: [string, 'null'], format: uuid, description: The patient or the member of staff the record is about.}
+        source: {type: string}
+        sourceEventId: {type: string, format: uuid}
+    ActivityPage:
+      type: object
+      additionalProperties: false
+      required: [items, departments, departmentsCurrent, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ActivityRow'}}
+        departments: {type: [array, 'null'], items: {type: string}, description: The departments this answer covers. Null is the whole facility; an empty list means the reader heads no department on record.}
+        departmentsCurrent: {type: boolean, description: False when the copy of the departments is missing or older than the hospital allows; a head then sees no records.}
+        nextCursor: {type: [string, 'null']}
+    ActivityExport:
+      type: object
+      additionalProperties: false
+      required: [items, departments, departmentsCurrent, truncated]
+      properties:
+        items: {type: array, maxItems: 10000, items: {$ref: '#/components/schemas/ActivityRow'}}
+        departments: {type: [array, 'null'], items: {type: string}}
+        departmentsCurrent: {type: boolean}
+        truncated: {type: boolean, description: True when more than 10000 records match; the oldest are left out.}
+    ActivityPeopleRequest:
+      type: object
+      additionalProperties: false
+      required: [refs]
+      properties:
+        refs: {type: array, minItems: 1, maxItems: 200, items: {type: string, format: uuid}}
+    ActivityPeople:
+      type: object
+      additionalProperties: false
+      required: [facilityId, refs]
+      properties:
+        facilityId: {type: string, format: uuid}
+        refs: {type: array, maxItems: 200, items: {type: string, format: uuid}}
+    SourceHealth:
+      type: object
+      additionalProperties: false
+      required: [source, lastEventAt, waiting, blocked, lastError, lastPolledAt, reportedAt]
+      properties:
+        source: {type: string}
+        lastEventAt: {type: [string, 'null'], format: date-time}
+        waiting: {type: integer, minimum: 0}
+        blocked: {type: boolean}
+        lastError: {type: [string, 'null'], description: A code, never a message or a patient detail.}
+        lastPolledAt: {type: [string, 'null'], format: date-time}
+        reportedAt: {type: string, format: date-time}
+    Departments:
+      type: object
+      required: [staff, heads]
+      properties:
+        staff:
+          type: array
+          items:
+            type: object
+            required: [staffRef, departmentCode]
+            properties:
+              staffRef: {type: string, format: uuid}
+              departmentCode: {type: string, pattern: '^[A-Z0-9][A-Z0-9_-]{0,63}$'}
+              from: {type: [string, 'null'], format: date-time}
+              to: {type: [string, 'null'], format: date-time}
+        heads:
+          type: array
+          items:
+            type: object
+            required: [staffRef, departmentCode]
+            properties:
+              staffRef: {type: string, format: uuid}
+              departmentCode: {type: string, pattern: '^[A-Z0-9][A-Z0-9_-]{0,63}$'}
+    SourceReport:
+      type: object
+      required: [sources]
+      properties:
+        sources:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            required: [sourceId, source, waiting, blocked]
+            properties:
+              sourceId: {type: string, format: uuid}
+              source: {type: string}
+              lastEventAt: {type: [string, 'null'], format: date-time}
+              waiting: {type: integer, minimum: 0}
+              blocked: {type: boolean}
+              lastError: {type: [string, 'null'], pattern: '^[A-Za-z0-9_]{1,64}$'}
+              lastPolledAt: {type: [string, 'null'], format: date-time}
   responses:
     BadRequest: {description: Malformed UUID, JSON or request value.}
     Unauthorized: {description: Missing or invalid bearer token or expired workforce grant.}
@@ -236,6 +340,134 @@ paths:
                     action: {type: string}
                     outcome: {type: string}
                     occurred_at: {type: string, format: date-time}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/audit/activity:
+    get:
+      operationId: listActivity
+      summary: The activity log, newest first
+      description: >
+        With m34:activity_all the whole facility. With m34:activity_department only the records of staff who belonged, at the time of the record, to a
+        department the reader heads; the service works the departments out itself, and a record whose department is not known is not shown.
+        Every page read is itself recorded in the log.
+      x-permission: [m34:activity_all, m34:activity_department]
+      parameters:
+        - {$ref: '#/components/parameters/From'}
+        - {$ref: '#/components/parameters/To'}
+        - {$ref: '#/components/parameters/Staff'}
+        - {$ref: '#/components/parameters/Patient'}
+        - {$ref: '#/components/parameters/Department'}
+        - {$ref: '#/components/parameters/Action'}
+        - {$ref: '#/components/parameters/Outcome'}
+        - {$ref: '#/components/parameters/Source'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: One page of the log.
+          content: {application/json: {schema: {$ref: '#/components/schemas/ActivityPage'}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/audit/activity/export:
+    get:
+      operationId: exportActivity
+      summary: The same records in one answer, for a file or a printout
+      description: The same rights and filters as the activity log, up to 10000 records. Every export is itself recorded in the log.
+      x-permission: [m34:activity_all, m34:activity_department]
+      parameters:
+        - {$ref: '#/components/parameters/From'}
+        - {$ref: '#/components/parameters/To'}
+        - {$ref: '#/components/parameters/Staff'}
+        - {$ref: '#/components/parameters/Patient'}
+        - {$ref: '#/components/parameters/Department'}
+        - {$ref: '#/components/parameters/Action'}
+        - {$ref: '#/components/parameters/Outcome'}
+        - {$ref: '#/components/parameters/Source'}
+      responses:
+        '200':
+          description: The matching records, newest first.
+          content: {application/json: {schema: {$ref: '#/components/schemas/ActivityExport'}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/audit/activity/people:
+    post:
+      operationId: selectActivityPeople
+      summary: Which of these members of staff stand on a line of the log this reader may see
+      description: >
+        For the names beside the lines. The answer keeps only the asked people who acted on, or are the staff member concerned by, a record the reader
+        may see (a head of department only on the lines of their department). It gives no name and no line, and changes nothing. The web server passes
+        exactly these people and this facility to readStaffNames of the sign-in service.
+      x-permission: [m34:activity_all, m34:activity_department]
+      parameters: [{$ref: '#/components/parameters/Idempotency'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ActivityPeopleRequest'}}}
+      responses:
+        '200':
+          description: The people of the visible lines, and the reader's facility.
+          content: {application/json: {schema: {$ref: '#/components/schemas/ActivityPeople'}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/audit/health/sources:
+    get:
+      operationId: listSourceHealth
+      summary: Technical health of the log, per source
+      description: When each source last sent a record, how many wait and the last error code. No patient or staff detail.
+      x-permission: m34:activity_all
+      responses:
+        '200':
+          description: One row per source.
+          content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/SourceHealth'}}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/audit/relay/departments:
+    post:
+      operationId: reportDepartments
+      summary: The departments of the staff, reported by the audit relay
+      description: Service to service only. Periods of one person must not overlap. The same content only confirms the copy in force.
+      x-permission: m34:ingest
+      parameters: [{$ref: '#/components/parameters/Idempotency'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Departments'}}}
+      responses:
+        '200':
+          description: Taken in; changed says whether it is a new copy.
+          content: {application/json: {schema: {type: object, required: [changed], properties: {changed: {type: boolean}}}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/audit/relay/sources:
+    post:
+      operationId: reportSources
+      summary: The state of the sources, reported by the audit relay
+      description: Service to service only.
+      x-permission: m34:ingest
+      parameters: [{$ref: '#/components/parameters/Idempotency'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SourceReport'}}}
+      responses:
+        '200':
+          description: Taken in.
+          content: {application/json: {schema: {type: object, required: [received], properties: {received: {type: integer}}}}}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}

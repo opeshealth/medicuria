@@ -1,6 +1,8 @@
 /** EN/FR copy for the phone referral screens, plus plain words for referrals-core refusal codes. */
 import { useA11y } from '../a11y/A11yProvider';
 import { ApiError } from '../api/client';
+import { serviceCode } from '../drawn/wire/util';
+import { errorText } from '../consult/text';
 
 const en = {
   title: 'Referrals', detailTitle: 'Referral', loading: 'Loading…', retry: 'Try again', loadFail: 'Referrals could not be read.',
@@ -15,7 +17,7 @@ const en = {
   proofFail: 'The evidence register could not be read. This does not mean there is no proof.', validUntil: 'valid until',
   capacity: 'Capacity code (for example BED_AVAILABLE)', reasonCode: 'Reason code (capital letters, for example NO_CAPACITY)',
   badCode: 'Use capital letters, digits and _ only.',
-  independent: 'A different person must take the next step: the one who created or reopened a referral cannot authorize it, and the one who authorized it cannot send it.',
+  independent: 'If this hospital asks for a second person, a different person must take the next step: the one who created or reopened a referral cannot authorize it, and the one who authorized it cannot send it.',
   createWeb: 'New referrals are prepared on the web (Referral preparation): the signed summary note is fingerprinted by the server there, never on a phone.',
   closeWeb: 'Handover and closure are recorded on the web: they need the transport, risk and returned-advice details read by the server.',
   DRAFT: 'Draft', AUTHORIZED: 'Authorized', SENT: 'Sent', ACCEPTED: 'Accepted', REJECTED: 'Declined', TRANSFERRED: 'Handed over',
@@ -37,7 +39,7 @@ const fr: Strings = {
   proofFail: 'Le registre des preuves n’a pas pu être lu. Cela ne signifie pas qu’aucune preuve n’existe.', validUntil: 'valide jusqu’au',
   capacity: 'Code de capacité (par exemple BED_AVAILABLE)', reasonCode: 'Code du motif (majuscules, par exemple NO_CAPACITY)',
   badCode: 'Utilisez seulement des majuscules, des chiffres et _.',
-  independent: 'Une autre personne doit faire l’étape suivante : qui a créé ou rouvert une référence ne peut pas l’autoriser, et qui l’a autorisée ne peut pas l’envoyer.',
+  independent: 'Si l’hôpital demande une deuxième personne, une autre personne doit faire l’étape suivante : qui a créé ou rouvert une référence ne peut pas l’autoriser, et qui l’a autorisée ne peut pas l’envoyer.',
   createWeb: 'Les nouvelles références se préparent sur le web (Préparation d’une référence) : l’empreinte de la note de résumé signée y est calculée par le serveur, jamais sur un téléphone.',
   closeWeb: 'Le transfert et la clôture s’enregistrent sur le web : ils exigent le transport, les risques et l’avis de retour lus par le serveur.',
   DRAFT: 'Brouillon', AUTHORIZED: 'Autorisée', SENT: 'Envoyée', ACCEPTED: 'Acceptée', REJECTED: 'Refusée', TRANSFERRED: 'Transférée',
@@ -56,6 +58,8 @@ export function useReferralText(): ReferralText {
 
 const CODES: Record<string, [string, string]> = {
   independent_checker_required: [en.independent, fr.independent],
+  doctor_referral_right_off: ['This hospital leaves this step to the referral office. Ask them to do it.', 'Dans cet hôpital, cette étape revient au bureau des références. Demandez-lui de la faire.'],
+  consent_denied: ['The patient has refused that this information is shared.', 'Le patient a refusé le partage de ces informations.'],
   stale_version: ['Someone else changed this referral first. It has been reloaded; check it and try again.', 'Quelqu’un d’autre a modifié cette référence avant vous. Elle a été rechargée ; vérifiez et réessayez.'],
   invalid_transition: ['This step is not possible in the referral’s current state.', 'Cette étape n’est pas possible dans l’état actuel de la référence.'],
   evidence_unavailable: ['The required proof is missing, expired or does not match this patient and referral.', 'La preuve exigée manque, a expiré ou ne correspond pas à ce patient et à cette référence.'],
@@ -64,23 +68,8 @@ const CODES: Record<string, [string, string]> = {
   grant_denied: ['You do not have permission to do this.', 'Vous n’avez pas l’autorisation de faire ceci.'],
   not_found: ['This referral was not found.', 'Cette référence est introuvable.'],
 };
-/** referrals-core and scheduling-core answer refusals as {error: code}; some gateways use {code}. */
-export function serviceCode(e: unknown): string {
-  if (e instanceof ApiError && e.data && typeof e.data === 'object') {
-    const d = e.data as { error?: unknown; code?: unknown };
-    if (typeof d.error === 'string') return d.error;
-    if (typeof d.code === 'string') return d.code;
-  }
-  return 'unavailable';
-}
+export { serviceCode };
 export function referralError(e: unknown, lang: 'en' | 'fr'): string {
-  if (e instanceof ApiError) {
-    if (e.status === 403 || e.status === 503 || e.status === 0) return e.message;
-    const code = serviceCode(e);
-    if (code === 'unavailable') return e.message;
-    const t = CODES[code];
-    if (t) return t[lang === 'fr' ? 1 : 0];
-    return lang === 'fr' ? `Refusé par le service (${code}).` : `Refused by the service (${code}).`;
-  }
-  return e instanceof Error ? e.message : String(e);
+  const own = e instanceof ApiError ? CODES[serviceCode(e)] : undefined;
+  return own ? own[lang === 'fr' ? 1 : 0] : errorText(e, lang);
 }

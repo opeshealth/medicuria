@@ -2,6 +2,7 @@
 /** Puts lib/steady-reads.mjs in front of the browser's fetch, once, before any page starts to read; and keeps what the small note says. */
 import {useEffect,useSyncExternalStore} from "react";
 import {READS_BACK,createSteadyReads} from "./steady-reads.mjs";
+import {withReasons} from "./restricted-records/record-reason-browser";
 
 type Note={waiting:number;oldFrom:number|null};
 const QUIET:Note={waiting:0,oldFrom:null};
@@ -19,7 +20,7 @@ if(typeof window!=="undefined"&&!(MARK in window)){
  Object.defineProperty(window,MARK,{value:true});
  const reads=createSteadyReads({fetch:window.fetch.bind(window),origin:window.location.origin,visible:()=>document.visibilityState==="visible",
   onBack:()=>window.dispatchEvent(new Event(READS_BACK)),onChange:s=>say({waiting:s.waiting})});
- window.fetch=reads.fetch;
+ window.fetch=withReasons(reads.fetch); // a marked record asks for a reason first
 }
 const subscribe=(f:()=>void)=>{listeners.add(f);return()=>{listeners.delete(f);};};
 export function useReadingNote():Note{return useSyncExternalStore(subscribe,()=>note,()=>QUIET);}

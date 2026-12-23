@@ -16,10 +16,10 @@ import {Dw22} from "../../drawn/Dw22";
 const W={
  en:{title:"Choose where you are working",sub:"Only places and jobs you are allowed appear here.",facility:"Facility",job:"Job",shift:"Shift",enter:"Enter workspace",out:"Sign out",choose:"Choose",
   fill:"Fill in every field.",opened:"Workspace opened",openedSub:"Your choice is recorded. You can change it from your profile.",change:"Change job or shift",thisHospital:"This hospital",
-  off:"Not connected: the list of the facilities, jobs and shifts you may choose could not be read. Nothing is shown and nothing is saved.",failed:"Your choice was not saved. Try again."},
+  off:"The list of the facilities, jobs and shifts you may choose could not be read. Nothing is shown and nothing is saved.",failed:"Your choice was not saved. Try again."},
  fr:{title:"Choisissez votre poste de travail",sub:"Seuls les lieux et fonctions autorisés apparaissent ici.",facility:"Établissement",job:"Fonction",shift:"Poste",enter:"Ouvrir mon espace",out:"Se déconnecter",choose:"Choisir",
   fill:"Remplissez tous les champs.",opened:"Espace ouvert",openedSub:"Votre choix est enregistré. Vous pouvez le changer depuis votre profil.",change:"Changer de fonction ou de poste",thisHospital:"Cet hôpital",
-  off:"Non relié : la liste des établissements, fonctions et postes que vous pouvez choisir n’a pas pu être lue. Rien n’est affiché ni enregistré.",failed:"Votre choix n’a pas été enregistré. Réessayez."},
+  off:"La liste des établissements, fonctions et postes que vous pouvez choisir n’a pas pu être lue. Rien n’est affiché ni enregistré.",failed:"Votre choix n’a pas été enregistré. Réessayez."},
 } as const;
 type Options={facilities:{id:string}[];jobs:{id:string;title:string;departmentName?:string}[];shifts:{id:string;code:string;startTime:string;endTime:string}[];
  current:{positionId:string;shiftTemplateId:string}|null};

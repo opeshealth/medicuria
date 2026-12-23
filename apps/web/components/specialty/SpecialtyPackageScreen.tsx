@@ -1,4 +1,5 @@
 "use client";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {CalendarPlus,Check,Play,RotateCw,Save,X} from "lucide-react";
 import Link from "next/link";
@@ -68,13 +69,14 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
   const bad=!l.ok?l:!c.ok?c:null;
   // A background refresh that fails for a passing reason keeps the screen as it is; the next one tries again.
   if(quiet===true&&bad?.status!==401&&bad?.status!==403)return;
-  setState(bad?.status===401?"signin":bad?.status===403?"forbidden":bad?.status===503&&bad.error==="module_not_authorized"?"dark":bad?.status===0&&bad.error==="offline"?"offline":"error");
+  setState(bad?.status===401?stayOpen("ready","signin"):bad?.status===403?"forbidden":bad?.status===503&&bad.error==="module_not_authorized"?"dark":bad?.status===0&&bad.error==="offline"?"offline":"error");
  },[screen.packageCode]);
  const load=useCallback(async(id:string)=>{
-  const request=details.current.begin();setDetail(null);
+  const request=details.current.begin();setDetail(now=>now?.id===id?now:null);
   const d=await api<Detail>("GET","detail/"+id,{signal:request.signal});
   if(!request.current())return;
-  if(!d.ok&&(d.status===401||d.status===403)){setDetail(null);setRows([]);setCfg(null);setState(d.status===401?"signin":"forbidden");return;}
+  if(!d.ok&&d.status===401){setState(stayOpen("ready","signin"));return;}
+  if(!d.ok&&d.status===403){setDetail(null);setRows([]);setCfg(null);setState("forbidden");return;}
   if(d.ok&&d.data.id===id&&d.data.package_code.toUpperCase()===screen.packageCode.toUpperCase())setDetail(d.data);else{setDetail(null);setNotice(t.denied+refusalText(!d.ok?d.error:"record_context_mismatch",lang));}
  },[t.denied,lang,screen.packageCode]);
  useEffect(()=>{void refresh();},[refresh]);

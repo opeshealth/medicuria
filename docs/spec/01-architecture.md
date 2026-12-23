@@ -92,7 +92,7 @@ Kept from architecture v2.1 §7 and §22:
 - Access is role-based with context: 39 jobs define what a person can do; the assignment (facility, department, ward, shift, care team) defines where and for whom. Permissions are checked on the server; the web only hides what the server would refuse.
 - A dashboard never shows or fetches a panel, count or record its viewer may not see.
 - Patient consent is enforced on the server.
-- Emergency access: 30 minutes for one patient, reason required, visible banner, use recorded, reviewed afterwards by a different person (`docs/specs/SPEC-emergency-access.md`).
+- Emergency access: 30 minutes by default (a setting two people approve) for one patient, reason required, visible banner, use recorded, reviewed afterwards by a different person (`docs/specs/SPEC-emergency-access.md`).
 - Nobody approves or grants something for themselves. Separation-of-duties job combinations that are refused are a hospital setting, seeded by the job-roles specification.
 - No real credentials, keys or patient data in code or commits; the repository is public.
 

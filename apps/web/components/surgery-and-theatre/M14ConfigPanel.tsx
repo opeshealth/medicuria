@@ -1,5 +1,5 @@
 "use client";
-import {Archive,Check,Eye,Flame,RefreshCw,Send,Settings,ShieldCheck,Stethoscope,Clock,X,Plus} from "lucide-react";
+import {Archive,Check,Eye,Flame,RefreshCw,Send,Settings,ShieldCheck,Stethoscope,Clock,X,Plus,Undo2} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {StateMessage,useConfirmDialog} from "../dashboards/kit";
 import {Pill} from "../drawn-work/DrawnWork";
@@ -8,7 +8,7 @@ import {w13} from "../drawn-work/words13";
 import {useStaffNames} from "../notes/use-staff-names";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {stateLabel} from "../../lib/clinical/server-message";
-import {LoadFence,CONFIG_CODE,CONFIG_KINDS,CONFIG_PHASES,configKindLabel,errorText,intentKeys,missingConfig,type Locale,type ScreenId} from "../../lib/surgery-and-theatre/theatre-workflow";
+import {LoadFence,CONFIG_CODE,CONFIG_PHASES,configKindLabel,errorText,intentKeys,missingConfig,type Locale,type ScreenId} from "../../lib/surgery-and-theatre/theatre-workflow";
 
 /**
  * Theatre configuration (W3-03): rooms, procedures, surgical safety checklist items, monitoring fields, counts, recovery
@@ -160,18 +160,20 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
 type M14Setting={key:string;labelEn:string;labelFr:string;value:unknown;min:number;max:number;version:number};
 type M14Proposal={proposalId:string;key:string;value:unknown;reason:string;proposedBy:string;status:string};
 type M14Settings={settings:M14Setting[];canEdit:boolean;twoPerson?:boolean;proposals?:M14Proposal[]};
-const SECTION_SETTINGS:Record<string,{key:string;drawn:string;unit?:[string,string];time?:boolean}[]>={
+const SECTION_SETTINGS:Record<string,{key:string;drawn:string;unit?:[string,string];time?:boolean;/** A setting that is on (1) or off (0): the words for each, never the figures. */choice?:[[string,string],[string,string]]}[]>={
  // theatre_readiness_check (V1328): on by default; off, the theatre nurse or the surgeon marks a case ready alone.
- rooms:[{key:"theatre_readiness_check",drawn:"Readiness before theatre",unit:["1 = check needed, 0 = no","1 = contrôle exigé, 0 = non"]},
-  {key:"theatre_list_start_minutes",drawn:"Lists start at",time:true},{key:"theatre_turnover_minutes",drawn:"Time between two cases",unit:["min","min"]},{key:"settings_second_person",drawn:"Approve",unit:["1 = a second person approves, 0 = no","1 = une seconde personne approuve, 0 = non"]},
+ rooms:[{key:"theatre_readiness_check",drawn:"Readiness before theatre",choice:[["Check needed","Contrôle exigé"],["No check","Pas de contrôle"]]},
+  {key:"theatre_list_start_minutes",drawn:"Lists start at",time:true},{key:"theatre_turnover_minutes",drawn:"Time between two cases",unit:["min","min"]},{key:"settings_second_person",drawn:"Approve",choice:[["By a second person","Par une seconde personne"],["No second person","Sans seconde personne"]]},
   // V1315: the team is named and every item has a first count before "Start the operation" (safety checks, on by default).
-  {key:"theatre_team_before_entry",drawn:"Name the team",unit:["1 = before the start, 0 = no","1 = avant le début, 0 = non"]},
-  {key:"theatre_first_count_before_incision",drawn:"Counted",unit:["1 = before the incision, 0 = no","1 = avant l’incision, 0 = non"]}],
+  {key:"theatre_team_before_entry",drawn:"Name the team",choice:[["Before the start","Avant le début"],["Not required","Non exigé"]]},
+  {key:"theatre_first_count_before_incision",drawn:"Counted",choice:[["Before the incision","Avant l’incision"],["Not required","Non exigé"]]}],
  recovery:[{key:"m14_consent_valid_days",drawn:"Record consent",unit:["days","jours"]},{key:"theatre_recovery_score_to_leave",drawn:"Recovery score needed to leave",unit:["/ 10","/ 10"]},
   {key:"theatre_consent_exception_confirm_hours",drawn:"Emergency consent exception confirmed within",unit:["hours","heures"]}],
  steril:[{key:"cssd_sterile_shelf_life_days",drawn:"Sterile shelf life",unit:["days","jours"]},{key:"cssd_set_max_pieces",drawn:"Number of pieces",unit:["pieces","pièces"]},
-  {key:"cssd_daily_test_required",drawn:"Daily test",unit:["1 = yes, 0 = no","1 = oui, 0 = non"]}],
+  {key:"cssd_daily_test_required",drawn:"Daily test",choice:[["Yes","Oui"],["No","Non"]]}],
 };
+/** The stored label explains the figures 1 and 0; the page offers the words themselves, so that explanation is left out. */
+const plainLabel=(s:string)=>s.replace(/\s*\(1 = [^)]*\)/g,"");
 const hhmm=(m:number)=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
 function M14SettingRows({section,lang}:{section:string;lang:Locale}){
  const w=(k:string)=>w13(lang,k);const rows=SECTION_SETTINGS[section]??[];
@@ -210,15 +212,16 @@ function M14SettingRows({section,lang}:{section:string;lang:Locale}){
  };
  const open=(data.proposals??[]).filter(p=>p.status==="PROPOSED"&&rows.some(r=>r.key===p.key));
  return <div role="group" aria-label={w("Settings")}>
-  {open.map(p=>{const r=rows.find(x=>x.key===p.key)!;const v=Number(p.value);return <div key={p.proposalId} className="su-row"><div><b>{w(r.drawn)}: {r.time?hhmm(v):String(p.value)}</b><small>{w("Change waiting for a second person")} · {p.reason}</small></div>
+  {open.map(p=>{const r=rows.find(x=>x.key===p.key)!;const v=Number(p.value);return <div key={p.proposalId} className="su-row"><div><b>{w(r.drawn)}: {r.time?hhmm(v):r.choice?r.choice[v===1?0:1][lang==="fr"?1:0]:String(p.value)}</b><small>{w("Change waiting for a second person")} · {p.reason}</small></div>
    {data.canEdit&&<div className="cx-row"><button type="button" className="button-primary b" disabled={busy} onClick={()=>void decide(p,true)}><Check aria-hidden="true"/><span>{w("Approve")}</span></button>
     <button type="button" className="button-secondary b" disabled={busy} onClick={()=>void decide(p,false)}><X aria-hidden="true"/><span>{w("Refuse")}</span></button></div>}</div>;})}
-  {rows.map(r=>{const st=live(r.key);return <div key={r.key} className="su-row"><div><b>{w(r.drawn)}</b>{st&&<small>{lang==="fr"?st.labelFr:st.labelEn}</small>}</div>
-   <div className="su-in"><input aria-label={w(r.drawn)} disabled={!data.canEdit||!st} type={r.time?"time":"number"} value={r.key in draft?draft[r.key]:shown(r)}
-    min={r.time?undefined:st?.min} max={r.time?undefined:st?.max} onChange={e=>setDraft(d=>({...d,[r.key]:e.target.value}))}/>{r.unit&&<b>{lang==="fr"?r.unit[1]:r.unit[0]}</b>}</div></div>;})}
+  {rows.map(r=>{const st=live(r.key);return <div key={r.key} className="su-row"><div><b>{w(r.drawn)}</b>{st&&<small>{r.time?(lang==="fr"?"Heure de début des programmes, chaque jour":"Time the theatre lists start each day"):plainLabel(lang==="fr"?st.labelFr:st.labelEn)}</small>}</div>
+   <div className="su-in">{r.choice?<select aria-label={w(r.drawn)} disabled={!data.canEdit||!st} value={r.key in draft?draft[r.key]:shown(r)} onChange={e=>setDraft(d=>({...d,[r.key]:e.target.value}))}>
+     {!st&&<option value="">—</option>}{r.choice.map((c,i)=><option key={i} value={i===0?"1":"0"}>{lang==="fr"?c[1]:c[0]}</option>)}</select>:<input aria-label={w(r.drawn)} disabled={!data.canEdit||!st} type={r.time?"time":"number"} value={r.key in draft?draft[r.key]:shown(r)}
+    min={r.time?undefined:st?.min} max={r.time?undefined:st?.max} onChange={e=>setDraft(d=>({...d,[r.key]:e.target.value}))}/>}{r.unit&&<b>{lang==="fr"?r.unit[1]:r.unit[0]}</b>}</div></div>;})}
   {data.canEdit&&<div className="su-bar"><span>{dirty.length?(lang==="fr"?"Changements non enregistrés":"Unsaved changes"):w("Change something first.")}</span>
    <input placeholder={lang==="fr"?"Motif du changement":"Reason for the change"} aria-label={lang==="fr"?"Motif du changement":"Reason for the change"} value={why} onChange={e=>setWhy(e.target.value)}/>
-   <button type="button" className="button-secondary b" disabled={!dirty.length} onClick={()=>{setDraft({});setWhy("");}}>{w("Discard")}</button>
+   <button type="button" className="button-secondary b" disabled={!dirty.length} onClick={()=>{setDraft({});setWhy("");}}><Undo2 aria-hidden="true"/><span>{w("Discard")}</span></button>
    <button type="button" className="button-primary b" disabled={!dirty.length||busy} onClick={()=>void save()}>{data.twoPerson?<Send aria-hidden="true"/>:<Check aria-hidden="true"/>}<span>{data.twoPerson?w("Send for approval"):(lang==="fr"?"Enregistrer":"Save changes")}</span></button></div>}
   {section==="steril"&&<div className="su-row"><div><b>{w("Rules")}</b><small>{w("These cannot be switched off.")}</small></div>
    <ul className="fnote">{["WHO surgical safety checklist","Instrument, sponge and needle counts","A second person releases a steriliser load"].map(k=><li key={k}><ShieldCheck aria-hidden="true"/> {w(k)} · {w("Always on")}</li>)}</ul></div>}

@@ -91,18 +91,25 @@ public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeS
    var m=KEY.matcher(e.getKey());if(!m.matches())throw bad("unknown_key:"+e.getKey());
    byGrant.computeIfAbsent(m.group(1),x->new HashMap<>()).put(m.group(2),e.getValue());
   }
-  if(byGrant.isEmpty()||byGrant.size()>200)throw bad("size");
+  if(byGrant.isEmpty()||byGrant.size()>400)throw bad("size");
   Map<Key,Grant> out=new HashMap<>();
-  for(var g:byGrant.values()){
+  for(var numbered:byGrant.entrySet()){
+   var g=numbered.getValue();String number=numbered.getKey();
    for(String f:List.of("actor","tenant","facility","capabilities","patients","facilityActive","shiftActive","revoked"))if(!g.containsKey(f))throw bad("missing:"+f);
    Key key=new Key(id(g.get("actor")),id(g.get("tenant")),id(g.get("facility")));
    Set<String> caps=new TreeSet<>();
-   for(String c:g.get("capabilities").split(",",-1)){c=c.strip();if(!CAP.matcher(c).matches()||c.contains("*"))throw bad("capability");caps.add(c);}
+   // A retired job leaves its line with no permission. That line gives nothing and must never stop the clinical service: it is kept as a withdrawn grant,
+   // so the person has no access through it and is, as for every listed person, not looked up elsewhere.
+   boolean empty=g.get("capabilities").isBlank();
+   if(empty)System.err.println("roster: grant "+number+" has no permission and is skipped (retired job?)");
+   else for(String c:g.get("capabilities").split(",",-1)){c=c.strip();if(!CAP.matcher(c).matches()||c.contains("*"))throw bad("capability");caps.add(c);}
    Set<UUID> pats=new HashSet<>();
    if(!g.get("patients").isEmpty())for(String p:g.get("patients").split(",",-1))pats.add(id(p.strip()));
    if(pats.size()>64)throw bad("patients");
-   Grant grant=new Grant(caps,pats,bool(g.get("facilityActive")),bool(g.get("shiftActive")),bool(g.get("revoked")));
-   if(out.putIfAbsent(key,grant)!=null)throw bad("duplicate_actor");
+   Grant grant=new Grant(caps,pats,bool(g.get("facilityActive")),bool(g.get("shiftActive")),bool(g.get("revoked"))||empty);
+   Grant other=out.get(key);
+   if(other==null||other.capabilities().isEmpty())out.put(key,grant);
+   else if(!empty)throw bad("duplicate_actor");
   }
   return new SyntheticRoster(out,"facility-registered".equals(scope),null,null);
  }

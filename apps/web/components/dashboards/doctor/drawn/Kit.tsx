@@ -9,7 +9,7 @@
  * by screen readers (Btn `why`, Unread).
  */
 import {SavedNotice,useSavedNotice} from "../../../ui/SavedNotice";
-import {useEffect,useId,useRef,useState,type ComponentType,type ReactNode,type SVGProps} from "react";
+import {useEffect,useId,useRef,type ComponentType,type ReactNode,type SVGProps} from "react";
 import Link from "next/link";
 import {X} from "lucide-react";
 import {useShellLanguage} from "../../../../lib/app-shell/lang-sync";
@@ -185,7 +185,8 @@ export function Ring({rows,word,label}:{rows:readonly ChartRow[];word:string;lab
  </table>;
 }
 /** The drawn bar rows: the word, the bar against the largest, the figure. */
-export function Bars({rows,label}:{rows:readonly ChartRow[];label:string}){
+export function Bars({rows,label,empty}:{rows:readonly ChartRow[];label:string;/** What the card says when there is no row. */empty?:string}){
+ if(!rows.length&&empty)return <p className={s.empty} role="status">{empty}</p>;
  const max=Math.max(1,...rows.map(r=>r.value));
  return <div role="list" aria-label={label}>{rows.map(r=><div key={r.key} role="listitem" className={s.barRow}><span>{r.label}</span>
   <svg className={s.track} width="100%" height="10" aria-hidden="true"><rect width={r.value/max*100+"%"} height="10" rx="4" className={s.ringPart} data-tone={r.tone}/></svg><b>{r.value}</b></div>)}</div>;

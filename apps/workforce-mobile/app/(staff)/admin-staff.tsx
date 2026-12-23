@@ -8,8 +8,8 @@ import { Alert, View } from 'react-native';
 import { AppText } from '../../src/components';
 import { space } from '../../src/theme';
 import { KButton, KField, KMessage, KScreen, useKit } from '../../src/g7/kit';
-import { idempotencyKey } from '../../src/medicuria/gateway';
-import { issueBadge, revokeBadge, staffGet, staffList, type StaffDetail, type StaffRow } from '../../src/admin/api';
+import { codeWord, issueBadge, oneSend, revokeBadge, staffGet, staffList, type StaffDetail, type StaffRow } from '../../src/admin/api';
+import { showDate } from '../../src/drawn/wire/util';
 import { failText, Heading, LoadView, Row, useLang, useLoad, when } from '../../src/admin/ui';
 
 const S = {
@@ -39,14 +39,13 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
   const [state, reload] = useLoad<StaffDetail>(load, lang);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [key, setKey] = useState<string | null>(null);
+  const [send] = useState(oneSend);
 
   async function badge(kind: 'issue' | 'revoke') {
-    const commandId = key ?? idempotencyKey();
-    setKey(commandId); setBusy(true); setMsg(null);
+    setBusy(true); setMsg(null);
     try {
-      if (kind === 'issue') await issueBadge(id, commandId); else await revokeBadge(id, commandId);
-      setKey(null); setMsg({ ok: true, text: kind === 'issue' ? s.issued : s.revoked }); reload();
+      if (!(await send(kind, (key) => (kind === 'issue' ? issueBadge(id, key) : revokeBadge(id, key))))) return;
+      setMsg({ ok: true, text: kind === 'issue' ? s.issued : s.revoked }); reload();
     } catch (e) {
       setMsg({ ok: false, text: failText(e, lang) });
     } finally { setBusy(false); }
@@ -64,7 +63,7 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
         {(d) => (
           <View style={{ gap: space(2) }}>
             <AppText variant="headline" weight="bold" color={k.text}>{nameOf(d)}</AppText>
-            <Row k={k} title={`${s.staffId}: ${d.staffId ?? d.staffNumber ?? '—'}`} lines={[`${s.status}: ${d.status}`, `${s.dept}: ${d.departmentCode ?? '—'}`, `${s.position}: ${d.positionTitle ?? '—'}`, `${s.hired}: ${d.hireDate ?? '—'}`]} />
+            <Row k={k} title={`${s.staffId}: ${d.staffId ?? d.staffNumber ?? '—'}`} lines={[`${s.status}: ${codeWord(d.status, lang)}`, `${s.dept}: ${d.departmentCode ?? '—'}`, `${s.position}: ${d.positionTitle ?? '—'}`, `${s.hired}: ${(d.hireDateKnown !== false && showDate(d.hireDate, lang)) || '—'}`]} />
             {d.canManageBadge ? (
               <View style={{ flexDirection: 'row', gap: space(2), flexWrap: 'wrap' }}>
                 {d.badgeActive !== true ? <KButton k={k} label={s.issue} onPress={() => void badge('issue')} loading={busy} disabled={busy} height={48} /> : null}
@@ -73,9 +72,9 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
             ) : <AppText variant="secondary" color={k.muted}>{s.readOnly}</AppText>}
             {msg ? <KMessage k={k} text={msg.text} error={!msg.ok} /> : null}
             {d.changes?.length ? <AppText weight="semibold" color={k.soft}>{s.changes}</AppText> : null}
-            {(d.changes ?? []).map((c) => <Row key={c.id} k={k} title={`${c.kind} · ${c.status}`} lines={[c.effectiveDate, c.reason]} />)}
+            {(d.changes ?? []).map((c) => <Row key={c.id} k={k} title={`${codeWord(c.kind, lang)} · ${codeWord(c.status, lang)}`} lines={[showDate(c.effectiveDate, lang), c.reason]} />)}
             {d.history?.length ? <AppText weight="semibold" color={k.soft}>{s.history}</AppText> : null}
-            {(d.history ?? []).map((h) => <Row key={h.eventId} k={k} title={h.action} lines={[`${h.fromStatus ?? '—'} → ${h.toStatus ?? '—'}`, when(h.occurredAt)]} />)}
+            {(d.history ?? []).map((h) => <Row key={h.eventId} k={k} title={codeWord(h.action, lang)} lines={[`${codeWord(h.fromStatus, lang)} → ${codeWord(h.toStatus, lang)}`, when(h.occurredAt)]} />)}
           </View>
         )}
       </LoadView>
@@ -107,7 +106,7 @@ export default function AdminStaff() {
               <View style={{ gap: space(2) }}>
                 <AppText variant="secondary" color={k.muted}>{s.total(p.total)}</AppText>
                 {p.items.map((r) => (
-                  <Row key={r.id} k={k} title={nameOf(r)} badge={r.status} hint={s.open} onPress={() => setOpen(r.id)}
+                  <Row key={r.id} k={k} title={nameOf(r)} badge={codeWord(r.status, lang)} hint={s.open} onPress={() => setOpen(r.id)}
                     lines={[[r.staffId ?? r.staffNumber, r.positionTitle, r.departmentCode].filter(Boolean).join(' · ')]} />
                 ))}
               </View>

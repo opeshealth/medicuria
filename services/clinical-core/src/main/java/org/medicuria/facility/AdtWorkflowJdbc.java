@@ -412,19 +412,19 @@ public final class AdtWorkflowJdbc {
  private static final String ASKS="("+IN_BED+" AND (o.outcome IN ('DISCHARGED','LEFT_AGAINST_ADVICE','TRANSFERRED_OUT') OR o.outcome='ADMISSION_CANCELLED' AND "+DischargePaymentCheck.care("o")+"))";
  /** What billing says before this outcome frees a bed; null when nothing has to be asked: rule off, a death, an admission cancelled before any care, no bed, or a confirmation refused anyway. */
  private DischargePaymentCheck.Decision payment(TrustedAccessContext a,UUID outcomeId,DischargePaymentCheck.Without without){
-  boolean[] discharge={false};
+  boolean[] elsewhere={false};
   UUID[] stay=tx(c->{
    try(PreparedStatement s=c.prepareStatement("SELECT o.patient_id,o.encounter_id,o.outcome,o.proposed_by FROM encounter_outcomes o WHERE o.outcome_id=? AND o.status='PROPOSED' AND "+ASKS)){
     s.setQueryTimeout(5);s.setObject(1,outcomeId);
     try(ResultSet r=s.executeQuery()){
      if(!r.next()||!DischargePaymentCheck.applies(c,a)
        ||a.actorId().equals(r.getObject(4,UUID.class))&&WorkflowRules.on(c,a,WorkflowRule.ENCOUNTER_OUTCOME_SECOND_PERSON))return new UUID[0];
-     discharge[0]=Set.of("DISCHARGED","TRANSFERRED_OUT").contains(r.getString(3)); // the outcomes with which a patient is sent to another hospital
+     elsewhere[0]="TRANSFERRED_OUT".equals(r.getString(3)); // a plain discharge is no urgent transfer, whatever reason is written
      return new UUID[]{r.getObject(1,UUID.class),r.getObject(2,UUID.class)};
     }
    }
   });
-  return stay.length==0?null:DischargePaymentCheck.decide(billing,a,stay[0],stay[1],discharge[0],without);
+  return stay.length==0?null:DischargePaymentCheck.decide(billing,a,stay[0],stay[1],elsewhere[0],without);
  }
  /** The wait as the ward sees it. Once billing was silent for one row of a list it is not asked again for the others. */
  private Map<String,Object> paymentView(TrustedAccessContext a,UUID patient,UUID encounter,boolean asks,boolean[] silent){
@@ -582,26 +582,89 @@ public final class AdtWorkflowJdbc {
   if(!done.replayed())stay.afterCommit(a,r.patientId());
   return done;
  }
- /** One row of the deaths register: a signed V518 confirmation. */
- public record DeathEntry(UUID confirmationId,UUID patientId,UUID encounterId,UUID confirmedBy,Instant confirmedAt,String causeDirect,String manner){}
+ /** What is known of the civil registration of a signed death (V1330): the declaration and the code of each cause. */
+ public record CivilRegistration(long revision,java.time.LocalDate declaredOn,String actNumber,String registryOffice,String codeDirect,String codeDueTo,String codeUnderlying){}
+ /** One row of the deaths register: a signed V518 confirmation. corrected: the records office took the death back afterwards (V1241). */
+ public record DeathEntry(UUID confirmationId,UUID patientId,UUID encounterId,UUID confirmedBy,Instant confirmedAt,String causeDirect,String causeDueTo,String causeUnderlying,String manner,
+  boolean corrected,CivilRegistration civil){}
+ private static void mayReadDeaths(TrustedAccessContext a){
+  if(!a.capabilities().contains("triage:read")&&!a.capabilities().contains("adt:outcome:confirm-death")&&!a.capabilities().contains("adt:outcome:confirm"))need(a,"encounter.discharge.authorize");
+ }
  /**
-  * The deaths register (drawn 10-emergency "Deaths register"): signed confirmations since {@code since}, newest first, at most 200.
-  * Readers with triage, death-confirmation or discharge authority; the caller leaves out patients outside the reader's coverage.
+  * The deaths register (drawn 10-emergency "Deaths register"): signed confirmations from {@code from} until before {@code until}, newest first, at most
+  * {@code limit}. Readers with triage, outcome, death-confirmation or discharge authority; the caller leaves out patients outside the reader's coverage.
   */
- public List<DeathEntry> deathRegister(TrustedAccessContext a,Instant since){
-  if(!a.capabilities().contains("triage:read")&&!a.capabilities().contains("adt:outcome:confirm-death"))need(a,"encounter.discharge.authorize");
+ public List<DeathEntry> deathRegister(TrustedAccessContext a,Instant from,Instant until,int limit){
+  mayReadDeaths(a);
   return tx(c->{
    List<DeathEntry> out=new ArrayList<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT confirmation_id,patient_id,encounter_id,confirmed_by,confirmed_at,cause_direct,manner_code FROM death_confirmations WHERE tenant_id=? AND facility_id=? AND confirmed_at>=? ORDER BY confirmed_at DESC,confirmation_id LIMIT 200")){
-    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setTimestamp(3,java.sql.Timestamp.from(since));
-    try(ResultSet r=s.executeQuery()){while(r.next())out.add(new DeathEntry(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getObject(4,UUID.class),
-     r.getTimestamp(5).toInstant(),r.getString(6),r.getString(7)));}
+   try(PreparedStatement s=c.prepareStatement("SELECT d.confirmation_id,d.patient_id,d.encounter_id,d.confirmed_by,d.confirmed_at,d.cause_direct,d.cause_due_to,d.cause_underlying,d.manner_code,"
+     +DeathMarks.correctedSince("d","confirmed_at")+",v.revision,v.declared_on,v.act_number,v.registry_office,v.code_direct,v.code_due_to,v.code_underlying FROM death_confirmations d "
+     +"LEFT JOIN LATERAL (SELECT * FROM death_civil_registrations x WHERE x.tenant_id=d.tenant_id AND x.facility_id=d.facility_id AND x.confirmation_id=d.confirmation_id ORDER BY x.revision DESC LIMIT 1) v ON true "
+     +"WHERE d.tenant_id=? AND d.facility_id=? AND d.confirmed_at>=? AND d.confirmed_at<? ORDER BY d.confirmed_at DESC,d.confirmation_id LIMIT ?")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setTimestamp(3,Timestamp.from(from));s.setTimestamp(4,Timestamp.from(until));s.setInt(5,limit);
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     long revision=r.getLong(11);
+     out.add(new DeathEntry(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getObject(4,UUID.class),r.getTimestamp(5).toInstant(),r.getString(6),r.getString(7),r.getString(8),
+      r.getString(9),r.getBoolean(10),revision==0?null:new CivilRegistration(revision,r.getObject(12,java.time.LocalDate.class),r.getString(13),r.getString(14),r.getString(15),r.getString(16),r.getString(17))));
+    }}
    }
    return out;
   });
  }
+ private static final Pattern CAUSE_CODE=Pattern.compile("^[A-Z0-9][A-Z0-9.]{1,11}$");
+ private static String causeCode(String v){
+  if(v==null||v.isBlank())return null;
+  String code=v.strip().toUpperCase(Locale.ROOT);
+  if(!CAUSE_CODE.matcher(code).matches())throw new BedOccupancyJdbc.Refused("invalid_civil_registration");
+  return code;
+ }
+ private static String civilText(String v,int min,int max){
+  if(v==null||v.isBlank())return null;
+  String clean=v.strip();
+  if(clean.length()<min||clean.length()>max||clean.chars().anyMatch(ch->ch<32))throw new BedOccupancyJdbc.Refused("invalid_civil_registration");
+  return clean;
+ }
+ /**
+  * Writes down the declaration at the civil registry and the codes of the causes, as a new revision (V1330). The signed confirmation stays as it was signed.
+  * next.revision() is the revision the person saw, 0 for none. A repeated command answers with the revision it wrote.
+  */
+ public CivilRegistration registerDeath(TrustedAccessContext a,UUID command,UUID confirmation,CivilRegistration next,java.time.LocalDate today,Instant now){
+  if(!a.capabilities().contains("adt:outcome:confirm-death")&&!a.capabilities().contains("adt:outcome:confirm"))need(a,"encounter.discharge.authorize");
+  if(command==null||confirmation==null||next.declaredOn()!=null&&next.declaredOn().isAfter(today)||next.actNumber()!=null&&!next.actNumber().isBlank()&&next.declaredOn()==null)
+   throw new BedOccupancyJdbc.Refused("invalid_civil_registration");
+  var row=new CivilRegistration(next.revision()+1,next.declaredOn(),civilText(next.actNumber(),1,60),civilText(next.registryOffice(),2,160),causeCode(next.codeDirect()),causeCode(next.codeDueTo()),causeCode(next.codeUnderlying()));
+  if(row.declaredOn()==null&&row.registryOffice()==null&&row.codeDirect()==null&&row.codeDueTo()==null&&row.codeUnderlying()==null)throw new BedOccupancyJdbc.Refused("invalid_civil_registration");
+  return tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended('death-registration|' || ?::text,0))")){s.setQueryTimeout(5);s.setString(1,confirmation.toString());s.execute();}
+   UUID patient;
+   try(PreparedStatement s=c.prepareStatement("SELECT patient_id FROM death_confirmations WHERE tenant_id=? AND facility_id=? AND confirmation_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,confirmation);
+    try(ResultSet r=s.executeQuery()){if(!r.next())throw new BedOccupancyJdbc.Refused("not_found");patient=r.getObject(1,UUID.class);}
+   }
+   if(!a.permittedPatientIds().contains(patient))throw new BedOccupancyJdbc.Refused("not_found");
+   long last=0;
+   try(PreparedStatement s=c.prepareStatement("SELECT revision,command_id,declared_on,act_number,registry_office,code_direct,code_due_to,code_underlying,confirmation_id FROM death_civil_registrations "
+     +"WHERE tenant_id=? AND facility_id=? AND (confirmation_id=? OR command_id=?) ORDER BY revision")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,confirmation);s.setObject(4,command);
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     if(command.equals(r.getObject(2,UUID.class))){
+      var held=new CivilRegistration(r.getLong(1),r.getObject(3,java.time.LocalDate.class),r.getString(4),r.getString(5),r.getString(6),r.getString(7),r.getString(8));
+      if(!confirmation.equals(r.getObject(9,UUID.class))||!held.equals(row))throw new BedOccupancyJdbc.Refused("command_id_reused");
+      return held;
+     }
+     last=Math.max(last,r.getLong(1));
+    }}
+   }
+   if(last!=next.revision())throw new BedOccupancyJdbc.Refused("stale_revision");
+   exec(c,"INSERT INTO death_civil_registrations (tenant_id,facility_id,confirmation_id,revision,command_id,declared_on,act_number,registry_office,code_direct,code_due_to,code_underlying,recorded_by,recorded_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),confirmation,(int)row.revision(),command,row.declaredOn(),row.actNumber(),row.registryOffice(),row.codeDirect(),row.codeDueTo(),row.codeUnderlying(),a.actorId(),now);
+   FacilityAudit.done(c,a,patient,"M04","death.civil_registration_recorded",command);
+   return row;
+  });
+ }
  /** One body the doctor sent to the mortuary: who, from which ward and when. The cause of death is never part of it. */
- public record MortuaryEntry(UUID confirmationId,UUID patientId,String administrativeSex,String ward,Instant confirmedAt,boolean belongingsListed){}
+ public record MortuaryEntry(UUID confirmationId,UUID patientId,String patientNumber,String administrativeSex,String ward,Instant confirmedAt,boolean belongingsListed){}
  /**
   * The mortuary's list (V1164): signed deaths whose body was sent to it since {@code since}, newest first, at most 200. It has its own narrow
   * right, because the deaths register also shows the cause and belongs to clinicians. The caller leaves out patients outside the reader's coverage.
@@ -619,9 +682,11 @@ public final class AdtWorkflowJdbc {
     try(ResultSet r=s.executeQuery()){while(r.next()){
      UUID patient=r.getObject(2,UUID.class);
      String sex=org.medicuria.registration.api.PatientSexReads.administrativeSex(c,patient).map(d->d.administrativeSex()).orElse(null);
-     out.add(new MortuaryEntry(r.getObject(1,UUID.class),patient,sex,r.getString(3),r.getTimestamp(4).toInstant(),r.getBoolean(5)));
+     out.add(new MortuaryEntry(r.getObject(1,UUID.class),patient,null,sex,r.getString(3),r.getTimestamp(4).toInstant(),r.getBoolean(5)));
     }}
    }
+   var numbers=org.medicuria.registration.api.PatientRecordNumbers.of(c,out.stream().map(MortuaryEntry::patientId).toList());
+   out.replaceAll(e->new MortuaryEntry(e.confirmationId(),e.patientId(),numbers.get(e.patientId()),e.administrativeSex(),e.ward(),e.confirmedAt(),e.belongingsListed()));
    return out;
   });
  }

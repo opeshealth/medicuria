@@ -15,6 +15,7 @@ import {HelpPage,HomePage,NoticesPage,ReportsPage,SettingsPage} from "./Pages";
 import {RegisterPage} from "./Register";
 import {StaffAccountsPage} from "./StaffAccounts";
 import {StaffOnboardingPage} from "./StaffOnboarding";
+import {OlderFormsProvider} from "./OlderForms";
 import css from "./admin-it.module.css";
 
 export function AdminItScreen({page,role,record,user,below}:{page:string;role:RoleKey;record?:string|null;user?:string|null;below?:ReactNode}){
@@ -43,5 +44,7 @@ export function AdminItFromAddress({screenId,profile,role,user,below}:{screenId:
  const page=pageFor(screenId,q.get("view"));
  const r=role??roleForProfile(profile,page);
  if(!r||!page)return null;
- return <AdminItScreen page={page} role={r} record={q.get("record")} user={user} below={below?.(page)}/>;
+ const forms=canOpen(r,page)?below?.(page):null;
+ const drawn=<AdminItScreen page={page} role={r} record={q.get("record")} user={user} below={forms}/>;
+ return forms?<OlderFormsProvider>{drawn}</OlderFormsProvider>:drawn;
 }

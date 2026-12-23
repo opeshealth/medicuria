@@ -532,7 +532,8 @@ public final class StockOfficeService {
     + " WHERE p.cell_id=? AND p.facility_id=? ORDER BY p.unit_code,i.fields->>'sku',p.par_id"), page.args(a.cell(), a.facility())));
  }
  public record CupboardRequest(long quantity, UUID commandId) {}
- /** The ward reports what its cupboard holds; the top-up figure follows. Never below zero input. */
+ /** The ward reports what its cupboard holds; the top-up figure follows. Never below zero input. Someone who may only request stock
+  *  (m22:request) reports the cupboard of their own department, never another's. */
  public Map<String, Object> setCupboard(OperationWorkflow.Actor a, UUID parId, CupboardRequest r) {
   requireAny(a, "m22:count", "m22:request", "m22:receive");
   if (parId == null || r == null || r.commandId() == null || r.quantity() < 0 || r.quantity() > 1_000_000_000)
@@ -540,6 +541,11 @@ public final class StockOfficeService {
   return store.scoped(a, () -> {
    var rows = jdbc.queryForList("SELECT unit_code,item_id FROM medicuria_operations.stock_par_levels WHERE par_id=? FOR UPDATE", parId);
    if (rows.size() != 1) throw new WorkflowViolation("not_found");
+   if (!a.permissions().contains("m22:count") && !a.permissions().contains("m22:receive")) {
+    Long member = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_request_unit_members WHERE cell_id=? AND facility_id=? AND unit_code=? AND actor_id=?",
+      Long.class, a.cell(), a.facility(), rows.getFirst().get("unit_code"), a.actor());
+    if (member == null || member == 0) throw new WorkflowViolation("not_unit_member");
+   }
    jdbc.update("UPDATE medicuria_operations.stock_par_levels SET cupboard_quantity=?,updated_by=?,updated_at=clock_timestamp() WHERE par_id=?",
      r.quantity(), a.actor(), parId);
    audit(a, "M22", (UUID) rows.getFirst().get("item_id"), "PAR_CUPBOARD_REPORTED", r.commandId(), "cupboard|" + parId + "|" + r.quantity());

@@ -47,6 +47,9 @@ const LINKS=[
  ["consultation_intent","Patients held back until paid or measured","Patients retenus jusqu’au paiement ou aux mesures"],
  ["lab_result","Laboratory results to the health programmes","Résultats du laboratoire aux programmes de santé"],
  ["patient","Patient identity to the other services","Identité du patient aux autres services"],
+ ["maternity_caesarean","Caesarean requests to the theatre","Demandes de césarienne au bloc"],
+ ["medication_question","Questions about medicines","Questions sur les médicaments"],
+ ["nursing_incident","Incident reports","Signalements d’incidents"],
  ["bed","Bed board","Tableau des lits"],
 ];
 /** @param {unknown} aggregates @param {Lang} lang */
@@ -60,6 +63,8 @@ const EVENTS={
  "lab.report.released":["Laboratory report ready","Compte rendu du laboratoire prêt"],"lab.report.amended":["Laboratory report corrected","Compte rendu du laboratoire corrigé"],
  "lab.critical.created":["Critical laboratory result","Résultat de laboratoire critique"],"lab.critical.escalated":["Critical laboratory result not acknowledged","Résultat de laboratoire critique sans accusé"],
  "lab.notice.order_returned":["Laboratory request returned","Demande de laboratoire renvoyée"],"lab.notice.specimen_rejected":["Laboratory sample rejected","Échantillon de laboratoire rejeté"],
+ "lab.notice.results_ready":["Laboratory results ready","Résultats de laboratoire prêts"],"lab.notice.ward_results_ready":["Laboratory results ready, for the ward","Résultats de laboratoire prêts, pour le service"],
+ "lab.notice.ward_results_corrected":["Laboratory report corrected, for the ward","Compte rendu du laboratoire corrigé, pour le service"],"lab.notice.result_withdrawn":["Laboratory result withdrawn","Résultat de laboratoire retiré"],
  "lab.notice.outside_result":["Outside laboratory result","Résultat d’un laboratoire extérieur"],"lab.notice.analyser_fault":["Laboratory analyser fault","Panne d’automate du laboratoire"],
  "consultation.queue.called":["Call to a waiting patient","Appel d’un patient en attente"],"emergency.consent.not_possible":["Consent to ask for after an emergency","Consentement à demander après une urgence"],
 };

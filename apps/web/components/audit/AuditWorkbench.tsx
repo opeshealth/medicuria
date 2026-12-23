@@ -1,4 +1,5 @@
 "use client";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {Check,ChevronLeft,ChevronRight,Eye,FileText,History,List,Lock,LogIn,RefreshCw,Search,Send,ShieldCheck,Undo2,X} from "lucide-react";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -173,7 +174,8 @@ export function AuditWorkbench({screen}:{screen:Screen}){
  const refresh=useCallback(async()=>{
   const result=await call<EventRow[]|RequestRow[]>("GET",collection,{query:{limit:collection==="events"?100:50}});
   if(!result.ok){
-   setState(result.status===401?"signin":result.status===403?"forbidden":"error");
+   if(result.status===401){setState(stayOpen("ready","signin"));return;}
+   setState(result.status===403?"forbidden":"error");
    setRecords([]);setRequests([]);setSelectedRequest(null);setSelectedEvent(null);
    return;
   }

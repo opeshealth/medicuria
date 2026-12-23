@@ -47,6 +47,9 @@
 /* On a phone the row is one card (globals.css): the red edge is the card's, not each cell's. */
 @media(max-width:767px){.root.root table:global(.list-rows) tr[data-urgent] td:first-child{border-left:0}}
 
+/* A line that says a list is empty keeps clear of the rule under or above it. */
+.root.root :global(.cx-card)>p:global(.g){margin-block:8px}
+
 /* The drawn alert bar (.cx-note.urg) and the quiet bar beside the home's large actions. */
 .root.root :global(.cx-note)>div,.root.root :global(.cx-note)>span{flex:1;min-width:0}
 .root.root :global(.cx-note) :global(.button-secondary),.root.root :global(.cx-note) a{flex:none}
@@ -88,7 +91,8 @@
 .root.root [data-critical-alert]>a:hover{background:var(--surface-hover);border-color:var(--navy)}
 .root.root [data-home-skeleton]>span{height:44px;border-radius:var(--radius-card)}
 /* Drawn at phone width too: the button stays at the side of the words. */
-@media(max-width:767px){.root.root [data-critical-alert]{flex-wrap:nowrap}.root.root [data-critical-alert]>a{min-height:var(--control-height-bedside)}}
+/* On a phone the action keeps to its words: at full width it covered the alert. */
+@media(max-width:767px){.root.root [data-critical-alert]{flex-wrap:nowrap}.root.root [data-critical-alert]>a{inline-size:auto;min-height:var(--control-height-bedside)}}
 
 /* Forms (.cx-form): controls 44px desktop, 48px phone; the field the drawing marks disabled reads as quiet. */
 .root.root :global(.in){min-height:var(--control-height)}

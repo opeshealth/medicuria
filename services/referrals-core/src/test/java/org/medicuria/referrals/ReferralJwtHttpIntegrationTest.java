@@ -135,7 +135,7 @@ class ReferralJwtHttpIntegrationTest{
   // valid signature, but the grant window or claims violate the contract
   assertEquals(401,call("POST","/api/v1/referrals",token(KEYS,ISSUER,AUDIENCE,CREATOR,List.of("m16:create"),-10,600,Map.of()),body).statusCode(),"expired grant");
   assertEquals(401,call("POST","/api/v1/referrals",token(KEYS,ISSUER,AUDIENCE,CREATOR,List.of("m16:create"),3600,600,Map.of()),body).statusCode(),"grant longer than 15 minutes");
-  assertEquals(403,call("POST","/api/v1/referrals",token(KEYS,ISSUER,AUDIENCE,CREATOR,List.of("m16:create","m16:root"),600,600,Map.of()),body).statusCode(),"unknown permission in the grant");
+  assertEquals(403,call("POST","/api/v1/referrals",token(KEYS,ISSUER,AUDIENCE,CREATOR,List.of("m16:root"),600,600,Map.of()),body).statusCode(),"a right this service does not know gives nothing");
   assertEquals(403,call("POST","/api/v1/referrals",token(KEYS,ISSUER,AUDIENCE,CREATOR,List.of("m16:create","m16:create"),600,600,Map.of()),body).statusCode(),"duplicate permission");
   assertEquals(401,call("POST","/api/v1/referrals",token(KEYS,ISSUER,AUDIENCE,CREATOR,List.of("m16:create"),600,600,Map.of("medicuria_cell","not-a-uuid")),body).statusCode(),"malformed scope claim");
   var alg=new PlainJWT(new JWTClaimsSet.Builder().issuer(ISSUER).audience(AUDIENCE).subject(CREATOR.toString()).expirationTime(java.util.Date.from(Instant.now().plusSeconds(600))).build()).serialize();

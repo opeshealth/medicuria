@@ -53,6 +53,7 @@ class AuditPgIntegrationTest {
    s.execute(Files.readString(Path.of("db","migration","V003__m34_evidence_admission_integrity.sql")));
    s.execute(Files.readString(Path.of("db","migration","V004__m34_legal_hold_placement.sql")));
    s.execute(Files.readString(Path.of("db","migration","V008__m34_local_sealing.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V009__m34_activity_log.sql")));
   }
   // These tests stand in for an outside proof publisher, so this hospital has switched local sealing off.
   localSealing(1,false);
@@ -119,7 +120,7 @@ class AuditPgIntegrationTest {
    "UPDATE medicuria_audit.stream_heads SET last_hash=? WHERE stream_id=?","f".repeat(64),stream));
   assertThrows(DataAccessException.class,()->admin.update(
    "DELETE FROM medicuria_audit.evidence_events WHERE id=?",id(first)));
-  assertEquals(10,admin.queryForObject(
+  assertEquals(14,admin.queryForObject(
    "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "+
    "WHERE n.nspname='medicuria_audit' AND c.relkind='r' "+
    "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));

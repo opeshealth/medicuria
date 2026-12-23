@@ -25,6 +25,8 @@ const ts=require.resolve("typescript");
 
 let server,browser,assertions=0;const pass=()=>assertions++;
 const P='11111111-1111-4111-8111-111111111111',P2='22222222-2222-4222-8222-222222222222',E='33333333-3333-4333-8333-333333333333',E2='44444444-4444-4444-8444-444444444444';
+/** The hospital patient numbers the registry gives with a patient; the pages show these, never a piece of the internal reference. */
+const NUMBERS={[P]:'SPH-0000001',[P2]:'SPH-0000002'};
 const defer=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
 let fixture={revision:1,commands:[],hold:null,status:0,deniedRead:false,wrongScope:false,reads:[]};
 const reply=(res,status,value)=>{if(res.destroyed)return;res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(value));};
@@ -41,8 +43,8 @@ try{
  if(url.pathname==='/'||url.pathname.startsWith('/workforce/')){res.setHeader('content-type','text/html');res.end('<!doctype html><html><head><meta charset="utf-8"><title>Synthetic M04 fixture</title><link rel="stylesheet" href="/style.css"></head><body style="margin:0"><script>window.process={env:{}}</script><div id="root"></div><script src="/bundle.js"></script></body></html>');return;}
  if(url.pathname==='/bundle.js'){res.setHeader('content-type','application/javascript');res.end(await readFile(path.join(temporary,'bundle.js')));return;}
  if(url.pathname==='/style.css'){res.setHeader('content-type','text/css');res.end(await readFile(path.join(root,'apps/web/app/workforce/referrals/referrals.module.css'))+'\n'+await readFile(path.join(root,'apps/web/components/encounters/encounter-workspace.module.css'))+'\n'+await readFile(path.join(root,'apps/web/app/workforce/clinical/longitudinal-read.css')));return;}
- if(url.pathname==='/api/registry/proxy/page'){reply(res,200,{items:[{patientId:P,identityStatus:'VERIFIED'},{patientId:P2,identityStatus:'VERIFIED'}]});return;}
- if(url.pathname.startsWith('/api/registry/proxy/read/')){reply(res,200,{patientId:url.pathname.split('/').pop(),legalName:'SYNTHETIC PATIENT',dateOfBirth:null});return;}
+ if(url.pathname==='/api/registry/proxy/page'){reply(res,200,{items:[P,P2].map(patientId=>({patientId,patientNumber:NUMBERS[patientId],identityStatus:'VERIFIED'}))});return;}
+ if(url.pathname.startsWith('/api/registry/proxy/read/')){const patientId=url.pathname.split('/').pop();reply(res,200,{patientId,patientNumber:NUMBERS[patientId],legalName:'SYNTHETIC PATIENT',dateOfBirth:null});return;}
  const items=[E,E2].map(id=>({patientId:P,encounterId:id,stage:'PLANNED',revision:fixture.revision,startedAt:null,updatedAt:'2026-11-28T00:00:00Z'}));
  if(url.pathname.startsWith('/api/beds/proxy/encounter-worklist')){reply(res,200,{items,nextAfter:null});return;}
  if(url.pathname==='/api/beds/proxy/occupancy'){reply(res,200,{wards:[]});return;}
@@ -61,7 +63,7 @@ try{
  /** The chart and, for a planned visit, its state panel. */
  const ready=async()=>{await seen('visit','ready');await seen('encounter','ready');};
  const banner=()=>page.locator('[data-patient-context="cw"]');
- const shows=async(patient,encounter)=>{const words=(await banner().innerText()).toLowerCase();return words.includes(patient.slice(0,8))&&words.includes(encounter.slice(0,8));};
+ const shows=async(patient,encounter)=>{await banner().getByText(NUMBERS[patient]).first().waitFor();const words=(await banner().innerText()).toLowerCase();return words.includes(encounter.slice(0,8));};
  const pickPatient=async patient=>{await page.locator(`#cw-patient option[value="${patient}"]`).waitFor({state:'attached'});await page.locator('#cw-patient').selectOption(patient);};
  const pickVisit=async encounter=>{await page.locator(`#cw-encounter option[value="${encounter}"]`).waitFor({state:'attached'});await page.locator('#cw-encounter').selectOption(encounter);};
  const chosen=async(patient,encounter)=>{await button('Change patient').click();await pickPatient(patient);await pickVisit(encounter);};
@@ -95,7 +97,7 @@ try{
  await button('Change patient').click();await page.locator('#cw-patient').waitFor();assert.equal(await page.locator('#cw-patient').inputValue(),'');assert.equal(await banner().count(),0);assert.equal(await page.locator('[data-encounter-stage]').count(),0);pass();
  // The chart takes the visit over from the previous screen once, and passes it on only to the note and diagnosis screens of this site.
  const chartRoute='/workforce/clinical-notes/clinical-workspace',diagnoses='/workforce/clinical-notes/diagnosis-and-problem-list',taken=()=>page.evaluate(()=>window.__takeClinicalContext());
- await page.evaluate(({context,route})=>{window.__seedClinicalContext(context);window.__go(route);},{context:{patient:P,encounter:E},route:chartRoute});await seen('visit','ready');await page.getByText(new RegExp('Record '+P.slice(0,8))).first().waitFor();assert.equal(await taken(),null);assert.equal((await page.locator('#root').innerText()).includes('M05-S01'),false);pass();
+ await page.evaluate(({context,route})=>{window.__seedClinicalContext(context);window.__go(route);},{context:{patient:P,encounter:E},route:chartRoute});await seen('visit','ready');await button('Full record').click();await page.getByText(NUMBERS[P]).first().waitFor();assert.equal(await taken(),null);assert.equal((await page.locator('#root').innerText()).includes('M05-S01'),false);pass();
  await page.evaluate(href=>window.__intent(href),diagnoses);assert.deepEqual(await taken(),{patient:P,encounter:E});pass();
  for(const target of ['https://untrusted.invalid/workforce/clinical-notes/note-editor','/workforce/observations/observation-capture','/workforce/clinical-notes/note-editor?patient=bad']){await page.evaluate(href=>window.__intent(href),target);assert.equal(await taken(),null,target);}pass();
  await button('Change patient').click();await page.locator('#cw-patient').waitFor();await page.evaluate(href=>window.__intent(href),diagnoses);assert.equal(await taken(),null);pass();

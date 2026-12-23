@@ -35,3 +35,20 @@ test("the database keeps the hospital's limit and the three new receipts",()=>{
  for(const a of ["TAKE_OVER","RETURN","SEND_TO"])assert.ok(sql.includes("'"+a+"'"),a);
  assert.match(read("registers/facility-settings.d/doctor-home.json"),/m03\.consultation\.openTicketHours/);
 });
+test("reception reads a patient's earlier consultations at one fixed address, GET only",()=>{
+ assert.equal(upstream("GET",["queue","earlier-visits",P],""),"/api/v1/triage/consultation-queue/earlier-visits/"+P);
+ assert.equal(upstream("GET",["queue","earlier-visits"],""),null);
+ assert.equal(upstream("GET",["queue","earlier-visits","x"],""),null);
+ assert.equal(upstream("GET",["queue","earlier-visits",P],"x=1"),null);
+ assert.equal(upstream("POST",["queue","earlier-visits",P],""),null);
+ assert.match(read("apps/web/components/dashboards/office/ReceptionPages.tsx"),/data-reception-use-follow-up/);
+});
+test("the follow-up days and the end of a visit are the hospital's settings",()=>{
+ const sql=read("services/clinical-core/db/migration/V1340__m03_follow_up_window_and_visit_end.sql"),register=read("registers/facility-settings.d/doctor-home.json");
+ assert.match(sql,/follow_up_days integer NOT NULL DEFAULT 15 CHECK \(follow_up_days BETWEEN 0 AND 90\)/);
+ assert.match(sql,/close_visit_at_finish boolean NOT NULL DEFAULT false/);
+ for(const k of ["followUpDays","closeVisitAtFinish"])assert.ok(register.includes("m03.consultation."+k),k);
+ // A visit whose test has no result, or whose patient is admitted, stays open.
+ const opener=read("services/clinical-core/src/main/java/org/medicuria/longitudinal/ConsultationVisitOpener.java");
+ assert.match(opener,/s\.admissionRequested\(\)\|\|s\.admissionApproved\(\)\|\|awaitsResult\(/);
+});

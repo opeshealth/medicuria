@@ -4,7 +4,9 @@ import { Pressable, View } from 'react-native';
 import { AppText, StateView } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
 import { space } from '../theme';
-import { errorText } from '../consult/text';
+import { ApiError, currentRequestLanguage } from '../api/client';
+import { bi, refusalFor } from '../drawn/wire/office/base';
+import { refusalWords, showDateTime } from '../drawn/wire/util';
 import { usePoll, type Kit } from '../g7/kit';
 
 export type Lang = 'en' | 'fr';
@@ -13,8 +15,11 @@ export function useLang(): Lang {
   return language === 'fr' ? 'fr' : 'en';
 }
 
-/** Server refusal or failure as one readable line (403/503 already worded by the gateway). */
-export const failText = (e: unknown, lang: Lang) => errorText(e, lang);
+/** Server refusal or failure as one readable line, in the same words as the drawn pages; never a code. */
+export const failText = (e: unknown, lang: Lang) => {
+  const w = refusalFor(e);
+  return w ? bi(w, lang) : e instanceof ApiError ? refusalWords(e.status, e.message, lang === 'fr') : refusalWords(500, undefined, lang === 'fr');
+};
 
 export type Load<T> = { kind: 'loading' } | { kind: 'ok'; value: T } | { kind: 'fail'; message: string };
 
@@ -66,5 +71,6 @@ export function Row({ k, title, lines, badge, onPress, hint }: { k: Kit; title: 
   );
 }
 
-export const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+/** Hospital time, in the language of the app. */
+export const when = (iso?: string | null) => showDateTime(iso, currentRequestLanguage()) || '—';
 export const shortId = (id?: string | null) => (id ? id.slice(0, 8) : '—');

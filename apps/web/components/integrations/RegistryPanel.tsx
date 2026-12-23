@@ -1,4 +1,5 @@
 "use client";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {Archive,CalendarClock,LogIn,Play,Plus,Power,RefreshCw,RotateCcw,Send,Trash2} from "lucide-react";
 import {showTime} from "../../lib/facility-profile";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -62,7 +63,7 @@ export function RegistryPanel({lang}:{lang:Locale}){
   const res=await Promise.all(names.map(n=>api<Any[]>("GET",n,{query:{limit:50}})));
   const bad=res.find(r=>!r.ok);
   if(bad&&!bad.ok){
-   setState(bad.status===401?"signin":bad.status===403?"forbidden":"error");return;
+   setState(bad.status===401?stayOpen("ready","signin"):bad.status===403?"forbidden":"error");return;
   }
   const d=res.map(r=>r.ok?r.data:[]);
   setLists({types:d[0],sched:d[1],att:d[2],dead:d[3]});setState("ready");

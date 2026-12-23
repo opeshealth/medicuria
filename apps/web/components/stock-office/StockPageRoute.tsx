@@ -25,7 +25,7 @@ export async function guardStockArea(area:"M21"|"M22"){
 export async function StockPageRoute({page}:{page:StockSpecPage}){
  await guardStockArea(areaOf(page));
  const lists=PRINTS[page];
- return <>{!!lists&&<div style={{display:"flex",flexWrap:"wrap",justifyContent:"flex-end",gap:8,padding:"8px 0"}}>{lists.map(([id,...label])=><PrintListLink key={id} list={id} label={label}/>)}</div>}{pageOf(page)}</>;
+ return <>{pageOf(page)}{/* After the page: the drawn head stays first. */}{!!lists&&<div style={{display:"flex",flexWrap:"wrap",justifyContent:"flex-end",gap:8,padding:"8px 0"}}>{lists.map(([id,...label])=><PrintListLink key={id} list={id} label={label}/>)}</div>}</>;
 }
 function pageOf(page:StockSpecPage){
  if(LIVE.includes(page))return <StockLivePage page={page as LivePage}/>;

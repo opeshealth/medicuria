@@ -1,0 +1,19 @@
+# Steps on the server that already runs
+
+A new hospital gets all of this from `install-hospital.sh`. An installation made earlier keeps its settings until a person runs these steps. Nothing here has been run.
+`$S` is `deploy/synthetic` of the running release, `/opt/medicuria/live.env` the settings file. Do one step at a time, in this order.
+
+| # | What | Command | Effect on staff |
+|---|---|---|---|
+| 1 | Passphrase, once. Two named people each keep a copy away from the server | `( umask 077; openssl rand -hex 24 > /root/medicuria-backup-passphrase )` | None |
+| 2 | Release backups encrypted, the newest five kept | add to live.env: `MEDICURIA_BACKUP_PASSPHRASE_FILE=/root/medicuria-backup-passphrase` and `MEDICURIA_DEPLOY_KEEP_BACKUPS=5` | None. **The next release removes older release backups: copy away any that must stay** |
+| 3 | A second place, mounted on the server, writable for user 10001 | add to live.env: `MEDICURIA_BACKUP_NETWORK_DIR=/mnt/<share>` or `MEDICURIA_BACKUP_OFFSITE_DIR=/mnt/<place>` | None. The backup screen sees it after the next release |
+| 4 | The nightly backup | `set -a; . /opt/medicuria/live.env; set +a; export MEDICURIA_BACKUP_DIR=/opt/medicuria/backups MEDICURIA_HOSPITAL_ENV=/opt/medicuria/live.env; bash $S/backup-schedule.sh` then the same with `--install` | None. The line names the release folder: repeat after a release, or run it from the `current` link |
+| 5 | One set now, and check it | `bash $S/backup-nightly.sh && bash $S/restore-server.sh /opt/medicuria/backups/medicuria-<stamp>.sha256 --check` | None |
+| 6 | Restart of a service that hangs | `bash $S/restart-unhealthy.sh --install` (away again: `--remove`) | None until a service hangs |
+| 7 | Memory limits | `docker stats --no-stream` on a busy day first. Every service must be well under its limit in `compose.limits.yaml`. Then add `MEDICURIA_MEMORY_LIMITS=1` to live.env | From the next release. A service over its limit is restarted |
+| 8 | The database in a named volume | [NAMED_DATABASE_VOLUME.md](../../../deploy/recovery/NAMED_DATABASE_VOLUME.md), after step 5 | The system stops for the move. Choose a quiet hour |
+| 9 | Corrected identities and deaths reach scheduling | Nothing by hand: the next `deploy/release/deploy.sh` makes the service login. After it, `check-links.sh` shows no line about scheduling | None |
+
+The settings file of step 4 goes into the encrypted set. When it holds a password, it is protected as the secrets are.
+Step 4 on `current`: `backup-schedule.sh` writes the real folder of the release, so a removed release folder stops the backup. Keep the folder, or repeat step 4 after each release.

@@ -32,7 +32,10 @@ public final class MedicationModel {
   public boolean sameUnit(Quantity o){return unitSystem.equals(o.unitSystem)&&unitCode.equals(o.unitCode);}
  }
  public record OrderInput(UUID patientId,UUID encounterId,UUID formularyEntryId,long formularyVersion,String priority,Quantity dose,Coding route,Coding frequency,boolean asNeeded,Quantity duration,Quantity dispense,UUID indicationDiagnosisId,String indicationText,Quantity weight){}
- public record OrderContent(OrderInput in,String display,String formSystem,String formCode,boolean highAlert){}
+ /** controlled: the formulary marked the medicine as controlled when the order was written; false says nothing about older orders, whose names the database checks (V1390). */
+ public record OrderContent(OrderInput in,String display,String formSystem,String formCode,boolean highAlert,boolean controlled){
+  public OrderContent(OrderInput in,String display,String formSystem,String formCode,boolean highAlert){this(in,display,formSystem,formCode,highAlert,false);}
+ }
  public record ReconLine(String sourceType,String sourceRef,UUID formularyEntryId,Long formularyVersion,String reportedText,String doseText,Instant lastDoseAt,boolean discrepancy,String discrepancyNote,String disposition){}
 
  public static BigDecimal decimal(String s){

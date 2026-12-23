@@ -1,6 +1,6 @@
 "use client";
 // What is known about one data breach (an INCIDENT case): when it was found, what and how many, who was told. Entries are only added.
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {Save} from "lucide-react";
 import {FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote} from "../dashboards/kit";
 import {failureText,type Locale} from "../../lib/privacy/strings";
@@ -22,8 +22,10 @@ export function BreachRecord({caseId,lang,open,when}:{caseId:string;lang:Locale;
  const [form,setForm]=useState(blank);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState<string|null>(null);
+ const shownCase=useRef(caseId);shownCase.current=caseId;
  const load=useCallback(async()=>{
   const r=await call<Entry[]>("GET","cases/"+caseId+"/breach");
+  if(shownCase.current!==caseId)return;
   if(r.ok){
    setRows(r.data);const last=r.data[0];
    // The next entry starts from what is already known, so a later step only adds its own date.

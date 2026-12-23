@@ -5,6 +5,7 @@ on:
     paths: &paths
       - 'apps/staff-mobile/**'
       - 'apps/patient-mobile/**'
+      - 'apps/workforce-mobile/**'
       - 'packages/mobile-runtime/**'
       - 'packages/offline-device-sdk/**'
       - 'packages/ux-core/**'
@@ -49,3 +50,25 @@ jobs:
         run: |
           (cd apps/staff-mobile && npx --no-install expo export --platform android)
           (cd apps/patient-mobile && npx --no-install expo export --platform android)
+  workforce:
+    name: Workforce app typecheck, tests, advisories and Android export
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/workforce-mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+      # The app has its own lock (another Expo SDK than the two older apps), so it installs from its own folder.
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - name: Android export with stand-in addresses, no native toolchain or device involved
+        env:
+          EXPO_PUBLIC_MEDICURIA_SERVER: https://hospital.invalid
+          EXPO_PUBLIC_MEDICURIA_CLIENT_ID: ci
+          EXPO_PUBLIC_MEDICURIA_GATEWAY_AUDIENCE: ci
+        run: npx --no-install expo export --platform android

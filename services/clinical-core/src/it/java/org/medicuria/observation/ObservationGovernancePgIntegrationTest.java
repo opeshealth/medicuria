@@ -110,6 +110,19 @@ final class ObservationGovernancePgIntegrationTest {
   refused("policy_not_active",()->svc(checker).retire(checker,v2.id(),now));
  }
 
+ /** A limit on SPO2 judges the room-air and on-oxygen readings of the ward as it does at triage; other codes, units and kinds stay exact. */
+ @Test void aLimitOnOxygenSaturationReachesTheWardReadings()throws Exception{
+  ready();fixtures();var me=who();var s=svc(me);
+  for(var k:List.of(PolicyKind.CRITICAL,PolicyKind.PLAUSIBILITY)){
+   var p=s.propose(me,UUID.randomUUID(),new ObservationGovernanceJdbc.PolicyProposal(k,"SPO2","unit-x",new BigDecimal("5"),null,null,null,"Synthetic governance record #1",null),now);
+   s.activate(me,p.id(),"cited record read",now);
+  }
+  for(var code:List.of("SPO2_ROOM_AIR","SPO2_ON_OXYGEN"))
+   assertEquals(List.of(PolicyKind.CRITICAL),s.active(tenant,fac,code,"unit-x").stream().map(ActivePolicy::kind).toList(),code);
+  assertEquals(2,s.active(tenant,fac,"SPO2","unit-x").size());
+  assertEquals(0,s.active(tenant,fac,"SPO2_ROOM_AIR","other-unit").size());assertEquals(0,s.active(tenant,fac,"code-x","unit-x").size());
+ }
+
  @Test void rejectionNeedsAReasonAndADifferentPersonAndInvalidShapesAreRefused()throws Exception{
   ready();fixtures();askForASecondPerson();var maker=who();var checker=who();var s=svc(maker);
   var p=s.propose(maker,UUID.randomUUID(),range(PolicyKind.PLAUSIBILITY,"0","10"),now);

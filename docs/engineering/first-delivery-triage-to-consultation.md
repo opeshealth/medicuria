@@ -118,6 +118,8 @@ Faults the run found in the application, each fixed test first:
 
 ## 10. Not proven, and what remains blocked
 - **Same-day patients and consent.** A chart read needs an active consent directive for the patient (privacy service, three different members of staff: create, check, activate). A patient registered today has none: the doctor can call, start and finish, but the chart is refused (step 11: visit summary 404, the screen says the visit is not in the doctor's care). The rule is unchanged by this delivery. How consent for care is recorded at registration is the owner's decision; until then the path is complete only for patients who hold a directive.
+  - **Changed on 22 December 2026 (owner):** consent is a hospital setting, off by default. It no longer keeps a doctor or nurse out of a record. The sentences above describe the first delivery.
+- **Accounts for the staff of this path (owner, 22 December 2026).** There is no "access administrator" job. The administrator adds a person, Human Resources approves; who approves is the setting `m33.staff.accountApprover`. See [SPEC-job-roles.md](../specs/SPEC-job-roles.md), owner decision 8.
 - Denial for another facility is proven in the PostgreSQL integration tests, not in the browser: the stack has one facility.
 - Wrong-role answers through the web service are 404 or 401; the contract documents 403 for the clinical service itself.
 - The acuity policy routes are wired in the production composition root only; on the synthetic stack the nurse's page says the policy could not be read.

@@ -8,7 +8,7 @@ import org.medicuria.security.TrustedAccessContext;
 
 /**
  * What M04 asks of others when a stay ends or a discharge is taken back. Everything runs on the caller's connection, in the transaction that frees the
- * bed; an exception undoes the whole step. The composition roots wire the implementations; {@link #NONE} does nothing (tests of the bed work alone).
+ * bed or records the death (also in the emergency room and at the records office); an exception undoes the whole step. The composition roots wire the implementations; {@link #NONE} does nothing (tests of the bed work alone).
  */
 public interface StayEnding {
  /**

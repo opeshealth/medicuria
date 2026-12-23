@@ -76,3 +76,19 @@
 @media(forced-colors:active){
  .pickerSubmit{border:2px solid ButtonText}
 }
+
+/* Staff app: the code to scan on a computer or tablet, the button alone on a phone, which cannot scan its own screen. */
+.app{display:flex;align-items:center;gap:var(--space-4);margin:var(--space-3) 0;padding:var(--space-3);border:1px solid var(--sidebar-muted);border-radius:var(--radius-control);color:var(--sidebar-fg)}
+/* The gate sizes every svg as an icon; #gate here lets the code keep its own size. */
+:global(#gate.gx) .app .appCode{flex:none;width:112px;height:112px;background:var(--surface);fill:var(--navy);border-radius:var(--radius-control)}
+.appWords{min-width:0;font-size:var(--type-helper)}
+.appWords p{margin:var(--space-1) 0 0;color:inherit}
+.appTap{display:none}
+.appButton{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);color:var(--sidebar-fg);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.appButton:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:600px){
+ :global(#gate.gx) .app .appCode,.appScan{display:none}
+ .appTap{display:block}
+ .appButton{min-height:var(--control-height-bedside)}
+}
+@media print{.app{display:none}}

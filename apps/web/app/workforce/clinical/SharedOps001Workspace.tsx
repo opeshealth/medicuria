@@ -1,4 +1,5 @@
 "use client";
+import {rememberPatientNumbers,patientNumberSearch} from "../../../lib/registry/patient-number.mjs";
 import {DateInput} from "../../../components/ui/DateInput";
 import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
 import Link from "next/link";
@@ -109,16 +110,17 @@ function PatientLookup({locale}:{locale:Locale}){
   if(!q&&!dob&&!phone){setStatus("invalid");return;}
   const ctl=new AbortController();ctrl.current=ctl;setStatus("loading");
   try{
-   // The registry serves search as POST "search" with the text in the body (never the URL); it matches on legal name and date of birth only.
+   // The registry serves search as POST "search" with the text in the body (never the URL); it matches on the patient number, or on legal name and date of birth.
    if(!q&&!dob){setStatus("invalid");return;}
    const r=await fetch("/api/registry/proxy/search",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",signal:ctl.signal,
     headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":uuidV4(),...csrfHeader()},
-    body:JSON.stringify({...(q?{legalName:q}:{}),...(dob?{dateOfBirth:dob}:{})})});
+    body:JSON.stringify(patientNumberSearch(q)??{...(q?{legalName:q}:{}),...(dob?{dateOfBirth:dob}:{})})});
    if(ctl.signal.aborted)return;
    if(r.status===401){setStatus("signin");return;}
    if(r.status===403||r.status===404){setStatus("denied");return;}
    if(!r.ok){setStatus("unavailable");return;}
    const dto:unknown=await r.json();
+   rememberPatientNumbers(dto);
    if(ctl.signal.aborted)return;
    const raw=Array.isArray(dto)?dto:Array.isArray((dto as {items?:unknown[]})?.items)?(dto as {items:unknown[]}).items:[];
    setMatches(raw.map((row:unknown)=>{

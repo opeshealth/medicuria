@@ -113,6 +113,11 @@ public class PrivacyApi {
        @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody RetentionPolicy req){
   return reply(store.createPolicy(actor(jwt),key(key),req));
  }
+ /** The usual periods, as drafts for another person to check. */
+ @PostMapping("/retention-policies/usual")
+ public ResponseEntity<Object> usualPolicies(@AuthenticationPrincipal Jwt jwt,@RequestHeader(value="Idempotency-Key",required=false)String key){
+  return reply(store.proposeUsualPolicies(actor(jwt),key(key)));
+ }
  @PostMapping("/retention-policies/{id}/activate")
  public ResponseEntity<Object> activatePolicy(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
        @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Version req){

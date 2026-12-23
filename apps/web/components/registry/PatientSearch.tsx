@@ -62,7 +62,7 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
     if(epoch!==generation.current)return;
     found=one?[one]:[];
    }else{
-    const body=q.kind==="phone"?phoneSearchRequest(q.phone,dob):searchRequest(q.legalName,dob);
+    const body=q.kind==="number"?{patientNumber:q.patientNumber}:q.kind==="phone"?phoneSearchRequest(q.phone,dob):searchRequest(q.legalName,dob);
     const r=await bff<{items:Hit[]}>("registry","POST","search",{body});
     if(epoch!==generation.current)return;
     if(!r.ok){setState(fail(r.status,r.error));return;}

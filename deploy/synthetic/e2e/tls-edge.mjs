@@ -7,6 +7,7 @@ import http2 from "node:http2";
 import { WEB_HOST, writeAuthNavigationError } from "./auth-navigation.mjs";
 import { closeFormAction, edgeRoutes } from "./edge-routes.mjs";
 import { writeUpdatingPage } from "./updating-page.mjs";
+import { clientAddress } from "./client-address.mjs";
 
 const dir = "/run/medicuria/";
 const PUBLIC_PORT = /^[0-9]{2,5}$/.test(process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "") ? process.env.MEDICURIA_SYNTHETIC_WEB_PORT : "13443";
@@ -15,6 +16,8 @@ const routing = { webHost: WEB_HOST, issuer: process.env.MEDICURIA_SYNTHETIC_ISS
 const privatePick = edgeRoutes(routing), publishedPick = edgeRoutes({ ...routing, publishedOnly: true });
 // The compose file publishes this port to other devices. It serves the web host only; 443, 8443 and the public port number stay on the private network.
 const PUBLISHED_PORT = 8444;
+// Install setting, on only where nothing but the hospital's own reverse proxy can reach the published port (compose.live.yaml).
+const BEHIND_PROXY = process.env.MEDICURIA_EDGE_BEHIND_PROXY === "1";
 // Largest request body taken from another device (install setting). Uploads are limited further by the service that stores them.
 const MAX_BODY = Number(process.env.MEDICURIA_EDGE_MAX_BODY_BYTES || "209715200") || 209715200;
 
@@ -44,8 +47,9 @@ const handler = (req, res, pick, published) => {
     if (!route) { res.statusCode = 421; res.end(); return; }
     if (published && Number(req.headers["content-length"] || 0) > MAX_BODY) { res.statusCode = 413; res.end(); return; }
     const headers = { ...inbound, "x-forwarded-proto": "https", "x-forwarded-host": hostHeader };
-    // Staff sign-in limits tries per device address: it gets the address this edge saw, never one the browser wrote.
-    if (route.host === "staff-signin") headers["x-forwarded-for"] = req.socket.remoteAddress || "";
+    // Staff sign-in limits tries per device address: it gets the address this edge saw, or the one the hospital's own proxy in front of the
+    // published port saw (install setting, off by default). Never one the browser wrote.
+    if (route.host === "staff-signin") headers["x-forwarded-for"] = clientAddress(req.socket.remoteAddress, req.headers["x-forwarded-for"], published && BEHIND_PROXY);
     // The issuer speaks TLS with a certificate from this stack's CA, for its own name; it is checked, never skipped.
     if (route.tls) headers.host = route.host;
     const request = route.tls

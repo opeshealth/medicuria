@@ -102,6 +102,18 @@ async function imaging() {
     must(await checker.post(`/api/imaging/proxy/config/${id}/approve`, {}), "approve");
     return "approved";
   });
+  // The doctor chooses a scan from the examinations the hospital offers. The two priced ones are offered here when the reference list holds them; a hospital's own choice stays.
+  await step("imaging examinations offered", async () => {
+    const admin = await signIn("orgeditor"), list = "/api/content/proxy/stock-list/imaging", add = [];
+    for (const refCode of ["SYN-CXR", "SYN-US"]) {
+      const row = must(await admin.get(`${list}?size=100&q=${refCode === "SYN-CXR" ? "chest" : "abdominal"}`), "list").items.find(x => x.refCode === refCode);
+      if (row && !row.selected) add.push(refCode);
+      if (!row) console.log(`  ${refCode} is not in the reference list of examinations`);
+    }
+    if (!add.length) return "nothing to add";
+    must(await admin.post(list + "-selections", {add, remove: []}), "offer");
+    return "offered " + add.join(", ");
+  });
 }
 
 // ---- M30 formulary (code system, one published version, entries approved and activated)

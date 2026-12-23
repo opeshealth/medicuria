@@ -11,7 +11,8 @@
  * Open and View open the result drawer (drawn/ResultReviewDrawer), which acknowledges and then opens the next one. Where the three extra lists open
  * (Laboratory reports, Imaging requests, Imaging reports) is a hospital setting (doctorDesk.resultLists).
  */
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
+import {useSearchParams} from "next/navigation";
 import {AlertTriangle,BarChart3,Bell,Building2,Clock,Dot,Droplet,Eye,FileText,FlaskConical,HeartPulse,IdCard,Inbox,List,ListChecks,MousePointerClick,PieChart,Radiation,ScanLine,User,Waves} from "lucide-react";
 import {ResultReviewDrawer} from "./drawn/DoctorOrderForms";
 import {useToast,type Icon} from "./drawn/Kit";
@@ -32,7 +33,9 @@ import {StateMessage} from "../kit";
 import {plainCode} from "../../../lib/dashboards/plain-code";
 import {DrawnCard,DrawnHead,DrawnTabs,DrawnTools,ThIcon,drawn} from "./DrawnPage";
 import {Dw2Page} from "./Dw2Page";
-import {CountRing,CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
+import {CountRing,CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,shownPhase,useJsonRead,type ReadPhase} from "./DrawnMore";
+import {resultId,takeResult} from "../../../lib/dashboards/open-result";
+import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 
 type Lang="en"|"fr";
 type Tab="review"|"critical"|"waiting"|"reviewed"|"labReports"|"imgRequests"|"imgReports";
@@ -43,7 +46,7 @@ const TEXT={
   deptLab:"Laboratory",deptImaging:"Radiology",deptHeart:"Cardiology",toReview:"to review",
   list:"Results to review",criticalList:"Critical results",num:"#",patient:"Patient",mrn:"MRN",result:"Result",time:"Time",flag:"Flag",action:"Action",open:"Open",
   flagCritical:"Critical",flagNew:"New",labResult:"Laboratory result",imagingResult:"Imaging report",search:"Search this list",showing:"Showing {a}–{b} of {n}",
-  none:"No result is waiting for your review.",reading:"Reading results…",
+  none:"No result is waiting for your review.",reading:"Reading results…",notListed:"The result of this message is not in your lists. It may have been withdrawn, or the patient is no longer in your care.",
   failed:"Some results could not be read. This does not mean there are none: {which}.",denied:"Your role cannot read: {which}.",
   srcLab:"laboratory",srcImaging:"imaging",
   waitingNotYet:"The results you are waiting for could not be read. This does not mean there are none.",waitingNone:"No laboratory result is awaited.",test:"Test",due:"Due",overdue:"Overdue",waitTitle:"Requested, not back yet",request:"Request",sent:"Sent",department:"Department",remind:"Remind",reminded:"Reminder sent to the department.",remindFailed:"The reminder was not sent: ",remindTitle:"Result still awaited",chaseFailed:"The reminder was sent, but it could not be noted on the laboratory’s list.",waitPart:"Only the first {n} awaited laboratory results are shown.",
@@ -55,7 +58,7 @@ const TEXT={
   deptLab:"Laboratoire",deptImaging:"Radiologie",deptHeart:"Cardiologie",toReview:"à examiner",
   list:"Résultats à lire",criticalList:"Résultats critiques",num:"N°",patient:"Patient",mrn:"N° de dossier",result:"Résultat",time:"Heure",flag:"Alerte",action:"Action",open:"Ouvrir",
   flagCritical:"Critique",flagNew:"Nouveau",labResult:"Résultat de laboratoire",imagingResult:"Compte rendu d’imagerie",search:"Chercher dans la liste",showing:"Affichage de {a} à {b} sur {n}",
-  none:"Aucun résultat n’attend votre examen.",reading:"Lecture des résultats…",
+  none:"Aucun résultat n’attend votre examen.",reading:"Lecture des résultats…",notListed:"Le résultat de ce message n’est pas dans vos listes. Il a peut-être été retiré, ou vous ne suivez plus ce patient.",
   failed:"Certains résultats n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a aucun : {which}.",denied:"Votre rôle ne peut pas lire : {which}.",
   srcLab:"laboratoire",srcImaging:"imagerie",
   waitingNotYet:"Les résultats attendus n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a aucun.",waitingNone:"Aucun résultat de laboratoire attendu.",test:"Examen",due:"Prévu",overdue:"En retard",waitTitle:"Demandés, pas encore rendus",request:"Demande",sent:"Envoyée",department:"Service",remind:"Relancer",reminded:"Rappel envoyé au service.",remindFailed:"Le rappel n’a pas été envoyé : ",remindTitle:"Résultat toujours attendu",chaseFailed:"Le rappel est envoyé, mais il n’a pas pu être noté sur la liste du laboratoire.",waitPart:"Seuls les {n} premiers résultats de laboratoire attendus sont affichés.",
@@ -169,7 +172,8 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const facts=useJsonRead<Record<string,OrderFact>>("/api/lab/proxy/orders",parseOrderFacts,again);
  // Reviewed: what this doctor reviewed, and the critical laboratory values they acknowledged before the reviews were kept.
  const reviews=useJsonRead<Reviews>(REVIEWS_URL,parseReviews,again),acked=useJsonRead<Acked[]>("/api/lab/proxy/critical",parseAcked,again);
- const reads:[string,ReadPhase][]=[[t.srcLab,critical.phase],[t.srcLab,lab.phase],[t.srcImaging,imaging.phase]];
+ // A list that reads itself again keeps its rows on screen.
+ const labPhase=shownPhase(lab),imagingPhase=shownPhase(imaging),reads:[string,ReadPhase][]=[[t.srcLab,shownPhase(critical)],[t.srcLab,labPhase],[t.srcImaging,imagingPhase]];
  // Blood bank (M15) results of the patients this doctor asked blood for; refused when the viewer lacks m15:read, and then nothing is shown.
  const blood=useJsonRead<Blood[]>("/api/blood-bank/proxy/lab-results?limit=200",parseBlood,again),askedBlood=useJsonRead<Asked[]>("/api/blood-bank/proxy/requests?limit=200",parseAsked,again);
  const myBlood=useMemo(()=>{const mine=new Set((askedBlood.data??[]).filter(x=>!!me&&x.by===me).map(x=>x.patientId));return (blood.data??[]).filter(b=>mine.has(b.patientId));},[blood.data,askedBlood.data,me]);
@@ -195,6 +199,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const waits:Wait[]=[...expected.rows.map((w):Wait=>({key:w.itemId,patientId:w.patientId,request:facts.data?.[w.orderId]?.test[w.testCode]??plainCode(w.testCode,lang),sent:facts.data?.[w.orderId]?.at??null,dept:t.deptLab,late:w.timing==="OVERDUE",lab:w})),
   ...(imgReq.data??[]).filter(x=>!!me&&x.by===me&&!x.cancelled&&["REQUESTED","SCHEDULED","ACQUIRED","REPORTED"].includes(x.state)).map((x):Wait=>({key:x.id,patientId:x.patientId,request:x.study,sent:x.at||null,dept:t.deptImaging,late:false,lab:null}))]
   .sort((a,b)=>Number(b.late)-Number(a.late)||(Date.parse(a.sent??"")||0)-(Date.parse(b.sent??"")||0));
+ useAutoRefresh(()=>setAgain(n=>n+1),!opened);
  const [sending,setSending]=useState("");
  /** Remind: an internal message to the department's role; for a laboratory result it is then noted on the laboratory's own list (chase). */
  const remind=async(w:Wait)=>{
@@ -236,11 +241,34 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
   setOpened(next?{item:toItem(next),done:null}:null);
   say(fill(t.doneOne,{n:name(item.patientId)}));
  };
+ // One result named by a message of the bell (?result=) or by a press on My work opens by itself, once. The number leaves the address at once.
+ const inAddress=resultId(useSearchParams()?.get("result")),[wanted,setWanted]=useState<string|null>(null),[missing,setMissing]=useState(false),readSince=useRef(false);
+ useEffect(()=>{
+  const id=inAddress??takeResult();
+  if(!id)return;
+  readSince.current=false;setMissing(false);setWanted(id);setAgain(n=>n+1);
+  if(inAddress)window.history.replaceState(window.history.state,"",window.location.pathname);
+ },[inAddress]);
+ useEffect(()=>{
+  if(!wanted)return;
+  // Answered from lists read after the press, never from those of half a minute ago: the message may be newer than they are.
+  const reads=[critical,lab,imaging,reviews];
+  if(reads.some(r=>r.phase==="reading")){readSince.current=true;return;}
+  if(!readSince.current)return;
+  // What is still to review first (critical before the rest); then what this doctor reviewed; then a report a colleague has already read.
+  const mine=all.find(r=>r.item.sourceId===wanted),past=mine?undefined:done.find(v=>v.sourceId===wanted);
+  const other=mine||past?undefined:[...(lab.data??[]),...(imaging.data??[])].find(r=>r.item.sourceId===wanted);
+  if(mine||other)setOpened({item:toItem((mine??other)!),done:null});
+  else if(past)setOpened({item:doneItem(past),done:{action:past.action}});
+  else setMissing(true);
+  setWanted(null);
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[wanted,all,done,critical.phase,lab.phase,imaging.phase,reviews.phase]);
  const doneShown=done.filter(v=>!q||[name(v.patientId),testName(v)].some(x=>x.toLocaleLowerCase().includes(q)));
  // The three extra lists: from More in the page head, or beside the four tabs when the hospital sets it (doctorDesk.resultLists). One that is open keeps its tab.
- const extraLists=[{key:"labReports" as const,label:t.labReports,icon:FlaskConical,count:lab.phase==="ready"?(lab.data??[]).length:undefined},
-  {key:"imgRequests" as const,label:t.imgRequests,icon:ScanLine,count:imgReq.phase==="ready"?(imgReq.data??[]).length:undefined},
-  {key:"imgReports" as const,label:t.imgReports,icon:ScanLine,count:imaging.phase==="ready"?(imaging.data??[]).length:undefined}];
+ const extraLists=[{key:"labReports" as const,label:t.labReports,icon:FlaskConical,count:labPhase==="ready"?(lab.data??[]).length:undefined},
+  {key:"imgRequests" as const,label:t.imgRequests,icon:ScanLine,count:shownPhase(imgReq)==="ready"?(imgReq.data??[]).length:undefined},
+  {key:"imgReports" as const,label:t.imgReports,icon:ScanLine,count:imagingPhase==="ready"?(imaging.data??[]).length:undefined}];
  // A critical imaging finding is acknowledged by the doctor on M12-S01; M12-S07 is the radiologist's verification queue.
  const screenOf=(r:Row)=>r.source==="imaging"?"M12-S01":r.critical?"M11-S08":"M11-S09";
  const anyReady=reads.some(([,p])=>p==="ready");
@@ -248,12 +276,13 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
   <DrawnHead icon={Inbox} title={t.title} line={t.line} id="results-title" actions={<PageMore lang={lang} screens={["M11-S09","M12-S07"]}
    items={desk.resultLists==="TABS"?[]:extraLists.map(x=>({key:x.key,icon:x.icon,label:x.label+(x.count===undefined?"":" ("+x.count+")"),onClick:()=>{setTab(x.key);setQuery("");}}))}/>}/>
   {toast}
+  {missing&&<StateMessage kind="empty" message={t.notListed}/>}
   {opened&&<ResultReviewDrawer key={opened.item.key} lang={lang} item={opened.item} who={who[opened.item.patientId]} desk={desk} done={opened.done} onClose={()=>setOpened(null)} onReviewed={afterReview}/>}
   <DrawnTabs idPrefix="res" label={t.tabs} active={tab} onChange={v=>{setTab(v);setKind("all");}} tabs={[
    {key:"review",label:t.review,icon:ListChecks,count:anyReady?all.length:undefined},
    {key:"critical",label:t.critical,icon:AlertTriangle,tone:"red",count:anyReady?all.filter(r=>r.critical).length:undefined},
-   {key:"waiting",label:t.waiting,icon:Clock,count:expected.phase==="ready"||imgReq.phase==="ready"?waits.length:undefined},
-   {key:"reviewed",label:t.reviewed,icon:FileText,count:reviews.phase==="ready"||acked.phase==="ready"?done.length:undefined},
+   {key:"waiting",label:t.waiting,icon:Clock,count:expected.phase==="ready"||shownPhase(imgReq)==="ready"?waits.length:undefined},
+   {key:"reviewed",label:t.reviewed,icon:FileText,count:shownPhase(reviews)==="ready"||shownPhase(acked)==="ready"?done.length:undefined},
    ...extraLists.filter(x=>desk.resultLists==="TABS"||x.key===tab),
   ]}/>
   <div id={"res-panel-"+tab} role="tabpanel" aria-labelledby={"res-tab-"+tab} className={drawnMore.page}>
@@ -284,15 +313,15 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
        </tr>;})}</tbody>
       </table></div>
      </>)}
-     {(blood.phase==="failed"||blood.phase==="login"||askedBlood.phase==="failed")&&<NotConnected>{t.bloodNotYet}</NotConnected>}
-     {blood.phase==="ready"&&askedBlood.phase==="ready"&&(kind==="all"||kind==="blood")&&(blood.data??[]).length>myBlood.length&&<p className={drawnMore.none}>{fill(t.bloodOthers,{n:(blood.data??[]).length-myBlood.length})}</p>}
+     {(shownPhase(blood)==="failed"||shownPhase(blood)==="login"||shownPhase(askedBlood)==="failed")&&<NotConnected>{t.bloodNotYet}</NotConnected>}
+     {shownPhase(blood)==="ready"&&shownPhase(askedBlood)==="ready"&&(kind==="all"||kind==="blood")&&(blood.data??[]).length>myBlood.length&&<p className={drawnMore.none}>{fill(t.bloodOthers,{n:(blood.data??[]).length-myBlood.length})}</p>}
     </DrawnCard>
    </>}
    {tab==="waiting"&&<DrawnCard icon={Clock} title={t.waitTitle} titleId="res-wait-h">
     <div aria-live="polite">
      {expected.phase==="reading"&&<StateMessage kind="loading" message={t.reading}/>}
      {expected.phase!=="ready"&&expected.phase!=="reading"&&<StateMessage kind="unavailable" message={expected.phase==="denied"?fill(t.denied,{which:t.srcLab}):t.waitingNotYet}/>}
-     {imgReq.phase!=="ready"&&imgReq.phase!=="reading"&&<StateMessage kind="unavailable" message={fill(imgReq.phase==="denied"||imgReq.phase==="off"?t.denied:t.failed,{which:t.srcImaging})}/>}
+     {imgReq.phase!=="ready"&&imgReq.phase!=="reading"&&<StateMessage kind="unavailable" message={fill(shownPhase(imgReq)==="denied"||shownPhase(imgReq)==="off"?t.denied:t.failed,{which:t.srcImaging})}/>}
     </div>
     {waits.length===0?expected.phase==="ready"&&<p className={drawnMore.none}>{t.waitingNone}</p>:<div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
       <caption className="visually-hidden">{t.waitTitle}</caption>
@@ -305,10 +334,10 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
      </table></div>}
     {expected.more&&<p className={drawnMore.none}>{fill(t.waitPart,{n:expected.rows.length})}</p>}
    </DrawnCard>}
-   {tab==="reviewed"&&<DrawnCard icon={FileText} title={t.reviewed+(reviews.phase==="ready"?" ("+done.length+")":"")} titleId="res-done-h">
-    {reviews.phase==="reading"&&<StateMessage kind="loading" message={t.reading}/>}
+   {tab==="reviewed"&&<DrawnCard icon={FileText} title={t.reviewed+(shownPhase(reviews)==="ready"?" ("+done.length+")":"")} titleId="res-done-h">
+    {shownPhase(reviews)==="reading"&&<StateMessage kind="loading" message={t.reading}/>}
     {reviews.phase!=="ready"&&reviews.phase!=="reading"&&<NotConnected>{t.reviewedPart}</NotConnected>}
-    {done.length===0?reviews.phase==="ready"&&<p className={drawnMore.none}>{t.reviewedNone}</p>:<>
+    {done.length===0?shownPhase(reviews)==="ready"&&<p className={drawnMore.none}>{t.reviewedNone}</p>:<>
      <DrawnTools query={query} onQuery={setQuery} searchLabel={t.search} showing={fill(t.showing,{a:doneShown.length?1:0,b:doneShown.length,n:done.length})}/>
      <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
       <caption className="visually-hidden">{t.reviewed}</caption>
@@ -321,9 +350,9 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
      </table></div></>}
     {reviews.data?.truncated&&<p className={drawnMore.none}>{t.reviewedCut}</p>}
    </DrawnCard>}
-   {tab==="imgRequests"&&<DrawnCard icon={ScanLine} title={t.imgRequests+(imgReq.phase==="ready"?" ("+(imgReq.data??[]).length+")":"")} titleId="res-imgreq-h">
+   {tab==="imgRequests"&&<DrawnCard icon={ScanLine} title={t.imgRequests+(shownPhase(imgReq)==="ready"?" ("+(imgReq.data??[]).length+")":"")} titleId="res-imgreq-h">
     <p className={drawnMore.none}>{t.imgRequestsLine}</p>
-    {imgReq.phase!=="ready"?<StateMessage kind={imgReq.phase==="reading"?"loading":"error"} message={imgReq.phase==="reading"?t.reading:imgReq.phase==="denied"||imgReq.phase==="off"?fill(t.denied,{which:t.srcImaging}):fill(t.failed,{which:t.srcImaging})}/>
+    {shownPhase(imgReq)!=="ready"?<StateMessage kind={shownPhase(imgReq)==="reading"?"loading":"error"} message={shownPhase(imgReq)==="reading"?t.reading:shownPhase(imgReq)==="denied"||shownPhase(imgReq)==="off"?fill(t.denied,{which:t.srcImaging}):fill(t.failed,{which:t.srcImaging})}/>
      :!(imgReq.data??[]).length?<p className={drawnMore.none}>{t.noImgRequests}</p>:<div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
       <caption className="visually-hidden">{t.imgRequests}</caption>
       <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={ScanLine}/>{t.study}</th><th scope="col"><ThIcon icon={Clock}/>{t.requested}</th><th scope="col"><ThIcon icon={Dot}/>{t.state}</th><th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
@@ -332,7 +361,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
        <td data-action=""><PatientTaskLink screen="M12-S02" patient={x.patientId} className={"button-primary "+drawn.rowAction} aria-label={t.openRequest+": "+x.study+", "+name(x.patientId)}><ScanLine aria-hidden="true"/>{t.openRequest}</PatientTaskLink></td></tr>)}</tbody>
      </table></div>}
    </DrawnCard>}
-   {(tab==="labReports"||tab==="imgReports")&&(()=>{const img=tab==="imgReports",rd=img?imaging:lab,rows=(rd.data??[]).filter(r=>!q||[name(r.patientId),what(r)].some(x=>x.toLocaleLowerCase().includes(q)));
+   {(tab==="labReports"||tab==="imgReports")&&(()=>{const img=tab==="imgReports",rd={phase:img?imagingPhase:labPhase,data:img?imaging.data:lab.data},rows=(rd.data??[]).filter(r=>!q||[name(r.patientId),what(r)].some(x=>x.toLocaleLowerCase().includes(q)));
     return <DrawnCard icon={img?ScanLine:FlaskConical} title={(img?t.imgReports:t.labReports)+(rd.phase==="ready"?" ("+(rd.data??[]).length+")":"")} titleId="res-reports-h">
      <p className={drawnMore.none}>{img?t.imgReportsLine:t.labReportsLine}</p>
      {rd.phase!=="ready"?<StateMessage kind={rd.phase==="reading"?"loading":"error"} message={rd.phase==="reading"?t.reading:rd.phase==="denied"||rd.phase==="off"?fill(t.denied,{which:img?t.srcImaging:t.srcLab}):fill(t.failed,{which:img?t.srcImaging:t.srcLab})}/>

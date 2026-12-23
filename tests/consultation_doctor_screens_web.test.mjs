@@ -52,7 +52,7 @@ test("one filled action per row, chosen by the ticket's state and by who started
 });
 
 test("every queue action is one repeatable command, and a lost reply offers Try again with the kept command",()=>{
- assert.match(queue,/queueCommand\(entry,action,newIntentKey\(\),why,pointId\)/);
+ assert.match(queue,/queueCommand\(entry,action,newIntentKey\(\),why,pointId,seen\)/);
  assert.match(queue,/sameCommand\(last\.command,entry,action,why,pointId\)\?last\.command/);
  assert.match(queue,/sendQueueCommand\(command,body=>postQueueAction\(command\.entryId,body\)\)/);
  assert.match(queue,/function tryAgain\(\)\{const last=kept\.current;if\(last\)void send\(last\.entry,last\.command\);\}/);
@@ -132,7 +132,7 @@ test("while the pointer or the focus is in the list a refresh moves no row, and 
  // Finish opens the shared question; only its confirmation sends COMPLETE.
  assert.match(queue,/pressed=\{busy===key\("COMPLETE"\)\} blocked=\{blocked\("COMPLETE"\)\} onPress=\{\(\)=>setFinishing\(e\)\}>\{t\.complete\}<\/RowButton>/);
  assert.match(queue,/<FinishConsultationDialog open=\{finishing!==null\} where="queue" /);
- assert.match(queue,/onConfirm=\{\(\)=>\{if\(finishing\)act\(finishing,"COMPLETE"\);\}\}/);
+ assert.match(queue,/onConfirm=\{seen=>\{if\(finishing\)act\(finishing,"COMPLETE",undefined,undefined,seen\);\}\}/);
  assert.doesNotMatch(queue,/press\(event,e,"COMPLETE"\)/);
  assert.match(queue,/if\(event\.detail<=1\)act\(entry,action\)/,"the second click of a double-click is not a second action");
  assert.doesNotMatch(queue,/RETURN_TO_WAITING|"REQUEUE"/,"no action the contract does not have");

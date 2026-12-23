@@ -115,8 +115,13 @@ public class StaffService {
 
  public Map<String,Object> organisation(Actor a){
   a.require(Perm.STAFF_READ);
-  return db.scoped(a,()->m("departments",db.rows("SELECT id,code,name FROM medicuria_hr.departments ORDER BY code"),
-   "positions",db.rows("SELECT id,code,title,department_id FROM medicuria_hr.positions ORDER BY code")));
+  return db.scoped(a,()->{
+   var settings=FacilitySettings.current(db);String map=FacilitySettings.text(settings,"staff_id_department_letters"),hospital=FacilitySettings.text(settings,"staff_id_prefix");
+   List<Map<String,Object>> departments=db.rows("SELECT id,code,name FROM medicuria_hr.departments ORDER BY code");
+   // The letters a new staff ID of this department starts with: sign-in uses them for a person whose file has no staff ID yet.
+   for(Map<String,Object> d:departments)d.put("staffIdLetters",StaffIds.lettersFor((String)d.get("code"),map,hospital));
+   return m("departments",departments,
+   "positions",db.rows("SELECT id,code,title,department_id FROM medicuria_hr.positions ORDER BY code"));});
  }
 
  // ---------------------------------------------------------------- workforce records
@@ -131,7 +136,7 @@ public class StaffService {
    if(r.hireDate().isAfter(today().plusDays(366)))throw new Violation("effective_date_conflict",List.of("TOO_FAR_AHEAD"));
    if(db.rows("SELECT 1 FROM medicuria_hr.positions WHERE id=? AND department_id=?",r.positionId(),r.departmentId()).isEmpty())throw new Violation("not_found");
    if(r.staffNumber()!=null&&!db.rows("SELECT 1 FROM medicuria_hr.staff WHERE staff_number=?",r.staffNumber()).isEmpty())throw new Violation("duplicate_record");
-   String staffId=nextStaffId(a);
+   String staffId=nextStaffId(a,r.departmentId());
    String staffNumber=r.staffNumber()==null?staffId:r.staffNumber();
    UUID id=UUID.randomUUID();
    db.jdbc.update("INSERT INTO medicuria_hr.staff(id,cell_id,facility_id,staff_id,staff_number,given_name,family_name,status,classification,department_id,position_id,user_ref,hire_date,last_effective_date,version,created_by) "+
@@ -141,11 +146,13 @@ public class StaffService {
    return new Reply(201,staff(a,id));
   });
  }
- /** Next staff ID for this hospital: the facility's prefix setting and the hospital-wide counter (row lock, so never repeated). */
- private String nextStaffId(Actor a){
-  String prefix=FacilitySettings.text(FacilitySettings.current(db),"staff_id_prefix");
+ /** Next staff ID for this hospital: the letters of the person's department and the hospital-wide counter (row lock, so never repeated). */
+ private String nextStaffId(Actor a,UUID department){
+  var settings=FacilitySettings.current(db);
+  String prefix=StaffIds.lettersFor((String)db.one("SELECT code FROM medicuria_hr.departments WHERE id=?",department).get("code"),
+   FacilitySettings.text(settings,"staff_id_department_letters"),FacilitySettings.text(settings,"staff_id_prefix"));
   db.jdbc.update("INSERT INTO medicuria_hr.staff_id_counters(cell_id) VALUES (?) ON CONFLICT DO NOTHING",a.cell());
-  Long next=db.jdbc.queryForObject("UPDATE medicuria_hr.staff_id_counters SET last_value=last_value+1 WHERE cell_id=? RETURNING last_value",Long.class,a.cell());
+  Long next=db.jdbc.queryForObject("UPDATE medicuria_hr.staff_id_counters SET last_value=GREATEST(last_value+1,?) WHERE cell_id=? RETURNING last_value",Long.class,StaffIds.FIRST_NUMBER,a.cell());
   return StaffIds.format(prefix,next);
  }
  /** The code is returned once and stored only as a hash; a replay of the same command confirms the issue with a null code. */

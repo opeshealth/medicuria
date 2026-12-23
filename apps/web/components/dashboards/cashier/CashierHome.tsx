@@ -100,7 +100,7 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
       <Line a={t.startAmount} b={money.one(myShift.openingFloatMinor,myShift.currency)}/>
       <Line a={t.cashTaken} b={money.one(num(myShift.expectedCashMinor)-num(myShift.openingFloatMinor),myShift.currency)}/>
       <Line a={t.inDrawer} b={money.one(myShift.expectedCashMinor,myShift.currency)} total/></>
-      :<><p className={styles.g}>{t.noShift}</p>{shiftHref&&<NavLink href={shiftHref} className="button-primary" data="open-shift"><LockOpen aria-hidden="true" className="icon-sm"/>{t.openShift}</NavLink>}</>)}
+      :<><p className={styles.g} style={{marginBottom:"var(--space-3)"}}>{t.noShift}</p>{shiftHref&&<NavLink href={shiftHref} className="button-primary" data="open-shift"><LockOpen aria-hidden="true" className="icon-sm"/>{t.openShift}</NavLink>}</>)}
     </Card>
     <Card id="alerts" title={t.alerts} t={t}>
      {joined(src.shifts,src.payments)==="loading"?<ReadState phase="loading" t={t} onRetry={refresh} room="6rem"/>

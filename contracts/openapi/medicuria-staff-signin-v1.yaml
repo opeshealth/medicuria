@@ -107,7 +107,7 @@ paths:
                 required: [result, proof, expiresAt]
                 properties:
                   result: {type: string, const: ok}
-                  proof: {type: string}
+                  proof: {type: string, description: 'For MEDICATION_WITNESS the nonce inside begins with JOB- when the approved job of the witness holds medication:witness.'}
                   user_ref: {type: string, format: uuid, description: MEDICATION_WITNESS and PHARMACY_WITNESS only. The witness the proof names.}
                   expiresAt: {type: integer, description: Epoch seconds.}
         '403':
@@ -557,7 +557,7 @@ paths:
   /internal/workforce/settings:
     get:
       operationId: readWorkforceSettings
-      summary: 'Drawing 15 Settings page (V434): the values in force by drawing key (lock, try, len, ema, rev, bk, keep, off, lang, tz, otp, pfx, appr, hrs), the change waiting for a second person, the most recent 50 decided changes and their total count (logTotal). The caller needs M33 ONBOARD authority (identity database).'
+      summary: 'Drawing 15 Settings page (V434): the values in force by drawing key (lock, try, len, ema, rev, lang, tz, otp, pfx, appr, hrs), the change waiting for a second person, the most recent 50 decided changes and their total count (logTotal). The caller needs M33 ONBOARD authority (identity database).'
       security:
       - unlockSecret: []
       parameters:
@@ -604,9 +604,6 @@ paths:
                 len: {type: string, description: 'PIN length, 6 to 8'}
                 ema: {type: string, description: 'Emergency access minutes, 5 to 1440'}
                 rev: {type: string, description: 'Access review every this many months, 1 to 24'}
-                bk: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: Nightly backup time}
-                keep: {type: string, description: 'Backup days kept, 1 to 3650'}
-                'off': {type: string, description: 'Longest offline work in hours, 1 to 720'}
                 lang: {type: string, enum: [fr, en]}
                 tz: {type: string, description: IANA time zone}
                 hrs: {type: string, description: 'Hours after a sign-in when the person must sign in again, 1 to 24 (m33.session.maxHours)'}
@@ -665,6 +662,29 @@ paths:
         '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '403': {description: 'authority_denied', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/workforce/staff-names:
+    post:
+      operationId: readStaffNames
+      summary: 'Name and staff ID of the people named in the call, for the lines of the activity log. Nothing else about them, and no list of everybody. A person of another facility is left out.'
+      description: 'Called by the web server only, with the people and the facility that selectActivityPeople of the audit service answered for the signed-in person. Never reachable from a browser path.'
+      security:
+      - unlockSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [facility_id, user_ref]
+              properties:
+                facility_id: {type: string, format: uuid}
+                user_ref: {type: array, minItems: 1, maxItems: 200, items: {type: string, format: uuid}, description: 'The field is repeated'}
+      responses:
+        '200': {description: 'The people found', content: {application/json: {schema: {type: object, additionalProperties: false, required: [people], properties: {people: {type: array, items: {type: object, additionalProperties: false, required: [user_ref, name, staff_id], properties: {user_ref: {type: string, format: uuid}, name: {type: [string, 'null']}, staff_id: {type: [string, 'null']}}}}}}}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /internal/workforce/staff-accounts:
     get:
       operationId: listStaffAccounts
@@ -707,6 +727,7 @@ paths:
                   description: 'A job code of listStaffJobs, with :head when the person heads the department in it. The field is repeated.'
                   items: {type: string, pattern: '^JOB_[A-Z0-9_]+(:head)?$'}
                 staff_id: {type: string, description: 'Only when HR has already given this person a staff ID; otherwise empty'}
+                staff_id_letters: {type: string, pattern: '^[A-Z]{2,6}$', description: 'The letters of the department (HR setting staff_id_department_letters), used when staff_id is empty. Without them the staff ID starts with the account letters of the sign-in settings'}
                 starts_at: {type: string, format: date-time, description: 'With an offset; empty means now'}
                 ends_at: {type: string, format: date-time, description: 'Optional end of the job'}
       responses:
@@ -945,6 +966,27 @@ paths:
         '409': {description: 'invalid_transition or idempotency_conflict', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '422': {description: 'reason_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/session-start:
+    post:
+      operationId: recordOneClickSignIn
+      summary: 'For the sign-in issuer only: a job account was opened with one click. It is audited (SIGNIN_GRANTED, without a method); a repeated call changes nothing.'
+      security:
+      - redeemSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [user_ref, session_id]
+              properties:
+                user_ref: {type: string, format: uuid, description: The person the session was opened for}
+                session_id: {type: string, pattern: '^[A-Za-z0-9_-]{16,64}$'}
+      responses:
+        '200': {description: Recorded, content: {application/json: {schema: {type: object, required: [recorded], properties: {recorded: {type: boolean, const: true}}}}}}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '503': {description: unavailable, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /internal/session-check:
     post:
       operationId: checkSession

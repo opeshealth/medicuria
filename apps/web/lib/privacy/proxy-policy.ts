@@ -38,7 +38,7 @@ export function isAllowed(method:"GET"|"POST",path:string){
  if(method==="POST"&&(evidenceAction.test(path)||evidenceSettingWrite.test(path)))return true;
  if(method==="GET")return (COLLECTIONS as readonly string[]).includes(path)||
   path==="authorization/evaluate"||path==="disclosure-accounting";
- if(creatable.includes(path)||path==="directives/expire-due")return true;
+ if(creatable.includes(path)||path==="directives/expire-due"||path==="retention-policies/usual")return true;
  const parts=path.split("/");
  if(parts.length!==3||!UUID.test(parts[1]))return false;
  return (transitions[parts[0]]||[]).includes(parts[2]);

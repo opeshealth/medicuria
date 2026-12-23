@@ -12,7 +12,8 @@ import org.medicuria.security.TrustedAccessContext;
 /**
  * M01 keyed-HMAC duplicate-lookup index population service. Runs on a connection bound to the verified scope as the separate
  * indexing role (R030); the clinical runtime role stays read-only on patient_identity_lookup. Fails closed: no usable key
- * (at least 32 bytes) means the service cannot be constructed, and a patient without a known name and date of birth is not indexed.
+ * (at least 32 bytes) means the service cannot be constructed, and a patient without a usable name is not indexed.
+ * A patient registered with an age only is indexed on the name alone, under a mark of its own (REG-13): such a record can be the same person as one with a birth date.
  * Only a 32-byte keyed digest is stored (never the name or date of birth). Key custody/rotation is an external decision.
  */
 public final class PatientLookupIndexer {
@@ -40,7 +41,9 @@ public final class PatientLookupIndexer {
   return n+"|"+dob;
  }
  byte[] token(String legalName,LocalDate dob){
-  String id=normalise(legalName,dob);
+  return keyed(normalise(legalName,dob));
+ }
+ private byte[] keyed(String id){
   if(id==null)return null;
   try{Mac m=Mac.getInstance("HmacSHA256");m.init(new SecretKeySpec(key,"HmacSHA256"));return m.doFinal(("m01-lookup-v1|"+id).getBytes(StandardCharsets.UTF_8));}
   catch(java.security.GeneralSecurityException e){throw new IllegalStateException(e);}
@@ -48,11 +51,17 @@ public final class PatientLookupIndexer {
 
  /** The name as written and with its words in one order: "Mbarga Eric" and "Eric Mbarga" share a token. Empty when the identity is too weak. */
  List<byte[]> tokens(String legalName,LocalDate dob){
-  byte[] written=token(legalName,dob);
-  if(written==null)return List.of();
-  String id=normalise(legalName,dob),words=id.substring(0,id.lastIndexOf('|'));
-  byte[] ordered=token(String.join(" ",Arrays.stream(words.split(" ")).sorted().toList()),dob);
-  return ordered==null||Arrays.equals(written,ordered)?List.of(written):List.of(written,ordered);
+  // Any date gives the same words; without one the mark stands where the date would.
+  String id=normalise(legalName,dob==null?LocalDate.EPOCH:dob);
+  if(id==null)return List.of();
+  String words=id.substring(0,id.lastIndexOf('|')),born=dob==null?"no-birth-date":dob.toString();
+  byte[] written=keyed(words+"|"+born),ordered=keyed(String.join(" ",Arrays.stream(words.split(" ")).sorted().toList())+"|"+born);
+  return Arrays.equals(written,ordered)?List.of(written):List.of(written,ordered);
+ }
+ /** What a search by name and birth date looks for: the records with that date, and those of the same name registered without one. */
+ List<byte[]> searchTokens(String legalName,LocalDate dob){
+  if(dob==null)return List.of();
+  var out=new ArrayList<>(tokens(legalName,dob));out.addAll(tokens(legalName,null));return out;
  }
 
  /** (Re)index one patient at its current revision, replacing earlier tokens of that patient so a corrected identity leaves no stale match. */

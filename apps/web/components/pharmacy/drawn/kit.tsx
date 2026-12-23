@@ -4,15 +4,17 @@
  * the list (search, chips with counts, sortable columns, pages) and the right-hand drawer (#veil/#box). Markup and class order follow the
  * drawing so its own scoped sheet (Dw5) applies as drawn; only the app's section 6 changes are in pharmacy-drawn-overrides.module.css. Icons are Lucide (AGENTS.md section 6) in the Tabler icons' places.
  */
+import {SIGN_IN_AGAIN,stayOpen,useForgetOnNewPerson} from "../../../lib/ui/forget-on-new-person";
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
-import {createContext,useCallback,useContext,useEffect,useId,useMemo,useRef,useState} from "react";
+import {Fragment,createContext,useCallback,useContext,useEffect,useId,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
-import {ArrowUpDown,ChevronLeft,ChevronRight,House as HomeIcon,Lock as LockIcon,LogIn as LogInIcon,X,type LucideIcon} from "lucide-react";
+import {ArrowUpDown,Banknote,ChevronLeft,ChevronRight,House as HomeIcon,Lock as LockIcon,LogIn as LogInIcon,X,type LucideIcon} from "lucide-react";
 import {bff,uuid} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
 import {keepReading,mayReadAgain} from "../../../lib/pharmacy/keep-reading.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {Dw5} from "../../drawn/Dw5";
+import {isPaymentWait,paymentKind,paymentWords,type PaymentFacts} from "../../../lib/payment-state";
 import {css,drawnOverrides as over} from "./dw-classes";
 
 export {css,drawnOverrides} from "./dw-classes";
@@ -41,6 +43,12 @@ const TONES:Record<string,string[]>={Urgent:["Urgent","Stop requested","Recalled
 export function Tag({tone,text}:{tone:string;text?:string}){
  const k=Object.keys(TONES).find(x=>TONES[x].includes(tone))??"Counselling";
  return <span className={cx(css.pill,css[k],tone==="Urgent"&&css.urgentTag)} style={{padding:"0 11px"}}>{text??tone}</span>;
+}
+
+/** Payment of a prescription still to give: green paid, amber to pay or to price, blue when the patient pays later. Nothing for a finished one. */
+export function PaymentTag({r}:{r:PaymentFacts}){
+ const {lang}=useSay(),k=paymentKind(r);
+ return k?<Tag tone={k==="paid"?"Done":k==="later"?"To prepare":"Waiting"} text={paymentWords(r,"pharmacy",lang==="fr")}/>:<>—</>;
 }
 
 /** btn(): a .b button with its icon; `primary` is .b.p. `off` gives the reason it cannot be used, read by screen readers. */
@@ -140,14 +148,18 @@ export function PharmacyFrame({title:given,page,bare,children}:{title:string|rea
  const [lang]=useShellLanguage();
  const notice=useSavedNotice();
  const [blocked,setBlocked]=useState<Blocked>(""),[busy,setBusy]=useState(false);const intents=useRef<Record<string,string>>({});const pending=useRef(false);
- const explain=useCallback((status:number,error:string)=>{if(status===401)setBlocked("signedout");else if(error==="module_not_authorized"||error==="cell_not_integrated")setBlocked("off");else if(status===403&&!ON_THE_FORM.test(error))setBlocked("notallowed");else if(status===0)setBlocked("offline");},[]);
+ const opened=useRef(false);
+ // Another person (or a sign-out): the page starts new, so an open drawer and what was typed in it do not stay for them.
+ const [person,setPerson]=useState(0);
+ useForgetOnNewPerson(()=>{intents.current={};opened.current=false;setBlocked("");setPerson(n=>n+1);});
+ const explain=useCallback((status:number,error:string)=>{if(status===401){if(opened.current){stayOpen("","signedout");notice.fail(SIGN_IN_AGAIN[lang==="fr"?"fr":"en"]);}else setBlocked("signedout");}else if(error==="module_not_authorized"||error==="cell_not_integrated")setBlocked("off");else if(status===403&&!ON_THE_FORM.test(error))setBlocked("notallowed");else if(status===0)setBlocked("offline");},[lang,notice.fail]);
  const outages=useRef(new Set<string>());
- const get=useMemo(()=>Object.assign(async<X,>(route:string)=>{const r=await bff<X>("pharmacy","GET",route);if(!r.ok&&mayReadAgain(r.status,r.error))outages.current.add(route);else outages.current.delete(route);if(r.ok){setBlocked(b=>b==="offline"?"":b);return r.data;}explain(r.status,r.error);return null;},{mayRetry:(route:string)=>outages.current.has(route)}),[explain]);
+ const get=useMemo(()=>Object.assign(async<X,>(route:string)=>{const r=await bff<X>("pharmacy","GET",route);if(!r.ok&&mayReadAgain(r.status,r.error))outages.current.add(route);else outages.current.delete(route);if(r.ok){opened.current=true;setBlocked(b=>b==="offline"?"":b);return r.data;}explain(r.status,r.error);return null;},{mayRetry:(route:string)=>outages.current.has(route)}),[explain]);
  const post=useCallback(async(route:string,body:Record<string,unknown>,secret?:Record<string,string>)=>{
   if(pending.current)return {ok:false,error:"busy"};pending.current=true;setBusy(true);
   const intent=route+" "+JSON.stringify(body);const key=intents.current[intent]??(intents.current[intent]=uuidV4());
   try{const r=await bff<Row>("pharmacy","POST",route,{body:secret?{...body,...secret}:body,idempotencyKey:key});
-   if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];
+   if(r.ok||(r.status!==0&&r.status!==401&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];
    if(!r.ok){explain(r.status,r.error);return {ok:false,error:r.error};}
    if(typeof window!=="undefined")void import("../../../lib/billing-and-cashier/queue-events").then(m=>m.announceQueueChanged());
    return {ok:true,error:"",data:r.data};}finally{pending.current=false;setBusy(false);}
@@ -156,7 +168,7 @@ export function PharmacyFrame({title:given,page,bare,children}:{title:string|rea
   const title=typeof given==="string"?given:say(given[0],given[1]);
  const main=blocked==="signedout"?<><h1 className={over.title}>{say("Signed out","Déconnecté")}</h1><Note tone="warn" icon={LockIcon}>{say("You are signed out.","Vous êtes déconnecté.")}</Note><Bar><B icon={LogInIcon} primary href="/login">{say("Sign in again","Se reconnecter")}</B></Bar></>
   :blocked==="notallowed"||blocked==="off"?<><h1 className={over.title}>{say("Not allowed","Non autorisé")}</h1><Note tone="danger" icon={LockIcon}>{blocked==="off"?say("Dispensing is not switched on in this hospital. An administrator switches it on.","La dispensation n’est pas activée dans cet hôpital. Un administrateur l’active."):say("This is not part of the pharmacist's work.","Ceci ne fait pas partie du travail du pharmacien.")}</Note><Bar><B icon={HomeIcon} primary href="/workforce">{say("Back to the dashboard","Retour au tableau de bord")}</B></Bar></>
-  :<>{bare?<h2>{title}</h2>:<h1 className={over.title}>{title}</h1>}{children}</>;
+  :<>{bare?<h2>{title}</h2>:<h1 className={over.title}>{title}</h1>}<Fragment key={person}>{children}</Fragment></>;
  return <LangContext.Provider value={lang==="fr"?"fr":"en"}><IoContext.Provider value={{get,post,busy,blocked,toast:notice.say,fail:notice.fail}}>
   <Dw5 className={over.host}><div lang={lang} data-pharmacy-page={page}>
    {blocked==="offline"&&<div className="ph-off" role="status">{say("Offline. You can read, but nothing can be changed until the server is back.","Hors ligne. Vous pouvez lire, mais rien ne peut être modifié avant le retour du serveur.")}</div>}
@@ -191,7 +203,7 @@ export function useDrawer(){
 /** A drawer form's own end: the error line (#ph-err) and the one wide action button, as the drawer draws them. */
 export function Ok({err,icon:Icon,children,off,onClick}:{err:string;icon:LucideIcon;children:ReactNode;off?:string|false;onClick:()=>void}){
  const id=useId();
- return <><div className={css.err} role="alert">{err}</div>
+ return <>{isPaymentWait(err)?<div role="status"><Note tone="warn" icon={Banknote}>{err}</Note></div>:<div className={css.err} role="alert">{err}</div>}
   <button type="button" className={cx(css.b,css.p)} style={{width:"100%",justifyContent:"center",marginTop:10}} disabled={Boolean(off)} aria-describedby={off?id:undefined} onClick={onClick}><Icon aria-hidden="true"/><span>{children}</span></button>
   {off&&<span id={id} className={css.srOnly}>{off}</span>}</>;
 }

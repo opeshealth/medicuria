@@ -3,7 +3,8 @@ import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsConfig,opsCheckCsrf,opsCheckOrigin}
  from "../../../../../lib/operations-auth";
-import {safeSegments,allowed,query} from "../../../../../lib/audit/proxy-policy";
+import {safeSegments,allowed,query,limitsOf} from "../../../../../lib/audit/proxy-policy";
+import {lineNames} from "../../../../../lib/audit/line-names.mjs";
 
 type Context={params:Promise<{segments:string[]}>};
 function fail(error:string,status:number){
@@ -53,15 +54,20 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
   }catch{return fail("malformed_request",400);}
   headers["Idempotency-Key"]=key;headers["Content-Type"]="application/json";
  }
+ const limits=limitsOf(route);
  try{
   const res=await fetch(endpoint,{method,headers,body,cache:"no-store",
-   redirect:"error",signal:AbortSignal.timeout(9000)});
+   redirect:"error",signal:AbortSignal.timeout(limits.ms)});
   if(![200,201,400,401,403,404,409,415,422,503].includes(res.status))
    return fail("audit_upstream_unavailable",503);
   const raw=await res.text();
-  if(raw.length>1048576)return fail("response_too_large",503);
+  if(raw.length>limits.bytes)return fail("response_too_large",503);
   let value;
   try{value=JSON.parse(raw);}catch{return fail("audit_protocol_error",503);}
+  if(route==="activity/people"&&res.status===200){
+   const names=await lineNames(value);
+   return NextResponse.json(names.body,{status:names.status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+  }
   return NextResponse.json(value,{status:res.status,headers:{
    "Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
  }catch{return fail("audit_unavailable",503);}

@@ -20,7 +20,7 @@ try {
  await writeFile(loader,`const ts=require(${JSON.stringify(require.resolve("typescript"))});module.exports=function(s){return ts.transpileModule(s,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX}}).outputText;};`);
  await writeFile(css,'module.exports=()=> "export default {};";');
  await writeFile(entry,`import React from "react";import{createRoot}from"react-dom/client";import{ExpectedResultWorklist}from ${JSON.stringify(source)};createRoot(document.getElementById("root")).render(<ExpectedResultWorklist lang={new URLSearchParams(location.search).has("fr")?"fr":"en"}/>);`);
- await new Promise((ok,fail)=>webpack({mode:"production",entry,output:{path:temporary,filename:"bundle.js"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},resolve:{extensions:[".tsx",".ts",".js",".mjs"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{react,"react-dom":dom}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(err,stats)=>err||stats.hasErrors()?fail(err||Error(stats.toString({all:false,errors:true}))):ok()));
+ await new Promise((ok,fail)=>webpack({mode:"production",entry,output:{path:temporary,filename:"bundle.js"},plugins:[new webpack.optimize.LimitChunkCountPlugin({maxChunks:1})],module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},resolve:{extensions:[".tsx",".ts",".js",".mjs"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{react,"react-dom":dom}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(err,stats)=>err||stats.hasErrors()?fail(err||Error(stats.toString({all:false,errors:true}))):ok()));
  const bundle=await readFile(path.join(temporary,"bundle.js"),"utf8");
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
  const page=await browser.newPage();page.setDefaultTimeout(6000);
@@ -33,6 +33,8 @@ try {
   const u=new URL(route.request().url()),method=route.request().method(),j=(status,data)=>route.fulfill({status,json:data});
   if(u.pathname==="/")return route.fulfill({contentType:"text/html",body:'<!doctype html><meta charset="utf-8"><script>window.process={env:{}}</script><div id="root"></div><script src="/bundle.js"></script>'});
   if(u.pathname==="/bundle.js")return route.fulfill({contentType:"application/javascript",body:bundle});
+  // The clock of the hospital comes from its profile; the machine that runs this test may stand in another zone.
+  if(u.pathname==="/api/operations/proxy/M29/facility-profile/display")return j(200,{configured:false,timeZone:"Africa/Douala",values:{}});
   if(u.pathname.includes("/registry/proxy/read/"))return j(200,{patientId:p,legalName:"Synthetic patient"});
   if(u.pathname.endsWith("/practitioners/all"))return deniedDirectory?j(403,{code:"permission_denied"}):j(200,{practitioners:[{practitionerId:sender,displayName:"Sending doctor"},{practitionerId:other,displayName:"Receiving doctor"}]});
   if(!u.pathname.includes("/api/lab/proxy/expected-results/"))return j(404,{code:"not_found"});

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // SYNTHETIC-DATA ONLY. The patient visits staff are trained on, walked through the real screens in a signed-in browser: consultation point and fee,
 // registration with the compulsory identity document and the consent given at the desk, triage, cashier, consultation, laboratory, two medicines
-// from the doctor to the pharmacy, emergency, wrong role.
+// from the doctor to the pharmacy, emergency, wrong role. Payment before the service: a test, a scan and two medicines are each refused unpaid, the
+// cashier takes the money, each queue shows "Paid" and the service is given; an emergency and an admitted patient are served unpaid.
 // Every step under test is clicks and forms. A route that is not a screen is only used where a line below says "prepared"; it is then in the summary.
 // Results: PASS, BROKEN (with the words on the screen and the refused requests) or BLOCKED (an earlier step this one needs did not succeed, or the
 // stack does not offer what it needs). A failure never stops the independent steps. Exit 1 unless every step is PASS.
@@ -17,6 +18,8 @@ const { execFileSync } = require("node:child_process");
 const { setShellLanguage } = require("./helpers/shell-lang.cjs");
 const { fieldByLabel } = require("./helpers/field-by-label.cjs");
 const { personaSignIn } = require("./helpers/persona-sign-in.cjs");
+const { waitUntil } = require("./helpers/wait-until.cjs");
+const { DESK, heldForPayment, takePayment } = require("./helpers/pay-at-cashier.cjs");
 const { WEB_ORIGIN: WEB, WEB_PORT } = require("./helpers/e2e-env.cjs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 
@@ -31,7 +34,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i;
 const ROUTES = {
   settings: "/workforce/facility/facility-hierarchy?view=settings&section=structure",
   billingSetup: "/workforce/billing/prices-and-billing-setup",
-  cashier: "/workforce/billing/cashier-payment",
+  cashier: DESK,
   triage: "/workforce/triage/triage-queue",
   doctor: "/workforce/doctor",
   chart: "/workforce/clinical-notes/clinical-workspace",
@@ -40,15 +43,17 @@ const ROUTES = {
   labBench: "/workforce/laboratory/laboratory-bench-worklist",
   emergencyArrival: "/workforce/emergency?view=arrival",
   pharmacy: "/workforce/pharmacy/dispensing-queue",
+  scans: "/workforce/radiology/arrival-queue",
 };
 // Sign-in names of the synthetic stack (deploy/synthetic/init/personas.catalog). Collecting, receiving and entering, and validating are three people.
 const WHO = { admin: "orgeditor", feeMaker: "billingconfigmaker", feeChecker: "billingconfigchecker", reception: "registrar", nurse: "wardnurse", cashier: "cashier",
-  doctor: "clinician", colleague: "prescriber", collector: "labtech", technician: "labreceiver", validator: "labverifier", emergency: "triagenurse", pharmacist: "pharmacist" };
+  doctor: "clinician", colleague: "prescriber", collector: "labtech", technician: "labreceiver", validator: "labverifier", emergency: "triagenurse", pharmacist: "pharmacist",
+  radiographer: "imagingtech" };
 // Names the set-up gives the doctor and the colleague in the practitioner register (deploy/synthetic/e2e/seed-demo-signing-authority.mjs).
 const DOCTOR_NAME = /Doctor \(consultations\)|^\s*Clinician\b/, COLLEAGUE_NAME = /Doctor \(second physician\)/;
 const FEE_ITEM = "SYN-DEMO-REGISTRATION"; // price item of seed-demo-registration-payments.mjs (an invented price)
 const POINT = { code: "TRAIN_" + uniq.toUpperCase(), en: "SYNTHETIC training room " + uniq, fr: "Salle de formation SYNTHETIC " + uniq };
-const LAB_TEST = "Blood glucose", LAB_VALUE = "5.2";
+const SCAN = "Chest X-ray", LAB_TEST = "Blood glucose", LAB_VALUE = "5.2";
 // Two medicines of the formulary and the code lists of seed-demo-clinical-config.mjs. The first one is signed first and released first.
 const RX = { medicines: ["Paracetamol", "Amoxicillin"], units: "urn:synthetic-demo:units", frequencies: "urn:synthetic-demo:frequencies", quantity: "9" };
 
@@ -224,10 +229,11 @@ async function feeThroughTheScreen(at) {
 
 /* ---------------- 03, 04 reception ---------------- */
 const person = (given, lang, dob) => ({ given: given + uniq, lang, dob, arrivalId: "", patientId: "", caseId: "", encounterId: "", sent: false, opened: false, paid: false, triaged: false });
-const P1 = person("Amina", "en", "01/02/1986"), P2 = person("Bertrand", "en", "05/06/1979"), P3 = person("Clarisse", "en", "11/09/1991"), PF = person("Delphine", "fr", "20/03/1988");
+const P1 = person("Amina", "en", "01/02/1986"), P2 = person("Bertrand", "en", "05/06/1979"), P3 = person("Clarisse", "en", "11/09/1991"), PF = person("Delphine", "fr", "20/03/1988"),
+  P4 = person("Etienne", "en", "07/07/1969"); // arrives as an emergency: pays later
 let documents = 0;
 /** Walk-in, registration with document and consent, then "send to the queue". `document` false = "No document presented". */
-async function registerAndSend(page, s, { document, consent }) {
+async function registerAndSend(page, s, { document, consent, emergency = false }) {
   const t = T[s.lang];
   need(point, "no consultation point to send the patient to (step 01)");
   await go(page, "/workforce?desk=arrivals", s.lang);
@@ -297,11 +303,14 @@ async function registerAndSend(page, s, { document, consent }) {
     must(consentBody.allowed === true, "the record is closed although this hospital does not require consent");
   }
 
-  await page.waitForURL(u => u.searchParams.get("desk") === "identify" && u.searchParams.get("patient") === s.patientId, { timeout: 20000 });
+  // The address names the desk only; the patient travels in the history entry (lib/patient-context/plain-address.ts).
+  await page.waitForURL(u => u.searchParams.get("desk") === "identify" && !u.searchParams.has("patient"), { timeout: 20000 });
+  await waitUntil(page, id => new URL(window.history.state?.__medicuriaRecord ?? "/", location.origin).searchParams.get("patient") === id, s.patientId, 20000);
   const identify = page.locator("[data-reception-identify-page]");
   await identify.locator("[data-reception-service-point]").selectOption(point.id, { timeout: 20000 });
-  await identify.locator("[data-reception-visit-type]").selectOption("NEW_PROBLEM");
-  await identify.locator("[data-reception-payment-intent]").selectOption("SEND_TO_CASHIER");
+  await identify.locator("[data-reception-visit-type]").selectOption(emergency ? "EMERGENCY" : "NEW_PROBLEM");
+  await identify.locator("[data-reception-payment-intent]").selectOption(emergency ? "EMERGENCY_PAY_LATER" : "SEND_TO_CASHIER");
+  if (emergency) await identify.locator("[data-reception-pay-later]").fill("SYNTHETIC emergency, pays later");
   await accepted(await press(page, identify.locator("[data-reception-send-queue]"), /\/arrivals\/[^/]+\/identify$/), "sending the patient on");
   s.sent = true;
   return compulsory ? `without a document type the screen said: "${compulsory.slice(0, 120)}"` : "";
@@ -340,7 +349,8 @@ async function openCard(page, s) {
   await row.locator("[data-nurse-triage-start]").click({ timeout: 15000 });
   const card = page.locator("form[data-nurse-triage-card]");
   await card.waitFor({ timeout: 30000 });
-  s.caseId = new URL(page.url()).searchParams.get("case") || s.caseId;
+  must(!/[0-9a-f]{8}-[0-9a-f]{4}-/i.test(page.url()), "the long number of the case is shown in the address");
+  s.caseId = await page.evaluate(() => new URL(window.history.state?.__medicuriaRecord ?? "/", location.origin).searchParams.get("case")) || s.caseId;
   await sleep(1500);
   const toast = (await page.locator("[data-nurse-triage-toast]").allInnerTexts()).join(" ").replace(/\s+/g, " ").trim();
   return { card, toast };
@@ -384,28 +394,29 @@ async function takeFee(at, s) {
   need(s.opened, "the nurse has not opened this patient, so no fee has arisen");
   const page = at(await as(WHO.cashier));
   await go(page, ROUTES.cashier);
-  await page.locator(".cx-list").first().waitFor({ timeout: 30000 });
-  const row = page.locator(".cx-list tbody tr[data-row]").filter({ hasText: is(s.given) }).first();
-  await until(`the consultation fee of ${s.given} at the cashier desk`, async () => {
-    await page.getByLabel("Search this list").first().fill(s.given);
-    return row.isVisible();
-  }, 90000, 3000);
-  await row.click();
-  const panel = page.locator("aside.cx-panel");
-  await panel.getByRole("button", { name: "Take payment", exact: true }).first().click({ timeout: 15000 });
-  await panel.locator("#f_how").selectOption("CASH");
-  const amount = await panel.locator("#f_amt").inputValue();
-  must(/[1-9]/.test(amount), `the amount to pay is "${amount}"`);
-  await panel.locator("#f_got").fill(amount);
-  const payment = await accepted(await press(page, panel.getByRole("button", { name: "Record payment and print receipt" }), /\/payments$/), "the payment");
-  must(payment.status === "CONFIRMED", `the payment is ${payment.status}`);
+  const amount = await until(`the consultation fee of ${s.given} at the cashier desk`, () => takePayment(page, s.given, 3000), 90000, 1000);
   s.paid = true;
-  // The desk goes on to Receipts & refunds with this receipt open.
+  await receiptShown(page, s);
+  return `fee ${amount} taken in cash; the receipt is shown with the patient's name`;
+}
+/** After a payment the desk goes on to Receipts & refunds with this receipt open. */
+async function receiptShown(page, s) {
   await page.getByRole("heading", { level: 1, name: "Receipts & refunds" }).waitFor({ timeout: 20000 });
   const receipt = page.locator("aside.cx-panel");
   await receipt.filter({ hasText: is(s.given) }).first().waitFor({ timeout: 20000 })
     .catch(() => { throw new Error("the money was taken but the receipt with the patient's name is not shown"); });
-  return `fee ${amount} taken in cash; the receipt is shown with the patient's name`;
+}
+
+/** Everything the patient owes now, until `settled` says so: orders of several departments may reach the desk one after the other. */
+async function payEverything(at, s, settled) {
+  const page = at(await as(WHO.cashier)), taken = [];
+  await until(`${s.given}'s orders at the cashier desk, paid`, async () => {
+    await go(page, ROUTES.cashier);
+    const amount = await takePayment(page, s.given);
+    if (amount) { taken.push(amount); await receiptShown(page, s); return false; }
+    return taken.length > 0 && await settled();
+  }, 240000, 4000);
+  return "taken in cash: " + taken.join(", ");
 }
 
 /* ---------------- 07 doctor ---------------- */
@@ -438,6 +449,12 @@ async function reopenChart(page, s) {
     return false;
   }, 60000, 1000);
 }
+/** A tab of the full record: the consultation is one page, and "Full record" on the patient's card opens the rest. */
+async function openTab(page, tab) {
+  const link = page.locator("#chart-tab-" + tab);
+  if (!await link.isVisible().catch(() => false)) await page.locator("[data-patient-summary-card] button[aria-expanded][aria-controls]").first().click({ timeout: 20000 });
+  await link.click({ timeout: 20000 });
+}
 async function consultation(at, s, viewport) {
   const page = await startConsultation(at, s, viewport);
   await page.locator('[data-visit-status="ready"]').first().waitFor({ state: "attached", timeout: 45000 });
@@ -449,15 +466,17 @@ async function writeNote(at, s, viewport) {
   need(s.encounterId, "the consultation did not start");
   const t = T[s.lang], page = at(await as(WHO.doctor, s.lang, viewport));
   await reopenChart(page, s);
+  await onePage(page);
   await page.locator('button[data-open-drawer="note"]').first().click({ timeout: 15000 });
   s.note = `Training note ${s.given}`;
-  await page.getByRole("textbox", { name: t.noteTitle }).fill(s.note);
-  await page.getByRole("textbox", { name: t.noteText }).fill("Fever and headache for two days. SYNTHETIC.");
-  await page.getByRole("button", { name: t.noteSave, exact: true }).click();
+  const drawer = page.locator('[data-clinical-drawer="note"]'); // the page itself has a field with the same name
+  await drawer.getByRole("textbox", { name: t.noteTitle }).fill(s.note);
+  await drawer.getByRole("textbox", { name: t.noteText }).fill("Fever and headache for two days. SYNTHETIC.");
+  await drawer.getByRole("button", { name: t.noteSave, exact: true }).click();
   await page.locator('[role="status"]').filter({ hasText: t.noteSaved }).first().waitFor({ timeout: 45000 });
   // The save must survive: the page is opened again and the note read from the server.
   await reopenChart(page, s);
-  await page.locator("#chart-tab-notes").click();
+  await openTab(page, "notes");
   await page.locator(".cvw-note-title").filter({ hasText: s.note }).first().waitFor({ timeout: 30000 });
   s.noted = true;
   return "note saved as a draft; it is still in the chart after the page is opened again";
@@ -465,7 +484,7 @@ async function writeNote(at, s, viewport) {
 /** From the chart to the note's own page, as the doctor does. */
 async function openNotePage(page, s) {
   await reopenChart(page, s);
-  await page.locator("#chart-tab-notes").click();
+  await openTab(page, "notes");
   const card = page.locator(".cvw-note-card").filter({ hasText: s.note }).first();
   await card.waitFor({ timeout: 30000 });
   await card.locator("a").first().click();
@@ -524,25 +543,46 @@ async function signWithColleague(at, s) {
   await openNotePage(page, s);
   await pressSign(page);
   await reopenChart(page, s);
-  await page.locator("#chart-tab-notes").click();
+  await openTab(page, "notes");
   await page.locator(".cvw-note-card").filter({ hasText: s.note }).filter({ hasText: /Signed/i }).first().waitFor({ timeout: 30000 });
   s.signed = true;
   return "a colleague reviewed it and the doctor signed; the chart shows it as signed after the page is opened again";
+}
+/** The one-page view of the consultation, after coming back from the full record when that is open. */
+async function onePage(page) {
+  const back = page.locator("[data-back-consultation]");
+  if (await back.isVisible().catch(() => false)) await back.click();
+}
+/** Searches in a drawn box (4 prescription "rx", 5 laboratory "lab", 6 imaging "img") and chooses the line, as the doctor does. */
+async function pickInBox(page, kind, search, name) {
+  await onePage(page);
+  const box = page.locator(`[data-pick="${kind}"]`).first(), field = box.getByRole("combobox");
+  await field.click({ timeout: 20000 });
+  await field.fill(search);
+  const option = box.getByRole("option").filter({ hasText: is(name) }).first();
+  await option.waitFor({ timeout: 25000 }).catch(async () => { throw new Error(`"${name}" is not found in the box; it says "${oneLine(await box.innerText().catch(() => "")).slice(0, 200) || "nothing"}"`); });
+  await option.click();
+  if (kind === "lab") await field.press("Escape"); // several tests can be ticked, so only this list stays open
+}
+/** The line of a request already sent, in its box, after the page is opened again. */
+async function stillInBox(page, s, card, name) {
+  await reopenChart(page, s);
+  await onePage(page);
+  await page.locator(`[data-consult-card="${card}"] li`).filter({ hasText: is(name) }).first().waitFor({ timeout: 30000 })
+    .catch(() => { throw new Error(`${name} was sent but is not in its box after the page is opened again`); });
 }
 async function orderTest(at, s) {
   need(s.encounterId, "the consultation did not start");
   const page = at(await as(WHO.doctor));
   await reopenChart(page, s);
-  await page.locator('button[data-open-drawer="lab"]').first().click({ timeout: 15000 });
-  const drawer = page.locator('[data-clinical-drawer="lab"]');
-  await drawer.locator(".cvw-check-card").filter({ hasText: LAB_TEST }).first().locator("input").check({ timeout: 20000 });
-  const order = await accepted(await press(page, drawer.getByRole("button", { name: /^Send requests \(1\)$/ }), /\/api\/lab\/proxy\/orders$/), "the laboratory order");
+  await pickInBox(page, "lab", "glucose", LAB_TEST);
+  const order = await accepted(await press(page, page.locator("[data-send-requests]").first(), /\/api\/lab\/proxy\/orders$/), "the laboratory order");
   s.orderedAt = Date.now(); s.orderId = order.id || order.orderId || "ordered";
-  await page.locator('[role="status"]').filter({ hasText: /Laboratory order sent to the laboratory\./ }).first().waitFor({ timeout: 15000 });
-  await reopenChart(page, s);
-  await page.locator("#chart-tab-diagnostics").click();
+  await page.locator('[data-page-says]').filter({ hasText: /Laboratory order sent to the laboratory\./ }).first().waitFor({ timeout: 15000 });
+  await stillInBox(page, s, "lab", LAB_TEST);
+  await openTab(page, "diagnostics");
   await page.locator("#chart-panel-diagnostics article").filter({ hasText: LAB_TEST }).first().waitFor({ timeout: 30000 });
-  return `one test ordered (${LAB_TEST}); it is still in the chart after the page is opened again`;
+  return `one test ordered (${LAB_TEST}); it is still on the page and in the full record after the page is opened again`;
 }
 
 /* ---------------- 08 laboratory ---------------- */
@@ -561,8 +601,15 @@ async function openOrder(page, route, s, action, chip) {
   await box.waitFor({ timeout: 15000 });
   return box;
 }
-async function collectSample(at, s) {
-  need(s.orderId, "no laboratory order was sent");
+/** The payment words on the patient's row of the laboratory list, read again from the server. */
+async function labPayment(page, s) {
+  await go(page, ROUTES.labOrders);
+  await page.locator("section[data-lab-page]").waitFor({ timeout: 30000 });
+  const tag = page.locator("section[data-lab-page] div").filter({ hasText: is(s.given) }).filter({ has: page.locator("[data-payment]") }).last().locator("[data-payment]").first();
+  return await tag.waitFor({ timeout: 10000 }).then(() => tag.getAttribute("data-payment"), () => "");
+}
+/** Fills the collection form and presses "Collected"; returns the server's answer. */
+async function pressCollected(at, s) {
   const page = at(await as(WHO.collector));
   // The collection time is offered to the minute and the service refuses one before the request: the visit goes on in the next minute, as it would at a hospital.
   const nextMinute = (Math.floor(s.orderedAt / 60000) + 1) * 60000 + 2000 - Date.now();
@@ -578,7 +625,30 @@ async function collectSample(at, s) {
   await box.locator("#lc-type").selectOption("ok");
   await box.locator("#lc-cont").fill("Grey top tube");
   await box.locator("#lc-read").fill(s.accession);
-  await accepted(await press(page, box.getByRole("button", { name: "Collected", exact: true }), /\/specimens\/[^/]+\/collect$/), "the collection");
+  return press(page, box.getByRole("button", { name: "Collected", exact: true }), /\/specimens\/[^/]+\/collect$/);
+}
+/** An answer that must be the refusal of an unpaid service, and the words the screen then shows. */
+async function refusedUnpaid(response, page, what) {
+  const body = await response.json().catch(() => ({}));
+  must(!ok2xx(response), `${what} was accepted although it is not paid`);
+  // "payment_price_missing" is the same wait, in the moment before the bill has reached the cashier.
+  must(heldForPayment(body), `${what} was refused, but for ${response.status()} ${body.code || body.error || ""}`);
+  const said = page.getByText(/Waiting for payment: send the patient to the cashier|Waiting for the bill/).locator("visible=true").first();
+  await said.waitFor({ timeout: 10000 });
+  must(await page.locator('[role="alert"]:visible').filter({ hasText: /Waiting for/ }).count() === 0, `${what}: the wait for the cashier is shown as an error`);
+}
+async function sampleRefusedUnpaid(at, s) {
+  need(s.orderId, "no laboratory order was sent");
+  const page = at(await as(WHO.collector));
+  // The order reaches billing by a hand-off between two services: "No price yet" may be shown for a moment.
+  await until("\"Not paid\" on the laboratory order", async () => await labPayment(page, s) === "unpaid", 90000, 3000);
+  await refusedUnpaid(await pressCollected(at, s), page, "taking the sample");
+  return "the laboratory list says Not paid; the sample is refused and the screen sends the patient to the cashier";
+}
+async function collectSample(at, s) {
+  need(s.orderId, "no laboratory order was sent");
+  must(!s.payLater || await labPayment(at(await as(WHO.collector)), s) !== "paid", "the order of a patient who pays later is shown as paid");
+  await accepted(await pressCollected(at, s), "the collection");
   s.collected = true;
   return "the order is in the laboratory list; the sample is collected after two identity checks and the label read";
 }
@@ -613,11 +683,23 @@ async function validateAndRelease(at, s) {
   s.released = true;
   return "validated by a person who neither collected nor entered it, then released to the doctor";
 }
+/** "Sign and finish" on the consultation page: the open requirements are read, then one confirmation; the visit leaves the doctor's own consultations. */
+async function finishVisit(at, s) {
+  need(s.signed && s.released, "the note is not signed or the result is not released");
+  const page = at(await as(WHO.doctor));
+  await reopenChart(page, s);
+  await page.locator("#cvw-finish").getByRole("button", { name: "Sign and finish", exact: true }).click({ timeout: 20000 });
+  await page.locator("[data-finish-gates]").getByRole("button", { name: "Continue", exact: true }).click({ timeout: 30000 });
+  const sure = page.locator("dialog[open]").last();
+  await accepted(await press(page, sure.getByRole("button", { name: "Finish and return to the queue", exact: true }), /\/consultation\/queue\/[^/]+$/), "finishing the consultation");
+  await page.waitForURL(u => u.pathname !== ROUTES.chart, { timeout: 30000 });
+  return "the consultation is finished and the doctor is back at the queue";
+}
 async function doctorSeesResult(at, s) {
   need(s.released, "no result was released");
   const page = at(await as(WHO.doctor));
   await reopenChart(page, s);
-  await page.locator("#chart-tab-diagnostics").click();
+  await openTab(page, "diagnostics");
   const value = page.locator("#chart-panel-diagnostics article").filter({ hasText: LAB_TEST }).locator("td strong").filter({ hasText: new RegExp("^\\s*" + reEsc(LAB_VALUE) + "0*\\s*$") }).first();
   await value.waitFor({ timeout: 30000 });
   return `the chart shows ${LAB_TEST} ${LAB_VALUE}`;
@@ -640,8 +722,10 @@ const oneLine = text => String(text || "").replace(/\s+/g, " ").trim();
 /** One prescription in the consultation's own form, signed and sent by the doctor in one press. */
 async function prescribeOne(page, s, name) {
   await reopenChart(page, s);
-  await page.locator('button[data-open-drawer="rx"]').first().click({ timeout: 15000 });
+  // Choosing the medicine in box 4 opens its form with the medicine already chosen.
+  await pickInBox(page, "rx", name, name);
   const drawer = page.locator('[data-clinical-drawer="rx"]');
+  await drawer.waitFor({ timeout: 20000 });
   // Allergies nobody recorded yet: the doctor asked the patient and says "none known"; the answer is saved in the record at once.
   const askedNone = drawer.locator("#cvw-rx-al-none"), noAllergy = drawer.getByText(/No active allergy is recorded for this patient/);
   await askedNone.or(noAllergy).first().waitFor({ timeout: 30000 }).catch(() => { throw new Error(`${name}: the allergies of the patient are neither read nor asked on the form`); });
@@ -649,10 +733,8 @@ async function prescribeOne(page, s, name) {
     await accepted(await press(page, askedNone, /\/api\/allergies\/proxy\/assess\/[^/]+$/), `${name}: "no known allergies"`);
     await noAllergy.waitFor({ timeout: 20000 });
   }
-  const medicine = drawer.locator("#cvw-rx-f option").filter({ hasText: is(name) }).first();
-  await medicine.waitFor({ state: "attached", timeout: 20000 })
-    .catch(async () => { throw new Error(`${name} is not in the approved formulary; the form offers: ${(await drawer.locator("#cvw-rx-f option").allInnerTexts()).join(", ").slice(0, 200) || "no list"}`); });
-  await choose(drawer.locator("#cvw-rx-f"), await medicine.getAttribute("value"), name);
+  await drawer.locator("#cvw-rx-f option:checked").filter({ hasText: is(name) }).waitFor({ state: "attached", timeout: 20000 })
+    .catch(async () => { throw new Error(`${name} was chosen in the box, but the form holds "${oneLine((await drawer.locator("#cvw-rx-f option:checked").allInnerTexts()).join(", ")) || "no medicine"}"`); });
   await drawer.getByLabel(/^Dose/).first().fill("500");
   await choose(drawer.locator("#cvw-rx-u-s"), RX.units, "the unit list");
   await choose(drawer.locator("#cvw-rx-u-c"), "MG", "the dose unit");
@@ -684,7 +766,7 @@ async function prescribeTwo(at, s) {
   for (const name of RX.medicines) s.medicines.push(await prescribeOne(page, s, name));
   must(s.medicines[0].orderId !== s.medicines[1].orderId, "both medicines answered with the same prescription number");
   await reopenChart(page, s);
-  await page.locator("#chart-tab-meds").click();
+  await openTab(page, "meds");
   const shown = [];
   for (const m of s.medicines) {
     const row = page.locator("#chart-panel-meds tbody tr").filter({ hasText: is(m.name) }).first();
@@ -730,6 +812,105 @@ async function releaseOne(page, s, m) {
     return /Stock reserved\. Ready to hand over/.test(told);
   }, 60000, 300);
 }
+/** Opens "Hand over" on the row and fills it; returns the server's answer. */
+async function pressHandOver(page, s, m) {
+  const row = await pharmacyRow(page, s, m);
+  must(row, `${m.name} is not in the queue`);
+  await row.getByRole("button", { name: "Hand over", exact: true }).click({ timeout: 15000 });
+  const drawer = page.locator('[data-testid="pharmacy-dispense-drawer"]');
+  await fieldByLabel(drawer, "Received by").selectOption("The patient", { timeout: 20000 });
+  const check = fieldByLabel(drawer, "Identity check");
+  await check.locator('option:not([value=""])').first().waitFor({ state: "attached", timeout: 15000 });
+  await check.selectOption(await check.locator('option:not([value=""])').first().getAttribute("value"));
+  await drawer.getByLabel("Instructions explained to the patient", { exact: true }).check();
+  return press(page, drawer.getByRole("button", { name: "Hand over and print label", exact: true }), /\/dispenses\/[^/]+\/handover$/);
+}
+async function medicineRefusedUnpaid(at, s) {
+  need(s.prepared, "the medicines were not prepared (step 08f)");
+  const page = at(await as(WHO.pharmacist));
+  for (const m of s.medicines) {
+    await until(`"Not paid" on ${m.name}`, async () => { const row = await pharmacyRow(page, s, m); return row && /Not paid/.test(await row.innerText()); }, 90000, 3000);
+    await refusedUnpaid(await pressHandOver(page, s, m), page, `handing over ${m.name}`);
+  }
+  return "both were prepared unpaid, the queue says Not paid, and neither can be handed over";
+}
+async function handOverBoth(at, s) {
+  need(s.prepared, "the medicines were not prepared");
+  need(s.medicinesPaid || s.payLater, "the medicines were not paid");
+  const page = at(await as(WHO.pharmacist));
+  for (const m of s.medicines) await accepted(await pressHandOver(page, s, m), `handing over ${m.name}`);
+  return "both are handed over " + (s.payLater ? "without payment" : "after the payment");
+}
+const medicinesPaid = async s => {
+  const page = await as(WHO.pharmacist);
+  for (const m of s.medicines) { const row = await pharmacyRow(page, s, m); if (!row || !/Paid · not dispensed/.test(await row.innerText())) return false; }
+  return s.medicinesPaid = true;
+};
+
+/* ---------------- 08i a scan: paid before the check-in ---------------- */
+/** Box 6: the examination and the question; "Send requests" then opens the safety questions of the hospital, which the doctor answers before it is sent. */
+async function requestScan(at, s) {
+  need(s.encounterId, "the consultation did not start");
+  const page = at(await as(WHO.doctor)), question = "SYNTHETIC cough for two weeks";
+  await reopenChart(page, s);
+  await pickInBox(page, "img", "chest", SCAN);
+  await page.locator('[data-consult-card="img"] textarea').fill(question);
+  await page.locator("[data-send-requests]").first().click({ timeout: 15000 });
+  const drawer = page.locator('[data-clinical-drawer="img"]'), asked = drawer.locator("#cvw-scr-0");
+  await asked.waitFor({ timeout: 30000 }).catch(async () => { throw new Error(`the safety questions are not asked; the form says "${oneLine(await drawer.innerText({ timeout: 1000 }).catch(() => "")).slice(0, 250) || "nothing"}"`); });
+  for (const field of await drawer.locator('[id^="cvw-scr-"]').all())
+    if (await field.evaluate(e => e.tagName === "SELECT")) await field.selectOption("NO"); else await field.fill("No");
+  await drawer.getByLabel(/^Screening result/).selectOption("CLEARED");
+  must(await drawer.getByLabel(/^Clinical question for radiologist/).inputValue() === question, "the question written in box 6 is not on the form");
+  await accepted(await press(page, drawer.getByRole("button", { name: "Send to radiology", exact: true }), /\/api\/imaging\/proxy\/requests$/), "the scan request");
+  await drawer.locator(".cvw-drawer-ok").filter({ hasText: /Imaging request sent to radiology\./ }).waitFor({ timeout: 20000 });
+  await stillInBox(page, s, "img", SCAN);
+  s.scan = true;
+  return `${SCAN} requested with its safety questions answered; it is still on the page after it is opened again`;
+}
+/** The patient's row on the radiographer's arrival queue. */
+async function scanRow(page, s) {
+  await go(page, ROUTES.scans);
+  const row = page.locator("main table tbody tr").filter({ hasText: is(s.given) }).first();
+  await row.waitFor({ timeout: 20000 }).catch(() => {});
+  await page.locator('main input[type="search"], main input[type="text"]').first().fill(s.given).catch(() => {});
+  return await row.isVisible().catch(() => false) ? row : null;
+}
+/** "Check in" on the row puts the order in the side panel, where the identity is confirmed. A patient without a booking is checked in the same way. */
+async function pressCheckIn(page, row) {
+  await row.getByRole("button", { name: "Check in", exact: true }).click({ timeout: 15000 });
+  const form = page.locator("aside form").filter({ hasText: "Arrival and identity check" }).first();
+  await form.waitFor({ timeout: 15000 });
+  for (const box of (await form.locator('input[type="checkbox"]').all()).slice(0, 3)) await box.check();
+  return press(page, form.locator('button[type="submit"]'), /\/requests\/[^/]+\/check-in$/);
+}
+async function scanRefusedUnpaid(at, s) {
+  need(s.scan, "no scan was requested");
+  const page = at(await as(WHO.radiographer));
+  const row = await until("\"Not paid\" on the scan", async () => { const found = await scanRow(page, s); return found && /Not paid/.test(await found.innerText()) ? found : null; }, 90000, 3000);
+  await refusedUnpaid(await pressCheckIn(page, row), page, "the check-in for the scan");
+  return "the arrival queue says Not paid; the check-in is refused";
+}
+async function scanCheckedIn(at, s) {
+  need(s.scan, "no scan was requested");
+  need(s.scanPaid || s.payLater, "the scan was not paid");
+  const page = at(await as(WHO.radiographer));
+  const row = await until("the scan in the arrival queue", () => scanRow(page, s), 60000, 3000);
+  await accepted(await pressCheckIn(page, row), "the check-in for the scan");
+  return "the patient is let in for the scan " + (s.payLater ? "without payment" : "after the payment");
+}
+const scanPaid = async s => { const row = await scanRow(await as(WHO.radiographer), s); return s.scanPaid = Boolean(row && /Paid · not done yet/.test(await row.innerText())); };
+
+/** A bed for this patient by the real roles through the set-up script; the visit then goes on through the screens. */
+async function admit(at, s) {
+  need(s.encounterId, "the consultation did not start");
+  try { execFileSync(process.execPath, ["deploy/synthetic/e2e/test-ward-admission-chain.mjs", s.patientId, s.encounterId], { cwd: ROOT, encoding: "utf8", timeout: 240000, env: { ...process.env, STOP_AFTER: "bed" } }); }
+  catch (e) { throw new Blocked("no bed for this patient: " + oneLine(e.stdout || e.message).slice(-300)); }
+  prepared.push("bed of " + s.given + ": test-ward-admission-chain.mjs up to the placement"); save();
+  s.payLater = true;
+  return "admission requested, approved, and the patient placed in a bed";
+}
+
 /** Signing the second medicine must not stop the first: the earlier one is released first, and a failure of one never hides the other. */
 async function releaseBoth(at, s) {
   need(s.prescribed, "the two medicines were not both signed by the doctor (step 08e)");
@@ -752,6 +933,7 @@ async function releaseBoth(at, s) {
     const row = await pharmacyRow(page, s, m), text = row ? oneLine(await row.innerText()) : "not in the queue";
     must(/Ready to hand over/i.test(text), `${m.name} was released but the queue then shows: "${text.slice(0, 200)}"`);
   }
+  s.prepared = true;
   return `both were in the queue and both are released, the one signed first (${s.medicines[0].name}) included; after a reload both are ready to hand over`;
 }
 
@@ -788,7 +970,7 @@ async function emergencyArrival(at) {
   must(UUID.test(emergency.patientId), "the emergency arrival answered without the patient's number");
   // Care opens at once: the assessment is one press away, for this patient, with no payment and no papers.
   await page.getByRole("link", { name: "Start triage assessment" }).click();
-  await page.waitForURL(u => u.pathname !== "/workforce/emergency" || u.searchParams.has("case"), { timeout: 20000 });
+  await waitUntil(page, () => location.pathname !== "/workforce/emergency" || String(window.history.state?.__medicuriaRecord ?? "").includes("case="), null, 20000);
   await sleep(4000);
   const said = await words(page), closed = said.find(x => /not allowed|do not have access|cannot open|not in your care|payment at the cashier/i.test(x));
   must(!closed, `the assessment does not open: "${closed}"`);
@@ -809,7 +991,7 @@ async function emergencyConsent(at) {
   }, 90000, 1000);
   const told = (await pending.innerText()).replace(/\s+/g, " ").trim();
   must(/Consent for care is not recorded\. Care goes on/.test(told), `the notice says "${told.slice(0, 200)}"`);
-  return `at reception: "${told.slice(0, 160)}"; on the emergency nurse's assessment the notice is ${toldNurse ? "shown too" : "NOT shown"}`;
+  return `at reception: "${told.slice(0, 160)}"; on the emergency nurse's assessment the notice is ${toldNurse ? "shown too" : "not shown: it stands on the patient's emergency record, so nothing comes before the first care"}`;
 }
 async function cashierIsRefused(at, s) {
   need(s.encounterId, "there is no visit whose record could be tried (the consultation did not start)");
@@ -826,6 +1008,14 @@ async function cashierIsRefused(at, s) {
 }
 
 /* ---------------- the visits ---------------- */
+/** A patient who pays later, after the sample: the scan and the medicines are given unpaid too. */
+async function servedUnpaid(id, s, who) {
+  await step(id + "2-scan-requested", `A routine scan is requested for ${who}`, at => { need(s.payLater, `${who} is not one who pays later`); return requestScan(at, s); });
+  await step(id + "3-scan-unpaid", `Imaging checks ${who} in without payment`, at => scanCheckedIn(at, s));
+  await step(id + "4-medicines", `Doctor prescribes two medicines for ${who}`, at => prescribeTwo(at, s));
+  await step(id + "5-medicines-ready", `Pharmacist prepares the medicines of ${who}`, at => releaseBoth(at, s));
+  await step(id + "6-medicines-unpaid", `Pharmacist hands over the medicines of ${who} without payment`, at => handOverBoth(at, s));
+}
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   prepared.push("price item, currency, cash tender, an open cashier shift and a general consultation fee: seed-demo-registration-payments.mjs",
@@ -866,12 +1056,44 @@ async function main() {
       await step("07b-fr-note", "French, 375 px: the doctor writes a note; it survives a reload", at => writeNote(at, PF, PHONE));
     }
 
+    await step("07f-scan-requested", "A routine scan is requested for patient 1", at => requestScan(at, P1));
+    await step("07g-sample-unpaid", "Laboratory cannot take the sample of patient 1 before the payment", at => sampleRefusedUnpaid(at, P1));
+    await step("07h-scan-unpaid", "Imaging cannot let patient 1 in before the payment", at => scanRefusedUnpaid(at, P1));
+    await step("07i-cashier-test-and-scan", "Cashier takes the payment; the laboratory and imaging queues then say Paid", at => {
+      need(P1.orderId || P1.scan, "nothing was ordered");
+      return payEverything(at, P1, async () => (!P1.orderId || await labPayment(await as(WHO.collector), P1) === "paid") && (!P1.scan || await scanPaid(P1)));
+    });
+    await step("07j-scan-let-in", "Imaging checks patient 1 in for the paid scan", at => scanCheckedIn(at, P1));
     await step("08a-sample", "Laboratory sees the order and takes the sample", at => collectSample(at, P1));
     await step("08b-result-entered", "A second person receives the sample and enters the result, and cannot validate it", at => receiveAndEnter(at, P1));
     await step("08c-result-validated", "A third person validates and releases the result", at => validateAndRelease(at, P1));
     await step("08d-doctor-sees-result", "Doctor sees the result in the chart", at => doctorSeesResult(at, P1));
     await step("08e-two-medicines", "Doctor prescribes two different medicines for patient 1 and signs both alone", at => prescribeTwo(at, P1));
     await step("08f-pharmacy-releases-both", "Pharmacist sees both medicines in the queue and releases both, the earlier one included", at => releaseBoth(at, P1));
+
+    await step("08g-medicines-unpaid", "Pharmacist cannot hand over the medicines before the payment", at => medicineRefusedUnpaid(at, P1));
+    await step("08h-cashier-medicines", "Cashier takes the payment; the pharmacy queue then says \"Paid · not dispensed\"", at => { need(P1.prescribed, "nothing was prescribed"); return payEverything(at, P1, () => medicinesPaid(P1)); });
+    await step("08i-hand-over", "Pharmacist hands over both paid medicines", at => handOverBoth(at, P1));
+
+    await step("08i2-finish", "Doctor signs and finishes the consultation of patient 1", at => finishVisit(at, P1));
+
+    await step("08j-admitted-bed", "Patient 3 is admitted and placed in a bed", at => admit(at, P3));
+    await step("08k-admitted-order", "Doctor orders a test for the admitted patient", at => { need(P3.payLater, "patient 3 has no bed"); return orderTest(at, P3); });
+    await step("08l-admitted-unpaid", "The sample of the admitted patient is taken without payment", at => collectSample(at, P3));
+    await servedUnpaid("08l", P3, "the admitted patient");
+    await step("08m-emergency-register", "Reception registers patient 4 as an emergency who pays later", async at => {
+      await registerAndSend(at(await as(WHO.reception)), P4, { document: false, consent: "", emergency: true });
+      P4.payLater = P4.paid = true; // nothing to take: triage and the doctor do not wait
+      return "sent to triage without the cashier";
+    });
+    await step("08n-emergency-triage", "The nurse signs the triage of the emergency patient, unpaid", async at => {
+      need(P4.sent, "patient 4 was not sent to the queue");
+      await openCard(at(await as(WHO.nurse)), P4); P4.opened = true;
+      return nurseSigns(at, P4);
+    });
+    await step("08o-emergency-order", "Doctor sees the emergency patient and orders a test", async at => { await consultation(at, P4); return orderTest(at, P4); });
+    await step("08p-emergency-unpaid", "The sample of the emergency patient is taken without payment", at => collectSample(at, P4));
+    await servedUnpaid("08p", P4, "the emergency patient");
 
     await step("09a-emergency", "Emergency arrival without identity: care opens at once", emergencyArrival);
     await step("09b-emergency-consent", "\"Consent is still to be collected\" is shown for the emergency patient at reception", emergencyConsent);

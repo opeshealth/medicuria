@@ -36,7 +36,7 @@ function useSaveHospital(lang:Lang,onSaved:(h:Hospital)=>void){
    const page=await api<unknown>("GET","page",{query:{limit:1}}),scope=page.ok?page.commandScope??"":"",of=route+JSON.stringify(body);
    if(kept.current?.of!==of)kept.current={of,key:uuidV4()};
    const r=await api<unknown>("POST",route,{body,command:{key:kept.current.key,scope}});
-   if(!r.ok){setError(r.status===0||r.status>=500?t.retry:t.failed+serverMessage(r.error,lang));if(r.status>=400&&r.status<500)kept.current=null;return;}
+   if(!r.ok){setError(r.status===0||r.status>=500?t.retry:t.failed+serverMessage(r.error,lang));if(r.status>=400&&r.status<500&&r.status!==401)kept.current=null;return;}
    kept.current=null;
    const saved=parseHospitals([r.data])?.[0];
    if(saved)onSaved(saved);else setError(t.retry);

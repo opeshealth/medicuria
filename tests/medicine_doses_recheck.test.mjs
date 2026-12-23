@@ -1,0 +1,75 @@
+// Medicines on the ward, repairs of 23 December 2026 (V1390): which orders make doses, a dose that is too late, the interval after the last dose,
+// a new allergy at a reassessment, controlled medicines, and the second person for a dose given without scanning.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {parseBody} from "../apps/web/lib/medication/medication-bff.mjs";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
+const J="services/clinical-core/src/main/java/org/medicuria/",DB="services/clinical-core/db/";
+const orders=()=>read(J+"medication/MedicationJdbc.java"),doses=()=>read(J+"medication/MedicationDoses.java"),giving=()=>read(J+"doseadministration/DoseAdministrationJdbc.java");
+const sql=()=>read(DB+"migration/V1390__m08_m09_doses_controlled_and_second_person.sql"),grants=()=>read(DB+"runtime-authority/R1390__m08_m09_doses_controlled_and_second_person_runtime_scope.sql");
+const id="0f0e0d0c-1111-4222-8333-444455556666",other="0f0e0d0c-1111-4222-8333-444455557777";
+
+test("an order for a patient in a bed is a ward order and gets its doses, also while the discharge is planned",()=>{
+ assert.match(orders(),/String kind=category!=null\?category:stay\.inBed\(\)\?"INPATIENT":null;/);
+ assert.doesNotMatch(orders(),/stay\.wardOrders\(\)/);
+ assert.match(read("apps/web/components/consultation/ConsultationDrawers.tsx"),/patient\.inBed&&rx\.takeHome\?\{category:"DISCHARGE"\}/,"only the tick sends it home");
+});
+test("the next doses are counted from the last due time, not from now",()=>{
+ assert.match(doses(),/SELECT max\(scheduled_at\) FROM medication_order_doses/);
+ assert.match(read(J+"medication/DoseTimes.java"),/Instant courseStart,Instant last,Instant now/);
+});
+test("a dose that is too late is not called too soon, and the time limits stay",()=>{
+ const g=giving();assert.match(g,/plusSeconds\(p\.lateToleranceSeconds\(\)\)\)\)throw new SafetyRefused\("dose_too_late"\)/);
+ assert.match(g,/minusSeconds\(p\.earlyToleranceSeconds\(\)\)\)\)throw new SafetyRefused\("outside_time_window"\)/);
+ assert.match(read(J+"doseadministration/DoseAdministrationHttpHandler.java"),/"dose_too_late","dose_replaced"/);
+ const words=read("apps/web/components/dose-administration/dose-administration-i18n.ts");
+ assert.equal((words.match(/e_dose_too_late:"/g)??[]).length,2);assert.match(words,/e_dose_too_late:"[^"]*late[^"]*doctor[^"]*new time/);assert.match(words,/e_dose_too_late:"[^"]*retard[^"]*médecin[^"]*nouvelle heure/);
+ const round=read("apps/web/components/nursing/NurseMedicationRound.tsx");assert.match(round,/"dose_too_late"/);
+ const mobile=read("apps/workforce-mobile/src/ward/i18n.ts");assert.equal((mobile.match(/dose_too_late:/g)??[]).length,2);
+});
+test("the doctor gives one new time; it closes the missed dose in the same transaction",()=>{
+ const d=doses(),s=sql();
+ assert.match(d,/INSERT INTO medication_order_dose_replacements/);assert.match(d,/"medication\.dose\.replace"/);
+ assert.match(s,/UNIQUE \(tenant_id, order_id\)/,"one replacement for each order");assert.match(s,/medication_order_dose_replacements_append_only/);
+ assert.match(s,/a dose with a new time is closed/);assert.match(s,/FORCE ROW LEVEL SECURITY/);
+ assert.match(giving(),/"dose_replaced"/);assert.match(grants(),/GRANT SELECT,INSERT ON medication_order_dose_replacements/);
+ const body={commandId:id,ifVersion:2,scheduledTimes:["2026-12-23T10:00:00Z"],replacesDoseId:other};
+ assert.deepEqual(parseBody("doses",body),body);
+ assert.equal(parseBody("doses",{...body,scheduledTimes:["2026-12-23T10:00:00Z","2026-12-23T11:00:00Z"]}),null,"one new time only");
+ assert.equal(parseBody("doses",{commandId:id,ifVersion:2,replacesDoseId:other}),null,"the doctor gives the time");
+ assert.equal(parseBody("doses",{...body,replacesDoseId:"x"}),null);
+});
+test("a reassessment by hand compares the medicine with a new allergy, as signing does",()=>{
+ const o=orders(),at=o.indexOf("private Map<String,Object> reassess(");const body=o.slice(at,o.indexOf("// ----",at));
+ assert.match(body,/MedicationAllergyMatch\.find\(/);assert.match(body,/MedicationAllergyMatch\.NOT_ANSWERED/);
+ assert.match(sql(),/medication_safety_assessments_match_check/);
+ assert.deepEqual(parseBody("reassess",{commandId:id}),{commandId:id});
+ assert.deepEqual(parseBody("reassess",{commandId:id,allergyMatchReason:"Tolerated last year"}),{commandId:id,allergyMatchReason:"Tolerated last year"});
+ for(const bad of ["","x","y".repeat(301),7])assert.equal(parseBody("reassess",{commandId:id,allergyMatchReason:bad}),null);
+ assert.equal(parseBody("asNeededDose",{commandId:id,allergyMatchReason:"Tolerated"}),null);
+ assert.match(read("apps/web/components/medication/MedicationWorkbench.tsx"),/md-match-again/);
+});
+test("a controlled medicine carries its mark and always needs a witness, in the service and in the database",()=>{
+ assert.match(doses(),/CONTROLLED_FLAG="CONTROLLED"/);assert.match(doses(),/medication_name_is_controlled\(v\.medication_display\)/);
+ assert.match(read(J+"medication/M30Content.java"),/restrictions\.contains\("CONTROLLED"\)/);
+ const s=sql();assert.match(s,/a controlled medicine always needs a witness/);
+ for(const w of ["morphin","fentanyl","pethidin","methadon","oxycodon"])assert.ok(s.includes("('"+w+"')"),w);
+ assert.match(giving(),/alertFlags\(\)\.contains\(CONTROLLED_FLAG\)/);
+});
+test("the second person for a dose given without scanning is a setting, on by default, stamped on the rows",()=>{
+ const key="medication.manual_dose_second_person",s=sql(),setting=JSON.parse(read("registers/facility-settings.d/medication-manual-dose.json"))[0];
+ assert.equal(setting.key,"workflowRules."+key);assert.equal(setting.default,true);assert.equal(setting.labelEn,"A second person confirms a dose given without scanning");assert.ok(setting.labelFr);
+ assert.match(s,new RegExp("\\('"+key.replace(".","\\.")+"', true\\)"));assert.match(read(J+"workflowrules/WorkflowRule.java"),/"medication\.manual_dose_second_person",true/);
+ assert.equal((s.match(/ADD COLUMN manual_second_person_required boolean/g)??[]).length,2,"the check and the dose record");
+ assert.match(giving(),/witness=witness\|\|WorkflowRules\.on\(c,a,WorkflowRule\.MEDICATION_MANUAL_DOSE_SECOND_PERSON\)/);
+ assert.match(read("apps/web/components/nursing/NurseMedicationRound.tsx"),/manualDoseSecondPerson/);
+ // No rule of an earlier release is lost or changed.
+ const rules=x=>[...x.slice(x.indexOf("clinical_workflow_rule_catalogue() RETURNS")).matchAll(/^\s*\('([a-z_.]+)', (true|false)\)/gm)].map(m=>m[1]+m[2]);
+ const before=rules(read(DB+"migration/V1385__m10_handover_shift_check.sql")),now=rules(s);assert.ok(before.length>20);for(const r of before)assert.ok(now.includes(r),r);assert.equal(now.length,before.length+1);
+});
+test("a witness at the bedside may work by an approved job; the sign-in service says so and the use is written",()=>{
+ const s=sql();assert.match(s,/professional_authority_witness_by_job/);assert.match(s,/person <> NULLIF\(current_setting\('app\.actor_id', true\), ''\)::uuid/);
+ assert.match(read(J+"doseadministration/WitnessPinProof.java"),/JOB-/);assert.match(read("services/staff-signin/src/main/java/org/medicuria/signin/SignInServer.java"),/mayWitnessDose/);
+ assert.match(grants(),/witness_proof_hash IS NOT NULL/);
+});

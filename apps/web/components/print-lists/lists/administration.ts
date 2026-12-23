@@ -39,7 +39,7 @@ export const ADMINISTRATION:PrintGroup={id:"administration",title:["Administrati
    const [items,assets,counts,due,c]=await Promise.all([readJson<Item[]>(OPS+"M23/items?limit=100",signal),readExtra<AssetRow[]>(m+"reports/availability?limit=100&from="+instant(now-DAY)+"&to="+instant(now),signal),
     readExtra<AssetCount[]>(m+"reports/lifecycle",signal),readExtra<Due[]>(m+"calendar?limit=100&from="+instant(now-90*DAY)+"&to="+instant(now+270*DAY),signal),hospitalClock()]);
    return equipmentSheet(items,assets,counts,due,lang,c);}},
- {id:"departments",title:["Departments and services","Départements et services"],say:["Every department with the posts it has","Chaque département avec ses postes"],icon:Stethoscope,ref:"DEPT",module:"M24",
+ {id:"departments",read:"hrStaff",title:["Departments and services","Départements et services"],say:["Every department with the posts it has","Chaque département avec ses postes"],icon:Stethoscope,ref:"DEPT",module:"M24",
   load:async({lang,signal})=>{const [o,c]=await Promise.all([readJson<Organisation>("/api/hr/proxy/organisation",signal),hospitalClock()]);return departmentsSheet(o,lang,c);}},
  {id:"jobs-and-rights",title:["Jobs and what each may do","Postes et droits de chacun"],say:["What each job sees, works in and approves, in plain words","Ce que chaque poste consulte, fait et approuve, en mots simples"],icon:KeyRound,ref:"JOB",module:"M33",landscape:true,
   load:async({lang,signal})=>{const [j,c]=await Promise.all([readJson<{jobs:Job[]}>(ACCESS+"staff-jobs",signal),hospitalClock()]);return jobsSheet(j.jobs,lang,c);}},

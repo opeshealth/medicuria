@@ -23,6 +23,35 @@ final class NutritionContextDeliveryPgIntegrationTest {
   exec(c,"UPDATE bed_assignments SET release_command_id=gen_random_uuid(),released_at=clock_timestamp(),released_by=gen_random_uuid(),release_reason=? WHERE patient_id=? AND released_at IS NULL",reason,patient);
  }
 
+ /** A move as the bed service makes it: the old bed is freed and the new one given in one transaction, by one command (V1321 refuses anything else). */
+ private static void move(Connection c,UUID tenant,UUID facility,UUID bed,UUID encounter,UUID patient)throws SQLException{
+  UUID command=UUID.randomUUID();c.setAutoCommit(false);
+  try{
+   exec(c,"UPDATE bed_assignments SET release_command_id=?,released_at=clock_timestamp(),released_by=gen_random_uuid(),release_reason='TRANSFERRED' WHERE patient_id=? AND released_at IS NULL",command,patient);
+   exec(c,"INSERT INTO bed_assignments(tenant_id,facility_id,assignment_id,command_id,bed_id,encounter_id,patient_id,assigned_at,assigned_by) VALUES(?,?,gen_random_uuid(),?,?,?,?,clock_timestamp(),gen_random_uuid())",tenant,facility,command,bed,encounter,patient);
+   c.commit();
+  }finally{c.setAutoCommit(true);}
+ }
+
+ @Test void theDietTheWardWroteGoesToTheKitchenAndEndsWithTheStay()throws Exception{
+  Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_CC_PG_TEST")));fx.base();
+  UUID ward=UUID.randomUUID(),bed1=UUID.randomUUID(),bed2=UUID.randomUUID(),encounter=UUID.randomUUID(),patient=fx.patient();var a=fx.who(M07_CAPS);
+  String last="SELECT %s FROM m04_nutrition_context_events WHERE patient_id=? ORDER BY context_version DESC LIMIT 1";
+  try(var c=admin()){
+   exec(c,"INSERT INTO ward_units(tenant_id,facility_id,ward_id,ward_code,ward_name,status,created_at) VALUES(?,?,?,?,'Synthetic ward','ACTIVE',now())",a.tenantId(),a.facilityId(),ward,"DIET"+UUID.randomUUID().toString().substring(0,6).toUpperCase());
+   for(UUID bed:List.of(bed1,bed2))exec(c,"INSERT INTO ward_beds(tenant_id,facility_id,bed_id,ward_id,bed_code,status,created_at) VALUES(?,?,?,?,?,'IN_SERVICE',now())",a.tenantId(),a.facilityId(),bed,ward,bed==bed1?"B1":"B2");
+   exec(c,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'discharge.payment_before_bed_release',1,gen_random_uuid(),false,'HOSPITAL_POLICY',gen_random_uuid(),now())",a.tenantId(),a.facilityId());
+   assign(c,a.tenantId(),a.facilityId(),bed1,encounter,patient);
+   assertNull(str(String.format(last,"ward_diet"),patient));
+   exec(c,"INSERT INTO adt_stay_details(tenant_id,facility_id,encounter_id,revision,command_id,patient_id,admission_reason,diet,allergies,resuscitation_status,author_is_prescriber,recorded_by,recorded_at) VALUES(?,?,?,1,gen_random_uuid(),?,'synthetic','No salt','','FULL_TREATMENT',false,gen_random_uuid(),clock_timestamp())",a.tenantId(),a.facilityId(),encounter,patient);
+   assertEquals("WARD_DIET",str(String.format(last,"reason"),patient));assertEquals("No salt",str(String.format(last,"ward_diet"),patient));
+   move(c,a.tenantId(),a.facilityId(),bed2,encounter,patient);
+   assertEquals("B2",str(String.format(last,"bed_code"),patient));assertEquals("No salt",str(String.format(last,"ward_diet"),patient),"the diet moves with the patient");
+   release(c,patient,"DISCHARGED");
+   assertEquals("false",str(String.format(last,"admitted::text"),patient));assertNull(str(String.format(last,"ward_diet"),patient),"the diet ends with the stay");
+  }
+ }
+
  @Test void placementsAndDischargeAreProjectedAndDeliveredNewestFirstOnce()throws Exception{
   Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_CC_PG_TEST")));fx.base();
   String login="nutrition_ctx_"+UUID.randomUUID().toString().substring(0,8),password=UUID.randomUUID().toString();
@@ -42,8 +71,7 @@ final class NutritionContextDeliveryPgIntegrationTest {
    // The raw releases below ask no billing service: this hospital does not make a discharge wait for the cashier (V1231).
    exec(c,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'discharge.payment_before_bed_release',1,gen_random_uuid(),false,'HOSPITAL_POLICY',gen_random_uuid(),now())",a.tenantId(),a.facilityId());
    assign(c,a.tenantId(),a.facilityId(),bed1,encounter,patient);
-   release(c,patient,"TRANSFERRED");                      // a move: only the new placement is projected
-   assign(c,a.tenantId(),a.facilityId(),bed2,encounter,patient);
+   move(c,a.tenantId(),a.facilityId(),bed2,encounter,patient); // only the new placement is projected
    assertEquals(2L,count("SELECT count(*) FROM m04_nutrition_context_events WHERE patient_id=?",patient),"one event per placement, none for the release of a move");
    release(c,patient,"DISCHARGED");
    assertEquals(3L,count("SELECT count(*) FROM m04_nutrition_context_events WHERE patient_id=?",patient));

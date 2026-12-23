@@ -99,7 +99,15 @@ final class FacilityDayBoundaryPgIntegrationTest {
   String list=today(CLERK);
   assertTrue(list.contains("\"serviceDay\":\"2026-12-12\""),list);
   assertTrue(list.contains("Synthetic Night One"),list);
-  assertFalse(list.contains("Synthetic Evening"),list);
+  // Midnight empties no list: who is still waiting stays listed, under the number and the day they were given (setting openArrivalHours, 24 by default).
+  assertTrue(list.contains("Synthetic Evening One")&&list.contains("Synthetic Evening Two"),list);
+  assertEquals(3,list.split("\"arrivalId\"",-1).length-1,list);
+  // A hospital that lists only the day's own arrivals sets it to 0.
+  var manager=f.who(Set.of("consultation:manage"));
+  new ConsultationArrivals(f.scoped(manager)).changeOption(manager,UUID.randomUUID(),0,ArrivalOption.OPEN_ARRIVAL_HOURS,0,"HOSPITAL_POLICY",clock.instant());
+  String onlyToday=today(CLERK);
+  assertTrue(onlyToday.contains("Synthetic Night One"),onlyToday);
+  assertFalse(onlyToday.contains("Synthetic Evening"),onlyToday);
   assertEquals(2,lastNumber(f.fac,LocalDate.of(2026,12,11)));
   assertEquals(1,lastNumber(f.fac,LocalDate.of(2026,12,12)));
   assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_arrivals WHERE facility_id=? AND service_day=? AND queue_number=1 AND recorded_at=?",

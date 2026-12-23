@@ -40,7 +40,9 @@ public class CorrectionRequestService {
  }
  /** Runs {@code now} at once, or records the request for it when the hospital wants a second person for this kind of correction. */
  public Object ask(String kind,Cmd c,UUID subject,Map<String,Object> raw,Supplier<Object> now){
-  OperationWorkflow.Actor a=c.actor();a.require(PERMISSION.get(kind));
+  OperationWorkflow.Actor a=c.actor();
+  // The insurer's share may be billed by the insurance service or by a job of the hospital, the same rule as when it acts at once.
+  if("PAYER_SHARE".equals(kind))BillingService.requireShare(a);else a.require(PERMISSION.get(kind));
   if(!on(a,SETTING.get(kind)))return now.get();
   Map<String,Object> body=new TreeMap<>(raw==null?Map.of():raw);
   Body b=switch(kind){
@@ -55,7 +57,7 @@ public class CorrectionRequestService {
     case "CHARGE_REVERSAL"->{
      Map<String,Object> ch=one("SELECT ch.status,ch.currency,ch.net_minor+ch.tax_minor AS amount,ac.patient_ref FROM "+S+"m19_charges ch JOIN "+S+"m19_accounts ac ON ac.cell_id=ch.cell_id AND ac.facility_id=ch.facility_id AND ac.account_id=ch.account_id "+
       "WHERE ch.cell_id=? AND ch.facility_id=? AND ch.charge_id=?",a,subject);
-     if(!List.of("POSTED","INVOICED").contains(ch.get("status")))throw BillingException.conflict("invalid_state");
+     if(!List.of("CALCULATED","POSTED","INVOICED").contains(ch.get("status")))throw BillingException.conflict("invalid_state");
      reason=b.text("reason",240);amount=((Number)ch.get("amount")).longValue();currency=ch.get("currency").toString().trim();patient=(UUID)ch.get("patient_ref");
      body.remove("expectedVersion");   // the charge may be read again before the decision; its state is checked when the step is carried out
     }

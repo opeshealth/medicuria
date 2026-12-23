@@ -49,6 +49,19 @@ public class SpecialtyStore{
   this.jdbc=jdbc;this.json=json;this.verifier=Objects.requireNonNull(verifier);
   this.expectedRole=role;this.transaction=new TransactionTemplate(manager);
  }
+ /** The specialties whose episodes need their own right. Set by the hospital at installation; the names are package codes, an empty value restricts none. */
+ private Set<String> restricted=Set.of("PSYCHIATRY");
+ @org.springframework.beans.factory.annotation.Autowired
+ void restrictedPackages(@Value("${medicuria.specialty.restricted-packages:PSYCHIATRY}")String codes){
+  var out=new TreeSet<String>();
+  for(String c:codes.split(","))if(!c.isBlank()){
+   if(!c.strip().matches("[A-Z][A-Z0-9_]{1,63}"))throw new IllegalStateException("m17_restricted_packages_invalid");
+   out.add(c.strip());
+  }
+  restricted=Set.copyOf(out);
+ }
+ private boolean mayOpen(Actor a,Object packageCode){return !restricted.contains(String.valueOf(packageCode))||a.permissions().contains(RESTRICTED);}
+ private void open(Actor a,Object packageCode){if(!mayOpen(a,packageCode))throw new Problem("permission_denied");}
  public static String sha(String text){
   try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));}
   catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
@@ -109,12 +122,14 @@ public class SpecialtyStore{
   return v.trim();
  }
  private static long version(long v){if(v<1)throw new Problem("invalid_version");return v;}
- private void audit(Actor a,UUID key,UUID aggregate,String action,long version,String event,Map<String,Object> payload){
+ /** The audit row and its outbox event, in the transaction of the change. Returns the event id. */
+ UUID audit(Actor a,UUID key,UUID aggregate,String action,long version,String event,Map<String,Object> payload){
   UUID id=UUID.randomUUID();
   jdbc.update("INSERT INTO medicuria_specialty.audit_events(id,cell_id,facility_id,aggregate_id,action,version,actor_id,command_id) "+
    "VALUES(?,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),aggregate,action,version,a.id(),key);
   jdbc.update("INSERT INTO medicuria_specialty.outbox(id,cell_id,facility_id,aggregate_id,event_type,payload) VALUES(?,?,?,?,?,?::jsonb)",
    id,a.cell(),a.facility(),aggregate,event,encode(payload));
+  return id;
  }
  private void history(Actor a,UUID key,UUID episode,String from,String to,long version,String reason){
   jdbc.update("INSERT INTO medicuria_specialty.transition_events(id,cell_id,facility_id,episode_id,from_status,to_status,actor_id,version,reason_code) "+
@@ -122,8 +137,9 @@ public class SpecialtyStore{
   audit(a,key,episode,to,version,"m17.episode."+to,Map.of("id",episode.toString(),"status",to,"version",version));
  }
  private Map<String,Object> episode(Actor a,UUID id){
-  try{return jdbc.queryForMap("SELECT * FROM medicuria_specialty.episodes WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",
-   a.cell(),a.facility(),id);
+  try{
+   var e=jdbc.queryForMap("SELECT * FROM medicuria_specialty.episodes WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",a.cell(),a.facility(),id);
+   open(a,e.get("package_code"));return e;
   }catch(EmptyResultDataAccessException e){throw new Problem("not_found");}
  }
  private Reply result(int status,UUID id,String state,long version){
@@ -246,7 +262,7 @@ public class SpecialtyStore{
   a.require("m17:enrol");
   if(r==null||r.patientRef()==null||r.pathwayId()==null||r.responsibleClinician()==null||r.episodeStart()==null)
    throw new Problem("invalid_episode");
-  pkg(r.packageCode());
+  pkg(r.packageCode());open(a,r.packageCode());
   if(r.teamNote()!=null&&r.teamNote().length()>240)throw new Problem("invalid_episode");
   return command(a,key,"ENROL",r,()->{
    if(!verifier.verified(a,r.patientRef()))throw new Problem("patient_identity_unverified");
@@ -275,7 +291,9 @@ public class SpecialtyStore{
    UUID aid=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_specialty.assessments(id,cell_id,facility_id,episode_id,kind_code,content,content_sha256,supersedes_id,recorded_by) VALUES(?,?,?,?,?,?::jsonb,?,?,?)",
     aid,a.cell(),a.facility(),id,r.kindCode(),content,sha(content),r.supersedesId(),a.id());
-   audit(a,key,aid,"ASSESSMENT_RECORDED",v,"m17.assessment.recorded",Map.of("id",aid.toString(),"episode",id.toString()));
+   UUID event=audit(a,key,aid,"ASSESSMENT_RECORDED",v,"m17.assessment.recorded",Map.of("id",aid.toString(),"episode",id.toString()));
+   // One session, one bill: a correction is not another session. SpecialtySessionRelay hands it to billing.
+   if(r.supersedesId()==null)jdbc.update("INSERT INTO medicuria_specialty.session_handoffs(event_id,cell_id,facility_id,assessment_id) VALUES(?,?,?,?)",event,a.cell(),a.facility(),aid);
    if("REGISTERED".equals(st)){
     bump(a,id,"status='ASSESSED',assessed_at=clock_timestamp()");
     history(a,key,id,"REGISTERED","ASSESSED",v+1,null);
@@ -316,6 +334,8 @@ public class SpecialtyStore{
   a.require("m17:followup");
   if(r==null||!Set.of("COMPLETED","MISSED").contains(r.result()))throw new Problem("invalid_request");
   return command(a,key,"RESOLVE_FOLLOWUP",List.of(followupId,r),()->{
+   for(var e:jdbc.queryForList("SELECT e.package_code FROM medicuria_specialty.followups f JOIN medicuria_specialty.episodes e ON e.cell_id=f.cell_id AND e.facility_id=f.facility_id AND e.id=f.episode_id "+
+     "WHERE f.cell_id=? AND f.facility_id=? AND f.id=?",a.cell(),a.facility(),followupId))open(a,e.get("package_code"));
    int n=jdbc.update("UPDATE medicuria_specialty.followups SET status=?,resolved_by=?,resolved_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=? AND status='SCHEDULED'",
     r.result(),a.id(),a.cell(),a.facility(),followupId);
    if(n!=1){
@@ -394,7 +414,10 @@ public class SpecialtyStore{
   }
  };
  public List<Map<String,Object>> worklist(Actor a,int limit,String status,String packageCode,Boolean followupDue){return worklist(a,limit,status,packageCode,followupDue,null);}
- /** patient: only this patient's episodes, for the patient record. */
+ /**
+  * patient: only this patient's episodes, for the patient record. last_entry_at and last_entry_kind: the latest assessment that was not replaced by a
+  * correction. Episodes of a restricted specialty are left out for whoever lacks its right.
+  */
  public List<Map<String,Object>> worklist(Actor a,int limit,String status,String packageCode,Boolean followupDue,UUID patient){
   a.require("m17:read");
   if(limit<1||limit>100)throw new Problem("invalid_limit");
@@ -403,10 +426,13 @@ public class SpecialtyStore{
   return scoped(a,()->jdbc.query(
    "SELECT e.id,e.patient_ref,e.package_code,e.status,e.version,e.responsible_clinician,e.episode_start,e.created_at,"+
    "(SELECT min(f.due_on) FROM medicuria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED') AS next_followup_due,"+
-   "(SELECT count(*) FROM medicuria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED' AND f.due_on<=current_date) AS followups_due "+
-   "FROM medicuria_specialty.episodes e WHERE e.cell_id=? AND e.facility_id=? AND (?::text IS NULL OR e.status=?) AND (?::text IS NULL OR e.package_code=?) AND (?::uuid IS NULL OR e.patient_ref=?) "+
+   "(SELECT count(*) FROM medicuria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED' AND f.due_on<=current_date) AS followups_due,"+
+   "l.recorded_at AS last_entry_at,l.kind_code AS last_entry_kind "+
+   "FROM medicuria_specialty.episodes e LEFT JOIN LATERAL (SELECT s.recorded_at,s.kind_code FROM medicuria_specialty.assessments s WHERE s.cell_id=e.cell_id AND s.facility_id=e.facility_id AND s.episode_id=e.id "+
+   "AND NOT EXISTS (SELECT 1 FROM medicuria_specialty.assessments n WHERE n.cell_id=s.cell_id AND n.facility_id=s.facility_id AND n.supersedes_id=s.id) ORDER BY s.recorded_at DESC,s.id LIMIT 1) l ON true "+
+   "WHERE e.cell_id=? AND e.facility_id=? AND (?::text IS NULL OR e.status=?) AND (?::text IS NULL OR e.package_code=?) AND (?::uuid IS NULL OR e.patient_ref=?) AND NOT (e.package_code=ANY(string_to_array(?,','))) "+
    "AND (?::boolean IS NOT TRUE OR EXISTS(SELECT 1 FROM medicuria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED' AND f.due_on<=current_date)) "+
-   "ORDER BY e.created_at DESC,e.id LIMIT ?",CALENDAR_ROWS,a.cell(),a.facility(),status,status,packageCode,packageCode,patient,patient,followupDue,limit));
+   "ORDER BY e.created_at DESC,e.id LIMIT ?",CALENDAR_ROWS,a.cell(),a.facility(),status,status,packageCode,packageCode,patient,patient,a.permissions().contains(RESTRICTED)?"":String.join(",",restricted),followupDue,limit));
  }
  /**
   * Current standing of a record the owner attested when it was saved. The highest source revision decides: a withdrawal,
@@ -426,6 +452,7 @@ public class SpecialtyStore{
     "enrolled_by,assessed_at,treatment_started_at,closed_by,closed_at,closure_reason_code,transfer_facility,outcome::text AS outcome,created_at,updated_at "+
     "FROM medicuria_specialty.episodes e WHERE cell_id=? AND facility_id=? AND id=?",CALENDAR_ROWS,a.cell(),a.facility(),id);
    if(rows.isEmpty())throw new Problem("not_found");
+   open(a,rows.get(0).get("package_code"));
    Map<String,Object> out=new LinkedHashMap<>(rows.get(0));
    out.put("assessments",jdbc.queryForList("SELECT id,kind_code,content::text AS content,content_sha256,supersedes_id,recorded_by,recorded_at FROM medicuria_specialty.assessments WHERE cell_id=? AND facility_id=? AND episode_id=? ORDER BY recorded_at,id",a.cell(),a.facility(),id));
    out.put("followups",jdbc.query("SELECT id,due_on,purpose_code,status,resolved_at FROM medicuria_specialty.followups WHERE cell_id=? AND facility_id=? AND episode_id=? ORDER BY due_on,id",CALENDAR_ROWS,a.cell(),a.facility(),id));
@@ -440,8 +467,9 @@ public class SpecialtyStore{
   a.require("m17:read");
   if(limit<1||limit>100)throw new Problem("invalid_limit");
   return scoped(a,()->{
-   if(jdbc.queryForList("SELECT 1 FROM medicuria_specialty.episodes WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id).isEmpty())
-    throw new Problem("not_found");
+   var found=jdbc.queryForList("SELECT package_code FROM medicuria_specialty.episodes WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id);
+   if(found.isEmpty())throw new Problem("not_found");
+   open(a,found.get(0).get("package_code"));
    return jdbc.queryForList("SELECT from_status,to_status,actor_id,version,occurred_at,reason_code FROM medicuria_specialty.transition_events WHERE cell_id=? AND facility_id=? AND episode_id=? ORDER BY version DESC LIMIT ?",
     a.cell(),a.facility(),id,limit);
   });

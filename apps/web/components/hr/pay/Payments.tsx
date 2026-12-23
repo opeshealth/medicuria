@@ -76,7 +76,7 @@ export function PaymentDetail({runId}:{runId:string}){
   {["APPROVED","RECONCILED"].includes(r.status)&&<DwCard title={t("pay.reconciliation")}>
    {recon.phase==="loading"&&!recon.data?<Loading/>:recon.phase==="failed"&&recon.failure?<Failed failure={recon.failure} onRetry={recon.reload}/>:recon.data?<>
     <DwKv rows={[[t("pay.expected"),`${showMoney(recon.data.expectedTotal,lang)} ${c}`],[t("pay.confirmedTotal"),`${showMoney(recon.data.confirmedTotal,lang)} ${c}`]]}/>
-    {recon.data.reconciled?<p><DwPill tone="ok">{t("pay.clean")}</DwPill></p>:recon.data.discrepancies.length>0&&<ul className="tl">{recon.data.discrepancies.map((d,i)=><li key={i}><b>{d.staffNumber}</b><small>{d.kind}</small></li>)}</ul>}
+    {recon.data.reconciled?<p><DwPill tone="ok">{t("pay.clean")}</DwPill></p>:recon.data.discrepancies.length>0&&<ul className="tl">{recon.data.discrepancies.map((d,i)=><li key={i}><b>{d.staffNumber}</b><small>{d.kind==="HELD_FOR_APPROVAL"?t("run.heldShort"):d.kind}</small></li>)}</ul>}
     <ul className="tl">{recon.data.lines.map(l=><li key={l.staffId}><b>{l.staffNumber} {l.familyName}</b><small>{showMoney(l.expected,lang)} · {enumLabel(lang,"recon",l.state)}</small></li>)}</ul>
     <Acts><PayBtn kind="p" label={t("pay.reconcile")} icon={Scale} need={M24.reconcile} busy={cmd.busy} confirmFor={label} reason={r.status==="APPROVED"?null:t("c.notPending")}
      onClick={()=>void cmd.run(()=>call("POST",`runs/${r.id}/reconcile`,{body:{expectedVersion:r.version}}),reload,t("pay.reconciled"))}/></Acts></>:<DwEmpty>—</DwEmpty>}

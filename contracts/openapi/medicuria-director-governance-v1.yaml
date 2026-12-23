@@ -211,7 +211,7 @@ paths:
       description: >
         M21 requisitions (m21:approve; stage APPROVE, FIRST_SIGNATURE or SECOND_SIGNATURE when the total is above the M21 setting
         two_signatures_above_minor), M22 stock requests (m22:approve), M19 discount and deposit refund requests (m19:discount_approve,
-        m19:refund_approve) and, when X-Medicuria-Hr-Token is sent, HR leave and payroll runs read from hr-payroll-core
+        m19:refund_approve) and, when X-Medicuria-Hr-Token is sent, HR leave, payroll runs and the pay of an approver held out of a run, read from hr-payroll-core
         GET /api/v1/hr/pending-decisions with the viewer's own HR token. Never an item the viewer created, asked for or already signed.
         A source that could not be read is named in unavailable.
       parameters: [{name: X-Medicuria-Hr-Token, in: header, required: false, schema: {type: string, maxLength: 16000}}]
@@ -233,7 +233,7 @@ paths:
                       required: [source, kind, id, title, decidePermission]
                       properties:
                         source: {enum: [M19, M21, M22, M24]}
-                        kind: {enum: [REQUISITION, STOCK_REQUEST, DISCOUNT, DEPOSIT_REFUND, LEAVE, PAYROLL_RUN]}
+                        kind: {enum: [REQUISITION, STOCK_REQUEST, DISCOUNT, DEPOSIT_REFUND, LEAVE, PAYROLL_RUN, PAYROLL_HELD_PAY]}
                         id: {type: string}
                         title: {type: string}
                         since: {type: [string, "null"]}

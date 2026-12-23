@@ -421,7 +421,8 @@
       "format": "uuid"
      },
      "recordNumber": {
-      "type": "string"
+      "type": ["string", "null"],
+      "description": "The hospital patient number (M01, V1380), for example SPH-0000123, as on the patient's card; null when this facility holds none."
      },
      "resultName": {
       "type": "string"

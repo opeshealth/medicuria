@@ -1,4 +1,5 @@
 "use client";
+import {useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {uuidV4} from "../../lib/uuid";
 import {Ban,Check,Eraser,Languages,RotateCcw,Send,X} from "lucide-react";
 import {stateLabel,observationStep} from "../../lib/clinical/server-message";
@@ -12,6 +13,7 @@ import {observationReason} from "../../lib/observations/source-reasons.mjs";
 import {FacilityDateTimeInput,Field,FormActions,FormSection,StateMessage,confirmAccessible,useConfirmDialog} from "../dashboards/kit";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address.ts";
 import {PRESETS} from "./ObservationCapture";
 
 /**
@@ -63,7 +65,8 @@ function useEncounter(props:ObservationPaneProps={},lang="en"){
  const clear=useCallback(()=>{epoch.current++;setRevision(null);setLoadedFor("");setGeneration(n=>n+1);setMessage("");},[]);
  const changeContext=useCallback((nextPatient:string,nextEncounter:string)=>{if(pending.current)return;void Promise.resolve(guard.current()).then(ok=>{if(!ok||pending.current)return;clear();activeScope.current=nextPatient+"/"+nextEncounter;setPatientValue(nextPatient);setEncounterValue(nextEncounter);setPhase("idle");});},[clear]);
  const setPatient=(value:string)=>changeContext(value,"");const setEncounter=(value:string)=>changeContext(patient,value);
- const deny=useCallback((status:number)=>{clear();activeScope.current="/";setPatientValue("");setEncounterValue("");setPhase(status===401?"login":"denied");props.onAccessDenied?.();},[clear,props.onAccessDenied]);
+ const deny=useCallback((status:number)=>{if(status===401){setPhase("login");return;}clear();activeScope.current="/";setPatientValue("");setEncounterValue("");setPhase("denied");props.onAccessDenied?.();},[clear,props.onAccessDenied]);
+ useForgetOnNewPerson(()=>deny(403));
  useEffect(()=>()=>{epoch.current++;},[]);
  const ids=uuid.test(patient)&&uuid.test(encounter),loaded=contextMatches&&!props.externalBusy&&loadedFor===scope&&revision!==null;
  const base="/api/clinical/longitudinal/"+patient+"/"+encounter;
@@ -129,7 +132,7 @@ function useDraftGuard(e:ReturnType<typeof useEncounter>,dirty:boolean,lang:"en"
  e.guard.current=confirmChange;
  // "Change patient" of the reader above asks the same question as this pane: a refusal without a word would look like a dead button.
  useEffect(()=>{e.props.onContextGuard?.(confirmChange);return()=>e.props.onContextGuard?.(null);},[e.props.onContextGuard,confirmChange]);
- useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(latest.current.dirty||latest.current.busy){event.preventDefault();event.returnValue="";}};const navigate=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=new URL(anchor.href,location.href);if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;if(e.pending.current||latest.current.busy){event.preventDefault();event.stopImmediatePropagation();return;}if(latest.current.dirty){event.preventDefault();event.stopImmediatePropagation();const href=anchor.href;void confirmChange().then(ok=>{if(ok)window.location.assign(href);});}};window.addEventListener("beforeunload",unload);document.addEventListener("click",navigate,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",navigate,true);};},[confirmChange,e.pending]);
+ useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(latest.current.dirty||latest.current.busy){event.preventDefault();event.returnValue="";}};const navigate=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=linkAddress(anchor);if(next.origin===location.origin&&next.pathname===fullAddress().pathname&&next.search===fullAddress().search&&next.hash)return;if(e.pending.current||latest.current.busy){event.preventDefault();event.stopImmediatePropagation();return;}if(latest.current.dirty){event.preventDefault();event.stopImmediatePropagation();const href=anchor.href;void confirmChange().then(ok=>{if(ok)window.location.assign(href);});}};window.addEventListener("beforeunload",unload);document.addEventListener("click",navigate,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",navigate,true);};},[confirmChange,e.pending]);
 }
 function Context({e,x,lang}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;lang:"en"|"fr"}){
  const {embedded}=e.props,{ids,phase,loaded,load}=e;

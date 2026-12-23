@@ -18,6 +18,8 @@ import {Bars,Card,Empty,Head,Kv,NotConnected,Pill,Timeline,cx} from "./parts";
 import {Frame} from "./Frame";
 import {registerDoc} from "./docs";
 import {NotAllowed} from "./Register";
+import {FollowUpRefused,MissedVisits} from "../LongFollowUp";
+import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {useMultiRead} from "./useRead";
 import {sortUnread} from "../../../lib/programmes/drawn/rights.ts";
 import css from "./drawn.module.css";
@@ -28,7 +30,7 @@ type Todo={id:string;item:Item};
 
 export function HomePage({role,known,user}:{role:RoleId;known:boolean;user?:string|null}){
  const lang=useLang(),w=W[lang];
- const SPEC=useSpec();
+ const SPEC=useSpec(),mayFollowUp=useMayRead("programmeFollowUp");
  const mine=menuOf(role),wired=mine.filter(id=>connectorOf(id));
  const {all,reload}=useMultiRead(wired);
  const done=SPEC.done;
@@ -68,6 +70,7 @@ export function HomePage({role,known,user}:{role:RoleId;known:boolean;user?:stri
       <td data-l={w.state}><div><Pill st={item.st} lang={lang}/></div></td>
       <td data-l={w.open}><div><Link className="button-secondary b" href={hrefOf(id,item.id)}><Eye aria-hidden="true"/><span>{w.open}</span></Link></div></td></tr>)}</tbody></table></div>
     :loading?<p className={css.busy} role="status">{w.loading}</p>:unread.length?null:<Empty text={w.nothingWaiting}/>}</Card>
+   {mayFollowUp?<MissedVisits lang={lang}/>:known&&role==="clinician"&&<FollowUpRefused lang={lang}/>}
    {mine.length>wired.length&&<NotConnected lang={lang} why={lang==="en"?"Some of your pages have no service yet, so nothing from them is counted here.":"Certaines de vos pages n'ont pas encore de service ; rien n'en est compté ici."}/>}
    <div className="grid2">
     <Card title={w.byArea}><Bars rows={bars} empty={w.nothingYet}/></Card>

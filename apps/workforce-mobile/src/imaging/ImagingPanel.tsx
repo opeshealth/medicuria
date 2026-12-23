@@ -5,7 +5,6 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, Linking, View } from 'react-native';
-import { ApiError } from '../api/client';
 import { AppText, Badge, Button, Card } from '../components';
 import { space } from '../theme';
 import { Choices, Field } from '../g5/ui';
@@ -13,6 +12,8 @@ import { hhmm } from '../g6/ui';
 import { idempotencyKey } from '../medicuria/gateway';
 import { P, usePermissions } from '../medicuria/permissions';
 import { useSession } from '../shell/session';
+import { useCommand as useKeptCommand, type Send } from '../lab/useCommand';
+import { digits, words } from '../drawn/wire/lab/common';
 import {
   ACQUISITION_OUTCOMES, AMEND_REASONS, RETURN_REASONS, REVIEW_DECISIONS, REVIEW_REASONS, acquire, book, criticalDefinitions, draftReport, editReport, requestDetail,
   returnReport, safeViewerUrl, screeningReview, submitReport, verifyReport, viewerLaunch, type ConfigItem, type ImagingDetail, type ReportVersion,
@@ -22,26 +23,19 @@ import { imagingError, useImagingT, type ImagingStrings } from './i18n';
 type Msg = { ok: boolean; text: string } | null;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Runs one command with a kept commandId: cleared after an answer, kept when the answer is unknown (network, 408, 429, 5xx). */
+/** Runs one command with a kept key and moment (lab/useCommand), and says what came of it. */
 function useCommand(t: ImagingStrings, onDone: () => void) {
-  const [key, setKey] = useState<string | null>(null);
+  const { busy, pending, run: send } = useKeptCommand();
   const [msg, setMsg] = useState<Msg>(null);
-  const [busy, setBusy] = useState(false);
-  const run = async (fn: (commandId: string) => Promise<unknown>, okText: string) => {
-    const k = key ?? idempotencyKey();
-    if (!key) setKey(k);
-    setBusy(true);
+  const run = async (fn: Send<unknown>, okText: string) => {
     try {
-      await fn(k);
-      setKey(null); setMsg({ ok: true, text: okText }); AccessibilityInfo.announceForAccessibility(okText);
+      await send(fn);
+      setMsg({ ok: true, text: okText }); AccessibilityInfo.announceForAccessibility(okText);
       onDone();
-    } catch (e) {
-      if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) setKey(null);
-      const text = imagingError(t, e); setMsg({ ok: false, text }); AccessibilityInfo.announceForAccessibility(text);
-    } finally { setBusy(false); }
+    } catch (e) { const text = imagingError(t, e); setMsg({ ok: false, text }); AccessibilityInfo.announceForAccessibility(text); }
   };
   const fail = (text: string) => { setMsg({ ok: false, text }); AccessibilityInfo.announceForAccessibility(text); };
-  return { run, fail, msg, busy, pending: key != null };
+  return { run, fail, msg, busy, pending };
 }
 
 function Message({ msg }: { msg: Msg }) {
@@ -81,7 +75,7 @@ export function ImagingPanel({ requestId }: { requestId: string }) {
         <View style={{ flexDirection: 'row', gap: space(2), flexWrap: 'wrap', alignItems: 'center' }}>
           <AppText variant="title" accessibilityRole="header" style={{ flexShrink: 1 }}>{d.procedureDisplay ?? '—'}</AppText>
           {d.cancelledAt ? <Badge tone="neutral" label={t.cancelled} /> : <Badge tone="primary" label={t.life[life] ?? life} />}
-          {d.priority && d.priority !== 'ROUTINE' ? <Badge tone="danger" label={d.priority} /> : null}
+          {d.priority && d.priority !== 'ROUTINE' ? <Badge tone="danger" label={t.priorities[d.priority] ?? words(d.priority)} /> : null}
           {d.contrastRequired ? <Badge tone="warning" label={t.contrast} /> : null}
         </View>
         <AppText variant="caption">{t.accession}: {d.accessionNumber ?? '—'} · {d.modalityCode ?? '—'} · {t.screen[d.screeningState ?? ''] ?? d.screeningState}</AppText>
@@ -95,7 +89,7 @@ export function ImagingPanel({ requestId }: { requestId: string }) {
       {d.acquisition ? (
         <Card style={{ gap: space(1) }}>
           <AppText variant="headline" accessibilityRole="header">{t.acquire}</AppText>
-          <AppText>{t.outcomes[d.acquisition.outcome] ?? d.acquisition.outcome} · {d.acquisition.numberOfSeries} / {d.acquisition.numberOfInstances} · {hhmm(d.acquisition.performedAt)}</AppText>
+          <AppText>{t.outcomes[d.acquisition.outcome] ?? words(d.acquisition.outcome)} · {d.acquisition.numberOfSeries} / {d.acquisition.numberOfInstances} · {hhmm(d.acquisition.performedAt)}</AppText>
           {d.acquisition.studyInstanceUid ? <AppText variant="caption">{d.acquisition.studyInstanceUid}</AppText> : null}
         </Card>
       ) : null}
@@ -111,7 +105,7 @@ export function ImagingPanel({ requestId }: { requestId: string }) {
       {d.events.length ? (
         <Card style={{ gap: space(1) }}>
           <AppText variant="headline" accessibilityRole="header">{t.history}</AppText>
-          {d.events.map((e) => <AppText key={e.seq} variant="caption">{hhmm(e.occurredAt)} · {e.eventType}</AppText>)}
+          {d.events.map((e) => <AppText key={e.seq} variant="caption">{hhmm(e.occurredAt)} · {words(e.eventType)}</AppText>)}
         </Card>
       ) : null}
     </View>
@@ -129,7 +123,7 @@ function ReportCard({ t, r }: { t: ImagingStrings; r: ReportVersion }) {
       {r.findings ? <AppText>{t.findings}: {r.findings}</AppText> : null}
       {r.impression ? <AppText>{t.impression}: {r.impression}</AppText> : null}
       {r.comparison ? <AppText variant="caption">{t.comparison}: {r.comparison}</AppText> : null}
-      {r.returnReasonCode ? <AppText variant="caption">{t.returnReason}: {t.reasons[r.returnReasonCode] ?? r.returnReasonCode}</AppText> : null}
+      {r.returnReasonCode ? <AppText variant="caption">{t.returnReason}: {t.reasons[r.returnReasonCode] ?? words(r.returnReasonCode)}</AppText> : null}
     </Card>
   );
 }
@@ -186,9 +180,9 @@ function AcquireForm({ t, d, onDone }: { t: ImagingStrings; d: ImagingDetail; on
     if (!outcome) return cmd.fail(t.needCounts);
     if (!/^\d{1,6}$/.test(series.trim()) || !/^\d{1,7}$/.test(images.trim())) return cmd.fail(t.needCounts);
     if (!identity) return cmd.fail(t.needIdentity);
-    void cmd.run((k) => acquire(d.requestId, {
-      outcome, numberOfSeries: Number(series.trim()), numberOfInstances: Number(images.trim()), performedAt: new Date(), identityConfirmed: true,
-      studyInstanceUid: uid, contrastGiven: contrast == null ? undefined : contrast === 'yes', contrastAgent: agent, contrastVolumeMl: volume,
+    void cmd.run((k, at) => acquire(d.requestId, {
+      outcome, numberOfSeries: Number(series.trim()), numberOfInstances: Number(images.trim()), performedAt: at, identityConfirmed: true,
+      studyInstanceUid: uid, contrastGiven: contrast == null ? undefined : contrast === 'yes', contrastAgent: agent, contrastVolumeMl: digits(volume),
     }, d.version, k), t.acquired);
   };
   return (
@@ -217,7 +211,7 @@ function ViewerButton({ t, requestId }: { t: ImagingStrings; requestId: string }
     try {
       // A launch is single-use on the server, so every tap is a new command.
       const r = await viewerLaunch(requestId, idempotencyKey());
-      if (!r.pacs?.available) { setMsg({ ok: false, text: `${t.viewerRefused}: ${r.pacs?.reason ?? '—'}` }); return; }
+      if (!r.pacs?.available) { setMsg({ ok: false, text: [t.viewerRefused, t.codes[r.pacs?.reason ?? '']].filter(Boolean).join(': ') }); return; }
       const url = safeViewerUrl(r.pacs.launchReference);
       if (!url) { setMsg({ ok: false, text: t.viewerBadUrl }); return; }
       setMsg(null);

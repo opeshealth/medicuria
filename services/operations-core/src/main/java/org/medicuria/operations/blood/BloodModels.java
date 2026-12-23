@@ -13,7 +13,13 @@ public final class BloodModels {
   Instant collectedAt,Instant expiresAt,List<Result> results,UUID commandId,String storageCode){}
  public record Change(String action,long expectedVersion,UUID commandId,String reasonCode,String storageCode,
   List<Result> results,UUID patientRef,String requestRef,UUID receiverId,String transportRef,String conditionCode,
-  String disposition,String scannedUnitRef,UUID scannedPatientRef,String observationCode,String observationRef,ReactionDetail reaction,ReviewDetail review,Integer volumeMl,String note){}
+  String disposition,String scannedUnitRef,UUID scannedPatientRef,String observationCode,String observationRef,ReactionDetail reaction,ReviewDetail review,Integer volumeMl,String note,
+  /** ISSUE only (V1336): why the unit leaves although the patient has not paid. */ String paymentOverrideReason){
+  public Change(String action,long expectedVersion,UUID commandId,String reasonCode,String storageCode,List<Result> results,UUID patientRef,String requestRef,UUID receiverId,String transportRef,String conditionCode,
+   String disposition,String scannedUnitRef,UUID scannedPatientRef,String observationCode,String observationRef,ReactionDetail reaction,ReviewDetail review,Integer volumeMl,String note){
+   this(action,expectedVersion,commandId,reasonCode,storageCode,results,patientRef,requestRef,receiverId,transportRef,conditionCode,disposition,scannedUnitRef,scannedPatientRef,observationCode,observationRef,reaction,review,volumeMl,note,null);
+  }
+ }
  /** Structured transfusion reaction as staff record it. Category, severity and signs are codes chosen on the screen; nothing is inferred here. */
  public record ReactionDetail(String category,String severity,List<String> signs,Instant onsetAt,Boolean transfusionStopped,String note){}
  /** The physician's review of an open reaction: imputability and an optional note. */
@@ -30,7 +36,8 @@ public final class BloodModels {
   String reactionCategory,String reactionSeverity,List<String> reactionSigns,Instant reactionOnsetAt,Boolean transfusionStopped,String imputability,String note,Integer volumeMl){}
  public record TraceView(long version,String action,String fromState,String toState,UUID actorId,UUID patientRef,Instant occurredAt){}
  /** Counts of CONFIGURED authority data so a screen can show an honest "not configured" empty state. */
- public record PolicyStatus(long storageLocations,long screeningRules,long compatibilityRules){}
+ /** emergencyRules: the hospital's live rules for a patient whose group is not known (recipient GROUP_NOT_KNOWN); 0 means no unit may be given on an emergency release. */
+ public record PolicyStatus(long storageLocations,long screeningRules,long compatibilityRules,long emergencyRules){}
  /** M15 settings: a proposed authority row (ADD) or the revocation of one (REVOKE). Body keys depend on the kind; nothing is defaulted. */
  public record PolicyProposal(UUID commandId,String kind,String action,UUID targetPolicyId,java.util.Map<String,Object> body,String sourceRef,String validFrom,String validUntil){}
  public record PolicyDecision(int expectedVersion,boolean approve,String note){}

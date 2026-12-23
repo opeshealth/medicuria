@@ -1,7 +1,8 @@
 import {cachedGetJson,clearRequestCache} from "../request-cache.mjs";
 import {mayRead} from "../app-shell/viewer-access.ts";
+import {forgetPatientNumbers,rememberPatientNumbers} from "./patient-number.mjs";
 /** Who a patient is, as the registry answers it: the same fields in the read of one patient and in the read of a whole list. */
-export type NameRecord={patientId:string;legalName?:unknown;dateOfBirth?:unknown;estimatedAgeYears?:unknown;administrativeSex?:unknown};
+export type NameRecord={patientId:string;legalName?:unknown;dateOfBirth?:unknown;estimatedAgeYears?:unknown;administrativeSex?:unknown;/** The hospital patient number (SPH-0000123). */patientNumber?:unknown};
 /** The most patients the registry answers in one read (its OpenAPI contract). */
 export const NAMES_PER_READ=50;
 const ONE_BY_ONE=6;
@@ -10,7 +11,7 @@ export const REMEMBER_MS=5*60_000;
 const REMEMBER_MAX=1000;
 const known=new Map<string,{record:NameRecord;at:number}>();
 /** Everything this page's memory holds of patients is dropped, also when another person or another facility takes over the page. */
-export function forgetNames():void{known.clear();clearRequestCache();}
+export function forgetNames():void{known.clear();forgetPatientNumbers();clearRequestCache();}
 if(typeof window!=="undefined"&&typeof window.addEventListener==="function")window.addEventListener("medicuria:session-reset",forgetNames);
 /**
  * The registry's last answer for a patient, while it is a few minutes old: a list opened again, or a second panel, is drawn with its names at once.
@@ -21,6 +22,7 @@ export function rememberedName(id:string,now=Date.now()):NameRecord|null{
 }
 function remember(answers:Record<string,NameRecord|null|undefined>){
  if(typeof window==="undefined")return;
+ rememberPatientNumbers(Object.values(answers));
  for(const [id,v] of Object.entries(answers)){
   if(v===null)known.delete(id);
   else if(v){known.delete(id);known.set(id,{record:v,at:Date.now()});if(known.size>REMEMBER_MAX)known.delete(known.keys().next().value as string);}

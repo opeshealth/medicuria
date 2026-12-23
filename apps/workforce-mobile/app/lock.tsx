@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AccessibilityInfo, BackHandler, Image, Pressable, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, Pressable, useWindowDimensions, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { AppText, Button, Screen } from '../src/components';
@@ -9,8 +9,10 @@ import { useT as useG9 } from '../src/i18n/g9';
 import { G9_ICONS, Keypad, StrokeIcon, useConsole } from '../src/g9/ui';
 import { useT } from '../src/i18n/g1';
 import { useBT } from '../src/i18n/blockers';
-import { setLocked, signOut } from '../src/shell';
+import { askSignOut, getSession, mayChoosePin, setLocked, signOut } from '../src/shell';
+import { HospitalSeal } from '../src/hospital/HospitalSeal';
 import { checkLockPin, getLockPin, isValidPin, setLockPin } from '../src/security/pin';
+import { showAs, showTime } from '../src/drawn/wire/util';
 
 function useClock() {
   const [now, setNow] = useState(new Date());
@@ -28,7 +30,8 @@ export default function LockScreen() {
   const t = useT();
   const bt = useBT();
   const params = useLocalSearchParams<{ setup?: string; next?: string }>();
-  const setupMode = params.setup === '1';
+  // Decided once, before this page locks the app: a link that arrives later changes nothing.
+  const [setupMode] = useState(() => mayChoosePin(params.setup, getSession()));
   const [firstPin, setFirstPin] = useState<string | null>(null);
   const { textScale, language, speak } = useA11y();
   const g = useG9();
@@ -41,7 +44,7 @@ export default function LockScreen() {
   const [revealed, setRevealed] = useState(false);
   const now = useClock();
   const [bio, setBio] = useState(false);
-  const [savedPin, setSavedPin] = useState<string | null | undefined>(undefined);
+  const [savedPin, setSavedPin] = useState<string | null | undefined>(setupMode ? null : undefined);
   const [pinState, setPin] = useState('');
   const pin = pinState;
   const [error, setError] = useState<string | null>(null);
@@ -54,8 +57,8 @@ export default function LockScreen() {
     else router.replace('/' as never);
   }, [router, t.unlocked, params.next]);
 
-  const doSignOut = useCallback(async (message?: string) => {
-    await signOut();
+  const doSignOut = useCallback(async (message?: string, asked = false) => {
+    if (!asked) await signOut(); else if (!(await askSignOut())) return;
     setLocked(false);
     if (message) AccessibilityInfo.announceForAccessibility(message);
     router.replace('/(staff)/sign-in' as never);
@@ -73,9 +76,12 @@ export default function LockScreen() {
     AccessibilityInfo.announceForAccessibility(t.screenLocked);
     speak(t.screenLocked);
     const back = BackHandler.addEventListener('hardwareBackPress', () => true);
-    getLockPin().then((p) => setSavedPin(setupMode ? null : p));
     if (setupMode) return () => back.remove();
     (async () => {
+      const saved = await getLockPin();
+      // No PIN to compare with (the app was closed before one was chosen): only a new sign-in can open it.
+      if (!saved) { await doSignOut(); return; }
+      setSavedPin(saved);
       try {
         const ok = (await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync());
         setBio(ok);
@@ -110,9 +116,8 @@ export default function LockScreen() {
   }
   const pinLabel = savedPin || firstPin === null ? g.enterPin : bt.pinAgain;
 
-  const locale = language === 'fr' ? 'fr-FR' : 'en-GB';
-  const time = now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-  const date = now.toLocaleDateString(locale, tablet ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'long' });
+  const time = showTime(now.toISOString(), language);
+  const date = showAs(now, tablet ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'long' }, language);
   // Saved PIN length is known, so the dots match it and the PIN submits itself when complete.
   const pinLen = savedPin ? savedPin.length : Math.max(4, pin.length);
   const showPad = !tablet || revealed || setupMode;
@@ -137,13 +142,7 @@ export default function LockScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.clinical }}>
       <Screen dark style={{ alignItems: 'center', justifyContent: 'center', gap: 0 }}>
-        <Image
-          source={require('../assets/medicuria-seal-white.png')}
-          style={{ width: seal, height: seal, marginTop: compact ? space(1) : tablet ? 0 : space(4) }}
-          resizeMode="contain"
-          accessible
-          accessibilityLabel="Medicuria"
-        />
+        <View style={{ marginTop: compact ? space(1) : tablet ? 0 : space(4) }}><HospitalSeal size={seal} white /></View>
         {slim ? null : (
           <>
             <AppText color={c.text} center accessibilityLabel={`${time}, ${date}`}
@@ -177,7 +176,7 @@ export default function LockScreen() {
             {!savedPin ? (
               <Button label={t.savePin} disabled={!isValidPin(pin)} onPress={submitPin} style={{ alignSelf: 'stretch' }} />
             ) : null}
-            <Button label={t.signOut} variant="ghost" onPress={() => doSignOut(t.signedOut)} style={{ alignSelf: 'stretch' }} />
+            <Button label={t.signOut} variant="ghost" onPress={() => doSignOut(t.signedOut, true)} style={{ alignSelf: 'stretch' }} />
           </View>
         ) : null}
 

@@ -9,6 +9,7 @@
   "/api/v1/medication/worklists/orders": {
    "get": {
     "operationId": "get_worklists_orders",
+    "summary": "Prescriptions that are open. An authorized prescription of the reader also gives paymentState (billing's word: PAID, PART_PAID, NOT_PAID, INSURED, EXEMPT, NO_PRICE, NOT_CHARGED, or UNKNOWN when billing did not answer; never an amount) and paysLater (admitted, emergency or urgent).",
     "x-capability": "medication:read",
     "security": [
      {
@@ -103,6 +104,7 @@
   "/api/v1/medication/patients/{patientId}/orders": {
    "get": {
     "operationId": "get_patients_patientId_orders",
+    "summary": "Prescriptions of one patient. An authorized prescription of the reader also gives paymentState (billing's word: PAID, PART_PAID, NOT_PAID, INSURED, EXEMPT, NO_PRICE, NOT_CHARGED, or UNKNOWN when billing did not answer; never an amount) and paysLater (admitted, emergency or urgent).",
     "x-capability": "medication:read",
     "security": [
      {
@@ -661,7 +663,8 @@
        "format": "uuid"
       }
      }
-    ]
+    ],
+    "description": "missedDose is the first dose of an urgent or once-only order that is too late to give and may get one new time {doseId, scheduledAt, nextDoseAt}, or null."
    }
   },
   "/api/v1/medication/orders/{orderId}/revise": {
@@ -1181,12 +1184,18 @@
            "type": "string",
            "format": "date-time"
           }
+         },
+         "replacesDoseId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Give a new time for the missed dose: scheduledTimes holds exactly one time, which replaces this dose. Only the first dose of an urgent or once-only order that is past the late limit of the administration policy and has no record, once for each order. The missed dose is closed in the same transaction."
          }
         }
        }
       }
      }
-    }
+    },
+    "description": "With replacesDoseId: 409 dose_not_replaceable when the dose cannot get a new time; 422 new_time_not_allowed when the time is in the past or not before the next dose. No time limit is changed."
    }
   },
   "/api/v1/medication/orders/{orderId}/authorize": {
@@ -1296,13 +1305,19 @@
            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,159}$"
           },
           "description": "The missing safety information the same prescriber goes on without: every id of unknownInputs from the assessment. Accepted while the hospital rule prescription.unknown_inputs_doctor_may_proceed is on (the default) and kept on the order. Sending allergiesReadDigest for a patient whose allergies were never assessed names m07.allergy_status by itself. A rule that rejects or needs a reason is not covered."
+         },
+         "allergyMatchReason": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300,
+          "description": "Why the prescriber goes on although the medicine matches a recorded allergy by name or family (allergyMatches on the order detail). Kept with the signing. No second person is asked."
          }
         }
        }
       }
      }
     },
-    "description": "When the patient has a recorded active allergy, or the allergies were never assessed, and the hospital setting is on, allergiesReadDigest is required: without it the answer is 409 allergies_not_acknowledged; with the digest of an older list it is 409 allergies_changed and the list must be read again. The confirmation is stored on the order version with the allergies as they read, and is returned as allergiesRead on the order detail."
+    "description": "When the patient has a recorded active allergy, or the allergies were never assessed, and the hospital setting is on, allergiesReadDigest is required: without it the answer is 409 allergies_not_acknowledged; with the digest of an older list it is 409 allergies_changed and the list must be read again. The confirmation is stored on the order version with the allergies as they read, and is returned as allergiesRead on the order detail. When the medicine matches a recorded allergy by name or family and allergyMatchReason is missing, the answer is 409 allergy_match_reason_required (same hospital setting)."
    }
   },
   "/api/v1/medication/orders/{orderId}/interaction-screen": {
@@ -1537,12 +1552,19 @@
          "commandId": {
           "type": "string",
           "format": "uuid"
+         },
+         "allergyMatchReason": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300,
+          "description": "Why the prescriber goes on although the medicine matches an allergy recorded since the signing."
          }
         }
        }
       }
      }
-    }
+    },
+    "description": "When the medicine matches an allergy recorded since the signing by name or family, and the assessment would clear the order, allergyMatchReason is required: without it the answer is 409 allergy_match_reason_required and nothing is saved. Match and reason are kept on the assessment."
    }
   },
   "/api/v1/medication/orders/{orderId}/transition": {
@@ -1751,6 +1773,95 @@
          },
          "proposedQuantity": {
           "$ref": "#/components/schemas/Quantity"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/medication/orders/{orderId}/pharmacy-questions": {
+   "post": {
+    "operationId": "post_orders_orderId_pharmacy_questions",
+    "description": "The pharmacy asked the prescriber a question (kept by M13; commandId is its question id): the prescriber gets one M37 message. No question text is sent. The same commandId never makes a second message.",
+    "x-capability": "medication:release:request",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "404": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "409": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "412": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "422": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "201": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Replay of the original result",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "orderId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
          }
         }
        }
@@ -2146,7 +2257,7 @@
       "$ref": "#/components/responses/Refusal"
      },
      "200": {
-      "description": "Success",
+      "description": "The ticket, its decision, handover and stop, and patientDeceased: true when the patient is marked as deceased; then nothing may be handed over. Issue answers 409 patient_deceased and consume decides DENIED with denialCode patient_deceased.",
       "content": {
        "application/json": {
         "schema": {
@@ -3308,7 +3419,7 @@
       }
      }
     ],
-    "description": "The patient's active recorded allergies in words, for the prescriber to read before signing. The medicine is NOT compared with these allergies: neither the formulary nor the allergy record carries an active ingredient that could be matched."
+    "description": "The patient's active recorded allergies in words, for the prescriber to read before signing. The medicine of an order is compared with these allergies by name and family only (allergyMatches on the order detail): neither record carries an active ingredient, so no match does not mean no risk and the list is still read."
    }
   }
  },

@@ -61,7 +61,7 @@ public final class MaternityArea implements StatArea {
    {"maternity.neonatal_outcomes","Neonatal outcomes other than death","Issues néonatales autres que le décès"},
    {"maternity.maternal_deaths","Maternal deaths (pregnancy status at death)","Décès maternels (état de grossesse au moment du décès)"},
    {"maternity.child_growth_monitoring","Child growth monitoring","Suivi de la croissance de l'enfant"},
-   {"maternity.civil_registration_declarations","Birth and death declarations sent to civil registration","Déclarations de naissance et de décès transmises à l'état civil"}};
+   {"maternity.civil_registration_declarations","Birth declarations sent to civil registration","Déclarations de naissance transmises à l'état civil"}};
   for(String[] a:absent)r.notCaptured(a[0],a[1],a[2],"NO_SOURCE_FIELD");
   return r;
  }

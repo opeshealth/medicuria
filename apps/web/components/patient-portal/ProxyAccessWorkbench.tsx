@@ -1,6 +1,7 @@
 "use client";
 
 // The drawing's own sheet first, so this page's overrides come after it.
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import "../drawn/Dw20";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -105,6 +106,7 @@ export function ProxyAccessWorkbench(){
   const [r,a,c]=await Promise.all([call<GrantRow[]>("GET","proxy-grants",{query:{limit:50}}),
    call<Account[]>("GET","accounts",{query:{limit:100}}),call<Config[]>("GET","config",{query:{limit:100}})]);
   if(quiet&&shown.current&&!r.ok&&r.status!==401&&r.status!==403)return;
+  if(!r.ok&&r.status===401&&shown.current){stayOpen("ready","signin");return;}
   setAccounts(a.ok?a.data:null);setConfig(c.ok?c.data:null);
   if(r.ok){shown.current=true;setRows(r.data);setSelected(p=>r.data.find(x=>x.id===p?.id)||null);setPhase("ready");}
   else{shown.current=false;setRows([]);setSelected(null);

@@ -6,7 +6,7 @@ info:
     Receive endpoint of the portal outbox relay (portal-core PortalEventRelay, V340). Only m18.consent_choice events are accepted;
     SMS_MESSAGES choices are stored append-only (V1160), others are acknowledged as IGNORED. Idempotent on eventId.
     An unset choice means allowed; an explicit withdrawal stops SMS to that patient (refusal portal_sms_withdrawn) and the message is kept in the local inbox.
-    The caller is the relay's service principal: an admitted workforce grant holding m37:consent-feed in the event cell and facility.
+    The caller is the relay's service principal: an admitted workforce grant holding m37:consent_feed in the event cell and facility.
 servers:
   - url: /
 security:
@@ -40,5 +40,5 @@ paths:
         '200': {description: 'RECORDED, DUPLICATE (redelivery) or IGNORED (another consent)', content: {application/json: {schema: {type: object, properties: {eventId: {type: string}, outcome: {type: string, enum: [RECORDED, DUPLICATE, IGNORED]}}}}}}
         '400': {description: invalid_request}
         '401': {description: authentication_required}
-        '403': {description: capability_denied (no m37:consent-feed, or another cell or facility)}
+        '403': {description: capability_denied (no m37:consent_feed, or another cell or facility)}
         '503': {description: unavailable (the relay retries)}

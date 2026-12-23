@@ -44,7 +44,7 @@ export const isStockSpecPage=(v:string):v is StockSpecPage=>Object.hasOwn(STOCK_
 export const stockHref=(page:StockSpecPage|"scan"|"help"|"request-queue"|"picking-queue"|"approval-queue")=>(PROCUREMENT_PAGES as readonly string[]).includes(page)?"/workforce/procurement/"+page:"/workforce/stores/"+page;
 
 function useLang():Lang{const [raw]=useShellLanguage();return raw==="fr"?"fr":"en";}
-const NOT_BUILT={en:"Not available yet: no service records this step.",fr:"Pas encore disponible : aucun service n’enregistre cette étape."};
+const NOT_BUILT={en:"Not available yet.",fr:"Pas encore disponible."};
 
 /** One drawn stock office page with no service yet. */
 export function StockSpecRoute({page}:{page:StockSpecPage}){
@@ -78,7 +78,7 @@ export function StockScan(){
  const label=fr?"Code-barres, code article ou lot":"Barcode, item code or batch";
  const withCode=(codes??[]).filter(r=>str(r.sku));
  return <StockShell>
-  <Head variant="stock" icon={ScanBarcode} title={fr?"Scanner":"Scan"} sub={fr?"Scannez ou saisissez un code-barres, un code article ou un numéro de lot. Un lecteur USB écrit dans cette case. La lecture par caméra reste à construire":"Scan or type a barcode, item code or batch number. A USB scanner types into this box. Camera scanning is to be built"}
+  <Head variant="stock" icon={ScanBarcode} title={fr?"Scanner":"Scan"} sub={fr?"Scannez ou saisissez un code-barres, un code article ou un numéro de lot. Un lecteur USB écrit dans cette case.":"Scan or type a barcode, item code or batch number. A USB scanner types into this box."}
    actions={<button type="button" className={cx("button-primary",css.btn)} onClick={()=>setAsking(true)}><ScanBarcode aria-hidden="true"/>{fr?"Saisir un code-barres":"Enter a barcode"}</button>}/>
   <StockDialog open={asking} title={fr?"Scanner":"Scan"} lang={lang} onClose={()=>setAsking(false)}>
    <form onSubmit={e=>{e.preventDefault();if(!code.trim())return;setAsking(false);void go();}}>

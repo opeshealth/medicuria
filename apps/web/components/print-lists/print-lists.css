@@ -19,16 +19,21 @@
 .pl-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 8px;padding:0;list-style:none;font-size:11px}
 .pl-legend li{display:flex;gap:6px;align-items:center}
 .pl-table{width:100%;border-collapse:collapse;margin:0 0 12px;background:none}
+/* A long list begins under its heading and goes on over the pages: the general "keep a table together" rule for printing left the first page empty. */
+@media print{.pl-sheet .pl-table{break-inside:auto}}
 .pl-table thead{display:table-header-group}
 .pl-table th{background:var(--navy,#073656);color:#fff;font-size:10.5px;font-weight:600;text-align:left;vertical-align:bottom;padding:6px 7px;border:1px solid var(--navy,#073656);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pl-table td{border-bottom:1px solid var(--border,#D9E0E7);padding:5px 7px;vertical-align:top;font-size:11px;overflow-wrap:anywhere;color:inherit}
 .pl-table tbody tr{break-inside:avoid}
 .pl-table tbody tr:nth-child(even) td{background:rgba(7,54,86,.035);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pl-sheet .pl-facts svg,.pl-sheet .pl-table svg{display:inline-block;width:12px;height:12px;margin-right:4px;vertical-align:-2px;flex:none}.pl-sheet .pl-table td svg{width:13px;height:13px;color:var(--navy,#073656)}
 .pl-table .r{text-align:right}.pl-table .c{text-align:center}.pl-table .n{white-space:nowrap;overflow-wrap:normal}
 .pl-table td.num{color:var(--print-muted,#52606D);width:30px;text-align:right;white-space:nowrap}
 .pl-table th.num{text-align:right;width:30px}
 .pl-table tr.pl-sec td{background:#E8EEF3!important;color:var(--navy,#073656);font-weight:700;font-size:11.5px;border-top:1px solid var(--navy,#073656);break-after:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pl-table tr.pl-sec{break-after:avoid}
+/* A sheet filled by hand. */
+.pl-blank tbody td{height:34px;border:1px solid var(--border,#D9E0E7)}
 .pl-tone{display:inline-block;padding:1px 6px;border:1px solid currentColor;border-radius:4px;font-weight:600;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pl-low{color:#1D4E89;background:#E8F0FA}.pl-normal{color:#1B5E3A;background:#E7F4EC}.pl-high{color:#8A4B00;background:#FDF1DF}.pl-danger{color:#9B1C1C;background:#FDEAEA}.pl-muted{color:#52606D;background:#F3F5F7}
 .pl-notes{margin:0 0 10px;padding-left:16px;font-size:11px;color:var(--print-muted,#52606D)}

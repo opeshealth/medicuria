@@ -36,8 +36,9 @@ final class M08IssuanceToM09RecordPgIntegrationTest {
  private final DoseAdministrationPorts ports=new DoseAdministrationPorts(adapter,(a,d,p,r,c)->Verdict.MATCH,(a,c,v)->ContentStatus.APPROVED);
  private final UUID entry=UUID.randomUUID();
  private volatile boolean highAlert=false;
+ private volatile String drugName="Synthetic drug",priority="routine";
  private final DrugReferencePort drugs=new DrugReferencePort(){
-  @Override public ResolvedDrug resolve(TrustedAccessContext a,UUID id,long v){return new ResolvedDrug("Synthetic drug",null,null,highAlert,true);}
+  @Override public ResolvedDrug resolve(TrustedAccessContext a,UUID id,long v){return new ResolvedDrug(drugName,null,null,highAlert,true);}
   @Override public void validateCoding(TrustedAccessContext a,String kind,String system,String code){}
  };
  private final RuleEvaluator evaluator=(r,o,s)->new Evaluation(MedicationPorts.Verdict.PASS,List.of(),true);
@@ -67,7 +68,7 @@ final class M08IssuanceToM09RecordPgIntegrationTest {
  private record Authorized(UUID order,int version,UUID patient){}
  private Authorized authorized()throws Exception{
   UUID p=fx.patient();m.assess(p);
-  var in=new OrderInput(p,UUID.randomUUID(),entry,1,"routine",new Quantity(DOSE,UNITS,"U1"),new Coding(ROUTES,"R1"),new Coding("urn:synthetic:frequencies","F1"),false,null,new Quantity(new BigDecimal("10"),UNITS,"U1"),null,"Synthetic indication",null);
+  var in=new OrderInput(p,UUID.randomUUID(),entry,1,priority,new Quantity(DOSE,UNITS,"U1"),new Coding(ROUTES,"R1"),new Coding("urn:synthetic:frequencies","F1"),false,null,new Quantity(new BigDecimal("10"),UNITS,"U1"),null,"Synthetic indication",null);
   UUID order=UUID.fromString((String)orders(prescriber).draft(prescriber,UUID.randomUUID(),in,fx.now).get("orderId"));
   var z=orders(prescriber).authorize(prescriber,UUID.randomUUID(),order,1,rev(p),null,"SCREENING_NOT_CONFIGURED",null,allergiesRead(p),fx.now);
   return new Authorized(order,((Long)z.get("version")).intValue(),p);
@@ -81,6 +82,31 @@ final class M08IssuanceToM09RecordPgIntegrationTest {
  private DoseAdministrationJdbc.RecordResult administerFresh(TrustedAccessContext a,UUID dose,Authorized o){
   var ck=m09(a).check(a,UUID.randomUUID(),check(dose,o.patient(),o.version()),fx.now);
   return m09(a).administer(a,UUID.randomUUID(),give(dose,o.patient(),o.version(),ck,null),fx.now);
+ }
+
+ /** V1390: the first dose of an urgent order that is too late gets one new time; the missed dose is closed in the same transaction. */
+ @SuppressWarnings("unchecked") @Test void aMissedFirstDoseGetsOneNewTime()throws Exception{
+  ready();setup(false);priority="urgent";var o=authorized();UUID missed=issue(o,-180),next=issue(o,600);var a=m.nurse();
+  refused("dose_too_late",()->m09(a).check(a,UUID.randomUUID(),check(missed,o.patient(),o.version()),fx.now));
+  refused("new_time_not_allowed",()->doses(prescriber).replace(prescriber,UUID.randomUUID(),o.order(),o.version(),missed,fx.now.plusSeconds(601*60L),fx.now));
+  refused("dose_not_replaceable",()->doses(prescriber).replace(prescriber,UUID.randomUUID(),o.order(),o.version(),next,fx.now,fx.now));
+  UUID command=UUID.randomUUID();var z=doses(prescriber).replace(prescriber,command,o.order(),o.version(),missed,fx.now,fx.now);
+  UUID fresh=UUID.fromString((String)((Map<String,Object>)((List<Object>)z.get("doses")).get(0)).get("doseId"));
+  doses(prescriber).replace(prescriber,command,o.order(),o.version(),missed,fx.now,fx.now);   // a retry after a lost reply
+  assertEquals(1L,count("SELECT count(*) FROM medication_order_dose_replacements WHERE order_id=? AND missed_dose_id=? AND new_dose_id=?",o.order(),missed,fresh));
+  assertEquals(1L,count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND operation='medication.dose.replace' AND outcome='OK'",o.patient()));
+  refused("dose_replaced",()->m09(a).check(a,UUID.randomUUID(),check(missed,o.patient(),o.version()),fx.now));
+  refused("dose_not_replaceable",()->doses(prescriber).replace(prescriber,UUID.randomUUID(),o.order(),o.version(),fresh,fx.now.plusSeconds(60),fx.now));
+  assertFalse(worklistDoses(m09(a).worklist(a,0,25,fx.now)).contains(missed.toString()));
+  assertEquals("ADMINISTERED",administerFresh(a,fresh,o).outcome());
+ }
+ /** V1390: a controlled medicine is known by its name, whatever the flags of the policy say, and never goes without a witness. */
+ @Test void aControlledMedicineAlwaysNeedsAWitness()throws Exception{
+  ready();setup(false);drugName="Chlorhydrate de morphine 10 mg/ml";var o=authorized();UUID dose=issue(o,0);var a=m.nurse();
+  var ck=m09(a).check(a,UUID.randomUUID(),check(dose,o.patient(),o.version()),fx.now);
+  assertTrue(ck.witnessRequired());
+  refused("witness_required",()->m09(a).administer(a,UUID.randomUUID(),give(dose,o.patient(),o.version(),ck,null),fx.now));
+  assertThrows(SQLException.class,()->fx.inTx(a,c->{exec(c,"INSERT INTO medication_dose_checks SELECT (jsonb_populate_record(k,jsonb_build_object('check_id',gen_random_uuid(),'command_id',gen_random_uuid(),'witness_required',false))).* FROM medication_dose_checks k WHERE check_id=?",ck.checkId());return null;}));
  }
 
  @Test void m08IssuedDoseReachesAnM09RecordWithItsIdentityIntact()throws Exception{

@@ -43,6 +43,7 @@ final class NotificationRoleRecipientPgTest {
     for(UUID r:resources){var m=shifts.get();if(m==null)return Optional.empty();out.addAll(m.getOrDefault(r,Set.of()));}
     return Optional.of(out);
    }
+   @Override public Optional<Set<UUID>> rostered(UUID c,UUID f,List<UUID> resources,java.time.Instant from,java.time.Instant to){return onDuty(c,f,resources,from);}
    @Override public Optional<ShiftAuthorityFeed> published(UUID f,java.time.Instant now){
     if(rota.get()==null)return Optional.empty();
     String rows=rota.get().stream().map(p->"{\"actor_id\":\""+p+"\",\"shift_id\":\""+UUID.randomUUID()+"\",\"starts_at\":\""+now.minusSeconds(3600)+"\",\"ends_at\":\""+now.plusSeconds(3600)+"\"}").collect(java.util.stream.Collectors.joining(","));
@@ -54,9 +55,10 @@ final class NotificationRoleRecipientPgTest {
   return new NotificationDeliveryService(store,jdbc,connector,new NotificationDispatcher.FailClosed(),NotificationRetryPolicy.standard(),
    new NotificationRateLimiter(store,jdbc,20),json,Clock.systemUTC(),100,100,100,RecipientDirectory.FAIL_CLOSED,roster);
  }
- private void grant(UUID who){
+ private void grant(UUID who){grant(who,"m37:inbox");}
+ private void grant(UUID who,String permissions){
   admin().update("INSERT INTO medicuria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref) "+
-   "VALUES(?,?,?,1,ARRAY['m37:inbox'],true,now()-interval '1 hour',now()+interval '8 hours',now()+interval '12 hours',?,'SYNTHETIC-M37-ROLE')",cell,facility,who,UUID.randomUUID());
+   "VALUES(?,?,?,1,string_to_array(?,','),true,now()-interval '1 hour',now()+interval '8 hours',now()+interval '12 hours',?,'SYNTHETIC-M37-ROLE')",cell,facility,who,permissions,UUID.randomUUID());
  }
  private OperationWorkflow.Actor as(UUID who,String... p){return new OperationWorkflow.Actor(who,cell,facility,Set.of(p));}
  private OperationWorkflow.Actor worker(){return as(maker,"m37:deliver","m37:approve");}
@@ -246,6 +248,49 @@ final class NotificationRoleRecipientPgTest {
   s.escalateOverdue(as(maker,"m37:escalate"),10);
   assertEquals("ESCALATED",state(id));assertEquals(List.of(director),recipients(id));
   s.acknowledge(as(director,"m37:inbox"),id);assertEquals("ACKNOWLEDGED",state(id));
+ }
+ // ---- a route is checked against the staff of today (found on live, 23 December 2026)
+ private final UUID ghost=UUID.randomUUID(),accountant=UUID.randomUUID(),answerable=UUID.randomUUID();
+ /** The case of the live hospital: the only person of the active route, also the one asked instead, has an account and a grant but no job here. */
+ private void ghostRoute(NotificationDeliveryService s,String escalation){
+  template(s);grant(ghost);route(s,"M06_ON_DUTY_TEAM",List.of(ward),escalation);shifts.set(Map.of(ward,Set.of(ghost)));
+ }
+ private Boolean namesNobody(NotificationDeliveryService s){
+  return s.listRoleRoutes(worker()).stream().filter(r->"ACTIVE".equals(r.status())&&"M06_ON_DUTY_TEAM".equals(r.roleKey())).findFirst().orElseThrow().namesNobody();
+ }
+ @Test void aRouteWhoseOnlyMemberDoesNotWorkHereGivesTheAlertToTheDoctorsAndNurses(){
+  var s=service();ghostRoute(s,"staff:"+ghost);grant(accountant);
+  holds(doctor,"JOB_DOCTOR","30 days");holds(nurse,"JOB_NURSE","30 days");holds(accountant,"JOB_ACCOUNTANT","30 days");
+  UUID all=alert("role:M06_ON_DUTY_TEAM");s.dispatchBatch(worker(),10);
+  assertEquals("DELIVERED",state(all));assertEquals(new TreeSet<>(List.of(doctor,nurse)),new TreeSet<>(recipients(all)),"no rota: everybody of these jobs");
+  rota.set(Set.of(nurse));
+  UUID onDuty=alert("role:M06_ON_DUTY_TEAM");s.dispatchBatch(worker(),10);
+  assertEquals(List.of(nurse),recipients(onDuty),"those on the published rota");
+  assertEquals(Boolean.TRUE,namesNobody(s));
+  assertEquals("ACTIVE",s.listRoleRoutes(worker()).getFirst().status(),"the route itself is not changed");
+  // One member who works here is enough: the stranger is left out and the list is right again.
+  holds(lead,"JOB_NURSE","30 days");rota.set(null);shifts.set(Map.of(ward,Set.of(ghost,lead)));
+  UUID mixed=alert("role:M06_ON_DUTY_TEAM");s.dispatchBatch(worker(),10);
+  assertEquals(List.of(lead),recipients(mixed));assertEquals(Boolean.FALSE,namesNobody(s));
+ }
+ @Test void aPersonAskedInsteadWhoLeftIsPassedOver(){
+  var s=service();ghostRoute(s,"staff:"+ghost);holds(doctor,"JOB_DOCTOR","30 days");holds(ghost,"JOB_NURSE","-1 day");
+  shifts.set(Map.of());
+  UUID id=alert("role:M06_ON_DUTY_TEAM");s.dispatchBatch(worker(),10);
+  assertEquals("DELIVERED",state(id));assertEquals(List.of(doctor),recipients(id));assertEquals(Boolean.TRUE,namesNobody(s));
+ }
+ @Test void whileItIsNotKnownWhoWorksHereTheRouteAndTheAccountablePeopleAreTold(){
+  var s=service();ghostRoute(s,"staff:"+ghost);grant(answerable,"m37:inbox,m37:acknowledge");
+  UUID id=alert("role:M06_ON_DUTY_TEAM");s.dispatchBatch(worker(),10);
+  assertEquals("DELIVERED",state(id));assertEquals(new TreeSet<>(List.of(ghost,answerable)),new TreeSet<>(recipients(id)));
+  assertNull(namesNobody(s),"not known is not the same as nobody");
+ }
+ @Test void anAlertNobodyAnswersReachesManagementWhenNobodyHoldsTheSecondJobs(){
+  var s=service();ghostRoute(s,"staff:"+ghost);grant(director);holds(nurse,"JOB_NURSE","30 days");holds(director,"JOB_HOSPITAL_DIRECTOR","30 days");
+  UUID id=message("role:M06_ON_DUTY_TEAM");s.dispatchBatch(worker(),10);assertEquals(List.of(nurse),recipients(id));
+  admin().update("UPDATE medicuria_operations.notification_jobs SET ack_deadline_at=now()-interval '1 minute' WHERE item_id=?",id);
+  s.escalateOverdue(as(maker,"m37:escalate"),10);
+  assertEquals("ESCALATED",state(id));assertEquals(new TreeSet<>(List.of(nurse,director)),new TreeSet<>(recipients(id)));
  }
  @Test void managementHearsOnceADayOfATimeWithoutAnybodyOnDuty(){
   var s=service();var sweep=as(service,"m37:escalate");holds(doctor,"JOB_DOCTOR","30 days");

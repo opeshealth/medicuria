@@ -418,7 +418,7 @@ export function NotificationBell({
        </ul>
       )}
       <Link
-       href={href}
+       href={`${href}?view=all`}
        className={styles.bellFooterLink}
        onClick={() => {
         setOpen(false);

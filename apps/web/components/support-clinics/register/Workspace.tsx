@@ -10,7 +10,7 @@ import {useCallback,useEffect,useMemo,useRef,useState,type ComponentType,type CS
 import {CircleCheck,Clock,Eye,RotateCw,Search} from "lucide-react";
 import {Dw18} from "../../drawn/Dw18";
 import {Dw21} from "../../drawn/Dw21";
-import {usePreview,type PreviewContent} from "../../drawn-support/DualPreview";
+import {usePreview} from "../../drawn-support/DualPreview";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {showDate,showTime,useFacilityProfile} from "../../../lib/facility-profile";
@@ -20,7 +20,7 @@ import {icon} from "./icons";
 import {http,itemsOf,newKey,refusal,str} from "./http";
 import {pick,wordsFor,type Words} from "./words";
 import {lg} from "./text";
-import type {ActDef,Conn,Conns,DrawnSpec,FieldDef,Lang,Phase,Row,ScreenDef,SettingToggle,Tone,Values} from "./types";
+import type {ActDef,Conn,Conns,DrawnSpec,FieldDef,Lang,Phase,Row,ScreenDef,SettingToggle,Tone} from "./types";
 import css from "./register.module.css";
 
 const DW:Record<18|21,ComponentType<{children:ReactNode;className?:string}>>={18:Dw18,21:Dw21};
@@ -354,7 +354,7 @@ function Notifications(p:WorkspaceProps&{lang:Lang;w:Words}){
   for(const n of notes.filter(x=>!x.read)){
    const k=keys.current.get(n.id)??newKey();keys.current.set(n.id,k);
    const r=await http("POST","/api/operations/proxy/connectors/M37/"+encodeURIComponent(n.id)+"/acknowledge",{body:{},key:k});
-   if(r.ok||(r.status>0&&r.status<500))keys.current.delete(n.id);
+   if(r.ok||(r.status>0&&r.status<500&&r.status!==401))keys.current.delete(n.id);
   }
   setBusy(false);setTurn(t=>t+1);
  };

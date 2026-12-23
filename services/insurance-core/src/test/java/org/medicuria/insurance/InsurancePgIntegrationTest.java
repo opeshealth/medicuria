@@ -86,6 +86,15 @@ class InsurancePgIntegrationTest{
   }
   return payer;
  }
+ /** The reception desk (m20:cover_read) reads the cover of one named patient with the insurer's name, and nothing else of insurance. */
+ @Test void theDeskReadsTheCoverOfOnePatientOnly(){
+  UUID payer=activePayer(true);coverage(payer);
+  Actor desk=new Actor(CLERK,CELL,FAC,Set.of("m20:cover_read"));
+  var rows=store.coverages(desk,PATIENT,10);assertFalse(rows.isEmpty());
+  assertNotNull(rows.get(0).get("payer_name"));assertEquals("POL-1",rows.get(0).get("policy_ref"));assertFalse(rows.get(0).containsKey("created_by"));
+  assertEquals("permission_denied",code(()->store.coverages(desk,null,10)));
+  assertEquals("permission_denied",code(()->store.payers(desk,10)));assertEquals("permission_denied",code(()->store.claims(desk,null,10)));
+ }
  private UUID coverage(UUID payer){return id(store.createCoverage(who(CLERK),key(),PATIENT,payer,"POL-1","MEM-1",null,LocalDate.now().minusDays(30),null));}
  private UUID eligible(UUID coverage){
   return id(store.recordEligibility(who(CLERK),key(),coverage,"RESP-1",SHA,"ELIGIBLE",LocalDate.now().minusDays(10),LocalDate.now().plusDays(60),"none noted",Instant.now().plusSeconds(3600)));

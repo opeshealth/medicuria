@@ -39,7 +39,10 @@ export type A11yContextValue = {
 
 const STORE_KEY = 'opes.a11y';
 const SIZE_SCALE: Record<TextSize, number> = { standard: 1, large: 1.1875, xlarge: 1.375 };
-const DEFAULTS: A11yPrefs = { textSize: 'standard', highContrast: false, readAloud: false, vibrate: true, mood: 'midnight' };
+const DEFAULTS: A11yPrefs = { textSize: 'standard', highContrast: false, readAloud: false, vibrate: true, mood: 'daylight' };
+
+/** On the dark-blue pages a dark-blue button would not show, so the brighter blue is kept there. */
+const midnightPalette: Palette = { ...colors, techBlue: '#0B5FA5' };
 
 /** High contrast: black on white, no tinted backgrounds. */
 const highContrastPalette: Palette = {
@@ -164,11 +167,11 @@ export function A11yProvider({ children }: { children: React.ReactNode }) {
       reduceMotion,
       screenReader,
       language,
-      mood: prefs.mood ?? 'midnight',
+      mood: prefs.mood ?? 'daylight',
       set,
       speak,
       haptic,
-      palette: (prefs.highContrast ? highContrastPalette : colors) as typeof colors,
+      palette: (prefs.highContrast ? highContrastPalette : prefs.mood === 'midnight' ? midnightPalette : colors) as typeof colors,
     }),
     [prefs, osFontScale, reduceMotion, screenReader, language, set, speak, haptic],
   );

@@ -51,11 +51,13 @@ const WORDS:Record<Locale,Record<string,string>>={
 export function presentP04(records:Record<string,unknown>,locale:Locale,zone="UTC"):Presented{
  const w=WORDS[locale],fields:Record<string,Cell>={},facts:[string,Cell][]=[],texts:Presented["texts"]=[];
  const cell=(v:unknown,gap:Gap="notRecorded"):Cell=>s(v)?{value:s(v)}:{gap};
+ /** The hospital patient number the registry gave with the name. */
+ const numberOf=(o:Optional|undefined):Cell=>o&&"body" in o?cell(obj(o.body).patientNumber):{gap:o?o.gap:"noSource"};
  const order=obj(records.order),reports=list(obj(records.reports).reports),latest=reports[reports.length-1]??{};
  const inReport=new Set(list(latest.resultIds).map(s));
  const results=list(obj(records.results).results).filter(r=>inReport.has(s(r.resultId)));
  const p=records.patient as Optional|undefined;
- fields.patient_2=cell(order.patientId);fields.patient_3={gap:"policy"};
+ fields.patient_2=numberOf(p);fields.patient_3={gap:"policy"};
  if(p&&"body" in p){const b=obj(p.body);fields.patient_1=cell(b.legalName);fields.patient_4=cell(b.dateOfBirth);fields.patient_5=cell(b.identityStatus);}
  else for(const k of ["patient_1","patient_4","patient_5"])fields[k]={gap:p?p.gap:"noSource"};
  fields.encounter_1=cell(order.encounterId);

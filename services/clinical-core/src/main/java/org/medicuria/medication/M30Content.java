@@ -38,7 +38,10 @@ public final class M30Content {
  }
  public String packageKey(){return packageKey;}
 
- public record Entry(UUID id,String productCode,String route,String display,boolean highAlert,ContentPin pin){}
+ /** controlled: the formulary marks the entry with the restriction CONTROLLED. */
+ public record Entry(UUID id,String productCode,String route,String display,boolean highAlert,boolean controlled,ContentPin pin){
+  public Entry(UUID id,String productCode,String route,String display,boolean highAlert,ContentPin pin){this(id,productCode,route,display,highAlert,false,pin);}
+ }
  /** Exactly one of entry and stop is present. */
  public record Pinned(Entry entry,String stop){}
  public static final String RECALL="FORMULARY_RECALL",RESTRICTION="FORMULARY_SERIOUS_RESTRICTION";
@@ -75,7 +78,7 @@ public final class M30Content {
    List<?> restrictions=(List<?>)e.get("restrictions");
    boolean high=restrictions.contains("HIGH_ALERT");
    if(high==restrictions.contains("NOT_HIGH_ALERT"))return null;   // not stated, or contradictory: never assume a medicine is not high-alert
-   return new Entry(entryId,(String)e.get("productCode"),(String)e.get("route"),concept.get("displayEn")+" "+e.get("formulation"),high,pin(ContentPin.FORMULARY,(String)e.get("entryKey"),entryId,(int)versionNo,act,null));
+   return new Entry(entryId,(String)e.get("productCode"),(String)e.get("route"),concept.get("displayEn")+" "+e.get("formulation"),high,restrictions.contains("CONTROLLED"),pin(ContentPin.FORMULARY,(String)e.get("entryKey"),entryId,(int)versionNo,act,null));
   }
   private static boolean exactAndIndependent(Map<String,Object> e,UUID entryId,long versionNo){
    return entryId.toString().equals(e.get("id"))&&version(e.get("versionNo"))==versionNo&&e.get("approverId")!=null&&!e.get("approverId").equals(e.get("authorId"));

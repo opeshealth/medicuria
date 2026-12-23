@@ -132,7 +132,7 @@ export function MyShift(){
   </Card>
   <Grid2 insight>
    <Chart title={w("Expected against counted")} sub={w("Closed shifts")}>{closed.length?<Cols label={w("Counted by shift")} rows={closed.slice(0,7).reverse().map(s=>[shiftNo(s).slice(3),numv(s.countedCashMinor)])} fmt={n=>f.money(n,cur||str(closed[0]?.currency))} short={n=>f.short(n,str(closed[0]?.currency))}/>:<p style={{color:"var(--muted)"}}>{w("Nothing yet")}</p>}</Chart>
-   <Chart title={w("Differences")} sub={w("Counted less expected")}>{closed.slice(0,5).map(s=><Line key={str(s.shiftId)} a={shiftNo(s)+" · "+who(s)} b={s.varianceMinor==null?"—":numv(s.varianceMinor)===0?w("Exact"):f.money(s.varianceMinor,s.currency)}/>)}</Chart>
+   <Chart title={w("Differences")} sub={w("Counted less expected")}>{closed.length===0&&<p style={{color:"var(--muted)"}}>{w("Nothing yet")}</p>}{closed.slice(0,5).map(s=><Line key={str(s.shiftId)} a={shiftNo(s)+" · "+who(s)} b={s.varianceMinor==null?"—":numv(s.varianceMinor)===0?w("Exact"):f.money(s.varianceMinor,s.currency)}/>)}</Chart>
   </Grid2>
   <Preview doc={doc?.d??null} title={doc?.title??""} onClose={()=>setDoc(null)}/>
   {toast.node}

@@ -1,6 +1,8 @@
 /** EN/FR copy for the order panels and the results inbox, and plain words for service refusal codes. */
 import { useA11y } from '../a11y/A11yProvider';
 import { ApiError } from '../api/client';
+import { NotInMedicuria } from '../medicuria/gateway';
+import { refusalWords } from '../drawn/wire/util';
 import { codeOf } from './orders';
 
 const en = {
@@ -13,6 +15,7 @@ const en = {
   noProtocol: 'No approved safety-screening questionnaire for this modality. The imaging lead must approve one before it can be requested.',
   contrast: 'Contrast needed', screening: 'Safety screening', outcome: 'Screening outcome',
   CLEARED: 'Cleared', NOT_CLEARED: 'Not cleared', UNKNOWN: 'Unknown', REFERRED_TO_REVIEWER: 'Refer to reviewer',
+  clearedWhy: 'Why the examination may go ahead although the patient is or may be pregnant',
   sendImg: 'Send to radiology', imgSent: 'Imaging request sent to radiology.', imgSentReview: 'Imaging request sent; the safety screening must be reviewed before it can be scheduled.',
   accession: 'Accession', verified: 'Verified', incomplete: 'Complete every required field first.',
   allergies: 'Allergies', allergyLoading: 'Reading the allergy record…',
@@ -27,9 +30,11 @@ const en = {
   rxNote: 'On sending, the medication service checks allergies, dose rules and the hospital’s interaction list. If the hospital has no interaction list, you are asked to tick that you checked interactions yourself.',
   tickAllergies: 'I have read these allergies and checked the medicine against them', tickAllergiesUnknown: 'The allergies cannot be known now; I prescribe knowing this',
   recordAllergies: 'This hospital asks for the allergy status first. Record it in Allergies, then return here.',
-  tickInteractions: 'I checked the interactions with the patient’s other medicines (the system checked nothing)', tickUnknown: 'Cannot be known now: {what}. I prescribe knowing this.',
+  tickInteractions: 'I checked the interactions with the patient’s other medicines (the system checked nothing)', allergyMatch: 'This medicine matches a recorded allergy: {what}', allergyMatchWhy: 'Why prescribe it anyway', tickUnknown: 'Cannot be known now: {what}. I prescribe knowing this.',
   noEncounter: 'This visit has no encounter yet. Start the consultation first.',
   // results inbox
+  noteFail: 'The note of this visit could not be read. Writing is blocked so that nothing already written is erased.', wardsFail: 'The wards could not be loaded.',
+  notLoaded: 'Could not be loaded.', high: 'high severity', low: 'low severity', 'unable-to-assess': 'severity cannot be assessed',
   myResults: 'My results', critical: 'Critical results', criticalNone: 'No open critical result.', ack: 'Acknowledge',
   readBack: 'I read the value back to the reporter and confirm it', note: 'Note (optional)', acked: 'Acknowledged.',
   expected: 'Results I am waiting for', expectedNone: 'No result is assigned to you.', due: 'Due', overdue: 'Overdue',
@@ -46,6 +51,7 @@ const fr: Strings = {
   indication: 'Question clinique / indication', fasting: 'Prélèvement à jeun', sendLab: 'Envoyer au laboratoire', labSent: 'Demande d’analyses envoyée au laboratoire.',
   examEmpty: 'Cet hôpital n’a encore choisi aucun examen d’imagerie.', exam: 'Examen',
   noProtocol: 'Aucun questionnaire de sécurité approuvé pour cette modalité. Le responsable d’imagerie doit en approuver un avant toute demande.',
+  clearedWhy: 'Pourquoi l’examen est autorisé alors que la patiente est ou pourrait être enceinte',
   contrast: 'Produit de contraste', screening: 'Questionnaire de sécurité', outcome: 'Résultat du dépistage',
   CLEARED: 'Autorisé', NOT_CLEARED: 'Non autorisé', UNKNOWN: 'Inconnu', REFERRED_TO_REVIEWER: 'Soumettre au relecteur',
   sendImg: 'Envoyer à la radiologie', imgSent: 'Demande d’imagerie envoyée à la radiologie.', imgSentReview: 'Demande envoyée ; le dépistage doit être revu avant la programmation.',
@@ -62,8 +68,10 @@ const fr: Strings = {
   rxNote: 'À l’envoi, le service des médicaments vérifie allergies, règles de dose et interactions. Si l’hôpital n’a pas de liste d’interactions, vous devrez cocher que vous les avez vérifiées vous-même.',
   tickAllergies: 'J’ai lu ces allergies et vérifié le médicament au regard de celles-ci', tickAllergiesUnknown: 'Les allergies ne peuvent pas être connues maintenant ; je prescris en le sachant',
   recordAllergies: 'Cet hôpital demande d’abord le statut allergique. Enregistrez-le dans Allergies, puis revenez ici.',
-  tickInteractions: 'J’ai vérifié les interactions avec les autres médicaments du patient (le système n’a rien vérifié)', tickUnknown: 'Ne peut pas être connu maintenant : {what}. Je prescris en le sachant.',
+  tickInteractions: 'J’ai vérifié les interactions avec les autres médicaments du patient (le système n’a rien vérifié)', allergyMatch: 'Ce médicament correspond à une allergie enregistrée : {what}', allergyMatchWhy: 'Pourquoi le prescrire quand même', tickUnknown: 'Ne peut pas être connu maintenant : {what}. Je prescris en le sachant.',
   noEncounter: 'Cette visite n’a pas encore de consultation. Démarrez d’abord la consultation.',
+  noteFail: 'La note de cette visite n’a pas pu être lue. L’écriture est bloquée pour ne pas effacer ce qui est déjà noté.', wardsFail: 'Les services n’ont pas pu être chargés.',
+  notLoaded: 'N’a pas pu être chargé.', high: 'gravité élevée', low: 'gravité faible', 'unable-to-assess': 'gravité non évaluable',
   myResults: 'Mes résultats', critical: 'Résultats critiques', criticalNone: 'Aucun résultat critique ouvert.', ack: 'Accuser réception',
   readBack: 'J’ai relu la valeur à l’émetteur et je la confirme', note: 'Note (facultatif)', acked: 'Réception enregistrée.',
   expected: 'Résultats attendus', expectedNone: 'Aucun résultat ne vous est attribué.', due: 'Échéance', overdue: 'En retard',
@@ -78,7 +86,7 @@ export function useConsultText(): ConsultText {
   return { ...(lang === 'fr' ? fr : en), lang };
 }
 
-/** Plain words for the codes the services return; an unknown code is shown as itself next to the generic message. */
+/** Plain words for the codes the services return; an unknown code gets the general words for a refusal. */
 const CODES: Record<string, [string, string]> = {
   no_encounter: [en.noEncounter, fr.noEncounter],
   not_permitted: ['Saved as a draft. Your account can prescribe but not authorise; someone who can authorise must send it to the pharmacy.', 'Enregistrée comme brouillon. Votre compte peut prescrire mais pas autoriser ; une personne habilitée doit l’envoyer à la pharmacie.'],
@@ -86,6 +94,7 @@ const CODES: Record<string, [string, string]> = {
   interaction_contraindicated: ['Not sent: an interaction on the hospital’s list stops this prescription.', 'Non envoyée : une interaction de la liste de l’hôpital arrête cette prescription.'],
   interaction_not_acknowledged: ['Not sent yet: tick that you checked the interactions, then send again.', 'Pas encore envoyée : cochez que vous avez vérifié les interactions, puis envoyez de nouveau.'],
   inputs_unknown: ['Not sent yet: safety information is missing. Tick the line that names it to go on, then send again.', 'Pas encore envoyée : une information de sécurité manque. Cochez la ligne qui la nomme pour poursuivre, puis envoyez de nouveau.'],
+  allergy_match_reason_required: ['Not sent yet: this medicine matches a recorded allergy. Write why you go on, then send again.', 'Pas encore envoyée : ce médicament correspond à une allergie enregistrée. Écrivez pourquoi vous poursuivez, puis envoyez de nouveau.'],
   allergies_not_acknowledged: ['Not sent: tick the allergy line above, then send again.', 'Non envoyée : cochez la ligne des allergies ci-dessus, puis envoyez de nouveau.'],
   allergies_changed: ['Not sent: the allergies changed. Read them again, tick, then send.', 'Non envoyée : les allergies ont changé. Relisez-les, cochez, puis envoyez.'],
   interaction_override: ['Saved as a draft, not sent: an interaction needs a reason. Finish it on the web Orders and prescriptions page.', 'Enregistrée comme brouillon, non envoyée : une interaction exige un motif. Terminez sur la page web Ordonnances et prescriptions.'],
@@ -96,24 +105,54 @@ const CODES: Record<string, [string, string]> = {
   formulary_entry_not_active: ['This formulary entry is no longer active.', 'Cette entrée du formulaire n’est plus active.'],
   test_not_configured: ['A chosen test is not configured at this hospital.', 'Une analyse choisie n’est pas configurée dans cet hôpital.'],
   screening_incomplete: [en.incomplete, fr.incomplete],
+  screening_reason_required: ['Not sent yet: the patient is or may be pregnant. Write why the examination may go ahead, or choose another outcome, then send again.', 'Pas encore envoyée : la patiente est ou pourrait être enceinte. Écrivez pourquoi l’examen est autorisé, ou choisissez un autre résultat, puis envoyez de nouveau.'],
+  screening_protocol_not_configured: [en.noProtocol, fr.noProtocol],
+  patient_deceased: ['This patient’s death is recorded, so nothing new can be ordered.', 'Le décès de ce patient est enregistré : aucune nouvelle demande n’est possible.'],
   read_back_required: ['The read-back must be confirmed.', 'La relecture doit être confirmée.'],
   not_recipient: ['This result is addressed to another clinician.', 'Ce résultat est adressé à un autre clinicien.'],
   stale_version: ['Someone else changed this first. Reload and try again.', 'Quelqu’un d’autre l’a modifié avant vous. Rechargez et réessayez.'],
   invalid_request: ['The service refused the request as incomplete.', 'Le service a refusé la demande comme incomplète.'],
+  unavailable: ['No clear answer from the hospital. Send it again: it is not recorded twice.', 'Pas de réponse claire de l’hôpital. Envoyez de nouveau : rien n’est enregistré deux fois.'],
+  duplicate_active_entry: ['This allergy is already on the list.', 'Cette allergie est déjà sur la liste.'],
+  active_entries_exist: ['The list has active allergies. Correct them first.', 'La liste contient des allergies actives. Corrigez-les d’abord.'],
+  declared_state_conflict: ['The status chosen does not match the allergies on the list.', 'Le statut choisi ne correspond pas aux allergies de la liste.'],
+  uncoded_substance_not_allowed: ['This hospital only accepts substances from its own list. Record this allergy on the computer.', 'Cet hôpital n’accepte que les substances de sa liste. Enregistrez cette allergie sur l’ordinateur.'],
+  no_change: ['Nothing was changed.', 'Rien n’a été modifié.'],
+  stale_basis: ['The allergy list changed in the meantime. Close, read it again, then decide.', 'La liste d’allergies a changé entre-temps. Fermez, relisez-la, puis décidez.'],
+  entry_closed: ['This entry is closed and can no longer be changed.', 'Cette entrée est close et ne peut plus être modifiée.'],
+  separation_of_duties: ['At this hospital another person must do this step.', 'Dans cet hôpital, une autre personne doit faire cette étape.'],
+  results_incomplete: ['Some results of this order are not verified yet.', 'Des résultats de cette demande ne sont pas encore validés.'],
+  already_decided: ['A colleague has already decided this. Reload the list.', 'Un collègue a déjà pris cette décision. Rechargez la liste.'],
+  state_conflict: ['This step is not possible now. Reload the record. Some hospitals want a colleague to read a note before it is signed.', 'Cette étape n’est pas possible maintenant. Rechargez le dossier. Certains hôpitaux demandent qu’un collègue relise une note avant la signature.'],
+  primary_exists: ['A colleague has recorded another main diagnosis. Open the consultation again, then choose.', 'Un collègue a enregistré un autre diagnostic principal. Rouvrez la consultation, puis choisissez.'],
+  diagnosis_closed: ['A colleague has just changed this diagnosis. Open the consultation again.', 'Un collègue vient de modifier ce diagnostic. Rouvrez la consultation.'],
+  invalid_icd10_code: ['This diagnosis code is not a valid ICD-10 code. Choose another one from the list.', 'Ce code de diagnostic n’est pas un code CIM-10 valable. Choisissez-en un autre dans la liste.'],
+  order_state: ['This order can no longer be changed at this stage.', 'Cette demande ne peut plus être modifiée à ce stade.'],
 };
 
 export function codeText(code: string, lang: 'en' | 'fr'): string {
   const t = CODES[code];
   if (t) return t[lang === 'fr' ? 1 : 0];
-  return lang === 'fr' ? `Refusé par le service (${code}).` : `Refused by the service (${code}).`;
+  return lang === 'fr' ? 'L’hôpital a refusé cette demande. Vérifiez la saisie, puis réessayez.' : 'The hospital refused this. Check the entry, then try again.';
 }
 
-/** Message for any error: 403/503 keep the gateway's clear wording (permission / module not enabled); service codes get plain words. */
+/** Message for any error: a known service code gets its own words, everything else the general words for its status. Never a raw code or a technical message. */
 export function errorText(e: unknown, lang: 'en' | 'fr'): string {
   if (e instanceof ApiError) {
-    if (e.status === 403 || e.status === 503 || e.status === 0) return e.message;
-    const code = codeOf(e);
-    return code === 'unavailable' ? e.message : codeText(code, lang);
+    const code = codeOf(e), own = code === 'unavailable' ? undefined : CODES[code];
+    return own && e.status >= 400 && e.status < 500 ? own[lang === 'fr' ? 1 : 0] : refusalWords(e.status, e.message, lang === 'fr');
   }
-  return e instanceof Error ? e.message : String(e);
+  if (e instanceof NotInMedicuria) return lang === 'fr' ? 'Ceci n’est pas encore disponible sur le téléphone.' : 'This is not available on the phone yet.';
+  return lang === 'fr' ? 'Une erreur est survenue. Réessayez.' : 'Something went wrong. Try again.';
+}
+
+/** How the laboratory judged a result against the reference values. Only a value the service found within them is called normal. */
+export function flagText(flag: unknown, lang: 'en' | 'fr'): string {
+  const s = String(flag ?? '').toLowerCase(), pick = (e: string, f: string) => (lang === 'fr' ? f : e);
+  if (s.includes('crit') || s === 'hh' || s === 'll' || s === 'aa') return pick('CRITICAL', 'CRITIQUE');
+  if (s.startsWith('outside') || s === 'a') return pick('OUTSIDE NORMAL VALUES', 'HORS DES VALEURS NORMALES');
+  if (s === 'h' || s === 'high') return pick('HIGH', 'ÉLEVÉ');
+  if (s === 'l' || s === 'low') return pick('LOW', 'BAS');
+  if (s.startsWith('within') || s === 'n' || s === 'normal') return 'Normal';
+  return pick('Not compared with normal values', 'Non comparé aux valeurs normales');
 }

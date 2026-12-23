@@ -12,7 +12,7 @@ import {ShieldAlert,WifiOff} from "lucide-react";
 import {useEffect,useMemo,useState,type ReactNode} from "react";
 import {Btn,Dw,DwCtx,Head,NotConnected,useAddress} from "../../dw/dw";
 import {NotificationsView} from "../../dw/dw-inbox";
-import {showTime,useFacilityProfile} from "../../../../lib/facility-profile";
+import {homeTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {dashboardProfile} from "../../../../lib/app-shell/role-nav.mjs";
 import {useShellLanguage} from "../../../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../../../lib/app-shell/patient-names";
@@ -115,7 +115,7 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
     {triages&&fromReception.unread&&<p className="note" role="alert">{w.unread}</p>}
     {triages&&fromReception.hidden>0&&<p className="note" role="status">{w.hidden.replace("{n}",String(fromReception.hidden))}</p>}
     {body}
-    {view==="home"&&!caseId&&<p className="note" data-emergency-updated="">{reads.lastOk?t.updated.replace("{t}",showTime(new Date(reads.lastOk).toISOString())):t.never}</p>}
+    {view==="home"&&!caseId&&<p className="note" data-emergency-updated="">{reads.lastOk?t.updated.replace("{t}",homeTime(reads.lastOk)):t.never}</p>}
     {profile===null&&askedRole===null&&<NotConnected title={L==="fr"?"Poste inconnu":"Job not known"} why={L==="fr"?"Le profil de votre poste n’est pas connu ; les écrans de l’infirmière-cheffe sont affichés. Les services décident de ce que vous pouvez faire.":"Your job profile is not known, so the charge nurse screens are shown. The services decide what you may do."}/>}
    </EdProvider></DwCtx.Provider>
   </Dw>

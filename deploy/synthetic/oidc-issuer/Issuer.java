@@ -43,7 +43,7 @@ public final class Issuer {
       this(key, label, sub, tenant, facility, cell, entitlements, 1, Long.MAX_VALUE);
     }
   }
-  private record ServiceClient(String id, String secret, String aud, String cell, String facility, List<String> perms, String sub) {}
+  private record ServiceClient(String id, String secret, String aud, String cell, String facility, List<String> perms, String sub, String tenant) {}
   /**
    * A service that exchanges the token of the person it is serving for a token of one other service (RFC 8693), the production design of M13 asking M08. It names the
    * only audience its subject token may carry and the only audience it may ask for. The claims of the new token still come from the persona file.
@@ -255,12 +255,12 @@ public final class Issuer {
   }
   /** A token for exactly one service, in that service's own claim contract. The claims come from the issuer's persona file or the person's approved jobs, never from the request. */
   private static String mint(Persona p, String aud) throws Exception { return mint(p, aud, Instant.now().getEpochSecond()); }
-  /** signedIn: when the person signed in, said to every service but the clinical one, whose contract reads auth_time as the time of the token. */
+  /** signedIn: when the person signed in, said to every service. mfa is false: a staff ID with a password or PIN is one factor, and the token says so. */
   private static String mint(Persona p, String aud, long signedIn) throws Exception {
     if (!aud.equals(clinicalAudience)) return platform(aud, p.sub, p.cell, p.facility, p.entitlements.get(aud), p.tenant, p.revision, p.until, signedIn);
     long now = Instant.now().getEpochSecond();
     return sign("{\"alg\":\"RS256\",\"typ\":\"at+jwt\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(aud) + ",\"sub\":" + q(p.sub) + ",\"tenant_id\":" + q(p.tenant) + ",\"facility_id\":" + q(p.facility)
-        + ",\"jti\":" + q(jti()) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, p.until) + ",\"auth_time\":" + now + ",\"mfa\":true,\"synthetic\":true}");
+        + ",\"jti\":" + q(jti()) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, p.until) + ",\"auth_time\":" + signedIn + ",\"mfa\":false,\"synthetic\":true}");
   }
   private static String sign(String header, String payload) throws Exception {
     String input = B64.encodeToString(header.getBytes(StandardCharsets.UTF_8)) + "." + B64.encodeToString(payload.getBytes(StandardCharsets.UTF_8));
@@ -439,6 +439,33 @@ public final class Issuer {
   private static final String RENEWAL = "urn:medicuria:params:oauth:grant-type:session-renewal";
   /** Longest sign-in in hours on a stack without the staff sign-in service, which otherwise answers with the hospital's setting. */
   private static final int DEFAULT_SESSION_HOURS = 12;
+  /** Tells the sign-in service one form of a one-click sign-in; true when it was written down. Replaced in tests. */
+  private static java.util.function.Predicate<String> oneClickRecord = Issuer::oneClickOverBackChannel;
+  private static boolean oneClickOverBackChannel(String form) {
+    try {
+      var req = java.net.http.HttpRequest.newBuilder(java.net.URI.create(staffSigninInternalUrl + "/internal/session-start"))
+          .timeout(java.time.Duration.ofSeconds(5)).header("Authorization", "Bearer " + staffSigninSecret).header("Content-Type", "application/x-www-form-urlencoded")
+          .POST(java.net.http.HttpRequest.BodyPublishers.ofString(form)).build();
+      return BACK_CHANNEL.send(req, java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode() == 200;
+    } catch (Exception e) { return false; }
+  }
+  /**
+   * A job account opened with one click never passes the sign-in pages, which write every other sign-in to the sign-in audit; it is told to the same
+   * audit here, for the activity log. In the background and three times at most: a sign-in service that is away must not keep a person out.
+   */
+  private static void recordOneClick(String sub, String sid) {
+    if (sid == null) return;
+    String form = "user_ref=" + URLEncoder.encode(sub, StandardCharsets.UTF_8) + "&session_id=" + URLEncoder.encode(sid, StandardCharsets.UTF_8);
+    Thread.ofVirtual().start(() -> {
+      try {
+        for (int i = 0; i < 3; i++) {
+          if (oneClickRecord.test(form)) return;
+          Thread.sleep(2000L * (i + 1));
+        }
+      } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+      System.err.println("a one-click sign-in was not written to the sign-in audit");
+    });
+  }
   /** Asks the sign-in service whether a session may go on: takes the form, returns its JSON answer, or null when it does not answer 200. Replaced in tests. */
   private static java.util.function.UnaryOperator<String> sessionCheck = Issuer::sessionCheckOverBackChannel;
   private static String sessionCheckOverBackChannel(String form) {
@@ -535,6 +562,11 @@ public final class Issuer {
     if (!body.contains("\"aud\":[" + q(audience) + "]")) return null;
     return person(claim(body, "sub"));
   }
+  /** When the person of this service token (already checked by servicePersona) signed in; now for a token that does not say. */
+  private static long signedInOf(String token) {
+    long at = number(new String(Base64.getUrlDecoder().decode(token.split("\\.")[1]), StandardCharsets.UTF_8), "auth_time");
+    return at > 0 ? at : Instant.now().getEpochSecond();
+  }
   private static void exchange(HttpExchange x, Map<String, String> f) throws Exception {
     ExchangeClient service = f.get("client_id") == null ? null : exchangeClients.get(f.get("client_id"));
     if (service != null) {
@@ -544,7 +576,7 @@ public final class Issuer {
       if (who == null) { json(x, 400, "{\"error\":\"invalid_grant\"}"); return; }
       String target = f.get("audience");
       if (target == null || !service.targetAudiences.contains(target) || !who.entitlements.containsKey(target)) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
-      json(x, 200, "{\"access_token\":" + q(mint(who, target)) + ",\"issued_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"token_type\":\"Bearer\",\"expires_in\":900}");
+      json(x, 200, "{\"access_token\":" + q(mint(who, target, signedInOf(f.get("subject_token")))) + ",\"issued_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"token_type\":\"Bearer\",\"expires_in\":900}");
       return;
     }
     MobileClient mobile = f.get("client_id") == null ? null : mobileClients.get(f.get("client_id"));
@@ -569,7 +601,11 @@ public final class Issuer {
     if (client == null || !same(secret, client.secret)) { json(x, 401, "{\"error\":\"invalid_client\"}"); return; }
     if (!client.aud.equals(f.get("audience")) || !client.facility.equals(f.get("medicuria_facility"))) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
     String sub = client.sub != null ? client.sub : UUID.nameUUIDFromBytes(client.id.getBytes(StandardCharsets.UTF_8)).toString();
-    String token = platform(client.aud, sub, client.cell, client.facility, client.perms);
+    // clinical-core has its own claim contract (a tenant, no permissions: its roster says what the service may do), so its clients name the tenant (field 8).
+    if (client.aud.equals(clinicalAudience) && client.tenant == null) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
+    String token = client.aud.equals(clinicalAudience)
+        ? mint(new Persona(client.id, client.id, sub, client.tenant, client.facility, client.cell, Map.of(client.aud, client.perms), 1, Long.MAX_VALUE), client.aud)
+        : platform(client.aud, sub, client.cell, client.facility, client.perms);
     json(x, 200, "{\"access_token\":" + q(token) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
   }
   private static void token(HttpExchange x) throws IOException {
@@ -583,7 +619,9 @@ public final class Issuer {
       Grant g = f.get("code") == null ? null : CODES.remove(f.get("code"));
       if (g == null || g.expiresAt < System.currentTimeMillis() || !"authorization_code".equals(grant) || !g.client.equals(f.get("client_id")) || !g.redirect.equals(f.get("redirect_uri"))
           || f.get("code_verifier") == null || !challenge(f.get("code_verifier")).equals(g.challenge)) { json(x, 400, "{\"error\":\"invalid_grant\"}"); return; }
-      json(x, 200, "{\"access_token\":" + q(firstSession(g.p, g.client, g.role, g.how)) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
+      String first = firstSession(g.p, g.client, g.role, g.how);
+      if (staffSigninUrl != null && !BY_PASSWORD.equals(g.how)) recordOneClick(g.p.sub, claim(sessionClaims(first, g.client), "sid"));
+      json(x, 200, "{\"access_token\":" + q(first) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
     } catch (Exception e) { json(x, 500, "{\"error\":\"server_error\"}"); }
   }
 
@@ -606,7 +644,7 @@ public final class Issuer {
     for (String line : Files.readAllLines(Path.of(dir + "service_clients"), StandardCharsets.UTF_8)) {
       if (line.isBlank()) continue;
       String[] sc = line.split("\\|", -1);
-      clients.put(sc[0], new ServiceClient(sc[0], sc[1], sc[2], sc[3], sc[4], List.of(sc[5].split(",")), sc.length > 6 && !sc[6].isBlank() ? sc[6] : null));
+      clients.put(sc[0], new ServiceClient(sc[0], sc[1], sc[2], sc[3], sc[4], List.of(sc[5].split(",")), sc.length > 6 && !sc[6].isBlank() ? sc[6] : null, sc.length > 7 && !sc[7].isBlank() ? sc[7] : null));
     }
     serviceClients = Map.copyOf(clients);
     publicKey = (RSAPublicKey) KeyFactory.getInstance("RSA").generatePublic(new RSAPublicKeySpec(new BigInteger(1, Base64.getUrlDecoder().decode(read(dir + "jwk_n"))), BigInteger.valueOf(65537)));

@@ -93,16 +93,19 @@ export function RunDetail({id}:{id:string}){
   ...lines.filter(l=>{const d2=sumAmounts([l.totalDeductions,l.totalDeductions]);return d2!==null&&compareAmounts(d2,l.gross)===1;}).map(l=>`${l.familyName} (${l.staffNumber}): ${t("run.warnHalf")}`),
   ...(pendingAdj.length?[t("run.warnAdj",{n:pendingAdj.length})]:[]),
  ];
+ const waits=(l:Line)=>r.heldPayWaiting===true&&l.staffId===r.heldStaffId;
+ const heldLine=lines.find(waits),heldName=heldLine?[heldLine.familyName,heldLine.givenName].filter(Boolean).join(" "):t("run.heldSomeone");
  const lineRows:PayRow[]=lines.map(l=>({key:l.id,search:`${l.familyName} ${l.givenName??""} ${l.staffNumber}`,
   plain:[`${l.familyName} ${l.staffNumber}`,`${showMoney(l.gross,lang)}`,`${showMoney(l.totalDeductions,lang)}`,`${showMoney(l.net,lang)}`],
   cells:[<DwWho name={[l.familyName,l.givenName].filter(Boolean).join(" ")} sub={l.staffNumber}/>,showMoney(l.gross,lang),showMoney(l.totalDeductions,lang),<b>{showMoney(l.net,lang)}</b>,
    <Acts><PayBtn label={t("c.detail")} icon={Eye} href={payHref("runs",r.id,"line",l.id)}/>
-    <PayBtn label={t("run.payslip")} icon={Printer} reason={paid?null:t("run.afterApproval")} onClick={()=>prev.open(payslipDoc(lang,r,l))}/></Acts>]}));
+    <PayBtn label={t("run.payslip")} icon={Printer} reason={!paid?t("run.afterApproval"):waits(l)?t("run.heldShort"):null} onClick={()=>prev.open(payslipDoc(lang,r,l))}/></Acts>]}));
  const history:TimelineItem[]=[
   {what:t("run.h.calculated"),when:r.createdAt?fmtTime(lang,r.createdAt):undefined,by:who(r.preparedBy)},
   ...(r.submittedBy||r.submittedAt?[{what:t("run.h.submitted"),when:r.submittedAt?fmtTime(lang,r.submittedAt):undefined,by:who(r.submittedBy)}]:[]),
   ...(r.checkedBy||r.checkedAt?[{what:t("run.h.checked"),when:r.checkedAt?fmtTime(lang,r.checkedAt):undefined,by:who(r.checkedBy)}]:[]),
   ...(r.approvedBy||r.approvedAt?[{what:r.status==="REJECTED"?t("run.h.rejected"):t("run.h.approved"),when:r.approvedAt?fmtTime(lang,r.approvedAt):undefined,by:who(r.approvedBy),note:r.status==="REJECTED"?r.decisionNote:undefined}]:[]),
+  ...(r.heldApprovedBy?[{what:t("run.h.heldApproved"),when:r.heldApprovedAt?fmtTime(lang,r.heldApprovedAt):undefined,by:who(r.heldApprovedBy)}]:[]),
   ...(r.reversedBy||r.reversedAt?[{what:t("run.h.reversed"),when:r.reversedAt?fmtTime(lang,r.reversedAt):undefined,by:who(r.reversedBy),note:r.decisionNote}]:[]),
  ];
  const comp=componentsDoc(lang,r);
@@ -118,7 +121,7 @@ export function RunDetail({id}:{id:string}){
      onClick={()=>void step("check",{expectedVersion:r.version},t("run.checked"))}/>
     <PayBtn label={t("run.sendBack")} icon={Undo2} need={M24.payrollApprove} onClick={()=>setDlg("refuse")}/></>}
    {r.status==="SUBMITTED"&&!(r.approvalSteps===3&&!r.checkedBy)&&<><PayBtn kind="p" label={t("run.approve")} icon={Check} need={M24.payrollApprove} busy={cmd.busy} confirmFor={label} reason={r.preparedByMe===true?t("run.selfPrepared"):null}
-     onClick={()=>void step("decision",{expectedVersion:r.version,approve:true},t("c.approved"))}/>
+     onClick={()=>void step("decision",{expectedVersion:r.version,approve:true},r.paysMe===true?t("run.approvedOwnHeld"):t("c.approved"))}/>
     <PayBtn label={t("run.sendBack")} icon={Undo2} need={M24.payrollApprove} onClick={()=>setDlg("refuse")}/></>}
    {(r.status==="REJECTED"||r.status==="REVERSED")&&period?.status==="OPEN"&&<PayBtn kind="p" label={t("run.recalc")} icon={RefreshCw} need={M24.payrollPrepare} busy={cmd.busy}
      onClick={()=>void cmd.run(()=>call<Run>("POST",`periods/${r.periodId}/runs`,{body:{}}),d=>router.push(payHref("runs",d.id)),t("run.recalculated"))}/>}
@@ -128,6 +131,10 @@ export function RunDetail({id}:{id:string}){
   </>}/>
   <ActionFail failure={cmd.failure} onReload={()=>{run.reload();cmd.clear();}}/>
   {(r.status==="REJECTED"||r.status==="REVERSED")&&r.decisionNote&&<Alert title={t("run.sentBack")} text={r.decisionNote}/>}
+  {r.status==="SUBMITTED"&&r.paysMe===true&&(r.approvalSteps!==3||!!r.checkedBy)&&<p className="fnote" role="status">{t("run.paysMe")}</p>}
+  {r.status==="APPROVED"&&r.heldPayWaiting===true&&<Alert title={t("run.heldTitle",{who:heldName})} text={r.heldPayIsMine===true?t("run.heldMine"):t("run.heldText")}
+   acts={<PayBtn kind="p" label={t("run.heldApprove")} icon={Check} need={M24.payrollApprove} busy={cmd.busy} confirmFor={heldLine?`${heldName} · ${showMoney(heldLine.net,lang)} ${c}`:heldName}
+    reason={r.heldPayIsMine===true?t("run.heldOwn"):r.preparedByMe===true?t("run.selfPrepared"):null} onClick={()=>void step("held-pay/approval",{expectedVersion:r.version},t("run.heldApproved"))}/>}/>}
   <Kpis items={[
    {label:t("c.gross"),value:r.totalGross!==undefined?`${showMoney(r.totalGross,lang)} ${c}`:"—",icon:Banknote},
    {label:t("run.netToPay"),value:`${showMoney(r.totalNet,lang)} ${c}`,icon:Wallet,tone:"ok"},
@@ -201,7 +208,7 @@ export function RunLine({runId,lineId}:{runId:string;lineId:string}){
   <PayHead title={name} sub={`${line.staffNumber} · ${t("run.no",{n:r.runNo})}`} icon={Receipt} acts={<>
    <PayBtn label={t("run.backToRun")} icon={ArrowLeft} href={payHref("runs",r.id)}/>
    <PayBtn label={t("run.payFile")} icon={Eye} href={payHref("staff",line.staffId)}/>
-   <PayBtn label={t("run.payslip")} icon={Printer} reason={paid?null:t("run.afterApproval")} onClick={()=>prev.open(payslipDoc(lang,r,line))}/></>}/>
+   <PayBtn label={t("run.payslip")} icon={Printer} reason={!paid?t("run.afterApproval"):r.heldPayWaiting===true&&line.staffId===r.heldStaffId?t("run.heldShort"):null} onClick={()=>prev.open(payslipDoc(lang,r,line))}/></>}/>
   <DwCard title={t("run.calculation")}>
    <div className="cx-tb"><table className="list-rows" aria-label={t("run.calculation")}>
     <thead><tr><th scope="col">{t("run.line")}</th><th scope="col">{t("c.amount")}</th></tr></thead>

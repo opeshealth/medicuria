@@ -19,12 +19,12 @@ const TEXT={
   choose:"Choose…",noOrders:"No open medicine order could be read.",saved:"Recorded.",refused:"Not recorded: ",needAll:"Choose the medicine and the reason.",
   reasons:{ADVERSE_REACTION:"Adverse reaction",CLINICAL_DECISION:"Clinical decision",PATIENT_REQUEST:"Patient request",DUPLICATE_ORDER:"Duplicate order"},
   tx:"Bedside transfusion check",txLine:"Two people check before transfusion",patient:"Patient",unit:"Unit number",idChecked:"Patient identity checked",yes:"Yes",no:"No",second:"Second checker",confirmCheck:"Confirm check",
-  txNot:"Not connected: the doctor's bedside check has no service of its own yet. The blood bank's bedside verification records it.",scanBand:"Scan the wristband",scanUnit:"Scan the unit label",noUnit:"No issued unit carries this number.",needYes:"Check the patient's identity first.",badBand:"The wristband could not be read; scan again.",mismatch:"Stop: the wristband does not match the patient the unit was reserved for.",checks:"Checks recorded: ",openTx:"Open bedside transfusion verification",close:"Close"},
+  txNot:"Not available: the doctor's bedside check has no service of its own yet. The blood bank's bedside verification records it.",scanBand:"Scan the wristband",scanUnit:"Scan the unit label",noUnit:"No issued unit carries this number.",needYes:"Check the patient's identity first.",badBand:"The wristband could not be read; scan again.",mismatch:"Stop: the wristband does not match the patient the unit was reserved for.",checks:"Checks recorded: ",openTx:"Open bedside transfusion verification",close:"Close"},
  fr:{hold:"Suspendre ou annuler un médicament",holdLine:"Arrête les prises suivantes",medicine:"Médicament",action:"Action",holdW:"Suspendre",cancelW:"Annuler",reason:"Motif",confirm:"Confirmer",
   choose:"Choisir…",noOrders:"Aucune prescription ouverte n’a pu être lue.",saved:"Enregistré.",refused:"Non enregistré : ",needAll:"Choisissez le médicament et le motif.",
   reasons:{ADVERSE_REACTION:"Réaction indésirable",CLINICAL_DECISION:"Décision clinique",PATIENT_REQUEST:"Demande du patient",DUPLICATE_ORDER:"Prescription en double"},
   tx:"Contrôle transfusionnel au lit",txLine:"Deux personnes contrôlent avant la transfusion",patient:"Patient",unit:"Numéro de poche",idChecked:"Identité du patient vérifiée",yes:"Oui",no:"Non",second:"Second contrôleur",confirmCheck:"Confirmer le contrôle",
-  txNot:"Non connecté : le contrôle au lit du médecin n’a pas encore de service. La vérification au lit de la banque de sang l’enregistre.",scanBand:"Scanner le bracelet",scanUnit:"Scanner l’étiquette de la poche",noUnit:"Aucune poche délivrée ne porte ce numéro.",needYes:"Vérifiez d’abord l’identité du patient.",badBand:"Le bracelet n’a pas pu être lu ; scannez à nouveau.",mismatch:"Arrêt : le bracelet ne correspond pas au patient pour qui la poche est réservée.",checks:"Contrôles enregistrés : ",openTx:"Ouvrir la vérification transfusionnelle au lit",close:"Fermer"},
+  txNot:"Non disponible : le contrôle au lit du médecin n’a pas encore de service. La vérification au lit de la banque de sang l’enregistre.",scanBand:"Scanner le bracelet",scanUnit:"Scanner l’étiquette de la poche",noUnit:"Aucune poche délivrée ne porte ce numéro.",needYes:"Vérifiez d’abord l’identité du patient.",badBand:"Le bracelet n’a pas pu être lu ; scannez à nouveau.",mismatch:"Arrêt : le bracelet ne correspond pas au patient pour qui la poche est réservée.",checks:"Contrôles enregistrés : ",openTx:"Ouvrir la vérification transfusionnelle au lit",close:"Fermer"},
 } as const;
 
 /** The coded reasons of a hold or a cancellation (M08 transition), in words. Also used by the order panel. */
@@ -46,7 +46,7 @@ export function HoldMedicineDrawer({lang,onClose}:{lang:Lang;onClose:()=>void}){
   setBusy(true);
   const r=await medicationCall("POST","transition/"+o.orderId,{commandId,...body});
   setBusy(false);
-  if(r.ok||(r.status>0&&r.status<500))delete pending.current[intent];
+  if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete pending.current[intent];
   setMsg(r.ok?t.saved:t.refused+r.error);
  };
  return <Drawer title={t.hold} onClose={onClose} lang={lang}>
@@ -80,7 +80,7 @@ export function TransfusionCheckDrawer({lang,onClose}:{lang:Lang;onClose:()=>voi
   setBusy(true);
   const r=await bloodApi<Unit>("POST","action/"+unit.unitId,{body:{...body,commandId}});
   setBusy(false);
-  if(r.ok||(r.status>0&&r.status<500))delete pending.current[intent];
+  if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete pending.current[intent];
   setMsg(r.ok?t.saved:r.error==="bedside_identity_mismatch"?t.mismatch:t.refused+r.error);
   setTick(n=>n+1);
  };

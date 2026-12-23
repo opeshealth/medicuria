@@ -85,7 +85,7 @@ test("isRecordId accepts only well-formed UUIDs",()=>{
 test("PatientTaskLink builds addresses without identifiers",()=>{
  const src=readFileSync(new URL("../apps/web/components/encounters/PatientTaskLink.tsx",import.meta.url),"utf8");
  assert.match(src,/IDENTIFYING=\/\^\(patient\|patientid\|encounter\|encounterid\|note\|noteid\|order\|orderid\|case/);
- assert.match(src,/workspaceNavigationIntent\(event,href\);\s*const visit/,"the shell intent runs before the hand-over is written");
+ assert.match(src,/workspaceNavigationIntent\(event,href\);\s*(?:if\(result\)\{handOffResult\(result\);return;\}\s*)?const visit/,"the shell intent runs before the hand-over is written");
  assert.doesNotMatch(src,/sessionStorage|localStorage/);
 });
 

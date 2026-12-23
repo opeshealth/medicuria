@@ -22,7 +22,7 @@ export async function demoStaffSignIn(role: string): Promise<StaffRole> {
   const staffRole = role as StaffRole;
   const account = DEMO_ACCOUNTS[staffRole];
   if (!account) throw new Error('demo_unavailable');
-  const s = await medicuriaSignIn(nativeSignInDeps, account);
+  const s = await medicuriaSignIn(nativeSignInDeps, { demoAccount: account });
   await setToken(s.token);
   await setOfflineToken(s.offlineToken);
   setStaffSession(staffRole, DEMO_LABELS[staffRole], s.sub);

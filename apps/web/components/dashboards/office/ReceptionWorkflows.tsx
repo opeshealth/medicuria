@@ -134,7 +134,7 @@ function useCommand(t:WT){
  return async(route:string,body:object):Promise<Run>=>{
   const intent=route+"|"+JSON.stringify(body),key=(keys.current[intent]??=uuidV4());
   const r=await scheduling<{id?:string}>("POST",route,{body,idempotencyKey:key});
-  if(r.ok||(r.status>=400&&r.status<500))delete keys.current[intent];
+  if(r.ok||(r.status>=400&&r.status<500&&r.status!==401))delete keys.current[intent];
   if(r.ok)return {ok:true,data:r.data};
   return {ok:false,message:r.status===409?conflictText(t,route,r.error):r.status===412?t.stale:r.status===403||r.status===404?t.forbidden:r.status===0||r.status>=500?t.unknown:t.unknown};
  };

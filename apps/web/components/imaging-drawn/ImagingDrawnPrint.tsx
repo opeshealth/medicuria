@@ -9,7 +9,7 @@ import {useEffect,useState} from "react";
 import {createPortal} from "react-dom";
 import {Printer} from "lucide-react";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
-import {showTime} from "../../lib/facility-profile";
+import {imagingTime as showTime} from "../../lib/imaging/department-settings";
 import {cx,imagingCss as css} from "../drawn-work/DrawnWork";
 import type {Lang} from "../drawn-work/DrawnWork";
 import "./imaging-drawn-print.css";

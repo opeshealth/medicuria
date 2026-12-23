@@ -42,6 +42,22 @@ final class TransportRegisterPgTest {
   assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND action='REGISTER_TREQUEST_A0'",Integer.class,cell));
  }
 
+ /** The payment is asked with "urgent" unless the request says that the trip is no emergency. */
+ @Test void onlyATripThatIsNoEmergencyAsksForThePayment(){
+  ready();var s=svc();List<Boolean> urgent=new ArrayList<>();
+  s.payments((a,kind,ref,patient,now,reason)->{urgent.add(now);return new org.medicuria.operations.api.ServicePaymentGate.Ground("PAYS_LATER",null,null);});
+  for(String said:new String[]{"Yes","No",null}){
+   Map<String,String> f=new HashMap<>(Map.of("f1","Ward B","f2","Regional hospital","f3","Oxygen","f4","14:30","f5","Nurse on ward B"));if(said!=null)f.put("f6",said);
+   UUID request=id(s.create(as(ward,"m25:read"),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"trequest",f,UUID.randomUUID())));
+   s.step(as(dispatcher,ALL),request,new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a0",null));
+   Map<String,Object> given=s.create(as(dispatcher,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"assign",Map.of("f0",request.toString(),"f1","LT 1","f2","Crew","f3","Ward B - Regional hospital","f4","Regional hospital"),null));
+   if("NEW".equals(given.get("status")))given=s.step(as(crew,ALL),id(given),new TransportRegisterService.StepRequest(UUID.randomUUID(),((Number)given.get("version")).longValue(),"a0",null));
+   s.step(as(dispatcher,ALL),id(given),new TransportRegisterService.StepRequest(UUID.randomUUID(),((Number)given.get("version")).longValue(),"a1",null));
+  }
+  assertEquals(List.of(true,false,true),urgent);
+  assertEquals("invalid_field",code(()->s.create(as(ward,"m25:read"),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"trequest",Map.of("f1","a","f2","b","f3","c","f4","d","f5","e","f6","Perhaps"),null))));
+ }
+
  @Test void exceptionResolutionNeedsAnotherPersonAndStepsAreAppendOnly(){
   ready();var s=svc();
   var c=s.create(as(crew,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"exceptions",Map.of("f0","LT 123","f1","Flat tyre"),null));

@@ -24,3 +24,11 @@ staff_administrator_authority_v1.sql
 access_review_viewer_v1.sql
 staff_job_holders_feed_v1.sql
 break_glass_review_delay_v1.sql
+job_roles_activity_log_v1.sql
+break_glass_request_by_job_v1.sql
+job_roles_reserved_rights_v1.sql
+job_rights_second_person_v1.sql
+job_roles_added_rights_v1.sql
+break_glass_review_notice_v1.sql
+staff_line_names_v1.sql
+administration_settings_v1.sql

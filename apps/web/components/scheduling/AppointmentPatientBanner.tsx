@@ -1,6 +1,7 @@
 "use client";
 // The shared patient banner (kit PatientBanner) for an appointment: name, age, sex, record number and the allergy flag,
 // read from the patient registry and the allergy service. A refused or failed read keeps the record number only.
+import {rememberPatientNumbers} from "../../lib/registry/patient-number.mjs";
 import {useEffect,useState,type ReactNode} from "react";
 import {PatientBanner} from "../dashboards/kit";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
@@ -20,6 +21,7 @@ function usePatientIdentity(patient:string):Who|null{
     const r=await fetch("/api/registry/proxy/read/"+encodeURIComponent(patient),{method:"GET",headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:controller.signal});
     if(r.status!==200)return;
     const v=await r.json() as {patientId?:unknown;legalName?:unknown;dateOfBirth?:unknown;estimatedAgeYears?:unknown;administrativeSex?:unknown};
+    rememberPatientNumbers(v);
     if(controller.signal.aborted||String(v.patientId).toLowerCase()!==patient.toLowerCase())return;
     const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?v.dateOfBirth:null;
     setWho({patient,name:typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null,

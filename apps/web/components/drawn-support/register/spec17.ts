@@ -1941,6 +1941,31 @@ export const SPEC17:RegSpec={
      },
      "t": "text",
      "r": true
+    },
+    {
+     "k": "f6",
+     "l": {
+      "en": "Emergency",
+      "fr": "Urgence"
+     },
+     "t": "select",
+     "o": [
+      {
+       "v": "Yes",
+       "l": {
+        "en": "Yes",
+        "fr": "Oui"
+       }
+      },
+      {
+       "v": "No",
+       "l": {
+        "en": "No",
+        "fr": "Non"
+       }
+      }
+     ],
+     "r": true
     }
    ],
    "acts": [

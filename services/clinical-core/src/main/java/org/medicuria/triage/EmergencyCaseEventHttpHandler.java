@@ -55,6 +55,9 @@ public final class EmergencyCaseEventHttpHandler {
   this.bearer=Objects.requireNonNull(bearer);this.store=Objects.requireNonNull(store);this.evidence=Objects.requireNonNull(evidence);
   this.openCases=Objects.requireNonNull(openCases);this.facts=Objects.requireNonNull(facts);this.zone=Objects.requireNonNull(zone);this.clock=Objects.requireNonNull(clock);
  }
+ private volatile org.medicuria.facility.api.StayEnding stay=org.medicuria.facility.api.StayEnding.NONE;
+ /** A death confirmed here stops the patient's medicine orders in the same transaction. */
+ public EmergencyCaseEventHttpHandler withStayEnding(org.medicuria.facility.api.StayEnding ending){this.stay=Objects.requireNonNull(ending);return this;}
  private volatile TriageOutcomeClosure closure;
  public EmergencyCaseEventHttpHandler closingWith(TriageOutcomeClosure outcomeClosure){this.closure=outcomeClosure;return this;}
  private boolean covered(TrustedAccessContext a,UUID patient,Instant now){
@@ -155,7 +158,7 @@ public final class EmergencyCaseEventHttpHandler {
     if(raw.length>MAX_BODY){refuse(x,413,"too_large",rid);return;}
     try{b=org.medicuria.http.StrictJson.parse(raw);}catch(RuntimeException e){refuse(x,400,"invalid_request",rid);return;}
    }
-   var db=store.apply(a);
+   var db=store.apply(a).stay(stay);
    Map<UUID,Boolean> seen=new HashMap<>();
    java.util.function.Predicate<UUID> visible=p->seen.computeIfAbsent(p,q->covered(a,q,now));
    try{

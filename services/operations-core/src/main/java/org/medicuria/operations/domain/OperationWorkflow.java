@@ -8,6 +8,9 @@ import java.util.regex.Pattern;
 public final class OperationWorkflow {
  private OperationWorkflow(){}
  private static final Pattern CODE=Pattern.compile("[a-zA-Z0-9_.:/-]{1,160}");
+ /** The staff page a message is about (routingRef "page:..."): an address inside the staff pages, never another site, and no query except the record number of one result or order. */
+ private static final Pattern STAFF_PAGE=Pattern.compile("/workforce(/[A-Za-z0-9_-]{1,64}){1,6}(\\?(result|order)=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?");
+ public static boolean staffPage(String link){return link!=null&&link.length()<=155&&STAFF_PAGE.matcher(link).matches();}
  public record Actor(UUID actor,UUID cell,UUID facility,Set<String> permissions) {
   public Actor {Objects.requireNonNull(actor);Objects.requireNonNull(cell);Objects.requireNonNull(facility);
    permissions=Set.copyOf(Objects.requireNonNull(permissions));}
@@ -82,7 +85,8 @@ public final class OperationWorkflow {
      throw new WorkflowViolation("invalid_field_value");
     if(e.getKey().endsWith("Ref")||e.getKey().equals("sku")||e.getKey().equals("currency")||
        e.getKey().equals("schemaVersion")||e.getKey().equals("serviceCode")){
-     if(!CODE.matcher(s).matches())throw new WorkflowViolation("invalid_reference");
+     boolean page=e.getKey().equals("routingRef")&&s.startsWith("page:")&&staffPage(s.substring(5));
+     if(!page&&!CODE.matcher(s).matches())throw new WorkflowViolation("invalid_reference");
     }
     if(e.getKey().equals("currency")&&!s.matches("[A-Z]{3}"))
       throw new WorkflowViolation("invalid_currency");

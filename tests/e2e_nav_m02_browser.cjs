@@ -14,6 +14,7 @@ const fs = require("node:fs");
 const { execFileSync } = require("node:child_process");
 
 const { setShellLanguage } = require("./helpers/shell-lang.cjs");
+const { proveIdentity } = require("./helpers/prove-identity.cjs");
 const {revealAccount} = require("../deploy/synthetic/e2e/reveal-account.cjs");
 const drawnNav = require("./helpers/drawn-module-nav.cjs");
 const shellControls = require("./helpers/shell-controls.cjs");
@@ -95,12 +96,6 @@ async function bffPost(page, url, body, key) {
 }
 // Hospital date (Africa/Douala, the default facility time zone) n days from now, as yyyy-mm-dd.
 const facilityDate = n => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Douala", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + n * 86400e3));
-// "Identity checked with": the fourth drawn choice, "Known patient, date of birth asked" (DEMOGRAPHICS), then the date of birth.
-async function proveIdentity(form, t) {
-  await form.getByLabel(t.proof, { exact: true }).selectOption("3");
-  await form.getByLabel(t.proofDob, { exact: true }).fill(DOB);
-}
-
 const uniq = Date.now().toString(36);
 
 async function registerPatient(page, label) {
@@ -113,7 +108,11 @@ async function registerPatient(page, label) {
   const resp = await bffPost(page, "/api/registry/proxy/register", { commandId, legalName, dateOfBirth: DOB, estimatedAgeYears: null, birthInformation: "KNOWN",
     language: label.startsWith("fr") ? "fr" : "en", administrativeSex: "female", duplicateReviewCleared: true, identityDocumentType: "NONE" }, commandId);
   if (resp.status !== 201 || !resp.json?.patientId) throw new Blocked(`M01 registration unavailable (${resp.status})`);
-  return { patient: resp.json.patientId, legalName };
+  // The hospital patient number (SPH-0000123; the prefix is a setting), as every list and form shows it.
+  const read = await page.evaluate(async u => { const r = await fetch(u, { cache: "no-store" }); return { status: r.status, json: await r.json().catch(() => null) }; }, "/api/registry/proxy/read/" + resp.json.patientId);
+  const number = read.json?.patientNumber;
+  if (!/^[A-Z0-9]{1,6}-\d{5,18}$/.test(number || "")) throw new Error(`the registered patient has no hospital number (${read.status} ${number})`);
+  return { patient: resp.json.patientId, legalName, number };
 }
 // A scheduling resource (the desk's "Service") made by the scheduler through the scheduling BFF; the desk has no resource form.
 async function makeResource(page, code) {
@@ -210,7 +209,7 @@ async function receptionMayPublishBothWays(page, lang, s) {
 // and each entry is [role=option][data-patient-id]. Chosen by keyboard alone; an entry stays aria-disabled until its name has been read.
 async function pickPatient(form, id, s) {
   const box = form.locator(`#${id}-name`);
-  await box.fill(s.patient.slice(0, 8)); // the record number: the search does not take a name with digits, as this synthetic one has
+  await box.fill(s.number); // the hospital patient number: the search does not take a name with digits, as this synthetic one has
   await box.press("Enter");
   const option = form.locator(`[role=option][data-patient-id="${s.patient}"]:not([aria-disabled])`);
   await option.waitFor({ timeout: 15000 });
@@ -218,7 +217,8 @@ async function pickPatient(form, id, s) {
   for (let i = 0; i < total && (await box.getAttribute("aria-activedescendant")) !== `${id}-opt-${s.patient}`; i++) await box.press("ArrowDown");
   await box.press("Enter");
   if ((await form.locator(`#${id}`).inputValue()) !== s.patient) throw new Error("the patient was not chosen with the keyboard");
-  if (!(await box.inputValue()).includes(s.patient.slice(0, 8).toUpperCase())) throw new Error("the chosen patient does not read name and record number");
+  const said = await box.inputValue();
+  if (!said.includes(s.legalName) || !said.includes(s.number)) throw new Error("the chosen patient does not read name and record number");
 }
 // Calendar tab: book through the drawn BookForm (patient preselected by the patient row's Book appointment link, ?book=<id>), reload, retry.
 async function book(page, lang, s) {
@@ -227,7 +227,7 @@ async function book(page, lang, s) {
   const form = page.locator('[data-reception-form="book"]');
   await form.waitFor({ timeout: 15000 });
   if ((await form.locator("#rx-book-patient").inputValue()) !== s.patient) throw new Error("the patient was not carried into the booking form");
-  await proveIdentity(form, t);
+  await proveIdentity(form, t, DOB);
   await form.getByLabel(t.service, { exact: true }).selectOption(s.resourceId);
   await form.getByLabel(t.date, { exact: true }).fill(s.day);
   await form.getByLabel(t.time, { exact: true }).fill("10:00");
@@ -258,7 +258,7 @@ async function retryNoDuplicate(page, lang, s) {
   await page.locator('[data-reception-form-open="book"]').click();
   const form = page.locator('[data-reception-form="book"]');
   await pickPatient(form, "rx-book-patient", s);
-  await proveIdentity(form, t);
+  await proveIdentity(form, t, DOB);
   await form.getByLabel(t.service, { exact: true }).selectOption(s.resourceId);
   await form.getByLabel(t.date, { exact: true }).fill(s.day);
   await form.getByLabel(t.time, { exact: true }).fill("10:00");
@@ -299,7 +299,7 @@ async function waitlistAdd(page, lang, s) {
   await page.locator('[data-reception-form-open="waitadd"]').click();
   const form = page.locator('[data-reception-form="waitadd"]');
   await pickPatient(form, "rx-wait-patient", s);
-  await proveIdentity(form, t);
+  await proveIdentity(form, t, DOB);
   await form.getByLabel(t.service, { exact: true }).selectOption(s.resourceId);
   await form.getByLabel(t.priority, { exact: true }).selectOption("3");
   const dates = form.locator('input[type="date"]');
@@ -404,7 +404,7 @@ async function journey(page, lang, vp) {
 }
 
 // Unsaved entries on the drawn booking form (m01.reception.unsavedChangesWarning, reception-kit.tsx useUnsavedWarning): ON -> leaving by a
-// menu link with typed entries asks (window.confirm, html[data-reception-unsaved-dialog] while asking) and "stay" keeps the page; OFF (the
+// menu link with typed entries asks (the shared dialog, html[data-reception-unsaved-dialog] while asking) and "stay" keeps the page; OFF (the
 // default) -> leaves freely. The setting is changed as identityadmin and restored in finally (tests/helpers/reception-settings.cjs).
 async function unsavedGuard(page, lang, value) {
   const t = T[lang];
@@ -418,20 +418,12 @@ async function unsavedGuard(page, lang, value) {
     const away = page.locator('#app-sidebar nav a[href^="/workforce"]:not([href*="desk=appointments"])').first(); // the closed profile menu has links too
     if (!(await away.count())) throw new NotVerified("no sidebar link to leave by");
     if (!(await away.isVisible())) await shellControls.openPhoneMenu(page); // a phone keeps the menu closed
-    let asked = null;
-    // The page is frozen while the browser asks, so nothing can be read from it then: the mark is noted by the page itself as it asks.
-    await page.evaluate(() => {
-      const ask = window.confirm.bind(window);
-      window.__unsavedHook = null;
-      window.confirm = words => { window.__unsavedHook = document.documentElement.hasAttribute("data-reception-unsaved-dialog"); return ask(words); };
-    });
-    const onDialog = async d => { asked = { message: d.message() }; await d.dismiss(); };
-    page.on("dialog", onDialog);
-    try { await away.click(); await page.waitForTimeout(1500); } finally { page.off("dialog", onDialog); }
+    // The question is the shared dialog of the app (reception-kit.tsx, confirmAccessible), not the browser's own box.
+    const asked = await settingsKit.leaveAndStay(page, lang, () => away.click());
     const stayed = new URL(page.url()).searchParams.get("desk") === "appointments";
     if (value === "ON") {
       if (!asked) throw new Error("unsavedChangesWarning=ON: leaving the booking form with typed entries did not ask");
-      if ((await page.evaluate(() => window.__unsavedHook)) !== true) throw new Error("unsavedChangesWarning=ON: [data-reception-unsaved-dialog] not set while asking");
+      if (!asked.marked) throw new Error("unsavedChangesWarning=ON: [data-reception-unsaved-dialog] not set while asking");
       if (!stayed) throw new Error("unsavedChangesWarning=ON: answering stay still left the page");
     } else {
       if (asked) throw new Error(`unsavedChangesWarning=OFF: leaving asked "${asked.message}"`);

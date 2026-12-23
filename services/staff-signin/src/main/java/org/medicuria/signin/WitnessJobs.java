@@ -60,13 +60,26 @@ final class WitnessJobs {
     return false;
   }
 
+  /** May this person witness a dose on a ward by their job: it holds the right medication:witness, which clinical-core also asks of a witness who signs in themselves. */
+  boolean mayWitnessDose(UUID person) throws Exception {
+    for (Lines source : sources) {
+      String line = source.of(person);
+      if (line != null) return holds(line, Set.of("medication:witness"));
+    }
+    return false;
+  }
+
   boolean eligible(String line) {
     String[] f = line.split("\\|", -1);
-    if (jobs.contains(f[0].replaceFirst("[0-9]+$", ""))) return true;
+    return jobs.contains(f[0].replaceFirst("[0-9]+$", "")) || holds(line, RIGHTS);
+  }
+
+  private static boolean holds(String line, Set<String> rights) {
+    String[] f = line.split("\\|", -1);
     if (f.length < 7) return false;
     for (String audience : f[6].split(";")) {
       int at = audience.indexOf('=');
-      if (at >= 0 && !Collections.disjoint(RIGHTS, Arrays.asList(audience.substring(at + 1).split(",")))) return true;
+      if (at >= 0 && !Collections.disjoint(rights, Arrays.asList(audience.substring(at + 1).split(",")))) return true;
     }
     return false;
   }

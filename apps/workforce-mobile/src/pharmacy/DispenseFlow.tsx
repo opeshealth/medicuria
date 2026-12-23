@@ -97,7 +97,7 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
     rx.activeCodes('RECIPIENT_CHECKS').then((c) => live && setRecip(c), (e) => live && setError(pharmacyError(e, lang)));
     rx.stock().then((s) => {
       if (!live) return;
-      const p = [...new Set(s.filter((b) => b.productCode === row.productCode && b.status === 'ACTIVE' && n(b.available) > 0 && b.locationCode).map((b) => b.locationCode as string))];
+      const p = [...new Set(s.filter((b) => rx.sameMedicine(b, row.productCode) && b.status === 'ACTIVE' && n(b.available) > 0 && b.locationCode).map((b) => b.locationCode as string))];
       setPlaces(p);
       setPlace((cur) => cur || (p.length === 1 ? p[0] : ''));
     }, (e) => live && setError(pharmacyError(e, lang)));

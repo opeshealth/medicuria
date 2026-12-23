@@ -8,6 +8,7 @@
 import {uuidV4} from "../../lib/uuid.ts";
 import {LETTERHEAD_TEXT,qrDataUrl} from "./letterhead-model.ts";
 import {readPrintBranding} from "./print-branding.ts";
+import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {printAndReturn} from "./print-frame.ts";
 
 export type PrintRelease={releaseId:string;copyNumber:number;printKind:"ORIGINAL"|"COPY";verificationCode:string;verificationPath:string;printedAt:string};
@@ -124,7 +125,7 @@ export function installPagePrintReleases(){
  nativePrint=window.print;
  window.print=()=>{
   if(current){nativePrint!.call(window);return;}
-  const ref=window.location.pathname.replace(/[^A-Za-z0-9._:-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,120)||"page";
+  const ref=fullAddress().pathname.replace(/[^A-Za-z0-9._:-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,120)||"page";
   void printWithRelease({documentKind:"PAGE",documentRef:ref,documentTitle:document.title.slice(0,160)||null});
  };
  window.addEventListener("keydown",e=>{

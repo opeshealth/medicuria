@@ -32,12 +32,13 @@ test("open or broken shifts add no hours",()=>{
  assert.equal(shiftHours([{startsAt:"2026-12-09T07:00:00Z",endsAt:"2026-12-09T07:40:00Z"}]),0.5);
 });
 test("only a verified, unexpired licence counts as active",()=>{
- const base={kind:"LICENCE",status:"VERIFIED",expiresOn:"2027-12-31"};
+ const base={kind:"LICENCE",status:"VERIFIED",expiresOn:"2027-12-31",documentRef:"doc-1"};
  assert.equal(hasActiveLicence([base],"2026-12-13"),true);
  assert.equal(hasActiveLicence([{...base,expiresOn:null}],"2026-12-13"),true);
  assert.equal(hasActiveLicence([{...base,expiresOn:"2026-12-12"}],"2026-12-13"),false);
  assert.equal(hasActiveLicence([{...base,status:"PENDING"}],"2026-12-13"),false);
  assert.equal(hasActiveLicence([{...base,kind:"CERTIFICATE"}],"2026-12-13"),false);
+ assert.equal(hasActiveLicence([{...base,documentRef:null}],"2026-12-13"),false,"the original must be on file");
  assert.equal(hasActiveLicence([],"2026-12-13"),false);
 });
 test("profile reads go through the HR proxy",()=>{

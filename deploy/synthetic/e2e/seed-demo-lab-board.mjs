@@ -1,15 +1,17 @@
 // SYNTHETIC DEMO ONLY. Puts the laboratory drawing's sample board into the demo: the same tests, priorities, steps and results, placed through the same
 // routes the laboratory screens call (doctor orders; technician accepts, collects, receives, enters; another technician receives; a second person verifies and releases). The tests are
 // added to the catalogue through propose + second-person approval. Patients are the demo's own care-scope patients (their names are not changed).
+// An outpatient pays first, so the tests need their prices: run seed-demo-charge-tariff.mjs again after this script added the tests, then this script once more.
 // Run: node deploy/synthetic/e2e/seed-demo-lab-board.mjs
 import {createHash,randomUUID} from "node:crypto";
 import {signIn} from "./demo-session.mjs";
+import pay from "../../../tests/helpers/pay-at-cashier.cjs";
 const TAG = process.env.TAG || "board-1";
 const sid = (...p) => { const h = createHash("sha1").update("lab-board|" + TAG + "|" + p.join("|")).digest("hex"); return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`; };
 const lab = "/api/lab/proxy/", SOURCE = "Invented values, not for clinical use";
 const show = r => `HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 160)}`;
 const [doctor, tech, verifier, maker, checker] = [await signIn("clinician"), await signIn("labtech"), await signIn("labverifier"), await signIn("labconfigmaker"), await signIn("labconfigchecker")];
-const receiver = await signIn("labreceiver");
+const receiver = await signIn("labreceiver"), cashier = await signIn("cashier");
 
 // test: [name, specimen, analytes: [code, unit (null = text), low, high, criticalLow, criticalHigh]]
 const TESTS = {
@@ -65,9 +67,11 @@ let stopped = 0;
 for (const [k, [tests, priority, target, values = {}]] of BOARD.entries()) {
   const v = visits[k % visits.length], at = ORDER.indexOf(target);
   let why = "";
+  // An outpatient pays before the sample is taken: held for that, the cashier takes the payment and the step is asked again.
   const step = async (name, who, path, body, part = "") => {
     if (why) return null;
-    const r = await who.post(lab + path, {commandId: sid(k, name, path, part), ...body});
+    const command = {commandId: sid(k, name, path, part), ...body};
+    const {answer: r} = await pay.afterPayment(() => who.post(lab + path, command), cashier, v.patient);
     if (!r.ok) { why = `${name}: ${show(r)}`; return null; }
     return r.data;
   };

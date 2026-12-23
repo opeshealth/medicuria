@@ -14,8 +14,10 @@ import {usePreview} from "../../drawn-support/DualPreview";
 import type {PaperSection} from "../../drawn-support/print-html";
 import {NcForm,type NcKind} from "./forms";
 import {PayAttachments,PAY_ATTACH_REGISTER} from "./Attachments";
-import {Acts,Crumb,M24,NotConnected,PayBtn,PayHead,PayList,usePay} from "./kit";
+import {Acts,Crumb,M24,NotConnected,PayBtn,PayHead,PayList,refusal,usePay} from "./kit";
 import {payHref,type PaySlug} from "./routes";
+import {gridDoc,type GradeRow} from "./printouts";
+import {call,type Page} from "../../../lib/hr/client";
 import {CatalogueCard,sendAllowanceType} from "./Catalogue";
 import {useAllowanceRows,useOvertimeRows} from "./RegisterData";
 import {LiveRegisterForm,hasLiveForm,liveAct,useLiveRecord,useLiveRows,type LiveAct} from "./RegisterLive";
@@ -70,6 +72,10 @@ export function NcRegisterList({reg,children}:{reg:RegKey;children?:React.ReactN
  const {t,l,lang}=usePay();
  const r=REGS[reg];
  const [form,setForm]=useState<NcKind|null>(null);
+ const prev=usePreview(lang);
+ const [gridFail,setGridFail]=useState<string|null>(null);
+ /** The same salary grid document as on the Reports page. */
+ const printGrid=async()=>{const x=await call<Page<GradeRow>>("GET","pay-grades",{query:{page:0,size:100}});setGridFail(refusal(lang,x));if(x.ok)prev.open(gridDoc(lang,x.data.items??[]));};
  const cols=[...r.cols.map(c=>l(c[0],c[1])),""];
  const ot=useOvertimeRows(reg==="overtime"),al=useAllowanceRows(reg==="allowances");
  const lv=useLiveRows(reg);
@@ -78,13 +84,15 @@ export function NcRegisterList({reg,children}:{reg:RegKey;children?:React.ReactN
  return <>
   <PayHead title={t(r.titleKey)} sub={l(r.sub[0],r.sub[1])} icon={r.icon} acts={<>{r.create.map(a=>
    <PayBtn key={a.en} kind={a.kind??"s"} label={l(a.en,a.fr)} icon={a.icon} need={M24.payrollPrepare} onClick={a.form?()=>setForm(a.form!):undefined}/>)}
-   {reg==="structures"&&<PayBtn label={l("Print the grid","Imprimer la grille")} icon={Printer} reason={t("nc.doc")}/>}</>}/>
+   {reg==="structures"&&<PayBtn label={l("Print the grid","Imprimer la grille")} icon={Printer} onClick={()=>void printGrid()}/>}</>}/>
+  {gridFail&&<p className="crit" role="alert">{gridFail}</p>}
   {reg==="allowances"&&<CatalogueCard kind="allowance" noPropose/>}
   {reg==="overtime"&&<CatalogueCard kind="overtime"/>}
   {children}
   {live?<PayList title={t(r.titleKey)} exportName={r.slug} cols={cols} rows={live.rows} loading={live.loading} failure={live.failure} onRetry={live.reload}/>
    :<PayList title={t(r.titleKey)} exportName={r.slug} cols={cols} rows={[]} notConnected={t(r.nc)}/>}
   {al?.node}
+  {reg==="structures"&&prev.node}
   <p><Link className="lnk" href={payHref(r.slug,"layout")}>{t("nc.layout")}</Link></p>
   {form&&hasLiveForm(form,reg,false)&&<LiveRegisterForm kind={form} reg={reg} onClose={()=>setForm(null)} onDone={()=>lv?.reload()}/>}
   {form&&!hasLiveForm(form,reg,false)&&<NcForm kind={form} onClose={()=>setForm(null)} onSend={form==="typeNew"?v=>sendAllowanceType(v,lang):(lay??gr)?v=>(lay??gr)!.send(form,v):undefined}/>}

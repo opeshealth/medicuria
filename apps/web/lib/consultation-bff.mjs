@@ -46,6 +46,8 @@ export function upstream(method,segments,query){
   if(a===undefined)return !query||query===OWN_SCOPE?base+(query?"?"+query:""):query.startsWith("pointId=")&&validUuid(query.slice(8))?base+"?"+query:null;
   // My work (contract medicuria-m03-doctor-home-v1): the doctor's later stages and the hospital's settings of the page. Read only here, no query.
   if((a==="my-stages"||a==="home-settings")&&b===undefined)return query?null:base+"/"+a;
+  // Reception, before a patient is queued again: finished consultations recent enough for a follow-up (V1340). Point, day and payment only.
+  if(a==="earlier-visits")return !query&&validUuid(b)&&b===b.toLowerCase()?base+"/earlier-visits/"+b:null;
   return validUuid(a)&&b==="triage"&&!query?base+"/"+a+"/triage":null;
  }
  if(query||b!==undefined)return null;

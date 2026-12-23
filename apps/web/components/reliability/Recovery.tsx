@@ -1,15 +1,16 @@
 "use client";
-import {Ban,KeyRound,MousePointerClick,Play,Plus} from "lucide-react";
+import {Ban,KeyRound,MousePointerClick,Play,Plus,ClipboardList,ArchiveRestore,ListChecks,History} from "lucide-react";
 import {useState} from "react";
 import {FacilityDateTimeInput} from "../dashboards/kit/SafetyControls";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
 import {call} from "../../lib/reliability/client";
 import type {Failure,Page} from "../../lib/reliability/client";
+import {partWord} from "./state-words";
 import {enumLabel} from "../../lib/reliability/i18n";
 
 type Rec={id:string;scenario:string;exercise:boolean;baseSnapshot:string;targetLsn:number;targetTime:string|null;outageStartedAt:string;state:string;plannedBy:string;authorizedBy:string|null;version:number;
  steps?:{step:string;evidenceRef:string|null;at:string}[]};
-type Bk={id:string;snapshotId:string;walEnd:number};
+type Bk={id:string;snapshotId:string;walEnd:number;finishedAt:string};
 const NEXT:Record<string,string>={AUTHORIZED:"FENCE",FENCED:"RESTORE_DB",DB_RESTORED:"RECONCILE_OBJECTS",OBJECTS_RECONCILED:"RECOVER_AUDIT",AUDIT_RECOVERED:"RECONCILE_EFFECTS",EFFECTS_RECONCILED:"BEGIN_VALIDATION"};
 const HEX=/^[0-9a-f]{64}$/;
 const SCENARIOS=["DATABASE_FAILURE","APPLICATION_FAILURE","INFRASTRUCTURE_LOSS","CONNECTIVITY_INTERRUPTION","ISOLATED_CELL_FAILURE"];
@@ -42,11 +43,11 @@ function Body(){
  const final=r&&["REOPENED","ABORTED"].includes(r.state);
  return <>
   <section className={styles.panel} aria-labelledby="p-h">
-   <h2 id="p-h">{t("rc.plan")}</h2>
+   <h2 id="p-h"><ClipboardList aria-hidden="true" size={20}/> {t("rc.plan")}</h2>
    {(bases.data?.items??[]).length===0&&bases.phase==="ready"&&<p className={styles.hint}>{t("rc.base0")}</p>}
    <div className={styles.formGrid}>
     <Field id="rc-sc" label={t("rc.scenario")}><select id="rc-sc" className={styles.input} value={scenario} onChange={e=>setScenario(e.target.value)}>{SCENARIOS.map(x=><option key={x} value={x}>{enumLabel(lang,"scenario",x)}</option>)}</select></Field>
-    <Field id="rc-bs" label={t("rc.base")}><select id="rc-bs" className={styles.input} value={base} onChange={e=>setBase(e.target.value)}><option value="">{t("common.none")}</option>{(bases.data?.items??[]).map(x=><option key={x.id} value={x.id}>{x.snapshotId} · {x.walEnd}</option>)}</select></Field>
+    <Field id="rc-bs" label={t("rc.base")}><select id="rc-bs" className={styles.input} value={base} onChange={e=>setBase(e.target.value)}><option value="">{t("common.none")}</option>{(bases.data?.items??[]).map(x=><option key={x.id} value={x.id}>{partWord(lang,x.snapshotId)} · {fmtTime(lang,x.finishedAt)}</option>)}</select></Field>
     <Field id="rc-ls" label={t("rc.targetLsn")}><input id="rc-ls" inputMode="numeric" className={styles.input} value={lsn} onChange={e=>setLsn(e.target.value)}/></Field>
     <Field id="rc-tt" label={t("rc.targetTime")}><FacilityDateTimeInput id="rc-tt" lang={lang} value={tt} onChange={setTt}/></Field>
     <Field id="rc-ou" label={t("rc.outage")}><FacilityDateTimeInput id="rc-ou" lang={lang} value={outage} onChange={setOutage}/></Field>
@@ -57,7 +58,7 @@ function Body(){
    {msg&&<Notice>{msg}</Notice>}
   </section>
   <section className={styles.panel} aria-labelledby="l-h">
-   <h2 id="l-h">{t("rc.list")}</h2>
+   <h2 id="l-h"><ArchiveRestore aria-hidden="true" size={20}/> {t("rc.list")}</h2>
    {list.phase==="loading"&&!list.data?<Loading/>:list.phase==="failed"||!list.data?<FailureView failure={list.failure!} onRetry={list.reload}/>:
     list.data.items.length===0?<Empty message="rc.none" hint={false}/>:<>
     <ul className={styles.list}>{list.data.items.map(x=><li key={x.id} className={styles.card}>
@@ -69,9 +70,9 @@ function Body(){
    </>}
   </section>
   <section className={styles.panel} aria-labelledby="s-h" aria-live="polite">
-   <h2 id="s-h">{t("rc.next")}{r&&next?`: ${enumLabel(lang,"step",next)}`:""}</h2>
+   <h2 id="s-h"><ListChecks aria-hidden="true" size={20}/> {t("rc.next")}{r&&next?`: ${enumLabel(lang,"step",next)}`:""}</h2>
    {!sel?<p className={styles.hint}>{t("rc.pick")}</p>:detail.phase==="loading"&&!r?<Loading/>:detail.phase==="failed"?<FailureView failure={detail.failure!} onRetry={detail.reload}/>:!r?<Empty/>:<>
-    <h3>{t("rc.steps")}</h3>
+    <h3><History aria-hidden="true" size={18}/> {t("rc.steps")}</h3>
     <ul className={styles.timeline}>{(r.steps??[]).map((s,k)=><li key={k}><span className={styles.mono}>{s.step}</span> {s.evidenceRef??""} <span className={styles.hint}>{fmtTime(lang,s.at)}</span></li>)}</ul>
     <div className={styles.formGrid}>
      <Field id="rc-ev" label={t("rc.evidence")} wide><input id="rc-ev" className={styles.input} maxLength={160} value={ev} onChange={e=>setEv(e.target.value)}/></Field>

@@ -12,6 +12,7 @@
  */
 import {useEffect,useMemo,useRef,useState} from "react";
 import {AlarmClock,Ban,Check,CheckCheck,CircleCheck,ClipboardCheck,Send,UserRound} from "lucide-react";
+import {WordIcon} from "../ui/WordIcon";
 import {InFrontDialog,Field,StateMessage} from "../dashboards/kit";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {serverMessage} from "../../lib/clinical/server-message";
@@ -143,7 +144,7 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:
     <ListTools lang={lang} query={query} onQuery={setQuery} shown={shown.length} total={base.length} label={t.search} chip={chip} onChip={k=>setChip(k as Chip)}
      chips={[{id:"all",label:t.all,count:counts.all},{id:"assigned",label:t.sAssigned,count:counts.assigned},{id:"accepted",label:t.sAccepted,count:counts.accepted},{id:"missed",label:t.sMissed,count:counts.missed}]}/>
     {!shown.length?<p className={d2.quiet} role="status">{t.none}</p>:<div className={d2.rowsWrap}><table className={listClass+" "+d2.cardRows}>
-     <thead><tr>{head("patient",t.patient)}{head("task",t.task)}{head("from",t.fromTo)}{head("due",t.due)}{head("state",t.state)}<th scope="col">{t.action}</th></tr></thead>
+     <thead><tr>{head("patient",t.patient)}{head("task",t.task)}{head("from",t.fromTo)}{head("due",t.due)}{head("state",t.state)}<th scope="col"><WordIcon words={t.action}/>{t.action}</th></tr></thead>
      <tbody>{paged.part.map(x=>{const id=str(x.taskId),k=kindOf(x),can=nurseActions(x,null),pn=patientName(x),mineRow=tab==="mine"||tab==="missed";
       return <tr key={id} data-task-state={k} data-urgent={(["URGENT","STAT","ASAP"].includes(str(x.priority).toUpperCase())&&!["done","notDone","cancelled"].includes(k))||undefined}>
        <td data-label={t.patient}><span className={d2.who}><span className={d2.avatar} aria-hidden="true">{initials(pn)}</span><b>{pn}</b></span></td>

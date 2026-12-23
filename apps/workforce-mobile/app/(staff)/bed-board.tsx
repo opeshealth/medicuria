@@ -4,6 +4,7 @@ import { ScrollView } from 'react-native';
 import { AppText, Badge, ListRow, RowAction, Screen, StateView } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
+import { showDateTime } from '../../src/drawn/wire/util';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { errorText } from '../../src/consult/text';
 import { beds, wards, type Bed, type WardSummary } from '../../src/bedMove/api';
@@ -43,7 +44,7 @@ export default function BedBoard() {
               const state = b.status !== 'IN_SERVICE' ? t.outOfService : b.assignmentId ? t.occupied : t.free;
               return (
                 <React.Fragment key={b.bedId}>
-                  <ListRow title={`${t.bed} ${b.bed}`} subtitle={b.assignedAt ? `${t.since} ${new Date(b.assignedAt).toLocaleString()}` : null}
+                  <ListRow title={`${t.bed} ${b.bed}`} subtitle={b.assignedAt ? `${t.since} ${showDateTime(b.assignedAt, language)}` : null}
                     leading={<Badge tone={b.status !== 'IN_SERVICE' ? 'warning' : b.assignmentId ? 'primary' : 'success'} label={state} />}
                     actions={canAssign && b.encounterId ? <RowAction label={t.move} icon="swap" onPress={() => setMoving(moving === b.encounterId ? null : b.encounterId)} accessibilityLabel={`${t.move}, ${t.bed} ${b.bed}`} /> : null} />
                   {moving && moving === b.encounterId ? <BedMovePanel encounterId={moving} /> : null}

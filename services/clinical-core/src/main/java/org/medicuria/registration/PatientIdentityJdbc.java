@@ -316,7 +316,7 @@ public final class PatientIdentityJdbc {
     s.setQueryTimeout(5);s.setObject(1,patient);s.setObject(2,patient);
     try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("requestId",r.getString(1));m.put("mergeRequestId",r.getString(2));m.put("sourcePatientId",r.getString(3));m.put("targetPatientId",r.getString(4));m.put("status",r.getString(5));m.put("restoreStatus",r.getString(6));m.put("evidenceRef",r.getString(7));m.put("requestedBy",r.getString(8));m.put("requestedAt",instant(r,9));m.put("decidedAt",instant(r,10));m.put("decisionReason",r.getString(11));unmerges.add(m);}}
    }
-   Map<String,Object> out=new LinkedHashMap<>();out.put("merges",merges);out.put("unmerges",unmerges);out.put("attributions",PatientMergeReversal.items(c,"status='ASSIGNED' AND (source_patient_id=? OR target_patient_id=?)",patient,patient));return out;
+   Map<String,Object> out=new LinkedHashMap<>();numbered(c,merges,PAIR);numbered(c,unmerges,PAIR);out.put("merges",merges);out.put("unmerges",unmerges);out.put("attributions",PatientMergeReversal.items(c,"status='ASSIGNED' AND (source_patient_id=? OR target_patient_id=?)",patient,patient));return out;
   });
  }
 
@@ -334,7 +334,7 @@ public final class PatientIdentityJdbc {
     s.setQueryTimeout(5);
     try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("requestId",r.getString(1));m.put("sourcePatientId",r.getString(2));m.put("targetPatientId",r.getString(3));m.put("restoreStatus",r.getString(4));m.put("evidenceRef",r.getString(5));m.put("requestedAt",instant(r,6));unmerges.add(m);}}
    }
-   Map<String,Object> out=new LinkedHashMap<>();out.put("merges",merges);out.put("unmerges",unmerges);return out;
+   Map<String,Object> out=new LinkedHashMap<>();numbered(c,merges,PAIR);numbered(c,unmerges,PAIR);out.put("merges",merges);out.put("unmerges",unmerges);return out;
   });
  }
 
@@ -373,7 +373,7 @@ public final class PatientIdentityJdbc {
     try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("firstPatientId",r.getString(1));m.put("secondPatientId",r.getString(2));
      m.put("candidateRevision",r.getLong(3));m.put("basis","KEYED_NAME_DOB_MATCH");pairs.add(m);}}
    }
-   Map<String,Object> out=new LinkedHashMap<>();out.put("pairs",pairs);return out;
+   Map<String,Object> out=new LinkedHashMap<>();out.put("pairs",numbered(c,pairs,"firstPatientId","firstPatientNumber","secondPatientId","secondPatientNumber"));return out;
   });
  }
 
@@ -388,7 +388,7 @@ public final class PatientIdentityJdbc {
     s.setQueryTimeout(5);s.setObject(1,patient);s.setInt(2,limit);
     try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",r.getObject(1).toString());m.put("candidateRevision",r.getLong(2));m.put("identityStatus",r.getString(3));m.put("basis","KEYED_NAME_DOB_MATCH");out.add(m);}}
    }
-   return out;
+   return numbered(c,out,"patientId","patientNumber");
   });
  }
 
@@ -413,7 +413,7 @@ public final class PatientIdentityJdbc {
      Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",id);m.put("candidateRevision",r.getLong(2));m.put("identityStatus",r.getString(3));m.put("basis","SAME_BIRTH_DATE_AND_SEX");more.add(m);
     }}
    }
-   return more;
+   return numbered(c,more,"patientId","patientNumber");
   }));
   return out;
  }
@@ -502,6 +502,17 @@ public final class PatientIdentityJdbc {
   });
  }
 
+ private static final String[] PAIR={"sourcePatientId","sourcePatientNumber","targetPatientId","targetPatientNumber"};
+ /** The hospital patient number (V1380) of the patient_master_index row "m". */
+ static final String NUMBER="(SELECT h.patient_number FROM patient_hospital_numbers h WHERE h.tenant_id=m.tenant_id AND h.patient_id=m.patient_id)";
+ /** Puts the patient number under {@code name} beside the patient id under {@code id}: one read for the whole list. */
+ static List<Map<String,Object>> numbered(Connection c,List<Map<String,Object>> rows,String... idThenName) throws SQLException {
+  List<UUID> ids=new ArrayList<>();
+  for(var m:rows)for(int i=0;i<idThenName.length;i+=2)if(m.get(idThenName[i]) instanceof String s)ids.add(UUID.fromString(s));
+  var numbers=org.medicuria.registration.api.PatientRecordNumbers.of(c,ids);
+  for(var m:rows)for(int i=0;i<idThenName.length;i+=2)m.put(idThenName[i+1],m.get(idThenName[i]) instanceof String s?numbers.get(UUID.fromString(s)):null);
+  return rows;
+ }
  /** The most patients one names read answers: the longest list page. */
  public static final int MAX_NAMES=50;
  /**
@@ -513,14 +524,14 @@ public final class PatientIdentityJdbc {
   if(patients.isEmpty()||patients.size()>MAX_NAMES)throw new Refused("invalid_limit");
   return tx(c->{
    List<Map<String,Object>> items=new ArrayList<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT m.patient_id,d.legal_name,d.date_of_birth,d.estimated_age_years,d.administrative_sex FROM patient_master_index m LEFT JOIN patient_registration_demographics d ON d.tenant_id=m.tenant_id AND d.patient_id=m.patient_id WHERE m.patient_id=ANY(?) ORDER BY m.patient_id")){
+   try(PreparedStatement s=c.prepareStatement("SELECT m.patient_id,d.legal_name,d.date_of_birth,d.estimated_age_years,d.administrative_sex,"+NUMBER+" FROM patient_master_index m LEFT JOIN patient_registration_demographics d ON d.tenant_id=m.tenant_id AND d.patient_id=m.patient_id WHERE m.patient_id=ANY(?) ORDER BY m.patient_id")){
     s.setQueryTimeout(5);s.setArray(1,c.createArrayOf("uuid",patients.toArray()));
     try(ResultSet r=s.executeQuery()){while(r.next()){
      Map<String,Object> m=new LinkedHashMap<>();
      m.put("patientId",r.getObject(1).toString());m.put("legalName",r.getString(2));
      m.put("dateOfBirth",r.getDate(3)==null?null:r.getDate(3).toString());
      int age=r.getInt(4);m.put("estimatedAgeYears",r.wasNull()?null:age);
-     m.put("administrativeSex",RegistrationDraft.AdministrativeSex.recordedOrNull(r.getString(5)));
+     m.put("administrativeSex",RegistrationDraft.AdministrativeSex.recordedOrNull(r.getString(5)));m.put("patientNumber",r.getString(6));
      items.add(m);
     }}
    }
@@ -533,11 +544,11 @@ public final class PatientIdentityJdbc {
   need(a,"patient:read");
   return tx(c->{
    Map<String,Object> out=new LinkedHashMap<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT m.identity_status,m.revision,m.merged_into_patient_id,d.legal_name,d.date_of_birth,d.estimated_age_years,d.birth_information_status,d.preferred_language,d.administrative_sex FROM patient_master_index m LEFT JOIN patient_registration_demographics d ON d.tenant_id=m.tenant_id AND d.patient_id=m.patient_id WHERE m.patient_id=?")){
+   try(PreparedStatement s=c.prepareStatement("SELECT m.identity_status,m.revision,m.merged_into_patient_id,d.legal_name,d.date_of_birth,d.estimated_age_years,d.birth_information_status,d.preferred_language,d.administrative_sex,"+NUMBER+" FROM patient_master_index m LEFT JOIN patient_registration_demographics d ON d.tenant_id=m.tenant_id AND d.patient_id=m.patient_id WHERE m.patient_id=?")){
     s.setQueryTimeout(5);s.setObject(1,patient);
     try(ResultSet r=s.executeQuery()){
      if(!r.next())throw new Refused("not_found");
-     out.put("patientId",patient.toString());out.put("identityStatus",r.getString(1));out.put("revision",r.getLong(2));
+     out.put("patientId",patient.toString());out.put("patientNumber",r.getString(10));out.put("identityStatus",r.getString(1));out.put("revision",r.getLong(2));
      out.put("mergedInto",r.getObject(3)==null?null:r.getObject(3).toString());
      out.put("legalName",r.getString(4));out.put("dateOfBirth",r.getDate(5)==null?null:r.getDate(5).toString());
      int age=r.getInt(6);out.put("estimatedAgeYears",r.wasNull()?null:age);out.put("birthInformation",r.getString(7));out.put("language",r.getString(8));out.put("administrativeSex",RegistrationDraft.AdministrativeSex.recordedOrNull(r.getString(9)));
@@ -579,7 +590,7 @@ public final class PatientIdentityJdbc {
   return tx(c->{
    List<Map<String,Object>> rows=new ArrayList<>();List<java.time.Instant> at=new ArrayList<>();
    // Only this facility's registrations (RLS also limits rows to the caller's tenant and facility).
-   String sql="SELECT m.patient_id,m.identity_status,m.revision,ra.recorded_at,d.legal_name,d.date_of_birth,d.estimated_age_years,d.birth_information_status,d.administrative_sex"
+   String sql="SELECT m.patient_id,m.identity_status,m.revision,ra.recorded_at,d.legal_name,d.date_of_birth,d.estimated_age_years,d.birth_information_status,d.administrative_sex,"+NUMBER
     +" FROM patient_registration_audit ra JOIN patient_master_index m ON m.tenant_id=ra.tenant_id AND m.patient_id=ra.patient_id"
     +" LEFT JOIN patient_registration_demographics d ON d.tenant_id=m.tenant_id AND d.patient_id=m.patient_id"
     +" WHERE ra.facility_id=?"+(statusFilter==null?"":" AND m.identity_status=?")
@@ -592,7 +603,7 @@ public final class PatientIdentityJdbc {
     s.setInt(i,limit+1);
     try(ResultSet r=s.executeQuery()){while(r.next()){
      Map<String,Object> m=new LinkedHashMap<>();
-     m.put("patientId",r.getObject(1).toString());m.put("identityStatus",r.getString(2));m.put("revision",r.getLong(3));
+     m.put("patientId",r.getObject(1).toString());m.put("patientNumber",r.getString(10));m.put("identityStatus",r.getString(2));m.put("revision",r.getLong(3));
      java.time.Instant reg=r.getTimestamp(4).toInstant();at.add(reg);m.put("registeredAt",reg.toString());
      m.put("legalName",r.getString(5));
      java.sql.Date dob=r.getDate(6);m.put("dateOfBirth",dob==null?null:dob.toLocalDate().toString());
@@ -625,10 +636,10 @@ public final class PatientIdentityJdbc {
   }
   return tx(c->{
    List<Map<String,Object>> rows=new ArrayList<>();
-   String sql="SELECT patient_id,identity_status,revision FROM patient_master_index"+(after==null?"":" WHERE patient_id>?")+" ORDER BY patient_id LIMIT ?";
+   String sql="SELECT m.patient_id,m.identity_status,m.revision,"+NUMBER+" FROM patient_master_index m"+(after==null?"":" WHERE m.patient_id>?")+" ORDER BY m.patient_id LIMIT ?";
    try(PreparedStatement s=c.prepareStatement(sql)){
     s.setQueryTimeout(5);int i=1;if(after!=null)s.setObject(i++,after);s.setInt(i,limit+1);
-    try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",r.getObject(1).toString());m.put("identityStatus",r.getString(2));m.put("revision",r.getLong(3));rows.add(m);}}
+    try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",r.getObject(1).toString());m.put("identityStatus",r.getString(2));m.put("revision",r.getLong(3));m.put("patientNumber",r.getString(4));rows.add(m);}}
    }
    boolean more=rows.size()>limit;
    List<Map<String,Object>> items=more?new ArrayList<>(rows.subList(0,limit)):rows;

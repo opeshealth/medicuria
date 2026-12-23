@@ -21,7 +21,9 @@ try {
   const entry=path.join(temp,"entry.jsx");
   const intake=JSON.stringify(path.join(root,"apps/web/components/triage/EmergencyIntakeWorkbench.tsx"));
   const queue=JSON.stringify(path.join(root,"apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx"));
-  await writeFile(entry,`import React from "react";import {createRoot} from "react-dom/client";import {EmergencyIntakeWorkbench} from ${intake};import Queue from ${queue};createRoot(document.getElementById("root")).render(React.createElement(location.pathname.endsWith("M03-S01")?Queue:EmergencyIntakeWorkbench));`);
+  // The person the page was opened for: a test sets window.__staff before the page loads, as the page frame gives it in the application.
+  const staff=JSON.stringify(path.join(root,"apps/web/components/app-shell/CurrentStaff.tsx"));
+  await writeFile(entry,`import React from "react";import {CurrentStaff} from ${staff};import {createRoot} from "react-dom/client";import {EmergencyIntakeWorkbench} from ${intake};import Queue from ${queue};createRoot(document.getElementById("root")).render(React.createElement(CurrentStaff.Provider,{value:window.__staff??null},React.createElement(location.pathname.endsWith("M03-S01")?Queue:EmergencyIntakeWorkbench)));`);
   const compiler=webpack({mode:"development",devtool:false,entry,output:{path:temp,filename:"bundle.js"},
     plugins:[new webpack.ProvidePlugin({process:require.resolve("next/dist/compiled/process/browser")})],
     module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},

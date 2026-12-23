@@ -19,18 +19,26 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Relay of the portal outbox (m18.consent_choice.* only) to the services that act on a patient's portal choices: clinical-core (care team
  * reading the chart) and operations-core (SMS). Same pattern as the clinical outbox dispatcher: rows are claimed by a fenced lease through
- * the dedicated medicuria_portal_dispatcher database role (V340), delivered over HTTP to each target, then acknowledged; failures back off and
- * are dead-lettered after a bounded number of attempts, never faked as delivered. Delivery is at-least-once; both receivers are idempotent
- * on the portal event id. The caller is a service principal: its bearer token is read from a file the deployment provides.
+ * the dedicated medicuria_portal_dispatcher database role (V340), delivered over HTTP to each target, then acknowledged. A patient's choice is
+ * never given up: whatever a target answers, the event waits (at most five minutes) and is tried again until every target has taken it, and a
+ * target that is away does not hold back the others. The first run starts at the oldest choice, so earlier choices arrive too. Delivery is
+ * at-least-once; both receivers are idempotent on the portal event id and use the time of the choice, so a late event never overrides a newer one.
  *
- * OFF unless MEDICURIA_PORTAL_EVENT_RELAY_TARGETS is set. When it is set, every other setting below is required, or start-up fails:
- * MEDICURIA_PORTAL_DISPATCHER_JDBC_URL, MEDICURIA_PORTAL_DISPATCHER_USER, MEDICURIA_PORTAL_DISPATCHER_PASSWORD_FILE,
- * MEDICURIA_PORTAL_RELAY_TOKEN_FILE. Targets are comma-separated https URLs, or http to a single-label host on the private service network.
+ * OFF (with a warning at start) unless MEDICURIA_PORTAL_EVENT_RELAY_TARGETS is set. When it is set, these are required, or start-up fails:
+ * MEDICURIA_PORTAL_DISPATCHER_JDBC_URL, MEDICURIA_PORTAL_DISPATCHER_USER, MEDICURIA_PORTAL_DISPATCHER_PASSWORD_FILE, and one way to sign in:
+ * MEDICURIA_PORTAL_RELAY_TOKEN_FILE (one token for every target), or a service client per target, in the order of the targets:
+ * MEDICURIA_PORTAL_EVENT_RELAY_TOKEN_ENDPOINT, _CLIENT_IDS, _AUDIENCES and _CLIENT_SECRET_FILES (comma-separated).
+ * Targets are comma-separated https URLs, or http to a single-label host on the private service network.
  */
 @Component
 public class PortalEventRelay implements SmartLifecycle {
  private static final Logger LOG=LoggerFactory.getLogger(PortalEventRelay.class);
- record Config(List<URI> targets,String jdbcUrl,String user,Path passwordFile,Path tokenFile){}
+ record Client(String id,String audience,Path secretFile){}
+ /** tokenFile, or tokenEndpoint with one client per target. */
+ record Config(List<URI> targets,String jdbcUrl,String user,Path passwordFile,Path tokenFile,URI tokenEndpoint,List<Client> clients){}
+ private record TokenKey(int target,UUID cell,UUID facility){}
+ private record Token(String value,Instant renewAt){}
+ private final Map<TokenKey,Token> tokens=new ConcurrentHashMap<>();
  private final Optional<Config> config;private final JsonMapper json;private final CellPlacements placements;
  private ScheduledExecutorService timer;private volatile boolean running;
  @Autowired public PortalEventRelay(JsonMapper json,CellPlacements placements){this(json,System.getenv(),placements);}
@@ -45,8 +53,20 @@ public class PortalEventRelay implements SmartLifecycle {
   for(String t:targets.split(","))if(!t.isBlank())uris.add(target(t.trim()));
   String url=need(env,"MEDICURIA_PORTAL_DISPATCHER_JDBC_URL"),user=need(env,"MEDICURIA_PORTAL_DISPATCHER_USER");
   if(!url.startsWith("jdbc:postgresql:"))throw new IllegalStateException("portal_relay_misconfigured");
-  return Optional.of(new Config(List.copyOf(uris),url,user,Path.of(need(env,"MEDICURIA_PORTAL_DISPATCHER_PASSWORD_FILE")),
-   Path.of(need(env,"MEDICURIA_PORTAL_RELAY_TOKEN_FILE"))));
+  Path password=Path.of(need(env,"MEDICURIA_PORTAL_DISPATCHER_PASSWORD_FILE"));
+  if(env.getOrDefault("MEDICURIA_PORTAL_EVENT_RELAY_TOKEN_ENDPOINT","").isBlank())
+   return Optional.of(new Config(List.copyOf(uris),url,user,password,Path.of(need(env,"MEDICURIA_PORTAL_RELAY_TOKEN_FILE")),null,List.of()));
+  URI endpoint=target(need(env,"MEDICURIA_PORTAL_EVENT_RELAY_TOKEN_ENDPOINT"));
+  List<String> ids=list(env,"CLIENT_IDS",uris.size()),audiences=list(env,"AUDIENCES",uris.size()),secrets=list(env,"CLIENT_SECRET_FILES",uris.size());
+  List<Client> clients=new ArrayList<>();
+  for(int i=0;i<uris.size();i++)clients.add(new Client(ids.get(i),audiences.get(i),Path.of(secrets.get(i))));
+  return Optional.of(new Config(List.copyOf(uris),url,user,password,null,endpoint,List.copyOf(clients)));
+ }
+ /** Exactly one value per target, none empty. */
+ private static List<String> list(Map<String,String> env,String key,int size){
+  List<String> out=Arrays.stream(need(env,"MEDICURIA_PORTAL_EVENT_RELAY_"+key).split(",",-1)).map(String::strip).toList();
+  if(out.size()!=size||out.stream().anyMatch(String::isEmpty))throw new IllegalStateException("portal_relay_misconfigured");
+  return out;
  }
  private static String need(Map<String,String> env,String k){
   String v=env.getOrDefault(k,"").trim();if(v.isEmpty())throw new IllegalStateException("portal_relay_misconfigured");return v;
@@ -67,31 +87,68 @@ public class PortalEventRelay implements SmartLifecycle {
   m.put("eventType",e.eventType());m.put("payload",json.readTree(e.payload()));m.put("createdAt",e.createdAt());
   return json.writeValueAsString(m);
  }
+ /** Every target is tried, then the event waits when one of them did not take it. The receivers recognise the repeat for the others. */
  PortalOutboxDispatcher.Sink sink(HttpClient client,Config c){
   return e->{
-   String token=Files.readString(c.tokenFile(),StandardCharsets.US_ASCII).strip();
-   if(token.isEmpty()||token.length()>8192)throw new IOException("relay_token_unusable");
-   String body=body(e);
-   for(URI t:c.targets()){
-    HttpResponse<Void> r=client.send(HttpRequest.newBuilder(t).timeout(Duration.ofSeconds(10))
-     .header("Authorization","Bearer "+token).header("Content-Type","application/json")
-     .POST(HttpRequest.BodyPublishers.ofString(body,StandardCharsets.UTF_8)).build(),HttpResponse.BodyHandlers.discarding());
-    if(r.statusCode()/100!=2)throw new IOException("relay_target_status_"+r.statusCode());
+   String body=body(e);List<String> waiting=new ArrayList<>();
+   for(int i=0;i<c.targets().size();i++){
+    String problem=deliver(client,c,i,e,body);
+    if(problem!=null)waiting.add(problem);
    }
+   if(!waiting.isEmpty())throw new PortalOutboxDispatcher.Waiting(String.join(",",waiting));
   };
+ }
+ /** Null when the target took the event; otherwise what stopped it, without any secret or patient data. */
+ private String deliver(HttpClient client,Config c,int i,PortalOutboxDispatcher.Event e,String body)throws InterruptedException{
+  String host=c.targets().get(i).getHost();
+  try{
+   HttpResponse<Void> r=client.send(HttpRequest.newBuilder(c.targets().get(i)).timeout(Duration.ofSeconds(10))
+    .header("Authorization","Bearer "+token(client,c,i,e)).header("Content-Type","application/json").header("Accept","application/json")
+    .POST(HttpRequest.BodyPublishers.ofString(body,StandardCharsets.UTF_8)).build(),HttpResponse.BodyHandlers.discarding());
+   if(r.statusCode()/100==2)return null;
+   if(r.statusCode()==401||r.statusCode()==403)tokens.remove(new TokenKey(i,e.cellId(),e.facilityId()));
+   LOG.warn("portal.relay {} answered {} for event {}",host,r.statusCode(),e.outboxId());
+   return host+"_"+r.statusCode();
+  }catch(IOException|RuntimeException x){
+   LOG.warn("portal.relay {} not reached for event {}: {}",host,e.outboxId(),x.getClass().getSimpleName());
+   return host+"_unavailable";
+  }
+ }
+ private String token(HttpClient client,Config c,int i,PortalOutboxDispatcher.Event e)throws IOException,InterruptedException{
+  if(c.tokenFile()!=null)return secret(c.tokenFile());
+  TokenKey key=new TokenKey(i,e.cellId(),e.facilityId());Token held=tokens.get(key);Instant now=Instant.now();
+  if(held!=null&&now.isBefore(held.renewAt()))return held.value();
+  Client who=c.clients().get(i);
+  String basic=Base64.getEncoder().encodeToString((form(who.id())+":"+form(secret(who.secretFile()))).getBytes(StandardCharsets.UTF_8));
+  HttpResponse<String> r=client.send(HttpRequest.newBuilder(c.tokenEndpoint()).timeout(Duration.ofSeconds(5))
+   .header("Authorization","Basic "+basic).header("Content-Type","application/x-www-form-urlencoded").header("Accept","application/json")
+   .POST(HttpRequest.BodyPublishers.ofString("grant_type=client_credentials&audience="+form(who.audience())+"&medicuria_cell="+e.cellId()+"&medicuria_facility="+e.facilityId())).build(),
+   HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+  if(r.statusCode()!=200)throw new IOException("relay_token_status_"+r.statusCode());
+  var n=json.readTree(r.body());
+  if(n==null||!n.hasNonNull("access_token")||!n.hasNonNull("expires_in"))throw new IOException("relay_token_unusable");
+  Token t=new Token(n.get("access_token").asString(),now.plusSeconds(Math.max(0,n.get("expires_in").asLong()-60)));
+  tokens.put(key,t);return t.value();
+ }
+ private static String form(String v){return java.net.URLEncoder.encode(v,StandardCharsets.UTF_8);}
+ private static String secret(Path file)throws IOException{
+  String v=Files.readString(file,StandardCharsets.US_ASCII).strip();
+  if(v.isEmpty()||v.length()>8192)throw new IOException("relay_secret_unusable");
+  return v;
  }
 
  @Override public synchronized void start(){
-  if(config.isEmpty()||running)return;
+  if(running)return;
+  if(config.isEmpty()){LOG.warn("MEDICURIA_PORTAL_EVENT_RELAY_* is not configured: a patient's portal choices reach neither the chart nor the SMS sender");return;}
   Config c=config.get();
   PortalOutboxDispatcher d=new PortalOutboxDispatcher(()->{
    Connection x=pool(c).getConnection();x.setAutoCommit(false);return x;
-  },12,Duration.ofSeconds(5),Duration.ofMinutes(30));
+  },12,Duration.ofSeconds(5),Duration.ofMinutes(5));
   HttpClient client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build();
   PortalOutboxDispatcher.Sink sink=sink(client,c);UUID worker=UUID.randomUUID();
   timer=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"portal-event-relay");t.setDaemon(true);return t;});
   timer.scheduleWithFixedDelay(()->{
-   try{var res=d.runOnce(worker,Instant.now(),50,60,sink);
+   try{var res=d.runOnce(worker,Instant.now(),10,300,sink);
     if(res.failed()>0||res.deadLettered()>0)LOG.warn("portal.relay delivered={} failed={} deadLettered={}",res.delivered(),res.failed(),res.deadLettered());}
    catch(RuntimeException e){LOG.warn("portal.relay unavailable: {}",e.getMessage());}
   },5,5,TimeUnit.SECONDS);

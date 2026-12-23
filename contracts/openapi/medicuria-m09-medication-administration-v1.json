@@ -277,8 +277,8 @@
     ],
     "properties": {
      "recordNumber": {
-      "type": "string",
-      "description": "The short record number reception prints (M01)."
+      "type": ["string", "null"],
+      "description": "The hospital patient number (M01, V1380), for example SPH-0000123, as on the patient's card; null when this facility holds none."
      },
      "ward": {
       "type": [
@@ -355,7 +355,7 @@
        "boolean",
        "null"
       ],
-      "description": "A second person is needed because of the medicine. Null: not known. The dose check gives the binding answer; a manual identity check always needs one."
+      "description": "A second person is needed because of the medicine. Null: not known. The dose check gives the binding answer; a manual identity check needs one too, unless the hospital setting medication.manual_dose_second_person is off. A controlled medicine always needs one."
      }
     }
    }
@@ -425,8 +425,8 @@
            "format": "uuid"
           },
           "recordNumber": {
-           "type": "string",
-           "description": "The short record number reception prints (M01)."
+           "type": ["string", "null"],
+           "description": "The hospital patient number (M01, V1380), for example SPH-0000123, as on the patient's card; null when this facility holds none."
           },
           "ward": {
            "type": [
@@ -567,6 +567,7 @@
   "/api/v1/clinical/medication-dose-checks": {
    "post": {
     "operationId": "checkDose",
+    "description": "409 outside_time_window: too early. 409 dose_too_late: past the late limit, the prescriber must give a new time. 409 dose_replaced: the prescriber already gave this dose a new time.",
     "x-capability": "medication:check",
     "requestBody": {
      "required": true,
@@ -757,7 +758,7 @@
    "post": {
     "operationId": "attestWitnessAtBedside",
     "x-capability": "medication:administer",
-    "description": "The witness confirms beside the nurse (drawing 3-nurse). They type their staff ID and PIN; the web server sends both to the sign-in service (POST /internal/step-up, purpose MEDICATION_WITNESS), which checks the PIN with the sign-in lockout and audit and returns the witness's identity and a signed proof. Only that proof comes here, never the PIN. request_hash of the proof is the SHA-256 hex of \"m09-witness-v1|{checkId}|{doseId}|{patientId}|{nurse}\", all lower case, where nurse is the subject of the signed-in session. The server verifies the signature, person, purpose, check and expiry; requires that the nurse made the check and that it is valid; requires the witness's own active professional privilege; and refuses the nurse as witness. One proof serves one attestation. POST medication-dose-witnesses, from the witness's own sign-in, stays available.",
+    "description": "The witness confirms beside the nurse (drawing 3-nurse). They type their staff ID and PIN; the web server sends both to the sign-in service (POST /internal/step-up, purpose MEDICATION_WITNESS), which checks the PIN with the sign-in lockout and audit and returns the witness's identity and a signed proof. Only that proof comes here, never the PIN. request_hash of the proof is the SHA-256 hex of \"m09-witness-v1|{checkId}|{doseId}|{patientId}|{nurse}\", all lower case, where nurse is the subject of the signed-in session. The server verifies the signature, person, purpose, check and expiry; requires that the nurse made the check and that it is valid; requires the witness's own active professional privilege or, where authority.workByJobAllowed is on and the register says nothing about them, an approved job with medication:witness that the proof names; and refuses the nurse as witness. One proof serves one attestation. POST medication-dose-witnesses, from the witness's own sign-in, stays available.",
     "requestBody": {
      "required": true,
      "content": {
@@ -1809,8 +1810,8 @@
               "description": "system | code"
              },
              "recordNumber": {
-              "type": "string",
-              "description": "The short record number reception prints (M01)."
+              "type": ["string", "null"],
+              "description": "The hospital patient number (M01, V1380), for example SPH-0000123, as on the patient's card; null when this facility holds none."
              },
              "ward": {
               "type": [
@@ -1874,7 +1875,7 @@
                "boolean",
                "null"
               ],
-              "description": "A second person is needed because of the medicine. Null: not known. The dose check gives the binding answer; a manual identity check always needs one."
+              "description": "A second person is needed because of the medicine. Null: not known. The dose check gives the binding answer; a manual identity check needs one too, unless the hospital setting medication.manual_dose_second_person is off. A controlled medicine always needs one."
              }
             }
            }
@@ -2244,7 +2245,8 @@
           "downtimeProcedureConfigured",
           "labels",
           "administrationSites",
-          "bedsideWitnessPin"
+          "bedsideWitnessPin",
+          "manualDoseSecondPerson"
          ],
          "properties": {
           "policyVersion": {
@@ -2320,6 +2322,10 @@
              }
             }
            }
+          },
+          "manualDoseSecondPerson": {
+            "type": "boolean",
+            "description": "Hospital setting medication.manual_dose_second_person (default true): a dose given without scanning needs a second person."
           },
           "bedsideWitnessPin": {
            "type": "boolean",
