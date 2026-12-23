@@ -7,6 +7,7 @@
  */
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
 import {ListOutput} from "../../print/ListOutput";
+import {PrintListLink} from "../../print-lists/PrintListLink";
 import {amountOf} from "../../../lib/list-output";
 import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {call as billingCall} from "../../../lib/billing-and-cashier/client";
@@ -65,7 +66,7 @@ export function MedicineList({med,open,dose,caution,classify,tick=0}:{med:Medici
  const unread=stockRead==="failed"?say("Stock could not be read","Stock impossible à lire"):say("Reading the stock…","Lecture du stock…");
  const sum=(r:MedicineRow,q:Record<string,number>)=>quantityText(q,r.units.length>1);
  return <>
-  <div className={css.bar}><ListOutput lang={lang} title={t.title} ask={t.ask} which={t.which} noun={t.noun} fileName={t.file} documentKind="MEDICINE_LIST" disabled={!ready&&t.wait}
+  <div className={css.bar}><PrintListLink list="pharmacy-medicines" className={css.b} label={["All printable lists of medicines","Toutes les listes de médicaments"]}/><ListOutput lang={lang} title={t.title} ask={t.ask} which={t.which} noun={t.noun} fileName={t.file} documentKind="MEDICINE_LIST" disabled={!ready&&t.wait}
    choices={(["all",...(found.said?["found"]:[]),...PICKS.filter(k=>rules||!OF_CONTROL.has(k))] as MedicinePick[]).map(k=>({key:k,label:t[k],count:of(k).length,said:k==="found"?found.said:k==="all"?"":t[k]}))} first={found.said?"found":"all"}
    columns={[{key:"plain",label:t.plain},...(priceMap?[{key:"prices",label:t.prices}]:[])]}
    notes={prices==="refused"?[t.noPrices]:prices==="failed"?[t.priceFail]:prices===null?[t.priceWait]:[]} problem={refsRead==="failed"?t.noRefs:undefined}

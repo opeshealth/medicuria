@@ -5,6 +5,7 @@
  * so a list never shows a dash where a value was refused.
  */
 import {ListOutput} from "../print/ListOutput";
+import {PrintListLink} from "../print-lists/PrintListLink";
 import {listTable,type ListColumns,type Price,type Setting} from "../../lib/lab/test-list";
 import {plainCode} from "./lab-text";
 import {SidePanel} from "./drawn/SidePanel";
@@ -21,9 +22,9 @@ export function LabTestListOutput({lang,all,shown,filter,refs,crits,prices,ready
  refs:Setting[]|null;crits:Setting[]|null;prices:Map<string,Price>|null;ready:(test:Setting)=>string}){
  const t=T[lang];
  const offered:ListColumns[]=[...(refs?["ranges" as const]:[]),...(prices?["prices" as const]:[]),...(refs&&prices?["both" as const]:[])];
- return <ListOutput lang={lang} title={t.title} ask={t.ask} which={t.which} noun={t.tests} fileName={t.file} documentKind="LAB_TEST_LIST" disabled={!all.length&&t.none}
+ return <><PrintListLink list="lab-ranges" className={css.chip} label={["Tests and ranges","Analyses et valeurs"]}/><ListOutput lang={lang} title={t.title} ask={t.ask} which={t.which} noun={t.tests} fileName={t.file} documentKind="LAB_TEST_LIST" disabled={!all.length&&t.none}
   choices={[{key:"all",label:t.all,count:all.length},...(filter?[{key:"found",label:t.shown,count:shown.length,said:t.filter+": "+filter}]:[])]} first={filter?"found":"all"}
   columns={offered.map(c=>({key:c,label:t[c],title:c==="both"?"":t[c]}))} prefer="both" notes={[...(prices?[]:[t.noPrices]),...(crits?[]:[t.noCrits])]} problem={refs?undefined:t.noRanges}
   table={(choice,columns,file)=>listTable({tests:choice==="found"?shown:all,refs:refs??[],crits,prices,columns:columns as ListColumns,file,ready,lang,word:c=>plainCode(c,lang)})}
-  look={{button:css.chip,primary:css.chipPrimary,input:css.input,hint:css.hint,error:css.err,acts:flow.acts}} panel={p=><SidePanel open {...p}/>}/>;
+  look={{button:css.chip,primary:css.chipPrimary,input:css.input,hint:css.hint,error:css.err,acts:flow.acts}} panel={p=><SidePanel open {...p}/>}/></>;
 }

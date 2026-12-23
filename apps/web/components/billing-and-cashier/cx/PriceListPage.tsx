@@ -28,6 +28,7 @@ import {refusal} from "./CashierDesk";
 import {useFeeAct} from "./ConsultationFee";
 import type {FeeSetup} from "../../../lib/billing-and-cashier/consultation-fee";
 import {useW} from "./words";
+import {PrintListLink} from "../../print-lists/PrintListLink";
 
 /** The drawn units and the codes a charge code keeps for them. */
 const UNITS:[string,string][]=[["EACH","each"],["PER_DAY","per day"],["PER_UNIT","per unit"]];
@@ -127,7 +128,7 @@ export function PriceListPage(){
   <Head icon={<Tags/>} title={w("Price list")} sub={w("Hospital tariff · each hospital sets its own")}>
    {/* Drawn for billing and finance only. A cashier whose account may change prices finds it under More; without that permission it is not shown. */}
    {canConfig&&(!cashier||headOpen==="newp")&&<Actions items={[newItem]} open={headOpen} setOpen={setHeadOpen} onDone={done}/>}
-   <PriceListPrint lang={lang==="fr"?"fr":"en"} label={w("Print list")} title={w("Price list")+" · "+(profile.values.hospitalName??"")} head={[w("Code"),w("Item"),w("Unit"),w("Price"),w("Insurance"),w("State")]} empty={!whole?.total} load={printLines}/>
+   <PrintListLink list="billing-prices" className="button-secondary b" label={["Print by department","Imprimer par service"]}/><PriceListPrint lang={lang==="fr"?"fr":"en"} label={w("Print list")} title={w("Price list")+" · "+(profile.values.hospitalName??"")} head={[w("Code"),w("Item"),w("Unit"),w("Price"),w("Insurance"),w("State")]} empty={!whole?.total} load={printLines}/>
    {canConfig&&cashier&&headOpen!=="newp"&&<PageMore always lang={lang==="fr"?"fr":"en"} items={[{key:"newp",icon:Plus,label:w("New item"),onClick:()=>setHeadOpen("newp")}]}/>}
   </Head>
   {list.failure&&<Note tone="urg">{list.failure.kind==="forbidden"?w("You do not have permission"):w("The billing service is not answering")}</Note>}

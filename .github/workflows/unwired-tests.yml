@@ -250,7 +250,8 @@ jobs:
             tests/pharmacy_expired_and_controlled.test.mjs \
             tests/programmes_doctor_access.test.mjs \
             tests/public_hospital_identity.test.mjs \
-            tests/note_signed_alone.test.mjs tests/doctor_finishes_alone.test.mjs tests/session_memory.test.mjs
+            tests/note_signed_alone.test.mjs tests/doctor_finishes_alone.test.mjs tests/session_memory.test.mjs \
+            tests/print_lists_administration.test.mjs tests/print_lists_billing.test.mjs tests/print_lists_imaging.test.mjs tests/print_lists_laboratory.test.mjs tests/print_lists_people.test.mjs tests/print_lists_pharmacy.test.mjs tests/print_lists_stores.test.mjs tests/print_lists_wards.test.mjs
       - name: Facility settings register and hardcoded values guard
         run: |
           python3 tools/check_hardcoded_settings.py

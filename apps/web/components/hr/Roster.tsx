@@ -14,6 +14,7 @@ import {SwapAsk,SwapList,useSwapAskReason} from "./Swaps";
 import {DwBar,DwCard,DwChips,DwEmpty,DwField,DwNote,DwPages,DwPill,DwRoot,DwRow,DwSelect,DwTable,DwTools,DwWho,pillTone} from "./dw/Dw";
 import {PrintListButton} from "./HrPrint";
 import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
+import {PrintListLink} from "../print-lists/PrintListLink";
 
 const STATUSES=["DRAFT","SUBMITTED","PUBLISHED","SUPERSEDED","REJECTED"] as const;
 
@@ -127,7 +128,7 @@ function Inner(){
       <ActionButton need={M24.rosterReview} icon={CalendarCheck} label={t("ro.publish")} confirmFor={rosterName} reason={why(["SUBMITTED"])??(r.createdByMe===true?t("ro.selfSubmitted"):null)} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/review`,{body:{expectedVersion:r.version,approve:true}}),()=>setDone(t("ro.publish")))}/>
       <ActionButton need={M24.rosterReview} icon={X} label={t("common.reject")} tone="danger" reason={why(["SUBMITTED"])} onClick={()=>setRejecting(true)}/>
       <ActionButton need={M24.rosterManage} icon={Pencil} label={t("ro.revise")} reason={why(["PUBLISHED"])} busy={busy} onClick={()=>void run<any>(()=>call("POST",`rosters/${r.id}/revise`,{body:{expectedVersion:r.version}}),d=>{setSel(d.id);setDone(t("ro.revise"));})}/>
-      <PrintListButton title={`${t("pr.roster")} ${rosterName??""}`} columns={[t("common.date"),t("pr.colShift"),t("pr.colTime"),t("pr.colStaff")]}
+      <PrintListLink list="duty-roster" className="button-secondary b" label={["Print duty roster","Imprimer le planning"]}/><PrintListButton title={`${t("pr.roster")} ${rosterName??""}`} columns={[t("common.date"),t("pr.colShift"),t("pr.colTime"),t("pr.colStaff")]}
        load={()=>(r.shifts??[]).map((x:any)=>[fmtDay(String(x.startsAt).slice(0,10)),x.templateCode,`${fmtTime(lang,x.startsAt)} - ${fmtTime(lang,x.endsAt)}`,x.staffId?`${x.familyName} ${x.staffNumber}`:t("ro.vacancy")])}/>
      </DwTools>
      {rejecting&&<form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>

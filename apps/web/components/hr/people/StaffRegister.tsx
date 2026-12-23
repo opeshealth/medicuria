@@ -20,6 +20,7 @@ import {col} from "../../../lib/hr/people/model";
 import {icon} from "./icons";
 import {exportCsv,fmtDate,useOrg} from "./lists";
 import styles from "./people.module.css";
+import {PrintListLink} from "../../print-lists/PrintListLink";
 
 export const STAFF_STATUS:Record<string,{l:[string,string];tone:"w"|"i"|"g"|"r"|"n"}>={
  ONBOARDING:{l:["Onboarding","Intégration"],tone:"i"},ACTIVE:{l:["Active","Actif"],tone:"g"},SUSPENDED:{l:["Suspended","Suspendu"],tone:"w"},TERMINATED:{l:["Left","Parti"],tone:"r"}};
@@ -71,7 +72,7 @@ export function StaffRegister({embedded=false}:{embedded?:boolean}={}){
    {canAdd&&p.caps.can(M24.staffManage)===true&&<Btn label={t("Import identity numbers","Importer les numéros d’identité")} icon={FileUp} onClick={()=>setNumbers(true)}/>}
    {canAdd&&p.caps.can(M24.staffManage)===true&&<Btn label={t("Hire dates to confirm","Dates d’embauche à confirmer")} icon={CalendarCheck} onClick={()=>setHires(true)}/>}
    <Btn label={t("Export","Exporter")} icon={icon("Download")} onClick={()=>void exportAll()} disabled={!state.data?.items.length} title={t("Nothing to export","Rien à exporter")}/>
-   <Btn label={t("Print register","Imprimer le registre")} icon={Printer} onClick={()=>void printAll()} disabled={!state.data?.items.length} title={t("Nothing to print","Rien à imprimer")}/>
+   <PrintListLink list="employee-list" className="button-secondary b" label={["Print employee list","Imprimer la liste du personnel"]}/><Btn label={t("Print register","Imprimer le registre")} icon={Printer} onClick={()=>void printAll()} disabled={!state.data?.items.length} title={t("Nothing to print","Rien à imprimer")}/>
   </div>
   <div className="cx-card cx-list">
    {embedded&&<div className="ch"><h2>{t("Staff files","Dossiers du personnel")}</h2></div>}

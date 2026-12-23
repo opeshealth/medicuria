@@ -10,6 +10,14 @@
  },
  "entries": [
   {
+   "file": "apps/web/lib/print-lists/pharmacy.ts",
+   "kind": "duration",
+   "text": "SOON_DAYS=90",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "The same 90 days the pharmacy pages use for a batch that expires soon; the printed expiry list lets the person choose 30, 60, 90 or 180."
+  },
+  {
     "file": "apps/web/lib/steady-reads.mjs",
     "kind": "duration",
     "text": "5*60_000",
