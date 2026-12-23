@@ -1,4 +1,6 @@
-import { ApiError } from '../api/client';
+import { ApiError, currentRequestLanguage } from '../api/client';
+import { patientNames, type PatientName } from '../drawn/wire/shared/common';
+import { showSex, showTime } from '../drawn/wire/util';
 import { mx, notYet } from '../medicuria/gateway';
 import type { Acuity, QueueItem } from '../staff/types';
 
@@ -27,7 +29,8 @@ export interface TewsResult {
 
 export interface WorkItem {
   id: string; ticket: string; patient_name: string; age?: number | null; gender?: string | null;
-  status: string; priority: Priority; chief_complaint: string | null; department: string | null;
+  /** null: nobody has set a priority yet (never shown as normal). */
+  status: string; priority: Priority | null; chief_complaint: string | null; department: string | null;
   visit_type: string | null; joined_at: string | null; acuity: Acuity | null; acuity_label: string | null;
   /** Triage case revision and raw stage (Medicuria facility queue); commands send expectedRevision. */
   revision?: number; stage?: string;
@@ -80,23 +83,30 @@ export function errorMessage(data: unknown): string | undefined {
   return e?.error?.message ?? e?.message;
 }
 
-/** One item of GET clinical triage/facility-queue (TriageFacilityQueueHttpHandler). No name, age or sex: those need the audited patient read. */
-type MxCase = { patientId: string; caseId: string; stage: string; revision: number; arrivedAt: string; priorityCode?: string | null; consultationPoint?: string | null };
+/** One item of GET clinical triage/facility-queue (TriageFacilityQueueHttpHandler). The names come from clinical/patients/names when the nurse may read them. */
+type MxCase = { patientId: string; caseId: string; stage: string; revision: number; arrivedAt: string; priorityCode?: string | null; consultationPoint?: string | null; emergency?: boolean; firstLook?: string | null; visitReason?: string | null };
 const COLOURS: Acuity[] = ['red', 'orange', 'yellow', 'green', 'blue'];
-const hm = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const PRIORITY_OF: Partial<Record<Acuity, Priority>> = { red: 'emergency', orange: 'very_urgent', yellow: 'urgent', green: 'normal' };
 /** Work item id is `<patientId>|<caseId>`, both Medicuria UUIDs. */
-function caseToWork(c: MxCase): WorkItem {
+function caseToWork(c: MxCase, who?: PatientName): WorkItem {
+  const lang = currentRequestLanguage();
   const code = (c.priorityCode ?? '').toLowerCase();
   const acuity = (COLOURS as string[]).includes(code) ? (code as Acuity) : null;
   return {
-    id: `${c.patientId}|${c.caseId}`, ticket: '', patient_name: `Arrived ${hm(c.arrivedAt)}`, age: null, gender: null,
-    status: c.stage.toLowerCase(), priority: 'normal', chief_complaint: null, department: c.consultationPoint ?? null,
+    id: `${c.patientId}|${c.caseId}`, ticket: '', 
+    patient_name: who?.legalName || `${lang === 'fr' ? 'Arrivée' : 'Arrived'} ${showTime(c.arrivedAt, lang)}`, age: who?.estimatedAgeYears ?? null, gender: who ? showSex(who.administrativeSex ?? '', lang) : null,
+    status: c.stage.toLowerCase(), priority: c.emergency || c.firstLook === 'EMERGENCY' ? 'emergency' : (acuity && PRIORITY_OF[acuity]) ?? null,
+    chief_complaint: c.visitReason ?? null, department: c.consultationPoint ?? null,
     visit_type: null, joined_at: c.arrivedAt, acuity, acuity_label: acuity ? ACUITY_LABEL[acuity] : null,
     revision: c.revision, stage: c.stage,
   };
 }
 const facilityQueue = async (view: 'AWAITING_PRIORITY' | 'FACILITY_QUEUE') =>
   (await mx.get<{ items?: MxCase[] }>('clinical', 'triage/facility-queue', { view })).items ?? [];
+const withNames = async (cases: MxCase[]): Promise<WorkItem[]> => {
+  const names = await patientNames(cases.map((c) => c.patientId));
+  return cases.map((c) => caseToWork(c, names.get(c.patientId)));
+};
 
 // ---------- mocks ----------
 
@@ -122,6 +132,7 @@ const RANK: Record<Acuity, number> = { blue: 0, green: 1, yellow: 2, orange: 3, 
 /** Offline / mock preview only. The server result (tews-preview, then save) always wins. */
 export function localTews(v: VitalsInput): TewsResult {
   let score = 0; const missing: string[] = []; const overrides: string[] = [];
+  const fr = currentRequestLanguage() === 'fr';
   const add = (k: string, p: number | undefined) => { if (p === undefined) missing.push(k); else score += p; };
   add('mobility', v.mobility ? { walking: 0, with_help: 1, stretcher: 2 }[v.mobility] : undefined);
   add('rr', v.rr != null ? band([[9, 2], [15, 0], [21, 1], [30, 2], [null, 3]], v.rr) : undefined);
@@ -131,9 +142,15 @@ export function localTews(v: VitalsInput): TewsResult {
   add('avpu', v.avpu ? { alert: 0, confused: 1, voice: 1, pain: 2, unresponsive: 3 }[v.avpu] : undefined);
   add('trauma', v.trauma === undefined ? undefined : v.trauma ? 1 : 0);
   const tews = fromScore(score); let colour = tews;
-  if (v.spo2 != null && v.spo2 < 92) { colour = 'red'; overrides.push('SpO2 below 92% (emergency sign)'); }
-  if (v.discriminator && v.discriminator !== 'none' && RANK[v.discriminator] > RANK[colour]) { colour = v.discriminator; overrides.push(`Nurse-identified ${v.discriminator} clinical discriminator`); }
+  if (v.spo2 != null && v.spo2 < 92) { colour = 'red'; overrides.push(fr ? 'SpO2 inférieure à 92 % (signe d’urgence)' : 'SpO2 below 92% (emergency sign)'); }
+  if (v.discriminator && v.discriminator !== 'none' && RANK[v.discriminator] > RANK[colour]) { colour = v.discriminator; overrides.push(fr ? 'Signe d’urgence signalé par le soignant' : 'Emergency sign marked by the nurse'); }
   return { age_band: 'adult', score, tews_colour: tews, colour, label: ACUITY_LABEL[colour], overrides, missing, source: 'device' };
+}
+
+/** What the preview may show: while a sign is missing the score is only "at least", and green (routine) is not shown at all. */
+export function tewsShown(r: TewsResult): { colour: Acuity | null; complete: boolean } {
+  const complete = !r.missing.length;
+  return { colour: !complete && r.colour === 'green' ? null : r.colour, complete };
 }
 
 export type TewsPart = 'temp' | 'hr' | 'rr' | 'sbp' | 'mobility' | 'avpu' | 'trauma';
@@ -154,10 +171,10 @@ export function tewsBreakdown(v: VitalsInput): { key: TewsPart; points: number }
 
 // ---------- endpoints ----------
 
-/** Medicuria GET triage/facility-queue?view=AWAITING_PRIORITY: arrivals still waiting for a triage priority. */
+/** Medicuria GET triage/facility-queue?view=FACILITY_QUEUE: arrived, waiting, called or being assessed, so still to be measured. */
 export async function getWorklist(): Promise<WorkItem[]> {
   if (USE_MOCKS) { await delay(); return mockWork.filter((w) => w.status === 'awaiting_vitals'); }
-  return (await facilityQueue('AWAITING_PRIORITY')).map(caseToWork);
+  return withNames(await facilityQueue('FACILITY_QUEUE'));
 }
 
 /** Read from the Medicuria facility queue (both views); the id is `<patientId>|<caseId>`. */
@@ -169,11 +186,11 @@ export async function getItem(id: string): Promise<WorkItem> {
     return w;
   }
   const [patientId, caseId] = id.split('|');
-  for (const view of ['AWAITING_PRIORITY', 'FACILITY_QUEUE'] as const) {
+  for (const view of ['FACILITY_QUEUE', 'AWAITING_PRIORITY'] as const) {
     const hit = (await facilityQueue(view)).find((c) => c.patientId === patientId && c.caseId === caseId);
-    if (hit) return caseToWork(hit);
+    if (hit) return (await withNames([hit]))[0];
   }
-  throw new ApiError(404, 'This patient is no longer in the triage queue.', null);
+  throw new ApiError(404, currentRequestLanguage() === 'fr' ? 'Ce patient n’est plus dans la file de triage.' : 'This patient is no longer in the triage queue.', null);
 }
 
 /** Medicuria has no server TEWS preview: the device preview is shown, marked as from the device. Medicuria sets the priority itself. */

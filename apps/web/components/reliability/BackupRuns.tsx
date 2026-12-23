@@ -6,16 +6,18 @@ import {call} from "../../lib/reliability/client";
 import type {Failure,Page} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
 
-type Schedule={intervalHours:number;retentionDays:number;lastFullAt:string|null;nextDueAt:string;due:boolean;targets:string[]};
+type Schedule={intervalHours:number;retentionDays:number;lastFullAt:string|null;nextDueAt:string;due:boolean;targets:string[];keyRef?:string|null};
 type Rr={id:string;backupId:string;target:string;status:string;requestedBy:string;approvedBy:string|null;outcome:string|null;version:number;createdAt:string};
 const REF=/^[a-z0-9][a-z0-9._-]{1,80}$/;
 
 /** M40-S03 actions: take an encrypted backup of a configured database, verify it from its file, and run a two-person restore. The server enforces every permission and independence rule. */
 export function BackupRuns({selected,onChanged}:{selected:{id:string;status:string}|null;onChanged:()=>void}){
  const {t,lang}=useRl();
- const [target,setTarget]=useState("");const [keyRef,setKeyRef]=useState("");const [readiness,setReadiness]=useState("");const [reason,setReason]=useState("");
+ const [target,setTarget]=useState("");const [keyTyped,setKeyRef]=useState<string|null>(null);const [readiness,setReadiness]=useState("");const [reason,setReason]=useState("");
  const [fail,setFail]=useState<Failure|null>(null);const [msg,setMsg]=useState<string|null>(null);const [busy,setBusy]=useState(false);
  const sched=useLoad<Schedule>(s=>call("GET","backup-schedule",{signal:s}),[]);
+ // The key the automatic backups use is filled in; another one can be typed over it.
+ const keyRef=keyTyped??sched.data?.keyRef??"";
  const rrs=useLoad<Page<Rr>>(s=>call("GET","restore-requests",{query:{size:10},signal:s}),[]);
  const run=async(method:"POST",path:string,body:unknown,ok:(data:Record<string,unknown>)=>string)=>{
   setBusy(true);setFail(null);setMsg(null);

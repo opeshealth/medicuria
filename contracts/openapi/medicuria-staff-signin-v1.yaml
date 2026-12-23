@@ -707,6 +707,7 @@ paths:
                   description: 'A job code of listStaffJobs, with :head when the person heads the department in it. The field is repeated.'
                   items: {type: string, pattern: '^JOB_[A-Z0-9_]+(:head)?$'}
                 staff_id: {type: string, description: 'Only when HR has already given this person a staff ID; otherwise empty'}
+                staff_id_letters: {type: string, pattern: '^[A-Z]{2,6}$', description: 'The letters of the department (HR setting staff_id_department_letters), used when staff_id is empty. Without them the staff ID starts with the account letters of the sign-in settings'}
                 starts_at: {type: string, format: date-time, description: 'With an offset; empty means now'}
                 ends_at: {type: string, format: date-time, description: 'Optional end of the job'}
       responses:
@@ -945,6 +946,27 @@ paths:
         '409': {description: 'invalid_transition or idempotency_conflict', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '422': {description: 'reason_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/session-start:
+    post:
+      operationId: recordOneClickSignIn
+      summary: 'For the sign-in issuer only: a job account was opened with one click. It is audited (SIGNIN_GRANTED, without a method); a repeated call changes nothing.'
+      security:
+      - redeemSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [user_ref, session_id]
+              properties:
+                user_ref: {type: string, format: uuid, description: The person the session was opened for}
+                session_id: {type: string, pattern: '^[A-Za-z0-9_-]{16,64}$'}
+      responses:
+        '200': {description: Recorded, content: {application/json: {schema: {type: object, required: [recorded], properties: {recorded: {type: boolean, const: true}}}}}}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '503': {description: unavailable, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /internal/session-check:
     post:
       operationId: checkSession

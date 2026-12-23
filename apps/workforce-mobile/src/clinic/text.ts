@@ -1,6 +1,7 @@
 /** EN/FR copy for the phone clinic day, plus plain words for scheduling-core refusal codes. */
 import { useA11y } from '../a11y/A11yProvider';
 import { ApiError } from '../api/client';
+import { refusalWords, wireZone } from '../drawn/wire/util';
 import { serviceCode } from '../referrals/text';
 
 const en = {
@@ -28,6 +29,9 @@ export function useClinicText(): ClinicText {
   return { ...(lang === 'fr' ? fr : en), lang };
 }
 
+/** "Thu 24 Dec, 09:30" on the hospital's clock. */
+export const dayTime = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { timeZone: wireZone(), weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
 const CODES: Record<string, [string, string]> = {
   stale_version: ['Someone else changed this appointment first. The list has been reloaded.', 'Quelqu’un d’autre a modifié ce rendez-vous avant vous. La liste a été rechargée.'],
   invalid_transition: ['This step is not possible in the appointment’s current state.', 'Cette étape n’est pas possible dans l’état actuel du rendez-vous.'],
@@ -35,17 +39,15 @@ const CODES: Record<string, [string, string]> = {
   invalid_slot: ['That time is no longer free. Choose another.', 'Cette heure n’est plus libre. Choisissez-en une autre.'],
   slot_not_open: ['That time is no longer free. Choose another.', 'Cette heure n’est plus libre. Choisissez-en une autre.'],
   companion_slot_unavailable: ['A linked room or staff member is not free at that time.', 'Une salle ou un membre du personnel lié n’est pas libre à cette heure.'],
+  booking_conflict: ['That time was just taken. Choose another.', 'Cette heure vient d’être prise. Choisissez-en une autre.'],
   resource_not_active: ['This clinic is not taking bookings.', 'Cette consultation ne prend pas de rendez-vous.'],
   invalid_code: ['The reason code is not valid.', 'Le code du motif n’est pas valide.'],
 };
 export function clinicError(e: unknown, lang: 'en' | 'fr'): string {
   if (e instanceof ApiError) {
-    if (e.status === 403 || e.status === 503 || e.status === 0) return e.message;
-    const code = serviceCode(e);
-    if (code === 'unavailable') return e.message;
-    const t = CODES[code];
+    const t = CODES[serviceCode(e)];
     if (t) return t[lang === 'fr' ? 1 : 0];
-    return lang === 'fr' ? `Refusé par le service (${code}).` : `Refused by the service (${code}).`;
+    return refusalWords(e.status, e.message, lang === 'fr');
   }
-  return e instanceof Error ? e.message : String(e);
+  return lang === 'fr' ? 'Une erreur est survenue sur l’appareil. Réessayez.' : 'Something went wrong on this device. Try again.';
 }

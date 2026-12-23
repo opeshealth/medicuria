@@ -19,7 +19,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {failure} from "../../lib/stock-requests/api";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {printElement} from "../consultation/print-document";
-import {Chips,Empty,Head,Kpis,Line,Table,cx,drawnCss as css,paperClass,pillClass,type Lang} from "../drawn-work/DrawnWork";
+import {Empty,Head,Kpis,Line,Table,cx,drawnCss as css,paperClass,pillClass,type Lang} from "../drawn-work/DrawnWork";
 import {StockShell} from "./StockShell";
 import {listRows} from "./stock-lists";
 // S370: record heads carry the icon of their page (the drawn menu icons), not an empty circle.

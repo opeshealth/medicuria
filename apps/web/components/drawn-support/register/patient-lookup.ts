@@ -2,6 +2,7 @@
  * The patient a drawn form of drawing 17 names: a patient reference, or a record number looked up in the hospital registry. Only one exact match
  * counts: never a name guess, never the first of several. A number that matches nobody stays as typed on the record and links no patient.
  */
+import {patientNumberSearch} from "../../../lib/registry/patient-number.mjs";
 import {findPatients} from "../../../lib/registry/find-patients";
 import {str} from "./connect-util";
 import type {Connector,Input} from "./types";
@@ -12,8 +13,8 @@ export async function patientByNumber(v:unknown):Promise<string|null>{
  if(PATIENT_REF.test(x))return x.toLowerCase();
  if(x.length<2||x.length>80)return null;
  try{
-  // The record number is the first block of the patient reference (registry search by recordPrefix).
-  const hits=/^[0-9a-f]{8}$/i.test(x)?(await findPatients(x)).patients.filter(p=>p.id.startsWith(x.toLowerCase())):[];
+  // The patient number (SPH-0000123, also 123), or the eight characters printed on papers made before the numbers.
+  const hits=patientNumberSearch(x)?(await findPatients(x)).patients:/^[0-9a-f]{8}$/i.test(x)?(await findPatients(x)).patients.filter(p=>p.id.startsWith(x.toLowerCase())):[];
   const id=hits.length===1?hits[0].id:"";
   return PATIENT_REF.test(id)?id:null;
  }catch{return null;}

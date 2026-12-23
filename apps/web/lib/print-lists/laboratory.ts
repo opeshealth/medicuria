@@ -4,6 +4,8 @@
  */
 import type {Cell,Col,Lang,Sheet,Tone} from "../../components/print-lists/types.ts";
 import {labMarker} from "../../components/lab/lab-stock.ts";
+import {plain} from "../audit/activity.ts";
+import {amountOf} from "../list-output.ts";
 
 export type Row=Record<string,unknown>;
 /** Dates in the hospital's own format. day: a YYYY-MM-DD; time: a moment. today: the hospital's day, YYYY-MM-DD. */
@@ -11,7 +13,6 @@ export type Fmt={day:(v:string)=>string;time:(v:string)=>string;today:string};
 const s=(v:unknown)=>v==null?"":String(v).trim();
 const list=(v:unknown):Row[]=>Array.isArray(v)?v as Row[]:[];
 const orNull=(v:unknown):string|null=>s(v)||null;
-const plain=(v:string)=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const pick=(lang:Lang)=>(en:string,fr:string)=>lang==="fr"?fr:en;
 const order=(lang:Lang)=>new Intl.Collator(lang,{sensitivity:"base",numeric:true}).compare;
 export const activeOf=(rows:unknown):Row[]=>list(rows).filter(r=>r.status==="ACTIVE");
@@ -63,8 +64,8 @@ export function pricesOf(rows:unknown):Map<string,Price>|null{
  return out;
 }
 function money(p:Price,lang:Lang,withCurrency:boolean):string{
- let digits=0;try{digits=new Intl.NumberFormat("en",{style:"currency",currency:p.currency}).resolvedOptions().maximumFractionDigits??0;}catch{digits=0;}
- return (p.minor/10**digits).toLocaleString(lang==="fr"?"fr-FR":"en-GB",{minimumFractionDigits:digits,maximumFractionDigits:digits})+(withCurrency&&p.currency?" "+p.currency:"");
+ const {text}=amountOf(p.minor,p.currency,lang);
+ return withCurrency||!p.currency?text:text.slice(0,-(p.currency.length+1));
 }
 /** The price column: the currency stands in the heading when every price has the same one. */
 function priceColumn(tests:Row[],prices:Map<string,Price>,lang:Lang,width:string):{col:Col;cell:(t:Row)=>string|null;known:number}{

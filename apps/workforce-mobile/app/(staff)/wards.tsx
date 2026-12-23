@@ -16,7 +16,9 @@ import { ICON, Icon, T, useConsole } from '../../src/g8/console';
 import { getWardBoard, type BoardWard as Ward } from '../../src/ward/board';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { addBed, createWard, deleteBed, setBedStatus } from '../../src/g8/adminApi';
-import { ApiError } from '../../src/api/client';
+import { errorText } from '../../src/consult/text';
+import { confirmBox } from '../../src/bloodBank/ui';
+import { useBbT } from '../../src/bloodBank/i18n';
 import { minTarget, space, colors, type as typeScale } from '../../src/theme';
 
 const STATES = ['occupied', 'free', 'cleaning', 'out_of_service'] as const;
@@ -43,7 +45,8 @@ function DarkField({ label, value, onChange, k }: { label: string; value: string
 
 export default function Wards() {
   const t = useT();
-  const { palette } = useA11y();
+  const box = useBbT(); // the Confirm and Cancel words of the shared confirmation
+  const { palette, language } = useA11y();
   const c = useConsole();
   const { width } = useWindowDimensions();
   const tablet = width >= 768;
@@ -80,8 +83,16 @@ export default function Wards() {
       if (typeof msg === 'string') setFlash(msg);
       await load();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t.loadError);
+      setError(errorText(e, language));
     } finally { setBusy(false); }
+  }
+
+  /** Asked before a bed leaves service, by a tap or by "remove": the server does the same for both and keeps the bed's history. */
+  async function takeOut(bed: { id: number | string; label: string }, ward: { name: string }, act: () => Promise<string>) {
+    const [title, message] = language === 'fr' ? [`Mettre le lit ${bed.label} hors service ?`, `${ward.name} : aucun patient ne pourra y être placé. Son historique est gardé.`]
+      : [`Take bed ${bed.label} out of service?`, `${ward.name}: no patient can be placed in it. Its history is kept.`];
+    if (!(await confirmBox(box, title, message, true))) return;
+    await run(act);
   }
 
   const tone = (s: string) => {
@@ -144,9 +155,10 @@ export default function Wards() {
                       if (!canHousekeep || b.status === 'occupied') return;
                       // The server has in service / out of service only (no separate cleaning state).
                       const next: 'free' | 'out_of_service' = b.status === 'out_of_service' ? 'free' : 'out_of_service';
-                      void run(async () => { await setBedStatus(b.id, next, w.id); return `${t.dr.bedCard} ${b.label}: ${stateWord(next, t)}`; });
+                      const change = async () => { await setBedStatus(b.id, next, w.id); return `${t.dr.bedCard} ${b.label}: ${stateWord(next, t)}`; };
+                      if (next === 'out_of_service') void takeOut(b, w, change); else void run(change);
                     }}
-                    onLongPress={isAdmin ? () => { void run(async () => { const r = await deleteBed(b.id, w.id); return r.note ?? `${t.dr.bedCard} ${b.label}: ${t.bedRemoved}`; }); } : undefined}
+                    onLongPress={isAdmin ? () => { void takeOut(b, w, async () => { const r = await deleteBed(b.id, w.id); return r.note ?? `${t.dr.bedCard} ${b.label}: ${t.bedRemoved}`; }); } : undefined}
                     style={[styles.bed, { flexBasis: tablet ? '18%' : '46%', flexGrow: 1, maxWidth: cell > 0 ? undefined : '100%', backgroundColor: c.panel, borderColor: tn.border, borderStyle: b.status === 'out_of_service' ? 'dashed' : 'solid' }]}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                       <T size={13} weight="bold" color={c.muted}>{t.dr.bedCard} {b.label}</T>

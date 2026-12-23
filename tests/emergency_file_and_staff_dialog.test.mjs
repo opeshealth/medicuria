@@ -16,9 +16,10 @@ test("allergies nobody asked about say so and send staff to the patient; never n
  assert.match(s,/s===401\|\|s===403\|\|s===404\?"denied"/);
  assert.match(s,/mayRead\("allergies"\)/);
 });
-test("the triage nurse reads allergies; recording them stays with the jobs that record",()=>{
+test("the triage nurse reads and records allergies, so the answer on the triage card reaches the record (TRI-16); correcting stays with the doctor",()=>{
  const line=read("deploy/synthetic/init/pilot-roles.catalog").split(/\r?\n/).filter(l=>l.startsWith("triagenurse|clinical|")).join(",");
- assert.match(line,/allergy:read/);assert.doesNotMatch(line,/allergy:record/);
+ for(const right of ["read","record","assess"])assert.match(line,new RegExp("allergy:"+right+"\\b"));
+ assert.doesNotMatch(line,/allergy:(?:correct|reconcile)/);
 });
 test("the priority policy panel is left out for a job that may not read it, whichever way the refusal is worded",()=>{
  assert.match(read("apps/web/components/triage/AcuityPolicyGovernance.tsx"),/\[401,403,404\]\.includes\(r\.status\)\)setState\("hidden"\)/);

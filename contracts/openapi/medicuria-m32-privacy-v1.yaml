@@ -161,6 +161,7 @@ components:
         giverRelationship: {type: [string, 'null'], maxLength: 80}
         language: {type: [string, 'null'], maxLength: 8}
         noticeVersion: {type: [string, 'null'], maxLength: 40, description: Privacy notice shown to the person.}
+        subjectAgeYears: {type: [integer, 'null'], minimum: 0, maximum: 150, description: 'Age of the patient when known. Below the setting guardianUnderAge a consent is given by a RELATIVE with giverName and giverRelationship; otherwise 422 guardian_required.'}
     CareConsent:
       type: object
       required: [subjectRef, state, allowed, required]
@@ -177,6 +178,7 @@ components:
         recordedAt: {type: string, format: date-time}
         expiresAt: {type: string, format: date-time}
         careUntil: {type: string, format: date-time, description: End of the emergency period.}
+        useLimitedSince: {type: string, format: date-time, description: 'The patient asked, and the hospital accepted, that the record is used for care only. Information for the care team; care is never stopped.'}
     CareConsentSetting:
       type: object
       required: [required, approval, validDays, emergencyHours, version, source]
@@ -186,6 +188,7 @@ components:
         validDays: {type: integer, minimum: 1, maximum: 3650}
         emergencyHours: {type: integer, minimum: 1, maximum: 720}
         caseDueDays: {type: integer, minimum: 1, maximum: 365, description: Days to answer a patient's request.}
+        guardianUnderAge: {type: integer, minimum: 0, maximum: 25, description: 'Below this age a consent is given by a named parent or guardian. 0: not asked.'}
         version: {type: integer, minimum: 0, description: 0 means the install defaults are in force.}
         source: {type: string, enum: [INSTALL_DEFAULT, FACILITY]}
         changedBy: {type: [string, 'null'], format: uuid}
@@ -200,6 +203,7 @@ components:
         validDays: {type: integer, minimum: 1, maximum: 3650}
         emergencyHours: {type: integer, minimum: 1, maximum: 720}
         caseDueDays: {type: integer, minimum: 1, maximum: 365}
+        guardianUnderAge: {type: integer, minimum: 0, maximum: 25, description: 'Below this age a consent is given by a named parent or guardian. 0: not asked.'}
     ConsentFollowupWorklist:
       type: object
       required: [items, openCount, overdueCount, limit, offset]
@@ -347,11 +351,15 @@ paths:
   /api/v1/privacy/cases/{id}/close:
     post:
       operationId: closePrivacyCase
+      description: >
+        Answers and closes a case; approve says whether the request was accepted. An accepted RESTRICTION or OBJECTION ends at once every use
+        that earlier consents allowed, except care (purpose CARE) and the patient's own access (PATIENT_ACCESS): authorization/evaluate then
+        answers no, a disclosure answers 409 use_limited and authorised ones go back to review. A consent recorded afterwards counts again.
       parameters: [{$ref: '#/components/parameters/EntityId'}, {$ref: '#/components/parameters/Idempotency'}]
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/Decision'}}}
-      responses: {'200': {description: Independently closed privacy case}}
+      responses: {'200': {description: 'Independently closed privacy case: id, status, version and granted (whether the request was accepted)'}}
   /api/v1/privacy/consent-followups:
     get:
       operationId: listConsentFollowups
@@ -510,6 +518,16 @@ paths:
         required: true
         content: {application/json: {schema: {type: object}}}
       responses: {'201': {description: Created; independent review required}}
+  /api/v1/privacy/retention-policies/usual:
+    post:
+      operationId: proposeUsualRetentionPolicies
+      description: >
+        Adds the usual periods as drafts for the kinds of record that have none. Requires m32:retention_manage. Each draft counts only after
+        another person has activated it.
+      parameters: [{$ref: '#/components/parameters/Idempotency'}]
+      responses:
+        '201': {description: How many drafts were added, content: {application/json: {schema: {type: object, required: [added], properties: {added: {type: integer, minimum: 0}}}}}}
+        '403': {description: permission_denied}
   /api/v1/privacy/retention-policies/{id}/activate:
     post:
       operationId: activateRetentionPolicy

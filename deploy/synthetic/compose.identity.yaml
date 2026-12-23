@@ -56,6 +56,11 @@ services:
     depends_on:
       identity-init: { condition: service_completed_successfully }
 
+  # The audit relay reads emergency access, jobs, assignments and account changes from this database through read-only views.
+  audit-links-init:
+    depends_on:
+      identity-init: { condition: service_completed_successfully }
+
   # Reads the clinical rights of staff added on screen from the identity database; identity-init writes that connection into its settings.
   clinical-core:
     depends_on:

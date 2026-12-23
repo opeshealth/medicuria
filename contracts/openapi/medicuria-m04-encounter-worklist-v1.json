@@ -138,9 +138,8 @@
               "format": "uuid"
              },
              "recordNumber": {
-              "type": "string",
-              "pattern": "^[0-9A-F]{8}$",
-              "description": "The patient's short record number from org.medicuria.registration.api.PatientRecordNumbers (first block of the patient reference, upper case), as printed at reception."
+              "type": ["string", "null"],
+              "description": "The hospital patient number (M01, V1380), for example SPH-0000123, as on the patient's card; null when this facility holds none."
              },
              "encounterId": {
               "type": "string",

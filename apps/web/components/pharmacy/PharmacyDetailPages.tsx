@@ -10,6 +10,7 @@
  * reference text) keeps its drawn place and says "Not available yet"; the drawing's sample text is never shown. Actions open the task
  * screens that already do the work under the service's checks; an action with no service is shown disabled with the same words.
  */
+import {shownPatientNumber} from "../../lib/registry/patient-number.mjs";
 import {useSearchParams} from "next/navigation";
 import Link from "next/link";
 import {lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
@@ -205,7 +206,8 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
  const mine=list(dispenses||[]),ids=new Set(mine.map(d=>s(d.dispenseId).toLowerCase()));
  // Payment and cover from M19 (pharmacy-cover read, m19:read). Refused or failed: the card says it is not connected.
  const [cover,setCover]=useState<Row|null>(null);
- const coverKey=s(order?.patientRef).toLowerCase()+"|"+[...ids].sort().join(",");
+ // The prescription itself is asked about with its supplies: it is charged when it reaches the pharmacy, or when it is prepared if the hospital chose so.
+ const coverKey=s(order?.patientRef).toLowerCase()+"|"+[orderRef.toLowerCase(),...[...ids].sort()].join(",");
  useEffect(()=>{let live=true;setCover(null);const [pt,ds]=coverKey.split("|");if(!UUID.test(pt))return;
   const q:Record<string,string>={patient:pt};const list2=ds?ds.split(",").filter(d=>UUID.test(d)).slice(0,20):[];
   void billingCall<Row>("GET","pharmacy-cover?"+new URLSearchParams([...Object.entries(q),...list2.map(d=>["dispense",d] as [string,string])]).toString()).then(r=>{if(live&&r.ok)setCover(r.data);});return()=>{live=false;};},[coverKey]);
@@ -324,7 +326,7 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
    <Btn x={x} primary icon={PauseCircle} label={activeHold?x.unhold:x.act.hold} onClick={()=>void (async()=>{if(!activeHold&&careMsg.trim().length<3)return setCareErr(x.reasonLbl);if(activeHold&&careMsg.trim().length>0&&careMsg.trim().length<3)return setCareErr(x.reasonLbl);const ok=activeHold?await postCare("holds/"+s(activeHold.holdId).toLowerCase()+"/release",{reason:careMsg.trim()}):await postCare("orders/"+orderRef+"/holds",{reason:careMsg.trim(),dispenseId:hasDispense?dispenseId:null});if(ok){setCareNotice(activeHold?x.holdReleased:x.holdPlaced);setCare("");setCareMsg("");retry();}})()}/>
   </div>}
   {careErr&&<p className={css.g} role="alert">{careErr}</p>}
-  <Two a={<Card title={x.patient}><Kv items={[[x.name,patientName],[x.number,patientRef?patientRef.slice(0,8).toUpperCase():notYet("n")],[x.ageSex,ageSexText||notYet("a")],[x.weight,weightText||notYet("w")],
+  <Two a={<Card title={x.patient}><Kv items={[[x.name,patientName],[x.number,patientRef?shownPatientNumber(patientRef):notYet("n")],[x.ageSex,ageSexText||notYet("a")],[x.weight,weightText||notYet("w")],
     [x.allergies,allergy.status==="present"?allergy.summary:allergy.status==="none"?x.noAllergy:allergyGapWords(allergy.why,lang)]]}/></Card>}
    b={<Card title={x.rx}><Kv items={[[x.rxNumber,order?.orderVersion!=null?x.version+" "+s(order.orderVersion):"—"],[x.prescriber,prescriberText||notYet("p")],[x.typePriority,priorityWord||"—"],
     [x.prescribed,prescribedText?at(prescribedText):notYet("d")],[x.authorized,authorizedText?at(authorizedText):notYet("u")],[x.validUntil,notYet("v")],[x.indication,indicationText||notYet("i")]]}/></Card>}/>
@@ -351,7 +353,7 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
    :<p className={css.g}>{x.noEvents}</p>}
    <NoteSaveForm orderRef={orderRef} lang={lang} x={x} onSaved={()=>{setCareNotice(x.noteWord+" · "+x.send);retry();}}/></Card>
   <p className={css.g+" "+css.foot}>{x.doctorOnly}</p>
-  {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{dispense:labelDispense&&typeof labelDispense==="object"?labelDispense:(labelDispense===null?null:(latest??null)),dispenses:mine,stock:Array.isArray(stock)?stock:[],med:medicine,person:v=>names(v),today:day,rx:{patientLine:[patientName,ageSexText,patientRef?patientRef.slice(0,8).toUpperCase():""].filter(Boolean).join(" · "),prescriber:prescriberText,allergy:allergy.status==="present"?allergy.summary:allergy.status==="none"?x.noAllergy:allergyGapWords(allergy.why,lang),items:rxItems}}}/>}
+  {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{dispense:labelDispense&&typeof labelDispense==="object"?labelDispense:(labelDispense===null?null:(latest??null)),dispenses:mine,stock:Array.isArray(stock)?stock:[],med:medicine,person:v=>names(v),today:day,rx:{patientLine:[patientName,ageSexText,patientRef?shownPatientNumber(patientRef):""].filter(Boolean).join(" · "),prescriber:prescriberText,allergy:allergy.status==="present"?allergy.summary:allergy.status==="none"?x.noAllergy:allergyGapWords(allergy.why,lang),items:rxItems}}}/>}
   {ask&&<Suspense fallback={null}><PharmacyDrawers ask={ask} onChanged={retry}/></Suspense>}
  </div>;
 }

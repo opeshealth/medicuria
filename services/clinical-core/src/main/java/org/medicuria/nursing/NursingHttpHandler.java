@@ -119,7 +119,7 @@ public final class NursingHttpHandler implements HttpHandler {
  }
  static int statusFor(String code){
   return switch(code){
-   case "permission_denied","not_on_shift","assignee_not_on_shift","not_assignee","not_desk_task","not_department_lead","not_designated_receiver","not_sender","maker_checker_violation","independent_verification_required","forbidden","reopen_disabled"->403;
+   case "permission_denied","not_on_shift","handover_needs_shift","withheld_by_hr","assignee_not_on_shift","not_assignee","not_desk_task","not_department_lead","not_designated_receiver","not_sender","maker_checker_violation","independent_verification_required","forbidden","reopen_disabled"->403;
    case "not_found"->404;
    case "version_conflict","conflict","command_id_reused","task_state","plan_not_draft","plan_not_active","plan_state","revision_pending","revision_not_pending","stale_base_revision","already_decided","handover_open_exists",
         "not_repeating","dose_not_administered","already_accepted","already_listed","proposal_pending","active_policy_exists","policy_not_proposed","policy_not_active","open_tasks_exist","patient_merged","verification_not_required","encounter_not_in_bed","encounter_patient_mismatch"->409;
@@ -467,6 +467,7 @@ public final class NursingHttpHandler implements HttpHandler {
    }catch(IllegalArgumentException e){
     send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);
    }
+  }catch(org.medicuria.persistence.RecordReasonRequired ask){send(x,409,ask.problem(),rid);
   }catch(RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
  }
  private DepartmentTaskJdbc departmentTasks(BedOccupancyJdbc.Connections conn,NursingContext ctx,ShiftAuthority shifts,BedOccupancyJdbc beds,String ref){

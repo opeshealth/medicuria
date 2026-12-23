@@ -1,6 +1,6 @@
 // Allow-list for the M19 browser-to-service proxy (pure functions, unit-tested). The M20 ledger routes
 // (/ledger/invoices, /ledger/allocations) and everything else are deliberately NOT reachable from the browser.
-// Every route listed here has a handler in BillingApi, PrintApi, ExpenseApi, LedgerReportApi, InvoiceAdjustmentApi, CorrectionRequestApi or DepositApi (checked both ways by tests/m19_billing_frontend.test.mjs),
+// Every route listed here has a handler in BillingApi, PrintApi, ExpenseApi, LedgerReportApi, InvoiceAdjustmentApi, CorrectionRequestApi, ServicePaymentsApi or DepositApi (checked both ways by tests/m19_billing_frontend.test.mjs),
 // so no screen can call a route the service does not serve. "settings" is the one exception: the proxy sends it to the M19 facility settings.
 const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const kind = "(?:currencies|ledger-accounts|system-accounts|tax-rates|charge-codes|tariff-prices|tender-types|clearance-policies|service-tariffs)";
@@ -8,8 +8,8 @@ const key = "[A-Za-z0-9_.:-]{1,40}";
 const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
  `config/${kind}`, `config/${kind}/page`, "price-list", "price-list/new-item", "consultation-fees/setup", "print/templates", "verify", "settings", "me", "worklists/discount-requests", "accounts", `accounts/${uuid}`, `accounts/${uuid}/clearance`, "invoices", `invoices/${uuid}`, "disputes", "shifts", "payments", "payments/totals", `payments/${uuid}`,
- "worklists/(?:unpaid|uninvoiced|unpriced|cancelled-services|patient-debt|consultation-fees|cancellation-requests|correction-requests|uncleared-settlements|coverage-requests)", `payments/${uuid}/receipt`, "refunds", "ledger/trial-balance", "ledger/cash-and-bank", "ledger/journals", `folios/${uuid}`, "deposits",
- "ledger/statements", "ledger/aging", "expenses", `expenses/${uuid}`, "reconciliations", "deposit-refunds", `invoices/${uuid}/credit-notes`, "credit-notes", "ledger/periods", "ledger/transfers", "ledger/(?:subledger|export)", "print/documents", `print/documents/${uuid}`, "lab-test-prices", "medicine-prices", "tariff-prices", "director-fees", "lab-money", "lab-payment",
+ "worklists/(?:unpaid|uninvoiced|unpriced|without-price|quantity-missing|cancelled-services|patient-debt|consultation-fees|cancellation-requests|correction-requests|uncleared-settlements|coverage-requests)", `payments/${uuid}/receipt`, "refunds", "ledger/trial-balance", "ledger/cash-and-bank", "ledger/journals", `folios/${uuid}`, "deposits",
+ "ledger/statements", "ledger/aging", "expenses", `expenses/${uuid}`, "reconciliations", "deposit-refunds", `invoices/${uuid}/credit-notes`, "credit-notes", "ledger/periods", "ledger/transfers", "ledger/(?:subledger|export)", "print/documents", `print/documents/${uuid}`, "lab-test-prices", "medicine-prices", "tariff-prices", "director-fees", "lab-money", "lab-payment", "payment-states",
  // Pharmacy batch cost and margin (PharmacyBatchCostApi, contract medicuria-operations-m19-batch-cost-v1); m19:read.
  "batch-cost",
  // Pharmacy prescription payment and cover (PharmacyCoverApi, contract medicuria-operations-m19-pharmacy-cover-v1); m19:read.
@@ -49,7 +49,7 @@ export function isSafeSegments(parts: unknown): parts is string[] {
  return Array.isArray(parts) && parts.length >= 1 && parts.length <= 5 && // the longest route has five parts: invoices/{id}/allocations/{id}/settle
   parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
-const QUERY_KEYS = new Set(["status", "unchecked", "limit", "offset", "invoiceId", "sourceType", "sourceId", "kind", "accountCode", "doc", "sig", "view", "currency", "asOf", "from", "to", "days", "batch", "product", "patient", "dispense", "account", "item",
+const QUERY_KEYS = new Set(["status", "unchecked", "limit", "offset", "invoiceId", "sourceType", "sourceId", "kind", "accountCode", "doc", "sig", "view", "currency", "asOf", "from", "to", "days", "batch", "product", "patient", "dispense", "account", "item", "ref",
  // Price list and paged configuration lists: the search, its filters and its cursor.
  "q", "group", "chargeCode", "sourceKind", "inForce", "sort", "dir", "after", "name"]);
 export function safeQuery(search: URLSearchParams): URLSearchParams | null {

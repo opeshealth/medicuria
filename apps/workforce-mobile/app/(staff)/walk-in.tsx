@@ -4,6 +4,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { AppText, Button, Card, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space, type, colors } from '../../src/theme';
+import { ApiError } from '../../src/api/client';
+import { identify, placed, type Placed } from '../../src/drawn/wire/reception/queue';
+import { keyAfter } from '../../src/drawn/wire/util';
 import { useSession } from '../../src/shell';
 import { useT } from '../../src/i18n/g5';
 import { idempotencyKey } from '../../src/medicuria/gateway';
@@ -11,7 +14,7 @@ import { FEATURE_READY } from '../../src/medicuria/features';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { RED_FLAGS } from '../../src/g5/api';
 import {
-  emergencyIntake, getArrivals, identifyArrival, refusal, registerArrival, searchPatient,
+  emergencyIntake, getArrivals, refusal, registerArrival, searchPatient,
   type ArrivalPoint, type PatientMatch,
 } from '../../src/g5/triageFlow';
 import { Choices, Field, num } from '../../src/g5/ui';
@@ -47,9 +50,9 @@ const TX = {
 } as const;
 
 type Done =
-  | { kind: 'ticket'; number: number; queued: boolean; note: string | null }
+  | { kind: 'ticket'; number: number; queued: boolean; next: Placed | null }
   | { kind: 'emergency'; workId: string }
-  | { kind: 'linked'; number: number; queued: boolean; note: string | null };
+  | { kind: 'linked'; number: number; queued: boolean; next: Placed | null };
 
 export default function WalkIn() {
   const t = useT();
@@ -75,8 +78,13 @@ export default function WalkIn() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Done | null>(null);
-  // One commandId per attempt: a retry after a network error replays instead of registering twice.
-  const keyRef = useRef(idempotencyKey());
+  // One commandId per entry: a retry after a network error replays instead of registering twice; other contents get their own.
+  const attempt = useRef<{ sig: string; key: string; unknown: boolean } | null>(null);
+  const keyFor = (...what: unknown[]) => {
+    const sig = JSON.stringify(what);
+    if (attempt.current?.sig !== sig) attempt.current = { sig, key: idempotencyKey(), unknown: false };
+    return attempt.current.key;
+  };
 
   useEffect(() => {
     if (identifyId) return;
@@ -100,7 +108,8 @@ export default function WalkIn() {
   }
 
   const fail = (e: unknown) => {
-    keyRef.current = idempotencyKey();
+    const { keep, unknown } = keyAfter(e instanceof ApiError ? e.status : null, !!attempt.current?.unknown);
+    attempt.current = keep && attempt.current ? { ...attempt.current, unknown } : null;
     const msg = refusal(e, language);
     setError(msg); AccessibilityInfo.announceForAccessibility(msg);
   };
@@ -111,8 +120,9 @@ export default function WalkIn() {
       if (!patient) { setError(x.needName); return; }
       setBusy(true);
       try {
-        const r = await identifyArrival(identifyId, Number(params.revision ?? 1), patient.patientId, keyRef.current);
-        setDone({ kind: 'linked', number: r.queueNumber, queued: !!r.entryId, note: r.admissionError ?? r.queueState ?? null });
+        // After a lost answer the arrival is read again: already linked to this same patient counts as done.
+        const r = await identify(identifyId, Number(params.revision ?? 1), { patientId: patient.patientId }, keyFor('link', identifyId, params.revision, patient.patientId));
+        setDone({ kind: 'linked', number: r.queueNumber, queued: false, next: r });
         haptic('next'); announce(x.linked);
       } catch (e) { fail(e); } finally { setBusy(false); }
       return;
@@ -121,7 +131,8 @@ export default function WalkIn() {
       setBusy(true);
       try {
         const a = num(age);
-        const r = await emergencyIntake({ legalName: name || undefined, estimatedAgeYears: a, language }, keyRef.current);
+        const entry = { legalName: name || undefined, estimatedAgeYears: a, language };
+        const r = await emergencyIntake(entry, keyFor('emergency', entry));
         setDone({ kind: 'emergency', workId: `${r.patientId}|${r.caseId}` });
         haptic('called'); announce(x.emergencyTitle);
       } catch (e) { fail(e); } finally { setBusy(false); }
@@ -131,14 +142,15 @@ export default function WalkIn() {
     if (!patient && !name.trim()) { setError(x.needName); AccessibilityInfo.announceForAccessibility(x.needName); return; }
     setBusy(true);
     try {
-      const r = await registerArrival({ pointId: point[0], patientId: patient?.patientId, name: patient ? undefined : name, phone, language }, keyRef.current);
-      setDone({ kind: 'ticket', number: r.queueNumber, queued: !!r.entryId, note: r.admissionError ?? null });
+      const entry = { pointId: point[0], patientId: patient?.patientId, name: patient ? undefined : name, phone, language };
+      const r = await registerArrival(entry, keyFor('arrival', entry));
+      setDone({ kind: 'ticket', number: r.queueNumber, queued: !!r.entryId, next: r.queueState || r.admissionError ? placed(r) : null });
       haptic('called'); announce(`${t.ticketIssued}: ${r.queueNumber}`);
     } catch (e) { fail(e); } finally { setBusy(false); }
   }
 
   function reset() {
-    keyRef.current = idempotencyKey();
+    attempt.current = null;
     setDone(null); setPatient(null); setHits(null); setLegalName(''); setDob(''); setName(''); setAge(''); setPhone('');
     setFlags([]); setError(null);
     if (identifyId) router.replace('/(staff)/triage');
@@ -172,7 +184,7 @@ export default function WalkIn() {
                   <AppText accessibilityLabel={`${x.number} ${done.number}`} style={{ fontSize: type.display * 1.5 * textScale, lineHeight: type.display * 1.8 * textScale, color: palette.techBlue, marginVertical: space(3) }} weight="bold">
                     {done.number}
                   </AppText>
-                  <AppText>{done.queued ? x.queued : `${x.notQueued}${done.note ? ` (${done.note})` : ''}.`}</AppText>
+                  <AppText>{done.queued ? x.queued : done.next ? done.next[language === 'fr' ? 'fr' : 'en'] : `${x.notQueued}.`}</AppText>
                   {!done.queued && done.kind === 'ticket' ? <AppText variant="caption" color={palette.slate}>{x.identifyLater}</AppText> : null}
                 </>
               )}

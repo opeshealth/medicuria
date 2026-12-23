@@ -85,6 +85,30 @@ final class NursingFoundationTest {
   row.remove("approved_by");
   NursingFixture.refused("shift_authority_unavailable",()->port.covering(actor,now));
  }
+ /** Somebody HR has stopped is told apart from somebody without a shift and from a roster that cannot be read. */
+ @Test void aPersonHrHasStoppedIsNotSimplyOffTheRoster(){
+  Instant now=Instant.parse("2030-01-01T10:00:00Z");
+  UUID actor=UUID.randomUUID(),shift=UUID.randomUUID();
+  var row=new HashMap<String,Object>(Map.of("actor_id",actor.toString(),"shift_id",shift.toString(),"approved_by",UUID.randomUUID().toString(),
+   "approved_at",now.minusSeconds(900).toString(),"starts_at",now.minusSeconds(600).toString(),"ends_at",now.plusSeconds(600).toString()));
+  var source=new HashMap<String,Object>(Map.of("source",ShiftAuthority.Feed.SOURCE,"carriesPermissions",false,"validForSeconds",300,
+   "generatedAt",now.toString(),"shifts",List.of(row),"withheld",List.of(),"notAllowedToWork",List.of()));
+  var port=new ShiftAuthority.Feed(()->NursingJson.render(source),Clock.fixed(now,ZoneOffset.UTC),Duration.ofMinutes(5));
+  assertEquals(new ShiftAuthority.Standing("VERIFIED",shift),port.standing(actor,now));
+  source.put("notAllowedToWork",List.of(Map.of("actor_id",actor.toString(),"reason","LICENCE_EXPIRED")));
+  assertEquals(ShiftAuthority.Standing.WITHHELD,port.standing(actor,now),"a published shift does not help");
+  source.put("shifts",List.of());
+  assertEquals(ShiftAuthority.Standing.WITHHELD,port.standing(actor,now),"nor does the lack of one hide it");
+  assertEquals(ShiftAuthority.Standing.NOT_ON_ROSTER,port.standing(UUID.randomUUID(),now));
+  // An HR service of an earlier release sends no list of its own.
+  source.remove("notAllowedToWork");var held=new HashMap<String,Object>(row);held.put("reason","STAFF_NOT_ACTIVE");source.put("withheld",List.of(held));
+  assertEquals(ShiftAuthority.Standing.WITHHELD,port.standing(actor,now));
+  held.put("reason","ON_APPROVED_LEAVE");
+  assertEquals(ShiftAuthority.Standing.NOT_ON_ROSTER,port.standing(actor,now),"leave is not a stop: the hospital's rule decides");
+  source.put("notAllowedToWork","x");
+  assertEquals(ShiftAuthority.Standing.ROSTER_UNREADABLE,port.standing(actor,now));
+  assertEquals(ShiftAuthority.Standing.ROSTER_UNREADABLE,ShiftAuthority.UNAVAILABLE.standing(actor,now));
+ }
  @Test void rosterConfigurationCannotWeakenClinicalScope(){
   UUID tenant=UUID.randomUUID(),cell=UUID.randomUUID(),facility=UUID.randomUUID(),actor=UUID.randomUUID();
   var caller=new org.medicuria.security.TrustedAccessContext(tenant,facility,actor,Set.of(),Set.of());

@@ -31,13 +31,18 @@ public class CareConsents {
  /**
   * decision GIVEN or REFUSED (a refusal also takes back a consent in force); givenBy PATIENT or RELATIVE. The name and relationship of the relative or
   * guardian, the language spoken and the notice shown are kept when they are known; they are never asked for before a patient can be registered.
+  * subjectAgeYears: the patient's age when it is known. A consent for a child (setting guardianUnderAge) is taken from a named parent or guardian only.
   */
- public record Statement(UUID subjectRef,String decision,String givenBy,String giverName,String giverRelationship,String language,String noticeVersion){
+ public record Statement(UUID subjectRef,String decision,String givenBy,String giverName,String giverRelationship,String language,String noticeVersion,Integer subjectAgeYears){
+  public Statement(UUID subjectRef,String decision,String givenBy,String giverName,String giverRelationship,String language,String noticeVersion){
+   this(subjectRef,decision,givenBy,giverName,giverRelationship,language,noticeVersion,null);
+  }
   public Statement{
    giverName=optional(giverName,160);giverRelationship=optional(giverRelationship,80);language=optional(language,8);noticeVersion=optional(noticeVersion,40);
    if(subjectRef==null)throw new Problem("invalid_subject");
    if(!Set.of("GIVEN","REFUSED").contains(Objects.toString(decision,"")))throw new Problem("invalid_decision");
    if(!Set.of("PATIENT","RELATIVE").contains(Objects.toString(givenBy,"")))throw new Problem("invalid_given_by");
+   if(subjectAgeYears!=null&&(subjectAgeYears<0||subjectAgeYears>150))throw new Problem("invalid_age");
   }
  }
  private static String optional(String v,int max){
@@ -46,17 +51,19 @@ public class CareConsents {
   if(s.length()>max||s.chars().anyMatch(c->c<32))throw new Problem("invalid_given_by");
   return s;
  }
- /** A change of the settings; a field left out keeps its value. caseDueDays: days to answer a patient's request (PrivacyStore.openCase, V011). */
- public record Setting(String approval,Integer validDays,Integer emergencyHours,Boolean required,Integer caseDueDays){
+ /** A change of the settings; a field left out keeps its value. caseDueDays: days to answer a patient's request (PrivacyStore.openCase, V011). guardianUnderAge: 0 never asks (V012). */
+ public record Setting(String approval,Integer validDays,Integer emergencyHours,Boolean required,Integer caseDueDays,Integer guardianUnderAge){
+  public Setting(String approval,Integer validDays,Integer emergencyHours,Boolean required,Integer caseDueDays){this(approval,validDays,emergencyHours,required,caseDueDays,null);}
   public Setting{
-   if(approval==null&&validDays==null&&emergencyHours==null&&required==null&&caseDueDays==null)throw new Problem("invalid_setting");
+   if(guardianUnderAge!=null&&(guardianUnderAge<0||guardianUnderAge>25))throw new Problem("invalid_setting");
+   if(approval==null&&validDays==null&&emergencyHours==null&&required==null&&caseDueDays==null&&guardianUnderAge==null)throw new Problem("invalid_setting");
    if(approval!=null&&!Set.of(AT_DESK,SECOND_PERSON).contains(approval))throw new Problem("invalid_setting");
    if(validDays!=null&&(validDays<1||validDays>3650))throw new Problem("invalid_setting");
    if(emergencyHours!=null&&(emergencyHours<1||emergencyHours>720))throw new Problem("invalid_setting");
    if(caseDueDays!=null&&(caseDueDays<1||caseDueDays>365))throw new Problem("invalid_setting");
   }
  }
- record InForce(boolean required,String approval,int validDays,int emergencyHours,int caseDueDays,long version,Object changedBy,Object changedAt){}
+ record InForce(boolean required,String approval,int validDays,int emergencyHours,int caseDueDays,int guardianUnderAge,long version,Object changedBy,Object changedAt){}
 
  private final PrivacyStore store;
  public CareConsents(PrivacyStore store){this.store=store;}
@@ -75,16 +82,16 @@ public class CareConsents {
  static InForce inForce(PrivacyStore store,Actor actor){
   var rows=store.jdbc().queryForList("SELECT * FROM medicuria_privacy.care_consent_settings WHERE cell_id=? AND facility_id=? ORDER BY version DESC LIMIT 1",
    actor.cell(),actor.facility());
-  // The install defaults of the four facility settings (registers/facility-settings.d/care-consent.json), the same the database assumes (V009, V010).
-  if(rows.isEmpty())return new InForce(false,AT_DESK,365,72,30,0,null,null);
+  // The install defaults of the facility settings (registers/facility-settings.d/care-consent.json), the same the database assumes (V009 to V012).
+  if(rows.isEmpty())return new InForce(false,AT_DESK,365,72,30,18,0,null,null);
   var r=rows.get(0);
   return new InForce(Boolean.TRUE.equals(r.get("required")),(String)r.get("approval_mode"),((Number)r.get("valid_days")).intValue(),((Number)r.get("emergency_hours")).intValue(),
-   ((Number)r.get("case_due_days")).intValue(),
+   ((Number)r.get("case_due_days")).intValue(),((Number)r.get("guardian_under_age")).intValue(),
    ((Number)r.get("version")).longValue(),r.get("changed_by"),r.get("changed_at"));
  }
  private static Map<String,Object> view(InForce s){
   var out=new LinkedHashMap<String,Object>();
-  out.put("required",s.required());out.put("approval",s.approval());out.put("validDays",s.validDays());out.put("emergencyHours",s.emergencyHours());out.put("caseDueDays",s.caseDueDays());out.put("version",s.version());
+  out.put("required",s.required());out.put("approval",s.approval());out.put("validDays",s.validDays());out.put("emergencyHours",s.emergencyHours());out.put("caseDueDays",s.caseDueDays());out.put("guardianUnderAge",s.guardianUnderAge());out.put("version",s.version());
   out.put("source",s.version()==0?"INSTALL_DEFAULT":"FACILITY");
   out.put("changedBy",s.changedBy()==null?null:s.changedBy().toString());
   out.put("changedAt",s.changedAt()==null?null:((Timestamp)s.changedAt()).toInstant().toString());
@@ -101,10 +108,11 @@ public class CareConsents {
   return store.command(actor,key,"SET_CARE_CONSENT",change,()->{
    store.jdbc().queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,32))::text","m32|care-consent-setting|"+actor.cell()+"|"+actor.facility());
    var now=inForce(store,actor);long next=now.version()+1;
-   store.jdbc().update("INSERT INTO medicuria_privacy.care_consent_settings(cell_id,facility_id,version,approval_mode,valid_days,emergency_hours,changed_by,required,case_due_days) VALUES(?,?,?,?,?,?,?,?,?)",
+   store.jdbc().update("INSERT INTO medicuria_privacy.care_consent_settings(cell_id,facility_id,version,approval_mode,valid_days,emergency_hours,changed_by,required,case_due_days,guardian_under_age) VALUES(?,?,?,?,?,?,?,?,?,?)",
     actor.cell(),actor.facility(),next,change.approval()==null?now.approval():change.approval(),change.validDays()==null?now.validDays():change.validDays(),
     change.emergencyHours()==null?now.emergencyHours():change.emergencyHours(),actor.id(),
-    change.required()==null?now.required():change.required(),change.caseDueDays()==null?now.caseDueDays():change.caseDueDays());
+    change.required()==null?now.required():change.required(),change.caseDueDays()==null?now.caseDueDays():change.caseDueDays(),
+    change.guardianUnderAge()==null?now.guardianUnderAge():change.guardianUnderAge());
    store.event(actor,key,"care_consent_setting",actor.facility(),"SET",next);
    return new PrivacyStore.Reply(200,view(inForce(store,actor)));
   });
@@ -129,12 +137,14 @@ public class CareConsents {
    var before=state(store,actor,subject);
    // A draft still waiting under SECOND_PERSON is the same consent; once the hospital works AT_DESK the desk's own record counts.
    if("RECORDED".equals(before.get("state"))||(!atOnce&&before.containsKey("waitingDirectiveId")))return new PrivacyStore.Reply(200,before);
+   boolean child=said.subjectAgeYears()!=null&&said.subjectAgeYears()<s.guardianUnderAge();
+   if(child&&(!"RELATIVE".equals(said.givenBy())||said.giverName()==null||said.giverRelationship()==null))throw new Problem("guardian_required");
    UUID id=UUID.randomUUID();
    store.jdbc().update("INSERT INTO medicuria_privacy.directives(id,cell_id,facility_id,subject_ref,purpose,recipient,operation,effective_at,expires_at,creator_id,"+
-     "status,activated_by,approval_mode,given_by,giver_name,giver_relationship,consent_language,notice_version) "+
-     "SELECT ?::uuid,?::uuid,?::uuid,?::uuid,?,?,?,t,t+make_interval(days=>?),?::uuid,?,?::uuid,?,?,?,?,?,? FROM (SELECT clock_timestamp() AS t) moment",
+     "status,activated_by,approval_mode,given_by,giver_name,giver_relationship,consent_language,notice_version,guardian_needed) "+
+     "SELECT ?::uuid,?::uuid,?::uuid,?::uuid,?,?,?,t,t+make_interval(days=>?),?::uuid,?,?::uuid,?,?,?,?,?,?,? FROM (SELECT clock_timestamp() AS t) moment",
     id,actor.cell(),actor.facility(),subject,PURPOSE,RECIPIENT,OPERATION,s.validDays(),actor.id(),atOnce?"ACTIVE":"DRAFT",atOnce?actor.id():null,s.approval(),said.givenBy(),
-    said.giverName(),said.giverRelationship(),said.language(),said.noticeVersion());
+    said.giverName(),said.giverRelationship(),said.language(),said.noticeVersion(),child);
    store.event(actor,key,"directive",id,atOnce?"RECORD_AT_DESK":"CREATE",1);
    if(atOnce){
     store.supersedeCare(actor,key,id,subject);
@@ -157,6 +167,8 @@ public class CareConsents {
  static Map<String,Object> state(PrivacyStore store,Actor actor,UUID subject){
   var out=recorded(store,actor,subject);boolean required=inForce(store,actor).required();
   out.put("required",required);if(!required)out.put("allowed",true);
+  // The patient asked that the record is used for care only: said to the care team, never a stop on care.
+  var since=store.limitedSince(actor,subject);if(since!=null)out.put("useLimitedSince",since.toInstant().toString());
   return out;
  }
  /**

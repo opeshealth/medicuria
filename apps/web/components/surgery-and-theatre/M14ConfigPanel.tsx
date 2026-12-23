@@ -8,7 +8,7 @@ import {w13} from "../drawn-work/words13";
 import {useStaffNames} from "../notes/use-staff-names";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {stateLabel} from "../../lib/clinical/server-message";
-import {LoadFence,CONFIG_CODE,CONFIG_KINDS,CONFIG_PHASES,configKindLabel,errorText,intentKeys,missingConfig,type Locale,type ScreenId} from "../../lib/surgery-and-theatre/theatre-workflow";
+import {LoadFence,CONFIG_CODE,CONFIG_PHASES,configKindLabel,errorText,intentKeys,missingConfig,type Locale,type ScreenId} from "../../lib/surgery-and-theatre/theatre-workflow";
 
 /**
  * Theatre configuration (W3-03): rooms, procedures, surgical safety checklist items, monitoring fields, counts, recovery

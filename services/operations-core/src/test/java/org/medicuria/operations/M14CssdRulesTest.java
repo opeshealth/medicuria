@@ -88,7 +88,7 @@ final class M14CssdRulesTest {
   // The drawn theatre settings (V781, V1070, V1072/V1073, then the team, first count, allergy tick and menu ones) were added after the CSSD three; the incident kinds stay last.
   assertEquals(List.of("cssd_programmes","cssd_sterile_shelf_life_days","cssd_daily_test_required","theatre_list_start_minutes",
    "cssd_set_max_pieces","settings_second_person","theatre_turnover_minutes","theatre_recovery_score_to_leave",
-   "theatre_consent_exception_confirm_hours","theatre_team_roles","m14_consent_valid_days",
+   "theatre_consent_exception_confirm_hours","theatre_exception_before_confirmation","theatre_emergency_may_displace","theatre_team_roles","m14_consent_valid_days",
    "theatre_team_before_entry","theatre_first_count_before_incision","theatre_readiness_check","theatre_medicine_allergy_tick","theatre_ward_manager_menu",
    "theatre_incident_kinds"),keys);
   // The four patient-safety checks ship switched on; only an administrator can turn one off.

@@ -72,7 +72,6 @@ const T={
 } as const;
 type W=(typeof T)[keyof typeof T];
 const fill=(s:string,v:Record<string,string|number>)=>s.replace(/\{(\w+)\}/g,(_,k)=>String(v[k]??""));
-const Dash=({why}:{why:string})=><><span aria-hidden="true">—</span><span className={cx.why}>{why}</span></>;
 function Sheet({icon,title,id,actions,children}:{icon:typeof User;title:string;id:string;actions?:ReactNode;children:ReactNode}){
  return <section className={p.sheet} aria-labelledby={id}><div className={p.sheetHead}><h2 className={p.sheetTitle} id={id}><Ic icon={icon}/>{title}</h2>{actions}</div>{children}</section>;
 }

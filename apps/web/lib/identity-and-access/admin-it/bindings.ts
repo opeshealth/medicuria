@@ -698,11 +698,10 @@ const BACKUPS:Binding={
  acts:{verify:{noReason:true,check:v=>{const x=s(v.res).trim();return x&&x.length<=500?null:"res";},
   run:async (row,v)=>relPost("backups/"+row.key+"/artifact-verification",{restoreReadinessEvidence:s(v.res).trim()})}},
  read:()=>pageList(reliability("GET","backups",{query:{page:0,size:50}})),
- /* Back up now: one encrypted full backup of every configured database (the service's own targets), under the key reference given. */
- toolAdd:{now:[{k:"keyRef",en:"Encryption key reference",fr:"Référence de la clé de chiffrement",type:"text",opts:"",req:true}]},
- tools:{now:async(_items,_ctx,v)=>{
-  const keyRef=s(v?.keyRef).trim();if(!/^[A-Za-z0-9._:-]{1,80}$/.test(keyRef))return {ok:false,code:"keyRef"};
-  const sc=await reliability<{targets?:string[]}>("GET","backup-schedule");if(!sc.ok)return {ok:false,code:sc.code};
+ /* Back up now: one encrypted full backup of every configured database (the service's own targets), with the key the automatic backups use. */
+ tools:{now:async()=>{
+  const sc=await reliability<{targets?:string[];keyRef?:string|null}>("GET","backup-schedule");if(!sc.ok)return {ok:false,code:sc.code};
+  const keyRef=s(sc.data.keyRef);if(!keyRef)return {ok:false,code:"backup_key_unavailable"};
   const targets=sc.data.targets??[];if(!targets.length)return {ok:false,code:"backup_target_unknown"};
   for(const target of targets){const r=await reliability<unknown>("POST","backup-runs",{body:{target,keyRef}});if(!r.ok)return {ok:false,code:r.code};}
   return {ok:true,text:"done"};}},

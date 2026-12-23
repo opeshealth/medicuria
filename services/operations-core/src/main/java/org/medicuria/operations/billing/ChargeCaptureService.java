@@ -19,7 +19,9 @@ public class ChargeCaptureService {
  static final UUID CAPTURE_PRINCIPAL=new UUID(0L,0x19CL);
  /** An automatic charge {@code c} the cashier may collect at once: priced by the capture service, no discount waiting for a decision. An arrival's fee has its own path. */
  static final String READY="(c.status='CALCULATED' AND c.created_by='"+CAPTURE_PRINCIPAL+"'::uuid AND c.source_kind<>'"+ConsultationFeeService.KIND+"' AND c.discount_request_status IS DISTINCT FROM 'PENDING')";
- public record Item(String sourceKind,UUID sourceRef,String sourceCode,String sourceLabel,UUID patientRef,UUID encounterRef,BigDecimal quantity,Instant occurredAt){}
+ public record Item(String sourceKind,UUID sourceRef,String sourceCode,String sourceLabel,UUID patientRef,UUID encounterRef,BigDecimal quantity,Instant occurredAt,UUID prescriptionRef){
+  public Item(String sourceKind,UUID sourceRef,String sourceCode,String sourceLabel,UUID patientRef,UUID encounterRef,BigDecimal quantity,Instant occurredAt){this(sourceKind,sourceRef,sourceCode,sourceLabel,patientRef,encounterRef,quantity,occurredAt,null);}
+ }
 
  private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger(ChargeCaptureService.class);
  private final BillingCore core;
@@ -33,9 +35,23 @@ public class ChargeCaptureService {
  /** Idempotent: a service already stored is left as it is. */
  public boolean record(UUID cell,UUID facility,Item i){
   OperationWorkflow.Actor a=principal(cell,facility);
-  return core.scoped(a,()->core.jdbc.update("INSERT INTO medicuria_operations.m19_billable_items(cell_id,facility_id,source_kind,source_ref,source_code,source_label,patient_ref,encounter_ref,quantity,occurred_at) "+
-   "VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",cell,facility,i.sourceKind(),i.sourceRef(),cut(i.sourceCode(),80),cut(i.sourceLabel(),200),i.patientRef(),i.encounterRef(),i.quantity(),
-   java.sql.Timestamp.from(i.occurredAt()))>0);
+  return core.scoped(a,()->core.jdbc.update("INSERT INTO medicuria_operations.m19_billable_items(cell_id,facility_id,source_kind,source_ref,source_code,source_label,patient_ref,encounter_ref,quantity,occurred_at,prescription_ref) "+
+   "VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",cell,facility,i.sourceKind(),i.sourceRef(),cut(i.sourceCode(),80),cut(i.sourceLabel(),200),i.patientRef(),i.encounterRef(),i.quantity(),
+   java.sql.Timestamp.from(i.occurredAt()),i.prescriptionRef())>0);
+ }
+ /**
+  * A session recorded in a specialty clinic, handed over by the specialty service (event m17.assessment.recorded). Stored once per session, then priced
+  * like every other service; the specialty is its code, so each has its own price (V1337).
+  */
+ public Map<String,Object> specialtySession(Cmd c,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:session_capture");
+  Body b=Body.of(raw,"sessionId","patientRef","specialtyCode","recordedAt");
+  UUID session=b.uuid("sessionId"),patient=b.uuid("patientRef");String specialty=b.code("specialtyCode");Instant at=b.instant("recordedAt");
+  return core.command(c,BillingCore.fingerprint("specialty.session","session",session,"patient",patient,"specialty",specialty,"at",at),()->{
+   boolean added=record(a.cell(),a.facility(),new Item("SPECIALTY",session,specialty,"Specialty session",patient,null,BigDecimal.ONE,at));
+   if(added)core.event(c,"BILLABLE_SERVICE",session,"RECEIVED",null,"UNPRICED",null,Map.of("sourceKind","SPECIALTY","sourceCode",specialty));
+   return Map.of("sessionId",session.toString(),"added",added);
+  });
  }
  /** Which of these source records of one kind are already stored. Read-only; lets a run skip the overlap it has already stored. */
  public Set<UUID> known(UUID cell,UUID facility,String kind,List<UUID> refs){
@@ -104,6 +120,9 @@ public class ChargeCaptureService {
    List<UUID> open=arrival
     ?core.jdbc.queryForList("SELECT account_id FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND visit_ref=? AND patient_ref=? AND status='OPEN'",UUID.class,a.cell(),a.facility(),item.get("source_ref"),patient)
     :core.jdbc.queryForList("SELECT account_id FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND patient_ref=? AND encounter_ref IS NOT DISTINCT FROM ?::uuid AND status='OPEN'",UUID.class,a.cell(),a.facility(),patient,encounter);
+   // The pharmacy does not name the visit: the medicine joins the open account of the patient's last visit, so one payment settles it with the other services.
+   if(open.isEmpty()&&"DISPENSE".equals(kind))open=core.jdbc.queryForList("SELECT account_id FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND patient_ref=? AND encounter_ref IS NOT NULL AND status='OPEN' AND currency=? "+
+    "ORDER BY created_at DESC,account_id LIMIT 1",UUID.class,a.cell(),a.facility(),patient,currency);
    return new Plan(null,code,currency,open.isEmpty()?null:open.getFirst());
   });
   UUID chargeId=plan.existingCharge();
@@ -139,10 +158,11 @@ public class ChargeCaptureService {
    "WHERE l.patient_ref IS NULL OR l.refreshed_at<clock_timestamp()-make_interval(mins=>?) ORDER BY l.refreshed_at NULLS FIRST LIMIT ?",UUID.class,cell,facility,cell,facility,cell,facility,(int)refresh,max);
   });
  }
- public void label(UUID cell,UUID facility,UUID patient,String name){
+ /** The registered name and the hospital patient number; an empty number leaves the one already copied. */
+ public void label(UUID cell,UUID facility,UUID patient,String name,String number){
   OperationWorkflow.Actor a=principal(cell,facility);
-  core.scoped(a,()->core.jdbc.update("INSERT INTO medicuria_operations.m19_patient_labels(cell_id,facility_id,patient_ref,display_name) VALUES(?,?,?,?) "+
-   "ON CONFLICT(cell_id,facility_id,patient_ref) DO UPDATE SET display_name=EXCLUDED.display_name,refreshed_at=clock_timestamp()",cell,facility,patient,cut(name,200)));
+  core.scoped(a,()->core.jdbc.update("INSERT INTO medicuria_operations.m19_patient_labels(cell_id,facility_id,patient_ref,display_name,patient_number) VALUES(?,?,?,?,?) "+
+   "ON CONFLICT(cell_id,facility_id,patient_ref) DO UPDATE SET display_name=EXCLUDED.display_name,patient_number=COALESCE(EXCLUDED.patient_number,medicuria_operations.m19_patient_labels.patient_number),refreshed_at=clock_timestamp()",cell,facility,patient,cut(name,200),number));
  }
 
  // ------------------------------------------------------------------ cashier work lists (complete, paged)

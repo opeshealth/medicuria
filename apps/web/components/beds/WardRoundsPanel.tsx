@@ -1,5 +1,6 @@
 "use client";
 import {uuidV4} from "../../lib/uuid";
+import {BedMark} from "../ui/BedMark";
 import {Activity,AlertTriangle,CheckCircle2,ClipboardCheck,Clock,FileText,HeartPulse,Pill,RefreshCw,Send} from "lucide-react";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {bff} from "../../lib/clinical-bff";
@@ -333,7 +334,7 @@ export function WardRoundsPanel({
      const statusLabel=ds==="overdue"?t.overdue:ds==="soon"?t.dueSoon:ds==="ok"?t.onTrack:t.noFrequency;
      return <button key={b.bedId} type="button" role="listitem" className={bb.roundBedBtn} aria-pressed={isSel} data-due={ds} onClick={()=>selectBed(b)}>
       <div className={bb.roundBedTop}>
-       <span className={bb.roundBedCode}>{b.bed}{b.room?` · ${b.room}`:""}</span>
+       <span className={bb.roundBedCode}><BedMark/>{b.bed}{b.room?` · ${b.room}`:""}</span>
        <span className={bb.roundDueTag} data-due={ds}><Clock size={12} aria-hidden="true"/>{statusLabel}</span>
       </div>
       <div className={bb.roundBedPatient}>{b.patientId?patientLabel(who[b.patientId],lang):"—"}</div>
@@ -352,7 +353,7 @@ export function WardRoundsPanel({
    {selectedBed&&<form className={bb.roundForm} onSubmit={e=>void submitRound(e)}>
     <div className={bb.roundFormHead}>
      <div className={bb.roundFormTopRow}>
-      <strong>{selectedBed.bed} — {selectedBed.patientId?patientLabel(who[selectedBed.patientId],lang):"—"}</strong>
+      <strong><BedMark/>{selectedBed.bed} — {selectedBed.patientId?patientLabel(who[selectedBed.patientId],lang):"—"}</strong>
       <div className={bb.bedsideRow}>
        {bedsideNav("M05-S01",<><FileText size={13} aria-hidden="true"/>{t.chart}</>)}
        {bedsideNav("M06-S01",<><Activity size={13} aria-hidden="true"/>{t.vitals}</>)}
@@ -415,7 +416,7 @@ export function WardRoundsPanel({
    </form>}
    </>;
    return narrow?<DetailPanel open={sheetOpen&&!!selectedBed} onClose={()=>setSheetOpen(false)} closeLabel={lang==="fr"?"Fermer":"Close"} wide
-    title={selectedBed?selectedBed.bed+" — "+(selectedBed.patientId?patientLabel(who[selectedBed.patientId],lang):"—"):t.selectBed}>{roundForm}</DetailPanel>:roundForm;})()}
+    title={selectedBed?<><BedMark/>{selectedBed.bed+" — "+(selectedBed.patientId?patientLabel(who[selectedBed.patientId],lang):"—")}</>:t.selectBed}>{roundForm}</DetailPanel>:roundForm;})()}
   </div>}
 
   {/* Ward Rounding Audit Log */}
@@ -426,7 +427,7 @@ export function WardRoundsPanel({
      <thead>
       <tr>
        <th scope="col">{t.time}</th>
-       <th scope="col">{t.bed}</th>
+       <th scope="col"><BedMark/>{t.bed}</th>
        <th scope="col">{t.patient}</th>
        <th scope="col">{t.type}</th>
        <th scope="col">{t.checks}</th>
@@ -439,7 +440,7 @@ export function WardRoundsPanel({
        const passed=Object.values(r.checks).filter(Boolean).length;
        return <tr key={r.roundId} data-escalated={r.escalationNeeded||undefined} className={r.escalationNeeded?bb.roundEscalated:undefined}>
         <td data-label={t.time} data-time="">{showTime(r.recordedAt)}</td>
-        <td data-label={t.bed} data-time=""><strong>{r.bed}</strong></td>
+        <td data-label={t.bed} data-time=""><strong><BedMark/>{r.bed}</strong></td>
         <td data-label={t.patient} data-primary="">{r.patientId?patientLabel(who[r.patientId],lang):"—"}</td>
         <td data-label={t.type}>{roundTypeLabel(r.roundType)}</td>
         <td data-label={t.checks} data-time=""><CheckCircle2 size={13} aria-hidden="true"/> {passed}/6</td>

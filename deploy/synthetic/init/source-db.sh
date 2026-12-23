@@ -20,6 +20,8 @@ db_for_service() {
     clinical-core) echo clinical_synthetic_test ;;
     insurance-core) echo insurance_synthetic_test ;;
     specialty-core) echo specialty_synthetic_test ;;
+    staff-signin) echo signin_synthetic_test ;;
+    identity) echo identity_synthetic_test ;;
     *) echo "unknown service $1" >&2; return 1 ;;
   esac
 }
@@ -42,4 +44,16 @@ db_for_schema() {
     medicuria_schedule) echo scheduling_synthetic_test ;;
     *) echo "unknown schema $1" >&2; return 1 ;;
   esac
+}
+# The sources of the audit relay as "key|service", one per line, from its registry (services/audit-relay/config/sources.json).
+audit_sources() {
+  sed -n 's/.*"key": *"\([^"]*\)".*"service": *"\([^"]*\)".*/\1|\2/p' "$1"
+}
+# Staff sign-in and the identity database are made by their own one-shots after the service databases. db-init and secrets.sh leave them to audit-links.sh.
+made_later() {
+  case "$1" in staff-signin|identity|signin_synthetic_test|identity_synthetic_test) return 0 ;; *) return 1 ;; esac
+}
+# One source of relay.json: key, database.
+audit_source_json() {
+  printf '{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"medicuria_audit_relay_reader","passwordFile":"/run/medicuria/reader_password"}' "$1" "$2"
 }

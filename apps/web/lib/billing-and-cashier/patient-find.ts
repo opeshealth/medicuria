@@ -1,12 +1,15 @@
 import {classifyQuery} from "../registry/patient-search.ts";
+import {patientNumberSearch} from "../registry/patient-number.mjs";
 /**
  * What the patient search of the cashier, billing and insurance pages asks and how it reads the answer (pure, unit-tested). The registry answers with
  * references only, records every search and limits how often one person searches; the names are read apart, for the patients this person may see.
  */
 export type SearchState="idle"|"busy"|"done"|"denied"|"signin"|"limited"|"short"|"failed";
-/** What to ask for the words typed: the short record number, a phone number or a name. Null when nothing can be searched yet. */
+/** What to ask for the words typed: the patient number (SPH-0000123, also 123), the short code of an older paper, a phone number or a name. Null when nothing can be searched yet. */
 export function patientSearchBody(raw:string):Record<string,string>|null{
  const words=raw.trim();
+ const numbered=patientNumberSearch(words);
+ if(numbered)return numbered;
  if(/^[0-9a-f]{8}$/i.test(words))return {recordPrefix:words.toLowerCase()};
  const q=classifyQuery(words);
  return q.kind==="phone"?{phone:q.phone}:q.kind==="name"?{legalName:q.legalName}:null;

@@ -1,5 +1,6 @@
 "use client";
 import {DateInput} from "../ui/DateInput";
+import {BedMark} from "../ui/BedMark";
 import {ChevronDown,Search as SearchIcon} from "lucide-react";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -7,6 +8,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {readNamesTogether,rememberedName,type NameRecord} from "../../lib/registry/names-together";
 import {classifyQuery,recordNumber} from "../../lib/registry/patient-search";
+import {patientNumber,patientNumberSearch} from "../../lib/registry/patient-number.mjs";
 import css from "./pickers.module.css";
 
 /** M01-M06 patient, encounter, ward and triage-case pickers. They replace free-typed identifiers. Data comes only from authorized same-origin BFF routes, and every
@@ -35,9 +37,11 @@ const text={
 } as const;
 const when=(v:string|null|undefined)=>v?showTime(v):"—";
 
-/** The words typed in the compact search box as one registry search: a record number, a phone, or a name with an optional date of birth after it. Null: too short to search. */
+/** The words typed in the compact search box as one registry search: a patient number, a phone, or a name with an optional date of birth after it. Null: too short to search. */
 function compactSearch(raw:string):Record<string,string>|null{
  const words=raw.trim().replace(/\s+/g," ");
+ const numbered=patientNumberSearch(words);
+ if(numbered)return numbered;
  if(/^[0-9a-f]{8}$/i.test(words))return {recordPrefix:words.toLowerCase()};
  const born=/^(.*\D) (\d{2})\/(\d{2})\/(\d{4})$/.exec(words),q=classifyQuery(born?born[1]:words);
  return q.kind==="phone"?{phone:q.phone}:q.kind==="name"?{legalName:q.legalName,...(born?{dateOfBirth:born[4]+"-"+born[3]+"-"+born[2]}:{})}:null;
@@ -76,7 +80,7 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
    if(live&&d.ok)setNames(p=>({...p,[r.patientId]:{legalName:d.data.legalName??null,dateOfBirth:d.data.dateOfBirth??null}}));
   }
  })();return()=>{live=false;};},[optionKey]);// eslint-disable-line react-hooks/exhaustive-deps
- const rowLabel=(id:string)=>{const d=names[id];return (d?.legalName??t.unnamed)+" · "+(d?.dateOfBirth??"—")+" · "+t.ref+" "+id.slice(0,8).toUpperCase();};
+ const rowLabel=(id:string)=>{const d=names[id];return (d?.legalName??t.unnamed)+" · "+(d?.dateOfBirth??"—")+" · "+recordNumber(id);};
  const known=!value||options.some(r=>r.patientId===value);
  return <div className={css.picker} data-patient-picker={id} role="group" aria-labelledby={id+"-group"}>
   <span id={id+"-group"} className={css.legend}>{label??t.patient}</span>
@@ -89,7 +93,7 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
   <label htmlFor={id} className={css.label}>{t.list}
    <select id={id} value={value} aria-describedby={describedBy} onChange={e=>onChange(e.target.value)}>
     <option value="">{t.none}</option>
-    {!known&&<option value={value}>{detail?.patient===value?(detail.data.legalName??t.unnamed)+" · "+(detail.data.dateOfBirth??"—")+" · ":""}{t.ref+" "+value.slice(0,8).toUpperCase()}</option>}
+    {!known&&<option value={value}>{detail?.patient===value?(detail.data.legalName??t.unnamed)+" · "+(detail.data.dateOfBirth??"—")+" · ":""}{recordNumber(value)}</option>}
     {options.map(r=><option key={r.patientId} value={r.patientId}>{rowLabel(r.patientId)}</option>)}
    </select></label>
   {listNote&&<p className={css.note} role="status">{listNote}</p>}
@@ -261,14 +265,14 @@ export function WardPicker({id,value,onChange,lang="en",label}:{id:string;value:
  * not the same as "no name on record": a read that was refused, failed or found no name leaves the entry without a name and without the mark.
  * A patient already read is not read again when the list changes, and the same read asked by several panels at once is sent once.
  */
-export type PatientIdentity={name:string|null;age:number|null;sex?:string|null;/** Birth date (YYYY-MM-DD) when recorded. */dob?:string|null;
+export type PatientIdentity={name:string|null;age:number|null;sex?:string|null;/** Birth date (YYYY-MM-DD) when recorded. */dob?:string|null;/** The hospital patient number (SPH-0000123); null when this person has not been given it. */number?:string|null;
  /** True only while the registry has not answered yet for this patient. Check it before putting a name in a sentence or acting on a row. */
  loading?:boolean};
 const identityOf=(v:NameRecord):PatientIdentity=>{
  const name=typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null;
  const birth=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?v.dateOfBirth:null,dob=birth?new Date(birth+"T00:00:00Z"):null;
  const age=dob?Math.floor((Date.now()-dob.getTime())/31557600000):Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;
- return {name,age,sex:typeof v.administrativeSex==="string"?v.administrativeSex:null,dob:birth};
+ return {name,age,sex:typeof v.administrativeSex==="string"?v.administrativeSex:null,dob:birth,number:typeof v.patientNumber==="string"?v.patientNumber:patientNumber(String(v.patientId??""))||null};
 };
 const LOADING_IDENTITY:PatientIdentity=Object.freeze({name:null,age:null,loading:true});
 export function usePatientIdentities(patientIds:string[]):Record<string,PatientIdentity>{
@@ -362,7 +366,7 @@ export function BedPicker({id,ward,value,onChange,lang="en"}:{id:string;ward:str
  const current=result.ward===ward;
  const rows=current?result.rows:[];
  const note=current?result.note:(ward?"":copy.pick);
- return <div className={css.picker}><label htmlFor={id} className={css.label}>{copy.label}<select id={id} value={value} disabled={!ward||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.bedId===e.target.value))onChange(e.target.value);}}><option value="">{copy.none}</option>{value&&!rows.some(row=>row.bedId===value)&&<option value={value}>{copy.selected}</option>}{rows.map(bed=><option key={bed.bedId} value={bed.bedId}>{bed.bed}</option>)}</select></label>{note&&<p className={css.note} role="status">{note}</p>}</div>;
+ return <div className={css.picker}><label htmlFor={id} className={css.label}><span><BedMark/>{copy.label}</span><select id={id} value={value} disabled={!ward||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.bedId===e.target.value))onChange(e.target.value);}}><option value="">{copy.none}</option>{value&&!rows.some(row=>row.bedId===value)&&<option value={value}>{copy.selected}</option>}{rows.map(bed=><option key={bed.bedId} value={bed.bedId}>{bed.bed}</option>)}</select></label>{note&&<p className={css.note} role="status">{note}</p>}</div>;
 }
 
 type NoteRow={id:string;status:string;title:string;confidential:boolean};

@@ -68,7 +68,7 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
   if(startsAt===null||endsAt===null){setError(refusalText(lang,"invalid_date"));return;}
   setError("");setBusy(0);setLines(null);
   try{
-   const made=await oneByOne(people,p=>{const d=department(p)!;return prepareAccount({givenName:p.givenName,familyName:p.familyName,staffId:p.staffId??undefined,departmentId:d.id,departmentName:d.name,
+   const made=await oneByOne(people,p=>{const d=department(p)!;return prepareAccount({givenName:p.givenName,familyName:p.familyName,staffId:p.staffId??undefined,staffIdLetters:p.staffId?undefined:d.staffIdLetters,departmentId:d.id,departmentName:d.name,
     jobs:jobsOf(p).filter(j=>j.code).map(j=>({code:j.code,head:j.head&&st.jobs.find(x=>x.code===j.code)?.has_head_rights===true})),startsAt,endsAt});},setBusy);
    const out:Line[]=[];
    // An HR file without a sign-in staff ID gets the one the account received only through the link, so the link is asked for each time.

@@ -37,7 +37,9 @@ public class InsuranceApplication{
   "m20:coverage","m20:eligibility","m20:auth_request","m20:auth_record","m20:claim_prepare","m20:claim_validate",
   "m20:claim_submit","m20:adjudicate","m20:adjudicate_confirm","m20:appeal","m20:appeal_record","m20:settle","m20:cancel",
   // Decides the write-off of a refused claim (drawing 1, Approvals: the finance manager). It never records money received, which is m20:settle.
-  "m20:writeoff_decide");
+  "m20:writeoff_decide",
+  // The reception desk: the recorded cover of one named patient with the insurer's name, to compare with the card in hand. No list, no claim, no amount.
+  "m20:cover_read");
  public static final class Problem extends RuntimeException{
   public final String code;
   public Problem(String code){super(code);this.code=code;}

@@ -84,7 +84,35 @@ components:
         appointmentRef: {type: [string, "null"]}
         source: {type: string, enum: [PORTAL, SCHEDULING]}
         schedulingRead: {type: boolean, description: false when scheduling could not be read and only portal rows are shown}
+    RecordCopies:
+      type: object
+      required: [available, requests]
+      properties:
+        available: {type: boolean, description: false when the hospital takes the request as a message to its records team}
+        requests:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string, format: uuid}
+              status: {type: string, enum: [WAITING, OPENED], description: OPENED once the privacy service holds the case}
+              createdAt: {type: string, format: date-time}
+              openedAt: {type: [string, "null"], format: date-time}
 paths:
+  /me/record-copies:
+    get:
+      summary: Requests for a copy of the record (scope VIEW_RECORD)
+      parameters: [{$ref: '#/components/parameters/Subject'}]
+      responses:
+        '200': {description: Whether the request can be made here and the requests made, content: {application/json: {schema: {$ref: '#/components/schemas/RecordCopies'}}}}
+    post:
+      summary: Ask for a copy of the record. Each request opens one access case at the privacy service; a retry never opens a second one
+      parameters: [{$ref: '#/components/parameters/Key'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {subject: {type: [string, "null"], format: uuid}}}}}}
+      responses:
+        '200': {description: An earlier request still waits; it is the same one, content: {application/json: {schema: {$ref: '#/components/schemas/Result'}}}}
+        '201': {description: Requested, content: {application/json: {schema: {$ref: '#/components/schemas/Result'}}}}
+        '503': {description: record_copy_unavailable, content: {application/json: {schema: {$ref: '#/components/schemas/Problem'}}}}
   /me/care/seen:
     post:
       summary: Mark one My care item as seen (it leaves the list)

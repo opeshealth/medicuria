@@ -125,6 +125,8 @@ function NotifyForm({c,k,after}:{c:Ctx;k:Row;after:()=>void}){
 }
 
 // ---- SUR-F-P10
+/** A period of one week (the end is exclusive): the service sets its due day from the hospital setting when none is typed. */
+const oneWeek=(start?:string,end?:string)=>!!start&&!!end&&Date.parse(end)-Date.parse(start)===7*86400000;
 function Reports({c,programme}:{c:Ctx;programme?:string}){
  const {r,reload}=useData<{items:Row[]}>("sur/reports"+(programme?"?programme="+programme:""));
  const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,reload);
@@ -133,10 +135,10 @@ function Reports({c,programme}:{c:Ctx;programme?:string}){
    :<StateMessage kind="empty" message={c.w("empty")}/>}</Loaded></section>
   <section className={styles.panel}><h2>{c.w("newDraft")}</h2><div className={styles.formGrid}>
    {([["reportCode","Report code","Code du rapport","text"],["orgUnit","Reporting unit","Unité déclarante","text"],["start","Period start","Début de période","date"],["end","Period end (exclusive)","Fin de période (exclue)","date"],
-     ["due","Due at","Échéance","datetime-local"],["conditions","Condition codes, one per line","Codes des affections, un par ligne","text"],["route","Reporting route id (optional)","Identifiant du circuit de rapport (facultatif)","text"]] as const)
+     ["due","Due at (empty for a week: the hospital's report day)","Échéance (vide pour une semaine : le jour de rapport de l'hôpital)","datetime-local"],["conditions","Condition codes, one per line","Codes des affections, un par ligne","text"],["route","Reporting route id (optional)","Identifiant du circuit de rapport (facultatif)","text"]] as const)
     .map(([k,en,fr,t])=><Text key={k} id={"p-"+k} label={L(c,en,fr)} value={f[k]??""} set={v=>setF({...f,[k]:v})} type={t} area={k==="conditions"}/>)}
    <Text id="p-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
-   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||!f.due} onClick={()=>void cmd.run("sur/reports/roster",{reportCode:f.reportCode,orgUnit:f.orgUnit,periodStart:f.start,periodEnd:f.end,
+   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||!f.due&&!oneWeek(f.start,f.end)} onClick={()=>void cmd.run("sur/reports/roster",{reportCode:f.reportCode,orgUnit:f.orgUnit,periodStart:f.start,periodEnd:f.end,
     dueAt:f.due?new Date(f.due).toISOString():null,conditions:lines(f.conditions??""),routeId:f.route||null,reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</section></>;
 }
 function RosterRow({c,x,after}:{c:Ctx;x:Row;after:()=>void}){

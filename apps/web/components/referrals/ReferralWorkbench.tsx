@@ -19,7 +19,7 @@ import {CATALOGUE_REGISTER,DrawnOrClassic} from "../drawn-support/register/Drawn
 import {ArrowRightLeft,Ban,CheckCheck,ChevronsDown,CircleAlert,CircleCheck,CircleX,Clock,FilePlus,FolderCheck,FolderOpen,Hourglass,Inbox,LayoutDashboard,Link2,ListChecks,MessageSquare,MousePointerClick,Printer,RefreshCw,RotateCcw,Send,ShieldCheck,TriangleAlert,Undo2,User,UserCheck,X,type LucideIcon} from "lucide-react";
 import {DrawnCard,DrawnHead,DrawnTabs,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
 import {referralLetterPrintPath} from "../../lib/print-bound/source-links";
-import {api,uuid,code,hex,type Row,type History,type Detail,type Escalation,type Page} from "../../lib/referrals/client";
+import {api,uuid,code,type Row,type History,type Detail,type Escalation,type Page} from "../../lib/referrals/client";
 import {browserReferralIntents,type PendingIntent} from "../../lib/referrals/intents";
 import styles from "./referral-workspace.module.css";
 import {Badge,FacilityDateTimeInput,Field,FormSection,FormActions,Panel,PanelAction,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,InFrontDialog,useInFrontAwareConfirm} from "../dashboards/kit";

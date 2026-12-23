@@ -223,6 +223,28 @@ final class AdtWorkflowPgIntegrationTest {
   assertEquals(1L,count("SELECT count(*) FROM encounter_outcomes WHERE encounter_id=? AND second_person_required IS FALSE AND confirmed_by=proposed_by",enc));
  }
 
+ /** V1330: a signed death is declared at the civil registry and coded in revisions; the signed confirmation stays as it is, and a year holds only its own deaths. */
+ @Test void aSignedDeathIsDeclaredAndCodedInRevisionsAndReadByYear()throws Exception{
+  ready();fixtures();UUID p=patient(who(CHARGE_DEATH)),enc=UUID.randomUUID(),death=UUID.randomUUID(),cmd=UUID.randomUUID();
+  var a=new TrustedAccessContext(tenant,fac,UUID.randomUUID(),CHARGE_DEATH,Set.of(p));var s=adt(a,new FakeGateway());
+  try(Connection c=admin()){exec(c,"INSERT INTO death_confirmations(tenant_id,facility_id,confirmation_id,encounter_id,patient_id,command_id,identity_confirmed,examined_by_confirmer,no_signs_of_life,cause_direct,manner_code,witness_name,content_digest,confirmed_by,confirmed_at) VALUES(?,?,?,?,?,?,true,true,true,'Pneumonia','NATURAL','A. Witness','digest',?,?)",
+   tenant,fac,death,enc,p,UUID.randomUUID(),a.actorId(),Timestamp.from(now));}
+  LocalDate day=LocalDate.ofInstant(now,ZoneOffset.UTC);
+  var first=new AdtWorkflowJdbc.CivilRegistration(0,day,"ACT 1","Douala",null,null,"j18.9");
+  assertNull(s.deathRegister(a,now.minusSeconds(5),now.plusSeconds(5),10).getFirst().civil());
+  refused("permission_denied",()->s.registerDeath(who(NURSE),UUID.randomUUID(),death,first,day,now));
+  refused("not_found",()->s.registerDeath(who(CHARGE),UUID.randomUUID(),death,first,day,now));
+  refused("invalid_civil_registration",()->s.registerDeath(a,UUID.randomUUID(),death,new AdtWorkflowJdbc.CivilRegistration(0,null,null,null,null,null,null),day,now));
+  assertEquals(1,s.registerDeath(a,cmd,death,first,day,now).revision());
+  assertEquals(1,s.registerDeath(a,cmd,death,first,day,now).revision(),"a repeated command writes nothing");
+  refused("stale_revision",()->s.registerDeath(a,UUID.randomUUID(),death,first,day,now));
+  assertEquals(2,s.registerDeath(a,UUID.randomUUID(),death,new AdtWorkflowJdbc.CivilRegistration(1,day,"ACT 1","Douala I",null,null,"J18.9"),day,now).revision());
+  var row=s.deathRegister(a,now.minusSeconds(5),now.plusSeconds(5),10).getFirst();
+  assertEquals("Douala I",row.civil().registryOffice());assertEquals("J18.9",row.civil().codeUnderlying());assertEquals("Pneumonia",row.causeDirect());
+  assertTrue(s.deathRegister(a,now.plusSeconds(5),now.plusSeconds(9),10).isEmpty());
+  try(Connection c=admin()){assertThrows(SQLException.class,()->exec(c,"UPDATE death_civil_registrations SET act_number='X' WHERE confirmation_id=?",death));}
+ }
+
  @Test void consentEvidenceIsAppendOnlyReplaySafeAndNeedsARealEncounter()throws Exception{
   ready();fixtures();var nurse=who(NURSE);UUID p=patient(nurse),enc=UUID.randomUUID();var g=new FakeGateway();var s=adt(nurse,g);
   refused("encounter_unverified",()->s.recordConsent(nurse,UUID.randomUUID(),enc,p,"GRANTED","PATIENT","CONSENT-FORM #D-1",now));

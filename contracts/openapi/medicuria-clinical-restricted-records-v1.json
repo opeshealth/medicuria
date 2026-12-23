@@ -1,0 +1,1140 @@
+{
+  "openapi": "3.1.0",
+  "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
+  "info": {
+    "title": "Medicuria restricted records",
+    "version": "1.0.0",
+    "description": "The privacy officer marks a patient's record; whoever opens a part of it is asked for a reason, which holds for the hours the hospital chose.\n\nA reading (GET) of a part of a record that carries the header `X-Record-Reason: ask` is answered with 409 `reason_required` and the `patientId` when the record is marked and the caller has given no reason within those hours. The front end records the reason here and reads again. A reading without the header is given, and the opening is recorded without a reason. A record without a mark is read as before, and nobody is refused."
+  },
+  "servers": [
+    {
+      "url": "https://{cellHost}",
+      "description": "The hospital's clinical service. Paths below are complete.",
+      "variables": {
+        "cellHost": {
+          "default": "hospital.example.invalid"
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Restricted records",
+      "description": "Marks, reasons and openings."
+    }
+  ],
+  "paths": {
+    "/api/v1/clinical/restricted-records": {
+      "get": {
+        "operationId": "listRestrictedRecords",
+        "tags": [
+          "Restricted records"
+        ],
+        "summary": "The marked records",
+        "description": "The records in force, newest mark first (200 at most), with the settings.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "record:restrict"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "The marked records.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestrictedRecords"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not in the agreed form. Codes: invalid_request.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid bearer. Codes: authentication_required.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the right. Codes: permission_denied.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service cannot answer now. Codes: unavailable.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/restricted-records/settings": {
+      "get": {
+        "operationId": "readRestrictedRecordSettings",
+        "tags": [
+          "Restricted records"
+        ],
+        "summary": "Whether a reason is asked and how long it holds",
+        "description": "Version 0 is the default: asked, 12 hours.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "record:restrict",
+            "clinical:workflow_rules"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "The settings in force.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not in the agreed form. Codes: invalid_request.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid bearer. Codes: authentication_required.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the right. Codes: permission_denied.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service cannot answer now. Codes: unavailable.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "changeRestrictedRecordSettings",
+        "tags": [
+          "Restricted records"
+        ],
+        "summary": "Change the settings",
+        "description": "A value left out stays as it is. Every change is a new version with the person, the time and the reason.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "clinical:workflow_rules"
+          ]
+        },
+        "x-retry": {
+          "strategy": "commandId",
+          "afterLostReply": "Send the same request with the same commandId."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings now in force.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not in the agreed form. Codes: invalid_request.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid bearer. Codes: authentication_required.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the right. Codes: permission_denied.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Codes: command_id_reused, stale_revision.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Codes: invalid_request.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service cannot answer now. Codes: unavailable.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/restricted-records/{patientId}/openings": {
+      "parameters": [
+        {
+          "name": "patientId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "listRestrictedRecordOpenings",
+        "tags": [
+          "Restricted records"
+        ],
+        "summary": "Who opened a marked record",
+        "description": "Newest first, 200 at most. An opening without a reasonCode was given to a screen or service that cannot ask.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "record:restrict"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "The openings.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Openings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not in the agreed form. Codes: invalid_request.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid bearer. Codes: authentication_required.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the right. Codes: permission_denied.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service cannot answer now. Codes: unavailable.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/restricted-records/{patientId}/mark": {
+      "parameters": [
+        {
+          "name": "patientId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "markRestrictedRecord",
+        "tags": [
+          "Restricted records"
+        ],
+        "summary": "Mark a record, or take the mark away",
+        "description": "Entries are only ever added.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "record:restrict"
+          ]
+        },
+        "x-retry": {
+          "strategy": "commandId",
+          "afterLostReply": "Send the same request with the same commandId."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The same command was already stored.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkReceipt"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The mark is set or taken away.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not in the agreed form. Codes: invalid_request.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid bearer. Codes: authentication_required.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the right. Codes: permission_denied.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codes: not_found.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Codes: already_restricted, not_restricted, command_id_reused.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Codes: invalid_request.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service cannot answer now. Codes: unavailable.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/restricted-records/{patientId}/reasons": {
+      "parameters": [
+        {
+          "name": "patientId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "giveRestrictedRecordReason",
+        "tags": [
+          "Restricted records"
+        ],
+        "summary": "Say why the record is opened",
+        "description": "Any signed-in member of staff. It opens nothing by itself: every reading still checks its own right.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-retry": {
+          "strategy": "commandId",
+          "afterLostReply": "Send the same request with the same commandId."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reason"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "recorded is false when the record is not marked, so no reason is needed.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReasonReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not in the agreed form. Codes: invalid_request.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid bearer. Codes: authentication_required.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Codes: command_id_reused.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Codes: invalid_request.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service cannot answer now. Codes: unavailable.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The staff member's access token, verified by the service. The hospital, facility, staff member and permissions are taken from it and from the staff roster, never from the request."
+      }
+    },
+    "headers": {
+      "X-Request-ID": {
+        "description": "An identifier the service generates for this answer, for support and tracing. It is never taken from the request.",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/Uuid"
+        }
+      }
+    },
+    "schemas": {
+      "Uuid": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        "description": "A UUID in lowercase."
+      },
+      "Problem": {
+        "type": "object",
+        "description": "The body of every refusal. `status` repeats the HTTP status; `code` is a fixed word a screen can act on. There is no free text and no patient detail.",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "code"
+        ],
+        "properties": {
+          "status": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[a-z_]{2,64}$"
+          }
+        }
+      },
+      "ReasonRequired": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "code",
+          "patientId"
+        ],
+        "properties": {
+          "status": {
+            "type": "integer",
+            "const": 409
+          },
+          "code": {
+            "type": "string",
+            "const": "reason_required"
+          },
+          "patientId": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        },
+        "description": "The answer of a reading of a marked record that asked with `X-Record-Reason: ask`."
+      },
+      "Settings": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "askReason",
+          "reasonHours"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "askReason": {
+            "type": "boolean"
+          },
+          "reasonHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168
+          }
+        }
+      },
+      "SettingsChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "reasonCode"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "reasonCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+          },
+          "askReason": {
+            "type": "boolean"
+          },
+          "reasonHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "RestrictedRecord": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "patientId",
+          "version",
+          "reasonCode",
+          "note",
+          "setBy",
+          "setAt",
+          "openings"
+        ],
+        "properties": {
+          "patientId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reasonCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "setBy": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "setAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "openings": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "RestrictedRecords": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "askReason",
+          "reasonHours",
+          "records",
+          "listCap"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "askReason": {
+            "type": "boolean"
+          },
+          "reasonHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168
+          },
+          "records": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/RestrictedRecord"
+            }
+          },
+          "listCap": {
+            "type": "integer",
+            "const": 200
+          }
+        }
+      },
+      "Opening": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "openingId",
+          "actorId",
+          "reasonCode",
+          "note",
+          "openedAt"
+        ],
+        "properties": {
+          "openingId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "actorId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "reasonCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Openings": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "patientId",
+          "openings",
+          "listCap"
+        ],
+        "properties": {
+          "patientId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "openings": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/Opening"
+            }
+          },
+          "listCap": {
+            "type": "integer",
+            "const": 200
+          }
+        }
+      },
+      "MarkChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "restricted",
+          "reasonCode"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "restricted": {
+            "type": "boolean"
+          },
+          "reasonCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        }
+      },
+      "MarkReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "patientId",
+          "restricted",
+          "version",
+          "replayed"
+        ],
+        "properties": {
+          "patientId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "restricted": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Reason": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "reasonCode"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "reasonCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        }
+      },
+      "ReasonReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "patientId",
+          "recorded"
+        ],
+        "properties": {
+          "patientId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "recorded": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

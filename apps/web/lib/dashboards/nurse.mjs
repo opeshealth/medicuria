@@ -1,4 +1,5 @@
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {shownPatientNumber} from "../registry/patient-number.mjs";
 import {allergyName,allergyWords,readAllergySummary} from "../allergies/allergy-reading.mjs";
 // Nursing role home (G-S04) for the ward nurse, the ward manager / charge nurse and the administering nurse.
 // Every row comes from an existing authorised BFF list route; each read is re-authorised by its service. Nothing is invented:
@@ -143,7 +144,8 @@ export const hasRows=s=>s?.phase==="ready"||s?.phase==="empty";
 
 // ---------------------------------------------------------------- display helpers
 /** A short, non-identifying reference for a row; never a substitute for checking two identifiers on the record. */
-export function patientRef(id){return validId(id)?id.slice(0,4).toUpperCase()+"-"+id.slice(4,8).toUpperCase():"—";}
+/** The hospital patient number; a dash while it is not known. */
+export function patientRef(id){return shownPatientNumber(id);}
 const DAY=86400000;
 /** Local calendar day [start,end) of now. */
 export function dayWindow(now=new Date()){const s=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();return [s,s+DAY];}

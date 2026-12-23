@@ -227,6 +227,7 @@ class ReferralStatisticsPgIntegrationTest{
   assertEquals("stale_version",problem(()->s.change(configurer,ReferralStatisticsSettings.REASON_GROUPS,change(Map.of("SPECIALIST_REVIEW","GROUP_B"),0))));
   var second=s.change(configurer,ReferralStatisticsSettings.REASON_GROUPS,change(Map.of("SPECIALIST_REVIEW","GROUP_A","DIAGNOSTIC_IMAGING","GROUP_B"),1));
   assertEquals(2L,second.get("version"));assertEquals(Boolean.TRUE,second.get("canEdit"));
+  assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_referral.audit_events WHERE action='STATISTICS_SETTING_CHANGED' AND actor_id=?",Long.class,configurer.id()),"each change has its audit row, the replay adds none");
 
   var after=read(statistician);
   assertTrue(list(after,"notCaptured").stream().noneMatch(g->"referrals.by_reason_group".equals(g.get("key"))));

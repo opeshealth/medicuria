@@ -30,4 +30,5 @@ ALTER TABLE medicuria_programmes.sur_condition_catalogue FORCE ROW LEVEL SECURIT
 CREATE POLICY sur_condition_catalogue_read ON medicuria_programmes.sur_condition_catalogue FOR SELECT TO medicuria_programmes_runtime USING (true);
 REVOKE ALL ON medicuria_programmes.sur_condition_catalogue FROM PUBLIC;
 GRANT SELECT ON medicuria_programmes.sur_condition_catalogue TO medicuria_programmes_runtime;
+SELECT medicuria_programmes_fence.m39_attach_cell_write_fence();
 COMMIT;

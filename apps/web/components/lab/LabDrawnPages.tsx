@@ -6,6 +6,7 @@
  * one-command-per-intent posts. Data comes only from the laboratory service; a drawn block with no read keeps its drawn place and says in
  * one quiet line that it is not available yet. No number is made up and no button pretends to work.
  */
+import {formatMinor} from "../../lib/billing-and-cashier/format";
 import {useCallback,useEffect,useMemo,useState,type CSSProperties,type ReactNode} from "react";
 import {Check,ChevronLeft,ChevronRight,ClipboardCheck,Clock4,FileText,Pencil,Phone,Plus,Send,X} from "lucide-react";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -130,15 +131,16 @@ const words=(v:unknown)=>Array.isArray(v)?v.map(s).filter(Boolean):[];
  * ACTIVE tariff prices of those charge codes. null while reading; "refused" when billing does not open its configuration to this job (the
  * drawn dash and the reason stay). Nothing is priced here: the amount is billing's own.
  */
-function useLabTestPrices():Map<string,Price>|null|"refused"{
+function useLabTestPrices(lang:"en"|"fr"):Map<string,Price>|null|"refused"{
  const [v,setV]=useState<Map<string,Price>|null|"refused">(null);
  useEffect(()=>{let live=true;void (async()=>{
-  const fmt=(minor:number,cur:string):Price=>{let dp=0;try{dp=new Intl.NumberFormat("en",{style:"currency",currency:cur}).resolvedOptions().maximumFractionDigits??0;}catch{dp=0;}
-   return {text:(minor/10**dp).toLocaleString(undefined,{minimumFractionDigits:dp,maximumFractionDigits:dp})+" "+cur,amount:(minor/10**dp).toFixed(dp),currency:cur};};
+  // The hospital's own name and grouping, as at the cashier ("13 000 FCFA"); a row without a name shows the ISO code.
+  const fmt=(minor:number,cur:string,name?:unknown):Price=>{let dp=0;try{dp=new Intl.NumberFormat("en",{style:"currency",currency:cur}).resolvedOptions().maximumFractionDigits??0;}catch{dp=0;}
+   return {text:formatMinor(Math.round(minor),dp,s(name)||cur,lang),amount:(minor/10**dp).toFixed(dp),currency:cur};};
   // First the laboratory's own price read (GET lab-test-prices: LAB_TEST prices only, open to lab:read); then the full billing configuration.
   const own=await billingCall<Row[]>("GET","lab-test-prices");
   if(!live)return;
-  if(own.ok&&Array.isArray(own.data)){const out=new Map<string,Price>();for(const p of own.data){const minor=Number(p.amountMinor);if(Number.isFinite(minor)&&!out.has(s(p.testCode)))out.set(s(p.testCode),fmt(minor,s(p.currency)));}setV(out);return;}
+  if(own.ok&&Array.isArray(own.data)){const out=new Map<string,Price>();for(const p of own.data){const minor=Number(p.amountMinor);if(Number.isFinite(minor)&&!out.has(s(p.testCode)))out.set(s(p.testCode),fmt(minor,s(p.currency),lang==="fr"?p.currencyNameFr:p.currencyNameEn));}setV(out);return;}
   const [maps,prices]=await Promise.all([billingCall<Row[]>("GET","config/service-tariffs"),billingCall<Row[]>("GET","config/tariff-prices")]);
   if(!live)return;
   if(!maps.ok||!prices.ok||!Array.isArray(maps.data)||!Array.isArray(prices.data)){setV("refused");return;}
@@ -155,7 +157,7 @@ function useLabTestPrices():Map<string,Price>|null|"refused"{
   const out=new Map<string,Price>();
   for(const m of maps.data){if(s(m.status)==="ACTIVE"&&s(m.source_kind)==="LAB_TEST"){const x=price.get(s(m.charge_code));if(x)out.set(s(m.source_code),x);}}
   setV(out);
- })();return()=>{live=false;};},[]);
+ })();return()=>{live=false;};},[lang]);
  return v;
 }
 
@@ -182,7 +184,7 @@ function TestCatalog({t}:{t:LabPageText}){
  const [sampleTypes,setSampleTypes]=useState(false),[onePerson,setOnePerson]=useState(false);
  useEffect(()=>{let live=true;void get<{showSampleTypesTab?:unknown;retireSecondPerson?:unknown}>("lab-settings",true).then(r=>{if(live){setSampleTypes(r?.showSampleTypesTab===true);setOnePerson(r?.retireSecondPerson===false);}});return()=>{live=false;};},[get]);
  const staff=useStaffNames();
- const prices=useLabTestPrices(),maySetPrice=useMaySetPrice();
+ const prices=useLabTestPrices(own),maySetPrice=useMaySetPrice();
  const priceOf=(r:Row)=>prices instanceof Map?prices.get(s(r.testCode))?.text??"—":"—";
  // Proposals to retire (GET config/retirements): they wait on the same tab as the other proposals, for another person's decision.
  const [retiring,setRetiring]=useState<Row[]|null>(null),[retiringFailed,setRetiringFailed]=useState(false);

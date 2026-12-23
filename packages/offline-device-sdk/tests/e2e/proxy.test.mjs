@@ -10,11 +10,12 @@ import {join, dirname} from "node:path";
 import {cpSync, mkdirSync, rmSync, writeFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {Rig, ISSUER, AUDIENCE, ORIGIN} from "../live/rig.mjs";
+import {neededFiles} from "./web-files.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "..", "..", "..", "..");
 const realWeb = join(repo, "apps", "web");
-// A minimal Next app made of VERBATIM COPIES of the real route handlers and their libraries. The full apps/web tree is not used because its instrumentation hook
+// A minimal Next app made of VERBATIM COPIES of the real route handlers and every file they import (web-files.mjs). The full apps/web tree is not used because its instrumentation hook
 // (P03 identity bootstrap, owned by the integration lead) does not bundle under every Next version; this keeps the test about the offline routes only.
 const web = join(repo, ".e2e-shadow");
 const SHADOW_FILES = ["app/api/offline/proxy/[...segments]/route.ts", "app/api/operations/auth/verified-session/route.ts", "lib/operations-auth.ts", "lib/service-token.ts", "lib/service-token-exchange.mjs", "lib/operations-verified-session.mjs", "lib/verified-oidc-session.mjs", "lib/offline/proxy-policy.ts"];
@@ -41,7 +42,7 @@ const tok = (who, perms, o = {}) => rig.token({sub: ids[who], ...A, perms, ...o}
 before(async () => {
  if (!RUN) return;
  rmSync(web, {recursive: true, force: true});
- for (const f of SHADOW_FILES) { mkdirSync(dirname(join(web, f)), {recursive: true}); cpSync(join(realWeb, f), join(web, f)); }
+ for (const f of neededFiles(realWeb, SHADOW_FILES)) { mkdirSync(dirname(join(web, f)), {recursive: true}); cpSync(join(realWeb, f), join(web, f)); }
  writeFileSync(join(web, "package.json"), JSON.stringify({name: "m38-e2e-shadow", private: true}));
  writeFileSync(join(web, "next.config.js"), "module.exports = {};");
  await rig.start();

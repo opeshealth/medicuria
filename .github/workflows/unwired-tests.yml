@@ -43,7 +43,7 @@ jobs:
         run: |
           node --test             tests/idle_lock_keeps_work.test.mjs tests/session_state.test.mjs tests/pharmacy_selling_unit.test.mjs tests/pharmacy_medicines_list_access.test.mjs tests/pharmacy_technician_dispensing.test.mjs tests/pharmacy_release_acknowledgements.test.mjs tests/adt_commands_bff.test.mjs \
             tests/app_shell_web.test.mjs tests/pharmacy_witness_pin.test.mjs tests/pharmacy_dose_line.test.mjs tests/prescribe_again.test.mjs tests/triage_limit_reminder.test.mjs tests/steady_reads.test.mjs tests/first_day_setup.test.mjs tests/rule_package_approval_setting.test.mjs \
-            tests/clinical_bff_csrf.test.mjs tests/unread_results_and_open_orders.test.mjs \
+            tests/clinical_bff_csrf.test.mjs tests/unread_results_and_open_orders.test.mjs tests/results_reach_doctor.test.mjs \
             tests/clinical_admission_same_origin.test.mjs \
             tests/dark_theme_preview_gate.test.mjs \
             tests/ui_prototype_catalog_gate.test.mjs \
@@ -62,7 +62,7 @@ jobs:
             tests/m18_portal_page_docs.test.mjs \
             tests/m19_billing_frontend.test.mjs \
             tests/stores_request_in_inventory.test.mjs \
-            tests/service_charges_to_cashier.test.mjs \
+            tests/payment_before_service.test.mjs tests/service_charges_to_cashier.test.mjs \
             tests/m23_no_duplicate_transitions.test.mjs \
             tests/m29_hierarchy_screens.test.mjs \
             tests/m31_template_designer.test.mjs \
@@ -70,6 +70,9 @@ jobs:
             tests/m32_privacy_governance_web.test.mjs \
             tests/m34_audit_governance_web.test.mjs \
             tests/m34_proxy_policy_wiring.test.mjs \
+            tests/activity_log.test.mjs \
+            tests/activity_log_job_rights.test.mjs \
+            tests/own_job_rights_and_critical_alert.test.mjs \
             tests/m36_proxy_policy.test.mjs \
             tests/m38_native_adapters_wiring.test.mjs \
             tests/m38_queue_enrollment_web.test.mjs \
@@ -131,6 +134,7 @@ jobs:
             tests/consultation_lab_test_names.test.mjs \
             tests/consultation_patient_summary.test.mjs \
             tests/consultation_patient_card.test.mjs \
+            tests/consultation_one_page.test.mjs \
             tests/identity_document_required.test.mjs \
             tests/triage_news.test.mjs \
             tests/ward_round.test.mjs \
@@ -204,7 +208,7 @@ jobs:
             tests/settings_cash_denominations.test.mjs \
             tests/settings_editor_value_types.test.mjs \
             tests/settings_view_address.test.mjs \
-            tests/hr_signin_link.test.mjs tests/first_payroll_and_pin_reset.test.mjs \
+            tests/hr_signin_link.test.mjs tests/release_deploy.test.mjs tests/first_payroll_and_pin_reset.test.mjs \
             tests/staff_signin_profile.test.mjs \
             tests/statistics_data_layer.test.mjs \
             tests/statistics_paper_registers.test.mjs \
@@ -219,7 +223,7 @@ jobs:
             tests/triage_dashboard.test.mjs \
             tests/triage_stations.test.mjs \
             tests/waiting_for_triage.test.mjs \
-            tests/registration_triage_workflow.test.mjs \
+            tests/registration_triage_workflow.test.mjs apps/web/lib/emergency-case-events.test.mjs \
             tests/ui_audit_v2_css_guards.test.mjs
       - name: Node contract tests wired 2026-12-19 (drawn pages, source and static checks, each run locally first)
         run: |
@@ -248,6 +252,9 @@ jobs:
             tests/m12_imaging_workflow_rules.test.mjs \
             tests/m18_portal_drawn.test.mjs \
             tests/my_capabilities_read.test.mjs \
+            tests/director_workspace_acts_on_the_clicked_record.test.mjs \
+            tests/nurse_drawn_icons.test.mjs \
+            tests/plain_record_addresses.test.mjs \
             tests/nurse_drawn_tasks.test.mjs \
             tests/nurse_enable_controls.test.mjs \
             tests/nurse_medication_round.test.mjs \
@@ -261,10 +268,11 @@ jobs:
             tests/pharmacy_receive_delivery.test.mjs \
             tests/pharmacy_expired_and_controlled.test.mjs \
             tests/wf10_handoffs.test.mjs \
+            tests/restricted_records.test.mjs tests/review_notice_and_record_copy.test.mjs \
             tests/programmes_doctor_access.test.mjs \
-            tests/public_hospital_identity.test.mjs \
-            tests/drawn_home_areas.test.mjs tests/drawn_pages_figures.test.mjs tests/note_signed_alone.test.mjs tests/safety_checks_are_settings.test.mjs tests/maternity_babies_pressure_theatre.test.mjs tests/doctor_finishes_alone.test.mjs tests/session_memory.test.mjs \
-            tests/print_lists_administration.test.mjs tests/print_lists_billing.test.mjs tests/print_lists_imaging.test.mjs tests/print_lists_laboratory.test.mjs tests/print_lists_people.test.mjs tests/print_lists_pharmacy.test.mjs tests/print_lists_stores.test.mjs tests/print_lists_wards.test.mjs tests/hospital_stay_repairs.test.mjs tests/discharge_waits_for_cashier.test.mjs
+            tests/public_hospital_identity.test.mjs tests/patient_number_web.test.mjs \
+            tests/drawn_home_areas.test.mjs tests/drawn_pages_figures.test.mjs tests/note_signed_alone.test.mjs tests/safety_checks_are_settings.test.mjs tests/maternity_babies_pressure_theatre.test.mjs tests/child_health_and_specialty_record.test.mjs tests/doctor_finishes_alone.test.mjs tests/session_memory.test.mjs \
+            tests/print_lists_administration.test.mjs tests/print_lists_billing.test.mjs tests/print_lists_imaging.test.mjs tests/print_lists_laboratory.test.mjs tests/print_lists_people.test.mjs tests/print_lists_pharmacy.test.mjs tests/print_lists_stores.test.mjs tests/print_lists_wards.test.mjs tests/print_lists_downtime.test.mjs tests/hospital_stay_repairs.test.mjs tests/discharge_waits_for_cashier.test.mjs
       - name: Facility settings register and hardcoded values guard
         run: |
           python3 tools/check_hardcoded_settings.py

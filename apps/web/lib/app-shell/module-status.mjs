@@ -34,7 +34,8 @@ export function moduleStatus(module,env,session,exchange){
 }
 // Every staff member may hold their own workday grants (m24:self_*, for example self_gate_scan and self_workday_read). Those
 // open the personal workday screens only, so they never count as access to the HR module unless a prefix names them itself.
-const SELF_SERVICE=/^m24:self_/;
+// The right to read the activity log (m34:activity_*) opens that one page, for heads of department and IT too: it is not access to the audit module.
+const SELF_SERVICE=/^m24:self_|^m34:activity_/;
 const holds=(permissions,prefixes)=>permissions.some(p=>prefixes.some(prefix=>p.startsWith(prefix)&&(!SELF_SERVICE.test(p)||SELF_SERVICE.test(prefix))));
 
 /**
@@ -52,6 +53,8 @@ const FEATURES=Object.freeze({
  "M26.prescribe":["nutrition",["m26:order_prescribe"]],
  "M27.intake":["operations",["m27:intake"]],
  "M27.review":["operations",["m27:review","m27:authorize"]],
+ "M34.activity":["audit",["m34:activity_"]],
+ "M34.activityAll":["audit",["m34:activity_all"]],
  "M34.exports":["audit",["m34:export_request","m34:export_review"]],
  "M34.holds":["audit",["m34:hold_read"]],
  "M34.retention":["audit",["m34:retention_request","m34:retention_review"]],
@@ -89,10 +92,12 @@ const READS=Object.freeze({
  "read.accessRequests":["operations",["m33:grant_request","m33:grant_approve"]],
  "read.inbox":["operations",["m37:inbox"]],
  "read.hospitalSettings":["operations",["m29:settings_manage"]],
+ "read.restrictedSpecialty":["specialty",["m17:restricted_specialty"]],
+ "read.programmeFollowUp":["programmes",["programmes:followup:read"]],
  "read.programmeCoverage":["programmes",["programmes:coverage:read"]],
  "read.programmeFinance":["programmes",["programmes:finance:read"]],
  "read.hrStaff":["hr",["m24:staff_read"]],
- "read.hrAttendance":["hr",["m24:attendance_review"]],
+ "read.hrAttendance":["hr",["m24:attendance_review","m24:attendance_read"]],
  "read.hrAttendanceImports":["hr",["m24:attendance_review","m24:attendance_capture"]],
  "read.hrProfileReviews":["hr",["m24:staff_approve"]],
  "read.hrVisitors":["hr",["m24:gate_record","m24:visitor_read"]],

@@ -89,7 +89,7 @@ HANDLERS = {
         "source": "triage/ReceptionQueueHttpHandler.java",
         # a Spring MVC controller (its own @RequestMapping): the composition root hands it to the server in the list of controllers
         "wired": "new org.medicuria.triage.ReceptionQueueHttpHandler(",
-        "listed": ",receptionQueue),Map.of());",
+        "listed": ",receptionQueue,handOffs),Map.of());",
         "paths": ["/triage/reception-queue", "/triage/reception-queue/{entryId}"],
         # status(code) answers the store's database refusals mapped by SafetySql (forbidden, lock_timeout, unavailable, ...)
         "also": [("safety/SafetySql.java", r'->\s*"([a-z_]+)";')],
@@ -527,7 +527,7 @@ class Routes(unittest.TestCase):
             "commands": ('if(!"POST".equals(x.getRequestMethod()))return 405;', {"post"}, "invalid_request"),
             "triage-read": ('if(!"GET".equals(x.getRequestMethod()))return 405;', {"get"}, "invalid_request"),
             "facility-queue": ('if(!"GET".equals(x.getRequestMethod())){fail(x,405,"method_not_allowed",rid);return;}', {"get"}, "method_not_allowed"),
-            "consultation": ('if(read?point!=null||entry!=null&&!clinical:!"POST".equals(method)||resolve||candidates||clinical||"my-stages".equals(home)||read&&"returns".equals(home)){refuse(x,405,"method_not_allowed",rid);return;}', None, "method_not_allowed"),
+            "consultation": ('if(read?point!=null||entry!=null&&!clinical:!"POST".equals(method)||resolve||candidates||clinical||"my-stages".equals(home)||home!=null&&home.startsWith("earlier-visits/")||read&&"returns".equals(home)){refuse(x,405,"method_not_allowed",rid);return;}', None, "method_not_allowed"),
             "consultation-patients": ('if(!"GET".equals(x.getRequestMethod())){refuse(x,405,"method_not_allowed",rid);return;}', {"get"}, "method_not_allowed"),
             "reception-queue": ('if(read?entry!=null:!"POST".equals(method)||entry==null){refuse(x,405,"method_not_allowed",rid);return;}', None, "method_not_allowed"),
             "provisioning": ('if(!x.getRequestMethod().equals("POST")){reply(x,405,"method_not_allowed",rid);return;}', {"post"}, "method_not_allowed"),
@@ -955,7 +955,7 @@ class Enumerations(unittest.TestCase):
         mapping = self.schemas["NoteCommand"]["discriminator"]["mapping"]
         self.assertEqual(list(mapping), ["note.create_draft", "note.title_draft", "note.set_section", "note.mark_confidential"])
         notes = java("longitudinal/NoteActions.java")
-        screen = (ROOT / "apps/web/components/consultation/drawer-commands.ts").read_text(encoding="utf-8")
+        screen = (ROOT / "apps/web/lib/consultation/visit-note.mjs").read_text(encoding="utf-8")
         inputs = {"note.create_draft": {"noteId"}, "note.title_draft": {"noteId", "title"}, "note.set_section": {"noteId", "section", "text"}, "note.mark_confidential": {"noteId", "confidential"}}
         for operation, ref in mapping.items():
             with self.subTest(operation=operation):

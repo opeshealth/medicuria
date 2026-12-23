@@ -124,6 +124,7 @@ public final class WardSetupJdbc {
    Setup now=setupRow(c,ward,true);
    if(now.revision()!=expectedRevision)throw new BedOccupancyJdbc.Refused("stale_revision");
    exec(c,"UPDATE ward_units SET floor_label=?,wing_label=?,ward_number=?,revision=revision+1 WHERE ward_id=?",d.floor(),d.wing(),d.wardNumber(),ward);
+   FacilityAudit.done(c,a,null,"M04","ward.details_changed",ward);
    return expectedRevision+1;
   });
  }

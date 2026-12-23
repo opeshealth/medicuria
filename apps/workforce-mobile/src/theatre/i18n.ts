@@ -1,10 +1,9 @@
-import { ApiError } from '../api/client';
-import { NotInMedicuria } from '../medicuria/gateway';
+import { answerCode, answerWords } from '../ward/answers';
 import { useA11y } from '../a11y/A11yProvider';
 
 /** Theatre (M14) words. Error codes are the server's (M14Service / database) with the web's wording (apps/web/lib/surgery-and-theatre/theatre-workflow.ts). */
-const en = {
-  title: 'Theatre today', loading: 'Loading…', retry: 'Retry', refused: 'Not recorded', loadError: 'Could not load.', notYet: 'Not available yet',
+export const en = {
+  title: 'Theatre today', loading: 'Loading…', retry: 'Retry', loadError: 'Could not load.', notYet: 'Not available yet',
   today: 'Scheduled today', noneToday: 'No theatre case is scheduled today.', unbooked: 'Waiting for a room and time', noneUnbooked: 'No case is waiting to be booked.',
   open: 'Open', patient: 'Patient', room: 'Room', time: 'Time', state: 'State', priority: 'Priority', laterality: 'Side', signIn: 'Sign in',
   readyShort: 'Ready', emergencyCase: 'Emergency case', caseTitle: 'Theatre case', procedure: 'Procedure',
@@ -44,8 +43,8 @@ const en = {
 };
 export type TheatreStrings = typeof en;
 
-const fr: TheatreStrings = {
-  title: 'Bloc opératoire aujourd’hui', loading: 'Chargement…', retry: 'Réessayer', refused: 'Non enregistré', loadError: 'Chargement impossible.', notYet: 'Pas encore disponible',
+export const fr: TheatreStrings = {
+  title: 'Bloc opératoire aujourd’hui', loading: 'Chargement…', retry: 'Réessayer', loadError: 'Chargement impossible.', notYet: 'Pas encore disponible',
   today: 'Programmé aujourd’hui', noneToday: 'Aucune intervention programmée aujourd’hui.', unbooked: 'En attente de salle et d’horaire', noneUnbooked: 'Aucun dossier en attente de programmation.',
   open: 'Ouvrir', patient: 'Patient', room: 'Salle', time: 'Heure', state: 'État', priority: 'Priorité', laterality: 'Côté', signIn: 'Accueil',
   readyShort: 'Prêt', emergencyCase: 'Cas urgent', caseTitle: 'Dossier opératoire', procedure: 'Intervention',
@@ -88,18 +87,5 @@ export function useTheatreT(): TheatreStrings {
   return useA11y().language === 'fr' ? fr : en;
 }
 
-export function theatreErrorCode(e: unknown): string | null {
-  if (!(e instanceof ApiError)) return null;
-  const d = e.data as { error?: unknown; code?: unknown } | undefined;
-  return d && typeof d.error === 'string' ? d.error : d && typeof d.code === 'string' ? d.code : null;
-}
-export function theatreError(t: TheatreStrings, e: unknown): string {
-  if (e instanceof NotInMedicuria) return `${t.notYet}: ${e.feature}`;
-  if (e instanceof ApiError) {
-    const code = theatreErrorCode(e);
-    if (code && t.codes[code]) return t.codes[code];
-    if (e.status === 403 || e.status === 503) return e.message;
-    return `${t.refused} (${e.status}${code ? ` ${code}` : ''}): ${e.message}`;
-  }
-  return e instanceof Error ? e.message : t.loadError;
-}
+export const theatreErrorCode = answerCode;
+export function theatreError(t: TheatreStrings, e: unknown): string { return answerWords(t, t === fr, e); }

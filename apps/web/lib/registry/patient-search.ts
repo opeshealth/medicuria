@@ -1,10 +1,13 @@
-/** M01-S01 reception search helpers. Searches by name (2+ characters), phone number (6+ digits), or exact patient UUID reference. */
+import {patientNumberSearch,shownPatientNumber} from "./patient-number.mjs";
+/** M01-S01 reception search helpers. Searches by name (2+ characters), patient number (SPH-0000123, also 123), phone number (6+ digits), or exact patient UUID reference. */
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
-export type QueryKind={kind:"reference";patientId:string}|{kind:"name";legalName:string}|{kind:"phone";phone:string}|{kind:"short"}|{kind:"empty"};
+export type QueryKind={kind:"reference";patientId:string}|{kind:"name";legalName:string}|{kind:"phone";phone:string}|{kind:"number";patientNumber:string}|{kind:"short"}|{kind:"empty"};
 export function classifyQuery(raw:string):QueryKind{
  const q=raw.trim().replace(/\s+/g," ");
  if(!q)return {kind:"empty"};
  if(UUID.test(q))return {kind:"reference",patientId:q.toLowerCase()};
+ const numbered=patientNumberSearch(q);
+ if(numbered)return {kind:"number",patientNumber:numbered.patientNumber};
  if(/^[+\d][\d\s().-]*$/.test(q)&&q.replace(/\D/g,"").length>=6)return {kind:"phone",phone:q};
  if(q.length<2||q.length>200||/\d/.test(q))return {kind:"short"};
  return {kind:"name",legalName:q};
@@ -42,6 +45,6 @@ export function sexLabel(code:string|null|undefined,lang:"en"|"fr"):string{
 }
 /** The sex for a compact line of patient facts (banner, search hit): the label when recorded, otherwise empty so the line leaves it out. */
 export function sexShort(code:string|null|undefined,lang:"en"|"fr"):string{return isRecordedSex(code)?sexLabel(code,lang):"";}
-/** Short record number shown at reception: the first block of the patient reference, upper case. */
-export function recordNumber(patientId:string):string{return patientId.slice(0,8).toUpperCase();}
+/** The hospital patient number shown beside a name; a dash while it is not known to this person. */
+export function recordNumber(patientId:string):string{return shownPatientNumber(patientId);}
 export const OPEN_PATIENT_KEY="medicuria.m01.openPatient";

@@ -1,7 +1,9 @@
 #!/bin/sh
 # Consent for care: makes the registration desk's consent (CARE, CARE_TEAM, READ at the privacy service) the one the patient record asks for, and lets
-# the emergency intake open its consent follow-up at the privacy service. Changes three things on the secrets volume and only what is missing:
-#   clinical-core/m32_policy.txt   one line "<capability>|CARE|CARE_TEAM|READ" for each capability the file names, before the older lines, which stay;
+# the emergency intake open its consent follow-up at the privacy service. Changes four things on the secrets volume and only what is missing:
+#   clinical-core/m32_policy.txt   one line "<capability>|CARE|CARE_TEAM|READ" for each capability the file names; lines with the old test purpose go;
+#   m07-nutrition-delivery/m32_policy.txt   its one line names the same consent (clinical migration V1355 changes the database side: run both, then
+#                                  recreate m07-nutrition-delivery), or the kitchen would wait for a consent nobody can record;
 #   issuer/service_clients         client medicuria-synthetic-emergency-consent with m32:consent_followup_open and nothing else;
 #   clinical-core                  that client's secret file and its actor id in service.env.
 # Run by secrets.sh on a new installation. On a running hospital, after privacy-core is deployed and just before the new clinical-core starts (an older
@@ -23,7 +25,10 @@ t=$(mktemp)
 grep -v '^[[:space:]]*\(#\|$\)' "$POLICY" | cut -d'|' -f1 | sort -u | while IFS= read -r c; do
   grep -qxF "$c|CARE|CARE_TEAM|READ" "$POLICY" || printf '%s|CARE|CARE_TEAM|READ\n' "$c"
 done > "$t"
-if [ -s "$t" ]; then cat "$POLICY" >> "$t"; put "$t" "$POLICY"; else rm -f "$t"; fi
+grep -v '|SYNTHETIC_E2E_CARE|SYNTHETIC_CARE_TEAM|READ$' "$POLICY" >> "$t" || true
+if cmp -s "$t" "$POLICY"; then rm -f "$t"; else put "$t" "$POLICY"; fi
+KITCHEN="$S/m07-nutrition-delivery/m32_policy.txt"
+if [ -f "$KITCHEN" ] && grep -q '|SYNTHETIC_CARE_TEAM|' "$KITCHEN"; then t=$(mktemp); echo 'allergy:feed|CARE|CARE_TEAM|READ' > "$t"; put "$t" "$KITCHEN"; fi
 
 # The client, its secret and its actor belong together: all three are checked against the client line, which is made once.
 if ! grep -q "^$ID|" "$CLIENTS"; then

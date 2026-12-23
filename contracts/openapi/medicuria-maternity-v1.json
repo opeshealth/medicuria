@@ -3,7 +3,7 @@
  "info": {
   "title": "Medicuria maternity records (labour ward)",
   "version": "1.1.0",
-  "description": "Pregnancies, antenatal visits, labours and partograph readings, births, newborn records (V524). Rides the M10 gate (Issue #71): 503 module_not_authorized unless MEDICURIA_M10_ENABLED and MEDICURIA_M10_AUTHORIZATION_REF are configured. Scope (tenant, facility, actor) comes only from the verified bearer. Every write is append-only, idempotent on commandId, and writes its audit record (M10 nursing audit chain) and outbox event (nursing_maternity.*) in the same transaction. Baby sex is F or M only. V900 adds the caesarean call, the check after birth and the newborn care items (append-only). V901 adds the mother alert after a birth (motherAlert, bloodLossAlertMl on each birth) and its blood-loss limit setting. V902 adds the clerk's confirmation of the issued newborn record number (second person, configurable) and the settings forms take expectedVersion as optional. V1242 adds several babies per labour (babyNumber, lastBaby), the baby's patient record (babyPatientId, babyPatientNumber; the Health ID stays with OHN), real times and corrections of births, a labour closed without a birth, a withdrawn caesarean call, theatreToldAt on a labour, blood pressure limits with a warning on visits, readings and checks, checks after a birth elsewhere, unknown due date and blood group, and a period and a truncated mark on the lists."
+  "description": "Pregnancies, antenatal visits, labours and partograph readings, births, newborn records (V524). Rides the M10 gate (Issue #71): 503 module_not_authorized unless MEDICURIA_M10_ENABLED and MEDICURIA_M10_AUTHORIZATION_REF are configured. Scope (tenant, facility, actor) comes only from the verified bearer. Every write is append-only, idempotent on commandId, and writes its audit record (M10 nursing audit chain) and outbox event (nursing_maternity.*) in the same transaction. Baby sex is F or M only. V900 adds the caesarean call, the check after birth and the newborn care items (append-only). V901 adds the mother alert after a birth (motherAlert, bloodLossAlertMl on each birth) and its blood-loss limit setting. V902 adds the clerk's confirmation of the issued newborn record number (second person, configurable) and the settings forms take expectedVersion as optional. V1242 adds several babies per labour (babyNumber, lastBaby), the baby's patient record (babyPatientId, babyPatientNumber; the Health ID stays with OHN), real times and corrections of births, a labour closed without a birth, a withdrawn caesarean call, theatreToldAt on a labour, blood pressure limits with a warning on visits, readings and checks, checks after a birth elsewhere, unknown due date and blood group, and a period and a truncated mark on the lists. V1300 adds the vaccines and growth of a child: doses with their batch number, measurements, the hospital's own vaccine calendar (empty until entered) and the list of children whose next dose is due."
  },
  "servers": [
   {
@@ -4429,6 +4429,907 @@
      }
     },
     "x-audit-event": "nursing_maternity.pressure_settings_changed"
+   }
+  },
+  "/vaccine-calendar": {
+   "get": {
+    "summary": "The hospital's vaccine calendar, one line per dose in use; empty until the hospital enters it",
+    "operationId": "getVaccineCalendar",
+    "x-capability": "maternity:read",
+    "responses": {
+     "200": {
+      "description": "items, doses",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "summary": "Add, change or take out of use one dose of the calendar",
+    "operationId": "changeVaccineCalendar",
+    "x-capability": "clinical:workflow_rules",
+    "responses": {
+     "201": {
+      "description": "Recorded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Replay of the same commandId",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "vaccine",
+         "doseNumber",
+         "dueAgeDays",
+         "inUse",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "vaccine": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+         },
+         "doseNumber": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+         },
+         "dueAgeDays": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7300
+         },
+         "inUse": {
+          "type": "boolean"
+         },
+         "reasonCode": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-audit-event": "nursing_maternity.vaccine_calendar_changed"
+   }
+  },
+  "/vaccines-due": {
+   "get": {
+    "summary": "Children whose next dose was due by today and is not on file",
+    "operationId": "listVaccinesDue",
+    "x-capability": "maternity:read",
+    "responses": {
+     "200": {
+      "description": "items, truncated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/children/{patientId}/vaccines": {
+   "parameters": [
+    {
+     "name": "patientId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "summary": "Doses given to one child, the vaccines noted at birth and the calendar",
+    "operationId": "listChildVaccines",
+    "x-capability": "maternity:read",
+    "responses": {
+     "200": {
+      "description": "items, atBirth, calendar",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "summary": "Record one dose; lot is required unless the dose was given elsewhere",
+    "operationId": "recordChildVaccine",
+    "x-capability": "maternity:write",
+    "responses": {
+     "201": {
+      "description": "Recorded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Replay of the same commandId",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "vaccine",
+         "doseNumber",
+         "givenOn",
+         "givenElsewhere"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "vaccine": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+         },
+         "doseNumber": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+         },
+         "lot": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 60
+         },
+         "givenOn": {
+          "type": "string",
+          "format": "date"
+         },
+         "nextDueOn": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "format": "date"
+         },
+         "givenElsewhere": {
+          "type": "boolean"
+         },
+         "note": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 1000
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-audit-event": "nursing_maternity.child_vaccine_recorded"
+   }
+  },
+  "/children/{patientId}/measurements": {
+   "parameters": [
+    {
+     "name": "patientId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "summary": "Weight, height and head size of one child, newest first",
+    "operationId": "listChildMeasurements",
+    "x-capability": "maternity:read",
+    "responses": {
+     "200": {
+      "description": "items, truncated",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "summary": "Record a measurement; at least one of weight, height and head size",
+    "operationId": "recordChildMeasurement",
+    "x-capability": "maternity:write",
+    "responses": {
+     "201": {
+      "description": "Recorded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Replay of the same commandId",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "measuredOn"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "measuredOn": {
+          "type": "string",
+          "format": "date"
+         },
+         "weightKg": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "minimum": 0.2,
+          "maximum": 300
+         },
+         "heightCm": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "minimum": 15,
+          "maximum": 250
+         },
+         "headCm": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "minimum": 10,
+          "maximum": 80
+         },
+         "note": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 1000
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-audit-event": "nursing_maternity.child_measured"
+   }
+  },
+  "/child-records/{recordId}/marks": {
+   "parameters": [
+    {
+     "name": "recordId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "summary": "Add a reaction to a dose, or say that a dose or measurement was entered in error",
+    "operationId": "markChildRecord",
+    "x-capability": "maternity:write",
+    "responses": {
+     "201": {
+      "description": "Recorded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Replay of the same commandId",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "kind",
+         "words"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "REACTION",
+           "ENTERED_IN_ERROR"
+          ]
+         },
+         "words": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 1000
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-audit-event": "nursing_maternity.child_record_marked"
    }
   }
  },

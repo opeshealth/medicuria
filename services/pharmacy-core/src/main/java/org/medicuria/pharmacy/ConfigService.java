@@ -63,7 +63,7 @@ public class ConfigService {
  /** The one field the body of each DISPENSING key carries; an unknown key is refused. */
  private static String dispensingShape(String key){
   return switch(key){
-   case DispenseService.PARTIAL_REASON_REQUIRED,DispenseService.COUNSELLING_BLOCKS_HANDOVER,DispenseService.TECHNICIAN_MAY_DISPENSE->"required";
+   case DispenseService.PARTIAL_REASON_REQUIRED,DispenseService.COUNSELLING_BLOCKS_HANDOVER,DispenseService.TECHNICIAN_MAY_DISPENSE,DispenseService.MEDICINES_WAIT_FOR_PAYMENT->"required";
    case DispenseService.PRESCRIPTION_GROUP_MINUTES->"minutes";
    case DispenseService.PARTIAL_REASONS_KEY,DispenseService.SECOND_CHECK_SCOPE,DispenseService.COUNSELLING_REQUIRED_FOR,
     DispenseService.SUBSTITUTION_SECOND_PERSON,DispenseService.RECIPIENT_NAME_REQUIRED,SupplyService.NOT_SUPPLIED_REASONS,StockService.QUARANTINE_PLACES,StockService.RETURN_DEFAULT->"codes";

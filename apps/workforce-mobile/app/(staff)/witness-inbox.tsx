@@ -6,6 +6,7 @@ import { space } from '../../src/theme';
 import { idempotencyKey } from '../../src/medicuria/gateway';
 import { getWitnessRequests, witnessDose, type WitnessRequest } from '../../src/ward/api';
 import { useWardT, wardError } from '../../src/ward/i18n';
+import { showTime } from '../../src/drawn/wire/util';
 
 /**
  * "Awaiting my witness": bedside checks made by another nurse that need a second person (GET clinical/medication-witness-requests).
@@ -13,7 +14,7 @@ import { useWardT, wardError } from '../../src/ward/i18n';
  */
 export default function WitnessInbox() {
   const t = useWardT();
-  const { haptic, speak } = useA11y();
+  const { haptic, speak, language } = useA11y();
   const [items, setItems] = useState<WitnessRequest[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -39,7 +40,7 @@ export default function WitnessInbox() {
       haptic('tap'); say(t.witnessDone); load();
     } catch (e) { say(wardError(t, e)); } finally { setBusy(false); }
   }
-  const time = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
+  const time = (iso: string | null) => showTime(iso, language);
 
   return (
     <Screen scroll={false}>

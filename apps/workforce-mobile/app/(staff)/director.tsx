@@ -10,10 +10,12 @@ import { AppText, Card, ListRow, StateView } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
 import { SectionTitle } from '../../src/g8/ui';
-import { errorText } from '../../src/consult/text';
+import { failText } from '../../src/admin/ui';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { DIRECTOR_AREAS, readArea, todayPeriod, totals, type StatReport } from '../../src/director/api';
 import { useDirectorText } from '../../src/director/text';
+import { money } from '../../src/drawn/wire/office/base';
+import { showTime } from '../../src/drawn/wire/util';
 
 type Slot = { report: StatReport | null; error: string | null };
 
@@ -33,7 +35,7 @@ export default function Director() {
     const next: Record<string, Slot> = {};
     specs.forEach((s, i) => {
       const r = res[i];
-      next[s.area] = r.status === 'fulfilled' ? { report: r.value, error: null } : { report: null, error: errorText(r.reason, t.lang) };
+      next[s.area] = r.status === 'fulfilled' ? { report: r.value, error: null } : { report: null, error: failText(r.reason, t.lang) };
     });
     setSlots(next);
   }, [canClinical, canOps, t.lang]);
@@ -46,9 +48,9 @@ export default function Director() {
     if (status === 'MISSING') return t.missing;
     if (status === 'UNDEFINED' || value == null) return t.undefinedShare;
     if (unit === 'PERCENT') return `${value} %`;
-    return currency ? `${value} ${currency}` : value;
+    return currency ? money(value, t.lang, currency) : value;
   };
-  const time = (iso: string) => new Date(iso).toLocaleTimeString(t.lang === 'fr' ? 'fr-FR' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+  const time = (iso: string) => showTime(iso, t.lang);
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.glacier }}>

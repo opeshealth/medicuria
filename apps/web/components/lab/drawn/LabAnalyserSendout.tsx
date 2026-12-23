@@ -6,6 +6,7 @@
  * Machine messages without a known sample come from GET analyser-messages (matched or rejected by a person). Analyser results waiting for review are read from GET results/submissions (wired 19 Dec);
  * Sent out tests read and write the send-out record and the outside laboratory register (V620: GET/POST sendouts, outside-labs; 19 Dec).
  */
+import {shownPatientNumber} from "../../../lib/registry/patient-number.mjs";
 import {DateInput} from "../../ui/DateInput";
 import {useState,type ReactNode} from "react";
 import {Check,CheckCheck,Eye,FileInput,Filter,Link2,List,Plus,Printer,RefreshCw,Truck,X} from "lucide-react";
@@ -239,7 +240,7 @@ function SendoutRow({r,lang,onOpen}:{r:Row;lang:"en"|"fr";onOpen:(r:Row,step:str
 }
 function OrderOption({o,lang}:{o:Row;lang:"en"|"fr"}){
  const who=usePatientLabel(o.patientId);
- return <option value={str(o.orderId)}>{(who||str(o.patientId).slice(0,8))+" · "+(Array.isArray(o.testCodes)?(o.testCodes as unknown[]).map(c=>plainCode(str(c),lang)).join(", "):"")+" · "+when(o.requestedAt)}</option>;
+ return <option value={str(o.orderId)}>{(who||shownPatientNumber(str(o.patientId)))+" · "+(Array.isArray(o.testCodes)?(o.testCodes as unknown[]).map(c=>plainCode(str(c),lang)).join(", "):"")+" · "+when(o.requestedAt)}</option>;
 }
 
 export function SentOutTests(){

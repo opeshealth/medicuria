@@ -2,11 +2,9 @@ import React, { useCallback, useEffect, useRef } from 'react';
 import { AppState, View } from 'react-native';
 import { useRouter, useSegments } from 'expo-router';
 import { useSession } from './session';
+import { isLocked, setLocked } from './locked';
 import { getLockMinutes } from '../g9/prefs';
 
-let locked = false;
-/** The lock screen calls this when it is shown / dismissed. */
-export function setLocked(v: boolean) { locked = v; }
 
 /**
  * Staff screen saver: after `lockMinutes` without a touch (or on returning from the
@@ -15,15 +13,16 @@ export function setLocked(v: boolean) { locked = v; }
 export function IdleLock({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const segments = useSegments();
-  const { kind } = useSession();
+  const { kind, desk } = useSession();
 // eslint-disable-next-line react-hooks/purity
   const last = useRef(Date.now());
   const onSignIn = segments[segments.length - 1] === 'sign-in';
-  const active = kind === 'staff' && !onSignIn;
+  // A kiosk stays open for the public; leaving it asks for the kiosk PIN instead (KioskGuard).
+  const active = kind === 'staff' && desk !== 'kiosk' && !onSignIn;
 
   const lock = useCallback(() => {
-    if (locked) return;
-    locked = true;
+    if (isLocked()) return;
+    setLocked(true);
     router.push('/lock' as never);
   }, [router]);
 

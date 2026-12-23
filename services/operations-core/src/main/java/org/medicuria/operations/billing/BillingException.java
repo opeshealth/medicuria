@@ -10,5 +10,7 @@ public final class BillingException extends RuntimeException {
  public static BillingException conflict(String code){return new BillingException(code,409);}
  /** Fail-closed: required facility configuration (currency, tariff, tax, account, tender, gateway) does not exist. */
  public static BillingException notConfigured(String code){return new BillingException(code,422);}
+ /** The answer is not known now: the caller goes on as when billing does not answer. */
+ public static BillingException unavailable(String code){return new BillingException(code,503);}
  public static BillingException denied(String code){return new BillingException(code,403);}
 }

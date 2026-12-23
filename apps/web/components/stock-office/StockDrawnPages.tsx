@@ -29,7 +29,7 @@ import {StockReportTabs} from "./StockReportTabs";
 import {PrepareForSignOff,RECONCILIATION_PAGES,StockListPreview} from "./StockHeadActions";
 import {useStaffNames} from "../notes/use-staff-names";
 import {OFFICE_STATUS,officeRefusal} from "../../lib/stock-requests/labels";
-import {Chips,Cols,Empty,GoButton,Head,Kpis,Line,SearchBox,Table,Tabs,cx,drawnCss as css,pillClass,type Lang} from "../drawn-work/DrawnWork";
+import {Chips,Cols,Empty,Head,Kpis,Line,SearchBox,Table,Tabs,cx,drawnCss as css,pillClass,type Lang} from "../drawn-work/DrawnWork";
 import {DrawnDialog} from "../drawn-work/DrawnKit";
 import {StockShell} from "./StockShell";
 import {StockFormBar,StockFormButton,SupplierSteps} from "./StockDrawnForms";

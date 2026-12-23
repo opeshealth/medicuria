@@ -17,7 +17,7 @@
   "/api/v1/clinical/patients/search": {
    "post": {
     "operationId": "searchPatientsByNameAndBirthDate",
-    "description": "Needs patient:search. Every mode has the same per-person limit and append-only audit, answers at most 20 non-merged patients of the caller's facility, and never stores the text searched. legalName alone: every word typed is in the name, any order, case or accent; the same name first (basis SAME_NAME, then NAME_CONTAINS). dateOfBirth alone: the patients born that day (BIRTH_DATE). legalName with dateOfBirth: the exact keyed match (EXACT_KEYED_NAME_AND_BIRTH_DATE). phone: the patient's own number, compared by digits, never a next of kin's (PHONE_ATTRIBUTE). recordPrefix: the 8 characters printed on paper (RECORD_REFERENCE_PREFIX).",
+    "description": "Needs patient:search. Every mode has the same per-person limit and append-only audit, answers at most 20 non-merged patients of the caller's facility, and never stores the text searched. legalName alone: every word typed is in the name, any order, case or accent; the same name first (basis SAME_NAME, then NAME_CONTAINS). dateOfBirth alone: the patients born that day (BIRTH_DATE). legalName with dateOfBirth: the exact keyed match (EXACT_KEYED_NAME_AND_BIRTH_DATE). phone: the patient's own number, compared by digits, never a next of kin's (PHONE_ATTRIBUTE). patientNumber: the hospital patient number, typed or scanned (PATIENT_NUMBER); the zeros, the dash, spaces and small letters do not matter, digits alone match any prefix, and the number of a merged record finds the record that was kept (MERGED_PATIENT_NUMBER). recordPrefix: the 8 characters on papers printed before 23 December 2026 (RECORD_REFERENCE_PREFIX). Every item carries patientId, patientNumber, identityStatus, revision and basis.",
     "security": [
      {
       "bearerAuth": []
@@ -57,7 +57,7 @@
         "type": "object",
         "additionalProperties": false,
         "minProperties": 1,
-        "description": "One search mode per request: legalName, dateOfBirth, legalName with dateOfBirth, phone, recordPrefix, or fileNumber (the number of the earlier paper file).",
+        "description": "One search mode per request: legalName, dateOfBirth, legalName with dateOfBirth, phone, patientNumber, recordPrefix, or fileNumber (the number of the earlier paper file).",
         "properties": {
          "legalName": {
           "type": "string"
@@ -74,6 +74,10 @@
          },
          "fileNumber": {
           "type": "string"
+         },
+         "patientNumber": {
+          "type": "string",
+          "maxLength": 60
          }
         }
        }
@@ -558,7 +562,57 @@
       "description": "Malformed request or caller-supplied scope header"
      },
      "200": {
-      "description": "Success"
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "items",
+          "family"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          },
+          "family": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "relation",
+             "patientId",
+             "attributeId"
+            ],
+            "properties": {
+             "relation": {
+              "enum": [
+               "PARENT",
+               "CHILD",
+               "SIBLING"
+              ]
+             },
+             "patientId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "attributeId": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "uuid"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
      }
     },
     "parameters": [
@@ -571,7 +625,8 @@
        "format": "uuid"
       }
      }
-    ]
+    ],
+    "description": "items: the active attributes. family: the linked records of this hospital (V1360), relation PARENT, CHILD or SIBLING; attributeId names the link to retire and is null for a sibling."
    },
    "post": {
     "operationId": "addPatientAttribute",
@@ -627,7 +682,9 @@
            "IDENTIFIER",
            "CONTACT",
            "ADDRESS",
-           "ALIAS"
+           "ALIAS",
+           "OCCUPATION",
+           "PARENT"
           ]
          },
          "code": {
@@ -672,7 +729,8 @@
        "format": "uuid"
       }
      }
-    ]
+    ],
+    "description": "Kind PARENT: value is the patientId of the mother's or father's record in this hospital. It is an administrative link and gives no right over the patient."
    }
   }
  }

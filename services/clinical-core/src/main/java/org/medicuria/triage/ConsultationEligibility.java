@@ -170,6 +170,32 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
     r->1,patient,point,since).isPresent());
   }catch(RuntimeException unreadable){return false;}
  }
+ /**
+  * The payment answer for the routine call at the triage desk. A visit whose payment reception deferred as an emergency is called without the
+  * cashier, as the consultation queue already admits it; every other visit gets billing's own answer. Only the patient's latest live arrival
+  * decides, so an earlier emergency never clears a later visit. Unreadable: billing decides.
+  */
+ public TriagePaymentClearance atTriage(){
+  return (a,patient,caseId)->{
+   boolean deferred;
+   try{
+    java.sql.Timestamp since=java.sql.Timestamp.from(clock.instant().minus(period(a)));
+    deferred=read(a,c->SafetySql.one(c,"SELECT payment_deferred FROM consultation_arrivals WHERE patient_id=? AND state='REGISTERED' AND recorded_at>=? ORDER BY recorded_at DESC LIMIT 1",
+     r->r.getBoolean(1),patient,since).orElse(false));
+   }catch(RuntimeException unreadable){deferred=false;}
+   return deferred?DEFERRED:payment.current(a,patient,caseId);
+  };
+ }
+ /**
+  * Whether the triage desk holds this patient for the cashier now: an open routine case not called yet, whose call would be refused because
+  * billing does not clear it. The same case, rule and answer as the triage board and its call, so reception's list never says otherwise.
+  * An emergency, a deferred payment, a patient already called and a hospital that does not ask for payment first are never held.
+  */
+ public boolean heldAtTriage(TrustedAccessContext a,UUID patient){
+  var c=load(a,patient,null);
+  if(c==null||!TriageFacilityQueueHttpHandler.needsClearance(c.stage(),TriageQueueService.emergency(c),c.metadata().get("firstLook")))return false;
+  return WorkflowRules.enforced(rules,a,WorkflowRule.TRIAGE_PAYMENT_BEFORE_CONSULTATION)&&ConsultationArrivals.owedAtTriage(atTriage().current(a,patient,c.id()));
+ }
  /** The hospital's workflow rules (V504). Without them the catalogue defaults apply; both composition roots wire the facility's own rules. */
  private volatile WorkflowRules.Reader rules=WorkflowRules.DEFAULTS;
  public ConsultationEligibility workflowRules(WorkflowRules.Reader reader){this.rules=Objects.requireNonNull(reader);return this;}

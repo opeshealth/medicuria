@@ -107,10 +107,11 @@ public class CountsCounsellingService {
    Map<String,Object> head=db.one("SELECT count_id,product_code,scope_label,status,started_by,started_at,submitted_by,submitted_at,decided_by,decided_at,decision_note FROM "+S+"stock_counts WHERE count_id=?",id);
    boolean counting="COUNTING".equals(head.get("status"));
    // Blind counting: while COUNTING no expected, counted or variance value leaves the service.
+   // "moved" says only that the place changed since the count began (given, received, moved): count that line again before sending. Never how much.
    String cols=counting
-    ?"batch_id,location_code,product_code,batch_no,expiry_date,unit"
+    ?"batch_id,location_code,product_code,batch_no,expiry_date,unit,EXISTS(SELECT 1 FROM "+S+"stock_balances s WHERE s.cell_id=l.cell_id AND s.facility_id=l.facility_id AND s.batch_id=l.batch_id AND s.location_code=l.location_code AND s.on_hand<>l.expected_on_hand) AS moved"
     :"batch_id,location_code,product_code,batch_no,expiry_date,unit,(expected_on_hand+moved_since_start) AS expected_on_hand,moved_since_start,counted_on_hand,variance,reason_code,reason_note";
-   head.put("lines",db.rows("SELECT "+cols+" FROM "+S+"stock_count_lines WHERE count_id=? ORDER BY product_code,expiry_date,location_code",id));
+   head.put("lines",db.rows("SELECT "+cols+" FROM "+S+"stock_count_lines l WHERE l.count_id=? ORDER BY l.product_code,l.expiry_date,l.location_code",id));
    return head;
   });
  }

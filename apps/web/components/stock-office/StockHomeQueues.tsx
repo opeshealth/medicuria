@@ -14,7 +14,6 @@ import {StockRing,stockClassName,stockMoney} from "./StockOfficeShared";
 import {HOME_WAIT,ask,askOnce,listRows,requestsOnce,unreadWords,type Unread} from "./stock-lists";
 import {barMoney,barsOf,issuedToDepartments,sumLines,type ReportRow} from "./stock-report";
 import {rememberStockRecord} from "./stock-office-text";
-import {facilityToday} from "../../lib/facility-profile";
 
 type Row=Record<string,unknown>;
 const s=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";

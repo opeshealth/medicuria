@@ -75,7 +75,7 @@ class AuditRelayHttpIntegrationTest {
   Assumptions.assumeTrue("1".equals(env("MEDICURIA_AUDIT_RELAY_PG_TEST")));
   tokenRejected.set(false);
   exec("DROP SCHEMA IF EXISTS medicuria_audit CASCADE;DROP SCHEMA IF EXISTS medicuria_audit_relay CASCADE;DROP SCHEMA IF EXISTS medicuria_privacy CASCADE;");
-  for(String v:List.of("V001__m34_audit_provenance_evidence","V002__m34_attested_envelope_and_chain_guards","V003__m34_evidence_admission_integrity","V004__m34_legal_hold_placement","V008__m34_local_sealing"))apply("../audit-core/db/migration/"+v+".sql");
+  for(String v:List.of("V001__m34_audit_provenance_evidence","V002__m34_attested_envelope_and_chain_guards","V003__m34_evidence_admission_integrity","V004__m34_legal_hold_placement","V008__m34_local_sealing","V009__m34_activity_log"))apply("../audit-core/db/migration/"+v+".sql");
   // These tests stand in for an outside proof publisher, so both facilities have local sealing switched off.
   for(UUID f:List.of(FAC,OTHER_FAC))exec("INSERT INTO medicuria_audit.sealing_settings(cell_id,facility_id,version,local_sealing,changed_by,reason) VALUES('"+CELL+"','"+f+"',1,false,'"+ISSUER_ACTOR+"','synthetic setting')");
   apply("db/migration/V001__m34_audit_relay_state.sql");apply("db/migration/V002__m34_capture_blocked.sql");apply("db/migration/V003__m34_source_poll_freshness.sql");
@@ -118,6 +118,54 @@ class AuditRelayHttpIntegrationTest {
   exec("INSERT INTO medicuria_audit.sealing_settings(cell_id,facility_id,version,local_sealing,changed_by,reason) VALUES('"+CELL+"','"+FAC+"',2,true,'"+ISSUER_ACTOR+"','synthetic setting')");
   var r=relay().runOnce();
   assertEquals(1,r.delivered());assertEquals(0,r.awaitingAttestation());assertEquals(1,evidence());
+ }
+ @Test void theRelayReportsItsSourcesAndTheDepartmentsOfTheStaff()throws Exception{
+  UUID headRef=UUID.randomUUID();
+  exec("DROP SCHEMA IF EXISTS medicuria_hr CASCADE;CREATE SCHEMA medicuria_hr;"+
+   "CREATE TABLE medicuria_hr.departments(id uuid,cell_id uuid,facility_id uuid,code text,name text);"+
+   "CREATE TABLE medicuria_hr.staff(id uuid,cell_id uuid,facility_id uuid,user_ref uuid,department_id uuid,status text,family_name text);"+
+   "CREATE TABLE medicuria_hr.staff_changes(id uuid,cell_id uuid,facility_id uuid,staff_id uuid,kind text,to_department_id uuid,status text,applied_at timestamptz);"+
+   "CREATE TABLE medicuria_hr.department_head_changes(id uuid,cell_id uuid,facility_id uuid,department_id uuid,head_staff_id uuid,status text,applied_at timestamptz);"+
+   "ALTER TABLE medicuria_hr.departments ENABLE ROW LEVEL SECURITY;ALTER TABLE medicuria_hr.staff ENABLE ROW LEVEL SECURITY;"+
+   "ALTER TABLE medicuria_hr.staff_changes ENABLE ROW LEVEL SECURITY;ALTER TABLE medicuria_hr.department_head_changes ENABLE ROW LEVEL SECURITY;"+
+   "GRANT USAGE ON SCHEMA medicuria_hr TO medicuria_audit_relay_reader");
+  exec(Files.readString(Path.of("config","source-extra","m24.hr.sql")));
+  String scoped="'"+CELL+"','"+FAC+"'",department="'35000000-0000-4000-8000-0000000000d1'",person="'35000000-0000-4000-8000-0000000000e1'";
+  exec("INSERT INTO medicuria_hr.departments VALUES("+department+","+scoped+",'LAB','Laboratory');"+
+   "INSERT INTO medicuria_hr.staff VALUES("+person+","+scoped+",'"+headRef+"',"+department+",'ACTIVE','x');"+
+   "INSERT INTO medicuria_hr.department_head_changes VALUES(gen_random_uuid(),"+scoped+","+department+","+person+",'APPLIED',now())");
+  try(Connection c=as("medicuria_audit_relay_reader",READER_PW);Statement s=c.createStatement()){
+   assertThrows(SQLException.class,()->s.execute("SELECT family_name FROM medicuria_hr.staff"),"no name can be read");
+  }
+  Relay.Connections reader=()->as("medicuria_audit_relay_reader",READER_PW);
+  var r=new Relay(()->as("medicuria_audit_relay_runtime",RUNTIME_PW),Map.of(source.key(),reader,"m24.hr",reader),List.of(source),List.of(scope),
+   new Http.AuditClient(base,this::token),new Evidence.Signer("synthetic-relay-key",signing.getPrivate()),
+   new Relay.Policy(Duration.ofMinutes(5),200,60,100,Duration.ofMillis(1),Duration.ofMillis(1)),Clock.systemUTC());
+  r.reportDepartments();r.reportDepartments();
+  assertEquals(1,count("SELECT count(*) FROM medicuria_audit.department_snapshots"),"the same departments are one copy");
+  assertEquals(1,count("SELECT count(*) FROM medicuria_audit.department_heads WHERE staff_ref='"+headRef+"' AND department_code='LAB'"));
+  sourceEvent(FAC,"DIRECTIVE_CREATE");r.runOnce();r.reportSources();
+  assertEquals(1,count("SELECT count(*) FROM medicuria_audit.relay_sources WHERE source_key='m32.privacy' AND waiting=1 AND last_event_at IS NOT NULL AND last_error='AUDIT_ATTESTATION_REQUIRED'"));
+  exec("DROP SCHEMA medicuria_hr CASCADE");
+ }
+ @Test void signInRecordsArriveWithoutTheReasonOrTheStaffId()throws Exception{
+  exec("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_signin_owner') THEN CREATE ROLE medicuria_signin_owner NOLOGIN;END IF;END $$;DROP SCHEMA IF EXISTS medicuria_signin CASCADE");
+  try(var files=Files.list(Path.of("../staff-signin/db/migration"))){for(Path f:files.sorted().toList())exec(Files.readString(f));}
+  exec("GRANT USAGE ON SCHEMA medicuria_signin TO medicuria_signin_owner;GRANT SELECT ON ALL TABLES IN SCHEMA medicuria_signin TO medicuria_signin_owner");
+  var signin=Registry.load(Path.of("config","sources.json")).sources().stream().filter(s->s.key().equals("m33.signin")).findFirst().orElseThrow();
+  for(int i=0;i<2;i++)exec(RelayMain.authority(Path.of("config"),signin));
+  exec("INSERT INTO medicuria_signin.audit(cell_id,staff_id,kind,reason,occurred_at) VALUES('"+CELL+"','LAB-000000-0','SIGNIN_DENIED','not for the log',now()),('"+CELL+"',NULL,'SETTINGS_CHANGED','not for the log',now())");
+  try(Connection c=as("medicuria_audit_relay_reader",READER_PW);Statement s=c.createStatement()){
+   assertThrows(SQLException.class,()->s.execute("SELECT reason FROM medicuria_signin.audit"));
+   assertThrows(SQLException.class,()->s.execute("SELECT password_hash FROM medicuria_signin.credentials"));
+  }
+  var r=new Relay(()->as("medicuria_audit_relay_runtime",RUNTIME_PW),Map.of("m33.signin",()->as("medicuria_audit_relay_reader",READER_PW)),List.of(signin),List.of(scope),
+   new Http.AuditClient(base,this::token),new Evidence.Signer("synthetic-relay-key",signing.getPrivate()),
+   new Relay.Policy(Duration.ofMinutes(5),200,60,100,Duration.ofMillis(1),Duration.ofMillis(1)),Clock.systemUTC());
+  assertEquals(2,r.runOnce().captured());
+  assertEquals(1,count("SELECT count(*) FROM medicuria_audit_relay.deliveries WHERE action='SIGNIN_DENIED' AND outcome='DENIED' AND facility_id='"+FAC+"' AND source_actor='4d333300-0000-4000-8000-000000000001'"));
+  assertEquals(1,count("SELECT count(*) FROM medicuria_audit_relay.deliveries WHERE action='SETTINGS_CHANGED' AND outcome='SUCCESS' AND source_actor='4d333300-0000-4000-8000-000000000002'"));
+  exec("DROP SCHEMA medicuria_signin CASCADE");
  }
  @Test void aQuietSourceRequiresAnActualSuccessfulPollAndAgesOutAcrossRestart()throws Exception{
   Duration allowed=Duration.ofMinutes(5);

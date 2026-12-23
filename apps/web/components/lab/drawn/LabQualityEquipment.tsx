@@ -13,7 +13,7 @@ import {useLab,rows,s,when,type Row} from "../lab-kit";
 import {useStaffNames} from "../../notes/use-staff-names";
 import {plainCode} from "../lab-text";
 import type {LabPageText} from "../lab-pages-text";
-import {DrawnRow,DrawnTable,EmptyLine,ReadLine,StaleLine,Tiles,cols,isToday,sameWeekFrom,nowLocal,fromLocal,CODE_OK,NUMERIC} from "../lab-drawn-bits";
+import {DrawnRow,DrawnTable,EmptyLine,ReadLine,StaleLine,Tiles,isToday,sameWeekFrom,nowLocal,fromLocal,CODE_OK,NUMERIC} from "../lab-drawn-bits";
 import {pages as css,f} from "../lab-classes";
 import {facilityDayOf,facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {SidePanel} from "./SidePanel";

@@ -1272,6 +1272,16 @@ class HrPgIntegrationTest {
   ok(staff.decideChange(manager,k(),id(sus),new StaffService.Decision(ver(sus),true,null)));
   assertEquals(0,((List<?>)time.shiftAuthority(feed,60).get("shifts")).size());
   assertEquals(List.of("ON_APPROVED_LEAVE","STAFF_NOT_ACTIVE"),((List<?>)time.shiftAuthority(feed,60).get("withheld")).stream().map(x->String.valueOf(((Map<?,?>)x).get("reason"))).sorted().toList());
+  // the people HR has stopped are named whether or not a shift falls in the asked time
+  java.util.function.Supplier<Map<String,String>> stopped=()->{var m=new TreeMap<String,String>();for(Object o:(List<?>)time.shiftAuthority(feed,1).get("notAllowedToWork")){Map<?,?> r=(Map<?,?>)o;m.put(String.valueOf(r.get("actor_id")),String.valueOf(r.get("reason")));}return m;};
+  assertEquals(Map.of(u2.toString(),"SUSPENDED"),stopped.get(),"leave is not a stop");
+  UUID lic=k();
+  admin.update("INSERT INTO medicuria_hr.staff_credentials(id,cell_id,facility_id,staff_id,kind,title,number,issuer,expires_on,status,entered_by,version) VALUES (?,?,?,?,'LICENCE','Nursing licence','N-1','Council','2026-11-08','PENDING',?,1)",lic,cell,facility,s1,k());
+  assertEquals(1,stopped.get().size(),"a licence nobody has checked stops nobody");
+  admin.update("UPDATE medicuria_hr.staff_credentials SET status='VERIFIED',decided_by=?,decided_at=clock_timestamp(),version=2 WHERE id=?",k(),lic);
+  assertEquals("LICENCE_EXPIRED",stopped.get().get(u1.toString()));
+  admin.update("INSERT INTO medicuria_hr.staff_credentials(id,cell_id,facility_id,staff_id,kind,title,number,issuer,expires_on,status,entered_by,version) VALUES (?,?,?,?,'LICENCE','Nursing licence','N-2','Council','2029-12-31','PENDING',?,1)",k(),cell,facility,s1,k());
+  assertEquals(1,stopped.get().size(),"a renewal waiting for its check does not stop the person");
   // gates: permission, horizon bounds, tenant isolation
   assertEquals("permission_denied",code(()->time.shiftAuthority(reader,60)));
   assertEquals("invalid_pagination",code(()->time.shiftAuthority(feed,0)));
@@ -1342,16 +1352,16 @@ class HrPgIntegrationTest {
   FacilitySettings fs=new FacilitySettings(db);Actor manager=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ);
   Map<String,Object> first=body(ok(staff.onboard(officer,k(),new OnboardRequest(null,"Ama","Fon",dept,pos,HIRE,"STANDARD",null))));
   String id1=(String)first.get("staffId");
-  assertTrue(id1.matches("STF-000001-\\d"),id1);
+  assertTrue(id1.matches("WAR-001001-\\d"),id1);
   assertEquals(id1,first.get("staffNumber"),"with no old number, the staff number is the staff ID");
-  ok(fs.change(manager,k(),"staff_id_prefix",new FacilitySettings.Change("PPH",0L,"Padre Pio prefix")));
+  ok(fs.change(manager,k(),"staff_id_department_letters",new FacilitySettings.Change("WARD1=PPH",0L,"Letters of the ward")));
   Map<String,Object> second=body(ok(staff.onboard(officer,k(),new OnboardRequest("OLD-77","Bea","Ndi",dept,pos,HIRE,"STANDARD",null))));
-  assertTrue(((String)second.get("staffId")).matches("PPH-000002-\\d"),String.valueOf(second.get("staffId")));
+  assertTrue(((String)second.get("staffId")).matches("PPH-001002-\\d"),String.valueOf(second.get("staffId")));
   assertEquals("OLD-77",second.get("staffNumber"),"an old number is kept beside the new staff ID");
   // a replayed command returns the same ID instead of using a new number
   UUID cmd=k();var req=new OnboardRequest(null,"Dan","Ewo",dept,pos,HIRE,"STANDARD",null);
   Object replayed=body(ok(staff.onboard(officer,cmd,req))).get("staffId");
-  assertTrue(String.valueOf(replayed).matches("PPH-000003-\\d"));
+  assertTrue(String.valueOf(replayed).matches("PPH-001003-\\d"));
   assertEquals(replayed,body(ok(staff.onboard(officer,cmd,req))).get("staffId"));
   // a typed number may not look like a generated ID
   assertEquals("invalid_staff",code(()->staff.onboard(officer,k(),new OnboardRequest("PPH-000999-1","Eve","Fo",dept,pos,HIRE,"STANDARD",null))));

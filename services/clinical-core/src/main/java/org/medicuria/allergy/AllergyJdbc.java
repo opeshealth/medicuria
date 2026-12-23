@@ -535,6 +535,7 @@ public final class AllergyJdbc {
    Map<String,Object> s=new LinkedHashMap<>();s.put("revision",snap.safetyRevision());s.put("registryConfigured",snap.registryConfigured());s.put("displayOnly",true);
    m.put("safety",s);
    SafetyAudit.record(c,a,patient,AllergyModel.MODULE,"allergy.read.summary",null,auth,"OK",null);
+   if(h.isPresent())org.medicuria.persistence.RecordReadAudit.write(c,a,patient,"allergy:read");
    return m;
   });
  }
@@ -549,6 +550,7 @@ public final class AllergyJdbc {
    Map<String,Object> m=new LinkedHashMap<>();m.put("allergyId",allergyId.toString());m.put("patientId",patient.toString());
    List<Object> list=new ArrayList<>();for(Item i:versions)list.add(itemMap(i));m.put("versions",list);
    SafetyAudit.record(c,a,patient,AllergyModel.MODULE,"allergy.read.history",null,auth,"OK",null);
+   org.medicuria.persistence.RecordReadAudit.write(c,a,patient,"allergy:read");
    return m;
   });
  }

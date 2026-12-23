@@ -15,7 +15,7 @@ SRC = ROOT / 'services/programmes-core/src/main/java/org/medicuria/programmes'
 OUT = ROOT / 'contracts/openapi/medicuria-programmes-v1.yaml'
 # Hand-written operations and schemas (descriptions, enums, bounds) laid over the generated ones, so a regeneration never loses them.
 OVERRIDES = ROOT / 'contracts/openapi/medicuria-programmes-v1.overrides.yaml'
-FIELDS = {'g': 'Governance', 'x': 'Exchange', 'settings': 'FacilitySettings', 'sur': 'Surveillance', 'hid': 'HealthIds', 'care': 'Care', 'cov': 'Coverage', 'uhc': 'UhcAdapters', 'views': 'OwnerViews', 'ind': 'Indicators', 'reg': 'Registers', 'overviews': 'ProgrammeOverviews', 'merges': 'IdentityMerges', 'drawn': 'DrawnSteps', 'keyed': 'KeyedSteps'}
+FIELDS = {'g': 'Governance', 'x': 'Exchange', 'settings': 'FacilitySettings', 'sur': 'Surveillance', 'hid': 'HealthIds', 'care': 'Care', 'cov': 'Coverage', 'uhc': 'UhcAdapters', 'views': 'OwnerViews', 'ind': 'Indicators', 'reg': 'Registers', 'overviews': 'ProgrammeOverviews', 'merges': 'IdentityMerges', 'drawn': 'DrawnSteps', 'keyed': 'KeyedSteps', 'followUps': 'FollowUps'}
 SCALAR = {'String': {'type': 'string'}, 'UUID': {'type': 'string', 'format': 'uuid'}, 'LocalDate': {'type': 'string', 'format': 'date'}, 'Instant': {'type': 'string', 'format': 'date-time'},
           'Integer': {'type': 'integer'}, 'int': {'type': 'integer'}, 'Long': {'type': 'integer'}, 'Boolean': {'type': 'boolean'}}
 

@@ -60,7 +60,7 @@ const READ_STAGES:readonly QueueStage[]=["waiting","in_consultation"];
  * which has already read the results. `partial`: patients may be missing (a kind of order this person may not read, or a list that was cut). */
 export type StagePhase="reading"|"ready"|"denied"|"login"|"failed";
 export type Investigations={phase:StagePhase;count:number|null;partial:boolean};
-export type ReadyResult={key:string;patientId:string;screen:string;orderId?:string;what:string;critical:boolean};
+export type ReadyResult={key:string;patientId:string;screen:string;orderId?:string;result?:string|null;what:string;critical:boolean};
 export type ReadyResults={phase:StagePhase;rows:ReadyResult[]};
 /** What the queue read gives the page around it (the doctor's home): its state, the rows and the names read, so the page never reads the queue twice. */
 export type QueueRead={state:"loading"|"ready"|"failed"|"hidden"|"login"|"denied";entries:Entry[];names:Record<string,{name:string|null;loading:boolean}>;investigations?:Investigations};
@@ -213,7 +213,7 @@ function VisitDiagnosis({encounterId,t}:{encounterId:string|null;t:Words}){
  const found=(read.data??[]).find(d=>!/REFUTED|RULED_OUT|ENTERED_IN_ERROR/i.test(d.certainty+" "+d.status));
  return found?<span>{found.display}</span>:<span className={q.sub}>{t.noDiagnosis}</span>;
 }
-type StageLine={key:string;patientId:string;what:ReactNode;tone:"urgent"|"routine"|"warning"|"ok";state:string;open:{screen:string;encounter?:string|null;order?:string};/** The patient may be put in the doctor's queue again from this line. */back?:boolean};
+type StageLine={key:string;patientId:string;what:ReactNode;tone:"urgent"|"routine"|"warning"|"ok";state:string;open:{screen:string;encounter?:string|null;order?:string;result?:string|null};/** The patient may be put in the doctor's queue again from this line. */back?:boolean};
 /** The rows of the three later stages as drawn: number, patient, MRN, what it is about, the state and Open. */
 function StageTable({lines,first,heading,names,same,lang,t,onBack}:{onBack:()=>void;same:ReturnType<typeof sameNames>;lines:StageLine[];first:number;heading:string;names:ReturnType<typeof usePatientIdentities>;lang:Lang;t:Words}){
  return <div className="list-rows-wrap"><table className={"list-rows "+q.table} data-stage-table="">
@@ -227,7 +227,7 @@ function StageTable({lines,first,heading,names,same,lang,t,onBack}:{onBack:()=>v
    <td data-label={t.colRecord}><span className={q.nowrap}>{recordNumber(r.patientId)}</span></td>
    <td data-label={heading}><div className={q.cell}>{r.what}</div></td>
    <td data-label={t.colState}><span className={q.pill} data-tone={r.tone}>{r.state}</span></td>
-   <td data-label={t.colAction} data-action=""><div className={q.rowActions}><PatientTaskLink screen={r.open.screen} patient={r.patientId} encounter={r.open.encounter} order={r.open.order} className={"button-open "+q.attend}
+   <td data-label={t.colAction} data-action=""><div className={q.rowActions}><PatientTaskLink screen={r.open.screen} patient={r.patientId} encounter={r.open.encounter} order={r.open.order} result={r.open.result} className={"button-open "+q.attend}
     aria-label={t.labelFor.replace("{action}",t.open).replace("{name}",name)}><Eye aria-hidden="true"/>{t.open}</PatientTaskLink>{r.back&&<PatientBackButton patientId={r.patientId} name={name} lang={lang} onDone={onBack}/>}</div></td>
   </tr>;})}</tbody></table></div>;
 }
@@ -324,7 +324,7 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
   if(stage==="investigations")return {phase:awaiting.phase,partial:awaiting.partial,hidden:stages.data?.hidden??0,heading:t.colWaitingFor,words:t.tabInvestigations.toLocaleLowerCase(),
    lines:awaiting.rows.map((r):StageLine=>({key:r.patientId,patientId:r.patientId,what:<><span>{r.names.join(", ")||t.noTestName}</span>{r.since&&<small className={q.sub}>{t.since} {showTime(r.since)}</small>}</>,tone:"warning",state:t.requested,open:{screen:"M01-S03",encounter:r.encounterId},back:true}))};
   if(stage==="results")return {phase:results?.phase??"denied",partial:false,hidden:0,heading:t.colResult,words:t.stageResults,
-   lines:(results?.rows??[]).map((r):StageLine=>({key:r.key,patientId:r.patientId,what:<span>{r.what}</span>,tone:r.critical?"urgent":"routine",state:r.critical?t.critical:t.newResult,open:{screen:r.screen,order:r.orderId},back:true}))};
+   lines:(results?.rows??[]).map((r):StageLine=>({key:r.key,patientId:r.patientId,what:<span>{r.what}</span>,tone:r.critical?"urgent":"routine",state:r.critical?t.critical:t.newResult,open:{screen:r.screen,order:r.orderId,result:r.result},back:true}))};
   if(stage==="completed")return {phase:stages.phase,partial:false,hidden:stages.data?.hidden??0,heading:t.colDiagnosis,words:t.stageCompleted,
    lines:(stages.data?.completed??[]).map((r):StageLine=>({key:r.entryId,patientId:r.patientId,what:<VisitDiagnosis encounterId={r.encounterId} t={t}/>,tone:"ok",state:t.endedAt.replace("{time}",r.endedAt?showTime(r.endedAt,{part:"time"}):"—"),open:{screen:"M01-S03",encounter:r.encounterId},back:true}))};
   return null;

@@ -10,7 +10,7 @@ import static org.medicuria.registration.PatientIdentityJdbc.*;
 /**
  * Facility settings for the reception desk (M01-S01), modelled on {@link IdentityProofSettings}. Every change is a new version with its
  * author, time and reason (table {@code patient_reception_settings}, V1148; menu and wording choices V1150;
- * unsaved-changes warning and the date/number display locales V1151; the {@link ScreenOption} choices V1156), so the table is its own audit trail.
+ * unsaved-changes warning and the date/number display locales V1151; the {@link ScreenOption} choices V1156, V1215 and V1380), so the table is its own audit trail.
  * <p>{@code screen} holds the V1156 choices by their field name ({@link ScreenOption#field}); null or a missing name means "left out", and
  * {@link #withDefaults} then takes the value in force.
  * <p>The three lists hold one entry per line, {@code code|English label|French label}; the code is what is stored on a check-in point.
@@ -58,7 +58,11 @@ public record ReceptionSettings(long version,String pointBlocks,String pointFloo
   INSTALLATION("installationType","m01.facility.installationType","installation_type","ON_PREMISES","ON_PREMISES|HOSTED"),
   /** V1215: must the identity document type be chosen at registration? "No document presented" is always a valid choice. Emergency, mass casualty,
    *  unknown patient, newborn and import registrations are never refused for it. */
-  IDENTITY_DOCUMENT("identityDocumentType","m01.reception.identityDocumentType","identity_document_type","REQUIRED","REQUIRED|OPTIONAL");
+  IDENTITY_DOCUMENT("identityDocumentType","m01.reception.identityDocumentType","identity_document_type","REQUIRED","REQUIRED|OPTIONAL"),
+  /** V1380: what stands in front of the dash of a new patient number (SPH-0000123), and how many digits follow. The database reads both when it issues a
+   *  number; numbers already given never change and the count goes on. */
+  PATIENT_NUMBER_PREFIX("patientNumberPrefix","m01.registration.patientNumberPrefix","patient_number_prefix","SPH","[A-Z0-9]{1,6}"),
+  PATIENT_NUMBER_DIGITS("patientNumberDigits","m01.registration.patientNumberDigits","patient_number_digits","7","[5-9]|10");
   private final String field,key,column,standard;private final java.util.regex.Pattern allowed;
   ScreenOption(String field,String key,String column,String standard,String allowed){
    this.field=field;this.key=key;this.column=column;this.standard=standard;this.allowed=allowed==null?null:java.util.regex.Pattern.compile(allowed);

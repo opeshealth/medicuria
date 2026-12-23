@@ -17,7 +17,7 @@ test("the audit card reads the latest events only on the quality page",()=>{
 test("the director jobs get read-only audit and the governance registers, never audit review or export",()=>{
  for(const j of ["hospitaldirector","actingdirector","deputydirector"]){
   const lines=catalog.split("\n").filter(l=>l.startsWith(j+"|"));
-  assert.ok(lines.some(l=>/^[a-z]+\|audit\|\|m34:read,m34:search$/.test(l)),j);
+  assert.ok(lines.some(l=>/^[a-z]+\|audit\|\|m34:read,m34:search,m34:activity_all$/.test(l)),j);
   assert.ok(lines.some(l=>l.includes("gov:read")),j);
   assert.ok(!lines.some(l=>/m34:(export_review|retention_review|hold_rescind|export_request)/.test(l)),j);
  }

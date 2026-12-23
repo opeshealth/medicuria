@@ -60,7 +60,10 @@ jobs:
           MEDICURIA_AUDIT_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m34_ci
           MEDICURIA_AUDIT_TEST_ADMIN_USER: postgres
           MEDICURIA_AUDIT_TEST_ADMIN_PASSWORD: m34-admin-ci
-        run: mvn -B -ntp -Dtest=AuditPgIntegrationTest test
+        run: mvn -B -ntp -Dtest=AuditPgIntegrationTest,AuditManifestReadTest,ActivityPgIntegrationTest test
+      - name: Required PostgreSQL classes executed
+        if: always()
+        run: python3 tools/assert_surefire_ran.py services/audit-core/target/surefire-reports --required tools/pg_required/audit-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Prohibit clinical certification inference
         if: always()
         run: echo "Synthetic envelopes and PostgreSQL tests only. No certified audit archive or hospital clinical acceptance."

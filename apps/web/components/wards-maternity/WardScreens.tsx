@@ -5,6 +5,7 @@
  * honest "Not available yet" line and its buttons cannot be pressed (SpecPage). Contract sketches: docs/drawings/contracts-needed/14-wards-maternity.yaml.
  */
 import {ArrowLeftRight,ChartColumn,Check,ClipboardList,FileText,FlaskConical,Package,Printer,Plus,Users} from "lucide-react";
+import {BedMark} from "../ui/BedMark";
 import {useEffect,useState} from "react";
 import {Card,Empty,Head,Table} from "../drawn-work/DrawnWork";
 import {bff} from "../../lib/clinical-bff";
@@ -18,7 +19,7 @@ import {SpecPage,type PageSpec,type PageText} from "../drawn-work/DrawnWork";
 import {w14} from "../drawn-work/words14";
 import {WardShell} from "./WardShell";
 import {MaternityDrawn} from "./MaternityDrawn";
-import {wardViewPath,type WardView} from "./ward-routes";
+import {wardViewPath} from "./ward-routes";
 import {RegisterButtons,useStayFacts} from "./WardLists";
 import {ListButtons} from "../drawn-support/ListButtons";
 import {HANDOVER_CHANGED,PrintListButton,WardFormButton} from "./WardDialogs";
@@ -198,7 +199,7 @@ function WardOrders({l}:{l:"en"|"fr"}){
   {notes.map(n=><p key={n} className="fnote" role="status">{n}</p>)}
   <section className="cx-card cx-list" aria-label={w14(l,"Tests, imaging and blood")}>
    <Table caption={w14(l,"Tests, imaging and blood")} cols={ORDER_COLS.map(c=>tw(l,c))}
-    rows={(rows??[]).map(r=>({key:r.key,cells:[<span key="p"><b>{patientLabel(who[r.patientId],l)}</b><small> {r.bed}</small></span>,r.where,r.what,r.state]}))}/>
+    rows={(rows??[]).map(r=>({key:r.key,cells:[<span key="p"><b>{patientLabel(who[r.patientId],l)}</b><small> <BedMark/>{r.bed}</small></span>,r.where,r.what,r.state]}))}/>
    {rows===null?<Empty>{tw(l,["Loading…","Chargement…"])}</Empty>:rows.length===0?<Empty>{w14(l,"Nothing here.")}</Empty>:null}
   </section>
  </>;
@@ -296,7 +297,7 @@ function WardInpatients({l}:{l:"en"|"fr"}){
   <section className="cx-card cx-list" aria-label={tw(l,["Inpatients","Patients hospitalisés"])}>
    <div className="list-rows-wrap"><table className="list-rows"><caption className="sr-only">{tw(l,["Inpatients","Patients hospitalisés"])}</caption>
     <thead><tr>{cols.map(c=><th key={c[0]} scope="col">{tw(l,c)}</th>)}<th scope="col"><span className="sr-only">{tw(l,["Open","Ouvrir"])}</span></th></tr></thead>
-    <tbody>{shown.map(r=><tr key={r.key}><td data-label={tw(l,["Bed","Lit"])}>{r.bed}</td><td data-label={tw(l,["Patient","Patient"])}>{patientLabel(who[r.patientId],l)}<SameNameNote is={same.get(r.patientId)} lang={l}/></td><td data-label={tw(l,["Reason","Motif"])}>{why(r)}</td><td data-label={tw(l,["Alerts","Alertes"])}>{r.alerts.join(" · ")||"—"}</td><td data-label={tw(l,["State","État"])}>{tw(l,ST[r.status]??[r.status,r.status])}</td>
+    <tbody>{shown.map(r=><tr key={r.key}><td data-label={tw(l,["Bed","Lit"])}><BedMark/>{r.bed}</td><td data-label={tw(l,["Patient","Patient"])}>{patientLabel(who[r.patientId],l)}<SameNameNote is={same.get(r.patientId)} lang={l}/></td><td data-label={tw(l,["Reason","Motif"])}>{why(r)}</td><td data-label={tw(l,["Alerts","Alertes"])}>{r.alerts.join(" · ")||"—"}</td><td data-label={tw(l,["State","État"])}>{tw(l,ST[r.status]??[r.status,r.status])}</td>
      <td data-action=""><a className="button-secondary b" href={open(r)}>{tw(l,["Open","Ouvrir"])}</a></td></tr>)}</tbody></table></div>
    {rows===null?<Empty>{tw(l,["Loading…","Chargement…"])}</Empty>:shown.length===0&&rows!=="failed"?<Empty>{w14(l,"Nothing here.")}</Empty>:null}
   </section>

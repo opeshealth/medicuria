@@ -134,6 +134,7 @@ M32|privacyevidencerequester|Privacy evidence requester|privacy|m32:read,m32:evi
 M32|privacyevidenceissuer|Privacy evidence issuer|privacy|m32:read,m32:evidence_issue,m32:evidence_configure
 M33|identityreviewer|Identity and grant reviewer|clinical|
 M34|auditclerk|Audit search clerk|audit|m34:read,m34:search,m34:timeline,m34:manifest_read,m34:hold_read,m34:export_request,m34:retention_request,m34:hold_place
+M34|departmenthead|Head of department|audit|m34:activity_department
 M34|auditreviewer|Audit reviewer|audit|m34:read,m34:search,m34:hold_read,m34:export_review,m34:retention_review,m34:hold_rescind
 M35|integrationengineer|Integration engineer|integration|m35:read,m35:partner_create,m35:api_create,m35:event_type_create,m35:mapping_create,m35:mapping_validate,m35:replay_request,m35:app_request,m35:dead_letter_resolve
 M35|integrationapprover|Integration approver|integration|m35:read,m35:partner_verify,m35:partner_enable,m35:partner_suspend,m35:api_publish,m35:event_type_activate,m35:mapping_approve,m35:app_review,m35:replay_review,m35:message_review,m35:configure
@@ -216,6 +217,8 @@ M28|deputydirector|Deputy director (second signature)|analytics|m28:read_operati
 PROGRAMMES|programmelead|Programme lead|programmes|programmes:inbox:read,programmes:outbox:read,programmes:surveillance:read
 PROGRAMMES|communityagent|Community health agent|programmes|programmes:surveillance:read,programmes:surveillance:signal
 PROGRAMMES|programmesclinician|Programme clinician|programmes|programmes:surveillance:read,programmes:surveillance:signal,programmes:coverage:read,programmes:inbox:read
+# HIV and tuberculosis follow-up: confidential, so in no job. The hospital gives the right to a job on the page of the role profiles (job_roles_reserved_rights_v1.sql).
+PROGRAMMES|followupcare|HIV and tuberculosis follow-up staff|programmes|programmes:followup:read,programmes:followup:command
 M18|portalstaffphone|Staff member (phone app)|operations|m37:read,m37:acknowledge,m37:receipt
 M18|selfcheckin|Self check-in kiosk and public screens (no names)|clinical|
 M10|midwife|Midwife|clinical|

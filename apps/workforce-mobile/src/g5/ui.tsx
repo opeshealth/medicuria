@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { AppText } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
+import { unclearNumber } from '../drawn/wire/util';
 import { minTarget, space, type } from '../theme';
 
 /** Labelled text / number input (label is visible text, scales with the app text size). */
@@ -71,8 +72,11 @@ export function Choices<T extends string>({ label, options, value, onChange, mul
   );
 }
 
+/** The typed figure, comma or point. Anything that is not one whole figure ("12abc", "37.5.2") is undefined, never cut short. */
 export const num = (s: string): number | undefined => {
-  const n = parseFloat(s.replace(',', '.'));
+  if (unclearNumber(s)) return undefined;
+  const v = s.trim().replace(',', '.');
+  const n = /^\d*\.?\d*$/.test(v) ? parseFloat(v) : NaN;
   return Number.isFinite(n) ? n : undefined;
 };
 

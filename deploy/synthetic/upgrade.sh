@@ -6,6 +6,8 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 export MSYS_NO_PATHCONV=1
+# The settings install-hospital.sh wrote for this hospital; without that file the environment of this command counts, as before.
+if [ -f ./hospital-settings.sh ]; then . ./hospital-settings.sh; medicuria_load_settings; fi
 DC=(docker compose -f compose.yaml -f compose.e2e.yaml)
 [ "${MEDICURIA_SYNTHETIC_FAILOVER:-}" = 1 ] && DC+=(-f compose.ha.yaml)
 # Optional site overlay, e.g. compose.live.yaml on the live server (ports bound for the reverse proxy).
