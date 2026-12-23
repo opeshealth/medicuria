@@ -876,9 +876,10 @@ async function requestScan(at, s) {
   need(s.encounterId, "the consultation did not start");
   const page = at(await as(WHO.doctor)), question = "SYNTHETIC cough for two weeks";
   await reopenChart(page, s);
-  await pickInBox(page, "img", "chest", SCAN);
+  // The question is written first: choosing the scan opens its form at once, with the question on it.
+  await onePage(page);
   await page.locator('[data-consult-card="img"] textarea').fill(question);
-  await page.locator("[data-send-requests]").first().click({ timeout: 15000 });
+  await pickInBox(page, "img", "chest", SCAN);
   const drawer = page.locator('[data-clinical-drawer="img"]'), asked = drawer.locator("#cvw-scr-0");
   await asked.waitFor({ timeout: 30000 }).catch(async () => { throw new Error(`the safety questions are not asked; the form says "${oneLine(await drawer.innerText({ timeout: 1000 }).catch(() => "")).slice(0, 250) || "nothing"}"`); });
   for (const field of await drawer.locator('[id^="cvw-scr-"]').all())
