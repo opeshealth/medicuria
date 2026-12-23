@@ -7,7 +7,7 @@ export type Lang="en"|"fr";
 const en={
  // list (drawn)
  title:"Medication round",sub:"{n} doses left · prescribed by the doctor, dispensed by pharmacy",startUrgent:"Start with the most urgent",
- search:"Search this list",chipDue:"Due",chipTooSoon:"Too soon",tooLate:"Too late",enterGiven:"It was already given",givenLate:"Given late",alreadyHint:"Enter the real time and the reason. The dose is saved as given; after the time limit it is marked Given late and the doctor sees it.",givenYesterday:"Yesterday",st_replaced:"New time given",chipOverdue:"Overdue",chipAllergy:"Allergy stop",chipPharmacy:"Awaiting pharmacy",
+ search:"Search this list",chipDue:"Due",chipTooSoon:"Too soon",tooLate:"Too late",enterGiven:"It was already given",givenLate:"Given late",alreadyHint:"Enter the real time and the reason. The dose is saved as given; after the time limit it is marked Given late and the doctor sees it.",dayGiven:"Day given",st_replaced:"New time given",chipOverdue:"Overdue",chipAllergy:"Allergy stop",chipPharmacy:"Awaiting pharmacy",
  colWardBed:"Ward and bed",colPatient:"Patient",colMedicine:"Medicine",colAmount:"Amount",colDue:"Due",colState:"State",colAction:"Action",
  giveDose:"Give dose",check:"Check",record:"Record",whenNeeded:"When needed",notSent:"Not recorded",
  printRegister:"Print controlled register",registerTitle:"Controlled medicines register",witnessBatch:"Witness / batch",hour:"Time",
@@ -67,7 +67,7 @@ const en={
 type K=keyof typeof en;
 const fr:Record<K,string>={
  title:"Tournée des médicaments",sub:"{n} doses restantes · prescrites par le médecin, délivrées par la pharmacie",startUrgent:"Commencer par le plus urgent",
- search:"Rechercher dans cette liste",chipDue:"À donner",chipTooSoon:"Trop tôt",tooLate:"Trop tard",enterGiven:"Elle a déjà été donnée",givenLate:"Donnée en retard",alreadyHint:"Entrez l’heure réelle et le motif. La dose est enregistrée comme donnée ; après la limite, elle est marquée Donnée en retard et le médecin le voit.",givenYesterday:"Hier",st_replaced:"Nouvelle heure donnée",chipOverdue:"En retard",chipAllergy:"Bloqué : allergie",chipPharmacy:"Attente pharmacie",
+ search:"Rechercher dans cette liste",chipDue:"À donner",chipTooSoon:"Trop tôt",tooLate:"Trop tard",enterGiven:"Elle a déjà été donnée",givenLate:"Donnée en retard",alreadyHint:"Entrez l’heure réelle et le motif. La dose est enregistrée comme donnée ; après la limite, elle est marquée Donnée en retard et le médecin le voit.",dayGiven:"Jour d’administration",st_replaced:"Nouvelle heure donnée",chipOverdue:"En retard",chipAllergy:"Bloqué : allergie",chipPharmacy:"Attente pharmacie",
  colWardBed:"Service et lit",colPatient:"Patient",colMedicine:"Médicament",colAmount:"Quantité",colDue:"Prévu",colState:"État",colAction:"Action",
  giveDose:"Donner la dose",check:"Vérifier",record:"Dossier",whenNeeded:"Si besoin",notSent:"Non renseigné",
  printRegister:"Imprimer le registre des stupéfiants",registerTitle:"Registre des stupéfiants",witnessBatch:"Témoin / lot",hour:"Heure",

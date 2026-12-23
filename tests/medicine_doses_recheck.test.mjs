@@ -6,6 +6,7 @@ import {readFileSync} from "node:fs";
 import {parseBody} from "../apps/web/lib/medication/medication-bff.mjs";
 import {parseBody as parseDose} from "../apps/web/lib/dose-administration/dose-administration-bff.mjs";
 import {medicationEntries} from "../apps/web/lib/care-chart/care-chart.mjs";
+import {givenDay} from "../apps/web/lib/dose-administration/given-day.mjs";
 import {gapMinutes,gapReasonReady,gapWords} from "../apps/web/lib/medication/dose-gap.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
 const J="services/clinical-core/src/main/java/org/medicuria/",DB="services/clinical-core/db/";
@@ -59,7 +60,7 @@ test("a dose really given after the limit is recorded as given late; the stop be
  assert.match(g,/if\(alreadyGiven&&/);assert.match(g,/throw new SafetyRefused\("dose_too_late"\)/);
  assert.match(g,/if\(givenLate&&"REALTIME"\.equals\(in\.entryMode\(\)\)\)throw new SafetyRefused\("late_entry_required"\)/,"never without a reason");
  assert.match(g,/"medication\.administer",command,auth,"OK",givenLate\?"given_late":null/,"the audit says so");
- assert.match(s,/CHECK \(right_time <> given_late\)/);assert.match(s,/a dose given late is recorded with the time that was stated and checked/);
+ assert.match(s,/CHECK \(right_time = \(given_late IS NOT TRUE\)\)/);assert.doesNotMatch(s,/given_late boolean (NOT NULL|DEFAULT)/,"the running older service does not send it");assert.match(s,/a dose given late is recorded with the time that was stated and checked/);
  assert.match(grants(),/medication_dose_given_late\(uuid,uuid\)/);
  const c={system:"urn:s",code:"C1"},body={commandId:id,doseId:other,patientId:other,orderVersion:1,identityMethod:"WRISTBAND_SCAN",scanRef:"SCAN-0001",medication:c,doseValue:"1",unit:c,route:c};
  const at="2026-12-23T11:20:00Z";assert.equal(parseDose("check",{...body,givenAt:at,alreadyGiven:true})?.alreadyGiven,true);
@@ -70,6 +71,27 @@ test("a dose really given after the limit is recorded as given late; the stop be
   const w=read("apps/web/components/"+file);assert.match(w,new RegExp(key+':"Given late"'));assert.match(w,new RegExp(key+':"Donnée? en retard"'));}
  assert.match(read("apps/web/components/nursing/NurseMedicationRound.tsx"),/alreadyGiven:true/);
  const doctor=read("apps/web/components/medication/MedicationWorkbench.tsx");assert.match(doctor,/givenLateAt/);assert.match(doctor,/gapMinutes\(late\.givenAt,late\.nextDoseAt\)/,"the real time");
+});
+test("a time typed in later belongs to the day nearest to the due time, on the hospital's clock, never in the future",()=>{
+ for(const [zone,hours] of [["Africa/Douala",1],["Africa/Nairobi",3],["Africa/Accra",0]]){
+  const dayOf=v=>new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(v);
+  const at=(day,hhmm)=>new Date(Date.parse(day+"T"+hhmm+":00Z")-hours*3600000).toISOString();
+  const day=(hhmm,due,now)=>givenDay(hhmm,due,Date.parse(now),dayOf(Date.parse(now)),dayOf,at);
+  assert.equal(day("08:05",at("2026-12-22","08:00"),at("2026-12-23","10:00")),"2026-12-22",zone+": due yesterday, typed in today");
+  assert.equal(day("08:05",at("2026-12-20","08:00"),at("2026-12-23","10:00")),"2026-12-20","due three days ago");
+  assert.equal(day("23:50",at("2026-12-22","23:45"),at("2026-12-23","00:20")),"2026-12-22","typed in after midnight");
+  assert.equal(day("00:05",at("2026-12-22","23:50"),at("2026-12-23","00:20")),"2026-12-23","given after midnight");
+  assert.equal(day("23:55",at("2026-12-23","00:10"),at("2026-12-23","00:20")),"2026-12-22","given before midnight, due after it");
+  assert.equal(day("00:10",at("2026-12-23","00:15"),at("2026-12-23","00:20")),"2026-12-23");
+  assert.equal(day("08:05",at("2026-12-23","08:00"),at("2026-12-23","10:00")),"2026-12-23","an ordinary dose");
+  assert.equal(day("09:00",at("2026-12-22","20:00"),at("2026-12-23","08:00")),"2026-12-22","never a future time");
+ }
+ assert.equal(givenDay("08:05",null,Date.now(),"2026-12-23",()=>null,()=>null),"2026-12-23");
+ const round=read("apps/web/components/nursing/NurseMedicationRound.tsx");assert.match(round,/id="mr-day" type="date"/);assert.doesNotMatch(round,/occurredAt:todayAt/);
+ // The older pages ask for the full date and time, read on the hospital's clock, not on the clock of the computer.
+ assert.match(read("apps/web/components/dose-administration/DoseAdministrationWorkbench.tsx"),/facilityInputToIso\(v,facilityZone\(\)/);
+ const words=read("apps/web/components/dose-administration/dose-administration-i18n.ts");
+ assert.match(words,/e_dose_replaced:"[^"]*If it was already given, do not give it again; tell the doctor\./);assert.match(words,/e_dose_replaced:"[^"]*ne la donnez pas une nouvelle fois ; prévenez le médecin\./);
 });
 test("before a new time the doctor confirms the dose was not given and sees the gap to the next dose",()=>{
  const d=doses(),s=sql();assert.match(d,/"not_given_unconfirmed"/);assert.match(d,/"gap_reason_required"/);assert.match(s,/CHECK \(not_given_confirmed\)/);

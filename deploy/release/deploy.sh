@@ -167,7 +167,7 @@ stopped() { if [ "$WHOLE" = 1 ]; then STOP=${STOP:-$1}; return 0; fi; trap '' HU
 on_exit() {
   local rc=$? log=/dev/null
   trap '' HUP INT TERM PIPE; set +e   # nor does a terminal that is gone: what cannot be shown is in the file
-  [ "$rc" -ne 0 ] && [ "$DRY$REHEARSE$FINISHED" = 000 ] && [ -d "$BACKUP_DIR" ] && log="$BACKUP_DIR/release-back-$STAMP.log"
+  [ "$rc" -ne 0 ] && [ "$DRY$REHEARSE$FINISHED" = 000 ] && { [ -f "$PREV_STATE" ] || [ -n "${BACKUP_FILE:-}" ]; } && log="$BACKUP_DIR/release-back-$STAMP.log"
   way_back "$rc" 2>&1 | tee -a "$log" >&2
   exit "$rc"
 }

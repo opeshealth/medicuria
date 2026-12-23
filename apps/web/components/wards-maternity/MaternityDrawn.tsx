@@ -187,6 +187,8 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
  useEffect(()=>{setReadings([]);void loadReadings(labourSel);},[loadReadings,labourSel]);
  const ancEpisode=view==="anc"&&id?episodes.find(x=>x.id===id):undefined;
  const ancPreg=view==="anc"&&id?preg.find(p=>p.pregnancyId===id)??(ancEpisode?preg.find(p=>p.patientId===ancEpisode.patient_ref):undefined):undefined;
+ // The pregnancy on the page now: an answer about the woman before is dropped.
+ const pregNow=useRef<string|undefined>(undefined);pregNow.current=ancPreg?.pregnancyId;
  useEffect(()=>{setVisits([]);setPregChecks([]);if(!ancPreg)return;let live=true;
   void maternity<Page<PostnatalCheck>>("GET","pregnancies/"+ancPreg.pregnancyId+"/checks").then(r=>{if(live)setPregChecks(r.ok?r.data.items??[]:[]);});
   void maternity<{items:Visit[]}>("GET","pregnancies/"+ancPreg.pregnancyId+"/visits").then(r=>{if(live)setVisits(r.ok?r.data.items??[]:[]);});
@@ -331,8 +333,8 @@ const w=(s:string)=>w14(locale,s);
    }
    if(!r.ok)return refusal(locale,r);
    setForm(null);await loadMat(locale);if(k==="reading"||k==="birth")await loadReadings(k==="birth"&&v.more!=="1"?null:labourSel);if((k==="birth"&&v.more!=="1")||k==="closure")setLabourSel(null);
-   if(k==="pncheck"){if(view==="anc"&&ancPreg){const x=await maternity<Page<PostnatalCheck>>("GET","pregnancies/"+ancPreg.pregnancyId+"/checks");if(x.ok)setPregChecks(x.data.items??[]);}else await loadBirth(birthSel);}
-   if(k==="visit"&&ancPreg){const x=await maternity<{items:Visit[]}>("GET","pregnancies/"+ancPreg.pregnancyId+"/visits");if(x.ok)setVisits(x.data.items??[]);}
+   if(k==="pncheck"){if(view==="anc"&&ancPreg){const x=await maternity<Page<PostnatalCheck>>("GET","pregnancies/"+ancPreg.pregnancyId+"/checks");if(x.ok&&pregNow.current===ancPreg.pregnancyId)setPregChecks(x.data.items??[]);}else await loadBirth(birthSel);}
+   if(k==="visit"&&ancPreg){const x=await maternity<{items:Visit[]}>("GET","pregnancies/"+ancPreg.pregnancyId+"/visits");if(x.ok&&pregNow.current===ancPreg.pregnancyId)setVisits(x.data.items??[]);}
    return null;
   };
   const formDialog=form&&(()=>{const s=maternityForm(form,locale);const off=unconnected[form];

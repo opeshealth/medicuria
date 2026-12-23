@@ -28,7 +28,7 @@ import styles from "../../app/workforce/referrals/referrals.module.css";
 import marCss from "./mar.module.css";
 import {ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListFoot,ListTools,PrintRow,SortHead,headAction,listIn,printButton,drawnStyles} from "../nursing/NursePage";
 import {Cols,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
-import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityZone,showTime,useFacilityProfile} from "../../lib/facility-profile";
 
 type Due={doseId:string;patientId:string;medicationDisplay:string|null;scheduledAt:string|null;overdue:boolean};
 type Worklist={items:Due[];total:number;overdue:number};
@@ -52,7 +52,7 @@ type Form=typeof EMPTY;
 const clean=(o:Record<string,unknown>)=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==""&&v!==undefined&&v!==null));
 const newCommand=()=>uuidV4().toLowerCase();
 /** A facility-local date-time from the control, converted to the UTC instant the contract takes. */
-const instant=(v:string)=>{if(!v)return "";return facilityInputToIso(v)||v;};
+const instant=(v:string)=>{if(!v)return "";return facilityInputToIso(v,facilityZone()??undefined)||v;};
 const num=(s:string)=>/^[1-9][0-9]*$/.test(s)?Number(s):NaN;
 function codedOf(system:string,code:string){return system.trim()||code.trim()?{system:system.trim(),code:code.trim()}:undefined;}
 

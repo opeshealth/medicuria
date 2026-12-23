@@ -119,8 +119,8 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
   await page.screenshot({path:path.join(artifactDirectory,"nurse-tasks-en-1440.png"),fullPage:true});
   await page.setViewportSize({width:320,height:1000});await page.screenshot({path:path.join(artifactDirectory,"nurse-tasks-en-320.png"),fullPage:true});
   await page.goto(origin+"/workforce/nursing/ward-nursing-worklist");await page.getByRole("button",{name:"Open care plan",exact:true}).first().waitFor();
-  await page.goBack();await page.getByRole("heading",{name:"Nursing task execution",exact:true}).waitFor();
-  await page.evaluate(()=>localStorage.setItem("synq_lang","fr"));await page.reload();await page.getByRole("heading",{name:"Exécution des tâches infirmières",exact:true}).waitFor();
+  await page.goBack();await page.getByRole("heading",{name:"Tasks",exact:true,level:1}).waitFor();
+  await page.evaluate(()=>localStorage.setItem("synq_lang","fr"));await page.reload();await page.getByRole("heading",{name:"Tâches",exact:true,level:1}).waitFor();
   await choose(TASK);
   for(const width of [320,768,1024,1440]){await page.setViewportSize({width,height:1000});const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);assert.ok(overflow<=2,`overflow${width}:${overflow}`);assert.equal(await page.locator(".root").first().evaluate(element=>getComputedStyle(element).fontSize),"16px");if(width===320||width===1440)await page.screenshot({path:path.join(artifactDirectory,`nurse-tasks-fr-${width}.png`),fullPage:true});}
   assert.ok((await page.locator("body").innerText()).includes("Assign\u00e9e"));assert.doesNotMatch(await page.locator("body").innerText(),/ASSIGNED|ROUTINE|M10-S0/);

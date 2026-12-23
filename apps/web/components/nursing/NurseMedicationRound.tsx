@@ -44,7 +44,9 @@ import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
 import {RefusalState} from "../app-shell/RefusalState";
 import {cachedGetJson} from "../../lib/request-cache.mjs";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
-import {facilityDayOf,facilityToday,showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {DateInput} from "../ui/DateInput";
+import {givenDay} from "../../lib/dose-administration/given-day.mjs";
+import {facilityDayOf,facilityInstant,facilityToday,showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {CriticalAlert,CriticalAlerts,StateMessage,confirmAccessible,facilityInputToIso,type AllergyState} from "../dashboards/kit";
 import {SubstancePicker,type Substance} from "../allergies/SubstancePicker";
 import {errorText} from "../dose-administration/dose-administration-i18n";
@@ -90,13 +92,16 @@ const expiryOf=(v:string)=>{const m=/^(0[1-9]|1[0-2])\/(20\d\d)$/.exec(v.trim())
 const showExpiry=(v:string)=>{const m=/^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(v);return m?(m[3]?m[3]+"/":"")+m[2]+"/"+m[1]:v;};
 /** The next time the hospital clock shows HH:MM, for a review by the doctor. */
 const nextAt=(hhmm:string)=>{const iso=todayAt(hhmm),at=iso?Date.parse(iso):NaN;return Number.isFinite(at)?new Date(at<Date.now()?at+86400000:at).toISOString().replace(/\.\d{3}Z$/,"Z"):"";};
-const EMPTY_FORM={amt:"",tm:"",lot:"",exp:"",site:"",rate:"",pain:"",lr:"",wid:"",waste:"",com:"",sup:"HOSPITAL",why:"",tryAt:"",det:"",esc:"",rev:"",hold:""};
+const EMPTY_FORM={amt:"",tm:"",day:"",dayMine:"",lot:"",exp:"",site:"",rate:"",pain:"",lr:"",wid:"",waste:"",com:"",sup:"HOSPITAL",why:"",tryAt:"",det:"",esc:"",rev:"",hold:""};
 const newCommand=()=>uuidV4().toLowerCase();
 const codeOf=(v:string|null|undefined)=>v?(v.includes(" | ")?v.slice(v.lastIndexOf(" | ")+3):v):"";
 const coded=(v:string|null|undefined)=>{if(!v)return undefined;const i=v.indexOf(" | ");return i>0?{system:v.slice(0,i),code:v.slice(i+3)}:undefined;};
 const fill=(s:string,v:Record<string,string|number>)=>s.replace(/\{(\w+)\}/g,(_,k)=>String(v[k]??""));
 const nowHHMM=()=>{const v=showTime(Date.now(),{part:"time"});return /^\d{2}:\d{2}$/.test(v)?v:"";};
 const todayAt=(hhmm:string)=>/^\d{2}:\d{2}$/.test(hhmm)?facilityInputToIso(facilityToday()+"T"+hhmm):"";
+/** A time on a hospital day, on the hospital's own clock. */
+const instantAt=(day:string,hhmm:string)=>/^\d{4}-\d{2}-\d{2}$/.test(day)&&/^\d{2}:\d{2}$/.test(hhmm)?(facilityInstant(day,hhmm)??facilityInputToIso(day+"T"+hhmm)).replace(/\.\d{3}Z$/,"Z"):"";
+const nearestDay=(hhmm:string,due:string|null|undefined)=>givenDay(hhmm,due,Date.now(),facilityToday(),facilityDayOf,instantAt);
 
 export function NurseMedicationRound(){
  useFacilityProfile();
@@ -138,6 +143,8 @@ export function NurseMedicationRound(){
  const [anyway,setAnyway]=useState("");                                // dose given although the pharmacy has not released it (ward stock)
  const [asked,setAsked]=useState<Record<string,string>>({});         // dose -> time the question was sent from this screen
  const [form,setForm]=useState(EMPTY_FORM);
+ /** The corrected time belongs to the day of the record, not to today. */
+ const amendDay=(d:Dose)=>noteForm.day||nearestDay(noteForm.tm,d.record?.occurredAt??d.scheduledAt),amendedAt=(d:Dose)=>instantAt(amendDay(d),noteForm.tm);
  const up=(k:keyof typeof form)=>(v:string)=>setForm(f=>({...f,[k]:v}));
  const pinRef=useRef<HTMLInputElement>(null);
  const [alg,setAlg]=useState({choice:"",source:"",substance:{system:"",code:"",display:"",text:""} as Substance});
@@ -148,7 +155,7 @@ export function NurseMedicationRound(){
  const [effChecks,setEffChecks]=useState<Record<string,Record<string,unknown>[]>>({});
  const effCmds=useRef<Record<string,string>>({});
  const loadEffects=useCallback(async(doseId:string)=>{const r=await nursingCall("GET","doses/"+doseId.toLowerCase()+"/effect-checks");if(r.ok&&Array.isArray(r.data.items))setEffChecks(p=>({...p,[doseId]:r.data.items as Record<string,unknown>[]}));},[]);
- const [note,setNote]=useState(""),[noteForm,setNoteForm]=useState({kind:"",reason:"",tm:""});
+ const [note,setNote]=useState(""),[noteForm,setNoteForm]=useState({kind:"",reason:"",tm:"",day:""});
  const allergyRead=usePatientAllergyStatus(cur,lang as Lang);
  const allergy=algLocal??allergyRead;
  const names=usePatientNames([...(work?.items??[]).map(d=>d.patientId),...(work?.withoutTimes??[]).map(o=>o.patientId),...witnessQ.items.map(w=>w.patientId),cur]);
@@ -219,12 +226,12 @@ export function NurseMedicationRound(){
  // ---- navigation ----
  const clearPin=()=>{if(pinRef.current)pinRef.current.value="";};
  const openDose=(d:Dose|null)=>{clearPin();setOpen(d?d.doseId:"");setMode("");setNote("");setAnyway("");setAlready("");
-  setForm({...EMPTY_FORM,amt:d?.doseValue??"",tm:nowHHMM()});};
+  setForm({...EMPTY_FORM,amt:d?.doseValue??"",tm:nowHHMM(),day:facilityToday()});};
  const start=(patient:string,dose?:string)=>{
   clearPin();curNow.current=patient;
   if(patient!==cur){setMarFail(false);setIdent(null);setIdForm(null);setMar(null);setHist({});setAlgLocal(null);setAlg({choice:"",source:"",substance:{system:"",code:"",display:"",text:""}});void loadMar(patient);void loadPerson(patient);}
   setCur(patient);setOpen(dose??"");setMode("");setNote("");setAnyway("");setAlready("");
-  setForm({...EMPTY_FORM,tm:nowHHMM()});
+  setForm({...EMPTY_FORM,tm:nowHHMM(),day:facilityToday()});
   if(typeof window!=="undefined")window.scrollTo(0,0);
  };
  // A patient handed over from another screen (the ward record's Record a dose) opens at once, as the doctor workbench does (takeActivePatient).
@@ -279,9 +286,10 @@ export function NurseMedicationRound(){
   setAlgLocal(alg.choice==="none"?{status:"none"}:{status:"present",summary:alg.substance.display||alg.substance.text.trim()});saved(t("allergySaved"));
  };
  // ---- give ----
- /** A dose due yesterday and typed in after midnight: a time still to come today was yesterday. */
- const wasYesterday=(d:Dose)=>{const iso=todayAt(form.tm);return !!iso&&!!d.scheduledAt&&Date.parse(iso)>Date.now()&&facilityDayOf(d.scheduledAt)<facilityToday();};
- const occurred=(d:Dose)=>{const iso=todayAt(form.tm);return iso&&wasYesterday(d)?new Date(Date.parse(iso)-86400000).toISOString().replace(/\.\d{3}Z$/,"Z"):iso;};
+ // The form opens at the present time, today. When the nurse types another time, the day follows the due time until the nurse chooses it.
+ const dayGiven=(d:Dose)=>form.day||nearestDay(form.tm,d.scheduledAt);
+ const occurred=(d:Dose)=>instantAt(dayGiven(d),form.tm);
+ const setGivenTime=(tm:string)=>setForm(f=>({...f,tm,day:f.dayMine?f.day:""}));
  /** The server's pre-administration check: identity, the five rights, allergy and dose safety. A refusal stops the dose and is shown in CriticalAlert. */
  async function check(d:Dose):Promise<Check|null>{
   const have=checks[d.doseId],was=already===d.doseId;
@@ -331,6 +339,7 @@ export function NurseMedicationRound(){
   if(!form.amt.trim())return toast(t("tAmount"));
   if(d.doseValue&&form.amt.trim()!==d.doseValue&&!form.com.trim())return toast(t("tDifferent"));
   if(!occurred(d))return toast(t("tTime"));
+  if(Date.parse(occurred(d))>Date.now())return toast(t("denied")+failText("given_in_future"));
   const expiry=expiryOf(form.exp);
   if(!form.lot.trim()||!expiry)return toast(t("tBatch"));
   if(expiry<facilityToday().slice(0,7))return toast(t("tExpired"));
@@ -374,7 +383,7 @@ export function NurseMedicationRound(){
  const addNote=async(d:Dose)=>{
   const h=hist[d.doseId];if(!h||h==="failed")return;
   if(!noteForm.kind||!noteForm.reason)return toast(t("tNote"));
-  if(noteForm.kind==="AMEND"&&!todayAt(noteForm.tm))return toast(t("tTime"));
+  if(noteForm.kind==="AMEND"&&!amendedAt(d))return toast(t("tTime"));
   let attestation="";
   if(pick.data?.correctionWitnessRequired){
    const w=await medicationCall<{items:{attestationId:string}[]}>("GET","correctionWitnesses/"+d.doseId.toLowerCase());
@@ -382,9 +391,10 @@ export function NurseMedicationRound(){
    if(!attestation)return toast(t("corrNone"));
   }
   const seen=Number(h.corrections.at(-1)?.correctionSeq??0);
-  const r=await send("correct",d.doseId,{kind:noteForm.kind,reasonCode:noteForm.reason,...(noteForm.kind==="AMEND"?{occurredAt:todayAt(noteForm.tm)}:{}),...(attestation?{witnessAttestationId:attestation}:{})},{ifMatch:seen});
+  if(noteForm.kind==="AMEND"&&Date.parse(amendedAt(d))>Date.now())return toast(t("denied")+failText("given_in_future"));
+  const r=await send("correct",d.doseId,{kind:noteForm.kind,reasonCode:noteForm.reason,...(noteForm.kind==="AMEND"?{occurredAt:amendedAt(d)}:{}),...(attestation?{witnessAttestationId:attestation}:{})},{ifMatch:seen});
   if(!r.ok)return toast(t("denied")+errorText(lang as Lang,r.code));
-  setNote("");setNoteForm({kind:"",reason:"",tm:""});saved(t("tRecorded"));void loadHist(d.doseId);
+  setNote("");setNoteForm({kind:"",reason:"",tm:"",day:""});saved(t("tRecorded"));void loadHist(d.doseId);
  };
  // ---- ask pharmacy / ask the doctor (M37 compose: one internal message to one staff member) ----
  const [askOpen,setAskOpen]=useState<string|null>(null); // dose id with the question form open
@@ -492,7 +502,7 @@ export function NurseMedicationRound(){
   const giveForm=(d:Dose)=>{
    const stop=stops[d.doseId];
    // The time limit is judged by the time given, so a dose already given can still be recorded: the nurse enters that time.
-   const enterGiven=()=>{setAlready(d.doseId);setStops(s=>{const n={...s};delete n[d.doseId];return n;});setMode("");up("tm")("");};
+   const enterGiven=()=>{setAlready(d.doseId);setStops(s=>{const n={...s};delete n[d.doseId];return n;});setMode("");setForm(f=>({...f,tm:"",day:"",dayMine:""}));};
    if(stop)return <>
     <CriticalAlerts label={t("stopTitle")}><CriticalAlert id={"m09-stop-"+d.doseId} title={stop==="outside_time_window"?t("chipTooSoon"):stop==="dose_too_late"?t("tooLate"):t("stopTitle")} detail={errorText(lang as Lang,stop)}/></CriticalAlerts>
     <div className={css.row}>
@@ -526,7 +536,8 @@ export function NurseMedicationRound(){
     {was&&<p className={css.line} role="status">{t("alreadyHint")}</p>}
     <div className={css.row}>
      {field("mr-amt",t("amount"),<input className={css.in} id="mr-amt" inputMode="decimal" autoComplete="off" value={form.amt} onChange={e=>up("amt")(e.target.value)} aria-describedby="mr-amt-h"/>,codeOf(d.unit)?`${t("unit")}: ${codeOf(d.unit)}`:t("unit"))}
-     {field("mr-tm",t("time"),<input className={css.in} id="mr-tm" type="time" value={form.tm} onChange={e=>up("tm")(e.target.value)}/>,wasYesterday(d)?t("givenYesterday"):undefined)}
+     {field("mr-tm",t("time"),<input className={css.in} id="mr-tm" type="time" value={form.tm} onChange={e=>setGivenTime(e.target.value)}/>)}
+     {field("mr-day",t("dayGiven"),<DateInput className={css.in} id="mr-day" type="date" lang={lang} max={facilityToday()} value={dayGiven(d)} onChange={e=>setForm(f=>({...f,day:e.target.value,dayMine:e.target.value?"1":""}))}/>,showDate(instantAt(dayGiven(d),"12:00"),lang as Lang))}
      {typed("mr-lot",t("lot"),"lot",64)}
      {typed("mr-exp",t("exp"),"exp",7,"06/2027")}
      {field("mr-sup",t("suppliedBy"),<select className={css.in} id="mr-sup" value={form.sup} onChange={e=>up("sup")(e.target.value)}><option value="HOSPITAL">{t("supHOSPITAL")}</option><option value="FAMILY">{t("supFAMILY")}</option></select>)}
@@ -575,7 +586,7 @@ export function NurseMedicationRound(){
     [t("lateBecause"),r.lateReasonCode?labelOf(String(r.lateReasonCode)):null],[t("reason"),r.reasonCode?labelOf(String(r.reasonCode)):null],[t("details"),r.details],
     [t("escalation"),r.escalationRef],[t("review"),typeof r.reviewAt==="string"?showTime(r.reviewAt):null],[t("witness"),r.witnessId?staffName(r.witnessId):null],[t("thrownAway"),r.wastedAmount],[t("commentShort"),r.comment]];
    return <>
-    {facts([[t("result"),r.givenLate===true?t("givenLate"):out==="ADMINISTERED"?t("given"):t("notGiven")],[t("time"),typeof r.occurredAt==="string"?showTime(r.occurredAt,{part:"time"}):"—"],[t("by"),staffName(r.actorId)],
+    {facts([[t("result"),r.givenLate===true?t("givenLate"):out==="ADMINISTERED"?t("given"):t("notGiven")],[t("time"),typeof r.occurredAt==="string"?lastGiven(r.occurredAt):"—"],[t("by"),staffName(r.actorId)],
      ...kept.filter(([,v])=>has(v)).map(([k,v])=>[k,String(v)] as [string,ReactNode])])}
     {h.corrections.map((c,i)=><div key={i} className={css.note}><small className={css.small}>{t("corrections")} · {typeof c.recordedAt==="string"?showTime(c.recordedAt,{part:"time"}):""} · {staffName(c.actorId)}</small>{t(("kind_"+String(c.kind)) as MedKey)??String(c.kind)} — {labelOf(String(c.reasonCode??""))}</div>)}
     {/* The pharmacy has not handed this medicine over: the dose came from the ward's stock, which goes down here. */}
@@ -585,8 +596,9 @@ export function NurseMedicationRound(){
      {field("mr-nk",t("kind"),<select className={css.in} id="mr-nk" value={noteForm.kind} onChange={e=>setNoteForm(f=>({...f,kind:e.target.value}))}><option value="">{t("choose")}</option><option value="ENTERED_IN_ERROR">{t("kind_ENTERED_IN_ERROR")}</option>{out==="ADMINISTERED"&&<option value="AMEND">{t("kind_AMEND")}</option>}</select>)}
      {reasonSelect("mr-nt",t("noteField"),noteForm.reason,v=>setNoteForm(f=>({...f,reason:v})),pick.data?.reasonCodes.CORRECTION)}
      {noteForm.kind==="AMEND"&&field("mr-ntm",t("amendTime"),<input className={css.in} id="mr-ntm" type="time" value={noteForm.tm} onChange={e=>setNoteForm(f=>({...f,tm:e.target.value}))}/>)}
+     {noteForm.kind==="AMEND"&&noteForm.tm&&field("mr-nday",t("dayGiven"),<DateInput className={css.in} id="mr-nday" type="date" lang={lang} max={facilityToday()} value={amendDay(d)} onChange={e=>setNoteForm(f=>({...f,day:e.target.value}))}/>,showDate(instantAt(amendDay(d),"12:00"),lang as Lang))}
      {btn(t("addNoteBtn"),()=>void addNote(d),{primary:true,icon:<Check aria-hidden="true"/>})}
-    </div>:<div className={css.row}>{btn(t("addNote"),()=>{setNote(d.doseId);setNoteForm({kind:"",reason:"",tm:""});},{icon:<Pencil aria-hidden="true"/>})}</div>}
+    </div>:<div className={css.row}>{btn(t("addNote"),()=>{setNote(d.doseId);setNoteForm({kind:"",reason:"",tm:"",day:""});},{icon:<Pencil aria-hidden="true"/>})}</div>}
    </>;
   };
   return <Dw3Page className={css.page} lang={lang} data-nurse-medication-round="patient">

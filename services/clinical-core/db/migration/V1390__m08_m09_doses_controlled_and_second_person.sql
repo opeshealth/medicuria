@@ -56,17 +56,18 @@ CREATE INDEX medication_order_dose_replacements_order ON medication_order_dose_r
 ALTER TABLE medication_dose_checks ADD COLUMN given_at timestamptz;
 ALTER TABLE medication_dose_checks ADD CONSTRAINT medication_dose_checks_given_at_check CHECK (given_at <= checked_at);
 COMMENT ON COLUMN medication_dose_checks.given_at IS 'The time of giving that the nurse stated and the check judged; NULL when the check was made for a dose about to be given (V1390)';
--- The right time was not kept, and the row says so; it never passes for a dose given in time.
-ALTER TABLE medication_dose_checks ADD COLUMN given_late boolean NOT NULL DEFAULT false;
+-- The right time was not kept, and the row says so; it never passes for a dose given in time. NULL: nothing was said about lateness (rows before this file, and
+-- those of the clinical service before it, which does not know the column); it reads as not late, and such a row must have kept the right time.
+ALTER TABLE medication_dose_checks ADD COLUMN given_late boolean;
 ALTER TABLE medication_dose_checks DROP CONSTRAINT medication_dose_checks_right_time_check;
-ALTER TABLE medication_dose_checks ADD CONSTRAINT medication_dose_checks_right_time_check CHECK (right_time <> given_late);
-ALTER TABLE medication_dose_checks ADD CONSTRAINT medication_dose_checks_given_late_check CHECK (NOT given_late OR given_at IS NOT NULL);
-ALTER TABLE medication_dose_records ADD COLUMN given_late boolean NOT NULL DEFAULT false;
-ALTER TABLE medication_dose_records ADD CONSTRAINT medication_dose_records_given_late_check CHECK (NOT given_late OR (outcome = 'ADMINISTERED' AND late_reason_code IS NOT NULL));
+ALTER TABLE medication_dose_checks ADD CONSTRAINT medication_dose_checks_right_time_check CHECK (right_time = (given_late IS NOT TRUE));
+ALTER TABLE medication_dose_checks ADD CONSTRAINT medication_dose_checks_given_late_check CHECK (given_late IS NOT TRUE OR given_at IS NOT NULL);
+ALTER TABLE medication_dose_records ADD COLUMN given_late boolean;
+ALTER TABLE medication_dose_records ADD CONSTRAINT medication_dose_records_given_late_check CHECK (given_late IS NOT TRUE OR (outcome = 'ADMINISTERED' AND late_reason_code IS NOT NULL));
 COMMENT ON COLUMN medication_dose_records.given_late IS 'The dose was given after the late limit of the administration policy; occurred_at is the real time and late_reason_code says why (V1390)';
 CREATE FUNCTION medication_dose_records_given_late_guard() RETURNS trigger LANGUAGE plpgsql AS $guard$
 BEGIN
- IF NEW.given_late AND NEW.entry_mode <> 'DOWNTIME' AND NOT EXISTS (SELECT 1 FROM medication_dose_checks k WHERE k.tenant_id = NEW.tenant_id
+ IF NEW.given_late IS TRUE AND NEW.entry_mode <> 'DOWNTIME' AND NOT EXISTS (SELECT 1 FROM medication_dose_checks k WHERE k.tenant_id = NEW.tenant_id
    AND k.facility_id = NEW.facility_id AND k.check_id = NEW.check_id AND k.dose_id = NEW.dose_id AND k.given_late AND k.given_at = NEW.occurred_at) THEN
   RAISE EXCEPTION 'a dose given late is recorded with the time that was stated and checked' USING ERRCODE = '23514';
  END IF;

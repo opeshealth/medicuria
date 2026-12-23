@@ -106,7 +106,7 @@ function release({args=[],env={},extra=[],files={},after,live}={}){
   if(env.GONE)rmSync(join(dir,"new",env.GONE));
   for(const f of extra)put(`new/services/${f}`,"SELECT 1;\n");
   for(const [f,text] of Object.entries(files))put(f,text);
-  mkdirSync(join(dir,"backups"),{recursive:true});mkdirSync(join(dir,"live-root"));put("live.env","A=1\nMEDICURIA_DEMO_LOGIN_FOR=everyone\n");put("calls","");
+  mkdirSync(join(dir,"backups"),{recursive:true});mkdirSync(join(dir,"live-root"));put("live.env","A=1\n");put("calls","");
   put("bin/docker",DOCKER);put("bin/curl",'#!/usr/bin/env bash\n[ -z "$PAGE_DOWN" ] || { grep -q "$PAGE_DOWN" "$FAKE/calls" && { printf 502; exit 0; }; }\nprintf 200\n');put("bin/sleep","#!/bin/sh\nexit 0\n");
   put("first.sh",'PATH="$FAKE/bin:$PATH"\n');
   put("start.sh",'echo $$ > "$FAKE/started"; exec bash "$@"\n'); // the process a signal is sent to
