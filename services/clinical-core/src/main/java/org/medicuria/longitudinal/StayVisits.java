@@ -26,7 +26,7 @@ public final class StayVisits implements StayEnding {
  }
  @Override public void reopenVisit(Connection c,TrustedAccessContext a,UUID command,UUID patient,UUID encounter,String reason,Instant now)throws SQLException{
   step(c,a,command,patient,encounter,CANCEL,reason,now,s->{
-   require(s.stage==Stage.DISCHARGED||s.stage==Stage.DISCHARGE_PLANNED);
+   ClinicalActionInput.require(s.stage==Stage.DISCHARGED||s.stage==Stage.DISCHARGE_PLANNED);
    s.stage=Stage.ACTIVE;s.dischargeAuthorized=false;s.dischargeAuthority="";s.dischargeAt=null; // the written plan stays, so the doctor can use it again
   },Set.of(Stage.ACTIVE));
  }

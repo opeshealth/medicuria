@@ -662,7 +662,7 @@ public class InsuranceStore{
   if(insurer<=0)return;
   try{ledger.shareClaim(a.cell(),a.facility(),claimId,(UUID)c.get("encounter_ref"),c.get("payer_id").toString(),insurer,((String)c.get("currency")).trim(),
     UUID.nameUUIDFromBytes(("m20.share|"+a.cell()+"|"+a.facility()+"|"+claimId+"|"+insurer).getBytes(java.nio.charset.StandardCharsets.UTF_8)));}
-  catch(Problem e){org.slf4j.LoggerFactory.getLogger(InsuranceStore.class).warn("m20 insurer share not billed when the claim was sent, left to its settlement: {}",e.code());}
+  catch(Problem e){org.slf4j.LoggerFactory.getLogger(InsuranceStore.class).warn("m20 insurer share not billed when the claim was sent, left to its settlement: {}",e.code);}
  }
  public Reply submitClaim(Actor a,UUID key,UUID claimId,long expected){
   a.require("m20:claim_submit");
