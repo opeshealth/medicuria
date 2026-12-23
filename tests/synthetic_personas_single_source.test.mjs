@@ -109,9 +109,9 @@ test("grants that must stay split or narrow",()=>{
  // Workflow steps that need a holder.
  for(const perm of ["m21:close","m22:reorder","m25:dispatch","m25:cancel","m25:escalate","m25:cost","m24:gate_record","m14:receive"])
   assert.ok([...personas.values()].some(p=>p.permissions.has(perm)),perm+" has a holder");
- // Identity-only clinical grants: find and read a patient, nothing else.
+ // Identity-only clinical grants: find and read a patient, nothing else (every job may also report an incident and read their own reports).
  for(const [key,aud,scope,extra] of pilot)if(aud==="clinical"&&/^(privacy|directive|audit|iomt|device|programmes|coverage|finance|surveillance)/.test(key)){
-  assert.equal(scope,"care",key);assert.deepEqual(extra.split(",").filter(x=>!(key==="privacyreviewer"&&x==="attachment:withdraw-consent")).sort(),["patient:read","patient:search"],key);
+  assert.equal(scope,"care",key);assert.deepEqual(extra.split(",").filter(x=>!/^incident:(report|read)$/.test(x)&&!(key==="privacyreviewer"&&["attachment:withdraw-consent","record:restrict"].includes(x))).sort(),["patient:read","patient:search"],key);
  }
 });
 

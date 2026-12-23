@@ -27,7 +27,7 @@ async function configuredRedirects(){
 async function visitPage(path,screen){
  const lists={SCREEN_IDS:aliases.filter(a=>a.module==="M15").map(a=>a.id),M33_SCREEN_IDS:aliases.filter(a=>a.module==="M33").map(a=>a.id),
   screens:aliases.filter(a=>a.module==="M36").map(a=>({id:a.id})),inGroup_18};
- const body=code(path).replace(/^import .*$/gm,"").replace(/export default (async )?function \w+/,"return $1function").replace(/^export /gm,"");
+ const body=code(path).replace(/^import .*$/gm,"").replace(/export default (async )?function \w+/,"return $1function").replace(/^export const generateMetadata=.*$/gm,"").replace(/^export /gm,"");
  const stop=value=>{throw {value};};
  const page=new Function("redirect","notFound","screenPath",...Object.keys(lists),body)(to=>stop(to),()=>stop("not-found"),screenPath,...Object.values(lists));
  try{await page({params:Promise.resolve({screen})});}catch(e){if("value" in e)return e.value;throw e;}

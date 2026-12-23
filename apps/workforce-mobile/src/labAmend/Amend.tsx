@@ -2,16 +2,16 @@
  * Amendment of a verified lab result and of a released report (M11-S09), with a reason. The amended value is a new result that a
  * second person verifies; the report amendment is a new report version. Permission lab:amend; every rule is the service's.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { ApiError } from '../api/client';
 import { AppText, Button } from '../components';
 import { space } from '../theme';
 import { Field } from '../g5/ui';
 import { useA11y } from '../a11y/A11yProvider';
-import { idempotencyKey } from '../medicuria/gateway';
 import { P, useCan } from '../medicuria/permissions';
 import { labError, useLabT } from '../lab/i18n';
+import { useCommand } from '../lab/useCommand';
+import { digits } from '../drawn/wire/lab/common';
 import { REASON, amendReport, amendResult, asCode, orderReports, type AmendableResult, type LabReport } from './api';
 
 const en = {
@@ -20,10 +20,6 @@ const en = {
   pending: 'An amendment of this result is waiting for verification.', needValue: 'Enter the amended value.', needUnit: 'A number needs its unit.',
   needReason: 'Give a reason (at least 3 letters).', report: 'Amend released report', reportHint: 'Verify the amended result first; the report becomes a new version.',
   note: 'Note (optional)', reportSaved: 'Report amended: a new version was released.', resume: 'The last send was not confirmed. Send again (same command, no duplicate).',
-  codes: {
-    amendment_pending: 'An amendment of this result is already waiting.', no_verified_amendment: 'Verify an amended result before amending the report.',
-    report_already_exists: 'This report version was already amended. Reload.', report_superseded: 'A newer report version exists. Reload.',
-  } as Record<string, string>,
 };
 const fr: typeof en = {
   amend: 'Amender le résultat validé', amendHint: 'La valeur amendée est validée par une autre personne.', reason: 'Motif de l’amendement',
@@ -31,60 +27,33 @@ const fr: typeof en = {
   pending: 'Un amendement de ce résultat attend sa validation.', needValue: 'Saisissez la valeur amendée.', needUnit: 'Un nombre exige son unité.',
   needReason: 'Donnez un motif (au moins 3 lettres).', report: 'Amender le compte rendu publié', reportHint: 'Validez d’abord le résultat amendé ; le compte rendu devient une nouvelle version.',
   note: 'Note (facultatif)', reportSaved: 'Compte rendu amendé : une nouvelle version a été publiée.', resume: 'Le dernier envoi n’a pas été confirmé. Renvoyer (même commande, sans doublon).',
-  codes: {
-    amendment_pending: 'Un amendement de ce résultat attend déjà.', no_verified_amendment: 'Validez un résultat amendé avant d’amender le compte rendu.',
-    report_already_exists: 'Cette version du compte rendu a déjà été amendée. Rechargez.', report_superseded: 'Une version plus récente existe. Rechargez.',
-  },
 };
 function useAmendT() { return useA11y().language === 'fr' ? fr : en; }
 
-function useErr() {
-  const lt = useLabT();
-  const t = useAmendT();
-  return useCallback((e: unknown) => {
-    const code = e instanceof ApiError ? (e.data as { code?: unknown } | undefined)?.code : undefined;
-    return typeof code === 'string' && t.codes[code] ? t.codes[code] : labError(lt, e);
-  }, [t, lt]);
-}
-
-/** One command key per form until the server answers definitively, so a retry is replayed, not duplicated. */
-function useKey() {
-  const key = useRef<string | null>(null);
-  const [pending, setPending] = useState(false);
-  return {
-    pending,
-    async run<T>(fn: (k: string) => Promise<T>): Promise<T> {
-      if (!key.current) key.current = idempotencyKey();
-      setPending(true);
-      try { const r = await fn(key.current); key.current = null; setPending(false); return r; } catch (e) {
-        if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) { key.current = null; setPending(false); }
-        throw e;
-      }
-    },
-  };
-}
-
 export function AmendResultForm({ result, all, onDone }: { result: AmendableResult; all: AmendableResult[]; onDone: (msg: string) => void }) {
   const t = useAmendT();
-  const err = useErr();
+  const lt = useLabT();
   const can = useCan(P.labAmend);
   const [open, setOpen] = useState(false);
   const [why, setWhy] = useState('');
   const [value, setValue] = useState('');
   const [unit, setUnit] = useState(result.unit ?? '');
   const [msg, setMsg] = useState<string | null>(null);
-  const cmd = useKey();
+  const cmd = useCommand();
   if (!can || result.status !== 'VERIFIED') return null;
   if (all.some((r) => r.amendsResultId === result.resultId && r.status === 'ENTERED')) return <AppText variant="caption">{t.pending}</AppText>;
   if (!open) return <Button label={t.amend} variant="secondary" onPress={() => setOpen(true)} />;
   const quantity = (result.valueKind ?? 'QUANTITY') === 'QUANTITY';
   const submit = () => {
     const code = asCode(why);
-    if (!value.trim()) return setMsg(t.needValue);
+    const kind = result.valueKind ?? 'QUANTITY', v = quantity ? digits(value) : kind === 'NOT_PERFORMED' ? asCode(value) : value.trim();
+    if (!v) return setMsg(value.trim() ? lt.needNotDone : t.needValue);
+    if (quantity && !/^-?\d+(\.\d+)?$/.test(v)) return setMsg(lt.notNumber);
+    if (v.length > 400) return setMsg(lt.tooLong);
     if (quantity && !unit.trim()) return setMsg(t.needUnit);
     if (!REASON.test(code)) return setMsg(t.needReason);
     setMsg(null);
-    cmd.run((k) => amendResult(result, code, value, unit, k)).then(() => { setOpen(false); setValue(''); setWhy(''); onDone(t.saved); }, (e) => setMsg(err(e)));
+    cmd.run((k) => amendResult(result, code, v, unit.replace(/\s+/g, ''), k)).then(() => { setOpen(false); setValue(''); setWhy(''); onDone(t.saved); }, (e) => setMsg(labError(lt, e)));
   };
   return (
     <View style={{ gap: space(2) }}>
@@ -94,23 +63,23 @@ export function AmendResultForm({ result, all, onDone }: { result: AmendableResu
       {quantity ? <Field label={t.unit} value={unit} onChange={setUnit} /> : null}
       <Field label={t.reason} value={why} onChange={setWhy} />
       {msg ? <AppText accessibilityRole="alert" weight="semibold">{msg}</AppText> : null}
-      <Button label={cmd.pending ? t.resume : t.save} onPress={submit} />
+      <Button label={cmd.pending ? t.resume : t.save} loading={cmd.busy} onPress={submit} />
     </View>
   );
 }
 
 export function AmendReportForm({ orderId, onDone }: { orderId: string; onDone: (msg: string) => void }) {
   const t = useAmendT();
-  const err = useErr();
+  const lt = useLabT();
   const can = useCan(P.labAmend);
   const [latest, setLatest] = useState<LabReport | null>(null);
   const [why, setWhy] = useState('');
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
-  const cmd = useKey();
+  const cmd = useCommand();
   const load = useCallback(async () => {
-    try { const r = await orderReports(orderId); setLatest(r.length ? r[r.length - 1] : null); } catch (e) { setMsg(err(e)); }
-  }, [orderId, err]);
+    try { const r = await orderReports(orderId); setLatest(r.length ? r[r.length - 1] : null); } catch (e) { setMsg(labError(lt, e)); }
+  }, [orderId, lt]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (can) load(); }, [can, load]);
   if (!can || !latest) return null;
@@ -118,7 +87,7 @@ export function AmendReportForm({ orderId, onDone }: { orderId: string; onDone: 
     const code = asCode(why);
     if (!REASON.test(code)) return setMsg(t.needReason);
     setMsg(null);
-    cmd.run((k) => amendReport(latest.reportId, code, note, k)).then(() => { setWhy(''); setNote(''); onDone(t.reportSaved); load(); }, (e) => setMsg(err(e)));
+    cmd.run((k) => amendReport(latest.reportId, code, note, k)).then(() => { setWhy(''); setNote(''); onDone(t.reportSaved); load(); }, (e) => setMsg(labError(lt, e)));
   };
   return (
     <View style={{ gap: space(2) }}>
@@ -127,7 +96,7 @@ export function AmendReportForm({ orderId, onDone }: { orderId: string; onDone: 
       <Field label={t.reason} value={why} onChange={setWhy} />
       <Field label={t.note} value={note} onChange={setNote} multiline />
       {msg ? <AppText accessibilityRole="alert" weight="semibold">{msg}</AppText> : null}
-      <Button label={cmd.pending ? t.resume : t.report} variant="secondary" onPress={submit} />
+      <Button label={cmd.pending ? t.resume : t.report} variant="secondary" loading={cmd.busy} onPress={submit} />
     </View>
   );
 }

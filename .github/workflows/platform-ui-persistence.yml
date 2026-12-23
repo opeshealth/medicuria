@@ -211,61 +211,68 @@ jobs:
           MEDICURIA_CHROME_EXECUTABLE: /usr/bin/google-chrome
           MEDICURIA_UI_ARTIFACT_DIR: ${{ runner.temp }}/platform-ui-results
         run: |
-          node tests/platform_shell_layout.browser.mjs
-          node tests/m05_note_editor_persistence.browser.mjs
-          node tests/m05_handoff_navigation.browser.mjs
-          node tests/m06_context_isolation.browser.mjs
-          node tests/shared_picker_scope.browser.mjs
-          node tests/scoped_note_bed_pickers.browser.mjs
-          node tests/m05_to_m06_handoff.browser.mjs
-          node tests/m06_shared_context.browser.mjs
-          node tests/personal-settings-and-accessibility-hydration.browser.mjs
-          node tests/m18_portal_navigation.browser.mjs
-          node tests/m18_portal_draft_guard.browser.mjs
-          node tests/portal_triage_locale.browser.mjs
-          node tests/workspace_recommendations.browser.mjs
-          node tests/shared_navigation_usability.browser.mjs
-          node tests/shared_shell_tablet_accessibility.browser.mjs
-          node tests/dashboards_diagnostics.browser.mjs
-          node tests/m04_clinical_entry.browser.mjs
-          node tests/m25_m27_presentation.browser.mjs
-          node tests/m17_specialty_safety.browser.mjs
-          node tests/m17_typed_fields.browser.mjs
-          node tests/operations_workbench_editability.browser.mjs
-          node tests/operations_record_write_persistence.browser.mjs
-          node tests/frame_task_bar_presentation.browser.mjs
-          node tests/operations_workspace_return.browser.mjs
-          node tests/operations_return_focus.browser.mjs
-          node tests/operations_native_return_focus.browser.mjs
-          node tests/staff_workbench_navigation.browser.mjs
-          node tests/clinical_workstation_headings.browser.mjs
-          node tests/structured_staff_detail.browser.mjs
-          node tests/lab_expected_result_worklist.browser.mjs
-          node tests/m31_template_editor_persistence.browser.mjs
-          node tests/m31_document_print.browser.mjs
-          node tests/m31_document_signing.browser.mjs
-          node tests/m01_attribute_editor_persistence.browser.mjs
-          node tests/m05_diagnosis_editor_persistence.browser.mjs
-          node --test tests/hr_employment_persistence.test.mjs
-          node tests/hr_attendance_capture_persistence.browser.mjs
-          node --test tests/m10_nurse_workspace_navigation.test.mjs
-          node --test tests/demo_login.test.mjs tests/login_workspace_ui.test.mjs
-          node tests/m04_encounter_workspace_navigation.browser.mjs
-          node tests/m04_encounter_overview_context.browser.mjs
-          node tests/m12_report_context.browser.mjs
-          node tests/m13_pharmacy_workspace.browser.mjs
-          node tests/m13_queue_context.browser.mjs
-          node tests/pharmacy_drawn_dispense.browser.mjs
-          node tests/pharmacy_drawn_queue_context.browser.mjs
-          node tests/lab_drawn_workspace.browser.mjs
-          node tests/shared_ux_states.browser.mjs
-          node tests/uiux_shared_contracts.browser.mjs
+          # Every script runs, so one run names all that fail. The step still fails when any of them does.
+          failed=()
+          check() { "$@" || failed+=("$*"); }
+          check node tests/platform_shell_layout.browser.mjs
+          check node tests/m05_note_editor_persistence.browser.mjs
+          check node tests/m05_handoff_navigation.browser.mjs
+          check node tests/m06_context_isolation.browser.mjs
+          check node tests/shared_picker_scope.browser.mjs
+          check node tests/scoped_note_bed_pickers.browser.mjs
+          check node tests/m05_to_m06_handoff.browser.mjs
+          check node tests/m06_shared_context.browser.mjs
+          check node tests/personal-settings-and-accessibility-hydration.browser.mjs
+          check node tests/m18_portal_navigation.browser.mjs
+          check node tests/m18_portal_draft_guard.browser.mjs
+          check node tests/portal_triage_locale.browser.mjs
+          check node tests/workspace_recommendations.browser.mjs
+          check node tests/shared_navigation_usability.browser.mjs
+          check node tests/shared_shell_tablet_accessibility.browser.mjs
+          check node tests/dashboards_diagnostics.browser.mjs
+          check node tests/m04_clinical_entry.browser.mjs
+          check node tests/m25_m27_presentation.browser.mjs
+          check node tests/m17_specialty_safety.browser.mjs
+          check node tests/m17_typed_fields.browser.mjs
+          check node tests/operations_workbench_editability.browser.mjs
+          check node tests/operations_record_write_persistence.browser.mjs
+          check node tests/frame_task_bar_presentation.browser.mjs
+          check node tests/operations_workspace_return.browser.mjs
+          check node tests/operations_return_focus.browser.mjs
+          check node tests/operations_native_return_focus.browser.mjs
+          check node tests/staff_workbench_navigation.browser.mjs
+          check node tests/clinical_workstation_headings.browser.mjs
+          check node tests/structured_staff_detail.browser.mjs
+          check node tests/lab_expected_result_worklist.browser.mjs
+          check node tests/m31_template_editor_persistence.browser.mjs
+          check node tests/m31_document_print.browser.mjs
+          check node tests/m31_document_signing.browser.mjs
+          check node tests/m01_attribute_editor_persistence.browser.mjs
+          check node tests/m05_diagnosis_editor_persistence.browser.mjs
+          check node --test tests/hr_employment_persistence.test.mjs
+          check node tests/hr_attendance_capture_persistence.browser.mjs
+          check node --test tests/m10_nurse_workspace_navigation.test.mjs
+          check node --test tests/demo_login.test.mjs tests/login_workspace_ui.test.mjs
+          check node tests/m04_encounter_workspace_navigation.browser.mjs
+          check node tests/m04_encounter_overview_context.browser.mjs
+          check node tests/m12_report_context.browser.mjs
+          check node tests/m13_pharmacy_workspace.browser.mjs
+          check node tests/m13_queue_context.browser.mjs
+          check node tests/pharmacy_drawn_dispense.browser.mjs
+          check node tests/pharmacy_drawn_queue_context.browser.mjs
+          check node tests/lab_drawn_workspace.browser.mjs
+          check node tests/shared_ux_states.browser.mjs
+          check node tests/uiux_shared_contracts.browser.mjs
           node node_modules/next/dist/bin/next start apps/web -H 127.0.0.1 -p 3218 > "$RUNNER_TEMP/workspace-language-next.log" 2>&1 &
           workspace_pid=$!
           trap 'kill "$workspace_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --retry 30 --retry-connrefused --retry-max-time 60 -o /dev/null http://127.0.0.1:3218/login
-          MEDICURIA_UI_BASE_URL=http://127.0.0.1:3218 node tests/uiux_compiled_assets.browser.mjs
-          E2E_WEB_ORIGIN=http://127.0.0.1:3218 E2E_LANGUAGE_RESULTS="$MEDICURIA_UI_ARTIFACT_DIR/initial-language.json" node tests/workspace_initial_language.browser.cjs --all-routes
+          MEDICURIA_UI_BASE_URL=http://127.0.0.1:3218 check node tests/uiux_compiled_assets.browser.mjs
+          E2E_WEB_ORIGIN=http://127.0.0.1:3218 E2E_LANGUAGE_RESULTS="$MEDICURIA_UI_ARTIFACT_DIR/initial-language.json" check node tests/workspace_initial_language.browser.cjs --all-routes
+          if [ "${#failed[@]}" -gt 0 ]; then
+            printf 'FAILED: %s\n' "${failed[@]}"
+            exit 1
+          fi
       - name: Inventory editable source without claiming runtime verification
         run: node tools/audit_form_persistence.mjs "$RUNNER_TEMP/form-source-inventory.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

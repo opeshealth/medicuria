@@ -1,7 +1,7 @@
 "use client";
 import {useState} from "react";
 import {Check,History,Send,X} from "lucide-react";
-import {ActionButton,ActionError,Badge,Empty,Field,FailureView,FlFrame,Loading,Notice,Pager,styles,toneFor,useFl,useLoad} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,Field,FailureView,FlFrame,Loading,Notice,styles,toneFor,useFl,useLoad} from "./ui";
 import {call} from "../../lib/fleet/client";
 import type {Failure,Page} from "../../lib/fleet/client";
 import {enumLabel} from "../../lib/fleet/i18n";

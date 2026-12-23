@@ -1,6 +1,6 @@
 "use client";
 import {useCallback,useContext,useEffect,useId,useRef,useState,type KeyboardEvent,type ReactNode} from "react";
-import {AlertTriangle,Check,CheckCircle2,ShieldAlert,User,X} from "lucide-react";
+import {AlertTriangle,Check,CheckCircle2,ShieldAlert,User,X,type LucideIcon} from "lucide-react";
 import styles from "./kit.module.css";
 import {InFrontContext} from "./in-front-context";
 import {allergyGapWords,type AllergyGap} from "../../../lib/allergies/allergy-reading.mjs";
@@ -10,6 +10,8 @@ export type TabItem<K extends string = string> = {
  label: string;
  count?: number;
  urgent?: boolean;
+ /** Drawn before the label. */
+ icon?: LucideIcon;
 };
 
 /**
@@ -74,6 +76,7 @@ export function TabList<K extends string>({
       onClick={() => onChange(tab.key)}
       onKeyDown={(e) => onKeyDown(e, index)}
      >
+      {tab.icon && <tab.icon size={18} aria-hidden="true" />}
       <span>{tab.label}</span>
       {tab.count !== undefined && (
        <span className={styles.tabCount} data-urgent={tab.urgent && tab.count > 0 ? "true" : undefined}>
@@ -258,7 +261,7 @@ export function PatientBanner({
  /** Already worded for the reader, for example "Female" or "Femme". */
  sex?: string;
  demographics?: string;
- location?: string;
+ location?: ReactNode;
  allergy?: AllergyState;
  lang?: "en" | "fr";
  action?: ReactNode;

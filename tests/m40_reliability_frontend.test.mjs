@@ -187,3 +187,9 @@ test("logical backup runs and the two-person restore are reachable only through 
  const ui = readFileSync(join(compDir, "BackupRuns.tsx"), "utf8");
  for (const p of ["backup-runs", "artifact-verification", "restore-requests", "approval", "execution", "backup-schedule"]) assert.ok(ui.includes(p), p);
 });
+test("services and backups are named in words, never with an identifier",async()=>{
+ const {partWord}=await imp("components/reliability/state-words.ts");
+ assert.equal(partWord("en","clinical-core"),"Patient care");assert.equal(partWord("fr","hr-payroll-core"),"Personnel et paie");
+ assert.equal(partWord("en","staff-signin-"+U),"Staff sign-in");assert.equal(partWord("en","new-thing-"+U),"New thing");
+ for(const f of ["Backups","Recovery"])assert.doesNotMatch(read("components/reliability/"+f+".tsx"),/>\{x\.snapshotId\}/);
+});

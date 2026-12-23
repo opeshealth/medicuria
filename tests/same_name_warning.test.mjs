@@ -6,6 +6,7 @@ import {readFileSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
 import {fileURLToPath} from "node:url";
+import {rememberPatientNumbers} from "../apps/web/lib/registry/patient-number.mjs";
 import {sameNames} from "../apps/web/lib/registry/same-name.ts";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const web=f=>readFileSync(path.join(root,"apps/web",f),"utf8");
@@ -18,9 +19,10 @@ const people={[id(1)]:{name:"Synthetic Éric Nkolo",dob:"1980-03-12",age:46},[id
 const same=ids=>sameNames(ids,x=>people[x]);
 
 test("both rows are marked, whatever the capitals, the accents or the order of the names",()=>{
+ globalThis.window??={};rememberPatientNumbers({patientId:id(1),patientNumber:"SPH-0000123"});delete globalThis.window;
  const found=same([id(1),id(2),id(3)]);
  assert.deepEqual([...found.keys()],[id(1),id(2)]);
- assert.deepEqual(found.get(id(1)),{number:"11111111",dob:"1980-03-12",age:46});
+ assert.deepEqual(found.get(id(1)),{number:"SPH-0000123",dob:"1980-03-12",age:46});
 });
 test("one patient with two orders is not two patients, and names not read are not the same name",()=>{
  assert.equal(same([id(1),id(1)]).size,0);assert.equal(same([id(4),id(5),null,undefined]).size,0);

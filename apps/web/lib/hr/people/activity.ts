@@ -9,5 +9,7 @@ const CHANGES:Record<string,Words>={ADDED:["Added","Ajout"],CHANGED:["Changed","
 /** listName: the drawn name of the list a staff record belongs to; a word that is not known here stays general rather than showing a code. */
 export function activityLine(x:Activity,fr:boolean,time:(at:string)=>string,listName:(kind:string)=>string|undefined):{title:string;sub:string}{
  const i=fr?1:0,what=(x.type==="STAFFRECORD"&&x.kind?listName(x.kind):TYPES[x.type]?.[i])??(fr?"Dossier RH":"HR record");
- return {title:`${what} ${x.reference} · ${(CHANGES[x.change]??CHANGES.CHANGED)[i]}`,sub:`${time(x.at)} · ${x.byName||(fr?"un membre du personnel":"a member of staff")}`};
+ // A record without a name of its own answers with the first eight signs of its internal number: that says nothing to a person and is left out.
+ const ref=/^[0-9a-f]{8}$/i.test(x.reference??"")?"":" "+x.reference;
+ return {title:`${what}${ref} · ${(CHANGES[x.change]??CHANGES.CHANGED)[i]}`,sub:`${time(x.at)} · ${x.byName||(fr?"un membre du personnel":"a member of staff")}`};
 }

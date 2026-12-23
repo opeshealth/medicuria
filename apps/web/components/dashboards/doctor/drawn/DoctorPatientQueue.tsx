@@ -100,7 +100,7 @@ export function DoctorPatientQueue({lang:asked,initialSub=0}:{lang?:Lang;initial
    {sub===3?<EmergencyIntakeDrawn lang={lang}/>:sub===4?<TriageAssessmentDrawn lang={lang}/>:sub===5?<TriageReassessmentDrawn lang={lang}/>:<ConsultationQueue lang={lang} variant="page" onRead={setRead}/>}
   </GenericDrawn>
   {sub===0&&read?.state==="ready"&&<Charts label={t.charts}>
-   <Chart icon={BarChart3} title={t.minutes}><Bars label={t.minutes} rows={waiting.filter(e=>Number.isFinite(e.waitedMinutes)).map(e=>({key:e.entryId,label:first(e.patientId),value:Number(e.waitedMinutes),tone:"blue" as const}))}/></Chart>
+   <Chart icon={BarChart3} title={t.minutes}><Bars label={t.minutes} empty={lang==="fr"?"Personne n’attend.":"Nobody is waiting."} rows={waiting.filter(e=>Number.isFinite(e.waitedMinutes)).map(e=>({key:e.entryId,label:first(e.patientId),value:Number(e.waitedMinutes),tone:"blue" as const}))}/></Chart>
    <Chart icon={PieChart} title={t.acuity}><Ring word={t.waiting} label={t.acuity} rows={[{key:"urgent",label:t.urgent,value:urgent,tone:"red"},{key:"routine",label:t.routine,value:waiting.length-urgent,tone:"blue"}]}/></Chart>
   </Charts>}
   {more&&<Drawer title={t.more} onClose={()=>setMore(null)} lang={lang}>

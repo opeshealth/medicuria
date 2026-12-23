@@ -1,6 +1,7 @@
 "use client";
 // The drawing's own sheet first, so this page's overrides come after it.
 import {DateInput} from "../ui/DateInput";
+import {WordIcon} from "../ui/WordIcon";
 import "../drawn/Dw3";
 import "../drawn/Dw14";
 import {uuidV4} from "../../lib/uuid";
@@ -41,6 +42,7 @@ import {WardNotes} from "../wards-maternity/WardScreens";
 import d2 from "./nurse-drawn-2.module.css";
 import {DetailPanel} from "../ui/DetailPanel";
 import {HandoverCarryOver,HandoverCarryOverSummary,type CarryOverSelection} from "./HandoverCarryOver";
+import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address.ts";
 import {NURSING_REASONS,isNursingReason,type ReasonContext} from "../../lib/nursing/reason-codes";
 /**
  * M10 nursing screens M10-S01..S05 on the EXISTING canonical routes (GATED BUILD, Issue #71: disabled by default, fail closed).
@@ -209,7 +211,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const [view,setView]=useState<Screen>(nurseView(screen,drawnOnly));
  useEffect(()=>{setView(nurseView(screen,drawnOnly));},[screen,drawnOnly]);
  const [newTask,setNewTask]=useState(drawnOnly&&screen==="M10-S02"),[listRound,setListRound]=useState(0); // NURSE TOTAL REPLACEMENT
- useEffect(()=>{const sync=()=>{const id=screenIdForHref(location.pathname+location.search+location.hash);if(id&&/^M10-S0[1-5]$/.test(id))setView(nurseView(id as Screen,drawnOnly));};window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync);},[]);
+ useEffect(()=>{const sync=()=>{const id=screenIdForHref(fullAddress().pathname+fullAddress().search+location.hash);if(id&&/^M10-S0[1-5]$/.test(id))setView(nurseView(id as Screen,drawnOnly));};window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync);},[]);
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  // The handover sheet prints on the universal letterhead, from the notes read for this page.
  const handoverSheet=useNurseSheet(lang);
@@ -257,7 +259,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  useEffect(()=>{if(!confirmLeave)return;dialog.current?.showModal();return()=>dialog.current?.close();},[confirmLeave]);
  useEffect(()=>{
   const before=(event:BeforeUnloadEvent)=>{if(!allowLeave.current&&(dirty||writing.current)){event.preventDefault();event.returnValue="";}};
-  const click=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=event.target instanceof Element?event.target.closest("a[href]"):null;if(!(anchor instanceof HTMLAnchorElement)||anchor.target&&anchor.target!=="_self"||anchor.hasAttribute("download"))return;const next=new URL(anchor.href,location.href);if(next.href===location.href||next.pathname===location.pathname&&next.search===location.search&&next.hash)return;if(!dirty&&!writing.current)return;event.preventDefault();event.stopImmediatePropagation();if(!writing.current)askLeave(()=>{allowLeave.current=true;location.assign(next.href);});};
+  const click=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=event.target instanceof Element?event.target.closest("a[href]"):null;if(!(anchor instanceof HTMLAnchorElement)||anchor.target&&anchor.target!=="_self"||anchor.hasAttribute("download"))return;const next=linkAddress(anchor);if(next.href===fullAddress().href||next.pathname===fullAddress().pathname&&next.search===fullAddress().search&&next.hash)return;if(!dirty&&!writing.current)return;event.preventDefault();event.stopImmediatePropagation();if(!writing.current)askLeave(()=>{allowLeave.current=true;location.assign(next.href);});};
   window.addEventListener("beforeunload",before);document.addEventListener("click",click,true);return()=>{window.removeEventListener("beforeunload",before);document.removeEventListener("click",click,true);};
  },[dirty]);
  const [state,setState]=useState<"idle"|"ready"|"gated"|"integrated"|"signin"|"forbidden"|"error">("idle");
@@ -294,12 +296,12 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   // Hydrate patient, encounter, task, handover, and ward from URL query params, in-memory handoffs, or legacy M10 handoff without marking drafts dirty.
   // The patient and stay handed over in memory (an older address with identifiers is honoured once and cleaned by the same call).
   const handed=takeActivePatient();
-  const q=new URLSearchParams(window.location.search);
+  const q=new URLSearchParams(fullAddress().search);
   const qTask=q.get("taskId")??q.get("task")??"";
   const qHo=q.get("handoverId")??q.get("handover")??"";
   const qWard=q.get("ward")??"";
   if(q.has("patientId")||q.has("patient")||q.has("encounterId")||q.has("encounter")||q.has("taskId")||q.has("task")||q.has("handoverId")||q.has("handover")||q.has("ward")){
-   window.history.replaceState(window.history.state,"",window.location.pathname);
+   window.history.replaceState(window.history.state,"",fullAddress().pathname);
   }
   let legacyEnc="";
   try{const h=window.sessionStorage.getItem(HANDOFF)||"";window.sessionStorage.removeItem(HANDOFF);if(UUID.test(h))legacyEnc=h.toLowerCase();}catch{/* ignore */}
@@ -447,7 +449,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   :<InpatientPicker lang={lang} t={t} disabled={dirty} encounter={f.encounter} patientName={f.patient?patientName(f.patient):""} initialWard={f.ward} onPick={(patient,encounter)=>{pickStay(patient,encounter);if(patient&&encounter)setChangingStay(false);}}/>;
  const noSubmit=(e:FormEvent)=>e.preventDefault();
 
- // Drawn Handover page (3-nurse.html): the notes to accept come first, then "Print handover sheet" and "From today's ward round", then the page head.
+ // Drawn Handover page (3-nurse.html): the page heading, the notes to accept, then "Print handover sheet" and "From today's ward round".
  const staff=useStaffDirectory();
  const staffName=(ref:unknown)=>staff.find(str(ref))?.displayName??(staff.phase==="loading"?"…":"—");
  const hoOpen=(received.rows??[]).find(h=>str(h.handoverId)===hoOpenId)??null;
@@ -468,7 +470,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
    {side(received,t.noHandovers,rows=><>
     <ListTools lang={lang} query={hoQuery} onQuery={setHoQuery} shown={hoShown.length} total={rows.length} label={t.hoSearch}/>
     <div className={listIn}><table className={listClass}>
-     <thead><tr>{hoHead("patient",t.patient)}{hoHead("note",t.colNote)}{hoHead("from",t.hoFrom)}{hoHead("state",t.hoState)}<th scope="col">{t.hoAction}</th></tr></thead>
+     <thead><tr>{hoHead("patient",t.patient)}{hoHead("note",t.colNote)}{hoHead("from",t.hoFrom)}{hoHead("state",t.hoState)}<th scope="col"><WordIcon words={t.hoAction}/>{t.hoAction}</th></tr></thead>
      <tbody>{hoPaged.part.map(h=>{const id=str(h.handoverId),name=patientName(h.patientId);return <tr key={id} data-focused={hoFocused(h)||undefined}>
       <td data-label={t.patient}><span className={d2.who}><span className={d2.avatar} aria-hidden="true">{initials(who[str(h.patientId)]?.name??"")}</span><b>{name}</b></span></td>
       <td data-label={t.colNote}>{str(h.situation)||"—"}</td>
@@ -493,8 +495,8 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  </section>;
  // <total-nurse-3> end
  return <Dw3Page className={styles.root+" "+kit.page} lang={lang} data-real-screen-id={view}>
-  {view==="M10-S04"&&!locked&&hoTop}
   {head}
+  {view==="M10-S04"&&!locked&&hoTop}
   {/* PATIENT SAFETY: the handover the last shift wrote for the whole ward, accepted here by another nurse. Not drawn: after the drawn page head. */}
   {view==="M10-S04"&&!locked&&<WardNotes l={lang==="fr"?"fr":"en"}/>}
   {/* Drawn Tasks and Handover have no patient strip: it shows there only once a patient is chosen (a task or a handover opened). */}
@@ -638,7 +640,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
    <section id="ho-panel" role="tabpanel" aria-labelledby={"ho-tab-"+hoTab} className={d2.hoCard} data-handover-list="">
     <div className={d2.hoHead}><span aria-hidden="true"><LayoutGrid/></span><h2>{t.hoList}</h2></div>
     {hoTab==="me"?side(received,t.noHandovers,rows=><div className={listIn}><table className={listClass}>
-     <thead><tr><th scope="col">{t.hoNumber}</th><th scope="col">{t.hoShift}</th><th scope="col">{t.hoFrom}</th><th scope="col">{t.hoTo}</th><th scope="col">{t.hoPatients}</th><th scope="col">{t.hoProgress}</th><th scope="col">{t.hoAction}</th></tr></thead>
+     <thead><tr><th scope="col"><WordIcon words={t.hoNumber}/>{t.hoNumber}</th><th scope="col"><WordIcon words={t.hoShift}/>{t.hoShift}</th><th scope="col"><WordIcon words={t.hoFrom}/>{t.hoFrom}</th><th scope="col"><WordIcon words={t.hoTo}/>{t.hoTo}</th><th scope="col"><WordIcon words={t.hoPatients}/>{t.hoPatients}</th><th scope="col"><WordIcon words={t.hoProgress}/>{t.hoProgress}</th><th scope="col"><WordIcon words={t.hoAction}/>{t.hoAction}</th></tr></thead>
      <tbody>{rows.map(h=>{const id=str(h.handoverId);return <tr key={id} data-focused={focusHandoverId&&id.toLowerCase()===focusHandoverId||undefined}>
       <td data-label={t.hoNumber}><span title={t.noFigure}>—</span></td>
       <td data-label={t.hoShift}>{when(h.submittedAt)}{unverified(h)}</td>

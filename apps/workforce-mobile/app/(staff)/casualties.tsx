@@ -4,16 +4,18 @@
  * exact-name patient search, and record where the casualty went. The declarers and readers see the same board read-only. The server decides
  * canRecord; every change carries the version it was made against and one command id.
  */
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { AppText, ListRow, RowAction, StateView } from '../../src/components';
 import { space } from '../../src/theme';
 import { KButton, KField, KMessage, KPanel, KPill, KScreen, useKit, type Tone } from '../../src/g7/kit';
 import { idempotencyKey } from '../../src/medicuria/gateway';
-import { failText, Heading, LoadView, useLang, useLoad, when } from '../../src/admin/ui';
-import { searchPatient } from '../../src/g5/triageFlow';
+import { unanswered, withIntent } from '../../src/api/intents';
+import { useKept } from '../../src/emergency/useKept';
+import { Heading, LoadView, useLang, useLoad, when } from '../../src/admin/ui';
+import { refusal, searchPatient } from '../../src/g5/triageFlow';
 import {
-  casualtyBoard, casualtyCommand, casualtyRegister, DISPOSITION_TEXT, DISPOSITIONS, SEX_TEXT, SEXES, sexText, TAG_TEXT, TAGS,
+  casualtyBoard, casualtyCommand, casualtyRegister, emergencyRefusal, DISPOSITION_TEXT, DISPOSITIONS, SEX_TEXT, SEXES, sexText, TAG_TEXT, TAGS,
   type Casualty, type CasualtyBoardView, type CasualtyCommand, type Disposition, type Sex, type TriageTag,
 } from '../../src/emergency/api';
 
@@ -46,10 +48,12 @@ export default function Casualties() {
   const k = useKit(true);
   const load = useCallback(() => casualtyBoard(), []);
   const [state, reload] = useLoad(load, lang, 15_000);
+  const [shown, stale] = useKept(state);
   return (
     <KScreen dark label={s.title}>
       <Heading k={k} eyebrow={s.eyebrow} title={s.title} />
-      <LoadView k={k} state={state} onRetry={reload} loading={s.loading}>
+      {stale ? <KMessage k={k} text={stale} error /> : null}
+      <LoadView k={k} state={shown} onRetry={reload} loading={s.loading}>
         {(b) => (b.activeIncident === 0 ? <StateView kind="empty" message={s.none} /> : <Board b={b} reload={reload} />)}
       </LoadView>
     </KScreen>
@@ -76,6 +80,7 @@ function Board({ b, reload }: { b: CasualtyBoardView; reload: () => void }) {
   const [desc, setDesc] = useState('');
   const [cmd, setCmd] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const n = age.trim() === '' ? null : Number(age);
@@ -83,13 +88,14 @@ function Board({ b, reload }: { b: CasualtyBoardView; reload: () => void }) {
   const edit = <T,>(set: (v: T) => void) => (v: T) => { set(v); setCmd(null); };
 
   async function add() {
-    if (!tag) return;
+    if (!tag || sending.current) return;
+    sending.current = true;
     const commandId = cmd ?? idempotencyKey();
     setCmd(commandId); setBusy(true); setMsg(null);
     try {
       const c = await casualtyRegister({ triageTag: tag, sex, estimatedAge: n, description: desc.trim() }, commandId);
       setCmd(null); setTag(null); setSex(null); setAge(''); setDesc(''); setMsg({ ok: true, text: s.added(c.tag) }); reload();
-    } catch (e) { setMsg({ ok: false, text: failText(e, lang) }); } finally { setBusy(false); }
+    } catch (e) { if (!unanswered(e)) setCmd(null); setMsg({ ok: false, text: emergencyRefusal(e, lang) }); } finally { sending.current = false; setBusy(false); }
   }
 
   return (
@@ -144,20 +150,23 @@ function CasualtyActions({ c, reload }: { c: Casualty; reload: () => void }) {
   const [dob, setDob] = useState('');
   const [matches, setMatches] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function run(cmd: CasualtyCommand, against: Casualty = c) {
-    setBusy(true); setMsg(null);
+    if (sending.current) return;
+    sending.current = true; setBusy(true); setMsg(null);
     try {
-      const out = await casualtyCommand(against, cmd, idempotencyKey());
+      const out = await withIntent(`casualty|${against.casualtyId}|${against.version}|${JSON.stringify(cmd)}`,
+        () => ({ id: idempotencyKey(), body: cmd }), (id, body) => casualtyCommand(against, body, id));
       setBase(out); setDisp(out.disposition); setDetail(out.dispositionDetail ?? ''); setMsg({ ok: true, text: s.done }); reload();
     }
-    catch (e) { setMsg({ ok: false, text: failText(e, lang) }); } finally { setBusy(false); }
+    catch (e) { setMsg({ ok: false, text: emergencyRefusal(e, lang) }); } finally { sending.current = false; setBusy(false); }
   }
   async function find() {
     setBusy(true); setMsg(null);
     try { const r = await searchPatient(name, dob); setMatches(r.map((m) => m.patientId)); if (r.length === 0) setMsg({ ok: false, text: s.noMatch }); }
-    catch (e) { setMsg({ ok: false, text: failText(e, lang) }); } finally { setBusy(false); }
+    catch (e) { setMsg({ ok: false, text: refusal(e, lang) }); } finally { setBusy(false); }
   }
 
   return (

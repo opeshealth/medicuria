@@ -6,15 +6,17 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { AppText, Badge, Card, ListRow, RowAction, StateView, Watermark } from '../../src/components';
+import { currentRequestLanguage } from '../../src/api/client';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
 import { Chip, SectionTitle } from '../../src/g8/ui';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { referralPage, type Referral, type ReferralStatus } from '../../src/referrals/api';
 import { referralError, useReferralText, type ReferralText } from '../../src/referrals/text';
+import { showAs } from '../../src/drawn/wire/util';
 
 const short = (id: string) => id.slice(0, 8).toUpperCase();
-const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+const when = (iso?: string | null) => (iso ? showAs(iso, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, currentRequestLanguage()) : '');
 const GROUPS: { key: 'all' | 'toSend' | 'waiting' | 'followup' | 'closedGroup'; statuses: ReferralStatus[] | null }[] = [
   { key: 'all', statuses: null },
   { key: 'toSend', statuses: ['DRAFT', 'AUTHORIZED', 'REJECTED'] },

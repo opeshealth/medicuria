@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { AccessibilityInfo } from 'react-native';
 import { useA11y } from '../a11y/A11yProvider';
 import { signOut } from '../shell/session';
-import { setLocked } from '../shell/IdleLock';
+import { setLocked } from '../shell/locked';
 import { ACTIONS, OPEN, useAllowedRoutes } from './links';
 
 /** Opens a drawn menu entry: an existing app screen, an action (lock, PIN, sign out) or the drawn page. */

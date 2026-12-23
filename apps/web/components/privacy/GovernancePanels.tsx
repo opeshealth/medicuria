@@ -3,7 +3,7 @@ import {DateInput} from "../ui/DateInput";
 import {showTime} from "../../lib/facility-profile";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {Archive,Check,ChevronLeft,ChevronRight,ClipboardCheck,FileSearch,LockOpen,LogIn,Plus,Power,Printer,RefreshCw,X} from "lucide-react";
+import {Archive,Check,ChevronLeft,ChevronRight,ClipboardCheck,FileSearch,LockOpen,ListPlus,LogIn,Plus,Power,Printer,RefreshCw,X} from "lucide-react";
 import {usePrivacyRequest} from "./session-access";
 import {code,uuid,reference,PAGE_SIZE,
  type PolicyRow,type HoldRow,type ErasureRow,type AccountingReport,type AccountingItem} from "../../lib/privacy/client";
@@ -166,6 +166,8 @@ export function RetentionPolicies({lang}:{lang:Locale}){
    </TabPanel>
    <Pager page={list.page} more={list.more} setPage={list.setPage} lang={lang} disabled={action.busy}/>
    <NoticeView notice={action.notice}/>
+   <p>{t.policyUsualHelp}</p>
+   <div className={styles.actions}><Button icon={ListPlus} disabled={action.busy} onClick={()=>void action.run("retention-policies/usual",{})}>{t.policyUsual}</Button></div>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
     <RequiredNote lang={lang}/>
     <FormSection legend={t.policyNew} columns={2}>

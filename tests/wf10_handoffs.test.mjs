@@ -9,7 +9,7 @@ const roots=[J+"production/ProductionCompositionRoot.java",J+"testdeployment/Syn
 
 test("both images send a critical vital sign on, list the hand-offs, remind nurses and use the hospital's day",()=>{
  for(const f of roots){const s=read(f);
-  for(const part of ["ObservationAlertJdbc","CriticalAlertRelay","ObservationGovernanceHttpHandler","ObservationAdmissionGuard","HandoffHttpHandler","HandoffWatch.configured","NursingTaskReminderRelay"])assert.ok(s.includes(part),f+": "+part);
+  for(const part of ["ObservationAlertJdbc","CriticalAlertRelay","ObservationGovernanceHttpHandler","ObservationAdmissionGuard","HandoffHttpHandler","HandoffWatch.configured","NursingTaskReminderRelay","PatientProofRevocationRelay.configured("])assert.ok(s.includes(part),f+": "+part);
   assert.match(s,/HospitalDay\.in\(/,f);assert.match(s,/\.inZone\(/,f);
  }
 });
@@ -39,7 +39,7 @@ test("prescriptions the pharmacy did not receive are listed with the reason and 
 
 test("the administrator holds the two rights of the list, and no patient list comes with them",()=>{
  const rows=read("deploy/synthetic/init/pilot-roles.catalog").split("\n");
- assert.ok(rows.includes("itadmin|clinical|aggregate|clinical:hand_offs"));assert.ok(rows.includes("itadmin|pharmacy||pharmacy.admin_request.handle"));
+ assert.ok(rows.includes("itadmin|clinical|aggregate|clinical:hand_offs,incident:report,incident:read"));assert.ok(rows.includes("itadmin|pharmacy||pharmacy.admin_request.handle"));
 });
 
 // A right that a service does not know is left out by it: the person then lacks it without anybody noticing. So the two lists are compared here.
@@ -64,6 +64,10 @@ test("one installation command starts the hospital's file set, sets the alert re
  assert.ok(install.indexOf("medicuria_stack_has_data")<install.indexOf("up-e2e.sh"),"a machine with data is refused first");
  assert.doesNotMatch(check,/docker (rm|stop|restart|compose)|psql/,"the check only reads");
  assert.match(read("deploy/synthetic/upgrade.sh"),/check-links\.sh/);
+ // A new hospital never opens a job without a password, and a later update keeps it so.
+ assert.match(install,/MEDICURIA_DEMO_LOGIN_FOR="\$\{MEDICURIA_DEMO_LOGIN_FOR:-reviewers\}" MEDICURIA_SYNTHETIC_DEMO_PERSONAS="\$\{MEDICURIA_SYNTHETIC_DEMO_PERSONAS:-0\}"/);
+ assert.ok(install.indexOf("DEMO_PERSONAS:-0")<install.indexOf("bash ./e2e/up-e2e.sh"),"before anything starts");
+ assert.match(read("deploy/synthetic/init/staff-signin-init.sh"),/BUTTONS=\$\{MEDICURIA_SYNTHETIC_DEMO_PERSONAS:-\$\(cat "\$S\/issuer\/demo_personas"/);
 });
 
 test("billing that does not answer lets a routine patient go on, marked to be paid, unless the hospital chose to hold",()=>{
@@ -73,6 +77,10 @@ test("billing that does not answer lets a routine patient go on, marked to be pa
 
 test("a retry on the phone is the same command; the full or old queue is never emptied by itself",()=>{
  const intents=read("apps/workforce-mobile/src/api/intents.ts"),offline=read("apps/workforce-mobile/src/api/offline.ts");
- assert.match(intents,/if \(!unanswered\(e\)\) waiting\.delete\(intent\)/);
+ // Only a definite answer ends the command: no answer keeps it, and after a lost answer a refused sign-in keeps it too.
+ assert.match(intents,/if \(unanswered\(e\)\) command\.lost = true;\s*else if \(!\(command\.lost && signInRefused\(e\)\)\) await settle\(\);/);
+ assert.match(intents,/if \(waiting\.get\(key\) === command\) waiting\.delete\(key\)/);
+ // The next person's press never repeats it: the author is part of the key.
+ assert.match(intents,/const key = `\$\{author\?\.by \?\? ''\}\|\$\{author\?\.scope \?\? ''\}\|\$\{intent\}`/);
  assert.match(offline,/opes\.sync\.item\./);assert.doesNotMatch(offline,/\.shift\(\)|slice\(-200\)/);
 });

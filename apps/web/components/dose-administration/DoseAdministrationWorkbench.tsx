@@ -9,7 +9,7 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
-import {FacilityDateTimeInput,Field,FormActions,FormSection,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,facilityInputToIso,getFacilityZoneLabel,useConfirmDialog} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field,FormActions,FormSection,PatientBanner,RequiredNote,StateMessage,TabList,facilityInputToIso,getFacilityZoneLabel,useConfirmDialog} from "../dashboards/kit";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {PatientPicker} from "../shared-pickers/pickers";

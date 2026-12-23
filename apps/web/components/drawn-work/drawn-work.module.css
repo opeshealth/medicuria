@@ -93,6 +93,8 @@
 .root.root .check input{inline-size:20px;block-size:20px;min-block-size:0;padding:0;flex:none;accent-color:var(--navy)}
 .notice{border:1px solid var(--border-strong);border-radius:var(--radius-control);padding:8px 10px;margin:0;background:var(--surface-subtle)}
 .err{border-color:var(--danger-border);background:var(--danger-bg);color:var(--danger)}
+.wait{display:flex;gap:8px;align-items:center;border-color:var(--warning-border);background:var(--warning-bg);color:var(--warning)}
+.wait svg{inline-size:18px;block-size:18px;flex:none}
 .hint{color:var(--muted);margin:0;font-size:var(--type-helper)}
 .attempts{margin:0;padding-inline-start:18px}
 .tileGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:var(--space-3);margin-block:var(--space-2)}
@@ -162,6 +164,11 @@
 :global(.dw-14).root :global(.button-primary):not(:global(#mp-root) *,:global(#mp-veil) *){background:var(--action);color:var(--on-action);border-color:var(--action)}
 :global(.dw-14).root :global(.cx) :is(td,:global(.alerts),:global(.ch)) :is(:global(.button-primary),:global(.button-secondary)){min-height:var(--control-height-row)}
 @media(max-width:700px){:global(.dw-14).root :is(:global(.button-primary),:global(.button-secondary)){min-height:48px}}
+/* Theatre settings: the save bar keeps its distance from the next title, and a figure field stays wide enough to read its value beside its unit. */
+:global(.dw-13).root :global(.su-bar){margin-block-end:var(--space-4)}
+:global(.dw-13).root :global(.su){margin-block-end:12px}
+:global(.dw-13).root :global(.cx-card) :global(.cx-row)+:is(h2,h3){margin-block-start:var(--space-4)}
+:global(.dw-13).root :global(.su-in) :is(input,select){min-inline-size:96px;flex:1 1 96px}
 /* drawing 13 case tabs (.ptabs button): the drawing leaves the browser's button font size, 13.33px (measured at 375 and 1366); the app inherited 14px */
 :global(.dw-13).root :global(.ptabs) button{font-size:13.3333px}
 /* drawing 13 dialogs (#box), measured on New set, Start a cycle, Daily test, Biological test at 375 and 1366:
@@ -174,3 +181,16 @@
 :global(.dw-13).root :global(#box) label{line-height:normal}
 :global(.dw-13).root :global(#box) :is(input,select,textarea){font-size:14px}
 @media(max-width:700px){:global(.dw-13).root :global(#box) :is(input,select,textarea){font-size:16px}}
+/* Stock office, compared with the pictures of 23 December: words keep the box's own 14px edge, form strips do not touch the next box, a heading icon
+   stands clear of its words. */
+.root.root:global(.dw-7) :global(.cx-list>.ch){padding:12px 14px;margin:0}
+.root.root:global(.dw-7) :global(.cx-list>.fnote){padding-inline:14px}
+.root.root:global(.dw-7) :global(.cx-list>.cx-kv){margin:12px 14px}
+.root.root:global(.dw-7) :global(.ch h2){display:inline-flex;align-items:center;gap:var(--space-2)}
+.root.root:global(.dw-7) :global(.cx-acts[role=group]){margin-block:12px}
+.root.root:global(.dw-7) :global(.cx-search:not(.cx-bar *)){margin-block-end:12px}
+@media(max-width:900px){
+ .root.root:global(.dw-7) :global(.cx-chips button){flex:none;white-space:nowrap}
+ .root.root:global(.dw-7) :global(.fsel){white-space:nowrap;overflow-wrap:normal}
+ .root.root:global(.dw-7) :global(.fsel :is(input,select)){flex:1 1 0;min-inline-size:0;max-inline-size:100%}
+}

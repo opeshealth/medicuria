@@ -19,7 +19,7 @@ try{
  await writeFile(link,`const React=require(${JSON.stringify(reactRoot)});module.exports=React.forwardRef(function Link({children,onClick,...props},ref){return React.createElement("a",{...props,ref,onClick:event=>{onClick?.(event);event.preventDefault();}},children);});`);
  await writeFile(navigation,'exports.usePathname=()=>window.location.pathname;exports.useRouter=()=>({refresh(){}});');
  await writeFile(entry,`import React,{useState} from "react";import {createRoot} from "react-dom/client";import {OperationsWorkbench} from ${JSON.stringify(path.join(root,"apps/web/components/OperationsWorkbench.tsx"))};import ops from ${JSON.stringify(path.join(root,"apps/web/lib/operations-screen-catalog.json"))};function Fixture(){const [id,setId]=useState("M22-S01");window.__screen=setId;const moduleId=id.slice(0,3),screen=ops.modules.find(m=>m.id===moduleId).screens.find(s=>s.id===id);return <OperationsWorkbench key={id} moduleId={moduleId} screenId={id} name={screen.name} nameFr={screen.nameFr} action={screen.primaryAction} inputGroups={screen.dataInputGroups}/>;}createRoot(document.getElementById("root")).render(<React.StrictMode><Fixture/></React.StrictMode>);`);
- await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},resolve:{extensions:[".tsx",".ts",".mjs",".js"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{react:reactRoot,"react-dom":reactDomRoot,"next/link$":link,"next/navigation$":navigation}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
+ await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js"},plugins:[new webpack.optimize.LimitChunkCountPlugin({maxChunks:1})],module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},resolve:{extensions:[".tsx",".ts",".mjs",".js"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{react:reactRoot,"react-dom":reactDomRoot,"next/link$":link,"next/navigation$":navigation}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
 
  const A="11111111-1111-4111-8111-111111111111",B="22222222-2222-4222-8222-222222222222";
@@ -85,7 +85,7 @@ try{
    assert.equal(result.headingCount,1);assert.equal(result.headingLanguage,language);
    assert.equal(result.oppositeLanguageVisible,false);assert.equal(result.screenMetadataVisible,false);assert.equal(result.registryCaptionVisible,false);
    assert.equal(result.safetyVisible,true);assert.equal(result.controls.length,4);assert.equal(result.overflow,false);
-   assert.equal(await page.locator('main[data-module-id="M22"][data-screen-id="M22-S01"]').count(),1);
+   assert.equal(await page.locator('[data-module-id="M22"][data-screen-id="M22-S01"]').count(),1);
    assertions++;
   }
  }
@@ -98,13 +98,10 @@ try{
  await page.setViewportSize({width:1440,height:1000});
  const record=name=>page.getByRole("button",{name:new RegExp(name)});
  async function switchDirtyRecord(name,discard){
-  const decide=page.waitForEvent("dialog").then(async dialog=>{
-   const type=dialog.type(),message=dialog.message();
-   if(discard)await dialog.accept();else await dialog.dismiss();
-   assert.equal(type,"confirm");
-   assert.match(message,/Unsent fields will be discarded/);
-  });
-  await Promise.all([decide,record(name).click()]);
+  // The application asks in its own dialog, never in a dialog of the browser.
+  await record(name).click();const question=page.getByRole("dialog",{name:"Unsaved changes"});
+  assert.match(await question.innerText(),/Unsent fields will be discarded/);
+  await question.getByRole("button",{name:discard?"Discard and continue":"Keep editing",exact:true}).click();
  }
  await record("SYNTHETIC A").click();await page.getByText("No further transition is defined for this record state.",{exact:true}).waitFor();
  assert.equal(await page.locator('[id^="change-M22-"]').count(),0,"read-only M22-S01 offers editable fields with no committing action");assert.equal(await page.getByText("SKU_A",{exact:true}).count(),1);assertions++;
@@ -165,7 +162,7 @@ try{
  // The common staff wording must not replace distinct screen requirements.
  for(const [id,en,fr] of [["M23-S05","biomedical inspection mandatory","inspection biomédicale obligatoire"],["M25-S03","approved driver roster required","liste de conducteurs approuvée requise"],["M31-S04","consent scoped document required","document limité au consentement requis"]]){
   await page.evaluate(id=>window.__screen(id),id);
-  await page.locator('main[data-screen-id="'+id+'"]').waitFor();
+  await page.locator('[data-screen-id="'+id+'"]').waitFor();
   for(const language of ["en","fr"]){
    await page.locator('.ops-lang button[lang="'+language+'"]').click();
    const text=await page.locator('.opsHeader').first().innerText();

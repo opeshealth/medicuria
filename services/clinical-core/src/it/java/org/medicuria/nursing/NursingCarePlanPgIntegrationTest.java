@@ -143,14 +143,15 @@ final class NursingCarePlanPgIntegrationTest {
  }
 
  @Test void theDatabaseProtectsTheLedgerWhateverTheCallerDoes()throws Exception{
-  var f=fixture();var a=f.who();var st=f.admitted();var s=f.plans(a);
+  // this hospital asks for a second person (setting m10.carePlan.secondPerson, off by default): the database holds everybody to it
+  var f=fixture();f.secondPersonForCarePlans();var a=f.who();var st=f.admitted();var s=f.plans(a);
   var d=s.createDraft(a,UUID.randomUUID(),st.encounter(),st.patient(),NursingFixture.contentMap("v1"),f.now);
   var p=f.publishByOther(d.planId(),d.version());
   var rv=s.proposeRevision(a,UUID.randomUUID(),d.planId(),p.version(),1,NursingFixture.contentMap("v2"),f.now);
   // runtime role: forged scope, content rewrite, delete, self-approval of a non-initial revision, illegal transitions
   try(Connection c=NursingFixture.runtime()){
    c.setAutoCommit(false);org.medicuria.facility.ScopedDbTransaction.bind(c,a);
-   for(String sql:List.of("DELETE FROM nursing_care_plan_revisions","DELETE FROM nursing_care_plans","UPDATE nursing_care_plan_revisions SET content='{\"title\":\"x\"}'::jsonb","UPDATE nursing_care_plan_revisions SET proposed_by=gen_random_uuid()",
+   for(String sql:List.of("DELETE FROM nursing_care_plan_revisions","DELETE FROM nursing_care_plans","UPDATE nursing_care_plan_revisions SET content='{\"title\":\"x\"}'::jsonb","UPDATE nursing_care_plan_revisions SET proposed_by=gen_random_uuid()","UPDATE nursing_care_plan_settings SET second_person=false","DELETE FROM nursing_care_plan_settings",
      "UPDATE nursing_care_plans SET patient_id=gen_random_uuid()","UPDATE nursing_care_plans SET status='COMPLETED',version=version+1,closed_by=app_actor(),closed_at=now(),close_reason_code='X_REASON'")){
     assertThrows(SQLException.class,()->{try(Statement x=c.createStatement()){x.execute(sql.replace("app_actor()","'"+a.actorId()+"'::uuid"));}},sql);
     c.rollback();org.medicuria.facility.ScopedDbTransaction.bind(c,a);

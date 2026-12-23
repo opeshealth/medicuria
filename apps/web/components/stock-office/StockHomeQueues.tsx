@@ -14,7 +14,6 @@ import {StockRing,stockClassName,stockMoney} from "./StockOfficeShared";
 import {HOME_WAIT,ask,askOnce,listRows,requestsOnce,unreadWords,type Unread} from "./stock-lists";
 import {barMoney,barsOf,issuedToDepartments,sumLines,type ReportRow} from "./stock-report";
 import {rememberStockRecord} from "./stock-office-text";
-import {facilityToday} from "../../lib/facility-profile";
 
 type Row=Record<string,unknown>;
 const s=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";
@@ -50,7 +49,7 @@ HOME_QUEUES.manager={0:approvals,1:reqQ("queue",["SUBMITTED","APPROVED","PICKED"
  2:{paths:[OFFICE+"held-batches?limit=100"],keep:()=>true,ref:r=>s(r.lot),sub:r=>s(r.title)+" · "+s(r.bin),state:()=>"HELD",act:["Inspect","Inspecter"],icon:ZoomIn,href:()=>"/workforce/stores/receiving-queue"}};
 HOME_QUEUES.auditor={0:{...approvals,paths:[...approvals.paths,BUY+"orders?limit=100",BUY+"requisitions?limit=100"],keep:r=>approvals.keep(r)||s(r.status)==="SUBMITTED",
   ref:r=>s(r.purchaseRef)||approvals.ref(r),href:r=>r.purchaseRef?"/workforce/procurement/purchase-orders/"+s(r.itemId):approvals.href(r)},
- 1:{paths:[],why:["no service records reports prepared for sign-off yet.","aucun service n’enregistre encore les rapports préparés pour visa."],keep:()=>true,ref:()=>"",sub:()=>"",state:()=>"",act:["Review","Examiner"],icon:Signature,href:()=>"/workforce/stores/reports"}};
+ 1:{paths:[],why:["no report waits for a signature here.","aucun rapport n’attend une signature ici."],keep:()=>true,ref:()=>"",sub:()=>"",state:()=>"",act:["Review","Examiner"],icon:Signature,href:()=>"/workforce/stores/reports"}};
 HOME_QUEUES.requester={0:reqQ("mine",["DRAFT","HEAD_APPROVAL","SUBMITTED","APPROVED","PICKED"],["Follow","Suivre"]),
  1:{...reqQ("mine",["ISSUED","PART_ISSUED"],["Confirm receipt","Confirmer la réception"]),icon:CheckCheck},
  2:{paths:[OFFICE+"par-levels?limit=100"],keep:r=>Number(r.toTopUp??0)>0,ref:r=>s(r.title)||s(r.sku),sub:r=>s(r.unitCode)+" · "+s(r.cupboardQuantity)+" / "+s(r.parQuantity),state:()=>"BELOW_PAR",act:["Request","Demander"],icon:PackageCheck,href:()=>"/workforce/stock-requests/new"}};
@@ -63,7 +62,7 @@ export function HomeQueue({q,lang,caption}:{q:Q;lang:Lang;caption:string}){
  const cols=fr?["Dossier","État",""]:["Record","State",""];
  if(rows===undefined)return <StateMessage kind="loading" lang={lang} message={fr?"Chargement…":"Loading…"}/>;
  if(rows===null&&denied)return <StateMessage kind="denied" lang={lang} message={fr?"Votre fonction ne donne pas accès à cette file.":"Your job does not include this queue."}/>;
- if(rows===null)return <><Table caption={caption} cols={cols} rows={[]}/><StateMessage kind="unavailable" lang={lang} message={q.why?(fr?"Non connecté : ":"Not connected: ")+q.why[fr?1:0]:fr?"Non connecté : cette file n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.":"Not connected: this queue could not be read. This does not mean it is empty."} onRetry={()=>setTick(t=>t+1)}/></>;
+ if(rows===null)return <><Table caption={caption} cols={cols} rows={[]}/><StateMessage kind="unavailable" lang={lang} message={q.why?(fr?"Pas encore disponible : ":"Not available yet: ")+q.why[fr?1:0]:fr?"Cette file n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.":"This queue could not be read. This does not mean it is empty."} onRetry={()=>setTick(t=>t+1)}/></>;
  // The drawn panel keeps its heading ("Buying queue", 0 waiting) when nothing is in it.
  if(!rows.length)return <><QueueHead caption={caption} n={0} lang={lang}/><Empty>{fr?"Rien dans cette file.":"Nothing in this queue."}</Empty></>;
  const I=q.icon;

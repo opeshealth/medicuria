@@ -6,6 +6,7 @@ on:
     paths:
       - 'deploy/synthetic/**'
       - 'tests/e2e_synthetic_browser.cjs'
+      - 'tests/helpers/prove-identity.cjs'
       - 'tests/e2e_nav_m02_browser.cjs'
       - 'tests/e2e_every_screen.cjs'
       - 'tests/demo_login_browser.cjs'
@@ -16,6 +17,7 @@ on:
     paths:
       - 'deploy/synthetic/**'
       - 'tests/e2e_synthetic_browser.cjs'
+      - 'tests/helpers/prove-identity.cjs'
       - 'tests/e2e_nav_m02_browser.cjs'
       - 'tests/e2e_every_screen.cjs'
       - 'tests/demo_login_browser.cjs'
@@ -61,6 +63,8 @@ jobs:
           set -euo pipefail
           dc=(docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml -f deploy/synthetic/compose.staff-signin.yaml -f deploy/synthetic/compose.identity.yaml)
           "${dc[@]}" build staff-signin > /tmp/e2e-build-staff-signin.log 2>&1 || { echo "build failed: staff-signin"; tail -30 /tmp/e2e-build-staff-signin.log | cut -c1-200; exit 1; }
+          # The seed writes the hospital's sign-in settings: without that row the screen lock and the staff accounts answer 503.
+          "${dc[@]}" run --rm --no-deps -T staff-signin-seed
           "${dc[@]}" up -d --no-build --no-deps --wait --wait-timeout 180 staff-signin
       - name: Install browser driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2

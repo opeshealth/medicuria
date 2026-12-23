@@ -110,3 +110,18 @@ test("the database and the service ask the same allergy question",()=>{
  assert.match(sql,/NEW\.confirmation_required := clinical_workflow_rule_on\([^;]*'prescription\.allergies_read_before_signing'\)/);
  assert.match(read("services/clinical-core/db/runtime-authority/R1217__m08_allergies_never_assessed_runtime_scope.sql"),/GRANT EXECUTE ON FUNCTION medication_allergy_status\(uuid,uuid\) TO medicuria_clinical_runtime/);
 });
+test("a medicine that matches a recorded allergy waits for the doctor's own reason, in words",async()=>{
+ const {matchLines,matchReasonReady}=await import("../apps/web/lib/medication/allergy-match.mjs");
+ const matches=[{allergyId:"a",substance:"Penicillin",kind:"SAME_FAMILY",family:"BETA_LACTAM"}],calls=[];
+ const call=async(m,route,body)=>{calls.push({route,body});return route.startsWith("detail/")?ok({status:"DRAFT",version:1,currentRevision:7,allergyMatches:matches,allergyMatchReasonRequired:true}):ok({});};
+ assert.deepEqual(await sendToPharmacy(call,"o","c",D,true),{sent:false,reason:"allergy_match_reason_required",matches});
+ assert.ok(!calls.some(c=>c.route.startsWith("authorize/")));
+ assert.deepEqual(await sendToPharmacy(call,"o","c",D,true,{allergyMatchReason:" Tolerated before "}),{sent:true});
+ assert.equal(calls.at(-1).body.allergyMatchReason,"Tolerated before");
+ assert.deepEqual(matchLines(matches,true),["Penicillin · même famille : pénicillines et antibiotiques proches"]);assert.deepEqual(matchLines(null,false),[]);
+ assert.equal(matchReasonReady(" x "),false);assert.equal(matchReasonReady("ok"),true);
+ const sql=read("services/clinical-core/db/migration/V1357__m08_medicine_compared_with_allergies.sql");
+ assert.match(sql,/match_reason IS NOT NULL OR NOT confirmation_required/,"the database asks under the same setting");
+ for(const f of ["apps/web/components/consultation/ConsultationDrawers.tsx","apps/web/components/medication/MedicationWorkbench.tsx"])assert.match(read(f),/<AllergyMatchNotice /);
+ assert.match(read("apps/workforce-mobile/src/consult/OrderPanels.tsx"),/allergyMatchWhy/);
+});

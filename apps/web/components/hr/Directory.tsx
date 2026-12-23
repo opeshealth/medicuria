@@ -15,7 +15,7 @@ import {enumLabel} from "../../lib/hr/i18n";
 import {OfferedOperationsPicker} from "../content/OfferedOperationsPicker";
 import {PrintListButton} from "./HrPrint";
 import {DwBar,DwCard,DwChips,DwEmpty,DwField,DwPages,DwPill,DwRow,DwSelect,DwTable,DwTools,DwWho,pillTone} from "./dw/Dw";
-import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
+import {ActionButton,M24,ActionError,FailureView,fmtDay,HrFrame,Loading,Notice,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
 
 type Row={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string;hireDateKnown?:boolean};
 const STATUSES=["ONBOARDING","ACTIVE","SUSPENDED","TERMINATED"] as const;
@@ -74,7 +74,7 @@ function Inner(){
        <span className={styles.mono}><StaffIdCell r={r}/></span>,
        `${deptName(r.departmentCode)} · ${r.positionTitle}`,
        <DwPill tone={pillTone(toneFor(r.status))}>{enumLabel(lang,"staff",r.status)}</DwPill>,
-       hireDateText(r,lang==="fr",fmtDay),
+       <span className="nowrap">{hireDateText(r,lang==="fr",fmtDay)}</span>,
        <Link className="button-secondary b" href={HR_PATH.file(r.id)}><FolderOpen aria-hidden="true"/><span>{t("dir.file")}</span></Link>])}/>
      <DwPages page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage} previous={t("common.previous")} next={t("common.next")}/></>}
    </div>

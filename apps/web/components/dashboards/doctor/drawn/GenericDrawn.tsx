@@ -21,7 +21,7 @@ export type GenericScreen={en:string;fr:string;lineEn:string;lineFr:string;icon:
  list?:{cols:readonly {en:string;fr:string}[];actionEn:string;actionFr:string}};
 const MONTHS={en:["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],fr:["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."]};
 const dayWords=(lang:Lang,iso:string)=>{const [y,m,d]=iso.split("-").map(Number);return (iso===facilityToday()?(lang==="fr"?"Aujourd’hui, ":"Today, "):"")+d+" "+MONTHS[lang][(m||1)-1]+" "+y;};
-const WHY={en:"Not connected yet: this drawn screen is not wired to its service in this round.",fr:"Pas encore relié : cet écran dessiné n’est pas encore branché sur son service."};
+const WHY={en:"Not available yet: this page cannot save or show its lists yet.",fr:"Pas encore disponible : cette page ne peut pas encore enregistrer ni afficher ses listes."};
 
 /** children: the first screen's own content (a list wired to its service), shown when the chosen screen has no drawn form or list here. */
 export function GenericDrawn({item,icon,screens,sub,onSub,lang,children,wired,actions}:{item:{en:string;fr:string};icon:LucideIcon;screens:readonly GenericScreen[];sub:number;onSub:(n:number)=>void;lang:Lang;children?:ReactNode;wired?:Record<number,WiredList>;/** The page buttons, drawn under the title at the right (.mc-actions). */actions?:ReactNode}){

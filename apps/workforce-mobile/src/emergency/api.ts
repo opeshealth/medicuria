@@ -2,6 +2,8 @@
  * Emergency status (operations-core M29, EmergencyStatusApi): normal, major-incident alert or mass casualty. Every staff device polls it
  * (EmergencyMonitor); declaring, changing and standing down need m29:emergency_declare and keep a reason in the permanent history.
  */
+import { ApiError } from '../api/client';
+import { refusalWords } from '../drawn/wire/util';
 import { mx } from '../medicuria/gateway';
 
 const B = 'operations/M29/emergency-status';
@@ -14,6 +16,8 @@ export const KINDS: EmergencyKind[] = ['ROAD_TRAFFIC', 'FIRE', 'BUILDING_COLLAPS
 export type EmergencyState = {
   level: EmergencyLevel; kind?: EmergencyKind; incident?: string; location?: string; expectedCasualties?: number | null;
   changedAt?: string; changedBy?: string; version: number; canDeclare: boolean;
+  /** false: this person may start or raise an emergency, not lower it or stand it down. */
+  canStandDown?: boolean;
 };
 export type EmergencyChange = EmergencyState & { reason: string; actorId: string; recordedAt: string };
 
@@ -27,6 +31,21 @@ export const KIND_TEXT: Record<'en' | 'fr', Record<EmergencyKind, string>> = {
 };
 
 export const statusGet = () => mx.get<EmergencyState>('operations', B);
+/** What the refusal codes of these two services mean ({error: code}); any other refusal gets the general words for its status. */
+const REFUSED: Record<string, [string, string]> = {
+  no_active_incident: ['No emergency is declared any more. The board is closed.', 'Aucune urgence n’est plus déclarée. Le tableau est fermé.'],
+  incident_closed: ['This emergency is over. Its casualties can no longer be changed here.', 'Cette urgence est terminée. Ses victimes ne peuvent plus être modifiées ici.'],
+  stale_version: ['Someone changed this a moment ago. Read it again, then try again.', 'Quelqu’un vient de le modifier. Relisez, puis réessayez.'],
+  idempotency_collision: ['This was already sent with other values. Check the list before you send again.', 'Ceci a déjà été envoyé avec d’autres valeurs. Vérifiez la liste avant de renvoyer.'],
+  invalid_casualty: ['The hospital refused these values. Check the age, the detail and the patient.', 'L’hôpital a refusé ces valeurs. Vérifiez l’âge, la précision et le patient.'],
+  invalid_setting_value: ['The hospital refused these values. Check the incident, the number and the reason.', 'L’hôpital a refusé ces valeurs. Vérifiez l’incident, le nombre et le motif.'],
+  capability_denied: ['You do not have permission to do this.', 'Vous n’avez pas l’autorisation de faire ceci.'],
+};
+export function emergencyRefusal(e: unknown, lang: 'en' | 'fr'): string {
+  if (!(e instanceof ApiError)) return lang === 'fr' ? 'Une erreur est survenue sur l’appareil. Réessayez.' : 'Something went wrong on this device. Try again.';
+  const own = REFUSED[String((e.data as { error?: unknown } | null)?.error ?? '')];
+  return own ? own[lang === 'fr' ? 1 : 0] : refusalWords(e.status, e.message, lang === 'fr');
+}
 export const statusHistory = () => mx.get<{ changes: EmergencyChange[] }>('operations', `${B}/history`);
 export const statusChange = (body: { level: EmergencyLevel; kind?: EmergencyKind; incident?: string; location?: string; expectedCasualties?: number | null; expectedVersion: number; reason: string }, commandId: string) =>
   mx.command<EmergencyState>('operations', 'POST', B, { ...body, commandId }, commandId);

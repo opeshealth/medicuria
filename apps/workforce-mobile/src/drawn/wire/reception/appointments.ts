@@ -1,0 +1,184 @@
+/** Appointments of the day, the waiting list and the free times (scheduling-core). Same steps as the web: identity proof, then the booking. */
+import { mx, seg } from '../../../medicuria/gateway';
+import type { Bi } from '../../spec';
+import type { Ctx, DocWire, FormWire, Option, ScreenWire, Tone, WireField, WireRow } from '../types';
+import { hospitalInstant, hospitalToday, isoDate, join, showDate, showTime, stepKey, typedDate } from '../util';
+import { addDays, CHECKED_WITH, dayBounds, nameOf, once, optional, people, pick, recordBy, recordNo, refuse, statusOf, words } from './common';
+import { pointOptions, ticketNo } from './queue';
+
+const S = 'scheduling';
+export type Appt = {
+  appointmentId: string; status: string; version: number; patientRef?: string; startsAt: string; endsAt: string; resourceCode: string; resourceNameEn?: string | null; resourceNameFr?: string | null;
+  reason?: string | null; visitType?: string | null;
+};
+type Wait = { id: string; status: string; version: number; patient_ref?: string; resource_id?: string; resource_code?: string; preferred_from?: string | null; preferred_until?: string | null };
+type Slot = { slotId: string; startsAt: string; endsAt?: string };
+type Resource = { id: string; resource_code: string; status: string; name_en?: string | null; name_fr?: string | null };
+type Raw = { kind: 'appointment'; appt: Appt } | { kind: 'wait'; wait: Wait } | { kind: 'slot' };
+
+const ST: Record<string, { label: Bi; tone: Tone }> = {
+  REQUESTED: { label: 'Asked for|Demandé', tone: 'warn' }, CONFIRMED: { label: 'Booked|Prévu', tone: 'info' }, ARRIVED: { label: 'Arrived|Arrivé', tone: 'ok' }, FULFILLED: { label: 'Seen|Vu', tone: 'plain' },
+  CANCELLED: { label: 'Cancelled|Annulé', tone: 'plain' }, NO_SHOW: { label: 'Did not come|Absent', tone: 'bad' },
+};
+const VISIT: Record<string, Bi> = { CONSULTATION: 'Consultation|Consultation', FOLLOW_UP: 'Follow-up|Suivi', RESULTS_REVIEW: 'Results|Résultats', PROCEDURE: 'Procedure|Acte' };
+const WAIT: Record<string, { label: Bi; tone: Tone }> = { WAITING: { label: 'Waiting for a time|Attend un créneau', tone: 'warn' }, OFFERED: { label: 'Time offered|Créneau proposé', tone: 'info' } };
+const service = (a: { resourceNameEn?: string | null; resourceNameFr?: string | null; resourceCode: string }, ctx: Ctx) => pick(ctx, a.resourceNameEn || words(a.resourceCode), a.resourceNameFr || a.resourceNameEn || words(a.resourceCode));
+
+export const appointmentsOn = async (iso: string) => (await mx.get<{ items?: Appt[] }>('scheduling', `${S}/appointments/day`, { ...dayBounds(iso), limit: 100 })).items ?? [];
+const resources = async () => (await mx.get<Resource[]>('scheduling', `${S}/resources`, { limit: 100 })).filter((r) => r.status === 'ACTIVE');
+const resourceName = (r: Resource, ctx: Ctx) => pick(ctx, r.name_en || words(r.resource_code), r.name_fr || r.name_en || words(r.resource_code));
+
+/** The free times left today, service by service (at most 20). The service only pages appointments by day, never slots. */
+async function freeToday(res: Resource[], day: { from: string; to: string }) {
+  const now = new Date().toISOString(), from = day.from > now ? day.from : now;
+  const got = await Promise.all(res.slice(0, 20).map(async (r) => (await optional(mx.get<{ slots?: Slot[] }>('scheduling', `${S}/resources/${seg(r.id)}/availability`, { from, to: day.to, limit: 50 }), {})).slots?.map((slot) => ({ slot, r })) ?? []));
+  return got.flat().sort((a, b) => Date.parse(a.slot.startsAt) - Date.parse(b.slot.startsAt));
+}
+
+async function load(ctx: Ctx): Promise<WireRow[]> {
+  const today = hospitalToday(), day = dayBounds(today);
+  const [now, next, after, waits, { res, free }] = await Promise.all([
+    appointmentsOn(today), appointmentsOn(addDays(today, 1)), appointmentsOn(addDays(today, 2)),
+    optional(mx.get<{ items?: Wait[] }>('scheduling', `${S}/waitlist/page`, { limit: 50 }), { items: [] }),
+    optional(resources(), []).then(async (r) => ({ res: r, free: await freeToday(r, day) })),
+  ]);
+  const waiting = (waits.items ?? []).filter((w) => WAIT[w.status]);
+  const names = await people([...now, ...next, ...after].map((a) => a.patientRef).concat(waiting.map((w) => w.patient_ref)));
+  const named = (code?: string, id?: string) => { const r = res.find((x) => x.id === id || (!!code && x.resource_code === code)); return r ? resourceName(r, ctx) : words(code); };
+  const row = (a: Appt, isToday: boolean): WireRow => ({
+    id: a.appointmentId, title: nameOf(names, a.patientRef, ctx) || pick(ctx, 'Name not shown to your job', 'Nom non visible pour votre poste'),
+    sub: join(isToday ? null : showDate(a.startsAt, ctx.lang), showTime(a.startsAt, ctx.lang), service(a, ctx)), status: ST[a.status] ?? { label: words(a.status) }, tags: isToday ? ['Today', 'Calendar'] : ['Calendar'],
+    facts: [['Date|Date', showDate(a.startsAt, ctx.lang)], ['Time|Heure', `${showTime(a.startsAt, ctx.lang)} – ${showTime(a.endsAt, ctx.lang)}`], ['Service|Service', service(a, ctx)], ['Visit type|Type de visite', a.visitType && VISIT[a.visitType]],
+      ['Reason|Motif', a.reason], ['Record number|Numéro de dossier', a.patientRef && recordNo(a.patientRef)]],
+    raw: { kind: 'appointment', appt: a, patientId: a.patientRef ?? null },
+  });
+  return [
+    ...now.map((a) => row(a, true)), ...[...next, ...after].map((a) => row(a, false)),
+    ...waiting.map((w): WireRow => ({
+      id: w.id, title: nameOf(names, w.patient_ref, ctx) || pick(ctx, 'Name not shown to your job', 'Nom non visible pour votre poste'), sub: join(named(w.resource_code, w.resource_id), showDate(w.preferred_from, ctx.lang)), status: WAIT[w.status], tags: ['Waiting list'],
+      facts: [['Service|Service', named(w.resource_code, w.resource_id)], ['From|À partir du', showDate(w.preferred_from, ctx.lang)], ['Until|Jusqu’au', showDate(w.preferred_until, ctx.lang)]], raw: { kind: 'wait', wait: w, patientId: w.patient_ref ?? null },
+    })),
+    ...free.map(({ slot: x, r }): WireRow => ({
+      id: x.slotId, title: `${showTime(x.startsAt, ctx.lang)}${x.endsAt ? ` – ${showTime(x.endsAt, ctx.lang)}` : ''}`, sub: resourceName(r, ctx), status: { label: 'Open|Ouvert', tone: 'ok' }, tags: ['Clinic slots'],
+      facts: [['Service|Service', resourceName(r, ctx)], ['Date|Date', showDate(x.startsAt, ctx.lang)]], raw: { kind: 'slot' },
+    })),
+  ];
+}
+const raw = (r: WireRow | null) => r!.raw as Raw;
+const appt = (r: WireRow | null) => (raw(r) as { appt: Appt }).appt;
+const is = (...s: string[]) => (r: WireRow) => { const x = raw(r); return x.kind === 'appointment' && s.includes(x.appt.status); };
+
+/** A free time of one service that day: the one asked for, or the first. Kept with the key, or a second send would take another time. */
+const freeSlot = (ctx: Ctx, resourceId: string, date: string, time: string, key: string) => once(`${key}:slot:${resourceId}:${date}:${time}`, async () => {
+  const iso = isoDate(date)!, day = dayBounds(iso), now = new Date().toISOString();
+  if (day.to <= now) throw refuse(ctx, 'This date has passed.', 'Cette date est passée.');
+  const { slots } = await mx.get<{ slots: { slotId: string; startsAt: string }[] }>('scheduling', `${S}/resources/${seg(resourceId)}/availability`, { from: day.from > now ? day.from : now, to: day.to, limit: 100 });
+  const at = time ? Date.parse(hospitalInstant(date, time)!) : null;
+  const hit = at === null ? slots[0] : slots.find((s) => Date.parse(s.startsAt) === at);
+  if (hit) return hit;
+  const free = slots.slice(0, 6).map((s) => showTime(s.startsAt, ctx.lang)).join(', ');
+  throw free ? refuse(ctx, `This time is not free. Free that day: ${free}.`, `Cette heure n’est pas libre. Libres ce jour-là : ${free}.`) : refuse(ctx, 'No free time that day for this service. Choose another date.', 'Aucun créneau libre ce jour-là pour ce service. Choisissez une autre date.');
+});
+const when = (iso: string): Bi => `${showDate(iso, 'en')}, ${showTime(iso, 'en')}|${showDate(iso, 'fr')}, ${showTime(iso, 'fr')}`;
+const both = (en: string, fr: string, at: string): Bi => { const [e, f] = when(at).split('|'); return `${en} ${e}.|${fr} ${f}.`; };
+const TIME: WireField = { l: 'Time|Heure', ty: 'time', hint: 'Leave empty for the first free time of the day.|Laissez vide pour la première heure libre du jour.' };
+
+const book: FormWire = {
+  fields: [
+    { l: 'Patient: record number or telephone|Patient : numéro de dossier ou téléphone', ty: 'text', req: true }, { l: 'Date of birth of the patient|Date de naissance du patient', ty: 'date', req: true },
+    { l: 'Date|Date', ty: 'date', req: true }, TIME,
+    { l: 'Service|Service', ty: 'select', req: true, options: async (ctx): Promise<Option[]> => (await resources()).map((r) => ({ value: r.id, label: resourceName(r, ctx) })) },
+    { l: 'Reason|Motif', ty: 'text' },
+  ],
+  async submit({ values: v, key, ctx }) {
+    const p = await once(`${key}:${v[0]}:${v[1]}`, () => recordBy(ctx, v[0], v[1]));
+    const slot = await freeSlot(ctx, v[4], v[2], v[3] ?? '', key), reason = (v[5] ?? '').trim();
+    const proof = await mx.command<{ token: string }>('clinical', 'POST', `clinical/patients/${seg(p.patientId)}/identity-proofs`, { commandId: key, purpose: 'BOOK', evidenceKind: 'DEMOGRAPHICS', legalName: p.legalName, dateOfBirth: p.dateOfBirth }, key);
+    const kept = await mx.command<{ proofId: string; patientRef: string }>('scheduling', 'POST', `${S}/patient-proofs`, { token: proof.token }, stepKey(key, 1));
+    await mx.command('scheduling', 'POST', `${S}/appointments`, { patientRef: kept.patientRef, proofId: kept.proofId, slotId: slot.slotId, ...(reason.length > 1 ? { reason: reason.slice(0, 500) } : {}) }, stepKey(key, 2));
+    return { kind: 'sent', message: both(`Booked for ${p.legalName}:`, `Rendez-vous pris pour ${p.legalName} :`, slot.startsAt) };
+  },
+};
+
+/** Marks the appointment arrived (confirming it first when it was only asked for), then asks for today's ticket. */
+export async function arrive(ctx: Ctx, a: Appt, pointId: string | undefined, key: string): Promise<{ queueNumber: number | null }> {
+  const go = (step: string, version: number, k: string) => mx.command('scheduling', 'POST', `${S}/appointments/${seg(a.appointmentId)}/${step}`, { expectedVersion: version }, k);
+  if (a.status !== 'ARRIVED') {
+    if (a.status === 'REQUESTED') await go('confirm', a.version, stepKey(key, 1));
+    await go('arrive', a.status === 'REQUESTED' ? a.version + 1 : a.version, key);
+  }
+  const ticket = stepKey(key, 2);
+  try {
+    const t = await mx.command<{ queueNumber: number }>('clinical', 'POST', 'triage/consultation-arrivals/from-appointment', { commandId: ticket, appointmentId: a.appointmentId, language: ctx.lang, ...(pointId ? { pointId } : {}) }, ticket);
+    return { queueNumber: t.queueNumber };
+  } catch (e) {
+    // The arrival is recorded; only the ticket was refused (no point chosen for this service, or this job gives no tickets). The answer says so.
+    if ([403, 404, 409, 422, 503].includes(statusOf(e) ?? 0)) return { queueNumber: null };
+    throw e;
+  }
+}
+const REASONS: [string, Bi][] = [
+  ['PATIENT_REQUEST', 'The patient asked|À la demande du patient'], ['CLINICIAN_UNAVAILABLE', 'The doctor is not available|Médecin indisponible'],
+  ['RESOURCE_UNAVAILABLE', 'The room or equipment is not available|Salle ou équipement indisponible'], ['BOOKED_IN_ERROR', 'Booked by mistake|Réservé par erreur'],
+];
+const why: WireField = { l: 'Reason|Motif', ty: 'select', req: true, o: REASONS.map(([, l]) => l) };
+const reasonCode = (v: string) => REASONS.find(([, l]) => l.startsWith(`${v}|`))![0];
+
+const slip: DocWire = {
+  kind: 'doc',
+  load: async (ctx, row) => {
+    if (raw(row).kind !== 'appointment') throw refuse(ctx, 'There is no appointment to print yet.', 'Il n’y a pas encore de rendez-vous à imprimer.');
+    const a = appt(row);
+    return { facts: [['Patient|Patient', row!.title], ['Record number|Numéro de dossier', a.patientRef && recordNo(a.patientRef)], ['Date|Date', showDate(a.startsAt, ctx.lang)], ['Time|Heure', showTime(a.startsAt, ctx.lang)], ['Service|Service', service(a, ctx)], ['Reason|Motif', a.reason]] };
+  },
+};
+const todayList: DocWire = {
+  kind: 'doc',
+  load: async (ctx) => {
+    const day = await appointmentsOn(hospitalToday()), names = await people(day.map((a) => a.patientRef));
+    return { number: showDate(new Date().toISOString(), ctx.lang), lines: day.map((a) => [showTime(a.startsAt, ctx.lang), nameOf(names, a.patientRef, ctx), service(a, ctx), ST[a.status]?.label ?? words(a.status)]), totals: [['Total|Total', String(day.length)]] };
+  },
+};
+export const appointments: ScreenWire = {
+  list: { load, empty: 'No appointment today or in the next two days.|Aucun rendez-vous aujourd’hui ni dans les deux jours à venir.' },
+  actions: { 'Book appointment': book, 'Print today’s list': todayList },
+  rowActions: {
+    'Appointment slip': { ...slip, when: (r) => raw(r).kind === 'appointment' },
+    'Patient has arrived': {
+      when: (r) => is('REQUESTED', 'CONFIRMED', 'NO_SHOW')(r) && !!r.tags?.includes('Today'),
+      fields: [CHECKED_WITH, { l: 'Check-in point for the ticket|Point d’enregistrement pour le ticket', ty: 'select', options: (ctx) => optional(pointOptions(ctx), []), hint: 'Needed only when the hospital has not linked this service to a point.|Utile seulement si l’hôpital n’a pas lié ce service à un point.' }],
+      async submit({ values: v, row, key, ctx }) {
+        const { queueNumber: n } = await arrive(ctx, appt(row), v[1] || undefined, key);
+        return { kind: 'sent', message: n === null ? 'Arrival recorded, but no ticket was given. Add the person in Arrivals.|Arrivée enregistrée, mais aucun ticket n’a été donné. Ajoutez la personne dans Arrivées.'
+          : `Arrival recorded. Ticket ${ticketNo(n)}. Confirm the person in Arrivals.|Arrivée enregistrée. Ticket ${ticketNo(n)}. Confirmez la personne dans Arrivées.` };
+      },
+    },
+    Reschedule: {
+      when: is('REQUESTED', 'CONFIRMED'), fields: [{ l: 'New date|Nouvelle date', ty: 'date', req: true }, TIME, why],
+      async submit({ values: v, row, key, ctx }) {
+        const a = appt(row), slot = await once(`${key}:move:${v[0]}:${v[1]}`, async () => {
+          const d = await mx.get<{ resourceId: string }>('scheduling', `${S}/appointments/${seg(a.appointmentId)}`);
+          return freeSlot(ctx, d.resourceId, v[0], v[1] ?? '', key);
+        });
+        await mx.command('scheduling', 'POST', `${S}/appointments/${seg(a.appointmentId)}/reschedule`, { expectedVersion: a.version, slotId: slot.slotId, reasonCode: reasonCode(v[2]) }, key);
+        return { kind: 'sent', message: both('Moved to', 'Reporté au', slot.startsAt) };
+      },
+    },
+    'Did not come|Patient absent': {
+      title: 'Did not come|Patient absent', submitLabel: 'Did not come|Patient absent', fields: [], when: is('CONFIRMED'),
+      async submit({ row, key }) {
+        const a = appt(row);
+        await mx.command('scheduling', 'POST', `${S}/appointments/${seg(a.appointmentId)}/no-show`, { expectedVersion: a.version, reasonCode: 'PATIENT_DID_NOT_ATTEND' }, key);
+        return { kind: 'sent', message: 'Recorded: the patient did not come.|Noté : le patient n’est pas venu.' };
+      },
+    },
+    'Cancel appointment': {
+      when: (r) => is('REQUESTED', 'CONFIRMED')(r) || raw(r).kind === 'wait', fields: [why],
+      async submit({ values: v, row, key }) {
+        const x = raw(row), [path, version] = x.kind === 'wait' ? [`waitlist/${seg(x.wait.id)}`, x.wait.version] : [`appointments/${seg(appt(row).appointmentId)}`, appt(row).version];
+        await mx.command('scheduling', 'POST', `${S}/${path}/cancel`, { expectedVersion: version, reasonCode: reasonCode(v[0]) }, key);
+        return { kind: 'sent', message: x.kind === 'wait' ? 'Taken off the waiting list.|Retiré de la liste d’attente.' : 'Appointment cancelled.|Rendez-vous annulé.' };
+      },
+    },
+  },
+};

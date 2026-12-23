@@ -5,11 +5,10 @@
  *  Emergency settings and Help. Real data: the M03 facility queue and the hospital's priority names; the M22 department stock requests.
  *  Everything the drawing shows that no service records yet is drawn in full with a "Not connected" line saying why; its actions are disabled.
  */
-import {Activity,Ambulance,ArrowRight,BedDouble,CircleHelp,ClipboardList,DoorOpen,Download,Eye,HeartPulse,History,Info,MessagesSquare,PackageOpen,Pencil,Play,Plus,Printer,Search,Settings,ShieldCheck,Siren,UserPlus,Users,Wifi,Check,X,type LucideIcon} from "lucide-react";
-import Link from "next/link";
+import {Activity,Ambulance,BedDouble,CircleHelp,ClipboardList,Download,Eye,HeartPulse,History,Info,MessagesSquare,PackageOpen,Pencil,Play,Plus,Printer,Search,Settings,ShieldCheck,Siren,UserPlus,Users,Check,X,type LucideIcon} from "lucide-react";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {CriticalAlert,StateMessage} from "../../kit";
-import {Alerts,Banner,Bars,Btn,Card,Chips,Crumb,Due,Empty,Fnote,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Tile,Tiles,Timeline,dwm,useDw,useForms,type PillTone,type SetSection} from "../../dw/dw";
+import {Alerts,Banner,Bars,Btn,Card,Chips,Crumb,Empty,Fnote,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Tile,Tiles,Timeline,dwm,useDw,useForms,type PillTone,type SetSection} from "../../dw/dw";
 import {showTime} from "../../../../lib/facility-profile";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {SCREENS,attentionStates,durationText,edBoard,hasRows,screenRoute,urgentFigures,urgentView,waitMinutes} from "../../../../lib/dashboards/triage.mjs";

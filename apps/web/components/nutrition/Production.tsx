@@ -1,5 +1,6 @@
 "use client";
 import {DateInput} from "../ui/DateInput";
+import {BedMark} from "../ui/BedMark";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {SettingProposals} from "../operations/SettingProposals";
 import {useFacilityNumber} from "../../lib/settings/use-facility-codes";
@@ -138,7 +139,7 @@ function Inner(){
      <dt><strong>{t("pr.total")}</strong></dt><dd><strong>{b.portions?.TOTAL??0}</strong></dd></dl>
     <h3>{t("pr.lines")}</h3>
     {(b.lines??[]).length===0?<Empty hint={false}/>:<ul className={styles.list}>{b.lines!.map(l=><li key={l.id} className={styles.card}>
-     <strong>{l.patientLabel}</strong> <span className={styles.hint}>{l.bedCode}</span><br/>
+     <strong>{l.patientLabel}</strong> <span className={styles.hint}><BedMark/>{l.bedCode}</span><br/>
      {enumLabel(lang,"diet",l.dietCategory)} · {enumLabel(lang,"texture",l.texture)} · <Badge tone={toneFor(l.status)}>{enumLabel(lang,"mealStatus",l.status)}</Badge>
      {l.holdReason&&<div className={styles.hint}>{safetyLabel(lang,l.holdReason)}</div>}</li>)}</ul>}
     <h3>{t("pr.exceptions")}</h3>

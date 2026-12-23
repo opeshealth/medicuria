@@ -1,33 +1,18 @@
 /**
- * Hospital time zone for the staff phone app. Reuses the existing facility setting m24.facilityTimeZone
- * (registers/facility-settings.d/gaps-forms.json), owned by scheduling (M02) and read from
- * GET /api/v1/scheduling/facility/settings. Until that answers, the install default Africa/Douala is used (AGENTS.md §4),
- * never the device's own zone.
+ * The hospital's time zone on the pages that print a date. The setting itself is read in one place, hospital/zone.ts;
+ * until it answers the install default Africa/Douala is used (AGENTS.md §4), never the device's own zone.
  */
 import { useEffect, useState } from 'react';
-import { api } from '../api/client';
+import { refreshHospitalZone } from '../hospital/zone';
+import { wireZone } from './wire/util';
 
-export const HOSPITAL_TIME_ZONE_SETTING = 'm24.facilityTimeZone';
 export const DEFAULT_HOSPITAL_TIME_ZONE = 'Africa/Douala';
 
-let cached: string | null = null;
-
-function valid(z: unknown): z is string {
-  if (typeof z !== 'string' || !z) return false;
-  try { new Intl.DateTimeFormat('en-GB', { timeZone: z }); return true; } catch { return false; }
-}
-
 export function useHospitalTimeZone(): string {
-  const [zone, setZone] = useState(cached ?? DEFAULT_HOSPITAL_TIME_ZONE);
+  const [zone, setZone] = useState(wireZone());
   useEffect(() => {
-    if (cached) return;
     let live = true;
-    api.get<Record<string, unknown>>('/api/v1/scheduling/facility/settings')
-      .then((s) => {
-        const z = s?.[HOSPITAL_TIME_ZONE_SETTING] ?? s?.timeZone ?? s?.time_zone ?? s?.facilityTimeZone;
-        if (valid(z)) { cached = z; if (live) setZone(z); }
-      })
-      .catch(() => undefined);
+    void refreshHospitalZone().then(() => { if (live) setZone(wireZone()); });
     return () => { live = false; };
   }, []);
   return zone;

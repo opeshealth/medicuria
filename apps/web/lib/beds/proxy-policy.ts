@@ -19,6 +19,9 @@ const NURSE_ASSIGNMENTS=new RegExp("^nurse-assignments/"+U+"$","i");
 const NURSE_ASSIGNMENT_END=new RegExp("^nurse-assignment-end/"+U+"$","i");
 const GET_ADT=new RegExp("^(?:census|outcomes-pending|(?:throughput|length-of-stay|outcomes-confirmed)/(?:[1-9]|[1-8][0-9]|90)|(?:outcome|consent)/"+U+")$","i");
 const OPEN_ORDERS=new RegExp("^open-orders/("+U+")/("+U+")$","i");
+/** One calendar year of the deaths register, and the civil registration of one signed death (V1330). */
+const DEATHS_OF_YEAR=/^death-confirmations\/((?:19|20)[0-9]{2})$/;
+const DEATH_CIVIL=new RegExp("^death-civil-registration/("+U+")$","i");
 const FLUID_TOTALS=/^fluid-totals\/([1-9][0-9]{11,12})\/([1-9][0-9]{11,12})$/;
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&
@@ -39,6 +42,8 @@ export function policy(method:"GET"|"POST",route:string){
  if(new RegExp("^cancel-discharge/"+U+"$","i").test(route))return method==="POST"; // V1240: a planned or signed discharge taken back while the patient is in the bed
  if(route==="ward-register-counts")return method==="GET";
  // Facility fluid totals for one period (nurse Reports "Fluids in, mL"): read only; path carries the bounds as epoch milliseconds.
+ if(DEATHS_OF_YEAR.test(route))return method==="GET";
+ if(DEATH_CIVIL.test(route))return method==="POST";
  if(FLUID_TOTALS.test(route))return method==="GET";
  // V801 transfer request details: reason, care during the move, escort (read: nursing_task:read; record: medication:prescribe or nursing_task:perform).
  if(new RegExp("^transfer-details/"+U+"$","i").test(route))return true;
@@ -83,6 +88,8 @@ export function upstreamRoute(route:string){
  if(route==="doctor-desk-settings")return base+"/orders/desk-settings";
  if(route==="ward")return base+"/wards";
  if(route==="death-confirmations")return base+"/death-confirmations";
+ {const y=route.match(DEATHS_OF_YEAR);if(y)return base+"/death-confirmations?year="+y[1];}
+ {const d=route.match(DEATH_CIVIL);if(d)return base+"/death-confirmations/"+d[1].toLowerCase()+"/civil-registration";}
  if(route==="death-confirmations/sent-to-mortuary")return base+"/death-confirmations/sent-to-mortuary";
  if(route==="admission-requests")return base+"/adt/admission-requests";
  if(route==="doctor-rounds")return base+"/adt/doctor-rounds";

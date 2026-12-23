@@ -83,7 +83,6 @@
   --button-label: var(--on-action);
 }
 .dw-8{--ink:#172B4D;--paper:#F7F5F0;--white:#fff;--line:#D9E0E7;--line2:#CBD2D5;--deep:#073656;--grey:#526174;--okbg:#E8F5EC;--red:#B42318;--amber:#854D0E;--navhead:#9FC3D8;--navline:#3D6A86;--navon:#14667F}
-.dw-8, .dw-8 *{box-sizing:border-box;margin:0;padding:0}
 .dw-8{font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--paper);font-size:14px;font-variant-numeric:tabular-nums}
 .dw-8 button,.dw-8 input,.dw-8 select,.dw-8 textarea{font-family:inherit;color:inherit;font-size:14px}.dw-8 button{cursor:pointer}
 .dw-8 input,.dw-8 select,.dw-8 textarea{min-height:44px;border:1px solid var(--line2);border-radius:8px;background:var(--white);padding:8px 10px;max-width:100%}

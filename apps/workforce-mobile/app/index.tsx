@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AccessibilityInfo, Image, Pressable, View } from 'react-native';
+import { AccessibilityInfo, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText, Button, Screen } from '../src/components';
 import { useA11y } from '../src/a11y/A11yProvider';
@@ -7,6 +7,8 @@ import { minTarget, space } from '../src/theme';
 import { getToken } from '../src/api/client';
 import { demoStaffSignIn, getDemo, type DemoInfo } from '../src/demo/api';
 import { staffHome, useSession } from '../src/shell';
+import { HospitalSeal } from '../src/hospital/HospitalSeal';
+import { useHospitalIdentity } from '../src/hospital/identity';
 
 /** One login screen: pick a staff role or kiosk, then sign in. Patient sign-in lives in the Medicuria patient app. */
 export default function Login() {
@@ -14,6 +16,7 @@ export default function Login() {
   const { language } = useA11y();
   const fr = language === 'fr';
   const { kind, role } = useSession();
+  const hospital = useHospitalIdentity();
   const [demo, setDemo] = useState<DemoInfo | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -54,15 +57,8 @@ export default function Login() {
 
   return (
     <Screen dark style={{ justifyContent: 'center', alignItems: 'center' }}>
-      <Image
-        source={require('../assets/medicuria-seal-white.png')}
-        style={{ width: 120, height: 120 }}
-        resizeMode="contain"
-        accessibilityIgnoresInvertColors
-        accessible
-        accessibilityLabel="Medicuria"
-      />
-      <AppText variant="title" inverse center>Medicuria</AppText>
+      <HospitalSeal size={120} white />
+      <AppText variant="title" inverse center>{hospital.name ?? 'Medicuria'}</AppText>
       <AppText inverse center>{fr ? 'Qui êtes-vous ?' : 'Who are you?'}</AppText>
       <View style={{ width: '100%', maxWidth: 420, gap: space(3), marginTop: space(4) }}>
         <Button label={fr ? 'Je suis membre du personnel' : "I'm staff"} onPress={() => router.push('/(staff)/sign-in' as never)} />

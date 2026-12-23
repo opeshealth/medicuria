@@ -18,6 +18,8 @@ const source=realSource;
 const react=path.dirname(require.resolve("react/package.json",{paths:[path.join(root,"apps/web")]}));
 const reactDom=path.dirname(require.resolve("react-dom/package.json",{paths:[path.join(root,"apps/web")]}));
 const P="11111111-1111-4111-8111-111111111111",P2="22222222-2222-4222-8222-222222222222";
+/** The hospital patient numbers the registry gives with a patient; the pages show these, never a piece of the internal reference. */
+const NUMBERS={[P]:"SPH-0000001",[P2]:"SPH-0000002"};
 const E="33333333-3333-4333-8333-333333333333",F="55555555-5555-4555-8555-555555555555";
 const origin="https://clinical-entry.fixture";
 const cases=[],errors=[],reads=[];
@@ -33,7 +35,7 @@ try{
  await writeFile(css,'module.exports=function(){return "";};');
  await writeFile(link,`const React=require(${JSON.stringify(react)});module.exports=function Link({children,onClick,...props}){return React.createElement('a',{...props,onClick:event=>{onClick?.(event);const normal=!event.defaultPrevented&&event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey;event.preventDefault();if(normal)window.__go(props.href);}},children);};`);
  await writeFile(entry,`import React,{act,useState} from 'react';import {createRoot} from 'react-dom/client';import {screenIdForHref} from ${JSON.stringify(path.join(root,"apps/web/lib/app-shell/workforce-routes.mjs"))};import {EncounterOverview} from ${JSON.stringify(source)};import * as entry from ${JSON.stringify(path.join(root,"apps/web/lib/clinical-notes-and-diagnoses/clinical-workspace-entry.ts"))};window.__entry=entry;window.__flush=()=>act(async()=>{});const realFetch=window.fetch.bind(window);window.fetch=async(...args)=>{const response=await realFetch(...args);if(window.__holdBody&&String(args[0]).endsWith('/summary')){const json=response.json.bind(response);response.json=async()=>{window.__bodyPending=true;await new Promise(resolve=>{window.__releaseBody=resolve;});return json();};}return response;};function Fixture(){const [screen,setScreen]=useState('M05-S01'),[epoch,setEpoch]=useState(0);window.__go=href=>{const id=screenIdForHref(href);if(!id)throw Error('Unknown fixture task');history.pushState({},'',href);setScreen(id);};window.__remount=()=>setEpoch(value=>value+1);return <EncounterOverview key={screen+epoch} screen={screen}/>;}createRoot(document.getElementById('root')).render(<React.StrictMode><Fixture/></React.StrictMode>);`);
- await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},resolve:{extensions:[".tsx",".ts",".js"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{react,"react-dom":reactDom,"next/link$":link,"next/navigation$":navigation}},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
+ await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js"},plugins:[new webpack.optimize.LimitChunkCountPlugin({maxChunks:1})],module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},resolve:{extensions:[".tsx",".ts",".js"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{react,"react-dom":reactDom,"next/link$":link,"next/navigation$":navigation}},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
  const bundle=await readFile(path.join(temporary,"bundle.js"),"utf8");
  const stylesheet=(await readFile(path.join(root,"apps/web/app/globals.css"),"utf8"))+"\n"+await readFile(path.join(root,"apps/web/app/workforce/clinical/longitudinal-read.css"),"utf8");
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
@@ -43,8 +45,8 @@ try{
   const url=new URL(route.request().url());
   if(url.pathname==="/"){await route.fulfill({contentType:"text/html",body:'<!doctype html><meta charset="utf-8"><script>window.process={env:{}}</script><div id="root"></div>'});return;}
   if(await stylesheets.serve(route,url))return;
-  if(url.pathname.endsWith("/page")){await route.fulfill({json:{items:[P,P2].map(patientId=>({patientId,identityStatus:"VERIFIED"}))}});return;}
-  if(url.pathname.includes("/registry/proxy/read/")){await route.fulfill({json:{patientId:url.pathname.split("/").pop(),legalName:"SYNTHETIC ONLY",dateOfBirth:null}});return;}
+  if(url.pathname.endsWith("/page")){await route.fulfill({json:{items:[P,P2].map(patientId=>({patientId,patientNumber:NUMBERS[patientId],identityStatus:"VERIFIED"}))}});return;}
+  if(url.pathname.includes("/registry/proxy/read/")){const patientId=url.pathname.split("/").pop();await route.fulfill({json:{patientId,patientNumber:NUMBERS[patientId],legalName:"SYNTHETIC ONLY",dateOfBirth:null}});return;}
   if(url.pathname.includes("encounter-worklist-patient")){const patientId=url.pathname.split("/").pop();await route.fulfill({json:{items:[{patientId,encounterId:E,stage:"ACTIVE",revision:1,startedAt:null,updatedAt:"2026-11-29T00:00:00Z"}]}});return;}
   const match=url.pathname.match(/\/longitudinal\/([^/]+)\/([^/]+)\/summary$/);
   if(match){
@@ -62,14 +64,14 @@ try{
  /** What the queue does: hands the visit over in memory, then follows the link to the chart. */
  const enter=()=>page.evaluate(({patient,encounter})=>{window.__sent=window.__entry.handoffClinicalWorkspace({patient,encounter},window.__entry.clinicalWorkspaceSessionBoundary());window.__go("/workforce/clinical-notes/clinical-workspace");window.__remount();},{patient:P,encounter:E});
  const noHint=async()=>assert.equal(await page.evaluate(()=>window.__entry.takeClinicalWorkspaceEntry()),null);
- const chart=()=>page.locator('[data-steps="5"]');
+ const chart=()=>page.locator('[data-consult-view]');
  /** Nothing of the visit is left: no banner, no chart, an empty patient choice. */
  async function empty(){await page.waitForFunction(()=>document.querySelector("#cw-patient")?.value==="");assert.equal(await page.locator('[data-patient-context="cw"]').count(),0);assert.equal(await chart().count(),0);assert.equal(await page.locator('[data-visit-status="ready"]').count(),0);}
  function hold(){const gate={...defer(),done:defer()};gates.add(gate);held=gate;return gate;}
  async function release(gate){held=null;gate.resolve();await gate.done.promise;await page.evaluate(()=>window.__flush());}
 
  await reset();await empty();cases.push("opened with nothing handed over, the chart asks for a patient");
- const before=reads.length;await enter();await status("ready");await chart().waitFor();assert.equal(await page.evaluate(()=>window.__sent),true);assert.ok(reads.length>before,"the chart must read the summary itself");assert.ok(reads.slice(before).every(x=>x.patient===P&&x.encounter===E));await page.getByText(new RegExp("Record "+P.slice(0,8))).first().waitFor();assert.equal(page.url().includes(P)||page.url().includes(E),false);assert.equal(await page.evaluate(()=>JSON.stringify({...localStorage,...sessionStorage})).then(x=>x.includes(P)||x.includes(E)),false);await noHint();cases.push("entry keeps the visit through StrictMode, is read again, and stays out of the address and browser storage");
+ const before=reads.length;await enter();await status("ready");await chart().waitFor();assert.equal(await page.evaluate(()=>window.__sent),true);assert.ok(reads.length>before,"the chart must read the summary itself");assert.ok(reads.slice(before).every(x=>x.patient===P&&x.encounter===E));await page.getByText(NUMBERS[P]).first().waitFor();assert.equal(page.url().includes(P)||page.url().includes(E),false);assert.equal(await page.evaluate(()=>JSON.stringify({...localStorage,...sessionStorage})).then(x=>x.includes(P)||x.includes(E)),false);await noHint();cases.push("entry keeps the visit through StrictMode, is read again, and stays out of the address and browser storage");
  await page.evaluate(()=>window.__remount());await empty();cases.push("consumed entry cannot seed a later remount");
 
  for(const refused of [401,403,404]){await reset();mode=refused;await enter();await status(refused===401?"login":"denied");assert.equal(await chart().count(),0);await noHint();await page.evaluate(()=>window.__remount());await empty();cases.push(`${refused} refusal shows no chart and cannot reseed`);}

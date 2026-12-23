@@ -5,6 +5,7 @@
  * Every figure is counted from a service answer; a list that cannot be read says so and is never shown as empty.
  */
 import {Bed,Play,Printer} from "lucide-react";
+import {BedMark} from "../ui/BedMark";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {bff} from "../../lib/clinical-bff";
 import {readBoards} from "../../lib/beds/read-boards";
@@ -18,6 +19,7 @@ import {NurseAssignmentsPanel} from "../beds/NurseAssignmentsPanel";
 import {WardAdminPanel} from "../beds/WardAdminPanel";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {DualPreview} from "../drawn-support/DualPreview";
+import {DeathRegister} from "../deaths/DeathRegister";
 import {ListButtons} from "../drawn-support/ListButtons";
 import {Bars,Card,Empty,Pill,Table} from "../drawn-work/DrawnWork";
 import {w14} from "../drawn-work/words14";
@@ -124,7 +126,7 @@ export function WardNurses(){
   {Array.isArray(wards)&&wards.length>0&&<WardChoice l={l} id="wn-ward" wards={wards} value={ward} onChange={setChosen}/>}
   {data==="failed"||(now&&!now.beds)?<p className="fnote" role="alert">{tr(l,["The assignments of this ward could not be read. Try again later.","Les affectations de ce service n’ont pas pu être lues. Réessayez plus tard."])}</p>
    :!now?<Empty>{tr(l,["Loading…","Chargement…"])}</Empty>:taken.length===0?<Empty>{w("Nobody here.")}</Empty>
-   :<Table caption={w("Nurse assignments")} cols={cols.map(c=>tr(l,c))} rows={taken.map(b=>({key:b.bedId,cells:[b.bed,<b key="p">{patientLabel(who[b.patientId as string],l)}</b>,names(b)]}))}/>}
+   :<Table caption={w("Nurse assignments")} cols={cols.map(c=>tr(l,c))} rows={taken.map(b=>({key:b.bedId,cells:[<span key="b"><BedMark/>{b.bed}</span>,<b key="p">{patientLabel(who[b.patientId as string],l)}</b>,names(b)]}))}/>}
  </Card>
  {now?.beds&&<Card id="wn-load" title={w("Load per nurse")}>{loads.length===0?<Empty>{tr(l,["No nurse is assigned to this ward now.","Aucun infirmier n’est affecté à ce service en ce moment."])}</Empty>:<Bars label={w("Load per nurse")} data={loads.map(([id,n])=>[nurse(id),n] as [string,number])}/>}</Card>}
  {now?.beds&&<NurseAssignmentsPanel key={ward} wardId={ward} beds={beds.map(b=>({bedId:b.bedId,bed:b.bed}))} lang={l} onChanged={()=>void load()}/>}
@@ -147,16 +149,11 @@ const LEFT:Record<string,Bi>={ABSCONDED:["Left without telling anyone","Parti sa
 const BIRTH:Record<string,Bi>={LIVE_BIRTH:["Live birth","Naissance vivante"],STILLBIRTH:["Stillbirth","Mort-né"]};
 /** Rows name a patient as "@id"; the name is written when the identities are read. */
 const at=(id:string)=>"@"+id.toLowerCase();
-async function readDoc(kind:"admission"|"birth"|"death"|"census",l:L):Promise<Doc|"failed">{
+async function readDoc(kind:"admission"|"birth"|"census",l:L):Promise<Doc|"failed">{
  if(kind==="birth"){
   const r=await maternity<{items:Birth[]}>("GET","births");if(!r.ok||!Array.isArray(r.data?.items))return "failed";
   return {title:["Birth register","Registre des naissances"],cols:[["Number","N°"],["Mother","Mère"],["Date","Date"],["Sex","Sexe"],["Weight","Poids"],["Outcome","Issue"]],patients:r.data.items.map(b=>b.motherPatientId),
    rows:r.data.items.map(b=>[b.babyRecordNo??"—",at(b.motherPatientId),showTime(b.bornAt),tr(l,b.babySex==="F"?["Female","Féminin"]:["Male","Masculin"]),b.weightGrams+" g",tr(l,BIRTH[b.outcome]??[b.outcome,b.outcome])])};
- }
- if(kind==="death"){
-  const r=await bff<{items:{patientId:string;confirmedAt:string;causeDirect?:string|null}[];notShown?:number}>("beds","GET","death-confirmations");if(!r.ok||!Array.isArray(r.data?.items))return "failed";
-  return {title:["Death register","Registre des décès"],cols:[["Patient","Patient"],["Date","Date"],["Cause","Cause"]],patients:r.data.items.map(x=>x.patientId),note:r.data.notShown?["Deaths confirmed in the last 90 days. "+r.data.notShown+" more are outside your care and are not listed.","Décès confirmés des 90 derniers jours. "+r.data.notShown+" autres sont hors de votre périmètre et ne sont pas listés."]:["Deaths confirmed in the last 90 days.","Décès confirmés des 90 derniers jours."],
-   rows:r.data.items.map(x=>[at(x.patientId),showTime(x.confirmedAt),x.causeDirect||"—"])};
  }
  const wards=await readWards();if(wards==="failed")return "failed";
  const some=wards.slice(0,50),boards=await readBoards(some.map(w=>w.wardId),id=>bff<{beds?:(BoardBed&{assignedAt?:string|null})[]}>("beds","GET","board/"+id));
@@ -176,12 +173,14 @@ export function RegisterButtons({l}:{l:L}){
  const [open,setOpen]=useState<Bi|null>(null);const [doc,setDoc]=useState<Doc|"failed"|null>(null);
  const mayMaternity=useMayRead("maternity");
  const who=usePatientIdentities(doc&&doc!=="failed"?doc.patients:[]);
- const show=async(kind:"admission"|"birth"|"death"|"census",title:Bi)=>{setDoc(null);setOpen(title);const d=await readDoc(kind,l);setDoc(d);};
+ const [deaths,setDeaths]=useState(false);
+ const show=async(kind:"admission"|"birth"|"death"|"census",title:Bi)=>{if(kind==="death"){setDeaths(true);return;}setDoc(null);setOpen(title);const d=await readDoc(kind,l);setDoc(d);};
  const items:["admission"|"birth"|"death"|"census",Bi][]=[["admission",["Admission and discharge register","Registre des admissions"]],["birth",["Birth register","Registre des naissances"]],["death",["Death register","Registre des décès"]],["census",["Daily ward census","Recensement journalier"]]];
  const ready=doc&&doc!=="failed"?doc:null;
  const warning=doc===null?tr(l,["Loading…","Chargement…"]):doc==="failed"?tr(l,["This register could not be read for your role. This does not mean that it is empty.","Ce registre n’a pas pu être lu pour votre rôle. Cela ne veut pas dire qu’il est vide."]):ready?.note?tr(l,ready.note):undefined;
  return <>
   {items.map(([k,title])=>{const off=k==="birth"&&!mayMaternity;return <button key={k} type="button" className="button-secondary b" aria-haspopup="dialog" disabled={off} title={off?tr(l,["Your job may not read maternity records.","Votre poste ne peut pas lire les dossiers de maternité."]):undefined} onClick={()=>void show(k,title)}><Printer aria-hidden="true"/><span>{tr(l,title)}</span></button>;})}
+  <DeathRegister lang={l} open={deaths} onClose={()=>setDeaths(false)}/>
   <DualPreview lang={l} onClose={()=>setOpen(null)} content={open?{title:tr(l,open),table:{columns:(ready?.cols??[]).map(c=>tr(l,c)),rows:(ready?.rows??[]).map(r=>r.map(c=>c.startsWith("@")?patientLabel(who[c.slice(1)],l):c))},warning}:null}/>
  </>;
 }

@@ -2,6 +2,7 @@ import { api } from '../api/client';
 
 /* Group g4 data: booking, Health ID, profile, registration. Mocks with EXPO_PUBLIC_USE_MOCKS=1. */
 import { USE_MOCKS } from '../medicuria/flags';
+import { daysAfter, hospitalInstant, hospitalToday, typedDate } from '../drawn/wire/util';
 export { USE_MOCKS };
 const delay = <T,>(v: T, ms = 300) => new Promise<T>((r) => setTimeout(() => r(v), ms));
 
@@ -46,7 +47,7 @@ function mockSlots(): Slot[] {
   const out: Slot[] = [];
   for (let d = 0; d < 5; d++) {
     for (const h of [8, 9, 10, 11, 14, 15]) {
-      const s = new Date(); s.setDate(s.getDate() + d); s.setHours(h, 0, 0, 0);
+      const s = new Date(hospitalInstant(typedDate(daysAfter(hospitalToday(), d)), `${h}:00`)!);
       const e = new Date(s.getTime() + 30 * 60000);
       out.push({ clinic_session_id: 1, starts_at: s.toISOString(), ends_at: e.toISOString(), capacity: 4, available: (h + d) % 3 === 0 ? 0 : 2 });
     }

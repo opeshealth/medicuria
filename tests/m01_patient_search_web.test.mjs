@@ -10,7 +10,7 @@ test("M01-S01 query classification: name, reference, phone, too short",()=>{
  // 065768f83 accepts a single name of 2+ letters (people with one legal name). This opens no browsing: the server matches the
  // keyed hash of the whole normalized legal name (PatientLookupIndexer.token), so "Marie" finds only a person legally named "Marie".
  assert.deepEqual(p.classifyQuery("Marie"),{kind:"name",legalName:"Marie"});
- for(const q of ["a","Jean 2","x".repeat(201)])assert.equal(p.classifyQuery(q).kind,"short",q);
+ for(const q of ["a","Jean Paul 2","x".repeat(201)])assert.equal(p.classifyQuery(q).kind,"short",q);
  assert.equal(p.classifyQuery("").kind,"empty");
 });
 test("birth date, age, sex and request body",()=>{
@@ -28,7 +28,7 @@ test("birth date, age, sex and request body",()=>{
  assert.equal(p.isRecordedSex("female"),true);assert.equal(p.sexShort("female","en"),"Female");
  assert.deepEqual(p.searchRequest("Marie Ngono",""),{legalName:"Marie Ngono"});
  assert.deepEqual(p.searchRequest("Marie Ngono","1990-05-17"),{legalName:"Marie Ngono",dateOfBirth:"1990-05-17"});
- assert.equal(p.recordNumber("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"),"0A1B2C3D");
+ assert.equal(p.recordNumber("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"),"—","no number read: never a piece of the reference");
 });
 test("search screen: no developer wording, icons on every button, bilingual, no scope from browser",()=>{
  const src=read("apps/web/components/registry/PatientSearch.tsx")+read("apps/web/components/registry/PatientIdentityPanel.tsx");

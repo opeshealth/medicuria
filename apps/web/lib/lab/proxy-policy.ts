@@ -52,7 +52,7 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^orders/"+U+"/(accept|cancel|report|call|return)$"),
  new RegExp("^specimens/"+U+"/(collect|receive|reject|results)$"),
  // results/submissions is the analyser/LIS server-to-server contract: never reachable from a browser (audit PA-14).
- new RegExp("^results/"+U+"/(supersede|verifications|amendments|accept)$"),
+ new RegExp("^results/"+U+"/(supersede|verifications|amendments|accept|critical)$"),
  new RegExp("^critical/"+U+"/(attempts|acknowledge)$"),
  new RegExp("^critical/sweep$"),
  new RegExp("^expected-results/"+U+"/(plan|offer|accept|decline|chase)$"),

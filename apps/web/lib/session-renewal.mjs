@@ -11,14 +11,32 @@ export const KEEP_SECONDS=600;
 const MAX_TOKEN_SECONDS=900,SHARED=Symbol.for("medicuria.sessionRenewals");
 
 /** The sign-in service's address and the web server's secret, or null when it is not configured here. Same rules as the screen lock. */
-export function signinChannel(env=process.env){
+export function signinChannel(env=process.env){return readChannel(env).channel??null;}
+/** The channel, or in plain words what is missing for it (for the server log; never the secret itself). */
+function readChannel(env){
  const url=env.MEDICURIA_STAFF_SIGNIN_INTERNAL_URL?.replace(/\/$/,"");
  let secret=env.MEDICURIA_STAFF_SIGNIN_UNLOCK_SECRET??"";
  const file=env.MEDICURIA_STAFF_SIGNIN_UNLOCK_SECRET_FILE;
- if(!secret&&file){try{secret=readFileSync(file,"utf8").trim();}catch{return null;}}
- if(!url||secret.length<32)return null;
- try{const u=new URL(url);if(!/^https?:$/.test(u.protocol)||u.username||u.password||u.search||u.hash)return null;}catch{return null;}
- return {url,secret};
+ if(!secret&&file){try{secret=readFileSync(file,"utf8").trim();}catch(e){return {missing:"the secret file cannot be read ("+(e?.code??"error")+")"};}}
+ if(!url)return {missing:"no address of the sign-in service is set"};
+ if(secret.length<32)return {missing:"the secret is missing or too short"};
+ try{const u=new URL(url);if(!/^https?:$/.test(u.protocol)||u.username||u.password||u.search||u.hash)throw new Error();}catch{return {missing:"the address of the sign-in service is not valid"};}
+ return {channel:{url,secret}};
+}
+const TOLD=Symbol.for("medicuria.signinFaults");
+/**
+ * Writes in the server log why a page got 503 instead of an answer of the sign-in service: once a minute for the same line, because every page asks.
+ * found: the status it answered, the error of the call, or nothing when the connection itself is not set up. Never a secret, a token or a person.
+ */
+export function signinFault(where,found,{env=process.env,log=m=>console.warn(m),now=Date.now()}={}){
+ const why=typeof found==="number"?"the sign-in service answered "+found
+  :typeof found==="string"?found
+  :found?"no answer from the sign-in service ("+(found.cause?.code??found.code??found.name??"error")+")"
+  :readChannel(env).missing??"the web server's own sign-in settings are not complete";
+ const told=globalThis[TOLD]??=new Map(),line="medicuria: "+where+" answered 503: "+why;
+ if(now-(told.get(line)??-Infinity)<60000)return;
+ if(told.size>200)told.clear();
+ told.set(line,now);log(line);
 }
 
 /**

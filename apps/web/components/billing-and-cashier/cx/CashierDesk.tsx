@@ -7,6 +7,7 @@
  * and it becomes one when the money is taken. Every amount is the service's; every command is the service's own route.
  */
 import {useEffect,useMemo,useRef,useState} from "react";
+import {BedMark} from "../../ui/BedMark";
 import {Bell,Eye,Banknote,Clock,Coins,HeartHandshake,Lock,Percent,PiggyBank,Printer,Search,Send,ShieldCheck,Siren,Users} from "lucide-react";
 import {dischargeStatus} from "../../../lib/beds/discharge-payment.mjs";
 import {announceQueueChanged,onQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
@@ -24,8 +25,10 @@ import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,Kpis,List,Not
 import type {Act,Col} from "./Kit";
 import {CAT_ICON,CATS,catOf,listOf,numv,receiptNo,shareByCategory,str,useFmt,useGet,usePaged,useTenders} from "./data";
 import type {Cat,Row} from "./data";
+import {QuantityMissing} from "./BillingGaps";
 import {depositToBillAct,dueBills,heldDeposits} from "./Deposits";
 import {usePatientFind} from "./patient-find";
+import {fullAddress} from "../../../lib/patient-context/plain-address.ts";
 import {useW} from "./words";
 
 /** What a bill is for, by drawn category: the read's own categories ([{category,amountMinor}]) when it gives them, otherwise its single category. */
@@ -53,7 +56,7 @@ export function CashierDesk(){
  // A row whose invoice was issued here while the payment itself was refused: its next name is that invoice, so it stays selected.
  const [issuedAs,setIssuedAs]=useState<{row:string;invoice:string}|null>(null);
  // "Take payment" on My work names the bill in the address (?invoice= or ?account=): it opens here with the form, once, and leaves the address clean.
- useEffect(()=>{const u=new URL(window.location.href),inv=u.searchParams.get("invoice"),acc=u.searchParams.get("account"),id=inv||acc;if(!id)return;
+ useEffect(()=>{const u=new URL(fullAddress().href),inv=u.searchParams.get("invoice"),acc=u.searchParams.get("account"),id=inv||acc;if(!id)return;
   u.searchParams.delete("invoice");u.searchParams.delete("account");window.history.replaceState(window.history.state,"",u);
   if(UUID_RE.test(id)){if(!inv)setWant(id);setSel(id);setOpen("pay");}},[]);
  const unpaid=usePaged("worklists/unpaid",{},[tick]);
@@ -102,6 +105,7 @@ export function CashierDesk(){
    panel={r=><DeskPanel key={rowOf(r)} r={r} issued={invoice=>setIssuedAs({row:rowOf(r),invoice})} reload={()=>setTick(x=>x+1)} name={nameOf(r)} shift={myShift} open={open} setOpen={setOpen} digits={digits}
     done={(msg,paymentId)=>{setTick(x=>x+1);flow.refreshQueue();announceQueueChanged();toast.show(msg);if(paymentId)flow.go("S05",{paymentId});}}/>}/>
   {selected===undefined&&sel&&!unpaid.loading&&<span className="sr" role="status">{w("Nothing matches")}</span>}
+  <QuantityMissing/>
   <DeskExtras rows={rows} allRead={allRead} shiftOpen={!!myShift}
    settleRow={(account,row)=>{setWant(account);setSel(row);setOpen("pay");document.querySelector(".cx-split")?.scrollIntoView({block:"start"});}} done={m=>{setTick(x=>x+1);flow.refreshQueue();toast.show(m);}}/>
   {toast.node}
@@ -355,7 +359,7 @@ function DeskExtras({rows,allRead,shiftOpen,settleRow,done}:{rows:Row[];allRead:
   <Card title={w("Discharge clearance")}>{beds.length?<table className="list-rows cx-tb"><caption className="sr">{w("Discharge clearance")}</caption>
    <thead><tr>{["Patient","Ward and bed","Not yet billed (4181)","Billed, due (4111)","Outstanding",""].map(h=><th key={h} scope="col">{h?w(h):<span className="sr">{w("Action")}</span>}</th>)}</tr></thead>
    <tbody>{beds.map(a=>{const st=dischargeStatus(a,lang);const out=numv(a.outstandingDebtMinor??numv(a.unbilledWipMinor)+numv(a.billedDueMinor));return <tr key={str(a.accountId)}>
-    <td data-l={w("Patient")}><Who n={str(a.patientName)||names(a.patientRef)}/></td><td data-l={w("Ward and bed")}>{[str(a.wardCode),str(a.bedCode)].filter(Boolean).join(" · ")||"—"}</td>
+    <td data-l={w("Patient")}><Who n={str(a.patientName)||names(a.patientRef)}/></td><td data-l={w("Ward and bed")}>{str(a.bedCode)?<BedMark/>:null}{[str(a.wardCode),str(a.bedCode)].filter(Boolean).join(" · ")||"—"}</td>
     <td data-l={w("Not yet billed (4181)")}>{f.money(numv(a.unbilledWipMinor)+numv(a.draftedMinor),a.currency)}</td><td data-l={w("Billed, due (4111)")}>{f.money(a.billedDueMinor,a.currency)}</td><td data-l={w("Outstanding")}><b>{f.money(out,a.currency)}</b>{st&&(st.signed||st.done&&out>0||a.dischargeState==="DISPUTED")&&<><br/><small>{st.text}</small></>}</td>
     {/* The same answer as the ward: the bed is freed when this row is settled. */}
     <td>{out>0&&!(st?.done&&a.dischargeState!=="RELEASED")?<Btn kind="p" label={w("Bill and settle")} icon={<Banknote aria-hidden="true"/>} disabled={busy===str(a.accountId)} reason={w("Working…")} onClick={()=>void settle(a)}/>:st&&!st.done?<Badge s="Waiting"/>:<Badge s="Paid"/>}</td></tr>;})}</tbody></table>

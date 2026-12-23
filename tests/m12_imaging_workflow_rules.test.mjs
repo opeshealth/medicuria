@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import * as im from "../apps/web/lib/imaging/proxy-policy.ts";
+import {departmentDateTime,wordsLocale} from "../apps/web/lib/imaging/date-format.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const forms=read("apps/web/components/imaging-drawn/ImagingDrawnForms.tsx"),extras=read("apps/web/components/imaging-drawn/DrawnExtras.tsx"),
  pages=read("apps/web/components/imaging-drawn/ImagingDrawnPages.tsx"),jdbc=read("services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java"),
@@ -12,12 +13,12 @@ const RULES=["riskyScreeningSecondPerson","onlyOrderingDoctorAcknowledges","paym
 
 test("the four rules are facility settings with the same defaults in register, SQL and Java",()=>{
  const def=Object.fromEntries(register.map(r=>[r.key.replace("m12.workflow.",""),r.default]));
- assert.deepEqual(RULES.map(k=>def[k]),[false,false,false,true]);
+ assert.deepEqual(RULES.map(k=>def[k]),[false,false,true,true]);
  assert.match(read("services/clinical-core/db/migration/V1232__m12_screening_review_rule_stamped.sql"),/risky_screening_second_person SET DEFAULT false/); // V870 said true
  assert.match(v870,/only_ordering_doctor_acknowledges boolean NOT NULL DEFAULT false/);
- assert.match(v870,/payment_before_scan boolean NOT NULL DEFAULT false/);
+ assert.match(read("services/clinical-core/db/migration/V1249__m11_m12_payment_before_the_service.sql"),/payment_before_scan SET DEFAULT true/); // V870 said false
  assert.match(v870,/sonographer_preliminary_reports boolean NOT NULL DEFAULT true/);
- assert.match(jdbc,/WorkflowRules DEFAULT=new WorkflowRules\(false,false,false,true,true,false\)/); // the fifth: a scan waits for the arrival (V1170)
+ assert.match(jdbc,/WorkflowRules DEFAULT=new WorkflowRules\(false,false,true,true,true,false,false,""\)/); // the fifth: a scan waits for the arrival (V1170)
  for(const r of register)assert.equal(r.writeApi,"POST /api/v1/imaging/settings");
 });
 
@@ -53,13 +54,39 @@ test("V871: the other three rules are enforced in their steps (Java) and two of 
  const v871=read("services/clinical-core/db/migration/V871__m12_workflow_rules_enforced.sql");
  assert.match(jdbc,/a\.actorId\(\)\.equals\(r\.requesterId\(\)\)&&settingsCurrent\(c\)\.rules\(\)\.riskyScreeningSecondPerson\(\)/);
  assert.match(v871,/NEW\.reviewer_id = r\.requester_id AND imaging_risky_screening_second_person/);
- assert.match(jdbc,/paymentBeforeScan\(\)\)\{[\s\S]{0,200}"STAT"[\s\S]{0,80}payment_required/);
+ assert.match(jdbc,/paymentBeforeScan\(\)/);assert.match(jdbc,/ServicePayment\.decide\(|servicePayment\.decide\(|\.decide\(/); // the full check: payment_before_service.test.mjs
  assert.match(v871,/NEW\.priority <> 'STAT' AND NEW\.payment_receipt_ref IS NULL/);
  assert.match(jdbc,/"US"\.equals\(r\.modality\(\)\)&&!a\.capabilities\(\)\.contains\("imaging:verify"\)&&!settingsCurrent\(c\)\.rules\(\)\.sonographerPreliminaryReports\(\)/);
- assert.match(http,/Set\.of\("paymentReceiptRef"\)/);
+ assert.match(http,/Set\.of\("paymentReceiptRef","paymentOverrideReason"\)/);
  assert.equal(contract.paths["/api/v1/imaging/requests/{requestId}/check-in"].post.requestBody.content["application/json"].schema.properties.paymentReceiptRef.type,"string");
  assert.match(forms,/paymentReceiptRef:rc/);
  assert.ok(read("apps/web/lib/imaging/messages.ts").includes("payment_required:"));
+});
+
+test("V1350: the machine rule and the date format are read by the service, the database and the screens; both are off by default",()=>{
+ const by=Object.fromEntries(register.map(r=>[r.key,r])),v1350=read("services/clinical-core/db/migration/V1350__m12_machine_and_date_rules.sql"),
+  props=contract.paths["/api/v1/imaging/settings"].post.requestBody.content["application/json"].schema.properties,
+  bench=read("apps/web/components/imaging/ImagingWorkbench.tsx"),store=read("apps/web/lib/imaging/department-settings.ts");
+ assert.equal(by["m12.acquisition.machineRequired"].default,false);assert.equal(by["m12.display.dateLocale"].default,"");
+ assert.match(v1350,/machine_required boolean NOT NULL DEFAULT false/);assert.match(v1350,/date_locale text NOT NULL DEFAULT ''/);
+ assert.match(v1350,/machine used is not named/);assert.match(v1350,/the machine is out of service/,"the older refusal of the same trigger stays");
+ assert.match(jdbc,/machineId==null&&settingsCurrent\(c\)\.rules\(\)\.machineRequired\(\)\)throw new ImagingRefusal\("machine_required"\)/);
+ assert.match(jdbc,/contains\("machine used is not named"\)\)return "machine_required"/);
+ assert.equal(props.machineRequired.type,"boolean");
+ for(const [tag,ok] of [["",true],["fr-FR",true],["en",true],["french",false],["fr_FR",false]])assert.equal(new RegExp(props.dateLocale.pattern).test(tag),ok,tag);
+ for(const k of ["machineRequired","dateLocale"])assert.ok(http.includes('"'+k+'"'),k);
+ assert.ok(read("apps/web/lib/imaging/messages.ts").includes("machine_required:"));
+ assert.match(forms,/initial\.dateLocale!==undefined\?\{dateLocale\}:\{\}/,"an older service is never sent a format it does not know");
+ assert.match(bench,/f\.machine\?\{machineId:f\.machine\}:\{\}/);assert.match(bench,/rules\.machineRequired&&!f\.machine/);assert.match(bench,/id="im-mc"/);
+ assert.match(store,/departmentDateTime\(value,current\.dateLocale,facilityZone\(\)\)\?\?showTime\(value\)/);
+ for(const f of ["imaging/ImagingWorkbench","imaging-drawn/ImagingDrawnPages","imaging-drawn/ImagingDrawnPrint","imaging-drawn/ReportKit"])assert.match(read("apps/web/components/"+f+".tsx"),/imagingTime as showTime/,f);
+});
+test("a chosen date format is written on the hospital's clock; none leaves the hospital's own",()=>{
+ assert.equal(departmentDateTime("2026-12-23T23:30:00Z","","Africa/Douala"),null);
+ assert.match(departmentDateTime("2026-12-23T23:30:00Z","fr-FR","Africa/Douala"),/^24\/12\/2026.00:30$/);
+ assert.match(departmentDateTime("2026-12-23T10:05:00Z","en-US","Africa/Douala"),/^12\/23\/2026, 11:05.AM$/);
+ assert.equal(departmentDateTime("not a date","fr-FR"),"—");
+ assert.deepEqual([wordsLocale("","fr"),wordsLocale("","en"),wordsLocale("fr-CA","en")],["fr-FR","en-GB","fr-CA"]);
 });
 
 test("patient cards, payment value chart and QC words come from rows the service returned",()=>{

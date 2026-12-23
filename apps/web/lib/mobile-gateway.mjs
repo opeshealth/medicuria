@@ -7,6 +7,10 @@
  * patient and facility scope and its own audit on every call, exactly as for the web platform. The phone token is never forwarded, cookies are
  * neither read nor set, and nothing is cached in the response.
  *
+ * Shared phones: an entry the phone kept while there was no network names the person and the hospital that made it
+ * (X-Medicuria-Entry-Author, X-Medicuria-Entry-Scope "cell/facility"). It is refused when the token is someone else's, so it can never be
+ * recorded under the next person's name.
+ *
  * Path: /api/mobile/v1/<service>/<rest>  ->  <service origin>/api/v1/<rest>
  */
 const ORIGIN_ENV=Object.freeze({
@@ -25,6 +29,14 @@ const bearerShape=/^Bearer ([A-Za-z0-9_.~-]{16,8192})$/;
 const segmentShape=/^[A-Za-z0-9_.:@~!$&'()*+,;=-]{1,200}$/;
 const json=(status,error)=>new Response(JSON.stringify({error}),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 
+/** Null when the entry carries no author, or when the author and the hospital are those of the token; otherwise the refusal code. */
+function entryRefusal(headers,claims){
+ const author=headers.get("x-medicuria-entry-author"),scope=headers.get("x-medicuria-entry-scope");
+ if(author!==null&&author.toLowerCase()!==String(claims.sub??"").toLowerCase())return "entry_author_mismatch";
+ if(scope!==null&&scope.toLowerCase()!==`${claims.medicuria_cell??""}/${claims.medicuria_facility??""}`.toLowerCase())return "entry_scope_mismatch";
+ return null;
+}
+
 /**
  * verify(token) -> claims or null (signature, issuer, gateway audience, expiry).
  * exchange(token, service) -> {ok:true, token} | {ok:false, status, error}.
@@ -40,6 +52,8 @@ export function createMobileGateway({env=process.env,verify,exchange,fetcher=fet
   let claims;
   try{claims=await verify(token);}catch{claims=null;}
   if(!claims)return json(401,"identity_denied");
+  const notTheirs=entryRefusal(request.headers,claims);
+  if(notTheirs)return json(403,notTheirs);
   const origin=String(env[ORIGIN_ENV[service]]??"").replace(/\/+$/,"");
   if(!/^https?:\/\/[^/?#]+$/.test(origin))return json(503,"service_not_configured");
   let body;

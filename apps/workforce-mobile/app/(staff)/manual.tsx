@@ -10,7 +10,7 @@ import { useSession } from '../../src/shell';
 const MANUAL = {
   en: {
     title: 'User manual',
-    intro: 'Medicuria — quick reference for every role. Read a section, then take the matching certification exam.',
+    intro: 'Medicuria — quick reference for every role.',
     sections: [
       { role: 'nurse', title: 'Triage nurse', body: '1. Open Triage worklist. 2. Record vitals (pulse, BP, temp, SpO2, weight). 3. The system scores TEWS and assigns a priority. 4. Hand over to the doctor. You cannot see ward patients or beds.' },
       { role: 'ward_nurse', title: 'Attending / ward nurse', body: '1. Open Wards. 2. Accept admissions, assign beds, record temperatures and treatments. 3. Handover at shift end. You cannot see the triage worklist.' },
@@ -25,7 +25,7 @@ const MANUAL = {
   },
   fr: {
     title: "Manuel d'utilisation",
-    intro: "Medicuria — référence rapide pour chaque rôle. Lisez une section, puis passez l'examen de certification correspondant.",
+    intro: "Medicuria — référence rapide pour chaque rôle.",
     sections: [
       { role: 'nurse', title: 'Infirmier(ère) de triage', body: '1. Ouvrez la liste de triage. 2. Enregistrez les constantes (pouls, TA, température, SpO2, poids). 3. Le système calcule le TEWS et assigne une priorité. 4. Transmettez au médecin. Vous ne voyez pas les patients hospitalisés ni les lits.' },
       { role: 'ward_nurse', title: 'Infirmier(ère) soignant(e)', body: '1. Ouvrez Services. 2. Acceptez les admissions, attribuez les lits, enregistrez les températures et traitements. 3. Transmission en fin de garde. Vous ne voyez pas la liste de triage.' },
@@ -47,19 +47,23 @@ export default function Manual() {
   const { role } = useSession();
   const router = useRouter();
   const m = MANUAL[fr ? 'fr' : 'en'];
-  const mySection = m.sections.find((s) => s.role === role) ?? m.sections[0];
+  // A job without its own section sees them all, never the page of another job as if it were its own.
+  const mine = m.sections.filter((s) => s.role === role);
+  const shown = mine.length ? mine : m.sections;
   return (
     <Screen padded={false} style={{ gap: 0 }}>
       <View style={{ padding: space(5), gap: space(2) }}>
-        <AppText variant="caption" weight="semibold" color={highContrast ? colors.ink : palette.iceCyan} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>Medicuria</AppText>
+        <AppText variant="caption" weight="semibold" color={highContrast ? colors.ink : palette.slate} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>Medicuria</AppText>
         <AppText variant="title" accessibilityRole="header" color={highContrast ? colors.ink : palette.clinicalNavy} style={{ fontSize: typeScale.title * textScale }}>{m.title}</AppText>
         <AppText variant="secondary" color={highContrast ? colors.ink : palette.slate}>{m.intro}</AppText>
       </View>
       <ScrollView contentContainerStyle={{ padding: space(4), paddingBottom: space(8), gap: space(3) }}>
-        <View style={{ borderWidth: 1, borderColor: highContrast ? colors.ink : palette.silverMist, borderRadius: 16, padding: space(4), gap: space(2), backgroundColor: palette.white }}>
-          <AppText weight="bold" accessibilityRole="header" color={highContrast ? colors.ink : palette.clinicalNavy}>{mySection.title}</AppText>
-          <AppText variant="secondary" color={highContrast ? colors.ink : palette.slate} style={{ lineHeight: 20 * textScale }}>{mySection.body}</AppText>
+        {shown.map((s) => (
+        <View key={s.role} style={{ borderWidth: 1, borderColor: highContrast ? colors.ink : palette.silverMist, borderRadius: 16, padding: space(4), gap: space(2), backgroundColor: palette.white }}>
+          <AppText weight="bold" accessibilityRole="header" color={highContrast ? colors.ink : palette.clinicalNavy}>{s.title}</AppText>
+          <AppText variant="secondary" color={highContrast ? colors.ink : palette.slate} style={{ lineHeight: 20 * textScale }}>{s.body}</AppText>
         </View>
+        ))}
         <Button variant="secondary" label={t.back} onPress={() => router.back()} />
       </ScrollView>
     </Screen>

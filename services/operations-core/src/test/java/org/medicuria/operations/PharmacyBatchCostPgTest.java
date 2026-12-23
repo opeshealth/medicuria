@@ -118,7 +118,7 @@ final class PharmacyBatchCostPgTest {
    "the receipt line snapshots the unit cost of the batch it delivered");
   var reader=actor(UUID.randomUUID(),"m19:read");
   Map<String,Object> noTariff=cost(s).read(reader,lot.toLowerCase(),"SYNAMX500");
-  assertEquals(true,noTariff.get("received"));assertEquals(150L,noTariff.get("unitCostMinor"));assertNull(noTariff.get("marginMinor"));
+  assertEquals(true,noTariff.get("received"));assertEquals(10L,noTariff.get("quantityAccepted"));assertEquals(150L,noTariff.get("unitCostMinor"));assertNull(noTariff.get("marginMinor"));
   tariff("SYNAMX500",250);
   Map<String,Object> priced=cost(s).read(reader,lot,"SYNAMX500");
   assertEquals(250L,priced.get("tariffPriceMinor"));assertEquals(100L,priced.get("marginMinor"));

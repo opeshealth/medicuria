@@ -232,6 +232,9 @@ services:
       MEDICURIA_M10_REMINDER_SWEEP_SECONDS: ${MEDICURIA_M10_REMINDER_SWEEP_SECONDS:-60}
       # Minutes after which something waiting between two services is shown as late to the administrator.
       MEDICURIA_HAND_OFF_LATE_MINUTES: ${MEDICURIA_HAND_OFF_LATE_MINUTES:-15}
+      # Hours a patient stays held for a consultation point before the request expires, and hours an open visit is used again. Empty = 24.
+      MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS: ${MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS:-}
+      MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS: ${MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS:-}
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: clinical-core } }
     depends_on:
@@ -259,6 +262,8 @@ services:
       MEDICURIA_AUDIT_DB_USERNAME: medicuria_audit_runtime
       MEDICURIA_AUDIT_OIDC_ISSUER: *issuer
       MEDICURIA_AUDIT_OIDC_AUDIENCE: medicuria-synthetic-audit
+      # Hours after which an unconfirmed copy of the departments no longer opens the log to a head of department (audit-activity-log.json).
+      MEDICURIA_AUDIT_DEPARTMENT_MAX_AGE_HOURS: ${MEDICURIA_AUDIT_DEPARTMENT_MAX_AGE_HOURS:-24}
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: audit-core } }
 
@@ -433,6 +438,7 @@ services:
       MEDICURIA_PORTAL_SETTING_PORTAL_OPEN: "${MEDICURIA_PORTAL_SETTING_PORTAL_OPEN:-true}"
       MEDICURIA_PORTAL_SETTING_RESULTS_RELEASE_HOURS: "${MEDICURIA_PORTAL_SETTING_RESULTS_RELEASE_HOURS:-72}"
       MEDICURIA_PORTAL_SETTING_APPOINTMENT_REQUESTS: "${MEDICURIA_PORTAL_SETTING_APPOINTMENT_REQUESTS:-true}"
+      MEDICURIA_PORTAL_SETTING_PHONE_PAYMENTS: "${MEDICURIA_PORTAL_SETTING_PHONE_PAYMENTS:-false}"
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: portal-core } }
 
@@ -445,6 +451,8 @@ services:
       MEDICURIA_PRIVACY_DB_USERNAME: medicuria_privacy_runtime
       MEDICURIA_PRIVACY_OIDC_ISSUER: *issuer
       MEDICURIA_PRIVACY_OIDC_AUDIENCE: medicuria-synthetic-privacy
+      # Hours to settle the consent follow-up of an emergency arrival, until the hospital changes it on screen.
+      MEDICURIA_PRIVACY_CONSENT_FOLLOWUP_DUE_HOURS: ${MEDICURIA_PRIVACY_CONSENT_FOLLOWUP_DUE_HOURS:-24}
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: privacy-core } }
 
@@ -469,6 +477,7 @@ services:
       MEDICURIA_RELIABILITY_DB_USERNAME: medicuria_reliability_runtime
       MEDICURIA_RELIABILITY_OIDC_ISSUER: *issuer
       MEDICURIA_RELIABILITY_OIDC_AUDIENCE: medicuria-synthetic-reliability
+      MEDICURIA_RELIABILITY_FACILITY_ZONE: ${MEDICURIA_FACILITY_TIME_ZONE:-Africa/Douala}
       # SYNTHETIC M40 logical backups: the targets (every service data schema), the archive volume and the secret directory holding the
       # backup logins and the synthetic facility key (secrets.sh). Each target restores only into its own empty restore database (db-init.sh).
       SPRING_CONFIG_ADDITIONAL_LOCATION: file:/etc/medicuria/backup/targets.yml,file:/etc/medicuria/backup/server-health.yml
@@ -519,6 +528,7 @@ services:
       MEDICURIA_SPECIALTY_DB_USERNAME: medicuria_specialty_runtime
       MEDICURIA_SPECIALTY_OIDC_ISSUER: *issuer
       MEDICURIA_SPECIALTY_OIDC_AUDIENCE: medicuria-synthetic-specialty
+      MEDICURIA_SPECIALTY_RESTRICTED_PACKAGES: ${MEDICURIA_SPECIALTY_RESTRICTED_PACKAGES:-PSYCHIATRY}
       MEDICURIA_M17_ENABLED: ${MEDICURIA_M17_ENABLED:-}
       MEDICURIA_M17_AUTHORIZATION_REF: ${MEDICURIA_M17_AUTHORIZATION_REF:-}
     volumes:
@@ -533,6 +543,23 @@ services:
     network_mode: none
     entrypoint: ["sh", "/init/gen-authority.sh", "audit-relay"]
     volumes: ["authority:/authority", "./init:/init:ro"]
+
+  # Connects the relay to every source of its registry, also on a stack that already runs (init/audit-links.sh). Safe to run again.
+  audit-links-init:
+    logging: *logs
+    profiles: [workers]
+    image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    user: "0:0"
+    networks: [backend]
+    entrypoint: ["sh", "/init/audit-links.sh"]
+    volumes:
+      - secrets:/secrets
+      - authority:/authority:ro
+      - ./init:/init:ro
+      - ../../services:/services:ro
+    depends_on:
+      audit-relay-authority: { condition: service_completed_successfully }
+      db-init: { condition: service_completed_successfully }
 
   analytics-feed-authority:
     logging: *logs
@@ -551,8 +578,14 @@ services:
     image: medicuria-synthetic/audit-relay
     environment:
       MEDICURIA_AUDIT_RELAY_CONFIG: /run/medicuria/relay.json
+      # Most records sent to the log per second, so a backlog never loads the server (registers/facility-settings.d/audit-activity-log.json).
+      MEDICURIA_AUDIT_RELAY_DELIVERIES_PER_SECOND: ${MEDICURIA_AUDIT_RELAY_DELIVERIES_PER_SECOND:-25}
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: audit-relay } }
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+      oidc-issuer: { condition: service_healthy }
+      audit-links-init: { condition: service_completed_successfully }
 
   # Counts operational outbox events for M28. Sources stay unverified until M28 maker-checker registers and approves them; no contract or source is invented here.
   analytics-feed:

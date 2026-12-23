@@ -23,12 +23,16 @@ export const fieldText = (item: OpsItem, key: string): string => {
 
 export const listItems = (module: OpsModule, limit = 100) => mx.get<OpsItem[]>(O, `${O}/${module}/items`, { limit });
 
+/** operations-core refuses line breaks in most of its texts, so what was typed on several lines travels on one. */
+export const oneLine = (body: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(body).map(([k, v]) => [k, typeof v === 'string' ? v.replace(/\s*[\r\n\t]+\s*/g, ' ').trim() : v]));
+
 export const createItem = (module: OpsModule, recordType: string, fields: Record<string, unknown>, key: string) =>
-  mx.command<OpsItem>(O, 'POST', `${O}/${module}/items`, { recordType, fields, commandId: key }, key);
+  mx.command<OpsItem>(O, 'POST', `${O}/${module}/items`, { recordType, fields: oneLine(fields), commandId: key }, key);
 
 export const transitionItem = (module: OpsModule, item: OpsItem, action: string, fields: Record<string, unknown>, key: string) =>
   mx.command<OpsItem>(O, 'POST', `${O}/${module}/items/${seg(item.id)}/transitions`,
-    { action, expectedVersion: item.version, fields, commandId: key }, key);
+    { action, expectedVersion: item.version, fields: oneLine(fields), commandId: key }, key);
 
 /** Reference codes accepted by the operations services (OperationsStore.code / ProcurementService.code). */
 export const REF = /^[A-Za-z0-9_.:/-]{1,160}$/;

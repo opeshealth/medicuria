@@ -1,0 +1,87 @@
+name: Results reach the doctor synthetic browser evidence
+# A validated laboratory result and a released imaging report reach the doctor who asked: My work, Results inbox, bell. Outpatients pay first.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tests/e2e_results_reach_doctor_browser.cjs'
+      - 'tests/helpers/pay-at-cashier.cjs'
+      - '.github/workflows/results-reach-doctor-browser.yml'
+      - 'apps/web/components/dashboards/doctor/**'
+      - 'apps/web/components/app-shell/NotificationBell.tsx'
+      - 'apps/web/lib/dashboards/doctor.mjs'
+      - 'apps/web/lib/dashboards/open-result.ts'
+      - 'services/clinical-core/src/main/java/org/medicuria/laboratory/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/imaging/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/workflowrules/ServicePayment.java'
+      - 'services/clinical-core/db/runtime-authority/R1260__m11_results_ready_notices_runtime_scope.sql'
+      - 'services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java'
+      - 'deploy/synthetic/e2e/seed-demo-clinical-config.mjs'
+      - 'deploy/synthetic/e2e/seed-demo-charge-tariff.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 105
+    env:
+      # The job roles of the pilot (receptionist, ward nurse, doctor) and patients in scope once registered, as on the demo.
+      MEDICURIA_SYNTHETIC_PILOT_ROLES: '1'
+      MEDICURIA_SYNTHETIC_PATIENT_SCOPE: facility-registered
+      # The set-up scripts reach the stack by its own names with ordinary name resolution, so the issuer answers on 443.
+      MEDICURIA_SYNTHETIC_OIDC_PORT: '443'
+      DEMO_WEB_ORIGIN: https://web-synthetic.test:13443
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Build and boot synthetic stack with the e2e overlay (no governed value is set in CI)
+        run: bash deploy/synthetic/e2e/up-e2e.sh
+      - name: Name the stack's two hosts on this machine (the set-up scripts use ordinary name resolution)
+        run: |
+          set -euo pipefail
+          for host in web-synthetic.test oidc-synthetic.test; do
+            grep -q "[[:space:]]$host\$" /etc/hosts || echo "127.0.0.1 $host" | sudo tee -a /etc/hosts >/dev/null
+          done
+      - name: Prepare the price item, cash and an open cashier shift (invented SYNTHETIC values)
+        run: node deploy/synthetic/e2e/seed-demo-registration-payments.mjs
+      - name: Prepare the practitioner register and the signing privileges
+        run: node deploy/synthetic/e2e/seed-demo-signing-authority.mjs
+      # The same script also sets up medicines, which this journey does not use: a failure is printed and does not stop it.
+      # A missing laboratory test or imaging protocol is not hidden: the step that needs it then fails.
+      - name: Prepare the laboratory tests and the imaging protocols
+        continue-on-error: true
+        run: node deploy/synthetic/e2e/seed-demo-clinical-config.mjs
+      - name: Prepare the prices of the laboratory tests
+        continue-on-error: true
+        run: node deploy/synthetic/e2e/seed-demo-charge-tariff.mjs
+      - name: Prepare the consultation points and their staff
+        continue-on-error: true
+        run: node deploy/synthetic/e2e/seed-demo-consultation-points.mjs
+      - name: Install browser driver
+        run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
+      - name: Run the journey (EN desktop, FR at 375px)
+        timeout-minutes: 45
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
+          E2E_OUT: ${{ github.workspace }}/e2e-results-reach-doctor-results
+        run: node tests/e2e_results_reach_doctor_browser.cjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: e2e-results-reach-doctor-results
+          path: e2e-results-reach-doctor-results
+      - name: What the services said about the payment
+        if: always()
+        run: docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml logs --no-color clinical-core operations-core 2>&1 | grep -E "service read refused|payment states|m19 who pays later|m19 capture|unhandled_exception" | tail -60 || true
+      - name: Tear down
+        if: always()
+        run: docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml --profile tools --profile needs-governed-config down -v --remove-orphans
+      - name: Explicit denial
+        if: always()
+        run: echo "Synthetic data and throw-away secrets only. Navigation evidence; no production, clinical or security acceptance is implied."

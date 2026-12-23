@@ -189,7 +189,7 @@ test("main workarea and contextual navigation remain readable and responsive wit
 });
 
 test("modified or already prevented link clicks never mutate the current workspace or emit task intent",()=>{
- const prior=globalThis.window;const eventWindow=new EventTarget();globalThis.window=eventWindow;
+ const prior=globalThis.window;const eventWindow=Object.assign(new EventTarget(),{location:new URL("https://hospital.test/workforce/clinical-notes/clinical-workspace")});globalThis.window=eventWindow;
  const intents=[];eventWindow.addEventListener("medicuria:navigation-intent",event=>intents.push(event.detail));
  try{
   const observed={links:[],state:[]};render({route:"/workforce/clinical-notes/clinical-workspace",statuses:{M05:"available"},observed});

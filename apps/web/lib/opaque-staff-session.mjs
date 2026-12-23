@@ -12,7 +12,6 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9
 const CAP=/^[a-z][a-z0-9:._-]{2,63}$/;
 const TOKEN=/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const REF=/^[A-Za-z0-9_-]{43}$/;
-const DIGEST=/^[0-9a-f]{64}$/;
 const ROLE=/^[a-z][a-z0-9_-]{1,63}$/;
 const EXPECTED_KEYS="actorId,bearer,capabilities,expiresAt,facilityId,issuedAt,revision,role,shiftId,subject,tenantId";
 const MAX_LIFETIME=600000;

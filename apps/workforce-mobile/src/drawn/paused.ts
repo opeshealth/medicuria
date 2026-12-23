@@ -5,6 +5,8 @@
  *  - expires on its own (setting mobile.pausedForm.ttlHours);
  *  - cleared at sign-out (clearPausedForms is called by shell/session.signOut);
  *  - never submitted by itself: resuming only reopens the form with the values filled in.
+ * Forms also keep themselves here while someone types, so a call, a flat battery or a lost network never loses an entry.
+ * Each keeps its Idempotency-Key: sending again after a lost answer cannot record the same entry twice.
  * On the web build nothing is written to browser storage: a paused form lives in memory until the tab closes.
  */
 import { Platform } from 'react-native';
@@ -13,6 +15,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as ExpoCrypto from 'expo-crypto';
 import { gcm } from '@noble/ciphers/aes';
 import { createFileKv } from '../offline/fileKv';
+import type { WireRow } from './wire/types';
 
 /** Facility setting `mobile.pausedForm.ttlHours` (registers/facility-settings.d/mobile.json). The phone app has no general
  *  facility-settings read yet, so this default (12 hours, one shift) is the fallback until it exists. */
@@ -31,6 +34,12 @@ export type PausedForm = {
   title: string;
   /** Typed values by field index. */
   values: Record<string, string>;
+  /** The key this entry is sent with, now and on every retry. */
+  key?: string;
+  /** Sent, but no answer came back: it may already be recorded. */
+  unknown?: boolean;
+  /** The record the form is about. */
+  row?: WireRow | null;
   pausedAt: number;
 };
 
@@ -40,7 +49,7 @@ const KEY_PREFIX = 'medicuria.pausedForm.key.';
 const DATA_KEY = 'paused';
 
 let owner: string | null = null;
-let current: PausedForm | null = null;
+let current: readonly PausedForm[] = [];
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
@@ -59,77 +68,87 @@ async function userKey(user: string, create: boolean): Promise<Uint8Array | null
 
 const slot = (user: string) => `${DATA_KEY}.${user}`;
 
-async function persist(user: string, form: PausedForm | null) {
-  if (!kv) return;
-  if (!form) { await kv.removeItem(slot(user)).catch(() => undefined); return; }
-  const key = await userKey(user, true);
-  if (!key) return;
-  const nonce = ExpoCrypto.getRandomBytes(12);
-  const sealed = gcm(key, nonce).encrypt(new TextEncoder().encode(JSON.stringify(form)));
-  await kv.setItem(slot(user), JSON.stringify({ v: 1, n: toB64(nonce), c: toB64(sealed) }));
+/** Newest wins: writes run one after another, so a slow early write never replaces a later one. */
+let writing: Promise<void> = Promise.resolve();
+function persist(user: string, forms: readonly PausedForm[]): Promise<void> {
+  writing = writing.catch(() => undefined).then(async () => {
+    if (!kv) return;
+    if (!forms.length) { await kv.removeItem(slot(user)).catch(() => undefined); return; }
+    const key = await userKey(user, true);
+    if (!key) return;
+    const nonce = ExpoCrypto.getRandomBytes(12);
+    const sealed = gcm(key, nonce).encrypt(new TextEncoder().encode(JSON.stringify(forms)));
+    await kv.setItem(slot(user), JSON.stringify({ v: 2, n: toB64(nonce), c: toB64(sealed) }));
+  });
+  return writing;
 }
 
-async function load(user: string): Promise<PausedForm | null> {
-  if (!kv) return null;
+const live = (f: PausedForm) => Date.now() - f.pausedAt <= ttlMs();
+
+async function load(user: string): Promise<PausedForm[]> {
+  if (!kv) return [];
   try {
     const raw = await kv.getItem(slot(user));
-    if (!raw) return null;
+    if (!raw) return [];
     const box = JSON.parse(raw) as { v: number; n: string; c: string };
     const key = await userKey(user, false);
-    if (!key) return null;
-    const form = JSON.parse(new TextDecoder().decode(gcm(key, fromB64(box.n)).decrypt(fromB64(box.c)))) as PausedForm;
-    if (Date.now() - form.pausedAt > ttlMs()) { await persist(user, null); return null; }
-    return form;
+    if (!key) return [];
+    const saved = JSON.parse(new TextDecoder().decode(gcm(key, fromB64(box.n)).decrypt(fromB64(box.c)))) as PausedForm | PausedForm[];
+    const all = Array.isArray(saved) ? saved : [saved];
+    const kept = all.filter(live);
+    if (kept.length !== all.length) await persist(user, kept);
+    return kept;
   } catch {
-    return null;
+    return [];
   }
 }
 
-/** Load the signed-in person's paused form (call when the desk home opens). */
+/** Load the signed-in person's paused forms (call when the desk home or a form opens). */
 export async function hydratePausedForm(user: string | number | null) {
   const u = user == null ? null : String(user);
   if (u === owner) return;
   owner = u;
-  current = u ? await load(u) : null;
+  current = [];
+  const found = u ? await load(u) : [];
+  if (owner !== u) return;
+  // Anything typed while the file was being read is newer than the file.
+  current = [...current, ...found.filter((f) => !current.some((c) => c.href === f.href))];
   emit();
 }
 
+/** Keeps a form (one entry for each form and record). */
 export async function pauseForm(user: string | number | null, form: Omit<PausedForm, 'pausedAt'>) {
   if (user == null) return;
-  owner = String(user);
-  current = { ...form, pausedAt: Date.now() };
+  await hydratePausedForm(user);
+  current = [{ ...form, pausedAt: Date.now() }, ...current.filter((f) => f.href !== form.href)];
   emit();
-  await persist(owner, current);
+  await persist(String(user), current);
 }
 
-export async function discardPausedForm() {
+export async function discardPausedForm(href: string) {
   const u = owner;
-  current = null;
+  current = current.filter((f) => f.href !== href);
   emit();
-  if (u) await persist(u, null);
+  if (u) await persist(u, current);
 }
 
 /** Sign-out: forget every paused form on this device, and the keys that sealed them. */
 export async function clearPausedForms() {
   const u = owner;
-  current = null; owner = null;
+  current = []; owner = null;
   emit();
+  await writing.catch(() => undefined);
   if (!kv) return;
   const keys = await kv.getAllKeys().catch(() => [] as string[]);
   await Promise.all(keys.map((k) => kv.removeItem(k).catch(() => undefined)));
   if (u) await SecureStore.deleteItemAsync(KEY_PREFIX + u.replace(/[^A-Za-z0-9._-]/g, '_')).catch(() => undefined);
 }
 
-const get = () => (current && Date.now() - current.pausedAt > ttlMs() ? null : current);
-export function usePausedForm(): PausedForm | null {
-  return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, get, get);
+const get = () => current;
+export function usePausedForms(): readonly PausedForm[] {
+  const all = useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, get, get);
+  return all.filter(live);
 }
 
-/** Values to put back into a resumed form, once; the paused copy is then dropped (resume never submits). */
-export function takeResumeValues(href: string): Record<string, string> | null {
-  const f = get();
-  if (!f || f.href !== href) return null;
-  const v = f.values;
-  void discardPausedForm();
-  return v;
-}
+/** What was typed in this form earlier. It stays kept until the entry is sent or thrown away. */
+export const keptForm = (href: string): PausedForm | null => current.find((f) => f.href === href && live(f)) ?? null;

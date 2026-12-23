@@ -235,6 +235,19 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
   throw new Violation(status==401?"identity_denied":"release_authority_unavailable");
  }
 
+ /** GET /api/v1/medication/orders/{id}/prescription (contract medicuria-m08-pharmacy-prescription-v1): its paysLater only. */
+ @Override public Boolean paysLater(Actor actor,UUID order){
+  try{
+   gate.require();
+   HttpResponse<InputStream> response=client.send(read(actor,"/orders/"+order+"/prescription"),HttpResponse.BodyHandlers.ofInputStream());
+   byte[] raw;try(InputStream in=response.body()){raw=in.readNBytes(MAX_BODY+1);}
+   if(response.statusCode()!=200||raw.length>MAX_BODY)return null;
+   JsonNode later=json.readTree(raw).path("paysLater");
+   return later.isBoolean()?later.asBoolean():null;
+  }catch(InterruptedException e){Thread.currentThread().interrupt();return null;}
+  catch(IOException|RuntimeException e){return null;}
+ }
+
  @Override public Ticket requestTicket(Actor actor,TicketRequest r){
   Reply reply=expectOk(actor,"POST","/orders/"+r.orderRef()+"/release-tickets",Db.m("commandId",r.commandId().toString(),"dispenseId",r.dispenseId().toString(),"orderVersion",r.orderVersion(),
    "patientId",r.patientRef().toString(),"reservationDigest",r.reservationDigest(),"proposedQuantity",q(r.quantity())));
@@ -277,6 +290,10 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
   settle(actor,commandId,ticketId,dispenseId,occurred?"HANDOVER_OCCURRED":"HANDOVER_DID_NOT_OCCUR",resolvedBy);
  }
  @Override public void givenInError(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,UUID recordedBy){settle(actor,commandId,ticketId,dispenseId,"GIVEN_IN_ERROR",recordedBy);}
+ @Override public void questionAsked(Actor actor,UUID question,UUID order){
+  JsonNode receipt=expectOk(actor,"POST","/orders/"+order+"/pharmacy-questions",Db.m("commandId",question.toString())).body();
+  if(!question.equals(uuid(receipt,"questionId")))throw malformed();
+ }
  private void settle(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,String outcome,UUID resolvedBy){
   JsonNode receipt=expectOk(actor,"POST","/release-tickets/"+ticketId+"/stop-resolution",Db.m("commandId",commandId.toString(),"dispenseId",dispenseId.toString(),"outcome",outcome,"resolvedBy",resolvedBy.toString())).body();
   if(!ticketId.equals(uuid(receipt,"ticketId"))||!dispenseId.equals(uuid(receipt,"dispenseId"))||!outcome.equals(receipt.path("resolution").asString("")))throw malformed();

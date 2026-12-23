@@ -22,10 +22,11 @@ import {Approvals as DrawnApprovals} from "./cx/Approvals";
 import {Charges as DrawnCharges,Invoices as DrawnInvoices,PatientAccounts} from "./cx/Accounts";
 import {BankReconciliation,Expenses as DrawnExpenses,Ledger as DrawnLedger} from "./cx/Books";
 import {BillingSetup} from "./cx/Setup";
+import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {StockRequests as DrawnStock} from "./cx/Stock";
 /** Expenses and Bank reconciliation share the old ?tab=expenses route; the drawn menu opens reconciliation with &view=reconciliation. */
 function ExpensesOrReconciliation(){
- const rec=typeof window!=="undefined"&&new URL(window.location.href).searchParams.get("view")==="reconciliation";
+ const rec=typeof window!=="undefined"&&new URL(fullAddress().href).searchParams.get("view")==="reconciliation";
  return rec?<BankReconciliation/>:<DrawnExpenses/>;
 }
 const TABS=["S01","folios","S02","S03","S04","S05","S06","S07","approvals","ledger","expenses","verify","setup","prices","reports","help","stock"] as const;
@@ -68,7 +69,7 @@ function Pages({initial,embed=false}:{initial:Tab;embed?:boolean}){
 
  useEffect(()=>{
   if(typeof window!=="undefined"){
-   const resolved=tabForHref(window.location.pathname+window.location.search+window.location.hash);
+   const resolved=tabForHref(fullAddress().pathname+fullAddress().search+window.location.hash);
    if(resolved&&TABS.includes(resolved as Tab)){setTab(resolved as Tab);return;}
   }
   setTab(initial);
@@ -115,7 +116,7 @@ function Pages({initial,embed=false}:{initial:Tab;embed?:boolean}){
 
  useEffect(()=>{
   const fromLocation=()=>{
-   const u=new URL(window.location.href);
+   const u=new URL(fullAddress().href);
    const resolved=tabForHref(u.pathname+u.search+u.hash);
    if(!resolved||!TABS.includes(resolved as Tab))return; // Back to another workspace is not a billing tab change.
    const next=resolved as Tab;
@@ -156,7 +157,7 @@ function Pages({initial,embed=false}:{initial:Tab;embed?:boolean}){
   setCarry(next);setTab(x);
   if(embed)return;
   const target=new URL(tabPath(x),window.location.origin);
-  const u=new URL(window.location.href);
+  const u=new URL(fullAddress().href);
   u.pathname=target.pathname;u.searchParams.delete("screen");
   if(target.searchParams.has("tab"))u.searchParams.set("tab",target.searchParams.get("tab")!);
   else u.searchParams.delete("tab");

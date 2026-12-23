@@ -46,6 +46,7 @@ public final class SignInMain {
     int port = server.start("0.0.0.0", Integer.parseInt(System.getenv().getOrDefault("MEDICURIA_SIGNIN_PORT", "8095")));
     System.out.println("staff-signin listening on " + port);
     StaffNoticeSender.startFromEnvironment(server::cell, new StaffAdminController(server), store);
+    AdministrationSettingsSync.start(server::cell, new StaffAdminController(server), store);
   }
 
   private static String need(String name) {

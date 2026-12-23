@@ -38,7 +38,7 @@ export const IMAGING:PrintGroup={id:"imaging",title:["Imaging, blood bank and th
    return examSheet(lang,f,offered.items,money?cash:null,money);}},
  {id:"imaging-rooms-machines",title:["Imaging rooms and machines","Salles et appareils d’imagerie"],say:["Each room with its machines, their state and next service","Chaque salle avec ses appareils, leur état et le prochain entretien"],icon:Wrench,ref:"IMGEQ",module:"M12",landscape:true,signs:true,
   load:async({lang,signal})=>{const [f,r]=await Promise.all([format(),readJson<Items<Machine>>(IMG+"worklists/machines",signal)]);return machineSheet(lang,f,r.items);}},
- {id:"imaging-prices",title:["Imaging price list","Liste des prix de l’imagerie"],say:["Every imaging price in force","Tous les prix de l’imagerie en vigueur"],icon:Banknote,ref:"IMGPR",module:"M19",
+ {id:"imaging-prices",read:"billing",title:["Imaging price list","Liste des prix de l’imagerie"],say:["Every imaging price in force","Tous les prix de l’imagerie en vigueur"],icon:Banknote,ref:"IMGPR",module:"M19",
   load:async({lang,signal})=>{const [f,p,money]=await Promise.all([format(),prices("group=IMAGING",signal),readJson<unknown>(BILL+"config/currencies",signal)]);return imagingPriceSheet(lang,f,p,money);}},
  {id:"imaging-safety-questions",title:["Safety questions before imaging","Questions de sécurité avant l’imagerie"],say:["The approved questions asked before each type of examination","Les questions approuvées, posées avant chaque type d’examen"],icon:ShieldQuestion,ref:"IMGSQ",module:"M12",
   load:async({lang,signal})=>{const [f,r]=await Promise.all([format(),readJson<Items<ConfigItem>>(IMG+"config/screening-protocols",signal)]);return safetySheet(lang,f,r.items);}},

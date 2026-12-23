@@ -648,7 +648,8 @@ paths:
     get:
       operationId: organisation
       summary: Organisation
-      description: Requires `m24:staff_read`.
+      description: Requires `m24:staff_read`. Each department carries `staffIdLetters`, the letters a new staff ID of the department starts with
+        (setting `staff_id_department_letters`).
       x-permission: m24:staff_read
       responses:
         '401':
@@ -2782,7 +2783,7 @@ paths:
       operationId: rosterCheck
       summary: Roster check
       description: Requires `m24:roster_read`. Returns ok, problems, vacancies and cover (every day and shift below the department minimum, with
-        day, templateCode, onDuty and minimum). The head and the assistant of a department may read the own department without that permission;
+        day, templateCode, onDuty and minimum; a planned shift without one is held against the setting leave_min_on_duty_per_shift, as a warning). The head and the assistant of a department may read the own department without that permission;
         lists then contain only that department.
       parameters:
       - name: id
@@ -3017,7 +3018,9 @@ paths:
     get:
       operationId: shiftAuthority
       summary: Shift authority
-      description: Requires `m24:shift_authority_read`.
+      description: Requires `m24:shift_authority_read`. `shifts` lists the published shifts, `withheld` the published shifts that give no authority.
+        `notAllowedToWork` lists `{actor_id, reason}` for every account whose person HR has stopped, with or without a shift - SUSPENDED, LEFT
+        or LICENCE_EXPIRED (the last verified licence or registration ran out and no renewal is waiting for a check).
       parameters:
       - name: horizonMinutes
         in: query
@@ -3187,7 +3190,7 @@ paths:
     get:
       operationId: attendance
       summary: Attendance
-      description: Requires `m24:attendance_review`.
+      description: Requires `m24:attendance_read` (reading only), `m24:attendance_review` (review).
       parameters:
       - name: staffId
         in: query
@@ -3238,6 +3241,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+      x-permission-by:
+        reading only: m24:attendance_read
+        review: m24:attendance_review
     post:
       operationId: capture
       summary: Capture
@@ -3513,7 +3519,7 @@ paths:
       summary: Leaves
       description: Requires `m24:leave_read`. The head and the assistant of a department may read the own department without that permission;
         lists then contain only that department. Deciding a request still needs `m24:leave_decide`. With `staffId`, `m24:staff_manage`, `m24:staff_approve`
-        or `m24:staff_private_read` reads that one person's leave.
+        or `m24:staff_private_read` reads that one person's leave. `shortNotice` is true when it was asked later than the setting leave_notice_days.
       parameters:
       - name: staffId
         in: query
@@ -8440,6 +8446,7 @@ components:
           type: boolean
         accrualPerMonth:
           type: string
+          description: Working days earned a month. Left out for a paid type, it is one twelfth of the setting leave_days_earned_per_year.
         maxBalance:
           type: string
       required:
@@ -9296,6 +9303,7 @@ components:
 x-permissions:
   vocabulary:
   - m24:attendance_capture
+  - m24:attendance_read
   - m24:attendance_review
   - m24:comp_read
   - m24:confidential_read

@@ -272,6 +272,97 @@
           }
         }
       }
+    },
+    "/triage/consultation-queue/earlier-visits/{patientId}": {
+      "get": {
+        "operationId": "listEarlierVisits",
+        "tags": [
+          "Doctor's home"
+        ],
+        "summary": "Finished consultations recent enough for a follow-up",
+        "description": "For reception, before a patient is queued again (V1340).",
+        "x-required-capabilities": {
+          "anyOf": [
+            "consultation:checkin",
+            "triage:queue",
+            "triage:receive",
+            "triage:intake",
+            "patient:register"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "The visits; empty when there is none in the window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EarlierVisits"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed (a query string is not accepted).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service could not answer. This does not mean the list is empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No current access to this patient.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -364,9 +455,8 @@
             "$ref": "#/components/schemas/Uuid"
           },
           "recordNumber": {
-            "type": "string",
-            "pattern": "^[0-9A-F]{8}$",
-            "description": "The short record number (M01), as printed on the patient's card."
+            "type": ["string", "null"],
+            "description": "The hospital patient number (M01, V1380), for example SPH-0000123, as on the patient's card; null when this facility holds none."
           },
           "encounterId": {
             "oneOf": [
@@ -406,9 +496,8 @@
             "$ref": "#/components/schemas/Uuid"
           },
           "recordNumber": {
-            "type": "string",
-            "pattern": "^[0-9A-F]{8}$",
-            "description": "The short record number (M01), as printed on the patient's card."
+            "type": ["string", "null"],
+            "description": "The hospital patient number (M01, V1380), for example SPH-0000123, as on the patient's card; null when this facility holds none."
           },
           "encounterId": {
             "oneOf": [
@@ -482,6 +571,8 @@
           "showAllWorkflows",
           "orderLookback",
           "openTicketHours",
+          "closeVisitAtFinish",
+          "followUpDays",
           "version",
           "changedAt",
           "changedBy",
@@ -536,6 +627,18 @@
             "maximum": 168,
             "default": 24,
             "description": "After how many hours a consultation that was started and never finished no longer holds the patient (V1238)."
+          },
+          "closeVisitAtFinish": {
+            "type": "boolean",
+            "default": false,
+            "description": "When true, finishing a consultation also ends the outpatient visit, unless the patient is admitted, an admission is asked for or a test of the visit has no result yet (V1340)."
+          },
+          "followUpDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 90,
+            "default": 15,
+            "description": "A patient who comes back to the same consultation point within this many days is proposed to reception as a follow-up (V1340). 0 proposes nothing. It changes no price."
           }
         }
       },
@@ -574,6 +677,16 @@
             "minimum": 1,
             "maximum": 168,
             "description": "After how many hours a consultation that was started and never finished no longer holds the patient (V1238). Optional: left out, the hours in force are kept."
+          },
+          "closeVisitAtFinish": {
+            "type": "boolean",
+            "description": "When true, finishing a consultation also ends the outpatient visit, unless the patient is admitted, an admission is asked for or a test of the visit has no result yet (V1340). Optional: left out, the value in force is kept."
+          },
+          "followUpDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 90,
+            "description": "A patient who comes back to the same consultation point within this many days is proposed to reception as a follow-up (V1340). 0 proposes nothing. It changes no price. Optional: left out, the value in force is kept."
           }
         }
       },
@@ -599,6 +712,51 @@
           },
           "orderLookback": {
             "type": "integer"
+          }
+        }
+      },
+      "EarlierVisits": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "followUpDays",
+          "visits"
+        ],
+        "properties": {
+          "followUpDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 90
+          },
+          "visits": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "The latest finished consultation at each point, newest first. Nothing clinical.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "pointId",
+                "endedAt",
+                "paymentState"
+              ],
+              "properties": {
+                "pointId": {
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                "endedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "paymentState": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "As recorded on that ticket; null when not recorded."
+                }
+              }
+            }
           }
         }
       }

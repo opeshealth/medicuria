@@ -5,6 +5,9 @@
  */
 import {call as access} from "../client";
 import {uuidV4} from "../../uuid";
+import {mayRead} from "../../app-shell/viewer-access";
+import {readSettings as readModule,saveSetting,type SettingsView} from "../../settings/client";
+import {MODULE_ROWS,shownValue,storedValue} from "./module-rows.mjs";
 
 const BASE="/api/identity-and-access/workforce/";
 /** One change as the service returns it: by drawing key, the value before and after. */
@@ -30,3 +33,28 @@ export const proposeSettings=(values:Record<string,string>,reason:string)=>
  send("propose|"+JSON.stringify(values)+"|"+reason,"settings/proposals",{values,reason});
 export const decideSettings=(proposalId:string,approve:boolean,note?:string)=>
  send("decide|"+proposalId+"|"+approve,"settings-proposals/"+proposalId+"/decision",{approve,note:note||undefined});
+
+/** A row whose value belongs to another service: the value as the page shows it, and what is needed to change it there. */
+export type ModuleRow={value:string;canEdit:boolean;min:number;max:number;version:number};
+/** The rows this person may read and whose service answered; a row that is missing here is shown as "—". */
+export async function readModuleRows():Promise<Record<string,ModuleRow>>{
+ const bases=[...new Set(Object.values(MODULE_ROWS).filter(x=>mayRead(x.read)).map(x=>x.base))];
+ const views=new Map<string,SettingsView>();
+ await Promise.all(bases.map(async b=>{const r=await readModule(b);if(r.ok)views.set(b,r.view);}));
+ const out:Record<string,ModuleRow>={};
+ for(const [k,x] of Object.entries(MODULE_ROWS)){
+  const view=views.get(x.base),s=view?.settings.find(y=>y.key===x.key);
+  if(view&&s&&typeof s.value==="number")out[k]={value:shownValue(k,s.value),canEdit:view.canEdit,min:s.min,max:s.max,version:s.version};
+ }
+ return out;
+}
+/** Changes one such value in its own service, with the reason. It applies at once: that service keeps the history and asks for no second person. */
+export async function saveModuleRow(k:string,row:ModuleRow,typed:string,reason:string):Promise<{ok:true}|{ok:false;code:string}>{
+ const x=MODULE_ROWS[k],value=storedValue(k,typed);
+ if(value===null||value<row.min||value>row.max)return {ok:false,code:"invalid_value"};
+ const intent=["module",k,value,row.version,reason].join("|");
+ let cmd=intents.get(intent);if(!cmd){cmd=uuidV4();intents.set(intent,cmd);}
+ const r=await saveSetting(x.base,x.key,value,row.version,reason,cmd);
+ if(r.ok||(r.status>0&&r.status<500))intents.delete(intent);
+ return r.ok?{ok:true}:{ok:false,code:r.code==="stale_version"?"stale_version":r.status===403?"forbidden":r.code};
+}

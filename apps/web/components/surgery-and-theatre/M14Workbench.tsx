@@ -1,5 +1,7 @@
 "use client";
+import {shortCode} from "../../lib/registry/patient-number.mjs";
 import {stateLabel} from "../../lib/clinical/server-message";
+import {PAYMENT_REFUSALS,UNPAID_WHY} from "../../lib/payment-state";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OperativeSummary} from "../signing/OperativeSummary";
@@ -10,7 +12,6 @@ import workstationCatalog from "../../lib/app-shell/catalog.json";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
-import {recordNumber} from "../../lib/registry/patient-search";
 import {identityShown,usePatientCards} from "./usePatientCards";
 import {M14ConfigPanel} from "./M14ConfigPanel";
 import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FileText,FolderOpen,History,LayoutDashboard,Play,Plus,Printer,Scissors,Send,Settings,ShieldAlert,ShieldCheck,Activity,BedDouble,X,Bed,Calendar,ChartLine,Users,FlaskConical,Syringe} from "lucide-react";
@@ -45,7 +46,7 @@ const URGENCY=["EMERGENCY","URGENT","ELECTIVE"];
 const WORDS={
  en:{signIn:"Sign in to continue.",signInLink:"Sign in",denied:"You do not have access to this screen. Ask your administrator.",
   unavailable:"The theatre list could not be loaded. Nothing was changed.",notAllowed:"You are not allowed to do this step.",
-  setup:"This screen is not ready yet. Under Theatre settings below, one person proposes each entry (for example the theatre nurse) and another approves it (for example the surgeon). Still missing:",all:"All",nameMissing:"Name not available",
+  setup:"This screen is not ready yet. In Theatre settings, one person proposes each entry (for example the theatre nurse) and another approves it (for example the surgeon). Still missing:",all:"All",nameMissing:"Name not available",
   surgeon:"Surgeon",staffMember:"Staff member",receiverOn:"Receiver on shift",close:"Close case",phases:"Safety checks",
   countBad:"The count does not match",countBadBody:"Check swabs, needles and instruments, then record a matching count before you close the case.",
   countOk:"Counts match. Items checked: ",idUnavailable:"Patient details unavailable — cannot confirm identity. Ask for access to the patient record, or check the patient's identity another way before going on.",
@@ -57,7 +58,7 @@ const WORDS={
   noConsent:"No consent proof on file.",teamNote:"The team is named on the operation record.",docPreview:"Print preview",none:"—"},
  fr:{signIn:"Connectez-vous pour continuer.",signInLink:"Se connecter",denied:"Vous n’avez pas accès à cet écran. Adressez-vous à votre administrateur.",
   unavailable:"La liste du bloc opératoire n’a pas pu être chargée. Rien n’a été modifié.",notAllowed:"Vous n’êtes pas autorisé à effectuer cette étape.",
-  setup:"Cet écran n’est pas encore prêt. Dans les paramètres du bloc ci-dessous, une personne propose chaque élément (par exemple l’infirmier du bloc) et une autre l’approuve (par exemple le chirurgien). Il manque encore :",all:"Tous",nameMissing:"Nom non disponible",
+  setup:"Cet écran n’est pas encore prêt. Dans les paramètres du bloc, une personne propose chaque élément (par exemple l’infirmier du bloc) et une autre l’approuve (par exemple le chirurgien). Il manque encore :",all:"Tous",nameMissing:"Nom non disponible",
   surgeon:"Chirurgien",staffMember:"Membre du personnel",receiverOn:"Destinataire en poste",close:"Fermer le dossier",phases:"Contrôles de sécurité",
   countBad:"Le comptage ne concorde pas",countBadBody:"Vérifiez les compresses, les aiguilles et les instruments, puis enregistrez un comptage concordant avant de clôturer le dossier.",
   countOk:"Comptages concordants. Éléments vérifiés : ",idUnavailable:"Coordonnées du patient indisponibles — identité impossible à confirmer. Demandez l’accès au dossier du patient, ou vérifiez son identité autrement avant de continuer.",
@@ -95,7 +96,7 @@ const WARD_TICKS=["nameBand","consentSigned","siteMarked","allergiesWritten","je
 const wardPrep=(d:object):Record<string,unknown>[]=>{const v=(d as {wardPreparation?:unknown}).wardPreparation;return Array.isArray(v)?v as Record<string,unknown>[]:[];};
 const s=(v:unknown)=>v===null||v===undefined||v===""?"—":String(v);
 const when=(v:unknown)=>typeof v==="string"&&!Number.isNaN(new Date(v).getTime())?showTime(v):"—";
-const askedCase=()=>{if(typeof window==="undefined")return "";const v=new URLSearchParams(window.location.search).get("case")??"";return uuid.test(v)?v.toLowerCase():"";};
+const askedCase=()=>{if(typeof window==="undefined")return "";const v=new URLSearchParams(fullAddress().search).get("case")??"";return uuid.test(v)?v.toLowerCase():"";};
 const OWN_TAB:Record<ScreenId,string>={"M14-S01":"summary","M14-S02":"summary","M14-S03":"pre","M14-S04":"anaes","M14-S05":"op","M14-S06":"rec"};
 const CASE_TABS:[string,string,typeof Check][]=[["summary","Summary",LayoutDashboard],["pre","Before theatre",ClipboardCheck],["who","WHO checklist",ShieldCheck],["anaes","Anaesthesia",Activity],["op","Operation record",Scissors],["rec","Recovery",BedDouble],["docs","Documents",FileText],["history","History",History]];
 /** The screen that records each tab (its forms live there); the other screens show the tab read-only and link to it. */
@@ -109,6 +110,7 @@ import {ListButtons} from "../drawn-support/ListButtons";
 import {CaseImplants,CaseIncidents,CaseTimesCard} from "./CaseIncidentsImplants";
 import {useCssd,useM14Setting} from "./cssd-data";
 import {TheatreCareView} from "./TheatreCare";
+import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {AssessmentCard,MedicationCard,OperativeNoteCard,VitalsChart} from "./PeriopCards";
 export {theatreViewerRole,type TheatreViewerRole};
 export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:ScreenId;locale?:Locale;viewerRole?:TheatreViewerRole|null}){
@@ -135,6 +137,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  const [details,setDetails]=useState<Details|null>(null);
  const [notice,setNotice]=useState<{kind:"ok"|"error";text:string}|null>(null);
  const [busy,setBusy]=useState(false);
+ /** The case refused as not paid, and the reason to go on. */
+ const [unpaid,setUnpaid]=useState({id:"",why:""});
  // M14-S06 only. receiverOnly: the account may acknowledge handovers but has no access to the theatre record.
  const [incoming,setIncoming]=useState<Row[]>([]);
  const [receivers,setReceivers]=useState<Row[]|null>([]);
@@ -248,6 +252,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  const label=(kind:string,code:unknown)=>{const c=config.find(x=>x.kind===kind&&x.code===code);return c?(locale==="fr"?c.labelFr:c.labelEn):s(code);};
  const state=(v:unknown)=>v===null||v===undefined||v===""?"—":stateLabel(String(v),locale);
  const choose=<option value="">{t.select}</option>;
+ const goOnUnpaid=unpaid.id===selected&&unpaid.why.trim()?{paymentOverrideReason:unpaid.why.trim()}:{};
  const missing=receiverOnly?[]:missingConfig(screen,status);
  const disabled=busy||missing.length>0;
  const act=async(path:string,body:Record<string,unknown>,after?:(reply:unknown)=>void)=>{
@@ -257,7 +262,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    const reply=await call(path,{...body,commandId:intent.key});
    intents.current.done(intent.sig);
    setNotice({kind:"ok",text:t.done});after?.(reply);
-  }catch(e){fail(e);setBusy(false);return;}
+  }catch(e){if(e instanceof Error&&PAYMENT_REFUSALS[e.message]){const id=selectedRef.current;setUnpaid(u=>({id,why:u.id===id?u.why:""}));}fail(e);setBusy(false);return;}
   // Recorded once the service confirmed it; a failed refresh is not reported as a failed save.
   try{await loadAll(true);await loadDetails(selectedRef.current);}catch{/* the screen keeps its read-failure state */}
   finally{setBusy(false);}
@@ -499,7 +504,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    {caseAllergy.status==="present"&&<div className="crit" role="alert"><ShieldAlert aria-hidden="true"/><div><b>{x.allergy}</b><span>{caseAllergy.summary}</span></div></div>}
    {/* Silence would read as "no allergy" in the theatre: a gap is said in words. */}
    {caseAllergy.status==="unknown"&&<Pill tone="waiting"><ShieldAlert aria-hidden="true"/> {allergyGapWords(caseAllergy.why,locale)}</Pill>}
-   <Profile initials={initials} name={who(caseRow.patientRef)} line={(uuid.test(caseRef)?x.record+" "+recordNumber(caseRef):x.external+" "+s(caseRow.patientRef))+" · "+label("PROCEDURE",caseRow.procedureCode)+" · "+state(caseRow.laterality)+(caseRow.roomCode?" · "+label("ROOM",caseRow.roomCode):"")}>
+   <Profile initials={initials} name={who(caseRow.patientRef)} line={(uuid.test(caseRef)?x.record+" "+shortCode(caseRef):x.external+" "+s(caseRow.patientRef))+" · "+label("PROCEDURE",caseRow.procedureCode)+" · "+state(caseRow.laterality)+(caseRow.roomCode?" · "+label("ROOM",caseRow.roomCode):"")}>
     <Pill tone={caseRow.priority==="EMERGENCY"?"urgent":caseRow.priority==="URGENT"?"waiting":"idle"}>{state(caseRow.priority)}</Pill> {pill(caseRow.state)}
    </Profile>
    <PTabs label={x.caseTabs} active={active} onChange={setCtab} tabs={CASE_TABS.map(([k,e,icon])=>({key:k,label:w(e),icon}))}/>
@@ -543,7 +548,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    <span id="m14-h" className="visually-hidden" data-screen-id={screen}>{workstationTitle}</span>
    {pageHead}
    {missing.length>0&&<div role="alert" className="crit"><ShieldAlert aria-hidden="true"/><div><b>{x.setup}</b><span>{missing.map(m=>configKindLabel(m,locale)).join(" · ")}</span></div></div>}
-   {missing.length>0&&<section id="theatre-configuration" aria-label={x.configure}><M14ConfigPanel lang={locale} onChanged={()=>void loadAll(true)}/></section>}
+   {missing.length>0&&<section id="theatre-configuration" aria-label={x.configure}>
+    <div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" aria-expanded={configOpen} onClick={()=>setConfigOpen(true)}><Settings aria-hidden="true"/><span>{w("Theatre settings")}</span></button></div></section>}
    {selected===""&&<div role="status" aria-live="polite">{notice&&(notice.kind==="error"?<StateMessage kind="error" message={notice.text}/>:<Line>{notice.text}</Line>)}</div>}
 
    {screen==="M14-S02"&&selected===""&&<>
@@ -636,6 +642,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
         {F((locale==="fr"?"Nom du proche":"Next of kin's name")+" *",<input name="kinName" type="text" required minLength={2} maxLength={160} autoComplete="off"/>)}
         {F((locale==="fr"?"Lien avec le patient":"Relationship to the patient")+" *",<input name="kinRel" type="text" required minLength={2} maxLength={80} autoComplete="off"/>)}</>}</>)}
       {submit(w13(locale==="fr"?"fr":"en","Record consent"),<ClipboardCheck aria-hidden="true"/>,disabled||consentGiver==="")}</form>}
+     {caseRow.state==="BOOKED"&&unpaid.id===selected&&<div className="cx-form"><label><span>{UNPAID_WHY[locale==="fr"?1:0]}</span><input type="text" maxLength={500} autoComplete="off" value={unpaid.why} onChange={e=>setUnpaid({id:selected,why:e.target.value})}/></label></div>}
      {/* Setting theatre_readiness_check on: say what is still missing and who does it. Off: one person marks the case ready, recorded with their name. */}
      {caseRow.state==="BOOKED"&&(readinessAsked?(()=>{const fr=locale==="fr";
        const miss=[proofs.length===0&&approvedConsentExc.length===0&&(fr?"le consentement signé (le chirurgien l’enregistre)":"the signed consent (the surgeon records it)"),
@@ -644,11 +651,11 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
       :<div className="cx-form"><h3>{locale==="fr"?"Prêt pour le bloc":"Ready for theatre"}</h3>
        <p className="fnote">{locale==="fr"?"Cet hôpital ne demande pas le contrôle de préparation. L’infirmier du bloc ou le chirurgien marque le dossier prêt ; son nom et l’heure sont enregistrés. Le contrôle ci-dessous reste possible.":"This hospital does not ask for the readiness check. The theatre nurse or the surgeon marks the case ready; their name and the time are recorded. The check below can still be done."}</p>
        <div className="cx-row"><button type="button" className="button-primary b" disabled={busy||!idOk(caseRow.patientRef)} onClick={()=>ask(locale==="fr"?"Marquer prêt pour le bloc ?":"Mark ready for theatre?",locale==="fr"?"Le dossier passe à « prêt » sans contrôle de préparation, à votre nom.":"The case becomes ready without a readiness check, in your name.",
-        ()=>act("cases/"+selected+"/readiness",{withoutCheck:true,expectedVersion:V}))}><Check aria-hidden="true"/><span>{locale==="fr"?"Marquer prêt pour le bloc":"Mark ready for theatre"}</span></button></div></div>)}
+        ()=>act("cases/"+selected+"/readiness",{withoutCheck:true,expectedVersion:V,...goOnUnpaid}))}><Check aria-hidden="true"/><span>{locale==="fr"?"Marquer prêt pour le bloc":"Mark ready for theatre"}</span></button></div></div>)}
      {caseRow.state==="BOOKED"&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>{
        const proof=String(f.get("proof")||""),exc=String(f.get("exc")||"");
        ask(t.readinessTitle,t.readinessBody,()=>act("cases/"+selected+"/readiness",{identityConfirmed:identity.readiness===true,confirmedLaterality:f.get("site"),
-        ...(proof?{consentProofId:proof}:{}),...(exc?{consentExceptionId:exc}:{}),investigationsNote:f.get("inv")||undefined,equipmentNote:f.get("eq")||undefined,expectedVersion:V},reset));})}>
+        ...(proof?{consentProofId:proof}:{}),...(exc?{consentExceptionId:exc}:{}),investigationsNote:f.get("inv")||undefined,equipmentNote:f.get("eq")||undefined,expectedVersion:V,...goOnUnpaid},reset));})}>
       <h3>{t.confirmReadiness}</h3>
       <p className="fnote">{locale==="fr"?"Les champs marqués * sont obligatoires.":"Fields marked * are required."}</p>
       {idDetails(caseRow.patientRef)}

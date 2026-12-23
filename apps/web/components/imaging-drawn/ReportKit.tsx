@@ -10,7 +10,7 @@ import {imaging} from "../../lib/imaging/client";
 import {imagingMessage} from "../../lib/imaging/messages";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
-import {showTime} from "../../lib/facility-profile";
+import {imagingTime as showTime} from "../../lib/imaging/department-settings";
 import {StoredDocuments} from "../document-store/StoredDocuments";
 import {ImagingPrintDoc,type PrintLine} from "./ImagingDrawnPrint";
 import type {Lang} from "../drawn-work/DrawnWork";

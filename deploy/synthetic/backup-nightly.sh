@@ -15,12 +15,16 @@
 #   medicuria-<UTCSTAMP>-<db>.dump.enc        one per database (pg_dump custom format)
 #   medicuria-<UTCSTAMP>-globals.sql.enc      roles and memberships, no passwords
 #   medicuria-<UTCSTAMP>-secrets.tar.gz.enc   the whole secrets volume
-#   medicuria-<UTCSTAMP>-documents.tar.gz.enc the folder with images and attachments; only when MEDICURIA_DOCUMENT_STORE_HOST_DIR names it
+#   medicuria-<UTCSTAMP>-documents.tar.gz.enc images and attachments: the folder MEDICURIA_DOCUMENT_STORE_HOST_DIR names, else the folder the
+#                                             running operations-core keeps them in
+#   medicuria-<UTCSTAMP>-settings.env.enc     the installation settings, when install-hospital.sh wrote them (MEDICURIA_HOSPITAL_ENV)
 #   medicuria-<UTCSTAMP>-databases.txt        the names of the databases (not secret)
 #   medicuria-<UTCSTAMP>.sha256               checksums; written only when the whole set was made AND read back
 # The script checks its own work: every file is decrypted and read again, the number of dumps must equal the number of databases, and the
 # secrets archive must hold the patient-data key. Any failure gives a FAIL line, no checksum file and a non-zero exit code.
 # Deletes only its own files (exact name pattern) older than $MEDICURIA_BACKUP_KEEP_DAYS (default 14).
+# A finished set is copied to the second places of the hospital, MEDICURIA_BACKUP_NETWORK_DIR and MEDICURIA_BACKUP_OFFSITE_DIR, when they are
+# set. A copy that cannot be made or does not match its checksums fails the night; the set itself stays.
 # Schedule it with backup-schedule.sh. What a set holds and how to restore it: deploy/recovery/RECOVERY_INVENTORY.md.
 set -uo pipefail
 
@@ -29,7 +33,7 @@ PROJECT="${MEDICURIA_COMPOSE_PROJECT:-medicuria-synthetic}"
 KEEP_DAYS="${MEDICURIA_BACKUP_KEEP_DAYS:-14}"
 READER="medicuria_backup_reader"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-DUMP_RE='^medicuria-[0-9]{8}T[0-9]{6}Z-([a-z0-9_]+\.dump(\.enc)?|globals\.sql(\.enc)?|databases\.txt|secrets\.tar\.gz\.enc|documents\.tar\.gz\.enc)$'
+DUMP_RE='^medicuria-[0-9]{8}T[0-9]{6}Z-([a-z0-9_]+\.dump(\.enc)?|globals\.sql(\.enc)?|databases\.txt|secrets\.tar\.gz\.enc|documents\.tar\.gz\.enc|settings\.env\.enc)$'
 # A real secrets volume holds well over a hundred files. Fewer than this means the archive is hollow, whatever its size.
 MIN_SECRET_FILES=20
 # Files a restore cannot do without. The first is the marker that secrets.sh finished; the second holds the patient-data key.
@@ -188,17 +192,30 @@ else
 fi
 
 # --- images and attachments: they lie in a folder of the server, not in a database, so the dumps above do not hold them ---
-DOCS="${MEDICURIA_DOCUMENT_STORE_HOST_DIR:-}"; DOCS="${DOCS//\\//}"; doc_note=""
-if [ -n "$DOCS" ]; then
+DOCS="${MEDICURIA_DOCUMENT_STORE_HOST_DIR:-}"; DOCS="${DOCS//\\//}"; doc_note=""; docs_from=""
+if [ -z "$DOCS" ]; then
+  # Not named: the folder Docker mounted into the running operations-core, read through the same kind of helper container as the secrets.
+  docs_from="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/mnt/medicuria-documents"}}{{.Source}}{{end}}{{end}}' \
+    "$(dc ps -q operations-core 2>/dev/null | head -n 1)" 2>/dev/null)" || docs_from=""
+  case "$docs_from" in /*|[A-Za-z]:*) ;; *) docs_from="" ;; esac
+fi
+read_docs() {
+  if [ -n "$DOCS" ]; then tar --numeric-owner -C "$DOCS" -czf - .
+  else MSYS_NO_PATHCONV=1 docker run --rm --network none --read-only --user 0:0 --cap-drop ALL --cap-add DAC_READ_SEARCH --security-opt no-new-privileges \
+         -v "$docs_from:/vol/documents:ro" --entrypoint tar "$image" --numeric-owner -C /vol/documents -czf - .; fi
+}
+if [ -n "$DOCS$docs_from" ]; then
   dfile="medicuria-$STAMP-documents.tar.gz.enc"; part="$OUT/$dfile.part"; docs_problem=""
   DOCS_LC="$( (cd "$DOCS" 2>/dev/null && printf '%s/' "$(pwd -P)") | tr '[:upper:]' '[:lower:]')"
-  if [ -z "$DOCS_LC" ]; then
+  if [ -z "$DOCS" ] && [ -z "${image:-}" ]; then
+    docs_problem="cannot find the image of $PRIMARY for the documents helper"
+  elif [ -n "$DOCS" ] && [ -z "$DOCS_LC" ]; then
     docs_problem="the folder $DOCS does not exist or cannot be opened"
-  elif [ "${OUT_LC#"$DOCS_LC"}" != "$OUT_LC" ]; then
+  elif [ -n "$DOCS" ] && [ "${OUT_LC#"$DOCS_LC"}" != "$OUT_LC" ]; then
     docs_problem="the backup folder lies inside the document folder; the backup would hold itself"
   # tar answers 1 when a file was added while it read; that file is in the next set. 2 and more is a real failure.
-  elif ! { tar --numeric-owner -C "$DOCS" -czf - . || [ "$?" -eq 1 ]; } | seal >"$part"; then
-    docs_problem="the folder $DOCS could not be read"
+  elif ! { read_docs || [ "$?" -eq 1 ]; } | seal >"$part"; then
+    docs_problem="the folder ${DOCS:-$docs_from} could not be read"
   elif ! docs_listing="$(unseal "$part" | tar -tzf - 2>/dev/null)"; then
     docs_problem="the document archive cannot be read back"
   else
@@ -210,7 +227,16 @@ if [ -n "$DOCS" ]; then
     rm -f -- "$part"; log "FAIL: documents backup: $docs_problem"; rc=1
   fi
 else
-  log "note: MEDICURIA_DOCUMENT_STORE_HOST_DIR is not set, so images and attachments are not in this set"
+  log "note: MEDICURIA_DOCUMENT_STORE_HOST_DIR is not set and operations-core shows no such folder, so images and attachments are not in this set"
+fi
+
+# --- the installation settings, so that a new server can be set up as this one was. An installation without the file has none to keep. ---
+SETTINGS="${MEDICURIA_HOSPITAL_ENV:-/opt/medicuria/hospital.env}"
+if [ -f "$SETTINGS" ]; then
+  efile="medicuria-$STAMP-settings.env.enc"; part="$OUT/$efile.part"
+  if seal <"$SETTINGS" >"$part" && unseal "$part" | cmp -s - "$SETTINGS"; then
+    mv -f -- "$part" "$OUT/$efile"; made+=("$efile"); log "ok settings"
+  else rm -f -- "$part"; log "FAIL: the installation settings could not be saved"; rc=1; fi
 fi
 
 # --- checksums: written only for a complete set, then checked against the files on disk ---
@@ -223,12 +249,28 @@ if [ "$rc" -eq 0 ]; then
 fi
 if [ "$rc" -eq 0 ]; then log "verified: $n of $want databases, roles, secrets ($secret_files files)$doc_note"; fi
 
+# --- the second places: the same files, checked there against the same checksums ---
+PLACES=("$OUT")
+if [ "$rc" -eq 0 ]; then
+  for place in "${MEDICURIA_BACKUP_NETWORK_DIR:-}" "${MEDICURIA_BACKUP_OFFSITE_DIR:-}"; do
+    [ -n "$place" ] || continue
+    place="${place//\\//}"
+    if [ ! -d "$place" ]; then log "FAIL: the second backup place is not there: $place"; rc=1; continue; fi
+    # The checksum file goes last: a copy without it is not complete, there as here.
+    if (cd "$OUT" && cp -- "${made[@]}" "$place/") && (cd "$place" && sha256sum --strict -c -- "$MANIFEST" >/dev/null 2>&1) && cp -- "$MANIFEST" "$place/"; then
+      PLACES+=("$place"); log "copied to $place"
+    else log "FAIL: the copy in $place is not complete"; rc=1; fi
+  done
+fi
+
 # --- retention: only this script's own files, only after a fully successful run ---
 if [ "$rc" -eq 0 ]; then
-  while IFS= read -r f; do
-    b="$(basename -- "$f")"
-    if [[ "$b" =~ $DUMP_RE || "$b" =~ $SUM_RE ]]; then rm -f -- "$OUT/$b" && log "pruned $b"; fi
-  done < <(find "$OUT" -maxdepth 1 -type f -mtime +"$KEEP_DAYS" -name 'medicuria-*')
+  for place in "${PLACES[@]}"; do
+    while IFS= read -r f; do
+      b="$(basename -- "$f")"
+      if [[ "$b" =~ $DUMP_RE || "$b" =~ $SUM_RE ]]; then rm -f -- "$place/$b" && log "pruned $b"; fi
+    done < <(find "$place" -maxdepth 1 -type f -mtime +"$KEEP_DAYS" -name 'medicuria-*')
+  done
 else
   log "retention skipped because this run failed"
 fi

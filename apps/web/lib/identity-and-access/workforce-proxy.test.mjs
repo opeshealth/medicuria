@@ -84,7 +84,8 @@ test("staff accounts: only the contract's calls; name, department and jobs pass,
 });
 
 test("staff accounts: the department name goes with the request, and the three settings of adding staff can be proposed", () => {
-  const made = formBody("/internal/workforce/staff-accounts", {commandId: id, givenName: "Awa", familyName: "Test", departmentId: id, departmentName: "Maternity", jobs: [{code: "JOB_NURSE", head: false}]}, me);
+  const made = formBody("/internal/workforce/staff-accounts", {commandId: id, givenName: "Awa", familyName: "Test", departmentId: id, departmentName: "Maternity", staffIdLetters: "MAT", jobs: [{code: "JOB_NURSE", head: false}]}, me);
+  assert.equal(made.form.get("staff_id_letters"), "MAT");
   assert.equal(made.form.get("department_name"), "Maternity");
   assert.equal(made.form.get("job"), "JOB_NURSE");
   assert.deepEqual(formBody(`/internal/workforce/staff-accounts/${id}/jobs`, {commandId: id, departmentId: id, departmentName: "x".repeat(121), job: {code: "JOB_NURSE"}}, me), {error: "invalid_request"});

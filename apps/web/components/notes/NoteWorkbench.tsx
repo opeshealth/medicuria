@@ -1,4 +1,6 @@
 "use client";
+import {PaperSheetLine} from "./PaperSheetLine";
+import {withPaperLine} from "../../lib/clinical/paper-sheet";
 import {uuidV4} from "../../lib/uuid";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
@@ -378,6 +380,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
     </div>
     </FormSection>
     <FormSection legend={x.sections}>
+    {note.status==="DRAFT"&&<PaperSheetLine lang={lang==="fr"?"fr":"en"} disabled={busy||status!=="DRAFT"} onAdd={line=>{if(!commandPending.current)setEdits(d=>({...d,history:withPaperLine(d.history??note.sections.history??"",line).slice(0,4096)}));}}/>}
     {SECTION_KEYS.map(key=>{
      const stored=note.sections[key]??"",value=edits[key]??stored,changed=value!==stored;
      return <div key={key} className="syn-note-section">

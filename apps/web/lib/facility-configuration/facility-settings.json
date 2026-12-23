@@ -208,6 +208,80 @@
   }
  },
  {
+  "module": "M01",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/patients/reception-settings",
+  "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+  "screenId": "M01-S01",
+  "permission": "m01:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "key": "m01.registration.patientNumberPrefix",
+  "type": "text",
+  "default": "SPH",
+  "allowed": "1 to 6 capital letters or digits",
+  "labelEn": "Letters in front of the patient number",
+  "labelFr": "Lettres devant le numéro de patient",
+  "basis": "Owner decision, 23 December 2026: every patient has a hospital patient number such as SPH-0000123, and its prefix is the hospital's choice. A changed prefix applies to new patients only; numbers already given never change and the count goes on. The hospital's own record number, not the national Health ID, which comes only from OHN (V1380).",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "module": "M01",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/patients/reception-settings",
+  "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+  "screenId": "M01-S01",
+  "permission": "m01:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "key": "m01.registration.patientNumberDigits",
+  "type": "choice",
+  "options": [
+   "5",
+   "6",
+   "7",
+   "8",
+   "9",
+   "10"
+  ],
+  "default": "7",
+  "labelEn": "Digits in the patient number",
+  "labelFr": "Nombre de chiffres du numéro de patient",
+  "basis": "Owner decision, 23 December 2026: seven digits, SPH-0000123. A change applies to new patients only, and a count that needs more digits is never cut (V1380).",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "module": "M01",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/patients/reception-settings",
+  "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+  "screenId": "M01-S01",
+  "permission": "m01:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "key": "m01.registration.patientSearchesPerMinute",
+  "type": "integer",
+  "default": 120,
+  "min": 30,
+  "max": 600,
+  "labelEn": "Patient searches one person may make in a minute",
+  "labelFr": "Recherches de patients qu’une personne peut faire en une minute",
+  "basis": "23 December 2026: one registration at the desk can need up to eight searches, so the former fixed 30 stopped a busy desk. 120 leaves room for that work; the limit still protects the register against reading it in bulk and cannot be switched off (30 to 600). An emergency is registered whatever the limit (V1387).",
+  "web": {
+   "read": ""
+  }
+ },
+ {
   "key": "m01.reception.pointBlocks",
   "module": "M01",
   "type": "list",
@@ -1321,6 +1395,143 @@
   }
  },
  {
+  "key": "m03.consultation.closeVisitAtFinish",
+  "module": "M03",
+  "labelEn": "End the outpatient visit when the consultation is finished",
+  "labelFr": "Clore la visite externe à la fin de la consultation",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-queue/home-settings",
+  "writeApi": "POST /api/v1/triage/consultation-queue/home-settings",
+  "screenId": "M29-S01",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_home_settings (V1340)",
+  "basis": "Off by default: finishing closes the ticket and the visit stays open, as before. When on, the visit is ended through the two commands staff use, by the doctor who finishes, only when the patient is not admitted, no admission is asked for and no test of the visit is waiting for a result; otherwise it stays open and is ended when the patient comes back and the doctor finishes again. Later results and amendments are still recorded.",
+  "helpEn": "The form sets the doctor's work settings together, with a reason.",
+  "helpFr": "Le formulaire règle ensemble les paramètres du travail du médecin, avec un motif.",
+  "web": {
+   "read": "/api/clinical/triage/consultation/queue/home-settings",
+   "valuePath": "closeVisitAtFinish",
+   "write": {
+    "path": "/api/clinical/triage/consultation/queue/home-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "showAllWorkflows",
+      "labelEn": "Show the \"All workflows\" link at the foot of My work",
+      "labelFr": "Afficher le lien « Tous les parcours » en bas de Mon travail",
+      "type": "boolean"
+     },
+     {
+      "name": "orderLookback",
+      "labelEn": "Days a doctor's tests and scans are followed (1 to 90)",
+      "labelFr": "Nombre de jours de suivi des examens demandés (1 à 90)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 90
+     },
+     {
+      "name": "closeVisitAtFinish",
+      "labelEn": "End the outpatient visit when the consultation is finished and no result is awaited",
+      "labelFr": "Clore la visite externe quand la consultation est terminée et qu’aucun résultat n’est attendu",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "m03.consultation.followUpDays",
+  "module": "M03",
+  "labelEn": "Days in which a return to the same consultation is proposed as a follow-up",
+  "labelFr": "Nombre de jours pendant lesquels un retour à la même consultation est proposé comme suivi",
+  "type": "integer",
+  "default": 15,
+  "min": 0,
+  "max": 90,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-queue/home-settings",
+  "writeApi": "POST /api/v1/triage/consultation-queue/home-settings",
+  "screenId": "M29-S01",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_home_settings (V1340)",
+  "basis": "Operational default of 15 days, the usual control-visit period; each hospital sets its own. Reception is told of the earlier visit and is offered the visit type Follow-up; it decides. No price changes: the fee the hospital sets for a follow-up applies. 0 proposes nothing.",
+  "helpEn": "The form sets the doctor's work settings together, with a reason.",
+  "helpFr": "Le formulaire règle ensemble les paramètres du travail du médecin, avec un motif.",
+  "web": {
+   "read": "/api/clinical/triage/consultation/queue/home-settings",
+   "valuePath": "followUpDays",
+   "write": {
+    "path": "/api/clinical/triage/consultation/queue/home-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "showAllWorkflows",
+      "labelEn": "Show the \"All workflows\" link at the foot of My work",
+      "labelFr": "Afficher le lien « Tous les parcours » en bas de Mon travail",
+      "type": "boolean"
+     },
+     {
+      "name": "orderLookback",
+      "labelEn": "Days a doctor's tests and scans are followed (1 to 90)",
+      "labelFr": "Nombre de jours de suivi des examens demandés (1 à 90)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 90
+     },
+     {
+      "name": "followUpDays",
+      "labelEn": "Days in which a return is proposed as a follow-up (0 to 90, 0 = never)",
+      "labelFr": "Jours pendant lesquels un retour est proposé comme suivi (0 à 90, 0 = jamais)",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 90
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
   "key": "workflowRules.triage.emergency_handover_same_person",
   "module": "M03",
   "labelEn": "The person who sent an emergency handover may also accept it",
@@ -1888,6 +2099,63 @@
   }
  },
  {
+  "key": "m03.emergency.paysLaterHours",
+  "module": "M03",
+  "labelEn": "Hours an emergency patient is treated before paying, at the longest",
+  "labelFr": "Durée maximale en heures pendant laquelle un patient urgent est soigné avant de payer",
+  "type": "integer",
+  "default": 72,
+  "min": 1,
+  "max": 720,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "Owner's rule of 23 December 2026: an emergency is treated before payment. It ends with the visit, or after these hours at the latest: 72 by default, long enough for a weekend. What was ordered during the emergency keeps the rule; an admitted patient never waits.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "emergencyPaysLaterHours",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Hours an emergency patient is treated before paying, at the longest",
+      "labelFr": "Durée maximale en heures pendant laquelle un patient urgent est soigné avant de payer",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 720
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "EMERGENCY_PAYS_LATER_HOURS"
+    }
+   }
+  }
+ },
+ {
   "key": "m03.consultation.holdExpiryHours",
   "module": "M03",
   "labelEn": "Hours a patient waiting for payment or triage stays held for a doctor",
@@ -1998,6 +2266,59 @@
   }
  },
  {
+  "key": "m03.triage.reassessmentAlert",
+  "module": "M03",
+  "labelEn": "Tell the triage nurses when a waiting patient is due for a new assessment",
+  "labelFr": "Prévenir les infirmiers du triage quand un patient en attente doit être réévalué",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": true,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "On by default. The time is the one the hospital's own acuity policy gives each level; a level without a time sends nothing. No name is in the message. Nothing is sent once the patient was reassessed, is with the doctor or has left.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "reassessmentAlert",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Tell the triage nurses when a waiting patient is due for a new assessment",
+      "labelFr": "Prévenir les infirmiers du triage quand un patient en attente doit être réévalué",
+      "type": "boolean",
+      "required": false
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "REASSESSMENT_ALERT"
+    }
+   }
+  }
+ },
+ {
   "key": "m03.triage.glucoseUnit",
   "module": "M03",
   "labelEn": "Unit shown by the hospital's glucose meters",
@@ -2063,8 +2384,8 @@
  {
   "key": "m03.triage.vitalRanges",
   "module": "M03",
-  "labelEn": "Usual ranges of vital signs by age, for example HR:0:3:100:180 (sign, from month, to month, low, high)",
-  "labelFr": "Plages habituelles des constantes par âge, par exemple HR:0:3:100:180 (constante, du mois, au mois, bas, haut)",
+  "labelEn": "Usual ranges of vital signs by age, for example HR:0:3:100:180 (sign, from month, to month, low, high); in pregnancy: sign:PREGNANT:low:high",
+  "labelFr": "Plages habituelles des constantes par âge, par exemple HR:0:3:100:180 (constante, du mois, au mois, bas, haut) ; pendant la grossesse : constante:PREGNANT:bas:haut",
   "type": "list",
   "default": [],
   "scope": "facility",
@@ -2077,7 +2398,7 @@
   "state": "form_here",
   "clinical": true,
   "table": "consultation_arrival_settings (V1157, options V1237)",
-  "basis": "Signs: BPS, BPD, HR, TEMP, RR, SPO2. Empty by default: the triage card then uses the ranges of the approved drawing from 2 years, and the fast-breathing cut-offs of the WHO IMCI chart booklet under 5 years; under 2 years it says that no range is set for blood pressure and pulse. The figures in the example only show the form; the hospital enters its own.",
+  "basis": "Signs: BPS, BPD, HR, TEMP, RR, SPO2. Empty by default: the triage card then uses the ranges of the approved drawing from 2 years, and the fast-breathing cut-offs of the WHO IMCI chart booklet under 5 years; under 2 years it says that no range is set for blood pressure and pulse. For pregnancy no range is supplied: a reading outside the adult range is named with the words that this range is not made for pregnancy, and the nurse confirms a routine priority once. The figures in the example only show the form; the hospital enters its own.",
   "web": {
    "read": "/api/clinical/triage/arrivals/settings",
    "valuePath": "vitalRanges",
@@ -2088,8 +2409,8 @@
     "fields": [
      {
       "name": "value",
-      "labelEn": "Usual ranges of vital signs by age, for example HR:0:3:100:180 (sign, from month, to month, low, high)",
-      "labelFr": "Plages habituelles des constantes par âge, par exemple HR:0:3:100:180 (constante, du mois, au mois, bas, haut)",
+      "labelEn": "Usual ranges of vital signs by age, for example HR:0:3:100:180 (sign, from month, to month, low, high); in pregnancy: sign:PREGNANT:low:high",
+      "labelFr": "Plages habituelles des constantes par âge, par exemple HR:0:3:100:180 (constante, du mois, au mois, bas, haut) ; pendant la grossesse : constante:PREGNANT:bas:haut",
       "type": "list",
       "required": false
      },
@@ -5008,6 +5329,84 @@
   }
  },
  {
+  "key": "maternity.vaccine_calendar",
+  "module": "M10",
+  "labelEn": "Vaccine calendar for children (one dose at a time)",
+  "labelFr": "Calendrier vaccinal des enfants (une dose à la fois)",
+  "type": "integer",
+  "default": 0,
+  "allowed": "One line per vaccine and dose number (0 to 20): age in days (0 to 7300), in use or not",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/maternity/vaccine-calendar",
+  "writeApi": "POST /api/v1/clinical/maternity/vaccine-calendar",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "table": "maternity_vaccine_calendar (V1300)",
+  "state": "form_here",
+  "clinical": true,
+  "basis": "Starts empty (0 doses). The national calendar changes and no published copy could be checked line by line when this was built, so no schedule is guessed: the hospital enters the calendar it follows. Doses are recorded with or without it.",
+  "helpEn": "The value shown is the number of doses in the calendar. Enter each dose with the age in days at which it is due (6 weeks is 42). To change a dose, save it again; to remove it, save it as not in use. Every change is kept.",
+  "helpFr": "La valeur affichée est le nombre de doses du calendrier. Saisissez chaque dose avec l’âge en jours auquel elle est due (6 semaines = 42). Pour modifier une dose, enregistrez-la à nouveau ; pour la retirer, enregistrez-la comme non utilisée. Chaque modification est conservée.",
+  "web": {
+   "read": "/api/maternity/proxy/vaccine-calendar",
+   "valuePath": "doses",
+   "write": {
+    "path": "/api/maternity/proxy/vaccine-calendar",
+    "command": true,
+    "fields": [
+     {
+      "name": "vaccine",
+      "labelEn": "Vaccine",
+      "labelFr": "Vaccin",
+      "type": "text",
+      "required": true,
+      "min": 2,
+      "max": 60
+     },
+     {
+      "name": "doseNumber",
+      "labelEn": "Dose number (0 at birth)",
+      "labelFr": "Numéro de dose (0 à la naissance)",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 20
+     },
+     {
+      "name": "dueAgeDays",
+      "labelEn": "Age when due, in days",
+      "labelFr": "Âge prévu, en jours",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 7300
+     },
+     {
+      "name": "inUse",
+      "labelEn": "In use",
+      "labelFr": "Utilisée",
+      "type": "boolean",
+      "required": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
   "key": "m10.doctorOwnReport.reviewTargetMinutes",
   "module": "M10",
   "labelEn": "Doctor’s report. Results reviewed on time: within how many minutes",
@@ -6650,6 +7049,59 @@
   }
  },
  {
+  "key": "workflowRules.nursing.handover_without_verified_shift",
+  "module": "M10",
+  "labelEn": "A handover goes on without a published shift",
+  "labelFr": "Une transmission est possible sans service publié",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/nursing.handover_without_verified_shift",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, so that work never stops while the roster is empty or cannot be read: the handover says that the shift was not verified. A hospital that publishes every roster may switch it off. Never a setting: a person whom HR has suspended, who has left or whose licence has run out is refused in both cases. Enforced by the service and the database (V1385). Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "On (default): a nurse without a published shift may hand over and receive; the handover says that the shift was not verified. Off: both nurses need a published shift.",
+  "helpFr": "Activé (défaut) : un infirmier sans service publié peut transmettre et recevoir ; la transmission indique que le service n’est pas vérifié. Désactivé : les deux infirmiers doivent avoir un service publié.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "nursing_handover_without_verified_shift",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "nursing.handover_without_verified_shift"
+    }
+   }
+  }
+ },
+ {
   "key": "m10.tasks.reminderLeadMinutes",
   "module": "M10",
   "labelEn": "Minutes before a task is due that its assignee is reminded",
@@ -8051,6 +8503,124 @@
   }
  },
  {
+  "key": "lab.paperRequestCallSecondPerson",
+  "module": "M11",
+  "labelEn": "Another person must record the call to the doctor of a paper request",
+  "labelFr": "Une autre personne doit enregistrer l'appel au médecin d'une demande papier",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Owner rules of 10 and 22 December 2026 (shortest real path by default; who does a step is a setting): one technician may be alone at night and must be able to tell the doctor about a critical result, so the default is 0 (off): the person who entered the paper request may also record the call and the read-back. 1 asks for another person (separation_of_duties). Only for the outside doctor of a paper request, who has no account; nobody records telling themselves otherwise. The read-back stays needed, and the record names who entered the request and who made the call. Stored on lab_settings_versions.paper_call_second_person (V1252); the database stamps the value in force on the call and on the acknowledgement and checks it (lab_critical_attempts_two_people, lab_critical_notifications_channel_check).",
+  "table": "lab_settings_versions",
+  "state": "working",
+  "clinical": true,
+  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
+  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "paperRequestCallSecondPerson",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "paperRequestCallSecondPerson",
+      "labelEn": "Another person must record the call to the doctor of a paper request (tick = on)",
+      "labelFr": "Une autre personne doit enregistrer l'appel au médecin d'une demande papier (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ },
+ {
+  "key": "workflowRules.lab.payment_before_collection",
+  "module": "M11",
+  "labelEn": "A laboratory test is paid before the sample is taken",
+  "labelFr": "Une analyse est payée avant le prélèvement",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/lab.payment_before_collection",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision, 23 December 2026: an outpatient pays before the service. Never waits: an admitted patient, an emergency, an urgent order, and what an insurer, a credit or an exemption covers. When billing does not answer the sample is taken. Enforced by the service and the database (V1249). Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "On (default): the sample waits until the cashier has the payment; a person may go on with a recorded reason. Off: the laboratory list only shows whether the test is paid.",
+  "helpFr": "Activé (défaut) : le prélèvement attend le paiement à la caisse ; une personne peut continuer avec un motif enregistré. Désactivé : la liste du laboratoire indique seulement si l'analyse est payée.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "lab_payment_before_collection",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "lab.payment_before_collection"
+    }
+   }
+  }
+ },
+ {
   "key": "lab.ownResultValidationAllowed",
   "module": "M11",
   "labelEn": "One person may validate the result they entered",
@@ -8779,8 +9349,8 @@
   "key": "m12.workflow.paymentBeforeScan",
   "labelEn": "Payment before the scan (never for emergencies)",
   "labelFr": "Paiement avant l'examen (jamais pour les urgences)",
-  "default": false,
-  "basis": "WHO emergency care: emergencies never wait for payment; prepayment off by default, hospital choice",
+  "default": true,
+  "basis": "Owner decision, 23 December 2026: an outpatient pays before the scan. Never waits: an admitted patient, an emergency, an urgent order, and what an insurer, a credit or an exemption covers. Billing says whether it is paid; when it does not answer the scan goes on. A recorded reason lets the patient in. Existing hospitals get this default too unless they save their own choice (V1249).",
   "module": "M12",
   "type": "boolean",
   "scope": "facility",
@@ -8859,8 +9429,8 @@
   "key": "m12.acquisition.machineRequired",
   "labelEn": "The machine used must be named when a scan is recorded",
   "labelFr": "L'appareil utilisé doit être indiqué lors de l'enregistrement d'un examen",
-  "default": true,
-  "basis": "Approved drawing 8-imaging.html, Record scan: \"Machine used\" is marked required; dose and quality records need the machine.",
+  "default": false,
+  "basis": "Off by default: a scan can be recorded before the department has listed its machines. Approved drawing 8-imaging.html, Record scan, marks \"Machine used\" as required; a hospital that wants it for dose and quality records switches it on.",
   "module": "M12",
   "type": "boolean",
   "scope": "facility",
@@ -8880,7 +9450,7 @@
   "labelEn": "Date format of imaging screens (empty follows the user's language)",
   "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
   "default": "",
-  "basis": "Industry default: dates follow the user's language (fr-FR for French, en-GB for English); a hospital may fix one locale.",
+  "basis": "Empty by default: dates written in words follow the user's language, the others the date format of the hospital profile. A hospital may fix one format for all imaging screens with a language tag such as fr-FR or en-GB.",
   "module": "M12",
   "type": "string",
   "scope": "facility",
@@ -9261,6 +9831,29 @@
   "clinical": true,
   "allowed": "1 to 64 codes, each up to 40 characters A-Z 0-9 _ . - (config key PARTIAL_REASONS, body {\"codes\":[...]})",
   "basis": "Defaults are the four give-less reasons on the drawn pharmacy screen (5-pharmacy.html). Maker-checker governed configuration kind DISPENSING (V562); until a version is approved the defaults apply.",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m13.dispensing.medicinesWaitForPayment",
+  "module": "M13",
+  "labelEn": "Medicines wait for payment: an outpatient pays before the medicine is handed over",
+  "labelFr": "Les médicaments attendent le paiement : un patient externe paie avant la remise",
+  "type": "BOOLEAN",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": true,
+  "allowed": "true or false (config key MEDICINES_WAIT_FOR_PAYMENT, body {\"required\":true}). Preparing never waits. An admitted patient, an emergency, an urgent order, a patient whose insurer, credit or exemption covers the bill, and a billing service that does not answer never hold a medicine back; anybody who dispenses may give it unpaid with a written reason.",
+  "basis": "Owner decision of 23 December 2026: everyone except admitted and emergency patients pays before receiving medicines. Checked by pharmacy-core at the hand-over and stamped on it (V571); the reason for giving it unpaid is on the hand-over and in its audit record.",
   "table": "medicuria_pharmacy.governed_config_versions",
   "web": {
    "read": ""
@@ -10665,6 +11258,30 @@
   }
  },
  {
+  "key": "m17.specialty.restrictedPackages",
+  "module": "M17",
+  "allowed": [],
+  "scope": "facility",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M17-S01",
+  "permission": "m29:settings_manage",
+  "effect": "after_restart",
+  "state": "gap",
+  "clinical": false,
+  "web": {
+   "read": ""
+  },
+  "labelEn": "Specialties kept apart (confidential)",
+  "labelFr": "Spécialités gardées à part (confidentielles)",
+  "type": "text",
+  "default": "PSYCHIATRY",
+  "ownerService": "specialty-core",
+  "basis": "Mental health information is confidential: its episodes are shown and changed only with the right m17:restricted_specialty, which no job holds until the hospital gives it to one on the role profiles page.",
+  "gapEn": "Set at installation as MEDICURIA_SPECIALTY_RESTRICTED_PACKAGES on the specialty service (specialty codes separated by commas); it applies when that service restarts. No settings screen yet.",
+  "gapFr": "Défini à l’installation par MEDICURIA_SPECIALTY_RESTRICTED_PACKAGES sur le service des spécialités (codes de spécialité séparés par des virgules) ; s’applique au redémarrage de ce service. Pas encore d’écran de paramètres."
+ },
+ {
   "key": "m18.portalCodes",
   "module": "M18",
   "labelEn": "Portal relationships, scopes, services and care teams",
@@ -11791,7 +12408,7 @@
   "labelEn": "The bed of a patient who leaves waits while services of the stay have no price yet (1 = yes, 0 = no)",
   "labelFr": "Le lit d'un patient sortant attend tant que des prestations du séjour n'ont pas de prix (1 = oui, 0 = non)",
   "type": "INTEGER",
-  "default": 0,
+  "default": 1,
   "scope": "facility",
   "ownerService": "operations-core",
   "readApi": "GET /api/v1/operations/M19/facility-settings",
@@ -11801,7 +12418,7 @@
   "effect": "immediate",
   "state": "working",
   "clinical": false,
-  "basis": "A service without a price is not nothing owed: the ward and the cashier read Services still to be priced. The billing office sets the price, or hospital management releases the patient. Off by default, because a price list is rarely complete at the start: the words stay and the bed does not wait. A hospital sets 1 once its prices are complete.",
+  "basis": "A service without a price is not nothing owed: the ward and the cashier read Price missing. The billing office sets the price, or hospital management releases the patient with a reason. On by default: the discharge waits for the cashier (owner decision, 22 December 2026). A hospital whose price list is not complete may set 0: the bed does not wait, and the cashier still sees the stay.",
   "web": {
    "read": "/api/m19/proxy/settings",
    "valuePath": "settings.key=discharge_waits_for_unpriced_services.value"
@@ -12738,13 +13355,13 @@
  {
   "key": "medicine_charged_when_prepared",
   "module": "M19",
-  "labelEn": "A medicine is on the bill as soon as the pharmacy has prepared it (1 = yes, 0 = no: when it is handed over)",
-  "labelFr": "Un médicament est sur la facture dès que la pharmacie l'a préparé (1 = oui, 0 = non : à la remise)",
+  "labelEn": "When a medicine is on the bill (2 = when the prescription reaches the pharmacy, 1 = when the pharmacy has prepared it, 0 = when it is handed over)",
+  "labelFr": "Quand un médicament est sur la facture (2 = quand l'ordonnance arrive à la pharmacie, 1 = quand la pharmacie l'a préparé, 0 = à la remise)",
   "type": "INTEGER",
-  "default": 1,
+  "default": 2,
   "min": 0,
-  "max": 1,
-  "allowed": "1 (yes) or 0 (no)",
+  "max": 2,
+  "allowed": "2, 1 or 0",
   "scope": "facility",
   "ownerService": "operations-core",
   "readApi": "GET /api/v1/operations/M19/facility-settings",
@@ -12754,7 +13371,7 @@
   "effect": "immediate",
   "state": "working",
   "clinical": false,
-  "basis": "Cameroon practice: the patient pays before collecting. The handover never waits for the payment. A preparation that is released again leaves the bill.",
+  "basis": "Owner decision of 23 December 2026: an outpatient pays before receiving a medicine, so the cashier sees the prescription when the pharmacy does. What is not supplied leaves the bill, or is listed for correction once paid. Whether the handover waits is the pharmacy setting MEDICINES_WAIT_FOR_PAYMENT.",
   "web": {
    "read": "/api/billing-and-cashier/proxy/settings",
    "valuePath": "settings.key=medicine_charged_when_prepared.value"
@@ -12783,6 +13400,81 @@
   "web": {
    "read": "/api/billing-and-cashier/proxy/settings",
    "valuePath": "settings.key=claim_refused_part_written_off.value"
+  }
+ },
+ {
+  "key": "procedures_wait_for_payment",
+  "module": "M19",
+  "labelEn": "A planned procedure waits until the patient has paid (1 = yes, 0 = no)",
+  "labelFr": "Une intervention programmée attend que le patient ait payé (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision of 23 December 2026: everybody except admitted and emergency patients pays first. The booked case becomes ready for theatre only once it is paid, covered by an insurer, a credit or an exemption. An urgent or emergency case never waits. A person may go on with a written reason, which is audited. The database reads the same setting (V1336).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=procedures_wait_for_payment.value"
+  }
+ },
+ {
+  "key": "transfusions_wait_for_payment",
+  "module": "M19",
+  "labelEn": "Blood leaves the blood bank once the patient has paid (1 = yes, 0 = no)",
+  "labelFr": "Le sang quitte la banque de sang quand le patient a payé (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision of 23 December 2026: everybody except admitted and emergency patients pays first. Each reserved unit is on the cashier's desk at once and leaves the bank only once it is settled. An urgent request and an emergency release never wait, and no step after the issue asks again. A person may go on with a written reason, which is audited. The database reads the same setting (V1336).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=transfusions_wait_for_payment.value"
+  }
+ },
+ {
+  "key": "trips_wait_for_payment",
+  "module": "M19",
+  "labelEn": "A planned ambulance trip leaves once the patient has paid (1 = yes, 0 = no)",
+  "labelFr": "Un trajet d'ambulance programmé part quand le patient a payé (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision of 23 December 2026: everybody except admitted and emergency patients pays first. The transport request is on the cashier's desk at once and the vehicle is sent only once it is settled. A trip without a registered patient has nobody to bill and never waits. A person may go on with a written reason, which is audited. The database reads the same setting (V1336).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=trips_wait_for_payment.value"
   }
  },
  {
@@ -14763,7 +15455,7 @@
   "permission": "m24:roster_manage",
   "effect": "immediate",
   "clinical": false,
-  "basis": "Drawing 9 Leave settings 'Days earned a year'. 18 working days (1.5 a month) is the Cameroon Labour Code minimum; each hospital or agreement may grant more.",
+  "basis": "Drawing 9 Leave settings 'Days earned a year'. 18 working days (1.5 a month) is the Cameroon Labour Code minimum; each hospital or agreement may grant more. Read when a paid leave type is added without a rate of its own (one twelfth a month); types that exist keep theirs.",
   "state": "working",
   "web": {
    "read": "/api/hr/proxy/facility-settings"
@@ -14786,7 +15478,7 @@
   "permission": "m24:roster_manage",
   "effect": "immediate",
   "clinical": false,
-  "basis": "Drawing 9 Leave settings 'Notice before leave'. Fifteen days is common hospital practice for planned leave so the roster can be covered.",
+  "basis": "Drawing 9 Leave settings 'Notice before leave'. Fifteen days is common hospital practice for planned leave so the roster can be covered. A request asked later is marked for the person who decides; nothing is refused.",
   "state": "working",
   "web": {
    "read": "/api/hr/proxy/facility-settings"
@@ -14809,7 +15501,7 @@
   "permission": "m24:roster_manage",
   "effect": "immediate",
   "clinical": false,
-  "basis": "Drawing 9 Leave settings 'Cover on duty'. At least one person per shift; department-level minimums remain in the coverage requirements register.",
+  "basis": "Drawing 9 Leave settings 'Cover on duty'. At least one person per shift; department-level minimums remain in the coverage requirements register and come first. The roster check warns on the days a shift is planned; it refuses no roster.",
   "state": "working",
   "web": {
    "read": "/api/hr/proxy/facility-settings"
@@ -14911,30 +15603,6 @@
   }
  },
  {
-  "key": "cac_rate_bp",
-  "module": "M24",
-  "labelEn": "CAC (council surcharge on income tax), % of IRPP, in hundredths of a percent (to be set by the hospital)",
-  "labelFr": "CAC (centimes additionnels communaux), % de l’IRPP, en centièmes de pour cent (à fixer par l’hôpital)",
-  "type": "INTEGER",
-  "default": null,
-  "min": 0,
-  "max": 10000,
-  "scope": "facility",
-  "ownerService": "hr-payroll-core",
-  "readApi": "GET /api/v1/hr/facility-settings",
-  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
-  "screenId": "M24-S03",
-  "permission": "m24:roster_manage",
-  "effect": "immediate",
-  "approval": "two-person",
-  "clinical": false,
-  "basis": "CAC rate. No shipped value (owner decision 2026-12-19): the hospital sets it with its accountant. A change is a proposal until a second, independent person approves it (POST .../facility-settings/{key}/decision). Until then it shows as 'to be set by the hospital'.",
-  "state": "working",
-  "web": {
-   "read": "/api/hr/proxy/facility-settings"
-  }
- },
- {
   "key": "pay_attachment_max_bytes",
   "module": "M24",
   "labelEn": "Largest file attached to a pay record, in bytes",
@@ -14976,6 +15644,30 @@
   "clinical": false,
   "basis": "The usual office and phone photo formats. Whatever the setting, a file whose first bytes do not match its stated type is refused.",
   "allowed": "Pattern ANY|(JPEG|PNG|WEBP|HEIC|PDF|XLSX|DOCX|CSV)(,(JPEG|PNG|WEBP|HEIC|PDF|XLSX|DOCX|CSV)){0,7}",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "staff_id_department_letters",
+  "module": "M24",
+  "labelEn": "Letters of each department at the start of a new staff ID: department code=letters, separated by commas; a department not listed uses the first three letters of its code. HOSPITAL gives everybody the hospital's letters",
+  "labelFr": "Lettres de chaque service au début d’un nouvel identifiant : code du service=lettres, séparés par des virgules ; un service absent de la liste prend les trois premières lettres de son code. HOSPITAL donne à tous les lettres de l’hôpital",
+  "type": "TEXT",
+  "default": "EMERGENCY=EMG,RECEPTION=RCP,BLOOD_BANK=BLB,HUMAN_RESOURCES=HR,INFORMATION_TECHNOLOGY=ICT,TRANSPORT=TRP,DOCTORS=MED",
+  "min": 4,
+  "max": 4000,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "new staff IDs only; an ID already given never changes, also after a change of department",
+  "clinical": false,
+  "basis": "Owner decision, 22 December 2026, repeated 23 December 2026: staff IDs start with the letters of the department. The defaults are the letters of the installed job accounts.",
+  "allowed": "HOSPITAL, or CODE=LETTERS pairs (2 to 6 capital letters) separated by commas",
   "state": "working",
   "web": {
    "read": "/api/hr/proxy/facility-settings"
@@ -18018,6 +18710,44 @@
   }
  },
  {
+  "key": "privacy.guardianUnderAge",
+  "module": "M32",
+  "labelEn": "Below this age a consent is given by a named parent or guardian (0: not asked)",
+  "labelFr": "En dessous de cet âge, le consentement est donné par un parent ou tuteur nommé (0 : non demandé)",
+  "type": "integer",
+  "default": 18,
+  "writeApi": "POST /api/v1/privacy/care-consents/settings",
+  "scope": "facility",
+  "ownerService": "privacy-core",
+  "readApi": "GET /api/v1/privacy/care-consents/settings",
+  "screenId": "M32-S01",
+  "permission": "m32:case_review",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Law 2024/017 art. 9(3): the consent of a person under 18 comes from the parents or legal representative. Only the consent is refused without a name; registration and care go on ('Not possible now' or no answer is always accepted). The rule is stamped on the consent and checked by the database.",
+  "table": "medicuria_privacy.care_consent_settings",
+  "web": {
+   "read": "/api/privacy/proxy/care-consents/settings",
+   "valuePath": "guardianUnderAge",
+   "write": {
+    "path": "/api/privacy/proxy/care-consents/settings",
+    "fields": [
+     {
+      "name": "guardianUnderAge",
+      "labelEn": "Age in years",
+      "labelFr": "Âge en années",
+      "type": "integer",
+      "min": 0,
+      "max": 25
+     }
+    ]
+   }
+  },
+  "min": 0,
+  "max": 25
+ },
+ {
   "key": "privacy.clinicalConsentCheck",
   "module": "M32",
   "labelEn": "Ask the privacy service before each chart, triage or encounter request",
@@ -18151,6 +18881,113 @@
   }
  },
  {
+  "key": "restrictedRecords.askReason",
+  "module": "M32",
+  "labelEn": "Ask for a reason when a marked record is opened",
+  "labelFr": "Demander un motif à l’ouverture d’un dossier marqué",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/restricted-records/settings",
+  "writeApi": "POST /api/v1/clinical/restricted-records/settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Usual practice for sensitive records: the reader states a reason and goes on. Nobody is refused; only records marked by the privacy officer are concerned.",
+  "table": "restricted_record_settings",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "On: whoever opens a record marked by the privacy officer is asked for a reason, then the record opens. Off: marked records open like any other.",
+  "helpFr": "Activé : toute personne qui ouvre un dossier marqué par le responsable de la confidentialité donne un motif, puis le dossier s’ouvre. Désactivé : ces dossiers s’ouvrent comme les autres.",
+  "web": {
+   "read": "/api/restricted-records/proxy/settings",
+   "valuePath": "askReason",
+   "write": {
+    "path": "/api/restricted-records/proxy/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "askReason",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "restrictedRecords.reasonHours",
+  "module": "M32",
+  "labelEn": "Hours one reason lasts for a marked record",
+  "labelFr": "Durée de validité d’un motif pour un dossier marqué (heures)",
+  "type": "integer",
+  "default": 12,
+  "min": 1,
+  "max": 168,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/restricted-records/settings",
+  "writeApi": "POST /api/v1/clinical/restricted-records/settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "12 hours: one shift, so a person states the reason once a day at most for the same patient.",
+  "table": "restricted_record_settings",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "The same person is not asked again for the same patient during this time.",
+  "helpFr": "La même personne n’est pas interrogée de nouveau pour le même patient pendant cette durée.",
+  "web": {
+   "read": "/api/restricted-records/proxy/settings",
+   "valuePath": "reasonHours",
+   "write": {
+    "path": "/api/restricted-records/proxy/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "reasonHours",
+      "labelEn": "Hours one reason lasts for a marked record",
+      "labelFr": "Durée de validité d’un motif pour un dossier marqué (heures)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 168
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
   "key": "m33.recovery.codeMinutes",
   "module": "M33",
   "labelEn": "Minutes an account-recovery code works",
@@ -18230,7 +19067,7 @@
   "labelEn": "How long an emergency access lasts (minutes)",
   "labelFr": "Durée d'un accès d'urgence (minutes)",
   "type": "integer",
-  "default": 60,
+  "default": 30,
   "min": 5,
   "max": 1440,
   "scope": "facility",
@@ -18240,12 +19077,12 @@
   "screenId": "M33-S06",
   "permission": "m33:read",
   "effect": "immediate",
-  "basis": "Drawing 15 Settings page (15-administration-it.html setupPage, spec.settings): a setter changes the value with a reason and a second person approves it (staff-signin V434). The drawing's value is the install default.",
+  "basis": "Drawing 15 Settings page (15-administration-it.html setupPage, spec.settings): a setter changes the value with a reason and a second person approves it (staff-signin V434). The drawing's value is the install default. The install default is 30 minutes, the length every emergency access really had (staff-signin V440), not the 60 of the drawing.",
   "table": "medicuria_signin.admin_settings.emergency_access_minutes",
   "state": "working",
   "clinical": false,
-  "noteEn": "Stored and changed here. Services that act on it (break-glass expiry, backup job, offline sync, display) do not read it yet.",
-  "noteFr": "Enregistré et modifié ici. Les services qui l'appliquent (fin d'accès d'urgence, sauvegarde, hors ligne, affichage) ne le lisent pas encore.",
+  "noteEn": "Copied by staff sign-in to the identity database, where a new emergency access gets this length (administration_settings_v1.sql). A running access keeps its own.",
+  "noteFr": "Copié par la connexion du personnel dans la base des identités, où un nouvel accès d'urgence reçoit cette durée (administration_settings_v1.sql). Un accès en cours garde la sienne.",
   "web": {
    "read": ""
   }
@@ -18270,84 +19107,8 @@
   "table": "medicuria_signin.admin_settings.access_review_months",
   "state": "working",
   "clinical": false,
-  "noteEn": "Stored and changed here. Services that act on it (break-glass expiry, backup job, offline sync, display) do not read it yet.",
-  "noteFr": "Enregistré et modifié ici. Les services qui l'appliquent (fin d'accès d'urgence, sauvegarde, hors ligne, affichage) ne le lisent pas encore.",
-  "web": {
-   "read": ""
-  }
- },
- {
-  "key": "m33.adminSettings.backupTime",
-  "module": "M33",
-  "labelEn": "Nightly backup time",
-  "labelFr": "Heure de la sauvegarde nocturne",
-  "type": "time",
-  "default": "02:00",
-  "scope": "facility",
-  "ownerService": "staff-signin",
-  "readApi": "GET /internal/workforce/settings",
-  "writeApi": "POST /internal/workforce/settings/proposals",
-  "screenId": "M33-S06",
-  "permission": "m33:read",
-  "effect": "immediate",
-  "basis": "Drawing 15 Settings page (15-administration-it.html setupPage, spec.settings): a setter changes the value with a reason and a second person approves it (staff-signin V434). The drawing's value is the install default.",
-  "table": "medicuria_signin.admin_settings.backup_time",
-  "state": "working",
-  "clinical": false,
-  "noteEn": "Stored and changed here. Services that act on it (break-glass expiry, backup job, offline sync, display) do not read it yet.",
-  "noteFr": "Enregistré et modifié ici. Les services qui l'appliquent (fin d'accès d'urgence, sauvegarde, hors ligne, affichage) ne le lisent pas encore.",
-  "web": {
-   "read": ""
-  }
- },
- {
-  "key": "m33.adminSettings.backupKeepDays",
-  "module": "M33",
-  "labelEn": "Keep backups for (days)",
-  "labelFr": "Conserver les sauvegardes (jours)",
-  "type": "integer",
-  "default": 30,
-  "min": 1,
-  "max": 3650,
-  "scope": "facility",
-  "ownerService": "staff-signin",
-  "readApi": "GET /internal/workforce/settings",
-  "writeApi": "POST /internal/workforce/settings/proposals",
-  "screenId": "M33-S06",
-  "permission": "m33:read",
-  "effect": "immediate",
-  "basis": "Drawing 15 Settings page (15-administration-it.html setupPage, spec.settings): a setter changes the value with a reason and a second person approves it (staff-signin V434). The drawing's value is the install default.",
-  "table": "medicuria_signin.admin_settings.backup_keep_days",
-  "state": "working",
-  "clinical": false,
-  "noteEn": "Stored and changed here. Services that act on it (break-glass expiry, backup job, offline sync, display) do not read it yet.",
-  "noteFr": "Enregistré et modifié ici. Les services qui l'appliquent (fin d'accès d'urgence, sauvegarde, hors ligne, affichage) ne le lisent pas encore.",
-  "web": {
-   "read": ""
-  }
- },
- {
-  "key": "m33.adminSettings.offlineHours",
-  "module": "M33",
-  "labelEn": "Longest offline work (hours)",
-  "labelFr": "Durée hors ligne maximale (heures)",
-  "type": "integer",
-  "default": 24,
-  "min": 1,
-  "max": 720,
-  "scope": "facility",
-  "ownerService": "staff-signin",
-  "readApi": "GET /internal/workforce/settings",
-  "writeApi": "POST /internal/workforce/settings/proposals",
-  "screenId": "M33-S06",
-  "permission": "m33:read",
-  "effect": "immediate",
-  "basis": "Drawing 15 Settings page (15-administration-it.html setupPage, spec.settings): a setter changes the value with a reason and a second person approves it (staff-signin V434). The drawing's value is the install default.",
-  "table": "medicuria_signin.admin_settings.offline_hours",
-  "state": "working",
-  "clinical": false,
-  "noteEn": "Stored and changed here. Services that act on it (break-glass expiry, backup job, offline sync, display) do not read it yet.",
-  "noteFr": "Enregistré et modifié ici. Les services qui l'appliquent (fin d'accès d'urgence, sauvegarde, hors ligne, affichage) ne le lisent pas encore.",
+  "noteEn": "Copied by staff sign-in to the identity database. When the months have passed, the administrators who can start an access review get a message.",
+  "noteFr": "Copié par la connexion du personnel dans la base des identités. Une fois les mois passés, les administrateurs qui peuvent lancer une revue des accès reçoivent un message.",
   "web": {
    "read": ""
   }
@@ -18374,8 +19135,8 @@
   "table": "medicuria_signin.admin_settings.default_language",
   "state": "working",
   "clinical": false,
-  "noteEn": "Stored and changed here. Services that act on it (break-glass expiry, backup job, offline sync, display) do not read it yet.",
-  "noteFr": "Enregistré et modifié ici. Les services qui l'appliquent (fin d'accès d'urgence, sauvegarde, hors ligne, affichage) ne le lisent pas encore.",
+  "noteEn": "Read by staff sign-in for the messages it writes (a new staff account, an approval). The web and phone apps have their own language and time zone settings.",
+  "noteFr": "Lu par la connexion du personnel pour les messages qu'elle écrit (nouveau compte, approbation). Le web et les téléphones ont leurs propres réglages de langue et de fuseau.",
   "web": {
    "read": ""
   }
@@ -18398,8 +19159,8 @@
   "table": "medicuria_signin.admin_settings.time_zone",
   "state": "working",
   "clinical": false,
-  "noteEn": "Stored and changed here. Services that act on it (break-glass expiry, backup job, offline sync, display) do not read it yet.",
-  "noteFr": "Enregistré et modifié ici. Les services qui l'appliquent (fin d'accès d'urgence, sauvegarde, hors ligne, affichage) ne le lisent pas encore.",
+  "noteEn": "Read by staff sign-in for the messages it writes (a new staff account, an approval). The web and phone apps have their own language and time zone settings.",
+  "noteFr": "Lu par la connexion du personnel pour les messages qu'elle écrit (nouveau compte, approbation). Le web et les téléphones ont leurs propres réglages de langue et de fuseau.",
   "web": {
    "read": ""
   }
@@ -18424,6 +19185,30 @@
   "clinical": false,
   "gapEn": "Stored with its default (on); the Settings page shows it in force but has no row to change it yet.",
   "gapFr": "Enregistré avec sa valeur par défaut (activé) ; la page Paramètres l'applique mais n'a pas encore de ligne pour le modifier.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m33.emergencyAccess.requestJobs",
+  "module": "M33",
+  "labelEn": "Jobs that may ask for emergency access",
+  "labelFr": "Fonctions qui peuvent demander un accès d'urgence",
+  "type": "text",
+  "default": "JOB_DOCTOR,JOB_SPECIALIST_DOCTOR,JOB_SURGEON,JOB_ANAESTHETIST,JOB_NURSE,JOB_TRIAGE_NURSE,JOB_WARD_MANAGER,JOB_THEATRE_NURSE",
+  "scope": "facility",
+  "ownerService": "web identity administration",
+  "readApi": "GET /api/identity-and-access/screens/break-glass",
+  "writeApi": "",
+  "screenId": "M33-S07",
+  "permission": "emergency access reviewer",
+  "effect": "immediate",
+  "basis": "The jobs that care for patients. Industry default: short access with a reason, recorded and reviewed afterwards by another person.",
+  "table": "medicuria_identity.job_access.may_ask_emergency_access",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Stored per job in the identity database (empty = this default). No settings screen or write API yet; the installer changes it there.",
+  "gapFr": "Enregistré par fonction dans la base d'identité (vide = cette valeur par défaut). Pas encore d'écran ni d'API d'écriture ; l'installateur le modifie dans cette base.",
   "web": {
    "read": ""
   }
@@ -18484,7 +19269,7 @@
   "labelEn": "Who may use the one-click job sign-in",
   "labelFr": "Qui peut utiliser la connexion en un clic par poste",
   "type": "enum",
-  "default": "everyone",
+  "default": "reviewers",
   "allowed": [
    "everyone",
    "reviewers"
@@ -18496,11 +19281,11 @@
   "screenId": "M33-S01",
   "permission": "m29:settings_manage",
   "effect": "after_restart",
-  "basis": "Applies only where the one-click job sign-in is switched on. Reviewers: only a browser whose user signed in as a reviewer with a password can switch to a job. Any other value counts as reviewers.",
+  "basis": "Applies only where the one-click job sign-in is switched on. Reviewers: only a browser whose user signed in as a reviewer with a password can switch to a job. Any other value counts as reviewers. A hospital installation has the job buttons off; only the demo opens them to everyone.",
   "state": "gap",
   "clinical": false,
-  "gapEn": "Set at installation as MEDICURIA_DEMO_LOGIN_FOR on the web application and the sign-in issuer; it applies when both restart. No settings screen yet.",
-  "gapFr": "Défini à l'installation par MEDICURIA_DEMO_LOGIN_FOR sur l'application web et le service émetteur de connexion ; s'applique au redémarrage des deux. Pas encore d'écran de paramètres.",
+  "gapEn": "Set at installation as MEDICURIA_DEMO_LOGIN_FOR on the web application and the sign-in issuer; it applies when both restart. The demo stack sets everyone. No settings screen yet.",
+  "gapFr": "Défini à l'installation par MEDICURIA_DEMO_LOGIN_FOR sur l'application web et le service émetteur de connexion ; s'applique au redémarrage des deux. La démonstration choisit « everyone ». Pas encore d'écran de paramètres.",
   "web": {
    "read": ""
   }
@@ -18618,7 +19403,7 @@
   "screenId": "M33-S01",
   "permission": "m29:settings_manage",
   "effect": "after_restart",
-  "basis": "A hospital often reaches the server through one shared address, so a class or a shift change signs in from the same one. Wrong tries never freeze an account; they only slow the answer.",
+  "basis": "A hospital often reaches the server through one shared address, so a class or a shift change signs in from the same one. Wrong tries never freeze an account; they only slow the answer. Behind the hospital's own reverse proxy (MEDICURIA_EDGE_BEHIND_PROXY=1) each visitor's own address counts.",
   "state": "gap",
   "clinical": false,
   "gapEn": "Set at installation as MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE on the sign-in service; it applies when that service restarts. No settings screen yet.",
@@ -18767,6 +19552,54 @@
     "whoFr": "Modifié par la direction de l’hôpital, ou par la personne des ressources humaines qui accorde les privilèges cliniques."
    }
   }
+ },
+ {
+  "key": "m34.audit.deliveriesPerSecond",
+  "module": "M34",
+  "allowed": [],
+  "scope": "facility",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M34-S01",
+  "permission": "m29:settings_manage",
+  "effect": "after_restart",
+  "state": "gap",
+  "clinical": false,
+  "web": {
+   "read": ""
+  },
+  "labelEn": "Records sent to the central log per second, at most",
+  "labelFr": "Enregistrements envoyés au journal central par seconde, au maximum",
+  "type": "integer",
+  "default": 25,
+  "ownerService": "audit-relay",
+  "basis": "A backlog after an update must drain by itself without slowing the hospital's work: 25 a second is about 34,000 records in half an hour. From 1 to 200.",
+  "gapEn": "Set at installation as MEDICURIA_AUDIT_RELAY_DELIVERIES_PER_SECOND on the audit relay; it applies when that service restarts. No settings screen yet.",
+  "gapFr": "Défini à l'installation par MEDICURIA_AUDIT_RELAY_DELIVERIES_PER_SECOND sur le relais d'audit ; s'applique au redémarrage de ce service. Pas encore d'écran de paramètres."
+ },
+ {
+  "key": "m34.audit.departmentMaxAgeHours",
+  "module": "M34",
+  "allowed": [],
+  "scope": "facility",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M34-S01",
+  "permission": "m29:settings_manage",
+  "effect": "after_restart",
+  "state": "gap",
+  "clinical": false,
+  "web": {
+   "read": ""
+  },
+  "labelEn": "Hours after which an unconfirmed list of departments no longer opens the log to a head of department",
+  "labelFr": "Heures après lesquelles une liste de services non confirmée n'ouvre plus le journal au chef de service",
+  "type": "integer",
+  "default": 24,
+  "ownerService": "audit-core",
+  "basis": "A head of department sees the records of their own department. The list of staff and heads comes from Human Resources every five minutes; when it stops coming, a person who is no longer head must not keep the view. From 1 to 720 hours.",
+  "gapEn": "Set at installation as MEDICURIA_AUDIT_DEPARTMENT_MAX_AGE_HOURS on the audit service; it applies when that service restarts. No settings screen yet.",
+  "gapFr": "Défini à l'installation par MEDICURIA_AUDIT_DEPARTMENT_MAX_AGE_HOURS sur le service d'audit ; s'applique au redémarrage de ce service. Pas encore d'écran de paramètres."
  },
  {
   "key": "m34.audit.localSealing",
@@ -19321,6 +20154,29 @@
   "state": "working"
  },
  {
+  "key": "mobile.outsideUpdates",
+  "module": "M38",
+  "labelEn": "Phone apps fetch new versions from the app builder's servers abroad",
+  "labelFr": "Les applications mobiles téléchargent leurs nouvelles versions depuis les serveurs de l'éditeur à l'étranger",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "offline-sync-core",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M38-S01",
+  "permission": "m38:contract_manage",
+  "effect": "next_app_build",
+  "basis": "A hospital's app contacts only the hospital's own address. Off: a new version is installed as a new app. On: name the service in the privacy notice. Crash reports to an outside service are likewise off unless a report address is given when the app is built.",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Chosen when the app is built (APP_OUTSIDE_UPDATES=1). An app that is already installed cannot be changed from a screen.",
+  "gapFr": "Choisi à la fabrication de l'application (APP_OUTSIDE_UPDATES=1). Une application déjà installée ne peut pas être modifiée depuis un écran.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
   "key": "mobile.pausedForm.ttlHours",
   "module": "M38",
   "labelEn": "Hours a paused form is kept on a staff phone before it is erased",
@@ -19370,8 +20226,8 @@
  {
   "key": "device_session_minutes",
   "module": "M38",
-  "labelEn": "Suggested session length when a device is registered, in minutes",
-  "labelFr": "Durée de session proposée à l'enregistrement d'un appareil, en minutes",
+  "labelEn": "Longest time a device works without the server, in minutes (also suggested when it is registered)",
+  "labelFr": "Durée maximale de travail d'un appareil sans le serveur, en minutes (aussi proposée à son enregistrement)",
   "type": "INTEGER",
   "default": 480,
   "min": 5,
@@ -19478,6 +20334,78 @@
   "allowed": "1 to 1440 whole minutes; anything else is the default.",
   "basis": "Common practice for interface monitoring in hospitals: an interface queue older than a quarter of an hour is looked at. The clinical service also sends one message a day per link to the hospital management.",
   "writeApi": "",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m40.server.secondBackupPlace",
+  "module": "M40",
+  "labelEn": "Second place for the nightly backup",
+  "labelFr": "Second emplacement de la sauvegarde de nuit",
+  "type": "string",
+  "default": "",
+  "allowed": [],
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "after_restart",
+  "basis": "Common practice: three copies, two kinds of storage, one away from the building. The installation asks for it or for a written choice to start without.",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Set at installation as MEDICURIA_BACKUP_NETWORK_DIR or MEDICURIA_BACKUP_OFFSITE_DIR. No settings screen: it belongs to the server, not to a service.",
+  "gapFr": "Défini à l'installation par MEDICURIA_BACKUP_NETWORK_DIR or MEDICURIA_BACKUP_OFFSITE_DIR. Pas d'écran de paramètres : il concerne le serveur, pas un service.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m40.server.restartHungPerHour",
+  "module": "M40",
+  "labelEn": "Restarts an hour of a service that no longer answers (0 = never)",
+  "labelFr": "Redémarrages par heure d'un service qui ne répond plus (0 = jamais)",
+  "type": "integer",
+  "default": 3,
+  "allowed": [],
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "after_restart",
+  "basis": "A service that hangs comes back without a person at night; the limit keeps a broken one from restarting all day.",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Set at installation as MEDICURIA_RESTART_HUNG_MAX (restart-unhealthy.sh --install). No settings screen: it belongs to the server, not to a service.",
+  "gapFr": "Défini à l'installation par MEDICURIA_RESTART_HUNG_MAX (restart-unhealthy.sh --install). Pas d'écran de paramètres : il concerne le serveur, pas un service.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m40.server.memoryLimits",
+  "module": "M40",
+  "labelEn": "Memory limit for each service (1 = on, 0 = off)",
+  "labelFr": "Limite de mémoire pour chaque service (1 = activé, 0 = désactivé)",
+  "type": "integer",
+  "default": 0,
+  "allowed": [],
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "after_restart",
+  "basis": "On for a new hospital, so one faulty service cannot stop the server. Off on an installation made before, until its real use was measured. The values are MEDICURIA_MEM_LIMIT_HOT, _PRIORITY, _WORKER, _SMALL and _WEB.",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Set at installation as MEDICURIA_MEMORY_LIMITS. No settings screen: it belongs to the server, not to a service.",
+  "gapFr": "Défini à l'installation par MEDICURIA_MEMORY_LIMITS. Pas d'écran de paramètres : il concerne le serveur, pas un service.",
   "web": {
    "read": ""
   }
@@ -19873,6 +20801,28 @@
   "permission": "m40:policy_manage",
   "effect": "immediate",
   "basis": "Shipped default for the logical backup schedule and retention; the facility sets its own",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "backup_night_minute",
+  "module": "M40",
+  "labelEn": "Start of the nightly backup (minutes after midnight, 120 = 02:00)",
+  "labelFr": "Début de la sauvegarde de nuit (minutes après minuit, 120 = 02:00)",
+  "type": "INTEGER",
+  "default": 120,
+  "min": 0,
+  "max": 1439,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Drawing 15 Settings page: nightly backup at 02:00. Automatic backups a day or more apart start at this time of the hospital",
   "state": "working",
   "web": {
    "read": "/api/reliability/proxy/facility-settings"

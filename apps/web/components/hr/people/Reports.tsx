@@ -9,7 +9,7 @@ import {call} from "../../../lib/hr/client";
 import {bySex,hourTotals,movedThisYear,staffCost,type PaySummary} from "../../../lib/hr/people/report-figures";
 import {facilityToday} from "../../../lib/facility-profile";
 import {DwCard,DwEmpty,DwHead} from "../dw/Dw";
-import {Bars,Btn,NotConnected,Row} from "./blocks";
+import {Bars,Btn,Row} from "./blocks";
 import {usePeople} from "./Frame";
 import {icon} from "./icons";
 import {cellValue,exportCsv,fmtDate,useOrg,useRows,type RowsState} from "./lists";

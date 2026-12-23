@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { AppText, Badge, Card, CriticalAlert, ListRow, RowAction, StateView, Watermark } from '../../src/components';
+import { currentRequestLanguage } from '../../src/api/client';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
 import { Chip, Field, SectionTitle, useAnnounce } from '../../src/g8/ui';
@@ -16,10 +17,11 @@ import {
   type CriticalResult, type ExpectedResult, type ImagingResult,
 } from '../../src/consult/results';
 import { errorText, useConsultText, type ConsultText } from '../../src/consult/text';
+import { showAs } from '../../src/drawn/wire/util';
 
 type Part<T> = { kind: 'loading' } | { kind: 'ok'; items: T[] } | { kind: 'fail'; message: string };
 const short = (id: string) => id.slice(0, 8).toUpperCase();
-const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+const when = (iso?: string | null) => (iso ? showAs(iso, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, currentRequestLanguage()) : '');
 
 function PartState<T>({ p, empty, loading, onRetry }: { p: Part<T>; empty: string; loading: string; onRetry: () => void }) {
   if (p.kind === 'loading') return <StateView kind="loading" message={loading} />;
@@ -86,6 +88,7 @@ export default function MyResults() {
       <Watermark size={360} />
       <ScrollView contentContainerStyle={{ padding: space(4), gap: space(4), paddingBottom: space(8) }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
         {err ? <AppText accessibilityRole="alert" color={palette.danger}>{err}</AppText> : null}
+        {!canLab && !canImaging ? <StateView kind="error" message={t.lang === 'fr' ? 'Vous n’avez pas l’autorisation de lire les résultats.' : 'You do not have permission to read results.'} /> : null}
         {canLab ? (
           <Card>
             <SectionTitle>{t.critical}</SectionTitle>

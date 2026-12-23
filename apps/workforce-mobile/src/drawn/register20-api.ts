@@ -6,8 +6,9 @@
  * What has no route on the server yet is answered by `unavailable`, with the reason; nothing is ever faked as sent.
  */
 import { ApiError } from '../api/client';
-import { enqueue, countWaiting, listQueued, discardQueued, triggerFlush, type QueuedWrite } from '../api/offline';
+import { enqueue, currentAuthor, countWaiting, listQueued, discardQueued, triggerFlush, type QueuedWrite } from '../api/offline';
 import { mx, seg, type Service } from '../medicuria/gateway';
+import { hospitalToday, setWireZone, showTime } from './wire/util';
 import { getMyTasks, getStaffDirectory, type NursingTask } from '../ward/api';
 import { getAlerts, markRead, type StaffAlert } from '../g9/api';
 import { myRound, type RoundRow } from '../round/api';
@@ -19,18 +20,24 @@ export type Outcome = { kind: 'sent' } | { kind: 'queued' } | { kind: 'unavailab
 type Lang = 'en' | 'fr';
 
 const short = (id?: string | null) => (id ? String(id).slice(0, 8) : '—');
-const hm = (iso?: string | null) => (iso ? String(iso).replace('T', ' ').slice(0, 16) : '—');
+/** An instant on the hospital's clock. The services answer in UTC, one hour behind Douala: cutting the text showed the wrong hour. */
+const known = (iso?: string | null): iso is string => !!iso && !Number.isNaN(Date.parse(iso));
+const hospitalDay = (iso?: string | null) => (known(iso) ? hospitalToday(new Date(iso)) : undefined);
+const hospitalTime = (iso?: string | null) => (known(iso) ? showTime(iso, 'en') : undefined);
+const hm = (iso?: string | null) => (known(iso) ? `${hospitalDay(iso)} ${hospitalTime(iso)}` : '—');
 const day = (iso?: string | null) => (iso ? String(iso).slice(0, 10) : '—');
 
 /** Offline-safe write: same Idempotency-Key now and at replay. Network failure (status 0) queues; any other error is thrown to the screen. */
 export async function write(service: Service, method: QueuedWrite['method'], path: string, body: unknown, key: string): Promise<Outcome> {
+  // Whoever presses the button is the author, even if somebody else has signed in by the time the send gives up.
+  const author = await currentAuthor();
   try {
     await mx.command(service, method, path, body, key);
     return { kind: 'sent' };
   } catch (e) {
     if (e instanceof ApiError && e.status === 0) {
       await enqueue({ cid: key, method, path: `${service}/${path.replace(/^\/+/, '')}`, body,
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'Idempotency-Key': key }, born_at: Date.now() });
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'Idempotency-Key': key }, born_at: Date.now(), ...author });
       return { kind: 'queued' };
     }
     throw e;
@@ -41,7 +48,7 @@ type HrProfile = { linked: boolean; employment?: { givenName?: string | null; fa
   profile?: { workPhone?: string | null; languages?: string[] | null } | null;
   credentials?: { id: string; kind?: string; title?: string | null; number?: string | null; expiresOn?: string | null; status?: string | null; version?: number }[] };
 type Card = { status: string; revision?: number; issuedAt?: string | null };
-type Workday = { date: string; attendance: { startsAt: string | null; endsAt: string | null; status: string | null }[]; lastGate: { enteredAt: string; exitedAt: string | null } | null };
+type Workday = { date: string; timeZone?: string; attendance: { startsAt: string | null; endsAt: string | null; status: string | null }[]; lastGate: { enteredAt: string; exitedAt: string | null } | null };
 
 /** The list of one register, from its service. */
 export async function loadRows(id: string, lang: Lang): Promise<Row[]> {
@@ -59,8 +66,9 @@ export async function loadRows(id: string, lang: Lang): Promise<Row[]> {
     }
     case 'r20-gate': {
       const w = await mx.get<Workday>('hr', 'hr/me/workday');
+      if (w.timeZone) setWireZone(w.timeZone); // the hospital's own setting, as the attendance service uses it
       const rows: Row[] = w.attendance.map((a, i) => ({ key: `a${i}`, cells: [w.date, hm(a.startsAt), hm(a.endsAt), a.status ?? '—'], raw: a }));
-      if (w.lastGate) rows.push({ key: 'gate', cells: [w.date, hm(w.lastGate.enteredAt), hm(w.lastGate.exitedAt), lang === 'fr' ? 'Entrée' : 'Gate'], raw: w.lastGate });
+      if (w.lastGate) rows.push({ key: 'gate', cells: [hospitalDay(w.lastGate.enteredAt) ?? w.date, hm(w.lastGate.enteredAt), hm(w.lastGate.exitedAt), lang === 'fr' ? 'Entrée' : 'Gate'], raw: w.lastGate });
       return rows;
     }
     case 'r20-leave': {
@@ -159,7 +167,7 @@ export async function runAction(id: string, action: string, row: Row | null, c: 
       // A renewal is a new credential entry (PENDING) that HR verifies; open the form below with this row's details.
       return { kind: 'unavailable', why: fr ? 'Saisissez la nouvelle attestation avec « Ajouter » : elle part en vérification aux RH.' : 'Enter the renewed certificate with “Add”: it goes to HR for checking.' };
     case 'r20-devsync:Send now':
-      await triggerFlush();
+      await triggerFlush(true);
       return (await countWaiting()).pending === 0 ? { kind: 'sent' } : { kind: 'queued' };
     case 'r20-devsync:Discard': {
       const q = (row ?? need()).raw as QueuedWrite;
@@ -176,8 +184,8 @@ export async function runAction(id: string, action: string, row: Row | null, c: 
     case 'r20-gate:Ask a correction': {
       const r = row ?? need();
       const at = r.raw as { startsAt?: string | null; endsAt?: string | null; enteredAt?: string | null; exitedAt?: string | null };
-      const t = (iso?: string | null) => (iso ? String(iso).slice(11, 16) : undefined);
-      return write('hr', 'POST', 'hr/me/requests', { kind: 'ATTENDANCE_CORRECTION', reason: c.reason.trim(), workDate: r.cells[0], clockIn: t(at.startsAt ?? at.enteredAt), clockOut: t(at.endsAt ?? at.exitedAt) }, c.key);
+      // The service takes a day and times on the hospital's clock (LocalDate, LocalTime), never UTC times.
+      return write('hr', 'POST', 'hr/me/requests', { kind: 'ATTENDANCE_CORRECTION', reason: c.reason.trim(), workDate: r.cells[0], clockIn: hospitalTime(at.startsAt ?? at.enteredAt), clockOut: hospitalTime(at.endsAt ?? at.exitedAt) }, c.key);
     }
     case 'r20-proxies:Approve after checking':
     case 'r20-proxies:Refuse': {

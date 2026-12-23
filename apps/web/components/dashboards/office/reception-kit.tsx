@@ -1,4 +1,5 @@
 "use client";
+import {rememberPatientNumbers} from "../../../lib/registry/patient-number.mjs";
 import {Fragment,useCallback,useEffect,useState,type CSSProperties,type KeyboardEvent,type ReactNode} from "react";
 import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Info,Meh,PieChart,Search,X} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
@@ -26,7 +27,8 @@ export async function getJson<T>(url:string):Promise<{ok:true;data:T}|{ok:false;
  try{
   const res=await fetch(url,{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"}});
   if(!res.ok){const e=await res.json().catch(()=>null) as {code?:unknown;error?:unknown}|null;return {ok:false,status:res.status,code:String(e?.code??e?.error??"")};}
-  return {ok:true,data:await res.json() as T};
+  const data=await res.json() as T;rememberPatientNumbers(data);
+  return {ok:true,data};
  }catch{return {ok:false,status:0};}
 }
 /** A command: CSRF double-submit header and one Idempotency-Key per intent (the caller keeps the key while it retries the same intent). */

@@ -3,10 +3,9 @@ import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'rea
 import { AppText, Button } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
 import { minTarget, space, type } from '../theme';
-import { ApiError } from '../api/client';
 import { useT } from '../i18n/g6';
 import { useAnnounce } from './LabOrderPanel';
-import { dispense, errorMessage, getPrescription, searchStock, USE_MOCKS, type Batch, type FormularyItem, type Prescription } from './api';
+import { dispense, getPrescription, searchStock, USE_MOCKS, type Batch, type FormularyItem, type Prescription } from './api';
 import { DispenseFlow } from '../pharmacy/DispenseFlow';
 import { pharmacyError } from '../pharmacy/text';
 import { hhmm, Icon, ICONS, mmYYYY, num, Pill, StepButton } from './ui';
@@ -84,7 +83,7 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
       onChanged?.();
       await load();
     } catch (e) {
-      const msg = e instanceof ApiError ? errorMessage(e.data) ?? e.message : String(e);
+      const msg = pharmacyError(e, language === 'fr' ? 'fr' : 'en');
       setError(msg);
       announce(`${t.error}: ${msg}`);
     } finally {
@@ -118,9 +117,9 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
         </View>
         {rx.warnings.length ? (
           <Pill label={`${t.warnings} · ${rx.warnings.length}`} fg={palette.danger} bg={palette.dangerBg} bd="#FECDCA" />
-        ) : (
+        ) : USE_MOCKS ? (
           <Pill label={t.noInteractions} fg={palette.techBlue} bg={palette.primaryBg} />
-        )}
+        ) : null /* The pharmacy queue carries no interaction check, so none is claimed. */}
       </View>
 
       {rx.warnings.length ? (

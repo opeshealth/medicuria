@@ -183,8 +183,9 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
     await page.goto(served.origin+pathname+"?"+new URLSearchParams({patient:PATIENT,case:CASE,lang}).toString());
     // Opens the screen again with no patient in the address, as a reload does once the old link has been tidied away.
     const reopen=()=>page.goto(served.origin+pathname+"?"+new URLSearchParams({lang}).toString());
+    const refresh=async()=>{await ask("(setTimeout(()=>location.reload(),50),1)");await wait(1500);};
     const shot=name=>page.shot?.(name+"-"+lang+"-"+width)??Promise.resolve();
-    await run({ask,until,sees,press,fits,filledIs,reopen,shot,state:hospital.state});
+    await run({ask,until,sees,press,fits,filledIs,reopen,refresh,shot,state:hospital.state});
    }finally{await page.close();await served.close();}
   };
   const receipt=(handoff,replay=false)=>({status:200,body:{revision:8,eventDigest:DIGEST,replay,...(handoff?{handoff}:{})}});
@@ -568,9 +569,13 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
      assert.match(sent[0].rationale,/^NEWS2 3/,"the score is the reason: "+sent[0].rationale);
      assert.equal(await c.ask("sessionStorage.getItem('medicuria.m03-s03.case')"),CASE,"the case is kept for this tab");
      assert.equal(await c.ask("location.search.includes("+JSON.stringify(CASE)+")"),false,"never in the address");
-     await c.reopen();
-     await c.until("document.querySelector('[data-m03-recorded-sign]')!==null","the same patient after reopening");
+     // A refresh keeps the patient; the address opened again by hand opens nobody (plain-address.ts pageRefreshed).
+     await c.refresh();
+     await c.until("document.querySelector('[data-m03-recorded-sign]')!==null","the same patient after a refresh");
      await c.sees(t.escDone);
+     await c.reopen();
+     await c.until("document.querySelectorAll('select option').length>1","the list of patients");
+     assert.equal(await c.ask("document.querySelector('[data-m03-recorded-sign]')===null"),true,"an address opened by hand opens no patient");
     });
    },
    // Owner request 2026-12-12 (borrowed workflow): a measurement not taken is recorded with its reason, never left as a silent gap.

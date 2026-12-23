@@ -48,6 +48,19 @@ components:
         oldestWaitingAt: {type: [string, 'null'], format: date-time}
         refused: {type: integer}
         items: {type: array, items: {$ref: '#/components/schemas/OrderDelivery'}}
+        quantityMissing:
+          type: array
+          maxItems: 200
+          description: Only for a reader with pharmacy.read. Prescriptions of the last 7 days whose newest version has no quantity to give (V572). The prescriber writes it; the new version then arrives as any other.
+          items:
+            type: object
+            properties:
+              deliveryId: {type: string, format: uuid}
+              orderRef: {type: string, format: uuid}
+              patientRef: {type: [string, 'null'], format: uuid}
+              patientLabel: {type: [string, 'null']}
+              productCode: {type: [string, 'null']}
+              occurredAt: {type: string, format: date-time}
     OrderDelivery:
       type: object
       required: [deliveryId, kind, occurredAt, status, attempts, canSendAgain]

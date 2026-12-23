@@ -6,6 +6,7 @@
  * A form whose step has no service yet keeps its drawn fields, shows them disabled and says why on one line (never a fake save).
  */
 import {DateInput} from "../ui/DateInput";
+import {WordIcon} from "../ui/WordIcon";
 import Link from "next/link";
 import {useEffect,useId,useRef,useState,type FormEvent,type ReactNode} from "react";
 import {Check,X} from "lucide-react";
@@ -117,7 +118,7 @@ export function DrawnForm(p:FormProps){
     {p.fields.map(f=>{
       const star=f.required?" *":"";const dis={disabled:off};
       if(f.type==="checkbox")return <label key={f.name} className="chk"><input type="checkbox" name={f.name} defaultChecked={f.value==="1"||f.value==="true"} {...dis}/> {f.label}</label>;
-      return <label key={f.name}><span>{f.label+star}</span>
+      return <label key={f.name}><span><WordIcon words={f.label}/>{f.label+star}</span>
         {f.type==="select"?<select name={f.name} defaultValue={f.value??""} {...dis}><option value="">-</option>{f.options?.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>
          :f.type==="textarea"?<textarea name={f.name} rows={3} defaultValue={f.value} {...dis}/>
          :<DateInput name={f.name} type={f.type??"text"} defaultValue={f.value} min={f.min} max={f.max} {...dis}/>}

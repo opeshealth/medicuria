@@ -41,6 +41,9 @@ public class OrderDeliveryService {
    out.put("items",db.rows("SELECT d.source_event_id AS delivery_id,d.kind,d.order_ref,d.order_version,"+(pharmacy?"d.patient_label,":"")+"d.product_code,d.occurred_at,d.status,d.last_error AS reason,d.attempts,"+
     "d.sent_again_by,d.sent_again_at,d.sent_again_count,(d.status='BLOCKED' AND d.order_ref IS NOT NULL) AS can_send_again FROM "+S+"feed_deliveries d WHERE "+NOT_RECEIVED+
     " AND (d.status='BLOCKED' OR d.occurred_at<?) ORDER BY (d.kind='STOP') DESC,d.occurred_at LIMIT 200",before));
+   // Prescriptions of the last week whose newest version has no quantity to give (V572): the doctor who wrote them fills it. The cashier lists the same ones (BillingGaps).
+   if(pharmacy)out.put("quantityMissing",db.rows("SELECT d.source_event_id AS delivery_id,d.order_ref,d.patient_ref,d.patient_label,d.product_code,d.occurred_at FROM "+S+"feed_deliveries d WHERE d.status='SKIPPED' AND d.last_error='NO_DISPENSE_QUANTITY' "+
+    "AND d.occurred_at>now()-interval '7 days' AND NOT EXISTS (SELECT 1 FROM "+S+"feed_deliveries n WHERE n.cell_id=d.cell_id AND n.facility_id=d.facility_id AND n.order_ref=d.order_ref AND n.order_version>d.order_version) ORDER BY d.occurred_at DESC,d.source_event_id LIMIT 200"));
    return out;
   });
  }

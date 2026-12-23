@@ -64,3 +64,13 @@ test("the records and human resources desks open for their own jobs; an unknown 
  assert.equal(opensDesk("hr","JOB-CASHIER",{M24:"role"}),false);assert.equal(opensDesk("hr","JOB-HOSPITALDIRECTOR",{M24:"available"}),true);
  assert.equal(opensDesk("hr",null,{M24:"role"}),true);assert.equal(opensDesk("records",null,null),true);
 });
+test("doctor, nurse and theatre nurse may ask for stock for their own department, on the demo and on live",()=>{
+ const pilot=read("deploy/synthetic/init/pilot-roles.catalog").split(/\r?\n/),jobs=read("deploy/synthetic/init/job-accounts.catalog").split(/\r?\n/),sql=read("services/identity/db/job_roles_added_rights_v1.sql");
+ assert.ok(pilot.includes("storesrequester|operations||m22:request"));
+ assert.match(pilot.find(l=>l.startsWith("clinician|clinical|")),/,nursing_policy:read/);
+ assert.deepEqual(jobs.filter(l=>/[|,;]storesrequester([,;]|$)/.test(l)).map(l=>l.split("|")[0]).sort(),["jobdoctor","jobnurse","jobtheatrenurse"]);
+ assert.match(sql,/\('JOB_DOCTOR',ARRAY\['m22:request','nursing_policy:read'\]\),\('JOB_NURSE',ARRAY\['m22:request','patient:search'\]\),\('JOB_THEATRE_NURSE',ARRAY\['m22:request'\]\)/);
+ assert.doesNotMatch(sql.replace(/^--.*$/gm,""),/m22:(issue|approve|adjust|reorder)/);
+ const office=read("services/operations-core/src/main/java/org/medicuria/operations/StockOfficeService.java"),cupboard=office.slice(office.indexOf("> setCupboard("),office.indexOf("> retireParLevel("));
+ assert.match(cupboard,/not_unit_member/);
+});

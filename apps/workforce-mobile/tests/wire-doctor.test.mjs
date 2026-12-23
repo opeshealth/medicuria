@@ -1,0 +1,372 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { app, ctx, hospital, KEY } from './bench.mjs';
+
+const { SCREENS, HOME } = await app('src/drawn/wire/doctor.ts');
+const { SPEC } = await app('src/drawn/spec.ts');
+const { stepKey } = await app('src/drawn/wire/util.ts');
+const { prescribeMedication, INTERACTION_ACK } = await app('src/consult/orders.ts');
+const P1 = '11111111-1111-4111-8111-111111111111', E1 = '22222222-2222-4222-8222-222222222222', X = '33333333-3333-4333-8333-333333333333';
+const NAMES = { items: [{ patientId: P1, legalName: 'TEST PATIENT ONE', dateOfBirth: null, estimatedAgeYears: 30, administrativeSex: 'female' }] };
+const names = { 'GET clinical/clinical/patients/names': NAMES };
+const c = ctx('doctor');
+const send = (screen, label, { values = {}, row = null, key = KEY, desk = c, page = false } = {}) => {
+  const w = SCREENS[screen], b = (page ? w.actions : w.rowActions)[label];
+  return b.submit({ values, row: row && { id: 'r', title: 't', raw: row }, key, ctx: desk });
+};
+const writes = (calls) => calls.filter((x) => x.method !== 'GET');
+const refused = (status) => (e) => e.status === status;
+const en = (s) => s.split('|')[0];
+
+// ---- coverage
+
+test('every page of the group is wired, and every drawn button works or says why not', () => {
+  const pages = ['consult', 'chart', 'w-patient-queue', 'w-results-inbox', 'w-follow-ups', 'w-inpatients', 'w-ward-round', 'w-ward-beds', 'w-orders-prescriptions', 'w-referrals', 'w-theatre-today', 'w-in-theatre-now', 'w-blood-transfusion',
+    'w-diet-orders', 'w-medication-round', 'w-ped-growth', 'w-ped-sick', 'w-antenatal-anc-', 'w-labour-ward', 'w-obs-risk', 'w-obs-after', 'w-births', 'w-mat-admissions', 'w-mat-newborns', 'w-programme-reports', 'w-vaccination-sessions', 'w-prg-malaria',
+    'w-prg-surveillance', 'w-prg-community'];
+  const gaps = [];
+  for (const p of pages) {
+    assert.ok(SCREENS[p], p);
+    for (const [k, s] of Object.entries(SPEC.screens).filter(([k]) => k.endsWith(`:${p}`))) {
+      const w = SCREENS[k] ?? SCREENS[p];
+      assert.ok(w.list || w.noList, `${k}: neither a list nor a reason`);
+      const keys = (m) => new Set(Object.keys(m ?? {}).map(en));
+      const [page, row] = [keys(w.actions), keys(w.rowActions)];
+      for (const b of s.buttons) if ((b.form || (b.doc && b.doc !== 'gp')) && !page.has(en(b.label))) gaps.push(`${k}: ${en(b.label)}`);
+      for (const b of s.rowButtons) if ((b.form || (b.doc && b.doc !== 'gp')) && !row.has(en(b.label))) gaps.push(`${k} row: ${en(b.label)}`);
+    }
+  }
+  assert.deepEqual(gaps, []);
+});
+test('labels are bilingual and only male or female is offered', () => {
+  for (const [k, w] of Object.entries(SCREENS)) for (const [of, map] of [['buttons', w.actions], ['rowButtons', w.rowActions]]) for (const label of Object.keys(map ?? {})) {
+    const drawn = Object.entries(SPEC.screens).some(([id, x]) => (id === k || (!k.includes(':') && id.endsWith(`:${k}`))) && x[of].some((b) => en(b.label) === label));
+    assert.ok(drawn || label.includes('|'), `${k}: ${label}`);
+  }
+  for (const [k, w] of Object.entries(SCREENS)) for (const a of [...Object.values(w.actions ?? {}), ...Object.values(w.rowActions ?? {})]) {
+    if (a.kind === 'missing') assert.match(a.why, /^[^|]+\|[^|]+$/, k);
+    for (const f of a.fields ?? []) { assert.match(f.l, /^[^|]+\|[^|]+$/, k); assert.ok(f.ty); if (/^sex/i.test(f.l)) assert.deepEqual(f.o.map(en).sort(), ['Female', 'Male']); }
+  }
+});
+
+// ---- patients in line and consultation
+
+const entry = { entryId: X, patientId: P1, pointNameEn: 'Room 1', pointNameFr: 'Salle 1', state: 'WAITING', revision: 4, queueNumber: 7, emergency: false, waitedMinutes: 12, ageYears: 30, administrativeSex: 'female', queuedAt: '2026-12-23T08:00:00Z' };
+test('the line shows names, number and state', async () => {
+  hospital({ ...names, 'GET clinical/triage/consultation-queue': { entries: [entry] } });
+  const [r] = await SCREENS['w-patient-queue'].list.load(c);
+  assert.equal(r.title, 'TEST PATIENT ONE'); assert.match(r.sub, /No\. 7 · Room 1/); assert.equal(r.status.label, 'Waiting|En attente');
+});
+test('the line still shows when names may not be read, without a full id', async () => {
+  hospital({ 'GET clinical/triage/consultation-queue': { entries: [entry] }, 'GET clinical/clinical/patients/names': [403, {}] });
+  const [r] = await SCREENS['w-patient-queue'].list.load(c);
+  assert.match(r.title, /ref\. 11111111$/);
+});
+test('calling a patient sends the revision and the key, the same on a retry, and a refusal is thrown', async () => {
+  const route = `POST clinical/triage/consultation-queue/${X}`;
+  let n = 0;
+  const calls = hospital({ [route]: () => (n++ ? { revision: 5 } : 'no answer') });
+  await assert.rejects(send('w-patient-queue', 'Call patient', { row: entry }));
+  await send('w-patient-queue', 'Call patient', { row: entry });
+  assert.deepEqual(calls[0].body, { action: 'CALL', expectedRevision: 4, commandId: KEY });
+  assert.deepEqual(calls[1].body, calls[0].body); assert.equal(calls[1].key, KEY);
+  hospital({ [route]: [409, { code: 'stale_revision' }] });
+  await assert.rejects(send('w-patient-queue', 'Call patient', { row: entry }), (e) => e.status === 409 && /refresh/.test(e.message));
+});
+test('starting opens the consultation; its buttons open the working screen on the right panel', async () => {
+  hospital({ [`POST clinical/triage/consultation-queue/${X}`]: { revision: 5 } });
+  const o = await send('w-patient-queue', 'Start consultation|Commencer la consultation', { row: entry });
+  assert.equal(o.open, `/(staff)/consult/${X}`);
+  const seen = { id: X, title: '', raw: { ...entry, state: 'IN_CONSULTATION' } }, b = SCREENS.consult.rowActions;
+  assert.equal(b.Prescribe.href(seen, c), `/(staff)/consult/${X}?focus=rx`);
+  assert.equal(b.Prescribe.when(seen), true); assert.equal(b.Prescribe.when({ ...seen, raw: entry }), false);
+});
+
+// ---- HAZ-04: the program never answers a safety question for the prescriber
+
+const order = { entry: { id: X, versionNo: 1 }, priority: 'routine', dose: {}, route: {}, frequency: {}, asNeeded: false, dispenseQuantity: {} };
+const rx = (screen) => ({
+  'POST clinical/medication/orders': { orderId: X }, [`GET clinical/medication/orders/${X}`]: { status: 'DRAFT', version: 1, currentRevision: 1 },
+  [`GET clinical/medication/orders/${X}/interaction-screen`]: screen, [`POST clinical/medication/orders/${X}/authorize`]: {},
+});
+test('without the doctor’s tick the prescription stays a draft and nothing says interactions were checked', async () => {
+  const calls = hospital(rx({ acknowledgementRequired: true }));
+  const r = await prescribeMedication({ patientId: P1, encounterId: E1 }, order, KEY, {});
+  assert.equal(r.sent, false); assert.equal(r.reason, 'interaction_not_acknowledged');
+  assert.ok(!calls.some((x) => x.path.endsWith('/authorize'))); assert.ok(!JSON.stringify(calls).includes(INTERACTION_ACK));
+});
+test('with the tick the acknowledgement is sent; when none is needed none is claimed', async () => {
+  let calls = hospital(rx({ acknowledgementRequired: true }));
+  assert.equal((await prescribeMedication({ patientId: P1, encounterId: E1 }, order, KEY, { interactionsChecked: true })).sent, true);
+  assert.equal(calls.at(-1).body.interactionAcknowledgement, INTERACTION_ACK);
+  calls = hospital(rx({}));
+  await prescribeMedication({ patientId: P1, encounterId: E1 }, order, KEY, { interactionsChecked: true });
+  assert.ok(!('interactionAcknowledgement' in calls.at(-1).body));
+});
+
+// ---- results
+
+test('results: critical first, my validated ones, not those already read or of a colleague', async () => {
+  const lab = (orderId, orderedBy, status = 'VERIFIED') => ({ kind: 'lab', orderId, patientId: P1, status, code: 'FBC', display: 'Full blood count', orderedAt: '2026-12-22T08:00:00Z', orderedBy });
+  hospital({
+    ...names, 'GET clinical/clinical/lab/critical/open': { notifications: [{ notificationId: X, orderId: 'o9', patientId: P1, analyteCode: 'POTASSIUM', value: '6.8', unit: 'mmol/L', createdAt: '2026-12-23T08:00:00Z' }] },
+    'GET clinical/imaging/worklists/results': [403, {}], 'GET clinical/clinical/orders/search': { items: [lab('o1', 'staff-1'), lab('o2', 'other'), lab('o3', 'staff-1'), lab('o4', 'staff-1', 'COLLECTED')] },
+    'GET clinical/clinical/orders/result-reviews': { items: [{ source: 'LAB', sourceId: 'o3' }] },
+  });
+  const r = await SCREENS['w-results-inbox'].list.load(c);
+  assert.deepEqual(r.map((x) => x.raw.sourceId), ['o9', 'o1']); assert.equal(r[0].status.label, 'Critical|Critique');
+});
+test('a failing results service is an error, never an empty inbox', async () => {
+  hospital({ ...names, 'GET clinical/clinical/lab/critical/open': [500, {}], 'GET clinical/imaging/worklists/results': { items: [] }, 'GET clinical/clinical/orders/search': { items: [] }, 'GET clinical/clinical/orders/result-reviews': { items: [] } });
+  await assert.rejects(SCREENS['w-results-inbox'].list.load(c));
+});
+test('a critical result needs the read-back tick, then is acknowledged and reviewed', async () => {
+  const raw = { source: 'LAB_CRITICAL', sourceId: 'o9', notificationId: X, patientId: P1, name: 'Potassium', critical: true }, b = SCREENS['w-results-inbox'].rowActions['Mark read and act'];
+  assert.equal(b.check({ 0: 'A', 2: '' }, c, { id: 'r', title: '', raw }).length, 1);
+  const calls = hospital({ [`POST clinical/clinical/lab/critical/${X}/acknowledge`]: {}, 'POST clinical/clinical/orders/result-reviews': {} });
+  await send('w-results-inbox', 'Mark read and act', { row: raw, values: { 0: 'TREATMENT_STARTED', 1: 'Called', 2: 'yes' } });
+  assert.deepEqual(calls[0].body, { commandId: KEY, readBackConfirmed: true, note: 'Called' });
+  assert.deepEqual(calls[1].body, { commandId: stepKey(KEY, 1), source: 'LAB_CRITICAL', sourceId: 'o9', patientId: P1, resultName: 'Potassium', critical: true, actionCode: 'TREATMENT_STARTED' });
+});
+
+// ---- the visit: ward round, discharge
+
+const visit = `clinical/clinical/patients/${P1}/encounters/${E1}`;
+const commands = (rev = 10) => { let r = rev; const seen = new Map(); return (call) => { if (!seen.has(call.key)) { assert.equal(call.body.expectedRevision, r); seen.set(call.key, ++r); } return { revision: seen.get(call.key) }; }; };
+const stay = { patientId: P1, encounterId: E1 };
+test('a ward round writes the note, then marks the patient as seen; a retry repeats the same commands', async () => {
+  let lost = true;
+  const calls = hospital({ [`GET ${visit}/summary`]: { revision: 10, stage: 'ACTIVE' }, [`POST ${visit}/commands`]: commands(), [`POST clinical/clinical/adt/encounters/${E1}/doctor-round`]: () => { if (lost) { lost = false; return 'no answer'; } return {}; } });
+  const go = () => send('w-ward-round', 'Record the round', { row: stay, values: { 0: 'Better', 1: 'Go on' } });
+  await assert.rejects(go()); const first = writes(calls).map((x) => [x.path, x.key, x.body]); calls.length = 0;
+  await go();
+  assert.deepEqual(writes(calls).map((x) => [x.path, x.key, x.body]), first);
+  assert.deepEqual(first.map((x) => x[2].operation), ['note.create_draft', 'note.write_draft', undefined]);
+  assert.equal(first[2][2].noteId, first[0][2].inputs.noteId); assert.match(first[1][2].inputs.body, /Better\n.*Go on/);
+});
+test('discharge: plan, signature, outcome, and a waiting cashier is said, not hidden', async () => {
+  const key = '3b241101-e2bb-4255-8caf-4136c5660100';
+  const calls = hospital({
+    [`GET ${visit}/summary`]: { revision: 10, stage: 'ACTIVE' }, [`POST ${visit}/commands`]: commands(), [`POST clinical/clinical/adt/encounters/${E1}/outcome`]: { outcomeId: X, status: 'PROPOSED' },
+    [`POST clinical/clinical/adt/outcomes/${X}/confirm`]: [409, { code: 'waiting_for_cashier' }],
+  });
+  const o = await send('w-inpatients', 'Discharge', { row: stay, key, values: { 0: 'Home', 1: '', 2: 'Healed' } });
+  assert.match(o.message, /not free yet/);
+  assert.deepEqual(writes(calls).slice(0, 2).map((x) => x.body.operation), ['encounter.submit_discharge_plan', 'encounter.authorize_discharge']);
+  assert.equal(writes(calls)[2].body.outcome, 'DISCHARGED');
+});
+test('a note refused by the hospital is thrown', async () => {
+  hospital({ [`GET ${visit}/summary`]: { revision: 1 }, [`POST ${visit}/commands`]: [422, { code: 'x' }] });
+  await assert.rejects(send('w-inpatients', 'Ward round note', { row: stay, key: X, values: { 0: 'a' } }), refused(422));
+});
+test('death: the three findings are the doctor’s own ticks', async () => {
+  const calls = hospital({ 'POST clinical/clinical/death-confirmations': {} });
+  await send('w-inpatients', 'Confirm death', { row: stay, values: { 0: 'yes', 1: 'yes', 2: '', 3: 'Sepsis', 4: 'Natural', 5: 'Colleague' } });
+  assert.equal(calls[0].body.noSignsOfLife, false); assert.equal(calls[0].body.manner, 'NATURAL');
+  assert.ok(SCREENS['w-inpatients'].rowActions['Confirm death'].fields.slice(0, 3).every((f) => f.ty === 'checkbox' && f.req));
+});
+test('a bed not proposed yet is proposed, then given', async () => {
+  let n = 0;
+  const calls = hospital({ [`POST clinical/clinical/beds/${X}/assignments`]: () => (n++ ? {} : [409, { code: 'bed_not_proposed' }]), [`GET ${visit}/summary`]: { revision: 10 }, [`POST ${visit}/commands`]: commands() });
+  await send('w-ward-beds', 'Admit to this ward', { row: { wardId: X, free: 1 }, key: stepKey(KEY, 900), values: { 0: `${P1}~${E1}`, 1: X } });
+  assert.deepEqual(writes(calls).map((x) => x.body.operation ?? 'assign'), ['assign', 'encounter.propose_bed', 'assign']);
+});
+
+// ---- orders and referrals
+
+test('a laboratory order carries the visit, test, priority and key', async () => {
+  const calls = hospital({ 'POST clinical/clinical/lab/orders': { id: X } });
+  await send('w-orders-prescriptions', 'New laboratory order', { page: true, values: { 0: `${P1}~${E1}`, 1: 'FBC', 2: 'Urgent', 3: 'Fever' } });
+  assert.deepEqual(calls[0].body, { commandId: KEY, patientId: P1, encounterId: E1, priority: 'URGENT', tests: ['FBC'], indication: 'Fever' }); assert.equal(calls[0].key, KEY);
+});
+test('blood: consent is the doctor’s own answer, never assumed', async () => {
+  const calls = hospital({ 'POST operations/operations/M15/requests': {} });
+  await send('w-orders-prescriptions', 'Transfusion request', { page: true, values: { 0: P1, 1: 'Red cells', 2: '2', 3: 'Routine', 4: 'Anaemia', 5: 'No', 6: '' } });
+  assert.equal(calls[0].body.consentRecorded, false); assert.equal(calls[0].body.product, 'PACKED_RED_CELLS'); assert.equal(calls[0].body.units, 2);
+});
+test('stopping: the right route per kind, only while it can be stopped, refusal thrown', async () => {
+  const stop = SCREENS['w-orders-prescriptions'].rowActions['Stop this order'], raw = { kind: 'lab', id: X, status: 'REQUESTED', patientId: P1 };
+  assert.equal(stop.when({ raw }), true); assert.equal(stop.when({ raw: { ...raw, status: 'VERIFIED' } }), false);
+  hospital({ [`GET clinical/clinical/lab/orders/${X}`]: { version: 3 }, [`POST clinical/clinical/lab/orders/${X}/cancel`]: [409, { code: 'order_state' }] });
+  await assert.rejects(send('w-orders-prescriptions', 'Stop this order', { row: raw, values: { 0: 'Patient refuses' } }), (e) => e.status === 409 && /laboratory/.test(e.message));
+});
+test('a referral is signed and sent in two steps; a refusing patient closes it', async () => {
+  const path = `POST referrals/referrals/registers/cases/${X}/step`, raw = { id: X, status: 'NEW', version: 1, form: {} };
+  let calls = hospital({ [path]: {} });
+  await send('w-referrals', 'Send referral', { row: raw, values: { 0: 'Yes', 1: '' } });
+  assert.deepEqual(calls.map((x) => [x.body.step, x.body.expectedVersion]), [['a0', 1], ['a1', 2]]); assert.notEqual(calls[0].key, calls[1].key);
+  calls = hospital({ [path]: {} });
+  await send('w-referrals', 'Send referral', { row: raw, values: { 0: 'No', 1: 'Prefers to stay' } });
+  assert.deepEqual(calls.map((x) => x.body), [{ expectedVersion: 1, step: 'a2', note: 'Prefers to stay' }]);
+});
+
+// ---- maternity
+
+const mat = ctx('maternity');
+test('partograph: values reach the labour as numbers, a refusal is thrown', async () => {
+  const path = `POST clinical/clinical/maternity/labours/${X}/readings`, values = { 0: '140', 1: '6', 2: '3', 3: '120', 4: '80', 5: 'Clear' };
+  let calls = hospital({ [path]: { alert: null } });
+  await send('w-labour-ward', 'Record partograph', { row: { labourId: X }, values, desk: mat });
+  assert.deepEqual(calls[0].body, { commandId: KEY, dilationCm: 6, fetalHeartRate: 140, contractionsPer10Min: 3, bloodPressure: '120/80', note: 'Waters: Clear' });
+  calls = hospital({ [path]: [409, { code: 'labour_closed' }] });
+  await assert.rejects(send('w-labour-ward', 'Record partograph', { row: { labourId: X }, values, desk: mat }), (e) => /already closed/.test(e.message));
+});
+test('birth: grams, sex and outcome as typed', async () => {
+  const calls = hospital({ [`POST clinical/clinical/maternity/labours/${X}/birth`]: {} });
+  await send('w-labour-ward', 'Record the birth', { row: { labourId: X }, desk: mat, values: { 0: 'Vacuum', 1: 'Born alive', 2: 'Female', 3: '3,2', 4: '8', 5: '9', 6: '300', 7: 'Yes', 8: '00:01', 9: 'No' } });
+  const b = calls[0].body;
+  assert.equal(b.weightGrams, 3200); assert.equal(b.babySex, 'F'); assert.equal(b.mode, 'ASSISTED'); assert.equal(b.lastBaby, true); assert.ok(Date.parse(b.bornAt) <= Date.now());
+});
+test('a caesarean decision calls theatre at once', async () => {
+  const calls = hospital({ [`POST clinical/clinical/maternity/labours/${X}/caesarean`]: {} });
+  await send('w-labour-ward', 'Decide delivery', { row: { labourId: X, patientId: P1 }, values: { 0: 'Caesarean section', 1: 'Fetal distress', 2: 'yes' } });
+  assert.equal(calls[0].body.indication, 'Fetal distress');
+});
+test('pregnancy: this one counts, due date from the last period, HIV as answered', async () => {
+  const calls = hospital({ 'POST clinical/clinical/maternity/pregnancies': { pregnancyId: X }, [`POST clinical/clinical/maternity/pregnancies/${X}/background`]: {} });
+  await send('w-antenatal-anc-', 'Register a pregnancy', { page: true, desk: mat, values: { 0: P1, 1: '01/11/2026', 2: '2', 3: '1', 4: 'O+', 5: 'Not tested', 6: 'Low', 7: '' } });
+  assert.equal(calls[0].body.gravida, 3); assert.equal(calls[0].body.para, 1); assert.equal(calls[0].body.dueDate, '2027-08-08'); assert.equal(calls[1].body.hivStatus, 'NOT_TESTED'); assert.ok(!('risk' in calls[1].body));
+});
+
+// ---- programmes
+
+const prg = ctx('programmes');
+test('fever then test, and no test line when none was done', async () => {
+  const routes = { 'POST programmes/programmes/registers/fever': { id: X }, 'POST programmes/programmes/registers/mtest': { id: X } }, values = { 0: P1, 1: '38,6', 2: '3', 3: 'Rapid test', 4: 'Positive', 5: 'None', 6: '', 7: 'Low' };
+  let calls = hospital(routes);
+  await send('w-prg-malaria', 'Fever screening and test', { page: true, desk: prg, values });
+  assert.deepEqual(calls.map((x) => x.body.values), [{ patientRef: P1, temperature: 38.6, feverDays: 3, risk: 'LOW' }, { patientRef: P1, test: 'RAPID_TEST', result: 'POSITIVE' }]);
+  calls = hospital(routes);
+  await send('w-prg-malaria', 'Fever screening and test', { page: true, desk: prg, values: { ...values, 3: 'Not done', 4: '' } });
+  assert.equal(calls.length, 1);
+});
+test('a notifiable case is recorded and passed on for approval; a refusal is thrown', async () => {
+  const path = 'POST programmes/programmes/registers/notify', values = { 0: 'Cholera', 1: P1, 2: '20/12/2026', 3: 'Suspected', 4: 'Village', 5: 'Yes' };
+  const calls = hospital({ [path]: { id: X, version: 1 }, [`POST programmes/programmes/registers/notify/${X}/a0`]: {} });
+  await send('w-prg-surveillance', 'Report a notifiable case', { page: true, desk: prg, values });
+  assert.equal(calls[0].body.values.onset, '2026-12-20'); assert.deepEqual(calls[1].body, { expectedVersion: 1, reason: null });
+  hospital({ [path]: [403, { error: 'forbidden' }] });
+  await assert.rejects(send('w-prg-surveillance', 'Report a notifiable case', { page: true, desk: prg, values }), refused(403));
+});
+test('a zero week must be said to be zero', () => {
+  const check = SCREENS['w-prg-surveillance'].actions['Weekly report'].check;
+  assert.equal(check({ 1: '0', 2: '0', 3: 'No' }).length, 1); assert.equal(check({ 1: '0', 2: '0', 3: 'Yes' }).length, 0); assert.equal(check({ 1: '2', 2: '0', 3: 'Yes' }).length, 1);
+});
+
+// ---- home
+
+test('home shows only what needs doing, skips what may not be seen, and says when nothing could be read', async () => {
+  hospital({ 'GET clinical/triage/consultation-queue': { entries: [entry] }, 'GET clinical/clinical/lab/critical/open': [403, {}], 'GET clinical/imaging/worklists/results': { items: [] }, 'GET scheduling/scheduling/follow-ups': [] });
+  assert.deepEqual((await HOME.doctor(c)).map((l) => [l.screen, l.count]), [['w-patient-queue', 1]]);
+  hospital({ 'GET clinical/triage/consultation-queue': [500, {}], 'GET clinical/clinical/lab/critical/open': [500, {}], 'GET clinical/imaging/worklists/results': [500, {}], 'GET scheduling/scheduling/follow-ups': [500, {}] });
+  await assert.rejects(HOME.doctor(c));
+});
+
+// ---- a retry after a lost answer is the same command
+
+const lostOnce = (answer) => { let n = 0; return () => (n++ ? answer : 'no answer'); };
+test('stopping a medicine again after a lost answer sends the very same command', async () => {
+  let version = 3;
+  const list = `GET clinical/medication/patients/${P1}/orders`, path = `POST clinical/medication/orders/${X}/transition`, again = lostOnce({});
+  const calls = hospital({ [list]: () => ({ items: [{ orderId: X, version }] }), [path]: (c1) => { version = 4; return again(c1); } });
+  const key = 'a1b241101-stop', go = () => send('w-orders-prescriptions', 'Stop this order', { row: { kind: 'medication', id: X, patientId: P1, status: 'AUTHORIZED' }, values: { 0: 'Patient refuses' }, key });
+  await assert.rejects(go()); await go();
+  const [a, b] = writes(calls);
+  assert.equal(a.body.ifVersion, 3); assert.deepEqual(b.body, a.body); assert.equal(b.key, a.key);
+});
+test('a programme visit recorded again after a lost answer does not close the visit it has just planned', async () => {
+  let planned = ['f1'], lose = true;
+  const calls = hospital({
+    'GET specialty/specialty/episodes/e1': () => ({ followups: planned.map((id) => ({ id, status: 'SCHEDULED' })) }),
+    'POST specialty/specialty/followups/f1/resolve': () => { planned = planned.filter((x) => x !== 'f1'); return {}; },
+    'POST specialty/specialty/episodes/e1/followups': () => { planned = ['f2']; if (lose) { lose = false; return 'no answer'; } return {}; },
+  });
+  const go = () => send('programmes:w-follow-ups', 'Record the visit', { row: { id: 'e1', status: 'TREATMENT_FOLLOWUP' }, values: { 0: 'Seen, continues', 1: '24/01/2027' }, key: 'b2b24110-visit' });
+  await assert.rejects(go()); await go();
+  assert.ok(!calls.some((x) => x.path.includes('/followups/f2/')));
+  const [r1, p1, r2, p2] = writes(calls);
+  assert.deepEqual([r2.path, r2.key, r2.body], [r1.path, r1.key, r1.body]); assert.deepEqual([p2.key, p2.body], [p1.key, p1.body]);
+});
+test('two critical imaging alerts keep their own command ids when the send is repeated', async () => {
+  const alerts = [{ alertId: 'a1', status: 'OPEN', canAcknowledge: true, version: 1 }, { alertId: 'a2', status: 'OPEN', canAcknowledge: true, version: 1 }], again = lostOnce({});
+  const calls = hospital({
+    'GET clinical/imaging/requests/r1': () => ({ criticalAlerts: alerts.map((x) => ({ ...x })) }),
+    'POST clinical/imaging/critical-alerts/a1/acknowledge': () => { alerts[0].status = 'ACKNOWLEDGED'; return {}; }, 'POST clinical/imaging/critical-alerts/a2/acknowledge': again,
+    'POST clinical/imaging/reports/v1/acknowledge': {}, 'POST clinical/clinical/orders/result-reviews': {},
+  });
+  const go = () => send('w-results-inbox', 'Mark read and act', { row: { source: 'IMAGING', sourceId: 'r1', versionId: 'v1', patientId: P1, name: 'CT', critical: true }, values: { 0: 'SEEN', 1: '', 2: 'yes' }, key: KEY });
+  await assert.rejects(go()); await go();
+  const [first, second] = calls.filter((x) => x.path.includes('/a2/'));
+  assert.equal(second.key, first.key);
+});
+test('hold or stop from the consultation: a retry has the same body', async () => {
+  const { transition } = await app('src/medOrders/api.ts');
+  const calls = hospital({ [`POST clinical/medication/orders/${X}/transition`]: lostOnce({}) }), o = { orderId: X, version: 2 };
+  await assert.rejects(transition(o, 'HOLD', 'CLINICAL_DECISION'));
+  await new Promise((r) => setTimeout(r, 5));
+  await transition({ ...o, version: 3 }, 'HOLD', 'CLINICAL_DECISION');
+  assert.deepEqual(calls[1].body, calls[0].body);
+});
+test('a note saved again after a lost answer stays one note', async () => {
+  const { createNote } = await app('src/notes/api.ts');
+  let revision = 1, lose = true; const seen = new Set();
+  const calls = hospital({
+    [`GET ${visit}/summary`]: () => ({ revision }),
+    [`POST ${visit}/commands`]: (x) => {
+      if (x.body.operation === 'note.create_draft' && seen.has(x.body.inputs.noteId) && !seen.has(x.key)) return [409, { code: 'conflict' }];
+      if (!seen.has(x.key)) { revision += 1; seen.add(x.key); seen.add(x.body.inputs.noteId); }
+      if (x.body.operation === 'note.write_draft' && lose) { lose = false; return 'no answer'; }
+      return { revision };
+    },
+  });
+  await assert.rejects(createNote(P1, E1, 'Round', 'Better', 'entry-1'));
+  const id = await createNote(P1, E1, 'Round', 'Better', 'entry-1');
+  assert.deepEqual([...new Set(writes(calls).map((x) => x.body.inputs.noteId))], [id]);
+  assert.equal(writes(calls).filter((x) => x.body.operation === 'note.create_draft').length, 1);
+  assert.notEqual(await createNote(P1, E1, 'Round', 'Better', 'entry-2'), id);
+});
+
+// ---- plain words, allergies and results
+
+test('a refusal or a failing server never shows a code or a raw message, in English and French', async () => {
+  const { ApiError } = await app('src/api/client.ts');
+  const { errorText, codeText } = await app('src/consult/text.ts'), { referralError } = await app('src/referrals/text.ts');
+  for (const lang of ['en', 'fr']) for (const status of [0, 400, 403, 404, 409, 412, 422, 429, 500, 503]) for (const say of [errorText, referralError]) {
+    const text = say(new ApiError(status, `Request failed (${status})`, { status, code: 'some_new_code', error: 'some_new_code' }), lang);
+    assert.ok(text.length > 10); assert.doesNotMatch(text, /Request failed|some_new_code|_/, `${lang} ${status}`);
+  }
+  assert.doesNotMatch(codeText('some_new_code', 'fr'), /_/);
+  assert.doesNotMatch(errorText(new TypeError('undefined is not a function'), 'fr'), /undefined/);
+  assert.match(errorText(new ApiError(409, 'Request failed (409)', { code: 'duplicate_active_entry' }), 'en'), /already/);
+});
+test('refuted, wrong and resolved allergies are not shown as live; an active one always is', async () => {
+  const { liveAllergies } = await app('src/consult/orders.ts');
+  const e = (allergyId, clinicalStatus, verificationStatus) => ({ allergyId, clinicalStatus, verificationStatus });
+  const list = [e('1', 'active', 'confirmed'), e('2', 'resolved', 'confirmed'), e('3', 'active', 'refuted'), e('4', null, 'entered-in-error'), e('5', 'inactive', 'confirmed'), e('6', null, null)];
+  assert.deepEqual(liveAllergies(list).map((x) => x.allergyId), ['1', '6']);
+});
+test('a decimal comma is a number; anything else is not', async () => {
+  const { decimal } = await app('src/consult/orders.ts');
+  assert.equal(decimal('2,5'), '2.5'); assert.equal(decimal(' 10 '), '10'); assert.equal(decimal('1,2,3'), null); assert.equal(decimal('two'), null); assert.equal(decimal(''), null);
+});
+test('a result outside the normal values, or not evaluated, is never called normal', async () => {
+  const { flagText } = await app('src/consult/text.ts');
+  assert.equal(flagText('within_reference', 'en'), 'Normal');
+  for (const f of ['outside_reference', 'critical_high', undefined, 'not_evaluated']) assert.doesNotMatch(flagText(f, 'en'), /^Normal$/);
+  assert.equal(flagText('critical_low', 'fr'), 'CRITIQUE');
+  const { getLabOrder } = await app('src/g6/api.ts');
+  hospital({ 'GET clinical/clinical/lab/orders/o1': { orderId: 'o1', patientId: P1, priority: 'ROUTINE', status: 'PROCESSED', testCodes: ['FBC'] },
+    'GET clinical/clinical/lab/orders/o1/results': { results: [['HB', 'OUTSIDE_REFERENCE'], ['WBC', 'WITHIN_REFERENCE'], ['PLT', 'NOT_EVALUATED']].map(([analyteCode, interpretation]) => ({ resultId: analyteCode, testCode: 'FBC', analyteCode, valueNumeric: 5, interpretation, status: 'ENTERED' })) } });
+  assert.deepEqual((await getLabOrder('o1')).items.map((i) => i.flags?.[Object.keys(i.result)[0]] ?? null), ['A', 'N', null]);
+});
+test('an answer without any code gets the words for its status', async () => {
+  const { ApiError } = await app('src/api/client.ts'), { errorText } = await app('src/consult/text.ts');
+  assert.match(errorText(new ApiError(404, 'Request failed (404)', {}), 'en'), /Not found/);
+});
+test('the refusal reason is read from {code} and from {error}', async () => {
+  const { ApiError } = await app('src/api/client.ts'), { codeOf } = await app('src/consult/orders.ts'), { errorText } = await app('src/consult/text.ts');
+  assert.equal(codeOf(new ApiError(409, '', { code: 'stale_version' })), 'stale_version');
+  assert.equal(codeOf(new ApiError(409, '', { error: 'stale_version' })), 'stale_version');
+  assert.equal(codeOf(new ApiError(409, '', { error: { message: 'x' } })), 'unavailable');
+  assert.match(errorText(new ApiError(409, 'Request failed (409)', { error: 'stale_version' }), 'en'), /Reload and try again/);
+});

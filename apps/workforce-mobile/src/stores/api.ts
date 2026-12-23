@@ -15,7 +15,7 @@ const O = 'operations';
 export type Balance = { lot: string; bin: string; onHand: number; reserved: number; held: number; available: number; version: number };
 export const balances = (item: OpsItem) => mx.get<Balance[]>(O, `${O}/M22/items/${seg(item.id)}/balances`);
 
-export type ProcLine = { lineNo: number; description: string; quantity: number; unitPriceMinor: number };
+export type ProcLine = { lineNo: number; description: string; quantity: number; unitPriceMinor: number; stockItemId?: string | null };
 export type ProcSummary = {
   itemId: string; status: string; aggregateVersion: number; lines: ProcLine[]; orderedMinor: string; acceptedMinor: string;
   receipts: { receipt_ref: string; received_at: string; line_no: number; quantity_received: number; quantity_accepted: number; condition_code: string }[];

@@ -191,9 +191,9 @@ mkdir -p "$OUT/scheduling-core/identity-proof-keys"
 openssl pkey -in "$OUT/clinical-core/identity-proof.pk8" -pubout -out "$OUT/scheduling-core/identity-proof-keys/synthetic-proof-1.pem"
 printf "export MEDICURIA_IDENTITY_PROOF_KEY_FILE='/run/medicuria/identity-proof.pk8'\nexport MEDICURIA_IDENTITY_PROOF_KEY_ID='synthetic-proof-1'\n" >> "$OUT/clinical-core/service.env"
 printf "export MEDICURIA_SCHEDULING_IDENTITY_PROOF_KEYS_DIR='/run/medicuria/identity-proof-keys'\n" >> "$OUT/scheduling-core/service.env"
-# SYNTHETIC policy lines for the M32 port (capability|purpose|recipient|operation). A real deployment supplies its own governed mapping.
+# Policy lines for the M32 port (capability|purpose|recipient|operation): the consent the registration desk records (privacy-core CareConsents).
 for R in patient.demographics encounter.summary encounter.audit note.read observation.read; do
-  printf '%s|SYNTHETIC_E2E_CARE|SYNTHETIC_CARE_TEAM|READ\n' "$R"
+  printf '%s|CARE|CARE_TEAM|READ\n' "$R"
 done > "$OUT/clinical-core/m32_policy.txt"
 
 # Issuer client and synthetic staff personas: key|label|sub|tenant|facility|cell|aud|profile|perms. Per-persona tokens: services have different claim contracts.
@@ -593,7 +593,7 @@ printf "export MEDICURIA_TEST_LOOKUP_INDEXER_DB_PASSWORD='%s'\n" "$INDEXER_PW" >
 OUTBOX_PW=$(hex)
 printf 'medicuria_outbox_dispatcher %s\n' "$OUTBOX_PW" >> "$OUT/db/helper_roles"
 printf "export MEDICURIA_OUTBOX_DB_PASSWORD='%s'\n" "$OUTBOX_PW" >> "$OUT/clinical-core/service.env"
-# M07 to M26 delivery: its own restricted login, its own secrets, and the single consent policy line it may use. SYNTHETIC policy codes only.
+# M07 to M26 delivery: its own restricted login, its own secrets, and the single consent policy line it may use: the consent for care, as above.
 RELAY_PW=$(hex)
 printf 'medicuria_nutrition_relay %s\n' "$RELAY_PW" >> "$OUT/db/helper_roles"
 mkdir -p "$OUT/m07-nutrition-delivery"
@@ -601,7 +601,7 @@ cp "$TMP/truststore.p12" "$TMP/ca.pem" "$OUT/m07-nutrition-delivery/"
 printf '%s' "$RELAY_PW" > "$OUT/m07-nutrition-delivery/db_password"
 printf '%s' "$NUTRIWRITER_SECRET" > "$OUT/m07-nutrition-delivery/writer_client_secret"
 printf '%s' "$NUTRI_M32_SECRET" > "$OUT/m07-nutrition-delivery/m32_client_secret"
-printf 'allergy:feed|SYNTHETIC_E2E_CARE|SYNTHETIC_CARE_TEAM|READ\n' > "$OUT/m07-nutrition-delivery/m32_policy.txt"
+printf 'allergy:feed|CARE|CARE_TEAM|READ\n' > "$OUT/m07-nutrition-delivery/m32_policy.txt"
 {
   printf "export JAVA_OPTS='%s -Djavax.net.ssl.trustStore=/run/medicuria/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=%s'\n" "$JAVA_OPTS_COMMON" "$TRUST_PASS"
   printf "export MEDICURIA_NUTRITION_RELAY_CELL='%s' MEDICURIA_NUTRITION_RELAY_TENANT='%s' MEDICURIA_NUTRITION_RELAY_FACILITY='%s' MEDICURIA_NUTRITION_RELAY_WRITER_ACTOR='%s'\n" "$CELL" "$TENANT" "$FACILITY" "$NUTRIWRITER"
@@ -639,9 +639,10 @@ printf '%s' "$AUDIT_READER_PW" > "$OUT/audit-relay/reader_password"
   printf '"token":{"endpoint":"%s/token","clientId":"medicuria-synthetic-audit-relay","clientSecretFile":"/run/medicuria/client_secret","audience":"medicuria-synthetic-audit"},' "$ISSUER"
   printf '"signing":{"keyId":"synthetic-audit-relay-1","privateKeyFile":"/run/medicuria/signing.pk8"},"auditBaseUrl":"http://audit-core:8097","sources":['
   sep=
-  for pair in $(sed -n 's/.*"key": *"\([^"]*\)".*"service": *"\([^"]*\)".*/\1|\2/p' /services/audit-relay/config/sources.json); do
+  for pair in $(audit_sources /services/audit-relay/config/sources.json); do
+    made_later "${pair#*|}" && continue
     database=$(db_for_service "${pair#*|}") || exit 1
-    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"medicuria_audit_relay_reader","passwordFile":"/run/medicuria/reader_password"}' "$sep" "${pair%|*}" "$database"
+    printf '%s' "$sep"; audit_source_json "${pair%|*}" "$database"
     sep=,
   done
   printf ']}'

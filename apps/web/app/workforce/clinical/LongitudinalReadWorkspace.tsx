@@ -7,7 +7,7 @@ import {stateLabel} from "../../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {interpretationText} from "../../../lib/observations/source-reasons.mjs";
 import {filterByTimeRange} from "../../../lib/observations/vitals-trend";
-import {Badge,Button,FacilityDateTimeInput,Field,Panel,PanelAction,SearchFilterBar,StateMessage,WorklistTable,type Column,type StateProps} from "../../../components/dashboards/kit";
+import {Badge,Button,FacilityDateTimeInput,Field,Panel,PanelAction,SearchFilterBar,WorklistTable,type Column,type StateProps} from "../../../components/dashboards/kit";
 import {PatientContextBar,takeHandedPatient,type PatientVisit} from "../../../components/encounters/PatientContext";
 import type {EncounterRow} from "../../../components/shared-pickers/pickers";
 import {staffName,useStaffNames} from "../../../components/notes/use-staff-names";

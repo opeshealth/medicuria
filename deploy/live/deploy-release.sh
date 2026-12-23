@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Live (app.medicuria.com) deploy of one commit from PREBUILT GHCR images. Runs ON the server; nothing is compiled there.
-#   bash deploy/live/deploy-release.sh <full-sha>
+#   bash deploy/live/deploy-release.sh <full-sha> [--images-local] [--dry-run | --rehearse ...]
+# --images-local: the images were made here by build-images.sh; no login, no registry, no token.
 # Run it from the release folder of that commit: /opt/medicuria/releases/<sha> (git archive of exactly <sha>, LF endings).
 # Order: GHCR login from a token file -> keep the running images as :pre-<sha> -> deploy/release/deploy.sh --target live
 #   (pg_dumpall + secrets backup, pull, migrations, swap one service at a time with readiness, overlap where safe,
@@ -31,7 +32,9 @@ fi
 
 # ---- 1. registry login (token from a file, never on the command line or in the log)
 LOGGED_IN=0
-if [ -r "$TOKEN_FILE" ]; then
+case " $* " in *" --images-local "*) LOCAL=1 ;; *) LOCAL=0 ;; esac
+if [ "$LOCAL" = 1 ]; then echo "images made on this server: no registry is asked"
+elif [ -r "$TOKEN_FILE" ]; then
   perm=$(stat -c %a "$TOKEN_FILE")
   case "$perm" in 600|400) ;; *) echo "refused: $TOKEN_FILE must be mode 600 or 400 (is $perm)" >&2; exit 1 ;; esac
   user=${MEDICURIA_GHCR_USER:-$(cat "$USER_FILE" 2>/dev/null || true)}
@@ -43,6 +46,9 @@ else
 fi
 cleanup() { [ "$LOGGED_IN" = 1 ] && docker logout ghcr.io >/dev/null 2>&1 || true; }
 trap cleanup EXIT
+
+# A dry run lists what would happen, a rehearsal works on a copy of its own: no tag, no backup, no link.
+case " $* " in *" --dry-run "*|*" --rehearse "*) bash "$REPO/deploy/release/deploy.sh" "$SHA" --target live "$@"; exit ;; esac
 
 # ---- 2. keep what runs now as :pre-<sha>, so rollback never needs a pull or a rebuild and a prune never deletes it
 echo "== tagging running images as :pre-$SHA"

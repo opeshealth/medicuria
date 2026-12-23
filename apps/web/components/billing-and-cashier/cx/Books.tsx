@@ -5,6 +5,7 @@
  * (a mistake is reversed), a bill is approved by someone other than the person who recorded it, and a closed reconciliation never changes.
  * A drawn step with no server part stays drawn and disabled, its reason readable by screen readers.
  */
+import {shownPatientNumber} from "../../../lib/registry/patient-number.mjs";
 import {DateInput} from "../../ui/DateInput";
 import {useEffect,useMemo,useState} from "react";
 import {ChevronLeft,ChevronRight} from "lucide-react";
@@ -194,7 +195,7 @@ export function Ledger(){
   // The drawn five columns for the three kinds: debit = what was billed, credit = what was paid, settled or credited. A supplier's draft bills are not in the books.
   const rows=listOf(sub.data?.items).map(r=>subKind==="INSURERS"?{n:str(payers.find(p=>str(p.id)===str(r.payerRef))?.name)||"—",k:str(r.payerRef).length===36?str(r.payerRef).slice(0,8).toUpperCase():str(r.payerRef),d:numv(r.allocatedMinor),c:numv(r.settledMinor)}
    :subKind==="SUPPLIERS"?{n:str(r.vendorName),k:"—",d:numv(r.unpaidMinor)+numv(r.paidMinor),c:numv(r.paidMinor)}
-   :{n:str(r.patientName)||"—",k:str(r.patientRef).slice(0,8).toUpperCase(),d:numv(r.invoicedMinor),c:numv(r.paidMinor)+numv(r.creditedMinor)});
+   :{n:str(r.patientName)||"—",k:shownPatientNumber(str(r.patientRef)),d:numv(r.invoicedMinor),c:numv(r.paidMinor)+numv(r.creditedMinor)});
   const sum=(k:(r:typeof rows[number])=>number)=>rows.reduce((s,r)=>s+k(r),0);
   body=<Card><div className="cx-chips bare" role="group" aria-label={w("Patients, insurers, suppliers")}>{[["PATIENTS","Patients"],["INSURERS","Insurers"],["SUPPLIERS","Suppliers"]].map(([k,l])=><button key={k} type="button" aria-pressed={subKind===k} onClick={()=>setSubKind(k)}>{w(l)}</button>)}</div>
    {sub.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>

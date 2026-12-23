@@ -58,7 +58,7 @@ export function RostersWaitingCard(){
   {st.failure?<Refused failure={st.failure} retry={load}/>:!st.data?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:st.data.items.length?
    <DwTable label={title} cols={[t("Department","Service"),t("Period","Période"),t("Sent by","Envoyé par"),t("Shifts","Vacations"),""]} keys={st.data.items.map(x=>x.id)}
     rows={st.data.items.map(x=>[<b key="d">{x.departmentName}</b>,<span key="w">{week(x)}{x.revision>1&&<small>{t("Revision","Révision")} {x.revision}</small>}</span>,
-     <span key="s">{x.submittedByName??t("name not shown","nom non affiché")}<small>{[as(x.submittedAs),x.submittedAt?showTime(x.submittedAt):""].filter(Boolean).join(" · ")}</small></span>,
+     <span key="s">{x.submittedByName??t("Name not shown","Nom non affiché")}<small>{[as(x.submittedAs),x.submittedAt?showTime(x.submittedAt):""].filter(Boolean).join(" · ")}</small></span>,
      <span key="n">{x.shiftCount} {x.vacancies>0&&<Pill tone="w">{x.vacancies} {t("with nobody","sans personne")}</Pill>}</span>,
      <span key="a" className="cx-row"><Btn label={t("Open","Ouvrir")} icon={Eye} onClick={()=>void open(x)}/><Btn kind="p" label={t("Approve","Approuver")} icon={Check} onClick={()=>decide(x,true)}/><Btn label={t("Return","Renvoyer")} icon={Undo2} onClick={()=>decide(x,false)}/></span>])}/>
    :<DwEmpty>{t("No roster is waiting for you.","Aucun planning ne vous attend.")}</DwEmpty>}
@@ -104,7 +104,7 @@ export function DepartmentPostsCard({onChanged}:{onChanged?:()=>void}){
  const is:Record<Show,(d:Posts)=>boolean>={all:()=>true,head:d=>!!gap(d)?.noHead,assistant:d=>!!gap(d)?.noAssistant,roster:d=>!!gap(d)?.noRosterNextWeek,waiting:d=>!!d.pendingId||!!d.assistantPendingId};
  const words:[Show,string][]=[["all",t("All","Tous")],["head",t("No head","Sans chef")],["assistant",t("No assistant","Sans adjoint")],["roster",t("No roster next week","Sans planning la semaine prochaine")],["waiting",t("Choice waiting","Choix en attente")]];
  const cell=(d:Posts,post:"head"|"assistant")=>{const id=post==="head"?d.headStaffId:d.assistantStaffId,holder=post==="head"?d.headName:d.assistantName,wait=post==="head"?d.pendingId:d.assistantPendingId,asked=post==="head"?d.pendingRequestedOnly:d.assistantPendingRequestedOnly;
-  return <span key={post}>{id?holder??t("name not shown","nom non affiché"):<Pill tone="w">{t("Nobody","Personne")}</Pill>}
+  return <span key={post}>{id?holder??t("Name not shown","Nom non affiché"):<Pill tone="w">{t("Nobody","Personne")}</Pill>}
    {wait&&<><small>{pending(d,post)}</small>{asked?<span className="cx-row"><Btn kind="p" label={t("Approve","Approuver")} icon={Check} onClick={()=>decide(d,post,true)}/><Btn label={t("Refuse","Refuser")} icon={X} onClick={()=>decide(d,post,false)}/></span>:<small>{t("A second person confirms it.","Une seconde personne le confirme.")}</small>}</>}</span>;};
  const list=rows.filter(is[show]);
  return <DwCard title={title}>

@@ -7,7 +7,7 @@ const GET_ROUTES=[
  new RegExp("^appointments/"+id+"$"),/^threads$/,new RegExp("^threads/"+id+"$"),
  // Files of the patient's own thread (portal V350, kept in the operations document store V1140): list and download one.
  new RegExp("^threads/"+id+"/files$"),new RegExp("^threads/"+id+"/files/"+id+"$"),
- /^bills$/,/^bills\/currency-names$/,/^preferences$/,/^corrections$/,/^time-zone$/,
+ /^bills$/,/^bills\/currency-names$/,/^preferences$/,/^corrections$/,/^record-copies$/,/^time-zone$/,
  // M03 calling: the patient's queue number today and the call to act on now ("queue number N, please go to door X").
  /^queue-status$/,
  // Read-only views: notifications, my care, and who may act for the patient (own record only).
@@ -21,7 +21,7 @@ const GET_ROUTES=[
 ];
 const POST_ROUTES=[
  /^appointments$/,new RegExp("^appointments/"+id+"/(cancel|check-in)$"),/^threads$/,
- new RegExp("^threads/"+id+"/(messages|read|files|close)$"),/^bills\/pay$/,/^preferences$/,/^corrections$/,
+ new RegExp("^threads/"+id+"/(messages|read|files|close)$"),/^bills\/pay$/,/^preferences$/,/^corrections$/,/^record-copies$/,
  // Drawing 20: My care "Mark as seen"; ask for family access and withdraw that request.
  /^care\/seen$/,/^family\/requests$/,new RegExp("^family/requests/"+id+"/withdraw$"),
  // Drawing 20 "Remove access": the patient ends a family member's access at once.

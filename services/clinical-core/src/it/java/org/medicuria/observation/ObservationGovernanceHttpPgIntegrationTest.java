@@ -69,7 +69,7 @@ final class ObservationGovernanceHttpPgIntegrationTest {
    assertFalse(call("GET",url,tok("VIEW"),null).body().contains(code),"a proposal is not a limit in force");
    assertEquals(200,call("POST","/api/v1/clinical/observation-policies/"+field(r.body(),"policyId")+"/activate",tok("CHECKER"),"{}").statusCode());
    var in=call("GET",url,tok("VIEW"),null);assertEquals(200,in.statusCode(),in.body());
-   assertTrue(in.body().contains("{\"code\":\""+code+"\",\"unit\":\"unit-x\",\"lower\":\"0.5\",\"upper\":\"300\"}"),in.body());
+   assertTrue(in.body().contains("{\"code\":\""+code+"\",\"unit\":\"unit-x\",\"lower\":\"0.5\",\"upper\":\"300\",\"ageFromMonths\":null,\"ageToMonths\":null}"),in.body());
    assertEquals(403,call("GET",url,tok("MAKER"),null).statusCode(),"needs observation.read");
   }finally{server.stop(0);}
  }

@@ -23,7 +23,7 @@ import {useDates,useStockText} from "../stock-requests/shared";
 import {Chips,Empty,Head,SearchBox,Table,cx,drawnCss as css} from "../drawn-work/DrawnWork";
 import {StockShell} from "../stock-office/StockShell";
 import {stockMoney} from "../stock-office/StockOfficeShared";
-import {rememberStockRecord} from "../stock-office/stock-office-text";
+import {rememberStockRecord,stockRecordName} from "../stock-office/stock-office-text";
 import {useStaffNames} from "../notes/use-staff-names";
 import {OFFICE_BASE} from "./StockRequestQueue";
 
@@ -48,6 +48,8 @@ function hrefOf(kind:ReadKind,id:string,ref:string):string{
  return kind==="REQUEST"?OFFICE_BASE+"/"+ref:kind==="REQUISITION"?"/workforce/procurement/purchase-requisitions/"+id:kind==="ORDER"?"/workforce/procurement/purchase-orders/"+id
   :kind==="INSPECTION"?"/workforce/stores/receiving-queue":kind==="ADJUSTMENT"?"/workforce/stores/adjustments":kind==="COUNT"?"/workforce/stores/stock-counts/"+id:"/workforce/stores/disposal";
 }
+/** The service refers to these by a piece of their internal number: here they are named by place and date. */
+const NAMED_BY_PLACE:ReadonlySet<ReadKind>=new Set<ReadKind>(["ADJUSTMENT","COUNT","DISPOSAL"]);
 /** The decision address of the kinds decided in the row (both POST {accept, commandId}; the server refuses one's own record). */
 const decisionPath=(kind:ReadKind,id:string)=>kind==="ADJUSTMENT"?"M22/stores/adjustments/"+id+"/decision":kind==="DISPOSAL"?"M22/stores/office/disposals/"+id+"/decision":null;
 
@@ -64,10 +66,10 @@ export function StockApprovalQueue(){
  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
  const name=useCallback((id:string)=>{if(!id)return "—";const p=staff.people.find(x=>x.practitionerId.toLowerCase()===id.toLowerCase());return p?.displayName??w.someone;},[staff,w]);
  const all=useMemo(()=>rows.state==="ok"?rows.value:[],[rows]);
- const items=useMemo<Item[]>(()=>all.map((r,i)=>{const k=s(r.kind) as ReadKind,id=s(r.id),ref=s(r.reference)||id.slice(0,8).toUpperCase();
+ const items=useMemo<Item[]>(()=>all.map((r,i)=>{const k=s(r.kind) as ReadKind,id=s(r.id),ref=!NAMED_BY_PLACE.has(k)&&s(r.reference)||stockRecordName(r,s(r.since)?when(s(r.since)):"");
   const what=[s(r.what),k==="REQUEST"&&r.lines!=null?w.lines(Number(r.lines)||0):"",s(r.lot),r.quantity!=null?s(r.quantity):"",s(r.reason)].filter(Boolean).join(" · ");
   return {key:k+id+i,kind:k,id,no:ref,what:what||"—",byId:s(r.askedBy),at:s(r.since),href:hrefOf(k,id,ref),urgent:r.urgent===true,
-   value:r.valueMinor!=null&&s(r.valueMinor)!==""?stockMoney(Number(r.valueMinor),s(r.currency)||null,lang):"—"};}),[all,w,lang]);
+   value:r.valueMinor!=null&&s(r.valueMinor)!==""?stockMoney(Number(r.valueMinor),s(r.currency)||null,lang):"—"};}),[all,w,lang,when]);
  const shown=useMemo(()=>{const n=q.trim().toLowerCase();return items.filter(i=>(kind==="ALL"||i.kind===kind)&&(!n||[i.no,i.what,name(i.byId)].join(" ").toLowerCase().includes(n)));},[items,kind,q,name]);
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(page,pages);
  const chips=KINDS.map(k=>({key:k,label:w.kinds[k],count:rows.state==="ok"?(k==="ALL"?items.length:items.filter(i=>i.kind===k).length):undefined}));

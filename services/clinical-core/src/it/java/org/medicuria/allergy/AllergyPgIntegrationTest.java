@@ -178,8 +178,9 @@ final class AllergyPgIntegrationTest {
   assertEquals("HAS_ALLERGIES",str("SELECT state FROM safety_input_state WHERE patient_id=? AND input_id='m07.allergy_status'",kept));
   assertEquals(before+1,rev(kept),"prescriptions already signed are assessed again");
   refused("active_entries_exist",()->svc(a).assess(a,UUID.randomUUID(),kept,"NO_KNOWN_ALLERGIES",null,"PATIENT",null,fx.now));
-  // Corrected from the kept record's chart; the entry stays with the record it was filed under.
-  svc(a).correct(a,UUID.randomUUID(),entry.allergyId(),1,withStatus(e("S1"),"confirmed","active","SYNTHETIC_REASON"),fx.now.plusSeconds(2));
+  // Corrected from the kept record's chart; the entry stays with the record it was filed under. A correction that changes nothing is refused.
+  refused("no_change",()->svc(a).correct(a,UUID.randomUUID(),entry.allergyId(),1,withStatus(e("S1"),"confirmed","active","SYNTHETIC_REASON"),fx.now.plusSeconds(2)));
+  svc(a).correct(a,UUID.randomUUID(),entry.allergyId(),1,withStatus(e("S1"),"unconfirmed","active","SYNTHETIC_REASON"),fx.now.plusSeconds(2));
   assertEquals(1L,count("SELECT count(DISTINCT patient_id) FROM allergy_intolerance_versions WHERE allergy_id=?",entry.allergyId()));
   var t2=t1.plusSeconds(60);
   var preview=new org.medicuria.registration.PatientMergeReversal(fx.scoped(maker)::open);UUID undo=UUID.randomUUID();

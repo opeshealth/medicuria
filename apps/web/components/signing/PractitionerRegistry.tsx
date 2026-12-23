@@ -106,7 +106,7 @@ export function PractitionerRegistry(){
   })();
   return()=>{live=false;};
  },[people]);
- useEffect(()=>{void operations<SigningRules>("M31/signing-settings").then(v=>setRuleCodes(uniq([...(v.settings?.operativePrivileges??[]),...(v.settings?.documentRules??[]).flatMap(r=>[...(r.authorPrivileges??[]),...(r.countersignPrivileges??[])])]))).catch(()=>setRuleCodes([]));},[]);
+ useEffect(()=>{if(!mayRead("staffNames"))return;void operations<SigningRules>("M31/signing-settings").then(v=>setRuleCodes(uniq([...(v.settings?.operativePrivileges??[]),...(v.settings?.documentRules??[]).flatMap(r=>[...(r.authorPrivileges??[]),...(r.countersignPrivileges??[])])]))).catch(()=>setRuleCodes([]));},[]);
  const send=(route:string,fields:(f:FormData)=>Record<string,unknown>|null,withCommand=true)=>(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();const form=e.currentTarget,body=fields(new FormData(form));
   if(!body){setNotice(t.failed+t.invalidDate);return;}

@@ -23,7 +23,7 @@ import static org.medicuria.portal.Rules.*;
 public class PortalStore {
  public record Reply(int status,Object body){}
  private static final Set<String> TABLES=Set.of("config_values","accounts","proxy_grants",
-  "result_releases","correction_requests","appointment_requests","message_threads","patient_preferences","proxy_requests","profile_requests");
+  "result_releases","correction_requests","appointment_requests","message_threads","patient_preferences","proxy_requests","profile_requests","record_copy_requests");
  private final JdbcTemplate jdbc;
  private final JsonMapper json;
  private final Clock clock;

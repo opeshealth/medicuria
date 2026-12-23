@@ -39,6 +39,11 @@ public final class M14Service {
  @org.springframework.beans.factory.annotation.Autowired
  public M14Service(OperationsStore store,JdbcTemplate jdbc,JsonMapper json,org.medicuria.operations.api.SystemMessages notices){this.store=store;this.jdbc=jdbc;this.json=json;this.notices=notices;}
 
+ /** Billing's word on payment before the service (V1336). Not wired in a unit test: nothing waits. */
+ private org.medicuria.operations.api.ServicePaymentGate payments=org.medicuria.operations.api.ServicePaymentGate.UNCONNECTED;
+ @org.springframework.beans.factory.annotation.Autowired(required=false)
+ void payments(org.medicuria.operations.api.ServicePaymentGate gate){this.payments=gate;}
+
  // ---------- helpers ----------
  private static String sha(String s){
   try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)));}
@@ -513,6 +518,7 @@ public final class M14Service {
   String inv=text(b.get("investigationsNote"),"invalid_note",1000,false),eq=text(b.get("equipmentNote"),"invalid_note",1000,false);
   Map<String,Object> req=new LinkedHashMap<>();req.put("case",caseId.toString());req.put("lat",lat);req.put("proof",proof==null?"":proof.toString());req.put("exc",exc==null?"":exc.toString());
   req.put("inv",inv==null?"":inv);req.put("eq",eq==null?"":eq);req.put("v",version(b.get("expectedVersion")));
+  unpaidReason(b,req);
   return cmd(a,b.get("commandId"),"READINESS",req,()->{
    var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"BOOKED");
    jdbc.update("INSERT INTO medicuria_operations.m14_readiness_reviews(review_id,cell_id,facility_id,case_id,reviewer_id,identity_confirmed,confirmed_laterality,consent_proof_id,consent_exception_id,investigations_note,equipment_note) VALUES(?,?,?,?,?,true,?,?,?,?,?)",
@@ -526,19 +532,31 @@ public final class M14Service {
   */
  private Map<String,Object> readyWithoutCheck(Actor a,UUID caseId,Map<String,Object> b){
   if(!a.permissions().contains("m14:readiness"))a.require("m14:perform");
-  Map<String,Object> req=Map.of("case",caseId.toString(),"withoutCheck",true,"v",version(b.get("expectedVersion")));
+  Map<String,Object> req=new LinkedHashMap<>(Map.of("case",caseId.toString(),"withoutCheck",true,"v",version(b.get("expectedVersion"))));
+  unpaidReason(b,req);
   return cmd(a,b.get("commandId"),"READINESS",req,()->{
    var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"BOOKED");
    if(setting(a,"theatre_readiness_check")==1)throw new WorkflowViolation("m14_readiness_check_required");
    return ready(a,b.get("commandId"),caseId,c,false,"READINESS_NOT_REQUIRED",req);
   });
  }
- /** Moves a booked case to ready and stamps whether the hospital asked for the readiness check, in one update. */
+ /** The reason to go on although the patient has not paid; it is part of the command only when it is given. */
+ private static void unpaidReason(Map<String,Object> b,Map<String,Object> req){
+  String why=text(b.get("paymentOverrideReason"),"invalid_payment_reason",500,false);
+  if(why!=null)req.put("paymentOverrideReason",why);
+ }
+ /**
+  * Moves a booked case to ready and stamps, in one update, whether the hospital asked for the readiness check and on what ground the procedure is given
+  * (paid, pays later, or a person's reason; V1336). An urgent or emergency case never waits for a payment.
+  */
  private Map<String,Object> ready(Actor a,Object cmdId,UUID caseId,Map<String,Object> c,boolean required,String action,Map<String,Object> detail){
   long v=((Number)c.get("version")).longValue();
-  if(jdbc.update("UPDATE medicuria_operations.m14_cases SET state='PRE_OP_VERIFIED',version=version+1,readiness_required=? WHERE cell_id=? AND facility_id=? AND case_id=? AND version=?",
-    required,a.cell(),a.facility(),caseId,v)!=1)throw new WorkflowViolation("stale_version");
+  UUID patient;try{patient=UUID.fromString(String.valueOf(c.get("patient_ref")).strip());}catch(IllegalArgumentException e){patient=null;}
+  var paid=payments.ask(a,org.medicuria.operations.api.ServicePaymentGate.PROCEDURE,caseId,patient,!"ELECTIVE".equals(c.get("priority")),(String)detail.get("paymentOverrideReason"));
+  if(jdbc.update("UPDATE medicuria_operations.m14_cases SET state='PRE_OP_VERIFIED',version=version+1,readiness_required=?,payment_basis=?,payment_state=?,payment_reason=? WHERE cell_id=? AND facility_id=? AND case_id=? AND version=?",
+    required,paid.basis(),paid.state(),paid.reason(),a.cell(),a.facility(),caseId,v)!=1)throw new WorkflowViolation("stale_version");
   audit(a,cmdId,caseId,null,action,(String)c.get("state"),"PRE_OP_VERIFIED",v+1,detail);
+  if("OVERRIDE".equals(paid.basis()))audit(a,cmdId,caseId,null,"READY_WITHOUT_PAYMENT","PRE_OP_VERIFIED","PRE_OP_VERIFIED",v+1,detail);
   return Map.of("caseId",caseId.toString(),"state","PRE_OP_VERIFIED","version",v+1);
  }
  public Map<String,Object> startProcedure(Actor a,UUID caseId,Map<String,Object> b){

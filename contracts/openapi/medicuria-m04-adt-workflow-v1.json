@@ -582,7 +582,7 @@
       "description": "Not found in the scope of the verified caller"
      },
      "409": {
-      "description": "Outcome already final. While the hospital rule discharge.payment_before_bed_release is on (default) and billing is not settled: waiting_for_cashier; when billing does not answer: billing_not_answering (send withoutPayment to go on). Nothing changes on either refusal. not_an_urgent_transfer: URGENT_TRANSFER is accepted only for the outcome DISCHARGED. ADMISSION_CANCELLED waits too once care was recorded on the ward; a death never waits."
+      "description": "Outcome already final. While the hospital rule discharge.payment_before_bed_release is on (default) and billing is not settled: waiting_for_cashier; when billing does not answer: billing_not_answering (send withoutPayment to go on). Nothing changes on either refusal. not_an_urgent_transfer: URGENT_TRANSFER is accepted only for the outcome TRANSFERRED_OUT. ADMISSION_CANCELLED waits too once care was recorded on the ward; a death never waits."
      },
      "503": {
       "description": "Unavailable (fail closed, including an unavailable encounter-aggregate seam)"

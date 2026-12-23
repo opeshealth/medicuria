@@ -103,18 +103,28 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
     p.setInt(i,limit+1);
     int n=0;
     String lastReturned=null;
+    // One line per visit; the patient numbers of the page are read together afterwards and put in front of each line.
+    List<UUID> patients=new ArrayList<>();List<String> lines=new ArrayList<>();
     try(ResultSet r=p.executeQuery()){
      while(r.next()){
       if(n==limit){next=lastReturned;break;}
       lastReturned=r.getString(2);
-      if(n++>0)out.append(',');
+      n++;
+      var line=new StringBuilder();patients.add(UUID.fromString(r.getString(1)));
       Timestamp started=r.getTimestamp(5);
-      out.append("{\"patientId\":\"").append(r.getString(1)).append("\",\"recordNumber\":\"").append(PatientRecordNumbers.of(UUID.fromString(r.getString(1)))).append("\",\"encounterId\":\"").append(lastReturned).append("\",\"stage\":\"").append(r.getString(3))
+      line.append(",\"encounterId\":\"").append(lastReturned).append("\",\"stage\":\"").append(r.getString(3))
          .append("\",\"revision\":").append(r.getLong(4)).append(",\"startedAt\":").append(started==null?"null":"\""+started.toInstant()+"\"")
          .append(",\"updatedAt\":\"").append(r.getTimestamp(6).toInstant()).append("\"")
          .append(",\"admissionAwaitingApproval\":").append(r.getBoolean(7)).append(",\"transferAwaitingAcceptance\":").append(r.getBoolean(8))
          .append(",\"responsibleIsMe\":").append(r.getBoolean(9)).append(",\"onMyCareTeam\":").append(r.getBoolean(10)).append('}');
+      lines.add(line.toString());
      }
+    }
+    var numbers=PatientRecordNumbers.of(c,patients);
+    for(int k=0;k<lines.size();k++){
+     String number=numbers.get(patients.get(k));
+     if(k>0)out.append(',');
+     out.append("{\"patientId\":\"").append(patients.get(k)).append("\",\"recordNumber\":").append(number==null?"null":"\""+number+"\"").append(lines.get(k));
     }
     c.rollback();
    }

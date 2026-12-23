@@ -34,6 +34,9 @@ function cacheUntil(token,service,lifetime,nowMs,maxLoginAgeSeconds){
  let until=nowMs+Math.min(lifetime-SAFETY_SECONDS,840)*1000;
  const claims=jwtClaims(token);
  if(Number.isSafeInteger(claims?.exp))until=Math.min(until,(claims.exp-SAFETY_SECONDS)*1000);
+ // The person's rights in the token end before the token itself (medicuria_grant_expires, ten minutes against fifteen). Served after that, every
+ // service refuses it: a director's pages all answered 401 and 403 from the tenth minute on when the session had not been renewed.
+ if(Number.isSafeInteger(claims?.medicuria_grant_expires))until=Math.min(until,(claims.medicuria_grant_expires-SAFETY_SECONDS)*1000);
  if(service!=="clinical")return until;
  const limit=String(maxLoginAgeSeconds??"").trim();
  if(!loginAgeShape.test(limit)||!Number.isSafeInteger(claims?.auth_time))return nowMs;

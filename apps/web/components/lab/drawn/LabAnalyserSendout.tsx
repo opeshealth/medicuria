@@ -6,6 +6,7 @@
  * Machine messages without a known sample come from GET analyser-messages (matched or rejected by a person). Analyser results waiting for review are read from GET results/submissions (wired 19 Dec);
  * Sent out tests read and write the send-out record and the outside laboratory register (V620: GET/POST sendouts, outside-labs; 19 Dec).
  */
+import {shownPatientNumber} from "../../../lib/registry/patient-number.mjs";
 import {DateInput} from "../../ui/DateInput";
 import {useState,type ReactNode} from "react";
 import {Check,CheckCheck,Eye,FileInput,Filter,Link2,List,Plus,Printer,RefreshCw,Truck,X} from "lucide-react";
@@ -21,13 +22,13 @@ import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
 import {pages as css,f} from "../lab-classes";
 
 const WORDS={
- en:{later:"Not connected",
+ en:{later:"Not available yet",
   anNone:"The laboratory service does not list analyser results waiting for review. A result from a machine reaches the patient record only through the service.",
   anCols:["Received","Analyser","Sample","Patient","Values","Machine note","State"],anEmpty:"No analyser result is waiting for review.",anFailed:"The analyser results could not be read. This does not mean there are none.",anLabel:"Analyser results",review:"Review",log:"Connection log",printList:"Print worklist of analyser results",
   soTabs:["All","To send","Sent","Result received","Reviewed"],soCols:["N°","Patient","Test","Outside laboratory","Result due","State"],soLabel:"Tests sent to outside laboratories",
   soNone:"The laboratory service has no record of tests sent to outside laboratories.",soNew:"New send-out",soFailed:"The send-outs could not be read. This does not mean there are none.",soEmpty:"No send-out in this list.",labsFailed:"The outside laboratories could not be read.",labsEmpty:"No outside laboratory is registered yet. Add one; another person approves it.",
   labsTitle:"Outside laboratories",labsCols:["Name","Does","Telephone"],labsNone:"The laboratory service keeps no list of the hospital's outside laboratories.",labsAdd:"Add a laboratory",logCols:["Time","Analyser","Message"],steps:"Steps for one result (not connected)",logNone:"The laboratory service does not keep a log of analyser connections."},
- fr:{later:"Non connecté",
+ fr:{later:"Pas encore disponible",
   anNone:"Le service du laboratoire ne liste pas les résultats d’automate à vérifier. Un résultat d’appareil n’entre dans le dossier du patient que par le service.",
   anCols:["Reçu","Automate","Échantillon","Patient","Valeurs","Note de l’appareil","État"],anEmpty:"Aucun résultat d’automate n’attend de vérification.",anFailed:"Les résultats des automates n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a pas.",anLabel:"Résultats des automates",review:"Vérifier",log:"Journal de connexion",printList:"Imprimer la liste des résultats d’automate",
   soTabs:["Toutes","À envoyer","Envoyées","Résultat reçu","Vérifiées"],soCols:["N°","Patient","Analyse","Laboratoire extérieur","Résultat attendu","État"],soLabel:"Analyses envoyées à des laboratoires extérieurs",
@@ -38,7 +39,7 @@ const WORDS={
 
 type Field={id:string;en:string;fr:string;kind?:"text"|"select"|"date"|"number"|"tel"|"file";options?:[string,string][]};
 /** A drawn dialog or form (6-laboratory.html MP.box / MP.form) shown in its place with its fields; it saves nothing: the save button is
- * disabled and the "Not connected" panel says why. */
+ * disabled and the "Not available yet" panel says why. */
 function DrawnDialog({lang,title,fields,save,why,onClose,children,extra}:{lang:"en"|"fr";title:string;fields?:Field[];save?:string;why:string;onClose:()=>void;children?:ReactNode;extra?:ReactNode}){
  const id="lab-dlg-"+title.replace(/\W+/g,"-").toLowerCase();
  return <div className={f.veil} onClick={e=>{if(e.target===e.currentTarget)onClose();}}><div className={f.box} role="dialog" aria-modal="true" aria-labelledby={id}>
@@ -83,7 +84,7 @@ function paper(kind:string,lang:"en"|"fr",why:string):PreviewContent{
   manifest:["SPECIMEN DISPATCH LIST","BORDEREAU D’ENVOI D’ÉCHANTILLONS",[E("N°","N°"),E("Patient","Patient"),E("Test","Examen"),E("Reason","Motif"),E("Temperature","Température")]],
  };
  const [en,frT,cols]=P[kind]!;
- return {title:fr?frT:en,warning:(fr?"Non connecté : ":"Not connected: ")+why,table:{columns:cols.map(c=>fr?c[1]:c[0]),rows:[]}};
+ return {title:fr?frT:en,warning:(fr?"Pas encore disponible : ":"Not available yet: ")+why,table:{columns:cols.map(c=>fr?c[1]:c[0]),rows:[]}};
 }
 /** Patient names for the printed papers of a whole list: the same registry read as the rows; empty while a record has no patient. */
 function usePaperNames(list:Row[],lang:"en"|"fr"){
@@ -239,7 +240,7 @@ function SendoutRow({r,lang,onOpen}:{r:Row;lang:"en"|"fr";onOpen:(r:Row,step:str
 }
 function OrderOption({o,lang}:{o:Row;lang:"en"|"fr"}){
  const who=usePatientLabel(o.patientId);
- return <option value={str(o.orderId)}>{(who||str(o.patientId).slice(0,8))+" · "+(Array.isArray(o.testCodes)?(o.testCodes as unknown[]).map(c=>plainCode(str(c),lang)).join(", "):"")+" · "+when(o.requestedAt)}</option>;
+ return <option value={str(o.orderId)}>{(who||shownPatientNumber(str(o.patientId)))+" · "+(Array.isArray(o.testCodes)?(o.testCodes as unknown[]).map(c=>plainCode(str(c),lang)).join(", "):"")+" · "+when(o.requestedAt)}</option>;
 }
 
 export function SentOutTests(){

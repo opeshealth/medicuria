@@ -877,6 +877,34 @@ class HrPgIntegrationTest {
   assertEquals("roster_conflict",code(()->time.addShift(rosterMgr,k(),id(ro),new ShiftRequest(day,s,LocalDate.parse("2026-11-17"),false))));
  }
 
+ /** The three leave settings of the hospital are read where they apply; none of them refuses anything. */
+ @Test void theLeaveSettingsAreReadWhereTheyApply(){
+  java.util.function.BiConsumer<String,String> set=(key,value)->admin.update("INSERT INTO medicuria_hr.facility_settings(cell_id,facility_id,setting_key,value,version,updated_by) VALUES (?,?,?,?::jsonb,1,?)",cell,facility,key,value,rosterMgrId);
+  UUID s=activeStaff("S1","400000");
+  Map<String,Object> annual=body(ok(time.createLeaveType(manager,k(),new LeaveTypeRequest("ANNUAL",true,null,"30"))));
+  assertEquals(0,new BigDecimal("1.5").compareTo((BigDecimal)annual.get("accrualPerMonth")),"18 days a year");
+  set.accept("leave_days_earned_per_year","24");
+  assertEquals(0,new BigDecimal("2").compareTo((BigDecimal)body(ok(time.createLeaveType(manager,k(),new LeaveTypeRequest("ANNUAL24",true,"","30")))).get("accrualPerMonth")));
+  assertEquals(0,new BigDecimal("1.25").compareTo((BigDecimal)body(ok(time.createLeaveType(manager,k(),new LeaveTypeRequest("OWN",true,"1.25","30")))).get("accrualPerMonth")),"a rate given is kept");
+  assertEquals("invalid_leave_type",code(()->time.createLeaveType(manager,k(),new LeaveTypeRequest("UNPAID",false,null,"0"))));
+  LocalDate asked=admin.queryForObject("SELECT current_date",java.sql.Date.class).toLocalDate();
+  Map<String,Object> unpaid=body(ok(time.createLeaveType(manager,k(),new LeaveTypeRequest("FREE",false,"0","0"))));
+  ok(time.requestLeave(rosterMgr,k(),new LeaveRequestIn(s,id(unpaid),asked.plusDays(8),asked.plusDays(11))));
+  ok(time.requestLeave(rosterMgr,k(),new LeaveRequestIn(s,id(unpaid),asked.plusDays(40),asked.plusDays(43))));
+  java.util.function.Supplier<List<Object>> late=()->((List<?>)time.listLeave(manager,s,null,0,25).get("items")).stream().map(x->((Map<?,?>)x).get("shortNotice")).map(x->(Object)x).toList();
+  assertEquals(List.of(false,true),late.get(),"fifteen days' notice, latest leave first");
+  set.accept("leave_notice_days","3");
+  assertEquals(List.of(false,false),late.get());
+  UUID day=UUID.fromString((String)body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("DAY","07:00",480)))).get("id"));
+  Map<String,Object> ro=body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,LocalDate.parse("2026-11-16"),LocalDate.parse("2026-11-22")))));
+  ok(time.addShift(rosterMgr,k(),id(ro),new ShiftRequest(day,s,LocalDate.parse("2026-11-17"),false)));
+  assertEquals(List.of(),time.check(rosterMgr,id(ro)).get("cover"),"one person is enough by default, and a day nobody planned is no gap");
+  set.accept("leave_min_on_duty_per_shift","2");
+  Map<String,Object> check=time.check(rosterMgr,id(ro));
+  assertEquals("[{day=2026-11-17, templateCode=DAY, onDuty=1, minimum=2}]",check.get("cover").toString());
+  assertEquals(true,check.get("ok"),"a warning refuses no roster: "+check);
+ }
+
  // ---------------------------------------------------------------- overlapping attendance: one worked minute is approved and paid once
  static Instant at(String t){return Instant.parse("2026-10-"+t+":00Z");}
  Map<String,Object> record(UUID s,String from,String to){
@@ -1272,6 +1300,16 @@ class HrPgIntegrationTest {
   ok(staff.decideChange(manager,k(),id(sus),new StaffService.Decision(ver(sus),true,null)));
   assertEquals(0,((List<?>)time.shiftAuthority(feed,60).get("shifts")).size());
   assertEquals(List.of("ON_APPROVED_LEAVE","STAFF_NOT_ACTIVE"),((List<?>)time.shiftAuthority(feed,60).get("withheld")).stream().map(x->String.valueOf(((Map<?,?>)x).get("reason"))).sorted().toList());
+  // the people HR has stopped are named whether or not a shift falls in the asked time
+  java.util.function.Supplier<Map<String,String>> stopped=()->{var m=new TreeMap<String,String>();for(Object o:(List<?>)time.shiftAuthority(feed,1).get("notAllowedToWork")){Map<?,?> r=(Map<?,?>)o;m.put(String.valueOf(r.get("actor_id")),String.valueOf(r.get("reason")));}return m;};
+  assertEquals(Map.of(u2.toString(),"SUSPENDED"),stopped.get(),"leave is not a stop");
+  UUID lic=k();
+  admin.update("INSERT INTO medicuria_hr.staff_credentials(id,cell_id,facility_id,staff_id,kind,title,number,issuer,expires_on,status,entered_by,version) VALUES (?,?,?,?,'LICENCE','Nursing licence','N-1','Council','2026-11-08','PENDING',?,1)",lic,cell,facility,s1,k());
+  assertEquals(1,stopped.get().size(),"a licence nobody has checked stops nobody");
+  admin.update("UPDATE medicuria_hr.staff_credentials SET status='VERIFIED',decided_by=?,decided_at=clock_timestamp(),version=2 WHERE id=?",k(),lic);
+  assertEquals("LICENCE_EXPIRED",stopped.get().get(u1.toString()));
+  admin.update("INSERT INTO medicuria_hr.staff_credentials(id,cell_id,facility_id,staff_id,kind,title,number,issuer,expires_on,status,entered_by,version) VALUES (?,?,?,?,'LICENCE','Nursing licence','N-2','Council','2029-12-31','PENDING',?,1)",k(),cell,facility,s1,k());
+  assertEquals(1,stopped.get().size(),"a renewal waiting for its check does not stop the person");
   // gates: permission, horizon bounds, tenant isolation
   assertEquals("permission_denied",code(()->time.shiftAuthority(reader,60)));
   assertEquals("invalid_pagination",code(()->time.shiftAuthority(feed,0)));
@@ -1342,16 +1380,16 @@ class HrPgIntegrationTest {
   FacilitySettings fs=new FacilitySettings(db);Actor manager=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ);
   Map<String,Object> first=body(ok(staff.onboard(officer,k(),new OnboardRequest(null,"Ama","Fon",dept,pos,HIRE,"STANDARD",null))));
   String id1=(String)first.get("staffId");
-  assertTrue(id1.matches("STF-000001-\\d"),id1);
+  assertTrue(id1.matches("WAR-001001-\\d"),id1);
   assertEquals(id1,first.get("staffNumber"),"with no old number, the staff number is the staff ID");
-  ok(fs.change(manager,k(),"staff_id_prefix",new FacilitySettings.Change("PPH",0L,"Padre Pio prefix")));
+  ok(fs.change(manager,k(),"staff_id_department_letters",new FacilitySettings.Change("WARD1=PPH",0L,"Letters of the ward")));
   Map<String,Object> second=body(ok(staff.onboard(officer,k(),new OnboardRequest("OLD-77","Bea","Ndi",dept,pos,HIRE,"STANDARD",null))));
-  assertTrue(((String)second.get("staffId")).matches("PPH-000002-\\d"),String.valueOf(second.get("staffId")));
+  assertTrue(((String)second.get("staffId")).matches("PPH-001002-\\d"),String.valueOf(second.get("staffId")));
   assertEquals("OLD-77",second.get("staffNumber"),"an old number is kept beside the new staff ID");
   // a replayed command returns the same ID instead of using a new number
   UUID cmd=k();var req=new OnboardRequest(null,"Dan","Ewo",dept,pos,HIRE,"STANDARD",null);
   Object replayed=body(ok(staff.onboard(officer,cmd,req))).get("staffId");
-  assertTrue(String.valueOf(replayed).matches("PPH-000003-\\d"));
+  assertTrue(String.valueOf(replayed).matches("PPH-001003-\\d"));
   assertEquals(replayed,body(ok(staff.onboard(officer,cmd,req))).get("staffId"));
   // a typed number may not look like a generated ID
   assertEquals("invalid_staff",code(()->staff.onboard(officer,k(),new OnboardRequest("PPH-000999-1","Eve","Fo",dept,pos,HIRE,"STANDARD",null))));
@@ -2800,6 +2838,15 @@ class HrPgIntegrationTest {
   ok(time.decideLeave(manager,k(),id(lr),new TimeService.Decision(ver(lr),true,null)));
   ok(time.decideAttendance(attReviewer,k(),id(rec),new TimeService.Decision(ver(rec),true,null)));
   ok(time.authorizeOvertime(rosterRev,k(),shift));
+ }
+ /** The Approve button of the payroll approvals page: an allowance entered by a colleague is still not approved by the person it pays. */
+ @Test void nobodyApprovesTheirOwnAllowanceWhenAColleagueEnteredIt(){
+  UUID s=activeStaff("S1","400000");approvedRules();UUID p=openPeriod();
+  Actor self=a(member("S1",s).id(),Perm.PAYROLL_APPROVE,Perm.PAYROLL_READ);
+  Map<String,Object> adj=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(p,s,"ARREARS","20000","Q3 correction",null))));
+  assertEquals("decider_is_subject",code(()->payroll.decideAdjustment(self,k(),id(adj),new PayrollService.Decision(ver(adj),true,null))));
+  // a colleague still can
+  ok(payroll.decideAdjustment(approver,k(),id(adj),new PayrollService.Decision(ver(adj),true,null)));
  }
  @Test void theHeadDecidesSwapsAfterPublicationButNeverTheirOwn(){
   Actor director=rosterRev;

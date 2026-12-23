@@ -15,7 +15,9 @@ const rows = readFileSync(`${init}/job-accounts.catalog`, "utf8").split("\n").fi
 const catalogKeys = readFileSync(`${init}/personas.catalog`, "utf8").split("\n").filter((l) => l && !l.startsWith("#")).map((l) => l.split("|")[1]);
 // Not staff jobs: a patient, a wall display and the test-only account (SPEC-job-roles, "Accounts that are not jobs").
 // The access administrator job was retired on 22 December 2026 (0ddaa5e5a): its approver account stays for the browser checks, in no job.
-const NOT_A_JOB = ["patient", "portalpatient", "queuedisplay", "revoked", "pharmacistdenied", "identityreviewer"];
+const NOT_A_JOB = ["patient", "portalpatient", "queuedisplay", "revoked", "pharmacistdenied", "identityreviewer",
+  // The HIV and tuberculosis follow-up is confidential: the hospital chooses the job that sees it (23 December 2026).
+  "followupcare"];
 
 test("37 jobs, each with a unique key and at least one member", () => {
   assert.equal(rows.length, 37);
@@ -28,6 +30,8 @@ test("37 jobs, each with a unique key and at least one member", () => {
 // kitchen menus have staff self-service and stock requests). Anything else in two jobs is still refused.
 const SHARED = {
   analyticsviewer: ["jobdoctor", "jobstatistician"],
+  // Owner, 23 December 2026: whoever can be head of a department reads the activity log of that department.
+  departmenthead: ["jobbiomedicalandfacilitiestechnician", "jobbloodbankscientist", "jobdietitian", "jobdoctor", "jobfinancemanager", "jobhrofficer", "jobinsuranceofficer", "joblaboratorymanager", "jobmedicaldirector", "jobmedicalrecordsofficer", "jobnurse", "jobpharmacist", "jobradiologist", "jobreceptionist", "jobspecialistdoctor", "jobstorekeeper", "jobsurgeon", "jobtransportofficer", "jobwardmanager"],
   // Owner decision of 21 December 2026 (9b08b7846): the laboratory manager also enters and verifies results.
   labtech: ["joblaboratorymanager", "joblaboratoryscientist"],
   // 22 December 2026: the scientist proposes a range or a test (lab:config_propose); only the manager approves (labconfigchecker stays with one job).

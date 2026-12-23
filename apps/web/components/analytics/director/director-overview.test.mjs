@@ -17,7 +17,7 @@ test("the audit card reads the latest events only on the quality page",()=>{
 test("the director jobs get read-only audit and the governance registers, never audit review or export",()=>{
  for(const j of ["hospitaldirector","actingdirector","deputydirector"]){
   const lines=catalog.split("\n").filter(l=>l.startsWith(j+"|"));
-  assert.ok(lines.some(l=>/^[a-z]+\|audit\|\|m34:read,m34:search$/.test(l)),j);
+  assert.ok(lines.some(l=>/^[a-z]+\|audit\|\|m34:read,m34:search,m34:activity_all$/.test(l)),j);
   assert.ok(lines.some(l=>l.includes("gov:read")),j);
   assert.ok(!lines.some(l=>/m34:(export_review|retention_review|hold_rescind|export_request)/.test(l)),j);
  }
@@ -162,4 +162,12 @@ test("Change head, Assign and Close incident are saved through their owning serv
  assert.match(ws,/onClick=\{form_\("closeInc"\)\}/);
  assert.ok(!ws.includes("Heads of department are held by HR; they cannot be changed from here yet."));
  assert.ok(!ws.includes("Following up an incident has no service for the director yet."));
+});
+
+test("an answer without a figure is not called a failed read, and a sum carries the hospital's currency",()=>{
+ // HR sends no number while no post is planned; billing and the ledger send an empty list before the first entry.
+ assert.match(ws,/n===null\?"unplanned" as const:null/);assert.match(ws,/No posts planned yet/);assert.match(ws,/Aucun poste planifié pour l’instant/);
+ assert.match(ws,/Array\.isArray\(read\)&&read\.length===0\?\{value:"—",tone:"off" as const,hint:tr\("Nothing recorded yet"/);
+ assert.match(ws,/owedToSuppliers\(statements,supPaid,cur,L\)/);
+ assert.match(ws,/wardList instanceof Map\?wardList\.get\(r\.dims\.ward\)/);
 });

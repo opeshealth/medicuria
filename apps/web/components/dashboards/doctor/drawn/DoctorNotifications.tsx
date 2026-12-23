@@ -28,6 +28,7 @@ import {Btn,Card,Head,Page,Panel,Pill,Table,Tabs,Unread,cx,fill,useLang,type Lan
 import {NotificationPrefs} from "./NotificationPrefs";
 import {useDrawnReception} from "../../../app-shell/ShellControls";
 import {noticeWhen} from "../../../../lib/app-shell/notice-words";
+import {notificationHref} from "../../../../lib/notification-links";
 import {markNoticesRead,noticeFacts} from "../../../../lib/app-shell/notice-read";
 import {NurseReportForDoctor} from "../../../nursing/NurseReportForDoctor";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
@@ -113,8 +114,8 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
  // The reception drawing's page: null for every other role, whose page stays as it is.
  const desk=useDrawnReception(),wanted=useSearchParams()?.get("item")??null;
  const [q,setQ]=useState(""),[page,setPage]=useState(1);
- // Opened from the bell on one notification.
- useEffect(()=>{if(desk&&wanted){setChosen(wanted);setView("detail");}},[desk,wanted]);
+ // Opened from the bell on one notification: its own page for reception, the preview beside the list for every other role.
+ useEffect(()=>{if(!wanted)return;setChosen(wanted);if(desk)setView("detail");},[desk,wanted]);
  useEffect(()=>setPage(1),[q,tab,day,typeF]);
  const openOne=(id:string)=>{setChosen(id);setProblem("");setView("detail");};
  // Back to the list drops ?item=, so the same notification can be opened from the bell again.
@@ -225,7 +226,7 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
       {pick.patientName&&<p>{pick.patientName}</p>}{pick.body&&<p className={nt.text}>{pick.body}</p>}
       {/* a nurse's report to the doctor: who, what and when, with the patient to open (nothing for any other message) */}
       {pick.templateRef==="staff-message"&&<NurseReportForDoctor messageId={pick.id}/>}<small>{pick.createdAt?showTime(pick.createdAt):"—"}</small>
-      <div className={cx.acts}>{!pick.acked&&<Btn primary tall icon={CheckCheck} busy={busy} onClick={()=>void ackOne(pick.id)}>{t.acknowledge}</Btn>}{pick.deepLink&&<Btn tall icon={ArrowRight} href={pick.deepLink}>{t.open}</Btn>}</div></>}
+      <div className={cx.acts}>{!pick.acked&&<Btn primary tall icon={CheckCheck} busy={busy} onClick={()=>void ackOne(pick.id)}>{t.acknowledge}</Btn>}{pick.deepLink&&<Btn tall icon={ArrowRight} href={pick.deepLink}>{t.open}</Btn>}<Btn tall icon={ExternalLink} href={notificationHref(pick.id)}>{t.details}</Btn></div></>}
     </Card>
    </div>
   </Panel>

@@ -27,7 +27,8 @@ test("other lists are read once, untouched",async()=>{
 test("the inpatient pages ask for the open stays only",()=>{
  for(const f of ["DoctorHandover","DoctorInpatients"])assert.match(read("apps/web/components/dashboards/doctor/drawn/"+f+".tsx"),/encounter-worklist-my-stays/);
  assert.match(read("apps/web/lib/beds/proxy-policy.ts"),/worklist\?assigned=me&inpatient=true&limit=200/);
- assert.match(read("services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java"),/b\.released_at IS NULL/);
+ assert.match(read("services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterWorklistHttpHandler.java"),/StayReads\.inBed\("encounter_worklist_index"\)/);
+ assert.match(read("services/clinical-core/src/main/java/org/medicuria/facility/api/StayReads.java"),/released_at IS NULL/);
 });
 test("only a critical alert that arrives after the first read is new, and only once",()=>{
  const kept=new Map(),store={getItem:k=>kept.get(k)??null,setItem:(k,v)=>{kept.set(k,v);}};

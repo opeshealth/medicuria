@@ -5,7 +5,7 @@ import java.time.Instant;
 import java.util.*;
 
 /**
- * M04 to M26 patient context (label, ward, bed, admitted) in the same restricted delivery login and facility binding as {@link AllergyDelivery}.
+ * M04 to M26 patient context (label, ward, bed, admitted, and the diet the ward wrote on the stay, V1320) in the same restricted delivery login and facility binding as {@link AllergyDelivery}.
  * It reads the immutable events V450 appends with every bed placement or end of stay, keeps its own receipts, calls M32 and M26 with no transaction
  * open, and delivers only the newest unsent state of a patient: older states of that patient are marked superseded once a newer one is confirmed.
  */
@@ -14,7 +14,7 @@ public final class ContextDelivery {
         boolean permitted(UUID patient, Instant now);
         void sendContext(UUID patient, UUID key, long version, Map<String,Object> context) throws AllergyDelivery.Failure;
     }
-    private record Event(UUID id, UUID patient, long version, String label, String ward, String bed, boolean admitted, Instant at, int attempt) {}
+    private record Event(UUID id, UUID patient, long version, String label, String ward, String bed, boolean admitted, Instant at, int attempt, String diet, Instant dietAt) {}
     private static final int CLAIM_SECONDS=60;
     private final AllergyDelivery.Scope scope;
     private final AllergyDelivery.Connections connections;
@@ -112,6 +112,7 @@ public final class ContextDelivery {
         Map<String,Object> m=new LinkedHashMap<>();
         m.put("sourceEventId",e.id().toString()); m.put("identityVersion",e.version()); m.put("patientLabel",e.label());
         m.put("wardCode",e.ward()); m.put("bedCode",e.bed()); m.put("admitted",e.admitted()); m.put("verifiedAt",e.at().toString());
+        if (e.diet()!=null) { m.put("wardDiet",e.diet()); m.put("wardDietAt",e.dietAt().toString()); }
         return m;
     }
     private Event claim() throws SQLException {
@@ -119,7 +120,7 @@ public final class ContextDelivery {
             Event event;
             try (PreparedStatement p=db.prepareStatement("""
                     SELECT r.event_id,r.patient_id,r.context_version,e.patient_label,e.ward_code,e.bed_code,e.admitted,e.occurred_at,
-                           least(r.attempts,2147483646)+1
+                           least(r.attempts,2147483646)+1,e.ward_diet,e.ward_diet_at
                     FROM m07_nutrition_delivery.context_receipts r JOIN public.m04_nutrition_context_events e
                      ON (e.tenant_id,e.facility_id,e.event_id)=(r.tenant_id,r.facility_id,r.event_id)
                     WHERE r.tenant_id=? AND r.facility_id=? AND r.completed_at IS NULL AND r.next_attempt_at<=clock_timestamp()
@@ -132,7 +133,8 @@ public final class ContextDelivery {
                 try (ResultSet r=p.executeQuery()) {
                     if (!r.next()) return null;
                     event=new Event(uuid(r,1),uuid(r,2),r.getLong(3),r.getString(4),r.getString(5),r.getString(6),r.getBoolean(7),
-                        r.getObject(8,java.time.OffsetDateTime.class).toInstant(),r.getInt(9));
+                        r.getObject(8,java.time.OffsetDateTime.class).toInstant(),r.getInt(9),r.getString(10),
+                        r.getString(10)==null ? null : r.getObject(11,java.time.OffsetDateTime.class).toInstant());
                 }
             }
             try (PreparedStatement p=db.prepareStatement("""

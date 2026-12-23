@@ -46,6 +46,11 @@ async function fromWorkspace(page, entry, task) {
     await Promise.all([page.waitForURL(u => u.origin === WEB && u.pathname === task, { timeout: 30000 }), link.click()]);
   } else await openDirect(page, task);
 }
+// The administration pages keep their working forms behind "Other forms"; once opened they stay open over a reload (?forms=open).
+async function openOtherForms(page) {
+  await page.getByRole("button", { name: "Other forms", exact: true }).click();
+  await page.locator("#older-forms").waitFor({ timeout: 20000 });
+}
 async function savedAfterReload(page, text) {
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByText(text, { exact: false }).first().waitFor({ timeout: 20000 });
@@ -68,6 +73,7 @@ const journeys = [
  ["M32-S02 consent directive", "privacyclerk", async page => {
   const subject = crypto.randomUUID();
   await fromWorkspace(page, "/workforce/privacy/consent-and-privacy-overview", "/workforce/privacy/consent-directive-capture", true);
+  await openOtherForms(page);
   await page.getByLabel("Verified subject UUID").fill(subject);
   await page.getByLabel("Purpose code").fill("CARE");
   await page.getByLabel("Recipient code").fill("HOSPITAL");
@@ -104,6 +110,7 @@ const journeys = [
  ["M38-S01 offline contract", "contractauthor", async page => {
   const operation = "synthetic.op_" + token;
   await fromWorkspace(page, "/workforce/offline/offline-synchronization-status", "/workforce/offline/offline-synchronization-status", true);
+  await openOtherForms(page);
   await page.locator("#ad-op").fill(operation);
   await page.locator("#ad-rt").fill("note");
   await page.locator("#ad-dm").fill("synthetic-domain");

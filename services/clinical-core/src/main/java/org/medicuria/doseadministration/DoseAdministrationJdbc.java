@@ -551,10 +551,10 @@ public final class DoseAdministrationJdbc {
  }
 
  /** What the round shows beside a dose and M09 does not own: read once per answer, through the api packages of the wards (M04) and of prescribing (M08). Display only. */
- private record RoundContext(Map<UUID,PatientBedReads.Place> beds,Map<UUID,DoseRoundOrderReads.Order> orders,Map<String,Instant> lastGiven){
+ private record RoundContext(Map<UUID,String> numbers,Map<UUID,PatientBedReads.Place> beds,Map<UUID,DoseRoundOrderReads.Order> orders,Map<String,Instant> lastGiven){
   void patient(Map<String,Object> m,UUID patient,String weight){
    var place=beds.get(patient);
-   m.put("recordNumber",PatientRecordNumbers.of(patient));m.put("ward",place==null?null:place.ward());m.put("bed",place==null?null:place.bed());m.put("weight",weight);
+   m.put("recordNumber",numbers.get(patient));m.put("ward",place==null?null:place.ward());m.put("bed",place==null?null:place.bed());m.put("weight",weight);
   }
   String weight(DoseOrder o){var x=orders.get(o.orderId());return x==null?null:x.weight();}
   /** The weight on the patient's newest prescription that has one. */
@@ -574,7 +574,7 @@ public final class DoseAdministrationJdbc {
     +" AND NOT EXISTS (SELECT 1 FROM medication_dose_corrections e WHERE e.tenant_id=r.tenant_id AND e.dose_id=r.dose_id AND e.kind='ENTERED_IN_ERROR') GROUP BY 1,2,3",
    r->last.put(RoundContext.key(r.getObject(1,UUID.class),r.getString(2),r.getString(3)),r.getTimestamp(4).toInstant()),a.tenantId(),a.facilityId(),c.createArrayOf("uuid",patients.toArray()));
   Set<UUID> orders=new LinkedHashSet<>();for(DoseOrder o:doses)orders.add(o.orderId());
-  return new RoundContext(PatientBedReads.current(c,a.tenantId(),a.facilityId(),patients),DoseRoundOrderReads.forOrders(c,a.tenantId(),a.facilityId(),orders),last);
+  return new RoundContext(PatientRecordNumbers.of(c,patients),PatientBedReads.current(c,a.tenantId(),a.facilityId(),patients),DoseRoundOrderReads.forOrders(c,a.tenantId(),a.facilityId(),orders),last);
  }
 
  /** M09-S01. Status is always text. The safety view is display-only and never feeds a decision. */

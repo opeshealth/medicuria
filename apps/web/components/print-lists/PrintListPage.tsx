@@ -13,6 +13,7 @@ import {printWithRelease} from "../print/print-release";
 import {PrintSheet,cellText,countRows} from "./PrintSheet";
 import {ListReadError,type ReadProblem} from "./read";
 import {findList} from "./registry";
+import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import type {Lang,Option,Sheet} from "./types";
 import "./print-lists.css";
 
@@ -40,9 +41,15 @@ export function PrintListPage({id}:{id:string}){
  const [shell]=useShellLanguage(),lang:Lang=shell==="fr"?"fr":"en",t=T[lang],i=lang==="fr"?1:0;
  const def=findList(id);
  const [picked,setPicked]=useState<Record<string,string>>(()=>Object.fromEntries((def?.params??[]).filter(p=>p.kind!=="choice").map(p=>[p.key,p.kind==="month"?facilityToday().slice(0,7):facilityToday()])));
+ // A list opened from another page starts with what was chosen there; it waits for it, so that it is not read twice.
+ const [carried,setCarried]=useState(!def?.carries);
+ useEffect(()=>{if(!def?.carries)return;const asked=new URLSearchParams(fullAddress().search);
+  setPicked(old=>({...old,...Object.fromEntries(def.carries!.flatMap(k=>{const v=asked.get(k);return v&&v.length<=80?[[k,v]]:[];}))}));setCarried(true);},[def]);
  const [options,setOptions]=useState<Record<string,Option[]>>({});
  const [read,setRead]=useState<{sheet?:Sheet;problem?:ReadProblem;at?:string}>({}),[turn,setTurn]=useState(0),[find,setFind]=useState(""),[part,setPart]=useState("");
  const [printing,setPrinting]=useState<{at:string;ref:string}|null>(null),[person,setPerson]=useState<string|null>(null);
+ // Print can be pressed again once the browser was asked: some browsers never say that printing ended, and the button stayed grey.
+ const [asked,setAsked]=useState(false);
  const model=usePrintLetterhead(lang);
  useEffect(()=>{let live=true;void hrCall<{linked?:boolean;employment?:{givenName?:string|null;familyName?:string|null}}>("GET","me/profile").then(r=>{
   if(live&&r.ok&&r.data?.linked)setPerson([r.data.employment?.givenName,r.data.employment?.familyName].filter(Boolean).join(" ")||null);});return()=>{live=false;};},[]);
@@ -54,20 +61,20 @@ export function PrintListPage({id}:{id:string}){
    setPicked(old=>({...old,...Object.fromEntries(all.filter(([k,o])=>!o.some(x=>x.value===old[k])).map(([k,o])=>[k,o[0]?.value??""]))}));
   }).catch(e=>{if(!stop.signal.aborted)setRead({problem:problemOf(e)});});
   return()=>stop.abort();},[def,lang,turn]);
- const ready=!!def&&(def.params??[]).every(p=>p.key in picked),key=JSON.stringify(picked);
+ const ready=!!def&&carried&&(def.params??[]).every(p=>p.key in picked),key=JSON.stringify(picked);
  useEffect(()=>{if(!def||!ready)return;const stop=new AbortController();setRead({});
   void def.load({lang,param:JSON.parse(key) as Record<string,string>,signal:stop.signal}).then(sheet=>{if(!stop.signal.aborted)setRead({sheet,at:new Date().toISOString()});})
    .catch(e=>{if(!stop.signal.aborted)setRead({problem:problemOf(e)});});
   return()=>stop.abort();},[def,ready,key,lang,turn]);
  const title=def?.title[i]??"";
- const start=useCallback(()=>{if(!def)return;const at=new Date();setPrinting({at:at.toISOString(),ref:referenceOf(def.ref,at)});},[def]);
+ const start=useCallback(()=>{if(!def)return;const at=new Date();setAsked(false);setPrinting({at:at.toISOString(),ref:referenceOf(def.ref,at)});},[def]);
  useEffect(()=>{if(!printing||!def)return;
   document.body.dataset.listPrint=def.id;
   const done=()=>{delete document.body.dataset.listPrint;setPrinting(null);};
   window.addEventListener("afterprint",done,{once:true});
   // The name of the file when the paper is saved as PDF.
   const before=document.title;document.title=title+" "+printing.ref;
-  const frame=requestAnimationFrame(()=>void printWithRelease({documentKind:"LIST_"+def.id.toUpperCase().replace(/[^A-Z0-9]/g,"_").slice(0,42),documentRef:printing.ref,documentTitle:title+" "+printing.ref,language:lang,paper:"A4"}));
+  const frame=requestAnimationFrame(()=>void printWithRelease({documentKind:"LIST_"+def.id.toUpperCase().replace(/[^A-Z0-9]/g,"_").slice(0,42),documentRef:printing.ref,documentTitle:title+" "+printing.ref,language:lang,paper:"A4"}).finally(()=>setAsked(true)));
   return()=>{cancelAnimationFrame(frame);window.removeEventListener("afterprint",done);document.title=before;delete document.body.dataset.listPrint;};
  },[printing,def,title,lang]);
  const paperRef=useMemo(()=>def&&read.at?referenceOf(def.ref,new Date(read.at)):"",[def,read.at]);
@@ -78,12 +85,12 @@ export function PrintListPage({id}:{id:string}){
   const rows=sheet.sections.flatMap(s=>s.rows.map(r=>[...(many?[s.title??""]:[]),...sheet.cols.map((_,k)=>{const x=cellText(r[k]);return x==="–"?"":x;})]));
   const url=URL.createObjectURL(new Blob([csvOf([...(many?[lang==="fr"?"Groupe":"Group"]:[]),...sheet.cols.map(c=>c.label[i])],rows,separatorFor(lang))],{type:"text/csv;charset=utf-8"}));
   const a=document.createElement("a");a.href=url;a.download=def.id+"-"+facilityToday()+".csv";a.click();URL.revokeObjectURL(url);};
- const body=(at:string,ref:string)=>sheet&&<PrintSheet sheet={sheet} title={title} lang={lang} model={model} reference={ref} printedAt={showTime(at)} printedBy={person} landscape={def.landscape} signs={def.signs}/>;
+ const body=(at:string,ref:string)=>sheet&&<PrintSheet sheet={sheet} title={title} lang={lang} model={model} reference={ref} printedAt={showTime(at)} printedBy={person} landscape={def.landscape} signs={def.signs} icon={def.icon}/>;
  return <div className="pl-page" data-print-list={def.id} data-state={sheet?"ready":problem??"reading"}>
   <div className="pl-top"><div><h1>{title}</h1><p>{def.say[i]}{sheet?" · "+countRows(sheet)+" "+t.rows:""}{chosen&&sheet?" · "+chosen:""}</p></div>
    <div className="pl-acts"><Link className="pl-btn" href="/workforce/print-lists"><ArrowLeft aria-hidden="true"/>{t.back}</Link>
     <button type="button" className="pl-btn" disabled={!sheet||!countRows(sheet)} onClick={save}><Download aria-hidden="true"/>{t.excel}</button>
-    <button type="button" className="pl-btn pl-main" disabled={!sheet||!!printing||(!countRows(sheet)&&!!whole&&countRows(whole)>0)} onClick={start}><Printer aria-hidden="true"/>{t.print}</button></div></div>
+    <button type="button" className="pl-btn pl-main" disabled={!sheet||(!!printing&&!asked)||(!countRows(sheet)&&!!whole&&countRows(whole)>0)} onClick={start}><Printer aria-hidden="true"/>{t.print}</button></div></div>
   {!!def.params?.length&&<div className="pl-choices">{def.params.map(p=><label key={p.key}>{p.label[i]}{p.kind==="choice"
    ?<select value={picked[p.key]??""} disabled={!options[p.key]?.length} onChange={e=>setPicked(o=>({...o,[p.key]:e.target.value}))}>{(options[p.key]??[]).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>
    :<input type={p.kind} value={picked[p.key]??""} onChange={e=>{const v=e.target.value;if(v)setPicked(o=>({...o,[p.key]:v}));}}/>}</label>)}</div>}

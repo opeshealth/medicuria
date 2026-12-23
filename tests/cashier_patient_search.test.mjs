@@ -32,10 +32,10 @@ test("the cashier desk, patient accounts and insurance pages share the one searc
   assert.match(s,/from "\.\/patient-find"/,f);assert.doesNotMatch(s,/"registry","POST","search"|classifyQuery/,f);
  }
 });
-test("cashier, billing officer and insurance clerk may find a patient: identity only",()=>{
+test("cashier, billing officer and insurance clerk may find a patient: identity only; reporting an incident is for every job (REC-18)",()=>{
  const rows=read("deploy/synthetic/init/pilot-roles.catalog").split(/\r?\n/).filter(l=>l&&!l.startsWith("#")).map(l=>l.split("|"));
  for(const job of ["cashier","billing","insuranceclerk"]){
   const mine=rows.filter(r=>r[0]===job&&r[1]==="clinical");
-  assert.equal(mine.length,1,job);assert.equal(mine[0][2],"care",job);assert.deepEqual(mine[0][3].split(",").sort(),["patient:read","patient:search"],job);
+  assert.equal(mine.length,1,job);assert.equal(mine[0][2],"care",job);assert.deepEqual(mine[0][3].split(",").sort(),["incident:read","incident:report","patient:read","patient:search"],job);
  }
 });

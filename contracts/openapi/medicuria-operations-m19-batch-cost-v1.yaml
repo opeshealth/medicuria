@@ -36,6 +36,7 @@ components:
         receiptRef: {type: [string, 'null']}
         receivedAt: {type: [string, 'null']}
         unit: {type: [string, 'null']}
+        quantityAccepted: {type: [integer, 'null'], description: 'What procurement accepted of this batch, all deliveries together; null when they are not one medicine in one unit'}
         unitCostMinor: {type: [integer, 'null']}
         currency: {type: [string, 'null']}
         chargeCode: {type: [string, 'null']}

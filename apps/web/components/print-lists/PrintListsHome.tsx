@@ -12,7 +12,7 @@ const plain=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowe
 export function PrintListsHome(){
  const [shell]=useShellLanguage(),lang=shell==="fr"?"fr":"en",i=lang==="fr"?1:0,t=T[lang];
  const access=useContext(ViewerAccess),[q,setQ]=useState("");
- const shown=GROUPS.map(g=>({...g,lists:g.lists.filter(l=>!(l.module&&["role","off"].includes(access?.[l.module]??""))&&plain(l.title[i]+" "+l.say[i]+" "+g.title[i]).includes(plain(q.trim())))})).filter(g=>g.lists.length);
+ const shown=GROUPS.map(g=>({...g,lists:g.lists.filter(l=>!(l.module&&["role","off"].includes(access?.[l.module]??""))&&!(l.read&&access?.["read."+l.read]==="role")&&plain(l.title[i]+" "+l.say[i]+" "+g.title[i]).includes(plain(q.trim())))})).filter(g=>g.lists.length);
  return <div className="pl-page" data-print-lists-home="">
   <div className="pl-top"><div><h1>{t.title}</h1><p>{t.say}</p></div></div>
   <div className="pl-choices"><label>{t.find}<input type="search" value={q} onChange={e=>setQ(e.target.value)}/></label></div>

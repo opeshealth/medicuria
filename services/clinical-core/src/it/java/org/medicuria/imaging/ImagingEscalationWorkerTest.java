@@ -26,7 +26,11 @@ final class ImagingEscalationWorkerTest {
   UUID event=UUID.randomUUID();Map<String,Object> none=new HashMap<>();none.put("escalateToRoleCode",null);none.put("recipientId",actor.toString());
   assertEquals("alert:doctor-on-duty",ImagingAlertRelay.message(event,ImagingAlertRelay.ESCALATED,none).get("recipientRef"));
   assertEquals("role:HEAD",ImagingAlertRelay.message(event,ImagingAlertRelay.ESCALATED,Map.of("escalateToRoleCode","HEAD")).get("recipientRef"));
-  var ready=ImagingAlertRelay.message(event,ImagingAlertRelay.VERIFIED,Map.of("requestingClinicianId",actor.toString()));
-  assertEquals(actor.toString(),ready.get("recipientRef"));assertEquals("NORMAL",ready.get("severity"));
+  var ready=ImagingAlertRelay.message(event,ImagingAlertRelay.VERIFIED,Map.of("requestingClinicianId",actor.toString(),"requestId",event.toString()));
+  assertEquals(actor.toString(),ready.get("recipientRef"));assertEquals("MEDIUM",ready.get("severity"),"M37 knows LOW, MEDIUM, HIGH and CRITICAL only");
+  assertEquals("/workforce/laboratory/critical-result-acknowledgement?result="+event,ready.get("link"));
+  UUID nurse=UUID.randomUUID();var ward=ImagingAlertRelay.wardMessage(ready,event,nurse,true);
+  assertEquals(nurse.toString(),ward.get("recipientRef"));assertEquals("/workforce/radiology/imaging-requests",ward.get("link"));assertNotEquals(ready.get("commandId"),ward.get("commandId"));
+  assertEquals(ward,ImagingAlertRelay.wardMessage(ready,event,nurse,true),"a retry sends the same command");
  }
 }

@@ -7,12 +7,13 @@
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {createContext,useCallback,useContext,useEffect,useId,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
-import {ArrowUpDown,ChevronLeft,ChevronRight,House as HomeIcon,Lock as LockIcon,LogIn as LogInIcon,X,type LucideIcon} from "lucide-react";
+import {ArrowUpDown,Banknote,ChevronLeft,ChevronRight,House as HomeIcon,Lock as LockIcon,LogIn as LogInIcon,X,type LucideIcon} from "lucide-react";
 import {bff,uuid} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
 import {keepReading,mayReadAgain} from "../../../lib/pharmacy/keep-reading.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {Dw5} from "../../drawn/Dw5";
+import {isPaymentWait,paymentKind,paymentWords,type PaymentFacts} from "../../../lib/payment-state";
 import {css,drawnOverrides as over} from "./dw-classes";
 
 export {css,drawnOverrides} from "./dw-classes";
@@ -41,6 +42,12 @@ const TONES:Record<string,string[]>={Urgent:["Urgent","Stop requested","Recalled
 export function Tag({tone,text}:{tone:string;text?:string}){
  const k=Object.keys(TONES).find(x=>TONES[x].includes(tone))??"Counselling";
  return <span className={cx(css.pill,css[k],tone==="Urgent"&&css.urgentTag)} style={{padding:"0 11px"}}>{text??tone}</span>;
+}
+
+/** Payment of a prescription still to give: green paid, amber to pay or to price, blue when the patient pays later. Nothing for a finished one. */
+export function PaymentTag({r}:{r:PaymentFacts}){
+ const {lang}=useSay(),k=paymentKind(r);
+ return k?<Tag tone={k==="paid"?"Done":k==="later"?"To prepare":"Waiting"} text={paymentWords(r,"pharmacy",lang==="fr")}/>:<>—</>;
 }
 
 /** btn(): a .b button with its icon; `primary` is .b.p. `off` gives the reason it cannot be used, read by screen readers. */
@@ -191,7 +198,7 @@ export function useDrawer(){
 /** A drawer form's own end: the error line (#ph-err) and the one wide action button, as the drawer draws them. */
 export function Ok({err,icon:Icon,children,off,onClick}:{err:string;icon:LucideIcon;children:ReactNode;off?:string|false;onClick:()=>void}){
  const id=useId();
- return <><div className={css.err} role="alert">{err}</div>
+ return <>{isPaymentWait(err)?<div role="status"><Note tone="warn" icon={Banknote}>{err}</Note></div>:<div className={css.err} role="alert">{err}</div>}
   <button type="button" className={cx(css.b,css.p)} style={{width:"100%",justifyContent:"center",marginTop:10}} disabled={Boolean(off)} aria-describedby={off?id:undefined} onClick={onClick}><Icon aria-hidden="true"/><span>{children}</span></button>
   {off&&<span id={id} className={css.srOnly}>{off}</span>}</>;
 }

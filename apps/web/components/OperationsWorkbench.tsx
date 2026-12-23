@@ -80,10 +80,10 @@ const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
   D("requesterRef","Requester reference"),D("neededAt","Time needed","datetime"),D("crewRef","Crew reference"),D("routeRef","Route reference"),D("equipmentCheckRef","Equipment check reference"),D("departedAt","Departure time","datetime"),D("arrivedAt","Arrival time","datetime"),D("receiverRef","Receiver reference"),D("delayReason","Delay reason"),D("cancellationReason","Cancellation reason"),
   D("capacity","Passenger capacity","number"),D("description","Route notes")]},
  M29:{recordTypes:["CONFIGURATION","SERVICE"],fields:[
-  D("title","Department / service","text",true),D("locationRef","Location identifier"),
-  D("departmentRef","Department identifier"),D("serviceCode","Service catalogue code"),
-  D("schemaVersion","Configuration schema version"),D("changeImpact","Reviewed impact summary"),
-  D("parentRef","Parent hierarchy node"),D("effectiveAt","Effective date","datetime"),
+  D("title","Department / service","text",true),D("locationRef","Place"),
+  D("departmentRef","Department"),D("serviceCode","Service code"),
+  D("schemaVersion","Version of these settings"),D("changeImpact","What this change means for the hospital"),
+  D("parentRef","Part of"),D("effectiveAt","Effective date","datetime"),
   D("retiredReason","Retirement reason"),D("description","Change notes")]},
  M31:{recordTypes:["TEMPLATE","DOCUMENT"],fields:[
   D("title","Template / document title","text",true),D("templateRef","Approved template ID"),
@@ -98,12 +98,6 @@ const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
   D("deliveryRef","Verified delivery receipt"),D("dueAt","Delivery deadline","datetime"),
   D("severity","Escalation severity"),D("retryPolicy","Bounded retry policy"),
   D("escalationRef","Escalation route"),D("routingRef","Route identifier"),D("description","Nonclinical message description")]}
-};
-const SCREENS:Record<string,string>={
- M21:"Procurement and supplier qualification",M22:"General stores and non-medication stock",
- M23:"Biomedical assets and maintenance",M25:"Ambulance and transport operations",
- M29:"Facility and service configuration",M31:"Governed forms, documents and signatures",
- M37:"Notifications, communication and escalation"
 };
 /** Closed lists the service enforces or documents; the stored value is the code. */
 const CHOICES:Record<string,string[]>={

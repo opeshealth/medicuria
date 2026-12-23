@@ -35,6 +35,7 @@ import {takeEncounterContext} from "../encounters/encounter-context";
 import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
 import {DetailPanel} from "../ui/DetailPanel";
 import {AppointmentStatusTabs} from "./AppointmentStatusTabs";
+import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {APPOINTMENT_FILTER_PARAM,appointmentCounts,appointmentFilterOf,appointmentMatches} from "./appointment-status.mjs";
 
 export type Screen="M02-S01"|"M02-S02"|"M02-S03"|"M02-S04"|"M02-S05";
@@ -281,12 +282,12 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   const h=readHandoff();
   wanted.current=h.appointmentId;
   openHanded.current=Boolean(h.appointmentId);
-  const q=new URLSearchParams(location.search);
+  const q=new URLSearchParams(fullAddress().search);
   const urlRaw=q.get("patientId")?.trim().toLowerCase()??"";
   const urlPatient=uuid.test(urlRaw)?urlRaw:null;
   setApptFilter(appointmentFilterOf(q.get(APPOINTMENT_FILTER_PARAM)));
   // The patient reference never stays in the address; other parameters (the status filter) do.
-  if(q.has("patientId")){q.delete("patientId");const rest=q.toString();window.history.replaceState(window.history.state,"",location.pathname+(rest?"?"+rest:""));}
+  if(q.has("patientId")){q.delete("patientId");const rest=q.toString();window.history.replaceState(window.history.state,"",fullAddress().pathname+(rest?"?"+rest:""));}
   const enc=takeEncounterContext();
   const pat=!enc&&!urlPatient?takePatientHandoff():null;
   const handed=enc?.patient??urlPatient??pat;
@@ -404,9 +405,9 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const apptCounts=isAppointments?appointmentCounts(rows,startOf,nowMs):{};
  const chooseApptFilter=(key:string)=>{
   const next=appointmentFilterOf(key);setApptFilter(next);
-  const q=new URLSearchParams(window.location.search);
+  const q=new URLSearchParams(fullAddress().search);
   if(next==="all")q.delete(APPOINTMENT_FILTER_PARAM);else q.set(APPOINTMENT_FILTER_PARAM,next);
-  const rest=q.toString();window.history.replaceState(window.history.state,"",window.location.pathname+(rest?"?"+rest:""));
+  const rest=q.toString();window.history.replaceState(window.history.state,"",fullAddress().pathname+(rest?"?"+rest:""));
  };
  // The drawn search box (FINAL-reception.html list()): filters the rows already read, by patient name, state, service or number. No new read.
  const queryWords=listQuery.trim().toLowerCase();

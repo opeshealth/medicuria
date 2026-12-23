@@ -38,6 +38,7 @@ await step("ledger account SYN-REV-SERVICES", () => ensure("ledger-accounts",
 
 const charges = [
   {code: "SYN-DEMO-LAB-TEST", description: "Laboratory test", price: 1500},
+  {code: "SYN-DEMO-IMAGING", description: "Imaging examination", price: 5000},
   {code: "SYN-DEMO-MEDICINE-UNIT", description: "Medicine, per unit dispensed", price: 50},
 ];
 for (const c of charges) {
@@ -48,7 +49,7 @@ for (const c of charges) {
     r => r.charge_code === c.code && ["ACTIVE", "DRAFT"].includes(r.status), r => r.price_id));
 }
 
-// Service mappings: source kind and source code as capture reads them (LAB_TEST: the test code; DISPENSE: the product code the pharmacy stocks).
+// Service mappings: source kind and source code as capture reads them (LAB_TEST: the test code; IMAGING: the procedure code; DISPENSE: the product code the pharmacy stocks).
 const mappings = [];
 await step("laboratory tests to map", async () => {
   const lab = await signIn("labconfigmaker");
@@ -62,6 +63,8 @@ await step("pharmacy products to map", async () => {
   for (const p of new Set(products)) mappings.push({sourceKind: "DISPENSE", sourceCode: p, chargeCode: "SYN-DEMO-MEDICINE-UNIT"});
   return `${new Set(products).size} stocked`;
 });
+// The two examinations of the demo set-up (seed-demo-clinical-config.mjs): without a price a scan answers "No price yet".
+for (const x of ["SYN-CXR", "SYN-US"]) mappings.push({sourceKind: "IMAGING", sourceCode: x, chargeCode: "SYN-DEMO-IMAGING"});
 for (const m of mappings) {
   await step(`service ${m.sourceKind} ${m.sourceCode} -> ${m.chargeCode}`, () => ensure("service-tariffs", m,
     r => r.source_kind === m.sourceKind && r.source_code === m.sourceCode && ["ACTIVE", "DRAFT"].includes(r.status), r => r.mapping_id));

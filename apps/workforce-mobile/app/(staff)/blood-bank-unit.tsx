@@ -2,10 +2,12 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { AppText, Button, CriticalAlert, ListRow, Screen, StateView } from '../../src/components';
+import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { actOnUnit, getReceivers, getUnit, readWristband, REF, shortRecord, type Receiver, type Unit, type UnitAction } from '../../src/bloodBank/api';
 import { bbError, useBbT } from '../../src/bloodBank/i18n';
+import { showDateTime, showTime } from '../../src/drawn/wire/util';
 import { Chips, confirmBox, Field, NoticeView, useSender } from '../../src/bloodBank/ui';
 
 /**
@@ -17,6 +19,7 @@ import { Chips, confirmBox, Field, NoticeView, useSender } from '../../src/blood
  */
 export default function BloodBankUnit() {
   const t = useBbT();
+  const { language } = useA11y();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const canReserve = useCan(P.bloodReserve);
   const canIssue = useCan(P.bloodIssue);
@@ -24,6 +27,7 @@ export default function BloodBankUnit() {
   const canReturnReview = useCan(P.bloodReturnReview);
   const [unit, setUnit] = useState<Unit | null>(null);
   const [receivers, setReceivers] = useState<Receiver[] | null>(null);
+  const [receiversProblem, setReceiversProblem] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -35,8 +39,8 @@ export default function BloodBankUnit() {
     load();
   }, [load]);
   useEffect(() => {
-    if (unit?.state === 'RESERVED' && canIssue && receivers === null) getReceivers().then(setReceivers, () => setReceivers([]));
-  }, [unit?.state, canIssue, receivers]);
+    if (unit?.state === 'RESERVED' && canIssue && receivers === null && !receiversProblem) getReceivers().then(setReceivers, (e) => setReceiversProblem(bbError(t, e)));
+  }, [unit?.state, canIssue, receivers, receiversProblem, t]);
   const { send, busy, notice, setNotice } = useSender(t, load);
 
   const [scan, setScan] = useState('');
@@ -100,7 +104,7 @@ export default function BloodBankUnit() {
           subtitle={res ? `${t.requestRef}: ${res.requestRef}` : null}
           values={[
             { label: t.state, value: t.states[u.state] ?? u.state },
-            { label: t.expires, value: new Date(u.expiresAt).toLocaleString(), tone: u.expired ? 'danger' : 'normal' },
+            { label: t.expires, value: showDateTime(u.expiresAt, language), tone: u.expired ? 'danger' : 'normal' },
             ...(u.state === 'ISSUED' && res ? [{ label: t.checks, value: `${res.bedsideChecksPassed}/2` }] : []),
           ]} />
         {u.expired ? <CriticalAlert headline={t.expired} /> : null}
@@ -122,9 +126,9 @@ export default function BloodBankUnit() {
             <AppText variant="headline" accessibilityRole="header">{t.issue}</AppText>
             <AppText variant="caption">{t.serverChecks}</AppText>
             <AppText variant="secondary" weight="medium">{t.receiver}</AppText>
-            {receivers === null ? <StateView kind="loading" message={t.loading} />
+            {receiversProblem ? <StateView kind="error" message={receiversProblem} onRetry={() => setReceiversProblem(null)} retryLabel={t.retry} /> : receivers === null ? <StateView kind="loading" message={t.loading} />
               : receivers.length === 0 ? <StateView kind="empty" message={t.noReceivers} />
-              : <Chips words={Object.fromEntries(receivers.map((r) => [r.receiverId, `${shortRecord(r.receiverId)} · ${t.onShiftUntil} ${new Date(r.shiftUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`]))}
+              : <Chips words={Object.fromEntries(receivers.map((r) => [r.receiverId, `${shortRecord(r.receiverId)} · ${t.onShiftUntil} ${showTime(r.shiftUntil, language)}`]))}
                   value={receiverId} onChange={setReceiverId} />}
             <Field label={t.transportRef} value={transportRef} onChangeText={setTransportRef} autoCapitalize="none" maxLength={160} />
             <Button label={t.issue} onPress={() => void issue()} loading={busy} disabled={busy || !receiverId || !transportRef.trim()} />

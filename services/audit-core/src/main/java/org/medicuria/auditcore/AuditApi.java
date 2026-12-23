@@ -11,8 +11,8 @@ import static org.medicuria.auditcore.Rules.*;
 @RestController
 @RequestMapping("/api/v1/audit")
 public class AuditApi{
- private final AuditStore store;private final Clock clock;
- public AuditApi(AuditStore store,Clock clock){this.store=store;this.clock=clock;}
+ private final AuditStore store;private final ActivityStore activity;private final Clock clock;
+ public AuditApi(AuditStore store,ActivityStore activity,Clock clock){this.store=store;this.activity=activity;this.clock=clock;}
  private Actor actor(Jwt jwt){return AuditPlatform.actor(jwt,clock.instant());}
  private static UUID key(String value){
   try{return UUID.fromString(Objects.requireNonNull(value));}
@@ -120,5 +120,46 @@ public class AuditApi{
     @RequestHeader(value="Idempotency-Key",required=false)String key,
     @RequestBody Decision decision){
   return reply(store.reviewRetention(actor(jwt),key(key),id,decision));
+ }
+ private static ActivityStore.Query query(java.time.Instant from,java.time.Instant to,UUID staff,UUID patient,String department,String action,String outcome,String source){
+  return new ActivityStore.Query(from,to,staff,patient,department,action,outcome,source);
+ }
+ @GetMapping("/activity")
+ public ResponseEntity<Map<String,Object>> activity(@AuthenticationPrincipal Jwt jwt,
+    @RequestParam(required=false)java.time.Instant from,@RequestParam(required=false)java.time.Instant to,
+    @RequestParam(required=false)UUID staff,@RequestParam(required=false)UUID patient,
+    @RequestParam(required=false)String department,@RequestParam(required=false)String action,
+    @RequestParam(required=false)String outcome,@RequestParam(required=false)String source,
+    @RequestParam(required=false)String cursor,@RequestParam(defaultValue="25")int limit){
+  return ok(activity.activity(actor(jwt),query(from,to,staff,patient,department,action,outcome,source),cursor,limit));
+ }
+ @GetMapping("/activity/export")
+ public ResponseEntity<Map<String,Object>> activityExport(@AuthenticationPrincipal Jwt jwt,
+    @RequestParam(required=false)java.time.Instant from,@RequestParam(required=false)java.time.Instant to,
+    @RequestParam(required=false)UUID staff,@RequestParam(required=false)UUID patient,
+    @RequestParam(required=false)String department,@RequestParam(required=false)String action,
+    @RequestParam(required=false)String outcome,@RequestParam(required=false)String source){
+  return ok(activity.export(actor(jwt),query(from,to,staff,patient,department,action,outcome,source)));
+ }
+ @PostMapping("/activity/people")
+ public ResponseEntity<Map<String,Object>> activityPeople(@AuthenticationPrincipal Jwt jwt,
+    @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ActivityStore.PeopleAsked body){
+  key(key); // Every POST of this service carries one; this one changes nothing, so there is nothing to replay.
+  return ok(activity.people(actor(jwt),body));
+ }
+ @GetMapping("/health/sources")
+ public ResponseEntity<List<Map<String,Object>>> sourceHealth(@AuthenticationPrincipal Jwt jwt){
+  return ok(activity.health(actor(jwt)));
+ }
+ /** Written by the relay only (m34:ingest), like /ingest: never reached from a browser. */
+ @PostMapping("/relay/departments")
+ public ResponseEntity<Map<String,Object>> relayDepartments(@AuthenticationPrincipal Jwt jwt,
+    @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ActivityStore.Departments body){
+  return ok(activity.departments(actor(jwt),key(key),body));
+ }
+ @PostMapping("/relay/sources")
+ public ResponseEntity<Map<String,Object>> relaySources(@AuthenticationPrincipal Jwt jwt,
+    @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ActivityStore.SourceReport body){
+  return ok(activity.sources(actor(jwt),key(key),body));
  }
 }

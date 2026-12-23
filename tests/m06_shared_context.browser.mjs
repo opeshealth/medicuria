@@ -9,6 +9,8 @@ const playwright=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core"),we
 const temporary=await mkdtemp(path.join(tmpdir(),"medicuria-m06-context-"));
 const reactRoot=path.dirname(require.resolve("react/package.json",{paths:[path.join(root,"apps/web")]})),reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:[path.join(root,"apps/web")]}));
 const A="11111111-1111-4111-8111-111111111111",B="22222222-2222-4222-8222-222222222222",EA="33333333-3333-4333-8333-333333333333",EB="44444444-4444-4444-8444-444444444444",O="55555555-5555-4555-8555-555555555555";
+/** The hospital patient numbers the registry gives with a patient; the pages show these, never a piece of the internal reference. */
+const NUMBERS={[A]:"SPH-0000001",[B]:"SPH-0000002"};
 let browser,assertions=0,deny=0,listHold=null,postHold=null;const commands=[],errors=[];let revision=1,summaryHold=null,summaryMismatch=false,lineageMismatch=false;const reads=[];
 const defer=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
 try{
@@ -21,8 +23,8 @@ try{
  const reply=(route,status,data)=>route.fulfill({status,contentType:"application/json",body:JSON.stringify(data)});
  await page.route("https://fixture.invalid/**",async route=>{
  const req=route.request(),url=new URL(req.url());if(url.pathname==="/"){await route.fulfill({contentType:"text/html",body:'<!doctype html><html><head><meta charset="utf-8"></head><body><div id="root"></div></body></html>'});return;}
- if(url.pathname==="/api/registry/proxy/page"){await reply(route,200,{items:[A,B].map(patientId=>({patientId,identityStatus:"VERIFIED"}))});return;}
- if(url.pathname.startsWith("/api/registry/proxy/read/")){await reply(route,200,{patientId:url.pathname.split("/").pop(),legalName:"SYNTHETIC",dateOfBirth:null});return;}
+ if(url.pathname==="/api/registry/proxy/page"){await reply(route,200,{items:[A,B].map(patientId=>({patientId,patientNumber:NUMBERS[patientId],identityStatus:"VERIFIED"}))});return;}
+ if(url.pathname.startsWith("/api/registry/proxy/read/")){const patientId=url.pathname.split("/").pop();await reply(route,200,{patientId,patientNumber:NUMBERS[patientId],legalName:"SYNTHETIC",dateOfBirth:null});return;}
  if(url.pathname.includes("encounter-worklist-patient/")){const id=url.pathname.split("/").pop();await reply(route,200,{items:[{patientId:id,encounterId:id===A?EA:EB,stage:"ACTIVE",revision:1}]});return;}
  reads.push(url.pathname);if(deny){await reply(route,deny,{error:"synthetic_denied"});return;}
  const parts=url.pathname.split("/"),patientId=parts[4],encounterId=parts[5];
@@ -37,7 +39,7 @@ try{
  const button=name=>page.getByRole("button",{name,exact:true}),field=name=>page.getByLabel(new RegExp("^"+name.replace(/[()]/g,"\\$&")+"( \\*.*)?$"));
  const reader=page.locator("section.syn-long"),pane=page.locator("section.syn-m06").first(),paneMeasure=pane.locator("label select").filter({has:page.locator('option[value="HEART_RATE"]')}).first(),banner=prefix=>page.locator(`[data-patient-context="${prefix}"]`);
  const ready=()=>page.locator('[data-m06-lifecycle-status="ready"]').waitFor({state:"attached"});
- const shows=async(prefix,patient,encounter)=>{const words=(await banner(prefix).innerText()).toLowerCase();return words.includes(patient.slice(0,8))&&words.includes(encounter.slice(0,8));};
+ const shows=async(prefix,patient,encounter)=>{await banner(prefix).getByText(NUMBERS[patient]).first().waitFor();const words=(await banner(prefix).innerText()).toLowerCase();return words.includes(encounter.slice(0,8));};
  // One visit per patient: the page takes it by itself, so choosing the patient is enough.
  const pickPatient=async patient=>{await page.locator(`#lr-patient option[value="${patient}"]`).waitFor({state:"attached"});await page.locator("#lr-patient").selectOption(patient);};
  const select=async(patient,encounter)=>{await pickPatient(patient);await ready();assert.equal(await shows("lr",patient,encounter),true);};

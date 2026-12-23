@@ -48,6 +48,10 @@ public final class BloodStore {
   this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);this.json=json;this.messages=messages;
   this.nested=new TransactionTemplate(manager);this.nested.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_NESTED);
  }
+ /** Billing's word on payment before the service (V1336). Not wired in a unit test: nothing waits. */
+ private org.medicuria.operations.api.ServicePaymentGate payments=org.medicuria.operations.api.ServicePaymentGate.UNCONNECTED;
+ @org.springframework.beans.factory.annotation.Autowired(required=false)
+ void payments(org.medicuria.operations.api.ServicePaymentGate gate){this.payments=gate;}
  private <T> T scoped(OperationWorkflow.Actor actor,Supplier<T> op){
   return Objects.requireNonNull(tx.execute(s->{
    String user=jdbc.queryForObject("SELECT current_user",String.class);
@@ -319,7 +323,8 @@ public final class BloodStore {
   return scoped(a,()->new PolicyStatus(
    count("blood_storage_locations","valid_from<=clock_timestamp() AND valid_until>clock_timestamp()",a),
    count("blood_screening_policy","valid_from<=clock_timestamp() AND valid_until>clock_timestamp()",a),
-   count("blood_compat_policy","valid_from<=clock_timestamp() AND valid_until>clock_timestamp()",a)));
+   count("blood_compat_policy","valid_from<=clock_timestamp() AND valid_until>clock_timestamp()",a),
+   count("blood_compat_policy",EMERGENCY_LIVE,a)));
  }
  /** Staff on shift here who may take custody of an issued unit (m15:custody_receive). Identifiers only; the caller is excluded because the issuer cannot receive. */
  public List<java.util.Map<String,Object>> custodyReceivers(OperationWorkflow.Actor a){
@@ -556,11 +561,11 @@ public final class BloodStore {
   }
   return new Basis(groupingId,crossId,(UUID)policy.get("policy_id"));
  }
+ private static final String EMERGENCY_LIVE="recipient_group_code='"+BloodRequestStore.GROUP_NOT_KNOWN+"' AND NOT crossmatch_required AND valid_from<=clock_timestamp() AND valid_until>clock_timestamp()";
  /** The hospital's own rule that lets this unit go to a patient whose group is not known (recipient GROUP_NOT_KNOWN). Nothing is shipped or assumed. */
  private UUID emergencyRule(OperationWorkflow.Actor a,Snap u){
-  String live="recipient_group_code='"+BloodRequestStore.GROUP_NOT_KNOWN+"' AND NOT crossmatch_required AND valid_from<=clock_timestamp() AND valid_until>clock_timestamp()";
-  if(count("blood_compat_policy",live,a)==0)throw new WorkflowViolation("emergency_units_not_configured");
-  return jdbc.queryForList("SELECT policy_id FROM medicuria_operations.blood_compat_policy WHERE cell_id=? AND facility_id=? AND product_code=? AND unit_group_code=? AND revoked_at IS NULL AND "+live+
+  if(count("blood_compat_policy",EMERGENCY_LIVE,a)==0)throw new WorkflowViolation("emergency_units_not_configured");
+  return jdbc.queryForList("SELECT policy_id FROM medicuria_operations.blood_compat_policy WHERE cell_id=? AND facility_id=? AND product_code=? AND unit_group_code=? AND revoked_at IS NULL AND "+EMERGENCY_LIVE+
    " ORDER BY valid_until DESC,policy_id LIMIT 1",UUID.class,a.cell(),a.facility(),u.product(),u.group()).stream().findFirst().orElseThrow(()->new WorkflowViolation("emergency_unit_not_allowed"));
  }
  private record Done(UnitView view,boolean mismatch){}
@@ -579,13 +584,16 @@ public final class BloodStore {
   // V1260: a free-text note belongs to an observation only (drawn "Observations before"); appended to the hash only when present.
   final String obsNote=note(req.note());
   if(obsNote!=null&&action!=Action.RECORD_OBSERVATION&&action!=Action.ESCALATE_REACTION)throw new WorkflowViolation("invalid_blood_reference");
+  final String unpaid=note(req.paymentOverrideReason());
+  if(unpaid!=null&&action!=Action.ISSUE)throw new WorkflowViolation("invalid_blood_reference");
   final String hash=obsNote==null?hash1:hashParts(hash1,"NOTE",obsNote);
+  final String commandHash=unpaid==null?hash:hashParts(hash,"UNPAID",unpaid);
   // The drawn "Escalate to doctor" always carries its reason.
   if(action==Action.ESCALATE_REACTION&&(obsNote==null||obsNote.length()<3))throw new WorkflowViolation("invalid_reaction_detail");
   // Volume transfused belongs to completion only; the bound is technical (V443), not a clinical rule.
   if(req.volumeMl()!=null&&(action!=Action.COMPLETE_TRANSFUSION||req.volumeMl()<1||req.volumeMl()>2000))throw new WorkflowViolation("invalid_blood_reference");
   Done done=scoped(a,()->{
-   UUID prior=start(a,req.commandId(),hash);
+   UUID prior=start(a,req.commandId(),commandHash);
    if(prior!=null){
     if(!prior.equals(unitId))throw new WorkflowViolation("idempotency_collision");
     UnitView v=unitView(a,prior);
@@ -667,8 +675,13 @@ public final class BloodStore {
      String transport=code(req.transportRef(),160);
      if(!u.expires().isAfter(Instant.now()))throw new WorkflowViolation("unit_expired");
      requireLiveCompatibility(reservation);
-     jdbc.update("UPDATE medicuria_operations.blood_reservations SET status='ISSUED',issued_by=?,issue_receiver=?,transport_ref=?,issued_at=clock_timestamp(),updated_at=clock_timestamp() "+
-      "WHERE reservation_id=?",a.actor(),receiver,transport,reservation);
+     // Paid before the blood leaves the bank (V1336); once it has left, no later step asks. An emergency release and an urgent request never wait.
+     Boolean urgent=jdbc.queryForObject("SELECT r.emergency_release_id IS NOT NULL OR EXISTS(SELECT 1 FROM medicuria_operations.blood_requests q WHERE q.cell_id=r.cell_id AND q.facility_id=r.facility_id "+
+      "AND q.request_id::text=r.request_ref AND q.urgency<>'ROUTINE') FROM medicuria_operations.blood_reservations r WHERE r.reservation_id=?",Boolean.class,reservation);
+     var paid=payments.ask(a,org.medicuria.operations.api.ServicePaymentGate.TRANSFUSION,reservation,patient,Boolean.TRUE.equals(urgent),unpaid);
+     if("OVERRIDE".equals(paid.basis()))auditAction="ISSUE_WITHOUT_PAYMENT";
+     jdbc.update("UPDATE medicuria_operations.blood_reservations SET status='ISSUED',issued_by=?,issue_receiver=?,transport_ref=?,payment_basis=?,payment_state=?,payment_reason=?,issued_at=clock_timestamp(),updated_at=clock_timestamp() "+
+      "WHERE reservation_id=?",a.actor(),receiver,transport,paid.basis(),paid.state(),paid.reason(),reservation);
      next=State.ISSUED;storage=null;
      BloodRequestStore.advanceFromUnit(jdbc,a,jdbc.queryForObject("SELECT request_ref FROM medicuria_operations.blood_reservations WHERE reservation_id=?",String.class,reservation),
       patient,"ISSUED",unitId,req.commandId()); // V630 request link
@@ -775,7 +788,7 @@ public final class BloodStore {
     }
    }
    setState(a,u,next,storage);
-   event(a,req.commandId(),unitId,u.version()+1,auditAction,u.state().name(),next.name(),patient,reservation,hash,outboxType);
+   event(a,req.commandId(),unitId,u.version()+1,auditAction,u.state().name(),next.name(),patient,reservation,commandHash,outboxType);
    finish(a,req.commandId(),unitId,u.version()+1);
    if(mismatch)tellDoctors(a,req.commandId(),u.unitRef(),reservation,"Blood bag does not match the patient / Poche de sang : discordance",
     "Bedside check of bag {unit}: the patient or the bag did not match. The bag is stopped and must go back to the blood bank.\n"+

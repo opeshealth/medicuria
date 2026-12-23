@@ -124,7 +124,7 @@ export function Stock360({kind,shown=[],money=false,itemId}:{kind:keyof typeof K
  const [bins,setBins]=useState<Record<string,string>>({});
  useEffect(()=>{if(kind!=="item"||!itemId)return;let live=true;void import("../../lib/facility-configuration/api").then(({call})=>call<unknown>("M22/stores/office/bin-stores"))
   .then(r=>{if(live)setBins(toBinStores(r));},()=>{});return ()=>{live=false;};},[kind,itemId]);
- const nc=(en:string,f:string)=><Line>{(fr?"Non connecté : aucun service ne donne encore ":"Not connected: no service gives ")+(fr?f.toLowerCase():en.toLowerCase())+(fr?".":" yet.")}</Line>;
+ const nc=(en:string,f:string)=><Line>{(fr?"Pas encore disponible : ":"Not available yet: ")+(fr?f.toLowerCase():en.toLowerCase())+"."}</Line>;
  const content=(en:string,f:string)=>{
   if(kind!=="item"||!itemId||!["batches","where","moves","issues","over","price"].includes(tab[0]))return nc(en,f);
   if(card===undefined)return <Line>{fr?"Chargement…":"Loading…"}</Line>;

@@ -4,6 +4,10 @@ import { useLocalSearchParams } from 'expo-router';
 import { AppText, Badge, CriticalAlert, ListRow, RowAction, Screen, StateView } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
 import { minTarget, radius, space, type } from '../../../src/theme';
+import { ApiError } from '../../../src/api/client';
+import { people, words, type People } from '../../../src/drawn/wire/doctor/common';
+import { patientLine } from '../../../src/ward/i18n';
+import { showDateTime } from '../../../src/drawn/wire/util';
 import { idempotencyKey } from '../../../src/medicuria/gateway';
 import { P, useCan } from '../../../src/medicuria/permissions';
 import {
@@ -31,7 +35,9 @@ export default function TheatreCase() {
   const [d, setD] = useState<Details | null>(null);
   const [config, setConfig] = useState<ConfigRow[]>([]);
   const [summary, setSummary] = useState<OperativeSummary | null>(null);
+  const [summaryProblem, setSummaryProblem] = useState<string | null>(null);
   const [now, setNow] = useState(0);
+  const [who, setWho] = useState<People | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,10 +59,11 @@ export default function TheatreCase() {
     if (!id) return;
     try {
       const [c, cfg] = await Promise.all([getCase(id), getConfig()]);
-      setD(c); setConfig(cfg); setNow(Date.now()); setError(null);
+      const names = await people([c.case.patientRef], { desk: 'theatre', lang: language, userId: '' }).catch(() => null);
+      setWho(() => names); setD(c); setConfig(cfg); setNow(Date.now()); setError(null);
     } catch (e) { setError(theatreError(t, e)); }
-    getOperativeSummary(id).then(setSummary, () => setSummary(null));
-  }, [id, t]);
+    getOperativeSummary(id).then((s) => { setSummary(s); setSummaryProblem(null); }, (e) => { setSummary(null); setSummaryProblem(e instanceof ApiError && e.status === 404 ? null : theatreError(t, e)); });
+  }, [id, t, language]);
   useEffect(() => {
     if (!canRead) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -65,9 +72,9 @@ export default function TheatreCase() {
 
   const label = (kind: string, code: string | null) => {
     const c = config.find((x) => x.kind === kind && x.code === code);
-    return c ? (language === 'fr' ? c.labelFr : c.labelEn) : (code ?? '—');
+    return c ? (language === 'fr' ? c.labelFr : c.labelEn) : words(code) || '—';
   };
-  const when = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+  const when = (iso: string | null | undefined) => showDateTime(iso, language) || '—';
   const ask = (title: string, message: string) => new Promise<boolean>((resolve) => {
     Alert.alert(title, message, [
       { text: t.cancel, style: 'cancel', onPress: () => resolve(false) },
@@ -86,7 +93,8 @@ export default function TheatreCase() {
   if (!d) return <Screen><StateView kind="loading" message={t.loading} /></Screen>;
 
   const c = d.case;
-  const subject = `${label('PROCEDURE', c.procedureCode)} · ${t.patient} ${c.patientRef}`;
+  const patient = patientLine(who, c.patientRef, { desk: 'theatre', lang: language, userId: '' });
+  const subject = `${patient} · ${label('PROCEDURE', c.procedureCode)}`;
   const open = !['COMPLETED', 'CANCELLED'].includes(c.state);
   const input = {
     minHeight: minTarget, borderWidth: highContrast ? 2 : 1, borderColor: highContrast ? palette.ink : palette.silverMist, borderRadius: radius.sm,
@@ -210,7 +218,7 @@ export default function TheatreCase() {
     <Screen avoidKeyboard>
       <View style={{ gap: space(3), paddingBottom: space(8) }}>
         <AppText variant="title" accessibilityRole="header">{label('PROCEDURE', c.procedureCode)}</AppText>
-        <ListRow title={`${t.patient} ${c.patientRef}`}
+        <ListRow title={patient}
           leading={c.priority === 'EMERGENCY' ? <Badge tone="danger" label={t.priorities.EMERGENCY} /> : null}
           values={[
             { label: t.state, value: t.states[c.state] ?? c.state },
@@ -265,7 +273,7 @@ export default function TheatreCase() {
           {summary?.current ? (
             <ListRow title={`${t.summaryVersion} ${summary.current.version}`} subtitle={when(summary.current.preparedAt)}
               values={[{ label: t.signed, value: String(summary.signatures?.length ?? 0), tone: (summary.signatures?.length ?? 0) > 0 ? 'success' : 'warning' }]} />
-          ) : <AppText variant="secondary">{t.notPrepared}</AppText>}
+          ) : summaryProblem ? <StateView kind="error" message={summaryProblem} onRetry={load} retryLabel={t.retry} /> : <AppText variant="secondary">{t.notPrepared}</AppText>}
           <AppText variant="caption" color={palette.slate}>{t.signOnWeb}</AppText>
         </>)}
       </View>

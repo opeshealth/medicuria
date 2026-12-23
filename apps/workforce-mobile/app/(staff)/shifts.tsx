@@ -6,11 +6,13 @@ import { useA11y } from '../../src/a11y/A11yProvider';
 import { space, colors, type as typeScale } from '../../src/theme';
 import { Duty, getMyShifts, NotLinkedToHr, setDuty, Shift } from '../../src/g9/api';
 import { errorText } from '../../src/consult/text';
+import { errMsg } from '../../src/g4/ui';
 import { FEATURE_READY } from '../../src/medicuria/features';
 import { keepsDay, keepsShift, ShiftFilterBar, type ShiftFilter } from '../../src/g9/shiftFilter';
 import { useT } from '../../src/i18n/g9';
 import { useT as useTT } from '../../src/i18n/timetable';
 import { hm, isNight, StatusLine, statusText } from '../../src/timetable/ui';
+import { daysAfter, hospitalHour, hospitalToday, showAs } from '../../src/drawn/wire/util';
 
 export default function Shifts() {
   const t = useT();
@@ -22,6 +24,7 @@ export default function Shifts() {
   const [duty, setDutyState] = useState<Duty | null>(null);
   const [shifts, setShifts] = useState<Shift[] | null>(null);
   const [recent, setRecent] = useState<Shift[]>([]);
+  const [weekKnown, setWeekKnown] = useState(false);
   const [filter, setFilter] = useState<ShiftFilter>('all');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,13 +35,13 @@ export default function Shifts() {
       setDutyState(r.duty);
       setShifts(r.shifts);
       setRecent(r.recent);
+      setWeekKnown(r.weekKnown);
       setError(null);
     } catch (e) {
       const fr = t.loadError.startsWith('Chargement');
       setError(e instanceof NotLinkedToHr
-        ? (fr ? 'Votre compte n’est pas encore lié à une fiche du personnel aux RH. Demandez aux RH de lier votre identifiant à votre fiche.'
-              : 'Your account is not linked to a staff record in HR yet. Ask HR to link your staff ID to your record.')
-        : errorText(e, fr ? 'fr' : 'en'));
+        ? t.notLinked
+        : errMsg({ message: errorText(e, fr ? 'fr' : 'en') }, t.loadError));
     }
   }, [t]);
 
@@ -66,18 +69,20 @@ export default function Shifts() {
     }
   }
 
-  const locale = language === 'fr' ? 'fr-FR' : 'en-GB';
-  const today0 = new Date(); today0.setHours(0, 0, 0, 0);
-  // Seven days from today: each day shows its shifts, or a rest day when none is scheduled.
-  const days = Array.from({ length: 7 }, (_, i) => new Date(today0.getTime() + i * 86400000));
-  const sameDay = (iso: string, d: Date) => new Date(iso).toDateString() === d.toDateString();
-  const dayLong = (d: Date) => d.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+  // Days are the hospital's ("2026-12-24"), whatever the phone is set to.
+  const today0 = hospitalToday();
+  // Seven days from today: each day shows its shifts, or that none is published.
+  const days = Array.from({ length: 7 }, (_, i) => daysAfter(today0, i));
+  const sameDay = (iso: string, d: string) => hospitalToday(new Date(iso)) === d;
+  const dayLong = (d: string) => showAs(d, { weekday: 'long', day: 'numeric', month: 'long' }, language);
   const shiftKind = (s: Shift): 'day' | 'evening' | 'night' => {
     if (isNight({ ...s, attendance: s.attendance ?? null })) return 'night';
-    return new Date(s.starts_at).getHours() >= 14 ? 'evening' : 'day';
+    return hospitalHour(s.starts_at) >= 14 ? 'evening' : 'day';
   };
   const kindWord = (k: 'day' | 'evening' | 'night' | 'off') => (k === 'day' ? tt.day : k === 'night' ? tt.night : k === 'evening' ? t.evening : tt.off);
-  const todayShift = shifts?.find((s) => sameDay(s.starts_at, today0));
+  // A night shift that began yesterday and still runs belongs to today; a shift of today that has ended stays on today.
+  const onDay = (s: Shift, d: string) => sameDay(s.starts_at, d) || (d === today0 && hospitalToday(new Date(s.starts_at)) < d);
+  const todayShift = shifts?.find((s) => onDay(s, today0));
   const hc = highContrast;
 
   const tagColors = (k: 'day' | 'evening' | 'night' | 'off') =>
@@ -86,22 +91,22 @@ export default function Shifts() {
         : k === 'night' ? { bg: palette.clinicalNavy, fg: palette.glacier }
           : { bg: palette.primaryBg, fg: palette.techBlue };
 
-  const dayRow = (d: Date, s: Shift | null, key: string) => {
-    const now = d.getTime() === today0.getTime();
+  const dayRow = (d: string, s: Shift | null, key: string) => {
+    const now = d === today0;
     const k = s ? shiftKind(s) : 'off';
     const tc = tagColors(k);
     const time = s ? `${hm(s.starts_at)} – ${hm(s.ends_at)}` : '—';
-    const whereParts = s ? [s.department?.name, s.consult_point?.name] : [t.restDay];
+    const whereParts = s ? [s.department?.name, s.consult_point?.name] : [t.noShiftPublished];
     if (now) whereParts.push(tt.today);
     const where = whereParts.filter(Boolean).join(' · ');
     const status = s ? statusText(tt, s.attendance ?? null, s.starts_at) : null;
-    const label = [dayLong(d), kindWord(k), s ? time : '', where, s?.notes ?? '', status ?? ''].filter(Boolean).join('. ');
+    const label = [dayLong(d), s ? kindWord(k) : '', s ? time : '', where, s?.notes ?? '', status ?? ''].filter(Boolean).join('. ');
     const box = { backgroundColor: palette.white, borderColor: now ? palette.techBlue : hc ? colors.ink : palette.silverMist, borderWidth: now ? 2 : 1 };
     const body = (
       <>
         <View style={{ width: 46, alignItems: 'center' }}>
-          <AppText variant="caption" color={palette.slate}>{d.toLocaleDateString(locale, { weekday: 'short' })}</AppText>
-          <AppText variant="headline" weight="bold" color={palette.clinicalNavy}>{d.getDate()}</AppText>
+          <AppText variant="caption" color={palette.slate}>{showAs(d, { weekday: 'short' }, language)}</AppText>
+          <AppText variant="headline" weight="bold" color={palette.clinicalNavy}>{Number(d.slice(8))}</AppText>
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <AppText weight="semibold">{time}</AppText>
@@ -109,9 +114,9 @@ export default function Shifts() {
           {s?.notes ? <AppText variant="caption" weight="regular" color={palette.slate}>{s.notes}</AppText> : null}
           {s ? <StatusLine a={s.attendance ?? null} startsAt={s.starts_at} /> : null}
         </View>
-        <View style={[styles.tag, { backgroundColor: tc.bg, borderWidth: hc ? 1 : 0, borderColor: colors.ink }]}>
+        {s ? <View style={[styles.tag, { backgroundColor: tc.bg, borderWidth: hc ? 1 : 0, borderColor: colors.ink }]}>
           <AppText variant="caption" weight="bold" color={tc.fg}>{kindWord(k)}</AppText>
-        </View>
+        </View> : null}
         {s ? <Icon name="chevronRight" size={18} color={palette.slate} /> : null}
       </>
     );
@@ -157,20 +162,21 @@ export default function Shifts() {
         </Pressable>
       ) : null}
       {/* Medicuria records attendance at the gate, so the phone links Gate attendance instead of a clock-in toggle. */}
-      <AppText variant="secondary" color={palette.glacier}>{language === 'fr'
-        ? 'Votre présence est enregistrée au portail du personnel. Seules les gardes d’aujourd’hui viennent des RH ; les jours suivants ne sont pas encore publiés sur le téléphone.'
-        : 'Your attendance is recorded at the staff gate. Only today’s shifts come from HR; later days are not published to the phone yet.'}</AppText>
+      <AppText variant="secondary" color={palette.glacier}>{weekKnown || !shifts
+        ? (language === 'fr' ? 'Votre présence est enregistrée au portail du personnel. Les gardes sont celles du planning publié.' : 'Your attendance is recorded at the staff gate. The shifts are those of the published roster.')
+        : language === 'fr' ? 'Votre présence est enregistrée au portail du personnel. Seules les gardes d’aujourd’hui ont pu être lues ; les autres jours ne sont pas affichés.'
+        : 'Your attendance is recorded at the staff gate. Only today’s shifts could be read; the other days are not shown.'}</AppText>
       <Button variant="secondary" label={language === 'fr' ? 'Ouvrir la présence au portail' : 'Open gate attendance'} onPress={() => router.push('/(staff)/gate-attendance' as never)} />
     </View>
   );
 
-  // Days of the coming week, each with its shifts (empty = rest day); the filter chips decide what shows.
-  const dayEntries = days.map((d) => ({ d, list: (shifts ?? []).filter((s) => sameDay(s.starts_at, d)) }));
+  // Days of the coming week, each with its shifts (none published = said so; days that could not be read are left out); the filter chips decide what shows.
+  const dayEntries = days.map((d) => ({ d, list: [...recent.filter((s) => sameDay(s.starts_at, d)), ...(shifts ?? []).filter((s) => onDay(s, d))] })).filter((x, i) => weekKnown || i === 0 || x.list.length > 0);
   const weekRows = dayEntries.flatMap(({ d, list }) => {
     if (!keepsDay(filter, list)) return [];
-    return list.length ? list.map((s) => dayRow(d, s, s.id)) : [dayRow(d, null, `off-${d.getTime()}`)];
+    return list.length ? list.map((s) => dayRow(d, s, s.id)) : [dayRow(d, null, `off-${d}`)];
   });
-  const recentRows = recent.filter((s) => keepsShift(filter, s));
+  const recentRows = recent.filter((s) => !sameDay(s.starts_at, today0) && keepsShift(filter, s));
 
   const weekList = (
     <View style={{ gap: 8 }}>
@@ -184,7 +190,7 @@ export default function Shifts() {
         <>
           <AppText variant="caption" weight="bold" color={palette.slate} accessibilityRole="header" style={[styles.label, { marginTop: space(3) }]}>{tt.recent}</AppText>
           <View accessibilityRole="list" style={{ gap: 8 }}>
-            {recentRows.map((s) => dayRow(new Date(new Date(s.starts_at).setHours(0, 0, 0, 0)), s, `r-${s.id}`))}
+            {recentRows.map((s) => dayRow(hospitalToday(new Date(s.starts_at)), s, `r-${s.id}`))}
           </View>
         </>
       ) : null}

@@ -5,8 +5,10 @@ import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
 import { Choices } from '../../src/g5/ui';
 import { idempotencyKey } from '../../src/medicuria/gateway';
+import { maybeRecorded } from '../../src/ward/answers';
 import { acknowledgeHandover, getHandovers, NURSING_REASONS, rejectHandover, type Handover } from '../../src/ward/api';
 import { useWardT, wardError } from '../../src/ward/i18n';
+import { showDateTime } from '../../src/drawn/wire/util';
 
 /**
  * Handovers addressed to me (GET clinical/nursing/my-handovers): read the SBAR, accept or reject with a reason.
@@ -32,7 +34,7 @@ export default function HandoverScreen() {
   const say = (text: string) => { setMsg(text); AccessibilityInfo.announceForAccessibility(text); speak(text); };
   async function act(k: string, fn: (key: string) => Promise<void>, done: string) {
     setBusy(true);
-    try { await fn(keyFor(k)); delete keys.current[k]; haptic('tap'); say(done); load(); } catch (e) { say(wardError(t, e)); } finally { setBusy(false); }
+    try { await fn(keyFor(k)); delete keys.current[k]; haptic('tap'); say(done); load(); } catch (e) { if (!maybeRecorded(e)) delete keys.current[k]; say(wardError(t, e)); } finally { setBusy(false); }
   }
 
   return (
@@ -48,8 +50,8 @@ export default function HandoverScreen() {
           return (
             <Card key={n.id}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-                <Badge tone={open ? 'warning' : 'success'} label={n.status} />
-                <AppText variant="secondary">{n.submittedAt ? new Date(n.submittedAt).toLocaleString() : ''}</AppText>
+                <Badge tone={open ? 'warning' : 'success'} label={t.states[n.status] ?? n.status} />
+                <AppText variant="secondary">{showDateTime(n.submittedAt, language)}</AppText>
               </View>
               <AppText><AppText weight="bold">{t.situation}: </AppText>{n.situation}</AppText>
               <AppText><AppText weight="bold">{t.background}: </AppText>{n.background}</AppText>

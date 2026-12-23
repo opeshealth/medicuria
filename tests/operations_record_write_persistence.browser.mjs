@@ -163,7 +163,7 @@ try {
   const entry = path.join(temporary, "entry.tsx");
   await writeFile(entry, `import React,{useState} from "react";import {createRoot} from "react-dom/client";import {OperationsWorkbench} from ${JSON.stringify(component)};import catalog from ${JSON.stringify(path.join(root,"apps/web/lib/operations-screen-catalog.json"))};function Fixture(){const [epoch,setEpoch]=useState(0),[id,setId]=useState("M22-S02");window.resetFixture=()=>{setId("M22-S02");setEpoch(value=>value+1);};window.scope=id=>setId(id);const module=id.slice(0,3),screen=catalog.modules.find(value=>value.id===module).screens.find(value=>value.id===id);return <OperationsWorkbench key={epoch} moduleId={module} screenId={id} name={screen.name} nameFr={screen.nameFr} action={screen.primaryAction} inputGroups={screen.dataInputGroups}/>;}createRoot(document.getElementById("root")).render(<React.StrictMode><Fixture/></React.StrictMode>);`);
   await new Promise((resolve, reject) => webpack({
-    mode: "development", entry, output: { path: temporary, filename: "bundle.js" },
+    mode: "development", entry, output: { path: temporary, filename: "bundle.js" },plugins:[new webpack.optimize.LimitChunkCountPlugin({maxChunks:1})],
     module: { rules: [{ test: /\.tsx?$/, use: loader }, { test: /\.css$/, use: css }] },
     resolve: {
       extensions: [".tsx", ".ts", ".mjs", ".js"], modules: [path.join(root, "node_modules")],
@@ -186,7 +186,9 @@ try {
   await page.addStyleTag({content:globalStyles+"\n"+operationsStyles+"\n"+shellStyles});
   await page.addScriptTag({ path: path.join(temporary, "bundle.js") });
   const record = title => page.locator(".opsRecords button").filter({ hasText: title }).first();
-  const notice = () => page.locator('main > p[role="alert"]').innerText();
+  // The application asks in its own dialog, never in a dialog of the browser.
+  const answer = leave => page.getByRole("button", { name: leave ? /^(?:Discard and continue|Abandonner et continuer)$/ : /^(?:Keep editing|Continuer la saisie)$/ }).click();
+  const notice = () => page.locator('[data-module-id] > p[role="alert"]').innerText();
   const positive = async () => /Transactional state updated|État transactionnel mis à jour|Stock movement recorded atomically|Mouvement de stock enregistré de façon atomique/.test(await notice());
   async function setup(language = process.env.OPERATIONS_RECOVERY_LANGUAGE || "en") {
     resetStore();
@@ -198,7 +200,7 @@ try {
   }
   async function uncertain() {
     await page.waitForFunction(() => {
-      const node = document.querySelector('main > p[role="alert"]');
+      const node = document.querySelector('[data-module-id] > p[role="alert"]');
       return node && /not confirmed|non confirmé|not completed|non aboutie/.test(node.textContent);
     });
   }
@@ -229,13 +231,13 @@ try {
         if(kind==="transition")await release(language).click();else await section.locator('button[type="submit"]').click();
         await uncertain();const original=clone(state.posts[0]);state.mode="ok";
         if(path!=="stay"){
-          page.once("dialog",dialog=>dialog.accept());
           if(path==="switch")await record("SYNTHETIC B").click();else await page.getByRole("button",{name:closeLabel,exact:true}).click();
+          await answer(true);
           await page.getByRole("button",{name:refreshLabel,exact:true}).first().click();
           await record("SYNTHETIC A").click();
         }
         const retry=page.getByRole("button",{name:retryLabel,exact:true});const visible=await retry.count()>0;
-        if(visible){await retry.click();await page.waitForFunction(()=>/Transactional|transactionnel|recorded atomically|enregistré de façon atomique/.test(document.querySelector('main > p[role="alert"]')?.textContent||""));}
+        if(visible){await retry.click();await page.waitForFunction(()=>/Transactional|transactionnel|recorded atomically|enregistré de façon atomique/.test(document.querySelector('[data-module-id] > p[role="alert"]')?.textContent||""));}
         observations.push({language,kind,path,originalVersion:51,committedVersion:state.items[0].version,retryVisible:visible,postedCommands:state.posts.length,sameCommand:state.posts.length===2?state.posts[1].body.commandId===original.body.commandId:null,commits:state.commits});
       }
     }
@@ -251,48 +253,48 @@ try {
       assert.equal(emptyFieldCreate.afterHeading,"SYNTHETIC A");assert.equal(emptyFieldCreate.retryVisible,true);
       for(const mode of ["read-denied","read-unauthorized","read-wrong-facility"]){
         await setup(language);state.mode="lost";await release(language).click();await uncertain();
-        page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:closeLabel,exact:true}).click();
+        await page.getByRole("button",{name:closeLabel,exact:true}).click();await answer(true);
         state.hideA=true;state.mode="ok";
         await page.getByRole("button",{name:refreshLabel,exact:true}).first().click();
         state.mode=mode;
         await page.getByRole("button",{name:reviewLabel}).click();
-        await page.waitForFunction(()=>document.querySelector('main > p[role="alert"]'));
+        await page.waitForFunction(()=>document.querySelector('[data-module-id] > p[role="alert"]'));
         assert.equal(state.posts.length,1);assert.equal(await page.locator("#record-detail-heading").count(),0);
         if(mode==="read-unauthorized")assert.equal(await page.getByRole("button",{name:reviewLabel}).count(),0);
       }
       await setup(language);state.mode="lost";await release(language).click();await uncertain();
-      const original=clone(state.posts[0]);page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:closeLabel,exact:true}).click();
+      const original=clone(state.posts[0]);await page.getByRole("button",{name:closeLabel,exact:true}).click();await answer(true);
       state.hideA=true;state.mode="ok";
       await page.getByRole("button",{name:refreshLabel,exact:true}).first().click();
       await page.getByRole("button",{name:reviewLabel}).click();
       await page.locator("#record-detail-heading").waitFor();
       await page.locator(".opsStock form").dispatchEvent("submit");assert.equal(state.posts.length,1);
       await page.getByRole("button",{name:retryLabel,exact:true}).click();
-      await page.waitForFunction(()=>document.querySelector('main > p[role="alert"]')?.textContent.match(/Transactional|transactionnel/));
+      await page.waitForFunction(()=>document.querySelector('[data-module-id] > p[role="alert"]')?.textContent.match(/Transactional|transactionnel/));
       assert.deepEqual(state.posts[1],original);assert.equal(state.commits,1);
 
       // Distinct numbered reviews reveal only live authorized titles; neither directly resubmits.
       await setup(language);state.mode="lost";await release(language).click();await uncertain();
-      page.once("dialog",dialog=>dialog.accept());await record("SYNTHETIC B").click();
+      await record("SYNTHETIC B").click();await answer(true);
       state.mode="lost";await release(language).click();await uncertain();
-      page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:closeLabel,exact:true}).click();
+      await page.getByRole("button",{name:closeLabel,exact:true}).click();await answer(true);
       const secondReview=language==="fr"?"Vérifier la demande 2":"Review request 2";
       state.mode="ok";await page.getByRole("button",{name:secondReview,exact:true}).click();
       await page.waitForFunction(()=>document.querySelector("#record-detail-heading")?.textContent==="SYNTHETIC B");
       assert.equal(state.posts.length,2);
       await page.getByRole("button",{name:retryLabel,exact:true}).click();
-      await page.waitForFunction(()=>/Transactional|transactionnel/.test(document.querySelector('main > p[role="alert"]')?.textContent||""));
+      await page.waitForFunction(()=>/Transactional|transactionnel/.test(document.querySelector('[data-module-id] > p[role="alert"]')?.textContent||""));
       await page.getByRole("button",{name:reviewLabel}).click();
       await page.waitForFunction(()=>document.querySelector("#record-detail-heading")?.textContent==="SYNTHETIC A");
       await page.getByRole("button",{name:retryLabel,exact:true}).click();
-      await page.waitForFunction(()=>/Transactional|transactionnel/.test(document.querySelector('main > p[role="alert"]')?.textContent||""));
+      await page.waitForFunction(()=>/Transactional|transactionnel/.test(document.querySelector('[data-module-id] > p[role="alert"]')?.textContent||""));
       assert.equal(state.posts.length,4);assert.equal(state.commits,2);
 
       // Cancelling review of A preserves the unrelated unsent B draft exactly.
       await setup(language);state.mode="lost";await release(language).click();await uncertain();
-      page.once("dialog",dialog=>dialog.accept());await record("SYNTHETIC B").click();
+      await record("SYNTHETIC B").click();await answer(true);
       await page.locator("#change-M22-sku").fill("UNRELATED_B_DRAFT");
-      page.once("dialog",dialog=>dialog.dismiss());await page.getByRole("button",{name:reviewLabel}).click();
+      await page.getByRole("button",{name:reviewLabel}).click();await answer(false);
       assert.equal(await page.locator("#record-detail-heading").innerText(),"SYNTHETIC B");
       assert.equal(await page.locator("#change-M22-sku").inputValue(),"UNRELATED_B_DRAFT");assert.equal(state.posts.length,1);
 
@@ -316,11 +318,11 @@ try {
 
       // A late old-session denial cannot clear a newly authorized B draft after module re-entry.
       await setup(language);state.mode="lost";await release(language).click();await uncertain();
-      page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:closeLabel,exact:true}).click();
+      await page.getByRole("button",{name:closeLabel,exact:true}).click();await answer(true);
       const lateGate={started:deferred(),release:deferred()};state.itemHold=lateGate;state.mode="read-denied";
       await page.getByRole("button",{name:reviewLabel}).click();await lateGate.started.promise;
       await page.evaluate(language=>{document.cookie="__Host-synq_ops_csrf=synthetic-late-denial-"+language+";Secure;Path=/";window.dispatchEvent(new Event("focus"));window.scope("M29-S02");},language);
-      await page.locator('main[data-module-id="M29"]').waitFor();await page.evaluate(()=>window.resetFixture());
+      await page.locator('[data-module-id="M29"]').waitFor();await page.evaluate(()=>window.resetFixture());
       await record("SYNTHETIC B").click();await page.locator("#change-M22-sku").fill("NEW_SESSION_B_ONLY");
       const lateResponse=page.waitForResponse(response=>response.status()===403&&/M22\/items\/[^/]+$/.test(new URL(response.url()).pathname));
       lateGate.release.resolve();await lateResponse;
@@ -330,10 +332,10 @@ try {
       // A refused A review preserves the independently selected B draft and removes cached A.
       for(const refusal of ["read-denied","read-notfound"]){
         await setup(language);state.mode="lost";await release(language).click();await uncertain();
-        page.once("dialog",dialog=>dialog.accept());await record("SYNTHETIC B").click();
+        await record("SYNTHETIC B").click();await answer(true);
         await page.locator("#change-M22-sku").fill("B_MUST_SURVIVE_REFUSAL");state.mode=refusal;
-        page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:reviewLabel}).click();
-        await page.waitForFunction(()=>document.querySelector('main > p[role="alert"]'));
+        await page.getByRole("button",{name:reviewLabel}).click();await answer(true);
+        await page.waitForFunction(()=>document.querySelector('[data-module-id] > p[role="alert"]'));
         assert.equal(await page.locator("#record-detail-heading").innerText(),"SYNTHETIC B");
         assert.equal(await page.locator("#change-M22-sku").inputValue(),"B_MUST_SURVIVE_REFUSAL");
         assert.equal(await record("SYNTHETIC A").count(),0);assert.equal(state.posts.length,1);
@@ -342,16 +344,16 @@ try {
       // A superseded original stock replay remains an explicit refusal, never a confirmed movement.
       await setup(language);const oldStock=await stockFields();state.mode="lost";
       await oldStock.locator('button[type="submit"]').click();await uncertain();const oldCommand=clone(state.posts[0]);
-      page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:closeLabel,exact:true}).click();
+      await page.getByRole("button",{name:closeLabel,exact:true}).click();await answer(true);
       state.items[0].version++;state.mode="ok";
       await page.getByRole("button",{name:reviewLabel}).click();await page.locator("#record-detail-heading").waitFor();
       await page.getByRole("button",{name:retryLabel,exact:true}).click();
-      await page.waitForFunction(()=>document.querySelector('main > p[role="alert"]')?.textContent.includes("idempotency result superseded"));
+      await page.waitForFunction(()=>document.querySelector('[data-module-id] > p[role="alert"]')?.textContent.includes("idempotency result superseded"));
       assert.deepEqual(state.posts[1],oldCommand);assert.equal(await positive(),false);assert.equal(state.commits,1);
 
       // A session change while the review read is held cannot reveal a cached title or send a POST.
       await setup(language);state.mode="lost";await release(language).click();await uncertain();
-      page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:closeLabel,exact:true}).click();
+      await page.getByRole("button",{name:closeLabel,exact:true}).click();await answer(true);
       state.mode="ok";const reviewGate={started:deferred(),release:deferred()};state.itemHold=reviewGate;
       await page.getByRole("button",{name:reviewLabel}).click();await reviewGate.started.promise;
       await page.evaluate(language=>{document.cookie="__Host-synq_ops_csrf=synthetic-review-"+language+";Secure;Path=/";window.dispatchEvent(new Event("focus"));},language);
@@ -394,7 +396,7 @@ try {
       const original = clone(state.posts[0]);
       state.mode = "ok";
       await page.getByRole("button", { name: language === "fr" ? "Réessayer la requête soumise" : "Retry submitted request", exact: true }).click();
-      await page.waitForFunction(() => document.querySelector('main > p[role="alert"]')?.textContent.includes("transactionnel") || document.querySelector('main > p[role="alert"]')?.textContent.includes("Transactional"));
+      await page.waitForFunction(() => document.querySelector('[data-module-id] > p[role="alert"]')?.textContent.includes("transactionnel") || document.querySelector('[data-module-id] > p[role="alert"]')?.textContent.includes("Transactional"));
       assert.deepEqual(state.posts[1], original);
       assert.equal(state.commits, 1);
       groups++;
@@ -414,19 +416,17 @@ try {
       await page.locator("#change-M22-sku").fill("PATCH");
       state.mode = "refresh-outage";
       await release(language).click();
-      await page.waitForFunction(() => /could not be reloaded|pu être rechargée/.test(document.querySelector('main > p[role="alert"]')?.textContent || ""));
+      await page.waitForFunction(() => /could not be reloaded|pu être rechargée/.test(document.querySelector('[data-module-id] > p[role="alert"]')?.textContent || ""));
       assert.equal(state.commits, 1);
       assert.equal(await page.locator("#change-M22-sku").count(), 0);
       groups++;
 
       await setup(language);
       await page.locator("#change-M22-sku").fill("KEEP_A");
-      page.once("dialog", dialog => dialog.dismiss());
-      await record("SYNTHETIC B").click();
+      await record("SYNTHETIC B").click();await answer(false);
       assert.equal(await page.locator("#record-detail-heading").innerText(), "SYNTHETIC A");
       assert.equal(await page.locator("#change-M22-sku").inputValue(), "KEEP_A");
-      page.once("dialog", dialog => dialog.accept());
-      await record("SYNTHETIC B").click();
+      await record("SYNTHETIC B").click();await answer(true);
       assert.equal(await page.locator("#record-detail-heading").innerText(), "SYNTHETIC B");
       assert.equal(await page.locator("#change-M22-sku").inputValue(), "");
       groups++;
@@ -435,7 +435,7 @@ try {
       await page.locator("#change-M22-sku").fill("OLD_REVISION");
       state.items[0].version++;
       await page.getByRole("button", { name: language === "fr" ? "Actualiser" : "Refresh", exact: true }).first().click();
-      await page.waitForFunction(() => /original revision|version d’origine/.test(document.querySelector('main > p[role="alert"]')?.textContent || ""));
+      await page.waitForFunction(() => /original revision|version d’origine/.test(document.querySelector('[data-module-id] > p[role="alert"]')?.textContent || ""));
       assert.equal((await notice()).startsWith(language === "fr" ? "Ce dossier a changé." : "This record changed."), true);
       await release(language).click();
       assert.equal(state.posts.length, 0);
@@ -451,7 +451,7 @@ try {
       const movement = clone(state.posts[0]);
       state.mode = "ok";
       await page.getByRole("button", { name: language === "fr" ? "Réessayer la requête soumise" : "Retry submitted request", exact: true }).click();
-      await page.waitForFunction(() => /recorded atomically|enregistré de façon atomique/.test(document.querySelector('main > p[role="alert"]')?.textContent || ""));
+      await page.waitForFunction(() => /recorded atomically|enregistré de façon atomique/.test(document.querySelector('[data-module-id] > p[role="alert"]')?.textContent || ""));
       assert.deepEqual(state.posts[1], movement);
       assert.equal(state.commits, 1);
       assert.equal(state.items[0].version, 52);
@@ -476,7 +476,7 @@ try {
       const acknowledgedStock = await stockFields();
       state.mode = "refresh-outage";
       await acknowledgedStock.locator('button[type="submit"]').click();
-      await page.waitForFunction(() => /could not be reloaded|pu être rechargée/.test(document.querySelector('main > p[role="alert"]')?.textContent || ""));
+      await page.waitForFunction(() => /could not be reloaded|pu être rechargée/.test(document.querySelector('[data-module-id] > p[role="alert"]')?.textContent || ""));
       assert.equal(state.commits, 1);
       assert.equal(await acknowledgedStock.locator("input").first().inputValue(), "");
       groups++;
@@ -497,7 +497,7 @@ try {
         state.mode = "ok";
         if (kind === "transition") await release(language).click();
         else await section.locator('button[type="submit"]').click();
-        await page.waitForFunction(() => /Transactional|transactionnel|recorded atomically|enregistré de façon atomique/.test(document.querySelector('main > p[role="alert"]')?.textContent || ""));
+        await page.waitForFunction(() => /Transactional|transactionnel|recorded atomically|enregistré de façon atomique/.test(document.querySelector('[data-module-id] > p[role="alert"]')?.textContent || ""));
         assert.notEqual(state.posts[1].body.commandId, originalDenied.body.commandId);
         assert.equal(state.commits, 1);
         groups++;
@@ -515,7 +515,7 @@ try {
       assert.equal(await page.locator("#change-M22-sku").inputValue(),"UNCERTAIN_THEN_DENIED");
       state.mode="ok";
       await page.getByRole("button",{name:language==="fr"?"Réessayer la requête soumise":"Retry submitted request",exact:true}).click();
-      await page.waitForFunction(()=>/Transactional|transactionnel/.test(document.querySelector('main > p[role="alert"]')?.textContent||""));
+      await page.waitForFunction(()=>/Transactional|transactionnel/.test(document.querySelector('[data-module-id] > p[role="alert"]')?.textContent||""));
       assert.deepEqual(state.posts[2],uncertainCommand);assert.equal(state.commits,1);groups++;
 
       // A no-field transition still keeps its uncertain original revision retryable through Refresh.
@@ -526,9 +526,9 @@ try {
       const noFieldCommand = clone(state.posts[0]);
       state.mode = "ok";
       await page.getByRole("button", { name: language === "fr" ? "Actualiser" : "Refresh", exact: true }).first().click();
-      await page.waitForFunction(() => /original revision|version d’origine/.test(document.querySelector('main > p[role="alert"]')?.textContent || ""));
+      await page.waitForFunction(() => /original revision|version d’origine/.test(document.querySelector('[data-module-id] > p[role="alert"]')?.textContent || ""));
       await page.getByRole("button", { name: language === "fr" ? "Réessayer la requête soumise" : "Retry submitted request", exact: true }).click();
-      await page.waitForFunction(() => /Transactional|transactionnel/.test(document.querySelector('main > p[role="alert"]')?.textContent || ""));
+      await page.waitForFunction(() => /Transactional|transactionnel/.test(document.querySelector('[data-module-id] > p[role="alert"]')?.textContent || ""));
       assert.deepEqual(state.posts[1], noFieldCommand);
       groups++;
 
@@ -541,7 +541,7 @@ try {
       state.items[0].version++;
       state.mode = "ok";
       await page.getByRole("button", { name: language === "fr" ? "Réessayer la requête soumise" : "Retry submitted request", exact: true }).click();
-      await page.waitForFunction(() => document.querySelector('main > p[role="alert"]')?.textContent.includes("idempotency result superseded"));
+      await page.waitForFunction(() => document.querySelector('[data-module-id] > p[role="alert"]')?.textContent.includes("idempotency result superseded"));
       assert.equal(state.posts[1].body.commandId, previousCommand);
       assert.equal(await positive(), false);
       assert.equal(await superseded.locator("input").first().inputValue(), "LOT");
@@ -557,7 +557,7 @@ try {
     assert.equal(state.posts.length, 1);
     assert.equal(await record("SYNTHETIC B").isDisabled(), true);
     state.hold.release.resolve();
-    await page.waitForFunction(() => document.querySelector('main > p[role="alert"]')?.textContent.includes("Transactional"));
+    await page.waitForFunction(() => document.querySelector('[data-module-id] > p[role="alert"]')?.textContent.includes("Transactional"));
     assert.equal(state.commits, 1);
     groups++;
 
@@ -567,11 +567,11 @@ try {
     await release("en").click();
     await state.hold.started.promise;
     await page.evaluate(() => window.scope("M29-S02"));
-    await page.locator('main[data-module-id="M29"]').waitFor();
+    await page.locator('[data-module-id="M29"]').waitFor();
     state.hold.release.resolve();
-    await page.waitForFunction(() => !document.querySelector('main button').disabled);
+    await page.waitForFunction(() => !document.querySelector('[data-module-id] button').disabled);
     assert.equal(await page.locator("#record-detail-heading").count(), 0);
-    assert.equal(await page.locator('main > p[role="alert"]').count(), 0);
+    assert.equal(await page.locator('[data-module-id] > p[role="alert"]').count(), 0);
     groups++;
     await setup();
     const heldStock = await stockFields();
@@ -582,7 +582,7 @@ try {
     assert.equal(state.posts.length, 1);
     assert.equal(await record("SYNTHETIC B").isDisabled(), true);
     state.hold.release.resolve();
-    await page.waitForFunction(() => document.querySelector('main > p[role="alert"]')?.textContent.includes("recorded atomically"));
+    await page.waitForFunction(() => document.querySelector('[data-module-id] > p[role="alert"]')?.textContent.includes("recorded atomically"));
     assert.equal(state.commits, 1);
     groups++;
 
@@ -616,19 +616,17 @@ try {
     await page.locator("#navigation-probe").click();
     assert.equal(await page.evaluate(()=>window.allowedNavigation),1);groups++;
     await page.locator("#change-M22-sku").fill("KEEP_THIS_DRAFT");
-    page.once("dialog",dialog=>dialog.dismiss());
-    await page.locator("#navigation-probe").click();
+    await page.locator("#navigation-probe").click();await answer(false);
     assert.equal(await page.evaluate(()=>window.allowedNavigation),1);
     assert.equal(await page.locator("#change-M22-sku").inputValue(),"KEEP_THIS_DRAFT");groups++;
-    page.once("dialog",dialog=>dialog.accept());
-    await page.locator("#navigation-probe").click();
+    await page.locator("#navigation-probe").click();await answer(true);
     assert.equal(await page.evaluate(()=>window.allowedNavigation),2);groups++;
     state.hold={started:deferred(),release:deferred()};
     await release("en").click();await state.hold.started.promise;
     await page.locator("#navigation-probe").click();
     assert.equal(await page.evaluate(()=>window.allowedNavigation),2);groups++;
     state.hold.release.resolve();
-    await page.waitForFunction(()=>document.querySelector('main > p[role="alert"]')?.textContent.includes("Transactional"));
+    await page.waitForFunction(()=>document.querySelector('[data-module-id] > p[role="alert"]')?.textContent.includes("Transactional"));
 
     // A session continuity change clears old private drafts and uncertain command handles.
     await setup();
@@ -694,11 +692,11 @@ try {
     await staleRead.started.promise;state.readHold=null;
     await page.locator("#change-M22-sku").fill("NEW_REVISION");
     await release("en").click();
-    await page.waitForFunction(()=>document.querySelector('main > p[role="alert"]')?.textContent.includes("Transactional"));
+    await page.waitForFunction(()=>document.querySelector('[data-module-id] > p[role="alert"]')?.textContent.includes("Transactional"));
     const oldResponse=page.waitForResponse(response=>response.url().endsWith("/catalog")&&response.status()===200);
     staleRead.release.resolve();await oldResponse;
     const nextMovement=await stockFields();await nextMovement.locator('button[type="submit"]').click();
-    await page.waitForFunction(()=>document.querySelector('main > p[role="alert"]')?.textContent.includes("recorded atomically"));
+    await page.waitForFunction(()=>document.querySelector('[data-module-id] > p[role="alert"]')?.textContent.includes("recorded atomically"));
     assert.equal(state.commits,2);groups++;
 
     // A delayed initial response cannot repopulate a scrubbed old-session list.

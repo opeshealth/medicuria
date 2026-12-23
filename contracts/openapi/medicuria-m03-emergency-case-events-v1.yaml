@@ -86,7 +86,7 @@ paths:
       summary: Record one step of an open emergency case
       description: >-
         Requires triage:assess, or triage:confirm_outcome when kind is OUTCOME_CONFIRMED. A replay of the same commandId answers 200 with the stored event; the same id with other content answers 409
-        command_id_reused. After the outcome, anything but DOCUMENT, OUTCOME, OUTCOME_CONFIRMED or a hand-off step answers 409 case_closed.
+        command_id_reused. After the outcome, anything but DOCUMENT, POLICE_CASE, OUTCOME, OUTCOME_CONFIRMED or a hand-off step answers 409 case_closed.
         Hand-off steps (V1169): HANDOVER_SENT and HANDOVER_ACCEPTED need an ADMITTED or TRANSFERRED outcome (409 wrong_outcome, no_outcome,
         already_sent, no_handover, already_accepted). The sender may record the acceptance unless the hospital
         switched triage.emergency_handover_same_person off (403 own_handover). MORTUARY_SENT needs a confirmed DECEASED or DEAD_ON_ARRIVAL outcome
@@ -104,8 +104,8 @@ paths:
                 commandId: {type: string, format: uuid}
                 patientId: {type: string, format: uuid}
                 kind: {$ref: "#/components/schemas/Kind"}
-                code: {type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9 _./-]{0,39}$", description: "STAGE: TREATMENT | OBSERVATION | LEAVING; OUTCOME: DISCHARGED | ADMITTED | TRANSFERRED | DECEASED | DEAD_ON_ARRIVAL | LEFT_AGAINST_ADVICE | LEFT_UNSEEN | ABSCONDED; ARRIVAL_MODE and OBS_BED: the hospital's code"}
-                note: {type: string, minLength: 1, maxLength: 2000, description: "Required for OBS_REVIEW, DOCUMENT, CARE_NOTE, ESCALATION (code DOCTOR or CHARGE) and SECOND_OPINION (code = proposed triage level). V840. HANDOVER_SENT: the handover note; MORTUARY_SENT: the belongings (both optional)."}
+                code: {type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9 _./-]{0,39}$", description: "STAGE: TREATMENT | OBSERVATION | LEAVING; OUTCOME: DISCHARGED | ADMITTED | TRANSFERRED | DECEASED | DEAD_ON_ARRIVAL | LEFT_AGAINST_ADVICE | LEFT_UNSEEN | ABSCONDED; ARRIVAL_MODE and OBS_BED: the hospital's code; POLICE_CASE (V1310): the reference of the police request, optional"}
+                note: {type: string, minLength: 1, maxLength: 2000, description: "Required for OBS_REVIEW, DOCUMENT, POLICE_CASE (what was brought and by whom), CARE_NOTE, ESCALATION (code DOCTOR or CHARGE) and SECOND_OPINION (code = proposed triage level). V840. HANDOVER_SENT: the handover note; MORTUARY_SENT: the belongings (both optional)."}
                 party: {type: string, minLength: 1, maxLength: 160, description: "V1169. Required for, and only for, HANDOVER_SENT (receiving ward or hospital), HANDOVER_ACCEPTED (name of the receiving person) and MORTUARY_SENT (who received the body)."}
                 sealNumber: {type: string, minLength: 1, maxLength: 60, description: V1169. Required for and only for MORTUARY_SENT.}
                 dueMinutes: {type: integer, minimum: 1, maximum: 1440, description: "V1169. Minutes until the next observation review; only for OBS_REVIEW, OBS_BED and STAGE OBSERVATION. Stored as dueAt."}
@@ -199,7 +199,7 @@ components:
         decidedAt: {type: [string, "null"], format: date-time}
     Kind:
       type: string
-      enum: [ARRIVAL_MODE, STAGE, OBS_BED, OBS_REVIEW, OUTCOME, DOCUMENT, CARE_NOTE, ESCALATION, SECOND_OPINION, OUTCOME_CONFIRMED, HANDOVER_SENT, HANDOVER_ACCEPTED, MORTUARY_SENT]
+      enum: [ARRIVAL_MODE, STAGE, OBS_BED, OBS_REVIEW, OUTCOME, DOCUMENT, CARE_NOTE, ESCALATION, SECOND_OPINION, OUTCOME_CONFIRMED, HANDOVER_SENT, HANDOVER_ACCEPTED, MORTUARY_SENT, POLICE_CASE]
     Event:
       type: object
       additionalProperties: false

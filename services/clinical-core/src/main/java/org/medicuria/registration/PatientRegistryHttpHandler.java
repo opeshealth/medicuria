@@ -277,7 +277,7 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
     if(settings&&reception){ // reception desk settings: lists are code|English|French lines (StrictJson bodies are flat)
      allow(body,"commandId","expectedVersion","pointBlocks","pointFloors","pointDepartments","defaultRegistrationLanguage","stockRequestsScreen","frenchWording","unsavedChangesWarning","displayLocaleFr","displayLocaleEn","reasonCode",
       "noAnswerButton","panelVisitType","emergencyMark","reviewQuestionRow","phonePointPicker","teamView","consentRemindersOnTasks","defaultTaskWard","defaultTaskKind","recordsOfficeRole",
-      "appointmentPreparationFr","appointmentPreparationEn","dayPlan","workdayGateScan","installationType","identityDocumentType");
+      "appointmentPreparationFr","appointmentPreparationEn","dayPlan","workdayGateScan","installationType","identityDocumentType","patientNumberPrefix","patientNumberDigits","patientSearchesPerMinute");
      // V1156: every choice is optional in the body; one left out keeps the value in force.
      Map<String,String> screen=new LinkedHashMap<>();
      for(var o:ReceptionSettings.ScreenOption.values())if(body.containsKey(o.field()))screen.put(o.field(),text(body,o.field(),true));
@@ -357,8 +357,8 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
      RegistrationJdbc.DocumentStore store=attributes==null?null:(c,p,doc)->attributes.addAtRegistration(c,a,command,p,doc,now);
      var r=new RegistrationJdbc(connections.forActor(a)).create(a,cmd,posture.facilityActive(a),posture.shiftValid(a,now),posture.grantsCurrent(a,now),false,now,document,store);
      switch(r.state()){
-      case COMMITTED->send(x,201,"{\"patientId\":"+json(r.patientId().toString())+",\"identityStatus\":\"PROVISIONAL\",\"revision\":1}",rid);
-      case REPLAYED->send(x,200,"{\"patientId\":"+json(r.patientId().toString())+",\"replay\":true}",rid);
+      case COMMITTED->send(x,201,"{\"patientId\":"+json(r.patientId().toString())+",\"patientNumber\":"+json(r.patientNumber())+",\"identityStatus\":\"PROVISIONAL\",\"revision\":1}",rid);
+      case REPLAYED->send(x,200,"{\"patientId\":"+json(r.patientId().toString())+",\"patientNumber\":"+json(r.patientNumber())+",\"replay\":true}",rid);
       case CONFLICT->send(x,409,ClinicalResponse.problem(409,"command_id_reused"),rid);
       case REJECTED->send(x,403,ClinicalResponse.problem(403,"registration_refused"),rid);
       case SEX_REQUIRED->send(x,422,ClinicalResponse.problem(422,"administrative_sex_required"),rid);

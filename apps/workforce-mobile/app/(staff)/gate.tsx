@@ -6,17 +6,23 @@ import Svg, { Path } from 'react-native-svg';
 import { AppText } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { radius, space, colors, type as typeScale } from '../../src/theme';
+import { passRefusal } from '../../src/drawn/wire/reception/gate';
+import { errorWords } from '../../src/drawn/useLoad';
 import { useSession } from '../../src/shell/session';
 import { checkIn, checkOut, findPass, onSite, VisitorPass } from '../../src/g7/api';
 import { useAnnounce } from '../../src/g7/ui';
-import { hhmm, KButton, KField, KI, KIcon, KScreen, Seal, toneColors, useKit } from '../../src/g7/kit';
+import { hhmm, KButton, KField, KI, KIcon, KMessage, KScreen, Seal, toneColors, useKit } from '../../src/g7/kit';
 import { useT } from '../../src/i18n/g7';
+
+/** Why a pass is denied (toPass in src/g7/api.ts gives it in English). */
+const DENIED_FR: Record<string, string> = { blocked: 'bloqué', revoked: 'annulé', 'not yet valid': 'pas encore valable' };
 
 export default function Gate() {
   const t = useT();
   const c = t.k7;
   const session = useSession();
-  const { haptic } = useA11y();
+  const { haptic, language } = useA11y();
+  const fr = language === 'fr';
   const k = useKit(true);
   const announce = useAnnounce();
   const [permission, requestPermission] = useCameraPermissions();
@@ -25,6 +31,8 @@ export default function Gate() {
   const [scanning, setScanning] = useState(false);
   const [pass, setPass] = useState<VisitorPass | null>(null);
   const [result, setResult] = useState<{ valid: boolean; text: string } | null>(null);
+  // A failed call is not a verdict on the pass: it is shown apart, and the pass stays ready to try again.
+  const [problem, setProblem] = useState<string | null>(null);
   const [inside, setInside] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const scanned = useRef(false);
@@ -36,13 +44,13 @@ export default function Gate() {
     if (!p) return { valid: false, text: t.notFound };
     if (p.visitor?.blocked) return { valid: false, text: t.blockedVisitor };
     if (p.status === 'registered' || p.status === 'checked_in') return { valid: true, text: t.passStatus[p.status] };
-    return { valid: false, text: p.denial_reason ? `${t.passStatus[p.status]} · ${p.denial_reason}` : t.passStatus[p.status] ?? p.status };
+    return { valid: false, text: p.denial_reason ? `${t.passStatus[p.status]} · ${fr ? DENIED_FR[p.denial_reason] ?? p.denial_reason : p.denial_reason}` : t.passStatus[p.status] ?? p.status };
   };
 
   const lookup = async (raw: string) => {
     const v0 = raw.trim();
     if (!v0) return;
-    setBusy(true);
+    setBusy(true); setProblem(null); setPass(null); setResult(null);
     try {
       const p = await findPass(v0);
       const v = verdict(p);
@@ -51,20 +59,22 @@ export default function Gate() {
       haptic(v.valid ? 'called' : 'moved');
       announce(`${v.valid ? c.passValid : c.passInvalid}. ${p?.visitor?.full_name ?? ''}. ${v.text}`);
     } catch (e) {
-      setResult({ valid: false, text: e instanceof Error ? e.message : t.error });
+      const text = errorWords(e, fr);
+      setProblem(text);
+      announce(text);
     } finally { setBusy(false); }
   };
 
   const startScan = async () => {
     const p = permission?.granted ? permission : await requestPermission();
-    if (!p.granted) { announce(t.cameraDenied); setResult({ valid: false, text: t.cameraDenied }); return; }
+    if (!p.granted) { announce(t.cameraDenied); setProblem(t.cameraDenied); return; }
     scanned.current = false;
     setScanning(true);
   };
 
   const act = async (kind: 'in' | 'out') => {
     if (!pass) return;
-    setBusy(true);
+    setBusy(true); setProblem(null);
     try {
       const p = kind === 'in' ? await checkIn(pass) : await checkOut(pass);
       setPass(p);
@@ -73,13 +83,17 @@ export default function Gate() {
       haptic('tap');
       refreshCount();
     } catch (e) {
-      const text = e instanceof Error ? e.message : t.error;
-      setResult({ valid: false, text });
+      const why = passRefusal(e);
+      const text = why ? why.split('|')[fr ? 1 : 0] : errorWords(e, fr);
+      // Refused, or already recorded by a try whose answer was lost: show the pass as the hospital has it now.
+      const now = why ? await findPass(pass.pass_code).catch(() => null) : null;
+      if (now) { setPass(now); setResult(verdict(now)); refreshCount(); }
+      setProblem(text);
       announce(text);
     } finally { setBusy(false); }
   };
 
-  const reset = () => { setPass(null); setResult(null); setCode(''); setScanning(false); };
+  const reset = () => { setPass(null); setResult(null); setProblem(null); setCode(''); setScanning(false); };
 
   const eyebrow = [c.mainGate, session.name, inside !== null ? `${inside} ${c.insideNow}` : null].filter(Boolean).join(' · ');
   const bad = toneColors(k, 'danger');
@@ -131,6 +145,7 @@ export default function Gate() {
         <KButton k={k} label={t.check} height={48} onPress={() => lookup(code)} loading={busy && !pass} disabled={busy || !code.trim()} />
       </View>
 
+      {problem ? <KMessage k={k} text={problem} error /> : null}
       {result && (
         <View accessibilityLiveRegion="assertive" style={{ backgroundColor: k.hc ? colors.white : k.p.glacier, borderRadius: radius.hero, borderWidth: k.hc ? 3 : result.valid ? 0 : 2, borderColor: k.hc ? colors.ink : bad.fg, padding: space(4.5), gap: space(3) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>

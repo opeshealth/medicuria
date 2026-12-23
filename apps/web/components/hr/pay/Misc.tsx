@@ -15,7 +15,7 @@ import {fmtTime} from "../ui";
 import {runPeriod,runTone,type Run} from "./data";
 import {componentsDoc,payslipDoc,yearDoc} from "./docs";
 import {useRunLines} from "./hooks";
-import {Crumb,Failed,M24,NotConnected,PayBtn,PayHead,PayList,refusal,useApi,usePay,usePayRole,type PayRow} from "./kit";
+import {Crumb,Failed,M24,PayBtn,PayHead,PayList,refusal,useApi,usePay,usePayRole,type PayRow} from "./kit";
 import {DeclCell,DeptChart,FilingForm,MethodChart,MonthChart,useDeclarations} from "./Catalogue";
 import {gridDoc,journalDoc,loansDoc,returnDoc,type AdvanceRow,type GradeRow,type JournalData,type ReturnData} from "./printouts";
 import {payHref} from "./routes";

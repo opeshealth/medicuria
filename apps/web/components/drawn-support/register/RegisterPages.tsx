@@ -8,7 +8,7 @@ import Link from "next/link";
 import {useCallback,useEffect,useState} from "react";
 import {api as bloodApi} from "../../../lib/blood-bank/client";
 import {clientIntents,requestIntent} from "../../../lib/uuid";
-import {Bell,CheckCheck,CircleCheck,Lock,Printer,Settings,TriangleAlert} from "lucide-react";
+import {Bell,CheckCheck,CircleCheck,CircleX,Lock,Printer,Send,Settings,TriangleAlert} from "lucide-react";
 import {Dw16} from "../../drawn/Dw16";
 import {Dw17} from "../../drawn/Dw17";
 import {shellClass} from "../../drawn-work/DrawnWork";
@@ -127,8 +127,8 @@ export function RegisterSettings({area,workingSettings}:{area:Area;workingSettin
    </section>
    <div className="su-bar"><span>{dirty.length?(lang==="fr"?`${dirty.length} changement(s) non enregistré(s)`:`${dirty.length} unsaved change(s)`):(lang==="fr"?"Aucun changement":"No unsaved change")}</span>
     <input disabled={!editable} placeholder={r.reasonChange} aria-label={r.reasonShort} value={why} onChange={e=>setWhy(e.target.value)}/>
-    <button type="button" className="button-secondary b" disabled={!editable||!dirty.length} onClick={()=>{setDraft({});setD17({});setWhy("");setMsg("");}}>{r.discard}</button>
-    <button type="button" className="button-primary b" disabled={!editable||!dirty.length||busy} onClick={()=>void send()}>{r.sendApproval}</button></div>
+    <button type="button" className="button-secondary b" disabled={!editable||!dirty.length} onClick={()=>{setDraft({});setD17({});setWhy("");setMsg("");}}><CircleX aria-hidden="true"/>{r.discard}</button>
+    <button type="button" className="button-primary b" disabled={!editable||!dirty.length||busy} onClick={()=>void send()}><Send aria-hidden="true"/>{r.sendApproval}</button></div>
    {msg&&<p className="note" role="status">{msg}</p>}
    {area==="referrals"&&editable&&<ReceivingHospitals lang={lang}/>}
    {area==="blood"&&<BloodSettingProposals lang={lang} m15={m15}/>}

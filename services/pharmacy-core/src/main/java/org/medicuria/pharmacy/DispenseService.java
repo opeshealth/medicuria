@@ -54,11 +54,12 @@ public class DispenseService {
   * occurredAt is the time of the workstation and is only noted in the audit record: the hand-over carries the time of this server.
   * collectedBy (PATIENT, RELATIVE, WARD_STAFF), recipientName and recipientPhone: who took the medicine; optional, so an older caller still works.
   */
- public record Handover(String recipientRef,String recipientCheckCode,String quantity,boolean instructionsAcknowledged,UUID witnessId,String occurredAt,String witnessProof,String collectedBy,String recipientName,String recipientPhone){
+ public record Handover(String recipientRef,String recipientCheckCode,String quantity,boolean instructionsAcknowledged,UUID witnessId,String occurredAt,String witnessProof,String collectedBy,String recipientName,String recipientPhone,String paymentOverrideReason){
+  public Handover(String recipientRef,String recipientCheckCode,String quantity,boolean instructionsAcknowledged,UUID witnessId,String occurredAt,String witnessProof,String collectedBy,String recipientName,String recipientPhone){this(recipientRef,recipientCheckCode,quantity,instructionsAcknowledged,witnessId,occurredAt,witnessProof,collectedBy,recipientName,recipientPhone,null);}
   public Handover(String recipientRef,String recipientCheckCode,String quantity,boolean instructionsAcknowledged,UUID witnessId,String occurredAt,String witnessProof){this(recipientRef,recipientCheckCode,quantity,instructionsAcknowledged,witnessId,occurredAt,witnessProof,null,null,null);}
   public Handover(String recipientRef,String recipientCheckCode,String quantity,boolean instructionsAcknowledged,UUID witnessId,String occurredAt){this(recipientRef,recipientCheckCode,quantity,instructionsAcknowledged,witnessId,occurredAt,null);}
   /** The request a retry is compared with: after a lost reply the witness types the PIN again, and the new proof is still the same request. */
-  Handover request(){return new Handover(recipientRef,recipientCheckCode,quantity,instructionsAcknowledged,witnessId,null,null,collectedBy,recipientName,recipientPhone);}
+  Handover request(){return new Handover(recipientRef,recipientCheckCode,quantity,instructionsAcknowledged,witnessId,null,null,collectedBy,recipientName,recipientPhone,paymentOverrideReason);}
  }
  public record StopEvent(UUID sourceEventId,UUID dispenseId){}
 
@@ -69,7 +70,8 @@ public class DispenseService {
   *  key PARTIAL_REASONS, body {"codes":[...]}. Until the hospital approves a version, the defaults apply: a reason is required, from {@link #DEFAULT_PARTIAL_REASONS}. */
  public static final String DISPENSING_KIND="DISPENSING",PARTIAL_REASON_REQUIRED="PARTIAL_REASON_REQUIRED",PARTIAL_REASONS_KEY="PARTIAL_REASONS",SECOND_CHECK_SCOPE="SECOND_CHECK_SCOPE",
   COUNSELLING_REQUIRED_FOR="COUNSELLING_REQUIRED_FOR",COUNSELLING_BLOCKS_HANDOVER="COUNSELLING_BLOCKS_HANDOVER",PRESCRIPTION_GROUP_MINUTES="PRESCRIPTION_GROUP_MINUTES",TECHNICIAN_MAY_DISPENSE="TECHNICIAN_MAY_DISPENSE",
-  SUBSTITUTION_SECOND_PERSON="SUBSTITUTION_SECOND_PERSON",RECIPIENT_NAME_REQUIRED="RECIPIENT_NAME_REQUIRED";
+  SUBSTITUTION_SECOND_PERSON="SUBSTITUTION_SECOND_PERSON",RECIPIENT_NAME_REQUIRED="RECIPIENT_NAME_REQUIRED",
+  MEDICINES_WAIT_FOR_PAYMENT="MEDICINES_WAIT_FOR_PAYMENT";
  /**
   * When a change of medicine needs a second person. NOT_APPROVED_SUBSTITUTE (default): not when the hospital's own approved list names the two medicines
   * as substitutes. The allergy and interaction check of the medicine given runs before the release whatever is chosen here.
@@ -109,6 +111,43 @@ public class DispenseService {
  private boolean counsellingBlocksHandover(){
   Map<String,Object> body=dispensingSetting(COUNSELLING_BLOCKS_HANDOVER);
   return body!=null&&Boolean.TRUE.equals(body.get("required"));
+ }
+ /** Setting MEDICINES_WAIT_FOR_PAYMENT: an outpatient pays before the hand-over. On until the hospital approves a version that says no. */
+ private boolean medicinesWaitForPayment(){
+  Map<String,Object> body=dispensingSetting(MEDICINES_WAIT_FOR_PAYMENT);
+  return body==null||!Boolean.FALSE.equals(body.get("required"));
+ }
+ /** Why a medicine may be given now ({@code basis}, stamped on the hand-over), or the refusal to answer with. */
+ record PaymentGround(boolean required,String basis,String refusal){}
+ /** The ground without a decision of the person at the counter. An urgent order, an admitted patient and an emergency never wait; nor does anybody when billing is silent. */
+ static PaymentGround paymentGround(boolean asked,boolean urgent,MedicinePayments.Answer answer,UUID patient,Collection<UUID> refs){
+  if(!asked)return new PaymentGround(false,"NOT_ASKED",null);
+  if(urgent)return new PaymentGround(true,"PAYS_LATER",null);
+  if(answer==null)return new PaymentGround(true,"NOT_ANSWERED",null);
+  if(answer.later(patient,refs))return new PaymentGround(true,"PAYS_LATER",null);
+  String state=paymentState(answer,refs);
+  if(MedicinePayments.SETTLED.contains(state))return new PaymentGround(true,"SETTLED",null);
+  // Neither billing nor the medication service could say who is admitted or an emergency: such a patient must not be refused.
+  if(!answer.laterKnown())return new PaymentGround(true,"NOT_ANSWERED",null);
+  return new PaymentGround(true,null,"NO_PRICE".equals(state)||"NOT_CHARGED".equals(state)?"payment_price_missing":"payment_required");
+ }
+ /** The prescription's own charge answers first; a supply billed when it was prepared answers under its own reference. */
+ static String paymentState(MedicinePayments.Answer answer,Collection<UUID> refs){
+  String state="NOT_CHARGED";
+  for(UUID r:refs){String s=r==null?null:answer.states().get(r);if(s!=null&&!"NOT_CHARGED".equals(s))return s;}
+  return state;
+ }
+ /** Asked before the transaction opens, so a slow billing service never holds a lock. */
+ private PaymentGround paymentGround(Actor a,UUID dispense){
+  record Facts(boolean asked,boolean urgent,UUID patient,UUID order){}
+  Facts f=db.scoped(a,()->{
+   Map<String,Object> o=db.one("SELECT o.order_ref,o.patient_ref,"+URGENT+" AS urgent FROM "+S+"dispenses d JOIN "+S+"order_feed o ON o.cell_id=d.cell_id AND o.facility_id=d.facility_id AND o.order_ref=d.order_ref WHERE d.dispense_id=?",dispense);
+   return new Facts(medicinesWaitForPayment(),Boolean.TRUE.equals(o.get("urgent")),Db.uuid(o.get("patientRef")),Db.uuid(o.get("orderRef")));
+  });
+  List<UUID> refs=List.of(f.order(),dispense);
+  MedicinePayments.Answer answer=f.asked()&&!f.urgent()?payments.read(a,refs,List.of(f.patient())):null;
+  if(answer!=null&&!answer.laterKnown()&&!MedicinePayments.SETTLED.contains(paymentState(answer,refs)))answer=answer.with(f.patient(),authority.paysLater(a,f.order()));
+  return paymentGround(f.asked(),f.urgent(),answer,f.patient(),refs);
  }
  /**
   * A pharmacy technician or assistant: may dispense but does not hold the pharmacist's own right to settle exceptions. A person who holds both jobs is a
@@ -222,7 +261,9 @@ public class DispenseService {
  private final ReleaseAuthority authority;
  private final MedicineList medicines;
  private final WitnessPin witnesses;
- public DispenseService(Db db,ReleaseAuthority authority,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines,org.springframework.beans.factory.ObjectProvider<WitnessPin> witnesses){
+ private final MedicinePayments payments;
+ public DispenseService(Db db,ReleaseAuthority authority,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines,org.springframework.beans.factory.ObjectProvider<WitnessPin> witnesses,org.springframework.beans.factory.ObjectProvider<MedicinePayments> payments){
+  this.payments=payments.getIfAvailable(()->MedicinePayments.NONE);
   this.db=db;this.authority=authority;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);this.witnesses=witnesses.getIfAvailable(()->WitnessPin.NONE);
  }
 
@@ -432,6 +473,8 @@ public class DispenseService {
    String partialReason=b.partialReasonCode()==null||b.partialReasonCode().isBlank()?null:Domain.code(b.partialReasonCode(),"invalid_code");
    if(partial){if(partialReason==null){if(!Boolean.TRUE.equals(b.restFollows())&&partialReasonRequired())throw new Violation("partial_reason_required");}else if(!partialReasons().contains(partialReason))throw new Violation("invalid_code");}
    List<Object> find=new ArrayList<>(match.codes());find.addAll(List.of(location,b.unit(),db.today()));
+   // Returned or held medicines lie there: nothing is given from it (V573 refuses it too).
+   if(Boolean.TRUE.equals(db.jdbc.queryForObject("SELECT "+S+"is_quarantine_place(?,?,?)",Boolean.class,a.cell(),a.facility(),location)))throw new Violation("batch_quarantined");
    var fefo=db.rows("SELECT s.batch_id,x.product_code,(s.on_hand-s.reserved) AS available FROM "+S+"stock_balances s JOIN "+S+"batches x ON x.cell_id=s.cell_id AND x.facility_id=s.facility_id AND x.batch_id=s.batch_id "+
     "WHERE x.product_code IN ("+marks(match.codes().size())+") AND s.location_code=? AND x.unit=? AND x.status='ACTIVE' AND x.expiry_date>? AND s.on_hand>s.reserved ORDER BY x.use_first DESC,x.expiry_date,x.batch_id LIMIT 1 FOR UPDATE OF s",find.toArray());
    if(fefo.isEmpty())throw noStock(match,location,b.unit());
@@ -750,6 +793,8 @@ public class DispenseService {
   if(b.collectedBy()!=null&&!COLLECTORS.contains(b.collectedBy()))throw new Violation("invalid_code");
   String collector=b.recipientName()==null||b.recipientName().isBlank()?null:Domain.text(b.recipientName(),2,120,"invalid_text").strip();
   String phone=b.recipientPhone()==null||b.recipientPhone().isBlank()?null:Domain.text(b.recipientPhone(),3,40,"invalid_text").strip();
+  String unpaidReason=b.paymentOverrideReason()==null||b.paymentOverrideReason().isBlank()?null:Domain.text(b.paymentOverrideReason().strip(),3,400,"invalid_text");
+  PaymentGround ground=paymentGround(a,id);
   Reply reply=db.command(a,key,"handover",List.of(id,b.request()),()->{
    Instant occurred=db.now();
    // The prescription first, as everywhere: its "supplied" mark is written at the end.
@@ -762,6 +807,9 @@ public class DispenseService {
    // Only when the hospital asked for it (stamped at the reservation); the database refuses the same (V565).
    if(Boolean.TRUE.equals(d.get("counsellingBlocksHandover"))&&!db.rows("SELECT 1 FROM "+S+"counselling_records c JOIN "+S+"dispenses x ON x.cell_id=c.cell_id AND x.facility_id=c.facility_id AND x.dispense_id=c.dispense_id WHERE x.order_ref=? AND c.status='WAITING' LIMIT 1",d.get("orderRef")).isEmpty())
     throw new Violation("counselling_waiting");
+   // Payment before service. Inside the command, so a retry of a hand-over already done is answered as done.
+   if(ground.refusal()!=null&&unpaidReason==null)throw new Violation(ground.refusal());
+   String basis=ground.refusal()==null?ground.basis():"OVERRIDDEN",unpaid="OVERRIDDEN".equals(basis)?unpaidReason:null;
    // The batch was usable when it was reserved; it is read again now, with the same rule, because it may have expired or been recalled since.
    Map<String,Object> batch=db.one("SELECT status,expiry_date>? AS in_date FROM "+S+"batches WHERE batch_id=? FOR SHARE",db.today(),Db.uuid(d.get("batchId")));
    if("RECALLED".equals(batch.get("status")))throw new Violation("batch_recalled");
@@ -776,12 +824,12 @@ public class DispenseService {
    boolean nameNeeded=b.collectedBy()!=null&&!"PATIENT".equals(b.collectedBy())&&recipientNameRequired(id);
    if(nameNeeded&&collector==null)throw new Violation("recipient_name_required");
    String proof=b.witnessId()==null?null:witnesses.verify(b.witnessProof(),b.witnessId(),WitnessPin.requestHash(id,a.id()),occurred);
-   db.jdbc.update("INSERT INTO "+S+"handovers(cell_id,facility_id,dispense_id,source,recipient_ref,recipient_check_code,quantity,instructions_acknowledged,witness_id,witness_proof_hash,actor_id,occurred_at,collected_by,recipient_name,recipient_phone,recipient_name_required) VALUES (?,?,?,'NORMAL',?,?,?,true,?,?,?,?,?,?,?,?)",
-    a.cell(),a.facility(),id,b.recipientRef(),b.recipientCheckCode(),q,b.witnessId(),proof,a.id(),db.ts(occurred),b.collectedBy(),collector,phone,nameNeeded);
+   db.jdbc.update("INSERT INTO "+S+"handovers(cell_id,facility_id,dispense_id,source,recipient_ref,recipient_check_code,quantity,instructions_acknowledged,witness_id,witness_proof_hash,actor_id,occurred_at,collected_by,recipient_name,recipient_phone,recipient_name_required,payment_required,payment_basis,payment_override_reason) VALUES (?,?,?,'NORMAL',?,?,?,true,?,?,?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),id,b.recipientRef(),b.recipientCheckCode(),q,b.witnessId(),proof,a.id(),db.ts(occurred),b.collectedBy(),collector,phone,nameNeeded,ground.required(),basis,unpaid);
    ledger(a,Db.uuid(d.get("batchId")),(String)d.get("locationCode"),"DISPENSE",q.negate(),q.negate(),id);
    db.jdbc.update("UPDATE "+S+"dispenses SET status='HANDED_OVER',handed_over_by=?,row_version=row_version+1 WHERE dispense_id=?",a.id(),id);
    settleSupplied(order);
-   db.audit(a,key,"DISPENSE",id,"HANDED_OVER","AUTHORIZED","HANDED_OVER",handoverNotes(b));
+   db.audit(a,key,"DISPENSE",id,"HANDED_OVER","AUTHORIZED","HANDED_OVER",handoverNotes(b,basis,unpaid));
    return new Reply(200,m("dispenseId",id,"status","HANDED_OVER"));
   });
   return new Reply(reply.status(),withConfirmation(a,key,id,reply));
@@ -793,8 +841,9 @@ public class DispenseService {
   return !db.rows("SELECT 1 FROM "+S+"dispenses d JOIN "+S+"governed_config_versions c ON c.cell_id=d.cell_id AND c.facility_id=d.facility_id AND c.config_id=d.control_config_id WHERE d.dispense_id=? AND c.body->>'controlled'='true'",dispense).isEmpty();
  }
  /** For the audit record: who confirmed as witness and how, and the workstation's own time. */
- private static Map<String,Object> handoverNotes(Handover b){
+ private static Map<String,Object> handoverNotes(Handover b,String basis,String unpaid){
   Map<String,Object> out=new LinkedHashMap<>();
+  out.put("payment",basis);if(unpaid!=null)out.put("givenUnpaidBecause",unpaid);
   if(b.witnessId()!=null){out.put("witnessId",b.witnessId().toString());out.put("witnessConfirmedBy","PIN");}
   if(b.occurredAt()!=null)out.put("workstationTime",b.occurredAt());
   return out;
@@ -884,7 +933,7 @@ public class DispenseService {
  public Reply askDoctor(Actor a,UUID key,UUID order,AskDoctor b){
   a.require(Perm.DISPENSE);
   String reason=Domain.code(b.reasonCode(),"invalid_code");Domain.text(b.message(),3,1000,"invalid_text");
-  return db.command(a,key,"order.ask",List.of(order,b),()->{
+  Reply asked=db.command(a,key,"order.ask",List.of(order,b),()->{
    Map<String,Object> o=orderLocked(order);
    if(!"ACTIVE".equals(o.get("status")))throw new Violation("order_not_active");
    dispenseBelongs(order,b.dispenseId());
@@ -896,6 +945,31 @@ public class DispenseService {
     UUID.randomUUID(),a.cell(),a.facility(),order,b.dispenseId(),holdReason(b.message()),a.id());
    db.audit(a,key,"ORDER_QUESTION",id,"ASKED",null,"OPEN",m("reasonCode",reason,"dispenseId",b.dispenseId()==null?"":b.dispenseId().toString(),"held",hold));
    return new Reply(201,m("questionId",id,"orderRef",order,"status","OPEN","held",hold));
+  });
+  return withDoctorTold(a,key,asked);
+ }
+ /** The question is saved first; then the prescriber is told. The answer says whether the message left, so the pharmacist can send it again or call. */
+ private Reply withDoctorTold(Actor a,UUID key,Reply asked){
+  Map<String,Object> out=new LinkedHashMap<>(db.map(asked.body()));
+  out.put("doctorTold",tellDoctor(a,key,Db.uuid(out.get("questionId"))));
+  return new Reply(asked.status(),out);
+ }
+ /** "Tell the doctor again", for a question whose message did not leave. */
+ public Map<String,Object> tellAgain(Actor a,UUID key,UUID question){
+  a.require(Perm.DISPENSE);
+  if(key==null)throw new Violation("idempotency_key_required");
+  return m("questionId",question,"doctorTold",tellDoctor(a,key,question));
+ }
+ private boolean tellDoctor(Actor a,UUID key,UUID question){
+  Map<String,Object> q=db.scoped(a,()->db.one("SELECT order_ref,status,doctor_told_at FROM "+S+"order_questions WHERE question_id=?",question));
+  if(q.get("doctorToldAt")!=null)return true;
+  if(!"OPEN".equals(q.get("status")))return false;
+  try{authority.questionAsked(a,question,Db.uuid(q.get("orderRef")));}
+  catch(RuntimeException unavailable){return false;}
+  return db.scoped(a,()->{
+   if(db.jdbc.update("UPDATE "+S+"order_questions SET doctor_told_at=?,row_version=row_version+1 WHERE question_id=? AND doctor_told_at IS NULL",db.ts(db.now()),question)==1)
+    db.audit(a,key,"ORDER_QUESTION",question,"DOCTOR_TOLD",null,null,m());
+   return true;
   });
  }
  /**
@@ -922,7 +996,7 @@ public class DispenseService {
    Map<String,Object> out=new LinkedHashMap<>(db.one("SELECT order_ref,patient_ref,order_version,product_code,status,source_status,received_at FROM "+S+"order_feed WHERE order_ref=?",order));
    out.put("holds",db.rows("SELECT hold_id,reason,status,held_by,held_at,released_by,released_at,release_reason FROM "+S+"order_holds WHERE order_ref=? ORDER BY held_at DESC LIMIT 20",order));
    out.put("substitutions",db.rows("SELECT substitution_id,order_version,original_product_code,substitute_product_code,reason,status,requested_by,requested_at,decided_by,decided_at FROM "+S+"substitution_approvals WHERE order_ref=? ORDER BY requested_at DESC LIMIT 20",order));
-   out.put("questions",db.rows("SELECT question_id,reason_code,message,status,asked_by,asked_at,reply_text,replied_by,replied_at FROM "+S+"order_questions WHERE order_ref=? ORDER BY asked_at DESC LIMIT 20",order));
+   out.put("questions",db.rows("SELECT question_id,reason_code,message,status,asked_by,asked_at,reply_text,replied_by,replied_at,doctor_told_at FROM "+S+"order_questions WHERE order_ref=? ORDER BY asked_at DESC LIMIT 20",order));
    out.put("stops",db.rows("SELECT stop_id,source_status,status,received_at,what_was_done,closed_by,closed_at FROM "+S+"order_stops WHERE order_ref=? ORDER BY received_at DESC LIMIT 20",order));
    out.put("notSupplied",db.rows("SELECT record_id,order_version,reason_code,note,quantity,recorded_by,recorded_at FROM "+S+"not_supplied_records WHERE order_ref=? ORDER BY recorded_at DESC LIMIT 20",order));
    // Who took it is the pharmacy's own record; the doctor reads that it happened, why, and how much.
@@ -949,7 +1023,7 @@ public class DispenseService {
  public List<Map<String,Object>> questionsOf(Actor a,UUID order){
   requireOrderRead(a,order);
   return db.scoped(a,()->{db.one("SELECT order_ref FROM "+S+"order_feed WHERE order_ref=?",order);
-   return db.rows("SELECT question_id,order_ref,dispense_id,patient_ref,reason_code,message,status,asked_by,asked_at,reply_text,replied_by,replied_at FROM "+S+"order_questions WHERE order_ref=? ORDER BY asked_at DESC LIMIT 100",order);});
+   return db.rows("SELECT question_id,order_ref,dispense_id,patient_ref,reason_code,message,status,asked_by,asked_at,reply_text,replied_by,replied_at,doctor_told_at FROM "+S+"order_questions WHERE order_ref=? ORDER BY asked_at DESC LIMIT 100",order);});
  }
  public Reply putHold(Actor a,UUID key,UUID order,HoldOrder b){
   a.require(Perm.DISPENSE);
@@ -1011,9 +1085,9 @@ public class DispenseService {
   if("AUTHORIZE".equals(b.decision()))pharmacistOnly(a);
   String note=b.note()==null||b.note().isBlank()?null:Domain.text(b.note(),1,1000,"invalid_text");
   if(!"AUTHORIZE".equals(b.decision()))Domain.text(note,3,1000,"invalid_text");
-  return db.command(a,key,"order.review",List.of(order,b),()->{
+  Reply decided=db.command(a,key,"order.review",List.of(order,b),()->{
    Map<String,Object> o=orderLocked(order);dispenseBelongs(order,b.dispenseId());
-   UUID review=UUID.randomUUID();
+   UUID review=UUID.randomUUID(),question=UUID.randomUUID();
    if("HOLD".equals(b.decision())){
     if(!db.rows("SELECT 1 FROM "+S+"order_holds WHERE order_ref=? AND status='ACTIVE' FOR UPDATE",order).isEmpty())throw new Violation("order_already_on_hold");
     db.jdbc.update("INSERT INTO "+S+"order_holds(hold_id,cell_id,facility_id,order_ref,dispense_id,reason,status,held_by) VALUES (?,?,?,?,?,?, 'ACTIVE',?)",
@@ -1025,13 +1099,16 @@ public class DispenseService {
     unreserve(a,d);move(b.dispenseId(),"RESERVATION_RELEASED");
    }else if("ASK".equals(b.decision())){
     db.jdbc.update("INSERT INTO "+S+"order_questions(question_id,cell_id,facility_id,order_ref,dispense_id,patient_ref,reason_code,message,status,asked_by) VALUES (?,?,?,?,?,?,?,?, 'OPEN',?)",
-     UUID.randomUUID(),a.cell(),a.facility(),order,b.dispenseId(),Db.uuid(o.get("patientRef")),"REVIEW",note,a.id());
+     question,a.cell(),a.facility(),order,b.dispenseId(),Db.uuid(o.get("patientRef")),"REVIEW",note,a.id());
    }
    db.jdbc.update("INSERT INTO "+S+"medication_review_decisions(review_id,cell_id,facility_id,order_ref,dispense_id,decision,note,decided_by) VALUES (?,?,?,?,?,?,?,?)",
     review,a.cell(),a.facility(),order,b.dispenseId(),b.decision(),note,a.id());
    db.audit(a,key,"ORDER_REVIEW",review,b.decision(),null,b.decision(),m("dispenseId",b.dispenseId()==null?"":b.dispenseId().toString()));
-   return new Reply(200,m("reviewId",review,"orderRef",order,"decision",b.decision(),"status",b.decision()));
+   Map<String,Object> out=m("reviewId",review,"orderRef",order,"decision",b.decision(),"status",b.decision());
+   if("ASK".equals(b.decision()))out.put("questionId",question);
+   return new Reply(200,out);
   });
+  return db.map(decided.body()).get("questionId")==null?decided:withDoctorTold(a,key,decided);
  }
  public List<Map<String,Object>> reviewsOf(Actor a,UUID order){
   a.require(Perm.READ);
@@ -1046,6 +1123,7 @@ public class DispenseService {
 
  public List<Map<String,Object>> queue(Actor a){
   List<Map<String,Object>> rows=queueRows(a);
+  payments(a,rows);
   // Queue flag (drawn chip Has allergy), read from the clinical allergy record per patient OUTSIDE the database transaction.
   // Fails closed: anything but an answer from the clinical service is UNKNOWN, never "no allergy".
   Map<Object,AllergyRead> states=new HashMap<>();
@@ -1061,6 +1139,26 @@ public class DispenseService {
    r.put("allergyOnRecord","HAS_ALLERGIES".equals(st)?Boolean.TRUE:"NO_KNOWN_ALLERGIES".equals(st)?Boolean.FALSE:null);
   }
   return rows;
+ }
+ /**
+  * What the queue says about payment, read outside the transaction for the prescriptions still to give: paymentState (billing's word, UNKNOWN when it
+  * did not answer), paysLater, and paymentHolds when the hand-over would be refused now. While billing cannot say who pays later, nothing is marked as
+  * held here: the hand-over itself asks the medication service.
+  */
+ private void payments(Actor a,List<Map<String,Object>> rows){
+  List<Map<String,Object>> open=rows.stream().filter(r->Boolean.TRUE.equals(r.get("waiting"))&&r.get("orderRef")!=null&&r.get("patientRef")!=null).toList();
+  if(open.isEmpty())return;
+  boolean asked=db.scoped(a,this::medicinesWaitForPayment);
+  Set<UUID> refs=new LinkedHashSet<>(),patients=new LinkedHashSet<>();
+  for(Map<String,Object> r:open){refs.add(Db.uuid(r.get("orderRef")));if(r.get("latestDispenseId")!=null)refs.add(Db.uuid(r.get("latestDispenseId")));patients.add(Db.uuid(r.get("patientRef")));}
+  MedicinePayments.Answer answer=payments.read(a,List.copyOf(refs),List.copyOf(patients));
+  for(Map<String,Object> r:open){
+   UUID patient=Db.uuid(r.get("patientRef"));boolean urgent=URGENT_WORDS.contains(String.valueOf(r.get("priority")).toUpperCase(Locale.ROOT));
+   List<UUID> own=new ArrayList<>(List.of(Db.uuid(r.get("orderRef"))));if(r.get("latestDispenseId")!=null)own.add(Db.uuid(r.get("latestDispenseId")));
+   r.put("paymentState",answer==null?MedicinePayments.UNKNOWN:paymentState(answer,own));
+   r.put("paysLater",urgent||answer!=null&&answer.later(patient,own));
+   r.put("paymentHolds",paymentGround(asked,urgent,answer,patient,own).refusal()!=null);
+  }
  }
  private static Instant instant(Object v){return v==null?null:Instant.parse(v.toString());}
  private List<Map<String,Object>> queueRows(Actor a){
@@ -1102,6 +1200,7 @@ public class DispenseService {
  }
  /** The prescriber's urgent marks, for order "o". */
  private static final String URGENT="(upper(o.priority) IN ('STAT','ASAP','URGENT','EMERGENCY'))";
+ private static final Set<String> URGENT_WORDS=Set.of("STAT","ASAP","URGENT","EMERGENCY");
  /** Showing patient names is a disclosure: it is audited with the list and the patients shown. Call inside the read transaction. */
  List<Map<String,Object>> disclosed(Actor a,String list,List<Map<String,Object>> rows){
   List<String> named=rows.stream()
@@ -1149,7 +1248,7 @@ public class DispenseService {
    out.put("givenInError",db.rows("SELECT reason,received_by,quantity,recorded_by,recorded_at FROM "+S+"given_in_error_records WHERE dispense_id=?",id));
    UUID orderRef=Db.uuid(out.get("orderRef"));
    out.put("holds",db.rows("SELECT hold_id,reason,status,held_by,held_at,released_by,released_at,release_reason FROM "+S+"order_holds WHERE order_ref=? ORDER BY held_at DESC LIMIT 20",orderRef));
-   out.put("questions",db.rows("SELECT question_id,reason_code,message,status,asked_by,asked_at,reply_text,replied_by,replied_at FROM "+S+"order_questions WHERE order_ref=? ORDER BY asked_at DESC LIMIT 20",orderRef));
+   out.put("questions",db.rows("SELECT question_id,reason_code,message,status,asked_by,asked_at,reply_text,replied_by,replied_at,doctor_told_at FROM "+S+"order_questions WHERE order_ref=? ORDER BY asked_at DESC LIMIT 20",orderRef));
    out.put("notes",db.rows("SELECT note_id,note,recorded_by,recorded_at FROM "+S+"order_notes WHERE order_ref=? ORDER BY recorded_at DESC LIMIT 20",orderRef));
    out.put("reviews",db.rows("SELECT review_id,decision,note,decided_by,decided_at FROM "+S+"medication_review_decisions WHERE order_ref=? ORDER BY decided_at DESC LIMIT 20",orderRef));
    return out;
