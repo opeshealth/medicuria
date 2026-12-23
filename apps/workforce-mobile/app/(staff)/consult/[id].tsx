@@ -14,6 +14,7 @@ import {
   type ConsultPatient, type ConsultVisit, type Diagnosis, type IcdCode, type NoteSection,
   type Sections, type Ward,
 } from '../../../src/g8/api';
+import { settleDiagnoses } from '../../../src/g8/consultEncounter';
 import { ImagingOrderCard, LabOrderCard, PrescribeCard } from '../../../src/consult/OrderPanels';
 import { errorText, useConsultText } from '../../../src/consult/text';
 import { ConsultSafetyPanels } from '../../../src/medOrders/PatientSafetyPanels';
@@ -35,6 +36,8 @@ export default function Consult() {
   const [version, setVersion] = useState<number | undefined>();
   const [sections, setSections] = useState<Sections>({});
   const [diagnoses, setDiagnoses] = useState<Diagnosis[]>([]);
+  // As the hospital has them: removing one, or changing the main one, is sent with the next save.
+  const [recorded, setRecorded] = useState<Diagnosis[]>([]);
   const [icdQ, setIcdQ] = useState('');
   const [icd, setIcd] = useState<IcdCode[] | null>(null);
   const ct = useConsultText();
@@ -66,6 +69,7 @@ export default function Consult() {
       if (n) {
         setVersion(n.version || undefined);
         setDiagnoses(n.diagnoses ?? []);
+        setRecorded(n.diagnoses ?? []);
         const s: Sections = {};
         for (const k of NOTE_SECTIONS) if (n.sections?.[k]) s[k] = n.sections[k] ?? '';
         setSections(s);
@@ -86,8 +90,10 @@ export default function Consult() {
   }
 
   const saveDraft = () => run('draft', async () => {
+    await settleDiagnoses(id, recorded, diagnoses);
     const n = await saveNote(id, sections, diagnoses, version);
     setVersion(n.version);
+    setRecorded(diagnoses);
     announce(t.draftSaved);
   });
 
@@ -106,6 +112,7 @@ export default function Consult() {
 
   const finish = (kind: 'discharge' | 'admit') => run('complete', async () => {
     if (!diagnoses.some((d) => d.primary)) { setConfirming(null); announce(t.needDiagnosis); setError(t.needDiagnosis); return; }
+    await settleDiagnoses(id, recorded, diagnoses);
     await complete(id, sections, diagnoses, kind === 'admit' && ward ? { type: 'admitted', ward_id: ward, ward_name: wards.find((w) => w.id === ward)?.name ?? null, reason: admitReason } : { type: 'discharged' });
     setConfirming(null);
     setDone(true);

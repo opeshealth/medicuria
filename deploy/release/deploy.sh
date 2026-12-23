@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
 # Deploys one commit to the demo or to live from PREBUILT images (ghcr.io/opeshealth/medicuria-<image>:<sha>). Nothing is compiled.
-#   deploy/release/deploy.sh <full-sha> [--target demo|live] [--baseline-ledger] [--dry-run | --rehearse [--backup <file>] [--secrets <file>]]
+#   deploy/release/deploy.sh <full-sha> [--target demo|live] [--baseline-ledger] [--dry-run | --rehearse [--backup <file>] [--secrets <file>]] [--images-local]
 # --rehearse does the whole order twice on a throw-away copy made from a backup, then removes it; the running stack is not touched. --dry-run lists what would be applied and swapped, and changes nothing. Order: preflight -> backup, read back -> pull -> rehearsal of the migrations on
 # a copy -> group by group: migrate, swap, check health and sign-in -> post-checks. A failure after the first swap runs rollback.sh by itself (images only).
+# --images-local: the images were made on this machine (deploy/live/build-images.sh); no registry is asked, and each must carry the commit.
 # The database is never rolled back. Never removes a volume of the stack, never runs "docker compose down", never seeds. Prints no secret.
 # The repository checkout this script lives in supplies the compose files and init scripts; it should be at <sha>.
 set -euo pipefail
 
-usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 SHA=${1:-}; [ -n "$SHA" ] || usage; shift
-TARGET=demo; BASELINE=0; DRY=0; REHEARSE=0; FROM=""; FROM_SECRETS=""
+TARGET=demo; BASELINE=0; DRY=0; REHEARSE=0; LOCAL=0; FROM=""; FROM_SECRETS=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --target) TARGET=${2:?}; shift 2 ;;
     --baseline-ledger) BASELINE=1; shift ;;
     --dry-run) DRY=1; shift ;;
+    --images-local) LOCAL=1; export MEDICURIA_DEPLOY_OFFLINE=1; shift ;;
     --rehearse) REHEARSE=1; BASELINE=1; shift ;;
     --backup) FROM=${2:?}; shift 2 ;;
     --secrets) FROM_SECRETS=${2:?}; shift 2 ;;
@@ -111,6 +113,9 @@ if [ -f "$REG" ]; then
     | sed -E 's/.*"([a-z0-9-]+)"$/\1/; s/^medicuria-//' | sort -u)
   [ "${#from_reg[@]}" -gt 0 ] && IMAGES=("${from_reg[@]}")
 fi
+case " ${FILES[*]} " in *" compose.ha.yaml "*) ;; *) mapfile -t IMAGES < <(printf '%s\n' "${IMAGES[@]}" | grep -vx pg-ha) ;; esac   # the failover database only
+# shellcheck source=/dev/null
+. "$HERE/image-source.sh"
 # Database name -> service folder; the same mapping as deploy/synthetic/init/db-init.sh (dir_for). Keep the two in step.
 dir_for() {
   case "$1" in
@@ -162,6 +167,7 @@ on_exit() {
     echo "FAILED after $SWAPPED swap(s): going back to the earlier services. Backup: ${BACKUP_FILE:-none}" >&2
     bash "$HERE/rollback.sh" --target "$TARGET" --state "$PREV_STATE" || echo "GOING BACK FAILED: run deploy/release/rollback.sh by hand" >&2
   else
+    if [ -f "$PREV_STATE" ] && [ -z "${FIRST:-}" ] && [ "$RIGHTS_CHANGED" = 0 ] && [ "${#APPLIED[@]}" -eq 0 ] && [ -z "$NOW_MIGRATING" ]; then sed -i 's/^ATTEMPT=open/ATTEMPT=nothing changed/' "$PREV_STATE"; fi
     echo "FAILED before any service was swapped; the running services are unchanged. Backup (if taken): ${BACKUP_FILE:-none}" >&2
     if [ "$RIGHTS_CHANGED" = 1 ] || grep -q '^PAYMENT_RULES_NEW=1' "$PREV_STATE" 2>/dev/null; then bash "$HERE/rollback.sh" --target "$TARGET" --state "$PREV_STATE" || true; fi
   fi
@@ -248,7 +254,7 @@ check_changed() {
     case "$f" in
       services/*/db/migration/*.sql|services/*/db/runtime-authority/*.sql)
         [ ! -f "$old/$f" ] || lost+=("$f (applied already; it must stay as it was)"); continue ;;
-      services/*/db/*|*/src/test/*|*.md) continue ;;   # check_places looks at every SQL file; the rest does not run
+      services/*/db/*|*/src/test/*|*.md|*/.gitignore) continue ;;   # check_places looks at every SQL file; the rest does not run
     esac
     owner=$(awk -v f="$f" 'index(f,$2)==1{print $1; exit}' <<<"$places")
     if [ -n "$owner" ] && { [ "$owner" = migrator ] || grep -qx "$owner" <<<"$(for s in "${SWAPPABLE[@]}"; do image_of "$s"; done)"; }; then
@@ -283,6 +289,36 @@ token_check() {
   done
   docker run --rm -i --network "$net" --user 0:0 --read-only --cap-drop ALL --cap-add DAC_OVERRIDE -v "${PROJECT}_secrets:/s:ro" -e NODE_EXTRA_CA_CERTS=/s/m37-roster-token/ca.pem \
     -e TOKEN_CHECK_ONLY="$only" -e TOKEN_CHECK_PAYMENT="$pay" --entrypoint node "$(docker inspect -f '{{.Image}}' "$web")" --input-type=module - < "$HERE/token-check.mjs" || die "a service refuses the sign-in tokens (see above)"
+}
+# The two hand-overs that start with this release. Neither loses anything while it is off, and going back would switch it off for good: a warning, no stop.
+relay_check() {
+  local n on=0
+  if [ -n "$("${DC[@]}" ps -q --status running portal-core)" ]; then
+    for n in $(seq 12); do   # it asks its outbox every 5 seconds over a connection it keeps open
+      on=$(dbread postgres -c "SELECT count(*) FROM pg_stat_activity WHERE usename='medicuria_portal_dispatcher'")
+      [ "${on:-0}" = 0 ] || break
+      [ "$n" = 12 ] || sleep 5
+    done
+    if [ "${on:-0}" != 0 ]; then echo "portal choices: the relay is running"
+    else echo "WARNING: the relay of the portal choices does not run; what patients choose waits until it does. See deploy/synthetic/check-links.sh"; fi
+  fi
+  if "${DC[@]}" logs --no-log-prefix clinical-core 2>/dev/null | grep -F 'MEDICURIA_M01_PROGRAMMES_* is' >/dev/null; then
+    echo "WARNING: merged patient records are not told to the programmes service: its settings are missing. See deploy/synthetic/check-links.sh"
+  else echo "merged patient records: the relay is switched on"; fi
+}
+# The cashier's wait at discharge asks billing for the patient's stay. Billing copies the beds every 30 seconds; a patient whose stay it does not have
+# cannot be released by management either (patient_not_in_a_bed). So the copy comes first. A finding, no stop: the copy goes on by itself.
+stays_check() { # [seconds to wait]
+  local beds copied left n
+  [ "$REHEARSE" = 0 ] && [ -n "$("${DC[@]}" ps -q --status running operations-core)" ] || return 0
+  for n in $(seq 0 10 "${1:-0}"); do
+    [ "$n" = 0 ] || sleep 10
+    beds=$(dbread clinical_synthetic_test -c "SELECT assignment_id FROM bed_assignments WHERE released_at IS NULL" | tr -d '\r')
+    copied=$(dbread operations_synthetic_test -c "SELECT stay_ref FROM medicuria_operations.m19_inpatient_stays WHERE released_at IS NULL" | tr -d '\r')
+    left=$(if [ -n "$beds" ]; then grep -vxF -f <(printf '%s\n' "${copied:-none}") <<<"$beds" || true; fi | grep -c . || true)
+    if [ "$left" = 0 ]; then echo "beds and billing: every patient in a bed is known to billing"; return 0; fi
+  done
+  echo "WARNING: $left patient(s) in a bed are not known to billing: the cashier's wait at discharge cannot end for them. Look for 'm19 folio' in the log of operations-core"
 }
 waiting() { awk -v d="$1" '$1==d{print $2}' "$PLAN"; }
 signin_waiting() { # migrations of staff sign-in: that database is made and migrated by staff-signin-init.sh, with a list of its own
@@ -367,13 +403,26 @@ if command -v git >/dev/null && git -C "$REPO" rev-parse HEAD >/dev/null 2>&1; t
   [ "$DRY" = 1 ] || git -C "$REPO" diff --quiet -- deploy services || die "uncommitted changes under deploy/ or services/ in $REPO"
 fi
 "${DC[@]}" config -q || die "compose files do not render"
+bash "$HERE/release-files.sh" check "$REPO" || die "the release is not complete (see above)"
+if [ "$REHEARSE" = 0 ]; then   # the check at the end asks the same of the whole stack, and takes the release back when it fails
+  off=$(bash ./readiness.sh 2>/dev/null | awk '$2=="NOT-READY"' || true)
+  [ -z "$off" ] || { echo "WARNING: not ready already now. Repair it first: whatever is still so at the end takes the release back:"; echo "$off"; }
+fi
 missing=()
 for img in "${IMAGES[@]}"; do
   if [ "${MEDICURIA_DEPLOY_OFFLINE:-0}" = 1 ]; then look=(docker image inspect); else look=(docker manifest inspect); fi
   "${look[@]}" "ghcr.io/opeshealth/medicuria-$img:$SHA" >/dev/null 2>&1 || missing+=("$img")
 done
-[ "${#missing[@]}" -eq 0 ] || [ "$DRY" = 1 ] || die "images not published for $SHA: ${missing[*]} (wait for the release workflow)"
-echo "images: $(( ${#IMAGES[@]} - ${#missing[@]} )) of ${#IMAGES[@]} published${missing[*]:+; missing: ${missing[*]}}"
+[ "${#missing[@]}" -eq 0 ] || [ "$DRY" = 1 ] || die "images not published for $SHA: ${missing[*]} ($([ "$LOCAL" = 1 ] && echo "run deploy/live/build-images.sh $SHA" || echo "wait for the release workflow"))"
+if [ "$LOCAL" = 1 ]; then
+  wrong=()
+  for img in "${IMAGES[@]}"; do
+    case " ${missing[*]} " in *" $img "*) continue ;; esac
+    made_here "$img" "$IMAGE_PREFIX$img:$SHA" || wrong+=("$img ($(revision_of "$IMAGE_PREFIX$img:$SHA"))")
+  done
+  [ "${#wrong[@]}" -eq 0 ] || die "these images on this machine were not made from $SHA: ${wrong[*]}. Run deploy/live/build-images.sh $SHA"
+fi
+echo "images: $(( ${#IMAGES[@]} - ${#missing[@]} )) of ${#IMAGES[@]} $([ "$LOCAL" = 1 ] && echo "on this machine, made from this release" || echo published)${missing[*]:+; missing: ${missing[*]}}"
 [ -d "$BACKUP_DIR" ] || die "backup dir $BACKUP_DIR does not exist (created at install, never by this script)"
 free_kb() { df -Pk "$1" | awk 'NR==2{print $4}'; }
 need=${MEDICURIA_DEPLOY_MIN_FREE_GB:-10}
@@ -410,13 +459,19 @@ fi
 prev_stack=""
 if [ "$REHEARSE" = 0 ]; then   # up to the end of step 3
 # Previous state, for rollback: the image each running service uses now.
+# After an attempt that changed something and did not finish, this is the state before THAT attempt, with the services it kept: what runs now is a mix.
+FIRST=$(ls -1t "$BACKUP_DIR"/release-previous-*.env 2>/dev/null | head -n1 || true)
+if [ -n "$FIRST" ] && grep -qx 'ATTEMPT=open' "$FIRST"; then echo "an earlier attempt did not finish; going back means the state before it: $FIRST"; else FIRST=""; fi
 {
   echo "# written by deploy.sh $STAMP before deploying $SHA"
+  [ -z "$FIRST" ] || grep -vE '^(#|ATTEMPT=)' "$FIRST"
   for s in "${SWAPPABLE[@]}"; do
+    [ -z "$FIRST" ] || ! grep -q "^IMAGE_${s//-/_}=" "$FIRST" || continue
     id=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=$s" --filter "label=com.docker.compose.oneoff=False" | head -n1)
-    [ -n "$id" ] && echo "IMAGE_${s//-/_}=$(docker inspect -f '{{.Config.Image}}@{{.Image}}' "$id")"
+    [ -z "$id" ] || echo "IMAGE_${s//-/_}=$(docker inspect -f '{{.Config.Image}}@{{.Image}}' "$id")"
   done
 } > "$PREV_STATE"
+if [ -z "$FIRST" ]; then   # up to the folder; an unfinished attempt has written these
 # PREVIOUS_MODE/TAG: "images <sha>" after an image-based deploy, otherwise "local" (images built on this machine).
 prev_tag=$(sed -n 's/^DEPLOYED_TAG=//p' "$STATE" 2>/dev/null || true)
 if [ -n "$prev_tag" ]; then printf 'PREVIOUS_MODE=images\nPREVIOUS_TAG=%s\n' "$prev_tag" >> "$PREV_STATE"
@@ -425,6 +480,8 @@ else echo "PREVIOUS_MODE=local" >> "$PREV_STATE"; fi
 prev_stack=$(docker ps --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=web" --format '{{.Label "com.docker.compose.project.working_dir"}}' | head -n1)
 prev_stack=$(cd "$prev_stack" 2>/dev/null && [ -f compose.yaml ] && pwd -P || true)   # the real folder: the "current" link moves later
 if [ -n "$prev_stack" ]; then echo "PREVIOUS_STACK=$prev_stack" >> "$PREV_STATE"; fi
+else prev_stack=$(sed -n 's/^PREVIOUS_STACK=//p' "$FIRST" | tail -n1); fi
+echo "ATTEMPT=open" >> "$PREV_STATE"
 echo "previous state: $PREV_STATE"
 
 # ---------------------------------------------------------------- 2. backup
@@ -465,12 +522,13 @@ fi
 
 # ---------------------------------------------------------------- 3. pull
 step "3/8 pull images"
-if [ "${MEDICURIA_DEPLOY_OFFLINE:-0}" = 1 ]; then echo "without internet: the images loaded on this server are used"
+if [ "${MEDICURIA_DEPLOY_OFFLINE:-0}" = 1 ]; then echo "no registry is asked: the images on this server are used"
 else "${DC[@]}" --profile release pull --quiet; fi
 for img in "${IMAGES[@]}"; do docker image inspect "ghcr.io/opeshealth/medicuria-$img:$SHA" >/dev/null || die "pull missed $img"; done
 # A tag can be moved after it was published; a digest cannot. The digests pulled are always printed. With MEDICURIA_IMAGE_DIGESTS=<file> (one
 # "<image> sha256:<64 hex>" per line, from the release run) every image must be the one in the file, or nothing is swapped.
 for img in "${IMAGES[@]}"; do
+  [ "$LOCAL" = 0 ] || { echo "image $img $(docker image inspect -f '{{.Id}}' "$IMAGE_PREFIX$img:$SHA")"; continue; }
   got=$(docker image inspect -f '{{join .RepoDigests "\n"}}' "ghcr.io/opeshealth/medicuria-$img:$SHA" | sed -n "s#^ghcr.io/opeshealth/medicuria-$img@##p")
   echo "digest $img ${got:-unknown}" | tr '\n' ' '; echo
   [ -n "${MEDICURIA_IMAGE_DIGESTS:-}" ] || continue
@@ -647,8 +705,11 @@ apply_all() {   # steps 5 and 6: everything that changes the installation, in or
 step "5/8 sign-in"
 # Files on the secrets volume; the services read them when they start. New service clients must be there before the issuer and their users start.
 if [ "$ROLES_CHANGED" = 1 ]; then
-  "${DC[@]}" run --rm --no-deps -T --entrypoint sh secrets-init -s save "$STAMP" < "$HERE/rights-before.sh"
-  RIGHTS_CHANGED=1; echo "RIGHTS_BEFORE=$STAMP" >> "$PREV_STATE"
+  if [ "$REHEARSE" = 1 ] || ! grep -q '^RIGHTS_BEFORE=' "$PREV_STATE"; then   # an unfinished attempt has kept them already
+    "${DC[@]}" run --rm --no-deps -T --entrypoint sh secrets-init -s save "$STAMP" < "$HERE/rights-before.sh"
+    echo "RIGHTS_BEFORE=$STAMP" >> "$PREV_STATE"
+  fi
+  RIGHTS_CHANGED=1
   "${DC[@]}" run --rm --no-deps -T --entrypoint sh secrets-init /init/refresh-personas.sh </dev/null
   settings_check after
   # The issuer that runs now keeps the rights it read when it started; the new one is started after the clinical service. Before the issuer hands out the new rights: the operations service refuses a sign-in with a right that its own rows lack, and accepts the opposite.
@@ -707,6 +768,7 @@ new_guard=0
 while IFS= read -r f; do if [ -n "$f" ] && has_guard "$REPO/services/clinical-core/db/$f"; then new_guard=1; fi; done <<<"$(waiting clinical_synthetic_test)"
 if [ -d "$prev_stack/../../services/clinical-core/db/migration" ] && ! has_guard -r "$prev_stack/../../services/clinical-core/db/migration"; then new_guard=1; fi
 [ "$new_guard" = 0 ] || echo "PAYMENT_RULES_NEW=1" >> "$PREV_STATE"
+stays_check 120   # with the new billing service, and before the database asks for the payment
 migrate clinical_synthetic_test
 capture_grants clinical
 if [ "$(dbread postgres -c "SELECT count(*) FROM pg_roles WHERE rolname='medicuria_nutrition_delivery'")" = 1 ]; then
@@ -733,6 +795,9 @@ signin_check
 
 step "5/8 the other services"
 for db in "${rest[@]}"; do migrate "$db"; done
+# The login with which the portal hands a patient's choices on to the chart and the message service: after the portal's migrations, before its new
+# service. It reads the portal's outbox and changes delivery state only. When the services go back it may stay: an earlier portal does not use it.
+case " ${rest[*]} " in *" portal_synthetic_test "*) "${DC[@]}" run --rm --no-deps -T --entrypoint sh db-init /init/portal-dispatcher.sh </dev/null ;; esac
 swap "${G_OTHER[@]}"
 # The kitchen worker and its database row name the same consent from clinical V1355 on. An earlier worker would send the kitchen no allergy.
 echo "KEEP_SERVICE=m07-nutrition-delivery" >> "$PREV_STATE"
@@ -779,6 +844,8 @@ apply_all
 step "7/8 post-checks"
 signin_check
 token_check 1
+relay_check
+stays_check 60
 # What the services said when they started: does billing answer the question "is it paid?". A wrong answer stops no patient, so it stops no release.
 for s in operations-core clinical-core pharmacy-core; do
   said=$("${DC[@]}" logs --no-log-prefix --tail 5000 "$s" 2>/dev/null | grep -o 'payment question:.*' | tail -n1 || true)
@@ -793,6 +860,7 @@ unhealthy=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --
   echo "# written by deploy.sh $STAMP"
   echo "MODE=images"; echo "DEPLOYED_TAG=$SHA"; echo "DEPLOYED_AT=$STAMP"; echo "BACKUP_FILE=$BACKUP_FILE"; echo "PREVIOUS_STATE=$PREV_STATE"
 } > "$STATE"
+sed -i 's/^ATTEMPT=open/ATTEMPT=done/' "$PREV_STATE"
 echo "$CATALOGS" > "$PHASH_FILE"
 # The director and the administrator receive every urgent alert. Repeatable, no accounts added; a refusal never fails the release.
 bash ./set-urgent-alert-receivers.sh --apply || echo "WARNING: the urgent alert receivers were not set. Run: bash deploy/synthetic/set-urgent-alert-receivers.sh --apply"

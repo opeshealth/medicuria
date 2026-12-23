@@ -7,7 +7,7 @@
  * No stores/procurement command records these forms yet: the drawn fields stay, disabled, with one "Not connected" line. Never a fake save.
  */
 import {useEffect,useState} from "react";
-import {Ban,Check,CircleCheck,ClipboardCheck,FilePlus,Pencil,Plus,Settings,SquarePen,type LucideIcon} from "lucide-react";
+import {Ban,Check,CircleCheck,ClipboardCheck,FilePlus,ListChecks,Lock,Move,OctagonAlert,Pencil,Plus,Settings,SquarePen,Truck,Undo2,X,Zap,type LucideIcon} from "lucide-react";
 import {Dw7} from "../drawn/Dw7";
 import {FormDialog,type FieldSpec} from "../drawn-work/DrawnKit";
 import {useCurrencyCode} from "../../lib/facility-currency";
@@ -33,7 +33,9 @@ const CONNECTED:Record<string,readonly string[]>={"cold-chain":["temp"],donation
 const SOURCE:Record<string,[string,string]>={items:["items","articles"],batches:["batches","lots"],orders:["purchase orders","bons de commande"],staff:["staff","personnel"],
  departments:["departments","services"],stores:["stores","magasins"],bins:["bins","casiers"],categories:["categories","catégories"],suppliers:["suppliers","fournisseurs"],
  "supplier-categories":["supplier categories","catégories de fournisseurs"],kits:["kits","kits"]};
-const iconOf=(en:string):LucideIcon=>/^(Approve|Accept|Confirm)/.test(en)?Check:/^(Reject|Refuse|Cancel|Suspend|End)/.test(en)?Ban:/^Edit/.test(en)?Pencil
+/** The drawing's own icons first (7-stock-office.html: truck-return, lock, alert-octagon, list-check, arrows-move, arrow-back-up, x, bolt), then by the first word. */
+const iconOf=(en:string):LucideIcon=>/^Return to supplier/.test(en)?Truck:/^Return stock/.test(en)?Undo2:/^Quarantine/.test(en)?Lock:/^Recall/.test(en)?OctagonAlert:/balance check/.test(en)?ListChecks
+ :/^Move/.test(en)?Move:/^Inspection failed/.test(en)?X:/^Urgent/.test(en)?Zap:/^Plan/.test(en)?Plus:/^Reason/.test(en)?SquarePen:/^(Approve|Accept|Confirm)/.test(en)?Check:/^(Reject|Refuse|Cancel|Suspend|End)/.test(en)?Ban:/^Edit/.test(en)?Pencil
  :/^(New|Register|Add)/.test(en)?Plus:/^(Prepare|Sign)/.test(en)?ClipboardCheck:/^Change rules/.test(en)?Settings:/^(Count|Enter|Record|Set)/.test(en)?SquarePen:/requisition/.test(en)?FilePlus:CircleCheck;
 
 /** Forms the drawing opens on this page: page forms (record=false) or record forms (record=true). */

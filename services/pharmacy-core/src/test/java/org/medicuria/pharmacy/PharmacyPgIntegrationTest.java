@@ -48,6 +48,9 @@ class PharmacyPgIntegrationTest {
    if(loseConsume)throw new OutcomeUnknown();
    return d;
   }
+  /** What M08 says right before a hand-over; null: nothing against it. */
+  volatile String handoverRefusal=null;
+  @Override public String handoverRefusal(Actor a,UUID id){return handoverRefusal;}
   @Override public Lookup lookup(Actor a,UUID id){Decision d=decided.get(id);return d==null?new Lookup(LookupState.ABSENT,null):new Lookup(LookupState.valueOf(d.outcome().name()),d);}
   final AtomicInteger confirmed=new AtomicInteger(),stops=new AtomicInteger();volatile boolean failConfirm=false;volatile Boolean lastOccurred=null;
   @Override public void confirmHandover(Actor a,UUID c,UUID t,UUID d,UUID by,Instant at,Quantity q){if(failConfirm)throw new OutcomeUnknown();confirmed.incrementAndGet();}
@@ -301,6 +304,8 @@ class PharmacyPgIntegrationTest {
   assertEquals("AUTHORIZED",body(dispense.consume(pharm,k(),d)).get("outcome"),"repeat returns the durable decision and consumes nothing");
   assertEquals("CONSUMED",scalar("SELECT status FROM medicuria_pharmacy.release_tickets WHERE dispense_id=? AND status<>'EXPIRED'",d));
   assertEquals("handover_quantity_mismatch",refused(()->dispense.handover(pharm,k(),d,hand("2",null))));
+  m08.handoverRefusal="patient_deceased";
+  try{assertEquals("patient_deceased",refused(()->dispense.handover(pharm,k(),d,hand("3",null))),"a death of a moment ago, before its stop message arrived");}finally{m08.handoverRefusal=null;}
   int confirmedBefore=m08.confirmed.get();
   m08.failConfirm=true;
   assertEquals(false,body(dispense.handover(pharm,k(),d,hand("3",null))).get("m08Confirmed"),"the local handover is durable even when M08 cannot be told");

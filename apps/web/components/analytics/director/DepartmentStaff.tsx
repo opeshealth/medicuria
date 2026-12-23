@@ -12,6 +12,7 @@ import {HR_PATH} from "../../../lib/hr/people/routes";
 import {idOf,loadAllStaff} from "../../../lib/hr/people/source";
 import {mayRead} from "../../../lib/app-shell/viewer-access";
 import {departmentName,serviceKey,titleIn} from "../../../lib/service-names";
+import jobCards from "../../../lib/job-cards.json";
 import {TabList,TabPanel} from "../../dashboards/kit/Controls";
 import {Btn,Card,Empty,ListTools,Pill,Table} from "../../dashboards/dw/dw";
 import {exportCsv} from "../../hr/people/lists";
@@ -20,6 +21,8 @@ import {PrintListLink} from "../../print-lists/PrintListLink";
 import {Busy} from "../../statistics/ui";
 import css from "./director.module.css";
 
+/** A job as HR typed it, in the reader's language: the two titles HR stored, else the French name of the job card with the same English name. */
+const jobTitle=(title:string,lang:"en"|"fr"):string=>{const own=titleIn(title,lang);return lang==="fr"&&own===title?jobCards.find(c=>c.en===title)?.fr??own:own;};
 type Dept={id:string;code:string;name:string};
 type Person={id:string;name:string;family:string;staffId:string;job:string;dept:string;status:string};
 type Member={id:string;staffNumber:string;givenName:string;familyName:string;jobTitle:string|null;status:string;onLeaveToday:boolean;role:string};
@@ -74,8 +77,8 @@ export function DepartmentStaff({lang,chosen,onChoose}:{lang:"en"|"fr";/** The d
  const inTab=active===ALL?kept:kept.filter(p=>slugs.get(p.dept)===active);
  const nameOf=(p:Person)=>{const d=deptOf.get(p.dept);return d?label(d):"—";};
  const words=q.trim().toLowerCase();
- const found=(words?inTab.filter(p=>[p.name,p.family,p.staffId,titleIn(p.job,lang),nameOf(p),phones?.get(p.id)??""].some(x=>x.toLowerCase().includes(words))):[...inTab])
-  .sort((a,b)=>(sort==="job"?titleIn(a.job,lang).localeCompare(titleIn(b.job,lang),lang):sort==="dept"?nameOf(a).localeCompare(nameOf(b),lang):0)||a.family.localeCompare(b.family,lang));
+ const found=(words?inTab.filter(p=>[p.name,p.family,p.staffId,jobTitle(p.job,lang),nameOf(p),phones?.get(p.id)??""].some(x=>x.toLowerCase().includes(words))):[...inTab])
+  .sort((a,b)=>(sort==="job"?jobTitle(a.job,lang).localeCompare(jobTitle(b.job,lang),lang):sort==="dept"?nameOf(a).localeCompare(nameOf(b),lang):0)||a.family.localeCompare(b.family,lang));
  const pages=Math.max(1,Math.ceil(found.length/SIZE)),at=Math.min(page,pages-1),shown=found.slice(at*SIZE,(at+1)*SIZE);
  const need=[...new Set(shown.map(p=>p.dept))].sort().join("|");
  // Leave and roster of the departments on this page only, once each.
@@ -127,12 +130,12 @@ export function DepartmentStaff({lang,chosen,onChoose}:{lang:"en"|"fr";/** The d
     <span className="cx-count tnum" role="status">{found.length} / {inTab.length}</span></div>
    {shown.length?<Table cols={cols} rows={shown.map(p=>({key:p.id,cells:[
      <span key="w" className="cx-who"><span className="cx-av" aria-hidden="true">{initials(p)}</span><span><b>{p.name}</b><small className="tnum">{p.staffId}</small></span></span>,
-     <span key="j">{titleIn(p.job,lang)||"—"}{post(p)&&<small>{post(p)}</small>}</span>,nameOf(p),...(phones?[<span key="t" className="tnum">{phones.get(p.id)??"—"}</span>]:[]),<span key="s">{doing(p)}</span>,
+     <span key="j">{jobTitle(p.job,lang)||"—"}{post(p)&&<small>{post(p)}</small>}</span>,nameOf(p),...(phones?[<span key="t" className="tnum">{phones.get(p.id)??"—"}</span>]:[]),<span key="s">{doing(p)}</span>,
      <Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} href={HR_PATH.file(p.id)}/>]}))}/>
     :<Empty>{words||status?tr("Nobody matches.","Personne ne correspond."):tr("Nobody works in this department yet.","Personne ne travaille encore dans ce service.")}</Empty>}
    {pages>1&&<div className="cx-pages"><Btn icon={ChevronLeft} label={tr("Previous","Précédent")} disabled={at===0} onClick={()=>setPage(at-1)}/><span role="status">{at+1} / {pages}</span><Btn icon={ChevronRight} label={tr("Next","Suivant")} disabled={at+1>=pages} onClick={()=>setPage(at+1)}/></div>}
    <ListTools><Btn icon={Download} label={tr("Export","Exporter")} disabled={!found.length} onClick={()=>exportCsv("staff"+(active===ALL?"":"-"+active),[[tr("Staff ID","Matricule"),...cols.slice(0,phones?4:3),tr("State","État")],
-     ...found.map(p=>[p.staffId,p.name,titleIn(p.job,lang),nameOf(p),...(phones?[phones.get(p.id)??""]:[]),statusWord(p.status)])])}/>
+     ...found.map(p=>[p.staffId,p.name,jobTitle(p.job,lang),nameOf(p),...(phones?[phones.get(p.id)??""]:[]),statusWord(p.status)])])}/>
     {mayRead("hrStaff")&&<PrintListLink list="employee-list" className="button-secondary b" query={active===ALL?undefined:{department:active}}/>}</ListTools>
   </TabPanel></Card>;
 }

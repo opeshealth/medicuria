@@ -30,6 +30,12 @@ for s in "${SERVICES[@]}"; do
   echo "-- build $s"
   "${DC[@]}" build "$s" >"/tmp/upgrade-build-$s.log" 2>&1 || { echo "build failed: $s (nothing was swapped)"; tail -20 "/tmp/upgrade-build-$s.log" | cut -c1-200; exit 1; }
 done
+# The login with which the portal hands a patient's choices on, as in deploy/release/deploy.sh. This script applies no migrations: the portal's must be
+# in already. Without the login the portal still runs, and it catches up later, so an update never fails because of it.
+case " ${SERVICES[*]} " in *" portal-core "*)
+  echo "-- portal relay login"
+  "${DC[@]}" run --rm --no-deps -T --entrypoint sh db-init /init/portal-dispatcher.sh </dev/null || echo "WARNING: the portal relay login was not made; patients' choices wait. Apply the portal's migrations, then run upgrade.sh portal-core again.";;
+esac
 for s in "${SERVICES[@]}"; do
   echo "-- swap $s"; "${DC[@]}" up -d --no-build --no-deps --force-recreate "$s" 2>&1 | tail -2
 done

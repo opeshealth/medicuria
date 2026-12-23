@@ -54,6 +54,17 @@ export function fullAddress():URL|Location{
  const kept=keptFor(window.history?.state,at.pathname+at.search);
  return kept?new URL(kept+at.hash,at.origin):at;
 }
+/**
+ * Whether this very page is on screen because the person refreshed it. Only then may a screen bring back the record it keeps for its tab: an address
+ * that was typed or shared, or a menu item, never opens somebody's record.
+ */
+export function pageRefreshed():boolean{
+ const entry=typeof performance==="undefined"?undefined:performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming|undefined;
+ if(entry?.type!=="reload"||refreshUsed)return false;
+ refreshUsed=true;   // later steps inside the app belong to the same page load and are no refresh
+ try{return new URL(entry.name).pathname===window.location.pathname;}catch{return false;}
+}
+let refreshUsed=false;
 /** Where a link leads, read from the full address: "#part" stays on the open record. */
 export function linkAddress(anchor:HTMLAnchorElement):URL{
  const raw=typeof anchor.getAttribute==="function"?anchor.getAttribute("href"):null;

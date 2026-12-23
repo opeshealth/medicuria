@@ -10,9 +10,11 @@ import { idempotencyKey } from '../../src/medicuria/gateway';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { getWardPatients, type WardAdmission } from '../../src/ward/api';
 import {
-  act, compareIdentity, getEvents, getUnit, readWristband, REF, shortRecord, UUID, type Action, type TxEvent, type Unit,
+  act, compareIdentity, getEvents, getUnit, readWristband, REF, UUID, type Action, type TxEvent, type Unit,
 } from '../../src/transfusion/api';
 import { txError, txErrorCode, useTxT } from '../../src/transfusion/i18n';
+import { recordNo } from '../../src/drawn/wire/reception/common';
+import { usePatientNumberMap } from '../../src/reception/numbers';
 import { ScanField } from '../../src/transfusion/ScanField';
 
 /**
@@ -112,16 +114,20 @@ export default function TransfusionUnit() {
     ], { cancelable: true, onDismiss: () => resolve(false) });
   });
 
+  // The reserved patient first, then the ward beds: the numbers shown, and the ones a wristband number may be compared with.
+  const numbers = usePatientNumberMap([unit?.reservation?.patientRef, ...beds.map((b) => b.patientId)]);
+  const no = (p: string) => recordNo(p, numbers.get(p.toLowerCase()));
+
   if (error) return <Screen><StateView kind="error" message={error} onRetry={load} retryLabel={t.retry} /></Screen>;
   if (!unit) return <Screen><StateView kind="loading" message={t.loading} /></Screen>;
 
   const res = unit.reservation;
   const patient = res?.patientRef ?? null;
   const bedOf = (p: string) => beds.find((b) => b.patientId === p.toLowerCase());
-  const who = (p: string) => { const b = bedOf(p); return `${t.patient} ${shortRecord(p)}${b ? ` · ${b.ward?.name ?? ''} · ${t.bed} ${b.bed?.label ?? '—'}` : ''}`; };
+  const who = (p: string) => { const b = bedOf(p); return `${t.patient} ${no(p)}${b ? ` · ${b.ward?.name ?? ''} · ${t.bed} ${b.bed?.label ?? '—'}` : ''}`; };
   const unitWords = `${t.unit} ${unit.unitRef} · ${unit.productCode} · ${unit.groupCode}`;
 
-  const wrist = readWristband(wristband);
+  const wrist = readWristband(wristband, numbers);
   const bedsidePatient = pick ? (UUID.test(picked) ? picked.toLowerCase() : '') : (wrist.kind === 'patient' ? wrist.patientId : '');
   const identity = compareIdentity(patient, bedsidePatient);
   const unitMatch = scanUnit.trim() ? (scanUnit.trim() === unit.unitRef ? 'match' : 'mismatch') : 'unknown';
@@ -164,7 +170,7 @@ export default function TransfusionUnit() {
   const recordCheck = () => {
     const ref = scanUnit.trim();
     if (!REF.test(ref) || !UUID.test(bedsidePatient)) {
-      setNotice({ kind: 'problem', text: wrist.kind === 'recordNumberOnly' && !pick ? t.recordOnly : wrist.kind === 'unreadable' && !pick ? t.unreadable : t.invalid });
+      setNotice({ kind: 'problem', text: wrist.kind === 'numberNotKnown' && !pick ? t.numberNotKnown : wrist.kind === 'recordNumberOnly' && !pick ? t.recordOnly : wrist.kind === 'unreadable' && !pick ? t.unreadable : t.invalid });
       return;
     }
     void send({ action: 'BEDSIDE_CHECK', scannedUnitRef: ref, scannedPatientRef: bedsidePatient }, t.checkSaved, () => { setScanUnit(''); setWristband(''); setPicked(''); });
@@ -234,12 +240,13 @@ export default function TransfusionUnit() {
               <View style={{ gap: space(2) }}>
                 {bedsProblem ? <StateView kind="error" message={bedsProblem} onRetry={loadBeds} retryLabel={t.retry} /> : null}
                 {beds.map((b) => (
-                  <RowAction key={b.id} label={`${shortRecord(b.patientId)} · ${b.ward?.name ?? ''} · ${t.bed} ${b.bed?.label ?? '—'}`}
+                  <RowAction key={b.id} label={`${no(b.patientId)} · ${b.ward?.name ?? ''} · ${t.bed} ${b.bed?.label ?? '—'}`}
                     icon={picked === b.patientId ? 'tick' : 'profile'} tone={picked === b.patientId ? 'primary' : 'secondary'} onPress={() => setPicked(b.patientId)} />
                 ))}
               </View>
             )) : <ScanField label={t.scanWristband} value={wristband} onChange={setWristband} />}
             {!pick && wrist.kind === 'recordNumberOnly' ? <AppText variant="secondary" color={palette.warning}>{t.recordOnly}</AppText> : null}
+            {!pick && wrist.kind === 'numberNotKnown' ? <AppText variant="secondary" color={palette.warning}>{t.numberNotKnown}</AppText> : null}
             {!pick && wrist.kind === 'unreadable' ? <AppText variant="secondary" color={palette.warning}>{t.unreadable}</AppText> : null}
             <RowAction label={pick ? t.useScan : t.cannotScan} icon={pick ? 'scan' : 'search'} onPress={() => { setPick(!pick); setWristband(''); setPicked(''); }} />
             {bedsidePatient ? <ListRow title={`${t.identifiedAs}: ${who(bedsidePatient)}`}

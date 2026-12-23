@@ -74,6 +74,9 @@ public enum WorkflowRule {
  MEDICATION_RECONCILIATION_SECOND_PERSON("medication.reconciliation_second_person",false),
  /** Somebody else checks a high-alert prescription before it is signed. The automatic allergy, interaction and dose checks and the pharmacist's checks are not this rule. */
  MEDICATION_HIGH_ALERT_SECOND_CHECK("medication.high_alert_second_check",false),
+ /** M09 (V1390): a second person confirms a dose given without scanning, before it is given. On by default. Off: the nurse who states why no scan was made goes on alone. A controlled
+  *  medicine, and one the administration policy names, always keep their witness. The database stamps the rule on the check and on the dose record. */
+ MEDICATION_MANUAL_DOSE_SECOND_PERSON("medication.manual_dose_second_person",true),
  /** A second reader verifies an imaging report. Off: the radiologist who wrote it may verify it. */
  IMAGING_REPORT_SECOND_READER("imaging.report_second_reader",false);
 

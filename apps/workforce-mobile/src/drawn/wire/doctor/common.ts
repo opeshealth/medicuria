@@ -4,6 +4,7 @@ import { mx, seg } from '../../../medicuria/gateway';
 import type { Bi } from '../../spec';
 import type { Ctx, DocWire, MissingWire, OpenWire, Option, Outcome, Tone, WireField, WireRow } from '../types';
 import { join, showDate, showSex, stepKey } from '../util';
+import { keepNumbers, recordNo } from '../shared/common';
 import { registrySearch } from '../shared/registry';
 
 export type Raw = Record<string, unknown>;
@@ -49,6 +50,11 @@ const REFUSED: Record<string, Bi> = {
   zero_not_allowed: 'The hospital has cases for this period, so “nothing to report” cannot be sent.|L’hôpital a des cas pour cette période : « rien à signaler » ne peut pas être envoyé.',
   open_followups: 'A visit is still planned for this patient. Record it first.|Une visite est encore prévue pour ce patient. Enregistrez-la d’abord.',
   package_not_activated: 'This programme is not switched on at this hospital.|Ce programme n’est pas activé dans cet hôpital.',
+  death_already_recorded: 'This patient’s death is already recorded.|Le décès de ce patient est déjà enregistré.',
+  patient_deceased: 'This patient’s death is recorded, so this can no longer be done.|Le décès de ce patient est enregistré : ceci n’est plus possible.',
+  already_consulted: 'A doctor has already seen this patient.|Un médecin a déjà vu ce patient.',
+  point_inactive: 'This room is closed to new patients.|Cette salle ne prend plus de patients.',
+  encounter_closed: 'This visit is already closed.|Cette visite est déjà terminée.',
   patient_identity_unverified: 'This patient’s identity has not been checked yet. Ask reception.|L’identité de ce patient n’est pas encore vérifiée. Demandez à l’accueil.',
 };
 export const codeOf = (e: unknown): string => {
@@ -77,7 +83,10 @@ export function ageOf(p: Raw, ctx: Ctx): string {
   }
   return typeof about === 'number' ? `${about} ${ctx.lang === 'fr' ? 'ans' : 'years'}` : '';
 }
-export const unnamed = (id: string, ctx: Ctx) => `${ctx.lang === 'fr' ? 'Patient, réf.' : 'Patient, ref.'} ${id.slice(0, 8).toUpperCase()}`;
+/** A patient without a name: the hospital patient number, or the first 8 characters of the reference when the registry gave no number. */
+export const unnamed = (id: string, ctx: Ctx) => `${ctx.lang === 'fr' ? 'Patient, réf.' : 'Patient, ref.'} ${recordNo(id.toLowerCase())}`;
+/** Keeps the patient numbers a list already carries (patientNumber, or recordNumber in the consultation line). */
+export const numbersOf = (list: Raw[]) => keepNumbers(list.map((r) => ({ patientId: str(r.patientId).toLowerCase(), patientNumber: str(r.patientNumber) || str(r.recordNumber) || null })));
 export type People = (id: unknown) => Person;
 /** Names for the ids of one list, fifty at a time. When names may not be read the list still shows, with a short reference. */
 export async function people(ids: unknown[], ctx: Ctx): Promise<People> {
@@ -87,12 +96,13 @@ export async function people(ids: unknown[], ctx: Ctx): Promise<People> {
   for (let i = 0; i < all.length; i += 50) parts.push(all.slice(i, i + 50));
   await Promise.all(parts.map(async (part) => {
     const r = await mx.get<{ items?: Raw[] }>('clinical', `clinical/patients/names?ids=${part.join(',')}`).catch((e: unknown) => { if (e instanceof ApiError && e.status === 401) throw e; return { items: [] as Raw[] }; });
+    numbersOf(rows(r.items));
     for (const p of rows(r.items)) {
       const sex = p.administrativeSex ? showSex(str(p.administrativeSex), ctx.lang) : '', age = ageOf(p, ctx);
       if (str(p.legalName)) found.set(str(p.patientId).toLowerCase(), { name: str(p.legalName), line: join(age, sex), sex: str(p.administrativeSex), age });
     }
   }));
-  return (id) => found.get(str(id).toLowerCase()) ?? { name: unnamed(str(id), ctx), line: '', sex: '', age: '' };
+  return (id) => found.get(str(id).toLowerCase()) ?? { get name() { return unnamed(str(id), ctx); }, line: '', sex: '', age: '' };
 }
 
 /** My open visits: outpatients I am seeing and patients on the wards. */
@@ -104,7 +114,7 @@ const nameOption = (p: Raw, ctx: Ctx): Option => ({ value: str(p.patientId).toLo
 export async function patientOptions(ctx: Ctx, keep: (p: Raw) => boolean = () => true): Promise<Option[]> {
   const [mine, recent] = await Promise.allSettled([
     myVisits().then(async (v) => { const who = await people(v.map((x) => x.patientId), ctx); return [...new Set(v.map((x) => str(x.patientId).toLowerCase()))].map((id) => ({ id, p: who(id) })); }),
-    mx.get<{ items?: Raw[] }>('clinical', 'clinical/patients', { order: 'recent', limit: 100 }).then((r) => rows(r.items)),
+    mx.get<{ items?: Raw[] }>('clinical', 'clinical/patients', { order: 'recent', limit: 100 }).then((r) => { numbersOf(rows(r.items)); return rows(r.items); }),
   ]);
   if (mine.status === 'rejected' && recent.status === 'rejected') throw recent.reason;
   const out = new Map<string, Option>();

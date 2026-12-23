@@ -58,3 +58,7 @@
 
 /* Visual pass 19 Dec: the drawing's body has line-height normal; the app body's taller line made each count tile 80px instead of 72px (label 24px vs 15px). */
 .glass :global(.cx-kpis){line-height:normal}
+
+/* The search box and the list tools of a register keep 44px, 48px on a phone, whichever sheet comes last. */
+.reg.reg :global(.cx-search),.reg.reg :global(.cx-search) input,.reg.reg :global(.listtools .b){min-height:44px}
+@media(max-width:700px){.reg.reg :global(.cx-search),.reg.reg :global(.cx-search) input,.reg.reg :global(.listtools .b){min-height:48px}}

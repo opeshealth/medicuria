@@ -53,7 +53,8 @@ try{
    const read=calls.slice(before).filter(call=>call.method==="GET").map(call=>call.path);
    for(const path of scenario.reads)assert.ok(read.includes(path),`${scenario.name} reads ${path}`);
    for(const path of ["/api/registry/proxy/page","/api/analytics/proxy/dashboard","/api/audit/proxy/exports"])assert.ok(!read.includes(path),`${scenario.name} does not read ${path}`);
-   assert.ok(!read.some(path=>path.startsWith("/api/hr/")),"no staff records without that work");
+   // The frame reads the person's own profile and department ("me"); no other staff record.
+   assert.deepEqual(read.filter(path=>path.startsWith("/api/hr/")&&!path.startsWith("/api/hr/proxy/me/")),[],"no staff records without that work");
    if(scenario.name==="laboratory"){
     // What cannot wait comes first, before the ordinary lists.
     const urgent=home.locator('[data-role-alerts] [data-dashboard-card="lab-critical"][data-alert]');await urgent.waitFor();

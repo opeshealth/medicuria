@@ -31,6 +31,8 @@ function Group({title,rows,loading,failure,onRetry}:{title:string;rows:Row[];loa
 export function PayApprovals({embedded}:{embedded?:boolean}){
  const {t,lang,who}=usePay();
  const runs=useApi<Page<Run>>("runs",{status:"SUBMITTED",page:0,size:50},[],true);
+ // Approved runs whose approver was also paid: that one pay waits here for another approver.
+ const approvedRuns=useApi<Page<Run>>("runs",{status:"APPROVED",page:0,size:50},[],true);
  const adj=useAllAdjustments();
  const accts=useApi<Page<AccountChange>>("payment-account-changes",{status:"REQUESTED",size:50},[],true);
  const rules=useApi<RuleSet[]>("rule-sets",undefined,[]);
@@ -39,7 +41,7 @@ export function PayApprovals({embedded}:{embedded?:boolean}){
  const overtime=useApi<Page<Overtime>>("overtime",{status:"REQUESTED",page:0,size:50},[],true);
  const cmd=useCommand();
  const [dec,setDec]=useState<Dec>(null);
- const reload=()=>{runs.reload();adj.reload();accts.reload();rules.reload();grades.reload();advances.reload();overtime.reload();};
+ const reload=()=>{runs.reload();approvedRuns.reload();adj.reload();accts.reload();rules.reload();grades.reload();advances.reload();overtime.reload();};
  const decide=(kind:NonNullable<Dec>["kind"],id:string,version:number,approve:boolean,note?:string)=>{
   const path=kind==="adj"?`adjustments/${id}/decision`:kind==="acct"?`payment-account-changes/${id}/decision`:kind==="rules"?`rule-sets/${id}/decision`:kind==="grade"?`pay-grades/${id}/decision`:kind==="adv"?`advances/${id}/decision`:`runs/${id}/decision`;
   return call("POST",path,{body:{expectedVersion:version,approve,...(note?{note}:{})}});
@@ -54,6 +56,8 @@ export function PayApprovals({embedded}:{embedded?:boolean}){
  };
  const runRows:Row[]=(runs.data?.items??[]).map(r=>({key:r.id,who:<b>{runPeriod(r)}</b>,what:<>{showMoney(r.totalNet,lang)} {String(r.currency).trim()}<small><DwPill tone={runTone(r.status)}>{enumLabel(lang,"run",r.status)}</DwPill></small></>,
   by:who(r.submittedBy)??"—",acts:<Acts><PayBtn kind="p" label={t("approvals.review")} icon={Eye} href={payHref("runs",r.id)}/>{buttons("run",r.id,r.version,`${runPeriod(r)}`,true)}</Acts>}));
+ const heldRows:Row[]=(approvedRuns.data?.items??[]).filter(r=>r.heldPayWaiting===true).map(r=>({key:r.id,who:<b>{runPeriod(r)}</b>,what:<>{t("run.heldShort")}</>,by:who(r.approvedBy)??"—",
+  acts:<Acts><PayBtn kind="p" label={t("approvals.review")} icon={Eye} href={payHref("runs",r.id)}/></Acts>}));
  const pendAdj=adj.items.filter(a=>a.status==="REQUESTED");
  const adjRow=(a:typeof pendAdj[number]):Row=>({key:a.id,who:<DwWho name={a.familyName??"—"} sub={a.staffNumber}/>,what:<>{enumLabel(lang,"adj",a.kind)} · {showMoney(a.amount,lang)}<small>{a.reason}</small></>,
   by:who(a.requestedBy)??"—",acts:buttons("adj",a.id,a.version,`${a.familyName??""} · ${enumLabel(lang,"adj",a.kind)} · ${showMoney(a.amount,lang)}`,true)});
@@ -75,6 +79,7 @@ export function PayApprovals({embedded}:{embedded?:boolean}){
   {!embedded&&<PayHead title={t("approvals.title")} sub={t("approvals.sub")} icon={CheckSquare}/>}
   <ActionFail failure={cmd.failure} onReload={()=>{reload();cmd.clear();}}/>
   <Group title={t("approvals.runs")} rows={runRows} loading={runs.phase==="loading"} failure={runs.phase==="failed"?runs.failure:null} onRetry={runs.reload}/>
+  {(heldRows.length>0||approvedRuns.phase==="failed")&&<Group title={t("approvals.heldPay")} rows={heldRows} failure={approvedRuns.phase==="failed"?approvedRuns.failure:null} onRetry={approvedRuns.reload}/>}
   <Group title={t("approvals.grades")} rows={gradeRows} loading={grades.phase==="loading"} failure={grades.phase==="failed"?grades.failure:null} onRetry={grades.reload}/>
   <Group title={t("approvals.rates")} rows={ruleRows} loading={rules.phase==="loading"} failure={rules.phase==="failed"?rules.failure:null} onRetry={rules.reload}/>
   <Group title={t("approvals.overtime")} rows={otRows} loading={overtime.phase==="loading"} failure={overtime.phase==="failed"?overtime.failure:null} onRetry={overtime.reload}/>

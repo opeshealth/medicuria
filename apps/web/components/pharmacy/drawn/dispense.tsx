@@ -71,6 +71,7 @@ const OWN:Record<string,[string,string]>={...WITNESS_WORDS,...PAYMENT_REFUSALS,
  medicine_code_ambiguous:["This product code names more than one medicine. Choose the exact medicine. For stock already saved with this code, ask the pharmacist to check the box and register it again under the exact medicine.","Ce code produit désigne plusieurs médicaments. Choisissez le médicament exact. Pour un stock déjà enregistré sous ce code, demandez au pharmacien de vérifier la boîte et de l’enregistrer à nouveau sous le médicament exact."],
  medicines_list_unavailable:["The medicines list could not be read, so the medicine of an older batch could not be checked. Try again in a moment.","La liste des médicaments n’a pas pu être lue ; le médicament d’un ancien lot n’a pas pu être vérifié. Réessayez dans un instant."],
  substitution_same_product:["This is the prescribed medicine. Choose a different one.","C’est le médicament prescrit. Choisissez-en un autre."],
+ patient_deceased:["This patient is recorded as deceased. Nothing is released or handed over.","Ce patient est enregistré comme décédé. Rien n’est délivré ni remis."],
  order_not_active:["The doctor stopped or changed this prescription. Reload the queue.","Le médecin a arrêté ou modifié cette ordonnance. Rechargez la file."],
 };
 export const refusalWords=(e:string,lang:"en"|"fr")=>OWN[e]?.[lang==="fr"?1:0]??serverMessage(e,lang);

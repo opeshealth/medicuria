@@ -17,23 +17,15 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
 const launch = chromium => chromium.launch({ executablePath: process.env.CHROME_PATH || undefined,
   args: [`--host-resolver-rules=MAP web-synthetic.test 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC}`, "--no-sandbox"] });
 
-/**
- * The one answer of the test system that says nothing about a page. The two screen lock settings are read from the sign-in service, and on the
- * test system that read answers 503 on every page (seen in the runs of 23 December 2026).
- * The web server gives this answer whenever the sign-in service (staff-signin) is not running or cannot be reached. up-e2e.sh prepares that service but
- * does not start it, so a test system brought up with that script alone answers 503 here. A workflow that starts staff-signin as well should not see it. Exactly this address with exactly this status is left out, by the tests that name it; any other answer of it, and every other read, counts.
- */
-const TEST_SYSTEM_ONLY = "503 /api/operations/auth/screen-lock";
-
-/** Every /api/ read of the page: how many still run, and which failed. ignore: failures ("503 /api/...") that do not count. */
-function listen(page, { ignore = [] } = {}) {
+/** Every /api/ read of the page: how many still run, and which failed. No failure is left out, the screen lock settings included. */
+function listen(page) {
   const s = { open: new Set(), failed: [], last: Date.now() };
   const api = r => new URL(r.url()).pathname.startsWith("/api/"), end = r => { if (s.open.delete(r)) s.last = Date.now(); };
   page.on("request", r => { if (api(r)) { s.open.add(r); s.last = Date.now(); } });
   page.on("requestfinished", end);
   // A read cancelled because the page was left is no failure; the browser names it ERR_ABORTED.
   page.on("requestfailed", r => { end(r); if (api(r) && !/ERR_ABORTED/.test(r.failure()?.errorText || "")) s.failed.push("lost " + new URL(r.url()).pathname); });
-  page.on("response", r => { if (!api(r.request()) || r.status() < 400) return; const said = r.status() + " " + new URL(r.url()).pathname; if (!ignore.includes(said)) s.failed.push(said); });
+  page.on("response", r => { if (!api(r.request()) || r.status() < 400) return; const said = r.status() + " " + new URL(r.url()).pathname; s.failed.push(said); });
   return s;
 }
 /** Until no read has been running for half a second; at most `most` milliseconds, since the shell also polls. */
@@ -67,13 +59,15 @@ function measure({ root: where, iconed = "", mark = false, neighbours = false })
     };
     const words = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
     while (words.nextNode()) { const n = words.currentNode, e = n.parentElement; if (!n.data.trim() || !seen(e) || getComputedStyle(e).position === "absolute") continue; const g = document.createRange(); g.selectNodeContents(n); hit(g.getBoundingClientRect(), e); }
-    for (const e of card.querySelectorAll("button,input,select,a[class]")) if (seen(e)) hit(e.getBoundingClientRect(), e);
+    // A link or button that covers the whole card (a tile that opens its list) is the card itself: its words are measured above, its own edge is not content.
+    const covers = r => r.left - b.left < 4 && r.top - b.top < 4 && b.right - r.right < 4 && b.bottom - r.bottom < 4;
+    for (const e of card.querySelectorAll("button,input,select,a[class]")) if (seen(e) && !(e.matches("button,a") && covers(e.getBoundingClientRect()))) hit(e.getBoundingClientRect(), e);
   }
   // 2. Nothing wider than the page, unless it lies in a box that scrolls by itself.
   const width = document.documentElement.clientWidth;
   if (document.documentElement.scrollWidth > width + 1) bad.wide.push("the page scrolls sideways: " + document.documentElement.scrollWidth + " of " + width);
   for (const e of root.querySelectorAll("*")) if (seen(e) && e.getBoundingClientRect().right > width + 1 && !held(e, document.body) && !e.closest(".visually-hidden")) bad.wide.push(say(e));
-  // 3. Icons where the drawing has them. Filter chips and links inside a sentence have none there.
+  // 3. Icons where the drawing has them. Links inside a sentence have none there.
   const ICON = "svg,i[class*=ti-]";
   if (iconed) for (const e of root.querySelectorAll(iconed)) if (seen(e) && !e.querySelector(ICON)) bad.icon.push(say(e));
   if (mark && !root.querySelector(".cx-mark svg") && root.dataset.view !== "home") bad.icon.push("no mark beside the page title");
@@ -81,8 +75,11 @@ function measure({ root: where, iconed = "", mark = false, neighbours = false })
     // The icon of a heading may stand inside it or just before it.
     const has = e => !!e.querySelector(ICON) || !!e.previousElementSibling?.matches("svg,.cx-mark");
     const near = (e, kind) => { let p = e.parentElement; for (let i = 0; p && p !== root && i < 2; i++, p = p.parentElement) { const others = [...p.querySelectorAll(kind)].filter(x => x !== e && seen(x)); if (others.length) return others; } return []; };
+    // A filter chip (a button that is pressed or not) is compared with the chips of its own group only, not with the Print or Add button in the same bar:
+    // the drawings of the laboratory (6), the stock office (7) and the theatre (13) draw their chips without icons. One chip without icon among chips with one is named.
+    const chips = e => [...e.parentElement.children].filter(x => x !== e && x.matches("button[aria-pressed]") && seen(x));
     for (const kind of ["button", "h1", "h2", "h3"]) for (const e of root.querySelectorAll(kind))
-      if (seen(e) && e.textContent.trim() && !has(e) && near(e, kind).some(has)) bad.icon.push(kind + " " + say(e));
+      if (seen(e) && e.textContent.trim() && !e.closest(".cx-chips") && !has(e) && (e.matches("button[aria-pressed]") ? chips(e) : near(e, kind)).some(has)) bad.icon.push(kind + " " + say(e));
   }
   for (const k of Object.keys(bad)) bad[k] = [...new Set(bad[k])].slice(0, 6);
   return { bad, text: root.innerText };
@@ -120,4 +117,4 @@ function report(out, kinds) {
     }
   };
 }
-module.exports = { LONG, PIECE, WRONG, TEST_SYSTEM_ONLY, pause, launch, listen, settle, measure, reasons, report };
+module.exports = { LONG, PIECE, WRONG, pause, launch, listen, settle, measure, reasons, report };

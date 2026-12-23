@@ -16,10 +16,10 @@ import { allowedAppt, appointmentAction, appointmentDetail, appointmentsDay, can
 import { clinicError, dayTime, useClinicText } from '../../src/clinic/text';
 import { words } from '../../src/drawn/wire/reception/common';
 import { showTime } from '../../src/drawn/wire/util';
+import { usePatientNumbers } from '../../src/reception/numbers';
 import { serviceCode } from '../../src/referrals/text';
 
 const CODE_RE = /^[A-Z][A-Z0-9_]{1,63}$/;
-const short = (id: string) => id.slice(0, 8).toUpperCase();
 const clinicName = (a: DayAppointment, lang: string) => (lang === 'fr' ? a.resourceNameFr || a.resourceNameEn : a.resourceNameEn) || words(a.resourceCode);
 const clockNow = () => Date.now();
 const ICON: Record<ApptAction, 'checkIn' | 'tick' | 'noEntry'> = { arrive: 'checkIn', fulfil: 'tick', 'no-show': 'noEntry' };
@@ -33,6 +33,7 @@ export default function ClinicDay() {
   const grant: Record<ApptAction, boolean> = { arrive: useCan(P.apptArrive), fulfil: useCan(P.apptFulfil), 'no-show': useCan(P.apptNoShow) };
   const [offset, setOffset] = useState(0);
   const [day, setDay] = useState<DayList | null>(null);
+  const short = usePatientNumbers((day?.items ?? []).map((a) => a.patientRef));
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);

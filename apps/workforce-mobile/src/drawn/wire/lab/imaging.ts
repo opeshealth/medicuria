@@ -11,7 +11,7 @@ import { hospitalToday, join, num, showDate, showTime, stepKey } from '../util';
 import { ANSWER, ANSWER_CODE, HOW, HOW_CODE } from './bench';
 import {
   NO_PHONE, PRIORITY, REASON_CHECK, WHOLE, YES_NO, digits, home, instant, label, missing, n, notFuture, nowTyped, only, pack, patientNames, priorityTone, rawOf, reasonCode,
-  s, say, sent, shortRef, staffNames, staffOptions, stop, tick, unpack, when, whole, words, type R,
+  payment, WAITS_PAYMENT, s, say, sent, shortRef, staffNames, staffOptions, stop, tick, unpack, when, whole, words, type R,
 } from './common';
 
 const I = 'imaging';
@@ -25,11 +25,14 @@ const live = (x: R) => !x.cancelledAt;
 const STATE: Record<string, [Bi, Tone]> = {
   REQUESTED: ['To plan|À planifier', 'info'], SCHEDULED: ['Expected|Attendu', 'info'], ACQUIRED: ['Report to write|Compte rendu à rédiger', 'warn'], REPORTED: ['Report to verify|Compte rendu à vérifier', 'warn'], VERIFIED: ['Report verified|Compte rendu vérifié', 'ok'],
 };
+/** Payment is asked until the patient arrives; after that the examination goes on. */
+const heldForPayment = (x: R) => x.paymentHolds === true && !x.cancelledAt && !x.arrivedAt && ['REQUESTED', 'SCHEDULED'].includes(s(x.lifecycleState));
 const stateOf = (x: R): { label: Bi; tone: Tone } => {
   if (x.cancelledAt) return { label: 'Cancelled|Annulé', tone: 'plain' };
   if (x.releasedAt) return { label: 'Released|Remis', tone: 'ok' };
   if (x.noShowAt) return { label: 'Did not come|Absent', tone: 'warn' };
   if (x.arrivedAt && ['REQUESTED', 'SCHEDULED'].includes(s(x.lifecycleState))) return { label: 'Arrived|Arrivé', tone: 'warn' };
+  if (heldForPayment(x)) return WAITS_PAYMENT;
   const e = STATE[s(x.lifecycleState)] ?? STATE.REQUESTED;
   return { label: e[0], tone: e[1] };
 };
@@ -37,7 +40,7 @@ const MOD: Record<string, Bi> = { US: 'Ultrasound|Échographie', CR: 'X-ray|Radi
 const examOf = (x: R, ctx: Ctx) => s(x.procedureDisplay) || say(label(MOD, x.modalityCode), ctx.lang);
 const facts = (x: R, ctx: Ctx): [Bi, unknown][] => [
   ['Examination|Examen', examOf(x, ctx)], ['Order number|Numéro de demande', s(x.accessionNumber)], ['Priority|Priorité', say(label(PRIORITY, x.priority), ctx.lang)], ['Clinical question|Question clinique', s(x.indication)],
-  ['Contrast|Contraste', x.contrastRequired === true ? say('Yes|Oui', ctx.lang) : ''], ['Protocol|Protocole', s(x.vettingProtocol)], ['Asked|Demandé', when(x.createdAt, ctx.lang)], ['Arrived|Arrivé', when(x.arrivedAt, ctx.lang)], ['Released|Remis', when(x.releasedAt, ctx.lang)],
+  ['Contrast|Contraste', x.contrastRequired === true ? say('Yes|Oui', ctx.lang) : ''], ['Protocol|Protocole', s(x.vettingProtocol)], ['Asked|Demandé', when(x.createdAt, ctx.lang)], ['Payment|Paiement', x.arrivedAt ? '' : payment(x, ctx.lang)], ['Arrived|Arrivé', when(x.arrivedAt, ctx.lang)], ['Released|Remis', when(x.releasedAt, ctx.lang)],
 ];
 async function rowsOf(xs: R[], ctx: Ctx, more?: (x: R) => Partial<WireRow>): Promise<WireRow[]> {
   const name = await patientNames(xs.map((x) => x.patientId), ctx.lang);
@@ -544,7 +547,7 @@ const equipmentCount = async (ctx: Ctx) => (await machineRows(ctx)).filter((m) =
 
 export const IMAGING: ScreenMap = {
   'w-request-queue-radiology': {
-    list: { load: (ctx) => byRequest(ctx, (x) => s(x.lifecycleState) === 'REQUESTED' && s(x.vettingState) !== 'RETURNED', (x) => ({ status: s(x.vettingState) === 'VETTED' ? { label: 'Accepted|Acceptée', tone: 'ok' } : s(x.priority) !== 'ROUTINE' ? { label: label(PRIORITY, x.priority), tone: priorityTone(x.priority) } : { label: 'New|Nouvelle', tone: 'info' } })), empty: 'No imaging request waits.|Aucune demande d’imagerie en attente.' },
+    list: { load: (ctx) => byRequest(ctx, (x) => s(x.lifecycleState) === 'REQUESTED' && s(x.vettingState) !== 'RETURNED', (x) => ({ status: s(x.vettingState) === 'VETTED' && heldForPayment(x) ? WAITS_PAYMENT : s(x.vettingState) === 'VETTED' ? { label: 'Accepted|Acceptée', tone: 'ok' } : s(x.priority) !== 'ROUTINE' ? { label: label(PRIORITY, x.priority), tone: priorityTone(x.priority) } : { label: 'New|Nouvelle', tone: 'info' } })), empty: 'No imaging request waits.|Aucune demande d’imagerie en attente.' },
     rowActions: { 'Accept request': { ...vet, when: toVet }, 'Return request': { ...returnOrder, when: toVet }, 'Imaging report': report },
   },
   'w-reporting-queue': {
@@ -628,7 +631,7 @@ export const IMAGING: ScreenMap = {
         const [ready, all] = await Promise.all([queue(ctx, 'acquisition'), queue(ctx, 'requests')]);
         const done = all.filter((x) => live(x) && s(x.lifecycleState) === 'ACQUIRED');
         return rowsOf([...ready, ...done.filter((x) => !ready.some((y) => s(y.requestId) === s(x.requestId)))], ctx, (x) => ({
-          status: s(x.lifecycleState) === 'ACQUIRED' ? { label: 'Done|Fait', tone: 'ok' } : ['REVIEW', 'DECLINED'].includes(s(x.arrivalScreening)) ? { label: 'Held: safety answer needed|Suspendu : avis de sécurité', tone: 'bad' } : x.readyToScan === false ? { label: 'Not arrived|Pas arrivé', tone: 'plain' } : { label: 'Ready|Prêt', tone: 'ok' },
+          status: s(x.lifecycleState) === 'ACQUIRED' ? { label: 'Done|Fait', tone: 'ok' } : ['REVIEW', 'DECLINED'].includes(s(x.arrivalScreening)) ? { label: 'Held: safety answer needed|Suspendu : avis de sécurité', tone: 'bad' } : heldForPayment(x) ? WAITS_PAYMENT : x.readyToScan === false ? { label: 'Not arrived|Pas arrivé', tone: 'plain' } : { label: 'Ready|Prêt', tone: 'ok' },
         }));
       }, empty: 'No examination waits.|Aucun examen en attente.',
     },

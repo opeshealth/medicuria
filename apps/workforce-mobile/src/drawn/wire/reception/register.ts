@@ -2,7 +2,7 @@
 import { mx } from '../../../medicuria/gateway';
 import type { Ctx, FormWire, Values, WireField } from '../types';
 import { hospitalToday, isoDate, join, num, showDate, stepKey } from '../util';
-import { once, optional, patientPath, people, pick, recordNo, refuse, search } from './common';
+import { noOf, once, optional, patientPath, people, pick, plain, recordNo, refuse, search } from './common';
 import { arriveAndIdentify, pointOptions, ticketNo, type Placed } from './queue';
 
 const DOCS: Record<string, string> = {
@@ -33,23 +33,23 @@ const refuseBirth = (p: Pick<NewPatient, 'dob' | 'age'>) => {
  * Creates the record. A record with the same name (and date of birth) stops it until the person has looked: two records for one patient are
  * hard to undo. The look-up is kept with the key, so sending again after a lost answer does not find the record it has just made.
  */
-export async function createPatient(ctx: Ctx, p: NewPatient, key: string): Promise<{ patientId: string; notSaved: string[] }> {
+export async function createPatient(ctx: Ctx, p: NewPatient, key: string): Promise<{ patientId: string; number: string; notSaved: string[] }> {
   const legalName = `${p.family.trim()} ${p.given.trim()}`.replace(/\s+/g, ' '), dateOfBirth = isoDate(p.dob ?? '') ?? undefined, age = num(p.age ?? '');
   if (!p.checkedNames) {
     const same = await once(`${key}:same:${legalName}:${dateOfBirth ?? ''}`, async () => {
       const ids = await optional(search({ legalName, ...(dateOfBirth ? { dateOfBirth } : {}) }), []);
       const names = await people(ids.slice(0, 5));
-      return ids.slice(0, 5).map((id) => join(recordNo(id), showDate(names.get(id)?.dateOfBirth, ctx.lang)));
+      return ids.slice(0, 5).map((id) => join(noOf(names, id), showDate(names.get(id)?.dateOfBirth, ctx.lang)));
     });
     if (same.length) throw refuse(ctx, `There is already a record under this name: ${same.join('; ')}. Look at it first. If it is someone else, tick the box and send again.`,
       `Un dossier existe déjà à ce nom : ${same.join(' ; ')}. Regardez-le d’abord. S’il s’agit d’une autre personne, cochez la case et renvoyez.`);
   }
-  const made = await mx.command<{ patientId: string }>('clinical', 'POST', 'clinical/patients', {
+  const made = await mx.command<{ patientId: string; patientNumber?: string | null }>('clinical', 'POST', 'clinical/patients', {
     commandId: key, legalName, ...(dateOfBirth ? { dateOfBirth } : {}), ...(!dateOfBirth && age !== null ? { estimatedAgeYears: age } : {}),
     birthInformation: dateOfBirth ? 'KNOWN' : age !== null ? 'ESTIMATED_AGE' : 'UNKNOWN', language: p.language === 'English' ? 'en' : p.language === 'French' ? 'fr' : ctx.lang,
     administrativeSex: p.sex === 'Male' ? 'male' : 'female', identityDocumentType: DOCS[p.document],
     ...(hasNumber(p.document) ? { identityDocumentNumber: (p.documentNumber ?? '').trim() } : {}), ...(p.checkedNames ? { duplicateReviewCleared: true } : {}),
-  }, key);
+  }, key).catch(plain(ctx));
   // The record exists from here on: a detail that is not confirmed is named in the answer, never a reason to register the person twice.
   const t = (s?: string) => (s ?? '').trim();
   const extras: [string, Record<string, string>, boolean][] = [
@@ -65,7 +65,7 @@ export async function createPatient(ctx: Ctx, p: NewPatient, key: string): Promi
     const command = stepKey(key, i + 1);
     try { await mx.command('clinical', 'POST', patientPath(made.patientId, '/attributes'), { commandId: command, ...body }, command); } catch { notSaved.push(label); }
   }
-  return { patientId: made.patientId, notSaved };
+  return { patientId: made.patientId, number: recordNo(made.patientId, made.patientNumber), notSaved };
 }
 export const notSavedWords = (x: string[]) => (x.length ? { en: ` Not confirmed: ${x.join(', ')}. Check it in the patient’s record.`, fr: ` Non confirmé : ${x.join(', ')}. Vérifiez dans le dossier du patient.` } : { en: '', fr: '' });
 
@@ -98,7 +98,7 @@ export const registerForm: FormWire = {
   note: 'The name of a relative, the photo, the Health ID and the agreements are added on the hospital computer.|Le nom d’un proche, la photo, l’identifiant santé et les accords s’ajoutent sur l’ordinateur de l’hôpital.',
   check: (v) => [...refuseBirth(from(v)), ...(v[12] && !v[13] ? ['Give the member number with the insurer.|Donnez le numéro d’adhérent avec l’assureur.'] : [])],
   async submit({ values: v, key, ctx }) {
-    const p = from(v), { patientId, notSaved } = await createPatient(ctx, p, key), left = notSavedWords(notSaved), no = recordNo(patientId);
+    const p = from(v), { patientId, number: no, notSaved } = await createPatient(ctx, p, key), left = notSavedWords(notSaved);
     if (v[14] === 'No visit today') return { kind: 'sent', message: `Registered. Record number ${no}.${left.en}|Enregistré. Numéro de dossier ${no}.${left.fr}` };
     // The record is made: if the ticket is refused, say so and let reception add the person from Arrivals.
     let placed: Placed;

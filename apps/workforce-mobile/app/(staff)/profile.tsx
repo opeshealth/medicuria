@@ -8,7 +8,7 @@ import { TextSize, useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space, colors, type as typeScale } from '../../src/theme';
 import { getMe, getStaffProfile, jobName, Me } from '../../src/g9/api';
 import { getMyAttendance, type AttendanceToday } from '../../src/g8/adminApi';
-import { setLockMinutes as shellSetLockMinutes, signOut as shellSignOut } from '../../src/shell';
+import { setLockMinutes as shellSetLockMinutes, askSignOut } from '../../src/shell';
 import { getLockMinutes, LOCK_CHOICES, setLockMinutes } from '../../src/g9/prefs';
 import { getLockPin } from '../../src/security/pin';
 import { useT } from '../../src/i18n/g9';
@@ -54,7 +54,7 @@ export default function StaffProfile() {
 
   async function signOut() {
     setBusy(true);
-    try { await shellSignOut(); } finally { setBusy(false); router.replace('/'); }
+    try { if (await askSignOut()) router.replace('/'); } finally { setBusy(false); }
   }
 
   const sizes: TextSize[] = ['standard', 'large', 'xlarge'];

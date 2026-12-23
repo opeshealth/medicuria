@@ -58,6 +58,8 @@ async function answer(route, status, body) {
 async function api(route) {
   const request = route.request();
   const url = new URL(request.url());
+  // Who is signed in now. Every new sign-in of this script is another person, unless a step says that the same one came back.
+  if (url.pathname === "/api/operations/auth/screen-lock") return answer(route, 200, { state: "active", person: state.signedIn ?? "SYNTHETIC-STAFF-B" });
   const relative = url.pathname.replace("/api/operations/proxy/", "");
   if (request.method() === "GET") {
     if (relative === "catalog") {
@@ -159,11 +161,12 @@ try {
   const link = path.join(temporary, "link.tsx");
   await writeFile(link, 'import React from "react";export default function Link({children,href,onClick,...props}){return <a {...props} href={href} onClick={event=>{onClick?.(event);event.preventDefault();}}>{children}</a>;}');
   const navigation = path.join(temporary, "navigation.cjs");
-  await writeFile(navigation, 'exports.usePathname=()=>window.location.pathname;exports.useRouter=()=>({refresh(){}});');
+  await writeFile(navigation, 'exports.usePathname=()=>window.location.pathname;exports.useSearchParams=()=>new URLSearchParams(window.location.search);exports.useParams=()=>({});const router={refresh(){},push(){},replace(){},prefetch(){}};exports.useRouter=()=>router;');
   const entry = path.join(temporary, "entry.tsx");
-  await writeFile(entry, `import React,{useState} from "react";import {createRoot} from "react-dom/client";import {OperationsWorkbench} from ${JSON.stringify(component)};import catalog from ${JSON.stringify(path.join(root,"apps/web/lib/operations-screen-catalog.json"))};function Fixture(){const [epoch,setEpoch]=useState(0),[id,setId]=useState("M22-S02");window.resetFixture=()=>{setId("M22-S02");setEpoch(value=>value+1);};window.scope=id=>setId(id);const module=id.slice(0,3),screen=catalog.modules.find(value=>value.id===module).screens.find(value=>value.id===id);return <OperationsWorkbench key={epoch} moduleId={module} screenId={id} name={screen.name} nameFr={screen.nameFr} action={screen.primaryAction} inputGroups={screen.dataInputGroups}/>;}createRoot(document.getElementById("root")).render(<React.StrictMode><Fixture/></React.StrictMode>);`);
+  // As in the shell, the screen knows who it was opened for: after a new sign-in it asks the server whether that is still the same person.
+  await writeFile(entry, `import React,{useState} from "react";import {createRoot} from "react-dom/client";import {OperationsWorkbench} from ${JSON.stringify(component)};import {CurrentStaff} from ${JSON.stringify(path.join(root,"apps/web/components/app-shell/CurrentStaff.tsx"))};import catalog from ${JSON.stringify(path.join(root,"apps/web/lib/operations-screen-catalog.json"))};function Fixture(){const [epoch,setEpoch]=useState(0),[id,setId]=useState("M22-S02");window.resetFixture=()=>{setId("M22-S02");setEpoch(value=>value+1);};window.scope=id=>setId(id);const module=id.slice(0,3),screen=catalog.modules.find(value=>value.id===module).screens.find(value=>value.id===id);return <CurrentStaff.Provider value="SYNTHETIC-STAFF-A"><OperationsWorkbench key={epoch} moduleId={module} screenId={id} name={screen.name} nameFr={screen.nameFr} action={screen.primaryAction} inputGroups={screen.dataInputGroups}/></CurrentStaff.Provider>;}createRoot(document.getElementById("root")).render(<React.StrictMode><Fixture/></React.StrictMode>);`);
   await new Promise((resolve, reject) => webpack({
-    mode: "development", entry, output: { path: temporary, filename: "bundle.js" },
+    mode: "development", entry, output: { path: temporary, filename: "bundle.js" },plugins:[new webpack.optimize.LimitChunkCountPlugin({maxChunks:1})],
     module: { rules: [{ test: /\.tsx?$/, use: loader }, { test: /\.css$/, use: css }] },
     resolve: {
       extensions: [".tsx", ".ts", ".mjs", ".js"], modules: [path.join(root, "node_modules")],
@@ -186,16 +189,33 @@ try {
   await page.addStyleTag({content:globalStyles+"\n"+operationsStyles+"\n"+shellStyles});
   await page.addScriptTag({ path: path.join(temporary, "bundle.js") });
   const record = title => page.locator(".opsRecords button").filter({ hasText: title }).first();
+  // An open record stands in its own window in front of the list and the create form, so a person closes it first. The guards of what lies behind
+  // it are still checked: with a window open the press goes straight to the control.
+  const press = async control => {
+    if (!await page.locator("dialog[open]").count()) return control.click();
+    for (let i = 0; i < 100 && await control.isDisabled(); i++) await page.waitForTimeout(20);
+    await control.dispatchEvent("click");
+  };
+  // What lies behind an open window cannot take the keyboard, so there the value is set as the browser would report it.
+  const write = async (control, value) => {
+    if (!await page.locator("dialog[open]").count()) return control.fill(value);
+    await control.evaluate((node, text) => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(node), "value").set.call(node, text);
+      node.dispatchEvent(new Event("input", { bubbles: true }));
+    }, value);
+  };
   // The application asks in its own dialog, never in a dialog of the browser.
   const answer = leave => page.getByRole("button", { name: leave ? /^(?:Discard and continue|Abandonner et continuer)$/ : /^(?:Keep editing|Continuer la saisie)$/ }).click();
   const notice = () => page.locator('[data-module-id] > p[role="alert"]').innerText();
   const positive = async () => /Transactional state updated|État transactionnel mis à jour|Stock movement recorded atomically|Mouvement de stock enregistré de façon atomique/.test(await notice());
+  // The answer to a question is taken up a moment later, so the record is waited for; it must be this one.
+  const showsRecord = title => page.waitForFunction(name => document.querySelector("#record-detail-heading")?.textContent === name, title);
   async function setup(language = process.env.OPERATIONS_RECOVERY_LANGUAGE || "en") {
     resetStore();
     await page.evaluate(() => {document.getElementById("navigation-probe")?.remove();window.resetFixture();});
     await record("SYNTHETIC A").waitFor();
-    await page.locator('.ops-lang button[lang="' + language + '"]').click();
-    await record("SYNTHETIC A").click();
+    await press(page.locator('.ops-lang button[lang="' + language + '"]'));
+    await press(record("SYNTHETIC A"));
     await page.locator("#change-M22-sku").waitFor();
   }
   async function uncertain() {
@@ -213,7 +233,7 @@ try {
     await inputs.nth(3).fill("RECEIPT");
     return section;
   }
-  const release = language => page.getByRole("button", { name: language === "fr" ? "Libérer" : "RELEASE", exact: true }).first();
+  const release = language => page.getByRole("button", { name: language === "fr" ? "Libérer" : "Release", exact: true }).first();
   async function recoveryCases(language,expectFixed){
     const retryLabel=language==="fr"?"Réessayer la requête soumise":"Retry submitted request";
     const closeLabel=language==="fr"?"Fermer le détail":"Close detail";
@@ -231,10 +251,10 @@ try {
         if(kind==="transition")await release(language).click();else await section.locator('button[type="submit"]').click();
         await uncertain();const original=clone(state.posts[0]);state.mode="ok";
         if(path!=="stay"){
-          if(path==="switch")await record("SYNTHETIC B").click();else await page.getByRole("button",{name:closeLabel,exact:true}).click();
+          if(path==="switch")await press(record("SYNTHETIC B"));else await page.getByRole("button",{name:closeLabel,exact:true}).click();
           await answer(true);
-          await page.getByRole("button",{name:refreshLabel,exact:true}).first().click();
-          await record("SYNTHETIC A").click();
+          await press(page.getByRole("button",{name:refreshLabel,exact:true}).first());
+          await press(record("SYNTHETIC A"));
         }
         const retry=page.getByRole("button",{name:retryLabel,exact:true});const visible=await retry.count()>0;
         if(visible){await retry.click();await page.waitForFunction(()=>/Transactional|transactionnel|recorded atomically|enregistré de façon atomique/.test(document.querySelector('[data-module-id] > p[role="alert"]')?.textContent||""));}
@@ -243,8 +263,8 @@ try {
     }
     await setup(language);state.mode="lost";await release(language).click();await uncertain();
     const beforeHeading=await page.locator("#record-detail-heading").innerText();
-    await page.locator("#create-M22-title").fill("SEPARATE_CREATE");await page.locator("#create-M22-stockClass").selectOption("GENERAL_SUPPLIES");
-    state.mode="ok";await page.getByRole("button",{name:createLabel,exact:true}).click();
+    await write(page.locator("#create-M22-title"),"SEPARATE_CREATE");await page.locator("#create-M22-stockClass").selectOption("GENERAL_SUPPLIES");
+    state.mode="ok";await press(page.getByRole("button",{name:createLabel,exact:true}));
     await page.waitForFunction(()=>document.querySelector("#create-M22-title")?.value==="");
     const emptyFieldCreate={beforeHeading,afterHeading:await page.locator("#record-detail-heading").innerText(),retryVisible:await page.getByRole("button",{name:retryLabel,exact:true}).count()>0,createCommits:state.createCommits};
     if(expectFixed){
@@ -255,18 +275,24 @@ try {
         await setup(language);state.mode="lost";await release(language).click();await uncertain();
         await page.getByRole("button",{name:closeLabel,exact:true}).click();await answer(true);
         state.hideA=true;state.mode="ok";
-        await page.getByRole("button",{name:refreshLabel,exact:true}).first().click();
+        await press(page.getByRole("button",{name:refreshLabel,exact:true}).first());
         state.mode=mode;
-        await page.getByRole("button",{name:reviewLabel}).click();
+        await press(page.getByRole("button",{name:reviewLabel}));
         await page.waitForFunction(()=>document.querySelector('[data-module-id] > p[role="alert"]'));
         assert.equal(state.posts.length,1);assert.equal(await page.locator("#record-detail-heading").count(),0);
-        if(mode==="read-unauthorized")assert.equal(await page.getByRole("button",{name:reviewLabel}).count(),0);
+        // An ended sign-in keeps the unconfirmed request for the same person; another person who signs in here never sees it.
+        if(mode==="read-unauthorized"){
+          assert.equal(await page.getByRole("button",{name:reviewLabel}).count(),1);
+          await page.evaluate(language=>{document.cookie="__Host-synq_ops_csrf=synthetic-other-"+language+";Secure;Path=/";window.dispatchEvent(new Event("focus"));},language);
+          await page.waitForFunction(()=>!document.querySelector("#create-M22-title"));
+          assert.equal(await page.getByRole("button",{name:reviewLabel}).count(),0);assert.equal(state.posts.length,1);
+        }
       }
       await setup(language);state.mode="lost";await release(language).click();await uncertain();
       const original=clone(state.posts[0]);await page.getByRole("button",{name:closeLabel,exact:true}).click();await answer(true);
       state.hideA=true;state.mode="ok";
-      await page.getByRole("button",{name:refreshLabel,exact:true}).first().click();
-      await page.getByRole("button",{name:reviewLabel}).click();
+      await press(page.getByRole("button",{name:refreshLabel,exact:true}).first());
+      await press(page.getByRole("button",{name:reviewLabel}));
       await page.locator("#record-detail-heading").waitFor();
       await page.locator(".opsStock form").dispatchEvent("submit");assert.equal(state.posts.length,1);
       await page.getByRole("button",{name:retryLabel,exact:true}).click();
@@ -275,16 +301,16 @@ try {
 
       // Distinct numbered reviews reveal only live authorized titles; neither directly resubmits.
       await setup(language);state.mode="lost";await release(language).click();await uncertain();
-      await record("SYNTHETIC B").click();await answer(true);
+      await press(record("SYNTHETIC B"));await answer(true);
       state.mode="lost";await release(language).click();await uncertain();
       await page.getByRole("button",{name:closeLabel,exact:true}).click();await answer(true);
       const secondReview=language==="fr"?"Vérifier la demande 2":"Review request 2";
-      state.mode="ok";await page.getByRole("button",{name:secondReview,exact:true}).click();
+      state.mode="ok";await press(page.getByRole("button",{name:secondReview,exact:true}));
       await page.waitForFunction(()=>document.querySelector("#record-detail-heading")?.textContent==="SYNTHETIC B");
       assert.equal(state.posts.length,2);
       await page.getByRole("button",{name:retryLabel,exact:true}).click();
       await page.waitForFunction(()=>/Transactional|transactionnel/.test(document.querySelector('[data-module-id] > p[role="alert"]')?.textContent||""));
-      await page.getByRole("button",{name:reviewLabel}).click();
+      await press(page.getByRole("button",{name:reviewLabel}));
       await page.waitForFunction(()=>document.querySelector("#record-detail-heading")?.textContent==="SYNTHETIC A");
       await page.getByRole("button",{name:retryLabel,exact:true}).click();
       await page.waitForFunction(()=>/Transactional|transactionnel/.test(document.querySelector('[data-module-id] > p[role="alert"]')?.textContent||""));
@@ -292,14 +318,15 @@ try {
 
       // Cancelling review of A preserves the unrelated unsent B draft exactly.
       await setup(language);state.mode="lost";await release(language).click();await uncertain();
-      await record("SYNTHETIC B").click();await answer(true);
+      await press(record("SYNTHETIC B"));await answer(true);
       await page.locator("#change-M22-sku").fill("UNRELATED_B_DRAFT");
-      await page.getByRole("button",{name:reviewLabel}).click();await answer(false);
-      assert.equal(await page.locator("#record-detail-heading").innerText(),"SYNTHETIC B");
+      await press(page.getByRole("button",{name:reviewLabel}));await answer(false);
+      await showsRecord("SYNTHETIC B");
       assert.equal(await page.locator("#change-M22-sku").inputValue(),"UNRELATED_B_DRAFT");assert.equal(state.posts.length,1);
 
       // Measure the conditional authenticated recovery state itself, in both languages at320px.
       await setup(language);state.mode="lost";await release(language).click();await uncertain();
+      await page.getByRole("button",{name:closeLabel,exact:true}).click();await answer(true);
       await page.setViewportSize({width:320,height:900});
       const panel=page.getByRole("region",{name:language==="fr"?"Demandes en attente de confirmation":"Unconfirmed requests",exact:true});
       const button=panel.getByRole("button",{name:reviewLabel});
@@ -320,23 +347,23 @@ try {
       await setup(language);state.mode="lost";await release(language).click();await uncertain();
       await page.getByRole("button",{name:closeLabel,exact:true}).click();await answer(true);
       const lateGate={started:deferred(),release:deferred()};state.itemHold=lateGate;state.mode="read-denied";
-      await page.getByRole("button",{name:reviewLabel}).click();await lateGate.started.promise;
+      await press(page.getByRole("button",{name:reviewLabel}));await lateGate.started.promise;
       await page.evaluate(language=>{document.cookie="__Host-synq_ops_csrf=synthetic-late-denial-"+language+";Secure;Path=/";window.dispatchEvent(new Event("focus"));window.scope("M29-S02");},language);
       await page.locator('[data-module-id="M29"]').waitFor();await page.evaluate(()=>window.resetFixture());
-      await record("SYNTHETIC B").click();await page.locator("#change-M22-sku").fill("NEW_SESSION_B_ONLY");
+      await press(record("SYNTHETIC B"));await page.locator("#change-M22-sku").fill("NEW_SESSION_B_ONLY");
       const lateResponse=page.waitForResponse(response=>response.status()===403&&/M22\/items\/[^/]+$/.test(new URL(response.url()).pathname));
       lateGate.release.resolve();await lateResponse;
-      assert.equal(await page.locator("#record-detail-heading").innerText(),"SYNTHETIC B");
+      await showsRecord("SYNTHETIC B");
       assert.equal(await page.locator("#change-M22-sku").inputValue(),"NEW_SESSION_B_ONLY");assert.equal(state.posts.length,1);
 
       // A refused A review preserves the independently selected B draft and removes cached A.
       for(const refusal of ["read-denied","read-notfound"]){
         await setup(language);state.mode="lost";await release(language).click();await uncertain();
-        await record("SYNTHETIC B").click();await answer(true);
+        await press(record("SYNTHETIC B"));await answer(true);
         await page.locator("#change-M22-sku").fill("B_MUST_SURVIVE_REFUSAL");state.mode=refusal;
-        await page.getByRole("button",{name:reviewLabel}).click();await answer(true);
+        await press(page.getByRole("button",{name:reviewLabel}));await answer(true);
         await page.waitForFunction(()=>document.querySelector('[data-module-id] > p[role="alert"]'));
-        assert.equal(await page.locator("#record-detail-heading").innerText(),"SYNTHETIC B");
+        await showsRecord("SYNTHETIC B");
         assert.equal(await page.locator("#change-M22-sku").inputValue(),"B_MUST_SURVIVE_REFUSAL");
         assert.equal(await record("SYNTHETIC A").count(),0);assert.equal(state.posts.length,1);
       }
@@ -346,16 +373,16 @@ try {
       await oldStock.locator('button[type="submit"]').click();await uncertain();const oldCommand=clone(state.posts[0]);
       await page.getByRole("button",{name:closeLabel,exact:true}).click();await answer(true);
       state.items[0].version++;state.mode="ok";
-      await page.getByRole("button",{name:reviewLabel}).click();await page.locator("#record-detail-heading").waitFor();
+      await press(page.getByRole("button",{name:reviewLabel}));await page.locator("#record-detail-heading").waitFor();
       await page.getByRole("button",{name:retryLabel,exact:true}).click();
-      await page.waitForFunction(()=>document.querySelector('[data-module-id] > p[role="alert"]')?.textContent.includes("idempotency result superseded"));
+      await page.waitForFunction(()=>document.querySelector('[data-module-id] > p[role="alert"]')?.textContent.match(/already handled and the record has changed since|déjà été traitée et le dossier a changé depuis/));
       assert.deepEqual(state.posts[1],oldCommand);assert.equal(await positive(),false);assert.equal(state.commits,1);
 
       // A session change while the review read is held cannot reveal a cached title or send a POST.
       await setup(language);state.mode="lost";await release(language).click();await uncertain();
       await page.getByRole("button",{name:closeLabel,exact:true}).click();await answer(true);
       state.mode="ok";const reviewGate={started:deferred(),release:deferred()};state.itemHold=reviewGate;
-      await page.getByRole("button",{name:reviewLabel}).click();await reviewGate.started.promise;
+      await press(page.getByRole("button",{name:reviewLabel}));await reviewGate.started.promise;
       await page.evaluate(language=>{document.cookie="__Host-synq_ops_csrf=synthetic-review-"+language+";Secure;Path=/";window.dispatchEvent(new Event("focus"));},language);
       const reviewResponse=page.waitForResponse(response=>/M22\/items\/[^/]+$/.test(new URL(response.url()).pathname));
       reviewGate.release.resolve();await reviewResponse;
@@ -372,9 +399,9 @@ try {
     await page.locator("#change-M22-sku").fill("PATCH");
     state.mode = "wrong-id";
     await release("en").click();
-    await page.getByText("RELEASE recorded. Transactional state updated.", { exact: true }).waitFor();
+    await page.getByText("Release recorded. Transactional state updated.", { exact: true }).waitFor();
     assert.equal(await positive(), true);
-    assert.equal(await page.locator("#record-detail-heading").innerText(), "SYNTHETIC B");
+    await showsRecord("SYNTHETIC B");
     await setup();
     const stock = await stockFields();
     state.mode = "lost";
@@ -423,18 +450,18 @@ try {
 
       await setup(language);
       await page.locator("#change-M22-sku").fill("KEEP_A");
-      await record("SYNTHETIC B").click();await answer(false);
+      await press(record("SYNTHETIC B"));await answer(false);
       assert.equal(await page.locator("#record-detail-heading").innerText(), "SYNTHETIC A");
       assert.equal(await page.locator("#change-M22-sku").inputValue(), "KEEP_A");
-      await record("SYNTHETIC B").click();await answer(true);
-      assert.equal(await page.locator("#record-detail-heading").innerText(), "SYNTHETIC B");
+      await press(record("SYNTHETIC B"));await answer(true);
+      await showsRecord("SYNTHETIC B");
       assert.equal(await page.locator("#change-M22-sku").inputValue(), "");
       groups++;
 
       await setup(language);
       await page.locator("#change-M22-sku").fill("OLD_REVISION");
       state.items[0].version++;
-      await page.getByRole("button", { name: language === "fr" ? "Actualiser" : "Refresh", exact: true }).first().click();
+      await press(page.getByRole("button", { name: language === "fr" ? "Actualiser" : "Refresh", exact: true }).first());
       await page.waitForFunction(() => /original revision|version d’origine/.test(document.querySelector('[data-module-id] > p[role="alert"]')?.textContent || ""));
       assert.equal((await notice()).startsWith(language === "fr" ? "Ce dossier a changé." : "This record changed."), true);
       await release(language).click();
@@ -525,7 +552,7 @@ try {
       await uncertain();
       const noFieldCommand = clone(state.posts[0]);
       state.mode = "ok";
-      await page.getByRole("button", { name: language === "fr" ? "Actualiser" : "Refresh", exact: true }).first().click();
+      await press(page.getByRole("button", { name: language === "fr" ? "Actualiser" : "Refresh", exact: true }).first());
       await page.waitForFunction(() => /original revision|version d’origine/.test(document.querySelector('[data-module-id] > p[role="alert"]')?.textContent || ""));
       await page.getByRole("button", { name: language === "fr" ? "Réessayer la requête soumise" : "Retry submitted request", exact: true }).click();
       await page.waitForFunction(() => /Transactional|transactionnel/.test(document.querySelector('[data-module-id] > p[role="alert"]')?.textContent || ""));
@@ -541,7 +568,7 @@ try {
       state.items[0].version++;
       state.mode = "ok";
       await page.getByRole("button", { name: language === "fr" ? "Réessayer la requête soumise" : "Retry submitted request", exact: true }).click();
-      await page.waitForFunction(() => document.querySelector('[data-module-id] > p[role="alert"]')?.textContent.includes("idempotency result superseded"));
+      await page.waitForFunction(() => document.querySelector('[data-module-id] > p[role="alert"]')?.textContent.match(/already handled and the record has changed since|déjà été traitée et le dossier a changé depuis/));
       assert.equal(state.posts[1].body.commandId, previousCommand);
       assert.equal(await positive(), false);
       assert.equal(await superseded.locator("input").first().inputValue(), "LOT");
@@ -588,14 +615,14 @@ try {
 
     // The separately hardened create recovery continues to use its own immutable command.
     await setup();
-    await page.locator("#create-M22-title").fill("SYNTHETIC CREATE");
+    await write(page.locator("#create-M22-title"),"SYNTHETIC CREATE");
     await page.locator("#create-M22-stockClass").selectOption("GENERAL_SUPPLIES");
     state.mode = "lost";
-    await page.getByRole("button", { name: "Create record", exact: true }).click();
+    await press(page.getByRole("button", { name: "Create record", exact: true }));
     await page.getByRole("button", { name: "Retry submitted record", exact: true }).waitFor();
     const createdCommand = clone(state.posts[0]);
     state.mode = "ok";
-    await page.getByRole("button", { name: "Retry submitted record", exact: true }).click();
+    await press(page.getByRole("button", { name: "Retry submitted record", exact: true }));
     await page.waitForFunction(() => document.querySelector("#create-M22-title")?.value === "");
     assert.deepEqual(state.posts[1], createdCommand);
     assert.equal(state.createCommits, 1);
@@ -613,17 +640,17 @@ try {
       });
     }
     await setup();await routeProbe();
-    await page.locator("#navigation-probe").click();
+    await press(page.locator("#navigation-probe"));
     assert.equal(await page.evaluate(()=>window.allowedNavigation),1);groups++;
     await page.locator("#change-M22-sku").fill("KEEP_THIS_DRAFT");
-    await page.locator("#navigation-probe").click();await answer(false);
+    await press(page.locator("#navigation-probe"));await answer(false);
     assert.equal(await page.evaluate(()=>window.allowedNavigation),1);
     assert.equal(await page.locator("#change-M22-sku").inputValue(),"KEEP_THIS_DRAFT");groups++;
-    await page.locator("#navigation-probe").click();await answer(true);
+    await press(page.locator("#navigation-probe"));await answer(true);
     assert.equal(await page.evaluate(()=>window.allowedNavigation),2);groups++;
     state.hold={started:deferred(),release:deferred()};
     await release("en").click();await state.hold.started.promise;
-    await page.locator("#navigation-probe").click();
+    await press(page.locator("#navigation-probe"));
     assert.equal(await page.evaluate(()=>window.allowedNavigation),2);groups++;
     state.hold.release.resolve();
     await page.waitForFunction(()=>document.querySelector('[data-module-id] > p[role="alert"]')?.textContent.includes("Transactional"));
@@ -637,12 +664,24 @@ try {
     assert.equal(await page.getByRole("button",{name:"Retry submitted request",exact:true}).count(),0);
     assert.equal(await page.locator("input[value=OLD_SESSION_ONLY]").count(),0);groups++;
 
+    // The same person who signs in again finds what was typed, and the uncertain command goes out once more as it was.
+    await setup();state.signedIn="SYNTHETIC-STAFF-A";
+    await page.locator("#change-M22-sku").fill("SAME_PERSON_DRAFT");state.mode="lost";
+    await release("en").click();await uncertain();const begun=clone(state.posts[0]);state.mode="ok";
+    const asked=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/operations/auth/screen-lock");
+    await page.evaluate(()=>{document.cookie="__Host-synq_ops_csrf=synthetic-same-person;Secure;Path=/";window.dispatchEvent(new Event("focus"));});await asked;
+    assert.equal(await page.locator("#change-M22-sku").inputValue(),"SAME_PERSON_DRAFT");assert.equal(state.posts.length,1);
+    await page.waitForFunction(()=>!/sign in again/i.test(document.querySelector('[data-module-id] > p[role="alert"]')?.textContent||""));
+    await page.getByRole("button",{name:"Retry submitted request",exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('[data-module-id] > p[role="alert"]')?.textContent.includes("Transactional"));
+    assert.deepEqual(state.posts[1],begun);assert.equal(state.commits,1);groups++;
+
     // A changed session nonce blocks create before POST even without focus/visibility events.
     await setup();
-    await page.locator("#create-M22-title").fill("OLD_ACTOR_CREATE");
+    await write(page.locator("#create-M22-title"),"OLD_ACTOR_CREATE");
     await page.locator("#create-M22-stockClass").selectOption("GENERAL_SUPPLIES");
     await page.evaluate(()=>{document.cookie="__Host-synq_ops_csrf=synthetic-third-session;Secure;Path=/";});
-    await page.getByRole("button",{name:"Create record",exact:true}).click();
+    await press(page.getByRole("button",{name:"Create record",exact:true}));
     await page.waitForFunction(()=>!document.querySelector("#create-M22-title"));
     assert.equal(state.posts.length,0);groups++;
 
@@ -652,43 +691,51 @@ try {
     const archiveStock=await stockFields();await archiveStock.locator('button[type="submit"]').click();
     await page.locator("details[data-unsent-revision]").waitFor();
     state.items[0].facility=CELL;
-    await page.getByRole("button",{name:"Refresh",exact:true}).first().click();
+    await press(page.getByRole("button",{name:"Refresh",exact:true}).first());
     await page.waitForFunction(()=>!document.querySelector("details[data-unsent-revision]"));
     assert.equal(await page.getByText("ORIGINAL_FACILITY_ONLY",{exact:true}).count(),0);groups++;
 
     // An old-session create acknowledgment cannot repopulate after focus already reset the boundary.
     await setup();
-    await page.locator("#create-M22-title").fill("OLD_SESSION_HELD_CREATE");
+    await write(page.locator("#create-M22-title"),"OLD_SESSION_HELD_CREATE");
     await page.locator("#create-M22-stockClass").selectOption("GENERAL_SUPPLIES");
     const heldCreate={started:deferred(),release:deferred()};state.hold=heldCreate;
-    await page.getByRole("button",{name:"Create record",exact:true}).click();await heldCreate.started.promise;
+    await press(page.getByRole("button",{name:"Create record",exact:true}));await heldCreate.started.promise;
     await page.evaluate(()=>{document.cookie="__Host-synq_ops_csrf=synthetic-held-create-session;Secure;Path=/";window.dispatchEvent(new Event("focus"));});
     const oldCreateResponse=page.waitForResponse(response=>response.request().method()==="POST"&&response.url().endsWith("/M22/items"));
     heldCreate.release.resolve();await oldCreateResponse;
     await page.waitForFunction(()=>!document.querySelector("#record-detail-heading")&&!document.querySelector("#create-M22-title"));
     assert.equal(await record("OLD_SESSION_HELD_CREATE").count(),0);groups++;
 
-    // Both post-ack refresh and direct create refusal must scrub private session data.
+    // A sign-in that ended while saving or reading again.
     for(const scenario of ["create-401","create-refresh-401","transition-refresh-401","stock-refresh-401"]){
       await setup();
       if(scenario.startsWith("create")){
-        await page.locator("#create-M22-title").fill("SESSION_PRIVATE");
+        await write(page.locator("#create-M22-title"),"SESSION_PRIVATE");
         await page.locator("#create-M22-stockClass").selectOption("GENERAL_SUPPLIES");
         state.mode=scenario==="create-401"?"unauthorized":"refresh-unauthorized";
-        await page.getByRole("button",{name:"Create record",exact:true}).click();
+        await press(page.getByRole("button",{name:"Create record",exact:true}));
       }else if(scenario.startsWith("transition")){
         await page.locator("#change-M22-sku").fill("SESSION_PRIVATE");state.mode="refresh-unauthorized";await release("en").click();
       }else{
         const section=await stockFields();state.mode="refresh-unauthorized";await section.locator('button[type="submit"]').click();
       }
+      // The sign-in has ended: the page stays as it is, with what was typed, for the same person to go on with...
+      await page.waitForFunction(()=>document.querySelector('[data-module-id] > p[role="alert"]')?.textContent.trim());
+      assert.equal(await page.locator("#create-M22-title").count(),1);
+      if(scenario==="create-401")assert.equal(await page.locator("#create-M22-title").inputValue(),"SESSION_PRIVATE");
+      const sent=state.posts.length;state.mode="ok";
+      // ...and nothing of it is left for anybody else who signs in here.
+      await page.evaluate(name=>{document.cookie="__Host-synq_ops_csrf=synthetic-next-"+name+";Secure;Path=/";window.dispatchEvent(new Event("focus"));},scenario);
       await page.waitForFunction(()=>!document.querySelector("#record-detail-heading")&&!document.querySelector("#create-M22-title"));
+      assert.equal(await page.getByText("SESSION_PRIVATE").count(),0);assert.equal(state.posts.length,sent);
       assert.equal(await page.getByRole("button",{name:"Retry submitted request",exact:true}).count(),0);groups++;
     }
 
     // A pre-command list read cannot overwrite the acknowledged revision's refreshed list.
     await setup();
     const staleRead={started:deferred(),release:deferred()};state.readHold=staleRead;
-    await page.getByRole("button",{name:"Refresh",exact:true}).first().click();
+    await press(page.getByRole("button",{name:"Refresh",exact:true}).first());
     await staleRead.started.promise;state.readHold=null;
     await page.locator("#change-M22-sku").fill("NEW_REVISION");
     await release("en").click();
@@ -705,7 +752,7 @@ try {
     await page.evaluate(()=>{document.cookie="__Host-synq_ops_csrf=synthetic-fourth-session;Secure;Path=/";window.dispatchEvent(new Event("focus"));});
     const delayedResponse=page.waitForResponse(response=>response.url().endsWith("/catalog")&&response.status()===200);
     state.readHold.release.resolve();await delayedResponse;
-    await page.waitForFunction(()=>document.querySelector(".opsGate")&&!document.querySelector(".opsRecords"));
+    await page.waitForFunction(()=>/Verified staff sign-in required/.test(document.querySelector("[data-module-id]")?.textContent||"")&&!document.querySelector(".opsRecords"));
     assert.equal(await record("SYNTHETIC A").count(),0);groups++;
 
     const retainedRecovery=[];

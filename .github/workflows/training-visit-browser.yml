@@ -19,6 +19,8 @@ on:
       - 'apps/web/components/pharmacy/drawn/**'
       - 'apps/web/components/imaging-drawn/**'
       - 'deploy/synthetic/e2e/seed-demo-charge-tariff.mjs'
+      - 'deploy/synthetic/init/create-demo-wards.mjs'
+      - 'deploy/synthetic/e2e/test-ward-admission-chain.mjs'
       - 'services/clinical-core/src/main/java/org/medicuria/medication/**'
       - 'services/privacy-core/**'
       - 'deploy/synthetic/e2e/seed-demo-clinical-config.mjs'
@@ -64,13 +66,22 @@ jobs:
           "${dc[@]}" build clinical-content-core > /tmp/e2e-build-clinical-content-core.log 2>&1 || { echo "build failed: clinical-content-core"; tail -30 /tmp/e2e-build-clinical-content-core.log | cut -c1-200; exit 1; }
           "${dc[@]}" up -d --no-build --no-deps clinical-content-core
           bash deploy/synthetic/readiness.sh --wait 300 clinical-content-core || { "${dc[@]}" logs --tail 40 --no-log-prefix clinical-content-core | cut -c1-240; exit 1; }
+      # The national list of examinations is not in the repository, so a new database holds none. Two invented rows stand in for it; an administrator then offers them (next steps).
+      - name: Put two examinations in the reference list (invented SYNTHETIC rows of this throw-away database)
+        run: |
+          set -euo pipefail
+          docker exec -i -u postgres medicuria-synthetic-postgres-1 psql -h /var/run/postgresql -d content_synthetic_test -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO medicuria_content.national_imaging_reference(ref_code,release_label,exam_en,exam_fr,modality,entry_kind,source_count,source_record_ids) VALUES
+           ('SYN-CXR','SYNTHETIC','Chest X-ray','Radiographie du thorax','Radiography','examination',1,ARRAY['SYNTHETIC-1']),
+           ('SYN-US','SYNTHETIC','Abdominal ultrasound','Échographie abdominale','Ultrasound','examination',1,ARRAY['SYNTHETIC-2']) ON CONFLICT DO NOTHING;
+          SQL
       # Without the safety input registry no allergy answer and no prescription can be saved. Only this part of the script is run: the rest is not used here.
       - name: Prepare the safety input registry and the allergy terms
         continue-on-error: true
         env:
           MEDICURIA_SYNTHETIC_PG_CONTAINER: medicuria-synthetic-postgres-1
         run: node deploy/synthetic/e2e/seed-demo-staff-config.mjs allergy
-      # The same script also sets up imaging, which this visit does not use: a failure is printed and does not stop the visit.
+      # The same script sets up imaging: the safety questions, and the examinations the doctor may choose.
       # Missing laboratory tests, medicines, rules or stock are not hidden: the steps of the journey that need them then fail.
       - name: Prepare the laboratory tests, the medicines, the prescribing rules, the release policy and the pharmacy stock
         continue-on-error: true

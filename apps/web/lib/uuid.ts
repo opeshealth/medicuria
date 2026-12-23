@@ -26,7 +26,7 @@ export function intentIds(make:()=>string=()=>uuidV4()){
  const ids=new Map<string,string>();
  return {
   id(intent:string):string{let v=ids.get(intent);if(!v){v=make();ids.set(intent,v);}return v;},
-  settle(intent:string,status:number):void{if(status>0&&status<500)ids.delete(intent);},
+  settle(intent:string,status:number):void{if(status>0&&status<500&&status!==401)ids.delete(intent);},
   forget(intent:string):void{ids.delete(intent);},
  };
 }

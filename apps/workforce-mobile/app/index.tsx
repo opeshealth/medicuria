@@ -6,7 +6,7 @@ import { useA11y } from '../src/a11y/A11yProvider';
 import { minTarget, space } from '../src/theme';
 import { getToken } from '../src/api/client';
 import { demoStaffSignIn, getDemo, type DemoInfo } from '../src/demo/api';
-import { staffHome, useSession } from '../src/shell';
+import { isLocked, staffHome, useSession } from '../src/shell';
 import { HospitalSeal } from '../src/hospital/HospitalSeal';
 import { useHospitalIdentity } from '../src/hospital/identity';
 
@@ -25,7 +25,8 @@ export default function Login() {
   useEffect(() => {
     if (!kind) return;
     getToken().then((tok) => {
-      if (!tok) return;
+      // A locked app goes to its PIN first (StartLock).
+      if (!tok || isLocked()) return;
       if (kind === 'staff') router.replace(staffHome(role) as never);
     });
   }, [kind, role, router]);

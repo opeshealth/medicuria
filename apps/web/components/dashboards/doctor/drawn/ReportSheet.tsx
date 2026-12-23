@@ -6,6 +6,7 @@
  * hospital settings (V1177). Also here: the two other printouts, today's patient list and the handover sheet.
  */
 import {Fragment,type ReactNode,type Ref} from "react";
+import {ClipboardList,FileText,ListChecks} from "lucide-react";
 import {PrintFooter,PrintLetterhead,PrintWatermark,usePrintLetterhead} from "../../../print/Letterhead";
 import {usePatientIdentities} from "../../../shared-pickers/pickers";
 import {recordNumber} from "../../../../lib/registry/patient-search";
@@ -175,7 +176,7 @@ export function ReportSheet({input,lang,innerRef}:{input:SheetInput;lang:Lang;in
   <style>{PAPER_CSS}</style>
   <PrintWatermark model={head}/><PrintLetterhead model={head} lang={lang}/>
   <p>{t.reportNo}: <b>{number}</b></p>
-  <h2 className={cx.sheetTitle}>{type==="all"?t.consolidated:type==="gen"?t.generalTitle:t.sheetTitle+" · "+typeName}</h2>
+  <h2 className={cx.sheetTitle}><FileText aria-hidden="true"/>{type==="all"?t.consolidated:type==="gen"?t.generalTitle:t.sheetTitle+" · "+typeName}</h2>
   <h3>{[me?.department,periodWords].filter(Boolean).join(" · ")}</h3>
   {kept.map((k,i)=><Fragment key={k}><h4>{i+1+". "+t[k]}</h4>{sections[k]()}</Fragment>)}
   <PrintFooter model={head} lang={lang} printedAt={showTime(d.now)} printedBy={me?.displayName??null}/>
@@ -193,7 +194,7 @@ export function OtherPrintout({kind,data:d,lang,innerRef}:{kind:"queue"|"hand";d
  return <div ref={innerRef} className={cx.sheet+" mc-lh-paper"} data-paper="" data-report-printout={kind}>
   <style>{PAPER_CSS}</style>
   <PrintWatermark model={head}/><PrintLetterhead model={head} lang={lang}/>
-  <h2 className={cx.sheetTitle}>{kind==="queue"?t.today:t.handover}</h2><h3>{showTime(d.now)}</h3>
+  <h2 className={cx.sheetTitle}>{kind==="queue"?<ListChecks aria-hidden="true"/>:<ClipboardList aria-hidden="true"/>}{kind==="queue"?t.today:t.handover}</h2><h3>{showTime(d.now)}</h3>
   {kind==="queue"?(d.queue.ready?<PaperTable cols={[t.patient,t.reason,t.acuity]} none={t.noneWaiting} rows={list.map(e=>[patient(e.patientId),e.reason||"—",(lang==="fr"?e.priorityFr:e.priorityEn)||(e.emergency?t.urgent:t.notGiven)])}/>:<p>{t.unread}</p>)
    :d.wards.ready?<PaperTable cols={[t.bedCol,t.patient,t.diagnosisCol]} none={t.noWard} rows={d.wards.rows.map(w=>[w.place==="unread"||!w.place?t.unreadPlace:[w.place.ward,w.place.bed].filter(Boolean).join(" · "),patient(w.patientId),dx(w.encounterId)])}/>:<p>{t.unread}</p>}
   <PrintFooter model={head} lang={lang} printedAt={showTime(d.now)} printedBy={directory.find(d.me)?.displayName??null}/>

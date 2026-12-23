@@ -47,6 +47,13 @@ test("new visits, arrivals and orders are refused for a deceased patient",()=>{
  // Brought in dead is a death too: the backfill and the trigger of V1241 mark both outcomes.
  assert.equal(read("services/clinical-core/db/migration/V1241__m01_patient_death_mark.sql").match(/code IN \('DECEASED','DEAD_ON_ARRIVAL'\)/g)?.length,2);
 });
+test("a death recorded in the emergency room or by the records office stops the medicines, and nothing starts again by itself",()=>{
+ assert.match(read(J+"triage/EmergencyCaseEvents.java"),/DEATHS\.contains\(code\)\)stay\.stopMedicines\(c,a,command,patientId,null,true,now\)/);
+ assert.match(read(J+"registration/PatientDeathMarks.java"),/followers\.stopOrders\(c,a,command,patient,now\)/);
+ for(const f of ["production/ProductionCompositionRoot.java","testdeployment/SyntheticTestCompositionRoot.java"]){const root=read(J+f);assert.match(root,/registry\.recordedDeaths\(/,f);assert.match(root,/mergencyCaseEvents[\s\S]*withStayEnding\(stayEnding\)/,f);}
+ const page=read("apps/web/components/registry/DeathMark.tsx");
+ assert.match(page,/do not start again by themselves: the doctor orders them again/);assert.match(page,/ne reprennent pas d’eux-mêmes : le médecin les prescrit à nouveau/);
+});
 test("the kitchen sees the diet the ward wrote until a newer order answers it",()=>{
  const at="2026-12-23T08:00:00Z",later="2026-12-23T09:00:00Z";
  assert.equal(wardDietRequest({wardDiet:" ",wardDietAt:at}),null);

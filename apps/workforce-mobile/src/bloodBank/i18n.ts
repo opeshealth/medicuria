@@ -14,6 +14,7 @@ export const en = {
   noRequestList: 'Blood requests from wards are not a separate list on the server: work from the laboratory results and the reserved units.',
   // lab
   record: 'Record a result', kind: 'Result type', grouping: 'Blood group', crossmatch: 'Crossmatch', patientRef: 'Patient (scan wristband or paste reference)',
+  scanRefused: 'This does not name one patient here. Scan the full wristband code; a patient number is taken only for a patient already on this page.',
   patientRead: 'Patient read', groupCode: 'Blood group code', unitPick: 'Unit for crossmatch', resultCode: 'Crossmatch result code', acceptedCodes: 'Result codes in the hospital rules',
   sampleRef: 'Sample reference', validHours: 'Valid for (hours)', save: 'Save result', saved: 'Result saved. A different person must verify it.',
   verify: 'Verify', reject: 'Reject', revoke: 'Withdraw', note: 'Note', reason: 'Reason code', verified: 'Verified.', rejected: 'Rejected.', revoked: 'Withdrawn.',
@@ -48,6 +49,9 @@ export const en = {
     storage_not_approved: 'This storage code is not approved.', unit_expired: 'The unit has expired.',
     invalid_blood_reference: 'A code or value was not accepted.', invalid_blood_action: 'This action was not accepted.', invalid_range: 'The validity period is not accepted.',
     missing_required_identifier: 'A required entry is missing.', invalid_state_transition: 'This unit is no longer in that step. It has been reloaded.',
+    payment_required: 'Not paid yet: send the patient to the cashier.', payment_price_missing: 'No price yet: the cashier must price it.',
+    emergency_unit_not_allowed: 'This unit may not be given without a crossmatch, even in an emergency.', emergency_units_not_configured: 'The hospital has not chosen its emergency units yet.',
+    emergency_release_used: 'The emergency release of this request is already used.', second_check_not_needed: 'This result needs no second check.',
     not_found: 'Not found.', idempotency_collision: 'This command was already used for something else. Try again.',
   } as W,
 };
@@ -63,6 +67,7 @@ export const fr: BbStrings = {
   notConfigured: 'Les règles de la banque de sang ne sont pas configurées', notConfiguredDetail: 'La réservation et la délivrance restent bloquées tant que les règles de compatibilité et de stockage approuvées ne sont pas chargées dans les paramètres web.',
   noRequestList: 'Les demandes de sang des services ne forment pas une liste distincte sur le serveur : travaillez à partir des résultats et des unités réservées.',
   record: 'Saisir un résultat', kind: 'Type de résultat', grouping: 'Groupe sanguin', crossmatch: 'Épreuve de compatibilité', patientRef: 'Patient (scanner le bracelet ou coller la référence)',
+  scanRefused: 'Ceci ne désigne pas un patient ici. Scannez le code complet du bracelet ; un numéro de patient n’est accepté que pour un patient déjà sur cette page.',
   patientRead: 'Patient lu', groupCode: 'Code du groupe sanguin', unitPick: 'Unité pour la compatibilité', resultCode: 'Code du résultat de compatibilité', acceptedCodes: 'Codes de résultat des règles de l’établissement',
   sampleRef: 'Référence de l’échantillon', validHours: 'Valable (heures)', save: 'Enregistrer le résultat', saved: 'Résultat enregistré. Une autre personne doit le vérifier.',
   verify: 'Vérifier', reject: 'Rejeter', revoke: 'Retirer', note: 'Note', reason: 'Code du motif', verified: 'Vérifié.', rejected: 'Rejeté.', revoked: 'Retiré.',
@@ -96,6 +101,9 @@ export const fr: BbStrings = {
     storage_not_approved: 'Ce code de stockage n’est pas approuvé.', unit_expired: 'L’unité est expirée.',
     invalid_blood_reference: 'Un code ou une valeur n’a pas été accepté.', invalid_blood_action: 'Cette action n’a pas été acceptée.', invalid_range: 'La période de validité n’est pas acceptée.',
     missing_required_identifier: 'Une saisie obligatoire manque.', invalid_state_transition: 'Cette unité n’est plus à cette étape. Elle a été rechargée.',
+    payment_required: 'Pas encore payé : envoyez le patient à la caisse.', payment_price_missing: 'Pas encore de prix : la caisse doit le fixer.',
+    emergency_unit_not_allowed: 'Cette poche ne peut pas être donnée sans épreuve de compatibilité, même en urgence.', emergency_units_not_configured: 'L’hôpital n’a pas encore choisi ses poches d’urgence.',
+    emergency_release_used: 'La délivrance en urgence de cette demande est déjà utilisée.', second_check_not_needed: 'Ce résultat ne demande pas de second contrôle.',
     not_found: 'Introuvable.', idempotency_collision: 'Cette commande a déjà servi pour autre chose. Réessayez.',
   },
 };

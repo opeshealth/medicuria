@@ -1,4 +1,5 @@
 "use client";
+import {SIGN_IN_AGAIN,stayOpen,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
@@ -172,6 +173,7 @@ const REFUSALS:Record<string,[string,string]>={...WITNESS_WORDS,
  release_outcome_unknown:["The prescribing service did not answer, so the release outcome is unknown. Do not hand over. Check the outcome (look up the status) before doing anything else.","Le service de prescription n’a pas répondu : le résultat de la libération est inconnu. Ne remettez pas. Vérifiez le résultat (consultation de l’état) avant toute autre action."],
  outcome_unknown_use_status_lookup:["The release outcome is unknown. Do not hand over. Use the status lookup to find out.","Le résultat de la libération est inconnu. Ne remettez pas. Utilisez la consultation de l’état."],
  release_authority_unavailable:["The clinical release service cannot be reached. Nothing was released. Try again shortly.","Le service de libération clinique est injoignable. Rien n’a été libéré. Réessayez bientôt."],
+ patient_deceased:["This patient is recorded as deceased. Nothing is released or handed over.","Ce patient est enregistré comme décédé. Rien n’est délivré ni remis."],
  order_not_active:["The prescription is no longer active (stopped, cancelled or changed). Nothing can be dispensed from it.","La prescription n’est plus active (arrêtée, annulée ou modifiée). Rien ne peut en être dispensé."],
  stale_order_version:["The prescription changed. Reload the queue and check before continuing.","La prescription a changé. Rechargez la file et vérifiez avant de continuer."],
  invalid_transition:["This step is not allowed at the dispense's current stage. Reload it and check its state.","Cette étape n’est pas permise à ce stade de la dispensation. Rechargez-la et vérifiez son état."],
@@ -262,7 +264,10 @@ export function PharmacyWorkbench({screen,records=true}:{screen:Screen;/** May r
  useEffect(()=>{const handoff=screen==="M13-S03"&&takeSettingsTab();setS03Tab(screen==="M13-S03"&&(handoff||viewParam==="settings")?"settings":"review");},[screen,viewParam]);
  const {value:reads,track,reset}=useListReads(),[attempt,setAttempt]=useState(0);
  useEffect(()=>{admissionDenied.current=false;setBlocked("");setNotice("");return()=>{admissionDenied.current=true;reset();};},[screen,reset]);
+ const opened=useRef(false);
  const explain=useCallback((status:number,error:string,action=false)=>{
+  // The sign-in ended on an open page: the form and its command ids stay for the same person.
+  if(status===401&&opened.current){stayOpen("ready","signin");setNotice(SIGN_IN_AGAIN[lang==="fr"?"fr":"en"]);return;}
   if(status===401||(status===403&&!(action&&(error==="permission_denied"||error.endsWith("_must_be_independent"))))||error==="module_not_authorized"||error==="cell_not_integrated"){admissionDenied.current=true;clearPharmacySelection();}
   if(error==="module_not_authorized"){setBlocked("dark");return;}
   if(error==="cell_not_integrated"){setBlocked("nocell");return;}
@@ -275,7 +280,7 @@ export function PharmacyWorkbench({screen,records=true}:{screen:Screen;/** May r
   const requested=screen;const r=await track(route,bff<X>("pharmacy","GET",route));
   if(!r.ok&&mayReadAgain(r.status,r.error))outages.current.add(route);else outages.current.delete(route);
   if(requestScope.current!==requested||admissionDenied.current)return null;
-  if(r.ok)return r.data;
+  if(r.ok){opened.current=true;return r.data;}
   // An outage is a page state, not a refused action. A new attempt gives every list reader a new `get`, which reads again.
   if(r.error==="cell_not_integrated"||!isOutage({status:r.status,code:r.error}))explain(r.status,r.error);
   return null;
@@ -289,7 +294,7 @@ export function PharmacyWorkbench({screen,records=true}:{screen:Screen;/** May r
   const idempotencyKey=intents.current[intent]??(intents.current[intent]=uuidV4());
   try{
    const r=await bff<Row>("pharmacy","POST",route,{body:secret?{...body,...secret}:body,idempotencyKey});
-   if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];
+   if(r.ok||(r.status!==0&&r.status!==401&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];
    if(!r.ok){explain(r.status,r.error,true);return false;}
    if(!r.data||typeof r.data!=="object"){setNotice(t.denied+serverMessage("invalid_response",lang));return false;}
    // A dispense can raise a charge: the cashier's queue on this tab reads again at once (as the MAR does).
@@ -297,6 +302,7 @@ export function PharmacyWorkbench({screen,records=true}:{screen:Screen;/** May r
    setNotice(r.data.stopConfirmationStatus==="PENDING"?t.pendingStop:t.ok);return true;
   }finally{pending.current=false;setBusy(false);}
  };
+ useForgetOnNewPerson(()=>{intents.current={};setAttempt(n=>n+1);});
  const num=screen.slice(4);
  const medicineName=useMedicineNames(t);
  const p:Props={t,get,post,busy,setNotice,notice};

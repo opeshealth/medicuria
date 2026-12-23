@@ -282,6 +282,8 @@ final class DoseAdministrationPgIntegrationTest {
   String[] codes={"wrong_medication","wrong_dose","wrong_route"};
   for(int i=0;i<3;i++){var in=rights[i];refused(codes[i],()->m.svc(a).check(a,UUID.randomUUID(),in,fx.now));}
   var early=m.put(UUID.randomUUID(),p,1,"ACTIVE",Set.of(),fx.now.plusSeconds(100000));refused("outside_time_window",()->m.svc(a).check(a,UUID.randomUUID(),check(early),fx.now));
+  var late=m.put(UUID.randomUUID(),p,1,"ACTIVE",Set.of(),fx.now.minusSeconds(3700));refused("dose_too_late",()->m.svc(a).check(a,UUID.randomUUID(),check(late),fx.now));
+  var closed=m.put(UUID.randomUUID(),p,1,"REPLACED",Set.of(),fx.now);refused("dose_replaced",()->m.svc(a).check(a,UUID.randomUUID(),check(closed),fx.now));
   UUID target=fx.patient();
   try(Connection c=admin()){
    exec(c,"INSERT INTO patient_merge_requests(tenant_id,facility_id,request_id,source_patient_id,target_patient_id,source_revision,target_revision,evidence_ref,requested_by,requested_at,status) VALUES(?,?,?,?,?,1,1,'evidence-ref-0001',?,now(),'PENDING')",fx.tenant,fx.fac,UUID.randomUUID(),p,target,UUID.randomUUID());
@@ -393,6 +395,35 @@ final class DoseAdministrationPgIntegrationTest {
   assertEquals("ADMINISTERED",svc.administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),r.attestationId(),fx.now),fx.now).outcome());
   assertEquals(w.actorId().toString(),str("SELECT witness_id::text FROM medication_dose_records WHERE dose_id=?",o.doseId()));
   assertEquals(1L,count("SELECT count(*) FROM medication_dose_witness_attestations WHERE attestation_id=? AND verification_mode='BEDSIDE_PIN' AND recorded_by=?",r.attestationId(),a.actorId()));
+ }
+
+ /** V1390: with work by job on, a witness beside the nurse whom the register does not know is accepted when the sign-in service names their job. */
+ @Test void theBedsideWitnessMayWorkByAnApprovedJob()throws Exception{
+  ready();m.setup(false);UUID p=assessed();var a=m.nurse();var o=m.dose(p,Set.of(FLAG));var ck=checked(a,o);UUID w=UUID.randomUUID();
+  byte[] key=new byte[32];Arrays.fill(key,(byte)7);
+  var svc=new DoseAdministrationJdbc(fx.scoped(a),m.on,new DoseAdministrationPorts(m.orderPort,m.ports.bedside(),m.ports.formulary(),new WitnessPinProof(key)));
+  String hash=WitnessPinProof.requestHash(ck.checkId(),o.doseId(),p,a.actorId());long exp=fx.now.getEpochSecond()+60;
+  var byJob=new BedsideWitnessInput(o.doseId(),p,ck.checkId(),w,DoseAdministrationContractTest.proof(key,w,"MEDICATION_WITNESS",hash,exp,"JOB-"+"B".repeat(22)));
+  refused("no_active_privilege",()->svc.witnessAtBedside(a,UUID.randomUUID(),byJob,fx.now));   // the setting is off
+  try(Connection c=admin()){exec(c,"INSERT INTO professional_authority_settings(tenant_id,facility_id,version,command_id,work_by_job,reason_code,changed_by) VALUES(?,?,1,?,true,'HOSPITAL_POLICY',?)",fx.tenant,fx.fac,UUID.randomUUID(),UUID.randomUUID());}
+  refused("no_active_privilege",()->svc.witnessAtBedside(a,UUID.randomUUID(),new BedsideWitnessInput(o.doseId(),p,ck.checkId(),w,DoseAdministrationContractTest.proof(key,w,"MEDICATION_WITNESS",hash,exp)),fx.now));   // the proof names no job
+  refused("witness_same_as_actor",()->svc.witnessAtBedside(a,UUID.randomUUID(),new BedsideWitnessInput(o.doseId(),p,ck.checkId(),a.actorId(),byJob.pinProof()),fx.now));
+  var r=svc.witnessAtBedside(a,UUID.randomUUID(),byJob,fx.now);
+  assertEquals(1L,count("SELECT count(*) FROM medication_dose_witness_attestations WHERE attestation_id=? AND witness_by_job AND by_job_setting_version=1",r.attestationId()));
+  assertEquals(1L,count("SELECT count(*) FROM professional_authority_job_uses WHERE practitioner_id=? AND operation='medication.witness' AND witness_proof_hash IS NOT NULL",w));
+  assertEquals("ADMINISTERED",svc.administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),r.attestationId(),fx.now),fx.now).outcome());
+ }
+
+ /** V1390: the hospital may do without the second person for a dose given without scanning, never for a medicine that needs a witness anyway. */
+ @Test void theSecondPersonForADoseWithoutAScanIsASetting()throws Exception{
+  ready();m.setup(false);UUID p=assessed();var a=m.nurse();m.verdict=Verdict.UNKNOWN;
+  try(Connection on=admin()){exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'medication.manual_dose_second_person',1,gen_random_uuid(),false,'HOSPITAL_POLICY',gen_random_uuid(),now())",fx.tenant,fx.fac);}
+  var o=m.dose(p,Set.of());var ck=m.svc(a).check(a,UUID.randomUUID(),new CheckInput(o.doseId(),p,1,"SYNTHETIC_MANUAL",null,MED,DOSE,UNIT,ROUTE,"SCANNER_UNAVAILABLE"),fx.now);
+  assertFalse(ck.witnessRequired());
+  assertEquals("ADMINISTERED",m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),fx.now).outcome());
+  assertEquals(1L,count("SELECT count(*) FROM medication_dose_records WHERE dose_id=? AND manual_second_person_required IS FALSE",o.doseId()));
+  var flagged=m.dose(p,Set.of(FLAG));
+  assertTrue(m.svc(a).check(a,UUID.randomUUID(),new CheckInput(flagged.doseId(),p,1,"SYNTHETIC_MANUAL",null,MED,DOSE,UNIT,ROUTE,"SCANNER_UNAVAILABLE"),fx.now).witnessRequired());
  }
 
  @Test void anOrderWithNoAssessedRevisionIsReviewRequiredAtTheBedside()throws Exception{

@@ -98,6 +98,17 @@ test("emergency or admitted is one rule: the clinical database holds it, and bil
  assert.match(sql,/visit_type IS NOT DISTINCT FROM 'EMERGENCY' OR a\.payment_intent IS NOT DISTINCT FROM 'EMERGENCY_PAY_LATER'/);
  assert.ok(pay.includes("patient_pays_later(")&&!/m19_inpatient_stays|m19_patient_arrivals/.test(pay));
  assert.match(read("services/operations-core/db/source-authority/clinical__m19_capture.sql"),/GRANT EXECUTE ON FUNCTION patient_pays_later\(uuid,uuid,uuid,timestamptz\), patient_in_emergency/);
+ // V1388: the triage nurse's mark, the newborn of an admitted mother, and the day of the hospital; billing's reader may read what the rule reads
+ const now=read("services/clinical-core/db/migration/V1388__m11_m12_who_pays_later_triage_mark_and_newborn.sql"),grants=read("services/operations-core/db/source-authority/clinical__m19_capture.sql");
+ assert.match(now,/FROM triage_emergency_changes m/);
+ assert.match(now,/q\.patient_id = p AND q\.emergency\)/);
+ assert.match(now,/n\.reason = 'NEWBORN'/);
+ assert.ok(now.includes("current_setting('medicuria.zone', true)")&&!/AT TIME ZONE 'UTC'/.test(now));
+ assert.match(now,/^-- Apply R1388 straight after this file$/m);
+ for(const t of ["triage_emergency_changes","patient_provisional_reasons"]){assert.ok(grants.includes(`recorded_at) ON ${t} TO medicuria_m19_capture_reader`)&&grants.includes(`'${t}'`),t);}
+ assert.match(grants,/GRANT SELECT \(emergency\) ON consultation_queue_entries/);
+ assert.ok(pay.includes("set_config('medicuria.zone'")&&read(clinical+"workflowrules/ServicePayment.java").includes("set_config('medicuria.zone'"));
+ assert.match(now,/emergencyPaysLaterHours'\)::integer[\s\S]{0,200}?, 72\)/);
  // the default of the time limit is the same in the database, the service and the register
  assert.match(sql,/emergencyPaysLaterHours'\)::integer[\s\S]{0,200}?, 72\)/);
  assert.match(read(clinical+"triage/ArrivalOption.java"),/"emergencyPaysLaterHours",1,720,72\)/);

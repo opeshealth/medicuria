@@ -1,4 +1,7 @@
 "use client";
+import {useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
+import {useCurrentStaff} from "../app-shell/CurrentStaff";
+import {handsSince} from "../app-shell/person-now";
 import {uuidV4} from "../../lib/uuid";
 import {ClipboardList,FileText,HeartPulse,Languages,Pill,Save} from "lucide-react";
 import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,NotYet,drawnStyles,listIn,matches} from "../nursing/NursePage";
@@ -75,7 +78,7 @@ const BLANK_VITALS={rr:"",spo2:"",onO2:false,o2flow:"",pain:"",glucose:"",weight
  * recorded list are left to the page; the vitals form shows at once and the visit loads behind it. */
 export type EmbeddedVitals={patient:string;encounter:string;lang:"en"|"fr";onRecorded?:()=>void};
 export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}={}){
- const [shellLang,setLang]=useShellLanguage(),lang=embedded?.lang??shellLang,x=t[lang];
+ const [shellLang,setLang]=useShellLanguage(),lang=embedded?.lang??shellLang,x=t[lang],staff=useCurrentStaff();
  const {ask,dialog}=useConfirmDialog(lang);
  // Inside a dialog the confirmation is asked in the dialog's own bar (never a second modal); on the page it is the usual modal.
  const inFront=useInFrontClose(),inFrontAsk=useInFrontConfirm();
@@ -115,7 +118,14 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
   if(dirty&&!await askDiscard())return;
   handoff.current=null;handoffBoundary.current=null;clearPrivate();activeScope.current=nextPatient+"/"+nextEncounter;setPatient(nextPatient);setEncounter(nextEncounter);setPhase("idle");
  },[askDiscard,clearPrivate,dirty]);
- const deny=useCallback((status:number)=>{handoff.current=null;handoffBoundary.current=null;clearPrivate();activeScope.current="/";setPatient("");setEncounter("");setPhase(status===401?"login":"denied");},[clearPrivate]);
+ const deny=useCallback((status:number)=>{if(status===401){setPhase("login");return;}handoff.current=null;handoffBoundary.current=null;clearPrivate();activeScope.current="/";setPatient("");setEncounter("");setPhase("denied");},[clearPrivate]);
+ useForgetOnNewPerson(()=>deny(403));
+ /** false: nobody or somebody else is signed in now, and that has been handled. The same person after signing in again goes on with the same command ids. */
+ const stillMine=useCallback(async(begun:string|null)=>{
+  const now=continuityBoundary(),hands=await handsSince(begun,now,staff);
+  if(hands==="same"){if(attempt.current)attempt.current.boundary=now;if(handoffBoundary.current)handoffBoundary.current=now;return true;}
+  deny(hands==="other"?403:401);return false;
+ },[deny,staff]);
  useEffect(()=>{
   // Embedded: the chart already names the patient and visit; the page's one-use hand-overs are left for the page.
   if(embedded){setSeeded(true);const id=requestAnimationFrame(()=>firstField.current?.focus());return()=>{cancelAnimationFrame(id);epoch.current++;listEpoch.current++;};}
@@ -165,7 +175,8 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
  const load=useCallback(async()=>{
   if(pending.current)return;
   const session=continuityBoundary();
-  if((handoffBoundary.current&&handoffBoundary.current!==session)||(attempt.current&&attempt.current.boundary!==session)){deny(401);return;}
+  const begun=attempt.current?.boundary??handoffBoundary.current;
+  if(begun&&begun!==session&&!await stillMine(begun))return;
   if(!ids){setPhase("invalid");return;}
   const ticket=++epoch.current,requested=scope;setRevision(null);setLoadedFor("");setListed([]);listEpoch.current++;
   setPhase("loading");setMessage("");
@@ -176,12 +187,12 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
    if(r.status===403||r.status===404){deny(r.status);return;}
    if(r.status!==200){setPhase("unavailable");return;}
    const j=await r.json();
-   if((handoffBoundary.current||attempt.current)&&session!==continuityBoundary()){deny(401);return;}
+   if((handoffBoundary.current||attempt.current)&&session!==continuityBoundary()&&!await stillMine(session))return;
    if(j.patientId!==patient||j.encounterId!==encounter||!Number.isSafeInteger(j.data?.revision)){setPhase("unavailable");return;}
    if(ticket!==epoch.current||activeScope.current!==requested)return;
    handoff.current=null;handoffBoundary.current=null;setRevision(j.data.revision);setLoadedFor(requested);setPhase(attempt.current?"uncertain":"ready");
   }catch{if(ticket===epoch.current&&activeScope.current===requested)setPhase("unavailable");}
- },[base,ids,patient,encounter,scope,deny]);
+ },[base,ids,patient,encounter,scope,deny,stillMine]);
  // The visit loads as soon as a patient and a visit are chosen; a failed load is retried from its message.
  useEffect(()=>{if(ids&&phase==="idle"&&loadedFor!==scope)void load();},[ids,phase,loadedFor,scope,load]);
  const complete=ids&&loaded&&code.trim()&&value.trim()&&unit.trim()&&at&&(source!=="DEVICE_VERIFIED"||device.trim());
@@ -286,13 +297,14 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
    attempt.current={scope,boundary:continuityBoundary(),next:0,commands};
   }
   const draft=attempt.current,ticket=epoch.current;
-  if(draft.scope!==scope||draft.boundary!==continuityBoundary()){deny(401);return;}
+  if(draft.scope!==scope){deny(403);return;}
+  if(draft.boundary!==continuityBoundary()&&!await stillMine(draft.boundary))return;
   const current=()=>attempt.current===draft&&epoch.current===ticket&&activeScope.current===scope;
   pending.current=true;setPhase("saving");setMessage("");setOutcome(null);
   try{
    while(draft.next<draft.commands.length){
     if(!current())return;
-    if(draft.boundary!==continuityBoundary()){deny(401);return;}
+    if(draft.boundary!==continuityBoundary()&&!await stillMine(draft.boundary))return;
     const command=draft.commands[draft.next];
     const r=await fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
      headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
@@ -309,7 +321,7 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
     if(r.status!==200){setPhase("uncertain");return;}
     const j=await r.json();
     if(!current())return;
-    if(draft.boundary!==continuityBoundary()){deny(401);return;}
+    if(draft.boundary!==continuityBoundary()&&!await stillMine(draft.boundary))return;
     if(!Number.isSafeInteger(j.revision)||j.revision!==command.expectedRevision+1){setPhase("uncertain");return;}
     draft.next++;setRevision(j.revision);
    }
@@ -317,7 +329,7 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
    attempt.current=null;setValue("");setPhase("done");setMessage("");
   }catch{if(current())setPhase("uncertain");}
   finally{pending.current=false;}
- },[complete,revision,at,kind,code,unit,value,source,device,detail,method,base,loadedFor,scope,deny,lang,explain]);
+ },[complete,revision,at,kind,code,unit,value,source,device,detail,method,base,loadedFor,scope,deny,stillMine,lang,explain]);
  const list=useCallback(async()=>{
   if(pending.current||!loaded)return;const ticket=++listEpoch.current,requested=scope;
   setListPhase("loading");setListed([]);setListMore(false);
@@ -362,7 +374,7 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
   <fieldset className="syn-m06-plain" disabled={phase==="saving"}>
   {phase==="loading"&&<StateMessage kind="loading" message={x.loading} lang={lang}/>}
   {phase==="unavailable"&&<StateMessage kind="error" message={x.unavailable} onRetry={()=>void load()} lang={lang}/>}
-  {(phase==="login"||phase==="denied")&&<StateMessage kind={phase} message={x[phase]} lang={lang}/>}
+  {(phase==="login"||phase==="denied")&&<StateMessage kind={phase} message={x[phase]} onRetry={phase==="login"?()=>void load():undefined} lang={lang}/>}
   <div role="status" aria-live="polite" data-clinical-status={phase}>{!stated&&<>{status}{phase!=="done"&&message&&<span> {message}</span>}</>}</div>
   {outcome&&<div role="alert" data-observation-outcome={outcome.meaning} data-observation-alert={outcome.alert}><p><strong>{x.meaning}:</strong> {outcome.meaning==="UNREADABLE"?x.meaningNone:interpretationText(outcome.meaning,lang)}</p>
    <p>{outcome.alert==="UNREADABLE"?x.alertUnknown:outcome.alert==="NONE"?x.alertNone:handoffText(outcome.alert,lang)}{outcome.route==="ON_DUTY_TEAM"&&<> {x.alertTeam}</>}</p></div>}

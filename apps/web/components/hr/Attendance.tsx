@@ -27,7 +27,7 @@ function Inner(){
  const [fix,setFix]=useState<{id:string;version:number;mode:"dispute"|"correct"|"return"}|null>(null);const [fixNote,setFixNote]=useState("");const [fixIn,setFixIn]=useState("");const [fixOut,setFixOut]=useState("");
  const [lv,setLv]=useState({staff:"",type:"",from:"",to:""});
  const [bal,setBal]=useState("");
- const [lt,setLt]=useState({code:"",paid:true,accrual:"1.25",max:"30"});const [hol,setHol]=useState({date:"",name:""});
+ const [lt,setLt]=useState({code:"",paid:true,accrual:"",max:"30"});const [hol,setHol]=useState({date:"",name:""});
  const [lrej,setLrej]=useState<{id:string;version:number}|null>(null);const [lnote,setLnote]=useState("");
  const [failure,setFailure]=useState<Failure|null>(null);const [done,setDone]=useState<string|null>(null);const [busy,setBusy]=useState(false);
  const k1=useRef(newKey());const k2=useRef(newKey());
@@ -155,7 +155,7 @@ function Inner(){
      {leaves.data&&leaves.data.items.length>0&&leaves.phase!=="failed"&&<>
       <ul className={styles.list}>{leaves.data.items.map((x:any)=><li key={x.id} className={styles.card}>
        <Badge tone={toneFor(x.status)}>{enumLabel(lang,"leave",x.status)}</Badge> <strong>{x.familyName}</strong> · {x.leaveType}{x.paid?"":" ("+t("at.paid")+": "+t("common.none")+")"}
-       <div>{fmtDay(x.fromDate)} → {fmtDay(x.toDate)} · {t("at.days",{n:x.days})}</div>{x.decisionNote&&<div className={styles.hint}>{x.decisionNote}</div>}
+       <div>{fmtDay(x.fromDate)} → {fmtDay(x.toDate)} · {t("at.days",{n:x.days})}</div>{x.shortNotice===true&&<div className={styles.hint}>{t("at.shortNotice")}</div>}{x.decisionNote&&<div className={styles.hint}>{x.decisionNote}</div>}
        <div className={styles.actions}>
         <ActionButton need={M24.leaveDecide} icon={Check} label={t("common.approve")} confirmFor={`${x.familyName} · ${fmtDay(x.fromDate)} → ${fmtDay(x.toDate)}`} busy={busy} reason={x.status==="SUBMITTED"?null:t("disabled.status",{status:enumLabel(lang,"leave",x.status)})} onClick={()=>void run(()=>call("POST",`leave-requests/${x.id}/decision`,{body:{expectedVersion:x.version,approve:true}}),()=>setDone(t("common.approve")))}/>
         <ActionButton need={M24.leaveDecide} icon={X} label={t("common.reject")} reason={x.status==="SUBMITTED"?null:t("disabled.status",{status:enumLabel(lang,"leave",x.status)})} onClick={()=>{setLrej({id:x.id,version:x.version});setLnote("");}}/>
@@ -201,11 +201,11 @@ function Inner(){
     <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("at.addType")} columns={2}>
      <Field id="lt-c" required label={t("at.code")}><input id="lt-c" value={lt.code} maxLength={32} onChange={e=>setLt({...lt,code:e.target.value.trim().toUpperCase()})}/></Field>
      <CheckField label={t("at.paid")} lang={lang} checked={lt.paid} onChange={paid=>setLt({...lt,paid})}/>
-     <Field id="lt-a" required label={t("at.accrual")}><input id="lt-a" inputMode="decimal" value={lt.accrual} onChange={e=>setLt({...lt,accrual:e.target.value.trim()})}/></Field>
+     <Field id="lt-a" required={!lt.paid} hint={lt.paid?t("at.accrualHint"):undefined} label={t("at.accrual")}><input id="lt-a" inputMode="decimal" value={lt.accrual} onChange={e=>setLt({...lt,accrual:e.target.value.trim()})}/></Field>
      <Field id="lt-m" required label={t("at.max")}><input id="lt-m" inputMode="decimal" value={lt.max} onChange={e=>setLt({...lt,max:e.target.value.trim()})}/></Field>
     </FormSection>
-    <div className={styles.actions}><ActionButton need={M24.leaveDecide} icon={Plus} label={t("at.addType")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(lt.code)&&/^\d{1,4}(\.\d{1,4})?$/.test(lt.accrual)&&/^\d{1,6}(\.\d{1,2})?$/.test(lt.max)?null:t("disabled.input")}
-     onClick={()=>void run(()=>call("POST","leave-types",{body:{code:lt.code,paid:lt.paid,accrualPerMonth:lt.accrual,maxBalance:lt.max}}),()=>{setLt({...lt,code:""});setDone(t("at.addType"));})}/></div></form>
+    <div className={styles.actions}><ActionButton need={M24.leaveDecide} icon={Plus} label={t("at.addType")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(lt.code)&&(lt.paid&&!lt.accrual||/^\d{1,4}(\.\d{1,4})?$/.test(lt.accrual))&&/^\d{1,6}(\.\d{1,2})?$/.test(lt.max)?null:t("disabled.input")}
+     onClick={()=>void run(()=>call("POST","leave-types",{body:{code:lt.code,paid:lt.paid,...(lt.accrual?{accrualPerMonth:lt.accrual}:{}),maxBalance:lt.max}}),()=>{setLt({...lt,code:""});setDone(t("at.addType"));})}/></div></form>
    </section>
   </div></TabPanel>
  </>;

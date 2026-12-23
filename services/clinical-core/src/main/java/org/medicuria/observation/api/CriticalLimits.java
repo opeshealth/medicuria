@@ -50,7 +50,8 @@ public final class CriticalLimits {
   return forAge(all,months(org.medicuria.registration.api.PatientAgeSexReads.of(c,patient).ageInDays(on)));
  }
  /** Whether a limit is meant for a reading: the same unit and code; a limit on SPO2 also reads the room-air and on-oxygen values. */
- public static boolean judges(Limit l,String code,String unit){
-  return l.unit().equals(unit)&&(l.code().equals(code)||l.code().equals("SPO2")&&code.startsWith("SPO2_"));
+ public static boolean judges(Limit l,String code,String unit){return judges(l.code(),l.unit(),code,unit);}
+ public static boolean judges(String limitCode,String limitUnit,String code,String unit){
+  return limitUnit.equals(unit)&&(limitCode.equals(code)||limitCode.equals("SPO2")&&code.startsWith("SPO2_"));
  }
 }

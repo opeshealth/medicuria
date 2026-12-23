@@ -49,7 +49,7 @@ test("a viewer launch keeps its command id until a definite answer and an alread
  const ui=read(root+"components/imaging/ImagingWorkbench.tsx");
  const launch=ui.slice(ui.indexOf("const launch=async"),ui.indexOf("const reportBody="));
  // A retry after a lost or 5xx answer reuses the id; a confirmed or refused answer settles it, so the next click is a new launch.
- assert.ok(launch.includes('commandId=commands.current[key]??=uuidV4()')&&launch.includes('"/viewer-launch",{commandId}')&&launch.includes("if(r.ok||(r.status>0&&r.status<500))delete commands.current[key]"));
+ assert.ok(launch.includes('commandId=commands.current[key]??=uuidV4()')&&launch.includes('"/viewer-launch",{commandId}')&&launch.includes("if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[key]"));
  assert.ok(launch.includes('r.error==="viewer_launch_already_used"?t.launchUsed'));
  assert.equal([...ui.matchAll(/launchUsed:"/g)].length,2);
  assert.ok(ui.includes("already issued")&&ui.includes("déjà été émis"));

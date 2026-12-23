@@ -107,6 +107,25 @@ public final class HandoffProbe {
   Object both=make.newInstance("k","l","s","t","f","c",Map.of("svc-operations",List.of("m22:read"),"svc-clinical",List.of()));
   String opsAt=new String(Base64.getUrlDecoder().decode(((String)call("mint",dated,both,"svc-operations",signed)).split("\\.")[1])),careAt=new String(Base64.getUrlDecoder().decode(((String)call("mint",dated,both,"svc-clinical",signed)).split("\\.")[1]));
   System.out.println("SIGNEDINAT "+opsAt.contains("\"auth_time\":"+signed+",")+" "+careAt.contains("\"auth_time\":"+signed+",")+(careAt.contains("\"mfa\":false")?" one factor":""));
+  // A service signs in for itself: the clinical service gets its own claims with the tenant named in the clients file, the others keep theirs.
+  Class<?> client=Class.forName("Issuer$ServiceClient");var register=client.getDeclaredConstructors()[0];register.setAccessible(true);
+  String who="99999999-9999-4999-8999-999999999999";
+  set("serviceClients",Map.of("choices",register.newInstance("choices","pw","svc-clinical","cell-1","fac-1",List.of("portal.consent.feed"),who,"tenant-1"),
+   "sms",register.newInstance("sms","pw","svc-operations","cell-1","fac-1",List.of("m37:consent_feed"),who,null),"nameless",register.newInstance("nameless","pw","svc-clinical","cell-1","fac-1",List.of("x"),who,null)));
+  var http=com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
+  http.createContext("/token",x->{try{Map<String,String> f=new HashMap<>();for(String p:new String(x.getRequestBody().readAllBytes()).split("&"))f.put(p.split("=")[0],p.split("=")[1]);
+   call("clientCredentials",new Class<?>[]{com.sun.net.httpserver.HttpExchange.class,Map.class},x,f);}catch(Exception e){x.sendResponseHeaders(500,-1);x.close();}});
+  http.start();
+  StringBuilder service=new StringBuilder();
+  for(String[] c:new String[][]{{"choices","svc-clinical","fac-1"},{"sms","svc-operations","fac-1"},{"nameless","svc-clinical","fac-1"},{"choices","svc-operations","fac-1"},{"choices","svc-clinical","fac-2"}}){
+   var r=java.net.http.HttpClient.newHttpClient().send(java.net.http.HttpRequest.newBuilder(java.net.URI.create("http://127.0.0.1:"+http.getAddress().getPort()+"/token"))
+    .header("Authorization","Basic "+Base64.getEncoder().encodeToString((c[0]+":pw").getBytes()))
+    .POST(java.net.http.HttpRequest.BodyPublishers.ofString("audience="+c[1]+"&medicuria_facility="+c[2])).build(),java.net.http.HttpResponse.BodyHandlers.ofString());
+   if(r.statusCode()!=200){service.append(r.statusCode()).append(' ');continue;}
+   String claims=new String(Base64.getUrlDecoder().decode(r.body().replaceAll(".*\"access_token\":\"([^\"]+)\".*","$1").split("\\.")[1]));
+   service.append(c[0]).append(claims.contains("\"sub\":\""+who+"\"")).append(claims.contains("\"tenant_id\":\"tenant-1\",\"facility_id\":\"fac-1\"")).append(claims.contains("\"aud\":\"")).append(claims.contains("medicuria_permissions")).append(' ');
+  }
+  http.stop(0);System.out.println("SERVICE "+service.toString().strip());
   // Far more unfinished sign-ins than any hospital has: the newest still works and the memory stays small.
   String last=null;for(int i=0;i<5100;i++)last=(String)call("startStaffSignin",new Class<?>[]{Map.class},q);
   Field waiting=Class.forName("Issuer").getDeclaredField("PENDING");waiting.setAccessible(true);
@@ -181,6 +200,10 @@ class StaffSigninHandoff(unittest.TestCase):
 
     def test_services_hear_when_the_person_signed_in(self):
         self.assertEqual(self.lines["SIGNEDINAT"], "true true one factor", "every service hears the real time, and one factor is not called two")
+
+    def test_a_service_signs_in_with_the_claims_its_receiver_expects(self):
+        self.assertEqual(self.lines["SERVICE"], "choicestruetruetruefalse smstruefalsefalsetrue 400 400 400",
+                         "the clinical service reads a tenant and no permission; without a tenant, or for another service or hospital, nothing is given")
 
     def test_unfinished_sign_ins_never_fill_the_memory_or_stop_the_next_person(self):
         self.assertEqual(self.lines["WAITING"], "5000 GRANT clinician https://app.example.org/cb web-state-1")

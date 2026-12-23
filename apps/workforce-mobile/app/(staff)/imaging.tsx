@@ -16,7 +16,7 @@ import { hhmm, Pill } from '../../src/g6/ui';
 import { ICON, Icon, T, useConsole, useStatusText } from '../../src/g8/console';
 import { worklist, type ImagingRequestRow, type ResultRow, type VerificationRow, type Worklist, type WorklistRow } from '../../src/imaging/api';
 import { imagingError, useImagingT } from '../../src/imaging/i18n';
-import { words } from '../../src/drawn/wire/lab/common';
+import { payment, words } from '../../src/drawn/wire/lab/common';
 
 type TabId = Worklist | 'report';
 const TABS: { id: TabId; source: Worklist; needs: string }[] = [
@@ -40,7 +40,7 @@ export default function ImagingBoard() {
   const tablet = width >= 768;
   const c = useConsole();
   const st = useStatusText();
-  const { palette, highContrast, textScale } = useA11y();
+  const { palette, highContrast, textScale, language } = useA11y();
   const perms = usePermissions();
   const tabs = useMemo(() => TABS.filter((x) => perms.includes(x.needs)), [perms]);
   const [tab, setTab] = useState<TabId | null>(null);
@@ -95,15 +95,17 @@ export default function ImagingBoard() {
     const sub = [r.accessionNumber, (r as ImagingRequestRow).modalityCode, hhmm((r as ImagingRequestRow).createdAt ?? null)].filter(Boolean).join(' · ');
     const key = isVerification(r) || isResult(r) ? r.versionId : r.requestId;
     const x = r as ImagingRequestRow;
+    const pays = x.arrivedAt || x.cancelledAt ? '' : payment(x as unknown as Record<string, unknown>, language);
     const tone = color === st.warning ? 'warning' as const : color === st.success ? 'success' as const : 'normal' as const;
     return (
-      <ListRow key={key} onPress={() => open(r.requestId)} accessibilityLabel={`${r.procedureDisplay ?? ''}, ${sub}, ${state}`}
+      <ListRow key={key} onPress={() => open(r.requestId)} accessibilityLabel={`${r.procedureDisplay ?? ''}, ${sub}, ${state}${pays ? `, ${pays}` : ''}`}
         title={r.procedureDisplay ?? '—'}
         values={[
           ...(r.accessionNumber ? [{ label: t.accession, value: r.accessionNumber }] : []),
           ...(x.modalityCode ? [{ label: t.modality, value: x.modalityCode }] : []),
           ...(x.createdAt ? [{ label: t.requested, value: hhmm(x.createdAt) }] : []),
           { label: t.state, value: state, tone },
+          ...(pays ? [{ label: t.payment, value: pays, tone: x.paymentHolds ? 'warning' as const : 'normal' as const }] : []),
         ]}>
         {pills.length ? <View style={styles.row}>{pills}</View> : null}
       </ListRow>

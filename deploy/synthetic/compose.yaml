@@ -477,6 +477,7 @@ services:
       MEDICURIA_RELIABILITY_DB_USERNAME: medicuria_reliability_runtime
       MEDICURIA_RELIABILITY_OIDC_ISSUER: *issuer
       MEDICURIA_RELIABILITY_OIDC_AUDIENCE: medicuria-synthetic-reliability
+      MEDICURIA_RELIABILITY_FACILITY_ZONE: ${MEDICURIA_FACILITY_TIME_ZONE:-Africa/Douala}
       # SYNTHETIC M40 logical backups: the targets (every service data schema), the archive volume and the secret directory holding the
       # backup logins and the synthetic facility key (secrets.sh). Each target restores only into its own empty restore database (db-init.sh).
       SPRING_CONFIG_ADDITIONAL_LOCATION: file:/etc/medicuria/backup/targets.yml,file:/etc/medicuria/backup/server-health.yml

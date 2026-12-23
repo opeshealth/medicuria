@@ -284,6 +284,8 @@
     "V1380__m01_patient_hospital_number.sql": "0dec21a5cf961b51960f443a820aa8df61139769775459c8860ee3d4de2601f3",
     "V1385__m10_handover_shift_check.sql": "111c1aeae4e1efe8758682b51c1ca86098e6e0545c6eedbc1c4db7b0ee1cb5d8",
     "V1386__m11_critical_alert_stated_by_the_service.sql": "58475e29daf50a1aba690c7373029c5934fa25b11e4d0edb04ffd04cb2bc0dea",
-    "V1387__m01_patient_search_limit_setting.sql": "e561458b6d8dca20937153c9001efa98023c5b45a92ec3ab40b5e187e2bfbd80"
+    "V1387__m01_patient_search_limit_setting.sql": "e561458b6d8dca20937153c9001efa98023c5b45a92ec3ab40b5e187e2bfbd80",
+    "V1388__m11_m12_who_pays_later_triage_mark_and_newborn.sql": "12be5e213f5cebfe1b6952b0356893f26fb254c9dd04579a4d4e40b3568da201",
+    "V1390__m08_m09_doses_controlled_and_second_person.sql": "1355053f85d7acadfd094a9a29857da962bbbbc8eecf367cf01c1fa4a0392e8f"
   }
 }

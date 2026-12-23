@@ -9,7 +9,7 @@ import {WordIcon} from "../ui/WordIcon";
 import {readRecordedAssessment} from "../triage/signed-cases";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {activityWords,parseOwnActivity,type ActivityItem} from "../../lib/clinical/own-activity";
-import {facilityDayOf,facilityToday,showTime} from "../../lib/facility-profile";
+import {facilityDayOf,facilityToday,homeTime} from "../../lib/facility-profile";
 import {readMyWorkday} from "../../lib/hr/my-workday";
 import {nursingCall} from "../../lib/nursing/client";
 import {useNearScreen} from "../../lib/near-screen";
@@ -69,7 +69,7 @@ export function LatestActivity({lang}:{lang:Lang}){
   {words?<p className="g" role={rows==="failed"?"alert":"status"}>{words}</p>
    :<table className="list-rows cx-tb" aria-labelledby="nurse-activity">
     <thead><tr><th scope="col"><WordIcon words={t.time}/>{t.time}</th><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={t.what}/>{t.what}</th></tr></thead>
-    <tbody>{list.map((r,i)=><tr key={r.id||i}><td data-label={t.time}><time dateTime={r.at}>{showTime(r.at,{part:"time"})}</time></td>
+    <tbody>{list.map((r,i)=><tr key={r.id||i}><td data-label={t.time}><time dateTime={r.at}>{homeTime(r.at,{part:"time"})}</time></td>
      <td data-label={t.patient}><b>{name(r.patientId)}</b></td><td data-label={t.what}>{activityWords(r,lang)}</td></tr>)}</tbody>
    </table>}
  </section>;

@@ -11,9 +11,14 @@ import type { FormWire, Lang, ScreenMap, SubmitArgs, Wire } from '../types';
 export type Refusals = (code: string, lang: Lang) => string | undefined;
 /** Said well by the form itself, which also knows whether the entry can be sent again. */
 const GENERAL = new Set(['stale_version', 'conflict', 'not_found', 'permission_denied', 'forbidden', 'invalid_request']);
-export const labRefusals: Refusals = (code, lang) => labCodes[lang][code];
+export const labRefusals: Refusals = (code, lang) => labCodes[lang][code] ?? (Object.hasOwn(LAB, code) ? LAB[code].split('|')[lang === 'fr' ? 1 : 0] : undefined);
 export const imagingRefusals: Refusals = (code, lang) => imagingCodes[lang][code];
 
+/** Laboratory answers that the older laboratory pages do not put into words. */
+const LAB: Record<string, Bi> = {
+  specimen_exists: 'A sample is already recorded for this request. Open the list again.|Un prélèvement est déjà enregistré pour cette demande. Rouvrez la liste.',
+  test_not_configured: 'This test is not set up in the laboratory. Tell the laboratory manager.|Cet examen n’est pas configuré au laboratoire. Prévenez le responsable du laboratoire.',
+};
 const PERSON: Bi = 'Another person must do this step.|Une autre personne doit faire cette étape.';
 const BLOOD: Record<string, Bi> = {
   second_person_required: PERSON, maker_checker_denied: PERSON,
@@ -33,6 +38,11 @@ const BLOOD: Record<string, Bi> = {
   screening_policy_not_configured: 'The hospital has not set its blood tests yet. Tell the administrator.|L’hôpital n’a pas encore réglé ses tests de dépistage. Prévenez l’administrateur.',
   screening_incomplete: 'Some test results of this unit are missing.|Il manque des résultats de dépistage pour cette poche.', invalid_state_transition: 'This unit has already moved to another step. Check the list.|Cette poche est déjà passée à une autre étape. Vérifiez la liste.',
   reaction_already_open: 'A reaction is already reported for this unit.|Une réaction est déjà signalée pour cette poche.', no_open_reaction: 'No reaction is open for this unit.|Aucune réaction n’est ouverte pour cette poche.',
+  payment_required: 'Not paid yet: send the patient to the cashier.|Pas encore payé : envoyez le patient à la caisse.', payment_price_missing: 'No price yet: the cashier must price it.|Pas encore de prix : la caisse doit le fixer.',
+  emergency_unit_not_allowed: 'This unit may not be given without a crossmatch, even in an emergency.|Cette poche ne peut pas être donnée sans épreuve de compatibilité, même en urgence.',
+  emergency_units_not_configured: 'The hospital has not chosen its emergency units yet. Tell the administrator.|L’hôpital n’a pas encore choisi ses poches d’urgence. Prévenez l’administrateur.',
+  emergency_release_used: 'The emergency release of this request is already used.|La délivrance en urgence de cette demande est déjà utilisée.',
+  second_check_not_needed: 'This result needs no second check.|Ce résultat ne demande pas de second contrôle.',
   reaction_review_pending: 'The reaction to this unit must be reviewed first.|La réaction à cette poche doit d’abord être étudiée.',
 };
 export const bloodRefusals: Refusals = (code, lang) => { const e = Object.hasOwn(BLOOD, code) ? BLOOD[code].split('|') : undefined; return e && (lang === 'fr' ? e[1] : e[0]); };

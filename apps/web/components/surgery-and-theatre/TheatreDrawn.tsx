@@ -12,6 +12,7 @@
  * says so plainly (or, when embedded in M14-S01, stays silent and lets the workbench's
  * own state explain).
  */
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {Activity,CalendarCheck,ClipboardCheck,Download,ListChecks,Printer,Scissors,ShieldCheck} from "lucide-react";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
@@ -80,7 +81,7 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
   if(signal?.aborted)return;
   if(!c.ok||!st.ok){
    const bad=(!c.ok?c:st) as {ok:false;status:number;error:string};
-   setPhase(phaseOf(bad.status,bad.error));
+   setPhase(bad.status===401?stayOpen("ready","unauth"):phaseOf(bad.status,bad.error));
    return;
   }
   setConfig(Array.isArray(c.data)?c.data:[]); setCases(Array.isArray(st.data)?st.data:[]); setPhase("ready");
@@ -214,5 +215,5 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
   </>;
   if(!embedded)return frame(overview);
   /* On the schedule the figures, the search and what is still missing are not drawn: they stay, closed, under the drawn blocks. */
-  return frame(<><div className="cx-acts">{printBtn}</div>{schedule}<details className="cx-card"><summary><b>{t.more}</b></summary>{overview}</details></>);
+  return frame(<><div className="cx-acts" style={{marginBlockEnd:12}}>{printBtn}</div>{schedule}<details className="cx-card" style={{display:"block"}}><summary style={{cursor:"pointer"}}><b>{t.more}</b></summary>{overview}</details></>);
 }

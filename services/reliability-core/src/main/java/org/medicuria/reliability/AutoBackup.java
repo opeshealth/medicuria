@@ -19,8 +19,8 @@ import org.medicuria.reliability.domain.Domain.Perm;
 
 /**
  * Backups that do not wait for a person. For every facility named in the deployment's {@code auto-scopes} secret file, each configured target
- * gets a full encrypted backup whenever the facility's interval has passed, and the archive is then checked from the file itself (present,
- * digest, key, every table checksum, restore target ready). The hospital turns either step on or off, and sets the interval and retention, in
+ * gets a full encrypted backup whenever the facility's interval has passed (from a day on: at its backup time), and the archive is then checked from the file itself (present,
+ * digest, key, every table checksum, restore target ready). The hospital turns either step on or off, and sets the interval, the time and the retention, in
  * its facility settings. Two fixed system identities do the work so the catalogue keeps its rule that a backup is never verified by whoever
  * took it, and every run is audited under them. Nothing here restores over live data.
  */
@@ -52,7 +52,6 @@ public class AutoBackup {
    Actor verifier=new Actor(VERIFIER,s.cell(),s.facility(),Set.of(Perm.BACKUP_VERIFY,Perm.BACKUP_READ));
    Map<String,Object> settings=db.scoped(recorder,()->FacilitySettings.current(db));
    if(FacilitySettings.number(settings,"backup_auto_enabled")!=1)continue;
-   Duration interval=Duration.ofHours(FacilitySettings.number(settings,"backup_full_interval_hours"));
    boolean verify=FacilitySettings.number(settings,"backup_auto_verify")==1;
    for(String target:cfg.names()){
     String key=s.facility()+"|"+target,ref="target/"+target;
@@ -62,7 +61,7 @@ public class AutoBackup {
      Map<String,Object> last=db.scoped(recorder,()->db.rows("SELECT max(finished_at) FILTER (WHERE status<>'VERIFICATION_FAILED') AS last_good,max(finished_at) AS last_taken "+
       "FROM medicuria_reliability.backups WHERE kind='FULL' AND database_ref=?",ref).getFirst());
      Object good=last.get("lastGood"),any=last.get("lastTaken");
-     boolean due=good==null||!Instant.parse((String)good).plus(interval).isAfter(now);
+     boolean due=good==null||!LogicalBackupService.nextDue(Instant.parse((String)good),settings,cfg.zone).isAfter(now);
      // A backup that failed its checks is not repeated every minute: the next attempt waits like any other failure.
      boolean settled=any==null||!Instant.parse((String)any).plus(RETRY).isAfter(now)||any.equals(good);
      if(due&&settled){

@@ -97,7 +97,7 @@ export function GateHome({user}:{user:string|null}){
     const form=JSON.stringify(v);if(writing.current?.form!==form)writing.current={form,key:newKey(),at:Date.now()};
     const {key,at}=writing.current,until=new Date(at+hours*3_600_000).toISOString();
     const r=await call<Pass>("POST","visitors/passes",{key,body:{visitorName:v.name,phone:v.phone||null,patientRef:null,wardLabel:v.going||null,validFrom:null,validUntil:until}});
-    if(!r.ok){if(r.status>=400&&r.status<500)writing.current=null;return words(r.code,r.details);}
+    if(!r.ok){if(r.status>=400&&r.status<500&&r.status!==401)writing.current=null;return words(r.code,r.details);}
     writing.current=null;setOpen(null);setSaid({ok:true,text:w.issued(r.data.code)});void load();return null;}}/>}
   {open==="find"&&<FormDialog lang={lang} title={w.find} ok={w.look} close={w.close} onClose={()=>setOpen(null)} fields={[{name:"code",label:w.code,required:true}]}
    onSubmit={async v=>{const code=v.code.toUpperCase().replace(/\s/g,"");if(!/^[A-Z0-9-]{4,32}$/.test(code))return w.errors.not_found;

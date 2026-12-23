@@ -37,7 +37,7 @@ export function useImagingPost(){
  return async(route:string,body:Record<string,unknown>)=>{
   const key=route+" "+JSON.stringify(body),commandId=commands.current[key]??=uuidV4();
   const r=await imaging<Record<string,unknown>>("POST",route,{commandId,...body});
-  if(r.ok||(r.status>0&&r.status<500))delete commands.current[key];
+  if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[key];
   return r;
  };
 }

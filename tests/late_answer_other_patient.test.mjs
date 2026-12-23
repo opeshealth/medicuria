@@ -116,3 +116,39 @@ test("a department named in both languages reads in one of them in the list of r
  assert.equal(titleIn("Consulting room 1","fr"),"Consulting room 1");assert.equal(titleIn("A|B|C","en"),"A|B|C");assert.equal(titleIn("Ward |","en"),"Ward |");
  assert.match(readFileSync(path.join(root,"apps/web/lib/identity-and-access/admin-it/bindings.ts"),"utf8"),/parentDept:titleIn\(dept\?\.title\?\?"",ctx\.lang\)/);
 });
+
+// Both patient pickers read the first page of the hospital's patients. When more follow, the picker says how many are shown; when the job cannot search
+// it says that too, before anything is pressed, and never leaves a short list to be taken for the whole hospital.
+for(const [name,open] of [["PatientPicker",null],["PatientCombobox","click"]])test(name+" says how many patients are shown and when it cannot search",async()=>{
+ const pickers=load("apps/web/components/shared-pickers/pickers.tsx"),{ViewerAccess}=load("apps/web/lib/app-shell/viewer-access.ts");
+ let follow=true;
+ answer=url=>url.includes("/page")?{body:{items:[{patientId:A.patient,identityStatus:"ACTIVE"},{patientId:B.patient,identityStatus:"ACTIVE"}],...(follow?{nextCursor:"next"}:{})}}
+  :url.includes("read/")?{body:{legalName:"Name",dateOfBirth:"1990-01-01"}}:null;
+ const words=async(lang,right)=>{
+  const p=await mount(h(ViewerAccess.Provider,{value:{"read.patientSearch":right}},h(pickers[name],{id:"pick",value:"",onChange(){},lang})));
+  if(open){await act(async()=>p.host.querySelector("input[role=combobox]").click());await settle();}
+  const out=p.host.textContent;await p.close();return out;
+ };
+ const may=await words("en","available");
+ assert.match(may,/Only the first 2 patients of the hospital are shown\. Search to find another patient\./);assert.doesNotMatch(may,/Your role cannot search/);
+ const not=await words("en","role");
+ assert.match(not,/Your role cannot search patients by name/);assert.match(not,/Only the first 2 patients of the hospital are shown, and this list cannot reach the others/);
+ const fr=await words("fr","role");
+ assert.match(fr,/Votre rôle ne permet pas de rechercher un patient/);assert.match(fr,/Seuls les 2 premiers patients de l’hôpital sont affichés/);
+ follow=false;assert.doesNotMatch(await words("en","available"),/Only the first/);
+});
+
+test("breach record: the slow answer of the case before is not shown under the next case",async()=>{
+ const entry=words=>[{found_at:"2026-12-01T08:00:00Z",data_kinds:words,people_count:3,authority_told_at:null,persons_told_at:null,measures:null}];
+ answer=url=>url.includes("cases/case-a/breach")?{hold:true,body:entry("Kinds of case A")}:url.includes("cases/case-b/breach")?{body:entry("Kinds of case B")}:null;
+ const {BreachRecord}=load("apps/web/components/privacy/BreachRecord.tsx"),view=caseId=>h(BreachRecord,{caseId,lang:"en",open:true,when:v=>String(v??"")});
+ const p=await mount(view("case-a"));await p.show(view("case-b"));await letGo();
+ const all=()=>p.host.textContent+[...p.host.querySelectorAll("input,textarea")].map(x=>x.value).join(" ");
+ assert.match(all(),/Kinds of case B/);assert.doesNotMatch(all(),/Kinds of case A/);await p.close();
+});
+test("blood unit, patient conversation and appointment: a slow answer is checked against what is open now",()=>{
+ const src=f=>readFileSync(path.join(root,"apps/web/components",f),"utf8");
+ assert.match(src("blood-bank/BloodBankWorkbench.tsx"),/if\(detailWanted\.current!==id\)return;/);
+ assert.match(src("patient-portal/PortalStaffDesk.tsx"),/if\(wanted\.current!==id\)return;/);
+ assert.equal(src("scheduling/SchedulingWorkbench.tsx").match(/if\(shownAppointment\.current!==id\)return;/g).length,2);
+});

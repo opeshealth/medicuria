@@ -24,6 +24,11 @@ const REFUSED: Record<string, Bi> = {
   no_active_incident: 'No alert is declared now, so casualties cannot be tagged.|Aucune alerte n’est déclarée : les victimes ne peuvent pas être étiquetées.',
   already_running: 'A resuscitation is already open for this patient.|Une réanimation est déjà ouverte pour ce patient.',
   not_running: 'This resuscitation is already closed.|Cette réanimation est déjà terminée.',
+  payment_required: 'Not paid yet: send the patient to the cashier. Nothing was recorded.|Pas encore payé : envoyez le patient à la caisse. Rien n’a été enregistré.',
+  payment_price_missing: 'No price yet: the cashier must price it. Nothing was recorded.|Pas encore de prix : la caisse doit le fixer. Rien n’a été enregistré.',
+  specimen_has_results: 'This sample already has results, so it cannot be taken again.|Ce prélèvement a déjà des résultats : il ne peut pas être repris.',
+  handover_needs_shift: 'The timetable gives you no shift now, so you cannot hand over. Ask the person in charge of the timetable.|Le planning ne vous donne aucune garde maintenant : vous ne pouvez pas transmettre. Voyez le responsable du planning.',
+  withheld_by_hr: 'Your work is on hold in the staff file. See human resources.|Votre activité est suspendue dans le dossier du personnel. Voyez les ressources humaines.',
 };
 /** Runs a call; a refusal keeps its status and gets plain words. */
 export async function asked<Out>(ctx: Ctx, run: () => Promise<Out>): Promise<Out> {
@@ -128,8 +133,14 @@ export async function assess(ctx: Ctx, ref: { patientId: string; caseId: string 
     const todo = w.readings.filter((r) => { const id = idOf(r); if (!there.has(id)) return true; kept.set(`${r.code}=${r.value}`, id); return false; });
     const written = str(now.narrative), note = w.comment?.trim() && !written.includes(w.comment.trim()) ? join(written, w.comment.trim()).slice(0, 4000) : '';
 
-    if (['ARRIVED', 'WAITING', 'CALLED'].includes(stage)) {
-      const all = await queue(), q = all.find((x) => str(x.caseId) === ref.caseId);
+    const early = ['ARRIVED', 'WAITING', 'CALLED'].includes(stage);
+    const all = early || w.look?.signs ? await queue() : [], q = all.find((x) => str(x.caseId) === ref.caseId);
+    const raise = !!w.look?.signs && q?.manualEscalation !== true;
+    if (raise && ['HANDED_OVER', 'CLOSED'].includes(stage))
+      throw new ApiError(409, say('NOT saved: this triage is over, so no alert can go out from here. Call the doctor on duty now, then register the patient again as an emergency.|NON enregistré : ce triage est terminé, aucune alerte ne peut partir d’ici. Appelez le médecin de garde maintenant, puis enregistrez à nouveau le patient en urgence.', ctx));
+    // Only a raised alert reaches the doctor; the first look marks the case and tells nobody. It goes first, at any stage, and once.
+    if (raise) await send(5, 'ESCALATION_RAISED', { rationale: (w.look as { what: string }).what.trim().slice(0, 500) });
+    if (early) {
       if (w.look?.signs && str(q?.firstLook) !== 'EMERGENCY') await send(1, 'FIRST_LOOK', { text: 'EMERGENCY', rationale: w.look.what.trim().slice(0, 500) });
       else if (!q?.firstLook && !q?.emergency) {
         if (!w.look) throw new ApiError(422, say(REFUSED.first_look_required, ctx));
@@ -141,7 +152,7 @@ export async function assess(ctx: Ctx, ref: { patientId: string; caseId: string 
       stage = 'ASSESSING';
     }
     if (stage !== 'ASSESSING' && (todo.length || note))
-      throw new ApiError(409, say('This assessment is already signed. Ask for the patient to be triaged again.|Cette évaluation est déjà signée. Demandez un nouveau triage du patient.', ctx));
+      throw new ApiError(409, (raise ? say('The emergency is recorded and the alert goes to the doctor on duty. |L’urgence est enregistrée et l’alerte part au médecin de garde. ', ctx) : '') + say('This assessment is already signed. Ask for the patient to be triaged again.|Cette évaluation est déjà signée. Demandez un nouveau triage du patient.', ctx));
     for (const r of todo) {
       const id = idOf(r);
       await send(10 + place(r.code), 'OBSERVATION_RECORD', { observation: { id, code: r.code, value: r.value, unit: r.unit, takenAt: new Date().toISOString() } });

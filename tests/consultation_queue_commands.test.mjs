@@ -19,6 +19,8 @@ function transport(...steps){
 test("an action is one command: the ticket, the revision the screen read, and a command id chosen once",()=>{
  assert.deepEqual(queueCommand(entry,"START",COMMAND),{entryId:ENTRY,body:{action:"START",expectedRevision:2,commandId:COMMAND}});
  assert.deepEqual(queueCommand(entry,"REMOVE",COMMAND,"Left before being seen").body,{action:"REMOVE",expectedRevision:2,commandId:COMMAND,reason:"Left before being seen"});
+ assert.deepEqual(queueCommand(entry,"COMPLETE",COMMAND,undefined,undefined,[ENTRY]).body,{action:"COMPLETE",expectedRevision:2,commandId:COMMAND,seenCriticalResults:[ENTRY]});
+ assert.ok(!("seenCriticalResults" in queueCommand(entry,"COMPLETE",COMMAND,undefined,undefined,[]).body));
  assert.throws(()=>queueCommand(entry,"START","not-a-uuid"));
 });
 

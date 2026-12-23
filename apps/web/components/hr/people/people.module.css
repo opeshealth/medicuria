@@ -80,3 +80,6 @@
  .week li>small:first-child{min-width:112px}
 }
 @media print{.dialog::backdrop{display:none}}
+/* The drawing's own sheet comes later on some pages and took the filters back to 34px: 44px on a desktop, 48px on a phone. */
+.root.root :global(.cx-chips) button,.root.root :global(.cx-search) input{min-height:44px}
+@media(max-width:900px){.root.root :global(.cx-chips) button,.root.root :global(.cx-search) input{min-height:48px}}

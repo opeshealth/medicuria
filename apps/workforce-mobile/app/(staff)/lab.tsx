@@ -84,6 +84,7 @@ export default function LabBoard() {
 
   const stateOf = ({ order, item }: BoardCard): string => {
     const col2 = colOf(item.status);
+    if (col2 === 'ordered' && order.payment_status === 'unpaid') return t.notPaid;
     if (col2 === 'ordered') return order.priority === 'routine' ? L.stWaiting : L.stCollectNow;
     if (col2 === 'sample') return L.stRunning;
     if (col2 === 'resulted') return L.stNeedsVerify;

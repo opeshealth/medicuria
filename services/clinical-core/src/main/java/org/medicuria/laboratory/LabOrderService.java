@@ -258,6 +258,7 @@ public final class LabOrderService {
  private ServicePayment.Ground paymentGround(TrustedAccessContext a, UUID specimenId, String reason) {
   record Facts(boolean asked, boolean later, UUID patient, List<UUID> items, boolean overridden) {}
   Facts f = k.tx(c -> {
+   ServicePayment.inHospitalDay(c, a);
    Object[] o = one(c, "SELECT o.order_id, o.patient_id, o.priority, o.outside_doctor_name IS NOT NULL, patient_pays_later(o.tenant_id, o.facility_id, o.patient_id, o.requested_at) FROM lab_specimens sp JOIN lab_orders o ON o.tenant_id=sp.tenant_id AND o.facility_id=sp.facility_id AND o.order_id=sp.order_id WHERE sp.specimen_id = ?",
     r -> new Object[]{r.getObject(1, UUID.class), r.getObject(2, UUID.class), r.getString(3), r.getBoolean(4), r.getBoolean(5)}, specimenId);
    if (o == null) throw new Refused("not_found");

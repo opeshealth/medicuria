@@ -5,6 +5,7 @@ import { casualtyBoard, KIND_TEXT, KINDS, LEVEL_TEXT, sexText, statusChange, sta
 import { getStaffDirectory } from '../../../ward/api';
 import type { Bi } from '../../spec';
 import { doc, int, people, profile, rawOf, rows, say, sent, str, words, type Raw } from '../doctor/common';
+import { recordNo } from '../shared/common';
 import type { Ctx, Figure, FormWire, HomeWire, Option, ScreenMap, Tone, Values, WireField, WireRow } from '../types';
 import { join, num, showDateTime, showTime, stepKey } from '../util';
 import { VITAL_LIMITS as LIMIT } from '../../../g5/vitalLimits';
@@ -49,7 +50,7 @@ async function patients(ctx: Ctx): Promise<WireRow[]> {
     const s = stateOf(x), b = x.board, due = str(b?.reviewDueAt);
     return { id: str(x.caseId), title: who(x.patientId).name, raw: x, tags: [s.tag], status: { label: s.label, tone: s.tone },
       sub: join(who(x.patientId).line, str(x.arrivedAt) && `${say('arrived|arrivé à', ctx)} ${showTime(str(x.arrivedAt), ctx.lang)}`, str(b?.observationBed) && words(b?.observationBed), str(x.visitReason)),
-      facts: [['Age and sex|Âge et sexe', who(x.patientId).line], ['Arrived|Arrivée', showDateTime(str(x.arrivedAt), ctx.lang)], ['Reason for visit|Motif', str(x.visitReason)], ['Bed|Lit', words(b?.observationBed)], ['Next review|Prochaine revue', showDateTime(due, ctx.lang)]] };
+      facts: [['Record number|N° de dossier', recordNo(str(x.patientId).toLowerCase())], ['Age and sex|Âge et sexe', who(x.patientId).line], ['Arrived|Arrivée', showDateTime(str(x.arrivedAt), ctx.lang)], ['Reason for visit|Motif', str(x.visitReason)], ['Bed|Lit', words(b?.observationBed)], ['Next review|Prochaine revue', showDateTime(due, ctx.lang)]] };
   });
 }
 /** Value "patient~case". */
@@ -126,7 +127,7 @@ async function resus(ctx: Ctx): Promise<WireRow[]> {
     const leader = staff.find((s) => s.userRef?.toLowerCase() === str(x.leaderStaffId).toLowerCase())?.displayName;
     return { id: str(x.episodeId), title: who(x.patientId).name, sub: join(who(x.patientId).line, `${say('since|depuis', ctx)} ${showTime(str(x.startedAt), ctx.lang)}`, leader), raw: x,
       status: x.running ? { label: 'In progress|En cours', tone: 'bad' } : { label: RESULT[str(x.result)] ?? 'Ended|Terminée', tone: 'plain' },
-      facts: [['Started|Début', showDateTime(str(x.startedAt), ctx.lang)], ['Led by|Dirigée par', leader], ['Ended|Fin', showDateTime(str(x.endedAt), ctx.lang)], ['What was done|Ce qui a été fait', rows(x.entries).map((e) => join(showTime(str(e.at), ctx.lang), str(e.note))).join('\n')]] };
+      facts: [['Record number|N° de dossier', recordNo(str(x.patientId).toLowerCase())], ['Started|Début', showDateTime(str(x.startedAt), ctx.lang)], ['Led by|Dirigée par', leader], ['Ended|Fin', showDateTime(str(x.endedAt), ctx.lang)], ['What was done|Ce qui a été fait', rows(x.entries).map((e) => join(showTime(str(e.at), ctx.lang), str(e.note))).join('\n')]] };
   });
 }
 const DONE: Record<string, string> = { 'Airway opened': 'AIRWAY', Oxygen: 'BREATHING', 'IV line': 'CIRCULATION', Fluids: 'CIRCULATION', CPR: 'CIRCULATION', Defibrillation: 'CIRCULATION', Medicine: 'MEDICINE_GIVEN', 'Bleeding controlled': 'CIRCULATION' };

@@ -10,6 +10,8 @@
 #   specialty-core  recorded sessions to billing (MEDICURIA_SPECIALTY_BILLING_*): one principal with m19:session_capture;
 #   clinical-core  the caesarean call to theatre (MEDICURIA_M14_REQUESTS_*): one principal with m14:request (plus its operations workforce grant);
 #                 the end of check-in proofs and appointments (MEDICURIA_M01_SCHEDULING_*): one principal with m02:proof_revoke;
+#                 merged and restored patient records to the programmes service (MEDICURIA_M01_PROGRAMMES_*): one principal with
+#                 programmes:outbox:command;
 #   portal-core  a patient's portal choices to the chart and the SMS sender (MEDICURIA_PORTAL_EVENT_RELAY_*): one principal per receiver, with
 #                 portal.consent.feed at clinical-core and m37:consent_feed at operations-core, and the login medicuria_portal_dispatcher that
 #                 reads the portal's outbox (init/db-init.sh makes it on a new stack, init/portal-dispatcher.sh on an existing one);
@@ -191,6 +193,16 @@ if ! grep -q '^medicuria-synthetic-m01-scheduling|' "$OUT/issuer/service_clients
   printf "export MEDICURIA_M01_SCHEDULING_SERVICE_ACTOR_ID='%s'\n" "$A" >> "$OUT/clinical-core/service.env"
 fi
 chown 10001:10001 "$OUT/clinical-core/m01_scheduling_client_secret" "$OUT/clinical-core/service.env" 2>/dev/null || true
+
+# A merged or restored patient record is told to the programmes service (clinical-core PatientOhnMergeRelay): its own principal with
+# programmes:outbox:command only. Nothing leaves the hospital by this: the notice waits in the exchange until two people activate a connection there.
+if ! grep -q '^medicuria-synthetic-m01-programmes|' "$OUT/issuer/service_clients"; then
+  S=$(hex); A=$(uuid); mkdir -p "$OUT/clinical-core"; touch "$OUT/clinical-core/service.env"; nl "$OUT/clinical-core/service.env"
+  printf 'medicuria-synthetic-m01-programmes|%s|medicuria-synthetic-programmes|%s|%s|programmes:outbox:command|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+  printf '%s' "$S" > "$OUT/clinical-core/m01_programmes_client_secret"
+  printf "export MEDICURIA_M01_PROGRAMMES_SERVICE_ACTOR_ID='%s'\n" "$A" >> "$OUT/clinical-core/service.env"
+fi
+chown 10001:10001 "$OUT/clinical-core/m01_programmes_client_secret" "$OUT/clinical-core/service.env" 2>/dev/null || true
 
 # The rota HR publishes (m24:shift_authority_read, nothing else): scheduling-core copies it into its roster (M24RosterSync) and operations-core reads
 # who is on duty for urgent alerts. One client each; the clinical-peer-tokens worker keeps both tokens fresh (recreate it after a first run).

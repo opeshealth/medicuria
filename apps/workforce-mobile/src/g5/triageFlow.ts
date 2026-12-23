@@ -26,6 +26,7 @@ const CODES: Record<string, { en: string; fr: string }> = {
   point_inactive: { en: 'This consultation point is closed.', fr: 'Ce point de consultation est fermé.' },
   point_required: { en: 'Choose a consultation point first.', fr: 'Choisissez d’abord un point de consultation.' },
   already_arrived: { en: 'This person is already in today’s arrivals.', fr: 'Cette personne est déjà dans les arrivées du jour.' },
+  patient_deceased: { en: 'A death is recorded in this patient’s file. Check that you chose the right record.', fr: 'Un décès est noté dans le dossier de ce patient. Vérifiez que vous avez choisi le bon dossier.' },
   case_closed: { en: 'This triage is already closed.', fr: 'Ce triage est déjà clôturé.' },
   rate_limited: { en: 'Too many requests. Wait a minute and try again.', fr: 'Trop de demandes. Attendez une minute et réessayez.' },
   service_unavailable: { en: 'The service is unavailable. Try again shortly.', fr: 'Le service est indisponible. Réessayez dans un instant.' },
@@ -117,6 +118,23 @@ export async function emergencyIntake(
   return mx.command<EmergencyIntakeResult>('clinical', 'POST', 'triage/emergency-intake', body, commandId);
 }
 
+/**
+ * The same address for a patient already on file {commandId, arrivalMode, patientId, caseId}: the emergency opens in the patient's own record, with
+ * the allergies it holds. The case takes the id of the command, so a retry names the same case and the service replays it.
+ */
+export async function knownEmergency(patientId: string, commandId: string = idempotencyKey()): Promise<{ patientId: string; caseId: string; revision: number; replay: boolean }> {
+  return mx.command('clinical', 'POST', 'triage/emergency-intake', { commandId, arrivalMode: 'WALK_IN', patientId, caseId: commandId }, commandId);
+}
+
+/**
+ * The danger signs ticked at the door. The intake has no field for them, so they go on the new case as its reason for coming (ARRIVAL_REASON,
+ * triage:intake, 500 characters): the triage list and the doctor's page show it. True when recorded; the arrival stands either way.
+ */
+export async function recordDangerSigns(ref: CaseRef, signs: string[], lang: Lang, ids: StepIds): Promise<boolean> {
+  const text = `${lang === 'fr' ? 'Signes de danger vus à l’arrivée' : 'Danger signs seen on arrival'}: ${signs.join(', ')}`.slice(0, 500);
+  try { await runSteps(ref, [{ action: 'ARRIVAL_REASON', text }], ids); return true; } catch { return false; }
+}
+
 // ---------------------------------------------------------------- triage case commands (TriageCommandHttpHandler)
 
 export interface Observation { id: string; code: string; value: string; unit: string; takenAt: string }
@@ -140,7 +158,9 @@ export class PartialSave extends Error {
  * same command and the service replays it; a refusal ends that command. A sign or first look already recorded is not sent again.
  */
 export type StepIds = Map<string, { id: string; rev: number } | 'done'>;
-const ONCE = ['OBSERVATION_RECORD', 'FIRST_LOOK'];
+const ONCE = ['OBSERVATION_RECORD', 'FIRST_LOOK', 'ESCALATION_RAISED'];
+/** The service has answered that the emergency is raised. */
+export const alertRecorded = (ids: StepIds) => [...ids].some(([key, v]) => v === 'done' && JSON.parse(key)[1] === 'ESCALATION_RAISED');
 export async function runSteps(ref: CaseRef, steps: Step[], ids: StepIds): Promise<number> {
   let rev = ref.revision;
   let sent = 0;
@@ -196,13 +216,22 @@ export const needsFirstLook = (stage: string) => ['ARRIVED', 'WAITING', 'CALLED'
  */
 export function openingSteps(stage: string, emergency: boolean, reason: string, station: string = FIRST_STATION): Step[] {
   const s = stage.toUpperCase();
-  if (s === 'ASSESSING') return [];
-  const steps: Step[] = [];
-  if (needsFirstLook(s)) {
-    steps.push(emergency ? { action: 'FIRST_LOOK', text: 'EMERGENCY', rationale: reason } : { action: 'FIRST_LOOK', text: 'NO_EMERGENCY_SIGNS' });
-  }
+  if (!needsFirstLook(s)) return [];
+  const steps: Step[] = [emergency ? { action: 'FIRST_LOOK', text: 'EMERGENCY', rationale: reason } : { action: 'FIRST_LOOK', text: 'NO_EMERGENCY_SIGNS' }];
   if (s === 'ARRIVED') steps.push({ action: 'QUEUE_ENQUEUE', reference: station });
   if (s === 'ARRIVED' || s === 'WAITING') steps.push({ action: 'QUEUE_CALL' });
   steps.push({ action: 'ASSESSMENT_BEGIN' });
   return steps;
 }
+
+/**
+ * The emergency the nurse ticked, as the command that alerts the doctor on duty: a first look alone tells nobody, and it is refused once the
+ * assessment has begun. It goes out before the other steps, so a refusal of those never holds the alert back. Raised already: nothing is sent.
+ */
+export function emergencySteps(stage: string, raised: boolean, reason: string): Step[] {
+  return raised || !canStillRaise(stage) ? [] : [{ action: 'ESCALATION_RAISED', rationale: reason }];
+}
+/** The service takes an alert at every stage until the patient is handed over or the triage is closed, also after the signature. */
+export const canStillRaise = (stage: string) => !['CLOSED', 'HANDED_OVER'].includes(stage.toUpperCase());
+/** An emergency is saved without waiting for a reading. */
+export const somethingToSave = (readings: number, emergency: boolean) => readings > 0 || emergency;

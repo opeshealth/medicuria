@@ -25,7 +25,7 @@ public final class M30MedicationContent implements DrugReferencePort,RuleEvaluat
   return new DrugReferencePort(){
    @Override public ResolvedDrug resolve(TrustedAccessContext x,UUID id,long version){
     var e=session.entry(id,version).orElseThrow(()->new SafetyRefused("formulary_entry_not_active"));
-    return new ResolvedDrug(e.display(),null,null,e.highAlert(),true);
+    return new ResolvedDrug(e.display(),null,null,e.highAlert(),true,e.controlled());
    }
    @Override public EntryRoutes routes(TrustedAccessContext x,UUID id,long version){
     var e=session.entry(id,version).orElseThrow(()->new SafetyRefused("formulary_entry_not_active"));

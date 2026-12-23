@@ -76,6 +76,23 @@ class MigratorLedgerGuards(unittest.TestCase):
     def contacted(self):
         return (self.work / "out" / "args").exists()
 
+    def test_a_busy_table_is_waited_for_shortly_and_tried_again(self):
+        self.files(["V1__a.sql"])
+        (self.work / "bin" / "psql").write_text(
+            "#!/bin/sh\ncp \"$(eval echo \\${$#})\" \"$GAPC_OUT/plan\"\necho x >> \"$GAPC_OUT/tries\"\n"
+            "[ $(wc -l < \"$GAPC_OUT/tries\") -ge ${GAPC_FREE_AT:-2} ] || { echo \"ERROR: ${GAPC_ERROR:-canceling statement due to lock timeout}\" >&2; exit 3; }\n",
+            encoding="utf-8", newline="\n")
+        (self.work / "bin" / "sleep").write_text("#!/bin/sh\n", encoding="utf-8", newline="\n")
+        (self.work / "bin" / "sleep").chmod(0o755)
+        tries = self.work / "out" / "tries"
+        self.assertEqual(self.migrate().returncode, 0)
+        self.assertEqual(len(tries.read_text().split()), 2)
+        self.assertIn("SET lock_timeout='10s';", self.plan())
+        for error, times in (("canceling statement due to lock timeout", 3), ("column does not exist", 1)):
+            tries.unlink()
+            self.assertNotEqual(self.migrate(GAPC_FREE_AT="9", GAPC_ERROR=error).returncode, 0)
+            self.assertEqual(len(tries.read_text().split()), times, error)
+
     def test_two_files_with_one_version_are_refused_before_the_database(self):
         self.files(["V001__a.sql", "V007__first.sql", "V007__second.sql"])
         result = self.migrate()
@@ -178,11 +195,19 @@ class MigratorLedgerGuards(unittest.TestCase):
             numeric = lambda p: (int(re.match(r"[VR](\d+)", p.name).group(1)), p.name)
             names = [f"migration/{p.name}" for p in sorted((source / "migration").glob("V[0-9]*.sql"), key=numeric)]
             names += [f"runtime-authority/{p.name}" for p in sorted((source / "runtime-authority").glob("R[0-9]*.sql"), key=numeric)]
+            # A pair (the line in the V file, or apply-together.txt) goes in one transaction, after every lower number and before every higher one.
+            listed = source / "apply-together.txt"
+            pairs = {int(n) for n in re.findall(r"(?m)^(\d+)\s*$", listed.read_text(encoding="utf-8"))} if listed.exists() else set()
+            pairs |= {numeric(p)[0] for p in (source / "migration").glob("V[0-9]*.sql")
+                      if re.search(rf"(?m)^-- Apply R{numeric(p)[0]} straight after this file", p.read_text(encoding="utf-8"))}
+            number = lambda name: int(re.search(r"/[VR](\d+)", name).group(1))
+            names.sort(key=lambda name: sum(2 if number(name) > n else number(name) == n for n in pairs))
             result = self.migrate(service=service, services=ROOT / "services")
             self.assertEqual(result.returncode, 0, f"{service}: {result.stderr}")
             plan = self.plan()
             # The plan follows the version number, not the file name: V140 comes before V1060.
             self.assertEqual([line.split("'")[1] for line in plan.splitlines() if line.startswith("\\set migration ")], names, service)
+            self.assertEqual(plan.count("\nBEGIN;") + plan.count("\n  BEGIN;"), len(names) - len(pairs), service)
 
 
 if __name__ == "__main__":

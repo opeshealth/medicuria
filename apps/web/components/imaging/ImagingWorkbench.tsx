@@ -1,5 +1,6 @@
 "use client";
 // The drawing's own sheet first, so this page's overrides come after it.
+import {SIGN_IN_AGAIN,stayOpen,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {serviceWords} from "../../lib/service-words";
 import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw8";
@@ -240,7 +241,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const clearPrivate=useCallback(()=>{scopeEpoch.current++;detailEpoch.current++;slotTicket.current++;reads.current={};selected.current="";dirty.current=false;baseline.current=EMPTY_REPORT;commands.current={};setF(initialForm());setDetail(null);setViewer(null);setRows(null);setQueue(null);setResults(null);setAlerts(null);setAckFor("");setReadBack(false);setAckNote("");setAttemptFor("");setProtocols(null);setDefinitions(null);setTemplates(null);setFailures({});setSlots(null);setTarget(null);setTried("");setTab("all");setSearch("");},[]);
  useEffect(()=>{live.current=true;return()=>{live.current=false;scopeEpoch.current++;detailEpoch.current++;};},[]);
  const previousScreen=useRef(screen);useEffect(()=>{if(previousScreen.current!==screen){previousScreen.current=screen;arrival.current=null;clearPrivate();setState("open");setNotice("");}},[screen,clearPrivate]);
- const [seeded,setSeeded]=useState(false);
+ const [seeded,setSeeded]=useState(false),opened=useRef(false);
  useEffect(()=>{
   if(screen!=="M12-S02")return;
   // The shared patient context: a patient handed over from the chart or a list is requested for at once, never searched for again.
@@ -253,16 +254,20 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  /** A refusal that concerns the whole screen (no session, no permission, imaging switched off) replaces its content. */
  const gate=useCallback((status:number,error:string,wholeScreen=false)=>{
   const next=error==="module_not_authorized"?"dark":error==="cell_not_integrated"?"cell":status===401?"signin":status===403&&wholeScreen?"forbidden":null;
+  // The sign-in ended: the report and the command ids stay for the same person; only a page that never opened shows the sign-in message.
+  if(next==="signin"){setState(stayOpen(opened.current?"open":"signin","signin"));if(opened.current)setNotice(SIGN_IN_AGAIN[locale.current==="fr"?"fr":"en"]);return true;}
   if(next){clearPrivate();setState(next);}
   return !!next;
  },[clearPrivate]);
+ useForgetOnNewPerson(clearPrivate);
  const readCurrent=useCallback(async<T,>(route:string)=>{const generation=scopeEpoch.current,ticket=(reads.current[route]??0)+1;reads.current[route]=ticket;const result=await imaging<T>("GET",route);return live.current&&generation===scopeEpoch.current&&reads.current[route]===ticket?result:null;},[]);
  /** One list read. A background refresh keeps the rows on screen when it fails; a refused settings list never closes the screen. */
  const read=useCallback(async<T,>(name:string,route:string,apply:(items:T[]|null)=>void,quiet:boolean,gated=true)=>{
   const r=await readCurrent<{items:T[]}>(route);if(!r)return;
-  if(r.ok&&Array.isArray(r.data?.items)){apply(r.data.items);setFailures(previous=>previous[name]?{...previous,[name]:null}:previous);return;}
+  if(r.ok&&Array.isArray(r.data?.items)){opened.current=true;apply(r.data.items);setFailures(previous=>previous[name]?{...previous,[name]:null}:previous);return;}
   if(quiet)return;
   const failure=r.ok?{status:503,code:"invalid_response"}:{status:r.status,code:r.error};
+  if(failure.status===401&&opened.current&&gated){gate(401,failure.code);return;}
   apply(null);
   if(!gated||!gate(failure.status,failure.code,true))setFailures(previous=>({...previous,[name]:failure}));
  },[readCurrent,gate]);
@@ -323,7 +328,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   const key=route+JSON.stringify(body),commandId=commands.current[key]??=uuidV4();
   try{
    const r=await imaging<Record<string,unknown>>("POST",route,{commandId,...body});
-   if(r.ok||(r.status>0&&r.status<500))delete commands.current[key];
+   if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[key];
    if(!live.current||generation!==scopeEpoch.current)return;
    if(!r.ok){if(!gate(r.status,r.error))setNotice(t.denied+serverMessage(r.error==="separation_of_duties"&&route.endsWith("/screening-review")?"screening_second_person":r.error,lang));return;}
    baseline.current=reportKey(current.current);setTried("");setNotice(t.ok);if(after)await after();
@@ -414,7 +419,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    // One launch command per study until a definite answer: a retry after a lost answer reuses it, so one launch is issued.
    const key="viewer-launch "+requested,commandId=commands.current[key]??=uuidV4();
    const r=await imaging<ViewerAnswer>("POST","requests/"+requested+"/viewer-launch",{commandId});
-   if(r.ok||(r.status>0&&r.status<500))delete commands.current[key];
+   if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[key];
    if(!live.current||generation!==scopeEpoch.current||selected.current!==requested)return;
    if(!r.ok){if(!gate(r.status,r.error))setNotice(r.error==="viewer_launch_already_used"?t.launchUsed:t.denied+serverMessage(r.error,lang));return;}
    setViewer(r.data);

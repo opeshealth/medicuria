@@ -122,7 +122,9 @@ async function request<T>(method: string, path: string, body?: unknown, extra?: 
     if (res.status === 401 && token && !/^auth\/logout/.test(cleanPath)) void handleUnauthorized();
     // API errors are {"error":{"code","message"}}; validation errors are {"message", "errors"}.
     const b = data && typeof data === 'object' ? (data as { message?: unknown; error?: { message?: unknown } }) : undefined;
-    const m = b?.error?.message ?? b?.message;
+    // The services answer {"code"} or {"error":"code"} without a sentence. The payment hold is passed on, so that no page calls it a clash of records.
+    const code = (b as { code?: unknown } | undefined)?.code ?? b?.error;
+    const m = b?.error?.message ?? b?.message ?? (code === 'payment_required' || code === 'payment_price_missing' ? code : undefined);
     throw new ApiError(res.status, typeof m === 'string' ? m : `Request failed (${res.status})`, data);
   }
   return data as T;

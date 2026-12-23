@@ -82,7 +82,7 @@ export function CriticalList() {
   }, [t]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); const i = setInterval(load, 30_000); return () => clearInterval(i); }, [load]);
-  const canAttempt = perms.includes(P.labCriticalAck) && featureReady('labCritical');
+  const canAttempt = perms.includes(P.labCriticalCall) && featureReady('labCritical');
   return (
     <View style={{ gap: space(3) }}>
       <AppText variant="title" accessibilityRole="header">{t.critical} · {rows?.length ?? '…'}</AppText>
@@ -96,7 +96,7 @@ export function CriticalList() {
           detail={`${t.due} ${hhmm(n.dueAt)} · ${n.attempts ?? 0} ${t.attempts}`}
           actionLabel={t.open} actionIcon="flask" onAction={() => openOrder(n.orderId)}>
           {n.escalatedAt ? <Badge tone="warning" label={t.escalated} /> : null}
-          {canAttempt ? <AttemptForm t={t} n={n} onDone={load} /> : null}
+          {canAttempt && n.canRecordCall !== false ? <AttemptForm t={t} n={n} onDone={load} /> : null}
         </CriticalAlert>
       ))}
     </View>

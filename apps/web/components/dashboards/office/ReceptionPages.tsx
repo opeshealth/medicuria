@@ -1051,7 +1051,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  async function send(route:string,body:object){
   const intent=route+"|"+JSON.stringify(body),key=(keys.current[intent]??=uuidV4());
   const r=await scheduling<{status?:string}>("POST",route,{body,idempotencyKey:key});
-  if(r.ok||(r.status>=400&&r.status<500))delete keys.current[intent];
+  if(r.ok||(r.status>=400&&r.status<500&&r.status!==401))delete keys.current[intent];
   return r;
  }
  /** One press. `confirm`: a Requested appointment is confirmed first, because scheduling lets only a confirmed one arrive or be missed; when the

@@ -114,7 +114,7 @@ public final class EmergencyStatus {
    for(var r:rows){
     Map<String,Object> e=new LinkedHashMap<>();
     try{@SuppressWarnings("unchecked") Map<String,Object> v=READER.readValue((String)r.get("value"),Map.class);e.putAll(v);}catch(RuntimeException ex){e.put("level","NORMAL");}
-    e.put("version",r.get("version"));e.put("reason",r.get("reason"));e.put("actorId",r.get("actor"));e.put("recordedAt",String.valueOf(r.get("occurred_at")));
+    e.put("version",r.get("version"));e.put("reason",r.get("reason"));e.put("actorId",r.get("actor"));e.put("recordedAt",CasualtyBoard.instant(r.get("occurred_at")));
     out.add(e);
    }
    return Map.of("changes",out);

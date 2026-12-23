@@ -4,7 +4,7 @@ import { myLeave, type LeaveRequestRow } from '../../../self/api';
 import type { Bi } from '../../spec';
 import type { Ctx, DocData, FormWire, Lang, ScreenWire, Tone, WireRow } from '../types';
 import { fcfa, hospitalToday, isoDate, isoTime, join, showDate, showDateTime, showTime } from '../util';
-import { addDays, myStaff, NOT_LINKED, oneLine, page, rawOf, refuse, route, say, staffColleagues, todayTyped, tooLong, tooShort, words } from './common';
+import { addDays, myStaff, NOT_LINKED, oneLine, page, rawOf, refuse, route, say, staffColleagues, todayTyped, told, tooLong, tooShort, words } from './common';
 
 const GATE = route('/(staff)/gate-attendance');
 
@@ -49,8 +49,20 @@ const myWork = async (lang: Lang, from: string, to: string) => mx.get<Work>('hr'
 const dayOf = (iso: string) => hospitalToday(new Date(iso));
 
 type SwapBody = { staffId: string; shiftId: string; colleagueStaffId: string; reason: string };
-const askSwap = async (b: SwapBody, key: string) => {
-  await mx.command('hr', 'POST', 'hr/roster-swaps', b, key);
+const SWAP_REFUSED: Record<string, Bi> = {
+  roster_conflict: 'Your colleague cannot take this shift: they are on leave or no longer working here. Choose someone else.|Votre collègue ne peut pas prendre cette garde : il est en congé ou ne travaille plus ici. Choisissez quelqu’un d’autre.',
+  duplicate_record: 'You have already asked to swap this shift. Wait for the answer.|Vous avez déjà demandé l’échange de cette garde. Attendez la réponse.',
+  staff_record_not_linked: NOT_LINKED,
+};
+const LEAVE_REFUSED: Record<string, Bi> = {
+  insufficient_leave: 'You do not have enough days left for this leave. Choose fewer days or another kind of leave.|Il ne vous reste pas assez de jours pour ce congé. Choisissez moins de jours ou un autre type de congé.',
+  hire_date_to_confirm: 'Your hiring date is not confirmed yet, so your leave days cannot be counted. Ask human resources to confirm it.|Votre date d’embauche n’est pas encore confirmée : vos jours de congé ne peuvent pas être comptés. Demandez aux ressources humaines de la confirmer.',
+  duplicate_record: 'You already have a leave request for these days.|Vous avez déjà une demande de congé pour ces jours.',
+  invalid_transition: 'Your staff record is not active. Ask human resources.|Votre fiche du personnel n’est pas active. Demandez aux ressources humaines.',
+  staff_record_not_linked: NOT_LINKED,
+};
+const askSwap = async (b: SwapBody, key: string, lang: Lang) => {
+  await told(mx.command('hr', 'POST', 'hr/roster-swaps', b, key), SWAP_REFUSED, lang);
   return { kind: 'sent' as const, message: 'Your request was sent. Your colleague accepts it, then the roster manager decides.|Votre demande est envoyée. Votre collègue l’accepte, puis le responsable du planning décide.' };
 };
 
@@ -76,7 +88,7 @@ const myShifts: ScreenWire = {
       when: (r) => (r.raw as Work['shifts'][number]).startsAt > new Date().toISOString(),
       fields: [{ l: 'With whom|Avec qui', ty: 'select', req: true, options: staffColleagues }, { l: 'Reason|Motif', ty: 'textarea', req: true }],
       check: (v) => [...tooShort(v[1], 5, 'Reason|Motif'), ...tooLong(v[1], 300, 'Reason|Motif')],
-      submit: async ({ values, row, key, ctx }) => askSwap({ staffId: (await myStaff(ctx.lang)).id, shiftId: rawOf<{ id: string }>(row).id, colleagueStaffId: values[0], reason: oneLine(values[1]) }, key),
+      submit: async ({ values, row, key, ctx }) => askSwap({ staffId: (await myStaff(ctx.lang)).id, shiftId: rawOf<{ id: string }>(row).id, colleagueStaffId: values[0], reason: oneLine(values[1]) }, key, ctx.lang),
     },
   },
 };
@@ -112,7 +124,7 @@ const teamRoster: ScreenWire = {
         const mine = w.shifts.filter((s) => dayOf(s.startsAt) === day);
         if (!mine.length) return refuse('You have no published shift on that day.|Vous n’avez pas de garde publiée ce jour-là.', ctx.lang);
         if (mine.length > 1) return refuse('You have several shifts on that day. Choose the shift on the page My shifts.|Vous avez plusieurs gardes ce jour-là. Choisissez la garde dans la page Mes gardes.', ctx.lang);
-        return askSwap({ staffId: me.id, shiftId: mine[0].id, colleagueStaffId: rawOf<RosterItem>(row).staffId, reason: oneLine(values[1]) }, key);
+        return askSwap({ staffId: me.id, shiftId: mine[0].id, colleagueStaffId: rawOf<RosterItem>(row).staffId, reason: oneLine(values[1]) }, key, ctx.lang);
       },
     },
   },
@@ -148,8 +160,8 @@ const leave: ScreenWire = {
         { l: 'Kind of leave|Type de congé', ty: 'select', req: true, options: async (ctx) => ((await leaveData(ctx.lang)).leaveTypes ?? []).map((t) => ({ value: t.id, label: leaveName(t.code, ctx.lang) })) },
       ],
       check: (v) => (isoDate(v[0])! > isoDate(v[1])! ? ['The last day is before the first day.|Le dernier jour est avant le premier.'] : []),
-      async submit({ values, key }) {
-        await mx.command('hr', 'POST', 'hr/me/leave-requests', { leaveTypeId: values[2], fromDate: isoDate(values[0]), toDate: isoDate(values[1]) }, key);
+      async submit({ values, key, ctx }) {
+        await told(mx.command('hr', 'POST', 'hr/me/leave-requests', { leaveTypeId: values[2], fromDate: isoDate(values[0]), toDate: isoDate(values[1]) }, key), LEAVE_REFUSED, ctx.lang);
         return { kind: 'sent' };
       },
     },

@@ -1,4 +1,5 @@
 "use client";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {useCallback,useEffect,useState} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
@@ -17,7 +18,7 @@ export function M29Hierarchy(_page:{name:string;nameFr:string}){
  const [reloadKey,setReloadKey]=useState(0);
  const load=useCallback(async()=>{
   try{setTree(await call<Hierarchy>("M29/hierarchy"));setState("authorized");}
-  catch(e){const status=e instanceof OperationsError?e.status:0;setState(status===401?"signin":status===403?"forbidden":"unavailable");}
+  catch(e){const status=e instanceof OperationsError?e.status:0;setState(status===401?stayOpen("authorized","signin"):status===403?"forbidden":"unavailable");}
  },[]);
  useEffect(()=>{void load();},[load]);
  return <M29ScreenFrame screenId="M29-S01" title={AREA[locale].pageTitle} lead={AREA[locale].intro} locale={locale} setLocale={setLocale} state={state}

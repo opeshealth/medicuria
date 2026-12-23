@@ -72,8 +72,9 @@ const inMenu=async page=>{await page.locator("[data-shell-profile] summary").cli
   const button=page.locator("button.pl-main");
   if(await button.isDisabled()){note("print","NOT PROVEN","nothing to print");return;}
   await button.click();await page.locator("html[data-printed]").waitFor({state:"attached",timeout:20000});
-  await page.pdf({path:path.join(OUT,"activity-log.pdf"),preferCSSPageSize:true,printBackground:true});
   check("print with a reference",/LOG-\d{8}-\d{4}-\d{2}/.test(await page.locator(".pl-root").textContent()),"no reference");
+  // Kept last: page.pdf tells the page that printing ended, and the page then puts its paper away.
+  await page.pdf({path:path.join(OUT,"activity-log.pdf"),preferCSSPageSize:true,printBackground:true});
  });
  await as(browser,"jobpharmacist2",async page=>{
   let scope=await openLog(page);

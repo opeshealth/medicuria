@@ -437,6 +437,7 @@ public final class SignInServer {
    * it, with its unlock secret, for the user_ref of the session it has verified. Same failure counter as the screen lock;
    * audited in CredentialStore. On success returns a proof bound to the person, purpose and request hash, valid STEP_UP_SECONDS.
    * MEDICATION_WITNESS and PHARMACY_WITNESS name the person by a typed staff_id instead; an unknown one is refused exactly like a wrong PIN.
+   * For MEDICATION_WITNESS the proof also says whether the person's approved job may witness doses (nonce with "JOB-" before it); clinical-core decides what that allows.
    * PHARMACY_WITNESS also needs a clinical job: said only after the right PIN, so it tells nobody else what a person's job is.
    */
   void stepUp(Exchange x) throws Exception {
@@ -476,12 +477,23 @@ public final class SignInServer {
         }
         long exp = now.getEpochSecond() + STEP_UP_SECONDS;
         byte[] n = new byte[16]; random.nextBytes(n);
-        String payload = "v1|" + ref.toLowerCase() + "|" + purpose + "|" + hash + "|" + exp + "|" + Base64.getUrlEncoder().withoutPadding().encodeToString(n);
+        String payload = "v1|" + ref.toLowerCase() + "|" + purpose + "|" + hash + "|" + exp + "|" + (WITNESS.equals(purpose) && witnessesDosesByJob(ref) ? "JOB-" : "") + Base64.getUrlEncoder().withoutPadding().encodeToString(n);
         send(x, 200, "application/json", "{\"result\":\"ok\",\"proof\":\"" + stepUpProof(config.unlockSecret(), pharmacy ? PHARMACY_WITNESS_KEY : witness ? WITNESS_KEY : STEP_UP_KEY, payload) + "\""
             + (witness ? ",\"user_ref\":\"" + ref.toLowerCase() + "\"" : "") + ",\"expiresAt\":" + exp + "}");
       }
       case SIGN_OUT -> send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":" + !unknown + "}");
       default -> send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":false}");
+    }
+  }
+
+  /** A job that cannot be read is never taken for a yes: the proof then says nothing about it and the professional register decides alone. */
+  private boolean witnessesDosesByJob(String ref) {
+    WitnessJobs jobs = witnessJobs;
+    if (jobs == null) return false;
+    try { return jobs.mayWitnessDose(UUID.fromString(ref)); }
+    catch (Exception e) {
+      System.getLogger("medicuria.signin").log(System.Logger.Level.WARNING, "the job of a dose witness could not be read (" + e.getClass().getSimpleName() + ")");
+      return false;
     }
   }
 

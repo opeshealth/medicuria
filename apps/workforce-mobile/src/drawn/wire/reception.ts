@@ -3,7 +3,7 @@ import { Ticket } from '../pages/reception/Ticket';
 import type { FormWire, HomeMap, ScreenMap, WireRow } from './types';
 import { afterSend, hospitalToday, stepKey } from './util';
 import { appointments, appointmentsOn } from './reception/appointments';
-import { homeLines, missing, recordNo, statusOf } from './reception/common';
+import { homeLines, missing, statusOf } from './reception/common';
 import { badges, gateHome, gatePasses, roll, rounds, visitorCheck, visitors } from './reception/gate';
 import { kiosk } from './reception/kiosk';
 import { checkInPoints } from './reception/points';
@@ -19,11 +19,11 @@ const newRecord: FormWire & { when: (r: WireRow) => boolean } = {
   title: 'New record|Nouveau dossier', submitLabel: 'New record|Nouveau dossier', when: (r) => live(r).step === 'New', fields: newRecordFields, check: (v) => birthProblems(newRecordFrom(v)),
   initial: (_c, row): Record<string, string> => ({ 5: live(row).arrival.declaredPhone ?? '' }),
   async submit({ values: v, row, key, ctx }) {
-    const a = live(row).arrival, { patientId, notSaved } = await createPatient(ctx, newRecordFrom(v), key), left = notSavedWords(notSaved);
+    const a = live(row).arrival, { patientId, number: no, notSaved } = await createPatient(ctx, newRecordFrom(v), key), left = notSavedWords(notSaved);
     let p: Awaited<ReturnType<typeof identify>>;
     try { p = await identify(a.arrivalId, a.revision, { patientId, ...(v[8]?.trim() ? emergency(v[8]) : {}) }, stepKey(key, 6)); } catch (e) {
       // The record is made. A refusal thrown here would give the form a new key, and sending again would make a second record.
-      const no = recordNo(patientId), status = statusOf(e);
+      const status = statusOf(e);
       if (status === null || afterSend(status) !== 'refused') throw e;
       return { kind: 'sent', message: `Record made. Record number ${no}. The ticket is not confirmed: open the person in Arrivals and choose Confirm arrival.${left.en}|Dossier créé. Numéro de dossier ${no}. Le ticket n’est pas confirmé : ouvrez la personne dans Arrivées et choisissez Confirmer l’arrivée.${left.fr}` };
     }

@@ -24,7 +24,7 @@ async function send<T>(path:string,body:Record<string,unknown>):Promise<Result<T
  const intent=path+"|"+JSON.stringify(body);
  let id=commands.get(intent);if(!id){id=uuidV4();commands.set(intent,id);}
  const r=await access<T>("POST",path,{body:{...body,commandId:id},key:id,base:BASE});
- if(r.ok||(r.status>=400&&r.status<500&&r.status!==408&&r.status!==429))commands.delete(intent);
+ if(r.ok||(r.status>=400&&r.status<500&&r.status!==401&&r.status!==408&&r.status!==429))commands.delete(intent);
  return r;
 }
 export const readAccounts=()=>access<AccountList>("GET","staff-accounts",{base:BASE});

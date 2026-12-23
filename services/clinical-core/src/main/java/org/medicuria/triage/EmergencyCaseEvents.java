@@ -50,6 +50,9 @@ public final class EmergencyCaseEvents {
 
  private final org.medicuria.persistence.TenantScopedPatientJdbc.Connections connections;
  public EmergencyCaseEvents(org.medicuria.persistence.TenantScopedPatientJdbc.Connections connections){this.connections=Objects.requireNonNull(connections);}
+ private org.medicuria.facility.api.StayEnding stay=org.medicuria.facility.api.StayEnding.NONE;
+ /** What stops the medicines of a patient whose death is confirmed here, as on the ward. */
+ public EmergencyCaseEvents stay(org.medicuria.facility.api.StayEnding ending){this.stay=Objects.requireNonNull(ending);return this;}
  private interface Work<T>{T run(Connection c) throws SQLException;}
  private <T> T tx(Work<T> work){
   try(Connection c=connections.open()){
@@ -139,7 +142,7 @@ public final class EmergencyCaseEvents {
   Extra x=extra(kind,code,rawExtra);
   String digest=digest(caseId,patientId,kind,code,note,x);
   Instant due=x.dueMinutes()==null?null:now.plusSeconds(60L*x.dueMinutes());
-  return tx(c->{
+  Result done=tx(c->{
    var prior=SafetySql.one(c,"SELECT "+COLS+",content_digest FROM emergency_case_events WHERE command_id=?",r->new Object[]{event(r),r.getString(12)},command);
    if(prior.isPresent()){
     Event e=(Event)prior.get()[0];
@@ -180,11 +183,15 @@ public final class EmergencyCaseEvents {
     a.tenantId(),a.facilityId(),id,command,caseId,patientId,kind,code,note,digest,a.actorId(),Timestamp.from(now),x.party(),x.sealNumber(),due==null?null:Timestamp.from(due));
    ConsultationJdbc.audit(c,a,caseId,patientId,"emergency.case."+kind.toLowerCase(Locale.ROOT),code,now);
    if("OUTCOME_CONFIRMED".equals(kind)&&TriageOutcomeClosure.GONE.contains(code))leaveQueues(c,a,caseId,patientId,code,now);
+   // A confirmed death stops every open medicine order in this transaction, with its audit record and the stop for the pharmacy; if that fails, nothing is recorded.
+   if("OUTCOME_CONFIRMED".equals(kind)&&DEATHS.contains(code))stay.stopMedicines(c,a,command,patientId,null,true,now);
    // References only: no note, no patient.
    SafetySql.exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,?,?,1,?,?::jsonb)",
     a.tenantId(),a.facilityId(),UUID.randomUUID(),AGGREGATE,id,1,RECORDED,caseId,"{\"eventId\":\""+id+"\",\"caseId\":\""+caseId+"\",\"kind\":\""+kind+"\"}");
    return new Result(new Event(id,caseId,patientId,kind,code,note,a.actorId(),now,x.party(),x.sealNumber(),due),false);
   });
+  if(!done.replayed()&&"OUTCOME_CONFIRMED".equals(kind)&&DEATHS.contains(code))stay.afterCommit(a,patientId);
+  return done;
  }
 
  /** A patient who left or died waits for no doctor: the case's waiting tickets and held requests end with the confirmation. A consultation under way is the doctor's to end. */

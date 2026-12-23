@@ -13,7 +13,7 @@ import { space } from '../../src/theme';
 import { Chip, Field, SectionTitle, useAnnounce } from '../../src/g8/ui';
 import { P, useCan } from '../../src/medicuria/permissions';
 import {
-  acknowledgeCritical, acknowledgeImagingReport, assignedExpected, imagingResults, openCritical,
+  acknowledgeCritical, acknowledgeImagingReport, assignedExpected, criticalValue, imagingResults, openCritical,
   type CriticalResult, type ExpectedResult, type ImagingResult,
 } from '../../src/consult/results';
 import { errorText, useConsultText, type ConsultText } from '../../src/consult/text';
@@ -41,11 +41,12 @@ function CriticalRow({ n, t, onDone }: { n: CriticalResult; t: ConsultText; onDo
   };
   return (
     <CriticalAlert
-      headline={`${[n.testCode, n.analyteCode].filter(Boolean).join(' · ')}: ${n.value ?? ''} ${n.unit ?? ''}${n.interpretation ? ` (${n.interpretation})` : ''}`}
+      headline={`${[n.testCode, n.analyteCode].filter(Boolean).join(' · ')}: ${criticalValue(n, t.lang)}`}
       detail={`${t.patient} ${short(n.patientId)} · ${when(n.createdAt)}${n.dueAt ? ` · ${t.due} ${when(n.dueAt)}` : ''}`}
-      actionLabel={t.ack} actionIcon="tick" onAction={() => void ack()} actionDisabled={busy || !readBack}>
+      actionLabel={t.ack} actionIcon="tick" onAction={() => void ack()} actionDisabled={busy || !readBack || n.canAcknowledge === false}>
       <Chip label={t.readBack} selected={readBack} onPress={() => setReadBack(!readBack)} />
       <Field label={t.note} value={note} onChangeText={setNote} maxLength={500} />
+      {n.canAcknowledge === false ? <AppText>{t.lang === 'fr' ? 'Cette alerte est adressée à un autre médecin.' : 'This alert is for another doctor.'}</AppText> : null}
       {err ? <AppText accessibilityRole="alert" weight="semibold">{err}</AppText> : null}
     </CriticalAlert>
   );
@@ -56,6 +57,7 @@ export default function MyResults() {
   const { palette } = useA11y();
   const announce = useAnnounce();
   const canLab = useCan(P.labRead);
+  const canExpected = useCan(P.labOrder);
   const canImaging = useCan(P.imagingRead);
   const [critical, setCritical] = useState<Part<CriticalResult>>({ kind: 'loading' });
   const [expected, setExpected] = useState<Part<ExpectedResult>>({ kind: 'loading' });
@@ -70,10 +72,10 @@ export default function MyResults() {
     };
     await Promise.all([
       canLab ? part(openCritical, setCritical) : Promise.resolve(),
-      canLab ? part(assignedExpected, setExpected) : Promise.resolve(),
+      canExpected ? part(assignedExpected, setExpected) : Promise.resolve(),
       canImaging ? part(imagingResults, setImaging) : Promise.resolve(),
     ]);
-  }, [canLab, canImaging, t.lang]);
+  }, [canLab, canExpected, canImaging, t.lang]);
   useEffect(() => { void load(); }, [load]);
 
   const refresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
@@ -96,7 +98,7 @@ export default function MyResults() {
             {critical.kind === 'ok' ? critical.items.map((n) => <CriticalRow key={n.notificationId} n={n} t={t} onDone={() => void load()} />) : null}
           </Card>
         ) : null}
-        {canLab ? (
+        {canExpected ? (
           <Card>
             <SectionTitle>{t.expected}</SectionTitle>
             <PartState p={expected} empty={t.expectedNone} loading={t.loading} onRetry={() => void load()} />

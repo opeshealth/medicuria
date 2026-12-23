@@ -1,6 +1,6 @@
 "use client";
 import {rememberPatientNumbers} from "../../../lib/registry/patient-number.mjs";
-import {clientIntents,requestIntent} from "../../../lib/uuid";
+import {clientIntents,requestIntent,uuidV4} from "../../../lib/uuid";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
@@ -16,7 +16,7 @@ import {useWaitingArrivals} from "../../../lib/triage/use-waiting-arrivals";
 import {WAITING_TEXT,mergeByArrival,saidAtReception,type WaitingArrival} from "../../../lib/triage/waiting-arrivals.mjs";
 import {patientRef} from "../../../lib/dashboards/nurse.mjs";
 import {SIGNED_LIST_ID,SignedPatients,useSignedCases} from "../../../components/triage/SignedPatients";
-import {countText,fill,lostReply,signedCounts,triageNextStep} from "../../../lib/triage-handoff.mjs";
+import {commandLedger,countText,fill,lostReply,sendTriageSteps,signedCounts,triageNextStep} from "../../../lib/triage-handoff.mjs";
 import {Badge,InFrontDisclosure,PatientBanner,SameNameNote,StateMessage} from "../../../components/dashboards/kit";
 import {sameNames} from "../../../lib/registry/same-name";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
@@ -43,12 +43,12 @@ const REPLY_WAIT_MS=20_000;
 const extra={en:{priority:"Priority",wait:"Wait",overdue:"overdue",start:"Start assessment",resume:"Continue assessment",lost:"The answer did not arrive. The list has been refreshed: check the patient's row, then repeat the step if it is still offered.",pending:"Recording…",notAnnotated:"Unavailable",started:"Assessment started.",startFailed:"Could not start the assessment. Refresh and review the case.",unassessed:"Not yet assessed",sWaiting:"Waiting",sEmergency:"Emergency",sOverdue:"Reassessment overdue",sHeld:"Held or paused",sLongest:"Longest wait"},fr:{priority:"Priorité",wait:"Attente",overdue:"en retard",start:"Commencer l'évaluation",resume:"Poursuivre l'évaluation",lost:"La réponse n'est pas arrivée. La liste a été actualisée\u00a0: vérifiez la ligne du patient, puis répétez l'étape si elle est encore proposée.",pending:"Enregistrement…",notAnnotated:"Indisponible",started:"Évaluation commencée.",startFailed:"Impossible de commencer l'évaluation. Actualisez et vérifiez le dossier.",unassessed:"Pas encore évalué",sWaiting:"En attente",sEmergency:"Urgence",sOverdue:"Réévaluation en retard",sHeld:"Bloqué ou suspendu",sLongest:"Attente la plus longue"}} as const;
 /** Routine call rules (decision 1): first look, then payment. An emergency skips both and its debt stays with billing. */
 const routine={
- en:{emergency:"Emergency: no payment check",pending:"First look needed",column:"Payment readiness",unchecked:"Payment not checked",checked:"checked",look:"No emergency signs",lookEmergency:"Emergency found",lookAction:"First look: no emergency signs",lookEmergencyAction:"First look: emergency",check:"Check payment",call:"Call patient",enqueue:"Add to queue",station:"Other station identifier (from the hospital station list)",reason:"Reason for the emergency",done:"Recorded.",failed:"Not recorded. Refresh and review the case.",
+ en:{emergency:"Emergency: no payment check",pending:"First look needed",column:"Payment readiness",unchecked:"Payment not checked",checked:"checked",look:"No emergency signs",lookEmergency:"Emergency found",lookAction:"First look: no emergency signs",lookEmergencyAction:"First look: emergency",check:"Check payment",call:"Call patient",enqueue:"Add to queue",station:"Other station identifier (from the hospital station list)",reason:"Reason for the emergency",done:"Recorded.",failed:"Not recorded. Refresh and review the case.",lookTold:"Emergency recorded. The doctor is alerted.",lookNotTold:"The doctor was NOT alerted. Open this patient's triage and press Escalate now, or call the doctor.",
   first_look_required:"Record the first look before calling this patient.",payment_not_cleared:"Payment is not cleared. The patient keeps the original place. If the condition worsens, record an emergency first look.",payment_clearance_unavailable:"Billing does not answer, so the payment cannot be checked. Emergency patients can still be called.",payment_policy_not_configured:"The hospital payment policy is not set up, so routine patients cannot be called yet. Emergency patients can still be called. Ask the administrator to configure it.",
   NOT_REQUIRED:"Not required by hospital policy",EMERGENCY_BYPASS:"Called without a payment check",PAY_LATER:"Pay later (emergency)",EMERGENCY_PAYMENT_DEFERRED:"Pay later (emergency)",TO_BE_PAID:"To be paid: billing did not answer",UNAVAILABLE:"Billing not available",NO_ACCOUNT:"Cashier pending: no billing account",NO_CHARGE:"Cashier pending: no charge yet",UNPAID:"Cashier pending: unpaid",PARTIAL:"Cashier pending: part paid",DISPUTED:"Cashier pending: disputed",UNVERIFIED_ELECTRONIC:"Cashier pending: transfer not verified",PAID:"Paid",INSURED:"Covered by insurance",CREDIT:"Approved credit",EXEMPT:"Approved exemption",POLICY_NOT_CONFIGURED:"Payment rule not set by the hospital",
   FEE_NOT_CONFIGURED:"Consultation fee not set up by the hospital",consultation_fee_not_configured:"The consultation fee is not set up, so routine patients cannot be released to triage. Emergency patients can still be called. Ask the finance manager to set it in Billing setup.",
   fPay:"Payment",payReady:"Released to triage (paid or emergency)",payCashier:"Waiting at the cashier",cashierHidden:"{n} patients are waiting at the cashier and are not shown. They appear here once the consultation fee is paid.",showCashier:"Show them",feeMissing:"The consultation fee is not set up: {n} patients cannot be released to triage. Ask the finance manager to set it in Billing setup."},
- fr:{emergency:"Urgence\u00a0: aucun contrôle du paiement",pending:"Premier regard à faire",column:"Préparation du paiement",unchecked:"Paiement non vérifié",checked:"vérifié",look:"Aucun signe d'urgence",lookEmergency:"Urgence constatée",lookAction:"Premier regard\u00a0: aucun signe d'urgence",lookEmergencyAction:"Premier regard\u00a0: urgence",check:"Vérifier le paiement",call:"Appeler le patient",enqueue:"Ajouter à la file",station:"Autre identifiant de poste (liste des postes de l'hôpital)",reason:"Motif de l'urgence",done:"Enregistré.",failed:"Non enregistré. Actualisez et vérifiez le dossier.",
+ fr:{emergency:"Urgence\u00a0: aucun contrôle du paiement",pending:"Premier regard à faire",column:"Préparation du paiement",unchecked:"Paiement non vérifié",checked:"vérifié",look:"Aucun signe d'urgence",lookEmergency:"Urgence constatée",lookAction:"Premier regard\u00a0: aucun signe d'urgence",lookEmergencyAction:"Premier regard\u00a0: urgence",check:"Vérifier le paiement",call:"Appeler le patient",enqueue:"Ajouter à la file",station:"Autre identifiant de poste (liste des postes de l'hôpital)",reason:"Motif de l'urgence",done:"Enregistré.",failed:"Non enregistré. Actualisez et vérifiez le dossier.",lookTold:"Urgence enregistrée. Le médecin est alerté.",lookNotTold:"Le médecin n'a PAS été alerté. Ouvrez le triage de ce patient et appuyez sur Escalader maintenant, ou appelez le médecin.",
   first_look_required:"Enregistrez le premier regard avant d'appeler ce patient.",payment_not_cleared:"Le paiement n'est pas validé. Le patient garde sa place d'origine. Si son état s'aggrave, enregistrez un premier regard d'urgence.",payment_clearance_unavailable:"La facturation ne répond pas : le paiement ne peut pas être vérifié. Les patients en urgence peuvent toujours être appelés.",payment_policy_not_configured:"La politique de paiement de l'hôpital n'est pas configurée\u00a0: les patients non urgents ne peuvent pas encore être appelés. Les patients en urgence peuvent toujours être appelés. Demandez à l'administrateur de la configurer.",
   NOT_REQUIRED:"Non exigé par la politique de l’hôpital",EMERGENCY_BYPASS:"Appelé sans contrôle du paiement",PAY_LATER:"Payer plus tard (urgence)",EMERGENCY_PAYMENT_DEFERRED:"Payer plus tard (urgence)",TO_BE_PAID:"À payer\u00a0: la facturation n’a pas répondu",UNAVAILABLE:"Facturation indisponible",NO_ACCOUNT:"En attente de caisse\u00a0: aucun compte de facturation",NO_CHARGE:"En attente de caisse\u00a0: aucune prestation saisie",UNPAID:"En attente de caisse\u00a0: impayé",PARTIAL:"En attente de caisse\u00a0: payé en partie",DISPUTED:"En attente de caisse\u00a0: litige",UNVERIFIED_ELECTRONIC:"En attente de caisse\u00a0: virement non vérifié",PAID:"Payé",INSURED:"Couvert par l'assurance",CREDIT:"Crédit approuvé",EXEMPT:"Exonération approuvée",POLICY_NOT_CONFIGURED:"Règle de paiement non définie par l’hôpital",
   FEE_NOT_CONFIGURED:"Frais de consultation non configurés par l’hôpital",consultation_fee_not_configured:"Les frais de consultation ne sont pas configurés\u00a0: les patients non urgents ne peuvent pas passer au triage. Les patients en urgence peuvent toujours être appelés. Demandez au responsable financier de les définir dans la configuration de la facturation.",
@@ -208,6 +208,15 @@ export default function TriageQueueWorkspace(){
  // One command id per intent (case, revision, action, inputs): a retry after a lost 200 replays and reads "done", not "changed".
  // One command at a time from this screen, so a double press cannot send two.
  const sending=useRef(false);
+ const escalations=useRef(commandLedger(uuidV4));
+ /** A first look that finds an emergency marks the case but alerts nobody: the escalation tells the doctor, as on the nurse's triage card. */
+ async function tellDoctor(row:Row,revision:number,reasonGiven:string){
+  if(row.manualEscalation===true)return true;
+  const path="/api/clinical/triage/commands/"+encodeURIComponent(row.patientId)+"/"+encodeURIComponent(row.caseId);
+  const result=await sendTriageSteps({ledger:escalations.current,caseId:row.caseId,revision,screen:"M03-S03",steps:[{action:"ESCALATION_RAISED",extra:{rationale:reasonGiven}}],
+   post:text=>fetch(path,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:text,...fetchOpts,signal:AbortSignal.timeout(REPLY_WAIT_MS)})});
+  return result.kind==="done";
+ }
  async function send(row:Row,action:string,extraBody:Record<string,string>={},key=""){
   if(sending.current)return;
   sending.current=true;setNote({from:"x2",key:"pending"});setPressed({caseId:row.caseId,key});
@@ -224,10 +233,15 @@ export default function TriageQueueWorkspace(){
     catch{/* sent again unchanged */}
    }
    // Still no answer: the list is read again so the row shows whether the step was recorded. The command id is kept for an unchanged repeat.
-   if(!r){await load(true);announce("x2","lost");return;}
+   if(!r){await load(true);if(key==="lookE")announce("c","lookNotTold");else announce("x2","lost");return;}
    clientIntents.settle(intent,r.status);
    // The answer is read in full even when only its status matters: left unread, the request stays open until the wait above ends it.
    const answer=await r.text().catch(()=>"");
+   if(r.status===200&&key==="lookE"){
+    let revision=row.revision+1;try{revision=(JSON.parse(answer) as {revision?:number}|null)?.revision??revision;}catch{/* a first look moves the case on by one */}
+    const told=await tellDoctor(row,revision,extraBody.rationale);
+    await load(true);announce("c",told?"lookTold":"lookNotTold");return;
+   }
    if(r.status===200){await load(true);announce(begin?"x2":"c",begin?"started":"done");return;}
    if(r.status===412){await load(true);announce("t","changed");return;}
    if(r.status===401||r.status===403){announce("t",r.status===401?"session":"noRight");return;}

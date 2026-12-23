@@ -2,7 +2,7 @@
 import { ApiError } from '../../../api/client';
 import type { Ctx, DocData, FormWire, HomeWire, Outcome, ScreenMap, Tone, WireRow } from '../types';
 import { hospitalToday, join, showDate, showDateTime, stepKey } from '../util';
-import { METHOD, PATIENT, REFERENCE, amount, bill, codeWords, currency, docNo, endOfDay, missing, money, n, onePatient, pick, rawOf, readable, reference, refuse, rowsOf, s, say, seg, send, short, tenderName, tenderOf, type Money, type Rec } from './kit';
+import { METHOD, PATIENT, REFERENCE, amount, bill, codeWords, currency, docNo, endOfDay, missing, money, n, nameOf, nameless, onePatient, pick, rawOf, readable, reference, refuse, rowsOf, s, say, seg, send, short, tenderName, tenderOf, type Money, type Rec } from './kit';
 
 const NOT_PRINTED = 'Printed and signed copies are made on the hospital computer, which gives each its number.|Les copies imprimées et signées se font sur l’ordinateur de l’hôpital, qui leur donne un numéro.';
 
@@ -17,7 +17,7 @@ const categoryName = (code: unknown, ctx: Ctx) => pick(CATEGORY[s(code)]?.[1] ??
 const VISIT: Record<string, string> = { INPATIENT: 'Admitted|Hospitalisé', EMERGENCY: 'Emergency|Urgence', OUTPATIENT: 'Outpatient|Consultation externe' };
 
 export async function unpaid(ctx: Ctx): Promise<WireRow[]> {
-  const [list, m] = await Promise.all([bill<Rec>('worklists/unpaid', { limit: 200 }), money(ctx)]);
+  const [list, m] = await Promise.all([bill<Rec>('worklists/unpaid', { limit: 200 }), money(ctx)]), who = await nameless(rowsOf(list));
   // The hospital says these are not issued: an invoice issued earlier for the same account is paid, and must not be paid again.
   for (const r of rowsOf(list)) if (!s(r.invoiceId)) issued.delete(s(r.rowId));
   return rowsOf(list).map((r) => {
@@ -25,7 +25,7 @@ export async function unpaid(ctx: Ctx): Promise<WireRow[]> {
     const due = m.show(r.patientDueMinor, r.currency);
     return {
       id: s(r.rowId) || s(r.invoiceId) || s(r.accountId),
-      title: s(r.patientName) || `${say(ctx, 'Patient', 'Patient')} ${short(r.patientRef)}`,
+      title: nameOf(who, r.patientRef, ctx, r.patientName),
       sub: join(due, docNo('INV', r.invoiceNumber), s(r.sourceLabel)),
       status: r.emergency === true ? { label: 'Emergency|Urgence', tone: 'bad' } : { label: 'To pay|À payer', tone: 'warn' },
       facts: [
@@ -183,24 +183,27 @@ const PAY: Record<string, { label: string; tone: Tone }> = {
 const REFUND: Record<string, { label: string; tone: Tone }> = {
   REQUESTED: { label: 'Waiting for approval|En attente d’accord', tone: 'warn' }, APPROVED: { label: 'Approved, to pay|Accordé, à payer', tone: 'info' }, REJECTED: { label: 'Refused|Refusé', tone: 'bad' }, SETTLED: { label: 'Refunded|Remboursé', tone: 'plain' },
 };
+/** Kept with the refunds, but no money left the hospital: the payment was recorded and never arrived. */
+const neverCame = (r: Rec) => r.kind === 'NOT_RECEIVED';
+const refundState = (r: Rec): { label: string; tone?: Tone } => (neverCame(r) ? { label: 'Money never received|Argent jamais reçu', tone: 'bad' } : REFUND[s(r.status)] ?? { label: codeWords(r.status) });
 async function payments(ctx: Ctx): Promise<WireRow[]> {
-  const [list, refunds, m] = await Promise.all([bill('payments'), bill('refunds').catch(() => null), money(ctx)]);
+  const [list, refunds, m] = await Promise.all([bill('payments'), bill('refunds').catch(() => null), money(ctx)]), who = await nameless(rowsOf(list));
   const back = new Map(rowsOf(refunds).filter((r) => r.status !== 'REJECTED').map((r) => [s(r.paymentId), r]));
   return rowsOf(list).slice(0, 200).map((p) => {
     const r = back.get(s(p.paymentId));
     return {
-      id: s(p.paymentId), title: s(p.patientName) || `${say(ctx, 'Patient', 'Patient')} ${short(p.patientRef)}`,
+      id: s(p.paymentId), title: nameOf(who, p.patientRef, ctx, p.patientName),
       sub: join(docNo('RC', p.receiptNumber), m.show(p.amountMinor, p.currency), tenderName(p.tenderCode, ctx.lang), showDateTime(s(p.createdAt), ctx.lang)),
-      status: r ? REFUND[s(r.status)] : PAY[s(p.status)] ?? { label: codeWords(p.status) },
+      status: r ? refundState(r) : PAY[s(p.status)] ?? { label: codeWords(p.status) },
       facts: [['Amount|Montant', m.show(p.amountMinor, p.currency)], ['For|Pour', rowsOf(p.categories).map((c) => categoryName(c.category, ctx)).join(', ')], ['Transaction number|Numéro de transaction', s(p.externalRef)],
-        ['Refund asked|Remboursement demandé', r ? m.show(r.amountMinor, r.currency) : ''], ['Reason|Motif', s(r?.reason)]],
+        ['Refund asked|Remboursement demandé', r && !neverCame(r) ? m.show(r.amountMinor, r.currency) : ''], ['Reason|Motif', s(r?.reason)]],
       raw: { ...p, refund: r ?? null },
     };
   });
 }
 async function refundDoc(ctx: Ctx, r: Rec, name?: string): Promise<DocData> {
   const m = await money(ctx);
-  return { facts: [['Patient|Patient', name ?? ''], ['Amount|Montant', m.show(r.amountMinor, r.currency)], ['Reason|Motif', s(r.reason)], ['State|État', REFUND[s(r.status)]?.label ?? ''], ['Asked|Demandé le', showDateTime(s(r.requestedAt), ctx.lang)], ['Paid out|Payé le', showDateTime(s(r.settledAt), ctx.lang)], ['Paid to|Payé à', s(r.settlementRef)], ['Note|Note', s(r.decisionNote)]], text: [pick(NOT_PRINTED, ctx.lang)] };
+  return { facts: [['Patient|Patient', name ?? ''], ['Amount|Montant', m.show(r.amountMinor, r.currency)], ['Reason|Motif', s(r.reason)], ['State|État', refundState(r).label], ['Asked|Demandé le', showDateTime(s(r.requestedAt), ctx.lang)], ['Paid out|Payé le', neverCame(r) ? '' : showDateTime(s(r.settledAt), ctx.lang)], ['Paid to|Payé à', neverCame(r) ? '' : s(r.settlementRef)], ['Note|Note', s(r.decisionNote)]], text: [pick(NOT_PRINTED, ctx.lang)] };
 }
 const refundOf = (row: WireRow | null) => (rawOf(row).refund ?? null) as Rec | null;
 const confirmed = (row: WireRow) => rawOf(row).status === 'CONFIRMED';
@@ -306,8 +309,8 @@ export const SCREENS: ScreenMap = {
     rowActions: {
       'Payment receipt': { kind: 'doc', when: confirmed, load: (ctx, row) => receiptDoc(ctx, row!.id, row!.title) },
       'Print receipt': { kind: 'doc', when: confirmed, load: (ctx, row) => receiptDoc(ctx, row!.id, row!.title) },
-      'Credit note and refund': { kind: 'doc', when: (r) => !!refundOf(r), load: (ctx, row) => refundDoc(ctx, refundOf(row)!, row!.title) },
-      'Cash payment authorization': { kind: 'doc', when: (r) => ['APPROVED', 'SETTLED'].includes(s(refundOf(r)?.status)), load: (ctx, row) => refundDoc(ctx, refundOf(row)!, row!.title) },
+      'Credit note and refund': { kind: 'doc', when: (r) => !!refundOf(r) && !neverCame(refundOf(r)!), load: (ctx, row) => refundDoc(ctx, refundOf(row)!, row!.title) },
+      'Cash payment authorization': { kind: 'doc', when: (r) => ['APPROVED', 'SETTLED'].includes(s(refundOf(r)?.status)) && !neverCame(refundOf(r)!), load: (ctx, row) => refundDoc(ctx, refundOf(row)!, row!.title) },
       'Exit pass': missing('The exit pass is checked against the whole account and printed on the hospital computer.|Le bon de sortie est vérifié sur tout le compte et imprimé sur l’ordinateur de l’hôpital.'),
       'Ask for a refund': {
         when: (r) => confirmed(r) && !refundOf(r),
@@ -340,15 +343,15 @@ export const SCREENS: ScreenMap = {
           const p = by.get(s(r.paymentId));
           return {
             id: s(r.refundId), title: s(p?.patientName) || `${say(ctx, 'Refund', 'Remboursement')} ${short(r.refundId)}`, sub: join(m.show(r.amountMinor, r.currency), docNo('RC', p?.receiptNumber), s(r.reason)),
-            status: REFUND[s(r.status)] ?? { label: codeWords(r.status) },
-            facts: [['Asked|Demandé le', showDateTime(s(r.requestedAt), ctx.lang)], ['Paid out|Payé le', showDateTime(s(r.settledAt), ctx.lang)], ['Paid to|Payé à', s(r.settlementRef)], ['Note|Note', s(r.decisionNote)]], raw: r,
+            status: refundState(r),
+            facts: [['Asked|Demandé le', showDateTime(s(r.requestedAt), ctx.lang)], ['Paid out|Payé le', neverCame(r) ? '' : showDateTime(s(r.settledAt), ctx.lang)], ['Paid to|Payé à', neverCame(r) ? '' : s(r.settlementRef)], ['Note|Note', s(r.decisionNote)]], raw: r,
           };
         });
       },
     },
     rowActions: {
       'Payment receipt': { kind: 'doc', load: (ctx, row) => receiptDoc(ctx, s(rawOf(row).paymentId), row!.title) },
-      'Cash payment authorization': { kind: 'doc', when: (r) => ['APPROVED', 'SETTLED'].includes(s(rawOf(r).status)), load: (ctx, row) => refundDoc(ctx, rawOf(row), row!.title) },
+      'Cash payment authorization': { kind: 'doc', when: (r) => ['APPROVED', 'SETTLED'].includes(s(rawOf(r).status)) && !neverCame(rawOf(r)), load: (ctx, row) => refundDoc(ctx, rawOf(row), row!.title) },
       'Pay the refund': {
         when: (r) => rawOf(r).status === 'APPROVED',
         submit: async ({ values, row, key, ctx }) => {

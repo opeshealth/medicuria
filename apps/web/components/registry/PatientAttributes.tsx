@@ -1,4 +1,5 @@
 "use client";
+import {SIGN_IN_AGAIN,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {clientIntents,requestIntent,uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {containDialogFocus,focusDialogCancel} from "../../lib/ui/dialog";
@@ -41,7 +42,8 @@ export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{p
  const ready=loadedFor===patientId&&!failed&&!denied.current;
  const validItems=(value:unknown):value is {items:AttributeItem[]}=>!!value&&typeof value==="object"&&Array.isArray((value as {items:unknown}).items)&&(value as {items:AttributeItem[]}).items.every(item=>item&&uuid.test(item.attributeId)&&ATTRIBUTE_KINDS.includes(item.kind)&&!!item.fields&&typeof item.fields==="object"&&Object.values(item.fields).every(field=>typeof field==="string"));
  const scrub=()=>{generation.current++;denied.current=true;setLoadedFor(null);setItems(null);setCodes([]);setF(EMPTY_FORM);setWhy("");setNotice("");setFailed(true);command.current=null;leaveAction.current=null;dialog.current?.close();};
- const rejected=(status:number)=>{if([401,403,404].includes(status)){scrub();return true;}return false;};
+ const rejected=(status:number)=>{if(status===401){setNotice(SIGN_IN_AGAIN[lang]);setFailed(f=>f||loadedFor!==patientId);return true;}if([403,404].includes(status)){scrub();return true;}return false;};
+ useForgetOnNewPerson(scrub);
  const load=useCallback(async()=>{
   const id=patientId,epoch=++generation.current;setLoadedFor(null);setItems(null);
   const r=await bff<{items:AttributeItem[]}>("registry","GET","attributes/"+id);

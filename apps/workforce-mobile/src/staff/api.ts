@@ -64,7 +64,13 @@ export async function mxFindEntry(entryId: string): Promise<MxQueueRow> {
   return row;
 }
 export async function mxQueueAction(row: MxQueueRow, action: 'CALL' | 'NO_ANSWER' | 'START' | 'COMPLETE' | 'REMOVE', reason?: string): Promise<{ entryId: string; state: string; revision: number }> {
-  return mx.command('clinical', 'POST', `triage/consultation-queue/${seg(row.entryId)}`, { action, expectedRevision: row.revision, ...(reason ? { reason } : {}) });
+  return mx.command<{ entryId: string; state: string; revision: number }>('clinical', 'POST', `triage/consultation-queue/${seg(row.entryId)}`, { action, expectedRevision: row.revision, ...(reason ? { reason } : {}) }).catch((e: unknown) => {
+    // Only who started a consultation may finish it; the general words for a 409 would not say so.
+    if (e instanceof ApiError && (e.data as { code?: string } | null)?.code === 'started_by_colleague') {
+      throw new ApiError(e.status, say('A colleague started this consultation: they finish it, or you take it over on the hospital computer.', 'Un collègue a commencé cette consultation : il la termine, ou vous la reprenez sur l’ordinateur de l’hôpital.'), e.data);
+    }
+    throw e;
+  });
 }
 
 const COLOURS: Acuity[] = ['red', 'orange', 'yellow', 'green', 'blue'];

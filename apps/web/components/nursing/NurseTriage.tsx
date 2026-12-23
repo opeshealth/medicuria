@@ -166,7 +166,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  const [sel,setSel]=useState<string>(""),[starting,setStarting]=useState(""),[form,setForm]=useState<Form>(blank()),[busy,setBusy]=useState(false),[bad,setBad]=useState<string>("");
  // Signs that could not be measured (with the reason), and unusual values the nurse confirmed.
  const [why,setWhy]=useState<NotMeasured>({}),[sure,setSure]=useState<string[]>([]);
- const ledger=useRef(commandLedger(()=>uuidV4())),done=useRef(new Set<string>()),measured=useRef(new Map<string,Record<string,string>>()),revs=useRef(new Map<string,number>()),flagged=useRef(new Set<string>());
+ const ledger=useRef(commandLedger(()=>uuidV4())),done=useRef(new Set<string>()),measured=useRef(new Map<string,Record<string,string>>()),revs=useRef(new Map<string,number>()),flagged=useRef(new Set<string>()),marked=useRef(new Set<string>());
  const stepKey=(caseId:string,st:TriageStep)=>caseId+"|"+st.action+"|"+JSON.stringify(st.extra??null);
  const signed=useSignedCases(true);
  // <total-nurse-3> begin: "Triage again" opens the drawn repeat triage card for a triaged patient (M03-S04 opens it from ?case=).
@@ -307,8 +307,11 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
   const steps=begun(r)?[]:pre(r,danger).filter(st=>!done.current.has(stepKey(r.caseId,st)));
   if(!steps.length)return known;
   const result=await sendTriageSteps({ledger:ledger.current,caseId:r.caseId,revision:known,screen:"M03-S01",steps,post:post(r.patientId,r.caseId),
-   onStepDone:(st,receipt)=>{done.current.add(stepKey(r.caseId,st));if(st.action==="FIRST_LOOK"&&st.extra?.text==="EMERGENCY")flagged.current.add(r.caseId);revs.current.set(r.caseId,receipt.revision);}});
-  if(result.kind==="done"){revs.current.set(r.caseId,result.revision);void load();return result.revision;}
+   onStepDone:(st,receipt)=>{done.current.add(stepKey(r.caseId,st));if(st.action==="FIRST_LOOK"&&st.extra?.text==="EMERGENCY")marked.current.add(r.caseId);revs.current.set(r.caseId,receipt.revision);}});
+  if(result.kind==="done")revs.current.set(r.caseId,result.revision);
+  // A first look that finds an emergency marks the case but alerts nobody: the escalation tells the doctor, at once, also when a later step was refused.
+  if(danger&&marked.current.has(r.caseId)&&!flagged.current.has(r.caseId)&&r.manualEscalation!==true)await escalateNow(r,danger);
+  if(result.kind==="done"){void load();return Math.max(result.revision,revs.current.get(r.caseId)??0);}
   explain(result);void load();return null;
  }
  function explain(result:{kind:string;status?:number;code?:string|null}){
@@ -371,11 +374,12 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
   try{
    const danger=form.ds==="none"?"":t.dangerOpts[DANGER.indexOf(form.ds as typeof DANGER[number])];
    // The Emergency priority itself is the first look when no danger sign was ticked, so the queue and the doctor see an emergency.
-   const emergency=form.ac===(emergencyLabel?.code??"EMERGENCY"),begunBefore=begun(row);
+   const emergency=form.ac===(emergencyLabel?.code??"EMERGENCY");
    const revision=await preSteps(row,danger||(emergency?t.emergencyPriority:""));
    if(revision===null)return;
-   // The assessment had already begun: a first look is no longer possible, so the emergency is raised as an escalation, which also tells the doctor.
-   const raise=emergency&&begunBefore&&!urgent(row)&&row.manualEscalation!==true&&!flagged.current.has(row.caseId);
+   // Once the assessment has begun a first look is no longer possible: the emergency is raised as an escalation, which tells the doctor. So is one whose alert
+   // did not go through right after the first look.
+   const raise=emergency&&(!urgent(row)||marked.current.has(row.caseId))&&row.manualEscalation!==true&&!flagged.current.has(row.caseId);
    const n=t.narrative,al=form.al==="none"?t.noAllergy:form.al==="penicillin"?t.penicillin:t.otherAllergy;
    const text=[[n.arrived,t.arrivedOpts[Number(form.arr)]],[n.main,form.cc.trim()],[n.since,form.since.trim()],[n.danger,form.ds==="none"?t.none:danger],[n.allergies,al],
     [n.pregnant,pregnancyAsked?({no:t.no,yes:t.yes,unknown:t.notKnown} as Record<string,string>)[form.pg]:""],[n.notes,form.tn.trim()],

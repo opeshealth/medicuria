@@ -18,18 +18,18 @@ try{
  // Only framework navigation is substituted; the real OperationsWorkbench,
  // specialized panels, language synchronization and existing CSS are compiled.
  await writeFile(link,`const React=require(${JSON.stringify(reactRoot)});module.exports=React.forwardRef(function Link({children,onClick,...props},ref){return React.createElement("a",{...props,ref,onClick:event=>{onClick?.(event);event.preventDefault();}},children);});`);
- await writeFile(navigation,'exports.usePathname=()=>window.location.pathname;exports.useRouter=()=>({refresh(){}});');
+ await writeFile(navigation,'exports.usePathname=()=>window.location.pathname;exports.useSearchParams=()=>new URLSearchParams(window.location.search);exports.useParams=()=>({});const router={refresh(){},push(){},replace(){},prefetch(){}};exports.useRouter=()=>router;');
  await writeFile(entry,`
 import React from "react";
 import {createRoot} from "react-dom/client";
-import {BillingWorkbench} from "@workbench/m19/BillingWorkbench.tsx";
+import {BillingWorkbench} from "@workbench/billing-and-cashier/BillingWorkbench.tsx";
 import {DrawnInsurance} from "@workbench/billing-and-cashier/cx/InsuranceRoute.tsx";
 import {PrivacyWorkbench} from "@workbench/privacy/PrivacyWorkbench.tsx";
-import {ScreensWorkbench} from "@workbench/m33/ScreensWorkbench.tsx";
-import {GrantAdminWorkbench} from "@workbench/m33/GrantAdminWorkbench.tsx";
+import {ScreensWorkbench} from "@workbench/identity-and-access/ScreensWorkbench.tsx";
+import {GrantAdminWorkbench} from "@workbench/identity-and-access/GrantAdminWorkbench.tsx";
 import {AuditWorkbench} from "@workbench/audit/AuditWorkbench.tsx";
 import {IntegrationWorkbench} from "@workbench/integrations/IntegrationWorkbench.tsx";
-import {M36Workbench} from "@workbench/m36/M36Workbench.tsx";
+import {M36Workbench} from "@workbench/devices-and-gateways/M36Workbench.tsx";
 import {NotificationWorkbench} from "@workbench/notifications/NotificationWorkbench.tsx";
 import {AnFrame} from "@workbench/analytics/ui.tsx";
 import {NutritionFrame} from "@workbench/nutrition/ui.tsx";
@@ -48,7 +48,7 @@ const hosts=[
 ];
 createRoot(document.getElementById("root")).render(hosts[Number(new URL(location.href).searchParams.get("host"))]);
 `);
- await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},resolve:{extensions:[".tsx",".ts",".mjs",".js"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{"@workbench":path.join(root,"apps/web/components"),react:reactRoot,"react-dom":reactDomRoot,"next/link$":link,"next/navigation$":navigation}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
+ await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js"},plugins:[new webpack.optimize.LimitChunkCountPlugin({maxChunks:1})],module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},resolve:{extensions:[".tsx",".ts",".mjs",".js"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{"@workbench":path.join(root,"apps/web/components"),react:reactRoot,"react-dom":reactDomRoot,"next/link$":link,"next/navigation$":navigation}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
 
 

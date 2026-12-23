@@ -5065,7 +5065,7 @@
   {
    "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalEventRelay.java",
    "kind": "duration",
-   "text": "Duration.ofMinutes(30)",
+   "text": "Duration.ofMinutes(5)",
    "count": 1,
    "category": "technical_timeout",
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
@@ -5090,7 +5090,7 @@
    "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalEventRelay.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 1,
+   "count": 2,
    "category": "technical_timeout",
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
   },
@@ -5813,6 +5813,22 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "Read bound of the pharmacy's list of prescriptions without a quantity: the last 7 days, at most 200 rows, so the page stays bounded; nothing is kept or removed by it."
+  },
+  {
+   "file": "services/reliability-core/src/main/resources/application.yml",
+   "kind": "time_zone",
+   "text": "${MEDICURIA_RELIABILITY_FACILITY_ZONE:Africa/Douala}",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Platform default time zone (AGENTS section 4); the installation value MEDICURIA_FACILITY_TIME_ZONE wins."
+  },
+  {
+   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/LogicalBackupService.java",
+   "kind": "duration",
+   "text": "minusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (the backup time of the day before), not a chosen duration."
   }
  ]
 }

@@ -39,7 +39,7 @@ test("prescriptions the pharmacy did not receive are listed with the reason and 
 
 test("the administrator holds the two rights of the list, and no patient list comes with them",()=>{
  const rows=read("deploy/synthetic/init/pilot-roles.catalog").split("\n");
- assert.ok(rows.includes("itadmin|clinical|aggregate|clinical:hand_offs,incident:report,incident:read"));assert.ok(rows.includes("itadmin|pharmacy||pharmacy.admin_request.handle"));
+ assert.ok(rows.includes("itadmin|clinical|aggregate|clinical:hand_offs,incident:report,incident:read,observation:settings_manage"));assert.ok(rows.includes("itadmin|pharmacy||pharmacy.admin_request.handle"));
 });
 
 // A right that a service does not know is left out by it: the person then lacks it without anybody noticing. So the two lists are compared here.

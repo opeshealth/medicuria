@@ -5241,11 +5241,64 @@
   "effect": "after approval by a second person",
   "state": "working",
   "clinical": true,
-  "basis": "Drawing 3-nurse (Give medicines, Witness). Optional key bedsideWitnessPin of the reviewed M09 administration policy, stored per tenant. Switched off, the witness confirms from their own sign-in. Whether a dose needs a witness, and that the witness is another person, is never a setting.",
+  "basis": "Drawing 3-nurse (Give medicines, Witness). Optional key bedsideWitnessPin of the reviewed M09 administration policy, stored per tenant. Switched off, the witness confirms from their own sign-in. Whether a controlled medicine needs a witness, and that the witness is another person, is never a setting; the second person for a dose given without scanning is workflowRules.medication.manual_dose_second_person.",
   "helpEn": "The PIN is checked by the sign-in service and is never stored.",
   "helpFr": "Le code PIN est vérifié par le service de connexion et n’est jamais enregistré.",
   "web": {
    "read": ""
+  }
+ },
+ {
+  "key": "workflowRules.medication.manual_dose_second_person",
+  "module": "M09",
+  "labelEn": "A second person confirms a dose given without scanning",
+  "labelFr": "Une deuxième personne confirme une dose donnée sans scanner",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/medication.manual_dose_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, as before: without a scan, a second person checks patient, medicine, dose, route and time. A hospital with too few staff on a ward may switch it off; the nurse still states why no scan was made. The database stamps the rule on the check and on the dose record and refuses a dose that does not follow it (V1390). Never a setting: a controlled medicine, and every medicine that the administration policy names, always needs a witness, and the witness is never the person who gives the dose. Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules; medication_dose_checks; medication_dose_records",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): a dose given without scanning needs a second person before it is given. Off: the nurse states why no scan was made and goes on alone. A controlled medicine always needs a witness.",
+  "helpFr": "Activé (défaut) : une dose donnée sans scanner est confirmée par une deuxième personne avant d’être donnée. Désactivé : l’infirmier indique pourquoi il n’a pas scanné et continue seul. Un stupéfiant exige toujours un témoin.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "medication_manual_dose_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "medication.manual_dose_second_person"
+    }
+   }
   }
  },
  {
@@ -15455,7 +15508,7 @@
   "permission": "m24:roster_manage",
   "effect": "immediate",
   "clinical": false,
-  "basis": "Drawing 9 Leave settings 'Days earned a year'. 18 working days (1.5 a month) is the Cameroon Labour Code minimum; each hospital or agreement may grant more.",
+  "basis": "Drawing 9 Leave settings 'Days earned a year'. 18 working days (1.5 a month) is the Cameroon Labour Code minimum; each hospital or agreement may grant more. Read when a paid leave type is added without a rate of its own (one twelfth a month); types that exist keep theirs.",
   "state": "working",
   "web": {
    "read": "/api/hr/proxy/facility-settings"
@@ -15478,7 +15531,7 @@
   "permission": "m24:roster_manage",
   "effect": "immediate",
   "clinical": false,
-  "basis": "Drawing 9 Leave settings 'Notice before leave'. Fifteen days is common hospital practice for planned leave so the roster can be covered.",
+  "basis": "Drawing 9 Leave settings 'Notice before leave'. Fifteen days is common hospital practice for planned leave so the roster can be covered. A request asked later is marked for the person who decides; nothing is refused.",
   "state": "working",
   "web": {
    "read": "/api/hr/proxy/facility-settings"
@@ -15501,7 +15554,7 @@
   "permission": "m24:roster_manage",
   "effect": "immediate",
   "clinical": false,
-  "basis": "Drawing 9 Leave settings 'Cover on duty'. At least one person per shift; department-level minimums remain in the coverage requirements register.",
+  "basis": "Drawing 9 Leave settings 'Cover on duty'. At least one person per shift; department-level minimums remain in the coverage requirements register and come first. The roster check warns on the days a shift is planned; it refuses no roster.",
   "state": "working",
   "web": {
    "read": "/api/hr/proxy/facility-settings"
@@ -15597,30 +15650,6 @@
   "approval": "two-person",
   "clinical": false,
   "basis": "Severance tier of the collective agreement. No shipped value (owner decision 2026-12-19): the hospital sets it . A change is a proposal until a second, independent person approves it (POST .../facility-settings/{key}/decision). Until then it shows as 'to be set by the hospital'. A final settlement that owes end-of-service pay is refused with setting_not_approved until all three tiers are set.",
-  "state": "working",
-  "web": {
-   "read": "/api/hr/proxy/facility-settings"
-  }
- },
- {
-  "key": "cac_rate_bp",
-  "module": "M24",
-  "labelEn": "CAC (council surcharge on income tax), % of IRPP, in hundredths of a percent (to be set by the hospital)",
-  "labelFr": "CAC (centimes additionnels communaux), % de l’IRPP, en centièmes de pour cent (à fixer par l’hôpital)",
-  "type": "INTEGER",
-  "default": null,
-  "min": 0,
-  "max": 10000,
-  "scope": "facility",
-  "ownerService": "hr-payroll-core",
-  "readApi": "GET /api/v1/hr/facility-settings",
-  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
-  "screenId": "M24-S03",
-  "permission": "m24:roster_manage",
-  "effect": "immediate",
-  "approval": "two-person",
-  "clinical": false,
-  "basis": "CAC rate. No shipped value (owner decision 2026-12-19): the hospital sets it with its accountant. A change is a proposal until a second, independent person approves it (POST .../facility-settings/{key}/decision). Until then it shows as 'to be set by the hospital'.",
   "state": "working",
   "web": {
    "read": "/api/hr/proxy/facility-settings"
@@ -19091,7 +19120,7 @@
   "labelEn": "How long an emergency access lasts (minutes)",
   "labelFr": "Durée d'un accès d'urgence (minutes)",
   "type": "integer",
-  "default": 60,
+  "default": 30,
   "min": 5,
   "max": 1440,
   "scope": "facility",
@@ -19101,12 +19130,12 @@
   "screenId": "M33-S06",
   "permission": "m33:read",
   "effect": "immediate",
-  "basis": "Drawing 15 Settings page (15-administration-it.html setupPage, spec.settings): a setter changes the value with a reason and a second person approves it (staff-signin V434). The drawing's value is the install default.",
+  "basis": "Drawing 15 Settings page (15-administration-it.html setupPage, spec.settings): a setter changes the value with a reason and a second person approves it (staff-signin V434). The drawing's value is the install default. The install default is 30 minutes, the length every emergency access really had (staff-signin V440), not the 60 of the drawing.",
   "table": "medicuria_signin.admin_settings.emergency_access_minutes",
   "state": "working",
   "clinical": false,
-  "noteEn": "Stored and changed here. Services that act on it (break-glass expiry, backup job, offline sync, display) do not read it yet.",
-  "noteFr": "Enregistré et modifié ici. Les services qui l'appliquent (fin d'accès d'urgence, sauvegarde, hors ligne, affichage) ne le lisent pas encore.",
+  "noteEn": "Copied by staff sign-in to the identity database, where a new emergency access gets this length (administration_settings_v1.sql). A running access keeps its own.",
+  "noteFr": "Copié par la connexion du personnel dans la base des identités, où un nouvel accès d'urgence reçoit cette durée (administration_settings_v1.sql). Un accès en cours garde la sienne.",
   "web": {
    "read": ""
   }
@@ -19131,84 +19160,8 @@
   "table": "medicuria_signin.admin_settings.access_review_months",
   "state": "working",
   "clinical": false,
-  "noteEn": "Stored and changed here. Services that act on it (break-glass expiry, backup job, offline sync, display) do not read it yet.",
-  "noteFr": "Enregistré et modifié ici. Les services qui l'appliquent (fin d'accès d'urgence, sauvegarde, hors ligne, affichage) ne le lisent pas encore.",
-  "web": {
-   "read": ""
-  }
- },
- {
-  "key": "m33.adminSettings.backupTime",
-  "module": "M33",
-  "labelEn": "Nightly backup time",
-  "labelFr": "Heure de la sauvegarde nocturne",
-  "type": "time",
-  "default": "02:00",
-  "scope": "facility",
-  "ownerService": "staff-signin",
-  "readApi": "GET /internal/workforce/settings",
-  "writeApi": "POST /internal/workforce/settings/proposals",
-  "screenId": "M33-S06",
-  "permission": "m33:read",
-  "effect": "immediate",
-  "basis": "Drawing 15 Settings page (15-administration-it.html setupPage, spec.settings): a setter changes the value with a reason and a second person approves it (staff-signin V434). The drawing's value is the install default.",
-  "table": "medicuria_signin.admin_settings.backup_time",
-  "state": "working",
-  "clinical": false,
-  "noteEn": "Stored and changed here. Services that act on it (break-glass expiry, backup job, offline sync, display) do not read it yet.",
-  "noteFr": "Enregistré et modifié ici. Les services qui l'appliquent (fin d'accès d'urgence, sauvegarde, hors ligne, affichage) ne le lisent pas encore.",
-  "web": {
-   "read": ""
-  }
- },
- {
-  "key": "m33.adminSettings.backupKeepDays",
-  "module": "M33",
-  "labelEn": "Keep backups for (days)",
-  "labelFr": "Conserver les sauvegardes (jours)",
-  "type": "integer",
-  "default": 30,
-  "min": 1,
-  "max": 3650,
-  "scope": "facility",
-  "ownerService": "staff-signin",
-  "readApi": "GET /internal/workforce/settings",
-  "writeApi": "POST /internal/workforce/settings/proposals",
-  "screenId": "M33-S06",
-  "permission": "m33:read",
-  "effect": "immediate",
-  "basis": "Drawing 15 Settings page (15-administration-it.html setupPage, spec.settings): a setter changes the value with a reason and a second person approves it (staff-signin V434). The drawing's value is the install default.",
-  "table": "medicuria_signin.admin_settings.backup_keep_days",
-  "state": "working",
-  "clinical": false,
-  "noteEn": "Stored and changed here. Services that act on it (break-glass expiry, backup job, offline sync, display) do not read it yet.",
-  "noteFr": "Enregistré et modifié ici. Les services qui l'appliquent (fin d'accès d'urgence, sauvegarde, hors ligne, affichage) ne le lisent pas encore.",
-  "web": {
-   "read": ""
-  }
- },
- {
-  "key": "m33.adminSettings.offlineHours",
-  "module": "M33",
-  "labelEn": "Longest offline work (hours)",
-  "labelFr": "Durée hors ligne maximale (heures)",
-  "type": "integer",
-  "default": 24,
-  "min": 1,
-  "max": 720,
-  "scope": "facility",
-  "ownerService": "staff-signin",
-  "readApi": "GET /internal/workforce/settings",
-  "writeApi": "POST /internal/workforce/settings/proposals",
-  "screenId": "M33-S06",
-  "permission": "m33:read",
-  "effect": "immediate",
-  "basis": "Drawing 15 Settings page (15-administration-it.html setupPage, spec.settings): a setter changes the value with a reason and a second person approves it (staff-signin V434). The drawing's value is the install default.",
-  "table": "medicuria_signin.admin_settings.offline_hours",
-  "state": "working",
-  "clinical": false,
-  "noteEn": "Stored and changed here. Services that act on it (break-glass expiry, backup job, offline sync, display) do not read it yet.",
-  "noteFr": "Enregistré et modifié ici. Les services qui l'appliquent (fin d'accès d'urgence, sauvegarde, hors ligne, affichage) ne le lisent pas encore.",
+  "noteEn": "Copied by staff sign-in to the identity database. When the months have passed, the administrators who can start an access review get a message.",
+  "noteFr": "Copié par la connexion du personnel dans la base des identités. Une fois les mois passés, les administrateurs qui peuvent lancer une revue des accès reçoivent un message.",
   "web": {
    "read": ""
   }
@@ -19235,8 +19188,8 @@
   "table": "medicuria_signin.admin_settings.default_language",
   "state": "working",
   "clinical": false,
-  "noteEn": "Stored and changed here. Services that act on it (break-glass expiry, backup job, offline sync, display) do not read it yet.",
-  "noteFr": "Enregistré et modifié ici. Les services qui l'appliquent (fin d'accès d'urgence, sauvegarde, hors ligne, affichage) ne le lisent pas encore.",
+  "noteEn": "Read by staff sign-in for the messages it writes (a new staff account, an approval). The web and phone apps have their own language and time zone settings.",
+  "noteFr": "Lu par la connexion du personnel pour les messages qu'elle écrit (nouveau compte, approbation). Le web et les téléphones ont leurs propres réglages de langue et de fuseau.",
   "web": {
    "read": ""
   }
@@ -19259,8 +19212,8 @@
   "table": "medicuria_signin.admin_settings.time_zone",
   "state": "working",
   "clinical": false,
-  "noteEn": "Stored and changed here. Services that act on it (break-glass expiry, backup job, offline sync, display) do not read it yet.",
-  "noteFr": "Enregistré et modifié ici. Les services qui l'appliquent (fin d'accès d'urgence, sauvegarde, hors ligne, affichage) ne le lisent pas encore.",
+  "noteEn": "Read by staff sign-in for the messages it writes (a new staff account, an approval). The web and phone apps have their own language and time zone settings.",
+  "noteFr": "Lu par la connexion du personnel pour les messages qu'elle écrit (nouveau compte, approbation). Le web et les téléphones ont leurs propres réglages de langue et de fuseau.",
   "web": {
    "read": ""
   }
@@ -20326,8 +20279,8 @@
  {
   "key": "device_session_minutes",
   "module": "M38",
-  "labelEn": "Suggested session length when a device is registered, in minutes",
-  "labelFr": "Durée de session proposée à l'enregistrement d'un appareil, en minutes",
+  "labelEn": "Longest time a device works without the server, in minutes (also suggested when it is registered)",
+  "labelFr": "Durée maximale de travail d'un appareil sans le serveur, en minutes (aussi proposée à son enregistrement)",
   "type": "INTEGER",
   "default": 480,
   "min": 5,
@@ -20901,6 +20854,28 @@
   "permission": "m40:policy_manage",
   "effect": "immediate",
   "basis": "Shipped default for the logical backup schedule and retention; the facility sets its own",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "backup_night_minute",
+  "module": "M40",
+  "labelEn": "Start of the nightly backup (minutes after midnight, 120 = 02:00)",
+  "labelFr": "Début de la sauvegarde de nuit (minutes après minuit, 120 = 02:00)",
+  "type": "INTEGER",
+  "default": 120,
+  "min": 0,
+  "max": 1439,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Drawing 15 Settings page: nightly backup at 02:00. Automatic backups a day or more apart start at this time of the hospital",
   "state": "working",
   "web": {
    "read": "/api/reliability/proxy/facility-settings"

@@ -52,6 +52,16 @@ class StaffNoticeSenderTest {
     assertEquals("3 accès d’urgence à examiner", StaffNoticeSender.text(of.apply("DUE", 3), true, zone).title());
   }
 
+  @Test void theAdministratorReadsThatItIsTimeToReviewAllAccess() {
+    java.util.function.Function<String, StaffNoticeSender.Notice> of = months -> new StaffNoticeSender.Notice(MESSAGE, UUID.randomUUID(), PERSON, "ACCESS_REVIEW", null, 1, null, "DUE", null, null,
+        null, null, null, null, months);
+    var fr = StaffNoticeSender.text(of.apply("6"), true, java.time.ZoneOffset.UTC);
+    assertEquals("Il est temps de revoir tous les accès", fr.title());
+    assertTrue(fr.body().startsWith("Tous les accès sont revus tous les 6 mois."), fr.body());
+    assertEquals("/workforce/access/access-reviews-and-revocation", fr.link());
+    assertTrue(StaffNoticeSender.text(of.apply("1"), false, java.time.ZoneOffset.UTC).body().startsWith("All access is reviewed every month."));
+  }
+
   @Test void oneMessageIsSentWithItsOwnIdAndEveryFailureIsTriedAgain() throws Exception {
     var status = new AtomicInteger(201); var tokens = new AtomicInteger(); List<String> bodies = Collections.synchronizedList(new ArrayList<>());
     var web = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);

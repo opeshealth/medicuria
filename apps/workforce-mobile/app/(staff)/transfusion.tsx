@@ -6,8 +6,9 @@ import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { getWardPatients, type WardAdmission } from '../../src/ward/api';
-import { getOpenReactions, listUnits, shortRecord, type OpenReaction, type Unit } from '../../src/transfusion/api';
+import { getOpenReactions, listUnits, type OpenReaction, type Unit } from '../../src/transfusion/api';
 import { txError, useTxT } from '../../src/transfusion/i18n';
+import { usePatientNumbers } from '../../src/reception/numbers';
 
 /**
  * Bedside transfusion worklist (M15-S05 / M15-S06): units issued and waiting for the two bedside checks, transfusions running, and open
@@ -38,10 +39,11 @@ export default function TransfusionList() {
     return () => clearInterval(timer);
   }, [load]);
 
+  const no = usePatientNumbers([...(reactions ?? []).map((r) => r.patientRef), ...[...(issued ?? []), ...(running ?? [])].map((u) => u.reservation?.patientRef)]);
   const where = (patient?: string | null) => {
     if (!patient) return t.patientUnknown;
     const bed = beds.find((b) => b.patientId === patient.toLowerCase());
-    return `${t.patient} ${shortRecord(patient)}${bed ? ` · ${bed.ward?.name ?? ''} · ${t.bed} ${bed.bed?.label ?? '—'}` : ''}`;
+    return `${t.patient} ${no(patient)}${bed ? ` · ${bed.ward?.name ?? ''} · ${t.bed} ${bed.bed?.label ?? '—'}` : ''}`;
   };
   const open = (u: { unitId: string }) => { haptic('tap'); router.push({ pathname: '/(staff)/transfusion-unit', params: { id: u.unitId } } as never); };
 

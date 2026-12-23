@@ -14,6 +14,8 @@
  *    (M04, V700), read again after each save. The score is NEWS2 through lib/triage-news, from the last complete set of vital signs.
  * A refused or failed read is said in words inside the drawn block; it is never shown as "nothing to do".
  */
+import {useCurrentStaff} from "../app-shell/CurrentStaff";
+import {handsSince} from "../app-shell/person-now";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {BedMark} from "../ui/BedMark";
 import {WordIcon} from "../ui/WordIcon";
@@ -305,7 +307,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
  const [addReason,setAddReason]=useState("");
  const [addBusy,setAddBusy]=useState(false);
  const [addMsg,setAddMsg]=useState<string|null>(null);
- const obsDraft=useRef<{key:string;draft:CaptureDraft}|null>(null);
+ const staffNow=useCurrentStaff(),obsDraft=useRef<{key:string;draft:CaptureDraft}|null>(null);
  const entryDraft=useRef<{key:string;commandId:string;recordedAt:string}|null>(null);
  const addDraft=useRef<{key:string;commandId:string}|null>(null);
  const escalateKeys=useRef<Record<string,string>>({});
@@ -356,6 +358,9 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
   const boundary=observationSessionBoundary();
   const current=()=>mounted.current&&observationSessionBoundary()===boundary;
   const key=JSON.stringify([pid,enc,k,values]);
+  // The same person after signing in again goes on with the same command ids, so no reading is recorded twice.
+  const begun=obsDraft.current?.draft;
+  if(begun&&begun.boundary!==boundary){const hands=await handsSince(begun.boundary,boundary,staffNow);if(!current())return;if(hands==="wait"){setFormMsg(t.uncertain);return;}if(hands==="same")begun.boundary=boundary;}
   if(!obsDraft.current||obsDraft.current.key!==key||obsDraft.current.draft.boundary!==boundary){
    const s=await read(base+"/summary");
    if(!current())return;
@@ -367,7 +372,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify(cmd)}),current);
   if(!current())return;
   if(result!=="complete"){
-   const refused=typeof result==="number"&&REFUSED.includes(result);
+   const refused=typeof result==="number"&&result!==401&&REFUSED.includes(result);
    if(refused)obsDraft.current=null;
    setFormMsg(refused?t.refused:t.uncertain);return;
   }

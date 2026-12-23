@@ -10,7 +10,7 @@ import { useA11y } from '../a11y/A11yProvider';
 import { space } from '../theme';
 import { HospitalSeal } from '../hospital/HospitalSeal';
 import { openStaffSession, signInWords } from '../medicuria/staffSession';
-import { setLocked } from './locked';
+import { isLocked, setLocked } from './locked';
 import { signOut, useSession } from './session';
 import { staffHome } from './routes';
 
@@ -38,10 +38,14 @@ export function SessionCover() {
         setLocked(false);
         router.dismissAll();
         router.replace({ pathname: '/lock', params: { setup: '1', next: staffHome(null) } } as never);
+      } else if (isLocked()) {
+        // They have just signed in: the PIN is not asked on top of it.
+        setLocked(false);
+        if (router.canGoBack()) router.back(); else router.replace(staffHome(null) as never);
       }
     } catch (e) { setError(signInWords(e, fr)); } finally { setBusy(false); }
   };
-  const leave = async () => { await signOut(); setLocked(false); router.dismissAll(); router.replace('/' as never); };
+  const leave = async () => { await signOut({ told: true }); setLocked(false); router.dismissAll(); router.replace('/' as never); };
 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>

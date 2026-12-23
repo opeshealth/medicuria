@@ -25,7 +25,7 @@ try{
  for(const width of [320,1440])for(const language of ["en","fr"])for(const item of cases){
   await page.setViewportSize({width,height:1000});
   const phone=width<=900,route=screen(item.id).route,open=(value={})=>page.evaluate(value=>window.__scenario(value),{language,route,state:{statuses:item.statuses},...value});
-  await open();await page.locator(`div.shell[lang="${language}"]`).waitFor();
+  await open();await page.locator(`div[lang="${language}"]:has(>[data-shell-header])`).waitFor();
   const draft=page.locator("#draft"),kept=async()=>{assert.equal(await at(),route);assert.equal(await draft.inputValue(),"SYNTHETIC UNSENT");assert.equal(await focused(draft),true);};
   const menu=page.locator("#app-sidebar nav a"),toggle=page.locator('[data-shell-mbar] button[aria-controls="app-sidebar"]'),expanded=value=>page.waitForFunction(value=>document.querySelector('[data-shell-mbar] button[aria-controls="app-sidebar"]').getAttribute("aria-expanded")===value,value);
   // The open page is marked once in the menu, by name and address.

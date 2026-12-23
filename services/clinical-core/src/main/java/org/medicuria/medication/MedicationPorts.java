@@ -13,8 +13,10 @@ import org.medicuria.security.TrustedAccessContext;
 public final class MedicationPorts {
  private MedicationPorts(){}
 
- /** A resolved M30 formulary entry. highAlert follows the ISMP convention as a configuration flag owned by M30, never decided here. */
- public record ResolvedDrug(String display,String formSystem,String formCode,boolean highAlert,boolean active){}
+ /** A resolved M30 formulary entry. highAlert follows the ISMP convention as a configuration flag owned by M30, never decided here; controlled is the restriction CONTROLLED of the entry. */
+ public record ResolvedDrug(String display,String formSystem,String formCode,boolean highAlert,boolean active,boolean controlled){
+  public ResolvedDrug(String display,String formSystem,String formCode,boolean highAlert,boolean active){this(display,formSystem,formCode,highAlert,active,false);}
+ }
 
  public record EntryRoutes(String entryRoute,List<Coding> choices,List<Coding> weightUnits){
   public EntryRoutes(String entryRoute,List<Coding> choices){this(entryRoute,choices,List.of());}

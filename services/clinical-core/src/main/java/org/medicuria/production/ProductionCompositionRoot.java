@@ -412,6 +412,12 @@ public final class ProductionCompositionRoot {
   // The end of a stay ends its medicines and closes the visit in the same transaction.
   var stayEnding=org.medicuria.facility.api.StayEnding.of(new org.medicuria.medication.MedicationStayEnding(a->()->scoped.open(a),medicationServices),new org.medicuria.longitudinal.StayVisits(persistence));
   adt.withStayEnding(stayEnding);deathConfirmations.withStayEnding(stayEnding);bed.withStayEnding(stayEnding);
+  // The emergency room and the records office record deaths too: the medicines stop there as on the ward.
+  emergencyCaseEvents.withStayEnding(stayEnding);
+  registry.recordedDeaths(new org.medicuria.registration.api.RecordedDeaths(){
+   @Override public void stopOrders(java.sql.Connection c,org.medicuria.security.TrustedAccessContext a,java.util.UUID command,java.util.UUID patient,java.time.Instant now)throws java.sql.SQLException{stayEnding.stopMedicines(c,a,command,patient,null,true,now);}
+   @Override public void committed(org.medicuria.security.TrustedAccessContext a,java.util.UUID patient){stayEnding.afterCommit(a,patient);}
+  });
   var medication=new MedicationHttpHandler(bearer,a->()->scoped.open(a),medicationServices,medicationGate,clock).withServicePayment(servicePayment);
   // An allergy change moves the patient's safety revision on: M08 assesses the prescriptions in force again right after it.
   var allergies=new AllergyHttpHandler(bearer,a->()->scoped.open(a),clock,new ModuleGate("M07",env::get),

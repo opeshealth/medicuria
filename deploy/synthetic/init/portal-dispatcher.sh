@@ -13,7 +13,7 @@ PW=$(sed -n 's/^medicuria_portal_dispatcher //p' "$D/helper_roles" | head -n1)
 case "$PW" in ''|*[!0-9A-Za-z]*) echo "portal relay: no login in helper_roles; run init/refresh-personas.sh in the secrets-init container first" >&2; exit 1 ;; esac
 # The password reaches psql on its input, so it is not in any command line.
 {
-printf "\\set pw '%s'\n" "$PW"
+printf '%s\n' "\\set pw '$PW'"
 cat <<'SQL'
 SELECT to_regclass('medicuria_portal.outbox_dispatch') IS NOT NULL AS ready \gset
 \if :ready
@@ -22,7 +22,7 @@ SELECT to_regclass('medicuria_portal.outbox_dispatch') IS NOT NULL AS ready \gse
  SELECT 1/0;
 \endif
 BEGIN;
-SELECT pg_advisory_xact_lock(hashtextextended('medicuria_portal_dispatcher',0)) \g /dev/null
+SELECT pg_advisory_xact_lock(hashtextextended('medicuria_portal_dispatcher',0))::text AS locked \gset
 DO $$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_portal_dispatcher') THEN
   CREATE ROLE medicuria_portal_dispatcher LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS;

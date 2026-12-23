@@ -254,7 +254,8 @@
 .cv1-head{display:flex;align-items:center;gap:8px;margin-bottom:7px}
 .cvw .cv1-head h3{flex:1;margin:0;font-size:15px;line-height:1.3;font-weight:700;color:var(--text)}
 .cv1-n{display:flex;align-items:center;justify-content:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--navy);color:var(--surface);font-size:12px;font-weight:700}
-.cvw .cv1-n svg{width:14px;height:14px}
+/* The tick of "Vital signs" is white on the navy circle, like the numbers; without this it took the navy of every icon and was not seen. */
+.cvw .cv1-n svg{width:14px;height:14px;stroke-width:3;color:inherit}
 .cvw .cv1-icon{width:18px;height:18px;color:var(--navy)}
 .cv1-muted{margin:0;font-size:12.5px;line-height:1.4;color:var(--muted)}
 .cvw .cv1-link{display:inline-flex;align-items:center;gap:4px;min-height:var(--control-height);margin-block:-11px;padding:0 4px;border:0;background:none;color:var(--link);font-size:12.5px;font-weight:600;cursor:pointer}

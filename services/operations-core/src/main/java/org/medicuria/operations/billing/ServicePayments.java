@@ -96,7 +96,7 @@ public class ServicePayments implements ServicePaymentGate {
  private static final Logger LOG=LoggerFactory.getLogger(ServicePayments.class);
  /** The longest wait for the clinical database, shorter than the time a department waits for billing (2 seconds). Not a hospital choice. */
  private static final long PATIENCE_MILLIS=1500;
- /** One rule for every service: patient_pays_later of the clinical database (V1249), which the laboratory and imaging read too. Nothing is copied here. */
+ /** One rule for every service: patient_pays_later of the clinical database (V1249, V1388), which the laboratory and imaging read too. Nothing is copied here. */
  private static final String LATER="SELECT q.n FROM unnest(?::uuid[],?::timestamptz[]) WITH ORDINALITY AS q(patient,ordered,n) WHERE patient_pays_later(?,?,q.patient,q.ordered)";
  /** The scope and the read-only login of the charge capture; null while the capture is not set up. */
  Supplier<ChargeCaptureWorker.Settings> scope=()->ChargeCaptureWorker.Settings.of(System.getenv());
@@ -114,7 +114,7 @@ public class ServicePayments implements ServicePaymentGate {
    try{
     for(int i=0;i<60;i++){
      String said;
-     try{rule(s,List.of(new Asked(UUID.randomUUID(),null)));LOG.info("payment question: answered");return;}
+     try{rule(s,List.of(new Asked(UUID.randomUUID(),null)),"");LOG.info("payment question: answered");return;}
      catch(SQLException e){said=String.valueOf(e.getSQLState());}
      catch(RuntimeException e){said=e.getClass().getSimpleName();}
      if(!said.equals(before))LOG.error("payment question: refused ({}), who is admitted or an emergency is not known; asked again",said);
@@ -129,14 +129,17 @@ public class ServicePayments implements ServicePaymentGate {
   if(questions.isEmpty())return Set.of();
   ChargeCaptureWorker.Settings s=scope.get();
   if(s==null||clinical==null||!s.cell().equals(a.cell())||!s.facility().equals(a.facility()))return null;
-  FutureTask<Set<Integer>> answer=new FutureTask<>(()->rule(s,questions));
+  // The hospital's time zone, as every transaction of this service carries it: the rule compares days of the hospital (clinical V1388).
+  String zone=core.scoped(a,()->core.jdbc.queryForObject("SELECT COALESCE(current_setting('medicuria.zone',true),'')",String.class));
+  FutureTask<Set<Integer>> answer=new FutureTask<>(()->rule(s,questions,zone));
   Thread.ofVirtual().name("m19-pays-later").start(answer);
   try{return answer.get(PATIENCE_MILLIS,TimeUnit.MILLISECONDS);}
   catch(InterruptedException e){Thread.currentThread().interrupt();return null;}
   catch(ExecutionException|TimeoutException e){LOG.warn("m19 who pays later is not known: {}",(e.getCause()==null?e:e.getCause()).getClass().getSimpleName());return null;}
  }
- private Set<Integer> rule(ChargeCaptureWorker.Settings s,List<Asked> questions)throws SQLException{
-  try(Connection c=clinical.open();PreparedStatement p=c.prepareStatement(LATER)){
+ private Set<Integer> rule(ChargeCaptureWorker.Settings s,List<Asked> questions,String zone)throws SQLException{
+  try(Connection c=clinical.open();PreparedStatement day=c.prepareStatement("SELECT set_config('medicuria.zone',?,true)");PreparedStatement p=c.prepareStatement(LATER)){
+   day.setQueryTimeout(2);day.setString(1,zone);day.execute();
    p.setQueryTimeout(2);
    p.setArray(1,c.createArrayOf("uuid",questions.stream().map(Asked::patient).toArray()));
    p.setArray(2,c.createArrayOf("timestamptz",questions.stream().map(q->q.ordered()==null?null:q.ordered().toInstant().toString()).toArray()));

@@ -34,6 +34,8 @@ export interface WorkItem {
   visit_type: string | null; joined_at: string | null; acuity: Acuity | null; acuity_label: string | null;
   /** Triage case revision and raw stage (Medicuria facility queue); commands send expectedRevision. */
   revision?: number; stage?: string;
+  /** An emergency is already raised on the case and not yet resolved. */
+  escalated?: boolean;
 }
 
 // ---------- Batch 2: red-flag rule book + mandatory acknowledgement ----------
@@ -84,7 +86,7 @@ export function errorMessage(data: unknown): string | undefined {
 }
 
 /** One item of GET clinical triage/facility-queue (TriageFacilityQueueHttpHandler). The names come from clinical/patients/names when the nurse may read them. */
-type MxCase = { patientId: string; caseId: string; stage: string; revision: number; arrivedAt: string; priorityCode?: string | null; consultationPoint?: string | null; emergency?: boolean; firstLook?: string | null; visitReason?: string | null };
+type MxCase = { patientId: string; caseId: string; stage: string; revision: number; arrivedAt: string; priorityCode?: string | null; consultationPoint?: string | null; emergency?: boolean; manualEscalation?: boolean; firstLook?: string | null; visitReason?: string | null };
 const COLOURS: Acuity[] = ['red', 'orange', 'yellow', 'green', 'blue'];
 const PRIORITY_OF: Partial<Record<Acuity, Priority>> = { red: 'emergency', orange: 'very_urgent', yellow: 'urgent', green: 'normal' };
 /** Work item id is `<patientId>|<caseId>`, both Medicuria UUIDs. */
@@ -95,10 +97,10 @@ function caseToWork(c: MxCase, who?: PatientName): WorkItem {
   return {
     id: `${c.patientId}|${c.caseId}`, ticket: '', 
     patient_name: who?.legalName || `${lang === 'fr' ? 'Arrivée' : 'Arrived'} ${showTime(c.arrivedAt, lang)}`, age: who?.estimatedAgeYears ?? null, gender: who ? showSex(who.administrativeSex ?? '', lang) : null,
-    status: c.stage.toLowerCase(), priority: c.emergency || c.firstLook === 'EMERGENCY' ? 'emergency' : (acuity && PRIORITY_OF[acuity]) ?? null,
+    status: c.stage.toLowerCase(), priority: c.emergency || c.manualEscalation || c.firstLook === 'EMERGENCY' ? 'emergency' : (acuity && PRIORITY_OF[acuity]) ?? null,
     chief_complaint: c.visitReason ?? null, department: c.consultationPoint ?? null,
     visit_type: null, joined_at: c.arrivedAt, acuity, acuity_label: acuity ? ACUITY_LABEL[acuity] : null,
-    revision: c.revision, stage: c.stage,
+    revision: c.revision, stage: c.stage, escalated: c.manualEscalation === true,
   };
 }
 const facilityQueue = async (view: 'AWAITING_PRIORITY' | 'FACILITY_QUEUE') =>

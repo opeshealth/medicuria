@@ -1214,6 +1214,7 @@ components:
           format: uuid
         sessionMinutes:
           type: integer
+          description: 'Minutes asked for. The device never gets more than the hospital setting device_session_minutes.'
         queueLimit:
           type: integer
       required:
@@ -1358,6 +1359,7 @@ components:
           type: integer
         sessionMinutes:
           type: integer
+          description: 'Minutes asked for. The device never gets more than the hospital setting device_session_minutes.'
       required:
       - expectedVersion
       - sessionMinutes
@@ -1376,6 +1378,7 @@ components:
           type: string
         sessionMinutes:
           type: integer
+          description: 'Minutes asked for. The device never gets more than the hospital setting device_session_minutes.'
         queueLimit:
           type: integer
         reason:

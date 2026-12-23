@@ -11,6 +11,8 @@ export const done = (message: string): Outcome => ({ kind: 'sent', message });
 
 /** Refusals of the pharmacy a person can act on; every other one keeps the app's general words. */
 const WORDS: Record<string, string> = {
+  return_details_required: 'Choose what was given and to whom, and the state of the medicine.|Choisissez ce qui a été remis, à qui, et l’état du médicament.', return_not_for_stock: 'This medicine cannot go back to stock.|Ce médicament ne peut pas retourner en stock.',
+  count_scope_too_large: 'There is too much here for one count. Count a smaller place.|Il y a trop d’articles pour un seul comptage. Comptez un lieu plus petit.',
   order_not_active: 'The doctor has stopped this prescription.|Le médecin a arrêté cette ordonnance.', stop_requested: 'The doctor asked to stop this medicine.|Le médecin a demandé l’arrêt de ce médicament.',
   order_on_hold: 'This prescription is on hold.|Cette ordonnance est en attente.', order_already_on_hold: 'This prescription is already on hold.|Cette ordonnance est déjà en attente.',
   reason_not_configured: 'This reason is not on the hospital’s list.|Ce motif n’est pas sur la liste de l’hôpital.', movement_reasons_not_configured: 'The hospital has not set its reasons for this stock movement yet.|L’hôpital n’a pas encore défini ses motifs pour ce mouvement.',

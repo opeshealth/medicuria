@@ -106,7 +106,7 @@
       },
       "post": {
         "operationId": "changeDeathMark",
-        "summary": "Mark a death outside the hospital, or take a wrong mark back, with a reason (patient:identity-verify). While the mark is in force new visits, arrivals, appointment proofs and orders are refused with 409 patient_deceased.",
+        "summary": "Mark a death outside the hospital, or take a wrong mark back, with a reason (patient:identity-verify). While the mark is in force new visits, arrivals, appointment proofs and orders are refused with 409 patient_deceased. Marking a death stops every open medicine order of the patient in the same transaction (reason PATIENT_DIED) and asks the pharmacy to stop. Taking the mark back starts no order again: the doctor orders again.",
         "parameters": [
           {
             "name": "patientId",

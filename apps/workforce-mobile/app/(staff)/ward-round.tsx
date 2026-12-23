@@ -7,6 +7,7 @@ import { showDateTime } from '../../src/drawn/wire/util';
 import { space } from '../../src/theme';
 import { useCan, P } from '../../src/medicuria/permissions';
 import { myRound, type RoundRow } from '../../src/round/api';
+import { usePatientNumbers } from '../../src/reception/numbers';
 import { useRoundT } from '../../src/round/i18n';
 import { useWardT, wardError } from '../../src/ward/i18n';
 
@@ -28,6 +29,7 @@ export default function WardRound() {
     if (canRead) load();
   }, [canRead, load]);
 
+  const no = usePatientNumbers((rows ?? []).map((r) => r.patientId));
   const when = (iso: string | null) => showDateTime(iso, currentRequestLanguage()) || '—';
 
   return (
@@ -42,7 +44,7 @@ export default function WardRound() {
         {rows?.map((r) => (
           <ListRow
             key={r.encounterId}
-            title={`${t.patient} ${r.patientId.slice(0, 8)}`}
+            title={`${t.patient} ${no(r.patientId)}`}
             subtitle={(t as Record<string, string>)[`stage_${r.stage}`] ?? r.stage}
             values={[
               { label: t.since, value: when(r.startedAt) },

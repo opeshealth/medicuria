@@ -7,6 +7,15 @@
 --   JOB_DOCTOR, JOB_NURSE, JOB_THEATRE_NURSE  m22:request  the page "Stock requests": asks the store for the person's own department. Issuing and the
 --                                                          store's approval are other rights (m22:issue, m22:approve).
 --   JOB_DOCTOR             nursing_policy:read             the reasons and time limits offered with a nursing task. No patient in them.
+--   JOB_NURSE, JOB_WARD_MANAGER, JOB_SURGEON  patient:search  finds a patient by name on the pages where these jobs choose one. Every search is recorded.
+--   JOB_DOCTOR, JOB_SPECIALIST_DOCTOR, JOB_NURSE, JOB_WARD_MANAGER  observation:alert_acknowledge, alert_act  answer a critical alert of the ward; the
+--                          nurse and the ward manager may also pass it on (alert_escalate). An alert nobody answers is sent again.
+--   JOB_IT_ADMINISTRATOR   observation:settings_manage     who is told about a critical alert and how often. No patient in them.
+--   JOB_NURSE, JOB_WARD_MANAGER  nursing_task:write         the checks and the wound, drip and fall entries of the ward round.
+--   JOB_DOCTOR, JOB_SPECIALIST_DOCTOR, JOB_NURSE, JOB_WARD_MANAGER  observation:quarantine_*  readings a rule of the hospital held back: seen and
+--                          entered again; released or discarded by the doctor and the ward manager only, never by the person who held the reading back.
+--   JOB_BLOOD_BANK_SCIENTIST  m15:policy_propose            proposes a rule of the blood bank. The head approves, never their own proposal.
+--   JOB_MORTUARY_ATTENDANT  m27:audit                       the history of a case on the case page. Reading only.
 --
 -- A job nobody has edited receives them from init/job-access.sh, as any other right. A job an administrator has edited keeps its own list there, so it
 -- receives them here, once: only when no version the job ever had held the right. A right the administrator took away is never given back.
@@ -22,7 +31,16 @@ BEGIN
    JOIN (VALUES('JOB_HOSPITAL_DIRECTOR',ARRAY['m19:read','maternity:read']),
                ('JOB_TRIAGE_NURSE',ARRAY['allergy:record','allergy:assess']),
                ('JOB_LABORATORY_MANAGER',ARRAY['lab:outside_request']),('JOB_LABORATORY_SCIENTIST',ARRAY['lab:outside_request']),
-               ('JOB_DOCTOR',ARRAY['m22:request','nursing_policy:read']),('JOB_NURSE',ARRAY['m22:request']),('JOB_THEATRE_NURSE',ARRAY['m22:request'])) n(code,rights) ON n.code=r.profile_code
+               ('JOB_DOCTOR',ARRAY['m22:request','nursing_policy:read','observation:alert_acknowledge','observation:alert_act',
+                                   'observation:quarantine_read','observation:quarantine_resolve','observation:quarantine_reenter']),
+               ('JOB_SPECIALIST_DOCTOR',ARRAY['observation:alert_acknowledge','observation:alert_act',
+                                              'observation:quarantine_read','observation:quarantine_resolve','observation:quarantine_reenter']),
+               ('JOB_NURSE',ARRAY['m22:request','patient:search','observation:alert_acknowledge','observation:alert_act','observation:alert_escalate',
+                                  'nursing_task:write','observation:quarantine_read','observation:quarantine_reenter']),('JOB_THEATRE_NURSE',ARRAY['m22:request']),
+               ('JOB_WARD_MANAGER',ARRAY['patient:search','observation:alert_acknowledge','observation:alert_act','observation:alert_escalate','nursing_task:write',
+                                         'observation:quarantine_read','observation:quarantine_resolve','observation:quarantine_reenter']),
+               ('JOB_IT_ADMINISTRATOR',ARRAY['observation:settings_manage']),
+               ('JOB_BLOOD_BANK_SCIENTIST',ARRAY['m15:policy_propose']),('JOB_MORTUARY_ATTENDANT',ARRAY['m27:audit']),('JOB_SURGEON',ARRAY['patient:search'])) n(code,rights) ON n.code=r.profile_code
    FOR UPDATE OF r LOOP
   SELECT array_agg(p ORDER BY p) INTO v_add FROM unnest(j.rights) p
    WHERE p<>ALL(j.permissions) AND NOT EXISTS(SELECT 1 FROM medicuria_identity.role_profile_versions v

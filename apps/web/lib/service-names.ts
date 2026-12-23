@@ -17,6 +17,11 @@ export const WORDS:Record<string,[string,string]>={
  ICU:["Intensive care","Réanimation"],WARD:["Ward","Service d’hospitalisation"],MEDICAL_WARD:["Medical ward","Service de médecine"],SURGICAL_WARD:["Surgical ward","Service de chirurgie"],
  BLOOD_BANK:["Blood bank","Banque de sang"],RECEPTION:["Reception","Accueil"],CASHIER:["Cashier","Caisse"],NURSING:["Nursing","Soins infirmiers"],CLINICAL:["Clinical care","Soins cliniques"],
  HOUSEKEEPING:["Housekeeping","Entretien"],MAINTENANCE:["Maintenance","Maintenance"],ADMINISTRATION:["Administration","Administration"],MORTUARY:["Mortuary","Morgue"],
+ // The departments of the staff register, as HR names them.
+ NURSING_AND_WARDS:["Nursing and wards","Soins infirmiers et hospitalisation"],SURGERY_AND_THEATRE:["Surgery and theatre","Chirurgie et bloc opératoire"],FINANCE_AND_BILLING:["Finance and billing","Finances et facturation"],
+ BIOMEDICAL_AND_FACILITIES:["Biomedical and facilities","Biomédical et installations"],CLINICAL_SERVICES:["Clinical services","Services cliniques"],HUMAN_RESOURCES:["Human resources","Ressources humaines"],
+ INFORMATION_TECHNOLOGY:["Information technology","Informatique"],MEDICAL_RECORDS:["Medical records","Dossiers médicaux"],NUTRITION_AND_KITCHEN:["Nutrition and kitchen","Nutrition et cuisine"],
+ STORES_AND_PROCUREMENT:["Stores and procurement","Magasin et achats"],TRANSPORT_AND_SECURITY:["Transport and security","Transport et sécurité"],
 };
 /** Whether these words are known in both languages; otherwise serviceWords only spells the code out. */
 export const serviceKey=(code:string)=>code.trim().toUpperCase().replace(/[\s-]+/g,"_").replace(/^(?:SYNTHETIC|SYN|DEMO)_(?=.)/,"");

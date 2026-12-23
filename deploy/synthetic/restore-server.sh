@@ -70,10 +70,11 @@ ready=0; for _ in $(seq 1 60); do db pg_isready -q -h /var/run/postgresql </dev/
 [ "$ready" = 1 ] || die "the database server is not ready"
 bad="$(plain "$GLOBALS" | db psql -X -q -d postgres 2>&1 >/dev/null | grep 'ERROR' | grep -v 'already exists')"
 [ -z "$bad" ] || die "the roles were not restored: $(head -n 3 <<<"$bad")"
+# The login of the portal relay is left to its own step below: a set may hold its password and not yet the login.
 # The passwords go from the volume to the database through a pipe: never on a command line, never on the screen.
 helper sh ":ro" -ec '
   q="\047"; cd /vol/secrets
-  { cat db/helper_roles; cut -d" " -f2,3 db/role_passwords; [ ! -f db/backup_roles ] || cat db/backup_roles; } |
+  { sed "/^medicuria_portal_dispatcher /d" db/helper_roles; cut -d" " -f2,3 db/role_passwords; [ ! -f db/backup_roles ] || cat db/backup_roles; } |
     while read -r role pw; do [ -z "$pw" ] || printf "ALTER ROLE \"%s\" PASSWORD $q%s$q;\n" "$role" "$pw"; done
   if [ -f staff-signin/service.env ]; then . ./staff-signin/service.env; printf "ALTER ROLE medicuria_signin_runtime PASSWORD $q%s$q;\n" "$MEDICURIA_SIGNIN_DB_PASSWORD"; fi
   if ! grep -q "^medicuria_m19_capture_reader " db/helper_roles && grep -q MEDICURIA_M19_CAPTURE_DB_PASSWORD operations-core/service.env; then
@@ -108,6 +109,8 @@ else say "4/5 images and attachments: none in this set"; fi
 # --- 5. services. db-init and the seeds are left out: they are for a new hospital and would fail on, or add to, a restored one.
 say "5/5 services"
 for s in staff-signin-init identity-init; do "${DC[@]}" run --rm --no-deps -T "$s" </dev/null || die "$s did not finish"; done
+# The login with which the portal hands a patient's choices on; an older set lacks it. The portal runs without it and catches up later.
+"${DC[@]}" run --rm --no-deps -T --entrypoint sh db-init /init/portal-dispatcher.sh </dev/null || say "WARNING: the portal relay login was not made; patients' choices wait until it is (see check-links.sh)"
 open="$(db psql -X -At -d postgres -c "SELECT rolname FROM pg_authid WHERE rolcanlogin AND rolpassword IS NULL AND rolname<>'postgres'" </dev/null | tr -d '\r')"
 [ -z "$open" ] || say "WARNING: these database logins have no password, and the service that uses them will not start: $(echo $open)"
 SERVICES=(); for s in $("${DC[@]}" config --services); do

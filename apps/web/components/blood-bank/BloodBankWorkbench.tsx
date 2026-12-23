@@ -5,6 +5,7 @@
  * locations, screening rules and compatibility rules are the hospital's own, and with no approved rule the service blocks the action.
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import "../drawn/Dw16";
 import "../drawn/Dw17";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -229,8 +230,12 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState<{kind:"saved"|"problem";text:string}|null>(null),[stop,setStop]=useState(false);
  const change=(k:keyof Form)=>(v:string)=>{setForm(s=>({...s,[k]:v}));setFormError("");};
  const explain=(code:string)=>reasons[code]?reasons[code][lang]:serverMessage(code,lang);
+ const detailWanted=useRef("");
  const loadDetail=useCallback(async(id:string)=>{
+  detailWanted.current=id;
   const [s,e,tr]=await Promise.all([api<Screening[]>("GET","screening/"+id),api<TxEvent[]>("GET","transfusion/"+id),api<Trace[]>("GET","trace/"+id)]);
+  // A slow answer for a unit that is no longer open is not shown under the next one.
+  if(detailWanted.current!==id)return;
   setScreening(s.ok?s.data:null);setEvents(e.ok?e.data:null);setTrace(tr.ok?tr.data:null);setDetailFor(id);
  },[]);
  const refresh=useCallback(async(keepId?:string)=>{
@@ -243,7 +248,8 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
    screen==="M15-S06"?api<OpenReaction[]>("GET","open-reactions"):Promise.resolve(null)]);
   setLab(labRows===null?undefined:labRows.ok?labRows.data:null);setOpenRx(reactions===null?undefined:reactions.ok?reactions.data:null);
   if(!list.ok){
-   if(list.status===401||list.status===403){setUnits([]);setSelected(null);setState(list.status===401?"signin":"forbidden");}
+   if(list.status===401){setStale(true);setState(stayOpen("ready","signin"));}
+   else if(list.status===403){setUnits([]);setSelected(null);setState("forbidden");}
    else{setStale(true);setState(s=>s==="ready"?"ready":"error");}
    return;
   }
@@ -272,7 +278,7 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
  useAutoRefresh(()=>refresh(selected?.unitId),!busy);
  // Entries belong to one unit and one person: they are cleared on a new selection and after every saved step.
  const clearEntries=()=>{setForm(initial);setScreenRows(EMPTY_ROWS);setFormError("");setSigns([]);setPickPatient(false);};
- const pick=(u:Unit|null)=>{clearEntries();intents.clear();setNotice(null);setStop(false);setSelected(u);setScreening(null);setEvents(null);setTrace(null);setDetailFor("");if(u)void loadDetail(u.unitId);};
+ const pick=(u:Unit|null)=>{clearEntries();intents.clear();setNotice(null);setStop(false);setSelected(u);setScreening(null);setEvents(null);setTrace(null);setDetailFor("");detailWanted.current="";if(u)void loadDetail(u.unitId);};
  /** Sends one intent. Its command id is kept until it succeeds, so a retry with the same values is the same command. */
  const post=async(route:string,body:Record<string,unknown>,keep?:string,intent?:string,commandField:"commandId"|null="commandId",preserve?:Partial<Form>)=>{
   if(busy)return;

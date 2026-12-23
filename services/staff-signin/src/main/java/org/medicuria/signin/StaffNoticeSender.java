@@ -27,7 +27,7 @@ import javax.net.ssl.TrustManagerFactory;
  * Hands the notices about staff accounts (identity database, staff_notices; staff_account_approval_v1.sql) to the notification service: the
  * person who approves hears that a request waits, the administrator who prepared it hears the answer with its reason, and Human Resources hear
  * that a job was ended (staff_administrator_authority_v1.sql). The reviewers of emergency accesses hear that a review waits, and once more when
- * it is late (break_glass_review_notice_v1.sql).
+ * it is late (break_glass_review_notice_v1.sql). The administrators hear when it is time to review all access (administration_settings_v1.sql).
  *
  * <p>The notice is written in the transaction of the request or decision. Here it is leased, sent outside any transaction and marked; the
  * message id is the command id at M37, so a repeat after a lost answer makes no second message. Nothing depends on the delivery: the waiting
@@ -75,7 +75,15 @@ final class StaffNoticeSender {
         (fr ? "L’accès d’urgence utilisé par " + who + " est terminé et attend votre examen." : "The emergency access used by " + who + " has ended and waits for your review.")
             + (until.isEmpty() ? "" : fr ? (late ? "\nÀ examiner avant le (dépassé) : " : "\nÀ examiner avant le : ") + until : (late ? "\nIt was due by: " : "\nReview it by: ") + until), link);
   }
-  static Text text(Notice n, boolean fr, ZoneId zone) { return "EMERGENCY_REVIEW".equals(n.kind()) ? review(n, fr, zone) : text(n, fr); }
+  /** The months between two reviews of all access have passed; the reason carries their number. */
+  private static Text accessReview(Notice n, boolean fr) {
+    boolean one = "1".equals(n.reason());
+    return new Text(fr ? "Il est temps de revoir tous les accès" : "Time to review all access",
+        fr ? (one ? "Tous les accès sont revus chaque mois. " : "Tous les accès sont revus tous les " + n.reason() + " mois. ") + "Ouvrez la revue des accès et vérifiez pour chaque personne que ses accès sont encore justes."
+            : (one ? "All access is reviewed every month. " : "All access is reviewed every " + n.reason() + " months. ") + "Open the access review and check for each person that the access is still right.",
+        "/workforce/access/access-reviews-and-revocation");
+  }
+  static Text text(Notice n, boolean fr, ZoneId zone) { return "EMERGENCY_REVIEW".equals(n.kind()) ? review(n, fr, zone) : "ACCESS_REVIEW".equals(n.kind()) ? accessReview(n, fr) : text(n, fr); }
   static Text text(Notice n, boolean fr) {
     boolean many = n.count() > 1, job = "JOB".equals(n.request());
     String by = n.sender() == null ? (fr ? "Un administrateur" : "An administrator") : n.sender();

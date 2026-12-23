@@ -1,5 +1,7 @@
 "use client";
 // The drawing's own sheet first, so this page's overrides come after it.
+import {useCurrentStaff} from "../../app-shell/CurrentStaff";
+import {handsSince} from "../../app-shell/person-now";
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {BedMark} from "../../ui/BedMark";
 import "../../drawn/Dw3";
@@ -26,7 +28,8 @@ import {listIncidents} from "../../../lib/nursing/incidents";
 import {NurseSheetButton,useNurseSheet} from "../../nursing/NursePrintSheet";
 import {prepareBedsideCapture,sendBedsideCapture,type BedsideCapture,type VitalEntry} from "../../../lib/observations/bedside-capture";
 import {observationSessionBoundary} from "../../../lib/clinical-notes-and-diagnoses/observation-handoff";
-import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {homeTime,showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {countWords,oneOnly,unitWords} from "../../../lib/dashboards/count-words";
 import {waitText} from "../../../lib/wait-text";
 import {useWaitingArrivals} from "../../../lib/triage/use-waiting-arrivals";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
@@ -98,7 +101,7 @@ const HOME_TEXT={
   tellDoctorBtn:"Tell doctor",giveDose:"Give dose",allWaiting:"All waiting patients",queueEmpty:"Nothing is waiting.",
   sideList:"Next for you",medsTitle:"Medicines due",medsEmpty:"No medicines due in the loaded list.",
   samplesTitle:"Samples to collect",samplesNotYet:"No list of samples to collect is available yet.",
-  handoverTitle:"Handover",toAccept:"{n} notes to accept",allRead:"All notes read",tasksTitle:"Tasks",openForMe:"{n} open for me",wardRound:"Ward round",bedsToCheck:"{n} beds to check",
+  handoverTitle:"Handover",toAccept:"{n} notes to accept",toAcceptOne:"{n} note to accept",allRead:"All notes read",tasksTitle:"Tasks",openForMe:"{n} open for me",wardRound:"Ward round",bedsToCheck:"{n} beds to check",bedsToCheckOne:"{n} bed to check",
   worseOne:"{n} patient getting worse",worseMany:"{n} patients getting worse",tellDoctor:"Tell the doctor.",criticalReading:"critical reading",seeReadings:"See readings",
   waitTitle:"Waiting time at triage",waitSub:"Minutes, longest first",openTitle:"Work still open",openSub:"By kind",openLabel:"open",
   kindTriage:"Triage",kindMeds:"Medicines",kindVitals:"Vital signs",kindOrders:"Orders",kindSamples:"Samples",
@@ -127,7 +130,7 @@ const HOME_TEXT={
   tellDoctorBtn:"Prévenir le médecin",giveDose:"Donner la dose",allWaiting:"Tous les patients en attente",queueEmpty:"Rien n’attend.",
   sideList:"À faire ensuite",medsTitle:"Médicaments à donner",medsEmpty:"Aucun médicament à donner dans la liste chargée.",
   samplesTitle:"Prélèvements à faire",samplesNotYet:"Aucune liste de prélèvements à faire n’est encore disponible.",
-  handoverTitle:"Transmissions",toAccept:"{n} notes à accepter",allRead:"Toutes les notes sont lues",tasksTitle:"Tâches",openForMe:"{n} à faire pour moi",wardRound:"Tour de salle",bedsToCheck:"{n} lits à contrôler",
+  handoverTitle:"Transmissions",toAccept:"{n} notes à accepter",toAcceptOne:"{n} note à accepter",allRead:"Toutes les notes sont lues",tasksTitle:"Tâches",openForMe:"{n} à faire pour moi",wardRound:"Tour de salle",bedsToCheck:"{n} lits à contrôler",bedsToCheckOne:"{n} lit à contrôler",
   worseOne:"{n} patient dont l’état s’aggrave",worseMany:"{n} patients dont l’état s’aggrave",tellDoctor:"Prévenez le médecin.",criticalReading:"valeur critique",seeReadings:"Voir les mesures",
   waitTitle:"Attente au triage",waitSub:"Minutes, la plus longue d’abord",openTitle:"Travail restant",openSub:"Par type",openLabel:"à faire",
   kindTriage:"Triage",kindMeds:"Médicaments",kindVitals:"Signes vitaux",kindOrders:"Prescriptions",kindSamples:"Prélèvements",
@@ -407,7 +410,7 @@ function OpenAll({screen,wardId,t}:{screen:string;wardId?:string|null;t:T}){
  return <PanelAction open href={href}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>;
 }
 /** Time of day for today, the full date otherwise; in the hospital's format and time zone. */
-const clock=(iso:string|null)=>{if(!iso)return "—";const s=showTime(iso);return isToday(iso)?s.slice(s.indexOf(" ")+1):s;};
+const clock=(iso:string|null)=>{if(!iso)return "—";const s=homeTime(iso);return isToday(iso)?s.slice(s.indexOf(" ")+1):s;};
 function Ref({id,nameOf}:{id:string|null;nameOf:(id:string|null|undefined)=>string}){
  if(!id)return <span className={styles.ref}>—</span>;
  const label=nameOf(id),at=label.lastIndexOf(" · ");
@@ -837,7 +840,6 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  </nav>;
  // The alert bar: what is waiting or could not be loaded. A zero is one quiet bar of the same size, not a row of tiles.
  const attention=view.shown.filter(f=>f.count===undefined?["unavailable","login"].includes(f.phase??"loading"):f.count>0);
- const lower=(s:string)=>s.charAt(0).toLocaleLowerCase()+s.slice(1);
  // The drawing has one alert bar: the most pressing figure is shown in it (a patient getting worse first, then overdue doses, overdue tasks,
  // on-duty alerts, handovers). The other figures stay on the cards and lists below. With nothing waiting, a list that could not be read is said in the bar.
  const ORDER=["observations","doses","myTasks","duty","handovers"];
@@ -852,7 +854,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    {view.allLocked?<p className="cx-note" role="status" data-nurse-locked><Lock aria-hidden="true"/>{t.deniedAll}</p>
    :attention.length?(top?(top.key==="observations"&&worst
      ?<CriticalAlerts label={t.urgent}><CriticalAlert id={top.key} title={worseWords} href={screenRoute(top.screen)} actionLabel={h.seeReadings}/></CriticalAlerts>
-     :<CriticalAlerts label={t.urgent}><CriticalAlert id={top.key} title={<><b>{(top.more?t.more:"")+top.count+" "+lower(t["u_"+top.key])}.</b> <span>{t.attention}</span></>} href={screenRoute(top.screen)} actionLabel={t.open}/></CriticalAlerts>)
+     :<CriticalAlerts label={t.urgent}><CriticalAlert id={top.key} title={<><b>{countWords(t,top)}.</b> <span>{t.attention}</span></>} href={screenRoute(top.screen)} actionLabel={t.open}/></CriticalAlerts>)
     :<p className="cx-note warn" role="status" data-kind={failed[0].phase}><CloudOff aria-hidden="true"/><span><b>{failed.map(f=>t["u_"+f.key]).join(", ")}</b> · {stateOf(failed[0].phase,t).message}</span><HomeRetry lang={lang} onRetry={home.refresh}/></p>)
    /* The bar always ends with one line (an alert, or nothing to attend to): it keeps that line from the start, so the list under it does not move. */
    :view.shown.some(f=>f.count===undefined&&(f.phase??"loading")==="loading")?<p className="cx-note" role="status" aria-busy="true"><Clock aria-hidden="true"/><span>{t.loading}</span></p>
@@ -899,9 +901,9 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
     return <li key={d.doseId} id={i===0?"nurse-meds-next":undefined} data-nurse-meds-next={i===0?"true":undefined}><Go screen="M09-S02" patientId={d.patientId} encounterId={d.patientId?encounterByPatient.get(d.patientId):undefined} doseId={d.doseId} className={tone?"cx-tile "+tone:"cx-tile"} tone={tone} showArrow={false}>{body}</Go></li>;})}
   {sideTile({id:"nurse-samples",data:"data-nurse-samples",Icon:TestTube,title:h.samplesTitle,sub:samplesState?samplesState.message:sampleWho||String(dueCounts.samples),kind:samplesState?.kind,href:dueCounts.samples!==null?"/workforce/nurse?view=samples":undefined})}
   {sideTile({id:"nurse-handover-next",data:"data-nurse-handover-next",Icon:ArrowLeftRight,title:h.handoverTitle,
-   sub:handoverState?handoverState.message:handovers.length?h.toAccept.replace("{n}",String(handovers.length)):h.allRead,kind:handoverState?.kind,href:handoverState?undefined:screenRoute(SCREENS.handovers)})}
+   sub:handoverState?handoverState.message:handovers.length?(handovers.length===1?h.toAcceptOne:h.toAccept).replace("{n}",String(handovers.length)):h.allRead,kind:handoverState?.kind,href:handoverState?undefined:screenRoute(SCREENS.handovers)})}
   {sideTile({id:"nurse-tasks-next",Icon:ListChecks,title:h.tasksTitle,sub:myOpen===null?stateOf(loaded.myTasks?.phase,t).message:h.openForMe.replace("{n}",String(myOpen)),kind:myOpen===null?stateOf(loaded.myTasks?.phase,t).kind:undefined,href:myOpen===null?undefined:screenRoute(SCREENS.tasks)})}
-  {sideTile({id:"nurse-ward-round",Icon:BedDouble,title:h.wardRound,sub:vitalsState?vitalsState.message:h.bedsToCheck.replace("{n}",String(overdueRoundsCount)),kind:vitalsState?.kind,href:vitalsState?undefined:screenRoute("M04-S08")})}
+  {sideTile({id:"nurse-ward-round",Icon:BedDouble,title:h.wardRound,sub:vitalsState?vitalsState.message:(oneOnly(overdueRoundsCount,lang)?h.bedsToCheckOne:h.bedsToCheck).replace("{n}",String(overdueRoundsCount)),kind:vitalsState?.kind,href:vitalsState?undefined:screenRoute("M04-S08")})}
  </ul>;
  // Drawn charts, each from rows already read: waiting time per arrival, open work by kind, the last warning score per inpatient, doses by time due.
  const waitRows:ChartRow[]=[...waitingTriage].map(q=>[nameOnly(q.patientId),Math.max(0,-(minutesFrom(q.arrivedAt)??0))] as ChartRow).sort((a,b)=>b[1]-a[1]);
@@ -909,7 +911,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  // Drawn axis: one column per time due, written as the time of day only ("10:45"), earliest first; a dose with no time (given when needed)
  // goes in the last column, "When needed". Doses due at the same minute share a column; the same time on another day is its own column.
  const dueRows:ChartRow[]=Object.values(doses.reduce<Record<string,{at:number;label:string;n:number}>>((m,d)=>{const at=d.scheduledAt?Date.parse(d.scheduledAt):NaN;
-  const k=Number.isFinite(at)?String(Math.floor(at/60000)):"~";m[k]??={at:Number.isFinite(at)?at:Infinity,label:Number.isFinite(at)?showTime(d.scheduledAt as string,{part:"time"}):h.whenNeeded,n:0};m[k].n++;return m;},{}))
+  const k=Number.isFinite(at)?String(Math.floor(at/60000)):"~";m[k]??={at:Number.isFinite(at)?at:Infinity,label:Number.isFinite(at)?homeTime(d.scheduledAt as string,{part:"time"}):h.whenNeeded,n:0};m[k].n++;return m;},{}))
   .sort((a,b)=>a.at-b.at).map(c=>[c.label,c.n] as ChartRow);
  // "Work still open" by kind: the home's ring, drawn again on My workday.
  const openRing=<Ring label={h.openLabel} empty={h.nothingYet} rows={[...(stateFor(triageRead)?[]:[[h.kindTriage,waitingTriage.length] as ChartRow]),...(stateFor(loaded.doses)?[]:[[h.kindMeds,doses.length] as ChartRow]),...(vitalsState?[]:[[h.kindVitals,overdueRoundsCount] as ChartRow]),...(dueCounts.orders!==null?[[h.kindOrders,dueCounts.orders] as ChartRow]:[]),...(dueCounts.samples!==null?[[h.kindSamples,dueCounts.samples] as ChartRow]:[])]}
@@ -1060,7 +1062,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   const minutesPlain=(x:number)=>waitText(x,lang);
   let body:ReactNode;
   if(page==="workday"){
-   const open=w.openWords.replace("{t}",count(loaded.myTasks,myOpen??0)).replace("{d}",count(loaded.doses,loaded.doses?.total??doses.length)).replace("{h}",count(loaded.handovers,handovers.length));
+   const open=[unitWords(count(loaded.myTasks,myOpen??0),[w.openTaskOne,w.openTasks],lang),unitWords(count(loaded.doses,loaded.doses?.total??doses.length),[w.openDose,w.openDoses],lang),unitWords(count(loaded.handovers,handovers.length),[w.openHandover,w.openHandovers],lang)].join(" · ");
    // Today's timeline from the lists already read: my tasks due today, doses due today, handovers received today.
    // Each line opens its own screen, as drawn: the task, the dose, the handover.
    const openWords=<><ArrowRight aria-hidden="true"/><span>{h.openBtn}</span></>;
@@ -1080,7 +1082,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
     </div>
     <MoreCard icon={CalendarClock} title={w.today} id="nurse-day" narrow data-nurse-day="">{dayEntries.length?<ol className={moreStyles.timeline}>{dayEntries.map((e,i)=><li key={i}><time dateTime={e.at}>{showTime(e.at,{part:"time"})}</time><span><b>{e.title}</b>{e.sub}</span>{e.open}</li>)}</ol>:<p className="g" role="status">{w.dayNotYet}</p>}</MoreCard>
     <div className="cx-row" data-nurse-leave=""><MyLeave lang={lang} label={w.askLeave}/></div>
-    <section className="cx-card" aria-labelledby="nurse-workday-open" data-nurse-workday-open=""><h2 id="nurse-workday-open">{w.workOpen}</h2>{openRing}</section>
+    <MoreCard icon={ListChecks} title={w.workOpen} id="nurse-workday-open" data-nurse-workday-open="">{openRing}</MoreCard>
    </>;
   }else if(page==="incidents"){
    const missed=rows<Task>("myTasks").filter(x=>x.overdue);
@@ -1955,7 +1957,7 @@ function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onS
  const [o2,setO2]=useState(false);
  const [spo2Scale2,setSpo2Scale2]=useState(false);
  const [avpu,setAvpu]=useState<""|"A"|"C"|"V"|"P"|"U">("");
- const attempt=useRef<BedsideCapture|null>(null),writing=useRef(false),mounted=useRef(false);
+ const staff=useCurrentStaff(),attempt=useRef<BedsideCapture|null>(null),writing=useRef(false),mounted=useRef(false);
  useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
  const [review,setReview]=useState(false);
  const [saving,setSaving]=useState(false);
@@ -1993,6 +1995,8 @@ function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onS
   const uncertain=lang==="fr"?"Réponse non confirmée. Reprenez l’envoi avec les mêmes références.":"Save could not be confirmed. Retry to resume the same submission.";
   writing.current=true;setSaving(true);setSaveMsg(null);
   try{
+   // The same person after signing in again goes on with the same command ids.
+   if(attempt.current&&attempt.current.boundary!==boundary&&await handsSince(attempt.current.boundary,boundary,staff)==="same"&&current())attempt.current.boundary=boundary;
    if(attempt.current&&attempt.current.boundary!==boundary){setReview(true);setSaveMsg({kind:"err",text:checkChart});return;}
    if(!attempt.current){
     const response=await fetch(base+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error"});
@@ -2016,7 +2020,7 @@ function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onS
    }),current);
    if(!current())return;
    if(result!=="complete"){
-    const refused=typeof result==="number"&&[400,401,403,404,409,422].includes(result);
+    const refused=typeof result==="number"&&[400,403,404,409,422].includes(result);
     setReview(refused);
     setSaveMsg({kind:"err",text:refused?checkChart:uncertain});return;
    }

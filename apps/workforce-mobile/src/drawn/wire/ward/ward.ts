@@ -5,7 +5,8 @@ import { ACCESSION, orderDetail, rejectionReasons, testCatalogue, type LabOrderR
 import { getMyTasks, getStaffDirectory, getWardPatients, getWitnessRequests, getWorklist, NURSING_REASONS, witnessDose, type NursingTask, type WardAdmission, type WitnessRequest } from '../../../ward/api';
 import { freeBed, moveToBed, beds as bedsOfWard, wards as allWards, type Bed } from '../../../bedMove/api';
 import type { Bi } from '../../spec';
-import { doc, freeBeds, int, missing, opens, people, profile, rawOf, rows, say, sent, str, visitOptions, wardOptions, words, type Raw } from '../doctor/common';
+import { recordNo } from '../shared/common';
+import { doc, freeBeds, missing, opens, people, profile, rawOf, rows, say, sent, str, visitOptions, wardOptions, words, type Raw } from '../doctor/common';
 import type { Ctx, FormWire, HomeWire, Option, ScreenMap, ScreenWire, Tone, Values, WireField, WireRow } from '../types';
 import { hospitalToday, join, showDateTime, showTime, stepKey } from '../util';
 import { VITAL_LIMITS as LIMIT } from '../../../g5/vitalLimits';
@@ -103,9 +104,9 @@ const wound = entry('WOUND', 'Wound|Plaie', [
   { l: 'Pain (0–10)|Douleur (0–10)', ty: 'number', req: true }, { l: 'Dressing used|Pansement utilisé', ty: 'text', req: true },
   { l: 'Next change|Prochain changement', ty: 'select', req: true, o: ['In 12 hours|Dans 12 heures', 'Tomorrow|Demain', 'In 2 days|Dans 2 jours', 'In 3 days|Dans 3 jours'] },
 ], (v, pick) => ({ site: v[0].slice(0, 80), kind: pick(1, ['SURGICAL', 'CUT_OR_INJURY', 'BURN', 'PRESSURE_SORE', 'ULCER']), length: n(v[2]), width: n(v[3]), ...(v[4] ? { depth: n(v[4]) } : {}),
-  look: pick(5, ['CLEAN_HEALING', 'RED_SWOLLEN', 'YELLOW_GREEN', 'BLACK_TISSUE', 'OPENED_UP']), exudate: pick(6, ['NONE', 'CLEAR', 'BLOODY', 'PUS']), smell: pick(7, ['YES', 'NO']), pain: n(v[8]), dressing: v[9],
+  look: pick(5, ['CLEAN_HEALING', 'RED_SWOLLEN', 'YELLOW_GREEN', 'BLACK_TISSUE', 'OPENED_UP']), exudate: pick(6, ['NONE', 'CLEAR', 'BLOODY', 'PUS']), smell: pick(7, ['YES', 'NO']), pain: n(v[8]), dressing: v[9].slice(0, 80),
   nextChange: pick(10, ['IN_12_HOURS', 'TOMORROW', 'IN_2_DAYS', 'IN_3_DAYS']) }),
-(v) => [...ranges(v, [[8, 'Pain|Douleur', 0, 10]]), ...(v[8] && !/^\d+$/.test(v[8].trim()) ? ['Pain: write a whole number.|Douleur : écrivez un nombre entier.'] : [])]);
+(v) => [...ranges(v, [[2, 'Length|Longueur', 0, 100], [3, 'Width|Largeur', 0, 100], [4, 'Depth|Profondeur', 0, 100], [8, 'Pain|Douleur', 0, 10]]), ...(v[8] && !/^\d+$/.test(v[8].trim()) ? ['Pain: write a whole number.|Douleur : écrivez un nombre entier.'] : [])]);
 const falls = entry('FALLS_SKIN', 'Falls and skin|Chutes et peau', [
   { l: 'Risk of falling|Risque de chute', ty: 'select', req: true, o: ['Low|Faible', 'Medium|Moyen', 'High|Élevé'] }, { l: 'Skin|Peau', ty: 'select', req: true, o: ['Healthy|Saine', 'Red|Rouge', 'Broken|Lésée'] },
   { l: 'Moving|Mobilité', ty: 'select', req: true, o: ['Walks alone|Marche seul', 'Walks with help|Marche avec aide', 'Stays in bed|Reste au lit'] },
@@ -126,7 +127,7 @@ async function round(ctx: Ctx): Promise<WireRow[]> {
       sub: join(a.ward?.name, doses && say(`${meds.length} doses|${meds.length} doses`, ctx), checks && say(`${due.length} checks|${due.length} contrôles`, ctx)),
       status: over || lateMeds ? { label: 'Late|En retard', tone: 'bad' } : due.length || meds.length ? { label: 'To do|À faire', tone: 'warn' }
         : checks && doses && !doses.truncated ? { label: 'Nothing due|Rien à faire', tone: 'ok' } : { label: 'Not fully read|Lecture incomplète', tone: 'plain' },
-      facts: [['Age and sex|Âge et sexe', who(a.patientId).line], ['Medicines|Médicaments', meds.map((d) => join(d.medicationDisplay, showTime(d.scheduledAt, ctx.lang))).join('\n')],
+      facts: [['Record number|N° de dossier', recordNo(str(a.patientId).toLowerCase())], ['Age and sex|Âge et sexe', who(a.patientId).line], ['Medicines|Médicaments', meds.map((d) => join(d.medicationDisplay, showTime(d.scheduledAt, ctx.lang))).join('\n')],
         ['Checks|Contrôles', due.map((c) => join(say(checkName(c.kind), ctx), showTime(c.dueAt, ctx.lang), c.reason)).join('\n')]] };
   });
 }
@@ -290,7 +291,7 @@ async function beds(ctx: Ctx): Promise<WireRow[]> {
   return got.map(({ x, b }): WireRow => ({ id: b.bedId, title: join(x.name || x.ward, `${say('bed|lit', ctx)} ${b.bed}`), raw: { ...b, wardId: x.wardId },
     sub: b.patientId ? join(who(b.patientId).name, who(b.patientId).line) : '',
     status: b.patientId ? { label: 'Occupied|Occupé', tone: 'info' } : freeBed(b) ? { label: 'Free|Libre', tone: 'ok' } : { label: 'Not available|Indisponible', tone: 'plain' },
-    facts: [['Ward|Service', x.name || x.ward], ['Bed|Lit', b.bed], ['Patient', b.patientId && who(b.patientId).name], ['Since|Depuis', showDateTime(b.assignedAt, ctx.lang)]] }));
+    facts: [['Ward|Service', x.name || x.ward], ['Bed|Lit', b.bed], ['Patient', b.patientId && who(b.patientId).name], ['Record number|N° de dossier', b.patientId && recordNo(str(b.patientId).toLowerCase())], ['Since|Depuis', showDateTime(b.assignedAt, ctx.lang)]] }));
 }
 const waiting = async (ctx: Ctx): Promise<Option[]> => {
   const list = rows((await mx.get<Raw>('clinical', 'clinical/adt/admission-requests')).items).filter((x) => str(x.state) === 'WAITING_FOR_BED'), who = await people(list.map((x) => x.patientId), ctx);

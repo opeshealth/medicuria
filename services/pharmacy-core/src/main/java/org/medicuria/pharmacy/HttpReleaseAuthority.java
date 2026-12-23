@@ -282,6 +282,15 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
   return new Lookup(d.outcome()==Outcome.AUTHORIZED?LookupState.AUTHORIZED:LookupState.DENIED,d);
  }
 
+ @Override public String handoverRefusal(Actor actor,UUID dispenseId){
+  try{
+   Reply reply=send(actor,"GET","/release-decisions/by-dispense/"+dispenseId,null);
+   if(reply.status()!=200||!dispenseId.equals(uuid(reply.body().path("ticket"),"dispenseId")))return null;
+   if(reply.body().path("patientDeceased").asBoolean(false))return "patient_deceased";
+   return reply.body().path("stop").isObject()?"stop_requested":null;
+  }catch(RuntimeException unknown){return null;}
+ }
+
  @Override public void confirmHandover(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,UUID handedOverBy,Instant occurredAt,Quantity quantity){
   expectOk(actor,"POST","/release-tickets/"+ticketId+"/handover-confirmation",Db.m("commandId",commandId.toString(),"dispenseId",dispenseId.toString(),"handedOverBy",handedOverBy.toString(),"occurredAt",occurredAt.toString(),"dispensedQuantity",q(quantity)));
  }

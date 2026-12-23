@@ -66,7 +66,7 @@ test("M11-S01..S09 render through the one canonical route, bilingual, labelled, 
  assert.ok(!ui.includes("localStorage")&&!ui.includes("sessionStorage"));
  // One command id per user intent (SY-04): reused on retry, freed only by a definite answer; never a fresh id on every call.
  assert.ok(!/commandId\s*:\s*crypto\.randomUUID\(\)/.test(ui),"no per-call command id");
- assert.ok(ui.includes("if(r.ok||(r.status>0&&r.status<500))delete commands.current[intent];"),"the id is freed only by a definite answer");
+ assert.ok(ui.includes("if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[intent];"),"the id is freed only by a definite answer");
  // no scope, provenance or server-derived member can be sent from the browser
  assert.ok(!/tenantId|facilityId|actorId|[{,]\s*(enteredBy|verifiedBy|interpretation|status)\s*:/.test(code.join(" ").replaceAll("{status:unknown}","")), "no forged scope or flag members in request bodies");
  // no clinical vocabulary, unit, range or threshold literal

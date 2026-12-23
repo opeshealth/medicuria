@@ -1,4 +1,5 @@
 "use client";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {Ban,Check,Download,Pencil,Plus,Save,Send,X} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -85,7 +86,7 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
   if(screen==="M33-S03"){const p=await call<{items:ProfileRow[]}>("GET","profiles");setProfiles(p.ok?p.data.items:[]);setProfilesFailure(p.ok?null:{status:p.status,code:p.code});}
   const results=await Promise.all([...reqs,...rest]);
   const bad=results.find(r=>!r.ok);
-  if(bad&&!bad.ok){setState(bad.status===401?"signin":bad.status===403?"forbidden":"error");setCode(bad.code);return;}
+  if(bad&&!bad.ok){setState(bad.status===401?stayOpen("ready","signin"):bad.status===403?"forbidden":"error");setCode(bad.code);return;}
   if(screen==="M33-S03"){const r=results[0];if(r.ok)setRequests((r.data as {items:RequestRow[]}).items);}
   else{
    const g=results[0],a=results[1];

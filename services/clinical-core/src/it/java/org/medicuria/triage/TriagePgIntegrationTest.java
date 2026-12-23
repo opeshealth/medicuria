@@ -103,6 +103,7 @@ final class TriagePgIntegrationTest {
   assertTrue(gated.execute(me,proof(me,patient),scope(c),call,TriageAuthenticatedCommandGateway.Input.simple("QUEUE_CALL")).replay());assertEquals(before,asked.get());
   var called=port.<TriageCase>transaction(t->t.loadLocked(scope(c)));
   assertEquals(List.of("PAID","acc:3"),List.of(called.metadata().get("paymentState"),called.metadata().get("paymentReference")));
+  assertEquals(0L,count("SELECT count(*) FROM triage_emergency_changes WHERE case_id=?",c),"a routine case never carries the mark");
   // care that has begun is never interrupted by a later refund or outage
   run.apply(c,done.revision()).apply("ASSESSMENT_BEGIN",null);
   // an emergency first look and a manual escalation are called with M19 down and never ask it
@@ -113,6 +114,10 @@ final class TriagePgIntegrationTest {
    run.apply(e,q).apply("QUEUE_CALL",null);assertEquals(asks,asked.get());
    var bypass=port.<TriageCase>transaction(t->t.loadLocked(scope(e)));
    assertEquals(TriageCase.Stage.CALLED,bypass.stage());assertEquals("EMERGENCY_BYPASS",bypass.metadata().get("paymentState"));
+   // the payment rule reads the mark outside the encrypted case (V1388); a corrected first look withdraws it
+   assertEquals(1L,count("SELECT count(*) FROM triage_emergency_changes WHERE case_id=? AND emergency",e));
+   if(kind.equals("FIRST_LOOK"))run.apply(e,bypass.revision()).apply("FIRST_LOOK","NO_EMERGENCY_SIGNS");
+   assertEquals(kind.equals("FIRST_LOOK")?1L:0L,count("SELECT count(*) FROM triage_emergency_changes WHERE case_id=? AND NOT emergency",e));
   }
  }
  @Test void theM19AnswerIsReadStrictly(){

@@ -4,7 +4,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const code = /^[a-z][a-z0-9_.:-]{1,63}$/;
 const jobCode = /^JOB_[A-Z0-9_]{1,56}$/;
 /** The drawing-15 settings keys the service takes (AdminSettingsStore.KEYS). */
-const SETTING_KEYS = ["lock", "try", "len", "ema", "rev", "bk", "keep", "off", "lang", "tz", "otp", "pfx", "appr", "hrs"];
+const SETTING_KEYS = ["lock", "try", "len", "ema", "rev", "lang", "tz", "otp", "pfx", "appr", "hrs"];
 const FORBIDDEN = ["actor_ref", "facility_id", "actorRef", "facilityId", "cell", "cellId"];
 
 /** The staff-signin path for a browser path and method, or null when not allowed. */

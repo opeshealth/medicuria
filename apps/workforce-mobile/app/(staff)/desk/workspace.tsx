@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { AppText, Icon, Screen } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
-import { signOut, useSession } from '../../../src/shell';
+import { askSignOut, useSession } from '../../../src/shell';
 import { space } from '../../../src/theme';
 import { SPEC, deskFor, tr } from '../../../src/drawn/spec';
 import { DESKS } from '../../../src/drawn/desks';
@@ -96,7 +96,7 @@ export default function WorkspaceChoice() {
           <ButtonGrid items={[
             { label: fr ? 'Choisir' : 'Choose', icon: 'tick', go: true, onPress: enter },
             change ? { label: fr ? 'Retour' : 'Back', icon: 'back', onPress: () => router.back() }
-              : { label: fr ? 'Se déconnecter' : 'Sign out', icon: 'logout', onPress: () => { void signOut().then(() => router.replace('/' as never)); } },
+              : { label: fr ? 'Se déconnecter' : 'Sign out', icon: 'logout', onPress: () => { void askSignOut().then((out) => { if (out) router.replace('/' as never); }); } },
           ]} />
         </Card>
       </View>

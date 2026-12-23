@@ -78,6 +78,8 @@ export function protocolQuestions(content: Record<string, unknown> | undefined, 
 export interface ImagingOrder {
   exam: OfferedExam; display: string; priority: Priority; indication: string; contrastRequired: boolean;
   screeningOutcome: ScreenOutcome; screeningAnswers: Record<string, string>;
+  /** Only after the service asked (screening_reason_required): why the examination goes ahead although the patient is or may be pregnant. */
+  confirmReason?: string;
 }
 /** POST /imaging/requests {commandId, patientId, encounterId, procedureSystem, procedureCode, procedureDisplay, modalityCode, priority, indication, contrastRequired, screeningOutcome, screeningAnswers} -> {requestId}. */
 export async function orderImaging(scope: ConsultScope, o: ImagingOrder, commandId = idempotencyKey()): Promise<{ requestId: string; accessionNumber?: string }> {
@@ -85,6 +87,7 @@ export async function orderImaging(scope: ConsultScope, o: ImagingOrder, command
     commandId, patientId: scope.patientId, encounterId: scope.encounterId, procedureSystem: 'LOCAL', procedureCode: o.exam.refCode,
     procedureDisplay: o.display.slice(0, 200), modalityCode: o.exam.modalityCode, priority: o.priority, indication: o.indication.trim(),
     contrastRequired: o.contrastRequired, screeningOutcome: o.screeningOutcome, screeningAnswers: o.screeningAnswers,
+    ...(o.confirmReason?.trim() ? { screeningConfirmReason: o.confirmReason.trim() } : {}),
   };
   const r = await mx.command<{ requestId: string }>('clinical', 'POST', 'imaging/requests', body, commandId);
   // The accession number is the service's: read back, never made up here.
@@ -163,6 +166,8 @@ export interface MedicationOrderInput {
 export type SendOutcome = { sent: true; orderId: string } | { sent: false; orderId: string; reason: string; unknown?: string[]; matches?: string[] };
 /** What the prescriber ticked. Nothing here is ever filled in by the program. `draftId`: the order that waited only for a tick, so no second one is written. */
 export interface PrescriberTicks { allergiesReadDigest?: string; interactionsChecked?: boolean; acceptedUnknown?: string[]; draftId?: string; allergyMatchReason?: string }
+/** What the prescriber's interactions tick was given for: another medicine or another route asks for it again. */
+export const tickedFor = (entry: Pick<FormularyEntry, 'id' | 'versionNo'> | null, route: Coding) => (entry ? JSON.stringify([entry.id, entry.versionNo, route.system, route.code]) : '');
 export const INTERACTION_ACK = 'SCREENING_NOT_CONFIGURED';
 
 /**

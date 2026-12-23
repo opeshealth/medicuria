@@ -11,10 +11,10 @@ const lower=v=>typeof v==="string"?v.toLowerCase():"";
 const same=(a,b)=>lower(a)!==""&&lower(a)===lower(b);
 const text=v=>typeof v==="string"?v:"";
 
-/** One action on one ticket, exactly as it is sent. Keep the object and send it again to retry; build a new one for a new press. */
-export function queueCommand(entry,action,commandId,reason,pointId){
+/** One action on one ticket, exactly as it is sent; `seen` holds the critical results the doctor confirmed having seen (COMPLETE only). Keep the object and send it again to retry; build a new one for a new press. */
+export function queueCommand(entry,action,commandId,reason,pointId,seen){
  if(typeof commandId!=="string"||!UUID.test(commandId))throw new TypeError("commandId");
- return {entryId:entry.entryId,body:{action,expectedRevision:entry.revision,commandId:commandId.toLowerCase(),...(reason?{reason}:{}),...(pointId?{pointId}:{})}};
+ return {entryId:entry.entryId,body:{action,expectedRevision:entry.revision,commandId:commandId.toLowerCase(),...(reason?{reason}:{}),...(pointId?{pointId}:{}),...(seen?.length?{seenCriticalResults:[...seen]}:{})}};
 }
 
 /** True when a kept command is this very press again (same ticket, action, revision and reason): its command id is then reused. */

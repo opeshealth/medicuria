@@ -15,7 +15,7 @@ import { canConfirm, insideLimits, VITAL_LIMITS as RANGE } from './vitalLimits';
 import { idempotencyKey } from '../medicuria/gateway';
 import { FEATURE_READY } from '../medicuria/features';
 import { P, useCan } from '../medicuria/permissions';
-import { AVPU_CODE, caseRef, needsFirstLook, OBS, openingSteps, PartialSave, refusal, runSteps, type Observation, type Oxygen, type Step, type StepIds } from './triageFlow';
+import { alertRecorded, AVPU_CODE, canStillRaise, caseRef, emergencySteps, needsFirstLook, OBS, openingSteps, PartialSave, refusal, runSteps, somethingToSave, type Observation, type Oxygen, type Step, type StepIds } from './triageFlow';
 
 const TX = {
   en: {
@@ -29,7 +29,9 @@ const TX = {
     already: 'These signs are already recorded.', bpPair: 'Enter both blood pressure figures.', bpOrder: 'The first figure must be higher than the second.',
     unsaved: 'Save the signs you typed before signing.', confirm: 'Confirm this value',
     look: 'First look: I see no emergency signs', needLook: 'Say what you saw at first look: tick “no emergency signs”, or mark an emergency.',
-    overrideFirstLook: 'Emergency first look (recorded with your reason). The priority itself is set on the triage desk.',
+    overrideFirstLook: 'When you save, the emergency is recorded with your reason and the doctor on duty is alerted. The priority itself is set on the triage desk.',
+    raised: 'Emergency recorded. The alert goes to the doctor on duty.', saveEmergency: 'Save the emergency before signing.', raiseNow: 'Save the emergency',
+    tooLate: 'NOT saved: this triage is over, so no alert can go out from here. Call the doctor on duty now, then register the patient again under New walk-in with the danger signs ticked.',
   },
   fr: {
     oxygen: 'SpO2 mesurée sous', roomAir: 'Air ambiant', onOxygen: 'Oxygène', needOxygen: 'Indiquez si la SpO2 est à l’air ambiant ou sous oxygène.',
@@ -42,7 +44,9 @@ const TX = {
     already: 'Ces constantes sont déjà enregistrées.', bpPair: 'Saisissez les deux chiffres de la tension.', bpOrder: 'Le premier chiffre doit être plus grand que le second.',
     unsaved: 'Enregistrez les constantes saisies avant de signer.', confirm: 'Confirmer cette valeur',
     look: 'Premier regard : je ne vois aucun signe d’urgence', needLook: 'Indiquez ce que vous avez vu au premier regard : cochez « aucun signe d’urgence » ou signalez une urgence.',
-    overrideFirstLook: 'Premier regard d’urgence (enregistré avec votre motif). La priorité est fixée au poste de triage.',
+    overrideFirstLook: 'À l’enregistrement, l’urgence est notée avec votre motif et le médecin de garde est alerté. La priorité est fixée au poste de triage.',
+    raised: 'Urgence enregistrée. L’alerte part au médecin de garde.', saveEmergency: 'Enregistrez l’urgence avant de signer.', raiseNow: 'Enregistrer l’urgence',
+    tooLate: 'NON enregistré : ce triage est terminé, aucune alerte ne peut partir d’ici. Appelez le médecin de garde maintenant, puis enregistrez à nouveau le patient (nouvelle arrivée) en cochant les signes de danger.',
   },
 } as const;
 import { Icon, ICON } from './icons';
@@ -131,6 +135,10 @@ export function VitalsForm({ id, onSaved }: { id: string; onSaved?: (item: WorkI
   const typed = JSON.stringify([vals, avpu, vals.spo2 ? oxygen : []]);
   const unsaved = typed !== recordedAs && (avpu.length > 0 || Object.values(vals).some((v) => v.trim() !== ''));
 
+  const signedOff = phase === 'signed' || phase === 'handed';
+  /** The emergency is ticked and the hospital does not have it yet. */
+  const emergencyWaits = () => override && !item?.escalated && !alertRecorded(stepIds.current);
+
   const input: VitalsInput = useMemo(() => {
     const v: VitalsInput = {};
     KEYS.forEach((k) => { const n = num(vals[k]); if (n !== undefined && !errors[k]) v[k] = n; });
@@ -182,7 +190,8 @@ export function VitalsForm({ id, onSaved }: { id: string; onSaved?: (item: WorkI
   }
 
   function failed(e: unknown) {
-    const base = e instanceof PartialSave ? `${x.partial} ${refusal(e.cause, language)}` : refusal(e, language);
+    const why = refusal(e instanceof PartialSave ? e.cause : e, language);
+    const base = override && alertRecorded(stepIds.current) ? `${x.raised} ${why}` : e instanceof PartialSave ? `${x.partial} ${why}` : why;
     setError(base); AccessibilityInfo.announceForAccessibility(base);
   }
 
@@ -197,21 +206,26 @@ export function VitalsForm({ id, onSaved }: { id: string; onSaved?: (item: WorkI
       return;
     }
     if (!item || item.revision === undefined || sending.current) return;
-    if (recordedAs && !unsaved) { setError(null); setNotice(x.already); AccessibilityInfo.announceForAccessibility(x.already); return; }
+    if (emergencyWaits() && !canStillRaise(item.stage ?? '')) { setNotice(null); setError(x.tooLate); AccessibilityInfo.announceForAccessibility(x.tooLate); return; }
+    if (recordedAs && !unsaved && !emergencyWaits()) { setError(null); setNotice(x.already); AccessibilityInfo.announceForAccessibility(x.already); return; }
     if ((input.bp_sys === undefined) !== (input.bp_dia === undefined)) { setError(x.bpPair); AccessibilityInfo.announceForAccessibility(x.bpPair); return; }
     if (mustLook) { setError(x.needLook); AccessibilityInfo.announceForAccessibility(x.needLook); return; }
     if (input.spo2 !== undefined && !oxygen[0]) { setError(x.needOxygen); AccessibilityInfo.announceForAccessibility(x.needOxygen); return; }
-    const obs = observations();
-    if (!obs.length) { setError(x.nothing); return; }
+    // After the signature the service takes no more readings, only the alert.
+    const obs = signedOff ? [] : observations();
+    if (!somethingToSave(obs.length, emergencyWaits())) { setError(x.nothing); return; }
     sending.current = true; setBusy(true); setError(null); setNotice(null);
     try {
       const steps: Step[] = [
-        ...openingSteps(item.stage ?? '', override, overrideReason.trim()),
+        ...(override ? emergencySteps(item.stage ?? '', !emergencyWaits(), overrideReason.trim().slice(0, 500)) : []),
+        ...openingSteps(item.stage ?? '', override, overrideReason.trim().slice(0, 500)),
         ...obs.map((o) => ({ action: 'OBSERVATION_RECORD', observation: o })),
       ];
       await runSteps(caseRef(item.id, item.revision), steps, stepIds.current);
-      setRecordedAs(typed); setPhase('recorded'); setNotice(x.recorded);
-      haptic('next'); AccessibilityInfo.announceForAccessibility(x.recorded); if (readAloud) speak(x.recorded);
+      const said = [override && alertRecorded(stepIds.current) ? x.raised : '', obs.length ? x.recorded : ''].filter(Boolean).join(' ') || x.already;
+      if (!signedOff) { setRecordedAs(typed); setPhase('recorded'); }
+      setNotice(said);
+      haptic('next'); AccessibilityInfo.announceForAccessibility(said); if (readAloud) speak(said);
     } catch (e) {
       failed(e);
     } finally {
@@ -223,6 +237,7 @@ export function VitalsForm({ id, onSaved }: { id: string; onSaved?: (item: WorkI
 
   async function sign() {
     if (!item || item.revision === undefined || sending.current) return;
+    if (emergencyWaits()) { setError(x.saveEmergency); AccessibilityInfo.announceForAccessibility(x.saveEmergency); return; }
     if (unsaved) { setError(x.unsaved); AccessibilityInfo.announceForAccessibility(x.unsaved); return; }
     sending.current = true; setBusy(true); setError(null);
     try {
@@ -392,7 +407,7 @@ export function VitalsForm({ id, onSaved }: { id: string; onSaved?: (item: WorkI
           placeholderTextColor={palette.steelGrey}
           style={{ minHeight: 48, padding: 10, borderRadius: 10, borderWidth: 1.5, borderColor: palette.danger, color: palette.nightNavy, textAlignVertical: 'top', backgroundColor: palette.white, fontSize: 15 * textScale }} />
       ) : null}
-      {override && !USE_MOCKS ? <AppText variant="caption" color={palette.danger}>{x.overrideFirstLook}</AppText> : null}
+      {override && !USE_MOCKS ? <AppText variant="caption" color={palette.danger}>{signedOff && item?.escalated ? x.raised : signedOff && !canStillRaise(item?.stage ?? '') ? x.tooLate : x.overrideFirstLook}</AppText> : null}
       {!USE_MOCKS && !override && needsFirstLook(item?.stage ?? '') ? (
         <Pressable onPress={() => { haptic('tap'); setLooked((o) => !o); }} accessibilityRole="checkbox" accessibilityState={{ checked: looked }} accessibilityLabel={x.look}
           style={{ minHeight: minTarget, flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
@@ -406,6 +421,9 @@ export function VitalsForm({ id, onSaved }: { id: string; onSaved?: (item: WorkI
       <View style={[wide ? { marginTop: 'auto' } : undefined, { gap: space(2) }]}>
         {phase === 'edit' || phase === 'recorded' ? (
           <Button label={t.save} onPress={save} loading={busy && phase === 'edit'} disabled={busy || !item || Object.keys(errors).length > 0 || (override && overrideReason.trim().length < 3) || !!saved} variant={override ? 'danger' : phase === 'recorded' ? 'secondary' : 'primary'} />
+        ) : null}
+        {!USE_MOCKS && signedOff && override && !item?.escalated ? (
+          <Button label={x.raiseNow} onPress={save} loading={busy} disabled={busy || !item || overrideReason.trim().length < 3} variant="danger" />
         ) : null}
         {!USE_MOCKS && FEATURE_READY.triageAssessment && canSign && (phase === 'recorded' || (phase === 'edit' && item?.stage?.toUpperCase() === 'ASSESSING')) ? (
           <Button label={x.sign} onPress={sign} loading={busy && phase === 'recorded'} disabled={busy} />

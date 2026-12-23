@@ -94,6 +94,9 @@ const READS=Object.freeze({
  "read.accessReviewSteps":["operations",["m31:read","m33:read"]],
  "read.accessRequests":["operations",["m33:grant_request","m33:grant_approve"]],
  "read.inbox":["operations",["m37:inbox"]],
+ // The backup and offline rows of the administrator's settings page live in these two services.
+ "read.backupSettings":["reliability",["m40:health_read"]],
+ "read.offlineSettings":["offline",["m38:sync_read"]],
  "read.hospitalSettings":["operations",["m29:settings_manage"]],
  "read.restrictedSpecialty":["specialty",["m17:restricted_specialty"]],
  "read.programmeFollowUp":["programmes",["programmes:followup:read"]],
@@ -107,6 +110,8 @@ const READS=Object.freeze({
  "read.hrVisitors":["hr",["m24:gate_record","m24:visitor_read"]],
  "read.referrals":["referrals",["m16:read"]],
  "read.transport":["operations",["m25:read"]],
+ // Module competency is a list of the clinical content service: its reader is the clinical reviewer.
+ "read.competencies":["content",["m30:governance_read"]],
  "read.operationsList":["content",["m30:catalogue_read","m30:stocklist_manage"]],
 });
 /**

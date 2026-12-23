@@ -2,8 +2,8 @@
 import { mx, seg } from '../../../medicuria/gateway';
 import type { Bi } from '../../spec';
 import type { Ctx, DocWire, FormWire, Option, ScreenWire, Tone, WireField, WireRow } from '../types';
-import { hospitalInstant, hospitalToday, isoDate, join, showDate, showTime, stepKey, typedDate } from '../util';
-import { addDays, CHECKED_WITH, dayBounds, nameOf, once, optional, people, pick, recordBy, recordNo, refuse, statusOf, words } from './common';
+import { hospitalInstant, hospitalToday, isoDate, join, serviceCode, showDate, showTime, stepKey, typedDate } from '../util';
+import { addDays, CHECKED_WITH, dayBounds, nameOf, noOf, once, optional, people, pick, plain, recordBy, refuse, statusOf, words } from './common';
 import { pointOptions, ticketNo } from './queue';
 
 const S = 'scheduling';
@@ -14,7 +14,7 @@ export type Appt = {
 type Wait = { id: string; status: string; version: number; patient_ref?: string; resource_id?: string; resource_code?: string; preferred_from?: string | null; preferred_until?: string | null };
 type Slot = { slotId: string; startsAt: string; endsAt?: string };
 type Resource = { id: string; resource_code: string; status: string; name_en?: string | null; name_fr?: string | null };
-type Raw = { kind: 'appointment'; appt: Appt } | { kind: 'wait'; wait: Wait } | { kind: 'slot' };
+type Raw = { kind: 'appointment'; appt: Appt; number?: string } | { kind: 'wait'; wait: Wait } | { kind: 'slot' };
 
 const ST: Record<string, { label: Bi; tone: Tone }> = {
   REQUESTED: { label: 'Asked for|Demandé', tone: 'warn' }, CONFIRMED: { label: 'Booked|Prévu', tone: 'info' }, ARRIVED: { label: 'Arrived|Arrivé', tone: 'ok' }, FULFILLED: { label: 'Seen|Vu', tone: 'plain' },
@@ -49,8 +49,8 @@ async function load(ctx: Ctx): Promise<WireRow[]> {
     id: a.appointmentId, title: nameOf(names, a.patientRef, ctx) || pick(ctx, 'Name not shown to your job', 'Nom non visible pour votre poste'),
     sub: join(isToday ? null : showDate(a.startsAt, ctx.lang), showTime(a.startsAt, ctx.lang), service(a, ctx)), status: ST[a.status] ?? { label: words(a.status) }, tags: isToday ? ['Today', 'Calendar'] : ['Calendar'],
     facts: [['Date|Date', showDate(a.startsAt, ctx.lang)], ['Time|Heure', `${showTime(a.startsAt, ctx.lang)} – ${showTime(a.endsAt, ctx.lang)}`], ['Service|Service', service(a, ctx)], ['Visit type|Type de visite', a.visitType && VISIT[a.visitType]],
-      ['Reason|Motif', a.reason], ['Record number|Numéro de dossier', a.patientRef && recordNo(a.patientRef)]],
-    raw: { kind: 'appointment', appt: a, patientId: a.patientRef ?? null },
+      ['Reason|Motif', a.reason], ['Record number|Numéro de dossier', a.patientRef && noOf(names, a.patientRef)]],
+    raw: { kind: 'appointment', appt: a, number: a.patientRef && noOf(names, a.patientRef), patientId: a.patientRef ?? null },
   });
   return [
     ...now.map((a) => row(a, true)), ...[...next, ...after].map((a) => row(a, false)),
@@ -93,19 +93,22 @@ const book: FormWire = {
   async submit({ values: v, key, ctx }) {
     const p = await once(`${key}:${v[0]}:${v[1]}`, () => recordBy(ctx, v[0], v[1]));
     const slot = await freeSlot(ctx, v[4], v[2], v[3] ?? '', key), reason = (v[5] ?? '').trim();
-    const proof = await mx.command<{ token: string }>('clinical', 'POST', `clinical/patients/${seg(p.patientId)}/identity-proofs`, { commandId: key, purpose: 'BOOK', evidenceKind: 'DEMOGRAPHICS', legalName: p.legalName, dateOfBirth: p.dateOfBirth }, key);
-    const kept = await mx.command<{ proofId: string; patientRef: string }>('scheduling', 'POST', `${S}/patient-proofs`, { token: proof.token }, stepKey(key, 1));
+    const proof = await mx.command<{ token: string }>('clinical', 'POST', `clinical/patients/${seg(p.patientId)}/identity-proofs`, { commandId: key, purpose: 'BOOK', evidenceKind: 'DEMOGRAPHICS', legalName: p.legalName, dateOfBirth: p.dateOfBirth }, key).catch(plain(ctx));
+    const kept = await mx.command<{ proofId: string; patientRef: string }>('scheduling', 'POST', `${S}/patient-proofs`, { token: proof.token }, stepKey(key, 1)).catch(plain(ctx));
     await mx.command('scheduling', 'POST', `${S}/appointments`, { patientRef: kept.patientRef, proofId: kept.proofId, slotId: slot.slotId, ...(reason.length > 1 ? { reason: reason.slice(0, 500) } : {}) }, stepKey(key, 2));
     return { kind: 'sent', message: both(`Booked for ${p.legalName}:`, `Rendez-vous pris pour ${p.legalName} :`, slot.startsAt) };
   },
 };
 
 /** Marks the appointment arrived (confirming it first when it was only asked for), then asks for today's ticket. */
-export async function arrive(ctx: Ctx, a: Appt, pointId: string | undefined, key: string): Promise<{ queueNumber: number | null }> {
+export async function arrive(ctx: Ctx, a: Appt, pointId: string | undefined, key: string): Promise<{ queueNumber: number | null; deceased?: boolean }> {
   const go = (step: string, version: number, k: string) => mx.command('scheduling', 'POST', `${S}/appointments/${seg(a.appointmentId)}/${step}`, { expectedVersion: version }, k);
   if (a.status !== 'ARRIVED') {
     if (a.status === 'REQUESTED') await go('confirm', a.version, stepKey(key, 1));
-    await go('arrive', a.status === 'REQUESTED' ? a.version + 1 : a.version, key);
+    await go('arrive', a.status === 'REQUESTED' ? a.version + 1 : a.version, key).catch((e: unknown) => {
+      if (a.status !== 'NO_SHOW' || serviceCode(e) !== 'invalid_transition') throw e;
+      throw refuse(ctx, 'This appointment was marked “did not come” and cannot be opened again. Add the person as a walk-in, or book a new time.', 'Ce rendez-vous a été noté « absent » et ne peut plus être rouvert. Ajoutez la personne sans rendez-vous, ou réservez une nouvelle heure.');
+    });
   }
   const ticket = stepKey(key, 2);
   try {
@@ -113,6 +116,7 @@ export async function arrive(ctx: Ctx, a: Appt, pointId: string | undefined, key
     return { queueNumber: t.queueNumber };
   } catch (e) {
     // The arrival is recorded; only the ticket was refused (no point chosen for this service, or this job gives no tickets). The answer says so.
+    if (serviceCode(e) === 'patient_deceased') return { queueNumber: null, deceased: true };
     if ([403, 404, 409, 422, 503].includes(statusOf(e) ?? 0)) return { queueNumber: null };
     throw e;
   }
@@ -128,8 +132,8 @@ const slip: DocWire = {
   kind: 'doc',
   load: async (ctx, row) => {
     if (raw(row).kind !== 'appointment') throw refuse(ctx, 'There is no appointment to print yet.', 'Il n’y a pas encore de rendez-vous à imprimer.');
-    const a = appt(row);
-    return { facts: [['Patient|Patient', row!.title], ['Record number|Numéro de dossier', a.patientRef && recordNo(a.patientRef)], ['Date|Date', showDate(a.startsAt, ctx.lang)], ['Time|Heure', showTime(a.startsAt, ctx.lang)], ['Service|Service', service(a, ctx)], ['Reason|Motif', a.reason]] };
+    const a = appt(row), { number } = raw(row) as { number?: string };
+    return { facts: [['Patient|Patient', row!.title], ['Record number|Numéro de dossier', number], ['Date|Date', showDate(a.startsAt, ctx.lang)], ['Time|Heure', showTime(a.startsAt, ctx.lang)], ['Service|Service', service(a, ctx)], ['Reason|Motif', a.reason]] };
   },
 };
 const todayList: DocWire = {
@@ -148,7 +152,8 @@ export const appointments: ScreenWire = {
       when: (r) => is('REQUESTED', 'CONFIRMED', 'NO_SHOW')(r) && !!r.tags?.includes('Today'),
       fields: [CHECKED_WITH, { l: 'Check-in point for the ticket|Point d’enregistrement pour le ticket', ty: 'select', options: (ctx) => optional(pointOptions(ctx), []), hint: 'Needed only when the hospital has not linked this service to a point.|Utile seulement si l’hôpital n’a pas lié ce service à un point.' }],
       async submit({ values: v, row, key, ctx }) {
-        const { queueNumber: n } = await arrive(ctx, appt(row), v[1] || undefined, key);
+        const { queueNumber: n, deceased } = await arrive(ctx, appt(row), v[1] || undefined, key);
+        if (deceased) return { kind: 'sent', message: 'No ticket was given: this record says the patient has died. Check the patient number; if the record is wrong, tell the records office.|Aucun ticket n’a été donné : ce dossier indique que le patient est décédé. Vérifiez le numéro du patient ; si le dossier est faux, prévenez les archives.' };
         return { kind: 'sent', message: n === null ? 'Arrival recorded, but no ticket was given. Add the person in Arrivals.|Arrivée enregistrée, mais aucun ticket n’a été donné. Ajoutez la personne dans Arrivées.'
           : `Arrival recorded. Ticket ${ticketNo(n)}. Confirm the person in Arrivals.|Arrivée enregistrée. Ticket ${ticketNo(n)}. Confirmez la personne dans Arrivées.` };
       },

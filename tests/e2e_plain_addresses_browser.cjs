@@ -26,7 +26,12 @@ const letters = () => Array.from({ length: 5 }, () => "abcdefghijklmnopqrstuvwxy
 const heard = new WeakMap();
 function hear(page) { heard.set(page, listen(page)); return page; }
 const calm = page => settle(heard.get(page), 8000);
-const goTo = async (page, address) => { await page.goto(WEB + address, { waitUntil: "domcontentloaded" }); await calm(page); };
+const goTo = async (page, address) => {
+  const go = () => page.goto(WEB + address, { waitUntil: "domcontentloaded" });
+  // The machine changed its network while the page was asked for: that says nothing about the page. Once, and for this error only.
+  await go().catch(e => { if (!/net::ERR_NETWORK_CHANGED/.test(String(e.message))) throw e; return go(); });
+  await calm(page);
+};
 
 /**
  * The three kinds of record. record: the part of the screen that belongs to the open record alone (never the list, where both names stand).
@@ -59,7 +64,8 @@ const KINDS = {
   invoice: { who: "billing", list: "/workforce/billing/invoice-review-and-issue", record: '[data-record-kind="invoice"]', listed: ".cx-list", link: id => "/workforce/billing/invoices/" + id,
     async choose(page, r) {
       await page.getByLabel("Search this list").first().fill(r.name);
-      await page.locator(".cx-list tbody tr[data-row]").filter({ hasText: r.name }).first().click({ timeout: 30000 });
+      // By its number: the same person can have a second bill, still a draft, which cannot be printed.
+      await page.locator(`.cx-list tbody tr[data-row="${r.id}"]`).filter({ hasText: r.name }).click({ timeout: 30000 });
       const panel = page.locator("aside.cx-panel");
       await panel.filter({ hasText: r.name }).waitFor({ timeout: 20000 });
       return panel;
@@ -222,7 +228,10 @@ async function journey(browser, name, people) {
     must(bare !== kind.list, "the record has the address of its list");
     await fourth.close(); fourth = hear(await ctx.newPage());
     await goTo(fourth, bare); await pause(1500);
-    must(!await fourth.locator(kind.record).filter({ hasText: /\S/ }).count(), "a record opened without being chosen");
+    // The page may stand there and say that no record is open ([data-record-none]); a name in it, or anything else, is an opened record.
+    const opened = fourth.locator(kind.record).filter({ hasText: /\S/ });
+    for (const text of await opened.allInnerTexts()) { whose(text, a, b); must(!plain(text).includes(plain(a.name)), `the record of ${a.name} opened without being chosen`); }
+    must(!await opened.filter({ hasNot: fourth.locator("[data-record-none]") }).count(), "a record opened without being chosen");
   });
   await fourth.close();
   await go(8, page, async () => {

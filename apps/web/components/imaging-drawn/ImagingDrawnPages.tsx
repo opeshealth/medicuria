@@ -11,6 +11,7 @@
  * on the page says so and reads nothing else.
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw8";
 import Link from "next/link";
@@ -85,7 +86,7 @@ function useImaging(sources:Source[]){
  const [lists,setLists]=useState<Lists>({});
  const [gate,setGate]=useState<Gate>("open");
  const key=sources.join(",");
- const turn=useRef(0);
+ const turn=useRef(0),opened=useRef(false);
  const load=useCallback(async()=>{
   const wanted=key?key.split(",") as Source[]:[];
   const run=++turn.current;let refused:Gate|null=null;
@@ -96,6 +97,9 @@ function useImaging(sources:Source[]){
    const r=await imaging<{items:unknown[]}>("GET",ROUTE[s]);
    if(run!==turn.current)return;
    const items=r.ok&&Array.isArray(r.data?.items)?r.data.items:null;
+   if(r.ok)opened.current=true;
+   // The sign-in ended on an open page: its lists and open forms stay for the same person.
+   if(r.status===401&&opened.current){stayOpen("open","signin");return;}
    setLists(prev=>({...prev,[s]:items}));
    if(r.ok||s==="alerts")return;
    refused??=r.error==="module_not_authorized"?"dark":r.error==="cell_not_integrated"?"cell":r.status===401?"signin":r.status===403&&s==="requests"?"forbidden":null;
@@ -949,6 +953,8 @@ function dailyActivity(orders:Ord[]){
 type DocRow={key:string;cells:ReactNode[];line:string[];search:string};
 type Doc={head:string[];printHead:string[];rows:DocRow[];note?:string};
 
+/** A written date (23/12/2026 05:07) as year, month, day, so that a register sorts by time and not by day number. */
+const dayFirst=(v:string|undefined)=>(v??"").replace(/^(\d{2})\/(\d{2})\/(\d{4})/,"$3-$2-$1");
 function Registers(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].registers;
  const {lists,gate,load,reading}=useImaging(["requests","dose","repeats","badges","stock","machines","maintenance","audit","alerts","screening"]);
@@ -957,7 +963,7 @@ function Registers(){
  const orders=lists.requests?lists.requests.map(fromRow):null;
  const payRows=usePaymentRows(orders,tariffs);
  const identities=usePatientIdentities([...new Set([...(orders??[]).map(o=>o.patientId),...(lists.dose??[]).map(r=>r.patientId),...(lists.repeats??[]).map(r=>r.patientId)])]);
- const [tab,setTab]=useState("all"),[q,setQ]=useState(""),[pg,setPg]=useState(1),[book,setBook]=useState(1);
+ const [tab,setTab]=useState("all"),[q,setQ]=useState(""),[pg,setPg]=useState(1),[book,setBook]=useState(1),[sort,setSort]=useState("");
  if(gate!=="open")return <ImagingShell><Head variant="imaging" icon={BookOpen} title={title} sub={sub}/><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></ImagingShell>;
  const nameOf=(id:string)=>identities[id]?.name??recordNumber(id);
  const kindName=t.registerKindsFull[book]??t.registerKindsFull[0];
@@ -1025,18 +1031,20 @@ function Registers(){
   }
  };
  const doc=buildDoc();
- const printLines:PrintLine[]=(doc?.rows??[]).map(r=>({key:r.key,cells:r.line}));
+ const printLines:PrintLine[]=sorted(doc?.rows??[],(doc?.printHead??[]).map((h,i)=>[String(h),r=>dayFirst(r.line[i])]),sort).map(r=>({key:r.key,cells:r.line}));
  const orderKind=book===0||book===1||book===2;
- const shownRows=doc?.rows??[];
+ const by:SortBy<{line:string[]}>=(doc?.printHead??[]).map((h,i)=>[String(h),r=>dayFirst(r.line[i])]);
+ const shownRows=sorted(doc?.rows??[],by,sort);
  const pages=Math.max(1,Math.ceil(shownRows.length/PER_PAGE)),at=Math.min(pg,pages);
  const anyNull=orders===null||(book===5&&lists.repeats===null)||(book===8&&lists.dose===null)||(book===9&&lists.badges===null)||(book===10||book===11)&&lists.stock===null||(book===7&&(lists.machines===null||lists.maintenance===null))||(book===6&&lists.alerts===null);
  return <ImagingShell>
-  <Head variant="imaging" icon={BookOpen} title={title} sub={sub} actions={doc?<ImagingPrintDoc lang={lang} label={t.print} title={kindName} head={doc.printHead} lines={printLines} note={doc.note}/>:undefined}/>
+  <Head variant="imaging" icon={BookOpen} title={title} sub={sub} actions={doc?<ImagingPrintDoc lang={lang} label={t.print+" "+(lang==="fr"?": ":"")+kindName[0].toLowerCase()+kindName.slice(1)} title={kindName} head={doc.printHead} lines={printLines} note={doc.note}/>:undefined}/>
   {orderKind&&<Tabs label={t.status} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:orders?all.length:undefined},
    {key:"today",label:t.today,count:orders?all.filter(tests.today).length:undefined},{key:"XR",label:t.xray,count:orders?all.filter(tests.XR).length:undefined},
    {key:"CT",label:t.ct,count:orders?all.filter(tests.CT).length:undefined},{key:"US",label:t.ultrasound,count:orders?all.filter(tests.US).length:undefined}]}/>}
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/>
-   <label className={css.filter}>{t.register}<select className={css.select} value={book} onChange={e=>{setBook(+e.target.value);setPg(1);setQ("");}}>{t.registerKindsFull.map((k,i)=><option key={k} value={i}>{k}</option>)}</select></label></div>
+   <label className={css.filter}>{t.register}<select className={css.select} value={book} onChange={e=>{setBook(+e.target.value);setPg(1);setQ("");setSort("");}}>{t.registerKindsFull.map((k,i)=><option key={k} value={i}>{k}</option>)}</select></label>
+   <SortSelect lang={lang} sort={sort} onSort={s=>{setSort(s);setPg(1);}} labels={by.map(x=>x[0])}/></div>
   {doc?.note&&<Line>{doc.note}</Line>}
   <div className={cx(css.card,css.flush)}>
    {anyNull?unreadLine(lang,t,()=>void load(),reading)
@@ -1051,7 +1059,7 @@ function Registers(){
 }
 
 /** The report tab each document stands under, in the order of docs (8-imaging.html). */
-const TAB_OF_DOC=[0,0,0,1,2,3,4,4];
+const TAB_OF_DOC=[0,0,0,0,1,2,3,4,4];
 function Reports(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].reports;
  const {lists,gate,load,reading}=useImaging(["requests","audit","repeats","dose","alerts","screening","maintenance"]);
@@ -1077,13 +1085,14 @@ function Reports(){
  const docs:{name:string;head:string[];lines:PrintLine[];note?:string}[]=[
   {name:t.docNamesFull[0],head:[t.date,t.orders,t.byModality,t.verified],lines:daily.map(([d,r],i)=>({key:d+i,cells:[d,String(r.n),String(r.scans),String(r.verified)]}))},
   {name:t.docNamesFull[1],head:[t.date,t.order,t.patient,t.exam,t.status],lines:(orders??[]).map(o=>({key:o.id,cells:[when(o.at),o.acc,nameOf(o.patientId),o.exam,STATUS[lang][o.st]]}))},
-  {name:t.docNamesFull[2],head:[t.date,t.orders,t.reportTiles[1],t.verified,t.rejectsWord,t.criticalShort],lines:monthly.map(([d,r],i)=>({key:d+i,cells:[d,String(r.n),String(r.scans),String(r.ver),String(r.rej),String(r.crit)]}))},
-  {name:t.docNamesFull[3],head:[t.order,t.patient,t.exam,t.scanWord,t.reportWord,t.totalWord],note:turnaroundUnread(lists.audit,lang)??(lang==="fr"?"Délais calculés depuis les événements d'audit lus (200 derniers).":"Turnaround computed from the audit events read (latest 200)."),
+  {name:t.docNamesFull[2],head:[t.date,t.order,t.patient,t.exam,t.priority,t.safety,t.status],lines:(orders??[]).map(o=>({key:o.id,cells:[when(o.at),o.acc,nameOf(o.patientId),o.exam,PRIORITY[lang][o.pri],stateLabel(o.screening,lang),STATUS[lang][o.st]]}))},
+  {name:t.docNamesFull[3],head:[t.date,t.orders,t.reportTiles[1],t.verified,t.rejectsWord,t.criticalShort],lines:monthly.map(([d,r],i)=>({key:d+i,cells:[d,String(r.n),String(r.scans),String(r.ver),String(r.rej),String(r.crit)]}))},
+  {name:t.docNamesFull[4],head:[t.order,t.patient,t.exam,t.scanWord,t.reportWord,t.totalWord],note:turnaroundUnread(lists.audit,lang)??(lang==="fr"?"Délais calculés depuis les événements d'audit lus (200 derniers).":"Turnaround computed from the audit events read (latest 200)."),
    lines:ta.map(r=>({key:r.o.id,cells:[r.o.acc,nameOf(r.o.patientId),r.o.exam,fmtHours(r.scan),fmtHours(r.report),fmtHours(r.total)]}))},
-  {name:t.docNamesFull[4],head:[t.date,t.order,t.modalityLabel,t.reasonLabel,t.countLabel,t.orderedBy],lines:(lists.repeats??[]).map(r=>({key:r.repeatId,cells:[when(r.recordedAt),r.accessionNumber,MODALITY[lang][modOf(r.modalityCode)],stateLabel(r.reasonCode,lang),String(r.rejectedCount),staffName(staff,r.recordedBy,lang)]}))},
-  {name:t.docNamesFull[5],head:[t.date,t.order,t.patient,t.exam,t.doseLabel,t.contrastAgentWord],lines:doseLines(lists.dose??[],nameOf,lang,t)},
-  {name:t.docNamesFull[6],head:[t.examCode,t.exam,t.cashPrice,t.insurancePrice],note:t.onePriceNote,lines:tariffs&&tariffs.lines?tariffLines(tariffs,lang,t):[]},
-  {name:t.docNamesFull[7],head:[t.date,t.order,t.patient,t.exam,t.priceLabel,t.payment],lines:payRows?paymentLines(payRows,lang,t,nameOf):[]},
+  {name:t.docNamesFull[5],head:[t.date,t.order,t.modalityLabel,t.reasonLabel,t.countLabel,t.orderedBy],lines:(lists.repeats??[]).map(r=>({key:r.repeatId,cells:[when(r.recordedAt),r.accessionNumber,MODALITY[lang][modOf(r.modalityCode)],stateLabel(r.reasonCode,lang),String(r.rejectedCount),staffName(staff,r.recordedBy,lang)]}))},
+  {name:t.docNamesFull[6],head:[t.date,t.order,t.patient,t.exam,t.doseLabel,t.contrastAgentWord],lines:doseLines(lists.dose??[],nameOf,lang,t)},
+  {name:t.docNamesFull[7],head:[t.examCode,t.exam,t.cashPrice,t.insurancePrice],note:t.onePriceNote,lines:tariffs&&tariffs.lines?tariffLines(tariffs,lang,t):[]},
+  {name:t.docNamesFull[8],head:[t.date,t.order,t.patient,t.exam,t.priceLabel,t.payment],lines:payRows?paymentLines(payRows,lang,t,nameOf):[]},
  ];
  const selDoc=docIdx!==null?docs[docIdx]:null;
  const medScan=median(ta.flatMap(r=>r.scan!==null?[r.scan]:[])),medReport=median(ta.flatMap(r=>r.report!==null?[r.report]:[]));
@@ -1120,9 +1129,9 @@ function Reports(){
     <Card id="rep-m-tariff" icon={ChartColumn} title={t.tariffsWord}><Line>{tariffs?.lines?tariffs.lines.filter(l=>l.minor!==null).length+" / "+tariffs.lines.length:"—"}</Line></Card>
    </div>
    :<div className={css.grid}>
-    <Card id="rep-exam" icon={ChartColumn} title={t.ordersByExam}><Bars label={t.ordersByExam} data={count(orders,o=>o.exam)}/></Card>
+    <Card id="rep-exam" icon={ChartColumn} title={t.ordersByExam}>{orders.length?<Bars label={t.ordersByExam} data={count(orders,o=>o.exam)}/>:<Line>{lang==="fr"?"Aucune demande pour l’instant.":"No orders yet."}</Line>}</Card>
     <Card id="rep-mod" icon={ChartColumn} title={t.ordersByModality}>{orders.length?<Bars label={t.ordersByModality} data={count(orders,o=>MODALITY[lang][o.mod])}/>:<Line>{lang==="fr"?"Aucune demande pour l’instant.":"No orders yet."}</Line>}</Card>
-    <Card id="rep-st" icon={ChartColumn} title={t.ordersByStatus}><Cols label={t.ordersByStatus} data={count(orders,o=>STATUS[lang][o.st])}/></Card>
+    <Card id="rep-st" icon={ChartColumn} title={t.ordersByStatus}>{orders.length?<Cols label={t.ordersByStatus} data={count(orders,o=>STATUS[lang][o.st])}/>:<Line>{lang==="fr"?"Aucune demande pour l’instant.":"No orders yet."}</Line>}</Card>
    </div>}
  </ImagingShell>;
 }

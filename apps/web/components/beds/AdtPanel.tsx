@@ -1,4 +1,5 @@
 "use client";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {clientIntents,requestIntent} from "../../lib/uuid";
@@ -68,7 +69,7 @@ export function CensusPanel({lang}:{lang:Locale}){
   const bad=[c,h,l].find(r=>!r.ok);
   if(!bad&&c.ok&&h.ok&&l.ok){setCensus(c.data);setTh(h.data);setLos(l.data);setState("ready");setNotice("");return;}
   const f=bad as {status:number;error:string};
-  setNotice(serverMessage(f.error,lang));setState(f.status===401?"signin":f.status===403?"forbidden":"error");
+  setNotice(serverMessage(f.error,lang));setState(f.status===401?stayOpen("ready","signin"):f.status===403?"forbidden":"error");
  },[days]);
  useEffect(()=>{void load();},[load]);
  useAutoRefresh(load,state==="ready");

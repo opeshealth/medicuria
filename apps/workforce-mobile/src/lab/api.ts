@@ -65,6 +65,8 @@ export interface CriticalNotice {
   notificationId: string; resultId: string; orderId: string; patientId: string; recipientId: string | null; interpretation: string | null; status: string;
   createdAt: string | null; dueAt: string | null; escalateToRoleCode: string | null; escalatedAt: string | null; attempts: number | string | null;
   testCode: string | null; analyteCode: string | null; value: string | null; unit: string | null;
+  /** Whether the service will take this person's call entry. */
+  canRecordCall?: boolean;
 }
 export async function openCriticals(): Promise<CriticalNotice[]> {
   return (await mx.get<{ notifications?: CriticalNotice[] }>('clinical', `${L}/critical/open`)).notifications ?? [];

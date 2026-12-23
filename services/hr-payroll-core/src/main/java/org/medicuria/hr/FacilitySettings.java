@@ -81,12 +81,11 @@ public class FacilitySettings {
   // The kinds of file a pay record accepts, one code per kind (PayAttachmentService.KINDS); ANY accepts every kind.
   SettingSpec.text("pay_attachment_kinds","Kinds of file accepted on a pay record: JPEG, PNG, WEBP, HEIC, PDF, XLSX, DOCX, CSV (comma separated), or ANY","Types de fichier acceptés sur un dossier de paie : JPEG, PNG, WEBP, HEIC, PDF, XLSX, DOCX, CSV (séparés par des virgules), ou ANY","JPEG,PNG,WEBP,HEIC,PDF,XLSX,DOCX,CSV",3,60,"ANY|(JPEG|PNG|WEBP|HEIC|PDF|XLSX|DOCX|CSV)(,(JPEG|PNG|WEBP|HEIC|PDF|XLSX|DOCX|CSV)){0,7}"),
   // CNPS rates: Cameroonian law defaults (pension 4.2 % + 4.2 %, family 7 %, work injury 1.75 %), to confirm with the accountant.
-  // CAC: no shipped rate (owner decision 2026-12-19); nothing calculates with it, so an unset value refuses nothing.
+  // CAC is not a setting: payroll takes it, like every tax on salaries, from the pay rules two people approve (rule_sets). A value stored under the former key cac_rate_bp stays in the table and is not read.
   SettingSpec.number("cnps_pension_employee_bp","CNPS pension, employee share, in hundredths of a percent (confirm with your accountant)","Pension CNPS, part salariale, en centièmes de pour cent (à confirmer avec votre comptable)",420,0,10000),
   SettingSpec.number("cnps_pension_employer_bp","CNPS pension, employer share, in hundredths of a percent (confirm with your accountant)","Pension CNPS, part patronale, en centièmes de pour cent (à confirmer avec votre comptable)",420,0,10000),
   SettingSpec.number("cnps_family_employer_bp","CNPS family allowances, employer, in hundredths of a percent (confirm with your accountant)","Prestations familiales CNPS, employeur, en centièmes de pour cent (à confirmer avec votre comptable)",700,0,10000),
   SettingSpec.number("cnps_accident_employer_bp","CNPS work accident risk, employer, in hundredths of a percent (confirm with your accountant)","Risques professionnels CNPS, employeur, en centièmes de pour cent (à confirmer avec votre comptable)",175,0,10000),
-  SettingSpec.governed("cac_rate_bp","CAC (council surcharge on income tax), % of IRPP, in hundredths of a percent (to be set by the hospital)","CAC (centimes additionnels communaux), % de l’IRPP, en centièmes de pour cent (à fixer par l’hôpital)",0,10000),
   SettingSpec.number("cnps_ceiling","Monthly salary ceiling for CNPS pension contributions","Plafond mensuel de salaire pour la pension CNPS",750000,0,100000000),
   SettingSpec.text("pay_currency","Payroll currency (ISO code)","Devise de la paie (code ISO)","XAF",3,3,"[A-Z]{3}"),
   SettingSpec.text("payslip_language","Payslip language: EN, FR or BOTH","Langue du bulletin : EN, FR ou BOTH","BOTH",2,4,"EN|FR|BOTH"),

@@ -1,5 +1,6 @@
 "use client";
 // The drawing's own sheet first, so this page's overrides come after it.
+import {stayOpen} from "../lib/ui/forget-on-new-person";
 import "./drawn/Dw16";
 import "./drawn/Dw17";
 import {uuidV4} from "../lib/uuid";
@@ -327,7 +328,7 @@ function ClassicMortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    .then(data=>{if(alive){setRecords(data);setState("authorized");}})
    .catch(err=>{if(alive){
     setReadRefusal({status:(err as {status?:number}).status,code:err instanceof Error?err.message:undefined});
-    setState((err as {status?:number}).status===401?"signin":
+    setState((err as {status?:number}).status===401?stayOpen("authorized","signin"):
       (err as {status?:number}).status===403?"forbidden":"unavailable");
     setNotice(message(err));
    }});

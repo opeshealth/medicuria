@@ -5,10 +5,12 @@ import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
 import { P, useCan } from '../../src/medicuria/permissions';
 import {
-  CODE, decideLab, getPolicies, GROUP, listLabResults, listUnits, readWristband, recordLab, REF, shortRecord,
+  CODE, decideLab, getPolicies, GROUP, listLabResults, listUnits, readWristband, recordLab, REF,
   type LabRecord, type LabResult, type Unit,
 } from '../../src/bloodBank/api';
 import { bbError, useBbT } from '../../src/bloodBank/i18n';
+import { usePatientNumberMap } from '../../src/reception/numbers';
+import { recordNo } from '../../src/drawn/wire/reception/common';
 import { showDateTime } from '../../src/drawn/wire/util';
 import { Chips, confirmBox, Field, NoticeView, useSender } from '../../src/bloodBank/ui';
 
@@ -53,7 +55,9 @@ export default function BloodBankLab() {
   const [resultCode, setResultCode] = useState('');
   const [sampleRef, setSampleRef] = useState('');
   const [hours, setHours] = useState('72');
-  const wrist = readWristband(scan);
+  const numbers = usePatientNumberMap((results ?? []).map((r) => r.patientRef));
+  const no = (p: string) => recordNo(p, numbers.get(p.toLowerCase()));
+  const wrist = readWristband(scan, numbers);
   const patientRef = wrist.kind === 'patient' ? wrist.patientId : '';
   const h = Number(hours);
   const formOk = !!patientRef && REF.test(sampleRef.trim()) && Number.isInteger(h) && h >= 1 && h <= 24 * 30
@@ -85,7 +89,7 @@ export default function BloodBankLab() {
     if (!(await confirmBox(t, t.revoke, describe(r), true))) return;
     void send(JSON.stringify(['revoke', r.resultId, r.version, reasonCode, note]), () => ({ decision: 'REVOKE' as const, reasonCode, note }), (b, k) => decideLab(r, b, k), t.revoked);
   };
-  const describe = (r: LabResult) => `${r.kind === 'GROUPING' ? t.grouping : t.crossmatch} · ${t.patient} ${shortRecord(r.patientRef)} · `
+  const describe = (r: LabResult) => `${r.kind === 'GROUPING' ? t.grouping : t.crossmatch} · ${t.patient} ${no(r.patientRef)} · `
     + (r.kind === 'GROUPING' ? (r.groupCode ?? '') : `${t.unit} ${r.unitRef ?? ''} · ${r.resultCode ?? ''}`);
 
   return (
@@ -99,7 +103,7 @@ export default function BloodBankLab() {
             <AppText variant="headline" accessibilityRole="header">{t.record}</AppText>
             <Chips words={{ GROUPING: t.grouping, CROSSMATCH: t.crossmatch }} value={kind} onChange={(v) => setKind(v as 'GROUPING' | 'CROSSMATCH')} />
             <Field label={t.patientRef} value={scan} onChangeText={setScan} autoCapitalize="none" maxLength={512}
-              hint={patientRef ? `${t.patientRead}: ${shortRecord(patientRef)}` : undefined} />
+              hint={patientRef ? `${t.patientRead}: ${no(patientRef)}` : wrist.kind === 'empty' ? undefined : t.scanRefused} />
             {kind === 'GROUPING'
               ? <Field label={t.groupCode} value={groupCode} onChangeText={setGroupCode} autoCapitalize="characters" maxLength={40} />
               : (

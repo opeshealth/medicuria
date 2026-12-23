@@ -67,6 +67,7 @@ const KNOWN:Record<string,Pair>={
  allergy_needs_pharmacist:p("This patient has an allergy on record. A pharmacist must decide, or ask the doctor. Nothing was released.","Une allergie est enregistrée pour ce patient. Un pharmacien doit décider, ou demandez au médecin. Rien n’a été libéré."),
  allergy_status_unread:p("The patient’s allergies could not be read, so nothing was released. Try again, or ask a pharmacist.","Les allergies du patient n’ont pas pu être lues : rien n’a été libéré. Réessayez, ou demandez à un pharmacien."),
  order_review_required:p("The doctor must reassess this prescription first: the patient’s allergies or medicines changed after it was signed. Ask the doctor to open Medication reassessment. Nothing was released.","Le médecin doit d’abord réévaluer cette ordonnance : les allergies ou les médicaments du patient ont changé après sa signature. Demandez au médecin d’ouvrir la réévaluation des médicaments. Rien n’a été libéré."),
+ allergy_match_reason_required:p("This medicine matches a recorded allergy. Read the patient's allergies, write why you go on, then try again. Nothing was saved.","Ce médicament correspond à une allergie enregistrée. Lisez les allergies du patient, écrivez pourquoi vous poursuivez, puis réessayez. Rien n’a été enregistré."),
  allergy_reason_required:p("This patient has an allergy on record. A pharmacist must write why the medicine can be given (3 letters or more), then continue. Nothing was released.","Une allergie est enregistrée pour ce patient. Un pharmacien doit écrire pourquoi le médicament peut être remis (3 lettres ou plus), puis continuer. Rien n’a été libéré."),
  allergy_unread_not_acknowledged:p("The patient’s allergies could not be read. Ask the patient, then tick “I checked the allergies myself” in Give medicine (Dispensing) and continue.","Les allergies du patient n’ont pas pu être lues. Interrogez le patient, puis cochez « J’ai vérifié les allergies moi-même » dans Remettre le médicament (Dispensation) et continuez."),
  substitute_check_not_acknowledged:p("The changed medicine has a check to read. Open Give medicine (Dispensing), read it, tick it and continue.","Le médicament changé a un contrôle à lire. Ouvrez Remettre le médicament (Dispensation), lisez-le, cochez-le et continuez."),
@@ -145,6 +146,7 @@ export function pageLang():Lang{return typeof document!=="undefined"&&document.d
  * workflow states, not clinical guidance. A state that is not listed is shown as its own words (underscores removed), unchanged in meaning.
  */
 const STATES:Record<string,Pair>={
+ PATIENT_DIED:p("The patient died","Le patient est décédé"),STAY_ENDED:p("The stay ended","Le séjour est terminé"),
  ALL:p("All","Tous"),
  ACTIVE:p("Active","Actif"),INACTIVE:p("Inactive","Inactif"),
  DRAFT:p("Draft","Brouillon"),PROPOSED:p("Proposed","Proposé"),APPROVED:p("Approved","Approuvé"),REJECTED:p("Rejected","Rejeté"),

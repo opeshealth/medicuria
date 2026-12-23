@@ -521,10 +521,13 @@ function RegisterForm({page, lang, w, onDone, onClose}: {page: StockSpecPage; la
     : f.kind === "orders" ? <select className={css.select} value={vals[f.key] ?? ""} onChange={set(f.key)}><option value="">{lang === "fr" ? "Choisir…" : "Choose…"}</option>{items.map(r => <option key={str(r.itemId)} value={str(r.itemId)}>{str(r.purchaseRef)} · {str(r.title)}</option>)}</select>
     : <DateInput className={css.select} type={f.kind === "date" ? "date" : f.kind === "number" ? "number" : "text"} value={vals[f.key] ?? ""} onChange={set(f.key)} required/>}
   </label>)}</div>
-  <div className={css.bar}><button type="button" className={cx("button-primary", css.btn)} disabled={busy} onClick={() => void submit()}><Plus aria-hidden="true"/>{w.create}</button></div>
+  <div className={css.actions}><button type="button" className={cx("button-primary", css.btn)} disabled={busy} onClick={() => void submit()}><Plus aria-hidden="true"/>{w.create}</button></div>
  </section>;
 }
 
+/** Drawn head button of a page whose words list no action (7-stock-office.html: "New kit", "New disposal", "Set budget"): it opens the page's form. */
+const FORM_BUTTON: Partial<Record<StockSpecPage, [string, string]>> = {kits: ["New kit", "Nouveau kit"], disposal: ["New disposal", "Nouvelle destruction"], budgets: ["Set budget", "Fixer le budget"],
+ "ward-par-levels": ["Set par level", "Définir la dotation"]};
 /** Icon of the drawn head button of a page; a plus where the drawing adds something. */
 const HEAD_ICON: Partial<Record<StockSpecPage, LucideIcon>> = {"cold-chain": Thermometer, "store-inspections": ClipboardCheck, "quality-complaints": MessageSquareWarning, "recall-and-quarantine": OctagonAlert};
 
@@ -608,7 +611,9 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   : page === "suppliers" && spec.actions?.length ? preview(spec.actions[0])
   : spec.actions?.length ? spec.actions.map(a => FORMS[page]
   ? <button key={a} type="button" className={cx("button-secondary", css.btn)} onClick={() => setFormOpen(true)}><HeadIcon aria-hidden="true"/>{a}</button>
-  : <span key={a} className={css.line}>{a}</span>) : undefined;
+  : <span key={a} className={css.line}>{a}</span>)
+  : page === "reports" ? <FinancePostingButton lang={lang} inHead/>
+  : FORM_BUTTON[page] ? <button type="button" className={cx("button-primary", css.btn)} onClick={() => setFormOpen(true)}><Plus aria-hidden="true"/>{FORM_BUTTON[page]![lang === "fr" ? 1 : 0]}</button> : undefined;
  return <StockShell>
   <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={spec.sub || undefined} actions={page === "stock-ledger" ? <FinancePostingButton lang={lang} inHead/> : actionButtons}/>
   {kpis && <Kpis label={spec.title} items={kpis}/>}
@@ -645,7 +650,6 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
    <StockPager page={at} pages={pages} onPage={setPg} lang={lang}/>
   </section>}
   <StockFormBar page={page} lang={lang} row={sel ?? undefined} onSaved={() => setTick(t => t + 1)}/>
-  {page === "reports" && <FinancePostingButton lang={lang}/>}
   {sel && <DetailPanel row={sel} lang={lang} w={w} kind={spec.title} onClose={() => setSel(null)}>
    {page === "suppliers" ? <SupplierSteps row={sel} lang={lang} onSaved={() => { setSel(null); setTick(t => t + 1); }}/> : <StockFormBar page={page} lang={lang} record row={sel} onSaved={() => setTick(t => t + 1)} refText={str(sel.requestNo ?? sel.purchaseRef ?? sel.invoiceRef ?? sel.contractRef ?? sel.receiptRef ?? sel.returnRef ?? sel.sku ?? sel.title ?? sel.lot)}/>}
    {page === "items" && sel.retired === true && <p className={css.line} role="status">{(lang === "fr" ? "Article inactif. Motif : " : "Item out of use. Reason: ") + str(sel.retiredReason)}</p>}
@@ -694,7 +698,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   {page === "reports" && <KpiPanel lang={lang}/>}
   {page === "suppliers" && <p className={css.line}><Link className={css.link} href="/workforce/stores/supplier-returns">{lang === "fr" ? "Retours fournisseurs : tous les fournisseurs" : "Supplier returns: all suppliers"}<ArrowRight aria-hidden="true"/></Link> · <Link className={css.link} href="/workforce/procurement/contracts">{lang === "fr" ? "Contrats : tous les fournisseurs" : "Contracts: all suppliers"}<ArrowRight aria-hidden="true"/></Link></p>}
   {/* S290: the create form opens from the head button in the drawn pop-up; without a head button it stays on the page. */}
-  {FORMS[page] && spec.actions?.length
+  {FORMS[page] && (spec.actions?.length || page === "items" || FORM_BUTTON[page])
    ? formOpen && <DrawnDialog label={lang === "fr" ? "Nouvel enregistrement" : "New record"} onClose={() => setFormOpen(false)}><RegisterForm page={page} lang={lang} w={w} onDone={() => setTick(t => t + 1)} onClose={() => setFormOpen(false)}/></DrawnDialog>
    : <RegisterForm page={page} lang={lang} w={w} onDone={() => setTick(t => t + 1)}/>}
   {page !== "reports" && spec.cards?.map(c => <p key={c} className={css.line} role="status">{c}: {w.partial}</p>)}
@@ -1046,7 +1050,7 @@ function ReceivingForm({lang, onDone}: {lang: Lang; onDone: () => void}) {
    {fld("expiryOk", L.expiryOk, "check")}{fld("tempOk", L.tempOk, "check")}{fld("coa", L.coa, "check")}
    {fld("shortReason", L.shortReason)}
   </div>
-  <div className={css.bar}><button type="button" className={cx("button-primary", css.btn)} disabled={busy || !ready} onClick={() => void submit()}><CircleCheck aria-hidden="true"/>{L.go}</button></div>
+  <div className={css.actions}><button type="button" className={cx("button-primary", css.btn)} disabled={busy || !ready} onClick={() => void submit()}><CircleCheck aria-hidden="true"/>{L.go}</button></div>
  </section>;
 }
 /** Quarantined GRN stock awaiting the second person's inspection decision. */

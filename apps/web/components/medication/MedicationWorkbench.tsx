@@ -58,7 +58,7 @@ type Row={orderId:string;patientId:string;status:string;version:number;prescribe
 type Assessment={assessmentId:string;orderVersion:number;kind:string;safetyRevision:number;postRevision:number|null;rulePackageVersion:number;rulePackageHash:string;outcome:string;missingInputIds:string;staleInputIds:string;inputVersions:{inputId:string;entityVersion:number|null;state:string;missing:boolean;stale:boolean}[];findings:{code:string;severity:string;detailRef:string}[];overrideReasonCode:string|null;recordedAt:string;acceptedUnknownInputs?:string[]};
 type Fulfil={ticketId:string;dispenseId:string;quantity:string;unitCode:string;expiresAt:string;decision:string|null;denialCode:string|null;handedOverAt:string|null;handedOverQuantity:string|null;handedOverUnitCode:string|null;stopReason:string|null;stopResolution:string|null};
 type Coding={system:string;code:string};type FhirQty={value:number;system:string;code:string};
-type Detail={orderId:string;patientId:string;encounterId:string;status:string;version:number;prescriberId:string;authorizedBy:string|null;currentRevision:number;assessedRevision:number|null;reviewRequired:boolean;highAlert:boolean;independentCheck:string|null;allergiesRead?:StoredReading|null;allergyMatches?:AllergyMatch[];allergyMatchReasonRequired?:boolean;unknownInputsAllowed?:boolean;
+type Detail={orderId:string;patientId:string;encounterId:string;status:string;version:number;prescriberId:string;authorizedBy:string|null;currentRevision:number;assessedRevision:number|null;reviewRequired:boolean;highAlert:boolean;independentCheck:string|null;allergiesRead?:StoredReading|null;allergyMatches?:AllergyMatch[];allergyMatchReasonRequired?:boolean;missedDose?:{doseId:string;scheduledAt:string;nextDoseAt:string|null}|null;unknownInputsAllowed?:boolean;
  fhir:{medicationReference:{reference:string;display:string};priority:string;dosageInstruction:{asNeededBoolean:boolean;route:{coding:Coding[]};timing:{code:{coding:Coding[]}};doseAndRate:{doseQuantity:FhirQty}[]}[];dispenseRequest?:{quantity?:FhirQty;expectedSupplyDuration?:FhirQty}};
  versions:{version:number;status:string;reasonCode:string|null;effectiveAt:string|null;recordedBy:string;recordedAt:string}[];assessments:Assessment[];fulfilment:Fulfil[];administrations:null};
 type Line={sourceType:string;sourceRef:string;formularyEntryId:string;formularyVersion:string;reportedText:string;doseText:string;lastDoseAt:string;discrepancy:boolean;discrepancyNote:string;disposition:string};
@@ -167,6 +167,8 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const [pendingAuthorize,setPendingAuthorize]=useState(false);
  const [allergyRead,setAllergyRead]=useState<AllergyChoice>({ready:false});const [allergyTurn,setAllergyTurn]=useState(0);
  /** Why this order goes on although its medicine matches a recorded allergy; kept for that order only. */
+ const [again,setAgain]=useState<{row:Row;matches:AllergyMatch[];why:string}|null>(null);   // a reassessment that waits for the reason, because of a matching allergy
+ const [newTime,setNewTime]=useState("");   // the new time for a missed first dose
  const [matchWhy,setMatchWhy]=useState<{order:string;text:string}>({order:"",text:""});const [formulation,setFormulation]=useState("");
  const [ixChoice,setIxChoice]=useState<InteractionChoice>({ready:false});const [ixScreen,setIxScreen]=useState<InteractionScreen|null>(null);
  const [dxRetry,setDxRetry]=useState(0);
@@ -219,15 +221,16 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  // A conflict (someone changed the order or the patient's safety data meanwhile) is its own banner with "Reload", not a generic refusal.
  const [conflict,setConflict]=useState(false);
  const fail=(code:string)=>{if(isRefusalCode(code)){setRefusal(code);setStatus("");return;}setConflict(["stale_version","stale_revision","conflict","illegal_state"].includes(code));setError(refusalText(lang,code,serverMessage));setStatus("");};
- const send=useCallback(async <T,>(key:string,route:string,body:Record<string,unknown>):Promise<T|null>=>{
+ const send=useCallback(async <T,>(key:string,route:string,body:Record<string,unknown>,refused?:(code:string)=>boolean):Promise<T|null>=>{
   // One command id per intent: the action, its address and the exact body. An edited draft is a new intent; a retry of the
   // same request after a lost or 5xx answer reuses the id; a confirmed or definitely refused answer settles it.
   const intent=key+" "+route+" "+JSON.stringify(body);
   const commandId=pending.current[intent]??(pending.current[intent]=uuidV4());
   const r=await medicationCall<T>("POST",route,{commandId,...body});
   if(r.ok){delete pending.current[intent];return r.data;}
-  if(r.status>0&&r.status<500)delete pending.current[intent];
-  fail(r.error);return null;
+  if(r.status>0&&r.status<500&&r.status!==401)delete pending.current[intent];
+  if(!refused?.(r.error))fail(r.error);   // refused: true when the caller answers this refusal itself
+  return null;
  },[lang]);
  const run=async(work:()=>Promise<unknown>)=>{setBusy(true);setError("");setConflict(false);setRefusal("");setStatus(t("loading"));try{await work();}finally{setBusy(false);setStatus(s=>s===t("loading")?"":s);}};
  // The list is read when the screen opens and again by itself; a failed refresh keeps the rows on screen and says they may be out of date.
@@ -268,7 +271,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const setLine=(i:number,patch:Partial<Line>)=>setLines(ls=>ls.map((l,n)=>n===i?{...l,...patch}:l));
 /** Another patient: nothing read or entered for the previous one stays on screen. */
  const choosePatient=(id:string)=>{setPatient(id);setEncounter("");setRecons([]);setReconRead(false);setReconFail(null);setLines([blankLine()]);if(screen==="M08-S02"&&id)void run(()=>loadRecons(id));};
- const chooseOrder=(id:string)=>{setOrder(id);setDetail(null);setError("");setOverride("");setIxScreen(null);setIxChoice({ready:false});if(id)void run(()=>loadDetail(id));};
+ const chooseOrder=(id:string)=>{setOrder(id);setDetail(null);setNewTime("");setError("");setOverride("");setIxScreen(null);setIxChoice({ready:false});if(id)void run(()=>loadDetail(id));};
  const orderLink=(id:string,patient:string)=><Link className="button-open" href={here("M08-S05")} onClick={go(here("M08-S05"),{order:id})} data-m08-order-link="M08-S05" aria-label={t("open")+": "+patient}><ChevronRight className="icon-sm" aria-hidden="true"/>{t("open")}</Link>;
  const clinicalHref=(target:"M05-S01"|"M05-S02",patientId:string,encounterId:string)=>{const qs=new URLSearchParams({patientId,encounterId}).toString();return `${screenPath(target)}?${qs}`;};
  const carryClinical=(patientId:string,encounterId:string,forM08=false)=>{setEncounterContext({patient:patientId,encounter:encounterId});setPatientHandoff(patientId);if(forM08)handOff({patient:patientId});};
@@ -328,7 +331,14 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const sorted=(rows??[]).map((r,i)=>({r,i})).sort((a,b)=>urgency(a.r.priority)-urgency(b.r.priority)||(Date.parse(a.r.updatedAt)||0)-(Date.parse(b.r.updatedAt)||0)||a.i-b.i).map(x=>x.r);
  const matching=sorted.filter(r=>!q||(name(r.patientId)+" "+r.medication).toLowerCase().includes(q));
  const listed=screen==="M08-S07"||listTab==="all"?matching:matching.filter(r=>listTab==="review"?r.reviewRequired:r.openStop);
- const reassess=(r:Row)=>void run(async()=>{const z=await send<{outcome:string}>("reassess-"+r.orderId,"reassess/"+r.orderId,{});if(z){setStatus(t("outcome")+": "+label(lang,"oc",z.outcome));await readRows();}});
+ // The service compares the medicine with the allergies recorded since the signing. When one matches, the doctor reads which and writes why, as at the signing.
+ const reassess=(r:Row,why?:string)=>void run(async()=>{
+  const reason=(why??"").trim();let ask=false;
+  const z=await send<{outcome:string}>("reassess-"+r.orderId,"reassess/"+r.orderId,reason?{allergyMatchReason:reason}:{},code=>ask=code==="allergy_match_reason_required"&&!reason);
+  if(z){setAgain(null);setStatus(t("outcome")+": "+label(lang,"oc",z.outcome));await readRows();return;}
+  if(!ask)return;
+  const d=await medicationCall<Detail>("GET","detail/"+r.orderId);
+  if(d.ok&&d.data.allergyMatches?.length)setAgain({row:r,matches:d.data.allergyMatches,why:""});else fail(d.ok?"allergy_match_reason_required":d.error);});
  const columns:Column<Row>[]=[
   {key:"patient",label:t("patient"),render:r=><strong style={wrap}>{name(r.patientId)}</strong>},
   {key:"medication",label:t(screen==="M08-S07"?"affectedOrder":"medication"),render:r=><><span style={wrap}>{r.medication}</span><span className="actions">{orderLink(r.orderId,name(r.patientId))}<RecordLink href={recordPath("prescription",r.orderId)} label={DETAIL_TEXT[lang].openRecord}/></span></>},
@@ -365,6 +375,10 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
    {!rows?(refusal?null:listFail?<StateMessage kind="error" title={W.listFailed[lang]} message={listFailure+" "+W.listFailedBody[lang]} action={retryList}/>:<StateMessage kind="loading" message={W.listLoading[lang]}/>)
    :<>
     {listFail&&<StateMessage kind="error" message={W.listStale[lang]} action={retryList}/>}
+    {again&&<form className={styles.panel} noValidate aria-label={t("reassess")} onSubmit={e=>{e.preventDefault();if(matchReasonReady(again.why))reassess(again.row,again.why);}}>
+     <p><strong style={wrap}>{name(again.row.patientId)} · {again.row.medication}</strong></p>
+     <AllergyMatchNotice id="md-match-again" matches={again.matches} lang={lang} required reason={again.why} onReason={why=>setAgain(a=>a&&{...a,why})}/>
+     <div className={styles.actions}><button className={actions.secondary} type="button" disabled={busy} onClick={()=>setAgain(null)}><X aria-hidden="true"/>{t("reassessCancel")}</button><button className="button" type="submit" disabled={busy||!matchReasonReady(again.why)}><RotateCcw aria-hidden="true"/>{t("reassessAgain")}</button></div></form>}
     {screen==="M08-S01"&&<DrawnStrip label={DRAWN[lang].strip} tiles={[
      {key:"rx",icon:Pill,label:DRAWN[lang].rxOpen,value:rows.filter(r=>!CLOSED_STATES.has(r.status)).length},
      {key:"lab",icon:FlaskConical,label:DRAWN[lang].labOpen,value:<span className={drawn.notYet} data-phase="not-connected">{DRAWN[lang].notYet}</span>},
@@ -476,6 +490,15 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     {detail.highAlert&&<button className={actions.secondary} type="button" disabled={busy} onClick={()=>void run(async()=>{if(await send("check-"+detail.orderId+detail.version,"check/"+detail.orderId,{ifVersion:detail.version})){setStatus(t("saved"));await loadDetail(detail.orderId);}})}><UserCheck aria-hidden="true"/>{t("independentCheck")}</button>}
    </div></section>}
    {detail&&<section className={styles.panel} aria-labelledby="md-iss"><h2 id="md-iss">{t("issueDoses")}</h2>
+   {detail.status==="AUTHORIZED"&&detail.missedDose&&<form className="form-stack" noValidate aria-labelledby="md-missed-h" onSubmit={e=>{e.preventDefault();
+     const missed=detail.missedDose,iso=newTime?facilityInputToIso(newTime):null;
+     if(!missed||!iso){setError(t("needTimes"));return;}
+     void run(async()=>{if(await send("newtime-"+missed.doseId+iso,"doses/"+detail.orderId,{ifVersion:detail.version,scheduledTimes:[iso],replacesDoseId:missed.doseId})){setNewTime("");setStatus(t("newTimeSaved"));await loadDetail(detail.orderId);}});}}>
+    <h3 id="md-missed-h">{t("missedDose")}</h3>
+    <p>{t("missedDoseHint")}</p>
+    <p className={styles.muted}>{t("missedDue")}: <time dateTime={detail.missedDose.scheduledAt}>{showTime(detail.missedDose.scheduledAt)}</time>{detail.missedDose.nextDoseAt&&<> · {t("missedNext")}: <time dateTime={detail.missedDose.nextDoseAt}>{showTime(detail.missedDose.nextDoseAt)}</time></>} · {getFacilityZoneLabel(lang)}</p>
+    <FacilityDateTimeInput id="md-newtime" label={t("newTime")} lang={lang} required value={newTime} onChange={setNewTime}/>
+    <div className={styles.actions}><button className="button" type="submit" disabled={busy||!newTime}><Clock aria-hidden="true"/>{t("newTimeSubmit")}</button></div></form>}
    {detail.status!=="AUTHORIZED"?<StateMessage kind="unavailable" message={t("issueOnlyAuthorized")}/>:<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
      const times=doseTimes.map(x=>x?facilityInputToIso(x):null);
      if(times.some(x=>!x)||new Set(times).size!==times.length){setError(t("needTimes"));return;}

@@ -14,11 +14,12 @@ import { FEATURE_READY } from '../../src/medicuria/features';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { RED_FLAGS } from '../../src/g5/api';
 import {
-  emergencyIntake, getArrivals, refusal, registerArrival, searchPatient,
+  emergencyIntake, getArrivals, knownEmergency, recordDangerSigns, refusal, registerArrival, searchPatient,
   type ArrivalPoint, type PatientMatch,
 } from '../../src/g5/triageFlow';
 import { Choices, Field, num } from '../../src/g5/ui';
 import { Icon, ICON } from '../../src/g5/icons';
+import { usePatientNumbers } from '../../src/reception/numbers';
 
 const TX = {
   en: {
@@ -30,6 +31,8 @@ const TX = {
     register: 'Register arrival', number: 'Queue number', queued: 'Added to the consultation queue.',
     notQueued: 'Registered. Not yet in the consultation queue', identifyLater: 'Link the patient record from the arrivals list on the triage screen.',
     emergencyPath: 'Danger signs ticked: this registers an emergency arrival straight to triage (provisional identity).',
+    emergencyKnown: 'Danger signs ticked: this opens an emergency in the patient’s own record, straight to triage.', emergencyKnownDone: 'Emergency opened in the patient’s own record. Start triage now.',
+    signsLost: 'The danger signs you ticked could not be saved. Say them at triage and write them there.',
     estAge: 'Estimated age in years (optional)', emergencyTitle: 'Emergency arrival registered', emergencyDone: 'Provisional record created. Start triage now.',
     identifyTitle: 'Link arrival to the patient record', link: 'Link this record', linked: 'Arrival linked to the patient record.',
     noRegister: 'You may not register arrivals.', loadPoints: 'Could not load consultation points',
@@ -43,6 +46,8 @@ const TX = {
     register: 'Enregistrer l’arrivée', number: 'Numéro de file', queued: 'Ajouté à la file de consultation.',
     notQueued: 'Enregistré. Pas encore dans la file de consultation', identifyLater: 'Liez le dossier depuis la liste des arrivées de l’écran de triage.',
     emergencyPath: 'Signes de danger cochés : enregistre une arrivée d’urgence directement au triage (identité provisoire).',
+    emergencyKnown: 'Signes de danger cochés : ouvre une urgence dans le dossier du patient, directement au triage.', emergencyKnownDone: 'Urgence ouverte dans le dossier du patient. Commencez le triage.',
+    signsLost: 'Les signes de danger cochés n’ont pas pu être enregistrés. Dites-les au triage et notez-les là-bas.',
     estAge: 'Âge estimé en années (facultatif)', emergencyTitle: 'Arrivée d’urgence enregistrée', emergencyDone: 'Dossier provisoire créé. Commencez le triage.',
     identifyTitle: 'Lier l’arrivée au dossier du patient', link: 'Lier ce dossier', linked: 'Arrivée liée au dossier du patient.',
     noRegister: 'Vous ne pouvez pas enregistrer d’arrivées.', loadPoints: 'Impossible de charger les points de consultation',
@@ -51,7 +56,7 @@ const TX = {
 
 type Done =
   | { kind: 'ticket'; number: number; queued: boolean; next: Placed | null }
-  | { kind: 'emergency'; workId: string }
+  | { kind: 'emergency'; workId: string; known: boolean; signsKept: boolean }
   | { kind: 'linked'; number: number; queued: boolean; next: Placed | null };
 
 export default function WalkIn() {
@@ -93,6 +98,7 @@ export default function WalkIn() {
       .catch((e) => setError(`${x.loadPoints}: ${refusal(e, language)}`));
   }, [identifyId, x.loadPoints, language]);
 
+  const no = usePatientNumbers((hits ?? []).map((p) => p.patientId));
   const announce = (msg: string) => { AccessibilityInfo.announceForAccessibility(msg); if (readAloud) speak(msg); };
 
   async function find() {
@@ -132,8 +138,10 @@ export default function WalkIn() {
       try {
         const a = num(age);
         const entry = { legalName: name || undefined, estimatedAgeYears: a, language };
-        const r = await emergencyIntake(entry, keyFor('emergency', entry));
-        setDone({ kind: 'emergency', workId: `${r.patientId}|${r.caseId}` });
+        // A patient chosen above keeps their own record: a new one would not show their allergies.
+        const r = patient ? await knownEmergency(patient.patientId, keyFor('emergency', patient.patientId)) : await emergencyIntake(entry, keyFor('emergency', entry));
+        const signsKept = await recordDangerSigns(r, flags.map((f) => t.flags[f] ?? f), language, new Map());
+        setDone({ kind: 'emergency', workId: `${r.patientId}|${r.caseId}`, known: !!patient, signsKept });
         haptic('called'); announce(x.emergencyTitle);
       } catch (e) { fail(e); } finally { setBusy(false); }
       return;
@@ -177,7 +185,10 @@ export default function WalkIn() {
           <View style={{ padding: 20, gap: space(4) }}>
             <Card>
               {done.kind === 'emergency' ? (
-                <AppText weight="bold" color={palette.danger}>{x.emergencyDone}</AppText>
+                <>
+                  <AppText weight="bold" color={palette.danger}>{done.known ? x.emergencyKnownDone : x.emergencyDone}</AppText>
+                  {done.signsKept ? null : <AppText accessibilityRole="alert" color={palette.danger}>{x.signsLost}</AppText>}
+                </>
               ) : (
                 <>
                   <AppText variant="caption" color={palette.slate}>{x.number}</AppText>
@@ -234,7 +245,7 @@ export default function WalkIn() {
               <View accessibilityRole="radiogroup" style={{ gap: space(2) }}>
                 {hits.map((p) => {
                   const on = patient?.patientId === p.patientId;
-                  const label = `${x.record} …${p.patientId.slice(-6)} · ${x.identity[p.identityStatus] ?? p.identityStatus}`;
+                  const label = `${x.record} ${no(p.patientId)} · ${x.identity[p.identityStatus] ?? p.identityStatus}`;
                   return (
                     <Pressable key={p.patientId} onPress={() => setPatient(on ? null : p)} accessibilityRole="radio" accessibilityState={{ selected: on }}
                       accessibilityLabel={`${label}${on ? `, ${t.selected}` : ''}`}
@@ -266,7 +277,7 @@ export default function WalkIn() {
                 {RED_FLAGS.map(flagRow)}
               </View>
             ) : null}
-            {emergency ? <AppText accessibilityRole="alert" weight="bold" color={palette.danger}>{x.emergencyPath}</AppText> : null}
+            {emergency ? <AppText accessibilityRole="alert" weight="bold" color={palette.danger}>{patient ? x.emergencyKnown : x.emergencyPath}</AppText> : null}
             {!identifyId && !canRegister ? <AppText color={palette.danger}>{x.noRegister}</AppText> : null}
             {error ? <AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText> : null}
             <Button label={identifyId ? x.link : emergency ? x.emergencyTitle : x.register} onPress={submit} loading={busy}

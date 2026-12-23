@@ -19,3 +19,6 @@
 .deptTabs.deptTabs>button{flex:none;white-space:nowrap}
 .page :global(.cx-pages){display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 0 4px}
 @media(max-width:900px){.deptTabs.deptTabs>button{min-height:48px}}
+/* The drawing's own sheet comes later and took the filters, the search box and the list tools back to 34 and 40px. */
+.page.page :global(.cx-chips) button,.page.page :global(.cx-search) input,.page.page :global(.listtools .b),.page.page :global(.fsel) select{min-height:44px}
+@media(max-width:900px){.page.page :global(.cx-chips) button,.page.page :global(.cx-search) input,.page.page :global(.listtools .b),.page.page :global(.fsel) select{min-height:48px}}

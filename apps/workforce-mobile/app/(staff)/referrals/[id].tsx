@@ -19,6 +19,7 @@ import {
   type IssuedProof, type ProofKind, type ReferralAction, type ReferralDetail, type Transition,
 } from '../../../src/referrals/api';
 import { referralError, serviceCode, useReferralText } from '../../../src/referrals/text';
+import { usePatientNumbers } from '../../../src/reception/numbers';
 import { showAs } from '../../../src/drawn/wire/util';
 
 const short = (id: string) => id.slice(0, 8).toUpperCase();
@@ -35,11 +36,14 @@ export default function ReferralScreen() {
   const t = useReferralText();
   const { palette } = useA11y();
   const announce = useAnnounce();
+  const mayAuthorize = useCan(P.referralAuthorize), writes = useCan(P.referralCreate), sends = useCan(P.referralSend);
   const grants: Record<ReferralAction, boolean> = {
-    authorize: useCan(P.referralAuthorize), send: useCan(P.referralSend), accept: useCan(P.referralReview), reject: useCan(P.referralReview),
-    attend: useCan(P.referralAttend), cancel: useCan(P.referralCancel), withdraw: useCan(P.referralWithdraw), reopen: useCan(P.referralCreate),
+    // Whoever writes and sends referrals may also authorize their own, unless the hospital asks for a second person; the service decides.
+    authorize: mayAuthorize || (writes && sends), send: sends, accept: useCan(P.referralReview), reject: useCan(P.referralReview),
+    attend: useCan(P.referralAttend), cancel: useCan(P.referralCancel), withdraw: useCan(P.referralWithdraw), reopen: writes,
   };
   const [d, setD] = useState<ReferralDetail | null>(null);
+  const numberOf = usePatientNumbers([d?.patient_ref]);
   const [hist, setHist] = useState<Transition[] | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -91,7 +95,7 @@ export default function ReferralScreen() {
     const sig = JSON.stringify([d.id, a, body]);
     if (attempt.current?.sig !== sig) attempt.current = { sig, key: idempotencyKey() };
     const key = attempt.current.key;
-    Alert.alert(t[a], `${t.patient} ${short(d.patient_ref)} · ${t.word(d.reason_code)}`, [
+    Alert.alert(t[a], `${t.patient} ${numberOf(d.patient_ref)} · ${t.word(d.reason_code)}`, [
       { text: t.back, style: 'cancel' },
       {
         text: t.confirm, style: DANGER.includes(a) ? 'destructive' : 'default', onPress: () => {
@@ -129,7 +133,7 @@ export default function ReferralScreen() {
         <Card>
           <ListRow title={t.word(d.reason_code)}
             values={[
-              { label: t.patient, value: short(d.patient_ref) },
+              { label: t.patient, value: numberOf(d.patient_ref) },
               { label: t.status, value: t.word(d.status) },
               ...(d.urgency ? [{ label: t.urgency, value: t.word(d.urgency), tone: d.urgency === 'EMERGENCY' ? 'danger' as const : d.urgency === 'URGENT' ? 'warning' as const : 'normal' as const }] : []),
               ...(d.response_deadline ? [{ label: t.deadline, value: when(d.response_deadline), tone: overdue ? 'danger' as const : 'normal' as const }] : []),

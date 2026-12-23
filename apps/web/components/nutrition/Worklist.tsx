@@ -9,7 +9,7 @@ import {enumLabel,safetyLabel} from "../../lib/nutrition/i18n";
 import type {Key} from "../../lib/nutrition/i18n";
 import {ArrowRight,Eye,FilterX} from "lucide-react";
 import {InFrontDialog} from "../dashboards/kit";
-import {Badge,Empty,FailureView,Field,fmtTime,Loading,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,carryPatient} from "./ui";
+import {Badge,Empty,FailureView,Field,fmtTime,Loading,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,patientLink} from "./ui";
 
 type Filters={q:string;ward:string;mealStatus:string;orderStatus:string;allergy:boolean;fasting:boolean;exception:boolean;
  sort:string;dir:string;size:number};
@@ -60,7 +60,7 @@ function Inner(){
   return <span className={styles.badges}>{r.exceptions.map(c=><Badge key={c} tone="danger">{safetyLabel(lang,c)}</Badge>)}</span>;
  }
  function openOrder(r:WorklistRow){
-  return <Link className={styles.link} href={screenPath("M26-S02")} onClick={()=>carryPatient(r.patientRef)}>{t("wl.openOrder")}<ArrowRight className="icon-md" aria-hidden="true"/></Link>;
+  return <Link className={styles.link} href={patientLink(screenPath("M26-S02"),r.patientRef)}>{t("wl.openOrder")}<ArrowRight className="icon-md" aria-hidden="true"/></Link>;
  }
 
  return <>

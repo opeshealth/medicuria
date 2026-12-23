@@ -13,7 +13,7 @@ import {EXPIRY_FALLBACK_DAYS,isConnected,loadActivity,loadExpiring,loadStaffPage
 import {useFacilityNumber} from "../../../lib/settings/use-facility-codes";
 import {DwCard,DwChips,DwEmpty,DwHead,DwKv,DwTable,DwWho} from "../dw/Dw";
 import {activityLine,type Activity} from "../../../lib/hr/people/activity";
-import {showTime} from "../../../lib/facility-profile";
+import {homeTime} from "../../../lib/facility-profile";
 import {M24} from "../ui";
 import {Bars,Btn,Kpi,Kpis,NotConnected,Pill,Timeline} from "./blocks";
 import {createSpec} from "./forms";
@@ -60,7 +60,7 @@ function ActivityCard(){
  return <DwCard title={t("Latest activity","Activité récente")}>{caps.phase==="loading"||hr&&read===null?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>
   :!hr||read==="denied"?<p className="fnote">{t("Only Human Resources sees the latest activity.","Seules les ressources humaines voient l’activité récente.")}</p>
   :read==="failed"||read===null?<p className="fnote" role="alert">{t("The latest activity did not answer. Open the page again.","L’activité récente n’a pas répondu. Rouvrez la page.")}</p>
-  :read.length?<Timeline items={read.map(x=>activityLine(x,lang==="fr",at=>showTime(at),k=>{const c=col(k);return c?pick(c.one,lang):undefined;}))}/>
+  :read.length?<Timeline items={read.map(x=>activityLine(x,lang==="fr",at=>homeTime(at),k=>{const c=col(k);return c?pick(c.one,lang):undefined;}))}/>
   :<DwEmpty>{t("Nothing yet.","Rien pour l’instant.")}</DwEmpty>}</DwCard>;
 }
 

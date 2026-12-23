@@ -167,7 +167,7 @@ export function NurseSamples(){
   setBusy(true);setToast("");
   try{
    const r=await bff<Json>("lab","POST",route,{body:{commandId,...built.body},idempotencyKey:commandId});
-   if(r.ok||(r.status>0&&r.status<500))delete commands.current[intent];
+   if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[intent];
    if(!r.ok){const b=blockedOf(r.status,r.error);if(b==="signin"){setToast(t.signin);return;}if(b==="denied"){setToast(t.denied);return;}
     setToast(r.status===0||r.status>=500?t.lost:r.error==="label_mismatch"?t.mismatch:r.error==="invalid_collection"?t.refused+t.badCollection:t.refused+serverMessage(r.error,L));if(r.error==="label_mismatch")setBad("rb");return;}
    back();setTick(n=>n+1);setDetails(d=>{const n={...d};delete n[str(order.orderId)];return n;});say(t.sentOk); // V741: the comment is stored with the collection

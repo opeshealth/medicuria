@@ -289,7 +289,7 @@ test('duplicates: pairs and merges by right; the kept record is the one chosen; 
   await a['Not the same person'].submit({ values: { 0: 'Not the same person' }, row: merge, key: KEY, ctx: records });
   assert.deepEqual(calls.slice(1).map((c) => c.body), [{ commandId: KEY, approve: true, reasonCode: 'SAME_PERSON_CONFIRMED', openWorkSeen: true }, { commandId: KEY, approve: false, reasonCode: 'NOT_SAME_PERSON' }]);
   hospital({ [`POST ${PAT}/merge-requests/${REQ}/decision`]: [409, { error: 'maker_checker_same_person' }] });
-  await assert.rejects(a['Approve the merge'].submit({ values: { 0: 'Yes', 1: 'yes' }, row: merge, key: KEY, ctx: records }), status(409));
+  await assert.rejects(a['Approve the merge'].submit({ values: { 0: 'Yes', 1: 'yes' }, row: merge, key: KEY, ctx: records }), (e) => e.status === 422 && /another person must decide/.test(e.message));
 });
 test('documents: the archive by state', async () => {
   const doc = { itemId: 'd1', title: 'Referral letter', status: 'DOCUMENT_DRAFT', itemVersion: 1, documentVersion: null, signedAt: null, printCount: 0, lastPrintedAt: null, language: 'en' };

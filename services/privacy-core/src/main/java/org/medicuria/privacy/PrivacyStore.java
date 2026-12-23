@@ -376,10 +376,20 @@ public class PrivacyStore {
   return scoped(actor,()->jdbc.queryForList("SELECT entry,found_at,data_kinds,people_count,authority_told_at,persons_told_at,measures,recorded_by,recorded_at "+
    "FROM medicuria_privacy.privacy_breaches WHERE cell_id=? AND facility_id=? AND case_id=? ORDER BY entry DESC LIMIT 100",actor.cell(),actor.facility(),id));
  }
+ /**
+  * Whether the answer accepts the request. The phone apps installed before this release send approve=true for both answers, because the service then
+  * refused approve=false, and say the answer in the reason: ACCEPTED_... or REFUSED_... So a reason that begins with REFUSED_ is a refusal, whatever approve
+  * says. The opposite, approve=false with ACCEPTED_, is sent by no app: it is refused, and the case stays open.
+  */
+ static boolean caseGranted(Decision decision){
+  if(!decision.approve()&&decision.reason().startsWith("ACCEPTED_"))throw new Problem("contradictory_decision");
+  return decision.approve()&&!decision.reason().startsWith("REFUSED_");
+ }
  /** Answers a case. An accepted request to limit or stop a use ends, at once, what earlier consents allowed for anything but care (see {@link #limited}). */
  public Reply closeCase(Actor actor,UUID key,UUID id,Decision decision){
   actor.require("m32:case_review");
   if(decision==null)throw new Problem("invalid_decision");
+  boolean granted=caseGranted(decision);
   return command(actor,key,"CLOSE_CASE",List.of(id,decision),()->{
    var c=row("privacy_cases",actor,id);
    version(c,decision.expectedVersion());
@@ -387,12 +397,12 @@ public class PrivacyStore {
    if(actor.id().equals(c.get("opened_by")))throw new Problem("independent_checker_required");
    jdbc.update("UPDATE medicuria_privacy.privacy_cases SET status='CLOSED',version=version+1,"+
     "closed_by=?,close_reason=?,granted=?,closed_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
-    actor.id(),decision.reason(),decision.approve(),id,actor.cell(),actor.facility());
-   event(actor,key,"privacy_case",id,decision.approve()?"CLOSE":"REFUSE",decision.expectedVersion()+1);
-   if(decision.approve()&&Set.of("RESTRICTION","OBJECTION").contains(c.get("category")))
+    actor.id(),decision.reason(),granted,id,actor.cell(),actor.facility());
+   event(actor,key,"privacy_case",id,granted?"CLOSE":"REFUSE",decision.expectedVersion()+1);
+   if(granted&&Set.of("RESTRICTION","OBJECTION").contains(c.get("category")))
     for(var d:jdbc.queryForList("SELECT id FROM medicuria_privacy.directives WHERE cell_id=? AND facility_id=? AND subject_ref=? AND purpose NOT IN ('CARE','PATIENT_ACCESS') ORDER BY id",
       actor.cell(),actor.facility(),c.get("subject_ref")))reevaluateDisclosures(actor,key,(UUID)d.get("id"),"USE_LIMITED");
-   var out=new LinkedHashMap<>(result("privacy_cases",actor,id));out.put("granted",decision.approve());
+   var out=new LinkedHashMap<>(result("privacy_cases",actor,id));out.put("granted",granted);
    return new Reply(200,out);
   });
  }

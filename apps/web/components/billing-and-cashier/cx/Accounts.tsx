@@ -370,7 +370,7 @@ function InvoicePanel({i,payers,name,open,setOpen,done}:{i:R;payers:ReturnType<t
   {creditNotes.map(x=><Line key={str(x.creditNoteId)} a={w("Credit note")+" "+str(x.creditNoteNumber)+" · "+str(x.reason)} b={"− "+f.money(x.amountMinor,cur)}/>)}
   <Actions items={[st==="Issued"&&alloc,listOf(d.allocations).some(x=>str(x.status)==="ALLOCATED")&&release,st==="Draft"&&issue,(st==="Draft"||st==="Issued")&&split,st==="Issued"&&!openDispute&&dispute,
    !!openDispute&&resolve,cancelByRequest?(st==="Draft"||st==="Issued")&&cancelReq:st!=="Cancelled"&&cancel,st==="Issued"&&numv(d.patientDueMinor)>0&&credit]} open={open} setOpen={setOpen} onDone={ok}/>
-  <Row><Btn label={w("Print invoice")} icon={<Printer aria-hidden="true"/>} onClick={()=>void pr.print("print/invoices/"+id,w("Hospital invoice")).then(e=>{if(e)done(refusal(w,e));})}/>
+  <Row><Btn label={w("Print invoice")} icon={<Printer aria-hidden="true"/>} disabled={["DRAFT","CANCELLED"].includes(str(d.status))} reason={str(d.status)==="DRAFT"?w("Issue the invoice first, then print it."):w("A cancelled invoice is not printed.")} onClick={()=>void pr.print("print/invoices/"+id,w("Hospital invoice")).then(e=>{if(e)done(refusal(w,e));})}/>
    <RecordLink href={recordPath("invoice",id)} label={w("Open record")}/></Row>
   {pr.node}
  </>;

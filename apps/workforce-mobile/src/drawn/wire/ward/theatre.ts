@@ -5,6 +5,7 @@ import { activeOf, getConfig, listCases, type CaseRow, type ConfigRow } from '..
 import { getStaffDirectory } from '../../../ward/api';
 import type { Bi } from '../../spec';
 import { by, doc, int, opens, findPatients, patientOptions, people, profile, rawOf, rows, say, sent, str, words, type Raw } from '../doctor/common';
+import { recordNo } from '../shared/common';
 import type { Ctx, FormWire, HomeWire, Option, ScreenMap, Tone, Values, WireField, WireRow } from '../types';
 import { hospitalInstant, hospitalToday, join, num, showDate, showDateTime, showTime, stepKey, typedDate } from '../util';
 import { asked, orNone, pressure, pressureProblem, ranges, refused, todayAt } from './common';
@@ -34,7 +35,7 @@ async function cases(ctx: Ctx, states = OPEN, keep: (c: CaseRow) => boolean = ()
       sub: join(named('PROCEDURE', c.procedureCode), SIDE[c.laterality] && say(SIDE[c.laterality], ctx), showDateTime(c.scheduledStart, ctx.lang), named('ROOM', c.roomCode)),
       tags: [...(c.scheduledStart ? ['Booked'] : []), ready ? 'Ready' : 'Not ready'],
       facts: [['Procedure|Intervention', named('PROCEDURE', c.procedureCode)], ['Side|Côté', SIDE[c.laterality] && say(SIDE[c.laterality], ctx)], ['Surgeon|Chirurgien', surgeon], ['Room|Salle', named('ROOM', c.roomCode)],
-        ['Time|Heure', join(showDateTime(c.scheduledStart, ctx.lang), showTime(c.scheduledEnd, ctx.lang))], ['Urgency|Urgence', URGENCY[c.priority] && say(URGENCY[c.priority], ctx)], ['Age and sex|Âge et sexe', who(c.patientRef).line], ['Needs|Besoins', c.resourceNeeds]] };
+        ['Time|Heure', join(showDateTime(c.scheduledStart, ctx.lang), showTime(c.scheduledEnd, ctx.lang))], ['Urgency|Urgence', URGENCY[c.priority] && say(URGENCY[c.priority], ctx)], ['Record number|N° de dossier', recordNo(str(c.patientRef).toLowerCase())], ['Age and sex|Âge et sexe', who(c.patientRef).line], ['Needs|Besoins', c.resourceNeeds]] };
   });
 }
 const today = (c: CaseRow) => !!c.scheduledStart && showDate(c.scheduledStart, 'en') === typedDate(hospitalToday());

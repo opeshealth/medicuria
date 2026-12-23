@@ -143,6 +143,7 @@ public final class ImagingJdbc {
  private ServicePayment.Ground paymentGround(TrustedAccessContext a,UUID requestId,boolean onlyBeforeArrival,String reason){
   record Facts(boolean asked,boolean later,UUID patient){}
   Facts f=tx((c,ref)->{
+   ServicePayment.inHospitalDay(c,a);
    var r=one(c,"SELECT patient_id,priority,(arrived_at IS NOT NULL) AS arrived,patient_pays_later(tenant_id,facility_id,patient_id,created_at) AS later FROM imaging_requests WHERE request_id=?",requestId);
    if(r==null||onlyBeforeArrival&&Boolean.TRUE.equals(r.get("arrived")))return null;
    UUID patient=uid(r.get("patientId"));
@@ -1618,7 +1619,7 @@ public final class ImagingJdbc {
  }
  public Map<String,Object> detail(TrustedAccessContext a,UUID requestId){
   need(a,"imaging:read");
-  return tx((c,ref)->{
+  Map<String,Object> found=tx((c,ref)->{
    var req=one(c,"SELECT "+REQ_COLS+",screening_answers,released_at,released_to_code,release_collector_name,release_identity_checked,preparation_code FROM imaging_requests WHERE request_id=?",requestId);
    if(req==null)throw new ImagingRefusal("not_found");
    Map<String,Object> out=new LinkedHashMap<>(req);
@@ -1637,5 +1638,7 @@ public final class ImagingJdbc {
    if(!((List<?>)out.get("reports")).isEmpty())org.medicuria.persistence.RecordReadAudit.write(c,a,uid(req.get("patientId")),"imaging_report:read");
    return out;
   });
+  putPayment(a,List.of(found));   // the examination page says that it waits for payment before anybody tries, as the lists do
+  return found;
  }
 }

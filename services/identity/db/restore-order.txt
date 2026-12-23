@@ -31,3 +31,4 @@ job_rights_second_person_v1.sql
 job_roles_added_rights_v1.sql
 break_glass_review_notice_v1.sql
 staff_line_names_v1.sql
+administration_settings_v1.sql

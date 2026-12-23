@@ -46,6 +46,7 @@ function useCollection<T>(route:string){
    setRows(result.data.slice(0,PAGE_SIZE));
    setState(result.data.length?"ready":"empty");
   }else{
+   if(result.status===401&&shown.current)return;
    shown.current=false;
    setRows([]);setMore(false);
    setState(result.status===401?"signin":result.status===403?"forbidden":

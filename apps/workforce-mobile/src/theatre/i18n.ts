@@ -39,6 +39,8 @@ export const en = {
     m14_exception_requires_open_emergency_case: 'Only an open emergency-priority case can have an exception.', m14_emergency_reason_not_configured: 'This emergency reason is not configured or not approved.',
     decision_already_made: 'This exception has already been approved.', idempotency_collision: 'This request id was already used for different content. Try again.',
     invalid_rationale: 'Enter a rationale (up to 1000 characters).', invalid_reason: 'Choose a reason.', invalid_phase: 'Choose the checklist phase.',
+    payment_required: 'Not paid yet: send the patient to the cashier. Nothing was recorded.', payment_price_missing: 'No price yet: the cashier must price it. Nothing was recorded.',
+    m14_readiness_check_required: 'Confirm first that the patient is ready.',
   } as Record<string, string>,
 };
 export type TheatreStrings = typeof en;
@@ -80,6 +82,8 @@ export const fr: TheatreStrings = {
     m14_exception_requires_open_emergency_case: 'Seul un dossier ouvert de priorité urgence vitale peut avoir une exception.', m14_emergency_reason_not_configured: 'Ce motif d’urgence n’est pas configuré ou pas approuvé.',
     decision_already_made: 'Cette exception est déjà approuvée.', idempotency_collision: 'Cet identifiant de requête a déjà servi pour un autre contenu. Réessayez.',
     invalid_rationale: 'Saisissez une justification (1000 caractères au plus).', invalid_reason: 'Choisissez un motif.', invalid_phase: 'Choisissez la phase de la check-list.',
+    payment_required: 'Pas encore payé : envoyez le patient à la caisse. Rien n’a été enregistré.', payment_price_missing: 'Pas encore de prix : la caisse doit le fixer. Rien n’a été enregistré.',
+    m14_readiness_check_required: 'Confirmez d’abord que le patient est prêt.',
   },
 };
 

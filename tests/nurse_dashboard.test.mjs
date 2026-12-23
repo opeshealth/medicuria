@@ -2,6 +2,8 @@ import {screenPath,homeArea} from "../apps/web/lib/app-shell/workforce-routes.mj
 // Nursing role home: pure data rules (lib/dashboards/nurse.mjs) and a server render of the component.
 import test from "node:test";
 import assert from "node:assert/strict";
+import {countWords,unitWords} from "../apps/web/lib/dashboards/count-words.ts";
+import {NURSE_TEXT as nurseText} from "../apps/web/lib/dashboards/nurse.mjs";
 import {readFileSync,existsSync,statSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
@@ -410,4 +412,17 @@ test("beds proxy maps the ward setup routes and nothing else",()=>{
  assert.equal(bedsPolicy.upstreamRoute("round-frequency/"+W1),"/api/v1/clinical/wards/"+W1+"/round-frequency/proposals");
  assert.equal(bedsPolicy.upstreamRoute("round-frequency-confirm/"+W1),"/api/v1/clinical/ward-round-frequency-proposals/"+W1+"/confirm");
  assert.equal(bedsPolicy.upstreamRoute("round-frequency-withdraw/"+W1),"/api/v1/clinical/ward-round-frequency-proposals/"+W1+"/withdraw");
+});
+
+test("one waiting alert reads in the singular, several in the plural, in English and French",()=>{
+ const en=nurseText.en,fr=nurseText.fr;
+ for(const k of ["doses","myTasks","observations","duty","handovers"])for(const t of [en,fr])assert.ok(t["u1_"+k]&&t["u_"+k]);
+ assert.equal(countWords(en,{key:"duty",count:1}),"1 on-duty alert waiting");
+ assert.equal(countWords(en,{key:"duty",count:3}),"3 on-duty alerts waiting");
+ assert.equal(countWords(en,{key:"duty",count:1,more:true}),en.more+"1 on-duty alerts waiting");
+ assert.equal(countWords(fr,{key:"duty",count:1}),"1 alerte de garde en attente");
+ assert.equal(countWords(fr,{key:"duty",count:2}),"2 alertes de garde en attente");
+ assert.equal(unitWords("0",["transmission","transmissions"],"fr"),"0 transmission");
+ assert.equal(unitWords("0",["handover","handovers"],"en"),"0 handovers");
+ assert.equal(unitWords("—",["handover","handovers"],"en"),"— handovers");
 });

@@ -1,4 +1,5 @@
 "use client";
+import {SIGN_IN_AGAIN,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {uuidV4} from "../../lib/uuid";
 import {ArrowDown,ArrowUp,Eye,FilePlus,Plus,Save,Trash2,X} from "lucide-react";
 import {containDialogFocus,focusDialogCancel} from "../../lib/ui/dialog";
@@ -67,11 +68,14 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
  };
  const rejectAccess=(error:unknown)=>{
   if(error instanceof OperationsError&&(error.status===401||error.status===403)){
-   scrub();setDenied(error.status===401?"signin":"forbidden");setNotice(error.status===401?t.signin:t.forbidden);return true;
+   // An ended sign-in keeps the design as it is; the same person signs in again and saves it.
+   if(error.status===401){setNotice(SIGN_IN_AGAIN[locale==="fr"?"fr":"en"]);return true;}
+   scrub();setDenied("forbidden");setNotice(t.forbidden);return true;
   }
   return false;
  };
- useEffect(()=>{if(state==="signin"||state==="forbidden"){scrub();setDenied(state);}},[state]);
+ useEffect(()=>{if(state==="forbidden"){scrub();setDenied(state);}},[state]);
+ useForgetOnNewPerson(scrub);
  useEffect(()=>()=>{requests.current.invalidate();commandGeneration.current++;},[]);
  useEffect(()=>{
   const guard=(event:BeforeUnloadEvent)=>{if(dirty||title.trim()||busyRef.current){event.preventDefault();event.returnValue="";}};

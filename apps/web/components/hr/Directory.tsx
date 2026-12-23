@@ -25,7 +25,7 @@ type Org={departments:{id:string;code:string;name:string}[];positions:{id:string
 function StaffIdCell({r}:{r:Row}){
  const {t}=useHr();
  if(!r.staffId)return <>{r.staffNumber} <span className={styles.hint}>{t("dir.noId")}</span></>;
- return <>{r.staffId}{r.staffNumber!==r.staffId&&<> <span className={styles.hint}>{t("dir.oldNumber")}: {r.staffNumber}</span></>}</>;
+ return <>{r.staffId}{r.staffNumber!==r.staffId&&<> <span className={styles.hint} style={{display:"block"}}>{t("dir.oldNumber")}: {r.staffNumber}</span></>}</>;
 }
 
 function Inner(){

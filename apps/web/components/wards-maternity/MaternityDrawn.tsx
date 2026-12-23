@@ -17,6 +17,7 @@
  * opens when a live birth is recorded. Nothing here invents a
  * pregnancy, a dilation, a fetal heart or a birth.
  */
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {Baby,BedDouble,Check,ClipboardCheck,DoorClosed,Download,HeartPulse,PencilLine,Printer,Undo2} from "lucide-react";
 import {BedMark} from "../ui/BedMark";
@@ -166,7 +167,7 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
   setAncPhase("loading");
   const r=await api<EpisodeRow[]>("GET","list",{query:{limit:100,package:"OBGYN"}});
   if(r.ok){setEpisodes(Array.isArray(r.data)?r.data:[]);setAncPhase("ready");return;}
-  setAncPhase(r.status===401?"unauth":r.status===403?"denied":r.status===503&&r.error==="module_not_authorized"?"dark":"unavailable");
+  setAncPhase(r.status===401?stayOpen("ready","unauth"):r.status===403?"denied":r.status===503&&r.error==="module_not_authorized"?"dark":"unavailable");
  },[]);
  const loadBeds=useCallback(async(lang:"en"|"fr")=>{
   setBedsFailed(false);

@@ -1,4 +1,5 @@
 "use client";
+import {useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {uuidV4} from "../../lib/uuid";
 import {Ban,Check,Eraser,Languages,RotateCcw,Send,X} from "lucide-react";
 import {stateLabel,observationStep} from "../../lib/clinical/server-message";
@@ -64,7 +65,8 @@ function useEncounter(props:ObservationPaneProps={},lang="en"){
  const clear=useCallback(()=>{epoch.current++;setRevision(null);setLoadedFor("");setGeneration(n=>n+1);setMessage("");},[]);
  const changeContext=useCallback((nextPatient:string,nextEncounter:string)=>{if(pending.current)return;void Promise.resolve(guard.current()).then(ok=>{if(!ok||pending.current)return;clear();activeScope.current=nextPatient+"/"+nextEncounter;setPatientValue(nextPatient);setEncounterValue(nextEncounter);setPhase("idle");});},[clear]);
  const setPatient=(value:string)=>changeContext(value,"");const setEncounter=(value:string)=>changeContext(patient,value);
- const deny=useCallback((status:number)=>{clear();activeScope.current="/";setPatientValue("");setEncounterValue("");setPhase(status===401?"login":"denied");props.onAccessDenied?.();},[clear,props.onAccessDenied]);
+ const deny=useCallback((status:number)=>{if(status===401){setPhase("login");return;}clear();activeScope.current="/";setPatientValue("");setEncounterValue("");setPhase("denied");props.onAccessDenied?.();},[clear,props.onAccessDenied]);
+ useForgetOnNewPerson(()=>deny(403));
  useEffect(()=>()=>{epoch.current++;},[]);
  const ids=uuid.test(patient)&&uuid.test(encounter),loaded=contextMatches&&!props.externalBusy&&loadedFor===scope&&revision!==null;
  const base="/api/clinical/longitudinal/"+patient+"/"+encounter;

@@ -13,7 +13,7 @@ import { getMyTasks, getStaffDirectory, type NursingTask } from '../ward/api';
 import { getAlerts, markRead, type StaffAlert } from '../g9/api';
 import { myRound, type RoundRow } from '../round/api';
 import { myLeave, requestMyLeave, staffDirectory, type MyLeave } from '../self/api';
-import { acknowledgeCritical, acknowledgeImagingReport, imagingResults, openCritical } from '../consult/results';
+import { acknowledgeCritical, acknowledgeImagingReport, criticalValue, imagingResults, openCritical } from '../consult/results';
 
 export type Row = { key: string; cells: string[]; raw: unknown };
 export type Outcome = { kind: 'sent' } | { kind: 'queued' } | { kind: 'unavailable'; why: string } | { kind: 'open'; route: string };
@@ -79,7 +79,7 @@ export async function loadRows(id: string, lang: Lang): Promise<Row[]> {
     case 'r20-myresults': {
       const [crit, img] = await Promise.all([openCritical(), imagingResults()]);
       return [
-        ...crit.map((c) => ({ key: `c:${c.notificationId}`, cells: [short(c.patientId), c.testCode ?? c.analyteCode ?? '—', [c.value, c.unit].filter(Boolean).join(' ') || c.interpretation || '—'], raw: c })),
+        ...crit.filter((c) => c.canAcknowledge !== false).map((c) => ({ key: `c:${c.notificationId}`, cells: [short(c.patientId), c.testCode ?? c.analyteCode ?? '—', criticalValue(c, lang)], raw: c })),
         ...img.map((r) => ({ key: `i:${r.versionId}`, cells: [short(r.patientId), r.procedureDisplay ?? r.modalityCode ?? '—', r.criticalFinding ? (lang === 'fr' ? 'Critique' : 'Critical') : (lang === 'fr' ? 'Validé' : 'Verified')], raw: r })),
       ];
     }
@@ -105,8 +105,8 @@ export async function loadRows(id: string, lang: Lang): Promise<Row[]> {
       // Numbers and doors only (clinical-core queue-calls display, never a name): every consultation point of the facility.
       type Point = { pointId: string; nameEn?: string; nameFr?: string; door?: string | null };
       type Display = { point: Point; called: { callId: string; queueNumber: string; door?: string | null; outcome?: string | null; stage?: string | null }[]; waiting: number };
-      const pts = await mx.get<{ items?: Point[] } | Point[]>('clinical', 'triage/queue-calls/points');
-      const points = Array.isArray(pts) ? pts : pts.items ?? [];
+      const pts = await mx.get<{ points?: Point[] }>('clinical', 'triage/queue-calls/points');
+      const points = pts.points ?? [];
       const boards = await Promise.all(points.map((p) => mx.get<Display>('clinical', `triage/queue-calls/display/${seg(p.pointId)}`)));
       return boards.flatMap((b) => [
         ...b.called.map((c) => ({ key: c.callId, cells: [c.queueNumber, c.door ?? b.point.door ?? (lang === 'fr' ? b.point.nameFr : b.point.nameEn) ?? '—', c.outcome ?? c.stage ?? (lang === 'fr' ? 'Appelé' : 'Called')], raw: c })),
@@ -222,8 +222,9 @@ export async function runCreate(id: string, v: string[], pick: number[], key: st
   switch (id) {
     case 'r20-leave': {
       const kinds = ['ANNUAL', 'SICK', 'FAMILY'];
-      const want = kinds[pick[0]];
-      const lt = (extra?.leaveTypes ?? (await myLeave()).leaveTypes ?? []).find((t) => t.code.toUpperCase().startsWith(want));
+      // Family leave is kept as FAMILY… or as COMPASSIONATE, as the hospital set it up.
+      const want = pick[0] === 2 ? ['FAMILY', 'COMPASSIONATE'] : [kinds[pick[0]]];
+      const lt = (extra?.leaveTypes ?? (await myLeave()).leaveTypes ?? []).find((t) => want.some((w) => t.code.toUpperCase().startsWith(w)));
       if (!lt) throw new ApiError(422, fr ? 'Ce type de congé n’existe pas dans cet hôpital.' : 'This kind of leave is not set up at this hospital.');
       try {
         await requestMyLeave({ leaveTypeId: lt.id, fromDate: v[1].trim(), toDate: v[2].trim() }, key);

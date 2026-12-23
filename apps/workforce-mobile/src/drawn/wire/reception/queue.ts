@@ -5,8 +5,8 @@
 import { mx, seg } from '../../../medicuria/gateway';
 import type { Bi } from '../../spec';
 import type { Ctx, DocWire, FormWire, Option, Tone, Wire, WireField, WireRow } from '../types';
-import { join, showDate, showTime } from '../util';
-import { CHECKED_WITH, chosenRecord, nameOf, once, optional, otherRecord, people, personLine, pick, patientCard, recordFields, recordNo, refuse, search, statusOf, type Person } from './common';
+import { join, showDate, showDateTime, showTime } from '../util';
+import { CHECKED_WITH, chosenRecord, nameOf, noOf, once, optional, otherRecord, people, personLine, pick, plain, patientCard, recordFields, refuse, search, statusOf, type Person } from './common';
 
 const A = 'triage/consultation-arrivals', Q = 'triage/reception-queue';
 export type Point = { pointId: string; nameEn: string; nameFr: string; department?: string | null };
@@ -44,21 +44,23 @@ const PAY: Record<string, Bi> = {
 const VISIT: Record<string, Bi> = { NEW_PROBLEM: 'New problem|Nouveau problème', FOLLOW_UP: 'Follow-up|Suivi', EMERGENCY: 'Emergency|Urgence' };
 const CAME: Record<string, Bi> = { SELF: 'Own phone|Son téléphone', GATE: 'Reception|Accueil', TRIAGE: 'Triage|Triage', APPOINTMENT: 'Appointment|Rendez-vous' };
 const GONE: Record<string, Bi> = {
-  PATIENT_LEFT: 'The person left|La personne est partie', REGISTERED_TWICE: 'Registered twice|Enregistrée deux fois', SENT_TO_EMERGENCY: 'Sent to emergency|Envoyée aux urgences', OTHER: 'Another reason|Autre motif',
+  PATIENT_LEFT: 'The person left|La personne est partie', REGISTERED_TWICE: 'Registered twice|Enregistrée deux fois', MOVED: 'Moved to another service|Envoyée vers un autre service', SENT_TO_EMERGENCY: 'Sent to emergency|Envoyée aux urgences', OTHER: 'Another reason|Autre motif',
 };
 const pointName = (p: { nameEn: string; nameFr: string }, ctx: Ctx) => pick(ctx, p.nameEn, p.nameFr);
 
-export function arrivalRow(a: Arrival, e: Entry | null, names: Map<string, Person>, ctx: Ctx): WireRow {
+export function arrivalRow(a: Arrival, e: Entry | null, names: Map<string, Person>, ctx: Ctx, today?: string): WireRow {
   const step = stepOf(a, e), urgent = a.visitType === 'EMERGENCY', patientId = a.patientId;
   const service = pick(ctx, a.pointNameEn, a.pointNameFr);
+  // Someone still waiting since an earlier day has a ticket number that is given again today: the date says which one it is.
+  const came = today && a.serviceDay && a.serviceDay !== today ? showDateTime(a.recordedAt, ctx.lang) : showTime(a.recordedAt, ctx.lang);
   const raw: Live = { arrival: a, entry: e, patientId, step };
   return {
     id: a.arrivalId, title: patientId ? nameOf(names, patientId, ctx) : a.declaredName || pick(ctx, 'Name not given', 'Nom non donné'),
-    sub: join(ticketNo(a.queueNumber), service, showTime(a.recordedAt, ctx.lang), urgent && pick(ctx, 'Emergency', 'Urgence')),
+    sub: join(ticketNo(a.queueNumber), service, came, urgent && pick(ctx, 'Emergency', 'Urgence')),
     status: { ...STEP[step], ...(urgent && step !== 'Seen' && step !== 'Removed' ? { tone: 'bad' as const } : {}) }, tags: [step, ...(urgent ? ['Urgent'] : [])],
     facts: [
-      ['Ticket|Ticket', ticketNo(a.queueNumber)], ['Service|Service', service], ['Arrived|Arrivée', showTime(a.recordedAt, ctx.lang)], ['Came by|Venu par', CAME[a.channel]],
-      ['Record number|Numéro de dossier', patientId && recordNo(patientId)], ['Telephone|Téléphone', a.declaredPhone], ['Visit type|Type de visite', a.visitType && VISIT[a.visitType]],
+      ['Ticket|Ticket', ticketNo(a.queueNumber)], ['Service|Service', service], ['Arrived|Arrivée', came], ['Came by|Venu par', CAME[a.channel]],
+      ['Record number|Numéro de dossier', patientId && noOf(names, patientId)], ['Telephone|Téléphone', a.declaredPhone], ['Visit type|Type de visite', a.visitType && VISIT[a.visitType]],
       ['Payment|Paiement', a.paymentState && PAY[a.paymentState]], ['Emergency reason|Motif de l’urgence', a.payLaterReason], ['Reason of the booking|Motif du rendez-vous', a.bookingReason],
       ...(a.answers ?? []).map((x) => [`${x.promptEn}|${x.promptFr}`, pick(ctx, x.valueEn || x.value, x.valueFr || x.value)] as [Bi, string]),
       ['Called|Appels', e?.calledCount ? join(`${e.calledCount}`, showTime(e.calledAt, ctx.lang)) : null],
@@ -73,9 +75,11 @@ export async function loadArrivals(ctx: Ctx, keep: (a: Arrival) => boolean = () 
   const entries = new Map((queue.entries ?? []).filter((e) => e.arrivalId).map((e) => [e.arrivalId!, e]));
   const arrivals = day.arrivals.filter(keep), names = await people(arrivals.map((a) => a.patientId));
   const order: Step[] = ['Called', 'New', 'Waiting', 'At cashier', 'Seen', 'Removed'];
-  return arrivals.map((a) => arrivalRow(a, entries.get(a.arrivalId) ?? null, names, ctx))
-    .sort((x, y) => { const [p, q] = [live(x), live(y)]; return order.indexOf(p.step) - order.indexOf(q.step) || p.arrival.queueNumber - q.arrival.queueNumber; });
+  return arrivals.map((a) => arrivalRow(a, entries.get(a.arrivalId) ?? null, names, ctx, day.serviceDay))
+    .sort((x, y) => { const [p, q] = [live(x), live(y)]; return order.indexOf(p.step) - order.indexOf(q.step) || byTicket(p.arrival, q.arrival); });
 }
+/** Tickets in the order they were given: numbers start again each day, and people still waiting since an earlier day come first. */
+export const byTicket = (a: Arrival, b: Arrival) => (a.serviceDay ?? '').localeCompare(b.serviceDay ?? '') || a.queueNumber - b.queueNumber;
 export const live = (row: WireRow | null) => row!.raw as Live;
 const isStep = (...s: Step[]) => (r: WireRow) => s.includes(live(r).step);
 
@@ -151,7 +155,7 @@ async function recordOptions(ctx: Ctx, row: WireRow | null): Promise<Option[]> {
   const find = async (by: Parameters<typeof search>[0]) => { try { return await search(by); } catch (e) { if ([400, 422].includes(statusOf(e) ?? 0)) return []; throw e; } };
   const [byName, byPhone] = await Promise.all([a.declaredName && a.declaredName.trim().length > 1 ? find({ legalName: a.declaredName.trim() }) : [], a.declaredPhone ? find({ phone: a.declaredPhone }) : []]);
   const ids = [...new Set([a.appointmentPatientId, ...byPhone, ...byName].filter((x): x is string => !!x))].slice(0, 15), names = await people(ids);
-  return [...ids.map((id) => ({ value: id, label: names.has(id) ? personLine(names.get(id)!, ctx.lang) : recordNo(id) })), otherRecord(ctx)];
+  return [...ids.map((id) => ({ value: id, label: names.has(id) ? personLine(names.get(id)!, ctx.lang) : noOf(names, id) })), otherRecord(ctx)];
 }
 const nextMessage = (p: Placed): Bi => `Ticket ${ticketNo(p.queueNumber)}. ${p.en}|Ticket ${ticketNo(p.queueNumber)}. ${p.fr}`;
 export const confirmArrival: FormWire & { when: (r: WireRow) => boolean } = {
@@ -167,7 +171,7 @@ export const confirmArrival: FormWire & { when: (r: WireRow) => boolean } = {
     const a = live(row).arrival, patientId = await once(`${key}:${v[0]}:${v[1]}:${v[2]}`, () => chosenRecord(ctx, v));
     const visitType = v[5] === 'New problem' ? 'NEW_PROBLEM' : v[5] === 'Follow-up' ? 'FOLLOW_UP' : undefined;
     const paymentIntent = v[6] === 'Goes to the cashier' ? 'SEND_TO_CASHIER' : v[6] === 'Insurance checked' ? 'INSURANCE_CHECKED' : undefined;
-    return { kind: 'sent', message: nextMessage(await identify(a.arrivalId, a.revision, { patientId, ...(visitType ? { visitType } : {}), ...(paymentIntent ? { paymentIntent } : {}), ...(v[4] && v[4] !== a.pointId ? { pointId: v[4] } : {}) }, key)) };
+    return { kind: 'sent', message: nextMessage(await identify(a.arrivalId, a.revision, { patientId, ...(visitType ? { visitType } : {}), ...(paymentIntent ? { paymentIntent } : {}), ...(v[4] && v[4] !== a.pointId ? { pointId: v[4] } : {}) }, key).catch(plain(ctx))) };
   },
 };
 export const emergencyNoPayment: FormWire & { when: (r: WireRow) => boolean } = {
@@ -176,7 +180,7 @@ export const emergencyNoPayment: FormWire & { when: (r: WireRow) => boolean } = 
   note: 'Someone without a record: use “New record” and fill in the emergency line.|Personne sans dossier : utilisez « Nouveau dossier » et remplissez la ligne d’urgence.',
   async submit({ values: v, row, key, ctx }) {
     const a = live(row).arrival, patientId = await once(`${key}:${v[0]}:${v[1]}:${v[2]}`, () => chosenRecord(ctx, v));
-    return { kind: 'sent', message: nextMessage(await identify(a.arrivalId, a.revision, { patientId, ...emergency(v[4]) }, key)) };
+    return { kind: 'sent', message: nextMessage(await identify(a.arrivalId, a.revision, { patientId, ...emergency(v[4]) }, key).catch(plain(ctx))) };
   },
 };
 
@@ -235,9 +239,9 @@ export const removeRow: FormWire & { when: (r: WireRow) => boolean } = {
 export const sendAgain: FormWire & { when: (r: WireRow) => boolean } = {
   title: 'Send to the queue again|Remettre dans la file', submitLabel: 'Send to the queue again|Remettre dans la file', fields: [],
   when: (r) => live(r).arrival.admission === 'HOLD_EXPIRED' && !live(r).arrival.queueState,
-  async submit({ row, key }) {
+  async submit({ row, key, ctx }) {
     const a = live(row).arrival;
-    return { kind: 'sent', message: nextMessage(placed({ ...a, ...(await mx.command<Admitted>('clinical', 'POST', `${A}/${seg(a.arrivalId)}/send-again`, {}, key)), queueNumber: a.queueNumber })) };
+    return { kind: 'sent', message: nextMessage(placed({ ...a, ...(await mx.command<Admitted>('clinical', 'POST', `${A}/${seg(a.arrivalId)}/send-again`, {}, key).catch(plain(ctx))), queueNumber: a.queueNumber })) };
   },
 };
 
@@ -254,7 +258,7 @@ const lines = (rows: WireRow[], cells: (r: WireRow, a: Arrival) => (string | und
 const total = (rows: WireRow[]): [Bi, string][] => [['Total|Total', String(rows.length)]];
 export const arrivalsRegister: DocWire = {
   kind: 'doc',
-  load: async (ctx) => { const rows = (await loadArrivals(ctx)).sort((x, y) => live(x).arrival.queueNumber - live(y).arrival.queueNumber);
+  load: async (ctx) => { const rows = (await loadArrivals(ctx)).sort((x, y) => byTicket(live(x).arrival, live(y).arrival));
     return { number: showDate(new Date().toISOString(), ctx.lang), lines: lines(rows, (r, a) => [ticketNo(a.queueNumber), r.title, CAME[a.channel], showTime(a.recordedAt, ctx.lang), r.status?.label]), totals: total(rows) }; },
 };
 export const queueList: DocWire = {

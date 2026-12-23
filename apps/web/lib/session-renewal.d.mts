@@ -1,6 +1,7 @@
 export const RENEWAL_GRANT:string;
 export const KEEP_SECONDS:number;
 export type SessionClaims={iat?:unknown;sub?:unknown;sid?:unknown;jti?:unknown;exp?:unknown;session_end?:unknown}|null|undefined;
+export function signinFault(where:string,found?:unknown,options?:{env?:Record<string,string|undefined>;log?:(line:string)=>void;now?:number}):void;
 export function signinChannel(env?:Record<string,string|undefined>):{url:string;secret:string}|null;
 export function renewToken(token:string,at:{tokenEndpoint:string;clientId:string;clientSecret:string;fetcher?:typeof fetch}):Promise<{state:"renewed";token:string}|{state:"ended"}|{state:"unavailable"}>;
 export function sessionId(claims:SessionClaims):string|null;

@@ -102,7 +102,8 @@ test("a report leaves only after a different person approves it",()=>{
 });
 
 test("Approve and Refuse go to the module that owns the request, through its own proxy",()=>{
- for(const u of ["/api/operations/proxy/M21/items/","/first-signature","/api/operations/proxy/M22/stores/requests/","/api/billing-and-cashier/proxy/charges/","/api/billing-and-cashier/proxy/deposit-refunds/","/api/hr/proxy/leave-requests/","/api/hr/proxy/runs/"])assert.ok(ws.includes(u),u);
+ for(const u of ["/api/operations/proxy/M21/items/","/first-signature","/api/operations/proxy/M22/stores/requests/","/api/billing-and-cashier/proxy/charges/","/api/billing-and-cashier/proxy/deposit-refunds/","/api/hr/proxy/leave-requests/","/api/hr/proxy/runs/","/held-pay/approval"])assert.ok(ws.includes(u),u);
+ for(const w of ['PAYROLL_HELD_PAY:"M24-S06"',"Pay of an approver","Paie d’un approbateur"])assert.ok(ws.includes(w),w);
  assert.match(proxy,/M21\/procurement\/requisitions\/"\+uuid\+"\/first-signature\$/);
  assert.match(ws,/"Idempotency-Key":key/);
 });

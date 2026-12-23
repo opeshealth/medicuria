@@ -18,7 +18,7 @@ const api=async({method,path})=>{
 };
 const from=(name,file)=>`import {${name}} from ${JSON.stringify(web(file))};`;
 const entry=shellEntry({
- // As in the running application, a typed title is kept for the session. React's development double mount would drop it, so this script mounts once.
+ // As in the running application, a typed title is kept for the session, for the signed-in person only. React's development double mount would drop it, so this script mounts once.
  strict:false,
  imports:[from("ModuleHome","components/app-shell/ModuleHome.tsx"),from("OperationsWorkbench","components/OperationsWorkbench.tsx"),from("MortuaryWorkbench","components/MortuaryWorkbench.tsx"),
   from("M29ScreenFrame","components/facility-configuration/M29ScreenFrame.tsx"),from("TemplateFrame","components/forms-and-documents/TemplateFrame.tsx"),from("STRINGS as M31","lib/forms-and-documents/template-designer.ts"),
@@ -38,12 +38,14 @@ let fixture,groups=0;
 try{
  fixture=await drawnFixture({name:"workspace-return",entry,api});const {page,errors}=fixture;
  const path=()=>page.evaluate(()=>location.pathname),onContent=()=>page.waitForFunction(()=>document.activeElement?.id==="app-content");
+ // The mortuary addresses open the drawn register; the working screens with their own frame stand behind ?classic=1.
+ const address=id=>screenPath(id)+(id.startsWith("M27")?"?classic=1":"");
  for(const width of [320,1440])for(const language of ["en","fr"]){
   await page.setViewportSize({width,height:1000});
   const home=()=>page.locator(width<=900?"[data-shell-mbar] a":"#app-sidebar nav a").first();
   for(const id of ids){
    const route=screenPath(id);
-   await page.evaluate(value=>window.__scenario(value),{route,language,state:{statuses:{M22:"available",M27:"available",M29:"available",M31:"available"}}});
+   await page.evaluate(value=>window.__scenario(value),{route:address(id),language,state:{staffId:"SYNTHETIC-STAFF-A",statuses:{M22:"available",M27:"available",M29:"available",M31:"available"}}});
    const scope=page.locator(`[data-screen-id="${id}"][lang="${language}"]`);await scope.locator("h1").waitFor();
    assert.doesNotMatch(await scope.locator(":scope > :first-child").innerText(),/\bM\d{2}(?:-S\d{2})?\b/);
    assert.equal(await scope.locator('a[href^="/workforce#"],a[href="/workforce"],a[href="/workforce/operations"],a[href="/workforce/mortuary"]').count(),0,"the page does not repeat the menu");groups++;
@@ -53,7 +55,7 @@ try{
     // The register keeps its own line in the menu, one press away from every mortuary screen.
     if(width<=900)await page.locator('[data-shell-mbar] button[aria-controls="app-sidebar"]').click();
     const register=page.locator(`#app-sidebar a[href="${REGISTER}"]`);assert.equal(await register.count(),1);await register.click();
-    if(id!=="M27-S01"){await page.waitForFunction(to=>location.pathname===to,REGISTER);await page.locator('[data-screen-id="M27-S01"] h1').waitFor();await onContent();await page.evaluate(()=>history.back());await page.waitForFunction(to=>location.pathname===to,route);await scope.locator("h1").waitFor();}
+    if(id!=="M27-S01"){await page.waitForFunction(to=>location.pathname===to,REGISTER);await page.locator('[data-screen-id="M27-S01"] h1').first().waitFor();await onContent();await page.evaluate(()=>history.back());await page.waitForFunction(to=>location.pathname===to,route);await scope.locator("h1").waitFor();}
     else await page.waitForFunction(narrow=>!narrow||document.activeElement?.id==="app-content",width<=900);
     groups++;
    }
@@ -74,7 +76,7 @@ try{
    await page.waitForFunction(()=>location.pathname==="/workforce");await onContent();
    assert.equal(await page.locator("#app-content h1").first().innerText(),language==="fr"?"Mon travail":"My work");groups++;
    // The browser's Back opens the screen again; a title typed before is still there.
-   await page.evaluate(()=>history.back());await page.waitForFunction(to=>location.pathname===to,route);await scope.locator("h1").waitFor();
+   await page.evaluate(()=>history.back());await page.waitForFunction(to=>location.pathname===to,route);await page.locator(`[data-screen-id="${id}"] h1`).first().waitFor();
    if(id==="M22-S01"){await page.waitForFunction(text=>document.querySelector("#create-M22-title")?.value===text,DRAFT);await page.evaluate(()=>window.dispatchEvent(new CustomEvent("medicuria:session-reset")));}
    groups++;
   }

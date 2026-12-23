@@ -18,6 +18,8 @@ export interface ImagingRequestRow {
   procedureSystem: string | null; procedureCode: string | null; procedureDisplay: string | null; modalityCode: string | null; priority: string | null;
   indication: string | null; contrastRequired: boolean | null; screeningState: string | null; lifecycleState: string | null; version: number;
   cancelledAt: string | null; cancelReasonCode: string | null; createdAt: string | null; updatedAt: string | null; worklistStudyUid?: string | null;
+  /** Payment before the examination, said by the service while it is not done: holds is never true for an admitted or emergency patient. */
+  arrivedAt?: string | null; paymentState?: string | null; paysLater?: boolean | null; paymentHolds?: boolean | null;
 }
 /** Verification worklist row: SUBMITTED report versions. */
 export interface VerificationRow {

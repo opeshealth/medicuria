@@ -663,7 +663,8 @@
        "format": "uuid"
       }
      }
-    ]
+    ],
+    "description": "missedDose is the first dose of an urgent or once-only order that is too late to give and may get one new time {doseId, scheduledAt, nextDoseAt}, or null."
    }
   },
   "/api/v1/medication/orders/{orderId}/revise": {
@@ -1183,12 +1184,18 @@
            "type": "string",
            "format": "date-time"
           }
+         },
+         "replacesDoseId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Give a new time for the missed dose: scheduledTimes holds exactly one time, which replaces this dose. Only the first dose of an urgent or once-only order that is past the late limit of the administration policy and has no record, once for each order. The missed dose is closed in the same transaction."
          }
         }
        }
       }
      }
-    }
+    },
+    "description": "With replacesDoseId: 409 dose_not_replaceable when the dose cannot get a new time; 422 new_time_not_allowed when the time is in the past or not before the next dose. No time limit is changed."
    }
   },
   "/api/v1/medication/orders/{orderId}/authorize": {
@@ -1545,12 +1552,19 @@
          "commandId": {
           "type": "string",
           "format": "uuid"
+         },
+         "allergyMatchReason": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300,
+          "description": "Why the prescriber goes on although the medicine matches an allergy recorded since the signing."
          }
         }
        }
       }
      }
-    }
+    },
+    "description": "When the medicine matches an allergy recorded since the signing by name or family, and the assessment would clear the order, allergyMatchReason is required: without it the answer is 409 allergy_match_reason_required and nothing is saved. Match and reason are kept on the assessment."
    }
   },
   "/api/v1/medication/orders/{orderId}/transition": {
@@ -2243,7 +2257,7 @@
       "$ref": "#/components/responses/Refusal"
      },
      "200": {
-      "description": "Success",
+      "description": "The ticket, its decision, handover and stop, and patientDeceased: true when the patient is marked as deceased; then nothing may be handed over. Issue answers 409 patient_deceased and consume decides DENIED with denialCode patient_deceased.",
       "content": {
        "application/json": {
         "schema": {

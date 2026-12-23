@@ -193,6 +193,8 @@ table.list-rows td[data-action]{inline-size:1%;white-space:nowrap}
  table.list-rows td[data-time],table.list-rows td[data-action]{inline-size:auto;white-space:normal}
  table.list-rows td[data-action] :is(a,button){min-block-size:var(--control-height-touch)}
  /* Everything after the label stands under the first value, never back under the label; a chip keeps its own width. */
+ /* The drawn tables name their heading in data-l only: without this the phone card shows a value with no word beside it. */
+ table.list-rows.list-rows td[data-l]:not([data-label],[data-l=""],[data-action])::before{content:attr(data-l)}
  table.list-rows td[data-label]>*{grid-column:2;justify-self:start;min-inline-size:0;max-inline-size:100%}
  /* The drawn lists carry both classes. The drawing's phone rule (.dw-n .cx-tb td: plain blocks) met the labelled card above: the label ran into
     the value ("WhyEmergency"), the row edges showed inside the card and the row button shrank to a sliver. One card on every account: who first
@@ -207,6 +209,12 @@ table.list-rows td[data-action]{inline-size:1%;white-space:nowrap}
  table.list-rows.cx-tb.cx-tb td>.pill{justify-self:start}
  table.list-rows.cx-tb.cx-tb td[data-action] :is(a,button){min-block-size:var(--control-height-touch);inline-size:auto;max-inline-size:100%;justify-content:center}
  table.list-rows.cx-tb.cx-tb tr[data-urgent]:not([data-urgent="false"]){border-color:var(--danger)}
+ /* The drawings name the column of a phone card with data-l: the rule for cells without data-label hid that name. A cell of buttons only has none. */
+ .cx-tb>table.list-rows td[data-l]:not([data-label],:first-child,:has(>div>:is(a,button).b:first-child))::before{content:attr(data-l)}
+ .cx-tb>table.list-rows td[data-l]:not([data-label]):has(>div>:is(a,button).b:first-child)::before{content:none}
+ table.list-rows.cx-tb.cx-tb td[data-l]:not([data-label],[data-action],:first-child,:has(>.cx-who)){grid-template-columns:minmax(0,38%) minmax(0,1fr)}
+ table.list-rows.cx-tb.cx-tb td[data-l]:not([data-label],[data-action],:first-child,:has(>.cx-who))::before{content:attr(data-l)}
+ table.list-rows.cx-tb.cx-tb td[data-l]:not([data-label],[data-action],:first-child,:has(>.cx-who))>*{grid-column:2;justify-self:start}
 }
 /* The generated drawing sheets break a table cell inside a word ("Occupie|d", "23/12/202|6"); on a desktop a column is as wide as its longest word. */
 @media(min-width:1200px){table.list-rows.list-rows.list-rows td{overflow-wrap:break-word}}

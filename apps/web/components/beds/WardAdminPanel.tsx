@@ -242,7 +242,7 @@ export function WardAdminPanel({lang,ward,onChanged,onManage}:{lang:Locale;ward:
   }catch{setPhase("unavailable");}
  };
 
- return <section className="cx-card" aria-label={t.title}>
+ return <section className={"cx-card "+bb.wardAdmin} aria-label={t.title}>
   <div className={bb.barHeader}>
    <h2><ShieldCheck size={18} aria-hidden="true" style={{verticalAlign:"text-bottom",marginInlineEnd:8}}/>{t.title}</h2>
   </div>
@@ -267,8 +267,8 @@ export function WardAdminPanel({lang,ward,onChanged,onManage}:{lang:Locale;ward:
        <td data-label={t.colPrivilege}>{privLabel(g.privilege)}</td>
        <td data-label={t.colExpiry}>{g.validUntil?showTime(g.validUntil):t.permanent}</td>
        {canManage&&<td data-action="">
-        <button type="button" className={act.secondary+" button"} disabled={busy} onClick={()=>void revoke(g.grantId)}>
-         <Trash2 size={14} aria-hidden="true"/>{t.revoke}
+        <button type="button" className={act.secondary+" button "+bb.revokeBtn} disabled={busy} onClick={()=>void revoke(g.grantId)}>
+         <Trash2 size={14} aria-hidden="true"/><span>{t.revoke}</span>
         </button>
        </td>}
       </tr>)}

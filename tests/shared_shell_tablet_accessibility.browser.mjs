@@ -17,7 +17,7 @@ try{
  await writeFile(loader,'const ts=require('+JSON.stringify(require.resolve("typescript"))+');module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};');
  await writeFile(css,'module.exports=function(source){return "const style=document.createElement(\'style\');style.textContent="+JSON.stringify(source.replace(/:global\\(([^)]*)\\)/g,"$1"))+";document.head.append(style);export default new Proxy({}, {get:(_,key)=>String(key)});";};');
  await writeFile(link,'const React=require('+JSON.stringify(reactRoot)+');module.exports=React.forwardRef(function Link({children,onClick,...props},ref){return React.createElement("a",{...props,ref,onClick:event=>{onClick?.(event);if(event.defaultPrevented)return;event.preventDefault();if(event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;window.__route(props.href);}},children);});');
- await writeFile(navigation,'exports.usePathname=()=>location.pathname;exports.useSearchParams=()=>new URLSearchParams(location.search);exports.useRouter=()=>({refresh(){},push(){},replace(){}});');
+ await writeFile(navigation,'exports.usePathname=()=>location.pathname;exports.useSearchParams=()=>new URLSearchParams(location.search);exports.useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});');
  await writeFile(entry,[
   'import React,{useState} from "react";import{createRoot}from"react-dom/client";',
   'import{AppShell}from '+JSON.stringify(path.join(root,"apps/web/components/app-shell/AppShell.tsx"))+';',

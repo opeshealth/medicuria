@@ -15,7 +15,8 @@ import {m37When,useM37Inbox} from "../../../lib/m37-client";
 import {notificationHref} from "../../../lib/notification-links";
 import {M37PrefToggles} from "../../notifications/M37PrefToggles";
 import {HomeUrgentAlerts} from "../../notifications/HomeUrgentAlerts";
-import {decideSettings,proposeSettings,readSettings,type SettingsChange,type SettingsRead} from "../../../lib/identity-and-access/admin-it/settings";
+import {decideSettings,proposeSettings,readModuleRows,readSettings,saveModuleRow,type ModuleRow,type SettingsChange,type SettingsRead} from "../../../lib/identity-and-access/admin-it/settings";
+import {MODULE_ROWS} from "../../../lib/identity-and-access/admin-it/module-rows.mjs";
 import css from "./admin-it.module.css";
 
 export function HomePage({role,user}:{role:RoleKey;user?:string|null}){
@@ -152,7 +153,8 @@ export function HelpPage({role}:{role:RoleKey}){
  * The drawing's settings page: section menu, one row per setting, the change waiting for a second person, the reason bar and the history.
  * Values are read from and changed in the identity deployable (staff-signin V434, lib/identity-and-access/admin-it/settings.ts): a setter
  * changes values, gives a reason and sends the change for approval; another setter approves or refuses it. The service checks the person's
- * authority and refuses an approval by the proposer. A row the store does not keep (the second sign-in step) stays read-only with "—".
+ * authority and refuses an approval by the proposer. The backup and offline rows are read from and changed in the services they rule
+ * (readModuleRows): they apply at once, with the same reason. A row the store does not keep (the second sign-in step) stays read-only with "—".
  */
 export function SettingsPage({role}:{role:RoleKey}){
  const data=useAdminData([]);
@@ -176,11 +178,15 @@ export function SettingsPage({role}:{role:RoleKey}){
  const allRows=sections.flatMap(x=>x.rows);
  const label=(k:string)=>{const r=allRows.find(x=>x.k===k);return r?bi(r.label,lang):k;};
  const shown=(k:string,v:string|undefined)=>{const r=allRows.find(x=>x.k===k);if(v==null||v==="")return "—";const o=r?.opts?.find(x=>x[0]===v);return o?o[fr&&o[2]?2:1]!:v+(unit(r?.unit)?" "+unit(r?.unit):"");};
- const valueOf=(k:string)=>k in draft?draft[k]:stored?.values[k];
- const set=(k:string,v:string)=>{setErr("");setDraft(d=>{const x={...d};if(v===(stored?.values[k]??""))delete x[k];else x[k]=v;return x;});};
+ const inForce=(k:string)=>k in MODULE_ROWS?store.rows[k]?.value:stored?.values[k];
+ const valueOf=(k:string)=>k in draft?draft[k]:inForce(k);
+ // Only values that need the second person make the button say so.
+ const asks=n===0||Object.keys(draft).some(k=>!(k in MODULE_ROWS));
+ const set=(k:string,v:string)=>{setErr("");setDraft(d=>{const x={...d};if(v===(inForce(k)??""))delete x[k];else x[k]=v;return x;});};
  const words=(code:string)=>code==="maker_checker_required"?(fr?"Une autre personne doit approuver : vous avez proposé ce changement.":"Another person must approve: you proposed this change.")
   :code==="change_waiting"?(fr?"Un changement attend déjà une seconde personne.":"A change is already waiting for a second person.")
   :code==="invalid_value"?(fr?"Une valeur est hors des limites permises.":"A value is outside the allowed range.")
+  :code==="stale_version"?(fr?"Une autre personne vient de modifier cette valeur. La page montre maintenant la nouvelle.":"Another person has just changed this value. The page now shows the new one.")
   :code==="nothing_changed"?(fr?"Rien n’a changé.":"Nothing changed.")
   :code==="reason_required"?(fr?"Indiquez le motif (5 à 300 caractères).":"Say why you are changing it (5 to 300 characters).")
   :code==="authority_denied"||code==="forbidden"?(fr?"Votre poste ne permet pas cette action.":"Your job does not allow this.")
@@ -191,10 +197,23 @@ export function SettingsPage({role}:{role:RoleKey}){
   if(bad){setErr((fr?"Vérifiez : ":"Check this value: ")+label(bad[0]));return;}
   if(why.trim().length<5){setErr(words("reason_required"));return;}
   setBusy(true);
-  const r=await proposeSettings(draft,why.trim());
+  // First the values other services keep: what was saved leaves the draft, so a second try sends only the rest.
+  const left={...draft};
+  let failed="";
+  for(const k of Object.keys(draft).filter(x=>x in MODULE_ROWS)){
+   const row=store.rows[k];
+   const r=row?await saveModuleRow(k,row,draft[k],why.trim()):{ok:false as const,code:"unavailable"};
+   if(r.ok||r.code==="stale_version")delete left[k];
+   if(!r.ok){failed=label(k)+": "+words(r.code);break;}
+  }
+  if(!failed&&Object.keys(left).length){
+   const r=await proposeSettings(left,why.trim());
+   if(r.ok)for(const k of Object.keys(left))delete left[k];else failed=words(r.code);
+  }
   setBusy(false);
-  if(!r.ok){setErr(words(r.code));return;}
-  setDraft({});setWhy("");setErr("");store.reload();
+  setDraft(left);setErr(failed);
+  if(!failed)setWhy("");
+  store.reload();
  };
  const decide=async(approve:boolean)=>{
   if(!pending)return;
@@ -221,14 +240,14 @@ export function SettingsPage({role}:{role:RoleKey}){
    {sec.rows.map(r=>{
     const name=bi(r.label,lang);
     // A key the store keeps is editable by a setter; the second sign-in step is not kept yet, so it shows "—" and stays off.
-    const kept=SETTING_KEYS.includes(r.k);
+    const own=r.k in MODULE_ROWS,kept=own?!!store.rows[r.k]:SETTING_KEYS.includes(r.k);
     const v=kept?valueOf(r.k):undefined;
-    const dis=readOnly||!kept;
-    return <div key={r.k} className={cx("su-row",r.type==="chips"&&"wide_",r.k in draft&&"ch_")}><div><b>{name}</b><small>{r.help?bi(r.help,lang):""}</small></div>
+    const dis=readOnly||!kept||(own&&!store.rows[r.k]?.canEdit);
+    return <div key={r.k} className={cx("su-row",r.type==="chips"&&"wide_",r.k in draft&&"ch_")}><div><b>{name}</b><small>{r.help?bi(r.help,lang):own&&!dis?(fr?"S’applique aussitôt enregistré.":"Applies as soon as it is saved."):""}</small></div>
      {r.type==="lock"?<span className="su-lock"><Ico name="lock"/>{t.alwaysOn}</span>
       :r.type==="toggle"?<label className="su-sw"><input type="checkbox" disabled checked={false} aria-label={name}/><span/><em>—</em></label>
       :r.type==="select"?<select disabled={dis} aria-label={name} value={v??""} onChange={e=>set(r.k,e.target.value)}>{v==null&&<option value="">—</option>}{(r.opts??[]).map(o=><option key={o[0]} value={o[0]}>{fr&&o[2]?o[2]:o[1]}</option>)}</select>
-      :<div className="su-in"><input type={r.type==="number"?"number":r.type==="time"?"time":"text"} disabled={dis} aria-label={name} value={v??""} onChange={e=>set(r.k,e.target.value)}/>{unit(r.unit)&&<b>{unit(r.unit)}</b>}</div>}
+      :<div className="su-in"><input type={r.type==="number"?"number":r.type==="time"?"time":"text"} step={r.k==="off"?"any":undefined} disabled={dis} aria-label={name} value={v??""} onChange={e=>set(r.k,e.target.value)}/>{unit(r.unit)&&<b>{unit(r.unit)}</b>}</div>}
     </div>;})}
   </section>
   {stored&&(stored.log.length>0)&&<section className="cx-card su-log"><h2>{fr?"Historique des changements":"Changes to these settings"}</h2>
@@ -240,7 +259,7 @@ export function SettingsPage({role}:{role:RoleKey}){
   {can&&stored&&!pending&&<div className={cx("su-bar",n>0&&"on")}><span>{n?`${n} ${fr?"changement(s) non enregistré(s)":"unsaved change(s)"}`:(fr?"Aucun changement":"No unsaved change")}</span>
    <input value={why} onChange={e=>{setWhy(e.target.value);setErr("");}} maxLength={300} placeholder={fr?"Motif du changement":"Reason for the change"} aria-label={fr?"Motif":"Reason"}/>
    <button type="button" className="button-secondary b" disabled={!n||busy} title={n?undefined:(fr?"Rien à annuler.":"Nothing to discard.")} onClick={()=>{setDraft({});setErr("");}}><Ico name="arrow-back-up"/><span>{t.discard}</span></button>
-   <button type="button" className="button-primary b" disabled={!n||busy} title={n?undefined:(fr?"Modifiez d’abord.":"Change something first.")} onClick={()=>void save()}><Ico name="check"/><span>{stored.secondPersonRequired?t.sendForApproval:(fr?"Enregistrer":"Save changes")}</span></button>
+   <button type="button" className="button-primary b" disabled={!n||busy} title={n?undefined:(fr?"Modifiez d’abord.":"Change something first.")} onClick={()=>void save()}><Ico name="check"/><span>{stored.secondPersonRequired&&asks?t.sendForApproval:(fr?"Enregistrer":"Save changes")}</span></button>
    <p role="alert">{err}</p></div>}
   {can&&pending&&err&&<p role="alert" className="su-note">{err}</p>}
   </div></div>
@@ -249,10 +268,12 @@ export function SettingsPage({role}:{role:RoleKey}){
 /** The drawing-15 settings store, read once on open and again after each change. */
 function useSettingsStore(){
  const [state,setState]=useState<{phase:"loading"}|{phase:"ready";data:SettingsRead}|{phase:"error";code:string}>({phase:"loading"});
+ const [rows,setRows]=useState<Record<string,ModuleRow>>({});
  const [tick,setTick]=useState(0);
+ useEffect(()=>{let live=true;void readModuleRows().then(r=>{if(live)setRows(r);});return ()=>{live=false;};},[tick]);
  useEffect(()=>{let live=true;void readSettings().then(r=>{if(live)setState(r.ok?{phase:"ready",data:r.data}:{phase:"error",code:r.status===403?"forbidden":r.code});});return ()=>{live=false;};},[tick]);
- return {...state,reload:()=>setTick(x=>x+1)} as ({phase:"loading"}|{phase:"ready";data:SettingsRead}|{phase:"error";code:string})&{reload:()=>void;data?:SettingsRead;code?:string};
+ return {...state,rows,reload:()=>setTick(x=>x+1)} as ({phase:"loading"}|{phase:"ready";data:SettingsRead}|{phase:"error";code:string})&{rows:Record<string,ModuleRow>;reload:()=>void;data?:SettingsRead;code?:string};
 }
 /** The keys the store keeps (AdminSettingsStore.KEYS in staff-signin). */
-const SETTING_KEYS=["lock","try","len","ema","rev","bk","keep","off","lang","tz","otp","pfx","appr","hrs"];
+const SETTING_KEYS=["lock","try","len","ema","rev","lang","tz","otp","pfx","appr","hrs"];
 type SettingUnit=string|readonly [string,string]|undefined;

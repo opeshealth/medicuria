@@ -20,6 +20,18 @@ import { AppState, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { hospitalClaims } from '../medicuria/claims';
 import { MEDICURIA } from '../medicuria/config';
+import { refusalWords } from '../drawn/wire/util';
+import { deviceLanguage } from '../i18n/release';
+
+/** Why the hospital refused a waiting entry, in words: its own sentence, or ours for its status or code. */
+export function refusedReason(status: number, text: string): string {
+  let data = null as { code?: unknown; error?: unknown } | null;
+  try { data = JSON.parse(text) as typeof data; } catch { /* not json */ }
+  const own = (data?.error as { message?: unknown } | undefined)?.message;
+  if (typeof own === 'string') return own;
+  const code = data?.code ?? data?.error;
+  return refusalWords(status, typeof code === 'string' ? code : undefined, deviceLanguage() === 'fr');
+}
 
 const KEY = 'opes.sync.queue.v1';
 /** On the phone each entry has its own place in the secure storage: one long text for the whole queue can be refused by it. INDEX lists them in order. */
@@ -290,12 +302,7 @@ async function round(byPerson: boolean): Promise<void> {
         break; // signed out or token moved on: keep everything
       } else if (res.status >= 400 && res.status < 500 && ![408, 425, 429].includes(res.status)) {
         // Refused: it stays on the phone, with the reason, and the entries behind it go on.
-        let message = `HTTP ${res.status}`;
-        try {
-          const data = JSON.parse(text) as { error?: { message?: string } };
-          message = data.error?.message ?? message;
-        } catch { /* not json */ }
-        await block(item.cid, message);
+        await block(item.cid, refusedReason(res.status, text));
       } else {
         break; // 500s: server trouble, keep for next time
       }

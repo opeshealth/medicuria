@@ -7,6 +7,7 @@ import java.util.*;
 import java.util.regex.Pattern;
 import org.medicuria.facility.BedOccupancyJdbc;
 import org.medicuria.imaging.api.ImagingOrderReads;
+import org.medicuria.laboratory.api.LabCriticalReads;
 import org.medicuria.laboratory.api.LabOrderReads;
 import org.medicuria.safety.SafetySql;
 import org.medicuria.security.TrustedAccessContext;
@@ -535,6 +536,13 @@ public final class ConsultationJdbc {
   * point, for the doctor who saw them (or marks a paused patient as back). No new arrival, triage or fee belongs to either.
   */
  public Acted act(TrustedAccessContext a,UUID entryId,String action,int expected,String reason,UUID command,UUID encounter,UUID target,Instant now){
+  return act(a,entryId,action,expected,reason,command,encounter,target,List.of(),now);
+ }
+ /**
+  * The same, with the critical results the doctor confirmed having seen when finishing. A critical result still open never stops the finish: the
+  * doctor has the final say. Each one is written to the audit with its id, as seen or as not confirmed, in the transaction that finishes.
+  */
+ public Acted act(TrustedAccessContext a,UUID entryId,String action,int expected,String reason,UUID command,UUID encounter,UUID target,List<UUID> seen,Instant now){
   return tx(c->{
    boolean places=action.equals("SEND_TO")||action.equals("RETURN");
    // A new ticket is placed under the patient's lock, taken before the row's as everywhere else.
@@ -542,7 +550,7 @@ public final class ConsultationJdbc {
    var row=SafetySql.one(c,"SELECT state,revision,patient_id,paused_at,started_by FROM consultation_queue_entries WHERE entry_id=? FOR NO KEY UPDATE",
     r->new Object[]{r.getString(1),r.getInt(2),r.getObject(3,UUID.class),r.getTimestamp(4),r.getObject(5,UUID.class)},entryId).orElseThrow(()->new Refused("not_found"));
    String state=(String)row[0];
-   String digest=command==null?null:requestDigest(a,entryId,action,expected,digestReason(reason,target));
+   String digest=command==null?null:requestDigest(a,entryId,action,expected,digestReason(reason,target,seen));
    if(command!=null){
     var prior=SafetySql.one(c,"SELECT entry_id,request_digest,result_state,result_revision,result_encounter_id FROM consultation_queue_commands WHERE command_id=?",
      r->new Object[]{r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getInt(4),r.getObject(5,UUID.class)},command);
@@ -589,6 +597,8 @@ public final class ConsultationJdbc {
    if(action.equals("PAUSE")||action.equals("RESUME"))SafetySql.exec(c,"UPDATE consultation_queue_entries SET returned_at=NULL WHERE entry_id=? AND returned_at IS NOT NULL",entryId);
    if(action.equals("RETURN")&&state.equals("IN_CONSULTATION"))SafetySql.exec(c,"UPDATE consultation_queue_entries SET returned_at=? WHERE entry_id=?",at,entryId);
    audit(c,a,entryId,(UUID)row[2],"queue."+action.toLowerCase(Locale.ROOT),action.equals("TAKE_OVER")?"from "+starter+": "+reason:reason,now);
+   if(action.equals("COMPLETE"))for(UUID result:LabCriticalReads.ofPatient(c,(UUID)row[2],seen))
+    audit(c,a,entryId,(UUID)row[2],seen.contains(result)?"queue.critical_seen":"queue.critical_not_confirmed","critical result "+result,now);
    if(action.equals("SEND_TO")||action.equals("RETURN")&&state.equals("COMPLETED"))follow(c,a,find(c,entryId),action.equals("SEND_TO")?target:null,starter,now);
    // V490: a call or an unanswered call is recorded with the number and the door, and a call tells the patient (QueueCalls).
    QueueCalls.consultation(c,a,entryId,action,now);
@@ -647,7 +657,10 @@ public final class ConsultationJdbc {
   act(a,of.entryId(),"RETURN",of.revision(),null,command,null,now);
   return liveFor(patient).orElseThrow(()->new Refused("conflict"));
  }
- private static String digestReason(String reason,UUID target){return target==null?reason:"to "+target+"|"+(reason==null?"":reason);}
+ private static String digestReason(String reason,UUID target,List<UUID> seen){
+  String said=target==null?reason:"to "+target+"|"+(reason==null?"":reason);
+  return seen.isEmpty()?said:"seen "+seen.stream().sorted().map(UUID::toString).collect(java.util.stream.Collectors.joining(","))+"|"+(said==null?"":said);
+ }
  /** What makes two requests the same: the ticket, the action, the expected revision, the reason and the person. */
  private static String requestDigest(TrustedAccessContext a,UUID entryId,String action,int expected,String reason){
   return TriageAudit.hash("consultation-queue-v1|"+entryId+"|"+action+"|"+expected+"|"+(reason==null?"":reason.length()+":"+reason)+"|"+a.actorId());
@@ -657,11 +670,11 @@ public final class ConsultationJdbc {
   * else. It reads the receipt only and changes nothing. The answer holds what that person was already told (the ticket's state, revision and
   * visit at that moment), so it is safe to give before their permission and assignment are looked at again.
   */
- public Optional<Acted> replayed(TrustedAccessContext a,UUID entryId,String action,int expected,String reason,UUID command){return replayed(a,entryId,action,expected,reason,null,command);}
- public Optional<Acted> replayed(TrustedAccessContext a,UUID entryId,String action,int expected,String reason,UUID target,UUID command){
+ public Optional<Acted> replayed(TrustedAccessContext a,UUID entryId,String action,int expected,String reason,UUID command){return replayed(a,entryId,action,expected,reason,null,List.of(),command);}
+ public Optional<Acted> replayed(TrustedAccessContext a,UUID entryId,String action,int expected,String reason,UUID target,List<UUID> seen,UUID command){
   if(command==null)return Optional.empty();
   return tx(c->SafetySql.one(c,"SELECT result_state,result_revision,result_encounter_id FROM consultation_queue_commands WHERE command_id=? AND entry_id=? AND request_digest=? AND actor_id=?",
-   r->new Acted(entryId,r.getString(1),r.getInt(2),r.getObject(3,UUID.class),true),command,entryId,requestDigest(a,entryId,action,expected,digestReason(reason,target)),a.actorId()));
+   r->new Acted(entryId,r.getString(1),r.getInt(2),r.getObject(3,UUID.class),true),command,entryId,requestDigest(a,entryId,action,expected,digestReason(reason,target,seen)),a.actorId()));
  }
  /**
   * Follows a triage command: a destination that is an active point code puts the patient in that point's queue (and takes the same case off another

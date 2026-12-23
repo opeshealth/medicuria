@@ -50,7 +50,7 @@ export const ADMIN_SCREENS: ScreenMap = {
       Decide: {
         when: isState('OPEN'), note: 'Deciding closes the request. The reason is kept with it.|Décider clôt la demande. Le motif est gardé avec elle.',
         check: (v) => { const c = reasonCode('REFUSED', v[1] ?? ''); return c.length > 64 ? ['Shorten the reason (about 50 letters).|Raccourcissez le motif (environ 50 lettres).'] : c.length < 13 ? ['Write a few words of reason.|Donnez un motif en quelques mots.'] : []; },
-        async submit({ values: v, row, key, ctx }) { await post(ctx, 'privacy', path('privacy/cases', raw(row).id, 'close'), { expectedVersion: raw(row).version, approve: true, reason: reasonCode(v[0] === 'Accept' ? 'ACCEPTED' : 'REFUSED', v[1]) }, key); return sent('The request is closed with your decision.|La demande est close avec votre décision.'); },
+        async submit({ values: v, row, key, ctx }) { await post(ctx, 'privacy', path('privacy/cases', raw(row).id, 'close'), { expectedVersion: raw(row).version, approve: v[0] === 'Accept', reason: reasonCode(v[0] === 'Accept' ? 'ACCEPTED' : 'REFUSED', v[1]) }, key); return sent('The request is closed with your decision.|La demande est close avec votre décision.'); },
       },
     },
   },

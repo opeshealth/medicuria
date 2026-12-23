@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SYNTHETIC-DATA ONLY. Drives real Chrome through the login page against deploy/synthetic (compose.yaml + compose.e2e.yaml): every demo card signs in through the
-// real OIDC flow as its own persona (roles from the drawn sign-in list), lands on that role's home and is refused outside its grants.
+// real OIDC flow as its own persona (roles from the drawn sign-in list), lands on that role's home (or its drawn page of its own) and is refused outside its grants.
 // Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_HOST (web-synthetic.test), MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), COMPOSE_PROJECT_NAME, E2E_OUT.
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -30,7 +30,11 @@ const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"} 
 (async () => {
   const { PICKER_ROLES } = await import(require("node:url").pathToFileURL(path.join(__dirname, "..", "apps", "web", "lib", "demo-login.mjs")).href);
   ROLES = Object.fromEntries(PICKER_ROLES.map(r => [r.id, r.persona]));
-  HOME = Object.fromEntries(PICKER_ROLES.map(r => [r.id, r.home]));
+  // A job whose drawn "My work" is a page of its own (human resources, gate, triage, payroll, programmes, records) is sent on to it by /workforce, so the
+  // address before that never commits. The same rule the server uses names the page; the module's right is the server's to check.
+  const web = p => import(require("node:url").pathToFileURL(path.join(__dirname, "..", "apps", "web", "lib", "app-shell", p)).href);
+  const { ownHomePage } = await web("own-home.ts"), { profileHome } = await web("role-profile.mjs");
+  HOME = Object.fromEntries(PICKER_ROLES.map(r => [r.id, (!r.portal && ownHomePage(r.menu, null, profileHome(r.menu) ?? undefined) || r.home).split("?")[0]]));
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH,
     args: [`--host-resolver-rules=MAP ${WEB_HOST} 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC_PORT}`, "--no-sandbox"] });
 

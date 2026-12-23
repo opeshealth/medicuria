@@ -62,6 +62,8 @@ const REFUSALS: Record<string, Bi> = {
   rules_not_approved: 'The pay rates for this month are not approved yet.|Les taux de paie de ce mois ne sont pas encore approuvés.',
   setting_not_approved: 'A pay setting needed for this is not set yet by the hospital.|Un réglage de paie nécessaire n’est pas encore fixé par l’établissement.',
   negative_net: 'The deductions are larger than the pay of one person. Check the changes of the month.|Les retenues dépassent la paie d’une personne. Vérifiez les changements du mois.',
+  own_pay_waiting: 'The only pay left in this run is that of the person who approved it. Another person must approve that pay on the hospital computer first.|Il ne reste dans cette paie que celle de la personne qui l’a approuvée. Une autre personne doit d’abord l’approuver sur l’ordinateur de l’hôpital.',
+  assistant_required: 'This department has no assistant head yet, and the hospital asks for one before the rota is sent. Name the assistant on the hospital computer.|Ce service n’a pas encore d’adjoint au chef, et l’établissement en demande un avant l’envoi du planning. Désignez l’adjoint sur l’ordinateur de l’hôpital.',
   payment_exists: 'The payments of this month are already prepared.|Les paiements de ce mois sont déjà préparés.',
   payment_method_missing: 'Some staff have no approved bank or mobile money account.|Certains agents n’ont pas de compte bancaire ou mobile approuvé.',
   insufficient_leave: 'Not enough leave days are left for this request.|Il ne reste pas assez de jours de congé pour cette demande.',

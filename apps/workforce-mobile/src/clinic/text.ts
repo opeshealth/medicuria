@@ -41,6 +41,7 @@ const CODES: Record<string, [string, string]> = {
   companion_slot_unavailable: ['A linked room or staff member is not free at that time.', 'Une salle ou un membre du personnel lié n’est pas libre à cette heure.'],
   booking_conflict: ['That time was just taken. Choose another.', 'Cette heure vient d’être prise. Choisissez-en une autre.'],
   resource_not_active: ['This clinic is not taking bookings.', 'Cette consultation ne prend pas de rendez-vous.'],
+  doctor_appointments_off: ['This hospital leaves changes to appointments to reception. Ask the front desk.', 'Dans cet hôpital, c’est l’accueil qui modifie les rendez-vous. Adressez-vous à l’accueil.'],
   invalid_code: ['The reason code is not valid.', 'Le code du motif n’est pas valide.'],
 };
 export function clinicError(e: unknown, lang: 'en' | 'fr'): string {

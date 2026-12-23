@@ -33,11 +33,13 @@ try{
  const frames=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  const onContent=()=>page.waitForFunction(()=>document.activeElement?.id==="app-content");
  const draft=page.locator("#draft"),draftKept=async()=>{assert.equal(await draft.inputValue(),"SYNTHETIC UNSENT");assert.equal(await draft.evaluate(e=>e===document.activeElement),true);};
+ // The mortuary addresses open the drawn register; the working screens with their own frame stand behind ?classic=1.
+ const address=id=>screenPath(id)+(id.startsWith("M27")?"?classic=1":"");
  for(const width of [1440,320])for(const language of ["en","fr"]){
   await page.setViewportSize({width,height:1000});
   for(const item of cases){
    const start=screenPath(item.id),home=item.target==="/workforce",phone=width<=900;
-   await open(start,language);await page.locator(`[data-screen-id="${item.id}"][lang="${language}"]`).waitFor();await draft.focus();
+   await open(address(item.id),language);await page.locator(`[data-screen-id="${item.id}"][lang="${language}"]`).waitFor();await draft.focus();
    const back=page.locator(phone&&home?"[data-shell-mbar] a":"#app-sidebar nav a[href=\""+item.target+"\"]").first();
    const count=await intents();
    // A page that refuses to be left, and presses that open another tab or a file: same page, same focus, same text.

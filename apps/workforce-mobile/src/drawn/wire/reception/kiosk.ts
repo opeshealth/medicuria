@@ -6,7 +6,7 @@ import type { Ctx, ScreenWire } from '../types';
 import { hospitalToday } from '../util';
 import { appointmentsOn, arrive } from './appointments';
 import { missing, once, recordBy, refuse } from './common';
-import { pointOptions, readDay, stepOf, ticketNo, walkIn } from './queue';
+import { byTicket, pointOptions, readDay, stepOf, ticketNo, walkIn } from './queue';
 
 const sit = (n: number) => `Your ticket is ${ticketNo(n)}. Sit down: reception will call you to check who you are.|Votre ticket est le ${ticketNo(n)}. Asseyez-vous : l’accueil vous appellera pour vérifier votre identité.` as const;
 const desk = (ctx: Ctx) => refuse(ctx, 'Please go to the reception desk.', 'Adressez-vous à l’accueil.');
@@ -28,14 +28,16 @@ export const kiosk: ScreenWire = {
     'Where am I in the line?': {
       fields: [{ l: 'Ticket number|Numéro de ticket', ty: 'text', req: true, hint: 'For example G-012|Par exemple G-012' }],
       async submit({ values: v, ctx }) {
-        const n = Number(v[0].replace(/\D/g, '')), { arrivals } = await readDay(), mine = arrivals.find((a) => a.queueNumber === n);
+        const n = Number(v[0].replace(/\D/g, '')), { arrivals, serviceDay } = await readDay();
+        // Numbers start again each day, and the list keeps people still waiting since an earlier day: today's ticket comes first.
+        const same = arrivals.filter((a) => a.queueNumber === n), mine = same.find((a) => a.serviceDay === serviceDay) ?? same[0];
         if (!n || !mine) throw refuse(ctx, 'This ticket is not on today’s list. Check the number.', 'Ce ticket n’est pas sur la liste du jour. Vérifiez le numéro.');
         const step = stepOf(mine, null);
         if (step === 'Called') return { kind: 'sent', message: 'It is your turn. Go to the door shown on the screen.|C’est votre tour. Allez à la porte indiquée à l’écran.' };
         if (step === 'New') return { kind: 'sent', message: 'Reception will call you first, to check who you are.|L’accueil vous appellera d’abord pour vérifier votre identité.' };
         if (step === 'At cashier') return { kind: 'sent', message: 'Go to the cashier first, then sit down.|Passez d’abord à la caisse, puis asseyez-vous.' };
         if (step !== 'Waiting') throw desk(ctx);
-        const ahead = arrivals.filter((a) => a.pointId === mine.pointId && a.queueNumber < n && stepOf(a, null) === 'Waiting').length;
+        const ahead = arrivals.filter((a) => a.pointId === mine.pointId && byTicket(a, mine) < 0 && stepOf(a, null) === 'Waiting').length;
         return { kind: 'sent', message: `${ahead} waiting with a lower number. Urgent patients may go first.|${ahead} en attente avec un numéro plus petit. Les urgences peuvent passer avant.` };
       },
     },

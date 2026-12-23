@@ -177,11 +177,11 @@ public final class DiagnosisJdbc {
   need(a,"diagnosis:read");
   return tx(c->{
    List<Map<String,Object>> out=new ArrayList<>();Set<UUID> read=new LinkedHashSet<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT diagnosis_id,code_system,code,display,certainty,diagnosis_role,differential_of,status,supersedes_id,error_reason,recorded_by,recorded_at,onset_on,patient_id,code_version FROM encounter_diagnoses WHERE encounter_id=? ORDER BY recorded_at,diagnosis_id")){
+   try(PreparedStatement s=c.prepareStatement("SELECT diagnosis_id,code_system,code,display,certainty,diagnosis_role,differential_of,status,supersedes_id,error_reason,recorded_by,recorded_at,onset_on,patient_id,code_version,evidence_note_ref FROM encounter_diagnoses WHERE encounter_id=? ORDER BY recorded_at,diagnosis_id")){
     s.setQueryTimeout(5);s.setObject(1,encounter);
     try(ResultSet r=s.executeQuery()){while(r.next()){
      Map<String,Object> m=new LinkedHashMap<>();m.put("diagnosisId",r.getString(1));m.put("codeSystem",r.getString(2));m.put("code",r.getString(3));m.put("display",r.getString(4));m.put("certainty",r.getString(5));m.put("role",r.getString(6));
-     m.put("differentialOf",r.getString(7));m.put("status",r.getString(8));m.put("supersedes",r.getString(9));m.put("errorReason",r.getString(10));m.put("recordedBy",r.getString(11));m.put("recordedAt",r.getTimestamp(12).toInstant().toString());m.put("onsetOn",r.getString(13));m.put("codeVersion",r.getString(15));out.add(m);read.add(r.getObject(14,UUID.class));
+     m.put("differentialOf",r.getString(7));m.put("status",r.getString(8));m.put("supersedes",r.getString(9));m.put("errorReason",r.getString(10));m.put("recordedBy",r.getString(11));m.put("recordedAt",r.getTimestamp(12).toInstant().toString());m.put("onsetOn",r.getString(13));m.put("codeVersion",r.getString(15));m.put("evidenceNoteRef",r.getString(16));out.add(m);read.add(r.getObject(14,UUID.class));
     }}
    }
    for(UUID patient:read)org.medicuria.persistence.RecordReadAudit.write(c,a,patient,"diagnosis:read");

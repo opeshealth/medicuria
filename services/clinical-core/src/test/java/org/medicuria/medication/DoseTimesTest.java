@@ -28,6 +28,15 @@ class DoseTimesTest {
   assertEquals(List.of(NOW,NOW.plusSeconds(8*3600),NOW.plusSeconds(16*3600)),t);
   assertEquals(List.of(NOW),from("STAT","stat",null));
  }
+ private static List<Instant> after(String frequency,String priority,Instant last){
+  return DoseTimes.from(frequency,priority,BigDecimal.ONE,"d",NOW,last,NOW,DoseTimes.DEFAULT,DOUALA);
+ }
+ @Test void theNextDosesGoOnFromTheLastDueTime(){
+  Instant last=NOW.minusSeconds(3*3600);
+  assertEquals(last.plusSeconds(8*3600),after("Q8H","urgent",last).getFirst(),"never earlier than one interval after the last one");
+  assertEquals(NOW,after("Q8H","urgent",NOW.minusSeconds(20*3600)).getFirst(),"never earlier than now");
+  assertEquals("2026-12-22T13:00:00Z",after("Q6H","routine",Instant.parse("2026-12-22T07:00:00Z")).getFirst().toString());
+ }
  @Test void everyFewHoursIsCountedFromTheMorningRound(){
   assertEquals("2026-12-22T13:00:00Z",from("Q6H","routine",1).getFirst().toString(),"08:00, 14:00, 20:00, 02:00");
  }

@@ -20,7 +20,7 @@ import { useHospitalIdentity } from '../hospital/identity';
 import { mx } from '../medicuria/gateway';
 import { usePermissions } from '../medicuria/permissions';
 import { staffMenu } from './routes';
-import { signOut, useSession } from './session';
+import { askSignOut, useSession } from './session';
 import { setLocked, useCloseOnLock } from './locked';
 import { useUnread } from './unread';
 
@@ -96,7 +96,7 @@ function Drawer({ close }: { close: () => void }) {
 
   const leave = async () => {
     close();
-    await signOut();
+    if (!(await askSignOut())) return;
     AccessibilityInfo.announceForAccessibility(t.signedOut);
     speak(t.signedOut);
     router.replace('/' as never);

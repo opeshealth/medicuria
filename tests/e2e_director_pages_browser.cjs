@@ -11,7 +11,7 @@ const path=require("node:path");
 const {personaSignIn}=require("./helpers/persona-sign-in.cjs");
 const {setShellLanguage}=require("./helpers/shell-lang.cjs");
 const {WEB_ORIGIN:WEB}=require("./helpers/e2e-env.cjs");
-const {TEST_SYSTEM_ONLY,pause,launch,listen,settle,reasons,report}=require("./helpers/page-evidence.cjs");
+const {pause,launch,listen,settle,reasons,report}=require("./helpers/page-evidence.cjs");
 const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
 const OUT=process.env.E2E_OUT||path.resolve(__dirname,"..","e2e-director-pages-results");
 // The job account a real director signs in with (the sum of its roles), not the narrower single role "hospitaldirector".
@@ -99,12 +99,12 @@ async function staffTabs(page,s){
 (async()=>{
  const browser=await launch(chromium);
  let page,s;
- // Every part signs in afresh. A sign-in that is not renewed ends after fifteen minutes, and the test system has no renewal (see TEST_SYSTEM_ONLY),
+ // Every part signs in afresh. A sign-in that is not renewed ends after fifteen minutes while nobody touches the page,
  // so one sign-in for all pages would judge the end of the sign-in instead of the pages.
  const signIn=async viewport=>{
   await page?.context().close();
   const ctx=await browser.newContext({ignoreHTTPSErrors:true,locale:"en-CA",viewport});
-  page=await ctx.newPage();s=listen(page,{ignore:[TEST_SYSTEM_ONLY]});
+  page=await ctx.newPage();s=listen(page);
   await personaSignIn(page,WEB,WHO,Blocked);await setShellLanguage(page,"en");
  };
  try{

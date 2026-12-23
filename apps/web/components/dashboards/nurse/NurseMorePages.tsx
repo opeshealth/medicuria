@@ -27,7 +27,7 @@ export type MoreView=typeof MORE_VIEWS[number];
 export const MORE_TEXT={
  en:{back:"Back",
   workday:"My workday",workdaySub:"Your day in one place",onDuty:"On duty",stillOpen:"Still open",today:"Today",askLeave:"Ask for leave or a swap",workOpen:"Work still open",
-  openWords:"{t} tasks · {d} medicine doses · {h} handover",noShift:"No shift is published for you today.",shiftLoading:"Loading your shift…",shiftDenied:"Your account cannot read a linked staff record here.",
+  openTaskOne:"task",openTasks:"tasks",openDose:"medicine dose",openDoses:"medicine doses",openHandover:"handover",openHandovers:"handovers",noShift:"No shift is published for you today.",shiftLoading:"Loading your shift…",shiftDenied:"Your account cannot read a linked staff record here.",
   shiftFailed:"Your shift could not be loaded.",dayNotYet:"No plan of your day (rounds, breaks, tasks by time) is available yet.",
   incidents:"Incidents",incidentsSub:"Report anything that harmed or could have harmed a patient or staff. Reporting is for learning, not blame.",reportIncident:"Report incident",
   open:"Open",reportedByMe:"Reported by me",withHarm:"With harm",missedNow:"Missed tasks now",missedTitle:"Missed tasks, not yet dealt with",task:"Task",givenTo:"Given to",lateBy:"Late by",
@@ -44,7 +44,7 @@ export const MORE_TEXT={
   figureNotYet:"This figure has no list behind it yet.",dosesByPatient:"Doses by patient",carePlans:"Care plans",tasksChart:"Tasks",handoverNotes:"Handover notes",notesLabel:"notes",label:"Label",receipt:"80mm"},
  fr:{back:"Retour",
   workday:"Ma journée",workdaySub:"Votre journée en un coup d'œil",onDuty:"En service",stillOpen:"Encore à faire",today:"Aujourd'hui",askLeave:"Demander un congé ou un échange",workOpen:"Travail restant",
-  openWords:"{t} tâches · {d} doses de médicaments · {h} transmission",noShift:"Aucun poste n’est publié pour vous aujourd’hui.",shiftLoading:"Chargement de votre poste…",shiftDenied:"Votre compte ne peut pas lire de dossier du personnel associé ici.",
+  openTaskOne:"tâche",openTasks:"tâches",openDose:"dose de médicament",openDoses:"doses de médicaments",openHandover:"transmission",openHandovers:"transmissions",noShift:"Aucun poste n’est publié pour vous aujourd’hui.",shiftLoading:"Chargement de votre poste…",shiftDenied:"Votre compte ne peut pas lire de dossier du personnel associé ici.",
   shiftFailed:"Votre poste n’a pas pu être chargé.",dayNotYet:"Aucun plan de votre journée (tours, pauses, tâches par heure) n’est encore disponible.",
   incidents:"Incidents",incidentsSub:"Déclarez tout ce qui a nui ou aurait pu nuire. On déclare pour apprendre, pas pour blâmer.",reportIncident:"Déclarer un incident",
   open:"Ouverts",reportedByMe:"Déclarés par moi",withHarm:"Avec dommage",missedNow:"Tâches manquées",missedTitle:"Tâches manquées non traitées",task:"Tâche",givenTo:"Confiée à",lateBy:"Retard",

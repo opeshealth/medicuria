@@ -126,6 +126,8 @@ export function serviceCode(e: unknown): string {
 /** Plain words for an answer that is not yes. The service's own sentence is kept when it is a sentence, not a code. */
 export function refusalWords(status: number, message: string | undefined, fr: boolean): string {
   const own = message && /^\s*[A-ZÀ-Ý«].*\s/.test(message) && !/^Request failed/.test(message) ? message.trim() : '';
+  if (message === 'payment_required') return fr ? 'Le patient n’a pas encore payé. Envoyez-le à la caisse, puis réessayez.' : 'The patient has not paid yet. Send them to the cash desk, then try again.';
+  if (message === 'payment_price_missing') return fr ? 'Il n’y a pas encore de prix. Demandez à la caisse de fixer le prix ; le patient paie ensuite.' : 'There is no price yet. Ask the cash desk to set the price; the patient then pays.';
   if (status === 0) return fr ? 'Pas de réponse de l’hôpital. Vérifiez le réseau, puis réessayez.' : 'No answer from the hospital. Check the network, then try again.';
   if (status === 401) return fr ? 'Votre session a pris fin. Reconnectez-vous ; votre saisie est gardée.' : 'Your session has ended. Sign in again; what you typed is kept.';
   if (status === 403) return fr ? 'Vous n’avez pas l’autorisation de faire ceci. Demandez à votre responsable.' : 'You do not have permission to do this. Ask your manager.';

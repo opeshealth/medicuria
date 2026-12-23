@@ -14,7 +14,7 @@ import {PointPosters} from "../../consultation/PointPosters";
 import {readPlaces,usePointPlace,type PointPlace} from "../../consultation/PointDoor";
 import {POINTS_BASE,checkInUrl,readPoints,request,type Point} from "../../../lib/consultation/admin";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
-import {facilityZone,showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {facilityZone,homeTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {useHomeSeal} from "../../../lib/nursing/home-seal";
 import {facilityDay} from "../../../lib/facility-format";
 import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
@@ -350,7 +350,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
       <tbody>{atDesk.map(a=><tr key={a.arrivalId} data-arrival={a.arrivalId}>
        <td data-label={t.number}><b>{ticketNo(a.queueNumber)}</b></td>
        <td data-label={t.person}><Who name={a.declaredName||"—"} sub={reason(a,lang)}/></td>
-       <td data-label={t.cameBy}>{t[a.channel]??a.channel} · {showTime(a.recordedAt,{part:"time"})}</td>
+       <td data-label={t.cameBy}>{t[a.channel]??a.channel} · {homeTime(a.recordedAt,{part:"time"})}</td>
        <td data-label={t.action}>{a.state==="AWAITING_IDENTITY"
         ?(canIdentify?<Link href={identifyHref(a)} className="button-primary" onClick={e=>workspaceNavigationIntent(e,identifyHref(a))}><IdCard aria-hidden="true"/><span>{t.confirm}</span></Link>
          :<button type="button" className="button-primary" disabled title={t.denied}><IdCard aria-hidden="true"/><span>{t.confirm}</span></button>)
@@ -366,7 +366,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
        const pid=apptPatient(a);
        const name=(pid?apptNames[pid]:null)||"—";
        const ok=a.status==="CONFIRMED";
-       const at=typeof a.startsAt==="string"?showTime(a.startsAt,{part:"time"}):"—";
+       const at=typeof a.startsAt==="string"?homeTime(a.startsAt,{part:"time"}):"—";
        return <Line key={String(a.appointmentId??a.id??k)} title={at+" · "+name} sub={apptLine(a,lang)}
         right={<Pill tone={ok?"ok":"warn"}>{statusText(a.status,lang)}</Pill>}/>;})}
     </Box>
@@ -408,7 +408,7 @@ function Activity({list,entries,t}:{list:Arrival[];entries:QEntry[];t:T}){
    return a&&e.calledAt?[{key:"called-"+a.arrivalId,at:e.calledAt,text:words(a,door?t.calledTo.replace("{d}",door):t.calledNow)}]:[];}),
  ].sort((x,y)=>Date.parse(y.at)-Date.parse(x.at)).slice(0,6);
  return lines.length===0?<p className="g">{t.nothing}</p>
-  :<>{lines.map(l=><div key={l.key} className="cx-line"><span>{l.text}</span><b>{showTime(l.at,{part:"time"})}</b></div>)}</>;
+  :<>{lines.map(l=><div key={l.key} className="cx-line"><span>{l.text}</span><b>{homeTime(l.at,{part:"time"})}</b></div>)}</>;
 }
 const CLEARED_PAY=new Set(["PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","EMERGENCY_BYPASS"]);
 const payWords=(s:string)=>s.charAt(0)+s.slice(1).toLowerCase().replace(/_/g," ");
@@ -510,7 +510,7 @@ function PointsPage({points,load,lang,charts,waitingAt}:{points:PointsState;load
   const intent=p.pointId+"|"+JSON.stringify(body),key=(keys.current[intent]??=uuidV4());
   setBusy(p.pointId);setError("");
   const r=await request(POINTS_BASE+"/points/"+p.pointId,{body,headers:{...csrfHeader(),"Idempotency-Key":key}});
-  setBusy("");if(r.ok||(r.status>=400&&r.status<500))delete keys.current[intent];
+  setBusy("");if(r.ok||(r.status>=400&&r.status<500&&r.status!==401))delete keys.current[intent];
   if(!r.ok)setError(r.status===409?w.stale:r.status===403?w.forbidden:w.unknown);
   await load();
  }

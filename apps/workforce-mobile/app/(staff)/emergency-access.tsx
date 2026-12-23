@@ -14,7 +14,7 @@ const TEXT = {
   en: {
     title: 'Emergency access',
     warn: 'Every emergency access is recorded and reviewed by another person.',
-    warnDetail: 'Use it only for a patient you must treat now and cannot otherwise open. Access lasts 30 minutes for that one patient, cannot be extended, and never adds a power you do not already hold.',
+    warnDetail: 'Use it only for a patient you must treat now and cannot otherwise open. Access is for that one patient and ends by itself after the time your hospital has set, cannot be extended, and never adds a power you do not already hold.',
     body: 'Emergency access is requested on the Medicuria web page: choose a reason, write why, confirm your identity again, then see when it ends. The hospital server decides whether you may ask.',
     open: 'Open emergency access request',
     missing: 'The sign-in address is not set in this app. Ask the IT administrator.',
@@ -23,7 +23,7 @@ const TEXT = {
   fr: {
     title: 'Accès d’urgence',
     warn: 'Chaque accès d’urgence est enregistré et revu par une autre personne.',
-    warnDetail: 'À utiliser seulement pour un patient que vous devez soigner maintenant et que vous ne pouvez pas ouvrir autrement. L’accès dure 30 minutes pour ce seul patient, ne peut pas être prolongé et n’ajoute aucun droit que vous n’avez pas déjà.',
+    warnDetail: 'À utiliser seulement pour un patient que vous devez soigner maintenant et que vous ne pouvez pas ouvrir autrement. L’accès vaut pour ce seul patient et se termine de lui-même après la durée fixée par votre hôpital, ne peut pas être prolongé et n’ajoute aucun droit que vous n’avez pas déjà.',
     body: 'L’accès d’urgence se demande sur la page web Medicuria : choisissez un motif, expliquez pourquoi, confirmez de nouveau votre identité, puis voyez l’heure de fin. Le serveur de l’hôpital décide si vous pouvez le demander.',
     open: 'Ouvrir la demande d’accès d’urgence',
     missing: 'L’adresse de connexion n’est pas configurée dans cette application. Contactez l’administrateur informatique.',

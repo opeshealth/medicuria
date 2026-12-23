@@ -29,10 +29,13 @@ public class BackupConfig {
  public record Target(String name,String schema,String jdbcUrl,String readerUser,String readerSecretRef,String migrationsDir,String restoreJdbcUrl,String restoreUser,String restoreSecretRef,String restoreOwnerRole){}
  static final String REF="[a-z0-9][a-z0-9._-]{1,80}";
  final Path archiveDir,secretsDir;final List<Target> targets;
+ /** The hospital's time zone (medicuria.reliability.facility-zone), for the time the nightly backup starts. */
+ java.time.ZoneId zone=java.time.ZoneOffset.UTC;
  @org.springframework.beans.factory.annotation.Autowired public BackupConfig(Environment env){
   this(Binder.get(env).bind("medicuria.reliability.backup.archive-dir",String.class).orElse(""),
    Binder.get(env).bind("medicuria.reliability.backup.secrets-dir",String.class).orElse(""),
    Binder.get(env).bind("medicuria.reliability.backup.targets",Bindable.listOf(Target.class)).orElse(List.of()));
+  Binder.get(env).bind("medicuria.reliability.facility-zone",String.class).ifBound(z->this.zone=java.time.ZoneId.of(z));
  }
  public BackupConfig(String archiveDir,String secretsDir,List<Target> targets){
   this.archiveDir=archiveDir==null||archiveDir.isBlank()?null:Path.of(archiveDir).toAbsolutePath().normalize();

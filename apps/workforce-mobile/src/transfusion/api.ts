@@ -61,20 +61,34 @@ export const REF = /^[A-Za-z0-9_.:/-]{1,160}$/;
 
 /**
  * Wristband scan, read exactly as apps/web/lib/blood-bank/bedside.ts: one full patient reference in the scan (bare, labelled or at the end of a link).
- * A short record number alone, several references or none are never guessed: scan again or choose the patient from the ward list.
+ * The whole hospital number (SPH-0000123, prefix included) stands for a patient only when it is the number the registry gave for exactly one of the
+ * patients this screen has read. Any other number, a short record number, several references or none are never guessed: they are refused in words.
  */
 const UUID_ANY = /[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}/gi;
-export type WristbandRead = { kind: 'patient'; patientId: string } | { kind: 'recordNumberOnly' } | { kind: 'unreadable' } | { kind: 'empty' };
-export function readWristband(scan: string): WristbandRead {
+/** One spelling of a whole number, so SPH-0000123, sph 123 and SPH123 are the same; '' for anything else. Without its dash, eight characters that could be a reference are not a number. */
+function spelling(text: string): string {
+  const flat = text.toUpperCase().replace(/[\u2010-\u2015\u2212]/g, '-').replace(/\s+/g, '');
+  const m = /^([A-Z0-9]{1,6})-0*(\d{1,18})$/.exec(flat) ?? (/^[A-F0-9]{8}$/.test(flat) ? null : /^([A-Z]{1,6})0*(\d{1,18})$/.exec(flat));
+  return m ? `${m[1]}|${m[2]}` : '';
+}
+export type WristbandRead = { kind: 'patient'; patientId: string } | { kind: 'recordNumberOnly' } | { kind: 'numberNotKnown' } | { kind: 'unreadable' } | { kind: 'empty' };
+/** `known`: patient reference → hospital number, as the registry sent them for the patients on this screen. */
+export function readWristband(scan: string, known: ReadonlyMap<string, string> = new Map()): WristbandRead {
   const raw = scan.trim();
   if (!raw) return { kind: 'empty' };
   if (raw.length > 512) return { kind: 'unreadable' };
   const found = [...new Set((raw.match(UUID_ANY) ?? []).map((x) => x.toLowerCase()))];
   if (found.length === 1) return { kind: 'patient', patientId: found[0] };
   if (found.length === 0 && /^[A-F0-9]{8}$/i.test(raw)) return { kind: 'recordNumberOnly' };
+  const wanted = found.length === 0 ? spelling(raw) : '';
+  if (wanted) {
+    const hits = [...known].filter(([, number]) => spelling(number) === wanted);
+    return hits.length === 1 ? { kind: 'patient', patientId: hits[0][0].toLowerCase() } : { kind: 'numberNotKnown' };
+  }
   return { kind: 'unreadable' };
 }
-export const shortRecord = (patientId: string) => patientId.slice(0, 8).toUpperCase();
+/** Short reference of a person who has no number here (staff). Patients: usePatientNumbers. */
+export const shortRecord = (id: string) => id.slice(0, 8).toUpperCase();
 /** "match" only when the full references are equal. Display aid only: the server makes the decision and records a mismatch. */
 export function compareIdentity(reserved?: string | null, scanned?: string | null): 'match' | 'mismatch' | 'unknown' {
   if (!reserved || !scanned) return 'unknown';

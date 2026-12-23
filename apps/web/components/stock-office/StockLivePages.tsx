@@ -233,7 +233,7 @@ function FreezePanel({lang,hideIdle=false}:{lang:Lang;hideIdle?:boolean}){
   {rows===null?<StateMessage kind="loading" lang={lang} message={fr?"Chargement…":"Loading…"}/>
    :active?<><p className={css.line} role="status">{L.active} {L.by} {staff.people.find(p=>p.practitionerId.toLowerCase()===str(active.startedBy).toLowerCase())?.displayName??(fr?"un membre du personnel":"a member of staff")} {L.at} {showTime(str(active.startedAt))} — {str(active.reason)}</p>
     <div className={css.bar}><button type="button" className={cx("button-primary",css.rowBtn)} disabled={busy} onClick={()=>void run(async()=>{await call(OFFICE+"count-freezes/"+str(active.freezeId)+"/end",{method:"POST",body:{commandId:uuidV4()}});})}><Check aria-hidden="true"/>{L.end}</button></div></>
-   :<><p className={css.line}>{L.none}</p>
+   :<><div className={css.bar}><p className={css.line} role="status">{L.none}</p></div>
     <div className={css.bar}><label className={css.filter}>{L.reason}<input className={css.select} value={reason} onChange={e=>setReason(e.target.value)}/></label>
     <button type="button" className={cx("button-secondary",css.rowBtn)} disabled={busy||reason.trim().length<5} onClick={()=>void run(async()=>{await call(OFFICE+"count-freezes",{method:"POST",body:{reason:reason.trim(),commandId:uuidV4()}});})}><Snowflake aria-hidden="true"/>{L.start}</button></div></>}
  </section>;

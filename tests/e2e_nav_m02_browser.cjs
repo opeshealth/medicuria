@@ -14,6 +14,7 @@ const fs = require("node:fs");
 const { execFileSync } = require("node:child_process");
 
 const { setShellLanguage } = require("./helpers/shell-lang.cjs");
+const { proveIdentity } = require("./helpers/prove-identity.cjs");
 const {revealAccount} = require("../deploy/synthetic/e2e/reveal-account.cjs");
 const drawnNav = require("./helpers/drawn-module-nav.cjs");
 const shellControls = require("./helpers/shell-controls.cjs");
@@ -95,17 +96,6 @@ async function bffPost(page, url, body, key) {
 }
 // Hospital date (Africa/Douala, the default facility time zone) n days from now, as yyyy-mm-dd.
 const facilityDate = n => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Douala", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + n * 86400e3));
-// "Identity checked with": the fourth drawn choice, "Known patient, date of birth asked" (DEMOGRAPHICS), then the date of birth.
-async function proveIdentity(form, t) {
-  // A choice made before the page has started its scripts is put back to "Choose": it is made again until the field it opens is there.
-  const dob = form.getByLabel(t.proofDob, { exact: true });
-  for (let i = 0; i < 10 && !(await dob.isVisible()); i++) {
-    await form.getByLabel(t.proof, { exact: true }).selectOption("3");
-    await dob.waitFor({ timeout: 2000 }).catch(() => {});
-  }
-  await dob.fill(DOB);
-}
-
 const uniq = Date.now().toString(36);
 
 async function registerPatient(page, label) {
@@ -237,7 +227,7 @@ async function book(page, lang, s) {
   const form = page.locator('[data-reception-form="book"]');
   await form.waitFor({ timeout: 15000 });
   if ((await form.locator("#rx-book-patient").inputValue()) !== s.patient) throw new Error("the patient was not carried into the booking form");
-  await proveIdentity(form, t);
+  await proveIdentity(form, t, DOB);
   await form.getByLabel(t.service, { exact: true }).selectOption(s.resourceId);
   await form.getByLabel(t.date, { exact: true }).fill(s.day);
   await form.getByLabel(t.time, { exact: true }).fill("10:00");
@@ -268,7 +258,7 @@ async function retryNoDuplicate(page, lang, s) {
   await page.locator('[data-reception-form-open="book"]').click();
   const form = page.locator('[data-reception-form="book"]');
   await pickPatient(form, "rx-book-patient", s);
-  await proveIdentity(form, t);
+  await proveIdentity(form, t, DOB);
   await form.getByLabel(t.service, { exact: true }).selectOption(s.resourceId);
   await form.getByLabel(t.date, { exact: true }).fill(s.day);
   await form.getByLabel(t.time, { exact: true }).fill("10:00");
@@ -309,7 +299,7 @@ async function waitlistAdd(page, lang, s) {
   await page.locator('[data-reception-form-open="waitadd"]').click();
   const form = page.locator('[data-reception-form="waitadd"]');
   await pickPatient(form, "rx-wait-patient", s);
-  await proveIdentity(form, t);
+  await proveIdentity(form, t, DOB);
   await form.getByLabel(t.service, { exact: true }).selectOption(s.resourceId);
   await form.getByLabel(t.priority, { exact: true }).selectOption("3");
   const dates = form.locator('input[type="date"]');

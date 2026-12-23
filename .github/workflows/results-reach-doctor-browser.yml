@@ -1,5 +1,6 @@
 name: Results reach the doctor synthetic browser evidence
 # A validated laboratory result and a released imaging report reach the doctor who asked: My work, Results inbox, bell. Outpatients pay first.
+# An emergency found at the first look of triage reaches the doctor's open page by itself, and that patient's test is not held for the payment.
 on:
   workflow_dispatch:
   pull_request:
@@ -9,10 +10,12 @@ on:
       - '.github/workflows/results-reach-doctor-browser.yml'
       - 'apps/web/components/dashboards/doctor/**'
       - 'apps/web/components/app-shell/NotificationBell.tsx'
+      - 'apps/web/components/nursing/NurseTriage.tsx'
       - 'apps/web/lib/dashboards/doctor.mjs'
       - 'apps/web/lib/dashboards/open-result.ts'
       - 'services/clinical-core/src/main/java/org/medicuria/laboratory/**'
       - 'services/clinical-core/src/main/java/org/medicuria/imaging/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/triage/**'
       - 'services/clinical-core/src/main/java/org/medicuria/workflowrules/ServicePayment.java'
       - 'services/clinical-core/db/runtime-authority/R1260__m11_results_ready_notices_runtime_scope.sql'
       - 'services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java'

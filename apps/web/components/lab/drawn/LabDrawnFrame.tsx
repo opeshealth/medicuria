@@ -8,6 +8,7 @@
  * the laboratory service decides who may do what (second person for receipt and validation, critical acknowledgement).
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {SIGN_IN_AGAIN,stayOpen} from "../../../lib/ui/forget-on-new-person";
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import "../../drawn/Dw6";
 import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState} from "react";
@@ -58,16 +59,17 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
  const [wide,setWide]=useState(false),[followUp,setFollowUp]=useState(false);
  const savedId=useRef("");
  const pending=useRef(false),commands=useRef<Record<string,string>>({});
+ const opened=useRef(false);
  const refuse=useCallback((status:number,error:string)=>{
   if(error==="module_not_authorized"){setBlocked("off");return true;}
   if(error==="cell_not_integrated"){setBlocked("setup");return true;}
-  if(status===401){clearLabTask();setBlocked("signin");return true;}
+  if(status===401){if(opened.current){stayOpen("","signin");setProblem(SIGN_IN_AGAIN[lang==="fr"?"fr":"en"]);}else{clearLabTask();setBlocked("signin");}return true;}
   if(status===403&&error==="permission_denied"){clearLabTask();setBlocked("denied");return true;}
   return false;
- },[]);
+ },[lang]);
  const get=useCallback(async<X,>(route:string,optional=false):Promise<X|null>=>{
   const r=await bff<X>("lab","GET",route);
-  if(r.ok)return r.data;
+  if(r.ok){opened.current=true;return r.data;}
   if(!(optional&&r.status===403))refuse(r.status,r.error);
   return null;
  },[refuse]);
@@ -77,7 +79,7 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
   const intent=route+" "+JSON.stringify(body),commandId=commands.current[intent]??=uuidV4();
   try{
    const r=await bff<unknown>("lab","POST",route,{body:{commandId,...body},idempotencyKey:commandId});
-   if(r.ok||(r.status>0&&r.status<500))delete commands.current[intent];
+   if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[intent];
    if(r.ok){const id=(r.data as {id?:unknown}|null)?.id;savedId.current=typeof id==="string"?id.toLowerCase():"";setChanged(n=>n+1);return true;}
    if(!refuse(r.status,r.error))setProblem(t.notSaved+" "+(t.errors[r.error]??serverMessage(r.error,lang)));
    return false;

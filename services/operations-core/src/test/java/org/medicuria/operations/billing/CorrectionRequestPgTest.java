@@ -28,6 +28,14 @@ final class CorrectionRequestPgTest {
   assertEquals(0,f.count("m19_correction_requests"));
  }
 
+ /** The cashier's own right for the insurer's share is enough; without either right the step is refused. */
+ @Test void aJobWithOnlyTheShareRightBillsTheInsurersShare(){
+  ready();var d=new Desk();
+  var job=new OperationWorkflow.Actor(UUID.randomUUID(),d.f.cell,d.f.fac,Set.of("m19:read","m19:payer_share"));
+  assertEquals("done",d.requests.ask("PAYER_SHARE",d.f.c(job),UUID.randomUUID(),Map.of(),()->"done"));
+  var other=new OperationWorkflow.Actor(UUID.randomUUID(),d.f.cell,d.f.fac,Set.of("m19:read"));
+  assertThrows(RuntimeException.class,()->d.requests.ask("PAYER_SHARE",d.f.c(other),UUID.randomUUID(),Map.of(),()->"done"));
+ }
  @Test void withTheSettingAnotherPersonDecidesAndTheCorrectionIsCarriedOutOnce(){
   ready();var d=new Desk();var f=d.f;UUID inv=f.issuedInvoice();
   f.setting("credit_note_needs_second_person",1);

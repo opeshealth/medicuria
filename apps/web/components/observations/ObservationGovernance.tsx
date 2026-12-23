@@ -12,6 +12,7 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import "./observation-governance.css";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {handoffText,observationReason} from "../../lib/observations/source-reasons.mjs";
+import {MEASUREMENT_CHOICES,unitsOf} from "../../lib/observations/measurement-choices.mjs";
 
 /** M06 reviewed-policy governance and quarantine panels. Every number is typed by a clinician; none is defaulted here.
  * The record service enforces who may decide (one or two people for a rule: workflow rule observation.policy_second_person). Denied roles see a neutral denied state. */
@@ -33,7 +34,7 @@ const t={
   relTitle:"Released, awaiting re-entry",relIntro:"A different person released these. Entering one again records it once as an unverified observation; it still needs independent verification.",
   reenter:"Enter the observation again",reentered:"Entered again once; verification is still required.",emptyRel:"No released value is waiting.",enc:"Visit",
   pTitle:"Observation policy review",pIntro:"A rule is proposed with a cited source and takes effect only once it is activated. Your hospital decides whether another person must activate it. No rule exists by default.",
-  lookup:"Measurement code",history:"Show versions",kind:"Policy kind",lower:"Lower bound",upper:"Upper bound",maxAge:"Maximum age (seconds)",maxFuture:"Maximum future skew (seconds)",
+  choose:"Choose",lookup:"Measurement code",history:"Show versions",kind:"Policy kind",lower:"Lower bound",upper:"Upper bound",maxAge:"Maximum age (seconds)",maxFuture:"Maximum future skew (seconds)",
   sourceRef:"Source reference (guideline or approval)",popNote:"Population note (optional)",ages:"Age (months)",ageFrom:"From age, in months (optional)",ageTo:"Up to age, in months, not included",everyAge:"Every age",propose:"Propose policy",version:"Version",status:"Status",activate:"Activate",rejectP:"Reject",retire:"Retire",
   note:"Reviewer note",proposed:"Proposal recorded; it takes effect once it is activated.",decided:"Decision recorded:",confirmTitle:"Confirm",confirmFor:"for",yes:"Confirm",current:"Current visit"},
  fr:{lang:"English",loading:"Chargement…",saving:"Enregistrement…",login:"Connectez-vous pour continuer.",
@@ -45,7 +46,7 @@ const t={
   relTitle:"Libérés, en attente de réinsertion",relIntro:"Une autre personne les a libérés. La nouvelle saisie enregistre l’élément une seule fois comme observation non vérifiée ; une vérification indépendante reste requise.",
   reenter:"Saisir de nouveau l’observation",reentered:"Saisie de nouveau une seule fois ; la vérification reste requise.",emptyRel:"Aucune valeur libérée en attente.",enc:"Séjour",
   pTitle:"Révision des politiques d’observation",pIntro:"Une règle est proposée avec une source citée et ne prend effet qu’une fois activée. Votre hôpital décide si une autre personne doit l’activer. Aucune règle n’existe par défaut.",
-  lookup:"Code de la mesure",history:"Afficher les versions",kind:"Type de politique",lower:"Borne inférieure",upper:"Borne supérieure",maxAge:"Âge maximal (secondes)",maxFuture:"Décalage futur maximal (secondes)",
+  choose:"Choisir",lookup:"Code de la mesure",history:"Afficher les versions",kind:"Type de politique",lower:"Borne inférieure",upper:"Borne supérieure",maxAge:"Âge maximal (secondes)",maxFuture:"Décalage futur maximal (secondes)",
   sourceRef:"Référence de source (directive ou approbation)",popNote:"Note de population (facultatif)",ages:"Âge (mois)",ageFrom:"À partir de l’âge, en mois (facultatif)",ageTo:"Jusqu’à l’âge, en mois, non compris",everyAge:"Tous les âges",propose:"Proposer la politique",version:"Version",status:"Statut",activate:"Activer",rejectP:"Rejeter",retire:"Retirer",
   note:"Note du réviseur",proposed:"Proposition enregistrée ; elle prend effet une fois activée.",decided:"Décision enregistrée :",confirmTitle:"Confirmer",confirmFor:"pour",yes:"Confirmer",current:"Séjour en cours"}
 };
@@ -207,7 +208,9 @@ export function PolicyReview(){
   <ReadState phase={phase} lang={lang} retry={()=>{void history(lookup.trim());}}/>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{SHOWN.includes(phase)?"":x[phase as Shown]}{msg&&<span> {msg}</span>}</div>
   <form noValidate onSubmit={e=>{e.preventDefault();void history(lookup.trim());}}>
-   <label>{x.lookup}<input value={lookup} maxLength={128} autoComplete="off" onChange={e=>setLookup(e.target.value)}/></label>
+   {/* Typed, with the known codes offered: a rule written earlier under another code must still be found and retired. */}
+   <label>{x.lookup}<input value={lookup} maxLength={128} autoComplete="off" list="m06-measurements" onChange={e=>setLookup(e.target.value)}/></label>
+   <datalist id="m06-measurements">{MEASUREMENT_CHOICES.map(c=><option key={c.code} value={c.code}>{c[lang]}</option>)}</datalist>
    <button type="submit" className="button button-secondary" disabled={busy}><History aria-hidden="true"/>{x.history}</button>
   </form>
   {rows.length>0&&<div className="syn-m06-scroll"><table><caption>{lookup}</caption><thead><tr><th scope="col">{x.version}</th><th scope="col">{x.kind}</th><th scope="col">{x.unit}</th>
@@ -220,8 +223,10 @@ export function PolicyReview(){
      {p.status==="ACTIVE"&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>{void decide(p.policyId,"retire");}}><Archive aria-hidden="true"/>{x.retire}</button>}</>}</td></tr>)}</tbody></table></div>}
   <form noValidate onSubmit={e=>{e.preventDefault();void propose();}} aria-label={x.propose}>
    <label>{x.kind}<select value={kind} onChange={e=>setKind(e.target.value as (typeof KINDS)[number])}>{KINDS.map(k=><option key={k} value={k}>{stateLabel(k,lang)}</option>)}</select></label>
-   <label>{x.code}<input value={code} maxLength={128} autoComplete="off" onChange={e=>setCode(e.target.value)}/></label>
-   <label>{x.unit}<input value={unit} maxLength={64} autoComplete="off" onChange={e=>setUnit(e.target.value)}/></label>
+   <label>{x.code}<select value={code} onChange={e=>{const units=unitsOf(e.target.value);setCode(e.target.value);setUnit(units.length===1?units[0]:"");}}>
+    <option value="">{x.choose}</option>{MEASUREMENT_CHOICES.map(c=><option key={c.code} value={c.code}>{c[lang]}</option>)}</select></label>
+   <label>{x.unit}<select value={unit} disabled={!code} onChange={e=>setUnit(e.target.value)}>
+    <option value="">{x.choose}</option>{unitsOf(code).map(u=><option key={u} value={u}>{u}</option>)}</select></label>
    {!stal&&<><label>{x.lower}<input value={lower} inputMode="decimal" maxLength={32} autoComplete="off" onChange={e=>setLower(e.target.value)}/></label>
     <label>{x.upper}<input value={upper} inputMode="decimal" maxLength={32} autoComplete="off" onChange={e=>setUpper(e.target.value)}/></label></>}
    {stal&&<><label>{x.maxAge}<input value={maxAge} inputMode="numeric" maxLength={10} autoComplete="off" onChange={e=>setMaxAge(e.target.value)}/></label>

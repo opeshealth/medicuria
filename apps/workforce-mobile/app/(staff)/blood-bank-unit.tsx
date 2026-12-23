@@ -7,6 +7,8 @@ import { space } from '../../src/theme';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { actOnUnit, getReceivers, getUnit, readWristband, REF, shortRecord, type Receiver, type Unit, type UnitAction } from '../../src/bloodBank/api';
 import { bbError, useBbT } from '../../src/bloodBank/i18n';
+import { usePatientNumberMap } from '../../src/reception/numbers';
+import { recordNo } from '../../src/drawn/wire/reception/common';
 import { showDateTime, showTime } from '../../src/drawn/wire/util';
 import { Chips, confirmBox, Field, NoticeView, useSender } from '../../src/bloodBank/ui';
 
@@ -52,6 +54,9 @@ export default function BloodBankUnit() {
   const [storage, setStorage] = useState('');
   const [reason, setReason] = useState('');
 
+  const numbers = usePatientNumberMap([unit?.reservation?.patientRef]);
+  const no = (p: string) => recordNo(p, numbers.get(p.toLowerCase()));
+
   if (!id) return <Screen><StateView kind="error" message={t.codes.not_found} /></Screen>;
   if (error) return <Screen><StateView kind="error" message={error} onRetry={load} retryLabel={t.retry} /></Screen>;
   if (!unit) return <Screen><StateView kind="loading" message={t.loading} /></Screen>;
@@ -61,12 +66,12 @@ export default function BloodBankUnit() {
     send(JSON.stringify([u.unitId, u.version, body]), () => body, (b, k) => actOnUnit(u, b, k), ok, () => after?.());
   const bad = () => setNotice({ kind: 'problem', text: t.invalid });
 
-  const wrist = readWristband(scan);
+  const wrist = readWristband(scan, numbers);
   const patientRef = wrist.kind === 'patient' ? wrist.patientId : '';
   const reserve = async () => {
     const r = requestRef.trim();
     if (!patientRef || !REF.test(r)) return bad();
-    if (!(await confirmBox(t, t.reserve, `${t.unit} ${u.unitRef} · ${u.groupCode} → ${t.patient} ${shortRecord(patientRef)}`))) return;
+    if (!(await confirmBox(t, t.reserve, `${t.unit} ${u.unitRef} · ${u.groupCode} → ${t.patient} ${no(patientRef)}`))) return;
     void go({ action: 'RESERVE', patientRef, requestRef: r }, t.reserved, () => { setScan(''); setRequestRef(''); });
   };
   const release = async () => {
@@ -100,7 +105,7 @@ export default function BloodBankUnit() {
     <Screen scroll={false} avoidKeyboard>
       <ScrollView contentContainerStyle={{ gap: space(3), paddingBottom: space(8) }} keyboardShouldPersistTaps="handled">
         <AppText variant="title" accessibilityRole="header">{`${t.unit} ${u.unitRef} · ${u.productCode} · ${u.groupCode}`}</AppText>
-        <ListRow title={res ? `${t.reservedFor}: ${t.patient} ${shortRecord(res.patientRef)}` : (t.states[u.state] ?? u.state)}
+        <ListRow title={res ? `${t.reservedFor}: ${t.patient} ${no(res.patientRef)}` : (t.states[u.state] ?? u.state)}
           subtitle={res ? `${t.requestRef}: ${res.requestRef}` : null}
           values={[
             { label: t.state, value: t.states[u.state] ?? u.state },
@@ -115,7 +120,7 @@ export default function BloodBankUnit() {
             <AppText variant="headline" accessibilityRole="header">{t.reserve}</AppText>
             <AppText variant="caption">{t.serverChecks}</AppText>
             <Field label={t.patientRef} value={scan} onChangeText={setScan} autoCapitalize="none" maxLength={512}
-              hint={patientRef ? `${t.patientRead}: ${shortRecord(patientRef)}` : undefined} />
+              hint={patientRef ? `${t.patientRead}: ${no(patientRef)}` : wrist.kind === 'empty' ? undefined : t.scanRefused} />
             <Field label={t.requestRef} value={requestRef} onChangeText={setRequestRef} autoCapitalize="none" maxLength={160} />
             <Button label={t.reserve} onPress={() => void reserve()} loading={busy} disabled={busy || !patientRef || !requestRef.trim()} />
           </View>

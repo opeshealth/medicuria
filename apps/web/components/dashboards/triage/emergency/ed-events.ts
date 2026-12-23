@@ -165,7 +165,7 @@ export async function sendEscalationAlert(to:"DOCTOR"|"CHARGE",title:string,body
   const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
    headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},
    body:JSON.stringify({recipientRef:to==="DOCTOR"?"alert:doctor-on-duty":"alert:emergency",title,body:body.slice(0,2000),severity:"CRITICAL",locale,commandId:key})});
-  if(r.ok||r.status===401||r.status===403)alertKeys.delete(intent);
+  if(r.ok||r.status===403)alertKeys.delete(intent);
   if(!r.ok)return "failed";
   const item=await r.json().catch(()=>null) as {id?:unknown}|null;
   return await alertOutcome(item?.id);

@@ -3,7 +3,7 @@ import { mx, seg } from '../../../medicuria/gateway';
 import type { Bi } from '../../spec';
 import type { Ctx, DocWire, FormWire, ScreenWire, Tone, Values, WireField, WireRow } from '../types';
 import { hospitalToday, isoDate, join, num, showDate, showDateTime, showSex } from '../util';
-import { missing, nameOf, once, patientCard, patientPath, people, pick, recordByNumber, recordNo, refuse, statusOf, words, type Person } from './common';
+import { missing, nameOf, noOf, once, patientCard, patientPath, people, pick, plain, recordByNumber, recordNo, refuse, statusOf, words, type Person } from './common';
 
 /* ---- corrections ---- */
 type Patient = Person & { revision: number; birthInformation: string; language: string };
@@ -30,8 +30,9 @@ const correct: FormWire = {
     await mx.command('clinical', 'POST', patientPath(p.patientId, '/demographics'), {
       commandId: key, expectedRevision: p.revision, correction: true, reasonCode: REASON[v[1]], legalName: v[1] === 'Name' ? v[3].replace(/\s+/g, ' ').trim() : p.legalName,
       ...(dob ? { dateOfBirth: dob } : p.estimatedAgeYears != null ? { estimatedAgeYears: p.estimatedAgeYears } : {}), birthInformation: dob ? 'KNOWN' : p.birthInformation, language: p.language, ...(sex ? { administrativeSex: sex } : {}),
-    }, key);
-    return { kind: 'sent', message: `Record ${recordNo(p.patientId)} corrected.|Dossier ${recordNo(p.patientId)} corrigé.` };
+    }, key).catch(plain(ctx));
+    const no = recordNo(p.patientId, p.patientNumber);
+    return { kind: 'sent', message: `Record ${no} corrected.|Dossier ${no} corrigé.` };
   },
 };
 const noRequests = 'Corrections are made at once by the person allowed to correct, so there is no list of requests to approve.|Les corrections sont faites tout de suite par la personne autorisée : il n’y a donc pas de liste de demandes à approuver.' as const;
@@ -59,8 +60,8 @@ const evidence = (ctx: Ctx, kind: string, number: string) => {
   if (!no || ref.length < 8) throw refuse(ctx, 'Type the number written on the proof.', 'Saisissez le numéro écrit sur le justificatif.');
   return ref;
 };
-const askMerge = async (keep: string, duplicate: string, evidenceRef: string, key: string) => {
-  await mx.command('clinical', 'POST', 'clinical/patients/merge-requests', { commandId: key, sourcePatientId: duplicate, targetPatientId: keep, evidenceRef }, key);
+const askMerge = async (ctx: Ctx, keep: string, duplicate: string, evidenceRef: string, key: string) => {
+  await mx.command('clinical', 'POST', 'clinical/patients/merge-requests', { commandId: key, sourcePatientId: duplicate, targetPatientId: keep, evidenceRef }, key).catch(plain(ctx));
   return { kind: 'sent' as const, message: 'Merge requested. Another person decides it.|Fusion demandée. Une autre personne décide.' as Bi };
 };
 /** Pairs and requests are two rights: the person sees the part they may see, and a refusal only when both are refused. */
@@ -73,16 +74,16 @@ async function readBoth() {
 async function loadDuplicates(ctx: Ctx): Promise<WireRow[]> {
   const { pairs, merges } = await readBoth(), shownPairs = pairs.slice(0, 60);
   const names = await people([...merges.slice(0, 30).flatMap((m) => [m.sourcePatientId, m.targetPatientId]), ...shownPairs.flatMap((p) => [p.firstPatientId, p.secondPatientId])]);
-  const line = (id: string) => { const p = names.get(id); return join(nameOf(names, id, ctx), p && showDate(p.dateOfBirth, ctx.lang), p && showSex(p.administrativeSex, ctx.lang), recordNo(id)); };
+  const line = (id: string) => { const p = names.get(id); return join(nameOf(names, id, ctx), p && showDate(p.dateOfBirth, ctx.lang), p && showSex(p.administrativeSex, ctx.lang), noOf(names, id)); };
   return [
     ...merges.map((m): WireRow => ({
-      id: m.requestId, title: nameOf(names, m.targetPatientId, ctx), sub: `${recordNo(m.targetPatientId)} ← ${recordNo(m.sourcePatientId)}`, status: { label: 'Merge to decide|Fusion à décider', tone: 'warn' },
+      id: m.requestId, title: nameOf(names, m.targetPatientId, ctx), sub: `${noOf(names, m.targetPatientId)} ← ${noOf(names, m.sourcePatientId)}`, status: { label: 'Merge to decide|Fusion à décider', tone: 'warn' },
       facts: [['Record kept|Dossier conservé', line(m.targetPatientId)], ['Record closed|Dossier fermé', line(m.sourcePatientId)], ['Proof|Justificatif', proofWords(m.evidenceRef, ctx)], ['Asked on|Demandé le', showDateTime(m.requestedAt, ctx.lang)],
         ['Work still open on the record to close|Travail encore ouvert sur le dossier à fermer', openCount(m) || null]],
       raw: { kind: 'merge', merge: m } satisfies Raw,
     })),
     ...shownPairs.map((p): WireRow => ({
-      id: `${p.firstPatientId}:${p.secondPatientId}`, title: nameOf(names, p.firstPatientId, ctx), sub: `${recordNo(p.firstPatientId)} · ${recordNo(p.secondPatientId)}`, status: { label: 'Possible duplicate|Doublon possible', tone: 'info' },
+      id: `${p.firstPatientId}:${p.secondPatientId}`, title: nameOf(names, p.firstPatientId, ctx), sub: `${noOf(names, p.firstPatientId)} · ${noOf(names, p.secondPatientId)}`, status: { label: 'Possible duplicate|Doublon possible', tone: 'info' },
       facts: [['First record|Premier dossier', line(p.firstPatientId)], ['Second record|Second dossier', line(p.secondPatientId)], ['Why it is shown|Pourquoi il apparaît', BASIS[p.basis] ? pick(ctx, BASIS[p.basis].split('|')[0], BASIS[p.basis].split('|')[1]) : words(p.basis)]],
       raw: { kind: 'pair', pair: p } satisfies Raw,
     })),
@@ -91,9 +92,9 @@ async function loadDuplicates(ctx: Ctx): Promise<WireRow[]> {
 const BASIS: Record<string, Bi> = { KEYED_NAME_DOB_MATCH: 'Same name and date of birth|Même nom et même date de naissance' };
 const openCount = (m: Merge) => Object.values(m.openWork ?? {}).reduce((a, b) => a + Number(b), 0);
 const isMerge = (r: WireRow) => raw(r).kind === 'merge', isPair = (r: WireRow) => raw(r).kind === 'pair';
-const decide = async (row: WireRow | null, approve: boolean, reasonCode: string, seen: boolean, key: string) => {
+const decide = async (ctx: Ctx, row: WireRow | null, approve: boolean, reasonCode: string, seen: boolean, key: string) => {
   const { merge: m } = raw(row) as { merge: Merge };
-  await mx.command('clinical', 'POST', `clinical/patients/merge-requests/${seg(m.requestId)}/decision`, { commandId: key, approve, reasonCode, ...(approve && seen ? { openWorkSeen: true } : {}) }, key);
+  await mx.command('clinical', 'POST', `clinical/patients/merge-requests/${seg(m.requestId)}/decision`, { commandId: key, approve, reasonCode, ...(approve && seen && m.openWork ? { openWorkSeen: true } : {}) }, key).catch(plain(ctx)); // an older service lists no open work and refuses the word
 };
 const NOT: Record<string, string> = { 'Not the same person': 'NOT_SAME_PERSON', 'Proof not sufficient': 'INSUFFICIENT_EVIDENCE', 'Wrong record chosen': 'WRONG_RECORD_SELECTED' };
 const notice: DocWire = {
@@ -108,14 +109,14 @@ export const duplicates: ScreenWire = {
       when: isPair,
       fields: [{ l: 'Record to keep|Dossier à conserver', ty: 'select', req: true, options: async (ctx, row) => {
         const { pair: p } = raw(row) as { pair: Pair }, ids = [p.firstPatientId, p.secondPatientId], names = await people(ids);
-        return ids.map((id) => ({ value: id, label: join(recordNo(id), names.get(id)?.legalName, showDate(names.get(id)?.dateOfBirth, ctx.lang)) }));
+        return ids.map((id) => ({ value: id, label: join(noOf(names, id), names.get(id)?.legalName, showDate(names.get(id)?.dateOfBirth, ctx.lang)) }));
       } }, ...proofFields],
-      submit: async ({ values: v, row, key, ctx }) => { const { pair: p } = raw(row) as { pair: Pair }; return askMerge(v[0], v[0] === p.firstPatientId ? p.secondPatientId : p.firstPatientId, evidence(ctx, v[1], v[2]), key); },
+      submit: async ({ values: v, row, key, ctx }) => { const { pair: p } = raw(row) as { pair: Pair }; return askMerge(ctx, v[0], v[0] === p.firstPatientId ? p.secondPatientId : p.firstPatientId, evidence(ctx, v[1], v[2]), key); },
     },
     'Not the same person': {
       when: isMerge, note: 'This refuses the merge. Both records stay as they are.|Ceci refuse la fusion. Les deux dossiers restent tels quels.',
       fields: [{ l: 'Why|Motif', ty: 'select', req: true, o: ['Not the same person|Pas la même personne', 'Proof not sufficient|Preuve insuffisante', 'Wrong record chosen|Mauvais dossier choisi'] }],
-      async submit({ values: v, row, key }) { await decide(row, false, NOT[v[0]], false, key); return { kind: 'sent', message: 'Merge refused. Both records stay open.|Fusion refusée. Les deux dossiers restent ouverts.' }; },
+      async submit({ values: v, row, key, ctx }) { await decide(ctx, row, false, NOT[v[0]], false, key); return { kind: 'sent', message: 'Merge refused. Both records stay open.|Fusion refusée. Les deux dossiers restent ouverts.' }; },
     },
     'Approve the merge': {
       when: isMerge,
@@ -127,7 +128,7 @@ export const duplicates: ScreenWire = {
         ...(v[0] === 'No' ? ['Compare both records before you approve.|Comparez les deux dossiers avant d’approuver.' as Bi] : []),
         ...(row && openCount((raw(row) as { merge: Merge }).merge) && v[1] !== 'yes' ? ['Look at the open work on the record to close, then tick the box.|Regardez le travail ouvert sur le dossier à fermer, puis cochez la case.' as Bi] : []),
       ],
-      async submit({ values: v, row, key }) { await decide(row, true, 'SAME_PERSON_CONFIRMED', v[1] === 'yes', key); return { kind: 'sent', message: 'Merge approved. One record remains.|Fusion approuvée. Il reste un seul dossier.' }; },
+      async submit({ values: v, row, key, ctx }) { await decide(ctx, row, true, 'SAME_PERSON_CONFIRMED', v[1] === 'yes', key); return { kind: 'sent', message: 'Merge approved. One record remains.|Fusion approuvée. Il reste un seul dossier.' }; },
     },
   },
 };
@@ -141,7 +142,8 @@ export const requestMerge: ScreenWire = {
       async submit({ values: v, key, ctx }) {
         const ref = evidence(ctx, v[2], v[3]);
         const [keep, dup] = await once(`${key}:${v[0]}:${v[1]}`, () => Promise.all([recordByNumber(ctx, v[0]), recordByNumber(ctx, v[1])]));
-        const names = await people([keep, dup]), r = await askMerge(keep, dup, ref, key), who = `${nameOf(names, dup, ctx)} → ${nameOf(names, keep, ctx)}`;
+        if (keep === dup) throw refuse(ctx, 'Both numbers are the same record. Give two different records.', 'Les deux numéros sont le même dossier. Donnez deux dossiers différents.');
+        const names = await people([keep, dup]), r = await askMerge(ctx, keep, dup, ref, key), who = `${nameOf(names, dup, ctx)} → ${nameOf(names, keep, ctx)}`;
         return { ...r, message: `Merge requested: ${who}. Another person decides it.|Fusion demandée : ${who}. Une autre personne décide.` };
       },
     },
@@ -189,7 +191,7 @@ export const clinicalDocuments: ScreenWire = {
       const { items } = await mx.get<{ items: Note[] }>('clinical', 'clinical/notes/awaiting-signature', { scope: 'mine', size: 100 }), names = await people(items.map((n) => n.patientId));
       return items.map((n) => ({
         id: n.noteId, title: nameOf(names, n.patientId, ctx), sub: join(`DOC-${n.documentNumber}`, showDateTime(n.writtenAt, ctx.lang)), status: n.status ? NOTE[n.status] : undefined,
-        facts: [['Document|Document', `DOC-${n.documentNumber}`], ['Written on|Écrit le', showDateTime(n.writtenAt, ctx.lang)], ['Signed on|Signé le', showDateTime(n.signedAt, ctx.lang)], ['Record number|Numéro de dossier', recordNo(n.patientId)]], raw: n,
+        facts: [['Document|Document', `DOC-${n.documentNumber}`], ['Written on|Écrit le', showDateTime(n.writtenAt, ctx.lang)], ['Signed on|Signé le', showDateTime(n.signedAt, ctx.lang)], ['Record number|Numéro de dossier', noOf(names, n.patientId)]], raw: n,
       }));
     },
   },

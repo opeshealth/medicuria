@@ -757,7 +757,7 @@ export const FR:Record<string,string>={
  "Posted charges not yet invoiced go on a draft. Another person issues it.":"Les actes passés non facturés vont sur un brouillon. Une autre personne l'émet.",
  "Prepared by":"Préparée par",
  "Preview and print":"Aperçu et impression",
- "Print invoice":"Imprimer la facture",
+ "Print invoice":"Imprimer la facture","Issue the invoice first, then print it.":"Émettez d’abord la facture, puis imprimez-la.","A cancelled invoice is not printed.":"Une facture annulée ne s’imprime pas.",
  "Print voucher":"Imprimer le bon",
  "Prior permission":"Accord préalable",
  "Priority":"Priorité",

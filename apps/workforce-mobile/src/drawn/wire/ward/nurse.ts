@@ -5,6 +5,8 @@ import { getArrivals } from '../../../g5/triageFlow';
 import { mxConsultQueue, mxPoints } from '../../../staff/api';
 import type { Bi } from '../../spec';
 import { by, doc, int, opens, people, profile, rawOf, rows, say, sent, str, type Raw } from '../doctor/common';
+import { recordNo } from '../shared/common';
+import { searchBody } from '../shared/registry';
 import type { Ctx, FormWire, HomeWire, Option, ScreenMap, Tone, Values, WireRow } from '../types';
 import { isoDate, join, num, showDateTime, showTime, stepKey } from '../util';
 import { VITAL_LIMITS as LIMIT } from '../../../g5/vitalLimits';
@@ -12,11 +14,12 @@ import { asked, assess, orNone, post, queue, ranges, readingName, readingValue, 
 
 // ---------------------------------------------------------------- find a patient
 
-/** A phone number, a birth date, the first eight signs of the record, the old file number, or a name. */
+/** The number on the patient's card, a phone number, a birth date, the first eight signs of the record, the old file number, or a name. */
 export function searchBodies(text: string): Raw[] {
   const t = text.trim(), born = isoDate(t), digits = t.replace(/[\s().+-]/g, '');
   if (born) return [{ dateOfBirth: born }];
-  const out: Raw[] = [];
+  const out: Raw[] = [], card = searchBody(t)?.patientNumber;
+  if (card) out.push({ patientNumber: card });
   if (/^[0-9a-f]{8}$/i.test(t)) out.push({ recordPrefix: t.toLowerCase() });
   if (/^\d{6,20}$/.test(digits)) out.push({ phone: t });
   if (/\d/.test(t)) out.push({ fileNumber: t });
@@ -24,11 +27,15 @@ export function searchBodies(text: string): Raw[] {
 }
 async function find(text: string, ctx: Ctx): Promise<WireRow[]> {
   for (const body of searchBodies(text)) {
-    const items = rows((await asked(ctx, () => mx.command<Raw>('clinical', 'POST', 'clinical/patients/search', body))).items);
+    const items = rows((await asked(ctx, () => mx.command<Raw>('clinical', 'POST', 'clinical/patients/search', body)).catch((e: unknown) => {
+      // A service without the card number search answers 400: the other ways of looking still go on.
+      if (body.patientNumber && e instanceof ApiError && [400, 422].includes(e.status)) return { items: [] } as Raw;
+      throw e;
+    })).items);
     if (!items.length) continue;
     const who = await people(items.map((x) => x.patientId), ctx);
     return items.map((x): WireRow => ({ id: str(x.patientId), title: who(x.patientId).name, sub: who(x.patientId).line, raw: x,
-      facts: [['Age and sex|Âge et sexe', who(x.patientId).line]],
+      facts: [['Record number|N° de dossier', recordNo(str(x.patientId).toLowerCase())], ['Age and sex|Âge et sexe', who(x.patientId).line]],
       status: str(x.identityStatus) === 'VERIFIED' ? { label: 'Identity checked|Identité vérifiée', tone: 'ok' } : { label: 'Identity not checked|Identité non vérifiée', tone: 'plain' } }));
   }
   return [];
@@ -55,7 +62,7 @@ export async function caseRows(items: Raw[], ctx: Ctx): Promise<WireRow[]> {
     const p = who(x.patientId), l = names.find((n) => n.code === str(x.priorityCode));
     return { id: str(x.caseId), title: p.name, sub: join(p.line, `${say('arrived|arrivé à', ctx)} ${showTime(str(x.arrivedAt), ctx.lang)}`, str(x.visitReason)), raw: x,
       status: x.emergency ? { label: 'Emergency|Urgence', tone: 'bad' } : statusOf(x.stage),
-      facts: [['Age and sex|Âge et sexe', p.line], ['Arrived|Arrivée', showDateTime(str(x.arrivedAt), ctx.lang)], ['Reason for visit|Motif de la visite', str(x.visitReason)],
+      facts: [['Record number|N° de dossier', recordNo(str(x.patientId).toLowerCase())], ['Age and sex|Âge et sexe', p.line], ['Arrived|Arrivée', showDateTime(str(x.arrivedAt), ctx.lang)], ['Reason for visit|Motif de la visite', str(x.visitReason)],
         ['Step|Étape', say(statusOf(x.stage).label, ctx)], ['Priority|Priorité', l && by(ctx, l.en, l.fr)]] };
   });
 }
@@ -143,6 +150,10 @@ async function rooms(ctx: Ctx): Promise<WireRow[]> {
       facts: [['Waiting|En attente', n], ['In consultation|En consultation', here.filter((q) => q.state === 'IN_CONSULTATION').length], ['Staff|Personnel', p.staff.map((s) => s.displayName).join(', ')]] };
   });
 }
+/** The service accepts the call but keeps the patient out of the room's line (202, no entryId) until this is done. */
+const HELD: Record<string, Bi> = {
+  AWAITING_PAYMENT: 'the payment|le paiement', AWAITING_VITALS: 'the vital signs|les constantes', AWAITING_TRIAGE: 'the signed triage|le triage signé',
+};
 const moveHere: FormWire = {
   note: 'Only patients still waiting can change room.|Seuls les patients encore en attente peuvent changer de salle.',
   fields: [{ l: 'Patient', ty: 'select', req: true, options: async (ctx, row) => {
@@ -152,7 +163,11 @@ const moveHere: FormWire = {
   submit: async ({ values, row, key, ctx }) => {
     const [patientId, triageCaseId, encounterId] = values[0].split('~');
     // One call moves the live ticket; sending it again changes nothing more.
-    await post(ctx, `${T}/consultation-queue`, { patientId, source: 'TRIAGE', pointId: row!.id, ...(triageCaseId ? { triageCaseId } : {}), ...(encounterId ? { encounterId } : {}) }, key);
+    const r = await post(ctx, `${T}/consultation-queue`, { patientId, source: 'TRIAGE', pointId: row!.id, ...(triageCaseId ? { triageCaseId } : {}), ...(encounterId ? { encounterId } : {}) }, key);
+    if (r && 'entryId' in r && !r.entryId) {
+      const what = HELD[str(r.state)] ?? ('a step before the consultation|une étape avant la consultation' as Bi);
+      return sent(`Not in this room’s line yet. Still waiting for: ${say(what, { ...ctx, lang: 'en' })}.|Pas encore dans la file de cette salle. En attente : ${say(what, { ...ctx, lang: 'fr' })}.`);
+    }
     return sent('The patient is moved to this room.|Le patient est envoyé vers cette salle.');
   },
 };

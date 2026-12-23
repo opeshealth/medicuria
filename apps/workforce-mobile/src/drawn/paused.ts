@@ -132,6 +132,23 @@ export async function discardPausedForm(href: string) {
   if (u) await persist(u, current);
 }
 
+/** How many forms this person started and has not sent: signing out deletes them. */
+export async function countPausedForms(user: string | number | null): Promise<number> {
+  if (user == null) return 0;
+  await hydratePausedForm(user);
+  return current.filter(live).length;
+}
+/** What is said about them at sign-out: the number only, never a name or what was typed. */
+export function pausedWords(n: number, fr: boolean): { ask: string; gone: string } {
+  return fr ? {
+    ask: (n === 1 ? 'Un formulaire commencé n’a pas été envoyé.' : `${n} formulaires commencés n’ont pas été envoyés.`) + (n === 1 ? ' La déconnexion l’efface de ce téléphone.' : ' La déconnexion les efface de ce téléphone.'),
+    gone: (n === 1 ? 'Un formulaire commencé et non envoyé a été effacé' : `${n} formulaires commencés et non envoyés ont été effacés`) + ' quand votre session a été fermée sur ce téléphone. Vérifiez vos dossiers et ressaisissez ce qui manque.',
+  } : {
+    ask: (n === 1 ? 'One form you started was not sent. Signing out deletes it from this phone.' : `${n} forms you started were not sent. Signing out deletes them from this phone.`),
+    gone: (n === 1 ? 'One form you started and did not send was deleted' : `${n} forms you started and did not send were deleted`) + ' when you were signed out on this phone. Check your records and enter what is missing.',
+  };
+}
+
 /** Sign-out: forget every paused form on this device, and the keys that sealed them. */
 export async function clearPausedForms() {
   const u = owner;

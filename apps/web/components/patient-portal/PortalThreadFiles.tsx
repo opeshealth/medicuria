@@ -42,7 +42,7 @@ export function PortalThreadFiles({thread,subject,lang,canAttach,offline}:{threa
   const r=await pcall<Doc>("POST","threads/"+thread+"/files",{query:q,key:intent.current.key,
    body:{fileName:file.name.replace(/[\\/\u0000-\u001f]/g,"_").slice(0,200)||"file",mediaType:(file.type||"application/octet-stream").toLowerCase(),contentBase64:b64(buf),contentSha256:sha}});
   setBusy(false);if(input.current)input.current.value="";
-  if(!r.ok){if(r.status>0&&r.status<500)intent.current=null;setProblem(documentError(r.code,lang));return;}
+  if(!r.ok){if(r.status>0&&r.status<500&&r.status!==401)intent.current=null;setProblem(documentError(r.code,lang));return;}
   intent.current=null;setNotice(t.stored);void load();
  };
  const docs=(list?.documents??[]).filter(d=>UUIDRE.test(d.documentId)&&!d.retracts);

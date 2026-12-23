@@ -4,7 +4,7 @@ import { NURSING_REASONS } from '../../../ward/api';
 import type { Bi } from '../../spec';
 import type { Ctx, DocData, FormWire, Lang, Option, ScreenWire, Tone, Values, WireRow } from '../types';
 import { hospitalInstant, join, num, showDateTime, stepKey } from '../util';
-import { ifAllowed, oneLine, patientLabel, patientNames, rawOf, readAll, refuse, say, signedColleagues, staffNames, tooLong, words, type Json } from './common';
+import { ifAllowed, oneLine, patientLabel, patientNames, rawOf, readAll, refuse, say, signedColleagues, staffNames, told, tooLong, words, type Json } from './common';
 import { staffDirectory } from '../../../self/api';
 
 const N = 'clinical/nursing';
@@ -151,6 +151,14 @@ const tasksScreen: ScreenWire = {
 
 // ---------------------------------------------------------------- handover
 
+const HANDOVER_REFUSED: Record<string, Bi> = {
+  withheld_by_hr: 'Human resources has stopped your work or your colleague’s for now. Speak to the person in charge of the ward.|Les ressources humaines ont suspendu votre travail ou celui de votre collègue pour le moment. Parlez au responsable du service.',
+  handover_needs_shift: 'This hospital asks for a published shift before a handover. Ask the roster manager to publish yours.|Cet hôpital exige une garde publiée avant une transmission. Demandez au responsable du planning de publier la vôtre.',
+  not_on_shift: 'You or your colleague has no published shift now. Ask the roster manager.|Vous ou votre collègue n’avez pas de garde publiée en ce moment. Demandez au responsable du planning.',
+  shift_authority_unavailable: 'The roster cannot be read now. Try again in a few minutes.|Le planning ne peut pas être lu pour le moment. Réessayez dans quelques minutes.',
+  already_decided: 'This handover is already accepted or sent back.|Cette transmission est déjà acceptée ou renvoyée.',
+};
+
 type Handover = { handoverId: string; patientId: string; situation?: string; background?: string; assessment?: string; recommendation?: string; status: string; submittedAt: string | null; senderId?: string | null };
 type HoNote = { noteId: string; toRole: string; toUserId: string | null; senderId: string; body: string; status: string; createdAt: string; acknowledgedAt: string | null };
 type HoRow = { kind: 'patient'; h: Handover } | { kind: 'note'; n: HoNote; mine: boolean };
@@ -203,19 +211,19 @@ const handover: ScreenWire = {
     'Accept handover': {
       when: waiting,
       check: (v) => (v[0] === 'Yes' ? [] : ['Read the handover first. It is accepted only with "Yes".|Lisez d’abord la transmission. Elle n’est acceptée qu’avec « Oui ».']),
-      async submit({ row, key }) {
+      async submit({ row, key, ctx }) {
         const x = rawOf<HoRow>(row);
-        await post(x.kind === 'patient' ? `${N}/handovers/${seg(x.h.handoverId)}/acknowledge` : `${N}/handover-notes/${seg(x.n.noteId)}/acknowledge`, {}, key);
+        await told(post(x.kind === 'patient' ? `${N}/handovers/${seg(x.h.handoverId)}/acknowledge` : `${N}/handover-notes/${seg(x.n.noteId)}/acknowledge`, {}, key), HANDOVER_REFUSED, ctx.lang);
         return { kind: 'sent' };
       },
     },
     'Send back|Renvoyer': {
       when: (r) => waiting(r) && hoOf(r).kind === 'patient',
       fields: [{ l: 'Reason|Motif', ty: 'select', req: true, o: NURSING_REASONS.handover.map((x): Bi => `${x.en}|${x.fr}`) }],
-      async submit({ values, row, key }) {
+      async submit({ values, row, key, ctx }) {
         const x = rawOf<HoRow>(row);
         if (x.kind !== 'patient') throw new Error('not a patient handover');
-        await post(`${N}/handovers/${seg(x.h.handoverId)}/reject`, { reasonCode: NURSING_REASONS.handover.find((r) => r.en === values[0])!.code }, key);
+        await told(post(`${N}/handovers/${seg(x.h.handoverId)}/reject`, { reasonCode: NURSING_REASONS.handover.find((r) => r.en === values[0])!.code }, key), HANDOVER_REFUSED, ctx.lang);
         return { kind: 'sent' };
       },
     },
@@ -236,9 +244,9 @@ const wardHandover: ScreenWire = {
         { l: 'What must be done next|Ce qui reste à faire', ty: 'textarea', req: true }, { l: 'Hand over to|Remettre à', ty: 'select', req: true, options: signedColleagues },
       ],
       check: (v) => [...tooLong(v[1], 1000, 'Ward summary|Synthèse du service'), ...tooLong(v[2], 1000, 'What must be done next|Ce qui reste à faire')],
-      async submit({ values, key }) {
+      async submit({ values, key, ctx }) {
         const text = oneLine(values[1]);
-        await post(`${N}/handovers/ward`, { wardId: values[0], receiverId: values[3], generalMessage: text, situation: text, recommendation: oneLine(values[2]) }, key);
+        await told(post(`${N}/handovers/ward`, { wardId: values[0], receiverId: values[3], generalMessage: text, situation: text, recommendation: oneLine(values[2]) }, key), HANDOVER_REFUSED, ctx.lang);
         return { kind: 'sent' };
       },
     },

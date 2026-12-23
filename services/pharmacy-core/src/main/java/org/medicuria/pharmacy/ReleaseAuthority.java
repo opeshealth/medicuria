@@ -82,6 +82,11 @@ public interface ReleaseAuthority {
  /** One use. M08 locks safety state then order and records the decision: the protocol's serialization point. */
  Decision consume(Actor actor,ConsumeRequest request);
  Lookup lookup(Actor actor,UUID dispenseId);
+ /**
+  * Asked right before a hand-over: why the released medicine may no longer be given ({@code patient_deceased}, or {@code stop_requested} when the order was stopped), or null.
+  * It closes the seconds before the stop message arrives. Never throws: when M08 cannot answer, the stop message still blocks the hand-over once it arrives.
+  */
+ default String handoverRefusal(Actor actor,UUID dispenseId){return null;}
  /** Contract 4.4. Idempotent. */
  void confirmHandover(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,UUID handedOverBy,Instant occurredAt,Quantity quantity);
  /** Contract 4.5. Set once. occurred=true is HANDOVER_OCCURRED. */

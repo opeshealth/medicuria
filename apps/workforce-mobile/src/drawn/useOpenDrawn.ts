@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { AccessibilityInfo } from 'react-native';
 import { useA11y } from '../a11y/A11yProvider';
-import { signOut } from '../shell/session';
+import { askSignOut } from '../shell/session';
 import { setLocked } from '../shell/locked';
 import { ACTIONS, OPEN, useAllowedRoutes } from './links';
 
@@ -14,7 +14,8 @@ export function useOpenDrawn(desk: string | null) {
     if (ACTIONS.has(id)) {
       if (id === 'w-lock-now') { setLocked(true); router.push('/lock' as never); return; }
       if (id === 'w-change-pin') { router.push({ pathname: '/lock', params: { setup: '1', next: '/(staff)/desk' } } as never); return; }
-      void signOut().then(() => {
+      void askSignOut().then((out) => {
+        if (!out) return;
         AccessibilityInfo.announceForAccessibility(language === 'fr' ? 'Déconnecté' : 'Signed out');
         router.replace('/' as never);
       });

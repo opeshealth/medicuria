@@ -28,6 +28,25 @@ export async function assignedExpected(): Promise<ExpectedResult[]> {
 export interface CriticalResult {
   notificationId: string; resultId: string; orderId: string; patientId: string; interpretation?: string | null; status: string;
   createdAt?: string | null; dueAt?: string | null; escalatedAt?: string | null; testCode?: string | null; analyteCode?: string | null; value?: string | null; unit?: string | null;
+  /** Whether the service will take this person's acknowledgement (their own patient, or the alert was passed on). */
+  canAcknowledge?: boolean;
+  /** NOT_VALIDATED | VALIDATED | REPLACED: the alert is written when the value is entered, before the laboratory validates it. */
+  resultState?: string | null;
+  replacedByValue?: string | null; replacedByUnit?: string | null; replacedByKind?: string | null;
+}
+const SEVERITY: Record<string, [string, string]> = {
+  CRITICAL_LOW: ['critically low', 'bas critique'], CRITICAL_HIGH: ['critically high', 'élevé critique'], CRITICAL_MARKED: ['critical', 'critique'],
+};
+/** The value of an alert with everything the doctor must know before acting on it: how critical, not yet validated, or corrected since. */
+export function criticalValue(n: CriticalResult, lang: 'en' | 'fr'): string {
+  const pick = (w: [string, string]) => w[lang === 'fr' ? 1 : 0];
+  const withdrawn = n.replacedByKind === 'NOT_PERFORMED';
+  const state = n.resultState === 'NOT_VALIDATED' ? pick(['not yet validated', 'pas encore validé'])
+    : n.resultState !== 'REPLACED' ? ''
+      : withdrawn || !n.replacedByValue ? pick(['this value was withdrawn', 'cette valeur a été retirée'])
+        : `${pick(['corrected to', 'corrigé en'])} ${[n.replacedByValue, n.replacedByUnit].filter(Boolean).join(' ')}`;
+  const how = SEVERITY[n.interpretation ?? ''];
+  return [[n.value, n.unit].filter(Boolean).join(' ') || '—', how ? pick(how) : '', state].filter(Boolean).join(' · ');
 }
 export async function openCritical(): Promise<CriticalResult[]> {
   return (await mx.get<{ notifications?: CriticalResult[] }>('clinical', 'clinical/lab/critical/open')).notifications ?? [];

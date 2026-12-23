@@ -39,22 +39,22 @@ export const REASON_CHECK: Bi = 'Write the reason in a few words.|Écrivez le mo
 
 // ---------------------------------------------------------------- people
 
-/** Short reference shown when a name is not known or not permitted. */
+/** Short reference of a person or a record that has no name and no number. */
 export const shortRef = (id: unknown): string => s(id).slice(0, 8).toUpperCase();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type People = (id: unknown) => string;
 /**
  * Names of the patients of one list: GET clinical/patients/names?ids=a,b (at most 50 a read, commas as written). A desk that may not
- * read names, or a failed read, leaves the short record reference: the list itself is never held back for a name.
+ * read names, or a failed read, leaves the patient number or the short record reference: the list itself is never held back for a name.
  */
 export async function patientNames(ids: unknown[], lang: Lang): Promise<People> {
-  const known = new Map<string, string>();
+  const known = new Map<string, string>(), numbers = new Map<string, string>();
   const want = [...new Set(ids.map((x) => s(x).toLowerCase()).filter((x) => UUID.test(x)))].slice(0, 200);
   const parts: string[][] = [];
   for (let i = 0; i < want.length; i += 50) parts.push(want.slice(i, i + 50));
   await Promise.all(parts.map((p) => mx.get<{ items?: R[] }>('clinical', `clinical/patients/names?ids=${p.join(',')}`)
-    .then((r) => { for (const x of r.items ?? []) if (s(x.legalName).trim()) known.set(s(x.patientId).toLowerCase(), s(x.legalName).trim()); }, () => undefined)));
-  return (id) => known.get(s(id).toLowerCase()) ?? (s(id) ? `Patient ${shortRef(id)}` : lang === 'fr' ? 'Patient non indiqué' : 'Patient not given');
+    .then((r) => { for (const x of r.items ?? []) { const id = s(x.patientId).toLowerCase(); if (s(x.legalName).trim()) known.set(id, s(x.legalName).trim()); if (x.patientNumber) numbers.set(id, s(x.patientNumber)); } }, () => undefined)));
+  return (id) => known.get(s(id).toLowerCase()) ?? (s(id) ? `Patient ${numbers.get(s(id).toLowerCase()) ?? shortRef(id)}` : lang === 'fr' ? 'Patient non indiqué' : 'Patient not given');
 }
 /** Staff who can be named on a form, by their account. The signed-in person is left out where a second person is meant. */
 export const staffOptions = (others = true) => async (ctx: Ctx): Promise<Option[]> => (await staffDirectory())
@@ -97,4 +97,16 @@ export const home = (parts: ((ctx: Ctx) => Promise<Awaited<ReturnType<HomeWire>>
   const bad = r.filter((x): x is PromiseRejectedResult => x.status === 'rejected');
   if (bad.length === r.length && bad.length) throw bad[bad.length - 1].reason;
   return r.flatMap((x) => (x.status === 'fulfilled' ? x.value : [])).filter((x) => x.count > 0);
+};
+
+// ---------------------------------------------------------------- payment before the service
+/** The service itself says whether it waits for payment: never for an admitted or emergency patient, nor for an urgent request. */
+export const WAITS_PAYMENT: { label: Bi; tone: Tone } = { label: 'Waits for payment|Attend le paiement', tone: 'warn' };
+const NOT_PAID: Bi = 'Not paid yet: send the patient to the cashier|Pas encore payé : envoyez le patient à la caisse';
+const NO_PRICE: Bi = 'No price yet: the cashier must price it|Pas encore de prix : la caisse doit le fixer';
+const HELD: Record<string, Bi> = { NOT_PAID, UNPAID: NOT_PAID, PART_PAID: 'Paid in part: send the patient to the cashier for the rest|Payé en partie : envoyez le patient à la caisse pour le reste', NO_PRICE, NOT_CHARGED: NO_PRICE };
+/** Why the test waits, or that nothing holds it. Empty when the service sends no payment facts. */
+export const payment = (x: R, lang: Lang): string => {
+  if (x.paymentHolds === true) return say(HELD[s(x.paymentState)] ?? 'Ask the cashier|Demandez à la caisse', lang);
+  return s(x.paymentState) === 'PAID' ? say('Paid|Payé', lang) : x.paysLater === true ? say('Pays later: do not wait for payment|Paie plus tard : n’attendez pas le paiement', lang) : '';
 };

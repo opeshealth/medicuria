@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {existsSync,readFileSync,readdirSync} from "node:fs";
 import {join} from "node:path";
-import {fullAddress,installPlainAddress,linkAddress,RECORD_ADDRESS_PAGES,splitAddress} from "../apps/web/lib/patient-context/plain-address.ts";
+import {fullAddress,installPlainAddress,linkAddress,pageRefreshed,RECORD_ADDRESS_PAGES,splitAddress} from "../apps/web/lib/patient-context/plain-address.ts";
 
 const A="11111111-1111-4111-8111-111111111111",B="22222222-2222-4222-8222-222222222222",ORIGIN="https://medicuria.hospital";
 const TRIAGE="/workforce/triage/triage-assessment",OPEN=TRIAGE+"?open=record";
@@ -103,6 +103,30 @@ test("a jump to a part of the page keeps the record for a refresh",()=>{
  t.hash("app-content");
  assert.equal(t.bar(),OPEN+"#app-content");assert.equal(t.history.state.__NA,true);
  inTab(t,()=>assert.equal(fullAddress().search,"?case="+A));
+});
+
+test("a kept record comes back after a refresh of that page only: never for a typed address or a menu item",()=>{
+ const real=Object.getOwnPropertyDescriptor(globalThis,"performance"),load=(type,at)=>Object.defineProperty(globalThis,"performance",{configurable:true,value:{getEntriesByType:()=>[{type,name:ORIGIN+at}]}});
+ const t=tab(TRIAGE);
+ try{
+  load("navigate",TRIAGE);assert.equal(inTab(t,pageRefreshed),false,"typed or shared");
+  load("back_forward",TRIAGE);assert.equal(inTab(t,pageRefreshed),false);
+  load("reload",TRIAGE);assert.equal(inTab(t,pageRefreshed),true);
+  assert.equal(inTab(t,pageRefreshed),false,"a later step of the same page load");
+ }finally{Object.defineProperty(globalThis,"performance",real);}
+});
+
+test("the plain address of every one-record page names nobody and reads nothing",()=>{
+ const web=new URL("../apps/web/",import.meta.url),read=p=>readFileSync(new URL(p,web),"utf8");
+ for(const base of RECORD_ADDRESS_PAGES){
+  const page=read("app"+base+"/record/page.tsx");
+  assert.match(page,/export default function Page\(\)\{return <RecordNotChosen kind="[a-zA-Z]+" title=\{TITLE\}\/>;\}/,base);
+  assert.doesNotMatch(page,/fetch|cookies|searchParams|redirect/,base);
+ }
+ const none=read("components/record-detail/RecordNotChosen.tsx");
+ assert.match(none,/data-record-none/);assert.doesNotMatch(none,/fetch|useLoad|sessionStorage|localStorage|useEffect/);
+ assert.match(read("components/triage/TriageAssessmentWorkspace.tsx"),/if\(!refreshed\)\{keepCase\(""\);return;\}/);
+ assert.doesNotMatch(read("components/nutrition/ui.tsx"),/sessionStorage/);
 });
 
 test("every shortened record address is a page, and pages read the address through fullAddress",()=>{

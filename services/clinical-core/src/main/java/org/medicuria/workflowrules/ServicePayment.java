@@ -4,6 +4,7 @@ import java.sql.*;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
+import org.medicuria.safety.HospitalDay;
 import org.medicuria.safety.SafetyAudit;
 import org.medicuria.safety.SafetyRefused;
 import org.medicuria.safety.ServiceReader;
@@ -132,11 +133,17 @@ public final class ServicePayment {
  public static String reason(String raw){return raw==null||raw.isBlank()?null:raw.strip();}
  public static boolean validReason(String reason){return reason==null||reason.length()>=3&&reason.length()<=500&&reason.chars().noneMatch(ch->ch<0x20&&ch!='\n');}
 
- /** In a bed now, or an emergency (V1249). */
+ /** Tells patient_pays_later the hospital's time zone for this transaction: an ordinary visit on a later day of the hospital ends an emergency (V1388). */
+ public static void inHospitalDay(Connection c,TrustedAccessContext a)throws SQLException{
+  String zone=HospitalDay.zone(a).getId();
+  try(PreparedStatement s=c.prepareStatement("SELECT set_config('medicuria.zone',?,true)")){s.setQueryTimeout(5);s.setString(1,"Z".equals(zone)?"UTC":zone);s.execute();}
+ }
+ /** In a bed now, the newborn of a mother in a bed now, or an emergency (V1249, V1388). */
  public static boolean paysLater(Connection c,TrustedAccessContext a,UUID patient)throws SQLException{return paysLater(c,a,List.of(patient)).contains(patient);}
  public static Set<UUID> paysLater(Connection c,TrustedAccessContext a,Collection<UUID> patients)throws SQLException{
   Set<UUID> out=new HashSet<>();
   if(patients.isEmpty())return out;
+  inHospitalDay(c,a);
   try(PreparedStatement s=c.prepareStatement("SELECT p FROM unnest(?::uuid[]) p WHERE patient_pays_later(?,?,p)")){
    s.setQueryTimeout(5);s.setArray(1,c.createArrayOf("uuid",new LinkedHashSet<>(patients).toArray()));s.setObject(2,a.tenantId());s.setObject(3,a.facilityId());
    try(ResultSet r=s.executeQuery()){while(r.next())out.add(r.getObject(1,UUID.class));}
@@ -145,6 +152,7 @@ public final class ServicePayment {
  }
  /** The same for one order: also when it was written during an emergency that has ended since. */
  public static boolean paysLater(Connection c,TrustedAccessContext a,UUID patient,Instant ordered)throws SQLException{
+  inHospitalDay(c,a);
   try(PreparedStatement s=c.prepareStatement("SELECT patient_pays_later(?,?,?,?)")){
    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,patient);s.setTimestamp(4,Timestamp.from(ordered));
    try(ResultSet r=s.executeQuery()){return r.next()&&r.getBoolean(1);}

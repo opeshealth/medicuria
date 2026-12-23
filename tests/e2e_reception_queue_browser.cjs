@@ -19,6 +19,7 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const { setShellLanguage } = require("./helpers/shell-lang.cjs");
+const { proveIdentity } = require("./helpers/prove-identity.cjs");
 const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
 const drawnNav = require("./helpers/drawn-module-nav.cjs");
 const { releaseArrival } = require("./helpers/release-arrival.cjs");
@@ -186,8 +187,7 @@ async function ensureAppointment(page, lang, s) {
   await setLang(page, lang);
   const f = page.locator('[data-reception-form="book"]');
   await f.waitFor({ timeout: 15000 });
-  await f.getByLabel(t.proof, { exact: true }).selectOption("3");
-  await f.getByLabel(t.proofDob, { exact: true }).fill(DOB);
+  await proveIdentity(f, t, DOB);
   await f.getByLabel(t.service, { exact: true }).selectOption(res.json.id);
   await f.getByLabel(t.date, { exact: true }).fill(day);
   await f.getByLabel(t.time, { exact: true }).fill("09:00");

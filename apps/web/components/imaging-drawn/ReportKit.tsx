@@ -72,7 +72,7 @@ export function EchoMeasurements({group,lang,requestId,saved,acquired,onSaved}:{
   setBusy(true);setNotice(null);
   const r=await imaging<Record<string,unknown>>("POST","requests/"+requestId+"/measurements",{commandId:command.current.id,group,items});
   setBusy(false);
-  if(r.ok||(r.status>0&&r.status<500))command.current=null;
+  if(r.ok||(r.status>0&&r.status<500&&r.status!==401))command.current=null;
   if(!r.ok){setNotice({ok:false,text:(fr?"Refusé : ":"Refused: ")+(imagingMessage(r.error,lang)??serverMessage(r.error,lang))});return;}
   setValues({});setNotice({ok:true,text:fr?"Mesures enregistrées.":"Measurements saved."});onSaved?.();
  };

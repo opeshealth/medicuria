@@ -17,3 +17,19 @@ test('a missing or unprotected address never starts a sign-in', () => {
 test('no hospital address, demo switch or test name is fixed in the build files', () => {
   for (const f of ['eas.json', 'app.json', 'app.config.js', 'src/medicuria/config.ts']) assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/^\s*(\/\/|\*).*$/gm, ''), /medicuria\.com|saintpadrepio|synthetic|DEMO": ?"1/i, f);
 });
+test('one version number everywhere, and updates over the air only reach phones with that same version', async () => {
+  const read = (f) => JSON.parse(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
+  const { expo } = read('app.json');
+  const lock = read('package-lock.json');
+  assert.deepEqual([read('package.json').version, lock.version, lock.packages[''].version], [expo.version, expo.version, expo.version]);
+  assert.equal(expo.runtimeVersion.policy, 'appVersion');
+  const { createRequire } = await import('node:module');
+  const make = createRequire(import.meta.url)('../app.config.js');
+  const before = process.env.APP_OUTSIDE_UPDATES;
+  try {
+    process.env.APP_OUTSIDE_UPDATES = '1';
+    assert.equal(make({ config: expo }).updates.url, expo.updates.url);
+    delete process.env.APP_OUTSIDE_UPDATES;
+    assert.equal(make({ config: expo }).updates.enabled, false);
+  } finally { if (before === undefined) delete process.env.APP_OUTSIDE_UPDATES; else process.env.APP_OUTSIDE_UPDATES = before; }
+});

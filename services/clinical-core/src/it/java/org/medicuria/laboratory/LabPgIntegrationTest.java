@@ -1271,6 +1271,93 @@ final class LabPgIntegrationTest {
   try (Connection c = admin()) { LabFixture.exec(c, "INSERT INTO consultation_arrival_settings(tenant_id,facility_id,version,command_id,reason_code,changed_by,changed_at,options) VALUES(?,?,1,?,'HOSPITAL_POLICY',?,now(),'{\"emergencyPaysLaterHours\":100}'::jsonb)", fx.tenant, fx.fac, UUID.randomUUID(), tech); }
   assertTrue(later(old, null));
  }
+ /** V1388: the triage nurse's mark counts, with or without a ticket; the case store itself is filled here by hand, its writer is tested with triage. */
+ @Test void anEmergencyMarkedAtTriageIsTreatedBeforePaying() throws Exception {
+  ready();
+  UUID marked = fx.patient(), kase = triageCase(marked);
+  arrival(marked, "NEW_PROBLEM", "SEND_TO_CASHIER", 2);
+  assertFalse(later(marked, null), "an ordinary outpatient pays first");
+  mark(marked, kase, 2, true);
+  assertTrue(later(marked, null), "marked at triage, no ticket");
+  mark(marked, kase, 3, false);
+  assertFalse(later(marked, null), "the nurse withdrew the mark");
+  mark(marked, kase, 4, true);
+  assertTrue(later(marked, null));
+  outcome(kase, marked, "DISCHARGED", 0);
+  assertFalse(later(marked, null), "the visit has ended");
+  UUID ticket = fx.patient(), other = fx.patient();
+  arrival(ticket, "NEW_PROBLEM", "SEND_TO_CASHIER", 1);
+  queued(ticket, true);
+  queued(other, false);
+  assertTrue(later(ticket, null), "the ticket says emergency");
+  assertFalse(later(other, null), "an ordinary ticket pays first");
+ }
+ /** V1388: a newborn is treated like its mother while she holds a bed; an older child of an admitted mother pays first. */
+ @Test void anAdmittedPatientAndHerNewbornAreTreatedBeforePaying() throws Exception {
+  ready();
+  UUID mother = fx.patient(), baby = fx.patient(), older = fx.patient(), otherMother = fx.patient(), otherBaby = fx.patient();
+  newborn(baby, mother, 1);
+  newborn(older, mother, 24 * 400);
+  newborn(otherBaby, otherMother, 1);
+  assertFalse(later(baby, null), "nobody is admitted yet");
+  UUID stay = bed(mother);
+  assertTrue(later(mother, null));
+  assertTrue(later(baby, null));
+  assertFalse(later(older, null), "born long before this stay");
+  assertFalse(later(otherBaby, null), "its own mother is not admitted");
+  try (Connection c = admin()) { LabFixture.exec(c, "UPDATE bed_assignments SET released_at=now(),released_by=?,release_reason='ASSIGNED_IN_ERROR',release_command_id=? WHERE assignment_id=?", tech, UUID.randomUUID(), stay); }
+  assertFalse(later(mother, null));
+  assertFalse(later(baby, null), "the mother has left the bed");
+ }
+ /** V1388: 23:30 UTC is already the next day in Douala. An ordinary visit registered later that same hospital day does not end the emergency. */
+ @Test void theDayThatEndsAnEmergencyIsTheDayOfTheHospital() throws Exception {
+  ready();
+  UUID patient = fx.patient();
+  try (Connection c = admin()) {
+   LabFixture.exec(c, "INSERT INTO m03_emergency_intakes(tenant_id,facility_id,command_id,patient_id,case_id,arrival_mode,request_fingerprint,registered_by,created_at) VALUES(?,?,?,?,?,'WALK_IN',?,?,timestamptz '2026-12-01 23:30:00+00')", fx.tenant, fx.fac, UUID.randomUUID(), patient, UUID.randomUUID(), new byte[32], tech);
+  }
+  arrival(patient, "NEW_PROBLEM", "SEND_TO_CASHIER", 0);
+  try (Connection c = admin()) { LabFixture.exec(c, "UPDATE consultation_arrivals SET service_day=date '2026-12-02',recorded_at=timestamptz '2026-12-02 08:00:00+00' WHERE patient_id=?", patient); }
+  assertTrue(inEmergency(patient, "Africa/Douala"));
+  assertFalse(inEmergency(patient, "UTC"), "the same rows on the UTC day");
+ }
+ private boolean inEmergency(UUID patient, String zone) throws Exception {
+  try (Connection c = admin()) {
+   c.setAutoCommit(false);
+   try (PreparedStatement z = c.prepareStatement("SELECT set_config('medicuria.zone',?,true)")) { z.setString(1, zone); z.execute(); }
+   try (PreparedStatement s = c.prepareStatement("SELECT patient_in_emergency(?,?,?,timestamptz '2026-12-02 09:00:00+00')")) {
+    s.setObject(1, fx.tenant); s.setObject(2, fx.fac); s.setObject(3, patient);
+    try (ResultSet r = s.executeQuery()) { r.next(); return r.getBoolean(1); }
+   } finally { c.rollback(); }
+  }
+ }
+ private UUID triageCase(UUID patient) throws Exception {
+  UUID kase = UUID.randomUUID();
+  try (Connection c = admin()) { LabFixture.exec(c, "INSERT INTO medicuria_triage_secure_cases_quarantine(tenant_id,facility_id,patient_id,case_id,revision,encryption_key_id,encrypted_snapshot,state_digest,updated_at) VALUES(?,?,?,?,1,'synthetic',?,repeat('0',64),now())", fx.tenant, fx.fac, patient, kase, new byte[64]); }
+  return kase;
+ }
+ private void mark(UUID patient, UUID kase, int revision, boolean emergency) throws Exception {
+  try (Connection c = admin()) { LabFixture.exec(c, "INSERT INTO triage_emergency_changes(tenant_id,facility_id,patient_id,case_id,revision,emergency) VALUES(?,?,?,?,?,?)", fx.tenant, fx.fac, patient, kase, revision, emergency); }
+ }
+ private void queued(UUID patient, boolean emergency) throws Exception {
+  UUID point = UUID.randomUUID();
+  try (Connection c = admin()) {
+   LabFixture.exec(c, "INSERT INTO consultation_points(tenant_id,facility_id,point_id,command_id,code,name_en,name_fr,qr_token,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,gen_random_uuid(),?,'Synthetic','Synthetic',substr(md5(random()::text)||md5(random()::text),1,43),?,now(),?,now())", fx.tenant, fx.fac, point, "P" + point.toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT), tech, tech);
+   LabFixture.exec(c, "INSERT INTO consultation_queue_entries(tenant_id,facility_id,entry_id,patient_id,point_id,source,emergency,queued_at,created_by,updated_by,updated_at) VALUES(?,?,?,?,?,'TRIAGE',?,now(),?,?,now())", fx.tenant, fx.fac, UUID.randomUUID(), patient, point, emergency, tech, tech);
+  }
+ }
+ private void newborn(UUID baby, UUID mother, int hoursAgo) throws Exception {
+  try (Connection c = admin()) { LabFixture.exec(c, "INSERT INTO patient_provisional_reasons(tenant_id,facility_id,patient_id,reason,mother_patient_id,recorded_by,recorded_at) VALUES(?,?,?,'NEWBORN',?,?,now()-make_interval(hours=>?))", fx.tenant, fx.fac, baby, mother, tech, hoursAgo); }
+ }
+ private UUID bed(UUID patient) throws Exception {
+  UUID ward = UUID.randomUUID(), bed = UUID.randomUUID(), stay = UUID.randomUUID();
+  try (Connection c = admin()) {
+   LabFixture.exec(c, "INSERT INTO ward_units(tenant_id,facility_id,ward_id,ward_code,ward_name,status,created_at) VALUES(?,?,?,?,'Synthetic ward','ACTIVE',now())", fx.tenant, fx.fac, ward, "W" + ward.toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT));
+   LabFixture.exec(c, "INSERT INTO ward_beds(tenant_id,facility_id,bed_id,ward_id,bed_code,status,created_at) VALUES(?,?,?,?,'B1','IN_SERVICE',now())", fx.tenant, fx.fac, bed, ward);
+   LabFixture.exec(c, "INSERT INTO bed_assignments(tenant_id,facility_id,assignment_id,command_id,bed_id,encounter_id,patient_id,assigned_at,assigned_by) VALUES(?,?,?,gen_random_uuid(),?,gen_random_uuid(),?,now()-interval '1 hour',?)", fx.tenant, fx.fac, stay, bed, patient, tech);
+  }
+  return stay;
+ }
  private boolean later(UUID patient, Integer orderedHoursAgo) throws Exception {
   return "true".equals(scalar("SELECT patient_pays_later(?,?,?,now()-make_interval(hours=>?::integer))::text", fx.tenant, fx.fac, patient, orderedHoursAgo));
  }

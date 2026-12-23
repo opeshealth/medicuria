@@ -1,4 +1,5 @@
 "use client";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {BedMark} from "../ui/BedMark";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
@@ -233,7 +234,8 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
  const load=useCallback(async()=>{
   const r=await bff<{wards:Ward[];asOf?:string;bedProjection?:BedProjection}>("beds","GET","occupancy");
   if(r.ok){const readAt=Date.now();setWards(r.data.wards);setSource({asOf:r.data.asOf,bedProjection:r.data.bedProjection,readAt});setTick(readAt);setState("ready");}
-  else{setWards([]);setWard("");setBeds([]);setBed(null);setSource(null);setNotice(serverMessage(r.error,lang));setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
+  else if(r.status===401){setNotice(serverMessage(r.error,lang));setState(stayOpen("ready","signin"));}
+  else{setWards([]);setWard("");setBeds([]);setBed(null);setSource(null);setNotice(serverMessage(r.error,lang));setState(r.status===403?"forbidden":"error");}
  },[lang]);
 
  useEffect(()=>{void load();},[load]);
@@ -302,7 +304,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
   try{
    const key=intent?commandFor(intent):undefined;
    const r=await bff<Record<string,unknown>>("beds","POST",route,{body,...(key?{idempotencyKey:key}:{})});
-   if(intent&&(r.ok||(r.status>0&&r.status<500)))delete intents.current[intent];
+   if(intent&&(r.ok||(r.status>0&&r.status<500&&r.status!==401)))delete intents.current[intent];
    if(!r.ok){
     if(isDischargeWait(r.error)&&route.startsWith("release/"))setClearanceBlocked({route,body:body as Record<string,unknown>,code:r.error});
     setNotice(t.denied+(BED_REFUSED[r.error]?.[lang]??serverMessage(r.error,lang)));
@@ -620,7 +622,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
 
   return <div lang={lang} data-screen-id={screen}><WardShell>
   {drawnBoard}
-  <section className={styles.root+" "+drawnStyles.page}>
+  <section className={styles.root+" "+drawnStyles.page+" "+bb.lowerPart}>
   {ward&&bedView==="rounds"&&activeWard&&<div className="cx-card"><WardRoundsPanel
     wardId={activeWard.wardId}
     wardLabel={wardTitle(activeWardInfo?.wardNumber,activeWard.ward,activeWard.name)}

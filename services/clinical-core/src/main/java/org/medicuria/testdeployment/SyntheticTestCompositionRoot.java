@@ -205,6 +205,11 @@ public final class SyntheticTestCompositionRoot {
   // The end of a stay ends its medicines and closes the visit in the same transaction.
   var stayEnding=org.medicuria.facility.api.StayEnding.of(new org.medicuria.medication.MedicationStayEnding(a->()->scoped.forActor(a).open(),medicationServices),new org.medicuria.longitudinal.StayVisits(persistence));
   adtHandler.withStayEnding(stayEnding);deathConfirmations.withStayEnding(stayEnding);
+  // The records office records deaths too: the medicines stop there as on the ward.
+  registry.recordedDeaths(new org.medicuria.registration.api.RecordedDeaths(){
+   @Override public void stopOrders(java.sql.Connection c,org.medicuria.security.TrustedAccessContext a,java.util.UUID command,java.util.UUID patient,java.time.Instant now)throws java.sql.SQLException{stayEnding.stopMedicines(c,a,command,patient,null,true,now);}
+   @Override public void committed(org.medicuria.security.TrustedAccessContext a,java.util.UUID patient){stayEnding.afterCommit(a,patient);}
+  });
   var medication=new org.medicuria.medication.MedicationHttpHandler(bearer,a->()->scoped.forActor(a).open(),medicationServices,medicationGate,moduleClock).withServicePayment(servicePayment);
   // As in ProductionCompositionRoot: M08 assesses the prescriptions in force again right after an allergy change or a recorded dose.
   var allergies=new org.medicuria.allergy.AllergyHttpHandler(bearer,a->()->scoped.forActor(a).open(),moduleClock,new org.medicuria.safety.ModuleGate("M07",env::apply),
@@ -384,7 +389,7 @@ public final class SyntheticTestCompositionRoot {
   // V710/V711 emergency case events and settings, same handler as production.
   var emergencyCaseEvents=new org.medicuria.triage.EmergencyCaseEventHttpHandler(bearer,a->new org.medicuria.triage.EmergencyCaseEvents(()->scoped.forActor(a).open()),evidence::resolve,
     (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),patientFacts,
-    a->new org.medicuria.triage.EmergencySettings(()->scoped.forActor(a).open()),facilityZone::of,clock).closingWith(new org.medicuria.triage.TriageOutcomeClosure(triagePort));
+    a->new org.medicuria.triage.EmergencySettings(()->scoped.forActor(a).open()),facilityZone::of,clock).closingWith(new org.medicuria.triage.TriageOutcomeClosure(triagePort)).withStayEnding(stayEnding);
   var consultationPatients=new org.medicuria.triage.ConsultationPatientSummaryHttpHandler(bearer,eligibility::store,patientFacts,identifierStore,evidence::resolve,clock);
   var triageIntake=new org.medicuria.triage.TriageIntakeHttpHandler(bearer,triageEvidence,coordinator,clock);
   var triageRead=new org.medicuria.triage.TriageReadHttpHandler(bearer,triageEvidence,reader,clock)

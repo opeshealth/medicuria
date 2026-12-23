@@ -5,7 +5,7 @@ import { VITAL_CODES, type Reading } from '../../../vitalsFix/api';
 import type { Bi } from '../../spec';
 import type { Ctx, FormWire, ScreenMap, Tone, WireRow } from '../types';
 import { hospitalToday, isoDate, join, num, showDate, showDateTime, showSex, showTime, stepKey } from '../util';
-import { ageOf, by, doc, int, myVisits, onVisit, openVisit, opens, PATIENT, people, profile, rawOf, readOnce, refuse, rows, say, sent, status, str, told, visitPath, words, type Raw } from './common';
+import { ageOf, by, doc, int, myVisits, numbersOf, onVisit, openVisit, opens, PATIENT, people, profile, rawOf, readOnce, refuse, rows, say, sent, status, str, told, visitPath, words, type Raw } from './common';
 
 // ---------------------------------------------------------------- patients in line
 
@@ -15,6 +15,7 @@ const QUEUE: Record<string, [Bi, Tone]> = {
 export const queue = (params: Record<string, string> = {}) => mx.get<{ entries?: Raw[] }>('clinical', 'triage/consultation-queue', params).then((r) => rows(r.entries));
 const paused = (r: Raw) => str(r.state) === 'IN_CONSULTATION' && !!r.pausedReason;
 export async function queueRows(entries: Raw[], ctx: Ctx): Promise<WireRow[]> {
+  numbersOf(entries);
   const who = await people(entries.map((r) => r.patientId), ctx);
   return entries.map((r) => ({
     id: str(r.entryId), title: who(r.patientId).name,

@@ -194,3 +194,8 @@
  .root.root:global(.dw-7) :global(.fsel){white-space:nowrap;overflow-wrap:normal}
  .root.root:global(.dw-7) :global(.fsel :is(input,select)){flex:1 1 0;min-inline-size:0;max-inline-size:100%}
 }
+
+/* Bars: the drawing's last rule writes the figure in <b> and clears its colour; the fill of these bars is a <b> inside the track, so it keeps the drawn navy. */
+.root.root :global(.bars)>div>i>b{block-size:100%;min-inline-size:0;background:var(--navy)}
+/* A phone: the search box and the list tools are full 48px controls, also when switched off. */
+@media(max-width:900px){.root.root :global(.listtools .b){min-block-size:var(--control-height-touch)}}

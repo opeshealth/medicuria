@@ -174,7 +174,7 @@ const soon = (d: string) => new Date(d).getTime() - Date.now() < 90 * 864e5;
 
 // ---------- lab (Medicuria clinical-core, /clinical/lab/*) ----------
 
-type MxOrderRow = { orderId: string; patientId: string; priority: string; indication: string | null; status: string; requestedAt: string | null; testCodes?: string[]; tests?: string[] };
+type MxOrderRow = { orderId: string; patientId: string; priority: string; indication: string | null; status: string; requestedAt: string | null; testCodes?: string[]; tests?: string[]; paymentState?: string | null; paymentHolds?: boolean | null };
 type MxSpecimen = { specimenId: string; accessionNo: string | null; status: string; collectedAt: string | null };
 type MxResult = { resultId: string; specimenId: string | null; testCode: string; analyteCode: string; valueNumeric: number | string | null; valueText: string | null; interpretation: string | null; status: string };
 type MxReport = { reportId: string; releasedAt: string | null };
@@ -221,6 +221,8 @@ function toOrder(o: MxOrderRow, results: MxResult[], reports: MxReport[], specim
   return {
     number: o.orderId, status: o.status.toLowerCase(), priority: o.priority.toLowerCase(), clinical_notes: o.indication ?? null,
     queue_id: null, ticket: null, patient: null, ordered_by: null, items, created_at: o.requestedAt,
+    // Said by the service only while the sample is awaited; a patient who may pay later is not shown as unpaid.
+    payment_status: o.paymentHolds === true ? 'unpaid' : o.paymentState === 'PAID' ? 'paid' : null,
   };
 }
 

@@ -122,6 +122,13 @@ public final class ConsultationHttpHandler implements HttpHandler {
  }
  private static String match(Map<String,Object> b,String k,String regex){if(!(b.get(k) instanceof String s)||!s.matches(regex))throw new IllegalArgumentException(k);return s;}
  private static UUID id(Map<String,Object> b,String k){return UUID.fromString(match(b,k,U));}
+ /** A list of at most {@code max} different identifiers. */
+ private static List<UUID> ids(Map<String,Object> b,String k,int max){
+  if(!(b.get(k) instanceof List<?> l)||l.size()>max)throw new IllegalArgumentException(k);
+  var out=new LinkedHashSet<UUID>();
+  for(Object v:l)if(!(v instanceof String s)||!s.matches(U)||!out.add(UUID.fromString(s)))throw new IllegalArgumentException(k);
+  return List.copyOf(out);
+ }
  private static int revision(Map<String,Object> b){if(!(b.get("expectedRevision") instanceof Long n)||n<1||n>Integer.MAX_VALUE)throw new IllegalArgumentException("expectedRevision");return n.intValue();}
  private static void fields(Map<String,Object> b,Set<String> required,String... optional){
   var all=new HashSet<>(required);all.addAll(List.of(optional));
@@ -437,13 +444,16 @@ public final class ConsultationHttpHandler implements HttpHandler {
   send(x,200,map("entryId",e.entryId(),"state",e.state(),"pointId",e.pointId(),"pointNameEn",e.pointNameEn(),"pointNameFr",e.pointNameFr()),rid);
  }
  private void act(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,UUID entryId,Map<String,Object> b,Instant now,UUID rid)throws IOException{
-  fields(b,Set.of("action","expectedRevision"),"reason","commandId","pointId");
+  fields(b,Set.of("action","expectedRevision"),"reason","commandId","pointId","seenCriticalResults");
   String action=match(b,"action","CALL|NO_ANSWER|START|COMPLETE|REMOVE|PAUSE|RESUME|SENT_IN|TAKE_OVER|RETURN|SEND_TO");
   // Starting and finishing a consultation is the receiving clinician's act, at a point they are assigned to. Running the waiting room
   // (call, no answer, remove) is also open to whoever manages the queue.
   boolean clinicians=action.equals("START")||action.equals("COMPLETE")||action.equals("PAUSE")||action.equals("RESUME")||action.equals("SEND_TO")||action.equals("TAKE_OVER");
   if(action.equals("SEND_TO")!=(b.get("pointId")!=null))throw new IllegalArgumentException("pointId");
   UUID target=b.get("pointId")==null?null:id(b,"pointId");
+  // The critical results the doctor ticked "I have seen it" for. Only a finish carries them; leaving them out never stops it, the audit then says so.
+  List<UUID> seen=b.get("seenCriticalResults")==null?List.of():ids(b,"seenCriticalResults",50);
+  if(!seen.isEmpty()&&!action.equals("COMPLETE"))throw new IllegalArgumentException("seenCriticalResults");
   String reason=b.get("reason")==null?null:text(b,"reason",1,200);
   if((action.equals("REMOVE")||action.equals("PAUSE")||action.equals("TAKE_OVER"))&&reason==null)throw new IllegalArgumentException("reason");
   UUID command=b.get("commandId")==null?null:id(b,"commandId");
@@ -451,7 +461,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
   // A repeat after a lost reply is answered first, from the stored answer: only to the person who made the request, for the same ticket and
   // the same request, so it tells them nothing they were not already told. It must not fail because the ticket, their assignment or their
   // permissions changed after the action was carried out. Anything else goes through every check below.
-  var repeat=db.replayed(a,entryId,action,expected,reason,target,command);
+  var repeat=db.replayed(a,entryId,action,expected,reason,target,seen,command);
   if(repeat.isPresent()){
    var first=repeat.get();
    send(x,200,map("entryId",entryId,"state",first.state(),"revision",first.revision(),"encounterId",first.encounterId(),"replay",first.replay()),rid);
@@ -469,7 +479,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
   UUID visit=null;
   var open=opener;
   if(action.equals("START")&&open!=null&&current.revision()==expected&&(current.state().equals("WAITING")||current.state().equals("CALLED")))visit=open.open(a,current,db.finishedVisits(current),now);
-  var done=db.act(a,entryId,action,expected,reason,command,visit,target,now);
+  var done=db.act(a,entryId,action,expected,reason,command,visit,target,seen,now);
   if(action.equals("COMPLETE")&&open!=null&&!done.replay()&&done.encounterId()!=null&&!current.emergency()&&db.homeSettings().closeVisitAtFinish())open.finished(a,db.find(entryId),now);
   send(x,200,map("entryId",entryId,"state",done.state(),"revision",done.revision(),"encounterId",done.encounterId(),"replay",done.replay()),rid);
  }

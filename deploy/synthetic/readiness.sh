@@ -19,8 +19,10 @@ fi
 check() {
   local id status health code started age
   id=$(docker ps -aq --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=$1" --filter "label=com.docker.compose.oneoff=False" | head -n1)
-  # An update runs this step as a throwaway container (deploy/release/deploy.sh), so a stack made before it exists has none left to look at.
-  [ -n "$id" ] || [ "$1" != audit-links-init ] || { echo "run by the update"; return 0; }
+  # Two one-shot steps need no container of their own, and nothing waits for them to have one. With a container they are judged like the others.
+  #   audit-links-init     the update runs it as a throw-away container (deploy/release/deploy.sh)
+  #   job-clinicians-init  run by up.sh as a throw-away container or by the first start of the whole stack; an update never starts it, and live has it off
+  if [ -z "$id" ]; then case "$1" in audit-links-init|job-clinicians-init) echo "no container needed"; return 0 ;; esac; fi
   [ -n "$id" ] || { echo missing; return 2; }
   read -r status health code started <<<"$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} {{.State.ExitCode}} {{.State.StartedAt}}' "$id")"
   case "$1" in

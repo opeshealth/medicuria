@@ -99,14 +99,17 @@ const confirmDeath: FormWire = {
     { l: 'There is no sign of life|Il n’y a aucun signe de vie', ty: 'checkbox', req: true }, { l: 'Cause of death|Cause du décès', ty: 'text', req: true },
     { l: 'Manner of death|Circonstances du décès', ty: 'select', req: true, o: ['Natural|Naturelle', 'Accident|Accident', 'Violence|Violence', 'Not known|Inconnue'] },
     { l: 'Person present with you|Personne présente avec vous', ty: 'text', req: true, hint: 'Name of the colleague at the bedside.|Nom du collègue au chevet.' },
+    { l: 'The body goes to the mortuary|Le corps va à la morgue', ty: 'checkbox' },
   ],
   note: 'The time of death recorded is the moment you confirm.|L’heure enregistrée est celle de votre confirmation.', submitLabel: 'Confirm death|Confirmer le décès',
   async submit({ values, row, key, ctx }) {
     const { patientId, encounterId } = ids(row), manner = { Natural: 'NATURAL', Accident: 'ACCIDENT', Violence: 'VIOLENCE', 'Not known': 'UNKNOWN' }[values[4]];
+    // The mortuary's own list holds only the bodies sent to it.
+    const sentToMortuary = values[6] === 'yes';
     await told(ctx, () => mx.command('clinical', 'POST', 'clinical/death-confirmations', {
-      commandId: key, patientId, encounterId, identityConfirmed: values[0] === 'yes', examined: values[1] === 'yes', noSignsOfLife: values[2] === 'yes', causeDirect: values[3].trim(), manner, witnessName: values[5].trim(),
+      commandId: key, patientId, encounterId, identityConfirmed: values[0] === 'yes', examined: values[1] === 'yes', noSignsOfLife: values[2] === 'yes', causeDirect: values[3].trim(), manner, witnessName: values[5].trim(), sentToMortuary,
     }, key));
-    return sent('Death confirmed. The mortuary and the records office are told.|Décès confirmé. La morgue et les archives sont prévenues.');
+    return sent(sentToMortuary ? 'Death confirmed. The patient is on the mortuary’s list.|Décès confirmé. Le patient est sur la liste de la morgue.' : 'Death confirmed. The mortuary has not been told.|Décès confirmé. La morgue n’a pas été prévenue.');
   },
 };
 const moveBed: FormWire = {
@@ -174,7 +177,7 @@ const reportDeath: FormWire = {
   note: 'The doctor comes to confirm. Only a doctor confirms a death.|Le médecin vient confirmer. Seul un médecin confirme un décès.',
   check: (v) => ((hospitalInstant(typedDate(hospitalToday()), v[0]) ?? '') > new Date().toISOString() ? ['This time has not come yet today.|Cette heure n’est pas encore passée aujourd’hui.'] : []),
   async submit({ values, row, key, ctx }) {
-    await told(ctx, () => mx.command('clinical', 'POST', 'clinical/nursing/death-reports', { commandId: key, patientId: ids(row).patientId, foundAt: hospitalInstant(typedDate(hospitalToday()), values[0]), observations: values[1].trim(), colleaguePresent: values[2] === 'Yes' }, key));
+    await told(ctx, () => mx.command('clinical', 'POST', 'clinical/nursing/death-reports', { commandId: key, patientId: ids(row).patientId, foundAt: hospitalInstant(typedDate(hospitalToday()), values[0]), observations: values[1].trim(), colleaguePresent: values[2] === 'Yes' ? 'Yes / Oui' : 'No / Non' }, key));
     return sent('The doctor has been told and will come to confirm.|Le médecin est prévenu et vient confirmer.');
   },
 };

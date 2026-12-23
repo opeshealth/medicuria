@@ -30,3 +30,6 @@
  .root :global(.cx-pages) button{min-height:48px}
 }
 .root :global(.bars)>div>b{display:inline;height:auto;background:none;border-radius:0;font-weight:600;font-size:13px;white-space:nowrap;text-align:right}
+/* The drawing's own sheet comes later on some pages and took the filters back to 34px: 44px on a desktop, 48px on a phone. */
+.root.root :global(.cx-chips) button,.root.root :global(.cx-search) input{min-height:44px}
+@media(max-width:900px){.root.root :global(.cx-chips) button,.root.root :global(.cx-search) input{min-height:48px}}

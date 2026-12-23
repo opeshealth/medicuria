@@ -1,4 +1,5 @@
 "use client";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {pageLang,serverMessage} from "../../lib/clinical/server-message";
 import {LogIn,RefreshCw} from "lucide-react";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -40,7 +41,7 @@ export function useTemplates(){
  const [items,setItems]=useState<Item[]>([]);
  const load=useCallback(async()=>{
   try{setItems((await call<Item[]>("M31/items?limit=100")).filter(i=>i.recordType==="TEMPLATE"));setState("authorized");}
-  catch(e){const s=e instanceof OperationsError?e.status:0;setState(s===401?"signin":s===403?"forbidden":"unavailable");setNotice(message(e));}
+  catch(e){const s=e instanceof OperationsError?e.status:0;setState(s===401?stayOpen("authorized","signin"):s===403?"forbidden":"unavailable");setNotice(message(e));}
  },[]);
  useEffect(()=>{load();},[load]);
  return {state,notice,setNotice,items,load};

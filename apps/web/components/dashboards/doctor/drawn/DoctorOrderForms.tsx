@@ -46,7 +46,7 @@ export function HoldMedicineDrawer({lang,onClose}:{lang:Lang;onClose:()=>void}){
   setBusy(true);
   const r=await medicationCall("POST","transition/"+o.orderId,{commandId,...body});
   setBusy(false);
-  if(r.ok||(r.status>0&&r.status<500))delete pending.current[intent];
+  if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete pending.current[intent];
   setMsg(r.ok?t.saved:t.refused+r.error);
  };
  return <Drawer title={t.hold} onClose={onClose} lang={lang}>
@@ -80,7 +80,7 @@ export function TransfusionCheckDrawer({lang,onClose}:{lang:Lang;onClose:()=>voi
   setBusy(true);
   const r=await bloodApi<Unit>("POST","action/"+unit.unitId,{body:{...body,commandId}});
   setBusy(false);
-  if(r.ok||(r.status>0&&r.status<500))delete pending.current[intent];
+  if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete pending.current[intent];
   setMsg(r.ok?t.saved:r.error==="bedside_identity_mismatch"?t.mismatch:t.refused+r.error);
   setTick(n=>n+1);
  };

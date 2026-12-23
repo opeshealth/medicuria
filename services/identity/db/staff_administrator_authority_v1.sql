@@ -87,9 +87,9 @@ END $$;
 REVOKE ALL ON FUNCTION medicuria_identity.end_staff_job(uuid,uuid,uuid,uuid,uuid,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION medicuria_identity.end_staff_job(uuid,uuid,uuid,uuid,uuid,text) TO medicuria_identity_m33_screens_runtime;
 
--- EMERGENCY_REVIEW is of break_glass_review_notice_v1.sql: this file runs again at every update, and must accept the messages written since.
+-- EMERGENCY_REVIEW is of break_glass_review_notice_v1.sql, ACCESS_REVIEW of administration_settings_v1.sql: this file runs again at every update, and must accept the messages written since.
 ALTER TABLE medicuria_identity.staff_notices DROP CONSTRAINT IF EXISTS staff_notices_kind_check;
-ALTER TABLE medicuria_identity.staff_notices ADD CONSTRAINT staff_notices_kind_check CHECK(kind IN('REQUEST','DECISION','ENDED','EMERGENCY_REVIEW'));
+ALTER TABLE medicuria_identity.staff_notices ADD CONSTRAINT staff_notices_kind_check CHECK(kind IN('REQUEST','DECISION','ENDED','EMERGENCY_REVIEW','ACCESS_REVIEW'));
 
 -- INTERNAL, called by staff_command_done in the transaction of the request or decision: one row per person to tell.
 CREATE OR REPLACE FUNCTION medicuria_identity.staff_notify(p_cell uuid,p_fac uuid,p_event uuid,p_type text,p_by uuid,p_payload jsonb) RETURNS void LANGUAGE plpgsql SECURITY DEFINER

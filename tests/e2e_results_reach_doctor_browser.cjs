@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // SYNTHETIC-DATA ONLY. A laboratory result and an imaging report reach the doctor who asked, without searching: on My work ("Results to review"), in the
 // Results inbox and in the bell, whose link opens that one result. Acknowledging removes it. English on a desktop, French at 375 px, two patients.
+// Before that, the alert of triage: the nurse finds an emergency at the first look and the doctor's open page says so by itself, without a reload; the test
+// ordered for that patient is not held for the payment. Its steps stand alone: a failure there blocks nothing of the results, and the reverse.
 // The rule of payment is walked too: an outpatient pays at the cashier before the sample and the scan, and both are refused before that.
 // What the doctor and the cashier do is done on their screens. What only prepares it (registration, triage, the orders, the work of the laboratory and of
 // radiology) goes through the same web routes their screens call, each as the person whose job it is; it is listed as "prepared" in summary.json.
@@ -28,10 +30,12 @@ const HOME = "/workforce/doctor", INBOX = "/workforce/laboratory/critical-result
 const LAB = "/api/lab/proxy/", IMG = "/api/imaging/proxy/", BILL = "/api/billing-and-cashier/proxy/", QUEUE = "/api/clinical/triage/consultation/queue";
 // Sign-in names of the synthetic stack (deploy/synthetic/init/personas.catalog). The other doctor is a job account with the same job.
 const WHO = { reception: "registrar", nurse: "wardnurse", cashier: "cashier", doctor: "clinician", otherDoctor: "jobdoctor2", collector: "labtech", receiver: "labreceiver",
-  validator: "labverifier", radiographer: "imagingtech", radiologist: "imagingreporter", reportVerifier: "imagingverifier", feeMaker: "billingconfigmaker", feeChecker: "billingconfigchecker" };
+  validator: "labverifier", radiographer: "imagingtech", radiologist: "imagingreporter", reportVerifier: "imagingverifier", feeMaker: "billingconfigmaker", feeChecker: "billingconfigchecker",
+  routeProposer: "routeproposer", routeActivator: "routeactivator" };
 const POINT_CODE = "GENERAL_CONSULT_1"; // seed-demo-consultation-points.mjs
 const TEST = { code: "SYNTH-GLU", analyte: "GLU", unit: "mmol/L", value: "5.2" }, SCAN = { code: "SYN-CXR", name: "Chest X-ray", modality: "DX" };
 const PATIENTS = [{ lang: "en", view: DESKTOP, given: "Amina" + uniq }, { lang: "fr", view: PHONE, given: "Delphine" + uniq }].slice(0, FRENCH ? 2 : 1);
+const EMERGENCY = { lang: "en", given: "Estelle" + uniq }, TRIAGE = "/workforce/triage/triage-queue", ALERT = /a patient needs a doctor now/i, ROUTES = "/api/operations/proxy/connectors/M37/role-routes";
 const MARK = { en: /^Mark reviewed, then next$/, fr: /^Marquer comme lu, puis suivant$/ };
 
 class Blocked extends Error {}
@@ -52,7 +56,7 @@ async function until(what, probe, timeout = 90000, interval = 2000) {
 let browser = null, pointId = "";
 const sessions = new Map(), results = [];
 const prepared = ["registration, triage, consultation fee and start of the consultation", "the laboratory order and the imaging request", "sample, receipt, value, validation and release",
-  "scan, report, verification", "price of the scan (invented)"].map(x => x + ": through the web routes of the screens, as the person whose job it is");
+  "scan, report, verification", "price of the scan (invented)", "the name of the doctor who is told when nobody is on the rota"].map(x => x + ": through the web routes of the screens, as the person whose job it is");
 /** One signed-in page per person, language and width. */
 async function as(persona, lang = "en", viewport = DESKTOP) {
   const key = [persona, lang, viewport.width].join("|");
@@ -98,7 +102,8 @@ async function priceOfTheScan() {
   await call(WHO.feeChecker, "POST", `${BILL}config/service-tariffs/${encodeURIComponent(key)}/approve`, {}, "the approval of the price");
   return "price proposed by one person and approved by another";
 }
-async function consultationStarted(s) {
+/** Reception registers an ordinary outpatient who still has to pay, and sends the patient on to triage. */
+async function atReception(s) {
   const points = (await call(WHO.nurse, "GET", "/api/clinical/triage/consultation/points")).points || [];
   pointId = points.find(p => p.code === POINT_CODE)?.pointId || "";
   need(pointId, `the consultation point ${POINT_CODE} is not set up`);
@@ -109,18 +114,27 @@ async function consultationStarted(s) {
   const arrival = today.find(a => a.arrivalId === s.arrivalId);
   must(arrival, "the arrival is not in the list of today");
   await call(WHO.reception, "POST", `/api/clinical/triage/arrivals/${s.arrivalId}/identify`, { expectedRevision: arrival.revision, patientId: s.patientId, visitType: "NEW_PROBLEM", paymentIntent: "SEND_TO_CASHIER" }, "sending the patient on");
+}
+async function consultationStarted(s) {
+  await atReception(s);
   const out = await releaseArrival({ pageFor: persona => as(persona), arrivalId: s.arrivalId, patientId: s.patientId, pointId });
   must(out.released, `triage did not send the patient to the doctor: ${out.blockedReason}`);
+  await started(s);
+  return "an outpatient, registered today, is with the doctor";
+}
+async function started(s) {
   const mine = await call(WHO.doctor, "GET", QUEUE), entry = (mine.entries || mine.items || []).find(e => e.patientId === s.patientId);
   must(entry, "the patient is not in the doctor's queue");
   s.encounterId = (await command(WHO.doctor, `${QUEUE}/${entry.entryId}`, { action: "START", expectedRevision: entry.revision }, "starting the consultation")).encounterId;
   must(s.encounterId, "the consultation started without a visit");
-  return "an outpatient, registered today, is with the doctor";
 }
-async function ordered(s) {
+async function testOrdered(s) {
   need(s.encounterId, "the consultation did not start");
   const lab = await command(WHO.doctor, LAB + "orders", { patientId: s.patientId, encounterId: s.encounterId, priority: "ROUTINE", tests: [TEST.code], indication: "SYNTHETIC fever" }, "the laboratory order");
   s.orderId = lab.id || lab.orderId;
+}
+async function ordered(s) {
+  await testOrdered(s);
   const protocols = (await call(WHO.doctor, "GET", IMG + "config/screening-protocols")).items || [];
   const questions = protocols.find(p => p.configKey === SCAN.modality && p.status === "ACTIVE")?.content?.questions || [];
   s.requestId = (await command(WHO.doctor, IMG + "requests", { patientId: s.patientId, encounterId: s.encounterId, procedureSystem: "LOCAL", procedureCode: SCAN.code, procedureDisplay: SCAN.name, modalityCode: SCAN.modality,
@@ -203,6 +217,84 @@ async function radiologyReleases(s) {
   must((await messagesOf(s.requestId)).length === 1, "the doctor got more than one message for one report");
   s.imgOut = true;
   return "told once, when the report is verified";
+}
+
+/* ---------------- an emergency at the first look ---------------- */
+/** This stack has no staff accounts with a job, so the hospital names the doctor who is told when nobody is on the rota: one person proposes, another activates. */
+async function doctorIsAddressed() {
+  const token = (await (await as(WHO.doctor)).context().cookies(WEB)).find(c => c.name === "__Host-synq_ops_access")?.value || "";
+  const doctor = "staff:" + JSON.parse(Buffer.from(token.split(".")[1] || "e30", "base64url").toString("utf8")).sub;
+  const routes = await call(WHO.routeProposer, "GET", ROUTES, undefined, "the alert addresses");
+  if (routes.some(r => r.roleKey === "DOCTOR" && r.status === "ACTIVE" && r.escalationRef === doctor)) return "already set";
+  const { version } = await call(WHO.routeProposer, "POST", ROUTES, { roleKey: "DOCTOR", resourceIds: [randomUUID()], escalationRef: doctor, reason: "Doctor told when nobody is on the rota" }, "the proposal");
+  await call(WHO.routeActivator, "POST", ROUTES + "/activate", { roleKey: "DOCTOR", version }, "the activation");
+  return "proposed by one person and activated by another";
+}
+/** The doctor opens My work and leaves it open. The mark on the window is lost by any reload. */
+async function doctorWaits(at) {
+  const page = at(await as(WHO.doctor));
+  const read = page.waitForResponse(r => r.url().includes("/connectors/M37/inbox") && r.ok(), { timeout: 60000 });
+  read.catch(() => {});
+  await go(page, HOME);
+  await read.catch(() => { throw new Error("the page never read the doctor's messages"); });
+  await sleep(3000);
+  await page.evaluate(() => { window.__leftOpen = true; });
+  EMERGENCY.before = (await inbox()).map(i => i.item_id);
+  return `${EMERGENCY.before.length} message(s) before`;
+}
+async function emergencyAtFirstLook(at) {
+  const s = EMERGENCY, page = at(await as(WHO.nurse)), sent = [];
+  need(s.before, "the doctor's page is not open");
+  await atReception(s);
+  page.on("request", r => { if (r.method() === "POST" && r.url().includes("/api/clinical/triage/commands/")) { const b = r.postDataJSON(); sent.push(b.action + (b.action === "FIRST_LOOK" ? " " + b.text : "")); } });
+  await go(page, TRIAGE);
+  const row = page.locator("[data-nurse-triage-list] tbody tr").filter({ hasText: word(s) }).first();
+  await row.waitFor({ timeout: 60000 });
+  await row.locator("[data-nurse-triage-start]").click();
+  const card = page.locator("form[data-nurse-triage-card]");
+  await card.waitFor({ timeout: 30000 });
+  must(!sent.length, `opening the card already sent ${sent.join(", ")}`);
+  await card.locator("#nt-cc").fill("SYNTHETIC heavy bleeding from the arm");
+  await card.locator("#nt-ds").selectOption("bleeding");
+  await card.locator("#nt-al").selectOption("none");
+  if (await card.locator("#nt-pg option").count() > 1) await card.locator("#nt-pg").selectOption("no");
+  for (const [id, value] of Object.entries({ t: "36.8", sys: "118", dia: "76", hr: "88", rr: "18", o2: "98" })) await card.locator("#nt-" + id).fill(value);
+  await card.locator("#nt-oxygen").selectOption("ROOM_AIR");
+  const emergency = await card.locator("#nt-ac").evaluate(e => [...e.options].find(o => /emerg/i.test(o.text + " " + o.value))?.value || "");
+  must(emergency, "the card offers no emergency priority");
+  await card.locator("#nt-ac").selectOption(emergency);
+  await card.locator("#nt-to").selectOption(pointId);
+  await card.locator('button[type="submit"]').click();
+  await page.locator("[data-nurse-triage-toast]").filter({ hasText: "Triage signed" }).first().waitFor({ timeout: 60000 })
+    .catch(async () => { throw new Error(`the triage was not saved; the screen says "${oneLine((await page.locator("[data-nurse-triage-toast]").allInnerTexts()).join(" "))}"`); });
+  must(sent[0] === "FIRST_LOOK EMERGENCY" && sent.indexOf("ASSESSMENT_BEGIN") > 0, `the first look was not the first thing recorded: ${sent.join(", ")}`);
+  s.marked = true;
+  return sent.join(", ");
+}
+/** Nobody touches the doctor's page: the alert comes in front of the work, and is in the bell. */
+async function doctorIsTold(at) {
+  need(EMERGENCY.marked, "the nurse did not record the emergency");
+  const page = at(await as(WHO.doctor));
+  await page.locator("[data-new-critical]:visible").filter({ hasText: ALERT }).waitFor({ timeout: 150000 })
+    .catch(async () => { const n = (await inbox()).filter(i => !EMERGENCY.before.includes(i.item_id) && ALERT.test(i.title)).length; throw new Error(`the doctor's open page shows no alert; the doctor's messages hold ${n}`); });
+  await page.locator("[data-shell-notifications]:visible").first().click();
+  await page.locator('[role="dialog"] li button').filter({ hasText: ALERT }).first().waitFor({ timeout: 20000 });
+  must(await page.evaluate(() => window.__leftOpen === true), "the doctor's page was loaded again");
+  const fresh = (await inbox()).filter(i => !EMERGENCY.before.includes(i.item_id) && ALERT.test(i.title));
+  must(fresh.length === 1, `the doctor got ${fresh.length} messages for one emergency`);
+  return "in front of the work and in the bell, one message, the page never loaded again";
+}
+/** The ordinary outpatient of the next steps is held at the same place (03-unpaid), so the rule is on. */
+async function emergencyNotHeld() {
+  const s = EMERGENCY;
+  need(s.marked, "the nurse did not record the emergency");
+  await until("the emergency in the doctor's queue", async () => { const j = await call(WHO.doctor, "GET", QUEUE); return (j.entries || j.items || []).some(e => e.patientId === s.patientId); }, 60000);
+  await started(s);
+  await testOrdered(s);
+  const x = await until("the sample to collect", () => specimenOf(s), 30000);
+  const r = await api(await as(WHO.collector), "POST", `${LAB}specimens/${x.specimenId}/collect`, collectBody(x));
+  must(r.status < 300, `the sample of an emergency was held: ${r.status} ${r.json?.code || r.json?.error || ""}`);
+  return "a routine test, nothing paid, the sample is taken";
 }
 
 /* ---------------- the doctor ---------------- */
@@ -305,6 +397,11 @@ async function main() {
     args: ["--no-sandbox", `--host-resolver-rules=MAP web-synthetic.test 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC_PORT}`] });
   try {
     await step("00-price", "The scan has a price", priceOfTheScan);
+    await step("emergency-01-address", "the hospital says which doctor is told", doctorIsAddressed);
+    await step("emergency-02-doctor", "the doctor opens My work and leaves it open", doctorWaits);
+    await step("emergency-03-first-look", "the nurse finds an emergency at the first look and saves", emergencyAtFirstLook);
+    await step("emergency-04-alert", "the alert appears on the doctor's open page by itself", doctorIsTold);
+    await step("emergency-05-not-held", "the test of the emergency is not held for the payment", emergencyNotHeld);
     for (const s of PATIENTS) {
       const id = n => `${s.lang}-${n}`, name = s.lang === "fr" ? "French, 375 px: " : "";
       await step(id("01-visit"), name + "an outpatient is with the doctor", () => consultationStarted(s));

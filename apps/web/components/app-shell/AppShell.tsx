@@ -25,7 +25,8 @@ import {frenchRoleTitle} from "../../lib/app-shell/role-titles-fr.mjs";
 import {DrawnReception,DrawnSidebar,SidebarRoutes} from "./ShellControls";
 import {MORE_DRAWN_ICONS} from "./drawn-icons.mjs";
 import {DRAWN_LOGO} from "./drawn-logo.mjs";
-import {CurrentStaff} from "./CurrentStaff";
+import {CurrentFacility,CurrentStaff} from "./CurrentStaff";
+import {newPerson} from "../../lib/ui/forget-on-new-person";
 import {forgetSearchWords,searchAddress} from "../../lib/app-shell/search-words.ts";
 import {ViewerAccess,setViewerAccess} from "../../lib/app-shell/viewer-access";
 import {useMyDepartmentLink} from "./my-department-link";
@@ -211,14 +212,17 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  };
  // A changed session (another person, facility or set of permissions) clears what the open workbenches hold.
  const activeScope=state.signedIn?(state.scopeKey??state.user??""):null;
+ // The same person signing in again keeps what they typed; the lists still read again.
+ const scopeOwner=state.signedIn&&state.staffId?state.staffId+"/"+(state.facility??""):null,shownOwner=useRef<string|null>(null);
  useEffect(()=>{
+  const samePerson=scopeOwner!==null&&shownOwner.current===scopeOwner;if(scopeOwner)shownOwner.current=scopeOwner;
   try{
    if(!activeScope){sessionStorage.removeItem(SCOPE_STORE);return;}
    const previous=sessionStorage.getItem(SCOPE_STORE);
-   if(previous&&previous!==activeScope)window.dispatchEvent(new CustomEvent("medicuria:session-reset"));
+   if(previous&&previous!==activeScope)newPerson(samePerson);
    sessionStorage.setItem(SCOPE_STORE,activeScope);
   }catch{/* storage unavailable */}
- },[activeScope]);
+ },[activeScope,scopeOwner]);
  useEffect(()=>{const sync=()=>setOnline(navigator.onLine);sync();window.addEventListener("online",sync);window.addEventListener("offline",sync);return()=>{window.removeEventListener("online",sync);window.removeEventListener("offline",sync);};},[]);
  const refreshed=useRef(false);
  // The session cookie is SameSite=Strict, so the first page after the issuer's redirect arrives without it. The readable CSRF cookie
@@ -604,7 +608,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
     void oneAtATime(askSession).then(answer=>{
      if(!live||!lockedRef.current||lockingRef.current||lockMarkerPresent(document.cookie))return;
      const after=coverAfter(answer,staffId);
-     if(after==="open"){if(answer?.tag)takeTag(answer.tag);uncover();}else if(after==="reload")window.location.reload();else if(after==="ended")setLockEnded(true);
+     if(after==="open"){if(answer?.tag)takeTag(answer.tag);uncover();}else if(after==="reload"){newPerson();window.setTimeout(()=>window.location.reload(),50);}else if(after==="ended")setLockEnded(true);
     }).finally(()=>{asking=false;});
    }
   };
@@ -820,7 +824,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
     {/* The hospital seal, very faint, behind the workspace: it shows on the page background only (cards and tables are opaque), is not announced and is not printed. */}
     {/* Reception: only My work has the seal, and it draws its own (useHomeSeal); its inner pages are plain, as drawn. */}
     {state.signedIn&&onHome&&!receptionist&&<div className={styles.watermark} aria-hidden="true" data-workspace-seal><Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={480} id="workspace-seal"/></div>}
-    <ViewerAccess.Provider value={state.signedIn?state.statuses:null}><SidebarRoutes.Provider value={sidebarRoutes}><DrawnSidebar.Provider value={state.signedIn}><DrawnReception.Provider value={receptionist}><CurrentStaff.Provider value={state.signedIn?state.staffId??null:null}><main id="app-content" className={styles.main} lang={lang} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}{state.signedIn&&isHelpAddress(currentHref)&&!drawn?.total&&<SupportLine lang={lang} maySet={state.statuses["read.hospitalSettings"]==="available"}/>}</main></CurrentStaff.Provider></DrawnReception.Provider></DrawnSidebar.Provider></SidebarRoutes.Provider></ViewerAccess.Provider>
+    <ViewerAccess.Provider value={state.signedIn?state.statuses:null}><SidebarRoutes.Provider value={sidebarRoutes}><DrawnSidebar.Provider value={state.signedIn}><DrawnReception.Provider value={receptionist}><CurrentStaff.Provider value={state.signedIn?state.staffId??null:null}><CurrentFacility.Provider value={state.signedIn?state.facility??null:null}><main id="app-content" className={styles.main} lang={lang} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}{state.signedIn&&isHelpAddress(currentHref)&&!drawn?.total&&<SupportLine lang={lang} maySet={state.statuses["read.hospitalSettings"]==="available"}/>}</main></CurrentFacility.Provider></CurrentStaff.Provider></DrawnReception.Provider></DrawnSidebar.Provider></SidebarRoutes.Provider></ViewerAccess.Provider>
    </div>
   </div>
   {state.signedIn&&<GlobalSearchModal open={searchOpen&&!locked} onClose={()=>setSearchOpen(false)} screens={searchableScreens} patientSearchHref={searchHref} canSearchPatients={searchBy==="registry"} ownPatients={searchBy==="registry"?null:searchBy} lang={lang} drawnFind={Boolean(drawnBar)} patientsDesk={reception?"/workforce?desk=patients":null} onNavigate={setCurrentHref}/>}

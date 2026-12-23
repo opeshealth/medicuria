@@ -4,8 +4,9 @@ import { useRouter } from 'expo-router';
 import { AppText, Badge, CriticalAlert, ListRow, RowAction, Screen, StateView } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
-import { listLabResults, listUnits, getPolicyStatus, shortRecord, stockByGroup, type LabResult, type PolicyStatus, type Unit } from '../../src/bloodBank/api';
+import { listLabResults, listUnits, getPolicyStatus, stockByGroup, type LabResult, type PolicyStatus, type Unit } from '../../src/bloodBank/api';
 import { bbError, useBbT } from '../../src/bloodBank/i18n';
+import { usePatientNumbers } from '../../src/reception/numbers';
 import { showDate, showDateTime } from '../../src/drawn/wire/util';
 
 /**
@@ -35,11 +36,12 @@ export default function BloodBank() {
     return () => clearInterval(timer);
   }, [load]);
 
+  const no = usePatientNumbers(data ? [...data.avail, ...data.reserved, ...data.issued, ...data.returned].map((u) => u.reservation?.patientRef) : []);
   const open = (u: Unit) => { haptic('tap'); router.push({ pathname: '/(staff)/blood-bank-unit', params: { id: u.unitId } } as never); };
   const openLab = () => { haptic('tap'); router.push('/(staff)/blood-bank-lab' as never); };
   const row = (u: Unit) => (
     <ListRow key={u.unitId} title={`${t.unit} ${u.unitRef} · ${u.productCode} · ${u.groupCode}`}
-      subtitle={u.reservation ? `${t.reservedFor}: ${t.patient} ${shortRecord(u.reservation.patientRef)} · ${u.reservation.requestRef}` : null}
+      subtitle={u.reservation ? `${t.reservedFor}: ${t.patient} ${no(u.reservation.patientRef)} · ${u.reservation.requestRef}` : null}
       leading={u.expired ? <Badge tone="danger" label={t.expired} /> : null}
       values={[{ label: t.expires, value: showDateTime(u.expiresAt, language), tone: u.expired ? 'danger' : 'normal' }]}
       onPress={() => open(u)} actions={<RowAction label={t.open} icon="arrowRight" onPress={() => open(u)} />} />

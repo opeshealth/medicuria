@@ -1,4 +1,7 @@
 "use client";
+import {SIGN_IN_AGAIN,stayOpen,useForgetOnNewPerson} from "../lib/ui/forget-on-new-person";
+import {useCurrentStaff} from "./app-shell/CurrentStaff";
+import {isStill} from "./app-shell/person-now";
 import {DetailPanel} from "./ui/DetailPanel";
 import {uuidV4} from "../lib/uuid";
 import {RecordLink} from "./record-detail/RecordDetail";
@@ -269,6 +272,8 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
  const reviewFocus=useRef<string|null>(null);
  const mounted=useRef(true);
  const sessionBoundary=useRef(csrf());
+ const staffNow=useRef<string|null>(null);const staffId=useCurrentStaff();staffNow.current=staffId;
+ const takingUp=useRef(false);
  const draftScope=useRef<string|null>(null);
  const drafts=useRef({change:{} as Record<string,string>,stock:{} as Record<string,string>});
  const attempts=useRef(new Map<string,RecordAttempt>());
@@ -282,13 +287,28 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
  }
  function sameSession(){
   if(sessionBoundary.current===csrf())return true;
-  sessionBoundary.current=csrf();clearPrivateDrafts();setItems([]);setState("signin");return false;
+  // Another sign-in than the one this page works with, or none: nothing is sent and nothing typed is lost until the server has said who it is.
+  signInEnded();void takeUpAgain();return false;
  }
+ /** What was typed and the command ids stay on the page; the same person signs in again and presses the same button. */
+ function signInEnded(){setState(stayOpen("authorized","signin"));setNotice(SIGN_IN_AGAIN[lang]);}
+ function forgetPerson(){sessionBoundary.current=csrf();clearPrivateDrafts();setItems([]);setState("signin");}
+ async function takeUpAgain(){
+  if(takingUp.current)return;takingUp.current=true;
+  try{
+   const now=csrf(),who=await isStill(staffNow.current);
+   if(!mounted.current||csrf()!==now)return;
+   if(who==="other")forgetPerson();
+   else if(who==="same"){sessionBoundary.current=now;setNotice(shown=>shown===SIGN_IN_AGAIN.en||shown===SIGN_IN_AGAIN.fr?"":shown);void refresh().catch(()=>{});}
+  }finally{takingUp.current=false;}
+ }
+ useForgetOnNewPerson(()=>{forgetPerson();clearCreateDraft();});
  useEffect(()=>{
   clearPrivateDrafts();sessionBoundary.current=csrf();setRecordQuery("");setStatusFilter("ALL");
  },[moduleId,screenId]);
  const restoreCreateDraft=useCallback((draft:Record<string,string>)=>setNewValues(draft),[]);
  const {restored:draftRestored,clearDraft:clearCreateDraft}=useSessionDraft({
+  owner:staffId,
   scope:`ops.${moduleId}.${screenId}`,
   values:newValues,
   onRestore:restoreCreateDraft
@@ -356,8 +376,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
    })
    .catch(error=>{
     if(!current||!sameSession()||epoch!==readEpoch.current||boundary!==csrf())return;
-    if((error as {status?:number}).status===401)clearPrivateDrafts();
-    setState((error as {status?:number}).status===401?"signin":"unavailable");
+    setState((error as {status?:number}).status===401?stayOpen("authorized","signin"):"unavailable");
     setRefusal({status:(error as {status?:number}).status,code:(error as Error).message});
     setNotice(friendly(error,t,lang));
    });
@@ -460,13 +479,13 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
    if(clearsCurrentDraft){setNewValues({});clearCreateDraft();}createAttempt.current=null;
    setNotice(t("wb.created"));
    try{await refresh();}catch(error){
-    if((error as {status?:number}).status===401){clearPrivateDrafts();setItems([]);setState("signin");}
+    if((error as {status?:number}).status===401){signInEnded();}
     setNotice(t("wb.createdRefreshUnavailable",{detail:friendly(error,t,lang)}));
    }
   }catch(error){
    if(!currentCreate())return;
    const status=(error as {status?:number})?.status;
-   if(status===401){clearPrivateDrafts();setItems([]);setState("signin");setNotice(t("wb.notCompleted",{detail:friendly(error,t,lang)}));return;}
+   if(status===401){if(!attempt.uncertain)createAttempt.current=null;signInEnded();return;}
    if(!attempt.uncertain&&(status===400||status===422)){createAttempt.current=null;setNotice(t("wb.notCompleted",{detail:friendly(error,t,lang)}));}
    else{attempt.uncertain=true;setNotice(t("wb.createUnconfirmed",{detail:friendly(error,t,lang),create:t("wb.createRecord"),retry:t("wb.retrySubmittedCreate")}));}
   }
@@ -513,7 +532,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
   }catch(error){
    if(!sameSession()||!mounted.current||boundary!==csrf()||currentModule.current!==module||attempts.current.get(attempt.key)!==attempt)return;
    const status=(error as {status?:number}).status;
-   if(status===401){clearPrivateDrafts();setItems([]);setState("signin");}
+   if(status===401){signInEnded();}
    else if(status===403||status===404)hideDeniedRecord(attempt.before);
    setNotice(t("wb.notCompleted",{detail:friendly(error,t,lang)}));
   }finally{commandPending.current=false;if(mounted.current)setBusy(false);}
@@ -576,15 +595,15 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
    try{await refresh();}
    catch(error){
     if(mounted.current&&currentModule.current===attempt.before.module){
-     if((error as {status?:number}).status===401){clearPrivateDrafts();setItems([]);setState("signin");}
+     if((error as {status?:number}).status===401){signInEnded();}
      setNotice(t("wb.recordRefresh",{detail:friendly(error,t,lang)}));
     }
    }
   }catch(error){
    const status=(error as {status?:number})?.status;
    if(status===401){
-    clearPrivateDrafts();setItems([]);setState("signin");
-    setNotice(t("wb.notCompleted",{detail:friendly(error,t,lang)}));return;
+    if(!attempt.uncertain)attempts.current.delete(attempt.key);
+    signInEnded();return;
    }
    if(readingReplay&&(status===403||status===404))hideDeniedRecord(attempt.before);
    const definitive=!attempt.uncertain&&typeof status==="number"&&status>=400&&status<500&&status!==408;
@@ -718,8 +737,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
    </div>
    <div className={styles.opsToolbar}>
     <button type="button" onClick={()=>refresh().catch(err=>{
-     if((err as {status?:number}).status===401)clearPrivateDrafts();
-     setState((err as {status?:number}).status===401?"signin":"unavailable");setRefusal({status:(err as {status?:number}).status,code:(err as Error).message});
+     setState((err as {status?:number}).status===401?stayOpen("authorized","signin"):"unavailable");setRefusal({status:(err as {status?:number}).status,code:(err as Error).message});
      setNotice(friendly(err,t,lang));
     })} disabled={busy} className="button-secondary"><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button>
     <OutsideShell><button type="button" className="button-secondary" onClick={()=>void signOut()} disabled={busy||state!=="authorized"}><LogOut aria-hidden="true"/>{t("wb.signOut")}</button></OutsideShell>

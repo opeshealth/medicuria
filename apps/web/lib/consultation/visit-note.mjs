@@ -105,7 +105,9 @@ export function createVisitNote(io,{delay=2500,retry=15000}={}){
    else if(p.step.key!=="sign")base={...base,[p.step.key]:p.step.inputs.title??p.step.inputs.text??""};
    return true;
   }
-  if(r.status<400||r.status>=500){refuse(r.status,codeOf(r.body));return false;} // no certain answer: the same command stays for the retry
+  if(r.status<400||r.status>=500){p.unsure=true;refuse(r.status,codeOf(r.body));return false;} // no certain answer: the same command stays for the retry
+  // The sign-in ended while an earlier answer is still missing: the same command stays, so signing in again repeats it and records nothing twice.
+  if(r.status===401&&p.unsure){refuse(401,codeOf(r.body));return false;}
   pending=null;
   if(r.status!==409||!again){refuse(r.status,codeOf(r.body));return false;}
   const now=await readNote(s.created?s.noteId:null);

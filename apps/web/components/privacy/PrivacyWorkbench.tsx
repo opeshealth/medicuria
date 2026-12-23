@@ -1,4 +1,5 @@
 "use client";
+import {SIGN_IN_AGAIN,stayOpen} from "../../lib/ui/forget-on-new-person";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {EvidencePanel} from "../evidence/EvidencePanel";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -108,10 +109,10 @@ const OPEN_STATES=["DRAFT","VERIFIED","PENDING","REVIEW_REQUIRED","OPEN"];
 const when=(v:string|null|undefined)=>v?showTime(v):"—";
 
 export function PrivacyWorkbench({screen}:{screen:Screen}){
- const [expired,setExpired]=useState(false);
+ const [expired,setExpired]=useState(false),opened=useRef(false);
  useFacilityProfile();
  const [lang]=useShellLanguage();
- const expire=useCallback(()=>setExpired(true),[]);
+ const expire=useCallback((ended=true)=>{if(!ended)opened.current=true;else if(opened.current)stayOpen("ready","signin");else setExpired(true);},[]);
  if(expired){
   const t=dict[lang];
   return <section className={styles.page} lang={lang} aria-labelledby="m32-heading" data-module-id="M32" data-screen-id={screen}>
@@ -157,6 +158,7 @@ function PrivacyContent({screen}:{screen:Screen}){
    setRows(result.data);setSelected(previous=>result.data.find(r=>r.id===previous?.id)||null);
    setStatus("ready");
   }else{
+   if(result.status===401&&shown.current){setNotice({kind:"err",text:SIGN_IN_AGAIN[lang==="fr"?"fr":"en"]});return;}
    shown.current=false;
    setRows([]);setSelected(null);
    setStatus(result.status===401?"signin":result.status===403?"forbidden":"error");

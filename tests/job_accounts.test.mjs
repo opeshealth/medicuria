@@ -103,6 +103,14 @@ test("a job account holds what its members hold together, is a new person, and a
   const before = [readFileSync(join(dir, "issuer/personas.txt"), "utf8"), roster, readFileSync(join(dir, "seed/ops_grants.txt"), "utf8")];
   run();
   assert.deepEqual([readFileSync(join(dir, "issuer/personas.txt"), "utf8"), readFileSync(join(dir, "clinical-core/roster.txt"), "utf8"), readFileSync(join(dir, "seed/ops_grants.txt"), "utf8")], before);
+  // The limit is the clinical service's own: a longer list would keep that service from starting.
+  const max = Number(/byGrant\.size\(\)>(\d+)/.exec(readFileSync("services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticRoster.java", "utf8"))[1]);
+  assert.equal(Number(/^CLINICAL_GRANTS_MAX=(\d+)\r?$/m.exec(readFileSync(`${init}/job-accounts.sh`, "utf8"))[1]), max);
+  const have = lines.filter((l) => /^grant\.\d+\.actor=/.test(l)).length;
+  const more = (n) => Array.from({ length: n - have }, (_, i) => grant(500 + i, `cccccccc-0000-4000-8000-${String(i).padStart(12, "0")}`, "lab:verify", "")).join("\n") + "\n";
+  writeFileSync(join(dir, "clinical-core/roster.txt"), roster + more(max)); run();
+  writeFileSync(join(dir, "clinical-core/roster.txt"), roster + more(max + 1)); assert.throws(run, /more than 400 grants/);
+  writeFileSync(join(dir, "clinical-core/roster.txt"), roster);
   // A member that does not exist stops the run.
   writeFileSync(join(dir, "cat"), "jobx|X|nobody;\n");
   assert.throws(run, /unknown member nobody/);

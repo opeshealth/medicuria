@@ -43,7 +43,7 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 - Sign-in is the existing staff ID with password or PIN, through the staff sign-in service and the platform's own issuer. No Keycloak (owner, 12 December).
 - 39 approved jobs plus an assignment (facility, department, ward, shift) replace the 191 demo accounts; one merged home per job; nobody sees or fetches what they may not access (owner, 10 December).
 - New staff account or added job: the administrator prepares it, Human Resources is notified and approves, then the administrator gives a one-time password. Who approves is a setting. Nobody approves an account they prepared, or their own (owner, 22 December).
-- Emergency access: 30 minutes, reason required, visible banner, reviewed afterwards by a different person; must exist before go-live (owner, 9 December).
+- Emergency access: 30 minutes by default (a setting two people approve), reason required, visible banner, reviewed afterwards by a different person; must exist before go-live (owner, 9 December).
 - This file also holds the shared workspace screens (sign-in, role home, session lock, access denied, emergency access request, help, not found).
 
 ## Settings

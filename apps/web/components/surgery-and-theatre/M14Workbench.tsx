@@ -1,4 +1,5 @@
 "use client";
+import {SIGN_IN_AGAIN,stayOpen} from "../../lib/ui/forget-on-new-person";
 import {shortCode} from "../../lib/registry/patient-number.mjs";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {PAYMENT_REFUSALS,UNPAID_WHY} from "../../lib/payment-state";
@@ -164,7 +165,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  const fail=useCallback((e:unknown)=>{
   const k=errorKind(e);
   if(k==="forbidden")setNotice({kind:"error",text:x.notAllowed});
-  else if(k==="unauthenticated")setPhase("unauth");
+  else if(k==="unauthenticated"){setPhase(stayOpen("ready","unauth"));setNotice({kind:"error",text:SIGN_IN_AGAIN[locale==="fr"?"fr":"en"]});}
   else setNotice({kind:"error",text:e instanceof Error&&e.message!=="operations_unavailable"?errorText(e.message,locale,{n:scoreToLeave}):t.unavailable});
  },[locale,t,x]);
  // A refresh after a command keeps the screen mounted, so a refused or partial step never wipes what was typed elsewhere.
@@ -193,7 +194,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    if(k==="forbidden"&&mine){setReceiverOnly(true);setPhase("ready");return;}
    // A background refresh that fails for a passing reason keeps the list on screen; the next one tries again.
    if(quiet===true&&k!=="forbidden"&&k!=="unauthenticated")return;
-   setPhase(k==="forbidden"?"forbidden":k==="unauthenticated"?"unauth":"unavailable");}
+   setPhase(k==="forbidden"?"forbidden":k==="unauthenticated"?stayOpen("ready","unauth"):"unavailable");}
  },[screen]);
  const loadDetails=useCallback(async(id:string)=>{
   const read=detailFence.current.begin();
@@ -548,7 +549,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    <span id="m14-h" className="visually-hidden" data-screen-id={screen}>{workstationTitle}</span>
    {pageHead}
    {missing.length>0&&<div role="alert" className="crit"><ShieldAlert aria-hidden="true"/><div><b>{x.setup}</b><span>{missing.map(m=>configKindLabel(m,locale)).join(" · ")}</span></div></div>}
-   {missing.length>0&&<section id="theatre-configuration" aria-label={x.configure}>
+   {missing.length>0&&<section id="theatre-configuration" aria-label={x.configure} style={{marginBlock:12}}>
     <div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" aria-expanded={configOpen} onClick={()=>setConfigOpen(true)}><Settings aria-hidden="true"/><span>{w("Theatre settings")}</span></button></div></section>}
    {selected===""&&<div role="status" aria-live="polite">{notice&&(notice.kind==="error"?<StateMessage kind="error" message={notice.text}/>:<Line>{notice.text}</Line>)}</div>}
 
@@ -866,7 +867,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
      {details.handover?.readBack!=null&&<Line>{t.readBack}: {s(details.handover.readBack)}</Line>}
      {readTab("rec",details)}</>})}</>}
 
-   {screen==="M14-S01"&&selected===""&&missing.length===0&&!receiverOnly&&<section id="theatre-configuration" aria-label={x.configure}>
+   {screen==="M14-S01"&&selected===""&&missing.length===0&&!receiverOnly&&<section id="theatre-configuration" aria-label={x.configure} style={{marginBlock:12}}>
     <div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" aria-expanded={configOpen} onClick={()=>setConfigOpen(true)}><Settings aria-hidden="true"/><span>{w("Theatre settings")}</span></button></div></section>}
    {ncDialog}{bookingDialog}{configDialog}
   </TheatreShell>

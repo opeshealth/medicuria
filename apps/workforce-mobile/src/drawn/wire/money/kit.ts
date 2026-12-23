@@ -6,6 +6,7 @@ import { ApiError } from '../../../api/client';
 import { mx, seg } from '../../../medicuria/gateway';
 import type { Ctx, Lang, MissingWire, Option, WireField, WireRow } from '../types';
 import { afterSend, hospitalInstant, num, refusalWords, showDate } from '../util';
+import { searchBody } from '../shared/registry';
 
 export type Rec = Record<string, unknown>;
 export const s = (v: unknown): string => (v === null || v === undefined ? '' : String(v));
@@ -17,7 +18,7 @@ export const missing = (why: string): MissingWire => ({ kind: 'missing', why });
 export const rawOf = (row: WireRow | null): Rec => (row?.raw ?? {}) as Rec;
 /** A list answer: an array, or a page with `items`. */
 export const rowsOf = (r: unknown): Rec[] => (Array.isArray(r) ? r : Array.isArray((r as Rec | null)?.items) ? (r as { items: Rec[] }).items : []) as Rec[];
-/** A short number people can read to each other when the service gives no name. */
+/** A short number people can read to each other: a claim or a refund, or a patient the registry gave no number for. */
 export const short = (id: unknown) => s(id).slice(0, 8).toUpperCase();
 
 const BILLING = 'operations/M19/billing/';
@@ -70,6 +71,29 @@ const WORDS: Record<string, string> = {
   independent_checker_required: 'Another person must take this step.|Une autre personne doit faire cette étape.',
   invalid_transition: 'This step no longer fits. Check the list.|Cette étape ne convient plus. Vérifiez la liste.',
   reason_required: 'Write the reason.|Écrivez le motif.',
+  no_postable_charges: 'There is nothing to bill on this account.|Il n’y a rien à facturer sur ce compte.',
+  discount_decision_pending: 'A discount is waiting for a decision. It must be decided first.|Une remise attend une décision. Elle doit d’abord être décidée.',
+  account_closed: 'This account is closed.|Ce compte est clôturé.',
+  charge_already_captured: 'This service is already on the bill.|Cet acte est déjà sur la facture.',
+  charge_on_issued_invoice_use_credit_note: 'This service is on an issued invoice. Ask for a credit note instead.|Cet acte est sur une facture émise. Demandez plutôt un avoir.',
+  correction_already_requested: 'This correction is already waiting for a decision.|Cette correction attend déjà une décision.',
+  cancellation_already_requested: 'This cancellation is already waiting for a decision.|Cette annulation attend déjà une décision.',
+  cancellation_needs_request: 'At this hospital another person decides on a cancellation. Ask for it instead.|Dans cet hôpital, une autre personne décide de l’annulation. Faites plutôt une demande.',
+  self_approval_refused: 'Another person must decide: you recorded it.|Une autre personne doit décider : vous l’avez enregistré.',
+  not_approved: 'This is not approved yet.|Ce n’est pas encore approuvé.',
+  finance_manager_reconcile_off: 'At this hospital this job does not reconcile accounts.|Dans cet hôpital, ce poste ne fait pas les rapprochements.',
+  statement_required: 'Enter the balance of the bank statement first.|Saisissez d’abord le solde du relevé bancaire.',
+  account_has_several_currencies: 'This account holds several currencies. Reconcile it on the computer.|Ce compte contient plusieurs monnaies. Faites le rapprochement sur l’ordinateur.',
+  reconciliation_closed: 'This reconciliation is already closed.|Ce rapprochement est déjà clôturé.',
+  payment_marked_not_received: 'This money was recorded as never received.|Cet argent a été noté comme jamais reçu.',
+  cash_in_open_drawer: 'This cash is still in an open drawer. The shift must be closed first.|Ces espèces sont encore dans une caisse ouverte. Elle doit d’abord être clôturée.',
+  drawer_holds_cash_only: 'A drawer holds cash only.|Une caisse ne contient que des espèces.',
+  transfer_money_accounts_only: 'Money moves only between cash, bank and mobile money accounts.|L’argent ne passe qu’entre comptes de caisse, de banque et de mobile money.',
+  not_shift_owner: 'This is another person’s shift.|C’est la caisse d’une autre personne.',
+  tender_not_configured: 'This way of paying is not set up at this hospital.|Ce mode de paiement n’est pas configuré dans cet hôpital.',
+  gateway_not_configured: 'The mobile money link is not set up. Take the money in cash or with a transaction number.|La liaison mobile money n’est pas configurée. Encaissez en espèces ou avec un numéro de transaction.',
+  gateway_refund_not_configured: 'This refund cannot go through the operator. Ask finance how to pay it back.|Ce remboursement ne peut pas passer par l’opérateur. Demandez à la comptabilité comment rembourser.',
+  tariff_not_configured: 'This service has no price yet. Billing must set it first.|Cet acte n’a pas encore de prix. La facturation doit d’abord le fixer.',
 };
 export const refusalCode = (e: unknown): string => (e instanceof ApiError ? s((e.data as Rec | null)?.error ?? (e.data as Rec | null)?.code) : '');
 /** A refusal said in words the person can use. It stays a refusal: nothing is swallowed, and a lost answer is passed on untouched. */
@@ -173,36 +197,45 @@ export function reference(ctx: Ctx, t: Tender, typed: string): string | undefine
   return ref || undefined;
 }
 
-export type Person = { name: string; born: string | null; sex: string | null };
-/** Who the patients of a list are, 50 to a read. A job that may not read names gets short record numbers instead. */
+export type Person = { name: string; born: string | null; sex: string | null; no: string };
+/** Who the patients of a list are, 50 to a read. Without a name the patient number is shown; a job that may not read names gets short record numbers instead. */
 export async function people(ids: unknown[]): Promise<Map<string, Person>> {
   const all = [...new Set(ids.map((x) => s(x).toLowerCase()).filter((x) => /^[0-9a-f-]{36}$/.test(x)))].slice(0, 200);
   const out = new Map<string, Person>();
   const parts: string[][] = [];
   for (let i = 0; i < all.length; i += 50) parts.push(all.slice(i, i + 50));
   for (const r of await Promise.all(parts.map((p) => mx.get<Rec>('clinical', `clinical/patients/names?ids=${p.join(',')}`).catch(() => null))))
-    for (const p of rowsOf(r)) if (p.legalName) out.set(s(p.patientId).toLowerCase(), { name: s(p.legalName), born: (p.dateOfBirth as string | null) ?? null, sex: (p.administrativeSex as string | null) ?? null });
+    for (const p of rowsOf(r)) if (p.legalName || p.patientNumber) out.set(s(p.patientId).toLowerCase(), { name: s(p.legalName), no: s(p.patientNumber), born: (p.dateOfBirth as string | null) ?? null, sex: (p.administrativeSex as string | null) ?? null });
   return out;
 }
+export const numberOf = (who: Map<string, Person>, id: unknown) => who.get(s(id).toLowerCase())?.no || short(id);
+/** Who the patients are that a billing list leaves without a name: one read for the list, and none when every row has its name. */
+export const nameless = (list: Rec[]) => people(list.filter((r) => !s(r.patientName)).map((r) => r.patientRef));
 export const nameOf = (who: Map<string, Person>, id: unknown, ctx: Ctx, given?: unknown) =>
-  s(given) || who.get(s(id).toLowerCase())?.name || (s(id) ? `${say(ctx, 'Patient', 'Patient')} ${short(id)}` : say(ctx, 'Patient not linked', 'Patient non lié'));
+  s(given) || who.get(s(id).toLowerCase())?.name || (s(id) ? `${say(ctx, 'Patient', 'Patient')} ${numberOf(who, id)}` : say(ctx, 'Patient not linked', 'Patient non lié'));
 
-export const PATIENT: WireField = { l: 'Patient|Patient', ty: 'text', req: true, hint: 'Full name, phone number or short record number|Nom complet, téléphone ou numéro court du dossier' };
-/** The one patient a typed name, phone or short record number stands for. Several or none is said, never guessed. */
+export const PATIENT: WireField = { l: 'Patient|Patient', ty: 'text', req: true, hint: 'Full name, phone number or patient number|Nom complet, téléphone ou numéro du patient' };
+/** The one patient a typed name, phone or patient number (SPH-0000123, or the 8 characters on older papers) stands for. Several or none is said, never guessed. */
 export async function onePatient(ctx: Ctx, typed: string): Promise<{ id: string; label: string }> {
   const t = typed.trim().replace(/\s+/g, ' ');
-  const body = /^[0-9a-f]{8}$/i.test(t) ? { recordPrefix: t.toLowerCase() } : /^[+\d][\d\s().-]*$/.test(t) && t.replace(/\D/g, '').length >= 6 ? { phone: t } : t.length >= 2 && !/\d/.test(t) ? { legalName: t } : null;
-  if (!body) return refuse(ctx, 'Write the patient’s full name, phone number or short record number.', 'Écrivez le nom complet, le téléphone ou le numéro court du dossier.');
+  const card = searchBody(t);
+  const body = card && 'patientNumber' in card ? card : /^[0-9a-f]{8}$/i.test(t) ? { recordPrefix: t.toLowerCase() } : /^[+\d][\d\s().-]*$/.test(t) && t.replace(/\D/g, '').length >= 6 ? { phone: t } : t.length >= 2 && !/\d/.test(t) ? { legalName: t } : null;
+  if (!body) return refuse(ctx, 'Write the patient’s full name, phone number or patient number.', 'Écrivez le nom complet, le téléphone ou le numéro du patient.');
   // A search changes nothing, so it does not use the form's key.
-  const found = rowsOf(await mx.command('clinical', 'POST', 'clinical/patients/search', body)).filter((p) => p.identityStatus !== 'MERGED').map((p) => s(p.patientId)).filter(Boolean);
-  if (!found.length) return refuse(ctx, 'No patient matches. Check the name, or use the short record number.', 'Aucun patient ne correspond. Vérifiez le nom ou utilisez le numéro court du dossier.');
+  const answer = await mx.command('clinical', 'POST', 'clinical/patients/search', body).catch((e: unknown) => {
+    // An older service does not know the search by patient number.
+    if (body === card && e instanceof ApiError && e.status === 400) return [];
+    throw e;
+  });
+  const found = rowsOf(answer).filter((p) => p.identityStatus !== 'MERGED').map((p) => s(p.patientId)).filter(Boolean);
+  if (!found.length) return refuse(ctx, 'No patient matches. Check the name, or use the patient number.', 'Aucun patient ne correspond. Vérifiez le nom ou utilisez le numéro du patient.');
   if (found.length > 1) {
     const who = await people(found.slice(0, 5));
-    const list = found.slice(0, 5).map((id) => { const p = who.get(id.toLowerCase()); return [p?.name, showDate(p?.born, ctx.lang), short(id)].filter(Boolean).join(' '); }).join('; ');
-    return refuse(ctx, `Several patients match: ${list}. Write the short record number.`, `Plusieurs patients correspondent : ${list}. Écrivez le numéro court du dossier.`);
+    const list = found.slice(0, 5).map((id) => { const p = who.get(id.toLowerCase()); return [p?.name, showDate(p?.born, ctx.lang), numberOf(who, id)].filter(Boolean).join(' '); }).join('; ');
+    return refuse(ctx, `Several patients match: ${list}. Write the patient number.`, `Plusieurs patients correspondent : ${list}. Écrivez le numéro du patient.`);
   }
-  const p = (await people(found)).get(found[0].toLowerCase());
-  return { id: found[0], label: [p?.name ?? short(found[0]), showDate(p?.born, ctx.lang)].filter(Boolean).join(', ') };
+  const one = await people(found), p = one.get(found[0].toLowerCase());
+  return { id: found[0], label: [p?.name || numberOf(one, found[0]), showDate(p?.born, ctx.lang)].filter(Boolean).join(', ') };
 }
 
 /** End of a chosen day on the hospital's clock. */

@@ -13,6 +13,7 @@ const crypto = require("node:crypto");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 const { personaSignIn } = require("./helpers/persona-sign-in.cjs");
 const { setShellLanguage } = require("./helpers/shell-lang.cjs");
+const { proveIdentity } = require("./helpers/prove-identity.cjs");
 const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
 const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
@@ -31,14 +32,18 @@ function sql(db, query) {
 }
 
 const T = {
-  en: { register: "Register provisional patient", cleared: "I have reviewed possible duplicates and none matches", name: "Legal name", language: "Language", registered: "Registered", birth: "Birth information",
-    addResource: "Register resource", resourceCode: "Resource code", resourceType: "Resource type", publish: "Publish availability", book: "Book appointment", proof: "Independent patient proof ID", slot: "Available slot ID", resource: "Resource ID", done: "Action accepted by the service", wardsTitle: "Wards and occupancy", create: "Create record", refresh: "Refresh",
-    intakeSubmit: "Register emergency arrival", assign: "Place encounter in this bed", recordConsent: "Record consent evidence", startDraft: "Start new draft", loadEncounter: "Load encounter", code: "Observation code", kind: "Value type", value: "Value", unit: "Unit", at: "Measurement time", recordObservation: "Record observation",
-    provisionBtn: "Create encounter", loadEnc: "Load encounter", checkin: "Check in", activate: "Activate encounter", requestAdm: "Request admission", approveAdm: "Approve admission", proposeBed: "Propose bed", createBed: "Create bed", grantWard: "Grant ward privilege", showList: "Show recorded observations" },
-  fr: { register: "Enregistrer un patient provisoire", cleared: "J'ai vérifié les doublons possibles et aucun ne correspond", name: "Nom légal", language: "Langue", registered: "Enregistré", birth: "Information de naissance",
-    addResource: "Ajouter une ressource", resourceCode: "Code de ressource", resourceType: "Type de ressource", publish: "Publier la disponibilité", book: "Réserver le rendez-vous", proof: "Identifiant de preuve d'identité indépendante", slot: "Identifiant du créneau disponible", resource: "Identifiant de la ressource", done: "Action acceptée par le service", wardsTitle: "Services et occupation", create: "Créer", refresh: "Actualiser",
-    intakeSubmit: "Enregistrer l’arrivée en urgence", assign: "Placer le séjour dans ce lit", recordConsent: "Enregistrer la preuve de consentement", startDraft: "Commencer une ébauche", loadEncounter: "Charger la consultation", code: "Code d’observation", kind: "Type de valeur", value: "Valeur", unit: "Unité", at: "Heure de mesure", recordObservation: "Enregistrer l’observation",
-    provisionBtn: "Créer la consultation", loadEnc: "Charger la consultation", checkin: "Enregistrer l'arrivée", activate: "Activer la consultation", requestAdm: "Demander l'admission", approveAdm: "Approuver l'admission", proposeBed: "Proposer le lit", createBed: "Créer le lit", grantWard: "Accorder le droit sur le service", showList: "Afficher les observations enregistrées" },
+  en: { addResource: "Register resource", resourceCode: "Resource code", resourceType: "Resource type", publish: "Publish availability",
+    proof: "Identity checked with", proofDob: "Date of birth told by the patient", service: "Service", date: "Date", time: "Time", reason: "Reason",
+    wardsTitle: "Wards and occupancy", intakeSubmit: "Register emergency arrival", assign: "Place the patient in this bed", recordConsent: "Record consent evidence", yes: "Confirm",
+    startDraft: "Start a new note", oneObservation: "One observation", preset: "Common measurement", value: "Value", recordObservation: "Record observation", record: "Record",
+    provisionBtn: "Open the visit", arrival: "Arrival", checkin: "Record arrival", activate: "Start the visit", admit: "Admit", approveAdm: "Approve admission", proposeBed: "Propose bed",
+    createBed: "Create bed", grantWard: "Grant ward access" },
+  fr: { addResource: "Ajouter une ressource", resourceCode: "Code de ressource", resourceType: "Type de ressource", publish: "Publier la disponibilité",
+    proof: "Identité contrôlée avec", proofDob: "Date de naissance dite par le patient", service: "Service", date: "Date", time: "Heure", reason: "Motif",
+    wardsTitle: "Services et occupation", intakeSubmit: "Enregistrer l’arrivée en urgence", assign: "Placer le patient dans ce lit", recordConsent: "Enregistrer la preuve de consentement", yes: "Confirmer",
+    startDraft: "Commencer une nouvelle note", oneObservation: "Une observation", preset: "Mesure courante", value: "Valeur", recordObservation: "Enregistrer l’observation", record: "Enregistrer",
+    provisionBtn: "Ouvrir la consultation", arrival: "Arrivée", checkin: "Enregistrer l’arrivée", activate: "Commencer la consultation", admit: "Admettre", approveAdm: "Approuver l’admission", proposeBed: "Proposer le lit",
+    createBed: "Créer le lit", grantWard: "Accorder l'accès" },
 };
 
 class Blocked extends Error {}
@@ -58,10 +63,15 @@ async function setLang(page, lang) {
   await setShellLanguage(page, lang);
   await waitUntil(page, l => document.documentElement.lang === l, lang, 10000);
 }
-async function openWithShellLanguage(page, screen, lang) {
-  await page.goto(WEB + "/workforce/clinical/" + screen, { waitUntil: "domcontentloaded" });
-  await setShellLanguage(page, lang);
-  await waitUntil(page, l => document.documentElement.lang === l && document.querySelector("main")?.lang === l, lang, 10000);
+// Opens a clinical screen on one patient's visit. The address hands the visit over; a screen that still asks gets it from its own pickers.
+async function openVisit(page, screen, lang, prefix, { patient, encounter }) {
+  await open(page, screen, lang);
+  await page.goto(WEB + `/workforce/clinical/${screen}?patient=${patient}&encounter=${encounter}`, { waitUntil: "domcontentloaded" });
+  await setLang(page, lang);
+  await page.waitForTimeout(1500);
+  const who = page.locator(`#${prefix}-patient`), visit = page.locator(`#${prefix}-encounter`);
+  if (await who.isVisible()) { await who.selectOption(patient); await page.waitForTimeout(1500); }
+  if (await visit.isVisible()) await visit.selectOption(encounter);
 }
 async function open(page, screen, lang) {
   await page.goto(WEB + `/workforce/clinical/${screen}`, { waitUntil: "domcontentloaded" });
@@ -101,50 +111,54 @@ async function M01(page, lang) {
 
 async function M02(page, lang) {
   const t = T[lang], code = `SYN_${lang}_${uniq}`.toUpperCase();
-  if (!state[lang]?.patient) throw new Blocked("no patient from M01 in this run");
   await signIn(page, "scheduler");
   await open(page, "M02-S05", lang);
   const rc = page.getByLabel(t.resourceCode); await rc.fill(code);
-  const typeSel = page.getByLabel(t.resourceType);
-  if (await typeSel.count()) await typeSel.first().selectOption({ index: 1 }).catch(() => {});
+  await page.getByLabel(t.resourceType).first().selectOption("CLINIC"); // the desk's Service list shows clinics and imaging
   const made = awaitResponse(page, r => /\/api\/scheduling\/proxy\/resources$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");
   await page.getByRole("button", { name: t.addResource }).click();
   const res = await made;
   if (![200, 201].includes(res.status())) throw new Error(`resource create ${res.status()}: ${(await res.text()).slice(0, 200)}`);
-  const resourceId = (await res.json()).id || (await res.json()).resourceId;
+  const resourceId = (await res.json()).id;
   if (!resourceId) throw new Error("resource create returned no id");
-  await page.getByLabel(t.resource).first().fill(resourceId);
-  const start = new Date(Date.now() + 2 * 3600e3), end = new Date(start.getTime() + 1800e3);
-  const local = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  await page.locator('input[type="datetime-local"]').nth(0).fill(local(start));
-  await page.locator('input[type="datetime-local"]').nth(1).fill(local(end));
-  const pub = awaitResponse(page, r => /proxy\/slots/.test(r.url()) && r.request().method() === "POST");
-  await page.getByRole("button", { name: t.publish }).click();
+  // 09:00 at the hospital (Africa/Douala) in two days, on the drawn date boxes, which take the ISO form as well.
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Douala", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + 2 * 86400e3));
+  const slotForm = page.locator("form").filter({ has: page.getByRole("button", { name: t.publish, exact: true }) });
+  await slotForm.locator("select").first().selectOption(resourceId);
+  const when = slotForm.locator('[data-date-input="datetime-local"] input[type="text"]');
+  await when.nth(0).fill(`${day}T09:00`);
+  await when.nth(1).fill(`${day}T09:30`);
+  const pub = awaitResponse(page, r => /proxy\/slots$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");
+  await slotForm.getByRole("button", { name: t.publish, exact: true }).click();
   const pr = await pub;
   if (![200, 201].includes(pr.status())) throw new Error(`slot publish ${pr.status()}: ${(await pr.text()).slice(0, 200)}`);
-  const slotId = (await pr.json()).id || (await pr.json()).slotId;
-  // M02 requires independently issued identity evidence. Issuing it is outside M02; the runner seeds a synthetic proof row as the stack's admin, like the other synthetic seeds.
-  const proof = execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "cat", "/proc/sys/kernel/random/uuid"], { encoding: "utf8" }).trim();
-  sql("scheduling_synthetic_test", `INSERT INTO medicuria_schedule.patient_proofs(proof_id,cell_id,facility_id,patient_ref,issuer,approved_by,valid_from,valid_until) SELECT '${proof}',cell_id,facility_id,'${state[lang].patient}','SYNTHETIC-E2E',gen_random_uuid(),now()-interval '1 minute',now()+interval '1 hour' FROM medicuria_schedule.resources WHERE id='${resourceId}'`);
-  await open(page, "M02-S02", lang);
+  // The scheduler reads the patient list: the appointment screens name the patient.
   const directoryStatus = await page.evaluate(async () => (await fetch("/api/registry/proxy/page?limit=1", {cache: "no-store"})).status);
-  const search = await csrfPost(page, "/api/registry/proxy/search", {legalName: state[lang].patientName}, {idempotent: true});
-  // The scheduler chooses the patient and issues the proof here, so it reads the patient list. Registration and merge review stay closed.
-  if (directoryStatus !== 200) throw new Error("scheduler registry access: page " + directoryStatus + ", search " + search.status);
-  await page.locator("summary",{hasText:lang==="fr"?"J'ai déjà une preuve":"I already have a proof"}).first().click();
-  await page.getByLabel(t.proof).first().fill(proof);
-  const selection = awaitResponse(page, r => new URL(r.url()).pathname.endsWith("/patient-selection") && r.request().method() === "POST");
-  await page.getByRole("button", {name: lang === "fr" ? "Vérifier le patient" : "Verify patient", exact: true}).click();
-  const verified = await selection;
-  if (verified.status() !== 200 || (await verified.json()).patientRef !== state[lang].patient) throw new Error("booking patient proof was not verified");
-  await waitUntil(page, patient => document.querySelector("#bk-patient")?.textContent.includes(patient), state[lang].patient, 30000);
-  await page.getByLabel(t.slot).first().fill(slotId);
+  if (directoryStatus !== 200) throw new Error("scheduler registry access: page " + directoryStatus);
+  // The desk books. Whoever registered a patient may not also prove that patient's identity, so the triage nurse registers this one
+  // (the patient of M01 was registered by the receptionist).
+  const dob = "1980-01-01"; // synthetic
+  await signIn(page, "triagenurse");
+  const reg = await csrfPost(page, "/api/registry/proxy/register", { commandId: crypto.randomUUID(), legalName: `SYNTHETIC-E2E booking ${lang} ${uniq}`, dateOfBirth: dob, estimatedAgeYears: null,
+    birthInformation: "KNOWN", language: lang, administrativeSex: "female", duplicateReviewCleared: true, identityDocumentType: "NONE" }, { idempotent: true });
+  if (reg.status !== 201) throw new Error(`register answered ${reg.status}: ${reg.text.slice(0, 200)}`);
+  const patient = JSON.parse(reg.text).patientId;
+  await signIn(page, "registrar");
+  await page.goto(WEB + "/workforce?desk=appointments&book=" + encodeURIComponent(patient), { waitUntil: "domcontentloaded" });
+  await setLang(page, lang);
+  const form = page.locator('[data-reception-form="book"]');
+  await form.waitFor({ timeout: 15000 });
+  await proveIdentity(form, t, dob);
+  await form.getByLabel(t.service, { exact: true }).selectOption(resourceId);
+  await form.getByLabel(t.date, { exact: true }).fill(day);
+  await form.getByLabel(t.time, { exact: true }).fill("09:00");
+  await form.getByLabel(t.reason, { exact: true }).fill("SYNTHETIC-E2E booking");
   const booked = awaitResponse(page, r => /proxy\/appointments$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");
-  await page.getByRole("button", { name: t.book }).click();
+  await form.locator("[data-reception-run]").click();
   const br = await booked;
   if (![200, 201].includes(br.status())) throw new Error(`booking ${br.status()}: ${(await br.text()).slice(0, 200)}`);
-  const n = sql("scheduling_synthetic_test", `SELECT count(*) FROM medicuria_schedule.appointments WHERE patient_ref='${state[lang].patient}'`);
-  if (n !== "1") throw new Error(`appointment for ${state[lang].patient} not in database (count=${n})`);
+  const n = sql("scheduling_synthetic_test", `SELECT count(*) FROM medicuria_schedule.appointments WHERE patient_ref='${patient}'`);
+  if (n !== "1") throw new Error(`appointment for ${patient} not in database (count=${n})`);
 }
 
 async function M04(page, lang) {
@@ -185,13 +199,15 @@ async function M04placement(page, lang, { patient, encounter, bedCode }) {
   if (cr.status() !== 201) throw new Error(`consent record answered ${cr.status()}: ${(await cr.text()).slice(0, 200)}`);
   if (sql("clinical_synthetic_test", `SELECT count(*) FROM admission_consents WHERE encounter_id='${encounter}'`) !== "1") throw new Error("admission consent not in database");
   await open(page, "M04-S04", lang);
-  await page.getByRole("button", { name: /SYN-W1/ }).first().click();
-  await page.getByRole("button", { name: bedCode, exact: true }).click();
+  // A ward tile is a button with the role of a list item, so it is found by its element.
+  await page.locator("button", { hasText: "SYN-W1" }).first().click();
+  await page.locator("button", { hasText: bedCode }).first().click();
   await page.locator("[data-bed-assign]").click();
   await page.locator("#bb-pat").selectOption(patient);
   await page.locator("#bb-enc").selectOption(encounter);
   const a = awaitResponse(page, r => /\/api\/beds\/proxy\/assign\//.test(r.url()) && r.request().method() === "POST");
-  await page.getByRole("button", { name: t.assign }).click();
+  await page.getByRole("button", { name: t.assign, exact: true }).click();
+  await page.locator("dialog[open]").getByRole("button", { name: t.yes, exact: true }).last().click();
   const ar = await a;
   if (ar.status() !== 201) throw new Error(`bed assignment answered ${ar.status()}: ${(await ar.text()).slice(0, 200)}`);
   if (sql("clinical_synthetic_test", `SELECT count(*) FROM bed_assignments WHERE encounter_id='${encounter}' AND released_at IS NULL`) !== "1") throw new Error("bed assignment not in database");
@@ -206,7 +222,6 @@ async function csrfPost(page, url, body, { idempotent = false } = {}) {
     return { status: r.status, text: await r.text() };
   }, [url, body, idempotent]);
 }
-const seededPatient = () => sql("privacy_synthetic_test", "SELECT subject_ref FROM medicuria_privacy.authority_evidence LIMIT 1");
 function caseRow(patient, encounter) { return sql("clinical_synthetic_test", `SELECT count(*) FROM medicuria_longitudinal_cases_quarantine WHERE patient_id='${patient}' AND encounter_id='${encounter}'`); }
 function e2eId(name) {
   const out = execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "cat", "/run/medicuria/e2e_ids.env"], { encoding: "utf8" });
@@ -233,10 +248,18 @@ async function clickAwaiting(page, label, pathEnd, scope = page) {
   return response;
 }
 async function provision(page, lang, persona) {
-  const t = T[lang], patient = seededPatient();
+  const t = T[lang];
   await signIn(page, persona);
   await open(page, "M04-S01", lang);
   await page.locator("[data-open-new-visit]").click();
+  // The picker lists the first patients of the hospital and this job has no name search: take a listed patient without a visit, first one the
+  // synthetic roster assigns to the staff.
+  const listed = page.locator('#wl-patient option:not([value=""])');
+  await listed.first().waitFor({ state: "attached", timeout: 20000 });
+  const offered = await listed.evaluateAll(list => list.map(o => o.value));
+  const assigned = sql("privacy_synthetic_test", "SELECT DISTINCT subject_ref FROM medicuria_privacy.authority_evidence").split("\n");
+  const patient = [...offered.filter(p => assigned.includes(p)), ...offered].find(p => sql("clinical_synthetic_test", `SELECT count(*) FROM medicuria_longitudinal_cases_quarantine WHERE patient_id='${p}'`) === "0");
+  if (!patient) throw new Blocked("every patient the ward clerk is offered already has a visit");
   await page.locator("#wl-patient").selectOption(patient);
   const r = await clickAwaiting(page, t.provisionBtn, "/provision");
   if (r.status() !== 200) throw new Error(`provision answered ${r.status()}: ${(await r.text()).slice(0, 200)}`);
@@ -246,18 +269,16 @@ async function provision(page, lang, persona) {
   state[lang] = { ...state[lang], encounter: { patient, encounter } };
   return { patient, encounter };
 }
-// The embedded encounter commands take their verified context from the overview's patient and encounter pickers.
+const visitSummary = (page, { patient, encounter }) => page.evaluate(async u => { const r = await fetch(u, { cache: "no-store" }); return { status: r.status, data: r.ok ? (await r.json()).data : null }; },
+  `/api/clinical/longitudinal/${patient}/${encounter}/summary`);
+// The doctor starts the visit on the consultation page, whose Arrival section stands there until the visit is in progress.
 async function M04start(page, lang, { patient, encounter }) {
   const t = T[lang];
   await signIn(page, "clinician");
-  await openWithShellLanguage(page, "M04-S02", lang);
-  const overview = page.locator('main[data-real-screen-id="M04-S02"]');
-  const pickerRead = awaitResponse(page, r => new URL(r.url()).pathname === "/api/beds/proxy/encounter-worklist-patient/" + patient && r.request().method() === "GET");
-  await overview.locator("#lr-patient").selectOption(patient);
-  const picker = await pickerRead;
-  if (picker.status() !== 200) throw new Error("Clinician encounter selection returned HTTP " + picker.status());
-  const {items} = await picker.json();
-  if (!Array.isArray(items) || !items.some(row => row.encounterId === encounter) || items.some(row => row.patientId !== patient))
+  await openVisit(page, "M05-S01", lang, "cw", { patient, encounter });
+  const mine = await page.evaluate(async id => { const r = await fetch("/api/beds/proxy/encounter-worklist-patient/" + id, { cache: "no-store" }); return { status: r.status, items: r.ok ? (await r.json()).items : null }; }, patient);
+  if (mine.status !== 200) throw new Error("Clinician encounter selection returned HTTP " + mine.status);
+  if (!Array.isArray(mine.items) || !mine.items.some(row => row.encounterId === encounter) || mine.items.some(row => row.patientId !== patient))
     throw new Error("The clinician worklist did not match the assigned patient and provisioned encounter");
   const outsideAssignment = state[lang]?.patient;
   if (outsideAssignment && outsideAssignment !== patient) {
@@ -267,32 +288,55 @@ async function M04start(page, lang, { patient, encounter }) {
       return {status: response.status, items: body?.items};
     }, outsideAssignment);
     if (refused.status !== 200 || !Array.isArray(refused.items) || refused.items.length !== 0)
-      throw new Error("The clinician worklist did not return the required empty result outside the assigned patient scope");
+      throw new Error("The clinician worklist did not return the required empty result for a patient without a visit");
   }
-  await overview.locator("#lr-encounter").selectOption(encounter);
-  await overview.getByRole("button", { name: lang === "fr" ? "Charger le dossier autorisé" : "Load authorized record", exact: true }).click();
-  await overview.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
-  const panel = page.getByRole("region", { name: lang === "fr" ? "Enregistrement et activation de la consultation" : "Encounter check-in and activation", exact: true });
+  const panel = page.getByRole("region", { name: t.arrival, exact: true });
   await panel.locator('[data-encounter-status="ready"]').waitFor({ timeout: 15000 });
   for (const [label, operation] of [[t.checkin, "encounter.checkin"], [t.activate, "encounter.activate"]]) {
     const r = await clickAwaiting(page, label, "/encounter-commands", panel);
     if (r.status() !== 200) throw new Error(`${operation} answered ${r.status()}: ${(await r.text()).slice(0, 200)}`);
   }
-  await panel.locator('[data-encounter-stage="ACTIVE"]').waitFor({ timeout: 15000 });
+  await panel.waitFor({ state: "detached", timeout: 15000 });
+  const started = await visitSummary(page, { patient, encounter });
+  if (started.data?.stage !== "ACTIVE") throw new Error(`the visit is ${started.data?.stage ?? "HTTP " + started.status}, not ACTIVE`);
   state[lang].activeEncounter = { patient, encounter };
 }
-async function admissionStep(page, lang, persona, { patient, encounter }, label, operation, fill) {
-  const t = T[lang];
-  await signIn(page, persona);
+// The doctor's drawn Admission assessment: ward and free bed, the request, then the bed. The request approves the admission at once unless the
+// hospital asks for a second person (rule encounter.admission_second_person); then the admission approver decides on their own screen.
+async function admissionForm(page, lang, { patient, encounter }, wardId, bedId) {
+  await signIn(page, "clinician");
   await open(page, "M04-S03", lang);
-  await page.locator("#ad-patient").selectOption(patient);
-  await page.locator("#ad-encounter").selectOption(encounter);
-  await page.getByRole("button", { name: t.loadEnc, exact: true }).click();
-  await page.locator('[data-encounter-status="ready"]').waitFor({ timeout: 15000 });
-  if (fill) await fill();
-  const r = await clickAwaiting(page, label, "/adt-commands");
+  const form = page.locator("form").filter({ has: page.locator("#adm-reason") });
+  await form.locator("#adt-patient").selectOption(patient);
+  await form.locator("#adt-encounter").selectOption(encounter);
+  await form.locator("#adm-wardpick").selectOption(wardId);
+  await form.locator("#adm-bedpick").selectOption(bedId);
+  return form;
+}
+async function adtStep(page, label, operation, scope, confirm = false) {
+  const response = awaitResponse(page, r => new URL(r.url()).pathname.endsWith("/adt-commands") && r.request().method() === "POST");
+  await scope.getByRole("button", { name: label, exact: true }).click();
+  if (confirm) await page.locator("dialog[open]").last().getByRole("button", { name: label, exact: true }).click();
+  const r = await response;
   if (r.status() !== 200) throw new Error(`${operation} answered ${r.status()}: ${(await r.text()).slice(0, 200)}`);
-  await page.locator('[data-encounter-status="done"]').waitFor({ timeout: 15000 });
+}
+async function admitWithBed(page, lang, visit, wardId, bedId) {
+  const t = T[lang];
+  let form = await admissionForm(page, lang, visit, wardId, bedId);
+  await form.locator("#adm-reason").fill("SYNTHETIC admission request");
+  const details = awaitResponse(page, r => /\/api\/beds\/proxy\/admission-request\//.test(r.url()) && r.request().method() === "POST");
+  await adtStep(page, t.admit, "encounter.request_admission", form);
+  const sent = await details;
+  if (![200, 201].includes(sent.status())) throw new Error(`admission details answered ${sent.status()}: ${(await sent.text()).slice(0, 200)}`);
+  if (!(await visitSummary(page, visit)).data?.admissionApproved) {
+    await signIn(page, "admissionapprover");
+    await openVisit(page, "M04-S03", lang, "ad", visit);
+    await page.locator('[data-encounter-status="ready"]').waitFor({ timeout: 15000 });
+    await adtStep(page, t.approveAdm, "encounter.approve_admission", page.locator('[data-real-screen-id="M04-S03"]'), true);
+    form = await admissionForm(page, lang, visit, wardId, bedId);
+  }
+  await adtStep(page, t.proposeBed, "encounter.propose_bed", form);
+  if (!(await visitSummary(page, visit)).data?.bedProposed) throw new Error("the proposed bed is not on the visit");
 }
 async function M04admission(page, lang) {
   const t = T[lang];
@@ -303,11 +347,9 @@ async function M04admission(page, lang) {
   await open(page, "M04-S04", lang);
   const occ = await occupancy;
   if (occ.status() !== 200) throw new Error(`occupancy answered ${occ.status()}`);
-  const wardButton = page.getByRole("button", { name: /SYN-W1/ }).first();
-  await wardButton.waitFor({ timeout: 8000 }).catch(() => { throw new Error("seeded ward not visible to the ward manager"); });
-  const board = awaitResponse(page, r => /\/api\/beds\/proxy\/board\//.test(r.url()));
-  await wardButton.click();
-  const wardId = new URL((await board).url()).pathname.split("/").pop();
+  const wardId = (await occ.json()).wards?.find(w => w.ward === "SYN-W1")?.wardId;
+  if (!wardId) throw new Error("seeded ward not visible to the ward manager");
+  await page.locator("button", { hasText: "SYN-W1" }).first().click();
   const bedCode = `SYN-${lang}-${uniq}`.toUpperCase();
   await page.locator("#wa-code").fill(bedCode);
   const bed = awaitResponse(page, r => /\/api\/beds\/proxy\/bed\//.test(r.url()) && r.request().method() === "POST");
@@ -320,19 +362,17 @@ async function M04admission(page, lang) {
   const grant = await clickAwaiting(page, t.grantWard, "/staff-grants");
   if (grant.status() !== 200 && grant.status() !== 409) throw new Error(`ward grant answered ${grant.status()}: ${(await grant.text()).slice(0, 200)}`);
   if (sql("clinical_synthetic_test", `SELECT count(*) FROM ward_staff_grants WHERE ward_id='${wardId}' AND staff_id='${e2eId("WARD")}' AND privilege='ADMIT' AND revoked_at IS NULL`) !== "1") throw new Error("ward grant not in database");
-  await admissionStep(page, lang, "clinician", { patient, encounter }, t.requestAdm, "encounter.request_admission", () => page.locator("#ad-reason").fill("SYNTHETIC admission request"));
-  await admissionStep(page, lang, "admissionapprover", { patient, encounter }, t.approveAdm, "encounter.approve_admission");
-  await admissionStep(page, lang, "clinician", { patient, encounter }, t.proposeBed, "encounter.propose_bed", async () => {
-    await page.locator("#ad-ward").selectOption(wardId);
-    await page.locator("#ad-bed").selectOption(bedId);
-  });
+  await admitWithBed(page, lang, { patient, encounter }, wardId, bedId);
   state[lang].placement = { patient, encounter, bedCode };
 }
-// Role-denied state on a real screen: the ward manager has no encounter.worklist capability, so M04-S01 must say so and list nothing.
+// Role-denied state on a real screen: the cashier has no encounter.worklist right. The page is refused without a notice (the owner's rule: what a
+// role may not open is simply absent), so this checks that the service refuses the read and that no visit is on the page.
 async function M04denied(page, lang) {
-  await signIn(page, "wardmanager");
+  await signIn(page, "cashier");
   await open(page, "M04-S01", lang);
-  await page.locator('[data-worklist-status="forbidden"] [role="alert"]').waitFor({ timeout: 10000 });
+  const status = await page.evaluate(async () => (await fetch("/api/beds/proxy/encounter-worklist", { cache: "no-store" })).status);
+  if (status !== 403) throw new Error(`the worklist answered ${status} to a role without the capability, expected 403`);
+  if (await page.locator('[data-worklist-status="ready"]').count()) throw new Error("the worklist opened for a role without the capability");
   if (await page.locator("[data-worklist-encounter]").count()) throw new Error("worklist rows shown to a role without the capability");
 }
 async function M03(page, lang) {
@@ -353,12 +393,10 @@ async function M05(page, lang) {
   if (!state[lang]?.activeEncounter) throw new Blocked("no verified active encounter from M04 in this run");
   const t = T[lang], { patient, encounter } = state[lang].activeEncounter;
   await signIn(page, "clinician");
-  await openWithShellLanguage(page, "M05-S02", lang);
-  await page.locator("#note-patient").selectOption(patient);
-  await page.locator("#note-encounter").selectOption(encounter);
+  await openVisit(page, "M05-S02", lang, "note", { patient, encounter });
   const posted = awaitResponse(page, r => r.url().endsWith(`/${encounter}/commands`) && r.request().method() === "POST");
   const readback = awaitResponse(page, r => new URL(r.url()).pathname.includes("/" + encounter + "/notes/") && r.request().method() === "GET");
-  await page.getByRole("button", { name: t.startDraft }).click();
+  await page.getByRole("button", { name: t.startDraft, exact: true }).click();
   const res = await posted;
   if (res.status() !== 200) throw new Error(`note.create_draft answered ${res.status()}: ${(await res.text()).slice(0, 200)}`);
   await page.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
@@ -371,28 +409,26 @@ async function M05(page, lang) {
 }
 async function M06(page, lang) {
   if (!state[lang]?.activeEncounter) throw new Blocked("no verified active encounter from M04 in this run");
-  const t = T[lang], { patient, encounter } = state[lang].activeEncounter, code = "SYNTHETIC-E2E";
+  const t = T[lang], { patient, encounter } = state[lang].activeEncounter;
   await signIn(page, "clinician");
-  await openWithShellLanguage(page, "M06-S01", lang);
-  await page.locator("#obs-patient").selectOption(patient);
-  await page.locator("#obs-encounter").selectOption(encounter);
-  await page.getByRole("button", { name: t.loadEncounter }).click();
+  await openVisit(page, "M06-S01", lang, "obs", { patient, encounter });
   await page.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
-  await page.getByLabel(t.code, { exact: true }).fill(code);
-  await page.getByLabel(t.kind).selectOption("text");
-  await page.getByLabel(t.value, { exact: true }).fill("synthetic-value");
-  await page.getByLabel(t.unit, { exact: true }).fill("synthetic");
-  const now = new Date(Date.now() - 60000);
-  await page.getByLabel(t.at, { exact: true }).fill(new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16));
+  await page.getByRole("tab", { name: t.oneObservation }).click();
+  const form = page.getByRole("form", { name: t.oneObservation, exact: true });
+  // A usual measurement: it brings its own code and unit, and the list under the form can show it.
+  await form.getByLabel(t.preset, { exact: true }).selectOption("HEART_RATE");
+  await form.getByLabel(new RegExp(`^${t.value} \\*`)).fill("72");
+  const taken = new Date(Date.now() - 60000 + 3600e3).toISOString().slice(0, 16); // one minute ago at the hospital (Africa/Douala, UTC+1 all year)
+  await form.locator('[data-date-input="datetime-local"] input[type="text"]').fill(taken);
   const posted = awaitResponse(page, r => r.url().endsWith(`/${encounter}/observation-commands`) && r.request().method() === "POST");
-  await page.getByRole("button", { name: t.recordObservation }).click();
+  await form.getByRole("button", { name: t.recordObservation, exact: true }).click();
+  await page.locator("dialog[open]").getByRole("button", { name: t.record, exact: true }).click(); // the patient is confirmed by name first
   const res = await posted;
   if (res.status() !== 200) throw new Error(`observation capture answered ${res.status()}: ${(await res.text()).slice(0, 200)}`);
   const observationId = JSON.parse(res.request().postData()).inputs.observationId;
   await page.locator('[data-clinical-status="done"]').waitFor({ timeout: 15000 });
-  await page.locator("#ob-list-code").fill(code);
   const listed = awaitResponse(page, r => new URL(r.url()).pathname.endsWith(`/${encounter}/observations`) && r.request().method() === "GET");
-  await page.getByRole("button", { name: t.showList, exact: true }).click();
+  await page.locator("#ob-list-code").selectOption("HEART_RATE");
   const list = await listed, text = await list.text();
   if (list.status() !== 200 || !text.includes(observationId)) throw new Error(`observations answered ${list.status()}: ${text.slice(0, 200)}`);
   await page.locator(`[data-observation-id="${observationId}"]`).waitFor({ timeout: 10000 });

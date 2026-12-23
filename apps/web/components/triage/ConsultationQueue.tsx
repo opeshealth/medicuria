@@ -391,9 +391,9 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
   setSaid(null);setNotice(why===""?null:{reason:why,action,entry});
  }
  /** One press is one command id; the same press on the unchanged ticket after a lost reply reuses it. */
- function act(entry:Entry,action:QueueAction,why?:string,pointId?:string){
+ function act(entry:Entry,action:QueueAction,why?:string,pointId?:string,seen?:readonly string[]){
   const last=kept.current;
-  void send(entry,last&&sameCommand(last.command,entry,action,why,pointId)?last.command:queueCommand(entry,action,newIntentKey(),why,pointId));
+  void send(entry,last&&sameCommand(last.command,entry,action,why,pointId)?last.command:queueCommand(entry,action,newIntentKey(),why,pointId,seen));
  }
  function tryAgain(){const last=kept.current;if(last)void send(last.entry,last.command);}
  /** A press on a row. The second click of a double-click is not a second decision: after "Call", the same place holds "Start consultation". */
@@ -635,8 +635,8 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
     </div>
    </nav>}
   </>}
-  <FinishConsultationDialog open={finishing!==null} where="queue" lang={lang} patientName={finishing?patientLabel(who[finishing.patientId],lang):""} busy={busy!==""}
-   onConfirm={()=>{if(finishing)act(finishing,"COMPLETE");}} onCancel={()=>setFinishing(null)}/>
+  <FinishConsultationDialog open={finishing!==null} where="queue" lang={lang} patientId={finishing?.patientId??""} patientName={finishing?patientLabel(who[finishing.patientId],lang):""} busy={busy!==""}
+   onConfirm={seen=>{if(finishing)act(finishing,"COMPLETE",undefined,undefined,seen);}} onCancel={()=>setFinishing(null)}/>
   <QueueStepPanel step={stepping?.step??null} patientName={stepping?patientLabel(who[stepping.entry.patientId],lang):""} currentPoint={stepping?.entry.pointId??""} busy={busy!==""} lang={lang}
    onClose={()=>setStepping(null)} onConfirm={(why,pointId)=>{if(stepping)act(stepping.entry,stepping.step,why,pointId);}}/>
   <DetailPanel open={Boolean(viewed)} onClose={()=>setViewing("")} title={viewed?t.triage+" · "+patientLabel(who[viewed.patientId],lang):t.triage} closeLabel={t.close}>

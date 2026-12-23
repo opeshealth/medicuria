@@ -388,13 +388,22 @@ public class TimeService {
   });
  }
  /** Drawing 9 "Cover warning": every day and shift where fewer people are on duty than the department minimum.
-  *  Same rule as Domain.coverageGaps, but with the counts the screen shows (day, shift code, on duty, minimum). Not capped: one row per short day and shift. */
+  *  Same rule as Domain.coverageGaps, but with the counts the screen shows (day, shift code, on duty, minimum). Not capped: one row per short day and shift.
+  *  A shift for which the department set no minimum is held against the hospital's (setting leave_min_on_duty_per_shift) on the days it is planned. That
+  *  is a warning only: it is not among the problems, so it refuses no roster. */
  List<Map<String,Object>> coverShort(UUID rosterId,Map<String,Object> ro){
   UUID dep=(UUID)ro.get("departmentId");
   LocalDate from=LocalDate.parse((String)ro.get("periodStart")),to=LocalDate.parse((String)ro.get("periodEnd"));
   Map<String,Integer> count=new HashMap<>();
   for(Map<String,Object> s:db.rows("SELECT template_id,starts_at FROM medicuria_hr.roster_shifts WHERE roster_id=? AND staff_id IS NOT NULL",rosterId))
    count.merge(s.get("templateId")+"@"+Instant.parse((String)s.get("startsAt")).atZone(db.zone()).toLocalDate(),1,Integer::sum);
+  int floor=(int)FacilitySettings.number(FacilitySettings.current(db),"leave_min_on_duty_per_shift");
+  Map<String,Set<LocalDate>> planned=new TreeMap<>();Map<String,Object> templates=new HashMap<>();
+  for(Map<String,Object> s:db.rows("SELECT s.template_id,s.starts_at,t.code FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.shift_templates t ON t.id=s.template_id WHERE s.roster_id=? "+
+    "AND NOT EXISTS(SELECT 1 FROM medicuria_hr.coverage_requirements c WHERE c.department_id=? AND c.template_id=s.template_id)",rosterId,dep)){
+   planned.computeIfAbsent((String)s.get("code"),k->new HashSet<>()).add(Instant.parse((String)s.get("startsAt")).atZone(db.zone()).toLocalDate());
+   templates.put((String)s.get("code"),s.get("templateId"));
+  }
   List<Map<String,Object>> req=db.rows("SELECT c.template_id,c.min_staff,t.code FROM medicuria_hr.coverage_requirements c JOIN medicuria_hr.shift_templates t ON t.id=c.template_id WHERE c.department_id=? ORDER BY t.code",dep);
   List<Map<String,Object>> out=new ArrayList<>();
   for(LocalDate d=from;!d.isAfter(to);d=d.plusDays(1))
@@ -402,6 +411,11 @@ public class TimeService {
     int min=((Number)c.get("minStaff")).intValue(),on=count.getOrDefault(c.get("templateId")+"@"+d,0);
     if(on<min)out.add(m("day",d.toString(),"templateCode",(String)c.get("code"),"onDuty",on,"minimum",min));
    }
+  for(var shift:planned.entrySet())for(LocalDate d:new TreeSet<>(shift.getValue())){
+   int on=count.getOrDefault(templates.get(shift.getKey())+"@"+d,0);
+   if(on<floor)out.add(m("day",d.toString(),"templateCode",shift.getKey(),"onDuty",on,"minimum",floor));
+  }
+  out.sort(Comparator.comparing((Map<String,Object> x)->(String)x.get("day")).thenComparing(x->(String)x.get("templateCode")));
   return out;
  }
  /** Most serious problem decides the error code: rest > overlap/overtime/other > coverage gap. */
@@ -887,10 +901,13 @@ public class TimeService {
  public Reply createLeaveType(Actor a,UUID cmd,LeaveTypeRequest r){
   a.require(Perm.LEAVE_DECIDE);
   return db.command(a,cmd,"LEAVE_TYPE",r,()->{
-   if(r==null||!Domain.validCode(r.code())||r.accrualPerMonth()==null||!r.accrualPerMonth().matches("\\d{1,4}(\\.\\d{1,4})?")||r.maxBalance()==null||!r.maxBalance().matches("\\d{1,6}(\\.\\d{1,2})?"))throw new Violation("invalid_leave_type");
+   // A paid type without its own rate earns the hospital's days a year (setting leave_days_earned_per_year), one twelfth each month.
+   String accrual=r!=null&&r.paid()&&(r.accrualPerMonth()==null||r.accrualPerMonth().isBlank())?BigDecimal.valueOf(FacilitySettings.number(FacilitySettings.current(db),"leave_days_earned_per_year"))
+    .divide(BigDecimal.valueOf(12),4,java.math.RoundingMode.HALF_UP).toPlainString():r==null?null:r.accrualPerMonth();
+   if(r==null||!Domain.validCode(r.code())||accrual==null||!accrual.matches("\\d{1,4}(\\.\\d{1,4})?")||r.maxBalance()==null||!r.maxBalance().matches("\\d{1,6}(\\.\\d{1,2})?"))throw new Violation("invalid_leave_type");
    if(!db.rows("SELECT 1 FROM medicuria_hr.leave_types WHERE code=?",r.code()).isEmpty())throw new Violation("duplicate_record");
    UUID id=UUID.randomUUID();
-   db.jdbc.update("INSERT INTO medicuria_hr.leave_types(id,cell_id,facility_id,code,paid,accrual_per_month,max_balance) VALUES (?,?,?,?,?,?,?)",id,a.cell(),a.facility(),r.code(),r.paid(),new BigDecimal(r.accrualPerMonth()),new BigDecimal(r.maxBalance()));
+   db.jdbc.update("INSERT INTO medicuria_hr.leave_types(id,cell_id,facility_id,code,paid,accrual_per_month,max_balance) VALUES (?,?,?,?,?,?,?)",id,a.cell(),a.facility(),r.code(),r.paid(),new BigDecimal(accrual),new BigDecimal(r.maxBalance()));
    db.audit(a,cmd,"LEAVETYPE",id,"CREATE",null,"ACTIVE",1,m("code",r.code()));
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.leave_types WHERE id=?",id));
   });
@@ -1020,7 +1037,11 @@ public class TimeService {
    String f=" FROM medicuria_hr.leave_requests l JOIN medicuria_hr.staff s ON s.id=l.staff_id JOIN medicuria_hr.leave_types t ON t.id=l.leave_type_id";
    long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
-   return db.pageOf(db.rows("SELECT l.id,l.staff_id,s.staff_number,s.given_name,s.family_name,s.department_id,t.code AS leave_type,t.paid,l.from_date,l.to_date,l.days,l.status,l.requested_by,l.decided_by,l.decision_note,l.version"+f+w+
+   // short_notice: asked later than the hospital's notice before leave (setting leave_notice_days). It informs the person who decides and refuses nothing.
+   long notice=FacilitySettings.number(FacilitySettings.current(db),"leave_notice_days");
+   args.addAll(0,List.of(db.zone().getId(),notice));
+   return db.pageOf(db.rows("SELECT l.id,l.staff_id,s.staff_number,s.given_name,s.family_name,s.department_id,t.code AS leave_type,t.paid,l.from_date,l.to_date,l.days,l.status,l.requested_by,l.decided_by,l.decision_note,l.version,"+
+    "(l.from_date-(l.created_at AT TIME ZONE ?)::date)<? AS short_notice"+f+w+
     " ORDER BY l.from_date DESC,l.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }

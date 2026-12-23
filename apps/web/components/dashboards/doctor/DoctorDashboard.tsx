@@ -7,7 +7,7 @@ import {Activity,Calendar,CalendarClock,ChartColumn,ChevronDown,ChevronRight,Che
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
-import {useFacilityProfile,showTime} from "../../../lib/facility-profile";
+import {useFacilityProfile,homeTime} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {DOCTOR_TEXT,LIMITS,parseQueue,attentionItems,consultationToResume,criticalResults,HOME_LINES,readyOnHome,navigable,nextToAttend,queueCounts,resultsToReview,nameState,shortRef,acuityCounts,parseBloodAsked,
  type Acuity,type MyPatient,type QueueTicket,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
@@ -47,7 +47,7 @@ export const routes=new Map(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.scr
 /** "MRN: X" as drawn: the short record number printed on the patient's card (M01). */
 const mrn=(id:string,lang:Lang)=>(lang==="fr"?"N° de dossier : ":"MRN: ")+recordNumber(id);
 export const fill=(text:string,n:number|string)=>text.replace("{n}",String(n));
-export const clock=(iso:string|null)=>{if(!iso)return "—";const s=showTime(iso);return s.slice(s.indexOf(" ")+1)||s;};
+export const clock=(iso:string|null)=>{if(!iso)return "—";const s=homeTime(iso);return s.slice(s.indexOf(" ")+1)||s;};
 export const stayText=(t:T,stay:Stay|null)=>stay?fill(stay.unit==="h"?t.h:t.d,stay.value):"—";
 /** Waiting time from an instant, for result and note rows. */
 export const waited=(t:T,iso:string|null,now:Date)=>{if(!iso)return "—";const ms=now.getTime()-Date.parse(iso);if(!(ms>=0))return "—";const h=Math.floor(ms/3600000);return h<24?fill(t.h,h):fill(t.d,Math.floor(h/24));};

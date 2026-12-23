@@ -43,11 +43,11 @@ export function RequestUnitMembers(){
   {units.state==="failed"?<LoadProblem f={units.f} lang={lang} t={t} onRetry={load}/>:units.state==="loading"?<Empty>{t.loading}</Empty>:<>
    <Table caption={w.title} cols={w.cols} rows={units.value.map(u=>({key:u.unitCode,cells:[unitName(u),
     u.members.length?u.members.map(m=>{const notes=[m.role==="HEAD"?w.roles.HEAD:"",m.source==="DEPARTMENT"?w.byRecord:""].filter(Boolean).join(", ");return name(m.actorId)+(notes?" ("+notes+")":"");}).join(", "):w.none]}))}/>
-   {staff.phase==="failed"?<p className={css.line} role="status">{w.staffFailed}</p>:<div className={css.fields}>
+   {staff.phase==="failed"?<p className={css.line} role="status">{w.staffFailed}</p>:<div className={css.fields} style={{marginTop:12}}>
     <label>{w.unit}<select className={css.select} value={unit} onChange={e=>setUnit(e.target.value)}><option value="">{w.choose}</option>{units.value.map(u=><option key={u.unitCode} value={u.unitCode}>{unitName(u)}</option>)}</select></label>
     <label>{w.person}<select className={css.select} value={person} onChange={e=>setPerson(e.target.value)}><option value="">{w.choose}</option>{people.map(p=><option key={p.id} value={p.userRef??""}>{p.displayName}{p.department?" · "+p.department:""}</option>)}</select></label>
     <label>{w.role}<select className={css.select} value={role} onChange={e=>setRole(e.target.value==="HEAD"?"HEAD":"REQUESTER")}><option value="REQUESTER">{w.roles.REQUESTER}</option><option value="HEAD">{w.roles.HEAD}</option></select></label>
-    <button type="button" className={cx("button-primary",css.btn)} disabled={busy!==null||!unit||!person} onClick={add}><UserPlus aria-hidden="true"/>{w.add}</button>
+    <button type="button" className={cx("button-primary",css.btn)} style={{alignSelf:"end"}} disabled={busy!==null||!unit||!person} onClick={add}><UserPlus aria-hidden="true"/>{w.add}</button>
    </div>}
   </>}
  </Card>;

@@ -29,7 +29,7 @@ import {locateSignedCase,readRecordedAssessment,type RecordedAssessment} from ".
 import {AcuityPolicyGovernance} from "./AcuityPolicyGovernance";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import styles from "./TriageAssessmentWorkspace.module.css";
-import {fullAddress} from "../../lib/patient-context/plain-address.ts";
+import {fullAddress,pageRefreshed} from "../../lib/patient-context/plain-address.ts";
 import {DrawnHead} from "../nursing/NursePage";
 
 /**
@@ -287,10 +287,12 @@ export function TriageAssessmentWorkspace(){
   // The patient (and triage case) handed over by the queue, intake or home, read once before the queue loads; older ?patient=&case= links are honoured and removed.
   const legacy=typeof window==="undefined"?null:readDeepLink(fullAddress().search);
   const handed=takeActivePatient(legacy?{patient:legacy.patientId,triageCase:legacy.caseId}:null);
+  const refreshed=pageRefreshed();
   const open=await loadQueue();
   if(!open)return;
-  // After a reload this tab reopens on the patient it was assessing, if that case is still open (never across tabs, never in the address).
-  if(!handed){const kept=keptCase();const again=kept?open.find(r=>r.caseId===kept):undefined;if(again)setCaseId(again.caseId);return;}
+  // After a refresh this tab reopens on the patient it was assessing, if that case is still open (never across tabs, never in the address).
+  // A typed or shared address, or the menu, opens nobody: the kept case is let go.
+  if(!handed){if(!refreshed){keepCase("");return;}const kept=keptCase();const again=kept?open.find(r=>r.caseId===kept):undefined;if(again)setCaseId(again.caseId);return;}
   const matched=(handed.triageCase?open.find(r=>r.caseId===handed.triageCase&&r.patientId.toLowerCase()===handed.patient):undefined)
    ??open.find(r=>r.patientId.toLowerCase()===handed.patient);
   if(matched){setCaseId(matched.caseId);keepCase(matched.caseId);}

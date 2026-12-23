@@ -82,7 +82,9 @@
     "2026-12-23 (drawn figures): issue notes show the value of the issued batches, empty when a cost is missing, for the stock office only; cold-room stock shows its batches. PostgreSQL tests: StockRequestDraftReceiptPgTest, StockLifecyclePgTest. Test: tests/drawn_figures_from_services.test.mjs; Java and PostgreSQL tests written, not compiled or run; not seen in a browser.",
     "Engineering only, 23 December 2026 (audit records): a stock count and its review write an audit row. No requirement status changed; Java not compiled, SQL and PostgreSQL tests not run, not deployed.",
     "Engineering only, 23 December 2026 (pictures against drawings): stock pages have icons on their buttons, plain words, and chips that scroll on a phone. Adjustments and counts still show the first eight signs of an internal number. No own test. No requirement status changed; not built, not type-checked as a whole, not seen in a browser.",
-    "Engineering only, 23 December 2026 (cupboard): someone who may only ask for stock reports the cupboard of their own department, never another's (not_unit_member). Test added to StockLifecyclePgTest, not compiled and not run. No requirement status changed."
+    "Engineering only, 23 December 2026 (cupboard): someone who may only ask for stock reports the cupboard of their own department, never another's (not_unit_member). Test added to StockLifecyclePgTest, not compiled and not run. No requirement status changed.",
+    "Engineering only, 23 December 2026 (sign-in ended while typing): pages stay open with typed text and command ids when the sign-in ends. Signing out or another person signing in empties it. Tested in tests/drafts_survive_sign_in_again.test.mjs and tests/late_answer_other_patient.test.mjs. No requirement status changed; not built, not seen in a browser.",
+    "Engineering only, 23 December 2026 (installed phones): the phone gateway sends the HR token with the read of a person's own request units, as the web does. No requirement status changed; Java not compiled, SQL not run, no browser, not deployed."
   ],
   "requirements": [
     {

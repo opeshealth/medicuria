@@ -355,6 +355,8 @@ paths:
         Answers and closes a case; approve says whether the request was accepted. An accepted RESTRICTION or OBJECTION ends at once every use
         that earlier consents allowed, except care (purpose CARE) and the patient's own access (PATIENT_ACCESS): authorization/evaluate then
         answers no, a disclosure answers 409 use_limited and authorised ones go back to review. A consent recorded afterwards counts again.
+        A reason that begins with REFUSED_ is a refusal even with approve true (phone apps installed before 23 December 2026 send it so); granted in the
+        answer says what was recorded. approve false with a reason that begins with ACCEPTED_ is refused (contradictory_decision) and the case stays open.
       parameters: [{$ref: '#/components/parameters/EntityId'}, {$ref: '#/components/parameters/Idempotency'}]
       requestBody:
         required: true

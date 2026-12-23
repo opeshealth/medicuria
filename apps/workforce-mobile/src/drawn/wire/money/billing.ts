@@ -2,18 +2,18 @@
 import type { Ctx, DocData, HomeWire, Option, ScreenMap, ScreenWire, Tone, WireField, WireRow } from '../types';
 import { join, num, showDate, showDateTime } from '../util';
 import { invoiceDoc } from './cashier';
-import { PATIENT, amount, bill, codeWords, currency, docNo, missing, money, n, nameOf, onePatient, people, rawOf, readable, refuse, rowsOf, s, say, seg, send, short, type Money, type Rec } from './kit';
+import { PATIENT, amount, bill, codeWords, currency, docNo, missing, money, n, nameOf, nameless, onePatient, people, rawOf, readable, refuse, rowsOf, s, say, seg, send, type Money, type Person, type Rec } from './kit';
 
 const asked = (r: Rec, done: string) => ({ kind: 'sent' as const, message: r.status === 'REQUESTED' ? 'Asked. Another person decides.|Demandé. Une autre personne décide.' : done });
 
 // ---------------------------------------------------------------- accounts
 
 const debts = (kind = 'ALL') => bill<Rec>('worklists/patient-debt', { kind, limit: 200 });
-const accountName = (a: Rec, ctx: Ctx) => s(a.patientName) || `${say(ctx, 'Patient', 'Patient')} ${short(a.patientRef)}`;
+const accountName = (who: Map<string, Person>, a: Rec, ctx: Ctx) => nameOf(who, a.patientRef, ctx, a.patientName);
 async function accounts(ctx: Ctx): Promise<WireRow[]> {
-  const [list, m] = await Promise.all([debts(), money(ctx)]);
+  const [list, m] = await Promise.all([debts(), money(ctx)]), who = await nameless(rowsOf(list));
   return rowsOf(list).map((a) => ({
-    id: s(a.accountId), title: accountName(a, ctx),
+    id: s(a.accountId), title: accountName(who, a, ctx),
     sub: join(a.isAdmitted === true && (join(s(a.wardName), s(a.bedCode)) || say(ctx, 'Admitted', 'Hospitalisé')), `${say(ctx, 'Balance', 'Solde')} ${m.show(a.netPayableMinor, a.currency)}`),
     status: a.cleared === true ? { label: 'Settled|Soldé', tone: 'ok' } : { label: 'Owes money|Doit de l’argent', tone: 'warn' },
     facts: [['Not billed yet|Pas encore facturé', m.show(a.unbilledWipMinor, a.currency)], ['On draft invoices|Sur factures en brouillon', m.show(a.draftedMinor, a.currency)], ['Billed and due|Facturé et dû', m.show(a.billedDueMinor, a.currency)],
@@ -22,8 +22,8 @@ async function accounts(ctx: Ctx): Promise<WireRow[]> {
   }));
 }
 const accountOptions = (kind?: string) => async (ctx: Ctx): Promise<Option[]> => {
-  const [list, m] = await Promise.all([debts(kind), money(ctx)]);
-  return rowsOf(list).map((a) => ({ value: s(a.accountId), label: join(accountName(a, ctx), s(a.wardName), m.show(a.netPayableMinor, a.currency)) }));
+  const [list, m] = await Promise.all([debts(kind), money(ctx)]), who = await nameless(rowsOf(list));
+  return rowsOf(list).map((a) => ({ value: s(a.accountId), label: join(accountName(who, a, ctx), s(a.wardName), m.show(a.netPayableMinor, a.currency)) }));
 };
 const ACCOUNT: WireField = { l: 'Patient|Patient', ty: 'select', req: true, options: accountOptions() };
 
@@ -53,9 +53,9 @@ const draft = async (ctx: Ctx, accountId: string, key: string) => {
 // ---------------------------------------------------------------- charges
 
 async function charges(ctx: Ctx): Promise<WireRow[]> {
-  const [list, m] = await Promise.all([bill('worklists/uninvoiced', { limit: 200 }), money(ctx)]);
+  const [list, m] = await Promise.all([bill('worklists/uninvoiced', { limit: 200 }), money(ctx)]), who = await nameless(rowsOf(list));
   return rowsOf(list).slice(0, 200).map((c) => ({
-    id: s(c.chargeId), title: s(c.description), sub: join(s(c.patientName) || short(c.patientRef), n(c.quantity) > 1 && `× ${n(c.quantity)}`, m.show(c.amountMinor, c.currency)),
+    id: s(c.chargeId), title: s(c.description), sub: join(nameOf(who, c.patientRef, ctx, c.patientName), n(c.quantity) > 1 && `× ${n(c.quantity)}`, m.show(c.amountMinor, c.currency)),
     status: CHARGE[s(c.status)], facts: [['Captured on|Saisi le', showDateTime(s(c.createdAt), ctx.lang)]], tags: [c.status === 'POSTED' ? 'Posted' : 'Captured'], raw: c,
   }));
 }

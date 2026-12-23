@@ -137,3 +137,7 @@
 .host:global(.dw-5) :global(.page)>h2{font-size:22px;font-weight:700;color:var(--text);margin:0 0 14px}
 .host:global(.dw-5) .tbl th button{min-height:var(--control-height-row);height:auto;padding:0;background:none;border:0}
 .host:global(.dw-5) :global(.page) h3{color:var(--text);font-weight:700}
+/* A phone card has one border: the drawing's sheet drew the cell inside it once more. */
+@media(max-width:767px){.host:global(.dw-5) table.tbl:global(.list-rows) :is(td,td:first-child,td:last-child){border:0;border-radius:0;background:none}}
+/* An urgent row keeps its red edge, on the card itself. */
+@media(max-width:767px){.host:global(.dw-5) table.tbl:global(.list-rows) tr.rurg{border-color:var(--danger)}}

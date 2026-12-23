@@ -257,3 +257,15 @@ test("a part of the staff file kept from a job is said in words, not as a servic
  assert.ok(!file.includes("Attendance records are not shown: not allowed for your role or not answered."));
  assert.ok(file.includes('seesAttendance||own?["attendance","absences"]:["absences"]'), "attendance is not said twice");
 });
+
+test("nobody approves their own pay: the line is held out on the server, in the database and on the pages (V1546)",()=>{
+ const java=readFileSync(join(javaDir,"PayrollService.java"),"utf8"),sql=readFileSync(join(root,"services/hr-payroll-core/db/migration/V1546__m24_own_pay_held_out.sql"),"utf8");
+ assert.match(java,/status='APPROVED',held_staff_id=\?/);
+ assert.match(java,/public Reply approveHeldPay\([\s\S]*?Violation\("decider_is_subject"\)[\s\S]*?Violation\("approver_must_be_independent"\)[\s\S]*?db\.audit\(/);
+ assert.match(sql,/BEFORE UPDATE ON medicuria_hr\.payroll_runs/);assert.match(sql,/BEFORE INSERT ON medicuria_hr\.payment_instructions/);
+ // A payslip list never shows pay that is still waiting: the person's own list and the staff file.
+ for(const f of ["PayrollService.java","StaffFileReads.java"])assert.match(readFileSync(join(javaDir,f),"utf8"),/r\.held_staff_id IS DISTINCT FROM l\.staff_id OR r\.held_approved_by IS NOT NULL/);
+ const run=read("components/hr/pay/Runs.tsx");
+ assert.ok(run.includes('"held-pay/approval"')&&run.includes('t("run.paysMe")')&&run.includes("r.heldPayIsMine===true"));
+ assert.ok(read("components/hr/pay/PayApprovals.tsx").includes("r.heldPayWaiting===true"));
+});

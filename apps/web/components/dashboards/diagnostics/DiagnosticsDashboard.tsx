@@ -426,7 +426,9 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
  // The drawing's queue pages: eight rows a page, "Page 1 of 2" beside the title.
  const PER=8,pages=Math.max(1,Math.ceil(rows.length/PER)),[page,setPage]=useState(0),at=Math.min(page,pages-1),shown=rows.slice(at*PER,at*PER+PER);
  const known=(x:string)=>x==="ready"||x==="empty";
- const lowPhase=combinedPhase(reads,["reorder"]),stockPhase=combinedPhase(reads,["stock","reorder","expiry"]);
+ const lowPhase=combinedPhase(reads,["reorder"]);
+ // The card goes only when the role may read none of its three lists: a store the pharmacist may not open must not hide the pharmacy's own expired stock.
+ const stockLists=["stock","reorder","expiry"].filter(id=>reads[id]?.phase!=="denied"),stockPhase=stockLists.length?combinedPhase(reads,stockLists):"denied";
  const go=(screen:string)=>href(screen);
  const nav=(e:MouseEvent<HTMLAnchorElement>,to:string)=>workspaceNavigationIntent(e,to);
  const notYet=w("Not available yet","Pas encore disponible");
@@ -518,7 +520,7 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
       <button type="button" className={ph.phRefresh} onClick={refresh} aria-label={w("Refresh","Actualiser")} data-home-refresh><RefreshCw aria-hidden="true"/></button></div>
      <div className={ph.phFilters} role="group" aria-label={p.stageCounts}>
       {filters.map(([value,label,n])=>
-       <button key={value||"all"} type="button" className={ph.tbtn+(value==="urgent"?" "+ph.toneUrgent:value==="routine"?" "+ph.toneNormal:value==="counselling"?" "+ph.toneCounsel:"")} aria-pressed={filter===value} onClick={()=>pickFilter(value)}>{value&&<i className={"dot"} aria-hidden="true"/>}{label} ({n})</button>)}
+       <button key={value||"all"} type="button" className={ph.tbtn+(value==="urgent"?" "+ph.toneUrgent:value==="routine"?" "+ph.toneNormal:value==="counselling"?" "+ph.toneCounsel:"")} aria-pressed={filter===value} onClick={()=>pickFilter(value)}>{value&&<i className={"dot"} aria-hidden="true"/>}{label} ({known(qPhase)?n:"—"})</button>)}
      </div>
      <label className={ph.phSearch}><Search aria-hidden="true"/><input type="search" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} placeholder={w("Search in queue...","Chercher dans la file...")} aria-label={w("Search in queue","Chercher dans la file")} autoComplete="off"/></label>
      <div className={ph.phFilterWrap}>
@@ -725,6 +727,9 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
  const queuePhase=combinedPhase(reads,queueReads);
  // A read that came back full may hold more than it shows: the count then says "at least", never a silent limit.
  const queueCapped=queueReads.some(id=>{const r=reads[id as keyof Reads] as Read|undefined;return !!r?.capped;});
+ // A list that was not read is never counted as nothing: with no row at all the count is a dash, with some rows it says "at least".
+ const queueCount=(n:number)=>known(queuePhase)?String(n):n?fill(t.atLeast,{n}):"—";
+ const recentPhase=combinedPhase(reads,["orders-PROCESSED","orders-VERIFIED"]);
  const released=()=>known(verified?.phase??"loading")?ordersOf("VERIFIED").filter(r=>typeof r.releasedAt==="string"&&r.releasedAt!=="").length:null;
  const work=WORK.map(x=>{const n=x.key==="validated"?released():x.from.length?count(x.from):null,capped=v.statuses.some(s=>s.capped&&(x.from as readonly string[]).includes(s.status))||(x.key==="validated"||x.key==="validate")&&!!verified?.capped;
   // Drawn: "Validated" is validated and not yet released; the released ones have their own part of the ring.
@@ -815,9 +820,9 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
     :<button key={label} type="button" className={lab.lhTile} disabled title={w("Not available yet","Pas encore disponible")}><I aria-hidden="true"/>{label}</button>)}
   </div></section>
 
-  <section id="diag-lab-bench" className={lab.lhQueue}><header><h2 className={("h "+lab.lhH)}>{w("Today’s sample queue","File des échantillons du jour")} <span>({queueCapped?fill(t.atLeast,{n:queue.length}):queue.length})</span></h2>{viewAll(g.orders)}</header>
+  <section id="diag-lab-bench" className={lab.lhQueue}><header><h2 className={("h "+lab.lhH)}>{w("Today’s sample queue","File des échantillons du jour")} <span>({queueCapped?fill(t.atLeast,{n:queue.length}):queueCount(queue.length)})</span></h2>{viewAll(g.orders)}</header>
    <div className={lab.lhChips} role="group" aria-label={w("Filter the queue","Filtrer la file")}>
-    {([["",w("All","Tout")],["ROUTINE",w("Routine","Routine")],["URGENT",w("Urgent","Urgent")],["STAT","STAT"]] as const).map(([value,label])=><button key={label} type="button" aria-pressed={filter===value} data-tone={value||undefined} onClick={()=>setFilter(value)}>{value==="URGENT"||value==="STAT"?<i className={("dot "+lab.lhDot)} aria-hidden="true"/>:null}{label} ({value?of(value).length:queue.length})</button>)}
+    {([["",w("All","Tout")],["ROUTINE",w("Routine","Routine")],["URGENT",w("Urgent","Urgent")],["STAT","STAT"]] as const).map(([value,label])=><button key={label} type="button" aria-pressed={filter===value} data-tone={value||undefined} onClick={()=>setFilter(value)}>{value==="URGENT"||value==="STAT"?<i className={("dot "+lab.lhDot)} aria-hidden="true"/>:null}{label} ({queueCount(value?of(value).length:queue.length)})</button>)}
    </div>
    <div className={lab.lhScroll} tabIndex={0} role="region" aria-label={w("Sample queue","File des échantillons")}><table className={lab.lhTable}>
     <colgroup><col style={{width:50}}/><col style={{width:145}}/><col/><col style={{width:90}}/><col style={{width:88}}/><col style={{width:110}}/></colgroup>
@@ -830,7 +835,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
   <section id="diag-lab-status" className={lab.lhWorkload}><header><h2 className={("h "+lab.lhH)}>{w("Today’s workload","Charge du jour")}</h2>{viewAll(LAB_PAGE_ROUTES.reports)}</header><div>
    <div className={lab.lhRing}><svg viewBox="0 0 140 140" role="img" aria-label={work.map(x=>`${w(x.en,x.fr)} ${x.n??"—"}`).join(", ")}>{circle(lab.lhTrack,0,100)}
     {work.map(x=>{const share=total?(x.n??0)/total*100:0;const c=circle("",offset,share,x.key);offset+=share;return c;})}</svg>
-    <span><b>{total}</b><small>{w("Samples","Échantillons")}</small></span></div>
+    <span><b>{total||work.every(x=>x.n!==null)?total:"—"}</b><small>{w("Samples","Échantillons")}</small></span></div>
    <ul className={lab.lhLegend}>{work.map(x=><li key={x.key} data-part={x.key}><i aria-hidden="true"/><span>{w(x.en,x.fr)}</span><b>{x.text}</b></li>)}</ul></div></section>
 
   <section className={lab.lhEquipment}><header><h2 className={("h "+lab.lhH)}>{w("Equipment status","État des équipements")}</h2>{link(LAB_PAGE_ROUTES.equipment,w("View All","Tout voir")+(analyzers&&analyzers.length>6?" ("+analyzers.length+")":""),"link "+lab.lhLink)}</header>{analyzers===null?notConnected(w("Analysers could not be read.","Les analyseurs n’ont pas pu être lus.")):analyzers.length===0?notConnected(w("No analysers registered yet.","Aucun analyseur enregistré pour l’instant.")):<ul className={lab.lhMachines}>{analyzers.slice(0,6).map(a=>{const x=machineState(a,lang);return <li key={String(a.analyzerId??a.analyzerCode)}><button type="button" className={lab.lhMachine} aria-haspopup="dialog" onClick={()=>setMachine(a)}>
@@ -843,7 +848,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
     <tbody>{recent.map(r=>{const id=String(r.orderId??""),name=nameOf(r);return <tr key={id}><LabTime at={r.requestedAt}/><td className={lab.lhWrap}><span className={lab.lhPerson}><span className={("av "+lab.lhAv)} aria-hidden="true">{initials(String(name))}</span><span className={lab.lhWho}>{name}</span></span></td><td className={lab.lhWrap}>{tests(r)}</td><td>{values[id]??"—"}</td>
      <td><span className={("pill "+lab.lhPill)} data-tone={r.status==="VERIFIED"?"ok":"warn"}>{isReleased(r)?w("Released","Libéré"):r.status==="VERIFIED"?w("Validated","Validé"):w("Entered","Saisi")}</span></td>
      <td>{UUID_RE.test(id)?<Link className={("link "+lab.lhLink)} href={"/workforce/laboratory/results?order="+id}>{t.open}</Link>:null}</td></tr>;})}
-     {recent.length===0&&<tr><td colSpan={6} className={lab.lhEmptyCell}>{w("No result yet.","Aucun résultat.")}</td></tr>}</tbody></table></div></section>
+     {recent.length===0&&<tr><td colSpan={6} className={lab.lhEmptyCell}>{known(recentPhase)?w("No result yet.","Aucun résultat."):<StateMessage {...stateFor(recentPhase,t)!}/>}</td></tr>}</tbody></table></div></section>
 
   <section className={lab.lhStock}><header><h2 className={("h "+lab.lhH)}>{w("Stock & reagents","Stock et réactifs")}</h2>{viewAll(LAB_PAGE_ROUTES.reagents)}</header>
    {/* The drawn four lines from the hospital stores. A figure that was not read is a dash, never zero; the words over it say why. */}

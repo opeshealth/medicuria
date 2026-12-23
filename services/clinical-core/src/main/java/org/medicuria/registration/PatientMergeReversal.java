@@ -121,7 +121,9 @@ public final class PatientMergeReversal {
   // Who opened a marked record and why (V1332): an access log, not a record of care.
   "restricted_record_openings",
   // The hospital's number of each record (V1380): identity. Both records keep their own number through a merge and its reversal.
-  "patient_hospital_numbers");
+  "patient_hospital_numbers",
+  // When a triage case became an emergency (V1388): a copy of one mark of the triage case, read by the payment rule. The case is the record.
+  "triage_emergency_changes");
  /** Services with their own database. Their records cannot be read here, so the preview names them and a person checks them. */
  static final List<String> OTHER_SERVICES=List.of("scheduling","operations","pharmacy","referrals","insurance","specialty","nutrition","portal","privacy");
 

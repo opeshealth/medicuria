@@ -795,6 +795,7 @@ public class DispenseService {
   String phone=b.recipientPhone()==null||b.recipientPhone().isBlank()?null:Domain.text(b.recipientPhone(),3,40,"invalid_text").strip();
   String unpaidReason=b.paymentOverrideReason()==null||b.paymentOverrideReason().isBlank()?null:Domain.text(b.paymentOverrideReason().strip(),3,400,"invalid_text");
   PaymentGround ground=paymentGround(a,id);
+  String stopped=authority.handoverRefusal(a,id); // asked with no transaction open; a death or a stop of a moment ago counts at once
   Reply reply=db.command(a,key,"handover",List.of(id,b.request()),()->{
    Instant occurred=db.now();
    // The prescription first, as everywhere: its "supplied" mark is written at the end.
@@ -803,6 +804,7 @@ public class DispenseService {
    Map<String,Object> d=lock(id);
    if("HANDED_OVER".equals(d.get("status"))||"RECONCILED".equals(d.get("status")))throw new Violation("already_handed_over");
    if(!"AUTHORIZED".equals(d.get("status")))throw new Violation("release_authorization_required");
+   if(stopped!=null)throw new Violation(stopped);
    if(Boolean.TRUE.equals(d.get("stopRequested")))throw new Violation("stop_requested");
    // Only when the hospital asked for it (stamped at the reservation); the database refuses the same (V565).
    if(Boolean.TRUE.equals(d.get("counsellingBlocksHandover"))&&!db.rows("SELECT 1 FROM "+S+"counselling_records c JOIN "+S+"dispenses x ON x.cell_id=c.cell_id AND x.facility_id=c.facility_id AND x.dispense_id=c.dispense_id WHERE x.order_ref=? AND c.status='WAITING' LIMIT 1",d.get("orderRef")).isEmpty())

@@ -29,7 +29,9 @@ await command("clinician", "adt-commands", "encounter.request_admission", {reaso
 await command("admissionapprover", "adt-commands", "encounter.approve_admission");
 // The ward manager and the ward clerk have no encounter.write, so the proposal is the doctor's step.
 const wards = (await S[PLACER].get("/api/beds/proxy/occupancy")).data.wards.filter(w => ["MED-A", "MED-B", "SURG-A", "OBS-A"].includes(w.ward) && w.free > 0);
-const ward = wards[0]; const beds = (await S[PLACER].get(`/api/beds/proxy/board/${ward.wardId}`)).data.beds;
+const ward = wards[0];
+if (!ward) { console.log("FAIL no ward with a free bed: run create-demo-wards.sh first"); process.exit(1); }
+const beds = (await S[PLACER].get(`/api/beds/proxy/board/${ward.wardId}`)).data.beds;
 const bed = beds.find(b => !b.assignmentId && b.status === "IN_SERVICE");
 console.log("ward", ward.ward, "bed", bed.bedId);
 await command("clinician", "adt-commands", "encounter.propose_bed", {bedId: bed.bedId});

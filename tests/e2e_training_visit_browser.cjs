@@ -53,7 +53,7 @@ const WHO = { admin: "orgeditor", feeMaker: "billingconfigmaker", feeChecker: "b
 const DOCTOR_NAME = /Doctor \(consultations\)|^\s*Clinician\b/, COLLEAGUE_NAME = /Doctor \(second physician\)/;
 const FEE_ITEM = "SYN-DEMO-REGISTRATION"; // price item of seed-demo-registration-payments.mjs (an invented price)
 const POINT = { code: "TRAIN_" + uniq.toUpperCase(), en: "SYNTHETIC training room " + uniq, fr: "Salle de formation SYNTHETIC " + uniq };
-const LAB_TEST = "Blood glucose", LAB_VALUE = "5.2";
+const SCAN = "Chest X-ray", LAB_TEST = "Blood glucose", LAB_VALUE = "5.2";
 // Two medicines of the formulary and the code lists of seed-demo-clinical-config.mjs. The first one is signed first and released first.
 const RX = { medicines: ["Paracetamol", "Amoxicillin"], units: "urn:synthetic-demo:units", frequencies: "urn:synthetic-demo:frequencies", quantity: "9" };
 
@@ -455,12 +455,6 @@ async function openTab(page, tab) {
   if (!await link.isVisible().catch(() => false)) await page.locator("[data-patient-summary-card] button[aria-expanded][aria-controls]").first().click({ timeout: 20000 });
   await link.click({ timeout: 20000 });
 }
-/** A form of the consultation page, after coming back from the full record when that is open. */
-async function openForm(page, kind) {
-  const back = page.locator("[data-back-consultation]");
-  if (await back.isVisible().catch(() => false)) await back.click();
-  await page.locator(`button[data-open-drawer="${kind}"]`).first().click({ timeout: 15000 });
-}
 async function consultation(at, s, viewport) {
   const page = await startConsultation(at, s, viewport);
   await page.locator('[data-visit-status="ready"]').first().waitFor({ state: "attached", timeout: 45000 });
@@ -472,7 +466,8 @@ async function writeNote(at, s, viewport) {
   need(s.encounterId, "the consultation did not start");
   const t = T[s.lang], page = at(await as(WHO.doctor, s.lang, viewport));
   await reopenChart(page, s);
-  await openForm(page, "note");
+  await onePage(page);
+  await page.locator('button[data-open-drawer="note"]').first().click({ timeout: 15000 });
   s.note = `Training note ${s.given}`;
   const drawer = page.locator('[data-clinical-drawer="note"]'); // the page itself has a field with the same name
   await drawer.getByRole("textbox", { name: t.noteTitle }).fill(s.note);
@@ -553,20 +548,41 @@ async function signWithColleague(at, s) {
   s.signed = true;
   return "a colleague reviewed it and the doctor signed; the chart shows it as signed after the page is opened again";
 }
+/** The one-page view of the consultation, after coming back from the full record when that is open. */
+async function onePage(page) {
+  const back = page.locator("[data-back-consultation]");
+  if (await back.isVisible().catch(() => false)) await back.click();
+}
+/** Searches in a drawn box (4 prescription "rx", 5 laboratory "lab", 6 imaging "img") and chooses the line, as the doctor does. */
+async function pickInBox(page, kind, search, name) {
+  await onePage(page);
+  const box = page.locator(`[data-pick="${kind}"]`).first(), field = box.getByRole("combobox");
+  await field.click({ timeout: 20000 });
+  await field.fill(search);
+  const option = box.getByRole("option").filter({ hasText: is(name) }).first();
+  await option.waitFor({ timeout: 25000 }).catch(async () => { throw new Error(`"${name}" is not found in the box; it says "${oneLine(await box.innerText().catch(() => "")).slice(0, 200) || "nothing"}"`); });
+  await option.click();
+  if (kind === "lab") await field.press("Escape"); // several tests can be ticked, so only this list stays open
+}
+/** The line of a request already sent, in its box, after the page is opened again. */
+async function stillInBox(page, s, card, name) {
+  await reopenChart(page, s);
+  await onePage(page);
+  await page.locator(`[data-consult-card="${card}"] li`).filter({ hasText: is(name) }).first().waitFor({ timeout: 30000 })
+    .catch(() => { throw new Error(`${name} was sent but is not in its box after the page is opened again`); });
+}
 async function orderTest(at, s) {
   need(s.encounterId, "the consultation did not start");
   const page = at(await as(WHO.doctor));
   await reopenChart(page, s);
-  await openForm(page, "lab");
-  const drawer = page.locator('[data-clinical-drawer="lab"]');
-  await drawer.locator(".cvw-check-card").filter({ hasText: LAB_TEST }).first().locator("input").check({ timeout: 20000 });
-  const order = await accepted(await press(page, drawer.getByRole("button", { name: /^Send requests \(1\)$/ }), /\/api\/lab\/proxy\/orders$/), "the laboratory order");
+  await pickInBox(page, "lab", "glucose", LAB_TEST);
+  const order = await accepted(await press(page, page.locator("[data-send-requests]").first(), /\/api\/lab\/proxy\/orders$/), "the laboratory order");
   s.orderedAt = Date.now(); s.orderId = order.id || order.orderId || "ordered";
-  await page.locator('[role="status"]').filter({ hasText: /Laboratory order sent to the laboratory\./ }).first().waitFor({ timeout: 15000 });
-  await reopenChart(page, s);
+  await page.locator('[data-page-says]').filter({ hasText: /Laboratory order sent to the laboratory\./ }).first().waitFor({ timeout: 15000 });
+  await stillInBox(page, s, "lab", LAB_TEST);
   await openTab(page, "diagnostics");
   await page.locator("#chart-panel-diagnostics article").filter({ hasText: LAB_TEST }).first().waitFor({ timeout: 30000 });
-  return `one test ordered (${LAB_TEST}); it is still in the chart after the page is opened again`;
+  return `one test ordered (${LAB_TEST}); it is still on the page and in the full record after the page is opened again`;
 }
 
 /* ---------------- 08 laboratory ---------------- */
@@ -706,8 +722,10 @@ const oneLine = text => String(text || "").replace(/\s+/g, " ").trim();
 /** One prescription in the consultation's own form, signed and sent by the doctor in one press. */
 async function prescribeOne(page, s, name) {
   await reopenChart(page, s);
-  await openForm(page, "rx");
+  // Choosing the medicine in box 4 opens its form with the medicine already chosen.
+  await pickInBox(page, "rx", name, name);
   const drawer = page.locator('[data-clinical-drawer="rx"]');
+  await drawer.waitFor({ timeout: 20000 });
   // Allergies nobody recorded yet: the doctor asked the patient and says "none known"; the answer is saved in the record at once.
   const askedNone = drawer.locator("#cvw-rx-al-none"), noAllergy = drawer.getByText(/No active allergy is recorded for this patient/);
   await askedNone.or(noAllergy).first().waitFor({ timeout: 30000 }).catch(() => { throw new Error(`${name}: the allergies of the patient are neither read nor asked on the form`); });
@@ -715,10 +733,8 @@ async function prescribeOne(page, s, name) {
     await accepted(await press(page, askedNone, /\/api\/allergies\/proxy\/assess\/[^/]+$/), `${name}: "no known allergies"`);
     await noAllergy.waitFor({ timeout: 20000 });
   }
-  const medicine = drawer.locator("#cvw-rx-f option").filter({ hasText: is(name) }).first();
-  await medicine.waitFor({ state: "attached", timeout: 20000 })
-    .catch(async () => { throw new Error(`${name} is not in the approved formulary; the form offers: ${(await drawer.locator("#cvw-rx-f option").allInnerTexts()).join(", ").slice(0, 200) || "no list"}`); });
-  await choose(drawer.locator("#cvw-rx-f"), await medicine.getAttribute("value"), name);
+  await drawer.locator("#cvw-rx-f option:checked").filter({ hasText: is(name) }).waitFor({ state: "attached", timeout: 20000 })
+    .catch(async () => { throw new Error(`${name} was chosen in the box, but the form holds "${oneLine((await drawer.locator("#cvw-rx-f option:checked").allInnerTexts()).join(", ")) || "no medicine"}"`); });
   await drawer.getByLabel(/^Dose/).first().fill("500");
   await choose(drawer.locator("#cvw-rx-u-s"), RX.units, "the unit list");
   await choose(drawer.locator("#cvw-rx-u-c"), "MG", "the dose unit");
@@ -802,8 +818,8 @@ async function pressHandOver(page, s, m) {
   must(row, `${m.name} is not in the queue`);
   await row.getByRole("button", { name: "Hand over", exact: true }).click({ timeout: 15000 });
   const drawer = page.locator('[data-testid="pharmacy-dispense-drawer"]');
-  await drawer.getByLabel("Received by", { exact: true }).selectOption("The patient", { timeout: 20000 });
-  const check = drawer.getByLabel("Identity check", { exact: true });
+  await fieldByLabel(drawer, "Received by").selectOption("The patient", { timeout: 20000 });
+  const check = fieldByLabel(drawer, "Identity check");
   await check.locator('option:not([value=""])').first().waitFor({ state: "attached", timeout: 15000 });
   await check.selectOption(await check.locator('option:not([value=""])').first().getAttribute("value"));
   await drawer.getByLabel("Instructions explained to the patient", { exact: true }).check();
@@ -832,15 +848,25 @@ const medicinesPaid = async s => {
 };
 
 /* ---------------- 08i a scan: paid before the check-in ---------------- */
-/** The scan is requested by the set-up script as the doctor: the examination list of the consultation form is a hospital choice this stack does not make. */
+/** Box 6: the examination and the question; "Send requests" then opens the safety questions of the hospital, which the doctor answers before it is sent. */
 async function requestScan(at, s) {
   need(s.encounterId, "the consultation did not start");
-  let said = "";
-  try { said = execFileSync(process.execPath, ["deploy/synthetic/e2e/seed-demo-imaging-requests.mjs"], { cwd: ROOT, encoding: "utf8", timeout: 180000, env: { ...process.env, PATIENTS: s.patientId, LIMIT: "1" } }); }
-  catch (e) { throw new Error("the scan was not requested: " + oneLine(e.stdout || e.message).slice(-300)); }
-  prepared.push("routine chest X-ray of " + s.given + ": seed-demo-imaging-requests.mjs, as the doctor"); save();
+  const page = at(await as(WHO.doctor)), question = "SYNTHETIC cough for two weeks";
+  await reopenChart(page, s);
+  await pickInBox(page, "img", "chest", SCAN);
+  await page.locator('[data-consult-card="img"] textarea').fill(question);
+  await page.locator("[data-send-requests]").first().click({ timeout: 15000 });
+  const drawer = page.locator('[data-clinical-drawer="img"]'), asked = drawer.locator("#cvw-scr-0");
+  await asked.waitFor({ timeout: 30000 }).catch(async () => { throw new Error(`the safety questions are not asked; the form says "${oneLine(await drawer.innerText({ timeout: 1000 }).catch(() => "")).slice(0, 250) || "nothing"}"`); });
+  for (const field of await drawer.locator('[id^="cvw-scr-"]').all())
+    if (await field.evaluate(e => e.tagName === "SELECT")) await field.selectOption("NO"); else await field.fill("No");
+  await drawer.getByLabel(/^Screening result/).selectOption("CLEARED");
+  must(await drawer.getByLabel(/^Clinical question for radiologist/).inputValue() === question, "the question written in box 6 is not on the form");
+  await accepted(await press(page, drawer.getByRole("button", { name: "Send to radiology", exact: true }), /\/api\/imaging\/proxy\/requests$/), "the scan request");
+  await drawer.locator(".cvw-drawer-ok").filter({ hasText: /Imaging request sent to radiology\./ }).waitFor({ timeout: 20000 });
+  await stillInBox(page, s, "img", SCAN);
   s.scan = true;
-  return oneLine(said).slice(0, 160);
+  return `${SCAN} requested with its safety questions answered; it is still on the page after it is opened again`;
 }
 /** The patient's row on the radiographer's arrival queue, chosen so that the side panel shows it. */
 async function scanRow(page, s) {
@@ -963,7 +989,7 @@ async function emergencyConsent(at) {
   }, 90000, 1000);
   const told = (await pending.innerText()).replace(/\s+/g, " ").trim();
   must(/Consent for care is not recorded\. Care goes on/.test(told), `the notice says "${told.slice(0, 200)}"`);
-  return `at reception: "${told.slice(0, 160)}"; on the emergency nurse's assessment the notice is ${toldNurse ? "shown too" : "NOT shown"}`;
+  return `at reception: "${told.slice(0, 160)}"; on the emergency nurse's assessment the notice is ${toldNurse ? "shown too" : "not shown: it stands on the patient's emergency record, so nothing comes before the first care"}`;
 }
 async function cashierIsRefused(at, s) {
   need(s.encounterId, "there is no visit whose record could be tried (the consultation did not start)");

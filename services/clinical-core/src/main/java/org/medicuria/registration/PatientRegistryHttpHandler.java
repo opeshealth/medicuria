@@ -108,6 +108,9 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
   for(var m:items)m.put("phone",found.get(UUID.fromString((String)m.get("patientId"))));
   return page;
  }
+ private volatile org.medicuria.registration.api.RecordedDeaths recordedDeaths=org.medicuria.registration.api.RecordedDeaths.NONE;
+ /** What stops the medicine orders when a death is marked on the identity record. */
+ public PatientRegistryHttpHandler recordedDeaths(org.medicuria.registration.api.RecordedDeaths d){this.recordedDeaths=Objects.requireNonNull(d);return this;}
  private volatile org.medicuria.registration.api.MergedRecords mergedRecords=org.medicuria.registration.api.MergedRecords.NONE;
  /** Wires who is told of a merge, its reversal and a record given to the other patient. */
  public PatientRegistryHttpHandler mergedRecords(org.medicuria.registration.api.MergedRecords m){this.mergedRecords=Objects.requireNonNull(m);return this;}
@@ -235,7 +238,7 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
    var svc=new PatientIdentityJdbc(connections.forActor(a),mergedRecords);
    try{
     if(deathMark){
-     var marks=new PatientDeathMarks(connections.forActor(a));
+     var marks=new PatientDeathMarks(connections.forActor(a),recordedDeaths);
      if(isRead){if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");send(x,200,render(marks.read(a,patient)),rid);return;}
      allow(body,"commandId","expectedRevision","deceased","reason","occurredAt");
      if(!(body.get("deceased") instanceof Boolean dead))throw new IllegalArgumentException("deceased");

@@ -307,11 +307,13 @@ const obsfix:Conn={
 /* ---------- M08 medication reassessment: orders whose review is due (hospital setting medication.review_after_hours) ---------- */
 type DueOrder={orderId:string;patientId:string;status:string;version:number;medication:string|null;updatedAt:string;startedAt:string|null;reviewDueAt:string};
 const stopReason21:FieldDef={k:"reasonCode",en:"Reason code (capitals, digits, underscore)",fr:"Code du motif (majuscules, chiffres, souligné)",type:"text",req:true,opts:[]};
+/** Asked by the service only when the medicine matches an allergy recorded since the signing; it refuses until the reason is written. */
+const allergyReason:FieldDef={k:"allergyMatchReason",en:"If the medicine matches a recorded allergy: why you go on",fr:"Si le médicament correspond à une allergie enregistrée : pourquoi vous poursuivez",type:"text",req:false,opts:[]};
 const MED="/api/medication/proxy/";
 const medreassess:Conn={
  why:b("The prescribing service did not give the orders due for review.","Le service de prescription n'a pas donné les prescriptions à réévaluer."),
  actWhy:b("Changing a dose or route is a new version of the order, written from the patient's orders with its safety checks.","Modifier une dose ou une voie crée une nouvelle version de la prescription, rédigée depuis les prescriptions du patient avec ses contrôles de sécurité."),
- actFields:{a2:[stopReason21]},
+ actFields:{a0:[allergyReason],a2:[stopReason21]},
  list:async({signal})=>{
   const r=await http<{items:DueOrder[]}>("GET",MED+"reviewDue",{signal});
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
@@ -321,7 +323,7 @@ const medreassess:Conn={
  },
  acts:{
   // Continue: the prescriber records the reassessment; the order is unchanged.
-  a0:async(row,v,key)=>{const r=await http("POST",MED+"reassess/"+row.id,{key,body:{commandId:key}});return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};},
+  a0:async(row,v,key)=>{const why=(v.allergyMatchReason??"").trim(),r=await http("POST",MED+"reassess/"+row.id,{key,body:{commandId:key,...(why?{allergyMatchReason:why}:{})}});return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};},
   a2:async(row,v,key)=>{
    const code=(v.reasonCode??"").trim();
    if(!/^[A-Z][A-Z0-9_]{2,63}$/.test(code)||row.version==null)return {ok:false,status:422,error:"reason_required"};

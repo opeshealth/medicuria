@@ -18,8 +18,12 @@ const IN_HR: Bi = 'Human resources does this on the hospital computer.|Les resso
 const M = 'operations/connectors/M37';
 /** The service answers with its column names. */
 type Message = { item_id: string; title: string | null; body?: string | null; sender_ref?: string | null; recipient_ref?: string | null; channel?: string | null; state: string; created_at: string; read_at?: string | null; acknowledged_at?: string | null; actionRequired?: boolean; noteRequired?: boolean };
-type MessageRow = Message & { sent: boolean };
-const personOf = (r: string | null | undefined) => (r?.startsWith('staff:') ? r.slice(6) : null);
+/** nameless: the sender is not a colleague of the staff list (a service of the hospital), so there is nobody to answer. */
+type MessageRow = Message & { sent: boolean; nameless?: boolean };
+/** A sender is the bare account id, a recipient carries "staff:". */
+const personOf = (r: string | null | undefined) => (r ? /^(?:staff:)?([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.exec(r)?.[1] ?? null : null);
+/** Times the emergency service writes without a zone are UTC; a time with its zone stays as it is. */
+export const utcTime = (at: string | null | undefined) => (at && /^\d{4}-\d\d-\d\d[ T][\d:.]+$/.test(at) ? `${at.replace(' ', 'T')}Z` : at);
 const msg = (r: WireRow) => r.raw as MessageRow;
 const compose = async (to: string, text: string, lang: string, key: string) => {
   const line = oneLine(text), title = line.length > 80 ? `${line.slice(0, 79)}…` : line;
@@ -38,7 +42,7 @@ const messages: ScreenWire = {
           id: `${m.sent ? 'sent' : 'in'}:${m.item_id}`, title: m.title || say('Message|Message', l), sub: join(other || (!m.sent && !personOf(m.sender_ref) && say('Hospital system|Système de l’hôpital', l)), showDateTime(m.created_at, l)),
           status: m.sent ? (m.acknowledged_at ? { label: 'Seen|Vu', tone: 'ok' } : { label: 'Sent|Envoyé', tone: 'plain' }) : read ? { label: 'Read|Lu', tone: 'plain' } : { label: 'Unread|Non lu', tone: 'info' },
           tags: [m.sent ? 'Sent' : read ? 'Read' : 'Unread'],
-          facts: [[m.sent ? 'To|À' : 'From|De', other], ['Message|Message', m.body], ['Received|Reçu', showDateTime(m.created_at, l)], ['Confirmed|Confirmé', showDateTime(m.acknowledged_at, l)]], raw: m,
+          facts: [[m.sent ? 'To|À' : 'From|De', other], ['Message|Message', m.body], ['Received|Reçu', showDateTime(m.created_at, l)], ['Confirmed|Confirmé', showDateTime(m.acknowledged_at, l)]], raw: { ...m, nameless: !m.sent && !other },
         };
       });
     },
@@ -53,9 +57,9 @@ const messages: ScreenWire = {
   },
   rowActions: {
     Reply: {
-      when: (r) => !msg(r).sent && !!personOf(msg(r).sender_ref),
+      when: (r) => !msg(r).sent && !msg(r).nameless && !!personOf(msg(r).sender_ref),
       check: (v) => tooLong(v[0], 2000, 'Reply|Réponse'),
-      submit: ({ values, row, key, ctx }) => compose(rawOf<MessageRow>(row).sender_ref!, values[0], ctx.lang, key),
+      submit: ({ values, row, key, ctx }) => compose(`staff:${personOf(rawOf<MessageRow>(row).sender_ref)}`, values[0], ctx.lang, key),
     },
     'Mark as read|Marquer comme lu': {
       when: (r) => !msg(r).sent && !msg(r).read_at,
@@ -219,7 +223,7 @@ const emergency: ScreenWire = {
     async load(ctx) {
       const l = ctx.lang, [now, history] = await Promise.all([statusGet(), ifAllowed(statusHistory())]);
       const row = (id: string, s: typeof now, why?: string, at?: string): WireRow => ({
-        id, title: LEVEL_TEXT[l][s.level] ?? words(s.level), sub: join(s.kind && (KIND_TEXT[l][s.kind] ?? words(s.kind)), s.incident, showDateTime(at ?? s.changedAt, l)),
+        id, title: LEVEL_TEXT[l][s.level] ?? words(s.level), sub: join(s.kind && (KIND_TEXT[l][s.kind] ?? words(s.kind)), s.incident, showDateTime(utcTime(at) ?? s.changedAt, l)),
         status: id === 'now' ? { label: 'Now|En ce moment', tone: s.level === 'NORMAL' ? 'ok' : 'bad' } : { label: 'Earlier|Avant', tone: 'plain' },
         facts: [['Place|Lieu', s.location], ['Casualties expected|Victimes attendues', s.expectedCasualties], ['Reason|Motif', why]], raw: s,
       });
@@ -228,7 +232,7 @@ const emergency: ScreenWire = {
   },
   rowActions: {
     'Declare an incident': {
-      when: (r) => r.id === 'now' && (r.raw as { level: string }).level !== 'MASS_CASUALTY',
+      when: (r) => r.id === 'now' && (r.raw as { canDeclare?: boolean }).canDeclare !== false && (r.raw as { level: string }).level !== 'MASS_CASUALTY',
       note: 'The whole hospital is told at once.|Tout l’hôpital est prévenu aussitôt.',
       check: (v) => [...tooShort(v[1], 5, 'What happened|Ce qui s’est passé'), ...tooLong(v[1], 300, 'What happened|Ce qui s’est passé')],
       async submit({ values, row, key }) {
@@ -246,7 +250,7 @@ const casualties: ScreenWire = {
   list: {
     load: async (ctx) => (await casualtyBoard()).casualties.map((c): WireRow => ({
       id: c.casualtyId, title: `${say('Casualty|Victime', ctx.lang)} ${c.tag}`, sub: join(DISPOSITION_TEXT[ctx.lang][c.disposition], sexText(c.sex, ctx.lang)), status: { label: `${TAG_TEXT.en[c.triageTag]}|${TAG_TEXT.fr[c.triageTag]}`, tone: TAG_TONE[c.triageTag] },
-      facts: [['Description|Description', c.description], ['Estimated age|Âge estimé', c.estimatedAge], ['Registered|Inscrit', showDateTime(c.registeredAt, ctx.lang)], ['Last change|Dernier changement', showDateTime(c.updatedAt, ctx.lang)]], raw: c,
+      facts: [['Description|Description', c.description], ['Estimated age|Âge estimé', c.estimatedAge], ['Registered|Inscrit', showDateTime(utcTime(c.registeredAt), ctx.lang)], ['Last change|Dernier changement', showDateTime(utcTime(c.updatedAt), ctx.lang)]], raw: c,
     })),
     empty: 'No casualty on the board.|Aucune victime au tableau.',
   },

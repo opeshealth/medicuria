@@ -636,6 +636,7 @@
     "Engineering only, 23 December 2026 (patient number and staff ID): lists, papers and reads carry the hospital patient number instead of the short internal code. No requirement status changed; Java not compiled, SQL not run, no browser, not deployed.",
     "Engineering only, 23 December 2026 (pictures against drawings): theatre settings that are on or off are chosen in words instead of 1 and 0. No requirement status changed; not built or seen in a browser. Tests: m14_ui_logic, m14_intent_and_config.",
     "Engineering only, 23 December 2026 (pictures against drawings): theatre readiness settings are chosen as Yes or No in words, and buttons keep their distance. No requirement status changed; not built, not type-checked as a whole, not seen in a browser.",
-    "Engineering only, 23 December 2026 (drawing 13, second pass): the schedule shows one card per room, the registers follow the drawn order, and theatre settings open from a button. No requirement status changed; not built, not seen in a browser. Tests: m14_ui_logic, m14_intent_and_config, parity_theatre_round3."
+    "Engineering only, 23 December 2026 (drawing 13, second pass): the schedule shows one card per room, the registers follow the drawn order, and theatre settings open from a button. No requirement status changed; not built, not seen in a browser. Tests: m14_ui_logic, m14_intent_and_config, parity_theatre_round3.",
+    "Engineering only, 23 December 2026 (sign-in ended while typing): pages stay open with typed text and command ids when the sign-in ends. Signing out or another person signing in empties it. Tested in tests/drafts_survive_sign_in_again.test.mjs and tests/late_answer_other_patient.test.mjs. No requirement status changed; not built, not seen in a browser."
   ]
 }

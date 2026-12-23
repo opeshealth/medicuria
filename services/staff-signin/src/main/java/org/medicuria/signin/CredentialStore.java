@@ -163,6 +163,11 @@ public final class CredentialStore {
     }
   }
 
+  /** This hospital has no sign-in settings yet (the installation writes them). Its name is all the log says, so the cause can be read there. */
+  static final class SignInSettingsMissing extends IllegalStateException {
+    SignInSettingsMissing() { super("sign-in settings are not configured for this hospital"); }
+  }
+
   public Settings settings(UUID cell) throws Exception {
     try (var c = db.open()) { return settings(c, cell); }
   }
@@ -396,7 +401,7 @@ public final class CredentialStore {
     try (Connection c = db.open(); var q = c.prepareStatement("SELECT emergency_access_pin_recheck FROM medicuria_signin.settings WHERE cell_id=?")) {
       q.setObject(1, cell);
       try (var r = q.executeQuery()) {
-        if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
+        if (!r.next()) throw new SignInSettingsMissing();
         return r.getBoolean(1);
       }
     }
@@ -515,7 +520,7 @@ public final class CredentialStore {
     try (var c = db.open(); var q = c.prepareStatement("SELECT recovery_code_minutes,recovery_supervisor_issues,recovery_it_desk_issues FROM medicuria_signin.settings WHERE cell_id=?")) {
       q.setObject(1, cell);
       try (var r = q.executeQuery()) {
-        if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
+        if (!r.next()) throw new SignInSettingsMissing();
         return new RecoverySettings(r.getInt(1), r.getBoolean(2), r.getBoolean(3));
       }
     }
@@ -631,7 +636,7 @@ public final class CredentialStore {
     try (var q = c.prepareStatement("SELECT recovery_code_minutes,recovery_supervisor_issues,recovery_it_desk_issues FROM medicuria_signin.settings WHERE cell_id=?")) {
       q.setObject(1, cell);
       try (var r = q.executeQuery()) {
-        if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
+        if (!r.next()) throw new SignInSettingsMissing();
         return new RecoverySettings(r.getInt(1), r.getBoolean(2), r.getBoolean(3));
       }
     }
@@ -687,7 +692,7 @@ public final class CredentialStore {
       try (var q = c.prepareStatement("SELECT session_max_hours FROM medicuria_signin.settings WHERE cell_id=?")) {
         q.setObject(1, cell);
         try (var r = q.executeQuery()) {
-          if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
+          if (!r.next()) throw new SignInSettingsMissing();
           hours = r.getInt(1);
         }
       }
@@ -973,7 +978,7 @@ public final class CredentialStore {
   public String accountIdPrefix(UUID cell) throws Exception {
     try (var c = db.open(); var q = c.prepareStatement("SELECT staff_account_id_prefix FROM medicuria_signin.settings WHERE cell_id=?")) {
       q.setObject(1, cell);
-      try (var r = q.executeQuery()) { if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital"); return r.getString(1); }
+      try (var r = q.executeQuery()) { if (!r.next()) throw new SignInSettingsMissing(); return r.getString(1); }
     }
   }
   /** The hospital's default language (fr or en), for messages written by the service itself. */
@@ -990,11 +995,18 @@ public final class CredentialStore {
       try (var r = q.executeQuery()) { return r.next() ? r.getString(1) : "Africa/Douala"; }
     }
   }
+  /** The approved length of an emergency access (minutes) and time between two reviews of all access (months); the column defaults without a row. */
+  int[] accessValues(UUID cell) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT emergency_access_minutes,access_review_months FROM medicuria_signin.admin_settings WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) { return r.next() ? new int[] {r.getInt(1), r.getInt(2)} : new int[] {30, 6}; }
+    }
+  }
   /** Hospital setting m33.staff.accountApprover (V436): who approves a new staff account or an added job. Stamped on the request. */
   public String accountApprover(UUID cell) throws Exception {
     try (var c = db.open(); var q = c.prepareStatement("SELECT staff_account_approver FROM medicuria_signin.settings WHERE cell_id=?")) {
       q.setObject(1, cell);
-      try (var r = q.executeQuery()) { if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital"); return r.getString(1); }
+      try (var r = q.executeQuery()) { if (!r.next()) throw new SignInSettingsMissing(); return r.getString(1); }
     }
   }
   /** True when a sign-in account already uses this staff ID. */
@@ -1053,7 +1065,7 @@ public final class CredentialStore {
     try (var q = c.prepareStatement("SELECT pin_length,lock_after,lock_minutes,admin_lock_after,pin_signin_enabled,screen_unlock_tries,idle_lock_minutes FROM medicuria_signin.settings WHERE cell_id=?")) {
       q.setObject(1, cell);
       try (var r = q.executeQuery()) {
-        if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
+        if (!r.next()) throw new SignInSettingsMissing();
         return new Settings(r.getInt(1), r.getInt(2), r.getInt(3), r.getInt(4), r.getBoolean(5), r.getInt(6), r.getInt(7));
       }
     }

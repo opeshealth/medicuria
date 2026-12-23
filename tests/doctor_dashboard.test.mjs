@@ -25,7 +25,7 @@ function load(relative){
   if(name==="next/link")return {__esModule:true,default:({children,...p})=>React.createElement("a",p,children)};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   if(name.endsWith("dashboards/doctor.mjs"))return doc;
-  if(name.includes("facility-profile"))return {useFacilityProfile(){return {values:{},timeZone:"Africa/Douala"};},showTime:v=>"04/12/2026 "+new Date(v).toISOString().slice(11,16)};
+  if(name.includes("facility-profile"))return {useFacilityProfile(){return {values:{},timeZone:"Africa/Douala"};},showTime:v=>"04/12/2026 "+new Date(v).toISOString().slice(11,16),homeTime:v=>"04/12/2026 "+new Date(v).toISOString().slice(11,16)};
   if(name.startsWith(".")&&!path.extname(name)){
    const t=path.resolve(path.dirname(file),name),base=existsSync(t+".ts")||existsSync(t+".tsx")?t:path.join(t,"index");
    return load(path.relative(root,base+(existsSync(base+".ts")?".ts":".tsx")));

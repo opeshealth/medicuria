@@ -67,6 +67,11 @@ export function createMobileGateway({env=process.env,verify,exchange,fetcher=fet
   const headers=new Headers();
   for(const h of REQUEST_HEADERS){const v=request.headers.get(h);if(v!==null)headers.set(h,v);}
   headers.set("Authorization",`Bearer ${bearer.token}`);
+  // A stock request names the unit from the person's HR department, as on the web (operations proxy). Without an answer from HR the units given by hand still show.
+  if(service==="operations"&&request.method==="GET"&&rest.join("/")==="operations/M22/stores/request-units"){
+   const hr=await Promise.resolve(exchange(token,"hr")).catch(()=>null);
+   if(hr?.ok&&hr.token)headers.set("X-Medicuria-Hr-Token",hr.token);
+  }
   const query=new URL(request.url).search;
   let upstream;
   try{

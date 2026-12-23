@@ -18,10 +18,10 @@ import { idempotencyKey } from '../../src/medicuria/gateway';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { freeSlots, type FreeSlot } from '../../src/clinic/api';
 import { activeResources, bookSlot, findPatient, issueBookingProof, redeemProof, type PatientMatch, type ResourceRow } from '../../src/reception/api';
+import { usePatientNumbers } from '../../src/reception/numbers';
 import { receptionError, useReceptionText } from '../../src/reception/text';
 
 const DOB_RE = /^\d{4}-\d{2}-\d{2}$/;
-const short = (id: string) => id.slice(0, 8).toUpperCase();
 const clockNow = () => Date.now();
 const clinicName = (r: ResourceRow, lang: string) => (lang === 'fr' ? r.name_fr || r.name_en : r.name_en) || words(r.resource_code);
 /** Only a clear refusal ends an identity check; after a lost answer the same key is sent again. */
@@ -37,6 +37,7 @@ export default function ReceptionBook() {
   const [name, setName] = useState('');
   const [dob, setDob] = useState('');
   const [matches, setMatches] = useState<PatientMatch[] | null>(null);
+  const short = usePatientNumbers((matches ?? []).map((m) => m.patientId));
   const [patient, setPatient] = useState<PatientMatch | null>(null);
   const [proof, setProof] = useState<{ proofId: string; patientRef: string; assurance: string } | null>(null);
   const [resources, setResources] = useState<ResourceRow[] | null>(null);

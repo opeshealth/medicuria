@@ -13,12 +13,11 @@ const { personaSignIn } = require("./helpers/persona-sign-in.cjs");
 const { arrivePatient } = require("./helpers/arrive-patient.cjs");
 const { setShellLanguage } = require("./helpers/shell-lang.cjs");
 const { WEB_ORIGIN: WEB } = require("./helpers/e2e-env.cjs");
-const { TEST_SYSTEM_ONLY, launch, listen, settle, reasons, report } = require("./helpers/page-evidence.cjs");
+const { launch, listen, settle, reasons, report } = require("./helpers/page-evidence.cjs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 const OUT = process.env.E2E_OUT || path.resolve(__dirname, "..", "e2e-every-dashboard-results");
 class Blocked extends Error {}
-// The screen lock settings answer 503 on the test system only (see TEST_SYSTEM_ONLY); no other failed read is left out.
-const hear = page => listen(page, { ignore: [TEST_SYSTEM_ONLY] });
+const hear = page => listen(page);
 const { results, note, count, write } = report(OUT, ["PASS", "FOUND", "FAILED"]);
 const WIDE = { width: 1440, height: 900 }, PHONE = { width: 390, height: 844 };
 

@@ -91,6 +91,14 @@ final class SyntheticIdentityAndRosterTest {
   var adm=new TrustedSessionAdmission(verifier,r,cfg.issuer(),cfg.audience(),r);
   for(UUID a:List.of(revoked,off,noShift))assertTrue(adm.admit(SyntheticTestKit.mint(priv,KEY.kid(),ISSUER,AUDIENCE,a,TENANT,FACILITY,now.minusSeconds(5),300),now).isEmpty(),a.toString());
  }
+ /** A retired job leaves its line with no permission: it gives nothing and the service still starts with everybody else. */
+ @Test void aLineWithoutPermissionsIsSkippedAndTheOthersStay()throws Exception{
+  UUID retired=UUID.randomUUID();
+  var r=SyntheticRoster.parse(Arrays.asList((HEADER+rosterLine(1,retired,TENANT,FACILITY,"","",true,true,true)+rosterLine(2,actor,TENANT,FACILITY,"","",true,true,false)+rosterLine(3,actor,TENANT,FACILITY,"bed:read","",true,true,false)).split("\n")));
+  var adm=new TrustedSessionAdmission(verifier,r,cfg.issuer(),cfg.audience(),r);
+  assertTrue(adm.admit(SyntheticTestKit.mint(priv,KEY.kid(),ISSUER,AUDIENCE,retired,TENANT,FACILITY,now.minusSeconds(5),300),now).isEmpty());
+  assertEquals(Set.of("bed:read"),adm.admit(token(),now).orElseThrow().capabilities());
+ }
  @Test void theVerifierCannotBeBuiltForARealLookingIssuer()throws Exception{
   var env=env(rosterFile(dir,HEADER+rosterLine(1,actor,TENANT,FACILITY,"bed:read","",true,true,false)));
   var good=SyntheticDeploymentConfig.fromEnvironment(env);

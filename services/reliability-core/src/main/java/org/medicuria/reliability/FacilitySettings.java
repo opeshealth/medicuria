@@ -26,6 +26,8 @@ public class FacilitySettings {
   SettingSpec.number("ack_minutes_sev4","Minutes to acknowledge a SEV4 incident","Minutes pour prendre en charge un incident SEV4",240,1,10080),
   SettingSpec.number("backup_retention_days","Days a full backup is kept","Jours de conservation d'une sauvegarde complète",30,1,3650),
   SettingSpec.number("backup_full_interval_hours","Hours between full backups","Heures entre deux sauvegardes complètes",24,1,720),
+  // Backups a day or more apart start at this time of the hospital (LogicalBackupService.nextDue); the administrator's settings page shows it as a time.
+  SettingSpec.number("backup_night_minute","Start of the nightly backup (minutes after midnight, 120 = 02:00)","Début de la sauvegarde de nuit (minutes après minuit, 120 = 02:00)",120,0,1439),
   SettingSpec.number("backup_auto_enabled","Automatic backups (1 = on, 0 = off)","Sauvegardes automatiques (1 = activées, 0 = désactivées)",1,0,1),
   SettingSpec.number("backup_auto_verify","Automatic checking of each backup (1 = on, 0 = off)","Vérification automatique de chaque sauvegarde (1 = activée, 0 = désactivée)",1,0,1),
   // Read by ServerWatch, which tells the administrator before the server stops.

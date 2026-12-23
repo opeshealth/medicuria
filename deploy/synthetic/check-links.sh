@@ -17,6 +17,7 @@ clinical-core|MEDICURIA_M10_REMINDER|Nursing tasks: no reminder before the time|
 clinical-core|MEDICURIA_OUTBOX_DB_URL is not configured|No message leaves the clinical service at all|set MEDICURIA_OUTBOX_DB_* (compose.yaml and the secrets volume)
 clinical-core|MEDICURIA_TEST_CELL_ID or MEDICURIA_TEST_TENANT_ID is not configured|Critical vital signs: no message reaches the doctor|the secrets volume was made by an older installation: see init/secrets.sh
 clinical-core|MEDICURIA_M01_SCHEDULING_\* is|A corrected identity or a recorded death does not reach scheduling: check-in proofs and appointments stay open|run init/refresh-personas.sh in the secrets-init container, then recreate oidc-issuer and clinical-core
+clinical-core|MEDICURIA_M01_PROGRAMMES_\* is|A merged or restored patient record is not told to the programmes service|run init/refresh-personas.sh in the secrets-init container, then recreate oidc-issuer and clinical-core
 portal-core|MEDICURIA_PORTAL_EVENT_RELAY_\* is|What a patient chose on the portal reaches neither the chart nor the SMS sender|run init/refresh-personas.sh in the secrets-init container and init/portal-dispatcher.sh in the db-init container, then recreate oidc-issuer, clinical-core, operations-core and portal-core
 portal-core|portal.relay unavailable|What a patient chose on the portal waits: the relay cannot read the portal database|run init/portal-dispatcher.sh in the db-init container
 operations-core|m19 automatic charge capture is not configured|Services given are not charged automatically|run enable-charge-capture.sh'

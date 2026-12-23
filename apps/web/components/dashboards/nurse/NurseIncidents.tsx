@@ -89,7 +89,7 @@ export function IncidentReportForm({lang,onReported,presetCategory,presetText}:{
   try{
    const r=await incidentsCall("POST","reports",built.body);
    if(r.ok){intent.current=null;keptDraft=null;setMsg(t.sent);setKind("");setHarm("");setWhat("");setDid("");setWhy("");setWitness("");setHideName(false);setDetails(NO_DETAILS());onReported?.();}
-   else{if(r.status>0&&r.status<500)intent.current=null;setMsg(t.failed);}
+   else{if(r.status>0&&r.status<500&&r.status!==401)intent.current=null;setMsg(t.failed);}
   }finally{setBusy(false);}
  }
  const field=(id:string,label:string,control:React.ReactNode,required=false)=><label className="w"><span id={id+"-l"}><WordIcon words={label}/>{label}{required?" *":""}</span>{control}</label>;

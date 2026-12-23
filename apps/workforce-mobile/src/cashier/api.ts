@@ -123,6 +123,8 @@ export type RefundStatus = 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'SETTLED';
 export type Refund = {
   refundId: string; paymentId: string; invoiceId: string; amountMinor: number; currency: string; reason: string; status: RefundStatus;
   requestedBy: string; requestedAt: string; decidedBy?: string | null; decisionNote?: string | null; settledAt?: string | null; settlementRef?: string | null; version: number;
+  /** NOT_RECEIVED: the payment never arrived; no money was paid back. */
+  kind?: string | null;
 };
 /** GET refunds (m19:read): the facility's latest 200 refunds, newest first. */
 export async function listRefunds(): Promise<Refund[]> {

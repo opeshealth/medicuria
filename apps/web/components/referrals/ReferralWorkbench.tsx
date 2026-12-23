@@ -1,5 +1,6 @@
 "use client";
 // The drawing's own sheet first, so this page's overrides come after it.
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import "../drawn/Dw16";
 import "../drawn/Dw17";
 import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
@@ -209,9 +210,10 @@ function ClassicReferralWorkbench({screen}:{screen:Screen}){
    setCursor(response.data.nextCursor);
    setSelected(prev=>items.find(x=>x.id===prev?.id)||(after?prev:null));
    setState("ready");
+  }else if(response.status===401){setState(stayOpen("ready","signin"));
   }else if(!quiet){
    setCommandScope("");setPending([]);setRows([]);setSelected(null);setHistory([]);setDetail(null);setEscs([]);setCursor(undefined);setNotice("");
-   setState(response.status===401?"signin":response.status===403?"forbidden":"error");
+   setState(response.status===403?"forbidden":"error");
   }
  },[]);
  // Each detail read gets an epoch and an abort signal; a reply for an earlier selection is dropped.

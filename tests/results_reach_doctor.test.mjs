@@ -66,3 +66,11 @@ test("the inbox reads again by itself and says when the result of a message is n
  assert.match(inbox,/useAutoRefresh\(/);
  assert.equal(inbox.match(/notListed:"/g)?.length,2,"English and French");
 });
+// The journey waits for these exact words and these exact steps; a change of either is seen here before a browser run.
+test("the alert the journey waits for is the one triage sends for an emergency at the first look",()=>{
+ const lane=read("tests/e2e_results_reach_doctor_browser.cjs"),words=new RegExp(lane.match(/ALERT = \/(.+?)\/i/)[1],"i");
+ const relay=read(CORE+"triage/TriageEscalationRelay.java"),titles=[...relay.matchAll(/"title","([^"]+)"/g)].map(m=>m[1]).filter(t=>words.test(t));
+ assert.equal(titles.length,1,"one message of triage has these words");
+ for(const p of ["apps/web/components/nursing/NurseTriage.tsx","apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx"])
+  assert.match(read(p),/ESCALATION_RAISED/,p+" tells the doctor after an emergency first look");
+});

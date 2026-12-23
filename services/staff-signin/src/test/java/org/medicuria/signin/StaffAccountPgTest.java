@@ -521,6 +521,40 @@ class StaffAccountPgTest {
     assertEquals(2, count("staff_notices", "kind='EMERGENCY_REVIEW'")); assertEquals(0, count("staff_notices", "recipient IN('" + user + "','" + former + "')"));
   }
 
+  /** administration_settings_v1.sql: the approved values of the settings page rule the emergency access and the review of all access. */
+  @Test void theSettingsPageRulesTheEmergencyAccessAndTheReviewOfAllAccess() throws Exception {
+    var sync = new AdministrationSettingsSync(() -> cell, lifecycle, store);
+    var settings = new AdminSettingsController(() -> cell, new AdminSettingsStore(CredentialStore.scoped(this::signIn, cell)), lifecycle);
+    assertTrue(sync.run()); assertFalse(sync.run(), "nothing is written when nothing changed");
+    owner("INSERT INTO medicuria_identity.bg_eligible_permissions VALUES(?,'clinical:emergency-patient-access') ON CONFLICT DO NOTHING", cell);
+    owner("INSERT INTO medicuria_identity.bg_authorities(cell_id,facility_id,actor_id,can_request,can_review,active,valid_until) SELECT ?,?,x,true,false,true,now()+interval '1 day' FROM unnest(ARRAY[?,?]) x", cell, fac, stranger, checker);
+    String ask = "SELECT round(extract(epoch FROM medicuria_identity.request_break_glass(?,?,?,?,ARRAY['clinical:emergency-patient-access'],'Unconscious patient',NULL)-now())/60)::text";
+    UUID early = UUID.randomUUID();
+    assertEquals("30", owner(ask, early, cell, fac, stranger), "the length every access had before");
+    assertEquals("PENDING", field(ok(settings.propose("Bearer web", proposal(maker, "ema", "45", "rev", "3"))), "status"));
+    assertFalse(sync.run(), "a change that waits for its second person changes nothing");
+    String id = field(settings.read("Bearer web", maker.toString(), fac.toString()), "proposalId");
+    owner("UPDATE medicuria_identity.m33_authorities SET can_onboard=true WHERE admin_id=?", checker);
+    assertEquals("APPROVED", field(ok(settings.decide("Bearer web", id, checker.toString(), fac.toString(), UUID.randomUUID().toString(), true, null)), "status"));
+    assertTrue(sync.run());
+    assertEquals("45", owner(ask, UUID.randomUUID(), cell, fac, checker));
+    assertEquals("30", owner("SELECT duration_minutes::text FROM medicuria_identity.break_glass_grants WHERE grant_id=?", early), "a running access keeps its length");
+    var longer = assertThrows(java.sql.SQLException.class, () -> owner("UPDATE medicuria_identity.break_glass_grants SET duration_minutes=60 WHERE grant_id=?", early));
+    assertTrue(longer.getMessage().contains("break_glass_grants_length"), longer.getMessage());
+    // Nothing to review on the first day; after the months one message to each administrator who can start a review, once.
+    var sent = new ArrayList<String>();
+    var sender = new StaffNoticeSender(() -> cell, lifecycle, () -> "en", () -> java.time.ZoneOffset.UTC, (n, text, locale) -> {
+      sent.add(n.recipient() + "|" + text.title() + "|" + text.body() + "|" + text.link()); return StaffNoticeSender.Answer.DELIVERED;
+    });
+    assertEquals(0, sender.run());
+    owner("UPDATE medicuria_identity.administration_settings SET access_review_from=now()-interval '2 months 25 days'");
+    assertEquals(0, sender.run());
+    owner("UPDATE medicuria_identity.administration_settings SET access_review_from=now()-interval '3 months 1 day'");
+    assertEquals(1, sender.run()); assertEquals(0, sender.run(), "told once, then counted again");
+    assertTrue(sent.get(0).startsWith(maker + "|Time to review all access|All access is reviewed every 3 months.") && sent.get(0).endsWith("|/workforce/access/access-reviews-and-revocation"), sent.toString());
+    assertEquals(1, count("m33_outbox", "event_type='ACCESS_REVIEW_DUE'"));
+  }
+
   /** V439: helping a person who cannot get in. The same administrators as the one-time password, a reason, never for oneself. */
   @Test void anAdministratorUnlocksResetsThePinAndReplacesThePassword() throws Exception {
     String[] n = nurse();

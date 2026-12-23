@@ -6,7 +6,7 @@
  *   (LongitudinalHttpHandler + LongitudinalStrictJson; inputs are string → string; each command moves the encounter revision by one).
  * - A queue entry with no encounter gets one the way the web StartVisit does (POST .../provision, empty body), which is then linked
  *   to the live queue entry by re-posting the entry (ConsultationJdbc.enqueue refreshes encounter_id, never duplicates the entry).
- * - Diagnoses: clinical/encounters/{e}/diagnoses (DiagnosisHttpHandler): GET lineage, POST record.
+ * - Diagnoses: clinical/encounters/{e}/diagnoses (DiagnosisHttpHandler): GET lineage, POST record; clinical/diagnoses/{id}/correction and /error.
  * - ICD search: content/concepts?q= (clinical-content-core terminology, m30:terminology_read).
  */
 import { ApiError, currentRequestLanguage } from '../api/client';
@@ -37,7 +37,10 @@ export interface Visit { row: MxQueueRow; patientId: string; encounterId: string
 export interface Summary { encounterId: string; revision: number; stage: string; admissionRequested?: boolean }
 export interface NoteIndexRow { id: string; status: string; title: string | null; confidential: boolean; parent: string | null }
 export interface NoteRead { id: string; status: string; author: string; title: string | null; body: string | null; sections: Record<string, string> }
-export interface DiagnosisRow { diagnosisId: string; codeSystem: string; code: string; display: string; certainty: string; role: string; status: string; recordedAt?: string }
+export interface DiagnosisRow {
+  diagnosisId: string; codeSystem: string; code: string; display: string; certainty: string; role: string; status: string; recordedAt?: string;
+  differentialOf?: string | null; onsetOn?: string | null; codeVersion?: string | null;
+}
 export interface WorklistRow { patientId: string; encounterId: string; stage: string; revision: number; startedAt: string | null; updatedAt: string }
 
 const base = (p: string, e: string) => `clinical/patients/${seg(p)}/encounters/${seg(e)}`;
@@ -135,7 +138,40 @@ export async function writeNote(v: Visit, revision: number, sections: Record<str
   return rev;
 }
 
-/** Records the diagnoses not already active on the visit. Removing or re-ranking a recorded diagnosis is done on the web workbench. */
+type Dx = { code: string; title: string; primary: boolean; system?: string };
+const dxKey = (d: Dx) => `${d.system ?? 'ICD-10'}|${d.code}`;
+/**
+ * Sends what the doctor changed on diagnoses already recorded: `read` is the list as it was read, `list` as it stands on the screen.
+ * One taken off is marked as entered in error; a changed main diagnosis is corrected, the old one first (a visit has one at most).
+ * What a colleague recorded or changed meanwhile is left alone. Trying again after a failure sends only what is still missing.
+ */
+export async function settleDiagnoses(entryId: string, read: Dx[], list: Dx[]): Promise<void> {
+  const now = new Map(list.map((d) => [dxKey(d), d]));
+  const gone = read.filter((d) => !now.has(dxKey(d)));
+  const moved = read.filter((d) => now.has(dxKey(d)) && now.get(dxKey(d))!.primary !== d.primary).map((d) => now.get(dxKey(d))!).sort((a, b) => Number(a.primary) - Number(b.primary));
+  if (!gone.length && !moved.length) return;
+  const row = await mxFindEntry(entryId);
+  if (!row.encounterId) return;
+  const live = new Map((await diagnosesOf(row.encounterId)).filter((d) => d.status === 'ACTIVE').map((d) => [`${d.codeSystem}|${d.code}`, d]));
+  for (const d of gone) {
+    const r = live.get(dxKey(d));
+    if (!r) continue;
+    await mx.command('clinical', 'POST', `clinical/diagnoses/${seg(r.diagnosisId)}/error`, { reasonCode: 'WRONG_DIAGNOSIS' });
+    live.delete(dxKey(d));
+  }
+  for (const d of moved) {
+    const r = live.get(dxKey(d)), role = d.primary ? 'PRIMARY' : 'SECONDARY';
+    if (!r || (r.role === 'PRIMARY') === d.primary) continue;
+    const leads = r.differentialOf && [...live.values()].some((x) => x.diagnosisId === r.differentialOf) ? { differentialOf: r.differentialOf } : {};
+    const { diagnosisId } = await withIntent(`diagnosis-role|${r.diagnosisId}|${role}`, () => {
+      const id = idempotencyKey();
+      return { id, body: { commandId: id, codeSystem: r.codeSystem, code: r.code, display: r.display, certainty: r.certainty, role, ...leads, ...(r.onsetOn ? { onsetOn: r.onsetOn } : {}), ...(r.codeVersion ? { codeVersion: r.codeVersion } : {}) } };
+    }, (id, body) => mx.command<{ diagnosisId: string }>('clinical', 'POST', `clinical/diagnoses/${seg(r.diagnosisId)}/correction`, body, id));
+    live.set(dxKey(d), { ...r, diagnosisId, role });
+  }
+}
+
+/** Records the diagnoses not already active on the visit. Those already recorded are changed by settleDiagnoses, before this. */
 export async function recordDiagnoses(v: Visit, list: { code: string; title: string; primary: boolean; system?: string }[]): Promise<void> {
   const active = new Set((await diagnosesOf(v.encounterId)).filter((d) => d.status === 'ACTIVE').map((d) => `${d.codeSystem}|${d.code}`));
   for (const d of list) {

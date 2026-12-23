@@ -1,5 +1,6 @@
 "use client";
 // The drawing's own sheet first, so this page's overrides come after it.
+import {SIGN_IN_AGAIN,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {WordIcon} from "../ui/WordIcon";
 import "../drawn/Dw3";
@@ -317,14 +318,17 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
    setF(s=>({...s,patient:s.patient||pat,encounter:s.encounter||enc,task:s.task||tsk,ward:s.ward||wrd}));
   }
  },[screen]);
+ /** Something was read or typed here: from then on an ended sign-in leaves the page open. */
+ const opened=useRef(false);opened.current||=dirty;
  const fail=useCallback((r:{error:string;status:number})=>{
   if(r.error==="module_not_authorized"){setState("gated");return;}
   if(r.error==="cell_not_integrated"){setState("integrated");return;}
-  if(r.status===401){setState("signin");return;}
+  // The sign-in ended: what was typed and the command ids stay, so the same person signs in again and presses the same button.
+  if(r.status===401){if(!opened.current)setState(now=>now==="idle"?"signin":now);setNotice(SIGN_IN_AGAIN[lang]);return;}
   // A refusal after the page has loaded is shown inline: drafts and the selected patient are kept. Only a refused first read shows the role refusal.
   if(r.status===403){if(stateRef.current==="idle"){setState("forbidden");return;}setNotice(t.roleRefused);return;}
   setNotice(t.refused+serverMessage(r.error,lang));
- },[t.refused]);
+ },[t.refused,lang]);
  const read=useCallback(async(route:string,query?:string)=>{
   const epoch=loadingEpoch.current;
   const r=await call("GET",route,undefined,query);
@@ -336,7 +340,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   if(writing.current)return;writing.current=true;setBusy(true);setNotice("");
   try{
    const r=await call("POST",route,{commandId:commandId(key+JSON.stringify(body)),...body});
-   if(!r.ok){if(r.status===403)setDeniedActs(d=>new Set(d).add(actKind(route)));fail(r);if(r.status!==0&&r.status!==503)delete pending.current[key+JSON.stringify(body)];return;}
+   if(!r.ok){if(r.status===403)setDeniedActs(d=>new Set(d).add(actKind(route)));fail(r);if(r.status!==0&&r.status!==401&&r.status!==503)delete pending.current[key+JSON.stringify(body)];return;}
    const identity=route.includes("care-plans")?"planId":route.startsWith("tasks/")||route.endsWith("/tasks")?"taskId":"handoverId";
    const expected=route.match(/^(?:care-plans|tasks|handovers)\/([a-f0-9-]{36})(?:\/|$)/)?.[1];
    if(!UUID.test(str(r.data[identity]))||expected&&r.data[identity]!==expected||typeof r.data.status!=="string"||identity!=="handoverId"&&(typeof r.data.version!=="number"||!Number.isSafeInteger(r.data.version)||r.data.version<1)){setNotice(t.badAnswer);return;}
@@ -385,6 +389,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const stayTasks=useList(view==="M10-S04"&&ok(f.encounter)?"encounters/"+f.encounter.toLowerCase()+"/tasks":null,"tasks",tick,fail,"limit=100");
  const stayHandovers=useList(view==="M10-S04"&&ok(f.encounter)?"encounters/"+f.encounter.toLowerCase()+"/handovers":null,"handovers",tick,fail);
  const received=useList(view==="M10-S04"?"my-handovers":null,"handovers",tick,fail);
+ opened.current||=[toVerify,planList,reviewQueue,policies,stayTasks,stayHandovers,received].some(list=>list.rows!==null);
  const allergyStatus=usePatientAllergyStatus(f.patient,lang);
  const who=usePatientIdentities([f.patient,...[...tasks,...(toVerify.rows??[]),...(reviewQueue.rows??[]),...(received.rows??[])].map(r=>str(r.patientId))].filter(id=>UUID.test(id)));
  const patientName=(id:unknown)=>patientLabel(who[str(id)],lang);
@@ -425,8 +430,10 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
  </>;
- const wipe=state==="gated"||state==="integrated"||state==="signin";
- useEffect(()=>{if(!wipe)return;loadingEpoch.current++;taskListEpoch.current++;setLoading(false);pending.current={};setTasks([]);setPlanDoc(null);setTaskDoc(null);clearDrafts();setF(previous=>({...previous,patient:"",encounter:"",task:"",plan:""}));},[wipe]);
+ const wipe=state==="gated"||state==="integrated";
+ const forget=()=>{loadingEpoch.current++;taskListEpoch.current++;setLoading(false);pending.current={};setTasks([]);setPlanDoc(null);setTaskDoc(null);clearDrafts();setF(previous=>({...previous,patient:"",encounter:"",task:"",plan:""}));};
+ useEffect(()=>{if(wipe)forget();},[wipe]);
+ useForgetOnNewPerson(()=>{forget();setCarry({outstandingTaskIds:[],dueDoseIds:[]});setSendBack(null);setHandoverOpen(false);setWritingHandover(false);});
  const revs=arr(planDoc?.revisions);
  const pendingRev=revs.find(r=>r.status==="PROPOSED");
  const activePolicies=(policies.rows??[]).filter(p=>p.status==="ACTIVE");

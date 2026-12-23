@@ -11,12 +11,13 @@ DO $g$ BEGIN
  IF to_regclass('medicuria_identity.staff_notices') IS NULL THEN RAISE EXCEPTION 'apply staff_administrator_authority_v1.sql first'; END IF;
 END $g$;
 ALTER TABLE medicuria_identity.staff_notices ALTER COLUMN kind TYPE varchar(24);
+-- ACCESS_REVIEW is of administration_settings_v1.sql: this file runs again at every update, and must accept the messages written since.
 ALTER TABLE medicuria_identity.staff_notices DROP CONSTRAINT IF EXISTS staff_notices_kind_check;
-ALTER TABLE medicuria_identity.staff_notices ADD CONSTRAINT staff_notices_kind_check CHECK(kind IN('REQUEST','DECISION','ENDED','EMERGENCY_REVIEW'));
+ALTER TABLE medicuria_identity.staff_notices ADD CONSTRAINT staff_notices_kind_check CHECK(kind IN('REQUEST','DECISION','ENDED','EMERGENCY_REVIEW','ACCESS_REVIEW'));
 -- Every other message is about a staff account; this one is about an emergency access.
 ALTER TABLE medicuria_identity.staff_notices ALTER COLUMN account_id DROP NOT NULL;
 ALTER TABLE medicuria_identity.staff_notices DROP CONSTRAINT IF EXISTS staff_notices_about_an_account;
-ALTER TABLE medicuria_identity.staff_notices ADD CONSTRAINT staff_notices_about_an_account CHECK(account_id IS NOT NULL OR kind='EMERGENCY_REVIEW');
+ALTER TABLE medicuria_identity.staff_notices ADD CONSTRAINT staff_notices_about_an_account CHECK(account_id IS NOT NULL OR kind IN('EMERGENCY_REVIEW','ACCESS_REVIEW'));
 
 -- INTERNAL, called by staff_notices_lease in its transaction.
 CREATE OR REPLACE FUNCTION medicuria_identity.emergency_review_notices(p_cell uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER

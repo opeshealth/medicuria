@@ -239,6 +239,29 @@ test('upgrade.sh: uses the settings of the hospital as text, and a value given t
   assert.ok(!run(sandbox(), 'upgrade.sh', ['web'], { ...env, MEDICURIA_SYNTHETIC_EXTRA_COMPOSE: 'compose.staff-signin.yaml' }).builds[0].includes('identity'));
 });
 
+test('upgrade.sh: makes the login of the portal relay before the new portal starts, and only then; a failure does not stop the update', () => {
+  const relay = (c) => c.includes('db-init /init/portal-dispatcher.sh');
+  const swap = (c) => c.includes('--force-recreate portal-core');
+  for (const fails of ['', '1']) {
+    const box = sandbox();
+    writeFileSync(join(box.dir, 'bin/docker'), STUB.replace('if [ "$1" = compose ]', 'case "$*" in *portal-dispatcher.sh*) [ -z "${STUB_RELAY_FAILS:-}" ] || exit 1 ;; esac\nif [ "$1" = compose ]'));
+    const r = run(box, 'upgrade.sh', ['portal-core'], { STUB_BUILD_OK: '1', STUB_RELAY_FAILS: fails });
+    const calls = readFileSync(box.log, 'utf8').split('\n');
+    assert.equal(calls.filter(relay).length, 1);
+    assert.ok(calls.findIndex((c) => / build portal-core/.test(c)) < calls.findIndex(relay) && calls.findIndex(relay) < calls.findIndex(swap), calls.join('\n'));
+    assert.equal(/portal relay login was not made/.test(JSON.stringify(r)), fails === '1');
+  }
+  const other = sandbox(); run(other, 'upgrade.sh', ['web'], { STUB_BUILD_OK: '1' });
+  assert.ok(!readFileSync(other.log, 'utf8').includes('portal-dispatcher'));
+});
+
+test('restore-server.sh: the login of the portal relay comes after the databases and before the services, and its password is not set before the login is there', () => {
+  const s = readFileSync(join(synthetic, 'restore-server.sh'), 'utf8');
+  const at = ['say "3/5 databases"', 'db-init /init/portal-dispatcher.sh', 'open="$(db psql', 'up -d --no-build --no-deps "${SERVICES[@]}"'].map((x) => s.indexOf(x));
+  assert.ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), String(at));
+  assert.ok(s.includes('sed "/^medicuria_portal_dispatcher /d" db/helper_roles'));
+});
+
 test('restore-server.sh: refused on a machine that already has the stack', () => {
   const r = run(sandbox(), 'restore-server.sh', ['/nowhere/medicuria-20260101T000000Z.sha256'], HAS_DATA);
   assert.equal(r.status, 2); assert.match(r.out, /refused/); assert.deepEqual(r.calls.filter((c) => /^(compose|run|volume create)\b/.test(c)), []);

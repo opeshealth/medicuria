@@ -57,7 +57,7 @@ export function EmergencySignature({lang,requestId,onSigned}:{lang:Lang;requestI
   const r=await bloodApi<BloodRequest>("POST","request-emergency-release/"+requestId,{body:{commandId:kept.current.commandId,reason}});
   setBusy(false);
   if(r.ok){setDone(true);onSigned?.();return;}
-  if(r.status>0&&r.status<500)kept.current=null;
+  if(r.status>0&&r.status<500&&r.status!==401)kept.current=null;
   setMsg(serverMessage(r.error,lang));
  };
  if(done)return <p role="status">{t.signDone}</p>;
@@ -109,7 +109,7 @@ export function TransfusionRequestDrawer({lang,onClose,patients,onSent,firstProd
   setBusy(true);
   const r=await bloodApi<BloodRequest>("POST","requests",{body:{...body,commandId}});
   setBusy(false);
-  if(r.ok||(r.status>0&&r.status<500))delete pending.current[intent];
+  if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete pending.current[intent];
   if(r.ok){setMsg(t.sent);setSentTurn(n=>n+1);onSent?.();}else setMsg(t.refused+serverMessage(r.error,lang));
  };
  return <Drawer title={t.title} onClose={onClose} lang={lang}>

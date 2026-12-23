@@ -250,7 +250,7 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
   @Override public void create(TriageCase c){
    bind(of(c));
    String sql="INSERT INTO medicuria_triage_secure_cases_quarantine (tenant_id,facility_id,patient_id,case_id,revision,encryption_key_id,encrypted_snapshot,state_digest,updated_at,open_work) VALUES (?,?,?,?,?,?,?,?,?,?)";
-   try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);scope(ps,of(c),1);ps.setInt(5,c.revision());updated(ps,c,encrypt(c),6);ps.setBoolean(10,TriageReadService.openWork(c));if(ps.executeUpdate()!=1)throw new IllegalStateException("triage intake was not persisted");if(TriageReadService.openWork(c))markOpen(db,c);wrote(c);}
+   try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);scope(ps,of(c),1);ps.setInt(5,c.revision());updated(ps,c,encrypt(c),6);ps.setBoolean(10,TriageReadService.openWork(c));if(ps.executeUpdate()!=1)throw new IllegalStateException("triage intake was not persisted");if(TriageReadService.openWork(c))markOpen(db,c);emergencyChange(null,c);wrote(c);}
    catch(SQLException e){throw new IllegalStateException("triage creation unavailable",e);}
   }
   @Override public void update(TriageCase before,TriageCase after){
@@ -258,8 +258,20 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
    bind(of(before));
    String sql="UPDATE medicuria_triage_secure_cases_quarantine SET revision=?,encryption_key_id=?,encrypted_snapshot=?,state_digest=?,updated_at=?,open_work=? WHERE tenant_id=? AND facility_id=? AND patient_id=? AND case_id=? AND revision=?";
    try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);ps.setInt(1,after.revision());updated(ps,after,encrypt(after),2);ps.setBoolean(6,TriageReadService.openWork(after));scope(ps,of(before),7);ps.setInt(11,before.revision());if(ps.executeUpdate()!=1)throw new IllegalStateException("triage optimistic revision conflict");
-    if(TriageReadService.openWork(after))markOpen(db,after);else clearIfSettled(db,after.tenant(),after.facility(),after.patient());wrote(after);}
+    if(TriageReadService.openWork(after))markOpen(db,after);else clearIfSettled(db,after.tenant(),after.facility(),after.patient());emergencyChange(before,after);wrote(after);}
    catch(SQLException e){throw new IllegalStateException("triage update unavailable",e);}
+  }
+  /**
+   * Payment before service cannot open the encrypted case, so a change of the emergency mark is also written in plain (V1388). Only a corrected first
+   * look withdraws it: an escalation that was dealt with was an emergency all the same.
+   */
+  private void emergencyChange(TriageCase before,TriageCase after)throws SQLException{
+   boolean was=before!=null&&TriageQueueService.emergency(before),is=TriageQueueService.emergency(after);
+   boolean withdrawn=was&&!is&&"EMERGENCY".equals(before.metadata().get("firstLook"))&&"NO_EMERGENCY_SIGNS".equals(after.metadata().get("firstLook"));
+   if(was==is||!is&&!withdrawn)return;
+   try(var ps=db.prepareStatement("INSERT INTO triage_emergency_changes (tenant_id,facility_id,patient_id,case_id,revision,emergency) VALUES (?,?,?,?,?,?)")){
+    ps.setQueryTimeout(10);scope(ps,of(after),1);ps.setInt(5,after.revision());ps.setBoolean(6,is);ps.executeUpdate();
+   }
   }
   /** Who did this step (V1280): the event itself keeps only a digest of the person. The transaction is told the person first, as the row policy asks. */
   private void auditPerson(TriagePersistencePort.Scope sc,TriageCase.Change event){

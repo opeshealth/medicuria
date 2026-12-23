@@ -4,6 +4,7 @@
  * the list (search, chips with counts, sortable columns, pages) and the right-hand drawer (#veil/#box). Markup and class order follow the
  * drawing so its own scoped sheet (Dw5) applies as drawn; only the app's section 6 changes are in pharmacy-drawn-overrides.module.css. Icons are Lucide (AGENTS.md section 6) in the Tabler icons' places.
  */
+import {SIGN_IN_AGAIN,stayOpen} from "../../../lib/ui/forget-on-new-person";
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {createContext,useCallback,useContext,useEffect,useId,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
@@ -147,14 +148,15 @@ export function PharmacyFrame({title:given,page,bare,children}:{title:string|rea
  const [lang]=useShellLanguage();
  const notice=useSavedNotice();
  const [blocked,setBlocked]=useState<Blocked>(""),[busy,setBusy]=useState(false);const intents=useRef<Record<string,string>>({});const pending=useRef(false);
- const explain=useCallback((status:number,error:string)=>{if(status===401)setBlocked("signedout");else if(error==="module_not_authorized"||error==="cell_not_integrated")setBlocked("off");else if(status===403&&!ON_THE_FORM.test(error))setBlocked("notallowed");else if(status===0)setBlocked("offline");},[]);
+ const opened=useRef(false);
+ const explain=useCallback((status:number,error:string)=>{if(status===401){if(opened.current){stayOpen("","signedout");notice.fail(SIGN_IN_AGAIN[lang==="fr"?"fr":"en"]);}else setBlocked("signedout");}else if(error==="module_not_authorized"||error==="cell_not_integrated")setBlocked("off");else if(status===403&&!ON_THE_FORM.test(error))setBlocked("notallowed");else if(status===0)setBlocked("offline");},[lang,notice.fail]);
  const outages=useRef(new Set<string>());
- const get=useMemo(()=>Object.assign(async<X,>(route:string)=>{const r=await bff<X>("pharmacy","GET",route);if(!r.ok&&mayReadAgain(r.status,r.error))outages.current.add(route);else outages.current.delete(route);if(r.ok){setBlocked(b=>b==="offline"?"":b);return r.data;}explain(r.status,r.error);return null;},{mayRetry:(route:string)=>outages.current.has(route)}),[explain]);
+ const get=useMemo(()=>Object.assign(async<X,>(route:string)=>{const r=await bff<X>("pharmacy","GET",route);if(!r.ok&&mayReadAgain(r.status,r.error))outages.current.add(route);else outages.current.delete(route);if(r.ok){opened.current=true;setBlocked(b=>b==="offline"?"":b);return r.data;}explain(r.status,r.error);return null;},{mayRetry:(route:string)=>outages.current.has(route)}),[explain]);
  const post=useCallback(async(route:string,body:Record<string,unknown>,secret?:Record<string,string>)=>{
   if(pending.current)return {ok:false,error:"busy"};pending.current=true;setBusy(true);
   const intent=route+" "+JSON.stringify(body);const key=intents.current[intent]??(intents.current[intent]=uuidV4());
   try{const r=await bff<Row>("pharmacy","POST",route,{body:secret?{...body,...secret}:body,idempotencyKey:key});
-   if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];
+   if(r.ok||(r.status!==0&&r.status!==401&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];
    if(!r.ok){explain(r.status,r.error);return {ok:false,error:r.error};}
    if(typeof window!=="undefined")void import("../../../lib/billing-and-cashier/queue-events").then(m=>m.announceQueueChanged());
    return {ok:true,error:"",data:r.data};}finally{pending.current=false;setBusy(false);}

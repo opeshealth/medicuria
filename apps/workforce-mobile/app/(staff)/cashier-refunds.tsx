@@ -79,9 +79,9 @@ export default function CashierRefunds() {
               <Card>
                 <SectionTitle>{t.refundRequests}</SectionTitle>
                 {refunds.length === 0 ? <StateView kind="empty" message={t.noRefunds} /> : refunds.map((r) => (
-                  <ListRow key={r.refundId} title={`${money(r.amountMinor, r.currency)} · ${t.refundStatus[r.status] ?? r.status}`} subtitle={r.reason}
+                  <ListRow key={r.refundId} title={`${money(r.amountMinor, r.currency)} · ${t.refundStatus[r.kind === 'NOT_RECEIVED' ? r.kind : r.status] ?? r.status}`} subtitle={r.reason}
                     values={[
-                      { label: t.status, value: t.refundStatus[r.status] ?? r.status, tone: tone(r.status) },
+                      { label: t.status, value: t.refundStatus[r.kind === 'NOT_RECEIVED' ? r.kind : r.status] ?? r.status, tone: tone(r.status) },
                       { label: t.requestedAt, value: showDateTime(r.requestedAt, t.lang) },
                       ...(r.decisionNote ? [{ label: t.decisionNote, value: r.decisionNote }] : []),
                     ]}

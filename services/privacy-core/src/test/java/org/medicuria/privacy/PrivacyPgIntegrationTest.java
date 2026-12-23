@@ -255,6 +255,16 @@ class PrivacyPgIntegrationTest {
   var refusedCase=store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,"RESTRICTION","PATIENT_REQUEST"));
   assertEquals(false,body(store.closeCase(reviewCase,key(),rid(refusedCase),new Decision(1,false,"NOT_JUSTIFIED"))).get("granted"));
   assertEquals(true,store.evaluate(evaluator,SUBJECT,"RESEARCH","UNIVERSITY","READ").get("allowed"));
+  // An installed phone sends approve=true for a refusal and says it in the reason.
+  var fromPhone=store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,"OBJECTION","PATIENT_REQUEST"));UUID phoneKey=key();
+  var phoneAnswer=new Decision(1,true,"REFUSED_NEEDED_FOR_CARE");
+  assertEquals(false,body(store.closeCase(reviewCase,phoneKey,rid(fromPhone),phoneAnswer)).get("granted"));
+  assertEquals(false,body(store.closeCase(reviewCase,phoneKey,rid(fromPhone),phoneAnswer)).get("granted"));
+  assertEquals(false,admin.queryForObject("SELECT granted FROM medicuria_privacy.privacy_cases WHERE id=?",Boolean.class,rid(fromPhone)));
+  assertEquals(true,store.evaluate(evaluator,SUBJECT,"RESEARCH","UNIVERSITY","READ").get("allowed"),"a refused request stops no use");
+  var unclear=store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,"RESTRICTION","PATIENT_REQUEST"));
+  assertEquals("contradictory_decision",assertThrows(Problem.class,()->store.closeCase(reviewCase,key(),rid(unclear),new Decision(1,false,"ACCEPTED_BY_DESK"))).code());
+  assertEquals("OPEN",admin.queryForObject("SELECT status FROM medicuria_privacy.privacy_cases WHERE id=?",String.class,rid(unclear)));
   var accepted=store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,"RESTRICTION","PATIENT_REQUEST"));
   assertEquals(true,body(store.closeCase(reviewCase,key(),rid(accepted),new Decision(1,true,"ACCEPTED"))).get("granted"));
   assertEquals(false,store.evaluate(evaluator,SUBJECT,"RESEARCH","UNIVERSITY","READ").get("allowed"));

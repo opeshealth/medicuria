@@ -8,7 +8,7 @@ import Link from "next/link";
 import {useCallback,useEffect,useState} from "react";
 import {api as bloodApi} from "../../../lib/blood-bank/client";
 import {clientIntents,requestIntent} from "../../../lib/uuid";
-import {Bell,CheckCheck,CircleCheck,CircleX,Lock,Printer,Send,Settings,TriangleAlert} from "lucide-react";
+import {Bell,Check,CheckCheck,CircleCheck,Lock,Printer,Settings,TriangleAlert,Undo2} from "lucide-react";
 import {Dw16} from "../../drawn/Dw16";
 import {Dw17} from "../../drawn/Dw17";
 import {shellClass} from "../../drawn-work/DrawnWork";
@@ -109,7 +109,7 @@ export function RegisterSettings({area,workingSettings}:{area:Area;workingSettin
    setDraft({});setWhy("");setMsg(lang==="fr"?"Envoyé pour approbation.":"Sent for approval.");await m15.load();await s17.load();
   }finally{setBusy(false);}
  };
- return <Wrap dw={dw}><div data-register-page="settings">
+ return <Wrap dw={dw}><div className={css.reg} data-register-page="settings">
   <Head icon="settings" title={r.settings} sub={r.settingsSub}/>
   {!connected&&<p className={cx("note",css.notConnected)} role="status"><TriangleAlert aria-hidden="true" size={14}/> <b>{r.notConnected}.</b> {r.settingsOff} {workingSettings&&<Link className={css.lnk} href={workingSettings}><u>{r.settingsOpen}</u></Link>}</p>}
   {connected&&!editable&&<p className="note" role="status">{r.settingsRead}</p>}
@@ -127,8 +127,8 @@ export function RegisterSettings({area,workingSettings}:{area:Area;workingSettin
    </section>
    <div className="su-bar"><span>{dirty.length?(lang==="fr"?`${dirty.length} changement(s) non enregistré(s)`:`${dirty.length} unsaved change(s)`):(lang==="fr"?"Aucun changement":"No unsaved change")}</span>
     <input disabled={!editable} placeholder={r.reasonChange} aria-label={r.reasonShort} value={why} onChange={e=>setWhy(e.target.value)}/>
-    <button type="button" className="button-secondary b" disabled={!editable||!dirty.length} onClick={()=>{setDraft({});setD17({});setWhy("");setMsg("");}}><CircleX aria-hidden="true"/>{r.discard}</button>
-    <button type="button" className="button-primary b" disabled={!editable||!dirty.length||busy} onClick={()=>void send()}><Send aria-hidden="true"/>{r.sendApproval}</button></div>
+    <button type="button" className="button-secondary b" disabled={!editable||!dirty.length} onClick={()=>{setDraft({});setD17({});setWhy("");setMsg("");}}><Undo2 aria-hidden="true"/>{r.discard}</button>
+    <button type="button" className="button-primary b" disabled={!editable||!dirty.length||busy} onClick={()=>void send()}><Check aria-hidden="true"/>{r.sendApproval}</button></div>
    {msg&&<p className="note" role="status">{msg}</p>}
    {area==="referrals"&&editable&&<ReceivingHospitals lang={lang}/>}
    {area==="blood"&&<BloodSettingProposals lang={lang} m15={m15}/>}

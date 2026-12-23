@@ -10,8 +10,8 @@ import { space } from '../theme';
 import { idempotencyKey } from '../medicuria/gateway';
 import { Chip, Field, SectionTitle, g8styles, useAnnounce } from '../g8/ui';
 import {
-  allergies, allergiesReady, allergyCheck, allergyName, allergyTickAsked, codeSystems, concepts, consultScope, decimal, entryName, labCatalogue, liveAllergies, missingWords, offeredImaging, orderImaging, orderLabTests,
-  prescribeMedication, PRIORITIES, protocolQuestions, screeningProtocols, searchApprovedFormulary, SCREEN_OUTCOMES,
+  allergies, allergiesReady, allergyCheck, allergyName, allergyTickAsked, codeOf, codeSystems, concepts, consultScope, decimal, entryName, labCatalogue, liveAllergies, missingWords, offeredImaging, orderImaging, orderLabTests,
+  prescribeMedication, PRIORITIES, protocolQuestions, screeningProtocols, searchApprovedFormulary, SCREEN_OUTCOMES, tickedFor,
   type AllergyCheck, type AllergySummary, type CodeSystem, type Concept, type ConsultScope, type FormularyEntry, type LabCatalogTest, type OfferedExam,
   type Priority, type ScreeningProtocol, type ScreenOutcome,
 } from './orders';
@@ -136,6 +136,8 @@ export function ImagingOrderCard({ visitId }: { visitId: string }) {
   const [contrast, setContrast] = useState(false);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [outcome, setOutcome] = useState<ScreenOutcome | ''>('');
+  // The patient is or may be pregnant (said by the service): why the doctor clears the examination. Null until the service asks.
+  const [clearedWhy, setClearedWhy] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const intent = useIntent();
@@ -144,7 +146,8 @@ export function ImagingOrderCard({ visitId }: { visitId: string }) {
   const name = (e: OfferedExam) => (t.lang === 'fr' && e.examFr) || e.examEn;
   const protocol = exam && protocols.kind === 'ok' ? protocols.value.find((p) => p.configKey === exam.modalityCode) : undefined;
   const questions = protocol ? protocolQuestions(protocol.content, t.lang) : [];
-  const ready = !!exam && !!protocol && question.trim().length > 0 && questions.every((q) => (answers[q.code] ?? '').trim()) && outcome !== '';
+  const ready = !!exam && !!protocol && question.trim().length > 0 && questions.every((q) => (answers[q.code] ?? '').trim()) && outcome !== ''
+    && (clearedWhy === null || clearedWhy.trim().length > 2);
 
   async function send() {
     if (!exam || !ready || !outcome) { setMsg({ ok: false, text: t.incomplete }); return; }
@@ -152,11 +155,12 @@ export function ImagingOrderCard({ visitId }: { visitId: string }) {
     try {
       const scope = await consultScope(visitId);
       const screeningAnswers = Object.fromEntries(questions.map((q) => [q.code, (answers[q.code] ?? '').trim()]));
-      const order = { exam, display: name(exam), priority, indication: question, contrastRequired: contrast, screeningOutcome: outcome, screeningAnswers };
+      const order = { exam, display: name(exam), priority, indication: question, contrastRequired: contrast, screeningOutcome: outcome, screeningAnswers, ...(clearedWhy ? { confirmReason: clearedWhy } : {}) };
       const r = await orderImaging(scope, order, intent(JSON.stringify([scope, order])));
       const text = `${outcome === 'CLEARED' ? t.imgSent : t.imgSentReview}${r.accessionNumber ? ` ${t.accession}: ${r.accessionNumber}` : ''}`;
-      intent(null); setAnswers({}); setOutcome(''); setMsg({ ok: true, text }); announce(text);
+      intent(null); setAnswers({}); setOutcome(''); setClearedWhy(null); setMsg({ ok: true, text }); announce(text);
     } catch (e) {
+      if (codeOf(e) === 'screening_reason_required') setClearedWhy((w) => w ?? '');
       const text = errorText(e, t.lang); setMsg({ ok: false, text }); announce(text);
     } finally { setBusy(false); }
   }
@@ -173,7 +177,7 @@ export function ImagingOrderCard({ visitId }: { visitId: string }) {
           <View style={g8styles.wrap}>
             {exams.value.map((e) => (
               <Chip key={e.refCode} label={`${e.modality} · ${name(e)}`} selected={exam?.refCode === e.refCode}
-                onPress={() => { setExam(e); setAnswers({}); setOutcome(''); }} />
+                onPress={() => { setExam(e); setAnswers({}); setOutcome(''); setClearedWhy(null); }} />
             ))}
           </View>
         </View>
@@ -186,10 +190,11 @@ export function ImagingOrderCard({ visitId }: { visitId: string }) {
         <View style={{ gap: space(2) }}>
           <AppText variant="secondary" weight="semibold">{t.screening}</AppText>
           {questions.map((q) => (
-            <Field key={q.code} label={q.label} value={answers[q.code] ?? ''} onChangeText={(v) => setAnswers({ ...answers, [q.code]: v })} maxLength={200} />
+            <Field key={q.code} label={q.label} value={answers[q.code] ?? ''} onChangeText={(v) => { setAnswers({ ...answers, [q.code]: v }); setClearedWhy(null); }} maxLength={200} />
           ))}
           <AppText variant="secondary" weight="semibold">{t.outcome}</AppText>
-          <View style={g8styles.wrap}>{SCREEN_OUTCOMES.map((o) => <Chip key={o} label={t[o]} selected={outcome === o} onPress={() => setOutcome(o)} />)}</View>
+          <View style={g8styles.wrap}>{SCREEN_OUTCOMES.map((o) => <Chip key={o} label={t[o]} selected={outcome === o} onPress={() => { setOutcome(o); setClearedWhy(null); }} />)}</View>
+          {clearedWhy !== null ? <Field label={t.clearedWhy} value={clearedWhy} onChangeText={setClearedWhy} maxLength={500} /> : null}
         </View>
       ) : null}
       <Feedback msg={msg} />
@@ -245,7 +250,7 @@ export function PrescribeCard({ visitId }: { visitId: string }) {
   const [check, setCheck] = useState<AllergyCheck | null>(null);
   const [readTicked, setReadTicked] = useState(false);
   const [ixAsk, setIxAsk] = useState(false);
-  const [ixTicked, setIxTicked] = useState(false);
+  const [ixFor, setIxFor] = useState('');
   const [unknown, setUnknown] = useState<string[]>([]);
   const [unknownTicked, setUnknownTicked] = useState(false);
   const waiting = useRef<{ key: string; orderId: string } | null>(null);
@@ -257,6 +262,7 @@ export function PrescribeCard({ visitId }: { visitId: string }) {
   const [dose, setDose] = useState('');
   const [unit, setUnit] = useState(EMPTY);
   const [route, setRoute] = useState(EMPTY);
+  const ixTicked = !!ixFor && ixFor === tickedFor(entry, route);
   const [freq, setFreq] = useState(EMPTY);
   const [asNeeded, setAsNeeded] = useState(false);
   const [duration, setDuration] = useState('');
@@ -280,6 +286,8 @@ export function PrescribeCard({ visitId }: { visitId: string }) {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { loadAllergies(); }, [loadAllergies]);
 
+  /** Another medicine: what was ticked or explained for the last one says nothing about it. */
+  const forget = () => { setIxAsk(false); setIxFor(''); setUnknown([]); setUnknownTicked(false); setMatched([]); setMatchWhy(''); setMsg(null); };
   const find = async () => {
     setBusy('find'); setMsg(null);
     try { setFound(await searchApprovedFormulary(q)); } catch (e) { setMsg({ ok: false, text: errorText(e, t.lang) }); } finally { setBusy(null); }
@@ -308,7 +316,7 @@ export function PrescribeCard({ visitId }: { visitId: string }) {
       if (!r.sent && r.matches?.length) setMatched(r.matches);
       else if (!needsTick) { setMatched([]); setMatchWhy(''); }
       setUnknown(r.sent ? [] : r.unknown ?? []); setUnknownTicked(false);
-      if (r.sent) { intent(null); setIxTicked(false); loadAllergies(); } else if (r.reason === 'allergies_changed') loadAllergies();
+      if (r.sent) { intent(null); setIxFor(''); setIxAsk(false); loadAllergies(); } else if (r.reason === 'allergies_changed') loadAllergies();
       const text = r.sent ? t.rxSent : codeText(r.reason, t.lang);
       setMsg({ ok: r.sent, text }); announce(text);
       if (r.sent) { setEntry(null); setDose(''); setQty(''); setDuration(''); setIndication(''); }
@@ -349,7 +357,7 @@ export function PrescribeCard({ visitId }: { visitId: string }) {
       {entry ? (
         <View style={[g8styles.row, { borderColor: palette.silverMist }]}>
           <AppText weight="semibold">{entryName(entry, t.lang)}</AppText>
-          <Chip label={t.change} selected={false} onPress={() => { setEntry(null); setMatched([]); setMatchWhy(''); }} />
+          <Chip label={t.change} selected={false} onPress={() => { setEntry(null); forget(); }} />
         </View>
       ) : (
         <>
@@ -389,7 +397,7 @@ export function PrescribeCard({ visitId }: { visitId: string }) {
           <AppText variant="caption">{t.rxNote}</AppText>
         </>
       ) : null}
-      {ixAsk ? <Chip label={t.tickInteractions} selected={ixTicked} onPress={() => setIxTicked(!ixTicked)} /> : null}
+      {ixAsk ? <Chip label={t.tickInteractions} selected={ixTicked} onPress={() => setIxFor(ixTicked ? '' : tickedFor(entry, route))} /> : null}
       {matched.length ? (
         <>
           <AppText accessibilityRole="alert" weight="bold" color={palette.danger}>{t.allergyMatch.replace('{what}', matched.join(', '))}</AppText>

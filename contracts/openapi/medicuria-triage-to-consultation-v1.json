@@ -5336,6 +5336,15 @@
                 "$ref": "#/components/schemas/Uuid"
               }
             ]
+          },
+          "seenCriticalResults": {
+            "description": "COMPLETE only, refused with any other action: the critical laboratory results the doctor confirmed having seen. An open critical result never stops the finish. Each one is written to the audit with its id in the same transaction: queue.critical_seen when it is named here, queue.critical_not_confirmed when it is still open and not named. An id that is not a critical result of this patient is not recorded. The result itself stays open until it is acknowledged in the laboratory module.",
+            "type": "array",
+            "maxItems": 50,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/Uuid"
+            }
           }
         },
         "if": {

@@ -14,6 +14,7 @@ import { unanswered, withIntent } from '../../src/api/intents';
 import { useKept } from '../../src/emergency/useKept';
 import { Heading, LoadView, useLang, useLoad, when } from '../../src/admin/ui';
 import { refusal, searchPatient } from '../../src/g5/triageFlow';
+import { usePatientNumbers } from '../../src/reception/numbers';
 import {
   casualtyBoard, casualtyCommand, casualtyRegister, emergencyRefusal, DISPOSITION_TEXT, DISPOSITIONS, SEX_TEXT, SEXES, sexText, TAG_TEXT, TAGS,
   type Casualty, type CasualtyBoardView, type CasualtyCommand, type Disposition, type Sex, type TriageTag,
@@ -149,6 +150,7 @@ function CasualtyActions({ c, reload }: { c: Casualty; reload: () => void }) {
   const [name, setName] = useState('');
   const [dob, setDob] = useState('');
   const [matches, setMatches] = useState<string[] | null>(null);
+  const no = usePatientNumbers(matches ?? []);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -184,7 +186,7 @@ function CasualtyActions({ c, reload }: { c: Casualty; reload: () => void }) {
           <KField k={k} label={s.dob} value={dob} onChangeText={setDob} maxLength={10} />
           <KButton k={k} kind="ghost" label={s.search} onPress={() => void find()} disabled={busy || name.trim().length < 2} height={44} />
           {(matches ?? []).map((id) => (
-            <ListRow key={id} title={`${s.record}: ${id.slice(0, 8)}`} actions={<RowAction icon="tick" label={s.link} onPress={() => void run({ action: 'IDENTIFY', patientId: id })} />} />
+            <ListRow key={id} title={`${s.record}: ${no(id)}`} actions={<RowAction icon="tick" label={s.link} onPress={() => void run({ action: 'IDENTIFY', patientId: id })} />} />
           ))}
         </View>
       ) : null}

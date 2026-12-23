@@ -1,15 +1,21 @@
 /** What the reception, kiosk, records and gate pages share: patient look-up, names, and safe re-sending. Plain TypeScript, tested in node. */
 import { ApiError } from '../../../api/client';
 import { mx, seg } from '../../../medicuria/gateway';
+import { CODES } from '../../../reception/codes';
 import type { Bi } from '../../spec';
 import type { Ctx, Lang, MissingWire, Option, Tone, Values, WireField, WireRow } from '../types';
-import { hospitalInstant, isoDate, join, showDate, showSex, typedDate } from '../util';
+import { hospitalInstant, isoDate, join, serviceCode, showDate, showSex, typedDate } from '../util';
 
 export const pick = (ctx: Ctx | Lang, en: string, fr: string) => ((typeof ctx === 'string' ? ctx : ctx.lang) === 'fr' ? fr : en);
 export const missing = (why: Bi): MissingWire => ({ kind: 'missing', why });
 /** A refusal found by the phone before anything is sent; the entry may be corrected and sent again. */
 export const refuse = (ctx: Ctx, en: string, fr: string) => new ApiError(422, pick(ctx, en, fr));
 export const statusOf = (e: unknown) => (e instanceof ApiError ? e.status : null);
+/** A refusal whose code has words of its own says them, instead of the general "someone changed this record". Use as .catch(plain(ctx)). */
+export const plain = (ctx: Ctx) => (e: unknown): never => {
+  const own = [403, 409, 422].includes(statusOf(e) ?? 0) ? CODES[serviceCode(e)] : undefined;
+  throw own ? refuse(ctx, ...own) : e;
+};
 /** Reads something extra; a refusal by permission (or a service not switched on) leaves it out, any other failure is thrown. */
 export async function optional<T>(read: Promise<T>, without: T): Promise<T> {
   try { return await read; } catch (e) {
@@ -28,9 +34,9 @@ export async function once<T>(key: string, read: () => Promise<T> | T): Promise<
   return v;
 }
 
-/** Record number read aloud at the desk: the first block of the patient reference, as on the web. */
-export const recordNo = (patientId: string) => patientId.slice(0, 8).toUpperCase();
-export type Person = { patientId: string; legalName: string | null; dateOfBirth: string | null; estimatedAgeYears: number | null; administrativeSex: string | null };
+/** The number read aloud at the desk: the hospital's patient number, as on the card. Where none is given, the first block of the patient reference (older papers). */
+export const recordNo = (patientId: string, patientNumber?: string | null) => patientNumber || patientId.slice(0, 8).toUpperCase();
+export type Person = { patientId: string; patientNumber?: string | null; legalName: string | null; dateOfBirth: string | null; estimatedAgeYears: number | null; administrativeSex: string | null };
 
 /** Names of the patients on a list, fifty per call. A job that may not read names sees the record number instead.
  * The registry splits the list at plain commas and refuses an encoded one (%2C), so the ids are written into the path as they are. */
@@ -40,29 +46,39 @@ export async function people(ids: (string | null | undefined)[]): Promise<Map<st
   const got = await Promise.all(parts.map((p) => optional(mx.get<{ items?: Person[] }>('clinical', `clinical/patients/names?ids=${p.join(',')}`), { items: [] })));
   return new Map(got.flatMap((g) => g.items ?? []).map((p) => [p.patientId, p]));
 }
-export const nameOf = (names: Map<string, Person>, id: string | null | undefined, ctx: Ctx) => (id ? names.get(id)?.legalName || `${pick(ctx, 'Record', 'Dossier')} ${recordNo(id)}` : '');
+export const noOf = (names: Map<string, Person>, id: string) => recordNo(id, names.get(id)?.patientNumber);
+export const nameOf = (names: Map<string, Person>, id: string | null | undefined, ctx: Ctx) => (id ? names.get(id)?.legalName || `${pick(ctx, 'Record', 'Dossier')} ${noOf(names, id)}` : '');
 export const personLine = (p: Person, lang: Lang) => join(p.legalName, p.dateOfBirth ? showDate(p.dateOfBirth, lang) : p.estimatedAgeYears != null ? (lang === 'fr' ? `environ ${p.estimatedAgeYears} ans` : `about ${p.estimatedAgeYears} years`) : null,
-  showSex(p.administrativeSex, lang), recordNo(p.patientId));
+  showSex(p.administrativeSex, lang), recordNo(p.patientId, p.patientNumber));
 
-type Search = { legalName?: string; dateOfBirth?: string; phone?: string; recordPrefix?: string };
+type Search = { legalName?: string; dateOfBirth?: string; phone?: string; recordPrefix?: string; patientNumber?: string };
 export const search = async (by: Search) => (await mx.command<{ items?: { patientId: string }[] }>('clinical', 'POST', 'clinical/patients/search', by)).items?.map((x) => x.patientId) ?? [];
+
+/** SPH-0000123, sph123, 0000123 or 123: the zeros, the dash and capitals do not matter to the service. An older service does not know this search and answers 400. */
+const byNumber = async (flat: string): Promise<string[]> => {
+  if (!isNumber(flat)) return [];
+  try { return await search({ patientNumber: flat }); } catch (e) { if ([400, 422].includes(statusOf(e) ?? 0)) return []; throw e; }
+};
+const isPrefix = (flat: string) => /^[0-9a-f]{8}$/.test(flat);
+const isNumber = (flat: string) => /^[a-z0-9]{0,6}\d{1,10}$/.test(flat);
+const flatNo = (typed: string) => typed.replace(/[\s\u2010-\u2015\u2212-]/g, '').toLowerCase();
 
 const NO_MATCH = ['No record matches this number and date of birth. Check both, or ask the person again.', 'Aucun dossier ne correspond à ce numéro et à cette date de naissance. Vérifiez les deux, ou demandez à nouveau.'] as const;
 /** One record from two things the person says: its number (or telephone) and the date of birth. Never a guess: anything but one match is refused. */
 export async function recordBy(ctx: Ctx, typed: string, birth: string): Promise<Person> {
-  const t = typed.trim(), dob = isoDate(birth), flat = t.replace(/[\s-]/g, '').toLowerCase();
-  const by: Search | null = /^[0-9a-f]{8}$/.test(flat) ? { recordPrefix: flat } : /^\+?[\d\s().-]{6,20}$/.test(t) ? { phone: t } : null;
-  if (!by) throw refuse(ctx, 'Type the 8 characters of the record number, or the telephone number.', 'Saisissez les 8 caractères du numéro de dossier, ou le numéro de téléphone.');
-  const ids = await search(by);
+  const t = typed.trim(), dob = isoDate(birth), flat = flatNo(t);
+  const by: Search | null = isPrefix(flat) ? { recordPrefix: flat } : /^\+?[\d\s().-]{6,20}$/.test(t) ? { phone: t } : null;
+  if (!by && !isNumber(flat)) throw refuse(ctx, 'Type the patient number as on the card, or the telephone number.', 'Saisissez le numéro du patient comme sur la carte, ou le numéro de téléphone.');
+  const ids = [...new Set([...(by ? await search(by) : []), ...await byNumber(flat)])];
   const hits = [...(await people(ids)).values()].filter((p) => p.dateOfBirth && p.dateOfBirth === dob);
   if (hits.length !== 1) throw refuse(ctx, ...NO_MATCH);
   return hits[0];
 }
 /** One record from its number alone, for the records office; the name is shown back in the answer. */
 export async function recordByNumber(ctx: Ctx, typed: string): Promise<string> {
-  const flat = typed.replace(/[\s-]/g, '').toLowerCase();
-  if (!/^[0-9a-f]{8}$/.test(flat)) throw refuse(ctx, `"${typed}" is not a record number. It has 8 characters.`, `« ${typed} » n’est pas un numéro de dossier. Il compte 8 caractères.`);
-  const ids = await search({ recordPrefix: flat });
+  const flat = flatNo(typed);
+  if (!isPrefix(flat) && !isNumber(flat)) throw refuse(ctx, `"${typed}" is not a patient number. Type it as on the card.`, `« ${typed} » n’est pas un numéro de patient. Saisissez-le comme sur la carte.`);
+  const ids = [...new Set([...(isPrefix(flat) ? await search({ recordPrefix: flat }) : []), ...await byNumber(flat)])];
   if (ids.length !== 1) throw refuse(ctx, `No single record has the number ${typed}.`, `Aucun dossier unique ne porte le numéro ${typed}.`);
   return ids[0];
 }
@@ -98,9 +114,9 @@ export async function patientCard(ctx: Ctx, patientId: string | null | undefined
   if (!patientId) throw refuse(ctx, 'Confirm who this person is first; the card is printed from the record.', 'Confirmez d’abord l’identité ; la carte s’imprime à partir du dossier.');
   const p = await mx.get<Person>('clinical', patientPath(patientId));
   return {
-    number: recordNo(patientId),
+    number: recordNo(patientId, p.patientNumber),
     facts: [['Name|Nom', p.legalName], ['Date of birth|Date de naissance', showDate(p.dateOfBirth, ctx.lang)], ['Age (estimated)|Âge (estimé)', p.dateOfBirth ? null : p.estimatedAgeYears],
-      ['Sex|Sexe', showSex(p.administrativeSex, ctx.lang)], ['Record number|Numéro de dossier', recordNo(patientId)]] as [Bi, string | number | null][],
+      ['Sex|Sexe', showSex(p.administrativeSex, ctx.lang)], ['Record number|Numéro de dossier', recordNo(patientId, p.patientNumber)]] as [Bi, string | number | null][],
   };
 }
 /** Several home counts at once: a refused one is left out; when none can be read, the last failure is thrown. */

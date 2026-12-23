@@ -31,6 +31,7 @@ function render({route="/workforce",language="en",statuses={},shell="workforce",
  assert.deepEqual((compiled.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error),[]);
  const Link=React.forwardRef(function Link({href,children,...props},ref){observed?.links.push({href,onClick:props.onClick});return React.createElement("a",{...props,href,ref},children);});
  new Function("require","module","exports",compiled.outputText)(name=>{
+  if(name.endsWith("forget-on-new-person"))return {newPerson(){},samePersonReset(){return false;},useForgetOnNewPerson(){}};
   if(name==="react")return {...React,useState:initial=>{const [value,set]=React.useState(initial==="en"?language:initial);return [value,next=>{observed?.state.push(next);set(next);}];}};
   if(name.startsWith("react/"))return appRequire(name);
   if(name==="next/link")return {__esModule:true,default:Link};

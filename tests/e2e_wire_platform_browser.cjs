@@ -71,28 +71,32 @@ const journeys = [
   await savedAfterReload(page, key);
  }],
  ["M32-S02 consent directive", "privacyclerk", async page => {
-  const subject = crypto.randomUUID();
   await fromWorkspace(page, "/workforce/privacy/consent-and-privacy-overview", "/workforce/privacy/consent-directive-capture", true);
   await openOtherForms(page);
-  await page.getByLabel("Verified subject UUID").fill(subject);
-  await page.getByLabel("Purpose code").fill("CARE");
-  await page.getByLabel("Recipient code").fill("HOSPITAL");
-  await page.getByLabel("Operation code").fill("READ");
-  await page.getByLabel("Effective from").fill("2026-01-01T08:00");
-  await page.getByLabel("Expires at").fill("2030-01-01T08:00");
-  await page.getByLabel("Evidence reference").fill("SYNTHETIC-EVIDENCE-" + token);
-  await page.getByLabel("Interpreter reference (when used)").fill("SYNTHETIC-INTERPRETER-" + token);
-  await page.getByLabel("Withdrawal information reference").fill("SYNTHETIC-WITHDRAWAL-" + token);
+  const picker = page.locator("#m32-directive-subject"), form = page.locator("form").filter({ has: picker });
+  // The patient is chosen by name from the hospital's own list; purpose, recipient and operation are written in plain words.
+  const patient = picker.locator('option:not([value=""])').first();
+  await patient.waitFor({ state: "attached", timeout: 30000 });
+  const subject = await patient.getAttribute("value"), evidence = "SYNTHETIC-EVIDENCE-" + token;
+  await picker.selectOption(subject);
+  await form.getByLabel("Purpose").fill("Care");
+  await form.getByLabel("Recipient").fill("Hospital");
+  await form.getByLabel("Operation").fill("Read");
+  await form.getByLabel("Effective from").fill("01/01/2026 08:00");
+  await form.getByLabel("Expires at").fill("01/01/2030 08:00");
+  await form.getByLabel("Evidence reference").fill(evidence);
+  await form.getByLabel("Interpreter reference (when used)").fill("SYNTHETIC-INTERPRETER-" + token);
+  await form.getByLabel("Withdrawal information reference").fill("SYNTHETIC-WITHDRAWAL-" + token);
   const saved = page.waitForResponse(r => r.url().includes("/directives") && r.request().method() === "POST", { timeout: 20000 });
-  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  await form.getByRole("button", { name: "Submit", exact: true }).click();
   const res = await saved;
   if (!res.ok()) throw new Error("save refused: " + res.status() + " " + await res.text());
   const id = (await res.json()).id;
   // The save triggers its own list refresh. Finish it before the new document loads.
-  await page.getByText(/\[DRAFT\]/).waitFor({timeout: 20000});
-  await page.reload({waitUntil: "domcontentloaded"});
-  const rowButton = page.getByRole("table").getByRole("button", {name: id.substring(0, 8), exact: true});
-  await rowButton.waitFor({timeout: 20000});
+  const drafts = page.locator("#older-forms").getByRole("row").filter({ hasText: "Draft" }).filter({ hasText: "01/01/2030" });
+  await drafts.first().waitFor({ timeout: 20000 });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await drafts.first().waitFor({ timeout: 20000 });
   const rows = await page.evaluate(async () => {
     const response = await fetch("/api/privacy/proxy/directives?limit=50", {
       credentials: "same-origin", cache: "no-store", headers: {Accept: "application/json"}
@@ -102,10 +106,9 @@ const journeys = [
   });
   const persisted = rows.find(row => row.id === id);
   if (persisted?.subject_ref !== subject || persisted.status !== "DRAFT") throw new Error("Created directive was absent or changed after reload.");
-  await rowButton.click();
-  const details = page.locator("details").filter({ has: page.locator("summary").filter({ hasText: id }) });
-  await details.locator(":scope > summary").click();
-  await details.getByText(subject, { exact: true }).waitFor({ timeout: 20000 });
+  // The list shows no internal number and puts the newest last: its details carry the reference written above.
+  await drafts.last().getByRole("button").first().click();
+  await page.getByText(evidence, { exact: true }).waitFor({ timeout: 20000 });
  }],
  ["M38-S01 offline contract", "contractauthor", async page => {
   const operation = "synthetic.op_" + token;
@@ -117,7 +120,8 @@ const journeys = [
   await page.locator("#ad-ag").fill("60");
   await page.getByRole("button", { name: "Propose contract" }).click();
   await page.getByText("Contract draft recorded.").waitFor({ timeout: 20000 });
-  await savedAfterReload(page, operation);
+  // The list writes the operation in words: "synthetic.op_1a2b" reads "Synthetic op 1a2b".
+  await savedAfterReload(page, "Synthetic op " + token);
  }],
 ];
 

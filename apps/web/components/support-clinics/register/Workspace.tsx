@@ -354,7 +354,7 @@ function Notifications(p:WorkspaceProps&{lang:Lang;w:Words}){
   for(const n of notes.filter(x=>!x.read)){
    const k=keys.current.get(n.id)??newKey();keys.current.set(n.id,k);
    const r=await http("POST","/api/operations/proxy/connectors/M37/"+encodeURIComponent(n.id)+"/acknowledge",{body:{},key:k});
-   if(r.ok||(r.status>0&&r.status<500))keys.current.delete(n.id);
+   if(r.ok||(r.status>0&&r.status<500&&r.status!==401))keys.current.delete(n.id);
   }
   setBusy(false);setTurn(t=>t+1);
  };
