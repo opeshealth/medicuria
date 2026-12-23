@@ -30,12 +30,14 @@ async function one(page,who,id,lang){
   // The print dialog is replaced (person, below): the paper stays on the page until it is kept.
   await page.locator("button.pl-main").click();
   await page.locator("html[data-printed]").waitFor({state:"attached",timeout:20000});
-  const paper=await page.evaluate(()=>{const p=document.querySelector(".pl-root");return {seal:!!p?.querySelector("img"),text:(p?.textContent||"").slice(0,400),qr:[...(p?.querySelectorAll("img,svg")||[])].some(x=>/qr/i.test((x.getAttribute("alt")||"")+(x.getAttribute("class")||"")+(x.getAttribute("aria-label")||"")+(x.getAttribute("src")||"").slice(0,0)))||/Scan to verify|Scannez/i.test(p?.textContent||"")};});
-  await page.pdf({path:path.join(OUT,id+(lang==="fr"?".fr":"")+".pdf"),preferCSSPageSize:true,printBackground:true});
-  const ref=/[A-Z]{2,6}-\d{8}-\d{4}-\d{2}/.test(await page.locator(".pl-root").innerText().catch(()=>paper.text));
+  const paper=await page.evaluate(()=>{const p=document.querySelector(".pl-root");return {seal:!!p?.querySelector("img"),copy:/copy number|exemplaire/i.test(p?.textContent||""),ref:/[A-Z]{2,6}-\d{8}-\d{4}-\d{2}/.test(p?.textContent||""),qr:[...(p?.querySelectorAll("img,svg")||[])].some(x=>/qr/i.test((x.getAttribute("alt")||"")+(x.getAttribute("class")||"")+(x.getAttribute("aria-label")||"")+(x.getAttribute("src")||"").slice(0,0)))||/Scan to verify|Scannez/i.test(p?.textContent||"")};});
+  // The paper is measured as printed, before it is kept: page.pdf tells the page that printing ended, and the page then puts its paper away.
+  await page.emulateMedia({media:"print"});
   const wide=await page.evaluate(()=>[...document.querySelectorAll(".pl-root table")].some(t=>t.scrollWidth>t.parentElement.clientWidth+2));
-  await page.evaluate(()=>window.dispatchEvent(new Event("afterprint")));
-  const why=[!ref&&"no reference",!paper.qr&&"no QR",wide&&"table wider than the paper"].filter(Boolean).join(", ");
+  const kept=await page.evaluate(()=>[...document.querySelectorAll(".pl-root table.pl-table")].some(t=>getComputedStyle(t).breakInside!=="auto"));
+  await page.emulateMedia({media:null});
+  await page.pdf({path:path.join(OUT,id+(lang==="fr"?".fr":"")+".pdf"),preferCSSPageSize:true,printBackground:true});
+  const why=[!paper.ref&&"no reference",!paper.qr&&"no QR",!paper.copy&&"no copy number: the print was not recorded",wide&&"table wider than the paper",kept&&"a long table would leave the first page empty"].filter(Boolean).join(", ");
   return {id,who,lang,result:why?"FAILED":lines?"PASS":"EMPTY",why,lines,refused};
  }catch(e){await page.screenshot({path:path.join(OUT,id+"-failed.png")}).catch(()=>{});return {id,who,lang,result:"FAILED",why:String(e).split("\n")[0].slice(0,200),refused};}
  finally{page.off("response",hear);}

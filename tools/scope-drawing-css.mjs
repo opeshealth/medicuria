@@ -49,7 +49,7 @@ function scopeContainer(node, wrap, id, names) {
         const text = child.nodes.filter((d) => d.type === "decl").map((d) => `${d.prop}:${d.value}`).sort().join(";");
         if (text === "box-sizing:border-box;margin:0;padding:0" && scoped.length === 1) { child.remove(); return; }
         if (/(^|;)(margin|padding)/.test(text)) throw new Error(`${wrap}: this reset differs from the one in app/globals.css: ${child}`);
-        child.selectors = scoped.flatMap((s) => (s === DRAWN_RESET ? [wrap, `${wrap} *`] : [s]));
+        child.selectors = scoped.flatMap((s) => (s === DRAWN_RESET ? [`${wrap}, ${wrap} *`] : [s]));
         return;
       }
       child.selectors = scoped;
