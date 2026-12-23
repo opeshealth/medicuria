@@ -552,9 +552,17 @@ public class TimeService {
     "CASE WHEN st.status<>'ACTIVE' THEN 'STAFF_NOT_ACTIVE' WHEN "+leave+" THEN 'ON_APPROVED_LEAVE' WHEN r.reviewed_by IS NOT DISTINCT FROM st.user_ref THEN 'SELF_REVIEWED' ELSE 'OVERTIME_NOT_AUTHORIZED' END AS reason "+
     from+"AND (st.status<>'ACTIVE' OR "+leave+" OR r.reviewed_by IS NOT DISTINCT FROM st.user_ref OR (s.overtime AND s.overtime_authorized_by IS NULL)) ORDER BY st.user_ref,s.starts_at",
     db.zone().getId(),db.zone().getId(),lo,hi,db.zone().getId(),db.zone().getId());
-   rows=snake(rows);withheld=snake(withheld);   // the published contract (and the M25 ShiftAuthorityFeed parser) is snake_case
+   // People whom HR has stopped, whether or not a shift names them: suspended, left, or the last verified licence ran out and no renewal is waiting.
+   // Somebody whose licence HR never recorded, or who is still being taken on, is not in this list; nor is a person with another active file here.
+   List<Map<String,Object>> stopped=db.rows("SELECT st.user_ref AS actor_id,min(CASE st.status WHEN 'SUSPENDED' THEN 'SUSPENDED' WHEN 'TERMINATED' THEN 'LEFT' ELSE 'LICENCE_EXPIRED' END) AS reason "+
+    "FROM medicuria_hr.staff st WHERE st.user_ref IS NOT NULL AND ((st.status IN ('SUSPENDED','TERMINATED') "+
+    "AND NOT EXISTS(SELECT 1 FROM medicuria_hr.staff o WHERE o.user_ref=st.user_ref AND o.status='ACTIVE')) OR (st.status='ACTIVE' "+
+    "AND EXISTS(SELECT 1 FROM medicuria_hr.staff_credentials c WHERE c.staff_id=st.id AND c.kind IN ('LICENCE','REGISTRATION') AND c.status='VERIFIED' AND c.expires_on<(?::timestamptz AT TIME ZONE ?)::date) "+
+    "AND NOT EXISTS(SELECT 1 FROM medicuria_hr.staff_credentials c WHERE c.staff_id=st.id AND c.kind IN ('LICENCE','REGISTRATION') AND c.status IN ('VERIFIED','PENDING') "+
+    "AND (c.expires_on IS NULL OR c.expires_on>=(?::timestamptz AT TIME ZONE ?)::date)))) GROUP BY st.user_ref ORDER BY st.user_ref",lo,db.zone().getId(),lo,db.zone().getId());
+   rows=snake(rows);withheld=snake(withheld);stopped=snake(stopped);   // the published contract (and the M25 ShiftAuthorityFeed parser) is snake_case
    return m("generatedAt",now.toString(),"horizonMinutes",horizonMinutes,"validForSeconds",300,"source","M24_PUBLISHED_ROSTER","carriesPermissions",false,
-    "snapshotDigest",digest(rows,withheld),"shifts",rows,"withheld",withheld);
+    "snapshotDigest",digest(rows,withheld,stopped),"shifts",rows,"withheld",withheld,"notAllowedToWork",stopped);
   });
  }
  private static List<Map<String,Object>> snake(List<Map<String,Object>> in){
@@ -567,10 +575,10 @@ public class TimeService {
   return out;
  }
  /** Deterministic SHA-256 over the grant-relevant content, so a consumer can detect an unchanged snapshot without diffing rows. */
- private static String digest(List<Map<String,Object>> rows,List<Map<String,Object>> withheld){
+ private static String digest(List<Map<String,Object>> rows,List<Map<String,Object>> withheld,List<Map<String,Object>> stopped){
   try{
    java.security.MessageDigest md=java.security.MessageDigest.getInstance("SHA-256");
-   md.update(("S"+rows+"W"+withheld).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+   md.update(("S"+rows+"W"+withheld+"N"+stopped).getBytes(java.nio.charset.StandardCharsets.UTF_8));
    return HexFormat.of().formatHex(md.digest());
   }catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
  }

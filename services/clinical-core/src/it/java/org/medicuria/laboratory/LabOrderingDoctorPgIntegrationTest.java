@@ -41,6 +41,30 @@ final class LabOrderingDoctorPgIntegrationTest {
   }
  }
 
+ /** V1252: somebody alone at night entered the paper request and tells its outside doctor; a hospital that asks for a second person is obeyed. */
+ @Test void onePersonMayTellTheDoctorOfAPaperRequestUnlessTheHospitalAsksForTwo() throws Exception {
+  ready(); configured();
+  Received paper = fx.receivedSpecimen(tech, tech, "SYN-T1"), later = fx.receivedSpecimen(tech, tech, "SYN-T1"), house = fx.receivedSpecimen(tech, tech, "SYN-T1");
+  try (var c = admin()) {
+   for (Received r : List.of(paper, later)) exec(c, "UPDATE lab_orders SET outside_doctor_name='Dr Synthetic Outside', outside_doctor_phone='+237 600 00 00 00' WHERE order_id=?", r.order());
+  }
+  UUID alert = criticalFor(paper), second = criticalFor(later), inHouse = criticalFor(house);
+  var t = fx.ctx(tech, "lab:read", "lab:critical_call");
+  assertEquals("separation_of_duties", refusal(() -> critical(t).recordAttempt(t, UUID.randomUUID(), inHouse, "SYN_PHONE", "REACHED", tech, Instant.now())), "nobody records telling themselves");
+  critical(t).acknowledge(t, UUID.randomUUID(), alert, true, null, "SYN_PHONE", tech, Instant.now());
+  assertEquals("true", scalar("SELECT (n.same_person_call_allowed AND a.same_person_call_allowed AND n.acknowledged_by=n.recipient_id AND a.attempted_by=n.acknowledged_by)::text FROM lab_critical_notifications n JOIN lab_critical_attempts a USING(tenant_id,facility_id,notification_id) WHERE n.notification_id=?", alert), "the record names who did both");
+  var a = fx.ctx(UUID.randomUUID()); var s = new LabSettingsService(fx.kernel(a));
+  assertEquals(false, s.view(a).get("paperRequestCallSecondPerson"), "off until the hospital asks");
+  s.change(a, UUID.randomUUID(), 60, true, null, null, LabSettingsService.Department.UNCHANGED, null, null, new LabSettingsService.OnePerson(null, null, true), "HOSPITAL_POLICY", (Integer) s.view(a).get("version"), Instant.now());
+  assertEquals("separation_of_duties", refusal(() -> critical(t).acknowledge(t, UUID.randomUUID(), second, true, null, "SYN_PHONE", tech, Instant.now())));
+  // The database refuses it as well, whatever the caller writes in the stamp.
+  assertThrows(java.sql.SQLException.class, () -> { try (var c = fx.direct(t)) {
+   exec(c, "INSERT INTO lab_critical_attempts(tenant_id,facility_id,attempt_id,command_id,notification_id,method_code,outcome_code,attempted_by,attempted_at,reached_staff_id,same_person_call_allowed) VALUES(?,?,gen_random_uuid(),gen_random_uuid(),?,'SYN_PHONE','REACHED',?,now(),?,true)", fx.tenant, fx.fac, second, tech, tech);
+  } });
+  var colleague = fx.ctx(UUID.randomUUID(), "lab:read", "lab:critical_call");
+  assertNotNull(critical(colleague).acknowledge(colleague, UUID.randomUUID(), second, true, null, "SYN_PHONE", tech, Instant.now()), "a colleague records it");
+ }
+
  @Test void theDoctorSeesOrderReportAndAlertOfThePatientInScopeAndNothingElse() throws Exception {
   ready(); configured();
   Received mine = fx.receivedSpecimen(orderer, tech, "SYN-T1"), other = fx.receivedSpecimen(orderer, tech, "SYN-T1");

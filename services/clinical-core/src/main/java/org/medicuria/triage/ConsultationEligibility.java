@@ -186,6 +186,16 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
    return deferred?DEFERRED:payment.current(a,patient,caseId);
   };
  }
+ /**
+  * Whether the triage desk holds this patient for the cashier now: an open routine case not called yet, whose call would be refused because
+  * billing does not clear it. The same case, rule and answer as the triage board and its call, so reception's list never says otherwise.
+  * An emergency, a deferred payment, a patient already called and a hospital that does not ask for payment first are never held.
+  */
+ public boolean heldAtTriage(TrustedAccessContext a,UUID patient){
+  var c=load(a,patient,null);
+  if(c==null||!TriageFacilityQueueHttpHandler.needsClearance(c.stage(),TriageQueueService.emergency(c),c.metadata().get("firstLook")))return false;
+  return WorkflowRules.enforced(rules,a,WorkflowRule.TRIAGE_PAYMENT_BEFORE_CONSULTATION)&&ConsultationArrivals.owedAtTriage(atTriage().current(a,patient,c.id()));
+ }
  /** The hospital's workflow rules (V504). Without them the catalogue defaults apply; both composition roots wire the facility's own rules. */
  private volatile WorkflowRules.Reader rules=WorkflowRules.DEFAULTS;
  public ConsultationEligibility workflowRules(WorkflowRules.Reader reader){this.rules=Objects.requireNonNull(reader);return this;}

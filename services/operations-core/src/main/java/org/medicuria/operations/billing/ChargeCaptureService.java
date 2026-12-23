@@ -39,6 +39,20 @@ public class ChargeCaptureService {
    "VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",cell,facility,i.sourceKind(),i.sourceRef(),cut(i.sourceCode(),80),cut(i.sourceLabel(),200),i.patientRef(),i.encounterRef(),i.quantity(),
    java.sql.Timestamp.from(i.occurredAt()),i.prescriptionRef())>0);
  }
+ /**
+  * A session recorded in a specialty clinic, handed over by the specialty service (event m17.assessment.recorded). Stored once per session, then priced
+  * like every other service; the specialty is its code, so each has its own price (V1337).
+  */
+ public Map<String,Object> specialtySession(Cmd c,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:session_capture");
+  Body b=Body.of(raw,"sessionId","patientRef","specialtyCode","recordedAt");
+  UUID session=b.uuid("sessionId"),patient=b.uuid("patientRef");String specialty=b.code("specialtyCode");Instant at=b.instant("recordedAt");
+  return core.command(c,BillingCore.fingerprint("specialty.session","session",session,"patient",patient,"specialty",specialty,"at",at),()->{
+   boolean added=record(a.cell(),a.facility(),new Item("SPECIALTY",session,specialty,"Specialty session",patient,null,BigDecimal.ONE,at));
+   if(added)core.event(c,"BILLABLE_SERVICE",session,"RECEIVED",null,"UNPRICED",null,Map.of("sourceKind","SPECIALTY","sourceCode",specialty));
+   return Map.of("sessionId",session.toString(),"added",added);
+  });
+ }
  /** Which of these source records of one kind are already stored. Read-only; lets a run skip the overlap it has already stored. */
  public Set<UUID> known(UUID cell,UUID facility,String kind,List<UUID> refs){
   if(refs.isEmpty())return Set.of();
@@ -144,10 +158,11 @@ public class ChargeCaptureService {
    "WHERE l.patient_ref IS NULL OR l.refreshed_at<clock_timestamp()-make_interval(mins=>?) ORDER BY l.refreshed_at NULLS FIRST LIMIT ?",UUID.class,cell,facility,cell,facility,cell,facility,(int)refresh,max);
   });
  }
- public void label(UUID cell,UUID facility,UUID patient,String name){
+ /** The registered name and the hospital patient number; an empty number leaves the one already copied. */
+ public void label(UUID cell,UUID facility,UUID patient,String name,String number){
   OperationWorkflow.Actor a=principal(cell,facility);
-  core.scoped(a,()->core.jdbc.update("INSERT INTO medicuria_operations.m19_patient_labels(cell_id,facility_id,patient_ref,display_name) VALUES(?,?,?,?) "+
-   "ON CONFLICT(cell_id,facility_id,patient_ref) DO UPDATE SET display_name=EXCLUDED.display_name,refreshed_at=clock_timestamp()",cell,facility,patient,cut(name,200)));
+  core.scoped(a,()->core.jdbc.update("INSERT INTO medicuria_operations.m19_patient_labels(cell_id,facility_id,patient_ref,display_name,patient_number) VALUES(?,?,?,?,?) "+
+   "ON CONFLICT(cell_id,facility_id,patient_ref) DO UPDATE SET display_name=EXCLUDED.display_name,patient_number=COALESCE(EXCLUDED.patient_number,medicuria_operations.m19_patient_labels.patient_number),refreshed_at=clock_timestamp()",cell,facility,patient,cut(name,200),number));
  }
 
  // ------------------------------------------------------------------ cashier work lists (complete, paged)

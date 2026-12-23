@@ -1552,7 +1552,7 @@
   "/api/v1/clinical/lab/critical/open": {
    "get": {
     "operationId": "listOpenCriticalNotifications",
-    "summary": "Open and escalated critical-result notifications, each with its calls (attemptLog) and what the reader may record (canRecordCall, canRecordPhoneAcknowledgement, canAcknowledge)",
+    "summary": "Open and escalated critical-result notifications, each with its calls (attemptLog) and what the reader may record (canRecordCall, canRecordPhoneAcknowledgement, canAcknowledge, and callNeedsColleague when this reader entered the paper request and another person must record the call)",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -2634,7 +2634,7 @@
   "/api/v1/clinical/lab/lab-settings": {
    "get": {
     "operationId": "getLabSettings",
-    "summary": "Laboratory settings in force: ownResultValidationAllowed (off by default) and criticalEscalationMinutes (V1246), samePersonMayReceive and managerMayApproveOwnProposal (V1221, both on by default), STAT turnaround target and stop-on-failed-control (V512), analyserSecondPerson and phoneAcknowledgement (V1167, both on by default) and the department choices of V1178: resultReleaseRoles, retireSecondPerson, urgentTurnaroundMinutes, showSampleTypesTab, showEquipmentAdministration, showControlRunTable, settingsVisibleTo, stockRequestsPage, reagentStoreCategories, managerMayValidate (V1208) and emptyLinesAllowed (V1213, on by default: a test may be released with empty lines when at least one is verified; stamped on each new order). readerIsSupervisor and settingsShown say what applies to the caller",
+    "summary": "Laboratory settings in force: ownResultValidationAllowed (off by default) and criticalEscalationMinutes (V1246), samePersonMayReceive and managerMayApproveOwnProposal (V1221, both on by default), paperRequestCallSecondPerson (V1252, off by default), STAT turnaround target and stop-on-failed-control (V512), analyserSecondPerson and phoneAcknowledgement (V1167, both on by default) and the department choices of V1178: resultReleaseRoles, retireSecondPerson, urgentTurnaroundMinutes, showSampleTypesTab, showEquipmentAdministration, showControlRunTable, settingsVisibleTo, stockRequestsPage, reagentStoreCategories, managerMayValidate (V1208) and emptyLinesAllowed (V1213, on by default: a test may be released with empty lines when at least one is verified; stamped on each new order). readerIsSupervisor and settingsShown say what applies to the caller",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -2749,6 +2749,9 @@
           "type": "boolean"
          },
          "ownResultValidationAllowed": {
+          "type": "boolean"
+         },
+         "paperRequestCallSecondPerson": {
           "type": "boolean"
          },
          "phoneAcknowledgement": {
@@ -4958,7 +4961,7 @@
   "/api/v1/clinical/lab/critical/{id}/attempts": {
    "post": {
     "operationId": "recordCriticalAttempt",
-    "summary": "Append a manual communication attempt; REACHED names the clinician reached. A holder of lab:critical_ack may record one too",
+    "summary": "Append a manual communication attempt; REACHED names the clinician reached. The outside doctor of a paper request is named by the person who entered it (recipientId), who may record the call too unless paperRequestCallSecondPerson is on (V1252). A holder of lab:critical_ack may record one too",
     "x-required-capability": "lab:critical_call",
     "x-outbox-events": [
      "lab.critical.attempted"

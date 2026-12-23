@@ -187,7 +187,7 @@ function loadedOf(a:Adapter,data:any,status:number,opts?:{staffId?:string}):Resu
  return {ok:true,status:res.status,data:{rows,total,capped:total>rows.length}};
 }
 
-export type Org={departments:{id:string;code:string;name:string}[];positions:{id:string;code:string;title:string;departmentId:string}[]};
+export type Org={departments:{id:string;code:string;name:string;/** The letters a new staff ID of the department starts with. */staffIdLetters?:string}[];positions:{id:string;code:string;title:string;departmentId:string}[]};
 /** Staff files and the departments with their positions are read with the right to staff records; a job without it does not ask. */
 const NOT_ALLOWED:Failure={ok:false,kind:"forbidden",status:403,code:"forbidden",details:[]};
 export const loadOrg=async(signal?:AbortSignal):Promise<Result<Org>>=>mayRead("hrStaff")?call<Org>("GET","organisation",{signal}):NOT_ALLOWED;

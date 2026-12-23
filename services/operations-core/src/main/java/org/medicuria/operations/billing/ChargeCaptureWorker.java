@@ -60,12 +60,6 @@ public class ChargeCaptureWorker implements SmartLifecycle {
    "FROM medicuria_pharmacy.handovers h JOIN medicuria_pharmacy.dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id) x WHERE x.cell_id=? AND x.facility_id=?"));
 
  /**
-  * A specialty session: an assessment recorded in a specialty episode (specialty service, event m17.assessment.recorded), once. A correction of one is not
-  * another session. The specialty is the code, so each has its own price. Read from the specialty database when its address is set (V1337).
-  */
- static final Source SPECIALTY=new Source("SPECIALTY",false,"SELECT x.ref,x.code,'Specialty session',x.patient,NULL::uuid,1::numeric,x.at FROM (SELECT s.cell_id,s.facility_id,s.id AS ref,e.package_code AS code,e.patient_ref AS patient,s.recorded_at AS at "+
-  "FROM medicuria_specialty.assessments s JOIN medicuria_specialty.episodes e ON e.cell_id=s.cell_id AND e.facility_id=s.facility_id AND e.id=s.episode_id WHERE s.supersedes_id IS NULL) x WHERE x.cell_id=? AND x.facility_id=?");
- /**
   * M19 setting: when a medicine is on the bill. 2 (shipped) = when its prescription reaches the pharmacy, so the patient pays first
   * ({@link PrescriptionCharges}); 1 = when the pharmacy has prepared it; 0 = at the handover.
   */
@@ -123,13 +117,12 @@ public class ChargeCaptureWorker implements SmartLifecycle {
  private final org.medicuria.operations.CellPlacements placements;
  public ChargeCaptureWorker(BillingCore core,ChargeCaptureService capture,ConsultationFeeService fees,ReceptionArrivalCharges reception,ConsultationFeePoints points,org.medicuria.operations.CellPlacements placements,CancelledServices cancelled,PrescriptionCharges prescriptions){this.prescriptions=prescriptions;this.cancelled=cancelled;this.core=core;this.capture=capture;this.fees=fees;this.reception=reception;this.points=points;this.placements=placements;}
 
- record Settings(UUID cell,UUID tenant,UUID facility,Instant from,String clinicalUrl,String pharmacyUrl,String user,String password,String specialtyUrl){
-  Settings(UUID cell,UUID tenant,UUID facility,Instant from,String clinicalUrl,String pharmacyUrl,String user,String password){this(cell,tenant,facility,from,clinicalUrl,pharmacyUrl,user,password,"");}
+ record Settings(UUID cell,UUID tenant,UUID facility,Instant from,String clinicalUrl,String pharmacyUrl,String user,String password){
   /** Null when capture is not configured. A partly configured capture stops the start instead of billing a guessed scope. */
   static Settings of(Map<String,String> env){
    if(env.getOrDefault(PREFIX+"CLINICAL_JDBC_URL","").isBlank())return null;
    return new Settings(UUID.fromString(need(env,"CELL")),UUID.fromString(need(env,"TENANT")),UUID.fromString(need(env,"FACILITY")),Instant.parse(need(env,"FROM")),
-    need(env,"CLINICAL_JDBC_URL"),env.getOrDefault(PREFIX+"PHARMACY_JDBC_URL",""),need(env,"DB_USERNAME"),need(env,"DB_PASSWORD"),env.getOrDefault(PREFIX+"SPECIALTY_JDBC_URL",""));
+    need(env,"CLINICAL_JDBC_URL"),env.getOrDefault(PREFIX+"PHARMACY_JDBC_URL",""),need(env,"DB_USERNAME"),need(env,"DB_PASSWORD"));
   }
   private static String need(Map<String,String> env,String key){
    String v=env.getOrDefault(PREFIX+key,"");
@@ -210,9 +203,6 @@ public class ChargeCaptureWorker implements SmartLifecycle {
     else skipTo(s,PREPARED.cursor());
    }catch(SQLException|RuntimeException e){LOG.error("m19 capture of {} failed: {}",PREPARED.cursor(),e.getClass().getSimpleName());}
   }
-  if(!s.specialtyUrl().isBlank()){
-   try{if(read(s,SPECIALTY)>0)work=true;}catch(SQLException|RuntimeException e){LOG.error("m19 capture of {} failed: {}",SPECIALTY.cursor(),e.getClass().getSimpleName());}
-  }
   for(Source source:CANCELLATIONS){
    if(source.pharmacy()&&s.pharmacyUrl().isBlank())continue;
    try{if(cancellations(s,source)>0)work=true;}catch(SQLException|RuntimeException e){LOG.error("m19 capture of {} failed: {}",source.cursor(),e.getClass().getSimpleName());}
@@ -238,15 +228,13 @@ public class ChargeCaptureWorker implements SmartLifecycle {
   core.scoped(ChargeCaptureService.principal(s.cell(),s.facility()),()->core.jdbc.update("INSERT INTO medicuria_operations.m19_capture_cursors AS k(cell_id,facility_id,source_kind,captured_until) VALUES(?,?,?,clock_timestamp()+make_interval(mins=>?)) "+
    "ON CONFLICT(cell_id,facility_id,source_kind) DO UPDATE SET captured_until=GREATEST(k.captured_until,EXCLUDED.captured_until)",s.cell(),s.facility(),cursor,overlap));
  }
- Connection source(Settings s,boolean pharmacy)throws SQLException{return open(s,pharmacy?s.pharmacyUrl():s.clinicalUrl(),pharmacy);}
- /** {@code byCell}: the pharmacy and specialty databases separate hospitals by cell and facility, the clinical one by tenant and facility. */
- private Connection open(Settings s,String url,boolean byCell)throws SQLException{
-  Connection c=SourcePools.borrow(url,placements.connect(s.user(),s.password()),placements);
+ Connection source(Settings s,boolean pharmacy)throws SQLException{
+  Connection c=SourcePools.borrow(pharmacy?s.pharmacyUrl():s.clinicalUrl(),placements.connect(s.user(),s.password()),placements);
   try{
    c.setAutoCommit(false);c.setReadOnly(true);
    try(PreparedStatement p=c.prepareStatement("SELECT set_config(?,?,true),set_config(?,?,true)")){
-    p.setString(1,byCell?"medicuria.cell":"app.tenant_id");p.setString(2,(byCell?s.cell():s.tenant()).toString());
-    p.setString(3,byCell?"medicuria.facility":"app.facility_id");p.setString(4,s.facility().toString());p.execute();
+    p.setString(1,pharmacy?"medicuria.cell":"app.tenant_id");p.setString(2,(pharmacy?s.cell():s.tenant()).toString());
+    p.setString(3,pharmacy?"medicuria.facility":"app.facility_id");p.setString(4,s.facility().toString());p.execute();
    }
    return c;
   }catch(SQLException e){c.close();throw e;}
@@ -350,11 +338,10 @@ public class ChargeCaptureWorker implements SmartLifecycle {
   Instant after=mark.isEmpty()?s.from():mark.getFirst().toInstant().minus(Duration.ofMinutes(overlapMinutes));
   if(after.isBefore(s.from()))after=s.from();
   UUID afterRef=new UUID(0,0);Instant high=null;int stored=0;
-  boolean specialty=source==SPECIALTY,byCell=specialty||source.pharmacy();
-  try(Connection c=specialty?open(s,s.specialtyUrl(),true):source(s,source.pharmacy());
+  try(Connection c=source(s,source.pharmacy());
       PreparedStatement p=c.prepareStatement(source.sql()+" AND (x.at,x.ref)>(?,?::uuid) ORDER BY x.at,x.ref LIMIT "+PAGE)){
    while(true){
-    p.setQueryTimeout(30);p.setObject(1,byCell?s.cell():s.tenant());p.setObject(2,s.facility());p.setTimestamp(3,Timestamp.from(after));p.setObject(4,afterRef);
+    p.setQueryTimeout(30);p.setObject(1,source.pharmacy()?s.cell():s.tenant());p.setObject(2,s.facility());p.setTimestamp(3,Timestamp.from(after));p.setObject(4,afterRef);
     List<ChargeCaptureService.Item> page=new ArrayList<>();
     try(ResultSet r=p.executeQuery()){
      while(r.next())page.add(new ChargeCaptureService.Item(source.kind(),r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getObject(4,UUID.class),r.getObject(5,UUID.class),r.getBigDecimal(6),r.getTimestamp(7).toInstant(),source.pharmacy()?r.getObject(8,UUID.class):null));
@@ -381,10 +368,19 @@ public class ChargeCaptureWorker implements SmartLifecycle {
  private void names(Settings s)throws SQLException{
   List<UUID> wanted=capture.patientsNeedingNames(s.cell(),s.facility(),200);
   if(wanted.isEmpty())return;
-  try(Connection c=source(s,false);
-      PreparedStatement p=c.prepareStatement("SELECT patient_id,legal_name FROM patient_registration_demographics WHERE tenant_id=? AND facility_id=? AND patient_id=ANY(?) AND legal_name IS NOT NULL")){
-   p.setObject(1,s.tenant());p.setObject(2,s.facility());p.setArray(3,c.createArrayOf("uuid",wanted.toArray()));
-   try(ResultSet r=p.executeQuery()){while(r.next())capture.label(s.cell(),s.facility(),r.getObject(1,UUID.class),r.getString(2));}
+  try(Connection c=source(s,false)){
+   // The hospital patient number goes with the name. A clinical database that does not give it to this reader yet still gives the names.
+   java.util.Map<UUID,String> numbers=new java.util.HashMap<>();
+   boolean numbered;
+   try(PreparedStatement q=c.prepareStatement("SELECT COALESCE(has_any_column_privilege(to_regclass('patient_hospital_numbers'),'SELECT'),false)");ResultSet r=q.executeQuery()){r.next();numbered=r.getBoolean(1);}
+   if(numbered)try(PreparedStatement p=c.prepareStatement("SELECT patient_id,patient_number FROM patient_hospital_numbers WHERE tenant_id=? AND facility_id=? AND patient_id=ANY(?)")){
+    p.setObject(1,s.tenant());p.setObject(2,s.facility());p.setArray(3,c.createArrayOf("uuid",wanted.toArray()));
+    try(ResultSet r=p.executeQuery()){while(r.next())numbers.put(r.getObject(1,UUID.class),r.getString(2));}
+   }
+   try(PreparedStatement p=c.prepareStatement("SELECT patient_id,legal_name FROM patient_registration_demographics WHERE tenant_id=? AND facility_id=? AND patient_id=ANY(?) AND legal_name IS NOT NULL")){
+    p.setObject(1,s.tenant());p.setObject(2,s.facility());p.setArray(3,c.createArrayOf("uuid",wanted.toArray()));
+    try(ResultSet r=p.executeQuery()){while(r.next()){UUID id=r.getObject(1,UUID.class);capture.label(s.cell(),s.facility(),id,r.getString(2),numbers.get(id));}}
+   }
   }
  }
 }

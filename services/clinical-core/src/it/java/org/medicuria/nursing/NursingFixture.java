@@ -22,6 +22,9 @@ final class NursingFixture {
  /** Controllable stand-in for the M24 feed port: actors on shift, or a stale/unreachable feed. */
  static final class Shifts implements ShiftAuthority {
   final Map<UUID,UUID> onShift=new ConcurrentHashMap<>();volatile boolean stale=false;
+  /** People whom HR has stopped (suspended, left, licence run out). */
+  final Set<UUID> withheld=ConcurrentHashMap.newKeySet();
+  @Override public Standing standing(UUID actor,Instant at){return withheld.contains(actor)?Standing.WITHHELD:ShiftAuthority.super.standing(actor,at);}
   UUID put(UUID actor){UUID s=UUID.randomUUID();onShift.put(actor,s);return s;}
   @Override public Optional<Shift> covering(UUID actor,Instant at){
    if(stale)throw new NursingDb.Refused("shift_authority_unavailable");
@@ -88,6 +91,13 @@ final class NursingFixture {
  void secondPersonForCarePlans(){
   var admin=who(Set.of("clinical:workflow_rules"));
   new CarePlanSettings(scoped(admin),AUTH).change(admin,UUID.randomUUID(),0,true,"HOSPITAL_POLICY",now);
+ }
+ /** Sets the rule nursing.handover_without_verified_shift (on at installation) for this hospital, as its administrator does. */
+ void handoverWithoutShift(boolean allowed)throws SQLException{
+  var admin=who(Set.of("clinical:workflow_rules"));
+  try(Connection c=scoped(admin).open()){
+   org.medicuria.workflowrules.WorkflowRules.change(c,admin,UUID.randomUUID(),org.medicuria.workflowrules.WorkflowRule.NURSING_HANDOVER_WITHOUT_VERIFIED_SHIFT.key(),null,allowed,"HOSPITAL_POLICY",now);c.commit();
+  }
  }
  CarePlanJdbc.Result publishByOther(UUID plan,long version){var b=who();return plans(b).publish(b,UUID.randomUUID(),plan,version,now);}
  static String content(String title){

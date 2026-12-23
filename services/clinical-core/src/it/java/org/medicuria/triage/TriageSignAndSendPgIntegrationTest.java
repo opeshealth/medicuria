@@ -419,6 +419,36 @@ final class TriageSignAndSendPgIntegrationTest {
   assertEquals(UNPAID,eligibility.atTriage().current(nurse,patient,UUID.randomUUID()));
  }
 
+ /** Reception, the triage desk and the cashier say the same about one patient: held for payment, then released, then called. */
+ @Test void receptionShowsAtTheCashierWhileTriageHoldsAnUnpaidPatient()throws Exception{
+  var arrivals=new ConsultationArrivals(f.scoped(nurse));
+  var day=LocalDate.now(ZoneId.of("Africa/Douala"));
+  var arrival=arrivals.record(nurse,new ConsultationArrivals.NewArrival(UUID.randomUUID(),roomA,"GATE",null,"Synthetic Unpaid",null,"en",List.of()),day,Instant.now());
+  arrivals.identify(nurse,arrival.arrivalId(),arrival.revision(),patient,"NEW_PROBLEM","SEND_TO_CASHIER",null,Instant.now());
+  var none=new TriagePaymentClearance.Answer("NO_ACCOUNT",false,null);
+  payments.put(arrival.arrivalId(),none); // charged at triage: billing knows nothing of the arrival itself
+  var fee=ConsultationArrivals.ReceptionFee.over(clearance,eligibility::heldAtTriage,nurse);
+  java.util.function.Supplier<String> shown=()->ConsultationArrivals.withReceptionFee(arrivals.day(day,roomA,10).getFirst(),fee).paymentState();
+  assertNull(shown.get(),"no triage case yet: the patient waits for triage");
+  UUID caseId=UUID.randomUUID();
+  int r=coordinator.arrive(nurse,proof(nurse),scope(caseId),command(0),null).revision();
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.reference("QUEUE_ENQUEUE",station));
+  final int waiting=step(caseId,r,TriageAuthenticatedCommandGateway.Input.text("FIRST_LOOK","NO_EMERGENCY_SIGNS"));
+  var call=TriageAuthenticatedCommandGateway.Input.simple("QUEUE_CALL");
+  for(var answer:List.of(UNPAID,none)){
+   payments.put(caseId,answer);
+   assertEquals(TriageRoutineCallRefused.NOT_CLEARED,assertThrows(TriageRoutineCallRefused.class,()->step(caseId,waiting,call)).code());
+   assertEquals("AWAITING_PAYMENT",shown.get(),"held at triage: at the cashier for reception too");
+   assertEquals(1L,((Map<?,?>)arrivals.dayCounts(day,roomA,ZoneId.of("Africa/Douala"),fee).get("byStage")).get("AT_CASHIER"),"the figures say the same");
+  }
+  payments.put(caseId,TriagePaymentClearance.Answer.UNAVAILABLE);
+  assertNull(shown.get(),"billing did not answer: nobody is sent to the cashier");
+  payments.put(caseId,PAID);
+  assertNull(shown.get(),"paid: waiting for triage");
+  step(caseId,waiting,call);
+  payments.put(caseId,UNPAID);
+  assertNull(shown.get(),"with the nurse: no longer held");
+ }
  @Test void theRequestIsStoredWithTheSignatureAndTheRelayQueuesThePatientWhenNothingElseDoes()throws Exception{
   UUID caseId=UUID.randomUUID();int revision=readyToSign(caseId,false);
   payments.put(caseId,PAID);

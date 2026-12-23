@@ -696,9 +696,10 @@ async function emergencyPayLater(page, lang, vp, on) {
     } else {
       if (rel.released) throw new Error("OFF: emergency pay-later reached the queue without the cashier");
       // Payment is asked for at the triage desk here (charge point TRIAGE): the call itself is refused until the cashier has the money, and
-      // reception's list learns of it only once triage has signed. So the refusal is the proof, not the word on reception's row.
+      // reception's row says the same.
       if (!rel.steps.some(x => x.step === "triage-QUEUE_CALL" && /payment_not_cleared/.test(x.detail ?? "")))
         throw new Error(`OFF: the triage call was not refused for payment (stage "${stage}", release: ${rel.blockedReason})`);
+      if (stage !== t.chips[2]) throw new Error(`OFF: triage holds the patient for payment, but reception shows "${stage}"`);
     }
   } finally { const w = await h.restore(); if (w) console.log(w); }
 }

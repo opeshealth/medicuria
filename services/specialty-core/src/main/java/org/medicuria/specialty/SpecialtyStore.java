@@ -122,12 +122,14 @@ public class SpecialtyStore{
   return v.trim();
  }
  private static long version(long v){if(v<1)throw new Problem("invalid_version");return v;}
- private void audit(Actor a,UUID key,UUID aggregate,String action,long version,String event,Map<String,Object> payload){
+ /** The audit row and its outbox event, in the transaction of the change. Returns the event id. */
+ UUID audit(Actor a,UUID key,UUID aggregate,String action,long version,String event,Map<String,Object> payload){
   UUID id=UUID.randomUUID();
   jdbc.update("INSERT INTO medicuria_specialty.audit_events(id,cell_id,facility_id,aggregate_id,action,version,actor_id,command_id) "+
    "VALUES(?,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),aggregate,action,version,a.id(),key);
   jdbc.update("INSERT INTO medicuria_specialty.outbox(id,cell_id,facility_id,aggregate_id,event_type,payload) VALUES(?,?,?,?,?,?::jsonb)",
    id,a.cell(),a.facility(),aggregate,event,encode(payload));
+  return id;
  }
  private void history(Actor a,UUID key,UUID episode,String from,String to,long version,String reason){
   jdbc.update("INSERT INTO medicuria_specialty.transition_events(id,cell_id,facility_id,episode_id,from_status,to_status,actor_id,version,reason_code) "+
@@ -289,7 +291,9 @@ public class SpecialtyStore{
    UUID aid=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_specialty.assessments(id,cell_id,facility_id,episode_id,kind_code,content,content_sha256,supersedes_id,recorded_by) VALUES(?,?,?,?,?,?::jsonb,?,?,?)",
     aid,a.cell(),a.facility(),id,r.kindCode(),content,sha(content),r.supersedesId(),a.id());
-   audit(a,key,aid,"ASSESSMENT_RECORDED",v,"m17.assessment.recorded",Map.of("id",aid.toString(),"episode",id.toString()));
+   UUID event=audit(a,key,aid,"ASSESSMENT_RECORDED",v,"m17.assessment.recorded",Map.of("id",aid.toString(),"episode",id.toString()));
+   // One session, one bill: a correction is not another session. SpecialtySessionRelay hands it to billing.
+   if(r.supersedesId()==null)jdbc.update("INSERT INTO medicuria_specialty.session_handoffs(event_id,cell_id,facility_id,assessment_id) VALUES(?,?,?,?)",event,a.cell(),a.facility(),aid);
    if("REGISTERED".equals(st)){
     bump(a,id,"status='ASSESSED',assessed_at=clock_timestamp()");
     history(a,key,id,"REGISTERED","ASSESSED",v+1,null);

@@ -72,7 +72,7 @@ final class RestrictedRecordsPgIntegrationTest {
   assertThrows(RecordReasonRequired.class,()->open(doctor,true));
   assertEquals(0,count("SELECT count(*) FROM clinical_read_audit"),"nothing was read yet");
   UUID command=UUID.randomUUID();
-  for(int i=0;i<2;i++)assertTrue(as(doctor,c->RestrictedRecords.reason(c,doctor,command,patient,"TREATING_PATIENT",null)),"sent again after a lost reply");
+  for(int i=0;i<2;i++)assertTrue(this.<Boolean>as(doctor,c->RestrictedRecords.reason(c,doctor,command,patient,"TREATING_PATIENT",null)),"sent again after a lost reply");
   open(doctor,true);
   assertEquals(1,count("SELECT count(*) FROM restricted_record_openings"));assertEquals(1,count("SELECT count(*) FROM clinical_read_audit"));
   assertThrows(RecordReasonRequired.class,()->open(person(fac),true),"a reason belongs to the person who gave it");

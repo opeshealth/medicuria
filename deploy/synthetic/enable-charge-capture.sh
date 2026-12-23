@@ -20,7 +20,7 @@ psql_() { docker exec -i -u postgres "$PG" psql -h /var/run/postgresql -v ON_ERR
 vol() { docker run --rm -i --user 0:0 --network none --entrypoint sh -v "$VOL:/s" "$@"; }
 
 [ "$(psql_ -d postgres -Atc 'select pg_is_in_recovery()')" = f ] || { echo "refused: $PG is not the database leader (set MEDICURIA_SYNTHETIC_PG)"; exit 2; }
-for f in clinical pharmacy specialty; do [ -f "$AUTH/${f}__m19_capture.sql" ] || { echo "missing $AUTH/${f}__m19_capture.sql"; exit 2; }; done
+for f in clinical pharmacy; do [ -f "$AUTH/${f}__m19_capture.sql" ] || { echo "missing $AUTH/${f}__m19_capture.sql"; exit 2; }; done
 
 echo "-- ids and any password already given to operations-core"
 IDS=$(vol "$IMG" -c 'cat /s/seed/ids.env')
@@ -41,7 +41,7 @@ ALTER ROLE medicuria_m19_capture_reader LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE
 SQL
 
 echo "-- read-only grants"
-for pair in clinical_synthetic_test:clinical pharmacy_synthetic_test:pharmacy specialty_synthetic_test:specialty; do
+for pair in clinical_synthetic_test:clinical pharmacy_synthetic_test:pharmacy; do
   db=${pair%%:*}
   psql_ -d "$db" -c "GRANT CONNECT ON DATABASE $db TO medicuria_m19_capture_reader"
   # m19_capture first, then later grants for the same login (inpatient folios, operations V499): names sort in that order.

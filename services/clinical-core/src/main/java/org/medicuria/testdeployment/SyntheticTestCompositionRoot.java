@@ -316,6 +316,8 @@ public final class SyntheticTestCompositionRoot {
     org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env,null,arrivalWarnings),facilityZone,clock)
     // Charge point RECEPTION: the same M19 clearance reader, asked by arrival id, keeps an identified arrival "At cashier" until its fee clears.
     .withPaymentClearance(clearance)
+    // Charge point TRIAGE, as in production: the triage desk's own answer.
+    .withTriageHold(eligibility::heldAtTriage)
     // V1157, as in production: appointments marked Arrived, read through the M02 API, and the floor names of the patient phone.
     .withAppointments(org.medicuria.triage.AppointmentReads.configured(prefixed(env,org.medicuria.triage.AppointmentReads.PREFIX,"ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR"),peerCell,peerTenant,clock))
     // As in production: the registered phone of someone who came for an appointment, only for a caller who may read it.

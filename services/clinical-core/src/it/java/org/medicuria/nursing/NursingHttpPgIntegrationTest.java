@@ -118,6 +118,11 @@ final class NursingHttpPgIntegrationTest {
     assertEquals(403,call("POST",path,tok("LEAD"),again).statusCode(),"a withheld employee is given no work");
     f.execAdmin("UPDATE medicuria_hr.staff SET status='ACTIVE' WHERE id=?",incoming.staff());
     f.execAdmin("UPDATE medicuria_hr.rosters SET status='SUPERSEDED' WHERE id=?",incoming.roster());
+    // Stopped by HR while no shift names the person: the handover, open to somebody merely off the roster, is refused.
+    f.execAdmin("UPDATE medicuria_hr.staff SET status='SUSPENDED' WHERE id=?",incoming.staff());
+    var stopped=call("POST",BASE+"/handovers/"+handover+"/acknowledge",tok("NURSE2"),NursingJson.render(Map.of("commandId",id())));
+    assertEquals(403,stopped.statusCode(),stopped.body());assertEquals("withheld_by_hr",field(stopped.body(),"code"));
+    f.execAdmin("UPDATE medicuria_hr.staff SET status='ACTIVE' WHERE id=?",incoming.staff());
     assertEquals(403,call("POST",path,tok("LEAD"),again).statusCode(),"withdrawn row cannot authorize the assignee");
     var current=roster(f.cell,f.fac,receiver);
     assertEquals(201,call("POST",path,tok("LEAD"),again).statusCode(),"same command succeeds after a current shift is published");
@@ -196,8 +201,8 @@ final class NursingHttpPgIntegrationTest {
    assertEquals(403,call("POST",BASE+"/handovers/"+ho+"/acknowledge",tok("LEAD"),"{\"commandId\":\""+id()+"\"}").statusCode(),"not the designated receiver");
    assertEquals(404,call("POST",BASE+"/handovers/"+ho+"/acknowledge",tok("ELSE"),"{\"commandId\":\""+id()+"\"}").statusCode(),"other facility");
    assertTrue(call("GET",BASE+"/my-handovers",tok("NURSE2"),null).body().contains(ho));
-   f.shifts.stale=true;
-   assertEquals(503,call("POST",BASE+"/handovers/"+ho+"/acknowledge",tok("NURSE2"),"{\"commandId\":\""+id()+"\"}").statusCode(),"stale feed fails closed");
+   f.handoverWithoutShift(false);f.shifts.stale=true;
+   assertEquals(503,call("POST",BASE+"/handovers/"+ho+"/acknowledge",tok("NURSE2"),"{\"commandId\":\""+id()+"\"}").statusCode(),"the hospital asks for a published shift and the roster cannot be read");
    f.shifts.stale=false;String ack=id();
    assertEquals(200,call("POST",BASE+"/handovers/"+ho+"/acknowledge",tok("NURSE2"),"{\"commandId\":\""+ack+"\"}").statusCode());
    assertEquals(200,call("POST",BASE+"/handovers/"+ho+"/acknowledge",tok("NURSE2"),"{\"commandId\":\""+ack+"\"}").statusCode(),"replay");

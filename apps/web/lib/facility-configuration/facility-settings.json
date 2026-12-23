@@ -6969,6 +6969,59 @@
   }
  },
  {
+  "key": "workflowRules.nursing.handover_without_verified_shift",
+  "module": "M10",
+  "labelEn": "A handover goes on without a published shift",
+  "labelFr": "Une transmission est possible sans service publié",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/nursing.handover_without_verified_shift",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, so that work never stops while the roster is empty or cannot be read: the handover says that the shift was not verified. A hospital that publishes every roster may switch it off. Never a setting: a person whom HR has suspended, who has left or whose licence has run out is refused in both cases. Enforced by the service and the database (V1385). Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "On (default): a nurse without a published shift may hand over and receive; the handover says that the shift was not verified. Off: both nurses need a published shift.",
+  "helpFr": "Activé (défaut) : un infirmier sans service publié peut transmettre et recevoir ; la transmission indique que le service n’est pas vérifié. Désactivé : les deux infirmiers doivent avoir un service publié.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "nursing_handover_without_verified_shift",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "nursing.handover_without_verified_shift"
+    }
+   }
+  }
+ },
+ {
   "key": "m10.tasks.reminderLeadMinutes",
   "module": "M10",
   "labelEn": "Minutes before a task is due that its assignee is reminded",
@@ -8350,6 +8403,71 @@
       "name": "managerMayApproveOwnProposal",
       "labelEn": "The laboratory manager may approve their own proposal (tick = on)",
       "labelFr": "Le responsable du laboratoire peut approuver sa propre proposition (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ },
+ {
+  "key": "lab.paperRequestCallSecondPerson",
+  "module": "M11",
+  "labelEn": "Another person must record the call to the doctor of a paper request",
+  "labelFr": "Une autre personne doit enregistrer l'appel au médecin d'une demande papier",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Owner rules of 10 and 22 December 2026 (shortest real path by default; who does a step is a setting): one technician may be alone at night and must be able to tell the doctor about a critical result, so the default is 0 (off): the person who entered the paper request may also record the call and the read-back. 1 asks for another person (separation_of_duties). Only for the outside doctor of a paper request, who has no account; nobody records telling themselves otherwise. The read-back stays needed, and the record names who entered the request and who made the call. Stored on lab_settings_versions.paper_call_second_person (V1252); the database stamps the value in force on the call and on the acknowledgement and checks it (lab_critical_attempts_two_people, lab_critical_notifications_channel_check).",
+  "table": "lab_settings_versions",
+  "state": "working",
+  "clinical": true,
+  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
+  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "paperRequestCallSecondPerson",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "paperRequestCallSecondPerson",
+      "labelEn": "Another person must record the call to the doctor of a paper request (tick = on)",
+      "labelFr": "Une autre personne doit enregistrer l'appel au médecin d'une demande papier (coché = activé)",
       "type": "boolean"
      },
      {
@@ -15470,6 +15588,30 @@
   "clinical": false,
   "basis": "The usual office and phone photo formats. Whatever the setting, a file whose first bytes do not match its stated type is refused.",
   "allowed": "Pattern ANY|(JPEG|PNG|WEBP|HEIC|PDF|XLSX|DOCX|CSV)(,(JPEG|PNG|WEBP|HEIC|PDF|XLSX|DOCX|CSV)){0,7}",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "staff_id_department_letters",
+  "module": "M24",
+  "labelEn": "Letters of each department at the start of a new staff ID: department code=letters, separated by commas; a department not listed uses the first three letters of its code. HOSPITAL gives everybody the hospital's letters",
+  "labelFr": "Lettres de chaque service au début d’un nouvel identifiant : code du service=lettres, séparés par des virgules ; un service absent de la liste prend les trois premières lettres de son code. HOSPITAL donne à tous les lettres de l’hôpital",
+  "type": "TEXT",
+  "default": "EMERGENCY=EMG,RECEPTION=RCP,BLOOD_BANK=BLB,HUMAN_RESOURCES=HR,INFORMATION_TECHNOLOGY=ICT,TRANSPORT=TRP,DOCTORS=MED",
+  "min": 4,
+  "max": 4000,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "new staff IDs only; an ID already given never changes, also after a change of department",
+  "clinical": false,
+  "basis": "Owner decision, 22 December 2026, repeated 23 December 2026: staff IDs start with the letters of the department. The defaults are the letters of the installed job accounts.",
+  "allowed": "HOSPITAL, or CODE=LETTERS pairs (2 to 6 capital letters) separated by commas",
   "state": "working",
   "web": {
    "read": "/api/hr/proxy/facility-settings"

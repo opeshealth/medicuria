@@ -261,6 +261,8 @@ class StaffAccountController {
     return m;
   }
 
+  private static final Pattern DEPARTMENT_LETTERS = Pattern.compile("[A-Z]{2,6}");
+
   // ---- steps -----------------------------------------------------------------------------------------------------------------
 
   /** First person: the account and its jobs, waiting for a second person. The same command id returns the same person and staff ID. */
@@ -274,8 +276,13 @@ class StaffAccountController {
       String staffId = typed == null ? null : StaffId.normalise(typed).orElseThrow(() -> new Bad(422, "invalid_staff_id"));
       String jobs = jobsJson(f.values().get("job"));
       OffsetDateTime from = f.time("starts_at"), until = f.time("ends_at");
-      String prefix = signIns.accountIdPrefix(), approver = signIns.accountApprover(), departmentName = f.limited("department_name", 120);
-      int floor = signIns.highestSequence(prefix);
+      String approver = signIns.accountApprover(), departmentName = f.limited("department_name", 120);
+      // A person whose HR file has no staff ID yet gets the letters of the department (HR setting). HR counts from 1001 and this service from 500001, so
+      // that the two never give one ID to two people.
+      String letters = f.limited("staff_id_letters", 6);
+      if (letters != null && !DEPARTMENT_LETTERS.matcher(letters).matches()) throw new Bad(422, "invalid_staff_id");
+      String prefix = letters == null ? signIns.accountIdPrefix() : letters;
+      int floor = letters == null ? signIns.highestSequence(prefix) : Math.max(signIns.highestSequence(prefix), 500_000);
       boolean used = staffId != null && signIns.staffIdUsed(staffId);
       String account = identity.inTx(fac, c -> one(c, "SELECT medicuria_identity.create_staff_account(?,?,?,?,?,?,?::text,?,?,?,?,?::jsonb,?::timestamptz,?::timestamptz,?,?::text)::text",
           command, cell.get(), fac, actor, given, family, staffId, used, prefix, floor, department, jobs, from, until, approver, departmentName));

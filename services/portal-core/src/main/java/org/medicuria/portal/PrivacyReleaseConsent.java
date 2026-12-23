@@ -18,7 +18,7 @@ import org.medicuria.portal.Rules.Problem;
  * M32 consent check before a document or result is released to the patient portal (drawing 21, Release to patient).
  * portal-core reads privacy-core GET /api/v1/privacy/authorization/evaluate?subject=&purpose=&recipient=&operation=
  * (contracts/openapi/medicuria-m32-privacy-v1.yaml, evaluateConsent) with a short-lived service token for the one facility; the service
- * client needs m32:policy_evaluate. Connection: MEDICURIA_PORTAL_PRIVACY_BASE_URL, _TOKEN_ENDPOINT, _CLIENT_ID, _CLIENT_SECRET, _AUDIENCE
+ * client needs m32:policy_evaluate, and m32:case_create for a patient's request for a copy of the record (RecordCopyRequests). Connection: MEDICURIA_PORTAL_PRIVACY_BASE_URL, _TOKEN_ENDPOINT, _CLIENT_ID, _CLIENT_SECRET, _AUDIENCE
  * (all or none). The directive codes asked for are installation settings: MEDICURIA_PORTAL_RELEASE_CONSENT_PURPOSE (default PATIENT_ACCESS),
  * _RECIPIENT (default PATIENT_PORTAL), _OPERATION (default RELEASE).
  * Fails closed: without a connection, on any error, timeout or unexpected answer the release request is refused
@@ -75,6 +75,20 @@ public final class PrivacyReleaseConsent implements PatientPorts.ReleaseConsentS
   if(r.statusCode()==401)tokens.remove(s);
   if(r.statusCode()!=200)throw new IOException("privacy_status");
   return parse(r.body());
+ }
+ /** Opens the ACCESS case of one request for a copy; the request id is the idempotency key, so asking again returns the same case. */
+ UUID openCopyCase(UUID cell,UUID facility,UUID subject,UUID requestId)throws IOException,InterruptedException{
+  Scope s=new Scope(cell,facility);
+  Map<String,Object> body=Map.of("subjectRef",subject.toString(),"category","ACCESS","reason","COPY_ASKED_ON_THE_PATIENT_PORTAL");
+  HttpResponse<byte[]> r=http.send(HttpRequest.newBuilder(URI.create(connection.get("BASE_URL").replaceAll("/+$","")+"/api/v1/privacy/cases")).timeout(Duration.ofSeconds(5))
+   .header("Authorization","Bearer "+token(s,clock.instant())).header("Content-Type","application/json").header("Accept","application/json")
+   .header("Idempotency-Key",requestId.toString()).POST(HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(body))).build(),
+   HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(),4096));
+  if(r.statusCode()==401||r.statusCode()==403)tokens.remove(s);
+  if(r.statusCode()!=201)throw new IOException("privacy_status");
+  JsonNode n=JSON.readTree(r.body());
+  if(n==null||!n.hasNonNull("id"))throw new IOException("privacy_answer");
+  return UUID.fromString(n.get("id").asString());
  }
  /** Only a literal boolean "allowed" is accepted; anything else is an unexpected answer (fails closed). */
  static boolean parse(byte[] body){

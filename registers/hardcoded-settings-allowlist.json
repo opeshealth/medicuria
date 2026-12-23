@@ -4391,6 +4391,46 @@
    "reason": "How long this browser tab keeps the retry key of a deposit that got no answer; afterwards the same amount counts as new money. Retry timing inside the software, not a hospital choice."
   },
   {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/CredentialStore.java",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Platform default time zone (AGENTS section 4), used only when the hospital's own zone (admin_settings.time_zone) is not saved or cannot be read."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffNoticeSender.java",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Platform default time zone (AGENTS section 4), used only when the hospital's own zone (admin_settings.time_zone) is not saved or cannot be read."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/PrivacyReleaseConsent.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout of the call to privacy-core; not a hospital choice."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/RecordCopyRequests.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(30)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Longest pause between two tries to hand a request to privacy-core; not a hospital choice."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/RecordCopyRequests.java",
+   "kind": "duration",
+   "text": "INTERVAL_SECONDS=10",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Polling interval of the hand-over to privacy-core; not a hospital choice."
+  },
+  {
    "file": "apps/web/components/billing-and-cashier/cx/data.tsx",
    "kind": "time_zone",
    "text": "Africa/Douala",

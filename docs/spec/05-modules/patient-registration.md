@@ -43,6 +43,8 @@ Registered today in `registers/facility-settings.json` and `registers/facility-s
 
 | Setting key | Meaning | Default |
 |---|---|---|
+| `m01.registration.patientNumberPrefix` | Letters at the start of a new hospital patient number (1 to 6 capitals or digits) | `SPH` |
+| `m01.registration.patientNumberDigits` | Digits of a new hospital patient number (5 to 10) | `7` |
 | `m01.identityProof.verifiedDays` | Validity of a verified identity proof (days) | `90` |
 | `m01.identityProof.provisionalDays` | Validity of a provisional identity proof (days) | `7` |
 | `m01.identityProof.presentMinutes` | Time to present a proof (minutes) | `10` |
@@ -64,6 +66,14 @@ Refuses until configured (installation must supply a value):
 - Patient search limit zero: search refused. The installation supplies: 30 per minute as the starting value.
 
 Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+
+## Hospital patient number (owner decision, 23 December 2026)
+
+- Every patient has a number such as `SPH-0000123`: prefix, dash, digits counting up in one series for each hospital. The prefix and the number of digits are settings; a change applies to new patients only.
+- The database gives the number in the transaction that writes the patient record, for every way in. It is unique, never reused and never changed; a repeated registration gives the same number. Patients registered before get theirs in the order of registration (clinical V1380).
+- After a merge the kept record keeps its number, and the other number still finds the patient.
+- It is the record number of this hospital. The national Health ID comes only from OHN and stays separate.
+- Lists, banners, search, papers, labels and wristbands show it. Search and scanning accept it without zeros, without the dash and in small letters. Where a job may not see the patient, the number is not shown.
 
 ## Safety
 

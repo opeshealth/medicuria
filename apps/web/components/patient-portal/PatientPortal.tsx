@@ -505,10 +505,13 @@ const PRIVACY_OPTIONS=[
  {code:"REQUIRE_PROXY_ALERT",en:"Tell me when someone acting for me opens my record",fr:"M’avertir lorsqu’une personne agissant pour moi ouvre mon dossier"},
  {code:"SHARE_CARE_SUMMARY",en:"Share my care summary when I am referred to another service",fr:"Partager mon résumé de soins lorsque je suis orienté vers un autre service"},
 ];
-type PrefKind="LANGUAGE"|"CHANNEL"|"PRIVACY"|"CORRECT";
+type PrefKind="LANGUAGE"|"CHANNEL"|"PRIVACY"|"CORRECT"|"COPY";
+type RecordCopies={available:boolean;requests:{id:string;status:string;createdAt:string}[]};
 type PrefRow={id:string;kind:PrefKind;request:string;value:string;state:string;tone:Tone;when?:string;correction?:Corr};
 function S09({c}:{c:Ctx}){
  const {t,x,lang}=c;const w=WORDS[lang];const p=useLoad<Prefs>("preferences",c.subject);const cl=useLoad<Corr[]>("corrections",c.subject);
+ // Requests for a copy of the record. When the hospital does not take them here, the request is a message to its records team.
+ const cp=useLoad<RecordCopies>("record-copies",c.subject);const copyHere=cp.phase==="ready"&&cp.data?.available===true;
  // A correction starts from an item the patient was shown: the released record items are the only choices.
  const rec=useLoad<RecordView>("record",c.subject);
  const items=rec.data?.items??[];
@@ -521,7 +524,7 @@ function S09({c}:{c:Ctx}){
  const sameList=(a:string[],b:string[])=>a.length===b.length&&a.every((v,i)=>v===b[i]);
  const dirty=open&&(kind==="LANGUAGE"?prefLang!==(baseline?.languageCode??""):kind==="CHANNEL"?!sameList(channels,baseline?.channels??[]):kind==="PRIVACY"?!sameList(privacyFlags,baseline?.privacyFlags??[]):!!g.statement);
  usePortalDraft(c,dirty);
- useAutoRefresh(()=>{void cl.reload(true);void p.reload(true);});
+ useAutoRefresh(()=>{void cl.reload(true);void p.reload(true);void cp.reload(true);});
  const resetFromBaseline=useCallback(()=>{const b=p.data?.preferences;setPrefLang(b?.languageCode??"");setChannels(b?.channels??[]);setPrivacyFlags(b?.privacyFlags??[]);},[p.data]);
  useEffect(()=>{resetFromBaseline();},[resetFromBaseline]);
  const toggleItem=(list:string[],setter:(next:string[])=>void,item:string,on:boolean)=>{setter(on?(list.includes(item)?list:[...list,item]):list.filter(y=>y!==item));};
@@ -535,9 +538,10 @@ function S09({c}:{c:Ctx}){
    {id:"pref-chan",kind:"CHANNEL" as const,request:x.reqChannel,value:baseline.channels.map(k=>label(CHANNEL_OPTIONS,k)).join(", ")||w.noValue,state:x.done,tone:"ok" as Tone},
    {id:"pref-priv",kind:"PRIVACY" as const,request:x.reqPrivacy,value:baseline.privacyFlags.map(k=>label(PRIVACY_OPTIONS,k)).join(", ")||w.noValue,state:x.done,tone:"ok" as Tone}]:[]),
   ...(cl.data??[]).map(q=>({id:q.id,kind:"CORRECT" as const,request:x.reqCorrect+" · "+itemTitle(q.targetRef),value:q.statementText||"—",state:statusWord(q.status,lang),tone:toneOfStatus(q.status),correction:q})),
+  ...(cp.data?.requests??[]).map(q=>({id:q.id,kind:"COPY" as const,request:x.askCopySubject+" · "+portalTime(q.createdAt,lang,c.zone),value:x.copyAll,state:q.status==="OPENED"?x.copyOpened:x.copyWaiting,tone:"rou" as Tone})),
  ];
  useEffect(()=>{c.index("S09",rows.map(r=>({key:r.id,text:r.request+" "+r.value})));// eslint-disable-next-line react-hooks/exhaustive-deps
- },[p.data,cl.data]);
+ },[p.data,cl.data,cp.data]);
  const close=()=>{setOpen(false);setErrors({});setKind("");c.setCorrectionTarget("");resetFromBaseline();setG({target:"",statement:""});};
  const submit=async()=>{
   const bad:Errors={};
@@ -558,20 +562,22 @@ function S09({c}:{c:Ctx}){
  if(sel&&row){
   const details:[string,string][]=[[x.request,row.request],[x.newValue,row.value],[x.state,row.state]];
   return <RecordFrame c={c} backLabel={screenName("S09",lang)} onBack={()=>setSel("")} id={row.id.slice(0,8).toUpperCase()} title={row.request} icon="settings" status={<Pill tone={row.tone}>{row.state}</Pill>}
-   actions={<Btn icon="pencil" label={x.correctDetails} onClick={()=>{setKind(row.kind);setOpen(true);}} disabled={row.kind==="CORRECT"} why={x.messageClosedNo}/>} details={details}
+   actions={<Btn icon="pencil" label={x.correctDetails} onClick={()=>{setKind(row.kind);setOpen(true);}} disabled={row.kind==="CORRECT"||row.kind==="COPY"} why={x.messageClosedNo}/>} details={details}
    history={<Timeline empty={x.nothingRecorded} events={row.correction?[{key:row.correction.id,what:x.reqCorrect,small:row.state,note:row.correction.resolutionCode?humanize(row.correction.resolutionCode):undefined}]:[]}/>}/>;
  }
  return <>
-  <Head icon="settings" title={screenName("S09",lang)} sub={screenSub("S09",lang)} actions={<><Btn icon="messages" label={x.askCopy} disabled={c.offline} onClick={()=>setCopy(true)}/><Btn primary icon="plus" label={x.askChange} onClick={()=>setOpen(true)}/></>}/>
+  <Head icon="settings" title={screenName("S09",lang)} sub={screenSub("S09",lang)} actions={<><Btn icon="messages" label={x.askCopy} disabled={c.offline||cp.phase==="loading"} onClick={()=>setCopy(true)}/><Btn primary icon="plus" label={x.askChange} onClick={()=>setOpen(true)}/></>}/>
   <StateView phase={p.phase} code={p.code} t={t} onRetry={()=>void p.reload()}/>
   <StateView phase={cl.phase} code={cl.code} t={t} onRetry={()=>void cl.reload()}/>
   {(p.phase==="ready"||cl.phase==="ready")&&<ListCard rows={rows} rowKey={r=>r.id} text={r=>r.request+" "+r.value} chipOf={r=>({key:r.state,label:r.state})}
    tableLabel={screenName("S09",lang)} exportName="preferences" emptyText={w.correctionsEmpty} t={{all:x.all,search:x.search,sort:x.sort,asListed:x.asListed,byName:x.byName,nothing:x.nothing,export:x.export,printList:x.printList}}
    plain={r=>[r.request,r.value,r.state]} onPrint={(columns,rs)=>c.print({title:screenName("S09",lang),table:{columns,rows:rs}})}
    columns={[{label:x.request,render:r=><b>{r.request}</b>},{label:x.newValue,render:r=>r.value},{label:x.state,render:r=><Pill tone={r.tone}>{r.state}</Pill>},{label:"",render:r=><Btn label={x.open} icon="eye" onClick={()=>setSel(r.id)}/>}]}/>}
-  {/* A copy of the record: the request reaches the records team as a portal message, answered in the same conversation. */}
+  {/* A copy of the record: the request opens a case at the hospital's privacy desk; where that is not set up, it is a message to the records team. */}
   <FormDialog c={c} open={copy} onClose={()=>setCopy(false)} title={x.askCopy} icon={MailOpen}>
-   {copy&&<S06 c={c} preset={{teamHint:/RECORD|ARCHIV|DOSSIER|PRIVACY/i,subject:x.askCopySubject,body:x.askCopyBody}} onSent={()=>setCopy(false)}/>}
+   {copy&&copyHere&&<DrawnForm okLabel={x.askCopySend} busy={c.busy} disabled={c.offline} onSubmit={()=>void (async()=>{
+     if(await c.act("record-copies",{subject:c.subject||null})){setCopy(false);void cp.reload(true);}})()}><p className="fnote">{x.askCopyNote}</p></DrawnForm>}
+   {copy&&!copyHere&&<S06 c={c} preset={{teamHint:/RECORD|ARCHIV|DOSSIER|PRIVACY/i,subject:x.askCopySubject,body:x.askCopyBody}} onSent={()=>setCopy(false)}/>}
   </FormDialog>
   <FormDialog c={c} open={open} onClose={close} title={x.askChange} icon={Settings} dirty={dirty}>
    <DrawnForm okLabel={x.save} busy={c.busy} disabled={c.offline||(kind==="CORRECT"&&(rec.phase!=="ready"||items.length===0))} onSubmit={()=>void submit()}>

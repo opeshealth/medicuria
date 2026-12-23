@@ -957,6 +957,13 @@ public final class CredentialStore {
       try (var r = q.executeQuery()) { return r.next() ? r.getString(1) : "fr"; }
     }
   }
+  /** Hospital time zone (V434), for the times written in a message. */
+  public String timeZone(UUID cell) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT time_zone FROM medicuria_signin.admin_settings WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) { return r.next() ? r.getString(1) : "Africa/Douala"; }
+    }
+  }
   /** Hospital setting m33.staff.accountApprover (V436): who approves a new staff account or an added job. Stamped on the request. */
   public String accountApprover(UUID cell) throws Exception {
     try (var c = db.open(); var q = c.prepareStatement("SELECT staff_account_approver FROM medicuria_signin.settings WHERE cell_id=?")) {

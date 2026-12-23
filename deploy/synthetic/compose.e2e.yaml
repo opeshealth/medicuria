@@ -297,6 +297,18 @@ services:
     logging: *logs
     profiles: !reset []
     environment:
+      # Recorded specialty sessions go to billing as their own service principal (m19:session_capture). Actor id, scopes and the secret file come from init/round3-links.sh.
+      MEDICURIA_SPECIALTY_BILLING_BASE_URL: https://ops-api-synthetic.test:8443
+      MEDICURIA_SPECIALTY_BILLING_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_SPECIALTY_BILLING_CLIENT_ID: medicuria-synthetic-m17-sessions
+      MEDICURIA_SPECIALTY_BILLING_CLIENT_SECRET_FILE: /run/medicuria/billing_client_secret
+      MEDICURIA_SPECIALTY_BILLING_AUDIENCE: medicuria-synthetic-operations
+      MEDICURIA_SPECIALTY_BILLING_MAX_ATTEMPTS: "8"
+      MEDICURIA_SPECIALTY_BILLING_RETRY_SECONDS: "60"
+      MEDICURIA_SPECIALTY_BILLING_LEASE_SECONDS: "120"
+      MEDICURIA_SPECIALTY_BILLING_BATCH: "25"
+      MEDICURIA_SPECIALTY_BILLING_INTERVAL_SECONDS: "10"
+      MEDICURIA_SPECIALTY_BILLING_TIMEOUT_SECONDS: "5"
       MEDICURIA_M17_ENABLED: "true"
       MEDICURIA_M17_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
 
@@ -308,7 +320,7 @@ services:
       # SYNTHETIC demo only: the portal trusts a verified patient.self token as the patient. Unset (production default) it refuses every patient.
       MEDICURIA_PORTAL_PATIENT_SESSION: token
       # M32 consent check before a release to the patient, and M02 facility zone and appointment history, each as its own service client
-      # (m32:policy_evaluate; m02:read, m02:read_patient). All five values or none; the client secrets arrive in service.env (init/round3-links.sh).
+      # (m32:policy_evaluate, m32:case_create for a request for a copy of the record; m02:read, m02:read_patient). All five values or none; the client secrets arrive in service.env (init/round3-links.sh).
       MEDICURIA_PORTAL_PRIVACY_BASE_URL: https://privacy-api-synthetic.test:8443
       MEDICURIA_PORTAL_PRIVACY_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_PORTAL_PRIVACY_CLIENT_ID: medicuria-synthetic-m18-privacy

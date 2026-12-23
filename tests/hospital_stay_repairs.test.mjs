@@ -30,9 +30,15 @@ test("a care plan needs a second person only when the hospital asks; the databas
  assert.match(read(M+"V1240__m04_m08_m10_hospital_stay_repairs.sql"),/decided_by <> proposed_by OR second_person_required IS FALSE/);
  assert.equal((read("apps/web/lib/nursing/proxy-policy.ts").match(/"care-plan-settings"/g)??[]).length,2,"read and write");
 });
-test("a handover without a published shift is accepted and says so",()=>{
+test("a handover without a published shift is the hospital's choice; a nurse HR has stopped is always refused",()=>{
  const h=read(J+"nursing/NursingHandoverJdbc.java");
- assert.equal((h.match(/verifiedShift\(a\.actorId\(\),now\)/g)??[]).length,5);assert.doesNotMatch(h,/not_on_shift/);
+ assert.equal((h.match(/verifiedShift\(a\.actorId\(\),now\)/g)??[]).length,6,"send, accept, refuse, take back, and the two ward steps");
+ assert.equal((h.match(/ allowed\(c,a,/g)??[]).length,4);assert.match(h,/"WITHHELD"\.equals\(s\.check\(\)\)\)throw new Refused\("withheld_by_hr"\)/);
+ const s=setting("nursing-handover-shift.json"),key="nursing.handover_without_verified_shift",sql=read(M+"V1385__m10_handover_shift_check.sql");
+ assert.equal(s.key,"workflowRules."+key);assert.equal(s.default,true);assert.ok(sql.includes("('"+key+"', true)"));
+ const checks=sql.slice(sql.indexOf("ADD CONSTRAINT"));assert.equal((checks.match(/ADD CONSTRAINT/g)??[]).length,4);
+ assert.doesNotMatch(checks,/'WITHHELD'/,"no constraint accepts that answer");
+ const words=read("apps/web/lib/nursing/task-direction.ts");for(const c of ["handover_needs_shift","withheld_by_hr"])assert.match(words,new RegExp(" "+c+":\\{en:\"[^\"]+\",fr:\"[^\"]+\"\\}"));
  assert.match(read("apps/web/components/nursing/NursingWorkbench.tsx"),/Service non vérifié/);
 });
 test("new visits, arrivals and orders are refused for a deceased patient",()=>{

@@ -21,7 +21,19 @@ ALLOW_OUT_OF_ORDER=${MEDICURIA_MIGRATOR_ALLOW_OUT_OF_ORDER:-}
 case "$ALLOW_OUT_OF_ORDER" in *[!a-zA-Z0-9_./,-]*) echo "REFUSED: MEDICURIA_MIGRATOR_ALLOW_OUT_OF_ORDER must be comma-separated migration file names" >&2; exit 1 ;; esac
 [ -z "$ALLOW_OUT_OF_ORDER" ] || echo "OVERRIDE requested: out-of-order migrations permitted for $ALLOW_OUT_OF_ORDER" >&2
 
-# One line per file: kind order (V before R), version digits, relative name. Applied in numeric version order.
+# One line per file: kind order (V before R), version digits, relative name, part. Applied in numeric version order.
+# A V file with the line "-- Apply R<its number> straight after this file" and that R file are applied in ONE transaction, so the running service never sees
+# one without the other. Everything with a lower number, V and then R, comes before the two (part 0), the two are part 1, the rest follows (part 2).
+PAIRS=" "
+for f in "$ROOT"/migration/V[0-9]*.sql; do
+  [ -f "$f" ] || continue
+  n=${f##*/V}; n=${n%%[!0-9]*}
+  if grep -q "^-- Apply R$n straight after this file" "$f"; then
+    set -- "$ROOT/runtime-authority/R${n}"[!0-9]*.sql
+    [ -f "$1" ] || { echo "REFUSED: ${f##*/} needs its R$n, which is missing" >&2; exit 1; }
+    PAIRS="$PAIRS$n "
+  fi
+done
 for f in "$ROOT"/migration/V[0-9]*.sql "$ROOT"/runtime-authority/R[0-9]*.sql; do
   [ -f "$f" ] || continue
   rel=${f#"$ROOT"/}
@@ -29,9 +41,11 @@ for f in "$ROOT"/migration/V[0-9]*.sql "$ROOT"/runtime-authority/R[0-9]*.sql; do
   base=${rel##*/}
   digits=${base#?}; digits=${digits%%[!0-9]*}
   case "$base" in V*) kind=1 ;; *) kind=2 ;; esac
-  printf '%s %s %s\n' "$kind" "$digits" "$rel"
+  part=0
+  for n in $PAIRS; do if [ "$digits" -gt "$n" ]; then part=$((part+2)); elif [ "$digits" -eq "$n" ]; then part=$((part+1)); fi; done
+  printf '%s %s %s %s\n' "$kind" "$digits" "$rel" "$part"
 done > "$FILES"
-LC_ALL=C sort -k1,1n -k2,2n -k3,3 -o "$FILES" "$FILES"
+LC_ALL=C sort -k4,4n -k1,1n -k2,2n -k3,3 -o "$FILES" "$FILES"
 [ -s "$FILES" ] || { echo "REFUSED: no migrations found" >&2; exit 1; }
 awk '{ key=$1 " " ($2+0)
        if (key in seen) { print "REFUSED: duplicate migration version: " seen[key] " and " $3 > "/dev/stderr"; bad=1 }
@@ -122,7 +136,10 @@ SELECT count(*) FILTER (WHERE NOT allowed) > 0 AS late_refused,
 \endif
 SQL
   count=0
-  while read -r kind digits rel; do
+  while read -r kind digits rel part; do
+    # In a pair the first file opens the transaction and the second one closes it.
+    open='BEGIN;'; close='COMMIT;'
+    if [ $((part%2)) = 1 ]; then open=; close=; [ "$kind" = 2 ] || echo 'BEGIN;'; fi
     f=$ROOT/$rel
     sum=$(sha256sum "$f" | cut -d' ' -f1)
     count=$((count+1))
@@ -138,17 +155,17 @@ SELECT NOT EXISTS (SELECT 1 FROM medicuria_migrator.applied WHERE file=:'migrati
 \endif
 \if :pending
   \echo applying :migration
-  BEGIN;
 SQL
+    printf '  %s\n' "$open"
     printf 'SELECT pg_temp.apply_migration(%s\n' "$delimiter"
     prepare_body "$f"
     printf '%s);\n' "$delimiter"
     check_role
     cat <<'SQL'
   INSERT INTO medicuria_migrator.applied(file,sha256) VALUES (:'migration',:'checksum');
-  COMMIT;
-\endif
 SQL
+    printf '  %s\n\\endif\n' "$close"
+    if [ $((part%2)) = 1 ] && [ "$kind" = 2 ]; then echo 'COMMIT;'; fi
   done < "$FILES"
   [ "$count" -gt 0 ] || { echo "REFUSED: no migrations found" >&2; exit 1; }
   # Tables from any migration of this run, in whichever order they were merged, join the M39 cell write fence of this database.

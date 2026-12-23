@@ -68,7 +68,7 @@ export function ChildHealth({patientId,lang}:{patientId:string;lang:L}){
   if(!open)return null;
   const [path,body]=open.form==="dose"?["children/"+id+"/vaccines",{vaccine:v.vaccine,doseNumber:n(v.dose),givenOn:v.on,lot:v.lot||null,givenElsewhere:v.elsewhere==="1",nextDueOn:v.next||null,note:v.note||null}]
    :open.form==="measure"?["children/"+id+"/measurements",{measuredOn:v.on,weightKg:n(v.weightKg),heightCm:n(v.heightCm),headCm:n(v.headCm),note:v.note||null}]
-   :["child-records/"+open.record+"/marks",{kind:open.form,words:v.words}];
+   :["child-records/"+("record" in open?open.record:"")+"/marks",{kind:open.form,words:v.words}];
   const r=await maternity<unknown>("POST",path as string,{body:body as Record<string,unknown>,commandId:intent});
   if(!r.ok)return r.error==="already_recorded"?t("This dose is already on file for this child.","Cette dose est déjà enregistrée pour cet enfant."):refusal(lang,r);
   setOpen(null);await load();return null;

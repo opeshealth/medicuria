@@ -27,8 +27,11 @@ import org.medicuria.security.TrustedAccessContext;
  * recorded. Each one signs in their own name, and the read-back confirmation is always needed.
  *
  * Told by telephone (V1167, drawing "Tell the doctor: critical result"): laboratory staff with lab:critical_call record the calls and, when the clinician
- * read the result back on the telephone, the acknowledgement. The row then names the clinician told and the recorder, two different people, and rests on
+ * read the result back on the telephone, the acknowledgement. The row then names the clinician told and the recorder, two different people except on a paper request (below), and rests on
  * a recorded REACHED call. Before the escalation the requesting doctor or another registered clinician counts as told. The setting lab.criticalPhoneAcknowledgement can switch it off.
+ *
+ * A paper request (V1250): its doctor has no account, so the call is kept against the person who entered the request. That person may record it alone,
+ * unless the hospital asks for a second person (lab.paperRequestCallSecondPerson, V1252, off by default). The call and the request both name them.
  */
 public final class LabCriticalService {
  private final LabKernel k;
@@ -102,7 +105,6 @@ public final class LabCriticalService {
   String ref = a.capabilities().contains("lab:critical_call") ? k.guard(a, "lab:critical_call") : k.guard(a, "lab:critical_ack");
   if (methodCode == null || !REASON.matcher(methodCode).matches() || outcomeCode == null || !REASON.matcher(outcomeCode).matches()) throw new Refused("invalid_attempt");
   if ("REACHED".equals(outcomeCode) != (reachedStaffId != null)) throw new Refused("receiver_required");
-  if (a.actorId().equals(reachedStaffId)) throw new Refused("separation_of_duties"); // nobody records a call to themselves
   String d = digest("lab.critical.attempt", notificationId.toString(), methodCode, outcomeCode, String.valueOf(reachedStaffId));
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.critical.attempt", d);
@@ -110,10 +112,20 @@ public final class LabCriticalService {
    Object[] n = one(c, "SELECT status, patient_id, recipient_id, escalated_at FROM lab_critical_notifications WHERE notification_id = ?", r -> new Object[]{r.getString(1), r.getObject(2, UUID.class), r.getObject(3, UUID.class), r.getTimestamp(4)}, notificationId);
    if (n == null || !visible(a, (UUID) n[1], (UUID) n[2], n[3] != null)) throw new Refused("not_found");
    if (!"OPEN".equals(n[0])) throw new Refused("notification_closed");
+   if (a.actorId().equals(reachedStaffId)) requireOwnPaperCall(c, notificationId, reachedStaffId);
    UUID id = insertAttempt(c, a, command, notificationId, methodCode, outcomeCode, reachedStaffId, now);
    k.audit(c, a, ref, command, "lab.critical.attempt", "lab_critical", notificationId, id, d);
    return new Result(id, false);
   });
+ }
+
+ /**
+  * Nobody records telling themselves. The one exception is the outside doctor of a paper request, who is kept under the person who entered it, while the
+  * hospital does not ask for a second person. The database checks the same (V1252).
+  */
+ private static void requireOwnPaperCall(Connection c, UUID notificationId, UUID person) throws SQLException {
+  if (LabSettingsService.paperCallSecondPerson(c) || one(c, "SELECT 1 FROM lab_critical_notifications n JOIN lab_orders o ON o.tenant_id = n.tenant_id AND o.facility_id = n.facility_id AND o.order_id = n.order_id "
+    + "WHERE n.notification_id = ? AND n.recipient_id = ? AND o.outside_doctor_name IS NOT NULL", r -> 1, notificationId, person) == null) throw new Refused("separation_of_duties");
  }
 
  private UUID insertAttempt(Connection c, TrustedAccessContext a, UUID command, UUID notificationId, String methodCode, String outcomeCode, UUID reachedStaffId, Instant at) throws SQLException {
@@ -136,7 +148,6 @@ public final class LabCriticalService {
   String ref = k.guard(a, "lab:critical_call");
   if (!readBackConfirmed) throw new Refused("read_back_required");
   if ((note != null && (note.isBlank() || note.length() > 300)) || (methodCode != null && !REASON.matcher(methodCode).matches())) throw new Refused("invalid_attempt");
-  if (a.actorId().equals(reachedStaffId)) throw new Refused("separation_of_duties");
   String d = digest("lab.critical.acknowledge", notificationId.toString(), String.valueOf(note), String.valueOf(methodCode), reachedStaffId.toString());
   Instant at = now.truncatedTo(ChronoUnit.MICROS);
   return k.tx(c -> {
@@ -146,6 +157,7 @@ public final class LabCriticalService {
    if (n == null || !visible(a, (UUID) n[4], (UUID) n[2], n[3] != null)) throw new Refused("not_found");
    if (!"OPEN".equals(n[0])) throw new Refused("notification_closed");
    if (!LabSettingsService.current(c).phoneAcknowledgement()) throw new Refused("phone_ack_off");
+   if (a.actorId().equals(reachedStaffId)) requireOwnPaperCall(c, notificationId, reachedStaffId);
    // Another clinician than the one who ordered counts as told when they are in the staff register (the database checks the same).
    if (n[3] == null && !reachedStaffId.equals(n[2]) && !PractitionerReads.registered(c, reachedStaffId)) throw new Refused("not_recipient");
    if (methodCode != null) insertAttempt(c, a, command, notificationId, methodCode, "REACHED", reachedStaffId, at);
@@ -219,7 +231,7 @@ public final class LabCriticalService {
 
  /**
   * Open and escalated notifications first (S08), oldest first; closed ones stay readable by id. Each row carries its calls (attemptLog, oldest first) and
-  * what this reader may record, so the page offers only a button the service will accept: canRecordCall, canRecordPhoneAcknowledgement, canAcknowledge.
+  * what this reader may record, so the page offers only a button the service will accept: canRecordCall, canRecordPhoneAcknowledgement, canAcknowledge, callNeedsColleague.
   */
  public List<Map<String, Object>> list(TrustedAccessContext a, boolean openOnly) {
   k.guard(a, "lab:read");
@@ -243,11 +255,13 @@ public final class LabCriticalService {
      LabRows.map("notificationId", "methodCode", "outcomeCode", "reachedStaffId", "attemptedBy", "attemptedAt"), c.createArrayOf("uuid", ids)))
     calls.computeIfAbsent((String) t.remove("notificationId"), x -> new ArrayList<>()).add(t);
    boolean call = a.capabilities().contains("lab:critical_call"), ack = a.capabilities().contains("lab:critical_ack");
-   boolean phone = call && LabSettingsService.current(c).phoneAcknowledgement();
+   boolean phone = call && LabSettingsService.current(c).phoneAcknowledgement(), second = LabSettingsService.paperCallSecondPerson(c);
    for (var m : rows) {
     boolean open = "OPEN".equals(m.get("status"));
     m.put("attemptLog", calls.getOrDefault(m.get("notificationId"), List.of()));
     m.put("canRecordCall", open && (call || ack));
+    // This reader entered the paper request and the hospital asks another person to record the call to its doctor.
+    m.put("callNeedsColleague", second && m.get("outsideDoctorName") != null && a.actorId().toString().equals(m.get("recipientId")));
     m.put("canRecordPhoneAcknowledgement", open && phone);
     m.put("canAcknowledge", open && ack && (a.actorId().toString().equals(m.get("recipientId")) || m.get("escalatedAt") != null || inCare(a, UUID.fromString((String) m.get("patientId")))));
    }

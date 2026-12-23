@@ -381,7 +381,6 @@ services:
       # whose secrets pre-date this setting must receive them first (they are all required once the first address is set).
       MEDICURIA_M19_CAPTURE_CLINICAL_JDBC_URL: jdbc:postgresql://postgres:5432/clinical_synthetic_test
       MEDICURIA_M19_CAPTURE_PHARMACY_JDBC_URL: jdbc:postgresql://postgres:5432/pharmacy_synthetic_test
-      MEDICURIA_M19_CAPTURE_SPECIALTY_JDBC_URL: jdbc:postgresql://postgres:5432/specialty_synthetic_test
       MEDICURIA_M19_CAPTURE_DB_USERNAME: medicuria_m19_capture_reader
       # Document store (V1140, owner decision 19 Dec 2026): images and attachments are kept on the hospital backup drive or server.
       MEDICURIA_DOCUMENT_STORE_ROOT: /mnt/medicuria-documents

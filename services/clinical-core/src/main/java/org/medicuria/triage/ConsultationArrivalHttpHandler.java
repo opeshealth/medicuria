@@ -45,7 +45,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
  public static final String SELF_ACTOR="MEDICURIA_M03_SELF_CHECKIN_ACTOR_ID",SELF_FACILITY="MEDICURIA_M03_SELF_CHECKIN_FACILITY_ID",SELF_TENANT="MEDICURIA_M03_SELF_CHECKIN_TENANT_ID",ZONE="MEDICURIA_M03_SERVICE_DAY_ZONE";
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/consultation-arrivals(?:/(self)(?:/(point|status))?|/(questions)(?:/("+U+"))?|/("+U+")/(identify|cancel|send-again)|/(settings|from-appointment))?$");
- private static final int SELF_PER_POINT_PER_MINUTE=20,SELF_PER_MINUTE=240,MAX_LIST=2000;
+ private static final int SELF_PER_POINT_PER_MINUTE=20,SELF_PER_MINUTE=240,MAX_LIST=2000,FEE_READS=8;
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
 
  private final BearerAdmission bearer;
@@ -60,6 +60,9 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
  private volatile TriagePaymentClearance receptionClearance;
  /** Wires the same M19 clearance reader the queue gate uses, so an arrival charged at reception shows AT_CASHIER until its fee clears. */
  public ConsultationArrivalHttpHandler withPaymentClearance(TriagePaymentClearance clearance){this.receptionClearance=clearance;return this;}
+ /** Whether triage holds the patient for the cashier (charge point TRIAGE), so the arrival says "At cashier" while the triage board does. */
+ private volatile ConsultationArrivals.TriageHold triageHold=ConsultationArrivals.TriageHold.NONE;
+ public ConsultationArrivalHttpHandler withTriageHold(ConsultationArrivals.TriageHold hold){this.triageHold=Objects.requireNonNull(hold);return this;}
  /** Reads one M02 appointment through the M02 API (V1157); without the connection an appointment cannot become an arrival. */
  private volatile AppointmentReads appointments=AppointmentReads.UNCONFIGURED;
  public ConsultationArrivalHttpHandler withAppointments(AppointmentReads reads){this.appointments=Objects.requireNonNull(reads);return this;}
@@ -303,7 +306,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
     // V1157: where the point is (the patient phone says "go now to Block A, Ground floor, Door 3") and whether the cashier comes first. The payment
     // state is only ever AWAITING_PAYMENT or null here: nothing about amounts, insurance or a deferral leaves on this public read.
     ticket.putAll(place(selfIdentity,arrival.block(),arrival.floor()));
-    String pay=ConsultationArrivals.withReceptionFee(arrival,ConsultationArrivals.ReceptionFee.over(receptionClearance,selfIdentity)).paymentState();
+    String pay=ConsultationArrivals.withReceptionFee(arrival,ConsultationArrivals.ReceptionFee.over(receptionClearance,triageHold,selfIdentity)).paymentState();
     boolean owed="AWAITING_PAYMENT".equals(pay)&&(arrival.queueState()==null||"WAITING".equals(arrival.queueState()))&&"REGISTERED".equals(arrival.state());
     ticket.put("paymentState",owed?"AWAITING_PAYMENT":null);
     send(x,200,ticket,rid);
@@ -388,8 +391,13 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   var untriaged=store.awaitingTriage(day,since,point);
   var allowed=new HashMap<UUID,Boolean>();
   // One fee reader for the whole response; it answers once per identified arrival still before the queue (cached for the counts below).
-  var owed=new HashMap<UUID,Boolean>();
-  var reader=ConsultationArrivals.ReceptionFee.over(receptionClearance,a);
+  var owed=new java.util.concurrent.ConcurrentHashMap<UUID,Boolean>();
+  var reader=ConsultationArrivals.ReceptionFee.over(receptionClearance,triageHold,a);
+  // Each answer is a wait on billing, so a few are asked at once; the list and the counts below then read what was answered.
+  try(var pool=java.util.concurrent.Executors.newFixedThreadPool(FEE_READS,Thread.ofVirtual().factory())){
+   for(var r:rows)if(ConsultationArrivals.needsReceptionClearance(r.state(),r.patient(),r.queueState(),r.paymentState(),r.paymentDeferred()))
+    pool.execute(()->owed.put(r.arrivalId(),reader.owed(r.arrivalId(),r.patient())));
+  }
   ConsultationArrivals.ReceptionFee fee=(arrival,patient)->owed.computeIfAbsent(arrival,k->reader.owed(arrival,patient));
   var registered=phonesFor(a,rows,now);
   var out=rows.stream().limit(MAX_LIST).map(r0->{

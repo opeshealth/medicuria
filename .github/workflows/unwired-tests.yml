@@ -267,7 +267,7 @@ jobs:
             tests/pharmacy_receive_delivery.test.mjs \
             tests/pharmacy_expired_and_controlled.test.mjs \
             tests/wf10_handoffs.test.mjs \
-            tests/restricted_records.test.mjs \
+            tests/restricted_records.test.mjs tests/review_notice_and_record_copy.test.mjs \
             tests/programmes_doctor_access.test.mjs \
             tests/public_hospital_identity.test.mjs tests/patient_number_web.test.mjs \
             tests/drawn_home_areas.test.mjs tests/drawn_pages_figures.test.mjs tests/note_signed_alone.test.mjs tests/safety_checks_are_settings.test.mjs tests/maternity_babies_pressure_theatre.test.mjs tests/child_health_and_specialty_record.test.mjs tests/doctor_finishes_alone.test.mjs tests/session_memory.test.mjs \

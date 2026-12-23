@@ -91,11 +91,11 @@ class PatientScreensPgTest {
   assertFalse(d.refusingConsent().permits(CELL,FAC,PATIENT,patientAcct,"VIEW_RECORD"));
   assertEquals("slots_unavailable",code(()->d.unavailableSlots().slots(CELL,FAC,"X",Instant.now(),Instant.now())));
   assertEquals("billing_unavailable",code(()->d.unavailableBilling().statement(CELL,FAC,PATIENT)));
-  var api=new PatientApi(ps,j->{throw new RuntimeException("boom");},store,Clock.systemUTC());
+  var api=new PatientApi(ps,j->{throw new RuntimeException("boom");},store,Clock.systemUTC(),null);
   assertEquals("patient_identity_unverified",code(()->api.home(null,null)));
-  var nullApi=new PatientApi(ps,j->null,store,Clock.systemUTC());
+  var nullApi=new PatientApi(ps,j->null,store,Clock.systemUTC(),null);
   assertEquals("patient_identity_unverified",code(()->nullApi.home(null,null)));
-  var refusing=new PatientApi(ps,d.refusingPatientSession(),store,Clock.systemUTC());
+  var refusing=new PatientApi(ps,d.refusingPatientSession(),store,Clock.systemUTC(),null);
   assertEquals("patient_identity_unverified",code(()->refusing.record(null,null)));
  }
  @Test void formChoicesAreConfiguredCodesBehindTheSameAccessCheck(){
@@ -385,6 +385,32 @@ class PatientScreensPgTest {
   assertTrue(merged.stream().anyMatch(o->"SCHEDULING".equals(((Map<?,?>)o).get("source"))));
   assertEquals(Boolean.TRUE,((Map<?,?>)merged.get(0)).get("schedulingRead"));
   assertEquals("no_live_proxy_grant",code(()->ps.appointmentHistory(sess(strangerAcct),PATIENT)));
+ }
+ /** V561: a request for a copy of the record opens one case at the privacy service, however often it is sent or tried. */
+ @Test void aRequestForACopyOpensOneCase(){
+  var jdbc=new JdbcTemplate(runtime);var opened=new java.util.HashMap<UUID,UUID>();var up=new AtomicBoolean(false);
+  var copies=new RecordCopyRequests(store,ps,jdbc,CELL,FAC,(c,f,subject,id)->{
+   if(!up.get())throw new java.io.IOException("away");
+   assertEquals(PATIENT,subject);return opened.computeIfAbsent(id,x->UUID.randomUUID());});
+  UUID k=key();
+  UUID id=rid(copies.request(sess(patientAcct),k,null));
+  assertEquals(id,rid(copies.request(sess(patientAcct),k,null)),"the same request after a lost answer");
+  assertEquals(id,rid(copies.request(sess(patientAcct),key(),null)),"a second press while the first waits");
+  assertEquals("no_live_proxy_grant",code(()->copies.request(sess(strangerAcct),key(),PATIENT)));
+  assertEquals(0,copies.runOnce());
+  assertEquals("WAITING",admin.queryForObject("SELECT status FROM medicuria_portal.record_copy_requests",String.class));
+  up.set(true);assertEquals(0,copies.runOnce(),"not before the pause has passed");
+  admin.execute("UPDATE medicuria_portal.record_copy_requests SET next_attempt_at=now()-interval '1 second'");
+  assertEquals(1,copies.runOnce());assertEquals(0,copies.runOnce());
+  assertEquals(1,opened.size());
+  assertEquals(opened.get(id),admin.queryForObject("SELECT privacy_case_id FROM medicuria_portal.record_copy_requests WHERE status='OPENED'",UUID.class));
+  assertEquals(2,admin.queryForObject("SELECT count(*) FROM medicuria_portal.outbox o JOIN medicuria_portal.audit_events a USING(event_id) WHERE o.event_type LIKE 'm18.record_copy.%'",Integer.class));
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin.execute("DELETE FROM medicuria_portal.record_copy_requests"));
+  assertEquals(Boolean.TRUE,copies.list(sess(patientAcct),null).get("available"));
+  var off=new RecordCopyRequests(store,ps,jdbc,null,null,null);
+  assertEquals(Boolean.FALSE,off.list(sess(patientAcct),null).get("available"));
+  assertEquals("record_copy_unavailable",code(()->off.request(sess(patientAcct),key(),null)));
+  assertEquals(0,off.runOnce());
  }
  @Test void profileRequestsAreAskedByThePatientAndDecidedByStaff(){
   assertEquals(Boolean.FALSE,ps.profile(sess(patientAcct)).get("actsForOthers"));

@@ -75,7 +75,7 @@ function release({args=[],env={}}={}){
    for(const f of had)for(const r of ["old","new"])put(`${r}/services/${s}/db/${f}`,"SELECT 1;\n");
    for(const f of more)put(`new/services/${s}/db/${f}`,f.includes("V1231")?"CREATE FUNCTION bed_release_payment_checked() ...\n":"SELECT 1;\n");
   }
-  for(const f of ["clinical__m19_capture.sql","pharmacy__m19_capture.sql","specialty__m19_capture.sql"])put(`new/services/operations-core/db/source-authority/${f}`,"SELECT 1;\n");
+  for(const f of ["clinical__m19_capture.sql","pharmacy__m19_capture.sql"])put(`new/services/operations-core/db/source-authority/${f}`,"SELECT 1;\n");
   for(const f of ["db/postgres_password","db/role_passwords","issuer/personas.txt","clinical-core/roster.txt","staff-signin/service.env"])put(`secrets/${f}`,"x\n");
   if(!env.NO_RELAY)put("secrets/audit-relay/relay.json",JSON.stringify({sources:"x".repeat(200)}));
   mkdirSync(join(dir,"backups"));put("live.env","A=1\n");put("calls","");
@@ -116,7 +116,7 @@ test("the order: rehearsal, sign-in, billing before care, pharmacy, the log engi
  assert.equal(r.code,0,r.out);
  inOrder(r.calls,"backup","docker run rehearsal","migrate copy operations_synthetic_test","migrate copy clinical_synthetic_test","migrate copy audit_synthetic_test","roles refreshed","consent link","up staff-signin","up oidc-issuer",
   "migrate postgres operations_synthetic_test","up operations-core","migrate postgres privacy_synthetic_test","up privacy-core","identity","operations grants","migrate postgres clinical_synthetic_test","capture clinical","kitchen feed","up clinical-core","payment rules on",
-  "migrate postgres pharmacy_synthetic_test","capture pharmacy","up pharmacy-core","migrate postgres hr_synthetic_test","capture specialty","up hr-payroll-core","up m07-nutrition-delivery","audit links","migrate postgres audit_synthetic_test","up audit-core","up audit-relay","up web");
+  "migrate postgres pharmacy_synthetic_test","capture pharmacy","up pharmacy-core","migrate postgres hr_synthetic_test","up hr-payroll-core","up m07-nutrition-delivery","audit links","migrate postgres audit_synthetic_test","up audit-core","up audit-relay","up web");
  assert.equal(r.calls.filter(c=>c==="migrate postgres clinical_synthetic_test").length,1);
  assert.equal(r.calls.at(-1),"up web");
 });

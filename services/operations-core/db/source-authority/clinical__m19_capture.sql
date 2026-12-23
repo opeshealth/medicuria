@@ -11,6 +11,8 @@ GRANT SELECT (tenant_id,facility_id,assignment_id,bed_id,encounter_id,patient_id
 GRANT SELECT (tenant_id,facility_id,bed_id,ward_id) ON ward_beds TO medicuria_m19_capture_reader;
 GRANT SELECT (tenant_id,facility_id,ward_id,ward_code,ward_name) ON ward_units TO medicuria_m19_capture_reader;
 GRANT SELECT (tenant_id,facility_id,patient_id,legal_name) ON patient_registration_demographics TO medicuria_m19_capture_reader;
+-- The hospital patient number printed beside the name (clinical V1380, operations V1380).
+GRANT SELECT (tenant_id,facility_id,patient_id,patient_number) ON patient_hospital_numbers TO medicuria_m19_capture_reader;
 -- Consultation fee before triage (operations V486): the revision-one ARRIVAL event of each triage case. References and time only, no clinical content.
 GRANT SELECT (tenant_id,facility_id,patient_id,case_id,event_type,created_at) ON medicuria_triage_secure_outbox_quarantine TO medicuria_m19_capture_reader;
 -- Consultation fee at reception (operations V1277, setting consultation_fee_charge_point=RECEPTION): the identified arrival and the payment choice
@@ -33,7 +35,7 @@ GRANT SELECT (tenant_id,facility_id,config_kind,test_code,display,status) ON lab
 DO $p$
 DECLARE t text;
 BEGIN
- FOREACH t IN ARRAY ARRAY['clinical_outbox','lab_orders','lab_order_items','imaging_requests','consultation_queue_entries','consultation_points','bed_assignments','ward_beds','ward_units','patient_registration_demographics','medicuria_triage_secure_outbox_quarantine','consultation_arrivals','maternity_births','maternity_antenatal_visits','maternity_pregnancies','death_confirmations','lab_config_versions'] LOOP
+ FOREACH t IN ARRAY ARRAY['clinical_outbox','lab_orders','lab_order_items','imaging_requests','consultation_queue_entries','consultation_points','bed_assignments','ward_beds','ward_units','patient_registration_demographics','patient_hospital_numbers','medicuria_triage_secure_outbox_quarantine','consultation_arrivals','maternity_births','maternity_antenatal_visits','maternity_pregnancies','death_confirmations','lab_config_versions'] LOOP
   EXECUTE format('DROP POLICY IF EXISTS m19_capture_read ON %I',t);
   EXECUTE format($q$CREATE POLICY m19_capture_read ON %I FOR SELECT TO medicuria_m19_capture_reader
    USING (tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid AND facility_id=NULLIF(current_setting('app.facility_id',true),'')::uuid)$q$,t);

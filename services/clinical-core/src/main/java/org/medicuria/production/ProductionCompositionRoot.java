@@ -329,6 +329,8 @@ public final class ProductionCompositionRoot {
     org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env::get,cfg.tenant(),warnings),facilityZone,clock)
     // Charge point RECEPTION: the same M19 clearance reader, asked by arrival id, keeps an identified arrival "At cashier" until its fee clears.
     .withPaymentClearance(payment)
+    // Charge point TRIAGE: the triage desk's own answer, so an unpaid patient held there is "At cashier" at reception too.
+    .withTriageHold(eligibility::heldAtTriage)
     // V1157: an M02 appointment marked Arrived becomes an arrival (read through the M02 API); the patient phone words the point's floor.
     .withAppointments(org.medicuria.triage.AppointmentReads.configured(env,cfg.cell(),cfg.tenant(),clock))
     // The registered phone of someone who came for an appointment: opened in M01, only for a caller with patient:attribute-read and the patient in scope.

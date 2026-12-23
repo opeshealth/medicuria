@@ -340,7 +340,7 @@ migrate() { # <database> on the running stack; remembers what can no longer be u
 }
 # The grants of the kitchen feed name columns of clinical V1320, and the second file adds the diets already written; both as in db-init.sh.
 FEED=("$REPO/deploy/production/commissioning/m04_nutrition_context_delivery.sql" "$REPO/deploy/production/commissioning/m04_nutrition_context_backfill.sql")
-capture_grants() { # <clinical|pharmacy|specialty>: what the billing login may read there, as db-init.sh gives it. Needs the migrations of that database.
+capture_grants() { # <clinical|pharmacy>: what the billing login may read there, as db-init.sh gives it. Needs the migrations of that database.
   local db=$1_synthetic_test f
   if [ "$(dbread postgres -c "SELECT count(*) FROM pg_roles WHERE rolname='medicuria_m19_capture_reader'")" != 1 ]; then
     echo "WARNING: no billing reader login on this stack: services done in $1 do not reach the cashier by themselves" >&2; return 0
@@ -379,7 +379,7 @@ if [ "${MEDICURIA_DEPLOY_REHEARSAL:-1}" = 1 ] && [ -s "$PLAN" ]; then
   reader=$(docker exec "$name" psql -XAt -h /var/run/postgresql -U postgres -c "SELECT count(*) FROM pg_roles WHERE rolname='medicuria_m19_capture_reader'" </dev/null)
   for f in "$REPO"/services/operations-core/db/source-authority/*__m19_*.sql; do
     [ "$reader" = 1 ] || break
-    case "$f" in */clinical__*) db=clinical_synthetic_test ;; */specialty__*) db=specialty_synthetic_test ;; *) db=pharmacy_synthetic_test ;; esac
+    case "$f" in */clinical__*) db=clinical_synthetic_test ;; *) db=pharmacy_synthetic_test ;; esac
     docker exec -i "$name" psql -X -q -v ON_ERROR_STOP=1 -h /var/run/postgresql -U postgres -d "$db" -f - < "$f"
   done
   docker rm -fv "$name" >/dev/null; REHEARSAL=""
@@ -471,7 +471,7 @@ if [ "$ROLES_CHANGED" = 1 ]; then
   # Staff sign-in has its own copy (who may witness with a PIN). Rows of retired jobs stay in it: staff-signin-init.sh finds them there and locks them.
   "${DC[@]}" run --rm --no-deps -T --entrypoint sh staff-signin-init -ec 'cd /secrets; new=$(cat issuer/personas.txt; awk -F"|" "NR==FNR{k[\$1];next} /^job/&&!(\$1 in k)" issuer/personas.txt staff-signin/personas.txt)
     printf "%s\n" "$new" > staff-signin/personas.txt' </dev/null
-  REDO+="staff-signin oidc-issuer clinical-peer-tokens operations-core clinical-core pharmacy-core hr-payroll-core scheduling-core insurance-core referrals-core portal-core "
+  REDO+="staff-signin oidc-issuer clinical-peer-tokens operations-core clinical-core pharmacy-core hr-payroll-core scheduling-core insurance-core referrals-core portal-core specialty-core "
 fi
 # The consent the registration desk records is the one the services ask for, and the client of the emergency desk. The policy files are read at start.
 CONSENT=$("${DC[@]}" run --rm --no-deps -T --entrypoint sh secrets-init /init/care-consent-link.sh </dev/null)
@@ -539,7 +539,6 @@ signin_check
 
 step "5/8 the other services"
 for db in "${rest[@]}"; do migrate "$db"; done
-capture_grants specialty
 swap "${G_OTHER[@]}"
 # The kitchen worker and its database row name the same consent from clinical V1355 on. An earlier worker would send the kitchen no allergy.
 echo "KEEP_SERVICE=m07-nutrition-delivery" >> "$PREV_STATE"

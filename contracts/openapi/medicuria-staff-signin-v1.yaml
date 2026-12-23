@@ -707,6 +707,7 @@ paths:
                   description: 'A job code of listStaffJobs, with :head when the person heads the department in it. The field is repeated.'
                   items: {type: string, pattern: '^JOB_[A-Z0-9_]+(:head)?$'}
                 staff_id: {type: string, description: 'Only when HR has already given this person a staff ID; otherwise empty'}
+                staff_id_letters: {type: string, pattern: '^[A-Z]{2,6}$', description: 'The letters of the department (HR setting staff_id_department_letters), used when staff_id is empty. Without them the staff ID starts with the account letters of the sign-in settings'}
                 starts_at: {type: string, format: date-time, description: 'With an offset; empty means now'}
                 ends_at: {type: string, format: date-time, description: 'Optional end of the job'}
       responses:

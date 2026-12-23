@@ -1,17 +1,19 @@
 -- V1336 (M14, M15, M25 with M19): a planned procedure, the blood and the ambulance are paid before they are given (owner decision, 23 December 2026).
 -- Three settings of M19, 1 = yes unless a hospital stored 0: procedures_wait_for_payment, transfusions_wait_for_payment, trips_wait_for_payment.
 -- The step that waits: a booked case becomes ready for theatre, a reserved unit leaves the blood bank, a vehicle is sent. Later steps never wait.
--- The ground is stamped on the row in the update of that step and never changes afterwards; this database refuses the step without it.
+-- The ground is stamped on the row in the update of that step and never changes afterwards.
 --  SETTLED paid or covered; PAYS_LATER admitted, emergency or urgent; NOBODY_TO_BILL no registered patient; BILLING_SILENT billing is not in use;
---  NOT_ASKED the hospital switched the setting off; OVERRIDE a person went on, with a reason.
--- Rows that passed the step before V1336 keep an empty ground. Rollback: store 0 in the three settings. Apply with the service of the same release.
+--  NOT_ASKED the hospital switched the setting off; OVERRIDE a person went on, with a reason;
+--  NOT_RECORDED written by this database when the service sent no ground. Only an operations service from before this file does that: it keeps releasing
+--  blood, above all in an emergency, preparing cases and sending vehicles, and what it did can be found afterwards.
+-- Rows that passed the step before V1336 keep an empty ground. The service before this one keeps working.
 BEGIN;
 DO $add$
 DECLARE t text;
 BEGIN
  FOREACH t IN ARRAY ARRAY['m14_cases','blood_reservations','transport_register_cases'] LOOP
   EXECUTE format('ALTER TABLE medicuria_operations.%I ADD COLUMN payment_basis varchar(16), ADD COLUMN payment_state varchar(16), ADD COLUMN payment_reason varchar(500), '
-   'ADD CONSTRAINT %I CHECK((payment_basis IS NULL OR payment_basis IN(''SETTLED'',''PAYS_LATER'',''NOBODY_TO_BILL'',''BILLING_SILENT'',''NOT_ASKED'',''OVERRIDE'')) '
+   'ADD CONSTRAINT %I CHECK((payment_basis IS NULL OR payment_basis IN(''SETTLED'',''PAYS_LATER'',''NOBODY_TO_BILL'',''BILLING_SILENT'',''NOT_ASKED'',''OVERRIDE'',''NOT_RECORDED'')) '
    'AND (payment_basis IS DISTINCT FROM ''SETTLED'' OR payment_state IS NOT NULL) '
    'AND (payment_basis IS NOT DISTINCT FROM ''OVERRIDE'')=(payment_reason IS NOT NULL) AND (payment_reason IS NULL OR length(btrim(payment_reason))>=3))',t,t||'_payment_ground');
  END LOOP;
@@ -25,8 +27,9 @@ BEGIN
    RAISE EXCEPTION 'payment_ground_frozen' USING ERRCODE='23514'; END IF;
   RETURN NEW;
  END IF;
+ IF NEW.payment_basis IS NULL THEN NEW.payment_basis:='NOT_RECORDED'; RETURN NEW; END IF;
  -- "Not asked" must match the stored setting; without a stored value the default (asked) applies.
- IF NEW.payment_basis IS NULL OR NEW.payment_basis='NOT_ASKED' AND NOT EXISTS(SELECT 1 FROM medicuria_operations.facility_settings s
+ IF NEW.payment_basis='NOT_ASKED' AND NOT EXISTS(SELECT 1 FROM medicuria_operations.facility_settings s
     WHERE s.cell_id=NEW.cell_id AND s.facility_id=NEW.facility_id AND s.module_id='M19' AND s.setting_key=TG_ARGV[0] AND s.value=to_jsonb(0)) THEN
   RAISE EXCEPTION 'payment_not_checked' USING ERRCODE='23514'; END IF;
  RETURN NEW;

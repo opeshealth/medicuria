@@ -38,10 +38,10 @@ test("a confidential right reaches its service only for the job an administrator
  run(`INSERT INTO medicuria_identity.permission_catalog(cell_id,permission) VALUES('${cell}','programmes:followup:read'),('${cell}','m17:restricted_specialty') ON CONFLICT(cell_id,permission) DO NOTHING;`);
  const doctor=give("JOB_DOC",false),store=give("JOB_STORE",false);
  assert.equal(rights(doctor,"programmes"),"programmes:surveillance:read");assert.equal(rights(doctor,"specialty"),"m17:read");
- run(`UPDATE medicuria_identity.role_profiles SET permissions=permissions||ARRAY['programmes:followup:read','m17:restricted_specialty'],updated_by='${maker}' WHERE cell_id='${cell}' AND profile_code='JOB_DOC';`);
+ run(`UPDATE medicuria_identity.role_profiles SET permissions=permissions||ARRAY['programmes:followup:read','m17:restricted_specialty'],version=version+1,updated_by='${maker}' WHERE cell_id='${cell}' AND profile_code='JOB_DOC';`);
  assert.equal(rights(doctor,"programmes"),"programmes:followup:read,programmes:surveillance:read");assert.equal(rights(doctor,"specialty"),"m17:read,m17:restricted_specialty");
  assert.equal(rights(store,"programmes"),"none");
- run(`UPDATE medicuria_identity.role_profiles SET permissions=array_remove(permissions,'programmes:followup:read') WHERE cell_id='${cell}' AND profile_code='JOB_DOC';`);
+ run(`UPDATE medicuria_identity.role_profiles SET permissions=array_remove(permissions,'programmes:followup:read'),version=version+1 WHERE cell_id='${cell}' AND profile_code='JOB_DOC';`);
  assert.equal(rights(doctor,"programmes"),"programmes:surveillance:read");
 });
 // job_roles_added_rights_v1.sql: a job an administrator edited receives the new reading rights once; one taken away stays away.

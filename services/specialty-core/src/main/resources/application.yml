@@ -33,3 +33,18 @@ medicuria:
     role: ${MEDICURIA_SPECIALTY_DB_RUNTIME_ROLE:medicuria_specialty_runtime}
     # Install setting: package codes, separated by commas, whose episodes are shown only with the right m17:restricted_specialty.
     restricted-packages: ${MEDICURIA_SPECIALTY_RESTRICTED_PACKAGES:PSYCHIATRY}
+    # Sessions handed to billing: off while base-url is blank. With it set, every value below must be set too. See SpecialtySessionRelayConfig.
+    billing:
+      base-url: ${MEDICURIA_SPECIALTY_BILLING_BASE_URL:}
+      token-endpoint: ${MEDICURIA_SPECIALTY_BILLING_TOKEN_ENDPOINT:}
+      client-id: ${MEDICURIA_SPECIALTY_BILLING_CLIENT_ID:}
+      client-secret-file: ${MEDICURIA_SPECIALTY_BILLING_CLIENT_SECRET_FILE:}
+      audience: ${MEDICURIA_SPECIALTY_BILLING_AUDIENCE:}
+      service-actor-id: ${MEDICURIA_SPECIALTY_BILLING_SERVICE_ACTOR_ID:}
+      scopes: ${MEDICURIA_SPECIALTY_BILLING_SCOPES:}
+      max-attempts: ${MEDICURIA_SPECIALTY_BILLING_MAX_ATTEMPTS:}
+      retry-seconds: ${MEDICURIA_SPECIALTY_BILLING_RETRY_SECONDS:}
+      lease-seconds: ${MEDICURIA_SPECIALTY_BILLING_LEASE_SECONDS:}
+      batch: ${MEDICURIA_SPECIALTY_BILLING_BATCH:}
+      interval-seconds: ${MEDICURIA_SPECIALTY_BILLING_INTERVAL_SECONDS:}
+      timeout-seconds: ${MEDICURIA_SPECIALTY_BILLING_TIMEOUT_SECONDS:}

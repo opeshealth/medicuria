@@ -331,6 +331,7 @@ export function TriageAssessmentWorkspace(){
 
  // TRI-14: NEWS2 is not made for pregnancy. The answer is the one of this form, else the one in the triage note already recorded for this visit.
  const [pregnancy,setPregnancy]=useState<{caseId:string;value:PregnancyAnswer}|null>(null);
+ const who=usePatientIdentities((rows??[]).map(r=>r.patientId));
  const pregnantAsked=!!row&&pregnancyAsked(who[row.patientId]),savedNote=recorded&&row&&recorded.caseId===row.caseId&&recorded.state==="ready"?recorded.record.narrative??"":"";
  const pregnantAnswer:PregnancyAnswer=row&&pregnancy?.caseId===row.caseId?pregnancy.value:pregnancyInNote(savedNote);
  const newsPatient={age:row?who[row.patientId]?.age??null:null,pregnant:pregnantAnswer==="yes"};
@@ -487,7 +488,6 @@ export function TriageAssessmentWorkspace(){
  }
 
  const options=useTriageOptions();
- const who=usePatientIdentities((rows??[]).map(r=>r.patientId));
  const label=(r:Row)=>patientLabel(who[r.patientId],locale)+" · "+(t.stages[r.stage]??t.stageUnknown)+" · "+t.arrived+" "+showTime(r.arrivedAt)+(r.safetyHold?" · "+t.hold:"")+(r.manualEscalation?" · "+t.escalated:"");
  const vital=(key:VitalKey)=>{const f=VITAL_FIELDS.find(x=>x.key===key)!;const id="m03-s03-"+key;const err=errText(t,errors[key]);
   // The glucose meter's own unit (setting glucoseUnit); the record keeps mmol/L, shown beside it.

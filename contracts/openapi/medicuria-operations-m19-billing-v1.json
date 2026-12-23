@@ -3101,6 +3101,117 @@
     }
    }
   },
+  "/api/v1/operations/M19/billing/specialty-sessions": {
+   "post": {
+    "operationId": "BillingApi_post_specialty_sessions",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": false,
+    "x-java-service-method": "worklists.specialtySession",
+    "x-required-permission": "m19:session_capture",
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Stored. added is false when this session was already on the bill.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "sessionId",
+          "added"
+         ],
+         "properties": {
+          "sessionId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "added": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "description": "Bed-day census now: one BED_DAY service per admitted patient per hospital day whose census time (M19 setting bed_day_census_hour, facility time zone) the stay covers; idempotent. Priced only by the governed BED_DAY mapping of the ward; otherwise UNPRICED. 422 facility_time_zone_not_configured or inpatient_feed_not_configured.",
+    "summary": "A session recorded in a specialty clinic, from the specialty service: stored once and priced by the tariff of its specialty.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "sessionId",
+         "patientRef",
+         "specialtyCode",
+         "recordedAt"
+        ],
+        "properties": {
+         "sessionId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "patientRef": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "specialtyCode": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.:-]{1,40}$"
+         },
+         "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/operations/M19/billing/folios/census-accrue": {
    "post": {
     "operationId": "BillingApi_post_folios_census_accrue",

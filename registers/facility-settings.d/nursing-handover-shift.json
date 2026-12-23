@@ -1,0 +1,55 @@
+[
+ {
+  "key": "workflowRules.nursing.handover_without_verified_shift",
+  "module": "M10",
+  "labelEn": "A handover goes on without a published shift",
+  "labelFr": "Une transmission est possible sans service publié",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/nursing.handover_without_verified_shift",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, so that work never stops while the roster is empty or cannot be read: the handover says that the shift was not verified. A hospital that publishes every roster may switch it off. Never a setting: a person whom HR has suspended, who has left or whose licence has run out is refused in both cases. Enforced by the service and the database (V1385). Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "On (default): a nurse without a published shift may hand over and receive; the handover says that the shift was not verified. Off: both nurses need a published shift.",
+  "helpFr": "Activé (défaut) : un infirmier sans service publié peut transmettre et recevoir ; la transmission indique que le service n’est pas vérifié. Désactivé : les deux infirmiers doivent avoir un service publié.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "nursing_handover_without_verified_shift",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "nursing.handover_without_verified_shift"
+    }
+   }
+  }
+ }
+]

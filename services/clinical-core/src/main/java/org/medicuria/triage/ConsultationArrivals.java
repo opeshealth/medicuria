@@ -366,16 +366,33 @@ public final class ConsultationArrivals {
   if(answer==null||answer.cleared())return false;
   return TriagePaymentClearance.Answer.M19_STATES.contains(answer.state())&&!"NO_ACCOUNT".equals(answer.state());
  }
- /** Asks whether an identified arrival (arrival id, patient) still owes the fee charged at reception; never throws. */
+ /**
+  * True when the answer for the triage case says the triage desk holds the patient for the cashier: every billing answer that does not clear,
+  * NO_ACCOUNT included, because the case exists and its call is refused. An outage or a missing policy sends nobody to the cashier.
+  */
+ static boolean owedAtTriage(TriagePaymentClearance.Answer answer){
+  return answer!=null&&!answer.cleared()&&TriagePaymentClearance.Answer.M19_STATES.contains(answer.state());
+ }
+ /** Whether the triage desk holds this patient for the cashier now ({@link ConsultationEligibility#heldAtTriage}). */
+ @FunctionalInterface public interface TriageHold{boolean held(TrustedAccessContext actor,UUID patient);TriageHold NONE=(a,p)->false;}
+ /** Asks whether an identified arrival (arrival id, patient) still owes the consultation fee, charged at reception or at triage; never throws. */
  @FunctionalInterface public interface ReceptionFee{boolean owed(UUID arrival,UUID patient);
   ReceptionFee NONE=(arrival,patient)->false;
-  /** Over the M03 view of M19 clearance, read by arrival id; any failure is "not owed" (the shipped TRIAGE stage). */
-  static ReceptionFee over(TriagePaymentClearance clearance,TrustedAccessContext actor){
+  /**
+   * Over the M03 view of M19 clearance, read by arrival id; any failure is "not owed". NO_ACCOUNT means that nothing is charged on the arrival
+   * itself (charge point TRIAGE): then the triage desk's own answer for the patient's open case decides, so reception and triage say the same.
+   */
+  static ReceptionFee over(TriagePaymentClearance clearance,TriageHold triage,TrustedAccessContext actor){
    if(clearance==null)return NONE;
-   return (arrival,patient)->{try{return owedAtReception(clearance.current(actor,patient,arrival));}catch(RuntimeException unreadable){return false;}};
+   return (arrival,patient)->{
+    try{
+     var answer=clearance.current(actor,patient,arrival);
+     return answer!=null&&"NO_ACCOUNT".equals(answer.state())?triage.held(actor,patient):owedAtReception(answer);
+    }catch(RuntimeException unreadable){return false;}
+   };
   }
  }
- /** The payment state to show: the stored/gate one, or AWAITING_PAYMENT when the fee charged at reception on this arrival is still owed. */
+ /** The payment state to show: the stored/gate one, or AWAITING_PAYMENT when the consultation fee of this visit is still owed ({@link ReceptionFee}). */
  static String paymentState(String state,UUID arrival,UUID patient,String queueState,String paymentState,boolean deferred,ReceptionFee fee){
   if(fee!=null&&needsReceptionClearance(state,patient,queueState,paymentState,deferred)&&fee.owed(arrival,patient))return "AWAITING_PAYMENT";
   return paymentState;

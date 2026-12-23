@@ -179,7 +179,10 @@ paths:
                             queueing when reception deferred payment. Also AWAITING_PAYMENT right after identification, before any queue
                             ticket or hold, when M19 charges the consultation fee at reception (M19 setting consultation_fee_charge_point =
                             RECEPTION, fee keyed by this arrivalId) and M19's clearance by arrivalId is not cleared; once paid it is null and
-                            the arrival moves on to triage. NO_ACCOUNT by arrivalId (charge point TRIAGE) or an M19 outage leaves it null.
+                            the arrival moves on to triage. NO_ACCOUNT by arrivalId (charge point TRIAGE) means the triage desk's own answer decides -
+                            AWAITING_PAYMENT while the patient's open triage case has not been called and its routine call would be refused as
+                            payment_not_cleared, the same answer as paymentCleared=false on the triage list; never for an emergency or a deferred
+                            payment, nor when the hospital does not ask for payment before the consultation. An M19 outage leaves it null.
                             counts.byStage applies the same rule. null otherwise.
                         paymentDeferred:
                           type: boolean

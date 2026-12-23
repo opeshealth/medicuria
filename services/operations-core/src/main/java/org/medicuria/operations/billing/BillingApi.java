@@ -111,6 +111,10 @@ public final class BillingApi {
   return folios.interimBill(cmd(jwt,k),id(id),body);
  }
  @GetMapping("/deposits") public Map<String,Object> deposits(@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return folios.deposits(actor(jwt),offset,limit);}
+ /** A recorded specialty session, from the specialty service only (m19:session_capture). */
+ @PostMapping("/specialty-sessions") public Map<String,Object> specialtySession(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return worklists.specialtySession(cmd(jwt,k),body);
+ }
  // ---- consultation fee before triage (V486): the cashier's arrivals list and the one-intent issue-and-pay
  @org.springframework.beans.factory.annotation.Autowired private ConsultationFeeService consultationFees;
  @GetMapping("/worklists/consultation-fees") public Map<String,Object> consultationFees(@RequestParam(defaultValue="PENDING") String view,@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){
