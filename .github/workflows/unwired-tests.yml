@@ -255,6 +255,7 @@ jobs:
             tests/my_capabilities_read.test.mjs \
             tests/director_workspace_acts_on_the_clicked_record.test.mjs \
             tests/nurse_drawn_icons.test.mjs \
+            tests/job_access_department_head.test.mjs \
             tests/plain_record_addresses.test.mjs \
             tests/nurse_drawn_tasks.test.mjs \
             tests/nurse_enable_controls.test.mjs \

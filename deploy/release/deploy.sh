@@ -62,6 +62,8 @@ else
   . "$LIVE_ENV"; set +a
   FILES=(compose.yaml compose.e2e.yaml compose.live.yaml compose.staff-signin.yaml compose.identity.yaml compose.images.yaml)
   BACKUP_DIR=${MEDICURIA_LIVE_BACKUP_DIR:-/opt/medicuria/backups}
+  # Without it compose.yaml falls back to a folder of the demo, and nobody is told that the nightly backup failed.
+  export MEDICURIA_BACKUP_HOST_DIR="${MEDICURIA_BACKUP_HOST_DIR:-$BACKUP_DIR}"
   SIGNIN_URL=${MEDICURIA_SIGNIN_URL:-https://app.medicuria.com/staff-signin/}
 fi
 # Live is one database and its own time zone setting: these two files belong to the demo.
@@ -452,6 +454,8 @@ if [ "$LOCAL" = 1 ]; then
 fi
 echo "images: $(( ${#IMAGES[@]} - ${#missing[@]} )) of ${#IMAGES[@]} $([ "$LOCAL" = 1 ] && echo "on this machine, made from this release" || echo published)${missing[*]:+; missing: ${missing[*]}}"
 [ -d "$BACKUP_DIR" ] || die "backup dir $BACKUP_DIR does not exist (created at install, never by this script)"
+if [ "$TARGET" = live ] && [ "$(stat -c %u "$MEDICURIA_BACKUP_HOST_DIR" 2>/dev/null)" != 10001 ]; then
+  echo "WARNING: $MEDICURIA_BACKUP_HOST_DIR does not belong to user 10001: the backup screen may not read it, so a failed backup may not be reported"; fi
 free_kb() { df -Pk "$1" | awk 'NR==2{print $4}'; }
 need=${MEDICURIA_DEPLOY_MIN_FREE_GB:-10}
 [ "$(free_kb "$BACKUP_DIR")" -ge $((need*1024*1024)) ] || die "less than ${need} GB free at $BACKUP_DIR"

@@ -19,7 +19,7 @@ const DOCKER=String.raw`#!/usr/bin/env bash
 RUNS=" staff-signin oidc-issuer operations-core privacy-core clinical-core pharmacy-core hr-payroll-core m07-nutrition-delivery audit-core audit-relay portal-core tls-edge web "
 F=$FAKE; all="$*"
 note() {
-  echo "$*" >> "$F/calls"
+  echo "$*" >> "$F/calls"; echo "$MEDICURIA_BACKUP_HOST_DIR" > "$F/backup-place"
   # A step that takes a moment, and the signal in the middle of it, to the script that was started ($FAKE/started), once.
   if [ -n "$SIGNAL" ] && [ "$*" = "$SIGNAL_AT" ] && [ ! -f "$F/signalled" ] && { [ -z "$SIGNAL_AFTER" ] || grep -qx "$SIGNAL_AFTER" "$F/calls"; }; then
     : > "$F/signalled"; echo "signal sent" >> "$F/calls"; kill -s "$SIGNAL" "$(cat "$F/started")"; command -p sleep 1; echo "step finished" >> "$F/calls"
@@ -128,7 +128,7 @@ function release({args=[],env={},extra=[],files={},after,live}={}){
   // What still runs with the paths of this release (Git Bash and Linux both have /proc).
   const left=env.SIGNAL?spawnSync(bash,["-c",'for p in /proc/[0-9]*; do [ "$p" = "/proc/$$" ] || tr "\\0" " " < "$p/cmdline" 2>/dev/null | grep -F "$1/" ; done; true',"x",posix(dir)],{encoding:"utf8"}).stdout.trim():"";
   const images=Object.fromEntries(readdirSync(dir).filter(f=>f.startsWith("image-")).map(f=>[f.slice(6),readFileSync(join(dir,f),"utf8").trim()]));
-  return {left,link:existsSync(join(dir,"live-root/current")),code:r.status,out:r.stdout+r.stderr,calls:readFileSync(join(dir,"calls"),"utf8").trim().split("\n").filter(Boolean),backups:readdirSync(join(dir,"backups")),states:readdirSync(join(dir,"backups")).filter(f=>f.startsWith("release-previous-2")).map(f=>readFileSync(join(dir,"backups",f),"utf8")),image:s=>images[s]??"old"};
+  return {left,place:existsSync(join(dir,"backup-place"))?readFileSync(join(dir,"backup-place"),"utf8").trim().replace(posix(dir),""):"",link:existsSync(join(dir,"live-root/current")),code:r.status,out:r.stdout+r.stderr,calls:readFileSync(join(dir,"calls"),"utf8").trim().split("\n").filter(Boolean),backups:readdirSync(join(dir,"backups")),states:readdirSync(join(dir,"backups")).filter(f=>f.startsWith("release-previous-2")).map(f=>readFileSync(join(dir,"backups",f),"utf8")),image:s=>images[s]??"old"};
  }finally{rmSync(dir,{recursive:true,force:true});}
 }
 const inOrder=(calls,...want)=>{let at=-1;for(const w of want){const i=calls.indexOf(w,at+1);assert.ok(i>at,`${w} comes after the step before it\n${calls.join("\n")}`);at=i;}};
@@ -343,7 +343,8 @@ test("going back: earlier rights return, what was added since stays",()=>{
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
 test("a sign-in page that stops answering after a group goes back too",()=>{
- const r=release({env:{PAGE_DOWN:"up operations-core"}});
+ const r=release({env:{PAGE_DOWN:"up operations-core",MEDICURIA_BACKUP_HOST_DIR:""}});
+ assert.equal(r.place,"/backups","the way back, too, names the folder of the nightly backup");
  assert.notEqual(r.code,0);assert.match(r.out,/sign-in page .* answered 502/);
  assert.ok(!r.calls.includes("migrate postgres clinical_synthetic_test"));assert.equal(r.calls.filter(c=>c==="up operations-core").length,2);
 });

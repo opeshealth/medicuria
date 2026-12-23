@@ -33,6 +33,8 @@ else
   . "$LIVE_ENV"; set +a
   FILES=(compose.yaml compose.e2e.yaml compose.live.yaml compose.staff-signin.yaml compose.identity.yaml)
   BACKUP_DIR=${MEDICURIA_LIVE_BACKUP_DIR:-/opt/medicuria/backups}
+  # Without it compose.yaml falls back to a folder of the demo, and nobody is told that the nightly backup failed.
+  export MEDICURIA_BACKUP_HOST_DIR="${MEDICURIA_BACKUP_HOST_DIR:-$BACKUP_DIR}"
 fi
 if [ -z "$STATE_FILE" ]; then
   # shellcheck disable=SC2012

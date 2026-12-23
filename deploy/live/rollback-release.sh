@@ -12,6 +12,8 @@ PROJECT=${MEDICURIA_COMPOSE_PROJECT:-medicuria-synthetic}
 set -a; # shellcheck disable=SC1090
 . "$LIVE_ENV"; set +a
 case "${2:-}" in ''|--images-local) ;; *) echo "unknown argument: $2" >&2; exit 2 ;; esac
+# The folder of the nightly backup, as in deploy/release/deploy.sh.
+export MEDICURIA_BACKUP_HOST_DIR="${MEDICURIA_BACKUP_HOST_DIR:-${MEDICURIA_LIVE_BACKUP_DIR:-/opt/medicuria/backups}}"
 export MEDICURIA_IMAGE_PULL=never MEDICURIA_IMAGE_TAG="pre-$SHA" MEDICURIA_SYNTHETIC_PROJECT=$PROJECT
 cd "$STACK"
 DC=(docker compose -p "$PROJECT" -f compose.yaml -f compose.e2e.yaml -f compose.live.yaml -f compose.staff-signin.yaml -f compose.identity.yaml

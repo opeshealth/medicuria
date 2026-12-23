@@ -3,7 +3,7 @@
 # Run by init/identity-init.sh, as medicuria_identity_owner. Each job copies the rights of its job account: the issuer entitlements per service and
 # the clinical roster grant. The department-head rows hold what the <key>2 account has more, only where it is a department head (not a colleague).
 # A person ticked as head of department also reads the activity log of that department, whatever the job: the rights of the departmenthead persona,
-# unless the job already reads the log. Installing again changes nothing unless a right changed. No person is created and nobody is given anything.
+# unless the job already reads the log. That persona also signs in to other services (own pages, phone): only its log service counts here. Installing again changes nothing unless a right changed. No person is created and nobody is given anything.
 # At the end: the names of the confidential rights no job holds, so an administrator can give them to a job (job_roles_reserved_rights_v1.sql).
 set -eu
 S=$1; CAT=$2
@@ -18,7 +18,7 @@ printf 'SELECT medicuria_identity.install_job_access($a$%s$a$,$a$%s$a$,$a$%s$a$,
 # File order: the roster (what each subject may do in clinical-core), the personas, then the catalog.
 awk '
  FILENAME==ARGV[1]{ i=index($0,"="); if(substr($0,1,6)!="grant."||!i)next; split(substr($0,1,i-1),k,"."); v=substr($0,i+1); g[k[2],k[3]]=v; if(k[3]=="actor")num[v]=k[2]; next }
- FILENAME==ARGV[2]{ if($0~/^#/||$0!~/^(job|departmenthead\|)/)next; split($0,f,"|"); if(f[1]=="departmenthead"){ split(f[7],b,"="); hoda=b[1]; hodp=b[2]; next } sub_[f[1]]=f[3]; label[f[1]]=f[2]; ent[f[1]]=f[7]; next }
+ FILENAME==ARGV[2]{ if($0~/^#/||$0!~/^(job|departmenthead\|)/)next; split($0,f,"|"); if(f[1]=="departmenthead"){ n=split(f[7],e,";"); for(i=1;i<=n;i++)if(e[i]~/=(.*,)?m34:activity_/){ split(e[i],b,"="); hoda=b[1]; hodp=b[2] } next } sub_[f[1]]=f[3]; label[f[1]]=f[2]; ent[f[1]]=f[7]; next }
  /^#/||NF==0{ next }
  function row(head,aud,perms){ printf "%s{\"code\":\"%s\",\"category\":\"%s\",\"name_en\":\"%s\",\"name_fr\":\"%s\",\"menu_key\":\"%s\",\"password_only\":%s,\"clinical_steps\":\"%s\",\"patient_scope\":%s,\"head\":%s,\"audience\":\"%s\",\"permissions\":\"%s\"}\n",
    (rows++?",":""),c[2],c[3],c[4],c[5],c[1],(c[6]=="1"?"true":"false"),c[7],scope,head,aud,perms }
