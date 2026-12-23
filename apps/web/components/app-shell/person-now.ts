@@ -29,7 +29,8 @@ export async function isStill(person:string|null):Promise<"same"|"other"|"ended"
  * on the page and nothing is sent.
  */
 export async function handsSince(begun:string|null,now:string|null,person:string|null):Promise<"same"|"other"|"wait">{
- if(now&&begun===now)return "same";
+ // Nothing changed since the work began: the service itself says when nobody is signed in.
+ if(begun===now)return "same";
  const who=await isStill(person);
  return who==="same"||who==="other"?who:"wait";
 }

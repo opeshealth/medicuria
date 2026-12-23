@@ -201,3 +201,18 @@ test("a draft kept for this tab comes back to its writer only, also when nobody 
  p=await mount(h(Form,{owner:OTHER}));assert.equal(p.host.textContent,"");await p.close();
  assert.ok(!Object.values(dom.window.sessionStorage).some(x=>/Ten boxes/.test(x)),"and it is gone from this browser");
 });
+test("the visit opens when nothing about the sign-in changed; the service itself says when nobody is signed in",async()=>{
+ const {handsSince}=load("apps/web/components/app-shell/person-now.ts");
+ assert.equal(await handsSince(null,null,ME),"same");assert.equal(await handsSince("a","a",ME),"same");
+ document.cookie="__Host-synq_ops_csrf=; Path=/; Secure; Max-Age=0";assert.equal(await handsSince("a",null,ME),"wait");
+});
+test("emergency arrival with a lost reply: the same person repeats the same request; another person neither sends nor sees it",async()=>{
+ const sent=[];answer=(url,init)=>session(url)??(url.includes("emergency-intake")?(sent.push(init.body),{body:{caseId:"invalid"}}):null);
+ signIn(ME,"i1");const {CurrentStaff}=load("apps/web/components/app-shell/CurrentStaff.tsx"),{EmergencyIntakeWorkbench}=load("apps/web/components/triage/EmergencyIntakeWorkbench.tsx");
+ const p=await mount(h(CurrentStaff.Provider,{value:ME},h(EmergencyIntakeWorkbench)));
+ const send=async()=>{await act(async()=>{p.host.querySelector('button[type="submit"]').closest("form").dispatchEvent(new dom.window.Event("submit",{bubbles:true,cancelable:true}));});await settle();};
+ await send();assert.equal(sent.length,1);assert.match(p.host.textContent,/unconfirmed/);assert.ok(document.getElementById("ei-name").matches(":disabled"));
+ signIn(ME,"i2");await send();assert.equal(sent.length,2);assert.equal(sent[1],sent[0]);
+ signIn(OTHER,"i3");await send();assert.equal(sent.length,2);assert.match(p.host.textContent,/Check the previous arrival/);assert.ok(!document.getElementById("ei-name").matches(":disabled"));
+ await p.close();
+});

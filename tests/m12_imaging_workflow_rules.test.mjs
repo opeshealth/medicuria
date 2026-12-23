@@ -78,9 +78,21 @@ test("V1350: the machine rule and the date format are read by the service, the d
  assert.ok(read("apps/web/lib/imaging/messages.ts").includes("machine_required:"));
  assert.match(forms,/initial\.dateLocale!==undefined\?\{dateLocale\}:\{\}/,"an older service is never sent a format it does not know");
  assert.match(bench,/f\.machine\?\{machineId:f\.machine\}:\{\}/);assert.match(bench,/rules\.machineRequired&&!f\.machine/);assert.match(bench,/id="im-mc"/);
- assert.match(store,/departmentDateTime\(value,current\.dateLocale,facilityZone\(\)\)\?\?showTime\(value\)/);
+ assert.match(store,/departmentDateTime\(value,current\.dateLocale,facilityZone\(\)\)\?\?showTime\(value,style\)/);
  for(const f of ["imaging/ImagingWorkbench","imaging-drawn/ImagingDrawnPages","imaging-drawn/ImagingDrawnPrint","imaging-drawn/ReportKit"])assert.match(read("apps/web/components/"+f+".tsx"),/imagingTime as showTime/,f);
 });
+test("the arrival queue checks in a patient without a booking, names the doctor and shows no time zone",()=>{
+ assert.match(pages,/const walkIn=\(o:Ord\)=>page==="arrival-queue"&&\(o\.st==="To schedule"\|\|o\.st==="New"&&!vettingRequired\)/);
+ assert.match(pages,/if\(walkIn\(o\)\)return <CheckInForm requestId=\{o\.id\} payment=\{o\}/);
+ assert.match(pages,/<Fragment key=\{o\.id\}>\{form\}<\/Fragment>/,"the identity ticks of one patient never stay for the next");
+ assert.match(pages,/<dt>\{t\.orderedBy\}<\/dt><dd>\{o\.requesterName\|\|/);
+ assert.match(pages,/const when=.*showTime\(v,\{noZone:true\}\)/);
+ assert.match(jdbc,/Set\.of\("requests","screening","schedule","acquisition"\)\.contains\(name\)\)putRequesterNames\(out\)/);
+ assert.match(contract.paths["/api/v1/imaging/worklists/{name}"].get.summary,/requesterName/);
+ // The service: no booking needed once the safety questions are cleared, and the payment refusal comes after that.
+ assert.match(jdbc,/"REQUESTED"\.equals\(r\.lifecycle\(\)\)&&Set\.of\("CLEARED","REVIEW_APPROVED"\)\.contains\(r\.screening\(\)\)\)\)throw new ImagingRefusal\("illegal_state"\);\s+\/\/[^\n]*\s+if\(ground\.refusal\(\)!=null\)throw/);
+});
+
 test("a chosen date format is written on the hospital's clock; none leaves the hospital's own",()=>{
  assert.equal(departmentDateTime("2026-12-23T23:30:00Z","","Africa/Douala"),null);
  assert.match(departmentDateTime("2026-12-23T23:30:00Z","fr-FR","Africa/Douala"),/^24\/12\/2026.00:30$/);

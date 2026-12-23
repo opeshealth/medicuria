@@ -2004,6 +2004,22 @@
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
    "kind": "duration",
+   "text": "Duration.ofDays(7)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "How far ahead shifts are read to see whether a list of receivers names anybody who works here; it sends nothing."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
+   "kind": "duration",
    "text": "Duration.ofMinutes(10)",
    "count": 1,
    "category": "technical_timeout",

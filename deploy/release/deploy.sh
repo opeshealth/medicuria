@@ -180,7 +180,7 @@ on_exit() {
     if ! grep -q '^KEEP_SERVICE=operations-core' "$PREV_STATE"; then
       echo "Billing: a supplier bill cannot be paid in cash. Blood, a planned operation and a vehicle go on without a payment check (NOT_RECORDED)." >&2; fi
     if ! grep -q '^KEEP_SERVICE=clinical-core' "$PREV_STATE"; then
-      echo "Care: a bed is not freed with the reason Transferred, and payment before a sample, a scan or a discharge is not asked." >&2; fi
+      echo "Care: a bed is not freed with the reason Transferred, payment before a sample, a scan or a discharge is not asked, and a controlled dose on the ward is refused without a witness (V1390)." >&2; fi
     echo "Staff added on the screens keep the new rights: the log (directors, IT, audit) and HR (director) can refuse them until the next deploy." >&2
     echo "Correct the fault and deploy again: files already applied are skipped." >&2
     echo "Restoring the backup instead loses everything entered since $STAMP: only on purpose." >&2

@@ -11,6 +11,8 @@ const p=(en:string,fr:string):Pair=>({en,fr});
 const NOT_UNDERSTOOD=p("The request was not understood. Nothing was saved.","La demande n’a pas été comprise. Rien n’a été enregistré.");
 const CHANGED=p("The record changed since you opened it. Reload it and check before trying again.","Le dossier a changé depuis son ouverture. Rechargez-le et vérifiez avant de réessayer.");
 const NO_ANSWER=p("The service gave no usable answer. Check the record before trying again.","Le service n’a pas donné de réponse exploitable. Vérifiez le dossier avant de réessayer.");
+/** A service that did not answer. The name of a whole service with _unavailable is what the web server says when it gets no answer from it. */
+const OUTAGE=/(_upstream_unavailable|_service_unavailable|_database_unavailable)$|^(analytics|audit|billing|content|evidence|fleet|hr|insurance|medication|notes|nursing|nutrition|offline|operations|portal|privacy|reliability|statistics|triage)_unavailable$/;
 const NOT_REACHED=p("The service cannot be reached. Try again, and contact support if it continues.","Le service est injoignable. Réessayez et contactez l’assistance si le problème persiste.");
 const NOT_SET_UP=p("This service is not set up on this deployment. An administrator must complete the setup.","Ce service n’est pas configuré sur ce déploiement. Un administrateur doit terminer la configuration.");
 const ROLE=p("Your role does not allow this action.","Votre rôle ne permet pas cette action.");
@@ -119,7 +121,7 @@ const SUPPORT_CODE=/^[a-z0-9_.-]{1,80}$/i;
 /** True when this code has its own plain sentence (not the general one). */
 export function isKnownServerCode(code:unknown):boolean{
  if(typeof code!=="string")return false;
- return Object.hasOwn(KNOWN,code)||/(_not_configured|_not_deployed|_protocol_error|_upstream_unavailable|_service_unavailable|_database_unavailable)$/.test(code)||/^(stale_|.*_(conflict|stale|version_mismatch|revision_mismatch)$)/.test(code);
+ return Object.hasOwn(KNOWN,code)||/(_not_configured|_not_deployed|_protocol_error)$/.test(code)||OUTAGE.test(code)||/^(stale_|.*_(conflict|stale|version_mismatch|revision_mismatch)$)/.test(code);
 }
 
 /** One plain sentence for a server refusal code, in the language of the screen. */
@@ -131,7 +133,7 @@ export function serverMessage(code:unknown,lang:string):string{
  // Audit SY-14: any version or revision conflict says to reload and check, never a bare refusal.
  if(/^(stale_|.*_(conflict|stale|version_mismatch|revision_mismatch)$)/.test(c))return CHANGED[l];
  if(/_protocol_error$/.test(c))return NO_ANSWER[l];
- if(/(_upstream_unavailable|_service_unavailable|_database_unavailable)$/.test(c))return NOT_REACHED[l];
+ if(OUTAGE.test(c))return NOT_REACHED[l];
  const shown=SUPPORT_CODE.test(c)?c:"unknown";
  return l==="fr"
   ?"La demande n’a pas été acceptée. Vérifiez le dossier avant de réessayer. (code d’assistance : "+shown+")"

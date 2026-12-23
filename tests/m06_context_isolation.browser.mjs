@@ -116,9 +116,9 @@ try{
  assert.equal(await button("Record observation").isDisabled(),true);
  assert.equal(await listPick.inputValue(),"SYNTHETIC");assertions++;
  declineOperation=null;
- // The session ends: the next read empties the page of patient, readings and typed text.
- await old.waitFor();deny=401;await listPick.selectOption("BODY_TEMPERATURE");await page.locator('[data-clinical-status="login"]').waitFor({state:"attached"});
- assert.equal(await value.count(),0);assert.equal(await old.count(),0);assert.equal(await page.locator("#obs-patient").inputValue(),"");assertions++;
+ // The session ends: the next read takes the recorded readings off the page; the form and what is typed stay for the same person.
+ await old.waitFor();await value.fill("15");deny=401;await listPick.selectOption("BODY_TEMPERATURE");await page.locator('[data-clinical-status="login"]').waitFor({state:"attached"});
+ assert.equal(await value.inputValue(),"15");assert.equal(await old.count(),0);assertions++;
 
  // Verification and correction: both lists stay on the page, a value is picked from the recorded ones.
  const lifecycleReady=()=>page.locator('[data-m06-lifecycle-status="ready"]').waitFor({state:"attached"});

@@ -24,13 +24,16 @@ try{
  const web=file=>JSON.stringify(path.join(root,'apps/web',file));
  const imports=kinds.map((kind,i)=>`import {${FRAMES[kind][0]} as Frame${i}} from ${web('components/'+kind+'/ui.tsx')};import {dictionaries as Dict${i}} from ${web('lib/'+kind+'/i18n.ts')};`).join('\n');
  const rows=kinds.map((kind,i)=>{const [,code,count,keys]=FRAMES[kind];return `{kind:'${kind}',Frame:Frame${i},dictionaries:Dict${i},screens:${JSON.stringify(Array.from({length:count},(_,n)=>({id:`${code}-S0${n+1}`,active:keys[n]??null})))}}`;}).join(',');
- await writeFile(entry,`import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {ShellOwnsControls} from ${web('components/app-shell/ShellControls.tsx')};import {screenLabel} from ${web('lib/app-shell/workforce-routes.mjs')};${imports}
+ await writeFile(entry,`import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {ShellControls} from ${web('components/app-shell/ShellControls.tsx')};import {screenLabel} from ${web('lib/app-shell/workforce-routes.mjs')};${imports}
 const frames=[${rows}];
+// Words of one real page of each area; nutrition and content also take their title from there.
+const INTRO={hr:'dir.intro',nutrition:'dl.intro',analytics:'db.intro',content:'ac.intro',offline:'cf.intro',fleet:'fl.intro',reliability:'hl.intro'},introOf=kind=>INTRO[kind],titleOf=kind=>kind==='content'?'ac.title':'dl.title';
 // Nutrition and content are given their title by the page; the others take the words of the menu.
-window.__frames=frames.map(({kind,dictionaries,screens})=>({kind,offline:{en:dictionaries.en['state.offline'],fr:dictionaries.fr['state.offline']},intro:{en:dictionaries.en['app.title'],fr:dictionaries.fr['app.title']},
- screens:screens.map(s=>({...s,title:['nutrition','content'].includes(kind)?{en:dictionaries.en['app.title'],fr:dictionaries.fr['app.title']}:{en:screenLabel(s.id,'en'),fr:screenLabel(s.id,'fr')}}))}));
-function Fixture(){const [choice,setChoice]=useState({kind:'hr',index:0,inShell:false});window.__choose=setChoice;const {Frame,screens}=frames.find(f=>f.kind===choice.kind),item=screens[choice.index];
- return <ShellOwnsControls.Provider value={choice.inShell}><Frame key={choice.kind} screen={item.id} active={item.active} title="app.title" intro="app.title"><p role="note">SYNTHETIC SAFETY NOTICE</p><button type="button">Fixture action</button></Frame></ShellOwnsControls.Provider>;}
+window.__frames=frames.map(({kind,dictionaries,screens})=>({kind,offline:{en:dictionaries.en['state.offline'],fr:dictionaries.fr['state.offline']},intro:{en:dictionaries.en[introOf(kind)],fr:dictionaries.fr[introOf(kind)]},
+ screens:screens.map(s=>({...s,title:['nutrition','content'].includes(kind)?{en:dictionaries.en[titleOf(kind)],fr:dictionaries.fr[titleOf(kind)]}:{en:screenLabel(s.id,'en'),fr:screenLabel(s.id,'fr')}}))}));
+const Alone=({children})=><>{children}</>;
+function Fixture(){const [choice,setChoice]=useState({kind:'hr',index:0,inShell:false});window.__choose=setChoice;const {Frame,screens}=frames.find(f=>f.kind===choice.kind),item=screens[choice.index],Around=choice.inShell?ShellControls:Alone;
+ return <Around><Frame key={choice.kind} screen={item.id} active={item.active} title={titleOf(choice.kind)} intro={introOf(choice.kind)}><p role="note">SYNTHETIC SAFETY NOTICE</p><button type="button">Fixture action</button></Frame></Around>;}
 createRoot(document.getElementById('root')).render(<React.StrictMode><Fixture/></React.StrictMode>);`);
  await new Promise((resolve,reject)=>webpack({mode:'development',entry,output:{path:temporary,filename:'bundle.js'},plugins:[new webpack.optimize.LimitChunkCountPlugin({maxChunks:1})],module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},resolve:{extensions:['.tsx','.ts','.js'],modules:[path.join(root,'node_modules'),'node_modules'],alias:{react:reactRoot,'react-dom':reactDomRoot,'next/link$':link}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'})});
@@ -47,7 +50,7 @@ createRoot(document.getElementById('root')).render(<React.StrictMode><Fixture/><
    await title.waitFor();assert.equal(await page.locator('h1').count(),1,label+' one title');
    assert.equal(await page.locator(`[data-screen-id="${item.id}"]`).count(),1,label+' names its screen');assert.equal(await page.locator('[data-screen-id]').count(),1,label+' and no other');
    assert.equal(await page.locator('nav').count(),0,label+' does not repeat the menu');
-   assert.equal(await page.locator('header').filter({hasText:frame.intro[language]}).count(),1,label+' says what the page is for');
+   assert.equal(await page.locator('p').filter({hasText:frame.intro[language]}).count(),1,label+' says what the page is for');
    assert.equal((await page.locator('#root').innerText()).match(codePattern),null,label+' shows no technical text');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,label+' fits the width');
    assert.equal(await page.getByRole('note').innerText(),'SYNTHETIC SAFETY NOTICE');assert.equal(await page.getByRole('button',{name:'Fixture action',exact:true}).isEnabled(),true);assertionGroups++;

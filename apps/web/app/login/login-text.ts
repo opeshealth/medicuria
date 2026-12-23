@@ -29,6 +29,7 @@ export const LOGIN_TEXT={
   serverOffline:"Server: not reachable",
   heartRate:"Heart rate",bloodPressure:"Blood pressure",temperature:"Temperature",breathing:"Breathing",illustration:"Illustration only",
   forgot:"I forgot my password or PIN",
+  appTitle:"Staff app for Android",appScan:"Scan the code with the phone’s camera, or download the file.",appTap:"For Android phones and tablets.",appButton:"Download the app",appCode:"Code to scan: opens the download of the staff app",
  },
  fr:{
   descriptor:"Système d’information hospitalier intégré",
@@ -59,5 +60,6 @@ export const LOGIN_TEXT={
   serverOffline:"Serveur : injoignable",
   heartRate:"Pouls",bloodPressure:"Tension",temperature:"Température",breathing:"Respiration",illustration:"Illustration seulement",
   forgot:"J’ai oublié mon mot de passe ou mon code PIN",
+  appTitle:"Application du personnel pour Android",appScan:"Scannez le code avec l’appareil photo du téléphone, ou téléchargez le fichier.",appTap:"Pour téléphones et tablettes Android.",appButton:"Télécharger l’application",appCode:"Code à scanner : ouvre le téléchargement de l’application du personnel",
  },
 } as const;

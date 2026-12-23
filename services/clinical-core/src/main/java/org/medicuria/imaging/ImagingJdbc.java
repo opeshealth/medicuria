@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
 import org.medicuria.facility.BedOccupancyJdbc;
+import org.medicuria.facility.api.PractitionerReads;
 import org.medicuria.safety.SafetyAudit;
 import org.medicuria.imaging.ImagingPorts.*;
 import org.medicuria.security.TrustedAccessContext;
@@ -1560,7 +1561,15 @@ public final class ImagingJdbc {
    default->rows(c,"SELECT v.version_id,v.request_id,r.accession_number,r.patient_id,r.procedure_display,v.version_no,v.kind,v.author_id,v.submitted_at,v.critical_finding,v.row_version FROM imaging_report_versions v JOIN imaging_requests r ON r.tenant_id=v.tenant_id AND r.facility_id=v.facility_id AND r.request_id=v.request_id WHERE v.status='SUBMITTED' ORDER BY v.submitted_at,v.version_id LIMIT 200");
   });
   if(Set.of("requests","schedule","acquisition").contains(name))putPayment(a,out);
+  if(Set.of("requests","screening","schedule","acquisition").contains(name))putRequesterNames(out);
   return out;
+ }
+ /** The name of the doctor who asked, beside the id: the imaging room does not hold the right to read the whole staff register. Null for a person who is not in it. */
+ private void putRequesterNames(List<Map<String,Object>> list){
+  if(list.isEmpty())return;
+  Set<UUID> people=new HashSet<>();for(var r:list)people.add(uid(r.get("requesterId")));
+  Map<UUID,String> names=tx((c,ref)->PractitionerReads.names(c,people));
+  for(var r:list)r.put("requesterName",names.get(uid(r.get("requesterId"))));
  }
  private static boolean badNumber(java.math.BigDecimal v){return v!=null&&(v.signum()<0||v.precision()-v.scale()>8||v.scale()>4);}
  private static List<Map<String,Object>> mine(List<Map<String,Object>> rows,String by,String flag,TrustedAccessContext a){

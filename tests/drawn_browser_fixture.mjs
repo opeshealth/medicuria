@@ -16,6 +16,22 @@ const defer=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {pro
 export {defer};
 
 /**
+ * Does one thing with a control. When the browser cannot do it the script stops as before, and the message also says where the control stands, what
+ * lies over it, and the layout of each element around it, so that a hidden or covered control can be found from the log of the run alone.
+ */
+export async function actOn(locator,action){
+ try{return await action(locator);}
+ catch(error){
+  const place=await locator.first().evaluate(control=>{
+   const name=e=>e.tagName+(e.id?"#"+e.id:"")+(e.getAttribute("class")?"."+e.getAttribute("class").split(/\s+/).join("."):""),box=control.getBoundingClientRect(),around=[];
+   for(let e=control;e;e=e.parentElement){const s=getComputedStyle(e),r=e.getBoundingClientRect();around.push([name(e),s.display,s.visibility,s.position,s.zIndex,s.pointerEvents,s.overflow,e.inert?"inert":"",[r.x,r.y,r.width,r.height].map(Math.round).join(",")].join(" "));}
+   return {window:[innerWidth,innerHeight,scrollX,scrollY],over:document.elementsFromPoint(box.x+box.width/2,box.y+box.height/2).slice(0,6).map(name),around};
+  },null,{timeout:2000}).catch(()=>null);
+  throw Error(error.message.split("\n")[0]+" "+JSON.stringify(place),{cause:error});
+ }
+}
+
+/**
  * entry: the source of entry.tsx (it may import with web(...) paths, JSON-quoted). api: async ({method,path,query,body,key})=>[status,json]|undefined;
  * undefined answers 404 {error:"fixture_missing"}. watch: [{file,from,to}] adds a listening point to a component's source while it is bundled (the
  * file on disk is untouched); a text that is no longer there stops the fixture instead of silently listening to nothing. Returns the page, the recorded API calls and a close().

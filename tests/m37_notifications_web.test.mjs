@@ -171,6 +171,14 @@ test("M37-S03 role routes: proxy allows read/propose/activate only, and the form
  for (const k of ["heading","propose","activate","twoPeople","none"]) assert.ok(/fr:\{heading:"Qui reçoit les messages envoyés à un rôle"/.test(ui)&&ui.includes(k+":"),k);
 });
 
+test("M37-S03 says when a list of receivers names nobody who works here, and offers the correction (EN and FR)", () => {
+ const ui=read(root+"components/notifications/RoleRoutes.tsx");
+ assert.ok(ui.includes('stranger:"This list names nobody who works here"')&&ui.includes('stranger:"Cette liste ne nomme personne qui travaille ici"'));
+ assert.ok(ui.includes('known.filter(x=>x.status==="ACTIVE"&&x.namesNobody===true)')&&ui.includes("onClick={()=>correct(x.roleKey)}"),"only a certain answer of the server is shown");
+ const s=read("services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java");
+ assert.ok(s.includes("working(granted(a,listed),staff)")&&s.includes("if(strangers||target.isEmpty())target.addAll(holders)"),"strangers are passed over and the jobs of the role are told");
+});
+
 test("M37-S03 names receivers without typed ids, sets the critical note rule, and reception says when nobody is named (EN and FR)", () => {
  const ui=read(root+"components/notifications/RoleRoutes.tsx"),note=read(root+"components/notifications/CriticalNoteRule.tsx"),wb=read(root+"components/notifications/NotificationWorkbench.tsx");
  assert.ok(ui.includes('scheduling<Row[]>("GET","resources"')&&ui.includes("useStaffDirectory()")&&ui.includes('"RECORDS_OFFICE"'));

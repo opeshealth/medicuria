@@ -68,6 +68,7 @@ function api(req,res){
  const EARLIER={BODY_TEMPERATURE:{...obs("BODY_TEMPERATURE","37.2","°C"),id:"t0",measuredAt:"2026-12-12T06:55:00Z"},HEART_RATE:{...obs("HEART_RATE","104","/min"),id:"h0",measuredAt:"2026-12-12T06:55:00Z"}};
  if(p===`/api/clinical/longitudinal/${PATIENT}/${VISIT}/observations`){const c=url.searchParams.get("code"),o=VITALS[c];return json(200,{data:{observations:o?[o,...(EARLIER[c]?[EARLIER[c]]:[])]:[]}});}
  if(p===`/api/clinical/longitudinal/${PATIENT}/${VISIT}/summary`)return json(200,{resource:"summary",patientId:PATIENT,encounterId:VISIT,data:{encounterId:VISIT,revision:3,stage:"ACTIVE",onLeave:false,notes:0,observations:5}});
+ if(p==="/api/operations/auth/screen-lock")return json(200,{state:"active",person:DOCTOR,tag:"t",expiresIn:900});
  if(p===`/api/registry/proxy/read/${PATIENT}`)return json(200,{patientId:PATIENT,patientNumber:"SPH-0000123",legalName:"Hervé Fotsing",identityStatus:"VERIFIED",dateOfBirth:"1970-07-01",administrativeSex:"male"});
  if(p===`/api/clinical/triage/consultation/queue/${ENTRY}/triage`)return json(200,{patientId:PATIENT,encounterId:VISIT,signed:true,arrivalReason:"Fever and headache for 3 days",narrative:"Alert, warm to touch, no neck stiffness.",addenda:[],
   observations:[{code:"BODY_TEMPERATURE",value:38.4,unit:"°C",takenAt:"2026-12-12T07:58:00Z"},{code:"HEART_RATE",value:96,unit:"/min",takenAt:"2026-12-12T07:58:00Z"}]});
@@ -114,6 +115,7 @@ try{
  for(const [lang,width,height] of [["en",1440,1000],["en",1024,900],["fr",768,1000],["en",375,812],["fr",375,812]]){
   const page=await browser.newPage({viewport:{width,height}});
   const errors=[];page.on("pageerror",e=>errors.push(String(e)));
+  await page.context().addCookies([{url:"https://127.0.0.1",name:"__Host-synq_ops_csrf",value:"synthetic-session",secure:true}]);
   try{
    await page.goto(origin+"/?lang="+lang,{waitUntil:"domcontentloaded"});
    const card=page.locator("[data-patient-summary-card]");

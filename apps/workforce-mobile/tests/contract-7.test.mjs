@@ -120,3 +120,10 @@ test('the transport refusals are said in both languages', () => {
   for (const code of ['cancellation_approval_required', 'vehicle_not_qualified', 'driver_shift_not_authorized', 'patient_transfer_consent_required']) assert.ok(CODES[code]?.en && CODES[code]?.fr, code);
   assert.match(CODES.cancellation_approval_required.fr, /Retards et incidents/);
 });
+const insurance = (await app('src/drawn/wire/money.ts')).SCREENS;
+test('an insurance record written without a zone is shown on the hospital clock', async () => {
+  hospital({ 'GET insurance/insurance/registers/eligibility': [{ id: U(4), screen: 'eligibility', status: 'NEW', fields: { f0: 'Test Person', f1: 'Payer A', f2: 'P-1' }, version: 1, created_at: '2026-12-23 23:30:00.1' }], 'GET insurance/insurance/registers/preauth': [], 'GET operations/operations/M19/billing/config/currencies': [] });
+  const rows = await insurance['w-cover-checks'].list.load(ctx('insurance'));
+  const asked = rows[0].facts.find(([label]) => label.startsWith('Asked'))[1];
+  assert.match(asked, /24\/12\/2026.*00:30/);
+});

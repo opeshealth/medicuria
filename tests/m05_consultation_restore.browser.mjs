@@ -79,6 +79,7 @@ try{
   const page200=entries=>({entries,assignedPoints:1,hidden:0,truncated:false});
   // Everything the chart reads besides its own visit is out of this test: answered "not found", which each panel shows as its own state.
   await page.route(url=>url.pathname.startsWith("/api/"),r=>r.fulfill({status:404,json:{status:404,code:"not_found"}}));
+  await page.route(url=>url.pathname==="/api/operations/auth/screen-lock",r=>r.fulfill({json:{state:"active",person:ME,tag:"t",expiresIn:900}}));
   await page.route(url=>url.pathname.startsWith("/api/registry/proxy/read/"),r=>{const id=new URL(r.request().url()).pathname.split("/").pop();return r.fulfill({json:{patientId:id,legalName:id===P1?"Synthetic patient one":"Synthetic patient two"}});});
   await page.route(url=>/^\/api\/clinical\/longitudinal\/[^/]+\/[^/]+\/summary$/.test(url.pathname),r=>{
    const [, , , , patientId,encounterId]=new URL(r.request().url()).pathname.split("/");summaries.push(patientId+"/"+encounterId);

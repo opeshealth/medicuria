@@ -97,8 +97,14 @@ try{
  assert.equal(await code().inputValue(),"");assert.equal(await page.getByRole("button",{name:"Correct the selected diagnosis",exact:true}).isDisabled(),true);assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assertions++;
  // 5. An answer that is not an acknowledgement is not a save.
  await open();await enter();invalid=true;await save();await notice("The service gave no usable answer. Check the record before trying again.");assert.equal(await page.getByText("Saved.",{exact:true}).count(),0);assert.equal(await code().inputValue(),"SYN.1");assertions++;
- // 6. Sign-in loss, refusal or a missing record removes the form, the list and the unsaved-work guard.
- for(const denied of [401,403,404]){
+ // 6. A sign-in that ended keeps what was typed for the same person, unsaved; another person who takes the screen finds none of it.
+ await open();await enter();status=401;await save();await page.getByText(/Your sign-in has ended/).first().waitFor();
+ assert.equal(await code().inputValue(),"SYN.1");assert.equal(await page.getByText("Saved.",{exact:true}).count(),0);assert.equal(await guarded(),true,"the unsaved text is still guarded");
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent("medicuria:session-reset",{detail:{samePerson:false}})));
+ await page.waitForFunction(()=>!Array.from(document.querySelectorAll("input,textarea")).some(field=>/SYN\.1|Synthetic diagnosis/.test(field.value)));
+ assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assert.equal(await guarded(),false);assertions++;
+ // A refusal or a missing record removes the form, the list and the unsaved-work guard.
+ for(const denied of [403,404]){
   await open();await enter();assert.equal(await guarded(),true);status=denied;await save();await notice("synthetic_refusal");
   await code().waitFor({state:"detached"});assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assert.equal(await guarded(),false,"scope denial clears the unsaved navigation state");assertions++;
  }

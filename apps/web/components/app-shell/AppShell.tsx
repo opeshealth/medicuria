@@ -2,7 +2,7 @@
 import {useFacilityProfile} from "../../lib/facility-profile";
 import Link from "next/link";
 import {SupportLine,isHelpAddress} from "./SupportLine";
-import {usePathname,useRouter} from "next/navigation";
+import {usePathname,useRouter,useSearchParams} from "next/navigation";
 import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode,type MouseEvent as ReactMouseEvent} from "react";
 import catalog from "../../lib/app-shell/catalog.json";
 import roleNav,{dashboardProfile} from "../../lib/app-shell/role-nav.mjs";
@@ -150,7 +150,9 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const [open,setOpen]=useState(false);
  // The laboratory drawing's Menu button: on a desktop the sidebar can leave only its icons.
  const [iconsOnly,setIconsOnly]=useState(false);
- const [currentHref,setCurrentHref]=useState(pathname);
+ // With its query from the first render, also on the server: a page such as /workforce?desk=documents was marked "My work" until the scripts ran.
+ const firstQuery=useSearchParams()?.toString();
+ const [currentHref,setCurrentHref]=useState(firstQuery?pathname+"?"+firstQuery:pathname);
  const [headerHeight,setHeaderHeight]=useState(64);
  const [signOutError,setSignOutError]=useState(false);
  const [online,setOnline]=useState(true);

@@ -62,7 +62,10 @@ test("one installation command starts the hospital's file set, sets the alert re
  const install=read("deploy/synthetic/install-hospital.sh"),check=read("deploy/synthetic/check-links.sh");
  for(const f of ["compose.e2e.yaml","compose.staff-signin.yaml","compose.identity.yaml","set-urgent-alert-receivers.sh --apply","check-links.sh"])assert.ok(install.includes(f),f);
  assert.ok(install.indexOf("medicuria_stack_has_data")<install.indexOf("up-e2e.sh"),"a machine with data is refused first");
- assert.doesNotMatch(check,/docker (rm|stop|restart|compose)|psql/,"the check only reads");
+ assert.doesNotMatch(check,/docker (rm|stop|restart|compose)|\b(insert into|delete from|update medicuria|alter|drop|create|truncate)\b/i,"the check only reads");
+ const sessions=check.split("\n").filter(l=>/\bpsql\b/.test(l));
+ assert.ok(sessions.length===2&&sessions.every(l=>l.includes('-e PGOPTIONS="$READONLY"'))&&check.includes("READONLY='-c default_transaction_read_only=on'"),"and its database sessions cannot write");
+ assert.match(check,/notification_role_routes where status='ACTIVE'/,"receivers who do not work here are named");
  assert.match(read("deploy/synthetic/upgrade.sh"),/check-links\.sh/);
  // A new hospital never opens a job without a password, and a later update keeps it so.
  assert.match(install,/MEDICURIA_DEMO_LOGIN_FOR="\$\{MEDICURIA_DEMO_LOGIN_FOR:-reviewers\}" MEDICURIA_SYNTHETIC_DEMO_PERSONAS="\$\{MEDICURIA_SYNTHETIC_DEMO_PERSONAS:-0\}"/);

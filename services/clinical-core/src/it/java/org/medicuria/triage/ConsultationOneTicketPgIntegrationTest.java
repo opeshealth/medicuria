@@ -449,6 +449,13 @@ final class ConsultationOneTicketPgIntegrationTest {
   assertEquals(1,audited(ticket,"queue.critical_not_confirmed",unsaid));
   assertEquals(0,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND reason LIKE ?",ticket,"%"+stranger),"another patient's result is not recorded here");
   assertEquals(2,SafetyPgFixture.count("SELECT count(*) FROM lab_critical_notifications WHERE patient_id=? AND status='OPEN'",patient),"finishing acknowledges nothing");
+  // A phone that does not know the field finishes too, without a command id, and the audit says that nothing was confirmed.
+  UUID byPhone=entryId(send(NURSE,roomA,null));assertNotEquals(ticket,byPhone);
+  expect(act(DOCTOR,byPhone,"START",1,null),200,"IN_CONSULTATION");
+  expect(act(DOCTOR,byPhone,"COMPLETE",2,null),200,"COMPLETED");
+  assertEquals(1,audited(byPhone,"queue.critical_not_confirmed",seen));
+  assertEquals(1,audited(byPhone,"queue.critical_not_confirmed",unsaid));
+  assertEquals(0,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action='queue.critical_seen'",byPhone));
  }
 
  @Test void aPatientComesBackWithResultsAndIsSentOnWithoutANewArrival()throws Exception{

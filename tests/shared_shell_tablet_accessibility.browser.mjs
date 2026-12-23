@@ -45,7 +45,7 @@ try{
   const profile=path.join(temporary,"profile-"+zoom);await mkdir(path.join(profile,"Default"),{recursive:true});
   await writeFile(path.join(profile,"Default","Preferences"),JSON.stringify({partition:{default_zoom_level:{x:Math.log(zoom)/Math.log(1.2)}}}));
   context=await chromium.launchPersistentContext(profile,{headless:true,executablePath:process.env.CHROME_PATH||"C:/Program Files/Google/Chrome/Application/chrome.exe",viewport:null,locale:"en-US",args:["--window-size=1040,1000"]});
-  const page=context.pages()[0],errors=[];page.on("pageerror",error=>errors.push(error.name));
+  const page=context.pages()[0],errors=[];page.on("pageerror",error=>errors.push(error.name+": "+error.message));
   await page.route("https://tablet-shell.fixture/**",serve);
   await page.goto("https://tablet-shell.fixture/workforce/clinical-notes/clinical-workspace");
   await page.addStyleTag({content:globalCss});await page.addScriptTag({content:await readFile(path.join(temporary,"bundle.js"),"utf8")});
@@ -125,11 +125,19 @@ try{
    const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
    return {id:e.id||e.className,clear:r.top>=header-1&&r.bottom<=innerHeight+1&&(!nested.contains(e)||r.top>=box.top-1&&r.bottom<=box.bottom+1)&&(hit===e||e.contains(hit)),outline:style.outlineStyle!=="none"&&parseFloat(style.outlineWidth)>0};
   });
+  // The header's height is measured by the shell after it has drawn: wait until the measured height and the drawn height agree.
+  await focusPage.waitForFunction(()=>{
+   const height=document.querySelector("[data-shell-header]").getBoundingClientRect().height,told=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-top")),same=window.__headerHeight===height;
+   window.__headerHeight=height;return same&&(!told||Math.abs(told-height)<=1);
+  },null,{polling:100});
+  // Where things stand, for the message of a check that fails.
+  const place=()=>focusPage.evaluate(()=>{const e=document.activeElement,r=e.getBoundingClientRect(),h=document.querySelector("[data-shell-header]").getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+   return JSON.stringify({link:[r.left,r.top,r.right,r.bottom],header:[h.top,h.bottom],over:hit?.outerHTML.slice(0,160),scrollY,padding:getComputedStyle(document.documentElement).scrollPaddingBlockStart});});
   // Shift+Tab back to the skip link from scroll positions that put it beside, partly under and fully under the header.
   for(const scroll of [0,60,120,180]){
    await focusPage.evaluate(y=>{document.getElementById("row0").focus({preventScroll:true});scrollTo(0,document.getElementById("app-content").getBoundingClientRect().top+scrollY-document.querySelector("[data-shell-header]").getBoundingClientRect().height+y);},scroll);
    await focusPage.keyboard.press("Shift+Tab");
-   assert.deepEqual(await focused(),{id:"workstation-skip",clear:true,outline:true},`skip link is visible at ${width}px when scrolled ${scroll}px past the header`);
+   assert.deepEqual(await focused(),{id:"workstation-skip",clear:true,outline:true},`skip link is visible at ${width}px when scrolled ${scroll}px past the header: ${await place()}`);
   }
   // It reaches its destination, and the destination heading is not covered.
   await focusPage.keyboard.press("Enter");await focusPage.waitForFunction(()=>location.hash==="#content"&&document.activeElement?.id==="content");

@@ -190,7 +190,7 @@ function PrivacyContent({screen}:{screen:Screen}){
    const result=await call<{id:string;status:string;version:number}>("POST",route,{body});
    if(!result.ok){
     if(result.status===403)await refresh();
-    setError(failureText(lang,result.code));return;
+    setError(result.status===401?SIGN_IN_AGAIN[lang==="fr"?"fr":"en"]:failureText(lang,result.code));return;
    }
    await refresh();
    if(route==="directives"||route==="disclosures"||route==="cases"){setForm(blank);setTried(false);}

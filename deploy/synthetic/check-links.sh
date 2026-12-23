@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Lists the links between services that are missing on the running stack, in plain words. Reads only: it changes nothing and prints no secret.
 #   bash check-links.sh        exit 0 = every link is there, 3 = at least one is missing
+# It also names the lists of message receivers (role routes) on which nobody works here. That is a line to act on, not a missing link: such a message
+# goes to the holders of the role's jobs until an administrator corrects the list.
 # Each service says at its start which connection it has no settings for; this script reads those lines, and asks the pharmacy relay for its state.
 set -uo pipefail
 cd "$(dirname "$0")" || exit 2
@@ -35,6 +37,28 @@ elif ! docker exec "$id" sh -c '. /run/medicuria/service.env && java -Xmx128m -j
   lacks "Prescriptions wait too long on the way to the pharmacy" "look at the log of m13-feed-relay, and at Links between services on the System health page"
 fi
 [ -n "$(container m33-grant-sync)" ] || lacks "Rights given on Staff accounts do not reach the services" "start m33-grant-sync (compose.identity.yaml)"
+
+# Lists of receivers on which nobody works here now: the same rule as NotificationDeliveryService.listRoleRoutes. Two databases;
+# the server itself refuses any change in these sessions.
+READONLY='-c default_transaction_read_only=on'
+PG=${MEDICURIA_SYNTHETIC_PG:-}
+if [ -z "$PG" ]; then for x in pg-b pg-a postgres; do
+  id=$(container "$x"); [ -n "$id" ] || continue
+  [ "$(docker exec -e PGOPTIONS="$READONLY" -u postgres "$id" psql -h /var/run/postgresql -X -d postgres -qAt -c 'select pg_is_in_recovery()' 2>/dev/null </dev/null)" = f ] && { PG=$id; break; }
+done; fi
+ask() { docker exec -i -e PGOPTIONS="$READONLY" -u postgres "$PG" psql -h /var/run/postgresql -X -v ON_ERROR_STOP=1 -qAt -d "$1" -c "$2" 2>/dev/null </dev/null | tr -d '\r'; }
+OPS=${MEDICURIA_OPS_DB:-operations_synthetic_test}; SCHED=${MEDICURIA_SCHEDULING_DB:-scheduling_synthetic_test}
+if [ -z "$PG" ] || ! routes=$(ask "$OPS" "select role_key||'|'||cell_id||'|'||facility_id||'|'||array_to_string(resource_ids,',')||'|'||escalation_ref from medicuria_operations.notification_role_routes where status='ACTIVE' order by role_key"); then
+  echo "NOTE     the lists of message receivers were not checked: the database did not answer"
+else while IFS='|' read -r role cell fac resources asked; do
+  [ -n "$role" ] || continue
+  if ! people=$(ask "$SCHED" "select coalesce(string_agg(distinct staff_ref::text,','),'') from medicuria_schedule.roster_shifts where cell_id='$cell' and facility_id='$fac' and resource_id=any(string_to_array('$resources',',')::uuid[]) and revoked_at is null and starts_at<now()+interval '7 days' and ends_at>now()"); then
+    echo "NOTE     the receivers of $role were not checked: the rota did not answer"; continue; fi
+  case "$people|$asked" in "|staff:"*) people=${asked#staff:};; "|"*) continue;; esac
+  if ! here=$(ask "$OPS" "select count(*) from medicuria_operations.staff_job_holders h join medicuria_operations.workforce_grants g on g.cell_id=h.cell_id and g.facility_id=h.facility_id and g.actor_id=h.actor_id where h.cell_id='$cell' and h.facility_id='$fac' and h.actor_id=any(string_to_array('$people',',')::uuid[]) and h.active and h.ends_at>now() and g.active and g.valid_until>now()"); then
+    echo "NOTE     the receivers of $role were not checked: the list of staff did not answer"; continue; fi
+  [ "$here" != 0 ] || { echo "CORRECT  The list of receivers $role names nobody who works here"; echo "         its messages go to everybody who holds the job; correct the list on the notification settings page"; }
+done <<< "$routes"; fi
 
 if [ "$missing" = 0 ]; then echo "every link between the services is there"; exit 0; fi
 echo "$missing link(s) missing"; exit 3

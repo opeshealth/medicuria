@@ -5,11 +5,13 @@
 import { mx } from '../../../medicuria/gateway';
 import type { Ctx, DocData, FormWire, HomeWire, Option, Outcome, ScreenMap, Tone, WireField, WireRow } from '../types';
 import { hospitalToday, isoDate, join, num, showDate, showDateTime } from '../util';
+import { utcTime } from '../shared/office';
 import { PATIENT, amount, codeWords, currency, explain, missing, money, n, nameOf, onePatient, people, rawOf, readable, refuse, rowsOf, s, say, seg, short, type Rec } from './kit';
 
 const done = (message: string): Outcome => ({ kind: 'sent', message });
 type Screen = 'eligibility' | 'preauth' | 'tracking' | 'claims' | 'submissions' | 'appeals';
-const register = async (screen: Screen) => rowsOf(await mx.get('insurance', `insurance/registers/${screen}`, { limit: 100 }));
+/** The register writes its times without a zone ("2026-12-23 23:30:00.1"); they are UTC, as everywhere else. */
+const register = async (screen: Screen) => rowsOf(await mx.get('insurance', `insurance/registers/${screen}`, { limit: 100 })).map((c) => ({ ...c, created_at: utcTime(s(c.created_at)) }) as typeof c);
 const post = async (ctx: Ctx, path: string, body: Rec, key: string): Promise<Rec> => { try { return await mx.command<Rec>('insurance', 'POST', `insurance/${path}`, body, key); } catch (e) { return explain(e, ctx.lang); } };
 type Extra = { patientRef?: string; amountMinor?: number; currency?: string };
 /** A new record. Its written fields are what the register shows, so an amount is written in words too. */

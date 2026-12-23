@@ -2,7 +2,7 @@
  * in a dialog in front of the page; every way out (menu, another person, Back, a link of the page) asks before typed text is lost, a command in
  * flight cannot be sent twice, and nothing of one person is shown for another. No live patient integration. */
 import assert from "node:assert/strict";
-import {drawnFixture,defer,web} from "./drawn_browser_fixture.mjs";
+import {actOn,drawnFixture,defer,web} from "./drawn_browser_fixture.mjs";
 
 const SUBJECT="22222222-2222-4222-8222-222222222222",THREAD="11111111-1111-4111-8111-111111111111",OTHER="33333333-3333-4333-8333-333333333333",RELEASE="44444444-4444-4444-8444-444444444444";
 const BASE="/api/patient-portal/patient/";
@@ -65,7 +65,8 @@ try{
   }finally{gate.resolve();slotResultHold=null;}
  };
  const askSlot=async lang=>{
-  await page.locator("#main").getByRole("button",{name:lang==="fr"?"Demander un créneau":"Ask for a slot",exact:true}).click();
+  const ask=page.locator("#main").getByRole("button",{name:lang==="fr"?"Demander un créneau":"Ask for a slot",exact:true});
+  await actOn(ask,button=>button.click());
   await field("Service").selectOption("CARE");await field(lang==="fr"?"Jour":"Day",'input[type="date"]').fill("2026-12-01");
   await field(lang==="fr"?"Heure":"Time").fill("09:00");await field(lang==="fr"?"Heure au plus tard":"Latest time").fill("11:00");
  };
@@ -104,7 +105,7 @@ try{
  const openThread=async index=>{await page.locator("#main table.list-rows tbody tr").nth(index).getByRole("button",{name:"Ouvrir",exact:true}).click();await page.locator("#main").getByRole("button",{name:"Marquer comme lu",exact:true}).waitFor();};
  const reply=()=>page.locator("#main").getByRole("button",{name:"Répondre",exact:true}).click();
  await openThread(0);const read=page.waitForResponse(r=>r.request().method()==="POST"&&new URL(r.url()).pathname.endsWith("/read"));await page.locator("#main").getByRole("button",{name:"Marquer comme lu",exact:true}).click();await (await read).finished();assert.equal(commands().at(-1).path,BASE+"threads/"+THREAD+"/read");
- await reply();await field("Motif ou note").fill("SYNTHETIC UNSENT REPLY");postFailure=503;await submit("Répondre").click();await page.locator("dialog[open]").getByRole("alert").filter({hasText:"n’a pas été acceptée"}).waitFor();postFailure=0;
+ await reply();await field("Motif ou note").fill("SYNTHETIC UNSENT REPLY");postFailure=503;await submit("Répondre").click();await page.locator("dialog[open]").getByRole("alert").filter({hasText:"Le service est injoignable."}).waitFor();postFailure=0;
  assert.equal(await field("Motif ou note").inputValue(),"SYNTHETIC UNSENT REPLY");await press(menu("Mon travail"));await leave(false);assert.equal(await field("Motif ou note").inputValue(),"SYNTHETIC UNSENT REPLY");pass();
  await page.keyboard.press("Escape");await page.locator("dialog[open]").getByRole("button",{name:"Abandonner les modifications",exact:true}).click();await page.locator("dialog[open]").waitFor({state:"detached"});
  await page.locator("#main .crumb button").click();await openThread(1);await reply();assert.equal(await field("Motif ou note").inputValue(),"","a reply never moves to another conversation");
@@ -128,7 +129,7 @@ try{
  await press(menu("Messages"));await leave(true);await screen("S05");await write("SYNTHETIC NEWER DRAFT");slotsHold.resolve();const stale=await staleResponse;assert.equal(stale.status(),403);await stale.finished();slotsHold=null;await page.waitForTimeout(80);
  assert.equal(await field("Message").inputValue(),"SYNTHETIC NEWER DRAFT");assert.equal(await page.getByText(forbidden,{exact:true}).count(),0);pass();
  // 9. A failed send keeps the text; sending it again is the same command, so the hospital records one message.
- const before=commands().length;postFailure=503;await submit("Enregistrer").click();await page.locator("dialog[open]").getByRole("alert").filter({hasText:"n’a pas été acceptée"}).waitFor();
+ const before=commands().length;postFailure=503;await submit("Enregistrer").click();await page.locator("dialog[open]").getByRole("alert").filter({hasText:"Le service est injoignable."}).waitFor();
  assert.equal(await field("Message").inputValue(),"SYNTHETIC NEWER DRAFT");assert.equal(await menu("Mon travail").isDisabled(),false);
  postFailure=0;await submit("Enregistrer").click();await page.locator("dialog[open]").waitFor({state:"detached"});const [failed,again]=commands().slice(before);assert.equal(commands().length,before+2);assert.ok(failed.key);assert.equal(failed.key,again.key,"the retry reuses the Idempotency-Key");assert.deepEqual(failed.body,again.body);assert.equal(again.body.subject,null);pass();
  assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(key=>key!=="synq_lang")),[]);assert.ok(!page.url().includes(SUBJECT));pass();

@@ -302,7 +302,9 @@ export function PharmacyWorkbench({screen,records=true}:{screen:Screen;/** May r
    setNotice(r.data.stopConfirmationStatus==="PENDING"?t.pendingStop:t.ok);return true;
   }finally{pending.current=false;setBusy(false);}
  };
- useForgetOnNewPerson(()=>{intents.current={};setAttempt(n=>n+1);});
+ // Another person (or a sign-out): the step screen starts new, so no prescription, patient or typed value of the person before stays in its form.
+ const [person,setPerson]=useState(0);
+ useForgetOnNewPerson(()=>{intents.current={};opened.current=false;clearPharmacySelection();setNotice("");setAttempt(n=>n+1);setPerson(n=>n+1);});
  const num=screen.slice(4);
  const medicineName=useMedicineNames(t);
  const p:Props={t,get,post,busy,setNotice,notice};
@@ -316,7 +318,7 @@ export function PharmacyWorkbench({screen,records=true}:{screen:Screen;/** May r
   {blocked==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {!blocked&&reads.failure&&isOutage(reads.failure)&&<div role="alert"><RefusalState status={reads.failure.status} code={reads.failure.code}>
    {num!=="S02"&&<button type="button" disabled={busy||reads.reading} onClick={()=>setAttempt(n=>n+1)}><RotateCw {...I}/>{t.retryRead}</button>}</RefusalState></div>}
-  <ListReadContext.Provider value={reads}>{!blocked&&<fieldset key={screen} disabled={busy} className={styles.content}>
+  <ListReadContext.Provider value={reads}>{!blocked&&<fieldset key={screen+":"+person} disabled={busy} className={styles.content}>
   {detail&&<DrawnHost>
   {detail==="order"&&<PrescriptionDetailPage key={orderParam} orderRef={orderParam} lang={lang} get={get} medicine={medicineName} stateWord={v=>label(t,v)}/>}
   {detail==="medicine"&&<DrugDetailPage records={records} key={medicineParam} medicine={medicineParam} lang={lang} get={get} stateWord={v=>label(t,v)}/>}

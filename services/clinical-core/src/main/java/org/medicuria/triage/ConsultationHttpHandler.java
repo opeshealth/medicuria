@@ -11,7 +11,6 @@ import java.util.regex.Pattern;
 import org.medicuria.http.BearerAdmission;
 import org.medicuria.http.ClinicalResponse;
 import org.medicuria.longitudinal.LongitudinalHttpHandler;
-import org.medicuria.registration.PatientRegistryHttpHandler;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -176,7 +175,8 @@ public final class ConsultationHttpHandler implements HttpHandler {
    if(!read){
     byte[] raw=x.getRequestBody().readNBytes(4097);
     if(raw.length>4096){refuse(x,413,"invalid_request",rid);return;}
-    try{b=PatientRegistryHttpHandler.parse(raw);}catch(RuntimeException e){refuse(x,400,"invalid_request",rid);return;}
+    // The list is read only in the body of a ticket action; everywhere else a list is refused as before.
+    try{b=org.medicuria.http.StrictJson.parse(raw,16,400,Set.of(),entry==null?Set.of():Set.of("seenCriticalResults"));}catch(RuntimeException e){refuse(x,400,"invalid_request",rid);return;}
    }
    String query=uri.getRawQuery();
    var db=store.apply(a);

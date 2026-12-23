@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {drawnFixture,defer,web} from "./drawn_browser_fixture.mjs";
+import {actOn,drawnFixture,defer,web} from "./drawn_browser_fixture.mjs";
 
 const O="a1111111-1111-4111-8111-111111111111",O2="44444444-4444-4444-8444-444444444444",D="b2222222-2222-4222-8222-222222222222",D2="33333333-3333-4333-8333-333333333333";
 const S1="55555555-5555-4555-8555-555555555555",S2="66666666-6666-4666-8666-666666666666";
@@ -73,7 +73,7 @@ try{
  await release(O2);await row("DISPENSE_B").waitFor();assert.equal(await review().count(),1);pass();
  await page.evaluate(id=>window.__orderLoads[id](),O);await paint();assert.equal(await row("DISPENSE_B").count(),1);pass();
  // A delayed A read must never replace a newer matched B read.
- hold(O);const startA=started(O);await order().selectOption(O);await startA;await order().selectOption(O2);await row("DISPENSE_B").waitFor();await release(O);
+ hold(O);const startA=started(O);await order().selectOption(O);await startA;await actOn(order(),list=>list.selectOption(O2));await row("DISPENSE_B").waitFor();await release(O);
  assert.equal(await row("DISPENSE_A").count(),0);assert.equal(await row("DISPENSE_B").count(),1);pass();
  // An obsolete callback must not invalidate the current B request's ticket.
  await order().selectOption(O);await row("DISPENSE_A").waitFor();hold(O2);const pendingB=started(O2);await order().selectOption(O2);await pendingB;await page.evaluate(id=>window.__orderLoads[id](),O);await release(O2);await row("DISPENSE_B").waitFor();pass();
@@ -83,7 +83,16 @@ try{
  wrongScope=true;const wrong=complete(O2);await order().selectOption(O2);await settle(await wrong);await page.getByRole("status").filter({hasText:"Check the entered values."}).waitFor();assert.equal(await review().count(),0);assert.equal(await row("DISPENSE_A").count(),0);assert.equal(await row("DISPENSE_B").count(),0);wrongScope=false;pass();
  for(const code of [401,403,404]){
   await queue();await open("A");denial=code;const refused=page.waitForResponse(response=>response.status()===code&&new URL(response.url()).pathname===readOf(O2));
-  await order().selectOption(O2);await settle(await refused);assert.equal(await review().count(),0);assert.equal(await row("DISPENSE_A").count(),0);if(code!==404)await page.waitForFunction(()=>!document.querySelector("#pw-order"));denial=0;pass();
+  await order().selectOption(O2);await settle(await refused);assert.equal(await review().count(),0);assert.equal(await row("DISPENSE_A").count(),0);
+  // A sign-in that ended leaves the form open for the same person and says so; another person who takes the screen finds none of it. A refused role loses the form.
+  if(code===401){
+   await page.getByText(/Your sign-in has ended/).first().waitFor();assert.equal(await order().inputValue(),O2);
+   await page.locator("#pw-loc").fill("DRAFT_OF_THE_FIRST_PERSON");
+   await page.evaluate(()=>window.dispatchEvent(new CustomEvent("medicuria:session-reset",{detail:{samePerson:false}})));
+  }
+  if(code!==404)await page.waitForFunction(()=>!document.querySelector("#pw-order")||!document.querySelector("#pw-order").value);
+  if(code!==404){assert.doesNotMatch(await page.locator("body").innerText(),/SYNTHETIC [AB]/,"nothing of the prescription stays");assert.equal(await page.evaluate(()=>Array.from(document.querySelectorAll("input,select,textarea")).some(field=>/DRAFT_|PRODUCT_/.test(field.value))),false,"nothing of the form stays");}
+  denial=0;pass();
  }
  // Leaving while the read runs: its answer never reaches the next prescription.
  await queue();hold(O);const leaving=started(O);await take("A");await leaving;await queue();await release(O);await open("B");assert.equal(await row("DISPENSE_A").count(),0);assert.equal(await order().inputValue(),O2);pass();

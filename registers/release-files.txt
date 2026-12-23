@@ -331,6 +331,7 @@ services/clinical-core/db/migration/V1385__m10_handover_shift_check.sql
 services/clinical-core/db/migration/V1386__m11_critical_alert_stated_by_the_service.sql
 services/clinical-core/db/migration/V1387__m01_patient_search_limit_setting.sql
 services/clinical-core/db/migration/V1388__m11_m12_who_pays_later_triage_mark_and_newborn.sql
+services/clinical-core/db/migration/V1390__m08_m09_doses_controlled_and_second_person.sql
 services/clinical-core/db/migration/V140__m01_reviewed_unmerge.sql
 services/clinical-core/db/migration/V141__m07_nutrition_feed_projection.sql
 services/clinical-core/db/migration/V142__m07_nutrition_delivery_receipts.sql
@@ -559,6 +560,7 @@ services/clinical-core/db/runtime-authority/R1357__m08_medicine_compared_with_al
 services/clinical-core/db/runtime-authority/R1380__m01_patient_hospital_number_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R1385__m10_handover_shift_check_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R1388__m11_m12_who_pays_later_runtime_scope.sql
+services/clinical-core/db/runtime-authority/R1390__m08_m09_doses_controlled_and_second_person_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R140__m01_reviewed_unmerge_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R141__m07_nutrition_feed_projection.sql
 services/clinical-core/db/runtime-authority/R142__m07_nutrition_delivery_receipts.sql

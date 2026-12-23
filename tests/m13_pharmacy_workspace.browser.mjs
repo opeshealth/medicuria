@@ -59,10 +59,15 @@ try{
  assert.equal(await page.locator("#pw-product").inputValue(),"SYNTHETIC_PRODUCT");assert.equal(await page.locator("#pw-qty").inputValue(),"2");assert.equal(new URL(page.url()).search,"");pass();
  // A lost reply keeps the form; the retry carries the same Idempotency-Key and body, and the form is locked while it runs.
  await page.locator("#pw-loc").fill("SYNTHETIC_LOCATION");postFailure=503;await button("Reserve stock").click();
- await page.getByRole("status").filter({hasText:"Action refused"}).waitFor();await unlocked();assert.equal(await page.locator("#pw-loc").inputValue(),"SYNTHETIC_LOCATION");postFailure=0;
+ await page.getByRole("status").filter({hasText:"Action refused"}).waitFor();await unlocked();assert.equal(await page.locator("#pw-loc").inputValue(),"SYNTHETIC_LOCATION");
+ // A sign-in that ended keeps the form as well, unsaved, and the retry is still the same request.
+ postFailure=401;await button("Reserve stock").click();await page.getByText(/Your sign-in has ended/).first().waitFor();await unlocked();
+ assert.equal(await page.locator("#pw-loc").inputValue(),"SYNTHETIC_LOCATION");assert.equal(await page.getByText("Saved.",{exact:true}).count(),0);postFailure=0;
  postHold=defer();await button("Reserve stock").click();await locked();assert.equal(await page.locator("#pw-product").isDisabled(),true);assert.equal(await button("Reserve stock").isDisabled(),true);
  postHold.resolve();postHold=null;await unlocked();
- assert.deepEqual(commands().map(c=>c.route),["dispenses","dispenses"]);assert.ok(commands()[0].key);assert.equal(commands()[0].key,commands()[1].key,"the retry reuses the Idempotency-Key");assert.deepEqual(commands()[0].body,commands()[1].body);assert.equal(commands()[1].body.orderRef,O);pass();
+ assert.deepEqual(commands().map(c=>c.route),["dispenses","dispenses","dispenses"]);assert.ok(commands()[0].key);
+ for(const retry of commands().slice(1)){assert.equal(commands()[0].key,retry.key,"the retry reuses the Idempotency-Key");assert.deepEqual(commands()[0].body,retry.body);}
+ assert.equal(commands()[1].body.orderRef,O);pass();
  const shows=async id=>{await page.waitForFunction(([id,quantity])=>document.querySelector("#ph-id")?.value===id&&document.querySelector("#ph-q")?.value===quantity,[id,quantityOf(id)]);};
  // The dispense follows to the release review and to the handover.
  await follow(link("Review release").first());await link("Continue to handover").waitFor();assert.equal(await page.locator("#pr-id").inputValue(),D);pass();
@@ -76,9 +81,12 @@ try{
  await page.locator("#ph-id").selectOption(D);await answer(true);await page.waitForFunction(id=>document.querySelector("#ph-id")?.value===id&&!document.querySelector("#ph-r"),D);
  await page.locator("#ph-id").selectOption(D2);await shows(D2);readHold.resolve();readHold=null;await lateRead;await page.waitForTimeout(100);
  assert.equal(await page.locator("#ph-id").inputValue(),D2);assert.equal(await page.locator("#ph-q").inputValue(),"3");assert.equal(await page.locator("#ph-r").inputValue(),"");assert.equal(await page.getByText("SYNTHETIC_BATCH_A",{exact:false}).count(),0);pass();
- // Signed out: the record and its form are gone.
- await page.locator("#ph-r").fill("SYNTHETIC RECIPIENT");denial=401;await page.locator("#ph-id").selectOption(D);await answer(true);await closed();
- await page.getByText("Sign-in required",{exact:false}).first().waitFor();assert.equal(await page.locator("#ph-r").count(),0);assert.equal(await page.getByText("SYNTHETIC",{exact:false}).count(),0);pass();
+ // The sign-in ended while a record is read: the page stays open and says so, and a record that was not read is not shown.
+ // Another person who takes the screen finds nothing of either record.
+ await page.locator("#ph-r").fill("SYNTHETIC RECIPIENT");denial=401;await page.locator("#ph-id").selectOption(D);await answer(true);
+ await page.getByText(/Your sign-in has ended/).first().waitFor();assert.equal(await page.locator("#ph-r").count(),0);
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent("medicuria:session-reset",{detail:{samePerson:false}})));
+ await page.waitForFunction(()=>!document.body.innerText.includes("SYNTHETIC"));assert.equal(await page.locator("#ph-r").count(),0);pass();
  // An unknown release outcome offers only the check of that outcome: no second release and no handover.
  denial=0;status="CONSUME_PENDING";await go("M13-S03");await page.locator("#pr-id").selectOption(D);await button("Check the release outcome").waitFor();
  assert.equal(await button("Confirm the release").count(),0);assert.equal(await link("Continue to handover").count(),0);assert.match(await root().innerText(),/Outcome unknown: do not hand over/);

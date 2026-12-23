@@ -614,6 +614,8 @@ services:
     cap_drop: [ALL]
     ports: ["127.0.0.1:${MEDICURIA_SYNTHETIC_WEB_PORT:-13000}:3000"]
     environment:
+      # Setting web.staffAppDownload: empty = the usual address, an https address = the hospital's own copy, off = not offered.
+      MEDICURIA_STAFF_APP_URL: ${MEDICURIA_STAFF_APP_URL:-}
       # Identity bootstrap stays off: staff login therefore fails closed (503) in this stack.
       MEDICURIA_CLINICAL_API_ORIGIN: http://clinical-core:8480
       MEDICURIA_INSURANCE_API_ORIGIN: http://insurance-core:8120

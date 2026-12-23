@@ -336,7 +336,7 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
   try{
    const r=await fetch(base+"/observations?code="+encodeURIComponent(listCode.trim()),{credentials:"same-origin",cache:"no-store",redirect:"error"});
    if(ticket!==listEpoch.current||activeScope.current!==requested)return;
-   if(r.status===401){deny(r.status);return;}
+   if(r.status===401){setListPhase("login");deny(r.status);return;}
    if(r.status===403||r.status===404){deny(r.status);return;}
    if(r.status!==200){setListPhase("unavailable");return;}
    const j=await r.json();

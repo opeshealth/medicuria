@@ -1,18 +1,19 @@
 "use client";
 import {useEffect,useSyncExternalStore} from "react";
 import {facilityZone,showTime} from "../facility-profile";
+import type {DateStyle} from "../facility-format";
 import {imaging} from "./client";
 import {departmentDateTime} from "./date-format";
 
-/** The imaging settings a screen follows: whether a scan names its machine, and the department's date format. The service enforces the first. */
-type DepartmentSettings={machineRequired:boolean;dateLocale:string};
-const DEFAULTS:DepartmentSettings={machineRequired:false,dateLocale:""};
+/** The imaging settings a screen follows: whether a scan names its machine, whether a radiologist accepts each order first, and the department's date format. The service enforces the first two. */
+type DepartmentSettings={machineRequired:boolean;vettingRequired:boolean;dateLocale:string};
+const DEFAULTS:DepartmentSettings={machineRequired:false,vettingRequired:false,dateLocale:""};
 let current=DEFAULTS,reading:Promise<void>|null=null;
 const listeners=new Set<()=>void>();
 /** Taken from a settings answer; a value an older service does not send keeps its default. */
-export function adoptImagingSettings(answer:{machineRequired?:unknown;dateLocale?:unknown}|null|undefined):void{
- const next={machineRequired:answer?.machineRequired===true,dateLocale:typeof answer?.dateLocale==="string"?answer.dateLocale:""};
- if(next.machineRequired===current.machineRequired&&next.dateLocale===current.dateLocale)return;
+export function adoptImagingSettings(answer:{machineRequired?:unknown;vettingRequired?:unknown;dateLocale?:unknown}|null|undefined):void{
+ const next={machineRequired:answer?.machineRequired===true,vettingRequired:answer?.vettingRequired===true,dateLocale:typeof answer?.dateLocale==="string"?answer.dateLocale:""};
+ if(next.machineRequired===current.machineRequired&&next.vettingRequired===current.vettingRequired&&next.dateLocale===current.dateLocale)return;
  current=next;listeners.forEach(f=>f());
 }
 /** One read for the page; a failed one is tried again by the next screen. */
@@ -25,5 +26,5 @@ export function useImagingSettings():DepartmentSettings{
  useEffect(load,[]);
  return useSyncExternalStore(subscribe,()=>current,()=>DEFAULTS);
 }
-/** Date and time on imaging screens: the department's format when it chose one, else the hospital's. */
-export const imagingTime=(value:string|number|Date):string=>departmentDateTime(value,current.dateLocale,facilityZone())??showTime(value);
+/** Date and time on imaging screens: the department's format when it chose one, else the hospital's. A list leaves the name of the time zone out (style.noZone). */
+export const imagingTime=(value:string|number|Date,style?:DateStyle):string=>departmentDateTime(value,current.dateLocale,facilityZone())??showTime(value,style);

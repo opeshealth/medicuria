@@ -180,7 +180,7 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
   const csrf=headers["x-synq-ops-csrf"];
   const previous=pending;
   // The same person after signing in again repeats the same request; for anybody else it is forgotten.
-  if(previous&&previous.csrf!==csrf){const hands=await handsSince(previous.csrf,csrf,staff);if(hands==="wait"){setNotice("e401");return;}if(hands==="same")previous.csrf=csrf;}
+  if(previous&&previous.csrf!==csrf){const hands=await handsSince(previous.csrf,csrf,staff);if(sending.current)return;if(hands==="wait"){setNotice("e401");return;}if(hands==="same")previous.csrf=csrf;}
   if(previous&&previous.csrf!==csrf){setPending(null);setF(emptyArrival());setNotice("reconcile");return;}
   const request=previous??{body:JSON.stringify(body()),csrf};
   setPending(request);sending.current=true;setBusy(true);setNotice(null);

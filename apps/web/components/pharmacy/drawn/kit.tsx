@@ -4,9 +4,9 @@
  * the list (search, chips with counts, sortable columns, pages) and the right-hand drawer (#veil/#box). Markup and class order follow the
  * drawing so its own scoped sheet (Dw5) applies as drawn; only the app's section 6 changes are in pharmacy-drawn-overrides.module.css. Icons are Lucide (AGENTS.md section 6) in the Tabler icons' places.
  */
-import {SIGN_IN_AGAIN,stayOpen} from "../../../lib/ui/forget-on-new-person";
+import {SIGN_IN_AGAIN,stayOpen,useForgetOnNewPerson} from "../../../lib/ui/forget-on-new-person";
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
-import {createContext,useCallback,useContext,useEffect,useId,useMemo,useRef,useState} from "react";
+import {Fragment,createContext,useCallback,useContext,useEffect,useId,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {ArrowUpDown,Banknote,ChevronLeft,ChevronRight,House as HomeIcon,Lock as LockIcon,LogIn as LogInIcon,X,type LucideIcon} from "lucide-react";
 import {bff,uuid} from "../../../lib/clinical-bff";
@@ -149,6 +149,9 @@ export function PharmacyFrame({title:given,page,bare,children}:{title:string|rea
  const notice=useSavedNotice();
  const [blocked,setBlocked]=useState<Blocked>(""),[busy,setBusy]=useState(false);const intents=useRef<Record<string,string>>({});const pending=useRef(false);
  const opened=useRef(false);
+ // Another person (or a sign-out): the page starts new, so an open drawer and what was typed in it do not stay for them.
+ const [person,setPerson]=useState(0);
+ useForgetOnNewPerson(()=>{intents.current={};opened.current=false;setBlocked("");setPerson(n=>n+1);});
  const explain=useCallback((status:number,error:string)=>{if(status===401){if(opened.current){stayOpen("","signedout");notice.fail(SIGN_IN_AGAIN[lang==="fr"?"fr":"en"]);}else setBlocked("signedout");}else if(error==="module_not_authorized"||error==="cell_not_integrated")setBlocked("off");else if(status===403&&!ON_THE_FORM.test(error))setBlocked("notallowed");else if(status===0)setBlocked("offline");},[lang,notice.fail]);
  const outages=useRef(new Set<string>());
  const get=useMemo(()=>Object.assign(async<X,>(route:string)=>{const r=await bff<X>("pharmacy","GET",route);if(!r.ok&&mayReadAgain(r.status,r.error))outages.current.add(route);else outages.current.delete(route);if(r.ok){opened.current=true;setBlocked(b=>b==="offline"?"":b);return r.data;}explain(r.status,r.error);return null;},{mayRetry:(route:string)=>outages.current.has(route)}),[explain]);
@@ -165,7 +168,7 @@ export function PharmacyFrame({title:given,page,bare,children}:{title:string|rea
   const title=typeof given==="string"?given:say(given[0],given[1]);
  const main=blocked==="signedout"?<><h1 className={over.title}>{say("Signed out","Déconnecté")}</h1><Note tone="warn" icon={LockIcon}>{say("You are signed out.","Vous êtes déconnecté.")}</Note><Bar><B icon={LogInIcon} primary href="/login">{say("Sign in again","Se reconnecter")}</B></Bar></>
   :blocked==="notallowed"||blocked==="off"?<><h1 className={over.title}>{say("Not allowed","Non autorisé")}</h1><Note tone="danger" icon={LockIcon}>{blocked==="off"?say("Dispensing is not switched on in this hospital. An administrator switches it on.","La dispensation n’est pas activée dans cet hôpital. Un administrateur l’active."):say("This is not part of the pharmacist's work.","Ceci ne fait pas partie du travail du pharmacien.")}</Note><Bar><B icon={HomeIcon} primary href="/workforce">{say("Back to the dashboard","Retour au tableau de bord")}</B></Bar></>
-  :<>{bare?<h2>{title}</h2>:<h1 className={over.title}>{title}</h1>}{children}</>;
+  :<>{bare?<h2>{title}</h2>:<h1 className={over.title}>{title}</h1>}<Fragment key={person}>{children}</Fragment></>;
  return <LangContext.Provider value={lang==="fr"?"fr":"en"}><IoContext.Provider value={{get,post,busy,blocked,toast:notice.say,fail:notice.fail}}>
   <Dw5 className={over.host}><div lang={lang} data-pharmacy-page={page}>
    {blocked==="offline"&&<div className="ph-off" role="status">{say("Offline. You can read, but nothing can be changed until the server is back.","Hors ligne. Vous pouvez lire, mais rien ne peut être modifié avant le retour du serveur.")}</div>}

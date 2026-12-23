@@ -868,7 +868,7 @@ async function requestScan(at, s) {
   s.scan = true;
   return `${SCAN} requested with its safety questions answered; it is still on the page after it is opened again`;
 }
-/** The patient's row on the radiographer's arrival queue, chosen so that the side panel shows it. */
+/** The patient's row on the radiographer's arrival queue. */
 async function scanRow(page, s) {
   await go(page, ROUTES.scans);
   const row = page.locator("main table tbody tr").filter({ hasText: is(s.given) }).first();
@@ -876,7 +876,9 @@ async function scanRow(page, s) {
   await page.locator('main input[type="search"], main input[type="text"]').first().fill(s.given).catch(() => {});
   return await row.isVisible().catch(() => false) ? row : null;
 }
-async function pressCheckIn(page) {
+/** "Check in" on the row puts the order in the side panel, where the identity is confirmed. A patient without a booking is checked in the same way. */
+async function pressCheckIn(page, row) {
+  await row.getByRole("button", { name: "Check in", exact: true }).click({ timeout: 15000 });
   const form = page.locator("aside form").filter({ hasText: "Arrival and identity check" }).first();
   await form.waitFor({ timeout: 15000 });
   for (const box of (await form.locator('input[type="checkbox"]').all()).slice(0, 3)) await box.check();
@@ -885,16 +887,16 @@ async function pressCheckIn(page) {
 async function scanRefusedUnpaid(at, s) {
   need(s.scan, "no scan was requested");
   const page = at(await as(WHO.radiographer));
-  await until("\"Not paid\" on the scan", async () => { const row = await scanRow(page, s); return row && /Not paid/.test(await row.innerText()); }, 90000, 3000);
-  await refusedUnpaid(await pressCheckIn(page), page, "the check-in for the scan");
+  const row = await until("\"Not paid\" on the scan", async () => { const found = await scanRow(page, s); return found && /Not paid/.test(await found.innerText()) ? found : null; }, 90000, 3000);
+  await refusedUnpaid(await pressCheckIn(page, row), page, "the check-in for the scan");
   return "the arrival queue says Not paid; the check-in is refused";
 }
 async function scanCheckedIn(at, s) {
   need(s.scan, "no scan was requested");
   need(s.scanPaid || s.payLater, "the scan was not paid");
   const page = at(await as(WHO.radiographer));
-  await until("the scan in the arrival queue", () => scanRow(page, s), 60000, 3000);
-  await accepted(await pressCheckIn(page), "the check-in for the scan");
+  const row = await until("the scan in the arrival queue", () => scanRow(page, s), 60000, 3000);
+  await accepted(await pressCheckIn(page, row), "the check-in for the scan");
   return "the patient is let in for the scan " + (s.payLater ? "without payment" : "after the payment");
 }
 const scanPaid = async s => { const row = await scanRow(await as(WHO.radiographer), s); return s.scanPaid = Boolean(row && /Paid · not done yet/.test(await row.innerText())); };
