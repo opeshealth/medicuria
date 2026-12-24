@@ -1073,6 +1073,7 @@ services/operations-core/db/undo/U1396__m19_insurer_share_as_agreed.sql
 services/operations-core/db/undo/U1397__director_entry_refused.sql
 services/operations-core/db/undo/U1398__m22_a_recalled_batch_stays_held.sql
 services/operations-core/db/undo/U1399__m21_m23_who_confirms_the_papers.sql
+services/operations-core/db/undo/U1401__m27_second_person_for_a_move_is_a_setting.sql
 services/pharmacy-core/db/migration/V001__m13_foundation_governed_configuration_audit.sql
 services/pharmacy-core/db/migration/V002__m13_medication_stock_ledger.sql
 services/pharmacy-core/db/migration/V003__m13_dispensing_release_handover.sql

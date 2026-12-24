@@ -13,8 +13,10 @@ import {authorizeEncounterDisclosure} from "./encounter-disclosure-authorization
 const MAX_BODY=16384;
 const canonical=v=>validUuid(v)&&v===v.toLowerCase();
 const printable=(v,max=1000)=>typeof v==="string"&&v.trim().length>0&&v.length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v)&&(max>1000||!/[\n\r\t]/.test(v));
+// A clinical reason is written in a box of several lines, and the doctor's page puts the condition, vital signs and plan on lines of their own.
+const reasonText=v=>typeof v==="string"&&printable(v.replaceAll("\n"," "));
 const OPERATIONS=new Map([
- ["encounter.request_admission",{keys:["reason"],valid:i=>printable(i.reason),capabilities:[]}],
+ ["encounter.request_admission",{keys:["reason"],valid:i=>reasonText(i.reason),capabilities:[]}],
  ["encounter.approve_admission",{keys:[],valid:()=>true,capabilities:["encounter.admission.approve"]}],
  ["encounter.assign_clinician",{keys:["clinicianId"],valid:i=>canonical(i.clinicianId),capabilities:["encounter.assign"]}],
  ["encounter.propose_bed",{keys:["bedId"],valid:i=>canonical(i.bedId),capabilities:[]}],

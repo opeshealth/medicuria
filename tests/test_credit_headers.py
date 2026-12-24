@@ -1,6 +1,7 @@
 """The credit line tool: where the line goes, what is left alone, and that a second run changes nothing."""
 import ast
 import hashlib
+import os
 import subprocess
 import sys
 import tempfile
@@ -81,7 +82,9 @@ class Repository(unittest.TestCase):
             files["list.txt"] = hashlib.sha256(files["pinned.ts"]).hexdigest().encode() + b"  pinned.ts\n"
             for name, data in files.items():
                 (root / name).write_bytes(data)
-            git = lambda *a: subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a],
+            # Never the repository of the caller: a GIT_DIR left in the shell would send this trial commit into it.
+            env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+            git = lambda *a: subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a], env=env,
                                             cwd=root, check=True, capture_output=True)
             git("init", "-q"), git("add", "."), git("commit", "-qm", "t")
             (root / "pinned.ts").write_bytes(b"p(); // open edit\n")

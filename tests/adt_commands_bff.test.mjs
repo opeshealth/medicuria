@@ -60,6 +60,11 @@ test("a cross-origin or CSRF-less request never reaches the session or the servi
   const g=cell();assert.equal((await grant({staffId:STAFF,privilege:"ADMIT"},g,ALL,headers)).status,status);assert.equal(g.calls.length,0);
  }
 });
+test("an admission reason may have several lines: the doctor's page puts the condition and the plan under it",async()=>{
+ const reason="synthetic reason\nCondition: Stable\nPlan: observe",c=cell();
+ assert.equal((await send(command("encounter.request_admission",{reason}),c)).status,200);
+ assert.ok(c.calls.some(call=>JSON.stringify(call).includes("Condition: Stable")),"the whole text goes to the service");
+});
 test("refuses scope members, unknown operations and malformed inputs before any upstream call",async()=>{
  const bad=[
   command("encounter.approve_admission",{},{facilityId:staff.facilityId}),
