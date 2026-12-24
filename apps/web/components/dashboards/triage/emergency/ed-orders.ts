@@ -8,6 +8,7 @@
  */
 import {useEffect,useState} from "react";
 import {parseOrderSearch,type FoundOrder} from "../../../../lib/dashboards/order-search";
+import {readOrders,type OrdersRead} from "../../../../lib/triage/emergency-record.mjs";
 
 export const ORDER_OPEN_SCREEN={rx:"M08-S05",lab:"M11-S01",img:"M12-S01"} as const;
 export const NEW_ORDER_SCREEN={rx:"M08-S03",lab:"M11-S02",img:"M12-S02"} as const;
@@ -19,14 +20,15 @@ export function edOrdersUrl(patientId:string):string|null{
  return /^[0-9a-f-]{36}$/i.test(patientId)?"/api/beds/proxy/order-search?"+new URLSearchParams({patient:patientId.toLowerCase(),limit:"50"}).toString():null;
 }
 
-/** null while loading, "failed" when refused or unreadable. */
-export function useEdOrders(patientId:string|null,tick=0):FoundOrder[]|null|"failed"{
- const [v,setV]=useState<FoundOrder[]|null|"failed">(null);
- useEffect(()=>{const url=patientId?edOrdersUrl(patientId):null;setV(null);if(!url){setV("failed");return;}
+/** null while loading; a refusal, an ended session and a failed read are told apart, and so are the kinds the service left out. */
+export function useEdOrders(patientId:string|null,tick=0):OrdersRead<FoundOrder>|null{
+ const [v,setV]=useState<OrdersRead<FoundOrder>|null>(null);
+ useEffect(()=>{const url=patientId?edOrdersUrl(patientId):null;setV(null);if(!url){setV(readOrders(0,null,parseOrderSearch));return;}
   const ctl=new AbortController();
   void fetch(url,{headers:{Accept:"application/json"},credentials:"same-origin",signal:ctl.signal})
-   .then(r=>r.ok?r.json():null).then(b=>{const rows=parseOrderSearch(b);setV(rows?rows.filter(o=>o.patientId===patientId!.toLowerCase()):"failed");})
-   .catch(()=>{if(!ctl.signal.aborted)setV("failed");});
+   .then(async r=>{const body:unknown=await r.json().catch(()=>null);
+    if(!ctl.signal.aborted)setV(readOrders(r.status,body,b=>parseOrderSearch(b)?.filter(o=>o.patientId===patientId!.toLowerCase())??null));})
+   .catch(()=>{if(!ctl.signal.aborted)setV(readOrders(0,null,parseOrderSearch));});
   return()=>ctl.abort();},[patientId,tick]);
  return v;
 }

@@ -1,6 +1,6 @@
 # Patient portal
 
-**State:** Gated by Issue #71; switched on by the owner on 11 December. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. Contract covers part of the addresses. How the work goes, step by step: [workflow page](../../workflows/22-offline-and-phones.md). All modules: [module table](README.md).
 
 ## Purpose
 
@@ -39,16 +39,21 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (7 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `m18.portalCodes` | Portal relationships, scopes, services and care teams | none (entered at installation) |
-| `m18.facilityTimeZone` | Patient portal time zone (from Appointments and scheduling) | none (entered at installation) |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `m18.deathClosesAccess` | A recorded death closes the patient's portal account and the family's access | On | Yes |
+| `m18.facilityTimeZone` | Patient portal time zone (from M02) | none (entered by the hospital) | Yes |
+| `m18.patientAppointmentRequests` | Patients may ask for appointments | On | Yes |
+| `m18.phonePayments` | Patients may pay bills on the phone | Off | Yes |
+| `m18.portalCodes` | Portal relationships, scopes, services and care teams | none (entered by the hospital) | Yes |
+| `m18.portalOpen` | Patient portal open to patients | On | Yes |
+| `m18.resultsReleaseHours` | Release results to patients after (hours) | `72` | Yes |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | A portal account verified and activated by different people | `workflowRules.portal.account_activation_second_person` | Off | hardcoded | The front desk checks the identity document and activates. |
 | A proxy (third-party) access grant approved by a second person | `workflowRules.portal.proxy_grant_second_person` | On | hardcoded | Access by a third party to a patient's record. |
@@ -62,13 +67,12 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Gated by Issue #71; switched on by the owner on 11 December. portal-core (about 1,800 lines), 9 migrations, no contract (52 routes); the patient phone app exists.
+- Service: portal-core. Contract: 7 files, 37 operations, 33 with a described answer.
 - Acceptance: 0 of 53 items in `registers/acceptance/modules/patient-portal.json` are verified. Engineering accepted: no.
-- Issue #71: gated. The owner switched it on on 11 December; the independent review is still outstanding. It runs only with the enable flag and a real authorisation reference (see Traceability).
+- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
-- No OpenAPI contract.
 - The patient identity adapter and a consent policy are missing (Issue #71 inputs).
 - Account activation can need up to three people (see Settings).
 
@@ -83,7 +87,7 @@ None recorded.
 | Module ID | M18 |
 | File stem | patient-portal |
 | Issue #71 gate | `MEDICURIA_M18_ENABLED` and `MEDICURIA_M18_AUTHORIZATION_REF` |
-| Contracts (`contracts/openapi/`) | none |
+| Contracts (`contracts/openapi/`) | `medicuria-clinical-portal-consent-events-v1.yaml`, `medicuria-m18-portal-admin-v1.yaml`, `medicuria-m18-portal-care-family-v1.yaml`, `medicuria-m18-portal-death-marks-v1.yaml`, `medicuria-m18-portal-releases-v1.yaml`, `medicuria-m37-portal-consent-feed-v1.yaml`, `medicuria-portal-thread-files-v1.yaml` |
 | Screens | M18-S01, M18-S02, M18-S03, M18-S04, M18-S05, M18-S06, M18-S07, M18-S08, M18-S09 |
 | Requirement IDs (`registers/acceptance/specifications/patient-portal.json`) | M18-SPEC-LIFECYCLE, M18-UX-PERSONAS, M18-UX-WORKFLOW, M18-S01-FIELDS, M18-S01-ACTION, M18-S02-FIELDS, M18-S02-ACTION, M18-S03-FIELDS, M18-S03-ACTION, M18-S04-FIELDS, M18-S04-ACTION, M18-S05-FIELDS, M18-S05-ACTION, M18-S06-FIELDS, M18-S06-ACTION, M18-S07-FIELDS, M18-S07-ACTION, M18-S08-FIELDS, M18-S08-ACTION, M18-S09-FIELDS, M18-S09-ACTION, M18-FLOW-W09, M18-UX01, M18-UX02, M18-UX03, M18-UX04, M18-UX05, M18-UX06, M18-UX07, M18-UX08, M18-UX09, M18-UX10 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-W09 |

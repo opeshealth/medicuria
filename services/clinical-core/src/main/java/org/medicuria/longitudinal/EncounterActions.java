@@ -5,7 +5,8 @@ import java.util.*;
 import static org.medicuria.longitudinal.ClinicalCaseCore.*;
 import static org.medicuria.longitudinal.ClinicalActionInput.*;
 
-/** M04 encounter / ADT domain actions. Patient and facility identity originate only in the trusted Scope. */
+/** M04 encounter / ADT domain actions. Patient and facility identity originate only in the trusted Scope.
+ *  What is still open before a discharge (tests, results, medicines) is a read of its own, {@link OpenOrders}: it informs the doctor and never holds the discharge. */
 public final class EncounterActions {
     private EncounterActions(){}
     public static final List<String> OPERATIONS=List.of(
@@ -17,8 +18,15 @@ public final class EncounterActions {
        "encounter.record_leave", "encounter.record_return", "encounter.submit_discharge_plan",
        "encounter.authorize_discharge"
     );
+    /** Which steps the requester may finish alone at this facility (rules encounter.admission_second_person and encounter.transfer_second_person are off).
+     *  The requester still needs the right to approve or accept; the record names them as requester and the audit names who did each step. */
+    public record Alone(boolean admission,boolean transfer){public static final Alone NONE=new Alone(false,false);}
     public static Result run(ClinicalCaseCore engine,Scope scope,Actor actor,Command command,
                              String operation,Map<String,String> input){
+        return run(engine,scope,actor,command,operation,input,Alone.NONE);
+    }
+    static Result run(ClinicalCaseCore engine,Scope scope,Actor actor,Command command,
+                             String operation,Map<String,String> input,Alone alone){
         if(!OPERATIONS.contains(operation))throw new IllegalArgumentException("unknown encounter action");
         Map<String,String> in=switch(operation) {
             case "encounter.checkin" -> validateExact(input);
@@ -43,9 +51,9 @@ public final class EncounterActions {
             case "encounter.authorize_discharge" -> validateExact(input,"authority");
             default -> throw new IllegalArgumentException("unknown action");
         };
-        return engine.execute(scope,actor,command,"encounter.write",operation,canonical(in),s->apply(s,actor,command,operation,in));
+        return engine.execute(scope,actor,command,"encounter.write",operation,canonical(in),s->apply(s,actor,command,operation,in,alone));
     }
-    private static void apply(State s,Actor a,Command c,String op,Map<String,String> in){
+    private static void apply(State s,Actor a,Command c,String op,Map<String,String> in,Alone alone){
         switch(op){
             case "encounter.checkin" -> {require(s.stage==Stage.PLANNED&&s.checkedInAt==null);
                 s.checkedInAt=c.at();}
@@ -60,9 +68,12 @@ public final class EncounterActions {
             case "encounter.change_responsible" -> {require(s.stage==Stage.ACTIVE);
                 a.require("encounter.assign");var id=requiredId(in,"clinicianId");require(s.careTeam.contains(id));s.responsible=id;}
             case "encounter.request_admission" -> {require(s.stage==Stage.ACTIVE&&!s.admissionRequested);
-                s.admissionReason=required(in,"reason",1000);s.admissionRequested=true;s.admissionRequester=a.id();}
-            case "encounter.approve_admission" -> {require(s.stage==Stage.ACTIVE&&s.admissionRequested&&!s.admissionApproved);
-                a.require("encounter.admission.approve");forbid(a.id().equals(s.admissionRequester));s.admissionApproved=true;}
+                s.admissionReason=required(in,"reason",1000);s.admissionRequested=true;s.admissionRequester=a.id();
+                // No second person at this hospital: the doctor's request is the decision, and the bed can be given at once.
+                if(alone.admission()&&a.capabilities().contains("encounter.admission.approve"))s.admissionApproved=true;}
+            case "encounter.approve_admission" -> {// Alone: approving what is already approved changes nothing, so a screen or import that still sends both steps works.
+                require(s.stage==Stage.ACTIVE&&s.admissionRequested&&(!s.admissionApproved||alone.admission()));
+                a.require("encounter.admission.approve");if(!alone.admission())forbid(a.id().equals(s.admissionRequester));s.admissionApproved=true;}
             case "encounter.propose_bed" -> {require(s.stage==Stage.ACTIVE&&s.admissionApproved&&s.bedReservation==null);
                 // This is NOT a bed reservation or occupancy; external bed authority must provide cross-case atomic booking.
                 s.bedReservation=requiredId(in,"bedId");}
@@ -74,9 +85,10 @@ public final class EncounterActions {
                 s.location=required(in,"location",128);}
             case "encounter.request_transfer" -> {require(s.stage==Stage.ACTIVE&&!s.transferRequested);
                 s.transferDestination=requiredId(in,"destinationId");
-                s.transferRequested=true;s.transferAccepted=false;s.transferRequester=a.id();}
-            case "encounter.accept_transfer" -> {require(s.stage==Stage.ACTIVE&&s.transferRequested&&!s.transferAccepted);
-                a.require("encounter.transfer.accept");forbid(a.id().equals(s.transferRequester));s.transferAccepted=true;}
+                s.transferRequested=true;s.transferRequester=a.id();
+                s.transferAccepted=alone.transfer()&&a.capabilities().contains("encounter.transfer.accept");}
+            case "encounter.accept_transfer" -> {require(s.stage==Stage.ACTIVE&&s.transferRequested&&(!s.transferAccepted||alone.transfer()));
+                a.require("encounter.transfer.accept");if(!alone.transfer())forbid(a.id().equals(s.transferRequester));s.transferAccepted=true;}
             case "encounter.cancel_transfer" -> {require(s.stage==Stage.ACTIVE&&s.transferRequested);
                 s.transferRequested=false;s.transferAccepted=false;s.transferDestination=null;s.transferRequester=null;}
             case "encounter.record_accepted_transfer" -> {require(s.stage==Stage.ACTIVE&&s.transferRequested&&s.transferAccepted);

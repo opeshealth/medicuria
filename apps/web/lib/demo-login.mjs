@@ -250,6 +250,8 @@ const PRIMARY_ROLES=Object.freeze([...JOB_ROLES.filter(r=>!r.second),PORTAL_ROLE
 const byId=id=>SIGN_IN_ROLES.find(r=>r.id===id)??null;
 /** The sign-in page's list, grouped by drawing (owner 2026-12-19): only roles whose dashboard was drawn. */
 export const DRAWN_SIGN_IN_GROUPS=Object.freeze(drawnSignIn.drawings.map(d=>Object.freeze({drawing:d.drawing,en:d.en,fr:d.fr,roles:Object.freeze(d.roles.map(byId).filter(Boolean))})));
+/** The same roles, each job followed by its second person (an approval needs one). For "Switch account" of the reviewer. */
+export const withSecondPerson=roles=>roles.flatMap(r=>[r,JOB_ROLES.find(s=>s.second&&s.id===r.id+"-2")].filter(Boolean));
 /** Roles kept as accounts but not listed on the sign-in page, with the reason. */
 export const HIDDEN_SIGN_IN=Object.freeze({...drawnSignIn.hidden});
 /** What the sign-in page offers, in drawing order. */
@@ -262,6 +264,7 @@ export const DEMO_SIGN_IN_ROLES=Object.freeze([...new Set([...PRIMARY_ROLES,...P
  */
 export const NO_SIGN_IN=Object.freeze({
  programmesclinician:"grant-only persona folded into the Doctor and Specialist doctor job accounts (owner 18 Dec: doctors get health programmes)",
+ followupcare:"confidential HIV and tuberculosis follow-up right, in no job until the hospital gives it to one",
  labtechbench:"refusal test account (no facility access)",
  pharmacistdenied:"refusal test account (no clinical facility access)",
  portalpatient:"mobile patient portal account (signs in from the patient app)",
@@ -269,6 +272,7 @@ export const NO_SIGN_IN=Object.freeze({
  surgeryconfig:"legacy browser-lane persona holding m14:configure and m14:configure_approve",
  specialtyconfig:"legacy browser-lane persona holding m17:configure and m17:approve_config",
  claimsreviewer:"legacy browser-lane persona holding m20:adjudicate and m20:adjudicate_confirm",
+ departmenthead:"grant-only persona folded into every job that can be head of a department: the activity log of that department",
  queuedisplay:"waiting-room display account (signs in once on the display screen from the issuer account list, then opens /queue-display)",
 });
 /** The synthetic issuer's address. A stack that phones must reach serves the same synthetic issuer under its own web host
@@ -285,5 +289,14 @@ export function demoLoginEnabled(env){
  return env?.MEDICURIA_DEMO_LOGIN==="true"&&
   env?.MEDICURIA_OPS_OIDC_ISSUER?.replace(/\/$/,"")===syntheticIssuer(env)&&
   !env?.MEDICURIA_OIDC_ISSUER;
+}
+/**
+ * Who may use the one-click job sign-in while it is on (MEDICURIA_DEMO_LOGIN_FOR): "everyone" (also when nothing is set) or only the "reviewers"
+ * who signed in with their own password. Any other value counts as "reviewers", so a typing mistake closes the door instead of opening it.
+ * The issuer reads the same variable (deploy/synthetic/oidc-issuer/Issuer.java).
+ */
+export function demoReviewersOnly(env){
+ const who=env?.MEDICURIA_DEMO_LOGIN_FOR;
+ return who!==undefined&&who!=="everyone";
 }
 export function demoRole(id){return DEMO_SIGN_IN_ROLES.find(r=>r.id===id)??null;}

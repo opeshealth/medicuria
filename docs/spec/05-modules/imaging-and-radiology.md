@@ -1,6 +1,6 @@
 # Imaging and radiology
 
-**State:** Gated by Issue #71. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. Picture archive not connected. How the work goes, step by step: [workflow page](../../workflows/06-imaging.md). All modules: [module table](README.md).
 
 ## Purpose
 
@@ -38,27 +38,36 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (22 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `m12.config.SCHEDULING_RESOURCE` | Imaging rooms and devices | none (entered at installation) |
-| `m12.config.SCREENING_PROTOCOL` | Imaging screening questions | none (entered at installation) |
-| `m12.config.REPORT_TEMPLATE` | Radiology report templates | none (entered at installation) |
-| `m12.config.CRITICAL_FINDING_DEFINITION` | Critical finding definitions | none (entered at installation) |
-| `m12.pacs.worklistStationAeTitles` | Scanner AE title for each booked station | none (entered at installation) |
-| `m12.pacs.viewerUrl` | Viewer address | none (entered at installation) |
-| `m12.pacs.dicomwebUrl` | DICOMweb address | none (entered at installation) |
-| `m12.pacs.patientIdIssuer` | Issuer of patient numbers | none (entered at installation) |
-| `m12.pacs.launchSeconds` | Launch token (seconds) | `120` |
-| `m12.pacs.sessionSeconds` | Viewer session (seconds) | `900` |
-| `m12.pacs.worklistUrl` | Worklist service address | none (entered at installation) |
-| `m12.pacs.worklistZone` | Time zone of the scanners | none (entered at installation) |
-| `orderFlow.imagingWalkIn` | Imaging without an appointment | `true` |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `m12.acquisition.machineRequired` | The machine used must be named when a scan is recorded | Off | Yes |
+| `m12.config.CRITICAL_FINDING_DEFINITION` | Critical finding definitions | none (entered by the hospital) | Yes |
+| `m12.config.REPORT_TEMPLATE` | Radiology report templates | none (entered by the hospital) | Yes |
+| `m12.config.SCHEDULING_RESOURCE` | Imaging rooms and devices | none (entered by the hospital) | Yes |
+| `m12.config.SCREENING_PROTOCOL` | Imaging screening questions | none (entered by the hospital) | Yes |
+| `m12.display.dateLocale` | Date format of imaging screens (empty follows the user's language) | empty | Yes |
+| `m12.pacs.dicomwebUrl` | DICOMweb address | none (entered by the hospital) | Yes |
+| `m12.pacs.launchSeconds` | Launch token (seconds) | `120` | Yes |
+| `m12.pacs.patientIdIssuer` | Issuer of patient numbers | none (entered by the hospital) | Yes |
+| `m12.pacs.sessionSeconds` | Viewer session (seconds) | `900` | Yes |
+| `m12.pacs.viewerUrl` | Viewer address | none (entered by the hospital) | Yes |
+| `m12.pacs.worklistStationAeTitles` | Scanner AE title for each booked station | none (entered by the hospital) | Yes |
+| `m12.pacs.worklistUrl` | Worklist service address | none (entered by the hospital) | Yes |
+| `m12.pacs.worklistZone` | Time zone of the scanners | none (entered by the hospital) | Yes |
+| `m12.workflow.arrivalQuestionsRequired` | No scan before the safety questions are asked at arrival | Off | Yes |
+| `m12.workflow.onlyOrderingDoctorAcknowledges` | Only the ordering doctor may acknowledge | Off | Yes |
+| `m12.workflow.paymentBeforeScan` | Payment before the scan (never for emergencies) | On | Yes |
+| `m12.workflow.riskyScreeningSecondPerson` | A risky screening is reviewed by someone other than the requester | Off | Yes |
+| `m12.workflow.scanAfterArrival` | The scanning queue lists a patient only after check-in | On | Yes |
+| `m12.workflow.sonographerPreliminaryReports` | Sonographer writes preliminary echography reports | On | Yes |
+| `orderFlow.imagingWalkIn` | Imaging without an appointment | On | Yes |
+| `workflowRules.imaging.report_second_reader` | A second reader must verify an imaging report | Off | Yes |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | A report is verified by a second reader | `workflowRules.imaging.report_verifier_differs_from_author` | Off | hardcoded | A radiologist signs own report; second read for trainees only. |
 | A failed contrast or safety screening is reviewed by someone other than the requester | `workflowRules.imaging.screening_reviewer_differs` | On | hardcoded | Patient safety. |
@@ -77,14 +86,12 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Gated by Issue #71. Imaging code (about 1,900 lines), 11 migrations, route-list contract; a PACS compose file exists.
+- Service: clinical-core. Contract: 1 file, 47 operations, 0 with a described answer.
 - Acceptance: 0 of 49 items in `registers/acceptance/modules/imaging-and-radiology.json` are verified. Engineering accepted: no.
-- Issue #71: gated. Dark in production until the independent reviewer's reference is configured; on in the demo with a synthetic reference.
+- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
-- `imaging.critical_finding` has no consumer.
-- Single-radiologist hospitals cannot release reports today (second reader hardcoded; see Settings).
 - PACS and scheduling connections are installation inputs.
 
 ## Open decisions for the owner
@@ -98,7 +105,7 @@ None recorded.
 | Module ID | M12 |
 | File stem | imaging-and-radiology |
 | Issue #71 gate | `MEDICURIA_M12_ENABLED` and `MEDICURIA_M12_AUTHORIZATION_REF` |
-| Contracts (`contracts/openapi/`) | medicuria-m12-imaging-v1.json |
+| Contracts (`contracts/openapi/`) | `medicuria-m12-imaging-v1.json` |
 | Screens | M12-S01, M12-S02, M12-S03, M12-S04, M12-S05, M12-S06, M12-S07 |
 | Requirement IDs (`registers/acceptance/specifications/imaging-and-radiology.json`) | M12-SPEC-LIFECYCLE, M12-UX-PERSONAS, M12-UX-WORKFLOW, M12-S01-FIELDS, M12-S01-ACTION, M12-S02-FIELDS, M12-S02-ACTION, M12-S03-FIELDS, M12-S03-ACTION, M12-S04-FIELDS, M12-S04-ACTION, M12-S05-FIELDS, M12-S05-ACTION, M12-S06-FIELDS, M12-S06-ACTION, M12-S07-FIELDS, M12-S07-ACTION, M12-FLOW-W04, M12-PRINT-P05, M12-UX01, M12-UX02, M12-UX03, M12-UX04, M12-UX05, M12-UX06, M12-UX07, M12-UX08, M12-UX09, M12-UX10, M12-ARCH-001 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-W04, PLATFORM-P05 |

@@ -18,6 +18,7 @@ import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
 import qrcode from "qrcode-generator";
 import {Contact,ArrowLeftRight,BadgeCheck,Banknote,Briefcase,CalendarDays,Clock,FileSignature,FileText,Folder,GraduationCap,History,KeyRound,LayoutDashboard,Lock,LogOut,Pencil,Plane,ShieldCheck,SlidersHorizontal,Smartphone,User,UserRound,Users} from "lucide-react";
 import {call,hasActiveLicence,type Result} from "../../../../lib/hr/client";
+import {hireDateText} from "../../../../lib/hr/hire-date";
 import {facilityToday,useFacilityProfile} from "../../../../lib/facility-profile";
 import {useShellLanguage} from "../../../../lib/app-shell/lang-sync";
 import {ContactsForm} from "../../../profile/MyProfile";
@@ -33,6 +34,7 @@ import {showTime} from "../../../../lib/facility-profile";
 import {Btn,Drawer,Ic,Page,Pill,cx,type Lang} from "./Kit";
 import p from "./profile.module.css";
 import {parseSignIns} from "../../../../lib/identity-and-access/sign-ins.mjs";
+import {OwnStaffId} from "../../../profile/OwnStaffId";
 
 type Mine={linked:boolean;employment?:Employment;profile?:Contacts|null;credentials?:Credential[];pay?:Pay};
 type Tab="overview"|"job"|"qualifications"|"employment"|"timetable"|"attendance"|"leave"|"pay"|"training"|"documents"|"contact"|"security"|"preferences";
@@ -47,7 +49,7 @@ const T={
    pay:"Payslips",training:"Training",documents:"Documents",contact:"Contact & emergency",security:"Security",preferences:"Preferences"} as Record<Tab,string>,
   parts:"Parts of my profile",privTitle:"What I am allowed to do",sigTitle:"Signature & stamp",actTitle:"My activity",changePin:"Change PIN",lock:"Lock screen",signOut:"Sign out",record:"MEDICAL STAFF RECORD",staffId:"Staff ID",onDuty:"On duty",
   licenceActive:"Licence active",verify:"Scan to verify",qr:"QR code with the staff ID",mobile:"Mobile view",
-  mobileWhy:"Not connected yet: the phone app view of the profile is not built for the doctor.",
+  mobileWhy:"Not available yet: the phone app view of the profile is not available yet for the doctor.",
   personal:"Personal particulars",requestChange:"Request a change",surname:"Surname",otherNames:"Other names",sex:"Sex",dob:"Date of birth",nationality:"Nationality",
   idCard:"National identity card",telephone:"Telephone",address:"Home address",emergency:"Emergency contact",languages:"Languages",onFile:"On file",notRecorded:"Not recorded",
   appointment:"Appointment",position:"Position",department:"Department",grade:"Grade",employment:"Employment",joined:"Date joined",reportsTo:"Reports to",room:"Room",
@@ -66,7 +68,7 @@ const T={
    pay:"Bulletins",training:"Formation",documents:"Documents",contact:"Contact et urgence",security:"Sécurité",preferences:"Préférences"} as Record<Tab,string>,
   parts:"Parties de mon profil",privTitle:"Ce que je suis autorisé à faire",sigTitle:"Signature et cachet",actTitle:"Mon activité",changePin:"Changer le code PIN",lock:"Verrouiller l’écran",signOut:"Se déconnecter",record:"DOSSIER DU PERSONNEL MÉDICAL",staffId:"Matricule",onDuty:"En service",
   licenceActive:"Autorisation valide",verify:"Scanner pour vérifier",qr:"Code QR contenant le matricule",mobile:"Vue mobile",
-  mobileWhy:"Pas encore relié : la vue téléphone du profil n’est pas construite pour le médecin.",
+  mobileWhy:"Pas encore disponible : la vue téléphone du profil n’est pas encore disponible pour le médecin.",
   personal:"État civil",requestChange:"Demander une modification",surname:"Nom",otherNames:"Prénoms",sex:"Sexe",dob:"Date de naissance",nationality:"Nationalité",
   idCard:"Carte nationale d’identité",telephone:"Téléphone",address:"Adresse du domicile",emergency:"Personne à prévenir",languages:"Langues",onFile:"Enregistré",notRecorded:"Non renseigné",
   appointment:"Affectation",position:"Poste",department:"Service",grade:"Grade",employment:"Emploi",joined:"Date d’entrée",reportsTo:"Rend compte à",room:"Salle",
@@ -178,10 +180,10 @@ export function DoctorProfile(){
  </>;
  if(!state)return <Page data-drawn-doctor="profile">{head}<p role="status">{t.reading}</p></Page>;
  if(!state.ok)return <Page data-drawn-doctor="profile">{head}<LoadFailure failure={state} lang={L} onRetry={()=>{setState(null);reload();}}/></Page>;
- if(!emp)return <Page data-drawn-doctor="profile">{head}<p role="status">{t.notLinked}</p></Page>;
+ if(!emp)return <Page data-drawn-doctor="profile">{head}<OwnStaffId lang={L}/><p role="status">{t.notLinked}</p></Page>;
  /** Shown in Overview and in Job & permissions; one tab is drawn at a time, so its id stays single. */
  const appointment=<Sheet icon={CalendarDays} title={t.appointment} id="dp-appointment">
-    <Facts t={t} rows={[[t.position,emp.positionTitle],[t.department,emp.departmentName],[t.grade,null],[t.employment,label(emp.status,L)],[t.joined,day(emp.hireDate)],
+    <Facts t={t} rows={[[t.position,emp.positionTitle],[t.department,emp.departmentName],[t.grade,null],[t.employment,label(emp.status,L)],[t.joined,hireDateText(emp,L==="fr",day)],
      [t.reportsTo,null],[t.room,(c?.consultationPoints??[]).join(", ")||null],[t.extension,null],[t.onCall,null]]}/>
    </Sheet>;
  const activityList=<Sheet icon={History} title={t.actTitle} id="dp-activity"><table className="list-rows"><caption><Missing why={t.activityWhy}/></caption>

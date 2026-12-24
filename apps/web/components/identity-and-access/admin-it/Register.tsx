@@ -4,6 +4,8 @@
  * the service named in bindings.ts; a register with no list says "Not connected" with the reason, and a step with no service keeps its form
  * but its Save stays off. Nothing is shown that was not read.
  */
+import {useSavedNotice} from "../../ui/SavedNotice";
+import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useEffect,useMemo,useState,type ReactNode} from "react";
 import {Dw15} from "../../drawn/Dw15";
@@ -12,25 +14,38 @@ import {BINDINGS,UNCONNECTED,type Values} from "../../../lib/identity-and-access
 import {SPEC} from "../../../lib/identity-and-access/admin-it/spec";
 import {attachFile,correctRecord,fileHref,readTrail,trailLines,type Trail} from "../../../lib/identity-and-access/admin-it/record-trail";
 import {showTime} from "../../../lib/facility-profile";
+import {pageOf} from "../../../lib/list-output";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
-import {actLabel,actsFor,bi,canCreate,csvText,fieldLabel,registerText,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
+import {actLabel,actsFor,bi,canCreate,csvText,fieldLabel,LIST_PAGE,readerWords,registerText,savedWord,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
 import type {ActDef,ScreenDef,ToolDef} from "../../../lib/identity-and-access/admin-it/spec-types";
 import {FormDialog,type FormSpec} from "./FormDialog";
+import {OlderFormsButton} from "./OlderForms";
 import {pageHref} from "./nav";
-import {Btn,Card,Empty,Head,Ico,Kv,NotConnected,PhaseMessage,Pill,Timeline,Toast,cx,stateText} from "./ui";
+import {Btn,Card,Empty,Head,Ico,Kv,NotConnected,Pages,PhaseMessage,Pill,Timeline,Toast,stateText} from "./ui";
 import {useAdminData,type AdminData} from "./useAdminData";
 import css from "./admin-it.module.css";
 
 type Dlg=FormSpec|null;
 
+/**
+ * The drawing's second-person rule on screen: a step marked "second" is shown disabled, with "Another person must do this.", to the person
+ * who did the record's last step (its latest history line, or its requester when there is no history yet). The names are compared as shown,
+ * so this only helps the viewer; the service still refuses anyone deciding their own request, whatever the screen shows.
+ */
+function secondBlocked(a:ActDef,r:Row,user:string|null|undefined):boolean{
+ if(!a.second||!user)return false;
+ const last=r.log.length?r.log[r.log.length-1].by:(r.by??"");
+ return !!last&&last===user;
+}
+const anotherPerson=(lang:"en"|"fr")=>lang==="fr"?"Une autre personne doit le faire.":"Another person must do this.";
+
 /** The forms and tools of a register, shared by its list and its record page. */
 function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Record<string,unknown>[]){
  const {lang,ctx}=data,t=TEXT[lang];
  const [dlg,setDlg]=useState<Dlg>(null);
- const [toast,setToast]=useState("");
+ const notice=useSavedNotice(),say=notice.say;
  const binding=BINDINGS[page];
  const why=bi(binding?.why??UNCONNECTED[page],lang)||(lang==="fr"?"Aucun service n’enregistre encore cette étape.":"No service records this step yet.");
- const say=(m:string)=>{setToast(m);window.setTimeout(()=>setToast(""),3000);};
  const base=(title:string,submit:string,x:Partial<FormSpec>):FormSpec=>({title,submit,fields:[],wire:null,why,...x});
  const create=()=>{const make=binding?.create;setDlg(base(lang==="fr"?s.create!.fr:s.create!.en,t.save,{fields:[...s.f,...(make?.add??[])],
   create:make?async(values,c)=>{const bad=make.check?.(values as Values,c);if(bad)return {ok:false as const,code:bad};const r=await make.run(values as Values,c);return r.ok?{ok:true as const,text:t.done}:{ok:false as const,code:r.code};}:undefined}));};
@@ -39,7 +54,10 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
  /* Record pages (V1240): a correction and an attachment are added to the record's history in the operations service. */
  const [trailVersion,setTrailVersion]=useState(0);
  const correct=(row:Row)=>setDlg(base(t.correct,t.save,{subject:row.title,fields:s.f,reason:true,reasonLabel:t.correctReason,row,
-  wire:{run:async(r,v)=>{const x=await correctRecord(page,r.key,v,typeof v.why==="string"?v.why:"");if(x.ok)setTrailVersion(n=>n+1);return x;}}}));
+  wire:{run:async(r,v)=>{
+   /* The drawing refuses a correction that changes nothing: the history can never be edited, so an empty correction line would stay for ever. */
+   if(!s.f.some(f=>savedWord(f,String(v[f.k]??"").trim(),lang)!==String(r.v[f.k]??"").trim()))return {ok:false,code:"nothing_changed"};
+   const x=await correctRecord(page,r.key,v,typeof v.why==="string"?v.why:"");if(x.ok)setTrailVersion(n=>n+1);return x;}}}));
  const attach=(row:Row,maxBytes?:number)=>setDlg(base(t.attachAFile,t.attach,{subject:row.title,fields:[{k:"file",en:"File",fr:"Fichier",type:"file",opts:"",req:true}],row,
   wire:{noReason:true,run:async(r,v)=>{const f=v.file;if(!(f instanceof File))return {ok:false,code:"file"};const x=await attachFile(page,r.key,f,maxBytes);if(x.ok)setTrailVersion(n=>n+1);return x;}}}));
  const tool=(x:ToolDef)=>{
@@ -54,13 +72,16 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
  };
  const node=<>
   {dlg&&<FormDialog spec={dlg} lang={lang} ctx={ctx} onClose={()=>setDlg(null)} onDone={m=>{setDlg(null);say(m);void data.reload();}}/>}
-  <Toast message={toast}/>
+  <Toast notice={notice}/>
  </>;
  void role;
  return {create,act,correct,attach,tool,node,say,trailVersion};
 }
 
-export function RegisterPage({page,role,record,below}:{page:string;role:RoleKey;record?:string|null;below?:ReactNode}){
+/** Steps the account page above already carries for an account prepared on screen: its approval and its jobs. */
+const ABOVE=["send","ok","no","roles"];
+/** `under`: shown below the account page, with the steps only this register has (suspend, reopen, close, recovery code, correction, files, history). */
+export function RegisterPage({page,role,record,below,user,under}:{under?:boolean;page:string;role:RoleKey;record?:string|null;below?:ReactNode;user?:string|null}){
  const s=SPEC.screens[page];
  const data=useAdminData([page]);
  const router=useRouter();
@@ -75,8 +96,8 @@ export function RegisterPage({page,role,record,below}:{page:string;role:RoleKey;
  const row=record?rows.find(r=>r.key===record):undefined;
  return <>
   <Dw15 className={css.root}>
-  {record&&row?<RecordView s={s} page={page} role={role} row={row} data={data} forms={forms} preview={preview} onBack={()=>router.push(pageHref(page))}/>
-   :<ListView s={s} page={page} role={role} data={data} rows={rows} phase={read.phase} forms={forms} preview={preview} name={name} why={why}
+  {record&&row?<RecordView s={s} page={page} role={role} user={user} row={row} data={data} forms={forms} preview={preview} under={under} onBack={()=>router.push(pageHref(page))}/>
+   :under?null:<ListView s={s} page={page} role={role} user={user} data={data} rows={rows} phase={read.phase} forms={forms} preview={preview} name={name} why={why}
      onOpen={r=>router.push(pageHref(page,r.key))}/>}
   {forms.node}{preview.node}
   <span className="visually-hidden" aria-live="polite">{record&&!row&&read.phase==="ready"?t.nothing:""}</span>
@@ -85,16 +106,19 @@ export function RegisterPage({page,role,record,below}:{page:string;role:RoleKey;
  </>;
 }
 
-function ListView({s,page,role,data,rows,phase,forms,preview,name,why,onOpen}:{s:ScreenDef;page:string;role:RoleKey;data:AdminData;rows:Row[];phase:string;forms:ReturnType<typeof useForms>;
+function ListView({s,page,role,user,data,rows,phase,forms,preview,name,why,onOpen}:{s:ScreenDef;page:string;role:RoleKey;user?:string|null;data:AdminData;rows:Row[];phase:string;forms:ReturnType<typeof useForms>;
  preview:ReturnType<typeof usePreview>;name:string;why:string;onOpen:(r:Row)=>void}){
  const {lang}=data,t=TEXT[lang];
- const [tab,setTab]=useState("");const [q,setQ]=useState("");const [sort,setSort]=useState("");
+ const [tab,setTab]=useState("");const [q,setQ]=useState("");const [sort,setSort]=useState("");const [shownPage,setPage]=useState(0);
+ useEffect(()=>{setPage(0);},[page,tab,q,sort]);
  const cols=s.f.slice(0,s.show);
  const states=useMemo(()=>[...new Set(rows.map(r=>r.st))],[rows]);
  const active=tab&&states.includes(tab)?tab:"";
  const term=q.trim().toLowerCase();
  let shown=rows.filter(r=>(!active||r.st===active)&&(!term||registerText(s,r,lang).includes(term)));
  if(sort==="name")shown=[...shown].sort((a,b)=>(a.title??"").localeCompare(b.title??""));
+ // The screen shows one page of the list; the search, the file and the paper take the whole list.
+ const at=pageOf(shown,shownPage,LIST_PAGE);
  const head=[...cols.map(c=>fieldLabel(c,lang)),t.state];
  const cell=(r:Row,f:typeof cols[number])=>r.v[f.k]||"";
  const table=()=>({columns:head,rows:shown.map(r=>[...cols.map(c=>cell(r,c)),stateText(r.st,lang)])});
@@ -102,14 +126,19 @@ function ListView({s,page,role,data,rows,phase,forms,preview,name,why,onOpen}:{s
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csvText(head,table().rows)],{type:"text/csv;charset=utf-8"}));a.download=page+".csv";a.click();URL.revokeObjectURL(a.href);forms.say(t.exportDone);
  };
  const acts=<>
-  {canCreate(s,role)&&<Btn primary label={lang==="fr"?s.create!.fr:s.create!.en} icon="plus" haspopup onClick={forms.create}/>}
+  {/* A person whose job may not read this list is not offered to add to it; asking for access is meant for exactly that person. */}
+  {canCreate(s,role)&&(phase!=="forbidden"||page==="requests")&&<Btn primary label={lang==="fr"?s.create!.fr:s.create!.en} icon="plus" haspopup onClick={forms.create}/>}
   {s.tools.map(x=><Btn key={x.id} label={lang==="fr"?x.fr:x.en} icon={x.icon} haspopup onClick={()=>forms.tool(x)}/>)}
+  <OlderFormsButton lang={lang}/>
  </>;
  const ready=phase==="ready";
  return <>
   <Head icon={s.icon} title={name} sub={bi(s.sub,lang)} acts={acts} id="admin-it-h"/>
   {s.note&&<div className="crit" role="alert"><Ico name="alert-triangle"/><div><b>{t.rule}</b><span>{bi(s.note,lang)}</span></div></div>}
   {phase==="none"&&<NotConnected lang={lang} text={t.notConnectedList} why={why}/>}
+  {ready&&data.reads[page]?.stepsUnread&&<p className="fnote" role="status">{data.reads[page].stepsUnread==="forbidden"
+   ?lang==="fr"?"Cette liste montre ce que le service a enregistré. Les suites notées à la main sur un dossier sont lues par l’administrateur informatique : demandez-lui si un dossier a été clos ainsi.":"This list shows what the service recorded. Follow-ups noted by hand on a record are read by the IT administrator: ask them whether a record was closed that way."
+   :lang==="fr"?"Les étapes enregistrées sur ces dossiers n’ont pas pu être lues ; un état peut avoir changé depuis.":"The steps recorded on these records could not be read; a state may have changed since."}</p>}
   <div className="cx-card">
    {states.length>1&&<div className="cx-chips" role="group" aria-label={name}>
     {[["",t.all,rows.length] as const,...states.map(k=>[k,stateText(k,lang),rows.filter(r=>r.st===k).length] as const)].map(([k,l,n])=>
@@ -118,21 +147,23 @@ function ListView({s,page,role,data,rows,phase,forms,preview,name,why,onOpen}:{s
    <div className="cx-bar fil">
     <label className="cx-search"><Ico name="search"/><input type="search" value={q} maxLength={80} placeholder={t.search} aria-label={t.searchLabel} disabled={!ready} onChange={e=>setQ(e.target.value)}/></label>
     <label className="fsel">{t.sort}<select value={sort} disabled={!ready} onChange={e=>setSort(e.target.value)}><option value="">{t.asListed}</option><option value="name">{t.byName}</option></select></label>
-    <span className="cx-count">{shown.length} / {rows.length}</span>
+    <span className="cx-count">{at.pages>1?`${at.from}–${at.to} / ${shown.length}`:`${shown.length} / ${rows.length}`}</span>
    </div>
    {shown.length?<div className="cx-tb"><table className="list-rows"><caption className="visually-hidden">{name}</caption>
     <thead><tr>{head.map((c,i)=><th key={i} scope="col">{c}</th>)}<th scope="col"><span className="visually-hidden">{t.open}</span></th></tr></thead>
-    <tbody>{shown.map(r=>{
+    <tbody>{at.rows.map(r=>{
      const list=actsFor(s,r,role);const first=list[0];
      return <tr key={r.key} className={r.urgent?css.urgRow:undefined}>
-      {cols.map((c,i)=><td key={c.k} data-l={fieldLabel(c,lang)}><div>{i?(cell(r,c)||"—"):<b>{cell(r,c)||r.title||"—"}</b>}</div></td>)}
+      {cols.map((c,i)=><td key={c.k} data-l={fieldLabel(c,lang)}><div>{i?((r.short?.[c.k]??cell(r,c))||"—"):<b>{cell(r,c)||r.title||"—"}</b>}</div></td>)}
       <td data-l={t.state}><div><Pill code={r.st} lang={lang}/></div></td>
       <td><div>
        <Btn label={t.open} icon="eye" onClick={()=>onOpen(r)}/>
-       {first&&<Btn primary label={actLabel(first,lang)+(BINDINGS[page]?.acts?.[first.id]?.recordOnly?" — "+t.recordOnly:"")} icon={first.icon} haspopup onClick={()=>forms.act(first,r)}/>}
+       {first&&<Btn primary label={actLabel(first,lang)+(BINDINGS[page]?.acts?.[first.id]?.recordOnly?" — "+t.recordOnly:"")} icon={first.icon} haspopup
+        disabled={secondBlocked(first,r,user)} title={secondBlocked(first,r,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(first,r)}/>}
       </div></td></tr>;})}</tbody></table></div>
-    :phase!=="ready"&&phase!=="none"?<PhaseMessage bare phase={phase as never} lang={lang} onRetry={()=>void data.reloadAll()}/>
-    :<Empty text={ready?t.nothing:t.notConnectedList}/>}
+    :phase!=="ready"&&phase!=="none"?<PhaseMessage bare phase={phase as never} lang={lang} holder={readerWords(page,lang)} onRetry={()=>void data.reloadAll()}/>
+    :<Empty text={ready?(!rows.length&&bi(BINDINGS[page]?.none,lang)||t.nothing):t.notConnectedList} icon={ready&&!rows.length&&BINDINGS[page]?.none?"info":undefined}/>}
+   <Pages at={at} total={shown.length} go={setPage} lang={lang}/>
   </div>
   <div className="listtools">
    <Btn label={t.export} icon="download" disabled={!shown.length} onClick={exportCsv}/>
@@ -141,31 +172,38 @@ function ListView({s,page,role,data,rows,phase,forms,preview,name,why,onOpen}:{s
  </>;
 }
 
-function RecordView({s,page,role,row,data,forms,preview,onBack}:{s:ScreenDef;page:string;role:RoleKey;row:Row;data:AdminData;forms:ReturnType<typeof useForms>;preview:ReturnType<typeof usePreview>;onBack:()=>void}){
+function RecordView({s,page,role,user,row,data,forms,preview,onBack,under}:{under?:boolean;s:ScreenDef;page:string;role:RoleKey;user?:string|null;row:Row;data:AdminData;forms:ReturnType<typeof useForms>;preview:ReturnType<typeof usePreview>;onBack:()=>void}){
  const {lang}=data,t=TEXT[lang];
  const name=bi(s.n,lang);
- const acts=actsFor(s,row,role);
+ const acts=actsFor(s,row,role).filter(a=>!under||!ABOVE.includes(a.id));
  const title=row.title||row.v[s.f[0].k]||"—";
  const [trail,setTrail]=useState<Trail|null>(null);
  useEffect(()=>{let live=true;void readTrail(page,row.key).then(r=>{if(live)setTrail(r.ok?r.trail:null);});return ()=>{live=false;};},[page,row.key,forms.trailVersion]);
  const label=(k:string)=>{const f=s.f.find(x=>x.k===k);return f?fieldLabel(f,lang):k;};
- const added=trail?trailLines(trail,lang,data.ctx.who,x=>showTime(x),label):[];
+ const added=trail?trailLines(trail,lang,data.ctx.who,x=>showTime(x),label,(k,v)=>savedWord(s.f.find(f=>f.k===k),v,lang)):[];
  const log=[...added,...row.log];
  const files=trail?.files??[];
  const details:[string,ReactNode][]=[...s.f.map(f=>[fieldLabel(f,lang),row.v[f.k]||""] as [string,ReactNode]),...(row.extra??[])];
  const print=()=>preview.open({title:name+" · "+title,sections:[
   {heading:t.details,rows:details.map(([k,v])=>[k,typeof v==="string"?v:""] as [string,string])},
   {heading:t.history,rows:log.map(l=>[[l.at,l.by].filter(Boolean).join(" · "),l.what+(l.note?" : "+l.note:"")] as [string,string])}]});
+ const steps=acts.map(a=><Btn key={a.id} label={actLabel(a,lang)+(BINDINGS[page]?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:"")} icon={a.icon} haspopup
+  disabled={secondBlocked(a,row,user)} title={secondBlocked(a,row,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(a,row)}/>);
  return <>
+  {under?<Card title={lang==="fr"?"Accès de ce compte":"Access of this account"} extra={<Pill code={row.st} lang={lang}/>}><div className="cx-row">{steps}
+   {canCreate(s,role)&&<Btn label={t.correct} icon="pencil" haspopup onClick={()=>forms.correct(row)}/>}<Btn label={t.print} icon="printer" haspopup onClick={print}/></div></Card>:<>
   <p className="crumb"><button type="button" className="lnk" onClick={onBack}>{name}</button> / {title}</p>
   <Head icon={s.icon} title={title} sub={[row.by&&(lang==="fr"?"par ":"by ")+row.by,row.at&&row.at.slice(0,10)].filter(Boolean).join(" · ")||undefined} id="admin-it-h"
    acts={<>
     <Pill code={row.st} lang={lang}/>
-    {acts.map((a,i)=><Btn key={a.id} primary={i===0} label={actLabel(a,lang)+(BINDINGS[page]?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:"")} icon={a.icon} haspopup onClick={()=>forms.act(a,row)}/>)}
+    {acts.map((a,i)=><Btn key={a.id} primary={i===0} label={actLabel(a,lang)+(BINDINGS[page]?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:"")} icon={a.icon} haspopup
+     disabled={secondBlocked(a,row,user)} title={secondBlocked(a,row,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(a,row)}/>)}
     {canCreate(s,role)&&<Btn label={t.correct} icon="pencil" haspopup onClick={()=>forms.correct(row)}/>}
     <Btn label={t.print} icon="printer" haspopup onClick={print}/>
+    <OlderFormsButton lang={lang}/>
    </>}/>
-  <Card title={t.details}><Kv rows={details} missing="—"/></Card>
+  <Card title={t.details}><Kv rows={details} missing="—"/>
+   {row.link&&<div className="cx-row"><Link className="button-secondary b" href={row.link.href}><Ico name="arrow-right"/><span>{row.link.label}</span></Link></div>}</Card></>}
   <Card title={t.attachments} extra={<Btn label={t.attach} icon="paperclip" haspopup onClick={()=>forms.attach(row,trail?.maxBytes)}/>}>
    {row.files.length||files.length?<div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{t.file}</th></tr></thead><tbody>
     {files.map(f=><tr key={f.id}><td><div><a href={fileHref(page,row.key,f.id)} download={f.name}>{f.name}</a> · {data.ctx.who(f.by)} · {showTime(f.at)}</div></td></tr>)}

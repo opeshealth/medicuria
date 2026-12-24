@@ -151,6 +151,10 @@ public final class TransportFleetService {
      +" WHERE cell_id=? AND facility_id=? AND check_id=? AND status=? AND version=?",to,n,a.actor(),a.cell(),a.facility(),id,from,s.expectedVersion());
     if(n1!=1)throw new WorkflowViolation("stale_version");
     audit(a,"VEHICLE_CHECK_"+to,s.commandId(),"check|"+id+"|"+to);
+    // A fault reaches the dispatcher: the board shows the vehicle as not in use, and each open assignment or trip with it gets an exception.
+    if("FAULT".equals(to))for(var made:TransportRegisterService.vehicleFault(jdbc,a,s.commandId(),
+     jdbc.queryForObject("SELECT v.registration"+CFROM+" WHERE c.cell_id=? AND c.facility_id=? AND c.check_id=?",String.class,a.cell(),a.facility(),id),n).entrySet())
+     audit(a,"REGISTER_EXCEPTIONS_CREATED",made.getValue(),"case|"+made.getKey());
    }
    var l=jdbc.queryForList("SELECT "+CCOLS+CFROM+" WHERE c.cell_id=? AND c.facility_id=? AND c.check_id=?",a.cell(),a.facility(),id);
    if(l.isEmpty())throw new WorkflowViolation("not_found");

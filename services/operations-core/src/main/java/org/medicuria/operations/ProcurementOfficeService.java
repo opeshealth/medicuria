@@ -40,9 +40,10 @@ public final class ProcurementOfficeService {
  }
 
  /** Requisitions with their order (when placed) and recorded line estimate. */
- public List<Map<String, Object>> requisitions(OperationWorkflow.Actor a, int limit) {
-  a.require("m21:read"); bounded(limit);
-  return q(a, "SELECT i.id::text AS \"itemId\",i.status,i.fields->>'title' AS title,i.fields->>'currency' AS currency,"
+ public List<Map<String,Object>> requisitions(OperationWorkflow.Actor a, int limit) { return requisitions(a, ListPage.first(limit)); }
+ public List<Map<String, Object>> requisitions(OperationWorkflow.Actor a, ListPage page) {
+  a.require("m21:read");
+  return q(a, page.sql("title,purchaseRef,supplierRef,costCentre", "SELECT i.id::text AS \"itemId\",i.status,i.fields->>'title' AS title,i.fields->>'currency' AS currency,"
     + "i.fields->>'costCentre' AS \"costCentre\",i.fields->>'urgencyCode' AS urgency,"
     + "COALESCE((SELECT count(*) FROM medicuria_operations.procurement_lines l WHERE l.cell_id=i.cell_id AND l.facility_id=i.facility_id AND l.item_id=i.id),0) AS lines,"
     + "COALESCE((SELECT sum(l.quantity*l.unit_price_minor) FROM medicuria_operations.procurement_lines l WHERE l.cell_id=i.cell_id AND l.facility_id=i.facility_id AND l.item_id=i.id),0) AS \"estimateMinor\","
@@ -51,12 +52,13 @@ public final class ProcurementOfficeService {
     + " FROM medicuria_operations.items i LEFT JOIN medicuria_operations.procurement_orders o"
     + "  ON o.cell_id=i.cell_id AND o.facility_id=i.facility_id AND o.item_id=i.id"
     + " WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M21' AND i.record_type='REQUISITION'"
-    + " ORDER BY i.updated_at DESC,i.id LIMIT ?", a.cell(), a.facility(), limit);
+    + " ORDER BY i.updated_at DESC,i.id"), page.args(a.cell(), a.facility()));
  }
  /** Purchase orders joined to their requisition title and supplier name (when the supplier is a recorded supplier). */
- public List<Map<String, Object>> orders(OperationWorkflow.Actor a, int limit) {
-  a.require("m21:read"); bounded(limit);
-  return q(a, "SELECT o.item_id::text AS \"itemId\",i.status,i.fields->>'title' AS title,o.purchase_ref AS \"purchaseRef\","
+ public List<Map<String,Object>> orders(OperationWorkflow.Actor a, int limit) { return orders(a, ListPage.first(limit)); }
+ public List<Map<String, Object>> orders(OperationWorkflow.Actor a, ListPage page) {
+  a.require("m21:read");
+  return q(a, page.sql("title,purchaseRef,supplierTitle,supplierRef", "SELECT o.item_id::text AS \"itemId\",i.status,i.fields->>'title' AS title,o.purchase_ref AS \"purchaseRef\","
     + "o.supplier_ref AS \"supplierRef\",s.fields->>'title' AS \"supplierTitle\",o.state,o.amount_minor AS \"amountMinor\","
     + "o.currency,o.receipt_ref AS \"receiptRef\",o.invoice_ref AS \"invoiceRef\",o.ordered_at::text AS \"orderedAt\",i.created_by::text AS \"askedBy\","
     // V980 drawn forms: approval, rejection or cancellation of the order (latest first); the order row stays as recorded.
@@ -68,7 +70,7 @@ public final class ProcurementOfficeService {
     + " LEFT JOIN medicuria_operations.items s ON s.cell_id=o.cell_id AND s.facility_id=o.facility_id"
     + "  AND s.id::text=o.supplier_ref AND s.record_type='SUPPLIER'"
     + ORDER_JOINS
-    + " WHERE o.cell_id=? AND o.facility_id=? ORDER BY o.ordered_at DESC,o.purchase_ref LIMIT ?", a.cell(), a.facility(), limit);
+    + " WHERE o.cell_id=? AND o.facility_id=? ORDER BY o.ordered_at DESC,o.purchase_ref"), page.args(a.cell(), a.facility()));
  }
  /** Budget category (the cost centre the order committed against, V020), the latest due delivery date (V660) and the first goods receipt. */
  private static final String ORDER_EXTRA = "c.cost_centre AS \"costCentre\",d.due_on::text AS \"dueDeliveryOn\","
@@ -177,9 +179,10 @@ public final class ProcurementOfficeService {
   });
  }
  /** Goods receipts (GRN headers) with their order and supplier. */
- public List<Map<String, Object>> receipts(OperationWorkflow.Actor a, int limit) {
-  a.require("m21:read"); bounded(limit);
-  return q(a, "SELECT r.receipt_ref AS \"receiptRef\",r.item_id::text AS \"itemId\",i.fields->>'title' AS title,"
+ public List<Map<String,Object>> receipts(OperationWorkflow.Actor a, int limit) { return receipts(a, ListPage.first(limit)); }
+ public List<Map<String, Object>> receipts(OperationWorkflow.Actor a, ListPage page) {
+  a.require("m21:read");
+  return q(a, page.sql("receiptRef,purchaseRef", "SELECT r.receipt_ref AS \"receiptRef\",r.item_id::text AS \"itemId\",i.fields->>'title' AS title,"
     + "o.purchase_ref AS \"purchaseRef\",o.supplier_ref AS \"supplierRef\",s.fields->>'title' AS \"supplierTitle\","
     + "r.received_by::text AS \"receivedBy\",r.received_at::text AS \"receivedAt\","
     + "(SELECT count(*) FROM medicuria_operations.procurement_receipt_lines l WHERE l.receipt_id=r.receipt_id) AS lines,"
@@ -190,12 +193,13 @@ public final class ProcurementOfficeService {
     + " LEFT JOIN medicuria_operations.procurement_orders o ON o.cell_id=r.cell_id AND o.facility_id=r.facility_id AND o.item_id=r.item_id"
     + " LEFT JOIN medicuria_operations.items s ON s.cell_id=o.cell_id AND s.facility_id=o.facility_id"
     + "  AND s.id::text=o.supplier_ref AND s.record_type='SUPPLIER'"
-    + " WHERE r.cell_id=? AND r.facility_id=? ORDER BY r.received_at DESC,r.receipt_ref LIMIT ?", a.cell(), a.facility(), limit);
+    + " WHERE r.cell_id=? AND r.facility_id=? ORDER BY r.received_at DESC,r.receipt_ref"), page.args(a.cell(), a.facility()));
  }
  /** Supplier invoices with the recorded three-way position of their order. */
- public List<Map<String, Object>> invoices(OperationWorkflow.Actor a, int limit) {
-  a.require("m21:read"); bounded(limit);
-  return q(a, "SELECT v.invoice_ref AS \"invoiceRef\",v.item_id::text AS \"itemId\",i.fields->>'title' AS title,"
+ public List<Map<String,Object>> invoices(OperationWorkflow.Actor a, int limit) { return invoices(a, ListPage.first(limit)); }
+ public List<Map<String, Object>> invoices(OperationWorkflow.Actor a, ListPage page) {
+  a.require("m21:read");
+  return q(a, page.sql("invoiceRef,purchaseRef,supplierTitle", "SELECT v.invoice_ref AS \"invoiceRef\",v.item_id::text AS \"itemId\",i.fields->>'title' AS title,"
     + "o.purchase_ref AS \"purchaseRef\",o.supplier_ref AS \"supplierRef\",s.fields->>'title' AS \"supplierTitle\","
     + "v.amount_minor AS \"amountMinor\",v.currency,v.recorded_at::text AS \"recordedAt\","
     + "o.amount_minor AS \"orderedMinor\",m.accepted_minor AS \"acceptedMinor\",m.invoice_minor AS \"invoiceMinor\","
@@ -211,27 +215,31 @@ public final class ProcurementOfficeService {
     + " LEFT JOIN medicuria_operations.procurement_matches m ON m.cell_id=v.cell_id AND m.facility_id=v.facility_id AND m.item_id=v.item_id"
     + " LEFT JOIN medicuria_operations.items s ON s.cell_id=o.cell_id AND s.facility_id=o.facility_id"
     + "  AND s.id::text=o.supplier_ref AND s.record_type='SUPPLIER'"
-    + " WHERE v.cell_id=? AND v.facility_id=? ORDER BY v.recorded_at DESC,v.invoice_ref LIMIT ?", a.cell(), a.facility(), limit);
+    + " WHERE v.cell_id=? AND v.facility_id=? ORDER BY v.recorded_at DESC,v.invoice_ref"), page.args(a.cell(), a.facility()));
  }
  /** Suppliers with recorded position: documents (expired count), contracts, spend and returns. */
- public List<Map<String, Object>> suppliers(OperationWorkflow.Actor a, int limit) {
-  a.require("m21:read"); bounded(limit);
+ public List<Map<String,Object>> suppliers(OperationWorkflow.Actor a, int limit) { return suppliers(a, ListPage.first(limit)); }
+ public List<Map<String, Object>> suppliers(OperationWorkflow.Actor a, ListPage page) {
+  a.require("m21:read");
   return store.scoped(a, () -> {
   long soon = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "contract_ending_soon_days");
-  return jdbc.queryForList("SELECT i.id::text AS \"supplierId\",i.fields->>'title' AS title,i.status,"
+  return jdbc.queryForList(page.sql("title", "SELECT i.id::text AS \"supplierId\",i.fields->>'title' AS title,i.status,"
     + CONTRACT_STATE
     + "i.fields->>'phone' AS phone,i.fields->>'email' AS email,"
     + "COALESCE((SELECT count(*) FROM medicuria_operations.procurement_supplier_documents d WHERE d.cell_id=i.cell_id AND d.facility_id=i.facility_id AND d.supplier_id=i.id),0) AS documents,"
-    + "COALESCE((SELECT count(*) FROM medicuria_operations.procurement_supplier_documents d WHERE d.cell_id=i.cell_id AND d.facility_id=i.facility_id AND d.supplier_id=i.id AND d.valid_until<current_date),0) AS \"expiredDocuments\","
+    + "COALESCE((SELECT count(*) FROM medicuria_operations.procurement_supplier_documents d WHERE d.cell_id=i.cell_id AND d.facility_id=i.facility_id AND d.supplier_id=i.id AND d.valid_until<medicuria_operations.hospital_today()),0) AS \"expiredDocuments\","
     + "COALESCE((SELECT count(*) FROM medicuria_operations.procurement_supplier_contracts c WHERE c.cell_id=i.cell_id AND c.facility_id=i.facility_id AND c.supplier_id=i.id),0) AS contracts,"
     + "COALESCE((SELECT count(*) FROM medicuria_operations.procurement_orders o WHERE o.cell_id=i.cell_id AND o.facility_id=i.facility_id AND o.supplier_ref=i.id::text),0) AS orders,"
     + "COALESCE((SELECT sum(o.amount_minor) FROM medicuria_operations.procurement_orders o WHERE o.cell_id=i.cell_id AND o.facility_id=i.facility_id AND o.supplier_ref=i.id::text),0) AS \"spendMinor\","
     // V980 drawn forms: registration approval (PENDING until a second person approves) and a supplier change waiting confirmation.
     + "(SELECT f.state FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=i.cell_id AND f.facility_id=i.facility_id AND f.subject_id=i.id AND f.form_kind='SUPPLIER_REGISTRATION') AS \"approvalState\","
     + "EXISTS(SELECT 1 FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=i.cell_id AND f.facility_id=i.facility_id AND f.subject_id=i.id AND f.form_kind='SUPPLIER_EDIT' AND f.state='PENDING') AS \"changePending\","
+    + "(SELECT f.fields->>'to' FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=i.cell_id AND f.facility_id=i.facility_id AND f.subject_id=i.id AND f.form_kind='SUPPLIER_STATUS' AND f.state='PENDING') AS \"statusRequested\","
+    + "(SELECT f.fields->>'reason' FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=i.cell_id AND f.facility_id=i.facility_id AND f.subject_id=i.id AND f.form_kind='SUPPLIER_STATUS' AND f.state<>'REFUSED' ORDER BY f.recorded_at DESC LIMIT 1) AS \"statusReason\","
+    + "(SELECT count(*) FROM medicuria_operations.procurement_orders o JOIN medicuria_operations.items w ON w.cell_id=o.cell_id AND w.facility_id=o.facility_id AND w.id=o.item_id WHERE o.cell_id=i.cell_id AND o.facility_id=i.facility_id AND o.supplier_ref=i.id::text AND w.status='ORDERED') AS \"openOrders\","
     + "(SELECT f.amount_minor FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=i.cell_id AND f.facility_id=i.facility_id AND f.subject_id=i.id AND f.form_kind='STATEMENT_TOTAL' ORDER BY f.recorded_at DESC LIMIT 1) AS \"statementTotalMinor\""
     + " FROM medicuria_operations.items i WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M21' AND i.record_type='SUPPLIER'"
-    + " ORDER BY i.fields->>'title',i.id LIMIT ?", soon, a.cell(), a.facility(), limit);
+    + " ORDER BY i.fields->>'title',i.id"), page.args(soon, a.cell(), a.facility()));
   });
  }
  /** One row per requisition that has quotations: count, lowest recorded amount, expiry reach. */
@@ -239,7 +247,7 @@ public final class ProcurementOfficeService {
   a.require("m21:read"); bounded(limit);
   return q(a, "SELECT i.id::text AS \"itemId\",i.fields->>'title' AS title,i.status,"
     + "count(q.quote_id) AS quotations,min(q.amount_minor) AS \"lowestMinor\",min(q.currency) AS currency,"
-    + "bool_and(q.valid_until<current_date) AS \"allExpired\",max(q.valid_until)::text AS \"lastValidUntil\""
+    + "bool_and(q.valid_until<medicuria_operations.hospital_today()) AS \"allExpired\",max(q.valid_until)::text AS \"lastValidUntil\""
     + " FROM medicuria_operations.items i JOIN medicuria_operations.procurement_quotations q"
     + "  ON q.cell_id=i.cell_id AND q.facility_id=i.facility_id AND q.item_id=i.id"
     + " WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M21' AND i.record_type='REQUISITION'"
@@ -251,7 +259,7 @@ public final class ProcurementOfficeService {
   return q(a, "SELECT c.contract_id::text AS \"contractId\",c.supplier_id::text AS \"supplierId\","
     + "s.fields->>'title' AS \"supplierTitle\",c.contract_ref AS \"contractRef\",c.currency,"
     + "c.ceiling_minor AS \"ceilingMinor\",c.valid_from::text AS \"validFrom\",c.valid_until::text AS \"validUntil\","
-    + "CASE WHEN e.ended_on IS NOT NULL OR COALESCE(x.new_end,c.valid_until)<current_date THEN 'ENDED' WHEN COALESCE(x.new_end,c.valid_until)<=current_date+30 THEN 'ENDING_SOON' ELSE 'RUNNING' END AS state,"
+    + "CASE WHEN e.ended_on IS NOT NULL OR COALESCE(x.new_end,c.valid_until)<medicuria_operations.hospital_today() THEN 'ENDED' WHEN COALESCE(x.new_end,c.valid_until)<=medicuria_operations.hospital_today()+30 THEN 'ENDING_SOON' ELSE 'RUNNING' END AS state,"
     // V980 drawn forms: an extension moves the end date forward, an end closes the contract; the signed row stays as recorded.
     + "COALESCE(e.ended_on,x.new_end,c.valid_until)::text AS \"effectiveUntil\",e.ended_on IS NOT NULL AS ended"
     + " FROM medicuria_operations.procurement_supplier_contracts c"
@@ -281,9 +289,9 @@ public final class ProcurementOfficeService {
   * valid today; "ending soon" when the latest valid contract ends within the M21 setting contract_ending_soon_days (bound first).
   */
  static final String CONTRACT_STATE =
-  "(SELECT CASE WHEN max(c.valid_until) IS NULL THEN 'NO_CONTRACT' WHEN max(c.valid_until)<=current_date+?::int THEN 'ENDING_SOON' ELSE 'UNDER_CONTRACT' END"
+  "(SELECT CASE WHEN max(c.valid_until) IS NULL THEN 'NO_CONTRACT' WHEN max(c.valid_until)<=medicuria_operations.hospital_today()+?::int THEN 'ENDING_SOON' ELSE 'UNDER_CONTRACT' END"
   + " FROM medicuria_operations.procurement_supplier_contracts c WHERE c.cell_id=i.cell_id AND c.facility_id=i.facility_id AND c.supplier_id=i.id"
-  + " AND c.valid_from<=current_date AND c.valid_until>=current_date) AS \"contractState\",";
+  + " AND c.valid_from<=medicuria_operations.hospital_today() AND c.valid_until>=medicuria_operations.hospital_today()) AS \"contractState\",";
  /** Per-supplier statement figures from recorded orders, invoices, receipts and returns. */
  public List<Map<String, Object>> supplierStatements(OperationWorkflow.Actor a, int limit) {
   a.require("m21:read"); bounded(limit);
@@ -337,10 +345,19 @@ public final class ProcurementOfficeService {
  // ---------------------------------------------------------------- budgets
  public List<Map<String, Object>> budgets(OperationWorkflow.Actor a, int limit) {
   a.require("m21:read"); bounded(limit);
-  return q(a, "SELECT cost_centre AS \"costCentre\",currency,limit_minor AS \"limitMinor\",committed_minor AS \"committedMinor\","
+  return q(a, "SELECT u.cost_centre AS \"costCentre\",u.currency,u.limit_minor AS \"limitMinor\",u.committed_minor AS \"committedMinor\","
     // V981: a cancelled order's release makes its amount available again.
-    + "released_minor AS \"releasedMinor\",(limit_minor-committed_minor+released_minor) AS \"remainingMinor\" FROM medicuria_operations.procurement_budgets"
-    + " WHERE cell_id=? AND facility_id=? ORDER BY cost_centre,currency LIMIT ?", a.cell(), a.facility(), limit);
+    + "u.released_minor AS \"releasedMinor\",(u.limit_minor-u.committed_minor+u.released_minor) AS \"remainingMinor\","
+    // As drawn: an order counts as spent when its goods are accepted (goods receipts, order price); until then its amount is on order.
+    // Spent is null while nothing was received, never 0.
+    + "t.spent AS \"spentMinor\",t.waiting AS \"onOrderMinor\" FROM medicuria_operations.procurement_budgets u LEFT JOIN LATERAL ("
+    + "SELECT sum(x.spent)::bigint AS spent,sum(CASE WHEN x.released THEN 0 ELSE GREATEST(x.amount-COALESCE(x.spent,0),0) END)::bigint AS waiting FROM ("
+    + "SELECT c.amount_minor AS amount,EXISTS(SELECT 1 FROM medicuria_operations.procurement_budget_releases z WHERE z.cell_id=c.cell_id AND z.facility_id=c.facility_id AND z.item_id=c.item_id) AS released,"
+    + "(SELECT sum(rl.quantity_accepted::numeric*l.unit_price_minor) FROM medicuria_operations.procurement_receipt_lines rl JOIN medicuria_operations.procurement_lines l"
+    + " ON l.cell_id=rl.cell_id AND l.facility_id=rl.facility_id AND l.item_id=rl.item_id AND l.line_no=rl.line_no"
+    + " WHERE rl.cell_id=c.cell_id AND rl.facility_id=c.facility_id AND rl.item_id=c.item_id AND rl.quantity_accepted>0) AS spent"
+    + " FROM medicuria_operations.procurement_budget_commitments c WHERE c.cell_id=u.cell_id AND c.facility_id=u.facility_id AND c.cost_centre=u.cost_centre AND c.currency=u.currency) x) t ON true"
+    + " WHERE u.cell_id=? AND u.facility_id=? ORDER BY u.cost_centre,u.currency LIMIT ?", a.cell(), a.facility(), limit);
  }
  public record BudgetRequest(String costCentre, String currency, long limitMinor, UUID commandId) {}
  /** Provisioning (V521): creates the unconmitted budget row; the limit can never be edited afterwards. */
@@ -388,7 +405,7 @@ public final class ProcurementOfficeService {
     Long ver = jdbc.queryForObject("SELECT version FROM medicuria_operations.items WHERE id=?", Long.class, subject);
     jdbc.update("INSERT INTO medicuria_operations.audit_events (event_id,cell_id,facility_id,item_id,module_id,"
       + "action,from_status,to_status,item_version,actor_id,command_id,field_digest) VALUES (?,?,?,?,'M21',"
-      + "'SUPPLIER_CATEGORY_CREATED','SUPPLIER_CATEGORY_CREATED','CREATED',?,?,?,?,?)",
+      + "'SUPPLIER_CATEGORY_CREATED','SUPPLIER_CATEGORY_CREATED','CREATED',?,?,?,?)",
       UUID.randomUUID(), a.cell(), a.facility(), subject, ver == null ? 1 : ver, a.actor(), r.commandId(),
       StockOfficeService.sha("supplier-category|" + id));
    }
@@ -422,7 +439,9 @@ public final class ProcurementOfficeService {
     StockOfficeService.sha(digest));
  }
  /** Records a payment made to a supplier against one of its invoices (append-only; a correction is a reversal line).
-  * Never more than what is still owed; the person who recorded the invoice may not record its payment. */
+  * Never more than what is still owed; the person who recorded the invoice may not record its payment. The hospital settings decide whether the
+  * order, delivery and invoice must be matched first (supplier_payment_needs_match) and whether the person who asked for or received the goods may
+  * record it (supplier_payment_separate_people). The database checks the same (V1327). This is the payment register: it posts nothing to the ledger. */
  public Map<String, Object> recordSupplierPayment(OperationWorkflow.Actor a, SupplierPaymentRequest r) {
   a.require("m21:match");
   if (r == null || r.commandId() == null) throw new WorkflowViolation("invalid_supplier_payment");
@@ -439,12 +458,20 @@ public final class ProcurementOfficeService {
      a.actor(), r.commandId());
    if (!prev.isEmpty()) return supplierPaymentView((UUID) prev.getFirst().get("payment_id"));
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext('m21-pay:'||?::text||':'||?))", a.facility().toString(), invoice);
-   var inv = jdbc.queryForList("SELECT v.amount_minor,v.currency,v.recorded_by,o.supplier_ref FROM medicuria_operations.procurement_invoices v"
+   var inv = jdbc.queryForList("SELECT v.item_id,v.amount_minor,v.currency,v.recorded_by,o.supplier_ref FROM medicuria_operations.procurement_invoices v"
      + " LEFT JOIN medicuria_operations.procurement_orders o ON o.cell_id=v.cell_id AND o.facility_id=v.facility_id AND o.item_id=v.item_id"
      + " WHERE v.cell_id=? AND v.facility_id=? AND v.invoice_ref=?", a.cell(), a.facility(), invoice);
    if (inv.isEmpty() || inv.getFirst().get("supplier_ref") == null) throw new WorkflowViolation("supplier_invoice_not_found");
    var v = inv.getFirst();
    if (a.actor().equals(v.get("recorded_by"))) throw new WorkflowViolation("supplier_payment_same_person");
+   if (!reversal && FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "supplier_payment_needs_match") == 1
+     && jdbc.queryForList("SELECT 1 FROM medicuria_operations.procurement_matches WHERE cell_id=? AND facility_id=? AND item_id=?",
+      a.cell(), a.facility(), v.get("item_id")).isEmpty()) throw new WorkflowViolation("supplier_payment_needs_match");
+   if (!reversal && FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "supplier_payment_separate_people") == 1
+     && Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.items i WHERE i.id=? AND i.created_by=?)"
+       + " OR EXISTS(SELECT 1 FROM medicuria_operations.procurement_receipts r WHERE r.cell_id=? AND r.facility_id=? AND r.item_id=? AND r.received_by=?)",
+      Boolean.class, v.get("item_id"), a.actor(), a.cell(), a.facility(), v.get("item_id"), a.actor())))
+    throw new WorkflowViolation("supplier_payment_same_person");
    long amount = StockOfficeService.num(v.get("amount_minor"));
    Long paid = jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.procurement_supplier_payments"
      + " WHERE cell_id=? AND facility_id=? AND invoice_ref=?", Long.class, a.cell(), a.facility(), invoice);
@@ -533,7 +560,7 @@ public final class ProcurementOfficeService {
  }
  private static final String DOC_COLS = "doc_id::text AS \"documentId\",supplier_id::text AS \"supplierRef\",doc_kind AS kind,"
    + "NULL::text AS title,doc_ref AS \"documentRef\",valid_until::text AS \"validUntil\",recorded_at::text AS \"recordedAt\","
-   + "CASE WHEN valid_until<current_date THEN 'EXPIRED' WHEN valid_until<=current_date+30 THEN 'EXPIRING_SOON' ELSE 'VALID' END AS state";
+   + "CASE WHEN valid_until<medicuria_operations.hospital_today() THEN 'EXPIRED' WHEN valid_until<=medicuria_operations.hospital_today()+30 THEN 'EXPIRING_SOON' ELSE 'VALID' END AS state";
  private Map<String, Object> supplierDocumentView(UUID id) {
   return jdbc.queryForMap("SELECT " + DOC_COLS + " FROM medicuria_operations.procurement_supplier_documents WHERE doc_id=?", id);
  }

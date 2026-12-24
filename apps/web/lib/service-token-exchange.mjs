@@ -7,6 +7,7 @@
  * Exchanged tokens stay in memory here, keyed by a digest of the session token, and never reach the browser.
  */
 import {createHash} from "node:crypto";
+import {sessionRefused} from "./session-renewal.mjs";
 
 export const AUDIENCE_ENV=Object.freeze({
  audit:"MEDICURIA_AUDIT_OIDC_AUDIENCE",clinical:"MEDICURIA_CLINICAL_OIDC_AUDIENCE",content:"MEDICURIA_CONTENT_OIDC_AUDIENCE",fleet:"MEDICURIA_FLEET_OIDC_AUDIENCE",
@@ -15,7 +16,7 @@ export const AUDIENCE_ENV=Object.freeze({
  programmes:"MEDICURIA_PROGRAMMES_OIDC_AUDIENCE",reliability:"MEDICURIA_RELIABILITY_OIDC_AUDIENCE",scheduling:"MEDICURIA_SCHEDULING_OIDC_AUDIENCE"
 });
 const GRANT="urn:ietf:params:oauth:grant-type:token-exchange",ACCESS="urn:ietf:params:oauth:token-type:access_token";
-const bearerShape=/^[A-Za-z0-9_.~-]{16,8192}$/;
+const bearerShape=/^[A-Za-z0-9_.~-]{16,16000}$/;
 const audienceShape=/^[A-Za-z0-9_.:/-]{3,180}$/;
 const denied=(status,error)=>Object.freeze({ok:false,status,error});
 const loginAgeShape=/^[1-9][0-9]{0,8}$/;
@@ -33,10 +34,28 @@ function cacheUntil(token,service,lifetime,nowMs,maxLoginAgeSeconds){
  let until=nowMs+Math.min(lifetime-SAFETY_SECONDS,840)*1000;
  const claims=jwtClaims(token);
  if(Number.isSafeInteger(claims?.exp))until=Math.min(until,(claims.exp-SAFETY_SECONDS)*1000);
+ // The person's rights in the token end before the token itself (medicuria_grant_expires, ten minutes against fifteen). Served after that, every
+ // service refuses it: a director's pages all answered 401 and 403 from the tenth minute on when the session had not been renewed.
+ if(Number.isSafeInteger(claims?.medicuria_grant_expires))until=Math.min(until,(claims.medicuria_grant_expires-SAFETY_SECONDS)*1000);
  if(service!=="clinical")return until;
  const limit=String(maxLoginAgeSeconds??"").trim();
  if(!loginAgeShape.test(limit)||!Number.isSafeInteger(claims?.auth_time))return nowMs;
  return Math.min(until,(claims.auth_time+Number(limit)-SAFETY_SECONDS)*1000);
+}
+
+/**
+ * The one exchanger of this web server. Pages, proxies and the clinical reads are separate bundles; each used to keep its own memory, so a new
+ * sign-in was exchanged two or three times for the same service. The rules of the memory are unchanged (createServiceTokenExchanger): a token is
+ * kept for one session and one audience only, and every service still checks the person's present rights on every call.
+ */
+const SHARED=Symbol.for("medicuria.serviceTokenExchanger");
+export function sharedServiceTokenExchanger(){
+ // fetch is looked up at each call, so what is installed on it at start-up (speed alarm, preview) stays in use.
+ return globalThis[SHARED]??=withSessionCheck(createServiceTokenExchanger({fetcher:(url,init)=>fetch(url,init)}));
+}
+/** A session that was signed out, locked or ended by an administrator gets no service token, also not one still in memory. */
+export function withSessionCheck(exchange,refused=sessionRefused){
+ return async(subjectToken,service,config)=>typeof subjectToken==="string"&&await refused(subjectToken)?denied(401,"identity_denied"):exchange(subjectToken,service,config);
 }
 
 export function createServiceTokenExchanger({fetcher=fetch,now=Date.now,maxEntries=2048}={}){

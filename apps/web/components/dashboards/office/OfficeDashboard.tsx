@@ -1,8 +1,12 @@
 "use client";
 import {useEffect,useMemo,useRef,useState,type MouseEvent} from "react";
+import {BedMark} from "../../ui/BedMark";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
 import {AlertTriangle,ArrowRight,BellRing,Check,CircleCheck,ClipboardList,FileCheck,FileText,Filter,Printer,QrCode,Search,ShieldCheck,X} from "lucide-react";
+import {DischargesWaiting} from "../../billing-and-cashier/DischargesWaiting";
+import {InsurerSharesToCheck} from "../../billing-and-cashier/InsurerSharesToCheck";
+import {dischargeStatus} from "../../../lib/beds/discharge-payment.mjs";
 import type {LucideIcon} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -17,15 +21,18 @@ import {formatMinor} from "../../../lib/billing-and-cashier/format";
 import {onQueueChanged,announceQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {printDocumentSrc} from "../../../lib/billing-and-cashier/stored-print.mjs";
-import type {PrintedDoc} from "../../billing-and-cashier/PrintPreview";
+import type {PrintedDoc} from "../../../lib/billing-and-cashier/printed-doc";
 import dynamic from "next/dynamic";
 import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,DistributionBar,Panel,PanelAction,RadialGauge,StatTile,StateMessage,TileList,WorklistTable,type StateKind} from "../kit/index";
 import styles from "./office.module.css";
-import {ReceptionDesk,RECEPTION_VIEWS,type ReceptionWho} from "./ReceptionDesk";
+import type {ReceptionWho} from "./ReceptionDesk";
+import {RECEPTION_VIEWS} from "./reception-views";
 import {useSearchParams} from "next/navigation";
-import {FinanceHome,financeJobFor} from "../cashier/FinanceHome";
-import type {Job as FinanceJob} from "../cashier/finance-home";
+import {financeJobFor,type Job as FinanceJob} from "../cashier/finance-home";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
+/** Reception and the billing jobs each load their own home and stylesheet. The server still renders it, styled, so there is no loading state to show. */
+const ReceptionDesk=dynamic(()=>import("./ReceptionDesk").then(m=>m.ReceptionDesk));
+const FinanceHome=dynamic(()=>import("../cashier/FinanceHome").then(m=>m.FinanceHome));
 /** The embedded billing workbench is large and only the finance home shows it: load it on demand, in the browser, after the home has painted. */
 const BillingWorkbench=dynamic(()=>import("../../billing-and-cashier/BillingWorkbench").then(m=>m.BillingWorkbench),{ssr:false,loading:()=>null});
 import {MODULE_ICONS} from "../../app-shell/module-icons.mjs";
@@ -357,9 +364,9 @@ function tabCount(panel:OfficePanel,loaded:Loaded,ctx:OfficeCtx):string|null{
 export function OfficeDashboard({state,workArea,lang}:{state:ShellState;workArea?:string;lang:Lang}){
  const role=officeRoleFor(workArea);const board=role?OFFICE_DASHBOARDS[role]:null;
  const {sources,loaded,at,refresh}=useOfficeSources(board,state);
- // The reception welcome card names who is signed in: the staff directory's name, job and department, else the session's user.
- const directory=useStaffDirectory(),entry=directory.find(state.staffId);
- const who:ReceptionWho={name:entry?.displayName?.trim()||state.user||null,job:entry?.role?.trim()||null,department:entry?.department?.trim()||null};
+ // The reception welcome card names who is signed in as the top bar does (read by the server with the session), else as the staff directory does.
+ const directory=useStaffDirectory(),entry=directory.find(state.staffId),own=state.person;
+ const who:ReceptionWho={name:own?.name||entry?.displayName?.trim()||state.user||null,job:own?.title||entry?.role?.trim()||null,department:own?.department||entry?.department?.trim()||null};
  if(!board)return null;
  // Cashier, billing officer and finance manager: the owner’s drawn home of the confirmed job (FINAL-cashier.html); an unknown job keeps the billing board.
  const job=board.id==="finance"?financeJobFor(state.roleProfile):null;
@@ -513,7 +520,7 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
       <thead>
        <tr style={{borderBottom:"1px solid var(--border-subtle, #e2e8f0)",textAlign:"left"}}>
         <th style={{padding:"0.5rem"}}>{fr?"Patient":"Patient"}</th>
-        <th style={{padding:"0.5rem"}}>{fr?"Service / Lit":"Ward / Bed"}</th>
+        <th style={{padding:"0.5rem"}}><BedMark/>{fr?"Service / Lit":"Ward / Bed"}</th>
         <th style={{padding:"0.5rem",textAlign:"right"}}>{fr?"En-cours non facturé (4181)":"Unbilled WIP (4181)"}</th>
         <th style={{padding:"0.5rem",textAlign:"right"}}>{fr?"Facturé dû (4111)":"Billed Due (4111)"}</th>
         <th style={{padding:"0.5rem",textAlign:"right"}}>{fr?"Dette en cours (4181 + 4111)":"Outstanding Debt (4181 + 4111)"}</th>
@@ -534,11 +541,13 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
         const adv=Number(r.depositsHeldMinor??0);
         const net=Number(r.netPayableMinor??0);
         // Only the billing service decides that an account is settled; a missing figure is never read as "cleared".
-        const cleared=r.cleared===true;
+        // The state is the answer the ward gets before it frees the bed (paid, insured, credit, exemption or released by management).
+        const status=dischargeStatus(r,ctx.lang);
+        const cleared=status?status.done:r.cleared===true;
         const bd=(r.chargeBreakdown&&typeof r.chargeBreakdown==="object")?(r.chargeBreakdown as Record<string,number>):{};
         return <tr key={aid} style={{borderBottom:"1px solid var(--border-subtle, #f1f5f9)"}}>
          <td style={{padding:"0.55rem 0.5rem"}}><strong>{pname}</strong></td>
-         <td style={{padding:"0.55rem 0.5rem"}}>{[r.wardCode,r.bedCode].filter(Boolean).join(" · ")||"—"}</td>
+         <td style={{padding:"0.55rem 0.5rem"}}>{r.bedCode?<BedMark/>:null}{[r.wardCode,r.bedCode].filter(Boolean).join(" · ")||"—"}</td>
          <td style={{padding:"0.55rem 0.5rem",textAlign:"right"}}>
           <div>{fmt(wip,r.currency)}</div>
           <small style={{opacity:0.75,fontSize:"0.75rem"}}>
@@ -551,7 +560,7 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
          <td style={{padding:"0.55rem 0.5rem",textAlign:"right"}}><strong>{fmt(net,r.currency)}</strong></td>
          <td style={{padding:"0.55rem 0.5rem"}}>
           <Badge tone={cleared?"good":"warning"}>
-           {cleared?(fr?"4111 Soldé — Prêt sortie":"4111 Settled — Cleared"):(fr?"4111 Non soldé":"4111 Settlement Required")}
+           {status?status.text:cleared?(fr?"4111 Soldé — Prêt sortie":"4111 Settled — Cleared"):(fr?"4111 Non soldé":"4111 Settlement Required")}
           </Badge>
          </td>
          <td style={{padding:"0.55rem 0.5rem"}}>
@@ -726,6 +735,8 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
    </div>}
    <UrgentStrip board={board} loaded={loaded} ctx={ctx} statuses={statuses} refresh={refresh}/>
    {lead&&figures("lead")}
+   {board.id==="finance"&&<DischargesWaiting lang={ctx.lang} digitsOf={c=>ctx.digits[c]} onReleased={refresh}/>}
+   {board.id==="finance"&&<InsurerSharesToCheck lang={ctx.lang} digitsOf={c=>ctx.digits[c]}/>}
    {board.id==="finance"&&<FinanceDischargeClearance loaded={loaded} ctx={ctx} resolvePatientName={resolvePatientName} onRefresh={refresh}/>}
    {board.id==="finance"&&<section aria-label={lang==="fr"?"Atelier complet Caisse & Comptabilité SYSCOHADA":"Complete Cashier & SYSCOHADA Accounting Workbench"} data-office-billing-workbench style={{marginBlockEnd:"var(--space-5)"}}>
     <BillingWorkbench initial="S04" embed/>

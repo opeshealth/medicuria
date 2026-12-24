@@ -16,6 +16,8 @@ public final class SecretHasher {
   private static final String PREFIX = "$argon2id$v=19$m=" + MEMORY_KIB + ",t=" + ITERATIONS + ",p=" + LANES + "$";
   private static final Base64.Encoder ENC = Base64.getEncoder().withoutPadding();
   private static final Base64.Decoder DEC = Base64.getDecoder();
+  /** Hashes worked out at the same time, each with its own memory. Requests that only wait for a slowed answer do not count here. */
+  private static final java.util.concurrent.Semaphore AT_ONCE = new java.util.concurrent.Semaphore(8, true);
   private final SecureRandom random = new SecureRandom();
   private final String dummy;
 
@@ -54,12 +56,14 @@ public final class SecretHasher {
     var params = new Argon2Parameters.Builder(Argon2Parameters.ARGON2_id).withVersion(Argon2Parameters.ARGON2_VERSION_13)
         .withMemoryAsKB(MEMORY_KIB).withIterations(ITERATIONS).withParallelism(LANES).withSalt(salt).build();
     var gen = new Argon2BytesGenerator();
-    gen.init(params);
     byte[] out = new byte[length];
     byte[] pw = new String(secret).getBytes(StandardCharsets.UTF_8);
+    AT_ONCE.acquireUninterruptibly();
     try {
+      gen.init(params);
       gen.generateBytes(pw, out);
     } finally {
+      AT_ONCE.release();
       java.util.Arrays.fill(pw, (byte) 0);
     }
     return out;

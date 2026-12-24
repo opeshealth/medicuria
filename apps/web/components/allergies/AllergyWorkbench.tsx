@@ -1,4 +1,6 @@
 "use client";
+import {useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
+import {DateInput} from "../ui/DateInput";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -66,7 +68,7 @@ function entryBody(d:Draft,mode:"new"|"correct"):Record<string,unknown>|null{
 }
 
 function Field({id,label:text,value,onChange,hint,lang,required,type,max}:{id:string;label:string;value:string;onChange:(v:string)=>void;hint?:string;lang:Lang;required?:boolean;type?:string;max?:number}){
- return <KitField label={text} lang={lang} required={required} hint={hint}><input id={id} type={type} maxLength={max} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></KitField>;
+ return <KitField label={text} lang={lang} required={required} hint={hint}><DateInput id={id} type={type} maxLength={max} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></KitField>;
 }
 function Select({id,label:text,value,onChange,options,render,allowEmpty,emptyLabel,disabled,lang,required}:{id:string;label:string;value:string;onChange:(v:string)=>void;options:string[];render:(v:string)=>string;allowEmpty?:boolean;emptyLabel?:string;disabled?:boolean;lang:Lang;required?:boolean}){
  return <KitField label={text} lang={lang} required={required}><select id={id} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}>{allowEmpty&&<option value="">{emptyLabel}</option>}{options.map(o=><option key={o} value={o}>{render(o)}</option>)}</select></KitField>;
@@ -164,13 +166,14 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
   setState(status===401?"signin":status===403&&error==="permission_denied"?"forbidden":isRefusalCode(error)?"refused":"error");setRefusal(error);
   setNotice(error==="offline"?t("offline"):t("denied")+errorText(lang,error));
  },[lang,t]);
+ useForgetOnNewPerson(()=>choosePatient(""));
  const patientOk=uuid.test(patient),allergyOk=uuid.test(allergy);
  const loadSummary=useCallback(async()=>{
   if(!uuid.test(patient)){setNotice(t("invalid"));return;}
   const asked=patient;
   const r=await allergyCall<Summary>("GET","summary/"+patient.toLowerCase());
   if(patientNow.current!==asked)return;
-  if(!r.ok){setSummary(null);fail(r.status,r.error);return;}
+  if(!r.ok){if(r.status!==401)setSummary(null);fail(r.status,r.error);return;}
   setSummary(r.data);setState("ready");setNotice("");
   setDispositions(Object.fromEntries(r.data.entries.filter(e=>e.clinicalStatus==="active"&&e.verificationStatus!=="refuted").map(e=>[e.allergyId,{disposition:"CONFIRM_CURRENT",reasonCode:""}])));
  },[patient,t,fail]);
@@ -179,14 +182,14 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
   const asked=patient;
   const r=await allergyCall<{reconciliations:Recon[]}>("GET","reconciliations/"+patient.toLowerCase());
   if(patientNow.current!==asked)return;
-  if(r.ok){setRecons(r.data.reconciliations);setReconsFailure(null);}else{setRecons([]);setReconsFailure({status:r.status,code:r.error});fail(r.status,r.error);}
+  if(r.ok){setRecons(r.data.reconciliations);setReconsFailure(null);}else{if(r.status!==401)setRecons([]);setReconsFailure({status:r.status,code:r.error});fail(r.status,r.error);}
  },[patient,fail]);
  const loadHistory=useCallback(async(keepDraft=false)=>{
   if(!uuid.test(allergy)){setNotice(t("invalid"));return;}
   const asked=allergy,seq=++historySeq.current;
   const r=await allergyCall<{versions:Item[];patientId:string}>("GET","history/"+allergy.toLowerCase());
   if(allergyNow.current!==asked||historySeq.current!==seq)return;
-  if(!r.ok){setVersions([]);fail(r.status,r.error);return;}
+  if(!r.ok){if(r.status!==401)setVersions([]);fail(r.status,r.error);return;}
   setVersions(r.data.versions);setState("ready");setNotice("");
   const cur=r.data.versions[r.data.versions.length-1];
   if(screen==="M07-S05"&&cur&&!keepDraft)setDraft({type:cur.type,category:cur.category??"",criticality:cur.criticality??"",verification:cur.verificationStatus,clinical:cur.clinicalStatus??"active",system:cur.substance.system??"",code:cur.substance.code??"",

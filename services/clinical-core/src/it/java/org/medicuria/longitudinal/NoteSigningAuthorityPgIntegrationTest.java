@@ -82,10 +82,12 @@ final class NoteSigningAuthorityPgIntegrationTest {
   run(AUTHOR,"note.create_draft",n(note));run(AUTHOR,"note.write_draft",n(note,"body","Synthetic narrative."));
   run(AUTHOR,"note.request_review",n(note,"reviewerId",REVIEWER.toString()));run(REVIEWER,"note.ready_to_sign",n(note));
  }
+ /** V1219: the hospital asks for the signer's registration before a note is signed. */
+ private void registrationFirst()throws SQLException{try(Connection on=admin()){exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'note.registration_before_signing',1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",scope.tenant(),scope.facility());}}
  private String status(UUID note){return gateway.note(id(AUTHOR,CAPS),proof(AUTHOR),scope,note,now).status().name();}
 
  @Test void aSignatureNeedsALiveRegistryGrantAndAnEmptyRegistryDeniesEverything()throws Exception{
-  ready();activate();UUID note=UUID.randomUUID();readyNote(note);
+  ready();activate();registrationFirst();UUID note=UUID.randomUUID();readyNote(note);
   long rev=revision();
   // the registry ships empty: the author has every capability and the state machine allows signing, yet nothing is signed
   assertThrows(SecurityException.class,()->run(AUTHOR,"note.sign",n(note)));
@@ -113,6 +115,24 @@ final class NoteSigningAuthorityPgIntegrationTest {
   run(AUTHOR,"note.update_amendment",Map.of("noteId",amend.toString(),"body","Synthetic correction"));
   assertThrows(SecurityException.class,()->run(AUTHOR,"note.sign_amendment",Map.of("noteId",amend.toString())));
   assertEquals("SIGNED",status(note),"parent not amended without authority");
+ }
+
+ @Test void theDoctorSignsByJobByDefaultAndTheSignatureIsListedAsNotVerified()throws Exception{
+  ready();activate();UUID note=UUID.randomUUID();readyNote(note);
+  run(AUTHOR,"note.sign",n(note));assertEquals("SIGNED",status(note));
+  try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT count(*) FROM professional_authority_job_uses WHERE practitioner_id=? AND operation='note.signature' AND basis='JOB_REGISTRATION_NOT_VERIFIED' AND setting_version IS NULL")){
+   s.setObject(1,AUTHOR);try(ResultSet r=s.executeQuery()){r.next();assertEquals(1,r.getInt(1));}
+  }
+ }
+
+ @Test void theSettingLetsTheJobSignAndListsTheSignatureAsNotVerified()throws Exception{
+  ready();activate();registrationFirst();UUID note=UUID.randomUUID();readyNote(note);
+  assertThrows(SecurityException.class,()->run(AUTHOR,"note.sign",n(note)));
+  try(Connection c=admin()){exec(c,"INSERT INTO professional_authority_settings(tenant_id,facility_id,version,command_id,work_by_job,reason_code,changed_by) VALUES(?,?,1,?,true,'HOSPITAL_POLICY',?)",scope.tenant(),scope.facility(),UUID.randomUUID(),CREDENTIALER);}
+  run(AUTHOR,"note.sign",n(note));assertEquals("SIGNED",status(note));
+  try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT count(*),min(basis),min(setting_version) FROM professional_authority_job_uses WHERE practitioner_id=? AND operation='note.signature'")){
+   s.setObject(1,AUTHOR);try(ResultSet r=s.executeQuery()){r.next();assertEquals(1,r.getInt(1));assertEquals("JOB_REGISTRATION_NOT_VERIFIED",r.getString(2));assertEquals(1,r.getLong(3));}
+  }
  }
 
  // ---- a privilege withdrawn while a signature is being made ----
@@ -214,7 +234,7 @@ final class NoteSigningAuthorityPgIntegrationTest {
  }
 
  @Test void registryGrantsAreFacilityScopedSoAnotherFacilitiesGrantNeverSigns()throws Exception{
-  ready();activate();UUID note=UUID.randomUUID();readyNote(note);
+  ready();activate();registrationFirst();UUID note=UUID.randomUUID();readyNote(note);
   UUID otherFacility=UUID.randomUUID();
   try(Connection c=admin()){
    exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",scope.tenant(),cell,otherFacility,"S-"+otherFacility);

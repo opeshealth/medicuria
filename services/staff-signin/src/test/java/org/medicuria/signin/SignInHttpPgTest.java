@@ -198,7 +198,7 @@ class SignInHttpPgTest {
     // The browser is sent back to the return address after a form post: Chrome needs its origin in form-action (and only its origin).
     assertTrue(en.headers().get("content-security-policy").contains("; form-action 'self' https://app.example.org; "), en.headers().get("content-security-policy"));
     Page fr = get("/start?state=" + STATE + "&lang=fr", null);
-    assertTrue(fr.body().contains("Identifiant d’agent") && fr.body().contains("Mot de passe") && fr.body().contains("lang=\"fr\""));
+    assertTrue(fr.body().contains("Matricule") && fr.body().contains("Mot de passe") && fr.body().contains("lang=\"fr\""));
   }
 
   @Test void startRefusesAMissingOrOddState() throws Exception {
@@ -267,6 +267,28 @@ class SignInHttpPgTest {
     Page done = post("/signin/pin", set.cookie(), Map.of("csrf", csrf(set), "current", "new-test-password-1", "new_pin", "583012", "new_pin2", "583012"));
     codeFrom(done);
     assertEquals(303, signIn(begin(), id, "PIN", "583012").status());
+  }
+
+  /** A page left open too long, or a link that is not ours, answers in the person's language with the way to start again. */
+  @Test void anExpiredPageSpeaksThePersonsLanguageAndLeadsBack() throws Exception {
+    Page late = post("/signin/first", null, Map.of("csrf", "gone", "lang", "fr", "current", "x"));
+    assertEquals(403, late.status());
+    assertTrue(late.body().contains("lang=\"fr\"") && late.body().contains("href=\"/login?lang=fr\""), late.body());
+    Page bad = get("/start?state=x&lang=fr", null);
+    assertEquals(400, bad.status());
+    assertTrue(bad.body().contains("href=\"/login?lang=fr\""), bad.body());
+  }
+
+  /** PIN is lit first: a one-time password typed under it still opens the first sign-in, and digits stay a PIN. */
+  @Test void aPasswordTypedWhilePinIsChosenIsCheckedAsAPassword() throws Exception {
+    assertEquals(CredentialStore.Method.PASSWORD, SignInServer.method("PIN", "ABCD-2345"));
+    assertEquals(CredentialStore.Method.PIN, SignInServer.method("PIN", "402917"));
+    assertEquals(CredentialStore.Method.PIN, SignInServer.method("PIN", ""));
+    assertEquals(CredentialStore.Method.PASSWORD, SignInServer.method("PASSWORD", "402917"));
+    assertEquals(CredentialStore.Method.PASSWORD, SignInServer.method(null, "402917"));
+    Page first = signIn(begin(), account(), "PIN", "first-time-test-pw");
+    assertEquals(200, first.status());
+    assertTrue(first.body().contains("action=\"") && first.body().contains("name=\"new_pin\""), first.body());
   }
 
   @Test void formsNeedTheirFlowCookieAndToken() throws Exception {

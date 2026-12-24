@@ -13,6 +13,9 @@ import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {Head,PhaseMessage} from "./ui";
 import {HelpPage,HomePage,NoticesPage,ReportsPage,SettingsPage} from "./Pages";
 import {RegisterPage} from "./Register";
+import {StaffAccountsPage} from "./StaffAccounts";
+import {StaffOnboardingPage} from "./StaffOnboarding";
+import {OlderFormsProvider} from "./OlderForms";
 import css from "./admin-it.module.css";
 
 export function AdminItScreen({page,role,record,user,below}:{page:string;role:RoleKey;record?:string|null;user?:string|null;below?:ReactNode}){
@@ -23,15 +26,25 @@ export function AdminItScreen({page,role,record,user,below}:{page:string;role:Ro
  if(page==="settings")return <SettingsPage role={role}/>;
  if(page==="notices")return <NoticesPage/>;
  if(page==="help")return <HelpPage role={role}/>;
- if(isRegister(page))return <RegisterPage page={page} role={role} record={record} below={below}/>;
+ if(page==="accounts")return <StaffAccountsPage role={role} user={user} record={record} below={below}/>;
+ if(page==="onboarding")return <StaffOnboardingPage staffId={record}/>;
+ if(isRegister(page))return <RegisterPage page={page} role={role} record={record} below={below} user={user}/>;
  return null;
+}
+
+/** The same two pages for a job outside the drawing's five roles that may open M33-S01 or M33-S02: there is one way to add staff. The server decides what each person may do. */
+export function StaffPageFromAddress({page}:{page:"accounts"|"onboarding"}){
+ const record=useSearchParams().get("record");
+ return <div data-module-id="M33" data-screen-id={page==="accounts"?"M33-S01":"M33-S02"}>{page==="accounts"?<StaffAccountsPage role="admin" record={record}/>:<StaffOnboardingPage staffId={record}/>}</div>;
 }
 
 /** `profile` is the shell's role profile (R-code); `role` names the drawing's role directly. Either one is enough. */
 export function AdminItFromAddress({screenId,profile,role,user,below}:{screenId:string;profile?:string|null;role?:RoleKey;user?:string|null;below?:(page:string)=>ReactNode}){
  const q=useSearchParams();
- const r=role??roleForProfile(profile);
  const page=pageFor(screenId,q.get("view"));
+ const r=role??roleForProfile(profile,page);
  if(!r||!page)return null;
- return <AdminItScreen page={page} role={r} record={q.get("record")} user={user} below={below?.(page)}/>;
+ const forms=canOpen(r,page)?below?.(page):null;
+ const drawn=<AdminItScreen page={page} role={r} record={q.get("record")} user={user} below={forms}/>;
+ return forms?<OlderFormsProvider>{drawn}</OlderFormsProvider>:drawn;
 }

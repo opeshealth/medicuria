@@ -40,6 +40,12 @@ public final class ObservationActions {
  }
  static Result run(ClinicalCaseCore core,Scope scope,Actor actor,Command cmd,String action,
                    Map<String,String> args,SourceProof proof,Consumer<Map<String,String>> admission){
+  return run(core,scope,actor,cmd,action,args,proof,admission,false);
+ }
+ /** @param alone the hospital needs no second person here (rule observation.verification_second_person is off): the author may verify or reject
+  *  their own measurement. It still needs the right observation.verify, and the measurement keeps a mark that its author verified it. */
+ static Result run(ClinicalCaseCore core,Scope scope,Actor actor,Command cmd,String action,
+                   Map<String,String> args,SourceProof proof,Consumer<Map<String,String>> admission,boolean alone){
   if(!OPERATIONS.contains(action)||action.equals("observation.timeline")||action.equals("observation.correction_lineage"))
    throw new IllegalArgumentException("write operation unavailable");
   // A capture may name the device the reading came from (optional; a staff-entered reference, as attach_device; not a registry claim).
@@ -70,7 +76,7 @@ public final class ObservationActions {
         };
   if(device!=null){var all=new java.util.LinkedHashMap<>(in);all.put("device",device);in=validateExact(all,"observationId","code","unit","value","measuredAt","device");}
   final Map<String,String> input=in;
-  return core.execute(scope,actor,cmd,"observation.write",action,canonical(input),s->{admission.accept(input);apply(s,actor,cmd,action,input,proof);},tx->proof.commitWith(tx.connection()));
+  return core.execute(scope,actor,cmd,"observation.write",action,canonical(input),s->{admission.accept(input);apply(s,actor,cmd,action,input,proof,alone);},tx->proof.commitWith(tx.connection()));
  }
  private static final Set<String> CAPTURE_WITH_DEVICE=Set.of("observation.capture_numeric","observation.capture_text","observation.capture_categorical");
  public static final Set<String> SOURCE_TYPES=Set.of("DEVICE_VERIFIED","MANUAL_ENTRY","PATIENT_REPORTED");
@@ -92,7 +98,7 @@ public final class ObservationActions {
  private static Observation mutable(State s,UUID id){var o=observation(s,id);
   require(o.status==Observation.Status.CAPTURED);return o;}
  private static void capture(State s,Actor a,UUID id,Map<String,String> in,String kind,UUID prior,SourceProof proof){
-  require(s.stage==Stage.ACTIVE&&!s.observations.containsKey(id));
+  require(takesMeasurements(s,instant(in,"measuredAt"))&&!s.observations.containsKey(id));
   String value=required(in,"value",256);
   if(kind.equals("numeric")){
    try{double v=Double.parseDouble(value);if(!Double.isFinite(v))throw new NumberFormatException();}
@@ -113,7 +119,12 @@ public final class ObservationActions {
    if(reference!=null)o.metadata.put("system:device-"+op.substring("observation.".length()),reference);
   }
  }
- private static void apply(State s,Actor a,Command c,String op,Map<String,String> in,SourceProof proof){
+ /** The stamp of the rule on a measurement decided by its own author; without the exemption the author is refused. */
+ private static void decidedBy(Observation o,Actor a,boolean alone){
+  if(!o.author.equals(a.id()))return;
+  require(alone);o.metadata.put("system:second-person","NOT_REQUIRED");
+ }
+ private static void apply(State s,Actor a,Command c,String op,Map<String,String> in,SourceProof proof,boolean alone){
   UUID id=op.equals("observation.create_set")||op.equals("observation.complete_set") ? null:requiredId(in,"observationId");
   switch(op){
    case "observation.capture_numeric" -> capture(s,a,id,in,"numeric",null,proof);
@@ -143,10 +154,10 @@ public final class ObservationActions {
    case "observation.request_verification" -> {var o=mutable(s,id);require(o.author.equals(a.id()));
       verifyDeviceSource(o,op,proof);
       o.status=Observation.Status.PENDING;}
-   case "observation.verify" -> {var o=observation(s,id);require(o.status==Observation.Status.PENDING&&!o.author.equals(a.id()));
+   case "observation.verify" -> {var o=observation(s,id);require(o.status==Observation.Status.PENDING);decidedBy(o,a,alone);
       a.require("observation.verify");verifyDeviceSource(o,op,proof);
       o.verifier=a.id();o.status=Observation.Status.VERIFIED;}
-   case "observation.reject" -> {var o=observation(s,id);require(o.status==Observation.Status.PENDING&&!o.author.equals(a.id()));
+   case "observation.reject" -> {var o=observation(s,id);require(o.status==Observation.Status.PENDING);decidedBy(o,a,alone);
       a.require("observation.verify");o.verifier=a.id();o.verificationReason=required(in,"reason",512);
       o.status=Observation.Status.REJECTED;}
    case "observation.request_recheck" -> {var o=observation(s,id);
@@ -154,14 +165,14 @@ public final class ObservationActions {
       o.metadata.put("system:recheck-requested",required(in,"reason",512));}
    case "observation.capture_correction" -> {var prior=requiredId(in,"priorId");require(!id.equals(prior));
       capture(s,a,id,in,"numeric",prior,proof);}
-   case "observation.verify_correction" -> {var o=observation(s,id);require(o.replaces!=null&&o.status==Observation.Status.PENDING&&!o.author.equals(a.id()));
+   case "observation.verify_correction" -> {var o=observation(s,id);require(o.replaces!=null&&o.status==Observation.Status.PENDING);decidedBy(o,a,alone);
       a.require("observation.verify");verifyDeviceSource(o,op,proof);
       o.status=Observation.Status.VERIFIED;o.verifier=a.id();}
    case "observation.invalidate" -> {var o=observation(s,id);
       require(o.status==Observation.Status.CAPTURED||o.status==Observation.Status.REJECTED||o.status==Observation.Status.VERIFIED);
       a.require("observation.invalidate");o.status=Observation.Status.INVALIDATED;
       o.invalidationReason=required(in,"reason",512);}
-   case "observation.create_set" -> {UUID set=requiredId(in,"setId");require(s.stage==Stage.ACTIVE&&!s.observationSets.containsKey(set));
+   case "observation.create_set" -> {UUID set=requiredId(in,"setId");require(takesMeasurements(s,null)&&!s.observationSets.containsKey(set));
       s.observationSets.put(set,new ArrayList<>());}
    case "observation.join_set" -> {UUID set=requiredId(in,"setId");
       var group=s.observationSets.get(set);require(group!=null&&!s.verifiedSets.contains(set));

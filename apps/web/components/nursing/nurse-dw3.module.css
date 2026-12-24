@@ -44,6 +44,11 @@
 .root.root table:global(.list-rows) tr[data-urgent] td{border-top-color:var(--danger);border-bottom-color:var(--danger)}
 .root.root table:global(.list-rows) tr[data-urgent] td:first-child{border-left:1.5px solid var(--danger)}
 .root.root table:global(.list-rows) tr[data-urgent] td:last-child{border-right-color:var(--danger)}
+/* On a phone the row is one card (globals.css): the red edge is the card's, not each cell's. */
+@media(max-width:767px){.root.root table:global(.list-rows) tr[data-urgent] td:first-child{border-left:0}}
+
+/* A line that says a list is empty keeps clear of the rule under or above it. */
+.root.root :global(.cx-card)>p:global(.g){margin-block:8px}
 
 /* The drawn alert bar (.cx-note.urg) and the quiet bar beside the home's large actions. */
 .root.root :global(.cx-note)>div,.root.root :global(.cx-note)>span{flex:1;min-width:0}
@@ -67,7 +72,7 @@
 /* Drawn: every count tile in one row (the drawing's 1672px page fits six at minmax 210px); the app's narrower main area keeps one row with
    150px minimum tiles, then wraps to two per row on a phone (W2 defect 18 Dec: app was 4+2). */
 .root.root ul:global(.cx-kpis){grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
-@media(max-width:767px){.root.root ul:global(.cx-kpis){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:767px){.root.root ul:global(.cx-kpis){grid-template-columns:minmax(0,1fr)}}
 .root.root :global(.cx-kpi) small[data-kind]{font-size:13px}
 .root.root ul:global(.cx-tiles){list-style:none}
 .root.root :global(.cx-tile):global(.warn)>span{background:var(--warning-bg);color:var(--warning)}
@@ -76,8 +81,8 @@
 .root.root a:global(.cx-kpi):hover,.root.root a:global(.cx-tile):hover{border-color:var(--navy)}
 .root.root [data-nurse-urgent]{margin:0 0 10px;min-width:0}
 .root.root [data-nurse-urgent] [data-critical-alerts]{display:grid;gap:8px}
-.root.root [data-critical-alert]{box-sizing:border-box;display:flex;flex-wrap:wrap;gap:9px;align-items:flex-start;margin:0;padding:10px 12px;border:1px solid var(--danger-border);border-radius:var(--radius-card);background:var(--danger-bg);color:var(--danger);font-size:13.5px;line-height:normal}
-.root.root [data-critical-alert]>strong{flex:1;display:flex;gap:9px;align-items:flex-start;min-width:0;font-weight:400;color:var(--danger);white-space:normal}
+.root.root [data-critical-alert]{box-sizing:border-box;display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:0;padding:4px 12px;border:1px solid var(--danger-border);border-radius:var(--radius-card);background:var(--danger-bg);color:var(--danger);font-size:13.5px;line-height:normal}
+.root.root [data-critical-alert]>strong{flex:1;display:flex;gap:9px;align-items:center;min-width:0;font-weight:400;color:var(--danger);white-space:normal}
 .root.root [data-critical-alert]>strong>svg{width:16px;height:16px;flex:none;margin-top:1px}
 .root.root [data-critical-alert]>strong b{font-weight:700}
 .root.root [data-critical-alert]>span{flex:1;min-width:0;color:var(--danger)}
@@ -85,7 +90,9 @@
 .root.root [data-critical-alert]>a svg{order:-1;width:16px;height:16px}
 .root.root [data-critical-alert]>a:hover{background:var(--surface-hover);border-color:var(--navy)}
 .root.root [data-home-skeleton]>span{height:44px;border-radius:var(--radius-card)}
-@media(max-width:700px){.root.root [data-critical-alert]>a{width:100%;justify-content:center;min-height:var(--control-height-bedside)}}
+/* Drawn at phone width too: the button stays at the side of the words. */
+/* On a phone the action keeps to its words: at full width it covered the alert. */
+@media(max-width:767px){.root.root [data-critical-alert]{flex-wrap:nowrap}.root.root [data-critical-alert]>a{inline-size:auto;min-height:var(--control-height-bedside)}}
 
 /* Forms (.cx-form): controls 44px desktop, 48px phone; the field the drawing marks disabled reads as quiet. */
 .root.root :global(.in){min-height:var(--control-height)}
@@ -99,6 +106,11 @@
 /* Work queue (18 Dec measure): the row action and the waiting time never break inside a word ("Tri/ag/e" at 1366 before). */
 .root.root :global(.cx-tb) td[data-action] :is(a,button){white-space:nowrap}
 .root.root [data-nurse-triage-list] td:nth-child(3){white-space:nowrap}
+/* Phone cards: a row's buttons take the whole width of the card, one under the other. */
+@media(max-width:767px){
+ .root.root :global(.cx-tb) td[data-action] :global(.cx-row){display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0;width:100%}
+ .root.root :global(.cx-tb) td[data-action] :is(a,button){width:100%;justify-content:center}
+}
 /* Visual pass 19 Dec (drawing 3): list headers and row buttons keep their words on one line, as drawn
    ("Admission", "Open plan", "No readings" broke mid-word on the Inpatients page at 1366). Phone cards (<768px) are unchanged. */
 @media (min-width:768px){
@@ -108,4 +120,5 @@
 }
 /* My work (drawing 3, 1366): six KPI tiles on one row (drawn tile ~178px wide, gap 12px); the queue's "Triage" button never breaks ("Tri/ag/e"). */
 .pg:global(.cx-homepage) :global(.cx-kpis){grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+@media(max-width:767px){.pg:global(.cx-homepage) :global(.cx-kpis){grid-template-columns:minmax(0,1fr)}}
 .pg:global(.cx-homepage) td :global(.button-primary),.pg:global(.cx-homepage) td :global(.button-secondary){white-space:nowrap}

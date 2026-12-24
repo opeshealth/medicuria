@@ -16,8 +16,8 @@ import org.medicuria.programmes.Domain.*;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * GET /identity/health-id-links on a disposable PostgreSQL 18.6 with the restricted runtime role and forced row-level security: only ISSUED rows come
- * back (never PENDING or FAILED), only the caller's facility, the newest issue per patient, the read permission is required and bad lists are refused.
+ * GET /identity/health-id-links on a disposable PostgreSQL 18.6 with the restricted runtime role and forced row-level security: a link says
+ * LINKED only after the second person decided it, an issued number that waits is PROPOSED, only the caller's facility, the read permission is required and bad lists are refused.
  * Opt-in: MEDICURIA_PROGRAMMES_PG_TEST=1. All records and Health IDs are SYNTHETIC.
  */
 class HealthIdLinksPgTest {
@@ -41,6 +41,11 @@ class HealthIdLinksPgTest {
   noPerm=new Actor(UUID.randomUUID(),cell,facility,Set.of(Perm.SURVEILLANCE_READ));
  }
 
+ /** Seeds a link as the admin (the two-person path is tested elsewhere). */
+ void link(UUID fac,UUID patient,String issuer,String status,String healthId){
+  admin.update("INSERT INTO "+T+"identity_links(id,cell_id,facility_id,patient_ref,issuer,external_identifier,assurance,evidence_refs,reason,status,proposed_by,decided_by,created_at,decided_at) VALUES(?,?,?,?,?,?,'ISSUER_CONFIRMED',ARRAY['SYNTHETIC'],'SYNTHETIC test',?,?,?,'2026-12-01T08:00:00Z'::timestamptz,?::timestamptz)",
+   UUID.randomUUID(),cell,fac,patient,issuer,healthId,status,UUID.randomUUID(),status.equals("PROPOSED")?null:UUID.randomUUID(),status.equals("PROPOSED")?null:"2026-12-10T08:00:00Z");
+ }
  /** Seeds a request row as the admin (the worker path is tested elsewhere). */
  void row(UUID fac,UUID patient,String status,String healthId,String at){
   admin.update("INSERT INTO "+T+"health_id_requests(id,cell_id,facility_id,patient_ref,ohn_identity_ref,proofing_case_ref,language,status,health_id,link_id,requested_by,reason,updated_at) VALUES(?,?,?,?,?,?,'fr',?,?,?,?,'SYNTHETIC test',?::timestamptz)",
@@ -49,19 +54,25 @@ class HealthIdLinksPgTest {
  @SuppressWarnings("unchecked") static List<Map<String,Object>> items(Map<String,Object> page){return (List<Map<String,Object>>)page.get("items");}
  static String code(Runnable r){try{r.run();return "NO_ERROR";}catch(Violation e){return e.code();}}
 
- @Test void onlyIssuedRowsOfTheCallersFacilityNewestFirst(){
-  UUID issued=UUID.randomUUID(),pending=UUID.randomUUID(),failed=UUID.randomUUID(),elsewhere=UUID.randomUUID();
-  row(facility,issued,"ISSUED","SYN-HID-OLD","2026-12-01T08:00:00Z");
-  row(facility,issued,"ISSUED","SYN-HID-NEW","2026-12-10T08:00:00Z");
-  row(facility,pending,"PENDING",null,"2026-12-10T08:00:00Z");
-  row(facility,failed,"FAILED",null,"2026-12-10T08:00:00Z");
-  row(other,elsewhere,"ISSUED","SYN-HID-OTHER","2026-12-10T08:00:00Z");
-  var got=items(hid.issuedLinks(reader,issued+","+pending+","+failed+","+elsewhere));
-  assertEquals(1,got.size());
-  assertEquals(issued.toString(),String.valueOf(got.getFirst().get("patientRef")));
-  assertEquals("SYN-HID-NEW",got.getFirst().get("healthId"));
-  assertEquals("2026-12-10T08:00:00Z",got.getFirst().get("linkedAt"));
-  assertTrue(items(hid.issuedLinks(outsider,issued.toString())).isEmpty());
+ @Test void aLinkIsLinkedOnlyAfterItsSecondPersonDecided(){
+  UUID linked=UUID.randomUUID(),waiting=UUID.randomUUID(),leaving=UUID.randomUUID(),refused=UUID.randomUUID(),gone=UUID.randomUUID(),issuedOnly=UUID.randomUUID(),card=UUID.randomUUID(),elsewhere=UUID.randomUUID();
+  link(facility,linked,"OHN","LINKED","SYN-HID-1");
+  link(facility,waiting,"OHN","PROPOSED","SYN-HID-2");row(facility,waiting,"ISSUED","SYN-HID-2","2026-12-10T08:00:00Z");
+  link(facility,leaving,"OHN","UNLINK_PROPOSED","SYN-HID-3");
+  link(facility,refused,"OHN","REJECTED","SYN-HID-4");
+  link(facility,gone,"OHN","UNLINKED","SYN-HID-5");
+  row(facility,issuedOnly,"ISSUED","SYN-HID-6","2026-12-10T08:00:00Z");
+  link(facility,card,"INSURER","LINKED","SYN-CARD-7");
+  link(other,elsewhere,"OHN","LINKED","SYN-HID-8");
+  var got=new HashMap<String,Map<String,Object>>();
+  for(var x:items(hid.issuedLinks(reader,String.join(",",java.util.stream.Stream.of(linked,waiting,leaving,refused,gone,issuedOnly,card,elsewhere).map(UUID::toString).toList()))))got.put(String.valueOf(x.get("patientRef")),x);
+  assertEquals(Set.of(linked.toString(),waiting.toString(),leaving.toString()),got.keySet());
+  assertEquals("LINKED",got.get(linked.toString()).get("status"));
+  assertEquals("SYN-HID-1",got.get(linked.toString()).get("healthId"));
+  assertEquals("2026-12-10T08:00:00Z",got.get(linked.toString()).get("linkedAt"));
+  assertEquals("PROPOSED",got.get(waiting.toString()).get("status"),"an issued number whose link waits is not linked");
+  assertEquals("LINKED",got.get(leaving.toString()).get("status"),"still linked until the removal is approved");
+  assertTrue(items(hid.issuedLinks(outsider,linked.toString())).isEmpty());
   assertEquals(1,items(hid.issuedLinks(outsider,elsewhere.toString())).size());
  }
 

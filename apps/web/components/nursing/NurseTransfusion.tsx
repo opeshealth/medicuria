@@ -18,18 +18,20 @@
  * the start, the observations, the finish and any reaction report. Pre-transfusion vital signs are
  * recorded on the vital-signs screen, linked below.
  */
+import {DateInput} from "../ui/DateInput";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {CheckCheck,Droplet,Play,ShieldAlert,UserSearch} from "lucide-react";
+import {WordIcon} from "../ui/WordIcon";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime} from "../../lib/facility-profile";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
-import {api,ref,uuid,type Unit} from "../../lib/blood-bank/client";
+import {allUnits,api,ref,uuid,type Unit} from "../../lib/blood-bank/client";
 import {compareIdentity,readWristband,shortRecord} from "../../lib/blood-bank/bedside";
 import {facilityInputToIso} from "../dashboards/kit/index";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {commandIds} from "../../lib/nursing/task-direction";
-import {CriticalAlert,CriticalAlerts} from "../dashboards/kit/index";
+import {CriticalAlert,CriticalAlerts,confirmAccessible} from "../dashboards/kit/index";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
 
@@ -57,6 +59,7 @@ export const TRANSFUSION_TEXT={
   recordOnly:"That is only the short record number. Scan the wristband again, or choose the patient.",unreadable:"That scan could not be read. Scan again, or choose the patient.",
   tickBag:"The bag in my hand is the bag above",tickId:"The wristband names this patient",tickConsent:"Consent was checked with the patient",
   preVitals:"Record the pre-transfusion vital signs first",recordVitals:"Record vital signs",
+  receive:"Receive on the ward",received:"Received on the ward",
   check:"Record bedside check",checks:"Bedside checks passed",checker:"Check",passed:"Passed",waiting:"Waiting",
   secondNote:"A second staff member must pass the second check signed in as themselves. No PIN is typed here: the service records who checked.",
   start:"Start transfusion",confirmStart:"Start the transfusion of this bag for this patient?",
@@ -72,6 +75,7 @@ export const TRANSFUSION_TEXT={
   recordOnly:"Ce n’est que le numéro de dossier court. Rescanner le bracelet, ou choisir le patient.",unreadable:"Ce scan n’a pas pu être lu. Rescanner, ou choisir le patient.",
   tickBag:"La poche que je tiens est celle ci-dessus",tickId:"Le bracelet désigne ce patient",tickConsent:"Le consentement a été vérifié avec le patient",
   preVitals:"Enregistrer d’abord les signes vitaux avant la transfusion",recordVitals:"Enregistrer les signes vitaux",
+  receive:"Réceptionner dans le service",received:"Réceptionnée dans le service",
   check:"Enregistrer le contrôle au chevet",checks:"Contrôles au chevet réussis",checker:"Contrôle",passed:"Réussi",waiting:"En attente",
   secondNote:"Un second membre du personnel doit réussir le second contrôle, connecté en son propre nom. Aucun PIN n’est saisi ici : le service consigne qui a contrôlé.",
   start:"Démarrer la transfusion",confirmStart:"Démarrer la transfusion de cette poche pour ce patient ?",
@@ -97,7 +101,7 @@ export function NurseTransfusion({patientId,encounterId}:{patientId:string;encou
  const [signs,setSigns]=useState<string[]>([]);
  const [busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[stop,setStop]=useState(false);
  const load=useCallback(async()=>{
-  const r=await api<Unit[]>("GET","units",{query:{limit:200}});
+  const r=await allUnits({patientRef:pid,open:"true"});
   if(!r.ok){setFailed(r.error);setUnits(null);return;}
   setFailed(null);
   setUnits((Array.isArray(r.data)?r.data:[]).filter(u=>u&&typeof u.unitId==="string"&&u.reservation?.patientRef?.toLowerCase()===pid&&["ISSUED","ADMINISTERED"].includes(u.state)));
@@ -122,9 +126,9 @@ export function NurseTransfusion({patientId,encounterId}:{patientId:string;encou
   if(!ref.test(scannedUnit)||!uuid.test(bedsidePatient)){setMsg(t.refused+(wrist.kind==="recordNumberOnly"?t.recordOnly:wrist.kind==="unreadable"?t.unreadable:""));return;}
   await act("BEDSIDE_CHECK",{scannedUnitRef:scannedUnit,scannedPatientRef:bedsidePatient});
  };
- const start=async()=>{if(!window.confirm(t.confirmStart))return;await act("ADMINISTER",{});};
+ const start=async()=>{if(!await confirmAccessible(t.confirmStart,L,{title:t.start,confirmLabel:t.start,cancelLabel:L==="fr"?"Annuler":"Cancel",tone:"primary"}))return;await act("ADMINISTER",{});};
  const word=(map:Record<string,{en:string;fr:string}>,code:string)=>map[code]?.[L]??code;
- const field=(id:string,label:string,control:React.ReactNode)=><div className={s.field}><label className={s.label} htmlFor={id}>{label}</label>{control}</div>;
+ const field=(id:string,label:string,control:React.ReactNode)=><div className={s.field}><label className={s.label} htmlFor={id}><WordIcon words={label}/>{label}</label>{control}</div>;
  const checks=unit?.reservation?.bedsideChecksPassed??0;
  return <section className={s.card} aria-labelledby="nurse-tx-title" data-nurse-transfusion="">
   <h2 id="nurse-tx-title" className={s.h2}><Droplet aria-hidden="true"/>{t.title}</h2>
@@ -137,6 +141,8 @@ export function NurseTransfusion({patientId,encounterId}:{patientId:string;encou
     {stop&&<CriticalAlerts label={t.title}><CriticalAlert id="nurse-tx-stop" title={t.mismatch}/></CriticalAlerts>}
     {unit.expired?<CriticalAlerts label={t.title}><CriticalAlert id="nurse-tx-expired" title={t.expired}/></CriticalAlerts>
     :unit.state==="ISSUED"&&<>
+     {unit.reservation?.wardReceivedAt?<p className={s.g}>{t.received}: {showTime(unit.reservation.wardReceivedAt)}</p>
+      :<div className={s.end}><button type="button" className={"button-secondary "+s.btn} disabled={busy} onClick={()=>void act("RECEIVE_ON_WARD",{})} data-nurse-tx-receive=""><Droplet aria-hidden="true"/>{t.receive}</button></div>}
      <p className={s.g}>{t.preVitals} <PatientTaskLink screen="M06-S01" patient={pid} encounter={encounterId} className={"button-secondary "+s.btn}>{t.recordVitals}</PatientTaskLink></p>
      <div className={s.row}>
       {field("tx-bag",t.scanBag,<input className={s.in} id="tx-bag" spellCheck={false} autoComplete="off" value={scannedUnit} onChange={e=>setScannedUnit(e.target.value)}/>)}
@@ -171,7 +177,7 @@ export function NurseTransfusion({patientId,encounterId}:{patientId:string;encou
       <div className={s.row}>
        {field("tx-rxcat",t.category,<select className={s.in} id="tx-rxcat" value={rxCategory} onChange={e=>setRxCategory(e.target.value)}><option value="">{t.choose}</option>{Object.entries(REACTION_CATEGORIES).map(([code,l])=><option key={code} value={code}>{l[L]}</option>)}</select>)}
        {field("tx-rxsev",t.severity,<select className={s.in} id="tx-rxsev" value={rxSeverity} onChange={e=>setRxSeverity(e.target.value)}><option value="">{t.choose}</option>{Object.entries(REACTION_SEVERITIES).map(([code,l])=><option key={code} value={code}>{l[L]}</option>)}</select>)}
-       {field("tx-rxon",t.onset,<input className={s.in} id="tx-rxon" type="datetime-local" value={rxOnset} onChange={e=>setRxOnset(e.target.value)}/>)}
+       {field("tx-rxon",t.onset,<DateInput className={s.in} id="tx-rxon" type="datetime-local" value={rxOnset} onChange={e=>setRxOnset(e.target.value)}/>)}
        {field("tx-rxstop",t.stopped,<select className={s.in} id="tx-rxstop" value={rxStopped} onChange={e=>setRxStopped(e.target.value)}><option value="">{t.choose}</option><option value="yes">{t.yes}</option><option value="no">{t.no}</option></select>)}
       </div>
       <p><b>{t.signs}</b></p>

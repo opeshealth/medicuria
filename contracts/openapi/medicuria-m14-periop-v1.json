@@ -6,6 +6,38 @@
     "description": "Drawing 13-theatre.html: anaesthesia assessment, operation record and medicines or fluids given (V1076). Add-only: a correction is a new row naming the one it corrects. Writes take a commandId (idempotent replay) and write their audit record and outbox event in the same transaction. Gated with M14 (Issue #71)."
   },
   "paths": {
+    "/api/v1/operations/M14/cases/{caseId}/anaesthesia": {
+      "post": {
+        "operationId": "recordM14AnaesthesiaEntry",
+        "summary": "Anaesthesia chart entry: reading, assessment, note or signature",
+        "description": "Append-only (V083, V1307). ASSESSMENT and RECORD need an active configured monitoring field (m14_monitoring_field_not_configured); RECORD only in procedure or recovery. NOTE is a note with its reason (field NOTE, set by the server). SIGNATURE signs the chart once per case (field CHART; a second one is m14_anaesthesia_chart_already_signed, 409). A correction is a new entry naming correctsEntryId; a signature corrects nothing. Writes take a commandId (idempotent replay) and write their audit record in the same transaction. Permission: m14:anaesthesia.",
+        "security": [{"staffBearer": []}],
+        "parameters": [{"name": "caseId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["commandId", "entryKind", "value", "observedAt"],
+                "properties": {
+                  "commandId": {"type": "string", "format": "uuid"},
+                  "entryKind": {"enum": ["ASSESSMENT", "RECORD", "NOTE", "SIGNATURE"]},
+                  "fieldCode": {"type": "string", "maxLength": 80, "description": "Required for ASSESSMENT and RECORD; ignored for NOTE and SIGNATURE."},
+                  "value": {"type": "string", "minLength": 1, "maxLength": 500},
+                  "observedAt": {"type": "string", "format": "date-time"},
+                  "correctsEntryId": {"type": ["string", "null"], "format": "uuid"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"type": "object", "required": ["entryId"], "properties": {"entryId": {"type": "string", "format": "uuid"}}}}}},
+          "400": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "409": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v1/operations/M14/cases/{caseId}/preop-assessments": {
       "get": {
         "operationId": "listM14PreopAssessments",
@@ -465,6 +497,10 @@
                   "givenBy": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "allergiesChecked": {
+                    "type": "boolean",
+                    "description": "V1315 'Allergies checked' tick. A MEDICINE without it is refused (m14_allergy_check_missing, 422) while theatre_medicine_allergy_tick is on (default 1); ignored for FLUID."
                   },
                   "correctsId": {
                     "type": "string",

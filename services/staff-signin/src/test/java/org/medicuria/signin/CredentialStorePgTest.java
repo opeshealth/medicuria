@@ -119,19 +119,16 @@ class CredentialStorePgTest {
     assertEquals(Outcome.GRANTED, store.signIn(cell, id, Method.PASSWORD, "new-test-password-1".toCharArray(), true, t0).outcome());
   }
 
-  @Test void lockoutSurvivesANewStoreAndNeedsAdminAfterTen() throws Exception {
+  @Test void wrongTriesAreRememberedByANewStoreAndRefuseNobody() throws Exception {
     String id = ready("new-test-password-1", "402917");
-    for (int i = 0; i < 5; i++) store.signIn(cell, id, Method.PIN, "000001".toCharArray(), true, t0);
-    var restarted = new CredentialStore(CredentialStore.scoped(this::connect, cell), HASHER);
-    assertEquals(Outcome.LOCKED, restarted.signIn(cell, id, Method.PIN, "402917".toCharArray(), true, t0.plusSeconds(60)).outcome());
-    Instant later = t0.plus(Duration.ofMinutes(16));
-    for (int i = 0; i < 5; i++) restarted.signIn(cell, id, Method.PASSWORD, "nope".toCharArray(), true, later);
-    assertEquals(Outcome.LOCKED, restarted.signIn(cell, id, Method.PIN, "402917".toCharArray(), true, later.plus(Duration.ofDays(2))).outcome());
-    restarted.adminUnlock(cell, id, admin, "identity checked at the desk");
-    assertEquals(Outcome.GRANTED, restarted.signIn(cell, id, Method.PIN, "402917".toCharArray(), true, later.plus(Duration.ofDays(2))).outcome());
+    for (int i = 0; i < 12; i++) store.signIn(cell, id, Method.PIN, "000001".toCharArray(), true, t0);
+    var waits = new java.util.ArrayList<Integer>();
+    var restarted = new CredentialStore(CredentialStore.scoped(this::connect, cell), HASHER).withWaits(waits::add);
+    assertEquals(Outcome.GRANTED, restarted.signIn(cell, id, Method.PIN, "402917".toCharArray(), true, t0.plusSeconds(60)).outcome());
+    assertEquals(java.util.List.of(5), waits);
   }
 
-  @Test void changingThePinNeedsThePasswordAndWrongPasswordsCountTowardLockout() throws Exception {
+  @Test void changingThePinNeedsThePasswordAndWrongPasswordsNeverLock() throws Exception {
     String id = ready("new-test-password-1", "402917");
     assertEquals(CredentialStore.SetResult.PIN_TOO_EASY, store.changePin(cell, id, "new-test-password-1".toCharArray(), "111111".toCharArray(), t0));
     assertEquals(CredentialStore.SetResult.OK, store.changePin(cell, id.toLowerCase().replace("-", ""), "new-test-password-1".toCharArray(), "583041".toCharArray(), t0));
@@ -139,8 +136,8 @@ class CredentialStorePgTest {
     assertEquals(Outcome.REFUSED, store.signIn(cell, id, Method.PIN, "402917".toCharArray(), true, t0).outcome(), "the old PIN stops working");
     for (int i = 0; i < 5; i++)
       assertEquals(CredentialStore.SetResult.WRONG_CURRENT_SECRET, store.changePin(cell, id, "guess".toCharArray(), "694207".toCharArray(), t0));
-    assertEquals(Outcome.LOCKED, store.signIn(cell, id, Method.PASSWORD, "new-test-password-1".toCharArray(), true, t0).outcome(), "guesses here lock the account like at sign-in");
-    assertEquals(CredentialStore.SetResult.WRONG_CURRENT_SECRET, store.changePin(cell, id, "new-test-password-1".toCharArray(), "694207".toCharArray(), t0), "and a locked account cannot change its PIN");
+    assertEquals(CredentialStore.SetResult.OK, store.changePin(cell, id, "new-test-password-1".toCharArray(), "694207".toCharArray(), t0), "the right password still changes the PIN");
+    assertEquals(Outcome.GRANTED, store.signIn(cell, id, Method.PASSWORD, "new-test-password-1".toCharArray(), true, t0).outcome(), "and still signs in");
     assertEquals(CredentialStore.SetResult.WRONG_CURRENT_SECRET, store.changePin(cell, "PPH-999999-0", "new-test-password-1".toCharArray(), "694207".toCharArray(), t0), "an unknown ID looks the same");
   }
 
@@ -222,17 +219,14 @@ class CredentialStorePgTest {
     assertEquals(CredentialStore.UnlockOutcome.OK, store.unlockScreen(cell, other, "839172".toCharArray(), t0.plusSeconds(80)));
   }
 
-  @Test void wrongPinsSignOutAfterTheHospitalsTriesAndCountTowardsTheAccountLockout() throws Exception {
+  @Test void wrongPinsSignOutAfterTheHospitalsTriesAndNeverLockTheAccount() throws Exception {
     store.saveSettings(cell, new CredentialStore.Settings(6, 5, 15, 10, true, 2, 5), admin, "two tries for test");
     UUID ref = readyRef("402917");
     assertEquals(CredentialStore.UnlockOutcome.REFUSED, store.unlockScreen(cell, ref, "111111".toCharArray(), t0.plusSeconds(60)));
     assertEquals(CredentialStore.UnlockOutcome.SIGN_OUT, store.unlockScreen(cell, ref, "111112".toCharArray(), t0.plusSeconds(61)));
-    // Once signed out by the lock screen, even the right PIN does not unlock it: the person signs in again.
-    assertEquals(CredentialStore.UnlockOutcome.SIGN_OUT, store.unlockScreen(cell, ref, "402917".toCharArray(), t0.plusSeconds(62)));
-    assertEquals(3, kinds().stream().filter("SCREEN_UNLOCK_DENIED"::equals).count());
-    // The two wrong PINs count in the sign-in failure counter: three wrong sign-ins more lock the account (lock_after 5).
+    assertEquals(2, kinds().stream().filter("SCREEN_UNLOCK_DENIED"::equals).count());
     for (int i = 0; i < 3; i++) store.signIn(cell, staffIdOf(ref), Method.PASSWORD, "wrong-password-x".toCharArray(), true, t0.plusSeconds(70 + i));
-    assertEquals(Outcome.LOCKED, store.signIn(cell, staffIdOf(ref), Method.PASSWORD, "new-test-password-1".toCharArray(), true, t0.plusSeconds(80)).outcome());
+    assertEquals(CredentialStore.UnlockOutcome.OK, store.unlockScreen(cell, ref, "402917".toCharArray(), t0.plusSeconds(80)), "the right PIN is accepted after five wrong secrets");
   }
 
   @Test void aLockedPasswordOnlyOrUnknownAccountCannotUnlockTheScreen() throws Exception {
@@ -241,7 +235,10 @@ class CredentialStorePgTest {
     store.adminSetPasswordOnly(cell, staffIdOf(ref), true, admin, "administrator powers");
     assertEquals(CredentialStore.UnlockOutcome.SIGN_OUT, store.unlockScreen(cell, ref, "402917".toCharArray(), t0.plusSeconds(60)));
     UUID locked = readyRef("839172");
-    for (int i = 0; i < 5; i++) store.signIn(cell, staffIdOf(locked), Method.PASSWORD, "wrong-password-x".toCharArray(), true, t0.plusSeconds(100 + i));
+    try (var c = connect(); var s = c.createStatement()) {
+      s.execute("SELECT set_config('medicuria.signin_cell','" + cell + "',false)");
+      s.execute("UPDATE medicuria_signin.credentials SET admin_locked=true WHERE user_ref='" + locked + "'");
+    }
     assertEquals(CredentialStore.UnlockOutcome.SIGN_OUT, store.unlockScreen(cell, locked, "839172".toCharArray(), t0.plusSeconds(120)));
     assertEquals(CredentialStore.UnlockOutcome.REFUSED, store.unlockScreen(cell, ref, "".toCharArray(), t0.plusSeconds(130)));
   }

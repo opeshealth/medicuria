@@ -9,6 +9,8 @@
  * - Everything lives in this page's memory only (no storage, no service worker), under one scope: the signed-in user, facility and session.
  *   A different scope empties the cache before anything is read, so one user never sees another's answers.
  * - ttlMs 0 means "share the in-flight request only": use it for safety data that must never be stale (for example allergy flags).
+ * - sameMoment true is stricter still: a read is shared only with the panels that ask in the same instant (one drawing of the page). A read that
+ *   was already on the way is not joined, so a refresh after a save never receives an answer that was asked for before the save.
  * - After a write that changes patient data, call invalidate(prefix) (or clear()); a full sign-out reloads the page, which drops the memory.
  *
  * Usage:
@@ -17,6 +19,7 @@
  *   const {status,body}=await cachedGetJson("/api/registry/proxy/read/"+id,{signal,ttlMs:30_000});
  *   const fresh=await cachedGetJson(url,{signal,fresh:true}); // user pressed Refresh: skip the memory, still share an identical in-flight read
  */
+import {rememberPatientNumbers} from "./registry/patient-number.mjs";
 export const DEFAULT_TTL_MS=30_000;
 
 const defaultFetch=(url,signal)=>fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal});
@@ -32,12 +35,14 @@ export function createRequestCache({fetcher=defaultFetch,now=Date.now,maxEntries
 
  function load(url){
   const controller=new AbortController(),gen=generation;
-  const entry={controller,waiting:0,generation:gen,stale:false,promise:null};
+  const entry={controller,waiting:0,generation:gen,stale:false,young:true,promise:null};
+  // The panels of one page start their reads in one go, before any microtask runs: after that this read counts as an older one.
+  queueMicrotask(()=>{entry.young=false;});
   entry.promise=(async()=>{
    try{
     const res=await fetcher(url,controller.signal);
     if(!res.ok)return {status:res.status,body:null,ok:false};
-    try{return {status:res.status,body:await res.json(),ok:res.status===200};}catch{return {status:0,body:null,ok:false};}
+    try{const body=await res.json();rememberPatientNumbers(body);return {status:res.status,body,ok:res.status===200};}catch{return {status:0,body:null,ok:false};}
    }catch{return {status:0,body:null,ok:false};}
    finally{if(inflight.get(url)===entry)inflight.delete(url);}
   })();
@@ -46,7 +51,7 @@ export function createRequestCache({fetcher=defaultFetch,now=Date.now,maxEntries
  }
 
  /** One bounded GET. Never throws; offline, network and parse failures are status 0. An aborted caller gets status 0 and never stops other waiters. */
- async function getJson(url,{signal,ttlMs=DEFAULT_TTL_MS,fresh=false}={}){
+ async function getJson(url,{signal,ttlMs=DEFAULT_TTL_MS,fresh=false,sameMoment=false}={}){
   if(!online())return {status:0,body:null};
   if(signal?.aborted)return {status:0,body:null};
   if(!fresh&&ttlMs>0){
@@ -54,7 +59,7 @@ export function createRequestCache({fetcher=defaultFetch,now=Date.now,maxEntries
    if(hit&&hit.expiresAt>now())return {status:200,body:hit.body};
   }
   let entry=inflight.get(url);
-  if(!entry||entry.stale||entry.generation!==generation)entry=load(url);
+  if(!entry||entry.stale||entry.generation!==generation||(sameMoment&&!entry.young))entry=load(url);
   entry.waiting++;
   let release;
   const aborted=new Promise(resolve=>{
@@ -71,7 +76,8 @@ export function createRequestCache({fetcher=defaultFetch,now=Date.now,maxEntries
   }finally{
    if(release)signal.removeEventListener("abort",release);
    entry.waiting--;
-   if(entry.waiting<=0&&inflight.get(url)===entry&&signal?.aborted){entry.controller.abort(abortError());inflight.delete(url);}
+   // Nobody waits for it any more: stop it, also when a newer read of the same address has already taken its place.
+   if(entry.waiting<=0&&signal?.aborted){entry.controller.abort(abortError());if(inflight.get(url)===entry)inflight.delete(url);}
   }
  }
 

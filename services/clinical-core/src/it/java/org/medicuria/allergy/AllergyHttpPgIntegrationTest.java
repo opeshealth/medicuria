@@ -132,6 +132,9 @@ final class AllergyHttpPgIntegrationTest {
    String prep="{\"commandId\":\""+UUID.randomUUID()+"\",\"contextType\":\"ADMISSION\",\"declaredState\":\"HAS_ALLERGIES\",\"sourceType\":\"EXTERNAL_RECORD\",\"sourceRef\":\"TRANSFER-0001\",\"lines\":[{\"disposition\":\"ADD_INCOMING\",\"incoming\":{"+entry("S2","")+"}}]}";
    var pr=call("POST",bq+"/allergy-reconciliations",tok("DOC"),prep);assertEquals(201,pr.statusCode(),pr.body());String rid=field(pr.body(),"reconciliationId");
    var dec="{\"commandId\":\""+UUID.randomUUID()+"\",\"decision\":\"CONFIRM\"}";
+   // V1219: a second person confirms the list only where the hospital switched the rule on.
+   var admin=fx.who(Set.of(org.medicuria.workflowrules.WorkflowRules.CHANGE));
+   fx.inTx(admin,c1->org.medicuria.workflowrules.WorkflowRules.change(c1,admin,UUID.randomUUID(),"allergy.reconciliation_second_person",0L,true,"HOSPITAL_POLICY",Instant.now()));
    assertEquals(403,call("POST","/api/v1/clinical/allergy-reconciliations/"+rid+"/decision",tok("DOC"),dec).statusCode(),"the maker lacks the checker capability");
    assertEquals(403,call("POST","/api/v1/clinical/allergy-reconciliations/"+rid+"/decision",tok("VIEW"),dec).statusCode());
    var ok=call("POST","/api/v1/clinical/allergy-reconciliations/"+rid+"/decision",tok("CHK"),dec);assertEquals(200,ok.statusCode(),ok.body());assertEquals("CONFIRMED",field(ok.body(),"status"));

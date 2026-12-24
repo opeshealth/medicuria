@@ -8,6 +8,7 @@ import {cpSync, mkdirSync, rmSync, writeFileSync} from "node:fs";
 import {join, dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {Rig, ISSUER, AUDIENCE, ORIGIN} from "../live/rig.mjs";
+import {neededFiles} from "./web-files.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "..", "..", "..", "..");
@@ -20,7 +21,7 @@ const ALL = ["m38:device_manage", "m38:sync_submit", "m38:sync_read", "m38:contr
 const tok = (who, perms) => rig.token({sub: ids[who], ...A, perms, grantTtl: 890, ttl: 890});
 
 rmSync(web, {recursive: true, force: true});
-for (const f of ["app/layout.tsx", "app/globals.css", "app/workforce/offline", "app/api/offline", "components/offline", "lib/offline", "lib/operations-auth.ts", "lib/service-token.ts", "lib/service-token-exchange.mjs"]) { mkdirSync(dirname(join(web, f)), {recursive: true}); cpSync(join(realWeb, f), join(web, f), {recursive: true}); }
+for (const f of neededFiles(realWeb, ["app/layout.tsx", "app/globals.css", "app/workforce/offline", "app/api/offline", "components/offline", "lib/offline", "lib/operations-auth.ts", "lib/service-token.ts", "lib/service-token-exchange.mjs"])) { mkdirSync(dirname(join(web, f)), {recursive: true}); cpSync(join(realWeb, f), join(web, f), {recursive: true}); }
 writeFileSync(join(web, "package.json"), JSON.stringify({name: "m38-ui-shadow", private: true}));
 writeFileSync(join(web, "next.config.js"), "module.exports = { reactStrictMode: true };");
 await rig.start();

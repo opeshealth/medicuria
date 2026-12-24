@@ -8,6 +8,7 @@ on:
       - 'services/operations-core/**'
       - 'tests/e2e_reception_queue_browser.cjs'
       - 'tests/helpers/drawn-module-nav.cjs'
+      - 'tests/helpers/prove-identity.cjs'
       - '.github/workflows/reception-queue-browser.yml'
 permissions:
   contents: read
@@ -22,6 +23,9 @@ jobs:
     env:
       MEDICURIA_SYNTHETIC_PILOT_ROLES: '1'
       MEDICURIA_SYNTHETIC_PATIENT_SCOPE: facility-registered
+      # The billing seed below reaches the stack by its own names with ordinary name resolution, so the issuer answers on 443 (as in m03-triage-to-consultation.yml).
+      MEDICURIA_SYNTHETIC_OIDC_PORT: '443'
+      DEMO_WEB_ORIGIN: https://web-synthetic.test:13443
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -29,6 +33,13 @@ jobs:
           node-version: '24'
       - name: Build and boot synthetic stack with the e2e overlay (no governed value is set in CI)
         run: bash deploy/synthetic/e2e/up-e2e.sh
+      - name: Seed the billing base the cashier step needs (currency, registration price, cash; invented SYNTHETIC values)
+        run: |
+          set -euo pipefail
+          for host in web-synthetic.test oidc-synthetic.test; do
+            grep -q "[[:space:]]$host\$" /etc/hosts || echo "127.0.0.1 $host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          node deploy/synthetic/e2e/seed-demo-registration-payments.mjs
       - name: Install browser driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
       - name: Run reception queue flows (EN and FR, desktop and 375px)

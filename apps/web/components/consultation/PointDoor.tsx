@@ -45,6 +45,8 @@ export function usePointDoor(pointId:string,revision:number):string|null|undefin
  const place=usePointPlace(pointId,revision);
  return place===undefined?undefined:place.door;
 }
+/** The words for a door the service would refuse (QueueCalls.door: 24 characters, no < or >), or "" when it is accepted. */
+export const doorRefusal=(v:string,lang:Lang)=>valid(v)?"":TEXT[lang].bad;
 const valid=(v:string)=>v.trim()===""||(v.trim().length<=24&&!/[<>\u0000-\u001f\u007f]/.test(v));
 
 /**

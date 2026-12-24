@@ -52,12 +52,42 @@ async function ensureRegistrarStaffRecord({ page, bff, me }) {
   const found = await bff(page, "GET", `/api/hr/proxy/staff?q=${encodeURIComponent(staffNumber)}&page=0&size=5`);
   if (found.status !== 200) return { status: `BLOCKED GET /api/hr/proxy/staff ${found.status}`, departmentId: dep.id };
   const hit = list(found.json).find(s => (s.staffNumber ?? s.staff_number) === staffNumber);
-  if (hit) return { status: "exists", staffId: hit.id, departmentId: dep.id };
+  if (hit) return { status: "exists", staffId: hit.id, staffNumber, departmentId: dep.id };
   const k = stableUuid("onboard", me);
   const c = await bff(page, "POST", "/api/hr/proxy/staff", { staffNumber, givenName: "SYNTHETIC", familyName: "E2E Registrar",
     departmentId: dep.id, positionId: pos.id, hireDate: day(0), classification: "STANDARD", userRef: me }, k);
   if (!ok(c.status)) return { status: `BLOCKED POST /api/hr/proxy/staff ${c.status} ${brief(c.json)}`, departmentId: dep.id };
-  return { status: "created", staffId: c.json?.id, departmentId: dep.id };
+  return { status: "created", staffId: c.json?.id, staffNumber, departmentId: dep.id };
+}
+/* The new record is ONBOARDING and My workday serves active staff only: the HR officer asks for ACTIVATE and another person, the HR approver,
+ * decides (as deploy/synthetic/e2e/seed-demo-roster.mjs). `as(persona, page => ...)` runs a step signed in as that persona. */
+async function activateRegistrarStaffRecord({ as, bff, staffNumber, officer = "hrofficer", approver = "hrapprover" }) {
+  if (!staffNumber) return "BLOCKED no staff record to activate";
+  const change = await as(officer, async p => {
+    const s = list((await bff(p, "GET", `/api/hr/proxy/staff?q=${encodeURIComponent(staffNumber)}&page=0&size=5`)).json)
+      .find(x => (x.staffNumber ?? x.staff_number) === staffNumber);
+    if (!s) return { stop: "BLOCKED staff record not found" };
+    if (s.status === "ACTIVE") return { stop: "exists" };
+    const open = list((await bff(p, "GET", "/api/hr/proxy/changes?status=REQUESTED&size=100")).json).find(c => c.staffId === s.id && c.kind === "ACTIVATE");
+    if (open) return open;
+    const r = await bff(p, "POST", `/api/hr/proxy/staff/${s.id}/changes`, { expectedVersion: s.version, kind: "ACTIVATE", effectiveDate: day(0),
+      reason: "SYNTHETIC-E2E reception fixture" }, stableUuid("activate", s.id, s.version));
+    return ok(r.status) && r.json?.id ? r.json : { stop: `BLOCKED POST /api/hr/proxy/staff/{id}/changes ${r.status} ${brief(r.json)}` };
+  });
+  if (change.stop) return change.stop;
+  return as(approver, async p => {
+    const r = await bff(p, "POST", `/api/hr/proxy/changes/${change.id}/decision`, { expectedVersion: change.version, approve: true,
+      note: "SYNTHETIC-E2E reception fixture" }, stableUuid("activate-decision", change.id));
+    return ok(r.status) ? "activated" : `BLOCKED POST /api/hr/proxy/changes/{id}/decision ${r.status} ${brief(r.json)}`;
+  });
+}
+/* One shift template, so a vacant shift can be rostered (hr Api.java POST /shift-templates; hrofficer). */
+async function ensureShiftTemplate({ page, bff }) {
+  const q = await bff(page, "GET", "/api/hr/proxy/shift-templates");
+  const have = list(q.json)[0];
+  if (q.status !== 200 || have) return { status: q.status === 200 ? "exists" : `BLOCKED GET /api/hr/proxy/shift-templates ${q.status}`, templateId: have?.id };
+  const c = await bff(page, "POST", "/api/hr/proxy/shift-templates", { code: "SYNE2EDAY", startTime: "07:30", durationMinutes: 480 }, stableUuid("shift-template", "SYNE2EDAY"));
+  return ok(c.status) && c.json?.id ? { status: "created", templateId: c.json.id } : { status: `BLOCKED POST /api/hr/proxy/shift-templates ${c.status} ${brief(c.json)}` };
 }
 
 /* (a) A DRAFT roster for the reception department covering the test week (hr Api.java:151 GET /rosters?departmentId&status,
@@ -82,7 +112,7 @@ async function ensureReceptionRoster({ page, bff, departmentId }) {
  * consumables class, so it is GENERAL_SUPPLIES with medication=false. quantity is a number (OperationWorkflow amount_type_denied). */
 const STOCK_SKU = "SYN-RCP-GLOVES";
 async function ensureReceptionStockItem({ page, bff }) {
-  const q = await bff(page, "GET", "/api/operations/proxy/M22/items?limit=200");
+  const q = await bff(page, "GET", "/api/operations/proxy/M22/items?limit=100");
   if (q.status !== 200) return { status: `BLOCKED GET /api/operations/proxy/M22/items ${q.status}` };
   const hit = list(q.json).find(i => (i.recordType ?? i.record_type) === "STOCK_ITEM" && i.fields?.sku === STOCK_SKU);
   if (hit) return { status: "exists", itemId: hit.id };
@@ -114,5 +144,5 @@ async function sendUnreadMessages({ page, bff, me, need, total }) {
   return out;
 }
 
-module.exports = { guardOrigin, stableUuid, ensureRegistrarStaffRecord, ensureReceptionRoster, ensureReceptionStockItem,
+module.exports = { guardOrigin, stableUuid, ensureRegistrarStaffRecord, activateRegistrarStaffRecord, ensureShiftTemplate, ensureReceptionRoster, ensureReceptionStockItem,
   countUnreadSynthetic, sendUnreadMessages, STOCK_SKU };

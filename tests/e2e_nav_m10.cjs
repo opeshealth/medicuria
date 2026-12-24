@@ -47,8 +47,10 @@ const drawnLink = (page, item, lang) => page.locator("#app-sidebar").getByRole("
 // The drawn item opens its address (href) or the first of its pages this session may open, so a click may land on any of its M10 pages.
 const itemRoutes = item => item.href ? [item.href.split("?")[0]] : mod.screens.filter(s => (item.ids || []).includes(s.id)).map(s => stripHash(s.route));
 const setShellLang = shellControls.setShellLang;
+// The nurse has one drawn Tasks page: "new task" (M10-S02) and "task rules" (M10-S05) open it at their own address (nurseView in NursingWorkbench.tsx).
+const shownScreen = screen => ["M10-S02", "M10-S05"].includes(screen.id) ? "M10-S03" : screen.id;
 async function assertRealScreen(page, screen) {
-  const real = page.locator(`[data-real-screen-id="${screen.id}"]`);
+  const real = page.locator(`[data-real-screen-id="${shownScreen(screen)}"]`);
   const placeholder = page.locator(`[data-domain-state="unintegrated"]`);
   await Promise.race([real.first().waitFor({ timeout: 15000 }), placeholder.first().waitFor({ timeout: 15000 })]).catch(() => {});
   if (await placeholder.count()) throw new Error("route renders the unintegrated placeholder, not the real task");
@@ -131,7 +133,7 @@ async function screenCases(ctx, screen, lang) {
       const active = page.locator('#app-sidebar a[aria-current="page"]');
       const text = ((await active.first().textContent()) || "").trim();
       if (text !== drawnItemFor(screen)?.[lang]) throw new Error(`shell label "${text}" not in ${lang}`);
-      const screenLang = await page.locator(`[data-real-screen-id="${screen.id}"]`).first().getAttribute("lang");
+      const screenLang = await page.locator(`[data-real-screen-id="${shownScreen(screen)}"]`).first().getAttribute("lang");
       if (screenLang !== lang) throw new Error("nursing body language differs from the shell");
     });
     await check(screen.id, lang, "keyboard focus", async () => {

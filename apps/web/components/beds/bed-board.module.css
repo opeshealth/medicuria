@@ -156,3 +156,13 @@
 /* 14-P8: drawing 14 sets .fsel controls to 36px; AGENTS §6 needs 44px desktop and 48px phone (the drawing's own 900px rule already gives 48px). */
 .fselControl.fselControl:global(.fsel) select{min-block-size:44px;max-inline-size:100%}
 @media (max-width:900px){.fselControl.fselControl:global(.fsel) select{min-block-size:48px}}
+/* Under the bed list: as wide as the list, edges on the two chart cards, and room between one card and the next. */
+.lowerPart.lowerPart{max-width:none}
+.lowerPart [data-inpatients-charts]{margin-bottom:12px}
+.lowerPart [data-inpatients-charts]>section{border:1px solid var(--border);border-radius:var(--radius-card)}
+.lowerPart h3{margin-block:12px 8px}
+/* The word on the button stays on one line; the fields keep their text off the edge; a hint does not run into the next frame. */
+.revokeBtn.revokeBtn{inline-size:auto;min-inline-size:max-content;white-space:nowrap}
+.revokeBtn.revokeBtn>span{white-space:nowrap;overflow-wrap:normal}
+.wardAdmin.wardAdmin :is(input:not([type="checkbox"],[type="radio"]),select){padding-inline:10px}
+.wardAdmin fieldset{margin-block-start:12px}

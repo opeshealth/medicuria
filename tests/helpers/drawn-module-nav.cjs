@@ -5,6 +5,7 @@
 // No clinical, security or acceptance claim is made. No patient data is put in URLs or logs: only page addresses and HTTP statuses.
 // Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
 const path = require("node:path");
+const { waitUntil } = require("./wait-until.cjs");
 const fs = require("node:fs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 const shellControls = require("./shell-controls.cjs");
@@ -39,6 +40,7 @@ const pathAndQuery = u => { const url = new URL(u, WEB); return url.pathname + u
  *   module: "M06", out: "e2e-nav-m06-results", api: BFF read path (GET) a signed-out visitor must get 401 for,
  *   deniedPersona: a persona whose role has no right to the module's records (BFF must answer 401/403, or cfg.deniedStatuses),
  *   roles: [{role:"R06", persona:"wardnurse", items:["Vital signs"], screens:true}],
+ *     refused: screens the role's drawn menu leaves out and the page refuses: the address must lead to My work with the notice;
  *     items: drawn item English labels to walk; screens: also deep-link every catalogue screen of the module as this persona.
  *   extra: optional async ({browser, check, record, Blocked, NotVerified, WEB, OUT, signIn}) => void, for module journeys,
  *   failOnBlocked: exit 1 on BLOCKED too (default: only BROKEN fails).
@@ -72,7 +74,8 @@ async function run(cfg) {
     await title.waitFor({ timeout: 15000 }).catch(() => { throw new Error("the page has no title (h1)"); });
     if (!((await title.textContent()) || "").trim()) throw new Error("the page title is empty");
     if (await page.locator('[data-domain-state="unintegrated"]').count()) throw new Error("the unintegrated placeholder is rendered");
-    if (await page.getByText(lang === "fr" ? "Tous les espaces" : "All work areas", { exact: true }).count()) throw new Error("All work areas is shown; the drawn menu has none");
+    // The account menu keeps the entry (AppShell.tsx, role-nav.json "allAreas"); on the page and the drawn sidebar it is never shown, in either language.
+    if (await page.getByText(lang === "fr" ? "Tous les espaces de travail" : "All work areas", { exact: true }).locator("visible=true").count()) throw new Error("All work areas is shown; the drawn menu has none");
   }
   async function assertActive(page, label) {
     const active = sidebar(page).locator('a[aria-current="page"]');
@@ -135,7 +138,7 @@ async function run(cfg) {
       });
       await check(id, lang, "locale", async () => {
         await page.goto(WEB + href, { waitUntil: "domcontentloaded" });
-        await page.waitForFunction(l => document.documentElement.lang === l && document.querySelector("main")?.closest("[lang]")?.getAttribute("lang") === l, lang, { timeout: 10000 })
+        await waitUntil(page, l => document.documentElement.lang === l && document.querySelector("main")?.closest("[lang]")?.getAttribute("lang") === l, lang, 10000)
           .catch(() => { throw new Error(`the page did not follow the shell language ${lang}`); });
         await assertActive(page, item[lang]);
       });
@@ -172,6 +175,12 @@ async function run(cfg) {
         await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
         await shellControls.setShellLang(page, lang);
         await page.goto(WEB + screen.route.split("#")[0], { waitUntil: "domcontentloaded" });
+        if ((role.refused || []).includes(screen.id)) {
+          if (menuItems(menu).some(i => (i.ids || []).includes(screen.id))) throw new Error("the drawn menu offers a page that is listed as refused");
+          await page.waitForURL(u => pathAndQuery(u.href) === "/workforce?refused=1", { timeout: 15000 }).catch(() => { throw new Error(`the page was not refused: ${pathAndQuery(page.url())}`); });
+          await page.locator("[data-refused-notice]").first().waitFor({ timeout: 15000 }).catch(() => { throw new Error("no notice says the page is not open to this role"); });
+          return;
+        }
         const replaced = menu.replaces && !(menu.keep || []).includes(screen.id) ? menu.replaces[screen.id] ?? menu.replaces["*"] ?? null : null;
         if (replaced) {
           await page.waitForURL(u => pathAndQuery(u.href) === pathAndQuery(replaced), { timeout: 15000 }).catch(() => { throw new Error(`the old page was not replaced by ${replaced}`); });

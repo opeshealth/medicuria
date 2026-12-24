@@ -41,11 +41,29 @@ public class SpecialtyApplication{
    if(!permissions.contains(permission))throw new Problem("permission_denied");
   }
  }
+ /** Episodes of the specialties the hospital keeps apart (mental health by default) are shown and changed only with this right, on top of the usual one. */
+ public static final String RESTRICTED="m17:restricted_specialty";
  public static final Set<String> PERMISSIONS=Set.of("m17:read","m17:enrol","m17:assess","m17:advance",
-  "m17:followup","m17:link","m17:close","m17:cancel","m17:configure","m17:approve_config","m17:statistics_read");
+  "m17:followup","m17:link","m17:close","m17:cancel","m17:configure","m17:approve_config","m17:statistics_read",RESTRICTED);
  public static final class Problem extends RuntimeException{
   public final String code;
   public Problem(String code){super(code);this.code=code;}
+ }
+ private static final Set<String> UNKNOWN_SEEN=java.util.concurrent.ConcurrentHashMap.newKeySet();
+ /**
+  * The rights of a verified token this service knows. One it does not know gives nothing and is named once in the server log: it must not lock the
+  * person out, for a job can get a new right before every service runs the version that knows it. Nothing known at all is a refusal.
+  */
+ static Set<String> known(List<?> grants){
+  if(grants==null||grants.isEmpty()||grants.size()>512)throw new Problem("grant_denied");
+  Set<String> kept=new java.util.HashSet<>();
+  for(Object grant:grants){
+   if(grant instanceof String name&&PERMISSIONS.contains(name))kept.add(name);
+   else if(UNKNOWN_SEEN.size()<200&&UNKNOWN_SEEN.add(String.valueOf(grant)))
+    System.getLogger("org.medicuria.grants").log(System.Logger.Level.WARNING,"a right this service does not know was ignored: "+String.valueOf(grant).replaceAll("[^A-Za-z0-9:._-]","?"));
+  }
+  if(kept.isEmpty())throw new Problem("grant_denied");
+  return Set.copyOf(kept);
  }
  public static Actor actor(Jwt jwt,Instant now){
   try{
@@ -54,12 +72,11 @@ public class SpecialtyApplication{
    UUID cell=UUID.fromString(jwt.getClaimAsString("medicuria_cell"));
    UUID facility=UUID.fromString(jwt.getClaimAsString("medicuria_facility"));
    List<String> perms=jwt.getClaimAsStringList("medicuria_permissions");
-   if(perms==null||perms.size()<1||perms.size()>64||new HashSet<>(perms).size()!=perms.size()
-     ||!PERMISSIONS.containsAll(perms))throw new Problem("grant_denied");
+   Set<String> rights=known(perms);
    Number exp=jwt.getClaim("medicuria_grant_expires");
    if(exp==null||exp.longValue()<=now.getEpochSecond()||exp.longValue()>now.getEpochSecond()+900)
     throw new Problem("grant_expired");
-   return new Actor(id,cell,facility,Set.copyOf(perms));
+   return new Actor(id,cell,facility,rights);
   }catch(IllegalArgumentException|NullPointerException e){throw new Problem("identity_denied");}
  }
  @Configuration(proxyBeanMethods=false) @EnableWebSecurity
@@ -96,7 +113,8 @@ public class SpecialtyApplication{
     case "grant_denied","permission_denied","independent_approver_required"->403;
     case "not_found"->404;
     case "invalid_transition","stale_version","idempotency_collision","open_followups",
-         "duplicate_configuration","already_linked","referral_already_used"->409;
+         "duplicate_configuration","already_linked","referral_already_used",
+         "payment_required","payment_price_missing","payment_first_off","session_already_planned","session_not_planned"->409;
     case "db_role_denied"->503;
     default->422;
    };

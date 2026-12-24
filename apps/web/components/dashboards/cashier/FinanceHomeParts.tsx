@@ -8,6 +8,8 @@ import type {LucideIcon} from "lucide-react";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
 import {fill,initials,type Lang,type Src,type T,type Who} from "./finance-home";
+import {useHomeSeal} from "../../../lib/nursing/home-seal";
+import {Dw1} from "../../drawn/Dw1"; // the drawing's own sheet first: the overrides below come after it
 import "../../billing-and-cashier/cx/cx-overrides.css";
 
 /* total-cashier (13 Dec 2026): the homes use the drawing's own CSS (cx.module.css, copied from 1-cashier-billing-finance.html); the old
@@ -16,6 +18,13 @@ export const styles:Record<string,string>={home:"cx-home",grid3:"cx-grid3",grid2
 /** The drawing's chart palette (PALETTE in 1-cashier-billing-finance.html), the same list as cx/Kit.tsx. */
 const PALETTE=["#073656","#1D6FB8","#2E8B57","#C47F0E","#8B5CF6","#B42318","#0E7C86","#8A6D3B","#64748B"];
 type Tone="ok"|"warn"|"urg"|"";
+
+/** The page of a home, as drawn: the hospital's own seal large and faint behind it, the cards flat glass over the seal. The shell's own mark
+ * stays off a page that carries data-seal-home. No seal until the hospital profile is read. */
+export function HomePage({name,children}:{name:string;children:ReactNode}){
+ const seal=useHomeSeal();
+ return <Dw1><div className={styles.home+(seal.on?" mc-glass":"")} style={seal.style} data-finance-home={name} data-seal-home={seal.on?"":undefined}>{children}</div></Dw1>;
+}
 
 function Go({href,className,children,title,data}:{href?:string;className:string;children:ReactNode;title?:string;data?:string}){
  if(!href)return <span className={className} title={title} data-finance-action={data} aria-disabled="true">{children}</span>;
@@ -64,10 +73,10 @@ export function Chart({id,title,sub,children,wide}:{id:string;title:string;sub:s
  return <section className={"cx-card"+(wide?" "+"wide":"")} aria-labelledby={"fh-"+id} data-finance-chart={id}><h2 id={"fh-"+id}>{title}</h2><small>{sub}</small>{children}</section>;
 }
 
-/** The state of a read inside its block: loading, refused or failed (with Try again). */
-export function ReadState({phase,t,onRetry}:{phase:Src["phase"];t:T;onRetry:()=>void}){
+/** The state of a read inside its block: loading, refused or failed (with Try again). While it loads it keeps the room of what is coming, so the page does not move. */
+export function ReadState({phase,t,onRetry,room="10rem"}:{phase:Src["phase"];t:T;onRetry:()=>void;room?:string}){
  if(phase==="ready")return null;
- return <p className="m" role="status" aria-busy={phase==="loading"||undefined}>{stateWhy(phase,t)}
+ return <p className="m" role="status" aria-busy={phase==="loading"||undefined} style={phase==="loading"?{minBlockSize:room}:undefined}>{stateWhy(phase,t)}
   {phase==="failed"&&<> · <button type="button" className="button-secondary" onClick={onRetry}>{t.retry}</button></>}</p>;
 }
 export function Empty({text}:{text:string}){return <div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{text}</b></div>;}

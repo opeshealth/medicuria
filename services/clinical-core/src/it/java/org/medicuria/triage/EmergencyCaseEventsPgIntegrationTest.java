@@ -50,6 +50,27 @@ final class EmergencyCaseEventsPgIntegrationTest {
   assertEquals(0,SafetyPgFixture.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_type='emergency_case_event' AND correlation_id=? AND payload::text ~* 'stable|notification'",caseId));
  }
 
+ private String mark() throws Exception {return SafetyPgFixture.str("SELECT string_agg(state||':'||source,',' ORDER BY revision) FROM patient_death_marks WHERE patient_id=?",patient);}
+ /** V1393: the corrected outcome of the case lifts the mark and keeps its record; a death recorded elsewhere is never lifted by it. */
+ @Test void aCorrectedEmergencyDeathLiftsTheMark() throws Exception {
+  events.record(staff,UUID.randomUUID(),caseId,patient,"OUTCOME","DECEASED",null,start);
+  events.stay(new org.medicuria.facility.api.StayEnding(){@Override public void stopMedicines(java.sql.Connection c,TrustedAccessContext a,UUID cmd,UUID who,UUID encounter,boolean death,Instant at){}})
+   .record(staff,UUID.randomUUID(),caseId,patient,"OUTCOME_CONFIRMED","DECEASED",null,start.plusSeconds(5));
+  assertEquals("DECEASED:EMERGENCY_OUTCOME",mark());
+  UUID corrected=UUID.randomUUID();
+  events.record(staff,corrected,caseId,patient,"OUTCOME","TRANSFERRED",null,start.plusSeconds(20));
+  events.record(staff,corrected,caseId,patient,"OUTCOME","TRANSFERRED",null,start.plusSeconds(20));
+  assertEquals("DECEASED:EMERGENCY_OUTCOME,CORRECTED:EMERGENCY_OUTCOME",mark());
+  assertEquals("Emergency outcome corrected: TRANSFERRED "+staff.actorId(),SafetyPgFixture.str("SELECT reason||' '||recorded_by FROM patient_death_marks WHERE patient_id=? AND state='CORRECTED'",patient));
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND operation='patient.death_mark_corrected'",patient));
+ }
+ @Test void aDeathOfTheRecordsOfficeIsNotLiftedByTheEmergency() throws Exception {
+  events.record(staff,UUID.randomUUID(),caseId,patient,"OUTCOME","DISCHARGED",null,start);
+  try(var c=SafetyPgFixture.admin()){SafetyPgFixture.exec(c,"INSERT INTO patient_death_marks (tenant_id,facility_id,patient_id,revision,state,source,source_id,reason,occurred_at,recorded_by,recorded_at) VALUES (?,?,?,1,'DECEASED','RECORDS',gen_random_uuid(),'Synthetic',now(),gen_random_uuid(),now())",staff.tenantId(),staff.facilityId(),patient);}
+  events.record(staff,UUID.randomUUID(),caseId,patient,"OUTCOME","TRANSFERRED",null,start.plusSeconds(20));
+  assertEquals("DECEASED:RECORDS",mark());
+ }
+
  @Test void theTableIsAppendOnlyAndInvalidValuesAreRefused() throws Exception {
   events.record(staff,UUID.randomUUID(),caseId,patient,"STAGE","TREATMENT",null,start);
   assertThrows(IllegalArgumentException.class,()->events.record(staff,UUID.randomUUID(),caseId,patient,"STAGE","WAITING",null,start));
@@ -60,6 +81,28 @@ final class EmergencyCaseEventsPgIntegrationTest {
   assertEquals(1,events.history(caseId).size());
  }
 
+ @Test void aPoliceCaseIsMarkedAlsoAfterTheOutcome() throws Exception {
+  events.record(staff,UUID.randomUUID(),caseId,patient,"OUTCOME","DISCHARGED",null,start);
+  events.record(staff,UUID.randomUUID(),caseId,patient,"POLICE_CASE","PV 12/2026","Police request received",start.plusSeconds(10));
+  events.record(staff,UUID.randomUUID(),caseId,patient,"POLICE_CASE",null,"Injury certificate given",start.plusSeconds(20));
+  assertThrows(ConsultationJdbc.Refused.class,()->events.record(staff,UUID.randomUUID(),caseId,patient,"CARE_NOTE",null,"Late note",start.plusSeconds(30)));
+  assertEquals(List.of("PV 12/2026"),events.history(caseId).stream().filter(e->"POLICE_CASE".equals(e.kind())&&e.code()!=null).map(EmergencyCaseEvents.Event::code).toList());
+ }
+
+ /** REC-14 with REG-01: the timeline reads every emergency event of the patient, also those of a record merged into it, newest first. */
+ @Test void theTimelineReadsTheEventsOfThePatientAndOfAMergedRecord() throws Exception {
+  UUID kept=f.patient();
+  events.record(staff,UUID.randomUUID(),caseId,patient,"ARRIVAL_MODE","AMBULANCE",null,start);
+  events.record(staff,UUID.randomUUID(),caseId,patient,"STAGE","TREATMENT",null,start.plusSeconds(5));
+  assertEquals(List.of("STAGE","ARRIVAL_MODE"),events.ofPatient(staff,patient).stream().map(EmergencyCaseEvents.Event::kind).toList());
+  assertTrue(events.ofPatient(staff,kept).isEmpty());
+  try(var c=SafetyPgFixture.admin()){
+   SafetyPgFixture.exec(c,"SET session_replication_role = replica");
+   SafetyPgFixture.exec(c,"UPDATE patient_master_index SET identity_status='MERGED', merged_into_patient_id=?, revision=revision+1 WHERE patient_id=?",kept,patient);
+  }
+  assertEquals(2,events.ofPatient(staff,kept).size());
+  assertTrue(otherEvents.ofPatient(other,kept).isEmpty());
+ }
  @Test void anotherFacilitySeesNothing() throws Exception {
   events.record(staff,UUID.randomUUID(),caseId,patient,"STAGE","TREATMENT",null,start);
   assertTrue(otherEvents.history(caseId).isEmpty());

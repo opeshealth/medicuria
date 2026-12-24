@@ -219,7 +219,7 @@ final class StatRecordsSources {
   // One record per person, the earliest confirmed death of the period, as MortalityArea.deaths counts people.
   add("mortality.deaths","encounter_outcome","category,sex,ageBand",
    "SELECT DISTINCT ON (o.patient_id) o.tenant_id,o.outcome_id::text AS record_id,o.confirmed_at AS occurred_at,o.patient_id,NULL::text AS place,o.outcome AS status,"
-   +"CASE WHEN"+MortalityArea.bed("o")+"THEN 'INPATIENT' ELSE 'OTHER' END AS b_category FROM encounter_outcomes o CROSS JOIN p WHERE"+CONFIRMED_DEATH+"ORDER BY o.patient_id,o.confirmed_at");
+   +"CASE WHEN"+MortalityArea.bed("o")+"THEN 'INPATIENT' ELSE 'OTHER' END AS b_category FROM "+MortalityArea.DEATHS+" o CROSS JOIN p WHERE"+CONFIRMED_DEATH+"ORDER BY o.patient_id,o.confirmed_at");
   add("mortality.outpatient_leading_causes","diagnosis","code,codeSystem","","rank",false,String.format(DIAGNOSIS,"d.recorded_at")
    +"WHERE d.recorded_at>=p.s AND d.recorded_at<p.e AND EXISTS (SELECT 1 FROM consultation_queue_entries q WHERE q.tenant_id=d.tenant_id AND q.facility_id=d.facility_id AND q.encounter_id=d.encounter_id) AND NOT"
    +MortalityArea.bed("d")+PRIMARY);
@@ -227,10 +227,10 @@ final class StatRecordsSources {
    +"JOIN (SELECT tenant_id,facility_id,encounter_id,min(assigned_at) AS first_at FROM bed_assignments WHERE release_reason IS DISTINCT FROM 'ASSIGNED_IN_ERROR' GROUP BY tenant_id,facility_id,encounter_id) a"
    +" ON a.tenant_id=d.tenant_id AND a.facility_id=d.facility_id AND a.encounter_id=d.encounter_id WHERE a.first_at>=p.s AND a.first_at<p.e"+PRIMARY);
   add("mortality.death_leading_diagnoses","diagnosis","code,codeSystem","","rank",false,String.format(DIAGNOSIS,"o.confirmed_at")
-   +"JOIN encounter_outcomes o ON o.tenant_id=d.tenant_id AND o.facility_id=d.facility_id AND o.encounter_id=d.encounter_id WHERE"+CONFIRMED_DEATH+PRIMARY);
+   +"JOIN "+MortalityArea.DEATHS+" o ON o.tenant_id=d.tenant_id AND o.facility_id=d.facility_id AND o.encounter_id=d.encounter_id WHERE"+CONFIRMED_DEATH+PRIMARY);
   add("mortality.diagnoses_by_certainty","diagnosis","status",String.format(DIAGNOSIS,"d.recorded_at")
    +"WHERE d.status='ACTIVE' AND d.certainty IN ('SUSPECTED','PROVISIONAL','CONFIRMED') AND d.recorded_at>=p.s AND d.recorded_at<p.e");
-  add("mortality.deaths_without_primary_diagnosis","encounter_outcome","",String.format(OUTCOME,"o.confirmed_at")+CONFIRMED_DEATH
+  add("mortality.deaths_without_primary_diagnosis","encounter_outcome","",String.format(OUTCOME,"o.confirmed_at").replace("FROM encounter_outcomes o","FROM "+MortalityArea.DEATHS+" o")+CONFIRMED_DEATH
    +"AND NOT EXISTS (SELECT 1 FROM encounter_diagnoses d WHERE d.tenant_id=o.tenant_id AND d.facility_id=o.facility_id AND d.encounter_id=o.encounter_id"+PRIMARY+")");
 
   // ---- maternity

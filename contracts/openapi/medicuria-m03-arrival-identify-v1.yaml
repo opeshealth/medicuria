@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: M03 reception arrival identification (Confirm identity, steps 1 and 2)
-  version: 1.5.0
+  version: 1.6.0
   description: >-
     Drawing 4-reception.html "Confirm identity". Links an arrival waiting for identity to the M01 patient and records this visit's type and
     payment intent. V842 adds the optional service point: the receptionist may send the arrival to another active consultation point of the
@@ -12,6 +12,7 @@ info:
     check-in point, and refuses pay later (EMERGENCY_PAY_LATER) when the visit type is not EMERGENCY.
     1.5.0 (V1160, additive) adds bookingReason to the arrivals list, and declaredPhone carries the registered phone of a patient who came for an
     appointment, for callers who may read it.
+    1.6.0 (additive) adds awaitingTriage to the arrivals list, so the triage lists can show a patient nobody has opened a triage case for.
 servers:
   - url: /api/v1/triage
 paths:
@@ -178,11 +179,14 @@ paths:
                             queueing when reception deferred payment. Also AWAITING_PAYMENT right after identification, before any queue
                             ticket or hold, when M19 charges the consultation fee at reception (M19 setting consultation_fee_charge_point =
                             RECEPTION, fee keyed by this arrivalId) and M19's clearance by arrivalId is not cleared; once paid it is null and
-                            the arrival moves on to triage. NO_ACCOUNT by arrivalId (charge point TRIAGE) or an M19 outage leaves it null.
+                            the arrival moves on to triage. NO_ACCOUNT by arrivalId (charge point TRIAGE) means the triage desk's own answer decides -
+                            AWAITING_PAYMENT while the patient's open triage case has not been called and its routine call would be refused as
+                            payment_not_cleared, the same answer as paymentCleared=false on the triage list; never for an emergency or a deferred
+                            payment, nor when the hospital does not ask for payment before the consultation. An M19 outage leaves it null.
                             counts.byStage applies the same rule. null otherwise.
                         paymentDeferred:
                           type: boolean
-                          description: V1152. Payment was deferred as an emergency (setting reception.emergency_visit_bypasses_payment, default off,
+                          description: V1152. Payment was deferred as an emergency (setting reception.emergency_visit_bypasses_payment, default on since V1231,
                             stamped by the database at identification). Triage is never bypassed.
                         removalReasonCode:
                           type: [string, 'null']
@@ -208,6 +212,12 @@ paths:
                           description: V1160. The reason given when the appointment was booked, when the check-in point has no written question to hold it.
                             Null when answers already holds it, when none was given, for the other channels, and when the booked patient is outside
                             the caller's care scope.
+                        awaitingTriage:
+                          type: boolean
+                          description: 1.6.0. True while the identified arrival waits for triage and no triage case of the patient has been worked on since
+                            the arrival. A holder of triage:intake opens the case with POST /patients/{patientId}/cases/{caseId}/intake, using the arrival
+                            id as the case id, so a double press or a lost reply never opens a second one. False once a case, a queue ticket at any point
+                            or a hold naming a triage case exists.
                   truncated:
                     type: boolean
                   points:
@@ -340,7 +350,8 @@ paths:
               properties:
                 commandId: {type: string, format: uuid}
                 expectedVersion: {type: integer, minimum: 0, description: The version the administrator saw; 0 for the install defaults}
-                setting: {type: string, enum: [APPOINTMENT_POINTS, STAFF_ON_DUTY_ONLY]}
+                setting: {type: string, enum: [APPOINTMENT_POINTS, STAFF_ON_DUTY_ONLY, OPEN_ARRIVAL_HOURS, HOLD_EXPIRY_HOURS, EMERGENCY_ARRIVAL_ALERT, REASSESSMENT_ALERT, GLUCOSE_UNIT, VITAL_RANGES]}
+                value: {description: 'V1237. For the last six settings only: hours (whole number), true or false, MMOL_L, G_L or MG_DL, or lines "SIGN:fromMonths:toMonths:low:high"'}
                 appointmentPoints:
                   type: array
                   maxItems: 100
@@ -479,6 +490,16 @@ components:
           type: array
           items: {type: string}
         staffOnDutyOnly: {type: boolean}
+        openArrivalHours: {type: integer, minimum: 0, maximum: 168, description: Hours an unfinished arrival of an earlier day stays listed}
+        holdExpiryHours: {type: [integer, 'null'], minimum: 1, maximum: 720, description: Hours a patient stays held for a consultation point; null for the installation's own value}
+        emergencyPaysLaterHours: {type: integer, minimum: 1, maximum: 720, description: "Hours after an emergency arrival at the latest until new orders are paid before they are given; an emergency also ends with its visit (V1249)"}
+        emergencyEndsAfterFinishHours: {type: integer, minimum: 1, maximum: 720, description: "Hours after the doctor finished the consultation until an emergency patient pays first again, unless the emergency file still has the patient (V1395)"}
+        emergencyArrivalAlert: {type: boolean, description: Whether an emergency arrival tells the doctor on duty at once}
+        reassessmentAlert: {type: boolean, description: Whether the triage nurses are told when the reassessment time of the acuity policy has passed}
+        glucoseUnit: {type: string, enum: [MMOL_L, G_L, MG_DL], description: The unit the hospital's glucose meters show; mmol/L is stored}
+        vitalRanges:
+          type: array
+          items: {type: string, pattern: '^(BPS|BPD|HR|TEMP|RR|SPO2):(PREGNANT|[0-9]{1,4}:[0-9]{1,4}):[0-9.]+:[0-9.]+$'}
         version: {type: integer, minimum: 0}
         changedAt: {type: [string, 'null'], format: date-time}
         changedBy: {type: [string, 'null'], format: uuid}

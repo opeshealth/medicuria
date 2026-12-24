@@ -97,7 +97,7 @@ export function refusedWords(code:string,lang:"en"|"fr"):string{
  switch(code){
   case "maker_checker_required":case "maker_checker_violation":case "separation_of_duties":return maker;
   case "permission_denied":case "forbidden":case "not_found":return denied;
-  case "version_conflict":case "conflict":case "invalid_transition":case "task_state":return conflict;
+  case "version_conflict":case "conflict":case "state_conflict":case "invalid_transition":case "task_state":return conflict;
   case "invalid_request":case "invalid_content":case "constraint_violation":return invalid;
   default:return lang==="fr"?"L’enregistrement n’a pas été confirmé. Réessayez.":"The record was not confirmed. Try again.";
  }

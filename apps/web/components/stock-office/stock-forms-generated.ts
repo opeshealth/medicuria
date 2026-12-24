@@ -3,14 +3,15 @@
 export type DrawnFieldType="text"|"number"|"date"|"area"|"select"|"check"|"note";
 export type DrawnSource="items"|"batches"|"orders"|"staff"|"departments"|"stores"|"bins"|"categories"|"suppliers"|"supplier-categories"|"kits";
 export type DrawnField={k:string;en:string;fr:string;type:DrawnFieldType;opts?:[string,string][];source?:DrawnSource};
-export type DrawnForm={id:string;en:string;fr:string;intro:string;ok:[string,string]|null;record:boolean;fields:DrawnField[]};
+export type DrawnForm={id:string;en:string;fr:string;intro:string;introFr?:string;ok:[string,string]|null;record:boolean;fields:DrawnField[]};
 export const STOCK_FORMS:Record<string,DrawnForm[]>={
  "issue-notes": [
   {
    "id": "urgissue",
    "en": "Urgent or after-hours issue",
    "fr": "Sortie urgente ou hors heures",
-   "intro": "",
+   "intro": "The stores manager regularises it afterwards. Controlled medicines need a normal request.",
+   "introFr": "Le responsable des magasins régularise ensuite. Les stupéfiants exigent une demande normale.",
    "ok": [
     "Issue now",
     "Sortir maintenant"
@@ -20,7 +21,7 @@ export const STOCK_FORMS:Record<string,DrawnForm[]>={
     {
      "k": "dept",
      "en": "Department",
-     "fr": "Service",
+     "fr": "Département",
      "type": "select",
      "source": "departments"
     },
@@ -109,7 +110,8 @@ export const STOCK_FORMS:Record<string,DrawnForm[]>={
    "id": "accept",
    "en": "Accept {ref}",
    "fr": "Accepter {ref}",
-   "intro": "",
+   "intro": "A person other than the sender accepts it.",
+   "introFr": "Une autre personne que l’expéditeur l’accepte.",
    "ok": [
     "Accept",
     "Accepter"
@@ -226,7 +228,8 @@ export const STOCK_FORMS:Record<string,DrawnForm[]>={
    "id": "balchk",
    "en": "Controlled balance check",
    "fr": "Contrôle du solde des stupéfiants",
-   "intro": "",
+   "intro": "Count the locked cupboard with a pharmacist.",
+   "introFr": "Comptez l’armoire fermée à clé avec un pharmacien.",
    "ok": null,
    "record": false,
    "fields": [
@@ -268,7 +271,8 @@ export const STOCK_FORMS:Record<string,DrawnForm[]>={
    "id": "recall",
    "en": "Recall batch {ref}",
    "fr": "Rappeler le lot {ref}",
-   "intro": "",
+   "intro": "Every location of this batch is held at once. Departments that received it are asked to account for it.",
+   "introFr": "Tous les emplacements de ce lot sont bloqués immédiatement. Les services qui l’ont reçu doivent en rendre compte.",
    "ok": [
     "Start recall",
     "Lancer le rappel"
@@ -381,7 +385,8 @@ export const STOCK_FORMS:Record<string,DrawnForm[]>={
    "id": "receive",
    "en": "Receive goods: {ref}",
    "fr": "Réception : {ref}",
-   "intro": "",
+   "intro": "Count in stock units. Rejected quantity is not taken into stock.",
+   "introFr": "Comptez en unités de stock. La quantité rejetée n’entre pas en stock.",
    "ok": [
     "Save goods received note",
     "Enregistrer le bon de réception"
@@ -625,7 +630,7 @@ export const STOCK_FORMS:Record<string,DrawnForm[]>={
     {
      "k": "from",
      "en": "From",
-     "fr": "Du",
+     "fr": "De",
      "type": "date"
     },
     {
@@ -689,7 +694,8 @@ export const STOCK_FORMS:Record<string,DrawnForm[]>={
    "id": "newdon",
    "en": "Receive donation",
    "fr": "Recevoir un don",
-   "intro": "",
+   "intro": "Donated goods wait in quarantine until another person releases them.",
+   "introFr": "Les dons attendent en quarantaine jusqu’à ce qu’une autre personne les libère.",
    "ok": null,
    "record": false,
    "fields": [
@@ -799,7 +805,8 @@ export const STOCK_FORMS:Record<string,DrawnForm[]>={
    "id": "docount",
    "en": "Count {ref}",
    "fr": "Compter {ref}",
-   "intro": "",
+   "intro": "Count what is on the shelf. Do not copy from any screen.",
+   "introFr": "Comptez ce qui est en rayon. Ne recopiez aucun écran.",
    "ok": [
     "Submit count",
     "Soumettre l’inventaire"
@@ -1579,7 +1586,8 @@ export const STOCK_FORMS:Record<string,DrawnForm[]>={
    "id": "rcwhy",
    "en": "Reason for difference",
    "fr": "Motif de l’écart",
-   "intro": "",
+   "intro": "The stock figure changes only through a count or an adjustment.",
+   "introFr": "Le chiffre du stock ne change que par un inventaire ou un ajustement.",
    "ok": null,
    "record": false,
    "fields": [
@@ -1658,7 +1666,8 @@ export const STOCK_FORMS:Record<string,DrawnForm[]>={
    "id": "rcwhy",
    "en": "Reason for difference",
    "fr": "Motif de l’écart",
-   "intro": "",
+   "intro": "The stock figure changes only through a count or an adjustment.",
+   "introFr": "Le chiffre du stock ne change que par un inventaire ou un ajustement.",
    "ok": null,
    "record": false,
    "fields": [
@@ -1808,7 +1817,8 @@ export const STOCK_FORMS:Record<string,DrawnForm[]>={
    "id": "loannew",
    "en": "New loan or consignment",
    "fr": "Nouveau prêt ou dépôt",
-   "intro": "",
+   "intro": "Another person approves before stock moves.",
+   "introFr": "Une autre personne approuve avant tout mouvement de stock.",
    "ok": [
     "Send for approval",
     "Envoyer pour approbation"
@@ -2000,7 +2010,7 @@ export const STOCK_FORMS:Record<string,DrawnForm[]>={
   {
    "id": "insnew",
    "en": "Record inspection",
-   "fr": "Enregistrer une inspection",
+   "fr": "Noter une inspection",
    "intro": "",
    "ok": null,
    "record": false,
@@ -2180,7 +2190,7 @@ export const STOCK_FORMS:Record<string,DrawnForm[]>={
     {
      "k": "q",
      "en": "Par level",
-     "fr": "Niveau de l’armoire",
+     "fr": "Niveau de dotation",
      "type": "number"
     }
    ]
@@ -2249,7 +2259,8 @@ export const STOCK_FORMS:Record<string,DrawnForm[]>={
    "id": "kitline",
    "en": "Kit line: {ref}",
    "fr": "Ligne du kit : {ref}",
-   "intro": "",
+   "intro": "Quantity 0 removes the item.",
+   "introFr": "La quantité 0 retire l’article.",
    "ok": null,
    "record": true,
    "fields": [

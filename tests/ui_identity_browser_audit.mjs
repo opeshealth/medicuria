@@ -31,7 +31,8 @@ try{
    const locked=await page.locator(".syn-identity-actions .syn-locked").isDisabled();
    const visual=await page.evaluate(()=>{
     const body=document.documentElement;
-    const overflow=body.scrollWidth>window.innerWidth+2;
+    // In window pixels: the body is shown at --page-zoom.
+    const bodyWidth=body.scrollWidth*body.currentCSSZoom,overflow=bodyWidth>window.innerWidth+2;
     const buttons=[...document.querySelectorAll("button")].filter(b=>{
      const r=b.getBoundingClientRect(),s=getComputedStyle(b);
      return r.width>0&&r.height>0&&s.display!=="none"&&s.visibility!=="hidden";
@@ -46,7 +47,7 @@ try{
      const iy=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);
      if(ix>3&&iy>3)overlap.push([buttons[i].textContent?.slice(0,25),buttons[j].textContent?.slice(0,25)]);
     }
-    return {bodyWidth:body.scrollWidth,overflow,glow:glow.length,overlap:overlap.length,overlapExamples:overlap.slice(0,3)};
+    return {bodyWidth,overflow,glow:glow.length,overlap:overlap.length,overlapExamples:overlap.slice(0,3)};
    });
    result.viewports.push({screenId,width,tabs,locked,firstTabSelected:focus==="true",apiRequests, ...visual});
    if(visual.overflow||visual.glow||visual.overlap||tabs!==3||!locked||focus!=="true"||apiRequests.length)result.issues.push({screenId,width,tabs,locked,focus,apiRequests,visual});
@@ -84,7 +85,7 @@ try{
     assert.match(await page.locator(".syn-identity-feedback").innerText(),/future/);
     assert.match(await page.locator(".syn-identity-warning").innerText(),/Independent duplicate review/);
     assert.equal(await page.locator(".syn-identity-actions .syn-locked").isDisabled(),true);
-    await page.getByRole("button",{name:"Clear demonstration entries"}).click();
+    await page.getByRole("button",{name:"Clear the examples"}).click();
     await page.getByRole("tab").first().click();
     assert.equal(await page.locator('select[name="birthInformation"]').inputValue(),"unknown");
     await page.getByRole("button",{name:"Français"}).click();

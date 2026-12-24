@@ -1,3 +1,4 @@
+/** Library of document templates. */
 import catalog from "../../../../registers/hospital-document-template-catalog-v1.json";
 import fieldLibrary from "../../../../registers/hospital-document-field-library.json";
 import {DocumentCatalog} from "./DocumentCatalog";

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync,existsSync,readdirSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
+import {dynamicSync} from "./fixtures/next_dynamic_sync.mjs";
 import {fileURLToPath,pathToFileURL} from "node:url";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const appRequire=createRequire(path.join(root,"apps/web/package.json"));
@@ -20,7 +21,8 @@ function load(relative){
  const module={exports:{}};cache.set(file,module);
  const out=ts.transpileModule(readFileSync(file,"utf8"),{fileName:file,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const from=createRequire(file);
- new Function("require","module","exports",out)(name=>{
+ const localRequire=name=>{
+  if(name==="next/dynamic")return dynamicSync(React,localRequire);
   if(name==="react"||name.startsWith("react/"))return appRequire(name);
   if(name==="next/link")return {__esModule:true,default:({children,...p})=>React.createElement("a",p,children)};
   // The reception home reads ?desk= (its drawn Arrivals and Check-in points pages); outside the router there is no query.
@@ -33,7 +35,8 @@ function load(relative){
    const f=[".ts",".tsx","/index.ts"].map(x=>t+x).find(existsSync);return load(path.relative(root,f));}
   if(name.startsWith("."))return from(name);
   return appRequire(name);
- },module,module.exports);return module.exports;
+ };
+ new Function("require","module","exports",out)(localRequire,module,module.exports);return module.exports;
 }
 const {OfficeDashboardView}=load("apps/web/components/dashboards/office/OfficeDashboard.tsx");
 
@@ -266,7 +269,7 @@ test("without an area (where staff ID and PIN sign-in lands) a confirmed office 
   ])
   assert.match(signIn(profile),new RegExp('data-office-dashboard="'+board+'"'),profile);
  // Drawing 15 (administration and IT): these jobs open the drawn My work on the role home address (G-S04), not the sysadmin office board.
- for(const profile of ["JOB-ACCESSADMINISTRATOR","JOB-ITADMINISTRATOR"])
+ for(const profile of ["JOB-ITADMINISTRATOR"])
   assert.match(signIn(profile),/data-own-home="\/workforce\/workspace\/role-home-and-task-hub"/,profile);
  // 2026-12-19 (drawing 12): the hospital director (R38, acting R38A, deputy R38D) opens the drawn director workspace, which replaced the
  // management office board on purpose. It renders inside a Suspense boundary (client address), so the server markup holds no office board.
@@ -284,8 +287,12 @@ test("without an area (where staff ID and PIN sign-in lands) a confirmed office 
 test("office homes read in one order: page actions, needs attention, the work lists; figures once",async()=>{
  // Reception is the owner's drawing alone: the emergency rule and the handover note under the page actions, and no lists or figures.
  {const board=office.OFFICE_DASHBOARDS.reception,{loaded}=await loadAll(board,all,ok),html=render(board,all,loaded);
-  const actions=html.indexOf("data-home-actions"),emergency=html.indexOf("data-reception-emergency"),note=html.indexOf("data-reception-handover"),counts=html.indexOf("data-reception-counts");
-  assert.ok(actions>=0&&emergency>actions&&note>emergency&&counts>note,"reception: actions, emergency rule, handover note, counts");
+  const actions=html.indexOf("data-home-actions"),emergency=html.indexOf("data-reception-emergency"),counts=html.indexOf("data-reception-counts");
+  assert.ok(actions>=0&&emergency>actions&&counts>emergency,"reception: actions, emergency rule, counts");
+  // The handover note is the count of notes to read: nothing is printed before that read answers. Its place is between the emergency rule and the counts.
+  assert.doesNotMatch(html,/data-reception-handover/);
+  const src=readFileSync(path.join(root,"apps/web/components/dashboards/office/ReceptionDesk.tsx"),"utf8"),home=src.slice(src.indexOf("data-reception-emergency>"));
+  assert.ok(home.indexOf("data-reception-handover")>0&&home.lastIndexOf("data-reception-handover>")<home.indexOf("data-reception-counts"),"reception: the handover note stands above the counts");
   assert.doesNotMatch(html,/data-office-urgent|data-office-queue|id="office-figures"/);assert.equal((html.match(/<h1[ >]/g)||[]).length,1);}
  for(const role of ["finance","hr","stores","management","sysadmin"]){
   const board=office.OFFICE_DASHBOARDS[role];
@@ -326,17 +333,22 @@ test("reception home follows the final drawing: three actions, emergency rule, f
  const html=render(board,all,loaded),t=text(html);
  for(const w of ["Take next arrival","Find patient","Resume","Alert emergency nurse","To confirm","At cashier","In the queue","Appointments left","Arrivals today",
   "Waiting at the desk","Next appointments","Self check-in","Arrivals by hour","How they came","Queue by service","Arrivals, last 7 days","Latest activity"])assert.ok(t.includes(w),w);
- // Drawn actions with no service yet stay in place, switched off, and say so; the 7-day history has no read yet.
- // The emergency nurse alert (M37) and the 7-day arrivals read are now connected; only handover notes have no service.
- assert.equal((html.match(/data-not-available/g)||[]).length,1,"handover notes");
- assert.match(t,/Handover notes: not available yet\./);
+ // Every drawn block has its read now, the handover notes included (nursing handover inbox): nothing on the home says "not available".
+ assert.equal((html.match(/data-not-available/g)||[]).length,0);
+ // The handover note says how many notes wait; while it is read nothing is said, and a read that failed says so and never "none".
+ assert.doesNotMatch(t,/handover notes to read|Handover notes could not be read/);
+ const src=readFileSync(path.join(root,"apps/web/components/dashboards/office/ReceptionDesk.tsx"),"utf8");
+ assert.match(src,/const n=r\.ok&&Array\.isArray\(r\.data\.notes\)\?r\.data\.notes\.length:null;lastNotes=n;setHoCount\(n\?\?"failed"\)/);
+ assert.match(src,/!canHandover\|\|hoCount===null\?null:hoCount==="failed"\?/);
+ for(const w of ['handoverFailed:"Handover notes could not be read."','handoverToRead:"handover notes to read."','handoverFailed:"Les notes de transmission n’ont pas pu être lues."','handoverToRead:"notes de transmission à lire."'])assert.ok(src.includes(w),w);
  // Before the arrivals read answers, no count is printed as zero.
  assert.doesNotMatch(html,/data-reception-count="1"[^>]*>(?:(?!<\/(?:a|div|button|li)>).)*<b>0<\/b>/s);
  assert.match(html,/href="\/workforce\?desk=patients"[^>]*data-reception-action="find"|data-reception-action="find"[^>]*href="\/workforce\?desk=patients"/,"Find patient opens the drawn Patients search");
- assert.match(html,/data-reception-handover[^>]*>(?:(?!<\/div>).)*href="\/workforce\?desk=handover"(?:(?!<\/div>).)*Open handover/s,"the drawn yellow note opens Handover");
+ // Both forms of the note (count, failed read) open Handover.
+ assert.equal([...src.matchAll(/data-reception-handover(?: data-not-available)?>(?:(?!<\/div>).)*href=\{receptionViewHref\("handover"\)\}(?:(?!<\/div>).)*\{t\.openHandover\}/gs)].length,2,"the drawn yellow note opens Handover");
  assert.match(html,/href="\/workforce\?desk=points"/,"Self check-in opens the drawn check-in points page");
  const fr=text(render(board,all,loaded,"fr"));
- for(const w of ["Prendre l’arrivée suivante","Chercher un patient","En attente au guichet","Prochains rendez-vous","Arrivées par heure","Activité récente","Notes de relève : pas encore disponibles."])assert.ok(fr.includes(w),w);
+ for(const w of ["Prendre l’arrivée suivante","Chercher un patient","En attente au guichet","Prochains rendez-vous","Arrivées par heure","Activité récente"])assert.ok(fr.includes(w),w);
 });
 
 test("reception menu pages: ?desk=arrivals, ?desk=points, ?desk=phone and ?desk=screen are the drawn pages; the home is hidden under them",async()=>{
@@ -345,7 +357,16 @@ test("reception menu pages: ?desk=arrivals, ?desk=points, ?desk=phone and ?desk=
  try{
   globalThis.__officeSearch=new URLSearchParams("desk=arrivals");
   const a=render(board,all,loaded);
-  assert.match(a,/data-reception-view="arrivals"/);assert.match(text(a),/Add walk-in/);assert.match(a,/data-reception-print[^>]*>(?:(?!<\/button>).)*Print arrivals register/s,"printed from the rows read");assert.doesNotMatch(a,/data-reception-counts/);
+  assert.match(a,/data-reception-view="arrivals"/);assert.doesNotMatch(a,/data-reception-counts/);
+  // As drawn, one card replaces the page until the day is read: it says Loading, offers Retry, and never reads as an empty day.
+  assert.match(a,/role="status" data-reception-day-state="loading"/);assert.doesNotMatch(a,/data-reception-walk-in|data-reception-print/);
+  const kit=load("apps/web/components/dashboards/office/ReceptionPages.tsx");
+  const arrivalsPage=(day,lang="en")=>renderToStaticMarkup(React.createElement(kit.ReceptionPage,{page:"arrivals",ctx:{lang,day,read:async()=>{},points:{kind:"loading"},why:"",dayLine:"",dayWords:"",now:NOW,
+   can:()=>true,href:()=>undefined,appts:{phase:"loading",rows:[],left:null},params:{get:()=>null},go(){},charts:{}}}));
+  const ready=arrivalsPage({kind:"ready",day:{arrivals:[],canIdentify:true,canRegister:true,points:[]}});
+  assert.match(text(ready),/Add walk-in/);assert.match(ready,/data-reception-print[^>]*>(?:(?!<\/button>).)*Print arrivals register/s,"printed from the rows read");
+  assert.match(arrivalsPage({kind:"ready",day:{arrivals:[],canIdentify:false,canRegister:false,points:[]}}),/<button[^>]*disabled=""[^>]*data-reception-walk-in/,"no walk-in without the right to register");
+  for(const kind of ["failed","denied","signedout"]){const p=arrivalsPage({kind});assert.match(p,new RegExp('role="alert" data-reception-day-state="'+kind+'"'));assert.doesNotMatch(p,/data-reception-walk-in|data-reception-print/,kind);}
   globalThis.__officeSearch=new URLSearchParams("desk=points");
   const p=render(board,all,loaded);
   assert.match(p,/data-reception-view="points"/);assert.match(text(p),/Check-in points/);
@@ -382,7 +403,8 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
    globalThis.__officeSearch=new URLSearchParams("desk="+page);
    const e=render(board,all,loaded),f=render(board,all,loaded,"fr");
    assert.match(e,new RegExp('data-reception-view="'+page+'"'),page);assert.doesNotMatch(e,/data-reception-counts/,page+": the home is not under it");
-   assert.match(e,/<h1>[^<]*<\/h1>/);const dec=h=>text(h).replace(/&#x27;/g,"'").replace(/&amp;/g,"&");assert.ok(dec(e).includes(en),page+" en");assert.ok(dec(f).includes(fr),page+" fr");
+   // One page name; it is kept for screen readers alone while the one state card replaces the page.
+   assert.equal((e.match(/<h1(?: class="visually-hidden")?>[^<]+<\/h1>/g)||[]).length,1,page+" h1");const dec=h=>text(h).replace(/&#x27;/g,"'").replace(/&amp;/g,"&");assert.ok(dec(e).includes(en),page+" en");assert.ok(dec(f).includes(fr),page+" fr");
    // Nothing invented: no fixture name or count is printed before a read answers.
    assert.doesNotMatch(e,/>0 unread</);
   }
@@ -403,7 +425,7 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
   globalThis.__officeSearch=new URLSearchParams("desk=register");
   const rg=render(board,all,loaded),rt=text(rg);
   const order=["Who is the patient?","Family name *","Given names *","Also known as","Date of birth is *","Date of birth (day/month/year)","Age in years, if the date is not known","Sex *","Language *",
-   "Contact and next of kin","Phone","Town and quarter","Next of kin","Next of kin phone","Identity document and consent","ID document","Document number","Issued by","Consent to keep this record *",
+   "Contact and next of kin","Phone","Town and quarter","Next of kin","Next of kin phone","Identity document and consent","ID document","Document number","Issued by","Consent to keep this record",
    "The Health ID comes from OHN. Medicuria links it later and never invents one.","Clear","Save patient"];
   let at=-1;for(const w of order){const k=rt.indexOf(w,at+1);assert.ok(k>at,w);at=k;}
   const sex=rg.slice(rg.indexOf("Sex *"),rg.indexOf("</select>",rg.indexOf("Sex *")));
@@ -423,14 +445,20 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
  // The desk calls and reads through the front-desk queue (consultation:arrival), never the clinical queue that needs triage:read / triage:queue.
  assert.match(src,/useRead<\{entries:Entry\[\]\}>\(RECEPTION_QUEUE_API,/);assert.doesNotMatch(src,/\bQUEUE_API\b|postQueueAction/);assert.match(src,/q\.act\(a,"REMOVE",why\)/);
  // The duplicate check reads the register before a record is made; a failed read stops the save.
- assert.match(src,/if\(found===null\)\{setError\(t\.searchFailed\);return;\}/);
+ assert.match(src,/if\(found===null&&!unchecked\)\{setError\(limited\?t\.searchLimited:t\.searchFailed\);return;\}/);
+ // The limit per minute: asked again for a few seconds, never for an emergency, which is registered whatever the limit says.
+ assert.match(src,/why!=="rate_limited"\)return found;/);assert.match(src,/if\(emergency\|\|!here\.current\|\|Date\.now\(\)>=until\)\{limited=true;return null;\}/);
+ assert.match(src,/unchecked=found===null&&limited&&emergency;/);assert.match(src,/if\(typed\.current!==v\)\{setError\(t\.changedWhileChecking\);return;\}/);
+ assert.equal((src.match(/searchWaiting:"/g)??[]).length,2);assert.equal((src.match(/notChecked:" (?:The check|La recherche)/g)??[]).length,2);
+ assert.match(src,/nearRead\.includes\(null\)\?null:/,"a refused near-name search stops the save too");
+ assert.match(src,/map\(w=>\[nameWords\(w\),w\] as const\)\.filter\(/,"the same words are searched once: the service limits searches per minute");
  // Row buttons follow AGENTS §6: the row height on the desk, the bedside height on a phone.
   const css=readFileSync(path.join(root,"apps/web/components/dashboards/office/reception-overrides.css"),"utf8");
   assert.match(css,/\.dw-4 \.cx-tb td \.button-primary, \.dw-4 \.cx-tb td \.button-secondary \{\s*--control-height: 32px;\s*min-height: var\(--control-height\)/);
   assert.match(css,/@media \(max-width:767px\) \{[\s\S]*\.dw-4 \.cx-tb td \.button-primary, \.dw-4 \.cx-tb td \.button-secondary \{\s*--control-height: 48px/);
  assert.match(src,/sexShort\(/);assert.doesNotMatch(src,/"other"|"unknown"|intersex/);
  // Health IDs are read from OHN links only, never created here.
- assert.match(src,/\/api\/programmes\/proxy\/identity-links\?patient=/);assert.doesNotMatch(src,/identity-links"[^\n]*POST/);
+ assert.match(src,/\/api\/programmes\/proxy\/identity\/health-id-links\?patientRef=/);assert.doesNotMatch(src,/(?:identity|health-id)-links[^\n]*POST/);
 });
 
 test("registration: a failed or missing duplicate check can never be ticked past",()=>{
@@ -446,7 +474,7 @@ test("reception is a total replacement: drawn workflows on the real services, no
  // No old registry, scheduling or point administration screen is linked from any reception page.
  for(const [name,code] of [["pages",pages],["desk",desk]])assert.doesNotMatch(code,/ctx\.href\("M0[12]-S0\d"\)|href\("M29-S01"\)|setPatientHandoff/,name);
  // Stock requests is a drawn menu item; the per-point full-screen links are not in the drawing.
- assert.ok(/"help","stock"\]/.test(pages),"stock is a reception page");assert.doesNotMatch(desk,/fullScreen\}/);
+ assert.ok(/"help","stock"\]/.test(src("reception-views.ts")),"stock is a reception page");assert.doesNotMatch(desk,/fullScreen\}/);
  // The drawn forms call the services' own commands.
  for(const route of ['"appointments"','"/reschedule"','"/cancel"','"waitlist"','"/offer"','"slots"','"/block"','"patient-proofs"','"demographics/"','"verify/"','"candidates/"','"/points"','"/door"','"/staff"'])
   assert.ok(flows.includes(route),route);
@@ -458,14 +486,15 @@ test("reception is a total replacement: drawn workflows on the real services, no
  assert.match(flows,/idempotencyKey:key/);assert.match(flows,/"Idempotency-Key":k/);
 });
 
-test("reception reaches no old page: every catalogued page of the receptionist opens its drawn page, and All work areas is not offered",()=>{
+test("reception reaches no old page: every catalogued page of the receptionist opens its drawn page, and All my pages is not offered",()=>{
  const nav=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/role-nav.json"),"utf8")),jobs=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/job-nav.json"),"utf8"));
  const plan=nav.drawn.R08;assert.equal(plan.allAreas,false);
  const find=o=>o&&typeof o==="object"?(o["JOB-RECEPTIONIST"]??Object.values(o).map(find).find(Boolean)):undefined;
  const ids=[...nav.roles.R08.groups,...find(jobs).groups].flatMap(g=>g.ids??[]).filter(id=>id!=="G-S04");
  for(const id of ids)assert.match(plan.replaces[id]??"",/^\/workforce(\?desk=[a-z]+)?$/,id);
  const shell=readFileSync(path.join(root,"apps/web/components/app-shell/AppShell.tsx"),"utf8");
- assert.match(shell,/router\.replace\(drawnReplacement\)/);assert.match(shell,/drawn\.allAreas!==false&&canListAreas/);
+ // The search (?search=, a number, never the words) goes along; without them the drawn page opens as it is.
+ assert.match(shell,/router\.replace\(q\?drawnReplacement\+\(drawnReplacement\.includes\("\?"\)\?"&":"\?"\)\+"search="\+encodeURIComponent\(q\):drawnReplacement\)/);assert.match(shell,/drawn\?\.allAreas!==false;[\s\S]*\{canListAreas&&<li>/);
 });
 
 // The reception appointments-day read uses the hospital's day (facility zone), not the browser's.

@@ -5,6 +5,7 @@
  * The P07 backend remains unmerged/unqualified: an absent clinical cell fails closed.
  */
 import {admission,safeFetch,verifyPatient,validUuid,reject,ok} from "./clinical-cell.mjs";
+import {ASK_HEADER} from "./restricted-records/record-reason.mjs";
 import {authorizeEncounterDisclosure} from "./encounter-disclosure-authorization.mjs";
 import {authorizeAuditedEncounterDisclosure} from "./audited-encounter-disclosure.mjs";
 const numeric=/^(?:0|[1-9][0-9]{0,9})$/;
@@ -155,7 +156,9 @@ export async function readLongitudinal(request,patientId,encounterId,resource,me
  const q=resource==="audit"?"?afterRevision="+query.afterRevision+"&limit="+query.limit:
   resource==="note-index"?"?limit="+query.limit+(query.afterId?"&afterId="+query.afterId:""):
   resource==="observations"?"?code="+encodeURIComponent(query.code)+"&limit="+query.limit+(query.afterId?"&afterId="+query.afterId:""):"";
- const source=await safeFetch(scope.origin,base+suffix+q,scope.staff.bearer,scope.fetcher,{maxBytes:maxRead});
+ const source=await safeFetch(scope.origin,base+suffix+q,scope.staff.bearer,scope.fetcher,{maxBytes:maxRead,extraHeaders:ASK_HEADER,refusalCodes:["reason_required"]});
+ // A record marked by the privacy officer: the page asks for the reason and reads again.
+ if(source.code==="reason_required")return new Response(JSON.stringify({status:409,code:source.code,patientId:patientId.toLowerCase()}),{status:409,headers:{"Cache-Control":"no-store","Content-Type":"application/json; charset=utf-8"}});
  if(source.status!==200)return reject(source.status===401?401:source.status===404?404:503,"clinical_resource_unavailable");
  if(!validateLongitudinalSource(resource,source.body,query,{patientId,encounterId,memberId}))
   return reject(503,"invalid_source_record");

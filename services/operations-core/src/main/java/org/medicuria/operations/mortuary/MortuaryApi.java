@@ -9,6 +9,10 @@ import org.medicuria.operations.WorkforceAdmission;
 import org.medicuria.operations.domain.WorkflowViolation;
 import static org.medicuria.operations.mortuary.MortuaryModels.*;
 
+/**
+ * Addresses of the mortuary: cases, custody, holds and approvals. The person's rights are read again for every request, not taken from the token alone.
+ * Every change needs a command id, so a retry is not done twice.
+ */
 @RestController
 @RequestMapping("/api/v1/operations/M27")
 public final class MortuaryApi {

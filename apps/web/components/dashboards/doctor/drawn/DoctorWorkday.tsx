@@ -15,7 +15,7 @@ import {QUEUE_API} from "../../../../lib/consultation/queue-client";
 import {facilityToday,showTime} from "../../../../lib/facility-profile";
 import {useJsonRead} from "../DrawnMore";
 import {useAllPages} from "./read-all";
-import {Btn,Card,Head,Page,PatientWho,Unread,cx,dayWords,fill,useLang,type Lang} from "./Kit";
+import {Btn,Card,Head,Page,PatientWho,Ring,Unread,cx,dayWords,fill,useLang,type Lang} from "./Kit";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {usePatientIdentities} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
@@ -51,11 +51,11 @@ const WEEKDAY={en:["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","
 const TEXT={
  en:{back:"Back",title:"My workday",line:"Your day in one place",duty:"On duty",open:"Still open",openLine:"{t} tasks · {r} results · {h} handover",today:"Today",leave:"Ask for leave or a swap",
   soFar:"My day so far",seen:"Seen",waiting:"Still waiting",patients:"patients",notOnDuty:"No published shift today.",onCall:"on call:",noOnCall:"No on-call duty is confirmed for today.",moreAppts:"{n} more appointments today are not listed here. Open Appointments to see them all.",what:"your shifts",
-  noPlan:"Nothing is planned for you today: no shift, appointment or task due.",noLeave:"Not connected yet: leave and swap requests have no service for the doctor.",noSeen:"Your recent actions could not be read.",seenWhy:"Patients you recorded an action for today.",
+  noPlan:"Nothing is planned for you today: no shift, appointment or task due.",noLeave:"Not available yet: leave and swap requests have no service for the doctor.",noSeen:"Your recent actions could not be read.",seenWhy:"Patients you recorded an action for today.",
   timelineNote:"Your day from today's reads: published shifts, today's appointments and tasks due today.",openAction:"Open",taskWord:"Task",apptWord:"Appointment",shiftWord:"Shift"},
  fr:{back:"Retour",title:"Ma journée",line:"Votre journée en un seul endroit",duty:"En service",open:"Toujours ouvert",openLine:"{t} tâches · {r} résultats · {h} transmission",today:"Aujourd’hui",leave:"Demander un congé ou un échange",
   soFar:"Ma journée",seen:"Vus",waiting:"Encore en attente",patients:"patients",notOnDuty:"Aucune garde publiée aujourd’hui.",onCall:"d’astreinte :",noOnCall:"Aucune astreinte n’est confirmée pour aujourd’hui.",moreAppts:"{n} autres rendez-vous du jour ne figurent pas ici. Ouvrez Rendez-vous pour tous les voir.",what:"vos gardes",
-  noPlan:"Rien n’est prévu pour vous aujourd’hui : ni garde, ni rendez-vous, ni tâche à faire.",noLeave:"Pas encore relié : les demandes de congé et d’échange n’ont pas de service pour le médecin.",noSeen:"Vos actions récentes n’ont pas pu être lues.",seenWhy:"Patients pour lesquels vous avez enregistré une action aujourd’hui.",
+  noPlan:"Rien n’est prévu pour vous aujourd’hui : ni garde, ni rendez-vous, ni tâche à faire.",noLeave:"Pas encore disponible : les demandes de congé et d’échange n’ont pas de service pour le médecin.",noSeen:"Vos actions récentes n’ont pas pu être lues.",seenWhy:"Patients pour lesquels vous avez enregistré une action aujourd’hui.",
   timelineNote:"Votre journée d’après les lectures du jour : gardes publiées, rendez-vous du jour et tâches dues aujourd’hui.",openAction:"Ouvrir",taskWord:"Tâche",apptWord:"Rendez-vous",shiftWord:"Poste"},
 } as const;
 
@@ -84,8 +84,7 @@ export function DoctorWorkday({lang:asked}:{lang?:Lang}){
  const waiting=(queue.data??[]).filter(e=>e.state==="WAITING"||e.state==="CALLED").length;
  const n=(ok:boolean,v:number)=>ok?String(v):"—";
  return <Page data-drawn-doctor="workday">
-  <div className={cx.bar}><Btn icon={ArrowLeft} onClick={()=>router.back()}>{t.back}</Btn></div>
-  <Head icon={CalendarClock} title={t.title+" · "+weekday[0].toLocaleUpperCase()+weekday.slice(1)+" "+dayWords(day,lang,false)} line={t.line} id="wd-title"/>
+  <Head back={<Btn icon={ArrowLeft} onClick={()=>router.back()}>{t.back}</Btn>} icon={CalendarClock} title={t.title+" · "+weekday[0].toLocaleUpperCase()+weekday.slice(1)+" "+dayWords(day,lang,false)} line={t.line} id="wd-title"/>
   <div className={cx.grid2}>
    <Card icon={UserCheck} title={t.duty} id="wd-duty">
     <Unread phase={shift.phase} lang={lang} what={t.what}/>
@@ -116,10 +115,13 @@ export function DoctorWorkday({lang:asked}:{lang?:Lang}){
   <div className={cx.acts}><Btn icon={Plane} href="/workforce/my-profile?tab=leave">{t.leave}</Btn></div>
   <div className={cx.gap10}/>
   <Card icon={Users} title={t.soFar} id="wd-sofar">
-   <ul className={cx.tiles} data-n="3" aria-label={t.soFar}>
-    <li className={cx.tile}><span><small>{t.seen}</small><b>{activity.phase==="ready"?patientsActedOnToday(activity.data??[],now):"—"}</b><span className={cx.why}>{activity.phase==="ready"?t.seenWhy:activity.phase==="reading"?"":t.noSeen}</span></span></li>
-    <li className={cx.tile}><span><small>{t.waiting}</small><b>{queue.phase==="ready"?waiting:"—"}</b></span></li>
-   </ul>
+   {/* As drawn: two lines and their total. A figure that was not read has no line of its own: it is named under the table, never counted as zero. */}
+   {(activity.phase==="ready"||queue.phase==="ready")&&<Ring word={t.patients} label={t.soFar} rows={[
+    ...(activity.phase==="ready"?[{key:"seen",label:t.seen,value:patientsActedOnToday(activity.data??[],now),tone:"navy" as const}]:[]),
+    ...(queue.phase==="ready"?[{key:"waiting",label:t.waiting,value:waiting,tone:"blue" as const}]:[])]}/>}
+   {activity.phase==="ready"&&<p className={cx.why}>{t.seenWhy}</p>}
+   {activity.phase!=="ready"&&<Unread phase={activity.phase} lang={lang} what={t.seen}/>}
+   {queue.phase!=="ready"&&<Unread phase={queue.phase} lang={lang} what={t.waiting}/>}
   </Card>
   <div className={cx.end}/>
   <span hidden><Clock/></span>

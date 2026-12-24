@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {parseTriageStations,readTriageStations} from "../apps/web/lib/triage-stations.mjs";
+import {DEFAULT_STATION,parseTriageStations,readTriageStations} from "../apps/web/lib/triage-stations.mjs";
 
 const A="a1f0c3d2-0001-4a00-8a00-000000000001",B="a1f0c3d2-0002-4a00-8a00-000000000002";
 const WEB="https://web.hospital.internal",CELL="https://cell.hospital.internal";
@@ -28,7 +28,7 @@ test("route needs triage:read and returns the configured list",async()=>{
  assert.deepEqual(await r.json(),{configured:true,stations:[{id:A,nameEn:"Main triage",nameFr:"Triage principal",active:true}]});
 });
 test("route reports not configured and fails closed on a bad value",async()=>{
- assert.deepEqual(await (await read(["triage:read"],undefined)).json(),{configured:false,stations:[]});
+ assert.deepEqual(await (await read(["triage:read"],undefined)).json(),{configured:false,stations:[DEFAULT_STATION]},"a new hospital can use the triage queue before it names its stations");
  assert.equal((await read(["triage:read"],"junk")).status,503);
 });
 test("route refuses without a session",async()=>{

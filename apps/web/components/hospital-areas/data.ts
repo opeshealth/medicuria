@@ -2,6 +2,7 @@
 // Reads for the hospital areas screens. Every call goes through an existing same-origin proxy; the owning service decides what the
 // signed-in person may see. A refusal is shown as "no access", any other failure as "could not load — Retry", never as an empty list.
 import {useCallback,useEffect,useState} from "react";
+import {call as hrCall} from "../../lib/hr/client";
 import {readDisplay,type Area} from "../../lib/hospital-areas/areas.mjs";
 
 export const AREAS_PATH="/api/operations/proxy/M29/hospital-areas";
@@ -19,6 +20,17 @@ export async function getJson<T>(path:string,signal?:AbortSignal):Promise<Read<T
 }
 /** 401 and 403 mean the person may not see this; anything else is a failed read. */
 export const refused=(status:number)=>status===401||status===403;
+
+/** The departments, wards and consultation points the hospital works with, each from the service that owns it. Null when a list could not be read. */
+export type Option={id:string;label:string};
+const lower=(v:unknown)=>String(v??"").toLowerCase();
+export const readWards=async()=>{const r=await getJson<{wards?:{wardId?:unknown;name?:unknown;ward?:unknown}[]}>("/api/beds/proxy/occupancy");
+ return r.ok&&Array.isArray(r.data.wards)?r.data.wards.map(w=>({id:lower(w.wardId),label:String(w.name||w.ward||"")})):null;};
+export const readPoints=async(lang:"en"|"fr")=>{const r=await getJson<{points?:{pointId?:unknown;nameEn?:unknown;nameFr?:unknown;active?:unknown}[]}>("/api/clinical/triage/consultation/points");
+ return r.ok&&Array.isArray(r.data.points)?r.data.points.map(p=>({id:lower(p.pointId),label:String((lang==="fr"?p.nameFr:p.nameEn)??"")})):null;};
+export const readDepartments=async()=>{const r=await hrCall<{departments?:{id?:unknown;name?:unknown;code?:unknown}[]}>("GET","organisation");
+ return r.ok&&Array.isArray(r.data.departments)?r.data.departments.map(d=>({id:lower(d.id),label:String(d.name||d.code||"")})):null;};
+
 
 export type AreasState={phase:"loading"}|{phase:"failed"}|{phase:"ready";configured:boolean;areas:Area[]};
 /** The active hospital areas of the signed-in facility. */

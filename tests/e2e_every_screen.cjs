@@ -14,7 +14,7 @@ if (process.argv.includes("--installed-desktop") || process.env.E2E_INSTALLED_DE
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
-const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
+const { personaSignIn } = require("./helpers/persona-sign-in.cjs");
 
 const ROOT = path.join(__dirname, "..");
 const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
@@ -42,7 +42,7 @@ const runningServices = serviceInventory === undefined ? null : new Set(serviceI
 const UNINTEGRATED_TEXT = ["This function is not yet enabled at your hospital.", "Cette fonction n'est pas encore activée dans votre établissement."];
 
 // Screens each flow in tests/e2e_synthetic_browser.cjs actually drives through a persisted write.
-const FLOW_SCREENS = { M01: ["M01-S02"], M02: ["M02-S02", "M02-S05"], M03: ["M03-S02"], M04: ["M04-S01", "M04-S02", "M04-S03", "M04-S04", "M04-S05"], M05: ["M05-S02"], M06: ["M06-S01"], M21: ["M21-S02"] };
+const FLOW_SCREENS = { M01: ["M01-S02"], M02: ["M02-S05"], M03: ["M03-S02"], M04: ["M04-S01", "M05-S01", "M04-S03", "M04-S04", "M04-S05"], M05: ["M05-S02"], M06: ["M06-S01"], M21: ["M21-S02"] };
 function flowOf(id) { const m = /^(M\d{2})/.exec(String(id)); return m ? m[1] : null; }
 function loadWorkflowEvidence(dir) {
   const seen = new Map(); // screen -> { passed: [ids], failed: [ids] }
@@ -80,10 +80,7 @@ function record(id, module, persona, route, status, detail) {
 
 async function signIn(context, persona) {
   const page = await context.newPage();
-  await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });
-  const button = page.locator(`button[data-persona="${persona}"]`);
-  await revealAccount(page, button);
-  await Promise.all([page.waitForURL(u => u.pathname.startsWith("/workforce"), { timeout: 45000 }), button.click()]);
+  await personaSignIn(page, WEB, persona, Error);
   await page.close();
 }
 
@@ -146,7 +143,7 @@ function report() {
   for (const r of results) { (byModule[r.module] ||= { "pass-workflow": 0, "pass-loaded": 0, off: 0, fail: 0 })[r.status] += 1; }
   fs.writeFileSync(path.join(OUT, "every-screen.json"), JSON.stringify({ generatedAt: new Date().toISOString(), synthetic: true, totals, byModule, results }, null, 2));
   let md = `# Every screen status (SYNTHETIC stack)\n\npass-workflow ${totals["pass-workflow"]} | pass-loaded ${totals["pass-loaded"]} | off ${totals.off} | fail ${totals.fail} | screens ${totals.screens}\n\nOnly "pass-workflow" means a browser workflow test drove the screen. "pass-loaded" means it rendered and nothing more: it is not evidence the screen is wired. "off" means a gated or unconfigured module refused, as designed. None of these is acceptance.\n\n| Screen | Module | Persona | Status | Detail |\n|---|---|---|---|---|\n`;
-  for (const r of results) md += `| ${r.id} | ${r.module} | ${r.persona} | ${r.status} | ${r.detail.replace(/\|/g, "\\|")} |\n`;
+  for (const r of results) md += `| ${r.id} | ${r.module} | ${r.persona} | ${r.status} | ${r.detail.replace(/[\\|]/g, "\\$&")} |\n`;
   fs.writeFileSync(path.join(OUT, "every-screen.md"), md);
   console.log(`SUMMARY pass-workflow=${totals["pass-workflow"]} pass-loaded=${totals["pass-loaded"]} off=${totals.off} fail=${totals.fail} screens=${totals.screens}`);
   return totals;

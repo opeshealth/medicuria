@@ -16,8 +16,9 @@ import {PatientAttributesPanel} from "../registry/PatientAttributes";
 import {canRequestCorrection} from "../../lib/registry/patient-filter";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {Activity,Clock,FolderOpen,History,IdCard,MoreVertical,MousePointerClick,Phone,User,Users} from "lucide-react";
-import {bff,csrfHeader} from "../../lib/clinical-bff";
-import {uuidV4} from "../../lib/uuid";
+import {WordIcon} from "../ui/WordIcon";
+import {bff} from "../../lib/clinical-bff";
+import {findPatients} from "../../lib/registry/find-patients";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
@@ -25,7 +26,8 @@ import {StateMessage,type StateProps} from "../dashboards/kit";
 import {DrawnCard,DrawnHead,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
 import {Dw2Page} from "../dashboards/doctor/Dw2Page";
 import {drawnMore} from "../dashboards/doctor/DrawnMore";
-import {GroupTabs,Pill,TodayChip,TopButtons,fill,usePageLang,type Lang,type Tone} from "../dashboards/doctor/pages/PageKit";
+import {PageMore} from "../dashboards/doctor/PageMore";
+import {GroupTabs,Pill,TodayChip,usePageItems,fill,usePageLang,type Lang,type Tone} from "../dashboards/doctor/pages/PageKit";
 import {PATIENT_TABS,PATIENT_TOP} from "../dashboards/doctor/pages/PatientsPage";
 
 type Detail={patientId:string;identityStatus:string;mergedInto:string|null;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;birthInformation:string;
@@ -37,7 +39,7 @@ type Row={key:string;field:string;icon?:typeof Clock;value:string;source:string;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const NURSE_TOP=PATIENT_TOP.filter(b=>b.id!=="M01-S02");
 export const IDENTITY_TEXT={
- en:{title:"Patients",line:"Patient identity profile · Who the patient is, from registration",top:"Patient pages",tabs:"Patients pages",card:"Patient identity profile",
+ en:{title:"Patients",line:"Patient identity profile · Who the patient is, from registration",tabs:"Patients pages",card:"Patient identity profile",
   searchPatient:"Search patient or MRN",viewHistory:"View history",searchList:"Search this list",ofN:"{a} of {b}",all:"All",verified:"Verified",active:"Active",
   field:"Field",value:"Value",source:"Source",state:"State",action:"Action",showing:"Showing {a}–{b} of {n}",more:"More",moreWhy:"No further action on one identity detail yet.",
   name:"Name",mrn:"MRN",dob:"Date of birth",phone:"Phone",registration:"Registration",hospital:"Hospital",identityCard:"Identity card",stated:"Stated by the patient",patientSrc:"Patient",
@@ -46,7 +48,7 @@ export const IDENTITY_TEXT={
   pick:"Open record",loading:"Opening the patient record…",login:"Sign in to open patient records.",denied:"This record is not available to your role.",
   unavailable:"The patient record could not be read. Try again in a moment.",phoneUnread:"Phone could not be read.",
   historyTitle:"Earlier versions of these details",noHistory:"No earlier versions.",none:"No detail matches this search."},
- fr:{title:"Patients",line:"Profil d’identité du patient · Qui est le patient, d’après l’enregistrement",top:"Pages des patients",tabs:"Pages des patients",card:"Identité du patient",
+ fr:{title:"Patients",line:"Profil d’identité du patient · Qui est le patient, d’après l’enregistrement",tabs:"Pages des patients",card:"Identité du patient",
   searchPatient:"Nom du patient ou dossier",viewHistory:"Voir l’historique",searchList:"Rechercher dans cette liste",ofN:"{a} sur {b}",all:"Tous",verified:"Vérifié",active:"Actif",
   field:"Champ",value:"Valeur",source:"Source",state:"État",action:"Action",showing:"Affichage de {a} à {b} sur {n}",more:"Plus",moreWhy:"Aucune autre action sur un détail d’identité pour l’instant.",
   name:"Nom",mrn:"N° de dossier",dob:"Date de naissance",phone:"Téléphone",registration:"Enregistrement",hospital:"Hôpital",identityCard:"Carte d’identité",stated:"Déclaré par le patient",patientSrc:"Patient",
@@ -58,7 +60,7 @@ export const IDENTITY_TEXT={
 } as const;
 
 export function NurseIdentityProfile({lang:asked}:{lang?:Lang}){
- const lang=usePageLang(asked),t=IDENTITY_TEXT[lang];
+ const lang=usePageLang(asked),t=IDENTITY_TEXT[lang],links=usePageItems(NURSE_TOP,lang);
  const [sel,setSel]=useState<Detail|null>(null),[state,setState]=useState<StateProps|null>(null);
  const [phone,setPhone]=useState<"on"|"none"|"unread"|null>(null);
  const [showHistory,setShowHistory]=useState(false);
@@ -82,13 +84,9 @@ export function NurseIdentityProfile({lang:asked}:{lang?:Lang}){
   const c=new AbortController();setHits(h=>({state:"busy",rows:h.rows}));
   const timer=setTimeout(()=>{void (async()=>{
    try{
-    const r=await fetch("/api/registry/proxy/search",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":uuidV4(),...csrfHeader()},
-     credentials:"same-origin",cache:"no-store",body:JSON.stringify({query,legalName:query,limit:20}),signal:c.signal});
-    if(!r.ok){setHits({state:"failed",rows:[]});return;}
-    const body=await r.json() as unknown;
-    const raw=Array.isArray(body)?body:body&&typeof body==="object"?((body as {items?:unknown[];patients?:unknown[]}).items??(body as {patients?:unknown[]}).patients??[]):[];
-    setHits({state:"ready",rows:(raw as unknown[]).filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object").map(x=>({id:String(x.patientId??x.id??"").toLowerCase(),
-     name:typeof x.legalName==="string"?x.legalName:typeof x.displayName==="string"?x.displayName:"",mrn:typeof x.mrn==="string"?x.mrn:typeof x.recordNumber==="string"?x.recordNumber:null})).filter(h=>UUID.test(h.id))});
+    const found=await findPatients(query,{signal:c.signal});
+    if(c.signal.aborted)return;
+    setHits(found.state==="ready"||found.state==="short"?{state:"ready",rows:found.patients.map(p=>({id:p.id,name:p.name??"",mrn:null}))}:{state:"failed",rows:[]});
    }catch{if(!c.signal.aborted)setHits({state:"failed",rows:[]});}
   })();},250);
   return()=>{clearTimeout(timer);c.abort();};
@@ -113,8 +111,7 @@ export function NurseIdentityProfile({lang:asked}:{lang?:Lang}){
  const shown=rows.filter(r=>(chip==="all"||r.state===chip)&&(!lq||[r.field,r.value,r.source,r.stateWord].join(" ").toLocaleLowerCase(lang).includes(lq)));
  const searching=query.length>=2;
  return <Dw2Page data-drawn-patients="identity" data-total-nurse-2="">
-  <TopButtons items={NURSE_TOP} lang={lang} label={t.top}/>
-  <DrawnHead icon={Users} title={t.title} line={t.line} id="pi-title" actions={<TodayChip lang={lang}/>}/>
+  <DrawnHead icon={Users} title={t.title} line={t.line} id="pi-title" actions={<><TodayChip lang={lang}/><PageMore lang={lang} items={links}/></>}/>
   <GroupTabs tabs={PATIENT_TABS} current="M01-S03" lang={lang} label={t.tabs}/>
   <DrawnCard icon={IdCard} title={t.card+(sel?" ("+rows.length+")":"")} titleId="pi-list-h"
    actions={<><input className={drawn.search} type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder={t.searchPatient} aria-label={t.searchPatient}/>
@@ -136,7 +133,7 @@ export function NurseIdentityProfile({lang:asked}:{lang?:Lang}){
      <button key={k} type="button" aria-pressed={chip===k} onClick={()=>setChip(k)}><span>{t[k]}</span> <em>{counts[k]}</em></button>)}</div>
     {!shown.length?<p className={drawnMore.none}>{t.none}</p>:<div className="list-rows-wrap"><table className={"list-rows "+drawn.list} data-identity-rows="">
      <caption className="visually-hidden">{t.card}</caption>
-     <thead><tr><th scope="col">{t.field}</th><th scope="col">{t.value}</th><th scope="col">{t.source}</th><th scope="col"><ThIcon icon={Activity}/>{t.state}</th><th scope="col">{t.action}</th></tr></thead>
+     <thead><tr><th scope="col"><WordIcon words={t.field}/>{t.field}</th><th scope="col"><WordIcon words={t.value}/>{t.value}</th><th scope="col"><WordIcon words={t.source}/>{t.source}</th><th scope="col"><ThIcon icon={Activity}/>{t.state}</th><th scope="col"><WordIcon words={t.action}/>{t.action}</th></tr></thead>
      <tbody>{shown.map((r,i)=>{const I=r.icon;return <tr key={r.key}>
       <td data-primary="" data-label={t.field}>{I&&<I className={drawn.thIcon} aria-hidden="true"/>}{r.field}</td>
       <td data-label={t.value}>{r.value}</td>

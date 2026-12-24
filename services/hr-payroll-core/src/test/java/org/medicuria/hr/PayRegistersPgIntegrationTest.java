@@ -73,6 +73,16 @@ class PayRegistersPgIntegrationTest {
  }
  long audits(UUID aggregate){return admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_id=?",Long.class,aggregate);}
 
+ /** The Approve button of the payroll approvals page: an advance asked for by a colleague is still not approved by the person who receives it. */
+ @Test void nobodyApprovesTheirOwnAdvanceWhenAColleagueEnteredIt(){
+  UUID s=activeStaff("ADV0","300000"),account=k();
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",account,s);
+  Actor self=a(account,Perm.PAYROLL_APPROVE,Perm.PAYROLL_READ,Perm.SELF_PROFILE);
+  UUID adv=id(body(ok(regs.requestAdvance(prep,k(),new AdvanceRequest(s,"ADVANCE","100000","40000",LocalDate.parse("2026-05-01"),null,"school fees")))));
+  assertEquals("decider_is_subject",code(()->regs.decideAdvance(self,k(),adv,new RegisterDecision(1,true,null))));
+  // a colleague still can
+  ok(regs.decideAdvance(approver,k(),adv,new RegisterDecision(1,true,null)));
+ }
  @Test void advanceIsApprovedByAnotherPersonAndRepaidMonthByMonthUntilNothingIsLeft(){
   UUID s=activeStaff("ADV1","300000");
   LocalDate may=LocalDate.parse("2026-05-01");
@@ -149,9 +159,8 @@ class PayRegistersPgIntegrationTest {
   // the stored figure cannot disagree with the rule, and content is immutable
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.part_month_pay SET pay_amount=1 WHERE id=?",id(fix)));
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_hr.part_month_pay"));
-  assertEquals(2L,((Number)regs.listPartMonth(reader2(),s,null,0,25).get("total")).longValue());
+  assertEquals(2L,((Number)regs.listPartMonth(approver,s,null,0,25).get("total")).longValue());
  }
- Actor reader2(){return a(UUID.randomUUID(),Perm.PAYROLL_READ);}
 
  @Test void finalSettlementFollowsTheSettingsAndNeedsThreeDifferentPeople(){
   UUID s=activeStaff("FS1","300000");

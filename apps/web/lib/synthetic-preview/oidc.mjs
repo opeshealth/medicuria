@@ -4,7 +4,8 @@
  * Signs genuine RS256 JWTs with PKCE S256 verification and RFC 8693 audience-scoped token exchange.
  */
 import {createHash, createPublicKey, generateKeyPairSync, randomBytes, sign} from "node:crypto";
-import {DEMO_ROLES, SYNTHETIC_ISSUER, demoLoginEnabled} from "../demo-login.mjs";
+import {verifiedClaims} from "../app-shell/verified-claims.mjs";
+import {DEMO_ROLES, SYNTHETIC_ISSUER, demoLoginEnabled, demoReviewersOnly} from "../demo-login.mjs";
 
 export const SYNTHETIC_CELL_ID = "11111111-1111-4111-8111-111111111111";
 export const SYNTHETIC_TENANT_ID = "22222222-2222-4222-8222-222222222222";
@@ -12,8 +13,9 @@ export const SYNTHETIC_FACILITY_ID = "33333333-3333-4333-8333-333333333333";
 
 const KEY_ID = "synthetic-preview-rsa-1";
 
+/** Never with "reviewers" only: this issuer knows no passwords, so it could not tell a reviewer from anybody else. */
 export function syntheticInProcessEnabled(env = process.env) {
-  return demoLoginEnabled(env) && env?.MEDICURIA_SYNTHETIC_IN_PROCESS === "true";
+  return demoLoginEnabled(env) && !demoReviewersOnly(env) && env?.MEDICURIA_SYNTHETIC_IN_PROCESS === "true";
 }
 
 function getState() {
@@ -125,7 +127,7 @@ function grantsForPersona(persona, roleId) {
     ],
     reliability: ["m40:read", "m40:incident_manage", "m40:backup_verify"],
     fleet: ["m39:read", "m39:cell_manage"],
-    audit: ["m34:read", "m34:export_request", "m34:hold_read", "m34:retention_request"],
+    audit: ["m34:read", "m34:export_request", "m34:hold_read", "m34:retention_request", "m34:activity_all"],
     specialty: ["m17:read", "m17:write"],
     nutrition: ["m26:read", "m26:delivery_read", "m26:order_prescribe"],
     portal: ["m18:read", "m18:support", "m18:patient_self"],
@@ -426,6 +428,7 @@ export function handleSyntheticTokenPost(bodyText, env = process.env) {
       iat: now,
       exp: now + lifetime,
       auth_time: now,
+      sid: randomBytes(16).toString("hex"),
       name: record.name,
       preferred_username: record.roleId,
       medicuria_persona: record.persona,
@@ -443,6 +446,18 @@ export function handleSyntheticTokenPost(bodyText, env = process.env) {
         expires_in: lifetime,
       },
     };
+  }
+
+  // The next short token of a running session: same person, same sign-in, at most 12 hours after it (this preview has no hospital settings).
+  if (grantType === "urn:medicuria:params:oauth:grant-type:session-renewal") {
+    const token = params.get("subject_token") || "";
+    const claims = verifiedClaims(token, {issuer: SYNTHETIC_ISSUER, audience: clientId, jwks: state.jwks});
+    const end = Number(claims?.auth_time) + 12 * 3600;
+    if (!claims || !(end > now)) {
+      return {status: 400, body: {error: "invalid_grant"}};
+    }
+    const exp = Math.min(now + lifetime, end);
+    return {status: 200, body: {token_type: "Bearer", expires_in: exp - now, access_token: signJwt({...claims, iat: now, exp, session_end: end, medicuria_grant_expires: exp})}};
   }
 
   if (grantType === "urn:ietf:params:oauth:grant-type:token-exchange") {

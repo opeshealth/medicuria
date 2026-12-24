@@ -1,4 +1,5 @@
 "use client";
+/** Preview of the sign-in and registration screens for design review. Nothing typed here is saved or sent. */
 
 import {ChevronLeft,ChevronRight,CircleHelp,Eraser,Eye,Filter,FilterX,Lock} from "lucide-react";
 import {useEffect,useId,useRef,useState} from "react";
@@ -28,7 +29,7 @@ const sectionByTab: Record<IdentityScreenId,readonly string[]>={
  "M01-S06":["lineage","approval","reversal"]
 };
 const statusCopy={
- en:{banner:"DESIGN PREVIEW — not a clinical system",description:"Use synthetic demonstration entries only. No login, search, registration, disclosure or merge is possible.",server:"Clinical service not connected",fieldLocked:"This value requires a protected, authenticated server.",clear:"Clear demonstration entries",next:"Next section",previous:"Previous section",review:"Review demo draft",submit:"Unavailable — server authorization required",duplicate:"Independent duplicate review",validation:"Draft review findings",noErrors:"No local format issue detected. Registration still blocked.",empty:"No authorized records loaded.",help:"Help and safe operation",workflow:"Expected workflow",status:"Current permission status",noData:"No connected hospital identity, patient or session context.",notSaved:"Nothing is saved or transmitted.",language:"Interface language",source:"Schema proposal: pending verified field and role contract.",pending:"Requires protected backend",locked:"Locked",filters:"Filter status",clearFilters:"Reset filters",searchStatus:"Patient search requires verified access; no lookup was sent.",print:"Print/export locked"},
+ en:{banner:"DESIGN PREVIEW — not a clinical system",description:"Use invented examples only. No login, search, registration, disclosure or merge is possible.",server:"Clinical service not connected",fieldLocked:"This value requires a protected, authenticated server.",clear:"Clear the examples",next:"Next section",previous:"Previous section",review:"Review the draft",submit:"Unavailable — server authorization required",duplicate:"Independent duplicate review",validation:"Draft review findings",noErrors:"No local format issue detected. Registration still blocked.",empty:"No authorized records loaded.",help:"Help and safe operation",workflow:"Expected workflow",status:"Current permission status",noData:"No connected hospital identity, patient or session context.",notSaved:"Nothing is saved or transmitted.",language:"Interface language",source:"Schema proposal: pending verified field and role contract.",pending:"Requires protected backend",locked:"Locked",filters:"Filter status",clearFilters:"Reset filters",searchStatus:"Patient search requires verified access; no lookup was sent.",print:"Print/export locked"},
  fr:{banner:"APERÇU DE CONCEPTION — pas un système clinique",description:"Utilisez uniquement des exemples fictifs. Aucune connexion, recherche, inscription, divulgation ou fusion n'est possible.",server:"Service clinique non connecté",fieldLocked:"Cette valeur nécessite un serveur protégé et authentifié.",clear:"Effacer les exemples",next:"Section suivante",previous:"Section précédente",review:"Vérifier le brouillon fictif",submit:"Indisponible — autorisation du serveur requise",duplicate:"Révision indépendante des doublons",validation:"Résultats de la vérification locale",noErrors:"Aucun problème de format local détecté. L'inscription reste bloquée.",empty:"Aucun dossier autorisé chargé.",help:"Aide et sécurité",workflow:"Flux de travail attendu",status:"État des autorisations",noData:"Aucun contexte hospitalier, patient ou session connecté.",notSaved:"Rien n'est enregistré ni transmis.",language:"Langue de l'interface",source:"Proposition de schéma : validation des champs et rôles requise.",pending:"Serveur protégé requis",locked:"Verrouillé",filters:"État des filtres",clearFilters:"Réinitialiser les filtres",searchStatus:"La recherche nécessite un accès vérifié ; aucune requête envoyée.",print:"Impression/export bloqués"}
 };
 const issueEn:Record<string,string>={
@@ -51,7 +52,7 @@ const screenIntro=(id:IdentityScreenId,locale:Locale)=>{
  const en:Record<IdentityScreenId,string>={
  "G-S01":"Staff identity must be verified through an approved identity provider.",
  "G-S02":"Never enter a genuine MFA code or recovery secret in this preview.",
- "G-S03":"Facility, role and shift are server-issued. Demo entries cannot grant privileges.",
+ "G-S03":"Facility, role and shift are server-issued. Example entries cannot grant privileges.",
  "M01-S01":"Search before registering. Patient existence cannot be disclosed without authorization.",
  "M01-S02":"Review identity, contact and possible duplicates before any registration.",
  "M01-S03":"Patient profile requires scoped, patient-specific read permissions.",
@@ -152,7 +153,7 @@ export function IdentityRegistrationPreview({screenId,primaryAction}:{screenId:I
    f.type==="textarea"?<textarea {...attrs} value={value} onChange={e=>setField(f.key,e.target.value)} maxLength={400} rows={4} placeholder={t.source}/>:
    <input {...attrs} type={f.type} value={value} onChange={e=>setField(f.key,e.target.value)}
      autoComplete="off" spellCheck={false} maxLength={f.type==="number"?3:160} min={f.type==="number"?0:undefined} max={f.type==="number"?130:undefined}
-     placeholder={disabled?t.pending:locale==="fr"?"Exemple fictif uniquement":"Synthetic example only"}/>}
+     placeholder={disabled?t.pending:locale==="fr"?"Exemple fictif uniquement":"Invented example only"}/>}
    <small id={fieldId+"-hint"}>{disabled?t.fieldLocked:condition?(locale==="fr"?"Choisissez d'abord le type de naissance":"Choose birth information first"):t.notSaved}</small>
   </label>;
  }
@@ -170,7 +171,7 @@ export function IdentityRegistrationPreview({screenId,primaryAction}:{screenId:I
    return <div className="syn-identity-review" aria-label="Registration review">
     <div className="syn-identity-summary">{spec.fields.filter(f=>!f.locked).map(f=><div key={f.key}><span>{locale==="fr"?f.fr:f.en}</span><strong>{draft[f.key]?.trim()?"● "+(locale==="fr"?"Saisi":"Supplied"):(locale==="fr"?"Non saisi":"Not supplied")}</strong></div>)}</div>
     <div className="syn-identity-warning"><h4>{t.duplicate}</h4><p>{duplicate.status}: {duplicate.instruction}</p><p>{t.submit} ({locked.reason}).</p></div>
-    {reviewed?<div role="alert" className="syn-identity-feedback"><h4>{t.validation}</h4>{issues.length?<ul>{issues.map(code=><li key={code}>{(locale==="fr"?issueFr:issueEn)[code]??code}</li>)}</ul>:<p>{t.noErrors}</p>}</div>:<p>{locale==="fr"?"Utilisez Vérifier le brouillon fictif pour l'analyse locale.":"Use Review demo draft for local-only format checks."}</p>}
+    {reviewed?<div role="alert" className="syn-identity-feedback"><h4>{t.validation}</h4>{issues.length?<ul>{issues.map(code=><li key={code}>{(locale==="fr"?issueFr:issueEn)[code]??code}</li>)}</ul>:<p>{t.noErrors}</p>}</div>:<p>{locale==="fr"?"Utilisez Vérifier le brouillon fictif pour l'analyse locale.":"Use Review the draft for local-only format checks."}</p>}
    </div>;
   }
   return <div className="syn-identity-empty" role="status"><strong>{t.empty}</strong><p>{t.noData}</p><p>{t.source}</p></div>;

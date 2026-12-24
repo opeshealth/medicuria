@@ -41,7 +41,7 @@ export function presentP03(records:Record<string,unknown>,locale:Locale,zone="UT
  // Label group: what the order and its specimens carry. The print time, barcode payload and printer profile belong to the issued
  // label, which this preview is not, so they stay missing.
  const name=patient&&"body" in patient?s(obj(patient.body).legalName):"";
- fields.label_1=name?{value:name+" / "+s(order.patientId)}:{gap:patient&&!("body" in patient)?patient.gap:"notRecorded"};
+ fields.label_1=name?{value:[name,fields.patient_2&&"value" in fields.patient_2?fields.patient_2.value:""].filter(Boolean).join(" / ")}:{gap:patient&&!("body" in patient)?patient.gap:"notRecorded"};
  fields.label_2=perSpecimen(sp,x=>s(x.accessionNo));
  fields.label_3={gap:"notIssued"};
  fields.label_4={gap:"noSource"};

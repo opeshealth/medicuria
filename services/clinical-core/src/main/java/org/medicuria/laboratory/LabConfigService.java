@@ -12,7 +12,7 @@ import org.medicuria.security.TrustedAccessContext;
 /**
  * M11 governed laboratory configuration: tests (with terminology REFERENCES), reference intervals, critical limits, rejection reasons and the
  * critical-result escalation timer. The store ships EMPTY and this class contains no default, example or fallback value. A proposal cites its source and
- * is activated by a DIFFERENT person (database CHECK and trigger as well); activating a new version retires the active one in the same transaction.
+ * is activated by a DIFFERENT person, or by the laboratory manager alone while lab.managerMayApproveOwnProposal is on (database CHECK and trigger as well); activating a new version retires the active one in the same transaction.
  * Bound convention (engineering convention for the independent reviewer to confirm): a result strictly below lower_bound or strictly above upper_bound is
  * outside the interval / beyond the critical limit; equality is inside.
  */
@@ -29,7 +29,15 @@ public final class LabConfigService {
  /** Request fields of a proposal; only those belonging to the kind may be set (the database repeats the shape check). */
  public record Proposal(String testCode, String analyteCode, String unit, String reasonCode, String display, String terminologySystem, String terminologyCode,
                         String specimenTypeCode, String lowerBound, String upperBound, Integer timerSeconds, String escalateToRoleCode, String sourceRef, List<String> requiredAnalytes,
-                         String sectionCode, Integer readyInMinutes, String containerText, String volumeMl, String collectionNote) {
+                         String sectionCode, Integer readyInMinutes, String containerText, String volumeMl, String collectionNote,
+                         String appliesToSex, Integer ageFromDays, Integer ageToDays) {
+  /** Without a population: the row applies to every patient. */
+  public Proposal(String testCode, String analyteCode, String unit, String reasonCode, String display, String terminologySystem, String terminologyCode,
+                  String specimenTypeCode, String lowerBound, String upperBound, Integer timerSeconds, String escalateToRoleCode, String sourceRef, List<String> requiredAnalytes,
+                  String sectionCode, Integer readyInMinutes, String containerText, String volumeMl, String collectionNote) {
+   this(testCode, analyteCode, unit, reasonCode, display, terminologySystem, terminologyCode, specimenTypeCode, lowerBound, upperBound, timerSeconds, escalateToRoleCode, sourceRef, requiredAnalytes,
+    sectionCode, readyInMinutes, containerText, volumeMl, collectionNote, null, null, null);
+  }
   public Proposal {
    if (requiredAnalytes != null) requiredAnalytes = Collections.unmodifiableList(new ArrayList<>(requiredAnalytes));
   }
@@ -40,6 +48,7 @@ public final class LabConfigService {
     null, null, null, null, null);
   }
   boolean hasCatalogueDetails() { return sectionCode != null || readyInMinutes != null || containerText != null || volumeMl != null || collectionNote != null; }
+  boolean hasPopulation() { return appliesToSex != null || ageFromDays != null || ageToDays != null; }
   // Preserve the original wire fingerprint of previously recorded requests: the panel and the catalogue details are appended only when present.
   String commandPayload() {
    String fields = "Proposal[testCode=" + testCode + ", analyteCode=" + analyteCode + ", unit=" + unit +
@@ -50,12 +59,18 @@ public final class LabConfigService {
    String panel = requiredAnalytes == null ? "" : ", requiredAnalytes=" + requiredAnalytes;
    String details = !hasCatalogueDetails() ? "" : ", sectionCode=" + sectionCode + ", readyInMinutes=" + readyInMinutes + ", containerText=" + containerText +
     ", volumeMl=" + volumeMl + ", collectionNote=" + collectionNote;
-   return fields + panel + details + "]";
+   String population = !hasPopulation() ? "" : ", appliesToSex=" + appliesToSex + ", ageFromDays=" + ageFromDays + ", ageToDays=" + ageToDays;
+   return fields + panel + details + population + "]";
   }
  }
 
  static String key(String kind, String test, String analyte, String unit, String reason) {
   return kind + "|" + (test == null ? "" : test) + "|" + (analyte == null ? "" : analyte) + "|" + (unit == null ? "" : unit) + "|" + (reason == null ? "" : reason);
+ }
+ /** The key of a range for one sex or age band; without a population it is the plain key (generated column config_key, V1246). */
+ static String key(String kind, Proposal p) {
+  String plain = key(kind, p.testCode(), p.analyteCode(), p.unit(), p.reasonCode());
+  return !p.hasPopulation() ? plain : plain + "|" + (p.appliesToSex() == null ? "" : p.appliesToSex()) + "|" + (p.ageFromDays() == null ? "" : p.ageFromDays()) + "|" + (p.ageToDays() == null ? "" : p.ageToDays());
  }
  private static BigDecimal num(String s) {
   if (s == null) return null;
@@ -63,6 +78,7 @@ public final class LabConfigService {
   return new BigDecimal(s);
  }
  private static boolean code(String s) { return s != null && CODE.matcher(s).matches(); }
+ private static boolean days(Integer d) { return d == null || (d >= 0 && d <= 55000); }
  private static void validate(String kind, Proposal p) {
   if (p == null || !KINDS.contains(kind) || p.sourceRef() == null || p.sourceRef().isBlank() || p.sourceRef().length() > 300) throw new Refused("invalid_config");
   if ("TEST".equals(kind)) {
@@ -84,6 +100,8 @@ public final class LabConfigService {
    if (p.collectionNote() != null && (p.collectionNote().isBlank() || p.collectionNote().strip().length() > 400)) throw new Refused("invalid_config");
   }
   boolean intervals = kind.equals("REFERENCE_INTERVAL") || kind.equals("CRITICAL_LIMIT");
+  if (p.hasPopulation() && (!intervals || (p.appliesToSex() != null && !Set.of("MALE", "FEMALE").contains(p.appliesToSex())) || !days(p.ageFromDays()) || !days(p.ageToDays())
+      || (p.ageFromDays() != null && p.ageToDays() != null && p.ageFromDays() > p.ageToDays()))) throw new Refused("invalid_config");
   switch (kind) {
    case "TEST" -> {
     if (!code(p.testCode()) || p.display() == null || p.display().isBlank() || p.display().length() > 200 || p.terminologySystem() == null || !SYSTEM.matcher(p.terminologySystem()).matches()
@@ -112,20 +130,20 @@ public final class LabConfigService {
    UUID done = k.replay(c, command, "lab.config.propose", d);
    if (done != null) return new Result(done, true);
    validate(kind, p);
-   String key = key(kind, p.testCode(), p.analyteCode(), p.unit(), p.reasonCode());
+   String key = key(kind, p);
    Integer next = one(c, "SELECT coalesce(max(version),0)+1 FROM lab_config_versions WHERE config_key = ?", r -> r.getInt(1), key);
    UUID id = UUID.randomUUID();
-   exec(c, "INSERT INTO lab_config_versions (tenant_id,facility_id,config_id,command_id,config_kind,test_code,analyte_code,unit,reason_code,display,terminology_system,terminology_code,specimen_type_code,lower_bound,upper_bound,timer_seconds,escalate_to_role_code,version,source_ref,status,proposed_by,proposed_at,required_analytes,section_code,ready_in_minutes,container_text,volume_ml,collection_note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'PROPOSED',?,?,?,?,?,?,?,?)",
+   exec(c, "INSERT INTO lab_config_versions (tenant_id,facility_id,config_id,command_id,config_kind,test_code,analyte_code,unit,reason_code,display,terminology_system,terminology_code,specimen_type_code,lower_bound,upper_bound,timer_seconds,escalate_to_role_code,version,source_ref,status,proposed_by,proposed_at,required_analytes,section_code,ready_in_minutes,container_text,volume_ml,collection_note,applies_to_sex,age_from_days,age_to_days) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'PROPOSED',?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(), a.facilityId(), id, command, kind, p.testCode(), p.analyteCode(), p.unit(), p.reasonCode(), p.display() == null ? null : p.display().strip(), p.terminologySystem(), p.terminologyCode(),
     p.specimenTypeCode(), num(p.lowerBound()), num(p.upperBound()), p.timerSeconds(), p.escalateToRoleCode(), next, p.sourceRef().strip(), a.actorId(), now, p.requiredAnalytes() == null ? null : p.requiredAnalytes().toArray(String[]::new),
-     p.sectionCode(), p.readyInMinutes(), p.containerText() == null ? null : p.containerText().strip(), num(p.volumeMl()), p.collectionNote() == null ? null : p.collectionNote().strip());
+     p.sectionCode(), p.readyInMinutes(), p.containerText() == null ? null : p.containerText().strip(), num(p.volumeMl()), p.collectionNote() == null ? null : p.collectionNote().strip(), p.appliesToSex(), p.ageFromDays(), p.ageToDays());
    k.outbox(c, a, "lab_config", id, 1, "lab.config.proposed", command, Map.of("configId", id.toString(), "configKind", kind));
    k.audit(c, a, ref, command, "lab.config.propose", "lab_config", id, id, d);
    return new Result(id, false);
   });
  }
 
- /** Activation or rejection by a different person. Activating retires the previously active version of the same key atomically. */
+ /** Activation or rejection by a different person, or by the manager who proposed it while the hospital allows that (V1221). Activating retires the previously active version of the same key atomically. */
  public Result review(TrustedAccessContext a, UUID command, UUID configId, boolean activate, String note, Instant now) {
   String ref = k.guard(a, "lab:config_review");
   if (note != null && (note.isBlank() || note.length() > 300)) throw new Refused("invalid_config");
@@ -138,7 +156,7 @@ public final class LabConfigService {
    Object[] row = one(c, "SELECT status, proposed_by, config_key FROM lab_config_versions WHERE config_id = ? FOR UPDATE", r -> new Object[]{r.getString(1), r.getObject(2, UUID.class), r.getString(3)}, configId);
    if (row == null) throw new Refused("not_found");
    if (!"PROPOSED".equals(row[0])) throw new Refused("config_not_proposed");
-   if (a.actorId().equals(row[1])) throw new Refused("self_review_refused");
+   if (a.actorId().equals(row[1]) && !LabSettingsService.mayApproveOwn(c, a)) throw new Refused("self_review_refused");
    if (activate) {
     exec(c, "UPDATE lab_config_versions SET status='RETIRED', retired_by=?, retired_at=? WHERE config_key=? AND status='ACTIVE'", a.actorId(), now, row[2]);
    }
@@ -169,7 +187,7 @@ public final class LabConfigService {
   });
  }
 
- /** A different person approves (the version is retired in the same transaction) or rejects with a note. */
+ /** A different person, or the manager alone while the hospital allows that (V1221), approves (the version is retired in the same transaction) or rejects with a note. */
  public Result reviewRetirement(TrustedAccessContext a, UUID command, UUID retirementId, boolean approve, String note, Instant now) {
   String ref = k.guard(a, "lab:config_review");
   if ((note != null && (note.isBlank() || note.strip().length() > 300)) || (!approve && note == null)) throw new Refused("invalid_config");
@@ -181,7 +199,7 @@ public final class LabConfigService {
    Object[] row = one(c, "SELECT status, proposed_by, config_id FROM lab_config_retirements WHERE retirement_id = ? FOR UPDATE", r -> new Object[]{r.getString(1), r.getObject(2, UUID.class), r.getObject(3, UUID.class)}, retirementId);
    if (row == null) throw new Refused("not_found");
    if (!"PROPOSED".equals(row[0])) throw new Refused("config_not_proposed");
-   if (a.actorId().equals(row[1])) throw new Refused("self_review_refused");
+   if (a.actorId().equals(row[1]) && !LabSettingsService.mayApproveOwn(c, a)) throw new Refused("self_review_refused");
    // The decision is written first: the database lets the version retire only when it finds this approval by the same person.
    exec(c, "UPDATE lab_config_retirements SET status=?, reviewed_by=?, reviewed_at=?, review_note=? WHERE retirement_id=? AND status='PROPOSED'", approve ? "APPROVED" : "REJECTED", a.actorId(), now, note == null ? null : note.strip(), retirementId);
    if (approve) {
@@ -202,6 +220,8 @@ public final class LabConfigService {
      + "FROM lab_config_retirements r JOIN lab_config_versions v ON v.tenant_id=r.tenant_id AND v.facility_id=r.facility_id AND v.config_id=r.config_id ORDER BY (r.status<>'PROPOSED'), r.proposed_at DESC, r.retirement_id LIMIT 500",
     LabRows.map("retirementId", "configId", "kind", "testCode", "analyteCode", "unit", "reasonCode", "display", "version", "sourceRef", "note", "status", "proposedBy", "proposedAt", "reviewedBy", "reviewedAt", "reviewNote", "proposedByMe"), a.actorId());
    LabOrderService.putStaffNames(c, rows, "proposedBy", "proposedByName", "reviewedBy", "reviewedByName");
+   boolean own = LabSettingsService.mayApproveOwn(c, a);
+   for (var row : rows) row.put("ownProposalAllowed", own);
    Map<String, Object> out = new LinkedHashMap<>();
    out.put("retirements", rows);
    out.put("total", one(c, "SELECT count(*) FROM lab_config_retirements", r -> r.getLong(1)));
@@ -228,7 +248,7 @@ public final class LabConfigService {
  public List<Map<String, Object>> list(TrustedAccessContext a, String kind) {
   k.guard(a, "lab:read");
   if (!KINDS.contains(kind)) throw new Refused("invalid_config");
-  return k.tx(c -> query(c, "SELECT config_id,config_kind,test_code,analyte_code,unit,reason_code,display,terminology_system,terminology_code,specimen_type_code,lower_bound,upper_bound,timer_seconds,escalate_to_role_code,version,source_ref,status,proposed_by,proposed_at,reviewed_by,reviewed_at,review_note,required_analytes,section_code,ready_in_minutes,container_text,volume_ml,collection_note FROM lab_config_versions WHERE config_kind = ? ORDER BY config_key, version DESC LIMIT 500", r -> {
+  List<Map<String, Object>> all = k.tx(c -> { boolean own = LabSettingsService.mayApproveOwn(c, a); return query(c, "SELECT config_id,config_kind,test_code,analyte_code,unit,reason_code,display,terminology_system,terminology_code,specimen_type_code,lower_bound,upper_bound,timer_seconds,escalate_to_role_code,version,source_ref,status,proposed_by,proposed_at,reviewed_by,reviewed_at,review_note,required_analytes,section_code,ready_in_minutes,container_text,volume_ml,collection_note,applies_to_sex,age_from_days,age_to_days FROM lab_config_versions WHERE config_kind = ? ORDER BY config_key, version DESC LIMIT 10001", r -> {
    Map<String, Object> m = new LinkedHashMap<>();
    String[] names = {"configId", "kind", "testCode", "analyteCode", "unit", "reasonCode", "display", "terminologySystem", "terminologyCode", "specimenTypeCode", "lowerBound", "upperBound", "timerSeconds", "escalateToRoleCode", "version", "sourceRef", "status", "proposedBy", "proposedAt", "reviewedBy", "reviewedAt", "reviewNote"};
    for (int i = 0; i < names.length; i++) {
@@ -244,13 +264,31 @@ public final class LabConfigService {
    var ml = r.getBigDecimal("volume_ml");
    m.put("volumeMl", ml == null ? null : ml.toPlainString());
    m.put("collectionNote", r.getString("collection_note"));
-   // The proposer cannot activate or reject their own proposal (enforced on review); the flag lets the screen not offer it.
+   // The patients a range or critical limit is for; all null = every patient.
+   m.put("appliesToSex", r.getString("applies_to_sex"));
+   m.put("ageFromDays", r.getObject("age_from_days"));
+   m.put("ageToDays", r.getObject("age_to_days"));
+   // Whether the proposer may decide on it is the setting lab.managerMayApproveOwnProposal (enforced on review); the flag tells the screen whose it is.
    m.put("proposedByMe", a.actorId().toString().equals(m.get("proposedBy")));
+   m.put("ownProposalAllowed", own);
    return m;
-  }, kind));
+  }, kind); });
+  // Every version is given (83 tests, each with its reference and critical limits), or the read is refused: a cut catalogue would hide a test.
+  if (all.size() > 10_000) throw new Refused("list_too_long");
+  return all;
  }
 
  // ---- internal lookups used by the other services (inside their transaction) ----
+ /**
+  * The ACTIVE range or critical limit of one line for this patient. A row for the patient's sex or age band comes before the row for every patient; between bands
+  * the one with the sex, then the narrowest, is taken. A band is never used for a patient whose sex or age is not recorded.
+  */
+ static Object[] activeFor(Connection c, String kind, String test, String analyte, String unit, String sex, Integer ageDays) throws java.sql.SQLException {
+  return one(c, "SELECT config_id, lower_bound, upper_bound FROM lab_config_versions WHERE config_kind = ? AND test_code = ? AND analyte_code = ? AND unit = ? AND status = 'ACTIVE' "
+    + "AND (applies_to_sex IS NULL OR applies_to_sex = ?::text) AND (age_from_days IS NULL OR age_from_days <= ?::integer) AND (age_to_days IS NULL OR age_to_days >= ?::integer) "
+    + "ORDER BY (applies_to_sex IS NULL AND age_from_days IS NULL AND age_to_days IS NULL), (applies_to_sex IS NULL), coalesce(age_to_days, 55000) - coalesce(age_from_days, 0), config_id LIMIT 1",
+   r -> new Object[]{r.getObject(1, UUID.class), r.getBigDecimal(2), r.getBigDecimal(3)}, kind, test, analyte, unit, sex, ageDays, ageDays);
+ }
  /** The ACTIVE row for an exact key, or null. There is never a fallback to a "nearest" or "default" row. */
  static Object[] active(Connection c, String kind, String test, String analyte, String unit, String reason) throws java.sql.SQLException {
   return one(c, "SELECT config_id, lower_bound, upper_bound, timer_seconds, escalate_to_role_code, specimen_type_code FROM lab_config_versions WHERE config_key = ? AND status = 'ACTIVE'",

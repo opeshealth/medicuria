@@ -1,0 +1,22 @@
+[
+ {
+  "key": "m13.dispensing.medicinesWaitForPayment",
+  "module": "M13",
+  "labelEn": "Medicines wait for payment: an outpatient pays before the medicine is handed over",
+  "labelFr": "Les médicaments attendent le paiement : un patient externe paie avant la remise",
+  "type": "BOOLEAN",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": true,
+  "allowed": "true or false (config key MEDICINES_WAIT_FOR_PAYMENT, body {\"required\":true}). Preparing never waits. An admitted patient, an emergency, an urgent order, a patient whose insurer, credit or exemption covers the bill, and a billing service that does not answer never hold a medicine back; anybody who dispenses may give it unpaid with a written reason.",
+  "basis": "Owner decision of 23 December 2026: everyone except admitted and emergency patients pays before receiving medicines. Checked by pharmacy-core at the hand-over and stamped on it (V571); the reason for giving it unpaid is on the hand-over and in its audit record.",
+  "table": "medicuria_pharmacy.governed_config_versions"
+ }
+]

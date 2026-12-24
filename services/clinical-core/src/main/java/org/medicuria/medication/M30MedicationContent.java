@@ -19,17 +19,31 @@ public final class M30MedicationContent implements DrugReferencePort,RuleEvaluat
  // ---------------------------------------------------------------- formulary and codes
  @Override public ResolvedDrug resolve(TrustedAccessContext a,UUID id,long version){return forDecision(a).resolve(a,id,version);}
  @Override public void validateCoding(TrustedAccessContext a,String kind,String system,String code){forDecision(a).validateCoding(a,kind,system,code);}
+ @Override public EntryRoutes routes(TrustedAccessContext a,UUID id,long version){return forDecision(a).routes(a,id,version);}
  @Override public DrugReferencePort forDecision(TrustedAccessContext a){
   var session=content.open(a);var rules=session.rules().orElseThrow(()->new SafetyRefused("formulary_unavailable"));
   return new DrugReferencePort(){
    @Override public ResolvedDrug resolve(TrustedAccessContext x,UUID id,long version){
     var e=session.entry(id,version).orElseThrow(()->new SafetyRefused("formulary_entry_not_active"));
-    return new ResolvedDrug(e.display(),null,null,e.highAlert(),true);
+    return new ResolvedDrug(e.display(),null,null,e.highAlert(),true,e.controlled());
+   }
+   @Override public EntryRoutes routes(TrustedAccessContext x,UUID id,long version){
+    var e=session.entry(id,version).orElseThrow(()->new SafetyRefused("formulary_entry_not_active"));
+    try{return new EntryRoutes(e.route(),MedicationRoutes.choices(rules.definition(),e.route()),weightUnits(rules.definition()));}
+    catch(IllegalArgumentException malformed){throw new SafetyRefused("rule_evaluator_unconfigured");}
    }
    @Override public void validateCoding(TrustedAccessContext x,String kind,String system,String code){
     if(!(rules.definition().get("codeRefs") instanceof List<?> refs)||refs.stream().noneMatch(r->r instanceof Map<?,?> m&&kind.equals(m.get("kind"))&&system.equals(m.get("system"))&&code.equals(m.get("code"))))throw new SafetyRefused("invalid_order");
    }
   };
+ }
+
+ /** The units in which the approved package accepts a body weight; empty when it names none, and then an order cannot carry one. */
+ static List<Coding> weightUnits(Map<String,Object> definition){
+  List<Coding> out=new ArrayList<>();
+  if(definition.get("codeRefs") instanceof List<?> refs)for(Object r:refs)
+   if(r instanceof Map<?,?> m&&"WEIGHT_UNIT".equals(m.get("kind"))&&m.get("system") instanceof String system&&m.get("code") instanceof String code)out.add(new Coding(system,code));
+  return out;
  }
 
  // ---------------------------------------------------------------- rules
@@ -56,20 +70,25 @@ public final class M30MedicationContent implements DrugReferencePort,RuleEvaluat
    if(!entry.id().equals(order.in().formularyEntryId())||entry.pin().subjectVersion()!=order.in().formularyVersion())throw new SafetyRefused("stale_version");
    List<Finding> findings=new ArrayList<>();boolean hard=false,soft=false,unknown=false;
    String ref="m30:"+active.pin().subjectKey()+"/"+active.pin().subjectVersion()+"/";
-   if(!entry.route().equals(order.in().route().code())){hard=true;findings.add(new Finding("ROUTE_NOT_IN_FORMULARY_ENTRY","CRITICAL","m30:"+entry.pin().subjectKey()+"/"+entry.pin().subjectVersion()));}
+   // An entry written PARENTERAL accepts the routes the reviewed package lists for it; every other entry accepts only its own route.
+   boolean routeAllowed;
+   try{routeAllowed=MedicationRoutes.codes(active.definition(),entry.route()).contains(order.in().route().code());}
+   catch(IllegalArgumentException malformed){throw new SafetyRefused("rule_evaluator_unconfigured");}
+   if(!routeAllowed){hard=true;findings.add(new Finding("ROUTE_NOT_IN_FORMULARY_ENTRY","CRITICAL","m30:"+entry.pin().subjectKey()+"/"+entry.pin().subjectVersion()));}
    if(patient.uncodedAllergy()){soft=true;findings.add(new Finding("UNCODED_ALLERGY_NOT_EVALUATED","WARNING","m07:allergy-list"));}
-   List<M30RuleEngine.Result> results;
-   try{results=M30RuleEngine.evaluate(active.definition(),facts(order,snapshot,patient));}
+   List<M30RuleEngine.Result> results;Map<String,Object> facts=facts(order,snapshot,patient);Set<String> said=new HashSet<>();
+   try{results=M30RuleEngine.evaluate(active.definition(),facts);}
    catch(IllegalArgumentException e){throw new SafetyRefused("rule_evaluator_unconfigured");}
    for(var r:results){
     if(r.outcome()==M30RuleEngine.Outcome.NOT_FIRED)continue;
+    said.add(r.ruleId());
     boolean fired=r.outcome()==M30RuleEngine.Outcome.FIRED;
     findings.add(new Finding(r.code(),fired?r.severity():"INDETERMINATE",ref+r.ruleId()));
     if("INFO".equals(r.severity()))continue;
     if(!fired)unknown=true;else if("CRITICAL".equals(r.severity()))hard=true;else soft=true;
    }
    Verdict v=hard?Verdict.REJECT:unknown||soft?Verdict.REVIEW_REQUIRED:Verdict.PASS;
-   return new Evaluation(v,findings,soft&&!hard&&!unknown,List.of(active.pin(),entry.pin()));
+   return new Evaluation(v,findings,soft&&!hard&&!unknown,List.of(active.pin(),entry.pin()),M30RuleEngine.basis(active.definition(),facts,said));
   }
   private static Map<String,Object> quantity(Quantity q){return Map.of("value",q.value(),"unit_system",q.unitSystem(),"unit",q.unitCode());}
   /** The fact names a reviewed rule may use. Absent facts stay absent, so a rule that needs one is INDETERMINATE. */
@@ -80,8 +99,10 @@ public final class M30MedicationContent implements DrugReferencePort,RuleEvaluat
    if(o.duration()!=null)order.put("duration",quantity(o.duration()));
    if(o.dispense()!=null)order.put("dispense",quantity(o.dispense()));
    if(o.weight()!=null)order.put("weight",quantity(o.weight()));
-   for(var v:s.inputs())inputs.put(v.inputId().replace('.','_'),v.state());
-   return Map.of("order",order,"safety",inputs,"patient",Map.of("allergy_codes",patient.allergyCodes(),"active_entry_ids",patient.activeEntryIds()));
+   // A missing input is an absent fact: the rule that needs it is INDETERMINATE and says so, instead of comparing with a placeholder.
+   for(var v:s.inputs())if(!v.missing())inputs.put(v.inputId().replace('.','_'),v.state());
+   Map<String,Object> who=patient.state().facts();who.put("allergy_codes",patient.allergyCodes());who.put("active_entry_ids",patient.activeEntryIds());
+   return Map.of("order",order,"safety",inputs,"patient",who);
   }
  }
 }

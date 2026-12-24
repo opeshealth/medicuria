@@ -43,10 +43,12 @@ async function render(language="en",demo=true,{staffIssuer,operationsIssuer=true
  }
  finally{for(const key of keys){if(prior[key]===undefined)delete process.env[key];else process.env[key]=prior[key];}}
 }
-test("the public login carries the Medicuria name in both languages",async()=>{
+// Owner 2026-12-22: the hospital's name and seal lead the page; Medicuria stands below as "Powered by Medicuria IHIS", without its slogan.
+test("the public login is the hospital's page, powered by Medicuria IHIS, in both languages",async()=>{
  for(const language of ["en","fr"]){
   const html=await render(language);
-  assert.match(html,/<p class="brand"><img[^>]*alt="Medicuria"[^>]*data-brand-logo/);
+  assert.match(html,/<b>Medicuria IHIS<\/b>/);
+  assert.doesNotMatch(html,/data-brand-logo|intelligence, synchroni/i);
  }
 });
 // Owner 2026-12-19: the demo list holds only roles whose dashboard was drawn, in one drop-down grouped by drawing.
@@ -65,7 +67,7 @@ test("demo sign-in is one labelled drop-down of the drawn roles, grouped by draw
   // Two forms: the patient portal button of the sign-in panel and the demo drop-down, both to the same demo route.
   assert.equal((html.match(/<form /g)||[]).length,2);
   assert.equal((html.match(/action="\/api\/operations\/auth\/demo-start"/g)||[]).length,2);
-  assert.ok(html.includes(language==="fr"?"Se connecter avec ce rôle":"Sign in as this role"));
+  assert.ok(html.includes(language==="fr"?"Se connecter avec ce poste":"Sign in with this job"));
   for(const id of shown){const role=PICKER_ROLES.find(r=>r.id===id);assert.ok(html.includes(role[language].replaceAll("&","&amp;").replaceAll("'","&#x27;")),id);}
   assert.doesNotMatch(html,/\uFFFD|\u00c3/);
  }
@@ -108,5 +110,14 @@ test("staff-only and mixed installations keep their established sign-in paths",a
 });
 test("actual SSR login HTML remains readable in Chrome EN/FR320/768/1440",{skip:process.env.MEDICURIA_LOGIN_UI_BROWSER!=="1",timeout:90000},async()=>{
  const {chromium}=appRequire(process.env.MEDICURIA_PLAYWRIGHT_CORE||"playwright-core");const browser=await chromium.launch({headless:true,executablePath:process.env.MEDICURIA_CHROME_EXECUTABLE});const artifactDirectory=await mkdtemp(path.join(tmpdir(),"medicuria-login-ui-"));let checks=0;
- try{const page=await browser.newPage();const sheets=await trackedStylesheets(root,page);await page.route('https://fixture.invalid/**',async route=>{if(await sheets.serve(route,new URL(route.request().url())))return;await route.fulfill({contentType:'text/html',body:'<!doctype html><html><body></body></html>'});});await page.goto('https://fixture.invalid/');for(const language of ["en","fr"]){for(const width of [320,768,1440]){await page.setViewportSize({width,height:1000});await page.setContent(`<!doctype html><html lang="${language}"><head><meta charset="utf-8"><style>${globals}\n${css}</style></head><body>${await render(language)}</body></html>`);assert.equal(await page.locator(".page").evaluate(e=>getComputedStyle(e).fontSize),"16px");assert.equal(await page.locator("button[data-demo-role]").first().evaluate(e=>getComputedStyle(e).fontSize),"16px");assert.equal(await page.locator("button[data-demo-role]:visible").count(),QUICK.length);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=2);const forms=await page.locator("form").evaluateAll(items=>items.map(form=>({method:form.method,action:form.getAttribute("action"),role:new FormData(form).get("role")})));assert.deepEqual(forms.map(f=>f.role).sort(),[...QUICK,"patient"].sort());assert.ok(forms.every(f=>f.method==="post"&&f.action==="/api/operations/auth/demo-start"));assert.ok((await page.locator("svg").evaluateAll(items=>items.map(e=>getComputedStyle(e).fill))).every(fill=>fill==="none"));await page.screenshot({path:path.join(artifactDirectory,`login-${language}-${width}.png`),fullPage:true});checks++;}}sheets.verify();console.log(JSON.stringify({loginUiChecks:checks,artifactDirectory,qualification:"actual_page_SSR_real_Chrome_no_auth_requests_or_session"}));}finally{await browser.close();}
+ // The page's own sheets in its own order; the module's :global(...) is written out as the build does.
+ const sheet=[globals,...["styles/drawn/2-doctor.css","styles/gate.css"].map(file=>readFileSync(path.join(root,"apps/web",file),"utf8")),css.replace(/:global\(([^)]*)\)/g,"$1")].join("\n");
+ const firstRole=DRAWN_SIGN_IN_GROUPS.find(group=>group.roles.length>0).roles[0].id;
+ try{const page=await browser.newPage();const sheets=await trackedStylesheets(root,page);await page.route('https://fixture.invalid/**',async route=>{if(await sheets.serve(route,new URL(route.request().url())))return;await route.fulfill({contentType:'text/html',body:'<!doctype html><html><body></body></html>'});});await page.goto('https://fixture.invalid/');for(const language of ["en","fr"]){for(const width of [320,768,1440]){await page.setViewportSize({width,height:1000});await page.setContent(`<!doctype html><html lang="${language}"><head><meta charset="utf-8"><style>${sheet}</style></head><body>${await render(language)}</body></html>`);assert.equal(await page.locator(".page").evaluate(e=>getComputedStyle(e).fontSize),"16px");
+  // Owner 2026-12-19: the jobs stand in one drop-down.
+  assert.equal(await page.locator("#demo-role").evaluate(e=>getComputedStyle(e).fontSize),"16px");assert.ok(await page.locator("#demo-role").isVisible());assert.equal(await page.locator("#demo-role option[data-demo-role]").count(),PICKER_ROLES.length);
+  // The staff app: the code to scan from 601 px, the download link at every width.
+  assert.ok(await page.locator("[data-login-app-download]").isVisible());assert.equal(await page.locator("[data-login-app] svg[role=img]").isVisible(),width>600);
+  if(width>600){const code=await page.locator("[data-login-app] svg[role=img]").evaluate(e=>({fill:getComputedStyle(e).fill,ground:getComputedStyle(e).backgroundColor,width:e.getBoundingClientRect().width}));assert.notEqual(code.fill,"none");assert.notEqual(code.fill,code.ground);assert.equal(code.width,112);}
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=2);const forms=await page.locator("form").evaluateAll(items=>items.map(form=>({method:form.method,action:form.getAttribute("action"),role:new FormData(form).get("role")})));assert.deepEqual(forms.map(f=>f.role).sort(),[firstRole,"patient"].sort());assert.ok(forms.every(f=>f.method==="post"&&f.action==="/api/operations/auth/demo-start"));assert.ok((await page.locator("svg:not([data-login-app] svg[role=img])").evaluateAll(items=>items.map(e=>getComputedStyle(e).fill))).every(fill=>fill==="none"));await page.screenshot({path:path.join(artifactDirectory,`login-${language}-${width}.png`),fullPage:true});checks++;}}sheets.verify();console.log(JSON.stringify({loginUiChecks:checks,artifactDirectory,qualification:"actual_page_SSR_real_Chrome_no_auth_requests_or_session"}));}finally{await browser.close();}
 });

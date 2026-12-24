@@ -17,7 +17,7 @@ export type PlanCheck={kind:CheckId;source:string;dueAt:string|null;reason:strin
 export type ReadyPlan={phase:"ready";version:number;admissionReason:string|null;checks:PlanCheck[]};
 export type Plan=ReadyPlan|{phase:Failure};
 export type CallResult={ok:true;status:number;data:Record<string,unknown>}|{ok:false;status:number;error:string};
-export type NursingCall=(method:"GET"|"POST",route:string,body?:unknown)=>Promise<CallResult>;
+export type NursingCall=(method:"GET"|"POST",route:string,body?:unknown,query?:string)=>Promise<CallResult>;
 export type EntryResult={entryId:string;recordedAt:string;worrying:boolean;reasons:string[]};
 export type RoundBed={patientId:string|null;encounterId:string|null;bed:string};
 
@@ -29,9 +29,10 @@ export function readNumber(v:unknown):number|null;
 export function validateCheck(kindId:string,values?:Values):{ok:boolean;errors:Record<string,string>};
 export function initialValues(kindId:string):Values;
 export function entryAnswers(kindId:string,values?:Values):Record<string,string|number|null>|null;
+export function inChartUnits(kindId:string,values?:Values,glucoseUnit?:"MMOL_L"|"G_L"|"MG_DL"):Values;
 export function observationEntries(kindId:string,values?:Values):{context:string|null;entries:ObservationEntry[]}|null;
 export function fluidTotals(values?:Values):{inMl:number;outMl:number;balance:number};
-export function newsFor(values?:Values):News|null;
+export function newsFor(values?:Values,who?:{age?:number|null;pregnant?:boolean}|null):News|null;
 export function buildCaptureDraft(input:{entries:ObservationEntry[];context:string|null;revision:number;source:string;boundary:string|null;measuredAt:string;newId:()=>string}):CaptureDraft;
 export function worryOf(input?:{alerts?:AlertRead[];news?:News|null}):Worry;
 export function roundBeds<B extends RoundBed>(beds:readonly B[]|null|undefined):(B&{patientId:string;encounterId:string})[];
@@ -40,6 +41,8 @@ export function checksFor(role:Role,plan:Plan|null|undefined):{ids:CheckId[];pla
 export function listedChecks(plan:Plan|null|undefined):Map<CheckId,PlanCheck>;
 export function toCheckToday(plan:Plan|null|undefined):{kind:CheckId;dueAt:string|null}[];
 export function ordersOf(plan:Plan|null|undefined):{kind:CheckId;reason:string|null;dueAt:string|null}[];
+export function vitalsTime(nextRoundDueAt:string|null|undefined,plan:Plan|null|undefined):string|null|undefined;
+export function vitalsDueCount(times:readonly (string|null|undefined)[],now?:number):number|null;
 export function overdue(dueAt:string|null|undefined,now?:number):boolean;
 export function reasonError(reason:unknown):"reasonShort"|"reasonLong"|null;
 export const WARD_CHECK_ROUTES:{readonly checks:(id:string)=>string;readonly entries:(id:string)=>string;readonly settings:()=>string};
@@ -50,6 +53,7 @@ export function failureOf(result:{status?:number;error?:string}|null|undefined):
 export function definite(result:CallResult|null|undefined):boolean;
 export function planOf(result:CallResult|null|undefined):Plan;
 export function readWardChecks(call:NursingCall,encounterId:string):Promise<Plan>;
+export function readWardChecksTogether(call:NursingCall,encounterIds:readonly string[]):Promise<Record<string,Plan>|null>;
 export function addWardCheck(call:NursingCall,encounterId:string,body:{commandId:string;expectedVersion:number;kind:CheckId;reason:string}):Promise<{ok:true;plan:ReadyPlan}|{ok:false;failure:Failure;definite:boolean}>;
 export function recordWardCheckEntry(call:NursingCall,encounterId:string,body:{commandId:string;kind:CheckId;recordedAt:string;values:Values}):Promise<{ok:true;entry:EntryResult}|{ok:false;failure:Failure;definite:boolean}>;
 export function readWardRoundSettings(call:NursingCall):Promise<{phase:"ready";version:number;worryingRules:unknown[]}|{phase:Failure}>;

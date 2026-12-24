@@ -1,4 +1,5 @@
 "use client";
+/** Gallery of the shared interface parts, for review of the design. Nothing here saves. */
 import {Blocks,FilePlus2,Library,Lock,MessageSquare,Printer,X} from "lucide-react";
 import {useEffect,useRef, useState} from "react";
 import "./interaction.css";

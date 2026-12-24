@@ -56,7 +56,9 @@ public final class ConsultationVisitOpener {
  /** The id of the new visit for a ticket: the same every time, so a second attempt continues the first. */
  public static UUID visitFor(UUID ticket){return UUID.nameUUIDFromBytes(("medicuria.consultation-visit|"+ticket).getBytes(StandardCharsets.UTF_8));}
 
- public UUID open(TrustedAccessContext actor,UUID ticket,UUID patient,UUID ticketVisit,Instant at){
+ public UUID open(TrustedAccessContext actor,UUID ticket,UUID patient,UUID ticketVisit,Instant at){return open(actor,ticket,patient,ticketVisit,Set.of(),at);}
+ /** {@code finished}: visits whose consultation was finished for another arrival. The patient came back for something new, so those are not continued. */
+ public UUID open(TrustedAccessContext actor,UUID ticket,UUID patient,UUID ticketVisit,Set<UUID> finished,Instant at){
   Objects.requireNonNull(actor);Objects.requireNonNull(ticket);Objects.requireNonNull(patient);Objects.requireNonNull(at);
   // A visit's stored times keep microseconds: the trusted time of every step here is one the database returns unchanged.
   final Instant now=at.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
@@ -65,7 +67,7 @@ public final class ConsultationVisitOpener {
    if(read==null||read.isEmpty())return null;
    var candidates=new LinkedHashSet<UUID>();
    if(ticketVisit!=null)candidates.add(ticketVisit);
-   candidates.addAll(openVisits(actor,patient,now));
+   for(UUID open:openVisits(actor,patient,now))if(!finished.contains(open))candidates.add(open);
    for(UUID candidate:candidates){
     UUID active=activate(actor,patient,candidate,read.get(),now,!candidate.equals(ticketVisit));
     if(active!=null)return active;
@@ -98,7 +100,7 @@ public final class ConsultationVisitOpener {
    try{s=gateway.summary(actor,read,scope,now);}
    catch(SecurityException|IllegalStateException unreadable){return null;}
    if(outpatientOnly&&s.admissionApproved())return null;
-   if(s.stage()==Stage.ACTIVE)return visit;
+   if(s.stage()==Stage.ACTIVE){becomeResponsible(actor,patient,scope,s.revision(),now);return visit;}
    if(s.stage()!=Stage.PLANNED)return null;
    var write=evidence.resolve(actor,patient,"encounter.write",now);
    if(write==null||write.isEmpty())return null;
@@ -110,6 +112,53 @@ public final class ConsultationVisitOpener {
    catch(IllegalStateException|IllegalArgumentException changedMeanwhile){/* read again */}
   }
   return null;
+ }
+
+ /**
+  * Ends an outpatient visit when its consultation is finished, through the two commands staff use to end a visit (setting m03.consultation.closeVisitAtFinish).
+  * It stays open when the patient is admitted or an admission is asked for, when a test of this visit has no result yet (it is then ended when the
+  * patient comes back and the doctor finishes again), and when the caller may not authorize a discharge. Results that come later and amendments to notes
+  * are still recorded on an ended visit. The consultation is already finished here: a failure only leaves the visit open, as before.
+  */
+ public void close(TrustedAccessContext actor,UUID patient,UUID visit,Instant at){
+  final Instant now=at.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+  // Both steps or none: a plan without its authorization would leave the visit half ended.
+  if(visit==null||!actor.capabilities().contains("encounter.discharge.authorize"))return;
+  try{
+   var read=evidence.resolve(actor,patient,"encounter.read",now);var write=evidence.resolve(actor,patient,"encounter.write",now);
+   if(read==null||read.isEmpty()||write==null||write.isEmpty())return;
+   Scope scope=new Scope(actor.tenantId(),actor.facilityId(),patient,visit);
+   var s=gateway.summary(actor,read.get(),scope,now);
+   if(s.stage()!=Stage.ACTIVE||s.onLeave()||s.admissionRequested()||s.admissionApproved()||awaitsResult(actor,patient,visit))return;
+   gateway.command(actor,write.get(),scope,new Command(UUID.randomUUID(),s.revision(),now),"encounter.submit_discharge_plan",Map.of("plan","Consultation finished"),now);
+   gateway.command(actor,write.get(),scope,new Command(UUID.randomUUID(),s.revision()+1,now),"encounter.authorize_discharge",Map.of("authority","consultation.finished"),now);
+  }catch(RuntimeException left){
+   System.err.println("consultation visit left open: "+left.getClass().getSimpleName());
+  }
+ }
+ /** Whether a laboratory or imaging order of this visit has no result yet. More orders than are read counts as waiting. */
+ private boolean awaitsResult(TrustedAccessContext actor,UUID patient,UUID visit){
+  final int max=OpenOrders.MAX_ROWS;
+  return read(actor,c->{
+   var lab=org.medicuria.laboratory.api.LabOrderReads.openFor(c,actor.tenantId(),actor.facilityId(),patient,max);
+   var scans=org.medicuria.imaging.api.ImagingOrderReads.openFor(c,actor.tenantId(),actor.facilityId(),patient,max);
+   return lab.size()==max||scans.size()==max||lab.stream().anyMatch(o->visit.equals(o.encounterId())&&"RESULT_AWAITED".equals(o.state()))
+    ||scans.stream().anyMatch(o->visit.equals(o.encounterId())&&"RESULT_AWAITED".equals(o.state()));
+  });
+ }
+
+ /**
+  * The doctor who starts the consultation answers for the visit when nobody does yet. Without a responsible clinician a visit can never be given a
+  * discharge plan, so it could not be closed, and an admitted patient was on no doctor's list. It is the same command staff use, for a caller who
+  * holds encounter.assign; a visit that already has a responsible clinician keeps that person (the command is refused without a change).
+  */
+ private void becomeResponsible(TrustedAccessContext actor,UUID patient,Scope scope,long revision,Instant now){
+  if(!actor.capabilities().contains("encounter.assign"))return;
+  try{
+   var write=evidence.resolve(actor,patient,"encounter.write",now);
+   if(write==null||write.isEmpty())return;
+   gateway.command(actor,write.get(),scope,new Command(UUID.randomUUID(),revision,now),"encounter.assign_clinician",Map.of("clinicianId",actor.actorId().toString()),now);
+  }catch(SecurityException|IllegalStateException|IllegalArgumentException alreadyAnsweredFor){/* someone is responsible, or the visit changed meanwhile: the visit is used as it is */}
  }
 
  private List<UUID> openVisits(TrustedAccessContext actor,UUID patient,Instant now){

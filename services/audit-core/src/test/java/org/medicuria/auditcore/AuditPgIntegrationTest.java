@@ -52,7 +52,11 @@ class AuditPgIntegrationTest {
    s.execute(Files.readString(Path.of("db","migration","V002__m34_attested_envelope_and_chain_guards.sql")));
    s.execute(Files.readString(Path.of("db","migration","V003__m34_evidence_admission_integrity.sql")));
    s.execute(Files.readString(Path.of("db","migration","V004__m34_legal_hold_placement.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V008__m34_local_sealing.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V009__m34_activity_log.sql")));
   }
+  // These tests stand in for an outside proof publisher, so this hospital has switched local sealing off.
+  localSealing(1,false);
   var runtime=ds("medicuria_audit_runtime","m34-ci-only");
   store=new AuditStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),
    new DataSourceTransactionManager(runtime),Clock.systemUTC(),"medicuria_audit_runtime");
@@ -62,6 +66,25 @@ class AuditPgIntegrationTest {
   manifest=actor(REVIEWER,"m34:manifest_read");
   requestRetention=actor(INGESTOR,"m34:retention_request");
   reviewRetention=actor(REVIEWER,"m34:retention_review");holds=actor(REVIEWER,"m34:hold_read");
+ }
+ private void localSealing(int version,boolean on){
+  admin.update("INSERT INTO medicuria_audit.sealing_settings(cell_id,facility_id,version,local_sealing,changed_by,reason) VALUES(?,?,?,?,?,'synthetic setting change')",
+   CELL,FAC,version,on,ISSUER);
+ }
+ @Test void localSealingAdmitsRecordsWithoutAnOutsidePublisherAndKeepsTheChain(){
+  UUID stream=key();var waiting=event(stream,1);
+  assertEquals("audit_attestation_required",assertThrows(Problem.class,()->store.ingest(ingest,key(),waiting)).code());
+  var runtime=new JdbcTemplate(ds("medicuria_audit_runtime","m34-ci-only"));
+  assertThrows(DataAccessException.class,()->runtime.update("INSERT INTO medicuria_audit.ingest_attestations(proof_id) VALUES(?)",key()));
+  localSealing(2,true);
+  UUID cmd=key();
+  var first=store.ingest(ingest,cmd,waiting);
+  assertEquals(id(first).toString(),String.valueOf(body(store.ingest(ingest,cmd,waiting)).get("id")),"a retry admits nothing twice");
+  store.ingest(ingest,key(),event(stream,2));
+  assertEquals("stale_source_sequence",assertThrows(Problem.class,()->store.ingest(ingest,key(),event(stream,5))).code());
+  assertEquals(Boolean.TRUE,store.verify(timeline,stream).get("verified"));
+  assertEquals(2,admin.queryForObject("SELECT count(*) FROM medicuria_audit.ingest_attestations WHERE issuer='LOCAL_SEAL'",Integer.class));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_audit.sealing_settings SET local_sealing=false"));
  }
  private void proof(Ingest e){
   admin.update("INSERT INTO medicuria_audit.ingest_attestations(proof_id,cell_id,facility_id,"+
@@ -97,7 +120,7 @@ class AuditPgIntegrationTest {
    "UPDATE medicuria_audit.stream_heads SET last_hash=? WHERE stream_id=?","f".repeat(64),stream));
   assertThrows(DataAccessException.class,()->admin.update(
    "DELETE FROM medicuria_audit.evidence_events WHERE id=?",id(first)));
-  assertEquals(9,admin.queryForObject(
+  assertEquals(14,admin.queryForObject(
    "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "+
    "WHERE n.nspname='medicuria_audit' AND c.relkind='r' "+
    "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
@@ -244,6 +267,15 @@ class AuditPgIntegrationTest {
   assertEquals("invalid_offset",assertThrows(Problem.class,()->store.provenanceSubjects(search,10,100001)).code());
  }
 
+ @Test void openingsShowWhoReadARecordByPatientAndByStaff(){
+  UUID stream=key(),patient=key();
+  accepted(new Ingest(stream,SOURCE,key(),INGESTOR,patient,1,"PATIENT_READ","SUCCESS","a".repeat(64),key(),Instant.now().truncatedTo(ChronoUnit.MICROS)));
+  accepted(new Ingest(stream,SOURCE,key(),INGESTOR,patient,2,"CLINICAL_NOTE_SIGNED","SUCCESS","a".repeat(64),key(),Instant.now().truncatedTo(ChronoUnit.MICROS)));
+  assertEquals(List.of("PATIENT_READ"),store.openings(search,patient,null,25,0).stream().map(r->String.valueOf(r.get("action"))).toList());
+  assertTrue(store.openings(search,null,INGESTOR,100,0).stream().anyMatch(r->patient.equals(r.get("subject_ref"))));
+  assertTrue(store.openings(search,patient,key(),25,0).isEmpty());
+  assertEquals("invalid_subject",assertThrows(Problem.class,()->store.openings(search,null,null,25,0)).code());
+ }
  @Test void subjectProvenanceAndRuntimeLegalHoldLifecycle(){
   UUID stream=key();accepted(event(stream,1));accepted(event(stream,2));
   assertEquals(2,store.provenance(search,SUBJECT,10).size());

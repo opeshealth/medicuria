@@ -8,8 +8,9 @@ info:
     /internal/screen-lock-settings only by the Medicuria web server with its own unlock secret (MEDICURIA_SIGNIN_UNLOCK_SECRET, at least 32
     characters, never the redeem secret). Without an unlock secret both screen-lock addresses answer 404. SCREEN LOCK: the web server names
     the person by the user_ref of the session it has verified (the sub claim of the session token), never by anything the browser typed.
-    A wrong PIN counts in the same failure counter as a wrong sign-in, so the account lockout is never weaker; a success resets it as a
-    sign-in does. After the hospital''s unlockTries wrong PINs in a row, or when the account is locked, password-only, has PIN sign-in
+    A wrong PIN counts in the same failure counter as a wrong sign-in and slows the answers in the same way (up to 5 seconds);
+    it never pauses or locks the account; a success resets it as a
+    sign-in does. After the hospital''s unlockTries wrong PINs in a row (the right PIN is still accepted), or when the account is locked, password-only, has PIN sign-in
     off or must still set its PIN, the answer is refused with signOut true and stays so until the person signs in again. The answer never
     says why. Every attempt is audited (SCREEN_UNLOCKED, SCREEN_UNLOCK_DENIED) without the PIN. At most 5 unlock attempts per person per
     minute (software ceiling). All answers carry Cache-Control: no-store.'
@@ -39,6 +40,7 @@ paths:
                   minLength: 1
                   maxLength: 256
                   writeOnly: true
+                session_id: {type: string, pattern: '^[A-Za-z0-9_-]{16,64}$', description: 'The locked session. Without it the locks of all sessions of the person end.'}
       responses:
         '200':
           description: The PIN is the person's own; the screen may be unlocked.
@@ -78,6 +80,9 @@ paths:
         hash of the request it authorises. MEDICATION_WITNESS is for the second person who watches a controlled dose: they type their staff_id
         beside the nurse, so user_ref is not sent, an unknown staff_id is refused like a wrong PIN, the answer names the witness in user_ref,
         and the proof is signed with key = HMAC-SHA256(unlock secret, "medicuria-medication-witness-v1").
+        PHARMACY_WITNESS is the same for the second person when the pharmacy hands over a controlled medicine, signed with
+        key = HMAC-SHA256(unlock secret, "medicuria-pharmacy-witness-v1"); after the right PIN the person must also hold the job of a nurse, a
+        pharmacist or a doctor (installation setting MEDICURIA_SIGNIN_PHARMACY_WITNESS_JOBS), otherwise 403 with reason not_registered.
       security:
       - unlockSecret: []
       requestBody:
@@ -88,10 +93,10 @@ paths:
               type: object
               required: [pin, purpose, request_hash]
               properties:
-                user_ref: {type: string, format: uuid, description: The sub of the verified session. Required for EMERGENCY_ACCESS; refused for MEDICATION_WITNESS.}
-                staff_id: {type: string, minLength: 1, maxLength: 64, description: Required for MEDICATION_WITNESS. What the witness typed at the bedside.}
+                user_ref: {type: string, format: uuid, description: The sub of the verified session. Required for EMERGENCY_ACCESS; refused for MEDICATION_WITNESS and PHARMACY_WITNESS.}
+                staff_id: {type: string, minLength: 1, maxLength: 64, description: Required for MEDICATION_WITNESS and PHARMACY_WITNESS. What the witness typed.}
                 pin: {type: string, minLength: 1, maxLength: 256, writeOnly: true}
-                purpose: {type: string, enum: [EMERGENCY_ACCESS, MEDICATION_WITNESS]}
+                purpose: {type: string, enum: [EMERGENCY_ACCESS, MEDICATION_WITNESS, PHARMACY_WITNESS]}
                 request_hash: {type: string, pattern: '^[0-9a-f]{64}$', description: SHA-256 hex of the canonical request the proof authorises.}
       responses:
         '200':
@@ -103,8 +108,8 @@ paths:
                 required: [result, proof, expiresAt]
                 properties:
                   result: {type: string, const: ok}
-                  proof: {type: string}
-                  user_ref: {type: string, format: uuid, description: MEDICATION_WITNESS only. The witness the proof names.}
+                  proof: {type: string, description: 'For MEDICATION_WITNESS the nonce inside begins with JOB- when the approved job of the witness holds medication:witness.'}
+                  user_ref: {type: string, format: uuid, description: MEDICATION_WITNESS and PHARMACY_WITNESS only. The witness the proof names.}
                   expiresAt: {type: integer, description: Epoch seconds.}
         '403':
           description: Refused. signOut true means the account may no longer use its PIN here (locked or too many wrong PINs).
@@ -116,6 +121,7 @@ paths:
                 properties:
                   result: {type: string, const: refused}
                   signOut: {type: boolean}
+                  reason: {type: string, const: not_registered, description: PHARMACY_WITNESS only, after the right PIN. The person's job may not witness.}
         '400':
           $ref: '#/components/responses/Invalid'
         '401':
@@ -197,7 +203,7 @@ paths:
   /internal/sign-ins:
     get:
       operationId: signIns
-      summary: The person's own last 30 sign-in attempts (V430; 2-doctor My profile > Security, last sign-in and devices)
+      summary: The person's own staff ID and last 30 sign-in attempts (V430; 2-doctor My profile > Security, last sign-in and devices)
       description: 'Called only by the Medicuria web server with its back-channel unlock secret, for the user_ref of the staff session it has
         verified (the browser never names the user_ref), so a person reads only their own history. Each attempt on a known account is
         recorded at sign-in: time, success, a short device label (browser and system only) and the client address. Newest first, at most 30.'
@@ -216,8 +222,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [staffId, items]
                 properties:
+                  staffId:
+                    type: [string, 'null']
+                    maxLength: 16
+                    description: The staff ID this person signs in with. My profile shows it when the staff file is not linked to the account yet; null without a sign-in here.
                   items:
                     type: array
                     maxItems: 30
@@ -357,6 +367,7 @@ paths:
       summary: 'Drawing 15 Staff accounts: SUSPEND or CLOSE apply at once; REACTIVATE or CHANGE_JOB are proposed for a second person. Never on your own account. Audit and outbox in the same transaction (services/identity/db/m33_account_lifecycle_v1.sql).'
       security:
       - unlockSecret: []
+        staffToken: []
       parameters:
       - {name: accountId, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -389,6 +400,7 @@ paths:
       summary: 'Second person approves or refuses a proposed reactivation or job change (never the proposer or the account holder); a refusal needs a note.'
       security:
       - unlockSecret: []
+        staffToken: []
       parameters:
       - {name: changeId, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -419,6 +431,7 @@ paths:
       summary: 'Drawing 15 Roles and permissions: a new role, or the next version of one, for a second person to approve.'
       security:
       - unlockSecret: []
+        staffToken: []
       requestBody:
         required: true
         content:
@@ -451,6 +464,7 @@ paths:
       summary: 'Second person approves (role enters the catalogue, the previous version is superseded) or refuses (note required).'
       security:
       - unlockSecret: []
+        staffToken: []
       parameters:
       - {name: definitionId, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -481,6 +495,7 @@ paths:
       summary: 'Retire an active role (status only, never deleted); no new account or job change may use it.'
       security:
       - unlockSecret: []
+        staffToken: []
       parameters:
       - {name: definitionId, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -510,6 +525,7 @@ paths:
       summary: 'The facility''s role definitions and account changes (latest 500 each), for the drawn registers.'
       security:
       - unlockSecret: []
+        staffToken: []
       parameters:
       - {name: actor_ref, in: query, required: true, schema: {type: string, format: uuid}}
       - {name: facility_id, in: query, required: true, schema: {type: string, format: uuid}}
@@ -523,6 +539,7 @@ paths:
       summary: 'Drawing 15 "Device lost: block it" and "Unblock" (V431). The device is the one the person last signed in from (its id cookie, stored only as SHA-256). The caller needs M33 ONBOARD authority (identity database); nobody blocks or unblocks their own device. A block ends the person''s sessions and refuses later sign-ins from that device (audited DEVICE_BLOCKED_REFUSED).'
       security:
       - unlockSecret: []
+        staffToken: []
       requestBody:
         required: true
         content:
@@ -545,17 +562,684 @@ paths:
         '404': {description: no_device_recorded (the person has no sign-in with a device id yet)}
         '409': {description: invalid_transition (already blocked, or not blocked)}
         '503': {description: not_configured or unavailable}
+  /internal/workforce/settings:
+    get:
+      operationId: readWorkforceSettings
+      summary: 'Drawing 15 Settings page (V434): the values in force by drawing key (lock, try, len, ema, rev, lang, tz, otp, pfx, appr, hrs, unl, rcm, rcs, rci, epr, sp), the change waiting for a second person, the most recent 50 decided changes and their total count (logTotal). The caller needs M33 ONBOARD authority (identity database).'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: actor_ref, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: facility_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Values, pending change (or null), recent changes and their total.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [values, secondPersonRequired, pending, log, logTotal]
+                properties:
+                  values: {type: object, additionalProperties: {type: string}}
+                  secondPersonRequired: {type: boolean}
+                  pending: {oneOf: [{type: 'null'}, {$ref: '#/components/schemas/SettingsChange'}]}
+                  log: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/SettingsChange'}}
+                  logTotal: {type: integer, minimum: 0}
+        '400': {description: invalid_request}
+        '401': {description: unauthorized (back-channel secret)}
+        '403': {description: authority_denied}
+        '503': {description: not_configured or unavailable}
+  /internal/workforce/settings/proposals:
+    post:
+      operationId: proposeWorkforceSettings
+      summary: 'Propose a change of the drawing-15 settings with a reason. Only values that differ from those in force are kept; one change waits at a time. With the hospital setting identity.settings_second_person_required off, the change applies at once (APPLIED); otherwise it waits (PENDING). The proposal and its audit row commit together.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, reason]
+              properties:
+                actor_ref: {type: string, format: uuid}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid}
+                reason: {type: string, minLength: 5, maxLength: 300}
+                lock: {type: string, description: 'Screen locks after this many idle minutes, 1 to 120'}
+                try: {type: string, description: 'Wrong PINs before the account waits, 1 to 20 and below the administrator lock count'}
+                len: {type: string, description: 'PIN length, 6 to 8'}
+                ema: {type: string, description: 'Emergency access minutes, 5 to 1440'}
+                rev: {type: string, description: 'Access review every this many months, 1 to 24'}
+                lang: {type: string, enum: [fr, en]}
+                tz: {type: string, description: IANA time zone}
+                hrs: {type: string, description: 'Hours after a sign-in when the person must sign in again, 1 to 24 (m33.session.maxHours)'}
+                otp: {type: string, description: 'Hours a one-time password for the first sign-in works, 1 to 336 (m33.staff.oneTimePasswordHours)'}
+                pfx: {type: string, pattern: '^[A-Z]{2,6}$', description: 'Letters before a staff ID given here (m33.staff.accountIdPrefix)'}
+                appr: {type: string, enum: [HUMAN_RESOURCES, SECOND_ADMINISTRATOR], description: 'Who approves a new staff account or an added job (m33.staff.accountApprover). Stamped on each request; applies to the next one'}
+                unl: {type: string, description: 'Wrong PINs at the lock screen before signing in again, 1 to 10 (m33.screenLock.unlockTries)'}
+                rcm: {type: string, description: 'Minutes an account-recovery code works, 5 to 60 (m33.recovery.codeMinutes)'}
+                rcs: {type: string, enum: ['true', 'false'], description: 'A supervisor may issue a recovery code (m33.recovery.supervisorIssues). rcs and rci cannot both be false'}
+                rci: {type: string, enum: ['true', 'false'], description: 'The IT desk may issue a recovery code (m33.recovery.itDeskIssues)'}
+                epr: {type: string, enum: ['true', 'false'], description: 'The PIN is asked again before emergency access (m33.emergencyAccess.pinRecheck)'}
+                sp: {type: string, enum: ['true', 'false'], description: 'A settings change needs a second person (identity.settings_second_person_required)'}
+      responses:
+        '200': {description: 'PENDING, APPLIED, or REPLAYED for the same command_id.', content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string}}}}}}
+        '400': {description: invalid_request}
+        '401': {description: unauthorized (back-channel secret)}
+        '403': {description: authority_denied}
+        '409': {description: change_waiting or signin_settings_missing}
+        '422': {description: reason_required, invalid_value or nothing_changed}
+        '503': {description: not_configured or unavailable}
+  /internal/workforce/settings/proposals/{proposalId}/decision:
+    post:
+      operationId: decideWorkforceSettings
+      summary: 'Second person approves (the values take effect, with the sign-in settings history and audit rows in the same transaction) or refuses a waiting change. The database refuses an approval by the proposer (maker_checker_required) unless the proposal was stamped single-person.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, approve]
+              properties:
+                actor_ref: {type: string, format: uuid}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid}
+                approve: {type: boolean}
+                note: {type: string, maxLength: 300}
+      responses:
+        '200': {description: 'APPROVED, REFUSED, or REPLAYED for the same command_id.', content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string}}}}}}
+        '400': {description: invalid_request}
+        '401': {description: unauthorized (back-channel secret)}
+        '403': {description: authority_denied or maker_checker_required}
+        '404': {description: not_found (no waiting change with this id)}
+        '422': {description: invalid_value}
+        '503': {description: not_configured or unavailable}
+  /internal/workforce/staff-jobs:
+    get:
+      operationId: listStaffJobs
+      summary: 'The approved jobs this hospital can give (installed in the identity database; the caller sends only their codes). For people with the ONBOARD or VERIFY authority, and for the people who approve for Human Resources (permission m33:staff_account_approve).'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: actor_ref, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: facility_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: 'The jobs', content: {application/json: {schema: {type: object, required: [jobs], properties: {jobs: {type: array, items: {$ref: '#/components/schemas/StaffJob'}}}}}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/workforce/staff-names:
+    post:
+      operationId: readStaffNames
+      summary: 'Name and staff ID of the people named in the call, for the lines of the activity log. Nothing else about them, and no list of everybody. A person of another facility is left out.'
+      description: 'Called by the web server only, with the people and the facility that selectActivityPeople of the audit service answered for the signed-in person. Never reachable from a browser path.'
+      security:
+      - unlockSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [facility_id, user_ref]
+              properties:
+                facility_id: {type: string, format: uuid}
+                user_ref: {type: array, minItems: 1, maxItems: 200, items: {type: string, format: uuid}, description: 'The field is repeated'}
+      responses:
+        '200': {description: 'The people found', content: {application/json: {schema: {type: object, additionalProperties: false, required: [people], properties: {people: {type: array, items: {type: object, additionalProperties: false, required: [user_ref, name, staff_id], properties: {user_ref: {type: string, format: uuid}, name: {type: [string, 'null']}, staff_id: {type: [string, 'null']}}}}}}}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/workforce/staff-accounts:
+    get:
+      operationId: listStaffAccounts
+      summary: 'Staff accounts made on screen, newest first (at most limit), with their state. A person who approves for Human Resources sees only the requests that Human Resources decide.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: actor_ref, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: facility_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: 'The accounts', content: {application/json: {schema: {type: object, required: [accounts, approver, approvers, limit], properties: {accounts: {type: array, items: {$ref: '#/components/schemas/StaffAccount'}}, approver: {$ref: '#/components/schemas/StaffAccountApprover'}, approvers: {type: integer, minimum: 0, description: 'How many people can decide a request of the caller now; 0 means nobody can approve yet'}, limit: {type: integer}}}}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+    post:
+      operationId: createStaffAccount
+      summary: 'Prepare a staff account. The server gives the staff ID (or takes the one HR gave this person). Nobody can sign in with it until the person the hospital setting names approves (Human Resources by default, or a second administrator); that person is told in the same transaction (notification service M37). Account, jobs, audit and outbox commit together; the same command_id never makes a second person or staff ID.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, given_name, family_name, department_id, job]
+              properties:
+                actor_ref: {type: string, format: uuid, description: 'The signed-in person, from the session; never from the browser'}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid, description: 'One id per intention; sending it again gives the first answer'}
+                given_name: {type: string, maxLength: 120}
+                family_name: {type: string, maxLength: 120}
+                department_id: {type: string, format: uuid, description: 'The HR department, for every job of this request'}
+                department_name: {type: string, maxLength: 120, description: 'Its name, only for the message to the approver'}
+                job:
+                  type: array
+                  minItems: 1
+                  maxItems: 5
+                  description: 'A job code of listStaffJobs, with :head when the person heads the department in it. The field is repeated.'
+                  items: {type: string, pattern: '^JOB_[A-Z0-9_]+(:head)?$'}
+                staff_id: {type: string, description: 'Only when HR has already given this person a staff ID; otherwise empty'}
+                staff_id_letters: {type: string, pattern: '^[A-Z]{2,6}$', description: 'The letters of the department (HR setting staff_id_department_letters), used when staff_id is empty. Without them the staff ID starts with the account letters of the sign-in settings'}
+                starts_at: {type: string, format: date-time, description: 'With an offset; empty means now'}
+                ends_at: {type: string, format: date-time, description: 'Optional end of the job'}
+      responses:
+        '200': {description: 'The account, state waiting_for_approval', content: {application/json: {schema: {type: object, required: [account], properties: {account: {$ref: '#/components/schemas/StaffAccount'}}}}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied (needs ONBOARD and REQUEST) or maker_checker_required (nobody makes their own account)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '409': {description: 'idempotency_conflict, staff_id_taken (an account or a waiting request has it; a refused request frees it, so the person can be prepared again) or job_conflict', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '422': {description: 'name_required, job_required, unknown_job, invalid_staff_id, invalid_date, invalid_dates, too_many_permissions or invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/workforce/staff-accounts/{accountId}:
+    get:
+      operationId: readStaffAccount
+      summary: 'One account: state, jobs, one-time password state (never the password) and what is still needed for clinical work.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: accountId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: actor_ref, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: facility_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: 'The account', content: {application/json: {schema: {type: object, required: [account], properties: {account: {$ref: '#/components/schemas/StaffAccount'}}}}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '404': {description: 'not_found', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/workforce/staff-accounts/{accountId}/decision:
+    post:
+      operationId: decideStaffAccount
+      summary: 'Approves the account and the jobs asked with it, or refuses. Only a person of the kind stamped on the request (approver), never the person who prepared it and never the person it is for. The person who prepared it is told, with the reason.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: accountId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, approve]
+              properties:
+                actor_ref: {type: string, format: uuid, description: 'The signed-in person, from the session; never from the browser'}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid, description: 'One id per intention; sending it again gives the first answer'}
+                approve: {type: boolean}
+                note: {type: string, maxLength: 500, description: 'Required to refuse, at least 5 characters'}
+      responses:
+        '200': {description: 'The account', content: {application/json: {schema: {type: object, required: [account], properties: {account: {$ref: '#/components/schemas/StaffAccount'}}}}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'human_resources_approves, second_administrator_approves or maker_checker_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '404': {description: 'not_found', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '409': {description: 'invalid_transition, idempotency_conflict, job_conflict or request_expired', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '422': {description: 'reason_required or too_many_permissions', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/workforce/staff-accounts/{accountId}/one-time-password:
+    post:
+      operationId: issueStaffOneTimePassword
+      summary: 'A new one-time password for the first sign-in, in this answer only. It is stored as a hash, never logged, ends after one_time_password_hours and replaces the earlier one. A repeated command_id answers already_issued, because the password cannot be shown again: ask for a new one with a new command_id.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: accountId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id]
+              properties:
+                actor_ref: {type: string, format: uuid, description: 'The signed-in person, from the session; never from the browser'}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid, description: 'One id per intention; sending it again gives the first answer'}
+                reset: {type: boolean, default: false, description: 'true: also when the person has their own password. It and the PIN stop working, a lock is lifted and their sessions end'}
+                reason: {type: string, minLength: 5, maxLength: 300, description: 'Required with reset=true; kept in the audit'}
+      responses:
+        '200': {description: 'The password, shown once', content: {application/json: {schema: {type: object, required: [staff_id, one_time_password, expires_at], properties: {staff_id: {type: string}, one_time_password: {type: string}, expires_at: {type: string, format: date-time}}}}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied (needs ONBOARD) or maker_checker_required (never for oneself)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '404': {description: 'not_found', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '409': {description: 'account_not_active, no_approved_job, already_active (ask with reset=true and a reason), already_issued or staff_id_taken', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '422': {description: 'reason_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/workforce/staff-accounts/{accountId}/unlock:
+    post:
+      operationId: unlockStaffAccount
+      summary: 'Ends a lock of the sign-in and the count of wrong tries (ACCOUNT_UNLOCKED). The account must be active with an approved job, so somebody who left stays shut out.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: accountId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, reason]
+              properties:
+                actor_ref: {type: string, format: uuid, description: 'The signed-in person, from the session; never from the browser'}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid, description: 'Accepted and not needed: a repeated call changes nothing'}
+                reason: {type: string, minLength: 5, maxLength: 300, description: 'Kept in the audit'}
+      responses:
+        '200': {description: 'The account', content: {application/json: {schema: {type: object, required: [account], properties: {account: {$ref: '#/components/schemas/StaffAccount'}}}}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied (needs ONBOARD) or maker_checker_required (never for oneself)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '404': {description: 'not_found', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '409': {description: 'account_not_active, no_approved_job or no_sign_in_yet', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '422': {description: 'reason_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/workforce/staff-accounts/{accountId}/pin-reset:
+    post:
+      operationId: resetStaffPin
+      summary: 'The person signs in with their password and chooses a new PIN (PIN_RESET).'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: accountId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, reason]
+              properties:
+                actor_ref: {type: string, format: uuid, description: 'The signed-in person, from the session; never from the browser'}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid, description: 'Accepted and not needed: a repeated call changes nothing'}
+                reason: {type: string, minLength: 5, maxLength: 300, description: 'Kept in the audit'}
+      responses:
+        '200': {description: 'The account', content: {application/json: {schema: {type: object, required: [account], properties: {account: {$ref: '#/components/schemas/StaffAccount'}}}}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied (needs ONBOARD) or maker_checker_required (never for oneself)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '404': {description: 'not_found', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '409': {description: 'account_not_active, no_approved_job, no_sign_in_yet or password_only', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '422': {description: 'reason_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/workforce/staff-accounts/{accountId}/jobs:
+    post:
+      operationId: proposeStaffJob
+      summary: 'Ask for one more job for an active account. It gives no right until the person the hospital setting names approves it, as for an account. The assignment id is the command_id.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: accountId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, job, department_id]
+              properties:
+                actor_ref: {type: string, format: uuid, description: 'The signed-in person, from the session; never from the browser'}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid, description: 'One id per intention; sending it again gives the first answer'}
+                job: {type: string, pattern: '^JOB_[A-Z0-9_]+(:head)?$'}
+                department_id: {type: string, format: uuid}
+                department_name: {type: string, maxLength: 120, description: 'Only for the message to the approver'}
+                starts_at: {type: string, format: date-time, description: 'With an offset; empty means now'}
+                ends_at: {type: string, format: date-time, description: 'Optional end of the job'}
+      responses:
+        '200': {description: 'The account', content: {application/json: {schema: {type: object, required: [account], properties: {account: {$ref: '#/components/schemas/StaffAccount'}}}}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied or maker_checker_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '404': {description: 'not_found', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '409': {description: 'account_not_active, job_conflict or idempotency_conflict', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '422': {description: 'unknown_job, job_required, invalid_date, invalid_dates or too_many_permissions', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/workforce/staff-job-assignments/{assignmentId}/decision:
+    post:
+      operationId: decideStaffJob
+      summary: 'Approves or refuses one added job: a person of the kind stamped on the request (approver), never the one who asked and never the one it is for. The open sessions of the person end, so the new rights apply from the next sign-in.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: assignmentId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, approve]
+              properties:
+                actor_ref: {type: string, format: uuid, description: 'The signed-in person, from the session; never from the browser'}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid, description: 'One id per intention; sending it again gives the first answer'}
+                approve: {type: boolean}
+                note: {type: string, maxLength: 500, description: 'Required to refuse, at least 5 characters'}
+      responses:
+        '200': {description: 'Done', content: {application/json: {schema: {type: object, required: [status, sessions_ended], properties: {status: {type: string, enum: [ACTIVE, REJECTED, ENDED]}, sessions_ended: {type: boolean, description: 'false: the open sessions could not be ended; send the same command again'}}}}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'human_resources_approves, second_administrator_approves or maker_checker_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '404': {description: 'not_found', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '409': {description: 'invalid_transition, idempotency_conflict, account_not_active or job_conflict', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '422': {description: 'reason_required or too_many_permissions', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/workforce/staff-job-assignments/{assignmentId}/end:
+    post:
+      operationId: endStaffJob
+      summary: 'End one job now, with a reason. The rights go at once and the open sessions end.'
+      description: 'For whoever may prepare staff accounts (ONBOARD, also through a running approved job) or holds REVOKE. Never for one''s own job. Human Resources are told who ended it and why.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: assignmentId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, reason]
+              properties:
+                actor_ref: {type: string, format: uuid, description: 'The signed-in person, from the session; never from the browser'}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid, description: 'One id per intention; sending it again gives the first answer'}
+                reason: {type: string, minLength: 5, maxLength: 500}
+      responses:
+        '200': {description: 'Done', content: {application/json: {schema: {type: object, required: [status, sessions_ended], properties: {status: {type: string, enum: [ACTIVE, REJECTED, ENDED]}, sessions_ended: {type: boolean, description: 'false: the open sessions could not be ended; send the same command again'}}}}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied (needs ONBOARD or REVOKE) or maker_checker_required (your own job)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '404': {description: 'not_found', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '409': {description: 'invalid_transition or idempotency_conflict', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '422': {description: 'reason_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/session-start:
+    post:
+      operationId: recordOneClickSignIn
+      summary: 'For the sign-in issuer only: a job account was opened with one click. It is audited (SIGNIN_GRANTED, without a method); a repeated call changes nothing.'
+      security:
+      - redeemSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [user_ref, session_id]
+              properties:
+                user_ref: {type: string, format: uuid, description: The person the session was opened for}
+                session_id: {type: string, pattern: '^[A-Za-z0-9_-]{16,64}$'}
+      responses:
+        '200': {description: Recorded, content: {application/json: {schema: {type: object, required: [recorded], properties: {recorded: {type: boolean, const: true}}}}}}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '503': {description: unavailable, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/session-check:
+    post:
+      operationId: checkSession
+      summary: 'For the sign-in issuer only: may this running session be renewed? Asked before every renewal of the short session token.'
+      description: 'allowed is false when the person signed out of the session, when it began before the account''s sessions were ended, when the
+        account is locked, when the workforce account is suspended or closed, or when the session is older than
+        maxHours. The answer never says which. known is false when the person has no sign-in account here. Any answer but 200 means that nothing is
+        known now: the issuer then renews nothing and the running token ends at its own time.'
+      security:
+      - redeemSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [user_ref, session_id, signed_in_at]
+              properties:
+                user_ref: {type: string, format: uuid}
+                session_id: {type: string, pattern: '^[A-Za-z0-9_-]{16,64}$', description: 'Random id of the sign-in (sid), the same in every token of it'}
+                signed_in_at: {type: string, pattern: '^[0-9]{1,12}$', description: 'Epoch seconds of the sign-in (auth_time)'}
+      responses:
+        '200':
+          description: The decision and the hospital's longest sign-in.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [allowed, known, maxHours]
+                properties:
+                  allowed: {type: boolean}
+                  known: {type: boolean}
+                  maxHours: {type: integer, minimum: 1, maximum: 24, default: 12}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '503': {description: unavailable, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/session-state:
+    post:
+      operationId: readSessionState
+      summary: 'For the web server only: may this running session still be used? The same decision as session-check, asked while the session is in use.'
+      description: 'The web server keeps an answer for a few seconds. Any answer but 200 means that nothing is known now, and the web server goes on as before.'
+      security:
+      - unlockSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [user_ref, session_id, signed_in_at]
+              properties:
+                user_ref: {type: string, format: uuid}
+                session_id: {type: string, pattern: '^[A-Za-z0-9_-]{16,64}$'}
+                signed_in_at: {type: string, pattern: '^[0-9]{1,12}$', description: 'Epoch seconds of the sign-in (auth_time)'}
+      responses:
+        '200': {description: The decision, content: {application/json: {schema: {type: object, required: [allowed], properties: {allowed: {type: boolean}}}}}}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '503': {description: unavailable, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/session-end:
+    post:
+      operationId: endSession
+      summary: 'For the web server only: the person signed out of this one session. It is audited (SIGNED_OUT) and never renewed again; a repeated call changes nothing.'
+      security:
+      - unlockSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [user_ref, session_id]
+              properties:
+                user_ref: {type: string, format: uuid, description: The sub of the verified session}
+                session_id: {type: string, pattern: '^[A-Za-z0-9_-]{16,64}$'}
+      responses:
+        '200': {description: Recorded, content: {application/json: {schema: {type: object, required: [ended], properties: {ended: {type: boolean, const: true}}}}}}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '503': {description: unavailable, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/session-lock:
+    post:
+      operationId: lockSession
+      summary: 'For the web server only: the screen of this one session is locked (audited as SCREEN_LOCKED). /internal/session-state answers allowed false for it until /internal/unlock; the issuer still renews it.'
+      security:
+      - unlockSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [user_ref, session_id]
+              properties:
+                user_ref: {type: string, format: uuid, description: The sub of the verified session}
+                session_id: {type: string, pattern: '^[A-Za-z0-9_-]{16,64}$'}
+      responses:
+        '200': {description: Recorded, content: {application/json: {schema: {type: object, required: [locked], properties: {locked: {type: boolean, const: true}}}}}}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '503': {description: unavailable, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/entitlements:
+    post:
+      operationId: readStaffEntitlements
+      summary: 'For the sign-in issuer only: the rights of one person from their approved, running jobs. Asked at every sign-in and token. Anything but 200 means no access.'
+      security:
+      - redeemSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: {type: object, required: [user_ref], properties: {user_ref: {type: string, format: uuid}}}
+      responses:
+        '200': {description: 'One line: menu|name|subject|tenant|facility|cell|audience=permission,...;audience=...|grant revision|end in epoch seconds', content: {text/plain: {schema: {type: string}}}}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {description: 'no_access: no account, not active, or no approved job running now', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
 components:
   securitySchemes:
     unlockSecret:
       type: http
       scheme: bearer
       description: The web server's screen-lock secret.
+    staffToken:
+      type: apiKey
+      in: header
+      name: X-Medicuria-Staff-Token
+      description: >-
+        The acting person's own service token for the operations audience, signed by the sign-in issuer. actor_ref and facility_id must be the ones it
+        names (403 actor_mismatch). Missing, expired or not signed by the issuer: 401 staff_token_required. Issuer not set or not reachable: 503.
     redeemSecret:
       type: http
       scheme: bearer
       description: The sign-in issuer's redeem secret.
   schemas:
+    StaffJob:
+      type: object
+      required: [code, name_en, name_fr, category, has_head_rights, password_only, clinical_steps]
+      properties:
+        code: {type: string}
+        name_en: {type: string}
+        name_fr: {type: string}
+        category: {type: string}
+        has_head_rights: {type: boolean, description: 'The job gives more rights when held as head of department'}
+        password_only: {type: boolean}
+        permissions: {type: array, items: {type: string}, description: 'The rights the job gives; the screen words them'}
+        head_permissions: {type: array, items: {type: string}, description: 'Added for the head of department'}
+        clinical_steps: {type: array, items: {type: string}, description: 'What must still be recorded in the clinical service for this job'}
+    StaffAccountApprover:
+      type: string
+      enum: [HUMAN_RESOURCES, SECOND_ADMINISTRATOR]
+    DecisionBlock:
+      type: [string, 'null']
+      enum: [YOU_PREPARED_IT, IT_IS_YOURS, HUMAN_RESOURCES_DECIDES, SECOND_ADMINISTRATOR_DECIDES, null]
+      description: 'Why the caller cannot decide what waits; null when they can or when nothing waits'
+    StaffAccount:
+      type: object
+      required: [account_id, user_ref, staff_id, given_name, family_name, account_status, state, can_be_decided_by_you, jobs, one_time_password, still_needed]
+      properties:
+        account_id: {type: string, format: uuid}
+        user_ref: {type: string, format: uuid, description: 'The person in every service; HR links it to the employee file'}
+        staff_id: {type: string}
+        given_name: {type: string}
+        family_name: {type: string}
+        account_status: {type: string}
+        state: {type: string, enum: [waiting_for_approval, refused, not_started, no_current_job, ready_for_first_sign_in, active, suspended, closed]}
+        created_by: {type: string, format: uuid}
+        created_at: {type: string, format: date-time}
+        decided_by: {type: [string, 'null'], format: uuid}
+        decided_at: {type: [string, 'null'], format: date-time}
+        decision_note: {type: [string, 'null']}
+        approver: {$ref: '#/components/schemas/StaffAccountApprover'}
+        created_by_name: {type: [string, 'null']}
+        decided_by_name: {type: [string, 'null']}
+        sign_in_locked: {type: boolean, description: 'A lock refuses this person now, whatever password they type'}
+        can_be_decided_by_you: {type: boolean}
+        decision_block: {$ref: '#/components/schemas/DecisionBlock'}
+        jobs:
+          type: array
+          items:
+            type: object
+            required: [assignment_id, code, name_en, name_fr, status]
+            properties:
+              assignment_id: {type: string, format: uuid}
+              code: {type: string}
+              name_en: {type: string}
+              name_fr: {type: string}
+              department_id: {type: [string, 'null'], format: uuid}
+              department_head: {type: boolean}
+              starts_at: {type: string, format: date-time}
+              ends_at: {type: [string, 'null'], format: date-time}
+              status: {type: string, enum: [PENDING, ACTIVE, NOT_STARTED, EXPIRED, REJECTED, ENDED]}
+              requested_by: {type: string, format: uuid}
+              requested_by_name: {type: [string, 'null']}
+              requested_at: {type: string, format: date-time}
+              decision_note: {type: [string, 'null']}
+              can_be_decided_by_you: {type: boolean, description: 'Only for a job added to an open account; the first jobs are decided with the account'}
+              decision_block: {$ref: '#/components/schemas/DecisionBlock'}
+              decided_by: {type: [string, 'null'], format: uuid}
+        one_time_password: {type: string, enum: [none, issued, expired, used]}
+        one_time_password_expires_at: {type: [string, 'null'], format: date-time}
+        still_needed:
+          type: array
+          description: 'Steps of the clinical service for the jobs held. This service cannot see whether they are done.'
+          items:
+            type: object
+            properties:
+              code: {type: string}
+              status: {type: string, enum: [check_in_clinical_service]}
+              recorded_by: {type: string}
+              check: {type: string}
+    SettingsChange:
+      type: object
+      required: [proposalId, proposedBy, changes, reason, proposedAt]
+      properties:
+        proposalId: {type: string, format: uuid}
+        proposedBy: {type: string, format: uuid}
+        changes: {type: object, description: 'By drawing key: {from, to}', additionalProperties: {type: object, properties: {from: {type: string}, to: {type: string}}}}
+        reason: {type: string}
+        proposedAt: {type: string, format: date-time}
+        decidedBy: {type: string, format: uuid}
+        approved: {type: boolean}
+        note: {type: [string, 'null']}
+        decidedAt: {type: string, format: date-time}
     Error:
       type: object
       required: [error]

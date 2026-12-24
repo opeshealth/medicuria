@@ -108,6 +108,7 @@ final class LabPatientCallPgIntegrationTest {
   String[] sp = specimenOf(order);
   var svc = new LabOrderService(fx.kernel(ta));
   assertEquals(false, ((List<?>) svc.orderDetail(ta, order).get("specimens")).stream().map(x -> ((Map<?, ?>) x).get("collectedByMe")).findFirst().orElseThrow(), "not collected yet");
+  fx.onePerson(UUID.randomUUID(), false, null); // the hospital asks for a second person
   svc.collect(ta, UUID.randomUUID(), UUID.fromString(sp[0]), new LabOrderService.Collection(List.of("NAME", "BIRTH_DATE"), sp[1], "SYN-CONTAINER", Instant.now()), Instant.now());
   assertEquals(true, ((Map<?, ?>) ((List<?>) svc.orderDetail(ta, order).get("specimens")).get(0)).get("collectedByMe"), "the collector sees it is theirs");
   assertEquals("self_receipt_refused", refusal(() -> svc.receive(ta, UUID.randomUUID(), UUID.fromString(sp[0]), sp[1], true, Instant.now())), "and the server still refuses self-receipt");

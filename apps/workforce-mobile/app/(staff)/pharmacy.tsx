@@ -1,6 +1,6 @@
 /**
  * Pharmacy console in the doctor layout (PharmacyPhone / tablet side-by-side): eyebrow header,
- * to-dispense rows, stock shortcut, and the same bottom home buttons / tablet rail with its own items.
+ * to-dispense rows, stock shortcut.
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { router, Stack } from 'expo-router';
@@ -13,7 +13,9 @@ import { useT } from '../../src/i18n/g6';
 import { listPrescriptions, type Prescription } from '../../src/g6/api';
 import { RxPanel } from '../../src/g6/RxPanel';
 import { pharmacyError } from '../../src/pharmacy/text';
-import { ConsoleRail, ICON, StaffTabBar, T, useConsole, type Tab } from '../../src/g8/console';
+import { useSession } from '../../src/shell/session';
+import { namer } from '../../src/drawn/wire/pharmacy/kit';
+import { T, useConsole } from '../../src/g8/console';
 
 
 export default function Pharmacy() {
@@ -24,6 +26,14 @@ export default function Pharmacy() {
   const { highContrast, palette, language } = useA11y();
   const [rx, setRx] = useState<Prescription[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  // An order carries the code of its medicine; the name comes from the hospital's list.
+  const session = useSession();
+  const [nameOf, setNameOf] = useState<((code: unknown) => string) | null>(null);
+  useEffect(() => {
+    let live = true;
+    namer({ desk: session.role ?? '', lang: language === 'fr' ? 'fr' : 'en', userId: String(session.id ?? '') }).then((f) => { if (live) setNameOf(() => f); }, () => undefined);
+    return () => { live = false; };
+  }, [language, session.role, session.id]);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'pending' | 'dispensed'>('all');
 
@@ -62,6 +72,7 @@ export default function Pharmacy() {
           <ListRow key={r.number} onPress={() => open(r.number)} accessibilityLabel={rowLabel(r)} title={r.patient.name ?? r.number}
             values={[
               ...(r.ticket ? [{ label: t.ticket, value: r.ticket }] : []),
+              ...(nameOf && r.items[0]?.medicine ? [{ label: t.medicine, value: nameOf(r.items[0].medicine) }] : []),
               { label: t.items, value: String(n) },
               ...(r.prescriber ? [{ label: t.prescriber, value: r.prescriber }] : []),
             ]}>
@@ -74,14 +85,7 @@ export default function Pharmacy() {
 
   const err = error ? <T size={14} weight="semibold" accessibilityRole="alert" color={c.accent}>{error}</T> : null;
 
-  const tabs: Tab[] = [
-    { label: t.pharmacyTitle, icon: ICON.pill, on: true, go: () => undefined },
-    { label: t.rail.alerts, icon: ICON.bell, on: false, go: () => router.push('/(staff)/alerts' as never) },
-    { label: t.rail.me, icon: ICON.patients, on: false, go: () => router.push('/(staff)/profile' as never) },
-  ];
-  const headerScreen = <Stack.Screen options={{
-    headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, headerTitle: '',
-  }} />;
+  const headerScreen = <Stack.Screen options={{ title: '' }} />;
 
   const eyebrowTitle = (size: number, pad: number) => (
     <View style={{ paddingHorizontal: 20, paddingTop: pad, paddingBottom: 12, gap: 4 }}>
@@ -96,7 +100,6 @@ export default function Pharmacy() {
     return (
       <View style={{ flex: 1, flexDirection: 'row', backgroundColor: highContrast ? colors.white : colors.glacier }}>
         {headerScreen}
-        <ConsoleRail items={tabs} label={t.pharmacyTitle} />
         <View style={[styles.side, { backgroundColor: c.panel }]}>
           {eyebrowTitle(26, 28)}
           <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: space(6), gap: 12 }}>
@@ -106,7 +109,7 @@ export default function Pharmacy() {
                 const on = filter === f;
                 return (
                   <Pressable key={f} onPress={() => setFilter(f)} accessibilityRole="button" accessibilityState={{ selected: on }}
-                    style={{ minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: on ? 2 : 1, borderColor: on ? palette.techBlue : palette.silverMist, backgroundColor: on ? palette.primaryBg : palette.white, justifyContent: 'center' }}>
+                    style={{ minHeight: minTarget, paddingHorizontal: 14, borderRadius: 10, borderWidth: on ? 2 : 1, borderColor: on ? palette.techBlue : palette.silverMist, backgroundColor: on ? palette.primaryBg : palette.white, justifyContent: 'center' }}>
                     <T size={13} variant="caption" weight={on ? 'bold' : 'regular'} color={on ? palette.techBlue : palette.clinicalNavy}>
                       {f === 'all' ? t.filterAll : f === 'pending' ? t.filterPending : t.filterDispensed}
                     </T>
@@ -140,7 +143,7 @@ export default function Pharmacy() {
               const on = filter === f;
               return (
                 <Pressable key={f} onPress={() => setFilter(f)} accessibilityRole="button" accessibilityState={{ selected: on }}
-                  style={{ minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: on ? 2 : 1, borderColor: on ? palette.techBlue : palette.silverMist, backgroundColor: on ? palette.primaryBg : palette.white, justifyContent: 'center' }}>
+                  style={{ minHeight: minTarget, paddingHorizontal: 14, borderRadius: 10, borderWidth: on ? 2 : 1, borderColor: on ? palette.techBlue : palette.silverMist, backgroundColor: on ? palette.primaryBg : palette.white, justifyContent: 'center' }}>
                   <T size={13} variant="caption" weight={on ? 'bold' : 'regular'} color={on ? palette.techBlue : palette.clinicalNavy}>
                     {f === 'all' ? t.filterAll : f === 'pending' ? t.filterPending : t.filterDispensed}
                   </T>
@@ -151,15 +154,11 @@ export default function Pharmacy() {
           {list}
         </View>
       </ScrollView>
-      <StaffTabBar items={tabs} label={t.pharmacyTitle} />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   side: { width: '34%', minWidth: 300, maxWidth: 380 },
-  rx: { minHeight: minTarget, borderRadius: 18, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  payDot: { width: 8, height: 8, borderRadius: 4 },
-  link: { minHeight: minTarget, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, alignSelf: 'flex-start' },
   detailPane: { flex: 1, minWidth: 0 },
 });

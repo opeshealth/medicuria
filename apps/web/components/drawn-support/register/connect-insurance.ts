@@ -8,7 +8,8 @@
 import {api,type Row} from "../../../lib/insurance/client";
 import {b,day,first,phaseOf,short,str,upper} from "./connect-util";
 import type {ActFn,ActResult,Bi,Connector,Connectors,ReadResult,RegRow} from "./types";
-import {withCases,patientUuid,type CaseIO} from "./connect-cases";
+import {withCases,type CaseIO} from "./connect-cases";
+import {linkedPatient,withPatient} from "./patient-lookup";
 
 const base="/workforce/insurance";
 const WHY:Bi=b("this step records a payer decision, adjudication or appeal with a document fingerprint, codes and amounts that the drawn form does not carry. Use the working screen.",
@@ -28,6 +29,8 @@ async function load(route:string,map:(r:Row,c:Ctx)=>RegRow|null):Promise<ReadRes
 }
 const base_=(r:Row,st:string,v:Record<string,string>,at?:unknown):RegRow=>({id:short(r.id),key:str(r.id),st,version:Number(r.version)||undefined,raw:r,patientRef:str(r.patient_ref)||undefined,at:str(at)||str(r.updated_at)||str(r.created_at)||null,v,log:[]});
 const authState=(s:string)=>s==="DRAFT"?"NEW":s==="SUBMITTED"?"SENT":s==="APPROVED"?"OK":["DENIED","REJECTED"].includes(s)?"REJECTED":["CANCELLED","EXPIRED","CLOSED"].includes(s)?"CLOSED":"PROGRESS";
+/** An answered claim (ADJUDICATED, the service's word) was paid short when the payer approved less than the total: that is what an appeal is for. */
+const paidShort=(r:Row)=>upper(r.status)==="ADJUDICATED"&&Number(r.approved_minor)<Number(r.total_minor);
 const claimState=(s:string)=>s==="DRAFT"?"NEW":s==="VALIDATED"?"PENDING":s==="SUBMITTED"?"SENT":["PAID","SETTLED"].includes(s)?"DONE":["DENIED","PARTIALLY_PAID","REJECTED"].includes(s)?"ALERT":s.includes("APPEAL")?"SENT":["CANCELLED","CLOSED"].includes(s)?"CLOSED":"PROGRESS";
 
 const post=(path:(r:RegRow)=>string):ActFn=>async(row):Promise<ActResult>=>{
@@ -77,12 +80,13 @@ const claims:Connector={...common,classic:base+"/claim-preparation?classic=1",ac
 const submissions:Connector={...common,classic:base+"/claim-submission-and-adjudication?classic=1",
  read:()=>load("claims",(r)=>{
   const s=upper(r.status);
-  return ["DRAFT","VALIDATED","CANCELLED"].includes(s)?null:base_(r,claimState(s),{f0:short(r.id),f1:"",f2:day(r.submitted_at),f3:"",f4:""});
+  return ["DRAFT","VALIDATED","CANCELLED"].includes(s)?null:base_(r,paidShort(r)?"ALERT":s==="ADJUDICATED"?"DONE":claimState(s),
+   {f0:short(r.id),f1:str(r.claim_version),f2:day(r.submitted_at),f3:"",f4:s==="SETTLED"?money(r.approved_minor,r.currency):""});
  })};
 const appeals:Connector={...common,classic:base+"/claim-appeal-and-settlement?classic=1",
  read:()=>load("claims",(r)=>{
   const s=upper(r.status);
-  return ["DENIED","PARTIALLY_PAID","REJECTED","APPEALED","APPEAL_SUBMITTED"].includes(s)||s.includes("APPEAL")?base_(r,s.includes("APPEAL")?"SENT":"NEW",{f0:short(r.id),f1:"",f2:"",f3:money(r.total_minor,r.currency)}):null;
+  return ["DENIED","PARTIALLY_PAID","REJECTED","APPEALED","APPEAL_SUBMITTED"].includes(s)||paidShort(r)||s.includes("APPEAL")?base_(r,s.includes("APPEAL")?"SENT":"NEW",{f0:short(r.id),f1:"",f2:"",f3:money(r.total_minor,r.currency)}):null;
  })};
 
 /** Drawn register cases (V537): what the drawn forms record when the payer workflow needs coded values they do not carry. */
@@ -92,11 +96,23 @@ const io:CaseIO={
  create:body=>api<Row>("POST","register-create",{body}),
  step:(id,body)=>api<Row>("POST","register-step/"+id,{body}),
 };
-const pf=patientUuid("f0");
+const pf=linkedPatient;
+/** "Record covered" makes the cover the cashier and the claim read, when the patient, the insurer and the dates are known. The record says which. */
+const eligibilityCases=withCases(eligibility,"eligibility",io,{patient:pf});
+const eligibilityWithCover:Connector={...eligibilityCases,detail:async row=>{
+ const d=await eligibilityCases.detail!(row);
+ if(row.st!=="OK"||(row.raw as Row|undefined)?.source!=="REGISTER")return d;
+ const label=b("Cover for the cashier","Prise en charge pour la caisse");
+ const no=b("Not made: the patient or the insurer was not recognised, or the dates are not valid. Add it on the working screen.","Non créée : patient ou assureur non reconnu, ou dates non valides. Ajoutez-la sur l’écran de travail.");
+ const r=row.patientRef?await api<Row[]>("GET","coverages",{query:{limit:100,patientRef:row.patientRef}}):null;
+ if(r&&!r.ok)return d;
+ const made=(r?.data??[]).some(c=>str(c.policy_ref)===row.v.f2&&day(c.coverage_from)===day(row.v.f4)&&day(c.coverage_to)===day(row.v.f5));
+ return {...(d??{}),extra:[[label,made?"\u2713 "+row.v.f2:"\u2014 "+(typeof document!=="undefined"&&document.documentElement.lang==="fr"?no.fr:no.en)]]};
+}};
 export const INSURANCE:Connectors={payers,
- eligibility:withCases(eligibility,"eligibility",io,{patient:pf}),
- preauth:withCases(preauth,"preauth",io,{amountField:"f4",patient:pf}),
+ eligibility:withPatient(eligibilityWithCover,"f0"),
+ preauth:withPatient(withCases(preauth,"preauth",io,{amountField:"f4",patient:pf}),"f0"),
  tracking:withCases(tracking,"tracking",io,{amountField:"f2"}),
- claims:withCases(claims,"claims",io,{amountField:"f5",patient:pf}),
+ claims:withPatient(withCases(claims,"claims",io,{amountField:"f5",patient:pf}),"f0"),
  submissions:withCases(submissions,"submissions",io,{amountField:"f4"}),
  appeals:withCases(appeals,"appeals",io,{amountField:"f3"})};

@@ -508,7 +508,7 @@ paths:
     post:
       tags: [Delivery]
       operationId: returnTray
-      summary: Return a tray to the kitchen
+      summary: Return a tray to the kitchen; also after the patient received it (DELIVERED or ACKNOWLEDGED), whose delivery record stays
       parameters: [{$ref: '#/components/parameters/TrayId'}, {$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TrayTransition'}}}}
       responses: *trayResponses
@@ -647,8 +647,10 @@ components:
         patientLabel: {type: string, maxLength: 120, description: Minimal display label supplied by the identity authority.}
         wardCode: {type: string, pattern: '^[A-Z0-9_-]{1,32}$'}
         bedCode: {type: string, pattern: '^[A-Z0-9_-]{1,32}$'}
-        admitted: {type: boolean}
+        admitted: {type: boolean, description: False ends the stay. Open diet orders and ward fasting entries of the patient end with it.}
         verifiedAt: {type: string, format: date-time}
+        wardDiet: {type: string, minLength: 1, maxLength: 200, description: 'What the ward wrote as the diet, sent together with wardDietAt. A request for the kitchen, never an order.'}
+        wardDietAt: {type: string, format: date-time}
     AllergyFeed:
       type: object
       additionalProperties: false
@@ -816,6 +818,8 @@ components:
         fastingRef: {type: [string, 'null'], format: uuid}
         fastingVersion: {type: [integer, 'null']}
         fastingOrigin: {type: [string, 'null'], enum: [CLINICAL, WARD, null]}
+        wardDiet: {type: [string, 'null'], description: The diet the ward wrote on the stay. A request, never an order.}
+        wardDietAt: {type: [string, 'null'], format: date-time}
         mealId: {type: [string, 'null'], format: uuid}
         mealStatus: {type: [string, 'null']}
         mealType: {type: [string, 'null']}

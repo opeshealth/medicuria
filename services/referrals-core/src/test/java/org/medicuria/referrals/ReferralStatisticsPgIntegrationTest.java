@@ -40,8 +40,8 @@ class ReferralStatisticsPgIntegrationTest{
    "THEN CREATE ROLE medicuria_referral_runtime LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD 'm16-ci-only';END IF;END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_referral CASCADE");
   try(Connection c=adminDb.getConnection();Statement s=c.createStatement()){
-   for(String f:List.of("V001__m16_referral_transition_evidence.sql","V002__m16_recorded_lifecycle_guards.sql","V003__m16_links_reasons_withdraw_escalation.sql","V004__m16_rejection_ownership_and_referral_fields.sql","V007__m16_statistics_settings.sql"))
-    s.execute(Files.readString(Path.of("db","migration",f)));
+   // Every migration in order, as an installed hospital has them: the store reads tables that later ones add (referral_notices, V563).
+   try(var files=Files.list(Path.of("db","migration"))){for(Path file:files.filter(p->p.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(file));}
   }
   var runtime=ds("medicuria_referral_runtime","m16-ci-only");
   var jdbc=new JdbcTemplate(runtime);
@@ -227,6 +227,7 @@ class ReferralStatisticsPgIntegrationTest{
   assertEquals("stale_version",problem(()->s.change(configurer,ReferralStatisticsSettings.REASON_GROUPS,change(Map.of("SPECIALIST_REVIEW","GROUP_B"),0))));
   var second=s.change(configurer,ReferralStatisticsSettings.REASON_GROUPS,change(Map.of("SPECIALIST_REVIEW","GROUP_A","DIAGNOSTIC_IMAGING","GROUP_B"),1));
   assertEquals(2L,second.get("version"));assertEquals(Boolean.TRUE,second.get("canEdit"));
+  assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_referral.audit_events WHERE action='STATISTICS_SETTING_CHANGED' AND actor_id=?",Long.class,configurer.id()),"each change has its audit row, the replay adds none");
 
   var after=read(statistician);
   assertTrue(list(after,"notCaptured").stream().noneMatch(g->"referrals.by_reason_group".equals(g.get("key"))));

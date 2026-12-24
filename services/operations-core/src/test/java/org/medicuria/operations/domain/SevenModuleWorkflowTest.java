@@ -24,6 +24,15 @@ final class SevenModuleWorkflowTest {
   assertEquals(6,ModuleCatalog.require("M31").screenIds().size());
   assertEquals(4,ModuleCatalog.require("M37").screenIds().size());
  }
+ /** The message about a result carries the page of that result; any other query or address is refused, also through the general operations API. */
+ @Test void aMessageMayNameTheStaffPageOfOneResultAndNothingElse(){
+  String id="0a1b2c3d-1111-4222-8333-444455556666",page="page:/workforce/laboratory/critical-result-acknowledgement?";
+  for(String good:List.of(page+"result="+id,page+"order="+id,"page:/workforce/hr/accounts/"+id,"module:M29"))
+   assertEquals(good,OperationWorkflow.create("M37","MESSAGE",UUID.randomUUID(),actor(A,"m37:create"),Map.of("title","T","routingRef",good)).fields().get("routingRef"));
+  for(String bad:List.of(page+"patient="+id,page+"result=abc",page+"result="+id+"&next=1","page:https://example.org/?result="+id,"page:/api/x?result="+id))
+   assertEquals("invalid_reference",assertThrows(WorkflowViolation.class,()->OperationWorkflow.create("M37","MESSAGE",UUID.randomUUID(),actor(A,"m37:create"),Map.of("title","T","routingRef",bad))).getMessage());
+  assertEquals("invalid_reference",assertThrows(WorkflowViolation.class,()->OperationWorkflow.create("M37","MESSAGE",UUID.randomUUID(),actor(A,"m37:create"),Map.of("title","T","recipientRef",page+"result="+id))).getMessage());
+ }
  @Test void everyModuleHasAWorkingCreateAndCapabilityFence(){
   for(var spec:ModuleCatalog.all().values()){
    String type=spec.recordTypes().iterator().next();

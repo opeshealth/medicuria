@@ -64,6 +64,7 @@ public final class TriageIntakeHttpHandler implements HttpHandler {
       ClinicalResponse.send(x,result.replay()?200:201,"{\"revision\":"+result.revision()+",\"eventDigest\":\""+result.auditDigest()+"\",\"replay\":"+result.replay()+"}",requestId);
     }catch(IllegalArgumentException e){reply(x,422,"invalid_request",requestId);}
      catch(SecurityException e){reply(x,404,"not_found",requestId);}
+     catch(TriagePatientDeceased e){reply(x,409,TriagePatientDeceased.CODE,requestId);}
      catch(TriageCommandConflict e){reply(x,409,"state_conflict",requestId);}
      catch(RuntimeException e){reply(x,503,"service_unavailable",requestId);}
   }

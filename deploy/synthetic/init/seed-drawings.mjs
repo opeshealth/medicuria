@@ -40,6 +40,7 @@
 import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {fileURLToPath, pathToFileURL} from "node:url";
+import pay from "../../../tests/helpers/pay-at-cashier.cjs";
 import {INTERACTION_ACK} from "../../../apps/web/lib/medication/send-to-pharmacy.mjs";
 
 // ---------------------------------------------------------------------------------------------------------------- fixed values
@@ -350,7 +351,7 @@ const STEPS = {
       let id = rowsOf(search.data).find(h => (h.legalName ?? h.displayName ?? name) === name)?.patientId, how = "reused";
       if (!id) {
         const key = ctx.k.fixed("patient", p.id);
-        const reg = await paced(() => ctx.post("registrar", R + "register", {commandId: key, legalName: name, ...birth, language: p.language, administrativeSex: p.sex, duplicateReviewCleared: true}, key));
+        const reg = await paced(() => ctx.post("registrar", R + "register", {commandId: key, legalName: name, ...birth, language: p.language, administrativeSex: p.sex, duplicateReviewCleared: true, identityDocumentType: "NONE"}, key));
         if (!reg.ok) { ctx.count("patients", "refused"); ctx.log(`${p.id}: register ${ctx.refusal(reg)}`); continue; }
         id = reg.data?.patientId; how = reg.data?.replay === true ? "reused" : "registered";
       }
@@ -568,7 +569,9 @@ const STEPS = {
       const step = async (role, name, path, body, ...part) => {
         if (why) return null;
         const key = ctx.k.day("lab", o.id, name, ...part);
-        const r = await ctx.post(role, L + path, {commandId: key, ...body}, key);
+        const give = () => ctx.post(role, L + path, {commandId: key, ...body}, key);
+        // An outpatient pays before the sample is taken. Where this script may take no money, the order stays with the cashier.
+        const r = ctx.moneyHeld || name !== "COLLECTED" ? await give() : (await pay.afterPayment(give, await ctx.s("cashier"), id)).answer;
         if (!r.ok && !replayed(r)) { why = `${name}: ${ctx.refusal(r)}`; return null; }
         return r.data ?? {};
       };
@@ -639,7 +642,8 @@ const STEPS = {
       const e = entryFor(it.medicine);
       if (!e) { ctx.count("prescriptions", "not on formulary"); ctx.log(`${label}: not on the approved formulary, skipped (no substitute strength is used)`); continue; }
       // The route is the formulary entry's own (an injection is never ordered by mouth); a route the hospital's route list lacks stops the item.
-      const route = {ORAL: "ORAL", PARENTERAL: "IV", INTRAVENOUS: "IV", IV: "IV", INTRAMUSCULAR: "IM", IM: "IM"}[String(e.route ?? "ORAL").toUpperCase()];
+      // An entry written PARENTERAL does not say which injection: only a prescriber chooses that, so the seed leaves the item out.
+      const route = {ORAL: "ORAL", INTRAVENOUS: "IV", IV: "IV", INTRAMUSCULAR: "IM", IM: "IM"}[String(e.route ?? "ORAL").toUpperCase()];
       if (!route) { ctx.count("prescriptions", "route not listed"); ctx.log(`${label}: route ${e.route} is not in the route list, skipped`); continue; }
       const orderBody = {patientId: id, encounterId: enc, formularyEntryId: e.id, formularyVersion: e.versionNo ?? e.version ?? 1, priority: rx.priority,
         dose: {value: it.dose, unitSystem: SYSTEMS.units, unitCode: "UNIT"}, route: {system: SYSTEMS.routes, code: route}, frequency: {system: SYSTEMS.frequencies, code: it.frequency}, asNeeded: false,

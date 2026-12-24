@@ -235,6 +235,13 @@ final class ImagingConnectedPgIntegrationTest {
   assertEquals(List.of(v1.toString()),svc(rq()).list(rq(),"results").stream().map(r->r.get("versionId")).toList());
   var colleague=s.who(UUID.randomUUID(),REQUESTER);
   assertTrue(svc(colleague).list(colleague,"results").isEmpty(),"another clinician's results are not listed");
+  // A colleague who has the patient in care sees the report and may read it; the doctor who asked keeps it on the own list.
+  UUID patient=UUID.fromString(s.str("SELECT patient_id::text FROM imaging_requests WHERE request_id=?",req));
+  var covering=new org.medicuria.security.TrustedAccessContext(s.tenant,s.fac,UUID.randomUUID(),REQUESTER,Set.of(patient));
+  assertEquals(List.of(false),svc(covering).list(covering,"results").stream().map(r->r.get("requestedByMe")).toList());
+  assertFalse(svc(covering).acknowledgeReport(covering,UUID.randomUUID(),v1,s.now).replayed());
+  assertTrue(svc(covering).list(covering,"results").isEmpty());
+  assertEquals(List.of(true),svc(rq()).list(rq(),"results").stream().map(r->r.get("requestedByMe")).toList());
   refused("permission_denied",()->svc(colleague).acknowledgeReport(colleague,UUID.randomUUID(),v1,s.now));
   refused("permission_denied",()->svc(rl()).acknowledgeReport(rl(),UUID.randomUUID(),v1,s.now));
   UUID command=UUID.randomUUID();
@@ -251,11 +258,81 @@ final class ImagingConnectedPgIntegrationTest {
   refused("stale_version",()->svc(rq()).acknowledgeReport(rq(),UUID.randomUUID(),v1,s.now));
   svc(rq()).acknowledgeReport(rq(),UUID.randomUUID(),draft,s.now);
   assertTrue(svc(rq()).list(rq(),"results").isEmpty());
-  assertEquals(2L,s.count("SELECT count(*) FROM imaging_events WHERE request_id=? AND event_type='REPORT_ACKNOWLEDGED'",req));
+  assertEquals(3L,s.count("SELECT count(*) FROM imaging_events WHERE request_id=? AND event_type='REPORT_ACKNOWLEDGED'",req));
   // direct SQL as another clinician cannot forge the receipt
   try(Connection c=s.scoped(colleague).open()){
    var e=assertThrows(SQLException.class,()->s.exec(c,"INSERT INTO imaging_events (tenant_id,facility_id,event_id,request_id,command_id,event_type,actor_id,authorization_ref,occurred_at,detail) VALUES (?,?,gen_random_uuid(),?,gen_random_uuid(),'REPORT_ACKNOWLEDGED',?,'"+REF+"',now(),jsonb_build_object('versionId',?::text))",s.tenant,s.fac,req,colleague.actorId(),draft.toString()));
    assertTrue(e.getMessage().contains("only the requesting clinician"),e.getMessage());c.rollback();
   }
+ }
+ @Test void anOverdueFindingIsEscalatedWithoutAnyoneOpeningTheListAndTheCareTeamMayAcknowledge()throws Exception{
+  UUID patient=s.patient(),first=s.acquiredRequest("CT",patient),second=s.acquiredRequest("CT",patient);
+  for(UUID req:List.of(first,second)){
+   UUID v=svc(rl()).draftReport(rl(),UUID.randomUUID(),req,report(true),null,null,s.now).id();
+   svc(rl()).submitReport(rl(),UUID.randomUUID(),v,1,s.now);
+  }
+  var covering=new org.medicuria.security.TrustedAccessContext(s.tenant,s.fac,UUID.randomUUID(),REQUESTER,Set.of(patient));
+  var stranger=s.who(UUID.randomUUID(),REQUESTER);
+  UUID alert=UUID.fromString(s.str("SELECT alert_id::text FROM imaging_critical_alerts WHERE request_id=?",first));
+  refused("not_found",()->svc(stranger).acknowledgeCritical(stranger,UUID.randomUUID(),alert,true,1,null,s.now));
+  svc(covering).acknowledgeCritical(covering,UUID.randomUUID(),alert,true,1,null,s.now);
+  assertEquals(covering.actorId().toString(),s.str("SELECT acknowledged_by::text FROM imaging_critical_alerts WHERE alert_id=?",alert));
+  var worker=s.who(UUID.randomUUID(),Set.of(ImagingEscalationWorker.CAPABILITY));
+  svc(worker).escalateOverdue(worker,s.now.plusSeconds(1700));
+  assertEquals(0L,s.count("SELECT count(*) FROM imaging_critical_alerts WHERE request_id=? AND escalated_at IS NOT NULL",second),"30 minutes are not over");
+  svc(worker).escalateOverdue(worker,s.now.plusSeconds(1801));svc(worker).escalateOverdue(worker,s.now.plusSeconds(1900));
+  assertEquals(1L,s.count("SELECT count(*) FROM clinical_outbox WHERE event_type='imaging.critical_finding_escalated' AND payload->>'requestId'=?",second.toString()));
+  UUID late=UUID.fromString(s.str("SELECT alert_id::text FROM imaging_critical_alerts WHERE request_id=?",second));
+  svc(stranger).acknowledgeCritical(stranger,UUID.randomUUID(),late,true,2,null,s.now.plusSeconds(2000));
+ }
+ @Test void aPossiblePregnancyIsClearedOnlyWithTheDoctorsReason()throws Exception{
+  s.activate("SCREENING_PROTOCOL","MG",new LinkedHashMap<>(Map.of("questions",List.of(Map.of("code","PREGNANCY","en","Could the patient be pregnant?")))));
+  UUID patient=s.patient();
+  java.util.function.BiFunction<String,String,ImagingJdbc.RequestInput> in=(answer,outcome)->new ImagingJdbc.RequestInput(patient,UUID.randomUUID(),"LOCAL","SYN-1","Synthetic procedure","MG","ROUTINE","Synthetic indication",false,outcome,new LinkedHashMap<>(Map.of("PREGNANCY",answer)));
+  refused("screening_reason_required",()->svc(rq()).createRequest(rq(),UUID.randomUUID(),in.apply("YES","CLEARED"),s.now));
+  refused("screening_reason_required",()->svc(rq()).createRequest(rq(),UUID.randomUUID(),in.apply("UNKNOWN","CLEARED"),s.now));
+  UUID id=svc(rq()).createRequest(rq(),UUID.randomUUID(),in.apply("YES","CLEARED"),"Synthetic reason",s.now).id();
+  assertEquals("Synthetic reason",s.str("SELECT screening_confirm_reason FROM imaging_requests WHERE request_id=?",id));
+  svc(rq()).createRequest(rq(),UUID.randomUUID(),in.apply("NO","CLEARED"),s.now);
+  svc(rq()).createRequest(rq(),UUID.randomUUID(),in.apply("YES","REFERRED_TO_REVIEWER"),s.now);
+ }
+
+ /** After "No answer" the next call is recorded too, also when two people call at the same moment; each call has its own outbox event. */
+ @Test void everyCallAboutACriticalFindingIsRecorded()throws Exception{
+  UUID patient=s.patient(),req=s.acquiredRequest("CT",patient);
+  UUID v=svc(rl()).draftReport(rl(),UUID.randomUUID(),req,report(true),null,null,s.now).id();
+  svc(rl()).submitReport(rl(),UUID.randomUUID(),v,1,s.now);
+  UUID alert=UUID.fromString(s.str("SELECT alert_id::text FROM imaging_critical_alerts WHERE request_id=?",req));
+  var caller=new TrustedAccessContext(s.tenant,s.fac,s.radiologist,RADIOLOGIST,Set.of(patient));
+  var other=new TrustedAccessContext(s.tenant,s.fac,s.radiologist2,RADIOLOGIST,Set.of(patient));
+  svc(caller).recordCriticalAttempt(caller,UUID.randomUUID(),alert,"PHONE","NO_ANSWER",null,s.now);
+  try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)){
+   var calls=new ArrayList<java.util.concurrent.Future<?>>();
+   for(var who:List.of(caller,other))calls.add(pool.submit(()->svc(who).recordCriticalAttempt(who,UUID.randomUUID(),alert,"PHONE","LEFT_MESSAGE",null,s.now)));
+   for(var f:calls)f.get(30,java.util.concurrent.TimeUnit.SECONDS);
+  }
+  UUID reached=UUID.randomUUID();
+  svc(caller).recordCriticalAttempt(caller,reached,alert,"PHONE","REACHED",s.requester,s.now);
+  assertTrue(svc(caller).recordCriticalAttempt(caller,reached,alert,"PHONE","REACHED",s.requester,s.now).replayed(),"a retry after a lost reply is the same call");
+  assertEquals(4L,s.count("SELECT count(*) FROM imaging_critical_attempts WHERE alert_id=?",alert));
+  assertEquals("1,2,3,4",s.str("SELECT string_agg(aggregate_revision::text,',' ORDER BY aggregate_revision) FROM clinical_outbox WHERE event_type='imaging.critical_finding_attempted' AND aggregate_id=?",alert));
+  // The calls do not stand in the way of the escalation and the acknowledgement of the same alert.
+  var worker=s.who(UUID.randomUUID(),Set.of(ImagingEscalationWorker.CAPABILITY));
+  svc(worker).escalateOverdue(worker,s.now.plusSeconds(1801));
+  svc(rq()).acknowledgeCritical(rq(),UUID.randomUUID(),alert,true,2,null,s.now.plusSeconds(1900));
+  assertEquals("ACKNOWLEDGED",s.str("SELECT status FROM imaging_critical_alerts WHERE alert_id=?",alert));
+ }
+ /** R1399: the outbox accepts the events of the arrival questions, their review and a price request; before, each command was refused. */
+ @Test void arrivalQuestionsTheirReviewAndAPriceRequestAreKept()throws Exception{
+  UUID req=create(s.patient(),"SYN-1","CLEARED");
+  var in=new ImagingJdbc.ArrivalScreeningInput(Map.of("q1","a1"),false,false,false,null,"REVIEW");
+  svc(rg()).recordArrivalScreening(rg(),UUID.randomUUID(),req,1,in,s.now);
+  var reviewer=s.who(s.reviewer,REVIEWER);
+  svc(reviewer).reviewArrivalScreening(reviewer,UUID.randomUUID(),req,2,"CLEARED","SYN_REASON",s.now.plusSeconds(1));
+  var maker=s.who(s.maker,CONFIG_MAKER);
+  UUID price=svc(maker).requestPriceChange(maker,UUID.randomUUID(),"SYN-CT",1000L,"Synthetic reason",s.now).id();
+  assertEquals("imaging.arrival_screened,imaging.arrival_screening_reviewed",
+   s.str("SELECT string_agg(event_type,',' ORDER BY aggregate_revision) FROM clinical_outbox WHERE aggregate_id=? AND event_type LIKE 'imaging.arrival_%'",req));
+  assertEquals(1L,s.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='imaging.price_change_requested'",price));
  }
 }

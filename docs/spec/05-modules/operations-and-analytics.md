@@ -1,6 +1,6 @@
 # Operations and analytics
 
-**State:** Partly built. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built; not accepted. Checked against the code on 23 December 2026. All modules: [module table](README.md).
 
 ## Purpose
 
@@ -40,35 +40,35 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (21 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `m28.suppressionPolicies` | Small number suppression in reports | none (entered at installation) |
-| `m28.feed.runIntervalSeconds` | Report data feed interval (seconds) | `30` |
-| `m28.feed.overlapMinutes` | Report data reread window (minutes) | `5` |
-| `m28.feed.batchSize` | Events per request of the report feed | `200` |
-| `m28.feed.maxPages` | Requests per pass of the report feed | `100` |
-| `stat_rma_due_day` | Day of the following month a monthly statistical report is due | `5` |
-| `stat_mape_due_weekday` | Weekday after the week ends a weekly statistical report is due (1 = Monday) | `1` |
-| `stat_daily_due_hour` | Hour of the next day a daily statistical report is due | `9` |
-| `stat_paper_register_wards` | Wards whose figures come from a paper register | `[]` |
-| `stat_facility_code` | Facility code on statistical reports | `""` |
-| `stat_facility_name_on_reports` | Facility name printed on statistical reports | `""` |
-| `stat_district` | Health district | `""` |
-| `stat_region` | Region | `""` |
-| `stat_dhis2_org_unit` | DHIS2 organisation unit identifier of the facility | `""` |
-| `stat_dhis2_dataset_rma` | DHIS2 data set identifier of the monthly activity report | `""` |
-| `stat_preparer_title` | Title of the person who prepares statistical reports | `""` |
-| `stat_approver_title` | Title of the person who signs statistical reports | `""` |
-| `stat_submitter_title` | Title of the person who submits statistical reports | `""` |
-| `stat_surveillance_focal_person` | Surveillance focal person | `""` |
-| `stat_census_method` | How the inpatient census is counted (EXACT_TIME: each stay to the minute; MIDNIGHT: patients present at midnight) | `"EXACT_TIME"` |
-| `export_ttl_hours` | Hours an approved export can be downloaded | `24` |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `export_ttl_hours` | Hours an approved export can be downloaded | `24` | Yes |
+| `m28.feed.batchSize` | Events per request of the report feed | `200` | Yes |
+| `m28.feed.maxPages` | Requests per pass of the report feed | `100` | Yes |
+| `m28.feed.overlapMinutes` | Report data reread window (minutes) | `5` | Yes |
+| `m28.feed.runIntervalSeconds` | Report data feed interval (seconds) | `30` | Yes |
+| `m28.suppressionPolicies` | Small number suppression in reports | none (entered by the hospital) | Yes |
+| `stat_approver_title` | Title of the person who signs statistical reports | empty | Yes |
+| `stat_census_method` | How the inpatient census is counted (EXACT_TIME: each stay to the minute; MIDNIGHT: patients present at midnight) | `EXACT_TIME` | Yes |
+| `stat_daily_due_hour` | Hour of the next day a daily statistical report is due | `9` | Yes |
+| `stat_dhis2_dataset_rma` | DHIS2 data set identifier of the monthly activity report | empty | Yes |
+| `stat_dhis2_org_unit` | DHIS2 organisation unit identifier of the facility | empty | Yes |
+| `stat_district` | Health district | empty | Yes |
+| `stat_facility_code` | Facility code on statistical reports | empty | Yes |
+| `stat_facility_name_on_reports` | Facility name printed on statistical reports | empty | Yes |
+| `stat_mape_due_weekday` | Weekday after the week ends a weekly statistical report is due (1 = Monday) | `1` | Yes |
+| `stat_paper_register_wards` | Wards whose figures come from a paper register | `[]` | Yes |
+| `stat_preparer_title` | Title of the person who prepares statistical reports | empty | Yes |
+| `stat_region` | Region | empty | Yes |
+| `stat_rma_due_day` | Day of the following month a monthly statistical report is due | `5` | Yes |
+| `stat_submitter_title` | Title of the person who submits statistical reports | empty | Yes |
+| `stat_surveillance_focal_person` | Surveillance focal person | empty | Yes |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | A statistical report approved before it leaves the hospital | `workflowRules.statistics.report_approval_second_person` | On | hardcoded | Owner, 10 Dec: the Hospital director approves a statistics report before it leaves the hospital. |
 | A manual statistics entry reviewed by a second person | `workflowRules.statistics.manual_entry_review` | Off | hardcoded | Shortest real path. |
@@ -82,10 +82,10 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Partly built. analytics-core (about 3,300 lines), analytics-feed (plain Java), statistics in clinical-core (about 2,500 lines), 9 migrations, contracts.
+- Service: analytics-core, analytics-feed. Contract: 3 files, 120 operations, 118 with a described answer.
 - Acceptance: 0 of 61 items in `registers/acceptance/modules/operations-and-analytics.json` are verified. Engineering accepted: no.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
 - Live statistics read transactional tables (up to 366-day aggregates); the plan moves them to the facts store.
 - analytics-feed is not yet a Spring Boot application.
@@ -101,7 +101,7 @@ None recorded.
 | Module ID | M28 |
 | File stem | operations-and-analytics |
 | Issue #71 gate | not gated |
-| Contracts (`contracts/openapi/`) | medicuria-m28-analytics-v1.yaml, medicuria-statistics-v1.yaml |
+| Contracts (`contracts/openapi/`) | `medicuria-director-governance-v1.yaml`, `medicuria-m28-analytics-v1.yaml`, `medicuria-statistics-v1.yaml` |
 | Screens | M28-S01, M28-S02, M28-S03, M28-S04, M28-S05, M28-S21, M28-S22, M28-S23, M28-S24, M28-S25, M28-S26, M28-S27 |
 | Requirement IDs (`registers/acceptance/specifications/operations-and-analytics.json`) | M28-SPEC-LIFECYCLE, M28-UX-PERSONAS, M28-UX-WORKFLOW, M28-S01-FIELDS, M28-S01-ACTION, M28-S02-FIELDS, M28-S02-ACTION, M28-S03-FIELDS, M28-S03-ACTION, M28-S04-FIELDS, M28-S04-ACTION, M28-S05-FIELDS, M28-S05-ACTION, M28-S21-FIELDS, M28-S21-ACTION, M28-S22-FIELDS, M28-S22-ACTION, M28-S23-FIELDS, M28-S23-ACTION, M28-S24-FIELDS, M28-S24-ACTION, M28-S25-FIELDS, M28-S25-ACTION, M28-S26-FIELDS, M28-S26-ACTION, M28-S27-FIELDS, M28-S27-ACTION, M28-UX01, M28-UX02, M28-UX03, M28-UX04, M28-UX05, M28-UX06, M28-UX07, M28-UX08, M28-UX09, M28-UX10 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | none |

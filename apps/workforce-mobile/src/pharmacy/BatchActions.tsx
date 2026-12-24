@@ -7,6 +7,7 @@ import { P, useCan } from '../medicuria/permissions';
 import { FEATURE_READY } from '../medicuria/features';
 import { quarantineBatch, recallBatch, releaseQuarantine } from './api';
 import { pharmacyError, usePharmacyText } from './text';
+import { pharmacyWord } from './words';
 
 /** True when the signed-in person holds any batch action grant (pharmacy.stock.propose or pharmacy.stock.approve). */
 export function useCanHoldBatches(): boolean {
@@ -39,7 +40,7 @@ export function BatchActions({ batch, onClose, onDone }: { batch: { id: string; 
       {batch ? (
         <View style={{ flex: 1, backgroundColor: palette.glacier, paddingTop: 60, paddingHorizontal: 20, gap: space(3) }}>
           <AppText variant="title" accessibilityRole="header">{t.hold}</AppText>
-          <AppText variant="secondary">{batch.label} · {batch.status}</AppText>
+          <AppText variant="secondary">{batch.label} · {pharmacyWord(batch.status, language === 'fr' ? 'fr' : 'en')}</AppText>
           {batch.status === 'ACTIVE' && canPropose ? (
             <>
               <TextInput value={reason} onChangeText={setReason} placeholder={t.reason} accessibilityLabel={t.reason} maxLength={200}

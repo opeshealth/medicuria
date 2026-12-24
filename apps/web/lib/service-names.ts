@@ -1,0 +1,39 @@
+/**
+ * The known hospital services and departments in English and French, by code. No other import, so the shell can use it on every page.
+ */
+export const WORDS:Record<string,[string,string]>={
+ GENERAL_CLINIC:["General clinic","Consultation générale"],GENERAL_MEDICINE:["General medicine","Médecine générale"],GENERAL_CONSULTATION:["General consultation","Consultation générale"],
+ OPD:["Outpatients","Consultations externes"],OUTPATIENT:["Outpatients","Consultations externes"],OUTPATIENTS:["Outpatients","Consultations externes"],OUTPATIENT_CLINIC:["Outpatient clinic","Consultations externes"],
+ INTERNAL_MEDICINE:["Internal medicine","Médecine interne"],MEDICINE:["Medicine","Médecine"],EMERGENCY:["Emergency","Urgences"],TRIAGE:["Triage","Triage"],
+ PEDIATRICS:["Paediatrics","Pédiatrie"],PAEDIATRICS:["Paediatrics","Pédiatrie"],PEDIATRIC_CLINIC:["Paediatric clinic","Consultation de pédiatrie"],PAEDIATRIC_CLINIC:["Paediatric clinic","Consultation de pédiatrie"],
+ MATERNITY:["Maternity","Maternité"],ANTENATAL:["Antenatal care","Consultation prénatale"],ANTENATAL_CLINIC:["Antenatal clinic","Consultation prénatale"],GYNAECOLOGY:["Gynaecology","Gynécologie"],GYNECOLOGY:["Gynaecology","Gynécologie"],
+ OBSTETRICS:["Obstetrics","Obstétrique"],SURGERY:["Surgery","Chirurgie"],GENERAL_SURGERY:["General surgery","Chirurgie générale"],SURGICAL_CLINIC:["Surgical clinic","Consultation de chirurgie"],
+ ORTHOPAEDICS:["Orthopaedics","Orthopédie"],ORTHOPEDICS:["Orthopaedics","Orthopédie"],CARDIOLOGY:["Cardiology","Cardiologie"],DERMATOLOGY:["Dermatology","Dermatologie"],NEUROLOGY:["Neurology","Neurologie"],
+ OPHTHALMOLOGY:["Eye clinic","Ophtalmologie"],EYE_CLINIC:["Eye clinic","Ophtalmologie"],ENT:["Ear, nose and throat","ORL"],DENTAL:["Dental care","Soins dentaires"],DENTAL_CLINIC:["Dental clinic","Cabinet dentaire"],DENTISTRY:["Dental care","Soins dentaires"],
+ DIALYSIS:["Dialysis","Dialyse"],NEPHROLOGY:["Kidney clinic","Néphrologie"],PSYCHIATRY:["Mental health","Santé mentale"],MENTAL_HEALTH:["Mental health","Santé mentale"],REHABILITATION:["Rehabilitation","Réadaptation"],
+ DIABETES_CLINIC:["Diabetes clinic","Consultation de diabétologie"],VACCINATION:["Vaccination","Vaccination"],PHYSIOTHERAPY:["Physiotherapy","Kinésithérapie"],NUTRITION:["Nutrition","Nutrition"],
+ IMAGING:["Imaging","Imagerie"],IMAGING_ROOM:["Imaging room","Salle d’imagerie"],RADIOLOGY:["Radiology","Radiologie"],ULTRASOUND:["Ultrasound","Échographie"],
+ LABORATORY:["Laboratory","Laboratoire"],LAB:["Laboratory","Laboratoire"],PHARMACY:["Pharmacy","Pharmacie"],THEATRE:["Theatre","Bloc opératoire"],OPERATING_THEATRE:["Operating theatre","Bloc opératoire"],
+ ICU:["Intensive care","Réanimation"],WARD:["Ward","Service d’hospitalisation"],MEDICAL_WARD:["Medical ward","Service de médecine"],SURGICAL_WARD:["Surgical ward","Service de chirurgie"],
+ BLOOD_BANK:["Blood bank","Banque de sang"],RECEPTION:["Reception","Accueil"],CASHIER:["Cashier","Caisse"],NURSING:["Nursing","Soins infirmiers"],CLINICAL:["Clinical care","Soins cliniques"],
+ HOUSEKEEPING:["Housekeeping","Entretien"],MAINTENANCE:["Maintenance","Maintenance"],ADMINISTRATION:["Administration","Administration"],MORTUARY:["Mortuary","Morgue"],
+ // The departments of the staff register, as HR names them.
+ NURSING_AND_WARDS:["Nursing and wards","Soins infirmiers et hospitalisation"],SURGERY_AND_THEATRE:["Surgery and theatre","Chirurgie et bloc opératoire"],FINANCE_AND_BILLING:["Finance and billing","Finances et facturation"],
+ BIOMEDICAL_AND_FACILITIES:["Biomedical and facilities","Biomédical et installations"],CLINICAL_SERVICES:["Clinical services","Services cliniques"],HUMAN_RESOURCES:["Human resources","Ressources humaines"],
+ INFORMATION_TECHNOLOGY:["Information technology","Informatique"],MEDICAL_RECORDS:["Medical records","Dossiers médicaux"],NUTRITION_AND_KITCHEN:["Nutrition and kitchen","Nutrition et cuisine"],
+ STORES_AND_PROCUREMENT:["Stores and procurement","Magasin et achats"],TRANSPORT_AND_SECURITY:["Transport and security","Transport et sécurité"],
+};
+/** Whether these words are known in both languages; otherwise serviceWords only spells the code out. */
+export const serviceKey=(code:string)=>code.trim().toUpperCase().replace(/[\s-]+/g,"_").replace(/^(?:SYNTHETIC|SYN|DEMO)_(?=.)/,"");
+export const knownService=(code:unknown):boolean=>typeof code==="string"&&Object.hasOwn(WORDS,serviceKey(code));
+/** A department as the staff record names it, in the reader's language when it is a known one ("General Medicine", "Laboratory department"); else as typed. */
+export function departmentName(name:string|null,lang:"en"|"fr"):string|null{
+ if(!name||lang==="en")return name;
+ const known=[name,name.replace(/\s+(?:department|service|unit)$/i,"")].find(knownService);
+ return known?WORDS[serviceKey(known)][1]:name;
+}
+/** A title stored as "English|Français" in the reader's language; any other title as typed. */
+export function titleIn(title:string,lang:"en"|"fr"):string{
+ const both=title.split("|").map(x=>x.trim());
+ return both.length===2&&both[0]&&both[1]?both[lang==="fr"?1:0]:title;
+}

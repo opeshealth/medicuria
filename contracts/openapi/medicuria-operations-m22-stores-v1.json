@@ -200,7 +200,39 @@
           "422": {
             "description": "Unprocessable command."
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/reports/expiry": {
@@ -240,7 +272,39 @@
           "422": {
             "description": "Unprocessable command."
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/items/{itemId}/adjustments": {
@@ -495,7 +559,39 @@
           "422": {
             "description": "Unprocessable command."
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/items/{itemId}/transfers": {
@@ -1088,7 +1184,27 @@
         "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
         "responses": {
           "200": {
-            "description": "Authorized response."
+            "description": "Authorized response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "properties": {
+                      "lot": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Cold-chain items only: the batches on the shelf, the first to expire first, separated by a comma. Null for every other item and when nothing is on the shelf."
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
             "description": "Malformed."
@@ -1110,7 +1226,39 @@
           }
         },
         "x-java-service-method": "service.itemsOverview",
-        "x-required-permission": "m22:read"
+        "x-required-permission": "m22:read",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/stores-bins": {
@@ -1151,7 +1299,39 @@
           }
         },
         "x-java-service-method": "service.storesAndBins",
-        "x-required-permission": "m22:read"
+        "x-required-permission": "m22:read",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/ledger": {
@@ -1193,7 +1373,39 @@
         },
         "x-java-service-method": "service.ledger",
         "x-required-permission": "m22:read",
-        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter."
+        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/batch-reconciliation": {
@@ -1235,7 +1447,39 @@
         },
         "x-java-service-method": "service.batchReconciliation",
         "x-required-permission": "m22:read",
-        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter."
+        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/transfers": {
@@ -1277,7 +1521,39 @@
         },
         "x-java-service-method": "service.transfers",
         "x-required-permission": "m22:read",
-        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter."
+        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/held-batches": {
@@ -1319,7 +1595,39 @@
         },
         "x-java-service-method": "service.heldBatches",
         "x-required-permission": "m22:read",
-        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter."
+        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/counts": {
@@ -1360,7 +1668,39 @@
           }
         },
         "x-java-service-method": "service.allCounts",
-        "x-required-permission": "m22:read"
+        "x-required-permission": "m22:read",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/ward-consumption": {
@@ -1442,7 +1782,39 @@
           }
         },
         "x-java-service-method": "service.controlledSummary",
-        "x-required-permission": "m22:read"
+        "x-required-permission": "m22:read",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/audit": {
@@ -1461,7 +1833,7 @@
         "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
         "responses": {
           "200": {
-            "description": "Authorized response."
+            "description": "Authorized response. Each row: occurredAt, actor, actorRef (staff reference of the actor as granted in this facility), action, module, fromStatus, toStatus, itemId, itemTitle."
           },
           "400": {
             "description": "Malformed."
@@ -1486,6 +1858,38 @@
         "x-required-permission-any": [
           "m22:read",
           "m21:read"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
         ]
       }
     },
@@ -1746,7 +2150,39 @@
             "description": "Unprocessable."
           }
         },
-        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter. Par rows also carry bins (comma list of bins holding the item)."
+        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter. Par rows also carry bins (comma list of bins holding the item).",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/topup-days": {
@@ -1988,6 +2424,20 @@
                   },
                   "commandId": {
                     "type": "string"
+                  },
+                  "lot": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Batch of the gift; optional, null when not known yet."
+                  },
+                  "bin": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Bin the gift stands in; optional, null when not known yet."
                   }
                 }
               }
@@ -2111,6 +2561,28 @@
                   },
                   "commandId": {
                     "type": "string"
+                  },
+                  "lot": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Batch of the lent or borrowed stock; optional."
+                  },
+                  "bin": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Bin of the lent or borrowed stock; optional."
+                  },
+                  "expiryDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date",
+                    "description": "Expiry date of the batch; optional."
                   }
                 }
               }
@@ -2236,6 +2708,7 @@
       },
       "get": {
         "x-java-service-method": "service.complaints",
+        "x-row-fields-note": "Each row also carries supplierName: the supplier recorded on the batch complained of (register name when known), or null.",
         "x-java-controller": "StockOfficeApi",
         "x-required-permission": "m22:read",
         "security": [
@@ -2347,6 +2820,7 @@
       },
       "get": {
         "x-java-service-method": "service.inspections",
+        "x-row-fields-note": "Each row also carries inspectedBy: the staff id of the inspector; screens show the name from the staff directory.",
         "x-java-controller": "StockOfficeApi",
         "x-required-permission": "m22:read",
         "security": [
@@ -2466,6 +2940,7 @@
       },
       "get": {
         "x-java-service-method": "service.disposals",
+        "x-row-fields-note": "Each row also carries valueMinor and currency: quantity times the batch cost, else the weighted average cost; null when no cost is known.",
         "x-java-controller": "StockOfficeApi",
         "x-required-permission": "m22:read",
         "security": [
@@ -2497,7 +2972,39 @@
           "422": {
             "description": "Unprocessable."
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/recalls": {
@@ -2565,7 +3072,7 @@
             }
           }
         },
-        "x-required-permission": "m22:adjust"
+        "x-required-permission": "m22:receive|m22:adjust"
       },
       "get": {
         "x-java-service-method": "service.recalls",
@@ -2601,6 +3108,128 @@
             "description": "Unprocessable."
           }
         }
+      }
+    },
+    "/api/v1/operations/M22/stores/office/recalls/department": {
+      "get": {
+        "x-java-service-method": "service.departmentRecalls",
+        "x-java-controller": "StockOfficeApi",
+        "x-required-permission": "m22:request",
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "operationId": "StockOfficeApi_get_recalls_department",
+        "summary": "Open recalls of the batches the caller's own departments received, one row per department."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/recalls/{recallId}/answers": {
+      "post": {
+        "operationId": "StockOfficeApi_post_recalls_recallId_answers",
+        "tags": [
+          "StockOfficeApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.answerRecall",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "unitCode",
+                  "quantityFound",
+                  "commandId"
+                ],
+                "properties": {
+                  "unitCode": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "quantityFound": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "m22:request|m22:adjust",
+        "summary": "A department reports the quantity of a recalled batch it found and set aside: once, never more than it received. A member of the department answers; m22:adjust may write down the answer for it. The same command by the same person answers the recorded answer again.",
+        "parameters": [
+          {
+            "name": "recallId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
       }
     },
     "/api/v1/operations/M22/stores/office/periods": {
@@ -3426,7 +4055,8 @@
             }
           }
         },
-        "x-required-permission": "m22:adjust"
+        "x-required-permission": "m22:adjust",
+        "description": "Closed by another person than the one who started it. 409 recall_answers_waiting, recall_stock_still_held, disposal_already_open or pharmacist_decision_required says what comes first (settings M22 recall_answers_required_to_close and recall_close_releases_stock). A retry by the person who closed it answers the closed recall."
       }
     },
     "/api/v1/operations/M22/stores/office/periods/close": {
@@ -3869,6 +4499,18 @@
             "schema": {
               "type": "integer"
             }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Movements to skip; the other parts of the card are the same on every page",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
           }
         ]
       }
@@ -3918,6 +4560,30 @@
                           },
                           "valueMinor": {
                             "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "itemsInUse": {
+                      "type": "integer",
+                      "description": "Stock items not retired."
+                    },
+                    "outOfStockItems": {
+                      "type": "integer",
+                      "description": "Items in use with nothing available (on hand less reserved and held)."
+                    },
+                    "vitalOut": {
+                      "type": "array",
+                      "description": "Every vital item (VEN class V) out of stock.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "itemId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string"
                           }
                         }
                       }
@@ -4261,7 +4927,7 @@
           }
         },
         "operationId": "StockOfficeApi_post_excursions",
-        "x-required-permission": "m22:adjust"
+        "x-required-permission": "m22:receive|m22:adjust"
       }
     },
     "/api/v1/operations/M22/stores/office/intake-holds/{holdId}/decision": {
@@ -4332,6 +4998,7 @@
             }
           }
         },
+        "description": "Release ends the inspection. While a recall, quarantine or excursion of the batch is open, the stock stays held by that record until it is closed; openRecallKind and openRecallReason in the answer (and in the list) say so.",
         "operationId": "StockOfficeApi_post_intake_holds_holdId_decision",
         "x-required-permission": "m22:adjust",
         "parameters": [
@@ -5584,7 +6251,7 @@
             }
           }
         },
-        "description": "DESTRUCTION with subjectId completes that approved disposal (existing complete step, stock decreases); QUARANTINE and BATCH_RECALL open the batch recall (existing step, stock held). Same transaction: a refused stock step records nothing."
+        "description": "DESTRUCTION with subjectId completes that approved disposal (existing complete step, stock decreases); QUARANTINE and BATCH_RECALL hold the batch (existing steps of kind QUARANTINE and RECALL; quantity and value stay) and need m22:receive or m22:adjust; ending the hold needs m22:adjust and another person. Same transaction: a refused stock step records nothing. The returned row (and the sign reply) carries stockEffect: STOCK_MOVED when this call ran a stock step, RECORD_ONLY when the form is a record only and the stock step is taken on its own screen; the screen words its message from it."
       }
     },
     "/api/v1/operations/M22/stores/office/forms/{formId}/sign": {
@@ -5751,6 +6418,48 @@
         "x-required-permission": "m22:read"
       }
     },
+    "/api/v1/operations/M22/stores/office/forms/my-store": {
+      "get": {
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeFormsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "description": "Store of the signed-in person: storeRef and assignedAt of the latest keeper assignment (STORE_KEEPER form, not refused) naming them; both null when none.",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "operationId": "StockOfficeFormsApi_myStore",
+        "tags": [
+          "StockOfficeFormsApi"
+        ],
+        "x-java-service-method": "service.myStore",
+        "x-required-permission": "m22:read"
+      }
+    },
     "/api/v1/operations/M22/stores/office/bin-stores": {
       "get": {
         "operationId": "StockOfficeApi_get_binStores",
@@ -5791,6 +6500,1335 @@
         "x-java-service-method": "service.binStores",
         "x-required-permission": "m22:read",
         "description": "Store of each bin from the latest Add bin form: [{bin, store}]. Feeds the drawn Store filters."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/reconciliations/{page}": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_reconciliation",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "three-way-match",
+                "ward-consumption",
+                "controlled-register",
+                "supplier-statements",
+                "stock-and-accounts",
+                "batch-trace"
+              ]
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "WAITING",
+                "BALANCED",
+                "DIFFERENCE",
+                "REASON_RECORDED"
+              ]
+            },
+            "description": "State filter."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Search text (percent-decoded by the server)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Page size (1 to 100 through the web proxy); the answer also gives the total of all matching records."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Rows to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.reconciliation",
+        "x-required-permission": "m22:read",
+        "description": "Drawn reconciliation pages (S323 to S328): the figures under the drawn headers (par against cupboard, register against count, our records against the supplier statement, quantities ordered/received/invoiced, batch trace with Waiting, ledger value against the finance account), state counts and one page of rows with the total."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/batches": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_batches",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALL",
+                "AVAILABLE",
+                "EXPIRED",
+                "EXPIRING",
+                "QUARANTINE",
+                "RECALLED",
+                "HELD",
+                "CONTROLLED"
+              ]
+            },
+            "description": "Chip."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Search text."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Page size (1 to 100 through the web proxy); the answer also gives the total of all matching records."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Rows to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.batches",
+        "x-required-permission": "m22:read",
+        "description": "Drawn Batches and expiry (S358): every lot with its state (available, quarantine, recalled), counts per view and one page of rows."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/reorder-suggestions": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_reorderSuggestions",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Page size (1 to 100 through the web proxy); the answer also gives the total of all matching records."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Rows to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.reorderSuggestions",
+        "x-required-permission": "m22:read",
+        "description": "Drawn Reorder (S356): items at or below reorder point with on order, suggested quantity (maximum less available less on order) and the being-bought mark."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/count-sheets": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_countSheets",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Page size (1 to 100 through the web proxy); the answer also gives the total of all matching records."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Rows to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.countSheets",
+        "x-required-permission": "m22:read",
+        "description": "Drawn Stock counts (S360): one row per count with kind, store, scope and lines."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/approvals": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_approvals",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.approvals",
+        "x-required-permission": "m22:read",
+        "description": "Drawn Approval queue (S340): requests, requisitions, orders and inspections waiting, with requester name and value."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/losses": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_losses",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "YYYY-MM; default the current hospital month."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.losses",
+        "x-required-permission": "m22:read",
+        "description": "Drawn My work: Losses this month (S353): loss value in FCFA for a month cut in the hospital time zone."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/reports/{tab}": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_report",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "tab",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "stock",
+                "usage",
+                "expiry",
+                "requests",
+                "buying"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.report",
+        "x-required-permission": "m22:read",
+        "description": "Drawn Reports tabs (S366): tiles and chart series worked out by the service."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/list-totals": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_listTotals",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "list",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "List key, e.g. items, suppliers, purchase-orders."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.listTotals",
+        "x-required-permission": "m22:read (m21:read for buying lists)",
+        "description": "Drawn list totals (S377): count of all records of one list, not of the first page."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/supplier-scores": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_supplierScores",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Page size (1 to 100 through the web proxy); the answer also gives the total of all matching records."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Rows to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.supplierScores",
+        "x-required-permission": "m21:read",
+        "description": "Drawn Suppliers (S315): supplier category and on-time score percent."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/supplier-balance": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_supplierBalance",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "supplierId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.supplierBalance",
+        "x-required-permission": "m21:read",
+        "description": "Drawn supplier 360 (S373): balance from invoices; payments are marked To be built by the drawing."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/invoices/{itemId}": {
+      "post": {
+        "operationId": "StockOfficeReadsApi_post_invoiceWithLines",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "invoiceRef",
+                  "currency",
+                  "lines",
+                  "commandId"
+                ],
+                "properties": {
+                  "invoiceRef": {
+                    "type": "string"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "lineNo",
+                        "quantity",
+                        "unitPriceMinor"
+                      ],
+                      "properties": {
+                        "lineNo": {
+                          "type": "integer"
+                        },
+                        "quantity": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "unitPriceMinor": {
+                          "type": "integer",
+                          "format": "int64"
+                        }
+                      }
+                    }
+                  },
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.recordInvoiceWithLines",
+        "x-required-permission": "m21:order",
+        "description": "Drawn Supplier invoice with lines (S326): the invoice total and its quantity lines recorded together; idempotent by commandId."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/items": {
+      "post": {
+        "operationId": "StockLifecycleApi_post_items",
+        "tags": [
+          "StockLifecycleApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockLifecycleApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "201": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "office.createItem",
+        "x-required-permission": "m22:reorder",
+        "description": "New item (drawn \"New item\"): item, profile and reorder levels in one transaction; no stock. 409 item_code_exists; 409 item_name_exists until confirmSimilarName. Medicines are refused.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "sku",
+                  "title",
+                  "unit",
+                  "stockClass",
+                  "commandId"
+                ],
+                "properties": {
+                  "sku": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 240
+                  },
+                  "unit": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "stockClass": {
+                    "type": "string",
+                    "enum": [
+                      "GENERAL_SUPPLIES",
+                      "HOUSEKEEPING",
+                      "LINEN",
+                      "STATIONERY",
+                      "MAINTENANCE_SPARES"
+                    ]
+                  },
+                  "reorderPoint": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  },
+                  "maximum": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "reorderQuantity": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1
+                  },
+                  "confirmSimilarName": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ],
+                    "description": "The person confirms that an item with the same name is another item."
+                  },
+                  "profile": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "titleFr": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "purchaseUnit": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "issueUnit": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "packFactor": {
+                        "type": "string"
+                      },
+                      "lotTracked": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "expiryTracked": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "sterile": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "hazardous": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "assetFlag": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "freezeSensitive": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "venClass": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "abcClass": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "barcode": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "storageCondition": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "defaultStore": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "defaultZone": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "defaultRack": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "defaultShelf": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "defaultBin": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "preferredSupplierRef": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "leadTimeDays": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "safetyStock": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "minimumLevel": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "coldChain": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "controlled": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "standardCostMinor": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  },
+                  "currency": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[A-Za-z]{3}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M22/stores/office/stores": {
+      "get": {
+        "operationId": "StockLifecycleApi_get_stores",
+        "tags": [
+          "StockLifecycleApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockLifecycleApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.stores",
+        "x-required-permission": "m22:read",
+        "description": "Recorded stores with their bins, empty ones too, and which are out of use: [{storeId,name,bins,retired,retiredReason,retiredAt}]."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/lifecycle/{kind}/{ref}": {
+      "get": {
+        "operationId": "StockLifecycleApi_get_lifecycle",
+        "tags": [
+          "StockLifecycleApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockLifecycleApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.position",
+        "x-required-permission": "m22:read",
+        "description": "In use or not, what remains on the shelf, and the open requests, purchases and transfers: {kind,ref,retired,retirement,history,remaining:[{itemId,sku,title,unit,lot,bin,onHand,reserved,held}],onHand,openRequests,openPurchases,parLevels,kits,transfersOnTheWay}",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "items",
+                "stores",
+                "bins"
+              ]
+            }
+          },
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 160,
+              "description": "Item id, store id (its Add store form) or bin code."
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/operations/M22/stores/office/lifecycle/{kind}/{ref}/retire": {
+      "post": {
+        "operationId": "StockLifecycleApi_post_retire",
+        "tags": [
+          "StockLifecycleApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockLifecycleApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.retire",
+        "x-required-permission": "m22:reorder for items, m22:configure for stores and bins",
+        "description": "Takes an item, store or bin out of use with a reason; nothing is deleted. 409 open_work_confirm_required until confirmOpenWork when stock, requests, purchases or transfers remain; 409 item_stock_remains when retire_with_stock_allowed is 0; 409 already_retired. Afterwards an order, request or receipt answers 409 item_retired, and a receipt or transfer into the store or bin 409 bin_retired.",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "items",
+                "stores",
+                "bins"
+              ]
+            }
+          },
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 160,
+              "description": "Item id, store id (its Add store form) or bin code."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason",
+                  "commandId"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  },
+                  "confirmOpenWork": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M22/stores/office/lifecycle/{kind}/{ref}/bring-back": {
+      "post": {
+        "operationId": "StockLifecycleApi_post_bring_back",
+        "tags": [
+          "StockLifecycleApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockLifecycleApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.bringBack",
+        "x-required-permission": "m22:reorder for items, m22:configure for stores and bins",
+        "description": "Brings an item, store or bin back into use with a reason. 409 not_retired.",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "items",
+                "stores",
+                "bins"
+              ]
+            }
+          },
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 160,
+              "description": "Item id, store id (its Add store form) or bin code."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason",
+                  "commandId"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  },
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     }
   }

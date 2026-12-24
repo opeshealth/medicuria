@@ -1,5 +1,5 @@
 "use client";
-import {useState,type ReactNode} from "react";
+import {startTransition,useState,type ReactNode} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {TabList,TabPanel} from "../dashboards/kit/Controls";
 
@@ -28,7 +28,7 @@ export function TabbedScreenStack({tabs,ariaLabelEn="Workspace sections",ariaLab
    idPrefix="stack"
    label={lang==="fr"?ariaLabelFr:ariaLabelEn}
    active={current}
-   onChange={setActive}
+   onChange={id=>startTransition(()=>setActive(id))} // each tab loads its own code: the open tab stays until the next one is ready
    tabs={tabs.map(t=>({key:t.id,label:lang==="fr"?t.labelFr:t.labelEn}))}
   />
   {tabs.map(tab=>(

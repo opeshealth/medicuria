@@ -197,13 +197,26 @@ public final class TransportService {
 
  // ---------------------------------------------------------------- cost references (administrative only)
  public record CostRequest(Long amountMinor,String currency,String costCentreRef,String noteRef){}
+ /** A trip started on the drawn Trips page has no trip item. Its cost and audit need one, so the trip's own id gets a register item, once. */
+ private void drawnTrip(OperationWorkflow.Actor a,UUID tripId){
+  if(tripId==null)throw new WorkflowViolation("invalid_reference");
+  jdbc.update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) "+
+   "SELECT id,cell_id,facility_id,'M25','TRANSPORT_REGISTER','REGISTERED',1,?,?,'{\"title\":\"Drawn trip (cost subject)\"}'::jsonb "+
+   "FROM medicuria_operations.transport_register_cases WHERE cell_id=? AND facility_id=? AND id=? AND screen='trips' ON CONFLICT DO NOTHING",a.actor(),a.actor(),a.cell(),a.facility(),tripId);
+ }
+ /** The trip a cost belongs to: a drawn trip, or a trip of the working screen. */
+ private Trip costTrip(OperationWorkflow.Actor a,UUID tripId){
+  var drawn=jdbc.queryForList("SELECT 1 FROM medicuria_operations.transport_register_cases WHERE cell_id=? AND facility_id=? AND id=? AND screen='trips'",a.cell(),a.facility(),tripId);
+  return drawn.isEmpty()?trip(a,tripId):new Trip(tripId,"REGISTERED",1,null,false);
+ }
  public Map<String,Object> addCost(OperationWorkflow.Actor a,UUID tripId,CostRequest r){
   a.require("m25:cost");
   if(r==null||r.amountMinor()==null||r.amountMinor()<0||r.amountMinor()>1_000_000_000_000L)throw new WorkflowViolation("invalid_amount");
   if(r.currency()==null||!r.currency().matches("[A-Z]{3}"))throw new WorkflowViolation("invalid_currency");
   String centre=ref(r.costCentreRef()),note=r.noteRef()==null?"-":ref(r.noteRef());
   return store.scoped(a,()->{
-   Trip t=trip(a,tripId);UUID id=UUID.randomUUID();
+   drawnTrip(a,tripId);
+   Trip t=costTrip(a,tripId);UUID id=UUID.randomUUID();
    try{jdbc.update("INSERT INTO medicuria_operations.transport_cost_references(cost_id,cell_id,facility_id,trip_ref,amount_minor,currency,cost_centre_ref,note_ref,recorded_by) VALUES(?,?,?,?,?,?,?,?,?)",
      id,a.cell(),a.facility(),tripId,r.amountMinor(),r.currency(),centre,note,a.actor());}
    catch(DataIntegrityViolationException e){throw new WorkflowViolation("cost_already_recorded");}

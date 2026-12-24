@@ -1,0 +1,55 @@
+[
+ {
+  "key": "workflowRules.observation.policy_second_person",
+  "module": "M06",
+  "labelEn": "Another person must approve a critical limit",
+  "labelFr": "Une autre personne doit approuver une limite critique",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/observation.policy_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Who may approve is a hospital setting with the workable option as default (owner, 22 December 2026). V1220, stamped on the limit. Setting a limit still needs the propose right, approving it the review right, and a cited source; no limit is supplied.",
+  "table": "clinical_workflow_rules; observation_policy_versions",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): whoever proposes a critical limit or another measurement rule may also activate it, if they hold both rights. On: somebody else does.",
+  "helpFr": "Désactivé (défaut) : la personne qui propose une limite critique ou une autre règle de mesure peut aussi l'activer, si elle détient les deux droits. Activé : une autre personne le fait.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "observation_policy_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "observation.policy_second_person"
+    }
+   }
+  }
+ }
+]

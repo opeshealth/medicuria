@@ -64,5 +64,16 @@ export const amendOrder = (o: Order, reason: string, change: { diet: string; tex
 export const deliverTray = (t: Tray, scannedPatientRef: string, identityMethod: string, key: string) =>
   mx.command<Tray>('nutrition', 'POST', `nutrition/trays/${seg(t.id)}/deliver`, { expectedVersion: t.version, scannedPatientRef, identityMethod }, key);
 
+/** Food, restriction and fasting codes the hospital's own lists use most, in words. The service sends codes only. */
+const CODE_WORDS: Record<string, [string, string]> = {
+  PEANUT: ['peanut', 'arachide'], PEANUTS: ['peanuts', 'arachides'], NUTS: ['nuts', 'fruits à coque'], TREE_NUTS: ['tree nuts', 'fruits à coque'], MILK: ['milk', 'lait'], DAIRY: ['dairy', 'produits laitiers'], LACTOSE: ['lactose', 'lactose'],
+  EGG: ['egg', 'œuf'], EGGS: ['eggs', 'œufs'], FISH: ['fish', 'poisson'], SHELLFISH: ['shellfish', 'fruits de mer'], SEAFOOD: ['seafood', 'fruits de mer'], CRUSTACEANS: ['crustaceans', 'crustacés'], SOY: ['soy', 'soja'], SOYA: ['soya', 'soja'],
+  WHEAT: ['wheat', 'blé'], GLUTEN: ['gluten', 'gluten'], SESAME: ['sesame', 'sésame'], PORK: ['pork', 'porc'], BEEF: ['beef', 'bœuf'], NO_PORK: ['no pork', 'sans porc'], HALAL: ['halal', 'halal'], VEGETARIAN: ['vegetarian', 'végétarien'], VEGAN: ['vegan', 'végétalien'],
+  LOW_POTASSIUM: ['low potassium', 'pauvre en potassium'], HIGH_POTASSIUM: ['high potassium', 'riche en potassium'], LOW_PROTEIN: ['low protein', 'pauvre en protéines'], HIGH_PROTEIN: ['high protein', 'riche en protéines'], FLUID_RESTRICTED: ['little fluid', 'boissons limitées'], HIGH_FLUID: ['plenty of fluid', 'boissons abondantes'],
+  SURGERY: ['operation', 'opération'], PRE_OP: ['before an operation', 'avant une opération'], LAB_TEST: ['laboratory test', 'analyse de laboratoire'], IMAGING: ['imaging', 'imagerie'],
+};
+/** A code in the reader's words. One that is not known keeps its own words, without underscores: an allergy is never left out. */
+export const codeWords = (code: string, lang: 'en' | 'fr'): string => CODE_WORDS[code]?.[lang === 'fr' ? 1 : 0] ?? code.toLowerCase().replace(/_/g, ' ');
+
 /** ISO time for effectiveFrom, taken at submit (never during render). */
 export const nowIso = () => new Date().toISOString();

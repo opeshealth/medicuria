@@ -133,7 +133,8 @@ paths:
     get:
       operationId: myProfile
       summary: My profile
-      description: Requires `staff:self_profile`.
+      description: Requires `staff:self_profile`. `employment.hireDateKnown` false means the hire date is not known yet and `hireDate` must not
+        be shown. `identity` is the caller's own birth date, nationality, identity card and marital status.
       x-permission: staff:self_profile
       responses:
         '401':
@@ -449,7 +450,8 @@ paths:
     get:
       operationId: staffProfile
       summary: Staff profile
-      description: Requires a read permission checked in the service.
+      description: 'Requires a read permission checked in the service. Contacts, next of kin and credentials: `m24:staff_manage`, `m24:staff_approve`
+        or `m24:staff_private_read`. Each reading of another person writes an audit record.'
       parameters:
       - name: id
         in: path
@@ -503,6 +505,47 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ProfileRequest'
+  /staff/{id}/work:
+    get:
+      operationId: staffWork
+      summary: Staff work
+      description: 'Requires a read permission checked in the service. One person''s work from `from` to `to` (both required, at most 45 days):
+        published `shifts` (each with `arrivedAt`, `minutesLate` and `withoutClockRecord`), `attendance`, `absences`, `leave` and `totals` counted
+        from exactly those rows. Open to the person, to `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`; the head and the
+        assistant of the person''s department read shifts and leave only (`attendance`, `absences` and `accountRef` null). Needs no linked sign-in
+        account (`accountLinked`). Each reading of another person writes an audit record. `422 invalid_range` for a missing, reversed or longer
+        period.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /staff-directory:
     get:
       operationId: directory
@@ -605,7 +648,8 @@ paths:
     get:
       operationId: organisation
       summary: Organisation
-      description: Requires `m24:staff_read`.
+      description: Requires `m24:staff_read`. Each department carries `staffIdLetters`, the letters a new staff ID of the department starts with
+        (setting `staff_id_department_letters`).
       x-permission: m24:staff_read
       responses:
         '401':
@@ -680,7 +724,9 @@ paths:
     get:
       operationId: staffList
       summary: Staff list
-      description: Requires `m24:staff_read`.
+      description: Requires `m24:staff_read`. With `includeSex=true` each item carries `sex` (MALE, FEMALE, or null when it is not recorded) for
+        `m24:staff_manage`, `m24:staff_approve` and `m24:staff_private_read`, and each such reading writes an audit record. Otherwise `sex` is
+        always null and `sexShown` of the page is false, so an empty value is never taken for "not recorded".
       parameters:
       - name: q
         in: query
@@ -712,6 +758,11 @@ paths:
           default: 25
           minimum: 1
           maximum: 100
+      - name: includeSex
+        in: query
+        required: false
+        schema:
+          type: boolean
       x-permission: m24:staff_read
       responses:
         '401':
@@ -756,7 +807,10 @@ paths:
     get:
       operationId: staffGet
       summary: Staff get
-      description: Requires `m24:staff_read`.
+      description: Requires `m24:staff_read`. `identity` (sex, birth date, nationality, identity card and `idDocumentType`, marital status) and
+        the `reason` of a change are returned to the person, to `m24:staff_manage` or `m24:staff_approve`, and to `m24:staff_private_read`; `m24:staff_private_read`
+        alone and `m24:staff_manage` alone read the identity card number with only its last three characters. Anybody else gets `identity` null
+        and `privateShown` false. Each reading of another person's private part writes an audit record.
       parameters:
       - name: id
         in: path
@@ -815,7 +869,7 @@ paths:
     get:
       operationId: changes
       summary: Changes
-      description: Requires `m24:staff_read`.
+      description: Requires `m24:staff_read`. `reason` is null unless the caller holds `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`.
       parameters:
       - name: status
         in: query
@@ -1090,8 +1144,10 @@ paths:
     get:
       operationId: departmentHeads
       summary: Departments with their head in force
-      description: 'Requires `m24:staff_read` or `m24:department_head_manage`. Open departments with the head in force (latest APPLIED change,
-        V1520), any change waiting for a second person, and whether the facility asks for one (setting department_head_two_person).
+      description: 'Requires `m24:staff_read` or `m24:department_head_manage`. Open departments with the head and the assistant (latest APPLIED
+        change of each post, V1520 and V1538), any change waiting for a second person, and whether the facility asks for one (setting department_head_two_person).
+        headCurrent and assistantCurrent are false when that person is no longer active staff of the department. A pending change with requestedOnly
+        true is decided by a holder of m24:department_head_manage, any other by m24:staff_approve.
 
         '
       x-permission: m24:department_head_manage
@@ -1148,6 +1204,62 @@ paths:
                           type:
                           - integer
                           - 'null'
+                        headCurrent:
+                          type: boolean
+                        pendingHeadName:
+                          type:
+                          - string
+                          - 'null'
+                        pendingRequestedOnly:
+                          type:
+                          - boolean
+                          - 'null'
+                        assistantStaffId:
+                          type:
+                          - string
+                          - 'null'
+                          format: uuid
+                        assistantName:
+                          type:
+                          - string
+                          - 'null'
+                        assistantCurrent:
+                          type: boolean
+                        assistantPendingId:
+                          type:
+                          - string
+                          - 'null'
+                          format: uuid
+                        assistantPendingAction:
+                          type:
+                          - string
+                          - 'null'
+                          enum:
+                          - APPOINT
+                          - END
+                          - null
+                        assistantPendingStaffId:
+                          type:
+                          - string
+                          - 'null'
+                          format: uuid
+                        assistantPendingName:
+                          type:
+                          - string
+                          - 'null'
+                        assistantPendingProposedBy:
+                          type:
+                          - string
+                          - 'null'
+                          format: uuid
+                        assistantPendingVersion:
+                          type:
+                          - integer
+                          - 'null'
+                        assistantPendingRequestedOnly:
+                          type:
+                          - boolean
+                          - 'null'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1157,8 +1269,9 @@ paths:
       operationId: departmentHead
       summary: Name a new head of department
       description: 'Requires `m24:department_head_manage` and an Idempotency-Key (a replay returns the first answer). The head must be active
-        staff. Applied at once when department_head_two_person is 0 (default); PROPOSED for a different person when 1. The setting is stamped
-        on the row; the database refuses a decision by the proposer. Audit event and outbox event in the same transaction.
+        staff of this department, not its assistant, and not the caller (decider_is_subject). Applied at once when department_head_two_person
+        is 0 (default); PROPOSED for a different person when 1. The setting is stamped on the row; the database refuses a decision by the proposer.
+        Audit event and outbox event in the same transaction.
 
         '
       x-permission: m24:department_head_manage
@@ -1193,13 +1306,16 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
-          description: duplicate_record (a change already waits), invalid_transition (department closed), invalid_department_head
+          description: duplicate_record (CHANGE_WAITING or ALREADY_HEAD), invalid_transition (DEPARTMENT_CLOSED)
+        '422':
+          description: invalid_department_head (HEAD_NOT_ACTIVE_STAFF, HEAD_NOT_IN_DEPARTMENT, ALREADY_ASSISTANT)
   /department-head-changes/{id}/decision:
     post:
       operationId: departmentHeadDecide
       summary: Apply or refuse a proposed head of department
-      description: 'Requires `m24:staff_approve`; never the proposer (approver_must_be_independent, also a database check). A refusal needs a
-        note. Versioned (expectedVersion, stale_version) and idempotent. Audit and outbox in the same transaction.
+      description: 'Requires `m24:staff_approve`, or `m24:department_head_manage` when the change was only requested (requestedOnly); never the
+        person proposed (decider_is_subject) and never the proposer (approver_must_be_independent, also a database check). A refusal needs a note.
+        Versioned (expectedVersion, stale_version) and idempotent. Audit and outbox in the same transaction.
 
         '
       x-permission: m24:staff_approve
@@ -1872,6 +1988,43 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/DetailsRequest'
+  /staff/{id}/hire-date:
+    post:
+      operationId: staffHireDate
+      summary: Staff hire date
+      description: Requires `m24:staff_manage`. The true `hireDate` with `known` true, or `known` false without a date when it is not known yet.
+        Kept in the edit history and audited; never the caller's own file (`editor_must_be_independent`). `409 effective_date_conflict` when it
+        is later than the last employment change. Until it is known, paid leave is refused with `409 hire_date_to_confirm`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HireDateRequest'
   /staff/{id}/payment-account:
     post:
       operationId: account
@@ -2322,9 +2475,8 @@ paths:
     get:
       operationId: myWorkday
       summary: My workday
-      description: >-
-        Requires `m24:self_workday_read`. Besides the caller's shifts and attendance, `onCall` lists who is on call that day (confirmed
-        on-call duties of the facility, the caller's own department first): givenName, familyName, department, hours. No telephone number.
+      description: 'Requires `m24:self_workday_read`. Besides the caller''s shifts and attendance, `onCall` lists who is on call that day (confirmed
+        on-call duties of the facility, the caller''s own department first): givenName, familyName, department, hours. No telephone number.'
       parameters:
       - name: date
         in: query
@@ -2348,7 +2500,7 @@ paths:
     get:
       operationId: myLeave
       summary: My leave
-      description: Requires `staff:self_profile`.
+      description: Requires `staff:self_profile`. `balance` is null while the hire date is not known yet.
       x-permission: staff:self_profile
       responses:
         '401':
@@ -2429,7 +2581,7 @@ paths:
     get:
       operationId: templates
       summary: Templates
-      description: Requires `m24:roster_read`.
+      description: Requires `m24:roster_read`. The head and the assistant of any department may read it too.
       x-permission: m24:roster_read
       responses:
         '401':
@@ -2503,7 +2655,8 @@ paths:
     get:
       operationId: rosters
       summary: Rosters
-      description: Requires `m24:roster_read`.
+      description: Requires `m24:roster_read`. The head and the assistant of a department may read the own department without that permission;
+        lists then contain only that department.
       parameters:
       - name: departmentId
         in: query
@@ -2545,7 +2698,9 @@ paths:
     post:
       operationId: roster
       summary: Roster
-      description: Requires `m24:roster_manage`.
+      description: Requires `m24:roster_manage`. The head of the department may do this for the own department without that permission; so may
+        the assistant (setting `department_assistant_prepares_roster`, or while acting for an absent head). Any other department answers `403
+        permission_denied`.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       x-permission: m24:roster_manage
@@ -2602,7 +2757,8 @@ paths:
     get:
       operationId: rosterGet
       summary: Roster get
-      description: Requires `m24:roster_read`.
+      description: Requires `m24:roster_read`. The head and the assistant of a department may read the own department without that permission;
+        lists then contain only that department. Adds `createdByMe`, `preparedByMe` and `canApprove`.
       parameters:
       - name: id
         in: path
@@ -2626,7 +2782,9 @@ paths:
     get:
       operationId: rosterCheck
       summary: Roster check
-      description: Requires `m24:roster_read`.
+      description: Requires `m24:roster_read`. Returns ok, problems, vacancies and cover (every day and shift below the department minimum, with
+        day, templateCode, onDuty and minimum). The head and the assistant of a department may read the own department without that permission;
+        lists then contain only that department.
       parameters:
       - name: id
         in: path
@@ -2650,7 +2808,9 @@ paths:
     post:
       operationId: shift
       summary: Shift
-      description: Requires `m24:roster_manage`.
+      description: Requires `m24:roster_manage`. The head of the department may do this for the own department without that permission; so may
+        the assistant (setting `department_assistant_prepares_roster`, or while acting for an absent head). Any other department answers `403
+        permission_denied`. A head or assistant plans only staff of the own department (`409 roster_conflict`, detail `STAFF_NOT_IN_DEPARTMENT`).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -2681,11 +2841,50 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ShiftRequest'
+  /rosters/{id}/copy-last-week:
+    post:
+      operationId: rosterCopyWeek
+      summary: Roster copy week
+      description: Requires `m24:roster_manage`. The head of the department may do this for the own department without that permission; so may
+        the assistant (setting `department_assistant_prepares_roster`, or while acting for an absent head). Any other department answers `403
+        permission_denied`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:roster_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Transition'
   /shifts/{id}/remove:
     post:
       operationId: shiftRemove
       summary: Shift remove
-      description: Requires `m24:roster_manage`.
+      description: Requires `m24:roster_manage`. The head of the department may do this for the own department without that permission; so may
+        the assistant (setting `department_assistant_prepares_roster`, or while acting for an absent head). Any other department answers `403
+        permission_denied`.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -2714,7 +2913,7 @@ paths:
     post:
       operationId: overtime
       summary: Overtime
-      description: Requires `m24:overtime_authorize`.
+      description: Requires `m24:overtime_authorize`. Nobody authorises their own overtime (`403 decider_is_subject`).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -2743,7 +2942,10 @@ paths:
     post:
       operationId: rosterSubmit
       summary: Roster submit
-      description: Requires `m24:roster_manage`.
+      description: Requires `m24:roster_manage`. The head of the department may do this for the own department without that permission; so may
+        the assistant (setting `department_assistant_prepares_roster`, or while acting for an absent head). Any other department answers `403
+        permission_denied`. Records `submittedBy`, `submittedAt` and `submittedAs` (HR, HEAD, ASSISTANT, ACTING_HEAD). `409 assistant_required`
+        when `department_roster_needs_assistant` is on and the department has no active assistant.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -2778,7 +2980,10 @@ paths:
     post:
       operationId: rosterReview
       summary: Roster review
-      description: Requires `m24:roster_review`.
+      description: 'Requires `m24:department_head_manage`. Who may decide is the setting `department_roster_approver`: DIRECTOR (default, holder
+        of `m24:department_head_manage`), REVIEWER (`m24:roster_review`) or EITHER; anybody else gets `403 permission_denied` with the detail
+        `ROSTER_APPROVER_<setting>`. Never a person who opened, filled, changed or submitted the roster (`403 reviewer_must_be_independent`, repeated
+        by the database). Returning it needs a note (`422 reason_required`).'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -2787,7 +2992,7 @@ paths:
         schema:
           type: string
           format: uuid
-      x-permission: m24:roster_review
+      x-permission: m24:department_head_manage
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -2813,7 +3018,9 @@ paths:
     get:
       operationId: shiftAuthority
       summary: Shift authority
-      description: Requires `m24:shift_authority_read`.
+      description: Requires `m24:shift_authority_read`. `shifts` lists the published shifts, `withheld` the published shifts that give no authority.
+        `notAllowedToWork` lists `{actor_id, reason}` for every account whose person HR has stopped, with or without a shift - SUSPENDED, LEFT
+        or LICENCE_EXPIRED (the last verified licence or registration ran out and no renewal is waiting for a check).
       parameters:
       - name: horizonMinutes
         in: query
@@ -2837,7 +3044,9 @@ paths:
     post:
       operationId: rosterRevise
       summary: Roster revise
-      description: Requires `m24:roster_manage`.
+      description: Requires `m24:roster_manage`. The head of the department may do this for the own department without that permission; so may
+        the assistant (setting `department_assistant_prepares_roster`, or while acting for an absent head). Any other department answers `403
+        permission_denied`. Starts from a PUBLISHED roster, or from a REJECTED one that was returned with a reason.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -2872,7 +3081,8 @@ paths:
     get:
       operationId: swaps
       summary: Swaps
-      description: Requires `m24:roster_read`.
+      description: Requires `m24:roster_read`. The head and the assistant of a department may read the own department without that permission;
+        lists then contain only that department.
       parameters:
       - name: staffId
         in: query
@@ -2943,7 +3153,9 @@ paths:
     post:
       operationId: swapDecision
       summary: Swap decision
-      description: Requires `m24:roster_review`.
+      description: Requires `m24:roster_review`. Also open to whoever approves rosters, and, once the roster is PUBLISHED, to the head of its
+        department or the assistant acting for the head (setting `department_head_decides_swaps`). Never the requester (`403 decider_must_be_independent`)
+        or a person taking part in the swap (`403 decider_is_subject`).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -2978,7 +3190,7 @@ paths:
     get:
       operationId: attendance
       summary: Attendance
-      description: Requires `m24:attendance_review`.
+      description: Requires `m24:attendance_read` (reading only), `m24:attendance_review` (review).
       parameters:
       - name: staffId
         in: query
@@ -3029,6 +3241,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+      x-permission-by:
+        reading only: m24:attendance_read
+        review: m24:attendance_review
     post:
       operationId: capture
       summary: Capture
@@ -3120,6 +3335,31 @@ paths:
                         type: integer
                       days:
                         type: number
+                  attendanceThisMonth:
+                    type: object
+                    description: The current month so far. recorded is false, and the three clock figures null, while nobody clocked in this month.
+                      unjustifiedAbsences and absencesToDecide count the absence register of Human Resources (absence and abandonment, not lateness).
+                    properties:
+                      recorded:
+                        type: boolean
+                      lateArrivals:
+                        type:
+                        - integer
+                        - 'null'
+                        description: Shifts of a published roster whose first clock record is at least one minute after the planned start.
+                      lateStaff:
+                        type:
+                        - integer
+                        - 'null'
+                      shiftsWithoutClockRecord:
+                        type:
+                        - integer
+                        - 'null'
+                        description: Ended shifts without a clock record, approved leave or an absence on file. Never called an absence.
+                      unjustifiedAbsences:
+                        type: integer
+                      absencesToDecide:
+                        type: integer
                   withinDays:
                     type: integer
                   asOf:
@@ -3266,7 +3506,8 @@ paths:
     post:
       operationId: attDecision
       summary: Att decision
-      description: Requires `m24:attendance_review`.
+      description: Requires `m24:attendance_review`. Nobody decides hours about themselves, whoever entered them (`403 decider_is_subject`), nor
+        hours they entered (`403 reviewer_must_be_independent`).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -3301,7 +3542,9 @@ paths:
     get:
       operationId: leaves
       summary: Leaves
-      description: Requires `m24:leave_read`.
+      description: Requires `m24:leave_read`. The head and the assistant of a department may read the own department without that permission;
+        lists then contain only that department. Deciding a request still needs `m24:leave_decide`. With `staffId`, `m24:staff_manage`, `m24:staff_approve`
+        or `m24:staff_private_read` reads that one person's leave.
       parameters:
       - name: staffId
         in: query
@@ -3372,7 +3615,8 @@ paths:
     post:
       operationId: leaveDecision
       summary: Leave decision
-      description: Requires `m24:leave_decide`.
+      description: Requires `m24:leave_decide`. Nobody decides their own leave, whoever asked for it (`403 decider_is_subject`), nor a request
+        they entered (`403 decider_must_be_independent`).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -3407,7 +3651,8 @@ paths:
     get:
       operationId: balances
       summary: Balances
-      description: Requires `m24:leave_read`.
+      description: 'Requires `m24:leave_read`. `m24:staff_manage`, `m24:staff_approve` and `m24:staff_private_read` read it too. While the hire
+        date is not known yet (`hireDateKnown` false) `balance` and `earned` are null: nothing is counted from it.'
       parameters:
       - name: staffId
         in: path
@@ -3660,7 +3905,8 @@ paths:
     get:
       operationId: adjustments
       summary: Adjustments
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: id
         in: path
@@ -3748,7 +3994,8 @@ paths:
     get:
       operationId: runs
       summary: Runs
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: status
         in: query
@@ -3785,7 +4032,8 @@ paths:
     get:
       operationId: run
       summary: Run
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: id
         in: path
@@ -3840,10 +4088,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Transition'
-  /runs/{id}/decision:
+  /runs/{id}/check:
     post:
-      operationId: runDecision
-      summary: Run decision
+      operationId: runCheck
+      summary: Run check
       description: Requires `m24:payroll_approve`.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3874,7 +4122,83 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Decision'
+              $ref: '#/components/schemas/Transition'
+  /runs/{id}/decision:
+    post:
+      operationId: runDecision
+      summary: Run decision
+      description: 'Requires `m24:payroll_approve`. Nobody approves their own pay (never a setting): when the run pays the approver, that one
+        line is held out (`heldStaffId`) and waits for another approver at `/runs/{id}/held-pay/approval`; the rest of the run is approved. Own
+        pay is recognised through the staff file of the sign-in: an approver without one sends `notPaidHere` true when the run has `ownPayUnknown`,
+        or gets `409 own_pay_unknown`. `403 decider_is_subject` only when several lines of the run belong to the approver.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:payroll_approve
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunDecision'
+  /runs/{id}/held-pay/approval:
+    post:
+      operationId: heldPayApproval
+      summary: Held pay approval
+      description: Requires `m24:payroll_approve`. Approves the one line held out because it is the pay of the person who approved the run. Refused
+        for that person (`403 decider_is_subject`) and for the preparer or sender of the run (`403 approver_must_be_independent`). Until then
+        the line is not in the payment file, is not instructed (`409 own_pay_waiting` when nothing else is left), is no payslip, and the run cannot
+        be reconciled.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:payroll_approve
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Transition'
   /runs/{id}/reversal:
     post:
       operationId: reversal
@@ -3977,7 +4301,8 @@ paths:
     get:
       operationId: payments
       summary: Payments
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: id
         in: path
@@ -4001,7 +4326,8 @@ paths:
     get:
       operationId: paymentList
       summary: Payment list
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: status
         in: query
@@ -4059,7 +4385,8 @@ paths:
     get:
       operationId: reconciliation
       summary: Reconciliation
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: id
         in: path
@@ -4257,6 +4584,40 @@ paths:
         '422':
           $ref: '#/components/responses/Invalid'
   /staff/{id}/account-link:
+    post:
+      operationId: requestLinkFor
+      summary: Request link for
+      description: Requires `m24:staff_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkForRequest'
     get:
       operationId: accountLink
       summary: Account link
@@ -4675,7 +5036,11 @@ paths:
       operationId: staffRecords
       summary: Staff records
       description: 'Requires `m24:staff_read`. Kinds medical, exposures and dosimetry are occupational-health records: they also require `m24:confidential_read`
-        and are left out of a list that names no kind.'
+        and are left out of a list that names no kind. Personal kinds (note, attachment, documents, dependants, discipline, appraisals and the
+        like) also need `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`: `403 permission_denied` when named, left out of a
+        list that names no kind. Pay kinds (promotions, premiums, bonuses, attachments and the like) need a payroll, HR or director right, or
+        are the caller''s own. Reading them writes an audit record. The setting `hr_occupational_health_visible_to_hr` opens the occupational-health
+        kinds to `m24:staff_manage` and `m24:staff_approve`.'
       parameters:
       - name: kind
         in: query
@@ -5058,7 +5423,8 @@ paths:
     get:
       operationId: runPaymentMethods
       summary: Run payment methods
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: id
         in: path
@@ -5334,7 +5700,8 @@ paths:
     get:
       operationId: advances
       summary: Advances
-      description: Requires `m24:payroll_read`.
+      description: Requires `m24:payroll_read`. With `m24:payroll_read` alone only the caller's own records are returned; another person's answers
+        `404 not_found`.
       parameters:
       - name: staffId
         in: query
@@ -5405,7 +5772,8 @@ paths:
     get:
       operationId: advanceGet
       summary: Advance get
-      description: Requires `m24:payroll_read`.
+      description: Requires `m24:payroll_read`. With `m24:payroll_read` alone only the caller's own records are returned; another person's answers
+        `404 not_found`.
       parameters:
       - name: id
         in: path
@@ -5569,7 +5937,8 @@ paths:
     get:
       operationId: partMonthList
       summary: Part month list
-      description: Requires `m24:payroll_read`.
+      description: Requires `m24:payroll_read`. With `m24:payroll_read` alone only the caller's own records are returned; another person's answers
+        `404 not_found`.
       parameters:
       - name: staffId
         in: query
@@ -5640,7 +6009,8 @@ paths:
     get:
       operationId: partMonthGet
       summary: Part month get
-      description: Requires `m24:payroll_read`.
+      description: Requires `m24:payroll_read`. With `m24:payroll_read` alone only the caller's own records are returned; another person's answers
+        `404 not_found`.
       parameters:
       - name: id
         in: path
@@ -5699,7 +6069,8 @@ paths:
     get:
       operationId: settlements
       summary: Settlements
-      description: Requires `m24:payroll_read`.
+      description: Requires `m24:payroll_read`. With `m24:payroll_read` alone only the caller's own records are returned; another person's answers
+        `404 not_found`.
       parameters:
       - name: staffId
         in: query
@@ -5772,7 +6143,8 @@ paths:
     get:
       operationId: settlementGet
       summary: Settlement get
-      description: Requires `m24:payroll_read`.
+      description: Requires `m24:payroll_read`. With `m24:payroll_read` alone only the caller's own records are returned; another person's answers
+        `404 not_found`.
       parameters:
       - name: id
         in: path
@@ -6238,7 +6610,8 @@ paths:
     get:
       operationId: declarations
       summary: Declarations
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: status
         in: query
@@ -6303,7 +6676,8 @@ paths:
     get:
       operationId: declaration
       summary: Declaration
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: id
         in: path
@@ -6362,7 +6736,8 @@ paths:
     get:
       operationId: declarationReturn
       summary: Declaration return
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: id
         in: path
@@ -6386,7 +6761,8 @@ paths:
     get:
       operationId: payJournal
       summary: Pay journal
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: id
         in: path
@@ -6410,7 +6786,8 @@ paths:
     get:
       operationId: payrollReportSummary
       summary: Payroll report summary
-      description: Requires `m24:payroll_read`.
+      description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
       parameters:
       - name: months
         in: query
@@ -6637,7 +7014,9 @@ paths:
       operationId: pendingHrDecisions
       summary: HR items waiting for a decision the caller may make
       description: Read by the operations approvals inbox ("Waiting for you"). Leave needs `m24:leave_decide`, payroll runs `m24:payroll_approve`;
-        never an item the caller asked for, prepared or submitted. A caller with neither permission gets an empty list. Read-only.
+        never an item the caller asked for, prepared or submitted. The kind `PAYROLL_HELD_PAY` is the pay of the person who approved a run, held
+        out of it, and is shown to the other approvers (approve it with `POST /runs/{id}/held-pay/approval`). A caller with neither permission
+        gets an empty list. Read-only.
       responses:
         '200': &id002
           $ref: '#/components/responses/Result'
@@ -6720,6 +7099,934 @@ paths:
         '404': *id005
         '409': *id006
         '422': *id007
+  /departments/{id}/assistant:
+    post:
+      operationId: departmentAssistant
+      summary: Name or replace the assistant head of department
+      description: Requires `m24:department_head_manage`. Same rules and two-person setting as the head (department_head_two_person). The assistant
+        must be active staff of the department, not its head, and not the caller. Naming another person replaces the present assistant; the history
+        is kept.
+      x-permission: m24:department_head_manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - assistantStaffId
+              properties:
+                assistantStaffId:
+                  type: string
+                  format: uuid
+                reason:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 300
+      responses:
+        '201':
+          description: Applied (status APPLIED) or waiting for a second person (status PROPOSED)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepartmentAssistantChange'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: permission_denied, decider_is_subject (nobody names themselves)
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: duplicate_record (CHANGE_WAITING or ALREADY_ASSISTANT), invalid_transition (DEPARTMENT_CLOSED)
+        '422':
+          description: invalid_department_assistant (ASSISTANT_NOT_ACTIVE_STAFF, ASSISTANT_NOT_IN_DEPARTMENT, ALREADY_HEAD)
+  /departments/{id}/assistant/end:
+    post:
+      operationId: departmentAssistantEnd
+      summary: End the post of the present assistant
+      description: Requires `m24:department_head_manage` and a reason. Follows department_head_two_person like an appointment.
+      x-permission: m24:department_head_manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 300
+      responses:
+        '201':
+          description: Ended (status APPLIED) or waiting for a second person (status PROPOSED)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepartmentAssistantChange'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: invalid_transition (NO_ASSISTANT, DEPARTMENT_CLOSED), duplicate_record (CHANGE_WAITING)
+        '422':
+          description: reason_required
+  /department-assistant-changes/{id}/decision:
+    post:
+      operationId: departmentAssistantDecide
+      summary: Apply or refuse a proposed change of assistant
+      description: Requires `m24:staff_approve`, or `m24:department_head_manage` when the change was only requested (requestedOnly). Never the
+        proposer (approver_must_be_independent) and never the person proposed (decider_is_subject). A refusal needs a note.
+      x-permission: m24:staff_approve
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - expectedVersion
+              - approve
+              properties:
+                expectedVersion:
+                  type: integer
+                approve:
+                  type: boolean
+                note:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 300
+      responses:
+        '200':
+          description: Decided
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - id
+                - status
+                - version
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                    enum:
+                    - APPLIED
+                    - REFUSED
+                  version:
+                    type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: stale_version, invalid_transition
+        '422':
+          description: reason_required, invalid_department_assistant (the person has moved or left since)
+  /departments/{id}/lead-history:
+    get:
+      operationId: departmentLeadHistory
+      summary: Every change of head and assistant of one department, newest first
+      description: Requires `m24:staff_read` or `m24:department_head_manage`. At most 200 changes.
+      x-permission: m24:department_head_manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        post:
+                          type: string
+                          enum:
+                          - HEAD
+                          - ASSISTANT
+                        action:
+                          type: string
+                          enum:
+                          - APPOINT
+                          - END
+                        staffId:
+                          type: string
+                          format: uuid
+                        staffName:
+                          type:
+                          - string
+                          - 'null'
+                        reason:
+                          type:
+                          - string
+                          - 'null'
+                        twoPerson:
+                          type: boolean
+                        requestedOnly:
+                          type: boolean
+                        status:
+                          type: string
+                          enum:
+                          - PROPOSED
+                          - APPLIED
+                          - REFUSED
+                        proposedBy:
+                          type: string
+                          format: uuid
+                        proposedAt:
+                          type: string
+                          format: date-time
+                        decidedBy:
+                          type:
+                          - string
+                          - 'null'
+                          format: uuid
+                        decidedAt:
+                          type:
+                          - string
+                          - 'null'
+                          format: date-time
+                        decisionNote:
+                          type:
+                          - string
+                          - 'null'
+                        appliedAt:
+                          type:
+                          - string
+                          - 'null'
+                          format: date-time
+                        version:
+                          type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /staff/{id}/department-role:
+    post:
+      operationId: staffDepartmentRole
+      summary: Onboarding choice of department and, if chosen, head or assistant
+      description: 'One command, all of it or nothing. Requires `m24:staff_manage` or `m24:department_head_manage`; changing the department always
+        needs m24:staff_manage. Department: changed at once while the person is ONBOARDING; for active staff it becomes a TRANSFER waiting for
+        m24:staff_approve, and a role can then be chosen only after that transfer (TRANSFER_FIRST). Role: with m24:department_head_manage it applies
+        at once, or waits when department_head_two_person is 1; without that permission it is only requested and waits for a holder of it. A new
+        person not yet activated gets the post at activation. Repeating a choice already made or already waiting changes nothing. No account and
+        no permission is touched.'
+      x-permission: m24:staff_manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - departmentId
+              properties:
+                departmentId:
+                  type: string
+                  format: uuid
+                positionId:
+                  type:
+                  - string
+                  - 'null'
+                  format: uuid
+                  description: 'Required when the department changes: a position of the new department (GET /organisation).'
+                role:
+                  type:
+                  - string
+                  - 'null'
+                  enum:
+                  - HEAD
+                  - ASSISTANT
+                  - null
+                  description: Empty for an ordinary member. It never ends a post already held.
+                replaceExisting:
+                  type:
+                  - boolean
+                  - 'null'
+                  default: false
+                expectedVersion:
+                  type:
+                  - integer
+                  - 'null'
+                  description: Version of the staff record; checked when given.
+                reason:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 300
+      responses:
+        '200':
+          description: Done, nothing waits
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepartmentRoleResult'
+        '202':
+          description: Recorded; the department, the role or both wait for approval (WAITING_APPROVAL)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepartmentRoleResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: permission_denied, decider_is_subject (nobody makes themselves head)
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'department_head_exists or department_assistant_exists (details: the present holder''s staff id; send replaceExisting true
+            to replace), duplicate_record (another change waits), invalid_transition (TRANSFER_FIRST, DEPARTMENT_CLOSED, or the person has left),
+            stale_version'
+        '422':
+          description: invalid_department, invalid_department_role, invalid_transfer (POSITION_REQUIRED), invalid_department_head or invalid_department_assistant
+            (HEAD_NOT_ACTIVE_STAFF, ALREADY_ASSISTANT, ...)
+  /me/departments:
+    get:
+      operationId: myDepartments
+      summary: My departments and my place in each
+      description: Any signed-in staff member; own record only. Empty when the account is not linked to an active staff record. canApproveRosters
+        follows department_roster_approver.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - canApproveRosters
+                properties:
+                  canApproveRosters:
+                    type: boolean
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - code
+                      - name
+                      - role
+                      - actingHead
+                      - headAway
+                      - canPrepareRoster
+                      - canDecideSwaps
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        code:
+                          type: string
+                        name:
+                          type: string
+                        role:
+                          type: string
+                          enum:
+                          - HEAD
+                          - ASSISTANT
+                          - MEMBER
+                        actingHead:
+                          type: boolean
+                          description: The assistant stands in for the head today.
+                        head:
+                          $ref: '#/components/schemas/DepartmentPerson'
+                        headAway:
+                          type: boolean
+                        assistant:
+                          $ref: '#/components/schemas/DepartmentPerson'
+                        canPrepareRoster:
+                          type: boolean
+                        canDecideSwaps:
+                          type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /departments/{id}/staff:
+    get:
+      operationId: departmentStaff
+      summary: Staff of one department
+      description: The head or assistant of the department, or `m24:roster_read` or `m24:staff_read`. Staff who have left are not listed; no account
+        reference is returned.
+      x-permission: m24:roster_read
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - department
+                - items
+                properties:
+                  department:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      code:
+                        type: string
+                      name:
+                        type: string
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        staffNumber:
+                          type: string
+                        givenName:
+                          type: string
+                        familyName:
+                          type: string
+                        jobTitle:
+                          type: string
+                        status:
+                          type: string
+                          enum:
+                          - ONBOARDING
+                          - ACTIVE
+                          - SUSPENDED
+                        hasAccount:
+                          type: boolean
+                        onLeaveToday:
+                          type: boolean
+                        role:
+                          type: string
+                          enum:
+                          - HEAD
+                          - ASSISTANT
+                          - MEMBER
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /departments/gaps:
+    get:
+      operationId: departmentGaps
+      summary: Departments without a head, an assistant or a published roster for next week
+      description: Requires `m24:department_head_manage`, `m24:staff_read` or `m24:roster_read`. Next week is Monday to Sunday in hospital time;
+        a roster counts when published rosters cover all seven days. Only departments with a gap are listed.
+      x-permission: m24:roster_read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - weekStart
+                - weekEnd
+                - noHead
+                - noAssistant
+                - noRosterNextWeek
+                - items
+                properties:
+                  weekStart:
+                    type: string
+                    format: date
+                  weekEnd:
+                    type: string
+                    format: date
+                  noHead:
+                    type: integer
+                  noAssistant:
+                    type: integer
+                  noRosterNextWeek:
+                    type: integer
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        code:
+                          type: string
+                        name:
+                          type: string
+                        noHead:
+                          type: boolean
+                        noAssistant:
+                          type: boolean
+                        noRosterNextWeek:
+                          type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /rosters/awaiting-approval:
+    get:
+      operationId: rostersAwaitingApproval
+      summary: Submitted rosters of all departments that I may approve
+      description: Any signed-in staff member; whoever is not the approver chosen in department_roster_approver gets an empty list and canApprove
+        false. Rosters the caller prepared or submitted are left out. At most 500, oldest period first. Decide with POST /rosters/{id}/review.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - canApprove
+                - approver
+                properties:
+                  canApprove:
+                    type: boolean
+                  approver:
+                    type: string
+                    enum:
+                    - DIRECTOR
+                    - REVIEWER
+                    - EITHER
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        departmentId:
+                          type: string
+                          format: uuid
+                        departmentCode:
+                          type: string
+                        departmentName:
+                          type: string
+                        periodStart:
+                          type: string
+                          format: date
+                        periodEnd:
+                          type: string
+                          format: date
+                        revision:
+                          type: integer
+                        submittedAt:
+                          type:
+                          - string
+                          - 'null'
+                          format: date-time
+                        submittedAs:
+                          type:
+                          - string
+                          - 'null'
+                          enum:
+                          - HR
+                          - HEAD
+                          - ASSISTANT
+                          - ACTING_HEAD
+                          - null
+                        submittedByName:
+                          type:
+                          - string
+                          - 'null'
+                        shiftCount:
+                          type: integer
+                        vacancies:
+                          type: integer
+                        version:
+                          type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /department-leads:
+    get:
+      operationId: departmentLeads
+      summary: 'For other services: is this account head or assistant of a department?'
+      description: Service credential with `m24:shift_authority_read` (the credential that already reads /shift-authority). actorId is the account
+        reference used there. items holds only departments where the account is head, assistant or an active member; an empty list means none.
+        actsAsHead is true for the head and for the assistant standing in today. Names of people and permissions are never returned. A caller
+        that cannot read this must refuse, not assume. Exactly one of actorId and staffId is given. With staffId (the HR staff id) the reply carries
+        that person's account reference, or null when the person has no account or is not active; items is then empty.
+      x-permission: m24:shift_authority_read
+      parameters:
+      - name: actorId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: staffId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: departmentCode
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[A-Z0-9_-]{1,32}$
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - source
+                - generatedAt
+                - actorId
+                - staffId
+                - items
+                properties:
+                  source:
+                    type: string
+                    const: M24_DEPARTMENT_LEADS
+                  generatedAt:
+                    type: string
+                    format: date-time
+                  actorId:
+                    type:
+                    - string
+                    - 'null'
+                    format: uuid
+                  staffId:
+                    type:
+                    - string
+                    - 'null'
+                    format: uuid
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - departmentId
+                      - departmentCode
+                      - departmentName
+                      - role
+                      - actingHead
+                      - actsAsHead
+                      properties:
+                        departmentId:
+                          type: string
+                          format: uuid
+                        departmentCode:
+                          type: string
+                        departmentName:
+                          type: string
+                        role:
+                          type: string
+                          enum:
+                          - HEAD
+                          - ASSISTANT
+                          - MEMBER
+                        actingHead:
+                          type: boolean
+                        actsAsHead:
+                          type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: invalid_field
+  /activity:
+    get:
+      operationId: hrActivity
+      summary: Latest activity of human resources
+      description: Requires `m24:staff_manage` or `m24:staff_approve`. What was last done on HR records, from the audit records. It names the
+        kind of record, what was done, when and by whom; never the person the record is about, a reason, an amount or any other value. Pay, health,
+        discipline and other private records, readings and clock records are left out.
+      parameters:
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 5
+          minimum: 1
+          maximum: 50
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: Newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - type
+                      - reference
+                      - change
+                      - at
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        type:
+                          type: string
+                          description: What the record is, for example STAFF, LEAVE, CONTRACT or STAFFRECORD.
+                        kind:
+                          type:
+                          - string
+                          - 'null'
+                          description: The list a STAFFRECORD belongs to, for example missions. Empty for every other type.
+                        reference:
+                          type: string
+                        change:
+                          type: string
+                          enum:
+                          - ADDED
+                          - CHANGED
+                          - APPROVED
+                          - REFUSED
+                          - CANCELLED
+                        at:
+                          type: string
+                          format: date-time
+                        byName:
+                          type:
+                          - string
+                          - 'null'
+                          description: Who did it. Empty when the account has no staff file the caller may see.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /staff/{id}/pay-file:
+    get:
+      operationId: staffPayFile
+      summary: Registration numbers and payslips of one person
+      description: Requires `m24:staff_read`, and the right to see other people's pay (payroll, Human Resources or `m24:staff_private_read`) unless
+        the file is the caller's own. The payslips of another person also require `m24:payroll_read`. The CNPS and tax numbers are sent with only
+        their last three characters to a caller who holds `m24:staff_manage` alone. Each reading of another person's file writes an audit record.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: The registration numbers and the payslips.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - registration
+                - masked
+                - payslipsShown
+                - payslips
+                properties:
+                  masked:
+                    type: boolean
+                    description: True when only the last three characters of the numbers are sent.
+                  registration:
+                    type:
+                    - object
+                    - 'null'
+                    description: Empty when no registration is recorded. A number that is not recorded is empty.
+                    properties:
+                      cnpsNumber:
+                        type:
+                        - string
+                        - 'null'
+                      taxNumber:
+                        type:
+                        - string
+                        - 'null'
+                      status:
+                        type: string
+                        enum:
+                        - PENDING
+                        - FILED
+                        - REGISTERED
+                  payslipsShown:
+                    type: boolean
+                    description: False when the caller may not read pay runs; the list is then empty and says nothing about the person.
+                  payslips:
+                    type: array
+                    description: Lines of APPROVED or RECONCILED runs, newest first, 24 at most.
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        runId:
+                          type: string
+                          format: uuid
+                        runStatus:
+                          type: string
+                        periodStart:
+                          type: string
+                          format: date
+                        periodEnd:
+                          type: string
+                          format: date
+                        currency:
+                          type: string
+                        gross:
+                          type: number
+                        totalDeductions:
+                          type: number
+                        net:
+                          type: number
+                        breakdown:
+                          type: array
+                          items:
+                            type: object
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /staff/{id}/onboarding-identity:
+    get:
+      operationId: staffOnboardingIdentity
+      summary: Identity document and employment reference of one person
+      description: Requires `m24:staff_read` and one of `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`. For the preparation
+        and approval of a sign-in account. The number is masked like the identity card of `GET /staff/{id}`. Each reading of another person's
+        file writes an audit record.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: What Human Resources recorded; null when it is not recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - documentType
+                - documentNumber
+                - masked
+                - employmentReference
+                properties:
+                  documentType:
+                    type:
+                    - string
+                    - 'null'
+                    enum:
+                    - NATIONAL_ID_CARD
+                    - PASSPORT
+                    - null
+                  documentNumber:
+                    type:
+                    - string
+                    - 'null'
+                  masked:
+                    type: boolean
+                  employmentReference:
+                    type: string
+                    description: The number of the staff file.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
 components:
   securitySchemes:
     oidc:
@@ -6762,8 +8069,9 @@ components:
             $ref: '#/components/schemas/Error'
     Conflict:
       description: stale_version, idempotency_collision, invalid_transition, period_locked, run_already_live, attendance_overlap, payment_exists,
-        double_payment, roster_conflict, rest_violation, coverage_gap, insufficient_leave, effective_date_conflict, reversal_requires_correction,
-        evidence_mismatch, rules_not_approved, contract_missing, negative_net, reconciliation_incomplete, duplicate_record
+        own_pay_waiting, double_payment, roster_conflict, rest_violation, coverage_gap, insufficient_leave, effective_date_conflict, reversal_requires_correction,
+        evidence_mismatch, rules_not_approved, contract_missing, negative_net, reconciliation_incomplete, duplicate_record, department_head_exists,
+        department_assistant_exists, assistant_required
       content:
         application/json:
           schema:
@@ -6916,6 +8224,21 @@ components:
           type: string
         maritalStatus:
           type: string
+        idDocumentType:
+          type: string
+      required:
+      - expectedVersion
+    HireDateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        hireDate:
+          type: string
+          format: date
+        known:
+          type: boolean
       required:
       - expectedVersion
     HeadcountProposal:
@@ -6964,6 +8287,24 @@ components:
         headStaffId:
           type: string
           format: uuid
+        reason:
+          type: string
+    DepartmentRole:
+      type: object
+      additionalProperties: false
+      properties:
+        departmentId:
+          type: string
+          format: uuid
+        positionId:
+          type: string
+          format: uuid
+        role:
+          type: string
+        replaceExisting:
+          type: boolean
+        expectedVersion:
+          type: integer
         reason:
           type: string
     RenewRequest:
@@ -7272,6 +8613,22 @@ components:
           additionalProperties: true
         sourceReference:
           type: string
+    RunDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        approve:
+          type: boolean
+        note:
+          type: string
+        notPaidHere:
+          type: boolean
+          description: The approver has no staff file and confirms that no line of the run is their own pay; written in the audit.
+      required:
+      - expectedVersion
+      - approve
     PeriodRequest:
       type: object
       additionalProperties: false
@@ -7440,6 +8797,13 @@ components:
       properties:
         staffNumber:
           type: string
+    LinkForRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        userRef:
+          type: string
+          format: uuid
     LinkDecision:
       type: object
       additionalProperties: false
@@ -7897,9 +9261,132 @@ components:
         content:
           type: string
           contentEncoding: base64
+    DepartmentPerson:
+      type:
+      - object
+      - 'null'
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: &id008
+          - string
+          - 'null'
+    DepartmentAssistantChange:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        departmentId:
+          type: string
+          format: uuid
+        assistantStaffId:
+          type: string
+          format: uuid
+        action:
+          type: string
+          enum:
+          - APPOINT
+          - END
+        reason:
+          type: *id008
+        twoPerson:
+          type: boolean
+        requestedOnly:
+          type: boolean
+        status:
+          type: string
+          enum:
+          - PROPOSED
+          - APPLIED
+          - REFUSED
+        proposedBy:
+          type: string
+          format: uuid
+        proposedAt:
+          type: string
+          format: date-time
+        decidedBy:
+          type: &id009
+          - string
+          - 'null'
+          format: uuid
+        decidedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        decisionNote:
+          type: *id008
+        appliedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        version:
+          type: integer
+    DepartmentRoleResult:
+      type: object
+      required:
+      - staffId
+      - version
+      - department
+      - role
+      properties:
+        staffId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        department:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            status:
+              type: string
+              enum:
+              - UNCHANGED
+              - CHANGED
+              - WAITING_APPROVAL
+            changeId:
+              type: *id009
+              format: uuid
+        role:
+          type:
+          - object
+          - 'null'
+          properties:
+            role:
+              type: string
+              enum:
+              - HEAD
+              - ASSISTANT
+            status:
+              type: string
+              enum:
+              - UNCHANGED
+              - APPLIED
+              - WAITING_APPROVAL
+            changeId:
+              type: *id009
+              format: uuid
+            takesEffect:
+              type: string
+              enum:
+              - NOW
+              - ON_ACTIVATION
+              - ON_APPROVAL
+            replacesStaffId:
+              type: *id009
+              format: uuid
 x-permissions:
   vocabulary:
   - m24:attendance_capture
+  - m24:attendance_read
   - m24:attendance_review
   - m24:comp_read
   - m24:confidential_read
@@ -7929,6 +9416,7 @@ x-permissions:
   - m24:shift_authority_read
   - m24:staff_approve
   - m24:staff_manage
+  - m24:staff_private_read
   - m24:staff_read
   - m24:visitor_block
   - m24:visitor_issue

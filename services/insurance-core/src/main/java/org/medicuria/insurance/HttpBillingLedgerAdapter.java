@@ -79,8 +79,24 @@ public final class HttpBillingLedgerAdapter implements BillingLedgerPort {
  /** Idempotent on commandId (sent as Idempotency-Key). {@code claimId} is the M19 claimRef used when the payer share was allocated. */
  @Override public String postPayerSettlement(UUID cell,UUID facility,UUID claimId,long amountMinor,String currency,String paymentRef,UUID commandId){
   if(claimId==null||commandId==null||currency==null||paymentRef==null)throw new InsuranceApplication.Problem("billing_ledger_rejected:invalid_request");
+  return settle(claimId,Map.of("amountMinor",amountMinor,"currency",currency,"paymentRef",paymentRef),commandId);
+ }
+ @Override public String settleClaim(UUID cell,UUID facility,UUID claimId,UUID encounterRef,String payerRef,long amountMinor,String currency,String paymentRef,UUID commandId){
+  if(claimId==null||commandId==null||currency==null||paymentRef==null||encounterRef==null||payerRef==null)throw new InsuranceApplication.Problem("billing_ledger_rejected:invalid_request");
+  return settle(claimId,Map.of("amountMinor",amountMinor,"currency",currency,"paymentRef",paymentRef,"encounterRef",encounterRef.toString(),"payerRef",payerRef),commandId);
+ }
+ @Override public long shareClaim(UUID cell,UUID facility,UUID claimId,UUID encounterRef,String payerRef,long amountMinor,String currency,UUID commandId){
+  if(claimId==null||commandId==null||currency==null||encounterRef==null||payerRef==null)throw new InsuranceApplication.Problem("billing_ledger_rejected:invalid_request");
   requireConfigured();
-  String body=json.writeValueAsString(Map.of("amountMinor",amountMinor,"currency",currency,"paymentRef",paymentRef));
+  String body=json.writeValueAsString(Map.of("encounterRef",encounterRef.toString(),"payerRef",payerRef,"amountMinor",amountMinor,"currency",currency));
+  JsonNode n=call(HttpRequest.newBuilder(URI.create(baseUrl+BASE_PATH+"/claims/"+claimId+"/shares")).header("Content-Type","application/json")
+   .header("Idempotency-Key",commandId.toString()).POST(HttpRequest.BodyPublishers.ofString(body)));
+  if(n.hasNonNull("allocatedMinor"))return n.get("allocatedMinor").asLong();
+  throw unavailable();
+ }
+ private String settle(UUID claimId,Map<String,Object> fields,UUID commandId){
+  requireConfigured();
+  String body=json.writeValueAsString(fields);
   JsonNode n=call(HttpRequest.newBuilder(URI.create(baseUrl+BASE_PATH+"/claims/"+claimId+"/settlements")).header("Content-Type","application/json")
    .header("Idempotency-Key",commandId.toString()).POST(HttpRequest.BodyPublishers.ofString(body)));
   if(n.hasNonNull("postingRef"))return n.get("postingRef").asString();

@@ -88,7 +88,7 @@ export function AcuityPolicyGovernance({lang}:{lang:Lang}){
  const load=useCallback(async()=>{
   const r=await call<View>("GET",BASE);
   if(r.ok&&r.data&&Array.isArray(r.data.versions)){setView(r.data);setState("ready");}
-  else if(!r.ok&&(r.status===401||r.status===403))setState("hidden");
+  else if(!r.ok&&[401,403,404].includes(r.status))setState("hidden");// 404: the web's answer to a job without the right
   else setState("failed");
  },[]);
  useEffect(()=>{void load();},[load]);

@@ -105,6 +105,7 @@
 /* Ward board search, status filters, view toggle, visual bed cards, and quick bedside links */
 .boardToolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 12px;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--border)}
 .boardSearch{display:flex;align-items:center;gap:8px;flex:1 1 220px;min-width:0;max-width:340px;padding:0 10px;min-height:var(--control-height-bedside);border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface)}
+.boardSearch:focus-within{outline:2px solid var(--focus);outline-offset:1px}
 .boardSearch svg{width:18px;height:18px;color:var(--muted);flex-shrink:0}
 .boardSearch input{border:0;background:transparent;font:inherit;font-size:var(--type-body);color:var(--text);width:100%;min-width:0;outline:none}
 .boardFilters{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -268,6 +269,8 @@ button.bedPatient:hover{text-decoration:underline;background:var(--surface-hover
 
 
 
+.nameOpen.nameOpen{display:inline-flex;align-items:center;min-height:var(--control-height-row);padding:0;border:0;background:none;color:var(--link);font:inherit;text-align:start;text-decoration:underline;text-underline-offset:4px;white-space:normal;cursor:pointer}
+@media(max-width:767px){.nameOpen.nameOpen{min-height:var(--control-height-bedside)}}
 .whyUrgent{color:var(--danger);font-weight:700}
 
 /* Drawn "Since" cell: one line, tabular figures; long waits are written in hours or days before they reach it. */

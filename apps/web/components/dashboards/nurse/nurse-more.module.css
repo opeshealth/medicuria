@@ -7,6 +7,13 @@
 .timeline b{display:block;font-size:16px}
 .timeline small{display:block;font-size:13px;color:var(--muted)}
 .steps{margin:0 0 12px;padding-left:20px;font-size:16px;line-height:1.5}
+/* Help, "How to": the drawn slim full-width buttons, icon and words at the left. */
+.topics{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.topics button{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-height:var(--control-height);padding:0 16px;border:1px solid var(--border-soft);border-radius:5px;background:var(--surface);color:var(--text);font:600 14px var(--font-ui);text-align:start;cursor:pointer}
+.topics button:hover{background:var(--surface-subtle)}
+.topics button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.topics button svg{width:15px;height:15px;flex:none}
+@media(max-width:767px){.topics button{min-height:var(--control-height-touch)}}
 @media(max-width:700px){.timeline>li{flex-wrap:wrap;gap:8px}}
 /* Visual pass 19 Dec (drawing 3 rendered .g4 sheet): card head = 32px icon tile (radius 8, light blue) + title, 1px rule under it, 12px below;
    screen tabs = bordered pill buttons with an icon and the count, the chosen one navy-filled (Incidents: "Open (2)"). */

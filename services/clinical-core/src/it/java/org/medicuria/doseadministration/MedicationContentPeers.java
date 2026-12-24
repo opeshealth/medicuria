@@ -20,6 +20,8 @@ final class MedicationContentPeers implements ServiceReader {
  String associationState="ACTIVE";UUID associatedPatient;
  final Map<UUID,String> readings=new LinkedHashMap<>();
  String definition;
+ /** The route written on the formulary entry: a route, or the name of a group of routes the package lists. */
+ String entryRoute="R1";
  MedicationContentPeers(Instant now){this.now=now;approvalExpires=now.plusSeconds(86400);definition=definition(100);}
 
  /** Synthetic rules: a hard stop above a synthetic number, a hard stop on one synthetic substance, and a soft stop on a synthetic priority. */
@@ -48,7 +50,7 @@ final class MedicationContentPeers implements ServiceReader {
   entryStatus="SUPERSEDED";return l;
  }
  private String entryJson(UUID id,int version,String restrictions,String status){
-  return "{\"id\":"+q(id)+",\"entryKey\":\"SYNTH-ENTRY\",\"versionNo\":"+version+",\"productVersionId\":"+q(product)+",\"productCode\":"+q(GTIN)+",\"formulation\":\"synthetic form\",\"route\":\"R1\",\"restrictions\":["+restrictions+"],\"status\":"+q(status)+",\"authorId\":"+q(author)+",\"approverId\":"+q(clinical)+"}";
+  return "{\"id\":"+q(id)+",\"entryKey\":\"SYNTH-ENTRY\",\"versionNo\":"+version+",\"productVersionId\":"+q(product)+",\"productCode\":"+q(GTIN)+",\"formulation\":\"synthetic form\",\"route\":"+q(entryRoute)+",\"restrictions\":["+restrictions+"],\"status\":"+q(status)+",\"authorId\":"+q(author)+",\"approverId\":"+q(clinical)+"}";
  }
  /** M30 activates a later package version. */
  void activate(int version,String def){packagePrevious=packageActivation;packageActivation=UUID.randomUUID();packageId=UUID.randomUUID();packageVersion=version;definition=def;}

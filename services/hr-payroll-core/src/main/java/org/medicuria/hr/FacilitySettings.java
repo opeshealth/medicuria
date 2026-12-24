@@ -6,6 +6,7 @@ import java.util.*;
 import org.springframework.stereotype.Service;
 import org.medicuria.hr.Db.Reply;
 import org.medicuria.hr.domain.Domain.*;
+import org.medicuria.hr.domain.StaffIds;
 
 /**
  * Per-facility settings. No row means the shipped default, which is the value that was fixed in code before. Audited with the previous value and reason.
@@ -14,16 +15,25 @@ import org.medicuria.hr.domain.Domain.*;
  */
 @Service
 public class FacilitySettings {
- static final List<SettingSpec> SPECS=List.of(
+ /** This list and the settings of people who leave ({@link LeavingSettings}). */
+ static final List<SettingSpec> SPECS=java.util.stream.Stream.concat(List.of(
   SettingSpec.number("shift_template_minutes","Length suggested for a new shift template, in minutes","Durée proposée pour un nouveau modèle de poste, en minutes",480,30,960),
   SettingSpec.governed("min_rest_hours","Minimum rest between two shifts of one person, in hours","Repos minimal entre deux postes d’une même personne, en heures",0,24),
-  SettingSpec.text("staff_id_prefix","Letters at the start of every new staff ID (2 to 6 capital letters)","Lettres au début de chaque nouvel identifiant d’agent (2 à 6 majuscules)","STF",2,6,"[A-Z]{2,6}"),
+  // Owner decision, 22 and 23 December 2026: a staff ID starts with the letters of the person's department (NUR-000127-5).
+  SettingSpec.text("staff_id_department_letters","Letters of each department at the start of a new staff ID: department code=letters, separated by commas; a department not listed uses the first three letters of its code. HOSPITAL gives everybody the hospital's letters","Lettres de chaque service au début d’un nouvel identifiant : code du service=lettres, séparés par des virgules ; un service absent de la liste prend les trois premières lettres de son code. HOSPITAL donne à tous les lettres de l’hôpital",
+   StaffIds.DEPARTMENT_LETTERS,4,4000,StaffIds.DEPARTMENT_LETTERS_PATTERN),
+  SettingSpec.text("staff_id_prefix","Hospital letters at the start of a new staff ID when the department has none (2 to 6 capital letters)","Lettres de l’hôpital au début d’un nouvel identifiant quand le service n’en a pas (2 à 6 majuscules)","STF",2,6,"[A-Z]{2,6}"),
   // Pay calendar (drawn payroll settings). Industry defaults for Cameroon: salaries paid at month end (day 28 is safe in every month),
   // changes for the month accepted until the 20th, and no 13th month unless the employer's agreement grants one. Each hospital sets its own.
   SettingSpec.number("pay_day_of_month","Day of the month salaries are paid","Jour du mois où les salaires sont payés",28,1,31),
   SettingSpec.number("payroll_cutoff_day","Last day of the month on which changes are taken into that month's pay","Dernier jour du mois où les changements entrent dans la paie du mois",20,1,31),
   // Look-ahead of the HR home's "expiring soon" card: contracts ending and licences expiring within this many days. 90 days is usual HR notice practice.
   SettingSpec.number("hr_expiry_warning_days","Days ahead the HR home warns of contracts ending and licences expiring","Nombre de jours d’avance pour signaler les contrats et autorisations qui arrivent à échéance",90,1,3650),
+  // Drawing 9 Leave settings (Entitlement and notice; Cover on duty). Defaults follow the drawing and Cameroon practice:
+  // 18 working days earned a year (1.5 a month, Labour Code art. 89), 15 days' notice before planned leave, at least 1 person on duty per shift.
+  SettingSpec.number("leave_days_earned_per_year","Days earned a year","Jours acquis par an",18,0,60),
+  SettingSpec.number("leave_notice_days","Notice before leave (days)","Préavis (jours)",15,0,180),
+  SettingSpec.number("leave_min_on_duty_per_shift","Minimum on duty per shift (the roster warns below this)","Effectif minimum par poste (le planning alerte en dessous)",1,0,500),
   SettingSpec.number("thirteenth_month_enabled","Pay a 13th month (1 = yes, 0 = no)","Verser un 13e mois (1 = oui, 0 = non)",0,0,1),
   // Payroll registers (V525-V529): advances and court deductions, part-month pay, final settlement. Cameroon-standard defaults; each hospital sets its own.
   SettingSpec.number("advance_max_months","Longest repayment of an advance or deduction, in months","Durée maximale de remboursement d’une avance ou retenue, en mois",12,1,120),
@@ -54,7 +64,13 @@ public class FacilitySettings {
   SettingSpec.number("overtime_next_band_hours","Overtime hours a week paid at the next band rate","Heures supplémentaires par semaine au taux de la tranche suivante",8,0,60),
   // V761+ drawing 11 settings page, declarations and printouts (registers/facility-settings.d/payroll-printouts.json)
   // V1520: a change of head of department needs a second, different person (1) or is applied by the person who names the head (0, default).
-  SettingSpec.number("department_head_two_person","A second person must approve a new head of department (1 = yes, 0 = no)","Une seconde personne doit approuver un nouveau chef de service (1 = oui, 0 = non)",0,0,1),
+  SettingSpec.number("department_head_two_person","A second person must approve a new head of department or assistant (1 = yes, 0 = no)","Une seconde personne doit approuver un nouveau chef de service ou adjoint (1 = oui, 0 = non)",0,0,1),
+  // V1538 department rosters (owner request, 22 December 2026): the head prepares, the hospital director approves (registers/facility-settings.d/hr-department-roster.json).
+  SettingSpec.text("department_roster_approver","Who approves a department roster: DIRECTOR (hospital director), REVIEWER (roster reviewer in human resources) or EITHER","Qui approuve le planning d’un service : DIRECTOR (directeur de l’hôpital), REVIEWER (vérificateur des plannings aux ressources humaines) ou EITHER (l’un ou l’autre)","DIRECTOR",6,8,"DIRECTOR|REVIEWER|EITHER"),
+  SettingSpec.number("department_assistant_prepares_roster","The assistant head may prepare and submit the department roster (1 = yes, 0 = no)","L’adjoint du chef de service peut préparer et soumettre le planning du service (1 = oui, 0 = non)",1,0,1),
+  SettingSpec.number("department_assistant_acts_for_head","The assistant acts as head while the head is on approved leave or marked absent (1 = yes, 0 = no)","L’adjoint remplace le chef de service pendant son congé approuvé ou son absence signalée (1 = oui, 0 = non)",1,0,1),
+  SettingSpec.number("department_roster_needs_assistant","A department must have an assistant head before its roster can be submitted (1 = yes, 0 = no)","Un service doit avoir un adjoint avant de pouvoir soumettre son planning (1 = oui, 0 = non)",0,0,1),
+  SettingSpec.number("department_head_decides_swaps","The head may approve shift swaps in the own department after publication, never their own swap (1 = yes, 0 = no)","Le chef de service peut approuver les échanges de poste de son service après publication, jamais le sien (1 = oui, 0 = non)",1,0,1),
   SettingSpec.number("declaration_filing_two_person","A second person must record the filing of a CNPS or tax declaration (1 = yes, 0 = no)","Une seconde personne doit noter le dépôt d’une déclaration CNPS ou fiscale (1 = oui, 0 = non)",0,0,1),
   SettingSpec.number("pay_run_approval_steps","Approval steps for a payroll run (2 = officer and director, 3 = officer, accountant and director)","Étapes d’approbation d’une paie (2 = gestionnaire et directeur, 3 = gestionnaire, comptable et directeur)",3,2,3),
   SettingSpec.number("pay_bank_transfer_enabled","Pay by bank transfer file (1 = yes, 0 = no)","Payer par fichier de virement (1 = oui, 0 = non)",1,0,1),
@@ -62,13 +78,14 @@ public class FacilitySettings {
   SettingSpec.number("pay_hours_per_month","Hours in a working month","Heures dans un mois de travail",173,1,744),
   // V1500 drawing 11 ACT.r_attach: largest file attached to a pay record (registers/facility-settings.d/hr-pay-attachments.json)
   SettingSpec.number("pay_attachment_max_bytes","Largest file attached to a pay record, in bytes","Taille maximale d’un fichier joint à un dossier de paie, en octets",5242880,1024,52428800),
+  // The kinds of file a pay record accepts, one code per kind (PayAttachmentService.KINDS); ANY accepts every kind.
+  SettingSpec.text("pay_attachment_kinds","Kinds of file accepted on a pay record: JPEG, PNG, WEBP, HEIC, PDF, XLSX, DOCX, CSV (comma separated), or ANY","Types de fichier acceptés sur un dossier de paie : JPEG, PNG, WEBP, HEIC, PDF, XLSX, DOCX, CSV (séparés par des virgules), ou ANY","JPEG,PNG,WEBP,HEIC,PDF,XLSX,DOCX,CSV",3,60,"ANY|(JPEG|PNG|WEBP|HEIC|PDF|XLSX|DOCX|CSV)(,(JPEG|PNG|WEBP|HEIC|PDF|XLSX|DOCX|CSV)){0,7}"),
   // CNPS rates: Cameroonian law defaults (pension 4.2 % + 4.2 %, family 7 %, work injury 1.75 %), to confirm with the accountant.
-  // CAC: no shipped rate (owner decision 2026-12-19); nothing calculates with it, so an unset value refuses nothing.
+  // CAC is not a setting: payroll takes it, like every tax on salaries, from the pay rules two people approve (rule_sets). A value stored under the former key cac_rate_bp stays in the table and is not read.
   SettingSpec.number("cnps_pension_employee_bp","CNPS pension, employee share, in hundredths of a percent (confirm with your accountant)","Pension CNPS, part salariale, en centièmes de pour cent (à confirmer avec votre comptable)",420,0,10000),
   SettingSpec.number("cnps_pension_employer_bp","CNPS pension, employer share, in hundredths of a percent (confirm with your accountant)","Pension CNPS, part patronale, en centièmes de pour cent (à confirmer avec votre comptable)",420,0,10000),
   SettingSpec.number("cnps_family_employer_bp","CNPS family allowances, employer, in hundredths of a percent (confirm with your accountant)","Prestations familiales CNPS, employeur, en centièmes de pour cent (à confirmer avec votre comptable)",700,0,10000),
   SettingSpec.number("cnps_accident_employer_bp","CNPS work accident risk, employer, in hundredths of a percent (confirm with your accountant)","Risques professionnels CNPS, employeur, en centièmes de pour cent (à confirmer avec votre comptable)",175,0,10000),
-  SettingSpec.governed("cac_rate_bp","CAC (council surcharge on income tax), % of IRPP, in hundredths of a percent (to be set by the hospital)","CAC (centimes additionnels communaux), % de l’IRPP, en centièmes de pour cent (à fixer par l’hôpital)",0,10000),
   SettingSpec.number("cnps_ceiling","Monthly salary ceiling for CNPS pension contributions","Plafond mensuel de salaire pour la pension CNPS",750000,0,100000000),
   SettingSpec.text("pay_currency","Payroll currency (ISO code)","Devise de la paie (code ISO)","XAF",3,3,"[A-Z]{3}"),
   SettingSpec.text("payslip_language","Payslip language: EN, FR or BOTH","Langue du bulletin : EN, FR ou BOTH","BOTH",2,4,"EN|FR|BOTH"),
@@ -78,7 +95,7 @@ public class FacilitySettings {
   SettingSpec.text("acct_social_bodies","Account for CNPS owed (SYSCOHADA)","Compte de la CNPS due (SYSCOHADA)","431",2,10,"[0-9]{2,10}"),
   SettingSpec.text("acct_tax_withheld","Account for taxes withheld on pay (SYSCOHADA)","Compte des impôts retenus sur salaires (SYSCOHADA)","447",2,10,"[0-9]{2,10}"),
   SettingSpec.text("cnps_component_codes","Payslip codes counted on the CNPS return (comma separated)","Codes du bulletin comptés dans la déclaration CNPS (séparés par des virgules)","CNPS,CNPS_PV,CNPS_EMP,CNPS_PF,CNPS_AT",2,200,"[A-Z0-9_]{1,32}(,[A-Z0-9_]{1,32})*"),
-  SettingSpec.text("tax_component_codes","Payslip codes counted on the tax return, DIPE (comma separated)","Codes du bulletin comptés dans la DIPE (séparés par des virgules)","IRPP,CAC,CFC,FNE,RAV,TDL",2,200,"[A-Z0-9_]{1,32}(,[A-Z0-9_]{1,32})*"));
+  SettingSpec.text("tax_component_codes","Payslip codes counted on the tax return, DIPE (comma separated)","Codes du bulletin comptés dans la DIPE (séparés par des virgules)","IRPP,CAC,CFC,FNE,RAV,TDL",2,200,"[A-Z0-9_]{1,32}(,[A-Z0-9_]{1,32})*")).stream(),LeavingSettings.SPECS.stream()).toList();
  public record Change(Object value,Long expectedVersion,String reason){}
  public record Decision(UUID proposalId,String decision,String note){}
  private final Db db;

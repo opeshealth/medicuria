@@ -1,5 +1,6 @@
 "use client";
 /** The drawn screens of the patient portal that no service feeds yet, or that only summarise the others: My care, Family access, Reports, Notifications and Help. */
+import {DateInput} from "../ui/DateInput";
 import {useState} from "react";
 import {Users} from "lucide-react";
 import {Bars,Btn,Card,DrawnForm,Empty,FormField,Head,Ico,Kv,ListCard,Pill} from "./portal-kit";
@@ -50,7 +51,7 @@ function ProxyAskDialog({c,open,onClose,onSent}:{c:Ctx;open:boolean;onClose:()=>
    <FormField label={x.relationship} required><input required maxLength={60} autoComplete="off" value={f.rel} onChange={e=>set("rel")(e.target.value)}/></FormField>
    <FormField label={x.evidence} required><input required maxLength={160} autoComplete="off" value={f.evidence} onChange={e=>set("evidence")(e.target.value)}/></FormField>
    <FormField label={fr?"Peut voir":"May see"} required><select value={f.see} onChange={e=>set("see")(e.target.value)}>{MAY_SEE.map((m,i)=><option key={i} value={String(i)}>{fr?m[1]:m[0]}</option>)}</select></FormField>
-   <FormField label={fr?"Jusqu’au":"Until"} required error={err||undefined}><input type="date" required value={f.until} onChange={e=>set("until")(e.target.value)}/></FormField>
+   <FormField label={fr?"Jusqu’au":"Until"} required error={err||undefined}><DateInput type="date" required value={f.until} onChange={e=>set("until")(e.target.value)}/></FormField>
   </DrawnForm></Dw20>
  </InFrontDialog>;
 }

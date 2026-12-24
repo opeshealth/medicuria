@@ -26,7 +26,10 @@ test("no drawn nurse control is switched off for want of a service",()=>{
  assert.doesNotMatch(st,/disabled=\{!real\}/,"stock status tabs are on");
  const dr=read("apps/web/components/nursing/NurseDoctorOrders.tsx");
  assert.match(dr,/onChip=\{setChip\}/,"Repeats hourly is pressable");
- assert.match(dr,/why\.row\.kind==="med"\)\{setWhy\(null\);setBad\(""\);setToast\(NOT_CONNECTED\[L\]/,"Cannot do on a medicine says nothing was saved");
+ // Since V1165 "Cannot do" on a medicine is told to the doctor; the form closes only when the server has the report, and the answer is always said.
+ assert.match(dr,/why\.row\.kind==="med"\)\{[\s\S]{0,400}?await tellTheDoctor\(cmds\.id\("cannot-med",inputs\)/,"Cannot do on a medicine tells the doctor");
+ assert.match(dr,/if\(sent==="delivered"\|\|sent==="kept"\)\{cmds\.done\("cannot-med",inputs\);setWhy\(null\);/,"the form stays open when the report was not taken");
+ assert.match(dr,/setToast\(DOCTOR_REPORT_TEXT\[L\]\[sent\]/,"the person reads what became of the report");
  const sm=read("apps/web/components/nursing/NurseSamples.tsx");
  assert.match(sm,/id="ns-sc"[^>]*value=\{f\.com\}/,"the collection comment can be typed");
 });

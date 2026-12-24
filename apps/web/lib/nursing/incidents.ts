@@ -19,6 +19,13 @@ export const INCIDENT_DETAIL_KEYS=["affectedPerson","sequenceOfEvents","injuryAf
 export type IncidentDetailKey=typeof INCIDENT_DETAIL_KEYS[number];
 export type IncidentDetails={[K in IncidentDetailKey]:string|null};
 const DETAIL_MAX:Record<IncidentDetailKey,number>={affectedPerson:200,sequenceOfEvents:2000,injuryAfter:1000,vitalsAfter:500,examinedBy:200,whoWasTold:300,contributingFactors:1000,prevention:1000};
+/** Refusals that carry their own words. doctor_incident_reporting_off: the hospital switched off m10.doctor.mayReportIncidents
+ *  (owner decision 2026-12-21), so a doctor may not report incidents or read their own reports until an administrator turns it on. */
+export const INCIDENT_REFUSALS:Readonly<Record<string,{en:string;fr:string}>>={
+ doctor_incident_reporting_off:{en:"This hospital has switched off incident reporting by doctors. Ask an administrator, or tell the ward manager.",fr:"Cet hôpital a désactivé le signalement d’incidents par les médecins. Demandez à un administrateur, ou informez le chef de service."},
+};
+/** The words for a refusal code, or null when the code has no words of its own. */
+export function incidentRefusal(code:string|undefined,lang:"en"|"fr"):string|null{const w=code?INCIDENT_REFUSALS[code]:undefined;return w?w[lang]:null;}
 export type IncidentResult={ok:true;data:Record<string,unknown>;status:number}|{ok:false;error:string;status:number};
 
 export const INCIDENT_CATEGORIES:ReadonlyArray<{code:IncidentCategory;en:string;fr:string}>=[
@@ -51,17 +58,16 @@ export function incidentBody(input:{encounterId?:string|null;category:string;sev
  {ok:true;body:Record<string,unknown>}|{ok:false;field:"category"|"severity"|"description"} {
  if(!isIncidentCategory(input.category))return {ok:false,field:"category"};
  if(!isIncidentSeverity(input.severity))return {ok:false,field:"severity"};
- const description=input.description.trim().slice(0,2000);
- if(description.length<minDescription)return {ok:false,field:"description"};
- // the service refuses control characters, so a multi-line answer is sent as one line
+ // the service refuses control characters, so a multi-line text is sent as one line
  const line=(v:string|null|undefined,max:number)=>typeof v==="string"&&v.trim()?v.replace(/\s*[\r\n]+\s*/g,"; ").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,max):undefined;
- const opt=(v:string|null|undefined,max:number)=>typeof v==="string"&&v.trim()?v.trim().slice(0,max):undefined;
+ const description=line(input.description,2000)??"";
+ if(description.length<minDescription)return {ok:false,field:"description"};
  return {ok:true,body:{commandId,...(input.encounterId?{encounterId:input.encounterId.toLowerCase()}:{}),category:input.category,severity:input.severity,description,
-  ...(opt(input.immediateAction,1000)?{immediateAction:opt(input.immediateAction,1000)}:{}),
-  ...(opt(input.place,120)?{place:opt(input.place,120)}:{}),
+  ...(line(input.immediateAction,1000)?{immediateAction:line(input.immediateAction,1000)}:{}),
+  ...(line(input.place,120)?{place:line(input.place,120)}:{}),
   ...(input.occurredAt&&Number.isFinite(Date.parse(input.occurredAt))?{occurredAt:input.occurredAt}:{}),
-  ...(opt(input.witness,200)?{witness:opt(input.witness,200)}:{}),
-   ...(opt(input.whyItHappened,1000)?{whyItHappened:opt(input.whyItHappened,1000)}:{}),
+  ...(line(input.witness,200)?{witness:line(input.witness,200)}:{}),
+   ...(line(input.whyItHappened,1000)?{whyItHappened:line(input.whyItHappened,1000)}:{}),
   ...Object.fromEntries(INCIDENT_DETAIL_KEYS.map(k=>[k,line(input.details?.[k],DETAIL_MAX[k])]).filter(([,v])=>v)),
   ...(input.hideReporter?{hideReporter:true}:{})}};
 }
@@ -83,11 +89,11 @@ export async function incidentsCall(method:"GET"|"POST",route:string,body?:unkno
   return {ok:false,status:res.status,error:typeof o.code==="string"?o.code:typeof o.error==="string"?o.error:"request_failed"};
  }catch{return {ok:false,error:"incidents_unavailable",status:0};}
 }
-export async function listIncidents(scope:IncidentScope):Promise<{rows:IncidentRow[]|null;failed:boolean;/** HTTP status of a refused or failed read. */status?:number}>{
+export async function listIncidents(scope:IncidentScope):Promise<{rows:IncidentRow[]|null;failed:boolean;/** HTTP status of a refused or failed read. */status?:number;/** refusal code of a failed read */error?:string}>{
  // The service scope is mine|unit; the drawn open/closed tabs filter the unit list by status here.
  const svcScope=scope==="mine"?"mine":"unit";
  const r=await incidentsCall("GET","reports",undefined,"scope="+svcScope+"&limit=100");
- if(!r.ok)return {rows:null,failed:true,status:r.status};
+ if(!r.ok)return {rows:null,failed:true,status:r.status,error:r.error};
  const items=Array.isArray(r.data.incidents)?r.data.incidents:null;
  if(!items)return {rows:null,failed:true};
  const str=(v:unknown)=>typeof v==="string"?v:"";

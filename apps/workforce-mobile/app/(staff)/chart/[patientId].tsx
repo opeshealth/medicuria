@@ -10,24 +10,21 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Polyline, Text as SvgText } from 'react-native-svg';
 import { Button, Watermark } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
-import { useT, type G8Strings } from '../../../src/i18n/g8';
+import { useT } from '../../../src/i18n/g8';
 import { Avatar, ICON, IconButton, T, sexAge } from '../../../src/g8/console';
 import { getChart, getResults, type Chart, type LabResult } from '../../../src/g8/api';
+import { currentRequestLanguage } from '../../../src/api/client';
+import { flagText, useConsultText } from '../../../src/consult/text';
+import { patientOrders, type MedOrder } from '../../../src/medOrders/api';
+import { useMedOrdersText } from '../../../src/medOrders/text';
+import { showAs } from '../../../src/drawn/wire/util';
 
-const date = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' }) : '');
-
-function flagWord(f: unknown, t: G8Strings): string {
-  const s = String(f ?? '').toLowerCase();
-  if (s.includes('crit') || s === 'hh' || s === 'll') return t.critical;
-  if (s.startsWith('h')) return t.high;
-  if (s.startsWith('l')) return t.low;
-  return t.normal;
-}
+const date = (iso?: string | null) => (iso ? showAs(iso, { day: '2-digit', month: 'short', year: 'numeric' }, currentRequestLanguage()) : '');
 
 type Point = { at: string; value: number; flag: string };
 
 /** One series per analyte (numeric values only), oldest first; longest series first. */
-function series(results: LabResult[], t: G8Strings) {
+function series(results: LabResult[], lang: 'en' | 'fr') {
   const map = new Map<string, Point[]>();
   for (const r of results) {
     const at = r.released_at ?? r.resulted_at ?? '';
@@ -35,7 +32,7 @@ function series(results: LabResult[], t: G8Strings) {
       const n = typeof v === 'number' ? v : Number((v as { value?: unknown })?.value ?? v);
       if (!Number.isFinite(n)) continue;
       const name = Object.keys(r.result ?? {}).length > 1 ? `${r.test?.name ?? ''} · ${k}` : (r.test?.name ?? k);
-      map.set(name, [...(map.get(name) ?? []), { at, value: n, flag: flagWord(r.flags?.[k], t) }]);
+      map.set(name, [...(map.get(name) ?? []), { at, value: n, flag: flagText(r.flags?.[k], lang) }]);
     }
   }
   return [...map.entries()]
@@ -91,14 +88,19 @@ export default function PatientChart() {
   const { width } = useWindowDimensions();
   const tablet = width >= 768;
   const [chart, setChart] = useState<Chart | null>(null);
-  const [results, setResults] = useState<LabResult[]>([]);
+  const ct = useConsultText();
+  const mt = useMedOrdersText();
+  // null = could not be read: said as such, never shown as "none".
+  const [results, setResults] = useState<LabResult[] | null>([]);
+  const [orders, setOrders] = useState<MedOrder[] | null>([]);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [c, r] = await Promise.all([getChart(patientId), getResults(patientId).catch(() => [] as LabResult[])]);
+      const [c, r, o] = await Promise.all([getChart(patientId), getResults(patientId).catch(() => null), patientOrders(patientId).catch(() => null)]);
       setChart(c);
       setResults(r);
+      setOrders(o && o.filter((x) => x.status !== 'DRAFT'));
       setError(null);
     } catch {
       setError(t.loadError);
@@ -107,7 +109,7 @@ export default function PatientChart() {
 // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
 
-  const trends = useMemo(() => series(results, t), [results, t]);
+  const trends = useMemo(() => series(results ?? [], ct.lang), [results, ct.lang]);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/(staff)/doctor-queue' as never));
   const bg = highContrast ? '#FFFFFF' : palette.glacier;
 
@@ -130,10 +132,11 @@ export default function PatientChart() {
         {chart.visits.length ? chart.visits.map((v, i) => {
           const dx = v.diagnoses.find((d) => d.primary) ?? v.diagnoses[0];
           const others = v.diagnoses.filter((d) => d !== dx);
+          const lost = v.notRead.map((k) => `${k === 'notes' ? t.notes : t.dr.diagnosis}: ${ct.notLoaded}`);
           const dot = highContrast ? '#000000' : i === 0 ? palette.techBlue : palette.softSteel;
           return (
             <View key={String(v.id)} style={{ flexDirection: 'row', gap: 14 }} accessible
-              accessibilityLabel={[date(v.date), v.department, dx ? `${dx.code} ${dx.title}` : v.chief_complaint, `${t.ticket} ${v.ticket}`].filter(Boolean).join(', ')}>
+              accessibilityLabel={[date(v.date), v.department, dx ? `${dx.code} ${dx.title}` : v.chief_complaint, `${t.ticket} ${v.ticket}`, ...lost].filter(Boolean).join(', ')}>
               <View style={{ alignItems: 'center' }}>
                 <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: dot, marginTop: 4 }} />
                 <View style={{ width: 2, flex: 1, backgroundColor: palette.silverMist }} />
@@ -145,29 +148,32 @@ export default function PatientChart() {
                 </T>
                 {dx && v.chief_complaint ? <T size={13} color={palette.slate}>{v.chief_complaint}</T> : null}
                 {others.length ? <T size={13} color={palette.slate}>{others.map((d) => `${d.code} ${d.title}`).join(' · ')}</T> : null}
+                {lost.map((x) => <T key={x} size={13} color={palette.danger}>{x}</T>)}
               </View>
             </View>
           );
         }) : <T size={14} color={palette.slate}>{t.noVisits}</T>}
       </View>
+      {chart.visits.some((v) => v.notRead.length) ? <Button label={t.retry} variant="secondary" onPress={load} /> : null}
     </Section>
   );
 
   const trendCard = (
     <Section title={t.trends}>
       {trends.length ? trends.slice(0, 3).map((s) => <TrendChart key={s.name} name={s.name} pts={s.pts} />)
-        : <T size={14} color={palette.slate}>{t.noResults}</T>}
+        : <T size={14} color={results ? palette.slate : palette.danger}>{results ? t.noResults : ct.notLoaded}</T>}
+      {results ? null : <Button label={t.retry} variant="secondary" onPress={load} />}
     </Section>
   );
 
   const meds = (
     <Section title={t.medicines}>
-      {chart.medicines.length ? chart.medicines.map((m, i) => (
-        <T key={i} size={14} color={palette.nightNavy}>
-          <T size={14} weight="semibold" color={palette.nightNavy}>{m.drug}</T>
-          {m.directions ? ` · ${m.directions}` : ''}{m.days_left != null ? ` · ${m.days_left} ${t.daysLeft}` : ''}
+      {orders?.length ? orders.map((m) => (
+        <T key={m.orderId} size={14} color={palette.nightNavy}>
+          <T size={14} weight="semibold" color={palette.nightNavy}>{m.medication ?? '—'}</T> · {mt.v[m.status] ?? m.status}
         </T>
-      )) : <T size={14} color={palette.slate}>{t.noMedicines}</T>}
+      )) : <T size={14} color={orders ? palette.slate : palette.danger}>{orders ? t.noMedicines : ct.notLoaded}</T>}
+      {orders ? null : <Button label={t.retry} variant="secondary" onPress={load} />}
     </Section>
   );
 

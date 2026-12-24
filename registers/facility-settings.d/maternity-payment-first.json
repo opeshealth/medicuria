@@ -1,0 +1,108 @@
+[
+ {
+  "key": "workflowRules.maternity.payment_before_visit",
+  "module": "M10",
+  "labelEn": "An antenatal visit is paid before it starts",
+  "labelFr": "Une consultation prénatale est payée avant de commencer",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/maternity.payment_before_visit",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision, 23 December 2026: \"Make them configurable\"; off as shipped, so the care is charged when it is recorded. On: it is charged at the arrival or when it is planned, and its start waits for the payment. Never waits: an admitted woman, an emergency, a woman in labour, and what an insurer, a credit or an exemption covers. When billing does not answer the care goes on. Recording a visit or a birth is never refused because of money. Enforced by the service and the database (V1396). Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "On: the arrival of the woman puts the visit on the bill, and the visit starts once it is paid; a person may go on with a recorded reason. Off (default): the visit is charged when it is recorded.",
+  "helpFr": "Activé : l'arrivée de la patiente met la visite sur la facture, et la visite commence une fois payée ; une personne peut continuer avec un motif enregistré. Désactivé (défaut) : la visite est facturée quand elle est notée.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "maternity_payment_before_visit",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "maternity.payment_before_visit"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.maternity.payment_before_planned_birth",
+  "module": "M10",
+  "labelEn": "A planned birth is paid before the woman is received for it",
+  "labelFr": "Un accouchement prévu est payé avant l'accueil de la patiente",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/maternity.payment_before_planned_birth",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision, 23 December 2026: \"Make them configurable\"; off as shipped, so the care is charged when it is recorded. On: it is charged at the arrival or when it is planned, and its start waits for the payment. Never waits: an admitted woman, an emergency, a woman in labour, and what an insurer, a credit or an exemption covers. When billing does not answer the care goes on. Recording a visit or a birth is never refused because of money. Enforced by the service and the database (V1396). Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "On: a planned birth is on the bill at once, and the woman is received for it once it is paid. A labour or a birth under way never waits. Off (default): the birth is charged when it is recorded.",
+  "helpFr": "Activé : un accouchement prévu est aussitôt sur la facture, et la patiente est accueillie une fois payé. Un travail ou un accouchement en cours n'attend jamais. Désactivé (défaut) : l'accouchement est facturé quand il est noté.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "maternity_payment_before_planned_birth",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "maternity.payment_before_planned_birth"
+    }
+   }
+  }
+ }
+]

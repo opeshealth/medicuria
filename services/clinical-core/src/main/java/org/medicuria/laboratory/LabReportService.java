@@ -61,7 +61,7 @@ public final class LabReportService {
 
  /**
   * Amendment of the LATEST report of an order. At least one result of the amended report must have been replaced by a VERIFIED amendment (amend + verify run on
-  * the result first, which closes the replaced result AMENDED; a value corrected twice before the new report is released counts too); the new version contains the order's current verified results. The original report row and its result links are untouched.
+  * the result first, which closes the replaced result AMENDED; a value corrected twice before the new report is released counts too), or a line left empty at the release must have a verified value since; the new version contains the order's current verified results. The original report row and its result links are untouched.
   */
  public Result amend(TrustedAccessContext a, UUID command, UUID reportId, String reasonCode, String note, Lineage m31, Instant now) {
   String ref = k.guard(a, "lab:amend");
@@ -79,7 +79,9 @@ public final class LabReportService {
    LabOrderService.lockPanel(c, a, (UUID) p[0]);
    if (one(c, "SELECT 1 FROM lab_reports WHERE amends_report_id = ?", r -> 1, reportId) != null) throw new Refused("report_already_exists");
    Integer replaced = one(c, "SELECT count(*)::int FROM lab_results o JOIN lab_report_results rr ON rr.tenant_id=o.tenant_id AND rr.facility_id=o.facility_id AND rr.result_id=o.result_id WHERE rr.report_id = ? AND o.status = 'AMENDED'", r -> r.getInt(1), reportId);
-   if (replaced == null || replaced == 0) throw new Refused("no_verified_amendment");
+   // A line that was empty at the release (V1213) and measured later also needs a new report version; otherwise its verified value would never reach the doctor.
+   boolean late = one(c, "SELECT 1 FROM lab_results o WHERE o.order_id = ? AND o.status = 'VERIFIED' AND o.amends_result_id IS NULL AND NOT EXISTS (SELECT 1 FROM lab_report_results rr WHERE rr.tenant_id=o.tenant_id AND rr.facility_id=o.facility_id AND rr.report_id = ? AND rr.result_id=o.result_id) LIMIT 1", r -> 1, p[0], reportId) != null;
+   if ((replaced == null || replaced == 0) && !late) throw new Refused("no_verified_amendment");
    if (one(c, "SELECT 1 FROM lab_results WHERE order_id = ? AND status = 'ENTERED' LIMIT 1", r -> 1, p[0]) != null) throw new Refused("results_incomplete");
    List<UUID> results = currentVerified(c, (UUID) p[0]);
    UUID id = UUID.randomUUID();
@@ -89,6 +91,7 @@ public final class LabReportService {
     a.tenantId(), a.facilityId(), id, command, p[0], p[1], p[2], version, reportId, reasonCode, note == null ? null : note.strip(), link.documentId(), link.documentVersion(), link.contentDigest(), a.actorId(), now, asSupervisor);
    for (UUID rid : results) exec(c, "INSERT INTO lab_report_results (tenant_id,facility_id,report_id,result_id) VALUES (?,?,?,?)", a.tenantId(), a.facilityId(), id, rid);
    k.outbox(c, a, "lab_report", id, version, "lab.report.amended", command, Map.of("reportId", id.toString(), "amendsReportId", reportId.toString(), "orderId", p[0].toString(), "patientId", p[1].toString(), "recipientId", p[2].toString()));
+   LabReadyNotices.corrected(c, k, a, (UUID) p[0], (UUID) p[1], (UUID) p[2], version, command);
    k.audit(c, a, ref, command, "lab.report.amend", "lab_report", reportId, id, d);
    return new Result(id, false);
   });
@@ -108,9 +111,9 @@ public final class LabReportService {
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.report.acknowledge", d);
    if (done != null) return new Result(done, true);
-   Object[] p = one(c, "SELECT order_id, patient_id FROM lab_reports WHERE report_id = ?", r -> new Object[]{r.getObject(1, UUID.class), r.getObject(2, UUID.class)}, reportId);
+   Object[] p = one(c, "SELECT order_id, patient_id, recipient_id FROM lab_reports WHERE report_id = ?", r -> new Object[]{r.getObject(1, UUID.class), r.getObject(2, UUID.class), r.getObject(3, UUID.class)}, reportId);
    if (p == null) throw new Refused("not_found");
-   k.checkPatient(c, a, (UUID) p[1]);
+   k.checkOrderReader(c, a, (UUID) p[1], (UUID) p[2]);
    if (one(c, "SELECT 1 FROM lab_reports WHERE amends_report_id = ?", r -> 1, reportId) != null) throw new Refused("report_superseded");
    if (one(c, "SELECT 1 FROM lab_report_acknowledgements WHERE report_id = ?", r -> 1, reportId) != null) return new Result(reportId, true);
    exec(c, "INSERT INTO lab_report_acknowledgements (tenant_id,facility_id,report_id,command_id,patient_id,acknowledged_by,acknowledged_at,note) VALUES (?,?,?,?,?,?,?,?)",
@@ -124,15 +127,22 @@ public final class LabReportService {
  public List<Map<String, Object>> forOrder(TrustedAccessContext a, UUID orderId) {
   k.guard(a, "lab:read");
   return k.tx(c -> {
-   UUID patient = one(c, "SELECT patient_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), orderId);
-   if (patient == null || !inScope(a, patient)) throw new Refused("not_found");
+   UUID[] who = one(c, "SELECT patient_id, ordering_clinician_id FROM lab_orders WHERE order_id = ?", r -> new UUID[]{r.getObject(1, UUID.class), r.getObject(2, UUID.class)}, orderId);
+   if (who == null || !mayReadOrder(c, a, who[0], who[1])) throw new Refused("not_found");
+   UUID patient = who[0];
    List<Map<String, Object>> reports = query(c, "SELECT p.report_id,p.report_version,p.amends_report_id,p.amendment_reason_code,p.amendment_note,p.m31_document_id,p.m31_document_version,p.m31_content_digest,p.released_by,p.released_at,"
     + "k.acknowledged_by,k.acknowledged_at,k.note FROM lab_reports p LEFT JOIN lab_report_acknowledgements k ON k.tenant_id = p.tenant_id AND k.facility_id = p.facility_id AND k.report_id = p.report_id WHERE p.order_id = ? ORDER BY p.report_version",
     LabRows.map("reportId", "reportVersion", "amendsReportId", "amendmentReasonCode", "amendmentNote", "m31DocumentId", "m31DocumentVersion", "m31ContentDigest", "releasedBy", "releasedAt", "acknowledgedBy", "acknowledgedAt", "acknowledgementNote"), orderId);
-   for (var rep : reports)
+   for (var rep : reports) {
+    // Lines of the ordered tests that this report version has no value for (V1213): every reader shows and prints them as "Not reported".
+    rep.put("notReported", query(c, "SELECT i.test_code, u.a FROM lab_order_items i JOIN lab_config_versions v ON v.tenant_id=i.tenant_id AND v.facility_id=i.facility_id AND v.config_id=i.test_config_id "
+     + "CROSS JOIN LATERAL unnest(v.required_analytes) WITH ORDINALITY u(a,n) WHERE i.order_id = ? AND NOT EXISTS (SELECT 1 FROM lab_report_results x JOIN lab_results r ON r.tenant_id=x.tenant_id AND r.facility_id=x.facility_id AND r.result_id=x.result_id "
+     + "WHERE x.report_id = ? AND r.test_code=i.test_code AND r.analyte_code=u.a) ORDER BY i.test_code, u.n", LabRows.map("testCode", "analyteCode"), orderId, UUID.fromString((String) rep.get("reportId"))));
     rep.put("resultIds", query(c, "SELECT result_id FROM lab_report_results WHERE report_id = ? ORDER BY result_id", r -> r.getObject(1).toString(), UUID.fromString((String) rep.get("reportId"))));
+   }
    // Names for the signature lines of the printed report; null when the person is not in the staff register.
    LabOrderService.putStaffNames(c, reports, "releasedBy", "releasedByName", "acknowledgedBy", "acknowledgedByName");
+   if (!reports.isEmpty()) org.medicuria.persistence.RecordReadAudit.write(c, a, patient, "lab_result:read");
    return reports;
   });
  }

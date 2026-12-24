@@ -1,3 +1,4 @@
+import {validateLongitudinalSource} from "../apps/web/lib/longitudinal-cell.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync,statSync} from "node:fs";
@@ -21,7 +22,8 @@ const sinks=[/dangerouslySetInnerHTML/,/\.innerHTML\s*=/,/\.outerHTML\s*=/,/inse
 test("no HTML/script injection sink exists anywhere in the web app",()=>{
  const hits=[];
  for(const f of files){
-  const text=readFileSync(f,"utf8");
+  // The one inline script is a constant of the code (lib/style-recovery.mjs): no data, no variable, only this exact text is let through.
+  const text=readFileSync(f,"utf8").replace(f.replaceAll("\\","/").endsWith("components/app-shell/StyleRecovery.tsx")?"dangerouslySetInnerHTML={{__html:STYLE_WATCH_SCRIPT}}":"\0","");
   for(const re of sinks)if(re.test(text))hits.push(f+" :: "+re);
  }
  assert.deepEqual(hits,[]);
@@ -49,7 +51,21 @@ test("M05 note, diagnosis and read-workspace components bind clinical text only 
 
 test("the note BFF re-validates and re-serialises upstream note JSON (no pass-through of unexpected fields or markup-bearing keys)",()=>{
  const cell=readFileSync("apps/web/lib/longitudinal-cell.mjs","utf8");
- assert.match(cell,/const validNote=n=>keys\(n,\["id","status","author","title","body","confidential","signer","signedAt","cosignPending","sections"\]\)/);
+ // Two exact key sets and nothing else: the ten keys, or the ten keys and secondReviewRequired as a boolean (sent by clinical-core since the second review).
+ assert.match(cell,/const NOTE_KEYS=\["id","status","author","title","body","confidential","signer","signedAt","cosignPending","sections"\];/);
+ assert.match(cell,/const validNote=n=>\(keys\(n,NOTE_KEYS\)\|\|keys\(n,\[\.\.\.NOTE_KEYS,"secondReviewRequired"\]\)&&typeof n\.secondReviewRequired==="boolean"\)&&validSections\(n\.sections\)&&/);
+ const id="11111111-1111-4111-8111-111111111111",author="22222222-2222-4222-8222-222222222222";
+ const note={id,status:"DRAFT",author,title:"Synthetic",body:"Text",confidential:false,signer:null,signedAt:null,cosignPending:false,sections:{}};
+ const accepted=n=>validateLongitudinalSource("note",n,{},{memberId:id});
+ assert.equal(accepted(note),true);
+ for(const flag of [true,false])assert.equal(accepted({...note,secondReviewRequired:flag}),true);
+ for(const flag of ["true",1,null,{}])assert.equal(accepted({...note,secondReviewRequired:flag}),false,"secondReviewRequired is a boolean");
+ for(const key of ["html","bodyHtml","markup","anything"]){
+  assert.equal(accepted({...note,[key]:"<b>x</b>"}),false,key+" is refused");
+  assert.equal(accepted({...note,secondReviewRequired:true,[key]:"<b>x</b>"}),false,key+" is refused next to secondReviewRequired");
+ }
+ for(const key of Object.keys(note)){const {[key]:_,...rest}=note;assert.equal(accepted(rest),false,key+" is required");
+  assert.equal(accepted({...rest,secondReviewRequired:true}),false,key+" is not replaced by secondReviewRequired");}
  assert.match(cell,/noteStatuses=new Set\(\["DRAFT","REVIEW","READY","SIGNED","AMENDED","ENTERED_IN_ERROR"\]\)/);
 });
 

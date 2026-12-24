@@ -9,7 +9,7 @@
  * of the drawing is shown.
  */
 import {useState,type ReactNode} from "react";
-import {CalendarDays,Check,Save,type LucideIcon} from "lucide-react";
+import {CalendarDays,Check,ChevronDown,Save,type LucideIcon} from "lucide-react";
 import {facilityToday} from "../../../../lib/facility-profile";
 import {Btn,Ic,Unread,cx,fill,type Lang} from "./Kit";
 
@@ -21,7 +21,7 @@ export type GenericScreen={en:string;fr:string;lineEn:string;lineFr:string;icon:
  list?:{cols:readonly {en:string;fr:string}[];actionEn:string;actionFr:string}};
 const MONTHS={en:["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],fr:["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."]};
 const dayWords=(lang:Lang,iso:string)=>{const [y,m,d]=iso.split("-").map(Number);return (iso===facilityToday()?(lang==="fr"?"Aujourd’hui, ":"Today, "):"")+d+" "+MONTHS[lang][(m||1)-1]+" "+y;};
-const WHY={en:"Not connected yet: this drawn screen is not wired to its service in this round.",fr:"Pas encore relié : cet écran dessiné n’est pas encore branché sur son service."};
+const WHY={en:"Not available yet: this page cannot save or show its lists yet.",fr:"Pas encore disponible : cette page ne peut pas encore enregistrer ni afficher ses listes."};
 
 /** children: the first screen's own content (a list wired to its service), shown when the chosen screen has no drawn form or list here. */
 export function GenericDrawn({item,icon,screens,sub,onSub,lang,children,wired,actions}:{item:{en:string;fr:string};icon:LucideIcon;screens:readonly GenericScreen[];sub:number;onSub:(n:number)=>void;lang:Lang;children?:ReactNode;wired?:Record<number,WiredList>;/** The page buttons, drawn under the title at the right (.mc-actions). */actions?:ReactNode}){
@@ -34,9 +34,10 @@ export function GenericDrawn({item,icon,screens,sub,onSub,lang,children,wired,ac
   <header className={cx.head} aria-labelledby="gd-title">
    <span className={cx.headTile} aria-hidden="true"><Ic icon={icon}/></span>
    <div className={cx.headText}><h1 id="gd-title">{fr?item.fr:item.en}</h1><p className={cx.g}>{(fr?v.fr:v.en)===(fr?item.fr:item.en)?(fr?v.lineFr:v.lineEn):(fr?v.fr:v.en)+" · "+(fr?v.lineFr:v.lineEn)}</p></div>
-   <label className={cx.f}><span className={cx.why}>{fr?"Jour affiché":"Day shown"}</span>
-    <span aria-hidden="true"><Ic icon={CalendarDays}/></span>
-    <input type="date" className={cx.in} value={day} max={facilityToday()} title={dayWords(lang,day)}
+   {/* The drawn button "Today, 4 Dec 2026": the browser's date box lies invisible over it, as on the doctor's home, so its calendar opens. */}
+   <label className={cx.day}><Ic icon={CalendarDays}/><span className={cx.why}>{fr?"Jour affiché":"Day shown"}</span>
+    <span aria-hidden="true" suppressHydrationWarning>{dayWords(lang,day)}</span><Ic icon={ChevronDown}/>
+    <input type="date" value={day} max={facilityToday()} title={dayWords(lang,day)} onClick={e=>{try{e.currentTarget.showPicker?.();}catch{/* the browser opens its own */}}}
      onChange={e=>{const v=e.target.value;setDay(/^\d{4}-\d{2}-\d{2}$/.test(v)?v:facilityToday());}}/></label>
   </header>
   {actions}
@@ -53,7 +54,7 @@ export function GenericDrawn({item,icon,screens,sub,onSub,lang,children,wired,ac
    </form>}
    {v.list&&<section className={cx.card} aria-labelledby="gd-list">
     <div className={cx.cardHead}><h2 className={cx.h2} id="gd-list"><span className={cx.h2Icon} aria-hidden="true"><Ic icon={v.icon}/></span>{fr?v.fr:v.en}{w?.phase==="ready"?" ("+w.rows.length+")":""}</h2>
-     <span className={cx.f}><input className={cx.in+" "+cx.search} type="search" aria-label={fr?"Chercher un patient ou un n° de dossier":"Search patient or MRN"} placeholder={fr?"Rechercher un patient ou un n° de dossier":"Search patient or MRN"} disabled={!w} value={q} onChange={e=>setQ(e.target.value)}/></span></div>
+     <span className={cx.f}><input className={cx.in+" "+cx.search} type="search" aria-label={fr?"Chercher un patient ou un n° de dossier":"Search patient or MRN"} placeholder={fr?"Chercher un patient ou un n° de dossier":"Search patient or MRN"} disabled={!w} value={q} onChange={e=>setQ(e.target.value)}/></span></div>
     {w&&<p className={cx.showing} aria-live="polite">{fill(fr?"Affichage de {a} à {b} sur {n}":"Showing {a}–{b} of {n}",{a:w.rows.length?1:0,b:w.rows.length,n:w.rows.length})}</p>}
     {w&&<Unread phase={w.phase} lang={lang} what={w.what}/>}
     <table className={cx.tb+" list-rows"}><caption className={cx.why}>{fr?v.fr:v.en}</caption>

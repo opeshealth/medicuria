@@ -11,7 +11,7 @@ public final class RegistrationCommandIssuer {
  RegistrationCommandIssuer(byte[] secret,SecureRandom random){if(secret==null||secret.length<32||allSame(secret))throw new IllegalArgumentException("Weak secret");this.secret=secret.clone();this.random=Objects.requireNonNull(random);}
  private UUID fresh(){byte[] b=new byte[16];random.nextBytes(b);b[6]=(byte)((b[6]&15)|0x40);b[8]=(byte)((b[8]&63)|0x80);java.nio.ByteBuffer q=java.nio.ByteBuffer.wrap(b);return new UUID(q.getLong(),q.getLong());}
  public RegistrationCommand issue(TrustedAccessContext actor,RegistrationDraft draft,Instant now){
-  if(actor==null||draft==null||now==null||!draft.plausibleAt(LocalDate.ofInstant(now,ZoneOffset.UTC)))throw new IllegalArgumentException("Invalid issuance context");
+  if(actor==null||draft==null||now==null||!draft.plausibleAt(org.medicuria.safety.HospitalDay.of(actor,now)))throw new IllegalArgumentException("Invalid issuance context");
   return new RegistrationCommand(fresh(),fresh(),fresh(),RegistrationFingerprint.sign(secret,actor.tenantId(),actor.facilityId(),draft),draft,now);
  }
 }

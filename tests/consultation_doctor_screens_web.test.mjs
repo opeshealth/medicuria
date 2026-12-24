@@ -52,8 +52,8 @@ test("one filled action per row, chosen by the ticket's state and by who started
 });
 
 test("every queue action is one repeatable command, and a lost reply offers Try again with the kept command",()=>{
- assert.match(queue,/queueCommand\(entry,action,newIntentKey\(\),why\)/);
- assert.match(queue,/sameCommand\(last\.command,entry,action,why\)\?last\.command/);
+ assert.match(queue,/queueCommand\(entry,action,newIntentKey\(\),why,pointId,seen\)/);
+ assert.match(queue,/sameCommand\(last\.command,entry,action,why,pointId\)\?last\.command/);
  assert.match(queue,/sendQueueCommand\(command,body=>postQueueAction\(command\.entryId,body\)\)/);
  assert.match(queue,/function tryAgain\(\)\{const last=kept\.current;if\(last\)void send\(last\.entry,last\.command\);\}/);
  assert.doesNotMatch(queue+chart,/expectedRevision:/,"no screen builds a queue action by hand");
@@ -91,7 +91,8 @@ test("the list of own consultations uses the platform list with one worded, icon
 // Attend with its word only and More as the three dots (its word kept for assistive technology).
 test("the doctor's queue is the platform's patient list: plain name, drawn acuity pills, the state under the waiting time, the shared buttons",()=>{
  assert.match(queue,/<table className=\{"list-rows "\+q\.table\}>/);
- assert.doesNotMatch(queue,/colState/,"no status column in the drawing");
+ // The drawn later stages (tests sent, results) have their own State column; the queue of waiting patients has none.
+ assert.equal(queue.match(/\{t\.colState\}/g).length,2,"a State column (its heading and its cell) in the later stages only");
  assert.match(queue,/e\.state==="CALLED"&&<small className=\{q\.sub\}><PhoneCall aria-hidden="true"\/>\{t\.CALLED\}<\/small>/,"a called patient is said under the waiting time");
  assert.match(queue,/<td data-label=\{t\.colPatient\} data-primary="">/);
  assert.doesNotMatch(queue,/patientLink|<Link[^>]*>\{patientLabel/,"the name is plain text, as in the other patient lists");
@@ -131,7 +132,7 @@ test("while the pointer or the focus is in the list a refresh moves no row, and 
  // Finish opens the shared question; only its confirmation sends COMPLETE.
  assert.match(queue,/pressed=\{busy===key\("COMPLETE"\)\} blocked=\{blocked\("COMPLETE"\)\} onPress=\{\(\)=>setFinishing\(e\)\}>\{t\.complete\}<\/RowButton>/);
  assert.match(queue,/<FinishConsultationDialog open=\{finishing!==null\} where="queue" /);
- assert.match(queue,/onConfirm=\{\(\)=>\{if\(finishing\)act\(finishing,"COMPLETE"\);\}\}/);
+ assert.match(queue,/onConfirm=\{seen=>\{if\(finishing\)act\(finishing,"COMPLETE",undefined,undefined,seen\);\}\}/);
  assert.doesNotMatch(queue,/press\(event,e,"COMPLETE"\)/);
  assert.match(queue,/if\(event\.detail<=1\)act\(entry,action\)/,"the second click of a double-click is not a second action");
  assert.doesNotMatch(queue,/RETURN_TO_WAITING|"REQUEUE"/,"no action the contract does not have");

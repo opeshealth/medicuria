@@ -2,7 +2,7 @@
  * and a code with no entry (for example a code of a facility's own approved list) is shown as it is. */
 import type {Lang} from "./pages";
 const C:Record<string,[string,string]>={
- SYNTHETIC:["Synthetic (test)","Synthétique (essai)"],REAL:["Real data","Données réelles"],
+ SYNTHETIC:["Not real data","Données non réelles"],REAL:["Real data","Données réelles"],
  disabled:["Disabled","Désactivé"],ohn_event:["OHN events","Événements OHN"],health_exchange_v1:["Health exchange v1","Échange de santé v1"],
  STATUTORY:["Legal obligation","Obligation légale"],CONSENT:["Consent","Consentement"],
  committed_local:["Saved locally","Enregistré localement"],queued:["Waiting to send","En attente d'envoi"],transmitting:["Sending","Envoi en cours"],retry_scheduled:["Retry scheduled","Nouvel essai prévu"],

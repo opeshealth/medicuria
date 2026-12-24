@@ -18,8 +18,8 @@ export function validSegments(parts:unknown):parts is string[]{
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 /** Drawn registers of drawing 17 (V500): one screen's list, one case's steps, a new case, a drawn step. */
-const registerRead=new RegExp("^(register-settings|registers/(rworklist|rprep|raccept|rhandover|rfollow)|register-steps/"+uuid+")$");
-const registerWrite=new RegExp("^(register-create|register-setting-propose|register-step/"+uuid+"|register-setting-decision/"+uuid+")$");
+const registerRead=new RegExp("^(hospitals|register-settings|registers/(rworklist|rprep|raccept|rhandover|rfollow)|register-steps/"+uuid+")$");
+const registerWrite=new RegExp("^(hospital-add|hospital-change/"+uuid+"|register-create|register-setting-propose|register-step/"+uuid+"|register-setting-decision/"+uuid+")$");
 export function policy(method:"GET"|"POST",route:string){
  if(method==="GET"?registerRead.test(route):registerWrite.test(route))return true;
  return method==="GET"?route==="list"||route==="page"||route==="my-totals"||route==="received"||route===evidenceList||route===evidenceSettings||reads.test(route):
@@ -29,6 +29,9 @@ const suffixes:Record<string,string>={detail:"",history:"/history",links:"/links
 export function upstreamRoute(route:string){
  const base="/api/v1/referrals";
  if(route==="list"||route==="create")return base;
+ // The hospitals patients are referred to (V568): read and add by who refers, corrected by the administrator (the service checks).
+ if(route==="hospitals"||route==="hospital-add")return base+"/registers/hospitals";
+ if(route.startsWith("hospital-change/")&&registerWrite.test(route))return base+"/registers/hospitals/"+route.slice("hospital-change/".length);
  if(route==="register-create")return base+"/registers/cases";
  if(route==="register-settings")return base+"/registers/settings";
  if(route==="register-setting-propose")return base+"/registers/settings/proposals";
@@ -51,7 +54,8 @@ export function upstreamRoute(route:string){
  m=route.match(new RegExp("^action/("+uuid+")/([a-z]+)$"));
  return m?base+"/"+m[1]+"/"+m[2]:null;
 }
-const ALLOWED_GET=new Set(["limit","status","after"]);
+// patient: one patient's referrals, for the page read only.
+const ALLOWED_GET=new Set(["limit","status","after","patient"]);
 export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,route?:string){
  if(method==="POST")return search.size===0?new URLSearchParams():null;
  if(route===evidenceSettings)return search.size===0?new URLSearchParams():null;
@@ -80,6 +84,11 @@ export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,route?:st
   const v=search.get("status")!;
   if(!STATUSES.includes(v))return null;
   out.set("status",v);
+ }
+ if(search.has("patient")){
+  const v=search.get("patient")!;
+  if(route!=="page"||!new RegExp("^"+uuid+"$","i").test(v))return null;
+  out.set("patient",v.toLowerCase());
  }
  if(search.has("after")){
   const v=search.get("after")!;

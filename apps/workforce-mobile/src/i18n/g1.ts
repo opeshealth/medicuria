@@ -1,3 +1,4 @@
+/** Words of the menu, the lock and sign-out in English and French. */
 import { useA11y } from '../a11y/A11yProvider';
 
 const en = {

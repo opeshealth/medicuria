@@ -38,6 +38,23 @@ export function sellingUnitLabel(formulation, lang) {
   return fr ? `vendu par lot de ${u.size} ${c.plural.fr}` : `sold per pack of ${u.size} ${c.plural.en}`;
 }
 
+/**
+ * What a typed quantity means in packs: "2 × box of 14 (28 in all)". Prescribing, dispensing and stock all count packs as listed, so a tablet
+ * count typed by mistake shows itself ("14 × box of 14 (196 in all)"). Empty while the quantity is not a number above zero, or when the medicine
+ * carries no pack note: nothing is guessed. A note that is not understood is repeated as written.
+ */
+export function quantityInPacks(quantity, formulation, lang) {
+  const typed = String(quantity ?? "").trim(), raw = String(formulation ?? "").trim(), q = Number(typed), fr = lang === "fr";
+  if (!/^\d+(?:\.\d+)?$/.test(typed) || !(q > 0)) return "";
+  const n = fr ? String(q).replace(".", ",") : String(q), u = sellingUnit(raw);
+  if (!u) return /^pack\s+(?!not stated)\S/i.test(raw) ? `${n} × ${raw}` : "";
+  const c = CONTAINERS[u.container], lot = fr ? "lot" : "pack";
+  if (u.size === 1) return `${n} × ${c[fr ? "fr" : "en"]}`;
+  const pack = c.box ? `${c[fr ? "fr" : "en"]} ${fr ? "de" : "of"} ${u.size}` : `${lot} ${fr ? "de" : "of"} ${u.size} ${c.plural[fr ? "fr" : "en"]}`;
+  const all = Math.round(q * u.size * 10000) / 10000;
+  return `${n} × ${pack} (${fr ? String(all).replace(".", ",") : all} ${fr ? "au total" : "in all"})`;
+}
+
 /** A medicine name followed by its selling unit. */
 export function withSellingUnit(name, formulation, lang) {
   const label = sellingUnitLabel(formulation, lang);

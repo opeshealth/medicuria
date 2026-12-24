@@ -20,7 +20,7 @@ def migrations():
 class Contract(unittest.TestCase):
     def test_every_order_verb_is_in_the_spec(self):
         verbs = re.search(r"ORDER_CMD=Pattern\.compile\(P\+\"orders/\(\"\+U\+\"\)/\(([a-z|\-]+)\)", HANDLER).group(1).split("|")
-        self.assertEqual(len(verbs), 8)
+        self.assertEqual(len(verbs), 10)
         for verb in verbs:
             self.assertIn("/api/v1/medication/orders/{orderId}/" + verb, SPEC["paths"], verb)
 

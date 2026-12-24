@@ -1,3 +1,7 @@
+/**
+ * Local preview server of the deployment manager. It listens on this computer only unless told otherwise, and opens no session without a bootstrap
+ * credential.
+ */
 import {createHash, randomBytes, timingSafeEqual} from "node:crypto";
 import {execFileSync} from "node:child_process";
 import {mkdtempSync, rmSync, writeFileSync} from "node:fs";

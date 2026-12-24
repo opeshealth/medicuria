@@ -91,6 +91,34 @@ final class ConsultationVisitOpenerPgIntegrationTest {
   return SafetyPgFixture.count("SELECT count(*) FROM medicuria_longitudinal_events_quarantine WHERE facility_id=? AND encounter_id=? AND action=?",f.fac,visit,action);
  }
 
+ private long responsibleFor(UUID visit,TrustedAccessContext who)throws Exception{
+  return SafetyPgFixture.count("SELECT count(*) FROM encounter_worklist_index WHERE encounter_id=? AND responsible_clinician=?",visit,who.actorId());
+ }
+
+ /** A visit without a responsible clinician refuses a discharge plan: started from the queue, it could never be closed. */
+ @Test void theDoctorWhoStartsIsResponsibleAndCanCloseTheVisit()throws Exception{
+  UUID visit=opener(DAY).open(doctor,UUID.randomUUID(),patient,null,tick());
+  assertEquals(1,responsibleFor(visit,doctor));
+  command(visit,"encounter.submit_discharge_plan",Map.of("plan","Synthetic plan"));
+  command(visit,"encounter.authorize_discharge",Map.of("authority","Synthetic responsible doctor"));
+  assertEquals(ClinicalCaseCore.Stage.DISCHARGED,stored(visit).stage());
+ }
+
+ @Test void aColleagueWhoContinuesTheVisitDoesNotReplaceTheResponsibleDoctor()throws Exception{
+  UUID visit=opener(DAY).open(doctor,UUID.randomUUID(),patient,null,tick());
+  var colleague=SafetyPgFixture.seeing(f.who(CAPS),patient);
+  assertEquals(visit,opener(DAY).open(colleague,UUID.randomUUID(),patient,visit,tick()));
+  assertEquals(1,responsibleFor(visit,doctor));
+  assertEquals(1,recorded(visit,"encounter.assign_clinician"));
+ }
+
+ @Test void aStarterWhoMayNotAssignOpensTheVisitWithoutAResponsibleDoctor()throws Exception{
+  var starter=SafetyPgFixture.seeing(f.who(Set.of("encounter.provision","encounter.write","encounter.read")),patient);
+  UUID visit=opener(DAY).open(starter,UUID.randomUUID(),patient,null,tick());
+  assertEquals(ClinicalCaseCore.Stage.ACTIVE,stored(visit).stage());
+  assertEquals(0,recorded(visit,"encounter.assign_clinician"));
+ }
+
  @Test void aTicketWithoutAVisitOpensItsOwnAndLeavesItActive()throws Exception{
   UUID ticket=UUID.randomUUID();
   UUID visit=opener(DAY).open(doctor,ticket,patient,null,tick());
@@ -145,7 +173,8 @@ final class ConsultationVisitOpenerPgIntegrationTest {
   UUID ticket=UUID.randomUUID();
   // A reuse window of zero: the visit is used because the ticket names it, not because it was touched recently.
   assertEquals(onTicket,opener(Duration.ZERO).open(doctor,ticket,patient,onTicket,tick()));
-  assertEquals(revision,stored(onTicket).revision());
+  assertEquals(revision+1,stored(onTicket).revision(),"only the responsible doctor is added");
+  assertEquals(1,responsibleFor(onTicket,doctor));
   assertEquals(1,visitsOf(patient));
   assertEquals(0,SafetyPgFixture.count("SELECT count(*) FROM encounter_worklist_index WHERE encounter_id=?",ConsultationVisitOpener.visitFor(ticket)));
  }
@@ -154,7 +183,7 @@ final class ConsultationVisitOpenerPgIntegrationTest {
   UUID open=activeVisit();
   long revision=stored(open).revision();
   assertEquals(open,opener(DAY).open(doctor,UUID.randomUUID(),patient,null,tick()));
-  assertEquals(revision,stored(open).revision());
+  assertEquals(revision+1,stored(open).revision(),"only the responsible doctor is added");
   assertEquals(1,visitsOf(patient));
  }
 
@@ -237,7 +266,9 @@ final class ConsultationVisitOpenerPgIntegrationTest {
   // One check-in and one activation, whichever of the two made each.
   assertEquals(1,recorded(expected,"encounter.checkin"));
   assertEquals(1,recorded(expected,"encounter.activate"));
-  assertEquals(2,stored(expected).revision());
+  // And one responsible doctor.
+  assertEquals(1,recorded(expected,"encounter.assign_clinician"));
+  assertEquals(3,stored(expected).revision());
  }
 
  @Test void anotherFacilityNeitherReadsNorContinuesThisFacilitysVisit()throws Exception{
@@ -257,7 +288,7 @@ final class ConsultationVisitOpenerPgIntegrationTest {
   // This facility's visit is as it was, and remains its only one.
   assertEquals(revision,stored(visit).revision());
   assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM encounter_worklist_index WHERE facility_id=? AND patient_id=?",f.fac,patient));
-  assertEquals(2,SafetyPgFixture.count("SELECT count(*) FROM medicuria_longitudinal_events_quarantine WHERE facility_id=? AND patient_id=?",f.fac,patient));
+  assertEquals(3,SafetyPgFixture.count("SELECT count(*) FROM medicuria_longitudinal_events_quarantine WHERE facility_id=? AND patient_id=?",f.fac,patient));
  }
 
  @Test void theReuseWindowSettingIsAWholeNumberOfHoursFromZeroToSevenHundredAndTwenty(){

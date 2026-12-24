@@ -37,4 +37,31 @@ class ResponsePolicyTest {
         "https://id.example\n/x", "https://*.example/x", "http://id.example/x"})
       assertThrows(IllegalArgumentException.class, () -> config(bad), bad);
   }
+
+  @Test void onlyThePagesOwnScriptMayRun() throws Exception {
+    String policy = SignInServer.contentSecurityPolicy(config("https://oidc.hospital.example/staff-signin-return"));
+    var script = java.util.regex.Pattern.compile("<script>(.*?)</script>", java.util.regex.Pattern.DOTALL);
+    for (String page : new String[] {Pages.signIn("en", "s", "c", "", null), Pages.first("fr", "c", 6, java.util.Map.of()), Pages.newPin("en", "c", 6, java.util.Map.of()),
+        Pages.recoverCode("fr", "c", 6, 10, java.util.Map.of()), Pages.message("fr", "T", "<script>alert(1)</script>")}) {
+      var m = script.matcher(page);
+      assertTrue(m.find(), page);
+      String hash = java.util.Base64.getEncoder().encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(m.group(1).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+      assertTrue(policy.contains("; script-src 'sha256-" + hash + "'; "), policy);
+      assertFalse(m.find(), "one script only");
+    }
+    assertFalse(policy.contains("script-src 'unsafe-inline'"), policy);
+  }
+
+  @Test void aPersonOnAPhoneCanSeeWhatTheyTypedAndIsNeverLeftWithoutANextStep() {
+    for (String page : new String[] {Pages.signIn("en", "s", "c", "", null), Pages.first("en", "c", 6, java.util.Map.of()), Pages.newPin("en", "c", 6, java.util.Map.of()),
+        Pages.changePin("en", "c", 6, "", java.util.Map.of()), Pages.recoverCode("en", "c", 6, 10, java.util.Map.of())}) {
+      assertTrue(page.contains("id=\"show\" hidden") && page.contains("Show what I typed"), page);
+      assertTrue(page.contains("name=\"lang\" value=\"en\""), "the form keeps the language for a page opened too long ago");
+    }
+    assertTrue(Pages.first("fr", "c", 6, java.util.Map.of()).contains("Afficher ma saisie"));
+    assertTrue(Pages.message("fr", "T", "B").contains("href=\"/login?lang=fr\"") && Pages.message("fr", "T", "B").contains("Recommencer"));
+    assertTrue(Pages.done("en", "T", "B").contains("href=\"/\"") && Pages.done("en", "T", "B").contains("Back to Medicuria"));
+    for (String page : new String[] {Pages.signIn("fr", "s", "c", "", null), Pages.first("fr", "c", 6, java.util.Map.of())})
+      assertFalse(page.contains("dentifiant d\u2019agent") || page.contains("provisoire"), "the words of the slip: matricule, mot de passe \u00e0 usage unique");
+  }
 }

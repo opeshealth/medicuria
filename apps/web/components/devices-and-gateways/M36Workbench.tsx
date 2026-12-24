@@ -1,9 +1,11 @@
 "use client";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
+import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
-import {Badge,Button,FacilityDateTimeInput,Field as KitField,FormActions,FormError,FormSection,InFrontDialog,InFrontDisclosure,Panel,RequiredNote,SearchFilterBar,StateMessage,TabList,TabPanel,WorklistTable,useInFrontAwareConfirm,type Column} from "../dashboards/kit";
+import {facilityInputToIso,Badge,Button,FacilityDateTimeInput,Field as KitField,FormActions,FormError,FormSection,InFrontDialog,InFrontDisclosure,Panel,RequiredNote,SearchFilterBar,StateMessage,TabList,TabPanel,WorklistTable,useInFrontAwareConfirm,type Column} from "../dashboards/kit";
 import {PatientPicker,usePatientIdentities} from "../shared-pickers/pickers";
 import {personName,statusTone,word} from "../integrations/labels";
 import {useStaffNames} from "../notes/use-staff-names";
@@ -111,7 +113,7 @@ type Shared={t:Dict;lang:Locale};
 function loadState(status:number):Load{return status===401?"signin":status===403?"forbidden":"error";}
 function Field({lang,label,value,onChange,type="text",required=false}:{lang:Locale;label:string;value:string;onChange:(v:string)=>void;type?:string;required?:boolean}){
  if(type==="datetime-local")return <KitField lang={lang} label={label} required={required}><FacilityDateTimeInput lang={lang} required={required} value={value} onChange={onChange}/></KitField>;
- return <KitField lang={lang} label={label} required={required}><input autoComplete="off" spellCheck={false} type={type}
+ return <KitField lang={lang} label={label} required={required}><DateInput autoComplete="off" spellCheck={false} type={type}
   value={value} onChange={e=>onChange(e.target.value)}/></KitField>;
 }
 /** Device names come from the device list; an identifier is never shown. */
@@ -125,6 +127,7 @@ function useList(route:string|null,query?:Record<string,string|number>){
  const reload=useCallback(async()=>{
   if(!route){setRows([]);setState("ready");return;}
   const r=await api<Row[]>("GET",route,{query:JSON.parse(key)});
+  if(r.status===401){setState(stayOpen("ready","signin"));return;}
   if(!r.ok){setRows([]);setState(loadState(r.status));return;}
   setRows(r.data);setState("ready");
  },[route,key]);
@@ -332,7 +335,7 @@ function Associations({t,lang}:Shared){
   <Gate list={devs} t={t} lang={lang}>
    {!devs.rows.length?<Panel title={t.assocNew}><StateMessage kind="empty" message={t.noActive}/></Panel>:
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
-    const when_=start?new Date(start):null;
+    const when_=start?new Date(facilityInputToIso(start)):null;
     if(!uuid.test(devId)||!uuid.test(patient)||!ref.test(loc)||!when_||Number.isNaN(when_.getTime())){r.setNotice(t.invalid);return;}
     void r.run("associations",{deviceId:devId,patientRef:patient,locationRef:loc,startsAt:when_.toISOString()});}}>
     <RequiredNote lang={lang}/>

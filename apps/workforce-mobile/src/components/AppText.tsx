@@ -1,3 +1,4 @@
+/** The one text component: type scale, font and the person's text size. */
 import React from 'react';
 import { StyleSheet, Text, TextProps, TextStyle } from 'react-native';
 import { useA11y } from '../a11y/A11yProvider';

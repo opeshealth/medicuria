@@ -1,0 +1,6 @@
+.root{display:grid;gap:12px}
+.root p{margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.tag{display:inline-block;padding:2px 8px;border:1px solid var(--info-border);border-radius:999px;background:var(--info-bg);color:var(--info)}
+.tag[data-kind="paid"]{background:var(--success-bg);color:var(--success);border-color:var(--success-border)}
+.tag[data-kind="unpaid"],.tag[data-kind="price"]{background:var(--warning-bg);color:var(--warning);border-color:var(--warning-border)}

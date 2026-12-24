@@ -1,0 +1,26 @@
+[
+ {
+  "key": "m13.handover.witnessJobs",
+  "module": "M13",
+  "labelEn": "Jobs that may witness a controlled medicine at the pharmacy",
+  "labelFr": "Emplois qui peuvent être témoins d'un médicament contrôlé à la pharmacie",
+  "type": "LIST",
+  "default": ["jobnurse", "jobtriagenurse", "jobtheatrenurse", "jobwardmanager", "jobpharmacist", "jobdoctor", "jobspecialistdoctor", "jobsurgeon", "jobanaesthetist"],
+  "allowed": "job accounts of init/job-access.catalog, separated by commas. The witness itself is not a setting: a controlled medicine always has one.",
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M13-S04",
+  "permission": "m29:settings_manage",
+  "effect": "after_restart",
+  "basis": "A controlled medicine is handed over in front of a second registered person. Any nurse, pharmacist or doctor may be that person, so a hospital with one pharmacist can still work. They confirm with their own staff ID and PIN.",
+  "state": "gap",
+  "clinical": true,
+  "gapEn": "Set at installation as MEDICURIA_SIGNIN_PHARMACY_WITNESS_JOBS on the sign-in service; it applies when that service restarts. No settings screen yet.",
+  "gapFr": "Défini à l'installation par MEDICURIA_SIGNIN_PHARMACY_WITNESS_JOBS sur le service de connexion ; s'applique au redémarrage de ce service. Pas encore d'écran de paramètres.",
+  "web": {
+   "read": ""
+  }
+ }
+]

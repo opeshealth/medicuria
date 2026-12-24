@@ -4,6 +4,7 @@
 // sees the patients of those beds under "My patients". The server checks the permission; without it the list answers 403 and only a
 // message is shown. No patient identifier is put in a URL.
 import {CalendarClock,RefreshCw,UserCheck,UserMinus,Users} from "lucide-react";
+import {BedMark} from "../ui/BedMark";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {bff} from "../../lib/clinical-bff";
 import {serverMessage} from "../../lib/clinical/server-message";
@@ -36,7 +37,7 @@ const TEXT={
 
 const iso=(d:Date)=>d.toISOString().replace(/\.\d{3}Z$/,"Z");
 
-export function NurseAssignmentsPanel({wardId,beds,lang}:{wardId:string;beds:AssignableBed[];lang:Lang}){
+export function NurseAssignmentsPanel({wardId,beds,lang,onChanged}:{wardId:string;beds:AssignableBed[];lang:Lang;/** Told after an assignment was saved or ended. */onChanged?:()=>void}){
  const t=TEXT[lang];
  const profile=useFacilityProfile();
  const staff=useStaffDirectory();
@@ -77,7 +78,7 @@ export function NurseAssignmentsPanel({wardId,beds,lang}:{wardId:string;beds:Ass
   const r=await bff<{assignmentId:string}>("beds","POST","nurse-assignments/"+wardId,{idempotencyKey:commandId,body:{commandId,nurseId:nurse,bedId:bed||null,shiftStart:start,shiftEnd:end}});
   setBusy(false);
   if(!r.ok){setNotice({kind:"error",text:message(r.error)});return;}
-  delete intents.current[intent];setNotice({kind:"ok",text:t.done});setNurse("");setBed("");reload();
+  delete intents.current[intent];setNotice({kind:"ok",text:t.done});setNurse("");setBed("");reload();onChanged?.();
  };
  const finish=async(a:Assignment)=>{
   if(busy)return;
@@ -88,7 +89,7 @@ export function NurseAssignmentsPanel({wardId,beds,lang}:{wardId:string;beds:Ass
   const r=await bff<{ended:boolean}>("beds","POST","nurse-assignment-end/"+a.assignmentId,{idempotencyKey:commandId,body:{commandId,reason:reason.trim()}});
   setBusy(false);
   if(!r.ok){setNotice({kind:"error",text:message(r.error)});return;}
-  delete intents.current[intent];setEnding(null);setReason("");setNotice({kind:"ok",text:t.ended});reload();
+  delete intents.current[intent];setEnding(null);setReason("");setNotice({kind:"ok",text:t.ended});reload();onChanged?.();
  };
 
  if(list.phase==="denied")return <StateMessage kind="denied" message={t.denied} lang={lang}/>;
@@ -105,7 +106,7 @@ export function NurseAssignmentsPanel({wardId,beds,lang}:{wardId:string;beds:Ass
    :<td data-action><button type="button" className={"button-secondary b "+styles.endButton} onClick={()=>{setEnding(a.assignmentId);setReason("");}}><UserMinus aria-hidden="true"/><span>{t.endEarly}</span></button></td>}
  </tr>;
  const table=(rows:Assignment[],label:string)=><div className="list-rows-wrap"><table className="list-rows" aria-label={label}>
-  <thead><tr><th scope="col">{t.nurse}</th><th scope="col">{t.bed}</th><th scope="col">{t.shift}</th><th scope="col"><span className="visually-hidden">{t.action}</span></th></tr></thead>
+  <thead><tr><th scope="col">{t.nurse}</th><th scope="col"><BedMark/>{t.bed}</th><th scope="col">{t.shift}</th><th scope="col"><span className="visually-hidden">{t.action}</span></th></tr></thead>
   <tbody>{rows.map(row)}</tbody></table></div>;
 
  return <div className="cx-card" data-nurse-assignments>

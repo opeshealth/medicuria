@@ -33,7 +33,6 @@ function validUuid(s){return typeof s==="string"&&UUID.test(s);}
 function jwtAudience(a,needed){
  return typeof a==="string"?a===needed:Array.isArray(a)&&a.length>0&&a.length<=8&&a.every(x=>typeof x==="string")&&a.includes(needed);
 }
-function objectClaim(o,k){return Object.prototype.hasOwnProperty.call(o,k)?o[k]:undefined;}
 
 /**
  * Verify against *trusted, independently fetched* issuer JWKS.
@@ -67,7 +66,7 @@ export function verifyOperationsJwt(token,{issuer,audience,jwks,now=Date.now(),e
     payload.medicuria_grant_expires>epoch+900||
     payload.medicuria_grant_expires>payload.exp)deny("grant_expired");
  const grants=payload.medicuria_permissions;
- if(!Array.isArray(grants)||!grants.length||grants.length>128||
+ if(!Array.isArray(grants)||!grants.length||grants.length>512||
     !grants.every(p=>typeof p==="string"&&PERM.test(p))||
     new Set(grants).size!==grants.length)deny("grant_denied");
  if(!jwks||!Array.isArray(jwks.keys)||jwks.keys.length>50)deny("jwks_unavailable");

@@ -1,6 +1,6 @@
 # Observations and vitals
 
-**State:** Partly built. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built; not accepted. Checked against the code on 23 December 2026. Critical limits are entered by the hospital. How the work goes, step by step: [workflow page](../../workflows/02-queue-and-triage.md). All modules: [module table](README.md).
 
 ## Purpose
 
@@ -33,19 +33,24 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (10 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `m06.observationPolicy` | Observation plausibility policy | none (entered at installation) |
-| `m06.onDutyRole` | On-duty team (Notifications role) | `"M06_ON_DUTY_TEAM"` |
-| `m06.alertTemplate` | Notifications message template | `"M06_CRITICAL_OBSERVATION"` |
-| `m06.reminderMinutes` | Minutes before an open alert is sent again | `15` |
-| `m06.retryMaxSeconds` | Longest wait between delivery attempts, in seconds | `120` |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `m06.alertTemplate` | M37 message template | `M06_CRITICAL_OBSERVATION` | Yes |
+| `m06.observationPolicy` | Observation plausibility policy | none (entered by the hospital) | Yes |
+| `m06.onDutyRole` | On-duty team (M37 role) | `M06_ON_DUTY_TEAM` | Yes |
+| `m06.reminderMinutes` | Minutes before an open alert is sent again | `15` | Yes |
+| `m06.retryMaxSeconds` | Longest wait between delivery attempts, in seconds | `120` | Yes |
+| `observation.device_readings_must_be_verified` | Device readings must be verified | Off | Yes |
+| `observation.device_verification.second_person` | A change of the device-reading rule needs a second person | Off | Yes |
+| `workflowRules.observation.alert_second_person` | Another person must acknowledge a critical measurement | Off | Yes |
+| `workflowRules.observation.policy_second_person` | Another person must approve a critical limit | Off | Yes |
+| `workflowRules.observation.verification_second_person` | Another person must verify a measurement | Off | Yes |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | A quarantined observation is resolved by a second person | `workflowRules.observations.quarantine_second_person` | Off | hardcoded | Shortest real path. |
 | An early-warning alert is acknowledged by someone other than the nurse who raised it | `workflowRules.observations.ack_differs_from_raiser` | Off | hardcoded | The raising nurse often escalates. |
@@ -58,13 +63,12 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Partly built. Observation code (about 1,200 lines), 4 migrations, governance contract.
+- Service: clinical-core. Contract: 2 files, 28 operations, 20 with a described answer.
 - Acceptance: 0 of 41 items in `registers/acceptance/modules/observations-and-vitals.json` are verified. Engineering accepted: no.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
 - Alerts depend on a notification template and an on-duty role being configured.
-- Quarantine resolution and alert acknowledgement are hardcoded second-person rules (see Settings).
 
 ## Open decisions for the owner
 
@@ -77,7 +81,7 @@ None recorded.
 | Module ID | M06 |
 | File stem | observations-and-vitals |
 | Issue #71 gate | not gated |
-| Contracts (`contracts/openapi/`) | medicuria-m040506-restricted-v1.json, medicuria-m06-observation-governance-v1.json |
+| Contracts (`contracts/openapi/`) | `medicuria-m040506-restricted-v1.json`, `medicuria-m06-observation-governance-v1.json` |
 | Screens | M06-S01, M06-S02, M06-S03, M06-S04, M06-S05 |
 | Requirement IDs (`registers/acceptance/specifications/observations-and-vitals.json`) | M06-SPEC-LIFECYCLE, M06-UX-PERSONAS, M06-UX-WORKFLOW, M06-S01-FIELDS, M06-S01-ACTION, M06-S02-FIELDS, M06-S02-ACTION, M06-S03-FIELDS, M06-S03-ACTION, M06-S04-FIELDS, M06-S04-ACTION, M06-S05-FIELDS, M06-S05-ACTION, M06-UX01, M06-UX02, M06-UX03, M06-UX04, M06-UX05, M06-UX06, M06-UX07, M06-UX08, M06-UX09, M06-UX10, M06-ARCH-001 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | none |

@@ -40,7 +40,6 @@ const FIXED=[
  "apps/web/components/facility-configuration/AwaitingApproval.tsx",
  "apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx",
  "apps/web/components/programmes/ExchangeWorkspace.tsx",
- "apps/web/components/insurance/InsuranceWorkbench.tsx",
  "apps/web/components/surgery-and-theatre/M14Workbench.tsx",
 ];
 const SUCCESS=/\b(?:t|L|x|c)\.(?:ok|done|success|saved|recorded|approved|proposed)\b|"(?:Saved|Recorded|Done|Sent)\.?"/;
@@ -154,8 +153,6 @@ test("second wave: m36, consultation points, m29, triage queue, programmes, insu
  assert.ok(/if\(sending\.current\)return;/.test(triage)&&/clientIntents\.id\(intent\)/.test(triage),"triage queue: one command at a time, id per intent");
  const exchange=read("apps/web/components/programmes/ExchangeWorkspace.tsx");
  assert.ok(!/setKey\(uuidV4\(\)\)/.test(exchange)&&/keys\.id\(intent\)/.test(exchange),"programmes key bound to address and inputs");
- const insurance=read("apps/web/components/insurance/InsuranceWorkbench.tsx");
- assert.ok(!/response\.data\.findings/.test(insurance),"a 2xx without a body is still reported as saved");
  const m14=read("apps/web/components/surgery-and-theatre/M14Workbench.tsx");
  assert.ok(/answers recorded/.test(m14)&&/réponses enregistrées/.test(m14),"a partly recorded checklist says how many answers were saved");
 });

@@ -4,11 +4,12 @@
  * history), with every drawn form. It reads through the programmes BFF where a service exists (lib/programmes/drawn/connectors.ts) and otherwise keeps the
  * drawn layout and says "Not connected: <reason>"; it never shows a sample row. Colours come from the stored status.
  */
+import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import Link from "next/link";
-import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import {Download,Eye,Paperclip,Pencil,Plus,Printer,Search} from "lucide-react";
 import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
-import {SPEC,type Screen,type Step} from "../../../lib/programmes/drawn/spec.generated.ts";
+import {SPEC,type Step} from "../../../lib/programmes/drawn/spec.generated.ts";
 import {WHY_ATTACH,WHY_CORRECT,connectorOf,stateLabel,stepWrite,whyNoCreate,whyNoRead,whyNoStep,type Item} from "../../../lib/programmes/drawn/connectors.ts";
 import {canCreate,csvOf,fieldLabel,pick,searchText,showValue,stateCounts,stepLabel,stepsFor,titleField,type Lang} from "../../../lib/programmes/drawn/logic.ts";
 import {canOpen,hrefOf,type RoleId} from "../../../lib/programmes/drawn/routes.ts";
@@ -21,6 +22,7 @@ import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {iconOf} from "./icons";
 import {Card,Crumb,Empty,Head,Kv,NotConnected,Pill,ReadNotice,Timeline,cx} from "./parts";
 import {Frame} from "./Frame";
+import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {FormDrawer,type FormSpec} from "./FormDrawer";
 import {recordDoc,registerDoc} from "./docs";
 import {useRegisterRead} from "./useRead";
@@ -60,18 +62,22 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
  const read=useRegisterRead(allowed?id:null);
  const conn=connectorOf(id);
  const [tab,setTab]=useState("All"),[q,setQ]=useState(""),[sort,setSort]=useState("");
- const [form,setForm]=useState<FormSpec|null>(null),[said,setSaid]=useState("");
+ const [form,setForm]=useState<FormSpec|null>(null);
+ const said=useSavedNotice(),say=said.say;
  const preview=usePreview(lang);
  const keys=useRef(intentIds()).current;
  const item=recordKey?read.items.find(x=>x.id===recordKey)??null:null;
  const history=useCaseHistory(id,item);
- const say=useCallback((m:string)=>{setSaid(m);window.setTimeout(()=>setSaid(""),4000);},[]);
  useEffect(()=>{setTab("All");setQ("");setSort("");},[id]);
 
  const cols=s.f.slice(0,3);
  const titleOf=(r:Item)=>showValue(titleField(s),r.v[titleField(s).k],lang,w);
  const stepsOf=(r:Item)=>known?stepsFor(s,r.st,role):s.acts.filter(a=>a.from.includes(r.st));
  const may=known?canCreate(s,role):!!s.create;
+ // Presentation only (the service still refuses with second_person_required): a second-person step is shown disabled to the person who
+ // created the record, unless the hospital allowed one person for this row (single_person_allowed stamped on it).
+ const me=useCurrentStaff();
+ const selfBlocked=(a:Step,r:Item)=>a.second&&!!me&&String(r.raw.createdBy??"")===me&&r.raw.singlePersonAllowed!==true;
 
  const sendWrite=(step:Step,r:Item)=>async(vals:Record<string,string>):Promise<string|null>=>{
   const wr=stepWrite(id,step.id);
@@ -87,7 +93,10 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
  };
  const openStep=(step:Step,r:Item)=>{
   const wr=stepWrite(id,step.id),usable=!!wr&&(!wr.when||wr.when(r));
-  setForm({title:stepLabel(step,lang),fields:[],confirm:step.confirm,reason:step.reason,submit:stepLabel(step,lang),
+  // Some services refuse a step without a written reason even where the drawing does not flag one. The connector's body says so by
+  // returning nothing when the reason is empty; then the form asks for it ("Reason or note") instead of the step being refused.
+  const needsWhy=usable&&!!wr&&wr.body({},r)===null&&wr.body({why:"?"},r)!==null;
+  setForm({title:stepLabel(step,lang),fields:[],confirm:step.confirm,reason:step.reason||needsWhy,submit:stepLabel(step,lang),
    intro:titleOf(r),notConnected:usable?null:whyNoStep(id)[lang==="en"?0:1],send:sendWrite(step,r)});
  };
  const openCreate=()=>{
@@ -143,12 +152,12 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
    <Crumb label={title} href={back} id={item.ref||item.id}/>
    <Head icon={s.icon} title={titleOf(item)} sub={item.ref||undefined}>
     <Pill st={item.st} lang={lang}/>
-    {acts.map((a,i)=>{const I2=iconOf(a.icon);return <button key={a.id} type="button" className={cx(i?"button-secondary":"button-primary","b")} onClick={()=>openStep(a,item)}><I2 aria-hidden="true"/><span>{stepLabel(a,lang)}</span></button>;})}
+    {acts.map((a,i)=>{const I2=iconOf(a.icon);const own=selfBlocked(a,item);return <button key={a.id} type="button" className={cx(i?"button-secondary":"button-primary","b")} onClick={()=>openStep(a,item)} disabled={own} title={own?w.anotherPerson:undefined}><I2 aria-hidden="true"/><span>{stepLabel(a,lang)}</span></button>;})}
     {may&&<button type="button" className="button-secondary b" onClick={()=>openCorrect(item)}><Pencil aria-hidden="true"/><span>{w.correct}</span></button>}
-    <button type="button" className="button-secondary b" onClick={()=>preview.open(recordDoc(s,item,lang))}><Printer aria-hidden="true"/><span>{w.print}</span></button>
+    <button type="button" className="button-secondary b" onClick={()=>preview.open(recordDoc(s,item,lang,history))}><Printer aria-hidden="true"/><span>{w.print}</span></button>
     {detailedLink}
    </Head>
-   {said&&<p className={css.busy} role="status">{said}</p>}
+   <SavedNotice notice={said} className={css.busy}/>
    <Card title={w.details}><Kv rows={[[w.state,<Pill key="s" st={item.st} lang={lang}/>],...s.f.map(f=>[fieldLabel(f,lang),showValue(f,item.v[f.k],lang,w)] as [string,string])]}/></Card>
    <Card title={w.attachments} extra={<button type="button" className="button-secondary b" onClick={openAttach}><Paperclip aria-hidden="true"/><span>{w.attach}</span></button>}><Empty text={w.noFile}/></Card>
    <Card title={w.history}>{CASE_SCREENS.includes(id)
@@ -166,13 +175,13 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
   </Head>
   {!conn&&<NotConnected lang={lang} why={why}/>}
   <ReadNotice phase={read.phase} lang={lang} retry={read.reload}/>
-  {said&&<p className={css.busy} role="status">{said}</p>}
+  <SavedNotice notice={said} className={css.busy}/>
   <div className="cx-card">
    {kinds.length>0&&<div className="cx-chips" role="group" aria-label={w.state}>
     {["All",...kinds.map(k=>k[0])].map(k=><button key={k||"-"} type="button" aria-pressed={tab===k} onClick={()=>setTab(k)}>
      {k==="All"?w.all:stateLabel(k,lang).text}<em>{k==="All"?read.items.length:kinds.find(x=>x[0]===k)?.[1]}</em></button>)}</div>}
    <div className="cx-bar fil">
-    <label className="cx-search"><Search aria-hidden="true"/><input value={q} onChange={e=>setQ(e.target.value)} placeholder={w.search} aria-label={w.search}/></label>
+    <label className="cx-search"><Search aria-hidden="true"/><input value={q} onChange={e=>setQ(e.target.value)} placeholder={w.search} aria-label={lang==="en"?"Search":"Chercher"}/></label>
     <label className="fsel">{w.sort}<select value={sort} onChange={e=>setSort(e.target.value)}><option value="">{w.asListed}</option><option value="name">{w.byName}</option></select></label>
     <span className="cx-count" aria-live="polite">{shown.length} / {read.items.length}</span>
    </div>
@@ -184,7 +193,7 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
       <td data-l={w.state}><div><Pill st={r.st} lang={lang}/></div></td>
       <td data-l={w.open}><div><Link className="button-secondary b" href={hrefOf(id,r.id)}><Eye aria-hidden="true"/><span>{w.open}</span></Link>
        {first&&FI&&<button type="button" className="button-primary b" onClick={()=>openStep(first,r)}><FI aria-hidden="true"/><span>{stepLabel(first,lang)}</span></button>}</div></td></tr>;})}</tbody></table></div>
-   :read.phase==="ready"?<Empty text={read.items.length?w.nothingHere:w.nothingYet}/>:null}
+   :read.phase==="ready"?<Empty text={w.nothingHere}/>:null}
   </div>
   {toolRow}
   {form&&<FormDrawer spec={form} lang={lang} onClose={()=>setForm(null)}/>}{preview.node}

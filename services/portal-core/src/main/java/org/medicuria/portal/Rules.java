@@ -21,7 +21,9 @@ public final class Rules {
   "m18:proxy_create","m18:proxy_verify","m18:proxy_activate","m18:proxy_revoke",
   "m18:release_request","m18:release_approve","m18:release_withdraw","m18:access_evaluate",
   "m18:correction_open","m18:correction_resolve","m18:appointment_decide","m18:message_reply",
-  "m18:portal_settings","m18:portal_settings_approve","m18:installer_record");
+  "m18:portal_settings","m18:portal_settings_approve","m18:installer_record",
+  // The relay of the registration service only; no job holds it.
+  "m18:death_mark");
  public static final class Problem extends RuntimeException {
   private final String code;
   public Problem(String code){super(code);this.code=code;}
@@ -34,6 +36,13 @@ public final class Rules {
   }
  }
  public record Invite(UUID subjectRef){public Invite{Objects.requireNonNull(subjectRef,"subject");}}
+ /** The death mark of a patient as registration (M01) keeps it. A later revision replaces an earlier one, in whatever order they arrive. */
+ public record DeathMark(UUID patientRef,long revision,boolean deceased,UUID sourceEventId){
+  public DeathMark{
+   if(patientRef==null||sourceEventId==null)throw new Problem("invalid_reference");
+   if(revision<1)throw new Problem("invalid_version");
+  }
+ }
  public record Version(long expectedVersion){
   public Version{if(expectedVersion<1)throw new Problem("invalid_version");}
  }

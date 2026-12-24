@@ -53,7 +53,9 @@ test("the BFF maps the practitioner registry and nothing else, and the registry 
   ["POST","privilege-revoke/"+U,"/authority-grants/"+U+"/revocation"],["POST","attestation/self","/signing-attestation"]]) {
   assert.equal(dx.upstreamRoute(route),base+path);assert.equal(dx.policy(method,route),true,route);assert.equal(dx.policy(method==="GET"?"POST":"GET",route),false,route);
  }
- for (const route of ["practitioners/"+U,"attestation/"+U,"constructor/all","register/"+U]) assert.equal(dx.upstreamRoute(route),null,route);
+ for (const method of ["GET","POST"]) assert.equal(dx.policy(method,"settings/work-by-job"),true);
+ assert.equal(dx.upstreamRoute("settings/work-by-job"),base+"/authority-settings");
+ for (const route of ["practitioners/"+U,"settings/other","attestation/"+U,"constructor/all","register/"+U]) assert.equal(dx.upstreamRoute(route),null,route);
  const {STRINGS,KEY_REASONS,SIGNATURE_REASONS}=await import("../apps/web/lib/signing/strings.ts");
  assert.deepEqual(Object.keys(STRINGS.en),Object.keys(STRINGS.fr));
  for (const k of [...KEY_REASONS,...SIGNATURE_REASONS]) assert.ok(STRINGS.en[k]&&STRINGS.fr[k],k);
@@ -61,4 +63,18 @@ test("the BFF maps the practitioner registry and nothing else, and the registry 
   const source=read(root+"components/signing/"+f+".tsx");
   for (const [,k] of source.matchAll(/t\.(\w+)/g)) assert.ok(STRINGS.en[k],f+" "+k);
  }
+});
+
+test("the work-by-job setting speaks in words in both languages, and Hospital settings shows its form only to whoever may change it",async()=>{
+ const {WORK_BY_JOB_REASONS,WORK_BY_JOB_TEXT,actsToCheck,reasonWord,refusalWord}=await import("../apps/web/lib/signing/work-by-job.ts");
+ assert.deepEqual(Object.keys(WORK_BY_JOB_TEXT.en).sort(),Object.keys(WORK_BY_JOB_TEXT.fr).sort());
+ for(const lang of ["en","fr"]){
+  for(const code of [...WORK_BY_JOB_REASONS,"SOMETHING_ELSE"])assert.doesNotMatch(reasonWord(code,lang),/[A-Z]{3,}|_/);
+  for(const code of ["self_grant_refused","permission_denied","conflict","unavailable"])assert.doesNotMatch(refusalWord(code,lang),/_/);
+ }
+ assert.equal(actsToCheck({registrationNotVerified:[{acts:"3"},{acts:"4"}]}),7);
+ const setting=JSON.parse(readFileSync(new URL("../apps/web/lib/facility-configuration/facility-settings.json",import.meta.url),"utf8")).find(s=>s.key==="authority.workByJobAllowed");
+ assert.equal(setting.web.write.mayPath,"mayChange");assert.ok(setting.web.write.whoEn&&setting.web.write.whoFr);
+ const reasons=setting.web.write.fields.find(f=>f.name==="reasonCode");
+ for(const code of reasons.options)assert.deepEqual(reasons.optionLabels[code],[reasonWord(code,"en"),reasonWord(code,"fr")]);
 });

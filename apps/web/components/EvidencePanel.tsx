@@ -1,4 +1,6 @@
 "use client";
+import {facilityInputToIso} from "./dashboards/kit";
+import {showTime} from "../lib/facility-profile";
 import {uuidV4} from "../lib/uuid";
 import {serverMessage,stateLabel} from "../lib/clinical/server-message";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -48,7 +50,7 @@ const TEXT={
   confirmText:"J'ai vérifié cette référence et l'autorité émettrice auprès du document source, et je ne suis pas l'auteur de la demande.",confirmIssue:"Confirmer et émettre",cancel:"Annuler"}
 } as const;
 const REF=/^[A-Za-z0-9_.:\/-]{1,160}$/;
-const iso=(value:string)=>{const d=new Date(value);return Number.isNaN(d.getTime())?null:d.toISOString();};
+const iso=(value:string)=>{const d=new Date(facilityInputToIso(value));return Number.isNaN(d.getTime())?null:d.toISOString();};
 
 export function EvidencePanel({call,moduleId,itemId,status,version,steps}:{call:Call;moduleId:string;itemId:string;status:string;version:number;steps:Step[]}){
  const {lang,t}=useT();
@@ -142,7 +144,7 @@ export function EvidencePanel({call,moduleId,itemId,status,version,steps}:{call:
       <div><dt>{L.action}</dt><dd>{codeLabel(t,r.for_action)} · {stateLabel(r.evidence_kind,lang)}</dd></div>
       <div><dt>{L.ref}</dt><dd>{r.external_ref}</dd></div>
       <div><dt>{L.issuer}</dt><dd>{r.issuer_ref}</dd></div>
-      <div><dt>{L.validity}</dt><dd>{new Date(r.valid_from).toLocaleString(lang==="fr"?"fr-FR":"en-GB")} – {new Date(r.valid_until).toLocaleString(lang==="fr"?"fr-FR":"en-GB")}</dd></div>
+      <div><dt>{L.validity}</dt><dd>{showTime(r.valid_from)} – {showTime(r.valid_until)}</dd></div>
      </dl>
      <details><summary>{L.technical}</summary><p>{L.fingerprint}: <code>{r.digest_sha256}</code></p></details>
      <label><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/> {L.confirmText}</label>

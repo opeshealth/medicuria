@@ -560,6 +560,7 @@ paths:
   /api/v1/scheduling/appointments/{id}/{action}:
     post:
       operationId: transitionAppointment
+      description: 'confirm, arrive, fulfil, cancel or no-show. A doctor (appointment rights without m02:book with m02:arrive) is refused confirm, fulfil, cancel and no-show with 403 doctor_appointments_off while the hospital setting m02.doctor.mayManageAppointments is OFF; the same applies to /start.'
       parameters:
         - $ref: '#/components/parameters/Idempotency'
         - name: id
@@ -870,6 +871,31 @@ paths:
     post:
       operationId: setReceptionPublishSettings
       description: 'Changes m02.reception.mayPublishSlots. Requires m02:facility_settings. Each change is a new version, audited and sent through the outbox in the same transaction.'
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReceptionPublishSettings'}
+      responses:
+        '200': {description: Setting changed}
+        '201': {description: Setting configured}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Stale version}
+        '422': {description: Invalid setting}
+  /api/v1/scheduling/doctor-appointment-settings:
+    get:
+      operationId: getDoctorAppointmentSettings
+      description: 'Hospital setting m02.doctor.mayManageAppointments (owner decision 21 Dec 2026; ON when never set, as drawn) and whether the caller may confirm, cancel, mark not come, start and complete appointments now (viewerMayManage). Requires m02:read. Response fields as ReceptionPublishSettingsView with viewerMayManage in place of viewerMayPublish/viewerMayBlock.'
+      responses:
+        '200': {description: 'Current setting: configured, mode (OFF|ON), version (0 when never set), reasonCode, viewerMayManage'}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+    post:
+      operationId: setDoctorAppointmentSettings
+      description: 'Changes m02.doctor.mayManageAppointments. Requires m02:facility_settings. Each change is a new version (V570 history), audited and sent through the outbox in the same transaction. While OFF, a doctor (appointment rights without the front-desk pair m02:book and m02:arrive) is refused confirm, cancel, no-show, start and fulfil with 403 doctor_appointments_off; front desk staff are not affected.'
       parameters:
         - $ref: '#/components/parameters/Idempotency'
       requestBody:

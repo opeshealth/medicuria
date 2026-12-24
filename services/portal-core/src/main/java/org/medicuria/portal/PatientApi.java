@@ -18,9 +18,9 @@ import static org.medicuria.portal.Rules.*;
 @RequestMapping("/api/v1/portal")
 public class PatientApi {
  private final PatientStore patient;private final PatientSessionResolver sessions;
- private final PortalStore store;private final Clock clock;
- public PatientApi(PatientStore patient,PatientSessionResolver sessions,PortalStore store,Clock clock){
-  this.patient=patient;this.sessions=sessions;this.store=store;this.clock=clock;
+ private final PortalStore store;private final Clock clock;private final RecordCopyRequests copies;
+ public PatientApi(PatientStore patient,PatientSessionResolver sessions,PortalStore store,Clock clock,RecordCopyRequests copies){
+  this.patient=patient;this.sessions=sessions;this.store=store;this.clock=clock;this.copies=copies;
  }
  private PatientSession session(Jwt jwt){
   PatientSession s;
@@ -104,6 +104,11 @@ public class PatientApi {
    @PathVariable UUID id,@RequestParam(required=false)UUID subject,
    @RequestHeader(value="Idempotency-Key",required=false)String key){
   return reply(patient.markRead(session(jwt),key(key),subject,id));}
+ /** Drawing 20 "Close" on a conversation: the patient closes their own thread; messages are kept. */
+ @PostMapping("/me/threads/{id}/close") public ResponseEntity<Object> closeThread(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestParam(required=false)UUID subject,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Version body){
+  return reply(patient.closeThread(session(jwt),key(key),subject,id,body.expectedVersion()));}
 
  @GetMapping("/me/queue-status") public ResponseEntity<Map<String,Object>> queueStatus(@AuthenticationPrincipal Jwt jwt,
    @RequestParam(required=false)UUID subject){return ok(patient.queueStatus(session(jwt),subject));}
@@ -121,6 +126,13 @@ public class PatientApi {
  @PostMapping("/me/preferences") public ResponseEntity<Object> savePreferences(@AuthenticationPrincipal Jwt jwt,
    @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Preferences body){
   return reply(patient.savePreferences(session(jwt),key(key),body));}
+ /** Whose record a copy is asked of: null is the signed-in patient. */
+ public record CopyOf(UUID subject){}
+ @GetMapping("/me/record-copies") public ResponseEntity<Map<String,Object>> recordCopies(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(required=false)UUID subject){return ok(copies.list(session(jwt),subject));}
+ @PostMapping("/me/record-copies") public ResponseEntity<Object> recordCopy(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody CopyOf body){
+  return reply(copies.request(session(jwt),key(key),body.subject()));}
  @GetMapping("/me/corrections") public ResponseEntity<List<Object>> corrections(@AuthenticationPrincipal Jwt jwt,
    @RequestParam(required=false)UUID subject){return ok(patient.corrections(session(jwt),subject));}
  @PostMapping("/me/corrections") public ResponseEntity<Object> correction(@AuthenticationPrincipal Jwt jwt,

@@ -1,13 +1,15 @@
 // M38 two-step device enrolment. The app registers itself and shows the one-time code ONCE; a different authorised person must present it (web device console) before the device turns ACTIVE.
 // Nothing here can activate a device: that is enforced by the server (enrollment_checker_must_be_independent).
 import type { HttpLike } from "./oidc.ts";
+import { within } from "./limit.ts";
 
 /** Operational configuration of the synthetic build, not a clinical value. The server bounds both. */
 export const DEVICE_SESSION_MINUTES = 480, DEVICE_QUEUE_LIMIT = 500;
 export type DeviceRow = { id: string; status: string; boundUser: string; version: number; sessionExpiresAt: string };
 export type Registered = { id: string; verificationCode: string; expiresAt: string };
 export type EnrollResult<T> = { ok: true; value: T } | { ok: false; code: string; status: number };
-export type Api = { base: string; token: () => string | null; http: HttpLike; uuid: () => string };
+/** limitMs: how long to wait for an answer (20 seconds when not given). */
+export type Api = { base: string; token: () => string | null; http: HttpLike; uuid: () => string; limitMs?: number };
 
 export async function apiCall<T>(a: Api, method: "GET" | "POST", path: string, body?: unknown, key?: string): Promise<EnrollResult<T>> {
  const token = a.token();
@@ -15,8 +17,11 @@ export async function apiCall<T>(a: Api, method: "GET" | "POST", path: string, b
  const headers: Record<string, string> = { Accept: "application/json", Authorization: "Bearer " + token };
  if (method === "POST") { headers["Content-Type"] = "application/json"; headers["Idempotency-Key"] = key ?? a.uuid(); }
  try {
-  const r = await a.http(a.base + path, { method, headers, body: method === "POST" ? JSON.stringify(body ?? {}) : undefined });
-  const j = await r.json().catch(() => null) as { error?: unknown } | null;
+  // One limit for the answer and its text: on a poor network either can hang for ever.
+  const { r, j } = await within((async () => {
+   const r = await a.http(a.base + path, { method, headers, body: method === "POST" ? JSON.stringify(body ?? {}) : undefined });
+   return { r, j: await r.json().catch(() => null) as { error?: unknown } | null };
+  })(), a.limitMs);
   if (r.ok) return { ok: true, value: j as T };
   return { ok: false, code: typeof j?.error === "string" ? j.error : "unavailable", status: r.status };
  } catch { return { ok: false, code: "network", status: 0 }; }

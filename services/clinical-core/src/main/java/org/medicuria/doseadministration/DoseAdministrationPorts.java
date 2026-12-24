@@ -25,19 +25,31 @@ public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPo
  public DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPort bedside,FormularyPort formulary){this(orders,bedside,formulary,NO_WITNESS_PIN);}
 
  /** What the order owner states about one dose. alertFlags null means "not known" and refuses; an empty set is an explicit statement that no flag applies. assessedPostRevision is the safety revision the order was last assessed at: null, or a value behind the patient's current revision, refuses as order_review_required. */
- public record DoseOrder(UUID doseId,UUID patientId,UUID orderId,long orderVersion,String orderStatus,Coded medication,String medicationVersion,String medicationDisplay,BigDecimal doseValue,Coded unit,Coded route,Instant scheduledAt,Set<String> alertFlags,UUID encounterId,Long assessedPostRevision){}
+ public record DoseOrder(UUID doseId,UUID patientId,UUID orderId,long orderVersion,String orderStatus,Coded medication,String medicationVersion,String medicationDisplay,BigDecimal doseValue,Coded unit,Coded route,Instant scheduledAt,Set<String> alertFlags,UUID encounterId,Long assessedPostRevision,Instant prescribedAt){
+  /** prescribedAt: when the order was first signed; null when the order owner does not say. No dose is recorded as given before it. */
+  public DoseOrder(UUID doseId,UUID patientId,UUID orderId,long orderVersion,String orderStatus,Coded medication,String medicationVersion,String medicationDisplay,BigDecimal doseValue,Coded unit,Coded route,Instant scheduledAt,Set<String> alertFlags,UUID encounterId,Long assessedPostRevision){this(doseId,patientId,orderId,orderVersion,orderStatus,medication,medicationVersion,medicationDisplay,doseValue,unit,route,scheduledAt,alertFlags,encounterId,assessedPostRevision,null);}
+  DoseOrder withoutPrescriptionTime(){return new DoseOrder(doseId,patientId,orderId,orderVersion,orderStatus,medication,medicationVersion,medicationDisplay,doseValue,unit,route,scheduledAt,alertFlags,encounterId,assessedPostRevision);}
+ }
  public static final String ORDER_ACTIVE="ACTIVE";
+ /** The order owner closed this dose because the prescriber gave a new time for it: nothing more is recorded on it. */
+ public static final String DOSE_REPLACED="REPLACED";
+ /** The order stopped because the patient died: only a dose that was given before the death is recorded on it. */
+ public static final String ORDER_STOPPED_BY_DEATH="STOPPED_BY_DEATH";
 
  public interface DoseOrderPort {
   /** Called BEFORE the safety lock, without any lock, to learn which content to read from M30 and M36. Never decides: the locked order must agree with it. */
   Optional<DoseOrder> readDose(Connection c,TrustedAccessContext a,UUID doseId) throws SQLException;
   /** Called only AFTER the safety row is locked (architecture 22.1: safety rows, then orders, then dose rows); must lock the order on this same transaction. Empty = not in scope. */
   Optional<DoseOrder> lockDose(Connection c,TrustedAccessContext a,UUID doseId) throws SQLException;
+  /** After lockDose, for a dose with ORDER_STOPPED_BY_DEATH: the last moment at which it can have been given. Empty = unknown, and nothing is recorded. */
+  default Optional<Instant> stoppedByDeathAt(Connection c,TrustedAccessContext a,UUID doseId) throws SQLException {return Optional.empty();}
   /** Doses scheduled for a patient, for display on M09-S01 only. */
   List<DoseOrder> dueDoses(Connection c,TrustedAccessContext a,UUID patientId) throws SQLException;
   /** Doses of active orders scheduled at or before dueBy, for the staff worklist only (display, never a decision). patients null means facility-wide.
    * At most limit rows, earliest first. An order owner that cannot answer refuses, so the worklist never shows a partial list as complete. */
   default List<DoseOrder> dueInScope(Connection c,TrustedAccessContext a,Set<UUID> patients,Instant dueBy,int limit) throws SQLException {throw new SafetyRefused("dose_source_unavailable");}
+  /** Signed ward orders of patients in a bed that have no dose to come, and the as-needed ones, for the round (display only). patients null means facility-wide. */
+  default List<org.medicuria.medication.MedicationDoses.RoundOrder> withoutTimes(Connection c,TrustedAccessContext a,Set<UUID> patients,Instant now,int limit) throws SQLException {return List.of();}
  }
  public enum Verdict{MATCH,PATIENT_MISMATCH,PRODUCT_MISMATCH,UNKNOWN}
  public record Attestation(Verdict verdict,java.time.Duration remaining){}
@@ -56,6 +68,8 @@ public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPo
  public interface WitnessPinPort {
   /** Refuses with witness_pin_refused, or returns a stable identifier of the proof (SHA-256, hexadecimal) that is stored so the proof serves once. */
   String verify(String proof,UUID witness,String requestHash,Instant now);
+  /** Whether the sign-in service also states in this proof that the witness's approved job may witness doses. Asked only about a proof that verify accepted; false when it does not say so. */
+  default boolean jobAttested(String proof){return false;}
  }
  public enum ContentStatus{APPROVED,WITHDRAWN,UNAVAILABLE}
  /** M30 versioned medication content (hazard H04). UNAVAILABLE is never a pass. */
@@ -68,10 +82,11 @@ public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPo
 
  /** The given order source with bedside verification and M30 content unintegrated: every dose is refused at the bedside and content checks until those adapters are reviewed. */
  public static DoseAdministrationPorts ordersOnly(DoseOrderPort orders){var u=unintegrated();return new DoseAdministrationPorts(orders,u.bedside(),u.formulary());}
- /** The M30 content and M36 bedside ports together, or neither: with only one of them configured M09 stays as closed as with none. */
+ /** Without M30 content M09 stays closed. With content but no M36 scanner service, a dose can still be checked by hand (a stated reason and a second person, V161):
+  *  the content check is the real one, every scan stays UNKNOWN and is refused, and DOWNTIME entry stays refused ({@link #bedsideAndContentIntegrated}). */
  public static DoseAdministrationPorts configured(DoseOrderPort orders,Optional<M30Content> content,Map<String,String> env,UUID cell,UUID tenant,Clock clock){
   if(content.isEmpty())return ordersOnly(orders);
-  return M36BedsideVerification.configured(env,content.get(),cell,tenant,clock).map(b->new DoseAdministrationPorts(orders,b,new M30DoseContent(content.get()))).orElseGet(()->ordersOnly(orders)).withWitnessPin(env);
+  return new DoseAdministrationPorts(orders,M36BedsideVerification.configured(env,content.get(),cell,tenant,clock).orElse(NO_BEDSIDE),new M30DoseContent(content.get())).withWitnessPin(env);
  }
  /** Adds the bedside witness PIN when MEDICURIA_M09_WITNESS_PROOF_KEY_FILE names a readable key; otherwise the ports stay as they are. */
  public DoseAdministrationPorts withWitnessPin(Map<String,String> env){

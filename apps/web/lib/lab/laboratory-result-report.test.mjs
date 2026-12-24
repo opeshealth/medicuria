@@ -42,12 +42,11 @@ test("P05 prints only a verified radiology report",async()=>{
 });
 
 test("the lab and imaging workspaces do not print the screen and the lab does not fire another module's event",()=>{
- for(const f of ["../../components/lab/LabResultSteps.tsx","../../components/lab/LabWorkbench.tsx","../../components/imaging/ImagingWorkbench.tsx"]){
+ for(const f of ["../../components/lab/drawn/LabFlow.tsx","../../components/lab/drawn/LabDrawnFrame.tsx","../../components/imaging/ImagingWorkbench.tsx"]){
   const src=readFileSync(new URL(f,import.meta.url),"utf8");
   assert.doesNotMatch(src,/window\.print\(/,f);
-  // Updated 2026-12-09: the owner's 7-8 December design has the laboratory refresh the billing queues when results are released
-  // (the billing screens listen to "medicuria:m19-queue-changed"), so LabResultSteps may fire it; the other workspaces still may not.
-  if(!f.endsWith("LabResultSteps.tsx"))assert.doesNotMatch(src,/m19-queue-changed/,f);
+  // The billing queues are told through billing's own announceQueueChanged, never by firing its event by name.
+  assert.doesNotMatch(src,/m19-queue-changed/,f);
  }
 });
 
@@ -82,16 +81,22 @@ test("P03 is bound to the real order: refused without an order or a labelled spe
  assert.deepEqual(await loadP03(ORDER,async()=>({status:503,body:{code:"module_not_authorized"}})),{reason:"dark"});
  const order={orderId:ORDER,patientId:PAT,priority:"URGENT",tests:["GLU","NA"],collectionConstraints:"Fasting 8 h",
   specimens:[{accessionNo:"L-0001",specimenTypeCode:"SERUM",containerCode:"SST",collectedAt:"2026-12-01T08:00:00Z",collectedByName:"Synthetic Nurse",identifiersVerified:["NAME","DOB"],status:"COLLECTED"}]};
- const r=await loadP03(ORDER,reader({["orders/"+ORDER]:order,["read/"+PAT]:{legalName:"Test Patient"}}));
+ const r=await loadP03(ORDER,reader({["orders/"+ORDER]:order,["read/"+PAT]:{legalName:"Test Patient",patientNumber:"SPH-0000123"}}));
  const f=presentP03(r.records,"en").fields;
- assert.deepEqual(f.patient_1,{value:"Test Patient"});assert.deepEqual(f.patient_2,{value:PAT});assert.deepEqual(f.patient_3,{gap:"policy"});
+ assert.deepEqual(f.patient_1,{value:"Test Patient"});assert.deepEqual(f.patient_2,{value:"SPH-0000123"});assert.deepEqual(f.patient_3,{gap:"policy"});
  assert.deepEqual(f.labOrder_1,{value:"GLU"+String.fromCharCode(10)+"NA"});assert.deepEqual(f.labOrder_2,{value:"L-0001 / SERUM / 2026-12-01 08:00 UTC"});
  assert.deepEqual(f.labOrder_3,{value:"Synthetic Nurse / Fasting 8 h"});assert.deepEqual(f.labOrder_4,{value:"Urgent"});assert.deepEqual(f.labOrder_6,{value:"Synthetic Nurse"});
  assert.deepEqual(f.labOrder_5,{gap:"noSource"},"the ordering clinician is an id in the order read, so no name is printed");
  assert.deepEqual(f.specimen_4,{value:"Synthetic Nurse"});assert.deepEqual(f.specimen_7,{value:"Collected"});
- assert.deepEqual(f.label_1,{value:"Test Patient / "+PAT});assert.deepEqual(f.label_2,{value:"L-0001"});assert.deepEqual(f.label_6,{value:"identifiers verified: NAME, DOB"});
+ assert.deepEqual(f.label_1,{value:"Test Patient / SPH-0000123"});assert.deepEqual(f.label_2,{value:"L-0001"});assert.deepEqual(f.label_6,{value:"identifiers verified: NAME, DOB"});
  for(const k of ["label_3"])assert.deepEqual(f[k],{gap:"notIssued"});for(const k of ["label_4","label_5"])assert.deepEqual(f[k],{gap:"noSource"});
  assert.deepEqual(presentP03(r.records,"fr").fields.labOrder_4,{value:"Urgente"});
  const noPatient=presentP03((await loadP03(ORDER,reader({["orders/"+ORDER]:order}))).records,"en").fields;
  assert.deepEqual(noPatient.label_1,{gap:"notRecorded"});assert.deepEqual(noPatient.patient_1,{gap:"notRecorded"});
+});
+
+test("P04 names the lines the released report has no value for",()=>{
+ const records={order:{orderId:ORDER,specimens:[]},results:{results:[{resultId:"r1",testCode:"ECBU",analyteCode:"PH",valueNumeric:"6"}]},reports:{reports:[{reportVersion:1,resultIds:["r1"],notReported:[{testCode:"ECBU",analyteCode:"CASTS"}]}]}};
+ assert.deepEqual(presentP04(records,"en").fields.labResults_1,{value:"ECBU PH: 6\nECBU CASTS: Not reported"});
+ assert.match(presentP04(records,"fr").fields.labResults_1.value,/ECBU CASTS: Non rendu/);
 });

@@ -133,6 +133,11 @@ test("readiness: emergency never waits for payment; routine shows first look, th
  assert.equal(triage.readinessKey({emergency:false,firstLook:null,paymentState:null}),"firstLookNeeded");
  assert.equal(triage.readinessKey({emergency:false,firstLook:"NO_EMERGENCY_SIGNS",paymentState:null}),"paymentUnchecked");
  assert.equal(triage.readinessKey({emergency:false,firstLook:"NO_EMERGENCY_SIGNS",paymentState:"PAID"}),"pay_PAID");
+ // A patient who goes on without the cashier (deferred at reception, or billing did not answer) is listed and said in words, never an unreadable list.
+ for(const paymentState of ["PAY_LATER","EMERGENCY_PAYMENT_DEFERRED","TO_BE_PAID"]){
+  const read=triage.readPhase(200,{items:[row(C1,P1,"WAITING",{firstLook:"NO_EMERGENCY_SIGNS",paymentState})],truncated:false});
+  assert.equal(read.rows[0].paymentState,paymentState);
+ }
 });
 
 test("refresh: 30 s cadence, stale after two missed refreshes, offline counts as a miss",()=>{

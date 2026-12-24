@@ -1,3 +1,4 @@
+/** Words of moving a patient to another bed in English and French. */
 import { useA11y } from '../a11y/A11yProvider';
 const en = {
   board: 'Bed board', move: 'Move to another bed', loading: 'Reading beds…', retry: 'Try again', noWards: 'No wards.', noBeds: 'No beds in this ward.', noFree: 'No free bed in this ward.',

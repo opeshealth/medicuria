@@ -2,9 +2,12 @@ import {screenPath,homeArea} from "../apps/web/lib/app-shell/workforce-routes.mj
 // Nursing role home: pure data rules (lib/dashboards/nurse.mjs) and a server render of the component.
 import test from "node:test";
 import assert from "node:assert/strict";
+import {countWords,unitWords} from "../apps/web/lib/dashboards/count-words.ts";
+import {NURSE_TEXT as nurseText} from "../apps/web/lib/dashboards/nurse.mjs";
 import {readFileSync,existsSync,statSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
+import {dynamicSync} from "./fixtures/next_dynamic_sync.mjs";
 import {fileURLToPath,pathToFileURL} from "node:url";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const appRequire=createRequire(path.join(root,"apps/web/package.json"));
@@ -26,8 +29,10 @@ function load(file){
  const module={exports:{}};cache.set(file,module);
  const out=ts.transpileModule(readFileSync(file,"utf8"),{fileName:file,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const from=createRequire(file);
- new Function("require","module","exports",out)(name=>{
+ const localRequire=name=>{
+  if(name==="next/dynamic")return dynamicSync(React,localRequire);
   if(name==="react"||name.startsWith("react/"))return appRequire(name);
+  if(name==="next/navigation")return {usePathname:()=>"/workforce/nurse"};
   if(name==="next/link")return {__esModule:true,default:({children,...p})=>React.createElement("a",p,children)};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   if(name.endsWith("dashboards/nurse.mjs"))return nurse;
@@ -35,7 +40,8 @@ function load(file){
   if(name.includes("navigation-intent"))return {workspaceNavigationIntent(){}};
   if(name.startsWith(".")){const r=resolveLocal(file,name);if(r)return load(r);}
   return from(name);
- },module,module.exports);return module.exports;
+ };
+ new Function("require","module","exports",out)(localRequire,module,module.exports);return module.exports;
 }
 const {NurseDashboard}=load(path.join(root,"apps/web/components/dashboards/nurse/NurseDashboard.tsx"));
 
@@ -150,7 +156,7 @@ test("the top row leaves out lists the role may not read, never a failed one, an
  // are named in it with "Try again", never a zero.
  assert.match(tsx,/:<p className="cx-note warn" role="status" data-kind=\{failed\[0\]\.phase\}>[^\n]*failed\.map\(f=>t\["u_"\+f\.key\]\)[^\n]*\{stateOf\(failed\[0\]\.phase,t\)\.message\}[^\n]*<HomeRetry lang=\{lang\} onRetry=\{home\.refresh\}\/><\/p>\)/,"a failed list says so in the alert bar, never a zero");
  assert.match(tsx,/const ORDER=\["observations","doses","myTasks","duty","handovers"\];/,"a patient getting worse comes first");
- assert.match(tsx,/:view\.shown\.some\(f=>f\.count===undefined&&\(f\.phase\?\?"loading"\)==="loading"\)\?null/,"nothing is called clear while a list is still loading");
+ assert.match(tsx,/:view\.shown\.some\(f=>f\.count===undefined&&\(f\.phase\?\?"loading"\)==="loading"\)\?<p className="cx-note" role="status" aria-busy="true">[^\n]*\{t\.loading\}/,"nothing is called clear while a list is still loading");
  assert.match(tsx,/notRead\.length>0&&hasRows\(home\.board\)/,"the ward board still names the columns it could not read");
 });
 
@@ -168,7 +174,7 @@ test("times, ADT today and staffing are derived from the rows, in EN and FR",()=
  assert.equal(nurse.dueText(at(11,5),"en",now,false),"due in 1 h 5 min");
  assert.equal(nurse.dueText(at(11,5),"fr",now,false),"dans 1 h 05");
  assert.equal(nurse.dueText(null,"fr",now),"sans heure");
- assert.equal(nurse.patientRef(P1),"AAAA-AAAA");assert.equal(nurse.patientRef(null),"—");
+ assert.equal(nurse.patientRef(P1),"—");assert.equal(nurse.patientRef(null),"—");
  const enc=[{encounterId:T1,patientId:P1,stage:"ACTIVE",startedAt:at(8),updatedAt:at(8)},{encounterId:T2,patientId:P2,stage:"DISCHARGE_PLANNED",startedAt:new Date(2026,11,1).toISOString(),updatedAt:at(9)},
   {encounterId:D1,patientId:P2,stage:"DISCHARGED",startedAt:new Date(2026,11,1).toISOString(),updatedAt:new Date(2026,11,3).toISOString()}];
  const day=nurse.adtToday(enc,now);
@@ -230,7 +236,7 @@ test("drawn My workday, Incidents, Team & roster and Reports: drawn words and or
  assert.match(view("team","fr"),/Équipe et planning[\s\S]*Planning de la semaine[\s\S]*Personnel par zone/);
  const rep=view("reports","en");
  // Owner decision (README of the drawings): on Reports pages the documents to preview and print come first, the charts after.
- order(rep,["Reports","Print shift report","Export to Excel","Arrivals","Triaged","Doses given","Vital signs still due","Inpatients","Samples sent","Triage","Medicines","Ward","Orders and samples","Arrivals by state","Priority given","Waiting time, minutes","Arrivals by hour","Documents to preview and print","Document","Paper","In platform","Preview"]);
+ order(rep,["Reports","Print shift report","Export to Excel","Arrivals","Triaged","Doses given","Vital signs still due","Inpatients","Samples sent","Triage","Medicines","Ward","Orders and samples","Arrivals by state","Priority given","Waiting time","Arrivals by hour","Documents to preview and print","Document","Paper","In platform","Preview"]);
  assert.ok((rep.match(/href="\/ui\/printables\/[^"]+"/g)||[]).length>=1,"each document opens its blank template");
  for(const w of ["Print shift report","Export to Excel"]){assert.ok(rep.includes(w),w+" is shown");assert.doesNotMatch(rep,new RegExp('data-not-connected="[^"]*"><svg[\\s\\S]*?'+w),w+" is on (the shift report actions are built)");}
  assert.match(view("reports","fr"),/Rapports[\s\S]*Imprimer le rapport de poste[\s\S]*Documents à voir et imprimer/);
@@ -238,7 +244,9 @@ test("drawn My workday, Incidents, Team & roster and Reports: drawn words and or
 
 test("ModuleHome hands nursing areas to this home with a small hook and keeps the generic cards for others",()=>{
  const src=readFileSync(path.join(root,"apps/web/components/app-shell/ModuleHome.tsx"),"utf8");
- assert.match(src,/import \{NurseDashboard,isNursingArea\} from "\.\.\/dashboards\/nurse\/NurseDashboard";/);
+ // The home is loaded for the nurse alone; which areas are nursing is asked without loading it.
+ assert.match(src,/const NurseDashboard=dynamic\(\(\)=>import\("\.\.\/dashboards\/nurse\/NurseDashboard"\)\.then\(m=>m\.NurseDashboard\)\);/);
+ assert.match(src,/import \{isNursingArea\} from "\.\.\/\.\.\/lib\/dashboards\/nurse\.mjs";/);
  assert.match(src,/isNursingArea\(workArea\)/);assert.match(src,/nurse\?<NurseDashboard state=\{state\} lang=\{lang\} workArea=\{workArea\}\/>/);
  assert.match(src,/useRoleDashboard\(state,workArea,scope==="workforce"&&allowed&&!roleHome\)/);
 });
@@ -290,8 +298,8 @@ test("drawn large actions (FINAL-nurse.html): Triage next patient, Find patient,
  const tiles=open.match(/data-nurse-today="true"[\s\S]*?<\/ul>/)[0];
  const at=["To triage","Medicines due","Vital signs due","Doctor&#x27;s orders","Samples to collect","Inpatients"].map(w=>tiles.indexOf(w));
  assert.ok(at.every((i,n)=>i>=0&&(n===0||i>at[n-1])),String(at));
- // Doctor's orders and Samples have no list behind them yet: a quiet dash at the figure's place, the reason for screen readers, no banner.
- assert.equal((tiles.match(/<b aria-hidden="true">\u2014<\/b>/g)||[]).length,2);assert.doesNotMatch(tiles,/Not available yet/);
+ // 22 Dec 2026: every tile has a list behind it. Until it is read the figure is a dash with the word for it, never a zero.
+ assert.equal((tiles.match(/<b aria-hidden="true" title="[^"]+">\u2014<\/b>/g)||[]).length,6);assert.doesNotMatch(tiles,/<b>0<\/b>/);assert.doesNotMatch(tiles,/Not available yet/);
 });
 
 test("v2.4 role quick actions: R06 ward nurse and R07 supervisor, each to an existing catalogue screen, bilingual",()=>{
@@ -404,4 +412,39 @@ test("beds proxy maps the ward setup routes and nothing else",()=>{
  assert.equal(bedsPolicy.upstreamRoute("round-frequency/"+W1),"/api/v1/clinical/wards/"+W1+"/round-frequency/proposals");
  assert.equal(bedsPolicy.upstreamRoute("round-frequency-confirm/"+W1),"/api/v1/clinical/ward-round-frequency-proposals/"+W1+"/confirm");
  assert.equal(bedsPolicy.upstreamRoute("round-frequency-withdraw/"+W1),"/api/v1/clinical/ward-round-frequency-proposals/"+W1+"/withdraw");
+});
+
+test("one waiting alert reads in the singular, several in the plural, in English and French",()=>{
+ const en=nurseText.en,fr=nurseText.fr;
+ for(const k of ["doses","myTasks","observations","duty","handovers"])for(const t of [en,fr])assert.ok(t["u1_"+k]&&t["u_"+k]);
+ assert.equal(countWords(en,{key:"duty",count:1}),"1 on-duty alert waiting");
+ assert.equal(countWords(en,{key:"duty",count:3}),"3 on-duty alerts waiting");
+ assert.equal(countWords(en,{key:"duty",count:1,more:true}),en.more+"1 on-duty alerts waiting");
+ assert.equal(countWords(fr,{key:"duty",count:1}),"1 alerte de garde en attente");
+ assert.equal(countWords(fr,{key:"duty",count:2}),"2 alertes de garde en attente");
+ assert.equal(unitWords("0",["transmission","transmissions"],"fr"),"0 transmission");
+ assert.equal(unitWords("0",["handover","handovers"],"en"),"0 handovers");
+ assert.equal(unitWords("—",["handover","handovers"],"en"),"— handovers");
+});
+
+test("vital signs due follow the ward round's list, and a bed without a time is never counted as 0",async()=>{
+ const {vitalsTime,vitalsDueCount}=await import("../apps/web/components/nursing/ward-round.mjs");
+ const now=Date.parse("2026-12-23T10:00:00Z"),past="2026-12-23T09:00:00Z",later="2026-12-23T12:00:00Z";
+ const plan=(...checks)=>({phase:"ready",checks}),vit=dueAt=>({kind:"vitals",source:"ORDER",dueAt});
+ assert.equal(vitalsTime(later,plan(vit(past))),past);
+ assert.equal(vitalsTime(null,plan(vit(null))),null);
+ assert.equal(vitalsTime(null,undefined),null);
+ assert.equal(vitalsTime(null,plan({kind:"pain",source:"ADDED",dueAt:null})),undefined);
+ assert.equal(vitalsDueCount([past,later,null],now),1);
+ assert.equal(vitalsDueCount([later,null],now),null);
+ assert.equal(vitalsDueCount([later,undefined],now),0);
+ assert.equal(vitalsDueCount([],now),0);
+});
+
+test("the Inpatients figure counts the chosen ward, as the Inpatients list does",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const src=readFileSync(new URL("../apps/web/components/dashboards/nurse/NurseDashboard.tsx",import.meta.url),"utf8");
+ assert.match(src,/const inpatients=boardRows\.filter\(r=>r\.occupied&&!!r\.patientId\)\.length;/);
+ assert.match(src,/const inRows=boardRows\.filter\(.*r\.occupied&&!!r\.patientId\);/);
+ assert.doesNotMatch(src,/const inpatients=home\.wards/);
 });

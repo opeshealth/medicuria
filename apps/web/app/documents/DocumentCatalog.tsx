@@ -1,4 +1,5 @@
 "use client";
+/** List of the hospital's document templates, with search and groups. It opens blank forms only, never a patient's document. */
 import {ExternalLink,FileCheck,FilePlus,FilterX,Files,LayoutGrid,Library,Monitor,Table,Workflow} from "lucide-react";
 import {useMemo,useState} from "react";
 import {PROTOTYPE_CATALOG_LINKS} from "../../lib/app-shell/prototype-catalog.mjs";

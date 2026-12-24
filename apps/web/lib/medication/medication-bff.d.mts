@@ -1,5 +1,5 @@
-export type MedicationVerb="worklist"|"queue"|"reviewDue"|"reviewSettings"|"reviewSettingsChange"|"patientOrders"|"reconciliations"|"detail"|"draft"|"revise"|"assess"|"check"|"authorize"|"reassess"|"transition"|"prepare"|"decide"|"contentReview"|"configList"|"configPropose"|"configApprove"|"configRetire"|"doses"|"interactionScreen"|"interactionReview"|"prescription";
-export interface VerbSpec{method:"GET"|"POST";subject:"none"|"patient"|"order"|"reconciliation"|"configVersion";cap:string;path:(id:string)=>string}
+export type MedicationVerb="entryRoutes"|"allergyCheck"|"worklist"|"queue"|"reviewDue"|"reviewSettings"|"reviewSettingsChange"|"patientOrders"|"reconciliations"|"detail"|"draft"|"revise"|"assess"|"check"|"authorize"|"reassess"|"transition"|"prepare"|"decide"|"contentReview"|"configList"|"configPropose"|"configApprove"|"configRetire"|"doses"|"asNeededDose"|"roundTimes"|"roundTimesChange"|"interactionScreen"|"interactionReview"|"prescription";
+export interface VerbSpec{method:"GET"|"POST";subject:"none"|"patient"|"order"|"reconciliation"|"configVersion"|"entryVersion";cap:string;path:(id:string)=>string}
 export const VERBS:Readonly<Record<MedicationVerb,VerbSpec>>;
 export const VOCABULARY:Readonly<Record<string,readonly string[]>>;
 export const INTERACTION_VOCABULARY:Readonly<{SEVERITIES:readonly string[];ACTIONS:readonly string[]}>;

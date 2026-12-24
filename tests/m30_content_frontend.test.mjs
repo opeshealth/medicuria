@@ -59,7 +59,7 @@ test("server error, enum and validation codes are translated", () => {
 
 test("proxy allow-list admits only documented browser routes", () => {
  for (const p of ["code-systems", `code-systems/${U}/versions`, "concepts", `code-system-versions/${U}/roots`, `code-system-versions/${U}/concepts/D1A`, "mappings", "formulary",
-  `formulary/${U}`, "packages", `packages/${U}`, "activations/active", "activations", "activations/impact"]) assert.ok(policy.isAllowed("GET", p), p);
+  `formulary/${U}`, "packages", "packages/approval-rule", `packages/${U}`, "activations/active", "activations", "activations/impact"]) assert.ok(policy.isAllowed("GET", p), p);
  for (const p of ["code-systems", `code-systems/${U}/imports`, "mappings", `mappings/${U}/decision`, "formulary", `formulary/${U}/update`, `formulary/${U}/submit`, `formulary/${U}/withdraw`,
   `formulary/${U}/decision`, "packages", `packages/${U}/validate`, `packages/${U}/submit`, `packages/${U}/review`, `packages/${U}/evaluate`, `approvals/${U}/revoke`, "activations", `activations/${U}/rollback`])
   assert.ok(policy.isAllowed("POST", p), p);
@@ -120,7 +120,7 @@ test("client call() never throws and sends idempotency + CSRF on writes", async 
 });
 
 test("the five canonical routes, hub and guarded proxy exist", () => {
- const canonical = read("app/workforce/clinical/[screenId]/page.tsx");
+ const canonical = read("app/workforce/clinical/[screenId]/page.tsx")+read("app/workforce/clinical/[screenId]/screens.tsx"); // the page chooses a screen; screens.tsx loads it
  for (const [dir, comp, sid] of [["terminology", "Terminology", "M30-S01"], ["formulary", "Formulary", "M30-S02"], ["packages", "Packages", "M30-S03"], ["approvals", "Approvals", "M30-S04"], ["activation", "Activation", "M30-S05"]]) {
   const page = `app/workforce/content/${dir}/page.tsx`;
   assert.ok(existsSync(join(web, page)), page);
@@ -156,7 +156,7 @@ test("every control is wired or disabled with a visible reason; no dead links", 
    assert.match(m[0], /type="button"|type=\{/, `${f}: button without type`);
    if (!/role="tab"/.test(m[0]) && !/aria-pressed/.test(m[0]) && f !== "ui.tsx") assert.match(m[0], /onClick=/, `${f}: button without handler: ${m[0].slice(0, 80)}`);
   }
-  for (const m of src.matchAll(/<ActionButton\b(?:[^>"]|"[^"]*"|\{[^}]*\})*?\/>/gs)) assert.match(m[0], /onClick=/, `${f}: ActionButton without handler`);
+  for (const m of src.matchAll(/<ActionButton\b(?:[^>"{]|"[^"]*"|\{[^}]*\})*?\/>/gs)) assert.match(m[0], /onClick=/, `${f}: ActionButton without handler`);
  }
  const ui = read("components/content/ui.tsx");
  assert.ok(/aria-describedby=\{why\?id:undefined\}/.test(ui) && /disabled=\{!!why\|\|busy\}/.test(ui));

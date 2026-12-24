@@ -16,6 +16,8 @@ import org.medicuria.nutrition.domain.Domain.*;
 public class FacilitySettings {
  static final List<SettingSpec> SPECS=List.of(
   SettingSpec.number("meal_cutoff_hours","Hours until the order cutoff suggested for a new meal batch","Heures avant la limite de commande proposée pour un nouveau lot de repas",4,1,24),
+  // 1: whoever writes a diet order may also put it in force. 2: a second person does (the rule of the first versions).
+  SettingSpec.number("diet_order_people","People needed to put a diet order in force (1: the person who wrote it may do it alone)","Personnes nécessaires pour mettre en vigueur une prescription de régime (1 : la personne qui l’a rédigée peut le faire seule)",1,1,2),
   SettingSpec.governed("allergy_max_age_hours","Longest time since allergies were last verified before a tray is blocked, in hours","Délai maximal depuis la dernière vérification des allergies avant blocage du plateau, en heures",1,72),
   SettingSpec.governed("meal_window_minutes","Length of a meal service checked against fasting periods, in minutes","Durée d’un service de repas comparée aux périodes de jeûne, en minutes",15,720),
   // R-W6-02: who a delivery incident can be escalated to, chosen from this list instead of a typed role. Codes use capital letters and underscores only.

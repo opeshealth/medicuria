@@ -24,6 +24,16 @@ function readSystems(){
   }catch{return {kind:"fail" as const};}
  })().then(v=>{if(v.kind!=="ok")systemsRead=null;return v;});
 }
+/** The names of one published list by code, in the screen language; empty when the list cannot be read (the caller then shows its own words). */
+export async function publishedNames(systemUri:string,lang:"en"|"fr"):Promise<Record<string,string>>{
+ const all=await readSystems(),sys=all.kind==="ok"?all.items.find(s=>s.systemUri===systemUri):undefined;
+ if(!sys)return {};
+ try{
+  const r=await fetch("/api/content/proxy/concepts?size=100&systemId="+encodeURIComponent(sys.id),{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+  const v=r.ok?await r.json() as {items?:Concept[]}:null;
+  return Object.fromEntries((v?.items??[]).map(c=>[c.code,lang==="fr"&&c.displayFr?c.displayFr:c.displayEn]));
+ }catch{return {};}
+}
 export function TerminologyPicker({id,lang,systemLabel,codeLabel,system,code,onChange,required}:{id:string;lang:"en"|"fr";systemLabel?:string;codeLabel?:string;system:string;code:string;onChange:(system:string,code:string)=>void;required?:boolean}){
  const t=text[lang];
  const [systems,setSystems]=useState<{kind:"loading"}|{kind:"ok";items:Sys[]}|{kind:"denied"|"fail"}>({kind:"loading"});

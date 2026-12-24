@@ -1,0 +1,634 @@
+[
+ {
+  "key": "workflowRules.note.registration_before_signing",
+  "module": "M05",
+  "labelEn": "A doctor's professional registration must be recorded before they can sign notes",
+  "labelFr": "L'inscription professionnelle du médecin doit être enregistrée avant qu'il puisse signer des notes",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/note.registration_before_signing",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision of 22 December 2026: the doctor has the final say on their notes, results, consultations and treatment, so no step waits for a second person unless the hospital switches it on (V1219). On: a signer the register says nothing about is refused (V046, V1214).",
+  "table": "clinical_workflow_rules; professional_authority_job_uses",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): the right of the approved job is enough to sign; the signature is listed as registration not yet verified. A withdrawn, expired or rejected registration still refuses.",
+  "helpFr": "Désactivé (défaut) : le droit du poste approuvé suffit pour signer ; la signature est listée comme inscription non encore vérifiée. Une inscription retirée, expirée ou rejetée refuse toujours.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "note_registration_before_signing",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "note.registration_before_signing"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.encounter.admission_second_person",
+  "module": "M04",
+  "labelEn": "Another person must approve an admission",
+  "labelFr": "Une autre personne doit approuver une admission",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/encounter.admission_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision of 22 December 2026: the doctor has the final say on their notes, results, consultations and treatment, so no step waits for a second person unless the hospital switches it on (V1219). Applied by the clinical service; the visit is stored encrypted, so the database cannot compare the two people.",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): the doctor's request approves the admission. On: somebody else approves it before a bed is given.",
+  "helpFr": "Désactivé (défaut) : la demande du médecin approuve l'admission. Activé : une autre personne l'approuve avant l'attribution d'un lit.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "encounter_admission_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "encounter.admission_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.encounter.transfer_second_person",
+  "module": "M04",
+  "labelEn": "Another person must accept a transfer to a ward",
+  "labelFr": "Une autre personne doit accepter un transfert vers un service",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/encounter.transfer_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision of 22 December 2026: the doctor has the final say on their notes, results, consultations and treatment, so no step waits for a second person unless the hospital switches it on (V1219). Applied by the clinical service; the visit is stored encrypted, so the database cannot compare the two people.",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): the doctor's request accepts the transfer. On: somebody else accepts it.",
+  "helpFr": "Désactivé (défaut) : la demande du médecin accepte le transfert. Activé : une autre personne l'accepte.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "encounter_transfer_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "encounter.transfer_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.encounter.outcome_second_person",
+  "module": "M04",
+  "labelEn": "Another person must confirm how a stay ended (discharge, death)",
+  "labelFr": "Une autre personne doit confirmer l'issue d'un séjour (sortie, décès)",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/encounter.outcome_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision of 22 December 2026: the doctor has the final say on their notes, results, consultations and treatment, so no step waits for a second person unless the hospital switches it on (V1219). Stamped on the row when it is confirmed.",
+  "table": "clinical_workflow_rules; encounter_outcomes",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): the person who recorded the outcome may confirm it, and the bed is freed. A death still needs its own right and the in-person witness it names.",
+  "helpFr": "Désactivé (défaut) : la personne qui a enregistré l'issue peut la confirmer, et le lit est libéré. Un décès exige toujours son propre droit et le témoin présent qu'il nomme.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "encounter_outcome_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "encounter.outcome_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.emergency.outcome_second_person",
+  "module": "M03",
+  "labelEn": "Another person must confirm the outcome of an emergency case",
+  "labelFr": "Une autre personne doit confirmer l'issue d'un cas d'urgence",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/emergency.outcome_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision of 22 December 2026: the doctor has the final say on their notes, results, consultations and treatment, so no step waits for a second person unless the hospital switches it on (V1219). Stamped on the event.",
+  "table": "clinical_workflow_rules; emergency_case_events",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): the clinician who decided the outcome may confirm it. On: somebody else confirms it.",
+  "helpFr": "Désactivé (défaut) : le clinicien qui a décidé de l'issue peut la confirmer. Activé : une autre personne la confirme.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "emergency_outcome_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "emergency.outcome_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.observation.verification_second_person",
+  "module": "M06",
+  "labelEn": "Another person must verify a measurement",
+  "labelFr": "Une autre personne doit vérifier une mesure",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/observation.verification_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision of 22 December 2026: the doctor has the final say on their notes, results, consultations and treatment, so no step waits for a second person unless the hospital switches it on (V1219). Applied by the clinical service and marked on the measurement.",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): the person who took the measurement may verify it, when they hold that right. On: somebody else verifies it.",
+  "helpFr": "Désactivé (défaut) : la personne qui a pris la mesure peut la vérifier si elle en a le droit. Activé : une autre personne la vérifie.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "observation_verification_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "observation.verification_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.observation.alert_second_person",
+  "module": "M06",
+  "labelEn": "Another person must acknowledge a critical measurement",
+  "labelFr": "Une autre personne doit accuser réception d'une mesure critique",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/observation.alert_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision of 22 December 2026: the doctor has the final say on their notes, results, consultations and treatment, so no step waits for a second person unless the hospital switches it on (V1219). Stamped on the alert.",
+  "table": "clinical_workflow_rules; observation_alerts",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): the clinician who took the critical measurement may acknowledge its alert. On: somebody else does.",
+  "helpFr": "Désactivé (défaut) : le clinicien qui a pris la mesure critique peut accuser réception de l'alerte. Activé : une autre personne le fait.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "observation_alert_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "observation.alert_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.allergy.reconciliation_second_person",
+  "module": "M07",
+  "labelEn": "Another person must confirm an allergy reconciliation",
+  "labelFr": "Une autre personne doit confirmer un rapprochement des allergies",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/allergy.reconciliation_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision of 22 December 2026: the doctor has the final say on their notes, results, consultations and treatment, so no step waits for a second person unless the hospital switches it on (V1219). Stamped on the row.",
+  "table": "clinical_workflow_rules; allergy_reconciliations",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): the clinician who prepared the reconciliation may confirm it. On: somebody else confirms it.",
+  "helpFr": "Désactivé (défaut) : le clinicien qui a préparé le rapprochement peut le confirmer. Activé : une autre personne le confirme.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "allergy_reconciliation_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "allergy.reconciliation_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.medication.reconciliation_second_person",
+  "module": "M08",
+  "labelEn": "Another person must confirm a medicines reconciliation",
+  "labelFr": "Une autre personne doit confirmer un rapprochement des médicaments",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/medication.reconciliation_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision of 22 December 2026: the doctor has the final say on their notes, results, consultations and treatment, so no step waits for a second person unless the hospital switches it on (V1219). Stamped on the row.",
+  "table": "clinical_workflow_rules; medication_reconciliations",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): the clinician who prepared the reconciliation may confirm it. On: somebody else confirms it.",
+  "helpFr": "Désactivé (défaut) : le clinicien qui a préparé le rapprochement peut le confirmer. Activé : une autre personne le confirme.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "medication_reconciliation_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "medication.reconciliation_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.medication.high_alert_second_check",
+  "module": "M08",
+  "labelEn": "Another person must check a high-alert prescription before it is signed",
+  "labelFr": "Une autre personne doit contrôler une ordonnance à haut risque avant signature",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/medication.high_alert_second_check",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision of 22 December 2026: the doctor has the final say on their notes, results, consultations and treatment, so no step waits for a second person unless the hospital switches it on (V1219). This check protects patients: hospitals often ask for a second check of high-alert medicines, and switching it on is the hospital's decision. Stamped on the prescription.",
+  "table": "clinical_workflow_rules; medication_orders",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): the prescriber signs a high-alert medicine alone. The automatic allergy, interaction and dose checks, the pharmacist's checks and the witness of a controlled medicine do not change.",
+  "helpFr": "Désactivé (défaut) : le prescripteur signe seul un médicament à haut risque. Les contrôles automatiques d'allergie, d'interaction et de dose, les contrôles du pharmacien et le témoin d'un médicament contrôlé ne changent pas.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "medication_high_alert_second_check",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "medication.high_alert_second_check"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.imaging.report_second_reader",
+  "module": "M12",
+  "labelEn": "A second reader must verify an imaging report",
+  "labelFr": "Un second lecteur doit vérifier un compte rendu d'imagerie",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/imaging.report_second_reader",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision of 22 December 2026: the doctor has the final say on their notes, results, consultations and treatment, so no step waits for a second person unless the hospital switches it on (V1219). Stamped on the report version.",
+  "table": "clinical_workflow_rules; imaging_report_versions",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): the radiologist who wrote the report may verify it. On: somebody else verifies it.",
+  "helpFr": "Désactivé (défaut) : le radiologue qui a rédigé le compte rendu peut le vérifier. Activé : une autre personne le vérifie.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "imaging_report_second_reader",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "imaging.report_second_reader"
+    }
+   }
+  }
+ },
+ {
+  "key": "referral_second_person",
+  "module": "M16",
+  "labelEn": "Another person must authorise a referral before it is sent, and close it",
+  "labelFr": "Une autre personne doit autoriser une orientation avant son envoi, et la clôturer",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "referrals-core",
+  "readApi": "GET /api/v1/referrals/registers/settings",
+  "web": {"read": "/api/referrals/proxy/register-settings", "valuePath": "settings.key=referral_second_person.value"},
+  "writeApi": "POST /api/v1/referrals/registers/settings/proposals {key: referral_second_person, value} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M16-S01",
+  "permission": "m16:evidence_configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "basis": "Owner decision of 22 December 2026: the doctor sends their own referral, so the default is 0. 1: the author cannot authorise it, and whoever authorised it cannot send it. Nobody ever answers a referral they wrote (V566). The rule in force is stamped on the referral and checked by the database (V567). Stored as a yes/no proposal in register_setting_changes; the proposer can never approve their own change.",
+  "table": "register_setting_changes",
+  "state": "working",
+  "clinical": true
+ },
+ {
+  "key": "referral_consent_required",
+  "module": "M16",
+  "labelEn": "A referral needs the recorded consent proof of the patient",
+  "labelFr": "Une orientation exige la preuve enregistrée du consentement du patient",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "referrals-core",
+  "readApi": "GET /api/v1/referrals/registers/settings",
+  "writeApi": "POST /api/v1/referrals/registers/settings/proposals {key: referral_consent_required, value} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M16-S01",
+  "permission": "m16:evidence_configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "basis": "Owner decision of 22 December 2026: a missing consent never stops the doctor, so the default is 0. A proof that is given is still checked and kept. The rule in force is stamped on the referral and checked by the database (V567). Stored as a yes/no proposal in register_setting_changes; the proposer can never approve their own change.",
+  "table": "register_setting_changes",
+  "state": "working",
+  "clinical": true,
+  "web": {
+   "read": "/api/referrals/proxy/register-settings",
+   "valuePath": "settings.key=referral_consent_required.value"
+  }
+ }
+]

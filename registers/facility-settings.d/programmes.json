@@ -376,5 +376,41 @@
   "permission": "programmes:settings:manage",
   "effect": "immediate",
   "basis": "80% scheme and 20% patient co-payment (ticket modérateur) is the common split of francophone African health insurance schemes; each hospital sets its scheme's share at installation, audited."
+ },
+ {
+  "key": "programmes.surveillance_weekly_report_day",
+  "module": "PROGRAMMES",
+  "labelEn": "Day the weekly surveillance report is due (ISO day: 1 Monday to 7 Sunday)",
+  "labelFr": "Jour où le rapport hebdomadaire de surveillance est dû (jour ISO : 1 lundi à 7 dimanche)",
+  "type": "integer",
+  "default": 1,
+  "min": 1,
+  "max": 7,
+  "scope": "facility",
+  "ownerService": "programmes-core",
+  "readApi": "GET /api/v1/programmes/facility-settings",
+  "writeApi": "POST /api/v1/programmes/facility-settings/{settingKey}",
+  "screenId": "SUR-F-P10",
+  "permission": "programmes:settings:manage",
+  "effect": "immediate",
+  "basis": "Default Monday follows the approved drawing 19-health-programmes (settings, Weekly report due) and the usual IDSR weekly calendar; each hospital sets the day its district asks for, audited."
+ },
+ {
+  "key": "programmes.surveillance_zero_report_required",
+  "module": "PROGRAMMES",
+  "labelEn": "Require a zero report when a week has no case (0 off, 1 on)",
+  "labelFr": "Exiger un rapport zéro quand une semaine n'a aucun cas (0 désactivé, 1 activé)",
+  "type": "integer",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "programmes-core",
+  "readApi": "GET /api/v1/programmes/facility-settings",
+  "writeApi": "POST /api/v1/programmes/facility-settings/{settingKey}",
+  "screenId": "SUR-F-P10",
+  "permission": "programmes:settings:manage",
+  "effect": "immediate",
+  "basis": "On by default as drawn in 19-health-programmes (settings, Require a zero report): IDSR practice asks for a zero report so a silent week is not mistaken for a missing one; a hospital may switch it off, audited."
  }
 ]

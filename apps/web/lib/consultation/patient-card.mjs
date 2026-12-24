@@ -2,6 +2,7 @@
 // Nothing here invents a fact. A value the services did not send is "not recorded"; a read that failed is "not read", never "none".
 // Only identifiers go in a URL or a QR code: no name, birth date or phone number.
 
+import {patientNumber} from "../registry/patient-number.mjs";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isObj=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
 const str=v=>typeof v==="string"&&v.trim()?v.trim():null;
@@ -12,8 +13,8 @@ export function patientQrPayload(patientId){
  return typeof patientId==="string"&&UUID.test(patientId)?"MEDICURIA:PATIENT:"+patientId.toLowerCase():null;
 }
 
-/** The short record number staff already see beside a name (first eight characters, upper case). */
-export const recordNumber=patientId=>typeof patientId==="string"&&UUID.test(patientId)?patientId.slice(0,8).toUpperCase():null;
+/** The hospital patient number, or null when this person has not been given it. */
+export const recordNumber=patientId=>patientNumber(patientId)||null;
 
 /** Up to two initials for the photo placeholder; "?" when no name was read. */
 export function initials(name){
@@ -21,16 +22,6 @@ export function initials(name){
  if(!words.length)return "?";
  const first=words[0],last=words.length>1?words[words.length-1]:"";
  return ((first.match(/\p{L}/u)?.[0]??"")+(last.match(/\p{L}/u)?.[0]??"")).toUpperCase();
-}
-
-/**
- * The patient's Health ID among the registered identifiers: the national health identifier comes from OHN and the hospital names its type.
- * A type or label that mentions a health ID or OHN counts; the hospital record number (MRN) never does. null when none is registered.
- */
-export function healthIdOf(identifiers){
- if(!Array.isArray(identifiers))return null;
- const hit=identifiers.find(i=>isObj(i)&&str(i.value)&&!/^MRN$/i.test(str(i.type)??"")&&[i.type,i.labelEn,i.labelFr].some(x=>/health[\s_-]*id|santé|ohn/i.test(str(x)??"")));
- return hit?str(hit.value):null;
 }
 
 /** The patient's own phone among the contacts (not an emergency contact or next of kin), or null. */
@@ -87,7 +78,7 @@ export function visitFromQueue(body,{entryId,patientId,encounterId}={}){
  return {
   pointEn:str(e.pointNameEn),pointFr:str(e.pointNameFr),
   queuedAt:str(e.queuedAt),
-  priorityEn:str(e.priorityLabelEn),priorityFr:str(e.priorityLabelFr),emergency:e.emergency===true,
+  priorityEn:str(e.priorityLabelEn)??str(e.priorityCode),priorityFr:str(e.priorityLabelFr),emergency:e.emergency===true,
   startedBy:str(e.startedBy),
  };
 }

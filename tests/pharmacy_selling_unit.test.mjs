@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {sellingUnit, sellingUnitLabel, withSellingUnit} from "../apps/web/lib/pharmacy/selling-unit.mjs";
+import {quantityInPacks, sellingUnit, sellingUnitLabel, withSellingUnit} from "../apps/web/lib/pharmacy/selling-unit.mjs";
 
 test("a single item pack is sold per item", () => {
   assert.deepEqual(sellingUnit("pack TAB/1"), {container: "TAB", size: 1, perBox: false});
@@ -24,6 +24,17 @@ test("a box is sold per box, with its content count", () => {
   assert.equal(sellingUnitLabel("pack B/1", "fr"), "vendu par boîte");
   assert.equal(sellingUnitLabel("pack TAB/30", "en"), "sold per pack of 30 tablets");
   assert.equal(sellingUnitLabel("pack TIN/20", "en"), "sold per tin of 20");
+});
+
+test("a typed quantity says how many packs it is, so a tablet count is seen at once", () => {
+  assert.equal(quantityInPacks("2", "pack B/14", "en"), "2 × box of 14 (28 in all)");
+  assert.equal(quantityInPacks("14", "pack B/14", "en"), "14 × box of 14 (196 in all)");
+  assert.equal(quantityInPacks("2", "pack B/14", "fr"), "2 × boîte de 14 (28 au total)");
+  assert.equal(quantityInPacks("0.5", "pack B/14", "fr"), "0,5 × boîte de 14 (7 au total)");
+  assert.equal(quantityInPacks("6", "pack TAB/1", "en"), "6 × tablet");
+  assert.equal(quantityInPacks("3", "pack TAB/30", "fr"), "3 × lot de 30 comprimés (90 au total)");
+  assert.equal(quantityInPacks("2", "pack S/12", "en"), "2 × pack S/12", "a note not understood is repeated as written");
+  for (const [q, f] of [["", "pack B/14"], ["0", "pack B/14"], ["-1", "pack B/14"], ["abc", "pack B/14"], ["2", ""], ["2", "500 mg tablet"], ["2", "pack not stated"]]) assert.equal(quantityInPacks(q, f, "en"), "", q + "|" + f);
 });
 
 test("a pack note that is not understood is shown as written, never guessed", () => {
@@ -47,13 +58,13 @@ test("every pack note on the hospital list is either understood or left as writt
 });
 
 test("the pharmacy reads the whole medicines list, not only its first page", () => {
-  const src = readFileSync(new URL("../apps/web/components/pharmacy/PharmacyWorkbench.tsx", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../apps/web/components/pharmacy/drawn/data.ts", import.meta.url), "utf8");
   // Every status is read so an order or batch pointing at a superseded formulary version still shows its name.
   assert.ok(src.includes('formulary?size=100&page="+page'));
   assert.ok(!src.includes('formulary?size=100"')&&!src.includes('formulary?status=APPROVED&size=100"'));
 });
 
 test("the prescriber, the pharmacist and the medicine page all show it", () => {
-  for (const f of ["components/medication/FormularyPicker.tsx", "components/pharmacy/PharmacyWorkbench.tsx", "components/record-detail/MedicineDetail.tsx", "components/content/Formulary.tsx"])
+  for (const f of ["components/medication/FormularyPicker.tsx", "components/pharmacy/drawn/data.ts", "components/record-detail/MedicineDetail.tsx", "components/content/Formulary.tsx"])
     assert.match(readFileSync(new URL("../apps/web/" + f, import.meta.url), "utf8"), /sellingUnitLabel|withSellingUnit/, f);
 });

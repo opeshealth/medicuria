@@ -6,13 +6,15 @@
  * "denied", any other failure "unavailable", never an empty list.
  */
 import {useEffect,useState} from "react";
+import {mayRead} from "../../../../lib/app-shell/viewer-access";
 import {allergyUrl,parseAllergies,type AllergySummary} from "../../../../lib/consultation/patient-summary.mjs";
 
 export type EdReading={id:string;code:string;value:string;unit:string;takenAt:string;replacedBy:string|null};
 export type EdAssessment={stage:string;signed:boolean;arrivalReason:string|null;narrative:string|null;observations:EdReading[]};
 export type FileRead<T>=T|"denied"|"unavailable"|undefined;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const failed=(s:number)=>s===401||s===403?"denied" as const:"unavailable" as const;
+// The web also answers 404 when the job has no right to a read: a refusal, not a service that failed.
+const failed=(s:number)=>s===401||s===403||s===404?"denied" as const:"unavailable" as const;
 
 async function getJson(url:string):Promise<{status:number;body:unknown}>{
  try{const r=await fetch(url,{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error"});
@@ -60,6 +62,7 @@ export function useEdAllergies(patientId:string|null):FileRead<AllergySummary>{
  const [v,setV]=useState<FileRead<AllergySummary>>(undefined);
  useEffect(()=>{
   const url=allergyUrl(patientId);if(!url){setV(undefined);return;}
+  if(!mayRead("allergies")){setV("denied");return;}
   let live=true;
   void getJson(url).then(r=>{if(!live)return;setV(r.status===200?parseAllergies(r.body)??"unavailable":failed(r.status));});
   return()=>{live=false;};
@@ -69,9 +72,12 @@ export function useEdAllergies(patientId:string|null):FileRead<AllergySummary>{
 
 /** The words for the allergy line of the file, the wristband and the record. */
 export function allergyText(a:FileRead<AllergySummary>,fr:boolean):string{
- if(a===undefined)return "…";
- if(a==="denied"||a==="unavailable")return fr?"Non lisibles":"Could not be read";
+ // Printed on the wristband: every gap is said in full, never as a dash or dots.
+ if(a===undefined)return fr?"Pas encore lues":"Not read yet";
+ if(a==="denied")return fr?"Votre poste ne lit pas les allergies : interroger le patient":"Your job does not read allergies: ask the patient";
+ if(a==="unavailable")return fr?"Non lisibles":"Could not be read";
  if(a.state==="NO_KNOWN_ALLERGIES")return fr?"Aucune allergie connue":"No known allergies";
- if(a.state==="NOT_ASSESSED"||a.state==="UNKNOWN")return fr?"Non évaluées":"Not assessed";
+ if(a.state==="UNKNOWN")return fr?"Évaluation incomplète":"Assessment not complete";
+ if(a.state==="NOT_ASSESSED")return fr?"Aucune information sur les allergies : interroger le patient":"No allergy information recorded: ask the patient";
  return a.items.map(i=>i.substance+(i.criticality==="high"?(fr?" (grave)":" (severe)"):"")).join(", ")||(fr?"Allergies enregistrées":"Allergies recorded");
 }

@@ -39,7 +39,7 @@ export function parseSubmit(body,key){
  if(!UUID.test(key||""))throw new GrantAdminError("idempotency_key_required",422);
  const b=strictBody(body,["actorId","permissions","shiftFrom","shiftUntil","validUntil"]);
  if(!UUID.test(b.actorId||""))throw bad();
- if(!Array.isArray(b.permissions)||!b.permissions.length||b.permissions.length>128||
+ if(!Array.isArray(b.permissions)||!b.permissions.length||b.permissions.length>512||
   !b.permissions.every(p=>typeof p==="string"&&PERM.test(p))||new Set(b.permissions).size!==b.permissions.length)throw bad();
  const out={requestId:key.toLowerCase(),actorId:b.actorId.toLowerCase(),permissions:b.permissions,
   shiftFrom:ts(b.shiftFrom),shiftUntil:ts(b.shiftUntil),validUntil:ts(b.validUntil)};
@@ -55,7 +55,7 @@ export function parseProfile(body){
  const list=(v,max,ok)=>Array.isArray(v)&&v.length>0&&v.length<=max&&v.every(ok)&&new Set(v).size===v.length;
  if(typeof b.code!=="string"||!/^[A-Z][A-Z0-9_]{2,47}$/.test(b.code)||!Number.isSafeInteger(b.expectedVersion)||b.expectedVersion<0||
   !["CLINICAL","OPERATIONS","ADMINISTRATION"].includes(b.category)||!text(b.nameEn)||!text(b.nameFr)||typeof b.active!=="boolean"||
-  !list(b.audiences,16,a=>AUDIENCES.includes(a))||!list(b.permissions,128,p=>typeof p==="string"&&PERM.test(p)))throw bad();
+  !list(b.audiences,16,a=>AUDIENCES.includes(a))||!list(b.permissions,512,p=>typeof p==="string"&&PERM.test(p)))throw bad();
  return {...b,nameEn:b.nameEn.trim(),nameFr:b.nameFr.trim()};
 }
 /** @returns {Promise<{status:number,body:object}>} */

@@ -1,6 +1,6 @@
 # Blood bank
 
-**State:** Gated by Issue #71; switched on by the owner on 11 December. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. Emergency blood rules are entered by the hospital. How the work goes, step by step: [workflow page](../../workflows/12-blood-bank.md). All modules: [module table](README.md).
 
 ## Purpose
 
@@ -36,17 +36,30 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (16 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `m15.compat` | Blood compatibility policy | none (entered at installation) |
-| `m15.screening` | Blood screening policy | none (entered at installation) |
-| `m15.storage` | Approved blood storage locations | none (entered at installation) |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `blood_expiry_warning_days` | Days before expiry a unit is flagged | `7` | Yes |
+| `blood_lab_one_person_allowed` | One person may record and validate a blood group or a cross-match (1 = yes, 0 = no) | `0` | Yes |
+| `blood_request_consent_required` | Recorded transfusion consent is required before blood is requested (1 = yes, 0 = no) | `0` | Yes |
+| `blood_reservation_hold_hours` | Hours a crossmatched reservation is kept | `24` | Yes |
+| `blood_screening_tests_required` | Screening tests every unit needs before release | `["HIV", "HBSAG", "HCV", "SYPHILIS"]` | Yes |
+| `blood_shelf_life_days_plasma` | Shelf life of frozen plasma, in days from collection | `365` | Yes |
+| `blood_shelf_life_days_platelets` | Shelf life of platelets, in days from collection | `5` | Yes |
+| `blood_shelf_life_days_red_cells` | Shelf life of red cells, in days from collection | `42` | Yes |
+| `blood_shelf_life_days_whole_blood` | Shelf life of whole blood, in days from collection | `35` | Yes |
+| `donor_max_age_years` | Oldest age at which a blood donor may give | `65` | Yes |
+| `donor_min_age_years` | Youngest age at which a blood donor may give | `18` | Yes |
+| `donor_min_haemoglobin_female_g_l` | Lowest haemoglobin (g/L) for a female donor | `120` | Yes |
+| `donor_min_haemoglobin_male_g_l` | Lowest haemoglobin (g/L) for a male donor | `130` | Yes |
+| `m15.compat` | Blood compatibility policy | none (entered by the hospital) | Yes |
+| `m15.screening` | Blood screening policy | none (entered by the hospital) | Yes |
+| `m15.storage` | Approved blood storage locations | none (entered by the hospital) | Yes |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | Number of bedside checks before a transfusion | `workflowRules.blood.bedside_checks_required` | 2 (1 allowed) | hardcoded (count fixed at 2) | WHO/BSH standard is two; BSH 2017 allows one with electronic identification. |
 | Screening review independent of intake and result recorders | `workflowRules.blood.screening_review_independent` | On | hardcoded | Patient safety. |
@@ -66,13 +79,13 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Gated by Issue #71; switched on by the owner on 11 December. operations-core blood code (about 990 lines), 4 migrations, no contract.
+- Service: operations-core. Contract: 3 files, 12 operations, 12 with a described answer.
 - Acceptance: 0 of 45 items in `registers/acceptance/modules/blood-bank.json` are verified. Engineering accepted: no.
-- Issue #71: gated. The owner switched it on on 11 December; the independent review is still outstanding. It runs only with the enable flag and a real authorisation reference (see Traceability).
+- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
-- No OpenAPI contract (17 routes).
+- The contract covers donors, requests and units only.
 - Transfusion-reaction and bedside-mismatch events have no consumer.
 - Independent clinical review outstanding.
 
@@ -87,7 +100,7 @@ None recorded.
 | Module ID | M15 |
 | File stem | blood-bank |
 | Issue #71 gate | `MEDICURIA_M15_ENABLED` and `MEDICURIA_M15_AUTHORIZATION_REF` |
-| Contracts (`contracts/openapi/`) | none |
+| Contracts (`contracts/openapi/`) | `medicuria-operations-m15-blood-donors-v1.yaml`, `medicuria-operations-m15-blood-requests-v1.yaml`, `medicuria-operations-m15-blood-units-v1.yaml` |
 | Screens | M15-S01, M15-S02, M15-S03, M15-S04, M15-S05, M15-S06 |
 | Requirement IDs (`registers/acceptance/specifications/blood-bank.json`) | M15-SPEC-LIFECYCLE, M15-UX-PERSONAS, M15-UX-WORKFLOW, M15-S01-FIELDS, M15-S01-ACTION, M15-S02-FIELDS, M15-S02-ACTION, M15-S03-FIELDS, M15-S03-ACTION, M15-S04-FIELDS, M15-S04-ACTION, M15-S05-FIELDS, M15-S05-ACTION, M15-S06-FIELDS, M15-S06-ACTION, M15-FLOW-W11, M15-PRINT-P14, M15-UX01, M15-UX02, M15-UX03, M15-UX04, M15-UX05, M15-UX06, M15-UX07, M15-UX08, M15-UX09, M15-UX10 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-W11, PLATFORM-P14 |

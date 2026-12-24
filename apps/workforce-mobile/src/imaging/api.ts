@@ -7,6 +7,7 @@
  * Nothing is decided here: screening, separation of duties (no self-verification), templates and PACS launch are the service's checks.
  */
 import { idempotencyKey, mx, seg } from '../medicuria/gateway';
+import type { ArrivalScreening } from './words';
 
 const I = 'imaging';
 
@@ -18,6 +19,8 @@ export interface ImagingRequestRow {
   procedureSystem: string | null; procedureCode: string | null; procedureDisplay: string | null; modalityCode: string | null; priority: string | null;
   indication: string | null; contrastRequired: boolean | null; screeningState: string | null; lifecycleState: string | null; version: number;
   cancelledAt: string | null; cancelReasonCode: string | null; createdAt: string | null; updatedAt: string | null; worklistStudyUid?: string | null;
+  /** Payment before the examination, said by the service while it is not done: holds is never true for an admitted or emergency patient. */
+  arrivedAt?: string | null; paymentState?: string | null; paysLater?: boolean | null; paymentHolds?: boolean | null;
 }
 /** Verification worklist row: SUBMITTED report versions. */
 export interface VerificationRow {
@@ -51,6 +54,8 @@ export interface ImagingEvent { seq: number; eventType: string; actorId: string 
 export interface ImagingDetail extends ImagingRequestRow {
   bookings: Booking[]; acquisition: Acquisition | null; screeningReview: { decision: string; reasonCode: string; reviewedAt: string | null } | null;
   reports: ReportVersion[]; events: ImagingEvent[];
+  /** The safety answers given with the request, and those asked and decided on arrival. */
+  screeningAnswers?: Record<string, unknown> | null; arrivalScreenings?: ArrivalScreening[] | null;
 }
 
 /** GET imaging/requests/{id} (imaging:read). */

@@ -29,9 +29,10 @@ const text = {
   },
 } as const;
 
-export default function VitalsTrendChart({ rows, locale }: { rows: readonly TrendRow[]; locale: "en" | "fr" }) {
+/** `words` replaces the verified-observation wording where the rows are other recorded measurements (growth of a child). */
+export default function VitalsTrendChart({ rows, locale, words }: { rows: readonly TrendRow[]; locale: "en" | "fr"; words?: { title: string; note: string; none: string } }) {
   useFacilityProfile();
-  const t = text[locale];
+  const t = { ...text[locale], ...words };
   const trend = buildTrend(rows);
   const g = DEFAULT_GEOMETRY;
   return (
@@ -44,7 +45,7 @@ export default function VitalsTrendChart({ rows, locale }: { rows: readonly Tren
         const from = showTime(trend.points[0].measuredAt), to = showTime(trend.points[trend.points.length - 1].measuredAt);
         return (
           <figure className="syn-vt-figure">
-            <svg viewBox={`0 0 ${g.width} ${g.height}`} role="img" aria-label={t.summary(trend.points.length, trend.unit, trend.min, trend.max, from, to)} preserveAspectRatio="xMidYMid meet">
+            <svg viewBox={`0 0 ${g.width} ${g.height}`} role="img" aria-label={words ? `${words.title} (${trend.unit}): ${trend.points.map((p) => `${showTime(p.measuredAt)} ${p.v}`).join("; ")}` : t.summary(trend.points.length, trend.unit, trend.min, trend.max, from, to)} preserveAspectRatio="xMidYMid meet">
               <rect x="0" y="0" width={g.width} height={g.height} className="syn-vt-bg" />
               <line x1={g.padLeft} y1={g.padTop} x2={g.padLeft} y2={g.height - g.padBottom} className="syn-vt-axis" />
               <line x1={g.padLeft} y1={g.height - g.padBottom} x2={g.width - g.padRight} y2={g.height - g.padBottom} className="syn-vt-axis" />

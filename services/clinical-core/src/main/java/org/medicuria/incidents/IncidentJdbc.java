@@ -100,6 +100,22 @@ public final class IncidentJdbc {
  }
 
  record Settings(long version,int reviewDueHours,List<String> immediateAlertSeverities){}
+ /** m10.doctor.mayReportIncidents (V1207): whether this hospital lets doctors report incidents and read their own reports.
+  *  Owner decision of 21 December 2026: the right is granted to the doctor's job, and an administrator may switch it off here.
+  *  Default true (as drawn in 2-doctor.html). Read from the latest settings version; no row yet means the install default. */
+ static boolean doctorMayReport(Connection c) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("SELECT doctor_may_report_incidents FROM incident_settings ORDER BY version DESC LIMIT 1")){
+   s.setQueryTimeout(5); // row-level security limits the rows to the caller's own hospital and facility
+   try(ResultSet r=s.executeQuery()){return !r.next()||r.getBoolean(1);}
+  }
+ }
+ /** A doctor is told apart by the prescribing right; a person who also reads the whole hospital list (a head of department or
+  *  incident officer) is not stopped by this setting. When the setting is off, the doctor is refused with a clear code, even
+  *  though the job still holds incident:report and incident:read. */
+ static void refuseDoctorWhenOff(Connection c,TrustedAccessContext a) throws SQLException {
+  if(a.capabilities().contains("medication:prescribe")&&!a.capabilities().contains("incident:read_unit")&&!doctorMayReport(c))
+   throw new Refused("doctor_incident_reporting_off");
+ }
  static Settings settings(Connection c,TrustedAccessContext a) throws SQLException {
   try(PreparedStatement s=c.prepareStatement("SELECT version,review_due_hours,immediate_alert_severities FROM incident_settings_current(?,?)")){
    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());
@@ -115,6 +131,7 @@ public final class IncidentJdbc {
   Settings s=settings(c,a);
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("version",s.version());m.put("reviewDueHours",s.reviewDueHours());m.put("immediateAlertSeverities",s.immediateAlertSeverities());
+  m.put("doctorMayReportIncidents",doctorMayReport(c)?1:0); // m10.doctor.mayReportIncidents, 1 = on
   m.put("changedBy",null);m.put("changedAt",null);m.put("reasonCode",null);
   if(s.version()>0){
    try(PreparedStatement p=c.prepareStatement("SELECT changed_by,changed_at,reason_code FROM incident_settings WHERE version=?")){
@@ -130,12 +147,18 @@ public final class IncidentJdbc {
   return NursingDb.tx(connections.forActor(a),c->settingsBody(c,a));
  }
  public Result changeSettings(TrustedAccessContext a,java.util.UUID command,long expectedVersion,int reviewDueHours,List<String> severities,String reasonCode,Instant now){
+  return changeSettings(a,command,expectedVersion,reviewDueHours,severities,null,reasonCode,now);
+ }
+ /** doctorMayReport: 0 or 1 for m10.doctor.mayReportIncidents; null keeps the value in force. */
+ public Result changeSettings(TrustedAccessContext a,java.util.UUID command,long expectedVersion,int reviewDueHours,List<String> severities,Integer doctorMayReport,String reasonCode,Instant now){
   NursingDb.need(a,"clinical:workflow_rules");NursingDb.reason(reasonCode);
+  if(doctorMayReport!=null&&doctorMayReport!=0&&doctorMayReport!=1)throw new Refused("invalid_settings");
   if(command==null)throw new Refused("invalid_request");
   if(reviewDueHours<1||reviewDueHours>720)throw new Refused("invalid_settings");
   if(severities==null||severities.isEmpty()||severities.size()>4||new java.util.HashSet<>(severities).size()!=severities.size()
     ||severities.stream().anyMatch(s->!SEVERITIES.contains(s)))throw new Refused("invalid_settings");
-  String digest=NursingJson.sha256(reviewDueHours+"\n"+String.join(",",severities)+"\n"+reasonCode);
+  // The digest keeps its earlier form when the doctor setting is not sent, so replays of older commands still match.
+  String digest=NursingJson.sha256(reviewDueHours+"\n"+String.join(",",severities)+"\n"+reasonCode+(doctorMayReport==null?"":"\ndoctor="+doctorMayReport));
   return NursingDb.tx(connections.forActor(a),c->{
    try(PreparedStatement s=c.prepareStatement("SELECT content_digest FROM incident_settings WHERE command_id=?")){
     s.setQueryTimeout(5);s.setObject(1,command);
@@ -145,11 +168,12 @@ public final class IncidentJdbc {
    long current=settings(c,a).version();
    if(current!=expectedVersion)throw new Refused("version_conflict");
    java.util.UUID id=java.util.UUID.randomUUID();
-   try(PreparedStatement s=c.prepareStatement("INSERT INTO incident_settings (tenant_id,facility_id,settings_id,version,command_id,review_due_hours,immediate_alert_severities,content_digest,reason_code,authorization_ref,changed_by,changed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")){
+   boolean doctorOn=doctorMayReport==null?doctorMayReport(c):doctorMayReport==1; // carried forward when not sent
+   try(PreparedStatement s=c.prepareStatement("INSERT INTO incident_settings (tenant_id,facility_id,settings_id,version,command_id,review_due_hours,immediate_alert_severities,content_digest,reason_code,authorization_ref,changed_by,changed_at,doctor_may_report_incidents) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")){
     s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,id);s.setLong(4,current+1);
     s.setObject(5,command);s.setInt(6,reviewDueHours);s.setArray(7,c.createArrayOf("text",severities.toArray(new String[0])));
     s.setString(8,digest);s.setString(9,reasonCode);s.setString(10,authRef);s.setObject(11,a.actorId());
-    s.setTimestamp(12,java.sql.Timestamp.from(now));s.executeUpdate();
+    s.setTimestamp(12,java.sql.Timestamp.from(now));s.setBoolean(13,doctorOn);s.executeUpdate();
    }
    NursingDb.outbox(c,a,"nursing_incident_settings",id,current+1,"nursing_incident_settings.changed",command,authRef,"\"version\":"+(current+1));
    return new Result(settingsBody(c,a),false);
@@ -162,7 +186,11 @@ public final class IncidentJdbc {
   +"EXISTS(SELECT 1 FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='CLOSE'),"
   +"(SELECT e.assignee_id FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='ASSIGN' ORDER BY e.revision DESC LIMIT 1),"
   // V1158: the hospital's own report number, assigned by the database when the report is written
-  +"report_number";
+  +"report_number,"
+  // How it ended: the closing note, when and by whom (V1120)
+  +"(SELECT e.note FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='CLOSE' ORDER BY e.revision DESC LIMIT 1),"
+  +"(SELECT e.recorded_at FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='CLOSE' ORDER BY e.revision DESC LIMIT 1),"
+  +"(SELECT e.recorded_by FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='CLOSE' ORDER BY e.revision DESC LIMIT 1)";
  private static Map<String,Object> row(ResultSet r,TrustedAccessContext a) throws SQLException {
   boolean hidden=r.getBoolean(14);
   java.util.UUID reporter=r.getObject(13,java.util.UUID.class);
@@ -178,6 +206,9 @@ public final class IncidentJdbc {
   int f=21+Details.KEYS.length;String assignee=r.getString(f+2);
   long number=r.getLong(f+3);m.put("number",r.wasNull()?null:number); // shown as IN-<number>
   m.put("version",r.getLong(f));m.put("assigneeId",assignee);
+  // The closing note may name colleagues: it goes to those who read the whole facility's reports, never to a reporter's own list.
+  boolean outcome=a.capabilities().contains("incident:read_unit");
+  m.put("closingNote",outcome?r.getString(f+4):null);m.put("closedAt",NursingDb.iso(r,f+5));m.put("closedById",outcome?r.getString(f+6):null);
   if(r.getBoolean(f+1))m.put("status","CLOSED");else if(assignee!=null)m.put("status","ASSIGNED");
   return m;
  }
@@ -206,6 +237,7 @@ public final class IncidentJdbc {
   if(occurred.isAfter(now.plusSeconds(CLOCK_DRIFT_SECONDS)))throw new Refused("invalid_occurred_at");
   final Instant at=occurred;
   return NursingDb.tx(connections.forActor(a),c->{
+   refuseDoctorWhenOff(c,a); // m10.doctor.mayReportIncidents
    // idempotent replay: the same command with the same content returns the same report
    // Without a typed time of the event, "now" was used the first time: a retry has a later "now" and is still the same report.
    Map<String,Object> prior=null;
@@ -241,7 +273,7 @@ public final class IncidentJdbc {
     s.executeUpdate();
    }
    NursingDb.outbox(c,a,"nursing_incident",id,1,"nursing_incident.reported",command,authRef,
-    "\"category\":"+NursingJson.quote(cat)+",\"severity\":"+NursingJson.quote(sev)+",\"immediateAlert\":"+alert);
+    "\"category\":"+NursingJson.quote(cat)+",\"severity\":"+NursingJson.quote(sev)+",\"immediateAlert\":"+alert+",\""+IncidentAlertRelay.TELL+"\":"+alert);
    return new Result(reportBody(c,id,a),false);
   });
  }
@@ -291,6 +323,7 @@ public final class IncidentJdbc {
   else if(!a.capabilities().contains("incident:read")&&!a.capabilities().contains("incident:report"))throw new Refused("permission_denied");
   if(limit<1||limit>100)throw new Refused("invalid_limit");
   return NursingDb.tx(connections.forActor(a),c->{
+   if(!unit)refuseDoctorWhenOff(c,a); // m10.doctor.mayReportIncidents: a doctor's own list
    List<Map<String,Object>> out=new java.util.ArrayList<>();
    String sql=unit?"SELECT "+COLS+" FROM incident_reports ORDER BY reported_at DESC,incident_id DESC LIMIT ?"
                   :"SELECT "+COLS+" FROM incident_reports WHERE reported_by=? ORDER BY reported_at DESC,incident_id DESC LIMIT ?";

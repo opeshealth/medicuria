@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {SPEC} from "./spec.ts";
-import {ADMIN_IT_SCREEN_IDS,actsFor,canCreate,checkForm,csvCell,csvText,isRegister,L2,menuFor,optionCode,pageFor,registersFor,roleForProfile,stateLook} from "./model.ts";
+import {canOpen,preparesAccounts,ADMIN_IT_SCREEN_IDS,actsFor,canCreate,checkForm,csvCell,csvText,isRegister,L2,menuFor,optionCode,pageFor,registersFor,roleForProfile,stateLook} from "./model.ts";
 import {TEXT} from "./text.ts";
 
 test("five roles, each with the drawing's menu order and its own registers", () => {
@@ -45,6 +45,12 @@ test("the shell's role profiles map to the five drawn roles", () => {
  assert.equal(roleForProfile("R44"), "it");
  assert.equal(roleForProfile("R38"), "director");
  assert.equal(roleForProfile("R01"), null);
+ // The IT administrator does both jobs of the drawing: System administrator first, IT engineer for the pages only that role has.
+ assert.equal(roleForProfile("JOB-ITADMINISTRATOR"), "admin");
+ for(const page of menuFor("admin"))assert.equal(roleForProfile("JOB-ITADMINISTRATOR",page),"admin",page);
+ for(const page of registersFor("it"))assert.equal(canOpen(roleForProfile("JOB-ITADMINISTRATOR",page),page),true,page);
+ assert.equal(roleForProfile("JOB-ITADMINISTRATOR","audit"),"admin");
+ assert.equal(canOpen("admin","audit"),false);
 });
 
 test("steps are offered by state and role", () => {
@@ -93,4 +99,10 @@ test("the drawn forms: one per create, per step with input, plus the shared thre
   for (const t of s.tools) if (t.fields.length) forms++;
  }
  assert.ok(forms >= 85, "forms " + forms);
+});
+
+test("the IT administrator opens the two staff pages, and no other page of the system administrator",()=>{
+ assert.ok(canOpen("it","accounts")&&canOpen("it","onboarding")&&preparesAccounts("it"));
+ for(const page of ["roles","privileges","reviews","emergency","settings"])assert.ok(!canOpen("it",page),page);
+ for(const role of ["content","director","security"])assert.ok(!canOpen(role,"accounts"),role);
 });

@@ -1,6 +1,6 @@
 # Specialty clinical packages
 
-**State:** Gated by Issue #71. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. No contract file. Dialysis, eye and mental health packages wait for clinical approval. All modules: [module table](README.md).
 
 ## Purpose
 
@@ -58,11 +58,12 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (2 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `m17.packagesAndPathways` | Specialty packages, pathways and closure reasons | none (entered at installation) |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `m17.packagesAndPathways` | Specialty packages, pathways and closure reasons | none (entered by the hospital) | Yes |
+| `m17.specialty.restrictedPackages` | Specialties kept apart (confidential) | `PSYCHIATRY` | No |
 
 Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
 
@@ -72,15 +73,14 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Gated by Issue #71. specialty-core (about 2,100 lines), 8 migrations, no contract (21 routes), 28 screens, 8 package drafts.
+- Service: specialty-core. No contract file.
 - Acceptance: 0 of 109 items in `registers/acceptance/modules/specialty-clinical-packages.json` are verified. Engineering accepted: no.
-- Issue #71: gated. Dark in production until the independent reviewer's reference is configured; on in the demo with a synthetic reference.
+- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
 - No approved specialty clinical definitions, so the module stays off in production.
 - No OpenAPI contract.
-- Bedside charts that specialty screens name (growth, immunisation, partograph) have no backend on main.
 
 ## Open decisions for the owner
 

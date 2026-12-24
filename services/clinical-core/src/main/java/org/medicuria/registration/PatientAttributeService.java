@@ -18,7 +18,8 @@ import org.medicuria.security.TrustedAccessContext;
  * M01 patient attributes and governed codes on PostgreSQL. Identifiers, contacts, addresses and aliases are AES-256-GCM envelopes bound to tenant, facility, patient and attribute;
  * the only other derived value is a keyed HMAC token for identifiers. Identifier systems and contact uses are empty maker-checker configuration: an unknown, proposed or retired code is refused.
  * Name and birth-date search reads the keyed index written by {@link PatientLookupIndexer}; every attempt, including refusals, is written to the append-only search audit.
- * Nothing here formats, validates or issues an identifier (no MRN scheme, no check digit).
+ * The hospital patient number (SPH-0000123) is issued by the database with the registration (V1380; owner decision, 23 December 2026), not here: this class
+ * only finds a patient by it. The identifiers kept here are the ones a person presents. The national Health ID comes only from OHN and is never made here.
  */
 public final class PatientAttributeService {
  public static final String READ="patient:attribute-read",WRITE="patient:attribute-write",SEARCH="patient:search",CODE_PROPOSE="patient:attribute-code-propose",CODE_DECIDE="patient:attribute-code-decide";
@@ -37,6 +38,7 @@ public final class PatientAttributeService {
   * people: one proposes it on the governed codes screen and a different person rejects it (or retires an approved one). It stays usable until then.
   * A code of the hospital's own still needs one person to propose it and another to approve it.
   */
+ static final String OLD_FILE="OLD_FILE_NUMBER";
  private record DefaultCode(String kind,String code,String labelEn,String labelFr){}
  private static final List<DefaultCode> INSTALL_DEFAULT_CODES=List.of(
   new DefaultCode("IDENTIFIER_SYSTEM","NATIONAL_ID","National ID card","Carte nationale d’identité"),
@@ -45,14 +47,18 @@ public final class PatientAttributeService {
   new DefaultCode("IDENTIFIER_SYSTEM","DRIVING_LICENCE","Driving licence","Permis de conduire"),
   new DefaultCode("IDENTIFIER_SYSTEM","RESIDENCE_PERMIT","Residence permit","Titre de séjour"),
   new DefaultCode("IDENTIFIER_SYSTEM","INSURANCE_CARD","Insurance card","Carte d’assurance"),
+  // The number on the hospital's earlier paper file, so an old patient is found from the card they bring.
+  new DefaultCode("IDENTIFIER_SYSTEM",OLD_FILE,"Old paper file number","Ancien numéro de dossier papier"),
   new DefaultCode("CONTACT_USE","PHONE","Phone","Téléphone"),
   new DefaultCode("CONTACT_USE","NEXT_OF_KIN_PHONE","Next of kin phone","Téléphone du proche"));
  public record Added(UUID attributeId,boolean replayed){}
  public record CodeResult(UUID codeId,String status,boolean replayed){}
- private final RegistrationJdbc.Connections connections;private final PatientAttributeKeys keys;private final int searchesPerMinute;
- /** @param searchesPerMinute per-actor limit from deployment configuration; zero or less means no limit is configured and search is refused. */
- public PatientAttributeService(RegistrationJdbc.Connections connections,PatientAttributeKeys keys,int searchesPerMinute){
-  this.connections=Objects.requireNonNull(connections);this.keys=keys==null?PatientAttributeKeys.UNCONFIGURED:keys;this.searchesPerMinute=searchesPerMinute;
+ private final RegistrationJdbc.Connections connections;private final PatientAttributeKeys keys;private final Integer fixedLimit;
+ /** The limit of searches per person and minute is the hospital's setting m01.registration.patientSearchesPerMinute, read at each search. */
+ public PatientAttributeService(RegistrationJdbc.Connections connections,PatientAttributeKeys keys){this(connections,keys,null);}
+ /** For tests of this package: a fixed limit instead of the setting; zero refuses every search. */
+ PatientAttributeService(RegistrationJdbc.Connections connections,PatientAttributeKeys keys,Integer fixedLimit){
+  this.connections=Objects.requireNonNull(connections);this.keys=keys==null?PatientAttributeKeys.UNCONFIGURED:keys;this.fixedLimit=fixedLimit;
  }
  private static PatientIdentityJdbc.Refused no(String c){return new PatientIdentityJdbc.Refused(c);}
  private interface Work<T>{T run(Connection c)throws SQLException;}
@@ -145,6 +151,10 @@ public final class PatientAttributeService {
    case "ALIAS"->{if(codeIn!=null)throw no("invalid_value");payload.put("value",clean(fieldsIn.get("value"),200,true));}
    // V489: the patient's occupation or profession, as told; free text, sealed like the other values.
    case "OCCUPATION"->{if(codeIn!=null)throw no("invalid_value");payload.put("value",clean(fieldsIn.get("value"),120,true));}
+   // V1360: the record of the patient's mother or father in this hospital. An administrative link only; it gives no right over the patient.
+   case "PARENT"->{if(codeIn!=null)throw no("invalid_value");String v=clean(fieldsIn.get("value"),36,true);UUID parent;
+    try{parent=UUID.fromString(v);}catch(IllegalArgumentException e){throw no("invalid_value");}
+    if(parent.equals(patient)||!parent.toString().equals(v.toLowerCase(Locale.ROOT)))throw no("invalid_value");payload.put("value",parent.toString());}
    case "ADDRESS"->{if(codeIn!=null)throw no("invalid_value");for(String f:ADDRESS_FIELDS){String v=clean(fieldsIn.get(f),200,false);if(v!=null)payload.put(f,v);}if(!payload.containsKey("line1")&&!payload.containsKey("locality"))throw no("invalid_value");}
    default->throw no("invalid_value");
   }
@@ -155,6 +165,54 @@ public final class PatientAttributeService {
    lockMaster(c,patient);
    Prior p=prior(c,command);
    if(p!=null){if(!"ADDED".equals(p.kind())||!patient.equals(p.patient())||p.fingerprint()==null||!MessageDigest.isEqual(fp,p.fingerprint()))throw no("command_id_reused");return new Added(p.attribute(),true);}
+   if(kind.equals("PARENT"))parentAllowed(c,patient,UUID.fromString(payload.get("value")));
+   return new Added(insert(c,a,command,patient,kind,c0,payload,json,fp,now),false);
+  });
+ }
+ /**
+  * The identity document given at the registration desk, kept on the patient that the caller's transaction has just created. It needs only the right to
+  * register: whoever registers a patient asks for the document, and nothing already recorded can be read or changed this way. Does not commit.
+  */
+ void addAtRegistration(Connection c,TrustedAccessContext a,UUID command,UUID patient,RegistrationIdentityDocument document,Instant now)throws SQLException{
+  need(a,"patient:register");configured();
+  String code=codeOf(document.type());Map<String,String> payload=new LinkedHashMap<>();
+  payload.put("value",clean(document.number(),120,true));
+  String issuer=clean(document.issuer(),120,false);if(issuer!=null)payload.put("issuer",issuer);
+  String json=canonical(payload);
+  insert(c,a,command,patient,"IDENTIFIER",code,payload,json,hmac("m01-attr-command-v1|"+a.tenantId()+"|"+a.facilityId()+"|"+patient+"|IDENTIFIER|"+code+"|"+json),now);
+ }
+ /** The parent's record exists here and is live, is not already linked, and is not itself the child of this patient. */
+ private static void parentAllowed(Connection c,UUID patient,UUID parent)throws SQLException{
+  try(PreparedStatement s=c.prepareStatement("SELECT identity_status FROM patient_master_index WHERE patient_id=?")){
+   bind(s,parent);try(ResultSet r=s.executeQuery()){if(!r.next())throw no("not_found");if("MERGED".equals(r.getString(1)))throw no("patient_merged");}
+  }
+  try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM patient_identity_attributes WHERE attribute_kind='PARENT' AND status='ACTIVE' AND (patient_id=? AND related_patient_id=? OR patient_id=? AND related_patient_id=?) LIMIT 1")){
+   bind(s,patient,parent,parent,patient);try(ResultSet r=s.executeQuery()){if(r.next())throw no("conflict");}
+  }
+ }
+ /**
+  * The family records of a patient in this hospital: PARENT (with the link to retire when it is wrong), CHILD, and SIBLING (another child of the same
+  * parent). Record ids only; whoever may not read a record sees no name for it.
+  */
+ public List<Map<String,Object>> family(TrustedAccessContext a,UUID patient,Instant now){
+  need(a,READ);if(patient==null)throw no("invalid_value");
+  return tx(c->{
+   List<Map<String,Object>> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT 'PARENT',l.related_patient_id,l.attribute_id FROM patient_identity_attributes l WHERE l.patient_id=? AND l.attribute_kind='PARENT' AND l.status='ACTIVE' "+
+     "UNION ALL SELECT 'CHILD',l.patient_id,l.attribute_id FROM patient_identity_attributes l WHERE l.related_patient_id=? AND l.attribute_kind='PARENT' AND l.status='ACTIVE' "+
+     "UNION ALL SELECT DISTINCT 'SIBLING',o.patient_id,NULL::uuid FROM patient_identity_attributes l JOIN patient_identity_attributes o ON o.tenant_id=l.tenant_id AND o.facility_id=l.facility_id "+
+     "AND o.related_patient_id=l.related_patient_id AND o.patient_id<>l.patient_id AND o.attribute_kind='PARENT' AND o.status='ACTIVE' WHERE l.patient_id=? AND l.attribute_kind='PARENT' AND l.status='ACTIVE' LIMIT 100")){
+    s.setQueryTimeout(5);bind(s,patient,patient,patient);
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     Map<String,Object> m=new LinkedHashMap<>();m.put("relation",r.getString(1));m.put("patientId",r.getObject(2,UUID.class).toString());m.put("attributeId",r.getObject(3)==null?null:r.getObject(3).toString());out.add(m);
+    }}
+   }
+   event(c,a,null,patient,null,"READ",null,null,now);
+   return out;
+  });
+ }
+ /** Seals and writes one attribute with its event and outbox row, in the caller's transaction. */
+ private UUID insert(Connection c,TrustedAccessContext a,UUID command,UUID patient,String kind,String c0,Map<String,String> payload,String json,byte[] fp,Instant now)throws SQLException{
    byte[] token=null;
    if(c0!=null){
     boolean[] issuerRequired={false};
@@ -167,12 +225,12 @@ public final class PatientAttributeService {
    }
    UUID id=UUID.randomUUID();var res=keys.envelope();String keyId=res.activeId();
    var env=LongitudinalEnvelopeCrypto.seal(ctx(a,patient,id,keyId),json.getBytes(StandardCharsets.UTF_8),res.activeKey());
-   try(PreparedStatement s=c.prepareStatement("INSERT INTO patient_identity_attributes(tenant_id,facility_id,attribute_id,patient_id,attribute_kind,code,identifier_token,envelope_key_id,envelope,status,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,'ACTIVE',?,?)")){
+   try(PreparedStatement s=c.prepareStatement("INSERT INTO patient_identity_attributes(tenant_id,facility_id,attribute_id,patient_id,attribute_kind,code,identifier_token,envelope_key_id,envelope,status,created_by,created_at,related_patient_id) VALUES(?,?,?,?,?,?,?,?,?,'ACTIVE',?,?,?)")){
+    s.setObject(12,kind.equals("PARENT")?UUID.fromString(payload.get("value")):null,java.sql.Types.OTHER);
     s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,id);s.setObject(4,patient);s.setString(5,kind);s.setString(6,c0);s.setBytes(7,token);s.setString(8,env.keyId());s.setBytes(9,env.value());s.setObject(10,a.actorId());s.setTimestamp(11,Timestamp.from(now));s.executeUpdate();
    }
    event(c,a,command,patient,id,"ADDED",null,fp,now);outbox(c,a,id,1,"patient.attribute.added",command);
-   return new Added(id,false);
-  });
+   return id;
  }
 
  public boolean retire(TrustedAccessContext a,UUID command,UUID attribute,String reasonCode,Instant now){
@@ -226,7 +284,7 @@ public final class PatientAttributeService {
   return tx(c->{
    try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM patient_master_index WHERE patient_id=?")){bind(s,patient);try(ResultSet r=s.executeQuery()){if(!r.next())throw no("not_found");}}
    List<Map<String,Object>> out=new ArrayList<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT attribute_id,attribute_kind,code,envelope_key_id,envelope,created_at FROM patient_identity_attributes WHERE patient_id=? AND status='ACTIVE' ORDER BY created_at,attribute_id LIMIT 200")){
+   try(PreparedStatement s=c.prepareStatement("SELECT attribute_id,attribute_kind,code,envelope_key_id,envelope,created_at FROM patient_identity_attributes WHERE patient_id=? AND status='ACTIVE' AND attribute_kind<>'PARENT' ORDER BY created_at,attribute_id LIMIT 200")){
     bind(s,patient);
     try(ResultSet r=s.executeQuery()){while(r.next()){
      UUID id=r.getObject(1,UUID.class);String keyId=r.getString(4);
@@ -256,7 +314,7 @@ public final class PatientAttributeService {
    try(PreparedStatement s=c.prepareStatement("SELECT t.attribute_id,t.attribute_kind,t.code,t.envelope_key_id,t.envelope,t.created_at,k.label_en,k.label_fr FROM patient_identity_attributes t "+
      "LEFT JOIN LATERAL (SELECT label_en,label_fr FROM patient_attribute_codes k WHERE k.code_kind=CASE t.attribute_kind WHEN 'IDENTIFIER' THEN 'IDENTIFIER_SYSTEM' WHEN 'CONTACT' THEN 'CONTACT_USE' END "+
      "AND k.code=t.code AND k.status IN ('ACTIVE','RETIRED') ORDER BY k.decided_at DESC NULLS LAST LIMIT 1) k ON true "+
-     "WHERE t.patient_id=? AND t.status='ACTIVE' ORDER BY t.created_at,t.attribute_id LIMIT 200")){
+     "WHERE t.patient_id=? AND t.status='ACTIVE' AND t.attribute_kind<>'PARENT' ORDER BY t.created_at,t.attribute_id LIMIT 200")){
     bind(s,patient);
     try(ResultSet r=s.executeQuery()){while(r.next()){
      UUID id=r.getObject(1,UUID.class);String keyId=r.getString(4);
@@ -357,23 +415,24 @@ public final class PatientAttributeService {
   });
  }
 
+ private long searchLimit(Connection c)throws SQLException{return fixedLimit!=null?fixedLimit:ReceptionSettings.current(c).patientSearchesPerMinute();}
  /** Exact keyed name and birth-date match, bounded. The search text is never stored; the audit keeps actor, time, outcome and the returned patient ids. */
  public List<Map<String,Object>> search(TrustedAccessContext a,String legalName,LocalDate dob,Instant now){
   if(a==null)throw no("permission_denied");
-  boolean cap=a.capabilities().contains(SEARCH),ready=PatientAttributeKeys.usable(keys)&&searchesPerMinute>0;
-  byte[] token=cap&&ready&&legalName!=null&&legalName.length()<=200?new PatientLookupIndexer(()->null,keys.hmacKey()).token(legalName,dob):null;
+  boolean cap=a.capabilities().contains(SEARCH),ready=PatientAttributeKeys.usable(keys)&&(fixedLimit==null||fixedLimit>0);
+  List<byte[]> token=cap&&ready&&legalName!=null&&legalName.length()<=200?new PatientLookupIndexer(()->null,keys.hmacKey()).searchTokens(legalName,dob):List.of();
   String[] refusal={null};
   List<Map<String,Object>> out=tx(c->{
    try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){bind(s,a.tenantId()+"|"+a.facilityId()+"|"+a.actorId());s.execute();}
    if(!cap){audit(c,a,"DENIED",List.of(),now);refusal[0]="permission_denied";return List.of();}
    if(!ready){audit(c,a,"NOT_CONFIGURED",List.of(),now);refusal[0]="search_not_configured";return List.of();}
-   if(token==null){audit(c,a,"INVALID",List.of(),now);refusal[0]="invalid_lookup";return List.of();}
+   if(token.isEmpty()){audit(c,a,"INVALID",List.of(),now);refusal[0]="invalid_lookup";return List.of();}
    long recent;
    try(PreparedStatement s=c.prepareStatement("SELECT count(*) FROM patient_search_audit WHERE actor_id=? AND outcome='EXECUTED' AND searched_at>?")){bind(s,a.actorId(),now.minusSeconds(60));try(ResultSet r=s.executeQuery()){r.next();recent=r.getLong(1);}}
-   if(recent>=searchesPerMinute){audit(c,a,"RATE_LIMITED",List.of(),now);refusal[0]="rate_limited";return List.of();}
+   if(recent>=searchLimit(c)){audit(c,a,"RATE_LIMITED",List.of(),now);refusal[0]="rate_limited";return List.of();}
    List<Map<String,Object>> items=new ArrayList<>();List<UUID> ids=new ArrayList<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT m.patient_id,m.identity_status,m.revision FROM patient_identity_lookup l JOIN patient_master_index m ON m.tenant_id=l.tenant_id AND m.patient_id=l.patient_id WHERE l.lookup_hmac=? AND l.candidate_revision=m.revision AND m.identity_status<>'MERGED' ORDER BY m.patient_id LIMIT "+MAX_SEARCH_RESULTS)){
-    s.setQueryTimeout(5);s.setBytes(1,token);try(ResultSet r=s.executeQuery()){while(r.next()){UUID p=r.getObject(1,UUID.class);ids.add(p);Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",p.toString());m.put("identityStatus",r.getString(2));m.put("revision",r.getLong(3));m.put("basis","EXACT_KEYED_NAME_AND_BIRTH_DATE");items.add(m);}}
+   try(PreparedStatement s=c.prepareStatement("SELECT DISTINCT m.patient_id,m.identity_status,m.revision FROM patient_identity_lookup l JOIN patient_master_index m ON m.tenant_id=l.tenant_id AND m.patient_id=l.patient_id WHERE l.lookup_hmac=ANY(?) AND l.candidate_revision=m.revision AND m.identity_status<>'MERGED' ORDER BY m.patient_id LIMIT "+MAX_SEARCH_RESULTS)){
+    s.setQueryTimeout(5);s.setArray(1,c.createArrayOf("bytea",token.toArray(new byte[0][])));try(ResultSet r=s.executeQuery()){while(r.next()){UUID p=r.getObject(1,UUID.class);ids.add(p);Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",p.toString());m.put("identityStatus",r.getString(2));m.put("revision",r.getLong(3));m.put("basis","EXACT_KEYED_NAME_AND_BIRTH_DATE");items.add(m);}}
    }
    audit(c,a,"EXECUTED",ids,now);
    return items;
@@ -385,7 +444,7 @@ public final class PatientAttributeService {
  private interface SearchBody{List<Map<String,Object>> run(Connection c,List<UUID> ids)throws SQLException;}
  private List<Map<String,Object>> searched(TrustedAccessContext a,Instant now,SearchBody body){
   if(a==null)throw no("permission_denied");
-  boolean cap=a.capabilities().contains(SEARCH),ready=PatientAttributeKeys.usable(keys)&&searchesPerMinute>0;
+  boolean cap=a.capabilities().contains(SEARCH),ready=PatientAttributeKeys.usable(keys)&&(fixedLimit==null||fixedLimit>0);
   String[] refusal={null};List<UUID> ids=new ArrayList<>();
   List<Map<String,Object>> out=tx(c->{
    try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){bind(s,a.tenantId()+"|"+a.facilityId()+"|"+a.actorId());s.execute();}
@@ -393,10 +452,10 @@ public final class PatientAttributeService {
    if(!ready){audit(c,a,"NOT_CONFIGURED",List.of(),now);refusal[0]="search_not_configured";return List.of();}
    long recent;
    try(PreparedStatement s=c.prepareStatement("SELECT count(*) FROM patient_search_audit WHERE actor_id=? AND outcome='EXECUTED' AND searched_at>?")){bind(s,a.actorId(),now.minusSeconds(60));try(ResultSet r=s.executeQuery()){r.next();recent=r.getLong(1);}}
-   if(recent>=searchesPerMinute){audit(c,a,"RATE_LIMITED",List.of(),now);refusal[0]="rate_limited";return List.of();}
+   if(recent>=searchLimit(c)){audit(c,a,"RATE_LIMITED",List.of(),now);refusal[0]="rate_limited";return List.of();}
    List<Map<String,Object>> items=body.run(c,ids);
    audit(c,a,"EXECUTED",ids,now);
-   return items;
+   return PatientIdentityJdbc.numbered(c,items,"patientId","patientNumber");
   });
   if(refusal[0]!=null)throw no(refusal[0]);
   return out;
@@ -500,7 +559,7 @@ public final class PatientAttributeService {
      m.put("patientId",p.toString());m.put("candidateRevision",o.revision());m.put("identityStatus",o.status());m.put("basis","SAME_PHONE");return m;});
    }
    if(!own.isEmpty())event(c,a,null,patient,null,"READ",null,null,now);
-   return new ArrayList<>(found.values());
+   return PatientIdentityJdbc.numbered(c,new ArrayList<>(found.values()),"patientId","patientNumber");
   });
  }
  /** The same number, also when one of the two carries the country code (9 digits or more in common at the end). */
@@ -545,6 +604,32 @@ public final class PatientAttributeService {
   });
  }
  /**
+  * Search by the number of the hospital's earlier paper file, kept as an IDENTIFIER attribute. Like phone numbers the values are sealed: they are
+  * opened inside the caller's scope and compared without spaces, punctuation or case. Same capability, rate limit and audit as the other modes.
+  */
+ public List<Map<String,Object>> searchByFileNumber(TrustedAccessContext a,String number,Instant now){
+  String wanted=fileKey(number);
+  if(wanted.length()<2||wanted.length()>60)throw no("invalid_lookup");
+  return searched(a,now,(c,ids)->{
+   List<Map<String,Object>> items=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT t.patient_id,m.identity_status,m.revision,t.attribute_id,t.envelope_key_id,t.envelope "+
+    "FROM patient_identity_attributes t JOIN patient_master_index m ON m.tenant_id=t.tenant_id AND m.patient_id=t.patient_id "+
+    "WHERE t.tenant_id=? AND t.facility_id=? AND t.status='ACTIVE' AND t.attribute_kind='IDENTIFIER' AND t.code=? AND m.identity_status<>'MERGED' "+
+    "ORDER BY t.created_at DESC,t.attribute_id LIMIT 50000")){
+    bind(s,a.tenantId(),a.facilityId(),OLD_FILE);
+    try(ResultSet r=s.executeQuery()){while(r.next()&&items.size()<MAX_SEARCH_RESULTS){
+     UUID patient=r.getObject(1,UUID.class);if(ids.contains(patient))continue;
+     UUID id=r.getObject(4,UUID.class);String keyId=r.getString(5);
+     try{Object v=PatientRegistryHttpHandler.parse(LongitudinalEnvelopeCrypto.open(ctx(a,patient,id,keyId),new LongitudinalEnvelopeCrypto.Envelope(keyId,r.getBytes(6)),keys.envelope().resolve(keyId))).get("value");
+      if(!(v instanceof String str)||!fileKey(str).equals(wanted))continue;}catch(RuntimeException undecryptable){continue;}
+     items.add(hit(r,ids,"OLD_FILE_NUMBER"));
+    }}
+   }
+   return items;
+  });
+ }
+ private static String fileKey(String v){return v==null?"":v.replaceAll("[^\\p{L}\\p{N}]+","").toUpperCase(Locale.ROOT);}
+ /**
   * Phone shown on the reception Patients list: for each given patient, the value of the newest ACTIVE
   * CONTACT attribute in the caller's facility (RLS also limits rows to tenant and facility). Needs READ.
   * Bounded to 100 patients (one list page). Patients without a contact, or whose value cannot be opened,
@@ -574,8 +659,31 @@ public final class PatientAttributeService {
   });
  }
  /**
-  * Search by the short record reference printed at reception (the first block of the patient
-  * reference, upper case on paper). The prefix is matched against the reference inside the actor's
+  * Search by the hospital patient number, typed or scanned (see {@link PatientNumberQuery}). The number of a merged record finds the record that was
+  * kept, with basis MERGED_PATIENT_NUMBER. Same capability, rate limit and audit as the other modes.
+  */
+ public List<Map<String,Object>> searchByPatientNumber(TrustedAccessContext a,String typed,Instant now){
+  PatientNumberQuery q=PatientNumberQuery.parse(typed);
+  if(q==null)throw no("invalid_lookup");
+  return searched(a,now,(c,ids)->{
+   List<Map<String,Object>> items=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("WITH RECURSIVE kept AS (SELECT m.patient_id,m.identity_status,m.revision,m.merged_into_patient_id,0 AS depth,n.sequence_value "+
+    "FROM patient_hospital_numbers n JOIN patient_master_index m ON m.tenant_id=n.tenant_id AND m.patient_id=n.patient_id "+
+    "WHERE n.tenant_id=? AND n.facility_id=? AND n.sequence_value=ANY(?) AND (? OR split_part(n.patient_number,'-',1)||'|'||n.sequence_value=ANY(?)) "+
+    "UNION ALL SELECT t.patient_id,t.identity_status,t.revision,t.merged_into_patient_id,k.depth+1,k.sequence_value FROM kept k "+
+    "JOIN patient_master_index t ON t.tenant_id=? AND t.home_facility_id=? AND t.patient_id=k.merged_into_patient_id WHERE k.identity_status='MERGED' AND k.depth<20) "+
+    "SELECT patient_id,identity_status,revision,min(depth) FROM kept WHERE identity_status<>'MERGED' GROUP BY patient_id,identity_status,revision ORDER BY min(depth),min(sequence_value) LIMIT "+MAX_SEARCH_RESULTS)){
+    s.setQueryTimeout(5);
+    s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setArray(3,c.createArrayOf("int8",q.counts().toArray(Long[]::new)));s.setBoolean(4,q.anyPrefix());
+    s.setArray(5,c.createArrayOf("text",q.keys().toArray()));s.setObject(6,a.tenantId());s.setObject(7,a.facilityId());
+    try(ResultSet r=s.executeQuery()){while(r.next())items.add(hit(r,ids,r.getInt(4)==0?"PATIENT_NUMBER":"MERGED_PATIENT_NUMBER"));}
+   }
+   return items;
+  });
+ }
+ /**
+  * Search by the short record reference older papers carry (the first block of the patient
+  * reference, upper case on paper; replaced by the patient number on 23 December 2026). The prefix is matched against the reference inside the actor's
   * tenant and home facility; at most MAX_SEARCH_RESULTS rows, audited like every other search.
   */
  public List<Map<String,Object>> searchByRecordPrefix(TrustedAccessContext a,String prefix,Instant now){

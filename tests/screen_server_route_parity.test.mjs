@@ -7,8 +7,15 @@
  *     to the handler). Allowed browser routes are enumerated from the allow-list itself: every RegExp the policy builds at load time, every
  *     regex literal and every plain route string in the policy file is expanded into concrete sample routes, each sample is classified by the
  *     policy's OWN predicate (GET and POST), and mapped upstream by the policy's own mapper or the proxy's fixed base.
+ *     The operations proxy keeps its allow-list inside its route file: it is judged by running that file (tests/helpers/web_proxy_routes.mjs).
  *  B. SCREEN → PROXY: every proxy address a screen or client builds from literals ("/api/<proxy>/proxy/…" with string pieces and holes) must be
  *     allowed by that proxy for GET or POST. Fully dynamic addresses ("/api/x/proxy/"+path) cannot be judged here and are left to the module tests.
+ *
+ *  C. SCREEN → PROXY → SERVER through helper functions: most screens call a small function with the end of the address (call("theatre-requests")),
+ *     so B never saw them; it also skipped the operations proxy, took GET or POST as equal and ignored the query. That is how a surgeon came to be
+ *     refused GET /api/operations/proxy/M14/theatre-requests while every check was green. C follows those functions with the TypeScript parser
+ *     (tests/helpers/web_proxy_calls.mjs) and runs the real handler of every proxy with the method, the address and the query keys of the call.
+ *     Addresses kept in tables and handed over at run time are checked too: written in a screen, served by the module, yet refused.
  *
  * KNOWN_GAPS is a temporary ledger of gaps that are open in the audit (each entry carries its audit ID). It can only shrink: an entry that is no
  * longer a gap fails the test until it is removed, and a new gap fails the test until it is fixed. Never add an entry without an audit ID.
@@ -21,6 +28,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync,statSync} from "node:fs";
 import {join,relative} from "node:path";
+import {pathToFileURL} from "node:url";
+import {readProxyCalls} from "./helpers/web_proxy_calls.mjs";
+import {loadProxies,refusedCalls,spoken} from "./helpers/web_proxy_routes.mjs";
 
 const ROOT=new URL("..",import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,"$1");
 const WEB=join(ROOT,"apps/web");
@@ -53,7 +63,10 @@ function contractRoutes(file){
 function springRoutes(service){
  const out=[];
  const walk=dir=>{for(const name of readdirSync(dir)){const p=join(dir,name);if(statSync(p).isDirectory())walk(p);else if(name.endsWith(".java")){
-  const text=readFileSync(p,"utf8");
+  let text=readFileSync(p,"utf8");
+  // @GetMapping(BASE+"/attachments") with BASE a constant of the class reads as the whole path.
+  for(const [,name,value] of text.matchAll(/static final String\s+([A-Z_]+)\s*=\s*"(\/[^"]*)"\s*;/g))
+   text=text.replace(new RegExp("(Mapping\\()"+name+"(?:\\s*\\+\\s*\"([^\"]*)\")?","g"),(_,m,rest)=>m+'"'+value+(rest??"")+'"');
   const cls=text.match(/@RequestMapping\(\s*(?:(?:value|path)\s*=\s*)?"([^"]*)"/);
   const prefix=cls&&text.indexOf(cls[0])<text.search(/@(Get|Post|Put|Patch|Delete)Mapping/)?cls[1]:"";
   for(const m of text.matchAll(/@(Get|Post|Put|Patch|Delete)Mapping(?:\(\s*(?:(?:value|path)\s*=\s*)?(\{[^}]*\}|"[^"]*")[^)]*\))?/g)){
@@ -73,10 +86,15 @@ function handlerPaths(service){
  const walk=dir=>{for(const name of readdirSync(dir)){const p=join(dir,name);if(statSync(p).isDirectory())walk(p);else if(name.endsWith("HttpHandler.java")){
   const text=readFileSync(p,"utf8");
   for(const m of text.matchAll(/"(\/api\/v1\/[a-z0-9\/-]+)"/g))out.push(["GET",m[1]],["POST",m[1]]);
+  // A constant built on another one: TO_MORTUARY=PATH+"/sent-to-mortuary".
+  for(const m of text.matchAll(/\bString\s+[A-Z_]+\s*=\s*([A-Z_]+)\s*\+\s*"(\/[a-z0-9\/-]+)"\s*;/g)){
+   const base=text.match(new RegExp("\\bString\\s+"+m[1]+"\\s*=\\s*\"(/api/v1/[a-z0-9/-]+)\"\\s*;"));
+   if(base)out.push(["GET",base[1]+m[2]],["POST",base[1]+m[2]]);
+  }
   for(const m of text.matchAll(/Pattern\.compile\(\s*("\^?\/api\/v1\/.*?")\s*(?:,[^)]*)?\);/g)){
    const joined=m[1].replace(/"\s*\+\s*[A-Za-z_]+\s*\+\s*"/g,"[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}");
    if(!/^"[^"]*"$/.test(joined))continue;
-   for(const path of expand(joined.slice(1,-1).replace(/\\/g,"\\")))out.push(["GET",path],["POST",path]);
+   for(const path of expand(joined.slice(1,-1)))out.push(["GET",path],["POST",path]);
   }
  }}};
  walk(join(ROOT,"services",service,"src/main/java"));
@@ -169,7 +187,8 @@ const MODULES=[
  {proxy:"scheduling",policy:"lib/scheduling/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),service:"scheduling-core",contracts:["medicuria-m02-scheduling-v1.yaml"]},
  {proxy:"specialty",policy:"lib/specialty/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),service:"specialty-core",contracts:[]},
  {proxy:"billing-and-cashier",policy:"lib/billing-and-cashier/proxy-policy.ts",allow:m=>m.isAllowed,up:(m,_,r)=>m.upstreamPath(r),service:"operations-core",contracts:["medicuria-operations-m19-billing-v1.json"]},
- {proxy:"hospital-settings",policy:"lib/hospital-settings/proxy-policy.ts",allow:m=>m.policy,up:(m,meth,r)=>m.upstreamRoute(meth,r,"triage.payment_before_consultation"),contracts:["medicuria-clinical-workflow-rules-v1.json"],routes:2}, // one path, read and change
+ {proxy:"hospital-settings",policy:"lib/hospital-settings/proxy-policy.ts",allow:m=>m.policy,up:(m,meth,r)=>m.upstreamRoute(meth,r,r==="hand-offs"?"3f1d2c4b-5a69-4e7f-8a1b-2c3d4e5f6a7b":"triage.payment_before_consultation"),contracts:["medicuria-clinical-workflow-rules-v1.json","medicuria-clinical-hand-offs-v1.json"],routes:4}, // two paths, read and change
+ {proxy:"restricted-records",policy:"lib/restricted-records/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),contracts:["medicuria-clinical-restricted-records-v1.json"],routes:6},
  {proxy:"blood-bank",policy:"lib/blood-bank/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),service:"operations-core",contracts:[]},
  {proxy:"devices-and-gateways",policy:"lib/devices-and-gateways/proxy-policy.mjs",allow:m=>m.allowed,up:(_,__,r)=>"/api/v1/operations/M36/"+r,service:"operations-core",contracts:[]},
  {proxy:"beds",policy:"lib/beds/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),handlers:"clinical-core",contracts:["medicuria-m04-bed-occupancy-v1.json","medicuria-m04-adt-workflow-v1.json","medicuria-m040506-restricted-v1.json"]},
@@ -183,14 +202,33 @@ const VERB_MODULES=[
  {proxy:"medication",bff:"lib/medication/medication-bff.mjs",contracts:["medicuria-m08-medication-v1.json"]},
  {proxy:"dose-administration",bff:"lib/dose-administration/dose-administration-bff.mjs",contracts:["medicuria-m09-medication-administration-v1.json"]},
 ];
-/** Proxies not yet guarded here (no contract, or the allow-list lives inside the route file). Shrinks as contracts land. */
-const UNCOVERED=["operations"]; // its allow-list lives inside app/api/operations/proxy/[...segments]/route.ts (not importable)
+/** Judged by running the route file itself: its allow-list lives inside app/api/operations/proxy/[...segments]/route.ts. */
+const ROUTE_MODULES=[{proxy:"operations",route:"app/api/operations/proxy/[...segments]/route.ts",service:"operations-core"}];
 
 /**
  * Open gaps from the audit v2 parity register (section 6) and its backlog. Key: "<proxy> <METHOD> <browser route>" (direction A) or
  * "screen <proxy> <route template> @ <file>" (direction B). Remove an entry in the same change that fixes it.
  */
 const KNOWN_GAPS={
+};
+
+/**
+ * Calls the proxy refuses because the service does not serve them either: nothing is opened for them. Key: as test C prints it, without the file.
+ * The value says what the screen does then. Remove an entry when the service gets the route (and the proxy with it) or the screen stops calling it.
+ */
+const REFUSED_AND_NOT_SERVED={
+ "address billing-and-cashier GET ledger/accounts/{}/movements":"the general ledger then adds up the latest entries of the account (Books.tsx)",
+ "address billing-and-cashier GET ledger/opening-balances":"asked only when the setting ledger_opening_balance_approval exists (Books.tsx)",
+ "address billing-and-cashier POST ledger/opening-balances":"offered only when the setting ledger_opening_balance_approval exists (Books.tsx)",
+ "address billing-and-cashier POST ledger/opening-balances/{}/decision":"offered only for a waiting opening balance, which the service does not have (Books.tsx)",
+};
+/** Texts the reader puts together that the screen never sends: two choices that exclude each other are read one by one. Same key. */
+const NEVER_SENT={
+ "address billing-and-cashier GET print/templates/page":"only the charge codes are read by page (Setup.tsx, long)",
+ "address hr GET runs/none":"the read is switched off when there is no pay run (DirectorWorkspace.tsx)",
+ "address nursing POST my-department-tasks":"only the head of a department can add a task, at departments/{id}/tasks (DepartmentTasks.tsx, leads)",
+ ...Object.fromEntries(["appointments","resources","slots"].flatMap(t=>["accept","expire","offer"].map(a=>
+  ["address scheduling POST "+t+"/{}/"+a,"these three steps are shown on the waiting list only (SchedulingWorkbench.tsx)"]))),
 };
 
 const ENUMERATED={};
@@ -217,12 +255,28 @@ async function proxyGaps(){
   const routes=spec.contracts.flatMap(contractRoutes);
   for(const [verb,v] of Object.entries(VERBS)){
    const method=v.upstreamMethod??v.method;
-   const subject=v.subject==="configVersion"?"rules-1":ID;
+   const subject=v.subject==="configVersion"?"rules-1":v.subject==="entryVersion"?ID+"-1":ID;
    if(!served(routes,method,v.path(subject)))gaps.push(spec.proxy+" "+v.method+" "+verb);
+  }
+ }
+ for(const spec of ROUTE_MODULES){
+  const judge=(await proxies())[spec.proxy],routes=springRoutes(spec.service);
+  const sources=[],Native=RegExp;
+  globalThis.RegExp=new Proxy(Native,{construct(t,args){if(typeof args[0]==="string")sources.push(args[0]);return Reflect.construct(t,args);}});
+  try{await import(pathToFileURL(join(WEB,spec.route)).href+"?parity="+(++loads));}finally{globalThis.RegExp=Native;}
+  const text=readFileSync(join(WEB,spec.route),"utf8");
+  for(const m of text.matchAll(/(?<![\w)\]])\/(\^(?:\\\/|[^/\n])+)\/[a-z]*/g))sources.push(m[1].replaceAll("\\/","/"));
+  for(const route of candidates({sources,strings:[]}))for(const method of ["GET","POST","PUT"]){
+   const {upstream}=await judge(method,route);
+   if(!upstream)continue;
+   ENUMERATED[spec.proxy]=(ENUMERATED[spec.proxy]??0)+1;
+   if(!served(routes,method,upstream))gaps.push(spec.proxy+" "+method+" "+template(route));
   }
  }
  return [...new Set(gaps)].sort();
 }
+let loaded=null;
+const proxies=()=>loaded??=loadProxies(WEB);
 
 /* ---------- direction B: what screens build ---------- */
 function files(dir,out=[]){
@@ -285,10 +339,10 @@ async function screenGaps(){
  return [...new Set(gaps)].sort();
 }
 
-test("every guarded proxy has a contract and an importable allow-list; uncovered proxies are named",async()=>{
+test("every guarded proxy has a contract and an importable allow-list; no proxy is left out",async()=>{
  const proxies=readdirSync(join(WEB,"app/api")).filter(d=>{try{return statSync(join(WEB,"app/api",d,"proxy")).isDirectory();}catch{return false;}});
- const guarded=[...MODULES.map(m=>m.proxy),...VERB_MODULES.map(m=>m.proxy)];
- assert.deepEqual([...guarded,...UNCOVERED].sort(),[...proxies].sort(),"each proxy is either guarded or listed in UNCOVERED");
+ const guarded=[...MODULES.map(m=>m.proxy),...VERB_MODULES.map(m=>m.proxy),...ROUTE_MODULES.map(m=>m.proxy)];
+ assert.deepEqual([...guarded].sort(),[...proxies].sort(),"each proxy is guarded");
  for(const spec of MODULES){const {mod,sources}=await loadPolicy(spec.policy);assert.equal(typeof spec.allow(mod),"function",spec.proxy);assert.ok(sources.length>0,spec.proxy+": no routes found");}
 });
 test("the address reader turns concatenations and template literals into route templates",()=>{
@@ -324,6 +378,54 @@ test("B. every proxy address a screen builds is inside that proxy's allow-list (
  if(process.env.PARITY_REPORT)console.log("screen addresses checked: "+CHECKED);
  assert.deepEqual(gaps.filter(g=>!known.includes(g)),[],"screens calling routes their proxy refuses");
  assert.deepEqual(known.filter(k=>!gaps.includes(k)),[],"fixed: remove these from KNOWN_GAPS");
+});
+/* ---------- direction C: what screens call through their helper functions ---------- */
+let read=null;
+const calls=()=>read??=readProxyCalls(WEB);
+test("C. the call reader follows helper functions, other files, components, defaults and constants",()=>{
+ const {records}=readProxyCalls(WEB,{
+  "components/x/api.ts":`const BASE="/api/operations/proxy/M14/";
+   export async function call<T>(path:string,init?:{method?:string}){return fetch(BASE+path,{method:init?.method??"GET"});}
+   export const send=(path:string,body?:unknown)=>fetch("/api/hr/proxy/"+path,{method:body?"POST":"GET"});`,
+  "components/x/Screen.tsx":`import {call,send} from "./api";
+   function List({path}:{path:string}){void fetch(\`/api/lab/proxy/${"${path}"}?state=open\`);return null;}
+   export function Screen({id}:{id:string}){const act=(p:string)=>call(p,{method:"POST"});
+    void call("theatre-requests");void act("theatre-requests/"+id+"/close");void send("a/b");void send("a/c",{});return <List path="orders"/>;}`});
+ assert.deepEqual(records.map(r=>[r.methods.join(),r.proxy,spoken(r.route),r.query].join(" ").trim()).sort(),
+  ["GET hr a/b","GET lab orders state=open","GET operations M14/theatre-requests","POST hr a/c","POST operations M14/theatre-requests/{}/close"]);
+});
+test("C. every call of a screen gets through its proxy with its method, address and query keys",async()=>{
+ const {records}=calls();
+ assert.ok(records.length>=1500,"too few calls were read ("+records.length+"): the reader is broken");
+ for(const proxy of ["operations","hr","nursing","lab","billing-and-cashier"])assert.ok(records.some(r=>r.proxy===proxy),proxy+": no call was read");
+ const gaps=(await refusedCalls(await proxies(),records)).map(({record:r,why,method})=>
+  why+" "+r.proxy+" "+method+" "+spoken(r.route)+(why==="question"?"?"+spoken(r.query):"")+" @ "+r.file+":"+r.line);
+ const known=Object.keys({...REFUSED_AND_NOT_SERVED,...NEVER_SENT});
+ const key=g=>g.split(" @ ")[0];
+ assert.deepEqual([...new Set(gaps)].filter(g=>!known.includes(key(g))).sort(),[],"screens calling what their proxy refuses");
+ assert.deepEqual(known.filter(k=>!gaps.some(g=>key(g)===k)),[],"no longer refused or no longer called: remove these");
+});
+test("C. an address written in a table of a screen and served by its module is not refused by the proxy",async()=>{
+ const {records,dynamic,written}=calls(),judges=await proxies();
+ // The proxies a file calls with an address only known at run time.
+ const uses=new Map();
+ for(const r of records)(uses.get(r.file)??uses.set(r.file,new Set()).get(r.file)).add(r.proxy);
+ for(const d of dynamic){const [,file,proxy]=d.match(/^(\S+) \/api\/([a-z0-9-]+)\//);(uses.get(file)??uses.set(file,new Set()).get(file)).add(proxy);}
+ // Proxies whose address is the end of the service's own address, so a written text can be looked up in the service.
+ const fixed=[{proxy:"operations",base:"/api/v1/operations/",routes:springRoutes("operations-core")}];
+ for(const m of MODULES)if(m.service&&/^\(_,__,r\)=>"/.test(m.up.toString()))fixed.push({proxy:m.proxy,base:m.up(null,null,""),routes:springRoutes(m.service)});
+ const gaps=[];
+ for(const {proxy,base,routes} of fixed)for(const w of written){
+  if(!uses.get(w.file)?.has(proxy)&&!(proxy==="operations"&&/^(?:M\d{2}|connectors|governance)\//.test(w.text)))continue;
+  const route=w.text.split("?")[0].replace(/([^/\u0002])\u0002$/,"$1");
+  if(route.startsWith("\u0002")||/\/$/.test(route))continue;
+  // A lower-case word where the service has a parameter is another service's address, not an identifier.
+  const plain=route.replace(/\u0002+/g,ID),methods=["GET","POST","PUT"].filter(m=>routes.some(([rm,rp])=>rm===m&&new RegExp("^"+rp.replace(/[.*+?^$()|[\]\\]/g,"\\$&").replace(/\{[^}/]+\}/g,"(?:"+ID+"|[^a-z/]+)")+"$").test(base+plain)));
+  if(!methods.length)continue;
+  const refused=await refusedCalls({[proxy]:judges[proxy]},methods.map(m=>({proxy,route:route.replace(/\u0002+/g,"\u0002"),query:"",methods:[m],file:w.file,line:w.line})));
+  if(refused.length===methods.length)gaps.push(proxy+" "+methods+" "+spoken(route)+" @ "+w.file+":"+w.line);
+ }
+ assert.deepEqual([...new Set(gaps)].sort(),[],"served addresses a screen holds but its proxy refuses");
 });
 test("every known gap names its audit finding",()=>{
  for(const [key,id] of Object.entries(KNOWN_GAPS))assert.match(id,/^(PA-\d{2}|PROXY-ONLY|BACKEND-ONLY|UI-CALLS-(MISSING|DENIED)|W\d-\d{2}|SCHED-PROXY-\d{2})(: .+)?$/,key);

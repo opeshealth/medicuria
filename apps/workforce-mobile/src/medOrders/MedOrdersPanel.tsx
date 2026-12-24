@@ -4,12 +4,12 @@ import { View } from 'react-native';
 import { AppText, Badge, Card, ListRow, RowAction, StateView } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
 import { space } from '../theme';
-import { idempotencyKey } from '../medicuria/gateway';
 import { P, useCan } from '../medicuria/permissions';
 import { errorText } from '../consult/text';
 import { Pick } from '../allergy/AllergyPanel';
 import { allowed, patientOrders, REASONS, transition, type Action, type MedOrder } from './api';
 import { useMedOrdersText } from './text';
+import { showDateTime } from '../drawn/wire/util';
 
 export function MedOrdersPanel({ patientId }: { patientId: string }) {
   const t = useMedOrdersText();
@@ -22,21 +22,21 @@ export function MedOrdersPanel({ patientId }: { patientId: string }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const key = useRef(idempotencyKey());
+  const working = useRef(false);
 
   const load = useCallback(() => { setErr(null); patientOrders(patientId).then(setOrders, (e) => setErr(errorText(e, language))); }, [patientId, language]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (canRead && canChange) load(); }, [load, canRead, canChange]);
   if (!canRead || !canChange) return null;
 
-  const choose = (o: MedOrder, a: Action) => { setPending({ o, a }); setReason(''); setMsg(null); key.current = idempotencyKey(); };
+  const choose = (o: MedOrder, a: Action) => { setPending({ o, a }); setReason(''); setMsg(null); };
   const apply = async () => {
-    if (!pending) return;
+    if (!pending || working.current) return;
     if (!reason) { setMsg({ ok: false, text: t.reasonNeeded }); return; }
-    setBusy(true);
-    try { await transition(pending.o, pending.a, reason, key.current); setMsg({ ok: true, text: t.saved }); setPending(null); }
+    working.current = true; setBusy(true);
+    try { await transition(pending.o, pending.a, reason); setMsg({ ok: true, text: t.saved }); setPending(null); }
     catch (e) { setMsg({ ok: false, text: errorText(e, language) }); }
-    finally { setBusy(false); load(); }
+    finally { working.current = false; setBusy(false); load(); }
   };
 
   return (
@@ -45,7 +45,7 @@ export function MedOrdersPanel({ patientId }: { patientId: string }) {
       {err ? <StateView kind="error" message={err} onRetry={load} retryLabel={t.retry} /> : !orders ? <StateView kind="loading" message={t.loading} />
         : orders.length === 0 ? <StateView kind="empty" message={t.none} /> : orders.map((o) => (
           <View key={o.orderId} style={{ gap: space(2) }}>
-            <ListRow title={o.medication ?? '—'} subtitle={new Date(o.updatedAt).toLocaleString()}
+            <ListRow title={o.medication ?? '—'} subtitle={showDateTime(o.updatedAt, language)}
               values={[{ label: t.status, value: t.v[o.status] ?? o.status, tone: o.status === 'HELD' ? 'warning' : 'normal' }]}
               actions={<>{allowed(o).map((a) => <RowAction key={a} label={t.v[a]} icon={a === 'HOLD' ? 'clock' : a === 'DISCONTINUE' ? 'noEntry' : 'close'} tone={a === 'HOLD' ? 'secondary' : 'danger'}
                 disabled={busy} onPress={() => choose(o, a)} accessibilityLabel={`${t.v[a]}, ${o.medication ?? ''}`} />)}</>}>

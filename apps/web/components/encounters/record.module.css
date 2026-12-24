@@ -12,7 +12,7 @@
 .acts a svg{flex:none;stroke:currentColor}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 /* The patient's QR code of the drawn header: black on white in every theme, so a scanner always reads it. */
-.qr{inline-size:56px;block-size:56px;padding:3px;border:1px solid var(--border);background:#fff;image-rendering:pixelated;flex:none}
+.qr{inline-size:56px;block-size:56px;padding:3px;border:1px solid var(--border);background:var(--paper);image-rendering:pixelated;flex:none}
 .dl{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;margin:0;font-size:14px}
 .dl dt{color:var(--muted)}
 .dl dd{margin:0;min-width:0;overflow-wrap:anywhere}
@@ -32,6 +32,6 @@
 .state{margin:0;font-size:14px;color:var(--muted)}
 /* The complete record for "Print summary" is built on the page, out of sight; it is copied into the print frame, which has its own styles. */
 .off{position:absolute;inset-inline-start:-9999px;inline-size:800px}
-@media(max-width:900px){.two{grid-template-columns:1fr}.dl{grid-template-columns:1fr}.dl dd{margin-bottom:6px}.acts button,.acts a{flex:1}}
-@media(max-width:767px){.tab{min-height:48px}}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}.dl{grid-template-columns:minmax(0,1fr)}.dl dd{margin-bottom:6px}.acts button,.acts a{flex:1}}
+@media(max-width:767px){.tab{min-height:48px}.tab.tab,.acts a{max-width:100%;white-space:normal}.sheet{padding:12px;overflow-x:auto}}
 @media(forced-colors:active){.box,.sheet,.tab{border-color:CanvasText}.tab.tab[aria-selected="true"]{border:2px solid Highlight}}

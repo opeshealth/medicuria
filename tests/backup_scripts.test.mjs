@@ -2,7 +2,7 @@
 // further down uses a pretend one.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, readdirSync, existsSync, chmodSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, readdirSync, existsSync, chmodSync, utimesSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, dirname, delimiter } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -55,10 +55,10 @@ test('backup deletes only its own exact name pattern', () => {
   // Every use of the rm command. docker's own "run --rm" flag (remove the finished helper container, nothing else) is not one.
   const rms = s.split('\n').filter((l) => /(?<!--)\brm\s/.test(l));
   assert.ok(rms.length > 0);
-  for (const l of rms) assert.match(l, /rm -f -- "\$(part|OUT\/\$b|OUT\/\$gfile\.part|MANIFEST\.part)"/, l);
-  // The set holds the dumps, the globals export, the database list and the secrets archive, so retention may prune exactly those kinds
+  for (const l of rms) assert.match(l, /rm -f -- "\$(part|place\/\$b|OUT\/\$gfile\.part|MANIFEST\.part)"/, l);
+  // The set holds the dumps, the globals export, the database list and the secrets archive, (and the settings), here and in the second places, so retention may prune exactly those kinds
   // of file. The unencrypted names of sets written before 12 December 2026 are still pruned, so old clear dumps do not stay for ever.
-  assert.ok(s.includes(String.raw`DUMP_RE='^medicuria-[0-9]{8}T[0-9]{6}Z-([a-z0-9_]+\.dump(\.enc)?|globals\.sql(\.enc)?|databases\.txt|secrets\.tar\.gz\.enc)$'`));
+  assert.ok(s.includes(String.raw`DUMP_RE='^medicuria-[0-9]{8}T[0-9]{6}Z-([a-z0-9_]+\.dump(\.enc)?|globals\.sql(\.enc)?|databases\.txt|secrets\.tar\.gz\.enc|documents\.tar\.gz\.enc|settings\.env\.enc)$'`));
   assert.ok(s.includes(String.raw`SUM_RE='^medicuria-[0-9]{8}T[0-9]{6}Z\.sha256$'`));
   assert.match(s, /\[\[ "\$b" =~ \$DUMP_RE \|\| "\$b" =~ \$SUM_RE \]\]/);
   assert.match(s, /-maxdepth 1 -type f/);
@@ -109,8 +109,10 @@ case "$args" in
     fi
     printf 'PGDMP fake dump of %s ${ROW}\\n' "$db"; exit 0 ;;
   "compose "*" pg_restore "*) data="$(cat)"; case "$data" in PGDMP*) exit 0 ;; esac; exit 1 ;;
+  "inspect "*medicuria-documents*) echo "\${STUB_DOCS:-}"; exit 0 ;;
   "inspect "*) echo sha256:feedbeef; exit 0 ;;
   "volume inspect "*) [ "\${STUB_SECRETS_MODE:-ok}" = novolume ] && exit 1; exit 0 ;;
+  "run "*/vol/documents*) tar -C "$STUB_DOCS" -czf - .; exit $? ;;
   "run "*)
     case "\${STUB_SECRETS_MODE:-ok}" in
       ok) tar -C "$STUB_SECRETS" -czf - secrets; exit $? ;;
@@ -207,6 +209,91 @@ test('a full run writes an encrypted set that holds every database, the roles an
   assert.match(helper, /--network none/);
   assert.match(helper, /medicuria-synthetic_secrets:\/vol\/secrets:ro/);
   assert.doesNotMatch(r.calls.join('\n'), new RegExp(PASSPHRASE), 'the passphrase is never put on a command line');
+});
+
+test('images and attachments are in the set when their folder is named, and a missing folder fails the night', () => {
+  const box = backupBox(), docs = `${box.dir}/documents`;
+  mkdirSync(`${docs}/2026`, { recursive: true }); writeFileSync(`${docs}/2026/scan.enc`, 'PICTURE-BYTES');
+  const r = backupRun(box, { MEDICURIA_DOCUMENT_STORE_HOST_DIR: docs });
+  assert.equal(r.status, 0, r.err);
+  const member = r.set.find((f) => f.endsWith('-documents.tar.gz.enc'));
+  assert.equal(open(box, member, 'tar -xzOf - ./2026/scan.enc').stdout, 'PICTURE-BYTES');
+  assert.ok(readFileSync(`${box.out}/${r.set.find((f) => f.endsWith('.sha256'))}`, 'utf8').includes(member));
+  assert.match(r.err, /secrets \(24 files\), documents \(1 files\)/);
+  const gone = backupRun(backupBox(), { MEDICURIA_DOCUMENT_STORE_HOST_DIR: `${box.dir}/nowhere` });
+  assert.notEqual(gone.status, 0);
+  assert.match(gone.err, /FAIL: documents backup/);
+  assert.ok(!gone.set.some((f) => f.endsWith('.sha256')));
+  const inside = backupRun(backupBox(), {}); assert.match(inside.err, /images and attachments are not in this set/);
+  assert.match(scheduleRun(box, [], { MEDICURIA_DOCUMENT_STORE_HOST_DIR: docs }).out, /MEDICURIA_DOCUMENT_STORE_HOST_DIR='[^']+\/documents' bash/);
+});
+
+test('images and attachments are found through the running service when no folder is named', () => {
+  const box = backupBox(), docs = `${box.dir}/documents`;
+  mkdirSync(docs); writeFileSync(`${docs}/scan.enc`, 'PICTURE-BYTES');
+  const r = backupRun(box, { STUB_DOCS: docs });
+  assert.equal(r.status, 0, r.err);
+  assert.equal(open(box, r.set.find((f) => f.endsWith('-documents.tar.gz.enc')), 'tar -xzOf - ./scan.enc').stdout, 'PICTURE-BYTES');
+  assert.match(r.calls.find((c) => c.includes('/vol/documents')), /--network none .*:\/vol\/documents:ro/);
+});
+
+test('a finished set is copied to the second place with the settings of the hospital; a place that is gone fails the night', () => {
+  const box = backupBox(), share = `${box.dir}/share`, settings = `${box.dir}/hospital.env`;
+  mkdirSync(share); writeFileSync(settings, 'MEDICURIA_SYNTHETIC_WEB_HOST=emr.hospital.test\n');
+  const env = { MEDICURIA_BACKUP_NETWORK_DIR: share, MEDICURIA_BACKUP_SAME_DISK: '1', MEDICURIA_HOSPITAL_ENV: settings };
+  const r = backupRun(box, env);
+  assert.equal(r.status, 0, r.err);
+  assert.deepEqual(readdirSync(share).sort(), r.set);
+  assert.equal(readFileSync(`${box.out}/medicuria-server.status`, 'utf8'), 'outside-copy=OK\n');
+  assert.equal(open(box, r.set.find((f) => f.endsWith('-settings.env.enc'))).stdout, 'MEDICURIA_SYNTHETIC_WEB_HOST=emr.hospital.test\n');
+  const line = scheduleRun(box, [], env).out;
+  assert.match(line, /MEDICURIA_BACKUP_NETWORK_DIR='[^']+\/share' MEDICURIA_HOSPITAL_ENV='[^']+\/hospital\.env' bash/);
+  const gone = backupRun(backupBox(), { MEDICURIA_BACKUP_NETWORK_DIR: `${box.dir}/nowhere` });
+  assert.notEqual(gone.status, 0); assert.match(gone.err, /second backup place is not there/);
+  // The check of restore-server.sh reads that very set, and changes nothing.
+  const check = spawnSync('bash', [join(root, 'deploy/synthetic/restore-server.sh'), `${share}/${r.set.find((f) => f.endsWith('.sha256'))}`, '--check'],
+    { encoding: 'utf8', env: { ...process.env, PATH: box.bin + delimiter + process.env.PATH, STUB_LOG: `${box.dir}/check.log`, MEDICURIA_BACKUP_PASSPHRASE_FILE: box.pass } });
+  assert.equal(check.status, 0, check.stderr);
+  assert.match(check.stdout, /complete and opens: 2 databases.*settings/);
+});
+
+test('the administrator can be told that no copy left the server: a share that is not mounted, no second place, and the written choice', () => {
+  const box = backupBox(), share = `${box.dir}/share`, status = () => readFileSync(`${box.out}/medicuria-server.status`, 'utf8');
+  mkdirSync(share);
+  // An old set of the server itself: it goes also when the second place fails, or weeks without the share would fill the disk.
+  const old = `${box.out}/medicuria-20260101T000000Z.sha256`;
+  writeFileSync(old, ''); utimesSync(old, new Date('2026-01-01'), new Date('2026-01-01'));
+  const same = backupRun(box, { MEDICURIA_BACKUP_NETWORK_DIR: share });
+  assert.notEqual(same.status, 0);
+  assert.match(same.err, /is no second place/);
+  assert.deepEqual(readdirSync(share), [], 'nothing is copied into an empty mount point');
+  assert.equal(status(), 'outside-copy=FAILED\n');
+  assert.ok(!existsSync(old) && same.set.some((f) => f.endsWith('.sha256')));
+  const none = backupRun(box);
+  assert.equal(none.status, 0, none.err); assert.equal(status(), 'outside-copy=NONE\n');
+  backupRun(box, { MEDICURIA_BACKUP_SECOND_PLACE: 'none' });
+  assert.equal(status(), 'outside-copy=NOT_WANTED\n');
+});
+
+test('a second place added to the settings file later is used without a new schedule line', () => {
+  const box = backupBox(), share = `${box.dir}/share`, settings = `${box.dir}/hospital.env`;
+  mkdirSync(share); writeFileSync(settings, `MEDICURIA_BACKUP_OFFSITE_DIR=${share}\nMEDICURIA_BACKUP_SAME_DISK=1\n`);
+  const r = backupRun(box, { MEDICURIA_HOSPITAL_ENV: settings });
+  assert.equal(r.status, 0, r.err);
+  assert.deepEqual(readdirSync(share).sort(), r.set);
+});
+
+test('the release script encrypts its backup with the same settings, reads it back, and removes old ones only when asked', () => {
+  const s = src(join(root, 'deploy/release/deploy.sh'));
+  assert.equal(spawnSync('bash', ['-n', join(root, 'deploy/release/deploy.sh')]).status, 0);
+  assert.match(s, /gzip -c \| seal > "\$BACKUP_FILE"/);
+  assert.match(s, /unseal "\$BACKUP_FILE" \| gzip -t/);
+  assert.ok(s.includes('-aes-256-cbc -pbkdf2 -iter 200000 -md sha256'));
+  assert.match(s, /MEDICURIA_DEPLOY_KEEP_BACKUPS:-0/);
+  for (const p of ['deploy/release/deploy.sh', 'deploy/release/rollback.sh', 'deploy/live/rollback-release.sh']) {
+    assert.equal(spawnSync('bash', ['-n', join(root, p)]).status, 0, p);
+    assert.match(src(join(root, p)), /compose\.pgdata\.yaml/, p);
+  }
 });
 
 test('a wrong passphrase does not open the set', () => {

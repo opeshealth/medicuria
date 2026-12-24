@@ -1,0 +1,132 @@
+[
+ {
+  "key": "lab.ownResultValidationAllowed",
+  "module": "M11",
+  "labelEn": "One person may validate the result they entered",
+  "labelFr": "Une personne peut valider le résultat qu'elle a saisi",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "ISO 15189:2022 (review and release of results by authorised personnel) and common practice: another person validates, so the default is 0. 1 lets a shift with one technician release results. The person still needs the validation right. Stored on lab_settings_versions (V1246); the database stamps the row and checks it, the audit records it, and the report says that the same person entered and validated the result.",
+  "table": "lab_settings_versions",
+  "state": "working",
+  "clinical": true,
+  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
+  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "ownResultValidationAllowed",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "ownResultValidationAllowed",
+      "labelEn": "One person may validate the result they entered (tick = on)",
+      "labelFr": "Une personne peut valider le résultat qu'elle a saisi (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ },
+ {
+  "key": "lab.criticalEscalationMinutes",
+  "module": "M11",
+  "labelEn": "Minutes before an unacknowledged critical result goes to the doctors on duty",
+  "labelFr": "Minutes avant qu'un résultat critique sans accusé de réception soit envoyé aux médecins de garde",
+  "type": "INTEGER",
+  "default": 30,
+  "min": 1,
+  "max": 1440,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Starting value of 30 minutes, the same as the imaging alerts; it is used only while the laboratory head has not put an escalation timer in force. The hospital sets its own from its critical results policy. Stored on lab_settings_versions (V1246).",
+  "table": "lab_settings_versions",
+  "state": "working",
+  "clinical": true,
+  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
+  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "criticalEscalationMinutes",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "criticalEscalationMinutes",
+      "labelEn": "Minutes before an unacknowledged critical result goes to the doctors on duty (1 to 1440)",
+      "labelFr": "Minutes avant l'envoi aux médecins de garde (de 1 à 1440)",
+      "type": "integer"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ }
+]

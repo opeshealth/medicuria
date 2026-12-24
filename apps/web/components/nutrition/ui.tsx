@@ -14,6 +14,7 @@ import styles from "./nutrition.module.css";
 import {dictionaries,errorKey,safetyLabel,translate} from "../../lib/nutrition/i18n";
 import type {Key,Lang} from "../../lib/nutrition/i18n";
 import {call} from "../../lib/nutrition/client";
+import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {notAllowedReason,useCapabilities,type Capabilities} from "../ui/ActionButton";
 import type {Failure,Page as ApiPage,Result,WorklistRow} from "../../lib/nutrition/client";
 
@@ -36,11 +37,10 @@ const NAV:{href:string;key:Key;id:string;screen:string;icon:LucideIcon}[]=[
  {href:screenPath("M26-S04"),key:"nav.delivery",id:"M26-S04",screen:"delivery",icon:Truck}
 ];
 export {NAV};
-/** Patient context between M26 screens lives in this tab's sessionStorage, never in the URL or logs. */
-const PATIENT_KEY="synq.m26.patient";
+/** The patient goes with the link to the next M26 screen; the address bar shows the page alone (lib/patient-context/plain-address.ts), and an address without its patient opens nobody. */
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export function carryPatient(ref:string){try{if(UUID_RE.test(ref))sessionStorage.setItem(PATIENT_KEY,ref);}catch{/* storage blocked: re-enter by hand */}}
-export function carriedPatient():string{try{const v=sessionStorage.getItem(PATIENT_KEY)||"";return UUID_RE.test(v)?v:"";}catch{return "";}}
+export function patientLink(path:string,ref:string):string{return UUID_RE.test(ref)?path+"?patient="+ref:path;}
+export function carriedPatient():string{const v=new URLSearchParams(fullAddress().search).get("patient")||"";return UUID_RE.test(v)?v:"";}
 
 export function NutritionFrame({active,title,intro,children}:{active:string;title:Key;intro:Key;children:ReactNode}){
  const [lang,setLang]=useShellLanguage();

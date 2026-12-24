@@ -1,22 +1,26 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText, Button, Card, Screen, Watermark } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
 import { space } from '../../../src/theme';
-import { ApiError } from '../../../src/api/client';
 import { useT } from '../../../src/i18n/g8';
 import { ActionButton, ICON, T, useConsole } from '../../../src/g8/console';
 import { FigurePanelDark, FigureVitalsLight, PatientHeaderDark, PatientHeaderLight, PreConsultDark, PreConsultLight } from '../../../src/g8/patientView';
-import { Chip, Field, SectionTitle, Tile, g8styles, useAnnounce } from '../../../src/g8/ui';
+import { Chip, Field, SectionTitle, g8styles, useAnnounce } from '../../../src/g8/ui';
 import {
-  complete, getNote, getVisit, getWards, NOTE_SECTIONS, saveNote, searchIcd,
-  type ConsultPatient, type ConsultVisit, type Diagnosis, type IcdCode, type NoteSection,
+  complete, getNote, getVisit, getWards, NOTE_SECTIONS, saveNote,
+  type ConsultVisit, type Diagnosis, type IcdCode, type NoteSection,
   type Sections, type Ward,
 } from '../../../src/g8/api';
+import { settleDiagnoses } from '../../../src/g8/consultEncounter';
 import { ImagingOrderCard, LabOrderCard, PrescribeCard } from '../../../src/consult/OrderPanels';
-import { useConsultText } from '../../../src/consult/text';
+import { takeCharge } from '../../../src/consult/charge';
+import { consultScope } from '../../../src/consult/orders';
+import { findDiagnoses } from '../../../src/consult/diagnoses';
+import { errorText, useConsultText } from '../../../src/consult/text';
+import { getSession } from '../../../src/shell/session';
 import { ConsultSafetyPanels } from '../../../src/medOrders/PatientSafetyPanels';
 import { ConsultNotesPanel } from '../../../src/notes/NotesPanel';
 
@@ -36,6 +40,8 @@ export default function Consult() {
   const [version, setVersion] = useState<number | undefined>();
   const [sections, setSections] = useState<Sections>({});
   const [diagnoses, setDiagnoses] = useState<Diagnosis[]>([]);
+  // As the hospital has them: removing one, or changing the main one, is sent with the next save.
+  const [recorded, setRecorded] = useState<Diagnosis[]>([]);
   const [icdQ, setIcdQ] = useState('');
   const [icd, setIcd] = useState<IcdCode[] | null>(null);
   const ct = useConsultText();
@@ -44,16 +50,21 @@ export default function Consult() {
   const [admitReason, setAdmitReason] = useState('');
   const [confirming, setConfirming] = useState<'discharge' | 'admit' | null>(null);
   const [done, setDone] = useState(false);
+  // Saving compares with what is on screen, so an unread note must never be saved over.
+  const [noteRead, setNoteRead] = useState(false);
+  const [wardsFailed, setWardsFailed] = useState(false);
+  const working = useRef(false);
   const [panel, setPanel] = useState<Panel>(focus === 'lab' || focus === 'img' || focus === 'rx' ? focus : null);
   const c = useConsole();
   const toggle = (k: Exclude<Panel, null>) => setPanel(panel === k ? null : k);
 
   const fail = (e: unknown) => {
-    const msg = e instanceof ApiError ? e.message : t.loadError;
+    const msg = errorText(e, ct.lang);
     setError(msg);
     announce(`${t.error}: ${msg}`);
   };
 
+  const loadWards = () => { getWards().then((x) => { setWards(x); setWardsFailed(false); }, () => setWardsFailed(true)); };
   const load = useCallback(async () => {
     let noteErr: unknown = null;
     try {
@@ -62,30 +73,35 @@ export default function Consult() {
       if (n) {
         setVersion(n.version || undefined);
         setDiagnoses(n.diagnoses ?? []);
+        setRecorded(n.diagnoses ?? []);
         const s: Sections = {};
         for (const k of NOTE_SECTIONS) if (n.sections?.[k]) s[k] = n.sections[k] ?? '';
         setSections(s);
+        setNoteRead(true);
       }
       if (noteErr) fail(noteErr); else setError(null);
     } catch (e) { fail(e); }
-    getWards().then(setWards).catch(() => undefined);
+    loadWards();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
 
   async function run(key: string, fn: () => Promise<void>) {
-    setBusy(key);
-    try { await fn(); setError(null); } catch (e) { fail(e); } finally { setBusy(null); }
+    if (working.current) return;
+    working.current = true; setBusy(key);
+    try { await fn(); setError(null); } catch (e) { fail(e); } finally { working.current = false; setBusy(null); }
   }
 
   const saveDraft = () => run('draft', async () => {
+    await settleDiagnoses(id, recorded, diagnoses);
     const n = await saveNote(id, sections, diagnoses, version);
     setVersion(n.version);
+    setRecorded(diagnoses);
     announce(t.draftSaved);
   });
 
-  const findIcd = () => run('icd', async () => setIcd(await searchIcd(icdQ.trim())));
+  const findIcd = () => run('icd', async () => setIcd(await findDiagnoses(icdQ.trim(), ct.lang)));
   const addDx = (c: IcdCode) => {
     if (diagnoses.some((d) => d.code === c.code)) return;
     setDiagnoses([...diagnoses, { code: c.code, title: c.title, primary: diagnoses.length === 0, system: c.system }]);
@@ -100,6 +116,9 @@ export default function Consult() {
 
   const finish = (kind: 'discharge' | 'admit') => run('complete', async () => {
     if (!diagnoses.some((d) => d.primary)) { setConfirming(null); announce(t.needDiagnosis); setError(t.needDiagnosis); return; }
+    const at = await consultScope(String(id));
+    await takeCharge(at.patientId, at.encounterId, String(getSession().id ?? ''));
+    await settleDiagnoses(id, recorded, diagnoses);
     await complete(id, sections, diagnoses, kind === 'admit' && ward ? { type: 'admitted', ward_id: ward, ward_name: wards.find((w) => w.id === ward)?.name ?? null, reason: admitReason } : { type: 'discharged' });
     setConfirming(null);
     setDone(true);
@@ -119,7 +138,8 @@ export default function Consult() {
   const notesCard = (
     <View style={[styles.lightCard, { backgroundColor: palette.white, borderColor: palette.silverMist }]}>
       <T size={13} weight="bold" color={palette.slate} accessibilityRole="header" style={styles.caps}>{t.notes}</T>
-      {NOTE_SECTIONS.map((k: NoteSection) => (
+      {!noteRead ? <><T size={14} weight="semibold" accessibilityRole="alert" color={palette.danger}>{ct.noteFail}</T><Button label={t.retry} onPress={load} /></> : null}
+      {noteRead && NOTE_SECTIONS.map((k: NoteSection) => (
         <Field key={k} label={t[k]} multiline value={sections[k] ?? ''} onChangeText={(v) => setSections({ ...sections, [k]: v })} />
       ))}
       <View style={[g8styles.wrap, { gap: space(2) }]}>
@@ -131,7 +151,7 @@ export default function Consult() {
         ) : <T size={13} color={palette.slate}>{t.noDiagnosis}</T>}
         <Chip label={t.dr.addDiagnosis} selected={panel === 'dx'} onPress={() => toggle('dx')} />
       </View>
-      <Button label={t.saveDraft} variant="secondary" loading={busy === 'draft'} disabled={!!busy} onPress={saveDraft} />
+      <Button label={t.saveDraft} variant="secondary" loading={busy === 'draft'} disabled={!!busy || !noteRead} onPress={saveDraft} />
     </View>
   );
 
@@ -172,6 +192,7 @@ export default function Consult() {
   ) : (
     <Card>
       <SectionTitle>{t.admit}</SectionTitle>
+      {wardsFailed ? <><AppText accessibilityRole="alert" color={palette.danger}>{ct.wardsFail}</AppText><Button label={t.retry} variant="secondary" onPress={loadWards} /></> : null}
       <View style={g8styles.wrap}>
         {wards.map((w) => (
           <Chip key={w.id} label={`${w.name} · ${w.counts.free ?? 0} ${t.freeBeds}`} selected={ward === w.id}
@@ -183,14 +204,14 @@ export default function Consult() {
         <View style={{ gap: space(2) }}>
           <AppText weight="bold" accessibilityRole="alert">{t.confirm}: {confirming === 'admit' ? t.admitAndComplete : t.completeDischarge}?</AppText>
           <View style={g8styles.wrap}>
-            <Button label={t.confirm} loading={busy === 'complete'} disabled={!!busy} onPress={() => finish(confirming)} />
+            <Button label={t.confirm} loading={busy === 'complete'} disabled={!!busy || !noteRead} onPress={() => finish(confirming)} />
             <Button label={t.cancel} variant="secondary" disabled={!!busy} onPress={() => setConfirming(null)} />
           </View>
         </View>
       ) : (
         <View style={{ gap: space(2) }}>
-          {ward ? <Button label={t.admitAndComplete} disabled={!!busy || admitReason.trim().length < 3} onPress={() => setConfirming('admit')} /> : null}
-          <Button label={t.completeDischarge} variant={ward ? 'secondary' : 'primary'} disabled={!!busy} onPress={() => setConfirming('discharge')} />
+          {ward ? <Button label={t.admitAndComplete} disabled={!!busy || !noteRead || admitReason.trim().length < 3} onPress={() => setConfirming('admit')} /> : null}
+          <Button label={t.completeDischarge} variant={ward ? 'secondary' : 'primary'} disabled={!!busy || !noteRead} onPress={() => setConfirming('discharge')} />
         </View>
       )}
     </Card>
@@ -210,10 +231,10 @@ export default function Consult() {
       <ActionButton kind={kind} label={t.dr.prescribe} d={kind === 'light' ? ICON.pill : undefined} pressed={panel === 'rx'} onPress={() => toggle('rx')} style={kind === 'dark' ? styles.third : undefined} />
       {kind === 'light' ? <ActionButton kind={kind} label={t.dr.admit} d={ICON.bed} pressed={panel === 'admit' && !confirming} onPress={() => { setConfirming(null); toggle('admit'); }} /> : null}
       {kind === 'light' && openChart ? <ActionButton kind={kind} label={t.dr.openChart} d={ICON.note} a11yLabel={`${t.chart}, ${p?.full_name ?? ''}`} onPress={openChart} /> : null}
-      <ActionButton kind="primary" label={t.complete} disabled={!!busy || done} onPress={completeNow} style={kind === 'dark' ? styles.third : { marginLeft: 'auto' }} />
+      <ActionButton kind="primary" label={t.complete} disabled={!!busy || done || !noteRead} onPress={completeNow} style={kind === 'dark' ? styles.third : { marginLeft: 'auto' }} />
     </>
   );
-  const screenOpts = <Stack.Screen options={tablet ? {} : { headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, headerTitle: '' }} />;
+  const screenOpts = <Stack.Screen options={tablet ? {} : { title: '' }} />;
 
   if (tablet) {
     return (

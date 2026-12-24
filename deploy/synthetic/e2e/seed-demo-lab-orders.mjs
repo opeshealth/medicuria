@@ -5,10 +5,11 @@
 // Run: node deploy/synthetic/e2e/seed-demo-lab-orders.mjs   (env PATIENTS=id,id is required: the care-scope patients; STAGES=REPORTED,... and LIMIT=n for a trial)
 import {createHash} from "node:crypto";
 import {signIn} from "./demo-session.mjs";
+import pay from "../../../tests/helpers/pay-at-cashier.cjs";
 
 const TAG = process.env.TAG || new Date().toISOString();
 const sid = (...p) => { const h = createHash("sha1").update("lab-demo|" + TAG + "|" + p.join("|")).digest("hex"); return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`; };
-const doctor = await signIn("clinician"), tech = await signIn("labtech"), verifier = await signIn("labverifier");
+const doctor = await signIn("clinician"), tech = await signIn("labtech"), verifier = await signIn("labverifier"), cashier = await signIn("cashier");
 const lab = "/api/lab/proxy/";
 // The doctor's own open visits: only patients in the care scope answer.
 const scope = (process.env.PATIENTS || "").split(",").filter(Boolean);
@@ -39,11 +40,13 @@ for (const [target, tests, priority, values] of PLAN) {
   let reached = "", why = "";
   const step = async (name, who, path, body, part = "") => {
     if (why) return null;
-    const r = await who.post(lab + path, {commandId: sid(k, name, path, part), ...body});
+    // An outpatient pays before the sample is taken: held for that, the cashier takes the payment and the step is asked again.
+    const command = {commandId: sid(k, name, path, part), ...body};
+    const {answer: r} = await pay.afterPayment(() => who.post(lab + path, command), cashier, v.patient);
     if (!r.ok) { why = `${name} as ${who.persona}: ${refusal(r)}`; return null; }
     reached = name; return r.data;
   };
-  const made = await step("REQUESTED", doctor, "orders", {patientId: v.patient, encounterId: v.encounter, priority, tests, indication: "SYNTHETIC demo request"});
+  const made = await step("REQUESTED", doctor, "orders", {patientId: v.patient, encounterId: v.encounter, priority, tests, indication: "Request entered at set-up, not a clinical indication"});
   const id = made?.id;
   const read = async () => (await tech.get(lab + "orders/" + id)).data;
   // With the order-flow setting on (the default) the order is already accepted when it is placed.

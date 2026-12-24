@@ -1,4 +1,5 @@
 "use client";
+/** Exports of a finished report. Each one needs a purpose, expires, and every download is counted. */
 import {Check,Download,Send,X} from "lucide-react";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {useState} from "react";

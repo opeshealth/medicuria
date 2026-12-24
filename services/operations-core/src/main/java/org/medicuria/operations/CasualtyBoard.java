@@ -58,7 +58,7 @@ public final class CasualtyBoard {
 
  private static void canRead(OperationWorkflow.Actor a){
   var p=a.permissions();
-  if(!p.contains("m29:casualty_read")&&!p.contains("m29:casualty_record")&&!p.contains("m29:emergency_declare"))throw new WorkflowViolation("capability_denied");
+  if(!p.contains("m29:casualty_read")&&!p.contains("m29:casualty_record")&&!p.contains("m29:emergency_declare")&&!p.contains(EmergencyStatus.START))throw new WorkflowViolation("capability_denied");
  }
  /** The current declaration: the incident id of emergency_status (the version that declared it) when its level is not NORMAL, else 0. */
  private long activeIncident(OperationWorkflow.Actor a){
@@ -69,6 +69,8 @@ public final class CasualtyBoard {
   Object id=rows.getFirst().get("incident");
   return id!=null?Long.parseLong((String)id):((Number)rows.getFirst().get("version")).longValue();
  }
+ /** A database time as an instant with its zone (UTC), so a phone or a page shows it in hospital time and never an hour off. */
+ static String instant(Object at){return at==null?null:at instanceof java.sql.Timestamp ts?ts.toInstant().toString():at instanceof java.time.OffsetDateTime o?o.toInstant().toString():String.valueOf(at);}
  private static Map<String,Object> row(Map<String,Object> r){
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("casualtyId",String.valueOf(r.get("casualty_id")));m.put("incidentVersion",r.get("incident_version"));
@@ -77,7 +79,7 @@ public final class CasualtyBoard {
   m.put("estimatedAge",r.get("estimated_age"));m.put("description",r.get("description"));
   m.put("patientId",r.get("patient_id")==null?null:String.valueOf(r.get("patient_id")));
   m.put("disposition",r.get("disposition"));m.put("dispositionDetail",r.get("disposition_detail"));m.put("version",r.get("version"));
-  m.put("registeredAt",String.valueOf(r.get("registered_at")));m.put("updatedAt",String.valueOf(r.get("updated_at")));
+  m.put("registeredAt",instant(r.get("registered_at")));m.put("updatedAt",instant(r.get("updated_at")));
   return m;
  }
  private Map<String,Object> one(OperationWorkflow.Actor a,UUID id){
@@ -97,7 +99,7 @@ public final class CasualtyBoard {
     Map<String,Object> m=new LinkedHashMap<>();
     m.put("version",((Number)r.get("version")).longValue());m.put("action",r.get("action"));
     m.put("snapshot",json.readValue((String)r.get("snapshot"),Map.class));
-    m.put("actorId",String.valueOf(r.get("actor_id")));Object at=r.get("occurred_at");m.put("at",at instanceof java.sql.Timestamp ts?ts.toInstant().toString():at instanceof java.time.OffsetDateTime o?o.toInstant().toString():String.valueOf(at));
+    m.put("actorId",String.valueOf(r.get("actor_id")));m.put("at",instant(r.get("occurred_at")));
     out.add(m);
    }
    return Map.of("casualtyId",casualtyId.toString(),"events",out);

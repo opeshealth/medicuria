@@ -44,6 +44,12 @@ final class LabCriticalSweepWorkerTest {
   assertNotNull(LabCriticalSweepWorker.configured(Map.of(LabCriticalSweepWorker.ACTOR, actor.toString(), LabCriticalSweepWorker.FACILITIES, f1 + ", " + f2, sec, "60")::get, tenant, none, gate, Clock.systemUTC(), warnings));
  }
 
+ /** A timer that still names the ordering doctor reaches the hospital's urgent-alert jobs; a role the laboratory chose is kept. */
+ @Test void anOverdueAlertNeverEscalatesToTheDoctorWhoDidNotAnswer() {
+  assertEquals("HOSPITAL_MANAGEMENT", LabNotificationRelay.escalationRole("ORDERING_CLINICIAN"));
+  assertEquals("LAB_HEAD", LabNotificationRelay.escalationRole("LAB_HEAD"));
+ }
+
  @Test void thePeriodDefaultsToOneMinute() {
   // No built-in default: unset, malformed or out-of-range is null (the sweep stays manual, with a warning).
   assertNull(LabCriticalSweepWorker.period(Map.<String, String>of()::get));

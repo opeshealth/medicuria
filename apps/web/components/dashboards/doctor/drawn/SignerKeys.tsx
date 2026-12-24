@@ -53,7 +53,7 @@ export function SignerKeys({lang}:{lang:Lang}){
  const ask=async()=>{if(busy)return;intent.current??=uuidV4();setBusy(true);setMsg(null);
   try{const r=await fetch(URL,{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json",...csrfHeader()},credentials:"same-origin",body:JSON.stringify({commandId:intent.current})});
    if(r.ok){intent.current=null;setMsg({ok:true,text:t.asked});setTick(n=>n+1);}
-   else{const b=await r.json().catch(()=>null) as {code?:string;error?:string}|null;if(r.status<500)intent.current=null;setMsg({ok:false,text:t.failed+(b?.code??b?.error??String(r.status))});}
+   else{const b=await r.json().catch(()=>null) as {code?:string;error?:string}|null;if(r.status<500&&r.status!==401)intent.current=null;setMsg({ok:false,text:t.failed+(b?.code??b?.error??String(r.status))});}
   }catch{setMsg({ok:false,text:t.failed+"network"});}finally{setBusy(false);}};
  const pending=read.keys.some(k=>k.status==="PENDING"),active=read.keys.some(k=>k.status==="ACTIVE");
  return <div data-signer-keys="" data-phase={read.phase}>

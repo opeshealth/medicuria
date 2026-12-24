@@ -300,7 +300,11 @@ test("grant sync worker: rows M33 does not know are deactivated only when switch
  assert.equal(opsRow(stray),"3:false");
  assert.equal(opsRow(person),"1:true");
  assert.equal(run(`SELECT active::text FROM medicuria_operations.workforce_grants WHERE actor_id='${elsewhere}';`),"true","a facility without any feed row is left alone");
- assert.equal((await worker("once",on)).lines.length,1,"nothing left to do");
+ // This database has no job tables (job_roles_v1.sql, operations V1323), so each process says once that job holders are skipped. Nothing else is
+ // reported: no row is deactivated or applied again.
+ const idle=await worker("once",on);
+ assert.deepEqual(idle.lines.map(({event,code,applied})=>({event,code,applied})),
+  [{event:"grant_sync_job_holders_skipped",code:"42P01",applied:undefined},{event:"grant_sync_pass",code:undefined,applied:0}],"nothing left to do");
  assert.equal((await worker("once",syncEnv({MEDICURIA_GRANT_SYNC_DEACTIVATE_NOT_IN_FEED:"yes"}))).last.code,"invalid_setting:MEDICURIA_GRANT_SYNC_DEACTIVATE_NOT_IN_FEED");
 });
 
@@ -324,7 +328,7 @@ test("grant sync worker: only restricted distinct logins, safe settings and veri
  try{assert.equal(await code({}),"operations_login_not_restricted");}finally{run("REVOKE medicuria_operations_runtime FROM m33_test_sync_login;");}
  run("GRANT INSERT ON medicuria_operations.workforce_grants TO medicuria_operations_runtime;");
  try{assert.equal((await worker("check")).last.code,"operations_grants");}finally{run("REVOKE INSERT ON medicuria_operations.workforce_grants FROM medicuria_operations_runtime;");}
- assert.deepEqual(syncSettings({}),{interval:15,maxAge:120,deactivateUnfed:false,statusFile:"/tmp/grant-sync-status.json"});
+ assert.deepEqual(syncSettings({}),{interval:15,maxAge:120,deactivateUnfed:false,keepSourceRef:null,statusFile:"/tmp/grant-sync-status.json"});
  for(const bad of [{MEDICURIA_GRANT_SYNC_INTERVAL_SECONDS:"4"},{MEDICURIA_GRANT_SYNC_INTERVAL_SECONDS:"301"},{MEDICURIA_GRANT_SYNC_MAX_AGE_SECONDS:"29"},
   {MEDICURIA_GRANT_SYNC_MAX_AGE_SECONDS:"901"},{MEDICURIA_GRANT_SYNC_INTERVAL_SECONDS:"x"}])assert.throws(()=>syncSettings(bad),/invalid_setting/);
  // the real process: no CA, then a server without the trusted certificate

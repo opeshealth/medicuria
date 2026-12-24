@@ -6,6 +6,8 @@ import java.nio.ByteBuffer;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.medicuria.pharmacy.Domain.Actor;
 import org.medicuria.pharmacy.Domain.Violation;
@@ -59,20 +61,41 @@ public interface ReleaseAuthority {
   * Display only; the automatic allergy check at release (M08) is unchanged.
   */
  default String allergyState(Actor actor,UUID patient){return "UNKNOWN";}
+ /** The same read with the time of the last change of the allergy record (null when not known). Display only, fails closed to UNKNOWN. */
+ record AllergyRead(String state,Instant changedAt){static final AllergyRead UNKNOWN=new AllergyRead("UNKNOWN",null);}
+ default AllergyRead allergyRead(Actor actor,UUID patient){return new AllergyRead(allergyState(actor,patient),null);}
+ /** One pair of the hospital's approved interaction list; a and b are medicines-list entry ids in capitals. */
+ record InteractionPair(Set<String> a,Set<String> b,String severity,String code,String action){}
+ /** configured false: the hospital approved no list, so nothing can be compared. */
+ record InteractionList(boolean configured,Long version,List<InteractionPair> pairs,List<String> overrideReasonCodes){}
+ /** The approved list in force, read as this person. A list that cannot be read whole refuses: it is never taken as "no interaction". */
+ default InteractionList interactionList(Actor actor){throw new Violation("substitute_check_unavailable");}
  /**
   * Whether this person may open this prescription in the medication service (care scope, consent and permission are decided there, not here).
   * Asked for people outside the pharmacy before they read or answer anything on an order. Fails closed: no answer refuses.
   */
  default boolean prescriptionVisible(Actor actor,UUID order){throw new Violation("release_authority_unavailable");}
+ /** Whether the patient of this prescription is treated before paying (admitted now, or an emergency), as the medication service sees it; null when it cannot say. Never throws. */
+ default Boolean paysLater(Actor actor,UUID order){return null;}
  /** Idempotent per command id: a repeat returns the same ticket. */
  Ticket requestTicket(Actor actor,TicketRequest request);
  /** One use. M08 locks safety state then order and records the decision: the protocol's serialization point. */
  Decision consume(Actor actor,ConsumeRequest request);
  Lookup lookup(Actor actor,UUID dispenseId);
+ /**
+  * Asked right before a hand-over: why the released medicine may no longer be given ({@code patient_deceased}, or {@code stop_requested} when the order was stopped), or null.
+  * It closes the seconds before the stop message arrives. Never throws: when M08 cannot answer, the stop message still blocks the hand-over once it arrives.
+  */
+ default String handoverRefusal(Actor actor,UUID dispenseId){return null;}
  /** Contract 4.4. Idempotent. */
  void confirmHandover(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,UUID handedOverBy,Instant occurredAt,Quantity quantity);
  /** Contract 4.5. Set once. occurred=true is HANDOVER_OCCURRED. */
  void resolveStop(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,boolean occurred,UUID resolvedBy);
+ /** Contract 4.5, GIVEN_IN_ERROR: the handover happened, to the wrong person. The quantity can be released again. */
+ default void givenInError(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,UUID recordedBy){throw new Violation("release_authority_unavailable");}
+
+ /** The pharmacist asked the prescriber a question: M08 sends the prescriber one message. Idempotent per question. */
+ default void questionAsked(Actor actor,UUID question,UUID order){throw new Violation("release_authority_unavailable");}
 
  /** The default when no M08 endpoint is configured: fail closed. */
  final class Unavailable implements ReleaseAuthority {

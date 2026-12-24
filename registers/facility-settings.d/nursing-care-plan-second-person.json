@@ -1,0 +1,54 @@
+[
+ {
+  "key": "m10.carePlan.secondPerson",
+  "module": "M10",
+  "labelEn": "A care plan waits for a second person",
+  "labelFr": "Un plan de soins attend une seconde personne",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/care-plan-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/care-plan-settings",
+  "screenId": "M10-S02",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Common ward practice: the nurse who writes the care plan puts it in force, and the ward supervisor reads it on the round. A hospital that wants a second nurse to approve each plan switches this on.",
+  "table": "nursing_care_plan_settings (V1240); stamped on nursing_care_plan_revisions.second_person_required and checked by the database",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, applied to the next plan at once.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, appliquée dès le plan suivant.",
+  "web": {
+   "read": "/api/nursing/proxy/care-plan-settings",
+   "valuePath": "secondPerson",
+   "write": {
+    "path": "/api/nursing/proxy/care-plan-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "secondPerson",
+      "labelEn": "Second person",
+      "labelFr": "Seconde personne",
+      "type": "boolean",
+      "required": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ }
+]

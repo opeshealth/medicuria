@@ -1,4 +1,6 @@
 "use client";
+import {facilityToday} from "../../lib/facility-profile";
+import {DateInput} from "../ui/DateInput";
 import {Bookmark,BookmarkPlus,Eye,Play,RefreshCw,Trash2} from "lucide-react";
 import {useEffect,useState} from "react";
 import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Notice,Pager,dimLabel,fmtDay,fmtTime,humanize,styles,toneFor,useAn,useLoad} from "./ui";
@@ -56,7 +58,8 @@ function Body(){
   setBusy(false);
   if(r.ok){setNote(t("rp.requested")+" "+t("rp.queuedNote"));runs.reload();setOpen(r.data.id);}else setFail(r);
  };
- const process=async()=>{
+ // Never named "process": the server has a global of that name, and a build may mix the two up ("Cannot access before initialization").
+ const processRuns=async()=>{
   setBusy(true);setFail(null);setNote(null);
   const r=await call("POST","runs/process",{query:{limit:10}});
   setBusy(false);
@@ -76,7 +79,7 @@ function Body(){
     <button type="button" className="button-secondary" aria-pressed={sel===r.id} onClick={()=>{
      setSel(r.id);
      if(!from||!to){
-      const end=new Date();
+      const end=new Date(facilityToday()+"T00:00:00Z");
       const span=Math.min(30,Math.max(1,r.maxPeriodDays));
       const start=new Date(end.getTime()-(span-1)*86400000);
       setFrom(start.toISOString().slice(0,10));
@@ -88,8 +91,8 @@ function Body(){
   <section className={styles.panel} aria-labelledby="run-h">
    <h2 id="run-h">{t("rp.run")}{report?`: ${nm(report)}`:""}</h2>
    <div className={styles.formGrid}>
-    <Field id="rp-from" label={t("rp.periodStart")}><input id="rp-from" type="date" className={styles.input} value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/></Field>
-    <Field id="rp-to" label={t("rp.periodEnd")}><input id="rp-to" type="date" className={styles.input} value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></Field>
+    <Field id="rp-from" label={t("rp.periodStart")}><DateInput id="rp-from" type="date" className={styles.input} value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/></Field>
+    <Field id="rp-to" label={t("rp.periodEnd")}><DateInput id="rp-to" type="date" className={styles.input} value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></Field>
    </div>
    <div className={styles.filters}>
     <Field id="rp-preset" label={lang==="fr"?"Nom de la période à garder":"Name for this saved period"}>
@@ -108,7 +111,7 @@ function Body(){
    </ul>}
    <div className={styles.actions}>
     <ActionButton icon={Play} label={t("rp.run")} reason={reason} busy={busy} onClick={run}/>
-    <ActionButton icon={RefreshCw} label={t("rp.process")} tone="secondary" busy={busy} onClick={process}/>
+    <ActionButton icon={RefreshCw} label={t("rp.process")} tone="secondary" busy={busy} onClick={processRuns}/>
    </div>
    <ActionError failure={fail}/>
    {note&&<Notice>{note}</Notice>}

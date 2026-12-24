@@ -21,10 +21,10 @@ export type Paper=(typeof PAPERS)[number];
 
 export const LETTERHEAD_TEXT={
  en:{noName:"Hospital name not set in the hospital settings",taxNumber:"NIU",licenceNumber:"Licence",address:"Address",phone:"Telephone",email:"Email",hours:"Opening hours",number:"No.",date:"Date",
-  scan:"Scan to verify",notConnected:"Not connected",verificationCode:"verification code",copyNumber:"copy number",
+  scan:"Scan to verify",confidential:"Confidential: protected medical information.",page:"Page",notConnected:"Not available yet",verificationCode:"verification code",copyNumber:"copy number",
   prepared:"Prepared by",stamp:"Signature and stamp",nameSignDate:"Name, signature, date",printedBy:"Printed by",printed:"Printed",patient:"Patient"},
  fr:{taxNumber:"NIU",licenceNumber:"Autorisation",noName:"Nom de l’hôpital non renseigné dans les paramètres",address:"Adresse",phone:"Téléphone",email:"E-mail",hours:"Heures d’ouverture",number:"N°",date:"Date",
-  scan:"Scanner pour vérifier",notConnected:"Non connecté",verificationCode:"code de vérification",copyNumber:"numéro d’exemplaire",
+  scan:"Scannez pour vérifier",confidential:"Confidentiel : informations médicales protégées.",page:"Page",notConnected:"Pas encore disponible",verificationCode:"code de vérification",copyNumber:"numéro d’exemplaire",
   prepared:"Établi par",stamp:"Signature et cachet",nameSignDate:"Nom, signature, date",printedBy:"Imprimé par",printed:"Imprimé le",patient:"Patient"},
 } as const;
 
@@ -35,7 +35,7 @@ export type LetterheadModel={
  hours:string|null;
  /** Tax number (NIU) and authorisation number (the drawing's "Licence" / "Autorisation"): the facility profile settings; null when not set. */
  taxNumber:string|null;licenceNumber:string|null;
- /** Confidentiality line of the footer: M29 profile value confidentialityLine; null (nothing printed) when not set. */
+ /** Confidentiality line of the footer: M29 profile value confidentialityLine; null when not set, and then the footer prints the drawn standard line. */
  confidentiality:string|null;
  /** Faint seal behind the sheet: M29 profile value sealWatermark; true (seal shown) by default; hidden only when explicitly false. */
  sealWatermark:boolean;
@@ -129,23 +129,26 @@ export function qrDataUrl(text:string):string|null{
 }
 /** The words of the footer drawn on the reception sheets (4-reception.html): "Verification code : …" and "Printed by <name>, <when> · Copy n",
  * already in the sheet's language or languages. */
-export type DeskFootWords={code:string;printedBy:string;copy:string;scan:string};
+export type DeskFootWords={code:string;printedBy:string;copy:string;scan:string;confidential:string};
 /**
  * The reception sheets' footer: the verification code as text, who printed, when, and the copy number in one line; the QR on every paper except
  * the 80 mm ticket, as drawn. The hospital's own footer text, confidentiality line and contact band stay. The code exists only once the print is
  * recorded: until then the sheet shows a dash and an empty QR frame (print-release.ts stampFooter fills both in the paper that is printed).
  */
-export function deskFootNode(m:LetterheadModel,paper:Paper,w:DeskFootWords,o:{printedAt:string;printedBy?:string|null;copyNumber?:number|null}):LhElement{
+export function deskFootNode(m:LetterheadModel,paper:Paper,w:DeskFootWords,o:{printedAt:string;printedBy?:string|null;copyNumber?:number|null;pages?:number|null}):LhElement{
  const band=[m.name,m.address].filter(Boolean).join(" · ");
  return el("div",{class:root("bottom",paper)},
   el("footer",{class:"mc-lh-foot","data-letterfoot":"universal"},
-   paper==="receipt-80mm"?null:el("div",{class:"mc-lh-qr","data-scan":w.scan,"data-awaiting-setting":"verification-code"},el("span",{class:"mc-lh-qr-box"}),el("span",{class:"mc-lh-qr-cap"},w.scan)),
+   paper==="receipt-80mm"?null:el("div",{class:"mc-lh-qr","data-scan":w.scan,"data-awaiting-setting":"verification-code"},el("span",{class:"mc-lh-qr-box"})),
    el("div",{class:"mc-lh-m"},
+    paper==="receipt-80mm"?null:el("b",{class:"mc-lh-cap"},w.scan),
     m.footer?el("p",{class:"mc-lh-line mc-lh-pre"},m.footer):null,
-    m.confidentiality?el("p",{class:"mc-lh-line mc-lh-conf","data-confidentiality-line":""},m.confidentiality):null,
+    el("p",{class:"mc-lh-line mc-lh-conf","data-confidentiality-line":""},m.confidentiality??w.confidential),
     el("p",{class:"mc-lh-line"},w.code+" : ",el("span",{"data-release-code":""},"—")),
     el("p",{class:"mc-lh-line"},w.printedBy+" "+(o.printedBy||"—")+", "+o.printedAt+" · "+w.copy+" ",
-     el("span",{"data-release-copy":""},typeof o.copyNumber==="number"?String(o.copyNumber):"—")))),
+     el("span",{"data-release-copy":""},typeof o.copyNumber==="number"?String(o.copyNumber):"—"))),
+   // The page number on the paper itself is the browser's (@page below); the preview shows how many pages the sheet fills.
+   paper==="receipt-80mm"?null:el("div",{class:"mc-lh-pg"},el("b",{class:"mc-lh-screen mc-lh-pgno"},"Page 1 / "+(o.pages??1)),el("span",{},"Medicuria"))),
   band||m.phone?el("div",{class:"mc-lh-band"},el("span",{},band),el("span",{},m.phone??"")):null);
 }
 /** Footer and contact band. printedAt and printedBy are given by the document when it knows them. */
@@ -157,17 +160,19 @@ export function footNode(m:LetterheadModel,paper:Paper,lang:PrintLang,o:{printed
  const band=[m.name,m.address].filter(Boolean).join(" · ");
  return el("div",{class:root("bottom",paper)},
   el("footer",{class:"mc-lh-foot","data-letterfoot":"universal"},
-   // Verification code: drawn "Scan to verify" block. No verification service exists: the block says so; no picture of a code is drawn.
+   // Verification code: the drawn code with "Scan to verify" beside it. Without a recorded print the box says so on screen and is left off the paper.
    // A recorded print release (POST M31/print-releases) gives the public verification address: the QR carries it.
    o.verifyUrl&&qrDataUrl(o.verifyUrl)?el("div",{class:"mc-lh-qr","data-verification-code":o.checkCode??""},
-    el("img",{class:"mc-lh-qr-img",src:qrDataUrl(o.verifyUrl)!,alt:t.scan,width:"58",height:"58"}),el("span",{class:"mc-lh-qr-cap"},t.scan))
+    el("img",{class:"mc-lh-qr-img",src:qrDataUrl(o.verifyUrl)!,alt:t.scan,width:"58",height:"58"}))
    :o.checkCode?el("div",{class:"mc-lh-qr","data-verification-code":o.checkCode},
-    el("span",{class:"mc-lh-qr-box"},o.checkCode),el("span",{class:"mc-lh-qr-cap"},t.verificationCode))
+    el("span",{class:"mc-lh-qr-box"},o.checkCode))
    :el("div",{class:"mc-lh-qr","data-awaiting-setting":"verification-code","data-not-connected":"verification-code"},
-    el("span",{class:"mc-lh-qr-box"},t.notConnected+": "+t.verificationCode),el("span",{class:"mc-lh-qr-cap"},t.scan)),
+    el("span",{class:"mc-lh-qr-box"},t.notConnected+": "+t.verificationCode)),
    el("div",{class:"mc-lh-m"},
+    // A code the reader types is named as a code; a QR (or its waiting box) says to scan.
+    el("b",{class:"mc-lh-cap"},o.checkCode&&!(o.verifyUrl&&qrDataUrl(o.verifyUrl))?t.verificationCode:t.scan),
     m.footer?el("p",{class:"mc-lh-line mc-lh-pre"},m.footer):null,
-    m.confidentiality?el("p",{class:"mc-lh-line mc-lh-conf","data-confidentiality-line":""},m.confidentiality):el("p",{class:"mc-lh-line","data-awaiting-setting":"confidentiality-line"}),
+    el("p",{class:"mc-lh-line mc-lh-conf","data-confidentiality-line":""},m.confidentiality??t.confidential),
     printed?el("p",{class:"mc-lh-line"},printed):null),
    el("div",{class:"mc-lh-pg"},typeof o.copyNumber==="number"?el("b",{class:"mc-lh-pages","data-copy-number":String(o.copyNumber)},t.copyNumber+" "+o.copyNumber)
     :el("b",{class:"mc-lh-pages","data-awaiting-setting":"copy-number"},el("span",{class:"mc-lh-screen","data-not-connected":"copy-number"},t.notConnected+": "+t.copyNumber)),el("span",{},"Medicuria"))),
@@ -208,7 +213,7 @@ export const LETTERHEAD_CSS=[
  ".mc-lh-rule{height:3px;background:var(--navy,#073656);position:relative;margin-bottom:5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
  ".mc-lh-rule::after{content:\"\";position:absolute;left:0;right:0;top:4px;height:1px;background:var(--navy,#073656)}",
  ".mc-lh-title{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0 10px;color:var(--navy,#073656);border:1px solid var(--navy,#073656);padding:8px 14px}",
- ".mc-lh-title-text{margin:0;font-size:var(--lh-f0);line-height:1.28;letter-spacing:.02em;font-weight:700;color:var(--navy,#073656)}",
+ ".mc-lh-title-text{margin:0!important;font-size:var(--lh-f0)!important;line-height:1.28!important;letter-spacing:.02em;font-weight:700!important;color:var(--navy,#073656)!important}",
  ".mc-lh-title dl{display:block;margin:0;font-size:var(--lh-f4);color:var(--print-ink,#17202A)}.mc-lh-title dl div{display:flex;gap:8px;justify-content:flex-end}",
  ".mc-lh-title dt{color:var(--print-muted,#52606D)}.mc-lh-title dd{margin:0;font-weight:600;min-width:100px;text-align:right}",
  ".mc-lh-who{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--border,#D9E0E7)}",
@@ -220,7 +225,7 @@ export const LETTERHEAD_CSS=[
  ".mc-lh-signs b{color:var(--navy,#073656);font-weight:600;font-size:var(--lh-f4)}.mc-lh-signs span{color:var(--print-muted,#52606D);border-top:1px solid var(--border,#D9E0E7);padding-top:4px}",
  ".mc-lh-bottom{margin-top:18px;break-inside:avoid}",
  ".mc-lh-foot{border:0;border-top:1px solid var(--navy,#073656);margin:0;padding:9px 0 0;display:flex;justify-content:flex-start;gap:12px;align-items:center;font-size:var(--lh-f4);color:var(--print-muted,#52606D)}",
- ".mc-lh-qr{width:72px;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}.mc-lh-qr-box{width:58px;height:58px;border:1px dashed var(--border,#D9E0E7);display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1.2;color:var(--print-muted,#52606D);padding:2px;overflow-wrap:anywhere}.mc-lh-qr-cap{font-size:11px;color:var(--print-muted,#52606D)}.mc-lh-conf{font-weight:600}.mc-lh-qr-img{width:58px;height:58px;image-rendering:pixelated}",
+ ".mc-lh-qr{width:58px;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}.mc-lh-qr-box{width:58px;height:58px;border:1px dashed var(--border,#D9E0E7);display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1.2;color:var(--print-muted,#52606D);padding:2px;overflow-wrap:anywhere}.mc-lh-cap{display:block}.mc-lh-qr-img{width:58px;height:58px;image-rendering:pixelated}",
  ".mc-lh-screen{font-size:11px;font-weight:400;color:var(--print-muted,#52606D)}",
  ".mc-lh-m{flex:1;min-width:0}.mc-lh-line{margin:0;min-height:1.5em}.mc-lh-pre{white-space:pre-wrap}",
  ".mc-lh-foot b{color:var(--navy,#073656);font-weight:600}.mc-lh-pg{text-align:right;white-space:nowrap;display:flex;flex-direction:column}.mc-lh-pg b{font-size:var(--lh-f3);min-height:1.5em}",
@@ -233,6 +238,8 @@ export const LETTERHEAD_CSS=[
  ".mc-lh-receipt-80mm .mc-lh-foot{flex-direction:column;text-align:center}.mc-lh-receipt-80mm .mc-lh-pg{text-align:center}",
  ".mc-lh-receipt-80mm .mc-lh-band{flex-direction:column;align-items:center;gap:0}",
  "@media print{.mc-lh-wm{position:fixed}.mc-lh-screen{display:none}}",
+ // A print the service could not record carries no code: the waiting box stays on the screen and is left off the paper.
+ "@media print{.mc-lh-qr[data-not-connected]{display:none}}",
  // Page numbers: the browser numbers each printed page ("Page" is the same word in French). The rule exists only while a document with the
  // letterhead is on the screen, because these styles travel with the letterhead; the document keeps its own page size and margins.
  "@page{@bottom-right{content:\"Page \" counter(page) \" / \" counter(pages);font-family:Inter,sans-serif;font-size:12px;font-weight:600;color:var(--navy,#073656)}}",

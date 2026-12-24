@@ -36,7 +36,7 @@ for (const [code, people] of Object.entries(STAFF)) for (const [persona, role] o
     const point = (await list()).find(p => p.code === code), who = await signIn(persona);
     if (!point) throw new Error("point missing");
     if (point.staff.some(s => s.staffId === who.actorId && s.role === role)) return "already assigned";
-    must(await admin.post(base + `points/${point.pointId}/staff`, {staffId: who.actorId, role, displayName: names.get(who.actorId) ?? `SYNTHETIC ${persona}`}), "assign");
+    must(await admin.post(base + `points/${point.pointId}/staff`, {staffId: who.actorId, role, displayName: names.get(who.actorId) ?? `${persona[0].toUpperCase()}${persona.slice(1)}`}), "assign");
     return "assigned";
   });
 }

@@ -153,8 +153,8 @@
   {
    "key": "m29.facilityProfile.phone",
    "module": "M29",
-   "labelEn": "Telephone on prints",
-   "labelFr": "Téléphone sur les impressions",
+   "labelEn": "Telephone on prints and in Help",
+   "labelFr": "Téléphone sur les impressions et dans l'aide",
    "type": "text",
    "default": null,
    "scope": "facility",

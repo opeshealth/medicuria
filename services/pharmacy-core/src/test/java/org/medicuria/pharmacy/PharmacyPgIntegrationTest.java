@@ -24,7 +24,7 @@ import org.medicuria.pharmacy.ReleaseAuthority.*;
  * M13 services against PostgreSQL as the restricted runtime role with FORCE RLS. SYNTHETIC data only. The M08 release authority here is a clearly labelled TEST DOUBLE:
  * it proves the M13 side of the protocol and is never production or clinical evidence.
  */
-@SpringBootTest(classes={Db.class,ConfigService.class,StockService.class,DispenseService.class,ExceptionService.class,PharmacyPgIntegrationTest.Cfg.class},
+@SpringBootTest(classes={Db.class,ConfigService.class,StockService.class,DispenseService.class,ExceptionService.class,SupplyService.class,PharmacyPgIntegrationTest.Cfg.class},
  webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={"medicuria.pharmacy.db-runtime-role=medicuria_pharmacy_runtime","medicuria.pharmacy.facility-zone=UTC"})
 class PharmacyPgIntegrationTest {
  /** TEST DOUBLE of the M08 authority for M13-side protocol tests. ReleaseAuthorityRealM08PgIntegrationTest exercises the real one. */
@@ -33,18 +33,30 @@ class PharmacyPgIntegrationTest {
   volatile long safetyRevision=7;volatile Duration ttl=Duration.ofMinutes(5);volatile boolean loseConsume=false;volatile Outcome outcome=Outcome.AUTHORIZED;volatile long decisionRevision=-1;
   final Map<UUID,Decision> decided=new ConcurrentHashMap<>();
   @Override public Ticket requestTicket(Actor a,TicketRequest r){issued.incrementAndGet();return new Ticket(UUID.randomUUID(),r.dispenseId(),safetyRevision,r.orderVersion(),r.reservationDigest(),Instant.now().plus(ttl));}
-  volatile boolean visible=true;
+  volatile boolean visible=true;volatile String allergy="NO_KNOWN_ALLERGIES";
+  @Override public String allergyState(Actor a,UUID patient){return allergy;}
+  /** null: the approved list could not be read. */
+  volatile InteractionList interactions=NO_LIST;static final InteractionList NO_LIST=new InteractionList(false,null,List.of(),List.of());
+  @Override public InteractionList interactionList(Actor a){InteractionList l=interactions;if(l==null)throw new Violation("substitute_check_unavailable");return l;}
   @Override public boolean prescriptionVisible(Actor a,UUID order){return visible;}
+  /** The questions whose notice M08 took; away: it does not answer. */
+  final Set<UUID> told=ConcurrentHashMap.newKeySet();volatile boolean away=false;
+  @Override public void questionAsked(Actor a,UUID question,UUID order){if(away)throw new OutcomeUnknown();told.add(question);}
   @Override public Decision consume(Actor a,ConsumeRequest r){
    Decision d=new Decision(UUID.randomUUID(),r.ticketId(),r.dispenseId(),outcome,decisionRevision>0?decisionRevision:r.safetyRevision(),outcome==Outcome.DENIED?"SYN_DENIED":null);
    decided.put(r.dispenseId(),d);
    if(loseConsume)throw new OutcomeUnknown();
    return d;
   }
+  /** What M08 says right before a hand-over; null: nothing against it. */
+  volatile String handoverRefusal=null;
+  @Override public String handoverRefusal(Actor a,UUID id){return handoverRefusal;}
   @Override public Lookup lookup(Actor a,UUID id){Decision d=decided.get(id);return d==null?new Lookup(LookupState.ABSENT,null):new Lookup(LookupState.valueOf(d.outcome().name()),d);}
   final AtomicInteger confirmed=new AtomicInteger(),stops=new AtomicInteger();volatile boolean failConfirm=false;volatile Boolean lastOccurred=null;
   @Override public void confirmHandover(Actor a,UUID c,UUID t,UUID d,UUID by,Instant at,Quantity q){if(failConfirm)throw new OutcomeUnknown();confirmed.incrementAndGet();}
   @Override public void resolveStop(Actor a,UUID c,UUID t,UUID d,boolean occurred,UUID resolvedBy){stops.incrementAndGet();lastOccurred=occurred;}
+  final AtomicInteger errors=new AtomicInteger();
+  @Override public void givenInError(Actor a,UUID c,UUID t,UUID d,UUID recordedBy){errors.incrementAndGet();}
  }
  static final class AtomicLong2 extends java.util.concurrent.atomic.AtomicLong {}
 
@@ -64,9 +76,15 @@ class PharmacyPgIntegrationTest {
   @Bean tools.jackson.databind.json.JsonMapper mapper(){return tools.jackson.databind.json.JsonMapper.builder().build();}
   @Bean PharmacyModuleGate gate(){return new PharmacyModuleGate(ENV);}
   @Bean FakeM08 fakeM08(){return new FakeM08();}
+  @Bean WitnessPin witnessPin(){return WitnessPin.withKey(WITNESS_KEY);}
+  /** Billing as the test decides; {@code null}: it does not answer, as in every other test here. */
+  static volatile String paid=null;
+  @Bean MedicinePayments medicinePayments(){return (actor,refs,patients)->{
+   String state=paid;if(state==null)return null;
+   java.util.Map<UUID,String> said=new java.util.HashMap<>();refs.forEach(r->said.put(r,state));return new MedicinePayments.Answer(said,Set.of());};}
  }
 
- @Autowired ConfigService config;@Autowired StockService stock;@Autowired DispenseService dispense;@Autowired ExceptionService exceptions;@Autowired FakeM08 m08;@Autowired Db db;
+ @Autowired ConfigService config;@Autowired StockService stock;@Autowired DispenseService dispense;@Autowired ExceptionService exceptions;@Autowired SupplyService supply;@Autowired FakeM08 m08;@Autowired Db db;
 
  static final String UNIT="SYN-UNIT",LOC="SYN-LOC",PROD="SYN-PROD-A";
  UUID cell,fac;Actor maker,checker,pharm,second,feed;
@@ -77,7 +95,7 @@ class PharmacyPgIntegrationTest {
  @BeforeEach void scope(){
   assumeTrue("1".equals(System.getenv("MEDICURIA_PHARMACY_PG_TEST")));
   ENV.values.clear();ENV.enable();NOW.set(null);
-  m08.safetyRevision=7;m08.ttl=Duration.ofMinutes(5);m08.loseConsume=false;m08.outcome=Outcome.AUTHORIZED;m08.decisionRevision=-1;m08.failConfirm=false;
+  m08.safetyRevision=7;m08.ttl=Duration.ofMinutes(5);m08.loseConsume=false;m08.outcome=Outcome.AUTHORIZED;m08.decisionRevision=-1;m08.failConfirm=false;m08.allergy="NO_KNOWN_ALLERGIES";m08.interactions=FakeM08.NO_LIST;
   cell=UUID.randomUUID();fac=UUID.randomUUID();
   maker=actor(UUID.randomUUID(),ALL);checker=actor(UUID.randomUUID(),ALL);pharm=actor(UUID.randomUUID(),ALL);second=actor(UUID.randomUUID(),ALL);feed=actor(UUID.randomUUID(),Set.of(Perm.FEED));
  }
@@ -133,6 +151,15 @@ class PharmacyPgIntegrationTest {
   return d;
  }
  DispenseService.Handover hand(String q,UUID witness){return new DispenseService.Handover("SYN-RECIPIENT","SYN_ID_CHECK",q,true,witness,Instant.now().toString());}
+ DispenseService.Handover witnessed(String q,UUID witness,String proof){return new DispenseService.Handover("SYN-RECIPIENT","SYN_ID_CHECK",q,true,witness,null,proof);}
+ static final byte[] WITNESS_KEY="synthetic-pharmacy-witness-key-1".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+ /** What the sign-in service answers when the witness typed their own staff ID and PIN. */
+ static String proof(byte[] key,UUID witness,String purpose,UUID dispense,UUID actor,Instant until){
+  byte[] p=("v1|"+witness+"|"+purpose+"|"+WitnessPin.requestHash(dispense,actor)+"|"+until.getEpochSecond()+"|"+UUID.randomUUID()).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+  var b=java.util.Base64.getUrlEncoder().withoutPadding();
+  return b.encodeToString(p)+"."+b.encodeToString(WitnessPin.hmac(key,p));
+ }
+ static String proof(UUID witness,UUID dispense,UUID actor){return proof(WITNESS_KEY,witness,WitnessPin.PURPOSE,dispense,actor,Instant.now().plusSeconds(120));}
  String bal(UUID batch,String col){return scalar("SELECT "+col+"::text FROM medicuria_pharmacy.stock_balances WHERE batch_id=?",batch);}
  static void same(String expected,String actual){assertEquals(0,new java.math.BigDecimal(expected).compareTo(new java.math.BigDecimal(actual)),expected+" vs "+actual);}
 
@@ -155,6 +182,99 @@ class PharmacyPgIntegrationTest {
   assertEquals(1L,count("SELECT count(*)"+audit,cell,fac,pharm.id()));
   assertEquals("3",scalar("SELECT jsonb_array_length(details->'patients')::text"+audit,cell,fac,pharm.id()));
   assertFalse(scalar("SELECT details::text"+audit,cell,fac,pharm.id()).contains("Synthetic Patient"));
+ }
+
+ /** The rights the technician job holds in this service (deploy/synthetic/init). */
+ Actor technician(){return actor(UUID.randomUUID(),Set.of(Perm.READ,Perm.RESERVE,Perm.DISPENSE,Perm.RELEASE_REQUEST,Perm.RELEASE_CONSUME,Perm.RELEASE_READ,Perm.RELEASE_CONFIRM,Perm.STOCK_PROPOSE,Perm.CONFIG_PROPOSE));}
+ @Test void aTechnicianDispensesAnOrdinaryMedicineAlone(){
+  configure();batch(PROD,"TECH-1",days(90),"10");Actor tech=technician();
+  UUID d=id(dispense.reserve(tech,k(),res(order("1"),"1")),"dispenseId");
+  dispense.requestRelease(tech,k(),d);
+  dispense.prepare(tech,k(),d,new DispenseService.Prepare(List.of("SYN_CHECK_A","SYN_CHECK_B")));
+  assertEquals("AUTHORIZED",body(dispense.consume(tech,k(),d)).get("outcome"));
+  dispense.handover(tech,k(),d,hand("1",null));
+  assertEquals("HANDED_OVER",scalar("SELECT status FROM medicuria_pharmacy.dispenses WHERE dispense_id=?",d));
+ }
+ @Test void aTechnicianStopsWhereAPharmacistDecides(){
+  configure();batch(PROD,"TECH-2",days(90),"10");Actor tech=technician();
+  UUID o=order("1"),d=id(dispense.reserve(tech,k(),res(o,"1")),"dispenseId");
+  m08.allergy="HAS_ALLERGIES";
+  assertEquals("allergy_needs_pharmacist",refused(()->dispense.requestRelease(tech,k(),d)));
+  m08.allergy="UNKNOWN";
+  assertEquals("allergy_status_unread",refused(()->dispense.requestRelease(tech,k(),d)),"an unread allergy record is never taken as no allergy");
+  m08.allergy="HAS_ALLERGIES";
+  assertEquals("allergy_reason_required",refused(()->dispense.requestRelease(pharm,k(),d)),"the service asks, not only the screen");
+  assertEquals("allergy_reason_required",refused(()->dispense.requestRelease(pharm,k(),d,new DispenseService.ReleaseRequest(null,null,null,"  a "))));
+  dispense.requestRelease(pharm,k(),d,new DispenseService.ReleaseRequest(null,null,null,"synthetic reason")); // the pharmacist decides
+  assertEquals("pharmacist_required",refused(()->dispense.reviewDecision(tech,k(),o,new DispenseService.ReviewDecision("AUTHORIZE",null,null))));
+  UUID hold=id(dispense.putHold(pharm,k(),o,new DispenseService.HoldOrder("synthetic hold reason",null)),"holdId");
+  assertEquals("pharmacist_required",refused(()->dispense.releaseHold(tech,k(),hold,null)));
+  dispense.releaseHold(pharm,k(),hold,null);
+  UUID own=id(dispense.putHold(tech,k(),o,new DispenseService.HoldOrder("synthetic hold reason",null)),"holdId");
+  dispense.releaseHold(tech,k(),own,null);
+  assertEquals("permission_denied",refused(()->exceptions.sweep(tech,k())));
+ }
+ @Test void anUnreadAllergyRecordIsAnsweredByTheSamePharmacist(){
+  configure();batch(PROD,"UNREAD-1",days(90),"10");
+  UUID d=reserved(order("1"),"1");
+  m08.allergy="UNKNOWN";
+  long issued=m08.issued.get();
+  assertEquals("allergy_unread_not_acknowledged",refused(()->dispense.requestRelease(pharm,k(),d)),"an older screen sends no body");
+  assertEquals("allergy_unread_not_acknowledged",refused(()->dispense.requestRelease(pharm,k(),d,new DispenseService.ReleaseRequest(false,null,null,null))));
+  assertEquals(issued,m08.issued.get(),"no ticket was asked for");
+  Actor tech=technician();
+  assertEquals("allergy_status_unread",refused(()->dispense.requestRelease(tech,k(),d,new DispenseService.ReleaseRequest(true,null,null,null))),"a technician's tick does not replace the pharmacist");
+  assertEquals("RELEASE_REQUESTED",body(dispense.requestRelease(pharm,k(),d,new DispenseService.ReleaseRequest(true,null,null,null))).get("status"),"the same person goes on");
+  assertEquals("true",scalar("SELECT details->>'allergyUnreadAcknowledged' FROM medicuria_pharmacy.audit_events WHERE aggregate_id=? AND action='RELEASE_TICKET_ISSUED' AND actor_id=?",d,pharm.id()));
+ }
+ /** An order of this patient for a medicine of the medicines list. */
+ UUID orderOf(UUID patient,String product,String status,String sourceStatus){
+  UUID o=UUID.randomUUID();
+  dispense.feedOrder(feed,k(),o,new DispenseService.OrderFeed(patient,"Synthetic Patient",1,product,"2",UNIT,"urn:synthetic:units",UNIT,"SYN_ROUTINE",status,UUID.randomUUID(),sourceStatus));
+  return o;
+ }
+ @Test void aChangedMedicineIsCheckedBeforeItIsReleased(){
+  String alt=UUID.randomUUID().toString().toUpperCase(Locale.ROOT),held=UUID.randomUUID().toString().toUpperCase(Locale.ROOT),stopped=UUID.randomUUID().toString().toUpperCase(Locale.ROOT);
+  configure(alt,false,"100");batch(alt,"ALT-CHECK",days(90),"10");
+  UUID patient=UUID.randomUUID(),o=orderOf(patient,PROD,"ACTIVE",null),other=orderOf(patient,held,"CANCELLED","HELD");
+  orderOf(patient,stopped,"CANCELLED","DISCONTINUED");orderOf(UUID.randomUUID(),stopped,"ACTIVE",null);
+  UUID s=id(dispense.proposeSubstitution(pharm,k(),o,new DispenseService.NewSubstitution(alt,"synthetic reason")),"substitutionId");
+  dispense.decideSubstitution(second,k(),s,new DispenseService.Decide(true));
+  UUID d=id(dispense.reserve(pharm,k(),new DispenseService.Reserve(o,alt,"1",UNIT,LOC,s,"LOW_STOCK")),"dispenseId");
+  m08.interactions=null;
+  assertEquals("substitute_check_unavailable",refused(()->dispense.requestRelease(pharm,k(),d)),"an unread list is never a pass");
+  // A stopped order and another patient's order are not compared; an order on hold is.
+  var pairs=List.of(new ReleaseAuthority.InteractionPair(Set.of(alt),Set.of(held,stopped),"MAJOR","SYN_CODE","OVERRIDE_REQUIRED"));
+  m08.interactions=new ReleaseAuthority.InteractionList(true,1L,pairs,List.of("SYN_REASON"));
+  Map<String,Object> seen=dispense.substituteCheck(pharm,s);
+  assertEquals("FINDINGS",seen.get("status"));
+  assertTrue(seen.get("findings").toString().contains(other.toString()));
+  assertFalse(seen.get("findings").toString().contains(stopped));
+  String digest=(String)seen.get("digest");
+  assertEquals("substitute_check_not_acknowledged",refused(()->dispense.requestRelease(pharm,k(),d)));
+  assertEquals("substitute_override_required",refused(()->dispense.requestRelease(pharm,k(),d,new DispenseService.ReleaseRequest(null,digest,null,null))));
+  m08.allergy="HAS_ALLERGIES";
+  assertEquals("substitute_check_changed",refused(()->dispense.requestRelease(pharm,k(),d,new DispenseService.ReleaseRequest(null,digest,"SYN_REASON","synthetic reason"))),"an allergy recorded since is read first");
+  String again=(String)dispense.substituteCheck(pharm,s).get("digest");
+  dispense.requestRelease(pharm,k(),d,new DispenseService.ReleaseRequest(null,again,"SYN_REASON","synthetic reason"));
+  assertEquals("SYN_REASON",scalar("SELECT details->>'substituteOverrideReasonCode' FROM medicuria_pharmacy.audit_events WHERE aggregate_id=? AND action='RELEASE_TICKET_ISSUED'",d));
+ }
+ @Test void aControlledMedicineIsReleasedByAPharmacistNeverByATechnician(){
+  configure(PROD,true,"100");batch(PROD,"TECH-3",days(90),"10");Actor tech=technician(),other=technician();
+  UUID d=prepared(order("1"),"1");
+  assertEquals("pharmacist_required",refused(()->dispense.consume(tech,k(),d)));
+  assertEquals("pharmacist_required",refused(()->dispense.consume(other,k(),d)));
+  dispense.consume(second,k(),d);
+  assertEquals("witness_required",refused(()->dispense.handover(tech,k(),d,hand("1",null))),"the witness stays");
+ }
+ @Test void theHospitalCanSwitchTechnicianDispensingOff(){
+  configure();batch(PROD,"TECH-4",days(90),"10");Actor tech=technician();
+  UUID d=id(dispense.reserve(tech,k(),res(order("1"),"1")),"dispenseId");
+  assertEquals("invalid_code",refused(()->config.propose(maker,k(),"DISPENSING",new ConfigService.Propose("TECHNICIAN_MAY_DISPENSE",Map.of("codes",List.of("NO")),"synthetic test citation"))));
+  active("DISPENSING","TECHNICIAN_MAY_DISPENSE",Map.of("required",false));
+  assertEquals("technician_dispensing_off",refused(()->dispense.requestRelease(tech,k(),d)));
+  dispense.requestRelease(pharm,k(),d); // a pharmacist is not touched by the setting
+  assertEquals("technician_dispensing_off",refused(()->dispense.prepare(tech,k(),d,new DispenseService.Prepare(List.of("SYN_CHECK_A","SYN_CHECK_B")))));
  }
 
  @Test void withEmptyConfigurationTheModuleRefusesToAct(){
@@ -184,6 +304,8 @@ class PharmacyPgIntegrationTest {
   assertEquals("AUTHORIZED",body(dispense.consume(pharm,k(),d)).get("outcome"),"repeat returns the durable decision and consumes nothing");
   assertEquals("CONSUMED",scalar("SELECT status FROM medicuria_pharmacy.release_tickets WHERE dispense_id=? AND status<>'EXPIRED'",d));
   assertEquals("handover_quantity_mismatch",refused(()->dispense.handover(pharm,k(),d,hand("2",null))));
+  m08.handoverRefusal="patient_deceased";
+  try{assertEquals("patient_deceased",refused(()->dispense.handover(pharm,k(),d,hand("3",null))),"a death of a moment ago, before its stop message arrived");}finally{m08.handoverRefusal=null;}
   int confirmedBefore=m08.confirmed.get();
   m08.failConfirm=true;
   assertEquals(false,body(dispense.handover(pharm,k(),d,hand("3",null))).get("m08Confirmed"),"the local handover is durable even when M08 cannot be told");
@@ -228,6 +350,9 @@ class PharmacyPgIntegrationTest {
   assertEquals(good,id(dispense.reserve(pharm,k(),res(o,"3")),"batchId"));
   assertEquals("approver_must_be_independent",refused(()->stock.releaseQuarantine(pharm,k(),q)));
   stock.releaseQuarantine(second,k(),q);
+  UUID both=batch(PROD,"BOTH",days(7),"5");
+  stock.quarantine(pharm,k(),both,new StockService.Hold("synthetic hold"));stock.recall(pharm,k(),both,new StockService.Hold("synthetic recall"));
+  assertEquals("batch_recalled",refused(()->stock.releaseQuarantine(second,k(),both)),"a passed inspection does not free a recalled batch");
   assertEquals("23514",attempt(pharm,"UPDATE medicuria_pharmacy.batches SET status='ACTIVE' WHERE batch_id=?",rec),"RECALLED is terminal");
   assertEquals("42501",attempt(pharm,"UPDATE medicuria_pharmacy.batches SET expiry_date=expiry_date+365 WHERE batch_id=?",good),"expiry is set once");
  }
@@ -248,7 +373,17 @@ class PharmacyPgIntegrationTest {
   assertEquals("witness_required",refused(()->dispense.handover(pharm,k(),d2,hand("2",null))));
   assertEquals("witness_must_be_independent",refused(()->dispense.handover(pharm,k(),d2,hand("2",pharm.id()))));
   assertEquals("23514",attempt(pharm,"INSERT INTO medicuria_pharmacy.handovers(cell_id,facility_id,dispense_id,source,recipient_ref,recipient_check_code,quantity,instructions_acknowledged,actor_id,occurred_at) VALUES (?,?,?,'NORMAL','R','C',2,true,?,now())",cell,fac,d2,pharm.id()),"the database also requires the witness");
-  dispense.handover(pharm,k(),d2,hand("2",second.id()));
+  assertEquals("witness_not_confirmed",refused(()->dispense.handover(pharm,k(),d2,hand("2",second.id()))),"a name alone is not a witness");
+  for(String wrong:List.of("x.y",proof(new byte[32],second.id(),WitnessPin.PURPOSE,d2,pharm.id(),Instant.now().plusSeconds(120)),
+    proof(WITNESS_KEY,second.id(),"MEDICATION_WITNESS",d2,pharm.id(),Instant.now().plusSeconds(120)),proof(WITNESS_KEY,second.id(),WitnessPin.PURPOSE,d2,pharm.id(),Instant.now().minusSeconds(5)),
+    proof(maker.id(),d2,pharm.id()),proof(second.id(),UUID.randomUUID(),pharm.id()),proof(second.id(),d2,maker.id())))
+   assertEquals("witness_pin_refused",refused(()->dispense.handover(pharm,k(),d2,witnessed("2",second.id(),wrong))));
+  assertEquals("23514",attempt(pharm,"INSERT INTO medicuria_pharmacy.handovers(cell_id,facility_id,dispense_id,source,recipient_ref,recipient_check_code,quantity,instructions_acknowledged,witness_id,actor_id,occurred_at) VALUES (?,?,?,'NORMAL','R','C',2,true,?,?,now())",cell,fac,d2,second.id(),pharm.id()),"the database also asks for the witness's confirmation");
+  UUID retry=k();
+  dispense.handover(pharm,retry,d2,witnessed("2",second.id(),proof(second.id(),d2,pharm.id())));
+  // The reply was lost: the witness types the PIN again and the same hand-over is answered, not repeated.
+  dispense.handover(pharm,retry,d2,witnessed("2",second.id(),proof(second.id(),d2,pharm.id())));
+  assertEquals("1",scalar("SELECT count(*)::text FROM medicuria_pharmacy.handovers WHERE dispense_id=? AND witness_proof_hash IS NOT NULL",d2));
   same("48",bal(b,"on_hand"));
   // substitution: maker-checker, bound to order version and product
   String alt="SYN-PROD-B";
@@ -264,6 +399,152 @@ class PharmacyPgIntegrationTest {
   assertNotNull(dispense.reserve(pharm,k(),new DispenseService.Reserve(o2,alt,"1",UNIT,LOC,s,"LOW_STOCK")));
  }
 
+ Map<String,Object> queued(UUID o){return dispense.queue(pharm).stream().filter(r->o.equals(r.get("orderRef"))).findFirst().orElseThrow();}
+ UUID given(UUID o,String q){
+  UUID d=prepared(o,q);dispense.consume(second,k(),d);dispense.handover(pharm,k(),d,hand(q,null));
+  return d;
+ }
+ @Test void aPartSupplyKeepsWaitingUntilTheWholeQuantityWasGiven(){
+  configure();batch(PROD,"PART",days(90),"10");
+  UUID o=order("3");
+  given(o,"1");
+  assertEquals(true,queued(o).get("waiting"));same("1",queued(o).get("suppliedQuantity").toString());
+  given(o,"2");
+  assertEquals(false,queued(o).get("waiting"));assertNotNull(queued(o).get("suppliedAt"));
+  UUID next=order("1");
+  assertEquals(next,dispense.queue(pharm).getFirst().get("orderRef"),"what is still to give comes first");
+  assertEquals("1",queued(next).get("waitingTotal").toString());
+ }
+ @Test void aNewPrescriptionIsNeverHiddenBehindOldOnes(){
+  configure();
+  for(int i=0;i<DispenseService.QUEUE_LIMIT;i++)order("1");
+  UUID newest=order("1");
+  assertEquals(true,queued(newest).get("waiting"));
+  assertEquals(DispenseService.QUEUE_LIMIT,dispense.queue(pharm).size());
+  assertEquals(String.valueOf(DispenseService.QUEUE_LIMIT+1),queued(newest).get("waitingTotal").toString());
+ }
+ @Test void aReadyMedicineThatIsNeverCollectedIsReleasedAndThePrescriberIsTold(){
+  configure();UUID b=batch(PROD,"NEVER",days(90),"10");
+  UUID o=order("2"),d=prepared(o,"2");
+  dispense.consume(second,k(),d);
+  assertEquals("release_reason_required",refused(()->dispense.releaseReservation(pharm,k(),d)));
+  int before=m08.stops.get();
+  assertEquals(true,body(dispense.releaseReservation(pharm,k(),d,new DispenseService.ReleaseReservation("synthetic: no money"))).get("m08Told"));
+  assertEquals(before+1,m08.stops.get());assertEquals(false,m08.lastOccurred);
+  same("0",bal(b,"reserved"));same("10",bal(b,"on_hand"));
+  assertEquals(true,queued(o).get("waiting"));
+  assertNotNull(given(o,"2"),"it can be given later");
+ }
+ @Test void notSuppliedTakesThePrescriptionOffTheListAndTheDoctorReadsWhy(){
+  configure();batch(PROD,"NOSUP",days(90),"10");
+  UUID o=order("2"),d=reserved(o,"1");
+  var why=new SupplyService.NotSupplied("NO_MONEY",null);
+  assertEquals("reservation_open",refused(()->supply.notSupplied(pharm,k(),o,why)));
+  dispense.releaseReservation(pharm,k(),d);
+  assertEquals("invalid_code",refused(()->supply.notSupplied(pharm,k(),o,new SupplyService.NotSupplied("SYN_UNKNOWN",null))));
+  supply.notSupplied(pharm,k(),o,why);
+  assertEquals(false,queued(o).get("waiting"));assertEquals("NO_MONEY",queued(o).get("notSuppliedReason"));
+  assertEquals("NO_MONEY",((Map<?,?>)((List<?>)dispense.orderCare(pharm,o).get("notSupplied")).getFirst()).get("reasonCode"));
+  reserved(o,"1");
+  assertEquals(true,queued(o).get("waiting"),"a new reservation puts it back");
+ }
+ @Test void aMedicineGivenToTheWrongPersonCanBeGivenToTheRightOne(){
+  configure();UUID b=batch(PROD,"WRONG",days(90),"10");
+  UUID o=order("2"),d=given(o,"2");
+  assertEquals("pharmacist_required",refused(()->supply.givenInError(technician(),k(),d,new SupplyService.GivenInError("synthetic mix-up","Synthetic Other"))));
+  int before=m08.errors.get();
+  assertEquals(true,body(supply.givenInError(pharm,k(),d,new SupplyService.GivenInError("synthetic mix-up","Synthetic Other"))).get("m08Told"));
+  assertEquals(before+1,m08.errors.get());
+  assertEquals("already_recorded",refused(()->supply.givenInError(pharm,k(),d,new SupplyService.GivenInError("synthetic again","Synthetic Other"))));
+  assertEquals(true,queued(o).get("waiting"));same("8",bal(b,"on_hand"));
+  given(o,"2");
+  same("6",bal(b,"on_hand"));assertEquals(false,queued(o).get("waiting"));
+  verifyAuditChain();
+ }
+ @Test void aReturnedMedicineIsDestroyedUnlessSomeonePutsItBack(){
+  configure();active("MOVEMENT_REASONS","RETURN",Map.of("codes",List.of("SYN_RETURN")));
+  UUID b=batch(PROD,"BACK",days(90),"10"),d=given(order("3"),"3");
+  assertEquals("return_more_than_given",refused(()->stock.proposeMovement(pharm,k(),new StockService.NewMovement("RETURN",b,LOC,"4","SYN-SOURCE","SYN_RETURN",d,null))));
+  Reply lost=stock.proposeMovement(pharm,k(),new StockService.NewMovement("RETURN",b,LOC,"1","SYN-SOURCE","SYN_RETURN",d,null));
+  assertEquals("DESTROY",body(lost).get("returnOutcome"));
+  stock.decideMovement(second,k(),id(lost,"movementId"),new StockService.Decide(true,null));
+  same("7",bal(b,"on_hand"));
+  Reply back=stock.proposeMovement(pharm,k(),new StockService.NewMovement("RETURN",b,LOC,"2","SYN-SOURCE","SYN_RETURN",d,"BACK_TO_STOCK"));
+  stock.decideMovement(second,k(),id(back,"movementId"),new StockService.Decide(true,null));
+  same("9",bal(b,"on_hand"));
+ }
+ @Test void aReturnWithoutItsSupplySaysWhoseItIsAndADoubtfulOneNeverGoesBackToStock(){
+  configure();active("MOVEMENT_REASONS","RETURN",Map.of("codes",List.of("SYN_RETURN")));
+  UUID b=batch(PROD,"LOOSE",days(90),"10"),patient=UUID.randomUUID();
+  assertEquals("return_details_required",refused(()->stock.proposeMovement(pharm,k(),new StockService.NewMovement("RETURN",b,LOC,"1","SYN-SOURCE","SYN_RETURN"))));
+  assertEquals("return_not_for_stock",refused(()->stock.proposeMovement(pharm,k(),new StockService.NewMovement("RETURN",b,LOC,"1","SYN-SOURCE","SYN_RETURN",null,"BACK_TO_STOCK","UNKNOWN",patient,null))));
+  Reply apart=stock.proposeMovement(pharm,k(),new StockService.NewMovement("RETURN",b,LOC,"1","SYN-SOURCE","SYN_RETURN",null,null,"DAMAGED",patient,null));
+  assertEquals("QUARANTINE",body(apart).get("returnOutcome"));
+  stock.decideMovement(second,k(),id(apart,"movementId"),new StockService.Decide(true,null));
+  assertEquals("1.0000",scalar("SELECT on_hand::text FROM medicuria_pharmacy.stock_balances WHERE batch_id=? AND location_code='QUARANTINE'",b));
+  assertEquals("10.0000",scalar("SELECT on_hand::text FROM medicuria_pharmacy.stock_balances WHERE batch_id=? AND location_code='"+LOC+"'",b));
+  // Only a quarantined return may enter another place than its request names: one for the shelf never does, whatever is written.
+  Reply shelf=stock.proposeMovement(pharm,k(),new StockService.NewMovement("RETURN",b,LOC,"1","SYN-SOURCE","SYN_RETURN",null,"BACK_TO_STOCK","SEALED_GOOD",patient,null));
+  stock.decideMovement(second,k(),id(shelf,"movementId"),new StockService.Decide(true,null));
+  assertEquals("11.0000",scalar("SELECT on_hand::text FROM medicuria_pharmacy.stock_balances WHERE batch_id=? AND location_code='"+LOC+"'",b));
+  assertEquals("23514",attempt(second,"INSERT INTO medicuria_pharmacy.stock_ledger(entry_id,cell_id,facility_id,batch_id,location_code,entry_type,on_hand_delta,reserved_delta,movement_id,actor_id) VALUES (?,?,?,?,'QUARANTINE','RETURN',1,0,?,?)",UUID.randomUUID(),cell,fac,b,id(shelf,"movementId"),second.id()),"the entry repeats the place of its request");
+ }
+ @Test void theDoctorIsToldOfAQuestionOnceAndALostMessageIsSentAgain(){
+  UUID o=order("5");m08.away=true;
+  Reply asked=dispense.askDoctor(pharm,k(),o,new DispenseService.AskDoctor("DOSE","synthetic question",null));UUID q=id(asked,"questionId");
+  assertEquals(false,body(asked).get("doctorTold"));
+  m08.away=false;
+  assertEquals(true,dispense.tellAgain(pharm,k(),q).get("doctorTold"));assertTrue(m08.told.contains(q));
+  assertNotNull(dispense.questionsOf(pharm,o).getFirst().get("doctorToldAt"));
+  m08.away=true;assertEquals(true,dispense.tellAgain(pharm,k(),q).get("doctorTold"),"already told: M08 is not asked again");
+  verifyAuditChain();
+ }
+ @Test void anApprovedSubstituteNeedsNoSecondPersonWhenTheHospitalSaysSo(){
+  configure();active("DISPENSING",DispenseService.SUBSTITUTION_SECOND_PERSON,Map.of("codes",List.of("NEVER")));
+  UUID s=id(dispense.proposeSubstitution(pharm,k(),order("1"),new DispenseService.NewSubstitution("SYN-PROD-B","synthetic reason")),"substitutionId");
+  dispense.decideSubstitution(pharm,k(),s,new DispenseService.Decide(true));
+  assertEquals("APPROVED",scalar("SELECT status FROM medicuria_pharmacy.substitution_approvals WHERE substitution_id=?",s));
+ }
+ @Test void wardStockGoesDownOnceForEachDose(){
+  configure();UUID b=batch(PROD,"WARD",days(90),"10"),o=order("4"),dose=UUID.randomUUID();
+  Actor nurse=actor(UUID.randomUUID(),Set.of(Perm.ORDER_CARE_READ));
+  assertEquals(1,((List<?>)supply.wardStock(nurse,o).get("places")).size());
+  supply.useWardStock(nurse,k(),new SupplyService.WardUse(dose,o,LOC,"1"));
+  assertEquals("already_recorded",refused(()->supply.useWardStock(nurse,k(),new SupplyService.WardUse(dose,o,LOC,"1"))));
+  same("9",bal(b,"on_hand"));
+  assertEquals("WARD_USE",stock.dispensesOfBatch(pharm,b).getFirst().get("status"));
+ }
+ @Test void theControlledRegisterCarriesTheOpeningAndTheRunningBalance(){
+  configure(PROD,true,"4");
+  batch(PROD,"REG",days(90),"10");
+  var today=java.time.LocalDate.now(ZoneOffset.UTC).toString();
+  var page=(Map<?,?>)((List<?>)supply.register(pharm,today,today).get("medicines")).getFirst();
+  same("0",page.get("opening").toString());same("10",page.get("closing").toString());
+  assertEquals("invalid_period",refused(()->supply.register(pharm,today,"2020-01-01")));
+ }
+
+ @Test void theHandoverCarriesTheTimeOfTheServer(){
+  configure();batch(PROD,"CLOCK-1",days(90),"10");
+  UUID d=prepared(order("1"),"1");dispense.consume(second,k(),d);
+  dispense.handover(pharm,k(),d,new DispenseService.Handover("SYN-RECIPIENT","SYN_ID_CHECK","1",true,null,"2020-01-01T00:00:00Z"));
+  assertEquals("true",scalar("SELECT (abs(extract(epoch FROM occurred_at-now()))<120)::text FROM medicuria_pharmacy.handovers WHERE dispense_id=?",d));
+  assertEquals("2020-01-01T00:00:00Z",scalar("SELECT details->>'workstationTime' FROM medicuria_pharmacy.audit_events WHERE aggregate_id=? AND action='HANDED_OVER'",d));
+ }
+ @Test void aControlledMedicineAlwaysHasAWitnessRule(){
+  Map<String,Object> loose=Map.of("controlled",true,"witnessRequired",false,"maxDispenseQuantity","4","unit",UNIT);
+  assertEquals("controlled_needs_witness",refused(()->config.propose(maker,k(),"PRODUCT_CONTROL",new ConfigService.Propose(PROD,loose,"synthetic citation"))));
+  assertEquals("23514",attempt(maker,"INSERT INTO medicuria_pharmacy.governed_config_versions(config_id,cell_id,facility_id,kind,config_key,version,body,body_sha,source_citation,status,proposed_by) "+
+   "VALUES (gen_random_uuid(),?,?,'PRODUCT_CONTROL','SYN-LOOSE',1,'{\"controlled\":true,\"witnessRequired\":false}'::jsonb,repeat('0',64),'synthetic citation','PROPOSED',?)",cell,fac,maker.id()));
+ }
+
+ @Test void stockMovesToAnotherStoreOnceASecondPersonAgrees(){
+  configure();UUID b=batch(PROD,"SYN-T1",days(60),"10");
+  UUID t=id(stock.proposeTransfer(pharm,k(),new StockService.NewTransfer(b,LOC,"SYN-LOC-B","4","Ward store is low")),"transferId");
+  assertEquals("approver_must_be_independent",refused(()->stock.decideTransfer(pharm,k(),t,new StockService.Decide(true,null))));
+  stock.decideTransfer(second,k(),t,new StockService.Decide(true,null));
+  assertEquals("4",scalar("SELECT trim_scale(on_hand)::text FROM medicuria_pharmacy.stock_balances WHERE batch_id=? AND location_code='SYN-LOC-B'",b));
+  assertEquals("6",scalar("SELECT trim_scale(on_hand)::text FROM medicuria_pharmacy.stock_balances WHERE batch_id=? AND location_code=?",b,LOC));
+ }
  @Test void makerCheckerAndImmutabilityHoldInTheDatabase(){
   UUID c=id(config.propose(maker,k(),"PRODUCT_CONTROL",new ConfigService.Propose(PROD,Map.of("controlled",false,"witnessRequired",false,"maxDispenseQuantity","4","unit",UNIT),"synthetic citation")),"configId");
   assertEquals("reviewer_must_be_independent",refused(()->config.review(maker,k(),c,new ConfigService.Review(true,null))));
@@ -419,6 +700,29 @@ class PharmacyPgIntegrationTest {
   assertEquals("permission_denied",refused(()->dispense.replyQuestion(ward,k(),q,new DispenseService.ReplyQuestion("synthetic answer"))));
   assertEquals("REPLIED",body(dispense.replyQuestion(doctor,k(),q,new DispenseService.ReplyQuestion("synthetic answer"))).get("status"));
   assertEquals("synthetic answer",dispense.questionsOf(pharm,o).getFirst().get("replyText"));
+ }
+
+ @Test void theHandoverReadsTheBatchAgain(){
+  configure();
+  String direct="INSERT INTO medicuria_pharmacy.handovers(cell_id,facility_id,dispense_id,source,recipient_ref,recipient_check_code,quantity,instructions_acknowledged,actor_id,occurred_at) VALUES (?,?,?,'NORMAL','R','C',2,true,?,now())";
+  // on hold after the release: refused, then given once a second person lifts the hold
+  UUID b=batch(PROD,"AGAIN",days(30),"10");
+  UUID held=prepared(order("2"),"2");dispense.consume(pharm,k(),held);
+  stock.quarantine(pharm,k(),b,new StockService.Hold("synthetic hold"));
+  assertEquals("batch_quarantined",refused(()->dispense.handover(pharm,k(),held,hand("2",null))));
+  assertEquals("23514",attempt(pharm,direct,cell,fac,held,pharm.id()),"the database refuses the same");
+  stock.releaseQuarantine(second,k(),b);
+  // expired since the reservation, on the hospital's calendar
+  NOW.set(Instant.now().plus(Duration.ofDays(31)));
+  assertEquals("batch_expired",refused(()->dispense.handover(pharm,k(),held,hand("2",null))));
+  NOW.set(null);
+  assertEquals("HANDED_OVER",body(dispense.handover(pharm,k(),held,hand("2",null))).get("status"));
+  // recalled after the release
+  UUID recalled=prepared(order("2"),"2");dispense.consume(pharm,k(),recalled);
+  stock.recall(pharm,k(),b,new StockService.Hold("synthetic recall"));
+  assertEquals("batch_recalled",refused(()->dispense.handover(pharm,k(),recalled,hand("2",null))));
+  assertEquals("23514",attempt(pharm,direct,cell,fac,recalled,pharm.id()));
+  same("8",bal(b,"on_hand"));same("2",bal(b,"reserved"));
  }
 
  @Test void aStopRequestBlocksHandoverAndIsDeduplicated(){
@@ -578,5 +882,30 @@ class PharmacyPgIntegrationTest {
   assertEquals(0L,count("SELECT count(*) FROM pg_roles WHERE rolname='medicuria_pharmacy_runtime' AND (rolsuper OR rolbypassrls OR rolinherit OR rolcreaterole OR rolcreatedb OR rolreplication)"));
   assertEquals(0L,count("SELECT count(*) FROM information_schema.role_table_grants WHERE grantee='medicuria_pharmacy_runtime' AND table_schema='medicuria_pharmacy' AND privilege_type IN ('DELETE','TRUNCATE')"));
   assertEquals("42501",attempt(new Actor(UUID.randomUUID(),cell,fac,ALL),"DELETE FROM medicuria_pharmacy.dispenses"));
+ }
+
+ /** V571: an outpatient pays before the hand-over; preparing goes on unpaid, and the reason of the person who gives it anyway is kept. */
+ @Test void aMedicineWaitsForThePaymentAtTheHandOver(){
+  configure();batch(PROD,"PAY-1",days(90),"10");Actor who=technician();
+  try{
+   Cfg.paid="NOT_PAID";
+   UUID d=released(who),other=released(who);
+   assertEquals("payment_required",refused(()->dispense.handover(who,k(),d,hand("1",null))));
+   Cfg.paid="NOT_CHARGED";
+   assertEquals("payment_price_missing",refused(()->dispense.handover(who,k(),d,hand("1",null))));
+   assertEquals("AUTHORIZED",scalar("SELECT status FROM medicuria_pharmacy.dispenses WHERE dispense_id=?",d));
+   dispense.handover(who,k(),other,new DispenseService.Handover("SYN-RECIPIENT","SYN_ID_CHECK","1",true,null,Instant.now().toString(),null,null,null,null,"Synthetic reason of the pharmacist"));
+   assertEquals("OVERRIDDEN",scalar("SELECT payment_basis FROM medicuria_pharmacy.handovers WHERE dispense_id=?",other));
+   Cfg.paid="PAID";
+   dispense.handover(who,k(),d,hand("1",null));
+   assertEquals("SETTLED",scalar("SELECT payment_basis FROM medicuria_pharmacy.handovers WHERE dispense_id=?",d));
+  }finally{Cfg.paid=null;}
+ }
+ private UUID released(Actor who){
+  UUID d=id(dispense.reserve(who,k(),res(order("1"),"1")),"dispenseId");
+  dispense.requestRelease(who,k(),d);
+  dispense.prepare(who,k(),d,new DispenseService.Prepare(List.of("SYN_CHECK_A","SYN_CHECK_B")));
+  assertEquals("AUTHORIZED",body(dispense.consume(who,k(),d)).get("outcome"));
+  return d;
  }
 }

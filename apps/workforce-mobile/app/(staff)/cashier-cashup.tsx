@@ -1,7 +1,7 @@
 /**
  * End-of-shift cash-up (M19, web M19-S07). The cashier hands the drawer over (submit, no count: the service accepts only expectedVersion).
- * A different person with m19:shift_approve counts the cash per drawer currency, sees the variance against expected, gives a reason for
- * any difference and closes it. CashierService.closeShift refuses the drawer's own cashier and a non-zero variance without a reason.
+ * Then the cash is counted against what is expected, a difference is explained, and the drawer is closed. Who may close a drawer is the
+ * hospital's setting (shift_close_second_person); the service says it on each drawer (canClose).
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
@@ -14,10 +14,10 @@ import { P, useCan } from '../../src/medicuria/permissions';
 import { money } from '../../src/g7/api';
 import { closeShiftCount, listShifts, submitShift, type ShiftRow } from '../../src/cashier/api';
 import { toMinor } from '../../src/cashier/panels';
+import { plain } from '../../src/drawn/wire/money/kit';
+import { showDateTime } from '../../src/drawn/wire/util';
 import { useCashierT } from '../../src/cashier/i18n';
 
-const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 const signed = (minor: number, cur: string) => `${minor > 0 ? '+' : minor < 0 ? '−' : ''}${money(Math.abs(minor), cur)}`;
 
 export default function CashierCashUp() {
@@ -37,8 +37,8 @@ export default function CashierCashUp() {
 
   const load = useCallback(async () => {
     setErr(null);
-    try { setRows(await listShifts()); } catch (e) { setErr(errText(e)); }
-  }, []);
+    try { setRows(await listShifts()); } catch (e) { setErr(plain(e, t.lang)); }
+  }, [t.lang]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (canRead) void load(); }, [canRead, load]);
   const refresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
@@ -46,11 +46,11 @@ export default function CashierCashUp() {
   const handOver = async (s: ShiftRow) => {
     setBusy(true); setMsg(null);
     try { const r = await submitShift(s); setMsg({ text: `${t.handedOver}: ${money(r.expectedCashMinor, s.currency)}` }); await load(); }
-    catch (e) { setMsg({ text: errText(e), error: true }); }
+    catch (e) { setMsg({ text: plain(e, t.lang, true), error: true }); }
     finally { setBusy(false); }
   };
   const close = async (s: ShiftRow) => {
-    const counted = toMinor(countIn, true);
+    const counted = toMinor(countIn, true, s.currency);
     if (counted === null) return setMsg({ text: t.badAmount, error: true });
     const variance = counted - (s.expectedCashMinor ?? 0);
     if (variance !== 0 && !reason.trim()) return setMsg({ text: t.needVarianceReason, error: true });
@@ -58,7 +58,7 @@ export default function CashierCashUp() {
     try {
       const r = await closeShiftCount(s, counted, variance !== 0 ? reason : undefined);
       setCounting(null); setMsg({ text: `${t.drawerClosed}: ${signed(r.varianceMinor, s.currency)}` }); await load();
-    } catch (e) { setMsg({ text: errText(e), error: true }); }
+    } catch (e) { setMsg({ text: plain(e, t.lang, true), error: true }); }
     finally { setBusy(false); }
   };
 
@@ -67,7 +67,7 @@ export default function CashierCashUp() {
   const closed = (rows ?? []).filter((s) => s.status === 'CLOSED').slice(0, 20);
 
   const countForm = (s: ShiftRow) => {
-    const counted = toMinor(countIn, true);
+    const counted = toMinor(countIn, true, s.currency);
     const variance = counted === null ? null : counted - (s.expectedCashMinor ?? 0);
     return (
       <View style={{ gap: space(2) }}>
@@ -101,7 +101,7 @@ export default function CashierCashUp() {
               <Card>
                 <SectionTitle>{t.myDrawer}</SectionTitle>
                 {mine.length === 0 ? <StateView kind="empty" message={t.noDrawer} /> : mine.map((s) => (
-                  <ListRow key={s.shiftId} title={`${t.drawer} · ${s.currency}`} subtitle={`${t.openedAt} ${when(s.openedAt)}`}
+                  <ListRow key={s.shiftId} title={`${t.drawer} · ${s.currency}`} subtitle={`${t.openedAt} ${showDateTime(s.openedAt, t.lang)}`}
                     values={[{ label: t.status, value: t.shiftStatus[s.status] ?? s.status }, { label: t.expectedCash, value: money(s.expectedCashMinor ?? 0, s.currency) }]}
                     actions={s.canSubmit ? <RowAction label={t.handOver} icon="send" tone="primary" disabled={busy} onPress={() => void handOver(s)} /> : undefined}>
                     {s.status === 'OPEN' ? <AppText variant="secondary" color={palette.slate}>{t.handOverHint}</AppText> : null}
@@ -109,11 +109,11 @@ export default function CashierCashUp() {
                 ))}
               </Card>
             ) : null}
-            {rows && canApprove ? (
+            {rows && (canApprove || toCount.length > 0) ? (
               <Card>
                 <SectionTitle>{t.toCount}</SectionTitle>
                 {toCount.length === 0 ? <StateView kind="empty" message={t.noToCount} /> : toCount.map((s) => (
-                  <ListRow key={s.shiftId} title={`${t.drawer} · ${s.currency}`} subtitle={`${t.cashier} ${s.cashierId.slice(0, 8).toUpperCase()} · ${t.openedAt} ${when(s.openedAt)}`}
+                  <ListRow key={s.shiftId} title={`${t.drawer} · ${s.currency}`} subtitle={`${t.cashier} ${s.cashierId.slice(0, 8).toUpperCase()} · ${t.openedAt} ${showDateTime(s.openedAt, t.lang)}`}
                     values={[{ label: t.status, value: t.shiftStatus[s.status] ?? s.status }, { label: t.openingFloat, value: money(s.openingFloatMinor, s.currency) }, { label: t.expectedCash, value: money(s.expectedCashMinor ?? 0, s.currency) }]}
                     actions={counting !== s.shiftId ? <RowAction label={t.countDrawer} icon="cash" tone="primary" onPress={() => { setCounting(s.shiftId); setCountIn(''); setReason(''); setMsg(null); }} /> : undefined}>
                     {counting === s.shiftId ? countForm(s) : null}
@@ -125,7 +125,7 @@ export default function CashierCashUp() {
               <Card>
                 <SectionTitle>{t.closedDrawers}</SectionTitle>
                 {closed.length === 0 ? <StateView kind="empty" message={t.noClosed} /> : closed.map((s) => (
-                  <ListRow key={s.shiftId} title={`${t.drawer} · ${s.currency}${s.mine ? ` · ${t.you}` : ''}`} subtitle={when(s.closedAt)}
+                  <ListRow key={s.shiftId} title={`${t.drawer} · ${s.currency}${s.mine ? ` · ${t.you}` : ''}`} subtitle={showDateTime(s.closedAt, t.lang)}
                     values={[
                       { label: t.expectedCash, value: money(s.expectedCashMinor ?? 0, s.currency) },
                       { label: t.counted, value: money(s.countedCashMinor ?? 0, s.currency) },

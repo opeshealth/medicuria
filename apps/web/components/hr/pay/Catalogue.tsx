@@ -10,11 +10,14 @@ import type {Page} from "../../../lib/hr/client";
 import {DwCard,DwPill,DwTable} from "../dw/Dw";
 import {Acts,ActionFail,M24,NotConnected,PayBtn,PayForm,useApi,useCommand,usePay,refusal,type FieldSpec} from "./kit";
 
-export type CatalogueRow={id:string;code:string;nameEn:string;nameFr:string;usualAmount?:string;taxable?:boolean;extraPercent?:string;status:string;version:number};
+export type CatalogueRow={id:string;code:string;nameEn:string;nameFr:string;usualAmount?:string;taxable?:boolean;extraPercent?:string;band?:string|null;status:string;version:number};
 export type Declaration={id:string;kind:string;payMonth:string;amount:string;currency:string;runId?:string|null;status:string;preparedBy:string;filedBy?:string|null;receiptRef?:string|null;version:number};
 export type ReportSummary={latestRun:{id:string;periodStart:string;currency:string}|null;byDepartment:{code:string;name:string;people:number;gross:string;net:string}[];
  byMonth:{month:string;currency:string;people:number;gross:string;net:string}[];paymentMethods:{method:string;people:number}[];costSplit:{base:string;allowances:string;overtime:string;employerCharges:string}|null};
 
+/** The kinds of overtime hours the pay run knows (OvertimeBands, V830). A rate without one is never used to pay anybody. */
+export const OVERTIME_BANDS:readonly [string,string,string][]=[["FIRST_8","First overtime hours of the week (needed)","Premières heures supplémentaires de la semaine (nécessaire)"],["NEXT_8","Next overtime hours of the week","Heures supplémentaires suivantes de la semaine"],
+ ["BEYOND_16","Overtime hours beyond those","Heures supplémentaires au-delà"],["NIGHT","Night","Nuit"],["SUNDAY_HOLIDAY","Sunday and public holidays","Dimanche et jours fériés"]];
 const tone=(s:string)=>s==="APPROVED"||s==="FILED"?"ok":s==="PROPOSED"||s==="PREPARED"?"warn":"rou";
 /** The client keeps one idempotency key per intent until a definite answer, so a retry after a lost reply makes no duplicate. */
 const post=(path:string,body:unknown)=>call("POST",path,{body});
@@ -63,7 +66,8 @@ export function CatalogueCard({kind,noPropose}:{kind:"allowance"|"overtime";noPr
  const [form,setForm]=useState<null|"new"|{row:CatalogueRow;decision:"REJECT"|"RETIRE"}>(null);
  const decide=(x:CatalogueRow,decision:string,note?:string)=>post(`${path}/${x.id}/decision`,{expectedVersion:x.version,decision,...(note?{note}:{})});
  const stLabel=(s:string)=>({PROPOSED:l("Waiting for a second person","En attente d’une seconde personne"),APPROVED:l("In use","En service"),REJECTED:l("Refused","Refusé"),RETIRED:l("Stopped","Retiré")} as Record<string,string>)[s]??s;
- const rows=(d.data?.items??[]).map(x=>[x.code,l(x.nameEn,x.nameFr),
+ const when=(x:CatalogueRow)=>{const b=OVERTIME_BANDS.find(o=>o[0]===x.band);return b?l(b[1],b[2]):l("Not chosen: this rate pays nobody","Non choisi : ce taux ne paie personne");};
+ const rows=(d.data?.items??[]).map(x=>[kind==="overtime"?<span key="w">{when(x)}<small>{x.code}</small></span>:x.code,l(x.nameEn,x.nameFr),
   ...(kind==="allowance"?[showMoney(x.usualAmount,lang),x.taxable?l("Yes","Oui"):l("No","Non")]:[`+${x.extraPercent} %`]),
   <DwPill key="s" tone={tone(x.status)}>{stLabel(x.status)}</DwPill>,
   <Acts key="a">{x.status==="PROPOSED"&&<><PayBtn label={t("c.approve")} icon={Check} need={M24.rulesApprove} busy={cmd.busy} confirmFor={x.code} onClick={()=>void cmd.run(()=>decide(x,"APPROVE"),d.reload,t("c.approved"))}/>
@@ -71,7 +75,9 @@ export function CatalogueCard({kind,noPropose}:{kind:"allowance"|"overtime";noPr
    {x.status==="APPROVED"&&<PayBtn label={l("Stop using","Retirer")} icon={X} need={M24.rulesApprove} onClick={()=>setForm({row:x,decision:"RETIRE"})}/>}</Acts>]);
  const cols=kind==="allowance"?[l("Code","Code"),l("Name","Nom"),l("Usual amount","Montant usuel"),l("Taxable","Imposable"),t("c.state"),""]:[l("When","Quand"),l("Name","Nom"),l("Extra","Majoration"),t("c.state"),""];
  const fields:FieldSpec[]=[
-  {name:"code",label:kind==="allowance"?l("Code","Code"):l("When (code)","Quand (code)"),required:true,maxLength:32,hint:l("Letters, figures, - or _","Lettres, chiffres, - ou _")},
+  ...(kind==="overtime"?[{name:"band",label:l("When","Quand"),type:"select" as const,required:true,options:OVERTIME_BANDS.map(([value,en,fr])=>({value,label:l(en,fr)})),
+   hint:l("The pay run pays the other hours at the rate of the first overtime hours when they have none of their own.","La paie applique le taux des premières heures supplémentaires aux autres heures qui n’ont pas le leur.")}]:[]),
+  {name:"code",label:l("Code","Code"),required:true,maxLength:32,hint:l("Letters, figures, - or _","Lettres, chiffres, - ou _")},
   {name:"nameEn",label:l("Name in English","Nom en anglais"),required:true,maxLength:120},
   {name:"nameFr",label:l("Name in French","Nom en français"),required:true,maxLength:120},
   ...(kind==="allowance"?[{name:"amount",label:l("Usual amount","Montant usuel"),required:true},
@@ -88,7 +94,7 @@ export function CatalogueCard({kind,noPropose}:{kind:"allowance"|"overtime";noPr
    onSubmit={async v=>{
     if(kind==="allowance"&&!validMoney(v.amount??""))return l("Enter an amount.","Saisissez un montant.");
     const body=kind==="allowance"?{code:v.code,nameEn:v.nameEn,nameFr:v.nameFr,usualAmount:v.amount,taxable:v.taxable==="yes",reason:v.why}
-     :{code:v.code,nameEn:v.nameEn,nameFr:v.nameFr,extraPercent:v.pct,reason:v.why};
+     :{code:v.code,nameEn:v.nameEn,nameFr:v.nameFr,band:v.band,extraPercent:v.pct,reason:v.why};
     const r=await post(path,body);const why=refusal(lang,r);if(!why)d.reload();return why;}}/>}
   {form&&form!=="new"&&<PayForm title={form.decision==="REJECT"?t("c.refuse"):l("Stop using","Retirer")} fields={[{name:"note",label:t("c.reason"),type:"area",required:true,maxLength:300}]}
    submit={t("c.send")} onClose={()=>setForm(null)}

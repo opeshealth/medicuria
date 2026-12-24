@@ -12,8 +12,9 @@ import { MobileOfflineDevice, createAesGcmCrypto, createKeyValueBackend, createS
 import type { MobileIdentitySeam, SecureStorage } from '../../../../packages/offline-device-sdk/src/index.ts';
 import { deviceLogout, findDevice, registerDevice, renewDeviceSession } from '../../../../packages/mobile-runtime/src/enrollment.ts';
 import type { Api } from '../../../../packages/mobile-runtime/src/enrollment.ts';
-import { readClaims, type Claims, type HttpLike } from '../../../../packages/mobile-runtime/src/oidc.ts';
-import { MEDICURIA, OFFLINE } from '../medicuria/config';
+import { type Claims, type HttpLike } from '../../../../packages/mobile-runtime/src/oidc.ts';
+import { OFFLINE } from '../medicuria/config';
+import { hospitalClaims } from '../medicuria/claims';
 import { createFileKv } from './fileKv';
 import { clearAllGateScans, clearGateScansOnWipe } from '../attendance/gateScanStore';
 
@@ -111,7 +112,7 @@ class OfflineRuntime {
   private async load(): Promise<void> {
     if (!OFFLINE) return;
     const token = await getOfflineToken();
-    const c = token ? readClaims(token, MEDICURIA.issuer, OFFLINE.audience, Date.now()) : null;
+    const c = token ? hospitalClaims(token, OFFLINE.audience) : null;
     if (!token || !c) { await this.device?.lock('signed_out'); this.clear(); return this.set({ status: 'SIGNED_OUT', error: null }); }
     if (!c.ok) { this.clear(); return this.set({ status: 'SIGNED_OUT', error: c.code === 'token_expired' ? 'session_expired' : c.code }); }
     if (this.claims && this.claims.sub !== c.value.sub) await this.device?.identityChanged();
@@ -208,10 +209,11 @@ class OfflineRuntime {
     if (u.ok) this.device.nudge(); else this.set({ status: 'NOT_ENROLLED', error: u.code });
   }
   async expire() { await this.device?.identityChanged(); this.clear(); this.set({ status: 'SIGNED_OUT', error: 'session_expired' }); }
-  /** Sign-out: device logout (best effort), local lock and memory wipe, then the stored offline token is forgotten. */
+  /** Sign-out: local lock and memory wipe first; the service is told on the side (best effort, limited in time), so a poor network never holds the phone. */
   async signOut() {
-    if (this.deviceId && this.live() && this.snap.status === 'READY') await deviceLogout(this.api(), this.deviceId);
-    await this.device?.lock('signed_out');
+    const token = this.token, deviceId = this.deviceId;
+    if (deviceId && token && this.live() && this.snap.status === 'READY') void deviceLogout({ ...this.api(), token: () => token }, deviceId);
+    await this.device?.lock('signed_out').catch(() => undefined);
     this.clear();
     this.set({ status: OFFLINE ? 'SIGNED_OUT' : 'NOT_CONFIGURED', error: null });
     if (native) { try { await SecureStore.deleteItemAsync(TOKEN_KEY); } catch { /* already gone */ } }

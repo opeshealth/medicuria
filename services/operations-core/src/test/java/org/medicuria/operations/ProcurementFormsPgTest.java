@@ -26,7 +26,7 @@ final class ProcurementFormsPgTest {
   var jdbc=new JdbcTemplate(ds);
   var store=new OperationsStore(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(ds),"medicuria_operations_runtime");
   var p=new ProcurementService(store,jdbc);
-  return new ProcurementFormsService(store,jdbc,p,new ProcurementExtService(store,jdbc,p),new StockRequestService(store,jdbc));
+  return new ProcurementFormsService(store,jdbc,p,new ProcurementExtService(store,jdbc,p),new StockRequestService(store,jdbc),StockOfficeCommandsPgTest.TEST_ZONE);
  }
  OperationWorkflow.Actor actor(UUID u,String...g){return new OperationWorkflow.Actor(u,cell,facility,Set.of(g));}
  UUID item(String module,String type,String status,UUID by,String fields){
@@ -81,6 +81,30 @@ final class ProcurementFormsPgTest {
   assertEquals(125000L,((Number)t.get("amountMinor")).longValue());
   s.statementTotal(actor(checker,"m21:match"),sup,new ProcurementFormsService.StatementTotalRequest(126000L,"XAF",UUID.randomUUID()));
   assertEquals(2L,count("SELECT count(*) FROM medicuria_operations.procurement_office_forms WHERE subject_id=? AND form_kind='STATEMENT_TOTAL'",sup),"a new figure is a new row");
+ }
+
+ @Test void anApprovedSupplierCanBeOrderedFromAndASuspensionNeedsAnotherPerson(){
+  ready();var s=svc();
+  var expired=s.registerSupplier(actor(maker,"m21:create"),new ProcurementFormsService.SupplierRequest("Synthetic Old Papers",null,null,null,null,null,null,null,"2020-01-01",UUID.randomUUID()));
+  UUID old=UUID.fromString(String.valueOf(expired.get("subjectId")));
+  assertEquals("supplier_documents_expired",assertThrows(WorkflowViolation.class,()->s.approveSupplier(actor(checker,"m21:qualify"),old,new ProcurementFormsService.ApprovalRequest(true,null,UUID.randomUUID()))).getMessage());
+  var f=s.registerSupplier(actor(maker,"m21:create"),new ProcurementFormsService.SupplierRequest("Synthetic Supplies Two",null,null,null,null,null,null,null,"2040-01-01",UUID.randomUUID()));
+  UUID sup=UUID.fromString(String.valueOf(f.get("subjectId")));
+  s.approveSupplier(actor(checker,"m21:qualify"),sup,new ProcurementFormsService.ApprovalRequest(true,null,UUID.randomUUID()));
+  String status="SELECT count(*) FROM medicuria_operations.items WHERE id=? AND status=?";
+  assertEquals(1L,count(status,sup,"SUPPLIER_QUALIFIED"));
+  var stop=new ProcurementFormsService.SupplierStatusRequest("SUPPLIER_SUSPENDED","late three times",UUID.randomUUID());
+  UUID third=UUID.randomUUID();
+  assertEquals("PENDING",s.requestSupplierStatus(actor(third,"m21:create"),sup,stop).get("state"));
+  s.requestSupplierStatus(actor(third,"m21:create"),sup,stop);
+  assertEquals(1L,count(status,sup,"SUPPLIER_QUALIFIED"),"nothing changes before the confirmation");
+  assertEquals("second_person_required",assertThrows(WorkflowViolation.class,()->s.decideSupplierChange(actor(third,"m21:qualify"),sup,new ProcurementFormsService.DecisionRequest(true,null,UUID.randomUUID()))).getMessage());
+  s.decideSupplierChange(actor(checker,"m21:qualify"),sup,new ProcurementFormsService.DecisionRequest(true,null,UUID.randomUUID()));
+  assertEquals(1L,count(status,sup,"SUPPLIER_SUSPENDED"));
+  s.requestSupplierStatus(actor(third,"m21:create"),sup,new ProcurementFormsService.SupplierStatusRequest("SUPPLIER_QUALIFIED","deliveries are on time",UUID.randomUUID()));
+  s.decideSupplierChange(actor(checker,"m21:qualify"),sup,new ProcurementFormsService.DecisionRequest(true,null,UUID.randomUUID()));
+  assertEquals(1L,count(status,sup,"SUPPLIER_QUALIFIED"));
+  assertEquals(3L,count("SELECT count(*) FROM medicuria_operations.audit_events WHERE item_id=? AND action IN('SUPPLIER_APPROVED','SUPPLIER_SUSPENDED','SUPPLIER_REINSTATED')",sup));
  }
 
  @Test void contractExtendsForwardOnlyAndEndsOnce(){
@@ -157,6 +181,28 @@ final class ProcurementFormsPgTest {
   assertEquals(12500L,((Number)out.get("amountMinor")).longValue());
   assertEquals(out.get("itemId"),s.newRequisition(actor(maker,"m21:create"),r).get("itemId"),"retry makes no duplicate");
   assertEquals(1L,count("SELECT count(*) FROM medicuria_operations.procurement_lines WHERE item_id=?::uuid",out.get("itemId")));
+ }
+
+ /** Budgets page: spent is the accepted deliveries, on order is what has not come, and spent is empty while nothing came. */
+ @Test void budgetsShowWhatWasReceivedAndWhatIsStillOnOrder(){
+  ready();var j=admin();
+  DataSource ds=new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL"),System.getenv("MEDICURIA_OPS_TEST_DB_USER"),System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD"));
+  var jdbc=new JdbcTemplate(ds);
+  var office=new ProcurementOfficeService(new OperationsStore(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(ds),"medicuria_operations_runtime"),jdbc,StockOfficeCommandsPgTest.TEST_ZONE);
+  UUID received=order(1000),waiting=item("M21","REQUISITION","ORDERED",maker,"{\"title\":\"synthetic requisition\"}");
+  for(Object[] c:new Object[][]{{"SPENT",received,1000L},{"SPENT",waiting,500L}}){
+   j.update("INSERT INTO medicuria_operations.procurement_budgets(cell_id,facility_id,cost_centre,currency,limit_minor,committed_minor) VALUES(?,?,?,'XAF',5000,1500) ON CONFLICT DO NOTHING",cell,facility,c[0]);
+   j.update("INSERT INTO medicuria_operations.procurement_budget_commitments(commitment_id,cell_id,facility_id,item_id,cost_centre,currency,amount_minor,committed_by) VALUES(?,?,?,?,?,'XAF',?,?)",
+    UUID.randomUUID(),cell,facility,c[1],c[0],c[2],maker);
+  }
+  j.update("INSERT INTO medicuria_operations.procurement_budgets(cell_id,facility_id,cost_centre,currency,limit_minor,committed_minor) VALUES(?,?,'UNUSED','XAF',900,0)",cell,facility);
+  var rows=office.budgets(actor(checker,"m21:read"),100);
+  var spent=rows.stream().filter(r->"SPENT".equals(r.get("costCentre"))).findFirst().orElseThrow();
+  assertEquals(1000L,((Number)spent.get("spentMinor")).longValue());
+  assertEquals(500L,((Number)spent.get("onOrderMinor")).longValue());
+  assertEquals(3500L,((Number)spent.get("remainingMinor")).longValue());
+  assertNull(rows.stream().filter(r->"UNUSED".equals(r.get("costCentre"))).findFirst().orElseThrow().get("spentMinor"),"nothing received is empty, not zero");
+  assertThrows(WorkflowViolation.class,()->office.budgets(actor(checker,"m22:read"),100));
  }
 
  @Test void cancellingAnOrderGivesItsBudgetBackThroughAnAppendOnlyRelease(){

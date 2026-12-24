@@ -20,6 +20,7 @@ const text={
  en:{title:"Blood bank rules",intro:"A new or removed rule changes nothing until another authorised person approves it. Enter values only from the hospital's reviewed transfusion policy.",
   kind:"Rule type",storageCode:"Storage location code",productCode:"Product code",testCode:"Screening test code",acceptedResultCode:"Accepted result code",
   recipientGroupCode:"Recipient group code",unitGroupCode:"Unit group code",crossmatchRequired:"Crossmatch required",crossmatchAcceptedResult:"Accepted crossmatch result",
+  emergency:"Units for an emergency release: add a compatibility rule with the recipient group code GROUP_NOT_KNOWN and no crossmatch, one rule for each product and unit group the hospital allows. Until then no unit can be released before the group is known.",
   source:"Policy reference",from:"Valid from",until:"Valid until",propose:"Propose a rule",approve:"Approve",reject:"Reject",note:"Reason for rejecting",revoke:"Propose removal",
   live:"Rules in force",waiting:"Proposals",none:"Nothing yet.",ok:"Saved.",invalid:"Check the values: codes use letters, digits and . _ : / - ; dates in order; a policy reference.",
   needSource:"Enter the policy reference below before proposing a removal.",needNote:"Enter the reason for rejecting first.",
@@ -31,6 +32,7 @@ const text={
  fr:{title:"Règles de la banque de sang",intro:"Une règle ajoutée ou retirée ne change rien avant l’approbation d’une autre personne autorisée. Saisissez uniquement des valeurs de la politique transfusionnelle revue de l’hôpital.",
   kind:"Type de règle",storageCode:"Code du lieu de stockage",productCode:"Code du produit",testCode:"Code du test de dépistage",acceptedResultCode:"Code du résultat accepté",
   recipientGroupCode:"Code du groupe du receveur",unitGroupCode:"Code du groupe de l’unité",crossmatchRequired:"Épreuve de compatibilité requise",crossmatchAcceptedResult:"Résultat de compatibilité accepté",
+  emergency:"Poches pour une délivrance en urgence vitale : ajoutez une règle de compatibilité avec le code de groupe du receveur GROUP_NOT_KNOWN, sans épreuve de compatibilité, une règle pour chaque produit et groupe de poche que l’hôpital autorise. Avant cela, aucune poche ne peut être délivrée sans groupe connu.",
   source:"Référence de la politique",from:"Valide à partir du",until:"Valide jusqu’au",propose:"Proposer une règle",approve:"Approuver",reject:"Rejeter",note:"Motif du rejet",revoke:"Proposer le retrait",
   live:"Règles en vigueur",waiting:"Propositions",none:"Rien pour l’instant.",ok:"Enregistré.",invalid:"Vérifiez les valeurs : codes en lettres, chiffres et . _ : / - ; dates dans l’ordre ; une référence de politique.",
   needSource:"Saisissez la référence de la politique ci-dessous avant de proposer un retrait.",needNote:"Saisissez d’abord le motif du rejet.",
@@ -103,6 +105,7 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
  const waiting=(proposals??[]).some(p=>p.status==="PROPOSED");
  return <div className={ui.stack}>
   <p className={ui.helper}>{t.intro}</p>
+  {kinds.includes("COMPATIBILITY")&&<p className={ui.helper}>{t.emergency}</p>}
   <div className={ui.messages} aria-live="polite">{notice&&<p className={ui.message} data-kind={notice.kind} role="status">{notice.kind==="saved"?<CircleCheck aria-hidden="true"/>:<CircleAlert aria-hidden="true"/>}{notice.text}</p>}</div>
   <Panel title={t.waiting}>
    {proposals===undefined?<StateMessage kind="loading" message={t.loading}/>:proposals===null?<StateMessage kind="error" message={t.unread} action={retry}/>:!proposals.length?<StateMessage kind="empty" message={t.none}/>

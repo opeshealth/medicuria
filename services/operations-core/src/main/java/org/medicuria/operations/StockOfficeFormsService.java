@@ -50,6 +50,9 @@ public final class StockOfficeFormsService {
   Map.entry("KIT_LINE", new Kind("m22:configure", false, false, true)),
   Map.entry("ITEM_EDIT", new Kind("m22:configure", false, false, true)));
 
+ /** Forms that only take a batch out of the usable stock (StockOfficeService.requireHold). */
+ private static final Set<String> HOLDS = Set.of("QUARANTINE", "BATCH_RECALL");
+
  private final OperationsStore store;
  private final JdbcTemplate jdbc;
  private final StockOfficeService office;
@@ -89,7 +92,8 @@ public final class StockOfficeFormsService {
   if (r == null || r.commandId() == null || r.kind() == null) throw new WorkflowViolation("invalid_stock_form");
   Kind k = KINDS.get(r.kind());
   if (k == null) throw new WorkflowViolation("invalid_stock_form");
-  a.require(k.permission());
+  // Stopping the use of a batch is also the storekeeper's step; every other form keeps its own permission.
+  if (HOLDS.contains(r.kind())) StockOfficeService.requireHold(a); else a.require(k.permission());
   String page = r.page() == null ? "" : r.page();
   if (!page.matches("[a-z0-9-]{1,40}")) throw new WorkflowViolation("invalid_stock_form");
   String subject = r.subjectRef() == null || r.subjectRef().isBlank() ? null : StockOfficeService.code(r.subjectRef().strip());
@@ -123,8 +127,11 @@ public final class StockOfficeFormsService {
    switch (r.kind()) {
     case "DESTRUCTION" -> { if (r.subjectId() != null)
       office.completeDisposal(a, r.subjectId(), "DESTRUCTION-" + id, stepCommand(r.commandId(), "disposal-complete")); }
-    case "QUARANTINE", "BATCH_RECALL" -> office.startRecall(a, new StockOfficeService.RecallRequest(subject,
-      String.valueOf(fields.getOrDefault("why", r.kind().equals("QUARANTINE") ? "Quarantine" : "Recall")), stepCommand(r.commandId(), "recall")));
+    // A quarantine is not a recall: no department is asked for the batch, and closing it gives the stock back.
+    case "QUARANTINE" -> office.startQuarantine(a, new StockOfficeService.RecallRequest(subject,
+      String.valueOf(fields.getOrDefault("why", "Quarantine")), stepCommand(r.commandId(), "recall")));
+    case "BATCH_RECALL" -> office.startRecall(a, new StockOfficeService.RecallRequest(subject,
+      String.valueOf(fields.getOrDefault("why", "Recall")), stepCommand(r.commandId(), "recall")));
     default -> { }
    }
    return view(id);
@@ -175,6 +182,26 @@ public final class StockOfficeFormsService {
     + " ORDER BY source_ref LIMIT 500", a.cell(), a.facility()));
  }
 
+ /**
+  * S344: the store of the signed-in person for the "Storekeeper · Central stores" title line. It is the store or bin of the latest
+  * keeper assignment (STORE_KEEPER form, not refused) whose keeper field names this person by staff reference or id. No assignment
+  * gives an empty answer and the screen shows the role alone; nothing is guessed.
+  */
+ public Map<String, Object> myStore(OperationWorkflow.Actor a) {
+  a.require("m22:read");
+  return store.scoped(a, () -> {
+   var rows = jdbc.queryForList("SELECT f.subject_ref AS \"storeRef\",f.recorded_at::text AS \"assignedAt\" FROM medicuria_operations.stock_office_forms f"
+     + " WHERE f.cell_id=? AND f.facility_id=? AND f.form_kind='STORE_KEEPER' AND f.state<>'REFUSED' AND f.subject_ref IS NOT NULL"
+     + " AND (lower(f.fields->>'keeper')=lower(?::text) OR lower(f.fields->>'keeper') IN (SELECT lower(g.source_ref)"
+     + " FROM medicuria_operations.workforce_grants g WHERE g.cell_id=f.cell_id AND g.facility_id=f.facility_id AND g.actor_id=?))"
+     + " ORDER BY f.recorded_at DESC LIMIT 1", a.cell(), a.facility(), a.actor().toString(), a.actor());
+   Map<String, Object> out = new LinkedHashMap<>();
+   out.put("storeRef", rows.isEmpty() ? null : rows.getFirst().get("storeRef"));
+   out.put("assignedAt", rows.isEmpty() ? null : rows.getFirst().get("assignedAt"));
+   return out;
+  });
+ }
+
  /** Departments for the drawn department selects: the hospital's active stock request units (status only, never deleted). */
  public List<Map<String, Object>> departments(OperationWorkflow.Actor a) {
   a.require("m22:read");
@@ -187,7 +214,24 @@ public final class StockOfficeFormsService {
    + "subject_id::text AS \"subjectId\",witness_id::text AS \"witnessId\",fields::text AS fields,state,recorded_by::text AS \"recordedBy\","
    + "recorded_at::text AS \"recordedAt\",signed_by::text AS \"signedBy\",signed_at::text AS \"signedAt\",sign_note AS \"signNote\""
    + " FROM medicuria_operations.stock_office_forms";
- private Map<String, Object> view(UUID id) { return jdbc.queryForMap(SELECT + " WHERE form_id=?", id); }
+ /**
+  * One form row plus stockEffect, so the screen never claims stock moved when it did not (S375):
+  * STOCK_MOVED when record() ran a stock step for it (destruction of an approved disposal, quarantine, batch recall),
+  * RECORD_ONLY for every other kind, whose stock step is still taken on its own screen (receive, issue, return, count sign).
+  * Derived from the kind and subject alone, so a replayed commandId returns the same answer.
+  */
+ private Map<String, Object> view(UUID id) {
+  Map<String, Object> row = new LinkedHashMap<>(jdbc.queryForMap(SELECT + " WHERE form_id=?", id));
+  row.put("stockEffect", stockEffect(String.valueOf(row.get("kind")), row.get("subjectId") != null));
+  return row;
+ }
+ static String stockEffect(String kind, boolean hasSubjectId) {
+  return switch (kind) {
+   case "QUARANTINE", "BATCH_RECALL" -> "STOCK_MOVED";
+   case "DESTRUCTION" -> hasSubjectId ? "STOCK_MOVED" : "RECORD_ONLY";
+   default -> "RECORD_ONLY";
+  };
+ }
 
  private void audit(OperationWorkflow.Actor a, String action, UUID command, UUID formId, String digest) {
   UUID subject = UUID.nameUUIDFromBytes((a.cell() + ":" + a.facility() + ":M22:stock-office-registers").getBytes(java.nio.charset.StandardCharsets.UTF_8));

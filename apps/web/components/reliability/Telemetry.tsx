@@ -5,7 +5,7 @@ import {Badge,Empty,Field,FailureView,Loading,Pager,RlFrame,fmtTime,styles,toneF
 import {call} from "../../lib/reliability/client";
 import type {Page} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
-import {FacilityDateTimeInput,StructuredInspector} from "../dashboards/kit";
+import {facilityInputToIso,FacilityDateTimeInput,StructuredInspector} from "../dashboards/kit";
 
 type Ev={id:string;correlationId:string;traceId:string|null;serviceKey:string|null;level:string;eventType:string;message:string;attributes:Record<string,unknown>;redactions:number;occurredAt:string};
 type Acc={id:string;actorId:string;querySummary:Record<string,string>;returned:number;accessedAt:string};
@@ -21,7 +21,7 @@ function Body(){
  const ev=useLoad<Page<Ev>>(s=>call("GET","telemetry/events",{query:{correlationId:applied.corr,serviceKey:applied.svc,level:applied.level,from:applied.from,to:applied.to,page,size:20},signal:s}),[applied,page]);
  const acc=useLoad<Page<Acc>>(s=>call("GET","telemetry/access-log",{query:{page:apage,size:10},signal:s}),[apage]);
  const bad=corr!==""&&!CORR.test(corr);
- const search=()=>{setPage(0);setApplied({corr,svc,level,from:from?new Date(from).toISOString():"",to:to?new Date(to).toISOString():""});acc.reload();};
+ const search=()=>{setPage(0);setApplied({corr,svc,level,from:from?new Date(facilityInputToIso(from)).toISOString():"",to:to?new Date(facilityInputToIso(to)).toISOString():""});acc.reload();};
  return <>
   <section className={styles.panel} aria-labelledby="f-h">
    <h2 id="f-h">{t("tl.filters")}</h2>

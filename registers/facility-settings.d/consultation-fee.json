@@ -23,5 +23,32 @@
   "min": 1,
   "max": 168,
   "allowed": "Whole number of hours, 1 to 168"
+ },
+ {
+  "key": "missing_consultation_fee_holds_patient",
+  "module": "M19",
+  "labelEn": "A routine patient waits when the hospital has set no consultation fee (1 = yes, 0 = no: the patient goes on without paying)",
+  "labelFr": "Un patient non urgent attend lorsque l'hôpital n'a défini aucun tarif de consultation (1 = oui, 0 = non : le patient continue sans payer)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 = yes, 0 = no",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "AGENTS.md section 4 (shortest real path; every blocker is a setting): a price nobody has set gives the cashier nothing to take, so it must not stop care. Emergencies never wait in either case.",
+  "helpEn": "0: a patient whose consultation fee is not set goes on to triage and the doctor; the payment shows as no consultation fee set. 1: the patient waits until the finance manager has approved a fee.",
+  "helpFr": "0 : un patient dont le tarif de consultation n'est pas défini continue vers le triage et le médecin ; le paiement indique qu'aucun tarif n'est défini. 1 : le patient attend que le responsable financier ait approuvé un tarif.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=missing_consultation_fee_holds_patient.value"
+  }
  }
 ]

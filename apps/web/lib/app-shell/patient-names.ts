@@ -1,11 +1,13 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {uuid} from "../clinical-bff";
-import {cachedGetJson} from "../request-cache.mjs";
+import {patientNumber} from "../registry/patient-number.mjs";
+import {readNamesTogether,rememberedName} from "../registry/names-together";
 
-const MAX_NAMES=100,PARALLEL=4;
+const MAX_NAMES=100,GATHER_MS=30;
+const nameOf=(v:unknown)=>typeof v==="string"?v.trim().slice(0,120):"";
 /** Names for the patients on a worklist, from the M01 registry read. The server decides per session and patient: a refused read
- * leaves the short reference in place and is not asked again. Nothing is stored outside this component. */
+ * leaves a dash in place and is not asked again. A name read a few minutes ago is drawn at once while it is read again. */
 export function usePatientNames(ids:readonly (string|null|undefined)[]){
  const [names,setNames]=useState<Record<string,string>>({});
  const settled=useRef(new Set<string>());
@@ -14,32 +16,24 @@ export function usePatientNames(ids:readonly (string|null|undefined)[]){
   const queue=key?key.split(",").filter(id=>!settled.current.has(id)):[];
   if(!queue.length)return;
   const controller=new AbortController();
-  // A job that may not read patient records is refused for everyone: after four refusals and no name, the rest are not asked.
-  let refused=0,named=false;
-  const worker=async()=>{
-   for(let id=queue.shift();id&&!controller.signal.aborted;id=queue.shift()){
-    try{
-     // Shared with the other panels asking for the same patient; a 200 answer is reused for 30 s, refusals and errors never are.
-     const r=await cachedGetJson("/api/registry/proxy/read/"+id,{signal:controller.signal,ttlMs:30_000});
-     if(r.status===401||r.status===403||r.status===404){settled.current.add(id);if(r.status===403&&++refused>=PARALLEL&&!named)queue.length=0;continue;}
-     named=named||r.status===200;
-     if(r.status!==200||!r.body)continue;
-     const body=r.body as {patientId?:unknown;legalName?:unknown};
-     if(controller.signal.aborted||String(body.patientId).toLowerCase()!==id)continue;
-     settled.current.add(id);
-     const name=typeof body.legalName==="string"?body.legalName.trim().slice(0,120):"",found=id;
-     if(name)setNames(previous=>({...previous,[found]:name}));
-    }catch{/* asked again at the next refresh */}
+  // The whole list in one read. A refused or unknown patient is settled without a name; a failed read is asked again at the next refresh.
+  // The lists of a page arrive within moments of each other: their patients are asked for together, not list by list.
+  const timer=setTimeout(()=>void readNamesTogether(queue,answers=>{
+   const read:Record<string,string>={};
+   for(const [id,v] of Object.entries(answers)){
+    if(v!==undefined)settled.current.add(id);
+    const name=nameOf(v?.legalName);
+    if(name)read[id]=name;
    }
-  };
-  for(let i=0;i<PARALLEL;i++)void worker();
-  return()=>controller.abort();
+   if(Object.keys(read).length)setNames(previous=>({...previous,...read}));
+  },{signal:controller.signal,ttlMs:30_000}),GATHER_MS); // shared with the other panels asking for the same list; refusals and errors are never kept
+  return()=>{clearTimeout(timer);controller.abort();};
  },[key]);
- /** "Name · 1a2b3c4d", or the short reference alone while the name is unknown or not permitted. */
+ /** "Name · SPH-0000123", or what is known of the two; a dash when neither is known or permitted. */
  return useCallback((id:unknown)=>{
   const value=typeof id==="string"?id:"";
   if(!value)return "—";
-  const name=names[value.toLowerCase()],short=value.slice(0,8);
-  return name?name+" · "+short:short;
+  const key=value.toLowerCase(),name=names[key]??(settled.current.has(key)?"":nameOf(rememberedName(key)?.legalName)),number=patientNumber(value);
+  return [name,number].filter(Boolean).join(" · ")||"—";
  },[names]);
 }

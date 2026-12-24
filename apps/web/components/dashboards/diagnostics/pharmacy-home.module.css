@@ -14,6 +14,8 @@
 .phHome ul{list-style:none;margin:0;padding:0}
 .phHome svg{color:inherit}
 .phHome h2{margin:0}
+/* The home's width, so the drawn page can take its size from the style sheet alone, before any script has run (TWO-14). */
+.phFit{container-type:inline-size;min-width:0;width:100%}
 .phCanvas{display:flex;flex-direction:column;gap:13px;min-width:0}
 .phKpis,.pharmacyWork{display:contents}
 /* .card */
@@ -29,6 +31,11 @@
 .phWelcome>span{font-size:14px}
 .phWelcome>b{font-size:23px;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .phWelcome>small{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* A long name or post: smaller letters over as many lines as it needs, never cut; two lines each fit the drawn 114 px. */
+.phWelcome[data-long]{line-height:1.2}
+.phWelcome[data-long]>:is(b,small){white-space:normal;overflow-wrap:break-word;overflow:visible}
+.phWelcome[data-long]>b{font-size:16px}
+.phWelcome[data-long]>:is(span,small){font-size:12px}
 
 /* Count cards (stat) */
 .phStat{display:block;position:relative;height:114px;padding:0;color:inherit;text-decoration:none;text-align:left}
@@ -38,7 +45,7 @@
 .phStat>b{left:97px;right:8px;overflow:hidden;text-overflow:ellipsis;top:18px;font-size:14.5px;font-weight:600;line-height:normal}
 .phStat>strong{left:97px;top:39px;font-size:30px;font-weight:800;line-height:normal;font-variant-numeric:tabular-nums}
 .phStat>small{left:97px;right:8px;top:81px;font-size:12.5px;line-height:normal;color:var(--muted);display:flex;align-items:center;gap:4px;overflow:hidden;text-overflow:ellipsis}
-.phStat0>small{left:92px;top:82px;font-size:11px}
+.phStat0>small{left:92px;top:78px;font-size:11px;display:block;white-space:normal;line-height:14px}
 .phStat1>small{left:103px}
 .phStat3>small{left:104px;top:82px}
 .phStat small svg{width:12.5px;height:12.5px;color:var(--danger);flex:none}
@@ -68,7 +75,7 @@
 .phHome .phFilters .tbtn[aria-pressed="true"] .dot{color:var(--surface)}
 .phSearch{display:flex;align-items:center;gap:14px;height:36px;border:1px solid var(--border);border-radius:7px;padding:0 15px;margin-top:13px;background:var(--surface)}
 .phSearch svg{width:16px;height:16px;flex:none}
-.phSearch input,.phFind input{flex:1;border:0;outline:0;font-size:13px;min-height:0;padding:0;background:none;min-width:0}
+.phSearch input,.phFind input{flex:1;border:0;outline:0;font-size:13px;height:100%;min-height:0;padding:0;background:none;min-width:0}
 /* Filter, beside the search; its menu offers the same four filters as the drawing's Filter dialog */
 .phFilterWrap{position:relative;margin-top:8px}
 .phHome .phFilterBtn{height:41px;width:104px}
@@ -171,6 +178,9 @@
 .phQuick>div{display:flex;gap:7px;margin-top:8px;flex-wrap:wrap}
 .phHome .phQTile{background:var(--navy);color:var(--surface);border-radius:6px;height:103px;width:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11.5px;font-weight:600;line-height:14px;text-align:center;text-decoration:none}
 .phQTile svg{width:32px;height:32px;display:block;margin-bottom:4px}
+/* The shared button rules gave the two tiles that are buttons a small icon and wider gaps than the two that are links. */
+.phHome .phQTile.phQTile{gap:0}
+.phHome .phQTile.phQTile svg{width:32px;height:32px}
 .phQTile>small{font-size:11.5px;color:var(--sidebar-muted)}
 .phQTile>span{display:block;max-width:100%;white-space:normal;overflow-wrap:break-word;padding:0 4px}
 .phHome .phQTile:disabled{opacity:1;cursor:not-allowed}
@@ -198,7 +208,7 @@
 .phHome .phLink::after{left:0;right:0;top:50%;height:28px;margin-top:-14px}
 .phStock ul{margin-top:4px}
 /* Stock alert lines, drawn 315 x 20 every 21.5 px (see FILES.md, CONFLICTS: the drawn lines are under the 24 px target size). */
-.phStock li a{display:grid;grid-template-columns:35px 156px 61px auto;align-items:center;height:20px;font-size:12px;color:var(--text);text-decoration:none}
+.phStock li a{display:grid;grid-template-columns:35px 156px 61px auto;align-items:center;min-height:24px;font-size:12px;color:var(--text);text-decoration:none}
 .phStock li+li{margin-top:1.5px}
 .phStock li svg{width:15px;height:15px;color:var(--danger);margin-left:5px}
 .phStock li a>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -215,10 +225,13 @@
 
 /* Desktop: the drawing's page, each card at its drawn place in drawing pixels on its 1378 px page; the page is zoomed to the width available, as the drawing scales its own page. */
 @media(min-width:1200px){
- .phCanvas{display:block;position:relative;width:1378px;height:824px}
+ .phCanvas{display:block;position:relative;width:1378px;height:824px;zoom:clamp(.5,tan(atan2(100cqw,1378px)),1.4)}
  .phCanvas .phCard,.phCanvas .phWelcome{position:absolute;padding:0}
  .phCanvas .phWelcome{left:0;top:0;width:250px;height:114px;padding:6px 16px}
+ .phCanvas .phWelcome[data-long]{padding:3px 14px}
  .phCanvas .phStat{top:0;height:114px}
+/* French labels are longer than the drawn English ones: smaller, never cut. */
+ .phHome:lang(fr) .phStat>b{font-size:12.5px;top:20px}
  .phCanvas .phStat0{left:264px;width:255px}
  .phCanvas .phStat1{left:531px;width:252px}
  .phCanvas .phStat2{left:794px;width:252px}
@@ -231,7 +244,7 @@
  /* Inside the queue card */
  .phQueueHead{display:block}
  .phQueue .phH{position:absolute;left:13px;top:13px}
- .phAuto{position:absolute;left:679px;top:19px}
+ .phAuto{position:absolute;right:58px;top:19px}
  .phPager{position:absolute;left:476px;top:5px}
  .phHome .phRefresh{position:absolute;left:789px;top:10px}
  .phFilters{position:absolute;left:13px;top:50px;margin:0;gap:0}
@@ -252,7 +265,8 @@
  .phQuick .phH{position:absolute;left:13px;top:5px}
  .phQuick>div{position:absolute;left:11px;top:32px;margin:0;flex-wrap:nowrap}
  .phCommon .phH{position:absolute;left:11px;top:7px}
- .phFind{position:absolute;left:171px;top:6px;width:271px;margin:0}
+ /* Drawn from 171 px; it starts later, with the same end, so the heading is clear of it in both languages (PHARMACY-10). */
+ .phFind{position:absolute;left:202px;top:6px;width:240px;margin:0;box-sizing:border-box}
  .phHome .phScan{position:absolute;left:455px;top:5px;margin:0}
  .phCommonAll{position:absolute;left:526px;top:5px}
  .phTiles{position:absolute;left:11px;right:8px;top:37px;margin:0;flex-wrap:nowrap;gap:0}
@@ -270,11 +284,15 @@
 @media(max-width:1199px){
  .phWelcome>small,.phStat>small,.phHome .tbtn,.phHome .tbtn b,.phAuto,.phSearch input,.phHome table.phTable,.phHome table.phTable th,.phPick,.phAv,.phPresc,.phPresc+small,.pill,.phHome .dark,.phPager,
  .phBox>span,.phTabBody,.phHome table.phMeds,.phMeds th,.phMeds td b,.phMeds td small,.phNote,.phNew,.w,.phNotes,.phHome .b,.phFoot>p,.phHome .phQTile,.phQTile>small,.phMsg,.phFind,.phFind input,.phTile,.phLink,.phStock li a,.phStock .pillA{font-size:14px}
+ /* The pills also carry the drawing's own class: globals.css gives it 12px with the weight of three classes and one element, so four classes
+    are needed here for the shared helper size to win below the drawn page. */
+ .phHome .pillP.pillP.pillP,.phHome .pillS.pillS.pillS,.phHome .pillA.pillA.pillA{font-size:var(--type-helper)}
  .phStat0>small{font-size:14px}
  .phBox>.phCnps,.phBox>.phCover,.phFacts,.phFoot>p b{font-size:14px}
  .phHome .tbtn,.phHome .dark,.phPick,.phLink,.phName,.phHome .phRefresh,.phHome .phPager button,.phHome .phMoreBtn,.phHome .phScan,.phHome .b,.phTile,.phStock li a,.phHome .phFilterBtn{min-height:44px}
  .phHome .dark{line-height:44px}
  .phHome .phMoreBtn,.phHome .phScan,.phHome .phPager button,.phHome .phRefresh{min-width:44px}
+ .phHome [data-home-retry]{min-height:44px;padding-inline:var(--space-2)}
  .phFind{height:44px}
  .phSearch{height:44px}
  .phHome .phCheck{width:24px;height:24px}
@@ -283,22 +301,49 @@
  .phHome .dark{height:auto}
  .phHome .phMoreBtn{width:auto;height:auto}
  .phTile{height:auto;min-height:99px}
- .phBox{height:auto;min-height:131px;padding:8px 8px 10px 95px}
+ .phBox{height:auto;min-height:146px;padding:8px 8px 10px 95px}
  .phBox>b,.phBox>span,.phBox>p{position:static;display:block;margin:0 0 4px}
  .phBox>p{display:flex;flex-wrap:wrap;gap:8px 16px}
  .phFacts>span:nth-child(n){width:auto}
- .phBox>.phCnps{display:inline-flex;width:auto;padding:0 10px}
+ .phBox>.phCnps{display:inline-flex;width:auto;height:auto;min-height:44px;padding:0 10px}
  .phVerified{font-size:14px}
+ /* Quick actions: equal tiles, as many in a row as fit without breaking a word. */
+ .phHome .phQuick>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px}
+ .phHome .phQuick .phQTile:nth-child(n){width:auto;margin:0;min-width:0;line-height:normal}
 }
 /* Phones: the queue rows become the platform's stacked list-rows cards; no cell is cut. */
 @media(max-width:767px){
+ /* The four counts two by two, so the queue and its filters come up without a long scroll; nothing in them is cut. */
+ .phKpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .phHome .phStat{display:flex;flex-direction:column;align-items:flex-start;gap:4px;height:auto;padding:10px}
+ .phHome .phStat>:is(b,strong,small,em,.phStatIcon){position:static;white-space:normal;overflow:visible}
+ .phHome .phStat>.phStatIcon{width:36px;height:36px}
+ .phStat>.phStatIcon svg{width:20px;height:20px}
+ .phHome .phStat>b{font-size:14px;overflow-wrap:break-word}
+ .phHome .phStat>strong{font-size:24px}
+ .phFilters{gap:8px}
+ .phFilters .tbtn{flex:1 1 40%;padding:0 8px}
  .phHome table.phTable{min-width:0}
  .phHome table.phTable td{white-space:normal;overflow:visible;height:auto}
  .phPick>span:last-child{white-space:normal;overflow-wrap:anywhere}
 }
 @media(max-width:767px),(pointer:coarse){
  .phHome .tbtn,.phHome .dark,.phPick,.phLink,.phName,.phHome .phRefresh,.phHome .phPager button,.phHome .phMoreBtn,.phHome .phScan,.phHome .b,.phTile,.phStock li a,.phHome .phFilterBtn,.phFind,.phSearch{min-height:48px}
+ .phBox>.phCnps{min-height:48px}
  .phHome .dark{line-height:48px}
  .phHome .phMoreBtn,.phHome .phScan,.phHome .phPager button,.phHome .phRefresh{min-width:48px}
+ .phHome [data-home-retry]{min-height:48px}
+ /* Common Medicines on a phone: "View All" keeps a finger's space from the barcode button. */
+ .phHome .phCommonAll{margin-inline-start:var(--space-3)}
 }
 @media(forced-colors:active){.phCard,.phWelcome,.phHome .tbtn,.pill,.phHome .dark,.phHome .phQTile,.phNew{border:1px solid CanvasText}}
+/* Cover chip: the name billing recorded, cut with dots when long (the full name is its title and in its pop-up); the dot is green while a cover is active. */
+.phHome .phCnps{cursor:pointer}
+.phCnps span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phCover .dot[data-on]{color:var(--success)}
+/* The hospital seal behind the home, cards as flat glass (5-pharmacy.html mc-glass); not printed. */
+.phHome[data-seal-home]{position:relative;isolation:isolate}
+.phHome[data-seal-home]::before{content:"";position:absolute;inset:0;z-index:var(--layer-behind);background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
+.phHome[data-seal-home] .phCard{background-color:color-mix(in srgb,var(--surface) 55%,transparent)}
+.phHome[data-seal-home] table.phTable td{background-color:transparent}
+@media print{.phHome[data-seal-home]::before{display:none}}

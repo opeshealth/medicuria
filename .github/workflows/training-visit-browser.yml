@@ -1,0 +1,117 @@
+name: Training visit synthetic browser evidence
+# The visits staff are trained on, from the consultation point to the validated laboratory result and two medicines released by the pharmacy, through the real screens of the synthetic stack.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tests/e2e_training_visit_browser.cjs'
+      - 'tests/helpers/pay-at-cashier.cjs'
+      - '.github/workflows/training-visit-browser.yml'
+      - 'apps/web/components/dashboards/office/ReceptionPages.tsx'
+      - 'apps/web/components/privacy/**'
+      - 'apps/web/components/nursing/NurseTriage.tsx'
+      - 'apps/web/components/billing-and-cashier/cx/**'
+      - 'apps/web/components/consultation/**'
+      - 'apps/web/components/notes/**'
+      - 'apps/web/components/lab/drawn/**'
+      - 'apps/web/components/triage/EmergencyIntakeWorkbench.tsx'
+      - 'apps/web/components/medication/**'
+      - 'apps/web/components/pharmacy/drawn/**'
+      - 'apps/web/components/imaging-drawn/**'
+      - 'deploy/synthetic/e2e/seed-demo-charge-tariff.mjs'
+      - 'deploy/synthetic/init/create-demo-wards.mjs'
+      - 'deploy/synthetic/e2e/test-ward-admission-chain.mjs'
+      - 'services/clinical-core/src/main/java/org/medicuria/medication/**'
+      - 'services/privacy-core/**'
+      - 'deploy/synthetic/e2e/seed-demo-clinical-config.mjs'
+      - 'deploy/synthetic/e2e/seed-demo-staff-config.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 105
+    env:
+      # The job roles of the pilot (receptionist, ward nurse, doctor) and patients in scope once registered, as on the demo.
+      MEDICURIA_SYNTHETIC_PILOT_ROLES: '1'
+      MEDICURIA_SYNTHETIC_PATIENT_SCOPE: facility-registered
+      # The set-up scripts reach the stack by its own names with ordinary name resolution, so the issuer answers on 443.
+      MEDICURIA_SYNTHETIC_OIDC_PORT: '443'
+      DEMO_WEB_ORIGIN: https://web-synthetic.test:13443
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Build and boot synthetic stack with the e2e overlay (no governed value is set in CI)
+        run: bash deploy/synthetic/e2e/up-e2e.sh
+      - name: Name the stack's two hosts on this machine (the set-up scripts use ordinary name resolution)
+        run: |
+          set -euo pipefail
+          for host in web-synthetic.test oidc-synthetic.test; do
+            grep -q "[[:space:]]$host\$" /etc/hosts || echo "127.0.0.1 $host" | sudo tee -a /etc/hosts >/dev/null
+          done
+      - name: Prepare the price item, cash and an open cashier shift (invented SYNTHETIC values)
+        run: node deploy/synthetic/e2e/seed-demo-registration-payments.mjs
+      - name: Prepare the practitioner register and the signing privileges
+        run: node deploy/synthetic/e2e/seed-demo-signing-authority.mjs
+      # The formulary and the prescribing rules live in the content service, which up-e2e.sh starts only with every staff backend. This visit needs just this one.
+      - name: Build and start the content service (formulary and prescribing rules)
+        run: |
+          set -euo pipefail
+          dc=(docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml)
+          "${dc[@]}" build clinical-content-core > /tmp/e2e-build-clinical-content-core.log 2>&1 || { echo "build failed: clinical-content-core"; tail -30 /tmp/e2e-build-clinical-content-core.log | cut -c1-200; exit 1; }
+          "${dc[@]}" up -d --no-build --no-deps clinical-content-core
+          bash deploy/synthetic/readiness.sh --wait 300 clinical-content-core || { "${dc[@]}" logs --tail 40 --no-log-prefix clinical-content-core | cut -c1-240; exit 1; }
+      # The national list of examinations is not in the repository, so a new database holds none. Two invented rows stand in for it; an administrator then offers them (next steps).
+      - name: Put two examinations in the reference list (invented SYNTHETIC rows of this throw-away database)
+        run: |
+          set -euo pipefail
+          docker exec -i -u postgres medicuria-synthetic-postgres-1 psql -h /var/run/postgresql -d content_synthetic_test -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO medicuria_content.national_imaging_reference(ref_code,release_label,exam_en,exam_fr,modality,entry_kind,source_count,source_record_ids) VALUES
+           ('SYN-CXR','SYNTHETIC','Chest X-ray','Radiographie du thorax','Radiography','examination',1,ARRAY['SYNTHETIC-1']),
+           ('SYN-US','SYNTHETIC','Abdominal ultrasound','Échographie abdominale','Ultrasound','examination',1,ARRAY['SYNTHETIC-2']) ON CONFLICT DO NOTHING;
+          SQL
+      # Without the safety input registry no allergy answer and no prescription can be saved; without an approved list of priorities the priority of a
+      # signed triage is refused. Only these parts of the script are run: the rest is not used here.
+      - name: Prepare the safety input registry, the allergy terms and the triage priorities
+        continue-on-error: true
+        env:
+          MEDICURIA_SYNTHETIC_PG_CONTAINER: medicuria-synthetic-postgres-1
+        run: node deploy/synthetic/e2e/seed-demo-staff-config.mjs allergy triage
+      # The same script sets up imaging: the safety questions, and the examinations the doctor may choose.
+      # Missing laboratory tests, medicines, rules or stock are not hidden: the steps of the journey that need them then fail.
+      - name: Prepare the laboratory tests, the medicines, the prescribing rules, the release policy and the pharmacy stock
+        continue-on-error: true
+        run: node deploy/synthetic/e2e/seed-demo-clinical-config.mjs
+      # Laboratory tests, scans and medicines have a price, so that an outpatient pays them before the service.
+      - name: Prepare the prices of tests, scans and medicines (invented SYNTHETIC values)
+        continue-on-error: true
+        run: node deploy/synthetic/e2e/seed-demo-charge-tariff.mjs
+      # The bed the admitted patient of the visit is placed in.
+      - name: Prepare the wards and beds
+        continue-on-error: true
+        run: bash deploy/synthetic/init/create-demo-wards.sh "$DEMO_WEB_ORIGIN"
+      - name: Install browser driver
+        run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
+      - name: Run the training visits (EN desktop; reception, triage and consultation also in French at 375px)
+        timeout-minutes: 60
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
+          E2E_OUT: ${{ github.workspace }}/e2e-training-visit-results
+        run: node tests/e2e_training_visit_browser.cjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: e2e-training-visit-results
+          path: e2e-training-visit-results
+      - name: Tear down
+        if: always()
+        run: docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml --profile tools --profile needs-governed-config down -v --remove-orphans
+      - name: Explicit denial
+        if: always()
+        run: echo "Synthetic data and throw-away secrets only. Navigation evidence; no production, clinical or security acceptance is implied."

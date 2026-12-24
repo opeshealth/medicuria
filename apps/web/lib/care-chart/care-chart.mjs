@@ -87,7 +87,7 @@ export function medicationEntries(body,patient){
   if(rec&&status&&time(rec.occurredAt)!==null){
    out.push({key:"med:"+d.doseId,kind:"medication",status,title,at:rec.occurredAt,timeKind:"done",
     amount:amountOf(rec.doseValue,rec.doseUnitCode),route:str(rec.routeCode),site:str(rec.siteCode),actor:UUID.test(rec.actorId??"")?rec.actorId:null,
-    reason:str(rec.reasonCode)||str(rec.lateReasonCode),late:rec.entryMode==="LATE",encounter:null,scheduledAt:str(d.scheduledAt)||null});
+    reason:str(rec.reasonCode)||str(rec.lateReasonCode),late:rec.entryMode==="LATE"&&rec.givenLate!==true,givenLate:rec.givenLate===true,encounter:null,scheduledAt:str(d.scheduledAt)||null});
   }else if(!rec&&d.late===true&&time(d.scheduledAt)!==null){
    out.push({key:"med:"+d.doseId,kind:"medication",status:"missed",title,at:d.scheduledAt,timeKind:"scheduled",
     amount:amountOf(d.doseValue,d.unit?.code),route:str(d.route?.code),site:"",actor:null,reason:"",late:false,encounter:null,scheduledAt:d.scheduledAt});

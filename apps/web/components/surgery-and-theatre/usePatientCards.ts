@@ -1,4 +1,5 @@
 "use client";
+import {rememberPatientNumbers} from "../../lib/registry/patient-number.mjs";
 import {useEffect,useState} from "react";
 import {uuid} from "../../lib/clinical-bff";
 import {recordNumber} from "../../lib/registry/patient-search";
@@ -26,6 +27,7 @@ export function usePatientCards(patientRefs:string[]):Record<string,PatientCard>
      const r=await fetch("/api/registry/proxy/read/"+encodeURIComponent(id),{method:"GET",headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:controller.signal});
      if(r.status===200){
       const v=await r.json() as {patientId?:unknown;legalName?:unknown;dateOfBirth?:unknown;estimatedAgeYears?:unknown};
+      rememberPatientNumbers(v);
       const name=typeof v.legalName==="string"?v.legalName.trim().slice(0,120):"";
       const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?v.dateOfBirth:null;
       const age=Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;

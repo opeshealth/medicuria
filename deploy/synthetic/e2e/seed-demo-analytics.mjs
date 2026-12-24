@@ -8,7 +8,7 @@
 // Run: node deploy/synthetic/e2e/seed-demo-analytics.mjs
 import {signIn} from "./demo-session.mjs";
 
-const LABEL = "SYNTHETIC demo value - not approved for reporting";
+const LABEL = "not approved for reporting";
 const P = "/api/analytics/proxy/";
 let failed = 0, blocked = 0;
 function must(r, what) {
@@ -35,7 +35,7 @@ for (const s of sources) {
     const find = async () => must(await maker.get(P + "sources"), "list").find(x => x.sourceKey === s.sourceKey);
     let row = await find();
     if (row?.status === "VERIFIED") return "already verified";
-    if (!row) row = must(await maker.post(P + "sources", {...s, name: `${s.name} (${LABEL})`, ownerRef: "SYNTHETIC-DEMO analytics engineer", contractVersion: 1,
+    if (!row) row = must(await maker.post(P + "sources", {...s, name: `${s.name} (${LABEL})`, ownerRef: "Analytics engineer", contractVersion: 1,
       requiredFields: ["event_type"], maxLatenessMinutes: 43200, maxStalenessMinutes: 43200}), "register");
     else if (row.status === "SUSPENDED") row = must(await maker.post(`${P}sources/${row.id}/resubmission`, {expectedVersion: row.version, note: LABEL}), "resubmit");
     must(await checker.post(`${P}sources/${row.id}/verification`, {expectedVersion: row.version, approve: true, note: LABEL}), "verify");

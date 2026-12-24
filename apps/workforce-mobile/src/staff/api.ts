@@ -1,6 +1,9 @@
 /** Staff queue API on Medicuria clinical-core (consultation queue and points) through the mobile gateway. */
-import { ApiError, setToken } from '../api/client';
-import { mx, notYet, seg } from '../medicuria/gateway';
+import { ApiError, currentRequestLanguage, setToken } from '../api/client';
+import { afterSend } from '../drawn/wire/util';
+import type { WorkItem } from '../g5/api';
+import type { ConsultVisit } from '../g8/api';
+import { idempotencyKey, mx, notYet, seg } from '../medicuria/gateway';
 import { mockPresence, mockRooms } from './mocks';
 import type {
   Acuity, DoctorPresenceBody, DoctorQueueResponse, QueueEntry, RoomCard,
@@ -10,6 +13,7 @@ import type {
 import { USE_MOCKS } from '../medicuria/flags';
 export { USE_MOCKS };
 const delay = (ms = 300) => new Promise((r) => setTimeout(r, ms));
+const say = (en: string, fr: string) => (currentRequestLanguage() === 'fr' ? fr : en);
 
 export class TwoFactorRequired extends Error {}
 
@@ -56,11 +60,17 @@ export async function mxPoints(): Promise<MxPoint[]> {
 }
 export async function mxFindEntry(entryId: string): Promise<MxQueueRow> {
   const row = (await mxConsultQueue()).find((e) => e.entryId === entryId);
-  if (!row) throw new ApiError(404, 'This patient is no longer in your consultation queue.');
+  if (!row) throw new ApiError(404, say('This patient is no longer in your consultation queue.', 'Ce patient n’est plus dans votre file de consultation.'));
   return row;
 }
 export async function mxQueueAction(row: MxQueueRow, action: 'CALL' | 'NO_ANSWER' | 'START' | 'COMPLETE' | 'REMOVE', reason?: string): Promise<{ entryId: string; state: string; revision: number }> {
-  return mx.command('clinical', 'POST', `triage/consultation-queue/${seg(row.entryId)}`, { action, expectedRevision: row.revision, ...(reason ? { reason } : {}) });
+  return mx.command<{ entryId: string; state: string; revision: number }>('clinical', 'POST', `triage/consultation-queue/${seg(row.entryId)}`, { action, expectedRevision: row.revision, ...(reason ? { reason } : {}) }).catch((e: unknown) => {
+    // Only who started a consultation may finish it; the general words for a 409 would not say so.
+    if (e instanceof ApiError && (e.data as { code?: string } | null)?.code === 'started_by_colleague') {
+      throw new ApiError(e.status, say('A colleague started this consultation: they finish it, or you take it over on the hospital computer.', 'Un collègue a commencé cette consultation : il la termine, ou vous la reprenez sur l’ordinateur de l’hôpital.'), e.data);
+    }
+    throw e;
+  });
 }
 
 const COLOURS: Acuity[] = ['red', 'orange', 'yellow', 'green', 'blue'];
@@ -75,10 +85,17 @@ export const ticketOf = (r: MxQueueRow) => String(r.queueNumber ?? r.pointCode ?
  */
 export const rowLabel = (r: MxQueueRow) => {
   const sex = (r.administrativeSex ?? '').toUpperCase();
-  return [r.queueNumber != null ? `No. ${r.queueNumber}` : 'Patient', r.ageYears != null ? `${r.ageEstimated ? '~' : ''}${r.ageYears} y` : null,
+  return [r.queueNumber != null ? `${say('No.', 'N°')} ${r.queueNumber}` : 'Patient', r.ageYears != null ? `${r.ageEstimated ? '~' : ''}${r.ageYears} ${say('y', 'ans')}` : null,
     sex === 'FEMALE' ? 'F' : sex === 'MALE' ? 'M' : null].filter(Boolean).join(' · ');
 };
-export const pointRoom = (p: MxPoint): ServerRoom => ({ id: p.pointId, name: p.nameEn, door: p.code });
+export const pointRoom = (p: MxPoint): ServerRoom => ({ id: p.pointId, name: say(p.nameEn, p.nameFr || p.nameEn), door: p.code });
+
+/** The header of a patient in triage, from their line in the triage list: they have no consultation ticket yet, so there is none to read. */
+export const triageVisit = (w: WorkItem): ConsultVisit => ({
+  id: w.id, ticket: w.ticket || '—', status: w.status, chief_complaint: w.chief_complaint,
+  patient: { id: w.id.split('|')[0], full_name: w.patient_name, age: w.age ?? null, gender: w.gender ?? null },
+  acuity: w.acuity ? { colour: w.acuity, label: w.acuity_label ?? w.acuity } : null, vitals: null, pre_consult: null,
+});
 
 function toEntry(r: MxQueueRow): QueueEntry {
   return {
@@ -100,7 +117,7 @@ export async function getDoctorQueue(): Promise<DoctorQueueResponse> {
   }
   const [points, rows] = await Promise.all([mxPoints(), mxConsultQueue()]);
   const mine = points.find((p) => p.mine);
-  return { presence: { state: 'offline', label: 'Presence not available' }, room: mine ? pointRoom(mine) : null, entries: rows.map(toEntry) };
+  return { presence: { state: 'offline', label: say('Presence not available', 'Présence non disponible') }, room: mine ? pointRoom(mine) : null, entries: rows.map(toEntry) };
 }
 
 export async function sendPresence(): Promise<void> {
@@ -131,6 +148,15 @@ export async function getRooms(departmentId: string): Promise<RoomCard[]> {
   }));
 }
 
+/** Moves whose answer was lost: the hospital may have moved the patient, whose old ticket is then gone from every list. */
+const unanswered = new Map<string, { row: MxQueueRow; to: string; key: string }>();
+const WAITS_FOR: Record<string, [string, string]> = {
+  AWAITING_PAYMENT: ['the payment', 'le paiement'], AWAITING_VITALS: ['the vital signs', 'les constantes'], AWAITING_TRIAGE: ['the signed triage', 'le triage signé'],
+};
+/** 409 with the words in `data.message`, where the rooms screen reads them. */
+const cannotMove = (en: string, fr: string) => { const message = say(en, fr); return new ApiError(409, message, { message }); };
+
+/** One command: the service closes the ticket at the old point and opens it at the new one together, so the patient is never in no queue. */
 export async function transfer(queueId: string, consultPointId: number | string): Promise<TransferResponse> {
   if (USE_MOCKS) {
     await delay();
@@ -140,17 +166,38 @@ export async function transfer(queueId: string, consultPointId: number | string)
   }
   const [points, rows] = await Promise.all([mxPoints(), mxConsultQueue()]);
   const to = points.find((p) => p.pointId === String(consultPointId) && p.active);
-  if (!to) throw new ApiError(409, 'Room not available');
-  let row = rows.find((r) => r.entryId === queueId);
+  if (!to) throw cannotMove('This room is closed to new patients.', 'Cette salle ne prend plus de patients.');
+  const lost = unanswered.get(queueId);
+  let row = rows.find((r) => r.entryId === queueId) ?? lost?.row;
   if (!row) for (const p of points) {
     const found = (await mxConsultQueue(p.pointId).catch(() => [] as MxQueueRow[])).find((r) => r.entryId === queueId);
     if (found) { row = found; break; }
   }
-  if (!row) throw new ApiError(404, 'This patient is no longer in the queue.');
-  await mxQueueAction(row, 'REMOVE', `Moved to ${to.nameEn}`);
-  await mx.command('clinical', 'POST', 'triage/consultation-queue', {
-    patientId: row.patientId, source: 'TRIAGE', pointId: to.pointId,
-    ...(row.triageCaseId ? { triageCaseId: row.triageCaseId } : {}), ...(row.encounterId ? { encounterId: row.encounterId } : {}),
-  });
+  if (!row) throw cannotMove('This patient is no longer in the queue.', 'Ce patient n’est plus dans la file.');
+  const key = lost?.to === to.pointId ? lost.key : idempotencyKey();
+  let done: { entryId: string | null; state: string; pointId: string };
+  try {
+    done = await mx.command('clinical', 'POST', 'triage/consultation-queue', {
+      patientId: row.patientId, source: 'TRIAGE', pointId: to.pointId,
+      ...(row.triageCaseId ? { triageCaseId: row.triageCaseId } : {}), ...(row.encounterId ? { encounterId: row.encounterId } : {}),
+    }, key);
+  } catch (e) {
+    if (!(e instanceof ApiError)) throw e;
+    if (afterSend(e.status) !== 'refused') { unanswered.set(queueId, { row, to: to.pointId, key }); throw e; }
+    unanswered.delete(queueId);
+    if (e.status !== 409) throw e;
+    const code = (e.data as { code?: string } | null)?.code;
+    if (code === 'in_consultation') throw cannotMove('This patient is in consultation and cannot be moved.', 'Ce patient est en consultation et ne peut pas être déplacé.');
+    if (code === 'already_consulted') throw cannotMove('A doctor has already seen this patient.', 'Un médecin a déjà vu ce patient.');
+    if (code === 'point_inactive') throw cannotMove('This room is closed to new patients.', 'Cette salle ne prend plus de patients.');
+    throw cannotMove('The queue changed in the meantime. Look at the list, then try again.', 'La file a changé entre-temps. Regardez la liste, puis réessayez.');
+  }
+  unanswered.delete(queueId);
+  // Accepted but held: the ticket stays where it is until the reason clears.
+  if (!done.entryId) {
+    const why = WAITS_FOR[done.state] ?? ['a check', 'une vérification'];
+    throw cannotMove(`Not moved yet: the hospital is waiting for ${why[0]}. The patient keeps their place and moves to ${to.nameEn} after that.`,
+      `Pas encore déplacé : l’hôpital attend ${why[1]}. Le patient garde sa place et passera ensuite à ${to.nameFr || to.nameEn}.`);
+  }
   return { message: 'Moved', consult_point: pointRoom(to) };
 }

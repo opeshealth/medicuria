@@ -56,6 +56,22 @@ class M32HttpConsentEvidencePortTest {
   assertTrue(port().evaluate(ACTOR,P,"note.read",NOW).isEmpty());
   assertEquals(0,evaluateCalls.get());
  }
+ /** The care line and an older line for the same capability: either may allow, and a refusal by the patient ends the question. */
+ @Test void severalLinesAreAskedInOrderAndARefusalStopsThem()throws Exception{
+  var f=Files.createTempFile("m32",".txt");
+  Files.writeString(f,"note.read|CARE|CARE_TEAM|READ\nnote.read|SYNTHETIC_P|SYNTHETIC_R|READ\n");
+  URI base=URI.create("http://127.0.0.1:"+server.getAddress().getPort());
+  var p=new M32HttpConsentEvidencePort(base,base.resolve("/token"),"client","secret-value","aud",M32HttpConsentEvidencePort.loadPolicy(f),HttpClient.newHttpClient());
+  assertTrue(p.evaluate(ACTOR,P,"note.read",NOW).isPresent());
+  assertEquals("subject="+P+"&purpose=CARE&recipient=CARE_TEAM&operation=READ",lastQuery);assertEquals(1,evaluateCalls.get());
+  answer="{\"allowed\":false,\"blocked\":false}";
+  assertTrue(p.evaluate(ACTOR,P,"note.read",NOW).isEmpty());
+  assertEquals("subject="+P+"&purpose=SYNTHETIC_P&recipient=SYNTHETIC_R&operation=READ",lastQuery);assertEquals(3,evaluateCalls.get());
+  answer="{\"allowed\":false,\"blocked\":true}";
+  assertTrue(p.evaluate(ACTOR,P,"note.read",NOW).isEmpty());assertEquals(4,evaluateCalls.get(),"the older line is not asked after a refusal");
+  Files.writeString(f,"note.read|CARE|CARE_TEAM|READ\nnote.read|CARE|CARE_TEAM|READ\n");
+  assertThrows(IOException.class,()->M32HttpConsentEvidencePort.loadPolicy(f),"the same line twice");
+ }
  @Test void failuresAreRefusals()throws Exception{
   evaluateStatus=500;
   assertTrue(port().evaluate(ACTOR,P,"patient.demographics",NOW).isEmpty());

@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /** M05 registry over real HTTP and a real PostgreSQL 18.6 as the restricted runtime role. Synthetic people only. */
 final class PractitionerRegistryPgIntegrationTest {
  private final UUID cell=UUID.randomUUID(),tenant=UUID.randomUUID(),fac=UUID.randomUUID(),fac2=UUID.randomUUID();
- private final UUID clerk=UUID.randomUUID(),verifier=UUID.randomUUID(),granter=UUID.randomUUID(),doctor=UUID.randomUUID(),other=UUID.randomUUID();
+ private final UUID clerk=UUID.randomUUID(),verifier=UUID.randomUUID(),granter=UUID.randomUUID(),administrator=UUID.randomUUID(),doctor=UUID.randomUUID(),other=UUID.randomUUID();
  private HttpServer server;private URI base;private final HttpClient client=HttpClient.newHttpClient();private KeyPair key;
  private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_CC_PG_TEST")));}
  private static Connection admin()throws SQLException{return DriverManager.getConnection(System.getenv("MEDICURIA_CC_TEST_ADMIN_JDBC_URL"),System.getenv("MEDICURIA_CC_TEST_ADMIN_USER"),System.getenv("MEDICURIA_CC_TEST_ADMIN_PASSWORD"));}
@@ -35,7 +35,7 @@ final class PractitionerRegistryPgIntegrationTest {
    for(UUID f:List.of(fac,fac2))exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",tenant,cell,f,"P-"+f);
   }
   key=KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
-  Map<UUID,Set<String>> caps=Map.of(clerk,Set.of("authority:record","authority:read"),verifier,Set.of("authority:verify","authority:read","authority:record"),granter,Set.of("authority:grant","authority:read"),
+  Map<UUID,Set<String>> caps=Map.of(clerk,Set.of("authority:record","authority:read"),verifier,Set.of("authority:verify","authority:read","authority:record"),granter,Set.of("authority:grant","authority:read"),administrator,Set.of("consultation:manage"),
    doctor,Set.of("authority:verify","authority:record","encounter:read"),other,Set.of("authority:record","authority:read","authority:verify"));
   var actors=new HashMap<String,UUID>();caps.keySet().forEach(a->actors.put(tok(a),a));Instant now=Instant.now();
   var session=new TrustedSessionAdmission(t->{UUID a=actors.get(t);return a==null?Optional.empty():Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer","medicuria-tests",a,tenant,a.equals(other)?fac2:fac,now.minusSeconds(60),now.plusSeconds(600),true,false));},
@@ -110,6 +110,79 @@ final class PractitionerRegistryPgIntegrationTest {
     try(Connection c=admin()){assertThrows(SQLException.class,()->exec(c,sql,credential),sql);}
    try(Connection c=scoped(who(granter)).open()){assertThrows(SQLException.class,()->exec(c,"INSERT INTO professional_authority_grants(tenant_id,facility_id,grant_id,command_id,practitioner_id,privilege_code,evidence_ref,valid_from,granted_by,granted_at) VALUES(?,?,?,?,?,'SYNTHETIC_SIGN','direct/synthetic-01',now(),?,now())",
      tenant,fac,UUID.randomUUID(),UUID.randomUUID(),doctor,granter));}
+  }finally{server.stop(0);}
+ }
+ /** 22 Dec 2026: whoever staffs the consultation points makes the register entry (a name and a profession) and nothing else of the register. */
+ @Test void theOneWhoStaffsTheRoomsMakesTheEntryAndNoCredential()throws Exception{
+  ready();start();try{
+   String p=person();
+   expect(201,null,call("POST","practitioners",administrator,p));expect(200,null,call("POST","practitioners",administrator,p));
+   expect(409,"conflict",call("POST","practitioners",administrator,person()));
+   assertEquals(1,count("SELECT count(*) FROM practitioner_registry WHERE tenant_id=? AND practitioner_id=? AND recorded_by=?",tenant,doctor,administrator));
+   assertEquals(1,count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND aggregate_id=? AND event_type='authority.practitioner_recorded'",tenant,doctor));
+   assertEquals(1,count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND actor_id=? AND operation='authority.practitioner.record' AND outcome='OK'",tenant,administrator));
+   expect(403,"self_record_refused",call("POST","practitioners",administrator,person().replace(doctor.toString(),administrator.toString())));
+   expect(403,"permission_denied",call("POST","practitioners/"+doctor+"/credentials",administrator,credential("LIC-9",null)));
+   expect(403,"permission_denied",call("GET","practitioners/"+doctor,administrator,null));
+   assertEquals(0,count("SELECT count(*) FROM practitioner_credentials WHERE tenant_id=?",tenant));
+   assertEquals(0,count("SELECT count(*) FROM professional_authority_grants WHERE tenant_id=?",tenant));
+  }finally{server.stop(0);}
+ }
+ private static String jobSetting(UUID command,long expected,boolean on){return "{\"commandId\":\""+command+"\",\"expectedVersion\":"+expected+",\"workByJobAllowed\":"+on+",\"reasonCode\":\"HOSPITAL_POLICY\"}";}
+ /** V1214: off until a hospital switches it on; then the job right signs, listed as not verified; a withdrawn or rejected entry and another person never do. */
+ @Test void workByJobIsOffByDefaultAuditedAndNeverOutranksTheRegister()throws Exception{
+  ready();start();try{
+   SigningAuthorityGate gate=new SigningAuthorityGate(){
+    @Override public boolean maySign(TrustedAccessContext a,UUID p,String c,Instant t){return new ProfessionalAuthorityJdbc(scoped(a)).maySign(a,p,c,t);}};
+   var signer=who(doctor,"note.sign");
+   assertTrue(gate.maySign(signer,doctor,"SYNTHETIC_SIGN",Instant.now()),"V1219: the job right signs unless the hospital asks for the registration first");
+   try(Connection on=admin()){exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'note.registration_before_signing',1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",tenant,fac);}
+   assertFalse(gate.maySign(signer,doctor,"SYNTHETIC_SIGN",Instant.now()),"registration first, and no setting row means off");
+   var before=call("GET","authority-settings",clerk,null);expect(200,"workByJobAllowed",before);assertTrue(before.body().contains("\"version\":0")&&before.body().contains("\"workByJobAllowed\":false"),before.body());
+   expect(403,"permission_denied",call("POST","authority-settings",clerk,jobSetting(UUID.randomUUID(),0,true)));
+   var self=who(granter,"authority:grant","lab:verify");
+   assertEquals("self_grant_refused",assertThrows(PractitionerRegistryJdbc.Refused.class,()->new PractitionerRegistryJdbc(scoped(self)).changeWorkByJob(self,UUID.randomUUID(),0,true,"HOSPITAL_POLICY")).code());
+   UUID command=UUID.randomUUID();
+   expect(200,"workByJobAllowed",call("POST","authority-settings",granter,jobSetting(command,0,true)));
+   expect(200,"workByJobAllowed",call("POST","authority-settings",granter,jobSetting(command,0,true)));
+   expect(409,"conflict",call("POST","authority-settings",granter,jobSetting(UUID.randomUUID(),0,false)));
+   assertEquals(1,count("SELECT count(*) FROM professional_authority_settings WHERE facility_id=?",fac),"a retry makes no second version");
+   assertEquals(1,count("SELECT count(*) FROM safety_command_audit WHERE command_id=? AND operation='authority.work_by_job.change' AND detail_code='switched_on'",command));
+   assertTrue(gate.maySign(signer,doctor,"SYNTHETIC_SIGN",Instant.now()));
+   assertFalse(gate.maySign(who(doctor),doctor,"SYNTHETIC_SIGN",Instant.now()),"without the job right nothing opens");
+   assertFalse(gate.maySign(signer,clerk,"SYNTHETIC_SIGN",Instant.now()),"only the signed-in person");
+   // it creates no registration, credential, privilege or attestation
+   assertEquals(0,count("SELECT (SELECT count(*) FROM practitioner_registry WHERE practitioner_id=?)+(SELECT count(*) FROM professional_authority_grants WHERE practitioner_id=?)",doctor,doctor));
+   expect(409,"no_current_privilege",call("POST","signing-attestation",doctor,"{}"));
+   // the list cannot be forged or edited
+   try(Connection c=scoped(who(clerk)).open()){assertThrows(SQLException.class,()->exec(c,"INSERT INTO professional_authority_job_uses(tenant_id,facility_id,practitioner_id,privilege_codes,operation,setting_version) VALUES(?,?,?,ARRAY['SYNTHETIC_SIGN'],'note.signature',1)",tenant,fac,doctor));}
+   try(Connection c=admin()){assertThrows(SQLException.class,()->exec(c,"UPDATE professional_authority_settings SET work_by_job=false WHERE facility_id=?",fac));}
+   // the register has spoken: a withdrawn credential closes the way by job too
+   UUID credential;try(Connection c=admin()){credential=CredentialSeed.verified(c,tenant,fac,doctor);}
+   grant(credential,null);assertTrue(gate.maySign(signer,doctor,"SYNTHETIC_SIGN",Instant.now()));
+   expect(200,null,call("POST","practitioner-credentials/"+credential+"/revocation",verifier,"{\"reasonCode\":\"LICENCE_WITHDRAWN\"}"));
+   assertFalse(gate.maySign(signer,doctor,"SYNTHETIC_SIGN",Instant.now()));
+   assertTrue(call("GET","authority-settings",other,null).body().contains("\"version\":0"),"another facility is not affected");
+  }finally{server.stop(0);}
+ }
+ /** The hospital director's narrow right: this one setting on and off, never a privilege for a person, and never for one's own gain. */
+ @Test void theNarrowRightChangesOnlyTheWorkByJobSetting()throws Exception{
+  ready();start();try{
+  UUID person=UUID.randomUUID();var director=who(person,"authority:work_by_job");var registry=new PractitionerRegistryJdbc(scoped(director));
+  var before=registry.workByJob(director);assertEquals(false,before.get("workByJobAllowed"));assertEquals(true,before.get("mayChange"));assertEquals(true,before.get("mayTurnOn"));
+  assertEquals(true,registry.changeWorkByJob(director,UUID.randomUUID(),0,true,"HOSPITAL_POLICY").get("workByJobAllowed"));
+  var on=registry.workByJob(director);assertEquals("HOSPITAL_POLICY",on.get("reasonCode"));assertEquals(person.toString(),on.get("changedBy"));
+  assertEquals(false,registry.changeWorkByJob(director,UUID.randomUUID(),1,false,"SAFETY_REVIEW").get("workByJobAllowed"));
+  assertEquals(2,count("SELECT count(*) FROM safety_command_audit WHERE actor_id=? AND operation='authority.work_by_job.change'",person));
+  // nothing wider: no register, no privilege for a person
+  assertEquals("permission_denied",assertThrows(PractitionerRegistryJdbc.Refused.class,()->registry.list(director)).code());
+  assertThrows(RuntimeException.class,()->new ProfessionalAuthorityJdbc(scoped(director)).grant(director,UUID.randomUUID(),new ProfessionalAuthorityJdbc.Grant(doctor,"SYNTHETIC_SIGN","committee/synthetic-01",Instant.now().minusSeconds(60),null,UUID.randomUUID()),Instant.now()));
+  assertEquals(0,count("SELECT count(*) FROM professional_authority_grants WHERE granted_by=?",person));
+  // the own-gain refusal is the same as for authority:grant, and a reader without either right changes nothing
+  var gains=who(person,"authority:work_by_job","note.sign");
+  assertEquals(false,new PractitionerRegistryJdbc(scoped(gains)).workByJob(gains).get("mayTurnOn"));
+  assertEquals("self_grant_refused",assertThrows(PractitionerRegistryJdbc.Refused.class,()->new PractitionerRegistryJdbc(scoped(gains)).changeWorkByJob(gains,UUID.randomUUID(),2,true,"HOSPITAL_POLICY")).code());
+  var reader=who(clerk,"authority:read");assertEquals(false,new PractitionerRegistryJdbc(scoped(reader)).workByJob(reader).get("mayChange"));
   }finally{server.stop(0);}
  }
  @Test void theAttestationNamesOnlyTheCallersCurrentPrivilegesForOneMinute()throws Exception{

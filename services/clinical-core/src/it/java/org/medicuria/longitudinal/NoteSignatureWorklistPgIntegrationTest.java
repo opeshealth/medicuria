@@ -166,8 +166,9 @@ final class NoteSignatureWorklistPgIntegrationTest {
    while(r.next()){columns.add(r.getString(1));if(r.getString(2).contains("char")||r.getString(2).equals("text"))assertTrue(Set.of("kind","status").contains(r.getString(1)),r.getString(1));}
   }
   // V513 added the note status code, signer, signature time and second-review stamp: identifiers, codes and times, no note text.
+  // The author, the first time written and the document number came later: again an identifier, a time and a number.
   assertEquals(Set.of("tenant_id","facility_id","patient_id","encounter_id","note_id","awaiting_actor","kind","revision","updated_at",
-   "status","signer_id","signed_at","second_review_required"),columns);
+   "status","signer_id","signed_at","second_review_required","author_id","first_written_at","document_number"),columns);
   try(Connection c=admin()){
    assertEquals("23514",assertThrows(SQLException.class,()->exec(c,"INSERT INTO note_signature_worklist_index(tenant_id,facility_id,patient_id,encounter_id,note_id,awaiting_actor,kind,revision,updated_at) VALUES(?,?,?,?,?,?,'free text',0,now())",scope.tenant(),scope.facility(),scope.patient(),scope.encounter(),UUID.randomUUID(),AUTHOR)).getSQLState());
   }

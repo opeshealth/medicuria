@@ -32,7 +32,7 @@ public final class BloodDonorStore {
  public record Correction(UUID commandId,long expectedVersion,String name,String telephone,String sex,Integer ageYears,BigDecimal haemoglobinGdl,String screeningAnswers,String reason){}
  public record DonorView(UUID donorId,String donorRef,String name,String sex,int ageYears,String telephone,String screeningAnswers,
   BigDecimal haemoglobinGdl,String status,String bagRef,String deferralReason,Integer minAgeYears,Integer maxAgeYears,BigDecimal minHaemoglobinGdl,
-  long version,UUID registeredBy,Instant createdAt,Instant updatedAt){}
+  long version,UUID registeredBy,Instant createdAt,Instant updatedAt,boolean bagInUnits){}
  private final JdbcTemplate jdbc;
  private final TransactionTemplate tx;
  private final JsonMapper json;
@@ -50,12 +50,16 @@ public final class BloodDonorStore {
   }));
  }
  private static final String COLS="donor_id,donor_ref,display_name,sex,age_years,telephone,screening_answers,haemoglobin_g_dl,status,bag_ref,deferral_reason,"
-  +"min_age_years,max_age_years,min_haemoglobin_g_dl,version,registered_by,created_at,updated_at";
+  +"min_age_years,max_age_years,min_haemoglobin_g_dl,version,registered_by,created_at,updated_at,"
+  // The donor's bag is already a unit of the blood bank (received under its own number or with it as origin).
+  +"(blood_donors.bag_ref IS NOT NULL AND EXISTS(SELECT 1 FROM medicuria_operations.blood_units u WHERE u.cell_id=blood_donors.cell_id AND u.facility_id=blood_donors.facility_id"
+  +" AND (u.unit_ref=blood_donors.bag_ref OR u.origin_ref=blood_donors.bag_ref))) AS bag_in_units";
  private static DonorView row(ResultSet rs,int n)throws SQLException{
   return new DonorView(rs.getObject("donor_id",UUID.class),rs.getString("donor_ref"),rs.getString("display_name"),rs.getString("sex"),rs.getInt("age_years"),
    rs.getString("telephone"),rs.getString("screening_answers"),rs.getBigDecimal("haemoglobin_g_dl"),rs.getString("status"),rs.getString("bag_ref"),
    rs.getString("deferral_reason"),(Integer)rs.getObject("min_age_years"),(Integer)rs.getObject("max_age_years"),rs.getBigDecimal("min_haemoglobin_g_dl"),
-   rs.getLong("version"),rs.getObject("registered_by",UUID.class),rs.getTimestamp("created_at").toInstant(),rs.getTimestamp("updated_at").toInstant());
+   rs.getLong("version"),rs.getObject("registered_by",UUID.class),rs.getTimestamp("created_at").toInstant(),rs.getTimestamp("updated_at").toInstant(),
+   rs.getBoolean("bag_in_units"));
  }
  private DonorView one(OperationWorkflow.Actor a,UUID id){
   var l=jdbc.query("SELECT "+COLS+" FROM medicuria_operations.blood_donors WHERE cell_id=? AND facility_id=? AND donor_id=?",BloodDonorStore::row,a.cell(),a.facility(),id);
@@ -74,7 +78,7 @@ public final class BloodDonorStore {
    return new DonorView(d.donorId(),d.donorRef(),f.getOrDefault("NAME",d.name()),f.getOrDefault("SEX",d.sex()),f.containsKey("AGE")?Integer.parseInt(f.get("AGE")):d.ageYears(),
     f.containsKey("TELEPHONE")?f.get("TELEPHONE"):d.telephone(),f.getOrDefault("SCREENING_ANSWERS",d.screeningAnswers()),
     f.containsKey("HAEMOGLOBIN")?new BigDecimal(f.get("HAEMOGLOBIN")):d.haemoglobinGdl(),d.status(),d.bagRef(),d.deferralReason(),d.minAgeYears(),d.maxAgeYears(),
-    d.minHaemoglobinGdl(),d.version(),d.registeredBy(),d.createdAt(),d.updatedAt());}).toList();
+    d.minHaemoglobinGdl(),d.version(),d.registeredBy(),d.createdAt(),d.updatedAt(),d.bagInUnits());}).toList();
  }
  private void event(OperationWorkflow.Actor a,UUID id,long version,String action,UUID cmd){
   UUID evt=UUID.randomUUID();
@@ -120,12 +124,19 @@ public final class BloodDonorStore {
   });
  }
 
- public List<DonorView> list(OperationWorkflow.Actor a,String status,int limit){
+ public List<DonorView> list(OperationWorkflow.Actor a,String status,int limit){return list(a,status,limit,false);}
+ /** awaitingIntake: only collected bags that the blood bank has not received as a unit yet, oldest first (the intake page's incoming work). */
+ public List<DonorView> list(OperationWorkflow.Actor a,String status,int limit,boolean awaitingIntake){return list(a,status,limit,awaitingIntake,0);}
+ /** The same list read from a later page (offset), so callers can read every donor instead of the first page only. */
+ public List<DonorView> list(OperationWorkflow.Actor a,String status,int limit,boolean awaitingIntake,int offset){
   a.require("m15:read");
   if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
+  if(offset<0)throw new WorkflowViolation("invalid_limit");
   if(status!=null&&!Set.of("REGISTERED","ELIGIBLE","COLLECTED","DEFERRED").contains(status))throw new WorkflowViolation("invalid_blood_donor");
   return scoped(a,()->corrected(a,jdbc.query("SELECT "+COLS+" FROM medicuria_operations.blood_donors WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?::text)"
-   +" ORDER BY created_at DESC,donor_id DESC LIMIT ?",BloodDonorStore::row,a.cell(),a.facility(),status,status,limit)));
+   +(awaitingIntake?" AND status='COLLECTED' AND NOT EXISTS(SELECT 1 FROM medicuria_operations.blood_units u WHERE u.cell_id=blood_donors.cell_id AND u.facility_id=blood_donors.facility_id"
+    +" AND (u.unit_ref=blood_donors.bag_ref OR u.origin_ref=blood_donors.bag_ref)) ORDER BY created_at,donor_id LIMIT ? OFFSET ?"
+    :" ORDER BY created_at DESC,donor_id DESC LIMIT ? OFFSET ?"),BloodDonorStore::row,a.cell(),a.facility(),status,status,limit,offset)));
  }
 
  /** ELIGIBLE (inside the facility limits, else refused with donor_not_eligible), COLLECT (needs a bag number) or DEFER (needs a reason). */

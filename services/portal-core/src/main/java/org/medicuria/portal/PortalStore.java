@@ -23,7 +23,7 @@ import static org.medicuria.portal.Rules.*;
 public class PortalStore {
  public record Reply(int status,Object body){}
  private static final Set<String> TABLES=Set.of("config_values","accounts","proxy_grants",
-  "result_releases","correction_requests","appointment_requests","message_threads","patient_preferences","proxy_requests","profile_requests");
+  "result_releases","correction_requests","appointment_requests","message_threads","patient_preferences","proxy_requests","profile_requests","record_copy_requests");
  private final JdbcTemplate jdbc;
  private final JsonMapper json;
  private final Clock clock;
@@ -369,11 +369,35 @@ public class PortalStore {
    return out;
   });
  }
+ /** Hospital setting m18.deathClosesAccess (registers/facility-settings.d/portal-admin.json). */
+ private volatile boolean deathClosesAccess=true;
+ @Value("${medicuria.portal.settings.death-closes-access:true}")
+ public void deathClosesAccess(boolean on){this.deathClosesAccess=on;}
+ /** Accounts and grants stay as they are, so a mark taken back opens the same access again without anybody rebuilding it. */
+ public Reply markDeath(Actor actor,UUID key,DeathMark m){
+  actor.require("m18:death_mark");
+  if(m==null)throw new Problem("invalid_reference");
+  return command(actor,key,"DEATH_MARK",m,()->{
+   int added=jdbc.update("INSERT INTO medicuria_portal.subject_death_marks(cell_id,facility_id,subject_ref,revision,deceased,source_event_id,recorded_by) "+
+    "VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",actor.cell(),actor.facility(),m.patientRef(),m.revision(),m.deceased(),m.sourceEventId(),actor.id());
+   if(added==1)event(actor,key,"subject",m.patientRef(),m.deceased()?"DEATH_MARKED":"DEATH_MARK_CORRECTED",m.revision());
+   return new Reply(200,Map.of("status","RECORDED"));
+  });
+ }
+ /** Inside the caller's scoped transaction. */
+ boolean closedByDeath(Actor actor,UUID subject){
+  if(!deathClosesAccess||subject==null)return false;
+  return jdbc.queryForList("SELECT deceased FROM medicuria_portal.subject_death_marks WHERE cell_id=? AND facility_id=? AND subject_ref=? "+
+   "ORDER BY revision DESC LIMIT 1",Boolean.class,actor.cell(),actor.facility(),subject).contains(Boolean.TRUE);
+ }
  String decide(Actor actor,UUID acting,UUID subject,String scope,String resourceRef){
   var accounts=jdbc.queryForList("SELECT subject_ref,status FROM medicuria_portal.accounts "+
    "WHERE cell_id=? AND facility_id=? AND id=?",actor.cell(),actor.facility(),acting);
   if(accounts.isEmpty())return "ACCOUNT_NOT_FOUND";
   if(!"ACTIVE".equals(accounts.get(0).get("status")))return "ACCOUNT_NOT_ACTIVE";
+  // The account of a person who died is used by nobody, also not to act for a child; and nobody acts for a person who died.
+  UUID holder=(UUID)accounts.get(0).get("subject_ref");
+  if(closedByDeath(actor,holder)||!subject.equals(holder)&&closedByDeath(actor,subject))return "SUBJECT_DECEASED";
   if(!subject.equals(accounts.get(0).get("subject_ref"))){
    var grants=jdbc.queryForList("SELECT status,effective_at,expires_at,scopes::text AS scopes "+
     "FROM medicuria_portal.proxy_grants WHERE cell_id=? AND facility_id=? AND proxy_account_id=? "+

@@ -9,7 +9,7 @@ import {RegisterScreen} from "./RegisterApp";
 
 export function DrawnOrClassic({id,children}:{id:string;children:ReactNode}){
  const classic=useSearchParams().get("classic")==="1";
- return classic?<>{children}</>:<RegisterScreen id={id}/>;
+ return classic?<>{children}</>:<div data-screen-id={screenOf(id)} style={{display:"contents"}}><RegisterScreen id={id}/></div>;
 }
 
 /** The drawing's register that a staff catalogue screen stands for. */
@@ -19,3 +19,5 @@ export const CATALOGUE_REGISTER:Record<string,string>={
  "M16-S01":"rworklist","M16-S02":"rprep","M16-S03":"raccept","M16-S04":"rhandover","M16-S05":"rfollow",
  "M25-S01":"board","M25-S02":"trequest","M25-S03":"assign","M25-S04":"trips","M25-S05":"exceptions",
 };
+/** The catalogue screen a register is shown for, so the drawn page carries the same data-screen-id mark as every other screen. */
+const screenOf=(id:string)=>Object.keys(CATALOGUE_REGISTER).find(screen=>CATALOGUE_REGISTER[screen]===id);

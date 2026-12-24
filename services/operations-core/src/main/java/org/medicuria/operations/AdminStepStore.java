@@ -20,7 +20,8 @@ import tools.jackson.databind.json.JsonMapper;
  * required, the drawn fields it keeps, whether the person whose record it is may not do it (self-review), and whether it confirms an earlier
  * step by a second person (a facility setting, off by default). One transaction writes the step (append-only) and its outbox row.
  * A record's drawn state is the state of its latest step; before any step here, the caller states the state its own module shows, and that
- * state must be one the step starts from. Reading needs m31:read, recording a step m31:amend.
+ * state must be one the step starts from. Reading needs m31:read (the access reviews: m31:read or m33:read, the right that shows who has access);
+ * recording a step needs m31:amend.
  */
 @Service
 public final class AdminStepStore {
@@ -83,7 +84,7 @@ public final class AdminStepStore {
 
  /** Every step of a register, newest first (at most 500): the page overlays each record's latest state and adds started records. */
  public List<StepView> steps(OperationWorkflow.Actor a,String register){
-  a.require("m31:read");
+  if(!("reviews".equals(register)&&a.permissions().contains("m33:read")))a.require("m31:read");
   if(!CATALOGUE.containsKey(register))throw new WorkflowViolation("not_found");
   return scoped(a.cell(),a.facility(),()->jdbc.query("SELECT "+COLS+" FROM medicuria_operations.admin_register_steps WHERE cell_id=? AND facility_id=? "+
    "AND register_code=? ORDER BY recorded_at DESC,step_id LIMIT 500",(rs,n)->view(rs,false),a.cell(),a.facility(),register));

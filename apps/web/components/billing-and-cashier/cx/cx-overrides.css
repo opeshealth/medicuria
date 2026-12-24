@@ -353,8 +353,7 @@
     }
 }
 
-/* print: only the receipt sheet (the drawing's .rsheet rule hides the page inside .dw-1; the app shell around it is hidden here) */
-@media print{body *{visibility:hidden!important}.dw-1 .rsheet,.dw-1 .rsheet *{visibility:visible!important}.dw-1 .rsheet{position:fixed;left:0;top:0}}
+/* print: components/print/page-print-css.ts decides what is printed: the open preview, the open receipt sheet, or the page itself */
 
 /* focus: a visible 2px ring (the drawing's 1px outline is too thin for AGENTS section 6) */
 .dw-1 :focus-visible{outline:2px solid var(--focus)!important;outline-offset:2px}
@@ -376,3 +375,12 @@
 @media (min-width:701px){.dw-1 .cx-home .cx-kpi{height:72px;box-sizing:border-box}}
 .dw-1 .cx-tb td .button-primary,.dw-1 .cx-tb td .button-secondary{white-space:nowrap}
 .dw-1 .cx-tb td .cx-cat svg{width:14px;height:14px}
+/* A form field that searches a long list on the service: the words, the matches, and how many there are. */
+.dw-1 .cx-fields .cx-find {
+    display: flex;
+    flex-direction: column;
+    gap: 4px
+}
+.dw-1 .cx-fields .cx-find small {
+    color: var(--muted)
+}

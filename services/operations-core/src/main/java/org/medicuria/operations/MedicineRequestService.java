@@ -60,15 +60,15 @@ public final class MedicineRequestService {
  }
 
  /** scope=mine: the requests of the person's own units. scope=queue: every request, those waiting first, for the stock office. */
- public List<Map<String, Object>> list(OperationWorkflow.Actor a, String scope, int limit) {
+ public List<Map<String, Object>> list(OperationWorkflow.Actor a, String scope, int limit, int offset) {
   boolean queue = "queue".equals(scope);
   if (!queue && !"mine".equals(scope)) throw invalid();
-  if (limit < 1 || limit > 200) throw new WorkflowViolation("invalid_limit");
+  StockRequestService.paged(limit, offset);
   if (queue) StockRequestService.requireOffice(a); else a.require("m22:request");
-  String order = "ORDER BY (status<>'WAITING'),requested_at DESC,request_no DESC LIMIT ?";
-  return store.scoped(a, () -> queue ? jdbc.queryForList(COLS + order, a.cell(), a.facility(), limit)
+  String order = "ORDER BY (status<>'WAITING'),requested_at DESC,request_no DESC LIMIT ? OFFSET ?";
+  return store.scoped(a, () -> queue ? jdbc.queryForList(COLS + order, a.cell(), a.facility(), limit, offset)
     : jdbc.queryForList(COLS + "AND unit_code IN (SELECT m.unit_code FROM medicuria_operations.stock_request_unit_members m "
-      + "WHERE m.cell_id=? AND m.facility_id=? AND m.actor_id=?) " + order, a.cell(), a.facility(), a.cell(), a.facility(), a.actor(), limit));
+      + "WHERE m.cell_id=? AND m.facility_id=? AND m.actor_id=?) " + order, a.cell(), a.facility(), a.cell(), a.facility(), a.actor(), limit, offset));
  }
 
  /** The pharmacy asks: one medicine and a quantity, as drawn. */

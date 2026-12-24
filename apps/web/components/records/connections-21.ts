@@ -2,6 +2,7 @@
  * What each register of drawing 21 reads and which steps its service accepts. A register with no service call that lists its records has no
  * `list`: the screen draws it and says "Not connected" with the reason written here. Nothing is invented.
  */
+import {shortCode} from "../../lib/registry/patient-number.mjs";
 import {bff} from "../../lib/clinical-bff";
 import {api as scheduling,type Row as SchedRow} from "../../lib/scheduling/client";
 import {BLOCK_REASONS} from "../../lib/scheduling/reason-codes";
@@ -9,13 +10,13 @@ import {MERGE_DECISION_REASONS} from "../../lib/registry/governed-codes";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {bi} from "../support-clinics/register/text";
+import {mayRead} from "../../lib/app-shell/viewer-access";
 import {phaseOf,codeWords,day,http,type Http} from "../support-clinics/register/http";
 import type {ActResult,Both,Conn,Conns,FieldDef,ListResult,Row,SettingToggle} from "../support-clinics/register/types";
-import {showTime} from "../../lib/facility-profile";
+import {showTime,facilityZone} from "../../lib/facility-profile";
 
 const b=(en:string,fr:string):Both=>[en,fr];
 const link=(id:string)=>{try{return screenPath(id);}catch{return undefined;}};
-const none=(why:Both,actWhy:Both,l?:string):Conn=>({why,actWhy,link:l?link(l):undefined});
 
 /* ---------- patient registry: the merge queue ---------- */
 type Queue={merges:{requestId:string;sourcePatientId:string;targetPatientId:string;evidenceRef:string;requestedAt:string}[];unmerges?:unknown[]};
@@ -36,8 +37,8 @@ const merges:Conn={
   if(signal?.aborted)return {ok:false,phase:"unavailable"};
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.merges))return {ok:false,phase:"unavailable"};
-  return {ok:true,rows:r.data.merges.map(m=>({id:m.requestId,ref:recordNumber(m.requestId),patientRef:m.targetPatientId,state:"PENDING",at:m.requestedAt,
-   values:{f0:"",f1:recordNumber(m.sourcePatientId),f2:m.evidenceRef}}))};
+  return {ok:true,rows:r.data.merges.map(m=>({id:m.requestId,ref:shortCode(m.requestId),patientRef:m.targetPatientId,state:"PENDING",at:m.requestedAt,
+   values:{f0:recordNumber(m.targetPatientId),f1:recordNumber(m.sourcePatientId),f2:m.evidenceRef}}))};
  },
  acts:{a0:decide(true),a1:decide(false)},
 };
@@ -55,7 +56,8 @@ async function pages(route:string,signal?:AbortSignal):Promise<{ok:true;rows:Sch
  }
  return {ok:true,rows};
 }
-const weekday=(iso:string)=>{const d=new Date(iso);return Number.isNaN(d.getTime())?"":bi(d.toLocaleDateString("en",{weekday:"long",timeZone:"UTC"}),d.toLocaleDateString("fr",{weekday:"long",timeZone:"UTC"}));};
+// The weekday is read in the hospital time zone (facility setting, default Africa/Douala); UTC only while the profile has not arrived.
+const weekday=(iso:string)=>{const d=new Date(iso);if(Number.isNaN(d.getTime()))return "";const timeZone=facilityZone()??"UTC";return bi(d.toLocaleDateString("en",{weekday:"long",timeZone}),d.toLocaleDateString("fr",{weekday:"long",timeZone}));};
 const stopReason:FieldDef={k:"reasonCode",en:"Reason",fr:"Motif",type:"select",req:true,opts:BLOCK_REASONS.map(r=>[r.en,r.fr] as const)};
 const act=(r:{ok:boolean;status:number;error?:string}):ActResult=>r.ok?{ok:true}:{ok:false,status:r.status,error:r.error??"request_failed"};
 const availability:Conn={
@@ -83,7 +85,7 @@ const waitlist:Conn={
   const codes=new Map((res.ok&&Array.isArray(res.data)?res.data:[]).map(x=>[x.id,x.resource_code??""]));
   return {ok:true,rows:w.rows.map(x=>({id:x.id,ref:x.id.slice(0,8).toUpperCase(),patientRef:x.patient_ref,version:x.version,at:x.created_at,
    state:/ACCEPT|FULFIL/.test(x.status)?"DONE":/CANCEL|EXPIRE/.test(x.status)?"REJECTED":"NEW",
-   values:{f0:"",f1:codeWords(x.resource_code||codes.get(x.resource_id??"")||""),f2:x.priority!=null?String(x.priority):"",f3:day(x.preferred_from)}}))};
+   values:{f0:x.patient_ref?recordNumber(x.patient_ref):"",f1:codeWords(x.resource_code||codes.get(x.resource_id??"")||""),f2:x.priority!=null?String(x.priority):"",f3:day(x.preferred_from)}}))};
  },
  acts:{a2:async(row,v,key)=>act(await scheduling("POST","waitlist/"+row.id+"/cancel",{body:{expectedVersion:row.version},idempotencyKey:key}))},
 };
@@ -105,7 +107,7 @@ async function m31Docs(status:string|null,signal?:AbortSignal):Promise<{ok:true;
  }
  return {ok:true,docs};
 }
-const docRow=(d:M31Doc,draft:"NEW"|"PENDING",values:Record<string,string>):Row=>({id:d.itemId,ref:d.title??recordNumber(d.itemId),
+const docRow=(d:M31Doc,draft:"NEW"|"PENDING",values:Record<string,string>):Row=>({id:d.itemId,ref:d.title??shortCode(d.itemId),
  state:m31State(d.status,draft),version:d.itemVersion,at:d.signedAt??undefined,patientRef:d.patientRef??undefined,values});
 const m31Link=link("M31-S06");
 const workbench:Conn={
@@ -173,8 +175,8 @@ const obsverify:Conn={
    const r:Http<QPage>=await http<QPage>("GET","/api/clinical/observation-governance/quarantine?limit=50"+(after?"&afterId="+after:""),{signal});
    if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
    if(!Array.isArray(r.data?.items))return {ok:false,phase:"unavailable"};
-   rows.push(...r.data.items.map(q=>({id:q.quarantineId,ref:recordNumber(q.quarantineId),patientRef:q.patientId,state:"NEW",at:q.at,
-    values:{f0:"",f1:codeWords(q.code),f2:q.unit?codeWords(q.unit):"",f3:codeWords(q.reason),f4:showTime(q.at)}})));
+   rows.push(...r.data.items.map(q=>({id:q.quarantineId,ref:shortCode(q.quarantineId),patientRef:q.patientId,state:"NEW",at:q.at,
+    values:{f0:recordNumber(q.patientId),f1:codeWords(q.code),f2:q.unit?codeWords(q.unit):"",f3:codeWords(q.reason),f4:showTime(q.at)}})));
    after=r.data.nextCursor;if(!after)break;
   }
   return {ok:true,rows};
@@ -183,7 +185,7 @@ const obsverify:Conn={
 };
 
 /* ---------- M07 allergy status corrections waiting for a second person (the reconciliation checker worklist) ---------- */
-type Recon={reconciliationId:string;patientId:string;contextType:string;declaredState:string;preparedAt:string;lineCount:number;preparedByMe:boolean};
+type Recon={reconciliationId:string;patientId:string;contextType:string;declaredState:string;preparedAt:string;lineCount:number;allergens?:string|null;reasonCodes?:string|null;preparedByMe:boolean};
 const refuseCode:FieldDef={k:"reasonCode",en:"Reason code (capitals, digits, underscore)",fr:"Code du motif (majuscules, chiffres, souligné)",type:"text",req:true,opts:[]};
 const allergyDecide=(confirm:boolean)=>async(row:Row,v:Record<string,string>,key:string):Promise<ActResult>=>{
  const reasonCode=(v.reasonCode??"").trim();
@@ -199,8 +201,10 @@ const allergyfix:Conn={
   const r=await http<{reconciliations:Recon[]}>("GET","/api/allergies/proxy/pending");
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.reconciliations))return {ok:false,phase:"unavailable"};
-  return {ok:true,rows:r.data.reconciliations.map(x=>({id:x.reconciliationId,ref:recordNumber(x.reconciliationId),patientRef:x.patientId,state:"PENDING",at:x.preparedAt,
-   values:{f0:"",f1:String(x.lineCount),f2:codeWords(x.declaredState),f3:codeWords(x.contextType)}}))};
+  return {ok:true,rows:r.data.reconciliations.map(x=>({id:x.reconciliationId,ref:shortCode(x.reconciliationId),patientRef:x.patientId,state:"PENDING",at:x.preparedAt,
+   // Drawn columns: the allergen(s), the new status, and why (the preparer's reason codes; the context when none was given).
+   values:{f0:recordNumber(x.patientId),f1:x.allergens||String(x.lineCount),f2:codeWords(x.declaredState),
+    f3:x.reasonCodes?x.reasonCodes.split(", ").map(codeWords).join(", "):codeWords(x.contextType)}}))};
  },
  acts:{a0:allergyDecide(true),a1:allergyDecide(false)},
 };
@@ -216,7 +220,7 @@ const transfers:Conn={
   const r=await http<Transfer[]>("GET",STORES+"/office/transfers?limit=200",{signal});
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data))return {ok:false,phase:"unavailable"};
-  return {ok:true,rows:r.data.map(t=>({id:t.transferId,ref:t.referenceCode??recordNumber(t.transferId),state:t.state==="IN_TRANSIT"?"SENT":"DONE",
+  return {ok:true,rows:r.data.map(t=>({id:t.transferId,ref:t.referenceCode??shortCode(t.transferId),state:t.state==="IN_TRANSIT"?"SENT":"DONE",
    at:t.transferredAt??t.dispatchedAt??undefined,values:{f0:t.fromBin??"",f1:t.toBin??"",f2:[t.title??t.sku??"",String(t.quantity)].filter(Boolean).join(" × "),f3:t.lot??""}}))};
  },
  acts:{a1:async(row,v,key)=>{const r=await http("POST",STORES+"/office/transfers/"+row.id+"/receive",{key,body:{commandId:key,note:(v.why??"").trim()||null}});
@@ -231,7 +235,7 @@ const returns:Conn={
   const r=await http<Return[]>("GET",STORES+"/reports/returns-review?limit=200",{signal});
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data))return {ok:false,phase:"unavailable"};
-  return {ok:true,rows:r.data.map(x=>({id:x.movementId,ref:x.referenceCode??recordNumber(x.movementId),state:"PENDING",at:x.returnedAt??undefined,
+  return {ok:true,rows:r.data.map(x=>({id:x.movementId,ref:x.referenceCode??shortCode(x.movementId),state:"PENDING",at:x.returnedAt??undefined,
    values:{f0:x.unitRef?codeWords(x.unitRef):"",f1:x.bin??"",f2:String(x.heldQuantity||x.quantity)+(x.lot?" · "+x.lot:""),f3:x.conditionCode?codeWords(x.conditionCode):""}}))};
  },
  actFields:{a0:[{k:"note",en:"What was checked (at least 5 characters)",fr:"Ce qui a été vérifié (au moins 5 caractères)",type:"area",req:true,opts:[]}]},
@@ -249,11 +253,13 @@ const duplicates:Conn={
  actWhy:b("A pair is reported from the registry workbench, which shows both records side by side; judging two records as different people is recorded there too.","Une paire se signale depuis le poste du registre, qui montre les deux dossiers côte à côte ; juger qu'il s'agit de deux personnes différentes s'y enregistre aussi."),
  actFields:{a0:[evidenceField]},
  list:async()=>{
+  // The registry gives this list only to a person who reviews identities; anyone else is told, without asking.
+  if(!mayRead("duplicates"))return {ok:false,phase:phaseOf(403,"")};
   const r=await bff<{pairs:Pair[]}>("registry","GET","duplicate-pairs");
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.pairs))return {ok:false,phase:"unavailable"};
   return {ok:true,rows:r.data.pairs.map(x=>({id:x.firstPatientId+":"+x.secondPatientId,ref:recordNumber(x.firstPatientId),patientRef:x.firstPatientId,state:"NEW",
-   values:{f0:"",f1:recordNumber(x.secondPatientId),f2:codeWords(x.basis),f3:""}}))};
+   values:{f0:recordNumber(x.firstPatientId),f1:recordNumber(x.secondPatientId),f2:codeWords(x.basis),f3:""}}))};
  },
  // The second record is merged into the first; a different person decides the merge in Merge approval and history.
  acts:{a0:async(row,v,key)=>{
@@ -288,8 +294,8 @@ const obsfix:Conn={
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.items))return {ok:false,phase:"unavailable"};
   return {ok:true,rows:r.data.items.map(c=>{encounters.set(c.correctionId,c.encounterId);
-   return {id:c.correctionId,ref:recordNumber(c.correctionId),patientRef:c.patientId,state:"PENDING",at:c.recordedAt,
-    values:{f0:"",f1:codeWords(c.code),f2:"",f3:c.correctedValue+(c.unit?" "+c.unit:""),f4:""}};})};
+   return {id:c.correctionId,ref:shortCode(c.correctionId),patientRef:c.patientId,state:"PENDING",at:c.recordedAt,
+    values:{f0:recordNumber(c.patientId),f1:codeWords(c.code),f2:"",f3:c.correctedValue+(c.unit?" "+c.unit:""),f4:""}};})};
  },
  acts:{
   a0:(row,v,key)=>lifecycle(row,"observation.verify_correction",{observationId:row.id},key),
@@ -301,21 +307,23 @@ const obsfix:Conn={
 /* ---------- M08 medication reassessment: orders whose review is due (hospital setting medication.review_after_hours) ---------- */
 type DueOrder={orderId:string;patientId:string;status:string;version:number;medication:string|null;updatedAt:string;startedAt:string|null;reviewDueAt:string};
 const stopReason21:FieldDef={k:"reasonCode",en:"Reason code (capitals, digits, underscore)",fr:"Code du motif (majuscules, chiffres, souligné)",type:"text",req:true,opts:[]};
+/** Asked by the service only when the medicine matches an allergy recorded since the signing; it refuses until the reason is written. */
+const allergyReason:FieldDef={k:"allergyMatchReason",en:"If the medicine matches a recorded allergy: why you go on",fr:"Si le médicament correspond à une allergie enregistrée : pourquoi vous poursuivez",type:"text",req:false,opts:[]};
 const MED="/api/medication/proxy/";
 const medreassess:Conn={
  why:b("The prescribing service did not give the orders due for review.","Le service de prescription n'a pas donné les prescriptions à réévaluer."),
  actWhy:b("Changing a dose or route is a new version of the order, written from the patient's orders with its safety checks.","Modifier une dose ou une voie crée une nouvelle version de la prescription, rédigée depuis les prescriptions du patient avec ses contrôles de sécurité."),
- actFields:{a2:[stopReason21]},
+ actFields:{a0:[allergyReason],a2:[stopReason21]},
  list:async({signal})=>{
   const r=await http<{items:DueOrder[]}>("GET",MED+"reviewDue",{signal});
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.items))return {ok:false,phase:"unavailable"};
-  return {ok:true,rows:r.data.items.map(o=>({id:o.orderId,ref:recordNumber(o.orderId),patientRef:o.patientId,state:"OPEN",version:o.version,at:o.updatedAt,
-   values:{f0:"",f1:o.medication??"",f2:o.startedAt?showTime(o.startedAt):"",f3:showTime(o.reviewDueAt)}}))};
+  return {ok:true,rows:r.data.items.map(o=>({id:o.orderId,ref:shortCode(o.orderId),patientRef:o.patientId,state:"OPEN",version:o.version,at:o.updatedAt,
+   values:{f0:recordNumber(o.patientId),f1:o.medication??"",f2:o.startedAt?showTime(o.startedAt):"",f3:showTime(o.reviewDueAt)}}))};
  },
  acts:{
   // Continue: the prescriber records the reassessment; the order is unchanged.
-  a0:async(row,v,key)=>{const r=await http("POST",MED+"reassess/"+row.id,{key,body:{commandId:key}});return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};},
+  a0:async(row,v,key)=>{const why=(v.allergyMatchReason??"").trim(),r=await http("POST",MED+"reassess/"+row.id,{key,body:{commandId:key,...(why?{allergyMatchReason:why}:{})}});return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};},
   a2:async(row,v,key)=>{
    const code=(v.reasonCode??"").trim();
    if(!/^[A-Z][A-Z0-9_]{2,63}$/.test(code)||row.version==null)return {ok:false,status:422,error:"reason_required"};
@@ -326,7 +334,8 @@ const medreassess:Conn={
 };
 
 /* ---------- M09 administration corrections waiting for a countersignature (V1060) ---------- */
-type Pending={correctionId:string;doseId:string;patientId:string;correctionSeq:number;kind:string;reasonCode:string;doseValue:string|null;doseUnitCode:string|null;routeCode:string|null;occurredAt:string|null;correctedBy:string;recordedAt:string;own:boolean};
+type Pending={correctionId:string;doseId:string;patientId:string;correctionSeq:number;kind:string;reasonCode:string;doseValue:string|null;doseUnitCode:string|null;routeCode:string|null;occurredAt:string|null;correctedBy:string;recordedAt:string;own:boolean;
+ medicationDisplay?:string|null;originalDoseValue?:string|null;originalDoseUnitCode?:string|null;originalRouteCode?:string|null;originalOccurredAt?:string|null};
 const DOSE="/api/dose-administration/proxy/";
 const medfix:Conn={
  why:b("The administration service did not give the corrections waiting for a countersignature.","Le service d'administration n'a pas donné les corrections en attente de contreseing."),
@@ -337,8 +346,11 @@ const medfix:Conn={
   if(!Array.isArray(r.data?.items))return {ok:false,phase:"unavailable"};
   return {ok:true,rows:r.data.items.map(k=>{
    const amended=[k.doseValue?k.doseValue+(k.doseUnitCode?" "+k.doseUnitCode:""):"",k.routeCode?codeWords(k.routeCode):"",k.occurredAt?showTime(k.occurredAt):""].filter(Boolean).join(" · ");
-   return {id:k.correctionId,ref:recordNumber(k.correctionId),patientRef:k.patientId,state:"PENDING",by:k.correctedBy,at:k.recordedAt,
-    values:{f0:"",f1:k.occurredAt?showTime(k.occurredAt):showTime(k.recordedAt),f2:recordNumber(k.doseId),
+    // Drawn: "Medicine and time" (name of the original dose with its time) and "What was recorded" (the original dose, never changed).
+   const first=[k.originalDoseValue?k.originalDoseValue+(k.originalDoseUnitCode?" "+k.originalDoseUnitCode:""):"",k.originalRouteCode?codeWords(k.originalRouteCode):"",k.originalOccurredAt?showTime(k.originalOccurredAt):""].filter(Boolean).join(" · ");
+   const when=k.originalOccurredAt??k.occurredAt??k.recordedAt;
+   return {id:k.correctionId,ref:shortCode(k.correctionId),patientRef:k.patientId,state:"PENDING",by:k.correctedBy,at:k.recordedAt,
+    values:{f0:recordNumber(k.patientId),f1:(k.medicationDisplay?k.medicationDisplay+" · ":"")+showTime(when),f2:first||shortCode(k.doseId),
      f3:codeWords(k.kind)+(amended?": "+amended:"")+" ("+codeWords(k.reasonCode)+")"}};
   })};
  },

@@ -6,6 +6,9 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * Requests for evidence and the decision on them. The person's rights are read again for every request, not taken from the token alone.
+ */
 @RestController
 @RequestMapping("/api/v1/operations")
 public final class EvidenceIssuanceApi {

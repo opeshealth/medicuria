@@ -18,11 +18,12 @@ import {Bars,Card,Empty,Kpis,Pill,Table,glassClass,type PillTone} from "../drawn
 import {DueRow,Grid2,Hero,HeroLink,Stack,pick,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
 import {TheatreShell} from "./TheatreShell";
+import {CaesareanCalls} from "../wards-maternity/CaesareanCalls";
 import {THEATRE_ROUTES,cyclePath} from "./theatre-routes";
 import {useCssdHome} from "./TheatreCssd";
-import {dash,screenForState,useTheatreCases,URGENCY,type CaseRow,type TheatreRole} from "./theatre-data";
+import {dash,screenForState,useTheatreCases,useTheatreSummary,URGENCY,type CaseRow,type TheatreRole} from "./theatre-data";
 
-const roleWord:Record<TheatreRole,[string,string]>={nurse:["Theatre nurse","Infirmier de bloc"],surgeon:["Surgeon","Chirurgien"],anaesthetist:["Anaesthetist","Anesthésiste"],recovery:["Recovery nurse","Infirmier de salle de réveil"],cssd:["Sterilisation technician","Technicien de stérilisation"],manager:["Ward manager","Cadre de service"]};
+const roleWord:Record<TheatreRole,[string,string]>={nurse:["Theatre nurse","Infirmière de bloc"],surgeon:["Surgeon","Chirurgien"],anaesthetist:["Anaesthetist","Anesthésiste"],recovery:["Recovery nurse","Infirmière de réveil"],cssd:["Sterilisation technician","Technicien de stérilisation"],manager:["Ward manager","Responsable de service"]};
 const stateTone=(s:string):PillTone=>s==="PRE_OP_VERIFIED"?"done":s==="IN_PROCEDURE"?"info":s==="RECOVERY"||s==="BOOKED"?"waiting":"idle";
 
 export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}){
@@ -38,10 +39,14 @@ export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}
  const todays=useMemo(()=>open.filter(c=>c.scheduledStart&&facilityDay(c.scheduledStart,profile.timeZone)===today),[open,today,profile.timeZone]);
  const next=useMemo(()=>[...open.filter(c=>c.state==="BOOKED"||c.state==="PRE_OP_VERIFIED")].sort((a,b)=>URGENCY.indexOf(a.priority)-URGENCY.indexOf(b.priority)||String(a.scheduledStart??"9").localeCompare(String(b.scheduledStart??"9")))[0]??null,[open]);
  const notReady=open.filter(c=>c.state==="BOOKED");
+ // The four counts come from the database (exact-theatre 19) so they are never cut at the list's first 100 cases; while the summary is not
+ // there (loading or refused) the counts of the list already read are shown.
+ const counted=useTheatreSummary(today);
  const when=(c:CaseRow)=>c.scheduledStart?showTime(c.scheduledStart):"—";
  const openHref=(c:CaseRow)=>screenPath(screenForState(c.state))+"?case="+c.caseId;
  const openBtn=(c:CaseRow)=><Link className="button-secondary b" href={openHref(c)}><ListChecks aria-hidden="true"/><span>{w("Open")}</span></Link>;
- const frame=(children:React.ReactNode)=><div lang={l} data-theatre-home={role}><TheatreShell glass={glassClass}>{children}</TheatreShell></div>;
+ // The drawing has no visible page title: the one h1 names the page "My work" in every state, as on the other drawn homes.
+ const frame=(children:React.ReactNode)=><div lang={l} data-theatre-home={role}><h1 id="my-work" className="visually-hidden">{pick(l,"My work","Mon travail")}</h1><TheatreShell glass={glassClass}>{children}</TheatreShell></div>;
  const welcome=<>{w("Welcome back,")}</>;
  const roleLine=pick(l,roleWord[role][0],roleWord[role][1]);
  const dateLine=new Intl.DateTimeFormat(l==="fr"?"fr-FR":"en-GB",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:profile.timeZone??undefined}).format(new Date());
@@ -92,11 +97,13 @@ export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}
    <HeroLink icon={Calendar} label={w("Theatre list")} href={screenPath("M14-S01")}/>
    {third}
   </>)}
+  {/* PATIENT SAFETY: the labour ward's calls for a caesarean (14-wards-maternity "Send to theatre"), until the birth is recorded */}
+  <CaesareanCalls l={l} canBook={role==="surgeon"||role==="manager"}/>
   <Kpis label={w("Cases today")} items={[
-   {key:"today",icon:Calendar,label:w("Cases today"),value:n(todays.length),href:screenPath("M14-S01")},
-   {key:"ready",icon:CalendarCheck,label:w("Ready"),value:n(todays.filter(c=>c.state==="PRE_OP_VERIFIED").length),tone:"ok",href:screenPath("M14-S01")},
-   {key:"recovery",icon:BedDouble,label:w("In recovery"),value:n(open.filter(c=>c.state==="RECOVERY").length),tone:"warn",href:screenPath("M14-S06")},
-   {key:"not",icon:TriangleAlert,label:w("Not ready"),value:n(notReady.length),tone:notReady.length?"urg":undefined,href:screenPath("M14-S03")}]}/>
+   {key:"today",icon:Calendar,label:w("Cases today"),value:n(counted?counted.today:todays.length),href:screenPath("M14-S01")},
+   {key:"ready",icon:CalendarCheck,label:w("Ready"),value:n(counted?counted.readyToday:todays.filter(c=>c.state==="PRE_OP_VERIFIED").length),tone:"ok",href:screenPath("M14-S01")},
+   {key:"recovery",icon:BedDouble,label:w("In recovery"),value:n(counted?counted.recovery:open.filter(c=>c.state==="RECOVERY").length),tone:"warn",href:screenPath("M14-S06")},
+   {key:"not",icon:TriangleAlert,label:w("Not ready"),value:n(counted?counted.notReady:notReady.length),tone:(counted?counted.notReady:notReady.length)?"urg":undefined,href:screenPath("M14-S03")}]}/>
   <Stack>
    <Card id="th-today" title={w("Today’s theatre list")}>
     {busy?<Empty icon={false}>{loadingWords}</Empty>:todays.length===0?<Empty>{w("Nothing here.")}</Empty>:<Table caption={w("Today’s theatre list")} cols={[w("Time"),w("Patient"),w("Procedure"),w("Room"),w("State"),""]} rows={[...todays].sort((a,b)=>String(a.scheduledStart).localeCompare(String(b.scheduledStart))).map(c=>({key:c.caseId,urgent:c.priority==="EMERGENCY",cells:[

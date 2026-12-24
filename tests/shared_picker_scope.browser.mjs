@@ -53,7 +53,7 @@ try {
  const realClient = path.join(root, "apps/web/lib/clinical-bff.ts");
  const pickerSource = process.env.PICKER_SOURCE || path.join(root, "apps/web/components/shared-pickers/pickers.tsx");
  await writeFile(component, (await readFile(pickerSource, "utf8"))
-  .replace('"../../lib/clinical-bff"', JSON.stringify(observedClient)).replace('"../../lib/facility-profile"', JSON.stringify(path.join(root, "apps/web/lib/facility-profile.ts"))));
+  .replace('"../../lib/clinical-bff"', JSON.stringify(observedClient)).replace(/from "(\.\.?\/[^"]+)"/g, (_, file) => "from " + JSON.stringify(path.resolve(root, "apps/web/components/shared-pickers", file))));
  // Observe the actual BFF promise without replacing its fetch, result, or error policy.
  // React.act can then drain the precise request's consumer updates, including a
  // stale/unmounted consumer that correctly produces no DOM or callback change.
@@ -66,6 +66,8 @@ export function bff(...args) {
  return promise;
 }
 `);
+ const css = path.join(temporary, "css.cjs");
+ await writeFile(css, 'module.exports=()=>"export default new Proxy({},{get:(_,key)=>String(key)});";');
  await writeFile(loader, `
 const ts = require(${JSON.stringify(require.resolve("typescript"))});
 module.exports = function(source) {
@@ -112,7 +114,10 @@ function Fixture() {
   flushSync(() => setSelection(value => ({...value, language})));
  });
  useLayoutEffect(() => {
-  window.committedPickerText = document.getElementById("root").textContent;
+  // Every patient of the facility is named in the list to choose from; what must never lag behind is what is said about the chosen one.
+  const shown = document.getElementById("root").cloneNode(true);
+  shown.querySelectorAll("#patient option").forEach(option => { if (!option.value || option.value !== selection.patient) option.remove(); });
+  window.committedPickerText = shown.textContent;
  }, [selection]);
  const loaded = useCallback(rows => {
   window.callbackReports.push(window.record(rows));
@@ -132,9 +137,9 @@ act(() => createRoot(document.getElementById("root")).render(<React.StrictMode><
   mode: "development",
   entry,
   output: {path: temporary, filename: "bundle.js"},
-  module: {rules: [{test: /\.tsx?$/, use: loader}]},
+  module: {rules: [{test: /\.tsx?$/, use: loader}, {test: /\.css$/, use: css}]},
   resolve: {
-   extensions: [".tsx", ".ts", ".js"],
+   extensions: [".tsx", ".ts", ".mjs", ".js"],
    modules: [path.join(root, "node_modules"), "node_modules"],
    alias: {react: reactRoot, "react-dom": reactDomRoot}
   },
@@ -294,7 +299,7 @@ act(() => createRoot(document.getElementById("root")).render(<React.StrictMode><
  const translatedEncounters = page.waitForRequest(request => isPatientRequest(request, patientAlpha, true));
  await page.evaluate(() => window.chooseLanguage("fr"));
  await completeRequests(await Promise.all([translatedList, translatedEncounters]));
- await page.getByRole("button", {name: "Rechercher par nom", exact: true}).waitFor();
+ await page.getByRole("button", {name: "Rechercher", exact: true}).waitFor();
  passedCases.push("French labels survive remount and refreshed requests");
 
  assert.deepEqual(errors, []);

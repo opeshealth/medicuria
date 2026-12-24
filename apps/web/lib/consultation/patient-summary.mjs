@@ -2,6 +2,8 @@
 // Each read answers one of: ready, denied, off (module not switched on), unavailable. Only a recognisable answer is "ready"; nothing failed is
 // ever shown as "none recorded". Only identifiers go in a path; no name, birth date or contact is put in a URL.
 
+import {allergyName,readAllergySummary} from "../allergies/allergy-reading.mjs";
+
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isObj=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
 const str=v=>typeof v==="string"&&v.trim()?v.trim():null;
@@ -44,9 +46,10 @@ export function parseSummary(body,expectedPatientId){
 
 /** M07 allergy summary: assessment state and substances, or null when unrecognisable. */
 export function parseAllergies(body){
- if(!isObj(body)||!["HAS_ALLERGIES","NO_KNOWN_ALLERGIES","NOT_ASSESSED","UNKNOWN"].includes(body.assessmentState))return null;
- const entries=list(body.entries)??[];
- return {state:body.assessmentState,items:entries.map(e=>({substance:str(e.substance?.display)??str(e.substance?.text),criticality:str(e.criticality),
+ const read=readAllergySummary(body);
+ // An answer without a readable list, or with a state nobody defined, is not an answer; an active allergy always wins over "none known".
+ if(read.status==="unknown"&&read.why==="unread")return null;
+ return {state:read.status==="present"?"HAS_ALLERGIES":body.assessmentState,items:read.active.map(e=>({substance:allergyName(e)||null,criticality:str(e.criticality),
   verification:str(e.verificationStatus)})).filter(e=>e.substance)};
 }
 
@@ -54,7 +57,7 @@ export function parseAllergies(body){
 export function parseCoverages(rows,payers){
  if(!Array.isArray(rows))return null;
  const names=new Map((Array.isArray(payers)?payers:[]).filter(isObj).map(p=>[String(p.id),str(p.name)]));
- return rows.filter(isObj).map(r=>({id:String(r.id??""),payer:names.get(String(r.payer_id))??null,policyRef:str(r.policy_ref),memberRef:str(r.member_ref),
+ return rows.filter(isObj).map(r=>({id:String(r.id??""),payer:str(r.payer_name)??names.get(String(r.payer_id))??null,policyRef:str(r.policy_ref),memberRef:str(r.member_ref),
   from:str(r.coverage_from),to:str(r.coverage_to),status:str(r.status)})).filter(r=>r.id);
 }
 

@@ -24,14 +24,19 @@ import org.medicuria.operations.domain.WorkflowViolation;
 public final class StockRequestApi {
  private final WorkforceAdmission admission;
  private final StockRequestService service;
- public StockRequestApi(WorkforceAdmission admission, StockRequestService service) {
-  this.admission = admission; this.service = service;
+ private final HrPendingDecisions hr;
+ public StockRequestApi(WorkforceAdmission admission, StockRequestService service, HrPendingDecisions hr) {
+  this.admission = admission; this.service = service; this.hr = hr;
  }
  private OperationWorkflow.Actor actor(Jwt jwt) { return admission.requireAuthoritativeGrant(jwt); }
 
+ /** X-Medicuria-Hr-Token (optional) is the caller's own HR token, passed by the web proxy: their department in the staff register gives
+  *  their unit (setting request_unit_from_department). It is forwarded to hr-payroll-core only, never stored or logged. */
  @GetMapping("/request-units")
- public List<Map<String, Object>> requestUnits(@AuthenticationPrincipal Jwt jwt) {
-  return service.requestUnits(actor(jwt));
+ public List<Map<String, Object>> requestUnits(@RequestHeader(value = "X-Medicuria-Hr-Token", required = false) String hrToken,
+   @AuthenticationPrincipal Jwt jwt) {
+  OperationWorkflow.Actor a = actor(jwt);
+  return service.requestUnits(a, hr.departments(a.actor(), hrToken).orElse(null));
  }
  /** Every request unit and who may ask for it (stock office list "Who may ask"). */
  @GetMapping("/request-unit-directory")
@@ -58,15 +63,15 @@ public final class StockRequestApi {
  }
  @GetMapping("/request-catalogue")
  public List<Map<String, Object>> catalogue(@RequestParam(required = false) String q,
-   @RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.catalogue(actor(jwt), q, limit);
+   @RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @AuthenticationPrincipal Jwt jwt) {
+  return service.catalogue(actor(jwt), q, limit, offset);
  }
  @GetMapping("/requests")
  public List<Map<String, Object>> requests(@RequestParam String scope,
    @RequestParam(required = false) String unit, @RequestParam(required = false) String status,
    @RequestParam(required = false) String q, @RequestParam(defaultValue = "100") int limit,
-   @AuthenticationPrincipal Jwt jwt) {
-  return service.listRequests(actor(jwt), scope, unit, status, q, limit);
+   @RequestParam(defaultValue = "0") int offset, @AuthenticationPrincipal Jwt jwt) {
+  return service.listRequests(actor(jwt), scope, unit, status, q, limit, offset);
  }
  @GetMapping("/requests/{requestNo}")
  public Map<String, Object> request(@PathVariable String requestNo, @AuthenticationPrincipal Jwt jwt) {
@@ -137,10 +142,15 @@ public final class StockRequestApi {
    @RequestBody StockRequestService.VersionedCommand r, @AuthenticationPrincipal Jwt jwt) {
   return service.createBackOrder(actor(jwt), requestNo, r);
  }
+ @GetMapping("/issued-lines")
+ public List<Map<String, Object>> issuedLines(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset,
+   @RequestParam(required = false) String q, @AuthenticationPrincipal Jwt jwt) {
+  return service.issuedLines(actor(jwt), ListPage.of(limit, offset, q));
+ }
  /** Enquiries opened by a short receipt (drawn under Adjustments). */
  @GetMapping("/short-deliveries")
- public List<Map<String, Object>> shortDeliveries(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.shortDeliveries(actor(jwt), limit);
+ public List<Map<String, Object>> shortDeliveries(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @AuthenticationPrincipal Jwt jwt) {
+  return service.shortDeliveries(actor(jwt), limit, offset);
  }
  @PostMapping("/short-deliveries/{enquiryId}/close")
  public Map<String, Object> closeShortDelivery(@PathVariable UUID enquiryId,
@@ -157,7 +167,7 @@ public final class StockRequestApi {
    case "not_found" -> HttpStatus.NOT_FOUND;
    case "stale_version", "idempotency_collision", "invalid_transition", "stale_stock_balance",
         "cancel_after_picking_denied", "back_order_exists" -> HttpStatus.CONFLICT;
-   case "insufficient_available_stock", "lot_expired", "stock_not_released",
+   case "insufficient_available_stock", "lot_expired", "batch_recalled", "stock_not_released",
         "m22_medication_item_refused", "short_reason_required" -> HttpStatus.UNPROCESSABLE_ENTITY;
    case "invalid_reference", "invalid_stock_request", "invalid_limit",
         "idempotency_key_required" -> HttpStatus.BAD_REQUEST;

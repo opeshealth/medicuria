@@ -1,3 +1,4 @@
+/** The one entrance to the offline device library. */
 export * from "./types.ts";
 export * from "./validate.ts";
 export * from "./store.ts";

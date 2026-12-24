@@ -9,7 +9,18 @@ export type FixedPage="home"|"reports"|"settings"|"notices"|"help";
 /** One line of a record's history. The service writes it; nothing here edits or removes one. */
 export type LogLine={at:string;by:string;what:string;note?:string};
 /** A record as a drawn register shows it. `v` holds ready-to-show text per field key; `key` is the service's own identifier and is never shown. */
-export type Row={key:string;st:string;v:Record<string,string>;title?:string;at?:string;by?:string;log:LogLine[];files:string[];urgent?:boolean;extra?:[string,string][]};
+export type Row={key:string;st:string;v:Record<string,string>;title?:string;at?:string;by?:string;log:LogLine[];files:string[];urgent?:boolean;extra?:[string,string][];
+ /** Where the step that `extra` names is taken, when that is another page. */
+ link?:{label:string;href:string};
+ /** Shorter words for a cell of the list; the opened record, the search, the file and the paper keep the full text of `v`. */
+ short?:Record<string,string>;
+ /** The record's steps are taken elsewhere: this page offers none. */
+ fixed?:boolean};
+
+/** "12 permissions" in place of twelve names, in a list. The word is the same in French. */
+export const permissionCount=(n:number)=>n+(n===1?" permission":" permissions");
+/** Rows of one page of a long access list on the screen. */
+export const LIST_PAGE=50;
 
 export const isRegister=(page:string)=>Object.hasOwn(SPEC.screens,page);
 export const screenOf=(page:string):ScreenDef|null=>isRegister(page)?SPEC.screens[page]:null;
@@ -21,8 +32,20 @@ export function menuFor(role:RoleKey):string[]{
  return ["home",...p.menu,"reports",...(SPEC.setters.includes(role)?["settings"]:[]),"notices","help"];
 }
 export const registersFor=(role:RoleKey)=>menuFor(role).filter(isRegister);
+/** Who holds the right to read a register the drawing also puts in another job's menu, in words: a person refused by the service is told whom to ask. */
+const READERS:Record<string,[string,string]>={
+ emergency:["the privacy and audit officer","l’agent de confidentialité et d’audit"],
+ competency:["the clinical reviewer of the hospital's medical content","le relecteur clinique des contenus médicaux de l’hôpital"],
+ reviews:["the system administrator","l’administrateur système"],sessions:["the system administrator","l’administrateur système"]};
+export const readerWords=(page:string,lang:Lang)=>READERS[page]?.[lang==="fr"?1:0]??null;
+/** The registers a home or a report names as not this job's: "Module competency (the clinical reviewer ...)". */
+export const notYoursList=(pages:readonly string[],lang:Lang)=>pages.map(p=>{const s=screenOf(p),who=readerWords(p,lang),name=s?s.n[lang==="fr"?1:0]:p;return who?name+" ("+who+")":name;}).join(", ");
 export const roleWords=(role:RoleKey,lang:Lang)=>{const p=SPEC.people.find(x=>x.id===role);return p?(lang==="fr"?p.fr:p.en):role;};
-export const canOpen=(role:RoleKey,page:string)=>menuFor(role).includes(page);
+/** The IT administrator prepares staff accounts and Human Resources approve them (owner, 22 December 2026), so these two pages open for that job too.
+ * The server still decides what each person may do there. */
+const STAFF_PAGES=["accounts","onboarding"];
+export const preparesAccounts=(role:RoleKey)=>role==="admin"||role==="it";
+export const canOpen=(role:RoleKey,page:string)=>menuFor(role).includes(page)||(role==="it"&&STAFF_PAGES.includes(page));
 export const allowed=(by:string[]|undefined,role:RoleKey)=>!by||by.length===0||by.includes(role);
 
 /** Which screens of the register of screens open which drawn page. A shared screen can name its page with ?view=. */
@@ -50,7 +73,13 @@ export function pageFor(screenId:string,view?:string|null):string|null{
 
 /** The drawing's role for the shell's role profile (R-code or job code). Anything else is not one of these five. */
 const ROLE_OF_PROFILE:Record<string,RoleKey>={R39:"admin",R43:"admin",R43C:"admin",R41:"security",R42:"security",R40:"content",R44:"it",R45:"it",R47:"it",R60:"it",R38:"director"};
-export const roleForProfile=(id:string|null|undefined):RoleKey|null=>id&&Object.hasOwn(ROLE_OF_PROFILE,id)?ROLE_OF_PROFILE[id]:null;
+/** One hospital job can do the work of two people of the drawing: the IT administrator is its System administrator and its IT engineer (there is no
+ * access administrator job, owner 22 December 2026). The first role is the job's home; a page only the second one has opens with that role. */
+const ROLES_OF_JOB:Record<string,RoleKey[]>={"JOB-ITADMINISTRATOR":["admin","it"]};
+export const roleForProfile=(id:string|null|undefined,page?:string|null):RoleKey|null=>{
+ if(id&&Object.hasOwn(ROLES_OF_JOB,id)){const roles=ROLES_OF_JOB[id];return (page&&roles.find(r=>canOpen(r,page)))||roles[0];}
+ return id&&Object.hasOwn(ROLE_OF_PROFILE,id)?ROLE_OF_PROFILE[id]:null;
+};
 
 /** Text written "English|French" in the drawing is shown in the chosen language. */
 export const L2=(v:unknown,lang:Lang)=>{const s=String(v??"");const i=s.indexOf("|");return i<0?s:lang==="en"?s.slice(0,i):s.slice(i+1);};
@@ -61,6 +90,11 @@ export const actLabel=(a:{en:string;fr:string},lang:Lang)=>lang==="fr"?a.fr:a.en
 export const optionPairs=(f:FieldDef,lang:Lang):[string,string][]=>f.opts.split(";").filter(Boolean).map(o=>[o,L2(o,lang)]);
 /** The English half of an option, which is what a service takes ("Nurse|Infirmier" is sent as "Nurse"). */
 export const optionCode=(v:string)=>{const i=v.indexOf("|");return i<0?v:v.slice(0,i);};
+
+/** A saved value in the reader's language: a drawn choice is stored as "Medicine|Médecine"; typed text is kept as it is, whatever it holds. */
+export const savedWord=(f:FieldDef|undefined,v:string,lang:Lang)=>f?.type==="select"&&f.opts.split(";").includes(v)?L2(v,lang):v;
+export const savedWords=(fields:readonly FieldDef[],values:Readonly<Record<string,string>>,lang:Lang):Record<string,string>=>
+ Object.fromEntries(Object.entries(values).map(([k,v])=>[k,savedWord(fields.find(f=>f.k===k),v,lang)]));
 
 /** Colour and words of a state, from the stored state code (never from the word). Unknown codes keep their own text. */
 export type StateLook={en:string;fr:string;tone:"rou"|"warn"|"ok"|"urg"|"off"};
@@ -73,7 +107,7 @@ export function stateLook(code:string):StateLook{
 export const stateWord=(code:string,lang:Lang)=>{const s=stateLook(code);return lang==="fr"?s.fr:s.en;};
 export const isDone=(st:string)=>SPEC.done.includes(st);
 
-export const actsFor=(s:ScreenDef,row:Row,role:RoleKey):ActDef[]=>s.acts.filter(a=>a.from.includes(row.st)&&allowed(a.by,role));
+export const actsFor=(s:ScreenDef,row:Row,role:RoleKey):ActDef[]=>row.fixed?[]:s.acts.filter(a=>a.from.includes(row.st)&&allowed(a.by,role));
 export const canCreate=(s:ScreenDef,role:RoleKey)=>!!s.create&&allowed(s.create.by,role);
 
 /** What the person must still give before a form can be sent; null when it is complete. */

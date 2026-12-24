@@ -5,6 +5,8 @@ import type {ReactNode} from "react";
 import {Baby,Bandage,Bed,Ellipsis,FlaskConical,Pill,Radiation,Scissors,Siren,Stethoscope} from "lucide-react";
 import {call} from "../../../lib/billing-and-cashier/client";
 import type {Failure} from "../../../lib/billing-and-cashier/client";
+import type {Page} from "../../../lib/billing-and-cashier/price-list";
+import {receiptNo} from "../../../lib/billing-and-cashier/totals";
 import {formatMinor} from "../../../lib/billing-and-cashier/format";
 import {decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {useBilling,useOptionLabel} from "../ui";
@@ -26,10 +28,10 @@ export function catOf(code:unknown):Cat{
  if(k==="LAB_TEST"||k==="LABORATORY")return "Laboratory";
  if(k==="IMAGING")return "Imaging";
  if(k==="MEDICATION"||k==="DISPENSE"||k==="PHARMACY")return "Pharmacy";
- if(k==="PROCEDURE"||k==="PROCEDURES")return "Procedures";
+ if(k==="PROCEDURE"||k==="PROCEDURES"||k==="TRANSFUSION"||k==="PHYSIOTHERAPY"||k==="SPECIALTY")return "Procedures";
  if(k==="BED"||k==="WARD")return "Ward";
  if(k==="THEATRE"||k==="SURGERY")return "Theatre";
- if(k==="MATERNITY"||k==="DELIVERY")return "Maternity";
+ if(k==="MATERNITY"||k==="DELIVERY"||k==="BIRTH"||k==="ANTENATAL")return "Maternity";
  return "Other";
 }
 /** An amount paid or still owed on a bill, shared over the bill's categories in proportion to their part of it (the service gives each category's
@@ -89,6 +91,28 @@ export function usePaged(path:string,query:Record<string,string|number|undefined
   return()=>ctl.abort();},[path,q,pages,tick,limit,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
  return {...s,more:{has:s.total>s.items.length,load:()=>setPages(p=>p+1),busy:s.loading},reload:useCallback(()=>setTick(x=>x+1),[])};
 }
+/**
+ * One page at a time of a list the service pages by cursor. The words typed are searched on the service after a short pause; a new search, filter or
+ * order starts again at the first page. The cursor of each page already seen is kept, so "Previous" goes back.
+ */
+export function useCursorList<T=Row>(path:string|null,query:Record<string,string|number|undefined>={},deps:unknown[]=[],per=12){
+ const [typed,setTyped]=useState("");const [q,setQ]=useState("");
+ useEffect(()=>{const t=setTimeout(()=>setQ(typed.trim()),250);return()=>clearTimeout(t);},[typed]);
+ const key=JSON.stringify([path,query,q,per]);
+ const [at,setAt]=useState<{key:string;page:number;cursors:string[]}>({key,page:0,cursors:[""]});
+ const here=at.key===key?at:{key,page:0,cursors:[""]};
+ const [s,setS]=useState<{key:string;path:string|null;busy:boolean;data?:Page<T>;failure?:Failure}>({key:"",path:null,busy:true});
+ useEffect(()=>{if(!path)return;const ctl=new AbortController();setS(o=>({...o,busy:true}));
+  void call<Page<T>>("GET",path,{signal:ctl.signal,query:{...query,q:q||undefined,limit:per,after:here.cursors[here.page]||undefined}}).then(r=>{if(ctl.signal.aborted)return;
+   // The row a page started after is no longer in the list: start again rather than show an empty page.
+   if(!r.ok&&r.code==="invalid_cursor"&&here.page>0){setAt({key,page:0,cursors:[""]});return;}
+   setS(r.ok?{key,path,busy:false,data:r.data}:{key,path,busy:false,failure:r});});
+  return()=>ctl.abort();},[key,here.page,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
+ // The rows of the same list stay on screen while the next answer is read; their cursor is not used for it.
+ const fresh=s.key===key;const data=s.path===path?s.data:undefined;
+ const onPage=(n:number)=>{const next=fresh?data?.nextCursor:null;if(n>here.page&&!next)return;setAt({key,page:n,cursors:n>here.page?[...here.cursors.slice(0,here.page+1),next!]:here.cursors});};
+ return {rows:data?.items??[],counts:data?.counts,failure:fresh?s.failure:undefined,typed,setTyped,page:here.page,onPage,total:data?.total??0,hasNext:fresh&&!!data?.hasMore,busy:s.busy||!fresh||typed.trim()!==q};
+}
 export const listOf=(d:unknown):Row[]=>Array.isArray(d)?d as Row[]:Array.isArray((d as {items?:unknown})?.items)?(d as {items:Row[]}).items:[];
 
 /** The hospital's ways to pay, from its tender list: the codes are saved, the names shown. */
@@ -99,4 +123,16 @@ export function useTenders(){
  const name=useCallback((code:unknown)=>opt(str(code)),[opt]);
  return {active,name,failure:t.failure};
 }
+/** The accounts money can be moved between, as the service accepts them: assets of class 5, or the account of a way of paying. */
+export function moneyAccounts(accounts:Row[],tenders:Row[]):Row[]{
+ const paid=new Set(tenders.map(accountOf));
+ return accounts.filter(x=>str(x.status)==="ACTIVE"&&str(x.account_type??x.accountType)==="ASSET"&&(str(x.code).startsWith("5")||paid.has(str(x.code))));
+}
+const accountOf=(t:Row)=>str(t.ledger_account_code??t.ledgerAccountCode);
+/** True when the hospital's cash is kept in this account: money leaving it comes from a drawer or from cash already counted. */
+export const isCashAccount=(tenders:Row[],code:unknown)=>tenders.some(t=>str(t.kind)==="CASH"&&accountOf(t)===str(code));
+/** The hospital may want a second person for a correction: the service then answers with a request instead of doing it. */
+export const isRequest=(d:unknown)=>str((d as Row|null|undefined)?.status)==="REQUESTED"&&!!(d as Row).requestId;
+export const sentOrSaved=(w:(s:string)=>string,d:unknown)=>w(isRequest(d)?"Sent. Another person approves it under Approvals.":"Saved");
+export {receiptNo};
 export type Fail={failure?:Failure};

@@ -55,5 +55,43 @@
   "effect": "immediate",
   "clinical": false,
   "basis": "The drawn grade grid has steps 0 to 12, a common public-sector pattern; stamped on each grade (V522)."
+ },
+ {
+  "key": "advance_max_months",
+  "module": "M24",
+  "labelEn": "Longest repayment of an advance or deduction, in months",
+  "labelFr": "Durée maximale de remboursement d’une avance ou retenue, en mois",
+  "type": "INTEGER",
+  "default": 12,
+  "min": 1,
+  "max": 120,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Read by hr-payroll-core FacilitySettings/PayRegisterService and stamped on each advance (V525 max_months, CHECK advance_within_months); a year is the usual Cameroon practice."
+ },
+ {
+  "key": "advance_max_percent_of_base",
+  "module": "M24",
+  "labelEn": "Most that may be taken each month for an advance or deduction, as a percentage of the monthly base salary",
+  "labelFr": "Retenue mensuelle maximale pour une avance ou saisie, en pourcentage du salaire de base",
+  "type": "INTEGER",
+  "default": 33,
+  "min": 1,
+  "max": 100,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Drawing 11-payroll.html refuses a monthly deduction over one third of pay (\"Over one third of gross pay.\"); 33 % is that limit. Read by PayRegisterService and stamped on each advance (V525 max_percent, CHECK advance_within_percent), so PostgreSQL enforces the value in force."
  }
 ]

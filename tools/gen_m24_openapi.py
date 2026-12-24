@@ -53,8 +53,12 @@ def split_components(s: str):
 
 
 schemas = {}
-for body in services.values():
-    for name, comps in re.findall(r"public record (\w+)\((.*?)\)\s*\{\}", body, re.S):
+# Records whose fields differ from the record of the same name in another service: the contract names them apart.
+RECORD_NAMES = {("PayrollService", "Decision"): "RunDecision"}
+for service, body in services.items():
+    # A record may have a body (a shorter constructor); its fields are the same either way.
+    for name, comps in re.findall(r"public record (\w+)\(([^{}]*?)\)\s*\{", body):
+        name = RECORD_NAMES.get((service, name), name)
         props, required = {}, []
         for c in split_components(comps):
             t, n = c.strip().rsplit(" ", 1)
@@ -75,6 +79,15 @@ PERM_OVERRIDES = {
     ("StaffService", "checklistStep"): (PERM_CONST["STAFF_MANAGE"], {"activate": PERM_CONST["STAFF_APPROVE"], "other actions": PERM_CONST["STAFF_MANAGE"]}),
     ("PayCatalogService", "decideAllowanceType"): (PERM_CONST["RULES_APPROVE"], None),
     ("PayCatalogService", "decideOvertimeRate"): (PERM_CONST["RULES_APPROVE"], None),
+    # V1538: these also open for the head or assistant of the roster's own department, so the check is no longer the first line of the method
+    **{("TimeService", _m): (PERM_CONST["ROSTER_MANAGE"], None) for _m in ("createRoster", "revise", "addShift", "copyLastWeek", "removeShift", "submit")},
+    **{("TimeService", _m): (PERM_CONST["ROSTER_READ"], None) for _m in ("templates", "check", "getRoster", "listRosters", "listSwaps")},
+    ("TimeService", "listLeave"): (PERM_CONST["LEAVE_READ"], None),
+    ("TimeService", "balances"): (PERM_CONST["LEAVE_READ"], None),
+    ("TimeService", "review"): (PERM_CONST["DEPARTMENT_HEAD_MANAGE"], None),
+    # The checker's right, or the reading right alone (hospital director).
+    ("TimeService", "listAttendance"): (PERM_CONST["ATTENDANCE_REVIEW"], {"reading only": PERM_CONST["ATTENDANCE_READ"], "review": PERM_CONST["ATTENDANCE_REVIEW"]}),
+    ("TimeService", "decideSwap"): (PERM_CONST["ROSTER_REVIEW"], None),
 }
 for _k, (_p, _) in PERM_OVERRIDES.items():
     perm_by_method.setdefault(_k, _p)
@@ -101,6 +114,9 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
     rb = re.search(r"@RequestBody ([\w.]+) \w+", params)
     if rb:
         body_ref = rb.group(1).split(".")[-1]
+        # notPaidHere is read only at the approval of a run (PayrollService.decide); the other payroll decisions take the common three fields.
+        if op == "runDecision":
+            body_ref = RECORD_NAMES[("PayrollService", "Decision")]
         if body_ref not in schemas:
             sys.exit(f"unknown request record {body_ref} for {op}")
     desc = f"Requires `{perm}`." if perm else "Requires a read permission checked in the service."
@@ -139,6 +155,7 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
         operation["description"] = "Requires " + ", ".join(f"`{v}` ({k})" for k, v in override[1].items()) + "."
     paths.setdefault("/" + path.lstrip("/"), {})[verb.lower()] = operation
 
+schemas["RunDecision"]["properties"]["notPaidHere"]["description"] = "The approver has no staff file and confirms that no line of the run is their own pay; written in the audit."
 for name in ("GateRequest", "GatePunch"):
     schemas[name]["required"] = list(schemas[name]["properties"])
     schemas[name]["properties"]["scan"]["pattern"] = r"^Medicuria:(GATE|BADGE):1:[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
@@ -182,7 +199,50 @@ _verify["responses"] = {"200": {"description": "Verification result", "content":
     "valid": {"type": "boolean"}, "employmentCurrent": {"type": "boolean"}, "staffNumber": {"type": "string"}, "name": {"type": "string"},
     "jobTitle": {"type": ["string", "null"]}, "department": {"type": ["string", "null"]}, "issuedAt": {"type": "string"}}}}}},
     "503": {"description": "card_signing_not_configured", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}}
+_LEAD_WRITE = ("The head of the department may do this for the own department without that permission; so may the assistant "
+               "(setting `department_assistant_prepares_roster`, or while acting for an absent head). Any other department answers `403 permission_denied`.")
+_LEAD_READ = "The head and the assistant of a department may read the own department without that permission; lists then contain only that department."
+_PAY = "Another person's pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare, approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`."
+_OWN_PAY = "With `m24:payroll_read` alone only the caller's own records are returned; another person's answers `404 not_found`."
 READ_NOTES = {
+    "organisation": "Each department carries `staffIdLetters`, the letters a new staff ID of the department starts with (setting `staff_id_department_letters`).",
+    "shiftAuthority": ("`shifts` lists the published shifts, `withheld` the published shifts that give no authority. `notAllowedToWork` lists `{actor_id, reason}` for every "
+                       "account whose person HR has stopped, with or without a shift - SUSPENDED, LEFT or LICENCE_EXPIRED (the last verified licence or registration ran "
+                       "out and no renewal is waiting for a check)."),
+    "staffList": "With `includeSex=true` each item carries `sex` (MALE, FEMALE, or null when it is not recorded) for `m24:staff_manage`, `m24:staff_approve` and `m24:staff_private_read`, and each such reading writes an audit record. "
+                 "Otherwise `sex` is always null and `sexShown` of the page is false, so an empty value is never taken for \"not recorded\".",
+    "staffGet": "`identity` (sex, birth date, nationality, identity card and `idDocumentType`, marital status) and the `reason` of a change are returned to the person, to `m24:staff_manage` or `m24:staff_approve`, and to `m24:staff_private_read`; "
+                "`m24:staff_private_read` alone and `m24:staff_manage` alone read the identity card number with only its last three characters. Anybody else gets `identity` null and `privateShown` false. Each reading of another person's private part writes an audit record.",
+    "changes": "`reason` is null unless the caller holds `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`.",
+    "staffProfile": "Contacts, next of kin and credentials: `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`. Each reading of another person writes an audit record.",
+    "balances": "`m24:staff_manage`, `m24:staff_approve` and `m24:staff_private_read` read it too. While the hire date is not known yet (`hireDateKnown` false) `balance` and `earned` are null: nothing is counted from it.",
+    "staffHireDate": "The true `hireDate` with `known` true, or `known` false without a date when it is not known yet. Kept in the edit history and audited; never the caller's own file (`editor_must_be_independent`). "
+                     "`409 effective_date_conflict` when it is later than the last employment change. Until it is known, paid leave is refused with `409 hire_date_to_confirm`.",
+    "myLeave": "`balance` is null while the hire date is not known yet.",
+    "staffWork": "One person's work from `from` to `to` (both required, at most 45 days): published `shifts` (each with `arrivedAt`, `minutesLate` and `withoutClockRecord`), `attendance`, `absences`, `leave` and `totals` counted from exactly those rows. "
+                 "Open to the person, to `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`; the head and the assistant of the person's department read shifts and leave only (`attendance`, `absences` and `accountRef` null). "
+                 "Needs no linked sign-in account (`accountLinked`). Each reading of another person writes an audit record. `422 invalid_range` for a missing, reversed or longer period.",
+    "myProfile": "`employment.hireDateKnown` false means the hire date is not known yet and `hireDate` must not be shown. `identity` is the caller's own birth date, nationality, identity card and marital status.",
+    "staffRecords": "Personal kinds (note, attachment, documents, dependants, discipline, appraisals and the like) also need `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`: `403 permission_denied` when named, left out of a list that names no kind. "
+                    "Pay kinds (promotions, premiums, bonuses, attachments and the like) need a payroll, HR or director right, or are the caller's own. Reading them writes an audit record. The setting `hr_occupational_health_visible_to_hr` opens the occupational-health kinds to `m24:staff_manage` and `m24:staff_approve`.",
+    "roster": _LEAD_WRITE, "shiftRemove": _LEAD_WRITE,
+    "shift": _LEAD_WRITE + " A head or assistant plans only staff of the own department (`409 roster_conflict`, detail `STAFF_NOT_IN_DEPARTMENT`).",
+    "rosterCopyWeek": _LEAD_WRITE,
+    "rosterRevise": _LEAD_WRITE + " Starts from a PUBLISHED roster, or from a REJECTED one that was returned with a reason.",
+    "rosterSubmit": _LEAD_WRITE + " Records `submittedBy`, `submittedAt` and `submittedAs` (HR, HEAD, ASSISTANT, ACTING_HEAD). `409 assistant_required` when `department_roster_needs_assistant` is on and the department has no active assistant.",
+    "runDecision": "Nobody approves their own pay (never a setting): when the run pays the approver, that one line is held out (`heldStaffId`) and waits for another approver at `/runs/{id}/held-pay/approval`; the rest of the run is approved. Own pay is recognised through the staff file of the sign-in: an approver without one sends `notPaidHere` true when the run has `ownPayUnknown`, or gets `409 own_pay_unknown`. `403 decider_is_subject` only when several lines of the run belong to the approver.",
+    "heldPayApproval": "Approves the one line held out because it is the pay of the person who approved the run. Refused for that person (`403 decider_is_subject`) and for the preparer or sender of the run (`403 approver_must_be_independent`). Until then the line is not in the payment file, is not instructed (`409 own_pay_waiting` when nothing else is left), is no payslip, and the run cannot be reconciled.",
+    "rosterReview": "Who may decide is the setting `department_roster_approver`: DIRECTOR (default, holder of `m24:department_head_manage`), REVIEWER (`m24:roster_review`) or EITHER; anybody else gets `403 permission_denied` with the detail `ROSTER_APPROVER_<setting>`. "
+                    "Never a person who opened, filled, changed or submitted the roster (`403 reviewer_must_be_independent`, repeated by the database). Returning it needs a note (`422 reason_required`).",
+    "rosterGet": _LEAD_READ + " Adds `createdByMe`, `preparedByMe` and `canApprove`.",
+    "rosters": _LEAD_READ, "swaps": _LEAD_READ,
+    "leaves": _LEAD_READ + " Deciding a request still needs `m24:leave_decide`. With `staffId`, `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read` reads that one person's leave.", "templates": "The head and the assistant of any department may read it too.",
+    "swapDecision": "Also open to whoever approves rosters, and, once the roster is PUBLISHED, to the head of its department or the assistant acting for the head (setting `department_head_decides_swaps`). Never the requester (`403 decider_must_be_independent`) or a person taking part in the swap (`403 decider_is_subject`).",
+    "attDecision": "Nobody decides hours about themselves, whoever entered them (`403 decider_is_subject`), nor hours they entered (`403 reviewer_must_be_independent`).",
+    "leaveDecision": "Nobody decides their own leave, whoever asked for it (`403 decider_is_subject`), nor a request they entered (`403 decider_must_be_independent`).",
+    "overtime": "Nobody authorises their own overtime (`403 decider_is_subject`).",
+    "myWorkday": "Besides the caller's shifts and attendance, `onCall` lists who is on call that day (confirmed on-call duties of the facility, the caller's own department first): givenName, familyName, department, hours. No telephone number.",
+    "rosterCheck": "Returns ok, problems, vacancies and cover (every day and shift below the department minimum, with day, templateCode, onDuty and minimum). " + _LEAD_READ,
     "contracts": "Contracts with end dates, newest end last. `expiringWithinDays` (0..3650) keeps ACTIVE contracts ending between today and today+N in the hospital time zone. `currency` and `baseAmount` appear only for `m24:comp_read`. No writes.",
     "credentials": "Licences, registrations, certificates, qualifications and specialities with expiry. `kind` is a comma-separated list of those kinds; `expiringWithinDays` (0..3650) keeps VERIFIED credentials expiring on or before today+N, already-expired included. No writes.",
     "badges": "Badge state per person (`status` ISSUED or REVOKED, `issuedAt`, `revokedAt` from the badge audit trail, `revision`). The badge code and its hash are never returned. No writes.",
@@ -191,6 +251,10 @@ READ_NOTES = {
     "attendanceImports": "Attendance device imports, one row per import command: `importedAt`, `importedBy`, `records`, `skipped`, `approved`, `disputed`, `fromDate`, `toDate`. Requires `m24:attendance_review` or `m24:attendance_capture`. Derived from the capture audit trail; no writes.",
     "overtimeList": "Roster shifts flagged as overtime. `status` REQUESTED until a second person authorises it, then AUTHORIZED; `worked` is true once an APPROVED attendance record overlaps the shift. No writes.",
 }
+for _name in ("adjustments", "runs", "run", "paymentList", "payments", "reconciliation", "runPaymentMethods", "declarations", "declaration", "declarationReturn", "payJournal", "payrollReportSummary"):
+    READ_NOTES[_name] = _PAY
+for _name in ("advances", "advanceGet", "partMonthList", "partMonthGet", "settlements", "settlementGet"):
+    READ_NOTES[_name] = _OWN_PAY
 for _path, _item in paths.items():
     for _op in _item.values():
         if _op["operationId"] in READ_NOTES:
@@ -199,6 +263,18 @@ for _path, _item in paths.items():
 _extra = yaml.safe_load((ROOT / "tools/gen_m24_openapi_extra.yaml").read_text(encoding="utf-8")) or {}
 for _path, _item in _extra.items():
     paths.setdefault(_path, {}).update(_item)
+_uuid, _nuuid, _ntext = {"type": "string", "format": "uuid"}, {"type": ["string", "null"], "format": "uuid"}, {"type": ["string", "null"]}
+schemas["DepartmentPerson"] = {"type": ["object", "null"], "properties": {"id": dict(_uuid), "name": dict(_ntext)}}
+schemas["DepartmentAssistantChange"] = {"type": "object", "properties": {
+    "id": dict(_uuid), "departmentId": dict(_uuid), "assistantStaffId": dict(_uuid), "action": {"type": "string", "enum": ["APPOINT", "END"]}, "reason": dict(_ntext),
+    "twoPerson": {"type": "boolean"}, "requestedOnly": {"type": "boolean"}, "status": {"type": "string", "enum": ["PROPOSED", "APPLIED", "REFUSED"]},
+    "proposedBy": dict(_uuid), "proposedAt": {"type": "string", "format": "date-time"}, "decidedBy": dict(_nuuid), "decidedAt": {"type": ["string", "null"], "format": "date-time"},
+    "decisionNote": dict(_ntext), "appliedAt": {"type": ["string", "null"], "format": "date-time"}, "version": {"type": "integer"}}}
+schemas["DepartmentRoleResult"] = {"type": "object", "required": ["staffId", "version", "department", "role"], "properties": {
+    "staffId": dict(_uuid), "version": {"type": "integer"},
+    "department": {"type": "object", "properties": {"id": dict(_uuid), "status": {"type": "string", "enum": ["UNCHANGED", "CHANGED", "WAITING_APPROVAL"]}, "changeId": dict(_nuuid)}},
+    "role": {"type": ["object", "null"], "properties": {"role": {"type": "string", "enum": ["HEAD", "ASSISTANT"]}, "status": {"type": "string", "enum": ["UNCHANGED", "APPLIED", "WAITING_APPROVAL"]},
+        "changeId": dict(_nuuid), "takesEffect": {"type": "string", "enum": ["NOW", "ON_ACTIVATION", "ON_APPROVAL"]}, "replacesStaffId": dict(_nuuid)}}}}
 perms = sorted(set(PERM_CONST.values()))
 doc = {
     "openapi": "3.1.0",
@@ -231,7 +307,7 @@ doc = {
             "Unauthorized": {"description": "identity_denied or grant_expired", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "Forbidden": {"description": "permission_denied, grant_denied or an independence rule (*_must_be_independent)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "NotFound": {"description": "Absent or outside the caller's cell/facility", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-            "Conflict": {"description": "stale_version, idempotency_collision, invalid_transition, period_locked, run_already_live, attendance_overlap, payment_exists, double_payment, roster_conflict, rest_violation, coverage_gap, insufficient_leave, effective_date_conflict, reversal_requires_correction, evidence_mismatch, rules_not_approved, contract_missing, negative_net, reconciliation_incomplete, duplicate_record", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+            "Conflict": {"description": "stale_version, idempotency_collision, invalid_transition, period_locked, run_already_live, attendance_overlap, payment_exists, own_pay_waiting, double_payment, roster_conflict, rest_violation, coverage_gap, insufficient_leave, effective_date_conflict, reversal_requires_correction, evidence_mismatch, rules_not_approved, contract_missing, negative_net, reconciliation_incomplete, duplicate_record, department_head_exists, department_assistant_exists, assistant_required", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "Invalid": {"description": "Semantic validation failure", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
         },
         "schemas": {"Error": {"type": "object", "required": ["error", "details"], "properties": {"error": {"type": "string"}, "details": {"type": "array", "items": {"type": "string"}}}}, **schemas},

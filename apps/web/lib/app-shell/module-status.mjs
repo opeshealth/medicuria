@@ -4,6 +4,7 @@
  * service-token exchange). When no signal can decide, the status stays "check", never "available".
  */
 import {moduleAuthorized} from "../issue71-module-gate.mjs";
+import {SETTING_RIGHTS} from "../facility-configuration/setting-rights.mjs";
 
 export const STATUS=Object.freeze({AVAILABLE:"available",OFF:"off",SETUP:"setup",ROLE:"role",UNREACHABLE:"unreachable",CHECK:"check",SIGNIN:"signin"});
 
@@ -33,7 +34,8 @@ export function moduleStatus(module,env,session,exchange){
 }
 // Every staff member may hold their own workday grants (m24:self_*, for example self_gate_scan and self_workday_read). Those
 // open the personal workday screens only, so they never count as access to the HR module unless a prefix names them itself.
-const SELF_SERVICE=/^m24:self_/;
+// The right to read the activity log (m34:activity_*) opens that one page, for heads of department and IT too: it is not access to the audit module.
+const SELF_SERVICE=/^m24:self_|^m34:activity_/;
 const holds=(permissions,prefixes)=>permissions.some(p=>prefixes.some(prefix=>p.startsWith(prefix)&&(!SELF_SERVICE.test(p)||SELF_SERVICE.test(prefix))));
 
 /**
@@ -51,17 +53,100 @@ const FEATURES=Object.freeze({
  "M26.prescribe":["nutrition",["m26:order_prescribe"]],
  "M27.intake":["operations",["m27:intake"]],
  "M27.review":["operations",["m27:review","m27:authorize"]],
+ "M34.activity":["audit",["m34:activity_"]],
+ "M34.activityAll":["audit",["m34:activity_all"]],
  "M34.exports":["audit",["m34:export_request","m34:export_review"]],
  "M34.holds":["audit",["m34:hold_read"]],
  "M34.retention":["audit",["m34:retention_request","m34:retention_review"]],
  programmes:["programmes",["programmes:"]],
 });
-/** "available" only when the service's token carries the permission; anything else is "role" (not offered). */
-export function featureStatuses(exchange){
- return Object.fromEntries(Object.entries(FEATURES).map(([id,[service,prefixes]])=>{
-  const result=exchange?.[service];
-  return [id,result?.ok&&Array.isArray(result.permissions)&&holds(result.permissions,prefixes)?STATUS.AVAILABLE:STATUS.ROLE];
+/**
+ * Reads that several screens make for more than one job, with the permission the service asks for. A screen does not send a read its viewer is
+ * known not to hold ("role"). Unlike the features above, an unknown answer stays "check": the screen then asks, and the service decides.
+ */
+const READS=Object.freeze({
+ "read.staffNames":["clinical",["authority:read"]],
+ "read.patients":["clinical",["patient:read"]],
+ "read.patientSearch":["clinical",["patient:search"]],
+ "read.duplicates":["clinical",["patient:identity-review"]],
+ // The hospital's incident reports; without it a person reads their own only.
+ "read.hospitalIncidents":["clinical",["incident:read_unit"]],
+ "read.allergies":["clinical",["allergy:read"]],
+ "read.bedOutcomes":["clinical",["adt:outcome:propose","adt:outcome:confirm"]],
+ "read.maternity":["clinical",["maternity:read","maternity:write"]],
+ "read.imagingAudit":["clinical",["imaging:audit"]],
+ "read.specialty":["specialty",["m17:read"]],
+ "read.theatre":["operations",["m14:read"]],
+ "read.theatreIncoming":["operations",["m14:receive"]],
+ "read.theatreReceivers":["operations",["m14:handover"]],
+ // The four below are rights to record, not to read: a job without them has the same page to look at, and its forms are not offered.
+ "read.theatreAnaesthesiaEntry":["operations",["m14:anaesthesia"]],
+ "read.theatreMedicineEntry":["operations",["m14:anaesthesia","m14:recovery"]],
+ "read.theatreSettingsPropose":["operations",["m14:configure"]],
+ "read.theatreSettingsApprove":["operations",["m14:configure_approve"]],
+ "read.bloodRequests":["operations",["m15:read","m15:request"]],
+ "read.billing":["operations",["m19:read"]],
+ "read.medicinePrices":["operations",["m19:medicine_price_read","m19:read"]],
+ "read.stockItems":["operations",["m22:read"]],
+ "read.stockRequests":["operations",["m22:request"]],
+ "read.adminSteps":["operations",["m31:read"]],
+ // The access review is read with the right that shows who has access (AdminStepStore.steps).
+ "read.accessReviewSteps":["operations",["m31:read","m33:read"]],
+ "read.accessRequests":["operations",["m33:grant_request","m33:grant_approve"]],
+ "read.inbox":["operations",["m37:inbox"]],
+ // The backup and offline rows of the administrator's settings page live in these two services.
+ "read.backupSettings":["reliability",["m40:health_read"]],
+ "read.offlineSettings":["offline",["m38:sync_read"]],
+ "read.hospitalSettings":["operations",["m29:settings_manage"]],
+ "read.restrictedSpecialty":["specialty",["m17:restricted_specialty"]],
+ "read.programmeFollowUp":["programmes",["programmes:followup:read"]],
+ "read.programmeCoverage":["programmes",["programmes:coverage:read"]],
+ "read.programmeFinance":["programmes",["programmes:finance:read"]],
+ "read.hrStaff":["hr",["m24:staff_read"]],
+ "read.hrRosters":["hr",["m24:roster_read"]],
+ "read.hrAttendance":["hr",["m24:attendance_review","m24:attendance_read"]],
+ "read.hrAttendanceImports":["hr",["m24:attendance_review","m24:attendance_capture"]],
+ "read.hrProfileReviews":["hr",["m24:staff_approve"]],
+ "read.hrVisitors":["hr",["m24:gate_record","m24:visitor_read"]],
+ "read.referrals":["referrals",["m16:read"]],
+ "read.transport":["operations",["m25:read"]],
+ // Module competency is a list of the clinical content service: its reader is the clinical reviewer.
+ "read.competencies":["content",["m30:governance_read"]],
+ "read.operationsList":["content",["m30:catalogue_read","m30:stocklist_manage"]],
+});
+/**
+ * Rights another job holds for one task of its own (the desk's notes and tasks, a consent follow-up, a request for help). They open that task, not
+ * the "My work" of the area: a person with nothing more there is told the page is not part of the role. [service, prefix, these rights, the one that marks the other job].
+ */
+const SIDE_TASKS=Object.freeze({
+ "home.M10":["clinical","nursing_",["nursing_task:desk_perform","nursing_handover_note:reception:read","nursing_handover_note:write"],"nursing_task:desk_perform"],
+ "home.M22":["operations","m22:",["m22:request"],"m22:request"],
+ "home.M32":["privacy","m32:",["m32:directive_create","m32:read","m32:care_consent_record"],"m32:directive_create"],
+ "home.M40":["reliability","m40:",["m40:support_request"],"m40:support_request"],
+});
+/** "role" when the service listed the rights and only side tasks are among them; otherwise "check": the area's own status decides. */
+function homeStatuses(exchange){
+ return Object.fromEntries(Object.entries(SIDE_TASKS).map(([id,[service,prefix,side,mark]])=>{
+  const held=exchange?.[service]?.ok&&Array.isArray(exchange[service].permissions)?exchange[service].permissions.filter(p=>p.startsWith(prefix)):[];
+  return [id,held.includes(mark)&&held.every(p=>side.includes(p))?STATUS.ROLE:STATUS.CHECK];
  }));
+}
+/** "set.<right>": may this person change the settings behind that right? The exact right, since m19:config is not m19:config_read. Unknown stays "check". */
+function settingStatuses(exchange){
+ return Object.fromEntries(Object.entries(SETTING_RIGHTS).map(([right,[service]])=>{
+  const result=exchange?.[service];
+  if(result?.ok&&Array.isArray(result.permissions))return ["set."+right,result.permissions.includes(right)?STATUS.AVAILABLE:STATUS.ROLE];
+  return ["set."+right,result?.status===403?STATUS.ROLE:STATUS.CHECK];
+ }));
+}
+/** "available" only when the service's token carries the permission; anything else is "role" (not offered). The reads above may also be "check". */
+export function featureStatuses(exchange){
+ const answer=([service,prefixes],unknown)=>{
+  const result=exchange?.[service];
+  if(result?.ok&&Array.isArray(result.permissions))return holds(result.permissions,prefixes)?STATUS.AVAILABLE:STATUS.ROLE;
+  return result?.status===403?STATUS.ROLE:unknown;
+ };
+ return Object.fromEntries([...Object.entries(homeStatuses(exchange)),...Object.entries(settingStatuses(exchange)),...Object.entries(FEATURES).map(([id,rule])=>[id,answer(rule,STATUS.ROLE)]),...Object.entries(READS).map(([id,rule])=>[id,answer(rule,STATUS.CHECK)])]);
 }
 
 /** True when a code means the screen cannot serve anyone in this state, as opposed to a business rule on one action. */

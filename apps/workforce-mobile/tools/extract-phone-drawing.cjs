@@ -52,6 +52,9 @@ function crawl(fr) {
     const submit = f.querySelector('button[type=submit],button:not([type])');
     return { title: txt(m.querySelector('h1')), fields, submit: txt(submit) };
   };
+  // Name of the drawn icon a button carries (P holds the drawing's icons by name).
+  const names = new Map(Object.entries(JSON.parse(E('JSON.stringify(P)'))).map(([n, d]) => [d, n]));
+  const iconOf = (b) => { const g = b.querySelector('svg path'); return g ? names.get(g.getAttribute('d')) || null : null; };
   const btns = (m) => [...m.querySelectorAll('button')];
   const skip = (b) => 'back' in b.dataset || 'chip' in b.dataset || 'tab' in b.dataset || 'kt' in b.dataset || 'wchip' in b.dataset || b.type === 'submit' || b.closest('form');
   for (const k of desks) {
@@ -72,12 +75,13 @@ function crawl(fr) {
           const mm = reopen(); const b = btns(mm)[i]; if (!b || skip(b)) continue;
           if ('row' in b.dataset || 'r' in b.dataset || b.classList.contains('item') && !b.dataset.act && !b.dataset.kf && !b.dataset.doc && !b.dataset.screen) continue;
           const label = txt(b); const data = { ...b.dataset };
+          const main0 = b.classList.contains('go'), danger0 = b.classList.contains('d') || b.classList.contains('gqred'), icon0 = iconOf(b);
           const before = E('JSON.stringify(view)');
           try { b.click(); } catch (e) { continue; }
           const after = main(); const f = after && formOf(after);
           const top = E('(()=>{const v=view[view.length-1];return v?(v.id||v.pro||(v.doc?"doc":"")):""})()');
           const pv = w.document.querySelector('#pv .paper,#pv .dview,.dview,#pv article');
-          const entry = { label, data };
+          const entry = { label, data, main: main0, danger: danger0, icon: icon0 };
           if (data.doc) entry.doc = data.doc;
           else if (f && f.fields.length) entry.form = f;
           else if (pv && txt(pv)) entry.docTitle = txt(pv.querySelector('h1,h2,b'));
@@ -109,7 +113,7 @@ const en = crawl(false);
 const fr = crawl(true);
 const pair = (a, b) => (b && b !== a ? `${a}|${b}` : a);
 const pairForm = (a, b) => a && ({ title: pair(a.title, b && b.title), submit: pair(a.submit, b && b.submit), fields: a.fields.map((f, i) => { const g = b && b.fields[i]; return { l: pair(f.l, g && g.l), ty: f.ty, req: f.req || undefined, o: f.o && f.o.map((o, j) => pair(o, g && g.o && g.o[j])) }; }) });
-const pairBtns = (A, B) => A.map((x, i) => { const y = (B || [])[i] || {}; const e = { label: pair(x.label, y.label) }; if (x.doc) e.doc = x.doc; if (x.screen) e.screen = x.screen; if (x.docTitle) e.docTitle = pair(x.docTitle, y.docTitle); if (x.form) e.form = pairForm(x.form, y.form); if (x.data && 'go' in x.data) e.main = true; if (x.data && x.data.act != null) e.act = +x.data.act; return e; });
+const pairBtns = (A, B) => A.map((x, i) => { const y = (B || [])[i] || {}; const e = { label: pair(x.label, y.label) }; if (x.doc) e.doc = x.doc; if (x.screen) e.screen = x.screen; if (x.docTitle) e.docTitle = pair(x.docTitle, y.docTitle); if (x.form) e.form = pairForm(x.form, y.form); if (x.main) e.main = true; if (x.danger) e.danger = true; if (x.icon) e.icon = x.icon; if (x.data && x.data.act != null) e.act = +x.data.act; return e; });
 const spec = { source: path.basename(src), desks: {}, screens: {}, docs: en.docs };
 for (const [k, d] of Object.entries(en.desks)) spec.desks[k] = { name: d.name, bar: d.bar, more: d.more, settings: d.settings, every: d.every, mine: d.mine, screens: d.screens };
 for (const [key, s] of Object.entries(en.screens)) {

@@ -3,6 +3,8 @@
  * The drawing's own building blocks (15-administration-it.html: head, card, kv, pill, empty, timeline, bars, form dialog) as React, emitting
  * the drawing's class names inside <Dw15>. Nothing here decides or fetches anything.
  */
+import {SavedNotice,type Notice} from "../../ui/SavedNotice";
+import {DateInput} from "../../ui/DateInput";
 import {useEffect,useId,useRef,type KeyboardEvent,type ReactNode} from "react";
 import {CircleAlert,Lock,Loader,WifiOff,Ban,LogIn,TriangleAlert} from "lucide-react";
 import {icon} from "./icons";
@@ -18,11 +20,19 @@ import type {Phase} from "./useAdminData";
 export const cx=(...c:(string|false|null|undefined)[])=>c.filter(Boolean).join(" ");
 export function Ico({name,className}:{name:string;className?:string}){const I=icon(name);return <I aria-hidden="true" className={cx(css.ico,className)}/>;}
 
-export function Btn({label,icon:name,onClick,primary,disabled,title,haspopup,describedBy,type="button"}:{label:string;icon:string;onClick?:()=>void;primary?:boolean;disabled?:boolean;title?:string;haspopup?:boolean;describedBy?:string;type?:"button"|"submit"}){
- return <button type={type} className={(primary?"button-primary":"button-secondary")+" b"} onClick={onClick} disabled={disabled} title={title} aria-haspopup={haspopup?"dialog":undefined} aria-describedby={describedBy}><Ico name={name}/><span>{label}</span></button>;
+export function Btn({label,icon:name,onClick,primary,disabled,title,haspopup,describedBy,type="button",expanded,controls}:{expanded?:boolean;controls?:string;label:string;icon:string;onClick?:()=>void;primary?:boolean;disabled?:boolean;title?:string;haspopup?:boolean;describedBy?:string;type?:"button"|"submit"}){
+ return <button type={type} className={(primary?"button-primary":"button-secondary")+" b"} onClick={onClick} disabled={disabled} title={title} aria-haspopup={haspopup?"dialog":undefined} aria-describedby={describedBy} aria-expanded={expanded} aria-controls={controls}><Ico name={name}/><span>{label}</span></button>;
 }
 export function Head({icon:name,title,sub,acts,id}:{icon:string;title:string;sub?:string;acts?:ReactNode;id?:string}){
  return <div className="cx-head"><div className="cx-title"><span className="cx-mark"><Ico name={name}/></span><div><h1 id={id}>{title}</h1>{sub&&<p>{sub}</p>}</div></div>{acts&&<div className="cx-acts">{acts}</div>}</div>;
+}
+/** Which rows of how many are on the screen, and the way to the others. Nothing is drawn while everything fits on one page. */
+export function Pages({at,total,go,lang}:{at:{page:number;pages:number;from:number;to:number};total:number;go:(page:number)=>void;lang:Lang}){
+ if(at.pages<2)return null;
+ const fr=lang==="fr";
+ return <div className="cx-bar"><Btn label={fr?"Précédent":"Previous"} icon="chevron-left" disabled={at.page===0} onClick={()=>go(at.page-1)}/>
+  <span role="status">{fr?`${at.from} à ${at.to} sur ${total}`:`${at.from} to ${at.to} of ${total}`}</span>
+  <Btn label={fr?"Suivant":"Next"} icon="chevron-right" disabled={at.page+1>=at.pages} onClick={()=>go(at.page+1)}/></div>;
 }
 export function Card({title,children,extra}:{title:string;children:ReactNode;extra?:ReactNode}){
  return <div className="cx-card"><div className="ch"><h2>{title}</h2>{extra}</div>{children}</div>;
@@ -52,9 +62,9 @@ export function NotConnected({lang,text,why}:{lang:Lang;text:string;why?:string}
  return <div className={css.nc} role="note"><TriangleAlert aria-hidden="true"/><div><b>{t.notConnected}</b><span>{text}</span>{why&&<span>{t.notConnectedWhy}{why}</span>}</div></div>;
 }
 /** A list that could not be read says so in words; it is never shown as empty. */
-export function PhaseMessage({phase,lang,onRetry,bare}:{phase:Exclude<Phase,"ready"|"none">;lang:Lang;onRetry?:()=>void;bare?:boolean}){
+export function PhaseMessage({phase,lang,onRetry,bare,holder}:{phase:Exclude<Phase,"ready"|"none">;lang:Lang;onRetry?:()=>void;bare?:boolean;/** Who may read this list, when the service refuses it to this person. */holder?:string|null}){
  const t=TEXT[lang];
- const m=phase==="loading"?[Loader,t.loading,""]:phase==="offline"?[WifiOff,t.offline,t.offlineNote]:phase==="signin"?[LogIn,t.signedOut,t.signedOutNote]:phase==="forbidden"?[Ban,t.denied,t.deniedNote]:phase==="off"?[Lock,t.denied,lang==="fr"?"Cette rubrique n’est pas activée pour cet hôpital.":"This area is not switched on for this hospital."]:[CircleAlert,t.failed,t.failedNote];
+ const m=phase==="loading"?[Loader,t.loading,""]:phase==="offline"?[WifiOff,t.offline,t.offlineNote]:phase==="signin"?[LogIn,t.signedOut,t.signedOutNote]:phase==="forbidden"?[Ban,t.denied,holder?(lang==="fr"?"Votre poste ne lit pas cette liste. Demandez à : ":"Your job does not read this list. Ask: ")+holder+".":t.deniedNote]:phase==="off"?[Lock,t.denied,lang==="fr"?"Cette rubrique n’est pas activée pour cet hôpital.":"This area is not switched on for this hospital."]:[CircleAlert,t.failed,t.failedNote];
  const Icon=m[0] as typeof Loader;
  const inner=<div className={css.state} role={phase==="loading"?"status":"alert"}><Icon aria-hidden="true"/><b>{m[1] as string}</b>{m[2]&&<span>{m[2] as string}</span>}
   {onRetry&&phase!=="loading"&&phase!=="signin"&&phase!=="forbidden"&&phase!=="off"&&<button type="button" className="button-secondary b" onClick={onRetry}><Ico name="refresh"/><span>{t.retry}</span></button>}</div>;
@@ -99,8 +109,8 @@ export function Field({f,lang,value,onChange,disabled,invalid,errorId}:{f:FieldD
  if(f.type==="area")return <label><span>{label}{star}</span><textarea {...common} rows={3} value={typeof value==="string"?value:""} onChange={e=>onChange(e.target.value)}/></label>;
  if(f.type==="file")return <label><span>{label}{star}</span><input {...common} type="file" onChange={e=>onChange(e.target.files?.[0]??null)}/></label>;
  const type=f.type==="number"?"number":f.type==="date"?"date":f.type==="time"?"time":f.type==="tel"?"tel":"text";
- return <label><span>{label}{star}</span><input {...common} type={type} min={f.type==="number"?0:undefined} inputMode={f.type==="number"?"numeric":undefined} autoComplete="off" value={typeof value==="string"?value:""} onChange={e=>onChange(e.target.value)}/></label>;
+ return <label><span>{label}{star}</span><DateInput {...common} type={type} min={f.type==="number"?0:undefined} inputMode={f.type==="number"?"numeric":undefined} autoComplete="off" value={typeof value==="string"?value:""} onChange={e=>onChange(e.target.value)}/></label>;
 }
 export const showOption=(f:FieldDef,v:string,lang:Lang)=>f.type==="select"?L2(v,lang):v;
 
-export function Toast({message}:{message:string}){return <div id="toast" role="status" aria-live="polite" style={{display:message?"block":"none",zIndex:80}}>{message}</div>;}
+export function Toast({notice}:{notice:Notice}){return <SavedNotice notice={notice} id="toast"/>;}

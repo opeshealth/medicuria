@@ -2,6 +2,7 @@
 // Data requiring attention (M28-S23): the quality checks of every area, what is not captured, correction requests to the owning services,
 // the wards on a paper register that have not sent their totals, and the totals entered from paper registers.
 // A total from a paper register is always labelled as such and never added to a counted figure.
+import {DateInput} from "../ui/DateInput";
 import {Check,CircleCheck,ClipboardPen,RefreshCw,Send,TriangleAlert,Undo2,X} from "lucide-react";
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {FormEvent} from "react";
@@ -218,8 +219,8 @@ function PaperRegisters({states,rows,list,range,prefill,onChanged}:{states:AreaS
   <form className="form-section" data-columns={2} onSubmit={enter} aria-labelledby="paper-form-h">
    <h2 id="paper-form-h" className={styles.formTitle}>{t("paper.formTitle")}</h2>
    <AreaIndicator id="paper" states={states} area={form.area} indicator={form.indicatorKey} onArea={area=>setForm(f=>({...f,area}))} onIndicator={indicatorKey=>setForm(f=>({...f,indicatorKey}))}/>
-   <Field label={t("period.from")} lang={lang} required><input type="date" value={form.periodStart} max={form.periodEnd||undefined} onChange={e=>setForm({...form,periodStart:e.target.value})}/></Field>
-   <Field label={t("period.to")} lang={lang} required><input type="date" value={form.periodEnd} min={form.periodStart||undefined} onChange={e=>setForm({...form,periodEnd:e.target.value})}/></Field>
+   <Field label={t("period.from")} lang={lang} required><DateInput type="date" value={form.periodStart} max={form.periodEnd||undefined} onChange={e=>setForm({...form,periodStart:e.target.value})}/></Field>
+   <Field label={t("period.to")} lang={lang} required><DateInput type="date" value={form.periodEnd} min={form.periodStart||undefined} onChange={e=>setForm({...form,periodEnd:e.target.value})}/></Field>
    <Field label={t("paper.ward")} lang={lang} optional hint={t("paper.wardHint")} error={wardBad?t("paper.wardBad"):null}>
     <input value={form.ward} maxLength={40} onChange={e=>setForm({...form,ward:e.target.value.trim()})}/>
    </Field>

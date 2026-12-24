@@ -1,0 +1,22 @@
+[
+ {
+  "key": "m22.laboratory.mayRequestStock",
+  "module": "M22",
+  "labelEn": "Laboratory staff may raise stock requests (1 = yes, 0 = no)",
+  "labelFr": "Le personnel du laboratoire peut faire des demandes de stock (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "basis": "Owner decision 21 December 2026 (\"yes AND MAKE THAT CONFIGURABLE WE WILL NO LONGHER HARDCODE CRITICAL DECISIONS\"): laboratory technicians, scientists and the laboratory manager hold m22:request; the drawn stock request page lists the Laboratory as a requesting department (7-stock-office.html), so the default is on. When 0, StockRequestService refuses LABORATORY department requests with laboratory_stock_requests_off.",
+  "state": "working",
+  "serviceKey": "laboratory_may_request_stock"
+ }
+]

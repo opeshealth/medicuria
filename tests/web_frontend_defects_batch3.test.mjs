@@ -56,7 +56,7 @@ test("guards for defects repaired earlier: triage row actions, nurse search name
  const drawers=read("components/consultation/ConsultationDrawers.tsx");
  assert.ok(!drawers.includes('role="listbox"'));
  assert.ok(!drawers.includes("ICD-10 presets"));
- assert.ok(drawers.includes('role="group" aria-label={fr?"Diagnostics CIM-10 proposés":"Suggested ICD-10 diagnoses"}'));
+ assert.ok(drawers.includes('role="group" aria-label={fr?"Diagnostics proposés":"Diagnoses offered"}'));
  // The printed document title sits in the universal letterhead title box, one level under the drawer heading.
  assert.ok(drawers.indexOf("<h2>")>0&&drawers.indexOf("<h2>")<drawers.indexOf("<PrintTitle level=\"h3\""),"the drawer heading comes before the document heading");
 });

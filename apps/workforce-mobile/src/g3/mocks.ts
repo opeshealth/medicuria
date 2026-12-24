@@ -1,3 +1,4 @@
+/** Invented records for development without a server. Never real patients. */
 import type { AppNotification, LabResult, Medicine, Visit } from './api';
 
 const now = new Date().toISOString();

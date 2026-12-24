@@ -1,17 +1,19 @@
 // SYNTHETIC DEMO ONLY. Loads the small governed configuration the daily staff workflows need, through the app's own BFF routes, each item proposed
 // by a maker persona and approved by a different checker persona: M07 allergy terminology bindings, M10 nursing task policies, and the M02 facility
 // time zone, one clinic resource and bookable appointment slots (published by the scheduler). No database writes (read-only SELECT only, to know what is in force).
-// Every value says SYNTHETIC and none is clinically approved: the hospital's own clinical owners must replace them. Re-runnable.
-// Run: node deploy/synthetic/e2e/seed-demo-staff-config.mjs
+// None is clinically approved, and the source of each says so in plain words: the hospital's own clinical owners must replace them. Re-runnable.
+// Run: node deploy/synthetic/e2e/seed-demo-staff-config.mjs [allergy] [nursing] [scheduling] [printing] [triage]   (no name = all of them)
+// A stack without the failover set has one database container: name it in MEDICURIA_SYNTHETIC_PG_CONTAINER (medicuria-synthetic-postgres-1).
 import {execFileSync} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import {signIn} from "./demo-session.mjs";
 
-const SOURCE = "SYNTHETIC demo value - not clinically approved";
+const SOURCE = "Standard default, to be confirmed by the hospital";
 let failed = 0;
 const must = (r, what) => { if (!r.ok) throw new Error(`${what}: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`); return r.data; };
 async function step(name, fn) { try { console.log(`${name}: ${await fn()}`); } catch (e) { failed++; console.log(`${name}: FAILED ${e.message}`); } }
-const sql = (db, q) => execFileSync("docker", ["exec", "-u", "postgres", "medicuria-synthetic-pg-b-1", "psql", "-h", "/var/run/postgresql", "-d", db, "-At", "-c", q],
+const PG = process.env.MEDICURIA_SYNTHETIC_PG_CONTAINER || "medicuria-synthetic-pg-b-1";
+const sql = (db, q) => execFileSync("docker", ["exec", "-u", "postgres", PG, "psql", "-h", "/var/run/postgresql", "-d", db, "-At", "-c", q],
   {encoding: "utf8", env: {...process.env, MSYS_NO_PATHCONV: "1"}}).trim();
 
 // ---- M07 governed safety configuration (maker medconfigmaker, a different checker medconfigchecker): allergy terminology bindings, and the registry of
@@ -40,7 +42,7 @@ async function allergy() {
 }
 
 // ---- M10 nursing task policies (maker nurseplanner, a different checker nursechecker)
-const CATEGORY_SYSTEM = "urn:medicuria:synthetic:nursing-task-category";
+const CATEGORY_SYSTEM = "urn:medicuria:nursing-task-category";
 const nursingPolicies = [
   {categoryCode: "OBSERVATION_ROUND", graceSeconds: 1800, critical: false, requiresVerification: false},
   {categoryCode: "MEDICATION_SUPPORT", graceSeconds: 900, critical: true, escalateAfterSeconds: 1800, requiresVerification: true},
@@ -70,21 +72,21 @@ async function scheduling() {
     const f = must(await s.get(base + "facility/settings"), "read");
     if (f.configured) return `already ${f.timeZone}`;
     must(await s.post(base + "facility/settings", {timeZone: "Africa/Douala"}), "set");
-    return "set to Africa/Douala (SYNTHETIC: the hospital confirms its own zone)";
+    return "set to Africa/Douala (the hospital confirms its own zone)";
   });
   const day = d => d.toISOString().slice(0, 10);
   const from = new Date(Date.now() + 86400000), until = new Date(Date.now() + 28 * 86400000);
   // One bookable resource per kind the demo workflows need: the clinic room and the imaging room (M12 booking links an IMAGING appointment).
-  for (const [label, code, type, starts] of [
-    ["clinic", "SYNTHETIC_GENERAL_CLINIC", "CLINIC", ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "14:00", "14:30", "15:00", "15:30"]],
-    ["imaging", "SYNTHETIC_IMAGING_ROOM", "IMAGING", ["08:00", "09:00", "10:00", "11:00", "14:00", "15:00"]],
+  for (const [label, code, type, starts, nameEn, nameFr] of [
+    ["clinic", "SYNTHETIC_GENERAL_CLINIC", "CLINIC", ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "14:00", "14:30", "15:00", "15:30"], "General clinic", "Consultation générale"],
+    ["imaging", "SYNTHETIC_IMAGING_ROOM", "IMAGING", ["08:00", "09:00", "10:00", "11:00", "14:00", "15:00"], "Imaging room", "Salle d’imagerie"],
   ]) {
     let resource;
     await step(`M02 ${label} resource`, async () => {
       const list = must(await s.get(base + "resources"), "list");
       resource = list.find(x => x.resource_code === code);
       if (resource) return "already present";
-      const made = must(await s.post(base + "resources", {resourceCode: code, resourceType: type, rosterRequired: false}), "create");
+      const made = must(await s.post(base + "resources", {resourceCode: code, resourceType: type, rosterRequired: false, nameEn, nameFr}), "create");
       resource = {id: made.id}; return "created";
     });
     if (!resource) continue;
@@ -110,10 +112,14 @@ async function printing() {
     await step(`M19 print template ${docCode} ${locale}`, async () => {
       const list = must(await maker.get(base), "list");
       const same = list.filter(x => (x.docCode ?? x.doc_code) === docCode && x.locale === locale);
-      if (same.some(x => x.status === "ACTIVE")) return "already in force";
-      let id = same.find(x => x.status === "DRAFT")?.templateId ?? same.find(x => x.status === "DRAFT")?.template_id;
-      id ??= must(await maker.post(base, {docCode, locale, issuerName: "SYNTHETIC DEMO - Padre Pio Hospital", issuerTaxId: null, issuerAddress: null, seriesLabel: "SYN",
-        footerText: "SYNTHETIC DEMO document", legalNoticeText: "SYNTHETIC DEMO: not a fiscal document. The hospital must supply its own legal text and tax number."}), "create").templateId;
+      const active = same.find(x => x.status === "ACTIVE"), old = x => /SYNTHETIC|DEMO/.test([x.issuerName, x.footerText, x.legalNoticeText].join(" "));
+      if (active && !old(active)) return "already in force";
+      const draft = same.find(x => x.status === "DRAFT" && !old(x));
+      let id = draft?.templateId ?? draft?.template_id;
+      id ??= must(await maker.post(base, {docCode, locale, issuerName: "Padre Pio Hospital", issuerTaxId: null, issuerAddress: null, seriesLabel: null,
+        footerText: null, legalNoticeText: locale === "fr" ? "Document non fiscal" : "Not a fiscal document"}), "create").templateId;
+      // The words of an approved template never change, so one with the old marker is retired and the new one approved by the other person. Papers already issued keep theirs.
+      if (active) must(await maker.post(`${base}/${active.templateId ?? active.template_id}/retire`, {}), "retire the old wording");
       must(await checker.post(`${base}/${id}/approve`, {}), "approve");
       return "approved";
     });
@@ -121,10 +127,10 @@ async function printing() {
 }
 
 // ---- M03 triage acuity policy (maker medconfigmaker holds triage:policy_propose, a different checker medconfigchecker holds triage:policy_review).
-// SYNTHETIC labels only: they stand in until the hospital's clinical owners approve their own. Rank 1 is the most urgent (it bypasses the payment wait).
+// Standard labels: they stand in until the hospital's clinical owners approve their own. Rank 1 is the most urgent (it bypasses the payment wait).
 const acuityLabels = [
-  ["SYN_P1", 1, "SYNTHETIC Immediate", "SYNTHETIC Immédiat"], ["SYN_P2", 2, "SYNTHETIC Urgent", "SYNTHETIC Urgent"],
-  ["SYN_P3", 3, "SYNTHETIC Standard", "SYNTHETIC Standard"], ["SYN_P4", 4, "SYNTHETIC Non-urgent", "SYNTHETIC Non urgent"],
+  ["P1", 1, "Immediate", "Immédiat"], ["P2", 2, "Urgent", "Urgent"],
+  ["P3", 3, "Standard", "Standard"], ["P4", 4, "Non-urgent", "Non urgent"],
 ].map(([code, rank, labelEn, labelFr]) => ({code, rank, labelEn, labelFr}));
 async function triage() {
   await step("M03 triage acuity policy", async () => {
@@ -132,15 +138,19 @@ async function triage() {
     const now = await maker.get(route);
     if (now.status === 404) return "SKIPPED: the acuity policy route or the maker's triage:policy_propose grant is not deployed yet (rebuild web, regenerate pilot roles)";
     if (!now.ok) throw new Error(`read: HTTP ${now.status}`);
-    if (now.data.active) return `already in force (version ${now.data.active.version})`;
-    const proposed = (now.data.versions ?? []).find(v => v.status === "PROPOSED")?.policyId
+    const oldWords = v => (v?.labels ?? []).some(l => /SYNTHETIC/.test(`${l.labelEn} ${l.labelFr}`)); // a version with the old marker is replaced by a new one
+    if (now.data.active && !oldWords(now.data.active)) return `already in force (version ${now.data.active.version})`;
+    const proposed = (now.data.versions ?? []).find(v => v.status === "PROPOSED" && !oldWords(v))?.policyId
       ?? must(await maker.post(route, {commandId: randomUUID(), sourceRef: SOURCE, labels: acuityLabels}), "propose").policyId;
     must(await checker.post(`${route}/${proposed}/activate`, {note: SOURCE}), "activate");
-    return "activated (4 SYNTHETIC labels)";
+    return "activated (4 labels)";
   });
 }
 
-for (const [name, run] of [["allergy", allergy], ["nursing", nursing], ["scheduling", scheduling], ["printing", printing], ["triage", triage]]) {
+const parts = [["allergy", allergy], ["nursing", nursing], ["scheduling", scheduling], ["printing", printing], ["triage", triage]], only = process.argv.slice(2);
+const unknown = only.filter(x => !parts.some(([name]) => name === x));
+if (unknown.length) { console.log(`unknown part: ${unknown.join(", ")}; known: ${parts.map(([name]) => name).join(", ")}`); process.exit(1); }
+for (const [name, run] of only.length ? parts.filter(([name]) => only.includes(name)) : parts) {
   try { await run(); } catch (e) { failed++; console.log(`${name}: FAILED ${e.message}`); }
 }
 console.log(failed ? `${failed} step(s) failed` : "staff configuration in force");

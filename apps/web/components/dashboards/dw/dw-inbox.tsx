@@ -10,6 +10,8 @@ import {Bell,CheckCheck,Settings,Eye,Mail} from "lucide-react";
 import {StateMessage} from "../kit";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
+import {markNoticesRead,noticeFacts} from "../../../lib/app-shell/notice-read";
+import {mayRead} from "../../../lib/app-shell/viewer-access";
 import {showTime} from "../../../lib/facility-profile";
 import {M37PrefToggles} from "../../notifications/M37PrefToggles";
 import {Btn,Card,Crumb,Empty,Head,Pill,SetupPage,Table,useTr,type SetSection} from "./dw";
@@ -33,11 +35,12 @@ function parse(body:unknown):Item[]|null{
  return list.filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object"&&(x.item_id??x.itemId??x.notificationId??x.id)!=null).map(x=>({
   id:String(x.item_id??x.itemId??x.notificationId??x.id),title:String(x.title??x.subject??x.template_ref??x.templateKey??x.message??""),
   severity:String(str(x.severity as string)??str(x.priority as string)??"MEDIUM").toUpperCase(),
-  read:x.acknowledged===true||x.read===true||x.state==="ACKNOWLEDGED"||x.status==="ACKNOWLEDGED"||x.status==="READ",
+  read:noticeFacts(x).read,
   createdAt:str(x.created_at)??str(x.createdAt),deepLink:inside(str(x.deep_link)??str(x.deepLink)),kind:kindOf(str(x.template_ref)??str(x.templateRef))}));
 }
 const kindLabel=(k:Kind,tr:(en:string,fr:string)=>string)=>k==="message"?tr("Message from a colleague","Message d’un collègue"):k==="alert"?tr("Alert","Alerte"):k==="result"?tr("Result","Résultat"):k==="task"?tr("Task","Tâche"):tr("Notice","Avis");
 const urgent=(i:Item)=>i.severity==="CRITICAL"||i.severity==="HIGH"||i.severity==="URGENT";
+/** A job without an inbox is told so; nothing is asked. */
 const INBOX="/api/operations/proxy/connectors/M37/inbox";
 
 export function useInbox(){
@@ -45,6 +48,7 @@ export function useInbox(){
  const [phase,setPhase]=useState<"loading"|"ready"|"denied"|"login"|"unavailable">("loading");
  const [tick,setTick]=useState(0);
  useEffect(()=>{
+  if(!mayRead("inbox")){setPhase("denied");return;}
   const c=new AbortController();
   void (async()=>{
    try{
@@ -62,7 +66,7 @@ export function useInbox(){
  return {items,phase,reload:useCallback(()=>setTick(n=>n+1),[])};
 }
 
-export function NotificationsView({sub}:{sub?:string}){
+export function NotificationsView({sub,openHref}:{sub?:string;/** Where Open leads; without it the message opens on this page. */openHref?:(id:string)=>string}){
  const tr=useTr();
  const {items,phase,reload}=useInbox();
  const [view,setView]=useState<"list"|"settings"|"one">("list");
@@ -73,7 +77,7 @@ export function NotificationsView({sub}:{sub?:string}){
   let key=keys.current.get(id);if(!key){key=uuidV4();keys.current.set(id,key);}
   try{
    const r=await fetch("/api/operations/proxy/connectors/M37/"+encodeURIComponent(id)+"/acknowledge",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",body:"{}"});
-   if(r.status>0&&r.status<500)keys.current.delete(id);
+   if(r.status>0&&r.status<500&&r.status!==401)keys.current.delete(id);
    return r.ok;
   }catch{return false;}
  },[]);
@@ -81,13 +85,15 @@ export function NotificationsView({sub}:{sub?:string}){
   const unread=(items??[]).filter(i=>!i.read);
   if(!unread.length)return;
   setBusy(true);setProblem("");
-  let ok=0;for(const i of unread)if(await ack(i.id))ok++;
+  // Read is not acknowledged: an urgent message still waits for whoever must act on it.
+  const done=await markNoticesRead(unread.map(i=>i.id));
   setBusy(false);
-  if(ok<unread.length)setProblem(tr("Some messages could not be marked read. Try again.","Certains messages n’ont pas pu être marqués lus. Réessayez."));
+  if(done.size)window.dispatchEvent(new Event("medicuria:inbox-updated"));
+  if(done.size<unread.length)setProblem(tr("Some messages could not be marked read. Try again.","Certains messages n’ont pas pu être marqués lus. Réessayez."));
   reload();
  };
  const state=phase==="loading"?{kind:"loading" as const,message:tr("Loading…","Chargement…")}
-  :phase==="denied"?{kind:"denied" as const,message:tr("You do not have access to your notifications.","Vous n’avez pas accès à vos notifications.")}
+  :phase==="denied"?{kind:"denied" as const,message:tr("Your job has no notification list, so nothing can be shown here.","Votre poste n’a pas de liste de notifications : rien ne peut être affiché ici.")}
   :phase==="login"?{kind:"login" as const,message:tr("Sign in to continue.","Connectez-vous pour continuer.")}
   :phase==="unavailable"?{kind:"unavailable" as const,message:tr("Your notifications could not be read. Nothing was changed.","Vos notifications n’ont pas pu être lues. Rien n’a été modifié."),onRetry:reload,retryLabel:tr("Try again","Réessayer")}:null;
 
@@ -117,7 +123,7 @@ export function NotificationsView({sub}:{sub?:string}){
    :<Table cols={[tr("When","Quand"),tr("Message","Message"),tr("Priority","Priorité"),""]} rows={items.map(i=>({key:i.id,urgent:urgent(i)&&!i.read,cells:[
      i.createdAt?showTime(i.createdAt):"—",<span key="m"><b>{i.title}</b><br/><small>{kindLabel(i.kind,tr)}</small></span>,
      urgent(i)?<Pill tone="urg">{tr("Urgent","Urgent")}</Pill>:<Pill tone={i.read?"rou":"warn"}>{i.read?tr("Read","Lu"):tr("New","Nouveau")}</Pill>,
-     <Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>{setOne(i);setView("one");}}/>]}))}/>}
+     openHref?<Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} href={openHref(i.id)}/>:<Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>{setOne(i);setView("one");}}/>]}))}/>}
   </div>
  </>;
 }

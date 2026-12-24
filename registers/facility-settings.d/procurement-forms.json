@@ -52,5 +52,41 @@
   "min": 1,
   "max": 365,
   "basis": "Common quotation validity of 30 days in public procurement practice; the drawn quotation form has no validity field"
+ },
+ {
+  "key": "supplier_approval_opens_orders",
+  "module": "M21",
+  "type": "INTEGER",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/facility-settings",
+  "writeApi": "POST /api/v1/operations/M21/facility-settings/{key}",
+  "screenId": "M21-S05",
+  "permission": "m21:configure",
+  "effect": "immediate",
+  "labelEn": "Approving a supplier makes it available for orders (1 = yes, 0 = no: a separate qualification proof is also needed)",
+  "labelFr": "L'approbation d'un fournisseur l'ouvre aux commandes (1 = oui, 0 = non : une preuve de qualification distincte est aussi nécessaire)",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "basis": "Drawing 7-stock-office.html: a supplier approved by a second person can be ordered from. 0 keeps the separate evidence record (supplier_qualified) as an extra condition."
+ },
+ {
+  "key": "supplier_approval_needs_valid_documents",
+  "module": "M21",
+  "type": "INTEGER",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/facility-settings",
+  "writeApi": "POST /api/v1/operations/M21/facility-settings/{key}",
+  "screenId": "M21-S05",
+  "permission": "m21:configure",
+  "effect": "immediate",
+  "labelEn": "Refuse to approve a supplier whose documents have expired (1 = yes, 0 = no)",
+  "labelFr": "Refuser d'approuver un fournisseur dont les documents sont expirés (1 = oui, 0 = non)",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "basis": "Drawing 7-stock-office.html: approval is refused while a supplier document has expired; WHO/MSH MDS-3 supplier prequalification."
  }
 ]

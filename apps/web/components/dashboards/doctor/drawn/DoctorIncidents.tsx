@@ -12,14 +12,16 @@
  * drafts); while that service does not answer the button is disabled and says why.
  * The missed-tasks card still reads the doctor's tasks (M10 /api/nursing/proxy/my-tasks); Report there pre-fills the form.
  */
+import {DateInput} from "../../../ui/DateInput";
 import {useEffect,useRef,useState} from "react";
-import {ArrowLeft,ClipboardList,Clock,Eye,FileText,FolderOpen,Hash,LayoutDashboard,MapPin,MousePointerClick,OctagonAlert,Save,Send,Shapes,Stethoscope,TriangleAlert,User,AlarmClock,Check,X,ListOrdered,Plus,Printer} from "lucide-react";
+import {ArrowLeft,ClipboardList,Clock,Eye,FileText,FolderOpen,Hash,MapPin,MousePointerClick,OctagonAlert,Save,Send,Shapes,Stethoscope,TriangleAlert,User,AlarmClock,Check,X,ListOrdered,Plus,Printer,RefreshCw} from "lucide-react";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
+import {mayRead} from "../../../../lib/app-shell/viewer-access";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {EncounterPicker,PatientPicker,patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers";
 import {printElement} from "../../../consultation/print-document";
 import {useJsonRead} from "../DrawnMore";
-import {INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentBody,incidentNo,incidentsCall,listIncidents,type IncidentRow} from "../../../../lib/nursing/incidents";
+import {INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentBody,incidentNo,incidentRefusal,incidentsCall,listIncidents,type IncidentRow} from "../../../../lib/nursing/incidents";
 import {uuidV4} from "../../../../lib/uuid";
 import {documentError,storeDocument} from "../../../../lib/document-store/client";
 import {StoredDocuments} from "../../../document-store/StoredDocuments";
@@ -35,9 +37,9 @@ function pTasks(body:unknown):Task[]|null{const v=body&&typeof body==="object"?(
 type Tab="open"|"mine"|"closed";
 const TEXT={
  en:{title:"Incidents",line:"Report anything that harmed or could have harmed a patient or staff. Reporting is for learning, not blame.",report:"Report incident",tiles:"Incidents",open:"Open",mine:"Reported by me",
-  harm:"With harm",missedNow:"Missed tasks now",missed:"Missed tasks, not yet dealt with",task:"Task",patient:"Patient",givenTo:"Given to",lateBy:"Late by",action:"Action",openTask:"Open task",reportShort:"Report",
+  harm:"With harm",missedNow:"Missed tasks now",missed:"Missed tasks, not yet dealt with",task:"Task",patient:"Patient",givenTo:"Given to",lateBy:"Late by",action:"Action",openTask:"Open",reportShort:"Report",
   tabs:"Incident lists",closed:"Closed",openReports:"Open reports",mineReports:"Reports by me",closedReports:"Closed reports",number:"Number",what:"What",whereWhen:"Where and when",harmCol:"Harm",review:"Review",
-  noIncident:"Incident reports could not be read. This does not mean there are none.",tasksWhat:"your tasks",me:"Me",someone:"Someone",late:"{h} h {m} min",lateM:"{m} min",none:"No report in this list.",
+  noIncident:"Incident reports could not be read. This does not mean there are none.",tasksWhat:"your tasks",tryAgain:"Try again",me:"Me",someone:"Someone",late:"{h} h {m} min",lateM:"{m} min",none:"No report in this list.",
   formTitle:"Report an incident",back:"Back",allIncidents:"All incidents",harmIs:"Harm: ",missedTask:"Task or care that was missed",draft:"Save draft",intro:"If someone is in danger, give care first. Write facts, not blame. Fields marked * are required.",
   p1:"What kind of incident",kind:"Kind *",p2:"When and where",when:"Date and time it happened *",place:"Place *",p3:"Who was affected",person:"Person affected",personPh:"Name or reference, if known",
   p4:"What happened",whatHappened:"What happened *",p5:"Harm",harmLabel:"Harm *",p6:"Action taken and who was told",did:"What you did straight away *",send:"Send report",harmDesc:{NO_HARM:"Nothing happened to the person",MINOR:"Small injury, simple care",MODERATE:"Needed treatment or longer stay",SEVERE:"Lasting or serious injury",DEATH:"The person died"},injury:"Injury or effect",order:"Order of events",timeW:"Time",thenW:"What happened then",addLine:"Add a line",p7:"Why do you think it happened",factors:["Heavy workload","Not enough staff","Poor communication or handover","Unclear instructions","Missing supply or equipment","Lighting, floor or space","Training needed","Patient condition","System or computer problem"],yourView:"Your view (optional)",prevent:"How could it be prevented? (optional)",p8:"Attachments and sending",photos:"Photos or documents",noStore:"Chosen files are stored on the hospital backup store once the report is sent.",storedN:"{n} file(s) stored on the hospital backup store.",storeFailed:"The report was sent, but a file could not be stored: ",facts:"These are the facts as I know them *",eFacts:"Tick that these are the facts as you know them",eDid:"Write what you did straight away",sending:"Sending…",
@@ -48,9 +50,9 @@ const TEXT={
   noAdditions:"Added information could not be read here.",youReported:"You reported it",youAdded:"You added",now:"Now",printReport:"Print report",printW:"Print",whatHappenedCard:"What happened",actions:"Actions to stop it happening again",noActions:"No actions agreed yet.",noPatient:"No patient involved.",harmTold:"Harm and who was told",headReviews:"The head of department reviews, agrees actions and closes reports.",capped:"Only the newest {n} reports are shown.",
   dTitle:"Incident report",timeline:"Follow-up",harmWord:"Harm",kindWord:"Kind",stateWord:"State",reportedAt:"Reported",occurredAt:"Happened",placeWord:"Place",whoWord:"Person affected",didWord:"Done straight away",whyWord:"Why it happened",close:"Close"},
  fr:{title:"Incidents",line:"Signalez tout ce qui a nui ou aurait pu nuire. On signale pour apprendre, pas pour blâmer.",report:"Signaler un incident",tiles:"Incidents",open:"Ouverts",mine:"Signalés par moi",
-  harm:"Avec préjudice",missedNow:"Tâches manquées",missed:"Tâches manquées non traitées",task:"Tâche",patient:"Patient",givenTo:"Confiée à",lateBy:"Retard",action:"Action",openTask:"Ouvrir la tâche",reportShort:"Signaler",
+  harm:"Avec préjudice",missedNow:"Tâches manquées",missed:"Tâches manquées non traitées",task:"Tâche",patient:"Patient",givenTo:"Confiée à",lateBy:"Retard",action:"Action",openTask:"Ouvrir",reportShort:"Signaler",
   tabs:"Listes d’incidents",closed:"Clôturé",openReports:"Rapports ouverts",mineReports:"Mes signalements",closedReports:"Rapports clos",number:"Numéro",what:"Quoi",whereWhen:"Où et quand",harmCol:"Préjudice",review:"Revue",
-  noIncident:"Les signalements n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a aucun.",tasksWhat:"vos tâches",me:"Moi",someone:"Quelqu’un",late:"{h} h {m} min",lateM:"{m} min",none:"Aucun signalement dans cette liste.",
+  noIncident:"Les signalements n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a aucun.",tasksWhat:"vos tâches",tryAgain:"Réessayer",me:"Moi",someone:"Quelqu’un",late:"{h} h {m} min",lateM:"{m} min",none:"Aucun signalement dans cette liste.",
   formTitle:"Signaler un incident",back:"Retour",allIncidents:"Tous les incidents",harmIs:"Dommage : ",missedTask:"Tâche ou soin manqué",draft:"Enregistrer le brouillon",intro:"En cas de danger, soignez d’abord. Notez des faits, sans blâme. Les champs * sont obligatoires.",
   p1:"Quel type d’incident",kind:"Nature *",p2:"Quand et où",when:"Date et heure des faits *",place:"Lieu *",p3:"Personne concernée",person:"Personne touchée",personPh:"Nom ou référence, si connu",
   p4:"Ce qui s’est passé",whatHappened:"Ce qui s’est passé *",p5:"Préjudice",harmLabel:"Dommage *",p6:"Mesure prise et personnes informées",did:"Ce que vous avez fait immédiatement *",send:"Envoyer le rapport",harmDesc:{NO_HARM:"La personne n’a rien eu",MINOR:"Petite blessure, soins simples",MODERATE:"Traitement ou séjour prolongé nécessaire",SEVERE:"Blessure durable ou grave",DEATH:"La personne est décédée"},injury:"Blessure ou effet",order:"Ordre des faits",timeW:"Heure",thenW:"Ce qui s’est passé ensuite",addLine:"Ajouter une ligne",p7:"Pourquoi cela est-il arrivé selon vous",factors:["Charge de travail élevée","Pas assez de personnel","Mauvaise communication ou transmission","Consignes peu claires","Fourniture ou équipement manquant","Éclairage, sol ou espace","Formation nécessaire","État du patient","Problème de système ou d’ordinateur"],yourView:"Votre avis (facultatif)",prevent:"Comment l’éviter ? (facultatif)",p8:"Pièces jointes et envoi",photos:"Photos ou documents",noStore:"Les fichiers choisis sont conservés sur le stockage de sauvegarde de l’hôpital une fois le signalement envoyé.",storedN:"{n} fichier(s) conservé(s) sur le stockage de sauvegarde de l’hôpital.",storeFailed:"Le signalement est envoyé, mais un fichier n’a pas pu être conservé : ",facts:"Voici les faits tels que je les connais *",eFacts:"Cochez que ce sont les faits tels que vous les connaissez",eDid:"Écrivez ce que vous avez fait tout de suite",sending:"Envoi…",
@@ -70,8 +72,12 @@ const word=(code:string,list:readonly {code:string;en:string;fr:string}[],lang:L
 function useReports(scope:"unit"|"mine",tick:number){
  const [state,setState]=useState<{phase:"reading"|"ready"|"failed";rows:IncidentRow[];ownOnly?:boolean}>({phase:"reading",rows:[]});
  useEffect(()=>{let live=true;setState(p=>({...p,phase:"reading"}));
-  void Promise.all(scope==="mine"?[listIncidents("mine")]:[listIncidents("open"),listIncidents("closed")]).then(async first=>{
-   const ownOnly=scope==="unit"&&first.some(r=>r.status===403),all=ownOnly?[await listIncidents("mine")]:first;if(!live)return;
+  // Someone known to lack the right to the hospital's list is not made to ask for it: their own reports are read at once.
+  const own=scope==="unit"&&!mayRead("hospitalIncidents");
+  void Promise.all(scope==="mine"||own?[listIncidents("mine")]:[listIncidents("open"),listIncidents("closed")]).then(async first=>{
+   // A refused hospital list can reach the page as 403 or, when the refusal carries no JSON body, as a failed read (503). Either way the
+   // doctor's own reports (scope=mine) are read instead and the page says only their own are shown; a real outage then fails on "mine" too.
+   const refused=scope==="unit"&&!own&&first.some(r=>r.status===403||r.failed),ownOnly=own||refused,all=refused?[await listIncidents("mine")]:first;if(!live)return;
    const failed=all.some(r=>r.failed||!r.rows),byId=new Map(all.flatMap(r=>r.rows??[]).map(r=>[r.id,r]));
    setState({phase:failed?"failed":"ready",ownOnly,rows:[...byId.values()].sort((x,y)=>(y.createdAt??"").localeCompare(x.createdAt??""))});});
   return()=>{live=false;};},[scope,tick]);
@@ -138,7 +144,7 @@ function IncidentPage({row,lang,onBack}:{row:IncidentRow;lang:Lang;onBack:()=>vo
   setBusy(true);setMsg("");
   try{const r=await incidentsCall("POST",row.id+"/additions",{commandId:intent.current.id,text:value});
    if(r.ok){intent.current=null;setText("");setMsg(t.added);setTick(n=>n+1);}
-   else{if(r.status>0&&r.status<500)intent.current=null;setMsg(t.addFailed);}
+   else{if(r.status>0&&r.status<500&&r.status!==401)intent.current=null;setMsg((!r.ok&&incidentRefusal(r.error,lang))||t.addFailed);}
   }finally{setBusy(false);}
  };
  const facts:[string,React.ReactNode][]=[[t.kindWord,kind],[t.occurredAt,when?showTime(when):"—"],[t.placeWord,row.place||"—"],[t.patient,pid?patientLabel(who[pid],lang):row.affectedPerson||"—"],[t.harmWord,harm],
@@ -178,7 +184,8 @@ function IncidentPage({row,lang,onBack}:{row:IncidentRow;lang:Lang;onBack:()=>vo
 
 export function DoctorIncidents({lang:asked}:{lang?:Lang}){
  const lang=useLang(asked),t=TEXT[lang];
- const read=useJsonRead<Task[]>("/api/nursing/proxy/my-tasks?limit=100",pTasks);
+ const [taskTry,setTaskTry]=useState(0);
+ const read=useJsonRead<Task[]>("/api/nursing/proxy/my-tasks?limit=100",pTasks,taskTry);
  const missed=read.data??[];
  const who=usePatientIdentities(missed.map(x=>x.patientId).filter(x=>UUID.test(x)));
  const staff=useStaffDirectory();
@@ -196,24 +203,25 @@ export function DoctorIncidents({lang:asked}:{lang?:Lang}){
  if(selected)return <IncidentPage row={selected} lang={lang} onBack={()=>setSelected(null)}/>;
  const titles:Record<Tab,string>={open:t.openReports,mine:t.mineReports,closed:t.closedReports};
  return <Page data-drawn-doctor="incidents">
-  <Head icon={LayoutDashboard} title={t.title} line={t.line} id="in-title" actions={<Btn primary icon={OctagonAlert} onClick={()=>openForm()}>{t.report}</Btn>}/>
+  <Head icon={OctagonAlert} title={t.title} line={t.line} id="in-title" actions={<Btn primary icon={OctagonAlert} onClick={()=>openForm()}>{t.report}</Btn>}/>
   <Tiles label={t.tiles} items={[{key:"open",icon:FolderOpen,label:t.open,value:open.phase==="ready"?open.rows.length:null,why:open.phase==="ready"?undefined:t.noIncident},{key:"mine",icon:User,label:t.mine,value:mine.phase==="ready"?mine.rows.length:null,why:mine.phase==="ready"?undefined:t.noIncident},
    {key:"harm",icon:TriangleAlert,label:t.harm,value:harmCount,why:harmCount===null?t.noIncident:undefined},{key:"missed",icon:AlarmClock,label:t.missedNow,value:read.phase==="ready"?missed.length:null,why:t.tasksWhat}]}/>
   <Card icon={AlarmClock} title={t.missed} id="in-missed">
-   <ListBar q={q} onQ={setQ} shown={shown.length} total={missed.length} lang={lang}/>
+   {read.phase==="ready"&&<ListBar q={q} onQ={setQ} shown={shown.length} total={missed.length} lang={lang}/>}
    <Unread phase={read.phase} lang={lang} what={t.tasksWhat}/>
+   {(read.phase==="failed"||read.phase==="off")&&<Btn icon={RefreshCw} onClick={()=>setTaskTry(n=>n+1)}>{t.tryAgain}</Btn>}
    {read.phase==="ready"&&<Table lang={lang} caption={t.missed} empty={shown.length===0} cols={[{icon:ClipboardList,label:t.task},{icon:User,label:t.patient},{icon:Send,label:t.givenTo},{icon:Clock,label:t.lateBy},{icon:MousePointerClick,label:t.action}]}>
     {shown.map(x=><tr key={x.id}><td><b className={cx.n}>{x.title||"—"}</b></td><td><PatientWho who={who[x.patientId]} lang={lang}/></td>
      <td>{staff.find(x.assignedTo)?.displayName??t.someone}</td><td><Pill tone="urg">{lateWords(x.overdueSeconds,t)}</Pill></td>
      <td><span data-row-actions=""><Btn primary icon={Eye} href={screenPath("M10-S03")}>{t.openTask}</Btn><Btn icon={OctagonAlert} onClick={()=>openForm({category:"MISSED_OR_DELAYED_CARE",text:x.title})}>{t.reportShort}</Btn></span></td></tr>)}
    </Table>}
   </Card>
-  <Tabs idPrefix="in" label={t.tabs} active={tab} onChange={setTab} tabs={[{key:"open",label:t.open,icon:LayoutDashboard,count:open.phase==="ready"?open.rows.length:null},{key:"mine",label:t.mine,icon:FileText,count:mine.phase==="ready"?mine.rows.length:null},{key:"closed",label:t.closed,icon:LayoutDashboard,count:closed.phase==="ready"?closed.rows.length:null}]}/>
+  <Tabs idPrefix="in" label={t.tabs} active={tab} onChange={setTab} tabs={[{key:"open",label:t.open,icon:FolderOpen,count:open.phase==="ready"?open.rows.length:null},{key:"mine",label:t.mine,icon:FileText,count:mine.phase==="ready"?mine.rows.length:null},{key:"closed",label:t.closed,icon:Check,count:closed.phase==="ready"?closed.rows.length:null}]}/>
   <Panel idPrefix="in" active={tab}>
    <Card icon={Stethoscope} title={titles[tab]} id="in-list">
     <Unread phase={current.phase==="failed"?"failed":current.phase} lang={lang} what={t.noIncident}/>
     {unit.ownOnly&&tab!=="mine"&&<p role="status" className={cx.note}>{lang==="fr"?"Seuls vos propres signalements sont affichés.":"Only your own reports are shown."}</p>}
-    {current.phase==="ready"&&<Table lang={lang} caption={titles[tab]} empty={current.rows.length===0} cols={[{icon:Hash,label:t.number},{icon:Shapes,label:t.what},{icon:User,label:t.patient},{icon:MapPin,label:t.whereWhen},{icon:Stethoscope,label:t.harmCol},{icon:ClipboardList,label:t.review},{icon:MousePointerClick,label:t.action}]}>
+    {current.phase==="ready"&&current.rows.length>0&&<Table lang={lang} caption={titles[tab]} cols={[{icon:Hash,label:t.number},{icon:Shapes,label:t.what},{icon:User,label:t.patient},{icon:MapPin,label:t.whereWhen},{icon:Stethoscope,label:t.harmCol},{icon:ClipboardList,label:t.review},{icon:MousePointerClick,label:t.action}]}>
      {current.rows.map(r=><tr key={r.id}>
       <td><b>{incidentNo(r)}</b></td>
       <td><b className={cx.n}>{word(r.category,INCIDENT_CATEGORIES,lang)}</b><small>{r.description}</small></td>
@@ -266,7 +274,7 @@ function IncidentForm({lang,onBack,onSent,preset}:{lang:Lang;onBack:()=>void;onS
   if(!draftIntent.current||draftIntent.current.key!==key)draftIntent.current={key,id:uuidV4()};
   const r=await incidentsCall("POST","drafts",{commandId:draftIntent.current.id,expectedVersion:draftVersion.current,content});
   if(r.ok){draftIntent.current=null;const v=(r.data as {version?:unknown}).version;if(typeof v==="number")draftVersion.current=v;return true;}
-  if(r.status>0&&r.status<500)draftIntent.current=null;
+  if(r.status>0&&r.status<500&&r.status!==401)draftIntent.current=null;
   setMsg(r.error==="version_conflict"?t.draftOther:t.draftFailed);return false;
  };
  const keep=async()=>{
@@ -318,7 +326,7 @@ function IncidentForm({lang,onBack,onSent,preset}:{lang:Lang;onBack:()=>void;onS
     setFiles([]);
     setMsg(t.sent+(stored?" "+t.storedN.replace("{n}",String(stored)):"")+(fail?" "+t.storeFailed+fail:""));
     onSent();}
-   else{if(r.status>0&&r.status<500)intent.current=null;setMsg(t.failed);}
+   else{if(r.status>0&&r.status<500&&r.status!==401)intent.current=null;setMsg((!r.ok&&incidentRefusal(r.error,lang))||t.failed);} // a switched-off right says so
   }finally{setBusy(false);}
  };
  return <>
@@ -330,7 +338,7 @@ function IncidentForm({lang,onBack,onSent,preset}:{lang:Lang;onBack:()=>void;onS
    )}
   {kind==="MISSED_OR_DELAYED_CARE"&&<Field id="inf-missed" label={t.missedTask}><input id="inf-missed" className={cx.in} maxLength={300} value={missedTask} onChange={e=>setMissedTask(e.target.value)}/></Field>}
   {part(2,t.p2,<div className={cx.grid2}>
-   <Field id="inf-when" label={t.when}><input id="inf-when" type="datetime-local" className={cx.in} value={when} onChange={e=>setWhen(e.target.value)} aria-invalid={bad==="when"||undefined} aria-required="true"/></Field>
+   <Field id="inf-when" label={t.when}><DateInput id="inf-when" type="datetime-local" className={cx.in} value={when} onChange={e=>setWhen(e.target.value)} aria-invalid={bad==="when"||undefined} aria-required="true"/></Field>
    <Field id="inf-place" label={t.place}><input id="inf-place" className={cx.in} maxLength={120} value={place} onChange={e=>setPlace(e.target.value)} aria-invalid={bad==="place"||undefined} aria-required="true"/></Field></div>)}
   {part(3,t.p3,<><PatientPicker id="inf-patient" lang={lang} label={t.patient} value={patient} onChange={v=>{setPatient(v);setVisit("");}}/>
    {patient&&<EncounterPicker id="inf-visit" lang={lang} label={t.visit} patient={patient} value={visit} onChange={setVisit}/>}<Field id="inf-person" label={t.person}><input id="inf-person" className={cx.in} maxLength={160} placeholder={t.personPh} value={person} onChange={e=>setPerson(e.target.value)}/></Field></>)}
@@ -348,7 +356,7 @@ function IncidentForm({lang,onBack,onSent,preset}:{lang:Lang;onBack:()=>void;onS
    <div className={cx.grid2}><Field id="inf-seen" label={t.seenBy}><input id="inf-seen" className={cx.in} maxLength={200} value={seenBy} onChange={e=>setSeenBy(e.target.value)}/></Field>
     <Field id="inf-witness" label={t.witness}><input id="inf-witness" className={cx.in} maxLength={200} value={witness} onChange={e=>setWitness(e.target.value)}/></Field></div>
    <fieldset className={cx.grid2}><legend>{t.told}</legend>{t.tolds.map((f,i)=><label key={i}><input type="checkbox" checked={told.includes(i)} onChange={e=>setTold(a=>e.target.checked?[...a,i]:a.filter(x=>x!==i))}/> {f}</label>)}</fieldset></>)}
-  {part(7,t.p7,<><fieldset className={cx.grid2}><legend className="sr-only">{t.p7}</legend>{t.factors.map((f,i)=><label key={i}><input type="checkbox" checked={factors.includes(i)} onChange={e=>setFactors(a=>e.target.checked?[...a,i]:a.filter(x=>x!==i))}/> {f}</label>)}</fieldset>
+  {part(7,t.p7,<><fieldset className={cx.grid2}><legend className="visually-hidden">{t.p7}</legend>{t.factors.map((f,i)=><label key={i}><input type="checkbox" checked={factors.includes(i)} onChange={e=>setFactors(a=>e.target.checked?[...a,i]:a.filter(x=>x!==i))}/> {f}</label>)}</fieldset>
    <div className={cx.gap10}/><Field id="inf-why" label={t.yourView}><textarea id="inf-why" className={cx.in} maxLength={1000} value={why} onChange={e=>setWhy(e.target.value)}/></Field>
    <div className={cx.gap10}/><Field id="inf-prev" label={t.prevent}><textarea id="inf-prev" className={cx.in} maxLength={500} value={prevent} onChange={e=>setPrevent(e.target.value)}/></Field></>)}
   {part(8,t.p8,<><Field id="inf-files" label={t.photos}><input id="inf-files" type="file" multiple accept="image/*,application/pdf" className={cx.in} disabled={busy} aria-describedby="inf-files-why" onChange={e=>setFiles(Array.from(e.target.files??[]).slice(0,10))} data-document-store="incident"/></Field><small id="inf-files-why">{t.noStore}</small>

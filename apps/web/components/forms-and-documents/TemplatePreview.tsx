@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {Check,Monitor,Printer,Smartphone,X} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -10,7 +11,7 @@ import {DocumentQrCode} from "../print-marks/DocumentQrCode";
 import {CheckField,FacilityDateTimeInput,Field} from "../dashboards/kit";
 import {UnreadList} from "../app-shell/ListRead";
 import {PREVIEW_MODES,accessibilityChecks,canApprove,nextAction,previewWidth} from "../../lib/forms-and-documents/template-designer";
-import type {Item,PreviewMode,Strings,StoredDefinition,TemplateField} from "../../lib/forms-and-documents/template-designer";
+import type {Item,PreviewMode,StoredDefinition,TemplateField} from "../../lib/forms-and-documents/template-designer";
 import {OperationsError,TemplateFrame,TemplateList,call,callOnce,message,useLocale,useTemplates} from "./TemplateFrame";
 
 export function PreviewField({field,lang,value,onChange,idPrefix}:{field:TemplateField;lang:"en"|"fr";value:string;onChange:(v:string)=>void;idPrefix:string}){
@@ -20,7 +21,7 @@ export function PreviewField({field,lang,value,onChange,idPrefix}:{field:Templat
   {field.type==="select"?<select id={id} value={value} onChange={e=>onChange(e.target.value)}><option value=""></option>{(field.options||[]).map(o=><option key={o.value} value={o.value}>{o.label[lang]}</option>)}</select>:
    field.type==="textarea"?<textarea id={id} rows={3} value={value} onChange={e=>onChange(e.target.value)}/>:
    field.type==="datetime"?<FacilityDateTimeInput id={id} lang={lang} required={required} value={value} onChange={onChange}/>:
-   <input id={id} type={field.type} value={value} autoComplete="off" onChange={e=>onChange(e.target.value)}/>}
+   <DateInput id={id} type={field.type} value={value} autoComplete="off" onChange={e=>onChange(e.target.value)}/>}
  </Field>;
 }
 /** M31-S03: desktop, mobile and print previews of the saved definition, followed by the approval decisions. */
@@ -32,7 +33,7 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
  const [mode,setMode]=useState<PreviewMode>("desktop");
  const [seen,setSeen]=useState<ReadonlySet<PreviewMode>>(new Set(["desktop"]));
  const [lang,setLang]=useShellLanguage();
- const head=usePrintLetterhead(lang);
+ const head=usePrintLetterhead(lang,!!selected);
  const [sample,setSample]=useState<Record<string,string>>({});
  const [pending,setPending]=useState(false);
  const [busy,setBusy]=useState(false);

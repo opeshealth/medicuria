@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
  * read by the operations approvals inbox ("Waiting for you") with the caller's own HR token. Read-only, no state change.
  * Filtered by the caller's own permissions (m24:leave_decide for leave, m24:payroll_approve for payroll runs) and never an item the
  * caller asked for, prepared or submitted (the same independence rules as TimeService.decideLeave and PayrollService.decide).
+ * The pay of an approver, held out of the run that person approved (V1546), waits here for every other approver, never for its owner.
  * A caller with neither permission gets an empty list, not an error, so the combined inbox still answers.
  */
 @RestController
@@ -59,6 +60,19 @@ public class PendingDecisionsApi {
      m.put("decidePermission",Perm.PAYROLL_APPROVE);
      out.add(m);
     }
+    // Same people as PayrollService.approveHeldPay. The title names the run, not the person: the file may be confidential.
+    for(var r:db.jdbc.queryForList(
+     "SELECT r.id,r.run_no,r.period_id,r.approved_by,r.approved_at,r.version FROM medicuria_hr.payroll_runs r "+
+     "WHERE r.status='APPROVED' AND r.held_staff_id IS NOT NULL AND r.held_approved_by IS NULL AND r.approved_by<>? AND r.prepared_by<>? "+
+     "AND (r.submitted_by IS NULL OR r.submitted_by<>?) AND NOT medicuria_hr.leaving_is_own(r.held_staff_id) ORDER BY r.approved_at,r.id LIMIT ?",
+     a.id(),a.id(),a.id(),LIMIT)){
+     Map<String,Object> m=new LinkedHashMap<>();
+     m.put("source","M24");m.put("kind","PAYROLL_HELD_PAY");m.put("id",String.valueOf(r.get("id")));
+     m.put("title","Held pay "+r.get("run_no"));m.put("requestedBy",String.valueOf(r.get("approved_by")));m.put("periodId",String.valueOf(r.get("period_id")));
+     m.put("since",r.get("approved_at"));m.put("version",r.get("version"));
+     m.put("decidePermission",Perm.PAYROLL_APPROVE);
+     out.add(m);
+    }
    }
    return out;
   });
@@ -80,6 +94,8 @@ public class PendingDecisionsApi {
     l.add(row("LEAVE",r.get("id"),r.get("leave_type")+" "+r.get("from_date")+" – "+r.get("to_date"),r.get("status"),r.get("decided_at")));
    for(var r:db.jdbc.queryForList("SELECT r.id,r.run_no,r.status,r.approved_at FROM medicuria_hr.payroll_runs r WHERE r.approved_by=? AND r.approved_at>=? AND r.approved_at<? ORDER BY r.approved_at LIMIT 500",a.id(),f,t))
     l.add(row("PAYROLL_RUN",r.get("id"),"Payroll run "+r.get("run_no"),"REJECTED".equals(r.get("status"))?"REJECTED":"APPROVED",r.get("approved_at")));
+   for(var r:db.jdbc.queryForList("SELECT r.id,r.run_no,r.held_approved_at FROM medicuria_hr.payroll_runs r WHERE r.held_approved_by=? AND r.held_approved_at>=? AND r.held_approved_at<? ORDER BY r.held_approved_at LIMIT 500",a.id(),f,t))
+    l.add(row("PAYROLL_HELD_PAY",r.get("id"),"Held pay "+r.get("run_no"),"APPROVED",r.get("held_approved_at")));
    return l;
   });
   return ResponseEntity.ok().header("Cache-Control","no-store").body(Map.of("items",out));

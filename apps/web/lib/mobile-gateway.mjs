@@ -7,8 +7,13 @@
  * patient and facility scope and its own audit on every call, exactly as for the web platform. The phone token is never forwarded, cookies are
  * neither read nor set, and nothing is cached in the response.
  *
+ * Shared phones: an entry the phone kept while there was no network names the person and the hospital that made it
+ * (X-Medicuria-Entry-Author, X-Medicuria-Entry-Scope "cell/facility"). It is refused when the token is someone else's, so it can never be
+ * recorded under the next person's name.
+ *
  * Path: /api/mobile/v1/<service>/<rest>  ->  <service origin>/api/v1/<rest>
  */
+import {readBoundedBytes} from "./bounded-bytes.mjs";
 const ORIGIN_ENV=Object.freeze({
  clinical:"MEDICURIA_CLINICAL_API_ORIGIN",operations:"MEDICURIA_OPS_API_ORIGIN",pharmacy:"MEDICURIA_PHARMACY_API_ORIGIN",insurance:"MEDICURIA_INSURANCE_API_ORIGIN",
  hr:"MEDICURIA_HR_API_ORIGIN",content:"MEDICURIA_CONTENT_API_ORIGIN",analytics:"MEDICURIA_ANALYTICS_API_ORIGIN",audit:"MEDICURIA_AUDIT_API_ORIGIN",
@@ -21,9 +26,17 @@ export const GATEWAY_SERVICES=Object.freeze(Object.keys(ORIGIN_ENV));
 const REQUEST_HEADERS=["accept","accept-language","content-type","idempotency-key","if-match","if-none-match"];
 const RESPONSE_HEADERS=["content-type","etag","location","retry-after","content-language","content-disposition"];
 const MAX_BODY=1_048_576;
-const bearerShape=/^Bearer ([A-Za-z0-9_.~-]{16,8192})$/;
+const bearerShape=/^Bearer ([A-Za-z0-9_.~-]{16,16000})$/;
 const segmentShape=/^[A-Za-z0-9_.:@~!$&'()*+,;=-]{1,200}$/;
 const json=(status,error)=>new Response(JSON.stringify({error}),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
+
+/** Null when the entry carries no author, or when the author and the hospital are those of the token; otherwise the refusal code. */
+function entryRefusal(headers,claims){
+ const author=headers.get("x-medicuria-entry-author"),scope=headers.get("x-medicuria-entry-scope");
+ if(author!==null&&author.toLowerCase()!==String(claims.sub??"").toLowerCase())return "entry_author_mismatch";
+ if(scope!==null&&scope.toLowerCase()!==`${claims.medicuria_cell??""}/${claims.medicuria_facility??""}`.toLowerCase())return "entry_scope_mismatch";
+ return null;
+}
 
 /**
  * verify(token) -> claims or null (signature, issuer, gateway audience, expiry).
@@ -40,20 +53,29 @@ export function createMobileGateway({env=process.env,verify,exchange,fetcher=fet
   let claims;
   try{claims=await verify(token);}catch{claims=null;}
   if(!claims)return json(401,"identity_denied");
+  const notTheirs=entryRefusal(request.headers,claims);
+  if(notTheirs)return json(403,notTheirs);
   const origin=String(env[ORIGIN_ENV[service]]??"").replace(/\/+$/,"");
   if(!/^https?:\/\/[^/?#]+$/.test(origin))return json(503,"service_not_configured");
   let body;
   if(!["GET","HEAD"].includes(request.method)){
-   const raw=new Uint8Array(await request.arrayBuffer());
-   if(raw.byteLength>MAX_BODY)return json(413,"body_too_large");
-   body=raw;
+   const read=await readBoundedBytes(request,MAX_BODY);
+   if(!read.ok)return json(read.status,read.status===413?"body_too_large":"invalid_request");
+   body=read.bytes;
   }
   const bearer=await exchange(token,service);
   if(!bearer?.ok)return json(bearer?.status??503,bearer?.error??"service_token_unavailable");
   const headers=new Headers();
   for(const h of REQUEST_HEADERS){const v=request.headers.get(h);if(v!==null)headers.set(h,v);}
   headers.set("Authorization",`Bearer ${bearer.token}`);
-  const query=new URL(request.url).search;
+  // A stock request names the unit from the person's HR department, as on the web (operations proxy). Without an answer from HR the units given by hand still show.
+  if(service==="operations"&&request.method==="GET"&&rest.join("/")==="operations/M22/stores/request-units"){
+   const hr=await Promise.resolve(exchange(token,"hr")).catch(()=>null);
+   if(hr?.ok&&hr.token)headers.set("X-Medicuria-Hr-Token",hr.token);
+  }
+  // Lists travel as ids=a,b. The phone encodes the comma, and the clinical service reads the query as it arrives. Only the comma is put back:
+  // it separates nothing in an address, so no other parameter, path or line can be slipped in. %252C stays what the phone wrote.
+  const query=new URL(request.url).search.replace(/%2C/gi,",");
   let upstream;
   try{
    upstream=await fetcher(`${origin}/api/v1/${rest.join("/")}${query}`,{method:request.method,headers,body,cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(20000)});

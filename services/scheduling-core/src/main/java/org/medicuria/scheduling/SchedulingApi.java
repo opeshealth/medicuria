@@ -9,6 +9,9 @@ import org.springframework.web.bind.annotation.*;
 import static org.medicuria.scheduling.SchedulingApplication.*;
 import static org.medicuria.scheduling.SchedulingStore.*;
 
+/**
+ * Addresses of the appointments service. It only reads the request; rights and rules are in the store.
+ */
 @RestController
 @RequestMapping("/api/v1/scheduling")
 public class SchedulingApi {
@@ -87,6 +90,16 @@ public class SchedulingApi {
  public ResponseEntity<Object> setReceptionPublish(@AuthenticationPrincipal Jwt jwt,
    @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody ReceptionPublishSettings request){
   return reply(store.setReceptionPublish(a(jwt),key(key),request));
+ }
+ /** Hospital setting m02.doctor.mayManageAppointments (default ON) and whether the viewer may confirm, cancel, mark not come and complete now. */
+ @GetMapping("/doctor-appointment-settings")
+ public ResponseEntity<Map<String,Object>> doctorAppointments(@AuthenticationPrincipal Jwt jwt){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.doctorAppointments(a(jwt)));
+ }
+ @PostMapping("/doctor-appointment-settings")
+ public ResponseEntity<Object> setDoctorAppointments(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody ReceptionPublishSettings request){
+  return reply(store.setDoctorAppointments(a(jwt),key(key),request));
  }
  @PostMapping("/recurrence-rules")
  public ResponseEntity<Object> recurrence(@AuthenticationPrincipal Jwt jwt,

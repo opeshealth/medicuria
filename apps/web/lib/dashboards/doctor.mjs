@@ -1,3 +1,4 @@
+import {shownPatientNumber} from "../registry/patient-number.mjs";
 // Doctor / clinician role home (G-S04, UIUX v1.1 pattern H): urgent exceptions, quick actions, then worklists with real rows.
 // Every row comes from an existing authorised same-origin BFF read; each service re-authorises and limits the answer to the
 // verified clinician's care scope. Nothing here invents a patient, a count or a hospital value. A read that fails, is refused or
@@ -41,17 +42,20 @@ const P={
  },
  labCritical(body){
   const items=arr(body,"notifications");if(!items)return null;
-  return items.filter(r=>r&&isId(r.notificationId)&&isId(r.patientId)).map(r=>({id:r.notificationId,patientId:r.patientId.toLowerCase(),interpretation:str(r.interpretation),status:str(r.status)??"",at:time(r.createdAt),dueAt:time(r.dueAt),escalated:!!r.escalatedAt,critical:true}));
+  return items.filter(r=>r&&isId(r.notificationId)&&isId(r.patientId)).map(r=>({id:r.notificationId,sourceId:isId(r.orderId)?r.orderId.toLowerCase():null,patientId:r.patientId.toLowerCase(),interpretation:str(r.interpretation),status:str(r.status)??"",at:time(r.createdAt),dueAt:time(r.dueAt),escalated:!!r.escalatedAt,critical:true}));
  },
  labResults(body){
   const items=arr(body,"orders");if(!items)return null;
-  return items.filter(r=>r&&isId(r.orderId)&&isId(r.patientId)).map(r=>({id:r.orderId,patientId:r.patientId.toLowerCase(),priority:str(r.priority),status:str(r.status)??"",at:time(r.acceptedAt)??time(r.requestedAt),critical:false}));
+  return items.filter(r=>r&&isId(r.orderId)&&isId(r.patientId)).map(r=>({id:r.orderId,sourceId:r.orderId.toLowerCase(),versionRef:isId(r.latestReportId)?r.latestReportId.toLowerCase():null,
+   // A colleague confirmed reading the report: it is done for the others, while the doctor who asked keeps it until they read it themselves.
+   readByColleague:r.reportAcknowledged===true&&r.orderedByMe===false,
+   patientId:r.patientId.toLowerCase(),priority:str(r.priority),status:str(r.status)??"",at:time(r.acceptedAt)??time(r.requestedAt),critical:false}));
  },
  imagingResults(body){
   // The imaging service (M12) answers in camelCase (requestId); earlier code read request_id, which dropped every result, critical ones too.
   // Both spellings are read, so a result is never lost to its field names.
   const items=arr(body,"items")?.map(camelKeys);if(!items)return null;
-  return items.filter(r=>r&&isId(r.requestId)&&isId(r.patientId)).map(r=>({id:r.versionId??r.requestId,patientId:r.patientId.toLowerCase(),procedure:str(r.procedureDisplay),modality:str(r.modalityCode),at:time(r.verifiedAt),critical:r.criticalFinding===true}));
+  return items.filter(r=>r&&isId(r.requestId)&&isId(r.patientId)).map(r=>({id:r.versionId??r.requestId,sourceId:r.requestId.toLowerCase(),versionRef:isId(r.versionId)?r.versionId.toLowerCase():null,patientId:r.patientId.toLowerCase(),procedure:str(r.procedureDisplay),modality:str(r.modalityCode),at:time(r.verifiedAt),critical:r.criticalFinding===true}));
  },
  notes(body){
   const items=arr(body,"items");if(!items)return null;
@@ -67,7 +71,7 @@ const P={
  },
  theatre(body){
   const items=arr(body,"items");if(!items)return null;
-  return items.filter(r=>r&&isId(r.caseId)).map(r=>({id:r.caseId,patientId:isId(r.patientRef)?r.patientRef.toLowerCase():null,procedure:str(r.procedureCode),laterality:str(r.laterality),room:str(r.roomCode),priority:str(r.priority),state:str(r.state)??"",startsAt:time(r.scheduledStart),signIn:str(r.signIn),ready:r.readinessConfirmed===true}));
+  return items.filter(r=>r&&isId(r.caseId)).map(r=>({id:r.caseId,patientId:isId(r.patientRef)?r.patientRef.toLowerCase():null,procedure:str(r.procedureCode),laterality:str(r.laterality),room:str(r.roomCode),priority:str(r.priority),state:str(r.state)??"",startsAt:time(r.scheduledStart),signIn:r.signIn==="OK"?"OK":null,ready:r.readinessConfirmed===true}));
  },
  triage(body){
   const items=arr(body,"items");if(!items)return null;
@@ -115,6 +119,15 @@ export const sourceUrl=(source,now=new Date())=>source.url(now);
 export const navigable=status=>status==="available"||status==="check";
 /** Reads this session may attempt: the module must be one the server lets it open. */
 export function selectSources(statuses){return SOURCES.filter(s=>navigable(statuses?.[s.module]));}
+
+/** The lists each page draws. The home and "Notes to sign" read only these; undefined (the full worklists) reads every list. */
+export const VIEW_SOURCES=Object.freeze({
+ home:Object.freeze(["clinic","labCritical","labResults","imagingResults","medication","referrals","triage","alerts"]),
+ notes:Object.freeze(["notes"]),
+ lists:undefined,
+});
+/** Reads of one page: those its panels draw, among the reads this session may attempt. */
+export function viewSources(statuses,view="lists"){const only=VIEW_SOURCES[view];return selectSources(statuses).filter(s=>!only||only.includes(s.id));}
 
 /** ready | empty | denied | login | unavailable from an HTTP status and a parsed body. */
 export function readPhase(status,rows){
@@ -190,9 +203,16 @@ export function assignedPatients(assigned,placements={},now=new Date()){
  return myPatients((assigned??[]).filter(e=>e.responsibleIsMe||e.onMyCareTeam),placements,now);
 }
 
+/** Laboratory orders this doctor has not reviewed yet in exactly this version (clinical-core V1172, the inbox's own rule): a corrected report comes back. */
+export function notReviewed(labResults,reviewsBody){
+ const kept=arr(reviewsBody,"items");
+ if(!labResults||!kept)return labResults;
+ const done=new Set(kept.filter(v=>v&&v.source==="LAB").map(v=>String(v.sourceId).toLowerCase()+(typeof v.versionRef==="string"?v.versionRef.toLowerCase():"")));
+ return labResults.filter(r=>!done.has(r.sourceId+(r.versionRef??"")));
+}
 /** Results to review, critical first, then oldest first (the longest-waiting result is reviewed first). */
 export function resultsToReview({labCritical,labResults,imagingResults}){
- const rows=[...(labCritical??[]).map(r=>({...r,source:"lab"})),...(imagingResults??[]).map(r=>({...r,source:"imaging"})),...(labResults??[]).map(r=>({...r,source:"lab"}))];
+ const rows=[...(labCritical??[]).map(r=>({...r,source:"lab"})),...(imagingResults??[]).map(r=>({...r,source:"imaging"})),...(labResults??[]).filter(r=>!r.readByColleague).map(r=>({...r,source:"lab"}))];
  return rows.sort((a,b)=>Number(b.critical)-Number(a.critical)||(Date.parse(a.at??"")||0)-(Date.parse(b.at??"")||0));
 }
 
@@ -214,6 +234,15 @@ export function criticalResults(data){
  return resultsToReview({labCritical:(data.labCritical??[]).filter(r=>r.status==="OPEN"||r.status===""),imagingResults:(data.imagingResults??[]).filter(r=>r.critical)})
   .sort((a,b)=>(Date.parse(a.at??"")||0)-(Date.parse(b.at??"")||0));
 }
+/** The home names at most this many critical results in "Needs attention", and this many lines in "Results ready". */
+export const HOME_LINES=2;
+/** The lines of the drawn "Results ready" card: the results that are not already the critical alert, else the critical ones. */
+export function readyOnHome(data){
+ const results=resultsToReview(data),plain=results.filter(r=>!r.critical);
+ return (plain.length?plain:results).slice(0,HOME_LINES);
+}
+/** The patients the home itself names (the queue panel names its own rows): no other patient record is read for this page. */
+export function homePatients(data){return [criticalResults(data).slice(0,HOME_LINES),readyOnHome(data)];}
 // ---- work sent back to the doctor: imaging returned or declined, laboratory orders returned, blood requests refused, pharmacist questions.
 // Each parser gives null when the body is not the documented contract, so a broken read is said and never looks like "nothing sent back".
 const longText=v=>typeof v==="string"&&v.trim()?v.trim().slice(0,1000):null;
@@ -390,20 +419,35 @@ export function patientsToName(groups,cap=LIMITS.names){
  for(const rows of groups)for(const r of rows??[])if(r?.patientId&&!seen.has(r.patientId)){seen.add(r.patientId);if(seen.size>=cap)return [...seen];}
  return [...seen];
 }
-export const shortRef=id=>typeof id==="string"?id.slice(0,8).toUpperCase():"";
+/**
+ * What a line may say about whose result it is. The name; or that it is being read, could not be read or was never recorded. The short record number is
+ * shown beside it in every case, never in place of the name. `connected`: this session may read the patient register.
+ */
+export function nameState(detail,connected){
+ if(detail&&typeof detail==="object")return detail.name?{state:"named",name:detail.name}:{state:"unrecorded",name:null};
+ return {state:detail===undefined&&connected?"reading":"unread",name:null};
+}
+export const shortRef=id=>shownPatientNumber(id);
 
 // Workflow codes shown as short words. Unknown codes are shown humanised, never dropped.
 const CODES={
+ // What was read of a record ("Who opened this record").
+ "patient:read":["Identity and contacts","Identité et contacts"],"chart:read":["Visit record","Dossier de la visite"],"chart_history:read":["History of the visit record","Historique du dossier de la visite"],
+ "note:read":["Clinical notes","Notes cliniques"],"observation:read":["Vital signs and measurements","Constantes et mesures"],"diagnosis:read":["Diagnoses","Diagnostics"],
+ "lab_result:read":["Laboratory results","Résultats de laboratoire"],"imaging_report:read":["Imaging reports","Comptes rendus d’imagerie"],
+ "medication:read":["Medicines","Médicaments"],"allergy:read":["Allergies","Allergies"],"nursing:read":["Nursing work","Soins infirmiers"],
+ "document:read":["Stored file","Fichier conservé"],"bill:read":["Bill","Facture"],
  ACTIVE:["Active","Actif"],DISCHARGE_PLANNED:["Discharge planned","Sortie prévue"],
  REQUESTED:["Requested","Demandé"],CONFIRMED:["Confirmed","Confirmé"],ARRIVED:["Arrived","Arrivé"],FULFILLED:["Seen","Vu"],CANCELLED:["Cancelled","Annulé"],NO_SHOW:["Did not attend","Absent"],
  DRAFT:["Draft","Brouillon"],AUTHORIZED:["Authorised","Autorisé"],HELD:["Held","Suspendu"],SENT:["Sent","Envoyé"],ACCEPTED:["Accepted","Accepté"],REJECTED:["Rejected","Refusé"],TRANSFERRED:["Transferred","Transféré"],ATTENDED:["Attended","Pris en charge"],
  PROPOSED:["Proposed","Proposé"],BOOKED:["Booked","Programmé"],PRE_OP_VERIFIED:["Pre-op verified","Préop. vérifié"],IN_PROCEDURE:["In theatre","Au bloc"],RECOVERY:["Recovery","Salle de réveil"],COMPLETED:["Completed","Terminé"],
  WAITING:["Waiting","En attente"],CALLED:["Called","Appelé"],ASSESSING:["Assessing","Évaluation"],ASSESSED:["Assessed","Évalué"],PRIORITIZED:["Prioritised","Priorisé"],ASSIGNED:["Assigned","Attribué"],HANDED_OVER:["Handed over","Transmis"],
- ROUTINE:["Routine","Routine"],URGENT:["Urgent","Urgent"],EMERGENCY:["Emergency","Urgence vitale"],ELECTIVE:["Elective","Programmée"],
+ ROUTINE:["Routine","Normal"],URGENT:["Urgent","Urgent"],EMERGENCY:["Emergency","Urgence"],ELECTIVE:["Elective","Programmée"],
 };
 export function codeLabel(code,lang="en"){
  if(typeof code!=="string"||!code)return "—";
- const known=CODES[code];if(known)return known[lang==="fr"?1:0];
+ // The activity log keeps "patient:read" as PATIENT_READ.
+ const known=CODES[code]??CODES[code.toLowerCase().replace(/_read$/,":read")];if(known)return known[lang==="fr"?1:0];
  const words=code.toLowerCase().replace(/_/g," ");return words.charAt(0).toUpperCase()+words.slice(1);
 }
 
@@ -438,7 +482,7 @@ export const DOCTOR_TEXT=Object.freeze({
   theatre:"Theatre list today",theatreHint:"Cases scheduled to start today.",
   triage:"Triage queue",triageHint:"Patients waiting in the emergency department, escalations first.",
   patient:"Patient",location:"Location",stay:"Stay",flags:"Flags",time:"Time",status:"Status",result:"Result",waiting:"Waiting",kind:"Task",order:"Order",side:"Responsibility",urgency:"Urgency",procedure:"Procedure",room:"Room",arrived:"Arrived",stage:"Stage",clinicResource:"Clinic",
-  ref:"Ref.",provisional:"Provisional identity",nameUnavailable:"Name not available",outpatient:"No bed",bed:"Bed",h:"{n} h",d:"{n} d",
+  ref:"Ref.",provisional:"Provisional identity",nameUnavailable:"Name not available",nameReading:"Reading the name…",nameUnread:"Name could not be read",nameUnrecorded:"Name not recorded",outpatient:"No bed",bed:"Bed",h:"{n} h",d:"{n} d",
   allergy:"Allergy",allergyHigh:"High-risk allergy",nka:"No known allergies",allergyOpen:"Open allergies and record one",notAssessed:"Allergies not assessed",allergyUnknown:"Allergies unavailable",alert:"Observation alert",critical:"Critical",
   lab:"Laboratory",imaging:"Imaging",criticalLab:"Critical value",verified:"Verified",escalated:"Escalated",
   SIGN:"Sign",COSIGN:"Co-sign",review:"Review required",stop:"Open stop",reassess:"Reassess",
@@ -484,16 +528,16 @@ export const DOCTOR_TEXT=Object.freeze({
   theatre:"Programme opératoire du jour",theatreHint:"Interventions prévues aujourd’hui.",
   triage:"File de triage",triageHint:"Patients en attente aux urgences, escalades d’abord.",
   patient:"Patient",location:"Emplacement",stay:"Séjour",flags:"Alertes",time:"Heure",status:"Statut",result:"Résultat",waiting:"Attente",kind:"Tâche",order:"Prescription",side:"Responsabilité",urgency:"Urgence",procedure:"Intervention",room:"Salle",arrived:"Arrivée",stage:"Étape",clinicResource:"Consultation",
-  ref:"Réf.",provisional:"Identité provisoire",nameUnavailable:"Nom non disponible",outpatient:"Sans lit",bed:"Lit",h:"{n} h",d:"{n} j",
+  ref:"Réf.",provisional:"Identité provisoire",nameUnavailable:"Nom non disponible",nameReading:"Lecture du nom…",nameUnread:"Le nom n’a pas pu être lu",nameUnrecorded:"Nom non renseigné",outpatient:"Sans lit",bed:"Lit",h:"{n} h",d:"{n} j",
   allergy:"Allergie",allergyHigh:"Allergie à haut risque",nka:"Aucune allergie connue",allergyOpen:"Ouvrir les allergies et en enregistrer une",notAssessed:"Allergies non évaluées",allergyUnknown:"Allergies indisponibles",alert:"Alerte de constantes",critical:"Critique",
   lab:"Laboratoire",imaging:"Imagerie",criticalLab:"Valeur critique",verified:"Validé",escalated:"Escaladé",
   SIGN:"Signer",COSIGN:"Contre-signer",review:"Lecture requise",stop:"Arrêt en cours",reassess:"À réévaluer",
   REFERRING:"Équipe d’origine",RECEIVING:"Équipe d’accueil",ready:"Prêt",notReady:"Préparation non confirmée",
-  emergency:"Urgence vitale",safetyHold:"Blocage de sécurité",paused:"En pause",
+  emergency:"Urgence",safetyHold:"Blocage de sécurité",paused:"En pause",
   open:"Ouvrir",openList:"Ouvrir la liste complète",more:"{n} de plus dans la liste complète",
   loading:"Chargement…",empty:"Rien en attente.",denied:"Votre rôle ne permet pas de consulter cette liste.",login:"Reconnectez-vous pour voir cette liste.",unavailable:"Indisponible. Cette liste n’a pas pu être lue ; cela ne signifie pas qu’il n’y a rien en attente.",
   notConnected:"Non connecté",mrn:"Les numéros de dossier ne sont pas affichés : aucun schéma de numéro de dossier n’est configuré. La référence est le début de l’identifiant du patient.",
-  viewAll:"Voir tout",viewAllNotYet:"Pas encore disponible : aucune liste de suivi n’est connectée.",reviewRequired:"Lecture requise",
+  viewAll:"Tout voir",viewAllNotYet:"Pas encore disponible : aucune liste de suivi n’est connectée.",reviewRequired:"Lecture requise",
   chartHours:"Patients par heure",chartAcuity:"Priorité des patients en attente",chartOrders:"Demandes du jour",activity:"Activité récente",
   hoursNotYet:"Pas encore disponible : aucun décompte des patients du jour par heure n’est connecté.",ordersNotYet:"Pas encore disponible : aucun décompte des demandes du jour par type n’est connecté.",
   activityNotYet:"Pas encore disponible : aucun historique d’activité n’est connecté.",colWhat:"Ce qui s’est passé",colAction:"Action",

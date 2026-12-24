@@ -41,7 +41,7 @@ test("the doctor's triage view shows NEWS2, marks values out of range, names GCS
 
 test("the nurse can escalate from the assessment, and the proxy lets ESCALATION_RAISED through with a reason",async()=>{
  const {TRIAGE_ACTIONS}=await import("../apps/web/lib/triage-connected.mjs");
- assert.equal(TRIAGE_ACTIONS.ESCALATION_RAISED.cap,"triage:prioritize");
+ assert.equal(TRIAGE_ACTIONS.ESCALATION_RAISED.cap,"triage:assess");
  assert.ok(TRIAGE_ACTIONS.ESCALATION_RAISED.screens.includes("M03-S03"));
  assert.equal(TRIAGE_ACTIONS.ESCALATION_RAISED.rationale,true);
  const nurse=read("apps/web/components/triage/TriageAssessmentWorkspace.tsx");
@@ -84,5 +84,5 @@ test("the urgent prompt sounds once and a measurement not taken carries its reas
  assert.match(src,/function AlertTone\(\)\{\s*useEffect\(\(\)=>\{[\s\S]*?\},\[\]\);/,"once per mount, and the section is keyed on the case");
  assert.match(src,/action:"MEASUREMENT_DECLINED",extra:\{text:d\.code,rationale:/);
  const proxy=readFileSync("apps/web/lib/triage-connected.mjs","utf8");
- assert.match(proxy,/MEASUREMENT_DECLINED:\{cap:"triage:assess",screens:\["M03-S03"\],shape:"text",rationale:true\}/,"the reason reaches the service");
+ assert.match(proxy,/MEASUREMENT_DECLINED:\{cap:"triage:assess",screens:\["M03-S03"[^\]]*\],shape:"text",rationale:true\}/,"the reason reaches the service");
 });

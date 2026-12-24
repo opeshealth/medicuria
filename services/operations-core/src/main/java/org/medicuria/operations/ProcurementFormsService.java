@@ -29,8 +29,15 @@ public final class ProcurementFormsService {
  private final ProcurementExtService ext;
  private final StockRequestService units;
  private final JsonMapper json = JsonMapper.builder().build();
+ /**
+  * The zone the hospital's day is read in: M02's setting, else medicuria.ops.facility-zone, whose install default is in application.yml
+  * (never a Java constant). Reading only the environment variable left it empty on an installation that had not set it.
+  */
+ private final FacilityZones zones;
  public ProcurementFormsService(OperationsStore store, JdbcTemplate jdbc, ProcurementService procurement, ProcurementExtService ext,
-   StockRequestService units) {
+   StockRequestService units,
+   @org.springframework.beans.factory.annotation.Value("${medicuria.ops.facility-zone:}") String facilityZone) {
+  this.zones = FacilityZones.operations(facilityZone);
   this.store = Objects.requireNonNull(store); this.jdbc = Objects.requireNonNull(jdbc);
   this.procurement = Objects.requireNonNull(procurement); this.ext = Objects.requireNonNull(ext); this.units = Objects.requireNonNull(units);
  }
@@ -44,6 +51,8 @@ public final class ProcurementFormsService {
  public record StatementTotalRequest(Long totalMinor, String currency, UUID commandId) {}
  public record CategoryEditRequest(String name, String covers, UUID commandId) {}
  public record ContractExtendRequest(String newEnd, String reason, UUID commandId) {}
+ /** to: SUPPLIER_SUSPENDED (drawn "Request suspension") or SUPPLIER_QUALIFIED (drawn "Request reinstatement"). */
+ public record SupplierStatusRequest(String to, String reason, UUID commandId) {}
  public record ReasonRequest(String reason, UUID commandId) {}
  public record MatchRequest(String note, UUID commandId) {}
  public record QuotationRequest(UUID supplierId, Long totalMinor, String currency, Integer deliveryDays, Boolean noInterest, UUID commandId) {}
@@ -247,8 +256,76 @@ public final class ProcurementFormsService {
    supplier(a, supplierId);
    var pending = jdbc.queryForList("SELECT form_id FROM medicuria_operations.procurement_office_forms WHERE cell_id=? AND facility_id=?"
      + " AND subject_id=? AND form_kind='SUPPLIER_REGISTRATION' AND state='PENDING'", a.cell(), a.facility(), supplierId);
-   if (pending.isEmpty()) throw new WorkflowViolation("invalid_transition");
-   return sign(a, (UUID) pending.getFirst().get("form_id"), true, note, r.commandId());
+   boolean opens = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "supplier_approval_opens_orders") == 1;
+   if (pending.isEmpty()) {
+    // Approved before approval opened the supplier for orders: a second person's approval now completes it, on the same registration.
+    var signedBefore = jdbc.queryForList("SELECT form_id FROM medicuria_operations.procurement_office_forms WHERE cell_id=? AND facility_id=?"
+      + " AND subject_id=? AND form_kind='SUPPLIER_REGISTRATION' AND state='SIGNED'", a.cell(), a.facility(), supplierId);
+    String status = String.valueOf(supplier(a, supplierId).get("status"));
+    Long done = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE item_id=? AND actor_id=? AND command_id=?", Long.class,
+      supplierId, a.actor(), derived(r.commandId(), "supplier-status"));
+    if (done != null && done > 0 && !signedBefore.isEmpty()) return view((UUID) signedBefore.getFirst().get("form_id")); // a retry after a lost reply
+    if (!opens || signedBefore.isEmpty() || !"SUPPLIER_DRAFT".equals(status)) throw new WorkflowViolation("invalid_transition");
+    documentsStillValid(a, supplierId);
+    moveSupplier(a, supplierId, "SUPPLIER_DRAFT", "SUPPLIER_QUALIFIED", "SUPPLIER_APPROVED", r.commandId());
+    return view((UUID) signedBefore.getFirst().get("form_id"));
+   }
+   documentsStillValid(a, supplierId);
+   var signed = sign(a, (UUID) pending.getFirst().get("form_id"), true, note, r.commandId());
+   // An approved supplier can be ordered from: before, the signature was recorded and every order was still refused (supplier_not_qualified).
+   if (opens)
+    moveSupplier(a, supplierId, "SUPPLIER_DRAFT", "SUPPLIER_QUALIFIED", "SUPPLIER_APPROVED", r.commandId());
+   return signed;
+  });
+ }
+ /** Drawn rule: no approval or reinstatement while the latest document of a kind has expired (setting, default on). */
+ private void documentsStillValid(OperationWorkflow.Actor a, UUID supplierId) {
+  if (FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "supplier_approval_needs_valid_documents") != 1) return;
+  String zone = zones.read(a.cell(), a.facility()).orElseThrow(() -> new WorkflowViolation("facility_zone_not_configured")).getId();
+  Long expired = jdbc.queryForObject("SELECT count(*) FROM (SELECT max(valid_until) AS until FROM medicuria_operations.procurement_supplier_documents"
+    + " WHERE cell_id=? AND facility_id=? AND supplier_id=? GROUP BY doc_kind) d WHERE d.until<(clock_timestamp() AT TIME ZONE ?)::date",
+    Long.class, a.cell(), a.facility(), supplierId, zone);
+  if (expired != null && expired > 0) throw new WorkflowViolation("supplier_documents_expired");
+ }
+ /** Changes the supplier's own status with its audit and outbox rows. The database refuses the person who registered the supplier (V022). */
+ private void moveSupplier(OperationWorkflow.Actor a, UUID supplierId, String from, String to, String action, UUID command) {
+  var item = store.getLocked("M21", supplierId, true);
+  if (to.equals(item.status())) return;
+  if (!from.equals(item.status())) throw new WorkflowViolation("invalid_transition");
+  if (a.actor().equals(item.createdBy())) throw new WorkflowViolation("second_person_required");
+  jdbc.update("UPDATE medicuria_operations.items SET status=?,version=version+1,last_actor=?,updated_at=clock_timestamp() WHERE id=?", to, a.actor(), supplierId);
+  store.recordChange(a, derived(command, "supplier-status"), new OperationWorkflow.Item(item.id(), item.cell(), item.facility(), item.module(), item.recordType(), to,
+    item.version() + 1, item.createdBy(), a.actor(), item.fields()), action, item.status());
+ }
+ private void applySupplierStatus(OperationWorkflow.Actor a, UUID supplierId, String to, UUID command) {
+  boolean suspend = "SUPPLIER_SUSPENDED".equals(to);
+  if (!suspend) documentsStillValid(a, supplierId);
+  moveSupplier(a, supplierId, suspend ? "SUPPLIER_QUALIFIED" : "SUPPLIER_SUSPENDED", to, suspend ? "SUPPLIER_SUSPENDED" : "SUPPLIER_REINSTATED", command);
+ }
+ /** Request suspension or reinstatement (drawn supst): the reason is recorded and another person confirms it with change-decision. When the
+  *  hospital keeps no confirmation (supplier_change_confirmation 0) it takes effect at once and needs the approver's right. A supplier is
+  *  never deleted; its orders, contracts and documents stay readable. */
+ public Map<String, Object> requestSupplierStatus(OperationWorkflow.Actor a, UUID supplierId, SupplierStatusRequest r) {
+  StockOfficeService.requireAny(a, "m21:create", "m21:qualify");
+  if (r == null || r.to() == null || !Set.of("SUPPLIER_SUSPENDED", "SUPPLIER_QUALIFIED").contains(r.to())) throw new WorkflowViolation("invalid_procurement_form");
+  command(r.commandId());
+  String why = req(r.reason(), 500, "reason_required");
+  if (why.length() < 5) throw new WorkflowViolation("reason_required");
+  return store.scoped(a, () -> {
+   var prior = replay(a, r.commandId(), "SUPPLIER_STATUS", supplierId);
+   if (prior != null) return prior;
+   String from = "SUPPLIER_SUSPENDED".equals(r.to()) ? "SUPPLIER_QUALIFIED" : "SUPPLIER_SUSPENDED";
+   if (!from.equals(supplier(a, supplierId).get("status"))) throw new WorkflowViolation("invalid_transition");
+   Long open = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_office_forms WHERE cell_id=? AND facility_id=?"
+     + " AND subject_id=? AND form_kind='SUPPLIER_STATUS' AND state='PENDING'", Long.class, a.cell(), a.facility(), supplierId);
+   if (open != null && open > 0) throw new WorkflowViolation("change_waiting_confirmation");
+   boolean confirm = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "supplier_change_confirmation") == 1;
+   if (!confirm) a.require("m21:qualify");
+   Map<String, Object> f = new LinkedHashMap<>();
+   f.put("to", r.to()); f.put("reason", why);
+   var recorded = insert(a, "SUPPLIER_STATUS", supplierId, null, f, null, null, confirm, r.commandId());
+   if (!confirm) applySupplierStatus(a, supplierId, r.to(), r.commandId());
+   return recorded;
   });
  }
  /** Confirm or refuse the waiting change of a supplier (drawn supok / supno). A refusal needs its reason. */
@@ -262,11 +339,16 @@ public final class ProcurementFormsService {
    var prior = replay(a, r.commandId(), "SUPPLIER_EDIT", supplierId);
    if (prior != null) return prior;
    supplier(a, supplierId);
-   var pending = jdbc.queryForList("SELECT form_id FROM medicuria_operations.procurement_office_forms WHERE cell_id=? AND facility_id=?"
-     + " AND subject_id=? AND form_kind IN('SUPPLIER_EDIT','SUPPLIER_REGISTRATION') AND state='PENDING'"
-     + " ORDER BY (form_kind='SUPPLIER_EDIT') DESC,recorded_at DESC LIMIT 1", a.cell(), a.facility(), supplierId);
+   var pending = jdbc.queryForList("SELECT form_id,form_kind,fields->>'to' AS target FROM medicuria_operations.procurement_office_forms WHERE cell_id=? AND facility_id=?"
+     + " AND subject_id=? AND form_kind IN('SUPPLIER_STATUS','SUPPLIER_EDIT','SUPPLIER_REGISTRATION') AND state='PENDING'"
+     + " ORDER BY CASE form_kind WHEN 'SUPPLIER_STATUS' THEN 0 WHEN 'SUPPLIER_EDIT' THEN 1 ELSE 2 END,recorded_at DESC LIMIT 1", a.cell(), a.facility(), supplierId);
    if (pending.isEmpty()) throw new WorkflowViolation("invalid_transition");
-   return sign(a, (UUID) pending.getFirst().get("form_id"), r.accept, note, r.commandId());
+   var first = pending.getFirst();
+   // A registration is accepted with "Approve supplier", where the person confirms that the documents were checked; here it can only be refused.
+   if (r.accept && "SUPPLIER_REGISTRATION".equals(first.get("form_kind"))) throw new WorkflowViolation("confirm_required");
+   var decided = sign(a, (UUID) first.get("form_id"), r.accept, note, r.commandId());
+   if (r.accept && "SUPPLIER_STATUS".equals(first.get("form_kind"))) applySupplierStatus(a, supplierId, (String) first.get("target"), r.commandId());
+   return decided;
   });
  }
  /** Enter statement total (drawn rcenter): the total on the supplier's statement. Never edited: a new figure is a new row. */
@@ -413,7 +495,7 @@ public final class ProcurementFormsService {
    var prior = replay(a, r.commandId(), "QUOTATION_TERMS", itemId);
    if (prior != null) return prior;
    long days = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "quotation_validity_days");
-   String until = jdbc.queryForObject("SELECT (current_date + ?::int)::text", String.class, (int) days);
+   String until = jdbc.queryForObject("SELECT (medicuria_operations.hospital_today() + ?::int)::text", String.class, (int) days);
    String quoteRef = "Q-" + r.commandId().toString().replace("-", "").substring(0, 16).toUpperCase(Locale.ROOT);
    ext.recordQuotation(a, itemId, new ProcurementExtService.QuotationRequest(r.supplierId, quoteRef, total, cur, until, derived(r.commandId(), "quote")));
    Map<String, Object> f = new LinkedHashMap<>();

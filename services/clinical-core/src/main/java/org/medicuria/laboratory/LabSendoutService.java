@@ -187,6 +187,17 @@ public final class LabSendoutService {
    new Object[]{null, null, null, null, null, Boolean.TRUE, note}, d, now);
  }
 
+ /**
+  * "Return, does not match": the outside answer is not for this patient or test. The send-out goes back to "Sent" so that the right answer can be recorded; the
+  * refused answer and the note stay in its history and never reach the order.
+  */
+ public Result returnAnswer(TrustedAccessContext a, UUID command, UUID sendoutId, String note, Instant now) {
+  String why = text(note, 500);
+  String d = digest("lab.sendout.return", sendoutId.toString(), why);
+  return step(a, command, sendoutId, "lab:verify", "lab.sendout.return", "MISMATCH", Set.of("RESULT_RECEIVED"), "SENT", "lab.sendout.returned",
+   new Object[]{null, null, null, null, null, Boolean.FALSE, why}, d, now);
+ }
+
  public Result cancel(TrustedAccessContext a, UUID command, UUID sendoutId, String reason, Instant now) {
   String why = text(reason, 500);
   String d = digest("lab.sendout.cancel", sendoutId.toString(), why);

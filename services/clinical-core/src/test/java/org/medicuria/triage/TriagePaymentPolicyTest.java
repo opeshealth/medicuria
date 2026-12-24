@@ -34,11 +34,14 @@ public final class TriagePaymentPolicyTest {
   ok(!read.apply(Map.of("visitRef",caseId.toString(),"state","PAID","cleared",false),policy).cleared(),"M19 not cleared");
   ok(read.apply(Map.of("visitRef",caseId.toString(),"state","PAID","cleared",true),policy)==TriagePaymentClearance.Answer.UNAVAILABLE,"cleared without reference");
   ok(read.apply(Map.of("visitRef",caseId.toString(),"state","MADE_UP","cleared",false),policy)==TriagePaymentClearance.Answer.UNAVAILABLE,"unknown M19 state");
-  // consultation fee not set up in M19 (V486): read as its own never-cleared state, even if a facility listed it
+  // consultation fee not set up in M19 (V486): read as its own state; only M19 decides whether the patient goes on
   var feeMissing=read.apply(Map.of("visitRef",caseId.toString(),"state","FEE_NOT_CONFIGURED","cleared",false),policy);
   ok("FEE_NOT_CONFIGURED".equals(feeMissing.state())&&!feeMissing.cleared(),"fee not configured is read and not cleared");
   ok(read.apply(Map.of("visitRef",caseId.toString(),"state","FEE_NOT_CONFIGURED","cleared",true),policy)==TriagePaymentClearance.Answer.UNAVAILABLE,"fee not configured claimed cleared without reference");
-  ok(!read.apply(Map.of("visitRef",caseId.toString(),"state","FEE_NOT_CONFIGURED","cleared",true,"decisionRef","x:1"),policy).cleared(),"fee not configured never cleared by a policy that does not list it");
+  ok(!read.apply(Map.of("visitRef",caseId.toString(),"state","FEE_NOT_CONFIGURED","cleared",false,"decisionRef","x:1"),policy).cleared(),"the hospital holds patients without a fee: M19 says not cleared");
+  var goesOn=read.apply(Map.of("visitRef",caseId.toString(),"state","FEE_NOT_CONFIGURED","cleared",true,"decisionRef","no-fee-set:"+caseId),policy);
+  ok(goesOn.cleared()&&"FEE_NOT_CONFIGURED".equals(goesOn.state()),"no fee set and M19 lets the patient go on: cleared, with the reason kept");
+  ok(!ConsultationArrivals.owedAtReception(goesOn),"nothing is owed at the cashier when no fee is set and the patient goes on");
   // no policy: refused as policy not configured, M19 is not asked
   ok(TriagePaymentClearance.over((a,path)->{throw new AssertionError("M19 asked without policy");},null).current(null,patient,caseId)==TriagePaymentClearance.Answer.POLICY_NOT_CONFIGURED,"no policy");
   // composition: no M19 setting at all stays UNAVAILABLE; M19 set but no policy is POLICY_NOT_CONFIGURED
@@ -57,6 +60,8 @@ public final class TriagePaymentPolicyTest {
   // the fee not set up: the routine call waits with its own code for the administrator; an emergency is called at once
   var noFee=new TriagePaymentClearance.Answer("FEE_NOT_CONFIGURED",false,null);
   ok(TriageRoutineCallRefused.FEE_NOT_CONFIGURED.equals(refusal(()->q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,screenedRoutine(),cmd(),noFee))),"fee not configured code");
+  var noFeeGoesOn=q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,screenedRoutine(),cmd(),goesOn);
+  ok(noFeeGoesOn.stage()==TriageCase.Stage.CALLED&&"FEE_NOT_CONFIGURED".equals(noFeeGoesOn.metadata().get("paymentState")),"called without a fee, and the case says why");
   var urgent=q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,emergency(),cmd(),noFee);
   ok(urgent.stage()==TriageCase.Stage.CALLED&&"EMERGENCY_BYPASS".equals(urgent.metadata().get("paymentState")),"emergency bypass when the fee is not set up");
   // the triage queue reads the live clearance only for routine patients still before the call; emergencies are never looked up
@@ -67,6 +72,15 @@ public final class TriagePaymentPolicyTest {
   ok(!TriageFacilityQueueHttpHandler.needsClearance(new TriageReadService.Summary(summary.id(),TriageCase.Stage.CALLED,null,null,3,TriageWorkflowBatchesTest.NOW,false,false,false,"NO_EMERGENCY_SIGNS","PAID",TriageWorkflowBatchesTest.NOW,false,null,null)),"already called is not looked up");
   var called=q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,emergency(),cmd(),TriagePaymentClearance.Answer.POLICY_NOT_CONFIGURED);
   ok(called.stage()==TriageCase.Stage.CALLED&&"EMERGENCY_BYPASS".equals(called.metadata().get("paymentState")),"emergency bypass without policy");
+  // Billing does not answer (HND-05): the patient goes on, marked to be paid, unless the hospital chose to hold.
+  var states=new TriagePaymentClearance.Policy(java.util.Set.of("PAID"));
+  org.medicuria.safety.ServiceReader silent=(actor,path)->{throw new org.medicuria.safety.SafetyRefused("unavailable");};
+  ok(TriagePaymentClearance.over(silent,states,true).current(null,UUID.randomUUID(),UUID.randomUUID()).equals(TriagePaymentClearance.Answer.TO_BE_PAID),"billing silent: goes on, to be paid");
+  ok(!TriagePaymentClearance.over(silent,states,false).current(null,UUID.randomUUID(),UUID.randomUUID()).cleared(),"billing silent, hold chosen: waits");
+  ok(!TriagePaymentClearance.over((actor,path)->Optional.of(Map.of("state","PAID")),states,true).current(null,UUID.randomUUID(),UUID.randomUUID()).cleared(),"an answer that is not understood never clears");
+  ok(TriagePaymentClearance.goesOnWhenSilent(Map.of())&&!TriagePaymentClearance.goesOnWhenSilent(Map.of(TriagePaymentClearance.SILENT_SETTING,"hold")),"goes on by default");
+  var toPay=q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,screenedRoutine(),cmd(),TriagePaymentClearance.Answer.TO_BE_PAID);
+  ok(toPay.stage()==TriageCase.Stage.CALLED&&"TO_BE_PAID".equals(toPay.metadata().get("paymentState")),"called and marked to be paid");
   // Hospital workflow rules (V504): the first look and the payment before a routine call are settings; the decision is recorded on the case.
   ok(TriageRoutineCallRefused.FIRST_LOOK.equals(refusal(()->q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,waiting(),cmd(),null,true,false))),"payment off, first look on: still refused without a first look");
   var noLook=q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,waiting(),cmd(),null,false,false);
@@ -79,6 +93,18 @@ public final class TriagePaymentPolicyTest {
   ok(TriageRoutineCallRefused.NOT_CLEARED.equals(refusal(()->q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,screenedRoutine(),cmd(),new TriagePaymentClearance.Answer("UNPAID",false,"acc:8"),true,true))),"both on behave as before");
   var urgentAnyRules=q.call(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,emergency(),cmd(),null,true,true);
   ok(urgentAnyRules.stage()==TriageCase.Stage.CALLED&&"EMERGENCY_BYPASS".equals(urgentAnyRules.metadata().get("paymentState")),"emergency bypass whatever the rules");
+  // The mark the payment rule reads: a wrong first look is withdrawn also while the alert the screen raised for it is open.
+  var priority=new TriagePriorityService();
+  var look=emergency();
+  current=priority.raiseManualEscalation(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,look,firstLookEmergency());var alerted=current;
+  ok(TriageQueueService.emergencyMark(look,alerted)==null,"the alert of an emergency first look changes nothing");
+  current=q.firstLook(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,alerted,cmd(),"NO_EMERGENCY_SIGNS");var corrected=current;
+  ok(Boolean.FALSE.equals(TriageQueueService.emergencyMark(alerted,corrected)),"withdrawn while its own alert is open");
+  ok(corrected.escalationReason()!=null,"the alert itself stays open until a person resolves it");
+  ok(Boolean.TRUE.equals(TriageQueueService.emergencyMark(corrected,q.firstLook(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,corrected,firstLookEmergency(),"EMERGENCY"))),"found again: marked again");
+  var other=emergency();
+  current=priority.raiseManualEscalation(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,other,cmd());other=current;
+  ok(TriageQueueService.emergencyMark(other,q.firstLook(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,other,cmd(),"NO_EMERGENCY_SIGNS"))==null,"an alert raised for another reason keeps the mark");
   System.out.println("TriagePaymentPolicyTest PASS: "+assertions+" assertions");
  }
  static String refusal(Runnable r){try{r.run();}catch(TriageRoutineCallRefused x){return x.code();}throw new AssertionError("expected refusal");}

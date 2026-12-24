@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 const read=p=>readFileSync(p,"utf8");
 const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
 test("M15, M17, M18, M19, M20 and M36 screens render on the canonical route",()=>{
- for(const c of ["<BloodBankWorkbench","<SpecialtyWorkbench","<BillingWorkbench","<InsuranceWorkbench","<M36Workbench","<PatientPortalGate"])assert.ok(page.includes(c),c);
+ for(const c of ["<BloodBankWorkbench","<SpecialtyWorkbench","<BillingWorkbench","<DrawnInsurance","<M36Workbench","<PatientPortalGate"])assert.ok(page.includes(c),c);
  assert.ok(page.includes('screen.module==="M18")return <PatientPortalGate'));
  const proxyIdx=page.indexOf('screenId==="M18-S07"'),portalIdx=page.indexOf('screen.module==="M18"');
  assert.ok(proxyIdx>-1&&proxyIdx<portalIdx,"the staff proxy-access screen M18-S07 stays first");

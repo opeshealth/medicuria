@@ -1,4 +1,5 @@
 "use client";
+/** Issues, prints and revokes a staff badge. A new badge ends the one before. */
 import {Ban,Check,IdCard,Printer,RotateCw,X} from "lucide-react";
 import {useEffect,useRef,useState} from "react";
 import qrcode from "qrcode-generator";

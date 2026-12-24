@@ -36,7 +36,7 @@ import java.lang.reflect.*;import java.util.*;
 public final class PickerProbe {
  public static void main(String[] args)throws Exception {
   Class<?> type=Class.forName("Issuer"),persona=Class.forName("Issuer$Persona");
-  var constructor=persona.getDeclaredConstructors()[0];constructor.setAccessible(true);
+  var constructor=persona.getDeclaredConstructor(String.class,String.class,String.class,String.class,String.class,String.class,Map.class);constructor.setAccessible(true);
   Map<String,Object> values=new LinkedHashMap<>();
   var keys=new ArrayList<>(List.of("clinician","nurseplanner","pharmacist","labtech","billing","itadmin"));
   for(int i=0;i<61;i++)keys.add("other"+i);
@@ -69,7 +69,7 @@ public final class PickerProbe {
             self.assertEqual(form["hidden"]["redirect_uri"],"https://web.invalid/callback")
         self.assertNotIn('<fixture&state"safe>',self.html)
     def test_truthful_bilingual_scope_and_readable_styles(self):
-        for label in ["Doctor","Médecin","Nurse","Personnel infirmier","Pharmacist","Pharmacien","Laboratory technician","Technicien de laboratoire","Accountant","Comptable","Platform administrator","Administration de la plateforme","Read-only service health, backups and recovery","SYNTHETIC TEST SIGN-IN"]:
+        for label in ["Doctor","Médecin","Nurse","Personnel infirmier","Pharmacist","Pharmacien","Laboratory technician","Technicien de laboratoire","Accountant","Comptable","Platform administrator","Administration de la plateforme","Read-only service health, backups and recovery","Shared job accounts","Comptes de poste partagés"]:
             self.assertIn(label,self.html)
         self.assertIn("font:20px/1.5",self.html)
         self.assertIn(".account strong{font-size:20px",self.html)

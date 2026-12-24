@@ -78,6 +78,12 @@ public class HealthIds {
   return m("ohnPatientRef",String.valueOf(patient.get("id")),"candidates",candidates,"certain",false);
  }
 
+ /** A link typed by hand may name another issuer (a national document), never the Health ID: that number comes from OHN, through link() or a request. */
+ static Governance.LinkRequest notTyped(Governance.LinkRequest q){
+  String issuer=q.issuer()==null?"":q.issuer().strip().toUpperCase(Locale.ROOT),number=q.externalIdentifier()==null?"":q.externalIdentifier().strip().toUpperCase(Locale.ROOT);
+  if(issuer.matches("OHN([^A-Z0-9].*)?")||number.startsWith("HID-"))throw new Violation("health_id_from_ohn");
+  return q;
+ }
  // ---- link a Health ID to a local patient: OHN confirms it first, then the existing two-person identity link records it.
  public record LinkRequest(UUID patientRef,String healthId,String candidateRef,String reason){}
  public Reply link(Actor a,UUID cmd,LinkRequest q){
@@ -89,14 +95,15 @@ public class HealthIds {
    List.of("ohn-resolve:"+found.get("ohnPatientRef")),q.reason()));
  }
 
- // ---- issued Health IDs for a list of patients (reception list badge). Only ISSUED rows, newest per patient, inside the caller's cell and facility
+ // ---- Health ID links for a list of patients (reception list, patient card). Issuing a number only PROPOSES the link; a second person decides it, so
+ // the state comes from the link itself: LINKED (also while its removal is only proposed) or PROPOSED. Inside the caller's cell and facility
  // (row-level security through db.scoped). Read-only like requests(): no audit. Refs arrive as one comma list of 1..100 UUIDs.
  static final int MAX_REFS=100;
  public Map<String,Object> issuedLinks(Actor a,String refs){
   a.require(Perm.IDENTITY_READ);
   var ids=refs(refs);
-  return db.scoped(a,()->m("items",db.rows("SELECT DISTINCT ON (patient_ref) patient_ref AS \"patientRef\",health_id AS \"healthId\",updated_at AS \"linkedAt\" FROM "+S+"health_id_requests"
-   +" WHERE status='ISSUED' AND health_id IS NOT NULL AND patient_ref=ANY(?::uuid[]) ORDER BY patient_ref,updated_at DESC",(Object)ids.stream().map(UUID::toString).toArray(String[]::new))));
+  return db.scoped(a,()->m("items",db.rows("SELECT patient_ref AS \"patientRef\",external_identifier AS \"healthId\",CASE WHEN status='PROPOSED' THEN 'PROPOSED' ELSE 'LINKED' END AS \"status\",COALESCE(decided_at,created_at) AS \"linkedAt\" FROM "+S+"identity_links"
+   +" WHERE issuer=? AND status IN('PROPOSED','LINKED','UNLINK_PROPOSED') AND patient_ref=ANY(?::uuid[]) ORDER BY patient_ref",ISSUER,(Object)ids.stream().map(UUID::toString).toArray(String[]::new))));
  }
  /** Parses the comma list; a blank, malformed or over-long list is refused (422 invalid_patient_ref). Duplicates collapse. */
  static List<UUID> refs(String csv){

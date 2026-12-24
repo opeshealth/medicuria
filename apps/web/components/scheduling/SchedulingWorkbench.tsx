@@ -1,4 +1,7 @@
 "use client";
+import {facilityToday} from "../../lib/facility-profile";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
+import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -17,7 +20,8 @@ import {IdentityProofIssue} from "../registry/IdentityProofIssue";
 import styles from "../../app/workforce/scheduling/scheduling.module.css";
 import rd from "./reception-drawn.module.css";
 import act from "../shared-pickers/actions.module.css";
-import {Badge,FacilityDateTimeInput,Field,FormSection,FormActions,RequiredNote,StateMessage,TabList,confirmAccessible} from "../dashboards/kit";
+import {facilityInputToIso,Badge,FacilityDateTimeInput,Field,FormSection,FormActions,RequiredNote,StateMessage,TabList,confirmAccessible} from "../dashboards/kit";
+import {sessionMemory} from "../../lib/ui/session-memory";
 import {EncounterPicker} from "../shared-pickers/pickers";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
@@ -33,6 +37,7 @@ import {takeEncounterContext} from "../encounters/encounter-context";
 import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
 import {DetailPanel} from "../ui/DetailPanel";
 import {AppointmentStatusTabs} from "./AppointmentStatusTabs";
+import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {APPOINTMENT_FILTER_PARAM,appointmentCounts,appointmentFilterOf,appointmentMatches} from "./appointment-status.mjs";
 
 export type Screen="M02-S01"|"M02-S02"|"M02-S03"|"M02-S04"|"M02-S05";
@@ -186,7 +191,7 @@ type DayItem={appointmentId:string;status:string;patientRef?:string;startsAt:str
 /** The booked resource of a day or detail read, by name in the page language, else its code. */
 const readName=(x:{resourceCode:string;resourceNameEn?:string|null;resourceNameFr?:string|null},lang:"en"|"fr")=>serviceName({resource_code:x.resourceCode,name_en:x.resourceNameEn,name_fr:x.resourceNameFr},lang);
 type Day={items:DayItem[];truncated?:boolean};
-const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);};
+const today=facilityToday;
 /**
  * Identity proofs issued in this browser tab, kept in memory only (never in storage or the URL): reception checks a patient's identity once
  * and later bookings for the same patient and purpose reuse it. The scheduling service still decides whether the proof is live; when it has
@@ -213,18 +218,15 @@ function PatientProofPicker({id,lang,purpose,proofId,patientRef,onChange}:{id:st
  </div>;
 }
 const ids=(text:string)=>text.split(",").map(x=>x.trim()).filter(Boolean);
-// Cross-screen context travels in this tab's sessionStorage, never in the URL, and holds record UUIDs only (no patient reference).
-const HANDOFF="synq.m02.handoff";
+// Cross-screen context travels in memory, never in the URL or in browser storage, and holds record UUIDs only (no patient reference).
 type Handoff={slotId?:string;resourceId?:string;appointmentId?:string};
+const carriedOver=sessionMemory<Handoff>("synq.m02.handoff");
 export function readHandoff():Handoff{
- try{
-  const raw=JSON.parse(sessionStorage.getItem(HANDOFF)||"{}") as Record<string,unknown>;
-  const out:Handoff={};
-  for(const k of ["slotId","resourceId","appointmentId"] as const){const v=raw?.[k];if(typeof v==="string"&&uuid.test(v))out[k]=v;}
-  return out;
- }catch{return {};}
+ const raw=carriedOver.read(),out:Handoff={};
+ for(const k of ["slotId","resourceId","appointmentId"] as const){const v=raw?.[k];if(typeof v==="string"&&uuid.test(v))out[k]=v;}
+ return out;
 }
-export function writeHandoff(h:Handoff){try{sessionStorage.setItem(HANDOFF,JSON.stringify(h));}catch{/* storage unavailable: context is re-entered by hand */}}
+export function writeHandoff(h:Handoff){carriedOver.keep(h);}
 export function SchedulingWorkbench({screen}:{screen:Screen}){
  const [lang,setLang]=useShellLanguage(),t=dict[lang];
  const [form,setForm]=useState<Form>(initial);
@@ -282,12 +284,12 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   const h=readHandoff();
   wanted.current=h.appointmentId;
   openHanded.current=Boolean(h.appointmentId);
-  const q=new URLSearchParams(location.search);
+  const q=new URLSearchParams(fullAddress().search);
   const urlRaw=q.get("patientId")?.trim().toLowerCase()??"";
   const urlPatient=uuid.test(urlRaw)?urlRaw:null;
   setApptFilter(appointmentFilterOf(q.get(APPOINTMENT_FILTER_PARAM)));
   // The patient reference never stays in the address; other parameters (the status filter) do.
-  if(q.has("patientId")){q.delete("patientId");const rest=q.toString();window.history.replaceState(window.history.state,"",location.pathname+(rest?"?"+rest:""));}
+  if(q.has("patientId")){q.delete("patientId");const rest=q.toString();window.history.replaceState(window.history.state,"",fullAddress().pathname+(rest?"?"+rest:""));}
   const enc=takeEncounterContext();
   const pat=!enc&&!urlPatient?takePatientHandoff():null;
   const handed=enc?.patient??urlPatient??pat;
@@ -357,9 +359,10 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    const sl=await api<Row[]>("GET","slots",{query:{limit:100}});
    setSlotRows(sl.ok?sl.data:[]);
    setVersion(v=>v+1);
+  }else if(reply.status===401){setMessage(t.expired);setState(stayOpen("ready","signin"));
   }else{
    setRows([]);setCursor(undefined);setSelected(null);setMessage(serverMessage(reply.error,lang));
-   setState(reply.status===401?"signin":reply.status===403?"forbidden":"error");
+   setState(reply.status===403?"forbidden":"error");
   }
  },[table,screen]);
  useEffect(()=>{void refresh();},[refresh]);
@@ -405,9 +408,9 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const apptCounts=isAppointments?appointmentCounts(rows,startOf,nowMs):{};
  const chooseApptFilter=(key:string)=>{
   const next=appointmentFilterOf(key);setApptFilter(next);
-  const q=new URLSearchParams(window.location.search);
+  const q=new URLSearchParams(fullAddress().search);
   if(next==="all")q.delete(APPOINTMENT_FILTER_PARAM);else q.set(APPOINTMENT_FILTER_PARAM,next);
-  const rest=q.toString();window.history.replaceState(window.history.state,"",window.location.pathname+(rest?"?"+rest:""));
+  const rest=q.toString();window.history.replaceState(window.history.state,"",fullAddress().pathname+(rest?"?"+rest:""));
  };
  // The drawn search box (FINAL-reception.html list()): filters the rows already read, by patient name, state, service or number. No new read.
  const queryWords=listQuery.trim().toLowerCase();
@@ -438,9 +441,12 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    else setMessage(t.error+serverMessage(reply.error,lang));
   }finally{setBusy(false);}
  };
+ /** The appointment on the page now: a slow answer for the one before is not shown under it. */
+ const shownAppointment=useRef<string|null>(null);shownAppointment.current=selected?.id??null;
  const loadLinks=useCallback(async(id:string)=>{
   setLinksRead(null);
   const reply=await api<LinkView>("GET","appointments/"+id+"/links");
+  if(shownAppointment.current!==id)return;
   setLinks(reply.ok?reply.data:null);
   // The service answers 404 for an appointment that has no links yet.
   setLinksRead(reply.ok||reply.status===404?"ready":{status:reply.status,code:reply.error});
@@ -450,6 +456,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  },[screen,selected,loadLinks]);
  const loadHistory=useCallback(async(id:string)=>{
   const reply=await api<{events:HistoryEvent[]}>("GET","appointments/"+id+"/history",{query:{limit:50}});
+  if(shownAppointment.current!==id)return;
   setHistory(reply.ok?reply.data.events:null);
   setHistoryFailure(reply.ok?null:{status:reply.status,code:reply.error});
  },[]);
@@ -475,10 +482,10 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    const intent=route+"|"+JSON.stringify(body);
    const idempotencyKey=(intents.current[intent]??=uuidV4());
    const result=await api<Reply>("POST",route,{body,idempotencyKey});
-   if(result.ok||(result.status>=400&&result.status<500))delete intents.current[intent];
+   if(result.ok||(result.status>=400&&result.status<500&&result.status!==401))delete intents.current[intent];
    if(!result.ok){
     if(result.error==="offline"){setOnline(false);setMessage(t.offline);return;}
-    if(result.status===401){setState("signin");setMessage(t.expired);return;}
+    if(result.status===401){setState(stayOpen("ready","signin"));setMessage(t.expired);return;}
     if(result.error==="booking_conflict"&&route==="appointments"){setMessage(lang==="fr"?"Cette réservation est en conflit avec une réservation existante. Choisissez un autre créneau.":"This booking conflicts with an existing booking. Choose another time.");await loadAlternatives();return;}
     // SY-14: the record changed after it was opened (412, or 409 stale_version): show the latest version and the shared banner.
     if(isStale(result.status,result.error)){await refresh();setStale(true);return;}
@@ -512,7 +519,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  };
  const waitlist=()=>{
   const priority=Number(form.priority);
-  const from=form.prefFrom?Date.parse(form.prefFrom):undefined,until=form.prefUntil?Date.parse(form.prefUntil):undefined;
+  const from=form.prefFrom?Date.parse(facilityInputToIso(form.prefFrom)):undefined,until=form.prefUntil?Date.parse(facilityInputToIso(form.prefUntil)):undefined;
   if(!check([["proofId",uuid.test(form.proofId)&&uuid.test(form.patientRef)],["resourceId",uuid.test(form.resourceId)],
    ["priority",Number.isInteger(priority)&&priority>=1&&priority<=9],["prefFrom",from===undefined||Number.isFinite(from),t.invalid],
    ["prefUntil",until===undefined||(Number.isFinite(until)&&(from===undefined||until>from)),t.badRange]]))return;
@@ -540,8 +547,8 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const publishSlot=()=>{
   if(!check([["resourceId",uuid.test(form.resourceId)],["startsAt",Number.isFinite(Date.parse(form.startsAt))],
    ["endsAt",Date.parse(form.endsAt)>Date.parse(form.startsAt),t.badRange]]))return;
-  void run("slots",{resourceId:form.resourceId,startsAt:new Date(form.startsAt).toISOString(),
-   endsAt:new Date(form.endsAt).toISOString()});
+  void run("slots",{resourceId:form.resourceId,startsAt:new Date(facilityInputToIso(form.startsAt)).toISOString(),
+   endsAt:new Date(facilityInputToIso(form.endsAt)).toISOString()});
  };
  const saveZone=()=>{
   if(!check([["timeZone",/^[A-Za-z][A-Za-z0-9_+/-]{1,63}$/.test(form.timeZone),t.invalid]]))return;
@@ -560,8 +567,8 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  };
  const showOpen=async()=>{
   if(busy)return;
-  const from=form.availFrom?new Date(form.availFrom):new Date();
-  const to=form.availTo?new Date(form.availTo):new Date(from.getTime()+7*86400000);
+  const from=form.availFrom?new Date(facilityInputToIso(form.availFrom)):new Date();
+  const to=form.availTo?new Date(facilityInputToIso(form.availTo)):new Date(from.getTime()+7*86400000);
   if(!check([["resourceId",uuid.test(form.resourceId)],["availFrom",Number.isFinite(from.getTime()),t.invalid],
    ["availTo",to>from&&to.getTime()-from.getTime()<=31*86400000,t.badRange]]))return;
   setBusy(true);setMessage("");
@@ -586,7 +593,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   const base=table+"/"+selected.id+"/"+name;
   let expiresAt:string|undefined;
   if(slot&&form.offerExpiry){
-   const ms=Date.parse(form.offerExpiry);
+   const ms=Date.parse(facilityInputToIso(form.offerExpiry));
    if(!Number.isFinite(ms)||ms<=Date.now()||ms>Date.now()+30*86400000){setMessage(t.invalid);return;}
    expiresAt=new Date(ms).toISOString();
   }
@@ -664,7 +671,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   {state==="ready"&&screen==="M02-S01"&&<div className={styles.panel+" "+rd.card}>
    <h2>{t.day}</h2>
    <div className={styles.dayToolbar}>
-    <div className="form-stack"><Field label={t.dayDate} lang={lang}><input type="date" value={dayDate} onChange={e=>setDayDate(e.target.value)}/></Field></div>
+    <div className="form-stack"><Field label={t.dayDate} lang={lang}><DateInput type="date" value={dayDate} onChange={e=>setDayDate(e.target.value)}/></Field></div>
     <div className={styles.viewSwitch} role="group" aria-label={lang==="fr"?"Vue du calendrier":"Calendar view"}>
      <button type="button" className={act.secondary} aria-pressed={dayView==="grid"} onClick={()=>setDayView("grid")}><LayoutGrid size={16} aria-hidden="true"/>{lang==="fr"?"Grille horaire":"Time grid"}</button>
      <button type="button" className={act.secondary} aria-pressed={dayView==="table"} onClick={()=>setDayView("table")}><List size={16} aria-hidden="true"/>{lang==="fr"?"Tableau":"Table"}</button>
@@ -1004,8 +1011,8 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <Field label={t.ruleStart} lang={lang} required error={errors.ruleStart}><input type="time" value={form.ruleStart} onChange={e=>change("ruleStart")(e.target.value)}/></Field>
       <Field label={t.ruleDuration} lang={lang} required error={errors.ruleDuration}><input type="number" min={5} max={1440} step={1} value={form.ruleDuration} onChange={e=>change("ruleDuration")(e.target.value)}/></Field>
       <Field label={t.ruleDays} lang={lang} required error={errors.ruleDays}><input value={form.ruleDays} autoComplete="off" onChange={e=>change("ruleDays")(e.target.value)}/></Field>
-      <Field label={t.ruleFrom} lang={lang} required error={errors.ruleFrom}><input type="date" value={form.ruleFrom} onChange={e=>change("ruleFrom")(e.target.value)}/></Field>
-      <Field label={t.ruleUntil} lang={lang} required error={errors.ruleUntil}><input type="date" value={form.ruleUntil} onChange={e=>change("ruleUntil")(e.target.value)}/></Field>
+      <Field label={t.ruleFrom} lang={lang} required error={errors.ruleFrom}><DateInput type="date" value={form.ruleFrom} onChange={e=>change("ruleFrom")(e.target.value)}/></Field>
+      <Field label={t.ruleUntil} lang={lang} required error={errors.ruleUntil}><DateInput type="date" value={form.ruleUntil} onChange={e=>change("ruleUntil")(e.target.value)}/></Field>
      </FormSection>
      <FormActions primary={t.expand} icon={<Repeat aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
     <RosterPanel lang={lang} resources={resources} staff={staff} online={online} when={when}/>

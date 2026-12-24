@@ -6,7 +6,7 @@ import static org.medicuria.programmes.Domain.*;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.medicuria.programmes.Db.Reply;
@@ -20,8 +20,12 @@ import org.medicuria.programmes.Db.Reply;
 @Service
 public class Care {
  static final String S="medicuria_programmes.",PRODUCT_DATASET="programme.intervention.recorded.v1";
- private final Db db;private final Exchange exchange;private final Surveillance sur;private final OwnerRecords owners;
- public Care(Db db,Exchange exchange,Surveillance sur,OwnerRecords owners){this.db=db;this.exchange=exchange;this.sur=sur;this.owners=owners;}
+ private final Db db;private final Exchange exchange;private final Surveillance sur;private final OwnerRecords owners;private final FacilityZones zones;
+ /** Direct construction (tests): the deployment zone is MEDICURIA_PROGRAMMES_FACILITY_ZONE when set, as in {@link Registers}. */
+ public Care(Db db,Exchange exchange,Surveillance sur,OwnerRecords owners){this(db,exchange,sur,owners,System.getenv().getOrDefault("MEDICURIA_PROGRAMMES_FACILITY_ZONE",""));}
+ @org.springframework.beans.factory.annotation.Autowired
+ public Care(Db db,Exchange exchange,Surveillance sur,OwnerRecords owners,@org.springframework.beans.factory.annotation.Value("${medicuria.programmes.facility-zone:}") String facilityZone){
+  this.db=db;this.exchange=exchange;this.sur=sur;this.owners=owners;this.zones=FacilityZones.programmes(facilityZone);}
 
  private static long version(Map<String,Object> r){return ((Number)r.get("version")).longValue();}
  private static void at(Map<String,Object> row,Long expected){if(expected==null||version(row)!=expected)throw new Violation("stale_version");}
@@ -235,10 +239,12 @@ public class Care {
   // Unknown stays unknown: a known outcome needs its date and the source record in the owner module (discharge M04-S07 or problem list M05-S03).
   if(!"UNKNOWN".equals(q.outcome())&&(q.outcomeDate()==null||q.sourceRef()==null))throw new Violation("invalid_field",List.of(q.outcomeDate()==null?"outcomeDate":"sourceRef"));
   String source=optional(q.sourceRef(),"sourceRef");String why=reason(q.reason());
+  // Both ends of the check are days at the hospital; the zone is read before the transaction.
+  ZoneId zone=zones.readOrUtc(a.cell(),a.facility());
   return db.command(a,cmd,"OUTCOME|"+caseId,q,()->{
    var k=malariaCase(caseId,null);
-   if(q.outcomeDate()!=null&&(q.outcomeDate().isAfter(LocalDate.ofInstant(db.clock.instant(),ZoneOffset.UTC))
-    ||q.outcomeDate().isBefore(LocalDate.ofInstant(Instant.parse((String)k.get("firstObservedAt")),ZoneOffset.UTC))))throw new Violation("invalid_field",List.of("outcomeDate"));
+   if(q.outcomeDate()!=null&&(q.outcomeDate().isAfter(LocalDate.ofInstant(db.clock.instant(),zone))
+    ||q.outcomeDate().isBefore(LocalDate.ofInstant(Instant.parse((String)k.get("firstObservedAt")),zone))))throw new Violation("invalid_field",List.of("outcomeDate"));
    if(!db.rows("SELECT id FROM "+S+"episode_outcomes WHERE case_id=? AND status='PROPOSED'",caseId).isEmpty())throw new Violation("draft_exists");
    int rev=db.jdbc.queryForObject("SELECT coalesce(max(revision),0)+1 FROM "+S+"episode_outcomes WHERE case_id=?",Integer.class,caseId);
    UUID id=UUID.randomUUID();

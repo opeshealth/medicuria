@@ -4,6 +4,7 @@ import {Stethoscope} from "lucide-react";
 import {OWN_CONSULTATIONS_API} from "../../lib/consultation/queue-client";
 import {ownTickets,type OwnTicket} from "./consultation-pause";
 import {finishConfirmation} from "../../lib/consultation/consultation-progress.mjs";
+import {criticalOpenFor,seenResults,type CriticalRow} from "../../lib/consultation/finish-gate.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {ConfirmDialog,Panel,StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -49,13 +50,42 @@ export function useOwnConsultations(enabled:boolean):{phase:OwnPhase;own:OwnTick
  return {...state,retry,forget};
 }
 
+/** The patient's open critical results, by the same server read as the chart's finish step. No answer in time counts as unread, never as none. */
+function useOpenCritical(patientId:string):{reading:boolean;open:CriticalRow[]|null}{
+ const [answer,setAnswer]=useState<{patientId:string;open:CriticalRow[]|null}|null>(null);
+ useEffect(()=>{
+  setAnswer(null);
+  if(!patientId)return;
+  let live=true;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),CRITICAL_READ_MS);
+  void (async()=>{
+   let open:CriticalRow[]|null=null;
+   try{
+    const r=await fetch("/api/lab/proxy/critical/open",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:controller.signal});
+    open=criticalOpenFor({status:r.status,body:await r.json().catch(()=>null) as unknown},patientId);
+   }catch{/* unread: said in the question */}
+   finally{clearTimeout(timer);}
+   if(live)setAnswer({patientId,open});
+  })();
+  return()=>{live=false;clearTimeout(timer);controller.abort();};
+ },[patientId]);
+ if(!patientId)return {reading:false,open:[]};
+ return answer?.patientId===patientId?{reading:false,open:answer.open}:{reading:true,open:[]};
+}
+const CRITICAL_READ_MS=5000;
+
 /**
  * The one confirmation before a consultation is finished: the chart and the doctor's queue row both ask it here, so the question,
  * the patient named in it and the way it is cancelled are the same in both places. Only the confirm button says where the doctor goes next.
  */
-export function FinishConsultationDialog({open,where,lang,patientName,busy=false,onConfirm,onCancel}:{open:boolean;where:"chart"|"queue";lang:Lang;patientName:string;busy?:boolean;onConfirm:()=>void;onCancel:()=>void}){
- const question=finishConfirmation(lang,where);
- return <ConfirmDialog open={open} lang={lang} title={question.title} message={question.message} patientName={patientName} confirmLabel={question.confirmLabel} busy={busy} onConfirm={onConfirm} onCancel={onCancel}/>;
+export function FinishConsultationDialog({open,where,lang,patientName,patientId="",busy=false,onConfirm,onCancel}:{open:boolean;where:"chart"|"queue";lang:Lang;patientName:string;
+ /** Queue row only: the open critical results of this patient are read first (the chart has already said them). */
+ patientId?:string;busy?:boolean;/** seen: the critical results this confirmation said "I have seen it" for. */
+ onConfirm:(seen:string[])=>void;onCancel:()=>void}){
+ const critical=useOpenCritical(open?patientId:"");
+ const question=finishConfirmation(lang,where,critical.open);
+ // The question is asked once the answer is known, so its words never change under the doctor's finger.
+ if(open&&critical.reading)return <p role="status">{lang==="fr"?"Lecture des résultats critiques de ce patient.":"Reading this patient's critical results."}</p>;
+ return <ConfirmDialog open={open} tone={question.warns?"danger":"primary"} lang={lang} title={question.title} message={question.message} patientName={patientName} confirmLabel={question.confirmLabel} busy={busy} onConfirm={()=>onConfirm(seenResults(critical.open))} onCancel={onCancel}/>;
 }
 
 /** Shown while no patient is open: the wait, a failed read with its retry, or the list with one "Resume consultation" per row. */

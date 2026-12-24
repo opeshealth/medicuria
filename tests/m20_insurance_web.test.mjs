@@ -1,25 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {existsSync,readFileSync} from "node:fs";
 const read=p=>readFileSync(p,"utf8");
 const root="apps/web/";
 const ids=["M20-S01","M20-S02","M20-S03","M20-S04","M20-S05","M20-S06"];
 const U="20200000-0000-4000-8000-000000000001";
-test("M20 workbench covers the six workflow screens bilingually with states and confirmations; M20-S07 is the payer set-up page",()=>{
- const ui=read(root+"components/insurance/InsuranceWorkbench.tsx");
+test("M20 is three drawn pages covering the seven screens, with every step the service has, in both languages",()=>{
+ const ui=read(root+"components/billing-and-cashier/cx/Insurance.tsx"),route=read(root+"app/workforce/clinical/[screenId]/page.tsx"),words=read(root+"components/billing-and-cashier/cx/words.ts");
  const canon=JSON.parse(read("registers/canonical-screens.json"));
  assert.deepEqual(canon.screen_register.filter(r=>r.module==="M20").map(r=>r.id).sort(),[...ids,"M20-S07"]);
- for(const id of ids)assert.ok(ui.includes(id),id);
- assert.ok(read(root+"components/insurance/PayersAndPlans.tsx").includes('data-screen-id="M20-S07"'),"M20-S07 is rendered by its own page");
- for(const s of ["Français","aria-live",'role="alert"',"StateMessage","Demande d'autorisation au payeur","Chargement",'api<Row[]>("GET"','api<Row>("POST"'])
-  assert.ok(ui.includes(s),s);
- // Confirmations: the page's ConfirmDialog, or the open record dialog's own bar, never a stacked modal.
- assert.ok(ui.includes("useConfirmDialog")||ui.includes("useInFrontAwareConfirm"),"useConfirmDialog");
+ assert.ok(route.includes('<DrawnInsurance page={screenId==="M20-S07"?"insurers":["M20-S01","M20-S02","M20-S03"].includes(screenId)?"cover":"claims"}/>'),"every M20 screen opens its drawn page");
+ // Every step the old pages had is on the drawn ones.
+ for(const s of ["coverage-create","coverage-end/","eligibility-record","auth-create","auth-submit/","auth-decision/","auth-close/","claim-prepare","claim-validate/","claim-submit/","claim-cancel/","claim-revise/",
+  "adjudication/","adjudication-confirm/","settlement/","appeal/","appeal-decision/","payer-create","payer-status/","rule-add/","rule-retire/"])assert.ok(ui.includes('post("'+s)||ui.includes('"'+s),s);
+ // A claim that fails the check says what is wrong; it is never reported as saved.
+ assert.match(ui,/if\(!wrong\.length\)\{done\(w\("Saved"\)\);return "";\}/);assert.ok(words.includes('"The claim did not pass the check:":"La demande'));
  assert.ok(!ui.includes("mockData")&&!ui.includes("localStorage"));
- // forms use the shared kit (inline errors wired by Field), pick records from lists and carry cover ending through the existing route
- const forms=read(root+"components/insurance/InsuranceForms.tsx");
- for(const s of ["form-stack","noValidate","RequiredNote","FormSection","FormError","FormActions","error={f.errors.","PatientPicker","coverage-end/","APPEAL_GROUND"])assert.ok(forms.includes(s),s);
- assert.ok(!forms.includes("mockData")&&!forms.includes("localStorage"));
+ for(const f of ["InsuranceWorkbench","PayersAndPlans","PayerSettings","InsuranceRecord","InsuranceForms"])assert.ok(!existsSync(root+"components/insurance/"+f+".tsx"),f+" (old page) is gone");
 });
 test("M20 BFF is authenticated, CSRF protected, origin pinned and reaches payer configuration only through the M20-S01 settings routes",async()=>{
  const proxy=read(root+"app/api/insurance/proxy/[...segments]/route.ts");
@@ -58,15 +55,7 @@ test("M20 client parsers refuse malformed services and evidence instead of guess
  assert.deepEqual(parseEvidence("EV-1,"+"a".repeat(64)),[{ref:"EV-1",sha256:"a".repeat(64)}]);
  for(const bad of ["EV-1,short","EV-1","EV-1,"+"A".repeat(64)])assert.equal(parseEvidence(bad),null,bad);
 });
-test("payer set-up lives on M20-S07 (Insurance payers and plans), linked from M20-S01; rule bodies match the service bounds",async()=>{
- const ui=read(root+"components/insurance/PayerSettings.tsx");
- const page=read(root+"components/insurance/PayersAndPlans.tsx");
- const workbench=read(root+"components/insurance/InsuranceWorkbench.tsx");
- assert.ok(page.includes('data-screen-id="M20-S07"')&&page.includes("<PayerSettings lang={lang}"),"the payer settings form is on its own page");
- assert.ok(!workbench.includes("<PayerSettings"),"eligibility review no longer carries the payer form");
- assert.ok(/screen==="M20-S01"&&<>[\s\S]*?<Link href=\{screenPath\("M20-S07"\)\}/.test(workbench),"M20-S01 links to the payer set-up page");
- assert.ok(workbench.includes('{id:"M20-S07",en:"Insurance payers and plans",fr:"Assureurs et régimes d\'assurance"}'),"the page strip names it in EN and FR");
- for(const s of ["Payer settings","Paramètres des payeurs","expectedVersion","rule-add/","rule-retire/","payer-status/","payer-create"])assert.ok(ui.includes(s),s);
+test("payer set-up is the drawn Insurers & rules page; rule bodies match the service bounds",async()=>{
  const {payerRuleBody}=await import("../apps/web/lib/insurance/settings.ts");
  assert.deepEqual(payerRuleBody({kind:"AUTH_REQUIRED",system:"LOCAL",code:"SCAN",auth:"true"}),{ruleKind:"AUTH_REQUIRED",codeSystem:"LOCAL",code:"SCAN",description:null,requiresAuthorization:true});
  assert.equal(payerRuleBody({kind:"CODE",system:"LOCAL",code:"SCAN"}).requiresAuthorization,null);
@@ -74,12 +63,10 @@ test("payer set-up lives on M20-S07 (Insurance payers and plans), linked from M2
 });
 
 test("insurance evidence: the clerk chooses the file and its SHA-256 is computed on the server, never typed or made up", () => {
- const forms=readFileSync(new URL("../apps/web/components/insurance/InsuranceForms.tsx",import.meta.url),"utf8");
- const route=readFileSync(new URL("../apps/web/app/api/insurance/evidence-digest/route.ts",import.meta.url),"utf8");
- assert.ok(!forms.includes("sha256Hex"),"no digest is generated from a reference and the clock");
- assert.ok(!/maxLength=\{64\} spellCheck=\{false\}/.test(forms),"no 64-character digest field to type into");
- assert.equal((forms.match(/<EvidenceFile /g)??[]).length,6,"every evidence step uses the file field");
- assert.ok(forms.includes('type="file"')&&forms.includes("digestEvidence(file)"));
+ const ui=read(root+"components/billing-and-cashier/cx/Insurance.tsx");
+ const route=read(root+"app/api/insurance/evidence-digest/route.ts");
+ assert.ok(!ui.includes("sha256Hex"),"no digest is generated from a reference and the clock");
+ assert.ok(ui.includes('type:"file"')&&ui.includes("digestEvidence(f)"),"every evidence step uses the file field");
  assert.ok(route.includes('createHash("sha256")')&&route.includes('moduleAuthorized("M20"')&&route.includes("opsCheckCsrf")&&route.includes("opsCheckOrigin")&&route.includes("serviceBearer"),"server hashing behind the same session, CSRF and release gate as the proxy");
  assert.ok(route.includes("EVIDENCE_MAX_BYTES")&&!/writeFile|fs\./.test(route),"bounded and not kept");
 });
@@ -89,6 +76,5 @@ test("insurance writes keep one idempotency key per intent: reused on retry, new
  assert.ok(!client.includes("crypto.randomUUID()"),"no fresh key per click");
  assert.ok(client.includes("intents.keyFor(intent)")&&client.includes("intents.settle(intent)"));
  assert.ok(/if\(res\.ok\)\{if\(intent\)intents\.settle\(intent\)/.test(client),"the key is released only after the server confirms");
- for(const f of ["InsuranceWorkbench.tsx","PayerSettings.tsx","PayersAndPlans.tsx","InsuranceForms.tsx"])
-  assert.ok(!/Idempotency-Key|randomUUID/.test(read(root+"components/insurance/"+f)),f+" leaves the key to the client");
+ assert.ok(!/Idempotency-Key|randomUUID/.test(read(root+"components/billing-and-cashier/cx/Insurance.tsx")),"the page leaves the key to the client");
 });

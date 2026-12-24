@@ -1,6 +1,6 @@
 # Consent and privacy
 
-**State:** Partly built. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built; not accepted. Checked against the code on 23 December 2026. How the work goes, step by step: [workflow page](../../workflows/21-privacy-and-activity-log.md). All modules: [module table](README.md).
 
 ## Purpose
 
@@ -34,17 +34,28 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (14 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `m32.retentionPolicies` | Record retention policies | none (entered at installation) |
-| `m32.evidence.issuers` | Authorities accepted as issuers of consent and privacy attestations | `[]` |
-| `m32.evidence.maxValidityDays` | Longest validity of issued consent and privacy attestations (days) | none (entered at installation) |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `m32.consentFollowup.dueHours` | Hours after registration before a pending consent ("Not possible now") is due | `24` | Yes |
+| `m32.evidence.issuers` | Authorities accepted as issuers of consent and privacy attestations | `[]` | Yes |
+| `m32.evidence.maxValidityDays` | Longest validity of issued consent and privacy attestations (days) | none (entered by the hospital) | Yes |
+| `m32.retentionPolicies` | Record retention policies | none (entered by the hospital) | Yes |
+| `privacy.careConsentApproval` | How consent for care counts: at the desk at once (AT_DESK), or after a second and a third person approve it (SECOND_PERSON) | `AT_DESK` | Yes |
+| `privacy.careConsentEmergencyHours` | Hours of care allowed while consent is not possible (emergency or unable to answer) | `72` | Yes |
+| `privacy.careConsentRequired` | A patient's record opens only once consent for care is recorded | Off | Yes |
+| `privacy.careConsentValidDays` | Days a consent for care stays valid | `365` | Yes |
+| `privacy.caseDueDays` | Days to answer a patient's privacy request | `30` | Yes |
+| `privacy.clinicalConsentCheck` | Ask the privacy service before each chart, triage or encounter request | Off | No |
+| `privacy.guardianUnderAge` | Below this age a consent is given by a named parent or guardian (0: not asked) | `18` | Yes |
+| `privacy.noticeText` | The hospital's own privacy notice, in English and French | empty | No |
+| `restrictedRecords.askReason` | Ask for a reason when a marked record is opened | On | Yes |
+| `restrictedRecords.reasonHours` | Hours one reason lasts for a marked record | `12` | Yes |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | A consent directive or privacy policy verified and activated by different people (three staff today) | `workflowRules.privacy.consent_activation_second_person` | Off | hardcoded | Today a same-day patient has no active consent, so the doctor's chart read is refused. |
 | A disclosure reviewed by a second person | `workflowRules.privacy.disclosure_review_second_person` | On | hardcoded | Privacy. |
@@ -59,12 +70,12 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Partly built. privacy-core (about 1,500 lines), 6 migrations, contract.
+- Service: privacy-core. Contract: 3 files, 53 operations, 27 with a described answer.
 - Acceptance: 0 of 43 items in `registers/acceptance/modules/consent-and-privacy.json` are verified. Engineering accepted: no.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
-- Activating a consent directive needs three staff (create, check, activate), so a patient registered today cannot have their chart read by the doctor (seen in the first workflow).
+The gaps noted on 13 December are closed in the code. Open points of the whole platform: [not built, not proven](../12-not-built-not-proven.md).
 
 ## Open decisions for the owner
 
@@ -77,7 +88,7 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 | Module ID | M32 |
 | File stem | consent-and-privacy |
 | Issue #71 gate | not gated |
-| Contracts (`contracts/openapi/`) | medicuria-m32-privacy-v1.yaml, medicuria-operations-evidence-issuance-v1.json |
+| Contracts (`contracts/openapi/`) | `medicuria-clinical-restricted-records-v1.json`, `medicuria-m32-privacy-v1.yaml`, `medicuria-operations-evidence-issuance-v1.json` |
 | Screens | M32-S01, M32-S02, M32-S03, M32-S04, M32-S05 |
 | Requirement IDs (`registers/acceptance/specifications/consent-and-privacy.json`) | M32-SPEC-LIFECYCLE, M32-UX-PERSONAS, M32-UX-WORKFLOW, M32-S01-FIELDS, M32-S01-ACTION, M32-S02-FIELDS, M32-S02-ACTION, M32-S03-FIELDS, M32-S03-ACTION, M32-S04-FIELDS, M32-S04-ACTION, M32-S05-FIELDS, M32-S05-ACTION, M32-FLOW-W13, M32-PRINT-P12, M32-SAFETY-H07, M32-UX01, M32-UX02, M32-UX03, M32-UX04, M32-UX05, M32-UX06, M32-UX07, M32-UX08, M32-UX09, M32-UX10 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-P12, PLATFORM-H07 |

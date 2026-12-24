@@ -1,6 +1,7 @@
 import test from "node:test";
+import {rememberPatientNumbers} from "../apps/web/lib/registry/patient-number.mjs";
 import assert from "node:assert/strict";
-import {patientQrPayload,recordNumber,initials,healthIdOf,phoneOf,maskPhone,bloodGroupOf,visitFromQueue} from "../apps/web/lib/consultation/patient-card.mjs";
+import {patientQrPayload,recordNumber,initials,phoneOf,maskPhone,bloodGroupOf,visitFromQueue} from "../apps/web/lib/consultation/patient-card.mjs";
 
 const P="03bcdac6-1111-4222-8333-444455556666";
 const E="9f1e2d3c-1111-4222-8333-444455556666";
@@ -8,7 +9,9 @@ const E="9f1e2d3c-1111-4222-8333-444455556666";
 test("QR and record number carry only the patient reference, in the wristband format scanners read",()=>{
  assert.equal(patientQrPayload(P.toUpperCase()),"MEDICURIA:PATIENT:"+P);
  assert.equal(patientQrPayload("Hervé Fotsing"),null);
- assert.equal(recordNumber(P),"03BCDAC6");
+ assert.equal(recordNumber(P),null,"never a piece of the reference");
+ globalThis.window??={};rememberPatientNumbers({patientId:P,patientNumber:"SPH-0000123"});delete globalThis.window;
+ assert.equal(recordNumber(P),"SPH-0000123");
  assert.equal(recordNumber(""),null);
 });
 
@@ -19,10 +22,11 @@ test("initials come from the first and last names; no name is a question mark",(
  assert.equal(initials(null),"?");
 });
 
-test("the Health ID is the OHN identifier, never the hospital record number",()=>{
- assert.equal(healthIdOf([{type:"MRN",labelEn:"Health record",labelFr:null,value:"H-1"},{type:"OHN_HEALTH_ID",labelEn:"Health ID",labelFr:"Identifiant santé",value:"CM-4471"}]),"CM-4471");
- assert.equal(healthIdOf([{type:"NATIONAL_ID",labelEn:"National identity card",labelFr:null,value:"123"}]),null);
- assert.equal(healthIdOf(null),null);
+test("the Health ID comes from the OHN link only, never from an identifier typed at the hospital",()=>{
+ const card=readFileSync(new URL("../apps/web/components/consultation/PatientSummaryCard.tsx",import.meta.url),"utf8");
+ assert.match(card,/identity\/health-id-links\?patientRef=/);
+ assert.match(card,/:link\.phase==="ready"\?t\.notLinked:pending\(link\);/);
+ assert.doesNotMatch(card,/healthIdOf/);
 });
 
 test("the patient's own phone is shown, an emergency contact or next of kin is not",()=>{

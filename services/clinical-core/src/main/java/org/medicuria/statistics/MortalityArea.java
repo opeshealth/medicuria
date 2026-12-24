@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.sql.*;
 import java.time.*;
 import java.util.*;
+import org.medicuria.facility.api.DeathReads;
 
 /** Hospital statistician, area "mortality": morbidity and mortality aggregates from encounter_diagnoses (V025), encounter_outcomes (V041), bed_assignments (V024),
  *  consultation_queue_entries (V421) and patient_registration_demographics (V005, V211). Read-only; counts only, never an identifier, a name or free text.
@@ -14,6 +15,12 @@ public final class MortalityArea implements StatArea {
  static final List<String> AGE_BANDS=StatDims.AGE_BANDS,SEXES=StatDims.SEXES;
  private static final String PRIMARY=" AND d.status='ACTIVE' AND d.diagnosis_role='PRIMARY' AND d.certainty<>'RULED_OUT'";
  private static final String CONFIRMED_DEATH=" o.outcome='DECEASED' AND o.status='CONFIRMED' AND o.confirmed_at>=? AND o.confirmed_at<? ";
+
+ /** The person's deaths as counted everywhere: confirmed DECEASED outcomes and deaths signed by a doctor (V518), one per person, the first of them.
+  *  A death that was corrected afterwards (V1241) is not counted. The columns are those of encounter_outcomes that the figures read. */
+ static final String DEATHS=DeathReads.DEATHS;
+ private static final String EXITS=DeathReads.EXITS;
+ private static final String SIGNED=DeathReads.SIGNED;
 
  @Override public String key(){return "mortality";}
 
@@ -39,7 +46,7 @@ public final class MortalityArea implements StatArea {
   ranked(c,r,"mortality.outpatient_leading_causes","WHERE d.recorded_at>=? AND d.recorded_at<? AND EXISTS (SELECT 1 FROM consultation_queue_entries q WHERE q.tenant_id=d.tenant_id AND q.facility_id=d.facility_id AND q.encounter_id=d.encounter_id) AND NOT"+bed("d"),from,to);
   ranked(c,r,"mortality.admission_leading_causes","JOIN (SELECT tenant_id,facility_id,encounter_id,min(assigned_at) AS first_at FROM bed_assignments WHERE release_reason IS DISTINCT FROM 'ASSIGNED_IN_ERROR' GROUP BY tenant_id,facility_id,encounter_id) a"
    +" ON a.tenant_id=d.tenant_id AND a.facility_id=d.facility_id AND a.encounter_id=d.encounter_id WHERE a.first_at>=? AND a.first_at<?",from,to);
-  ranked(c,r,"mortality.death_leading_diagnoses","JOIN encounter_outcomes o ON o.tenant_id=d.tenant_id AND o.facility_id=d.facility_id AND o.encounter_id=d.encounter_id WHERE"+CONFIRMED_DEATH,from,to);
+  ranked(c,r,"mortality.death_leading_diagnoses","JOIN "+DEATHS+" o ON o.tenant_id=d.tenant_id AND o.facility_id=d.facility_id AND o.encounter_id=d.encounter_id WHERE"+CONFIRMED_DEATH,from,to);
 
   deaths(c,p,r,from,to);
 
@@ -62,17 +69,25 @@ public final class MortalityArea implements StatArea {
 
   r.count("mortality.deaths_on_emergency_visits",Map.of(),scalar(c,TriageArea.EMERGENCY_DEATHS,from,to));
 
-  try(PreparedStatement s=c.prepareStatement("SELECT count(*) FILTER (WHERE o.outcome='DECEASED'),count(*) FROM encounter_outcomes o WHERE o.status='CONFIRMED' AND o.outcome IN ('DISCHARGED','LEFT_AGAINST_ADVICE','DECEASED')"
+  try(PreparedStatement s=c.prepareStatement("SELECT count(*) FILTER (WHERE o.outcome='DECEASED'),count(*) FROM "+EXITS+" o WHERE o.status='CONFIRMED'"
     +" AND o.confirmed_at>=? AND o.confirmed_at<? AND"+bed("o"))){
    s.setQueryTimeout(TIMEOUT);s.setTimestamp(1,from);s.setTimestamp(2,to);
    try(ResultSet q=s.executeQuery()){q.next();r.rate("mortality.institutional_death_rate",Map.of(),BigDecimal.valueOf(q.getLong(1)),BigDecimal.valueOf(q.getLong(2)),2,true);}
   }
 
   r.quality("mortality.deaths_without_primary_diagnosis","Deaths whose encounter has no primary diagnosis","Décès dont le séjour n'a pas de diagnostic principal",
-   scalar(c,"SELECT count(*) FROM encounter_outcomes o WHERE"+CONFIRMED_DEATH+"AND NOT EXISTS (SELECT 1 FROM encounter_diagnoses d WHERE d.tenant_id=o.tenant_id AND d.facility_id=o.facility_id AND d.encounter_id=o.encounter_id"+PRIMARY+")",from,to));
+   scalar(c,"SELECT count(*) FROM "+DEATHS+" o WHERE"+CONFIRMED_DEATH+"AND NOT EXISTS (SELECT 1 FROM encounter_diagnoses d WHERE d.tenant_id=o.tenant_id AND d.facility_id=o.facility_id AND d.encounter_id=o.encounter_id"+PRIMARY+")",from,to));
 
   r.notCaptured("mortality.certified_underlying_cause_of_death","Certified underlying cause of death","Cause initiale de décès certifiée","NO_SOURCE_FIELD");
-  r.notCaptured("mortality.deaths_pending_cause_coding","Deaths awaiting cause-of-death coding","Décès en attente de codage de la cause","NO_SOURCE_FIELD");
+  // V1330: what was written down after the signature. Deaths signed by a doctor only; one closed without that form has no cause to code and nothing to declare from.
+  r.indicator("mortality.deaths_declared_to_civil_registry","Deaths signed by a doctor, by declaration at the civil registry","Décès signés par un médecin, selon la déclaration à l'état civil","COUNT","PEOPLE");
+  long signed=scalar(c,"SELECT count(*) FROM "+SIGNED+" o WHERE o.confirmed_at>=? AND o.confirmed_at<?",from,to);
+  long declared=scalar(c,"SELECT count(*) FROM "+SIGNED+" o WHERE o.confirmed_at>=? AND o.confirmed_at<? AND o.declared_on IS NOT NULL",from,to);
+  r.count("mortality.deaths_declared_to_civil_registry",Map.of(),signed);
+  r.count("mortality.deaths_declared_to_civil_registry",StatDims.of("status","DECLARED"),declared);
+  r.count("mortality.deaths_declared_to_civil_registry",StatDims.of("status","NOT_DECLARED"),signed-declared);
+  r.indicator("mortality.deaths_pending_cause_coding","Deaths awaiting cause-of-death coding","Décès en attente de codage de la cause","COUNT","PEOPLE");
+  r.count("mortality.deaths_pending_cause_coding",Map.of(),scalar(c,"SELECT count(*) FROM "+SIGNED+" o WHERE o.confirmed_at>=? AND o.confirmed_at<? AND o.code_underlying IS NULL AND o.code_due_to IS NULL AND o.code_direct IS NULL",from,to));
   r.notCaptured("mortality.dead_on_arrival","Patients dead on arrival","Patients décédés à l'arrivée","NO_SOURCE_FIELD");
   // Deaths are given by ward. A ward or a consultation point is not tied to a clinical service anywhere, so the hospital must say which belongs to which.
   r.notCaptured("mortality.leading_causes_by_service","Leading causes of illness and death by clinical service","Principales causes de morbidité et de mortalité par service clinique","NEEDS_HOSPITAL_DEFINITION");
@@ -108,7 +123,7 @@ public final class MortalityArea implements StatArea {
   try(PreparedStatement s=c.prepareStatement("SELECT DISTINCT ON (o.patient_id) o.confirmed_at,g.date_of_birth,g.estimated_age_years,g.administrative_sex,"+bed("o")+"AS inpatient,"
     +"(SELECT w.ward_code FROM bed_assignments b JOIN ward_beds wb ON wb.tenant_id=b.tenant_id AND wb.facility_id=b.facility_id AND wb.bed_id=b.bed_id"
     +" JOIN ward_units w ON w.tenant_id=wb.tenant_id AND w.facility_id=wb.facility_id AND w.ward_id=wb.ward_id WHERE b.tenant_id=o.tenant_id AND b.facility_id=o.facility_id"
-    +" AND b.encounter_id=o.encounter_id AND b.release_reason IS DISTINCT FROM 'ASSIGNED_IN_ERROR' ORDER BY b.assigned_at DESC,b.assignment_id LIMIT 1) AS last_ward FROM encounter_outcomes o"
+    +" AND b.encounter_id=o.encounter_id AND b.release_reason IS DISTINCT FROM 'ASSIGNED_IN_ERROR' ORDER BY b.assigned_at DESC,b.assignment_id LIMIT 1) AS last_ward FROM "+DEATHS+" o"
     +" LEFT JOIN patient_registration_demographics g ON g.tenant_id=o.tenant_id AND g.patient_id=o.patient_id WHERE"+CONFIRMED_DEATH+"ORDER BY o.patient_id,o.confirmed_at")){
    s.setQueryTimeout(TIMEOUT);s.setTimestamp(1,from);s.setTimestamp(2,to);
    try(ResultSet q=s.executeQuery()){while(q.next()){

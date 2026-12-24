@@ -54,7 +54,9 @@ final class BedProjectionStatusPgIntegrationTest {
  }
  private UUID patient()throws SQLException{UUID p=UUID.randomUUID();try(Connection c=admin()){exec(c,"INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status,revision) VALUES(?,?,?,'PROVISIONAL',1)",tenant,p,fac);}return p;}
  private TrustedAccessContext who(UUID f){return new TrustedAccessContext(tenant,f,UUID.randomUUID(),Set.of("bed:manage","bed:assign","bed:read"),Set.of());}
- private BedOccupancyJdbc svc(TrustedAccessContext a){return new BedOccupancyJdbc(()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;});}
+ private BedOccupancyJdbc svc(TrustedAccessContext a){return new BedOccupancyJdbc(()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;}).dischargePayment((x,p,e)->new DischargePaymentClearance.Answer("PAID",true,"account:synthetic"));}
+ /** A bed a patient has left is "To clean"; the ward marks it clean before the next patient (setting m04.wards.cleanBeforeReuse, on at installation). */
+ private void cleaned(TrustedAccessContext a,UUID bed){new WardBoardJdbc(()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;}).setMarkers(a,bed,new WardBoardJdbc.Markers(1,"CLEAN","NONE","ANY","STANDARD",null),now);}
  private ClinicalOutboxRunner runner(ClinicalOutboxDispatcher.Connections c){return BedProjectionOutbox.runner(RUNTIME,c,clock);}
 
  @Test void aPausedDispatcherIsReportedUntilItCatchesUpWithOneOccupantPerBed()throws Exception{
@@ -81,6 +83,7 @@ final class BedProjectionStatusPgIntegrationTest {
   loop.close();
   assertEquals("bed_occupied",assertThrows(BedOccupancyJdbc.Refused.class,()->s.assign(a,UUID.randomUUID(),b1,UUID.randomUUID(),rival,now)).code());
   s.transfer(a,UUID.randomUUID(),enc,b2,"TRANSFERRED",now);
+  cleaned(a,b1);
   s.assign(a,UUID.randomUUID(),b1,UUID.randomUUID(),rival,now);
   clock.offset=Duration.ofSeconds(120);
   var paused=status.facility(a,s);
@@ -137,15 +140,15 @@ final class BedProjectionStatusPgIntegrationTest {
   }
  }
 
- @Test void theLagReadIsLimitedToBedEventsOfTheBoundFacilityAndCarriesNoPayload()throws Exception{
+ @Test void theLagReadIsLimitedToTheBoundFacilityAndCarriesNoPayload()throws Exception{
   ready();fixtures();var a=who(fac);var other=who(fac2);var s=svc(a);
   UUID ward=s.createWard(a,"BP4","Projection Ward",now),bed=s.addBed(a,ward,"B1",now);s.assign(a,UUID.randomUUID(),bed,UUID.randomUUID(),patient(),now);
   try(Connection c=admin()){exec(c,"INSERT INTO clinical_outbox(tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES(?,?,?,'patient',?,1,'patient.merged',1,?,'{}'::jsonb)",tenant,fac,UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID());}
   assertEquals(1L,s.projectionBacklog(a).pending());assertEquals(0L,svc(other).projectionBacklog(other).pending(),"another facility's lag is not visible");
   try(Connection c=runtime()){
    c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);
-   try(Statement st=c.createStatement();ResultSet r=st.executeQuery("SELECT count(aggregate_id),count(aggregate_id) FILTER (WHERE aggregate_type<>'bed') FROM clinical_outbox")){r.next();assertEquals(1L,r.getLong(1));assertEquals(0L,r.getLong(2));}
-   for(String column:List.of("payload","correlation_id","event_id","delivered_at")){
+   try(Statement st=c.createStatement();ResultSet r=st.executeQuery("SELECT count(aggregate_id),count(aggregate_id) FILTER (WHERE aggregate_type<>'bed') FROM clinical_outbox")){r.next();assertEquals(2L,r.getLong(1),"the hand-offs list (V1244) sees every event of the facility");assertEquals(1L,r.getLong(2));}
+   for(String column:List.of("payload","correlation_id","lease_owner")){
     var sp=c.setSavepoint();
     try(Statement st=c.createStatement()){assertEquals("42501",assertThrows(SQLException.class,()->st.executeQuery("SELECT "+column+" FROM clinical_outbox")).getSQLState(),column);}
     c.rollback(sp);

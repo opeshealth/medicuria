@@ -1,4 +1,5 @@
 "use client";
+/** Releases and their roll-out in stages, which can be stopped. */
 import {useState} from "react";
 import {Check,CircleAlert,Eye,MousePointerClick,Play,Plus,Square,StepForward,X} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,FlFrame,Loading,Notice,fmtTime,styles,toneFor,useFl,useLoad} from "./ui";

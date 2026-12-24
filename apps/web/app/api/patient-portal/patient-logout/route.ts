@@ -15,7 +15,7 @@ export async function POST(request:NextRequest){
    return send({error:"csrf_denied"},403);
   const response=send({signedOut:true},200);
   const cookieName=patientCookieName();
-  // Expired with the same attributes the sign-in callback set it with (opsCookieOptions: SameSite=None in the gated demo).
+  // Expired with the same attributes the sign-in callback set it with (opsCookieOptions).
   if(cookieName)response.cookies.set(cookieName,"",opsCookieOptions({maxAge:0}));
   return response;
  }catch{return send({error:"operations_identity_unavailable"},503);}

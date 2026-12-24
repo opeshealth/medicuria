@@ -1,0 +1,26 @@
+[
+ {
+  "key": "m17.specialty.restrictedPackages",
+  "module": "M17",
+  "allowed": [],
+  "scope": "facility",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M17-S01",
+  "permission": "m29:settings_manage",
+  "effect": "after_restart",
+  "state": "gap",
+  "clinical": false,
+  "web": {
+   "read": ""
+  },
+  "labelEn": "Specialties kept apart (confidential)",
+  "labelFr": "Spécialités gardées à part (confidentielles)",
+  "type": "text",
+  "default": "PSYCHIATRY",
+  "ownerService": "specialty-core",
+  "basis": "Mental health information is confidential: its episodes are shown and changed only with the right m17:restricted_specialty, which no job holds until the hospital gives it to one on the role profiles page.",
+  "gapEn": "Set at installation as MEDICURIA_SPECIALTY_RESTRICTED_PACKAGES on the specialty service (specialty codes separated by commas); it applies when that service restarts. No settings screen yet.",
+  "gapFr": "Défini à l’installation par MEDICURIA_SPECIALTY_RESTRICTED_PACKAGES sur le service des spécialités (codes de spécialité séparés par des virgules) ; s’applique au redémarrage de ce service. Pas encore d’écran de paramètres."
+ }
+]

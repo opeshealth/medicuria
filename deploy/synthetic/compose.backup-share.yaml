@@ -1,0 +1,7 @@
+# The hospital's second place for backup copies: another disk or a mounted network share of the server, never the disk the database is on.
+# Used only when MEDICURIA_BACKUP_NETWORK_DIR names that folder (deploy/release adds this file by itself then). The folder must exist and be
+# writable for user 10001. The backup screen then shows "Hospital network share" as connected and copies are made to it.
+services:
+  reliability-core:
+    volumes:
+      - { type: bind, source: "${MEDICURIA_BACKUP_NETWORK_DIR:?the folder of the second backup place}", target: /mnt/backup-network-share }

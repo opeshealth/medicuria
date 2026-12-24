@@ -33,14 +33,15 @@ public class AdminRequestService {
   });
  }
 
+ /** Read by the pharmacy (what it asked) and by the hospital administrator (what waits for them). */
  public List<Map<String,Object>> list(Actor a){
-  a.require(Perm.READ);
+  if(!a.grants().contains(Perm.ADMIN_REQUEST_HANDLE))a.require(Perm.READ);
   return db.scoped(a,()->db.rows("SELECT request_id,staff_ref,change_asked,status,requested_by,requested_at,closed_by,closed_at,close_note FROM "+S+"admin_requests ORDER BY (status='CLOSED'),requested_at DESC LIMIT 200"));
  }
 
  /** The administrator records what was done and closes the request. Nobody closes their own request. */
  public Reply close(Actor a,UUID key,UUID id,CloseAdminRequest b){
-  a.require(Perm.CONFIG_REVIEW);
+  if(!a.grants().contains(Perm.ADMIN_REQUEST_HANDLE))a.require(Perm.CONFIG_REVIEW);
   String note=Domain.text(b.note(),3,1000,"invalid_text");
   return db.command(a,key,"admin_request.close",List.of(id,b),()->{
    Map<String,Object> r=db.one("SELECT status,requested_by FROM "+S+"admin_requests WHERE request_id=? FOR UPDATE",id);

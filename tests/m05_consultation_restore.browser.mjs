@@ -1,7 +1,7 @@
 // Runs the actual consultation workspace (chart) in Chromium with synthetic transport replies and the real style sheets.
 // English at 1280px and French at 375px. Opened with no patient in hand (a reload, or from the menu) the chart asks the server for the
 // clinician's own consultations in progress: one opens directly on its patient and visit, several are listed with one "Resume consultation"
-// each, none leaves the patient picker, an unreadable answer is said and can be tried again. "Finish consultation" is there after a reload,
+// each, none leaves the patient picker, an unreadable answer is said and can be tried again. "Sign and finish" is there after a reload,
 // and a lost reply to it is repeated with the same command id (once automatically, then by "Try again").
 // Nothing is kept in the address or in browser storage. The synthetic transport answers a repeated command id as the contract says.
 // Not wired into a workflow yet. Run: PLAYWRIGHT_CORE_PATH and CHROME_PATH name the driver and the browser; WEB_HARNESS_NODE_MODULES
@@ -33,7 +33,9 @@ try{
  await writeFile(css,`const path=require("node:path"),fs=require("node:fs");module.exports=function(text){
   const module=/\\.module\\.css$/.test(this.resourcePath),prefix=path.basename(this.resourcePath).replace(/\\W/g,"_")+"__";
   let sheet=text.replace(/\\/\\*[\\s\\S]*?\\*\\//g,"").replace(/@import\\s+"([^"]+)";/g,(_,file)=>fs.readFileSync(path.resolve(path.dirname(this.resourcePath),file),"utf8"));
-  if(module)sheet=sheet.replace(/\\.(-?[A-Za-z_][\\w-]*)/g,"."+prefix+"$1");
+  // :global(...) is taken out as Next does; left in, the browser drops the whole rule (the drawn card title's wrapping was one of them).
+  if(module){const kept=[];sheet=sheet.replace(/:global\\(((?:[^()]|\\([^()]*\\))*)\\)/g,(_,inner)=>"\\u0000"+(kept.push(inner)-1)+"\\u0000")
+   .replace(/\\.(-?[A-Za-z_][\\w-]*)/g,"."+prefix+"$1").replace(/\\u0000(\\d+)\\u0000/g,(_,index)=>kept[Number(index)]);}
   return "const s=document.createElement('style');s.textContent="+JSON.stringify(sheet)+";document.head.appendChild(s);export default "+(module?"new Proxy({},{get:(_,name)=>typeof name==='string'?"+JSON.stringify(prefix)+"+name:undefined})":"{}")+";";
  }`);
  await writeFile(link,`const React=require("react");module.exports=function Link({children,onClick,onNavigate,prefetch,href,...props}){
@@ -77,6 +79,7 @@ try{
   const page200=entries=>({entries,assignedPoints:1,hidden:0,truncated:false});
   // Everything the chart reads besides its own visit is out of this test: answered "not found", which each panel shows as its own state.
   await page.route(url=>url.pathname.startsWith("/api/"),r=>r.fulfill({status:404,json:{status:404,code:"not_found"}}));
+  await page.route(url=>url.pathname==="/api/operations/auth/screen-lock",r=>r.fulfill({json:{state:"active",person:ME,tag:"t",expiresIn:900}}));
   await page.route(url=>url.pathname.startsWith("/api/registry/proxy/read/"),r=>{const id=new URL(r.request().url()).pathname.split("/").pop();return r.fulfill({json:{patientId:id,legalName:id===P1?"Synthetic patient one":"Synthetic patient two"}});});
   await page.route(url=>/^\/api\/clinical\/longitudinal\/[^/]+\/[^/]+\/summary$/.test(url.pathname),r=>{
    const [, , , , patientId,encounterId]=new URL(r.request().url()).pathname.split("/");summaries.push(patientId+"/"+encounterId);
@@ -88,6 +91,8 @@ try{
   await page.route(url=>/^\/api\/lab\/proxy\/patients\/[^/]+\/orders$/.test(url.pathname),r=>{const patientId=new URL(r.request().url()).pathname.split("/")[5];
    return r.fulfill({json:{orders:[{orderId:"55555555-5555-4555-8555-555555555555",patientId,encounterId:patientId===P1?V1:V2}]}});});
   await page.route(url=>url.pathname==="/api/lab/proxy/critical/open",r=>r.fulfill({json:{notifications:critical}}));
+  // The gate also reads the imaging requests; a list it cannot read stops the check before the critical results are judged.
+  await page.route(url=>/^\/api\/imaging\/proxy\/patients\/[^/]+\/requests$/.test(url.pathname),r=>r.fulfill({json:{items:[]}}));
   await page.route(url=>url.pathname===api,r=>{
    const search=new URL(r.request().url()).search;
    if(search==="?scope=mine-in-consultation"){ownReads.push(ownStatus);return ownStatus===200?r.fulfill({json:page200(own)}):r.fulfill({status:ownStatus,json:{status:ownStatus,code:"consultation_unavailable"}});}
@@ -111,22 +116,29 @@ try{
   await page.context().addCookies([{url:"https://127.0.0.1",name:"__Host-synq_ops_csrf",value:"synthetic-session",secure:true}]);
   const address="http://127.0.0.1:"+server.address().port+"/"+lang;
   const word=(en,fr)=>phone?fr:en;
-  const finish=page.getByRole("button",{name:word("Finish consultation","Terminer la consultation"),exact:true});
+  const finish=page.getByRole("button",{name:word("Sign and finish","Signer et terminer"),exact:true});
   const choose=page.getByRole("heading",{name:word("Choose a patient","Choisir un patient"),exact:true});
   const inProgress=page.getByRole("heading",{name:word("Open consultations","Consultations ouvertes"),exact:true});
   const gate=page.locator("[data-finish-gates]");
   const gateContinue=gate.getByRole("button",{name:word("Continue","Continuer"),exact:true});
   // Finish opens the gate first; its Continue opens the question. The gate is a patient-safety check and must say its counts before Continue.
-  const openFinish=async()=>{await finish.click();await gate.getByText(word("Tests ordered for this visit: 1","Examens demandés pour cette consultation : 1")).waitFor();
+  const openFinish=async()=>{await finish.click();
+   await page.waitForFunction(()=>document.activeElement?.id==="cw-gate-h"); // the focus goes to "Before you finish" when it opens
+   await gate.getByText(word("Tests ordered for this visit: 1","Examens demandés pour cette consultation : 1")).waitFor();
    assert.equal(await gateContinue.isEnabled(),true,lang+": Continue is allowed with a test ordered and no critical result open");await gateContinue.click();};
   const resumes=page.getByRole("button",{name:word(/^Continue: /,/^Continuer : |^Continuer: /)});
   const noSidewaysScroll=async step=>{
-   const m=await page.evaluate(()=>{const list=document.querySelector("[data-own-consultations]");return {page:document.documentElement.scrollWidth-window.innerWidth,list:list?list.scrollWidth-list.clientWidth:0};});
-   assert.ok(m.page<=0,lang+" "+step+": the page scrolls sideways by "+m.page+"px");
+   const m=await page.evaluate(()=>{const list=document.querySelector("[data-own-consultations]");return {page:document.documentElement.scrollWidth-window.innerWidth,list:list?list.scrollWidth-list.clientWidth:0,
+    // Names what stands past the right edge, so a failure says which element to correct.
+    // Hidden table headings are left out (they are clipped to one pixel), and words are measured as well as boxes: a word can stand out of its box.
+    past:[...document.querySelectorAll("body *")].filter(e=>!e.closest("thead")).flatMap(e=>{
+     const own=[...e.childNodes].filter(n=>n.nodeType===3&&n.data.trim()).map(n=>{const r=document.createRange();r.selectNodeContents(n);return [r.getBoundingClientRect().right,n.data.trim().slice(0,30)];});
+     return [[e.getBoundingClientRect().right,""],...own].filter(([right])=>right>window.innerWidth+0.01).map(([right,words])=>e.tagName+"."+String(e.getAttribute("class")??"")+" "+words+" "+right);}).slice(0,8)};});
+   assert.ok(m.page<=0,lang+" "+step+": the page scrolls sideways by "+m.page+"px: "+m.past.join(" | "));
    assert.ok(m.list<=0,lang+" "+step+": the list scrolls sideways by "+m.list+"px");
   };
 
-  // 1. One consultation in progress: the chart opens directly on its patient and visit, and again after a reload. "Finish consultation" is there.
+  // 1. One consultation in progress: the chart opens directly on its patient and visit, and again after a reload. "Sign and finish" is there.
   await page.goto(address);
   await finish.waitFor();
   assert.deepEqual([...new Set(summaries)],[P1+"/"+V1],"the visit of the ticket is the one opened");
@@ -146,7 +158,7 @@ try{
   // 1b. Found by the signed-in journey: the first thing a doctor entered in a consultation drawer was thrown away (the first key press of
   //     a typed title; the whole text when it was pasted or filled in one go). Every character stays, and the unsaved-input guard is armed.
   {
-   const noteTitle=page.getByRole("textbox",{name:word(/^Note title/,/^Titre de la note/)}),subjective=page.getByRole("textbox",{name:word(/^History — starts from the triage answers/,/^Anamnèse — part des réponses du triage/)});
+   const form=page.locator('[data-clinical-drawer="note"]'),noteTitle=form.getByRole("textbox",{name:word(/^Note title/,/^Titre de la note/)}),subjective=form.getByRole("textbox",{name:word(/^History — starts from the triage answers/,/^Anamnèse — part des réponses du triage/)});
    const drawer=page.locator('[data-clinical-drawer="note"]');
    await page.locator('button[data-open-drawer="note"]').first().click();
    await noteTitle.click();

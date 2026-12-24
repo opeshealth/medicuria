@@ -37,7 +37,7 @@ class Parity(unittest.TestCase):
         got = {(m.upper(), p.replace("/api/v1/clinical/lab", "")) for p, m, _ in ops()}
         want = {(m, gen.final_template(p)) for m, p, _, _ in gen.routes()}
         self.assertEqual(got, want)
-        self.assertEqual(len(got), 90)  # +16 of V1178/V1179; before:  # +10 send-out routes (V620), +1 orders/{id}/return (V860), +2 pending acceptance and accept (V1167)
+        self.assertEqual(len(got), 93)  # +1 results/{id}/critical (V1356);  # +1 sendouts/{id}/return (V1246);  # +1 results/first/{orders} (22 Dec 2026);  # +16 of V1178/V1179; before:  # +10 send-out routes (V620), +1 orders/{id}/return (V860), +2 pending acceptance and accept (V1167)
 
     def test_every_request_member_is_a_closed_json_member_read_by_the_handler(self):
         for path, method, op in ops():
@@ -75,6 +75,8 @@ class Parity(unittest.TestCase):
         # The hospital order-flow settings (V498) are served by this handler under their own, non-laboratory capability.
         if "guard(x.a(), org.medicuria.orderflow.OrderFlowSettings.CHANGE)" in ALL_JAVA:
             used.add("clinical:order_flow_settings")
+        # The laboratory desk enters the paper request of an outside doctor on the order route, whose declared right stays the doctor's (V1250).
+        used.discard("lab:outside_request")
         declared = {op["x-required-capability"] for _, _, op in ops()}
         self.assertEqual(used, declared)
         for _, _, op in ops():
@@ -84,10 +86,11 @@ class Parity(unittest.TestCase):
         # R483 adds the patient-call event (lab.patient.called) in its own outbox policy beside the R093 list.
         policy = "\n".join((RA / f).read_text(encoding="utf-8") for f in ("R093__m11_lab_critical_reports_runtime_scope.sql", "R483__m11_lab_patient_calls_runtime_scope.sql", "R512__m11_lab_qc_equipment_settings_runtime_scope.sql", "R620__m11_lab_sendouts_runtime_scope.sql", "R860__m11_lab_order_return_runtime_scope.sql",
                      "R1167__m11_analyser_acceptance_and_phoned_critical_acknowledgement_runtime_scope.sql", "R1168__m11_lab_notices_outbox_scope.sql",
-                     "R1178__m11_lab_department_work_and_settings_runtime_scope.sql", "R1179__m11_analyser_messages_runtime_scope.sql"))
+                     "R1178__m11_lab_department_work_and_settings_runtime_scope.sql", "R1179__m11_analyser_messages_runtime_scope.sql", "R1246__m11_alert_at_entry_withdrawal_and_ranges_runtime_scope.sql",
+                     "R1260__m11_results_ready_notices_runtime_scope.sql"))
         allowed = set(re.findall(r"'(lab\.[a-z_]+\.[a-z_]+)'", policy))
         # send-out steps name their event as the last string argument of LabSendoutService.step(...) (R620)
-        event_lines = [ln for ln in ALL_JAVA.splitlines() if "outbox(" in ln or re.search(r'-> "lab[.]', ln)]
+        event_lines = [ln for ln in ALL_JAVA.splitlines() if "outbox(" in ln or "static final String READY = " in ln or re.search(r'-> "lab[.]', ln)]
         emitted = set(re.findall(r'"(lab[.][a-z_]+[.][a-z_]+)"', "\n".join(event_lines)))
         emitted |= {re.findall(r'"(lab[.][a-z_]+[.][a-z_]+)"', ln)[-1] for ln in ALL_JAVA.splitlines() if "return step(a, command" in ln}
         declared = {e for _, _, op in ops() for e in op["x-outbox-events"]}

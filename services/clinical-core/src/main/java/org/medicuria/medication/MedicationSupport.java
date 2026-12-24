@@ -30,7 +30,7 @@ abstract class MedicationSupport {
  /** early reads the peers outside the transaction, again for each attempt. What it answered must still be fresh immediately before the commit, or the attempt is rolled back and repeated. */
  final <E,T> T guarded(TrustedAccessContext a,UUID patient,String op,UUID command,String auth,String capability,java.util.function.Supplier<E> early,java.util.function.BiFunction<E,EvidenceFreshness,Work<T>> work){
   try{
-   need(a,capability);
+   if(capability!=null)need(a,capability);   // null: the service's own step after a person's permitted command (MedicationJdbc.recheckOthers), never a route
    scope(a,patient,command);
    for(int attempt=0;;attempt++){
     EvidenceFreshness fresh=EvidenceFreshness.start(ticks);

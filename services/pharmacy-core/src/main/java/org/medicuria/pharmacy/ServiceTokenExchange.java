@@ -37,8 +37,17 @@ final class ServiceTokenExchange {
 
  private final HttpClient client;private final URI endpoint;private final String audience,clientId,clientSecret,maxLoginAgeSeconds;private final JwtDecoder decoder;private final Clock clock;private final JsonMapper json;
  private final Map<String,Cached> cache=new ConcurrentHashMap<>();
+ /** True for a service with the platform claim contract (medicuria_cell, medicuria_facility), such as M30; false for clinical-core (tenant_id, facility_id). */
+ private final boolean platform;
 
  ServiceTokenExchange(HttpClient client,URI endpoint,String audience,String clientId,String clientSecret,String maxLoginAgeSeconds,JwtDecoder decoder,Clock clock,JsonMapper json){
+  this(client,endpoint,audience,clientId,clientSecret,maxLoginAgeSeconds,decoder,clock,json,false);
+ }
+ static ServiceTokenExchange forPlatform(HttpClient client,URI endpoint,String audience,String clientId,String clientSecret,String maxLoginAgeSeconds,JwtDecoder decoder,Clock clock,JsonMapper json){
+  return new ServiceTokenExchange(client,endpoint,audience,clientId,clientSecret,maxLoginAgeSeconds,decoder,clock,json,true);
+ }
+ private ServiceTokenExchange(HttpClient client,URI endpoint,String audience,String clientId,String clientSecret,String maxLoginAgeSeconds,JwtDecoder decoder,Clock clock,JsonMapper json,boolean platform){
+  this.platform=platform;
   this.client=client;this.endpoint=endpoint;this.audience=audience;this.clientId=clientId;this.clientSecret=clientSecret;this.maxLoginAgeSeconds=maxLoginAgeSeconds;this.decoder=decoder;this.clock=clock;this.json=json;
  }
 
@@ -55,7 +64,7 @@ final class ServiceTokenExchange {
  String tokenFor(Actor actor){
   String subject=actor.subjectToken();
   if(subject==null||!BEARER.matcher(subject).matches())throw new Violation("identity_denied");
-  if(actor.tenant()==null)throw new Violation("tenant_not_mapped");
+  if(!platform&&actor.tenant()==null)throw new Violation("tenant_not_mapped");
   String key=cacheKey(subject);
   long now=clock.millis();
   Cached hit=cache.get(key);
@@ -108,6 +117,11 @@ final class ServiceTokenExchange {
  private Jwt verify(Actor actor,String token){
   Jwt jwt;
   try{jwt=decoder.decode(token);}catch(JwtException e){throw unavailable();}
+  if(platform){
+   if(!actor.id().toString().equals(jwt.getSubject())||!actor.cell().toString().equals(jwt.getClaimAsString("medicuria_cell"))||!actor.facility().toString().equals(jwt.getClaimAsString("medicuria_facility")))
+    throw new Violation("tenant_mapping_mismatch");
+   return jwt;
+  }
   if(!actor.id().toString().equals(jwt.getSubject())||!actor.tenant().toString().equals(jwt.getClaimAsString("tenant_id"))||!actor.facility().toString().equals(jwt.getClaimAsString("facility_id")))
    throw new Violation("tenant_mapping_mismatch");
   return jwt;

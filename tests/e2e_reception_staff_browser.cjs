@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
+const { waitUntil } = require("./helpers/wait-until.cjs");
 // SYNTHETIC-DATA ONLY browser evidence for the drawn Reception staff pages (ReceptionPages.tsx, ReceptionStock.tsx; docs/drawings/4-reception.INTEGRATION.md):
 // Messages, My workday, Tasks (+ consents to collect), Handover, Incidents, Team & roster, Reports, Help, Stock requests, lock screen, EN/FR switch, My profile.
 // Signed-in persona "registrar" (R08) against the real BFF, services and PostgreSQL of deploy/synthetic (compose.yaml + compose.e2e.yaml).
@@ -38,7 +39,7 @@ function sql(db, query) {
 }
 const CLIN = "clinical_synthetic_test", OPS = "operations_synthetic_test", PRIV = "privacy_synthetic_test";
 const count = (db, q) => Number(sql(db, q) || "0");
-const esc = s => String(s).replace(/'/g, "''").replace(/"/g, '\\"');
+const esc = s => String(s).replace(/\\/g, "\\\\").replace(/'/g, "''").replace(/"/g, '\\"');
 
 // Visible words (ReceptionPages.tsx P.en / P.fr). Only words the steps match on are pinned; everything else is reached by data-* selectors.
 const T = {
@@ -75,7 +76,7 @@ async function signIn(page, persona) {
 }
 async function setLang(page, lang) {
   await setShellLanguage(page, lang);
-  await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
+  await waitUntil(page, l => document.querySelector("main")?.lang === l, lang, 10000);
 }
 async function openDesk(page, lang, desk, extra = "") {
   await page.goto(`${WEB}/workforce?desk=${desk}${extra}`, { waitUntil: "domcontentloaded" });
@@ -192,6 +193,8 @@ async function tasks(page, lang, s) {
   const submit = await need(page.locator("[data-reception-add-task-submit]"), "add task submit [data-reception-add-task-submit]");
   const form = page.locator("[data-reception-form]").filter({ has: submit }).first();
   const scope = (await form.count()) ? form : page.locator("main");
+  // The list of kinds is read after the form opens: until then it is a disabled select, and it becomes a sentence when the hospital has none.
+  await scope.locator("[data-reception-task-kind][disabled]").waitFor({ state: "detached", timeout: 15000 });
   for (const sel of await scope.locator("select").all()) {
     const v = await sel.evaluate(e => [...e.options].map(o => o.value).find(x => x)); if (v) await sel.selectOption(v);
   }
@@ -288,7 +291,7 @@ async function printPreview(page, lang, desk, label) {
   const before = count(OPS, "SELECT count(*) FROM medicuria_operations.m31_print_releases");
   const btn = await need(hook(page, "[data-reception-print]", page.locator("main [data-reception-sheet], main button").filter({ has: page.locator("svg.lucide-printer") })), `${label} [data-reception-print]`);
   // The print button waits for its list; a list that cannot be read keeps it disabled (never a print of an empty sheet).
-  await page.waitForFunction(b => !b.disabled, await btn.first().elementHandle(), { timeout: 15000 }).catch(() => {});
+  await waitUntil(page, b => !b.disabled, await btn.first().elementHandle(), 15000).catch(() => {});
   if (await btn.first().isDisabled()) {
     const why = await page.locator("main [role=alert], main [role=status]").allInnerTexts().catch(() => []);
     throw new Blocked(`${label} print disabled: its list was not read (${why.join(" | ").slice(0, 160) || "no message"})`);
@@ -337,7 +340,8 @@ async function incidents(page, lang, s) {
 async function team(page, lang) {
   await openDesk(page, lang, "team");
   const date = await need(hook(page, "[data-reception-team-date]", page.locator('main input[type="date"]')), "[data-reception-team-date]");
-  const tomorrow = new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
+  // The day after the one on the page: around midnight the hospital and this machine are not on the same day.
+  const tomorrow = new Date(Date.parse(await date.inputValue()) + 86400e3).toISOString().slice(0, 10);
   const w = page.waitForResponse(r => r.url().includes("/api/hr/proxy/rosters/shifts?date=" + tomorrow), { timeout: 15000 }).catch(() => null);
   await date.fill(tomorrow);
   const r = await w; if (!r) throw new Error("changing the date did not reload the shifts");
@@ -360,7 +364,7 @@ async function reports(page, lang) {
     await page.goto(WEB + h, { waitUntil: "domcontentloaded" });
     await page.locator("main h1:visible, main h2:visible").first().waitFor({ timeout: 15000 });
     // The figures arrive after the first paint: wait for a number, then judge.
-    await page.waitForFunction(() => [...document.querySelectorAll("main b")].some(b => /\d/.test(b.textContent || "")), null, { timeout: 20000 }).catch(() => {});
+    await waitUntil(page, () => [...document.querySelectorAll("main b")].some(b => /\d/.test(b.textContent || "")), null, 20000).catch(() => {});
     const dash = await page.locator("main b").evaluateAll(bs => bs.filter(b => b.textContent.trim() === "—").length);
     const nums = await page.locator("main b").evaluateAll(bs => bs.filter(b => /\d/.test(b.textContent)).length);
     if (!nums && dash) throw new Error(`report ${h} shows only "—"`);
@@ -518,7 +522,10 @@ async function frenchWordingSetting(browser, value) {
     const open = await need(hook(rp, "[data-reception-incident-add]", rp.locator("main button[aria-expanded]")), "[data-reception-incident-add]");
     await open.click();
     const sev = (await rp.locator("[data-reception-incident-severity]").count()) ? rp.locator("[data-reception-incident-severity]").first() : rp.locator("main select").nth(1);
-    const labels = await sev.evaluate(e => [...e.options].map(o => o.textContent.trim()));
+    // The page draws its own French first and lays the hospital's wording over it once the setting is read.
+    const read = () => sev.evaluate(e => [...e.options].map(o => o.textContent.trim()));
+    let labels = await read();
+    for (let i = 0; i < 40 && !labels.includes(want); i++) { await rp.waitForTimeout(250); labels = await read(); }
     if (!labels.includes(want)) throw new Error(`frenchWording=${value}: severity options are ${labels.join(" | ")}, expected "${want}"`);
   }));
 }
@@ -549,15 +556,30 @@ async function lockScreen(page, lang) {
   if (!(await lock.first().isVisible().catch(() => false))) await shellControls.openPhoneMenu(page).catch(() => {});
   await (await need(lock, "[data-shell-lock]")).click();
   await need(page.locator("[data-screen-locked]"), "[data-screen-locked]");
-  if (await page.locator("main table.list-rows").isVisible().catch(() => false)) throw new Error("patient data visible behind the lock");
+  // The lock is a modal dialog in the browser's top layer (ScreenLock.tsx): the page stays underneath with the unfinished work, but the lock must be
+  // modal (everything below it inert, for keyboard and screen reader too), opaque, over the whole window, and the thing found at every point of it.
+  const open = await page.evaluate(() => {
+    const lock = document.querySelector("dialog[data-screen-lock]");
+    if (!lock || !lock.matches(":modal")) return "the lock is not a modal dialog";
+    const r = lock.getBoundingClientRect(), w = innerWidth, h = innerHeight;
+    if (r.left > 0 || r.top > 0 || r.right < document.documentElement.clientWidth || r.bottom < h) return `the lock covers ${Math.round(r.width)}x${Math.round(r.height)} of ${w}x${h}`;
+    const solid = el => { const c = getComputedStyle(el), m = /^rgba?\(([^)]+)\)$/.exec(c.backgroundColor), a = m ? m[1].split(/[ ,/]+/)[3] : "0"; return c.opacity === "1" && (a === undefined || a === "1"); };
+    if (![lock, ...lock.querySelectorAll("#gate")].some(solid)) return "the page shows through the lock";
+    for (let x = 0; x < 12; x++) for (let y = 0; y < 12; y++) {
+      const at = document.elementFromPoint((x + .5) * r.width / 12, (y + .5) * h / 12);
+      if (!at || !lock.contains(at)) return "the page is reachable beside the lock";
+    }
+    return "";
+  });
+  if (open) throw new Error("patient data visible behind the lock: " + open);
 }
 async function langSwitch(page) {
   await openDesk(page, "en", "messages");
   await shellControls.setShellLang(page, "fr");
-  await page.waitForFunction(() => document.querySelector("main")?.lang === "fr", null, { timeout: 10000 });
+  await waitUntil(page, () => document.querySelector("main")?.lang === "fr", null, 10000);
   await page.getByText("Nouveau message").first().waitFor({ timeout: 10000 });
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => document.querySelector("main")?.lang === "fr", null, { timeout: 10000 });
+  await waitUntil(page, () => document.querySelector("main")?.lang === "fr", null, 10000);
   await shellControls.setShellLang(page, "en");
 }
 async function profile(page, lang) {
@@ -614,7 +636,7 @@ async function preconditions(browser) {
     // Consent follow-up: registrar opens one as reception does after "Not possible now" (POST consent-followups) for a new synthetic patient.
     const cmd = uuid();
     const reg = await bff(p, "POST", "/api/registry/proxy/register", { commandId: cmd, legalName: `SYNTHETIC-E2E consent later ${uniq}`, dateOfBirth: "1985-02-02",
-      estimatedAgeYears: null, birthInformation: "KNOWN", language: "fr", administrativeSex: "male", duplicateReviewCleared: true }, cmd);
+      estimatedAgeYears: null, birthInformation: "KNOWN", language: "fr", administrativeSex: "male", duplicateReviewCleared: true, identityDocumentType: "NONE" }, cmd);
     if (reg.status !== 201) note("consent-followup", `BLOCKED register ${reg.status}`);
     else {
       const f = await bff(p, "POST", "/api/privacy/proxy/consent-followups", { subjectRef: reg.json.patientId, reason: "PATIENT_UNABLE", source: "RECEPTION" }, uuid());
@@ -663,13 +685,13 @@ async function preconditions(browser) {
   try { await asPersona(browser, HR, async p => {
     const staff = await fx.ensureRegistrarStaffRecord({ page: p, bff, me });
     note("registrar-staff-record", staff.status);
+    note("registrar-staff-active", await fx.activateRegistrarStaffRecord({ as: (persona, fn) => asPersona(browser, persona, fn), bff, staffNumber: staff.staffNumber }));
     const ros = await fx.ensureReceptionRoster({ page: p, bff, departmentId: staff.departmentId });
     note("reception-draft-roster", ros.status);
     if (!ros.roster) { note("vacant-shift", `BLOCKED no DRAFT roster (${ros.status})`); return; }
     const tomorrow = new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
-    const tpl = await bff(p, "GET", "/api/hr/proxy/shift-templates");
-    const templateId = (Array.isArray(tpl.json) ? tpl.json : tpl.json?.items || [])[0]?.id;
-    if (!templateId) { note("vacant-shift", `BLOCKED GET /api/hr/proxy/shift-templates ${tpl.status}: no shift template`); return; }
+    const { templateId, status: tplStatus } = await fx.ensureShiftTemplate({ page: p, bff });
+    if (!templateId) { note("vacant-shift", tplStatus); return; }
     const detail = await bff(p, "GET", `/api/hr/proxy/rosters/${ros.roster.id}`);
     const shifts = detail.json?.shifts || [];
     if (shifts.some(x => !(x.staffId ?? x.staff_id) && String(x.date ?? x.startsAt ?? x.starts_at ?? "").startsWith(tomorrow))) { note("vacant-shift", "exists"); return; }

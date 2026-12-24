@@ -48,8 +48,9 @@ public final class TriagePriorityService {
  public TriageCase completeReassessment(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q){
   return TriageMutation.change(a,e,c,q,"triage:prioritize","REASSESSMENT_COMPLETED",d->{d.require(TriageCase.Stage.ASSESSED,TriageCase.Stage.PRIORITIZED,TriageCase.Stage.ASSIGNED);if(!d.metadata.containsKey("reassessmentNarrative"))throw new IllegalStateException("reassessment documentation required");d.reassessment=q.trustedNow();d.metadata.remove("reassessmentStartedAt");d.metadata.remove("reassessmentRequestedAt");d.metadata.remove("reassessmentNarrative");});
  }
+ /** Asking for help is part of the assessment (triage:assess); setting a priority stays triage:prioritize. */
  public TriageCase raiseManualEscalation(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q){
-  return TriageMutation.change(a,e,c,q,"triage:prioritize","ESCALATION_RAISED",d->{d.requireOpen();TriageMutation.requireRationale(q);if(d.escalation!=null)throw new IllegalStateException("escalation already active");d.escalation=q.rationale();d.metadata("escalationRaisedBy",a.actorId().toString(),64);});
+  return TriageMutation.change(a,e,c,q,"triage:assess","ESCALATION_RAISED",d->{d.requireOpen();TriageMutation.requireRationale(q);if(d.escalation!=null)throw new IllegalStateException("escalation already active");d.escalation=q.rationale();d.metadata("escalationRaisedBy",a.actorId().toString(),64);});
  }
  public TriageCase acknowledgeEscalation(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q){
   return TriageMutation.change(a,e,c,q,"triage:prioritize","ESCALATION_ACKNOWLEDGED",d->{d.requireOpen();if(d.escalation==null||d.metadata.containsKey("escalationAcknowledgedBy"))throw new IllegalStateException("no active unacknowledged escalation");d.metadata("escalationAcknowledgedBy",a.actorId().toString(),64);});

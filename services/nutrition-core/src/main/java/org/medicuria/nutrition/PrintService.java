@@ -89,7 +89,7 @@ public class PrintService {
    var s03=section("s03","Delivery",List.of(
     field("Time",m("dispatchedAt",t.get("dispatchedAt"),"deliveredAt",t.get("deliveredAt"),"acknowledgedAt",t.get("acknowledgedAt")),"trays"),
     field("Staff and unserved tray",m("dispatchedBy",str(t.get("dispatchedBy")),"deliveredBy",str(t.get("deliveredBy")),
-     "acknowledgedBy",str(t.get("acknowledgedBy")),"trayStatus",ts,"unserved",!List.of("DELIVERED","ACKNOWLEDGED").contains(ts)),"trays")));
+     "acknowledgedBy",str(t.get("acknowledgedBy")),"trayStatus",ts,"unserved",t.get("deliveredAt")==null),"trays")));
    Map<String,Object> out=envelope("HT-REH-002","Meal distribution and tray verification",extra,List.of(s01,s02,s03));
    out.put("trayId",trayId.toString());
    return out;

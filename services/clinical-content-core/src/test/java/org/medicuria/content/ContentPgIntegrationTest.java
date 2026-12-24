@@ -49,7 +49,8 @@ class ContentPgIntegrationTest {
   admin=new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_content_runtime') THEN CREATE ROLE medicuria_content_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_content CASCADE");
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m30_clinical_content.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m30_retirement.sql")));}
+  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m30_clinical_content.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m30_retirement.sql")));
+   for(String f:List.of("V004__m30_clinical_governance.sql","V562__m30_rule_package_approval_setting.sql"))s.execute(Files.readString(Path.of("db","migration",f)));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_content_runtime");
@@ -271,6 +272,62 @@ class ContentPgIntegrationTest {
   Map<String,Object> v2=validPackage("APPR2");Map<String,Object> t=body(ok(packages.submit(author,k(),id(v2),new Transition(ver(v2)))));
   assertEquals("REJECTED",body(ok(packages.review(clinician,k(),id(t),new ReviewRequest(ver(t),"CLINICAL",false,"unsafe threshold",30)))).get("status"));
   assertEquals("stale_version",code(()->packages.review(policy,k(),id(t),new ReviewRequest(1,"POLICY",true,"late",30))));
+ }
+
+ // ------------------------------------------------------------- who writes and approves (hospital setting)
+ static final Set<String> PHARMACIST=Set.of(Perm.PKG_READ,Perm.PKG_AUTHOR_SHARED,Perm.PKG_VALIDATE_SHARED),HEAD=Set.of(Perm.PKG_READ,Perm.PKG_AUTHOR_SHARED,Perm.PKG_VALIDATE_SHARED,Perm.REVIEW_POLICY_SHARED);
+ Actor who(UUID id,Set<String> p){return new Actor(id,cell,facility,p);}
+ void mode(String value,int revision){
+  new GovernanceService(db).putSettings(a(UUID.randomUUID(),Perm.COMPETENCY_VERIFY),k(),new GovernanceService.SettingsRequest(1096,366,revision,value));
+ }
+ Map<String,Object> written(Actor by,String key){
+  Map<String,Object> p=body(ok(packages.create(by,k(),pkgReq(key,def(rule("R1","C1")),gc("old",70,true,"R1"),gc("young",30,false,"R1")))));
+  return body(ok(packages.validate(by,k(),id(p),new Transition(ver(p)))));
+ }
+ @Test void threeJobsShareTheRulePackageByDefaultAndStayThreeDifferentPeople(){
+  drugVersion();Actor pharmacist=who(authorId,PHARMACIST),head=who(policyId,HEAD);
+  assertEquals("THREE_JOBS",packages.approvalRule(pharmacist).get("rulePackageApproval"));
+  assertEquals(true,packages.approvalRule(pharmacist).get("mayWrite"));assertEquals(false,packages.approvalRule(pharmacist).get("mayReviewPolicy"));
+  Map<String,Object> v=written(pharmacist,"SHARED");assertEquals("VALIDATED",v.get("status"));
+  Map<String,Object> s=body(ok(packages.submit(pharmacist,k(),id(v),new Transition(ver(v)))));
+  assertEquals("permission_denied",code(()->packages.review(pharmacist,k(),id(s),new ReviewRequest(ver(s),"POLICY",true,"self",30))),"a pharmacist reviews nothing");
+  assertEquals("permission_denied",code(()->packages.review(head,k(),id(s),new ReviewRequest(ver(s),"CLINICAL",true,"x",30))),"the clinical review is not shared");
+  assertEquals("reviewer_must_be_independent",code(()->packages.review(who(authorId,HEAD),k(),id(s),new ReviewRequest(ver(s),"POLICY",true,"own work",30))));
+  Map<String,Object> s1=body(ok(packages.review(head,k(),id(s),new ReviewRequest(ver(s),"POLICY",true,"policy ok",30))));
+  assertEquals("IN_REVIEW",s1.get("status"));
+  assertEquals("duplicate_record",code(()->packages.review(who(policyId,Set.of(Perm.REVIEW_CLINICAL)),k(),id(s1),new ReviewRequest(ver(s1),"CLINICAL",true,"same person twice",30))));
+  Map<String,Object> s2=body(ok(packages.review(clinician,k(),id(s1),new ReviewRequest(ver(s1),"CLINICAL",true,"clinically sound",30))));
+  assertEquals("APPROVED",s2.get("status"));
+  assertEquals(List.of("CLINICAL FULL","POLICY SHARED"),admin.queryForList("SELECT role||' '||right_used FROM medicuria_content.approvals ORDER BY role",String.class));
+  assertEquals("SHARED",admin.queryForObject("SELECT right_used FROM medicuria_content.rule_packages",String.class));
+ }
+ @Test void theMedicalDirectorsModeSwitchesTheSharedRightsOffInTheServiceAndInTheDatabase(){
+  drugVersion();Actor pharmacist=who(authorId,PHARMACIST),head=who(policyId,HEAD);
+  Map<String,Object> draft=body(ok(packages.create(pharmacist,k(),pkgReq("OFF1",def(rule("R1","C1")),gc("old",70,true,"R1")))));
+  Map<String,Object> v=written(pharmacist,"OFF2"),r=written(pharmacist,"OFF3");Map<String,Object> s=body(ok(packages.submit(pharmacist,k(),id(r),new Transition(ver(r)))));
+  mode("MEDICAL_DIRECTORS",0);String off="rule_package_medical_directors_only";
+  assertEquals(off,code(()->packages.create(pharmacist,k(),pkgReq("OFF4",def(rule("R1","C1")),gc("old",70,true,"R1")))));
+  assertEquals(off,code(()->packages.validate(pharmacist,k(),id(draft),new Transition(ver(draft)))));
+  assertEquals(off,code(()->packages.submit(pharmacist,k(),id(v),new Transition(ver(v)))));
+  assertEquals(off,code(()->packages.review(head,k(),id(s),new ReviewRequest(ver(s),"POLICY",true,"policy ok",30))));
+  assertEquals(off,code(()->packages.evaluate(pharmacist,id(v),new EvaluateRequest(Map.of("patient",Map.of("age_years",70))))));
+  assertEquals(false,packages.approvalRule(pharmacist).get("mayWrite"));assertEquals(false,packages.approvalRule(head).get("mayReviewPolicy"));
+  String ins="INSERT INTO medicuria_content.approvals(id,cell_id,facility_id,package_id,definition_hash,role,decision,reviewer_id,reason,decided_at,expires_at,right_used) VALUES (gen_random_uuid(),?,?,?,?,'POLICY','APPROVE',?,'x',now(),now()+interval '1 day','SHARED')";
+  assertThrows(DataAccessException.class,()->admin.update(ins,cell,facility,id(s),s.get("definitionHash"),policyId),"the database refuses a shared approval in this mode");
+  // the full rights work in both modes, and the same person still never signs twice or reviews their own work
+  assertEquals("reviewer_must_be_independent",code(()->packages.review(a(authorId,Perm.REVIEW_POLICY),k(),id(s),new ReviewRequest(ver(s),"POLICY",true,"own work",30))));
+  Map<String,Object> s1=body(ok(packages.review(policy,k(),id(s),new ReviewRequest(ver(s),"POLICY",true,"policy ok",30))));
+  assertEquals("duplicate_record",code(()->packages.review(a(policyId,Perm.REVIEW_CLINICAL),k(),id(s1),new ReviewRequest(ver(s1),"CLINICAL",true,"same person twice",30))));
+  assertEquals("APPROVED",reviewed(validPackage("OFF5")).get("status"));
+  mode("THREE_JOBS",1);assertEquals("VALIDATED",body(ok(packages.validate(pharmacist,k(),id(draft),new Transition(ver(draft))))).get("status"));
+ }
+ @Test void theDatabaseNeverAcceptsASharedClinicalReviewOrAChangeOfTheRightUsed(){
+  drugVersion();Map<String,Object> v=written(who(authorId,PHARMACIST),"DBG");
+  String ins="INSERT INTO medicuria_content.approvals(id,cell_id,facility_id,package_id,definition_hash,role,decision,reviewer_id,reason,decided_at,expires_at,right_used) VALUES (gen_random_uuid(),?,?,?,?,?,'APPROVE',?,'x',now(),now()+interval '1 day','SHARED')";
+  assertThrows(DataAccessException.class,()->admin.update(ins,cell,facility,id(v),v.get("definitionHash"),"CLINICAL",clinId));
+  assertEquals(1,admin.update(ins,cell,facility,id(v),v.get("definitionHash"),"POLICY",policyId));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_content.approvals SET right_used='FULL'"));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_content.rule_packages SET right_used='FULL'"));
  }
 
  // ------------------------------------------------------------- activation and rollback

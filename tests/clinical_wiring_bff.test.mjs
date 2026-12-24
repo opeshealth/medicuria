@@ -63,6 +63,15 @@ test("facility queue passes the row's patient through and keeps truncation hones
  assert.equal(b.items[0].patientId,P);assert.equal(b.truncated,true);
  assert.equal(c.calls.at(-1).path,"/api/v1/triage/facility-queue?view=FACILITY_QUEUE");
 });
+test("a list of signed cases carries the visit reason and where each patient stands; a standing of another shape is refused",async()=>{
+ const read=async extra=>readFacilityTriageQueue(queueReq("?view=AWAITING_PRIORITY"),{env,fetcher:cell(()=>json({items:[{...row,...extra}],truncated:false})).fetcher,sessionResolver:staff(QUEUE)});
+ const standing={handoff:{outcome:"QUEUED",pointId:E},ticketState:"WAITING"};
+ const r=await read({visitReason:"Synthetic cough",standing});
+ assert.equal(r.status,200);const [item]=(await r.json()).items;
+ assert.equal(item.visitReason,"Synthetic cough");assert.deepEqual(item.standing,standing);
+ assert.equal((await read({visitReason:null,standing:null})).status,200,"not recorded, and not readable");
+ for(const bad of [{standing:{}},{standing:{handoff:{outcome:"QUEUED",pointId:E},ticketState:null}},{visitReason:"x".repeat(201)},{visitReason:3}])assert.equal((await read(bad)).status,503,JSON.stringify(bad));
+});
 test("facility queue refuses bad queries, missing rights and malformed source rows",async()=>{
  const c=cell(()=>json({items:[],truncated:false}));
  for(const q of ["","?view=CASE_HISTORY","?view=STATION_QUEUE","?view=FACILITY_QUEUE&patientId="+P,"?view=FACILITY_QUEUE&view=SAFETY_HOLDS"])

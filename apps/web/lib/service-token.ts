@@ -1,9 +1,9 @@
-import {AUDIENCE_ENV,createServiceTokenExchanger} from "./service-token-exchange.mjs";
+import {AUDIENCE_ENV,sharedServiceTokenExchanger} from "./service-token-exchange.mjs";
 import {opsConfig,opsDiscovery} from "./operations-auth";
 
 export type ServiceName=keyof typeof AUDIENCE_ENV;
 export type ServiceBearer={ok:true;token:string}|{ok:false;status:401|403|503;error:string};
-const exchange=createServiceTokenExchanger();
+const exchange=sharedServiceTokenExchanger();
 
 /**
  * The issuer's discovery document (it names the token endpoint) is configuration, not identity: it is read once and reused for five minutes

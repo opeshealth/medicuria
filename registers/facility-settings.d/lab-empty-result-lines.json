@@ -1,0 +1,67 @@
+[
+ {
+  "key": "lab.emptyResultLinesAllowed",
+  "module": "M11",
+  "labelEn": "Result lines may be left empty (at least one line filled)",
+  "labelFr": "Des lignes de résultat peuvent rester vides (au moins une ligne remplie)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Coordinator instruction of 22 December 2026, after the hospital's own laboratory forms were loaded (urine microscopy has 26 lines). 1 (default): an order can be released when every ordered test has at least one verified line and no value waits for validation; empty lines are shown and printed as Not reported. 0: every line needs a verified value (V143). A test of one line always needs its value and the second-person validation is unchanged. The database stamps the choice on each order when it is requested (lab_orders.empty_lines_allowed) and lab_panel_complete reads the stamp, so a change applies to new orders only. Stored on lab_settings_versions.empty_lines_allowed (V1213); the web form sends it as emptyLinesAllowed (true = 1).",
+  "table": "lab_settings_versions",
+  "state": "working",
+  "clinical": true,
+  "helpEn": "Applies to orders requested after the change. Empty lines are shown and printed as Not reported.",
+  "helpFr": "S’applique aux demandes faites après la modification. Les lignes vides sont affichées et imprimées comme « Non rendu ».",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "emptyLinesAllowed",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "emptyLinesAllowed",
+      "labelEn": "Result lines may be left empty (tick = on)",
+      "labelFr": "Des lignes de résultat peuvent rester vides (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ }
+]

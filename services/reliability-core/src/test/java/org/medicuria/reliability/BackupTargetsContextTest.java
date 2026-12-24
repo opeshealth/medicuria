@@ -80,7 +80,9 @@ class BackupTargetsContextTest {
   return out;
  }
  /** Init scripts other than db-init.sh that create a database, and the service whose migrations build it. */
- static final Map<String,String> ADDON_INIT=Map.of("staff-signin-init.sh","staff-signin");
+ static final Map<String,String> ADDON_INIT=Map.of("staff-signin-init.sh","staff-signin","identity-init.sh","identity");
+ /** Where a service keeps its SQL: db/migration, except the identity database, whose files are named and ordered by restore-order.txt. */
+ static String sqlDir(String serviceDir){return "identity".equals(serviceDir)?"db":"db/migration";}
  /** Databases deliberately not M40 targets, each with its reason. Empty: every database of the stack is a target. */
  static final Map<String,String> RECORDED_EXCLUSIONS=Map.of();
  /** Every database any init script creates (restore_* targets and the templated loop variable aside). */
@@ -98,8 +100,8 @@ class BackupTargetsContextTest {
  static Set<String> schemas(String serviceDir)throws IOException{
   Set<String> out=new TreeSet<>();
   Pattern table=Pattern.compile("(?i)CREATE\\s+(?:UNLOGGED\\s+)?TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(\"?[a-z0-9_]+\"?)(\\.)?");
-  try(Stream<Path> files=Files.list(ROOT.resolve("services").resolve(serviceDir).resolve("db/migration"))){
-   for(Path f:files.filter(p->p.getFileName().toString().matches("V\\d+__.*\\.sql")).toList()){
+  try(Stream<Path> files=Files.list(ROOT.resolve("services").resolve(serviceDir).resolve(sqlDir(serviceDir)))){
+   for(Path f:files.filter(p->p.getFileName().toString().matches("identity".equals(serviceDir)?"(?!operations_).*\\.sql":"V\\d+__.*\\.sql")).toList()){
     Matcher m=table.matcher(Files.readString(f,StandardCharsets.UTF_8));
     while(m.find())out.add(m.group(2)!=null?m.group(1).replace("\"","").toLowerCase(Locale.ROOT):"public");
    }
@@ -109,7 +111,7 @@ class BackupTargetsContextTest {
  }
 
  @Test void theSpringContextBindsEveryTargetFromTheDeployedFile(){
-  assertEquals(23,cfg.targets.size());
+  assertEquals(24,cfg.targets.size());
   assertEquals(cfg.names().size(),new HashSet<>(cfg.names()).size(),"names are unique");
   assertEquals(Path.of(env.get("MEDICURIA_RELIABILITY_BACKUP_ARCHIVE_DIR")).toAbsolutePath().normalize(),cfg.archiveDir);
   assertEquals(Path.of(env.get("MEDICURIA_RELIABILITY_BACKUP_SECRETS_DIR")).toAbsolutePath().normalize(),cfg.secretsDir);
@@ -129,6 +131,7 @@ class BackupTargetsContextTest {
   missing.removeAll(targets);missing.removeAll(RECORDED_EXCLUSIONS.keySet());
   assertEquals(Set.of(),missing,"databases the stack creates that are neither a backup target nor a recorded exclusion");
   assertTrue(targets.contains("signin_synthetic_test"),"staff sign-in (credentials, lockout state, sign-in audit) is backed up");
+  assertTrue(targets.contains("identity_synthetic_test"),"identity (real accounts, jobs, approvals) is backed up");
  }
 
  @Test void eachTargetRestoresIntoItsOwnEmptyDatabaseFromItsOwnMigrations()throws IOException{
@@ -138,13 +141,26 @@ class BackupTargetsContextTest {
    String source=db(t.jdbcUrl()),restore=db(t.restoreJdbcUrl());
    assertTrue(restore.startsWith("restore_")&&!dbs.containsKey(restore),t.name()+" restores into a dedicated database");
    assertTrue(restoreDbs.add(restore),t.name()+" shares a restore database");
-   assertEquals("/services/"+dbs.get(source)+"/db/migration",t.migrationsDir(),t.name()+" rebuilds from the migrations of the service that owns the database");
+   assertEquals("/services/"+dbs.get(source)+"/"+sqlDir(dbs.get(source)),t.migrationsDir(),t.name()+" rebuilds from the migrations of the service that owns the database");
    Path dir=host(t.migrationsDir());
-   assertFalse(new BackupConfig("","",List.of()).migrations(new Target(t.name(),t.schema(),null,null,null,dir.toString(),null,null,null)).isEmpty());
+   assertFalse(new BackupConfig("","",List.of()).migrations(new Target(t.name(),t.schema(),null,null,null,dir.toString(),null,null,null,null)).isEmpty());
   }
   String initScript=Files.readString(SYNTHETIC.resolve("init/db-init.sh"));
   assertTrue(initScript.contains("CREATE DATABASE $rdb OWNER medicuria_backup_restore"),"db-init.sh creates the restore databases from the targets file");
   assertEquals("/backup",composeDbInitMount(),"db-init reads the same targets file");
+ }
+ /** The identity files are restored in the order the stack applies them, and by the no-login role they ask for, which identity-init.sh makes. */
+ @Test void identityIsRebuiltFromTheFilesTheStackApplies()throws IOException{
+  Target t=cfg.target("identity");
+  String init=Files.readString(SYNTHETIC.resolve("init/identity-init.sh"));
+  Matcher loop=Pattern.compile("for f in (workforce_grant_admin_v1[^;]*);").matcher(init);assertTrue(loop.find());
+  List<String> applied=new ArrayList<>(List.of("identity_schema_v1.sql","staff_sessions_v1.sql"));
+  for(String f:loop.group(1).replace("\\","").strip().split("\\s+"))applied.add(f+".sql");
+  List<String> restored=cfg.migrations(new Target(t.name(),t.schema(),null,null,null,host(t.migrationsDir()).toString(),null,null,null,null)).stream().map(p->p.getFileName().toString()).toList();
+  assertEquals(applied,restored);
+  assertEquals("medicuria_identity_restore_owner",t.restoreOwnerRole());
+  assertTrue(init.contains("role medicuria_identity_restore_owner \"NOLOGIN NOSUPERUSER"),"the owner role of the restored copy cannot sign in");
+  assertTrue(init.contains(db(t.restoreJdbcUrl())),"identity-init.sh makes the restore database on a stack that already runs");
  }
  @SuppressWarnings("unchecked") static String composeDbInitMount()throws IOException{
   Map<String,Object> compose=new Yaml().load(Files.readString(SYNTHETIC.resolve("compose.yaml")));

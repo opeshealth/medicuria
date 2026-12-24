@@ -116,7 +116,7 @@ test("the stack applies it on every fresh start, and the issuer still refuses an
 // ---------- service: a token without a module permission opens the display route and no other ----------
 test("operations-core admits a permission-less member on the display route only",()=>{
  const grants=java("ModuleGrants.java");
- assert.ok(grants.includes('if(grants==null||grants.isEmpty()||grants.size()>128)throw new WorkflowViolation("grant_denied");'),"an empty permission list is refused");
+ assert.ok(grants.includes('if(grants==null||grants.isEmpty()||grants.size()>512)throw new WorkflowViolation("grant_denied");'),"an empty permission list is refused");
  assert.ok(grants.includes('if(owned.isEmpty())throw new WorkflowViolation("grant_denied");'));
  assert.ok(java("OperationsActor.java").includes('ModuleGrants.owned(jwt.getClaimAsStringList("medicuria_permissions"),OWNED)'));
  assert.ok(java("billing/BillingAdmission.java").includes('ModuleGrants.owned(jwt.getClaimAsStringList("medicuria_permissions"),GRANT)'));

@@ -7,15 +7,17 @@ import { View } from 'react-native';
 import { AppText, StateView } from '../../src/components';
 import { space } from '../../src/theme';
 import { KButton, KMessage, KScreen, KTabs, useKit } from '../../src/g7/kit';
-import { reportList, runGet, runList, type ReportRun } from '../../src/admin/api';
+import { codeWord, reportList, runGet, runList, type ReportRun } from '../../src/admin/api';
 import { Heading, LoadView, Row, useLang, useLoad, when } from '../../src/admin/ui';
 import { P, useCan } from '../../src/medicuria/permissions';
+import { showDate } from '../../src/drawn/wire/util';
 
 const S = {
-  en: { eyebrow: 'Analytics', title: 'Reports', catalogue: 'Catalogue', runs: 'Results', loading: 'Loading…', empty: 'Nothing here yet.', back: 'Back to results', open: 'Opens the result', period: 'Period', noResult: 'No stored result for this run.', error: 'Error', yes: 'Yes', no: 'No', noRights: 'You do not have permission to read reports.' },
-  fr: { eyebrow: 'Analytique', title: 'Rapports', catalogue: 'Catalogue', runs: 'Résultats', loading: 'Chargement…', empty: 'Rien pour le moment.', back: 'Retour aux résultats', open: 'Ouvre le résultat', period: 'Période', noResult: 'Aucun résultat enregistré.', error: 'Erreur', yes: 'Oui', no: 'Non', noRights: 'Vous n’avez pas le droit de consulter les rapports.' },
+  en: { eyebrow: 'Analytics', title: 'Reports', catalogue: 'Catalogue', runs: 'Results', loading: 'Loading…', empty: 'Nothing here yet.', back: 'Back to results', open: 'Opens the result', period: 'Period', version: 'Version', figures: 'figure(s)', noResult: 'No stored result for this run.', error: 'This report could not be made. Ask for it again on the hospital computer.', yes: 'Yes', no: 'No', noRights: 'You do not have permission to read reports.' },
+  fr: { eyebrow: 'Analytique', title: 'Rapports', catalogue: 'Catalogue', runs: 'Résultats', loading: 'Chargement…', empty: 'Rien pour le moment.', back: 'Retour aux résultats', open: 'Ouvre le résultat', period: 'Période', version: 'Version', figures: 'chiffre(s)', noResult: 'Aucun résultat enregistré.', error: 'Ce rapport n’a pas pu être produit. Redemandez-le sur l’ordinateur de l’hôpital.', yes: 'Oui', no: 'Non', noRights: 'Vous n’avez pas le droit de consulter les rapports.' },
 };
 
+const day = (v: string | undefined, lang: 'en' | 'fr') => showDate(v, lang) || '—';
 /** Plain words for a stored value: lists joined, nested records as "label: value" pairs, yes/no for flags. */
 function cell(v: unknown, s: { yes: string; no: string }): string {
   if (v === null || v === undefined || v === '') return '—';
@@ -40,8 +42,8 @@ function RunView({ id, onBack }: { id: string; onBack: () => void }) {
         {(r) => (
           <View style={{ gap: space(2) }}>
             <AppText variant="headline" weight="bold" color={k.text}>{(lang === 'fr' ? r.nameFr : null) ?? r.nameEn ?? r.reportKey}</AppText>
-            <AppText color={k.soft}>{`${s.period}: ${r.periodStart ?? '—'} → ${r.periodEnd ?? '—'} · ${r.status}`}</AppText>
-            {r.errorCode ? <KMessage k={k} text={`${s.error}: ${r.errorCode}`} error /> : null}
+            <AppText color={k.soft}>{`${s.period}: ${day(r.periodStart, lang)} → ${day(r.periodEnd, lang)} · ${codeWord(r.status, lang)}`}</AppText>
+            {r.errorCode ? <KMessage k={k} text={s.error} error /> : null}
             {!r.result?.sections?.length ? <AppText color={k.muted}>{s.noResult}</AppText> : null}
             {(r.result?.sections ?? []).map((sec, i) => (
               <View key={i} style={{ gap: space(1.5) }}>
@@ -94,14 +96,14 @@ function Reports() {
           {tab === 'runs' ? (
             <LoadView k={k} state={runs} loading={s.loading} empty={s.empty} isEmpty={(p) => p.items.length === 0}>
               {(p) => <View style={{ gap: space(2) }}>{p.items.map((r) => (
-                <Row key={r.id} k={k} title={(lang === 'fr' ? r.nameFr : null) ?? r.nameEn ?? r.reportKey ?? r.id} badge={r.status} hint={s.open} onPress={() => setOpen(r.id)}
-                  lines={[`${s.period}: ${r.periodStart ?? '—'} → ${r.periodEnd ?? '—'}`, when(r.finishedAt ?? r.createdAt)]} />
+                <Row key={r.id} k={k} title={(lang === 'fr' ? r.nameFr : null) ?? r.nameEn ?? r.reportKey ?? r.id} badge={codeWord(r.status, lang)} hint={s.open} onPress={() => setOpen(r.id)}
+                  lines={[`${s.period}: ${day(r.periodStart, lang)} → ${day(r.periodEnd, lang)}`, when(r.finishedAt ?? r.createdAt)]} />
               ))}</View>}
             </LoadView>
           ) : (
             <LoadView k={k} state={defs} loading={s.loading} empty={s.empty} isEmpty={(p) => p.items.length === 0}>
               {(p) => <View style={{ gap: space(2) }}>{p.items.map((d) => (
-                <Row key={d.id} k={k} title={(lang === 'fr' ? d.nameFr : null) ?? d.nameEn} badge={d.status} lines={[`${d.reportKey} v${d.versionNo}`, (d.metricKeys ?? []).join(', ')]} />
+                <Row key={d.id} k={k} title={(lang === 'fr' ? d.nameFr : null) ?? d.nameEn} badge={codeWord(d.status, lang)} lines={[`${s.version} ${d.versionNo}`, d.metricKeys?.length ? `${d.metricKeys.length} ${s.figures}` : null]} />
               ))}</View>}
             </LoadView>
           )}

@@ -15,16 +15,22 @@
  * from the expected number, and the service refuses a mismatch (label_mismatch); the container is named by the nurse. The drawing has no
  * read-back or container field: both are added to the drawn card (CONFLICTS in FILES.md). One command id per intent: a lost answer replays.
  */
+// The drawing's own sheet first, so this page's overrides come after it.
+import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
+import "../drawn/Dw3";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ArrowLeft,Clock,FlaskConical,MousePointerClick,NotebookText,Printer,ScanBarcode,Send,TestTube,TriangleAlert} from "lucide-react";
+import {WordIcon} from "../ui/WordIcon";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {bff} from "../../lib/clinical-bff";
+import {CONTAINERS,asKeptCode} from "../../lib/lab/specimen-input.mjs";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {patientRef} from "../../lib/dashboards/nurse.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {facilityInputToIso,facilityNowInput} from "../dashboards/kit";
 import {printLabel} from "../lab/specimen-label";
@@ -33,6 +39,7 @@ import {Bars,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,PrintRow,SortHead,kit,listClass,matches,usePages} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
 import {NurseSheetButton} from "./NursePrintSheet";
+import {PAYMENT_REFUSALS,paymentKind,paymentWords} from "../../lib/payment-state";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
 
@@ -59,7 +66,7 @@ export const SAMPLES_TEXT={
   eContainer:"Write the tube used",eTime:"Enter the time collected",eNoSpecimen:"This order has no sample waiting to be collected.",
   printed:"Label sent to the printer",printBlocked:"The label could not be printed: the browser blocked the print window.",
   sentOk:"Sent to laboratory",refused:"Not sent: ",lost:"The answer did not arrive. Press Send to laboratory again: nothing is recorded twice.",
-  mismatch:"The label number does not match this sample. Check the tube in your hand.",readFailed:"This order could not be read. Try again."},
+  badCollection:"check the tube used (for example EDTA tube), the two checks and the number read from the label.",mismatch:"The label number does not match this sample. Check the tube in your hand.",readFailed:"This order could not be read. Try again."},
  fr:{title:"Prélèvements",sub:"Prélever, étiqueter au lit, envoyer au laboratoire",patient:"Patient",tests:"Examens",tube:"Tube",state:"État",action:"Action",
   all:"Tous",requested:"Demandé",again:"Reprélever",sheetTitle:"Bordereau d’envoi au laboratoire",sentTo:"Envoyé au laboratoire à",againChip:"Hémolysé : reprélever",collect:"Prélever",sentTitle:"Envoyés au laboratoire ({n})",sent:"Envoyé",pending:"En attente",
   printDispatch:"Imprimer le bordereau",dispatchNot:"Aucun bordereau ne peut encore être imprimé : le service du laboratoire n’en a pas.",
@@ -74,22 +81,23 @@ export const SAMPLES_TEXT={
   eContainer:"Indiquez le tube utilisé",eTime:"Indiquez l’heure du prélèvement",eNoSpecimen:"Cette demande n’a aucun prélèvement à faire.",
   printed:"Étiquette envoyée à l’imprimante",printBlocked:"L’étiquette n’a pas pu être imprimée : le navigateur a bloqué la fenêtre d’impression.",
   sentOk:"Envoyé au laboratoire",refused:"Non envoyé : ",lost:"La réponse n’est pas arrivée. Appuyez de nouveau sur Envoyer au laboratoire : rien n’est enregistré deux fois.",
-  mismatch:"Le numéro de l’étiquette ne correspond pas à ce prélèvement. Vérifiez le tube que vous tenez.",readFailed:"Cette demande n’a pas pu être lue. Réessayez."},
+  badCollection:"vérifiez le tube utilisé (par exemple tube EDTA), les deux contrôles et le numéro lu sur l’étiquette.",mismatch:"Le numéro de l’étiquette ne correspond pas à ce prélèvement. Vérifiez le tube que vous tenez.",readFailed:"Cette demande n’a pas pu être lue. Réessayez."},
 } as const;
 type T=typeof SAMPLES_TEXT.en|typeof SAMPLES_TEXT.fr;
 type Blocked=""|"off"|"setup"|"signin"|"denied";
 const blockedOf=(status:number,error:string):Blocked=>error==="module_not_authorized"?"off":error==="cell_not_integrated"?"setup":status===401?"signin":status===403?"denied":"";
 
 /** What the collect command is sent with, or the first problem as "field:words". The drawn checks first, then the laboratory's own. */
-export function collectBody(f:{idc:boolean;lbl:boolean;readback:string;container:string;at:string;com?:string},specimen:Json|null,t:T,day:string,timeZone?:string):{ok:true;body:Json}|{ok:false;field:string;words:string}{
+export function collectBody(f:{idc:boolean;lbl:boolean;readback:string;container:string;at:string;com?:string;unpaid?:string},specimen:Json|null,t:T,day:string,timeZone?:string):{ok:true;body:Json}|{ok:false;field:string;words:string}{
  if(!specimen)return {ok:false,field:"form",words:t.eNoSpecimen};
  if(!f.idc)return {ok:false,field:"idc",words:t.eId};
  if(!f.lbl)return {ok:false,field:"lbl",words:t.eLabel};
  if(!ACCESSION.test(f.readback))return {ok:false,field:"rb",words:t.eReadback};
- if(!f.container.trim())return {ok:false,field:"cont",words:t.eContainer};
+ if(!asKeptCode(f.container))return {ok:false,field:"cont",words:t.eContainer};
  const iso=/^\d{2}:\d{2}$/.test(f.at)&&/^\d{4}-\d{2}-\d{2}$/.test(day)?facilityInputToIso(day+"T"+f.at,timeZone||undefined):"";
  if(!iso||!Number.isFinite(Date.parse(iso)))return {ok:false,field:"ct",words:t.eTime};
- return {ok:true,body:{identifiersVerified:["NAME","BIRTH_DATE"],labelReadback:f.readback,containerCode:f.container.trim().slice(0,64),collectedAt:iso,
+ return {ok:true,body:{identifiersVerified:["NAME","BIRTH_DATE"],labelReadback:f.readback,containerCode:asKeptCode(f.container),collectedAt:iso,
+  ...(f.unpaid&&f.unpaid.trim().length>2?{paymentOverrideReason:f.unpaid.trim().slice(0,500)}:{}),
   ...(f.com&&f.com.trim()?{comment:f.com.trim().slice(0,500)}:{}),
   ...(Number.isSafeInteger(specimen.version)?{expectedVersion:specimen.version as number}:{})}};
 }
@@ -102,8 +110,8 @@ export function NurseSamples(){
  const [names,setNames]=useState<Record<string,string>>({});
  const [blocked,setBlocked]=useState<Blocked>(""),[tick,setTick]=useState(0);
  const [query,setQuery]=useState(""),[chip,setChip]=useState("all"),[sort,setSort]=useState<{col:number;dir:1|-1}>({col:0,dir:1});
- const [sel,setSel]=useState(""),[toast,setToast]=useState(""),[busy,setBusy]=useState(false),[bad,setBad]=useState("");
- const [f,setF]=useState({idc:false,lbl:false,readback:"",container:"",at:"",com:""});
+ const [sel,setSel]=useState(""),[busy,setBusy]=useState(false),[bad,setBad]=useState("");
+ const [f,setF]=useState({idc:false,lbl:false,readback:"",container:"",at:"",com:"",unpaid:""});
  const commands=useRef<Record<string,string>>({});
  useEffect(()=>{let live=true;
   void bff<{orders?:unknown}>("lab","GET","orders").then(r=>{if(!live)return;
@@ -111,13 +119,17 @@ export function NurseSamples(){
    setBlocked("");setOrders({rows:list(r.data.orders).filter(o=>UUID.test(str(o.orderId))),failed:false});});
   void bff<{versions?:unknown}>("lab","GET","config/TEST").then(r=>{if(live&&r.ok)setNames(Object.fromEntries(list(r.data.versions).filter(v=>v.status==="ACTIVE").map(v=>[str(v.testCode),str(v.display)||plainCode(str(v.testCode),L)])));});
   return()=>{live=false;};},[tick,L]);
- useEffect(()=>{if(!toast)return;const h=setTimeout(()=>setToast(""),6000);return()=>clearTimeout(h);},[toast]);
+ // setToast: what was refused or must be corrected (stays until closed); say: what was saved.
+ const notice=useSavedNotice(),setToast=notice.fail,say=notice.say;
  const waiting=(orders.rows??[]).filter(o=>["ACCEPTED","RECOLLECT_REQUIRED"].includes(str(o.status)));
  const sentRows=(orders.rows??[]).filter(o=>str(o.status)==="COLLECTED");
  // Each listed order's specimens (the tube to use, the time sent), read once per order.
  const wanted=[...waiting,...sentRows].map(o=>str(o.orderId)).filter(id=>!(id in details)).slice(0,40).join(",");
- useEffect(()=>{if(!wanted)return;let live=true;void (async()=>{for(const id of wanted.split(",")){const r=await bff<Json>("lab","GET","orders/"+id);if(!live)return;
-  setDetails(d=>({...d,[id]:r.ok&&str(r.data.orderId)===id?r.data:{}}));}})();return()=>{live=false;};},[wanted]);
+ useEffect(()=>{if(!wanted)return;let live=true;
+  // Four at a time, and shown together: the list is not filled in tube by tube, one read after the other.
+  const queue=wanted.split(","),got:Record<string,Json>={};
+  const work=async()=>{for(let id=queue.shift();id&&live;id=queue.shift()){const r=await bff<Json>("lab","GET","orders/"+id);got[id]=r.ok&&str(r.data.orderId)===id?r.data:{};}};
+  void Promise.all([work(),work(),work(),work()]).then(()=>{if(live)setDetails(d=>({...d,...got}));});return()=>{live=false;};},[wanted]);
  const who=usePatientIdentities([...waiting,...sentRows].map(o=>str(o.patientId)).filter(id=>UUID.test(id)));
  const pname=(id:string)=>who[id.toLowerCase()]?.name??(who[id.toLowerCase()]?.loading?"…":"—");
  const tests=(o:Json)=>(Array.isArray(o.testCodes)?o.testCodes:Array.isArray(o.tests)?o.tests:[]).map(str).filter(Boolean).map(code=>names[code]??plainCode(code,L)).join(", ")||"—";
@@ -136,7 +148,7 @@ export function NurseSamples(){
  const order=waiting.find(o=>str(o.orderId)===sel)??null;
  const specimen=order?toTake(order):null;
  const allergy=usePatientAllergyStatus(order?str(order.patientId):null,L);
- const open=useCallback((o:Json)=>{setSel(str(o.orderId));setBad("");setToast("");setF({idc:false,lbl:false,readback:"",container:"",at:facilityNowInput(profile.timeZone||undefined).slice(11,16),com:""});window.scrollTo(0,0);
+ const open=useCallback((o:Json)=>{setSel(str(o.orderId));setBad("");setToast("");setF({idc:false,lbl:false,readback:"",container:"",at:facilityNowInput(profile.timeZone||undefined).slice(11,16),com:"",unpaid:""});window.scrollTo(0,0);
   // The order is read again on open, so the specimen and its version are current.
   void bff<Json>("lab","GET","orders/"+str(o.orderId)).then(r=>{if(r.ok&&str(r.data.orderId)===str(o.orderId))setDetails(d=>({...d,[str(o.orderId)]:r.data}));else if(!r.ok)setToast(t.readFailed);});},[profile.timeZone,t]);
  const back=()=>{setSel("");setBad("");};
@@ -145,7 +157,7 @@ export function NurseSamples(){
   const iso=/^\d{2}:\d{2}$/.test(f.at)?facilityInputToIso(facilityToday()+"T"+f.at,profile.timeZone||undefined):"";
   const ok=printLabel({accession:str(specimen.accessionNo),patient:pname(str(order.patientId)),recordNo:recordNumber(str(order.patientId)),tests:tests(order),
    type:plainCode(str(specimen.specimenTypeCode),L),collectedAt:showTime(iso||new Date().toISOString()),lang:L,recollect:!!specimen.replacesSpecimenId});
-  setToast(ok?t.printed:t.printBlocked);
+  if(ok)say(t.printed);else setToast(t.printBlocked);
  }
  async function send(){
   if(busy||!order)return;
@@ -155,13 +167,13 @@ export function NurseSamples(){
   setBusy(true);setToast("");
   try{
    const r=await bff<Json>("lab","POST",route,{body:{commandId,...built.body},idempotencyKey:commandId});
-   if(r.ok||(r.status>0&&r.status<500))delete commands.current[intent];
+   if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[intent];
    if(!r.ok){const b=blockedOf(r.status,r.error);if(b==="signin"){setToast(t.signin);return;}if(b==="denied"){setToast(t.denied);return;}
-    setToast(r.status===0||r.status>=500?t.lost:r.error==="label_mismatch"?t.mismatch:t.refused+serverMessage(r.error,L));if(r.error==="label_mismatch")setBad("rb");return;}
-   back();setTick(n=>n+1);setDetails(d=>{const n={...d};delete n[str(order.orderId)];return n;});setToast(t.sentOk); // V741: the comment is stored with the collection
+    setToast(r.status===0||r.status>=500?t.lost:r.error==="label_mismatch"?t.mismatch:r.error==="invalid_collection"?t.refused+t.badCollection:t.refused+serverMessage(r.error,L));if(r.error==="label_mismatch")setBad("rb");return;}
+   back();setTick(n=>n+1);setDetails(d=>{const n={...d};delete n[str(order.orderId)];return n;});say(t.sentOk); // V741: the comment is stored with the collection
   }finally{setBusy(false);}
  }
- const toastEl=<p className={s.toast} role="status" aria-live="polite" data-nurse-samples-toast="">{toast}</p>;
+ const toastEl=<SavedNotice notice={notice} className={s.toast} data={{"data-nurse-samples-toast":""}}/>;
  const blockedEl=blocked?<p className={s.g} role="alert">{t[blocked]}</p>:null;
  // ---- the Collect sample page ----
  if(order){
@@ -174,7 +186,8 @@ export function NurseSamples(){
    <DrawnHead icon={TestTube} title={t.collectTitle} sub={pname(pid)+" · "+tests(order)}/>
    <section className={s.card} aria-label={pname(pid)} data-nurse-samples-banner="">
     <b className={s.who}>{pname(pid)}</b>{demo?<div className={s.g}>{demo}</div>:null}
-    {allergy.status==="present"?<div className={s.pill+" "+s.mt8} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.allergy.replace("{a}",allergy.summary)}</div>:null}
+    {allergy.status==="present"?<div className={s.pill+" "+s.mt8} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.allergy.replace("{a}",allergy.summary)}</div>
+    :allergy.status==="unknown"?<div className={s.pill+" "+s.mt8} data-tone="warn"><TriangleAlert aria-hidden="true"/>{allergyGapWords(allergy.why,L)}</div>:null}
    </section>
    <form className={s.card} noValidate onSubmit={e=>{e.preventDefault();void send();}} data-nurse-samples-card="">
     <div className={s.pill} data-tone="rou"><TestTube aria-hidden="true"/>{t.tubeIs.replace("{t}",tubeOf(order))}</div>
@@ -183,13 +196,18 @@ export function NurseSamples(){
     {/* Not drawn: the laboratory's label read-back and container (AGENTS.md section 5; CONFLICTS in FILES.md). */}
     <div className={s.row}>
      {fld("readback","rb",t.readback,ScanBarcode,{maxLength:"13",autoCapitalize:"characters",spellCheck:"false",inputMode:"text"},c.readback)}
-     {fld("container","cont",t.container,FlaskConical,{maxLength:"64"})}
+     {fld("container","cont",t.container,FlaskConical,{maxLength:"64",list:"ns-containers",autoComplete:"off"})}
+     <datalist id="ns-containers">{CONTAINERS.map(c=><option key={c[0]} value={L==="fr"?c[1]:c[0]}/>)}</datalist>
     </div>
     <div className={s.row}>
      {fld("at","ct",t.time,Clock,{type:"time"})}
      <div className={s.field}><label className={s.label} htmlFor="ns-sc"><NotebookText aria-hidden="true"/>{t.comment}</label>
       <input className={s.in} id="ns-sc" autoComplete="off" maxLength={500} value={f.com} onChange={e=>setF(x=>({...x,com:e.target.value}))}/></div>
     </div>
+    {/* Payment before the sample (V1249): an admitted patient, an emergency and an urgent order never see this. */}
+    {(details[str(order.orderId)]??order).paymentHolds===true?<div className={s.field}><div className={s.pill} data-tone="warn"><TriangleAlert aria-hidden="true"/>{PAYMENT_REFUSALS[paymentKind(details[str(order.orderId)]??order)==="price"?"payment_price_missing":"payment_required"][L==="fr"?1:0]}</div>
+     <label className={s.label} htmlFor="ns-unpaid"><NotebookText aria-hidden="true"/>{L==="fr"?"Prélever sans paiement : écrivez le motif":"Take it unpaid: write the reason"}</label>
+     <input className={s.in} id="ns-unpaid" autoComplete="off" maxLength={500} value={f.unpaid} onChange={e=>setF(x=>({...x,unpaid:e.target.value}))}/></div>:null}
     <div className={s.end}>
      <button type="button" className={"button-secondary "+s.btn} onClick={back} disabled={busy}><ArrowLeft aria-hidden="true"/>{t.cancel}</button>
      <button type="button" className={"button-secondary "+s.btn} onClick={print} disabled={busy||!specimen} data-nurse-samples-print=""><Printer aria-hidden="true"/>{t.print}</button>
@@ -216,7 +234,7 @@ export function NurseSamples(){
      <td data-label={t.patient}><b className={s.n}>{pname(str(o.patientId))}</b><small className={s.small}>{patientRef(str(o.patientId))}</small></td>
      <td data-label={t.tests}>{tests(o)}</td>
      <td data-label={t.tube}>{tubeOf(o)}</td>
-     <td data-label={t.state}><span className={s.pill} data-tone={again?"urg":"warn"}>{again?againWhy(o):t.requested}</span></td>
+     <td data-label={t.state}><span className={s.pill} data-tone={again?"urg":"warn"}>{again?againWhy(o):t.requested}</span>{paymentKind(o)?<> <span className={s.pill} data-tone={paymentKind(o)==="paid"?"ok":paymentKind(o)==="later"?"rou":"warn"}>{paymentWords(o,"lab",L==="fr")}</span></>:null}</td>
      <td data-label={t.action}><button type="button" className={"button-primary "+s.btn} onClick={()=>open(o)} data-nurse-samples-collect=""><TestTube aria-hidden="true"/>{again?t.again:t.collect}</button></td>
     </tr>;})}</tbody></table>}
    <ListFoot lang={L} paging={paged.foot}/>
@@ -224,7 +242,7 @@ export function NurseSamples(){
   {sentRows.length?<>
    <h2 className={c.h2}><Send aria-hidden="true"/>{t.sentTitle.replace("{n}",String(sentRows.length))}</h2>
    <section className={kit.listCard} aria-label={t.sentTitle.replace("{n}",String(sentRows.length))} data-nurse-samples-sent="">
-    <table className={listClass}><thead><tr>{[t.patient,t.tests,t.sent,t.state].map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead>
+    <table className={listClass}><thead><tr>{[t.patient,t.tests,t.sent,t.state].map(h=><th scope="col" key={h}><WordIcon words={h}/>{h}</th>)}</tr></thead>
      <tbody>{sentPaged.part.map(o=>{const at=str(specimensOf(o).find(x=>str(x.status)==="COLLECTED")?.collectedAt);return <tr key={str(o.orderId)}>
       <td data-label={t.patient}><b className={s.n}>{pname(str(o.patientId))}</b><small className={s.small}>{patientRef(str(o.patientId))}</small></td>
       <td data-label={t.tests}>{tests(o)}</td>

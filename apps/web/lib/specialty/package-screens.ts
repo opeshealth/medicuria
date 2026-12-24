@@ -1,3 +1,4 @@
+/** The specialty clinics, their three stages and the groups of fields of each. */
 export type Locale = "en" | "fr";
 export type Stage = "ASSESSMENT" | "TREATMENT" | "FOLLOWUP";
 export type GroupLabel = { en: string; fr: string };

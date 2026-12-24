@@ -52,7 +52,7 @@ for (const [code, dose, frequency, days, quantity, target] of PLAN) {
   }
   const draft = await step("DRAFT", doctor, "draft", {patientId: v.patient, encounterId: v.encounter, formularyEntryId: e?.id, formularyVersion: e?.versionNo ?? e?.version ?? 1, priority: "routine",
     dose: {value: dose, unitSystem: UNITS, unitCode: "UNIT"}, route: {system: ROUTES, code: "ORAL"}, frequency: {system: FREQ, code: frequency}, asNeeded: false,
-    duration: {value: days, unitSystem: UNITS, unitCode: "DAY"}, dispenseQuantity: {value: quantity, unitSystem: UNITS, unitCode: "UNIT"}, indicationText: "SYNTHETIC demo prescription - not a clinical indication"});
+    duration: {value: days, unitSystem: UNITS, unitCode: "DAY"}, dispenseQuantity: {value: quantity, unitSystem: UNITS, unitCode: "UNIT"}, indicationText: "Prescription entered at set-up, not a clinical indication"});
   orderId = draft?.orderId ?? draft?.id ?? "";
   const detail = async who => (await who.get(med + "detail/" + orderId)).data;
   if (orderId && target !== "DRAFT") { const d = await detail(doctor); await step("ASSESSED", doctor, "assess/" + orderId, {ifVersion: d.version}); }

@@ -20,7 +20,8 @@ LIMITS. This is statement-level pattern matching, not a SQL parser, and it never
   - Unqualified and schema-qualified spellings of a table are matched by base name when that is unambiguous.
   - Roles, policies and grants made outside the scanned folders (init scripts, generated authority SQL, another
     service's folder) are not seen. "grantees" lists only grants found in the same scope.
-  - Partial, expression-leading and non-btree indexes are not counted as covering a foreign key.
+  - Expression-leading, non-btree and partial indexes are not counted as covering a foreign key, except a partial index whose only
+    condition is that a column of that key IS NOT NULL.
 
 Usage: python tools/sql_policy_audit.py [--root DIR] [--json FILE] [--full]
 """
@@ -522,11 +523,15 @@ class Scope:
             c = re.match(rf'^\s*({IDENT})(\s+[\w.]+)*\s*$', item)
             cols.append(norm(c.group(1)) if c else None)
         partial = bool(re.search(r'\bWHERE\b', mask(sql[end:]), re.I))
+        # Rows left out only because one of the index's own columns is null are never looked up by a foreign key, so PostgreSQL uses such an
+        # index for the key's checks. Any other condition leaves out rows the check needs.
+        only = re.fullmatch(rf'\s*WHERE\s+({IDENT})\s+IS\s+NOT\s+NULL\s*;?\s*', sql[end:], re.I)
+        not_null = norm(only.group(1)) if only else None
         method = (m.group(4) or 'btree').lower()
         self.table(m.group(3))['indexes'].append({
             'name': norm(m.group(2)) if m.group(2) else None, 'columns': cols,
             'kind': ('unique ' if m.group(1) else '') + 'index' + (' (partial)' if partial else '') + ('' if method == 'btree' else f' ({method})'),
-            'usable': not partial and method == 'btree'})
+            'not_null': not_null, 'usable': (not partial or not_null in cols) and method == 'btree'})
 
     # ---- policies
     def policy_clauses(self, rest, sql):
@@ -734,7 +739,7 @@ def fk_covered(fk, table):
     want = set(fk['columns'])
     for i in table['indexes']:
         lead = i['columns'][:len(want)]
-        if i['usable'] and None not in lead and set(lead) == want:
+        if i['usable'] and None not in lead and set(lead) == want and i.get('not_null') in {None, *want}:
             return True
     return False
 

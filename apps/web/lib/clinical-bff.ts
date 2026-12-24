@@ -1,6 +1,7 @@
 /** Same-origin BFF client shared by the M01 registry and M04 bed screens. Never builds scope; the server derives it from the session. */
 import {invalidateRequests} from "./request-cache.mjs";
-import {uuidV4} from "./uuid";
+import {uuidV4} from "./uuid.ts";
+import {rememberPatientNumbers} from "./registry/patient-number.mjs";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const reason=/^[A-Z][A-Z0-9_]{2,63}$/;
 export const evidence=/^[A-Za-z0-9:._/-]{8,200}$/;
@@ -35,6 +36,7 @@ export async function bff<T>(base:"registry"|"beds"|"diagnoses"|"lab"|"pharmacy"
    body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
   let value:unknown;
   try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
+  if(res.ok)rememberPatientNumbers(value);
   if(res.ok){if(method==="POST")invalidateRequests();return {ok:true,data:value as T,status:res.status};}
   const err=value as {error?:unknown;code?:unknown};
   return {ok:false,error:typeof err?.code==="string"?err.code:typeof err?.error==="string"?err.error:"request_failed",status:res.status};

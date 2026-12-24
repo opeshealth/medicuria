@@ -1,6 +1,6 @@
 # Devices and gateways
 
-**State:** Gated by Issue #71; switched on by the owner on 11 December. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. No contract file. Not tried with a real machine. All modules: [module table](README.md).
 
 ## Purpose
 
@@ -33,15 +33,15 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (1 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `m36.facilityPolicy` | Device clock and heartbeat limits | none (entered at installation) |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `m36.facilityPolicy` | Device clock and heartbeat limits | none (entered by the hospital) | Yes |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | A result taken from a device reviewed by someone other than the ingester | `workflowRules.devices.result_review_second_person` | On | hardcoded | Device results reach the chart. |
 
@@ -54,11 +54,11 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Gated by Issue #71; switched on by the owner on 11 December. operations-core devices (about 990 lines), 2 migrations, no contract (30 routes).
+- Service: operations-core. No contract file.
 - Acceptance: 0 of 42 items in `registers/acceptance/modules/devices-and-gateways.json` are verified. Engineering accepted: no.
-- Issue #71: gated. The owner switched it on on 11 December; the independent review is still outstanding. It runs only with the enable flag and a real authorisation reference (see Traceability).
+- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
 - No OpenAPI contract.
 - No real device registry or proofs (Issue #71 input).

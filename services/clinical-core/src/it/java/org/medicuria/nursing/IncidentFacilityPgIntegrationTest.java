@@ -46,4 +46,33 @@ final class IncidentFacilityPgIntegrationTest {
   }
   assertEquals(0L,f.count("SELECT count(*) FROM incident_follow_up_events WHERE incident_id=?",UUID.fromString(id)),"nothing written");
  }
+
+ /** V1399: assigning and closing work with the rights the service really has; two people closing at once leave one closure, and nobody closes their own report. */
+ @Test void anIncidentIsAssignedAndClosedOnceByAnotherPerson()throws Exception{
+  ready();var f=new NursingFixture();var reporter=f.who(CAPS);var director=f.who(CAPS);var second=f.who(CAPS);
+  UUID id=UUID.fromString((String)incidents(f).report(reporter,UUID.randomUUID(),new IncidentJdbc.ReportInput("NEAR_MISS","NO_HARM","synthetic report to close",null,"Reception",
+   null,null,null,null,null,null,false),f.now).body().get("incidentId"));
+  incidents(f).followUp(director,UUID.randomUUID(),id,"ASSIGN",1,second.actorId(),null);
+  refused("self_close_refused",()->incidents(f).followUp(reporter,UUID.randomUUID(),id,"CLOSE",2,null,"synthetic review"));
+  // The database says the same without the service: the guard reads the reporter although it takes no lock on the report.
+  var own=assertThrows(java.sql.SQLException.class,()->insertFollowUp(f,reporter,id,3));
+  assertEquals("23514",own.getSQLState(),own.getMessage());
+  int closed=0;
+  try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)){
+   var tries=new ArrayList<java.util.concurrent.Future<?>>();
+   for(var who:List.of(director,second))tries.add(pool.submit(()->incidents(f).followUp(who,UUID.randomUUID(),id,"CLOSE",2,null,"synthetic review")));
+   for(var t:tries)try{t.get(30,java.util.concurrent.TimeUnit.SECONDS);closed++;}
+    catch(java.util.concurrent.ExecutionException e){assertInstanceOf(org.medicuria.nursing.NursingDb.Refused.class,e.getCause());}
+  }
+  assertEquals(1,closed);
+  assertEquals(1L,f.count("SELECT count(*) FROM incident_follow_up_events WHERE incident_id=? AND kind='CLOSE'",id));
+  var late=assertThrows(java.sql.SQLException.class,()->insertFollowUp(f,director,id,4));
+  assertTrue(late.getMessage().contains("incident is closed"),late.getMessage());
+ }
+ private static void insertFollowUp(NursingFixture f,TrustedAccessContext a,UUID incident,long revision)throws java.sql.SQLException{
+  try(var c=f.scoped(a).open();var s=c.prepareStatement("INSERT INTO incident_follow_up_events (tenant_id,facility_id,event_id,incident_id,command_id,kind,revision,note,recorded_by,authorization_ref) VALUES (?,?,?,?,?,'CLOSE',?,'synthetic',?,'SYNTH-AUTH-REF')")){
+   int i=1;for(Object v:new Object[]{a.tenantId(),a.facilityId(),UUID.randomUUID(),incident,UUID.randomUUID(),revision,a.actorId()})s.setObject(i++,v);
+   s.executeUpdate();c.rollback();
+  }
+ }
 }

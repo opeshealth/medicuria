@@ -300,8 +300,9 @@ public final class StockOfficeCommandsService {
   if (r == null || r.commandId() == null) throw new WorkflowViolation("invalid_stock_request");
   String unit = StockOfficeService.code(r.unitCode());
   List<StockRequestService.LineInput> lines = store.scoped(a, () -> jdbc.queryForList(
-    "SELECT item_id,(par_quantity-cupboard_quantity) AS need FROM medicuria_operations.stock_par_levels"
-    + " WHERE cell_id=? AND facility_id=? AND unit_code=? AND active AND par_quantity>cupboard_quantity ORDER BY item_id",
+    "SELECT p.item_id,(p.par_quantity-p.cupboard_quantity) AS need FROM medicuria_operations.stock_par_levels p"
+    + " WHERE p.cell_id=? AND p.facility_id=? AND p.unit_code=? AND p.active AND p.par_quantity>p.cupboard_quantity"
+    + " AND NOT EXISTS(SELECT 1 FROM medicuria_operations.stock_retirements z WHERE z.cell_id=p.cell_id AND z.facility_id=p.facility_id AND z.item_id=p.item_id AND z.restored_at IS NULL) ORDER BY p.item_id",
     a.cell(), a.facility(), unit).stream()
     .map(m -> new StockRequestService.LineInput((UUID) m.get("item_id"), StockOfficeService.num(m.get("need")))).toList());
   if (lines.isEmpty()) throw new WorkflowViolation("nothing_below_par");
@@ -336,7 +337,8 @@ public final class StockOfficeCommandsService {
     + "p.preferred_supplier_ref AS supplier,p.cost_centre AS centre,c.currency,"
     + "COALESCE((SELECT pl.unit_price_minor FROM medicuria_operations.procurement_lines pl WHERE pl.cell_id=i.cell_id"
     + "  AND pl.facility_id=i.facility_id AND pl.stock_item_id=i.id ORDER BY pl.recorded_at DESC LIMIT 1),round(c.weighted_avg_minor)::bigint) AS price,"
-    + "CASE WHEN r.max_level IS NOT NULL THEN r.max_level-q.available ELSE r.reorder_quantity END AS need"
+    + "CASE WHEN r.max_level IS NOT NULL THEN r.max_level-q.available ELSE r.reorder_quantity END AS need,"
+    + "NOT (NOT EXISTS(SELECT 1 FROM medicuria_operations.stock_retirements z WHERE z.cell_id=i.cell_id AND z.facility_id=i.facility_id AND z.item_id=i.id AND z.restored_at IS NULL)) AS retired"
     + " FROM medicuria_operations.items i JOIN medicuria_operations.stock_reorder_levels r"
     + "  ON r.cell_id=i.cell_id AND r.facility_id=i.facility_id AND r.item_id=i.id"
     + " CROSS JOIN LATERAL (SELECT COALESCE(sum(b.on_hand-b.reserved-b.held),0) AS available FROM medicuria_operations.stock_balances b"
@@ -349,7 +351,8 @@ public final class StockOfficeCommandsService {
   List<Map<String, Object>> skipped = new ArrayList<>();
   for (var row : rows) {
    String reason = null, supplier = (String) row.get("supplier");
-   if (supplier == null || supplier.isBlank()) reason = "no_preferred_supplier";
+   if (Boolean.TRUE.equals(row.get("retired"))) reason = "item_retired";
+   else if (supplier == null || supplier.isBlank()) reason = "no_preferred_supplier";
    else { try { UUID.fromString(supplier.strip()); } catch (IllegalArgumentException e) { reason = "no_preferred_supplier"; } }
    if (reason == null && row.get("centre") == null) reason = "no_cost_centre";
    if (reason == null && (row.get("price") == null || row.get("currency") == null)) reason = "no_price";

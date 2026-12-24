@@ -1,5 +1,7 @@
 "use client";
+/** Meal trays from the kitchen to the bed, and what went wrong on the way. */
 import {stateLabel} from "../../lib/clinical/server-message";
+import {BedMark} from "../ui/BedMark";
 import {useRef,useState} from "react";
 import {call,keyFor,settle,newKey} from "../../lib/nutrition/client";
 import type {AwaitingMeal,Failure,Incident,Page,Tray} from "../../lib/nutrition/client";
@@ -82,7 +84,7 @@ function Inner(){
      {trays.data&&trays.data.items.length>0&&trays.phase!=="failed"&&<>
       <ul className={styles.list}>{trays.data.items.map(x=><li key={x.id}>
        <button type="button" className={styles.row} aria-pressed={selected===x.id} onClick={()=>{setSelected(x.id);setFailure(null);setDone(null);}}>
-        <span><Badge tone={toneFor(x.status)}>{enumLabel(lang,"tray",x.status)}</Badge> <strong>{x.patientLabel}</strong> <span className={styles.hint}>{x.wardCode} · {x.bedCode}</span></span>
+        <span><Badge tone={toneFor(x.status)}>{enumLabel(lang,"tray",x.status)}</Badge> <strong>{x.patientLabel}</strong> <span className={styles.hint}><BedMark/>{x.wardCode} · {x.bedCode}</span></span>
         <span className={styles.hint}><span className={styles.mono}>{x.trayCode}</span> · {enumLabel(lang,"meal",x.mealType)} · {enumLabel(lang,"diet",x.dietCategory)}</span>
        </button></li>)}</ul>
       <Pager page={trays.data.page} size={trays.data.size} total={trays.data.total} onPage={setPage}/></>}
@@ -96,7 +98,7 @@ function Inner(){
      <h2><Badge tone={toneFor(tray.status)}>{enumLabel(lang,"tray",tray.status)}</Badge> {tray.patientLabel}</h2>
      {tray.mealStatus==="HELD"&&<div className={`${styles.banner} ${styles.bannerDanger}`} role="alert"><strong>{t("dl.safetyBlocked")}</strong>{tray.holdReason&&<p>{safetyLabel(lang,tray.holdReason)}</p>}</div>}
      <dl className={styles.kv}>
-      <dt>{t("pr.ward")}</dt><dd>{tray.wardCode} · {tray.bedCode}</dd>
+      <dt>{t("pr.ward")}</dt><dd><BedMark/>{tray.wardCode} · {tray.bedCode}</dd>
       <dt>{t("dl.trayCode")}</dt><dd className={styles.mono}>{tray.trayCode}</dd>
       <dt>{t("pr.meal")}</dt><dd>{enumLabel(lang,"meal",tray.mealType)} · {enumLabel(lang,"diet",tray.dietCategory)} · {enumLabel(lang,"texture",tray.texture)}</dd>
       <dt>{t("dl.responsible")}</dt><dd><span>{[tray.loadedBy,tray.dispatchedBy,tray.deliveredBy,tray.acknowledgedBy].filter(Boolean).map(x=>staff(x)).join(" → ")||"—"}</span></dd>
@@ -106,7 +108,7 @@ function Inner(){
      <div className={styles.actions}>
       <ActionButton icon={Truck} label={t("dl.dispatch")} need={M26.deliveryRecord} onClick={()=>void step("dispatch")} reason={why(["LOADED"])} busy={busy}/>
       <ActionButton icon={CheckCheck} label={t("dl.acknowledge")} tone="secondary" need={M26.ackRecord} onClick={()=>void step("acknowledge")} reason={why(["DELIVERED"])} busy={busy}/>
-      <ActionButton icon={Undo2} label={t("dl.return")} tone="secondary" need={M26.deliveryRecord} onClick={()=>void step("return")} reason={why(["LOADED","IN_TRANSIT","EXCEPTION"])} busy={busy}/>
+      <ActionButton icon={Undo2} label={t("dl.return")} tone="secondary" need={M26.deliveryRecord} onClick={()=>void step("return")} reason={why(["LOADED","IN_TRANSIT","DELIVERED","ACKNOWLEDGED","EXCEPTION"])} busy={busy}/>
      </div>
      <h3>{t("dl.deliver")}</h3>
      <p className={styles.actionNote}>{t("dl.identityWarning")}</p>

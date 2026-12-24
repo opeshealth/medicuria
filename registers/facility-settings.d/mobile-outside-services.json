@@ -1,0 +1,25 @@
+[
+ {
+  "key": "mobile.outsideUpdates",
+  "module": "M38",
+  "labelEn": "Phone apps fetch new versions from the app builder's servers abroad",
+  "labelFr": "Les applications mobiles téléchargent leurs nouvelles versions depuis les serveurs de l'éditeur à l'étranger",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "offline-sync-core",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M38-S01",
+  "permission": "m38:contract_manage",
+  "effect": "next_app_build",
+  "basis": "A hospital's app contacts only the hospital's own address. Off: a new version is installed as a new app. On: name the service in the privacy notice. Crash reports to an outside service are likewise off unless a report address is given when the app is built.",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Chosen when the app is built (APP_OUTSIDE_UPDATES=1). An app that is already installed cannot be changed from a screen.",
+  "gapFr": "Choisi à la fabrication de l'application (APP_OUTSIDE_UPDATES=1). Une application déjà installée ne peut pas être modifiée depuis un écran.",
+  "web": {
+   "read": ""
+  }
+ }
+]

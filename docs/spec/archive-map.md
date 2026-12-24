@@ -1,6 +1,6 @@
 # Archive map
 
-Where the content of every older specification document now lives, and what happens to the old file. **Nothing has been moved yet**; the moves are a separate pull request (step 4 of the plan), and any deletion needs the owner's yes first.
+Where the content of every older specification document now lives, and what happens to the old file. **Nothing has been moved yet (23 December 2026)**; the older pages that are wrong now carry a line at the top that points here; the moves are a separate pull request (step 4 of the plan), and any deletion needs the owner's yes first.
 
 Actions:
 

@@ -4,6 +4,8 @@
  * list with chips, sort, export and print, the pending banner, KPI tiles, timeline and the "Not connected" line. It emits the drawing's own
  * class names inside `.dw-11`; pay.module.css holds only the few app rules that differ (flat, icon scale, control heights, focus).
  */
+import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
+import {DateInput} from "../../ui/DateInput";
 import {Check,CircleAlert,Download,Plug,Printer,X,type LucideIcon} from "lucide-react";
 import Link from "next/link";
 import {createContext,useCallback,useContext,useEffect,useId,useMemo,useRef,useState,type ReactNode} from "react";
@@ -38,7 +40,8 @@ export function usePay():PayCtx{
  return c;
 }
 const PAYROLL_READ="m24:payroll_read";
-const PERMS=[...Object.values(M24),PAYROLL_READ];
+const COMP_READ="m24:comp_read";
+const PERMS=[...Object.values(M24),PAYROLL_READ,COMP_READ];
 
 /** Language, permissions, names, confirmation and toast for the payroll screens. It draws nothing of its own. */
 export function PayProvider({children}:{children:ReactNode}){
@@ -48,13 +51,12 @@ export function PayProvider({children}:{children:ReactNode}){
  const {ask,dialog}=useConfirmDialog(lang);
  const caps=useCapabilities("hr",PERMS);
  const [online,setOnline]=useState(true);
- const [toast,setToast]=useState("");
- const timer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const notice=useSavedNotice(),say=notice.say;
  useEffect(()=>{
   setOnline(navigator.onLine);
   const up=()=>setOnline(true),down=()=>setOnline(false);
   window.addEventListener("online",up);window.addEventListener("offline",down);
-  return()=>{window.removeEventListener("online",up);window.removeEventListener("offline",down);if(timer.current)clearTimeout(timer.current);};
+  return()=>{window.removeEventListener("online",up);window.removeEventListener("offline",down);};
  },[]);
  const t=useCallback((k:PayKey,v?:PayVars)=>pt(lang,k,v),[lang]);
  const who=useCallback((id:string|null|undefined)=>{
@@ -62,11 +64,10 @@ export function PayProvider({children}:{children:ReactNode}){
   const found=names.people.find(p=>p.practitionerId.toLowerCase()===String(id).toLowerCase());
   return found?.displayName??(lang==="fr"?"Nom non disponible":"Name not available");
  },[names,lang]);
- const say=useCallback((m:string)=>{setToast(m);if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>setToast(""),3200);},[]);
  const l=useCallback((en:string,fr:string)=>lang==="fr"?fr:en,[lang]);
  const hrt=useCallback((k:HrKey,v?:PayVars)=>translate(lang,k,v),[lang]);
  const value=useMemo(()=>({lang,t,l,hrt,online,caps,ask,who,say}),[lang,t,l,hrt,online,caps,ask,who,say]);
- return <PayContext.Provider value={value}>{children}{dialog}{toast&&<div id="toast" role="status" style={{display:"block"}}>{toast}</div>}</PayContext.Provider>;
+ return <PayContext.Provider value={value}>{children}{dialog}<SavedNotice notice={notice} id="toast"/></PayContext.Provider>;
 }
 
 /** The page frame of a payroll route: the drawing's own scope, the language switch outside the shell, the offline banner. */
@@ -96,7 +97,9 @@ export function usePayRole():PayRoleName{
  if(caps.can(M24.payrollPrepare))return "officer";
  if(caps.can(M24.paymentInstruct)||caps.can(M24.paymentConfirm)||caps.can(M24.reconcile))return "accountant";
  if(caps.can(M24.payrollApprove))return "director";
- return "hr";
+ // m24:payroll_read alone (the nurse job) is for the own pay: the service refuses everybody else's.
+ if(caps.can(COMP_READ)||caps.can(M24.exportRun)||caps.can(M24.staffManage)||caps.can(M24.staffApprove)||caps.can(M24.rulesManage)||caps.can(M24.rulesApprove))return "hr";
+ return "staff";
 }
 
 /* ------------------------------------------------------------------ head, crumb, banners */
@@ -163,10 +166,20 @@ const ERR:Record<string,[string,string]>={
  attendance_overlap:["Attendance overlaps: recalculate the run.","Présences en double : recalculez la paie."],
  reversal_requires_correction:["Money was already confirmed: a correcting run is needed.","Des paiements sont confirmés : une paie rectificative est nécessaire."],
  decider_must_be_independent:["Another person must decide: nobody decides their own request.","Une autre personne doit décider : personne ne décide sa propre demande."],
+ own_pay_unknown:["Your sign-in is not linked to a staff file. Open the payroll and confirm there that none of its lines is your own pay.","Votre connexion n’est pas liée à un dossier du personnel. Ouvrez la paie et confirmez-y qu’aucune ligne n’est votre propre paie."],
+ own_pay_waiting:["Only the approver's own pay is left. The hospital administrator or the finance manager approves it on the payroll page first.","Il ne reste que la paie de l’approbateur. L’administrateur de l’hôpital ou le responsable financier l’approuve d’abord sur la page de la paie."],
+ decider_is_subject:["Nobody approves their own request.","Personne n’approuve sa propre demande."],
  reviewer_must_be_independent:["Another person must review: nobody reviews their own work.","Une autre personne doit vérifier : personne ne vérifie son propre travail."],
  attachment_too_large:["The file is larger than the hospital allows.","Le fichier dépasse la taille admise par l’hôpital."],
+ attachment_type_refused:["The hospital does not accept this kind of file here.","L’hôpital n’accepte pas ce type de fichier ici."],
+ attachment_type_mismatch:["The content of this file is not what its name says. Save it again and attach the new copy.","Le contenu de ce fichier ne correspond pas à son type. Enregistrez-le à nouveau et joignez la nouvelle copie."],
  content_digest_mismatch:["The file changed while it was being sent. Attach it again.","Le fichier a changé pendant l’envoi. Joignez-le à nouveau."],
- contract_missing:["This employee has no contract on record.","Cet employé n’a aucun contrat enregistré."],
+ contract_missing:["No active contract was found. Record it in the staff file with the same employer and country codes, and have it approved.","Aucun contrat actif trouvé. Enregistrez-le dans le dossier du personnel avec les mêmes codes employeur et pays, puis faites-le approuver."],
+ rules_not_approved:["No approved pay rates cover this whole month. In Statutory deductions, propose rates that start on or before its first day; another person approves them.","Aucun taux de paie approuvé ne couvre tout ce mois. Dans Retenues légales, proposez des taux qui commencent au plus tard le premier jour ; une autre personne les approuve."],
+ effective_date_conflict:["Approved rates already start on that day or later. Choose a later first day.","Des taux approuvés commencent déjà ce jour-là ou plus tard. Choisissez une date plus tardive."],
+ currency_mismatch:["The currency differs between the contract, the rates and the month. They must be the same.","La devise diffère entre le contrat, les taux et le mois. Elle doit être la même."],
+ invalid_period:["Check the month: capital-letter codes, and 31 days at most.","Vérifiez le mois : codes en majuscules, et 31 jours au plus."],
+ negative_net:["For this person the deductions are more than the pay. Correct the deductions, then calculate again.","Pour cette personne, les retenues dépassent la paie. Corrigez les retenues, puis recalculez."],
  staff_record_not_linked:["This account is not linked to a staff record. Ask HR to link it.","Ce compte n’est lié à aucune fiche du personnel. Demandez aux RH de le relier."],
  setting_not_approved:["This setting is not approved yet.","Ce paramètre n’est pas encore approuvé."],
  permission_denied:["Your role does not include this action.","Votre rôle ne comprend pas cette action."],
@@ -277,7 +290,7 @@ export function PayForm({title,intro,fields,submit,onClose,onSubmit,offReason,in
      ?<select id={id} value={v[f.name]} required={f.required} onChange={e=>set(f.name,e.target.value)}><option value="">—</option>{(f.options??[]).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>
      :f.type==="area"?<textarea id={id} rows={f.rows??3} maxLength={f.maxLength} value={v[f.name]} onChange={e=>set(f.name,e.target.value)}/>
      :f.type==="file"?<input id={id} type="file" onChange={e=>set(f.name,e.target.files?.[0]?.name??"")}/>
-     :<input id={id} type={f.type??"text"} inputMode={f.type==="number"?"decimal":undefined} min={f.min} max={f.max} maxLength={f.maxLength} value={v[f.name]} onChange={e=>set(f.name,e.target.value)}/>;
+     :<DateInput id={id} type={f.type??"text"} inputMode={f.type==="number"?"decimal":undefined} min={f.min} max={f.max} maxLength={f.maxLength} value={v[f.name]} onChange={e=>set(f.name,e.target.value)}/>;
     return <label key={f.name} htmlFor={id}>{lab}{control}{f.hint&&<small className="fnote">{f.hint}</small>}</label>;
    })}
    {extra}
@@ -309,7 +322,9 @@ export function useCommand(){
 /** A form's answer: the sentence to show, or null when the service accepted it. */
 export function refusal(lang:Lang,r:Result<unknown>):string|null{
  if(r.ok)return null;
- return errorWords(lang,r.code)+(r.details.length?" "+r.details.join(" · "):"");
+ // These two details only repeat the sentence in code.
+ const more=r.details.filter(d=>d!=="POLICY_DOES_NOT_COVER_FULL_PERIOD"&&d!=="NO_PAYABLE_STAFF");
+ return errorWords(lang,r.code)+(more.length?" "+more.join(" · "):"");
 }
 /* ------------------------------------------------------------------ data */
 export function useApi<T>(path:string|null,query?:Record<string,string|number|undefined>,deps:unknown[]=[],refresh=false){

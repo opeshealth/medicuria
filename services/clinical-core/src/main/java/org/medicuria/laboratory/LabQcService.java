@@ -76,9 +76,16 @@ public final class LabQcService {
     a.tenantId(), a.facilityId(), id, command, run.analyzerCode(), run.controlLevel(), lot, measured, target, tolerance, unit,
     finalOutcome, note, run.observedAt(), a.actorId(), now, action);
    if ("FAILED".equals(finalOutcome)) {
-    exec(c, "UPDATE lab_analyzers SET status='OUT_OF_SERVICE', qc_failed=true, version=version+1 WHERE analyzer_code=? AND NOT (status='OUT_OF_SERVICE' AND qc_failed)", run.analyzerCode());
+    // Always written, also on a machine that is blocked already: the update waits for a passing control saved at the same moment, so this failure is not lost.
+    // A registered machine that could not be blocked refuses the command: a failed control must never look recorded while the machine stays in use.
+    boolean registered = one(c, "SELECT 1 FROM lab_analyzers WHERE analyzer_code = ?", r -> 1, run.analyzerCode()) != null;
+    int blocked = exec(c, "UPDATE lab_analyzers SET status='OUT_OF_SERVICE', qc_failed=true, version=version+1 WHERE analyzer_code=?", run.analyzerCode());
+    if (registered && blocked != 1) throw new Refused("unavailable");
    } else if ("PASSED".equals(finalOutcome)) {
-    exec(c, "UPDATE lab_analyzers SET qc_failed=false, status=CASE WHEN qc_failed THEN 'ONLINE' ELSE status END, version=version+1 WHERE analyzer_code=? AND qc_failed", run.analyzerCode());
+    // Clears the failed control only: a machine also reported unusable stays out of service until it is returned or serviced. No row = nothing to clear.
+    exec(c, "UPDATE lab_analyzers a SET qc_failed=false, status=CASE WHEN COALESCE((SELECT e.event_kind FROM lab_equipment_events e WHERE e.tenant_id=a.tenant_id AND e.facility_id=a.facility_id AND e.analyzer_id=a.analyzer_id "
+     + "AND (e.event_kind IN ('RETURNED_TO_SERVICE','MAINTENANCE_DONE') OR (e.event_kind='FAULT_REPORTED' AND NOT e.usable)) ORDER BY e.performed_at DESC, e.event_id DESC LIMIT 1),'')='FAULT_REPORTED' "
+     + "THEN 'OUT_OF_SERVICE' ELSE 'ONLINE' END, version=version+1 WHERE a.analyzer_code=? AND a.qc_failed", run.analyzerCode());
    }
    k.outbox(c, a, "lab_qc_run", id, 1, "lab.qc.recorded", command, Map.of("qcRunId", id.toString(), "analyzerCode", run.analyzerCode(), "outcome", finalOutcome));
    k.audit(c, a, ref, command, "lab.qc.record", "lab_qc_run", id, id, d);

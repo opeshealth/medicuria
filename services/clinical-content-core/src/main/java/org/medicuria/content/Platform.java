@@ -35,6 +35,24 @@ public class Platform {
 
  @Bean Clock clock(){return Clock.systemUTC();}
 
+ /**
+  * The rights of this service that the token carries. A right this service does not know (another service's, or one of a newer or older release) is left
+  * out and named in the log once: it gives nothing, and it does not take the person's other rights away. Without any known right the answer is grant_denied.
+  */
+ private static final Set<String> UNKNOWN_SEEN=java.util.concurrent.ConcurrentHashMap.newKeySet();
+ static Set<String> known(List<?> grants,Set<String> known){
+  if(grants==null||grants.isEmpty()||grants.size()>MAX_GRANTS)throw new Violation("grant_denied");
+  Set<String> kept=new HashSet<>();
+  for(Object grant:grants){
+   if(grant instanceof String name&&known.contains(name))kept.add(name);
+   else if(UNKNOWN_SEEN.size()<200&&UNKNOWN_SEEN.add(String.valueOf(grant)))
+    System.getLogger("org.medicuria.grants").log(System.Logger.Level.WARNING,"a right this service does not know was ignored: "+String.valueOf(grant).replaceAll("[^A-Za-z0-9:._-]","?"));
+  }
+  if(kept.isEmpty())throw new Violation("grant_denied");
+  return kept;
+ }
+ private static final int MAX_GRANTS=512;
+
  /** Verified JWT (issuer, audience, signature validated by Spring) to scoped actor. */
  public static Actor actorFrom(Jwt jwt,Instant now){
   if(jwt==null)throw new Violation("identity_denied");
@@ -43,9 +61,7 @@ public class Platform {
    UUID cell=UUID.fromString(jwt.getClaimAsString("medicuria_cell"));
    UUID facility=UUID.fromString(jwt.getClaimAsString("medicuria_facility"));
    List<String> grants=jwt.getClaimAsStringList("medicuria_permissions");
-   if(grants==null||grants.isEmpty()||grants.size()>64)throw new Violation("grant_denied");
-   Set<String> distinct=new HashSet<>(grants);
-   if(distinct.size()!=grants.size()||!Perm.ALL.containsAll(distinct))throw new Violation("grant_denied");
+   Set<String> distinct=known(grants,Perm.ALL);
    Number exp=jwt.getClaim("medicuria_grant_expires");
    long t=now.getEpochSecond();
    if(exp==null||exp.longValue()<=t||exp.longValue()>t+900)throw new Violation("grant_expired");
@@ -88,7 +104,7 @@ public class Platform {
     case "database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
     case "permission_denied","grant_denied","reviewer_must_be_independent","approver_must_be_independent",
-     "activator_must_be_independent","competency_required"->HttpStatus.FORBIDDEN;
+     "activator_must_be_independent","competency_required","rule_package_medical_directors_only"->HttpStatus.FORBIDDEN;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };
   }

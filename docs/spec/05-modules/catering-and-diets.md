@@ -1,6 +1,6 @@
 # Catering and diets
 
-**State:** Partly built. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built; not accepted. Checked against the code on 23 December 2026. Two limits have no starting value. All modules: [module table](README.md).
 
 ## Purpose
 
@@ -32,17 +32,18 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (3 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `allergy_max_age_hours` | Longest time since allergies were last verified before a tray is blocked, in hours | none (entered at installation) |
-| `meal_window_minutes` | Length of a meal service checked against fasting periods, in minutes | none (entered at installation) |
-| `meal_cutoff_hours` | Hours until the order cutoff suggested for a new meal batch | `4` |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `allergy_max_age_hours` | Longest time since allergies were last verified before a tray is blocked, in hours | none (entered by the hospital) | Yes |
+| `meal_cutoff_hours` | Hours until the order cutoff suggested for a new meal batch | `4` | Yes |
+| `diet_order_people` | People needed to put a diet order in force: 1, the person who wrote it may do it alone; 2, a second person approves it. The allergy check is the same in both cases | `1` | Yes |
+| `meal_window_minutes` | Length of a meal service checked against fasting periods, in minutes | none (entered by the hospital) | Yes |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | A diet order checked by someone other than the prescriber | `workflowRules.nutrition.diet_order_second_check` | Off | hardcoded | A doctor's diet order goes straight to the kitchen. |
 | Meal dispatch approved by someone other than the planner and preparer | `workflowRules.nutrition.dispatch_approval_differs` | Off | hardcoded | Shortest real path. |
@@ -63,10 +64,10 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Partly built. nutrition-core (about 2,400 lines), 7 migrations, contract.
+- Service: nutrition-core. Contract: 1 file, 44 operations, 44 with a described answer.
 - Acceptance: 0 of 37 items in `registers/acceptance/modules/catering-and-diets.json` are verified. Engineering accepted: no.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
 - Allergy age and meal window have no installation value, so trays are blocked.
 - Clinical-content events use this module's message prefix by mistake (to fix in the event catalogue).
@@ -82,7 +83,7 @@ None recorded.
 | Module ID | M26 |
 | File stem | catering-and-diets |
 | Issue #71 gate | not gated |
-| Contracts (`contracts/openapi/`) | medicuria-m26-nutrition-v1.yaml |
+| Contracts (`contracts/openapi/`) | `medicuria-m26-nutrition-v1.yaml` |
 | Screens | M26-S01, M26-S02, M26-S03, M26-S04 |
 | Requirement IDs (`registers/acceptance/specifications/catering-and-diets.json`) | M26-SPEC-LIFECYCLE, M26-UX-PERSONAS, M26-UX-WORKFLOW, M26-S01-FIELDS, M26-S01-ACTION, M26-S02-FIELDS, M26-S02-ACTION, M26-S03-FIELDS, M26-S03-ACTION, M26-S04-FIELDS, M26-S04-ACTION, M26-UX01, M26-UX02, M26-UX03, M26-UX04, M26-UX05, M26-UX06, M26-UX07, M26-UX08, M26-UX09, M26-UX10 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | none |

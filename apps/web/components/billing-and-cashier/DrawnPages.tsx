@@ -1,19 +1,6 @@
 "use client";
-// The document list and job of the drawn Reports page (cx/Reports.tsx) and the Stock requests page of the drawn cashier, billing officer and finance manager menus.
-// total-cashier (13 Dec 2026, owner order): the old Reports and Help screens were deleted; the drawn ones are cx/Reports.tsx and cx/Help.tsx.
-// Earlier note: the pages the owner's drawing (1-cashier-billing-finance.html) adds to those menus:
-// Reports (documents to preview and print first, charts after: owner decision), Help (how to do the common tasks) and Stock requests (the
-// department request page shared by the drawings, SYNC-CONTRACT.md). Figures come only from the billing service's existing reads, added on the
-// page within one currency; what the service does not keep says so ("to be built") and is never filled with an example.
-import {useState} from "react";
-import {Plus} from "lucide-react";
+// The document list and the job of the drawn Reports page (cx/Reports.tsx) and the drawn Price list (cx/PriceListPage.tsx).
 import routes from "../../lib/app-shell/public-page-routes.json";
-import {useBilling} from "./ui";
-import {DEmpty,HeadActions} from "./DrawnKit";
-import drawn from "./drawn-classes";
-
-/** The drawn words ("dw." keys of the billing dictionary). */
-function useWords(){const b=useBilling();return {...b,w:(k:string)=>b.t("dw."+k)};}
 
 /* ------------------------------------------------------------------ Reports: documents first */
 type Job="C"|"B"|"F";
@@ -57,13 +44,11 @@ export const DOCS:[string,string,string,string,boolean,Job[]][]=[
  ["DOC-M20-07","Insurer remittance","Avis de règlement assureur","A4",true,["B","F"]],
 ];
 export const DOC_PAGES=(routes as {documents?:Record<string,string>}).documents??{};
-/** The job whose drawn report this session sees, from its billing permissions (the service still checks every read). */
-export function reportJob(can:(p:string)=>boolean):Job{
+/** The job whose drawn pages this session sees: the drawn menu first (a menu with the Cashier desk and no Approvals is the cashier's, whatever
+ * extra permissions the account holds), then its billing permissions. The service still checks every read. */
+export function reportJob(can:(p:string)=>boolean,menu:readonly string[]=[]):Job{
+ if(can("m19:cashier")&&menu.some(x=>x.includes("/billing/cashier-payment"))&&!menu.some(x=>x.includes("tab=approvals")))return "C";
  if(can("m19:post")||can("m19:shift_approve")||can("m19:config_approve"))return "F";
  if(can("m19:cashier"))return "C";
  return "B";
 }
-/* ------------------------------------------------------------------ Stock requests */
-/** Stock requests, as drawn (the department request page): New request, the state chips, the search and the list. Department requests are not
- * recorded on the server yet (backend: request record and stock office queue, SYNC-CONTRACT.md), so the page says so and New request is not offered. */
-/* total-cashier: StockRequestsScreen deleted by owner order (13 Dec 2026); the drawn page is cx/Stock.tsx. */

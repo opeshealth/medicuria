@@ -1,5 +1,7 @@
 # Plan: Staff ID and secret PIN — V1
 
+> **Older document.** Parts of it are wrong now. For sign-in today. This plan is finished, read [08-security-and-privacy.md](../spec/08-security-and-privacy.md).
+
 Spec: `SPEC-staff-id-and-pin.md` (approved by the owner 2026-12-09, all recommendations D1–D8).
 
 Order (each slice tested before the next):

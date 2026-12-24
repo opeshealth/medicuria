@@ -1,3 +1,4 @@
+/** Public address behind a consultation point's QR code. No session is read or forwarded. */
 import {selfCheckIn} from "../../../../../lib/consultation/arrivals-bff.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";

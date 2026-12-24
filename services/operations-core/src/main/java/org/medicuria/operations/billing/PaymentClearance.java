@@ -37,33 +37,54 @@ public class PaymentClearance {
   return confirmed+insured>0?"PARTIAL":"UNPAID";
  }
  /** One account has one currency and every amount below is in it, so nothing is ever converted. */
- private Decision derive(OperationWorkflow.Actor a,UUID account){
+ Decision derive(OperationWorkflow.Actor a,UUID account){
   Map<String,Object> m;
   try{m=core.jdbc.queryForMap("SELECT a.currency,"+
    "(SELECT COALESCE(sum(c.net_minor+c.tax_minor),0) FROM "+T+"m19_charges c WHERE c.cell_id=a.cell_id AND c.facility_id=a.facility_id AND c.account_id=a.account_id AND c.status IN('CALCULATED','POSTED','INVOICED'))-(SELECT COALESCE(sum(i.credited_minor),0) FROM "+T+"m19_invoices i WHERE i.cell_id=a.cell_id AND i.facility_id=a.facility_id AND i.account_id=a.account_id AND i.status IN('ISSUED','SETTLED')) AS obligation,"+
    "f.confirmed,f.unverified,"+
-   // a deposit applied to an invoice (V511) is money already in the hospital's hands
-   "(SELECT COALESCE(sum(x.amount_minor),0) FROM "+T+"m19_deposit_applications x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id) AS applied,"+
-   // an insurer share counts once per claim, and only when it belongs to a claim or is already settled
+   // a deposit applied to an invoice (V511) is confirmed money when it came in cash or a second person checked the transfer (V1320)
+   "g.applied,g.applied_unverified,"+
+   // an insurer share counts once per claim and invoice, and only when it belongs to a claim or is already settled
    "(SELECT COALESCE(sum(x.amt),0) FROM (SELECT max(l.amount_minor) AS amt FROM "+T+"m19_payer_allocations l JOIN "+T+"m19_invoices i ON i.cell_id=l.cell_id AND i.facility_id=l.facility_id AND i.invoice_id=l.invoice_id "+
-   "WHERE l.cell_id=a.cell_id AND l.facility_id=a.facility_id AND i.account_id=a.account_id AND (l.status='SETTLED' OR (l.status='ALLOCATED' AND l.claim_ref IS NOT NULL)) GROUP BY COALESCE(l.claim_ref,l.allocation_id::text)) x) AS insured,"+
+   "WHERE l.cell_id=a.cell_id AND l.facility_id=a.facility_id AND i.account_id=a.account_id AND (l.status='SETTLED' OR (l.status='ALLOCATED' AND l.claim_ref IS NOT NULL)) GROUP BY i.invoice_id,COALESCE(l.claim_ref,l.allocation_id::text)) x) AS insured,"+
    "EXISTS(SELECT 1 FROM "+T+"m19_invoices i WHERE i.cell_id=a.cell_id AND i.facility_id=a.facility_id AND i.account_id=a.account_id AND i.dispute_open) AS disputed,"+
    "k.coverage_id,k.kind,k.limit_minor FROM "+T+"m19_accounts a CROSS JOIN LATERAL ("+
    "SELECT COALESCE(sum(q.net) FILTER(WHERE q.ok),0) AS confirmed,COALESCE(sum(q.net) FILTER(WHERE NOT q.ok),0) AS unverified FROM (SELECT (p.status='CONFIRMED' AND "+VERIFIED+") AS ok,"+
-   // an approved refund is already promised back to the patient
-   "p.amount_minor-COALESCE((SELECT sum(r.amount_minor) FROM "+T+"m19_refunds r WHERE r.cell_id=p.cell_id AND r.facility_id=p.facility_id AND r.payment_id=p.payment_id AND r.status IN('APPROVED','SETTLED')),0) AS net "+
+   // an approved refund is already promised back to the patient; one that also corrects the bill leaves nothing more to pay
+   "p.amount_minor-COALESCE((SELECT sum(r.amount_minor) FROM "+T+"m19_refunds r WHERE r.cell_id=p.cell_id AND r.facility_id=p.facility_id AND r.payment_id=p.payment_id AND (r.status='SETTLED' OR (r.status='APPROVED' AND NOT r.with_credit_note))),0) AS net "+
    "FROM "+T+"m19_payments p JOIN "+T+"m19_invoices i ON i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.invoice_id=p.invoice_id "+
    "JOIN "+T+"m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code "+
    "WHERE p.cell_id=a.cell_id AND p.facility_id=a.facility_id AND i.account_id=a.account_id AND p.status<>'FAILED') q) f "+
+   "CROSS JOIN LATERAL (SELECT COALESCE(sum(q.amount_minor) FILTER(WHERE q.ok),0) AS applied,COALESCE(sum(q.amount_minor) FILTER(WHERE NOT q.ok),0) AS applied_unverified FROM (SELECT x.amount_minor,"+DepositService.VERIFIED+" AS ok "+
+   "FROM "+T+"m19_deposit_applications x JOIN "+T+"m19_folio_deposits d ON d.cell_id=x.cell_id AND d.facility_id=x.facility_id AND d.deposit_id=x.deposit_id "+
+   "WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id) q) g "+
    "LEFT JOIN "+T+"m19_coverages k ON k.cell_id=a.cell_id AND k.facility_id=a.facility_id AND k.account_id=a.account_id AND k.status='APPROVED' AND k.valid_until>clock_timestamp() "+
    "WHERE a.cell_id=? AND a.facility_id=? AND a.account_id=?",a.cell(),a.facility(),account);
   }catch(EmptyResultDataAccessException e){throw BillingException.notFound("not_found");}
   Policy p=policy(a);
-  long obligation=n(m,"obligation"),confirmed=n(m,"confirmed")+n(m,"applied"),unverified=n(m,"unverified"),insured=p.insurance()?n(m,"insured"):0;
+  long obligation=n(m,"obligation"),confirmed=n(m,"confirmed")+n(m,"applied"),unverified=n(m,"unverified")+n(m,"applied_unverified"),insured=p.insurance()?n(m,"insured"):0;
   String kind=(String)m.get("kind");
   if("CREDIT".equals(kind)?!p.credit():!p.exemption())kind=null;
   return new Decision(state(obligation,confirmed,unverified,insured,(Boolean)m.get("disputed"),"EXEMPTION".equals(kind),"CREDIT".equals(kind)?n(m,"limit_minor"):0),
    obligation,confirmed,unverified,insured,m.get("currency").toString(),(UUID)m.get("coverage_id"));
+ }
+
+ /**
+  * Whether an issued bill leaves nothing for the patient: the insurer's share (counted as in {@link #derive}) and the money received cover it. Money not yet
+  * checked, a refund already promised or an open dispute: no. Call inside the scoped transaction.
+  */
+ boolean patientOwesNothing(OperationWorkflow.Actor a,UUID invoice){
+  if(!policy(a).insurance())return false;
+  return Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT NOT i.dispute_open AND s.insured>0 AND i.total_minor-i.credited_minor-i.paid_minor-s.insured"+
+   "+COALESCE((SELECT sum(r.amount_minor) FROM "+T+"m19_refunds r JOIN "+T+"m19_payments p ON p.cell_id=r.cell_id AND p.facility_id=r.facility_id AND p.payment_id=r.payment_id "+
+   "WHERE p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.invoice_id=i.invoice_id AND r.status='APPROVED' AND NOT r.with_credit_note),0)<=0 "+
+   "AND NOT EXISTS(SELECT 1 FROM "+T+"m19_payments p JOIN "+T+"m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code "+
+   "WHERE p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.invoice_id=i.invoice_id AND p.status='CONFIRMED' AND NOT "+VERIFIED+") "+
+   "AND NOT EXISTS(SELECT 1 FROM "+T+"m19_deposit_applications x JOIN "+T+"m19_folio_deposits d ON d.cell_id=x.cell_id AND d.facility_id=x.facility_id AND d.deposit_id=x.deposit_id "+
+   "WHERE x.cell_id=i.cell_id AND x.facility_id=i.facility_id AND x.invoice_id=i.invoice_id AND NOT "+DepositService.VERIFIED+") "+
+   "FROM "+T+"m19_invoices i CROSS JOIN LATERAL (SELECT COALESCE(sum(q.amt),0) AS insured FROM (SELECT max(l.amount_minor) AS amt FROM "+T+"m19_payer_allocations l "+
+   "WHERE l.cell_id=i.cell_id AND l.facility_id=i.facility_id AND l.invoice_id=i.invoice_id AND (l.status='SETTLED' OR (l.status='ALLOCATED' AND l.claim_ref IS NOT NULL)) "+
+   "GROUP BY COALESCE(l.claim_ref,l.allocation_id::text)) q) s WHERE i.cell_id=? AND i.facility_id=? AND i.invoice_id=?",Boolean.class,a.cell(),a.facility(),invoice));
  }
 
  /** The facility's approved policy (M19 settings). It is read on every answer, so a change applies at once; without one the documented defaults apply. */
@@ -127,6 +148,8 @@ public class PaymentClearance {
     "ORDER BY (arrival_ref=?) DESC,identified_at DESC,arrival_ref LIMIT 1",a.cell(),a.facility(),patientRef,(int)hours,visitRef)
    .stream().filter(r->Boolean.TRUE.equals(r.get("insurance_checked"))).map(r->(UUID)r.get("arrival_ref")).findFirst();
  }
+ /** Governed M19 setting: 0 (shipped) = a visit whose consultation fee the hospital never set goes on without paying; 1 = it is held. */
+ static final String MISSING_FEE_SETTING="missing_consultation_fee_holds_patient";
  /** The answer of the money alone. Call inside the scoped transaction. */
  private Map<String,Object> visitAnswer(OperationWorkflow.Actor a,UUID visitRef,UUID patientRef){
    Policy policy=policy(a);
@@ -137,11 +160,14 @@ public class PaymentClearance {
    List<Map<String,Object>> r=core.jdbc.queryForList("SELECT account_id,patient_ref FROM "+T+"m19_accounts WHERE cell_id=? AND facility_id=? AND visit_ref=?",a.cell(),a.facility(),visitRef);
    // an account of another patient is never an answer for this one
    if(r.isEmpty()||!patientRef.equals(r.getFirst().get("patient_ref"))){
-    // The arrival was captured but the hospital has not set up its consultation fee (V486): said plainly, so the administrator can act. Never cleared.
+    // The arrival was captured but the hospital has not set up its consultation fee (V486): said plainly, so it can be set. The patient
+    // goes on unless the hospital chose to hold (MISSING_FEE_SETTING): there is nothing to pay, and care does not stop on a missing price.
     // Only after the pricing worker has tried it: before its first try the fee is being prepared, which is NO_ACCOUNT (not cleared) like any visit
     // whose account is not open yet.
     boolean feeMissing=r.isEmpty()&&!core.jdbc.queryForList("SELECT 1 FROM "+T+"m19_billable_items WHERE cell_id=? AND facility_id=? AND source_kind=? AND source_ref=? AND patient_ref=? AND status='UNPRICED' AND tried_at IS NOT NULL",
      Integer.class,a.cell(),a.facility(),ConsultationFeeService.KIND,visitRef,patientRef).isEmpty();
+    if(feeMissing&&org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19",MISSING_FEE_SETTING)!=1)
+     return Map.of("visitRef",visitRef.toString(),"state","FEE_NOT_CONFIGURED","cleared",true,"decisionRef","no-fee-set:"+visitRef);
     return Map.of("visitRef",visitRef.toString(),"state",feeMissing?"FEE_NOT_CONFIGURED":"NO_ACCOUNT","cleared",false);
    }
    UUID account=(UUID)r.getFirst().get("account_id");Decision d=derive(a,account);
@@ -162,6 +188,10 @@ public class PaymentClearance {
     "FROM "+T+"m19_payments p JOIN "+T+"m19_invoices i ON i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.invoice_id=p.invoice_id "+
     "JOIN "+T+"m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code WHERE p.cell_id=? AND p.facility_id=? AND i.account_id=? AND p.status='CONFIRMED' AND NOT "+VERIFIED+" ORDER BY p.created_at LIMIT 50",
     a.cell(),a.facility(),account));
+   // Deposits received without cash that a second person has not checked yet, whether or not they were already used on a bill.
+   out.put("unverifiedDeposits",core.jdbc.queryForList("SELECT d.deposit_id AS \"depositId\",d.receipt_number AS \"receiptNumber\",d.tender_code AS \"tenderCode\",d.amount_minor AS \"amountMinor\",d.external_ref AS \"externalRef\",(d.received_by=?) AS \"receivedByMe\" "+
+    "FROM "+T+"m19_folio_deposits d WHERE d.cell_id=? AND d.facility_id=? AND d.account_id=? AND d.refunded_minor<d.amount_minor AND NOT "+DepositService.VERIFIED+" ORDER BY d.issued_at LIMIT 50",
+    a.actor(),a.cell(),a.facility(),account));
    out.put("history",core.jdbc.queryForList("SELECT version,state,cleared,decided_at AS \"decidedAt\" FROM "+T+"m19_clearance_decisions WHERE cell_id=? AND facility_id=? AND account_id=? ORDER BY version DESC LIMIT 50",a.cell(),a.facility(),account));
    return out;
   });
@@ -266,6 +296,7 @@ public class PaymentClearance {
    Map<String,Object> p=r.getFirst();
    if(!"CONFIRMED".equals(p.get("status"))||"CASH".equals(p.get("kind"))||Boolean.TRUE.equals(p.get("requires_gateway")))throw BillingException.conflict("verification_not_applicable");
    if(a.actor().equals(p.get("created_by")))throw BillingException.denied("maker_checker_violation");
+   if(!core.jdbc.queryForList("SELECT 1 FROM "+T+"m19_refunds WHERE cell_id=? AND facility_id=? AND payment_id=? AND kind='NOT_RECEIVED'",a.cell(),a.facility(),paymentId).isEmpty())throw BillingException.conflict("payment_marked_not_received");
    try{core.jdbc.update("INSERT INTO "+T+"m19_payment_verifications(cell_id,facility_id,payment_id,evidence_ref,verified_by) VALUES(?,?,?,?,?)",a.cell(),a.facility(),paymentId,b.text("evidenceRef",160),a.actor());}
    catch(DuplicateKeyException e){throw BillingException.conflict("payment_already_verified");}
    core.event(c,"PAYMENT",paymentId,"VERIFIED","CONFIRMED","CONFIRMED","m19.payment.verified",Map.of("invoiceId",p.get("invoice_id").toString()));

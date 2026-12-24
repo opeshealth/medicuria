@@ -1,4 +1,5 @@
 "use client";
+/** Requests for a new installation and their approval. */
 import {useState} from "react";
 import {Check,CircleAlert,MousePointerClick,Play,Send,Undo2,X} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,FlFrame,Loading,Notice,Pager,styles,toneFor,useFl,useLoad} from "./ui";

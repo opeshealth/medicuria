@@ -33,4 +33,20 @@ public final class MedicationOrderReads {
    return out;
   }
  }
+ /** One order still open for a patient at discharge. version is the released report a doctor may have marked as read, null when none is out. */
+ public record OpenOrder(UUID orderId,UUID encounterId,String state,String display,Instant orderedAt,UUID version){}
+
+ /** The medicines of one visit that were not signed yet, or are still running. Newest first. */
+ public static List<OpenOrder> openFor(Connection c,UUID tenant,UUID facility,UUID patient,UUID encounter,int limit)throws SQLException{
+  String sql="SELECT o.order_id,o.encounter_id,CASE WHEN o.status='DRAFT' THEN 'MEDICINE_NOT_SIGNED' ELSE 'MEDICINE_ACTIVE' END,v.medication_display,o.created_at,NULL::uuid"
+   +" FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version"
+   +" WHERE o.tenant_id=? AND o.facility_id=? AND o.patient_id=? AND o.encounter_id=? AND o.status IN ('DRAFT','AUTHORIZED','HELD')"
+   +" ORDER BY o.created_at DESC,o.order_id LIMIT ?";
+  try(PreparedStatement p=c.prepareStatement(sql)){
+   p.setQueryTimeout(10);p.setObject(1,tenant);p.setObject(2,facility);p.setObject(3,patient);p.setObject(4,encounter);p.setInt(5,limit);
+   List<OpenOrder> out=new ArrayList<>();
+   try(ResultSet r=p.executeQuery()){while(r.next())out.add(new OpenOrder(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),r.getString(4),r.getTimestamp(5).toInstant(),r.getObject(6,UUID.class)));}
+   return out;
+  }
+ }
 }

@@ -3,6 +3,9 @@
  * Frame of the drawn HR workspace screens (9-hr.html): language, the drawn role, the permissions the screen's buttons need, and the two
  * dialogs every screen opens (a form, a document preview). Presentation only: the HR service decides every command.
  */
+import {facilityToday} from "../../../lib/facility-profile";
+import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
+import {DateInput} from "../../ui/DateInput";
 import {Check,Printer,X,type LucideIcon} from "lucide-react";
 import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
@@ -12,9 +15,9 @@ import {useCapabilities,type Capabilities} from "../../ui/ActionButton";
 import {containDialogFocus} from "../../../lib/ui/dialog";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
 import {printElement} from "../../consultation/print-document";
-import {errorKey,translate} from "../../../lib/hr/i18n";
+import {errorKey,safetyLabel,translate} from "../../../lib/hr/i18n";
 import {newKey,type Failure,type Result} from "../../../lib/hr/client";
-import {loadOrg,loadStaffPage,type Org,type StaffRow} from "../../../lib/hr/people/source";
+import {loadOrg,loadAllStaff,type Org,type StaffRow} from "../../../lib/hr/people/source";
 import {personaOf} from "../../../lib/hr/people/routes";
 import type {Role} from "../../../lib/hr/people/catalogue";
 import type {Lang} from "../../../lib/hr/people/model";
@@ -27,11 +30,13 @@ export type FormField={k:string;label:string;type:"text"|"area"|"date"|"number"|
  readOnly?:boolean};
 export type FormSpec={title:string;intro?:string;fields:FormField[];ok:string;icon?:LucideIcon;initial?:Record<string,string>;
  /** Sends the command. Absent: the form is drawn in full and its Save is disabled with `notConnected`. */
- run?:(values:Record<string,string>,key:string)=>Promise<Result<unknown>>;notConnected?:string;note?:string;onDone?:()=>void};
+ run?:(values:Record<string,string>,key:string)=>Promise<Result<unknown>>;notConnected?:string;note?:string;onDone?:()=>void;
+ /** What to say once the service has answered, when "saved" is not the whole truth (for example a change that waits for a second person). */
+ said?:(data:unknown)=>string};
 export type PreviewSpec={name:string;no:string;title:string;body:ReactNode;paper?:"A4"|"A5"|"80mm"};
 
 type Ctx={lang:Lang;t:(en:string,fr:string)=>string;role:Role;online:boolean;caps:Capabilities;
- openForm:(f:FormSpec)=>void;openPreview:(p:PreviewSpec)=>void;say:(m:string)=>void};
+ openForm:(f:FormSpec)=>void;openPreview:(p:PreviewSpec)=>void;say:(m:string)=>void;/** A failure: it stays until closed. */fail:(m:string)=>void};
 const Context=createContext<Ctx|null>(null);
 export function usePeople():Ctx{const c=useContext(Context);if(!c)throw new Error("PeopleFrame is missing");return c;}
 
@@ -44,13 +49,11 @@ export function PeopleFrame({profile,children}:{profile?:string|null;label?:stri
  const [online,setOnline]=useState(true);
  const [form,setForm]=useState<FormSpec|null>(null);
  const [preview,setPreview]=useState<PreviewSpec|null>(null);
- const [toast,setToast]=useState("");
- const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ const notice=useSavedNotice(),{say,fail}=notice;
  useEffect(()=>{document.documentElement.lang=l;},[l]);
  useEffect(()=>{setOnline(navigator.onLine);const up=()=>setOnline(true),down=()=>setOnline(false);window.addEventListener("online",up);window.addEventListener("offline",down);return()=>{window.removeEventListener("online",up);window.removeEventListener("offline",down);};},[]);
  const t=useCallback((en:string,fr:string)=>l==="fr"?fr:en,[l]);
- const say=useCallback((m:string)=>{setToast(m);clearTimeout(timer.current);timer.current=setTimeout(()=>setToast(""),3500);},[]);
- const value=useMemo<Ctx>(()=>({lang:l,t,role,online,caps,openForm:setForm,openPreview:setPreview,say}),[l,t,role,online,caps,say]);
+ const value=useMemo<Ctx>(()=>({lang:l,t,role,online,caps,openForm:setForm,openPreview:setPreview,say,fail}),[l,t,role,online,caps,say,fail]);
  return <Context.Provider value={value}>
   <section aria-label={t("Human resources","Ressources humaines")} lang={l} data-role={role}>
    <Dw9 className={styles.root}>
@@ -58,7 +61,7 @@ export function PeopleFrame({profile,children}:{profile?:string|null;label?:stri
     {children}
     {form&&<FormDialog spec={form} onClose={()=>setForm(null)}/>}
     {preview&&<PreviewDialog spec={preview} onClose={()=>setPreview(null)}/>}
-    {toast&&<div className={styles.toast} role="status">{toast}</div>}
+    <SavedNotice notice={notice} className={styles.toast}/>
    </Dw9>
   </section>
  </Context.Provider>;
@@ -67,14 +70,16 @@ export function PeopleFrame({profile,children}:{profile?:string|null;label?:stri
 function failureText(lang:Lang,f:Failure){
  if(f.code==="local"&&f.details[0])return f.details[0];
  if(f.kind==="notconfigured")return lang==="fr"?"Le service RH n’est pas configuré ici.":"The HR service is not configured here.";
- return translate(lang,errorKey(f.code));
+ // the cause the service named (a known code only, never an identifier)
+ const causes=f.details.map(d=>[d,safetyLabel(lang,d)] as const).filter(([raw,word])=>raw!==word).map(([,word])=>word);
+ return translate(lang,errorKey(f.code))+(causes.length?` ${causes.join(". ")}.`:"");
 }
 
 function useChoices(need:{staff:boolean;dept:boolean}){
  const [staff,setStaff]=useState<StaffRow[]>([]);const [org,setOrg]=useState<Org|null>(null);
  useEffect(()=>{
   const c=new AbortController();
-  if(need.staff)void loadStaffPage({page:0,size:100},c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setStaff(r.data.items);});
+  if(need.staff)void loadAllStaff({},c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setStaff(r.data);});
   if(need.dept)void loadOrg(c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setOrg(r.data);});
   return()=>c.abort();
  },[need.staff,need.dept]);
@@ -99,7 +104,7 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
   const r=await spec.run(values,key.current);
   setBusy(false);
   if(!r.ok){setError(failureText(lang,r));return;}
-  key.current=newKey();spec.onDone?.();say(spec.title);onClose();
+  key.current=newKey();spec.onDone?.();say(spec.said?.(r.data)??spec.title);onClose();
  }
  const reasonId="hrp-form-reason";
  return <dialog ref={ref} className={styles.dialog} aria-labelledby="hrp-form-title" onKeyDown={containDialogFocus} onClose={onClose} onCancel={e=>{e.preventDefault();onClose();}}>
@@ -111,11 +116,11 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
      f.type==="select"||f.type==="staff"||f.type==="dept"?<select value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req}>
       <option value="">—</option>
       {f.type==="select"&&f.opts?.map(o=><option key={o[0]} value={o[0]}>{o[1]}</option>)}
-      {f.type==="staff"&&staff.map(s=><option key={s.id} value={s.staffId??s.id}>{s.givenName} {s.familyName} · {s.staffNumber}</option>)}
+      {f.type==="staff"&&staff.map(s=><option key={s.id} value={s.id}>{s.givenName} {s.familyName} · {s.staffNumber}</option>)}
       {f.type==="dept"&&org?.departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}
      </select>:
      f.type==="file"?<input type="file" required={f.req} onChange={e=>set(f.k,e.target.files?.[0]?.name??"")}/>:
-     <input type={f.type==="date"?"date":f.type==="number"?"number":"text"} inputMode={f.type==="number"?"decimal":undefined} value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req} readOnly={f.readOnly} aria-readonly={f.readOnly||undefined} maxLength={200}/>}
+     <DateInput type={f.type==="date"?"date":f.type==="number"?"number":"text"} inputMode={f.type==="number"?"decimal":undefined} value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req} readOnly={f.readOnly} aria-readonly={f.readOnly||undefined} maxLength={200}/>}
     {f.hint&&<small className="fnote">{f.hint}</small>}</label>)}
    {spec.note&&<p className="fnote">{spec.note}</p>}
    {error&&<p className={styles.err} role="alert">{error}</p>}
@@ -133,7 +138,7 @@ function PreviewDialog({spec,onClose}:{spec:PreviewSpec;onClose:()=>void}){
  const [view,setView]=useState<"paper"|"screen">("paper");
  const [size,setSize]=useState<"A4"|"A5"|"80mm">(spec.paper??"A4");
  useEffect(()=>{const d=ref.current;if(d&&!d.open)d.showModal();d?.querySelector<HTMLElement>("button")?.focus();},[]);
- const today=new Date().toISOString().slice(0,10);
+ const today=facilityToday();
  return <dialog ref={ref} className={`${styles.dialog} ${styles.wide}`} aria-labelledby="hrp-pv-title" onKeyDown={containDialogFocus} onClose={onClose} onCancel={e=>{e.preventDefault();onClose();}}>
   <div className={styles.pvbar}>
    <b id="hrp-pv-title">{spec.name}</b>

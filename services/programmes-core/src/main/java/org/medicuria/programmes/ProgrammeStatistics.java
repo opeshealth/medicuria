@@ -212,7 +212,7 @@ public class ProgrammeStatistics {
   r.quality("programmes.reports_overdue","Periodic reports past their due date and not submitted","Rapports périodiques en retard et non soumis",
    jdbc.queryForObject("SELECT count(*) FROM "+S+"sur_report_roster r WHERE r.cell_id=? AND r.facility_id=? AND r.due_at<? AND NOT EXISTS(SELECT 1 FROM "+S+"sur_report_revisions v "+
     "WHERE v.cell_id=r.cell_id AND v.facility_id=r.facility_id AND v.roster_id=r.id AND v.status IN('SUBMITTED','SUPERSEDED'))",Long.class,a.cell(),a.facility(),now));
-  r.quality("programmes.synthetic_records_in_period","Records marked synthetic (test data) counted in this period",
+  r.quality("programmes.synthetic_records_in_period","Records marked as not about a real patient, counted in this period",
    "Enregistrements marqués synthétiques (données de test) comptés dans cette période",sum(cases,"synthetic")+sum(interventions,"synthetic")+syntheticTests);
  }
 

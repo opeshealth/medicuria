@@ -14,7 +14,7 @@ let next=0,done=0,failed=0;
 async function flow(n){
  const t0=performance.now();
  const year=1950+(n*7)%55,month=String(1+(n%12)).padStart(2,"0"),day=String(1+(n%28)).padStart(2,"0");
- const reg=await post(rcp,"/api/registry/proxy/register",{commandId:uuid(),legalName:`Zzload Patient${String(n).padStart(4,"0")}`,dateOfBirth:`${year}-${month}-${day}`,estimatedAgeYears:null,birthInformation:"KNOWN",language:n%3?"en":"fr",administrativeSex:["male","female"][n%2],duplicateReviewCleared:true});
+ const reg=await post(rcp,"/api/registry/proxy/register",{commandId:uuid(),legalName:`Zzload Patient${String(n).padStart(4,"0")}`,dateOfBirth:`${year}-${month}-${day}`,estimatedAgeYears:null,birthInformation:"KNOWN",language:n%3?"en":"fr",administrativeSex:["male","female"][n%2],duplicateReviewCleared:true, identityDocumentType: "NONE"});
  rec("1 register",reg);if(reg.status!==201)return false;
  const pid=JSON.parse(reg.body).patientId;
  const arr=await post(rcp,"/api/clinical/triage/intake",{patientId:pid,caseId:uuid(),commandId:uuid()});rec("2 record arrival",arr);

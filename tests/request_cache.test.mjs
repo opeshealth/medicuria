@@ -43,6 +43,32 @@ test("ttl 0 shares the in-flight read but keeps nothing",async()=>{
  assert.equal(h.calls().length,2);
  assert.equal(h.cache.size(),0);
 });
+test("sameMoment shares one instant only: a read asked for later never joins one already on the way",async()=>{
+ const gates=[];
+ const h=harness((url,n)=>new Promise(r=>gates.push(()=>r(json(200,{n})))));
+ const ask=signal=>h.cache.getJson("/orders",{ttlMs:0,sameMoment:true,signal});
+ const left=new AbortController();
+ const a=ask(left.signal),b=ask();
+ assert.equal(h.calls().length,1,"two panels of one page");
+ await Promise.resolve();
+ // For example the refresh after a save: the answer on the way may be from before the save.
+ const c=ask();
+ assert.equal(h.calls().length,2);
+ gates.forEach(open=>open());
+ assert.deepEqual([(await a).body.n,(await b).body.n,(await c).body.n],[1,1,2]);
+ assert.equal(h.cache.size(),0,"nothing is kept");
+});
+test("sameMoment: a replaced read nobody waits for is stopped, and a shared failure is a failure for both",async()=>{
+ const h=harness((url,n,signal)=>n===1?new Promise((_,no)=>signal.addEventListener("abort",()=>no(new Error("aborted")))):json(503,{}));
+ const gone=new AbortController();
+ const a=h.cache.getJson("/u",{ttlMs:0,sameMoment:true,signal:gone.signal});
+ await Promise.resolve();
+ const two=[h.cache.getJson("/u",{ttlMs:0,sameMoment:true}),h.cache.getJson("/u",{ttlMs:0,sameMoment:true})];
+ gone.abort();await a;
+ assert.equal(h.calls()[0].signal.aborted,true);
+ assert.deepEqual((await Promise.all(two)).map(r=>[r.status,r.body]),[[503,null],[503,null]]);
+ assert.equal(h.calls().length,2);
+});
 test("fresh skips the memory",async()=>{
  const h=harness();
  await h.cache.getJson("/u");await h.cache.getJson("/u",{fresh:true});

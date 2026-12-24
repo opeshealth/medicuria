@@ -45,7 +45,7 @@ export function parseReviews(body:unknown):Reviews|null{
 
 /** What the drawer and the lists need to know of one result, whichever service it comes from. */
 export type ResultItem={key:string;source:Source;/** Critical notification, or the blood result; else the same as sourceId. */ownId:string;sourceId:string;versionRef:string|null;patientId:string;
- name:string;dept:string;at:string|null;critical:boolean;/** The critical value in words, or a blood result. */value:string|null;/** The service says this person may acknowledge it. */mayAcknowledge:boolean;blood?:{kind:string;value:string}};
+ name:string;dept:string;at:string|null;critical:boolean;/** The critical value in words, or a blood result. */value:string|null;/** Laboratory critical value: NOT_VALIDATED, VALIDATED or REPLACED. */state?:string|null;/** The service says this person may acknowledge it. */mayAcknowledge:boolean;blood?:{kind:string;value:string}};
 
 /** An internal message to a department's role. One command id per message until the service answers. ok:false carries the refusal code. */
 const messages=intentIds();

@@ -1,4 +1,8 @@
 "use client";
+// The drawing's own sheet first, so this page's overrides come after it.
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
+import {DateInput} from "../ui/DateInput";
+import "../drawn/Dw21";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -65,7 +69,7 @@ type Birth=typeof BIRTH[number];
 const SEX=["male","female"] as const;
 type Sex=typeof SEX[number]|"";
 function Field({label,value,onChange,id,type="text"}:{label:string;value:string;onChange:(v:string)=>void;id:string;type?:string}){
- return <label className={styles.field} htmlFor={id}>{label}<input id={id} type={type} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
+ return <label className={styles.field} htmlFor={id}>{label}<DateInput id={id} type={type} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function RegistryWorkbench({screen}:{screen:Screen}){
  useFacilityProfile();
@@ -86,7 +90,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
  const load=useCallback(async()=>{
   const r=await bff<Page>("registry","GET","page",{query:{limit:25}});
   if(r.ok)setState("ready");
-  else{setNotice(serverMessage(r.error,lang));setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
+  else{setNotice(serverMessage(r.error,lang));setState(r.status===401?stayOpen("ready","signin"):r.status===403?"forbidden":"error");}
  },[]);
  useEffect(()=>{void load();},[load]);
  // Each pick gets an epoch: the pane clears at once and a slow reply for an earlier patient is ignored.

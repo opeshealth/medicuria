@@ -145,3 +145,56 @@ test("check-in page offers self-registration to a visitor and keeps the staff pa
   assert.equal(keys(en),keys(fr));
  }
 });
+
+// 22 Dec 2026, training: a registered patient added at the desk had no name on the arrivals and queue pages.
+test("a registered patient without a declared name gets the registry's name; nothing is invented",async()=>{
+ const {unnamedPatients,withPatientNames}=await import("../apps/web/lib/consultation/arrival-names.ts");
+ const list=[{arrivalId:"1",patientId:ID.toUpperCase(),declaredName:null},{arrivalId:"2",patientId:null,declaredName:"Said at the desk"},{arrivalId:"3",patientId:ID,declaredName:"  "},{arrivalId:"4",patientId:null,declaredName:null}];
+ assert.deepEqual(unnamedPatients(list),[ID]);
+ assert.deepEqual(withPatientNames(list,{[ID]:"Synthetic Person"}).map(a=>a.declaredName),["Synthetic Person","Said at the desk","Synthetic Person",null]);
+ assert.deepEqual(withPatientNames(list,{}),list);
+ const desk=read("apps/web/components/dashboards/office/ReceptionDesk.tsx");
+ assert.match(desk,/const day=useNamedDay\(unnamedDay,can\("M01"\)\)/,"every page of the desk reads the named day, and only when the job may read patients");
+});
+test("no reception address carries a patient's name",()=>{
+ const pages=read("apps/web/components/dashboards/office/ReceptionPages.tsx");
+ assert.doesNotMatch(pages,/[?&]name=/);assert.doesNotMatch(pages,/params\.get\("name"\)/);
+ assert.match(pages,/walkin=1&patient="\+id\)\)/);
+});
+test("a desk walk-in reads Desk and Guichet",()=>{
+ const desk=read("apps/web/components/consultation/ArrivalDesk.tsx");
+ assert.ok(desk.includes('GATE:"Desk"')&&desk.includes('GATE:"Guichet"'));
+});
+
+// 22 Dec 2026, training: an empty practitioner register left the administrator nobody to give a consultation room to.
+const NURSE="5f2a6c1e-8b4d-4e2f-9a1b-0c2d3e4f5a6b",CLERK="6f2a6c1e-8b4d-4e2f-9a1b-0c2d3e4f5a6b",WAITING="7f2a6c1e-8b4d-4e2f-9a1b-0c2d3e4f5a6b";
+const job=(code,status="ACTIVE")=>({code,status,name_en:code+" en",name_fr:code+" fr"});
+const account=(user_ref,jobs,more={})=>({user_ref,staff_id:"STF-1",given_name:"Synthetic",family_name:"Person",account_status:"ACTIVE",jobs,...more});
+test("the people who can be given a room: the register, and approved accounts with an approved clinical job",async()=>{
+ const {staffCandidates}=await import("../apps/web/lib/consultation/staff-candidates.ts");
+ const list=staffCandidates([{practitionerId:ID,displayName:"Already Registered",professionCode:"PHYSICIAN"}],[
+  account(ID,[job("JOB_DOCTOR")],{given_name:"Other",family_name:"Spelling"}),account(NURSE,[job("JOB_NURSE")],{staff_id:"STF-2"}),account(CLERK,[job("JOB_CASHIER")]),
+  account(WAITING,[job("JOB_DOCTOR","PENDING")]),account(WAITING,[job("JOB_DOCTOR")],{account_status:"PENDING"})],"en");
+ assert.deepEqual(list.map(x=>[x.id,x.name,x.label,x.profession,x.registered]),[
+  [ID,"Already Registered","Already Registered · JOB_DOCTOR en · STF-1","PHYSICIAN",true],[NURSE,"Synthetic Person","Synthetic Person · JOB_NURSE en · STF-2","NURSE",false]]);
+ assert.match(staffCandidates([],[account(NURSE,[job("JOB_NURSE")])],"fr")[0].label,/JOB_NURSE fr/);
+});
+test("every clinical job of the catalogue has a profession the register accepts, and reception's own lists find doctors and nurses",async()=>{
+ const {PROFESSIONS}=await import("../apps/web/lib/consultation/staff-candidates.ts");
+ const clinical=read("deploy/synthetic/init/job-access.catalog").split(/\r?\n/).filter(l=>!l.startsWith("#")).map(l=>l.split("|")).filter(c=>c[2]==="CLINICAL").map(c=>c[1]);
+ assert.ok(clinical.length>10);assert.deepEqual(Object.keys(PROFESSIONS).sort(),clinical.sort());
+ for(const p of Object.values(PROFESSIONS))assert.match(p,/^[A-Z][A-Z0-9_]{2,63}$/);
+ for(const j of ["JOB_DOCTOR","JOB_SPECIALIST_DOCTOR","JOB_SURGEON","JOB_MEDICAL_DIRECTOR"])assert.match(PROFESSIONS[j],/DOCTOR|PHYSICIAN|SURGEON|MEDECIN/);
+ for(const j of ["JOB_NURSE","JOB_TRIAGE_NURSE","JOB_WARD_MANAGER"])assert.match(PROFESSIONS[j],/NURSE/);
+});
+test("assigning registers a new person first, once, and says what an entry is not",async()=>{
+ const {assignPerson}=await import("../apps/web/lib/consultation/staff-candidates.ts");
+ const person={id:NURSE,name:"Synthetic Person",label:"",profession:"NURSE",registered:false};
+ const run=async(who,answer)=>{const sent=[];const r=await assignPerson(who,async b=>{sent.push(["register",b]);return answer;},async()=>{sent.push(["assign"]);return null;});return [r,sent.map(x=>x[0]),sent[0][1]];};
+ assert.deepEqual(await run(person,null),[null,["register","assign"],{practitionerId:NURSE,displayName:"Synthetic Person",professionCode:"NURSE"}]);
+ assert.deepEqual((await run({...person,registered:true},null))[1],["assign"]);
+ assert.deepEqual((await run(person,"conflict"))[1],["register","assign"],"already in the register: a lost answer or a colleague was first");
+ assert.deepEqual((await run(person,"self_record_refused")).slice(0,2),["self_record_refused",["register"]],"a refused entry assigns nobody");
+ const page=read("apps/web/components/consultation/ConsultationPoints.tsx");
+ assert.match(page,/not a licence/);assert.match(page,/pas une autorisation d’exercer/);assert.doesNotMatch(page,/Register staff there first/);
+});

@@ -9,6 +9,7 @@
  * or fails shows "—". Export writes the figures shown to a CSV file; the check code is the SHA-256 of that export, so a printed sheet can be
  * compared with a fresh export (19 Dec 2026). "Results reviewed on time" is a share against the hospital's own target (setting, V1177).
  */
+import {DateInput} from "../../../ui/DateInput";
 import {useEffect,useMemo,useRef,useState} from "react";
 import qrcode from "qrcode-generator";
 import {printElement} from "../../../consultation/print-document";
@@ -42,7 +43,7 @@ const TEXT={
   results:"Results to review",missed:"Follow-ups missed",tasks:"Tasks for me",file:"my-reports.csv",preview:"Preview before printing",exportCopy:"Export a copy",report:"My activity report",
   noFigure:"This figure could not be read just now.",noChart:"Nothing to show for this period.",reading:"Reading your work…",other:"Other printouts",todayList:"Today's patient list",handSheet:"Handover sheet",
   how_seen:"Different patients whose consultation you started",how_signed:"Notes you signed",how_unsigned:"Notes you wrote that are not signed, today",how_wait:"Average minutes from joining the queue to your call",how_waitNow:"Average of the minutes the patients in the queue have waited now",
-  how_onTime:"{a} of the {b} laboratory reports you acknowledged, within {t} minutes of their release",how_noReview:"You acknowledged no laboratory report in this period",
+  how_noWait:"You called no patient from the queue in this period",how_onTime:"{a} of the {b} laboratory reports you acknowledged, within {t} minutes of their release",how_noReview:"You acknowledged no laboratory report in this period",
   how_rx:"Prescriptions you wrote (drafts not counted)",how_lab:"Laboratory orders you made",how_img:"Imaging requests you made",how_ref:"Referrals you wrote",how_adm:"Patients you placed in a bed",
   document:"Document",language:"French",kind:"Kind",docSearch:"Search a document",kinds:"Kinds of document",k_all:"All",k_report:"Reports",k_orders:"Prescriptions & orders",k_notes:"Notes",k_results:"Results",k_letters:"Certificates & letters",k_inpatient:"Inpatient",k_appointments:"Appointments",
   noPage:"Your account cannot open the page of this document.",checkLine:"The check code is the SHA-256 of the exported figures: export again and compare to check this sheet.",atLeast:"{n} or more"},
@@ -53,8 +54,8 @@ const TEXT={
   results:"Résultats à lire",missed:"Suivis manqués",tasks:"Mes tâches",file:"mes-rapports.csv",preview:"Aperçu avant impression",exportCopy:"Exporter une copie",report:"Mon rapport d’activité",
   noFigure:"Ce chiffre n’a pas pu être lu pour le moment.",noChart:"Rien à afficher pour cette période.",reading:"Lecture de votre travail…",other:"Autres impressions",todayList:"Liste des patients du jour",handSheet:"Fiche de relève",
   how_seen:"Patients différents dont vous avez commencé la consultation",how_signed:"Notes que vous avez signées",how_unsigned:"Notes que vous avez écrites et non signées, aujourd’hui",how_wait:"Minutes moyennes entre l’entrée dans la file et votre appel",how_waitNow:"Moyenne des minutes d’attente des patients actuellement dans la file",
-  how_onTime:"{a} des {b} comptes rendus de laboratoire dont vous avez pris connaissance, dans les {t} minutes suivant leur diffusion",how_noReview:"Vous n’avez pris connaissance d’aucun compte rendu de laboratoire sur cette période",
-  how_rx:"Ordonnances rédigées (brouillons non comptés)",how_lab:"Demandes de laboratoire faites",how_img:"Demandes d’imagerie faites",how_ref:"Références rédigées",how_adm:"Patients que vous avez placés dans un lit",
+  how_noWait:"Vous n’avez appelé aucun patient de la file sur cette période",how_onTime:"{a} des {b} comptes rendus de laboratoire dont vous avez pris connaissance, dans les {t} minutes suivant leur diffusion",how_noReview:"Vous n’avez pris connaissance d’aucun compte rendu de laboratoire sur cette période",
+  how_rx:"Ordonnances rédigées (brouillons non comptés)",how_lab:"Demandes de laboratoire faites",how_img:"Demandes d’imagerie faites",how_ref:"Orientations rédigées",how_adm:"Patients que vous avez placés dans un lit",
   document:"Document",language:"Anglais",kind:"Nature",docSearch:"Rechercher un document",kinds:"Natures de document",k_all:"Tout",k_report:"Rapports",k_orders:"Ordonnances et demandes",k_notes:"Notes",k_results:"Résultats",k_letters:"Certificats et lettres",k_inpatient:"Hospitalisation",k_appointments:"Rendez-vous",
   noPage:"Votre compte ne peut pas ouvrir la page de ce document.",checkLine:"Le code de vérification est le SHA-256 des chiffres exportés : exportez à nouveau et comparez pour vérifier cette feuille.",atLeast:"{n} ou plus"},
 } as const;
@@ -85,7 +86,8 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
  const figures:Figure[]=[
   {key:"seen",label:t.seen,value:num(tot?.patientsSeen),how:t.how_seen},{key:"signed",label:t.signed,value:num(tot?.consultationsSigned),how:t.how_signed},
   {key:"unsigned",label:t.unsigned,value:data.drafts.ready?String(data.drafts.total):null,how:t.how_unsigned},
-  {key:"waiting",label:t.waiting,value:wait===null?null:fill(t.min,{n:wait}),how:tot?.averageWaitMinutes==null&&waitNow!==null?t.how_waitNow:t.how_wait},
+  // The totals were read and hold no average: no patient was called in this period. That is said as such, not as a failed read.
+  {key:"waiting",label:t.waiting,value:wait===null?tot?"—":null:fill(t.min,{n:wait}),how:wait===null&&tot?t.how_noWait:tot?.averageWaitMinutes==null&&waitNow!==null?t.how_waitNow:t.how_wait},
   {key:"onTime",label:t.onTime,value:share,how:share===null?t.noFigure:reviewed===0?t.how_noReview:fill(t.how_onTime,{a:onTime??0,b:reviewed??0,t:rules?.reviewTargetMinutes??60})},
   {key:"rx",label:t.rx,value:num(tot?.prescriptions),how:t.how_rx},{key:"lab",label:t.lab,value:num(tot?.labRequests),how:t.how_lab},{key:"imaging",label:t.imaging,value:num(tot?.imagingRequests),how:t.how_img},
   {key:"referrals",label:t.referrals,value:data.referralsCount===null?null:String(data.referralsCount),how:t.how_ref},{key:"admissions",label:t.admissions,value:num(tot?.admissions),how:t.how_adm}];
@@ -120,7 +122,7 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
  // A week is read by its days (Mon, Tue ...); a month by the day and its number.
  const weekRows:ChartRow[]=(data.totals.data?.seenByDay??[]).map(d=>{const [y,m,n]=d.date.split("-").map(Number),w=WEEKDAY[lang][new Date(Date.UTC(y,m-1,n)).getUTCDay()];
   return {key:d.date,label:period==="month"?w+" "+n:w,value:d.patientsSeen,tone:"navy"};});
- const sheet=(ref?:typeof paper)=>data.reading?<p role="status">{t.reading}</p>:<><ReportSheet innerRef={ref} input={{data,type:rtype,figures,periodWords,check,number,checkQr}} lang={lang}/><p className={cx.note}>{t.checkLine}</p></>;
+ const sheet=(ref?:typeof paper)=>data.reading?<Card icon={FileText} title={t.report} id={ref?"rp-reading-print":"rp-reading"}><p className={cx.empty} role="status">{t.reading}</p></Card>:<><ReportSheet innerRef={ref} input={{data,type:rtype,figures,periodWords,check,number,checkQr}} lang={lang}/><p className={cx.note}>{t.checkLine}</p></>;
  const address=(id:string|null)=>{if(!id)return null;const p=screenPath(id);return routes.includes(p)?p:null;};
  const [name,other]=lang==="fr"?[2,1] as const:[1,2] as const;
  const found=DOCUMENTS.filter(x=>matches(docQ,x[1],x[2]));
@@ -139,8 +141,8 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
   <Head icon={ChartColumn} title={t.title} line={t.line} id="rp-title" actions={<><Btn icon={Printer} onClick={()=>setPreview("own")}>{t.print}</Btn><Btn primary icon={Download} onClick={exportCsv}>{t.export}</Btn></>}/>
   <div className={cx.bar} data-report-bar="">
    <Tabs idPrefix="rpp" label={t.period} active={period} onChange={setPeriod} tabs={[{key:"today",label:day===todayDay?t.today:dayWords(day,lang),icon:CalendarDays},{key:"week",label:t.week,icon:CalendarDays},{key:"month",label:t.month,icon:CalendarDays}]}/>
-   <label className={cx.f}>{t.date} <input type="date" className={cx.in} value={day} max={todayDay} onChange={e=>setDay(/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)&&e.target.value<=todayDay?e.target.value:todayDay)}/></label>
-   <label className={cx.f}>{t.reportType} <select className={cx.in} value={rtype} onChange={e=>setRtype(e.target.value as ReportType)} data-report-type="">{REPORT_TYPES.map(x=><option key={x[0]} value={x[0]}>{x[name]}</option>)}</select></label>
+   <label className={cx.f}><span className={cx.keep}>{t.date}</span> <DateInput type="date" className={cx.in} value={day} max={todayDay} onChange={e=>setDay(/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)&&e.target.value<=todayDay?e.target.value:todayDay)}/></label>
+   <label className={cx.f}><span className={cx.keep}>{t.reportType}</span> <select className={cx.in} value={rtype} onChange={e=>setRtype(e.target.value as ReportType)} data-report-type="">{REPORT_TYPES.map(x=><option key={x[0]} value={x[0]}>{x[name]}</option>)}</select></label>
   </div>
   <Tabs variant="screens" idPrefix="rp" label={t.views} active={section} onChange={setSection} tabs={[
    {key:"report",label:t.viewReport,icon:FileText},{key:"figures",label:t.viewFigures,icon:ChartColumn},{key:"documents",label:t.viewDocuments,icon:ClipboardList}]}/>

@@ -65,4 +65,26 @@ final class PatientProofRevocationRelayPgIntegrationTest {
   assertEquals("0",one("SELECT delivery_attempts FROM clinical_outbox WHERE event_id=?",other));
   round();assertEquals(1,sent.size(),"a delivered event is not sent again");
  }
+ /** A death goes to scheduling and then to the portal; a mark taken back goes to the portal only. Without a portal the correction stays unclaimed. */
+ @Test void theDeathMarkReachesThePortalToo()throws Exception{
+  List<Map<String,Object>> marks=new ArrayList<>();boolean[] away={true};
+  ServiceReader portal=new ServiceReader(){
+   @Override public Optional<Object> get(TrustedAccessContext a,String path){throw new AssertionError("the relay never reads");}
+   @Override public Reply command(TrustedAccessContext a,String path,UUID key,Map<String,Object> body){
+    assertEquals("/api/v1/portal/patient-deaths",path);assertEquals(key.toString(),body.get("sourceEventId"));
+    if(away[0])throw new SafetyRefused("unavailable");
+    marks.add(body);return new Reply(200,Map.of("status","RECORDED"));
+   }
+  };
+  var relay=new PatientProofRevocationRelay(m02,portal);
+  UUID dead=UUID.randomUUID(),back=UUID.randomUUID();
+  var death=new org.medicuria.events.ClinicalOutboxDispatcher.Event(tenant,fac,dead,"patient_death",patient,1,PatientProofRevocationRelay.DEATH,1,dead,"{}",1);
+  var corrected=new org.medicuria.events.ClinicalOutboxDispatcher.Event(tenant,fac,back,"patient_death",patient,2,PatientProofRevocationRelay.DEATH_CORRECTED,1,back,"{}",1);
+  assertThrows(org.medicuria.events.ClinicalOutboxDispatcher.Unavailable.class,()->relay.publish(death));
+  away[0]=false;relay.publish(death);relay.publish(corrected);
+  assertEquals(List.of(Map.of("patientRef",patient.toString(),"revision",1L,"deceased",true,"sourceEventId",dead.toString()),
+   Map.of("patientRef",patient.toString(),"revision",2L,"deceased",false,"sourceEventId",back.toString())),marks);
+  assertEquals(2,sent.size(),"scheduling hears of the death (and of its repeat), never of the correction");
+  assertThrows(IllegalStateException.class,()->new PatientProofRevocationRelay(m02,null).publish(corrected));
+ }
 }

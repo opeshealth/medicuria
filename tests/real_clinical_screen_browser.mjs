@@ -80,14 +80,15 @@ try{
     await page.locator(readySelector(screen)).first().waitFor();
     const bounds=await page.evaluate(()=>{
      const doc=document.documentElement;
-     const buttons=[...document.querySelectorAll("button")].filter(b=>{const r=b.getBoundingClientRect(),s=getComputedStyle(b);return r.width>0&&r.height>0&&s.display!=="none"&&s.visibility!=="hidden"});
+     // A closed menu (<details>) keeps its size in Chrome but is not shown: checkVisibility leaves its buttons out.
+     const buttons=[...document.querySelectorAll("button")].filter(b=>{if(!b.checkVisibility())return false;const r=b.getBoundingClientRect(),s=getComputedStyle(b);return r.width>0&&r.height>0&&s.display!=="none"&&s.visibility!=="hidden"});
      const glow=buttons.filter(b=>{const s=getComputedStyle(b);return s.boxShadow!=="none"||s.textShadow!=="none"||s.filter.includes("drop-shadow")}).length;
-     let overlap=0;
+     let overlap=0;const overlapping=[];
      for(let i=0;i<buttons.length;i++)for(let j=i+1;j<buttons.length;j++){
       const a=buttons[i].getBoundingClientRect(),b=buttons[j].getBoundingClientRect();
-      if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>3&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>3)overlap++;
+      if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>3&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>3){overlap++;overlapping.push([buttons[i],buttons[j]].map(x=>(x.textContent||x.getAttribute("aria-label")||"").trim().slice(0,40)));}
      }
-     return {overflow:doc.scrollWidth>innerWidth+2,glow,overlap};
+     return {overflow:doc.scrollWidth>innerWidth+2,glow,overlap,overlapping:overlapping.slice(0,3)};
     });
     if(bounds.overflow||bounds.glow||bounds.overlap||js.length)errors.push({screen,width,bounds,js});
     if(width!==768){
@@ -132,6 +133,8 @@ try{
      const stored=await page.evaluate(()=>window.localStorage.getItem("medicuria.ui.preferences.v1"));
      if(!stored||!stored.includes('"contrast":"high"')||stored.includes("Bearer")||stored.length>512)errors.push({screen,width,issue:"unsafe preferences storage"});
      await page.reload();
+     // The saved choices are read after hydration, so the page is given time to show them before it is judged.
+     await page.waitForFunction(()=>document.documentElement.getAttribute("data-medicuria-contrast")==="high",null,{timeout:STEP_TIMEOUT}).catch(()=>{});
      if(await page.locator('[data-real-screen-id="G-S06"]').getByLabel("Contraste",{exact:true}).inputValue()!=="high")errors.push({screen,width,issue:"preferences failed persistence"});
      if(await page.locator("html").getAttribute("data-medicuria-contrast")!=="high")errors.push({screen,width,issue:"contrast not applied"});
     }
@@ -171,5 +174,5 @@ try{
 const results={canonicalRegisteredRoutes:registered.length,workspaceHomeNavigationVerified:true,screens:screens.length,viewportCases:views.length,expectedViewportCases:screens.length*3,apiChecks,scopeRefusals,redirects:verifiedRedirects,images:samples.length,errors,clinicalCertification:"DENIED",limits:["No deployed OIDC session issuer","No configured real clinical cell in tests","Clinical field dictionaries and clinical mutation APIs unfinished"]};
 writeFileSync(resolve(folder,"real-screen-browser.json"),JSON.stringify(results,null,2)+"\n");
 console.log(JSON.stringify({screens:results.screens,viewports:results.viewportCases,apiChecks:results.apiChecks,redirects:results.redirects,errors:errors.length,samples:results.images},null,2));
+assert.deepEqual(errors,[]); // first: names the screen, the width and the issue in the log
 assert.equal(results.viewportCases,results.expectedViewportCases);
-assert.equal(errors.length,0);

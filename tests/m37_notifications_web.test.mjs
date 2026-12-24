@@ -125,6 +125,19 @@ test("schedule UI: S02 queued only, future-and-30-day validation, confirmation, 
  assert.ok(ui.includes('(screen==="M37-S02"||screen==="M37-S04")'));
 });
 
+test("one notification opens on its own page for every role, and the list links to it",async()=>{
+ const {readFileSync}=await import("node:fs");const at=p=>readFileSync(new URL("../apps/web/"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
+ const page=at("app/workforce/clinical/[screenId]/page.tsx"),list=at("components/dashboards/doctor/drawn/DoctorNotifications.tsx");
+ const branch=page.slice(page.indexOf('if(screenId==="M37-S01"||screenId==="M37-S02")'));
+ const answer=branch.slice(0,branch.indexOf("<InboxNotificationDetail"));
+ assert.ok(answer.length<700,"the detail is answered in the first notifications branch, which every request of these addresses takes");
+ assert.match(answer,/if\(notification===undefined\)return <DoctorNotifications\/>;/);
+ assert.match(answer,/!validRecordId\.test\(notification\)\)notFound\(\);/);
+ assert.equal(page.split("<InboxNotificationDetail").length,2,"answered once");
+ assert.match(list,/href=\{notificationHref\(pick\.id\)\}>\{t\.details\}/);
+ assert.match(list,/if\(!wanted\)return;setChosen\(wanted\)/,"the bell opens the chosen notification for every role");
+});
+
 test("M37: the loading label is localized, one language at a time",async()=>{
  const {readFileSync}=await import("node:fs");
  const src=readFileSync(new URL("../apps/web/components/notifications/NotificationWorkbench.tsx",import.meta.url),"utf8");
@@ -158,6 +171,14 @@ test("M37-S03 role routes: proxy allows read/propose/activate only, and the form
  for (const k of ["heading","propose","activate","twoPeople","none"]) assert.ok(/fr:\{heading:"Qui reçoit les messages envoyés à un rôle"/.test(ui)&&ui.includes(k+":"),k);
 });
 
+test("M37-S03 says when a list of receivers names nobody who works here, and offers the correction (EN and FR)", () => {
+ const ui=read(root+"components/notifications/RoleRoutes.tsx");
+ assert.ok(ui.includes('stranger:"This list names nobody who works here"')&&ui.includes('stranger:"Cette liste ne nomme personne qui travaille ici"'));
+ assert.ok(ui.includes('known.filter(x=>x.status==="ACTIVE"&&x.namesNobody===true)')&&ui.includes("onClick={()=>correct(x.roleKey)}"),"only a certain answer of the server is shown");
+ const s=read("services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java");
+ assert.ok(s.includes("working(granted(a,listed),staff)")&&s.includes("if(strangers||target.isEmpty())target.addAll(holders)"),"strangers are passed over and the jobs of the role are told");
+});
+
 test("M37-S03 names receivers without typed ids, sets the critical note rule, and reception says when nobody is named (EN and FR)", () => {
  const ui=read(root+"components/notifications/RoleRoutes.tsx"),note=read(root+"components/notifications/CriticalNoteRule.tsx"),wb=read(root+"components/notifications/NotificationWorkbench.tsx");
  assert.ok(ui.includes('scheduling<Row[]>("GET","resources"')&&ui.includes("useStaffDirectory()")&&ui.includes('"RECORDS_OFFICE"'));
@@ -165,8 +186,8 @@ test("M37-S03 names receivers without typed ids, sets the critical note rule, an
  assert.ok(part("en").includes("notNamed"));assert.deepEqual(part("en"),part("fr"));
  assert.ok(note.includes("settings/critical-acknowledgement-note")&&note.includes("{rule,expectedRevision:revision}")&&wb.includes("<CriticalNoteRule "));
  const pages=read(root+"components/dashboards/office/ReceptionPages.tsx"),desk=read(root+"components/dashboards/office/ReceptionDesk.tsx");
- for (const k of ["heldAny","heldNoReceiver","heldNobodyOnDuty","msgHeld"]) assert.equal(pages.split(k+":").length-1,2,k+" present in EN and FR");
- assert.equal(desk.split("alertHeld:").length-1,2);assert.ok(desk.includes('held_reason==="role_not_addressable"'));
+ for (const k of ["heldAny","heldNoReceiver","heldNobodyOnDuty","msgHeld"]) assert.equal(pages.split(k+":\"").length-1,2,k+" present in EN and FR"); // the defined texts, not a use of the word before a colon
+ assert.equal(desk.split("alertHeld:\"").length-1,2);assert.ok(desk.includes('setSt("unsure");const seen=await alertOutcome(item?.id);setSt(seen==="told"?"sent":seen);'),"alerted is said only after delivery");
 });
 
 test("M37-S03 role route form validation mirrors the server rules", async () => {
@@ -182,4 +203,15 @@ test("M37-S03 role route form validation mirrors the server rules", async () => 
  assert.equal(check("M06_X",id,"role:OTHER_ROLE","shrt".slice(0,4)),null);
  assert.equal(check("x",id,"role:OTHER_ROLE","valid reason"),null);
  assert.ok(check("M06_X",id,"role:OTHER_ROLE","valid reason"));
+});
+
+test("urgent alerts to management: the setting is reachable, in both languages, and both homes show the unread critical ones", () => {
+ const p=patterns();
+ assert.ok(p.m37Settings.test("connectors/M37/settings/urgent-alert-receivers")&&!p.m37Settings.test("connectors/M37/settings/urgent-alert-receivers/x"));
+ const form=read(root+"components/notifications/UrgentAlertReceivers.tsx"),wb=read(root+"components/notifications/NotificationWorkbench.tsx");
+ assert.ok(wb.includes("<UrgentAlertReceivers ")&&form.includes("{jobs,expectedRevision:revision}")&&form.includes("holders.every(h=>h.count===0)"));
+ for(const k of ["heading","note","legend","none","noneDetail","one","many","save","ok","refused"])assert.equal(form.split(new RegExp("\\b"+k+":\"")).length-1,2,k+" in EN and FR");
+ const strip=read(root+"components/notifications/HomeUrgentAlerts.tsx");
+ assert.ok(strip.includes("x.critical&&!x.read")&&strip.includes("<CriticalAlert ")&&strip.includes('inbox.phase==="failed"'));
+ for(const f of ["components/analytics/director/DirectorWorkspace.tsx","components/identity-and-access/admin-it/Pages.tsx"])assert.ok(read(root+f).includes("<HomeUrgentAlerts "),f);
 });

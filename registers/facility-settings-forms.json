@@ -1,0 +1,2771 @@
+{
+ "about": "How each registered setting is changed from the hospital settings page (M29-S01) when it is not one of the module settings behind a facility-settings API. forms: a form opened on the settings page. pages: a list or a rule version edited on the page that owns it, opened from the settings page. installation: read-only there, with the place where it is changed. safety: switching it off asks again with a warning. tools/build_facility_settings.py refuses a setting that has none of these.",
+ "forms": [
+  {
+   "settings": {
+    "m04.wards.roundHours": "values.roundHours",
+    "m04.wards.taskLateMinutes": "values.taskLateMinutes",
+    "m04.wards.feverTenthsC": "values.feverTenthsC",
+    "m04.wards.lowSpo2": "values.lowSpo2",
+    "m04.wards.slowPulse": "values.slowPulse",
+    "m04.wards.fastPulse": "values.fastPulse",
+    "m04.wards.fastBreathing": "values.fastBreathing",
+    "m04.wards.cleanBeforeReuse": "values.cleanBeforeReuse",
+    "m04.wards.isolationWarning": "values.isolationWarning"
+   },
+   "read": "/api/beds/proxy/ward-observation-settings",
+   "write": {
+    "path": "/api/beds/proxy/ward-observation-settings",
+    "command": true,
+    "secondPerson": true,
+    "fields": [
+     {
+      "name": "values.roundHours",
+      "labelEn": "Hours between nursing rounds",
+      "labelFr": "Heures entre les tournées",
+      "type": "integer",
+      "currentPath": "values.roundHours",
+      "required": true,
+      "min": 1,
+      "max": 24
+     },
+     {
+      "name": "values.taskLateMinutes",
+      "labelEn": "A nursing task is late after (minutes)",
+      "labelFr": "Une tâche est en retard après (minutes)",
+      "type": "integer",
+      "currentPath": "values.taskLateMinutes",
+      "required": true,
+      "min": 5,
+      "max": 240
+     },
+     {
+      "name": "values.feverTenthsC",
+      "labelEn": "Fever from (tenths of °C, 380 = 38.0 °C)",
+      "labelFr": "Fièvre à partir de (dixièmes de °C)",
+      "type": "integer",
+      "currentPath": "values.feverTenthsC",
+      "required": true,
+      "min": 370,
+      "max": 400
+     },
+     {
+      "name": "values.lowSpo2",
+      "labelEn": "Low oxygen below (%)",
+      "labelFr": "Oxygène bas sous (%)",
+      "type": "integer",
+      "currentPath": "values.lowSpo2",
+      "required": true,
+      "min": 85,
+      "max": 96
+     },
+     {
+      "name": "values.slowPulse",
+      "labelEn": "Slow pulse below (/min)",
+      "labelFr": "Pouls lent sous (/min)",
+      "type": "integer",
+      "currentPath": "values.slowPulse",
+      "required": true,
+      "min": 30,
+      "max": 60
+     },
+     {
+      "name": "values.fastPulse",
+      "labelEn": "Fast pulse above (/min)",
+      "labelFr": "Pouls rapide au-dessus de (/min)",
+      "type": "integer",
+      "currentPath": "values.fastPulse",
+      "required": true,
+      "min": 90,
+      "max": 150
+     },
+     {
+      "name": "values.fastBreathing",
+      "labelEn": "Fast breathing above (/min)",
+      "labelFr": "Respiration rapide au-dessus de (/min)",
+      "type": "integer",
+      "currentPath": "values.fastBreathing",
+      "required": true,
+      "min": 18,
+      "max": 35
+     },
+     {
+      "name": "values.cleanBeforeReuse",
+      "labelEn": "A bed is cleaned before it is used again",
+      "labelFr": "Un lit est nettoyé avant d’être réutilisé",
+      "type": "boolean",
+      "currentPath": "values.cleanBeforeReuse"
+     },
+     {
+      "name": "values.isolationWarning",
+      "labelEn": "Warn when an infectious patient gets an ordinary bed",
+      "labelFr": "Alerter quand un patient contagieux reçoit un lit ordinaire",
+      "type": "boolean",
+      "currentPath": "values.isolationWarning"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason",
+      "labelFr": "Motif",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ],
+      "optionLabels": {
+       "HOSPITAL_POLICY": [
+        "Hospital policy",
+        "Politique de l’hôpital"
+       ],
+       "STAFFING": [
+        "Staffing",
+        "Effectifs"
+       ],
+       "SAFETY_REVIEW": [
+        "Safety review",
+        "Revue de sécurité"
+       ],
+       "CORRECTION": [
+        "Correction of an error",
+        "Correction d’une erreur"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m04.wards.leftListDays": "leftListDays"
+   },
+   "read": "/api/beds/proxy/ward-list-settings",
+   "write": {
+    "path": "/api/beds/proxy/ward-list-settings",
+    "command": true,
+    "versionFrom": "version",
+    "versionName": "version",
+    "fields": [
+     {
+      "name": "leftListDays",
+      "labelEn": "Days of ended stays shown on the ward Discharges page (\"Left\" card)",
+      "labelFr": "Jours de séjours terminés affichés sur la page Sorties du service (carte « Sortis »)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 90
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason",
+      "labelFr": "Motif",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ],
+      "optionLabels": {
+       "HOSPITAL_POLICY": [
+        "Hospital policy",
+        "Politique de l’hôpital"
+       ],
+       "STAFFING": [
+        "Staffing",
+        "Effectifs"
+       ],
+       "SAFETY_REVIEW": [
+        "Safety review",
+        "Revue de sécurité"
+       ],
+       "CORRECTION": [
+        "Correction of an error",
+        "Correction d’une erreur"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m10.doctor.mayReportIncidents": "doctorMayReportIncidents"
+   },
+   "read": "/api/incidents/proxy/settings",
+   "write": {
+    "path": "/api/incidents/proxy/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "doctorMayReportIncidents",
+      "labelEn": "Doctors may report incidents and read their own reports (1 = yes, 0 = no)",
+      "labelFr": "Les médecins peuvent signaler des incidents et lire leurs propres signalements (1 = oui, 0 = non)",
+      "type": "flag"
+     },
+     {
+      "name": "reviewDueHours",
+      "labelEn": "Hours within which an incident is reviewed",
+      "labelFr": "Délai de revue d’un incident, en heures",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 720
+     },
+     {
+      "name": "immediateAlertSeverities",
+      "labelEn": "Severities told to the head of department at once",
+      "labelFr": "Gravités signalées aussitôt au chef de service",
+      "type": "list",
+      "sendEmpty": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason",
+      "labelFr": "Motif",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ],
+      "optionLabels": {
+       "HOSPITAL_POLICY": [
+        "Hospital policy",
+        "Politique de l’hôpital"
+       ],
+       "STAFFING": [
+        "Staffing",
+        "Effectifs"
+       ],
+       "SAFETY_REVIEW": [
+        "Safety review",
+        "Revue de sécurité"
+       ],
+       "CORRECTION": [
+        "Correction of an error",
+        "Correction d’une erreur"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m11.reagent_store_categories": "reagentStoreCategories"
+   },
+   "read": "/api/lab/proxy/lab-settings",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "Turnaround target for a STAT sample (minutes)",
+      "labelFr": "Délai cible pour un échantillon STAT (minutes)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 1440
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results when a control fails",
+      "labelFr": "Bloquer les résultats des patients quand un contrôle échoue",
+      "type": "boolean"
+     },
+     {
+      "name": "reagentStoreCategories",
+      "labelEn": "Words that mark a stores item as the laboratory's",
+      "labelFr": "Mots qui rattachent un article du magasin au laboratoire",
+      "type": "list",
+      "required": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason",
+      "labelFr": "Motif",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ],
+      "optionLabels": {
+       "HOSPITAL_POLICY": [
+        "Hospital policy",
+        "Politique de l’hôpital"
+       ],
+       "STAFFING": [
+        "Staffing",
+        "Effectifs"
+       ],
+       "SAFETY_REVIEW": [
+        "Safety review",
+        "Revue de sécurité"
+       ],
+       "CORRECTION": [
+        "Correction of an error",
+        "Correction d’une erreur"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m10.doctorReport.doseNotGiven": "doseNotGiven",
+    "m10.doctorReport.lateLimit": "lateLimit",
+    "m10.nurseScreens.homeExtras": "homeExtras",
+    "m10.nurseScreens.dayChooser": "dayChooser",
+    "m10.nurseScreens.rowExtras": "rowExtras"
+   },
+   "read": "/api/nursing/proxy/doctor-report-settings",
+   "write": {
+    "path": "/api/nursing/proxy/doctor-report-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "receiver",
+      "labelEn": "Who receives it",
+      "labelFr": "Destinataire",
+      "type": "select",
+      "required": true,
+      "options": [
+       "ON_DUTY",
+       "PRESCRIBER_FOR_MEDICINES"
+      ]
+     },
+     {
+      "name": "doseNotGiven",
+      "labelEn": "Doses told to the doctor",
+      "labelFr": "Doses signalées au médecin",
+      "type": "select",
+      "required": true,
+      "options": [
+       "ALL",
+       "HELD_ONLY",
+       "OFF"
+      ]
+     },
+     {
+      "name": "lateLimit",
+      "labelEn": "Late limit (hours)",
+      "labelFr": "Limite de retard (heures)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 168
+     },
+     {
+      "name": "homeExtras",
+      "labelEn": "Extra actions on My work",
+      "labelFr": "Actions supplémentaires sur Mon travail",
+      "type": "boolean"
+     },
+     {
+      "name": "dayChooser",
+      "labelEn": "Day chooser on Reports",
+      "labelFr": "Choix du jour sur Rapports",
+      "type": "boolean"
+     },
+     {
+      "name": "rowExtras",
+      "labelEn": "Extra row actions (Patient record, All readings)",
+      "labelFr": "Actions de ligne supplémentaires (Dossier patient, Toutes les mesures)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m10.tasks.reminderLeadMinutes": "leadMinutes"
+   },
+   "read": "/api/nursing/proxy/task-reminder-settings",
+   "write": {
+    "path": "/api/nursing/proxy/task-reminder-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "leadMinutes",
+      "labelEn": "Minutes before a task is due that its assignee is reminded",
+      "labelFr": "Minutes avant l’échéance d’une tâche où la personne chargée reçoit un rappel",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 240
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason",
+      "labelFr": "Motif",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ],
+      "optionLabels": {
+       "HOSPITAL_POLICY": [
+        "Hospital policy",
+        "Politique de l’hôpital"
+       ],
+       "STAFFING": [
+        "Staffing",
+        "Effectifs"
+       ],
+       "SAFETY_REVIEW": [
+        "Safety review",
+        "Revue de sécurité"
+       ],
+       "CORRECTION": [
+        "Correction of an error",
+        "Correction d’une erreur"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "nursingWardRound.diagnosisChecks": "diagnosisChecks",
+    "nursingWardRound.worryingAnswers": "worryingRules"
+   },
+   "read": "/api/nursing/proxy/ward-round-settings",
+   "write": {
+    "path": "/api/nursing/proxy/ward-round-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "diagnosisChecks",
+      "labelEn": "Checks for each diagnosis (* means every patient)",
+      "labelFr": "Contrôles pour chaque diagnostic (* signifie tous les patients)",
+      "type": "json",
+      "required": true
+     },
+     {
+      "name": "worryingRules",
+      "labelEn": "Answers that worry (one block for each answer)",
+      "labelFr": "Réponses préoccupantes (un bloc par réponse)",
+      "type": "json",
+      "array": true,
+      "required": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason",
+      "labelFr": "Motif",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ],
+      "optionLabels": {
+       "HOSPITAL_POLICY": [
+        "Hospital policy",
+        "Politique de l’hôpital"
+       ],
+       "STAFFING": [
+        "Staffing",
+        "Effectifs"
+       ],
+       "SAFETY_REVIEW": [
+        "Safety review",
+        "Revue de sécurité"
+       ],
+       "CORRECTION": [
+        "Correction of an error",
+        "Correction d’une erreur"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "observation.device_readings_must_be_verified": "setting.required"
+   },
+   "read": "/api/clinical/observation-governance/device-verification",
+   "write": {
+    "path": "/api/clinical/observation-governance/device-verification",
+    "command": true,
+    "versionFrom": "setting.version",
+    "versionName": "version",
+    "fields": [
+     {
+      "name": "required",
+      "labelEn": "Device readings must be verified",
+      "labelFr": "Vérifier les mesures des appareils",
+      "type": "boolean",
+      "currentPath": "setting.required"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 512
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "observation.device_verification.second_person": "setting.secondPerson"
+   },
+   "read": "/api/clinical/observation-governance/device-verification",
+   "write": {
+    "path": "/api/clinical/observation-governance/device-verification/mode",
+    "command": true,
+    "versionFrom": "setting.modeVersion",
+    "versionName": "version",
+    "fields": [
+     {
+      "name": "secondPerson",
+      "labelEn": "A change of the device-reading rule needs a second person",
+      "labelFr": "Le changement de la règle des mesures d'appareils exige une seconde personne",
+      "type": "boolean",
+      "currentPath": "setting.secondPerson"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 512
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m06.onDutyRole": "settings.onDutyRole",
+    "m06.alertTemplate": "settings.alertTemplate",
+    "m06.reminderMinutes": "settings.reminderMinutes",
+    "m06.retryMaxSeconds": "settings.retryMaxSeconds",
+    "m09.scanMaxAgeSeconds": "settings.scanMaxAgeSeconds"
+   },
+   "read": "/api/clinical/observation-governance/settings",
+   "write": {
+    "path": "/api/clinical/observation-governance/settings",
+    "command": true,
+    "versionFrom": "settings.version",
+    "versionName": "version",
+    "fields": [
+     {
+      "name": "onDutyRole",
+      "labelEn": "On-duty team (M37 role)",
+      "labelFr": "Équipe de garde (rôle M37)",
+      "type": "text",
+      "currentPath": "settings.onDutyRole",
+      "required": true,
+      "min": 3,
+      "max": 64
+     },
+     {
+      "name": "alertTemplate",
+      "labelEn": "M37 message template",
+      "labelFr": "Modèle de message M37",
+      "type": "text",
+      "currentPath": "settings.alertTemplate",
+      "required": true,
+      "min": 3,
+      "max": 64
+     },
+     {
+      "name": "reminderMinutes",
+      "labelEn": "Minutes before an open alert is sent again",
+      "labelFr": "Minutes avant qu’une alerte ouverte soit renvoyée",
+      "type": "integer",
+      "currentPath": "settings.reminderMinutes",
+      "required": true,
+      "min": 1,
+      "max": 240
+     },
+     {
+      "name": "retryMaxSeconds",
+      "labelEn": "Longest wait between delivery attempts, in seconds",
+      "labelFr": "Attente maximale entre deux tentatives d’envoi, en secondes",
+      "type": "integer",
+      "currentPath": "settings.retryMaxSeconds",
+      "required": true,
+      "min": 10,
+      "max": 900
+     },
+     {
+      "name": "scanMaxAgeSeconds",
+      "labelEn": "Maximum age of a bedside scan, in seconds",
+      "labelFr": "Âge maximal d’un scan au chevet, en secondes",
+      "type": "integer",
+      "currentPath": "settings.scanMaxAgeSeconds",
+      "required": false,
+      "min": 10,
+      "max": 900
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m12.workflow.riskyScreeningSecondPerson": "riskyScreeningSecondPerson",
+    "m12.workflow.onlyOrderingDoctorAcknowledges": "onlyOrderingDoctorAcknowledges",
+    "m12.workflow.paymentBeforeScan": "paymentBeforeScan",
+    "m12.workflow.sonographerPreliminaryReports": "sonographerPreliminaryReports",
+    "m12.workflow.scanAfterArrival": "scanAfterArrival",
+    "m12.workflow.arrivalQuestionsRequired": "arrivalQuestionsRequired",
+    "m12.acquisition.machineRequired": "machineRequired",
+    "m12.display.dateLocale": "dateLocale"
+   },
+   "read": "/api/imaging/proxy/settings",
+   "write": {
+    "path": "/api/imaging/proxy/settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "riskyScreeningSecondPerson",
+      "labelEn": "A risky screening is reviewed by someone other than the requester",
+      "labelFr": "Un dépistage à risque est revu par une autre personne que le demandeur",
+      "type": "boolean"
+     },
+     {
+      "name": "onlyOrderingDoctorAcknowledges",
+      "labelEn": "Only the ordering doctor may acknowledge",
+      "labelFr": "Seul le médecin demandeur peut accuser réception",
+      "type": "boolean"
+     },
+     {
+      "name": "paymentBeforeScan",
+      "labelEn": "Payment before the scan (never for emergencies)",
+      "labelFr": "Paiement avant l'examen (jamais pour les urgences)",
+      "type": "boolean"
+     },
+     {
+      "name": "sonographerPreliminaryReports",
+      "labelEn": "Sonographer writes preliminary echography reports",
+      "labelFr": "Le sonographe rédige les comptes rendus échographiques préliminaires",
+      "type": "boolean"
+     },
+     {
+      "name": "scanAfterArrival",
+      "labelEn": "The scanning queue lists a patient only after check-in",
+      "labelFr": "La file d'examen n'affiche un patient qu'après son arrivée enregistrée",
+      "type": "boolean"
+     },
+     {
+      "name": "arrivalQuestionsRequired",
+      "labelEn": "No scan before the safety questions are asked at arrival",
+      "labelFr": "Pas d'examen avant les questions de sécurité à l'arrivée",
+      "type": "boolean"
+     },
+     {
+      "name": "machineRequired",
+      "labelEn": "The machine used must be named when a scan is recorded",
+      "labelFr": "L'appareil utilisé doit être indiqué lors de l'enregistrement d'un examen",
+      "type": "boolean"
+     },
+     {
+      "name": "dateLocale",
+      "labelEn": "Date format of imaging screens (empty follows the user's language)",
+      "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
+      "type": "text",
+      "max": 20
+     },
+     {
+      "name": "ackMinutes",
+      "labelEn": "Minutes to acknowledge a critical finding",
+      "labelFr": "Minutes pour accuser réception d’un résultat critique",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 1440
+     },
+     {
+      "name": "vettingRequired",
+      "labelEn": "A radiologist approves each request first",
+      "labelFr": "Un radiologue valide d’abord chaque demande",
+      "type": "boolean"
+     },
+     {
+      "name": "escalateToRoleCode",
+      "labelEn": "Role told when nobody acknowledges",
+      "labelFr": "Rôle prévenu si personne n’accuse réception",
+      "type": "text",
+      "max": 64
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason",
+      "labelFr": "Motif",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ],
+      "optionLabels": {
+       "HOSPITAL_POLICY": [
+        "Hospital policy",
+        "Politique de l’hôpital"
+       ],
+       "STAFFING": [
+        "Staffing",
+        "Effectifs"
+       ],
+       "SAFETY_REVIEW": [
+        "Safety review",
+        "Revue de sécurité"
+       ],
+       "CORRECTION": [
+        "Correction of an error",
+        "Correction d’une erreur"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m16_register_single_person_allowed": "settings.key=register_single_person_allowed.value"
+   },
+   "read": "/api/referrals/proxy/register-settings",
+   "write": {
+    "path": "/api/referrals/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "register_single_person_allowed"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Let one person take the second-person steps of the drawn referral registers",
+      "labelFr": "Permettre à une seule personne les étapes à deux personnes des registres dessinés de références",
+      "type": "boolean",
+      "currentPath": "settings.key=register_single_person_allowed.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ],
+    "scopeHeader": "X-Referral-Scope"
+   }
+  },
+  {
+   "settings": {
+    "urgent_referral_answer_hours": "settings.key=urgent_referral_answer_hours.value"
+   },
+   "read": "/api/referrals/proxy/register-settings",
+   "write": {
+    "path": "/api/referrals/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "urgent_referral_answer_hours"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "number",
+      "labelEn": "Urgent referral answered within (hours)",
+      "labelFr": "Réponse à une référence urgente sous (heures)",
+      "type": "integer",
+      "currentPath": "settings.key=urgent_referral_answer_hours.value",
+      "required": true,
+      "min": 1,
+      "max": 168
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ],
+    "scopeHeader": "X-Referral-Scope"
+   }
+  },
+  {
+   "settings": {
+    "referral_letter_on_each_row": "settings.key=referral_letter_on_each_row.value"
+   },
+   "read": "/api/referrals/proxy/register-settings",
+   "write": {
+    "path": "/api/referrals/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "referral_letter_on_each_row"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Print letter on each row of the doctor's referral lists",
+      "labelFr": "Imprimer la lettre depuis chaque ligne des listes de références du médecin",
+      "type": "boolean",
+      "currentPath": "settings.key=referral_letter_on_each_row.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ],
+    "scopeHeader": "X-Referral-Scope"
+   }
+  },
+  {
+   "settings": {
+    "referral_second_person": "settings.key=referral_second_person.value"
+   },
+   "read": "/api/referrals/proxy/register-settings",
+   "write": {
+    "path": "/api/referrals/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "referral_second_person"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Another person must authorise a referral before it is sent, and close it",
+      "labelFr": "Une autre personne doit autoriser une orientation avant son envoi, et la clôturer",
+      "type": "boolean",
+      "currentPath": "settings.key=referral_second_person.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ],
+    "scopeHeader": "X-Referral-Scope"
+   }
+  },
+  {
+   "settings": {
+    "referral_consent_required": "settings.key=referral_consent_required.value"
+   },
+   "read": "/api/referrals/proxy/register-settings",
+   "write": {
+    "path": "/api/referrals/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "referral_consent_required"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "A referral needs the recorded consent proof of the patient",
+      "labelFr": "Une orientation exige la preuve enregistrée du consentement du patient",
+      "type": "boolean",
+      "currentPath": "settings.key=referral_consent_required.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ],
+    "scopeHeader": "X-Referral-Scope"
+   }
+  },
+  {
+   "settings": {
+    "m16.doctor.mayEscalateAnswerClose": "settings.key=m16\\.doctor\\.mayEscalateAnswerClose.value"
+   },
+   "read": "/api/referrals/proxy/register-settings",
+   "write": {
+    "path": "/api/referrals/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "m16.doctor.mayEscalateAnswerClose"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "A doctor may make a referral urgent, answer a received referral and close a referral",
+      "labelFr": "Le médecin peut rendre une référence urgente, répondre à une référence reçue et clôturer une référence",
+      "type": "boolean",
+      "currentPath": "settings.key=m16\\.doctor\\.mayEscalateAnswerClose.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ],
+    "scopeHeader": "X-Referral-Scope"
+   }
+  },
+  {
+   "settings": {
+    "m20_register_single_person_allowed": "settings.key=register_single_person_allowed.value"
+   },
+   "read": "/api/insurance/proxy/register-settings",
+   "write": {
+    "path": "/api/insurance/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "register_single_person_allowed"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Let one person take the second-person steps of the drawn insurance registers",
+      "labelFr": "Permettre à une seule personne les étapes à deux personnes des registres dessinés d’assurance",
+      "type": "boolean",
+      "currentPath": "settings.key=register_single_person_allowed.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "payer_chase_days": "settings.key=payer_chase_days.value"
+   },
+   "read": "/api/insurance/proxy/register-settings",
+   "write": {
+    "path": "/api/insurance/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "payer_chase_days"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "number",
+      "labelEn": "Chase a payer after (days)",
+      "labelFr": "Relance d’un payeur après (jours)",
+      "type": "integer",
+      "currentPath": "settings.key=payer_chase_days.value",
+      "required": true,
+      "min": 1,
+      "max": 365
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m16.evidence.issuers": "settings.key=issuers.approved.value"
+   },
+   "read": "/api/referrals/proxy/evidence/settings",
+   "write": {
+    "path": "/api/referrals/proxy/evidence/settings/issuers",
+    "command": true,
+    "secondPerson": true,
+    "mayPath": "canPropose",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Authorities accepted as issuers of referral consent, receiving decision, handover and follow-up evidence",
+      "labelFr": "Autorités acceptées comme émettrices des preuves de consentement, de décision d'accueil, de remise et de suivi des références",
+      "type": "list",
+      "currentPath": "settings.key=issuers.approved.value",
+      "required": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m16.evidence.maxValidityDays": "settings.key=max_validity_days.approved.value"
+   },
+   "read": "/api/referrals/proxy/evidence/settings",
+   "write": {
+    "path": "/api/referrals/proxy/evidence/settings/max_validity_days",
+    "command": true,
+    "secondPerson": true,
+    "mayPath": "canPropose",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Longest validity of issued referral consent, receiving decision, handover and follow-up evidence (days)",
+      "labelFr": "Validité maximale des preuves de consentement, de décision d'accueil, de remise et de suivi des références émises (jours)",
+      "type": "integer",
+      "currentPath": "settings.key=max_validity_days.approved.value",
+      "required": true,
+      "min": 1,
+      "max": 3650
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m32.evidence.issuers": "settings.key=issuers.approved.value"
+   },
+   "read": "/api/privacy/proxy/evidence/settings",
+   "write": {
+    "path": "/api/privacy/proxy/evidence/settings/issuers",
+    "command": true,
+    "secondPerson": true,
+    "mayPath": "canPropose",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Authorities accepted as issuers of consent and privacy attestations",
+      "labelFr": "Autorités acceptées comme émettrices des attestations de consentement et de confidentialité",
+      "type": "list",
+      "currentPath": "settings.key=issuers.approved.value",
+      "required": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m32.evidence.maxValidityDays": "settings.key=max_validity_days.approved.value"
+   },
+   "read": "/api/privacy/proxy/evidence/settings",
+   "write": {
+    "path": "/api/privacy/proxy/evidence/settings/max_validity_days",
+    "command": true,
+    "secondPerson": true,
+    "mayPath": "canPropose",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Longest validity of issued consent and privacy attestations (days)",
+      "labelFr": "Validité maximale des attestations de consentement et de confidentialité émises (jours)",
+      "type": "integer",
+      "currentPath": "settings.key=max_validity_days.approved.value",
+      "required": true,
+      "min": 1,
+      "max": 3650
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m27.evidence.issuers": "settings.key=issuers.approved.value"
+   },
+   "read": "/api/operations/proxy/M27/authority-evidence/settings",
+   "write": {
+    "path": "/api/operations/proxy/M27/authority-evidence/settings/issuers",
+    "command": true,
+    "secondPerson": true,
+    "mayPath": "canPropose",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Authorities accepted as issuers of mortuary death, identity, custody and release evidence",
+      "labelFr": "Autorités acceptées comme émettrices des preuves de décès, d'identité, de garde et de remise de la morgue",
+      "type": "list",
+      "currentPath": "settings.key=issuers.approved.value",
+      "required": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m27.evidence.maxValidityDays": "settings.key=max_validity_days.approved.value"
+   },
+   "read": "/api/operations/proxy/M27/authority-evidence/settings",
+   "write": {
+    "path": "/api/operations/proxy/M27/authority-evidence/settings/max_validity_days",
+    "command": true,
+    "secondPerson": true,
+    "mayPath": "canPropose",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Longest validity of issued mortuary death, identity, custody and release evidence (days)",
+      "labelFr": "Validité maximale des preuves de décès, d'identité, de garde et de remise de la morgue émises (jours)",
+      "type": "integer",
+      "currentPath": "settings.key=max_validity_days.approved.value",
+      "required": true,
+      "min": 1,
+      "max": 3650
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m18.portalOpen": "key=m18\\.portalOpen.value"
+   },
+   "read": "/api/patient-portal/proxy/admin/settings",
+   "write": {
+    "path": "/api/patient-portal/proxy/admin/settings/changes",
+    "secondPerson": true,
+    "fixed": {
+     "key": "m18.portalOpen"
+    },
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Patient portal open to patients",
+      "labelFr": "Portail ouvert aux patients",
+      "type": "boolean",
+      "currentPath": "key=m18\\.portalOpen.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 500
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m18.resultsReleaseHours": "key=m18\\.resultsReleaseHours.value"
+   },
+   "read": "/api/patient-portal/proxy/admin/settings",
+   "write": {
+    "path": "/api/patient-portal/proxy/admin/settings/changes",
+    "secondPerson": true,
+    "fixed": {
+     "key": "m18.resultsReleaseHours"
+    },
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Release results to patients after (hours)",
+      "labelFr": "Publier les résultats aux patients après (heures)",
+      "type": "integer",
+      "currentPath": "key=m18\\.resultsReleaseHours.value",
+      "required": true,
+      "min": 0,
+      "max": 720
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 500
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m18.patientAppointmentRequests": "key=m18\\.patientAppointmentRequests.value"
+   },
+   "read": "/api/patient-portal/proxy/admin/settings",
+   "write": {
+    "path": "/api/patient-portal/proxy/admin/settings/changes",
+    "secondPerson": true,
+    "fixed": {
+     "key": "m18.patientAppointmentRequests"
+    },
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Patients may ask for appointments",
+      "labelFr": "Les patients peuvent demander un rendez-vous",
+      "type": "boolean",
+      "currentPath": "key=m18\\.patientAppointmentRequests.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 500
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m28.feed.runIntervalSeconds": "runIntervalSeconds",
+    "m28.feed.overlapMinutes": "overlapMinutes",
+    "m28.feed.batchSize": "batchSize",
+    "m28.feed.maxPages": "maxPages"
+   },
+   "read": "/api/analytics/proxy/feed-settings",
+   "write": {
+    "path": "/api/analytics/proxy/feed-settings",
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "runIntervalSeconds",
+      "labelEn": "Report data feed interval (seconds)",
+      "labelFr": "Intervalle du flux de rapports (secondes)",
+      "type": "integer",
+      "required": true,
+      "min": 10,
+      "max": 3600
+     },
+     {
+      "name": "overlapMinutes",
+      "labelEn": "Report data reread window (minutes)",
+      "labelFr": "Fenêtre de relecture des données (minutes)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 1440
+     },
+     {
+      "name": "batchSize",
+      "labelEn": "Events per request of the report feed",
+      "labelFr": "Événements par requête du flux de rapports",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 500
+     },
+     {
+      "name": "maxPages",
+      "labelEn": "Requests per pass of the report feed",
+      "labelFr": "Requêtes par passage du flux de rapports",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 1000
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m13.facilityTimeZone": "timeZone",
+    "m18.facilityTimeZone": "timeZone",
+    "m24.facilityTimeZone": "timeZone"
+   },
+   "read": "/api/scheduling/proxy/facility/settings",
+   "write": {
+    "path": "/api/scheduling/proxy/facility/settings",
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "timeZone",
+      "labelEn": "IANA time zone, for example Africa/Douala",
+      "labelFr": "Fuseau horaire IANA, par exemple Africa/Douala",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 64
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "emergency.observation_beds": "settings.observationBeds",
+    "emergency.arrival_modes": "settings.arrivalModes",
+    "emergency.common_concerns": "settings.commonConcerns",
+    "emergency.pre_alert_max_minutes": "settings.preAlertMaxMinutes",
+    "emergency.settings_two_person": "settings.twoPerson",
+    "emergency.observation_review_minutes": "settings.observationReviewMinutes"
+   },
+   "read": "/api/clinical/triage/emergency/settings",
+   "write": {
+    "path": "/api/clinical/triage/emergency/settings",
+    "command": true,
+    "versionFrom": "settings.version",
+    "secondPersonFrom": "settings.twoPerson",
+    "fields": [
+     {
+      "name": "observationBeds",
+      "labelEn": "Emergency observation beds (labels)",
+      "labelFr": "Lits d’observation des urgences (libellés)",
+      "type": "lines",
+      "currentPath": "settings.observationBeds"
+     },
+     {
+      "name": "arrivalModes",
+      "labelEn": "Emergency arrival modes (codes)",
+      "labelFr": "Modes d’arrivée aux urgences (codes)",
+      "type": "lines",
+      "currentPath": "settings.arrivalModes",
+      "required": true
+     },
+     {
+      "name": "commonConcerns",
+      "labelEn": "Common presenting concerns offered at arrival",
+      "labelFr": "Motifs courants proposés à l’arrivée",
+      "type": "lines",
+      "currentPath": "settings.commonConcerns"
+     },
+     {
+      "name": "preAlertMaxMinutes",
+      "labelEn": "Longest ambulance pre-alert delay (minutes)",
+      "labelFr": "Délai maximal d’une pré-alerte ambulance (minutes)",
+      "type": "integer",
+      "currentPath": "settings.preAlertMaxMinutes",
+      "required": true,
+      "min": 1,
+      "max": 1440
+     },
+     {
+      "name": "twoPerson",
+      "labelEn": "Emergency settings changes need a second person",
+      "labelFr": "Les modifications des réglages des urgences exigent une deuxième personne",
+      "type": "boolean",
+      "currentPath": "settings.twoPerson"
+     },
+     {
+      "name": "observationReviewMinutes",
+      "labelEn": "Next observation review after (minutes)",
+      "labelFr": "Prochaine revue d’observation après (minutes)",
+      "type": "integer",
+      "currentPath": "settings.observationReviewMinutes",
+      "required": true,
+      "min": 5,
+      "max": 1440
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason",
+      "labelFr": "Motif",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ],
+      "optionLabels": {
+       "HOSPITAL_POLICY": [
+        "Hospital policy",
+        "Politique de l’hôpital"
+       ],
+       "STAFFING": [
+        "Staffing",
+        "Effectifs"
+       ],
+       "SAFETY_REVIEW": [
+        "Safety review",
+        "Revue de sécurité"
+       ],
+       "CORRECTION": [
+        "Correction of an error",
+        "Correction d’une erreur"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m31.branding.nameEn": "print.branding.nameEn",
+    "m31.branding.nameFr": "print.branding.nameFr",
+    "m31.branding.address": "print.branding.address",
+    "m31.branding.contact": "print.branding.contact",
+    "m31.branding.footerEn": "print.branding.footerEn",
+    "m31.branding.footerFr": "print.branding.footerFr",
+    "m31.printReopenMinutes": "print.reopenMinutes"
+   },
+   "read": "/api/operations/proxy/M31/signing-settings",
+   "write": {
+    "path": "/api/operations/proxy/M31/print-settings",
+    "command": true,
+    "versionFrom": "printVersion",
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "settings.branding.nameEn",
+      "labelEn": "Hospital name (English)",
+      "labelFr": "Nom de l'hôpital (anglais)",
+      "type": "text",
+      "currentPath": "print.branding.nameEn",
+      "max": 300,
+      "sendEmpty": true
+     },
+     {
+      "name": "settings.branding.nameFr",
+      "labelEn": "Hospital name (French)",
+      "labelFr": "Nom de l'hôpital (français)",
+      "type": "text",
+      "currentPath": "print.branding.nameFr",
+      "max": 300,
+      "sendEmpty": true
+     },
+     {
+      "name": "settings.branding.address",
+      "labelEn": "Address",
+      "labelFr": "Adresse",
+      "type": "text",
+      "currentPath": "print.branding.address",
+      "max": 300,
+      "sendEmpty": true
+     },
+     {
+      "name": "settings.branding.contact",
+      "labelEn": "Contact",
+      "labelFr": "Contact",
+      "type": "text",
+      "currentPath": "print.branding.contact",
+      "max": 300,
+      "sendEmpty": true
+     },
+     {
+      "name": "settings.branding.footerEn",
+      "labelEn": "Footer (English)",
+      "labelFr": "Pied de page (anglais)",
+      "type": "text",
+      "currentPath": "print.branding.footerEn",
+      "max": 300,
+      "sendEmpty": true
+     },
+     {
+      "name": "settings.branding.footerFr",
+      "labelEn": "Footer (French)",
+      "labelFr": "Pied de page (français)",
+      "type": "text",
+      "currentPath": "print.branding.footerFr",
+      "max": 300,
+      "sendEmpty": true
+     },
+     {
+      "name": "settings.reopenMinutes",
+      "labelEn": "Minutes in which a recorded print can be shown again",
+      "labelFr": "Minutes pendant lesquelles une impression enregistrée peut être réaffichée",
+      "type": "integer",
+      "currentPath": "print.reopenMinutes",
+      "required": true,
+      "min": 1,
+      "max": 60
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m37.settings": null
+   },
+   "read": "/api/operations/proxy/connectors/M37/settings",
+   "write": {
+    "path": "/api/operations/proxy/connectors/M37/settings",
+    "method": "PUT",
+    "versionFrom": "revision",
+    "versionName": "expectedRevision",
+    "fields": [
+     {
+      "name": "internalEnabled",
+      "labelEn": "Messages inside Medicuria",
+      "labelFr": "Messages dans Medicuria",
+      "type": "boolean",
+      "currentPath": "internal"
+     },
+     {
+      "name": "emailEnabled",
+      "labelEn": "E-mail",
+      "labelFr": "E-mail",
+      "type": "boolean",
+      "currentPath": "email"
+     },
+     {
+      "name": "smsEnabled",
+      "labelEn": "Text messages (SMS)",
+      "labelFr": "SMS",
+      "type": "boolean",
+      "currentPath": "sms"
+     },
+     {
+      "name": "pushEnabled",
+      "labelEn": "Phone notifications",
+      "labelFr": "Notifications sur téléphone",
+      "type": "boolean",
+      "currentPath": "push"
+     },
+     {
+      "name": "defaultLocale",
+      "labelEn": "Language of messages",
+      "labelFr": "Langue des messages",
+      "type": "select",
+      "required": true,
+      "options": [
+       "en",
+       "fr"
+      ],
+      "currentPath": "locale"
+     },
+     {
+      "name": "ackWindowMinutes",
+      "labelEn": "Minutes to acknowledge a critical message",
+      "labelFr": "Minutes pour accuser réception d’un message critique",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 1440,
+      "currentPath": "ack"
+     },
+     {
+      "name": "receiptWaitMinutes",
+      "labelEn": "Minutes to wait for a delivery receipt",
+      "labelFr": "Minutes d’attente d’un accusé de remise",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 240,
+      "currentPath": "receipt"
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m37.facilityPerMinute": "facilityPerMinute",
+    "m37.recipientPerMinute": "recipientPerMinute",
+    "m37.reservePercent": "reservePercent",
+    "m37.routineSeverities": "routineSeverities"
+   },
+   "read": "/api/operations/proxy/connectors/M37/limits",
+   "write": {
+    "path": "/api/operations/proxy/connectors/M37/limits",
+    "method": "PUT",
+    "versionFrom": "revision",
+    "versionName": "expectedRevision",
+    "fields": [
+     {
+      "name": "facilityPerMinute",
+      "labelEn": "Messages per minute, whole hospital",
+      "labelFr": "Messages par minute, tout l'hôpital",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 100000
+     },
+     {
+      "name": "recipientPerMinute",
+      "labelEn": "Messages per minute, one receiver",
+      "labelFr": "Messages par minute, un destinataire",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 60
+     },
+     {
+      "name": "reservePercent",
+      "labelEn": "Kept for urgent messages (percent)",
+      "labelFr": "Gardé pour les messages urgents (pour cent)",
+      "type": "integer",
+      "required": true,
+      "min": 5,
+      "max": 50
+     },
+     {
+      "name": "routineSeverities",
+      "labelEn": "Routine severities",
+      "labelFr": "Gravités courantes",
+      "type": "list",
+      "sendEmpty": true
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m37.providerShare": "perMinute"
+   },
+   "read": "/api/operations/proxy/connectors/M37/allocation",
+   "write": {
+    "path": "/api/operations/proxy/connectors/M37/allocation",
+    "method": "PUT",
+    "versionFrom": "revision",
+    "versionName": "expectedRevision",
+    "fields": [
+     {
+      "name": "perMinute",
+      "labelEn": "Share of the provider account (messages per minute)",
+      "labelFr": "Part du compte fournisseur (messages par minute)",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 100000
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m37.emergencyAlertRole": "roleKey"
+   },
+   "read": "/api/operations/proxy/connectors/M37/settings/emergency-alert-role",
+   "write": {
+    "path": "/api/operations/proxy/connectors/M37/settings/emergency-alert-role",
+    "method": "PUT",
+    "versionFrom": "revision",
+    "versionName": "expectedRevision",
+    "fields": [
+     {
+      "name": "roleKey",
+      "labelEn": "Role reached by the front desk's \"Alert emergency nurse\" button",
+      "labelFr": "Rôle joint par le bouton « Alerter l’infirmier des urgences » de l’accueil",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 64
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m37.doctorOnDutyRole": "roleKey"
+   },
+   "read": "/api/operations/proxy/connectors/M37/settings/doctor-on-duty-role",
+   "write": {
+    "path": "/api/operations/proxy/connectors/M37/settings/doctor-on-duty-role",
+    "method": "PUT",
+    "versionFrom": "revision",
+    "versionName": "expectedRevision",
+    "fields": [
+     {
+      "name": "roleKey",
+      "labelEn": "Role reached by a ward nurse's Escalate when the patient has no open observation alert",
+      "labelFr": "Rôle joint par « Alerter » d’un infirmier du service quand le patient n’a pas d’alerte de constantes ouverte",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 64
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m37.criticalAcknowledgementNote": "rule"
+   },
+   "read": "/api/operations/proxy/connectors/M37/settings/critical-acknowledgement-note",
+   "write": {
+    "path": "/api/operations/proxy/connectors/M37/settings/critical-acknowledgement-note",
+    "method": "PUT",
+    "versionFrom": "revision",
+    "versionName": "expectedRevision",
+    "fields": [
+     {
+      "name": "rule",
+      "labelEn": "Note needed to acknowledge a critical notification",
+      "labelFr": "Note exigée pour acquitter une notification critique",
+      "type": "select",
+      "required": true,
+      "options": [
+       "FORM",
+       "ALWAYS",
+       "OFF"
+      ],
+      "optionLabels": {
+       "FORM": [
+        "When the form asks for one",
+        "Quand le formulaire en demande une"
+       ],
+       "ALWAYS": [
+        "Always",
+        "Toujours"
+       ],
+       "OFF": [
+        "Never",
+        "Jamais"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m37.urgentAlertJobs": "jobs"
+   },
+   "read": "/api/operations/proxy/connectors/M37/settings/urgent-alert-receivers",
+   "write": {
+    "path": "/api/operations/proxy/connectors/M37/settings/urgent-alert-receivers",
+    "method": "PUT",
+    "versionFrom": "revision",
+    "versionName": "expectedRevision",
+    "fields": [
+     {
+      "name": "jobs",
+      "labelEn": "Jobs whose holders receive every urgent clinical alert",
+      "labelFr": "Postes dont les titulaires reçoivent chaque alerte clinique urgente",
+      "type": "list",
+      "required": true
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m33.screenLock.idleMinutes": "values.lock"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.lock",
+      "labelEn": "Minutes without use before the screen locks itself",
+      "labelFr": "Minutes sans utilisation avant le verrouillage automatique de l'écran",
+      "type": "integer",
+      "currentPath": "values.lock",
+      "required": true,
+      "min": 1,
+      "max": 120,
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m33.screenLock.unlockTries": "values.unl"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.unl",
+      "labelEn": "Wrong PINs at the lock screen before signing in again",
+      "labelFr": "Codes PIN erronés à l'écran verrouillé avant une nouvelle connexion",
+      "type": "integer",
+      "currentPath": "values.unl",
+      "required": true,
+      "min": 1,
+      "max": 10,
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m33.recovery.codeMinutes": "values.rcm"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.rcm",
+      "labelEn": "Minutes an account-recovery code works",
+      "labelFr": "Minutes pendant lesquelles un code de récupération de compte est valable",
+      "type": "integer",
+      "currentPath": "values.rcm",
+      "required": true,
+      "min": 5,
+      "max": 60,
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m33.recovery.supervisorIssues": "values.rcs"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.rcs",
+      "labelEn": "A supervisor may issue an account-recovery code",
+      "labelFr": "Un responsable peut délivrer un code de récupération de compte",
+      "type": "boolean",
+      "currentPath": "values.rcs",
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m33.recovery.itDeskIssues": "values.rci"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.rci",
+      "labelEn": "The IT desk may issue an account-recovery code",
+      "labelFr": "Le service informatique peut délivrer un code de récupération de compte",
+      "type": "boolean",
+      "currentPath": "values.rci",
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m33.emergencyAccess.pinRecheck": "values.epr"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.epr",
+      "labelEn": "Ask for the PIN again before emergency access",
+      "labelFr": "Redemander le code PIN avant un accès d'urgence",
+      "type": "boolean",
+      "currentPath": "values.epr",
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "identity.settings_second_person_required": "values.sp"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.sp",
+      "labelEn": "A settings change needs a second person",
+      "labelFr": "Un changement de paramètres exige une seconde personne",
+      "type": "boolean",
+      "currentPath": "values.sp",
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m33.adminSettings.emergencyAccessMinutes": "values.ema"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.ema",
+      "labelEn": "How long an emergency access lasts (minutes)",
+      "labelFr": "Durée d'un accès d'urgence (minutes)",
+      "type": "integer",
+      "currentPath": "values.ema",
+      "required": true,
+      "min": 5,
+      "max": 1440,
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m33.adminSettings.accessReviewMonths": "values.rev"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.rev",
+      "labelEn": "Review all access every (months)",
+      "labelFr": "Revue de tous les accès tous les (mois)",
+      "type": "integer",
+      "currentPath": "values.rev",
+      "required": true,
+      "min": 1,
+      "max": 24,
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m33.adminSettings.defaultLanguage": "values.lang"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.lang",
+      "labelEn": "Default language",
+      "labelFr": "Langue par défaut",
+      "type": "select",
+      "currentPath": "values.lang",
+      "asText": true,
+      "required": true,
+      "options": [
+       "fr",
+       "en"
+      ]
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m33.adminSettings.timeZone": "values.tz"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.tz",
+      "labelEn": "Hospital time zone",
+      "labelFr": "Fuseau horaire de l'hôpital",
+      "type": "text",
+      "currentPath": "values.tz",
+      "asText": true,
+      "required": true,
+      "min": 3,
+      "max": 64
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m33.session.maxHours": "values.hrs"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.hrs",
+      "labelEn": "Hours after a sign-in when the person must sign in again",
+      "labelFr": "Heures après une connexion au bout desquelles la personne doit se reconnecter",
+      "type": "integer",
+      "currentPath": "values.hrs",
+      "required": true,
+      "min": 1,
+      "max": 24,
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m33.staff.oneTimePasswordHours": "values.otp"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.otp",
+      "labelEn": "Hours a one-time password for the first sign-in works",
+      "labelFr": "Heures pendant lesquelles un mot de passe à usage unique de première connexion est valable",
+      "type": "integer",
+      "currentPath": "values.otp",
+      "required": true,
+      "min": 1,
+      "max": 336,
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m33.staff.accountIdPrefix": "values.pfx"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.pfx",
+      "labelEn": "Letters before the staff IDs given by the sign-in service",
+      "labelFr": "Lettres placées avant les matricules attribués par le service de connexion",
+      "type": "text",
+      "currentPath": "values.pfx",
+      "asText": true,
+      "required": true,
+      "min": 2,
+      "max": 6
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m33.staff.accountApprover": "values.appr"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.appr",
+      "labelEn": "Who approves staff accounts",
+      "labelFr": "Qui approuve les comptes du personnel",
+      "type": "select",
+      "currentPath": "values.appr",
+      "asText": true,
+      "required": true,
+      "options": [
+       "HUMAN_RESOURCES",
+       "SECOND_ADMINISTRATOR"
+      ],
+      "optionLabels": {
+       "HUMAN_RESOURCES": [
+        "Human resources",
+        "Ressources humaines"
+       ],
+       "SECOND_ADMINISTRATOR": [
+        "A second administrator",
+        "Un second administrateur"
+       ]
+      }
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  }
+ ],
+ "pages": [
+  {
+   "settings": [
+    "m04.wards.taskRules"
+   ],
+   "file": "apps/web/components/wards-maternity/InpatientRecord.tsx",
+   "text": "ward-task-rules"
+  },
+  {
+   "settings": [
+    "m04.wardFloor",
+    "m04.wardWing",
+    "m04.wardNumber"
+   ],
+   "file": "apps/web/components/beds/WardSetupPanel.tsx",
+   "text": "ward-details/"
+  },
+  {
+   "settings": [
+    "m04.wardRoundFrequencyHours"
+   ],
+   "file": "apps/web/components/beds/WardSetupPanel.tsx",
+   "text": "round-frequency/"
+  },
+  {
+   "settings": [
+    "m01.registration.defaultAttributeCodes"
+   ],
+   "file": "apps/web/components/registry/PatientAttributes.tsx",
+   "text": "attribute-code-defaults"
+  },
+  {
+   "settings": [
+    "m01.identityProof.verifiedDays",
+    "m01.identityProof.provisionalDays",
+    "m01.identityProof.presentMinutes",
+    "m01.identityProof.intakeMinutes",
+    "m01.identityProof.verifiedPurposes",
+    "m01.identityProof.evidenceKinds",
+    "m01.identityProof.documentTypes",
+    "m01.identityProof.registrarMayProve"
+   ],
+   "file": "apps/web/components/registry/IdentityProofSettings.tsx",
+   "text": "identity-proof-settings"
+  },
+  {
+   "settings": [
+    "m03.acuityPolicy"
+   ],
+   "file": "apps/web/components/triage/AcuityPolicyGovernance.tsx",
+   "text": "acuity-policy"
+  },
+  {
+   "settings": [
+    "m06.observationPolicy"
+   ],
+   "file": "apps/web/components/observations/ObservationGovernance.tsx",
+   "text": "observation-governance/policies"
+  },
+  {
+   "settings": [
+    "m09.administration.sites",
+    "m09.witness.bedsidePin",
+    "m09.administrationPolicy",
+    "m07.safetyConfig"
+   ],
+   "file": "apps/web/components/clinical/GovernedConfigPanel.tsx",
+   "text": "/api/"
+  },
+  {
+   "settings": [
+    "m08.ruleAndReleasePolicy"
+   ],
+   "file": "apps/web/components/medication/MedicationSettings.tsx",
+   "text": "configPropose"
+  },
+  {
+   "settings": [
+    "m13.governedConfig",
+    "m13.counselling.requiredFor",
+    "m13.counselling.blocksHandover",
+    "m13.queue.prescriptionGroupMinutes",
+    "m13.dispensing.partialReasonRequired",
+    "m13.dispensing.partialReasons",
+    "m13.dispensing.medicinesWaitForPayment",
+    "m13.dispensing.secondCheckScope",
+    "m13.dispensing.technicianMayDispense",
+    "m13.dispensing.substitutionSecondPerson",
+    "m13.dispensing.recipientNameRequired",
+    "m13.dispensing.notSuppliedReasons",
+    "m13.dispensing.returnDefault",
+    "m13.dispensing.quarantinePlaces"
+   ],
+   "file": "apps/web/components/pharmacy/PharmacySettings.tsx",
+   "text": "config/"
+  },
+  {
+   "settings": [
+    "m12.pacs.worklistStationAeTitles",
+    "m12.pacs.viewerUrl",
+    "m12.pacs.dicomwebUrl",
+    "m12.pacs.patientIdIssuer",
+    "m12.pacs.launchSeconds",
+    "m12.pacs.sessionSeconds",
+    "m12.pacs.worklistUrl",
+    "m12.pacs.worklistZone"
+   ],
+   "file": "apps/web/components/imaging/ImagingCommissioning.tsx",
+   "text": "pacs-connections"
+  },
+  {
+   "settings": [
+    "m02.staffResourceMap"
+   ],
+   "file": "apps/web/components/scheduling/RosterPanel.tsx",
+   "text": "staff-resources"
+  },
+  {
+   "settings": [
+    "m15.storage",
+    "m15.compat",
+    "m15.screening"
+   ],
+   "file": "apps/web/components/blood-bank/BloodPolicySettings.tsx",
+   "text": "policy-proposals"
+  },
+  {
+   "settings": [
+    "m17.packagesAndPathways"
+   ],
+   "file": "apps/web/components/specialty/SpecialtyWorkbench.tsx",
+   "text": "\"config"
+  },
+  {
+   "settings": [
+    "m19.charge-codes",
+    "m19.currencies",
+    "m19.ledger-accounts",
+    "m19.system-accounts",
+    "m19.tariff-prices",
+    "m19.tax-rates",
+    "m19.tender-types",
+    "m19.clearancePolicy.routineCheck",
+    "m19.clearancePolicy.acceptInsurance",
+    "m19.clearancePolicy.acceptCredit",
+    "m19.clearancePolicy.acceptExemption",
+    "m19.clearancePolicy.maxCoverageDays",
+    "m19.clearancePolicy.creditCurrency",
+    "m19.clearancePolicy.maxCreditMinor"
+   ],
+   "file": "apps/web/components/billing-and-cashier/cx/Setup.tsx",
+   "text": "config/"
+  },
+  {
+   "settings": [
+    "m20.payerRules"
+   ],
+   "file": "apps/web/components/billing-and-cashier/cx/Insurance.tsx",
+   "text": "rule"
+  },
+  {
+   "settings": [
+    "m21.codeSets"
+   ],
+   "file": "apps/web/components/ProcurementGovernancePanel.tsx",
+   "text": "code-sets"
+  },
+  {
+   "settings": [
+    "m21.procurementPolicy"
+   ],
+   "file": "apps/web/components/ProcurementGovernancePanel.tsx",
+   "text": "BASE+\"policy\""
+  },
+  {
+   "settings": [
+    "m22.reorderLevels"
+   ],
+   "file": "apps/web/components/StoresControlPanel.tsx",
+   "text": "reorder-level"
+  },
+  {
+   "settings": [
+    "m23.maintenancePolicy"
+   ],
+   "file": "apps/web/components/maintenance/MaintenancePanel.tsx",
+   "text": "policies"
+  },
+  {
+   "settings": [
+    "m24.payrollRuleSets"
+   ],
+   "file": "apps/web/components/hr/pay/Deductions.tsx",
+   "text": "rule-sets"
+  },
+  {
+   "settings": [
+    "m24.shiftTemplates"
+   ],
+   "file": "apps/web/components/hr/Roster.tsx",
+   "text": "shift-templates"
+  },
+  {
+   "settings": [
+    "m28.suppressionPolicies"
+   ],
+   "file": "apps/web/components/analytics/SuppressionPolicies.tsx",
+   "text": "suppression-policies"
+  },
+  {
+   "settings": [
+    "m31.retentionCatalogue"
+   ],
+   "file": "apps/web/components/forms-and-documents/RetentionCatalogueForm.tsx",
+   "text": "RETENTION_CODE"
+  },
+  {
+   "settings": [
+    "m31.templateDefinitions"
+   ],
+   "file": "apps/web/components/forms-and-documents/TemplateDesigner.tsx",
+   "text": "/definition"
+  },
+  {
+   "settings": [
+    "m31.keyRevocationReasons",
+    "m31.signatureRevocationReasons",
+    "m31.dischargeSummaryTitles",
+    "m31.nativeProvider",
+    "m31.externalProvider",
+    "m31.keyDaysMax",
+    "m31.operativePrivileges",
+    "m31.documentRules"
+   ],
+   "file": "apps/web/components/signing/SigningSettings.tsx",
+   "text": "M31/signing-settings"
+  },
+  {
+   "settings": [
+    "m32.retentionPolicies"
+   ],
+   "file": "apps/web/components/privacy/GovernancePanels.tsx",
+   "text": "retention-policies"
+  },
+  {
+   "settings": [
+    "m33.roleProfiles"
+   ],
+   "file": "apps/web/components/identity-and-access/GrantAdminWorkbench.tsx",
+   "text": "profile"
+  },
+  {
+   "settings": [
+    "m36.facilityPolicy"
+   ],
+   "file": "apps/web/components/devices-and-gateways/M36Workbench.tsx",
+   "text": "policy"
+  },
+  {
+   "settings": [
+    "m37.templates"
+   ],
+   "file": "apps/web/components/notifications/NotificationWorkbench.tsx",
+   "text": "connectors/M37/templates"
+  },
+  {
+   "settings": [
+    "m37.roleRecipients",
+    "m37.roleEscalationTarget"
+   ],
+   "file": "apps/web/components/notifications/RoleRoutes.tsx",
+   "text": "role-routes"
+  },
+  {
+   "settings": [
+    "m37.escalationJobs",
+    "m37.doctorAlertJobs"
+   ],
+   "file": "apps/web/components/notifications/AlertCover.tsx",
+   "text": "settings/alert-cover"
+  },
+  {
+   "settings": [
+    "m40.backupPolicies"
+   ],
+   "file": "apps/web/components/reliability/Posture.tsx",
+   "text": "backup-policies"
+  }
+ ],
+ "installation": {
+  "m03.payment.whenBillingDoesNotAnswer": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_M03_BILLING_NOT_ANSWERING on the clinical service. It applies when that service restarts.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_M03_BILLING_NOT_ANSWERING sur le service clinique. Il s’applique au redémarrage de ce service."
+  },
+  "m10.tasks.reminderSweepSeconds": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_M10_REMINDER_SWEEP_SECONDS on the clinical service. It applies when that service restarts.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_M10_REMINDER_SWEEP_SECONDS sur le service clinique. Il s’applique au redémarrage de ce service."
+  },
+  "handOffs.lateAfterMinutes": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_HAND_OFF_LATE_MINUTES on the clinical and pharmacy services. It applies when that service restarts.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_HAND_OFF_LATE_MINUTES sur les services clinique et pharmacie. Il s’applique au redémarrage de ce service."
+  },
+  "m18.deathClosesAccess": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_PORTAL_SETTING_DEATH_CLOSES_ACCESS on the patient portal service. It applies when that service restarts.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_PORTAL_SETTING_DEATH_CLOSES_ACCESS sur le service du portail patient. Il s’applique au redémarrage de ce service."
+  },
+  "m18.phonePayments": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_PORTAL_SETTING_PHONE_PAYMENTS on the patient portal service. It applies when that service restarts.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_PORTAL_SETTING_PHONE_PAYMENTS sur le service du portail patient. Il s’applique au redémarrage de ce service."
+  },
+  "m13.handover.witnessJobs": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_SIGNIN_PHARMACY_WITNESS_JOBS on the sign-in service. It applies when that service restarts.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_SIGNIN_PHARMACY_WITNESS_JOBS sur le service de connexion. Il s’applique au redémarrage de ce service."
+  },
+  "m17.specialty.restrictedPackages": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_SPECIALTY_RESTRICTED_PACKAGES on the specialty service. It applies when that service restarts.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_SPECIALTY_RESTRICTED_PACKAGES sur le service des spécialités. Il s’applique au redémarrage de ce service."
+  },
+  "billing.eventReceiverHosts": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_M19_RELAY_ALLOWED_HOSTS on the operations service. It applies when that service restarts.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_M19_RELAY_ALLOWED_HOSTS sur le service des opérations. Il s’applique au redémarrage de ce service."
+  },
+  "m29.display.pageSize": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_DISPLAY_SIZE on the web server. It applies when that service restarts.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_DISPLAY_SIZE sur le serveur web. Il s’applique au redémarrage de ce service."
+  },
+  "privacy.clinicalConsentCheck": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_CLINICAL_CONSENT_CHECK on the clinical service. It applies when that service restarts.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_CLINICAL_CONSENT_CHECK sur le service clinique. Il s’applique au redémarrage de ce service."
+  },
+  "privacy.noticeText": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_PRIVACY_NOTICE_EN, MEDICURIA_PRIVACY_NOTICE_FR, MEDICURIA_PRIVACY_NOTICE_VERSION on the web server. It applies when that service restarts.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_PRIVACY_NOTICE_EN, MEDICURIA_PRIVACY_NOTICE_FR, MEDICURIA_PRIVACY_NOTICE_VERSION sur le serveur web. Il s’applique au redémarrage de ce service."
+  },
+  "m33.signin.oneClickFor": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_DEMO_LOGIN_FOR on the web server and the sign-in issuer. It applies when that service restarts.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_DEMO_LOGIN_FOR sur le serveur web et l’émetteur de connexion. Il s’applique au redémarrage de ce service."
+  },
+  "m33.signin.triesPerMinutePerAddress": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE on the sign-in service. It applies when that service restarts.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE sur le service de connexion. Il s’applique au redémarrage de ce service."
+  },
+  "m34.audit.deliveriesPerSecond": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_AUDIT_RELAY_DELIVERIES_PER_SECOND on the audit relay. It applies when that service restarts.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_AUDIT_RELAY_DELIVERIES_PER_SECOND sur le relais d’audit. Il s’applique au redémarrage de ce service."
+  },
+  "m34.audit.departmentMaxAgeHours": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_AUDIT_DEPARTMENT_MAX_AGE_HOURS on the audit service. It applies when that service restarts.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_AUDIT_DEPARTMENT_MAX_AGE_HOURS sur le service d’audit. Il s’applique au redémarrage de ce service."
+  },
+  "web.staffAppDownload": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_STAFF_APP_URL on the web server. It applies when that service restarts.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_STAFF_APP_URL sur le serveur web. Il s’applique au redémarrage de ce service."
+  },
+  "m34.audit.localSealing": {
+   "en": "Set by the installer in the audit database, with a reason: it protects the audit record, so no page can switch it off.",
+   "fr": "Défini par l’installateur dans la base d’audit, avec un motif : il protège le journal d’audit, donc aucune page ne peut le désactiver."
+  },
+  "m33.emergencyAccess.requestJobs": {
+   "en": "Set by the installer in the identity database, one row for each job. No page changes it yet.",
+   "fr": "Défini par l’installateur dans la base des identités, une ligne par fonction. Aucune page ne le modifie pour l’instant."
+  },
+  "m33.emergencyAccess.reviewHours": {
+   "en": "Set by the installer in the identity database. No page changes it yet.",
+   "fr": "Défini par l’installateur dans la base des identités. Aucune page ne le modifie pour l’instant."
+  },
+  "mobile.outsideUpdates": {
+   "en": "Chosen when the phone app is built (APP_OUTSIDE_UPDATES). An installed app changes only with a new version.",
+   "fr": "Choisi à la fabrication de l’application mobile (APP_OUTSIDE_UPDATES). Une application installée ne change qu’avec une nouvelle version."
+  },
+  "mobile.pausedForm.ttlHours": {
+   "en": "Fixed at 12 hours in this version of the staff app. It changes only with a new version of the app.",
+   "fr": "Fixé à 12 heures dans cette version de l’application du personnel. Il ne change qu’avec une nouvelle version de l’application."
+  },
+  "m37.callbackKeys": {
+   "en": "Kept in the server's secret store and changed there by the server's administrator. This page only says whether the keys are set.",
+   "fr": "Conservées dans le coffre de secrets du serveur et modifiées là par l’administrateur du serveur. Cette page dit seulement si elles sont définies."
+  },
+  "m40.server.secondBackupPlace": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_BACKUP_NETWORK_DIR or MEDICURIA_BACKUP_OFFSITE_DIR, a folder of the server.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_BACKUP_NETWORK_DIR ou MEDICURIA_BACKUP_OFFSITE_DIR, un dossier du serveur."
+  },
+  "m40.server.restartHungPerHour": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_RESTART_HUNG_MAX, in the server's own restart check.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_RESTART_HUNG_MAX, dans le contrôle de redémarrage du serveur."
+  },
+  "m40.server.memoryLimits": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_MEMORY_LIMITS, when the services are started.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_MEMORY_LIMITS, au démarrage des services."
+  }
+ },
+ "safety": [
+  "theatre_readiness_check",
+  "theatre_team_before_entry",
+  "theatre_first_count_before_incision",
+  "theatre_medicine_allergy_tick",
+  "cssd_daily_test_required",
+  "lab.qcStopOnFail",
+  "m04.wards.isolationWarning",
+  "m04.wards.cleanBeforeReuse",
+  "m03.triage.reassessmentAlert",
+  "m03.emergency.arrivalAlert",
+  "workflowRules.prescription.allergies_read_before_signing",
+  "workflowRules.medication.manual_dose_second_person",
+  "refuse_unfit_vehicle",
+  "m33.emergencyAccess.pinRecheck"
+ ]
+}

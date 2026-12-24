@@ -8,7 +8,9 @@
 import {useEffect,useState,type ReactNode} from "react";
 import Link from "next/link";
 import {ChevronLeft,ChevronRight,Eye,type LucideIcon} from "lucide-react";
-import {call,type Result} from "../../../lib/hr/client";
+import {WordIcon} from "../../ui/WordIcon";
+import {type Result} from "../../../lib/hr/client";
+import {readMyWorkday} from "../../../lib/hr/my-workday";
 import {showTime} from "../../../lib/facility-profile";
 import {StateMessage} from "../kit/index";
 import {listClass,ofText} from "../../nursing/NurseKit";
@@ -25,37 +27,37 @@ export type MoreView=typeof MORE_VIEWS[number];
 export const MORE_TEXT={
  en:{back:"Back",
   workday:"My workday",workdaySub:"Your day in one place",onDuty:"On duty",stillOpen:"Still open",today:"Today",askLeave:"Ask for leave or a swap",workOpen:"Work still open",
-  openWords:"{t} tasks · {d} medicine doses · {h} handover",noShift:"No shift is published for you today.",shiftLoading:"Loading your shift…",shiftDenied:"Your account cannot read a linked staff record here.",
-  shiftFailed:"Your shift could not be loaded.",dayNotYet:"No plan of your day (rounds, breaks, tasks by time) is connected yet.",
+  openTaskOne:"task",openTasks:"tasks",openDose:"medicine dose",openDoses:"medicine doses",openHandover:"handover",openHandovers:"handovers",noShift:"No shift is published for you today.",shiftLoading:"Loading your shift…",shiftDenied:"Your account cannot read a linked staff record here.",
+  shiftFailed:"Your shift could not be loaded.",dayNotYet:"No plan of your day (rounds, breaks, tasks by time) is available yet.",
   incidents:"Incidents",incidentsSub:"Report anything that harmed or could have harmed a patient or staff. Reporting is for learning, not blame.",reportIncident:"Report incident",
   open:"Open",reportedByMe:"Reported by me",withHarm:"With harm",missedNow:"Missed tasks now",missedTitle:"Missed tasks, not yet dealt with",task:"Task",givenTo:"Given to",lateBy:"Late by",
   openTask:"Open task",report:"Report",me:"Me",closed:"Closed",openReports:"Open reports",number:"Number",what:"What",whereWhen:"Where and when",harm:"Harm",review:"Review",
-  missedByPerson:"Missed tasks by person",noMissed:"No task of yours is past its time.",reportsNotYet:"No list of incident reports is connected yet.",
+  missedByPerson:"Missed tasks by person",noMissed:"No task of yours is past its time.",reportsNotYet:"No list of incident reports is available yet.",
   team:"Team & roster",nursing:"Nursing",messages:"Messages",onDutyNow:"On duty now",weekRoster:"Week roster",allStaff:"All staff",coverSwaps:"Cover & swaps",staff:"Staff",area:"Area",
   shiftToday:"Shift today",phone:"Phone",assignTask:"Assign task",byArea:"Staff listed, by area",staffLabel:"staff",day:"Day",shift:"Shift",noOnDuty:"Nobody on a published roster is on duty now.",
-  noWeek:"No published roster covers today.",noStaff:"No staff is listed.",swapsNotYet:"No list of cover and swaps is connected yet.",phoneNotSent:"The staff list does not send phone numbers yet.",
+  noWeek:"No published roster covers today.",noStaff:"No staff is listed.",swapsNotYet:"No list of cover and swaps is available yet.",phoneNotSent:"The staff list does not send phone numbers yet.",
   reports:"Reports",printShift:"Print shift report",exportExcel:"Export to Excel",arrivals:"Arrivals",triaged:"Triaged",dosesGiven:"Doses given",vitalsStillDue:"Vital signs still due",inpatients:"Inpatients",
   samplesSent:"Samples sent",tabTriage:"Triage",tabMeds:"Medicines",tabWard:"Ward",tabOrders:"Orders and samples",arrivalsByState:"Arrivals by state",arrivalsLabel:"arrivals",priorityGiven:"Priority given",
-  waitMinutes:"Waiting time, minutes",arrivalsByHour:"Arrivals by hour",dosesToday:"Doses today",dosesLabel:"doses",warningScore:"Warning score",checksTitle:"Checks still to do",
+  waitMinutes:"Waiting time",arrivalsByHour:"Arrivals by hour",dosesToday:"Doses today",dosesLabel:"doses",warningScore:"Warning score",checksTitle:"Checks still to do",
   docsTitle:"Documents to preview and print",docsLead:"Template: the platform has a blank template of this kind. To be built: it does not have it.",document:"Document",paper:"Paper",inPlatform:"In platform",
-  template:"Template",preview:"Preview",previous:"Previous",next:"Next",page:"Page {p} / {n}",action:"Action",notConnected:"No list connected yet",notBuilt:"Not built yet",
+  template:"Template",preview:"Preview",previous:"Previous",next:"Next",page:"Page {p} / {n}",action:"Action",notConnected:"No list available yet",notBuilt:"Not available yet",
   figureNotYet:"This figure has no list behind it yet.",dosesByPatient:"Doses by patient",carePlans:"Care plans",tasksChart:"Tasks",handoverNotes:"Handover notes",notesLabel:"notes",label:"Label",receipt:"80mm"},
  fr:{back:"Retour",
   workday:"Ma journée",workdaySub:"Votre journée en un coup d'œil",onDuty:"En service",stillOpen:"Encore à faire",today:"Aujourd'hui",askLeave:"Demander un congé ou un échange",workOpen:"Travail restant",
-  openWords:"{t} tâches · {d} doses de médicaments · {h} transmission",noShift:"Aucun poste n’est publié pour vous aujourd’hui.",shiftLoading:"Chargement de votre poste…",shiftDenied:"Votre compte ne peut pas lire de dossier du personnel associé ici.",
-  shiftFailed:"Votre poste n’a pas pu être chargé.",dayNotYet:"Aucun plan de votre journée (tours, pauses, tâches par heure) n’est encore connecté.",
+  openTaskOne:"tâche",openTasks:"tâches",openDose:"dose de médicament",openDoses:"doses de médicaments",openHandover:"transmission",openHandovers:"transmissions",noShift:"Aucun poste n’est publié pour vous aujourd’hui.",shiftLoading:"Chargement de votre poste…",shiftDenied:"Votre compte ne peut pas lire de dossier du personnel associé ici.",
+  shiftFailed:"Votre poste n’a pas pu être chargé.",dayNotYet:"Aucun plan de votre journée (tours, pauses, tâches par heure) n’est encore disponible.",
   incidents:"Incidents",incidentsSub:"Déclarez tout ce qui a nui ou aurait pu nuire. On déclare pour apprendre, pas pour blâmer.",reportIncident:"Déclarer un incident",
   open:"Ouverts",reportedByMe:"Déclarés par moi",withHarm:"Avec dommage",missedNow:"Tâches manquées",missedTitle:"Tâches manquées non traitées",task:"Tâche",givenTo:"Confiée à",lateBy:"Retard",
   openTask:"Ouvrir la tâche",report:"Déclarer",me:"Moi",closed:"Clos",openReports:"Déclarations ouvertes",number:"Numéro",what:"Quoi",whereWhen:"Lieu et moment",harm:"Dommage",review:"Examen",
-  missedByPerson:"Tâches manquées par personne",noMissed:"Aucune de vos tâches n’a dépassé son heure.",reportsNotYet:"Aucune liste de déclarations d’incident n’est encore connectée.",
+  missedByPerson:"Tâches manquées par personne",noMissed:"Aucune de vos tâches n’a dépassé son heure.",reportsNotYet:"Aucune liste de déclarations d’incident n’est encore disponible.",
   team:"Équipe et planning",nursing:"Soins infirmiers",messages:"Messages",onDutyNow:"En service",weekRoster:"Planning de la semaine",allStaff:"Tout le personnel",coverSwaps:"Remplacements et échanges",staff:"Personnel",area:"Zone",
   shiftToday:"Poste du jour",phone:"Téléphone",assignTask:"Confier une tâche",byArea:"Personnel par zone",staffLabel:"personnel",day:"Jour",shift:"Poste",noOnDuty:"Personne d’un planning publié n’est en service maintenant.",
-  noWeek:"Aucun planning publié ne couvre aujourd’hui.",noStaff:"Aucun membre du personnel n’est listé.",swapsNotYet:"Aucune liste de remplacements et d’échanges n’est encore connectée.",phoneNotSent:"La liste du personnel ne transmet pas encore les numéros de téléphone.",
+  noWeek:"Aucun planning publié ne couvre aujourd’hui.",noStaff:"Aucun membre du personnel n’est listé.",swapsNotYet:"Aucune liste de remplacements et d’échanges n’est encore disponible.",phoneNotSent:"La liste du personnel ne transmet pas encore les numéros de téléphone.",
   reports:"Rapports",printShift:"Imprimer le rapport de poste",exportExcel:"Exporter vers Excel",arrivals:"Arrivées",triaged:"Triés",dosesGiven:"Doses données",vitalsStillDue:"Constantes à prendre",inpatients:"Hospitalisés",
   samplesSent:"Prélèvements envoyés",tabTriage:"Triage",tabMeds:"Médicaments",tabWard:"Service",tabOrders:"Prescriptions et prélèvements",arrivalsByState:"Arrivées par état",arrivalsLabel:"arrivées",priorityGiven:"Priorité donnée",
-  waitMinutes:"Attente, minutes",arrivalsByHour:"Arrivées par heure",dosesToday:"Doses du jour",dosesLabel:"doses",warningScore:"Score d'alerte",checksTitle:"Contrôles restants",
+  waitMinutes:"Attente",arrivalsByHour:"Arrivées par heure",dosesToday:"Doses du jour",dosesLabel:"doses",warningScore:"Score d'alerte",checksTitle:"Contrôles restants",
   docsTitle:"Documents à voir et imprimer",docsLead:"Modèle : la plateforme a un modèle vierge de ce type. À développer : elle ne l'a pas.",document:"Document",paper:"Papier",inPlatform:"Dans la plateforme",
-  template:"Modèle",preview:"Aperçu",previous:"Précédent",next:"Suivant",page:"Page {p} / {n}",action:"Action",notConnected:"Aucune liste connectée",notBuilt:"Pas encore construit",
+  template:"Modèle",preview:"Aperçu",previous:"Précédent",next:"Suivant",page:"Page {p} / {n}",action:"Action",notConnected:"Aucune liste connectée",notBuilt:"Pas encore disponible",
   figureNotYet:"Ce chiffre n’a pas encore de liste derrière lui.",dosesByPatient:"Doses par patient",carePlans:"Plans de soins",tasksChart:"Tâches",handoverNotes:"Notes de transmission",notesLabel:"notes",label:"Étiquette",receipt:"80mm"},
 } as const;
 export type MoreWords={[K in keyof typeof MORE_TEXT.en]:string};
@@ -85,8 +87,9 @@ type Entry={startsAt:string;endsAt:string|null;status:string};
 export function WorkdayShift({lang,department}:{lang:Lang;department?:string|null}){
  const w=MORE_TEXT[lang];
  const [r,setR]=useState<Result<{shifts:Entry[]}>|null>(null);
- useEffect(()=>{const c=new AbortController();void call<{shifts:Entry[]}>("GET","me/workday",{signal:c.signal}).then(x=>{if(!c.signal.aborted)setR(x);});return()=>c.abort();},[]);
+ useEffect(()=>{const c=new AbortController();void readMyWorkday<{shifts:Entry[]}>(c.signal).then(x=>{if(!c.signal.aborted)setR(x);});return()=>c.abort();},[]);
  if(!r)return <StateMessage kind="loading" message={w.shiftLoading}/>;
+ if(!r.ok&&r.code==="not_linked")return <StateMessage kind="denied" message={lang==="fr"?"Votre compte n’est pas encore relié à votre dossier du personnel. Faites la demande dans Mon profil ; les ressources humaines l’approuvent.":"Your account is not linked to your staff file yet. Ask for it in My profile; Human Resources approve it."}/>;
  if(!r.ok)return ["unauthorized","forbidden","notfound"].includes(r.kind)?<StateMessage kind="denied" message={w.shiftDenied}/>:<StateMessage kind="unavailable" message={w.shiftFailed}/>;
  const shifts=Array.isArray(r.data?.shifts)?r.data.shifts.filter(s=>typeof s.startsAt==="string"):[];
  if(!shifts.length)return <p className="g">{w.noShift}</p>;
@@ -113,7 +116,7 @@ export function NurseDocuments({lang}:{lang:Lang}){
  return <>
   <small>{w.docsLead}</small>
   <p className="cx-row end"><span className="cx-count">{ofText(lang,list.length,list.length)}</span></p>
-  <table className={listClass}><thead><tr><th scope="col">{w.document}</th><th scope="col">{w.paper}</th><th scope="col">{w.inPlatform}</th><th scope="col">{w.action}</th></tr></thead>
+  <table className={listClass}><thead><tr><th scope="col"><WordIcon words={w.document}/>{w.document}</th><th scope="col"><WordIcon words={w.paper}/>{w.paper}</th><th scope="col"><WordIcon words={w.inPlatform}/>{w.inPlatform}</th><th scope="col"><WordIcon words={w.action}/>{w.action}</th></tr></thead>
    <tbody>{list.slice(now*PAGE,now*PAGE+PAGE).map(x=><tr key={x.id}>
     <td data-label={w.document}><b>{lang==="fr"?x.fr:x.en}</b><small lang={lang==="fr"?"en":"fr"}>{lang==="fr"?x.en:x.fr}</small></td>
     <td data-label={w.paper}>{paper(x)}</td>

@@ -7,7 +7,7 @@ export type Lang="en"|"fr";
 const en={
  // list (drawn)
  title:"Medication round",sub:"{n} doses left · prescribed by the doctor, dispensed by pharmacy",startUrgent:"Start with the most urgent",
- search:"Search this list",chipDue:"Due",chipTooSoon:"Too soon",chipOverdue:"Overdue",chipAllergy:"Allergy stop",chipPharmacy:"Awaiting pharmacy",
+ search:"Search this list",chipDue:"Due",chipTooSoon:"Too soon",tooLate:"Too late",enterGiven:"It was already given",givenLate:"Given late",alreadyHint:"Enter the real time and the reason. The dose is saved as given; after the time limit it is marked Given late and the doctor sees it.",dayGiven:"Day given",st_replaced:"New time given",st_stopped:"Stopped: the patient died",chipOverdue:"Overdue",chipAllergy:"Allergy stop",chipPharmacy:"Awaiting pharmacy",
  colWardBed:"Ward and bed",colPatient:"Patient",colMedicine:"Medicine",colAmount:"Amount",colDue:"Due",colState:"State",colAction:"Action",
  giveDose:"Give dose",check:"Check",record:"Record",whenNeeded:"When needed",notSent:"Not recorded",
  printRegister:"Print controlled register",registerTitle:"Controlled medicines register",witnessBatch:"Witness / batch",hour:"Time",
@@ -48,7 +48,7 @@ const en={
  wq:"Doses waiting for your witness",wqChecked:"Checked by",wqValid:"Valid until",wqWitness:"Witness",wqConfirm:"You watched this dose being prepared and checked. Confirm as the witness?",
  // toasts (drawn where the drawing has them)
  tConfirmId:"Confirm the patient's identity first",tAllergyFirst:"Record the allergies first",tAmount:"Enter the amount given",tTime:"Enter the time given",tLate:"Say why it is late",
- tWitness:"The witness must enter their staff ID and PIN",tDifferent:"Say why the amount is different",tBatch:"Enter the batch number and expiry as month/year",tExpired:"This pack has expired. Do not give it.",tSite:"Choose the site",tPain:"Record the pain score",tReview:"Enter when the doctor looks again",
+ tWitness:"The witness must enter their staff ID and PIN",tOtherPatient:"The patient on this page has changed. Nothing was recorded. Open the patient again.",tDifferent:"Say why the amount is different",tBatch:"Enter the batch number and expiry as month/year",tExpired:"This pack has expired. Do not give it.",tSite:"Choose the site",tPain:"Record the pain score",tReview:"Enter when the doctor looks again",
  x_witness_same_as_actor:"You cannot witness your own dose",x_witness_pin_refused:"The witness's staff ID or PIN is wrong.",x_witness_pin_locked:"The witness's account is locked after too many wrong PINs.",x_witness_pin_unavailable:"The PIN cannot be checked now. The witness can confirm from their own list, signed in as themselves.",x_witness_pin_not_allowed:"This hospital does not use the witness PIN. The witness confirms from their own list, signed in as themselves.",x_witness_privilege:"The witness holds no active privilege for this action.",x_site_not_allowed:"This site is not on the hospital's list.",
  askPharmacy:"Ask pharmacy",notConnectedList:"Not connected to the hospital system yet: no records to show.",askDoctor:"Ask the doctor",notConnected:"Not connected to the hospital system yet: nothing was saved.",tReason:"Choose a reason",tLater:"Choose when to try again",tEffect:"Choose the effect",tNote:"Write the note first",
  askTo:"To",askQuestion:"Question",askAbout:"About patient or order",askSend:"Send question",askSent:"Question sent.",askRefused:"Question not sent: ",askChooseTo:"Choose who receives the question",askWriteQuestion:"Write the question",askStaffDown:"The staff list could not be loaded, so nobody can be chosen yet.",
@@ -58,11 +58,16 @@ const en={
  whoAnswered:"Who answered",srcPATIENT:"The patient",srcCAREGIVER:"The carer",amendTime:"Correct time given",
  policyMissing:"The hospital's medicine-giving rules are not approved yet, so reasons and identity checks cannot be chosen.",
  unknown:"Not known",
+ suppliedBy:"Supplied by",supHOSPITAL:"The hospital",supFAMILY:"The family",
+ noTimesTitle:"Signed, no times yet",noTimesYet:"No times yet",timesEnded:"The times have ended",
+ noTimesWho:"These medicines are signed but the round has no time for them. The doctor who ordered them, or another doctor who may prescribe, enters the times under Medicines, \u201cIssue dose times for the nurses\u201d.",
+ asNeededTitle:"When needed",asNeededNow:"Give an as-needed dose now",moreOrders:"More orders have no times than this list shows.",
+ x_order_not_as_needed:"This medicine is not ordered as needed.",x_patient_not_in_bed:"The patient is no longer in a bed.",x_patient_deceased:"The patient is recorded as deceased.",
 };
 type K=keyof typeof en;
 const fr:Record<K,string>={
  title:"Tournée des médicaments",sub:"{n} doses restantes · prescrites par le médecin, délivrées par la pharmacie",startUrgent:"Commencer par le plus urgent",
- search:"Rechercher dans cette liste",chipDue:"À donner",chipTooSoon:"Trop tôt",chipOverdue:"En retard",chipAllergy:"Bloqué : allergie",chipPharmacy:"Attente pharmacie",
+ search:"Rechercher dans cette liste",chipDue:"À donner",chipTooSoon:"Trop tôt",tooLate:"Trop tard",enterGiven:"Elle a déjà été donnée",givenLate:"Donnée en retard",alreadyHint:"Entrez l’heure réelle et le motif. La dose est enregistrée comme donnée ; après la limite, elle est marquée Donnée en retard et le médecin le voit.",dayGiven:"Jour d’administration",st_replaced:"Nouvelle heure donnée",st_stopped:"Arrêtée : le patient est décédé",chipOverdue:"En retard",chipAllergy:"Bloqué : allergie",chipPharmacy:"Attente pharmacie",
  colWardBed:"Service et lit",colPatient:"Patient",colMedicine:"Médicament",colAmount:"Quantité",colDue:"Prévu",colState:"État",colAction:"Action",
  giveDose:"Donner la dose",check:"Vérifier",record:"Dossier",whenNeeded:"Si besoin",notSent:"Non renseigné",
  printRegister:"Imprimer le registre des stupéfiants",registerTitle:"Registre des stupéfiants",witnessBatch:"Témoin / lot",hour:"Heure",
@@ -97,7 +102,7 @@ const fr:Record<K,string>={
  corrections:"Corrections",
  wq:"Doses en attente de votre témoignage",wqChecked:"Vérifié par",wqValid:"Valable jusqu’à",wqWitness:"Témoigner",wqConfirm:"Vous avez vu cette dose préparée et vérifiée. Confirmer comme témoin ?",
  tConfirmId:"Confirmez d’abord l’identité du patient",tAllergyFirst:"Enregistrez d’abord les allergies",tAmount:"Saisissez la quantité donnée",tTime:"Saisissez l’heure d’administration",tLate:"Indiquez pourquoi elle est en retard",
- tWitness:"Le témoin doit saisir son matricule et son code PIN",tDifferent:"Indiquez pourquoi la quantité est différente",tBatch:"Saisissez le numéro de lot et la péremption (mois/année)",tExpired:"Cette boîte est périmée. Ne la donnez pas.",tSite:"Choisissez le site",tPain:"Notez le score de douleur",tReview:"Saisissez quand le médecin réévalue",
+ tWitness:"Le témoin doit saisir son matricule et son code PIN",tOtherPatient:"Le patient affiché a changé. Rien n’a été enregistré. Ouvrez de nouveau le patient.",tDifferent:"Indiquez pourquoi la quantité est différente",tBatch:"Saisissez le numéro de lot et la péremption (mois/année)",tExpired:"Cette boîte est périmée. Ne la donnez pas.",tSite:"Choisissez le site",tPain:"Notez le score de douleur",tReview:"Saisissez quand le médecin réévalue",
  x_witness_same_as_actor:"Vous ne pouvez pas être témoin de votre propre dose",x_witness_pin_refused:"Le matricule ou le code PIN du témoin est incorrect.",x_witness_pin_locked:"Le compte du témoin est bloqué après trop de codes PIN incorrects.",x_witness_pin_unavailable:"Le code PIN ne peut pas être vérifié maintenant. Le témoin peut confirmer depuis sa propre liste, connecté en son propre nom.",x_witness_pin_not_allowed:"Cet hôpital n’utilise pas le code PIN du témoin. Le témoin confirme depuis sa propre liste, connecté en son propre nom.",x_witness_privilege:"Le témoin n’a aucun privilège actif pour cette action.",x_site_not_allowed:"Ce site ne figure pas dans la liste de l’hôpital.",
  askPharmacy:"Demander à la pharmacie",notConnectedList:"Pas encore relié au système de l'hôpital : aucun enregistrement à afficher.",askDoctor:"Demander au médecin",notConnected:"Pas encore relié au système de l'hôpital : rien n'a été enregistré.",tReason:"Choisissez un motif",tLater:"Choisissez quand réessayer",tEffect:"Choisissez l’effet",tNote:"Écrivez d’abord la note",
  askTo:"À",askQuestion:"Question",askAbout:"Concernant le patient ou la prescription",askSend:"Envoyer la question",askSent:"Question envoyée.",askRefused:"Question non envoyée : ",askChooseTo:"Choisissez qui reçoit la question",askWriteQuestion:"Écrivez la question",askStaffDown:"La liste du personnel n’a pas pu être chargée ; personne ne peut encore être choisi.",
@@ -107,6 +112,11 @@ const fr:Record<K,string>={
  whoAnswered:"Qui a répondu",srcPATIENT:"Le patient",srcCAREGIVER:"L’accompagnant",amendTime:"Heure correcte d’administration",
  policyMissing:"Les règles d’administration de l’hôpital ne sont pas encore approuvées : les motifs et les contrôles d’identité ne peuvent pas être choisis.",
  unknown:"Inconnu",
+ suppliedBy:"Fourni par",supHOSPITAL:"L’hôpital",supFAMILY:"La famille",
+ noTimesTitle:"Signé, pas encore d’horaires",noTimesYet:"Pas encore d’horaires",timesEnded:"Les horaires sont terminés",
+ noTimesWho:"Ces médicaments sont signés mais la tournée n’a pas d’heure pour eux. Le médecin qui les a prescrits, ou un autre médecin autorisé à prescrire, saisit les heures dans Médicaments, « Émettre les heures de dose pour les infirmiers ».",
+ asNeededTitle:"Si besoin",asNeededNow:"Donner une dose si besoin maintenant",moreOrders:"D’autres prescriptions sans horaires ne figurent pas dans cette liste.",
+ x_order_not_as_needed:"Ce médicament n’est pas prescrit si besoin.",x_patient_not_in_bed:"Le patient n’occupe plus de lit.",x_patient_deceased:"Le patient est enregistré comme décédé.",
 };
 export const MED_ROUND_TEXT:Record<Lang,Record<K,string>>={en,fr};
 export type MedKey=K;

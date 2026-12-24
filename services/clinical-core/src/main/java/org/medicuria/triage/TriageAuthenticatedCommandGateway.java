@@ -151,6 +151,7 @@ public final class TriageAuthenticatedCommandGateway {
     attest=c->{if(refused!=null)throw refused;return sign.apply(c);};
     send=(transaction,after)->to.record(transaction,actor,after,input.reference(),command.trustedNow());
    }
+   send=withCritical(actor,scope,command,send);
    var signed=new TriageCase[1];
    UnaryOperator<TriageCase> checked=attest;
    var result=coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->signed[0]=checked.apply(c),send);
@@ -161,11 +162,31 @@ public final class TriageAuthenticatedCommandGateway {
    catch(RuntimeException e){System.err.println("consultation queue did not follow a signed triage: "+e.getClass().getSimpleName());}
    return result;
   }
+  // The alert event of an escalation is written in the escalation's own transaction: both are recorded, or neither; a repeat writes nothing.
+  var alert=escalationAlert;
+  if(input.action().equals("ESCALATION_RAISED")){
+   var raised=new TriageCase[1];
+   UnaryOperator<TriageCase> raise=action;
+   TriageCommandCoordinator.Joined joined=alert==null?null:(transaction,after)->alert.raise(transaction,actor,after,command.commandId());
+   var result=coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->raised[0]=raise.apply(c),joined);
+   // An escalated patient is an emergency: the doctor's queue shows it at once, and a patient held for payment is let through.
+   // A failure here never undoes the escalation; the eligibility relay re-checks the hold.
+   if(raised[0]!=null){
+    var queueFollower=follower;var release=signedFollower;
+    if(queueFollower!=null)try{queueFollower.follow(actor,raised[0],false,command.trustedNow());}
+    catch(RuntimeException e){System.err.println("consultation queue did not follow an escalation: "+e.getClass().getSimpleName());}
+    if(release!=null)try{release.signed(actor,raised[0],command.trustedNow());}
+    catch(RuntimeException e){System.err.println("held consultation request was not checked after an escalation: "+e.getClass().getSimpleName());}
+   }
+   return result;
+  }
   boolean destination=input.action().equals("HANDOVER_DESTINATION");
-  if(follower==null||!destination&&!priorityAction)return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),action);
+  if(input.action().equals("REASSESSMENT_COMPLETED"))return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),action,withReminder(actor,command,null,withCritical(actor,scope,command,null)));
+  var reminder=priorityAction?withReminder(actor,command,policy,null):null;
+  if(follower==null||!destination&&!priorityAction)return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),action,reminder);
   var changed=new TriageCase[1];
   UnaryOperator<TriageCase> recorded=action;
-  var result=coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->changed[0]=recorded.apply(c));
+  var result=coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->changed[0]=recorded.apply(c),reminder);
   // After the case is committed the consultation queue follows it. A failure here never undoes or hides the recorded decision.
   if(changed[0]!=null)try{follower.follow(actor,changed[0],destination,command.trustedNow());}
   catch(RuntimeException e){System.err.println("consultation queue did not follow a triage command: "+e.getClass().getSimpleName());}
@@ -201,6 +222,53 @@ public final class TriageAuthenticatedCommandGateway {
   /** Stores the request to send on the transaction that records the signature: both are committed, or neither. */
   void record(java.sql.Connection signature,TrustedAccessContext actor,TriageCase signed,UUID pointId,java.time.Instant now) throws java.sql.SQLException;
  }
+ /** Tells people about a manual escalation (TriageEscalationRelay.raise), on the transaction that records it. */
+ @FunctionalInterface public interface EscalationAlert { void raise(java.sql.Connection escalation,TrustedAccessContext actor,TriageCase after,UUID command) throws java.sql.SQLException; }
+ private volatile EscalationAlert escalationAlert;
+ public TriageAuthenticatedCommandGateway alertingEscalations(EscalationAlert alert){this.escalationAlert=alert;return this;}
+ /** The hospital's critical limits for this patient; empty when it has set none. */
+ @FunctionalInterface public interface PatientLimits { List<org.medicuria.observation.api.CriticalLimits.Limit> of(TrustedAccessContext actor,UUID patient,java.time.Instant now) throws Exception; }
+ private volatile PatientLimits patientLimits;
+ public TriageAuthenticatedCommandGateway alertingCritical(PatientLimits limits){this.patientLimits=limits;return this;}
+ /**
+  * The work joined to a signature, with the alert of a reading beyond the hospital's own critical limit added. The limits are read before the case is
+  * locked; when they cannot be read the nurse still signs, and the reading screen's own reminder stands.
+  */
+ private TriageCommandCoordinator.Joined withCritical(TrustedAccessContext actor,TriagePersistencePort.Scope scope,TriageCommand command,TriageCommandCoordinator.Joined first){
+  var source=patientLimits;
+  if(source==null)return first;
+  List<org.medicuria.observation.api.CriticalLimits.Limit> limits;
+  try{limits=source.of(actor,scope.patient(),command.trustedNow());}
+  catch(Exception unreadable){System.err.println("critical limits were not read for a triage signature: "+unreadable.getClass().getSimpleName());return first;}
+  if(limits.isEmpty())return first;
+  return (transaction,after)->{
+   if(first!=null)first.with(transaction,after);
+   if(TriageEscalationRelay.beyond(after,limits))TriageEscalationRelay.raiseCritical(transaction,actor,after,command.commandId());
+  };
+ }
+ /** Books the message that says a reassessment is due (TriageEscalationRelay.remind), on the transaction that starts its clock. */
+ @FunctionalInterface public interface ReassessmentAlert { void remind(java.sql.Connection decision,TrustedAccessContext actor,TriageCase after,UUID command,java.time.Instant due) throws java.sql.SQLException; }
+ private volatile ReassessmentAlert reassessmentAlert;
+ public TriageAuthenticatedCommandGateway remindingReassessment(ReassessmentAlert alert){this.reassessmentAlert=alert;return this;}
+ /**
+  * The work joined to a priority or a finished reassessment, with the reminder of the next one added. The time is the hospital's own (its active
+  * acuity policy); a level without a time books nothing, and a policy that cannot be read never stops the nurse.
+  */
+ private TriageCommandCoordinator.Joined withReminder(TrustedAccessContext actor,TriageCommand command,TriageAcuityPolicy known,TriageCommandCoordinator.Joined first){
+  var alert=reassessmentAlert;
+  if(alert==null||acuity==null)return first;
+  TriageAcuityPolicy read=known;
+  if(read==null)try{read=acuity.active(actor).orElse(null);}
+  catch(RuntimeException unreadable){System.err.println("the acuity policy was not read for a reassessment reminder: "+unreadable.getClass().getSimpleName());}
+  if(read==null)return first;
+  final TriageAcuityPolicy inForce=read;
+  return (transaction,after)->{
+   if(first!=null)first.with(transaction,after);
+   if(after.clinicianPriority()==null)return;
+   var due=TriageAcuityPolicy.reassessmentBasis(after).flatMap(basis->inForce.reassessmentDueAt(after.clinicianPriority(),basis));
+   if(due.isPresent())alert.remind(transaction,actor,after,command.commandId(),due.get());
+  };
+ }
  private volatile SignDestination destination;
  public TriageAuthenticatedCommandGateway sendingSignedTo(SignDestination signDestination){this.destination=signDestination;return this;}
  private static void validateInput(Input input){
@@ -224,9 +292,9 @@ public final class TriageAuthenticatedCommandGateway {
   case "ARRIVAL_REASON","LANGUAGE","INTERPRETER_REQUEST","ACCESSIBILITY_SUPPORT","IDENTITY_VERIFICATION","ARRIVAL_CHANNEL","REFERRAL_REFERENCE","ATTENDANT_CONTACT","CONSENT_EVIDENCE" -> "triage:intake";
   case "QUEUE_ENQUEUE","QUEUE_CALL","QUEUE_RECALL","QUEUE_RETURN","QUEUE_PAUSE","QUEUE_RESUME","QUEUE_MOVE_STATION","QUEUE_PATIENT_UNAVAILABLE","PAYMENT_CHECK" -> "triage:queue";
   case "SAFETY_HOLD","SAFETY_HOLD_RELEASE" -> "triage:manage";
-  case "FIRST_LOOK","ASSESSMENT_BEGIN","OBSERVATION_RECORD","OBSERVATION_CORRECTION","ASSESSMENT_NARRATIVE","ASSESSMENT_DEVICE_SOURCE","PATIENT_STATEMENT","ALLERGY_REVIEW_REFERENCE","MEASUREMENT_DECLINED" -> "triage:assess";
+  case "FIRST_LOOK","ASSESSMENT_BEGIN","OBSERVATION_RECORD","OBSERVATION_CORRECTION","ASSESSMENT_NARRATIVE","ASSESSMENT_DEVICE_SOURCE","PATIENT_STATEMENT","ALLERGY_REVIEW_REFERENCE","MEASUREMENT_DECLINED","ESCALATION_RAISED" -> "triage:assess";
   case "ASSESSMENT_ATTEST","ASSESSMENT_ADDENDUM" -> "triage:sign";
-  case "CLINICIAN_PRIORITY_SET","CLINICIAN_PRIORITY_REVISED","REASSESSMENT_REQUESTED","REASSESSMENT_STARTED","REASSESSMENT_DOCUMENTED","REASSESSMENT_SEND_TO","REASSESSMENT_COMPLETED","ESCALATION_RAISED","ESCALATION_ACKNOWLEDGED","ESCALATION_RESOLVED","PRIORITY_EVIDENCE_LINK" -> "triage:prioritize";
+  case "CLINICIAN_PRIORITY_SET","CLINICIAN_PRIORITY_REVISED","REASSESSMENT_REQUESTED","REASSESSMENT_STARTED","REASSESSMENT_DOCUMENTED","REASSESSMENT_SEND_TO","REASSESSMENT_COMPLETED","ESCALATION_ACKNOWLEDGED","ESCALATION_RESOLVED","PRIORITY_EVIDENCE_LINK" -> "triage:prioritize";
   case "CLINICIAN_ASSIGNMENT","CLINICIAN_REASSIGNMENT","HANDOVER_REQUEST","HANDOVER_NOTE","HANDOVER_FINALIZED","TRIAGE_CLOSED","HANDOVER_DESTINATION" -> "triage:handover";
   case "HANDOVER_ACCEPT","HANDOVER_REJECT","RECEIVER_ACKNOWLEDGEMENT" -> "triage:receive";
   default -> throw new IllegalArgumentException("unsupported triage action");

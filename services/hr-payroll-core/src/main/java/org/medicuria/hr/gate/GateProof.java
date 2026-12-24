@@ -7,6 +7,10 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 
+/**
+ * Signed proof that a phone was at the hospital gate. The gate signs the challenge with its own key; the proof is valid for 90 seconds, so a photograph
+ * of it is of no use later.
+ */
 public final class GateProof {
  private GateProof(){}
  public static String digest(String binding){

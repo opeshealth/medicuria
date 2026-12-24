@@ -157,6 +157,13 @@ public final class WardRoundBoundaryTest {
    status(405,call("GET",entries,tok("NURSE"),null),"entries are write-only");
    status(404,call("GET",checks+"?limit=5",tok("NURSE"),null),"no query string");
    status(404,call("GET","/api/v1/clinical/nursing/encounters/not-a-uuid/ward-checks",tok("NURSE"),null),"canonical ids only");
+   for(String list:List.of("ward-checks","care-plans")){
+    String one="/api/v1/clinical/nursing/"+list;
+    status(400,call("GET",one,tok("NURSE"),null),"the stays of the list are required");
+    status(400,call("GET",one+"?encounters="+enc+"%2C"+enc,tok("NURSE"),null),"the same stay twice");
+    status(400,call("GET",one+"?encounters="+enc+"&limit=5",tok("NURSE"),null),"nothing but the stays");
+    status(400,call("GET",one+"?encounters="+String.join(",",Collections.nCopies(51,enc.toString())),tok("NURSE"),null),"at most 50 stays");
+   }
    // permission before anything else
    problem(403,"permission_denied",call("POST",entries,tok("VIEW"),entry),"read-only role cannot record");
    problem(403,"permission_denied",call("POST",checks,tok("VIEW"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"expectedVersion\":0,\"kind\":\"PAIN\",\"reason\":\"after surgery\"}"),"read-only role cannot add");

@@ -1,6 +1,7 @@
 "use client";
-import {AlertTriangle,Clock,Cpu,Database,HardDrive,MemoryStick,RefreshCw,Server} from "lucide-react";
+import {AlertTriangle,Clock,Cpu,Database,HardDrive,MemoryStick,RefreshCw,Server,Activity} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
+import {partWord} from "./state-words";
 import {Badge,Empty,FailureView,Loading,fmtTime,styles,toneFor,useLoad,useRl,humanize} from "./ui";
 import {call} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
@@ -12,7 +13,8 @@ type Host={processors:number;load1?:number|null;uptimeSeconds:number|null;memory
 type Db={reachable:boolean;version?:string;sizeBytes?:number;connections?:number;maxConnections?:number;uptimeSeconds?:number};
 type Ev={occurredAt:string;level:string;eventType:string;message:string};
 type Errs={telemetryErrors:number;telemetryWarnings:number;openIncidents:number;failedBackups:number;failedCopies:number;recent:Ev[]};
-type View={serverTime:string;host:Host;services:Probe[];servicesUp:number;servicesTotal:number;database:Db;errors:Errs};
+type Certificate={expiresAt:string|null;daysLeft:number|null};
+type View={serverTime:string;host:Host;certificate?:Certificate;services:Probe[];servicesUp:number;servicesTotal:number;database:Db;errors:Errs};
 
 export function bytes(n:number|null|undefined):string{
  if(n===null||n===undefined)return "—";
@@ -63,22 +65,23 @@ export function ServerPanel(){
     {x.sub&&<p className={styles.hint}>{x.sub}</p>}
    </li>)}
   </ul>
-  <h3>{t("sh.services")}</h3>
+  <h3><Activity aria-hidden="true" size={18}/> {t("sh.services")}</h3>
   {d.services.length===0?<Empty message="hl.none" hint={false}/>:<>
-   {down.length>0&&<p><Badge tone={toneFor("DOWN")}>{t("sh.down")}</Badge> {down.map(s=>s.name).join(", ")}</p>}
+   {down.length>0&&<p><Badge tone={toneFor("DOWN")}>{t("sh.down")}</Badge> {down.map(s=>partWord(lang,s.name)).join(", ")}</p>}
    <div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t("sh.svcName")}</th><th>{t("sh.svcState")}</th><th>{t("sh.svcMs")}</th></tr></thead>
-    <tbody>{d.services.map(s=><tr key={s.name}><td className={styles.mono}>{s.name}</td><td><Badge tone={toneFor(s.up?"HEALTHY":"DOWN")}>{t(s.up?"sh.up":"sh.down")}</Badge></td><td>{s.responseMs??"—"}</td></tr>)}</tbody>
+    <tbody>{d.services.map(s=><tr key={s.name}><td>{partWord(lang,s.name)}</td><td><Badge tone={toneFor(s.up?"HEALTHY":"DOWN")}>{t(s.up?"sh.up":"sh.down")}</Badge></td><td>{s.responseMs??"—"}</td></tr>)}</tbody>
    </table></div>
-   <ul className={styles.cards}>{d.services.map(s=><li key={s.name} className={styles.card}><span className={styles.mono}>{s.name}</span> <Badge tone={toneFor(s.up?"HEALTHY":"DOWN")}>{t(s.up?"sh.up":"sh.down")}</Badge></li>)}</ul>
+   <ul className={styles.cards}>{d.services.map(s=><li key={s.name} className={styles.card}><span>{partWord(lang,s.name)}</span> <Badge tone={toneFor(s.up?"HEALTHY":"DOWN")}>{t(s.up?"sh.up":"sh.down")}</Badge></li>)}</ul>
   </>}
   {d.database.reachable&&<dl className={styles.kv}>
    <dt>{t("sh.dbVersion")}</dt><dd className={styles.mono}>{d.database.version}</dd>
    <dt>{t("sh.dbSize")}</dt><dd>{bytes(d.database.sizeBytes)}</dd>
+   {d.certificate&&<><dt>{t("sh.certEnds")}</dt><dd>{d.certificate.expiresAt===null?t("sh.unknown"):`${fmtTime(lang,d.certificate.expiresAt)} (${t("sh.certDays",{n:d.certificate.daysLeft??0})})`}</dd></>}
   </dl>}
   <h3><AlertTriangle aria-hidden="true" size={18}/> {t("sh.errors")}</h3>
   <ul className={styles.hub}>{counts.map(([k,n])=><li key={k} className={styles.card}><h3>{t(k)}</h3><strong className={styles.mono}>{n}</strong> </li>)}</ul>
-  <h3>{t("sh.recent")}</h3>
+  <h3><Clock aria-hidden="true" size={18}/> {t("sh.recent")}</h3>
   {e.recent.length===0?<p className={styles.hint}>{t("sh.noRecent")}</p>:
    <ul className={styles.list}>{e.recent.map((r,i)=><li key={i}><Badge tone={toneFor(r.level==="ERROR"?"DOWN":"DEGRADED")}>{enumLabel(lang,"level",r.level)}</Badge> {fmtTime(lang,r.occurredAt)} <span>{humanize(r.eventType)}</span> — {r.message}</li>)}</ul>}
  </section>;

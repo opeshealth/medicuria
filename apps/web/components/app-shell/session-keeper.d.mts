@@ -1,0 +1,12 @@
+export type SessionAnswer={state:"active"|"waiting"|"ended";person?:string|null;/** One-way tag of the sign-in the browser has now. */tag?:string|null;expiresIn?:number;endsIn?:number|null};
+export type SessionNotice={show:"none"|"ended"|"reload"}|{show:"soon";minutes:number};
+export const LOOK_MS:number;
+export const PAUSE_MS:number;
+export const RENEW_AT_SECONDS:number;
+export const WARN_SECONDS:number;
+export const WARN_UNRENEWED_SECONDS:number;
+export const USED_WITHIN_MINUTES:number;
+export function oneAtATime<T>(work:()=>Promise<T>|T,locks?:unknown):Promise<T>;
+export function nextLook(now:number,answer:SessionAnswer|null):number;
+export function sessionNotice(answer:SessionAnswer|null,person?:string|null):SessionNotice;
+export function createKeeper(at:{ask:()=>Promise<SessionAnswer|null>;inUse:()=>boolean;show:(answer:SessionAnswer)=>void;now?:()=>number}):{look(atOnce?:boolean):Promise<void>};

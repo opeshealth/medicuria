@@ -1,3 +1,4 @@
+/** Preview of one printable document. */
 import {notFound} from "next/navigation";
 import {DOCUMENT_CATALOG,findPrintable} from "../registry";
 import PrintablePreview from "../PrintablePreview";

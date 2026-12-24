@@ -8,6 +8,9 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import static org.medicuria.privacy.Rules.*;
 
+/**
+ * Addresses for consent, disclosures and legal holds. Every change needs an idempotency key, so a retry is not recorded twice.
+ */
 @RestController
 @RequestMapping("/api/v1/privacy")
 public class PrivacyApi {
@@ -113,6 +116,11 @@ public class PrivacyApi {
        @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody RetentionPolicy req){
   return reply(store.createPolicy(actor(jwt),key(key),req));
  }
+ /** The usual periods, as drafts for another person to check. */
+ @PostMapping("/retention-policies/usual")
+ public ResponseEntity<Object> usualPolicies(@AuthenticationPrincipal Jwt jwt,@RequestHeader(value="Idempotency-Key",required=false)String key){
+  return reply(store.proposeUsualPolicies(actor(jwt),key(key)));
+ }
  @PostMapping("/retention-policies/{id}/activate")
  public ResponseEntity<Object> activatePolicy(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
        @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Version req){
@@ -157,6 +165,15 @@ public class PrivacyApi {
  public ResponseEntity<Object> fulfilErasure(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
        @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Fulfilment req){
   return reply(store.fulfilErasure(actor(jwt),key(key),id,req));
+ }
+ @GetMapping("/cases/{id}/breach")
+ public ResponseEntity<List<Map<String,Object>>> breaches(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
+  return ok(store.breaches(actor(jwt),id));
+ }
+ @PostMapping("/cases/{id}/breach")
+ public ResponseEntity<Object> recordBreach(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+       @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Breach req){
+  return reply(store.recordBreach(actor(jwt),key(key),id,req));
  }
  @PostMapping("/cases/{id}/close")
  public ResponseEntity<Object> closeCase(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,

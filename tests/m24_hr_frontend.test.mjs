@@ -204,11 +204,11 @@ test("S06 shows authorizations and plain variance in EN and FR, with no toleranc
  assert.match(i18n.dictionaries.en["pa.mustDiffer"], /prepared or submitted/);
 });
 
-test("S01 Open staff profile targets the canonical S02 route and keeps the staff id (the legacy redirect drops the query string)", () => {
- const src = read("components/hr/Directory.tsx");
+test("the employment record is opened on its canonical address with the staff id (the legacy redirect drops the query string)", () => {
+ // Updated 2026-12-22: the staff list opens the full staff file, and the link to the employment record is in that file.
+ const src = read("components/hr/people/StaffFile.tsx");
  assert.ok(!src.includes("/workforce/hr/employment?"), "must not link through the legacy redirect, which discards ?staffId=");
- // Updated 2026-12-19: the drawn directory (6ab07df7d) is one list at every width, so the link is written once.
- assert.equal((src.match(/\$\{screenPath\("M24-S02"\)\}\?staffId=\$\{r\.id\}/g) ?? []).length, 1, "one list layout");
+ assert.equal((src.match(/\$\{screenPath\("M24-S02"\)\}\?staffId=\$\{s\.id\}/g) ?? []).length, 1, "written once");
  assert.match(read("app/workforce/hr/employment/page.tsx"), /redirect\(screenPath\("M24-S02"\)\)/);
  assert.match(read("components/hr/Employment.tsx"), /get\("staffId"\)/);
 });
@@ -234,4 +234,38 @@ test("HR screens take their title from the menu and repeat no navigation of thei
   assert.ok(read(`components/hr/${file}.tsx`).includes(`<HrFrame screen="${id}"`), file);
  for (const f of readdirSync(join(web, "components/hr")).filter(x => x.endsWith(".tsx")))
   assert.ok(!/\.slice\(0,\s*8\)/.test(read(`components/hr/${f}`)), `${f}: people are shown by name, never an identifier fragment`);
+});
+
+test("a list refused to a job says so, and an action a job may not do is not offered", () => {
+ const hub = read("components/hr/people/Hub.tsx");
+ assert.match(hub, /rows\.failure\?\.kind==="forbidden"\?t\("Your job cannot read this list","Votre poste ne peut pas lire cette liste"\)/);
+ assert.match(hub, /rows\.phase==="failed"\?failed:/);
+ assert.match(read("components/hr/Employment.tsx"), /const may=\(right:string\)=>caps\.phase!=="loading"&&caps\.can\(right\)!==false;[\s\S]*may\(M24\.staffApprove\)&&<div className=\{styles\.actions\}><ActionButton need=\{M24\.staffApprove\} icon=\{CalendarCheck\}/);
+});
+
+test("the staff list opens the full staff file, and the file leads to the employment record", () => {
+ const dir = read("components/hr/Directory.tsx"), file = read("components/hr/people/StaffFile.tsx");
+ assert.match(dir, /href=\{HR_PATH\.file\(r\.id\)\}><FolderOpen aria-hidden="true"\/><span>\{t\("dir\.file"\)\}/);
+ assert.match(file, /t\("Employment record","Dossier d’emploi"\)\} icon=\{FolderOpen\} href=\{`\$\{screenPath\("M24-S02"\)\}\?staffId=\$\{s\.id\}`\}/);
+ for (const l of ["en", "fr"]) assert.ok(i18n.dictionaries[l]["dir.file"], l);
+});
+
+test("a part of the staff file kept from a job is said in words, not as a service that failed", () => {
+ const file = read("components/hr/people/StaffFile.tsx");
+ assert.ok(file.includes('if(d.phase==="failed"&&refused(d.failure))return'), "each list of the file");
+ assert.ok(file.includes("your job does not show this list.") && file.includes("votre poste n’affiche pas cette liste."));
+ assert.ok(!file.includes("Attendance records are not shown: not allowed for your role or not answered."));
+ assert.ok(file.includes('seesAttendance||own?["attendance","absences"]:["absences"]'), "attendance is not said twice");
+});
+
+test("nobody approves their own pay: the line is held out on the server, in the database and on the pages (V1546)",()=>{
+ const java=readFileSync(join(javaDir,"PayrollService.java"),"utf8"),sql=readFileSync(join(root,"services/hr-payroll-core/db/migration/V1546__m24_own_pay_held_out.sql"),"utf8");
+ assert.match(java,/status='APPROVED',held_staff_id=\?/);
+ assert.match(java,/public Reply approveHeldPay\([\s\S]*?Violation\("decider_is_subject"\)[\s\S]*?Violation\("approver_must_be_independent"\)[\s\S]*?db\.audit\(/);
+ assert.match(sql,/BEFORE UPDATE ON medicuria_hr\.payroll_runs/);assert.match(sql,/BEFORE INSERT ON medicuria_hr\.payment_instructions/);
+ // A payslip list never shows pay that is still waiting: the person's own list and the staff file.
+ for(const f of ["PayrollService.java","StaffFileReads.java"])assert.match(readFileSync(join(javaDir,f),"utf8"),/r\.held_staff_id IS DISTINCT FROM l\.staff_id OR r\.held_approved_by IS NOT NULL/);
+ const run=read("components/hr/pay/Runs.tsx");
+ assert.ok(run.includes('"held-pay/approval"')&&run.includes('t("run.paysMe")')&&run.includes("r.heldPayIsMine===true"));
+ assert.ok(read("components/hr/pay/PayApprovals.tsx").includes("r.heldPayWaiting===true"));
 });

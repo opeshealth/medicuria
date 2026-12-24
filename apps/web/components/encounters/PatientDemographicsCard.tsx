@@ -51,12 +51,30 @@ async function getJson(url:string):Promise<{status:number;body:unknown}>{
  return {status:r.status,body};
 }
 
+/** The patient's recorded insurance covers with the payer's name (M20). */
+function usePatientCover(patientId:string,attempt=0):Read<Coverage[]>{
+ const [cover,setCover]=useState<Read<Coverage[]>>({phase:"loading"});
+ useEffect(()=>{let live=true;setCover({phase:"loading"});(async()=>{
+  // The answer for one patient carries the insurer's name: a desk with the narrow right reads no list of insurers.
+  const rows=await api<unknown[]>("GET","coverages",{query:{patientRef:patientId.toLowerCase(),limit:10}});
+  if(!live)return;
+  if(!rows.ok){setCover({phase:rows.status===403?"denied":rows.status===401?"login":"unavailable"});return;}
+  const v=parseCoverages(rows.data,[]);setCover(v?{phase:"ready",value:v}:{phase:"unavailable"});
+ })();return()=>{live=false;};},[patientId,attempt]);
+ return cover;
+}
+
+/** The recorded cover alone, for the desk that checks an insurance card. A refusal is said in words: it is never the same as "no cover". */
+export function RecordedCover({patientId,lang}:{patientId:string;lang:Lang}){
+ return <CoverPart read={usePatientCover(patientId)} t={dict[lang]}/>;
+}
+
 export function PatientDemographicsCard({patientId,entryId,encounterId,lang}:{patientId:string;entryId?:string|null;encounterId?:string|null;lang:Lang}){
  const t=dict[lang];
  const [summary,setSummary]=useState<Read<PatientSummary>>({phase:"loading"});
  const [allergies,setAllergies]=useState<Read<AllergySummary>>({phase:"loading"});
- const [cover,setCover]=useState<Read<Coverage[]>>({phase:"loading"});
  const [attempt,setAttempt]=useState(0);
+ const cover=usePatientCover(patientId,attempt);
  const url=summaryUrl({entryId,encounterId});
  const retry=useCallback(()=>setAttempt(n=>n+1),[]);
 
@@ -78,13 +96,6 @@ export function PatientDemographicsCard({patientId,entryId,encounterId,lang}:{pa
    if(r.status!==200){setAllergies({phase:failedPhase(r.status)==="none"?"unavailable":failedPhase(r.status)});return;}
    const v=parseAllergies(r.body);setAllergies(v?{phase:"ready",value:v}:{phase:"unavailable"});
   }catch{if(live)setAllergies({phase:"unavailable"});}
- })();return()=>{live=false;};},[patientId,attempt]);
-
- useEffect(()=>{let live=true;setCover({phase:"loading"});(async()=>{
-  const [rows,payers]=await Promise.all([api<unknown[]>("GET","coverages",{query:{patientRef:patientId.toLowerCase(),limit:10}}),api<unknown[]>("GET","payers",{query:{limit:100}})]);
-  if(!live)return;
-  if(!rows.ok){setCover({phase:rows.status===403?"denied":rows.status===401?"login":"unavailable"});return;}
-  const v=parseCoverages(rows.data,payers.ok?payers.data:[]);setCover(v?{phase:"ready",value:v}:{phase:"unavailable"});
  })();return()=>{live=false;};},[patientId,attempt]);
 
  const head=<div className={styles.head}><h2><UserRound aria-hidden="true"/>{t.title}</h2>
@@ -139,7 +150,8 @@ function AllergyPart({read,t}:{read:Read<AllergySummary>;t:Dict}){
  if(read.phase==="loading")return <StateMessage kind="loading" message={t.loading}/>;
  if(read.phase!=="ready")return <StateMessage kind={read.phase==="off"?"empty":"error"} message={read.phase==="off"?t.allergyOff:read.phase==="denied"?t.allergyDenied:read.phase==="login"?t.login:t.allergyFailed}/>;
  const v=read.value;
- return <><p>{t[v.state]}</p>{v.items.length>0&&<ul>{v.items.map((a,i)=><li key={i}>{a.substance}{a.criticality==="high"&&<> <span className={styles.high}><TriangleAlert aria-hidden="true" className="icon-xs"/>{t.high}</span></>}</li>)}</ul>}</>;
+ const known=v.state==="HAS_ALLERGIES"||v.state==="NO_KNOWN_ALLERGIES";
+ return <><p>{known?t[v.state]:<span className={styles.high}><TriangleAlert aria-hidden="true" className="icon-xs"/>{t[v.state]}</span>}</p>{v.items.length>0&&<ul>{v.items.map((a,i)=><li key={i}>{a.substance}{a.criticality==="high"&&<> <span className={styles.high}><TriangleAlert aria-hidden="true" className="icon-xs"/>{t.high}</span></>}</li>)}</ul>}</>;
 }
 
 function CoverPart({read,t}:{read:Read<Coverage[]>;t:Dict}){

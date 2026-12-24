@@ -1,4 +1,10 @@
+/**
+ * Web door to the privacy and consent service. Only the addresses and filters on its fixed list pass; the access token stays in the server-side cookie,
+ * a change needs the page's own origin and form token, and bodies and answers have a size limit. Each write also carries an idempotency key, so a retry
+ * after a lost answer is not done twice.
+ */
 import {serviceBearer} from "../../../../../lib/service-token";
+import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
  from "../../../../../lib/operations-auth";
@@ -43,8 +49,9 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
    return send("idempotency_key_required",422);
   const len=Number(request.headers.get("content-length")||"0");
   if(!Number.isFinite(len)||len>32768)return send("payload_too_large",413);
-  body=await request.text();
-  if(body.length>32768)return send("payload_too_large",413);
+  const read=await readBoundedBody(request,32768);
+  if(!read.ok)return send(read.status===413?"payload_too_large":"invalid_json",read.status);
+  body=read.text;
   try{
    const data=JSON.parse(body);
    if(data===null||Array.isArray(data)||typeof data!=="object")throw Error();

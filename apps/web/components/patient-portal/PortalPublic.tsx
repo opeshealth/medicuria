@@ -29,7 +29,7 @@ const T={
  fr:{title:"Borne et écrans publics",menu:"Menu",open:"Ouvrir",
   home:["Accueil","Où se trouve chaque écran public."],checkin:["Borne d'accueil","Retrouver le rendez-vous, numéro."],queue:["Écran d'attente","Numéros et salles, jamais de noms."],
   verify:["Vérifier un document","Vérifier un code ; aucun détail clinique."],reports:["Rapports","Chaque registre par état, imprimable."],notices:["Notifications","Les urgentes ne peuvent pas être désactivées."],help:["Aide","Fonctionnement."],
-  live:"Ouvre la page en service pour cet écran.",checkinBtn:"S'enregistrer",queueBtn:"Écran d'attente",verifyBtn:"Saisir un code",commonTasks:"Tâches courantes",
+  live:"Ouvre la page en service pour cet écran.",checkinBtn:"S’enregistrer",queueBtn:"Écran d'attente",verifyBtn:"Saisir un code",commonTasks:"Tâches courantes",
   reportsNo:"Un écran public ne garde aucun registre : il n'y a rien à rapporter ici.",noticesNo:"Les écrans publics ne reçoivent aucune notification.",nothing:"Rien ici.",notConnected:"Non connecté.",
   welcome:"Bienvenue",role:"Borne et écrans publics",screens:"Écrans publics"}
 };

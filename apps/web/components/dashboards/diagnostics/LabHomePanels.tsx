@@ -16,6 +16,7 @@ import type {Row} from "../../../lib/dashboards/diagnostics.mjs";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../../lib/allergies/allergy-reading.mjs";
 import {recordNumber} from "../../../lib/registry/patient-search";
 import {facilityDayOf,facilityToday,showTime} from "../../../lib/facility-profile";
 import {isToday} from "../../lab/lab-drawn-bits";
@@ -108,7 +109,7 @@ export function LabPatientPanel({patient,name,lang,next,onClose}:{patient:string
    {isReleased(r)&&labPrintPath(id)&&<a className={pages.chip} href={labPrintPath(id)} target="_blank" rel="noopener"><Printer aria-hidden="true"/>{w("Preview","Aperçu")}</a>}</div>;
  };
  const [tone,icon,words]=allergy.status==="present"?[f.wr,<AlertTriangle key="i" aria-hidden="true"/>,w("Allergy","Allergie")+": "+allergy.summary]
-  :allergy.status==="none"?[f.wk,<Check key="i" aria-hidden="true"/>,w("No known allergy","Aucune allergie connue")]:[f.wy,<AlertTriangle key="i" aria-hidden="true"/>,w("Allergies not recorded","Allergies non renseignées")];
+  :allergy.status==="none"?[f.wk,<Check key="i" aria-hidden="true"/>,w("No known allergy","Aucune allergie connue")]:[f.wy,<AlertTriangle key="i" aria-hidden="true"/>,allergyGapWords(allergy.why,lang)];
  return <HomePanel lang={lang} onClose={onClose} title={w("Patient","Patient")}>
   <div className={f.m+" "+f.f} style={{gap:10}}><span className={f.av} aria-hidden="true">{initials(name)}</span><div style={{flex:1}}><b>{name}</b><small>{recordNumber(patient)} · {w("Laboratory","Laboratoire")}</small></div></div>
   <div className={pages.w+" "+tone}>{icon}<span>{words}</span></div>

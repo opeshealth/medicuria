@@ -9,15 +9,20 @@ import static org.medicuria.registration.PatientIdentityJdbc.*;
 
 /**
  * Facility settings for identity proofs, edited on M01-S06 and effective for the next proof. Every change is a new version with its author, time and reason.
- * The second-person rule, the facility binding and the single use of a proof are not settings.
+ * {@code registrarMayProve}: whoever registered the patient may also prove the identity (V1401, on by default); off, a colleague must.
+ * The two people of a verified identity, the facility binding and the single use of a proof are not settings.
  * {@code documentTypes} holds one type per line: {@code CODE|English label|French label}.
  */
-public record IdentityProofSettings(long version,int verifiedDays,int provisionalDays,int presentMinutes,int intakeMinutes,String verifiedPurposes,String evidenceKinds,String documentTypes){
+public record IdentityProofSettings(long version,int verifiedDays,int provisionalDays,int presentMinutes,int intakeMinutes,String verifiedPurposes,String evidenceKinds,String documentTypes,boolean registrarMayProve){
  public static final String CHANGE="patient:identity-settings";
  public static final IdentityProofSettings DEFAULT=new IdentityProofSettings(0,90,7,10,30,"","DEMOGRAPHICS,MRN,DOCUMENT,GUARDIAN,PROVISIONAL_RECORD",
   "NATIONAL_ID|National identity card|Carte nationale d'identité\nPASSPORT|Passport|Passeport\nBIRTH_CERTIFICATE|Birth certificate|Acte de naissance\n"
   +"RESIDENCE_PERMIT|Residence permit|Titre de séjour\nREFUGEE_CARD|Refugee card|Carte de réfugié\nDRIVING_LICENCE|Driving licence|Permis de conduire");
 
+ /** The values before V1401; the registrar may prove, as by default. */
+ public IdentityProofSettings(long version,int verifiedDays,int provisionalDays,int presentMinutes,int intakeMinutes,String verifiedPurposes,String evidenceKinds,String documentTypes){
+  this(version,verifiedDays,provisionalDays,presentMinutes,intakeMinutes,verifiedPurposes,evidenceKinds,documentTypes,true);
+ }
  private static Refused no(String c){return new Refused(c);}
  private static List<String> list(String v){return v.isEmpty()?List.of():List.of(v.split(",",-1));}
  boolean accepts(String evidenceKind){return list(evidenceKinds).contains(evidenceKind);}
@@ -39,12 +44,12 @@ public record IdentityProofSettings(long version,int verifiedDays,int provisiona
   }
   String kinds=codes(evidenceKinds,PatientIdentityProofService.KINDS,false),types=String.join("\n",lines);
   if(lines.size()>30||types.length()>4000||(lines.isEmpty()&&kinds.contains("DOCUMENT")))throw no("invalid_settings");
-  return new IdentityProofSettings(version,verifiedDays,provisionalDays,presentMinutes,intakeMinutes,codes(verifiedPurposes,PatientIdentityProofService.PURPOSES,true),kinds,types);
+  return new IdentityProofSettings(version,verifiedDays,provisionalDays,presentMinutes,intakeMinutes,codes(verifiedPurposes,PatientIdentityProofService.PURPOSES,true),kinds,types,registrarMayProve);
  }
  private static IdentityProofSettings row(ResultSet r) throws SQLException {
-  return new IdentityProofSettings(r.getLong(1),r.getInt(2),r.getInt(3),r.getInt(4),r.getInt(5),r.getString(6),r.getString(7),r.getString(8));
+  return new IdentityProofSettings(r.getLong(1),r.getInt(2),r.getInt(3),r.getInt(4),r.getInt(5),r.getString(6),r.getString(7),r.getString(8),r.getBoolean(9));
  }
- private static final String COLUMNS="version,verified_days,provisional_days,present_minutes,intake_minutes,verified_purposes,evidence_kinds,document_types";
+ private static final String COLUMNS="version,verified_days,provisional_days,present_minutes,intake_minutes,verified_purposes,evidence_kinds,document_types,registrar_may_prove";
  /** The settings in force. Row level security limits them to the facility of this connection. */
  static IdentityProofSettings current(Connection c) throws SQLException {
   try(PreparedStatement s=c.prepareStatement("SELECT "+COLUMNS+" FROM patient_identity_proof_settings ORDER BY version DESC LIMIT 1")){
@@ -54,7 +59,7 @@ public record IdentityProofSettings(long version,int verifiedDays,int provisiona
  private Map<String,Object> view(Connection c) throws SQLException {
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("version",version);m.put("verifiedDays",verifiedDays);m.put("provisionalDays",provisionalDays);m.put("presentMinutes",presentMinutes);m.put("intakeMinutes",intakeMinutes);
-  m.put("verifiedPurposes",verifiedPurposes);m.put("evidenceKinds",evidenceKinds);m.put("documentTypes",documentTypes);m.put("changedAt",null);
+  m.put("verifiedPurposes",verifiedPurposes);m.put("evidenceKinds",evidenceKinds);m.put("documentTypes",documentTypes);m.put("registrarMayProve",registrarMayProve);m.put("changedAt",null);
   try(PreparedStatement s=c.prepareStatement("SELECT changed_at FROM patient_identity_proof_settings WHERE version=?")){
    s.setQueryTimeout(5);s.setLong(1,version);try(ResultSet r=s.executeQuery()){if(r.next())m.put("changedAt",instant(r,1));}
   }
@@ -77,18 +82,18 @@ public record IdentityProofSettings(long version,int verifiedDays,int provisiona
     s.setQueryTimeout(5);s.setObject(1,command);
     try(ResultSet r=s.executeQuery()){if(r.next()){
      IdentityProofSettings o=row(r);
-     if(o.version()!=n.version()+1||!o.equals(n.at(o.version()))||!a.actorId().equals(r.getObject(9,UUID.class))||!reasonCode.equals(r.getString(10)))throw no("command_id_reused");
+     if(o.version()!=n.version()+1||!o.equals(n.at(o.version()))||!a.actorId().equals(r.getObject(10,UUID.class))||!reasonCode.equals(r.getString(11)))throw no("command_id_reused");
      return new Outcome(true,o.version());
     }}
    }
    if(current(c).version()!=n.version())throw no("stale_revision");
    long version=n.version()+1;
-   exec(c,"INSERT INTO patient_identity_proof_settings(tenant_id,facility_id,"+COLUMNS+",command_id,reason_code,changed_by,changed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-    a.tenantId(),a.facilityId(),version,n.verifiedDays(),n.provisionalDays(),n.presentMinutes(),n.intakeMinutes(),n.verifiedPurposes(),n.evidenceKinds(),n.documentTypes(),command,reasonCode,a.actorId(),now);
+   exec(c,"INSERT INTO patient_identity_proof_settings(tenant_id,facility_id,"+COLUMNS+",command_id,reason_code,changed_by,changed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),version,n.verifiedDays(),n.provisionalDays(),n.presentMinutes(),n.intakeMinutes(),n.verifiedPurposes(),n.evidenceKinds(),n.documentTypes(),n.registrarMayProve(),command,reasonCode,a.actorId(),now);
    exec(c,"INSERT INTO clinical_outbox(tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES(?,?,?,'identity_proof_settings',?,?,'facility.identity_proof_settings.changed',1,?,jsonb_build_object('version',?::bigint))",
     a.tenantId(),a.facilityId(),UUID.randomUUID(),a.facilityId(),version,command,version);
    return new Outcome(false,version);
   });
  }
- private IdentityProofSettings at(long v){return new IdentityProofSettings(v,verifiedDays,provisionalDays,presentMinutes,intakeMinutes,verifiedPurposes,evidenceKinds,documentTypes);}
+ private IdentityProofSettings at(long v){return new IdentityProofSettings(v,verifiedDays,provisionalDays,presentMinutes,intakeMinutes,verifiedPurposes,evidenceKinds,documentTypes,registrarMayProve);}
 }

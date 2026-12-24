@@ -40,6 +40,9 @@ public class NotificationSweepWorker implements SmartLifecycle {
     (r,i)->new OperationWorkflow.Actor(SWEEP_PRINCIPAL,r.getObject(1,UUID.class),r.getObject(2,UUID.class),Set.of("m37:escalate")))){
    try{raised+=delivery.escalateOverdue(a,BATCH);}
    catch(RuntimeException e){LOG.warn("m37 sweep failed for one facility: {}",e.getClass().getSimpleName());}
+   // Once a day management hears of a time without anybody on duty (V1333); a failure here never delays the escalations above.
+   try{if(delivery.warnDutyGaps(a))LOG.info("m37 duty gap reported");}
+   catch(RuntimeException e){LOG.warn("m37 duty check failed for one facility: {}",e.getClass().getSimpleName());}
   }
   return raised;
  }

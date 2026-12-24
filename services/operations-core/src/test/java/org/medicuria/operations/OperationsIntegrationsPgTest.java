@@ -72,6 +72,9 @@ final class OperationsIntegrationsPgTest {
   assertEquals("REVIEWED",reviewed.state());
   assertEquals(reviewer,reviewed.reviewedBy());
   assertThrows(WorkflowViolation.class,()->svc.reviewCount(approver,count.countId(),true));
+  assertEquals(List.of("STOCK_COUNTED "+maker,"STOCK_COUNT_REVIEWED "+reviewer),admin().queryForList(
+   "SELECT action||' '||actor_id FROM medicuria_operations.audit_events WHERE item_id=? AND action LIKE 'STOCK_COUNT%' ORDER BY occurred_at",String.class,stock),
+   "one audit row for the count and one for its review; the replay and the refusals add none");
   var balance=admin().queryForMap("SELECT on_hand,reserved,version FROM medicuria_operations.stock_balances "+
    "WHERE item_id=? AND lot_code='LOT-1' AND bin_code='BIN-01'",stock);
   assertEquals(40L,((Number)balance.get("on_hand")).longValue());

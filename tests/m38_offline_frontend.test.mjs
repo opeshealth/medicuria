@@ -98,7 +98,7 @@ test("client call() never throws and sends idempotency + CSRF on writes", async 
 test("the five canonical routes, hub and guarded proxy exist", async () => {
  // The old folder addresses redirect to the registered readable address, which next.config rewrites to
  // /workforce/clinical/M38-S0n; that page renders the same offline component.
- const clinical = read("app/workforce/clinical/[screenId]/page.tsx");
+ const clinical = read("app/workforce/clinical/[screenId]/page.tsx")+read("app/workforce/clinical/[screenId]/screens.tsx"); // the page chooses a screen; screens.tsx loads it
  for (const [dir, comp, id] of [["status", "StatusBoard", "M38-S01"], ["queue", "Queue", "M38-S02"], ["conflicts", "Conflicts", "M38-S03"], ["transfers", "Transfers", "M38-S04"], ["history", "History", "M38-S05"]]) {
   // The old address has no page file of its own: the proxy redirects it to the registered address.
   assert.ok(!existsSync(join(web, `app/workforce/offline/${dir}/page.tsx`)), dir);

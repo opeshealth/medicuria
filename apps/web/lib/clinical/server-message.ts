@@ -11,6 +11,8 @@ const p=(en:string,fr:string):Pair=>({en,fr});
 const NOT_UNDERSTOOD=p("The request was not understood. Nothing was saved.","La demande n’a pas été comprise. Rien n’a été enregistré.");
 const CHANGED=p("The record changed since you opened it. Reload it and check before trying again.","Le dossier a changé depuis son ouverture. Rechargez-le et vérifiez avant de réessayer.");
 const NO_ANSWER=p("The service gave no usable answer. Check the record before trying again.","Le service n’a pas donné de réponse exploitable. Vérifiez le dossier avant de réessayer.");
+/** A service that did not answer. The name of a whole service with _unavailable is what the web server says when it gets no answer from it. */
+const OUTAGE=/(_upstream_unavailable|_service_unavailable|_database_unavailable)$|^(analytics|audit|billing|content|evidence|fleet|hr|insurance|medication|notes|nursing|nutrition|offline|operations|portal|privacy|reliability|statistics|triage)_unavailable$/;
 const NOT_REACHED=p("The service cannot be reached. Try again, and contact support if it continues.","Le service est injoignable. Réessayez et contactez l’assistance si le problème persiste.");
 const NOT_SET_UP=p("This service is not set up on this deployment. An administrator must complete the setup.","Ce service n’est pas configuré sur ce déploiement. Un administrateur doit terminer la configuration.");
 const ROLE=p("Your role does not allow this action.","Votre rôle ne permet pas cette action.");
@@ -18,12 +20,73 @@ const SESSION=p("The session check failed. Reload the page and try again.","Le c
 
 const KNOWN:Record<string,Pair>={
  consent_withdrawn:p("This person has withdrawn sharing with family members in their portal, so you can no longer see their information here. Nothing was changed.","Cette personne a retiré le partage avec ses proches dans son portail : vous ne pouvez plus voir ses informations ici. Rien n’a été modifié."),
+ patient_deceased:p("This patient is recorded as deceased, so nothing new can be opened or ordered. If this is wrong, the mark is corrected on the patient’s identity page. Nothing was saved.","Ce patient est enregistré comme décédé : rien de nouveau ne peut être ouvert ni prescrit. En cas d’erreur, la mention se corrige sur la page d’identité du patient. Rien n’a été enregistré."),
+ no_discharge_to_cancel:p("No discharge is planned or signed for this patient. Nothing was changed.","Aucune sortie n’est prévue ni signée pour ce patient. Rien n’a été modifié."),
+ invalid_icd10_code:p("This is not an ICD-10 code. It is a letter and two digits, then a point and one or two digits, for example B50.9. Nothing was saved.","Ce n’est pas un code CIM-10. Il s’écrit avec une lettre et deux chiffres, puis un point et un ou deux chiffres, par exemple B50.9. Rien n’a été enregistré."),
+ stay_ended:p("The bed is already free or the death is recorded, so the discharge cannot be cancelled. Nothing was changed.","Le lit est déjà libéré ou le décès est enregistré : la sortie ne peut plus être annulée. Rien n’a été modifié."),
+ discharge_not_authorized:p("The doctor has not signed the discharge yet. Sign it, or record another outcome. Nothing was saved.","Le médecin n’a pas encore signé la sortie. Signez-la, ou enregistrez une autre issue. Rien n’a été enregistré."),
  offline:p("This device is offline. Nothing was sent.","Cet appareil est hors ligne. Rien n’a été envoyé."),
+ doctor_referral_right_off:p("This hospital does not let doctors make a referral urgent, answer a received referral or close a referral. Ask the referral coordinator. Nothing was saved.","Cet hôpital ne permet pas au médecin de rendre une référence urgente, de répondre à une référence reçue ni de clôturer une référence. Adressez-vous au coordinateur des références. Rien n’a été enregistré."),
  aborted:p("The request was stopped before an answer arrived. Check the record before trying again.","La demande a été interrompue avant la réponse. Vérifiez le dossier avant de réessayer."),
  request_failed:p("The request was refused.","La demande a été refusée."),
  transfusion_consent_required:p("This hospital requires recorded transfusion consent before blood is requested. Tick “Transfusion consent obtained” once the patient has consented. Nothing was saved.","Cet hôpital exige un consentement transfusionnel enregistré avant toute demande de sang. Cochez « Consentement à la transfusion obtenu » une fois le consentement du patient recueilli. Rien n’a été enregistré."),
  patient_not_found_exactly:p("No single patient matches this record number or reference. Check it and try again. Nothing was saved.","Aucun patient unique ne correspond à ce numéro de dossier ou à cette référence. Vérifiez-le et réessayez. Rien n’a été enregistré."),
  administrative_sex_required:p("Select the patient’s sex: male or female. Nothing was saved.","Choisissez le sexe du patient : masculin ou féminin. Rien n’a été enregistré."),
+ emergency_reason_required:p("Write why the blood cannot wait for the group and cross-match (3 characters or more). Nothing was saved.","Indiquez pourquoi le sang ne peut pas attendre le groupage et l’épreuve de compatibilité (3 caractères au moins). Rien n’a été enregistré."),
+ emergency_units_not_configured:p("The hospital has not yet named the units that may be given when the blood group is not known. The blood bank adds them under Blood bank rules, as a compatibility rule with the recipient group GROUP_NOT_KNOWN.","L’hôpital n’a pas encore indiqué les poches utilisables quand le groupe sanguin est inconnu. La banque de sang les ajoute dans Règles de la banque de sang, comme règle de compatibilité avec le groupe du receveur GROUP_NOT_KNOWN."),
+ emergency_unit_not_allowed:p("The hospital’s rules do not allow this unit when the blood group is not known. Choose another unit.","Les règles de l’hôpital n’autorisent pas cette poche quand le groupe sanguin est inconnu. Choisissez une autre poche."),
+ emergency_release_used:p("All the units of this emergency request are already reserved. Ask the doctor for another request.","Toutes les poches de cette demande en urgence vitale sont déjà réservées. Demandez une nouvelle demande au médecin."),
+ emergency_release_already_signed:p("The emergency release of this request is already signed.","La délivrance en urgence vitale de cette demande est déjà signée."),
+ emergency_release_already_reviewed:p("This emergency release has already been reviewed.","Cette délivrance en urgence vitale a déjà été revue."),
+ second_check_not_needed:p("This result does not wait for a second check. Reload the list.","Ce résultat n’attend pas de second contrôle. Rechargez la liste."),
+ unit_expired:p("This blood unit has expired. Do not use it. Nothing was saved.","Cette poche de sang est périmée. Ne l’utilisez pas. Rien n’a été enregistré."),
+ crossmatch_incompatible:p("STOP. The cross-match is not compatible. Do not give this unit to this patient.","STOP. L’épreuve de compatibilité n’est pas compatible. Ne donnez pas cette poche à ce patient."),
+ incompatible_unit:p("This unit is not compatible with the patient’s blood group under the hospital’s rules.","Cette poche n’est pas compatible avec le groupe sanguin du patient selon les règles de l’hôpital."),
+ crossmatch_evidence_required:p("The cross-match for this patient and this unit must first be recorded and checked by a second person.","L’épreuve de compatibilité entre ce patient et cette poche doit d’abord être enregistrée et contrôlée par une deuxième personne."),
+ patient_grouping_evidence_required:p("The patient’s blood group must first be recorded and checked by a second person.","Le groupe sanguin du patient doit d’abord être enregistré et contrôlé par une deuxième personne."),
+ patient_grouping_conflict:p("STOP. The blood group results of this patient disagree. The laboratory must resolve them first.","STOP. Les résultats de groupage de ce patient se contredisent. Le laboratoire doit d’abord trancher."),
+ evidence_revoked_or_expired:p("The blood group, the cross-match or the rule used was withdrawn or has expired. Check with the blood bank.","Le groupe sanguin, l’épreuve de compatibilité ou la règle utilisée a été retiré ou a expiré. Vérifiez avec la banque de sang."),
+ bedside_identity_mismatch:p("STOP. The patient or the bag does not match. Do not transfuse. The mismatch has been recorded.","STOP. Le patient ou la poche ne correspond pas. Ne pas transfuser. La discordance a été enregistrée."),
+ bedside_mismatch_unresolved:p("STOP. A mismatch was recorded for this bag. Return it to the blood bank.","STOP. Une discordance a été enregistrée pour cette poche. Retournez-la à la banque de sang."),
+ bedside_checker_must_be_independent:p("Another person must do the second bedside check.","Une autre personne doit faire le second contrôle au chevet."),
+ bedside_checks_complete:p("Both bedside checks are already recorded.","Les deux contrôles au chevet sont déjà enregistrés."),
+ bedside_checks_incomplete:p("Two passed bedside checks by two different people are needed before the transfusion starts.","Deux contrôles au chevet réussis par deux personnes différentes sont nécessaires avant de démarrer la transfusion."),
+ reaction_already_open:p("A reaction is already reported for this transfusion.","Une réaction est déjà signalée pour cette transfusion."),
+ no_open_reaction:p("No open reaction is recorded for this transfusion. Report the reaction first.","Aucune réaction ouverte n’est enregistrée pour cette transfusion. Signalez d’abord la réaction."),
+ reaction_review_pending:p("A physician must review the open reaction first.","Un médecin doit d’abord revoir la réaction ouverte."),
+ invalid_reaction_detail:p("The reaction details are incomplete. Write at least three characters.","Les détails de la réaction sont incomplets. Écrivez au moins trois caractères."),
+ storage_not_approved:p("No approved storage place is written for this unit.","Aucun lieu de stockage approuvé n’est indiqué pour cette poche."),
+ screening_incomplete:p("A required screening result is missing.","Un résultat de dépistage obligatoire manque."),
+ unit_not_found:p("No unit has this number.","Aucune poche ne porte ce numéro."),
+ patient_does_not_match_reservation:p("STOP. This unit is not reserved for this patient.","STOP. Cette poche n’est pas réservée pour ce patient."),
+ custody_receiver_required:p("Write the name of the carrier.","Écrivez le nom du porteur."),
+ custody_receiver_not_on_shift:p("No one on shift who may carry blood matches this name.","Personne en service et autorisé à porter le sang ne correspond à ce nom."),
+ custody_receiver_ambiguous:p("Several people on shift match this name. Write the full name.","Plusieurs personnes en service correspondent à ce nom. Écrivez le nom complet."),
+ custody_receiver_must_be_independent:p("Another person than the one who issued the bag must do this.","Une autre personne que celle qui a délivré la poche doit le faire."),
+ ward_receipt_already_recorded:p("This bag has already been received on the ward.","Cette poche a déjà été réceptionnée dans le service."),
+ pharmacist_required:p("A pharmacist must do this step. Nothing was saved.","Un pharmacien doit faire cette étape. Rien n’a été enregistré."),
+ technician_dispensing_off:p("In this hospital a pharmacist gives the medicines. Ask a pharmacist to continue. Nothing was saved.","Dans cet hôpital, un pharmacien remet les médicaments. Demandez à un pharmacien de continuer. Rien n’a été enregistré."),
+ allergy_needs_pharmacist:p("This patient has an allergy on record. A pharmacist must decide, or ask the doctor. Nothing was released.","Une allergie est enregistrée pour ce patient. Un pharmacien doit décider, ou demandez au médecin. Rien n’a été libéré."),
+ allergy_status_unread:p("The patient’s allergies could not be read, so nothing was released. Try again, or ask a pharmacist.","Les allergies du patient n’ont pas pu être lues : rien n’a été libéré. Réessayez, ou demandez à un pharmacien."),
+ order_review_required:p("The doctor must reassess this prescription first: the patient’s allergies or medicines changed after it was signed. Ask the doctor to open Medication reassessment. Nothing was released.","Le médecin doit d’abord réévaluer cette ordonnance : les allergies ou les médicaments du patient ont changé après sa signature. Demandez au médecin d’ouvrir la réévaluation des médicaments. Rien n’a été libéré."),
+ allergy_match_reason_required:p("This medicine matches a recorded allergy. Read the patient's allergies, write why you go on, then try again. Nothing was saved.","Ce médicament correspond à une allergie enregistrée. Lisez les allergies du patient, écrivez pourquoi vous poursuivez, puis réessayez. Rien n’a été enregistré."),
+ allergy_reason_required:p("This patient has an allergy on record. A pharmacist must write why the medicine can be given (3 letters or more), then continue. Nothing was released.","Une allergie est enregistrée pour ce patient. Un pharmacien doit écrire pourquoi le médicament peut être remis (3 lettres ou plus), puis continuer. Rien n’a été libéré."),
+ allergy_unread_not_acknowledged:p("The patient’s allergies could not be read. Ask the patient, then tick “I checked the allergies myself” in Give medicine (Dispensing) and continue.","Les allergies du patient n’ont pas pu être lues. Interrogez le patient, puis cochez « J’ai vérifié les allergies moi-même » dans Remettre le médicament (Dispensation) et continuez."),
+ substitute_check_not_acknowledged:p("The changed medicine has a check to read. Open Give medicine (Dispensing), read it, tick it and continue.","Le médicament changé a un contrôle à lire. Ouvrez Remettre le médicament (Dispensation), lisez-le, cochez-le et continuez."),
+ substitute_check_changed:p("The check of the changed medicine has a new result. Read it again in Give medicine (Dispensing), tick it and continue.","Le contrôle du médicament changé a un nouveau résultat. Relisez-le dans Remettre le médicament (Dispensation), cochez-le et continuez."),
+ substitute_interaction_contraindicated:p("An interaction on the hospital’s list stops the changed medicine. Choose another medicine or ask the doctor. Nothing was released.","Une interaction de la liste de l’hôpital arrête le médicament changé. Choisissez un autre médicament ou demandez au médecin. Rien n’a été libéré."),
+ substitute_override_required:p("The changed medicine has an interaction. Choose the reason to continue in Give medicine (Dispensing).","Le médicament changé a une interaction. Choisissez le motif pour continuer dans Remettre le médicament (Dispensation)."),
+ substitute_override_not_permitted:p("This reason is not on the hospital’s list. Choose another reason.","Ce motif n’est pas dans la liste de l’hôpital. Choisissez un autre motif."),
+ substitute_check_unavailable:p("The interaction check of the changed medicine could not be read, so nothing was released. Try again in a moment.","Le contrôle des interactions du médicament changé n’a pas pu être lu : rien n’a été libéré. Réessayez dans un instant."),
+ maker_checker_denied:p("Another person must do this.","Une autre personne doit le faire."),
+ second_person_required:p("Another person must do this.","Une autre personne doit le faire."),
+ donor_not_eligible:p("This donor is outside the hospital’s age or haemoglobin limits.","Ce donneur est hors des limites d’âge ou d’hémoglobine de l’hôpital."),
+ bag_ref_taken:p("This bag number is already used.","Ce numéro de poche est déjà utilisé."),
+ mortuary_full:p("Every cold place is taken.","Toutes les places froides sont occupées."),
+ mortuary_release_not_authorised:p("No authorised release has this reference.","Aucune sortie autorisée ne porte cette référence."),
+ mortuary_handover_exists:p("A handover is already recorded for this release.","Une remise est déjà enregistrée pour cette sortie."),
+ death_confirmation_not_found:p("No signed death has this reference. Check the number. Nothing was saved.","Aucun décès signé ne porte cette référence. Vérifiez le numéro. Rien n’a été enregistré."),
+ death_confirmation_unavailable:p("The signed deaths cannot be read, so the release was not saved. Try again.","Les décès signés ne peuvent pas être lus : la sortie n’a pas été enregistrée. Réessayez."),
  invalid_request:NOT_UNDERSTOOD,malformed_request:NOT_UNDERSTOOD,json_required:NOT_UNDERSTOOD,invalid_json:NOT_UNDERSTOOD,
  unsupported_media_type:NOT_UNDERSTOOD,idempotency_key_required:NOT_UNDERSTOOD,
  invalid_path:p("This address is not valid.","Cette adresse n’est pas valide."),
@@ -41,6 +104,16 @@ const KNOWN:Record<string,Pair>={
  module_not_authorized:p("This module is switched off on this deployment. An administrator must turn it on.","Ce module est désactivé sur ce déploiement. Un administrateur doit l’activer."),
  cell_not_integrated:NOT_SET_UP,
  stale_revision:CHANGED,stale_version:CHANGED,revision_conflict:CHANGED,version_conflict:CHANGED,conflict:CHANGED,concurrent_modification:CHANGED,expected_version_mismatch:CHANGED,
+ not_an_urgent_transfer:p("Only a patient sent to another hospital goes without the cashier. Record that in the patient’s record first.","Seul un patient transféré vers un autre hôpital part sans passer par la caisse. Notez-le d’abord dans son dossier."),
+ night_release_closed:p("The ward releases an unpaid patient only at night, when the hospital allows it and in the hours it set. Now the cashier or hospital management does it.","Le service ne laisse sortir un patient qui n’a pas payé que la nuit, si l’hôpital le permet et aux heures qu’il a fixées. Pour l’instant, c’est la caisse ou la direction."),
+ transfer_is_not_a_release:p("A transfer does not free the bed this way. Use the transfer for another bed, or record “Sent to another hospital” in the patient’s record.","Un transfert ne libère pas le lit ainsi. Utilisez le transfert pour un autre lit, ou notez « Transféré vers un autre hôpital » dans le dossier du patient."),
+ death_already_recorded:p("The death of this patient is already signed. If it was signed by mistake, the records office corrects it first. Nothing was saved.","Le décès de ce patient est déjà signé. S’il a été signé par erreur, le service des dossiers le corrige d’abord. Rien n’a été enregistré."),
+ death_not_recorded:p("Record the death first. The bed is then freed without waiting for the cashier.","Enregistrez d’abord le décès. Le lit est alors libéré sans attendre la caisse."),
+ invalid_payment_reason:p("Write the reason (3 to 500 letters).","Écrivez le motif (3 à 500 lettres)."),
+ payment_required:p("Waiting for payment: send the patient to the cashier.","En attente du paiement : envoyez le patient à la caisse."),
+ payment_price_missing:p("Waiting for the bill, or no price yet: try again in a minute, or ask the cashier.","En attente de la facture, ou pas encore de prix : réessayez dans une minute, ou demandez à la caisse."),
+ waiting_for_cashier:p("Waiting for the cashier: the bill is not settled. The bed is freed once the patient has paid, or once hospital management releases them.","En attente de la caisse : la facture n’est pas réglée. Le lit est libéré quand le patient a payé, ou quand la direction accorde la sortie."),
+ billing_not_answering:p("Billing is not answering, so nobody can tell whether the patient has paid. The ward can go on by writing the reason.","La facturation ne répond pas : on ne sait pas si le patient a payé. Le service peut continuer en écrivant le motif."),
  financial_clearance_required:p("Discharge blocked: settle the patient's outstanding hospital balance or obtain an approved credit or exemption first.","Sortie bloquée : réglez d’abord le solde hospitalier du patient ou obtenez un crédit ou une exonération approuvé."),
 };
 
@@ -49,7 +122,7 @@ const SUPPORT_CODE=/^[a-z0-9_.-]{1,80}$/i;
 /** True when this code has its own plain sentence (not the general one). */
 export function isKnownServerCode(code:unknown):boolean{
  if(typeof code!=="string")return false;
- return Object.hasOwn(KNOWN,code)||/(_not_configured|_not_deployed|_protocol_error|_upstream_unavailable|_service_unavailable|_database_unavailable)$/.test(code)||/^(stale_|.*_(conflict|stale|version_mismatch|revision_mismatch)$)/.test(code);
+ return Object.hasOwn(KNOWN,code)||/(_not_configured|_not_deployed|_protocol_error)$/.test(code)||OUTAGE.test(code)||/^(stale_|.*_(conflict|stale|version_mismatch|revision_mismatch)$)/.test(code);
 }
 
 /** One plain sentence for a server refusal code, in the language of the screen. */
@@ -61,7 +134,7 @@ export function serverMessage(code:unknown,lang:string):string{
  // Audit SY-14: any version or revision conflict says to reload and check, never a bare refusal.
  if(/^(stale_|.*_(conflict|stale|version_mismatch|revision_mismatch)$)/.test(c))return CHANGED[l];
  if(/_protocol_error$/.test(c))return NO_ANSWER[l];
- if(/(_upstream_unavailable|_service_unavailable|_database_unavailable)$/.test(c))return NOT_REACHED[l];
+ if(OUTAGE.test(c))return NOT_REACHED[l];
  const shown=SUPPORT_CODE.test(c)?c:"unknown";
  return l==="fr"
   ?"La demande n’a pas été acceptée. Vérifiez le dossier avant de réessayer. (code d’assistance : "+shown+")"
@@ -76,6 +149,7 @@ export function pageLang():Lang{return typeof document!=="undefined"&&document.d
  * workflow states, not clinical guidance. A state that is not listed is shown as its own words (underscores removed), unchanged in meaning.
  */
 const STATES:Record<string,Pair>={
+ PATIENT_DIED:p("The patient died","Le patient est décédé"),STAY_ENDED:p("The stay ended","Le séjour est terminé"),
  ALL:p("All","Tous"),
  ACTIVE:p("Active","Actif"),INACTIVE:p("Inactive","Inactif"),
  DRAFT:p("Draft","Brouillon"),PROPOSED:p("Proposed","Proposé"),APPROVED:p("Approved","Approuvé"),REJECTED:p("Rejected","Rejeté"),
@@ -98,6 +172,7 @@ const STATES:Record<string,Pair>={
  OUT_OF_SERVICE:p("Out of service","Hors service"),IN_SERVICE:p("In service","En service"),
  ADMITTED:p("Admitted","Admis"),TRANSFERRED:p("Transferred","Transféré"),DISCHARGED:p("Discharged","Sorti"),
  DISCHARGE_PLANNED:p("Discharge planned","Sortie planifiée"),DECEASED:p("Deceased","Décédé"),
+ ABSCONDED:p("Left without telling anyone","Parti sans prévenir"),TRANSFERRED_OUT:p("Sent to another hospital","Transféré vers un autre hôpital"),
  LEFT_AGAINST_ADVICE:p("Left against advice","Sorti contre avis médical"),
  ROUTINE:p("Routine","Routine"),URGENT:p("Urgent","Urgent"),EMERGENCY:p("Emergency","Urgence"),
  QUARANTINED:p("Quarantined","En quarantaine"),DISCARDED:p("Discarded","Éliminé"),HELD:p("Held","Suspendu"),
@@ -130,6 +205,23 @@ const STATES:Record<string,Pair>={
  RECOVERY:p("Recovery","Salle de réveil"),ELECTIVE:p("Elective","Programmé"),
  LEFT:p("Left","Gauche"),RIGHT:p("Right","Droite"),BILATERAL:p("Bilateral","Bilatéral"),MIDLINE:p("Midline","Médian"),
  SENDER:p("Sender","Expéditeur"),RECIPIENT:p("Recipient","Destinataire"),
+ // Reasons and checks of the pharmacy, reasons for prescribing despite a warning, and the kinds of nursing task.
+ COUNT_GAIN:p("More found when counting","Excédent constaté au comptage"),COUNT_LOSS:p("Less found when counting","Manquant constaté au comptage"),
+ EMR_FILE_CORRECTION:p("Corrected from the hospital’s own file","Corrigé d’après le fichier de l’hôpital"),
+ OPENING_STOCK:p("Opening stock","Stock d’ouverture"),RETURN:p("Return","Retour"),
+ SUPPLIER_DELIVERY:p("Delivery from the supplier","Livraison du fournisseur"),TRANSFER_IN:p("Received from another store","Reçu d’un autre magasin"),TRANSFER_OUT:p("Sent to another store","Envoyé à un autre magasin"),
+ WARD_RETURN:p("Returned unused by a ward","Retourné non utilisé par un service"),RETURN_TO_SUPPLIER:p("Returned to the supplier","Retourné au fournisseur"),
+ DAMAGED:p("Damaged or broken","Abîmé ou cassé"),STOCK_CORRECTION:p("Correction of an error","Correction d’une erreur"),
+ // Storage places of the pharmacy (5-pharmacy.html).
+ MAIN_SHELVES:p("Main shelves","Rayons principaux"),FRIDGE:p("Fridge","Réfrigérateur"),
+ PRODUCT_CHECKED:p("Product checked","Produit vérifié"),LABEL_CHECKED:p("Label checked","Étiquette vérifiée"),
+ NAME_CHECKED:p("Name checked","Nom vérifié"),BIRTH_DATE_CHECKED:p("Date of birth checked","Date de naissance vérifiée"),
+ BENEFIT_OUTWEIGHS_RISK:p("The benefit outweighs the risk","Le bénéfice l’emporte sur le risque"),
+ NO_SUITABLE_ALTERNATIVE:p("No suitable alternative","Pas d’alternative adaptée"),TOLERATED_BEFORE:p("Tolerated before","Déjà bien toléré"),
+ OBSERVATION_ROUND:p("Observation round","Tour de surveillance"),MEDICATION_SUPPORT:p("Medication support","Aide à la prise des médicaments"),
+ WOUND_CARE:p("Wound care","Soin de plaie"),MOBILISATION:p("Mobilisation","Mobilisation"),HYGIENE_AND_COMFORT:p("Hygiene and comfort","Hygiène et confort"),
+ // The code of the one rule of the first rule package, which stays in force until two reviewers approve another.
+ SYNTHETIC_HIGH_ALERT_NOTE:p("High-alert medicine","Médicament à haute surveillance"),
  LOADING:p("Loading","Chargement"),REFRESH_REQUIRED:p("Refresh required","Actualisation requise"),UNAVAILABLE:p("Unavailable","Indisponible"),
 };
 
@@ -138,6 +230,8 @@ export function stateLabel(code:unknown,lang:string):string{
  if(typeof code!=="string"||!code.trim())return "—";
  const key=code.trim().toUpperCase().replace(/[\s-]+/g,"_");
  if(Object.hasOwn(STATES,key))return STATES[key][lang==="fr"?"fr":"en"];
+ // A code of an earlier set-up keeps its marker in the records; staff read the words without it.
+ if(/^SYNTHETIC_./.test(key))return stateLabel(key.slice(10),lang);
  const words=code.trim().replace(/[_-]+/g," ").toLowerCase();
  return words.charAt(0).toUpperCase()+words.slice(1);
 }

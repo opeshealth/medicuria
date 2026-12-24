@@ -4,6 +4,7 @@
  * - "A second person approves claims" (two): M20 register_single_person_allowed, shown inverted (V538).
  * - "Urgent referral answered within" (ans): M16 urgent_referral_answer_hours (referral registers, V502).
  * - "Vehicle check needed before dispatch" (chk): M25 vehicle_check_before_dispatch (operations facility settings, V1270).
+ * - "A referral needs the patient's consent proof" (cons): M16 referral_consent_required (referral registers, V567), off by default.
  * A value is a number: a toggle is 1 (on) or 0 (off). Nothing is invented: a service that does not answer leaves the row unread.
  */
 import {api as insurance} from "../../../lib/insurance/client";
@@ -11,6 +12,7 @@ import {api as referrals} from "../../../lib/referrals/client";
 import {browserReferralIntents} from "../../../lib/referrals/intents";
 import {call as ops} from "../../../lib/facility-configuration/api";
 import {uuidV4} from "../../../lib/uuid";
+import {mayRead} from "../../../lib/app-shell/viewer-access";
 
 export type DrawnProposal={proposalId:string;value:number|null;reason:string|null;proposedBy:string;status:string};
 export type DrawnSettingView={value:number;canEdit:boolean;proposals:DrawnProposal[];version?:number};
@@ -23,25 +25,26 @@ export type DrawnSettingIO={
 type RegProposal={proposalId:string;key?:string;value:unknown;number?:number|null;reason:string|null;proposedBy:string;status:string};
 type RegView={value:boolean;canEdit:boolean;settings?:{key:string;value:unknown}[];proposals?:RegProposal[]};
 
-/** The register settings of insurance or referrals, for one key: a yes/no (inverted when asked) or a number. */
-function regIO(read:()=>Promise<RegView|null>,write:(route:string,body:object)=>Promise<Answer>,key:string,kind:"bool-inverted"|"number"):DrawnSettingIO{
- const num=(x:RegProposal)=>kind==="number"?(typeof x.number==="number"?x.number:null):x.value===true?0:x.value===false?1:null;
+/** The register settings of insurance or referrals, for one key: a yes/no (as it is, or inverted) or a number. */
+function regIO(read:()=>Promise<RegView|null>,write:(route:string,body:object)=>Promise<Answer>,key:string,kind:"bool"|"bool-inverted"|"number"):DrawnSettingIO{
+ const num=(x:RegProposal)=>kind==="number"?(typeof x.number==="number"?x.number:null):typeof x.value!=="boolean"?null:x.value===(kind==="bool")?1:0;
  return {
   read:async()=>{
    const v=await read();if(!v)return null;
    const s=v.settings?.find(x=>x.key===key);
-   const value=kind==="number"?(typeof s?.value==="number"?s.value:NaN):(v.value?0:1);
+   const value=kind==="number"?(typeof s?.value==="number"?s.value:NaN):kind==="bool"?(typeof s?.value==="boolean"?Number(s.value):NaN):(v.value?0:1);
    if(Number.isNaN(value))return null;
    return {value,canEdit:!!v.canEdit,proposals:(v.proposals??[]).filter(p=>(p.key??"register_single_person_allowed")===key).map(p=>({proposalId:p.proposalId,value:num(p),reason:p.reason,proposedBy:p.proposedBy,status:p.status}))};
   },
-  propose:(value,reason)=>write("register-setting-propose",kind==="number"?{key,number:value,reason}:{key,value:value===0,reason}),
+  propose:(value,reason)=>write("register-setting-propose",kind==="number"?{key,number:value,reason}:{key,value:(value===1)===(kind==="bool"),reason}),
   decide:(id,approve,note)=>write("register-setting-decision/"+id,{approve,note}),
  };
 }
 const insRead=async()=>{const r=await insurance<RegView>("GET","register-settings");return r.ok?r.data:null;};
 const insWrite=async(route:string,body:object):Promise<Answer>=>{const r=await insurance<unknown>("POST",route,{body});return r.ok?{ok:true}:{ok:false,error:r.error};};
 let refScope="";
-const refRead=async()=>{const r=await referrals<RegView>("GET","register-settings");if(r.ok&&r.commandScope)refScope=r.commandScope;return r.ok?r.data:null;};
+// The insurance officer works without the referral or transport rights: those reads are not sent for them.
+const refRead=async()=>{if(!mayRead("referrals"))return null;const r=await referrals<RegView>("GET","register-settings");if(r.ok&&r.commandScope)refScope=r.commandScope;return r.ok?r.data:null;};
 const refWrite=async(route:string,body:object):Promise<Answer>=>{
  try{
   const ledger=browserReferralIntents(refScope);const intent=await ledger.begin(route,body);
@@ -54,6 +57,7 @@ type OpsView={settings:{key:string;value:unknown;version:number}[];canEdit:boole
 function opsIO(module:string,key:string):DrawnSettingIO{
  return {
   read:async()=>{
+   if(module==="M25"&&!mayRead("transport"))return null;
    try{const v=await ops<OpsView>(module+"/facility-settings");const s=v.settings.find(x=>x.key===key);if(!s||typeof s.value!=="number")return null;
     return {value:s.value,version:s.version,canEdit:!!v.canEdit,proposals:(v.proposals??[]).filter(p=>p.key===key).map(p=>({proposalId:p.proposalId,value:typeof p.value==="number"?p.value:null,reason:p.reason,proposedBy:String(p.proposedBy),status:p.status}))};
    }catch{return null;}
@@ -66,5 +70,6 @@ export const SETTINGS_17:Record<string,DrawnSettingIO>={
  due:regIO(insRead,insWrite,"payer_chase_days","number"),
  two:regIO(insRead,insWrite,"register_single_person_allowed","bool-inverted"),
  ans:regIO(refRead,refWrite,"urgent_referral_answer_hours","number"),
+ cons:regIO(refRead,refWrite,"referral_consent_required","bool"),
  chk:opsIO("M25","vehicle_check_before_dispatch"),
 };

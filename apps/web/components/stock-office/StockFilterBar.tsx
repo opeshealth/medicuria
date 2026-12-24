@@ -3,6 +3,7 @@
  * The drawn filter selects (Category, Store, Department, Supplier, From, To) of the stock office lists, live on the rows the service
  * returns. A filter no row can answer stays disabled with the honest "not available yet" title. Round 3, 2026-12-19.
  */
+import {DateInput} from "../ui/DateInput";
 import {useEffect,useMemo,useState} from "react";
 import {call} from "../../lib/facility-configuration/api";
 import {drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
@@ -28,7 +29,7 @@ export function useStockFilters<T extends FilterRow>({labels, enLabels, rows, la
   const k = kinds[i];
   if (k === "from" || k === "to") {
    const ok = datesAvailable(rows);
-   return <label key={label + i} className={css.filter}>{label}<input className={css.select} type="date" disabled={!ok} title={ok ? undefined : partial}
+   return <label key={label + i} className={css.filter}>{label}<DateInput className={css.select} type="date" disabled={!ok} title={ok ? undefined : partial}
     value={chosen[k] ?? ""} onChange={e => set(k, e.target.value)}/></label>;
   }
   const opts = k ? filterOptions(k, rows, bins) : [];

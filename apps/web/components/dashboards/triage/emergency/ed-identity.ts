@@ -29,7 +29,7 @@ export async function saveIdentity(patientId:string,patch:IdentityPatch):Promise
  const changed=legalName!==(d.legalName??"")||sex!==(d.administrativeSex??undefined)||dob!==(d.dateOfBirth??null)||age!==(d.estimatedAgeYears??null)||language!==d.language;
  if(!changed)return "nothing";
  const body={expectedRevision:d.revision,correction:false,reasonCode:language!==d.language&&legalName===(d.legalName??"")&&dob===(d.dateOfBirth??null)?"LANGUAGE_UPDATE":"DATA_ENTRY_ERROR",
-  legalName,dateOfBirth:dob,estimatedAgeYears:age,birthInformation:dob?"KNOWN":age!=null?"ESTIMATED":d.birthInformation??"UNKNOWN",language,...(sex?{administrativeSex:sex}:{})};
+  legalName,dateOfBirth:dob,estimatedAgeYears:age,birthInformation:dob?"KNOWN":age!=null?"ESTIMATED_AGE":"UNKNOWN",language,...(sex?{administrativeSex:sex}:{})};
  const intent=patientId+JSON.stringify(body);let id=keys.get(intent);if(!id){id=uuidV4();keys.set(intent,id);}
  const r=await bff("registry","POST","demographics/"+patientId,{body:{commandId:id,...body},idempotencyKey:id});
  if(r.ok||r.status!==0)keys.delete(intent);

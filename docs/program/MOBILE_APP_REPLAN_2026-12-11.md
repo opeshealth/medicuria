@@ -1,5 +1,7 @@
 # Staff phone app: re-plan by job (2026-12-11)
 
+> **Older document.** Parts of it are wrong now. For the phone apps, read [01-architecture.md](../spec/01-architecture.md).
+
 ## Basis
 
 - **What exists:** the phone menus in `apps/workforce-mobile/src/shell/routes.ts` and the screens built up to PR #610.

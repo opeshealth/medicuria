@@ -1,6 +1,6 @@
 # Surgery and theatre
 
-**State:** Gated by Issue #71. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. Theatre rooms are entered by the hospital. How the work goes, step by step: [workflow page](../../workflows/11-theatre.md). All modules: [module table](README.md).
 
 ## Purpose
 
@@ -37,15 +37,34 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (20 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `m14.config` | Theatre procedures, rooms, checklist and criteria | none (entered at installation) |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `cssd_daily_test_required` | A steriliser needs today's passing daily test before a cycle starts (1 = yes, 0 = no) | `1` | Yes |
+| `cssd_programmes` | Steriliser programmes offered when a cycle is started | `["PREVAC_134", "PREVAC_121", "GRAVITY_121"]` | Yes |
+| `cssd_set_max_pieces` | Most pieces an instrument set may hold | `500` | Yes |
+| `cssd_sterile_shelf_life_days` | Days a wrapped set stays usable after its cycle is released | `30` | Yes |
+| `m14.config` | Theatre procedures, rooms, checklist and criteria | none (entered by the hospital) | Yes |
+| `m14_consent_valid_days` | Days a recorded consent stays valid | `30` | Yes |
+| `settings_second_person` | Theatre settings change only after a second person approves (1 = yes, 0 = no) | `0` | Yes |
+| `theatre_consent_exception_confirm_hours` | Hours within which a second person confirms an emergency consent exception | `24` | Yes |
+| `theatre_emergency_may_displace` | An emergency may take a theatre room that a planned operation holds (1 = yes, 0 = no) | `1` | Yes |
+| `theatre_exception_before_confirmation` | In an emergency, theatre goes on before a second person confirms the consent exception (1 = yes, 0 = no) | `1` | Yes |
+| `theatre_first_count_before_incision` | Every count item must have a first count before the incision (1 = yes, 0 = no) | `1` | Yes |
+| `theatre_incident_kinds` | Kinds of incident offered when one is reported on a theatre case | `["WRONG_COUNT", "EQUIPMENT_FAILURE", "BURN_OR_PRESSURE_IN...` | Yes |
+| `theatre_list_start_minutes` | Minutes after midnight at which theatre lists start | `450` | Yes |
+| `theatre_medicine_allergy_tick` | A medicine given in theatre needs the allergies-checked tick (1 = yes, 0 = no) | `1` | Yes |
+| `theatre_readiness_check` | The readiness check must be done before a patient goes to theatre (1 = yes, 0 = no) | `1` | Yes |
+| `theatre_recovery_score_to_leave` | Aldrete score (0 to 10) needed to leave recovery | `9` | Yes |
+| `theatre_team_before_entry` | The case team must be named before the operation starts (1 = yes, 0 = no) | `1` | Yes |
+| `theatre_team_roles` | Roles offered when the case team is named | `[{"code": "SCRUB_NURSE", "en": "Scrub nurse", "fr": "Inst...` | Yes |
+| `theatre_turnover_minutes` | Minutes kept free in a room between two cases | `30` | Yes |
+| `theatre_ward_manager_menu` | Ward manager sees the theatre menu | `SHOWN` | Yes |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | An emergency consent exception approved by a second person before surgery starts | `workflowRules.surgery.emergency_exception_second_approval_before_start` | Off (retrospective confirmation within a set number of hours) | hardcoded | Never delay emergency surgery. |
 
@@ -61,13 +80,12 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Gated by Issue #71. operations-core theatre code (about 730 lines), 6 migrations, a contract for recovery handover only. Thin.
+- Service: operations-core. Contract: 7 files, 54 operations, 54 with a described answer.
 - Acceptance: 0 of 45 items in `registers/acceptance/modules/surgery-and-theatre.json` are verified. Engineering accepted: no.
-- Issue #71: gated. Dark in production until the independent reviewer's reference is configured; on in the demo with a synthetic reference.
+- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
-- Most routes have no contract.
 - Theatre screens refuse until procedures, rooms and checklist are configured.
 - Not checked in detail for go-live (Issue #71).
 
@@ -82,7 +100,7 @@ None recorded.
 | Module ID | M14 |
 | File stem | surgery-and-theatre |
 | Issue #71 gate | `MEDICURIA_M14_ENABLED` and `MEDICURIA_M14_AUTHORIZATION_REF` |
-| Contracts (`contracts/openapi/`) | medicuria-m14-recovery-handover-v1.json |
+| Contracts (`contracts/openapi/`) | `medicuria-m14-case-records-v1.json`, `medicuria-m14-cases-list-v1.json`, `medicuria-m14-cssd-v1.json`, `medicuria-m14-drawn-rules-v1.json`, `medicuria-m14-periop-v1.json`, `medicuria-m14-recovery-handover-v1.json`, `medicuria-m14-ward-links-v1.json` |
 | Screens | M14-S01, M14-S02, M14-S03, M14-S04, M14-S05, M14-S06 |
 | Requirement IDs (`registers/acceptance/specifications/surgery-and-theatre.json`) | M14-SPEC-LIFECYCLE, M14-UX-PERSONAS, M14-UX-WORKFLOW, M14-S01-FIELDS, M14-S01-ACTION, M14-S02-FIELDS, M14-S02-ACTION, M14-S03-FIELDS, M14-S03-ACTION, M14-S04-FIELDS, M14-S04-ACTION, M14-S05-FIELDS, M14-S05-ACTION, M14-S06-FIELDS, M14-S06-ACTION, M14-FLOW-W10, M14-PRINT-P13, M14-UX01, M14-UX02, M14-UX03, M14-UX04, M14-UX05, M14-UX06, M14-UX07, M14-UX08, M14-UX09, M14-UX10 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-W10, PLATFORM-P13 |

@@ -10,7 +10,7 @@ import {clientIntents,requestIntent} from "../../../lib/uuid";
 import {currencyCodeNow} from "../../../lib/facility-currency";
 import {bff} from "../../../lib/clinical-bff";
 import {facilityZone} from "../../../lib/facility-profile";
-import type {ActFn,ActResult,Bi,Connector,Connectors,Input,ReadResult,RegRow} from "./types";
+import type {ActFn,ActResult,Bi,Connectors,Field,Input,ReadResult,RegRow} from "./types";
 
 const PROXY="/api/operations/proxy/M27/";
 const CASES=PROXY+"cases?limit=100";
@@ -47,7 +47,7 @@ const regRow=(r:Rec,st:string,v:Record<string,string>):RegRow=>({id:str(r.record
 const caseRow=(c:Rec,st:string,v:Record<string,string>):RegRow=>({id:short(c.caseId),key:str(c.caseId),st,version:Number(c.version)||undefined,raw:c,
  patientRef:str(c.decedentRef)||undefined,at:str(c.receivedAt)||null,v,log:[]});
 
-async function registers(kind:Kind):Promise<ReadResult>{return getRows(PROXY+"registers?kind="+kind+"&limit=100",rows=>rows.map(r=>regRow(r,"",{})));}
+async function registers(kind:Kind):Promise<ReadResult>{return getRows(PROXY+"registers?kind="+kind+"&limit=200",rows=>rows.map(r=>regRow(r,"",{})));}
 /** The drawn rows of one register first, then the evidence-based cases (read-only). A register that cannot be read hides nothing else. */
 async function both(kind:Kind,map:(r:Rec)=>RegRow|null,cases:((c:Rec,s:string)=>RegRow|null)|null):Promise<ReadResult>{
  const reg=await registers(kind);
@@ -93,11 +93,12 @@ const detail=async(row:RegRow)=>{
  * that the drawn "Death certificate number" names: its first 8 characters or the full id. An external certificate number (not a clinical
  * reference) is kept as written with no link (null). A clinical-looking reference that the register does not hold is refused ("none").
  */
-async function deathConfirmation(written:string):Promise<string|null|"none">{
+async function deathConfirmation(written:string):Promise<string|null|"none"|"unread">{
  const w=written.trim().toLowerCase();
  if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/.test(w))return null;
  const r=await bff<{items?:Rec[]}>("beds","GET","death-confirmations");
- if(!r.ok)return null;
+ // The list could not be read: the release is not saved without its link, and the person is told so.
+ if(!r.ok)return "unread";
  const hit=(r.data.items??[]).filter(x=>str(x.confirmationId).toLowerCase().startsWith(w));
  return hit.length===1?str(hit[0].confirmationId):"none";
 }
@@ -111,11 +112,12 @@ const releaseMap=(r:Rec)=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"claim
  f5:f(r,"policeClearance"),f6:f(r,"feesReceipt")});
 const handoverMap=(r:Rec)=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"releaseReference"),f2:f(r,"recipient"),f3:f(r,"belongingsReturned"),f4:f(r,"witness"),f5:f(r,"time")});
 const f=(r:Rec,k:string)=>str(fieldsOf(r)[k]);
-/** Bodies the doctors sent (clinical V1164) that no intake names yet. They show first, as New; an unreadable list adds nothing and hides nothing. */
+/** Bodies the doctors sent (clinical V1164) that no intake names yet. They show first, as New; an unreadable list is said above the register and hides nothing. */
 const deathRef=(id:unknown)=>"Death record "+str(id).slice(0,8).toUpperCase();
-async function expected(known:RegRow[]):Promise<RegRow[]>{
+const EXPECTED_UNREAD=b("The list of expected bodies could not be read. Try again.","La liste des corps attendus n’a pas pu être lue. Réessayez.");
+async function expected(known:RegRow[]):Promise<RegRow[]|null>{
  const r=await bff<{items?:Rec[]}>("beds","GET","death-confirmations/sent-to-mortuary");
- if(!r.ok)return [];
+ if(!r.ok)return null;
  const named=known.map(x=>(x.v.f3??"").toUpperCase());
  return (r.data.items??[]).filter(x=>!named.some(n=>n.includes(str(x.confirmationId).slice(0,8).toUpperCase()))).map((x):RegRow=>({
   id:str(x.confirmationId).slice(0,8).toUpperCase(),key:str(x.confirmationId),st:"NEW",raw:{expected:true,...x},patientRef:str(x.patientId)||undefined,at:str(x.confirmedAt)||null,
@@ -123,9 +125,11 @@ async function expected(known:RegRow[]):Promise<RegRow[]>{
 }
 const isExpected=(row:RegRow)=>!!row.raw&&typeof row.raw==="object"&&(row.raw as Rec).expected===true;
 /** Receive the body: an expected one is first written in the register (its command id is the death confirmation, so a retry makes no second one). */
+/** A sex the hospital has not recorded is entered by the attendant from the examination of the body; the intake record keeps it under their name. */
+const SEX_SEEN:Field={k:"sexSeen",l:b("Sex, from the examination of the body","Sexe, d’après l’examen du corps"),t:"select",r:true,o:[{v:"MALE",l:b("Male","Masculin")},{v:"FEMALE",l:b("Female","Féminin")}]};
 const receive:ActFn=async(row,input,ctx)=>{
  if(!isExpected(row))return step("RECEIVE")(row,input,ctx);
- const x=row.raw as Rec,sex=upper(x.sex);
+ const x=row.raw as Rec,sex=upper(x.sex)||upper(input.sexSeen);
  if(sex!=="MALE"&&sex!=="FEMALE")return {ok:false,error:"sex_not_recorded",status:422};
  const who=await bff<{legalName:string|null}>("registry","GET","read/"+str(x.patientId)),name=who.ok?str(who.data.legalName).trim():"";
  // The hospital's clock, not the device's: HH:MM as the register expects.
@@ -152,12 +156,15 @@ export const MORTUARY:Connectors={
    (c,s)=>caseRow(c,s==="RECEIVED"?"PROGRESS":s==="RELEASED"?"DONE":"OK",{f0:"",f1:short(c.caseId),f2:day(c.receivedAt),f3:str(c.currentStorage),f4:IDENT.includes(s)?"Identified":"Unidentified"}))},
  mintake:{reasonAct:WHY,classic:base+"mortuary-intake?classic=1",detail,one:oneWith(intakeMap),
   act:{a0:receive,a1:step("REFUSE")},
+  actFields:(row,id)=>id==="a0"&&isExpected(row)&&!SEX[upper((row.raw as Rec).sex)]?[SEX_SEEN]:[],
   create:(i:Input)=>send("registers",{kind:"INTAKE",fields:{name:str(i.f0).trim(),sex:upper(i.f1),from:str(i.f2).trim(),authorisingDocument:str(i.f3).trim(),
    belongings:str(i.f4).trim(),identityEvidence:str(i.f5).trim(),timeReceived:str(i.f6).trim()}}),
   read:async()=>{
    const all=await both("INTAKE",intakeMap,
     c=>caseRow(c,"DONE",{f0:"",f1:"",f2:str(c.originatingUnitRef),f3:"",f4:"",f5:"",f6:day(c.receivedAt)}));
-   return all.phase==="ready"?{...all,rows:[...await expected(all.rows),...all.rows]}:all;
+   if(all.phase!=="ready")return all;
+   const due=await expected(all.rows);
+   return due?{...all,rows:[...due,...all.rows]}:{...all,warn:EXPECTED_UNREAD};
   }},
  storage:{reasonAct:WHY,classic:base+"storage-and-custody-transfer?classic=1",detail,one:oneWith(moveMap),
   act:{a0:step("CONFIRM")},
@@ -169,6 +176,7 @@ export const MORTUARY:Connectors={
   create:async(i:Input)=>{
    const dc=await deathConfirmation(str(i.f4));
    if(dc==="none")return {ok:false,error:"death_confirmation_not_found",status:422};
+   if(dc==="unread")return {ok:false,error:"death_confirmation_unavailable",status:503};
    return send("registers",{kind:"RELEASE",deathConfirmationRef:dc,fields:{name:str(i.f0).trim(),claimant:str(i.f1).trim(),relationship:str(i.f2).trim(),claimantDocument:str(i.f3).trim(),
    deathCertificateNumber:str(i.f4).trim(),policeClearance:str(i.f5).trim(),feesReceipt:str(i.f6).trim()}});
   },

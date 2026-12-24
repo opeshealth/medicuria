@@ -1,7 +1,9 @@
 "use client";
+/** Asks before a page with unsaved text is left, also by the browser's back button. */
 
 import {useEffect, useRef, type MutableRefObject} from "react";
 import {M05_LEAVE_PROMPT} from "./M05TaskLinks";
+import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address.ts";
 import {confirmAccessible} from "../dashboards/kit";
 
 type EditorNavigation = {
@@ -22,11 +24,12 @@ export function useUnsavedNavigation({dirty, pending, lang}: EditorNavigation) {
 
   useEffect(() => {
     let approvedUnload = false;
+    let approvedAnchor: HTMLAnchorElement | null = null;
     let reset: number | undefined;
     const navigation = (window as Window & {navigation?: EventTarget}).navigation;
 
     function sameRoute(target: URL) {
-      return target.origin === location.origin && target.pathname === location.pathname && target.search === location.search;
+      return target.origin === location.origin && target.pathname === fullAddress().pathname && target.search === fullAddress().search;
     }
 
     function beforeUnload(event: BeforeUnloadEvent) {
@@ -41,11 +44,12 @@ export function useUnsavedNavigation({dirty, pending, lang}: EditorNavigation) {
     }
 
     function click(event: MouseEvent) {
+      if (approvedAnchor && event.target === approvedAnchor) return;
       if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
       if (!anchor || anchor.hasAttribute("download") || (anchor.target && anchor.target.toLowerCase() !== "_self")) return;
       let target: URL;
-      try { target = new URL(anchor.href, location.href); } catch { return; }
+      try { target = linkAddress(anchor); } catch { return; }
       if (target.protocol !== "http:" && target.protocol !== "https:") return;
       if (sameRoute(target) && (anchor.getAttribute("href")?.startsWith("#") || target.hash !== location.hash)) return;
 
@@ -63,7 +67,12 @@ export function useUnsavedNavigation({dirty, pending, lang}: EditorNavigation) {
           approvedUnload = true;
           window.clearTimeout(reset);
           reset = window.setTimeout(() => { approvedUnload = false; }, 1000);
-          window.location.assign(href);
+          // The link itself is followed, inside the app: the chosen patient is handed on in memory, and a full page load would forget it.
+          if (anchor.isConnected && anchor.href === href) {
+            approvedAnchor = anchor;
+            anchor.dataset.leaveApproved = "1";
+            try { anchor.click(); } finally { approvedAnchor = null; delete anchor.dataset.leaveApproved; }
+          } else window.location.assign(href);
         });
       }
     }

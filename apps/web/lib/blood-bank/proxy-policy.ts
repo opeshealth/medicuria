@@ -9,6 +9,8 @@ const decision=new RegExp("^policy-decision/"+uuid+"$");
 const labDecision=new RegExp("^lab-decision/"+uuid+"$");
 /** Doctor blood requests (V600): list and send (m15:request), acknowledge or cancel. */
 const requestDecision=new RegExp("^request-decision/"+uuid+"$");
+/** Emergency release of blood (V1334): a doctor signs with a reason; another person reviews it afterwards. */
+const requestEmergency=new RegExp("^request-emergency-(release|review)/"+uuid+"$");
 /** Blood donors and collection (V621): list (m15:read), register and step (m15:intake). */
 const donorStep=new RegExp("^donor-step/"+uuid+"$");
 /** M15 facility settings (donor limits): read (m15:read), propose a change (m15:configure), decide by another person (V656). */
@@ -22,7 +24,7 @@ export function validSegments(parts:unknown):parts is string[]{
 }
 export function policy(method:"GET"|"POST",route:string){
  return method==="GET"?route==="units"||route==="policy"||route==="policy-proposals"||route==="policy-rows"||route==="custody-receivers"||route==="lab-results"||route==="open-reactions"||route==="requests"||route==="donors"||route==="facility-settings"||reads.test(route)
-  :route==="receive"||route==="policy-proposals"||route==="lab-results"||writes.test(route)||decision.test(route)||labDecision.test(route)||route==="requests"||requestDecision.test(route)||route==="donors"||donorStep.test(route)||settingChange.test(route)||settingDecision.test(route)||donorCorrection.test(route);
+  :route==="receive"||route==="policy-proposals"||route==="lab-results"||writes.test(route)||decision.test(route)||labDecision.test(route)||route==="requests"||requestDecision.test(route)||requestEmergency.test(route)||route==="donors"||donorStep.test(route)||settingChange.test(route)||settingDecision.test(route)||donorCorrection.test(route);
 }
 export function upstreamRoute(route:string){
  const base="/api/v1/operations/M15";
@@ -47,6 +49,8 @@ export function upstreamRoute(route:string){
  if(ds)return base+"/donors/"+ds[1]+"/step";
  const q=route.match(new RegExp("^request-decision/("+uuid+")$"));
  if(q)return base+"/requests/"+q[1]+"/decision";
+ const e=route.match(new RegExp("^request-emergency-(release|review)/("+uuid+")$"));
+ if(e)return base+"/requests/"+e[2]+"/emergency-"+e[1];
  const l=route.match(new RegExp("^lab-decision/("+uuid+")$"));
  if(l)return base+"/lab-results/"+l[1]+"/decision";
  const d=route.match(new RegExp("^policy-decision/("+uuid+")$"));
@@ -56,8 +60,9 @@ export function upstreamRoute(route:string){
  m=route.match(new RegExp("^action/("+uuid+")$"));
  return m?base+"/units/"+m[1]+"/actions":null;
 }
-const ALLOWED_GET=new Set(["limit","state","status","patientRef"]);
+const ALLOWED_GET=new Set(["limit","offset","state","status","patientRef","open","unitRef","awaitingIntake"]);
 const REQUEST_STATUS=["REQUESTED","ACKNOWLEDGED","CROSSMATCHED","RESERVED","ISSUED","CLOSED","CANCELLED","REFUSED"];
+const DONOR_STATUS=["REGISTERED","ELIGIBLE","COLLECTED","DEFERRED"];
 export function scopedQuery(method:"GET"|"POST",search:URLSearchParams){
  if(method==="POST")return search.size===0?new URLSearchParams():null;
  const keys=[...search.keys()];
@@ -75,8 +80,23 @@ export function scopedQuery(method:"GET"|"POST",search:URLSearchParams){
  }
  if(search.has("status")){
   const v=search.get("status")!;
-  if(!REQUEST_STATUS.includes(v))return null;
+  if(!REQUEST_STATUS.includes(v)&&!DONOR_STATUS.includes(v))return null;
   out.set("status",v);
+ }
+ // The unit list is read page by page, without finished units (open), or for one bag number; the donor list for bags not yet received.
+ if(search.has("offset")){
+  const v=search.get("offset")!;
+  if(!/^\d{1,7}$/.test(v))return null;
+  out.set("offset",v);
+ }
+ for(const k of ["open","awaitingIntake"])if(search.has(k)){
+  if(search.get(k)!=="true")return null;
+  out.set(k,"true");
+ }
+ if(search.has("unitRef")){
+  const v=search.get("unitRef")!;
+  if(!/^[A-Za-z0-9_.:/-]{1,160}$/.test(v))return null;
+  out.set("unitRef",v);
  }
  if(search.has("patientRef")){
   const v=search.get("patientRef")!;

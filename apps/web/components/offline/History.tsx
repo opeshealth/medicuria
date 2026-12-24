@@ -1,4 +1,5 @@
 "use client";
+/** What became of each offline change. */
 import {useState} from "react";
 import {RefreshCw} from "lucide-react";
 import {Badge,Empty,Field,FailureView,Loading,OfFrame,Pager,fmtTime,styles,toneFor,useLoad,useOf,humanize} from "./ui";

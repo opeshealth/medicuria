@@ -1,3 +1,4 @@
+/** Health check of the web app itself. It says nothing about the services behind it. */
 import {NextResponse} from "next/server";
 
 export const runtime="nodejs";

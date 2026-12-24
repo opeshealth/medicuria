@@ -1,7 +1,8 @@
 "use client";
 /** What every emergency screen shares: the signed-in job, the language, the real triage queue and its helpers. One Provider in the workspace. */
-import {createContext,useContext,type ReactNode} from "react";
-import {AlertTriangle,ArrowRight,Lock,Siren,type LucideIcon} from "lucide-react";
+import {createContext,useContext,useState,type ReactNode} from "react";
+import {useRouter} from "next/navigation";
+import {AlertTriangle,ArrowRight,Lock,Siren,Stethoscope,type LucideIcon} from "lucide-react";
 import Link from "next/link";
 import type {StateProps} from "../../kit";
 import {Pill,useDw,type PillTone} from "../../dw/dw";
@@ -9,6 +10,8 @@ import {isEncounterNavigation} from "../../../encounters/encounter-context";
 import {setPatientHandoff} from "../../../encounters/patient-handoff";
 import {workspaceNavigationIntent} from "../../../../lib/app-shell/navigation-intent";
 import {SCREENS,caseRoute,durationText,queueRowTone,screenRoute,waitMinutes,type AcuityLabel,type QueueRow} from "../../../../lib/dashboards/triage.mjs";
+import {WAITING_TEXT,type OpenedArrival,type WaitingArrival} from "../../../../lib/triage/waiting-arrivals.mjs";
+import {BEING_TRIAGED,WAITS_DOCTOR,stepWords,triageStepOf} from "../../../../lib/triage/emergency-record.mjs";
 import type {EmText,Lang} from "./emergency-text";
 import type {Role,View} from "./ed-config";
 import type {Loaded} from "./useEmergencyReads";
@@ -22,6 +25,8 @@ export type EdValue={
  params:URLSearchParams;go:Nav;reload:()=>void;person:string|null;
  /** The department board (V710 case events) and the current step of each case, by case id. */
  board:{value:LoadedBoard<EdBoard>};states:Map<string,EdCaseState>;
+ /** Patients registered at reception who have no triage case yet, by case id; `openArrival` creates the case. */
+ arrivals:Map<string,WaitingArrival>;openArrival:(a:WaitingArrival)=>Promise<OpenedArrival>;
 };
 const Ctx=createContext<EdValue|null>(null);
 export const EdProvider=({value,children}:{value:EdValue;children:ReactNode})=><Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -29,8 +34,10 @@ export function useEd(){const v=useContext(Ctx);if(!v)throw new Error("EdProvide
 
 export const BEFORE_CALL=new Set(["ARRIVED","WAITING"]);
 export const TRIAGE_STAGES=new Set(["ARRIVED","WAITING","CALLED"]);
-export const BEING_STAGES=new Set(["ASSESSING","ASSESSED"]);
+export const BEING_STAGES=new Set(BEING_TRIAGED);
 export const DOCTOR_STAGES=new Set(["PRIORITIZED","ASSIGNED"]);
+/** Everyone whose triage is signed and who waits for the doctor; DOCTOR_STAGES are those the hand-over screen can already take. */
+export const WAITING_DOCTOR=new Set(WAITS_DOCTOR);
 export const LEFT=new Set(["HANDED_OVER","CLOSED"]);
 
 /** Gone from the department: handed over with no emergency step since, closed, or the outcome confirmed and handed on. */
@@ -61,14 +68,40 @@ export function targetOf(r:QueueRow){
  return caseRoute(r.caseId,r.patientId);
 }
 export const reassessHref=(r:QueueRow)=>qs(SCREENS.reassess,r.caseId,r.patientId);
-export const triageHref=(r:QueueRow)=>qs(SCREENS.assess,r.caseId,r.patientId);
 
+/**
+ * The "Triage" press for a patient registered at reception: opens the triage case (one case however often it is pressed), then the triage queue on
+ * that patient. A refusal is said beside the button.
+ */
+function TriageArrival({a,label,primary,icon:I=Stethoscope}:{a:WaitingArrival;label:string;primary?:boolean;icon?:LucideIcon}){
+ const ed=useEd(),router=useRouter();
+ const [busy,setBusy]=useState(false),[said,setSaid]=useState("");
+ async function press(){
+  if(busy)return;
+  setBusy(true);setSaid("");
+  const answer=await ed.openArrival(a);
+  if(answer.kind!=="opened"){setSaid(WAITING_TEXT[ed.L][answer.kind]);setBusy(false);ed.reload();return;}
+  setPatientHandoff(a.patientId);
+  router.push(qs(SCREENS.queue,answer.caseId,a.patientId));
+ }
+ return <><button type="button" className={(primary?"button-primary":"button-secondary")+" b"} disabled={busy} aria-busy={busy||undefined} data-triage-arrival-open="" onClick={()=>void press()}><I aria-hidden="true"/><span>{label}</span></button>
+  {said&&<small role="alert">{said}</small>}</>;
+}
 export function OpenLink({href,patientId,label,primary,icon:I=ArrowRight}:{href:string;patientId:string;label:string;primary?:boolean;icon?:LucideIcon}){
+ const waiting=[...useEd().arrivals.values()].find(a=>a.patientId===patientId);
+ if(waiting)return <TriageArrival a={waiting} label={label} primary={primary} icon={I}/>;
  return <Link className={(primary?"button-primary":"button-secondary")+" b"} href={href} onClick={e=>{if(isEncounterNavigation(e))setPatientHandoff(patientId);workspaceNavigationIntent(e,href);}}><I aria-hidden="true"/><span>{label}</span></Link>;
+}
+/** The one triage button of the record: the step this patient is at, on the screen that does it. Nothing once the triage is signed. */
+export function StepLink({r}:{r:QueueRow}){
+ const ed=useEd(),at=triageStepOf(r);
+ return at&&<OpenLink primary icon={Stethoscope} href={qs(at.screen==="assess"?SCREENS.assess:SCREENS.queue,r.caseId,r.patientId)} patientId={r.patientId} label={stepWords(at.step,ed.L)}/>;
 }
 /** The drawn "Open" button of a row: opens the emergency patient file of this workspace. */
 export function OpenCase({r,label}:{r:QueueRow;label?:string}){
- const ed=useEd();
+ const ed=useEd(),waiting=ed.arrivals.get(r.caseId);
+ // Not in the triage queue yet: there is no file to open before the triage starts.
+ if(waiting)return <TriageArrival a={waiting} label={ed.L==="fr"?"Trier":"Triage"} primary/>;
  return <button type="button" className="button-secondary b" onClick={()=>ed.go("patients",{case:r.caseId,patient:r.patientId,tab:null,key:null})}><ArrowRight aria-hidden="true"/><span>{label??ed.t.open}</span></button>;
 }
 export function PriorityPill({r}:{r:QueueRow}){

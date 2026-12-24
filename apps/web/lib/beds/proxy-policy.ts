@@ -6,16 +6,24 @@ const POST_ID=new RegExp("^(bed|assign|service|release|transfer|outcome|outcome-
 // ADT workflow (census, throughput, length of stay, outcomes, admission consent): read routes take a bounded day window or a canonical id, never a query.
 const GET_WORKLIST=new RegExp("^encounter-worklist(?:/"+U+")?$","i");
 const GET_WORKLIST_PATIENT=new RegExp("^encounter-worklist-patient/"+U+"$","i");
+/** The visits of a patient's whole chart, with those of the records merged into it: for reading. Screens that write ask encounter-worklist-patient. */
+const GET_WORKLIST_CHART=new RegExp("^encounter-worklist-chart/"+U+"$","i");
 /** V492 "My patients": the visits whose responsible clinician or care team is the signed-in clinician (the service takes the caller from the session, never from the browser). */
 const GET_WORKLIST_MINE=new RegExp("^encounter-worklist-mine(?:/"+U+")?$","i");
 /** M04 pending ADT steps: admissions awaiting a second person's approval, transfers awaiting acceptance (closed list, optional keyset cursor). */
-const GET_WORKLIST_AWAITING=new RegExp("^encounter-worklist-awaiting/(admission|transfer)(?:/"+U+")?$","i");
+/** The doctor's open hospital stays only (in a bed, or admitted and waiting for one), never the outpatient visits. */
+const GET_WORKLIST_STAYS=new RegExp("^encounter-worklist-my-stays(?:/"+U+")?$","i");
+const GET_WORKLIST_AWAITING=new RegExp("^encounter-worklist-awaiting/(admission|transfer|move)(?:/"+U+")?$","i");
 /** V494 nurse shift assignments: the signed-in nurse's own (the service takes the nurse from the session, never from the browser), and a
  *  ward's assignments for the ward manager. Assigning and ending one need nursing_assignment:manage on the server. */
 const GET_MY_ASSIGNMENTS="my-shift-assignments";
 const NURSE_ASSIGNMENTS=new RegExp("^nurse-assignments/"+U+"$","i");
 const NURSE_ASSIGNMENT_END=new RegExp("^nurse-assignment-end/"+U+"$","i");
 const GET_ADT=new RegExp("^(?:census|outcomes-pending|(?:throughput|length-of-stay|outcomes-confirmed)/(?:[1-9]|[1-8][0-9]|90)|(?:outcome|consent)/"+U+")$","i");
+const OPEN_ORDERS=new RegExp("^open-orders/("+U+")/("+U+")$","i");
+/** One calendar year of the deaths register, and the civil registration of one signed death (V1330). */
+const DEATHS_OF_YEAR=/^death-confirmations\/((?:19|20)[0-9]{2})$/;
+const DEATH_CIVIL=new RegExp("^death-civil-registration/("+U+")$","i");
 const FLUID_TOTALS=/^fluid-totals\/([1-9][0-9]{11,12})\/([1-9][0-9]{11,12})$/;
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&
@@ -33,8 +41,11 @@ export function policy(method:"GET"|"POST",route:string){
  if(new RegExp("^stay-details/"+U+"$","i").test(route))return true;
  // V822 discharge plan lines (nursing_task:read / perform or medication:prescribe); ward register counts, read only (bed:read).
  if(new RegExp("^discharge-plan/"+U+"$","i").test(route))return true;
+ if(new RegExp("^cancel-discharge/"+U+"$","i").test(route))return method==="POST"; // V1240: a planned or signed discharge taken back while the patient is in the bed
  if(route==="ward-register-counts")return method==="GET";
  // Facility fluid totals for one period (nurse Reports "Fluids in, mL"): read only; path carries the bounds as epoch milliseconds.
+ if(DEATHS_OF_YEAR.test(route))return method==="GET";
+ if(DEATH_CIVIL.test(route))return method==="POST";
  if(FLUID_TOTALS.test(route))return method==="GET";
  // V801 transfer request details: reason, care during the move, escort (read: nursing_task:read; record: medication:prescribe or nursing_task:perform).
  if(new RegExp("^transfer-details/"+U+"$","i").test(route))return true;
@@ -45,6 +56,8 @@ export function policy(method:"GET"|"POST",route:string){
  if(route==="order-search")return method==="GET";
  // V1172/V1173 doctor desk: the doctor's own reviewed results, and the hospital's settings of the Orders and Results pages (change: clinical:workflow_rules on the server).
  if(route==="result-reviews"||route==="doctor-desk-settings")return true;
+ // What is still open for a patient before a discharge is signed: read only, information only.
+ if(OPEN_ORDERS.test(route))return method==="GET";
  // V1163 admission requests: the list "Waiting for a bed" (encounter.worklist or bed:read), and the ward asked with the reason (encounter.write).
  if(route==="admission-requests")return method==="GET";
  if(new RegExp("^admission-request/"+U+"$","i").test(route))return method==="POST";
@@ -54,7 +67,7 @@ export function policy(method:"GET"|"POST",route:string){
  // V1164 bodies sent to the mortuary: read only (death:mortuary_read on the server), no cause of death.
  if(route==="death-confirmations/sent-to-mortuary")return method==="GET";
  // Deaths register (V518 GET, drawn 10-emergency "Deaths register"): read only; clinical-core lists only patients in the reader's care scope.
- return method==="GET"?route==="occupancy"||route==="death-confirmations"||route===GET_MY_ASSIGNMENTS||NURSE_ASSIGNMENTS.test(route)||GET_PLACEMENT.test(route)||GET_ADT.test(route)||GET_WORKLIST.test(route)||GET_WORKLIST_PATIENT.test(route)||GET_WORKLIST_AWAITING.test(route)||GET_WORKLIST_MINE.test(route):route==="ward"||route==="death-confirmations"||POST_ID.test(route)||NURSE_ASSIGNMENTS.test(route)||NURSE_ASSIGNMENT_END.test(route);
+ return method==="GET"?route==="occupancy"||route==="death-confirmations"||route===GET_MY_ASSIGNMENTS||NURSE_ASSIGNMENTS.test(route)||GET_PLACEMENT.test(route)||GET_ADT.test(route)||GET_WORKLIST.test(route)||GET_WORKLIST_PATIENT.test(route)||GET_WORKLIST_CHART.test(route)||GET_WORKLIST_STAYS.test(route)||GET_WORKLIST_AWAITING.test(route)||GET_WORKLIST_MINE.test(route):route==="ward"||route==="death-confirmations"||POST_ID.test(route)||NURSE_ASSIGNMENTS.test(route)||NURSE_ASSIGNMENT_END.test(route);
 }
 export function upstreamRoute(route:string){
  const base="/api/v1/clinical";
@@ -66,15 +79,19 @@ export function upstreamRoute(route:string){
  if(route==="ward-observation-settings")return base+"/adt/ward-observation-settings";
  {const o=route.match(/^ward-observation-settings\/([1-9][0-9]{0,8})\/decision$/);if(o)return base+"/adt/ward-observation-settings/"+o[1]+"/decision";}
  {const d=route.match(new RegExp("^discharge-plan/("+U+")$","i"));if(d)return base+"/adt/encounters/"+d[1].toLowerCase()+"/discharge-plan";}
+ {const d=route.match(new RegExp("^cancel-discharge/("+U+")$","i"));if(d)return base+"/adt/encounters/"+d[1].toLowerCase()+"/cancel-discharge";}
  if(route==="ward-register-counts")return base+"/adt/ward-register-counts";
  {const ft=route.match(FLUID_TOTALS);if(ft)return base+"/adt/fluid-balance/totals?from="+new Date(Number(ft[1])).toISOString()+"&to="+new Date(Number(ft[2])).toISOString();}
  {const d=route.match(new RegExp("^stay-details/("+U+")$","i"));if(d)return base+"/adt/encounters/"+d[1].toLowerCase()+"/stay-details";}
  {const d=route.match(new RegExp("^transfer-details/("+U+")$","i"));if(d)return base+"/adt/encounters/"+d[1].toLowerCase()+"/transfer-details";}
  if(route==="order-search")return base+"/orders/search";
  if(route==="result-reviews")return base+"/orders/result-reviews";
+ {const o=route.match(OPEN_ORDERS);if(o)return base+"/orders/open/"+o[1].toLowerCase()+"/"+o[2].toLowerCase();}
  if(route==="doctor-desk-settings")return base+"/orders/desk-settings";
  if(route==="ward")return base+"/wards";
  if(route==="death-confirmations")return base+"/death-confirmations";
+ {const y=route.match(DEATHS_OF_YEAR);if(y)return base+"/death-confirmations?year="+y[1];}
+ {const d=route.match(DEATH_CIVIL);if(d)return base+"/death-confirmations/"+d[1].toLowerCase()+"/civil-registration";}
  if(route==="death-confirmations/sent-to-mortuary")return base+"/death-confirmations/sent-to-mortuary";
  if(route==="admission-requests")return base+"/adt/admission-requests";
  if(route==="doctor-rounds")return base+"/adt/doctor-rounds";
@@ -85,8 +102,10 @@ export function upstreamRoute(route:string){
  if(NURSE_ASSIGNMENT_END.test(route))return base+"/nurse-assignments/"+route.split("/")[1].toLowerCase()+"/end";
  if(route==="census")return base+"/adt/census";
  if(route==="outcomes-pending")return base+"/adt/outcomes";
- if(GET_WORKLIST_AWAITING.test(route)){const [,kind,after]=route.split("/");return base+"/encounters/worklist?awaiting="+(kind.toLowerCase()==="admission"?"ADMISSION_APPROVAL":"TRANSFER_ACCEPTANCE")+(after?"&after="+after.toLowerCase():"");}
+ if(GET_WORKLIST_AWAITING.test(route)){const [,kind,after]=route.split("/");return base+"/encounters/worklist?awaiting="+(kind.toLowerCase()==="admission"?"ADMISSION_APPROVAL":kind.toLowerCase()==="move"?"TRANSFER_MOVE":"TRANSFER_ACCEPTANCE")+(after?"&after="+after.toLowerCase():"");}
  if(GET_WORKLIST_MINE.test(route)){const after=route.split("/")[1];return base+"/encounters/worklist?assigned=me"+(after?"&after="+after.toLowerCase():"");}
+ if(GET_WORKLIST_STAYS.test(route)){const after=route.split("/")[1];return base+"/encounters/worklist?assigned=me&inpatient=true&limit=200"+(after?"&after="+after.toLowerCase():"");}
+ if(GET_WORKLIST_CHART.test(route))return base+"/encounters/worklist?patient="+route.split("/")[1].toLowerCase()+"&chart=true";
  if(GET_WORKLIST_PATIENT.test(route))return base+"/encounters/worklist?patient="+route.split("/")[1].toLowerCase();
  if(GET_WORKLIST.test(route)){const after=route.split("/")[1];return base+"/encounters/worklist"+(after?"?after="+after.toLowerCase():"");}
  const w=route.match(/^(throughput|length-of-stay|outcomes-confirmed)\/([0-9]{1,2})$/);

@@ -1,4 +1,5 @@
 "use client";
+/** Changes received from devices that worked offline. */
 import {useState} from "react";
 import {Eye,RefreshCw} from "lucide-react";
 import {Badge,Empty,Field,FailureView,Loading,OfFrame,Pager,fmtTime,styles,toneFor,useLoad,useOf,humanize} from "./ui";

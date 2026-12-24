@@ -67,7 +67,8 @@ test("all print kinds have named layout profiles, with extra safeguards for rece
 test("all print routes use register as source and keep clinical source separate from blank printing",()=>{
  for(const required of ["generateStaticParams","DOCUMENT_CATALOG.map","findPrintable(templateId)","notFound()","PrintablePreview"])assert.ok(page.includes(required),required);
  for(const required of ["window.print()","SAMPLE · NOT VALID","MODÈLE · NON VALIDE","isSafetyCritical","syn-doc-consent","syn-doc-signatures","syn-doc-finance","syn-doc-record-table","syn-doc-notice-strong","Not valid for patient care","No consent is given"]) {
-  if(required==="isSafetyCritical")assert.ok(render.includes(required));
+  // The preview is always a blank sample. The bound document asks the issuance gate, and the gate asks whether the template is safety critical.
+  if(required==="isSafetyCritical")assert.ok(read("apps/web/components/print-bound/BoundDocument.tsx").includes("checkPrintGate")&&read("apps/web/app/ui/printables/issuance-gate.ts").includes("if(isSafetyCritical(template))"));
   else assert.ok(render.includes(required),required);
  }
  assert.ok(list.includes('Only 18 canonical outputs'));

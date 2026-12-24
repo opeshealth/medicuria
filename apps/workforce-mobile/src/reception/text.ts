@@ -3,6 +3,7 @@ import { useA11y } from '../a11y/A11yProvider';
 import { ApiError } from '../api/client';
 import { clinicError } from '../clinic/text';
 import { serviceCode } from '../referrals/text';
+import { CODES } from './codes';
 
 const en = {
   title: 'Book an appointment', find: 'Find the patient', name: 'Full legal name, exactly as registered', dob: 'Date of birth (YYYY-MM-DD)',
@@ -35,17 +36,6 @@ export function useReceptionText(): ReceptionText {
   return { ...(lang === 'fr' ? fr : en), lang };
 }
 
-const CODES: Record<string, [string, string]> = {
-  evidence_mismatch: ['The name or date of birth does not match the record. Check them again.', 'Le nom ou la date de naissance ne correspond pas au dossier. Vérifiez-les.'],
-  evidence_kind_not_accepted: ['This hospital does not accept a name and date of birth check. Use the desk computer.', 'Cet hôpital n’accepte pas le contrôle nom et date de naissance. Utilisez le poste du bureau.'],
-  verified_identity_required: ['Booking needs a verified identity. Ask a colleague to verify it first.', 'La réservation exige une identité vérifiée. Demandez d’abord à un collègue de la vérifier.'],
-  second_person_required: ['You registered this patient and the identity is not yet verified. A colleague must book.', 'Vous avez enregistré ce patient et l’identité n’est pas encore vérifiée. Un collègue doit réserver.'],
-  patient_merged: ['This record was merged. Search again.', 'Ce dossier a été fusionné. Recherchez de nouveau.'],
-  proof_issuer_not_configured: ['This hospital has not set up identity proofs.', 'Cet hôpital n’a pas configuré les preuves d’identité.'],
-  identity_proof_not_configured: ['Scheduling cannot check identity proofs here.', 'La planification ne peut pas contrôler les preuves ici.'],
-  identity_proof_replayed: ['This proof was already used. Confirm the identity again.', 'Cette preuve a déjà été utilisée. Confirmez de nouveau l’identité.'],
-  identity_proof_expired: ['The proof is out of date. Confirm the identity again.', 'La preuve n’est plus valable. Confirmez de nouveau l’identité.'],
-};
 export function receptionError(e: unknown, lang: 'en' | 'fr'): string {
   if (e instanceof ApiError && e.status !== 403 && e.status !== 503 && e.status !== 0) {
     const t = CODES[serviceCode(e)];

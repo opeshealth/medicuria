@@ -41,10 +41,10 @@ final class DocumentStorePgTest {
  private static DocumentStore.NewDocument file(UUID cmd,String subject,String type,byte[] b){
   return new DocumentStore.NewDocument(cmd,"incident",subject,"photo.jpg",type,Base64.getEncoder().encodeToString(b),null,null,null);
  }
- private final byte[] photo="synthetic jpeg bytes".getBytes(StandardCharsets.UTF_8);
+ private final byte[] photo="\u00ff\u00d8\u00ff synthetic jpeg bytes".getBytes(StandardCharsets.ISO_8859_1);
 
  @Test void storesOnceWritesAuditAndOutboxAndServesTheSameBytes(){
-  ready();UUID cmd=UUID.randomUUID();var a=as(fac,"documents:attach","documents:read");
+  ready();UUID cmd=UUID.randomUUID();var a=as(fac,"documents:attach","documents:read","documents:kind_incident");
   var v=store().store(a,file(cmd,"INC-1","image/jpeg",photo));
   assertFalse(v.replayed());
   assertTrue(store().store(a,file(cmd,"INC-1","image/jpeg",photo)).replayed(),"a retry after a lost reply makes no duplicate");
@@ -57,18 +57,31 @@ final class DocumentStorePgTest {
  }
 
  @Test void theWrongPermissionOrFacilitySeesNothing(){
-  ready();var v=store().store(as(fac,"documents:attach"),file(UUID.randomUUID(),"INC-3","image/jpeg",photo));
+  ready();var v=store().store(as(fac,"documents:attach","documents:kind_incident"),file(UUID.randomUUID(),"INC-3","image/jpeg",photo));
   denied("capability_denied",()->store().file(as(fac),v.documentId()));
-  denied("not_found",()->store().file(as(other,"documents:read"),v.documentId()));
-  assertTrue(store().list(as(other,"documents:read"),"incident","INC-3").documents().isEmpty(),"row-level security hides another facility's rows");
+  denied("not_found",()->store().file(as(other,"documents:read","documents:kind_incident"),v.documentId()));
+  assertTrue(store().list(as(other,"documents:read","documents:kind_incident"),"incident","INC-3").documents().isEmpty(),"row-level security hides another facility's rows");
+ }
+
+ @Test void aJobLimitedToSomeKindsReadsAndStoresOnlyThose(){
+  assertFalse(DocumentStore.mayUse(Set.of("documents:read"),"incident"),"no kind named: no file");
+  assertTrue(DocumentStore.mayUse(Set.of("documents:kind_ward_record"),"ward-record"));
+  assertFalse(DocumentStore.mayUse(Set.of("documents:kind_ward_record"),"incident"));
+  ready();var v=store().store(as(fac,"documents:attach","documents:kind_incident"),file(UUID.randomUUID(),"INC-9","image/jpeg",photo));
+  var imaging=as(fac,"documents:read","documents:attach","documents:kind_imaging_study");
+  denied("not_found",()->store().file(imaging,v.documentId()));
+  denied("capability_denied",()->store().list(imaging,"incident","INC-9"));
+  denied("capability_denied",()->store().store(imaging,file(UUID.randomUUID(),"INC-9","image/jpeg",photo)));
+  assertArrayEquals(photo,store().file(as(fac,"documents:read","documents:kind_incident"),v.documentId()).content());
  }
 
  @Test void sizeAndTypeLimitsAreRefusedByJavaAndByTheDatabase(){
   ready();
-  denied("document_type_refused",()->store().store(as(fac,"documents:attach"),file(UUID.randomUUID(),"INC-4","application/x-msdownload",photo)));
+  denied("document_type_refused",()->store().store(as(fac,"documents:attach","documents:kind_incident"),file(UUID.randomUUID(),"INC-4","application/x-msdownload",photo)));
+  denied("document_type_refused",()->store().store(as(fac,"documents:attach","documents:kind_incident"),file(UUID.randomUUID(),"INC-4","image/jpeg","<html>not a photo".getBytes(StandardCharsets.UTF_8))));
   admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M31','document_store_max_bytes','1024'::jsonb,?)",
    cell,fac,UUID.randomUUID());
-  denied("document_too_large",()->store().store(as(fac,"documents:attach"),file(UUID.randomUUID(),"INC-4","image/jpeg",new byte[2048])));
+  denied("document_too_large",()->store().store(as(fac,"documents:attach","documents:kind_incident"),file(UUID.randomUUID(),"INC-4","image/jpeg",new byte[2048])));
   // The database refuses a row whose size is above, or whose type is outside, the values stamped on it.
   assertThrows(DataAccessException.class,()->admin().update("INSERT INTO medicuria_operations.stored_documents(document_id,cell_id,facility_id,owner_module,subject_ref,"+
    "file_name,media_type,size_bytes,max_bytes_setting,media_types_setting,sha256,uploaded_by,command_id,request_hash) VALUES(?,?,?,'incident','INC-4','a.jpg','image/jpeg',2048,1024,"+
@@ -78,8 +91,25 @@ final class DocumentStorePgTest {
    "'{image/jpeg}',?,?,?,?)",UUID.randomUUID(),cell,fac,"a".repeat(64),nurse,UUID.randomUUID(),"b".repeat(64)));
  }
 
+ /** V1392: opening a file leaves one line that names the reader, and the patient where one is known. A refused opening leaves none. */
+ @Test void openingAFileLeavesALineWithTheReaderAndThePatient(){
+  ready();var a=as(fac,"documents:attach","documents:read","documents:kind_incident");UUID patient=UUID.randomUUID();
+  var v=store().store(a,file(UUID.randomUUID(),"INC-7","image/jpeg",photo));
+  String mine="SELECT count(*) FROM medicuria_operations.stored_document_reads WHERE document_id=? AND actor_id=?";
+  denied("not_found",()->store().file(as(fac,"documents:read","documents:kind_imaging_study"),v.documentId()));
+  store().list(a,"incident","INC-7");
+  assertEquals(0L,admin().queryForObject(mine,Long.class,v.documentId(),nurse),"a refusal and the list open nothing");
+  store().file(a,v.documentId());
+  assertEquals(1L,admin().queryForObject(mine+" AND patient_ref IS NULL AND owner_module='incident'",Long.class,v.documentId(),nurse));
+  var knows=store();knows.patients((c,f,owner,subject)->"INC-7".equals(subject)?Optional.of(patient):Optional.empty());
+  knows.file(a,v.documentId());
+  assertEquals(1L,admin().queryForObject(mine+" AND patient_ref=?",Long.class,v.documentId(),nurse,patient));
+  assertThrows(DataAccessException.class,()->admin().update("DELETE FROM medicuria_operations.stored_document_reads WHERE document_id=?",v.documentId()));
+  assertThrows(DataAccessException.class,()->admin().update("UPDATE medicuria_operations.stored_document_reads SET patient_ref=NULL WHERE document_id=?",v.documentId()));
+ }
+
  @Test void rowsAreNeverChangedOrDeletedAndARetractionNeedsNoFile(){
-  ready();var a=as(fac,"documents:attach","documents:read");
+  ready();var a=as(fac,"documents:attach","documents:read","documents:kind_incident");
   var v=store().store(a,file(UUID.randomUUID(),"INC-5","image/jpeg",photo));
   assertThrows(DataAccessException.class,()->admin().update("UPDATE medicuria_operations.stored_documents SET file_name='x.jpg' WHERE document_id=?",v.documentId()));
   assertThrows(DataAccessException.class,()->admin().update("DELETE FROM medicuria_operations.stored_documents WHERE document_id=?",v.documentId()));

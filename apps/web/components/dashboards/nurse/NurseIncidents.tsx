@@ -8,11 +8,12 @@
  * witness, hideReporter). One command id per report intent:
  * a retry after a lost answer replays, never a second report. A list that cannot be read says so.
  */
+import {DateInput} from "../../ui/DateInput";
 import {useEffect,useRef,useState} from "react";
 import {CircleAlert,Eye,Info,RefreshCw,Save,X} from "lucide-react";
+import {WordIcon} from "../../ui/WordIcon";
 import {facilityInputToIso} from "../kit/index";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
-import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {showTime} from "../../../lib/facility-profile";
 import {uuidV4} from "../../../lib/uuid";
 import {takeActivePatient} from "../../../lib/patient-context/active-patient";
@@ -88,10 +89,10 @@ export function IncidentReportForm({lang,onReported,presetCategory,presetText}:{
   try{
    const r=await incidentsCall("POST","reports",built.body);
    if(r.ok){intent.current=null;keptDraft=null;setMsg(t.sent);setKind("");setHarm("");setWhat("");setDid("");setWhy("");setWitness("");setHideName(false);setDetails(NO_DETAILS());onReported?.();}
-   else{if(r.status>0&&r.status<500)intent.current=null;setMsg(t.failed);}
+   else{if(r.status>0&&r.status<500&&r.status!==401)intent.current=null;setMsg(t.failed);}
   }finally{setBusy(false);}
  }
- const field=(id:string,label:string,control:React.ReactNode,required=false)=><label className="w"><span id={id+"-l"}>{label}{required?" *":""}</span>{control}</label>;
+ const field=(id:string,label:string,control:React.ReactNode,required=false)=><label className="w"><span id={id+"-l"}><WordIcon words={label}/>{label}{required?" *":""}</span>{control}</label>;
  return <span>
   <button type="button" className="button-primary" aria-expanded={open} onClick={()=>toggle(!open)} data-nurse-report-incident="">
    <CircleAlert aria-hidden="true"/>{t.report}</button>
@@ -99,7 +100,7 @@ export function IncidentReportForm({lang,onReported,presetCategory,presetText}:{
    <div className="cx-fields">{field("inc-kind",t.kind,<select className="in" id="inc-kind" aria-labelledby="inc-kind-l" aria-invalid={bad==="kind"||undefined} aria-required="true" value={kind} onChange={e=>setKind(e.target.value)}>
     <option value="">{t.kind}</option>{INCIDENT_CATEGORIES.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.fr:c.en}</option>)}</select>,true)}
    <>
-    {field("inc-when",t.when,<input className="in" id="inc-when" type="datetime-local" value={when} onChange={e=>setWhen(e.target.value)}/>)}
+    {field("inc-when",t.when,<DateInput className="in" id="inc-when" type="datetime-local" value={when} onChange={e=>setWhen(e.target.value)}/>)}
     {field("inc-where",t.where,<select className="in" id="inc-where" aria-labelledby="inc-where-l" value={where} onChange={e=>setWhere(e.target.value)}>
      {t.places.map(p=><option key={p} value={p}>{p}</option>)}</select>)}
    </>
@@ -138,14 +139,14 @@ export function IncidentReportsList({lang,scope,reloadKey}:{lang:Lang;scope:Inci
  const who=usePatientIdentities((read.rows??[]).map(r=>r.patientId).filter((x):x is string=>!!x&&UUID.test(x)));
  const word=(code:string,list:readonly {code:string;en:string;fr:string}[])=>list.find(c=>c.code===code)?(lang==="fr"?list.find(c=>c.code===code)!.fr:list.find(c=>c.code===code)!.en):code;
  if(read.rows===null&&!read.failed)return <div className="list-rows-wrap"><table className={listClass}>
-   <thead><tr>{[t.number,t.what,t.patient,t.whereWhen,t.harm,t.review,t.action].map(c=><th scope="col" key={c}>{c}</th>)}</tr></thead>
+   <thead><tr>{[t.number,t.what,t.patient,t.whereWhen,t.harm,t.review,t.action].map(c=><th scope="col" key={c}><WordIcon words={c}/>{c}</th>)}</tr></thead>
    <tbody><tr><td colSpan={7}><p role="status">{t.loading}</p></td></tr></tbody></table></div>;
  if(read.failed||read.rows===null)return <p role="alert">{t.unavailable} <button type="button" className="button-secondary" onClick={()=>setTick(n=>n+1)}><RefreshCw aria-hidden="true"/>{t.retry}</button></p>;
  if(!read.rows.length)return <p role="status">{t.none}</p>;
  const sel=read.rows.find(r=>r.id===openId)??null;
  const timelineOf=(r:IncidentRow):[string,string|null][]=>[[t.occurred,r.occurredAt??r.createdAt],[t.reported,r.createdAt],[t.reviewDue,r.reviewDueAt]];
  return <><div className="list-rows-wrap"><table className={listClass}>
-  <thead><tr>{[t.number,t.what,t.patient,t.whereWhen,t.harm,t.review,t.action].map(c=><th scope="col" key={c}>{c}</th>)}</tr></thead>
+  <thead><tr>{[t.number,t.what,t.patient,t.whereWhen,t.harm,t.review,t.action].map(c=><th scope="col" key={c}><WordIcon words={c}/>{c}</th>)}</tr></thead>
   <tbody>{read.rows.map(r=><tr key={r.id} data-incident-id={r.id}>
    <td data-label={t.number}>{r.id}</td>
    <td data-label={t.what}><b>{word(r.category,INCIDENT_CATEGORIES)}</b><small>{r.description}</small></td>

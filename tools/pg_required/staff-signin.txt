@@ -9,3 +9,7 @@ AccountStatusPgTest
 DeviceBlockPgTest
 SignInEventsPgTest
 StaffAdminPgTest
+StaffAccountPgTest
+LeavingAccessPgTest
+SessionLengthPgTest
+WrongTriesPgTest

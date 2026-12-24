@@ -62,6 +62,12 @@ public class Db {
   return z.orElseThrow(()->new Violation("facility_zone_not_configured"));
  }
 
+ /** Inside {@link #scoped}: the id of the hospital's zone for a figure that is shown even while no zone is set (UTC then). */
+ String zoneIdOrUtc(){
+  Optional<ZoneId> z=current.get();
+  return z==null?"UTC":z.map(ZoneId::getId).orElse("UTC");
+ }
+
  public <T> T scoped(Actor actor,Supplier<T> op){
   Optional<ZoneId> outer=current.get();
   current.set(outer!=null?outer:zones.read(actor.cell(),actor.facility()));
@@ -82,14 +88,15 @@ public class Db {
   }));
  }
 
- /** Facility setting hr_occupational_health_visible_to_hr (default 1, owner decision 2026-12-19): when on, HR's staff_read also
+ /** Facility setting hr_occupational_health_visible_to_hr (default 1, owner decision 2026-12-19): when on, Human Resources (staff_manage or
+  *  staff_approve; a colleague's plain staff_read is not HR, 22 December 2026)
   *  opens confidential staff records and occupational-health entries. Read inside the scoped transaction (facility RLS applies). */
  boolean hrSeesConfidential(){
   List<String> v=jdbc.queryForList("SELECT value::text FROM medicuria_hr.facility_settings WHERE setting_key='hr_occupational_health_visible_to_hr'",String.class);
   return v.isEmpty()||!"0".equals(v.getFirst().replace("\"","").trim());
  }
  boolean confidentialAllowed(Actor actor){
-  return actor.grants().contains("m24:confidential_read")||(actor.grants().contains("m24:staff_read")&&hrSeesConfidential());
+  return actor.grants().contains("m24:confidential_read")||(actor.humanResources()&&hrSeesConfidential());
  }
 
  String encode(Object o){return json.writeValueAsString(o);}
@@ -144,6 +151,13 @@ public class Db {
    aggregateId,encode(Map.of("aggregateId",aggregateId.toString(),"type",aggregateType,"action",action,
    "status",to,"version",version)));
  }
+
+ /** Somebody read the private part of another person's staff file: who, whose and which parts, never the values. */
+ void auditPrivateRead(Actor a,UUID staff,String parts){
+  audit(a,UUID.randomUUID(),"STAFFPRIVATE",staff!=null?staff:a.id(),"READ_PRIVATE",null,"READ",1,Map.of("parts",parts,"scope",staff!=null?"PERSON":"LIST"));
+ }
+ /** The staff record is the caller's own. */
+ boolean ownRecord(UUID staff){return !rows("SELECT 1 AS own FROM medicuria_hr.self_staff() WHERE id=?",staff).isEmpty();}
 
  /** Generic row mapper: snake_case to camelCase, arrays to lists, jsonb parsed, scope columns hidden. */
  public Map<String,Object> row(ResultSet rs)throws SQLException{

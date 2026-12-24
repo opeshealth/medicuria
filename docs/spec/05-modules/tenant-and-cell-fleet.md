@@ -1,6 +1,6 @@
 # Tenant and cell fleet
 
-**State:** Partly built. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built; not accepted. Checked against the code on 23 December 2026. For many sites; one hospital does not need it. All modules: [module table](README.md).
 
 ## Purpose
 
@@ -44,10 +44,10 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Partly built. cell-lifecycle-core (about 2,800 lines), 25 migrations, contract, deployment manager (Go command-line tool and React screens).
+- Service: cell-lifecycle-core. Contract: 1 file, 40 operations, 40 with a described answer.
 - Acceptance: 0 of 43 items in `registers/acceptance/modules/tenant-and-cell-fleet.json` are verified. Engineering accepted: no.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
 - Clean-server offline install test on hold until a 16 GB machine is available.
 - The installer records hospital name, country, time zone and languages, but cannot apply other settings yet.
@@ -63,7 +63,7 @@ None recorded.
 | Module ID | M39 |
 | File stem | tenant-and-cell-fleet |
 | Issue #71 gate | not gated |
-| Contracts (`contracts/openapi/`) | medicuria-m39-fleet-v1.yaml |
+| Contracts (`contracts/openapi/`) | `medicuria-m39-fleet-v1.yaml` |
 | Screens | M39-S01, M39-S02, M39-S03, M39-S04, M39-S05, M39-S06 |
 | Requirement IDs (`registers/acceptance/specifications/tenant-and-cell-fleet.json`) | M39-SPEC-LIFECYCLE, M39-UX-PERSONAS, M39-UX-WORKFLOW, M39-S01-FIELDS, M39-S01-ACTION, M39-S02-FIELDS, M39-S02-ACTION, M39-S03-FIELDS, M39-S03-ACTION, M39-S04-FIELDS, M39-S04-ACTION, M39-S05-FIELDS, M39-S05-ACTION, M39-S06-FIELDS, M39-S06-ACTION, M39-UX01, M39-UX02, M39-UX03, M39-UX04, M39-UX05, M39-UX06, M39-UX07, M39-UX08, M39-UX09, M39-UX10 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-T18 |

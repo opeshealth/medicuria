@@ -48,7 +48,7 @@ class PortalPgIntegrationTest {
   admin.execute("DROP SCHEMA IF EXISTS medicuria_portal CASCADE");
   try(Connection c=administrator.getConnection();Statement s=c.createStatement()){
    for(String f:new String[]{"V110__m18_portal_accounts_proxy_grants.sql","V111__m18_portal_transition_guards.sql",
-     "V112__m18_portal_rls_grants.sql"})s.execute(Files.readString(Path.of("db","migration",f)));
+     "V112__m18_portal_rls_grants.sql","V562__m18_deceased_patient_closes_access.sql"})s.execute(Files.readString(Path.of("db","migration",f)));
   }
   runtime=ds("medicuria_portal_runtime","m18-ci-only");
   store=storeAt(Clock.systemUTC());
@@ -229,9 +229,9 @@ class PortalPgIntegrationTest {
   var rt=new JdbcTemplate(runtime);
   assertThrows(DataAccessException.class,()->rt.update("DELETE FROM medicuria_portal.accounts"));
   assertEquals(0,rt.queryForObject("SELECT count(*) FROM medicuria_portal.accounts",Integer.class));
-  assertEquals(8,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "+
+  assertEquals(9,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "+
    "WHERE n.nspname='medicuria_portal' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
-  assertEquals(8,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "+
+  assertEquals(9,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "+
    "WHERE n.nspname='medicuria_portal' AND c.relkind='r'",Integer.class));
  }
 

@@ -1,5 +1,6 @@
 /** EN/FR display text for the state and refusal codes M17 already returns. Display only:
  * no code is added, no decision is made here, and an unknown code is shown as it is, never hidden. */
+import {PAYMENT_REFUSALS} from "../payment-state.ts";
 export type Locale="en"|"fr";
 type Pair={en:string;fr:string};
 const p=(en:string,fr:string):Pair=>({en,fr});
@@ -18,6 +19,12 @@ export function statusLabel(status:string|null|undefined,lang:Locale):string{
 /** Every refusal code of specialty-core (SpecialtyStore, SpecialtyApplication), the M17 proxy route and the browser client. */
 export const REFUSAL_LABELS:Record<string,Pair>={
  already_linked:p("This record is already linked to the episode.","Ce dossier est déjà lié à l'épisode."),
+ payment_required:p(...PAYMENT_REFUSALS.payment_required),
+ payment_price_missing:p(...PAYMENT_REFUSALS.payment_price_missing),
+ payment_first_off:p("This hospital does not ask for the payment first. Record the session directly.","Cet hôpital ne demande pas le paiement d'abord. Notez directement la séance."),
+ session_already_planned:p("The patient's session is already on the bill.","La séance du patient est déjà sur la facture."),
+ session_not_planned:p("No session is waiting for this patient.","Aucune séance n'est en attente pour ce patient."),
+ invalid_payment_reason:p("Write a reason of 3 to 500 characters.","Écrivez un motif de 3 à 500 caractères."),
  closure_reason_not_configured:p("This closure reason is not configured or not active.","Ce motif de clôture n'est pas configuré ou n'est pas actif."),
  content_too_large:p("The text is too long to be saved.","Le texte est trop long pour être enregistré."),
  db_role_denied:p("The specialty service is not correctly installed. Nothing was saved.","Le service de spécialité n'est pas correctement installé. Rien n'a été enregistré."),

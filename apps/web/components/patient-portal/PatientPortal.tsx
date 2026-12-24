@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {screenPath,patientTabForHref} from "../../lib/app-shell/workforce-routes.mjs";
 
@@ -34,14 +35,14 @@ const WORDS={
   labResult:"Lab result",prescription:"Prescription",visitSummary:"Visit summary",document:"Document",noSummary:"The hospital shared this document without a written summary. Its details are below.",
   recordEmpty:"No result or document has been shared with you yet.",appointmentsEmpty:"You have no appointments.",threadsEmpty:"You have no conversations yet.",billsEmpty:"You have no invoices.",
   amount:"Amount",noAmount:"Amount not available",paymentStarted:"Payment started for {ref}. The receipt is issued once the hospital confirms the payment; this invoice then shows as paid.",
-  receiptRef:"Receipt",receiptDesk:"Ask the hospital cashier for a printed copy of this receipt.",correctionsEmpty:"You have not asked for any correction.",otherPerson:"Another person (name not available)",
+  receiptRef:"Receipt",payAtCashier:"Payment is made at the cashier. The phone never takes money.",receiptDesk:"Ask the hospital cashier for a printed copy of this receipt.",correctionsEmpty:"You have not asked for any correction.",otherPerson:"Another person (name not available)",
   needItem:"Choose the item from your record.",needStatement:"Say in a few words (at least 3 characters) what is wrong.",noItems:"Nothing has been shared with you yet, so there is nothing to correct.",
   requestsEmpty:"You have not asked for a slot yet.",ofLanguage:"Language",ofChannels:"Contact channel",ofPrivacy:"Privacy preference",noValue:"Not set"},
  fr:{menu:"Menu",open:"Ouvrir",unsentTitle:"Modifications non envoyées",unsentBody:"Quitter cette page et perdre ce que vous n’avez pas envoyé ?",discard:"Quitter sans envoyer",keep:"Continuer la saisie",
   labResult:"Résultat de laboratoire",prescription:"Ordonnance",visitSummary:"Compte rendu de visite",document:"Document",noSummary:"L’hôpital a communiqué ce document sans résumé écrit. Ses détails figurent ci-dessous.",
   recordEmpty:"Aucun résultat ni document ne vous a encore été communiqué.",appointmentsEmpty:"Vous n’avez aucun rendez-vous.",threadsEmpty:"Vous n’avez encore aucune conversation.",billsEmpty:"Vous n’avez aucune facture.",
   amount:"Montant",noAmount:"Montant non disponible",paymentStarted:"Paiement démarré pour {ref}. Le reçu est émis lorsque l’hôpital confirme le paiement ; la facture apparaît alors comme payée.",
-  receiptRef:"Reçu",receiptDesk:"Demandez une copie imprimée de ce reçu à la caisse de l’hôpital.",correctionsEmpty:"Vous n’avez demandé aucune correction.",otherPerson:"Une autre personne (nom non disponible)",
+  receiptRef:"Reçu",payAtCashier:"Le paiement se fait à la caisse. Le téléphone ne prend jamais d’argent.",receiptDesk:"Demandez une copie imprimée de ce reçu à la caisse de l’hôpital.",correctionsEmpty:"Vous n’avez demandé aucune correction.",otherPerson:"Une autre personne (nom non disponible)",
   needItem:"Choisissez l’élément de votre dossier.",needStatement:"Expliquez en quelques mots (au moins 3 caractères) ce qui est inexact.",noItems:"Rien ne vous a encore été communiqué : il n’y a rien à corriger.",
   requestsEmpty:"Vous n’avez encore demandé aucun créneau.",ofLanguage:"Langue",ofChannels:"Canal de contact",ofPrivacy:"Confidentialité",noValue:"Non renseigné"}
 } as const;
@@ -101,6 +102,8 @@ function S01({c}:{c:Ctx}){
  const bars:[string,number][]=(["S05","S08","S04"] as Screen[]).map(s=>[area(s),todo.filter(r=>r.screen===s).length] as [string,number]).filter(r=>r[1]);
  const first=todo[0];
  return <section aria-labelledby="pp-summary" data-patient-home="">
+  {/* The drawing shows no page title: the h1 names the page for whoever hears it. */}
+  <h1 className="visually-hidden">{screenName("S01",c.lang)}</h1>
   <div className="hero">
    <div className="greet"><span>{x.welcome}</span><b id="pp-summary">{c.role==="proxy"?x.roleProxy:x.roleName}</b><span>{t.summary}</span></div>
    {first?<Btn primary icon="player-play" label={x.nextItem} onClick={()=>c.go(first.screen,first.item)}/>:<Btn primary icon="player-play" label={screenName("S04",c.lang)} onClick={()=>c.go("S04")}/>}
@@ -280,7 +283,7 @@ function S03({c}:{c:Ctx}){
    {c.reschedule&&<div role="status" className="cx-note"><Ico name="info"/><span>{t.appointments}: <strong>{humanize(c.reschedule.serviceCode)}</strong>{c.reschedule.startsAt?" · "+portalTime(c.reschedule.startsAt,lang,c.zone):""}</span></div>}
    <DrawnForm okLabel={x.save} busy={c.busy} disabled={c.offline} onSubmit={()=>void submit()} intro={c.zone?t.zoneNote.replace("{zone}",c.zone):t.zoneUnset}>
     <CodeSelect c={c} label={x.service} options={services} value={f.service} onChange={set("service")} error={errors.service} empty={t.noServices}/>
-    <FormField label={x.day} required error={errors.day}><input type="date" value={f.day} onChange={e=>{setSelectedSlotIso("");set("day")(e.target.value);}}/></FormField>
+    <FormField label={x.day} required error={errors.day}><DateInput type="date" value={f.day} onChange={e=>{setSelectedSlotIso("");set("day")(e.target.value);}}/></FormField>
     <FormField label={x.time} required error={errors.from}><input type="time" value={f.from} onChange={e=>{setSelectedSlotIso("");set("from")(e.target.value);}}/></FormField>
     <FormField label={x.latest} required error={errors.to}><input type="time" value={f.to} onChange={e=>{setSelectedSlotIso("");set("to")(e.target.value);}}/></FormField>
     <FormField label={x.telephone}><input type="tel" disabled aria-describedby="pp-book-nc"/></FormField>
@@ -381,7 +384,10 @@ function S05({c,compose}:{c:Ctx;compose?:boolean}){
     <RecordFrame c={c} backLabel={screenName("S05",lang)} onBack={()=>{setSel("");setText("");}} id={d.id.slice(0,8).toUpperCase()} title={d.subjectLine} icon="messages" status={<Pill tone={toneOfStatus(d.status)}>{statusWord(d.status,lang)}</Pill>}
      actions={<>{d.status==="OPEN"&&<Btn primary icon="send" label={x.reply} disabled={c.busy||c.offline} onClick={()=>setReplying(true)}/>}
       <Btn icon="check" label={t.markRead} disabled={c.busy||c.offline} onClick={async()=>{if(await c.act("threads/"+sel+"/read",{},{subject:c.subject||undefined}))reloadAll();}}/>
-      <Btn icon="x" label={x.closeThread} disabled why={x.messageClosedNo}/><Btn icon="pencil" label={x.correctDetails} disabled why={x.messageClosedNo}/></>}
+      {/* Drawn "Close": closes the conversation; its messages stay. The version comes from the thread list row. */}
+      {d.status==="OPEN"&&<Btn icon="x" label={x.closeThread} disabled={c.busy||c.offline||!all.find(a=>a.id===d.id)} onClick={async()=>{const row=all.find(a=>a.id===d.id);
+       if(row&&await c.act("threads/"+d.id+"/close",{expectedVersion:row.version},{subject:c.subject||undefined}))reloadAll();}}/>}
+      <Btn icon="pencil" label={x.correctDetails} disabled why={x.messageClosedNo}/></>}
      details={[[x.to,humanize(d.teamCode)],[x.subject,d.subjectLine],[x.status,statusWord(d.status,lang)],[x.lastMessage,portalTime(all.find(a=>a.id===d.id)?.lastMessageAt,lang,c.zone)]]}
      extra={<Card title={x.message}><ol className={styles.threadList}>{d.messages.map(m=><li key={m.id}><strong>{statusWord(m.senderKind,lang)}</strong> <small>{portalTime(m.createdAt,lang,c.zone)}</small><p>{m.body}</p>
       {m.attachmentRefs?.length?<small>{t.attached}: {m.attachmentRefs.join(", ")}</small>:null}</li>)}</ol>
@@ -410,8 +416,8 @@ function S05({c,compose}:{c:Ctx;compose?:boolean}){
   </FormDialog>
  </>;
 }
-function S06({c,onSent,preset}:{c:Ctx;onSent:()=>void;preset?:{teamHint:RegExp;subject:string}}){
- const {t,x}=c;const [f,setF]=useState({team:"",subject:preset?.subject||"",body:"",attach:""});const [errors,setErrors]=useState<Errors>({});
+function S06({c,onSent,preset}:{c:Ctx;onSent:()=>void;preset?:{teamHint:RegExp;subject:string;body?:string}}){
+ const {t,x}=c;const [f,setF]=useState({team:"",subject:preset?.subject||"",body:preset?.body||"",attach:""});const [errors,setErrors]=useState<Errors>({});
  const teams=useLoad<string[]>("threads/teams",c.subject);
  // "Ask about this bill" (drawing 20, bills): the question goes to the cashier team as a portal message; the team list is the hospital's own.
  useEffect(()=>{if(!preset||f.team||!Array.isArray(teams.data))return;const hit=teams.data.find(code=>preset.teamHint.test(code));if(hit)setF(y=>({...y,team:hit}));// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -439,7 +445,8 @@ function S06({c,onSent,preset}:{c:Ctx;onSent:()=>void;preset?:{teamHint:RegExp;s
 /* ---------- S08 ---------- */
 /** receiptRef is set by the billing service only once the payment is confirmed (status PAID). */
 type Invoice={ref:string;description?:string;amount?:string;payerShare?:string;patientShare?:string;currency?:string;status?:string;issuedAt?:string;receiptRef?:string};
-type Bills={invoices?:Invoice[]};
+/** phonePayments is the hospital setting m18.phonePayments (default off): only when true may the phone start a payment. */
+type Bills={invoices?:Invoice[];phonePayments?:boolean};
 type CurrencyNames={currencyDisplayNames?:CurrencyName[]};
 function S08({c}:{c:Ctx}){
  const {t,x,lang}=c;const w=WORDS[lang];const b=useLoad<Bills>("bills",c.subject);const [paidRef,setPaidRef]=useState("");const [asking,setAsking]=useState("");const [sel,setSel]=useState(()=>c.takeKey("S08"));
@@ -450,6 +457,7 @@ function S08({c}:{c:Ctx}){
  useAutoRefresh(()=>b.reload(true));
  const money=(amount:string|undefined,currency:string|undefined)=>portalMoney(amount,currency,lang,names);
  const invoices=b.data?.invoices||[];
+ const phonePay=b.data?.phonePayments===true;
  useEffect(()=>{c.index("S08",invoices.map(i=>({key:i.ref,text:i.ref+" "+(i.description||"")})));// eslint-disable-next-line react-hooks/exhaustive-deps
  },[b.data]);
  const currencies=[...new Set(invoices.map(i=>i.currency).filter(Boolean))];
@@ -464,7 +472,8 @@ function S08({c}:{c:Ctx}){
   return <>
    <RecordFrame c={c} backLabel={screenName("S08",lang)} onBack={()=>setSel("")} id={inv.ref} title={inv.ref} icon="receipt" status={<Pill tone={toneOfStatus(inv.status)}>{stateOf(inv)}</Pill>}
     actions={<><Btn icon="messages" label={x.ask} disabled={c.offline} onClick={()=>setAsking(inv.ref)}/>
-     {inv.status!=="PAID"&&<Btn primary icon="receipt" label={t.startPayment} disabled={c.busy||c.offline} onClick={async()=>{if(await c.act("bills/pay",{},{invoice:inv.ref,subject:c.subject||undefined})){setPaidRef(inv.ref);void b.reload(true);}}}/>}</>}
+     {/* Shown only when the hospital allows phone payment; the server refuses it otherwise. */}
+     {inv.status!=="PAID"&&phonePay&&<Btn primary icon="receipt" label={t.startPayment} disabled={c.busy||c.offline} onClick={async()=>{if(await c.act("bills/pay",{},{invoice:inv.ref,subject:c.subject||undefined})){setPaidRef(inv.ref);void b.reload(true);}}}/>}</>}
     details={details} extra={<>{inv.status==="PAID"&&inv.receiptRef&&<p className="fnote">{w.receiptDesk}</p>}{paidRef===inv.ref&&<p role="status" className="cx-note">{w.paymentStarted.replace("{ref}",paidRef)}</p>}</>}
     history={<Timeline empty={x.nothingRecorded} events={inv.issuedAt?[{key:"i",what:x.invoice,small:portalTime(inv.issuedAt,lang,c.zone)}]:[]}/>}/>
    <FormDialog c={c} open={asking===inv.ref} onClose={()=>setAsking("")} title={x.ask} icon={MailOpen}>
@@ -474,7 +483,7 @@ function S08({c}:{c:Ctx}){
  }
  return <>
   <Head icon="receipt" title={screenName("S08",lang)} sub={screenSub("S08",lang)}/>
-  <Rule title={x.rule}>{t.billsNote}</Rule>
+  <Rule title={x.rule}>{phonePay?t.billsNote:w.payAtCashier}</Rule>
   <StateView phase={b.phase} code={b.code} t={t} onRetry={()=>void b.reload()}/>
   {b.phase==="ready"&&b.data&&<ListCard rows={invoices} rowKey={i=>i.ref} text={i=>i.ref+" "+(i.description||"")+" "+stateOf(i)} chipOf={i=>({key:i.status||"?",label:stateOf(i)})}
    tableLabel={screenName("S08",lang)} exportName="bills" emptyText={w.billsEmpty} t={{all:x.all,search:x.search,sort:x.sort,asListed:x.asListed,byName:x.byName,nothing:x.nothing,export:x.export,printList:x.printList}}
@@ -498,15 +507,18 @@ const PRIVACY_OPTIONS=[
  {code:"REQUIRE_PROXY_ALERT",en:"Tell me when someone acting for me opens my record",fr:"M’avertir lorsqu’une personne agissant pour moi ouvre mon dossier"},
  {code:"SHARE_CARE_SUMMARY",en:"Share my care summary when I am referred to another service",fr:"Partager mon résumé de soins lorsque je suis orienté vers un autre service"},
 ];
-type PrefKind="LANGUAGE"|"CHANNEL"|"PRIVACY"|"CORRECT";
+type PrefKind="LANGUAGE"|"CHANNEL"|"PRIVACY"|"CORRECT"|"COPY";
+type RecordCopies={available:boolean;requests:{id:string;status:string;createdAt:string}[]};
 type PrefRow={id:string;kind:PrefKind;request:string;value:string;state:string;tone:Tone;when?:string;correction?:Corr};
 function S09({c}:{c:Ctx}){
  const {t,x,lang}=c;const w=WORDS[lang];const p=useLoad<Prefs>("preferences",c.subject);const cl=useLoad<Corr[]>("corrections",c.subject);
+ // Requests for a copy of the record. When the hospital does not take them here, the request is a message to its records team.
+ const cp=useLoad<RecordCopies>("record-copies",c.subject);const copyHere=cp.phase==="ready"&&cp.data?.available===true;
  // A correction starts from an item the patient was shown: the released record items are the only choices.
  const rec=useLoad<RecordView>("record",c.subject);
  const items=rec.data?.items??[];
  const itemTitle=(ref:string)=>{const i=items.find(y=>y.resourceRef===ref);return i?(i.title||humanize(i.category||"")||x.recordItem)+" · "+portalTime(i.releasedAt,lang,c.zone):x.recordItem;};
- const [open,setOpen]=useState(()=>!!c.correctionTarget);
+ const [open,setOpen]=useState(()=>!!c.correctionTarget),[copy,setCopy]=useState(false);
  const [kind,setKind]=useState<PrefKind|"">(()=>c.correctionTarget?"CORRECT":"");
  const [prefLang,setPrefLang]=useState("");const [channels,setChannels]=useState<string[]>([]);const [privacyFlags,setPrivacyFlags]=useState<string[]>([]);
  const [g,setG]=useState({target:c.correctionTarget,statement:""});const [errors,setErrors]=useState<Errors>({});const [sel,setSel]=useState(()=>c.takeKey("S09"));
@@ -514,7 +526,7 @@ function S09({c}:{c:Ctx}){
  const sameList=(a:string[],b:string[])=>a.length===b.length&&a.every((v,i)=>v===b[i]);
  const dirty=open&&(kind==="LANGUAGE"?prefLang!==(baseline?.languageCode??""):kind==="CHANNEL"?!sameList(channels,baseline?.channels??[]):kind==="PRIVACY"?!sameList(privacyFlags,baseline?.privacyFlags??[]):!!g.statement);
  usePortalDraft(c,dirty);
- useAutoRefresh(()=>{void cl.reload(true);void p.reload(true);});
+ useAutoRefresh(()=>{void cl.reload(true);void p.reload(true);void cp.reload(true);});
  const resetFromBaseline=useCallback(()=>{const b=p.data?.preferences;setPrefLang(b?.languageCode??"");setChannels(b?.channels??[]);setPrivacyFlags(b?.privacyFlags??[]);},[p.data]);
  useEffect(()=>{resetFromBaseline();},[resetFromBaseline]);
  const toggleItem=(list:string[],setter:(next:string[])=>void,item:string,on:boolean)=>{setter(on?(list.includes(item)?list:[...list,item]):list.filter(y=>y!==item));};
@@ -528,9 +540,10 @@ function S09({c}:{c:Ctx}){
    {id:"pref-chan",kind:"CHANNEL" as const,request:x.reqChannel,value:baseline.channels.map(k=>label(CHANNEL_OPTIONS,k)).join(", ")||w.noValue,state:x.done,tone:"ok" as Tone},
    {id:"pref-priv",kind:"PRIVACY" as const,request:x.reqPrivacy,value:baseline.privacyFlags.map(k=>label(PRIVACY_OPTIONS,k)).join(", ")||w.noValue,state:x.done,tone:"ok" as Tone}]:[]),
   ...(cl.data??[]).map(q=>({id:q.id,kind:"CORRECT" as const,request:x.reqCorrect+" · "+itemTitle(q.targetRef),value:q.statementText||"—",state:statusWord(q.status,lang),tone:toneOfStatus(q.status),correction:q})),
+  ...(cp.data?.requests??[]).map(q=>({id:q.id,kind:"COPY" as const,request:x.askCopySubject+" · "+portalTime(q.createdAt,lang,c.zone),value:x.copyAll,state:q.status==="OPENED"?x.copyOpened:x.copyWaiting,tone:"rou" as Tone})),
  ];
  useEffect(()=>{c.index("S09",rows.map(r=>({key:r.id,text:r.request+" "+r.value})));// eslint-disable-next-line react-hooks/exhaustive-deps
- },[p.data,cl.data]);
+ },[p.data,cl.data,cp.data]);
  const close=()=>{setOpen(false);setErrors({});setKind("");c.setCorrectionTarget("");resetFromBaseline();setG({target:"",statement:""});};
  const submit=async()=>{
   const bad:Errors={};
@@ -551,17 +564,23 @@ function S09({c}:{c:Ctx}){
  if(sel&&row){
   const details:[string,string][]=[[x.request,row.request],[x.newValue,row.value],[x.state,row.state]];
   return <RecordFrame c={c} backLabel={screenName("S09",lang)} onBack={()=>setSel("")} id={row.id.slice(0,8).toUpperCase()} title={row.request} icon="settings" status={<Pill tone={row.tone}>{row.state}</Pill>}
-   actions={<Btn icon="pencil" label={x.correctDetails} onClick={()=>{setKind(row.kind);setOpen(true);}} disabled={row.kind==="CORRECT"} why={x.messageClosedNo}/>} details={details}
+   actions={<Btn icon="pencil" label={x.correctDetails} onClick={()=>{setKind(row.kind);setOpen(true);}} disabled={row.kind==="CORRECT"||row.kind==="COPY"} why={x.messageClosedNo}/>} details={details}
    history={<Timeline empty={x.nothingRecorded} events={row.correction?[{key:row.correction.id,what:x.reqCorrect,small:row.state,note:row.correction.resolutionCode?humanize(row.correction.resolutionCode):undefined}]:[]}/>}/>;
  }
  return <>
-  <Head icon="settings" title={screenName("S09",lang)} sub={screenSub("S09",lang)} actions={<Btn primary icon="plus" label={x.askChange} onClick={()=>setOpen(true)}/>}/>
+  <Head icon="settings" title={screenName("S09",lang)} sub={screenSub("S09",lang)} actions={<><Btn icon="messages" label={x.askCopy} disabled={c.offline||cp.phase==="loading"} onClick={()=>setCopy(true)}/><Btn primary icon="plus" label={x.askChange} onClick={()=>setOpen(true)}/></>}/>
   <StateView phase={p.phase} code={p.code} t={t} onRetry={()=>void p.reload()}/>
   <StateView phase={cl.phase} code={cl.code} t={t} onRetry={()=>void cl.reload()}/>
   {(p.phase==="ready"||cl.phase==="ready")&&<ListCard rows={rows} rowKey={r=>r.id} text={r=>r.request+" "+r.value} chipOf={r=>({key:r.state,label:r.state})}
    tableLabel={screenName("S09",lang)} exportName="preferences" emptyText={w.correctionsEmpty} t={{all:x.all,search:x.search,sort:x.sort,asListed:x.asListed,byName:x.byName,nothing:x.nothing,export:x.export,printList:x.printList}}
    plain={r=>[r.request,r.value,r.state]} onPrint={(columns,rs)=>c.print({title:screenName("S09",lang),table:{columns,rows:rs}})}
    columns={[{label:x.request,render:r=><b>{r.request}</b>},{label:x.newValue,render:r=>r.value},{label:x.state,render:r=><Pill tone={r.tone}>{r.state}</Pill>},{label:"",render:r=><Btn label={x.open} icon="eye" onClick={()=>setSel(r.id)}/>}]}/>}
+  {/* A copy of the record: the request opens a case at the hospital's privacy desk; where that is not set up, it is a message to the records team. */}
+  <FormDialog c={c} open={copy} onClose={()=>setCopy(false)} title={x.askCopy} icon={MailOpen}>
+   {copy&&copyHere&&<DrawnForm okLabel={x.askCopySend} busy={c.busy} disabled={c.offline} onSubmit={()=>void (async()=>{
+     if(await c.act("record-copies",{subject:c.subject||null})){setCopy(false);void cp.reload(true);}})()}><p className="fnote">{x.askCopyNote}</p></DrawnForm>}
+   {copy&&!copyHere&&<S06 c={c} preset={{teamHint:/RECORD|ARCHIV|DOSSIER|PRIVACY/i,subject:x.askCopySubject,body:x.askCopyBody}} onSent={()=>setCopy(false)}/>}
+  </FormDialog>
   <FormDialog c={c} open={open} onClose={close} title={x.askChange} icon={Settings} dirty={dirty}>
    <DrawnForm okLabel={x.save} busy={c.busy} disabled={c.offline||(kind==="CORRECT"&&(rec.phase!=="ready"||items.length===0))} onSubmit={()=>void submit()}>
     <FormField label={x.request} required error={errors.kind}><select value={kind} onChange={e=>setKind(e.target.value as PrefKind|"")}>

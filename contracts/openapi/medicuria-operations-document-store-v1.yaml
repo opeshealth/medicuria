@@ -44,6 +44,7 @@ paths:
       - {name: document, in: path, required: true, schema: {type: string, format: uuid}}
     get:
       operationId: downloadStoredDocument
+      description: Writes who opened the file, in the same transaction, for the activity log. Without that line nothing is sent.
       responses:
         '200': {description: The file exactly as stored (hash checked), content: {application/octet-stream: {schema: {type: string, contentEncoding: binary}}}}
         '403': {description: permission missing}

@@ -1,3 +1,4 @@
+/** The one entrance to the shared parts of the phone app. */
 export { Screen } from './Screen';
 export { AppText } from './AppText';
 export type { AppTextProps, TextVariant } from './AppText';

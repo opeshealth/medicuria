@@ -34,6 +34,8 @@ final class SyntheticIdentityAndRosterTest {
  }
  private String hdr(String alg,String typ,String kid){return "{\"alg\":\""+alg+"\",\"typ\":\""+typ+"\",\"kid\":\""+kid+"\"}";}
  private long t(long delta){return now.getEpochSecond()+delta;}
+ /** A payload whose sign-in time differs from the time of the token. */
+ private String good0(long iat,long exp,long signedIn){return payload(ISSUER,AUDIENCE,actor.toString(),"",true,true,iat,exp).replace("\"auth_time\":"+iat,"\"auth_time\":"+signedIn);}
  private String good(String extra,boolean mfa,boolean synthetic,long iat,long exp){return SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt",KEY.kid()),payload(ISSUER,AUDIENCE,actor.toString(),extra,mfa,synthetic,iat,exp));}
 
  @Test void aTokenFromThePinnedSyntheticIssuerIsAdmittedWithRosterPrivilegesOnly()throws Exception{
@@ -61,7 +63,10 @@ final class SyntheticIdentityAndRosterTest {
   assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt",KEY.kid()),payload("https://accounts.google.com",AUDIENCE,actor.toString(),"",true,true,t(-5),t(295))),now).isEmpty(),"real issuer claim, even validly signed by the pinned key");
   assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt",KEY.kid()),payload(ISSUER,"medicuria-clinical-prod",actor.toString(),"",true,true,t(-5),t(295))),now).isEmpty(),"audience");
   assertTrue(admission.admit(good("",true,false,t(-5),t(295)),now).isEmpty(),"synthetic:false");
-  assertTrue(admission.admit(good("",false,true,t(-5),t(295)),now).isEmpty(),"mfa:false");
+  assertTrue(admission.admit(good("",false,true,t(-5),t(295)),now).isPresent(),"mfa:false is the truth for a staff ID and PIN");
+  assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt",KEY.kid()),good0(t(-5),t(295),t(-7200))),now).isPresent(),"signed in two hours ago, token is new");
+  assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt",KEY.kid()),good0(t(-5),t(295),t(-86401))),now).isEmpty(),"signed in more than a day ago");
+  assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt",KEY.kid()),good0(t(-5),t(295),t(-5)).replace("\"mfa\":true","\"mfa\":\"yes\"")),now).isEmpty(),"mfa must be true or false");
   assertTrue(admission.admit(good(",\"role\":\"admin\"",true,true,t(-5),t(295)),now).isEmpty(),"unknown claim");
   assertTrue(admission.admit(good("",true,true,t(-1000),t(-700)),now).isEmpty(),"expired");
   assertTrue(admission.admit(good("",true,true,t(600),t(900)),now).isEmpty(),"issued in the future");
@@ -85,6 +90,14 @@ final class SyntheticIdentityAndRosterTest {
   var r=SyntheticRoster.parse(Arrays.asList((HEADER+rosterLine(1,revoked,TENANT,FACILITY,"bed:read","",true,true,true)+rosterLine(2,off,TENANT,FACILITY,"bed:read","",false,true,false)+rosterLine(3,noShift,TENANT,FACILITY,"bed:read","",true,false,false)).split("\n")));
   var adm=new TrustedSessionAdmission(verifier,r,cfg.issuer(),cfg.audience(),r);
   for(UUID a:List.of(revoked,off,noShift))assertTrue(adm.admit(SyntheticTestKit.mint(priv,KEY.kid(),ISSUER,AUDIENCE,a,TENANT,FACILITY,now.minusSeconds(5),300),now).isEmpty(),a.toString());
+ }
+ /** A retired job leaves its line with no permission: it gives nothing and the service still starts with everybody else. */
+ @Test void aLineWithoutPermissionsIsSkippedAndTheOthersStay()throws Exception{
+  UUID retired=UUID.randomUUID();
+  var r=SyntheticRoster.parse(Arrays.asList((HEADER+rosterLine(1,retired,TENANT,FACILITY,"","",true,true,true)+rosterLine(2,actor,TENANT,FACILITY,"","",true,true,false)+rosterLine(3,actor,TENANT,FACILITY,"bed:read","",true,true,false)).split("\n")));
+  var adm=new TrustedSessionAdmission(verifier,r,cfg.issuer(),cfg.audience(),r);
+  assertTrue(adm.admit(SyntheticTestKit.mint(priv,KEY.kid(),ISSUER,AUDIENCE,retired,TENANT,FACILITY,now.minusSeconds(5),300),now).isEmpty());
+  assertEquals(Set.of("bed:read"),adm.admit(token(),now).orElseThrow().capabilities());
  }
  @Test void theVerifierCannotBeBuiltForARealLookingIssuer()throws Exception{
   var env=env(rosterFile(dir,HEADER+rosterLine(1,actor,TENANT,FACILITY,"bed:read","",true,true,false)));
@@ -146,5 +159,40 @@ final class SyntheticIdentityAndRosterTest {
   assertFalse(r.facilityActive(ctx.apply(off))||r.shiftValid(ctx.apply(off),now),"inactive facility and shift");
   UUID stranger=UUID.randomUUID();
   assertFalse(r.facilityActive(ctx.apply(stranger))||r.shiftValid(ctx.apply(stranger),now)||r.grantsCurrent(ctx.apply(stranger),now),"unlisted");
+ }
+ @Test void aStaffMemberOutsideTheFileHasOnlyTheRightsOfTheirApprovedJobsWhileTheyRun()throws Exception{
+  UUID nurse=UUID.randomUUID(),cook=UUID.randomUUID(),revoked=UUID.randomUUID(),registered=UUID.randomUUID();
+  Map<UUID,SyntheticRoster.Held> jobs=new HashMap<>(Map.of(nurse,new SyntheticRoster.Held(Set.of("patient:read"),true),cook,new SyntheticRoster.Held(Set.of("facility:view"),false),
+    revoked,new SyntheticRoster.Held(Set.of("patient:read"),true)));
+  boolean[] down={false};
+  var file=SyntheticRoster.parse(Arrays.asList((HEADER+"patientScope=facility-registered\n"+rosterLine(1,actor,TENANT,FACILITY,"bed:read",patient.toString(),true,true,false)
+    +rosterLine(2,revoked,TENANT,FACILITY,"bed:read","",true,true,true)).split("\n"))).withDirectory((t,f,a)->Set.of(registered));
+  var r=file.withStaff((a,t,f)->{if(down[0])throw new IllegalStateException("down");return Optional.ofNullable(jobs.get(a));});
+  java.util.function.Function<UUID,TrustedSessionAdmission.VerifiedIdentity> id=a->new TrustedSessionAdmission.VerifiedIdentity(ISSUER,AUDIENCE,a,TENANT,FACILITY,now.minusSeconds(5),now.plusSeconds(300),true,false);
+  assertEquals(new TrustedSessionAdmission.Privileges(Set.of("patient:read"),Set.of(registered),true,true),r.forVerifiedIdentity(id.apply(nurse)).orElseThrow());
+  assertEquals(Set.of(),r.forVerifiedIdentity(id.apply(cook)).orElseThrow().patientIds(),"a job without patients opens none");
+  assertTrue(r.current(id.apply(nurse),now));
+  assertTrue(r.grantsCurrent(new TrustedAccessContext(TENANT,FACILITY,nurse,Set.of(),Set.of()),now));
+  // An emergency access in force opens its patient to a person whose scope does not already hold them.
+  UUID urgent=UUID.randomUUID();
+  var withAccess=file.withStaff(new SyntheticRoster.StaffRights(){
+   @Override public Optional<SyntheticRoster.Held> of(UUID a,UUID t,UUID f){return Optional.ofNullable(jobs.get(a));}
+   @Override public Set<UUID> emergency(UUID a,UUID t,UUID f){return a.equals(cook)?Set.of(urgent):Set.of();}
+  });
+  assertEquals(Set.of(urgent),withAccess.forVerifiedIdentity(id.apply(cook)).orElseThrow().patientIds());
+  assertEquals(Set.of(registered),withAccess.forVerifiedIdentity(id.apply(nurse)).orElseThrow().patientIds());
+  // The file wins: a person it lists is never looked up, and a revoked one stays revoked.
+  assertEquals(file.forVerifiedIdentity(id.apply(actor)),r.forVerifiedIdentity(id.apply(actor)));
+  assertTrue(r.forVerifiedIdentity(id.apply(revoked)).isEmpty()&&!r.current(id.apply(revoked),now));
+  // Without the identity settings, with a wildcard, with an ended job and with the database down: nothing.
+  assertTrue(file.forVerifiedIdentity(id.apply(nurse)).isEmpty());
+  jobs.put(cook,new SyntheticRoster.Held(Set.of("*"),true));jobs.remove(nurse);
+  assertTrue(r.forVerifiedIdentity(id.apply(cook)).isEmpty()&&r.forVerifiedIdentity(id.apply(nurse)).isEmpty()&&!r.current(id.apply(nurse),now));
+  jobs.put(nurse,new SyntheticRoster.Held(Set.of("patient:read"),true));down[0]=true;
+  assertTrue(r.forVerifiedIdentity(id.apply(nurse)).isEmpty()&&!r.current(id.apply(nurse),now));
+  assertTrue(r.current(id.apply(actor),now),"the file does not depend on the identity database");
+  // The four settings go together.
+  assertNull(SyntheticStaffRights.configured(k->null,java.util.Map.of()));
+  assertThrows(SyntheticDeploymentRefused.class,()->SyntheticStaffRights.configured(k->k.endsWith("DB_URL")?"jdbc:postgresql://127.0.0.1/none":null,java.util.Map.of()));
  }
 }

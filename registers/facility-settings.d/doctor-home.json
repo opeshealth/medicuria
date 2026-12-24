@@ -120,5 +120,213 @@
     ]
    }
   }
+ },
+ {
+  "key": "m03.consultation.openTicketHours",
+  "module": "M03",
+  "labelEn": "Hours after which an unfinished consultation no longer holds the patient",
+  "labelFr": "Nombre d’heures après lequel une consultation non terminée ne retient plus le patient",
+  "type": "integer",
+  "default": 24,
+  "min": 1,
+  "max": 168,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-queue/home-settings",
+  "writeApi": "POST /api/v1/triage/consultation-queue/home-settings",
+  "screenId": "M29-S01",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_home_settings (V1238)",
+  "basis": "Operational default, not a clinical limit: one full day covers every shift. When the patient is sent to a doctor again after that time, the old ticket is closed as not finished in the same transaction, and the new one opens. From 1 to 168 hours. Each change is an append-only version with author, time and reason.",
+  "helpEn": "The form sets the doctor's work settings together, with a reason.",
+  "helpFr": "Le formulaire règle ensemble les paramètres du travail du médecin, avec un motif.",
+  "web": {
+   "read": "/api/clinical/triage/consultation/queue/home-settings",
+   "valuePath": "openTicketHours",
+   "write": {
+    "path": "/api/clinical/triage/consultation/queue/home-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "showAllWorkflows",
+      "labelEn": "Show the \"All workflows\" link at the foot of My work",
+      "labelFr": "Afficher le lien « Tous les parcours » en bas de Mon travail",
+      "type": "boolean"
+     },
+     {
+      "name": "orderLookback",
+      "labelEn": "Days a doctor's tests and scans are followed (1 to 90)",
+      "labelFr": "Nombre de jours de suivi des examens demandés (1 à 90)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 90
+     },
+     {
+      "name": "openTicketHours",
+      "labelEn": "Hours after which an unfinished consultation no longer holds the patient (1 to 168)",
+      "labelFr": "Heures après lesquelles une consultation non terminée ne retient plus le patient (1 à 168)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 168
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "m03.consultation.closeVisitAtFinish",
+  "module": "M03",
+  "labelEn": "End the outpatient visit when the consultation is finished",
+  "labelFr": "Clore la visite externe à la fin de la consultation",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-queue/home-settings",
+  "writeApi": "POST /api/v1/triage/consultation-queue/home-settings",
+  "screenId": "M29-S01",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_home_settings (V1340)",
+  "basis": "Off by default: finishing closes the ticket and the visit stays open, as before. When on, the visit is ended through the two commands staff use, by the doctor who finishes, only when the patient is not admitted, no admission is asked for and no test of the visit is waiting for a result; otherwise it stays open and is ended when the patient comes back and the doctor finishes again. Later results and amendments are still recorded.",
+  "helpEn": "The form sets the doctor's work settings together, with a reason.",
+  "helpFr": "Le formulaire règle ensemble les paramètres du travail du médecin, avec un motif.",
+  "web": {
+   "read": "/api/clinical/triage/consultation/queue/home-settings",
+   "valuePath": "closeVisitAtFinish",
+   "write": {
+    "path": "/api/clinical/triage/consultation/queue/home-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "showAllWorkflows",
+      "labelEn": "Show the \"All workflows\" link at the foot of My work",
+      "labelFr": "Afficher le lien « Tous les parcours » en bas de Mon travail",
+      "type": "boolean"
+     },
+     {
+      "name": "orderLookback",
+      "labelEn": "Days a doctor's tests and scans are followed (1 to 90)",
+      "labelFr": "Nombre de jours de suivi des examens demandés (1 à 90)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 90
+     },
+     {
+      "name": "closeVisitAtFinish",
+      "labelEn": "End the outpatient visit when the consultation is finished and no result is awaited",
+      "labelFr": "Clore la visite externe quand la consultation est terminée et qu’aucun résultat n’est attendu",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "m03.consultation.followUpDays",
+  "module": "M03",
+  "labelEn": "Days in which a return to the same consultation is proposed as a follow-up",
+  "labelFr": "Nombre de jours pendant lesquels un retour à la même consultation est proposé comme suivi",
+  "type": "integer",
+  "default": 15,
+  "min": 0,
+  "max": 90,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-queue/home-settings",
+  "writeApi": "POST /api/v1/triage/consultation-queue/home-settings",
+  "screenId": "M29-S01",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_home_settings (V1340)",
+  "basis": "Operational default of 15 days, the usual control-visit period; each hospital sets its own. Reception is told of the earlier visit and is offered the visit type Follow-up; it decides. No price changes: the fee the hospital sets for a follow-up applies. 0 proposes nothing.",
+  "helpEn": "The form sets the doctor's work settings together, with a reason.",
+  "helpFr": "Le formulaire règle ensemble les paramètres du travail du médecin, avec un motif.",
+  "web": {
+   "read": "/api/clinical/triage/consultation/queue/home-settings",
+   "valuePath": "followUpDays",
+   "write": {
+    "path": "/api/clinical/triage/consultation/queue/home-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "showAllWorkflows",
+      "labelEn": "Show the \"All workflows\" link at the foot of My work",
+      "labelFr": "Afficher le lien « Tous les parcours » en bas de Mon travail",
+      "type": "boolean"
+     },
+     {
+      "name": "orderLookback",
+      "labelEn": "Days a doctor's tests and scans are followed (1 to 90)",
+      "labelFr": "Nombre de jours de suivi des examens demandés (1 à 90)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 90
+     },
+     {
+      "name": "followUpDays",
+      "labelEn": "Days in which a return is proposed as a follow-up (0 to 90, 0 = never)",
+      "labelFr": "Jours pendant lesquels un retour est proposé comme suivi (0 à 90, 0 = jamais)",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 90
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
  }
 ]

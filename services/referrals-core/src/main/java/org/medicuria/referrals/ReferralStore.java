@@ -14,6 +14,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 import static org.medicuria.referrals.ReferralApplication.*;
 
+/**
+ * Database side of referrals. Every query runs with the cell and facility of the signed-in person set for the row rules. A change, its audit record and
+ * its outbox event are written in one transaction, and the same idempotency key returns the first answer instead of doing the work twice. Whoever raised
+ * an escalation cannot acknowledge it.
+ */
 @Component
 public class ReferralStore{
  public record Reply(int status,Object body){}
@@ -34,6 +39,36 @@ public class ReferralStore{
  /** One notice between the two hospitals of a referral (V563). kind: RECEIVED, INFORMATION_REQUEST, ACCEPTED, DECLINED (receiving side) or REMINDER (referring side). */
  public record NoticeRequest(String kind,String message,String capacityCode,String reasonCode,Instant appointmentAt){}
  private final JdbcTemplate jdbc;private final JsonMapper json;private final Clock clock;
+
+ // ---------------------------------------------------------------- owner decision 21 December 2026: the doctor's referral rights are a hospital setting
+ /** Setting key: may a doctor make a referral urgent, answer a received one and close it (default yes, as drawn). */
+ static final String DOCTOR_RIGHTS_KEY="m16.doctor.mayEscalateAnswerClose";
+ /** The three rights the setting governs. */
+ static final Set<String> DOCTOR_RIGHTS=Set.of("m16:escalate","m16:receiving_review","m16:close");
+ /** Deployment seed used until an administrator approves a change (two-person proposal on the register settings page). */
+ @Value("${medicuria.referrals.doctor-may-escalate-answer-close:true}") boolean doctorRightsSeed=true;
+ /**
+  * Refuses one of the three governed rights to a doctor when the hospital has switched the setting off, even though the job grants it.
+  * The token carries permissions, not job names: a doctor is the person who writes referrals (m16:create) without the coordinator's
+  * m16:authorize. Coordinators keep the right whatever the setting says. Call inside the scoped transaction so row-level security applies.
+  */
+ void requireDoctorRight(Actor a,String permission){
+  if(!DOCTOR_RIGHTS.contains(permission)||!a.permissions().contains("m16:create")||a.permissions().contains("m16:authorize"))return;
+  var r=jdbc.queryForList("SELECT value FROM medicuria_referral.register_setting_changes WHERE cell_id=? AND facility_id=? AND setting_key=? AND status='APPROVED' "+
+   "ORDER BY decided_at DESC LIMIT 1",a.cell(),a.facility(),DOCTOR_RIGHTS_KEY);
+  boolean on=r.isEmpty()?doctorRightsSeed:Boolean.TRUE.equals(r.getFirst().get("value"));
+  if(!on)throw new Problem("doctor_referral_right_off");
+ }
+ // ---------------------------------------------------------------- owner decision 22 December 2026: the doctor sends their own referral
+ /** Setting key: does a second person authorise, send and close a referral. No approved row means no (V567 reads the same rows and stamps the answer). */
+ static final String SECOND_PERSON_KEY="referral_second_person";
+ /** Whether the hospital asks for a second person. Call inside the scoped transaction so row-level security applies. */
+ boolean secondPersonNow(Actor a){return settingOn(a,SECOND_PERSON_KEY);}
+ /** Setting key: does a referral need the patient's consent proof. No approved row means no; a proof that is given is still checked and kept. */
+ static final String CONSENT_KEY="referral_consent_required";
+ private boolean settingOn(Actor a,String key){
+  return Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_referral.referral_setting_on(?,?,?)",Boolean.class,a.cell(),a.facility(),key));
+ }
  private final TransactionTemplate transaction;private final String expectedRole;
  private final org.medicuria.privacyclient.PrivacyGate privacy;
  public ReferralStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,
@@ -172,8 +207,11 @@ public class ReferralStore{
  }
  /** Keyset (cursor) page over the scoped referrals; ordered like list(): newest first, id ascending as the tie-break. */
  public Map<String,Object> page(Actor a,int limit,String cursor){return page(a,limit,cursor,null);}
- public Map<String,Object> page(Actor a,int limit,String cursor,String status){
+ public Map<String,Object> page(Actor a,int limit,String cursor,String status){return page(a,limit,cursor,status,null);}
+ /** With a patient, only that patient's referrals: a chart never picks them out of the hospital's newest ones. */
+ public Map<String,Object> page(Actor a,int limit,String cursor,String status,String patient){
   a.require("m16:read");
+  if(patient!=null&&!patient.matches("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"))throw new Problem("invalid_patient");
   if(status!=null&&!STATUSES.contains(status))throw new Problem("invalid_status");
   if(limit<1||limit>100)throw new Problem("invalid_limit");
   final java.sql.Timestamp after;final UUID afterId;
@@ -189,9 +227,9 @@ public class ReferralStore{
   final String columns="id,patient_ref,recipient_facility,reason_code,summary_sha256,status,version,created_at,updated_at,urgency,response_deadline,owner_side,creator_id"+NOTICE_COLUMNS;
   return scoped(a,()->{
    List<Map<String,Object>> rows=after==null
-    ?jdbc.queryForList("SELECT "+columns+" FROM medicuria_referral.referrals WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?) ORDER BY created_at DESC,id LIMIT ?",a.cell(),a.facility(),status,status,limit+1)
-    :jdbc.queryForList("SELECT "+columns+" FROM medicuria_referral.referrals WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?) AND (created_at<? OR (created_at=? AND id>?)) ORDER BY created_at DESC,id LIMIT ?",
-      a.cell(),a.facility(),status,status,after,after,afterId,limit+1);
+    ?jdbc.queryForList("SELECT "+columns+" FROM medicuria_referral.referrals WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?) AND (?::text IS NULL OR lower(patient_ref::text)=lower(?)) ORDER BY created_at DESC,id LIMIT ?",a.cell(),a.facility(),status,status,patient,patient,limit+1)
+    :jdbc.queryForList("SELECT "+columns+" FROM medicuria_referral.referrals WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?) AND (?::text IS NULL OR lower(patient_ref::text)=lower(?)) AND (created_at<? OR (created_at=? AND id>?)) ORDER BY created_at DESC,id LIMIT ?",
+      a.cell(),a.facility(),status,status,patient,patient,after,after,afterId,limit+1);
    boolean more=rows.size()>limit;
    List<Map<String,Object>> items=more?new ArrayList<>(rows.subList(0,limit)):rows;
    Map<String,Object> out=new LinkedHashMap<>();
@@ -234,6 +272,9 @@ public class ReferralStore{
    Map<String,Object> out=new LinkedHashMap<>(rows.get(0));
    var link=jdbc.queryForList("SELECT encounter_ref,appointment_ref,linked_at FROM medicuria_referral.referral_links WHERE cell_id=? AND facility_id=? AND referral_id=?",a.cell(),a.facility(),id);
    out.put("link",link.isEmpty()?null:link.get(0));
+   // The receiving hospital by name (V568), for the letter; null when it is only known by its identifier.
+   out.put("recipientName",jdbc.queryForList("SELECT name||CASE WHEN town='' THEN '' ELSE ', '||town END FROM medicuria_referral.receiving_hospitals WHERE cell_id=? AND facility_id=? AND hospital_id=?",
+    String.class,a.cell(),a.facility(),out.get("recipient_facility")).stream().findFirst().orElse(null));
    out.put("openEscalations",jdbc.queryForObject("SELECT count(*) FROM medicuria_referral.referral_escalations WHERE cell_id=? AND facility_id=? AND referral_id=? AND acknowledged_at IS NULL",Long.class,a.cell(),a.facility(),id));
    var reason=jdbc.queryForList("SELECT reason_code FROM medicuria_referral.transition_events WHERE cell_id=? AND facility_id=? AND referral_id=? AND reason_code IS NOT NULL ORDER BY version DESC LIMIT 1",a.cell(),a.facility(),id);
    out.put("lastTransitionReason",reason.isEmpty()?null:reason.get(0).get("reason_code"));
@@ -271,7 +312,7 @@ public class ReferralStore{
  public Reply create(Actor a,UUID key,Request req){
   a.require("m16:create");
   if(req==null||req.patientRef()==null||req.recipientFacility()==null||
-     req.consentProofId()==null||req.recipientFacility().equals(a.facility()))
+     req.recipientFacility().equals(a.facility()))
    throw new Problem("invalid_referral");
   return command(a,key,"CREATE",req,()->{
    code(req.reasonCode());hash(req.summarySha256());
@@ -284,7 +325,7 @@ public class ReferralStore{
     if(x==null||x.documentRef()==null||!documents.add(x.documentRef())||x.kindCode()==null||!x.kindCode().matches("[A-Z][A-Z0-9_]{1,63}")
       ||x.sha256()==null||!x.sha256().matches("[0-9a-f]{64}"))throw new Problem("invalid_attachment");
    }
-   proof(a,req.consentProofId(),req.patientRef(),req.recipientFacility(),null,"PATIENT_CONSENT");
+   if(req.consentProofId()!=null||settingOn(a,CONSENT_KEY))proof(a,req.consentProofId(),req.patientRef(),req.recipientFacility(),null,"PATIENT_CONSENT");
    UUID uuid=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_referral.referrals(id,cell_id,facility_id,patient_ref,"+
     "recipient_facility,reason_code,summary_sha256,consent_proof_id,creator_id,urgency,response_deadline) "+
@@ -307,13 +348,19 @@ public class ReferralStore{
    case "reopen"->"m16:create";
    default->throw new Problem("invalid_action");
   };
-  a.require(permission);
+  // A doctor who writes and sends referrals (m16:create, m16:send) may also authorise their OWN one, unless the hospital wants a second person. They do
+  // not get m16:authorize, which opens everybody's referrals and marks a coordinator.
+  boolean ownOnly="authorize".equals(operation)&&!a.permissions().contains(permission);
+  if(ownOnly){a.require("m16:create");a.require("m16:send");}else a.require(permission);
   if(action!=null&&action.reasonCode()!=null)code(action.reasonCode());
   if(Set.of("withdraw","reject","reopen").contains(operation)&&(action==null||action.reasonCode()==null))throw new Problem("reason_required");
   if(action==null||action.expectedVersion()<1)throw new Problem("invalid_version");
   requireStepFields(operation,action);
   return command(a,key,"ACTION_"+operation,List.of(id,action),()->{
+   requireDoctorRight(a,permission);
    var r=row(a,id);
+   boolean second=secondPersonNow(a);
+   if(ownOnly&&(second||!a.id().equals(r.get("creator_id"))))throw new Problem("permission_denied");
    if(((Number)r.get("version")).longValue()!=action.expectedVersion())
     throw new Problem("stale_version");
    String previous=(String)r.get("status");
@@ -339,13 +386,15 @@ public class ReferralStore{
    UUID patient=(UUID)r.get("patient_ref"),recipient=(UUID)r.get("recipient_facility");
    UUID consent=(UUID)r.get("consent_proof_id"),evidence=action.proofId();
    if(Set.of("AUTHORIZED","SENT").contains(target)){
-    proof(a,consent,patient,recipient,null,"PATIENT_CONSENT");
+    if(settingOn(a,CONSENT_KEY))proof(a,consent,patient,recipient,null,"PATIENT_CONSENT");
     disclosureAllowed(a,patient);
    }
-   if("AUTHORIZED".equals(target)&&(a.id().equals(r.get("creator_id"))||a.id().equals(r.get("reopened_by")))||
-      "SENT".equals(target)&&a.id().equals(r.get("authorized_by"))||
+   if(second&&"AUTHORIZED".equals(target)&&(a.id().equals(r.get("creator_id"))||a.id().equals(r.get("reopened_by")))||
+      second&&"SENT".equals(target)&&a.id().equals(r.get("authorized_by"))||
+      // Nobody answers a referral they wrote themselves; V566 enforces the same rule in the database.
+      Set.of("ACCEPTED","REJECTED").contains(target)&&a.id().equals(r.get("creator_id"))||
       "TRANSFERRED".equals(target)&&a.id().equals(r.get("acceptance_actor"))||
-      "CLOSED".equals(target)&&a.id().equals(r.get("attended_by")))
+      second&&"CLOSED".equals(target)&&a.id().equals(r.get("attended_by")))
     throw new Problem("independent_checker_required");
    if(Set.of("ACCEPTED","REJECTED").contains(target))
     proof(a,evidence,patient,recipient,id,"RECEIVING_DECISION");
@@ -427,6 +476,7 @@ public class ReferralStore{
   a.require("m16:escalate");
   if(req==null||!Set.of("URGENT","EMERGENCY").contains(req.level()))throw new Problem("invalid_escalation");
   return command(a,key,"ESCALATE",List.of(id,req),()->{
+   requireDoctorRight(a,"m16:escalate");
    code(req.reasonCode());
    var r=row(a,id);
    if(TERMINAL.contains((String)r.get("status")))throw new Problem("referral_terminal");
@@ -487,8 +537,24 @@ public class ReferralStore{
   if(!accepted&&req.appointmentAt()!=null)throw new Problem("invalid_notice");
   NoticeRequest clean=new NoticeRequest(req.kind(),message,req.capacityCode(),req.reasonCode(),req.appointmentAt());
   return command(a,key,"NOTICE",List.of(id,clean),()->{
+   if(receiver)requireDoctorRight(a,"m16:receiving_review");
    // Checked inside the command, so a retry after a lost reply still gets its first answer when the time has passed since.
    if(accepted&&!req.appointmentAt().isAfter(clock.instant()))throw new Problem("invalid_appointment");
+   return noticeInside(a,key,id,clean,receiver);
+  });
+ }
+ /**
+  * The drawn Acceptance page answers a referral received from another hospital (V564): the receiving person and the place are the message.
+  * Runs inside the caller's transaction and command; the caller has checked m16:receiving_review through the drawn step.
+  */
+ void answerReceived(Actor a,UUID key,UUID id,boolean accept,String message){
+  a.require("m16:receiving_review");
+  requireDoctorRight(a,"m16:receiving_review");
+  String text=message==null?"":message.strip();
+  if(text.isEmpty())throw new Problem("message_required");
+  noticeInside(a,key,id,new NoticeRequest(accept?"ACCEPTED":"DECLINED",text.length()>1000?text.substring(0,1000):text,null,null,null),true);
+ }
+ private Reply noticeInside(Actor a,UUID key,UUID id,NoticeRequest clean,boolean receiver){
    var rows=jdbc.queryForList("SELECT facility_id,recipient_facility,status,version FROM medicuria_referral.referrals WHERE cell_id=? AND id=? AND "+
     (receiver?"recipient_facility":"facility_id")+"=?",a.cell(),id,a.facility());
    if(rows.isEmpty())throw new Problem("not_found");
@@ -502,14 +568,13 @@ public class ReferralStore{
     var kinds=jdbc.queryForList("SELECT kind FROM medicuria_referral.referral_notices WHERE cell_id=? AND sender_facility=? AND referral_id=? AND referral_version=?",
      String.class,a.cell(),sender,id,version);
     if(kinds.contains("ACCEPTED")||kinds.contains("DECLINED"))throw new Problem("already_answered");
-    boolean received=kinds.contains("RECEIVED"),receipt="RECEIVED".equals(req.kind());
+    boolean received=kinds.contains("RECEIVED"),receipt="RECEIVED".equals(clean.kind());
     if(received&&receipt)return new Reply(200,Map.of("id",id.toString(),"kind","RECEIVED","version",version));
     // Whoever answers has received it: the receipt is recorded first, as its own step.
     if(!received&&!receipt)recordNotice(a,key,id,sender,recipient,version,new NoticeRequest("RECEIVED",null,null,null,null));
    }
    recordNotice(a,key,id,sender,recipient,version,clean);
    return new Reply(201,Map.of("id",id.toString(),"kind",clean.kind(),"version",version));
-  });
  }
  /** The notice with its audit and outbox rows, in the caller's transaction. The message text stays out of the event. */
  private void recordNotice(Actor a,UUID key,UUID id,UUID sender,UUID recipient,long version,NoticeRequest n){

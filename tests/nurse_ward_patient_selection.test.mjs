@@ -98,7 +98,8 @@ test("menu: nurse and ward manager get My patients and Patients, opening the rol
  const nav=JSON.parse(read("apps/web/lib/app-shell/role-nav.json"));
  // The hospital areas link (My work group) is shared by several roles and checked in tests/hospital_areas.test.mjs.
  const links=role=>nav.roles[role].groups.flatMap(g=>g.links??[]).filter(l=>l.href!=="/workforce/hospital-areas");
- assert.deepEqual(links("R06").map(l=>l.href),["/workforce/nurse?view=my-patients","/workforce/nurse?view=patients"]);
+ // "Patients from theatre" (dc7a94593, 21 December 2026): the ward nurse receives the patient from recovery.
+ assert.deepEqual(links("R06").map(l=>l.href),["/workforce/nurse?view=my-patients","/workforce/surgery/recovery-and-handover","/workforce/nurse?view=patients"]);
  assert.deepEqual(links("R07").map(l=>l.href),["/workforce/ward-manager?view=my-patients","/workforce/ward-manager?view=patients"]);
  for(const l of [...links("R06"),...links("R07")])assert.ok(l.en&&l.fr);
  const shell=read("apps/web/components/app-shell/AppShell.tsx");
@@ -131,7 +132,7 @@ test("nurse assignment routes: BFF allow-list, server handler, migration with FO
  const v=read("services/clinical-core/db/migration/V494__m04_nurse_shift_assignments.sql");
  for(const t of ["nurse_shift_assignments","nurse_shift_assignment_ends"]){
   assert.ok(v.includes(`ALTER TABLE public.${t} FORCE ROW LEVEL SECURITY;`),t);
-  assert.match(v,new RegExp(`CREATE TRIGGER ${t}_append_only BEFORE UPDATE OR DELETE ON public\.${t}`));
+  assert.match(v,new RegExp(`CREATE TRIGGER ${t}_append_only BEFORE UPDATE OR DELETE ON public\\.${t}`));
  }
  assert.ok(!/\bGRANT\b|CREATE POLICY/.test(v),"the migration is authority-free");
  const r=read("services/clinical-core/db/runtime-authority/R494__m04_nurse_shift_assignments_runtime_scope.sql");

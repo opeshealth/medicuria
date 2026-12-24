@@ -6,6 +6,7 @@
  *    doctor ordered), own blood requests, own referrals, own documents (drafts included), own incidents.
  *  - Of the moment of printing: the queue, the results to review, the doctor's tasks, stays, follow-ups and handovers.
  */
+import {stillReading} from "../../../../lib/dashboards/report-reading.mjs";
 import {useEffect,useMemo,useState} from "react";
 import {SOURCES,parsePlacement,resultsToReview,type Placement,type Result} from "../../../../lib/dashboards/doctor.mjs";
 import {QUEUE_API} from "../../../../lib/consultation/queue-client";
@@ -70,7 +71,7 @@ function usePerKey<T>(keys:readonly string[],url:(k:string)=>string,parse:(b:unk
   if(!key)return;const c=new AbortController(),queue=key.split(",");
   const work=async()=>{for(let k=queue.shift();k&&!c.signal.aborted;k=queue.shift()){
    const id=k;let v:T|"unread"="unread";
-   try{const r=await fetch(url(id),{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:c.signal});
+   try{const r=await fetch(url(id),{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.any([c.signal,AbortSignal.timeout(10000)])});
     if(r.status===404)v=none;else if(r.ok)v=parse(await r.json())??"unread";}catch{/* unread */}
    if(!c.signal.aborted)setFound(p=>({...p,[id]:v}));
   }};
@@ -88,11 +89,13 @@ const NO_PLACE:Placement={ward:null,bed:null,assignedAt:null};
 function useOwnDocuments(from:string|null,to:string|null):{phase:ReadPhase;rows:OwnDocument[];complete:boolean}{
  const [state,setState]=useState<{phase:ReadPhase;rows:OwnDocument[];complete:boolean}>({phase:"reading",rows:[],complete:false});
  useEffect(()=>{
-  if(!from||!to)return;const c=new AbortController();setState(p=>({...p,phase:"reading"}));
+  // No period without the hospital time zone: nothing is being read, and the page must not say that it is.
+  if(!from||!to){setState({phase:"off",rows:[],complete:false});return;}
+  const c=new AbortController();setState(p=>({...p,phase:"reading"}));
   void (async()=>{
    const rows:OwnDocument[]=[];let complete=false;
    try{for(let page=0;page<20&&!complete;page++){
-    const r=await fetch(ownDocumentsUrl({from,to,page,size:100}),{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:c.signal});
+    const r=await fetch(ownDocumentsUrl({from,to,page,size:100}),{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.any([c.signal,AbortSignal.timeout(10000)])});
     const b=r.ok?parseOwnDocuments(await r.json()):null;
     if(!b){setState({phase:r.status===401?"login":r.status===403||r.status===404?"denied":"failed",rows:[],complete:false});return;}
     rows.push(...b.items);complete=rows.length>=b.total||!b.items.length;
@@ -113,6 +116,7 @@ function useOwnIncidents():{phase:ReadPhase;rows:IncidentRow[]}{
 export type Listed<T>={ready:boolean;rows:T[];complete:boolean};
 const DRAFTS_URL=ownDocumentsUrl({state:"draft",size:100});
 const CLOSED_TASK=["PERFORMED","REVIEWED","CHECKED","NOT_DONE","CANCELLED"];
+const READING_LIMIT_MS=6000;
 const ACTIVE_PERIOD_LIMIT=200,FOLLOW_LIMIT=100;
 
 export function useReportData(period:Period,day:string,zone:string|null){
@@ -137,7 +141,7 @@ export function useReportData(period:Period,day:string,zone:string|null){
  const resultReads=[crit.phase,labRes.phase,imgRes.phase];
  const tasks=useAllPages("/api/nursing/proxy/my-tasks?limit=100","tasks","nextAfter","after");
  const openTasks=tasks.rows.filter(x=>!CLOSED_TASK.includes(s(x.status).toUpperCase()));
- const stays=useJsonRead<Stay[]>("/api/beds/proxy/encounter-worklist-mine",parseStays);
+ const stays=useJsonRead<Stay[]>("/api/beds/proxy/encounter-worklist-my-stays",parseStays);
  const places=usePerKey<Placement>((stays.data??[]).map(x=>x.encounterId),placementUrl,parsePlacement,NO_PLACE);
  // An inpatient is a stay with a bed; a stay whose place could not be read keeps its row and says so.
  const placing=(stays.data??[]).some(x=>!(x.encounterId in places));
@@ -164,8 +168,11 @@ export function useReportData(period:Period,day:string,zone:string|null){
   return {due,missed};
  },[waits.data,fus.data,zone,now]);
  const followReady=waits.phase==="ready"&&fus.phase==="ready";
- // Until every read has answered, the page says it is reading; after that an unread list is said to be unread.
- const reading=[totals.phase,refCount.phase,rx.phase,lab.phase,img.phase,blood.phase,referrals.phase,queue.phase,...resultReads,tasks.phase,stays.phase,documents.phase,incidents.phase,handovers.phase,drafts.phase,waits.phase,fus.phase].includes("reading")||placing;
+ // Until every read has answered, the page says it is reading; after that an unread list is said to be unread. One slow list never keeps the
+ // whole report away: after READING_LIMIT_MS the sheet is shown, a list still missing is named as not read, and it fills in when it arrives.
+ const [late,setLate]=useState(false);
+ useEffect(()=>{setLate(false);const timer=setTimeout(()=>setLate(true),READING_LIMIT_MS);return()=>clearTimeout(timer);},[bounds]);
+ const reading=stillReading([totals.phase,refCount.phase,rx.phase,lab.phase,img.phase,blood.phase,referrals.phase,queue.phase,...resultReads,tasks.phase,stays.phase,documents.phase,incidents.phase,handovers.phase,drafts.phase,waits.phase,fus.phase],placing,late);
  return {me,now,bounds,totals,reading,
   referralsCount:refCount.phase==="ready"?refCount.data:null,
   rx:own(rx),lab:own(lab),img:own(img),

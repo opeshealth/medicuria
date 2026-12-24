@@ -72,6 +72,9 @@ public class PayRegisterService {
  private Map<String,Object> advance(UUID id){
   return money(db.one("SELECT "+ADV_COLS+ADV_FROM+" WHERE v.id=?",id),"totalAmount","monthlyAmount","leftAmount");
  }
+ /** The contract running on the given day. A renewal approved ahead is ACTIVE before it begins, while the current one is already SUPERSEDED; without one that runs, the ACTIVE one. */
+ static final String IN_FORCE=" AND (status='ACTIVE' OR status IN ('SUPERSEDED','ENDED') AND effective_from<=? AND effective_to>=?) ORDER BY (effective_from<=?) DESC,contract_version DESC LIMIT 1";
+ private Date today(){return Date.valueOf(LocalDate.ofInstant(db.clock.instant(),db.zone()));}
  public Reply requestAdvance(Actor a,UUID cmd,AdvanceRequest r){
   a.require(Perm.PAYROLL_PREPARE);
   return db.command(a,cmd,"PAY_ADVANCE",r,()->{
@@ -83,7 +86,7 @@ public class PayRegisterService {
    String reason=text(r.reason(),3,300,"reason_required");
    LocalDate first=monthOf(r.firstMonth(),"invalid_advance");
    exists(r.staffId());
-   List<Map<String,Object>> c=db.rows("SELECT base_amount FROM medicuria_hr.contracts WHERE staff_id=? AND status='ACTIVE' ORDER BY contract_version DESC LIMIT 1",r.staffId());
+   List<Map<String,Object>> c=db.rows("SELECT base_amount FROM medicuria_hr.contracts WHERE staff_id=?"+IN_FORCE,r.staffId(),today(),today(),today());
    if(c.isEmpty())throw new Violation("contract_missing");
    BigDecimal base=(BigDecimal)c.getFirst().get("baseAmount");
    Map<String,Object> cur=FacilitySettings.current(db);
@@ -105,6 +108,7 @@ public class PayRegisterService {
    if(version(x)!=d.expectedVersion())throw new Violation("stale_version");
    if(!"REQUESTED".equals(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("requestedBy")))throw new Violation("approver_must_be_independent");
+   notSubject(x);
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    String to=d.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE medicuria_hr.pay_advances SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",to,a.id(),d.note(),id);
@@ -119,6 +123,7 @@ public class PayRegisterService {
    if(version(x)!=s.expectedVersion())throw new Violation("stale_version");
    if(!"APPROVED".equals(x.get("status")))throw new Violation("invalid_transition");
    String why=text(s.reason(),3,300,"reason_required");
+   notSubject(x);
    db.jdbc.update("UPDATE medicuria_hr.pay_advances SET status='STOPPED',stopped_by=?,stopped_at=clock_timestamp(),stop_reason=?,version=version+1 WHERE id=?",a.id(),why,id);
    db.audit(a,cmd,"PAYADVANCE",id,"STOP","APPROVED","STOPPED",s.expectedVersion()+1,m());
    return new Reply(200,advance(id));
@@ -170,7 +175,7 @@ public class PayRegisterService {
  }
  public Map<String,Object> getAdvance(Actor a,UUID id){
   a.require(Perm.PAYROLL_READ);
-  return db.scoped(a,()->getAdvanceBody(id));
+  return db.scoped(a,()->mineOrDesk(a,getAdvanceBody(id)));
  }
  public Map<String,Object> listAdvances(Actor a,UUID staffId,String status,int page,int size){
   a.require(Perm.PAYROLL_READ);
@@ -178,6 +183,7 @@ public class PayRegisterService {
   return db.scoped(a,()->{
    List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
    if(staffId!=null){w.append(" AND v.staff_id=?");args.add(staffId);}
+   onlyMine(a,w,args,"v.staff_id");
    if(status!=null){w.append(" AND v.status=?");args.add(status);}
    long total=db.jdbc.queryForObject("SELECT count(*)"+ADV_FROM+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
@@ -231,6 +237,7 @@ public class PayRegisterService {
    if(version(x)!=d.expectedVersion())throw new Violation("stale_version");
    if(!"ENTERED".equals(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("enteredBy")))throw new Violation("reviewer_must_be_independent");
+   notSubject(x);
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    String to=d.approve()?"CHECKED":"SENT_BACK";
    db.jdbc.update("UPDATE medicuria_hr.part_month_pay SET status=?,checked_by=?,checked_at=clock_timestamp(),check_note=?,version=version+1 WHERE id=?",to,a.id(),d.note(),id);
@@ -240,7 +247,7 @@ public class PayRegisterService {
  }
  public Map<String,Object> getPartMonth(Actor a,UUID id){
   a.require(Perm.PAYROLL_READ);
-  return db.scoped(a,()->partMonth(id));
+  return db.scoped(a,()->mineOrDesk(a,partMonth(id)));
  }
  public Map<String,Object> listPartMonth(Actor a,UUID staffId,String status,int page,int size){
   a.require(Perm.PAYROLL_READ);
@@ -248,6 +255,7 @@ public class PayRegisterService {
   return db.scoped(a,()->{
    List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
    if(staffId!=null){w.append(" AND p.staff_id=?");args.add(staffId);}
+   onlyMine(a,w,args,"p.staff_id");
    if(status!=null){w.append(" AND p.status=?");args.add(status);}
    long total=db.jdbc.queryForObject("SELECT count(*)"+PM_FROM+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
@@ -335,6 +343,7 @@ public class PayRegisterService {
    if(version(x)!=d.expectedVersion())throw new Violation("stale_version");
    if(!"ENTERED".equals(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("enteredBy")))throw new Violation("reviewer_must_be_independent");
+   notSubject(x);
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    String to=d.approve()?"CHECKED":"SENT_BACK";
    db.jdbc.update("UPDATE medicuria_hr.final_settlements SET status=?,checked_by=?,checked_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",to,a.id(),d.note(),id);
@@ -350,6 +359,7 @@ public class PayRegisterService {
    if(version(x)!=d.expectedVersion())throw new Violation("stale_version");
    if(!"CHECKED".equals(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("enteredBy"))||a.id().equals(x.get("checkedBy")))throw new Violation("approver_must_be_independent");
+   notSubject(x);
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    if(d.approve())db.jdbc.update("UPDATE medicuria_hr.final_settlements SET status='APPROVED',approved_by=?,approved_at=clock_timestamp(),decision_note=coalesce(?,decision_note),version=version+1 WHERE id=?",a.id(),d.note(),id);
    else db.jdbc.update("UPDATE medicuria_hr.final_settlements SET status='SENT_BACK',decision_note=?,version=version+1 WHERE id=?",d.note(),id);
@@ -360,7 +370,7 @@ public class PayRegisterService {
  }
  public Map<String,Object> getSettlement(Actor a,UUID id){
   a.require(Perm.PAYROLL_READ);
-  return db.scoped(a,()->settlement(id));
+  return db.scoped(a,()->mineOrDesk(a,settlement(id)));
  }
  public Map<String,Object> listSettlements(Actor a,UUID staffId,String status,int page,int size){
   a.require(Perm.PAYROLL_READ);
@@ -368,6 +378,7 @@ public class PayRegisterService {
   return db.scoped(a,()->{
    List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
    if(staffId!=null){w.append(" AND f.staff_id=?");args.add(staffId);}
+   onlyMine(a,w,args,"f.staff_id");
    if(status!=null){w.append(" AND f.status=?");args.add(status);}
    long total=db.jdbc.queryForObject("SELECT count(*)"+FS_FROM+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
@@ -380,6 +391,21 @@ public class PayRegisterService {
  // ---------------------------------------------------------------- pay questions (V529)
  private static final String Q_COLS="q.id,q.staff_id,q.pay_month,q.question,q.status,q.asked_by,q.answer,q.answered_by,q.answered_at,q.version,q.created_at,s.staff_number,s.given_name,s.family_name";
  private static final String Q_FROM=" FROM medicuria_hr.pay_questions q JOIN medicuria_hr.staff s ON s.id=q.staff_id";
+ /** Nobody checks, approves or stops a pay record about themselves (drawing 11: "Nobody approves their own request."), even when
+  *  somebody else entered it. Never a setting; V1536 refuses the same write in the database. */
+ private void notSubject(Map<String,Object> x){
+  self().ifPresent(own->{if(own.equals(x.get("staffId")))throw new Violation("decider_is_subject");});
+ }
+ /** One person's pay record: for payroll, HR and the director, or the person; to anybody else it does not exist. */
+ private Map<String,Object> mineOrDesk(Actor a,Map<String,Object> x){
+  if(!a.readsPay()&&!self().map(o->o.toString().equals(String.valueOf(x.get("staffId")))).orElse(false))throw new Violation("not_found");
+  return x;
+ }
+ /** Keeps a list to the caller's own records when payroll_read is all they hold; without a linked staff record nothing matches. */
+ private void onlyMine(Actor a,StringBuilder w,List<Object> args,String column){
+  if(a.readsPay())return;
+  w.append(" AND ").append(column).append("=?");args.add(self().orElse(new UUID(0,0)));
+ }
  private Optional<UUID> self(){
   List<Map<String,Object>> own=db.rows("SELECT id FROM medicuria_hr.self_staff()");
   return own.size()==1?Optional.of((UUID)own.getFirst().get("id")):Optional.empty();
@@ -426,7 +452,7 @@ public class PayRegisterService {
   page(page,size);
   return db.scoped(a,()->{
    List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
-   if(!a.has(Perm.PAYROLL_READ)){
+   if(!a.has(Perm.PAYROLL_READ)||!a.readsPay()){
     UUID own=self().orElseThrow(()->new Violation("staff_record_not_linked"));
     w.append(" AND q.staff_id=?");args.add(own);
    }
@@ -440,7 +466,7 @@ public class PayRegisterService {
   a.require(Perm.SELF_PROFILE);
   return db.scoped(a,()->{
    Map<String,Object> q=db.one("SELECT "+Q_COLS+Q_FROM+" WHERE q.id=?",id);
-   if(!a.has(Perm.PAYROLL_READ)&&!self().map(o->o.toString().equals(String.valueOf(q.get("staffId")))).orElse(false))throw new Violation("not_found");
+   if(!(a.has(Perm.PAYROLL_READ)&&a.readsPay())&&!self().map(o->o.toString().equals(String.valueOf(q.get("staffId")))).orElse(false))throw new Violation("not_found");
    return q;
   });
  }

@@ -19,7 +19,9 @@ const source=path.join(root,"apps/web/components/diagnoses/DiagnosisWorkbench.ts
 const reactRoot=path.dirname(require.resolve("react/package.json",{paths:[path.join(root,"apps/web")]}));
 const reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:[path.join(root,"apps/web")]}));
 const ts=require.resolve("typescript");
-const P="11111111-1111-4111-8111-111111111111",P2="22222222-2222-4222-8222-222222222222",E="33333333-3333-4333-8333-333333333333",D="44444444-4444-4444-8444-444444444444";
+const P="11111111-1111-4111-8111-111111111111",P2="22222222-2222-4222-8222-222222222222",E="33333333-3333-4333-8333-333333333333",E2="55555555-5555-4555-8555-555555555555",D="44444444-4444-4444-8444-444444444444";
+/** The hospital patient numbers the registry gives with a patient; the pages show these, never a piece of the internal reference. */
+const NUMBERS={[P]:"SPH-0000001",[P2]:"SPH-0000002"};
 let server,browser,assertions=0,dialogs=0,status=0,invalid=false,hold=null,readHold=null;
 const commands=[],ledger=new Map();let persisted=[];
 const defer=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
@@ -34,12 +36,13 @@ try{
 
  server=createServer(async(req,res)=>{
  const url=new URL(req.url,"http://localhost");
- if(url.pathname==="/"){res.setHeader("content-type","text/html");res.end('<html><body><div id="root"></div><script src="/bundle.js"></script></body></html>');return;}
+ // The history addresses serve the page too: leaving through Back or Forward after the question is a full page load.
+ if(url.pathname==="/"||url.pathname.startsWith("/history/")){res.setHeader("content-type","text/html");res.end('<!doctype html><html><head><meta charset="utf-8"></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>');return;}
  if(url.pathname==="/bundle.js"){res.setHeader("content-type","application/javascript");res.end(await readFile(path.join(temporary,"bundle.js")));return;}
- if(url.pathname==="/api/registry/proxy/page"){reply(res,200,{items:[P,P2].map(patientId=>({patientId,identityStatus:"VERIFIED"}))});return;}
- if(url.pathname.startsWith("/api/registry/proxy/read/")){reply(res,200,{legalName:"SYNTHETIC",dateOfBirth:null});return;}
- if(url.pathname.startsWith("/api/beds/proxy/encounter-worklist-patient/")){reply(res,200,{items:[{patientId:P,encounterId:E,stage:"ACTIVE",revision:1}]});return;}
- if(url.pathname.startsWith("/api/diagnoses/proxy/lineage/")){const snapshot=structuredClone(persisted);if(readHold)await readHold.promise;reply(res,200,{diagnoses:snapshot});return;}
+ if(url.pathname==="/api/registry/proxy/page"){reply(res,200,{items:[P,P2].map(patientId=>({patientId,patientNumber:NUMBERS[patientId],identityStatus:"VERIFIED"}))});return;}
+ if(url.pathname.startsWith("/api/registry/proxy/read/")){const patientId=url.pathname.split("/").at(-1);reply(res,200,{patientId,patientNumber:NUMBERS[patientId],legalName:"SYNTHETIC",dateOfBirth:null});return;}
+ if(url.pathname.startsWith("/api/beds/proxy/encounter-worklist-patient/")){const patientId=url.pathname.split("/").at(-1);reply(res,200,{items:[{patientId,encounterId:patientId===P2?E2:E,stage:"ACTIVE",revision:1}]});return;}
+ if(url.pathname.startsWith("/api/diagnoses/proxy/lineage/")){const snapshot=structuredClone(persisted);if(readHold)await readHold.promise;reply(res,200,{diagnoses:url.pathname.endsWith(E)?snapshot:[]});return;}
  if(req.method==="POST"){
  let raw="";for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw),key=req.headers["idempotency-key"];commands.push({key,body,route:url.pathname});if(hold)await hold.promise;
  if(status){const value=status;status=0;reply(res,value,{error:"synthetic_refusal"});return;}
@@ -50,23 +53,67 @@ try{
  reply(res,404,{error:"synthetic_missing"});
  });server.listen(0,"127.0.0.1");await once(server,"listening");
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
- const context=await browser.newContext();const page=await context.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));const navigationMessages=[];let accept=true;page.on("dialog",async d=>{dialogs++;navigationMessages.push(d.message());await(accept?d.accept():d.dismiss());});
+ const base=`http://127.0.0.1:${server.address().port}`;
+ const context=await browser.newContext();const page=await context.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ // Native dialogs are now only the browser's own beforeunload prompt; every other question is the in-page <dialog> of the design kit.
+ let nativeMode="accept",nativeDialogs=0;page.on("dialog",async d=>{nativeDialogs++;await(nativeMode==="dismiss"?d.dismiss():d.accept());});
+ const navigationMessages=[];
+ // In-page confirmation: the last button confirms, the one before it cancels.
+ const answer=async accept=>{
+  const open=page.locator("dialog[open]");await open.waitFor();dialogs++;navigationMessages.push((await open.innerText()).trim());
+  const buttons=open.locator("button");const n=await buttons.count();await buttons.nth(accept?n-1:n-2).click();await open.waitFor({state:"detached"}).catch(()=>{});
+ };
+ const noDialog=async()=>{await page.waitForTimeout(150);assert.equal(await page.locator("dialog[open]").count(),0,"no confirmation is asked");};
+ const guarded=()=>page.evaluate(()=>{const e=new Event("beforeunload",{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented;});
+ const code=()=>page.locator("#dg-code"),banner=()=>page.locator('[data-patient-context="dg"]');
+ const changePatient=()=>page.getByRole("button",{name:/^(Change patient|Changer de patient)$/});
  // Use the editor's visible selector for each scenario; never erase shared preferences.
  const selectLanguage=async language=>{
-  const selector=page.locator("main select").first();await selector.waitFor();
+  const selector=page.locator("#dg-lang");await selector.waitFor();
   if(await selector.inputValue()!==language)await selector.selectOption(language);
-  await page.locator(`main[lang="${language}"]`).waitFor();
+  await page.locator(`section[data-screen-id="M05-S03"][lang="${language}"]`).waitFor();
  };
- const open=async(language="en")=>{await page.goto(`http://127.0.0.1:${server.address().port}`);await selectLanguage(language);await page.locator("#dg-pat option").filter({hasText:P.slice(0,8)}).waitFor({state:"attached"});await page.locator("#dg-pat").selectOption(P);await page.locator("#dg-enc option").filter({hasText:E.slice(0,8)}).waitFor({state:"attached"});await page.locator("#dg-enc").selectOption(E);await page.getByRole("button",{name:language==="fr"?"Charger les diagnostics":"Load diagnoses",exact:true}).click();await page.getByRole("button",{name:language==="fr"?"Enregistrer le diagnostic":"Record diagnosis",exact:true}).isEnabled();};
- const enter=async()=>{await page.locator("#dg-code").fill("SYN.1");await page.locator("#dg-disp").fill("Synthetic diagnosis");};
+ // The patient is chosen by the hospital number; a single visit is taken by itself and its diagnoses load without another press.
+ const pick=async patient=>{await page.locator("#dg-patient option").filter({hasText:NUMBERS[patient]}).waitFor({state:"attached"});await page.locator("#dg-patient").selectOption(patient);};
+ const choose=async(language="en",patient=P)=>{await selectLanguage(language);await pick(patient);await code().waitFor();await banner().getByText(NUMBERS[patient],{exact:false}).first().waitFor();};
+ const open=async(language="en")=>{await page.goto(base);await choose(language);};
+ const enter=async()=>{await code().fill("SYN.1");await page.locator("#dg-disp").fill("Synthetic diagnosis");};
  const save=()=>page.getByRole("button",{name:"Record diagnosis",exact:true}).click();
- await open();await enter();accept=false;await page.locator("#dg-pat").selectOption(P2);assert.equal(await page.locator("#dg-pat").inputValue(),P);assert.equal(await page.locator("#dg-code").inputValue(),"SYN.1");assertions++;
- status=503;await save();await page.getByRole("status").filter({hasText:"synthetic_refusal"}).waitFor();assert.equal(await page.locator("#dg-code").inputValue(),"SYN.1");assertions++;
- hold=defer();await save();await page.waitForFunction(()=>document.querySelector("#dg-code").matches(":disabled"));assert.equal(await page.locator("#dg-pat").isDisabled(),true);hold.resolve();hold=null;await page.getByText("The server accepted the action.",{exact:true}).waitFor();assert.deepEqual(commands[0],commands[1]);assert.equal(ledger.size,1);assert.equal(await page.locator("#dg-code").inputValue(),"");assertions++;
- await page.getByRole("button",{name:/^Select /}).click();accept=true;await page.locator("#dg-pat").selectOption(P2);assert.equal(await page.getByRole("button",{name:"Correct (supersede) selected",exact:true}).isDisabled(),true);assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assertions++;
- await open();await enter();invalid=true;await save();await page.getByRole("status").filter({hasText:"The service gave no usable answer. Check the record before trying again."}).waitFor();assert.equal(await page.locator("#dg-code").inputValue(),"SYN.1");assertions++;
- for(const denied of [401,403,404]){status=denied;await save();await page.getByRole("status").filter({hasText:"synthetic_refusal"}).waitFor();assert.equal(await page.locator("#dg-code").inputValue(),"");assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assert.equal(await page.evaluate(()=>{const e=new Event("beforeunload",{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented;}),false,"scope denial clears the unsaved navigation state");assertions++;if(denied!==404){await open();await enter();}}
- await open();readHold=defer();await page.getByRole("button",{name:"Load diagnoses",exact:true}).click();await page.locator("#dg-pat").selectOption(P2);readHold.resolve();readHold=null;await page.waitForTimeout(150);assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assert.equal(await page.getByRole("button",{name:"Record diagnosis",exact:true}).isDisabled(),true);assertions++;
+ const notice=text=>page.getByRole("status").filter({hasText:text}).waitFor();
+
+ // 1. Changing the patient with unsaved text asks first; cancelling keeps the patient and the draft.
+ await open();await enter();await changePatient().click();await answer(false);
+ assert.match(await banner().innerText(),new RegExp(NUMBERS[P]));assert.equal(await code().inputValue(),"SYN.1");assertions++;
+ // 2. A failed save keeps the draft.
+ status=503;await save();await notice("synthetic_refusal");assert.equal(await code().inputValue(),"SYN.1");assertions++;
+ // 3. The retry is the same command, is stored once, and locks the form and the patient while it runs.
+ hold=defer();await save();await page.waitForFunction(()=>document.querySelector("#dg-code").matches(":disabled"));assert.equal(await changePatient().isDisabled(),true);hold.resolve();hold=null;
+ await page.getByText("Saved.",{exact:true}).waitFor();assert.equal(commands.length,2);assert.deepEqual(commands[0],commands[1]);assert.equal(ledger.size,1);
+ assert.equal(commands[1].route,"/api/diagnoses/proxy/record/"+E);assert.equal(commands[1].body.patientId,P);assert.equal(await code().inputValue(),"");assertions++;
+ // 4. A selected diagnosis never follows to another patient.
+ await page.getByRole("button",{name:"Select SYN.1",exact:true}).click();await page.waitForFunction(()=>document.querySelector("#dg-code").value==="SYN.1");
+ await changePatient().click();await answer(true);await choose("en",P2);
+ await page.getByText("No diagnosis recorded for this visit yet.",{exact:true}).waitFor();
+ assert.equal(await code().inputValue(),"");assert.equal(await page.getByRole("button",{name:"Correct the selected diagnosis",exact:true}).isDisabled(),true);assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assertions++;
+ // 5. An answer that is not an acknowledgement is not a save.
+ await open();await enter();invalid=true;await save();await notice("The service gave no usable answer. Check the record before trying again.");assert.equal(await page.getByText("Saved.",{exact:true}).count(),0);assert.equal(await code().inputValue(),"SYN.1");assertions++;
+ // 6. A sign-in that ended keeps what was typed for the same person, unsaved; another person who takes the screen finds none of it.
+ await open();await enter();status=401;await save();await page.getByText(/Your sign-in has ended/).first().waitFor();
+ assert.equal(await code().inputValue(),"SYN.1");assert.equal(await page.getByText("Saved.",{exact:true}).count(),0);assert.equal(await guarded(),true,"the unsaved text is still guarded");
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent("medicuria:session-reset",{detail:{samePerson:false}})));
+ await page.waitForFunction(()=>!Array.from(document.querySelectorAll("input,textarea")).some(field=>/SYN\.1|Synthetic diagnosis/.test(field.value)));
+ assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assert.equal(await guarded(),false);assertions++;
+ // A refusal or a missing record removes the form, the list and the unsaved-work guard.
+ for(const denied of [403,404]){
+  await open();await enter();assert.equal(await guarded(),true);status=denied;await save();await notice("synthetic_refusal");
+  await code().waitFor({state:"detached"});assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assert.equal(await guarded(),false,"scope denial clears the unsaved navigation state");assertions++;
+ }
+ // 7. A late read of the first patient is never shown after the patient changed.
+ readHold=defer();await page.goto(base);await selectLanguage("en");const lateRead=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/diagnoses/proxy/lineage/"+E);
+ await pick(P);await page.getByText("Loading the diagnoses.",{exact:false}).first().waitFor();await changePatient().click();await page.locator("#dg-patient").waitFor();
+ readHold.resolve();readHold=null;await lateRead;await page.waitForTimeout(150);
+ assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assert.equal(await code().count(),0,"no diagnosis form without a patient and a visit");
+ await choose("en",P2);assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assertions++;
 
  // Real anchor activation: shared-shell SPA pattern, native navigation and own task links.
  const installNavigationLinks=async()=>page.evaluate(()=>{
@@ -78,94 +125,53 @@ try{
   }document.body.prepend(holder);
  });
  for(const language of ["en","fr"]){
-  await open(language);await enter(); await installNavigationLinks();accept=false;
+  await open(language);await enter();await installNavigationLinks();
   for(const keyboard of [false,true]){
    const before=dialogs;if(keyboard){await page.locator("#navigation-spa").focus();await page.keyboard.press("Enter");}else await page.locator("#navigation-spa").click();
-   assert.equal(dialogs-before,1);assert.match(navigationMessages.at(-1),language==="fr"?/^Des modifications/:/^You have unsaved/);assert.equal(new URL(page.url()).pathname,"/");assert.equal(await page.locator("#dg-code").inputValue(),"SYN.1");assertions++;
+   await answer(false);assert.equal(dialogs-before,1);assert.match(navigationMessages.at(-1),language==="fr"?/Des modifications/:/You have unsaved/);assert.equal(new URL(page.url()).pathname,"/");assert.equal(await code().inputValue(),"SYN.1");assertions++;
   }
-  const ownBefore=dialogs;await page.locator("[data-m05-task-links] a").first().click();assert.equal(dialogs-ownBefore,1);assert.equal(await page.locator("#dg-code").inputValue(),"SYN.1");assertions++;
-  const safeBefore=dialogs;await page.locator("#navigation-blank").click();await page.locator("#navigation-spa").dispatchEvent("click",{button:0,ctrlKey:true});await page.locator("#navigation-hash").click();assert.equal(dialogs,safeBefore);assert.equal(await page.locator("#dg-code").inputValue(),"SYN.1");await page.evaluate(()=>history.replaceState({},"","/"+location.search));assertions++;
-  const reloadBefore=dialogs;await page.reload({timeout:3000}).catch(()=>{});assert.equal(dialogs-reloadBefore,1,"cancelled refresh uses one native unload warning");assert.equal(await page.locator("#dg-code").inputValue(),"SYN.1");assertions++;
-  accept=true; const nativeBefore=dialogs;await page.locator("#navigation-native").click();assert.equal(new URL(page.url()).pathname,"/synthetic-native-target");assert.equal(dialogs-nativeBefore,1,"one custom prompt, no second native unload prompt");assertions++;
+  await page.locator("[data-m05-task-links] a").first().click();await answer(false);await noDialog();assert.equal(new URL(page.url()).pathname,"/");assert.equal(await code().inputValue(),"SYN.1");assertions++;
+  await page.locator("#navigation-blank").click();await page.locator("#navigation-spa").dispatchEvent("click",{button:0,ctrlKey:true});await page.locator("#navigation-hash").click();await noDialog();assert.equal(await code().inputValue(),"SYN.1");await page.evaluate(()=>history.replaceState({},"","/"+location.search));assertions++;
+  nativeMode="dismiss";const reloadBefore=nativeDialogs;await page.reload({timeout:3000}).catch(()=>{});assert.equal(nativeDialogs-reloadBefore,1,"cancelled refresh uses one native unload warning");assert.equal(await code().inputValue(),"SYN.1");assertions++;
+  nativeMode="accept";const nativeBefore=nativeDialogs;await page.locator("#navigation-native").click();await answer(true);await page.waitForURL(url=>new URL(url).pathname==="/synthetic-native-target");assert.equal(nativeDialogs-nativeBefore,0,"one in-page question, no second native unload prompt");assertions++;
  }
  // The previous French case left through a real native link; a new editor keeps that preference.
- await page.goto(`http://127.0.0.1:${server.address().port}`);await page.locator('main[lang="fr"]').waitFor();
- assert.equal(await page.locator("main select").first().inputValue(),"fr","French persists across native navigation back to the editor");assert.equal(await page.evaluate(()=>localStorage.getItem("synq_lang")),"fr");assertions++;
- await open();await enter(); await installNavigationLinks();accept=false; const language="en";hold=defer();await page.getByRole("button",{name:"Record diagnosis",exact:true}).click();await page.waitForFunction(()=>document.querySelector("#dg-code").matches(":disabled"));
- const pendingDialogs=dialogs;await page.locator("#navigation-spa").focus();await page.keyboard.press("Enter");await page.locator("[data-m05-task-links] a").first().click();assert.equal(new URL(page.url()).pathname,"/");assert.equal(dialogs,pendingDialogs);assert.equal(await page.evaluate(()=>{const event=new Event("beforeunload",{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented;}),true);assertions++;
- hold.resolve();hold=null;await page.getByText("The server accepted the action.",{exact:true}).waitFor(); accept=true;
- // Real browser Back and Forward between same-document routes.
- await open();
- await page.evaluate(() => {
-  history.replaceState({}, "", "/history/list");
-  history.pushState({}, "", "/history/editor");
- });
- await enter();
- const traverse = async (direction, expectedBlocked) => {
-  await page.evaluate(() => {
-   window.__historySeen = null;
-   window.navigation.addEventListener("navigate", event => {
-    queueMicrotask(() => {
-     window.__historySeen = {kind:event.navigationType, blocked:event.defaultPrevented};
-    });
-   }, {once:true});
-   document.querySelector("#dg-code").focus();
+ await page.goto(base);await page.locator('section[data-screen-id="M05-S03"][lang="fr"]').waitFor();
+ assert.equal(await page.locator("#dg-lang").inputValue(),"fr","French persists across native navigation back to the editor");assert.equal(await page.evaluate(()=>localStorage.getItem("synq_lang")),"fr");assertions++;
+ // While a save is pending every link is held without a question, and unload is guarded.
+ await open();await enter();await installNavigationLinks();hold=defer();await save();await page.waitForFunction(()=>document.querySelector("#dg-code").matches(":disabled"));
+ await page.locator("#navigation-spa").focus();await page.keyboard.press("Enter");await page.locator("[data-m05-task-links] a").first().click();await noDialog();assert.equal(new URL(page.url()).pathname,"/");assert.equal(await guarded(),true);assertions++;
+ hold.resolve();hold=null;await page.getByText("Saved.",{exact:true}).waitFor();
+
+ // Real browser Back and Forward between same-document addresses.
+ const placeHistory=()=>page.evaluate(()=>{history.replaceState({},"","/history/list");history.pushState({},"","/history/editor");});
+ const at=()=>new URL(page.url()).pathname;
+ const traverse=async(direction,expectedBlocked)=>{
+  await page.evaluate(()=>{
+   window.__historySeen=null;
+   window.navigation.addEventListener("navigate",event=>{queueMicrotask(()=>{window.__historySeen={kind:event.navigationType,blocked:event.defaultPrevented};});},{once:true});
   });
-  const method = direction === "back" ? "goBack" : "goForward";
   // A cancelled browser traversal has no committed navigation to wait for.
-  const operation = page[method]({timeout:1500}).catch(error => {
-   if (!expectedBlocked) throw error;
-  });
-  await page.waitForFunction(() => window.__historySeen?.kind === "traverse", null, {timeout:5000});
-  await operation;
-  assert.equal(await page.evaluate(() => window.__historySeen.blocked), expectedBlocked);
+  const operation=page[direction==="back"?"goBack":"goForward"]({timeout:1500}).catch(error=>{if(!expectedBlocked)throw error;});
+  await page.waitForFunction(()=>window.__historySeen?.kind==="traverse",null,{timeout:5000});await operation;
+  assert.equal(await page.evaluate(()=>window.__historySeen.blocked),expectedBlocked);
  };
- accept = false;
- const firstBackDialogs = dialogs;
- await traverse("back", true);
- assert.equal(dialogs, firstBackDialogs + 1);
- assert.equal(new URL(page.url()).pathname, "/history/editor");
- assert.equal(await page.locator("#dg-code").inputValue(), "SYN.1");
- assertions++;
- accept = true;
- await page.locator("#dg-code").click();
- await traverse("back", false);
- assert.equal(new URL(page.url()).pathname, "/history/list");
- assertions++;
- accept = false;
- await page.locator("#dg-code").click();
- const firstForwardDialogs = dialogs;
- await traverse("forward", true);
- assert.equal(dialogs, firstForwardDialogs + 1);
- assert.equal(new URL(page.url()).pathname, "/history/list");
- assert.equal(await page.locator("#dg-code").inputValue(), "SYN.1");
- assertions++;
- accept = true;
- await page.locator("#dg-code").click();
- await traverse("forward", false);
- assert.equal(new URL(page.url()).pathname, "/history/editor");
- assertions++;
- // Hash history leaves the current editor in place and needs no discard prompt.
- await page.evaluate(() => history.pushState({}, "", "/history/editor#synthetic-anchor"));
- await page.locator("#dg-code").click();
- accept = false;
- const hashDialogs = dialogs;
- await traverse("back", false);
- assert.equal(new URL(page.url()).pathname, "/history/editor");
- assert.equal(dialogs, hashDialogs);
- assertions++;
-
+ // The browser lets a page hold Back only after the person has used the page since the last hold, hence the click before each one.
+ await open();await placeHistory();await enter();await code().click();
+ await traverse("back",true);await answer(false);assert.equal(at(),"/history/editor");assert.equal(await code().inputValue(),"SYN.1");assertions++;
+ // Leaving after the question loads the earlier address again, with nothing of the draft.
+ await code().click();await traverse("back",true);await answer(true);await page.waitForURL(url=>new URL(url).pathname==="/history/list");await page.locator("#dg-lang").waitFor();assert.equal(await code().count(),0);assertions++;
+ // Forward: without unsaved work it is free, with unsaved work it is asked about.
+ await choose();await placeHistory();await code().click();await traverse("back",false);await noDialog();assert.equal(at(),"/history/list");assertions++;
+ await enter();await code().click();await traverse("forward",true);await answer(false);assert.equal(at(),"/history/list");assert.equal(await code().inputValue(),"SYN.1");assertions++;
+ await code().click();await traverse("forward",true);await answer(true);await page.waitForURL(url=>new URL(url).pathname==="/history/editor");await page.locator("#dg-lang").waitFor();assert.equal(await code().count(),0);assertions++;
+ // Hash history leaves the current editor in place and needs no question.
+ await choose();await enter();await page.evaluate(()=>history.pushState({},"","/history/editor#synthetic-anchor"));await code().click();
+ await traverse("back",false);await noDialog();assert.equal(at(),"/history/editor");assert.equal(await code().inputValue(),"SYN.1");assertions++;
  // A pending command holds its own context even when the browser Back button is used.
- hold = defer();
- await save();
- await page.waitForFunction(() => document.querySelector("#dg-code").matches(":disabled"));
- const waitingDialogs = dialogs;
- await traverse("back", true);
- assert.equal(new URL(page.url()).pathname, "/history/editor");
- assert.equal(dialogs, waitingDialogs);
- hold.resolve(); hold = null;
- await page.getByText("The server accepted the action.", {exact:true}).waitFor();
- assertions++;
+ await placeHistory();hold=defer();const sent=commands.length;await save();await page.waitForFunction(()=>document.querySelector("#dg-code").matches(":disabled"));
+ await traverse("back",true);await noDialog();assert.equal(at(),"/history/editor");
+ hold.resolve();hold=null;await page.getByText("Saved.",{exact:true}).waitFor();assert.equal(commands.length,sent+1);assertions++;
 
- assert.deepEqual(errors,[]);console.log(JSON.stringify({scope:"synthetic_api_fixture_real_react_chrome",assertions,dialogs,sourceSHA256:createHash("sha256").update(await readFile(source)).digest("hex"),liveHospitalIntegration:false}));await context.close();
+ assert.deepEqual(errors,[]);console.log(JSON.stringify({scope:"synthetic_api_fixture_real_react_chrome",assertions,dialogs,nativeDialogs,sourceSHA256:createHash("sha256").update(await readFile(source)).digest("hex"),liveHospitalIntegration:false}));await context.close();
 }finally{await browser?.close();if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}await rm(temporary,{recursive:true,force:true});}

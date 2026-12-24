@@ -17,16 +17,18 @@ import org.medicuria.security.TrustedAccessContext;
  * HTTP adapter for the M32 evaluate endpoint (GET /api/v1/privacy/authorization/evaluate). Only an explicit {@code allowed=true} is a positive answer.
  * Which purpose, recipient and operation apply to a capability is governed policy supplied by the deployment in a file of
  * {@code capability|purpose|recipient|operation} lines; nothing is defaulted, and an unmapped capability is refused without calling M32.
+ * A capability may have several lines: they are asked in the order of the file and the first positive answer counts. {@code blocked=true} (the patient
+ * refused care access or took the consent back) refuses at once, whatever another line would say; so does a line that cannot be answered.
  * The call authenticates as this service with a client-credentials token for the M32 audience and the actor's own facility.
  */
 public final class M32HttpConsentEvidencePort implements ConsentEvidencePort {
  private static final java.util.regex.Pattern TOKEN=java.util.regex.Pattern.compile("\"access_token\"\\s*:\\s*\"([A-Za-z0-9_.~-]{16,8192})\""),EXPIRES=java.util.regex.Pattern.compile("\"expires_in\"\\s*:\\s*([0-9]{1,6})");
  private record Policy(String purpose,String recipient,String operation){}
  private record Cached(String token,Instant until){}
- private final URI base,tokenEndpoint;private final String clientId,clientSecret,audience;private final Map<String,Policy> policy;private final HttpClient http;
+ private final URI base,tokenEndpoint;private final String clientId,clientSecret,audience;private final Map<String,List<Policy>> policy;private final HttpClient http;
  private final Map<UUID,Cached> tokens=new ConcurrentHashMap<>();
 
- M32HttpConsentEvidencePort(URI base,URI tokenEndpoint,String clientId,String clientSecret,String audience,Map<String,Policy> policy,HttpClient http){
+ M32HttpConsentEvidencePort(URI base,URI tokenEndpoint,String clientId,String clientSecret,String audience,Map<String,List<Policy>> policy,HttpClient http){
   this.base=base;this.tokenEndpoint=tokenEndpoint;this.clientId=clientId;this.clientSecret=clientSecret;this.audience=audience;this.policy=Map.copyOf(policy);this.http=http;
  }
  private static String encode(String v){return URLEncoder.encode(v,StandardCharsets.UTF_8);}
@@ -46,27 +48,33 @@ public final class M32HttpConsentEvidencePort implements ConsentEvidencePort {
   return t.group(1);
  }
  @Override public Optional<Decision> evaluate(TrustedAccessContext actor,UUID patient,String capability,Instant now){
-  Policy p=policy.get(capability);
-  if(p==null||actor==null||patient==null||now==null)return Optional.empty();
+  var lines=policy.get(capability);
+  if(lines==null||actor==null||patient==null||now==null)return Optional.empty();
   try{
+   for(Policy p:lines){
    String query="subject="+patient+"&purpose="+encode(p.purpose())+"&recipient="+encode(p.recipient())+"&operation="+encode(p.operation());
    var request=HttpRequest.newBuilder(base.resolve("/api/v1/privacy/authorization/evaluate?"+query)).timeout(Duration.ofSeconds(4)).header("Accept","application/json").header("Authorization","Bearer "+token(actor.facilityId(),now)).GET().build();
    var response=http.send(request,HttpResponse.BodyHandlers.ofByteArray());
    if(response.statusCode()!=200)return Optional.empty();
    var body=PatientRegistryHttpHandler.parse(response.body());
-   if(!Boolean.TRUE.equals(body.get("allowed")))return Optional.empty();
-   return Optional.of(new Decision(true,true,now.plusSeconds(60)));
+   if(Boolean.TRUE.equals(body.get("blocked")))return Optional.empty();
+   if(Boolean.TRUE.equals(body.get("allowed")))return Optional.of(new Decision(true,true,now.plusSeconds(60)));
+   }
+   return Optional.empty();
   }catch(InterruptedException e){Thread.currentThread().interrupt();return Optional.empty();}
   catch(IOException|RuntimeException e){return Optional.empty();}
  }
 
- static Map<String,Policy> loadPolicy(Path file)throws IOException{
-  Map<String,Policy> out=new HashMap<>();
+ static Map<String,List<Policy>> loadPolicy(Path file)throws IOException{
+  Map<String,List<Policy>> out=new HashMap<>();
   for(String raw:Files.readAllLines(file,StandardCharsets.UTF_8)){
    String line=raw.strip();
    if(line.isEmpty()||line.startsWith("#"))continue;
    String[] f=line.split("\\|",-1);
-   if(f.length!=4||Arrays.stream(f).anyMatch(String::isBlank)||out.put(f[0],new Policy(f[1],f[2],f[3]))!=null)throw new IOException("invalid m32 policy line");
+   if(f.length!=4||Arrays.stream(f).anyMatch(String::isBlank))throw new IOException("invalid m32 policy line");
+   var line4=new Policy(f[1],f[2],f[3]);var of=out.computeIfAbsent(f[0],k->new ArrayList<>());
+   if(of.contains(line4)||of.size()>=4)throw new IOException("invalid m32 policy line");
+   of.add(line4);
   }
   return out;
  }

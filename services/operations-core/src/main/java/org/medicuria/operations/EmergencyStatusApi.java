@@ -10,8 +10,8 @@ import org.medicuria.operations.domain.WorkflowViolation;
 /**
  * M29 emergency status (mass casualty). Cell and facility come from the verified token, never from the request.
  *   GET  /api/v1/operations/M29/emergency-status           current status, for any signed-in member of the facility (FacilityMembership)
- *   GET  /api/v1/operations/M29/emergency-status/history   last 20 changes, m29:emergency_declare or m29:read (workforce grant)
- *   POST /api/v1/operations/M29/emergency-status           {level,kind,incident,expectedCasualties,location,expectedVersion,reason,commandId}, m29:emergency_declare
+ *   GET  /api/v1/operations/M29/emergency-status/history   last 20 changes, m29:emergency_declare, emergency_start, read, casualty_read or casualty_record (workforce grant)
+ *   POST /api/v1/operations/M29/emergency-status           {level,kind,incident,expectedCasualties,location,expectedVersion,reason,commandId}, m29:emergency_declare (or m29:emergency_start, to start or raise only)
  */
 @RestController
 @RequestMapping("/api/v1/operations/M29/emergency-status")
@@ -20,9 +20,11 @@ public final class EmergencyStatusApi {
  public EmergencyStatusApi(WorkforceAdmission admission,EmergencyStatus status){this.admission=admission;this.status=status;}
  @GetMapping
  public ResponseEntity<Map<String,Object>> current(@AuthenticationPrincipal Jwt jwt){
-  boolean canDeclare;
-  try{canDeclare=admission.requireAuthoritativeGrant(jwt).permissions().contains("m29:emergency_declare");}catch(WorkflowViolation e){canDeclare=false;}
-  return ResponseEntity.ok().header("Cache-Control","no-store").body(status.current(FacilityMembership.fromVerifiedJwt(jwt),canDeclare));
+  boolean full=false,start=false;
+  try{var held=admission.requireAuthoritativeGrant(jwt).permissions();full=held.contains(EmergencyStatus.DECLARE);start=held.contains(EmergencyStatus.START);}catch(WorkflowViolation e){/* no grant: the status is read only */}
+  var body=new java.util.LinkedHashMap<>(status.current(FacilityMembership.fromVerifiedJwt(jwt),full||start));
+  body.put("canStandDown",full);
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(body);
  }
  @GetMapping("/history")
  public ResponseEntity<Map<String,Object>> history(@AuthenticationPrincipal Jwt jwt){

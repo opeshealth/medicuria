@@ -6,6 +6,9 @@ export const HR_PATH={
  waiting:"/workforce/hr/waiting",
  reports:"/workforce/hr/reports",
  staff:"/workforce/hr/staff",
+ /** Staff account requests of the administrator; the address is also in the notification the identity service sends. */
+ accounts:"/workforce/hr/accounts",
+ account:(id:string)=>`/workforce/hr/accounts/${encodeURIComponent(id)}`,
  area:(id:string)=>`/workforce/hr/area/${id}`,
  list:(key:string)=>`/workforce/hr/list/${key}`,
  record:(key:string,id:string)=>`/workforce/hr/list/${key}/${encodeURIComponent(id)}`,

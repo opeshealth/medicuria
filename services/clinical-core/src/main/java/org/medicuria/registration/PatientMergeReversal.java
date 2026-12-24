@@ -6,6 +6,7 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.*;
 import org.medicuria.registration.PatientIdentityJdbc.*;
+import org.medicuria.registration.api.MergedRecords;
 import org.medicuria.security.TrustedAccessContext;
 import static org.medicuria.registration.PatientIdentityJdbc.*;
 
@@ -44,12 +45,20 @@ public final class PatientMergeReversal {
   new Source("ward_rounds","round_id::text","recorded_at"),
   // A clinician's statement that a released laboratory report was read. One per report version, so the report names it.
   new Source("lab_report_acknowledgements","report_id::text","acknowledged_at"),
+  // What a doctor did after reading a result of the patient (V1172): one row per doctor and result version.
+  new Source("doctor_result_reviews","review_id::text","reviewed_at"),
   // The interaction screening that let a prescription through, with its findings and any override reason. Kept for good, unlike a dose check.
   new Source("medication_interaction_screens","screen_id::text","screened_at"),
+  // The allergies a prescriber read before signing a prescription (V1211), as they stood then.
+  new Source("medication_allergy_readings","reading_id::text","read_at"),
   // Round-2 records of care. Each is something staff recorded about one person, so a reversed merge asks which patient it is about.
   // Discharge plan, stay details and transfer details: one revision per encounter, written by the ward team.
   new Source("adt_discharge_plan_lines","encounter_id::text||':'||revision","recorded_at"),new Source("adt_stay_details","encounter_id::text||':'||revision","recorded_at"),
   new Source("ward_transfer_details","encounter_id::text||':'||revision","recorded_at"),
+  // A discharge taken back, with the reason (V1240).
+  new Source("adt_discharge_cancellations","cancellation_id::text","cancelled_at"),
+  // Why a laboratory test or an examination was done: paid, pays later, or a person's reason (V1249).
+  new Source("service_payment_checks","check_id::text","decided_at"),
   // The ward asked and the reason of an admission request (V1163).
   new Source("admission_request_details","encounter_id::text||':'||revision","recorded_at"),
   // A doctor's ward round note saved on a stay (V1176).
@@ -59,6 +68,8 @@ public final class PatientMergeReversal {
   // A fluid intake or output measured on the ward.
   new Source("adt_fluid_balance_entries","entry_id::text","recorded_at"),
   // A doctor's confirmation of death, and a nurse's report of finding a patient dead.
+  // The mark that follows a death (V1241) is listed too: it stops new visits and orders, so nobody keeps the other person's mark unseen.
+  new Source("patient_death_marks","patient_id::text||':'||revision","recorded_at"),
   new Source("death_confirmations","confirmation_id::text","confirmed_at"),new Source("nurse_death_reports","report_id::text","reported_at"),
   // Emergency case events and the resuscitation record: what was done and found in the emergency room.
   new Source("emergency_case_events","event_id::text","recorded_at"),new Source("emergency_resuscitation_events","event_id::text","recorded_at"),
@@ -70,6 +81,14 @@ public final class PatientMergeReversal {
   new Source("lab_sendouts","sendout_id::text","requested_at"),
   // Pregnancy registration and the labour record.
   new Source("maternity_pregnancies","pregnancy_id::text","registered_at"),new Source("maternity_labours","labour_id::text","started_at"),
+  // An antenatal visit or a birth planned (and charged) for this woman before it takes place (V1396).
+  new Source("maternity_planned_care","plan_id::text","planned_at"),
+  // The privacy officer's decision that this person's record asks for a reason (V1332). It stays in force on the record it was filed under.
+  new Source("restricted_record_marks","patient_id::text||':'||version","set_at"),
+  // The birth record of a baby who is a patient (V1242).
+  new Source("maternity_newborns","newborn_id::text","born_at"),
+  // A vaccine given to a child, and a weight or height measured (V1300).
+  new Source("maternity_child_vaccines","record_id::text","recorded_at"),new Source("maternity_child_measurements","record_id::text","recorded_at"),
   // The check a nurse made of a dose's effect.
   new Source("medication_dose_effect_checks","effect_check_id::text","checked_at"),
   // The stability a nurse marked for the patient at handover.
@@ -100,7 +119,13 @@ public final class PatientMergeReversal {
   "observation_correction_queue",
   // The patient's portal care-team choice, mirrored from portal events (the portal holds the record), and the audit of chart openings
   // made while it was withdrawn: consent and audit, not records of care.
-  "portal_care_team_choices","chart_openings_against_portal_choice");
+  "portal_care_team_choices","chart_openings_against_portal_choice",
+  // Who opened a marked record and why (V1332): an access log, not a record of care.
+  "restricted_record_openings",
+  // The hospital's number of each record (V1380): identity. Both records keep their own number through a merge and its reversal.
+  "patient_hospital_numbers",
+  // When a triage case became an emergency (V1388): a copy of one mark of the triage case, read by the payment rule. The case is the record.
+  "triage_emergency_changes");
  /** Services with their own database. Their records cannot be read here, so the preview names them and a person checks them. */
  static final List<String> OTHER_SERVICES=List.of("scheduling","operations","pharmacy","referrals","insurance","specialty","nutrition","portal","privacy");
 
@@ -108,8 +133,10 @@ public final class PatientMergeReversal {
   * Chart reads use these two pieces so that a record two people assigned after a reversal is shown with the patient it is about. The record itself keeps the
   * patient it was filed under. {@code table} must be a constant from {@link #RECORDS}; {@code ref} and {@code filed} are SQL expressions of the read's own row.
   * {@link #chartOwner} gives the patient the chart shows the record for. {@link #chartFiledUnder} lists the patients whose rows can belong to this chart and
-  * takes the chart patient twice as parameters.
+  * takes the chart patient twice as parameters. A record merged into the chart patient belongs to the chart too: compare the owner with {@link #CHART}, which
+  * takes the chart patient once (V1236). After a reversal the pointer is gone and so are its rows.
   */
+ public static final String CHART="(SELECT patient_chart_records(?::uuid))";
  public static String chartOwner(String table,String ref,String filed){
   known(table);
   return "COALESCE((SELECT ra.assigned_patient_id FROM patient_reversal_items ra WHERE ra.status='ASSIGNED' AND ra.record_type='"+table+"' AND ra.record_ref="+ref
@@ -117,7 +144,7 @@ public final class PatientMergeReversal {
  }
  public static String chartFiledUnder(String table){
   known(table);
-  return "(SELECT ?::uuid UNION SELECT rf.filed_patient_id FROM patient_reversal_items rf WHERE rf.status='ASSIGNED' AND rf.record_type='"+table+"' AND rf.assigned_patient_id=?)";
+  return "(SELECT patient_chart_records(?::uuid) UNION SELECT rf.filed_patient_id FROM patient_reversal_items rf WHERE rf.status='ASSIGNED' AND rf.record_type='"+table+"' AND rf.assigned_patient_id IN "+CHART+")";
  }
  private static void known(String table){if(RECORDS.stream().noneMatch(x->x.table().equals(table)))throw new IllegalArgumentException("not a patient record table");}
 
@@ -126,13 +153,17 @@ public final class PatientMergeReversal {
  private record Basis(UUID merge,Timestamp mergedAt,UUID source,UUID target){}
  private record Impact(List<Item> ambiguous,String digest){}
  private final PatientIdentityJdbc db;
- public PatientMergeReversal(RegistrationJdbc.Connections connections){db=new PatientIdentityJdbc(connections);}
+ public PatientMergeReversal(RegistrationJdbc.Connections connections){this(connections,MergedRecords.NONE);}
+ public PatientMergeReversal(RegistrationJdbc.Connections connections,MergedRecords followers){db=new PatientIdentityJdbc(connections,followers);}
 
  private static Refused no(String code){return new Refused(code);}
  private static void scope(Connection c,UUID patient,UUID encounter) throws SQLException {
   try(PreparedStatement s=c.prepareStatement("SELECT set_config('app.patient_id',?,true),set_config('app.encounter_id',?,true)")){
    s.setQueryTimeout(5);s.setString(1,patient.toString());s.setString(2,encounter==null?"":encounter.toString());s.executeQuery().close();
   }
+ }
+ private static void reversalOf(Connection c,String patient) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("SELECT set_config('app.merge_reversal_patient_id',?,true)")){s.setQueryTimeout(5);s.setString(1,patient);s.executeQuery().close();}
  }
  private static List<UUID> encounters(Connection c,UUID patient) throws SQLException {
   List<UUID> out=new ArrayList<>();
@@ -155,7 +186,10 @@ public final class PatientMergeReversal {
  private static List<Item> collect(Connection c,UUID patient,Timestamp from,Timestamp until) throws SQLException {
   List<Item> out=new ArrayList<>();
   scope(c,patient,null);
+  // R1210: every doctor's result reviews of this patient are readable here, for this read only; elsewhere a doctor sees their own.
+  reversalOf(c,patient.toString());
   for(Source x:RECORDS)read(c,x,patient,from,until,out);
+  reversalOf(c,"");
   for(UUID e:encounters(c,patient)){scope(c,patient,e);read(c,ENCOUNTER,patient,from,until,out);}
   return out;
  }
@@ -280,6 +314,8 @@ public final class PatientMergeReversal {
     PatientIdentityProofService.revokeOnIdentityChange(db,c,a,command,source,rev,"MERGE_REVERSED",now);
     PatientIdentityProofService.revokeOnIdentityChange(db,c,a,command,target,t.revision(),"MERGE_REVERSED",now);
    }
+   // Each of the two patients keeps only what is their own from here on.
+   if(approve){db.follow(c,a,command,target,source,now);db.follow(c,a,command,source,target,now);}
    if(approve)db.outbox(c,a,source,rev,"patient.unmerged",command,target);else db.outbox(c,a,source,rev,"patient.unmerge.rejected",command);
    return new Outcome(false,rev);
   });
@@ -322,13 +358,13 @@ public final class PatientMergeReversal {
    out.put("items",items(c,"status<>'ASSIGNED'"));return out;
   });
  }
- private record Row(UUID filed,UUID source,UUID target,String status,long version,UUID assigned,String evidence,UUID proposer){}
+ private record Row(UUID filed,UUID source,UUID target,String status,long version,UUID assigned,String evidence,UUID proposer,String type){}
  private static Row row(Connection c,UUID item) throws SQLException {
   // Not FOR UPDATE: an assigned item is readable but no longer updatable, and the version in the UPDATE decides between two people.
-  try(PreparedStatement s=c.prepareStatement("SELECT filed_patient_id,source_patient_id,target_patient_id,status,version,assigned_patient_id,evidence_ref,proposed_by FROM patient_reversal_items WHERE item_id=?")){
+  try(PreparedStatement s=c.prepareStatement("SELECT filed_patient_id,source_patient_id,target_patient_id,status,version,assigned_patient_id,evidence_ref,proposed_by,record_type FROM patient_reversal_items WHERE item_id=?")){
    s.setQueryTimeout(5);s.setObject(1,item);
    try(ResultSet r=s.executeQuery()){if(!r.next())throw no("not_found");
-    return new Row(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4),r.getLong(5),r.getObject(6,UUID.class),r.getString(7),r.getObject(8,UUID.class));}
+    return new Row(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4),r.getLong(5),r.getObject(6,UUID.class),r.getString(7),r.getObject(8,UUID.class),r.getString(9));}
   }
  }
  /** The event id names the item and its version, so a command id reused for another item is refused. */
@@ -370,6 +406,9 @@ public final class PatientMergeReversal {
     :exec(c,"UPDATE patient_reversal_items SET status='OPEN',version=version+1,assigned_patient_id=NULL,evidence_ref=NULL,proposed_by=NULL,proposed_at=NULL WHERE item_id=? AND version=? AND status='PROPOSED'",item,expectedVersion);
    if(n!=1)throw no("stale_revision");
    db.event(c,a,eventId(command,item,expectedVersion),command,r.filed(),m.revision(),kind,reasonCode,null,r.assigned(),now);
+   if(approve&&r.assigned()!=null&&!r.assigned().equals(r.filed())&&r.type().equals("allergy_intolerance_versions")){
+    db.follow(c,a,command,r.assigned(),r.filed(),now);db.follow(c,a,command,r.filed(),r.assigned(),now);
+   }
    db.outbox(c,a,r.filed(),m.revision(),approve?"patient.record.attribution_approved":"patient.record.attribution_rejected",command);
    return new Outcome(false,expectedVersion+1);
   });

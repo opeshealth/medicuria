@@ -1,0 +1,40 @@
+/** A home page never says "nothing urgent" about a list it could not read. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { app, ctx } from './bench.mjs';
+
+const { HOME } = await app('src/drawn/wire/index.ts');
+const { FAILED, NONE_ALLOWED, unread } = await app('src/drawn/wire/unread.ts');
+const { ApiError } = await app('src/api/client.ts');
+
+test('a refused list is left out, a failed one is said, and a home with nothing allowed says so', () => {
+  const no = new ApiError(403, 'no'), down = new ApiError(503, 'down');
+  assert.deepEqual(unread([], 3), []);
+  assert.deepEqual(unread([no], 3), []);
+  assert.deepEqual(unread([new ApiError(404, 'not offered')], 3), []);
+  assert.deepEqual(unread([no, down], 3), [FAILED]);
+  assert.deepEqual(unread([no, no, no], 3), [NONE_ALLOWED]);
+  assert.deepEqual(unread([new Error('no network')], 3), [FAILED]);
+});
+/** A failure of these hides nothing: they only take finished cases off a list, or add a name or a currency. */
+const HIDES_NOTHING = /registers\/outcome$|emergency\/board$/;
+async function homeWith(desk, broken) {
+  const seen = new Set();
+  globalThis.fetch = async (url) => {
+    const at = String(url).split('?')[0], down = at === broken; seen.add(at);
+    return new Response(JSON.stringify(down ? { error: 'down' } : { items: [], total: 0 }), { status: down ? 503 : 200, headers: { 'content-type': 'application/json' } });
+  };
+  const out = await HOME[desk](ctx(desk)).then((lines) => ({ lines }), (error) => ({ error }));
+  return { ...out, seen };
+}
+test('every desk: when any one list is down, the home does not come back empty', async () => {
+  const real = globalThis.fetch, silent = []; let tried = 0;
+  try {
+    for (const desk of Object.keys(HOME)) for (const at of (await homeWith(desk, '')).seen) {
+      if (HIDES_NOTHING.test(at)) continue;
+      const r = await homeWith(desk, at);
+      if (r.seen.has(at)) { tried++; if (!r.error && !r.lines.length) silent.push(`${desk} ${at}`); }
+    }
+  } finally { globalThis.fetch = real; }
+  assert.ok(tried > 60, String(tried)); assert.deepEqual(silent, []);
+});

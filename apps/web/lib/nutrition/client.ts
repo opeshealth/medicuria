@@ -69,9 +69,17 @@ export type WorklistRow = {
  patientRef: string; patientLabel: string; wardCode: string; bedCode: string; orderId: string | null; orderStatus: string | null;
  dietCategory: string | null; texture: string | null; restrictions: string[] | null; excludedAllergens: string[] | null;
  allergenCodes: string[] | null; noKnownAllergies: boolean | null; allergyVerifiedAt: string | null;
- fastingReason: string | null; fastingUntil: string | null; fastingRef?: string | null; fastingVersion?: number | null; fastingOrigin?: string | null; mealId: string | null; mealStatus: string | null; mealType: string | null;
+ fastingReason: string | null; fastingUntil: string | null; fastingRef?: string | null; fastingVersion?: number | null; fastingOrigin?: string | null; approvedAt?: string | null; wardDiet?: string | null; wardDietAt?: string | null; mealId: string | null; mealStatus: string | null; mealType: string | null;
  mealUpdatedAt: string | null; holdReason: string | null; openIncidents: number; hasException: boolean; exceptions: string[];
 };
+/** What the ward wrote as the diet, while no diet order approved since then answers it; null when there is nothing to show. It is a request, never an order. */
+export function wardDietRequest(r: Pick<WorklistRow, "orderId" | "approvedAt" | "wardDiet" | "wardDietAt">): {text: string; ordered: boolean} | null {
+ const text = (r.wardDiet ?? "").trim();
+ if (!text) return null;
+ const ordered = !!r.orderId;
+ if (ordered && r.approvedAt && r.wardDietAt && Date.parse(r.approvedAt) >= Date.parse(r.wardDietAt)) return null;
+ return {text, ordered};
+}
 export type Order = {
  id: string; patientRef: string; clinicalOrderRef: string; status: string; dietCategory: string; texture: string;
  restrictions: string[]; excludedAllergens: string[]; mealTiming: string[]; specialInstructions: string;

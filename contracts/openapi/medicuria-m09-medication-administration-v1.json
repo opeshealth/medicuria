@@ -167,6 +167,10 @@
       ],
       "format": "date-time"
      },
+     "givenLate": {
+      "type": "boolean",
+      "description": "The dose was given after the late limit of the policy (corrections of the time applied). False for a dose not given or entered in error."
+     },
      "lateReasonCode": {
       "type": [
        "string",
@@ -231,6 +235,18 @@
       ],
       "description": "0 to 10."
      },
+     "suppliedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "HOSPITAL",
+       "FAMILY",
+       null
+      ],
+      "description": "Who the medicine came from: the hospital, or the family who bought it."
+     },
      "wastedAmount": {
       "type": [
        "string",
@@ -265,8 +281,8 @@
     ],
     "properties": {
      "recordNumber": {
-      "type": "string",
-      "description": "The short record number reception prints (M01)."
+      "type": ["string", "null"],
+      "description": "The hospital patient number (M01, V1380), for example SPH-0000123, as on the patient's card; null when this facility holds none."
      },
      "ward": {
       "type": [
@@ -302,6 +318,10 @@
      "witnessRequired"
     ],
     "properties": {
+     "lastGivenLate": {
+      "type": "boolean",
+      "description": "The dose of lastGivenAt was given after its time limit."
+     },
      "lastGivenAt": {
       "type": [
        "string",
@@ -343,7 +363,7 @@
        "boolean",
        "null"
       ],
-      "description": "A second person is needed because of the medicine. Null: not known. The dose check gives the binding answer; a manual identity check always needs one."
+      "description": "A second person is needed because of the medicine. Null: not known. The dose check gives the binding answer; a manual identity check needs one too, unless the hospital setting medication.manual_dose_second_person is off. A controlled medicine always needs one."
      }
     }
    }
@@ -413,8 +433,8 @@
            "format": "uuid"
           },
           "recordNumber": {
-           "type": "string",
-           "description": "The short record number reception prints (M01)."
+           "type": ["string", "null"],
+           "description": "The hospital patient number (M01, V1380), for example SPH-0000123, as on the patient's card; null when this facility holds none."
           },
           "ward": {
            "type": [
@@ -519,7 +539,9 @@
                  "ADMINISTERED",
                  "OMITTED",
                  "REFUSED",
-                 "HELD"
+                 "HELD",
+                 "REPLACED",
+                 "STOPPED"
                 ]
                },
                "late": {
@@ -555,6 +577,7 @@
   "/api/v1/clinical/medication-dose-checks": {
    "post": {
     "operationId": "checkDose",
+    "description": "The time limits are judged at givenAt, or now when it is absent. 409 outside_time_window: too early. 409 dose_too_late: past the late limit; a dose that was already given is checked again with its givenAt (and alreadyGiven when that was after the limit), one that was not given needs a new time from the prescriber. 422 given_in_future; 422 given_before_prescription (also when the dose is recorded). 409 dose_replaced: the prescriber already gave this dose a new time. When the patient has died and the order stopped with the death, only a dose given before the death is accepted: alreadyGiven true and a givenAt not later than the death (else 422 given_after_death, or 409 order_not_active without a stated time); it is then recorded as entryMode LATE or DOWNTIME. The record lists such a dose with status STOPPED.",
     "x-capability": "medication:check",
     "requestBody": {
      "required": true,
@@ -611,6 +634,15 @@
          },
          "route": {
           "$ref": "#/components/schemas/Coded"
+         },
+         "givenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the dose was given, for a dose checked and typed in afterwards. Absent: now. Never in the future, never before the prescription was signed."
+         },
+         "alreadyGiven": {
+          "type": "boolean",
+          "description": "With givenAt only (else invalid_check): the dose was really given at that time. After the late limit it is accepted, never as a dose in time: the check and the record carry givenLate. The witness rules are unchanged."
          },
          "scanUnavailableReason": {
           "type": "string",
@@ -745,7 +777,7 @@
    "post": {
     "operationId": "attestWitnessAtBedside",
     "x-capability": "medication:administer",
-    "description": "The witness confirms beside the nurse (drawing 3-nurse). They type their staff ID and PIN; the web server sends both to the sign-in service (POST /internal/step-up, purpose MEDICATION_WITNESS), which checks the PIN with the sign-in lockout and audit and returns the witness's identity and a signed proof. Only that proof comes here, never the PIN. request_hash of the proof is the SHA-256 hex of \"m09-witness-v1|{checkId}|{doseId}|{patientId}|{nurse}\", all lower case, where nurse is the subject of the signed-in session. The server verifies the signature, person, purpose, check and expiry; requires that the nurse made the check and that it is valid; requires the witness's own active professional privilege; and refuses the nurse as witness. One proof serves one attestation. POST medication-dose-witnesses, from the witness's own sign-in, stays available.",
+    "description": "The witness confirms beside the nurse (drawing 3-nurse). They type their staff ID and PIN; the web server sends both to the sign-in service (POST /internal/step-up, purpose MEDICATION_WITNESS), which checks the PIN with the sign-in lockout and audit and returns the witness's identity and a signed proof. Only that proof comes here, never the PIN. request_hash of the proof is the SHA-256 hex of \"m09-witness-v1|{checkId}|{doseId}|{patientId}|{nurse}\", all lower case, where nurse is the subject of the signed-in session. The server verifies the signature, person, purpose, check and expiry; requires that the nurse made the check and that it is valid; requires the witness's own active professional privilege or, where authority.workByJobAllowed is on and the register says nothing about them, an approved job with medication:witness that the proof names; and refuses the nurse as witness. One proof serves one attestation. POST medication-dose-witnesses, from the witness's own sign-in, stays available.",
     "requestBody": {
      "required": true,
      "content": {
@@ -884,6 +916,7 @@
     "operationId": "administerDose",
     "x-capability": "medication:administer",
     "x-event": "MedicationAdministered",
+    "description": "A dose given after the late limit is recorded only with a check made with alreadyGiven, at the same time (occurredAt equals its givenAt; else 409 dose_too_late), as entryMode LATE with a reason (else 409 late_entry_required). The record and the event carry givenLate, the audit detail is given_late.",
     "requestBody": {
      "required": true,
      "content": {
@@ -995,6 +1028,14 @@
           "minimum": 0,
           "maximum": 10,
           "description": "Pain score now, 0 to 10."
+         },
+         "suppliedBy": {
+          "type": "string",
+          "enum": [
+           "HOSPITAL",
+           "FAMILY"
+          ],
+          "description": "Who the medicine came from: the hospital, or the family who bought it."
          },
          "wastedAmount": {
           "type": "string",
@@ -1369,12 +1410,132 @@
       "description": "module_not_authorized (default), policy_unconfigured, dose_source_unavailable, and other fail-closed states"
      },
      "200": {
-      "description": "OK"
+      "description": "The record as an HL7 FHIR R4 MedicationAdministration resource (http://hl7.org/fhir/R4/medicationadministration.html). Sent as application/json.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "description": "FHIR R4 MedicationAdministration. No property is null; every coding.system is a URI.",
+         "required": [
+          "resourceType",
+          "id",
+          "status",
+          "subject"
+         ],
+         "properties": {
+          "resourceType": {
+           "const": "MedicationAdministration"
+          },
+          "id": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "status": {
+           "type": "string"
+          },
+          "subject": {
+           "type": "object"
+          }
+         }
+        }
+       }
+      }
      }
     }
    }
   },
   "/api/v1/clinical/medication-administration-policies": {
+   "get": {
+    "summary": "Every version of the administration policy and its state (facility:view)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "items"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "policyVersion",
+             "status",
+             "evidenceRef",
+             "proposedBy",
+             "proposedByMe",
+             "approvedBy"
+            ],
+            "properties": {
+             "policyVersion": {
+              "type": "integer",
+              "minimum": 1
+             },
+             "status": {
+              "type": "string",
+              "enum": [
+               "DRAFT",
+               "ACTIVE",
+               "RETIRED"
+              ]
+             },
+             "payload": {
+              "type": "object",
+              "description": "Only for a holder of the propose or approve permission, and never for a retired version."
+             },
+             "evidenceRef": {
+              "type": "string"
+             },
+             "proposedBy": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "proposedByMe": {
+              "type": "boolean"
+             },
+             "approvedBy": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "uuid"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "invalid_request"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "operationId": "listAdministrationPolicyVersions"
+   },
    "post": {
     "summary": "Maker proposes a DRAFT policy (medication:policy:propose)",
     "security": [
@@ -1611,6 +1772,14 @@
              "witnessRequired"
             ],
             "properties": {
+             "encounterId": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "uuid",
+              "description": "The stay the order was written for, so that the dose opens on its visit; null when the order names none"
+             },
              "doseId": {
               "type": "string",
               "format": "uuid"
@@ -1661,8 +1830,8 @@
               "description": "system | code"
              },
              "recordNumber": {
-              "type": "string",
-              "description": "The short record number reception prints (M01)."
+              "type": ["string", "null"],
+              "description": "The hospital patient number (M01, V1380), for example SPH-0000123, as on the patient's card; null when this facility holds none."
              },
              "ward": {
               "type": [
@@ -1726,7 +1895,7 @@
                "boolean",
                "null"
               ],
-              "description": "A second person is needed because of the medicine. Null: not known. The dose check gives the binding answer; a manual identity check always needs one."
+              "description": "A second person is needed because of the medicine. Null: not known. The dose check gives the binding answer; a manual identity check needs one too, unless the hospital setting medication.manual_dose_second_person is off. A controlled medicine always needs one."
              }
             }
            }
@@ -2096,7 +2265,8 @@
           "downtimeProcedureConfigured",
           "labels",
           "administrationSites",
-          "bedsideWitnessPin"
+          "bedsideWitnessPin",
+          "manualDoseSecondPerson"
          ],
          "properties": {
           "policyVersion": {
@@ -2172,6 +2342,10 @@
              }
             }
            }
+          },
+          "manualDoseSecondPerson": {
+            "type": "boolean",
+            "description": "Hospital setting medication.manual_dose_second_person (default true): a dose given without scanning needs a second person."
           },
           "bedsideWitnessPin": {
            "type": "boolean",
@@ -2318,6 +2492,39 @@
              "own": {
               "type": "boolean",
               "description": "true when the reader recorded this correction (they may not countersign it)"
+             },
+             "medicationDisplay": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "medicine name of the original dose record"
+             },
+             "originalDoseValue": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "dose first recorded (decimal string)"
+             },
+             "originalDoseUnitCode": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "originalRouteCode": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "originalOccurredAt": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "date-time"
              }
             }
            }

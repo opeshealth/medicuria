@@ -313,8 +313,7 @@
     }
 }
 
-/* print: only a printed sheet (the app shell around the page is hidden) */
-@media print{body *{visibility:hidden!important}.dw-4 .rsheet,.dw-4 .rsheet *{visibility:visible!important}.dw-4 .rsheet{position:fixed;left:0;top:0}}
+/* print: components/print/page-print-css.ts decides what is printed: the open preview, the open receipt sheet, or the page itself */
 
 /* focus: a visible 2px ring (the drawing's 1px outline is too thin for AGENTS section 6) */
 .dw-4 :focus-visible{outline:2px solid var(--focus)!important;outline-offset:2px}
@@ -396,6 +395,45 @@
 /* Phone: the tick label is a 48px target (AGENTS section 6). */
 @media(max-width:767px){.dw-4 .rc-tick{min-height:48px}}
 
-/* Drawing 4 as compared on 20 December 2026 (tools/drawing_compare.cjs): headings are bold and row buttons use 16px. */
+/* Drawing 4 as compared on 20 December 2026 (tools/drawing_compare.cjs): headings are bold and row buttons use 16px (1rem, so they follow the reader's text size). */
 .dw-4 .cx :is(h1,h2,h3){font-weight:700}
-.dw-4 .cx tbody td :is(button,a){font-size:16px}
+.dw-4 .cx tbody td :is(button,a){font-size:1rem}
+
+/* Compared with drawing 4 on 22 December 2026 (style-reception notes).
+   - points: Poster, Door card, Edit and Close stay on one line, as drawn (06);
+   - the list beside an open patient record: dates and phones stay on one line and the row's button is always in view (04);
+   - reports: three charts in the first row (10); register: seven fields in the first row, Sex last (12);
+   - phone: the emergency words take the whole width, their button stands under them (09);
+   - home: a card's "View all" stays beside its title in French (16); the "new window" mark before an open point (13). */
+.dw-4 .rc-line{white-space:nowrap}
+.dw-4 .cx-split.two .cx-tbwrap{overflow-x:auto}
+@media(min-width:901px){
+ .dw-4 .rc-row-acts{flex-wrap:nowrap}
+ .dw-4 [data-reception-list] .cx-tbwrap:has(.rc-row-acts){overflow-x:auto}
+ .dw-4 .cx-split.two .cx-tb :is(th,td){padding-inline:8px}
+ .dw-4 .cx-split.two .cx-tb th{white-space:nowrap}
+ .dw-4 .cx-split.two .cx-tb :is(th,td):last-child{position:sticky;inset-inline-end:0;background:var(--surface)}
+ .dw-4 .cx-split.two .cx-tb tr.on td:last-child{background:var(--selected-bg)}
+}
+.dw-4 [data-reception-view="reports"] .cx-grid2{grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))}
+@media(min-width:1280px){.dw-4 [data-reception-register] [data-reception-card="who"] .cx-fields{grid-template-columns:repeat(7,minmax(0,1fr))}}
+@media(max-width:767px){.dw-4 [data-reception-emergency]{flex-wrap:wrap}.dw-4 [data-reception-emergency] .rc-grow{flex:1 1 calc(100% - 40px)}}
+.dw-4 .cx-home[data-reception-home]:not([data-reception-view]) .cx-card>.cx-row.between{flex-wrap:nowrap}
+.dw-4 .cx-home[data-reception-home]:not([data-reception-view]) .cx-card>.cx-row.between>h2{min-width:0}
+.dw-4 .cx-home[data-reception-home]:not([data-reception-view]) .cx-card>.cx-row.between .button-secondary{white-space:nowrap}
+.dw-4 .rc-point-open{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;color:var(--navy)}
+.dw-4 .rc-point-open svg{width:var(--icon-sm);height:var(--icon-sm)}
+@media(max-width:767px){.dw-4 .rc-point-open{min-width:48px;min-height:48px}}
+/* the patient chooser reads like the select boxes beside it (18) */
+.dw-4 .rc-pick-field [role="combobox"]{height:44px;color:var(--text)}
+.dw-4 .rc-pick-field [role="combobox"]::placeholder{color:var(--text);opacity:1}
+.dw-4 .rc-pick-field [role="combobox"]+svg{width:var(--icon-sm);height:var(--icon-sm);color:var(--text)}
+@media(max-width:767px){.dw-4 .rc-pick-field [role="combobox"]{height:48px}}
+
+/* Room kept for the lists of the home that arrive after the page (the drawn card heights), so nothing below them moves. */
+@media(min-width:768px){
+.dw-4 .cx-card[data-min="desk"]{min-height:319px}
+.dw-4 .cx-card:is([data-min="appts"],[data-min="points"]){min-height:235px}
+}
+/* The last row of a list stands clear of the card's bottom edge, as the sides do. */
+.dw-4 .cx-list>.cx-tbwrap{padding-bottom:8px}

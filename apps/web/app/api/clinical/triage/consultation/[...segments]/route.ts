@@ -1,3 +1,4 @@
+/** Consultation points and their queues. The fixed list of addresses is in the library. */
 import {consultation} from "../../../../../../lib/consultation-bff.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";

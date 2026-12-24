@@ -47,23 +47,27 @@ try{
  const {page,errors,calls}=fixture;
  const rowOf=order=>page.locator(`tr[data-row^="${order}"]`);
  const dialog=()=>page.getByRole("dialog");
- const open=async order=>{await rowOf(order).getByRole("button",{name:"Dispense",exact:true}).click();await dialog().getByLabel("Quantity").waitFor();};
+ const allergyReason=()=>dialog().getByLabel(/^Why it can be given despite the allergy/);
+ const open=async order=>{await rowOf(order).getByRole("button",{name:"Dispense",exact:true}).click();if(order===OA){
+  // The allergy on record holds the medicine; the quantity can be typed once a reason is written.
+  await allergyReason().waitFor();assert.equal(await allergyReason().inputValue(),"");await allergyReason().fill("SYNTHETIC REASON");}
+  await dialog().getByLabel(/^Quantity/).waitFor();};
  const close=async()=>{await dialog().getByRole("button",{name:"Close",exact:true}).click();await dialog().waitFor({state:"detached"});};
  const commands=()=>calls.filter(c=>c.method==="POST");
  await rowOf(OC).getByText("SYNTHETIC PATIENT C",{exact:false}).waitFor();
 
  // A draft on prescription A never becomes prescription C's.
  await open(OA);await dialog().getByText("Allergic to SYNTHETIC ALLERGEN",{exact:false}).waitFor();
- await dialog().getByLabel("Quantity").fill("1");await dialog().getByLabel("I reviewed this interaction").check();await close();
+ await dialog().getByLabel(/^Quantity/).fill("1");await dialog().getByLabel("I reviewed this interaction").check();await close();
  await open(OC);await dialog().getByText("Allergy check: nothing found.",{exact:false}).waitFor();
- assert.equal(await dialog().getByLabel("Quantity").inputValue(),"3");
+ assert.equal(await dialog().getByLabel(/^Quantity/).inputValue(),"3");assert.equal(await allergyReason().count(),0,"the reason written for A is not offered for C");
  assert.equal(await dialog().getByLabel("I reviewed this interaction").count(),0);
- assert.equal(await dialog().getByText("SYNTHETIC ALLERGEN",{exact:false}).count(),0);assert.match(await dialog().getAttribute("aria-label"),/SYNTHETIC PATIENT C/);pass();
+ assert.equal(await dialog().getByText("SYNTHETIC ALLERGEN",{exact:false}).count(),0);assert.match(await dialog().evaluate(el=>document.getElementById(el.getAttribute("aria-labelledby"))?.textContent??""),/SYNTHETIC PATIENT C/);pass();
  await close();
- await open(OA);assert.equal(await dialog().getByLabel("Quantity").inputValue(),"2","a reopened prescription starts from what was asked");
+ await open(OA);assert.equal(await dialog().getByLabel(/^Quantity/).inputValue(),"2","a reopened prescription starts from what was asked");
  assert.equal(await dialog().getByLabel("I reviewed this interaction").isChecked(),false);pass();
  // More than was asked is refused before any command.
- await dialog().getByLabel("I reviewed this interaction").check();await dialog().getByLabel("Quantity").fill("5");
+ await dialog().getByLabel("I reviewed this interaction").check();await dialog().getByLabel(/^Quantity/).fill("5");
  await dialog().getByRole("button",{name:"Reserve stock and mark ready",exact:true}).click();
  assert.match((await dialog().locator('[role="alert"]').innerText()),/not above what was asked/);assert.equal(commands().length,0);pass();
  await close();
@@ -80,23 +84,27 @@ try{
  wrongScope=true;await open(OA);await dialog().getByLabel("I reviewed this interaction").check();
  await dialog().getByRole("button",{name:"Reserve stock and mark ready",exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('[role="dialog"] [role="alert"]')?.textContent.trim());
- assert.deepEqual(commands().map(c=>c.path),["/api/pharmacy/proxy/dispenses"]);
+ assert.deepEqual(commands().map(c=>c.path),[`/api/pharmacy/proxy/orders/${OA}/notes`,"/api/pharmacy/proxy/dispenses"]);
  assert.equal(calls.some(c=>c.path.includes(DC)),false,"the other order's dispense is never read or acted on");pass();
  await close();wrongScope=false;
 
- // A refused command stops the flow and is said in the drawer; signed out replaces the page.
+ // A refused command stops the flow and is said in the drawer; an ended sign-in keeps the drawer.
  for(const [status,error] of [[403,"permission_denied"],[404,"order_not_found"],[409,"order_version_conflict"]]){
   reserveAnswer=[status,{error}];const before=commands().length;
   await open(OA);await dialog().getByLabel("I reviewed this interaction").check();
   await dialog().getByRole("button",{name:"Reserve stock and mark ready",exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('[role="dialog"] [role="alert"]')?.textContent.trim());
-  assert.equal(commands().length,before+1,status+": one command, nothing after it");assert.equal(await dialog().count(),1);pass();
+  assert.deepEqual(commands().slice(before).map(c=>c.path),[`/api/pharmacy/proxy/orders/${OA}/notes`,"/api/pharmacy/proxy/dispenses"],status+": the reason and one refused command, nothing after it");assert.equal(await dialog().count(),1);pass();
   await close();
  }
  reserveAnswer=[401,{error:"authentication_required"}];
  await open(OA);await dialog().getByLabel("I reviewed this interaction").check();
  await dialog().getByRole("button",{name:"Reserve stock and mark ready",exact:true}).click();
- await page.getByRole("heading",{name:"Signed out",exact:true}).waitFor();assert.equal(await page.getByText("SYNTHETIC PATIENT",{exact:false}).count(),0);pass();
+ // The sign-in ended: the drawer stays with what was typed, says so, and nothing is reserved. Another person who takes the screen finds none of it.
+ await page.getByText(/Your sign-in has ended/).first().waitFor();assert.equal(await dialog().count(),1);assert.equal(await dialog().getByLabel(/^Quantity/).inputValue(),"2");
+ assert.equal(await dialog().getByLabel("I reviewed this interaction").isChecked(),true);
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent("medicuria:session-reset",{detail:{samePerson:false}})));
+ await page.waitForFunction(()=>!document.querySelector('[role="dialog"]'));pass();
  reserveAnswer=null;
 
  const storage=await page.evaluate(()=>JSON.stringify({...localStorage,...sessionStorage}));for(const id of [OA,OC,DA,DC,PA,PC])assert.equal(storage.includes(id),false);

@@ -12,6 +12,14 @@ test("doctor blood requests: list, send and decide are allowed and mapped",()=>{
  assert.equal(upstreamRoute("requests"),"/api/v1/operations/M15/requests");
  assert.equal(upstreamRoute("request-decision/"+id),"/api/v1/operations/M15/requests/"+id+"/decision");
 });
+test("emergency release and its review (V1334) are explicit",()=>{
+ for(const step of ["release","review"]){
+  assert.equal(policy("POST","request-emergency-"+step+"/"+id),true);
+  assert.equal(policy("GET","request-emergency-"+step+"/"+id),false);
+  assert.equal(upstreamRoute("request-emergency-"+step+"/"+id),"/api/v1/operations/M15/requests/"+id+"/emergency-"+step);
+ }
+ assert.equal(policy("POST","request-emergency-close/"+id),false);
+});
 test("request filters are checked",()=>{
  assert.equal(scopedQuery("GET",new URLSearchParams({status:"REQUESTED",patientRef:id}))?.toString(),"status=REQUESTED&patientRef="+id);
  assert.equal(scopedQuery("GET",new URLSearchParams({status:"DONE"})),null);

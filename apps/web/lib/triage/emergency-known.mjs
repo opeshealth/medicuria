@@ -15,7 +15,7 @@ export function knownHits(body){
   const id=String(x.patientId??x.id??"").toLowerCase();
   if(!UUID.test(id)||seen.has(id))continue;seen.add(id);
   const name=typeof x.legalName==="string"&&x.legalName.trim()?x.legalName.trim():typeof x.name==="string"&&x.name.trim()?x.name.trim():"";
-  const mrn=typeof x.mrn==="string"&&x.mrn.trim()?x.mrn.trim():typeof x.recordNumber==="string"&&x.recordNumber.trim()?x.recordNumber.trim():"";
+  const mrn=typeof x.patientNumber==="string"&&x.patientNumber.trim()?x.patientNumber.trim():typeof x.mrn==="string"&&x.mrn.trim()?x.mrn.trim():typeof x.recordNumber==="string"&&x.recordNumber.trim()?x.recordNumber.trim():"";
   const dob=typeof x.dateOfBirth==="string"?x.dateOfBirth:typeof x.birthDate==="string"?x.birthDate:"";
   const year=/^\d{4}/.test(dob)?dob.slice(0,4):"";
   const second=mrn||year;

@@ -25,7 +25,7 @@ import {printDocumentSrc} from "../../../lib/billing-and-cashier/stored-print.mj
 import {useOnScreenCopy} from "../../../lib/billing-and-cashier/on-screen";
 import {applyPaper,copyPaper,printCopy} from "../../../lib/billing-and-cashier/print-paper";
 import type {CopyPaper as Paper} from "../../../lib/billing-and-cashier/print-paper";
-import type {PrintedDoc} from "../PrintPreview";
+import type {PrintedDoc} from "../../../lib/billing-and-cashier/printed-doc";
 import {cx} from "./Kit";
 import {useW} from "./words";
 import {InertHtml} from "../../print/InertHtml";

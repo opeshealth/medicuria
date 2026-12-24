@@ -41,8 +41,9 @@ const NOW=new Date("2026-12-04T10:30:00Z"),open={M19:"available",M20:"available"
 const cur={currencies:R([{code:"XAF",status:"ACTIVE",minorDigits:0}]),settings:R({settings:[{key:"currency_display_names",value:[{code:"XAF",en:"FCFA",fr:"FCFA"}]}]})};
 const unpaid=R({total:2,items:[{invoiceId:"i1",patientRef:"p1",patientName:"Patient A",invoiceNumber:"INV-1",currency:"XAF",patientDueMinor:13000},{invoiceId:"i2",patientRef:"p2",patientName:"Patient B",invoiceNumber:"INV-2",currency:"XAF",patientDueMinor:5000}]});
 const payments=R([{paymentId:"y1",invoiceId:"i1",receiptNumber:"RC-1",amountMinor:5000,currency:"XAF",status:"CONFIRMED",tenderCode:"CASH",createdAt:"2026-12-04T08:12:00Z"}]);
+const totals=R({today:"2026-12-04",days:7,timeZone:"Africa/Douala",currencies:[{currency:"XAF",todayMinor:1250000,todayReceipts:250,byDay:[{day:"2026-12-03",amountMinor:700000,receipts:140},{day:"2026-12-04",amountMinor:1250000,receipts:250}],byHour:[],byTender:[],byCategory:[]}]});
 const cashier=(src,lang="en",statuses=open)=>renderToStaticMarkup(React.createElement(CashierHomeView,{lang,statuses,who:{name:"Staff A",job:null,department:null},staffId:"me",now:NOW,src,refresh(){}}));
-const base={...cur,unpaid,payments,shifts:R([]),refunds:R([]),discounts:R([])};
+const base={...cur,unpaid,payments,totals,shifts:R([]),refunds:R([]),discounts:R([])};
 
 test("the job decides the drawn home; an unknown job keeps the billing board",()=>{
  assert.equal(financeJobFor("JOB-CASHIER"),"cashier");assert.equal(financeJobFor("R25"),"cashier");
@@ -64,14 +65,19 @@ test("cashier home: the drawn blocks in order, one primary action, and the only 
  assert.match(html,/list-rows/);
 });
 test("cashier home: a failed or refused read is said, never shown as zero",()=>{
- const html=cashier({...base,payments:{phase:"failed"},unpaid:{phase:"denied"}});
+ const html=cashier({...base,payments:{phase:"failed"},totals:{phase:"failed"},unpaid:{phase:"denied"}});
  assert.match(html,/Could not be read/);assert.match(html,/Try again/);assert.match(html,/Not available to your role/);
  assert.doesNotMatch(html,/>0\sFCFA/);
+});
+test("cashier home: today's money and receipts are the service's sums, not the rows of the payments list",()=>{
+ const html=cashier(base);assert.match(html,/1\s250\s000\sFCFA/);assert.match(html,/250 receipts/);
+ const nothing=cashier({...base,totals:R({currencies:[]})});assert.match(nothing,/0\sFCFA/);
 });
 test("cashier home in French",()=>{
  const html=cashier(base,"fr");
  assert.match(html,/Encaisser le suivant/);assert.match(html,/À encaisser, par catégorie/);assert.match(html,/18\s000\sFCFA/);
  assert.doesNotMatch(html,/Take next payment|Quick actions|Latest receipts/);
+ assert.match(html,/data-finance-card="receipts"[\s\S]*Espèces/);assert.doesNotMatch(html,/>Cash</);
 });
 // Added 2026-12-13 (side-by-side check against the drawing): six quick actions, the last "Print a report" opening the cashier's drawn Reports page.
 test("cashier home: the drawn quick actions the cashier may use (five: Cover & permission is not in the cashier menu, W4 18 Dec), Print a report last, opening the drawn Reports page",()=>{
@@ -105,12 +111,13 @@ test("insurance officer home: claims blocks only; says insurance is off when M20
  assert.match(html,/Insurance is not switched on/);
 });
 test("finance manager home: needs attention, approvals waiting, money held from class 5 accounts only",()=>{
- const src={...cur,payments,refunds:R([{refundId:"r1",amountMinor:2000,currency:"XAF",requestedBy:"x"}]),discounts:R([]),debt:R({items:[]}),expenses:R({items:[{totalMinor:304500,currency:"XAF",dueDate:"2026-12-01"}]}),
+ const src={...cur,payments,totals,refunds:R([{refundId:"r1",amountMinor:2000,currency:"XAF",requestedBy:"x"}]),discounts:R([]),debt:R({items:[]}),expenses:R({items:[{totalMinor:304500,currency:"XAF",dueDate:"2026-12-01"}]}),
   reconciliations:R({items:[{status:"OPEN"}]}),shifts:R([]),trial:R([{accountCode:"5711",name:"Cash",debitMinor:5000,creditMinor:0,currency:"XAF"},{accountCode:"4111",name:"Patients",debitMinor:9000,creditMinor:0,currency:"XAF"}]),
-  disputes:R([{status:"OPEN"}]),tariffs:R([{status:"DRAFT"}]),serviceTariffs:R([]),claims:{phase:"off"},auths:{phase:"off"}};
+  disputes:R([{status:"OPEN"}]),tariffs:R({items:[{status:"DRAFT"}],total:1}),serviceTariffs:R({items:[],total:0}),claims:{phase:"off"},auths:{phase:"off"}};
  const html=renderToStaticMarkup(React.createElement(FinanceManagerHomeView,{lang:"fr",statuses:{M19:"available"},now:NOW,src,refresh(){}}));
  assert.match(html,/À traiter : 1 facture contestée/);assert.match(html,/Remboursement/);assert.match(html,/1 en retard/);
  assert.match(html,/5711 Cash/);assert.doesNotMatch(html,/4111 Patients/);
+ assert.match(html,/1\s250\s000\sFCFA/,"the day is the service's own sum");assert.match(html,/700\s000\sFCFA/,"and so is each of the seven days");
  for(const k of ['data-finance-card="decision"','data-finance-card="closing"','data-finance-chart="received7"','data-finance-chart="held"','data-finance-card="receipts"'])assert.match(html,new RegExp(k));
 });
 test("the billing homes are wired only from the finance branch of the office home, and the drawn home is the whole home",()=>{
@@ -148,13 +155,13 @@ test("cashier, billing officer and finance manager sidebars are the drawn ones, 
  const nav=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/role-nav.json"),"utf8"));
  const like=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/job-nav.json"),"utf8")).like;
  const shell=readFileSync(path.join(root,"apps/web/components/app-shell/AppShell.tsx"),"utf8");
- const icons=shell.match(/const DRAWN_ICONS:Record<string,LucideIcon>=\{([^}]*)\}/)[1].split(",").map(x=>x.split(":")[0].trim());
+ const icons=shell.match(/const DRAWN_ICONS:Record<string,LucideIcon>=\{([^}]*)\}/)[1].split(",").map(x=>x.split(":")[0].trim()).concat(readFileSync(path.join(root,"apps/web/components/app-shell/drawn-icons.mjs"),"utf8").match(/MORE_DRAWN_ICONS=Object\.freeze\(\{([^}]*)\}/)[1].split(",").map(x=>x.split(":")[0].trim()));
  // Updated 2026-12-13 (exact pass): Stock requests is drawn below Help ("after", as on the other drawn menus); Price list, Reports, Help and
  // Stock requests open the drawn billing pages.
  const plan={R25:[["Cashier",["Cashier desk","Receipts & refunds","My shift","Check a document","Price list","Reports","Help"]]],
   R26:[["Billing",["Patient accounts","Charges","Invoices","Price list","Reports","Help"]]],
   "JOB-FINANCEMANAGER":[["Finance",["Approvals"]],["Insurance",["Cover & permission","My shift","Receipts & refunds","Price list","Invoices","Claims","Insurers & rules"]],
-   ["Books",["Ledger","Expenses","Bank reconciliation","Reports","Billing setup","Help"]]]};
+   ["Books",["Ledger","Expenses","Bank reconciliation","Reports","Former system records","Billing setup","Help"]]]};
  const B="/workforce/billing/billing-account?tab=";
  assert.equal(like["JOB-CASHIER"],"R25");assert.equal(like["JOB-BILLINGANDINSURANCEOFFICER"],"R26");
  for(const [key,sections] of Object.entries(plan)){
@@ -172,102 +179,16 @@ test("cashier, billing officer and finance manager sidebars are the drawn ones, 
   }
  }
 });
-test("billing pages carry the drawn page names and the line under them, in English and French",()=>{
- const b=path.join(root,"apps/web/components/billing-and-cashier");
- const {drawnHead}=load(path.join(b,"drawn-heads.ts"));
- assert.equal(drawnHead("S04","en").title,"Cashier desk");assert.equal(drawnHead("S04","fr").title,"Caisse");
- assert.equal(drawnHead("S06","en").title,"Receipts & refunds");assert.equal(drawnHead("verify","en").title,"Check a document");
- // Updated 2026-12-13 (exact pass): Price list and Billing setup are two drawn pages (the finance manager's menu has both).
- assert.equal(drawnHead("prices","en").title,"Price list");assert.equal(drawnHead("prices","fr").title,"Liste des prix");
- assert.equal(drawnHead("setup","en").title,"Billing setup");
- assert.equal(drawnHead("reports","en").title,"Reports");assert.equal(drawnHead("help","en").sub,"How to do the common tasks");assert.equal(drawnHead("stock","fr").title,"Demandes de stock");
- assert.match(drawnHead("ledger","en").sub,/never edited/);
- const bench=readFileSync(path.join(b,"BillingWorkbench.tsx"),"utf8");
- assert.match(bench,/<div className=\{drawn\.head\} data-drawn-head>/);
- assert.match(readFileSync(path.join(b,"ExpensesReconciliationScreen.tsx"),"utf8"),/v === "reconciliation"/,"Bank reconciliation opens the reconciliation view");
-});
-
-test("drawn billing screens: drawn classes sit alongside the existing ones, tokens only, payments stay add-only",()=>{
- const b=path.join(root,"apps/web/components/billing-and-cashier");
- const css=readFileSync(path.join(b,"drawn.module.css"),"utf8").replace(/\/\*[\s\S]*?\*\//g,"");
- assert.doesNotMatch(css,/#[0-9a-fA-F]{3,8}\b|gradient|box-shadow/);
- const read=f=>readFileSync(path.join(b,f),"utf8");
- for(const f of ["ExpensesReconciliationScreen.tsx","PatientFoliosScreen.tsx","ApprovalsScreen.tsx","PrintPreview.tsx","ConsultationFeeQueue.tsx","Screens.tsx"])
-  assert.match(read(f),/import drawn from "\.\/drawn(\.module\.css|-classes)";/,f);
- // the journal fix stays: journal lines are read through the shared helper
- assert.match(read("ExpensesReconciliationScreen.tsx"),/journalItems, netOnAccount, toJournalEntry/);
- // Expenses and Bank reconciliation are separate drawn pages: no sub-view strip; the forms open from the drawn "New bill" and "New" buttons
- const exp=read("ExpensesReconciliationScreen.tsx");
- assert.doesNotMatch(exp,/role="tablist"/);
- assert.match(exp,/\{newBill && \(/);assert.match(exp,/\{newRec && \(/);
- // nothing that existed disappeared: the aging detail tables and every bill action stay
- for(const id of ["ar-aging-t","ap-aging-t","exp-new-t","rec-new-t"])assert.ok(exp.includes(id),id);
- for(const a of ["expenses/${e.expenseId}/approve","print/expenses/","expenses/${payDlg.expenseId}/pay","reconciliations/${closeDlg.reconciliationId}/close"])assert.ok(exp.includes(a),a);
- // a copy after the first carries the drawn DUPLICATE mark over the stored paper, and the paper width is a preview choice
- const pv=read("PrintPreview.tsx");
- assert.match(pv,/doc\.duplicate&&<div className=\{drawn\.pvMark\} aria-hidden="true">/);
- assert.match(pv,/const PAPERS=\["A4","A5","80mm"\]/);
- // no edit or delete of a payment was added
- assert.doesNotMatch(read("Screens.tsx"),/"(PUT|PATCH|DELETE)","payments\//);
-});
-test("drawn page bodies: one list card per page, the drawn charts read real endpoints, and a chart without data says it is not built",()=>{
- const b=path.join(root,"apps/web/components/billing-and-cashier");const read=f=>readFileSync(path.join(b,f),"utf8");
- const kit=read("DrawnKit.tsx");
- for(const part of ["export function DList","export function DBars","export function DRing","export function NotBuilt"])assert.ok(kit.includes(part),part);
- // Approvals: discounts and refunds in one drawn list with state chips; the discount decision stays a second-person action
- const ap=read("ApprovalsScreen.tsx");
- assert.match(ap,/<DList id="approvals"/);assert.match(ap,/charges\/" \+ dlg\.row\.chargeId \+ "\/discount\/decision"/);assert.match(ap,/payments", \{signal: s, query: \{status: "UNKNOWN_PENDING_LOOKUP"\}\}/);
- assert.match(ap,/<NotBuilt text=\{x\.creditNotBuilt\}/);
- // the deposits-touched screens only gain one mounted insight each (DrawnInsights.tsx), so the deposit work is untouched
- const sc=read("Screens.tsx");
- for(const i of ["AccountsInsight","ChargesInsight","InvoicesInsight","ReceiptsInsight","ShiftInsight"])assert.equal((sc.match(new RegExp("<"+i+"/>","g"))||[]).length,1,i);
- const ins=read("DrawnInsights.tsx");
- assert.doesNotMatch(ins,/"(POST|PUT|PATCH|DELETE)"/,"the insights only read");
- assert.match(ins,/never add two currencies together|never adds? two currencies/);
- // insurance pages: drawn names, restricted-module note, the workflow pages kept as tabs of the drawn page
- // the drawn list and form bodies of the Screens.tsx pages: search and state chips with counts, person cells, forms behind the drawn buttons
- assert.match(sc,/<DFilter label=\{t\("s01\.list"\)\}/);assert.match(sc,/<DFilter label=\{t\("s03\.list"\)\}/);assert.match(sc,/<DFilter label=\{dw\.receipts\}/);
- assert.match(sc,/\{openForm&&<>\r?\n  <section className=\{styles\.panel\} aria-labelledby="s01-open">/,"Open account opens the form");
- assert.match(sc,/<HeadActions><button type="button" className="button-primary" aria-expanded=\{openForm\}/,"Open account is a drawn head action");
- assert.match(sc,/onClick=\{\(\)=>flow\.go\("folios"\)\}><BedDouble aria-hidden="true"\/>\{dw\.chargeWardDays\}/);
- // accounts and invoices: the chips set the service's state filter, the list is read a page at a time with "Load more", and no chip claims a total the page has not read
- assert.match(sc,/call\("GET","accounts",\{signal:s,query:\{status:status\|\|undefined,limit:accLimit\}\}\)/);
- assert.match(sc,/call\("GET","invoices",\{signal:s,query:\{status:status\|\|undefined,limit:invLimit\}\}\)/);
- assert.equal((sc.match(/<LoadMore /g)||[]).length,2);assert.doesNotMatch(sc,/count:\((accounts|list)\.data/);
- assert.match(kit,/\{c\.count!==undefined&&<em>/);assert.match(kit,/"Afficher plus":"Load more"/);
- assert.match(sc,/<h2 id="s04-u">\{dw\.whoWaiting\}<\/h2>/);assert.match(sc,/\{label\}<em>\{count\}<\/em>/);assert.match(sc,/title=\{dw\.toCollect\}/);
- assert.match(sc,/<details className=\{drawn\.more\}><summary>\{dw\.chargeLists\}<\/summary><CaptureLists\/><\/details>/,"the charge lists stay reachable on the desk");
- assert.equal((sc.match(/<CaptureLists\/>/g)||[]).length,2,"Charges shows the two lists first, as drawn");
- assert.match(sc,/<h2 className=\{drawn\.listTitle\} id="s07-l">\{dw\.earlierShifts\}<\/h2>/);assert.match(sc,/\{noOpenShift&&<DNote tone="warn"/);
- assert.doesNotMatch(sc,/export function PriceList\(\)/,"the old Price list was deleted (owner order 13 Dec 2026)");assert.match(sc,/<DTabs label=\{t\("setup\.kind"\)\}/);
- // nothing the screens could do disappeared: every write they sent is still there
- for(const w of ['"POST","accounts"','"POST","charges"','"POST","shifts"','payments/"+pay+"/refunds','print/daily-reports','invoices/"+sel+"/issue','folios/${r.accountId}/interim-bill',
-  'call("POST",configPath(kind),{body})','${configPath(dlg!.kind)}/${encodeURIComponent(dlg!.key)}/${dlg!.op}','"print/shifts/"+printId','ModuleSettingsPanel base="/api/billing-and-cashier/proxy/settings"'])assert.ok(sc.includes(w),w);
- const m20=readFileSync(path.join(root,"apps/web/components/insurance/InsuranceWorkbench.tsx"),"utf8");
- assert.match(m20,/Cover & permission/);assert.match(m20,/Couverture et accord/);assert.match(m20,/className=\{drawn\.tabs\}/);
-});
-
-// Exact pass (13 Dec 2026): the deviations of the first drafts are gone. No tab strip under a drawn sidebar; drawn head actions; every list in
-// table.list-rows; the drawn Price list, Billing setup, Reports, Help and Stock requests pages; the drawn words in the billing dictionary.
-test("exact pass: no strip under a drawn sidebar, drawn head actions, the drawn pages, list-rows everywhere, words in the dictionary",()=>{
- const b=path.join(root,"apps/web/components/billing-and-cashier");const read=f=>readFileSync(path.join(b,f),"utf8");
- const bench=read("BillingWorkbench.tsx"),sc=read("Screens.tsx"),pages=read("DrawnPages.tsx"),kit=read("DrawnKit.tsx");
- assert.match(bench,/const strip=drawnMenu\?\[\]:TABS\.filter\(x=>!DRAWN_ONLY\.includes\(x\)/,"the drawing has no tab strip");
- assert.match(bench,/<div className=\{drawn\.acts\} ref=\{setActs\} data-drawn-actions\/>/);assert.match(bench,/<HeadSlot\.Provider value=\{acts\}>/);
- assert.match(bench,/\{tab==="S05"&&<><S05\/>\{drawnMenu&&tabAllowed\("S06",perms\)&&<S06\/>\}<\/>\}/,"refunds follow the receipts on the drawn page");
- for(const x of ["<PriceList/>","<ReportsScreen/>","<HelpScreen/>","<StockRequestsScreen/>"])assert.ok(!bench.includes(x),x+" deleted by owner order");
+// The drawn billing pages themselves are checked in tests/cx_pages.test.mjs and tests/m19_billing_frontend.test.mjs.
+test("billing pages carry the drawn page names, documents come first in Reports, and stock requests are the department's own",()=>{
+ const b=path.join(root,"apps/web/components/billing-and-cashier");const read=f=>readFileSync(path.join(b,f),"utf8");const pages=read("DrawnPages.tsx");
+ for(const [f,name] of [["CashierDesk","Cashier desk"],["ReceiptsRefunds","Receipts & refunds"],["CheckDocument","Check a document"],["PriceListPage","Price list"],["Setup","Billing setup"],["Reports","Reports"],["Accounts","Patient accounts"],["Accounts","Invoices"],["Books","Bank reconciliation"]])
+  assert.ok(read("cx/"+f+".tsx").includes('w("'+name+'")'),name);
  assert.match(read("../app-shell/ShellControls.tsx"),/export const DrawnSidebar=createContext\(false\)/);
- assert.match(read("../app-shell/AppShell.tsx"),/<DrawnSidebar\.Provider value=\{!!drawn\}>/);
- assert.match(kit,/export function HeadActions/);assert.match(kit,/createPortal\(children,el\)/);
- // every table of these pages is the one list design (S02 account charges, invoice lines, refunds, deposit refunds, shifts, receipts, setup, prices)
- assert.doesNotMatch(sc,/className=\{styles\.table\}/);assert.ok((sc.match(/<table className="list-rows">/g)||[]).length>=12);
- assert.doesNotMatch(sc,/const DRAWN_WORDS/);
+ assert.match(read("../app-shell/AppShell.tsx"),/<DrawnSidebar\.Provider value=\{state\.signedIn\}>/);
  const i18n=readFileSync(path.join(root,"apps/web/lib/billing-and-cashier/i18n.ts"),"utf8");
  const keys=lang=>[...i18n.split("const fr")[lang==="en"?0:1].matchAll(/"(dw\.[^"]+)":/g)].map(m=>m[1]).sort();
- assert.deepEqual(keys("fr"),keys("en"));for(const k of sc.match(/dw\.[a-zA-Z]+/g).filter(k=>k!=="dw."))assert.ok(keys("en").includes(k),k);
- // Price list: the drawn page is cx/PriceListPage.tsx (tests/cx_pages.test.mjs).
- // Billing setup: the drawn tabs and sections
- assert.match(sc,/\["tender-types","waysToPay"\]/);for(const k of ["servicesAuto","templates","moduleSettings"])assert.ok(sc.includes("dw."+k),k);
+ assert.deepEqual(keys("fr"),keys("en"));
  // Reports: documents first, then issued documents, then the charts; nothing is drawn from an example
  const rp=read("cx/Reports.tsx");const order=["Documents to preview and print","Issued documents and reprints","Charts and figures"].map(x=>rp.indexOf('w("'+x+'")'));assert.ok(order.every(x=>x>0));assert.deepEqual([...order].sort((a,c)=>a-c),order);
  assert.doesNotMatch(pages,/"(POST|PUT|PATCH|DELETE)"/,"the drawn pages only read");

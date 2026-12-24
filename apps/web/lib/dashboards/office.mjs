@@ -35,7 +35,6 @@ export function dayWindow(now=new Date(),timeZone){
  return {start,end,from:iso(start),to:iso(end)};
 }
 const time=v=>{const t=typeof v==="string"?Date.parse(v):NaN;return Number.isFinite(t)?t:null;};
-const isToday=(v,now)=>{const t=time(v),w=dayWindow(now);return t!==null&&t>=w.start.getTime()&&t<w.end.getTime();};
 const todayDate=now=>{const p=n=>String(n).padStart(2,"0");return now.getFullYear()+"-"+p(now.getMonth()+1)+"-"+p(now.getDate());};
 
 // ------------------------------------------------------------------ reads
@@ -139,6 +138,7 @@ const FINANCE={
   {id:"patientDebt",module:"M19",url:()=>"/api/billing-and-cashier/proxy/worklists/patient-debt",quiet:true},
   {id:"invoices",module:"M19",url:()=>"/api/billing-and-cashier/proxy/invoices?status=ISSUED&limit=100"},
   {id:"payments",module:"M19",url:()=>"/api/billing-and-cashier/proxy/payments"},
+  {id:"totals",module:"M19",url:()=>"/api/billing-and-cashier/proxy/payments/totals?days=1"},
   {id:"disputes",module:"M19",url:()=>"/api/billing-and-cashier/proxy/disputes"},
   {id:"refunds",module:"M19",url:()=>"/api/billing-and-cashier/proxy/refunds?status=REQUESTED"},
   {id:"claims",module:"M20",url:()=>"/api/insurance/proxy/claims?limit=100"},
@@ -161,8 +161,9 @@ const FINANCE={
   {id:"inpatientWip",from:["patientDebt"],target:"M19-S01",query:"tab=folios",label:L("Inpatient WIP debt (4181)","Encours hospitalisés (4181)"),value:(d,ctx)=>{const l=items(d,"patientDebt").filter(r=>r?.isAdmitted===true);const wip=moneyText(sumByCurrency(l,"unbilledWipMinor"),ctx);const net=moneyText(sumByCurrency(l,"netPayableMinor"),ctx);const open=l.filter(r=>r?.cleared!==true&&(n(r?.netPayableMinor)??0)>0).length;
    return {value:wip??l.length,tone:open?"warning":undefined,badge:open?L(open+" uncleared",open+" non soldés"):undefined,hint:L(l.length+" admitted"+(net?" · Net payable: "+net:""),l.length+" hospitalisés"+(net?" · Net à payer : "+net:""))[ctx.lang]};}},
   {id:"open",from:["invoices"],target:"M19-S03",label:L("Open invoices","Factures ouvertes"),value:(d,ctx)=>{const l=items(d,"invoices");return {value:l.length,more:l.length>=100,hint:moneyText(sumByCurrency(l,"patientDueMinor"),ctx)?L("Patient balance due: ","Reste dû par les patients : ")[ctx.lang]+moneyText(sumByCurrency(l,"patientDueMinor"),ctx):undefined};}},
-  {id:"paid",from:["payments"],target:"M19-S04",label:L("Payments today","Paiements du jour"),value:(d,ctx)=>{const l=items(d,"payments").filter(r=>r.status==="CONFIRMED"&&isToday(r.createdAt,ctx.now));const all=items(d,"payments");
-   return {value:l.length,more:all.length>=200&&isToday(all[all.length-1]?.createdAt,ctx.now),hint:moneyText(sumByCurrency(l,"amountMinor"),ctx)?L("Collected: ","Encaissé : ")[ctx.lang]+moneyText(sumByCurrency(l,"amountMinor"),ctx):undefined};}},
+  // Added up by the service over the hospital's whole day; the list of payments stops at 200.
+  {id:"paid",from:["totals"],target:"M19-S04",label:L("Payments today","Paiements du jour"),value:(d,ctx)=>{const l=items(d,"totals","currencies"),money=moneyText(sumByCurrency(l,"todayMinor"),ctx);
+   return {value:l.reduce((s,r)=>s+(n(r.todayReceipts)??0),0),hint:money?L("Collected: ","Encaissé : ")[ctx.lang]+money:undefined};}},
   {id:"disputes",from:["disputes"],target:"M19-S03",label:L("Open disputes","Contestations ouvertes"),value:d=>{const v=items(d,"disputes").filter(is("OPEN")).length;return {value:v,tone:v?"urgent":undefined,badge:v?L("Resolve","À traiter"):undefined};}},
   {id:"refunds",from:["refunds"],target:"M19-S06",label:L("Refunds awaiting a decision","Remboursements à décider"),value:d=>({value:items(d,"refunds").length})},
   {id:"claims",from:["claims"],target:"M20-S05",label:L("Claims awaiting the payer","Demandes en attente de l’assureur"),value:d=>({value:items(d,"claims").filter(is("SUBMITTED","APPEALED")).length,more:items(d,"claims").length>=100})},
@@ -330,7 +331,7 @@ const MANAGEMENT={
   {id:"census",module:"M04",url:()=>"/api/beds/proxy/census"},
   {id:"flow",module:"M04",url:()=>"/api/beds/proxy/throughput/1"},
   {id:"currencies",module:"M19",url:()=>"/api/billing-and-cashier/proxy/config/currencies",quiet:true},
-  {id:"payments",module:"M19",url:()=>"/api/billing-and-cashier/proxy/payments"},
+  {id:"totals",module:"M19",url:()=>"/api/billing-and-cashier/proxy/payments/totals?days=1"},
   {id:"invoices",module:"M19",url:()=>"/api/billing-and-cashier/proxy/invoices?status=ISSUED&limit=100"},
   {id:"indicators",module:"M28",url:()=>"/api/analytics/proxy/dashboard"},
   {id:"incidents",module:"M40",url:()=>"/api/reliability/proxy/incidents?size=25"},
@@ -349,8 +350,8 @@ const MANAGEMENT={
   {id:"admissions",from:["flow"],target:"M04-S01",label:L("Admissions, last 24 hours","Admissions, dernières 24 heures"),value:d=>{const f=at(d,"flow").facility;return f?{value:n(f.admissions)??0}:null;}},
   {id:"discharges",from:["flow"],target:"M04-S06",label:L("Discharges, last 24 hours","Sorties, dernières 24 heures"),value:(d,ctx)=>{const f=at(d,"flow").facility;if(!f)return null;
    return {value:n(f.discharged)??0,hint:L("Deaths: "+(n(f.deceased)??0)+" · transfers out: "+(n(f.transfersOut)??0),"Décès : "+(n(f.deceased)??0)+" · transferts sortants : "+(n(f.transfersOut)??0))[ctx.lang]};}},
-  {id:"collected",from:["payments"],target:"M28-S03",label:L("Collected today","Encaissé aujourd’hui"),value:(d,ctx)=>{const l=items(d,"payments").filter(r=>r.status==="CONFIRMED"&&isToday(r.createdAt,ctx.now));
-   return {value:moneyText(sumByCurrency(l,"amountMinor"),ctx)??"0",hint:L(l.length+" payments",l.length+" paiements")[ctx.lang]};}},
+  {id:"collected",from:["totals"],target:"M28-S03",label:L("Collected today","Encaissé aujourd’hui"),value:(d,ctx)=>{const l=items(d,"totals","currencies"),c=l.reduce((s,r)=>s+(n(r.todayReceipts)??0),0);
+   return {value:moneyText(sumByCurrency(l,"todayMinor"),ctx)??"0",hint:L(c+" payments",c+" paiements")[ctx.lang]};}},
   {id:"receivable",from:["invoices"],target:"M28-S03",label:L("Outstanding on open invoices","Reste dû sur factures ouvertes"),value:(d,ctx)=>{const l=items(d,"invoices");return {value:moneyText(sumByCurrency(l,"patientDueMinor"),ctx)??"0",more:l.length>=100,hint:L(l.length+" open invoices",l.length+" factures ouvertes")[ctx.lang]};}},
   incidentsTile,
  ],

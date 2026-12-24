@@ -21,7 +21,7 @@ This folder is that starting point. It holds three pages:
 One workflow: a patient arrives at triage, the nurse signs the assessment and sends the patient to a doctor, the patient appears in the doctor's queue, the doctor calls the patient, starts the consultation, writes a note and finishes.
 
 <!-- BEGIN GENERATED: contract -->
-Contract file: [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json). Contract version 1.6.0, OpenAPI 3.1.0, 18 operations. Reference page: [triage-to-consultation.md](triage-to-consultation.md).
+Contract file: [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json). Contract version 1.7.0, OpenAPI 3.1.0, 19 operations. Reference page: [triage-to-consultation.md](triage-to-consultation.md).
 <!-- END GENERATED: contract -->
 
 "Contract-backed" has a precise meaning here:
@@ -44,14 +44,16 @@ Limits you should know:
 The files below also sit in `contracts/openapi`. Some have their own tests against source code. None has been checked against recorded exchanges of a running service, and none is documented in this folder. Treat each one as a design document until it is brought to the standard of the workflow above. The folder's own note is [`contracts/openapi/README.md`](../../contracts/openapi/README.md).
 
 <!-- BEGIN GENERATED: contracts -->
-117 other contract files are in `contracts/openapi`: 117 written as OpenAPI 3.1.0.
+127 other contract files are in `contracts/openapi`: 127 written as OpenAPI 3.1.0.
 
 | File | OpenAPI | Contract version |
 |---|---|---|
 | [`medicuria-appointments-quarantine.yaml`](../../contracts/openapi/medicuria-appointments-quarantine.yaml) | 3.1.0 | 0.30.0-quarantine |
-| [`medicuria-clinical-death-confirmations-v1.json`](../../contracts/openapi/medicuria-clinical-death-confirmations-v1.json) | 3.1.0 | 1.1.0 |
+| [`medicuria-clinical-death-confirmations-v1.json`](../../contracts/openapi/medicuria-clinical-death-confirmations-v1.json) | 3.1.0 | 1.2.0 |
+| [`medicuria-clinical-hand-offs-v1.json`](../../contracts/openapi/medicuria-clinical-hand-offs-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-clinical-order-search-v1.json`](../../contracts/openapi/medicuria-clinical-order-search-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-clinical-portal-consent-events-v1.yaml`](../../contracts/openapi/medicuria-clinical-portal-consent-events-v1.yaml) | 3.1.0 | 1.0.0 |
+| [`medicuria-clinical-restricted-records-v1.json`](../../contracts/openapi/medicuria-clinical-restricted-records-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-clinical-staff-session-v1.json`](../../contracts/openapi/medicuria-clinical-staff-session-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-clinical-workflow-rules-v1.json`](../../contracts/openapi/medicuria-clinical-workflow-rules-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-consultation-point-places-v1.json`](../../contracts/openapi/medicuria-consultation-point-places-v1.json) | 3.1.0 | 1.1.0 |
@@ -66,9 +68,9 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m02-follow-ups-v1.yaml`](../../contracts/openapi/medicuria-m02-follow-ups-v1.yaml) | 3.1.0 | 1.1.0 |
 | [`medicuria-m02-scheduling-v1.yaml`](../../contracts/openapi/medicuria-m02-scheduling-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m03-acuity-policy-v1.yaml`](../../contracts/openapi/medicuria-m03-acuity-policy-v1.yaml) | 3.1.0 | 0.1.0 |
-| [`medicuria-m03-arrival-identify-v1.yaml`](../../contracts/openapi/medicuria-m03-arrival-identify-v1.yaml) | 3.1.0 | 1.5.0 |
+| [`medicuria-m03-arrival-identify-v1.yaml`](../../contracts/openapi/medicuria-m03-arrival-identify-v1.yaml) | 3.1.0 | 1.6.0 |
 | [`medicuria-m03-doctor-home-v1.json`](../../contracts/openapi/medicuria-m03-doctor-home-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-m03-emergency-case-events-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-case-events-v1.yaml) | 3.1.0 | 1.1.0 |
+| [`medicuria-m03-emergency-case-events-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-case-events-v1.yaml) | 3.1.0 | 1.2.0 |
 | [`medicuria-m03-emergency-intake-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-intake-v1.yaml) | 3.1.0 | 0.1.0 |
 | [`medicuria-m03-emergency-pre-alerts-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-pre-alerts-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m03-emergency-resuscitation-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-resuscitation-v1.yaml) | 3.1.0 | 1.0.0 |
@@ -77,11 +79,11 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m03-triage-restricted-v1.yaml`](../../contracts/openapi/medicuria-m03-triage-restricted-v1.yaml) | 3.1.0 | 0.58.0 |
 | [`medicuria-m04-adt-workflow-v1.json`](../../contracts/openapi/medicuria-m04-adt-workflow-v1.json) | 3.1.0 | 1.2.0 |
 | [`medicuria-m04-bed-occupancy-v1.json`](../../contracts/openapi/medicuria-m04-bed-occupancy-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-m04-encounter-worklist-v1.json`](../../contracts/openapi/medicuria-m04-encounter-worklist-v1.json) | 3.1.0 | 1.1.0 |
+| [`medicuria-m04-encounter-worklist-v1.json`](../../contracts/openapi/medicuria-m04-encounter-worklist-v1.json) | 3.1.0 | 1.2.0 |
 | [`medicuria-m04-transfer-details-v1.json`](../../contracts/openapi/medicuria-m04-transfer-details-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m040506-restricted-v1.json`](../../contracts/openapi/medicuria-m040506-restricted-v1.json) | 3.1.0 | 0.62.0 |
 | [`medicuria-m05-attachments-authority-v1.json`](../../contracts/openapi/medicuria-m05-attachments-authority-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-m05-consultation-summary-v1.json`](../../contracts/openapi/medicuria-m05-consultation-summary-v1.json) | 3.1.0 | 1.0.0 |
+| [`medicuria-m05-consultation-summary-v1.json`](../../contracts/openapi/medicuria-m05-consultation-summary-v1.json) | 3.1.0 | 1.1.0 |
 | [`medicuria-m05-diagnoses-v1.json`](../../contracts/openapi/medicuria-m05-diagnoses-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m05-doctor-desk-v1.json`](../../contracts/openapi/medicuria-m05-doctor-desk-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m05-note-signature-worklist-v1.json`](../../contracts/openapi/medicuria-m05-note-signature-worklist-v1.json) | 3.1.0 | 1.1.0 |
@@ -90,23 +92,27 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m06-observation-governance-v1.json`](../../contracts/openapi/medicuria-m06-observation-governance-v1.json) | 3.1.0 | 0.1.0 |
 | [`medicuria-m07-allergies-v1.json`](../../contracts/openapi/medicuria-m07-allergies-v1.json) | 3.1.0 | 1.1.0 |
 | [`medicuria-m08-medication-v1.json`](../../contracts/openapi/medicuria-m08-medication-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-m08-pharmacy-prescription-v1.yaml`](../../contracts/openapi/medicuria-m08-pharmacy-prescription-v1.yaml) | 3.1.0 | 1.0.0 |
+| [`medicuria-m08-pharmacy-prescription-v1.yaml`](../../contracts/openapi/medicuria-m08-pharmacy-prescription-v1.yaml) | 3.1.0 | 1.1.0 |
 | [`medicuria-m09-medication-administration-v1.json`](../../contracts/openapi/medicuria-m09-medication-administration-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m10-nursing-v1.json`](../../contracts/openapi/medicuria-m10-nursing-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m11-laboratory-v1.json`](../../contracts/openapi/medicuria-m11-laboratory-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m12-imaging-v1.json`](../../contracts/openapi/medicuria-m12-imaging-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m13-pharmacy-admin-requests-v1.yaml`](../../contracts/openapi/medicuria-m13-pharmacy-admin-requests-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m13-pharmacy-medicine-reference-v1.yaml`](../../contracts/openapi/medicuria-m13-pharmacy-medicine-reference-v1.yaml) | 3.1.0 | 1.0.0 |
+| [`medicuria-m13-pharmacy-order-deliveries-v1.yaml`](../../contracts/openapi/medicuria-m13-pharmacy-order-deliveries-v1.yaml) | 3.1.0 | 1.0.0 |
+| [`medicuria-m13-pharmacy-supplier-follow-up-v1.yaml`](../../contracts/openapi/medicuria-m13-pharmacy-supplier-follow-up-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m13-pharmacy-v1.json`](../../contracts/openapi/medicuria-m13-pharmacy-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m14-case-records-v1.json`](../../contracts/openapi/medicuria-m14-case-records-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-m14-cases-list-v1.json`](../../contracts/openapi/medicuria-m14-cases-list-v1.json) | 3.1.0 | 1.2.0 |
+| [`medicuria-m14-cases-list-v1.json`](../../contracts/openapi/medicuria-m14-cases-list-v1.json) | 3.1.0 | 1.3.0 |
 | [`medicuria-m14-cssd-v1.json`](../../contracts/openapi/medicuria-m14-cssd-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m14-drawn-rules-v1.json`](../../contracts/openapi/medicuria-m14-drawn-rules-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m14-periop-v1.json`](../../contracts/openapi/medicuria-m14-periop-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m14-recovery-handover-v1.json`](../../contracts/openapi/medicuria-m14-recovery-handover-v1.json) | 3.1.0 | 1.0.0 |
+| [`medicuria-m14-ward-links-v1.json`](../../contracts/openapi/medicuria-m14-ward-links-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m16-referrals-v1.yaml`](../../contracts/openapi/medicuria-m16-referrals-v1.yaml) | 3.1.0 | 1.2.0 |
 | [`medicuria-m18-portal-admin-v1.yaml`](../../contracts/openapi/medicuria-m18-portal-admin-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m18-portal-care-family-v1.yaml`](../../contracts/openapi/medicuria-m18-portal-care-family-v1.yaml) | 3.1.0 | 1.0.0 |
+| [`medicuria-m18-portal-death-marks-v1.yaml`](../../contracts/openapi/medicuria-m18-portal-death-marks-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m18-portal-releases-v1.yaml`](../../contracts/openapi/medicuria-m18-portal-releases-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m20-insurance-v1.json`](../../contracts/openapi/medicuria-m20-insurance-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m21-procurement-code-governance-routes-v1.json`](../../contracts/openapi/medicuria-m21-procurement-code-governance-routes-v1.json) | 3.1.0 | 0.1.0-route-parity |
@@ -115,6 +121,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m21-procurement-routes-v1.json`](../../contracts/openapi/medicuria-m21-procurement-routes-v1.json) | 3.1.0 | 0.1.0-route-parity |
 | [`medicuria-m23-maintenance-v1.yaml`](../../contracts/openapi/medicuria-m23-maintenance-v1.yaml) | 3.1.0 | 1.0.0-draft |
 | [`medicuria-m24-hr-v1.yaml`](../../contracts/openapi/medicuria-m24-hr-v1.yaml) | 3.1.0 | 1.0.0 |
+| [`medicuria-m24-leaving-v1.yaml`](../../contracts/openapi/medicuria-m24-leaving-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m24-self-requests-v1.json`](../../contracts/openapi/medicuria-m24-self-requests-v1.json) | 3.1.0 | 1.1.0 |
 | [`medicuria-m26-nutrition-v1.yaml`](../../contracts/openapi/medicuria-m26-nutrition-v1.yaml) | 3.1.0 | 1.1.0 |
 | [`medicuria-m27-mortuary-registers-v1.yaml`](../../contracts/openapi/medicuria-m27-mortuary-registers-v1.yaml) | 3.1.0 | 1.0.0 |
@@ -124,7 +131,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m29-public-hospital-identity-v1.yaml`](../../contracts/openapi/medicuria-m29-public-hospital-identity-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m30-content-v1.yaml`](../../contracts/openapi/medicuria-m30-content-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m32-privacy-v1.yaml`](../../contracts/openapi/medicuria-m32-privacy-v1.yaml) | 3.1.0 | 1.0.0 |
-| [`medicuria-m34-audit-v1.yaml`](../../contracts/openapi/medicuria-m34-audit-v1.yaml) | 3.1.0 | 1.1.0 |
+| [`medicuria-m34-audit-v1.yaml`](../../contracts/openapi/medicuria-m34-audit-v1.yaml) | 3.1.0 | 1.2.0 |
 | [`medicuria-m35-integrations-v1.yaml`](../../contracts/openapi/medicuria-m35-integrations-v1.yaml) | 3.1.0 | 1.1.0 |
 | [`medicuria-m37-notification-delivery-v1.json`](../../contracts/openapi/medicuria-m37-notification-delivery-v1.json) | 3.1.0 | 1.0.0-m37 |
 | [`medicuria-m37-portal-consent-feed-v1.yaml`](../../contracts/openapi/medicuria-m37-portal-consent-feed-v1.yaml) | 3.1.0 | 1.0.0 |
@@ -132,16 +139,17 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m39-fleet-v1.yaml`](../../contracts/openapi/medicuria-m39-fleet-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m40-reliability-v1.yaml`](../../contracts/openapi/medicuria-m40-reliability-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m40-support-requests-v1.json`](../../contracts/openapi/medicuria-m40-support-requests-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-maternity-v1.json`](../../contracts/openapi/medicuria-maternity-v1.json) | 3.1.0 | 1.0.0 |
+| [`medicuria-maternity-v1.json`](../../contracts/openapi/medicuria-maternity-v1.json) | 3.1.0 | 1.2.0 |
 | [`medicuria-ohn-exchange-v1.yaml`](../../contracts/openapi/medicuria-ohn-exchange-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-admin-records-v1.yaml`](../../contracts/openapi/medicuria-operations-admin-records-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-controller-routes-v1.json`](../../contracts/openapi/medicuria-operations-controller-routes-v1.json) | 3.1.0 | 0.1.0-route-parity |
 | [`medicuria-operations-document-store-v1.yaml`](../../contracts/openapi/medicuria-operations-document-store-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-evidence-issuance-v1.json`](../../contracts/openapi/medicuria-operations-evidence-issuance-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-facility-settings-v1.json`](../../contracts/openapi/medicuria-operations-facility-settings-v1.json) | 3.1.0 | 1.1.0 |
+| [`medicuria-operations-former-records-v1.json`](../../contracts/openapi/medicuria-operations-former-records-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-m15-blood-donors-v1.yaml`](../../contracts/openapi/medicuria-operations-m15-blood-donors-v1.yaml) | 3.1.0 | 1.1.0 |
-| [`medicuria-operations-m15-blood-requests-v1.yaml`](../../contracts/openapi/medicuria-operations-m15-blood-requests-v1.yaml) | 3.1.0 | 1.2.0 |
-| [`medicuria-operations-m15-blood-units-v1.yaml`](../../contracts/openapi/medicuria-operations-m15-blood-units-v1.yaml) | 3.1.0 | 1.1.0 |
+| [`medicuria-operations-m15-blood-requests-v1.yaml`](../../contracts/openapi/medicuria-operations-m15-blood-requests-v1.yaml) | 3.1.0 | 1.3.0 |
+| [`medicuria-operations-m15-blood-units-v1.yaml`](../../contracts/openapi/medicuria-operations-m15-blood-units-v1.yaml) | 3.1.0 | 1.3.0 |
 | [`medicuria-operations-m19-batch-cost-v1.yaml`](../../contracts/openapi/medicuria-operations-m19-batch-cost-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-m19-billing-v1.json`](../../contracts/openapi/medicuria-operations-m19-billing-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-m19-pharmacy-cover-v1.yaml`](../../contracts/openapi/medicuria-operations-m19-pharmacy-cover-v1.yaml) | 3.1.0 | 1.0.0 |
@@ -163,6 +171,8 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-referrals-registers-v1.yaml`](../../contracts/openapi/medicuria-referrals-registers-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-registration-draft.yaml`](../../contracts/openapi/medicuria-registration-draft.yaml) | 3.1.0 | 0.13.0-draft |
 | [`medicuria-registration-release-gate.yaml`](../../contracts/openapi/medicuria-registration-release-gate.yaml) | 3.1.0 | 0.14.0-draft |
+| [`medicuria-specialty-planned-sessions-v1.json`](../../contracts/openapi/medicuria-specialty-planned-sessions-v1.json) | 3.1.0 | 1.0.0 |
+| [`medicuria-staff-signin-leaving-v1.yaml`](../../contracts/openapi/medicuria-staff-signin-leaving-v1.yaml) | 3.1.0 | 1.1.0 |
 | [`medicuria-staff-signin-v1.yaml`](../../contracts/openapi/medicuria-staff-signin-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-statistics-v1.yaml`](../../contracts/openapi/medicuria-statistics-v1.yaml) | 3.1.0 | 1.0.0 |
 <!-- END GENERATED: contracts -->
@@ -213,7 +223,7 @@ The body of every refusal. `status` repeats the HTTP status; `code` is a fixed w
 
 No other member is sent.
 
-Codes in use in this contract (25): `already_consulted`, `authentication_required`, `command_id_reused`, `conflict`, `constraint_violation`, `consultation_fee_not_configured`, `first_look_required`, `forbidden`, `in_consultation`, `invalid_request`, `lock_timeout`, `method_not_allowed`, `not_found`, `patient_merged`, `payment_clearance_unavailable`, `payment_not_cleared`, `payment_policy_not_configured`, `permission_denied`, `point_inactive`, `serialization_conflict`, `service_unavailable`, `stale_revision`, `state_conflict`, `unavailable`, `unsupported_media_type`. The [index of codes](triage-to-consultation.md#index-of-refusal-codes) lists where each one is answered.
+Codes in use in this contract (27): `already_consulted`, `authentication_required`, `command_id_reused`, `conflict`, `constraint_violation`, `consultation_fee_not_configured`, `first_look_required`, `forbidden`, `in_consultation`, `invalid_request`, `lock_timeout`, `method_not_allowed`, `not_found`, `patient_deceased`, `patient_merged`, `payment_clearance_unavailable`, `payment_not_cleared`, `payment_policy_not_configured`, `permission_denied`, `point_inactive`, `serialization_conflict`, `service_unavailable`, `stale_revision`, `started_by_colleague`, `state_conflict`, `unavailable`, `unsupported_media_type`. The [index of codes](triage-to-consultation.md#index-of-refusal-codes) lists where each one is answered.
 <!-- END GENERATED: error-shape -->
 
 Things to know:
@@ -244,6 +254,7 @@ A reply can be lost after the service has recorded the request. The contract say
 | [GET /triage/consultation-points](triage-to-consultation.md#op-listconsultationpoints) | `safe` | Send the request again. |
 | [POST /triage/consultation-queue](triage-to-consultation.md#op-sendtoconsultationpoint) | `idempotent-by-natural-key` | Send the same request again: a patient has one live ticket in the facility, so a patient who was queued or moved is answered 200 with that ticket (created false, moved false), and a held patient is answered 202 again. |
 | [GET /triage/consultation-queue](triage-to-consultation.md#op-listconsultationqueue) | `safe` | Send the request again. |
+| [POST /triage/consultation-queue/returns](triage-to-consultation.md#op-returntoconsultation) | `idempotent-by-natural-key` | Send the request again: a patient who already waits is answered with the ticket they hold. |
 | [POST /triage/consultation-queue/{entryId}](triage-to-consultation.md#op-actonconsultationticket) | `replay-by-command-id` | If the request carried a commandId, send the identical request again and the first answer comes back with replay true; if it did not, read the queue again and send the action again only when the ticket does not already show its result. |
 | [GET /triage/consultation-queue/{entryId}/triage](triage-to-consultation.md#op-readtriageforticket) | `safe` | Send the request again; each read adds one audit entry and changes nothing else. |
 | [GET /triage/consultation-patients/{entryId}](triage-to-consultation.md#op-readpatientforticket) | `safe` | Send the request again; each read adds audit entries and changes nothing else. |
@@ -294,6 +305,8 @@ Changes to: **consultation ticket**
 | [sendToConsultationPoint](triage-to-consultation.md#op-sendtoconsultationpoint) |  | WAITING, CALLED, IN_CONSULTATION | unchanged | The patient already has a live ticket at this point (answer 200). A waiting or called ticket is refreshed and its revision rises by one; a ticket in consultation is not changed. |
 | [sendToConsultationPoint](triage-to-consultation.md#op-sendtoconsultationpoint) |  | WAITING at another point, CALLED at another point | the ticket at the other point becomes REMOVED; a new ticket is WAITING at the requested point | The patient is eligible now and the request comes from staff, source TRIAGE or REGISTRATION (answer 200 with created false and moved true). The new ticket has a new identifier. It keeps the time the patient first queued when both tickets belong to the same triage case, and starts waiting now otherwise. |
 | [sendToConsultationPoint](triage-to-consultation.md#op-sendtoconsultationpoint) |  | WAITING at another point, CALLED at another point | unchanged | The request is the patient's own check-in, source SCAN (answer 200 with created false and moved false). The ticket stays where staff sent the patient and pointId names that point. |
+| [returnToConsultation](triage-to-consultation.md#op-returntoconsultation) | `return` | COMPLETED | a new ticket, WAITING | The latest finished consultation of the patient, ended within the hospital's follow-up period (orderLookback). |
+| [returnToConsultation](triage-to-consultation.md#op-returntoconsultation) | `return` | IN_CONSULTATION | IN_CONSULTATION | Only a paused consultation: returnedAt is stamped. |
 | [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `CALL` | WAITING, CALLED | CALLED | Records the call and tells the patient. Payment is not checked again. |
 | [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `NO_ANSWER` | CALLED | WAITING | The ticket keeps its place and its last call time. |
 | [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `START` | WAITING, CALLED | IN_CONSULTATION | The caller is recorded as the one who started (startedBy) and the opened visit, if any, is linked to the ticket. |
@@ -302,6 +315,9 @@ Changes to: **consultation ticket**
 | [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `PAUSE` | IN_CONSULTATION | IN_CONSULTATION | A reason is required; pausedReason and pausedAt are set and the ticket stays in consultation. |
 | [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `RESUME` | IN_CONSULTATION | IN_CONSULTATION | Clears pausedReason and pausedAt. |
 | [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `SENT_IN` | CALLED | CALLED | Reception marks that the called patient has gone in; sentInAt is stamped once per call and a new CALL or NO_ANSWER clears it. |
+| [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `TAKE_OVER` | IN_CONSULTATION | IN_CONSULTATION | Only a consultation a colleague started. A reason is required; startedBy becomes the caller and a pause is cleared. Both names are in the audit. |
+| [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `SEND_TO` | IN_CONSULTATION | COMPLETED | pointId is required and names another active point, where a new WAITING ticket with the same triage case and visit is created. |
+| [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `RETURN` | COMPLETED, IN_CONSULTATION | unchanged | From COMPLETED a new WAITING ticket is created at the same point; from a paused consultation returnedAt is stamped. |
 | [actOnReceptionQueueTicket](triage-to-consultation.md#op-actonreceptionqueueticket) | `CALL` | WAITING | CALLED | Records the call and shows the number and door on the waiting room screen. |
 | [actOnReceptionQueueTicket](triage-to-consultation.md#op-actonreceptionqueueticket) | `CALL_AGAIN` | CALLED | CALLED | Records another call of the same ticket. |
 | [actOnReceptionQueueTicket](triage-to-consultation.md#op-actonreceptionqueueticket) | `NO_ANSWER` | CALLED | WAITING | The ticket keeps its place and its last call time. |
@@ -358,7 +374,8 @@ The service takes the caller, the hospital, the facility and the permissions fro
 | [GET /triage/consultation-points](triage-to-consultation.md#op-listconsultationpoints) | `triage:read` or `consultation:manage`. |  |
 | [POST /triage/consultation-queue](triage-to-consultation.md#op-sendtoconsultationpoint) | When source is TRIAGE: `triage:queue` or `triage:handover`. When source is REGISTRATION: `triage:queue`. When source is SCAN: `triage:queue` or `consultation:checkin`. | Staff need current access to this patient for triage:read. A check-in identity (consultation:checkin with source SCAN) is limited to the patients in its own verified scope. Otherwise the answer is 404. The patient's registration must be active. |
 | [GET /triage/consultation-queue](triage-to-consultation.md#op-listconsultationqueue) | `triage:read`. When pointId names a point the caller is not assigned to: `triage:queue` or `consultation:manage`. | A ticket is shown only when its patient is in the caller's care and the caller has current access to that patient for triage:read. |
-| [POST /triage/consultation-queue/{entryId}](triage-to-consultation.md#op-actonconsultationticket) | When action is START, COMPLETE, PAUSE or RESUME: `triage:receive`; assignment to the consultation point: always. When action is CALL, NO_ANSWER, REMOVE or SENT_IN: `triage:queue` or `triage:receive`; assignment to the consultation point: only when the caller does not hold triage:queue. A missing permission or a missing assignment to the ticket's consultation point is answered 403 permission_denied. Opening the visit on START uses the caller's encounter.read, encounter.provision and encounter.write when the caller holds them; they are not required. | The caller needs current access to the ticket's patient for triage:read; otherwise the answer is 404. |
+| [POST /triage/consultation-queue/returns](triage-to-consultation.md#op-returntoconsultation) | `triage:queue` or `triage:receive`. The nurse who runs the queue or a receiving clinician. | The caller needs current access to the patient for triage:read; otherwise the answer is 404. |
+| [POST /triage/consultation-queue/{entryId}](triage-to-consultation.md#op-actonconsultationticket) | When action is START, COMPLETE, PAUSE, RESUME or SEND_TO: `triage:receive`; assignment to the consultation point: always, except for the clinician who started the consultation. When action is TAKE_OVER: `triage:receive`; assignment to the consultation point: never. When action is CALL, NO_ANSWER, REMOVE, SENT_IN or RETURN: `triage:queue` or `triage:receive`; assignment to the consultation point: only when the caller does not hold triage:queue. A missing permission or a missing assignment to the ticket's consultation point is answered 403 permission_denied. Opening the visit on START uses the caller's encounter.read, encounter.provision and encounter.write when the caller holds them; they are not required. | The caller needs current access to the ticket's patient for triage:read; otherwise the answer is 404. |
 | [GET /triage/consultation-queue/{entryId}/triage](triage-to-consultation.md#op-readtriageforticket) | `triage:read`. When the caller is not assigned to the ticket's point: `triage:queue`. | The patient must be in the caller's care and the caller needs current access to that patient for triage:read; otherwise the answer is 404. |
 | [GET /triage/consultation-patients/{entryId}](triage-to-consultation.md#op-readpatientforticket) | `triage:read`. When the caller is not assigned to the ticket's point: `triage:queue`. | The patient must be in the caller's care and the caller needs current access to that patient for triage:read; otherwise the answer is 404. |
 | [GET /triage/reception-queue](triage-to-consultation.md#op-listreceptionqueue) | `consultation:arrival` or `consultation:manage`. A caller without either permission is answered 403 permission_denied. | None: no clinical data is read or returned. The registered patient is named only when the caller's care scope covers them. |

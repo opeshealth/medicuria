@@ -12,3 +12,4 @@ The grants named below are not defined here. They come from `init/pilot-roles.ca
 | `orgeditor` (hospital administrator) | `nursing_task:ward_assign` | Ward-level tasks only: create, assign, reassign and follow the ones it assigned. No patient task, task list or patient data |
 | `registrar` (receptionist) | `nursing_task:desk_perform` | Add, start, finish and reopen reception's own department tasks, and those assigned to the receptionist (V1159). No patient, critical or independently verified task, and no ward or stay task list |
 | `wardnurse` (existing) | `nursing_task:perform`, `nursing_handover:*` | Accept the assigned task, record done or not done with a reason; hand over in SBAR with open tasks and doses due; tasks move to the receiving nurse when she acknowledges |
+| `hospitaldirector`, `orgeditor` (administrator) | `nursing_task:staff_totals` | Counts of the tasks one person was given and finished in a period, for the staff file. No title, ward or patient |

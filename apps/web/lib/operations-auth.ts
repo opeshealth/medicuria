@@ -1,14 +1,19 @@
 import {createHash, randomBytes, timingSafeEqual} from "node:crypto";
 import {NextResponse,type NextRequest} from "next/server";
-import {demoLoginEnabled} from "./demo-login.mjs";
+import {demoLoginEnabled,demoReviewersOnly} from "./demo-login.mjs";
+import {demoTicket} from "./app-shell/reviewer-proof.mjs";
 import {installSyntheticPreviewFetch} from "./synthetic-preview/install.mjs";
+import {syntheticInProcessEnabled} from "./synthetic-preview/oidc.mjs";
 
 export const OPS_COOKIE={
   token:"__Host-synq_ops_access",
   state:"__Host-synq_ops_oauth_state",
   verifier:"__Host-synq_ops_oauth_verifier",
   csrf:"__Host-synq_ops_csrf",
-  demoRole:"__Host-synq_ops_demo_role"
+  demoRole:"__Host-synq_ops_demo_role",
+  /** The person who opened this job account came from the reviewer account: shows "Switch account" in the menu. It grants nothing.
+   * With MEDICURIA_DEMO_LOGIN_FOR=reviewers it holds the signed proof of app-shell/reviewer-proof.mjs instead, and that proof is checked. */
+  reviewer:"__Host-synq_ops_reviewer"
 } as const;
 export type OpsConfig={issuer:string;clientId:string;webOrigin:string;apiOrigin:string;clientSecret?:string};
 function secureOrigin(value:string):string{
@@ -68,17 +73,28 @@ async function fetchOpsDiscovery(config:OpsConfig):Promise<OidcDiscovery>{
  if(json.issuer!==config.issuer)throw new Error("operations_oidc_issuer_mismatch");
  return json as OidcDiscovery;
 }
+const LOOPBACK=new Set(["localhost","127.0.0.1","[::1]"]);
+/** The addresses this hospital's web app is opened under: its own name (https, any port), or this computer itself. The in-process preview has no fixed name. */
+function ownAddress(origin:string,config:OpsConfig):boolean{
+ if(syntheticInProcessEnabled(process.env))return true;
+ try{
+  const url=new URL(origin);
+  return LOOPBACK.has(url.hostname)||(url.protocol==="https:"&&url.hostname===new URL(config.webOrigin).hostname);
+ }catch{return false;}
+}
 export function opsRequestOrigin(request:NextRequest,config:OpsConfig):string{
  if(!demoLoginEnabled(process.env))return config.webOrigin;
  const proto=request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim()||request.nextUrl.protocol.replace(/:$/,"");
  const host=request.headers.get("x-forwarded-host")?.split(",")[0]?.trim()||request.headers.get("host")?.trim();
- if(host&&(proto==="https"||proto==="http"))return `${proto}://${host}`;
- return request.nextUrl.origin||config.webOrigin;
+ if(host&&(proto==="https"||proto==="http")){
+  try{const origin=new URL(`${proto}://${host}`).origin;if(ownAddress(origin,config))return origin;}catch{/* not a host name */}
+ }
+ return config.webOrigin;
 }
 export function opsCheckOrigin(request:NextRequest,config:OpsConfig){
  const origin=request.headers.get("origin");
  if(origin===config.webOrigin)return true;
- if(demoLoginEnabled(process.env)&&origin){
+ if(demoLoginEnabled(process.env)&&origin&&ownAddress(origin,config)){
   if(origin===opsRequestOrigin(request,config))return true;
   const host=request.headers.get("x-forwarded-host")?.split(",")[0]?.trim()||request.headers.get("host")?.trim();
   try{if(host&&new URL(origin).host===host)return true;}catch{/* invalid origin */}
@@ -91,25 +107,32 @@ export function opsCheckCsrf(request:NextRequest){
  return !!cookie&&!!header&&opsEqual(cookie,header)&&cookie.length>=32;
 }
 export const opsCookieDefaults={secure:true,httpOnly:true,path:"/",sameSite:"lax" as const};
+/**
+ * Only the in-process preview is shown inside another site's frame and needs "none". With the job buttons on, a cookie of the whole site is "lax"
+ * at most: the issuer may have another name there, and the first page after signing in must already see the session. A cookie of one address stays as asked.
+ */
 export function opsCookieOptions(extra:Record<string,unknown>={}){
- if(demoLoginEnabled(process.env)){
-  return {...opsCookieDefaults,...extra,secure:true,sameSite:"none" as const};
- }
- return {...opsCookieDefaults,...extra};
+ const options={...opsCookieDefaults,...extra};
+ if(!demoLoginEnabled(process.env))return options;
+ if(syntheticInProcessEnabled(process.env))return {...options,secure:true,sameSite:"none" as const};
+ return {...options,secure:true,sameSite:options.path==="/"?"lax" as const:options.sameSite};
 }
 /** Sets the state and PKCE cookies and redirects to the issuer. loginHint and demoRole are added only by the gated demo route;
  * demoRole is sent only alongside a login hint and only as a plain slug (the issuer checks the same shape again). */
 export async function opsBeginLogin(loginHint?:string,demoRole?:string):Promise<NextResponse>{
  const config=opsConfig(),discovery=await opsDiscovery(config);
- const state=opsRandom(),verifier=opsRandom(),nonce=opsRandom();
+ const state=opsRandom(),verifier=opsRandom();
  const url=new URL(discovery.authorization_endpoint);
+ // No nonce: it protects an ID token, and none is used here. State and the PKCE challenge bind the answer to this browser.
  const entries:Record<string,string>={
   response_type:"code",client_id:config.clientId,redirect_uri:opsCallback(config),
-  scope:"openid profile",state,nonce,code_challenge:opsChallenge(verifier),
+  scope:"openid profile",state,code_challenge:opsChallenge(verifier),
   code_challenge_method:"S256",prompt:"login"
  };
  if(loginHint)entries.login_hint=loginHint;
  if(loginHint&&demoRole&&/^[a-z][a-z-]{0,47}$/.test(demoRole))entries.demo_role=demoRole;
+ // Reviewers only: the issuer opens a job account without a password only with this web server's own signed request.
+ if(loginHint&&demoReviewersOnly(process.env))entries.demo_ticket=demoTicket(config.clientSecret,entries);
  for(const [name,value] of Object.entries(entries))url.searchParams.set(name,value);
  const response=NextResponse.redirect(url,loginHint?303:302);
  response.cookies.set(OPS_COOKIE.state,state,opsCookieOptions({maxAge:300}));

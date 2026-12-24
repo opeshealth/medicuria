@@ -1,4 +1,5 @@
 "use client";
+/** Checks after a recovery and the measured downtime and data loss. */
 import {LockOpen,MousePointerClick,Save} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";

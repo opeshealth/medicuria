@@ -1,0 +1,82 @@
+// Ctrl+P on a workforce page prints the page, an open receipt or an open preview, never a blank sheet (training note T42, 22 Dec 2026).
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,readdirSync} from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const read=f=>readFileSync(path.join(root,f),"utf8");
+const {PAGE_PRINT_CSS}=await import("../apps/web/components/print/page-print-css.ts");
+const {isPrintKey,installPagePrintReleases}=await import("../apps/web/components/print/print-release.ts");
+const L=await import("../apps/web/components/print/letterhead-model.ts");
+
+test("no drawing sheet hides the whole page in print unless its own paper is on the page",()=>{
+ const dir="apps/web/styles/drawn/";
+ for(const f of readdirSync(path.join(root,dir))){
+  const css=read(dir+f);
+  assert.doesNotMatch(css,/@media print\{\.dw-\d+ \*\{visibility:hidden/,f+": blank Ctrl+P");
+  assert.doesNotMatch(css,/@media print\{\.dw-\d+>\*:not\(#cx-preview\)\{display:none/,f+": blank Ctrl+P");
+ }
+ for(const f of ["apps/web/components/dashboards/office/reception-overrides.css","apps/web/components/billing-and-cashier/cx/cx-overrides.css"])
+  assert.doesNotMatch(read(f),/@media print\{body \*\{visibility:hidden/,f);
+});
+
+test("everything is taken off the paper only while a preview or a receipt sheet is open",()=>{
+ const hiding=PAGE_PRINT_CSS.match(/[^{}]*\*:not\(:has\([^{}]*\{display:none!important\}/g);
+ assert.equal(hiding.length,2);
+ assert.match(hiding[0],/^@media print\{?|:has\(#cx-preview \.pv-paper\)/);
+ for(const h of hiding)assert.match(h,/body[^ ]*:has\((#cx-preview \.pv-paper|\.rsheet)\) \*/,"conditional: "+h);
+ for(const own of ["billing","pharmacy","lab","imaging"])assert.ok(PAGE_PRINT_CSS.includes(":not([data-"+own+"-print])"),own+" prints its own root");
+ assert.match(PAGE_PRINT_CSS,/th button\[type="button"\]\{display:inline!important/,"column headings stay on the paper");
+});
+
+test("Ctrl+P and Cmd+P print through the page; other keys stay the browser's",()=>{
+ const k=(key,o={})=>({key,ctrlKey:false,metaKey:false,shiftKey:false,altKey:false,...o});
+ assert.ok(isPrintKey(k("p",{ctrlKey:true})));assert.ok(isPrintKey(k("P",{metaKey:true})));
+ assert.ok(!isPrintKey(k("p")));assert.ok(!isPrintKey(k("p",{ctrlKey:true,shiftKey:true})));assert.ok(!isPrintKey(k("s",{ctrlKey:true})));
+});
+
+test("Ctrl+P with a preview open presses that preview's Print; without one it prints the page",async()=>{
+ const keep={window:globalThis.window,document:globalThis.document,raf:globalThis.requestAnimationFrame,fetch:globalThis.fetch};
+ let onKey,clicked=0,printed=0,preview={disabled:false,click(){clicked++;}};
+ const w={addEventListener:(n,f)=>{if(n==="keydown")onKey=f;},removeEventListener(){},print(){printed++;},location:{pathname:"/workforce",origin:"http://localhost"}};
+ globalThis.window=w;globalThis.document={title:"Arrivals",cookie:"",querySelector:()=>preview};globalThis.requestAnimationFrame=f=>f();
+ globalThis.fetch=async()=>{throw new Error("the release service is away");};
+ try{
+  installPagePrintReleases();
+  let stopped=0;const press=()=>onKey({key:"p",ctrlKey:true,metaKey:false,shiftKey:false,altKey:false,repeat:false,defaultPrevented:false,preventDefault(){stopped++;}});
+  press();assert.equal(clicked,1);assert.equal(printed,0);
+  preview=null;press();await new Promise(r=>setTimeout(r,20));
+  assert.equal(printed,1,"the page still prints when the release service does not answer");assert.equal(stopped,2);
+ }finally{globalThis.window=keep.window;globalThis.document=keep.document;globalThis.requestAnimationFrame=keep.raf;globalThis.fetch=keep.fetch;}
+});
+
+test("reception and nursing sheets print from a frame, never from a pop-up a browser can block",()=>{
+ for(const f of ["apps/web/components/dashboards/office/ReceptionOutputs.tsx","apps/web/components/nursing/NursePrintSheet.tsx"]){
+  const s=read(f);assert.doesNotMatch(s,/window\.open\(/,f);assert.match(s,/openPrintFrame\(/,f);
+ }
+ assert.match(read("apps/web/components/print/print-frame.ts"),/setAttribute\("sandbox",PRINT_FRAME_SANDBOX\)/);
+});
+
+test("after printing from a frame the keyboard goes back to the page, so Escape still closes the preview",async()=>{
+ const {printAndReturn}=await import("../apps/web/components/print/print-frame.ts");
+ const keep={window:globalThis.window,document:globalThis.document},log=[];
+ const button={isConnected:true,focus(){log.push("button");}},frame={blur(){log.push("frame blur");}};
+ const win={frameElement:frame,focus(){log.push("frame");globalThis.document.activeElement=frame;},print(){log.push("print");}};
+ globalThis.window={focus(){log.push("page");}};globalThis.document={activeElement:button};
+ try{
+  printAndReturn(win);assert.deepEqual(log,["frame","print","frame blur","page","button"]);
+  log.length=0;printAndReturn({...win,frameElement:null});assert.deepEqual(log,["frame","print"],"a window of its own keeps its focus");
+ }finally{globalThis.window=keep.window;globalThis.document=keep.document;}
+ for(const f of ["dashboards/office/ReceptionOutputs.tsx","print/print-release.ts"])assert.match(read("apps/web/components/"+f),/printAndReturn\(/,f);
+});
+
+test("the reception sheet footer follows the letterhead drawing: words beside the code, confidentiality line, page number, Medicuria",()=>{
+ const m=L.letterheadModel({values:{hospitalName:"Synthetic General Hospital"}},{},"en");
+ const words={code:"Verification code",printedBy:"Printed by",copy:"Copy",scan:"Scan to verify",confidential:"Confidential: protected medical information."};
+ const foot=L.renderHtml(L.deskFootNode(m,"a4",words,{printedAt:"x",printedBy:"Y",pages:2}));
+ assert.match(foot,/<span class="mc-lh-qr-box"><\/span><\/div><div class="mc-lh-m"><b class="mc-lh-cap">Scan to verify<\/b>/);
+ assert.ok(foot.includes("Confidential: protected medical information."));assert.match(foot,/Page 1 \/ 2<\/b><span>Medicuria<\/span>/);
+ assert.doesNotMatch(L.renderHtml(L.deskFootNode(m,"receipt-80mm",words,{printedAt:"x"})),/mc-lh-qr|Page 1/,"the 80 mm ticket has neither, as drawn");
+ assert.match(L.LETTERHEAD_CSS,/\.mc-lh-title-text\{[^}]*font-size:var\(--lh-f0\)!important/,"a page's own heading size never enlarges the title of a paper");
+});

@@ -1,3 +1,4 @@
+/** The day's arrivals for staff: queue numbers, registration at the gate or at triage, identity and intake questions. */
 import {arrivals} from "../../../../../../lib/consultation/arrivals-bff.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";

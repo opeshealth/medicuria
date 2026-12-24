@@ -21,4 +21,13 @@ public final class PatientScopePolicy {
                 && caller.capabilities().contains("patient:read")
                 && caller.permittedPatientIds().contains(patientId);
     }
+    /**
+     * True when the caller works with a list of patients and this one is not on it. The one check for modules that decide on a right and a
+     * patient (allergies, nursing). A caller without any list (a job that is not tied to patients) is decided by the right alone.
+     */
+    public static boolean outsideOwnPatients(TrustedAccessContext caller, UUID patientId) {
+        return caller != null && patientId != null
+                && !caller.permittedPatientIds().isEmpty()
+                && !caller.permittedPatientIds().contains(patientId);
+    }
 }

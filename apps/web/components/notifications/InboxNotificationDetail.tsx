@@ -1,6 +1,8 @@
 "use client";
+/** One notice in full, with its acknowledgement. */
 
 import Link from "next/link";
+import {ArrowLeft,Check,ExternalLink,RefreshCw} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -57,12 +59,12 @@ export function InboxNotificationDetail({id}:{id:string}){
  const source=item?laboratoryTarget(item.reference):null;
  const canAck=item&&item.state!=="ACKNOWLEDGED"&&(item.state==="DELIVERED"||item.state==="ESCALATED"||Boolean(item.local_escalated_at));
  return <section className={styles.root} lang={lang}>
-  <Link href={screenPath("M37-S01")}>{t.inbox}</Link>
+  <Link href={screenPath("M37-S01")}><ArrowLeft className="icon-sm" aria-hidden="true"/> {t.inbox}</Link>
   <div className={styles.head}><h1 data-screen-id="M37-S02">{item?.title||item?.template_ref||t.heading}</h1></div>
   {outcome&&<p className={styles.notice} role={outcome==="done"?"status":"alert"}>{t[outcome]}{outcome==="refused"&&refusal&&refusal!=="—"?" ("+refusal+")":""}</p>}
   {state==="loading"&&<p role="status">{t.loading}</p>}
   {state==="missing"&&<p role="status">{t.missing}</p>}
-  {state==="failed"&&<div role="alert"><p>{t.failed}</p><button className={buttons.secondary} onClick={refresh}>{t.retry}</button></div>}
+  {state==="failed"&&<div role="alert"><p>{t.failed}</p><button className={buttons.secondary} onClick={refresh}><RefreshCw className="icon-md" aria-hidden="true"/>{t.retry}</button></div>}
   {item&&<div className={styles.details}><dl>
    <div><dt>{t.status}</dt><dd>{stateWord(lang,item.state)}</dd></div>
    <div><dt>{t.channel}</dt><dd>{stateWord(lang,item.channel)}</dd></div>
@@ -70,8 +72,8 @@ export function InboxNotificationDetail({id}:{id:string}){
    <div><dt>{t.received}</dt><dd>{showTime(item.created_at)}</dd></div>
    {item.ack_deadline_at&&<div><dt>{t.due}</dt><dd>{showTime(item.ack_deadline_at)}</dd></div>}
   </dl>
-   <div className={styles.actions}>{source&&<Link href={source}>{t.source}</Link>}
-    {canAck&&<button type="button" className={buttons.primary} disabled={saving} onClick={()=>void acknowledge()}>{t.ack}</button>}
+   <div className={styles.actions}>{source&&<Link href={source}><ExternalLink className="icon-sm" aria-hidden="true"/> {t.source}</Link>}
+    {canAck&&<button type="button" className={buttons.primary} disabled={saving} onClick={()=>void acknowledge()}><Check className="icon-md" aria-hidden="true"/>{t.ack}</button>}
    </div><p className={styles.muted}>{t.note}</p>
   </div>}
  </section>;

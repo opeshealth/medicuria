@@ -13,16 +13,21 @@ import {call as fleet} from "../../fleet/client";
 import {call as offline} from "../../offline/client";
 import {call as content} from "../../content/client";
 import {uuidV4} from "../../uuid";
+import {mayRead} from "../../app-shell/viewer-access";
 import {call as operations,OperationsError} from "../../facility-configuration/api";
-import {showDate,showTime} from "../../facility-profile";
+import {showDate,showTime,facilityToday} from "../../facility-profile";
 import {stateWord as word} from "../../../components/reliability/state-words";
+import {titleIn} from "../../service-names";
+import {screenPath} from "../../app-shell/workforce-routes.mjs";
 import {SPEC} from "./spec.ts";
 import type {FieldDef} from "./spec-types.ts";
 import type {Bi} from "./spec-types.ts";
+import {permissionCount,savedWords} from "./model.ts";
 import type {Lang,LogLine,Row} from "./model.ts";
 
 export type Kind="signin"|"forbidden"|"error"|"offline"|"off";
-export type ReadResult={ok:true;items:unknown[]}|{ok:false;kind:Kind;code:string};
+/** stepsUnread: the list was read, but not the steps recorded on its records, so a state may be older than shown. */
+export type ReadResult={ok:true;items:unknown[];stepsUnread?:"forbidden"|"error"}|{ok:false;kind:Kind;code:string};
 export type Values=Record<string,string|boolean|File|null|undefined>;
 export type ActResult={ok:true;shown?:{label:string;value:string;note:string}}|{ok:false;code:string};
 export type Ctx={lang:Lang;who:(id:unknown)=>string;patient:(id:unknown)=>string};
@@ -42,6 +47,8 @@ export type Binding={
  read:()=>Promise<ReadResult>;
  map:(raw:Record<string,unknown>,ctx:Ctx)=>Row;
  patientRefs?:(raw:Record<string,unknown>)=>unknown[];
+ /** Said when the list was read and holds nothing, where a plain "nothing here" would mislead. */
+ none?:Bi;
  /** Why the steps and forms that are not connected are not. */
  why:Bi;
  acts?:Record<string,Wire>;
@@ -92,6 +99,8 @@ const row=(key:string,st:string,v:Record<string,string>,x:Partial<Row>={}):Row=>
 /* ---- M33: accounts, privileges, sessions, emergency access (screens service) and requests, grants, profiles (grant-admin service) ---- */
 type R=Record<string,unknown>;
 const screensList=async(path:string):Promise<ReadResult>=>listOf(await access<unknown>("GET",path,{base:SCREENS}) as Plain);
+/** The answer for a list this person is known not to be allowed to read: it is not asked for. */
+const NOT_YOURS:ReadResult={ok:false,kind:"forbidden",code:"authority_denied"};
 const grantList=async(path:string):Promise<ReadResult>=>listOf(await access<unknown>("GET",path) as Plain);
 const post=async(path:string,body:unknown,base?:string):Promise<ActResult>=>{
  const r=await access<unknown>("POST",path,{body,base});
@@ -115,7 +124,7 @@ const wfIntents=new Map<string,string>();
 const wfPost=async(intent:string,path:string,body:R):Promise<ActResult>=>{
  let cmd=wfIntents.get(intent);if(!cmd){cmd=uuidV4();wfIntents.set(intent,cmd);}
  const r=await access<unknown>("POST",path,{body:{...body,commandId:cmd},base:WORKFORCE});
- if(r.ok||(r.status>0&&r.status<500))wfIntents.delete(intent);
+ if(r.ok||(r.status>0&&r.status<500&&r.status!==401))wfIntents.delete(intent);
  return r.ok?{ok:true}:refusal(r);
 };
 type Lifecycle={roles:R[];accountChanges:R[]};
@@ -177,6 +186,9 @@ const PRIVILEGES:Binding={
 const sessionOwner=new Map<string,string>();
 const SESSIONS:Binding={
  read:()=>screensList("sessions"),
+ // This register is written by the identity sign-in only; the staff ID sign-in keeps its own history per person (staff-signin) and adds no row here.
+ none:["No session is recorded in this list. Sign-ins with a staff ID and password or PIN, and one-click job sign-ins, are not recorded here, so people may be signed in now.",
+  "Aucune session n’est enregistrée dans cette liste. Les connexions par matricule et mot de passe ou code PIN, et les connexions en un clic par poste, n’y sont pas enregistrées : des personnes peuvent donc être connectées en ce moment."],
  map:(r,ctx)=>(sessionOwner.set(s(r.session_ref),s(r.actor_id)),row(s(r.session_ref),r.revoked_at?"CLOSED":r.active?"ACTIVE":"CLOSED",{who:ctx.who(r.actor_id),device:"",how:word(ctx.lang,r.authenticator),last:when(r.last_activity_at,ctx.lang)},
   {title:ctx.who(r.actor_id),at:s(r.last_activity_at),log:r.revoked_at?[{at:when(r.revoked_at,ctx.lang),by:ctx.who(r.revoked_by),what:ctx.lang==="fr"?"Session retirée":"Session ended",note:s(r.revoke_reason)||undefined}]:[]})),
  why:["The service ends a session. Device lost blocks the device the person last signed in from (sign-in service) and ends their sessions; Unblock lifts it. Nobody blocks their own device.",
@@ -201,7 +213,11 @@ const reviewState=(st:unknown)=>{const c=s(st).toUpperCase();return c==="PENDING
 const minutes=(a:unknown,b:unknown)=>{const x=Date.parse(s(a)),y=Date.parse(s(b));return Number.isNaN(x)||Number.isNaN(y)?"":String(Math.max(0,Math.round((y-x)/60000)));};
 const review=(decision:"ACCEPTED"|"ESCALATED"):Wire=>({run:async (row,v)=>post("break-glass/"+row.key+"/review",{decision,note:s(v.why).trim()},SCREENS)});
 const EMERGENCY:Binding={
- read:()=>screensList("break-glass"),
+ // Who sees this list is written in the identity database, not in the sign-in: the page asks first what this person may do there.
+ read:async()=>{
+  const mine=await access<{emergencyAccess?:unknown}>("GET","my-authorities",{base:SCREENS});
+  return mine.ok&&Array.isArray(mine.data.emergencyAccess)&&!mine.data.emergencyAccess.length?NOT_YOURS:screensList("break-glass");
+ },
  map:(r,ctx)=>row(s(r.grant_id),reviewState(r.review_status),{who:ctx.who(r.actor_id),patient:ctx.patient(r.resource_ref),reason:s(r.reason),mins:minutes(r.granted_at,r.expires_at),did:joinWords(r.permissions,ctx.lang)},
   {title:ctx.who(r.actor_id),at:s(r.granted_at),urgent:Boolean(r.overdue)}),
  patientRefs:r=>[r.resource_ref],
@@ -247,11 +263,11 @@ const REQUESTS:Binding={
 const REVIEWS:Binding={
  read:()=>grantList("grants"),
  map:(r,ctx)=>row(s(r.actor_id),r.active?"OPEN":"CLOSED",{who:ctx.who(r.actor_id),grant:arr(r.permissions).map(x=>word(ctx.lang,x)).join(", "),used:"",due:dateOnly(r.shift_until,ctx.lang)},
-  {title:ctx.who(r.actor_id),at:s(r.shift_until),log:r.revoked_at?[{at:when(r.revoked_at,ctx.lang),by:ctx.who(r.revoked_by),what:ctx.lang==="fr"?"Accès retiré":"Access removed",note:s(r.revocation_reason)||undefined}]:[]}),
+  {short:{grant:permissionCount(arr(r.permissions).length)},title:ctx.who(r.actor_id),at:s(r.shift_until),log:r.revoked_at?[{at:when(r.revoked_at,ctx.lang),by:ctx.who(r.revoked_by),what:ctx.lang==="fr"?"Accès retiré":"Access removed",note:s(r.revocation_reason)||undefined}]:[]}),
  why:["The list shows the access held today; the service does not record when it was last used or a periodic review, so Start a review and Keep the access have no step yet. Removing an access works at once.",
   "La liste montre l’accès détenu aujourd’hui ; le service n’enregistre ni le dernier usage ni une revue périodique : Lancer une revue et Maintenir l’accès n’ont pas encore d’étape. Retirer un accès agit tout de suite."],
  acts:{revoke:{
-  check:v=>{const at=s(v.at);return at&&at>new Date().toISOString().slice(0,10)?"at":s(v.why).trim().length>=5?null:"reason";},
+  check:v=>{const at=s(v.at);return at&&at>facilityToday()?"at":s(v.why).trim().length>=5?null:"reason";},
   run:async (row,v)=>post("grants/revoke",{actorId:row.key,reason:s(v.why).trim()})
  }}
 };
@@ -330,7 +346,7 @@ const contentList=async(path:string,query:Record<string,string|number>={page:0,s
 const versions=new Map<string,number>();
 const contentPost=async(path:string,body:unknown):Promise<ActResult>=>{const r=await content<unknown>("POST",path,{body});return r.ok?{ok:true}:{ok:false,code:r.code};};
 const COMPETENCY:Binding={
- read:()=>contentList("governance/competencies"),
+ read:async()=>mayRead("competencies")?contentList("governance/competencies"):NOT_YOURS,
  map:(r,ctx)=>{const live=!r.revokedAt&&Date.parse(s(r.validUntil))>Date.now();
   return row(s(r.id),r.revokedAt?"RETIRED":live?"ACTIVE":"CLOSED",{who:ctx.who(r.reviewerId),mod:s(r.moduleId),to:dateOnly(r.validUntil,ctx.lang),ev:[s(r.qualification),s(r.registrationRef),s(r.evidenceRef)].filter(Boolean).join(" · ")},
    {title:ctx.who(r.reviewerId),at:s(r.verifiedAt),by:ctx.who(r.verifiedBy),
@@ -432,14 +448,14 @@ const opsIntents=new Map<string,string>();
 const opsTransition=async(module:string,row:Row,action:string,fields:Record<string,unknown>={}):Promise<ActResult>=>{
  const intent=module+"|"+row.key+"|"+action;let cmd=opsIntents.get(intent);if(!cmd){cmd=uuidV4();opsIntents.set(intent,cmd);}
  try{await operations(module+"/items/"+row.key+"/transitions",{method:"POST",body:{action,expectedVersion:versions.get("o:"+row.key)??0,commandId:cmd,fields}});opsIntents.delete(intent);return {ok:true};}
- catch(e){if(e instanceof OperationsError&&e.status>0&&e.status<500)opsIntents.delete(intent);return {ok:false,code:e instanceof OperationsError?e.message:"unavailable"};}
+ catch(e){if(e instanceof OperationsError&&e.status>0&&e.status<500&&e.status!==401)opsIntents.delete(intent);return {ok:false,code:e instanceof OperationsError?e.message:"unavailable"};}
 };
 const opsPost=async(path:string,body:unknown):Promise<ActResult>=>{try{await operations(path,{method:"POST",body});return {ok:true};}catch(e){return {ok:false,code:e instanceof OperationsError?e.message:"unavailable"};}};
 const tplFields=new Map<string,R>();
 const opsCreate=async(module:string,recordType:string,fields:R,intentKey:string):Promise<ActResult>=>{
  const intent=module+"|"+intentKey;let cmd=opsIntents.get(intent);if(!cmd){cmd=uuidV4();opsIntents.set(intent,cmd);}
  try{await operations(module+"/items",{method:"POST",body:{recordType,commandId:cmd,fields}});opsIntents.delete(intent);return {ok:true};}
- catch(e){if(e instanceof OperationsError&&e.status>0&&e.status<500)opsIntents.delete(intent);return {ok:false,code:e instanceof OperationsError?e.message:"unavailable"};}
+ catch(e){if(e instanceof OperationsError&&e.status>0&&e.status<500&&e.status!==401)opsIntents.delete(intent);return {ok:false,code:e instanceof OperationsError?e.message:"unavailable"};}
 };
 /** One command id per intended step, kept until the service answers, so a retry after a lost reply makes no duplicate. */
 const intentOf=(k:string)=>{let c=opsIntents.get(k);if(!c){c=uuidV4();opsIntents.set(k,c);}return c;};
@@ -532,13 +548,16 @@ const opsRead=async<T,>(path:string):Promise<{ok:true;data:T}|{ok:false;kind:Kin
 const FACILITY_WHY:Bi=["Facility changes go through the draft, review and publication steps of the hospital settings screens; the drawn forms are not sent from here yet.","Les changements de l’établissement passent par les étapes brouillon, relecture et publication des écrans de paramètres de l’hôpital ; les formulaires dessinés ne sont pas encore envoyés d’ici."];
 const nodeRow=(n:Node,all:Node[],ctx:Ctx)=>{
  const parent=all.find(x=>x.key===n.parentKey);const dept=all.find(x=>x.key===n.departmentRef||x.id===n.departmentRef);
- return row(n.id,stateOf(n.status),{name:n.title,kind:word(ctx.lang,n.recordType),parent:parent?.title??"",owner:"",code:n.key,parentDept:dept?.title??"",type:word(ctx.lang,n.recordType),from:dateOnly(n.effectiveAt,ctx.lang)},{title:n.title,at:n.effectiveAt});
+ return row(n.id,stateOf(n.status),{name:titleIn(n.title,ctx.lang),kind:word(ctx.lang,n.recordType),parent:titleIn(parent?.title??"",ctx.lang),owner:"",code:n.key,parentDept:titleIn(dept?.title??"",ctx.lang),type:word(ctx.lang,n.recordType),from:dateOnly(n.effectiveAt,ctx.lang)},{title:titleIn(n.title,ctx.lang),at:n.effectiveAt});
 };
 const hierarchyRead=async():Promise<ReadResult>=>{const r=await opsRead<{nodes:Node[]}>("M29/hierarchy");return r.ok?{ok:true,items:r.data.nodes}:r;};
 const FACILITY:Binding={read:hierarchyRead,map:(r,ctx)=>nodeRow(r as unknown as Node,[],ctx),why:FACILITY_WHY};
 const LOCATIONS:Binding={
  read:async()=>{const r=await hierarchyRead();if(!r.ok)return r;const all=r.items as Node[];return {ok:true,items:all.filter(n=>/ROOM|WARD|LOCATION|BED|COUNTER|THEATRE|THEATER|STORE|CLINIC|BAY|UNIT/i.test(n.recordType)).map(n=>({...n,_all:all}))};},
- map:(r,ctx)=>nodeRow(r as unknown as Node,(r._all as Node[])||[],ctx),why:FACILITY_WHY
+ /* A place of the hospital structure is put into use by the publication of the hospital settings (a second person), never from this list. */
+ map:(r,ctx)=>({...nodeRow(r as unknown as Node,(r._all as Node[])||[],ctx),fixed:true,
+  extra:[[ctx.lang==="fr"?"Mise en service":"Put into use",ctx.lang==="fr"?"Par publication dans les paramètres de l’hôpital, avec une seconde personne":"By publication in the hospital settings, with a second person"]],
+  link:{label:ctx.lang==="fr"?"Ouvrir la publication":"Open the publication page",href:screenPath("M29-S04")}}),why:FACILITY_WHY
 };
 const itemState=(st:string)=>({DRAFT:"DRAFT",SERVICE_DRAFT:"DRAFT",REVIEWED:"SUBMITTED",SERVICE_REVIEWED:"SUBMITTED",PUBLISHED:"PUBLISHED",SERVICE_PUBLISHED:"PUBLISHED",SUPERSEDED:"RETIRED"} as Record<string,string>)[st]??stateOf(st);
 const itemsRead=async():Promise<{ok:true;items:Item[]}|{ok:false;kind:Kind;code:string}>=>{const r=await opsRead<Item[]>("M29/items?limit=100");return r.ok?{ok:true,items:r.data}:r;};
@@ -685,11 +704,10 @@ const BACKUPS:Binding={
  acts:{verify:{noReason:true,check:v=>{const x=s(v.res).trim();return x&&x.length<=500?null:"res";},
   run:async (row,v)=>relPost("backups/"+row.key+"/artifact-verification",{restoreReadinessEvidence:s(v.res).trim()})}},
  read:()=>pageList(reliability("GET","backups",{query:{page:0,size:50}})),
- /* Back up now: one encrypted full backup of every configured database (the service's own targets), under the key reference given. */
- toolAdd:{now:[{k:"keyRef",en:"Encryption key reference",fr:"Référence de la clé de chiffrement",type:"text",opts:"",req:true}]},
- tools:{now:async(_items,_ctx,v)=>{
-  const keyRef=s(v?.keyRef).trim();if(!/^[A-Za-z0-9._:-]{1,80}$/.test(keyRef))return {ok:false,code:"keyRef"};
-  const sc=await reliability<{targets?:string[]}>("GET","backup-schedule");if(!sc.ok)return {ok:false,code:sc.code};
+ /* Back up now: one encrypted full backup of every configured database (the service's own targets), with the key the automatic backups use. */
+ tools:{now:async()=>{
+  const sc=await reliability<{targets?:string[];keyRef?:string|null}>("GET","backup-schedule");if(!sc.ok)return {ok:false,code:sc.code};
+  const keyRef=s(sc.data.keyRef);if(!keyRef)return {ok:false,code:"backup_key_unavailable"};
   const targets=sc.data.targets??[];if(!targets.length)return {ok:false,code:"backup_target_unknown"};
   for(const target of targets){const r=await reliability<unknown>("POST","backup-runs",{body:{target,keyRef}});if(!r.ok)return {ok:false,code:r.code};}
   return {ok:true,text:"done"};}},
@@ -770,9 +788,13 @@ const stepped=new WeakSet<Binding>();
    Every other step recorded here is "Record only — not carried out by the system", and its button and form say so. */
 const RECORD_ONLY_WHY:Record<string,Bi>={
  "sync.send":["The server cannot push a queue that is still on a device: the device sends its own changes when it is back online. This records that someone asked for it.","Le serveur ne peut pas envoyer une file restée sur un appareil : l’appareil envoie ses changements quand il revient en ligne. Ceci enregistre la demande."],
+ "locations.use":["The room is shown as In use in this list from now on, with who did it and when. This does not create a reception counter, a ward or a bed: those are set up on their own pages.","La salle est affichée En service dans cette liste dès maintenant, avec qui l’a fait et quand. Ceci ne crée pas de guichet d’accueil, de service d’hospitalisation ni de lit : ils se règlent sur leurs propres pages."],
+ "locations.retire":["The room is shown as no longer used in this list, with the last day and the reason. Reception counters, wards and beds are closed on their own pages.","La salle est affichée comme retirée dans cette liste, avec le dernier jour et le motif. Les guichets d’accueil, les services et les lits se ferment sur leurs propres pages."],
+ "locations.back":["The room is shown as In use again in this list. Reception counters, wards and beds are reopened on their own pages.","La salle est de nouveau affichée En service dans cette liste. Les guichets d’accueil, les services et les lits se rouvrent sur leurs propres pages."],
  "rollout.start":["Starting a rollout needs an approved release manifest and the cell stages, which this form does not carry: start it from the hospital sites screens.","Démarrer un déploiement demande un manifeste de version approuvé et les étapes des cellules, que ce formulaire ne porte pas : démarrez-le depuis les écrans des sites."]
 };
-const RECORD_IS_THE_STEP=new Set(["reviews.keep","emergency.close","devices.fix","devices.diag","fleet.qual","fleet.move","incidents.log","conflicts.solve"]);
+const RECORD_IS_THE_STEP=new Set(["reviews.keep","emergency.close","devices.fix","devices.diag","fleet.qual","fleet.move","incidents.log","conflicts.solve",
+ /* The list of rooms is this register: the step changes the room's state in it. */"locations.use","locations.retire","locations.back"]);
 function withSteps(register:string,b:Binding,o:{steps?:Record<string,{values?:string[]}>;subject?:(raw:R)=>unknown;start?:boolean;why?:Bi}={}):Binding{
  const sc=SPEC.screens[register];
  /* Every drawn step the module service does not take is recorded here (the server holds the same catalogue, built from the drawing). */
@@ -795,20 +817,23 @@ function withSteps(register:string,b:Binding,o:{steps?:Record<string,{values?:st
   if(r.ok||!/unavailable|^5/.test(r.code))startRefs.delete(intent);return r;}}:b.create;
  const out:Binding={...b,why:o.why??b.why,acts,create,
   read:async()=>{
-   const [base,st]=await Promise.all([b.read(),operations<StepRow[]>("admin-registers/"+register+"/steps").catch(()=>[] as StepRow[])]);
+   // Recorded steps are read with m31:read; those of the access reviews also with m33:read, the right that shows who has access. Not asked without it, and never passed over in silence: the page says they are missing.
+   let stepsUnread:"forbidden"|"error"|undefined=mayRead(register==="reviews"?"accessReviewSteps":"adminSteps")?undefined:"forbidden";
+   const [base,st]=await Promise.all([b.read(),stepsUnread?[] as StepRow[]:operations<StepRow[]>("admin-registers/"+register+"/steps")
+    .catch(e=>{stepsUnread=e instanceof OperationsError&&e.status===403?"forbidden":"error";return [] as StepRow[];})]);
    latest.clear();
    for(const x of st){const l=latest.get(x.recordRef)??[];l.push(x);latest.set(x.recordRef,l);}
    if(!base.ok)return base;
    const started=start?[...latest.values()].map(l=>l[l.length-1]).filter(x=>x.step==="start").map(x=>({_started:x})):[];
-   return {ok:true,items:[...base.items,...started]};
+   return {ok:true,items:[...base.items,...started],stepsUnread};
   },
   map:(raw,ctx)=>{
    const st=raw._started as StepRow|undefined;
-   const r=st?row(st.recordRef,sc?.start??"OPEN",{...st.values},{title:s(st.values[sc?.f[0]?.k??"who"])||st.recordRef,at:st.recordedAt,by:ctx.who(st.actorId)}):b.map(raw,ctx);
+   const r=st?row(st.recordRef,sc?.start??"OPEN",savedWords(sc?.f??[],st.values,ctx.lang),{title:s(st.values[sc?.f[0]?.k??"who"])||st.recordRef,at:st.recordedAt,by:ctx.who(st.actorId)}):b.map(raw,ctx);
    if(o.subject&&!st)subject.set(r.key,s(o.subject(raw)));
    const l=latest.get(r.key);
    if(!l)return r;
-   const words=(x:StepRow)=>({at:when(x.recordedAt,ctx.lang),by:ctx.who(x.actorId),what:(()=>{const d=sc?.acts.find(y=>y.id===x.step);return d?(ctx.lang==="fr"?d.fr:d.en):x.step==="start"&&sc?.create?(ctx.lang==="fr"?sc.create.fr:sc.create.en):x.step;})(),note:[x.reason,...Object.values(x.values??{})].filter(Boolean).join(" · ")||undefined});
+   const words=(x:StepRow)=>({at:when(x.recordedAt,ctx.lang),by:ctx.who(x.actorId),what:(()=>{const d=sc?.acts.find(y=>y.id===x.step);return d?(ctx.lang==="fr"?d.fr:d.en):x.step==="start"&&sc?.create?(ctx.lang==="fr"?sc.create.fr:sc.create.en):x.step;})(),note:[x.reason,...Object.values(savedWords([...(sc?.f??[]),...(sc?.acts.find(y=>y.id===x.step)?.fields??[])],x.values??{},ctx.lang))].filter(Boolean).join(" · ")||undefined});
    return {...r,st:l[0].toState,v:{...r.v,...Object.fromEntries(Object.entries(l[0].values??{}).filter(([k])=>k in r.v||k==="to")),...(l.find(x=>x.values?.ev)?{qual:l.find(x=>x.values?.ev)!.values.ev}:{})},log:[...l.map(words),...r.log]};
   }};
  stepped.add(out);return out;

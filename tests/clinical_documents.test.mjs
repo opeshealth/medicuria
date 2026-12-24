@@ -185,7 +185,7 @@ test("sources are merged newest first, counted by type, filtered, and every sour
 
 test("a nurse gets the drawn New buttons; other roles keep the doctor set",()=>{
  const ui=read("apps/web/components/clinical-documents/ClinicalDocuments.tsx");
- assert.match(ui,/export default function ClinicalDocuments\(\{role\}:\{role\?:"nurse"\}=\{\}\)/);
+ assert.match(ui,/export default function ClinicalDocuments\(\{role,pageMore\}:\{role\?:"nurse";/);
  for(const word of ["New nursing note","New care plan","New transfer note","New discharge instructions","Nouvelle note infirmière","Nouveau plan de soins"])assert.ok(ui.includes(word),word);
  assert.match(ui,/data-documents-new="nurse"/);
  assert.match(ui,/data-documents-new=""/,"the doctor set is still there");

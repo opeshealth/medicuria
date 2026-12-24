@@ -26,6 +26,8 @@ import {useJsonRead} from "../DrawnMore";
 import {QueueTriageRecord} from "../../../triage/QueueTriageRecord";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
 import {EmergencyIntakeDrawn,TriageAssessmentDrawn,TriageReassessmentDrawn} from "./DoctorTriageForms";
+import {sameNames} from "../../../../lib/registry/same-name";
+import {SameNameNote} from "../../kit";
 import {Acts,Btn,Drawer,Bars,Chart,Charts,Ic,Page,PatientWho,Pill,Ring,cx,matches,useLang,type Lang} from "./Kit";
 import {ArrowRight,ClipboardList,MoreHorizontal,UserRoundX,ArrowRightLeft} from "lucide-react";
 
@@ -41,7 +43,7 @@ const TEXT={
 export const PATIENT_QUEUE_SCREENS:readonly GenericScreen[]=[
  {en:"Triage queue",fr:"File de triage",lineEn:"Patients waiting after triage, most urgent first",lineFr:"Patients en attente après le triage, les plus urgents d’abord",icon:ClipboardPlus},
  {en:"Queue and handover",fr:"File et transmission",lineEn:"Move a patient to another clinician or service",lineFr:"Confier un patient à un autre soignant ou service",icon:User,list:{actionEn:"Open",actionFr:"Ouvrir",cols:[{en:"Patient",fr:"Patient"},{en:"With",fr:"Avec"},{en:"Service",fr:"Service"},{en:"State",fr:"État"}]}},
- {en:"Encounter worklist",fr:"Liste des rencontres",lineEn:"Open visits you are responsible for",lineFr:"Les visites ouvertes dont vous êtes responsable",icon:User,list:{actionEn:"Open",actionFr:"Ouvrir",cols:[{en:"Patient",fr:"Patient"},{en:"Visit",fr:"Visite"},{en:"Started",fr:"Début"},{en:"State",fr:"État"}]}},
+ {en:"Encounter worklist",fr:"Liste des consultations",lineEn:"Open visits you are responsible for",lineFr:"Les visites ouvertes dont vous êtes responsable",icon:User,list:{actionEn:"Open",actionFr:"Ouvrir",cols:[{en:"Patient",fr:"Patient"},{en:"Visit",fr:"Visite"},{en:"Started",fr:"Début"},{en:"State",fr:"État"}]}},
  {en:"Emergency intake",fr:"Admission en urgence",lineEn:"Register an arrival that cannot wait",lineFr:"Enregistrer une arrivée qui ne peut pas attendre",icon:TriangleAlert},
  {en:"Triage assessment",fr:"Évaluation de triage",lineEn:"Vital signs, questions asked and acuity",lineFr:"Constantes, questions posées et gravité",icon:ClipboardPlus},
  {en:"Triage reassessment",fr:"Réévaluation du triage",lineEn:"Repeat triage for a patient still waiting",lineFr:"Refaire le triage d’un patient qui attend encore",icon:ClipboardPlus},
@@ -68,6 +70,8 @@ export function DoctorPatientQueue({lang:asked,initialSub=0}:{lang?:Lang;initial
  const visits=useJsonRead<Visit[]>(sub===2?"/api/beds/proxy/encounter-worklist-mine":null,parseVisits);
  const staff=useStaffDirectory();
  const who=usePatientIdentities([...(queue.data??[]).map(e=>e.patientId),...(visits.data??[]).map(v=>v.patientId)]);
+ // HAZ-24: two people of the same name in one of these lists are both marked.
+ const sameQueue=sameNames((queue.data??[]).map(e=>e.patientId),id=>who[id]),sameVisits=sameNames((visits.data??[]).map(v=>v.patientId),id=>who[id]);
  const [more,setMore]=useState<{patient:string;entryId?:string;encounterId?:string|null;entry?:QueueTicket}|null>(null);
  const [dna,setDna]=useState<{busy:boolean;said:string|null;kept:QueueCommand|null}>({busy:false,said:null,kept:null});
  /** Did not attend: the queue's REMOVE with the reason "Did not attend" (clinical-core ConsultationJdbc.act: audited, idempotent by command id). */
@@ -86,17 +90,17 @@ export function DoctorPatientQueue({lang:asked,initialSub=0}:{lang?:Lang;initial
   :x==="ACTIVE"?<Pill tone="rou">{t.active}</Pill>:x==="DISCHARGE_PLANNED"?<Pill tone="warn">{t.planned}</Pill>:<span aria-hidden="true">—</span>;
  const wired={
   1:(q:string)=>({phase:queue.phase,what:t.queueWhat,rows:(queue.data??[]).filter(e=>matches(q,who[e.patientId]?.name)).map(e=><tr key={e.entryId}>
-   <td><PatientWho who={who[e.patientId]} lang={lang}/></td><td>{e.startedBy?staff.find(e.startedBy)?.displayName??"—":"—"}</td>
+   <td><PatientWho who={who[e.patientId]} lang={lang}/><SameNameNote is={sameQueue.get(e.patientId)} lang={lang}/></td><td>{e.startedBy?staff.find(e.startedBy)?.displayName??"—":"—"}</td>
    <td><span aria-hidden="true">—</span><span className={cx.why}>{t.noService}</span></td><td>{state(e.state)}</td><td>{open(e.patientId,e.encounterId,e.entryId,e)}</td></tr>)}),
   2:(q:string)=>({phase:visits.phase,what:t.visitsWhat,rows:(visits.data??[]).filter(v=>matches(q,who[v.patientId]?.name)).map(v=><tr key={v.encounterId}>
-   <td><PatientWho who={who[v.patientId]} lang={lang}/></td><td>{KIND[lang][v.kind.toUpperCase() as keyof typeof KIND.en]??"—"}</td><td>{v.startedAt?showTime(v.startedAt):"—"}</td><td>{state(v.stage)}</td><td>{open(v.patientId,v.encounterId)}</td></tr>)}),
+   <td><PatientWho who={who[v.patientId]} lang={lang}/><SameNameNote is={sameVisits.get(v.patientId)} lang={lang}/></td><td>{KIND[lang][v.kind.toUpperCase() as keyof typeof KIND.en]??"—"}</td><td>{v.startedAt?showTime(v.startedAt):"—"}</td><td>{state(v.stage)}</td><td>{open(v.patientId,v.encounterId)}</td></tr>)}),
  };
  return <Page data-drawn-doctor="patient-queue">
   <GenericDrawn item={{en:"Patient queue",fr:"File d’attente"}} icon={Users} screens={PATIENT_QUEUE_SCREENS} sub={sub} onSub={setSub} lang={lang} wired={wired}>
    {sub===3?<EmergencyIntakeDrawn lang={lang}/>:sub===4?<TriageAssessmentDrawn lang={lang}/>:sub===5?<TriageReassessmentDrawn lang={lang}/>:<ConsultationQueue lang={lang} variant="page" onRead={setRead}/>}
   </GenericDrawn>
   {sub===0&&read?.state==="ready"&&<Charts label={t.charts}>
-   <Chart icon={BarChart3} title={t.minutes}><Bars label={t.minutes} rows={waiting.filter(e=>Number.isFinite(e.waitedMinutes)).map(e=>({key:e.entryId,label:first(e.patientId),value:Number(e.waitedMinutes),tone:"blue" as const}))}/></Chart>
+   <Chart icon={BarChart3} title={t.minutes}><Bars label={t.minutes} empty={lang==="fr"?"Personne n’attend.":"Nobody is waiting."} rows={waiting.filter(e=>Number.isFinite(e.waitedMinutes)).map(e=>({key:e.entryId,label:first(e.patientId),value:Number(e.waitedMinutes),tone:"blue" as const}))}/></Chart>
    <Chart icon={PieChart} title={t.acuity}><Ring word={t.waiting} label={t.acuity} rows={[{key:"urgent",label:t.urgent,value:urgent,tone:"red"},{key:"routine",label:t.routine,value:waiting.length-urgent,tone:"blue"}]}/></Chart>
   </Charts>}
   {more&&<Drawer title={t.more} onClose={()=>setMore(null)} lang={lang}>

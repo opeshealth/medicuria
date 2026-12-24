@@ -139,7 +139,7 @@ export function TaskAssignment({initialWard="",heading=true}:{
   <div className={styles.head}>
    {heading?<h2 id="ta-heading">{t.assignedByMe}</h2>:<span id="ta-heading" hidden>{t.assignedByMe}</span>}
    <div className={styles.actions}>
-    <button type="button" className={styles.button} onClick={()=>setTick(n=>n+1)}><RefreshCw aria-hidden="true"/>{t.retry}</button>
+    <button type="button" className={styles.button} onClick={()=>setTick(n=>n+1)}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
     <button type="button" className={`${styles.button} ${styles.primary}`} onClick={()=>{setNotice("");setSaved(false);setOpen(true);}}><ClipboardPlus aria-hidden="true"/>{t.assignOpen}</button>
    </div>
   </div>

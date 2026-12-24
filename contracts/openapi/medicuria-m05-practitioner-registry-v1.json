@@ -45,6 +45,7 @@
    },
    "post": {
     "operationId": "registerPractitioner",
+    "description": "Needs authority:record or consultation:manage: whoever staffs the consultation points may enter the person they assign. The entry is a name and a profession; it is not a licence and gives no right. Nobody enters themselves. Audited; a retry with the same commandId changes nothing, and a person already in the register answers 409 conflict.",
     "security": [
      {
       "bearerAuth": []
@@ -442,6 +443,240 @@
      },
      "409": {
       "description": "The caller holds no current privilege"
+     },
+     "422": {
+      "description": "Value refused"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/authority-settings": {
+   "get": {
+    "operationId": "readWorkByJobSetting",
+    "description": "Needs authority:read. registrationNotVerified lists who worked by job, latest first: no licence was checked for these acts.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "200": {
+      "description": "The setting and the people whose registration is still to be recorded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "version",
+          "workByJobAllowed",
+          "changedBy",
+          "changedAt",
+          "reasonCode",
+          "mayChange",
+          "mayTurnOn",
+          "registrationNotVerified"
+         ],
+         "properties": {
+          "version": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "0: nobody has decided yet, which means off"
+          },
+          "workByJobAllowed": {
+           "type": "boolean"
+          },
+          "changedBy": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          },
+          "changedAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time"
+          },
+          "reasonCode": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "Why it was last changed; null while nobody has decided"
+          },
+          "mayChange": {
+           "type": "boolean",
+           "description": "The caller holds authority:grant or authority:work_by_job. For the screen only; the change checks again"
+          },
+          "mayTurnOn": {
+           "type": "boolean",
+           "description": "mayChange, and the caller's own job would gain nothing by it"
+          },
+          "registrationNotVerified": {
+           "type": "array",
+           "maxItems": 500,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "practitionerId",
+             "operation",
+             "acts",
+             "lastAt"
+            ],
+            "properties": {
+             "practitionerId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "operation": {
+              "type": "string"
+             },
+             "acts": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+             },
+             "lastAt": {
+              "type": "string",
+              "format": "date-time"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "changeWorkByJobSetting",
+    "description": "Needs authority:grant, or authority:work_by_job, which changes only this setting and grants no privilege (hospital director). A caller whose own job would gain rights cannot switch it on. Audited and versioned; a retry with the same commandId changes nothing.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "workByJobAllowed",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "workByJobAllowed": {
+          "type": "boolean"
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, or the caller would gain rights by it"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "200": {
+      "description": "The setting now in force",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "version",
+          "workByJobAllowed",
+          "changedBy",
+          "changedAt",
+          "reasonCode"
+         ],
+         "properties": {
+          "version": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "0: nobody has decided yet, which means off"
+          },
+          "workByJobAllowed": {
+           "type": "boolean"
+          },
+          "changedBy": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          },
+          "changedAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time"
+          },
+          "reasonCode": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "Why it was last changed; null while nobody has decided"
+          }
+         }
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Changed by somebody else meanwhile, or command id reused"
      },
      "422": {
       "description": "Value refused"

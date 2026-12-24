@@ -1,4 +1,5 @@
 "use client";
+/** Preview of a screen drawn from its specification, for design review. */
 import {ChevronLeft,ChevronRight,CircleHelp,Eraser,Eye,Filter,FilterX,Kanban,List,ListChecks,Lock} from "lucide-react";
 import {useId, useRef, useState} from "react";
 import type {KeyboardEvent, ReactNode} from "react";
@@ -21,10 +22,10 @@ const states: {id:ScreenState;label:string;message:string}[]=[
  {id:"loading",label:"Loading",message:"Loading view. Clinical commands remain unavailable."},
  {id:"empty",label:"Empty",message:"No authorized records are connected to this preview."},
  {id:"ready",label:"Ready",message:"A server-authoritative result is required to enter the real ready state."},
- {id:"dirty",label:"Dirty",message:"Unsaved demonstration entries exist in memory only."},
+ {id:"dirty",label:"Dirty",message:"Unsaved example entries exist in memory only."},
  {id:"validating",label:"Validating",message:"No clinical command has been submitted."},
  {id:"confirmed",label:"Confirmed",message:"Confirmation requires a server-issued result and version. Not available."},
- {id:"validation-error",label:"Validation error",message:"Check the displayed demo input errors. No backend validation performed."},
+ {id:"validation-error",label:"Validation error",message:"Check the displayed input errors. No backend validation performed."},
  {id:"denied",label:"Access denied",message:"This preview has no authorization to retrieve clinical records."},
  {id:"offline",label:"Offline/stale",message:"Live connectivity and authorized offline capabilities have not been established."},
  {id:"conflict",label:"Conflict",message:"Server revision comparison is unavailable; do not overwrite data."},
@@ -39,11 +40,11 @@ function SectionHeader({title,sub}:{title:string;sub?:string}){return <div class
 function EmptyRecords({label="records"}:{label?:string}){return <div className="syn-empty"><strong>No authorized {label} loaded</strong><p>Real records, totals and statuses are intentionally withheld. This screen is a local interaction specimen, not a clinical data source.</p></div>}
 function FormArea({contract,values,onSet,review,onReview,onReset}:{contract:ScreenContract;values:Record<string,string>;onSet:(key:string,value:string)=>void;review:boolean;onReview:()=>void;onReset:()=>void}){
  const fields=safeFields(contract);
- return <div><SectionHeader title={review?"Review demonstration entries":"Information capture"} sub="Synthetic examples only. Do not enter real patient, staff or financial details."/>
- {review?<div className="syn-review-grid">{fields.map(f=><div key={f.id}><span>{f.name}</span><strong>{values[f.id]?.trim()?"Demonstration entry provided":"Not entered"}</strong></div>)}</div>:<form className="syn-spec-form" onSubmit={e=>{e.preventDefault();onReview();}} noValidate>
+ return <div><SectionHeader title={review?"Review example entries":"Information capture"} sub="Invented examples only. Do not enter real patient, staff or financial details."/>
+ {review?<div className="syn-review-grid">{fields.map(f=><div key={f.id}><span>{f.name}</span><strong>{values[f.id]?.trim()?"Example entry provided":"Not entered"}</strong></div>)}</div>:<form className="syn-spec-form" onSubmit={e=>{e.preventDefault();onReview();}} noValidate>
  {fields.map(f=><label key={f.id} htmlFor={contract.screenId+"-"+f.id}><span>{f.name}</span><input id={contract.screenId+"-"+f.id} type="text" autoComplete="off" spellCheck={false} value={values[f.id]??""} onChange={e=>onSet(f.id,e.target.value)} maxLength={200} placeholder="Demonstration input only" aria-describedby={contract.screenId+"-demo-help"}/></label>)}
  <p id={contract.screenId+"-demo-help"} className="syn-help syn-span">Field types, clinical units, requiredness and terminology must be approved in the screen-specific contract; this demo does not invent them.</p>
- <div className="syn-buttons syn-span"><button className="syn-preview-primary" type="submit"><Eye aria-hidden="true"/>Review demonstration entries</button><button className="syn-preview-secondary" type="button" onClick={onReset}><Eraser aria-hidden="true"/>Clear demo draft</button></div>
+ <div className="syn-buttons syn-span"><button className="syn-preview-primary" type="submit"><Eye aria-hidden="true"/>Review example entries</button><button className="syn-preview-secondary" type="button" onClick={onReset}><Eraser aria-hidden="true"/>Clear the draft</button></div>
  </form>}
  <div className="syn-safety-actions"><SafeAction label={contract.primaryAction}/><span>Final clinical submission is locked. Data is never sent, stored or synchronized.</span></div>
  </div>;
@@ -79,7 +80,7 @@ function BoardArea({contract}:{contract:ScreenContract}){
 }
 function TimelineArea({contract}:{contract:ScreenContract}){
  const [from,setFrom]=useState("");const [to,setTo]=useState("");const [scope,setScope]=useState("");const [metric,setMetric]=useState(contract.fieldGroups[0]??"Metric");
- return <div><SectionHeader title="Time range and provenance" sub="No synthetic clinical metrics or graphs are invented."/><div className="syn-filter-grid"><label>From<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>To<input type="date" value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></label><label>Scope<select value={scope} onChange={e=>setScope(e.target.value)}><option value="">Current permitted scope</option><option value="facility">Facility (preview)</option><option value="assigned">Assigned (preview)</option></select></label><label>Measure<select value={metric} onChange={e=>setMetric(e.target.value)}>{contract.fieldGroups.map(g=><option key={g}>{g}</option>)}</select></label><SafeAction label="Export authorized data"/></div><EmptyRecords label="time series"/><div className="syn-table-scroll"><table><caption>Accessible data-table alternative</caption><thead><tr><th scope="col">Timestamp</th><th scope="col">Value and unit</th><th scope="col">Source and version</th></tr></thead><tbody><tr><td colSpan={3}>No authorized metrics available</td></tr></tbody></table></div></div>;
+ return <div><SectionHeader title="Time range and provenance" sub="No clinical metrics or graphs are invented."/><div className="syn-filter-grid"><label>From<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>To<input type="date" value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></label><label>Scope<select value={scope} onChange={e=>setScope(e.target.value)}><option value="">Current permitted scope</option><option value="facility">Facility (preview)</option><option value="assigned">Assigned (preview)</option></select></label><label>Measure<select value={metric} onChange={e=>setMetric(e.target.value)}>{contract.fieldGroups.map(g=><option key={g}>{g}</option>)}</select></label><SafeAction label="Export authorized data"/></div><EmptyRecords label="time series"/><div className="syn-table-scroll"><table><caption>Accessible data-table alternative</caption><thead><tr><th scope="col">Timestamp</th><th scope="col">Value and unit</th><th scope="col">Source and version</th></tr></thead><tbody><tr><td colSpan={3}>No authorized metrics available</td></tr></tbody></table></div></div>;
 }
 function DetailArea({contract}:{contract:ScreenContract}){
  return <div><SectionHeader title="Record details" sub="Field values, provenance, updates and attachments are permission-gated."/><dl className="syn-detail-list">{contract.fieldGroups.map((g,i)=><div key={i}><dt>{g}</dt><dd>Requires authorized server read</dd></div>)}</dl><div className="syn-safety-actions"><SafeAction label={contract.primaryAction}/><SafeAction label="View authorized attachments"/></div></div>;

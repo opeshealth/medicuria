@@ -1,4 +1,6 @@
 "use client";
+import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
+import {DateInput} from "../../ui/DateInput";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {ArrowLeft,ArrowRight,Check,Clock,Download,GitMerge,Pencil,Printer,Users,X} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
@@ -12,7 +14,7 @@ import {activeCodes,attributeBody,EMPTY_FORM,type GovernedCode} from "../../../l
 import {POINTS_BASE,STAFF_PATH,request,type Point,type Practitioner} from "../../../lib/consultation/admin";
 import {proofBody} from "../../registry/IdentityProofIssue";
 import {documentTypes,type ProofSettings} from "../../registry/IdentityProofSettings";
-import {readPlaces,usePointPlace} from "../../consultation/PointDoor";
+import {doorRefusal,readPlaces,usePointPlace} from "../../consultation/PointDoor";
 import {PatientCombobox} from "../../shared-pickers/pickers";
 import {showTime,facilityZone} from "../../../lib/facility-profile";
 import {onScreenHtml} from "../../../lib/billing-and-cashier/on-screen";
@@ -31,7 +33,7 @@ import {InertHtml} from "../../print/InertHtml";
 type Lang="en"|"fr";
 const W={
  en:{cancel:"Cancel",save:"Save",choose:"Choose",notRecorded:"Not recorded by the service yet",need:"Fill in: ",reasonLen:"The reason must be 2 to 500 characters",busy:"Saving…",saved:"Saved",
-  stale:"Someone changed this record. The list has been read again.",forbidden:"Your role cannot do this.",unknown:"Not confirmed. Try again: nothing is recorded twice.",
+  stale:"Someone changed this record. The list has been read again.",forbidden:"Your role cannot do this.",askCorrection:"This identity is verified. Ask the records officer or the head of reception to correct it.",unknown:"Not confirmed. Try again: nothing is recorded twice.",
   takenNow:"That time is already taken",overlap:"It overlaps another slot",
   past:"That date has passed",taken:"No open clinic slot of this service starts at that time",endBefore:"The end date is before the start date",endAfter:"The end must be after the start",
   patient:"Patient",proof:"Identity checked with",proofs:["Identity document","Hospital card","Guardian","Known patient, date of birth asked"],proofDob:"Date of birth told by the patient",proofOff:"The record has no name and date of birth to ask for",docType:"Type of document",proofRef:"Document or note reference (8 to 200 characters, no document number)",numType:"Type of number",numValue:"Number on the card",relation:"Relationship to the patient",relations:["Mother","Father","Legal guardian","Next of kin"],
@@ -43,11 +45,12 @@ const W={
   slotTitle:"Publish a clinic slot",slotFrom:"From",slotTo:"To",repeats:"Repeats",repeatList:["Once","Every week","Every weekday"],repeatUntil:"Repeat until",repeatSpan:"Choose an end date within 92 days",noneMade:"No slot was made: every time was past or already taken",publish:"Publish",
   noProof:"The identity check was refused: ",
   correctTitle:"Correct details",english:"English",keptNote:"The old value is kept in the change history.",fullName:"Full name",dob:"Date of birth",sex:"Sex",female:"Female",male:"Male",language:"Language",phone:"Phone",
-  correctReasons:["Spelling mistake","Document shown","Patient asked","Typing error"],checked:"I checked this with the patient",tick:"Tick that you checked with the patient",badDob:"Write the date as day/month/year",
+  correctReasons:["Spelling mistake","Document shown","Patient asked","Typing error"],checked:"I checked this with the patient",tick:"Tick that you checked with the patient",badDob:"Write the date as day/month/year",ageKnown:"Age, when the birth date is not known",badAge:"The age is a whole number of years, 0 to 130",
   verifyTitle:"Verify identity",evidence:"Evidence",evidences:["National ID card","Passport","Birth certificate","Driving licence","Residence permit","Guardian statement"],evNo:"Number on the evidence",verify:"Verify",badEvidence:"Write the number shown on the evidence",
   askMerge:"Ask to merge",mergeTitle:"Ask to merge records",mergeInfo:"Merging cannot be undone easily. The record you have open is kept. A second person decides.",send:"Send to records officer",merged:"Merge {a} with {b} requested. A second person in the records office decides.",none:"None found.",noChanges:"No changes.",historyFailed:"The change history could not be read.",changedOld:"{o} changed ({r})",changedPhone:"phone {o} changed",verifiedBy:"identity verified by {n} ({e})",ageAbout:"{n} years (estimated)",born:"born",
   steps:["Point","Location","Team","Questions","Review"],fiveSteps:"Five short steps",newPoint:"New check-in point",editPoint:"Edit check-in point",nameEn:"Name in English",nameFr:"Name in French",dept:"Department",
   depts:["Outpatients","Maternal and child health","Surgery","Emergency","Laboratory","Pharmacy"],block:"Block",floor:"Floor",door:"Door number",doorShort:"Door",doctor:"Doctor",nurse:"Assisting nurse",noneOpt:"None",
+  noStaffYet:"Nobody can be chosen yet. The administrator gives the first doctor a room in Hospital settings, Departments, wards and consultation points.",
   onDuty:"Only staff on duty today are listed. They see this point's queue.",onDutyAll:"All staff are listed: no duty roster limits today's list. They see this point's queue.",always:"1. What brings you today? (always asked)",pregnant:"Also ask: Are you pregnant?",pregnantQ:"Pregnancy question",yes:"Yes",no:"No",
   back:"Back",continue:"Continue",create:"Create with QR code",saveChanges:"Save changes",changed:"(changed)",nothingChanged:"Nothing has changed",
   qrSame:"The QR code stays the same. Print the poster and door card again.",qrCard:"The QR code stays the same. Print the door card again; the poster is still right.",
@@ -55,7 +58,7 @@ const W={
   createdMsg:"{n} created with its own QR code. Print the poster and door card.",savedMsg:"{n} saved. The change is recorded with your name and the time.",
   paper:"Paper",languageL:"Language",print:"Print",export:"Export",close:"Close",inPlatform:"In platform",toBuild:"To be built",preview:"Print preview",paperView:"Print preview",exported:"Saved as a spreadsheet file",onScreen:"On screen",onScreenFailed:"The on-screen copy could not be read.",working:"Working…",exportOff:"This document has no spreadsheet export yet",langOff:"The printed document follows the hospital's print language",both:"FR + EN",printRecorded:"Print recorded.",printNotRecorded:"Printed, but the print could not be recorded."},
  fr:{cancel:"Annuler",save:"Enregistrer",choose:"Choisir",notRecorded:"Pas encore enregistré par le service",need:"À remplir : ",reasonLen:"Le motif doit compter de 2 à 500 caractères",busy:"Enregistrement…",saved:"Enregistré",
-  stale:"Quelqu’un a modifié ce dossier. La liste a été relue.",forbidden:"Votre rôle ne permet pas cette action.",unknown:"Non confirmé. Réessayez : rien n’est enregistré deux fois.",
+  stale:"Quelqu’un a modifié ce dossier. La liste a été relue.",forbidden:"Votre rôle ne permet pas cette action.",askCorrection:"Cette identité est vérifiée. Demandez la correction au responsable des dossiers ou au chef de l’accueil.",unknown:"Non confirmé. Réessayez : rien n’est enregistré deux fois.",
   takenNow:"Cette heure est déjà prise",overlap:"Il chevauche un autre créneau",
   past:"Cette date est passée",taken:"Aucun créneau ouvert de ce service ne commence à cette heure",endBefore:"La date de fin est avant la date de début",endAfter:"La fin doit être après le début",
   patient:"Patient",proof:"Identité contrôlée avec",proofs:["Pièce d’identité","Carte de l’hôpital","Tuteur","Patient connu, date de naissance demandée"],proofDob:"Date de naissance dite par le patient",proofOff:"Le dossier n’a pas de nom et de date de naissance à demander",docType:"Type de document",proofRef:"Référence du document ou de la note (8 à 200 caractères, sans numéro de pièce)",numType:"Type de numéro",numValue:"Numéro sur la carte",relation:"Lien avec le patient",relations:["Mère","Père","Tuteur légal","Proche"],
@@ -67,11 +70,12 @@ const W={
   slotTitle:"Publier un créneau de consultation",slotFrom:"De",slotTo:"À",repeats:"Répétitions",repeatList:["Une fois","Chaque semaine","Chaque jour ouvré"],repeatUntil:"Répéter jusqu’au",repeatSpan:"Choisissez une date de fin dans les 92 jours",noneMade:"Aucun créneau créé : chaque horaire est passé ou déjà pris",publish:"Publier",
   noProof:"Le contrôle d’identité a été refusé : ",
   correctTitle:"Corriger les informations",english:"Anglais",keptNote:"L’ancienne valeur est gardée dans l’historique des modifications.",fullName:"Nom complet",dob:"Date de naissance",sex:"Sexe",female:"Féminin",male:"Masculin",language:"Langue",phone:"Téléphone",
-  correctReasons:["Faute d’orthographe","Pièce présentée","Demande du patient","Erreur de saisie"],checked:"J’ai vérifié avec le patient",tick:"Cochez que vous avez vérifié avec le patient",badDob:"Écrivez la date sous la forme jour/mois/année",
+  correctReasons:["Faute d’orthographe","Pièce présentée","Demande du patient","Erreur de saisie"],checked:"J’ai vérifié avec le patient",tick:"Cochez que vous avez vérifié avec le patient",badDob:"Écrivez la date sous la forme jour/mois/année",ageKnown:"Âge, si la date de naissance n’est pas connue",badAge:"L’âge est un nombre entier d’années, de 0 à 130",
   verifyTitle:"Vérifier l’identité",evidence:"Preuve",evidences:["Carte nationale d’identité","Passeport","Acte de naissance","Permis de conduire","Titre de séjour","Déclaration du tuteur"],evNo:"Numéro sur la preuve",verify:"Vérifier",badEvidence:"Écrivez le numéro inscrit sur la preuve",
   askMerge:"Demander la fusion",mergeTitle:"Demander la fusion des dossiers",mergeInfo:"Une fusion s’annule difficilement. Le dossier ouvert est conservé. Une seconde personne décide.",send:"Envoyer au responsable des dossiers",merged:"Fusion de {a} avec {b} demandée. Une seconde personne du service des dossiers décide.",none:"Aucun trouvé.",noChanges:"Aucune modification.",historyFailed:"L’historique des modifications n’a pas pu être lu.",changedOld:"{o} modifié ({r})",changedPhone:"téléphone {o} modifié",verifiedBy:"identité vérifiée par {n} ({e})",ageAbout:"{n} ans (estimé)",born:"né(e) le",
   steps:["Point","Emplacement","Équipe","Questions","Vérification"],fiveSteps:"Cinq étapes courtes",newPoint:"Nouveau point d’enregistrement",editPoint:"Modifier le point d’enregistrement",nameEn:"Nom en anglais",nameFr:"Nom en français",dept:"Département",
   depts:["Consultations externes","Santé maternelle et infantile","Chirurgie","Urgences","Laboratoire","Pharmacie"],block:"Bloc",floor:"Étage",door:"Numéro de porte",doorShort:"Porte",doctor:"Médecin",nurse:"Infirmier(e) assistant(e)",noneOpt:"Aucun",
+  noStaffYet:"Personne ne peut encore être choisi. L’administrateur affecte le premier médecin dans Paramètres de l’hôpital, Services, unités et points de consultation.",
   onDuty:"Seul le personnel de service aujourd’hui est listé. Il voit la file de ce point.",onDutyAll:"Tout le personnel est listé : aucun planning de garde ne limite la liste du jour. Il voit la file de ce point.",always:"1. Quel est le motif de votre visite ? (toujours posée)",pregnant:"Demander aussi : Êtes-vous enceinte ?",pregnantQ:"Question sur la grossesse",yes:"Oui",no:"Non",
   back:"Retour",continue:"Continuer",create:"Créer avec le QR code",saveChanges:"Enregistrer les modifications",changed:"(modifié)",nothingChanged:"Rien n’a changé",
   qrSame:"Le QR code reste le même. Imprimez de nouveau l’affiche et la carte de porte.",qrCard:"Le QR code reste le même. Imprimez de nouveau la carte de porte ; l’affiche reste juste.",
@@ -96,7 +100,7 @@ function Sel({t,label,value,onChange,options,off,offWhy,id}:{id?:string;t:WT;lab
   <option value="">{t.choose}</option>{options.map(([v,l,dis])=><option key={v} value={v} disabled={dis}>{l}</option>)}</select></Field>;
 }
 function Text({label,value,onChange,type="text",off,offWhy,id,field}:{id?:string;field?:string;label:string;value:string;onChange:(v:string)=>void;type?:string;off?:boolean;offWhy?:string}){
- return <Field label={label}><input id={id} data-point-field={field} className="in" type={type} value={value} autoComplete="off" disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}/></Field>;
+ return <Field label={label}><DateInput id={id} data-point-field={field} className="in" type={type} value={value} autoComplete="off" disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}/></Field>;
 }
 function Error({text}:{text:string}){return text?<p className="cx-note urg" role="alert">{text}</p>:null;}
 
@@ -130,7 +134,7 @@ function useCommand(t:WT){
  return async(route:string,body:object):Promise<Run>=>{
   const intent=route+"|"+JSON.stringify(body),key=(keys.current[intent]??=uuidV4());
   const r=await scheduling<{id?:string}>("POST",route,{body,idempotencyKey:key});
-  if(r.ok||(r.status>=400&&r.status<500))delete keys.current[intent];
+  if(r.ok||(r.status>=400&&r.status<500&&r.status!==401))delete keys.current[intent];
   if(r.ok)return {ok:true,data:r.data};
   return {ok:false,message:r.status===409?conflictText(t,route,r.error):r.status===412?t.stale:r.status===403||r.status===404?t.forbidden:r.status===0||r.status>=500?t.unknown:t.unknown};
  };
@@ -342,7 +346,9 @@ type Detail={revision:number;legalName:string|null;dateOfBirth:string|null;estim
  history?:{supersededRevision:number;changeKind:string;reasonCode:string;supersededAt:string;supersededBy?:string}[]};
 export function useDetail(patientId:string){
  const [d,setD]=useState<Detail|null|"failed">(null);
- const read=async()=>{const r=await bff<Detail>("registry","GET","read/"+patientId);setD(r.ok?r.data:"failed");};
+ // HAZ-23: an answer about the patient chosen before, arriving late, is dropped.
+ const now=useRef("");now.current=patientId;
+ const read=async()=>{const r=await bff<Detail>("registry","GET","read/"+patientId);if(now.current===patientId)setD(r.ok?r.data:"failed");};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  useEffect(()=>{setD(null);void read();},[patientId]);
  return {d,read};
@@ -351,26 +357,28 @@ const dmy=(iso:string|null|undefined)=>iso&&/^\d{4}-\d{2}-\d{2}$/.test(iso)?iso.
 const isoOf=(s:string)=>{const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s.trim());if(!m)return null;const iso=`${m[3]}-${m[2]}-${m[1]}`;return new Date(iso+"T00:00:00Z").toISOString().slice(0,10)===iso?iso:null;};
 /** Correct details, as drawn: Full name, Date of birth, Sex, Language, Phone, Reason, I checked this with the patient; Save. */
 export function CorrectForm({patientId,detail,phone,t,onDone}:{patientId:string;detail:Detail;phone:string;t:WT;onDone:(saved:boolean)=>void}){
- const [f,setF]=useState({cn:detail.legalName??"",cd:dmy(detail.dateOfBirth),cs:detail.administrativeSex==="female"||detail.administrativeSex==="male"?detail.administrativeSex:"",cl:detail.language==="en"?"en":"fr",cp:phone,cr:"",ck:false});
+ const [f,setF]=useState({cn:detail.legalName??"",cd:dmy(detail.dateOfBirth),ca:detail.dateOfBirth||detail.estimatedAgeYears==null?"":String(detail.estimatedAgeYears),cs:detail.administrativeSex==="female"||detail.administrativeSex==="male"?detail.administrativeSex:"",cl:detail.language==="en"?"en":"fr",cp:phone,cr:"",ck:false});
  const [busy,setBusy]=useState(false),[error,setError]=useState("");const key=useRef<{k:string;id:string}|null>(null);
  const set=(k:keyof typeof f)=>(v:string|boolean)=>{setF(s=>({...s,[k]:v}));setError("");};
  async function run(){
   if(!f.cn.trim()){setError(t.need+t.fullName);return;}if(!f.cs){setError(t.need+t.sex);return;}if(!f.cr){setError(t.need+t.reason);return;}
   if(!f.ck){setError(t.tick);return;}
   const dob=f.cd.trim()?isoOf(f.cd):null;if(f.cd.trim()&&!dob){setError(t.badDob);return;}
-  const nameCh=f.cn.trim()!==(detail.legalName??""),dobCh=(dob??null)!==(detail.dateOfBirth??null),sexCh=f.cs!==(detail.administrativeSex??""),langCh=f.cl!==detail.language;
+  // A birth date is exact, an age is about: only one of the two is kept.
+  const age=dob||!f.ca.trim()?null:Number(f.ca.trim());if(age!==null&&!(Number.isInteger(age)&&age>=0&&age<=130)){setError(t.badAge);return;}
+  const nameCh=f.cn.trim()!==(detail.legalName??""),dobCh=(dob??null)!==(detail.dateOfBirth??null),sexCh=f.cs!==(detail.administrativeSex??""),langCh=f.cl!==detail.language,ageCh=age!==(detail.dateOfBirth?null:detail.estimatedAgeYears??null);
   // The drawn reasons map to the governed change reasons; "Document shown" names the field that changed.
-  const reasonCode=f.cr==="0"?"NAME_CORRECTION":f.cr==="3"?"DATA_ENTRY_ERROR":f.cr==="2"?(langCh&&!nameCh&&!dobCh&&!sexCh?"LANGUAGE_UPDATE":"DATA_ENTRY_ERROR")
+  const reasonCode=f.cr==="0"?"NAME_CORRECTION":f.cr==="3"?"DATA_ENTRY_ERROR":f.cr==="2"?(langCh&&!nameCh&&!dobCh&&!sexCh&&!ageCh?"LANGUAGE_UPDATE":"DATA_ENTRY_ERROR")
    :nameCh?"NAME_CORRECTION":dobCh?"DOB_CORRECTION":sexCh?"SEX_CORRECTION":"DATA_ENTRY_ERROR";
   if(!CHANGE_REASONS.some(c=>c.code===reasonCode))return;
   setBusy(true);setError("");
   try{
-   if(nameCh||dobCh||sexCh||langCh){
-    const body={expectedRevision:detail.revision,correction:detail.identityStatus==="VERIFIED"&&(nameCh||dobCh||sexCh),reasonCode,legalName:f.cn.trim(),dateOfBirth:dob,estimatedAgeYears:null,
-     birthInformation:dob?"KNOWN":detail.birthInformation??"UNKNOWN",language:f.cl,administrativeSex:f.cs};
+   if(nameCh||dobCh||sexCh||langCh||ageCh){
+    const body={expectedRevision:detail.revision,correction:detail.identityStatus==="VERIFIED"&&(nameCh||dobCh||sexCh),reasonCode,legalName:f.cn.trim(),dateOfBirth:dob,estimatedAgeYears:age,
+     birthInformation:dob?"KNOWN":age!==null?"ESTIMATED_AGE":"UNKNOWN",language:f.cl,administrativeSex:f.cs};
     const k=JSON.stringify(body);if(key.current?.k!==k)key.current={k,id:uuidV4()};
     const r=await bff("registry","POST","demographics/"+patientId,{body:{commandId:key.current.id,...body},idempotencyKey:key.current.id});
-    if(!r.ok){setError(r.status===409||r.status===412?t.stale:r.status===403?t.forbidden:t.unknown);return;}
+    if(!r.ok){setError(r.status===409||r.status===412?t.stale:r.status===403?(body.correction?t.askCorrection:t.forbidden):t.unknown);return;}
     key.current=null;
    }
    if(f.cp.trim()&&f.cp.trim()!==phone){
@@ -386,6 +394,7 @@ export function CorrectForm({patientId,detail,phone,t,onDone}:{patientId:string;
  }
  return <><FormCard title={t.correctTitle} info={t.keptNote} data="correct" actions={<Actions t={t} ok={t.save} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <Text label={t.fullName} value={f.cn} onChange={set("cn")}/><Text label={t.dob} value={f.cd} onChange={set("cd")}/>
+  {f.cd.trim()?null:<Text label={t.ageKnown} value={f.ca} onChange={set("ca")}/>}
   <Sel t={t} label={t.sex} value={f.cs} onChange={set("cs")} options={[["female",t.female],["male",t.male]]}/>
   <Sel t={t} label={t.language} value={f.cl} onChange={set("cl")} options={[["en",t.english],["fr","Français"]]}/>
   <Text label={t.phone} type="tel" value={f.cp} onChange={set("cp")}/>
@@ -509,6 +518,8 @@ export function PointWizard({point,points,waiting=0,lang,t,onDone}:{point?:Point
  function check(k:number){
   if(k===0&&(!d.n.trim()||!d.fr.trim()||!d.dept))return t.needNames;
   if(k===1){if(!d.block||!d.floor||!d.dn.trim())return t.needPlace;
+   // Said here: the point is created before its door is sent, so a door refused by the service would leave a point without a place.
+   const bad=doorRefusal(d.dn,lang);if(bad)return bad;
    for(const [id,p] of doors??new Map())if(id!==point?.pointId&&p?.block===d.block&&p?.floor===d.floor&&p?.door===d.dn.trim())return t.doorUsed;}
   if(k===2&&!d.doc)return t.needDoctor;
   if(k===2){const o=points.find(p=>p.pointId!==point?.pointId&&p.active&&(p.staff??[]).some(s=>s.role==="DOCTOR"&&s.staffId===d.doc));
@@ -567,7 +578,7 @@ export function PointWizard({point,points,waiting=0,lang,t,onDone}:{point?:Point
   ()=><div className="cx-fields"><Text field="nameEn" label={t.nameEn+" *"} value={d.n} onChange={set("n")}/><Text field="nameFr" label={t.nameFr+" *"} value={d.fr} onChange={set("fr")}/>
    {sel("dept",t.dept+" *",places.departments.map(o=>[o.code,word(o)] as [string,string]))}</div>,
   ()=><div className="cx-fields">{sel("block",t.block+" *",places.blocks.map(o=>[o.code,word(o)] as [string,string]))}{sel("floor",t.floor+" *",places.floors.map(o=>[o.code,word(o)] as [string,string]))}<Text field="door" label={t.door+" *"} value={d.dn} onChange={set("dn")}/></div>,
-  ()=><><div className="cx-fields">{sel("doc",t.doctor+" *",staffFor(/DOCTOR|PHYSICIAN|SURGEON|MEDECIN/,d.doc))}{sel("nurse",t.nurse,staffFor(/NURSE|MIDWIFE|INFIRMI|SAGE_FEMME/,d.nurse),t.noneOpt)}</div><p className="g">{dutyOnly?t.onDuty:t.onDutyAll}</p></>,
+  ()=><><div className="cx-fields">{sel("doc",t.doctor+" *",staffFor(/DOCTOR|PHYSICIAN|SURGEON|MEDECIN/,d.doc))}{sel("nurse",t.nurse,staffFor(/NURSE|MIDWIFE|INFIRMI|SAGE_FEMME/,d.nurse),t.noneOpt)}</div><p className="g">{staff?.length===0?t.noStaffYet:dutyOnly?t.onDuty:t.onDutyAll}</p></>,
   ()=><><p>{t.always}</p><label className="rc-tick"><input type="checkbox" checked={preg} onChange={e=>setPreg(e.target.checked)}/>{t.pregnant}</label></>,
   ()=><><Kv rows={[...LAB.map(([k,l])=>[l,<>{show(k)}{changed.includes(k)?" "+t.changed:""}</>] as [string,ReactNode]),
     // m01.reception.reviewQuestionRow: the drawn Review has the seven card facts only; a changed answer is still shown, so nothing is saved unseen.
@@ -601,11 +612,10 @@ export type PrintLang=Lang|"both";
 /** documentRef: the printed record's own reference when it is not a patient (a ticket, a list of the day, a check-in point).
  *  title: the fixed name of the document in both languages, the same whatever the screen or print language, so the day's prints count together. */
 export type PrintRecord={documentType:string;subjectRef?:string;documentRef?:string;title?:string};
-/** The drawing's toast(): one message at the foot of the screen, gone after 2.4 seconds. */
+/** The drawing's toast(): one message at the foot of the screen (SavedNotice). */
 export function useToast(){
- const [m,setM]=useState<{text:string}|null>(null);
- useEffect(()=>{if(!m)return;const id=setTimeout(()=>setM(null),2400);return()=>clearTimeout(id);},[m]);
- return {toast:<div role="status">{m&&<div className="toast">{m.text}</div>}</div>,say:(text:string)=>setM({text})};
+ const notice=useSavedNotice();
+ return {toast:<SavedNotice notice={notice} className="toast"/>,say:notice.say};
 }
 /** onPaper and onCopy tell the sheet inside which paper is chosen and which copy the next print will be (null while that is not known). */
 export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,onExport,language,record,onPaper,onCopy}:{title:string;paper:"A4"|"A5"|"80mm";src?:string;children?:ReactNode;t:WT;onClose:()=>void;onPrint?:(release:Promise<PrintRelease|null>)=>void;onExport?:()=>void;language?:{value:PrintLang;set:(l:PrintLang)=>void};record?:PrintRecord;

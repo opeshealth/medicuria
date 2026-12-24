@@ -10,11 +10,12 @@ const en = {
   quantity: 'Quantity', location: 'Storage location', noLocation: 'No storage location holds stock of this medicine.',
   reserve: 'Reserve stock', reserveNote: 'The batch that expires first is chosen for you. Reserving is not permission to dispense.',
   reserveNoGrant: 'Your role cannot reserve stock. A pharmacy technician reserves it first.',
+  allergyWhy: 'Allergy on record: why it can be given (3 letters or more)',
   requestRelease: 'Request clinical release', prepare: 'Record preparation checks', prepChecks: 'Preparation checks',
   consume: 'Get release decision', lookup: 'Check release outcome', handover: 'Confirm handover', retryConfirm: 'Resend handover confirmation',
   cancel: 'Cancel reservation', cancelled: 'Reservation cancelled; the stock is back.',
   recipient: 'Patient or person collecting', recipientCheck: 'Identity check done', instructions: 'Instructions given to the person collecting',
-  witness: 'Witness staff identifier', witnessNeeded: 'This medicine needs a witness.',
+  witnessNeeded: 'This medicine needs a witness. Finish this hand-over on the pharmacy computer, where the witness types their own staff ID and PIN.',
   notSetUp: 'Not set up at this hospital yet:', prepNotSet: 'preparation checks', recipNotSet: 'recipient identity checks',
   stop: 'Stop requested: do not hand over.', denied: 'Release denied', done: 'Handed over',
   batch: 'Batch', expires: 'expires', step: 'Step done', noGrant: 'Your role does not allow this step.',
@@ -32,11 +33,12 @@ const fr: PharmacyText = {
   quantity: 'Quantité', location: 'Emplacement de stockage', noLocation: 'Aucun emplacement ne détient de stock de ce médicament.',
   reserve: 'Réserver le stock', reserveNote: 'Le lot qui périme en premier est choisi pour vous. La réservation n’est pas une autorisation de dispenser.',
   reserveNoGrant: 'Votre rôle ne permet pas de réserver le stock. Un préparateur le réserve d’abord.',
+  allergyWhy: 'Allergie connue : pourquoi il peut être remis (3 lettres ou plus)',
   requestRelease: 'Demander la libération clinique', prepare: 'Enregistrer les contrôles de préparation', prepChecks: 'Contrôles de préparation',
   consume: 'Obtenir la décision de libération', lookup: 'Vérifier le résultat de la libération', handover: 'Confirmer la remise', retryConfirm: 'Renvoyer la confirmation de remise',
   cancel: 'Annuler la réservation', cancelled: 'Réservation annulée ; le stock est rendu.',
   recipient: 'Patient ou personne qui retire', recipientCheck: 'Vérification d’identité effectuée', instructions: 'Instructions données à la personne qui retire',
-  witness: 'Identifiant du témoin', witnessNeeded: 'Ce médicament exige un témoin.',
+  witnessNeeded: 'Ce médicament exige un témoin. Terminez cette remise sur l’ordinateur de la pharmacie, où le témoin saisit son propre identifiant et son PIN.',
   notSetUp: 'Pas encore configuré dans cet établissement :', prepNotSet: 'contrôles de préparation', recipNotSet: 'vérifications d’identité du destinataire',
   stop: 'Arrêt demandé : ne remettez pas.', denied: 'Libération refusée', done: 'Remis',
   batch: 'Lot', expires: 'périme', step: 'Étape effectuée', noGrant: 'Votre rôle ne permet pas cette étape.',
@@ -53,8 +55,30 @@ export function usePharmacyText(): PharmacyText {
 }
 
 const CODES: Record<string, [string, string]> = {
+  payment_required: ['This patient has not paid for this medicine yet. Send them to the cash desk first, then hand it over. Nothing was handed over.', 'Ce patient n’a pas encore payé ce médicament. Envoyez-le d’abord à la caisse, puis remettez-le. Rien n’a été remis.'],
+  payment_price_missing: ['This medicine has no price on the patient’s bill yet, so it cannot be paid. Ask billing to set the price, then the patient pays at the cash desk. Nothing was handed over.', 'Ce médicament n’a pas encore de prix sur la facture du patient : il ne peut pas être payé. Demandez à la facturation de fixer le prix, puis le patient paie à la caisse. Rien n’a été remis.'],
+  counselling_waiting: ['The patient must first be told how to take this medicine. Record it under Counselling, then hand it over.', 'Il faut d’abord expliquer au patient comment prendre ce médicament. Notez-le dans Conseils, puis remettez-le.'],
+  order_on_hold: ['This prescription is on hold. The hold must be lifted first.', 'Cette ordonnance est en attente. L’attente doit d’abord être levée.'],
+  patient_deceased: ['This patient is recorded as deceased. Do not hand anything over.', 'Ce patient est enregistré comme décédé. Ne remettez rien.'],
+  partial_reason_required: ['This is less than the prescription. The reason must be given on the pharmacy computer, or prepare the full quantity.', 'C’est moins que l’ordonnance. Le motif se donne sur l’ordinateur de la pharmacie, ou préparez la quantité complète.'],
+  release_reason_required: ['A reason is needed. Do this on the pharmacy computer.', 'Un motif est nécessaire. Faites-le sur l’ordinateur de la pharmacie.'],
+  recipient_name_required: ['The name of the person who collects is needed. Finish on the pharmacy computer.', 'Le nom de la personne qui retire est nécessaire. Terminez sur l’ordinateur de la pharmacie.'],
+  witness_not_confirmed: ['The witness must confirm with their own staff ID and PIN. Finish on the pharmacy computer. Nothing was handed over.', 'Le témoin doit confirmer avec son propre identifiant et son code PIN. Terminez sur l’ordinateur de la pharmacie. Rien n’a été remis.'],
+  witness_pin_refused: ['The witness could not be confirmed. Finish on the pharmacy computer. Nothing was handed over.', 'Le témoin n’a pas pu être confirmé. Terminez sur l’ordinateur de la pharmacie. Rien n’a été remis.'],
+  witness_pin_unavailable: ['The witness cannot be confirmed at the moment. Nothing was handed over. Try again shortly on the pharmacy computer.', 'Le témoin ne peut pas être confirmé pour le moment. Rien n’a été remis. Réessayez sous peu sur l’ordinateur de la pharmacie.'],
+  pharmacist_required: ['Only a pharmacist can do this step.', 'Seul un pharmacien peut faire cette étape.'],
+  technician_dispensing_off: ['At this hospital only a pharmacist gives medicines.', 'Dans cet hôpital, seul un pharmacien remet les médicaments.'],
+  allergy_needs_pharmacist: ['This patient has an allergy on record. A pharmacist must continue. Nothing was released.', 'Une allergie est enregistrée pour ce patient. Un pharmacien doit continuer. Rien n’a été libéré.'],
+  allergy_status_unread: ['The patient’s allergies could not be read. Try again shortly, or a pharmacist continues. Nothing was released.', 'Les allergies du patient n’ont pas pu être lues. Réessayez sous peu, ou un pharmacien continue. Rien n’a été libéré.'],
+  release_authority_unavailable: ['The prescribing service did not answer. Try again shortly.', 'Le service de prescription n’a pas répondu. Réessayez sous peu.'],
+  release_ticket_invalid: ['The release no longer fits this medicine. Cancel the reservation and start again.', 'La libération ne correspond plus à ce médicament. Annulez la réservation et recommencez.'],
+  medicine_code_ambiguous: ['Several medicines share this code. Do this on the pharmacy computer.', 'Plusieurs médicaments partagent ce code. Faites-le sur l’ordinateur de la pharmacie.'],
+  substitution_on_computer: ['Another medicine was approved in place of this one. Prepare it on the pharmacy computer. Nothing was set aside.', 'Un autre médicament a été approuvé à la place de celui-ci. Préparez-le sur l’ordinateur de la pharmacie. Rien n’a été mis de côté.'],
   invalid_transition: ['This step does not fit the dispense’s current state. Reload.', 'Cette étape ne correspond pas à l’état actuel de la dispensation. Rechargez.'],
   order_not_active: ['This prescription is no longer active.', 'Cette prescription n’est plus active.'],
+  batch_recalled: ['This batch was recalled. Do not hand it over. Record it as not handed over under Exceptions, then prepare another batch.', 'Ce lot a été rappelé. Ne le remettez pas. Consignez-le comme non remis dans Exceptions, puis préparez un autre lot.'],
+  batch_quarantined: ['This batch is on hold. Do not hand it over until the hold is lifted, or prepare another batch.', 'Ce lot est mis en attente. Ne le remettez pas avant la levée de l’attente, ou préparez un autre lot.'],
+  batch_expired: ['This batch has expired. Do not hand it over. Record it as not handed over under Exceptions, then prepare another batch.', 'Ce lot est périmé. Ne le remettez pas. Consignez-le comme non remis dans Exceptions, puis préparez un autre lot.'],
   stop_requested: ['A stop was requested for this prescription. Do not hand over.', 'Un arrêt a été demandé pour cette prescription. Ne remettez pas.'],
   release_authorization_required: ['The release has not been authorized yet.', 'La libération n’a pas encore été autorisée.'],
   release_ticket_required: ['Request the clinical release first.', 'Demandez d’abord la libération clinique.'],
@@ -68,6 +92,15 @@ const CODES: Record<string, [string, string]> = {
   witness_must_be_independent: ['The witness must be a different person from the one handing over.', 'Le témoin doit être une autre personne que celle qui effectue la remise.'],
   handover_quantity_mismatch: ['The quantity handed over must equal the quantity reserved.', 'La quantité remise doit être égale à la quantité réservée.'],
   instructions_acknowledgement_required: ['Confirm that the instructions were given to the recipient.', 'Confirmez que les instructions ont été données au destinataire.'],
+  order_review_required: ['The doctor must reassess this prescription first: the patient’s allergies or medicines changed after it was signed. Ask the doctor to open Medication reassessment. Nothing was released.', 'Le médecin doit d’abord réévaluer cette ordonnance : les allergies ou les médicaments du patient ont changé après sa signature. Demandez au médecin d’ouvrir la réévaluation des médicaments. Rien n’a été libéré.'],
+  allergy_reason_required: ['This patient has an allergy on record. A pharmacist must write why the medicine can be given (3 letters or more), then continue. Nothing was released.', 'Une allergie est enregistrée pour ce patient. Un pharmacien doit écrire pourquoi le médicament peut être remis (3 lettres ou plus), puis continuer. Rien n’a été libéré.'],
+  allergy_unread_not_acknowledged: ['The patient’s allergies could not be read. Ask the patient, then tick “I checked the allergies myself” in Give medicine (Dispensing) on a computer and continue.', 'Les allergies du patient n’ont pas pu être lues. Interrogez le patient, puis cochez « J’ai vérifié les allergies moi-même » dans Remettre le médicament (Dispensation) sur un ordinateur et continuez.'],
+  substitute_check_not_acknowledged: ['The changed medicine has a check to read. Open Give medicine (Dispensing) on a computer, read it, tick it and continue.', 'Le médicament changé a un contrôle à lire. Ouvrez Remettre le médicament (Dispensation) sur un ordinateur, lisez-le, cochez-le et continuez.'],
+  substitute_check_changed: ['The check of the changed medicine has a new result. Read it again in Give medicine (Dispensing) on a computer, tick it and continue.', 'Le contrôle du médicament changé a un nouveau résultat. Relisez-le dans Remettre le médicament (Dispensation) sur un ordinateur, cochez-le et continuez.'],
+  substitute_interaction_contraindicated: ['An interaction on the hospital’s list stops the changed medicine. Choose another medicine or ask the doctor. Nothing was released.', 'Une interaction de la liste de l’hôpital arrête le médicament changé. Choisissez un autre médicament ou demandez au médecin. Rien n’a été libéré.'],
+  substitute_override_required: ['The changed medicine has an interaction. Choose the reason to continue in Give medicine (Dispensing) on a computer.', 'Le médicament changé a une interaction. Choisissez le motif pour continuer dans Remettre le médicament (Dispensation) sur un ordinateur.'],
+  substitute_override_not_permitted: ['This reason is not on the hospital’s list. Choose another reason.', 'Ce motif n’est pas dans la liste de l’hôpital. Choisissez un autre motif.'],
+  substitute_check_unavailable: ['The interaction check of the changed medicine could not be read, so nothing was released. Try again in a moment.', 'Le contrôle des interactions du médicament changé n’a pas pu être lu : rien n’a été libéré. Réessayez dans un instant.'],
   preparation_checks_incomplete: ['Not every preparation check is ticked. Complete all of them.', 'Tous les contrôles de préparation ne sont pas cochés. Complétez-les tous.'],
   preparation_checks_not_configured: ['Preparation checks are not set up. An authorised person must add them under pharmacy settings.', 'Les contrôles de préparation ne sont pas définis. Une personne autorisée doit les ajouter dans les paramètres de la pharmacie.'],
   recipient_checks_not_configured: ['Recipient checks are not set up. An authorised person must add them under pharmacy settings.', 'Les contrôles du destinataire ne sont pas définis. Une personne autorisée doit les ajouter dans les paramètres de la pharmacie.'],
@@ -90,14 +123,27 @@ const CODES: Record<string, [string, string]> = {
   not_found: ['Not found. It may have been completed already.', 'Introuvable. Elle a peut-être déjà été traitée.'],
 };
 
-/** 403/503/network keep the gateway's wording; service refusal codes get plain words; unknown codes are shown with the code. */
+/** A refusal code we know gets its plain words, whatever its status; other 403/503/network answers keep the gateway's wording; unknown codes are shown with the code. */
 export function pharmacyError(e: unknown, lang: 'en' | 'fr'): string {
+  const code = refusalCode(e), known = code ? CODES[code] : undefined;
+  if (known) return known[lang === 'fr' ? 1 : 0];
   if (e instanceof ApiError && (e.status === 403 || e.status === 503 || e.status === 0)) return e.message;
-  const code = refusalCode(e);
   if (code) {
-    const m = CODES[code];
-    if (m) return m[lang === 'fr' ? 1 : 0];
     return lang === 'fr' ? `Refusé par le service (${code}).` : `Refused by the service (${code}).`;
   }
   return e instanceof Error ? e.message : String(e);
+}
+
+const PLACES_AND_CHECKS: Record<string, [string, string]> = {
+  PRODUCT_CHECKED: ['Product checked', 'Produit vérifié'], LABEL_CHECKED: ['Label checked', 'Étiquette vérifiée'],
+  NAME_CHECKED: ['Name checked', 'Nom vérifié'], BIRTH_DATE_CHECKED: ['Date of birth checked', 'Date de naissance vérifiée'],
+  MAIN_SHELVES: ['Main shelves', 'Rayons principaux'], FRIDGE: ['Fridge', 'Réfrigérateur'],
+};
+/** A check or a storage place as words, the same as on the web (apps/web/lib/clinical/server-message.ts). A place the hospital named itself is shown as written. */
+export function codeWord(code: string, lang: 'en' | 'fr'): string {
+  const key = code.trim().toUpperCase().replace(/[\s-]+/g, '_').replace(/^SYNTHETIC_/, '');
+  if (Object.hasOwn(PLACES_AND_CHECKS, key)) return PLACES_AND_CHECKS[key][lang === 'fr' ? 1 : 0];
+  if (!code.includes('_')) return code;
+  const words = key.replace(/_+/g, ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }

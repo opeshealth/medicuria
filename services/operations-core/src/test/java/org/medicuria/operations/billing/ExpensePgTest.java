@@ -54,6 +54,20 @@ final class ExpensePgTest {
   assertEquals(1,((List<?>)o.expenses.list(o.reader,"PAID",200).get("items")).size());
  }
 
+ @Test void aBillPaidInCashLeavesThePayersOwnDrawer(){
+  ready();var o=new Office();var f=o.f;
+  UUID id=o.record("INV-C1");o.expenses.approve(f.c(o.approver),id,f.m());
+  code("open_shift_required",()->o.expenses.pay(f.c(o.cashier),id,f.m("tenderCode","CASH","paymentRef","PC-1")));
+  UUID shift=f.openShift(o.cashier,1000);
+  code("cash_exceeds_drawer",()->o.expenses.pay(f.c(o.cashier),id,f.m("tenderCode","CASH","paymentRef","PC-1")));
+  f.cashier.closeShift(f.c(f.supervisor),shift,f.m("countedCashMinor",1000));
+  UUID next=f.openShift(o.cashier,2000);
+  var paid=(Map<?,?>)o.expenses.pay(f.c(o.cashier),id,f.m("tenderCode","CASH","paymentRef","PC-1")).get("expense");
+  assertEquals("PAID",paid.get("status"));assertEquals(next.toString(),String.valueOf(paid.get("shiftId")));
+  assertEquals(0L,((Number)f.cashier.closeShift(f.c(f.supervisor),next,f.m("countedCashMinor",807)).get("varianceMinor")).longValue(),"2000 less 1193 paid out");
+  f.balancedLedger();
+ }
+
  @Test void theRecorderNeverApprovesTheirOwnBill(){
   ready();var o=new Office();var f=o.f;
   var both=f.actor("m19:post","m19:refund_approve","m19:read");

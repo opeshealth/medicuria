@@ -1,4 +1,5 @@
 'use strict';
+/** Checks that the database driver of the web app is locked to one exact version from the public registry, with its hash. */
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const read=path=>JSON.parse(fs.readFileSync(path,'utf8'));

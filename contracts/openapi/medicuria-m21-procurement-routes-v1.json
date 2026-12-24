@@ -303,7 +303,39 @@
      "422": {
       "description": "Unprocessable."
      }
-    }
+    },
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 100
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100000,
+       "default": 0
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+      "schema": {
+       "type": "string",
+       "maxLength": 80
+      }
+     }
+    ]
    }
   },
   "/api/v1/operations/M21/procurement/office/orders": {
@@ -359,6 +391,38 @@
      "orderedAt",
      "askedBy (account id of the person who raised the requisition; names come from the HR staff directory)",
      "decision"
+    ],
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 100
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100000,
+       "default": 0
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+      "schema": {
+       "type": "string",
+       "maxLength": 80
+      }
+     }
     ]
    }
   },
@@ -399,7 +463,39 @@
      "422": {
       "description": "Unprocessable."
      }
-    }
+    },
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 100
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100000,
+       "default": 0
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+      "schema": {
+       "type": "string",
+       "maxLength": 80
+      }
+     }
+    ]
    }
   },
   "/api/v1/operations/M21/procurement/office/invoices": {
@@ -439,7 +535,39 @@
      "422": {
       "description": "Unprocessable."
      }
-    }
+    },
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 100
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100000,
+       "default": 0
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+      "schema": {
+       "type": "string",
+       "maxLength": 80
+      }
+     }
+    ]
    }
   },
   "/api/v1/operations/M21/procurement/office/suppliers": {
@@ -480,7 +608,39 @@
      "422": {
       "description": "Unprocessable."
      }
-    }
+    },
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 100
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "description": "Rows to pass over: the next page starts where the last one ended. A page shorter than limit is the last one.",
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100000,
+       "default": 0
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "description": "Words looked for on the server in the names, codes and references of the list, in capitals or not.",
+      "schema": {
+       "type": "string",
+       "maxLength": 80
+      }
+     }
+    ]
    }
   },
   "/api/v1/operations/M21/procurement/office/quotations-overview": {
@@ -700,7 +860,58 @@
     "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
     "responses": {
      "200": {
-      "description": "Authorized response."
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+           "costCentre": {
+            "type": "string"
+           },
+           "currency": {
+            "type": "string"
+           },
+           "limitMinor": {
+            "type": "integer",
+            "format": "int64"
+           },
+           "committedMinor": {
+            "type": "integer",
+            "format": "int64"
+           },
+           "releasedMinor": {
+            "type": "integer",
+            "format": "int64"
+           },
+           "remainingMinor": {
+            "type": "integer",
+            "format": "int64"
+           },
+           "spentMinor": {
+            "type": [
+             "integer",
+             "null"
+            ],
+            "format": "int64",
+            "description": "Accepted deliveries of the orders held on this budget, at the order price (goods receipts). Null while nothing was received."
+           },
+           "onOrderMinor": {
+            "type": [
+             "integer",
+             "null"
+            ],
+            "format": "int64",
+            "description": "Ordered and not received yet. A cancelled order that gave its amount back is not in it. Null when no order was placed."
+           }
+          }
+         }
+        }
+       }
+      }
      },
      "400": {
       "description": "Malformed."

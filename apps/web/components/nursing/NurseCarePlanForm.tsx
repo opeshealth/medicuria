@@ -19,8 +19,10 @@
  * One command id per intent (lib/nursing/task-direction commandIds), kept until the service answers:
  * a retry after a lost answer replays instead of writing twice. Content is only what the nurse types.
  */
+import {DateInput} from "../ui/DateInput";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Check,FilePen,NotebookText,Pencil,Plus,Save,Send,Undo2,X} from "lucide-react";
+import {WordIcon} from "../ui/WordIcon";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
@@ -66,7 +68,7 @@ export function carePlanContent(f:{problem:string;goal:string;activities:string;
   ...(f.reviewOn?{reviewDate:f.reviewOn}:{})};
 }
 
-type PlanDoc={planId:string;status:string;version:number;latestRevision:number;approvedRevision:number|null;revisions:Json[]};
+type PlanDoc={/** The hospital asks for a second person (setting m10.carePlan.secondPerson). */secondPerson:boolean;planId:string;status:string;version:number;latestRevision:number;approvedRevision:number|null;revisions:Json[]};
 
 export function NurseCarePlanForm({patientId,encounterId,onChanged}:{patientId:string;encounterId:string;onChanged?:()=>void}){
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t=CARE_PLAN_TEXT[L];
@@ -98,7 +100,7 @@ export function NurseCarePlanForm({patientId,encounterId,onChanged}:{patientId:s
   if(!r.ok){setDocFailed(true);return;}
   const d=r.data;
   if(str(d.planId)!==id){setDocFailed(true);return;}
-  const parsed:PlanDoc={planId:id,status:str(d.status),version:typeof d.version==="number"?d.version:0,
+  const parsed:PlanDoc={planId:id,secondPerson:d.secondPerson===true,status:str(d.status),version:typeof d.version==="number"?d.version:0,
    latestRevision:typeof d.latestRevision==="number"?d.latestRevision:1,
    approvedRevision:typeof d.approvedRevision==="number"?d.approvedRevision:null,
    revisions:Array.isArray(d.revisions)?(d.revisions as Json[]).map(obj):[]};
@@ -147,8 +149,8 @@ export function NurseCarePlanForm({patientId,encounterId,onChanged}:{patientId:s
   if(!NURSING_REASONS.plan.some(r=>r.code===reason)){setMsg(t.chooseReason);document.getElementById("cp-reason")?.focus();return;}
   void act("cp-close","care-plans/"+doc.planId+"/close",{expectedVersion:doc.version,outcome:doc.status==="ACTIVE"?"COMPLETE":"CANCEL",reasonCode:reason},()=>loadDoc(doc.planId));
  };
- const field=(id:string,label:string,control:React.ReactNode,required=false)=><div className={s.field}><label className={s.label} htmlFor={id}>{label}{required?" *":""}</label>{control}</div>;
- const area=(id:string,label:string,value:string,onChange:(v:string)=>void,rows=3)=><label className={c.hoArea} htmlFor={id}>{label}<textarea id={id} rows={rows} value={value} onChange={e=>onChange(e.target.value)}/></label>;
+ const field=(id:string,label:string,control:React.ReactNode,required=false)=><div className={s.field}><label className={s.label} htmlFor={id}><WordIcon words={label}/>{label}{required?" *":""}</label>{control}</div>;
+ const area=(id:string,label:string,value:string,onChange:(v:string)=>void,rows=3)=><label className={c.hoArea} htmlFor={id}><WordIcon words={label}/>{label}<textarea id={id} rows={rows} value={value} onChange={e=>onChange(e.target.value)}/></label>;
  return <div data-nurse-care-plan-form="">
   <div className={s.row}>
    <span className={s.g}>{t.title}</span><span className={s.grow??""}/>
@@ -157,7 +159,7 @@ export function NurseCarePlanForm({patientId,encounterId,onChanged}:{patientId:s
   {failed?<p className={s.g} role="alert">{t.failed} <button type="button" className={"button-secondary "+s.btn} onClick={()=>setTick(n=>n+1)}>{t.retry}</button></p>
    :plans===null?<p className={s.g} role="status">{t.loading}</p>
    :!plans.length?<p className={s.g}>{t.none}</p>
-   :<div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col">{t.problemH}</th><th scope="col">{t.goalH}</th><th scope="col">{t.actionsH}</th><th scope="col">{t.reviewH}</th><th scope="col">{t.stateH}</th><th scope="col">{t.actionH}</th></tr></thead>
+   :<div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col"><WordIcon words={t.problemH}/>{t.problemH}</th><th scope="col"><WordIcon words={t.goalH}/>{t.goalH}</th><th scope="col"><WordIcon words={t.actionsH}/>{t.actionsH}</th><th scope="col"><WordIcon words={t.reviewH}/>{t.reviewH}</th><th scope="col"><WordIcon words={t.stateH}/>{t.stateH}</th><th scope="col"><WordIcon words={t.actionH}/>{t.actionH}</th></tr></thead>
     <tbody>{plans.map(p=>{const id=str(p.planId),content=latestOf(p);const goals=Array.isArray(content.goals)?content.goals.map(obj).map(g=>str(g.description)).filter(Boolean).join("\n"):"";
      const acts=Array.isArray(content.activities)?content.activities.map(obj).map(a=>str(a.description)).filter(Boolean).join("\n"):"";
      return <tr key={id}><td data-label={t.problemH}><b>{str(content.title)||"—"}</b></td><td data-label={t.goalH}>{goals||"—"}</td><td data-label={t.actionsH}>{acts||"—"}</td>
@@ -168,8 +170,8 @@ export function NurseCarePlanForm({patientId,encounterId,onChanged}:{patientId:s
    {docFailed&&<p className={s.g} role="alert">{t.failed}</p>}
    {field("cp-problem",t.problem,<input className={s.in} id="cp-problem" maxLength={200} value={f.problem} aria-invalid={bad==="problem"||undefined} aria-required="true" onChange={e=>set("problem")(e.target.value)}/>,true)}
    <div className={s.row}>{area("cp-goal",t.goal,f.goal,v=>set("goal")(v))}{area("cp-acts",t.whatNursesDo,f.activities,v=>set("activities")(v))}</div>
-   {field("cp-review",t.reviewOn,<input className={s.in} id="cp-review" type="date" value={f.reviewOn} onChange={e=>set("reviewOn")(e.target.value)}/>)}
-   <div className={s.field}><label className={s.label} htmlFor="cp-reason">{t.reason}</label>
+   {field("cp-review",t.reviewOn,<DateInput className={s.in} id="cp-review" type="date" value={f.reviewOn} onChange={e=>set("reviewOn")(e.target.value)}/>)}
+   <div className={s.field}><label className={s.label} htmlFor="cp-reason"><WordIcon words={t.reason}/>{t.reason}</label>
     <select className={s.in} id="cp-reason" value={reason} onChange={e=>setReason(e.target.value)}><option value="">{t.chooseReason}</option>{NURSING_REASONS.plan.map(r=><option key={r.code} value={r.code}>{L==="fr"?r.fr:r.en}</option>)}</select></div>
    {msg&&<p className={s.g} role="status" aria-live="polite">{msg}</p>}
    <div className={s.end}>
@@ -186,8 +188,8 @@ export function NurseCarePlanForm({patientId,encounterId,onChanged}:{patientId:s
     {(doc?.status==="DRAFT"||doc?.status==="REVISED")&&<button type="button" className={"button-secondary "+s.btn} disabled={busy} onClick={close}><X aria-hidden="true"/>{t.closePlan}</button>}
     <button type="button" className={"button-secondary "+s.btn} disabled={busy} onClick={()=>setShowForm(false)}>{t.cancel}</button>
    </div>
-   {doc?.status==="DRAFT"&&<p className={s.g} role="note">{t.draftWaits}</p>}
-   {doc?.status==="REVISED"&&<p className={s.g} role="note">{t.anotherNurse}</p>}
+   {doc?.status==="DRAFT"&&doc.secondPerson&&<p className={s.g} role="note">{t.draftWaits}</p>}
+   {doc?.status==="REVISED"&&doc.secondPerson&&<p className={s.g} role="note">{t.anotherNurse}</p>}
   </form>}
  </div>;
 }

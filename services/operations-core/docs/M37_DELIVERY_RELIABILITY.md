@@ -151,3 +151,6 @@ set `MEDICURIA_OPS_M37_SWEEP_ENABLED=true` (`NotificationSweepWorker`, off by de
 
 **Basis.** Token and window quotas with criticality-based reserve (Google SRE, "Handling Overload"); escalation that does not depend on one
 transport (ISO 27799 availability, IEC 80001-1 risk management of clinical networks). The numbers are operational defaults for the facility to review.
+
+## A call for help never comes back to the caller
+`POST .../M37/compose` takes `raisedBy`: the staff member whose call a service passes on, for example a ward's report to the doctor. That person is left out of the receivers of the role. When the role has nobody else, the jobs of the second call (`escalationJobs`, or management) are told at once. The caller gets a message, once, when nobody received the call, when only the second call did, and when nobody answered in time.

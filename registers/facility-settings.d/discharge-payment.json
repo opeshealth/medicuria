@@ -1,0 +1,129 @@
+[
+ {
+  "key": "workflowRules.discharge.payment_before_bed_release",
+  "module": "M04",
+  "labelEn": "An unpaid inpatient's bed is freed only once the cashier is paid",
+  "labelFr": "Le lit d'un patient hospitalisé qui n'a pas payé est libéré seulement après la caisse",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/discharge.payment_before_bed_release",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision, 22 December 2026: the doctor signs the discharge at once, always; only the step that frees the bed waits. A death and an urgent transfer never wait; when billing does not answer the ward goes on with a recorded reason. Enforced by the service and the database, which stamps the rule on the stay it ends (V1231). Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "On (default): the ward sees Waiting for the cashier until the patient has paid, is covered, or is released by hospital management. Off: the bed is freed as soon as the discharge is confirmed.",
+  "helpFr": "Activé (défaut) : le service voit En attente de la caisse jusqu'à ce que le patient ait payé, soit pris en charge, ou soit autorisé à sortir par la direction. Désactivé : le lit est libéré dès que la sortie est confirmée.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "discharge_payment_before_bed_release",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "discharge.payment_before_bed_release"
+    }
+   }
+  }
+ },
+ {
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "module": "M19",
+  "key": "discharge_release_jobs",
+  "labelEn": "Jobs that may let a patient who cannot pay leave",
+  "labelFr": "Postes pouvant laisser sortir un patient qui ne peut pas payer",
+  "type": "CODES",
+  "default": [
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_FINANCE_MANAGER"
+  ],
+  "basis": "Owner decision, 22 December 2026: the hospital director or the finance manager releases a patient who cannot pay, with a recorded reason. The debt stays owed. Checked by the service and by the database (V1325).",
+  "clinical": false,
+  "web": {
+   "read": "/api/m19/proxy/settings",
+   "valuePath": "settings.key=discharge_release_jobs.value"
+  }
+ },
+ {
+  "key": "discharge_accepts_unverified_transfer",
+  "module": "M19",
+  "labelEn": "A transfer or mobile payment recorded by the cashier ends the wait at discharge before a second person has checked it (1 = yes, 0 = no)",
+  "labelFr": "Un virement ou paiement mobile enregistré par le caissier met fin à l'attente de sortie avant le contrôle d'une seconde personne (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Shortest real path (Cameroon practice): most patients pay by mobile money and must not stay in a bed until a second person has checked the transaction number; the check still happens. A payment the operator has not confirmed never counts.",
+  "web": {
+   "read": "/api/m19/proxy/settings",
+   "valuePath": "settings.key=discharge_accepts_unverified_transfer.value"
+  },
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)"
+ },
+ {
+  "key": "discharge_waits_for_unpriced_services",
+  "module": "M19",
+  "labelEn": "The bed of a patient who leaves waits while services of the stay have no price yet (1 = yes, 0 = no)",
+  "labelFr": "Le lit d'un patient sortant attend tant que des prestations du séjour n'ont pas de prix (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "A service without a price is not nothing owed: the ward and the cashier read Price missing. The billing office sets the price, or hospital management releases the patient with a reason. On by default: the discharge waits for the cashier (owner decision, 22 December 2026). A hospital whose price list is not complete may set 0: the bed does not wait, and the cashier still sees the stay.",
+  "web": {
+   "read": "/api/m19/proxy/settings",
+   "valuePath": "settings.key=discharge_waits_for_unpriced_services.value"
+  },
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)"
+ }
+]

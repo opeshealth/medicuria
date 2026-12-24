@@ -4,6 +4,7 @@
  * submit button across the width. It is rendered inside the scoped sheet of the drawing so the drawing's own rules draw it. A step that is not
  * connected still opens, so the form can be read; its submit is disabled and the reason is written in the form.
  */
+import {DateInput} from "../../ui/DateInput";
 import {useEffect,useId,useRef,useState,type FormEvent} from "react";
 import {Check,X} from "lucide-react";
 import type {FieldDef,Lang,Values} from "./types";
@@ -67,7 +68,7 @@ export function FormDialog({form,lang,onClose}:{form:FormSpec;lang:Lang;onClose:
       {f.type==="select"?<select name={name} defaultValue={init}><option value="">-</option>{f.opts.map(o=><option key={o[0]} value={o[0]}>{pickOpt(o,lang)}</option>)}</select>
        :f.type==="area"?<textarea name={name} rows={3} defaultValue={init}/>
        :f.type==="file"?<input type="file" name={name}/>
-       :<input name={name} type={f.type==="number"?"number":f.type==="date"?"date":f.type==="time"?"time":"text"} min={f.type==="number"?0:undefined} defaultValue={init}/>}
+       :<DateInput name={name} type={f.type==="number"?"number":f.type==="date"?"date":f.type==="time"?"time":"text"} min={f.type==="number"?0:undefined} defaultValue={init}/>}
      </label>;
     })}
     {form.reason&&<label><span>{(form.reasonLabel??w.reasonOrNote)+" *"}</span><textarea name="why" rows={3}/></label>}

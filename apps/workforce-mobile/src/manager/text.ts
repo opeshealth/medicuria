@@ -2,6 +2,7 @@
 import { useA11y } from '../a11y/A11yProvider';
 import { ApiError } from '../api/client';
 import { serviceCode } from '../referrals/text';
+import { refusalWords } from '../drawn/wire/util';
 
 const en = {
   title: 'Approvals', leave: 'Leave requests', rosters: 'Rosters to review', loading: 'Loading…', retry: 'Try again',
@@ -32,16 +33,17 @@ const CODES: Record<string, [string, string]> = {
   decider_must_be_independent: ['You cannot decide your own leave request. Another manager must decide it.', 'Vous ne pouvez pas décider de votre propre demande de congé. Un autre responsable doit le faire.'],
   reviewer_must_be_independent: ['You prepared this roster. Another person must review it.', 'Vous avez préparé ce planning. Une autre personne doit le valider.'],
   reason_required: ['A reason is required to refuse.', 'Un motif est obligatoire pour refuser.'],
+  roster_conflict: ['A person of this roster already has a shift at that time.', 'Une personne de ce planning a déjà une garde à cette heure.'],
+  coverage_gap: ['Some shifts of this roster do not have enough staff yet.', 'Certaines gardes de ce planning n’ont pas encore assez de personnel.'],
+  rest_violation: ['There is not enough rest between two shifts of this roster.', 'Le repos entre deux gardes de ce planning est insuffisant.'],
+  insufficient_leave: ['Not enough leave days are left for this request.', 'Il ne reste pas assez de jours de congé pour cette demande.'],
   not_found: ['This request no longer exists.', 'Cette demande n’existe plus.'],
 };
 export function managerError(e: unknown, lang: 'en' | 'fr'): string {
   if (e instanceof ApiError) {
-    if (e.status === 403 || e.status === 503 || e.status === 0) return e.message;
     const code = serviceCode(e);
-    if (code === 'unavailable') return e.message;
     const t = CODES[code];
-    if (t) return t[lang === 'fr' ? 1 : 0];
-    return lang === 'fr' ? `Refusé par le service (${code}).` : `Refused by the service (${code}).`;
+    return t ? t[lang === 'fr' ? 1 : 0] : refusalWords(e.status, e.message, lang === 'fr');
   }
-  return e instanceof Error ? e.message : String(e);
+  return refusalWords(500, undefined, lang === 'fr');
 }

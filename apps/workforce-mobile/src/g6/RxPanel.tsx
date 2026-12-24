@@ -3,10 +3,10 @@ import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'rea
 import { AppText, Button } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
 import { minTarget, space, type } from '../theme';
-import { ApiError } from '../api/client';
 import { useT } from '../i18n/g6';
 import { useAnnounce } from './LabOrderPanel';
-import { dispense, errorMessage, getPrescription, searchStock, USE_MOCKS, type Batch, type FormularyItem, type Prescription } from './api';
+import { dispense, getPrescription, searchStock, USE_MOCKS, type Batch, type FormularyItem, type Prescription } from './api';
+import { namer, type Namer } from '../drawn/wire/pharmacy/kit';
 import { DispenseFlow } from '../pharmacy/DispenseFlow';
 import { pharmacyError } from '../pharmacy/text';
 import { hhmm, Icon, ICONS, mmYYYY, num, Pill, StepButton } from './ui';
@@ -32,6 +32,15 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The lines carry the product code; people read the name of the medicine.
+  const [nameOf, setNameOf] = useState<Namer | null>(null);
+  useEffect(() => {
+    if (USE_MOCKS) return;
+    let live = true;
+    namer({ desk: '', lang: language === 'fr' ? 'fr' : 'en', userId: '' }).then((f) => { if (live) setNameOf(() => f); }, () => undefined);
+    return () => { live = false; };
+  }, [language]);
+  const named = (code: string) => (nameOf ? nameOf(code) : code);
 
   const load = useCallback(async () => {
     try {
@@ -84,7 +93,7 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
       onChanged?.();
       await load();
     } catch (e) {
-      const msg = e instanceof ApiError ? errorMessage(e.data) ?? e.message : String(e);
+      const msg = pharmacyError(e, language === 'fr' ? 'fr' : 'en');
       setError(msg);
       announce(`${t.error}: ${msg}`);
     } finally {
@@ -102,7 +111,7 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
 
   const lowLines = rx.items.map((it) => {
     const f = stockItem[it.id];
-    return f && f.reorder_level != null && f.on_hand <= f.reorder_level ? t.lowAlert(it.medicine ?? f.generic_name, f.on_hand, f.reorder_level) : null;
+    return f && f.reorder_level != null && f.on_hand <= f.reorder_level ? t.lowAlert(it.medicine ? named(it.medicine) : f.generic_name, f.on_hand, f.reorder_level) : null;
   }).filter((x): x is string => !!x);
 
   return (
@@ -118,9 +127,9 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
         </View>
         {rx.warnings.length ? (
           <Pill label={`${t.warnings} · ${rx.warnings.length}`} fg={palette.danger} bg={palette.dangerBg} bd="#FECDCA" />
-        ) : (
+        ) : USE_MOCKS ? (
           <Pill label={t.noInteractions} fg={palette.techBlue} bg={palette.primaryBg} />
-        )}
+        ) : null /* The pharmacy queue carries no interaction check, so none is claimed. */}
       </View>
 
       {rx.warnings.length ? (
@@ -148,7 +157,7 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
           <View key={it.id} style={[styles.item, { backgroundColor: palette.white, borderColor: palette.silverMist }, compact ? { flexWrap: 'wrap' } : null]}>
             <Icon d={ICONS.pill} size={28} color={palette.slate} />
             <View style={{ flex: 1, minWidth: 180, gap: 4 }}>
-              <AppText weight="semibold" style={{ fontSize: 17 * textScale }}>{it.medicine ?? '—'}</AppText>
+              <AppText weight="semibold" style={{ fontSize: 17 * textScale }}>{it.medicine ? named(it.medicine) : '—'}</AppText>
               {sig ? <AppText variant="secondary">{sig}</AppText> : null}
               <AppText variant="caption" weight="regular" color={palette.clinicalNavy}>
                 {sel ? (
@@ -162,7 +171,7 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
               {!bs.some(usable) && canEdit ? <AppText variant="caption" weight="bold" color={palette.danger}>{t.noBatch}</AppText> : null}
               {!canEdit ? <AppText variant="caption" weight="regular">{it.quantity_dispensed} {t.dispensedOf} {it.quantity}</AppText> : null}
               {canEdit && bs.filter(usable).length > 1 ? (
-                <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={`${t.batch}: ${it.medicine ?? ''}`}>
+                <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={`${t.batch}: ${it.medicine ? named(it.medicine) : ''}`}>
                   {bs.map((b) => {
                     const on = chosen[it.id] === b.id;
                     const ok = usable(b);
@@ -180,12 +189,12 @@ export function RxPanel({ number, onChanged }: { number: string; onChanged?: () 
               ) : null}
             </View>
             {canEdit ? (
-              <View style={styles.stepper} accessibilityLabel={`${t.qty}: ${it.medicine ?? ''}`}>
-                <StepButton label={`${t.fewer}: ${it.medicine ?? ''}`} glyph="−" onPress={() => setQ(q - 1)} disabled={q <= 0} />
+              <View style={styles.stepper} accessibilityLabel={`${t.qty}: ${it.medicine ? named(it.medicine) : ''}`}>
+                <StepButton label={`${t.fewer}: ${it.medicine ? named(it.medicine) : ''}`} glyph="−" onPress={() => setQ(q - 1)} disabled={q <= 0} />
                 <View style={{ width: 54 }} accessible accessibilityLabel={`${t.qty} ${q}`} accessibilityLiveRegion="polite">
                   <AppText variant="headline" weight="bold" center style={{ fontSize: 22 * textScale }}>{q}</AppText>
                 </View>
-                <StepButton label={`${t.more}: ${it.medicine ?? ''}`} glyph="+" onPress={() => setQ(q + 1)} disabled={q >= remaining} />
+                <StepButton label={`${t.more}: ${it.medicine ? named(it.medicine) : ''}`} glyph="+" onPress={() => setQ(q + 1)} disabled={q >= remaining} />
               </View>
             ) : null}
           </View>

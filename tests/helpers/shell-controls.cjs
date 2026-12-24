@@ -3,12 +3,29 @@
 // - Sign out lives in the profile menu (details[data-shell-profile]).
 // - A signed-out visitor to a staff page is redirected to /login (apps/web/proxy.ts); a shell page without a session offers header a[href="/login"].
 // - Phones: the drawn phone bar (nav[data-shell-mbar]) carries the Menu button; the header one is used when it is visible.
+const { waitUntil } = require("./wait-until.cjs");
 const LANG_LABELS = {
   en: ["EN, show this page in English", "EN, afficher cette page en anglais"],
   fr: ["FR, afficher cette page en français", "FR, show this page in French"],
 };
 
+// Drawings 1 to 4 on a phone: the bar holds only Menu, the logo and the bell; the account's entries are in the opened menu (AppShell.tsx,
+// data-phone-tools). Answers that block, opened, or null when the bar itself shows the account menu.
+async function openPhoneTools(page) {
+  const tools = page.locator("[data-phone-tools]").first();
+  if (await page.locator("header details[data-shell-profile]").first().isVisible() || !(await tools.count())) return null;
+  await openPhoneMenu(page);
+  await tools.waitFor({ state: "visible", timeout: 10000 });
+  return tools;
+}
+async function closePhoneMenu(page) {
+  const open = page.locator('button[aria-controls="app-sidebar"][aria-expanded="true"]:visible').first();
+  if (await open.count()) await open.click();
+}
+
 async function openProfile(page) {
+  const tools = await openPhoneTools(page);
+  if (tools) return tools;
   const profile = page.locator("header details[data-shell-profile]").first();
   if (!(await profile.evaluate(d => d.open))) await profile.locator(":scope > summary").click();
   return profile;
@@ -22,11 +39,19 @@ async function setShellLang(page, lang) {
       if (!(await bar.evaluate(d => d.open))) await bar.locator(":scope > summary").click();
       await bar.locator(`button[lang="${lang}"]`).click();
     } else {
-      const profile = await openProfile(page);
-      await profile.locator(LANG_LABELS[lang].map(l => `[data-menu-lang] button[aria-label="${l}"]`).join(", ")).first().click();
+      const tools = await openPhoneTools(page), profile = tools ?? await openProfile(page);
+      if (tools) {
+        await tools.locator(`button[lang="${lang}"]`).click();
+        await waitUntil(page, l => document.documentElement.lang === l, lang);
+        await closePhoneMenu(page);
+      } else {
+        await profile.locator(LANG_LABELS[lang].map(l => `[data-menu-lang] button[aria-label="${l}"]`).join(", ")).first().click();
+        // The account menu stays open after a choice; on a phone it lies over the page, so it is closed the way a person closes it.
+        if (await profile.evaluate(d => d.open)) await profile.locator(":scope > summary").click();
+      }
     }
   }
-  await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 10000 });
+  await waitUntil(page, l => document.documentElement.lang === l, lang);
 }
 
 async function waitSignedIn(page, timeout = 30000) {
@@ -35,7 +60,7 @@ async function waitSignedIn(page, timeout = 30000) {
 
 async function signOut(page) {
   const profile = await openProfile(page);
-  await profile.locator("[data-shell-signout-menu]").click();
+  await profile.locator("[data-shell-signout-menu]").or(profile.getByRole("button", { name: /^(Sign out|Se déconnecter)$/ })).first().click();
 }
 
 async function isSignedOut(page) {
@@ -62,4 +87,4 @@ async function openPhoneMenu(page) {
   throw new Error("no visible Menu button for the sidebar");
 }
 
-module.exports = { setShellLang, openProfile, waitSignedIn, signOut, isSignedOut, waitSignedOut, openPhoneMenu };
+module.exports = { setShellLang, openProfile, waitSignedIn, signOut, isSignedOut, waitSignedOut, openPhoneMenu, openPhoneTools, closePhoneMenu };

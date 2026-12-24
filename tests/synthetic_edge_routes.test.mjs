@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {edgeRoutes} from "../deploy/synthetic/e2e/edge-routes.mjs";
+import {clientAddress} from "../deploy/synthetic/e2e/client-address.mjs";
 
 const live=edgeRoutes({webHost:"app.medicuria.com",issuer:"https://app.medicuria.com/oidc"});
 const local=edgeRoutes({webHost:"web-synthetic.test",issuer:undefined});
@@ -42,4 +44,29 @@ test("staff sign-in pages are served under /staff-signin on the web host when sw
   assert.equal(on("app.medicuria.com",url),null,url);
  // Switched off (the default): the path is the web app's, as before.
  assert.equal(live("app.medicuria.com","/staff-signin/start").host,"web");
+});
+test("the listener other devices reach answers for the web host only",()=>{
+ const out=edgeRoutes({webHost:"app.medicuria.com",issuer:"https://app.medicuria.com/oidc",publishedOnly:true});
+ for(const host of ["clinical-api-synthetic.test","clinical-cell.synthetic.internal","audit-api-synthetic.test","ops-api-synthetic.test"]){
+  assert.equal(out(host,"/api/v1/x"),null,host);
+  assert.ok(live(host,"/api/v1/x"),host);
+ }
+ for(const url of ["/login","/oidc/token","/api/v1/portal/me/home","/api/v1/hr/self/workday","/api/v1/offline/status"])
+  assert.deepEqual(out("app.medicuria.com",url),live("app.medicuria.com",url),url);
+});
+test("the sign-in limit counts by the visitor, and a browser cannot choose the address it is counted under",()=>{
+ // Reached directly: only the connection counts, whatever the browser writes.
+ assert.equal(clientAddress("::ffff:192.168.1.20","9.9.9.9",false),"192.168.1.20");
+ // Behind the hospital's own proxy: the entry that proxy wrote, which is the last one.
+ assert.equal(clientAddress("172.18.0.1","9.9.9.9, 41.202.1.7",true),"41.202.1.7");
+ for(const bad of [undefined,"","nonsense","41.202.1.7, "])assert.equal(clientAddress("172.18.0.1",bad,true),"172.18.0.1",String(bad));
+ // One device can use every address of its IPv6 network: they count as one.
+ assert.equal(clientAddress("172.18.0.1","2001:db8:1:2::5",true),"2001:db8:1:2::");
+ assert.equal(clientAddress("172.18.0.1","2001:db8:1:2:9:9:9:9",true),"2001:db8:1:2::");
+ assert.equal(clientAddress("172.18.0.1","2001:db8::7",true),"2001:db8:0:0::");
+ // On only where the published port listens on the server itself.
+ const file=f=>readFileSync(new URL("../deploy/synthetic/"+f,import.meta.url),"utf8");
+ assert.match(file("compose.live.yaml"),/127\.0\.0\.1:13443:8444"\][\s\S]*MEDICURIA_EDGE_BEHIND_PROXY: "1"/);
+ assert.match(file("compose.e2e.yaml"),/MEDICURIA_EDGE_BEHIND_PROXY:-0\}/);
+ assert.match(file("e2e/tls-edge.mjs"),/published && BEHIND_PROXY/);
 });

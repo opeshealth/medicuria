@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import {transparentPng} from "../../lib/brand/transparent-png.mjs";
 import {BRAND,logoSvg,markSvg,sealSvg,uploadedSealUrl} from "../../lib/brand/marks.mjs";
 
 /**
@@ -27,4 +28,10 @@ export function Seal({hospitalName,city,sealMediaType,sealBase64,size=96,color=B
  const own=uploadedSealUrl(sealMediaType,sealBase64);
  return <img className={className} src={own??uri(sealSvg({hospitalName:hospitalName??"",city:city??"",id,color}))} alt="" width={size} height={size}
   style={{objectFit:"contain",...style}} data-seal={own?"uploaded":"default"}/>;
+}
+
+/** The hospital's own seal in white, for dark panels. Nothing is drawn when the hospital has no seal or its picture has a solid background. */
+export function WhiteSeal({sealMediaType,sealBase64,size=72,className}:{sealMediaType?:string|null;sealBase64?:string|null;size?:number;className?:string}){
+ const own=uploadedSealUrl(sealMediaType,sealBase64);
+ return own&&transparentPng(sealBase64)?<img className={className} src={own} alt="" width={size} height={size} style={{objectFit:"contain",filter:"brightness(0) invert(1)"}} data-seal="white"/>:null;
 }

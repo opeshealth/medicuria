@@ -1,4 +1,5 @@
 "use client";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {useCallback,useEffect,useState} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
@@ -9,7 +10,7 @@ import {SettingsArea} from "./SettingsArea";
 import {AREA} from "./text";
 
 /** The hospital settings page: every rule the hospital can change, in titled sections that save on their own. */
-export function M29Hierarchy({name,nameFr}:{name:string;nameFr:string}){
+export function M29Hierarchy(_page:{name:string;nameFr:string}){
  const [locale,setLocale]=useShellLanguage();
  useFacilityProfile();
  const [state,setState]=useState<LoadState>("loading");
@@ -17,10 +18,10 @@ export function M29Hierarchy({name,nameFr}:{name:string;nameFr:string}){
  const [reloadKey,setReloadKey]=useState(0);
  const load=useCallback(async()=>{
   try{setTree(await call<Hierarchy>("M29/hierarchy"));setState("authorized");}
-  catch(e){const status=e instanceof OperationsError?e.status:0;setState(status===401?"signin":status===403?"forbidden":"unavailable");}
+  catch(e){const status=e instanceof OperationsError?e.status:0;setState(status===401?stayOpen("authorized","signin"):status===403?"forbidden":"unavailable");}
  },[]);
  useEffect(()=>{void load();},[load]);
- return <M29ScreenFrame screenId="M29-S01" title={locale==="fr"?nameFr:name} lead={AREA[locale].intro} locale={locale} setLocale={setLocale} state={state}
+ return <M29ScreenFrame screenId="M29-S01" title={AREA[locale].pageTitle} lead={AREA[locale].intro} locale={locale} setLocale={setLocale} state={state}
   onRefresh={()=>{setReloadKey(k=>k+1);void load();}}>
   {tree&&<SettingsArea tree={tree} locale={locale} reloadKey={reloadKey}/>}
  </M29ScreenFrame>;

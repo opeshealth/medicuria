@@ -1,3 +1,4 @@
+/** Reads and changes one value of the installation settings by its path. Names that reach the object prototype are refused. */
 import type {JsonRecord} from "./model";
 
 export type ConfigurationPath = (string | number)[];

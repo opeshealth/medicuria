@@ -1,4 +1,5 @@
 "use client";
+/** Draws one document template on paper size from its sections and fields. */
 import {ArrowLeft,FileCheck2,FileSearch,Languages,Printer,Workflow} from "lucide-react";
 import {useState} from "react";
 import {PROTOTYPE_CATALOG_LINKS} from "../../lib/app-shell/prototype-catalog.mjs";
@@ -103,9 +104,9 @@ function SafetyNotice({template,lang,sampleFilled}:{template:DocumentTemplate;la
  const prescription=template.groupKeys.includes("prescription")||template.groupKeys.includes("medAdministration");
  const billing=template.groupKeys.includes("financeLines")||template.groupKeys.includes("payment");
  return <div className="syn-doc-safety">
-  <strong>{sampleFilled?L("SAMPLE PREVIEW (SYNTHETIC SPECIMEN) — NOT ISSUED","APERÇU AVEC DONNÉES D'EXEMPLE — NON DÉLIVRÉ"):L("BLANK SAMPLE TEMPLATE — NOT ISSUED OR VALID","MODÈLE VIERGE — NON DÉLIVRÉ NI VALIDE")}</strong>
+  <strong>{sampleFilled?L("SAMPLE PREVIEW — NOT ISSUED","APERÇU AVEC DONNÉES D'EXEMPLE — NON DÉLIVRÉ"):L("BLANK SAMPLE TEMPLATE — NOT ISSUED OR VALID","MODÈLE VIERGE — NON DÉLIVRÉ NI VALIDE")}</strong>
   <p>{sampleFilled
-   ?L("Showing synthetic demonstration values to verify typography, table layout, and print alignment. Switch to Blank Template for unpopulated form review. Do not use for real patient care.","Affiche des valeurs de démonstration pour vérifier la typographie et l'alignement d'impression. Passez en Modèle vierge pour l'examen sans données. Ne pas utiliser pour des soins réels.")
+   ?L("Showing example values to verify typography, table layout, and print alignment. Switch to Blank Template for unpopulated form review. Do not use for real patient care.","Affiche des valeurs d’exemple pour vérifier la typographie et l'alignement d'impression. Passez en Modèle vierge pour l'examen sans données. Ne pas utiliser pour des soins réels.")
    :L("This is a blank sample. No values, author signatures, medical orders, test results, payments or consent have been recorded. Do not use for real patient care or financial transactions.","Spécimen de présentation volontairement vierge et non authentifié. Aucune valeur, signature, prescription, résultat, paiement ou consentement n'est enregistré. Ne pas utiliser pour des soins réels ni des opérations financières.")}</p>
   {consent&&<p><strong>{L("Consent safeguard:","Protection du consentement :")}</strong> {L("The procedure-specific information, material risks, benefits, alternatives, capacity, interpreter, refusal rights and legal wording must be approved by the facility and discussed by an authorized practitioner. This empty form does not establish consent.","L'information propre à l'acte, les risques, bénéfices, alternatives, la capacité, l'interprète, le droit de refus et les mentions légales doivent être approuvés par l'établissement et expliqués par un praticien habilité. Ce formulaire vide n'établit aucun consentement.")}</p>}
   {lab&&<p><strong>{L("Diagnostic safeguard:","Protection diagnostique :")}</strong> {L("Units, methods, specimen source, reference intervals, result flags, critical value handling and licensed release/signature must be verified by the responsible laboratory before any result is issued.","Unités, méthodes, origine du prélèvement, valeurs de référence, alertes, gestion des valeurs critiques et validation signée doivent être vérifiées par le laboratoire responsable avant toute délivrance.")}</p>}

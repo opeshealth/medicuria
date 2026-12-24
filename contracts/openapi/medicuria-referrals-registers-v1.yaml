@@ -51,6 +51,35 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         '200': {description: Steps in order, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Step'}}}}}
+  /api/v1/referrals/registers/hospitals:
+    get:
+      operationId: refReceivingHospitals
+      summary: The hospitals patients are referred to (V568), offered ones first, then by name. hospitalId is the recipientFacility of a referral.
+      responses:
+        '200': {description: Hospitals, content: {application/json: {schema: {type: array, maxItems: 1000, items: {$ref: '#/components/schemas/ReceivingHospital'}}}}}
+        '403': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: refAddReceivingHospital
+      summary: Add a hospital by name (m16:create or m16:evidence_configure). The same name and town again answers the entry there is (200).
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [name], properties: {hospitalId: {type: [string, 'null'], format: uuid, description: Only for a hospital that runs Medicuria itself}, name: {type: string, minLength: 2, maxLength: 160}, town: {type: string, maxLength: 80}, phone: {type: string, maxLength: 40, pattern: '^[0-9+() ./-]*$'}}}}}}
+      responses:
+        '200': {description: The entry there is, content: {application/json: {schema: {$ref: '#/components/schemas/ReceivingHospital'}}}}
+        '201': {description: Added, content: {application/json: {schema: {$ref: '#/components/schemas/ReceivingHospital'}}}}
+        '403': {$ref: '#/components/responses/Error'}
+  /api/v1/referrals/registers/hospitals/{id}:
+    post:
+      operationId: refChangeReceivingHospital
+      summary: The administrator (m16:evidence_configure) corrects, hides or shows an entry. Entries are never deleted.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [name, active, expectedVersion], properties: {name: {type: string, minLength: 2, maxLength: 160}, town: {type: string, maxLength: 80}, phone: {type: string, maxLength: 40, pattern: '^[0-9+() ./-]*$'}, active: {type: boolean}, expectedVersion: {type: integer, minimum: 1}}}}}}
+      responses:
+        '200': {description: Changed, content: {application/json: {schema: {$ref: '#/components/schemas/ReceivingHospital'}}}}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
   /api/v1/referrals/registers/settings:
     get:
       operationId: refRegisterSettings
@@ -62,7 +91,7 @@ paths:
       operationId: refProposeRegisterSetting
       parameters:
         - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [reason], description: 'Drawing 17. Without key, or with key register_single_person_allowed or referral_letter_on_each_row, value (boolean) is required. With key urgent_referral_answer_hours, number (1-168) is required.', properties: {key: {type: string, enum: [register_single_person_allowed, urgent_referral_answer_hours, referral_letter_on_each_row]}, value: {type: boolean}, number: {type: integer, minimum: 1, maximum: 168}, reason: {type: string, minLength: 3, maxLength: 500}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [reason], description: 'Drawing 17. Without key, or with key register_single_person_allowed, referral_letter_on_each_row, handover_requests_transport, referral_second_person (owner decision 22 Dec 2026: does a second person authorise, send and close a referral; default false, the doctor who wrote it sends it), referral_consent_required (does a referral need the recorded consent proof of the patient; default false) or m16.doctor.mayEscalateAnswerClose (owner decision 21 Dec 2026: may a doctor make a referral urgent, answer a received one and close it; when false those steps are refused 403 doctor_referral_right_off), value (boolean) is required. With key urgent_referral_answer_hours, number (1-168) is required.', properties: {key: {type: string, enum: [register_single_person_allowed, urgent_referral_answer_hours, referral_letter_on_each_row, handover_requests_transport, m16.doctor.mayEscalateAnswerClose, referral_second_person, referral_consent_required]}, value: {type: boolean}, number: {type: integer, minimum: 1, maximum: 168}, reason: {type: string, minLength: 3, maxLength: 500}}}}}}
       responses:
         '201': {description: Proposed, content: {application/json: {schema: {type: object}}}}
         '403': {$ref: '#/components/responses/Error'}
@@ -87,6 +116,16 @@ components:
       content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   schemas:
     Error: {type: object, required: [error], properties: {error: {type: string}}}
+    ReceivingHospital:
+      type: object
+      required: [hospitalId, name, town, phone, active, version]
+      properties:
+        hospitalId: {type: string, format: uuid}
+        name: {type: string}
+        town: {type: string}
+        phone: {type: string}
+        active: {type: boolean}
+        version: {type: integer, minimum: 1}
     Fields:
       type: object
       propertyNames: {pattern: '^f[0-9]$'}

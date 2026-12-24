@@ -97,6 +97,27 @@ public final class WardObservationSettings {
   return res;
  }
 
+ /** The version in force of one column, or null when none was ever approved. Internal reads for the rules below: no permission of their own. */
+ private static Object inForce(Connection c,TrustedAccessContext a,String column)throws SQLException{
+  try(PreparedStatement s=ps(c,"SELECT p."+column+" FROM adt_ward_observation_settings d JOIN adt_ward_observation_settings p ON p.tenant_id=d.tenant_id AND p.facility_id=d.facility_id AND p.version=d.refers_version "
+    +"WHERE d.tenant_id=? AND d.facility_id=? AND d.kind='APPROVED' ORDER BY d.version DESC LIMIT 1",a.tenantId(),a.facilityId());ResultSet r=s.executeQuery()){return r.next()?r.getObject(1):null;}
+ }
+ /** Setting "A bed is cleaned before it is used again"; the install default is on. Read by the bed authority inside its placement transaction. */
+ public static boolean cleanBeforeReuse(Connection c,TrustedAccessContext a)throws SQLException{
+  return !(inForce(c,a,"clean_before_reuse") instanceof Boolean b)||b;
+ }
+ /** Setting "Hours between nursing rounds": the approved value, or null when the hospital has approved none (then no round is marked late). */
+ public static Integer approvedRoundHours(Connection c,TrustedAccessContext a)throws SQLException{
+  return inForce(c,a,"round_hours") instanceof Integer h?h:null;
+ }
+ /**
+  * Setting "A task is late after (minutes)": the approved value, or null when the hospital has approved none. Read by nursing tasks
+  * (through facility.api.WardRuleReads) so a ward's approved limit shows a task late on the nurse's list (handoff 14-H10).
+  */
+ public static Integer approvedTaskLateMinutes(Connection c,TrustedAccessContext a)throws SQLException{
+  return inForce(c,a,"task_late_minutes") instanceof Integer m?m:null;
+ }
+
  private static void lock(Connection c,TrustedAccessContext a)throws SQLException{
   try(PreparedStatement s=ps(c,"SELECT pg_advisory_xact_lock(hashtextextended(?,0))","ward-observation-settings|"+a.tenantId()+"|"+a.facilityId())){s.executeQuery().close();}
  }

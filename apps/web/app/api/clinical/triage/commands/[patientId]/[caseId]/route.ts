@@ -1,3 +1,4 @@
+/** Sends one triage command (a step on one case) to the clinical service. */
 import {writeTriageCommand} from "../../../../../../../lib/triage-connected.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";

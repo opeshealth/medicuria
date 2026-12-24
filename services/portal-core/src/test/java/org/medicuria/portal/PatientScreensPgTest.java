@@ -91,11 +91,11 @@ class PatientScreensPgTest {
   assertFalse(d.refusingConsent().permits(CELL,FAC,PATIENT,patientAcct,"VIEW_RECORD"));
   assertEquals("slots_unavailable",code(()->d.unavailableSlots().slots(CELL,FAC,"X",Instant.now(),Instant.now())));
   assertEquals("billing_unavailable",code(()->d.unavailableBilling().statement(CELL,FAC,PATIENT)));
-  var api=new PatientApi(ps,j->{throw new RuntimeException("boom");},store,Clock.systemUTC());
+  var api=new PatientApi(ps,j->{throw new RuntimeException("boom");},store,Clock.systemUTC(),null);
   assertEquals("patient_identity_unverified",code(()->api.home(null,null)));
-  var nullApi=new PatientApi(ps,j->null,store,Clock.systemUTC());
+  var nullApi=new PatientApi(ps,j->null,store,Clock.systemUTC(),null);
   assertEquals("patient_identity_unverified",code(()->nullApi.home(null,null)));
-  var refusing=new PatientApi(ps,d.refusingPatientSession(),store,Clock.systemUTC());
+  var refusing=new PatientApi(ps,d.refusingPatientSession(),store,Clock.systemUTC(),null);
   assertEquals("patient_identity_unverified",code(()->refusing.record(null,null)));
  }
  @Test void formChoicesAreConfiguredCodesBehindTheSameAccessCheck(){
@@ -239,7 +239,7 @@ class PatientScreensPgTest {
   assertEquals("slots_unavailable",code(()->ps.freeSlots(sess(patientAcct),null,"TEST_SERVICE",Instant.now(),Instant.now().plusSeconds(3600))));
   assertEquals("service_not_configured",code(()->ps.freeSlots(sess(patientAcct),null,"UNKNOWN_SERVICE",Instant.now(),Instant.now().plusSeconds(3600))));
   assertEquals("billing_unavailable",code(()->ps.bills(sess(patientAcct),null)));
-  assertEquals("billing_unavailable",code(()->ps.startPayment(sess(patientAcct),UUID.randomUUID(),null,"INVOICE-REF-1")));
+  assertEquals("phone_payments_off",code(()->ps.startPayment(sess(patientAcct),UUID.randomUUID(),null,"INVOICE-REF-1")),"the phone never takes money unless the hospital switches it on");
   assertEquals("idempotency_key_required",code(()->ps.startPayment(sess(patientAcct),null,null,"INVOICE-REF-1")),"a payment never starts without a duplicate-request key");
  }
  @Test void preferencesAndCorrections(){
@@ -386,6 +386,32 @@ class PatientScreensPgTest {
   assertEquals(Boolean.TRUE,((Map<?,?>)merged.get(0)).get("schedulingRead"));
   assertEquals("no_live_proxy_grant",code(()->ps.appointmentHistory(sess(strangerAcct),PATIENT)));
  }
+ /** V561: a request for a copy of the record opens one case at the privacy service, however often it is sent or tried. */
+ @Test void aRequestForACopyOpensOneCase(){
+  var jdbc=new JdbcTemplate(runtime);var opened=new java.util.HashMap<UUID,UUID>();var up=new AtomicBoolean(false);
+  var copies=new RecordCopyRequests(store,ps,jdbc,CELL,FAC,(c,f,subject,id)->{
+   if(!up.get())throw new java.io.IOException("away");
+   assertEquals(PATIENT,subject);return opened.computeIfAbsent(id,x->UUID.randomUUID());});
+  UUID k=key();
+  UUID id=rid(copies.request(sess(patientAcct),k,null));
+  assertEquals(id,rid(copies.request(sess(patientAcct),k,null)),"the same request after a lost answer");
+  assertEquals(id,rid(copies.request(sess(patientAcct),key(),null)),"a second press while the first waits");
+  assertEquals("no_live_proxy_grant",code(()->copies.request(sess(strangerAcct),key(),PATIENT)));
+  assertEquals(0,copies.runOnce());
+  assertEquals("WAITING",admin.queryForObject("SELECT status FROM medicuria_portal.record_copy_requests",String.class));
+  up.set(true);assertEquals(0,copies.runOnce(),"not before the pause has passed");
+  admin.execute("UPDATE medicuria_portal.record_copy_requests SET next_attempt_at=now()-interval '1 second'");
+  assertEquals(1,copies.runOnce());assertEquals(0,copies.runOnce());
+  assertEquals(1,opened.size());
+  assertEquals(opened.get(id),admin.queryForObject("SELECT privacy_case_id FROM medicuria_portal.record_copy_requests WHERE status='OPENED'",UUID.class));
+  assertEquals(2,admin.queryForObject("SELECT count(*) FROM medicuria_portal.outbox o JOIN medicuria_portal.audit_events a USING(event_id) WHERE o.event_type LIKE 'm18.record_copy.%'",Integer.class));
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin.execute("DELETE FROM medicuria_portal.record_copy_requests"));
+  assertEquals(Boolean.TRUE,copies.list(sess(patientAcct),null).get("available"));
+  var off=new RecordCopyRequests(store,ps,jdbc,null,null,null);
+  assertEquals(Boolean.FALSE,off.list(sess(patientAcct),null).get("available"));
+  assertEquals("record_copy_unavailable",code(()->off.request(sess(patientAcct),key(),null)));
+  assertEquals(0,off.runOnce());
+ }
  @Test void profileRequestsAreAskedByThePatientAndDecidedByStaff(){
   assertEquals(Boolean.FALSE,ps.profile(sess(patientAcct)).get("actsForOthers"));
   UUID k=key();var body=new ProfileChange("CONTACT","+237 600 000 000",null);
@@ -401,5 +427,26 @@ class PatientScreensPgTest {
   proxyGrant(List.of("VIEW_RECORD"));
   assertEquals(Boolean.TRUE,ps.profile(sess(caregiverAcct)).get("actsForOthers"));
  }
+ /** V562: a death closes the account and the family's access, a mark taken back opens them again, and revisions may arrive in any order. */
+ @Test void aRecordedDeathClosesTheAccessAndACorrectionOpensIt(){
+  proxyGrant(List.of("VIEW_RECORD","SEND_MESSAGES"));
+  Actor relay=new Actor(UUID.randomUUID(),CELL,FAC,Set.of("m18:death_mark"));
+  assertEquals("permission_denied",code(()->store.markDeath(new Actor(A,CELL,FAC,Set.of("m18:read")),key(),new DeathMark(PATIENT,1,true,key()))));
+  assertDoesNotThrow(()->ps.threads(sess(patientAcct),null));
+  UUID event=key();var mark=new DeathMark(PATIENT,1,true,event);
+  store.markDeath(relay,event,mark);store.markDeath(relay,event,mark);
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_portal.subject_death_marks",Integer.class));
+  assertEquals("subject_deceased",code(()->ps.threads(sess(patientAcct),null)));
+  assertEquals("subject_deceased",code(()->ps.profile(sess(patientAcct))));
+  assertEquals("subject_deceased",code(()->ps.consents(sess(patientAcct))));
+  assertEquals("subject_deceased",code(()->ps.family(sess(patientAcct),null)));
+  assertEquals("subject_deceased",code(()->ps.threads(sess(caregiverAcct),PATIENT)));
+  assertEquals(List.of(),ps.home(sess(caregiverAcct),null).get("proxySubjects"));
+  assertDoesNotThrow(()->ps.threads(sess(caregiverAcct),null),"the caregiver's own account stays open");
+  store.deathClosesAccess(false);assertDoesNotThrow(()->ps.threads(sess(caregiverAcct),PATIENT));store.deathClosesAccess(true);
+  store.markDeath(relay,key(),new DeathMark(PATIENT,3,false,key()));
+  store.markDeath(relay,key(),new DeathMark(PATIENT,2,true,key()));
+  assertDoesNotThrow(()->ps.threads(sess(patientAcct),null),"the highest revision decides, not the last to arrive");
+  assertDoesNotThrow(()->ps.threads(sess(caregiverAcct),PATIENT));
+ }
 }
-

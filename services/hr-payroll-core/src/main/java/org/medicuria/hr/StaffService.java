@@ -19,7 +19,8 @@ import org.medicuria.hr.domain.Domain.*;
 public class StaffService {
  private static final java.security.SecureRandom BADGE_RANDOM=new java.security.SecureRandom();
  private final Db db;
- public StaffService(Db db){this.db=db;}
+ private final DepartmentService departments;
+ public StaffService(Db db){this.db=db;this.departments=new DepartmentService(db);}
 
  public record DeptRequest(String code,String name){}
  public record PositionRequest(String code,String title,UUID departmentId){}
@@ -29,7 +30,10 @@ public class StaffService {
  public record ContractRequest(String employerCode,String countryCode,String currency,String payBasis,String baseAmount,UUID positionId,LocalDate effectiveFrom,LocalDate effectiveTo){}
  public record AccountRequest(String accountToken,String accountMask){}
  /** HR "Edit details" of someone else's file (V536): names and the identity card. Blank means unchanged; sex is MALE or FEMALE only. */
- public record DetailsRequest(long expectedVersion,String givenName,String familyName,String sex,LocalDate birthDate,String nationality,String idCard,String maritalStatus){}
+ public record DetailsRequest(long expectedVersion,String givenName,String familyName,String sex,LocalDate birthDate,String nationality,String idCard,String maritalStatus,String idDocumentType){}
+
+ /** The true hire date, or known=false when it is not known yet (V1542). */
+ public record HireDateRequest(long expectedVersion,LocalDate hireDate,Boolean known){}
 
  LocalDate today(){return LocalDate.ofInstant(db.clock.instant(),db.zone());}
 
@@ -111,8 +115,13 @@ public class StaffService {
 
  public Map<String,Object> organisation(Actor a){
   a.require(Perm.STAFF_READ);
-  return db.scoped(a,()->m("departments",db.rows("SELECT id,code,name FROM medicuria_hr.departments ORDER BY code"),
-   "positions",db.rows("SELECT id,code,title,department_id FROM medicuria_hr.positions ORDER BY code")));
+  return db.scoped(a,()->{
+   var settings=FacilitySettings.current(db);String map=FacilitySettings.text(settings,"staff_id_department_letters"),hospital=FacilitySettings.text(settings,"staff_id_prefix");
+   List<Map<String,Object>> departments=db.rows("SELECT id,code,name FROM medicuria_hr.departments ORDER BY code");
+   // The letters a new staff ID of this department starts with: sign-in uses them for a person whose file has no staff ID yet.
+   for(Map<String,Object> d:departments)d.put("staffIdLetters",StaffIds.lettersFor((String)d.get("code"),map,hospital));
+   return m("departments",departments,
+   "positions",db.rows("SELECT id,code,title,department_id FROM medicuria_hr.positions ORDER BY code"));});
  }
 
  // ---------------------------------------------------------------- workforce records
@@ -127,7 +136,7 @@ public class StaffService {
    if(r.hireDate().isAfter(today().plusDays(366)))throw new Violation("effective_date_conflict",List.of("TOO_FAR_AHEAD"));
    if(db.rows("SELECT 1 FROM medicuria_hr.positions WHERE id=? AND department_id=?",r.positionId(),r.departmentId()).isEmpty())throw new Violation("not_found");
    if(r.staffNumber()!=null&&!db.rows("SELECT 1 FROM medicuria_hr.staff WHERE staff_number=?",r.staffNumber()).isEmpty())throw new Violation("duplicate_record");
-   String staffId=nextStaffId(a);
+   String staffId=nextStaffId(a,r.departmentId());
    String staffNumber=r.staffNumber()==null?staffId:r.staffNumber();
    UUID id=UUID.randomUUID();
    db.jdbc.update("INSERT INTO medicuria_hr.staff(id,cell_id,facility_id,staff_id,staff_number,given_name,family_name,status,classification,department_id,position_id,user_ref,hire_date,last_effective_date,version,created_by) "+
@@ -137,11 +146,13 @@ public class StaffService {
    return new Reply(201,staff(a,id));
   });
  }
- /** Next staff ID for this hospital: the facility's prefix setting and the hospital-wide counter (row lock, so never repeated). */
- private String nextStaffId(Actor a){
-  String prefix=FacilitySettings.text(FacilitySettings.current(db),"staff_id_prefix");
+ /** Next staff ID for this hospital: the letters of the person's department and the hospital-wide counter (row lock, so never repeated). */
+ private String nextStaffId(Actor a,UUID department){
+  var settings=FacilitySettings.current(db);
+  String prefix=StaffIds.lettersFor((String)db.one("SELECT code FROM medicuria_hr.departments WHERE id=?",department).get("code"),
+   FacilitySettings.text(settings,"staff_id_department_letters"),FacilitySettings.text(settings,"staff_id_prefix"));
   db.jdbc.update("INSERT INTO medicuria_hr.staff_id_counters(cell_id) VALUES (?) ON CONFLICT DO NOTHING",a.cell());
-  Long next=db.jdbc.queryForObject("UPDATE medicuria_hr.staff_id_counters SET last_value=last_value+1 WHERE cell_id=? RETURNING last_value",Long.class,a.cell());
+  Long next=db.jdbc.queryForObject("UPDATE medicuria_hr.staff_id_counters SET last_value=GREATEST(last_value+1,?) WHERE cell_id=? RETURNING last_value",Long.class,StaffIds.FIRST_NUMBER,a.cell());
   return StaffIds.format(prefix,next);
  }
  /** The code is returned once and stored only as a hash; a replay of the same command confirms the issue with a null code. */
@@ -186,10 +197,12 @@ public class StaffService {
  /** Minimised projection: never includes compensation. Confidential rows are filtered by row-level security. */
  private Map<String,Object> staff(Actor a,UUID id){
   return db.one("SELECT s.id,s.staff_id,s.staff_number,s.given_name,s.family_name,s.status,s.classification,s.department_id,d.code AS department_code,s.position_id,p.title AS position_title,"+
-   "s.hire_date,s.termination_date,s.last_effective_date,s.version,s.updated_at FROM medicuria_hr.staff s JOIN medicuria_hr.departments d ON d.id=s.department_id "+
+   "s.hire_date,s.hire_date_known,s.termination_date,s.last_effective_date,s.version,s.updated_at FROM medicuria_hr.staff s JOIN medicuria_hr.departments d ON d.id=s.department_id "+
    "JOIN medicuria_hr.positions p ON p.id=s.position_id WHERE s.id=?",id);
  }
- public Map<String,Object> list(Actor a,String q,UUID department,String status,int page,int size){
+ public Map<String,Object> list(Actor a,String q,UUID department,String status,int page,int size){return list(a,q,department,status,page,size,false);}
+ /** includeSex: the sex of each person, for those who read the private part of a staff file. */
+ public Map<String,Object> list(Actor a,String q,UUID department,String status,int page,int size,boolean includeSex){
   a.require(Perm.STAFF_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
   if(status!=null)Domain.parse(StaffStatus.class,status,"status");
@@ -203,10 +216,17 @@ public class StaffService {
    String from=" FROM medicuria_hr.staff s JOIN medicuria_hr.departments d ON d.id=s.department_id JOIN medicuria_hr.positions p ON p.id=s.position_id";
    long total=db.jdbc.queryForObject("SELECT count(*)"+from+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
-   return db.pageOf(db.rows("SELECT s.id,s.staff_id,s.staff_number,s.given_name,s.family_name,s.status,s.classification,d.code AS department_code,p.title AS position_title,s.hire_date,s.version"+from+w+
+   // The sex belongs to the private part of the file (V536): same readers as get(), sent only when asked for and each reading audited.
+   boolean sex=includeSex&&a.readsPrivate();
+   Map<String,Object> out=db.pageOf(db.rows("SELECT s.id,s.staff_id,s.staff_number,s.given_name,s.family_name,s.status,s.classification,d.code AS department_code,p.title AS position_title,s.hire_date,s.hire_date_known,s.version,"+
+    (sex?"(SELECT i.sex FROM medicuria_hr.staff_identity i WHERE i.cell_id=s.cell_id AND i.facility_id=s.facility_id AND i.staff_id=s.id)":"NULL::text")+" AS sex"+from+w+
     " ORDER BY s.family_name,s.given_name,s.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
+   out.put("sexShown",sex);
+   if(sex)db.auditPrivateRead(a,null,"sex");
+   return out;
   });
  }
+ private static final Set<String> ID_DOCUMENTS=Set.of("NATIONAL_ID_CARD","PASSPORT");   // as drawn (15-administration-it.html, onboarding); also a check of V1545
  private static final Set<String> SEXES=Set.of("MALE","FEMALE"),MARITAL=Set.of("SINGLE","MARRIED","DIVORCED","WIDOWED","SEPARATED");
  private static String opt(String v,int max,String field){
   if(v==null||v.isBlank())return null;String x=v.strip();if(x.length()>max)throw new Violation("invalid_field",List.of(field));return x;
@@ -217,7 +237,10 @@ public class StaffService {
   a.require(Perm.STAFF_MANAGE);
   if(r==null)throw new Violation("invalid_field",List.of("body"));
   String given=opt(r.givenName(),120,"givenName"),family=opt(r.familyName(),120,"familyName"),nat=opt(r.nationality(),80,"nationality"),card=opt(r.idCard(),40,"idCard");
+  if(card!=null&&card.indexOf('•')>=0)throw new Violation("invalid_field",List.of("idCard"));   // a masked number sent back is not a number
   String sex=opt(r.sex(),6,"sex"),marital=opt(r.maritalStatus(),12,"maritalStatus");
+  String document=opt(r.idDocumentType(),24,"idDocumentType");
+  if(document!=null&&!ID_DOCUMENTS.contains(document))throw new Violation("invalid_field",List.of("idDocumentType"));
   if(sex!=null&&!SEXES.contains(sex))throw new Violation("invalid_field",List.of("sex"));
   if(marital!=null&&!MARITAL.contains(marital))throw new Violation("invalid_field",List.of("maritalStatus"));
   if(r.birthDate()!=null&&(r.birthDate().isAfter(LocalDate.ofInstant(db.clock.instant(),db.zone(a)))||r.birthDate().isBefore(LocalDate.of(1900,1,1))))throw new Violation("invalid_field",List.of("birthDate"));
@@ -232,7 +255,8 @@ public class StaffService {
    Map<String,Object> before=new TreeMap<>(),after=new TreeMap<>();
    Object[][] pairs={{"givenName",x.get("givenName"),given},{"familyName",x.get("familyName"),family},{"sex",idn==null?null:idn.get("sex"),sex},
     {"birthDate",idn==null?null:idn.get("birthDate"),r.birthDate()},{"nationality",idn==null?null:idn.get("nationality"),nat},
-    {"idCard",idn==null?null:idn.get("idCard"),card},{"maritalStatus",idn==null?null:idn.get("maritalStatus"),marital}};
+    {"idCard",idn==null?null:idn.get("idCard"),card},{"maritalStatus",idn==null?null:idn.get("maritalStatus"),marital},
+    {"idDocumentType",idn==null?null:idn.get("idDocumentType"),document}};
    for(Object[] p:pairs){
     if(p[2]==null)continue;
     if(String.valueOf(p[2]).equals(String.valueOf(p[1])))continue;
@@ -241,21 +265,49 @@ public class StaffService {
    if(after.isEmpty())throw new Violation("invalid_field",List.of("nothing_changed"));
    db.jdbc.update("UPDATE medicuria_hr.staff SET given_name=COALESCE(?,given_name),family_name=COALESCE(?,family_name),version=version+1,updated_at=clock_timestamp() WHERE id=?",given,family,staffId);
    if(idn==null)
-    db.jdbc.update("INSERT INTO medicuria_hr.staff_identity(cell_id,facility_id,staff_id,sex,birth_date,nationality,id_card,marital_status,updated_by,version) VALUES (?,?,?,?,?,?,?,?,?,1)",
-     a.cell(),a.facility(),staffId,sex,r.birthDate(),nat,card,marital,a.id());
+    db.jdbc.update("INSERT INTO medicuria_hr.staff_identity(cell_id,facility_id,staff_id,sex,birth_date,nationality,id_card,marital_status,id_document_type,updated_by,version) VALUES (?,?,?,?,?,?,?,?,?,?,1)",
+     a.cell(),a.facility(),staffId,sex,r.birthDate(),nat,card,marital,document,a.id());
    else
     db.jdbc.update("UPDATE medicuria_hr.staff_identity SET sex=COALESCE(?,sex),birth_date=COALESCE(?,birth_date),nationality=COALESCE(?,nationality),id_card=COALESCE(?,id_card),"+
-     "marital_status=COALESCE(?,marital_status),updated_by=?,updated_at=clock_timestamp(),version=version+1 WHERE staff_id=?",sex,r.birthDate(),nat,card,marital,a.id(),staffId);
+     "marital_status=COALESCE(?,marital_status),id_document_type=COALESCE(?,id_document_type),updated_by=?,updated_at=clock_timestamp(),version=version+1 WHERE staff_id=?",sex,r.birthDate(),nat,card,marital,document,a.id(),staffId);
    db.jdbc.update("INSERT INTO medicuria_hr.staff_detail_edits(id,cell_id,facility_id,staff_id,edited_by,before,after,staff_version) VALUES (?,?,?,?,?,?::jsonb,?::jsonb,?)",
     UUID.randomUUID(),a.cell(),a.facility(),staffId,a.id(),db.encode(before),db.encode(after),v+1);
    // the audit names the fields changed, never their values (identity card numbers stay out of the audit trail)
    db.audit(a,cmd,"STAFF",staffId,"EDIT_DETAILS",String.valueOf(x.get("status")),String.valueOf(x.get("status")),v+1,m("fields",String.join(",",after.keySet())));
-   Map<String,Object> out=new LinkedHashMap<>(staff(a,staffId));out.put("identity",identity(staffId));
+   Map<String,Object> out=new LinkedHashMap<>(staff(a,staffId));out.put("identity",forReader(a,identity(staffId)));
    return new Reply(200,out);
   });
  }
+ /** HR corrects another person's hire date, or says it is not known yet. A date given is a known date. Same rules as editDetails: versioned, kept in
+  *  staff_detail_edits, audited in the same transaction, never the own file. Not later than the last employment change (also a database check). */
+ public Reply setHireDate(Actor a,UUID cmd,UUID staffId,HireDateRequest r){
+  a.require(Perm.STAFF_MANAGE);
+  if(r==null||r.known()==null||r.known()!=(r.hireDate()!=null))throw new Violation("invalid_field",List.of("hireDate"));
+  return db.command(a,cmd,"STAFF_HIRE_DATE|"+staffId,r,()->{
+   Map<String,Object> x=lockStaff(staffId,r.expectedVersion());
+   if(a.id().equals(x.get("userRef")))throw new Violation("editor_must_be_independent");
+   String was=(String)x.get("hireDate"),now=r.known()?r.hireDate().toString():was;
+   if(r.known()){
+    if(r.hireDate().isBefore(LocalDate.of(1900,1,1)))throw new Violation("invalid_field",List.of("hireDate"));
+    if(r.hireDate().isAfter(LocalDate.parse((String)x.get("lastEffectiveDate"))))throw new Violation("effective_date_conflict",List.of("AFTER_LAST_CHANGE"));
+   }
+   if(r.known().equals(x.get("hireDateKnown"))&&now.equals(was))throw new Violation("invalid_field",List.of("nothing_changed"));
+   long v=r.expectedVersion()+1;String status=(String)x.get("status");
+   db.jdbc.update("UPDATE medicuria_hr.staff SET hire_date=?,hire_date_known=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",Date.valueOf(now),r.known(),staffId);
+   db.jdbc.update("INSERT INTO medicuria_hr.staff_detail_edits(id,cell_id,facility_id,staff_id,edited_by,before,after,staff_version) VALUES (?,?,?,?,?,?::jsonb,?::jsonb,?)",
+    UUID.randomUUID(),a.cell(),a.facility(),staffId,a.id(),db.encode(m("hireDate",was,"hireDateKnown",x.get("hireDateKnown"))),db.encode(m("hireDate",now,"hireDateKnown",r.known())),v);
+   db.audit(a,cmd,"STAFF",staffId,"HIRE_DATE",status,status,v,m("known",r.known()));
+   return new Reply(200,staff(a,staffId));
+  });
+ }
+ private static Map<String,Object> forReader(Actor a,Map<String,Object> idn){
+  if(idn!=null&&!a.readsIdentityCard())idn.computeIfPresent("idCard",(k,v)->masked((String)v));
+  return idn;
+ }
+ /** Only the last three characters. */
+ static String masked(String v){return v.length()<=3?"•".repeat(v.length()):"•".repeat(Math.min(v.length()-3,8))+v.substring(v.length()-3);}
  private Map<String,Object> identity(UUID staffId){
-  List<Map<String,Object>> r=db.rows("SELECT sex,birth_date,nationality,id_card,marital_status,version,updated_at FROM medicuria_hr.staff_identity WHERE staff_id=?",staffId);
+  List<Map<String,Object>> r=db.rows("SELECT sex,birth_date,nationality,id_card,id_document_type,marital_status,version,updated_at FROM medicuria_hr.staff_identity WHERE staff_id=?",staffId);
   return r.isEmpty()?null:r.getFirst();
  }
 
@@ -264,13 +316,18 @@ public class StaffService {
   return db.scoped(a,()->{
    Map<String,Object> s=new LinkedHashMap<>(staff(a,id));
    s.put("canManageBadge",a.has(Perm.STAFF_MANAGE));
-   s.put("identity",identity(id));   // V536 identity card: staff_read only (this method requires it)
+   // V536 identity: the person, Human Resources and m24:staff_private_read; the identity card number in full only for the first two (not for an administrator who prepares staff records).
+   boolean own=db.ownRecord(id),shown=own||a.readsPrivate();
+   Map<String,Object> idn=shown?identity(id):null;
+   s.put("privateShown",shown);s.put("identity",own?idn:forReader(a,idn));
+   if(shown&&!own)db.auditPrivateRead(a,id,"identity");
    // current grade: the latest approved promotion in the staff records register (read-only here; changed only by a promotion)
    List<Map<String,Object>> g=db.rows("SELECT fields->>'grade' AS grade,last_at AS since FROM medicuria_hr.staff_records WHERE staff_id=? AND kind='promotions' AND status='APPROVED' ORDER BY last_at DESC NULLS LAST LIMIT 1",id);
    s.put("grade",g.isEmpty()?null:g.getFirst());
    // Whether a current badge exists; the badge value itself is never returned.
    s.put("badgeActive",!db.rows("SELECT 1 FROM medicuria_hr.staff_badges WHERE staff_id=? AND badge_hash IS NOT NULL",id).isEmpty());
    s.put("changes",db.rows("SELECT id,kind,effective_date,status,reason,requested_by,decided_by,applied_at FROM medicuria_hr.staff_changes WHERE staff_id=? ORDER BY created_at DESC LIMIT 50",id));
+   if(!shown)for(Object c:(List<?>)s.get("changes")){@SuppressWarnings("unchecked") Map<String,Object> x=(Map<String,Object>)c;x.put("reason",null);}
    s.put("history",db.rows("SELECT event_id,action,from_status,to_status,aggregate_version,actor_id,occurred_at FROM medicuria_hr.audit_events WHERE aggregate_type='STAFF' AND aggregate_id=? ORDER BY occurred_at,event_id",id));
    if(a.has(Perm.COMP_READ))
     s.put("contracts",db.rows("SELECT id,contract_version,employer_code,country_code,currency,pay_basis,base_amount,effective_from,effective_to,status,created_by,approved_by,version FROM medicuria_hr.contracts WHERE staff_id=? ORDER BY contract_version DESC",id));
@@ -287,7 +344,10 @@ public class StaffService {
  }
  public Reply requestChange(Actor a,UUID cmd,UUID staffId,ChangeRequest r){
   a.require(Perm.STAFF_MANAGE);
-  return db.command(a,cmd,"CHANGE|"+staffId,r,()->{
+  return db.command(a,cmd,"CHANGE|"+staffId,r,()->insertChange(a,cmd,staffId,r));
+ }
+ /** Inside a command: the checks and the row of a dated change, shared with the onboarding choice of a department. */
+ private Reply insertChange(Actor a,UUID cmd,UUID staffId,ChangeRequest r){
    Map<String,Object> s=lockStaff(staffId,r.expectedVersion());
    ChangeKind kind=Domain.parse(ChangeKind.class,r.kind(),"kind");
    if(r.reason()==null||r.reason().isBlank()||r.reason().length()>300)throw new Violation("reason_required");
@@ -303,7 +363,6 @@ public class StaffService {
     id,a.cell(),a.facility(),staffId,kind.name(),Date.valueOf(r.effectiveDate()),r.toDepartmentId(),r.toPositionId(),r.reason().strip(),a.id());
    db.audit(a,cmd,"STAFFCHANGE",id,"REQUEST",null,"REQUESTED",1,m("kind",kind.name(),"staffId",staffId.toString()));
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.staff_changes WHERE id=?",id));
-  });
  }
  public Reply decideChange(Actor a,UUID cmd,UUID changeId,Decision d){
   a.require(Perm.STAFF_APPROVE);
@@ -343,7 +402,13 @@ public class StaffService {
   db.jdbc.update("UPDATE medicuria_hr.staff SET status=?,department_id=?,position_id=?,termination_date=?,last_effective_date=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",
    to.name(),dep,pos,term,Date.valueOf(eff),s.get("id"));
   if(kind==ChangeKind.TERMINATE){
-   db.jdbc.update("UPDATE medicuria_hr.contracts SET status='ENDED',effective_to=?,version=version+1 WHERE staff_id=? AND status='ACTIVE'",Date.valueOf(eff),s.get("id"));
+   // A renewal approved ahead never begins when the person leaves before its first day; the contract still running then (superseded by it) ends on the last day.
+   for(Map<String,Object> n:db.rows("SELECT id,version FROM medicuria_hr.contracts WHERE staff_id=? AND status='ACTIVE' AND effective_from>? FOR UPDATE",s.get("id"),Date.valueOf(eff))){
+    db.jdbc.update("UPDATE medicuria_hr.contracts SET status='REJECTED',version=version+1 WHERE id=?",n.get("id"));
+    db.audit(a,cmd,"CONTRACT",(UUID)n.get("id"),"NEVER_BEGAN","ACTIVE","REJECTED",((Number)n.get("version")).longValue()+1,m("changeId",changeId.toString()));
+   }
+   db.jdbc.update("UPDATE medicuria_hr.contracts SET status='ENDED',effective_to=?,version=version+1 WHERE staff_id=? AND (status='ACTIVE' OR status='SUPERSEDED' AND effective_from<=? AND effective_to>?)",
+    Date.valueOf(eff),s.get("id"),Date.valueOf(eff),Date.valueOf(eff));
    // Without this a lost badge from the ended employment would work again after a REHIRE. The staff row lock above orders this against issueBadge.
    disableBadge(a,cmd,(UUID)s.get("id"));
   }
@@ -354,7 +419,9 @@ public class StaffService {
   a.require(Perm.STAFF_APPROVE);
   return db.command(a,cmd,"APPLY_DUE",m("day",LocalDate.ofInstant(db.clock.instant(),db.zone(a)).toString()),()->{
    int n=0;
-   for(Map<String,Object> c:db.rows("SELECT id FROM medicuria_hr.staff_changes WHERE status='SCHEDULED' AND effective_date<=? ORDER BY effective_date,id FOR UPDATE",Date.valueOf(today()))){
+   // Somebody who leaves works through the last day: their employment ends at the hour of the leaving case (V1539), not on that morning.
+   for(Map<String,Object> c:db.rows("SELECT id FROM medicuria_hr.staff_changes s WHERE status='SCHEDULED' AND effective_date<=? AND NOT EXISTS (SELECT 1 FROM medicuria_hr.leaving_cases l WHERE l.id=s.id AND l.employment_ends_at>?) "
+     +"ORDER BY effective_date,id FOR UPDATE OF s",Date.valueOf(today()),java.sql.Timestamp.from(db.clock.instant()))){
     apply(a,cmd,(UUID)c.get("id"));n++;
    }
    return new Reply(200,m("applied",n));
@@ -377,7 +444,7 @@ public class StaffService {
     +" LEFT JOIN medicuria_hr.positions p ON p.id=coalesce(c.to_position_id,s.position_id)";
    long total=db.jdbc.queryForObject("SELECT count(*)"+from+w,Long.class,base.toArray());
    List<Object> args=new ArrayList<>(base);args.add(size);args.add((long)page*size);
-   return db.pageOf(db.rows("SELECT c.id,c.staff_id,s.staff_number,s.given_name,s.family_name,c.kind,c.effective_date,c.status,c.reason,c.requested_by,c.decided_by,c.version,s.version AS staff_version,"
+   return db.pageOf(db.rows("SELECT c.id,c.staff_id,s.staff_number,s.given_name,s.family_name,c.kind,c.effective_date,c.status,"+(a.readsPrivate()?"c.reason":"NULL::text AS reason")+",c.requested_by,c.decided_by,c.version,s.version AS staff_version,"
     +"d.code AS department_code,p.title AS position_title,c.created_at"+from+w+" ORDER BY c.created_at DESC,c.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }
@@ -419,7 +486,8 @@ public class StaffService {
     db.audit(a,cmd,"CONTRACT",id,"REJECT","DRAFT","REJECTED",d.expectedVersion()+1,m());
    }else{
     for(Map<String,Object> old:db.rows("SELECT id,version FROM medicuria_hr.contracts WHERE staff_id=? AND status='ACTIVE' FOR UPDATE",c.get("staffId"))){
-     db.jdbc.update("UPDATE medicuria_hr.contracts SET status='SUPERSEDED',effective_to=?,version=version+1 WHERE id=?",
+     // SUPERSEDED at once, but in force until the day before the new one begins (payroll reads the dates). Its own earlier end is never moved later.
+     db.jdbc.update("UPDATE medicuria_hr.contracts SET status='SUPERSEDED',effective_to=least(effective_to,?),version=version+1 WHERE id=?",
       Date.valueOf(LocalDate.parse((String)c.get("effectiveFrom")).minusDays(1)),old.get("id"));
      db.audit(a,cmd,"CONTRACT",(UUID)old.get("id"),"SUPERSEDE","ACTIVE","SUPERSEDED",((Number)old.get("version")).longValue()+1,m("by",id.toString()));
     }
@@ -637,51 +705,75 @@ public class StaffService {
  /** The second person's decision; approval applies the step to the record in the same transaction. */
  // ---------------------------------------------------------------- head of department (V1520, drawing 12-director "Change head")
  public record HeadChange(UUID headStaffId,String reason){}
- /** Departments with the head in force (latest APPLIED change) and any change waiting for a second person (m24:staff_read or m24:department_head_manage). */
+ /** Open departments with the head and the assistant (latest APPLIED change of each post) and any change waiting for a second person.
+  *  headCurrent / assistantCurrent are false when that person has left the department or is not active, so the post gives no right. */
  public Map<String,Object> departmentHeads(Actor a){
   if(!a.has(Perm.STAFF_READ))a.require(Perm.DEPARTMENT_HEAD_MANAGE);
   return db.scoped(a,()->m("items",db.rows("SELECT d.id,d.code,d.name,h.head_staff_id,"
    +"(SELECT s.given_name||' '||s.family_name FROM medicuria_hr.staff s WHERE s.id=h.head_staff_id) AS head_name,"
-   +"p.id AS pending_id,p.head_staff_id AS pending_head_staff_id,p.proposed_by AS pending_proposed_by,p.version AS pending_version"
+   +"EXISTS(SELECT 1 FROM medicuria_hr.staff s WHERE s.id=h.head_staff_id AND s.department_id=d.id AND s.status='ACTIVE') AS head_current,"
+   +"p.id AS pending_id,p.head_staff_id AS pending_head_staff_id,(SELECT s.given_name||' '||s.family_name FROM medicuria_hr.staff s WHERE s.id=p.head_staff_id) AS pending_head_name,"
+   +"p.proposed_by AS pending_proposed_by,p.version AS pending_version,p.requested_only AS pending_requested_only,"
+   +"n.assistant_staff_id,(SELECT s.given_name||' '||s.family_name FROM medicuria_hr.staff s WHERE s.id=n.assistant_staff_id) AS assistant_name,"
+   +"EXISTS(SELECT 1 FROM medicuria_hr.staff s WHERE s.id=n.assistant_staff_id AND s.department_id=d.id AND s.status='ACTIVE') AS assistant_current,"
+   +"q.id AS assistant_pending_id,q.action AS assistant_pending_action,q.assistant_staff_id AS assistant_pending_staff_id,"
+   +"(SELECT s.given_name||' '||s.family_name FROM medicuria_hr.staff s WHERE s.id=q.assistant_staff_id) AS assistant_pending_name,"
+   +"q.proposed_by AS assistant_pending_proposed_by,q.version AS assistant_pending_version,q.requested_only AS assistant_pending_requested_only"
    +" FROM medicuria_hr.departments d"
    +" LEFT JOIN LATERAL (SELECT c.head_staff_id FROM medicuria_hr.department_head_changes c WHERE c.department_id=d.id AND c.status='APPLIED' ORDER BY c.applied_at DESC,c.id LIMIT 1) h ON true"
    +" LEFT JOIN medicuria_hr.department_head_changes p ON p.department_id=d.id AND p.status='PROPOSED'"
+   +" LEFT JOIN LATERAL (SELECT c.assistant_staff_id,c.action FROM medicuria_hr.department_assistant_changes c WHERE c.department_id=d.id AND c.status='APPLIED' ORDER BY c.applied_at DESC,c.id LIMIT 1) l ON true"
+   +" LEFT JOIN LATERAL (SELECT l.assistant_staff_id WHERE l.action='APPOINT') n ON true"
+   +" LEFT JOIN medicuria_hr.department_assistant_changes q ON q.department_id=d.id AND q.status='PROPOSED'"
    +" WHERE NOT d.closed ORDER BY d.name"),"twoPerson",FacilitySettings.number(FacilitySettings.current(db),"department_head_two_person")==1));
  }
- /** Names a new head (m24:department_head_manage). Applied at once unless the facility asks for a second person (department_head_two_person);
-  *  the setting is stamped on the row so the database refuses a self-decision either way. Audit and outbox in the same transaction. */
- public Reply proposeDepartmentHead(Actor a,UUID cmd,UUID departmentId,HeadChange r){
-  a.require(Perm.DEPARTMENT_HEAD_MANAGE);
-  return db.command(a,cmd,"DEPT_HEAD|"+departmentId,r,()->{
-   if(r==null||r.headStaffId()==null||r.reason()!=null&&r.reason().length()>300)throw new Violation("invalid_department_head");
-   List<Map<String,Object>> d=db.rows("SELECT closed FROM medicuria_hr.departments WHERE id=? FOR UPDATE",departmentId);
-   if(d.isEmpty())throw new Violation("not_found");
-   if(Boolean.TRUE.equals(d.getFirst().get("closed")))throw new Violation("invalid_transition");
-   if(db.rows("SELECT 1 FROM medicuria_hr.staff WHERE id=? AND status='ACTIVE'",r.headStaffId()).isEmpty())throw new Violation("invalid_department_head",List.of("HEAD_NOT_ACTIVE_STAFF"));
-   if(!db.rows("SELECT 1 FROM medicuria_hr.department_head_changes WHERE department_id=? AND status='PROPOSED'",departmentId).isEmpty())throw new Violation("duplicate_record");
-   boolean two=FacilitySettings.number(FacilitySettings.current(db),"department_head_two_person")==1;
-   UUID id=UUID.randomUUID();String reason=r.reason()==null||r.reason().isBlank()?null:r.reason().trim();
-   db.jdbc.update("INSERT INTO medicuria_hr.department_head_changes(id,cell_id,facility_id,department_id,head_staff_id,reason,two_person,status,proposed_by,applied_at)"
-    +" VALUES (?,?,?,?,?,?,?,?,?,"+(two?"NULL":"clock_timestamp()")+")",id,a.cell(),a.facility(),departmentId,r.headStaffId(),reason,two,two?"PROPOSED":"APPLIED",a.id());
-   db.audit(a,cmd,"DEPARTMENT_HEAD",id,two?"PROPOSE":"APPLY",null,two?"PROPOSED":"APPLIED",1,m("departmentId",departmentId.toString(),"headStaffId",r.headStaffId().toString()));
-   return new Reply(201,db.one("SELECT id,department_id,head_staff_id,reason,two_person,status,proposed_by,proposed_at,applied_at,version FROM medicuria_hr.department_head_changes WHERE id=?",id));
-  });
- }
- /** Applies or refuses a proposed head (m24:staff_approve); never the proposer (also a database CHECK). */
- public Reply decideDepartmentHead(Actor a,UUID cmd,UUID id,StepDecision d){
-  a.require(Perm.STAFF_APPROVE);
-  if(d==null)throw new Violation("malformed_request");
-  return db.command(a,cmd,"DEPT_HEAD_DECIDE|"+id,d,()->{
-   List<Map<String,Object>> rows=db.rows("SELECT * FROM medicuria_hr.department_head_changes WHERE id=? FOR UPDATE",id);
+ /** Names a new head (m24:department_head_manage); the rules live in DepartmentService, shared with the assistant (V1538). */
+ public Reply proposeDepartmentHead(Actor a,UUID cmd,UUID departmentId,HeadChange r){return departments.nameHead(a,cmd,departmentId,r);}
+ /** Applies or refuses a proposed head; never the proposer and never the person proposed. */
+ public Reply decideDepartmentHead(Actor a,UUID cmd,UUID id,StepDecision d){return departments.decideHead(a,cmd,id,d);}
+
+ /** role: HEAD, ASSISTANT or empty (an ordinary member; it never ends a post somebody already holds). */
+ public record DepartmentRole(UUID departmentId,UUID positionId,String role,Boolean replaceExisting,Long expectedVersion,String reason){}
+ /**
+  * The onboarding step "which department, and is this person its head or assistant?" in one command: all of it or nothing.
+  * Department: free to correct while the person is ONBOARDING (activation still needs a second person); for active staff it becomes the usual
+  * TRANSFER waiting for m24:staff_approve. Post: applied by a holder of m24:department_head_manage, otherwise only asked for (WAITING_APPROVAL).
+  * It touches no account and no permission.
+  */
+ public Reply setDepartmentRole(Actor a,UUID cmd,UUID staffId,DepartmentRole r){
+  if(!a.has(Perm.STAFF_MANAGE))a.require(Perm.DEPARTMENT_HEAD_MANAGE);
+  if(r==null||r.departmentId()==null)throw new Violation("invalid_department");
+  if(r.role()!=null&&!List.of("HEAD","ASSISTANT").contains(r.role()))throw new Violation("invalid_department_role");
+  return db.command(a,cmd,"DEPT_ROLE|"+staffId,r,()->{
+   List<Map<String,Object>> rows=db.rows("SELECT department_id,status,version FROM medicuria_hr.staff WHERE id=? FOR UPDATE",staffId);
    if(rows.isEmpty())throw new Violation("not_found");
-   Map<String,Object> x=rows.getFirst();
-   if(((Number)x.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
-   if(!"PROPOSED".equals(x.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(x.get("proposedBy")))throw new Violation("approver_must_be_independent");
-   String note=why(d.note(),!d.approve());String to=d.approve()?"APPLIED":"REFUSED";
-   db.jdbc.update("UPDATE medicuria_hr.department_head_changes SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,applied_at="+(d.approve()?"clock_timestamp()":"NULL")+",version=version+1 WHERE id=?",to,a.id(),note,id);
-   db.audit(a,cmd,"DEPARTMENT_HEAD",id,d.approve()?"APPLY":"REFUSE","PROPOSED",to,d.expectedVersion()+1,m("departmentId",String.valueOf(x.get("departmentId"))));
-   return new Reply(200,m("id",id,"status",to,"version",d.expectedVersion()+1));
+   Map<String,Object> s=rows.getFirst();
+   long version=((Number)s.get("version")).longValue();
+   if(r.expectedVersion()!=null&&r.expectedVersion()!=version)throw new Violation("stale_version");
+   boolean onboarding="ONBOARDING".equals(s.get("status"));
+   if("TERMINATED".equals(s.get("status")))throw new Violation("invalid_transition");
+   Map<String,Object> department=m("id",r.departmentId(),"status","UNCHANGED","changeId",null);
+   if(!r.departmentId().equals(s.get("departmentId"))){
+    a.require(Perm.STAFF_MANAGE);
+    // the post belongs to staff of the department, so an active person is transferred first
+    if(r.role()!=null&&!onboarding)throw new Violation("invalid_transition",List.of("TRANSFER_FIRST"));
+    if(r.positionId()==null)throw new Violation("invalid_transfer",List.of("POSITION_REQUIRED"));
+    if(db.rows("SELECT 1 AS x FROM medicuria_hr.departments WHERE id=? AND NOT closed",r.departmentId()).isEmpty()
+     ||db.rows("SELECT 1 AS x FROM medicuria_hr.positions WHERE id=? AND department_id=?",r.positionId(),r.departmentId()).isEmpty())throw new Violation("invalid_transfer");
+    if(onboarding){
+     db.jdbc.update("UPDATE medicuria_hr.staff SET department_id=?,position_id=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",r.departmentId(),r.positionId(),staffId);
+     db.audit(a,cmd,"STAFF",staffId,"SET_DEPARTMENT","ONBOARDING","ONBOARDING",++version,m("from",String.valueOf(s.get("departmentId")),"to",r.departmentId().toString()));
+     department.put("status","CHANGED");
+    }else{
+     var open=db.rows("SELECT id FROM medicuria_hr.staff_changes WHERE staff_id=? AND kind='TRANSFER' AND to_department_id=? AND status IN ('REQUESTED','SCHEDULED')",staffId,r.departmentId());
+     Object change=!open.isEmpty()?open.getFirst().get("id"):((Map<?,?>)insertChange(a,cmd,staffId,new ChangeRequest(version,"TRANSFER",today(),
+      r.reason()==null||r.reason().isBlank()?"Change of department":r.reason(),r.departmentId(),r.positionId())).body()).get("id");
+     department.put("status","WAITING_APPROVAL");department.put("changeId",change);
+    }
+   }
+   Map<String,Object> role=r.role()==null?null:departments.choose(a,cmd,DepartmentService.Post.valueOf(r.role()),r.departmentId(),staffId,onboarding,Boolean.TRUE.equals(r.replaceExisting()),r.reason());
+   boolean waits="WAITING_APPROVAL".equals(department.get("status"))||role!=null&&"WAITING_APPROVAL".equals(role.get("status"));
+   return new Reply(waits?202:200,m("staffId",staffId,"version",version,"department",department,"role",role));
   });
  }
  public Reply decideStep(Actor a,UUID cmd,UUID id,StepDecision d){

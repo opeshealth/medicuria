@@ -18,6 +18,8 @@ public final class PortalOutboxDispatcher {
  @FunctionalInterface public interface Sink { void publish(Event event) throws Exception; }
  public record Event(UUID outboxId,UUID cellId,UUID facilityId,String eventType,UUID aggregateId,String payload,int attempt,String createdAt){}
  public record Claim(Event event,UUID worker,long fence,Instant leaseUntil){}
+ /** The receiver could not take the event now. It is tried again without end and never dead-lettered, whatever the attempt count. */
+ public static final class Waiting extends java.io.IOException{public Waiting(String message){super(message);}}
  public record RunResult(int delivered,int failed,int deadLettered){}
  private static final Pattern ERROR_CLASS=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$");
  private final Connections connections;private final int maxAttempts;private final Duration baseBackoff,maxBackoff;
@@ -77,9 +79,9 @@ public final class PortalOutboxDispatcher {
  }
 
  /** Records a failed attempt (backoff, or dead-letter when the budget is spent). Returns true when dead-lettered. Fenced like delivery. */
- public boolean markFailed(Claim claim,Instant now,String errorClass){
+ public boolean markFailed(Claim claim,Instant now,String errorClass){return markFailed(claim,now,errorClass,claim.event().attempt()>=maxAttempts);}
+ private boolean markFailed(Claim claim,Instant now,String errorClass,boolean dead){
   String klass=errorClass!=null&&ERROR_CLASS.matcher(errorClass).matches()?errorClass:"SINK_ERROR";
-  boolean dead=claim.event().attempt()>=maxAttempts;
   long factor=1L<<Math.min(20,Math.max(0,claim.event().attempt()-1));
   Duration backoff=baseBackoff.multipliedBy(factor);if(backoff.compareTo(maxBackoff)>0)backoff=maxBackoff;
   Instant next=now.plus(backoff);
@@ -99,6 +101,8 @@ public final class PortalOutboxDispatcher {
    try{
     sink.publish(claim.event());
     if(markDelivered(claim,Instant.now().isBefore(now)?now:Instant.now()))ok++;else failed++;
+   }catch(Waiting e){
+    failed++;markFailed(claim,now,"TARGET_WAITING",false);
    }catch(Exception e){
     failed++;if(markFailed(claim,now,"SINK_ERROR"))dead++;
    }

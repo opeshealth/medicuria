@@ -38,10 +38,11 @@ class SchedulingLocalProofIntegrationTest {
   keys=KeyPairGenerator.getInstance("Ed25519").generateKeyPair();proofs=new IdentityProofVerifier(Map.of("k1",keys.getPublic()));
  }
  /** The exact format of clinical-core IdentityProofSigner and PatientIdentityProofService.payload. */
- private String token(UUID id,UUID facility,UUID actor,String purpose,boolean verified,Instant issued,Duration valid){
+ private String token(UUID id,UUID facility,UUID actor,String purpose,boolean verified,Instant issued,Duration valid){return token(id,facility,actor,purpose,verified,issued,valid,"");}
+ private String token(UUID id,UUID facility,UUID actor,String purpose,boolean verified,Instant issued,Duration valid,String more){
   try{
    Base64.Encoder b=Base64.getUrlEncoder().withoutPadding();
-   String json="{\"v\":1,\"proofId\":\""+id+"\",\"facility\":\""+facility+"\",\"patient\":\""+patient+"\",\"patientRevision\":2,\"purpose\":\""+purpose+"\",\"actor\":\""+actor+"\",\"assurance\":\""+(verified?"VERIFIED":"PROVISIONAL")+"\",\"intakeMinutes\":30,\"evidenceKind\":\"DEMOGRAPHICS\",\"approvedBy\":\""+registrar+"\",\"coApprovedBy\":"+(verified?"\""+verifier+"\"":"null")+",\"issuedAt\":\""+issued+"\",\"presentBy\":\""+issued.plusSeconds(600)+"\",\"validUntil\":\""+issued.plus(valid)+"\"}";
+   String json="{\"v\":1,\"proofId\":\""+id+"\",\"facility\":\""+facility+"\",\"patient\":\""+patient+"\",\"patientRevision\":2,\"purpose\":\""+purpose+"\",\"actor\":\""+actor+"\",\"assurance\":\""+(verified?"VERIFIED":"PROVISIONAL")+"\",\"intakeMinutes\":30,\"evidenceKind\":\"DEMOGRAPHICS\",\"approvedBy\":\""+registrar+"\",\"coApprovedBy\":"+(verified?"\""+verifier+"\"":"null")+",\"issuedAt\":\""+issued+"\",\"presentBy\":\""+issued.plusSeconds(600)+"\",\"validUntil\":\""+issued.plus(valid)+"\""+more+"}";
    String head="m01p1.k1."+b.encodeToString(json.getBytes(StandardCharsets.UTF_8));
    Signature s=Signature.getInstance("Ed25519");s.initSign(keys.getPrivate());s.update(head.getBytes(StandardCharsets.US_ASCII));return head+"."+b.encodeToString(s.sign());
   }catch(GeneralSecurityException e){throw new IllegalStateException(e);}
@@ -93,6 +94,16 @@ class SchedulingLocalProofIntegrationTest {
   UUID a2=id(store.book(clerk,key(),new Booking(patient,q,s2)));
   assertEquals("evidence_unavailable",code(()->store.appointmentAction(r,key(),a2,"confirm",new Closure(1,null))));
   assertEquals(200,store.appointmentAction(clerk,key(),a2,"confirm",new Closure(1,null)).status());
+ }
+ /** V572: a hospital with one person at the desk. The mark comes only from the proof M01 signed. */
+ @Test void theRegistrarBooksAloneWhenM01SignedThatTheHospitalAllowsIt(){
+  Actor r=who(registrar);String alone=",\"registrarAlone\":true";
+  UUID p=redeem(r,token(key(),fac,registrar,"BOOK",false,Instant.now(),Duration.ofDays(5),alone));
+  UUID appt=id(store.book(r,key(),new Booking(patient,p,slot(resource(),2))));
+  assertEquals(200,store.appointmentAction(r,key(),appt,"confirm",new Closure(1,null)).status());
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_schedule.patient_proofs SET registrar_alone=false WHERE proof_id=?",p),"the mark is part of the proof");
+  var verified=proofs.verify(r,token(key(),fac,registrar,"BOOK",true,Instant.now(),Duration.ofDays(5),alone),Instant.now());
+  assertThrows(DataAccessException.class,()->store.redeem(r,key(),verified),"a verified identity always has its two people");
  }
  @Test void anExpiredProofIsReplacedAtArrivalButARevokedOneIsNot(){
   UUID p=redeem(clerk,token(clerk,"BOOK")),appt=id(store.book(clerk,key(),new Booking(patient,p,slot(resource(),2))));

@@ -1,6 +1,6 @@
 # Insurance and claims
 
-**State:** Gated by Issue #71. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. Insurers not connected. How the work goes, step by step: [workflow page](../../workflows/14-cashier-billing-and-insurance.md). All modules: [module table](README.md).
 
 ## Purpose
 
@@ -35,15 +35,17 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (3 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `m20.payerRules` | Payer rules | none (entered at installation) |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `m20.payerRules` | Payer rules | none (entered by the hospital) | Yes |
+| `m20_register_single_person_allowed` | Let one person take the second-person steps of the drawn insurance registers | Off | Yes |
+| `payer_chase_days` | Chase a payer after (days) | `30` | Yes |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | A claim validated by a second person | `workflowRules.insurance.claim_validation_second_person` | Off | hardcoded | Small billing offices. |
 | Prior authorisation, adjudication and appeal decided by a second person | `workflowRules.insurance.decision_second_person` | Off | hardcoded | Small billing offices. |
@@ -56,11 +58,11 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Gated by Issue #71. insurance-core (about 1,600 lines), 6 migrations, contract without response schemas.
+- Service: insurance-core. Contract: 2 files, 47 operations, 7 with a described answer.
 - Acceptance: 0 of 47 items in `registers/acceptance/modules/insurance-and-claims.json` are verified. Engineering accepted: no.
-- Issue #71: gated. Dark in production until the independent reviewer's reference is configured; on in the demo with a synthetic reference.
+- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
 - Payer set-up and the claims route are missing (Issue #71 inputs).
 
@@ -75,7 +77,7 @@ None recorded.
 | Module ID | M20 |
 | File stem | insurance-and-claims |
 | Issue #71 gate | `MEDICURIA_M20_ENABLED` and `MEDICURIA_M20_AUTHORIZATION_REF` |
-| Contracts (`contracts/openapi/`) | medicuria-m20-insurance-v1.json |
+| Contracts (`contracts/openapi/`) | `medicuria-insurance-registers-v1.yaml`, `medicuria-m20-insurance-v1.json` |
 | Screens | M20-S01, M20-S02, M20-S03, M20-S04, M20-S05, M20-S06, M20-S07 |
 | Requirement IDs (`registers/acceptance/specifications/insurance-and-claims.json`) | M20-SPEC-LIFECYCLE, M20-UX-PERSONAS, M20-UX-WORKFLOW, M20-S01-FIELDS, M20-S01-ACTION, M20-S02-FIELDS, M20-S02-ACTION, M20-S03-FIELDS, M20-S03-ACTION, M20-S04-FIELDS, M20-S04-ACTION, M20-S05-FIELDS, M20-S05-ACTION, M20-S06-FIELDS, M20-S06-ACTION, M20-S07-FIELDS, M20-S07-ACTION, M20-FLOW-W07, M20-UX01, M20-UX02, M20-UX03, M20-UX04, M20-UX05, M20-UX06, M20-UX07, M20-UX08, M20-UX09, M20-UX10 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | none |

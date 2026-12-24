@@ -83,13 +83,23 @@ public final class M14CssdService {
  private static LocalDate date(Object v){return v==null?null:v instanceof java.sql.Date d?d.toLocalDate():(LocalDate)v;}
  private static long ver(Map<String,Object> r){return ((Number)r.get("version")).longValue();}
 
- private static final String SET_COLS="set_id AS \"setId\",code,name,pieces,state,last_cycle_id AS \"lastCycleId\",sterile_until AS \"sterileUntil\",reserved_case_id AS \"reservedCaseId\",version";
+ /** A reservation held by a cancelled case is shown as none (reserveSet gives it back), so the set is offered again. */
+ private static final String SET_COLS="set_id AS \"setId\",code,name,pieces,state,last_cycle_id AS \"lastCycleId\",sterile_until AS \"sterileUntil\",(SELECT h.case_id FROM "+S+"m14_cases h WHERE h.cell_id=m14_cssd_sets.cell_id "+
+  "AND h.facility_id=m14_cssd_sets.facility_id AND h.case_id=m14_cssd_sets.reserved_case_id AND h.state<>'CANCELLED') AS \"reservedCaseId\",version";
  private static final String CYCLE_COLS="c.cycle_id AS \"cycleId\",c.code,c.sterilizer_id AS \"sterilizerId\",m.name AS \"sterilizerName\",c.programme_code AS \"programme\",c.state,"+
   "c.started_at AS \"startedAt\",c.started_by AS \"startedBy\",c.temperature_c AS \"temperatureC\",c.pressure_bar AS \"pressureBar\",c.holding_minutes AS \"holdingMinutes\","+
   "c.indicator,c.values_by AS \"valuesBy\",c.values_at AS \"valuesAt\",c.decided_by AS \"decidedBy\",c.decided_at AS \"decidedAt\",c.decision_note AS \"decisionNote\","+
   "c.recalled_by AS \"recalledBy\",c.recalled_at AS \"recalledAt\",c.recall_reason AS \"recallReason\",c.version,"+
   "(SELECT COALESCE(string_agg(x.set_id::text,',' ORDER BY x.set_id),'') FROM "+S+"m14_cssd_cycle_sets x WHERE x.cell_id=c.cell_id AND x.facility_id=c.facility_id AND x.cycle_id=c.cycle_id) AS \"setIds\"";
  private static final String CYCLE_FROM=" FROM "+S+"m14_cssd_cycles c JOIN "+S+"m14_cssd_sterilisers m ON m.cell_id=c.cell_id AND m.facility_id=c.facility_id AND m.sterilizer_id=c.sterilizer_id ";
+ /**
+  * The set events that tie a patient to a set (alias e, case alias k): every issue for a case, and every reservation. A reservation is left out
+  * only when it surely ended without use: the case was cancelled, it was given back (UNRESERVED), or the same load of the set was issued to another case while this case never
+  * entered theatre. When in doubt the patient is named: a recall must never miss one.
+  */
+ private static final String RECEIVED="(e.action='ISSUED' OR (e.action='RESERVED' AND k.state<>'CANCELLED' AND (k.state IN('IN_PROCEDURE','RECOVERY','COMPLETED') OR NOT EXISTS(SELECT 1 FROM "+S+"m14_cssd_set_events z "+
+  "WHERE z.cell_id=e.cell_id AND z.facility_id=e.facility_id AND z.set_id=e.set_id AND z.cycle_id=e.cycle_id AND z.occurred_at>=e.occurred_at "+
+  "AND ((z.action='UNRESERVED' AND z.case_id=e.case_id) OR (z.action='ISSUED' AND z.case_id IS NOT NULL AND z.case_id<>e.case_id)))))) ";
  private static Map<String,Object> arrays(Map<String,Object> r){
   Object ids=r.get("setIds");
   r.put("setIds",ids==null||ids.toString().isEmpty()?List.of():List.of(ids.toString().split(",")));
@@ -116,9 +126,10 @@ public final class M14CssdService {
    Map<String,Object> cycle=null;
    if(cycleId!=null){var c=rows("SELECT "+CYCLE_COLS+CYCLE_FROM+"WHERE c.cell_id=? AND c.facility_id=? AND c.cycle_id=?",a.cell(),a.facility(),UUID.fromString((String)cycleId));
     cycle=c.isEmpty()?null:arrays(new LinkedHashMap<>(c.getFirst()));}
-   var used=rows("SELECT e.case_id AS \"caseId\",e.cycle_id AS \"cycleId\",e.occurred_at AS \"reservedAt\",k.scheduled_start AS \"scheduledStart\",k.patient_ref AS \"patientRef\","+
+   // One line per case and load; "action" says whether the set was issued to the case or only reserved for it.
+   var used=rows("SELECT * FROM (SELECT DISTINCT ON (e.case_id,e.cycle_id) e.case_id AS \"caseId\",e.cycle_id AS \"cycleId\",e.action,e.occurred_at AS \"reservedAt\",k.scheduled_start AS \"scheduledStart\",k.patient_ref AS \"patientRef\","+
     "k.procedure_code AS \"procedureCode\",k.room_code AS \"roomCode\",k.state FROM "+S+"m14_cssd_set_events e JOIN "+S+"m14_cases k ON k.cell_id=e.cell_id AND k.facility_id=e.facility_id AND k.case_id=e.case_id "+
-    "WHERE e.cell_id=? AND e.facility_id=? AND e.set_id=? AND e.action='RESERVED' ORDER BY e.occurred_at DESC LIMIT 200",a.cell(),a.facility(),id);
+    "WHERE e.cell_id=? AND e.facility_id=? AND e.set_id=? AND "+RECEIVED+"ORDER BY e.case_id,e.cycle_id,(e.action='ISSUED') DESC,e.occurred_at DESC) q ORDER BY q.\"reservedAt\" DESC LIMIT 200",a.cell(),a.facility(),id);
    var history=rows("SELECT occurred_at AS \"at\",actor_id AS \"by\",action,from_state AS \"fromState\",to_state AS \"toState\",cycle_id AS \"cycleId\",case_id AS \"caseId\",note FROM "+S+
     "m14_cssd_set_events WHERE cell_id=? AND facility_id=? AND set_id=? ORDER BY occurred_at DESC,event_id LIMIT 500",a.cell(),a.facility(),id);
    var m=new LinkedHashMap<String,Object>();
@@ -160,9 +171,10 @@ public final class M14CssdService {
   });
  }
  private List<Map<String,Object>> patients(Actor a,UUID cycleId){
-  return rows("SELECT DISTINCT ON (e.case_id) e.case_id AS \"caseId\",e.set_id AS \"setId\",k.scheduled_start AS \"scheduledStart\",k.patient_ref AS \"patientRef\",k.procedure_code AS \"procedureCode\","+
+  // Every case that received, or is still to receive, a set of this load: issued sets as well as reserved ones, the issue shown first.
+  return rows("SELECT DISTINCT ON (e.case_id) e.case_id AS \"caseId\",e.set_id AS \"setId\",e.action,k.scheduled_start AS \"scheduledStart\",k.patient_ref AS \"patientRef\",k.procedure_code AS \"procedureCode\","+
    "k.room_code AS \"roomCode\",k.state FROM "+S+"m14_cssd_set_events e JOIN "+S+"m14_cases k ON k.cell_id=e.cell_id AND k.facility_id=e.facility_id AND k.case_id=e.case_id "+
-   "WHERE e.cell_id=? AND e.facility_id=? AND e.cycle_id=? AND e.action='RESERVED' ORDER BY e.case_id,e.occurred_at",a.cell(),a.facility(),cycleId);
+   "WHERE e.cell_id=? AND e.facility_id=? AND e.cycle_id=? AND "+RECEIVED+"ORDER BY e.case_id,(e.action='ISSUED') DESC,e.occurred_at DESC",a.cell(),a.facility(),cycleId);
  }
  public Map<String,Object> listSterilisers(Actor a){
   a.require("m14:read");
@@ -227,7 +239,12 @@ public final class M14CssdService {
     if(!Set.of("BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE").contains(c.get("state")))throw new WorkflowViolation("invalid_case_state");
    }
    setEvent(a,setId,action,from,to,issuedFor,(UUID)s.get("last_cycle_id"),note,details);
-   theatre.audit(a,b.get("commandId"),null,"set:"+setId,"CSSD_SET_"+action,from,to,expected+1,req);
+   theatre.audit(a,b.get("commandId"),issuedFor,"set:"+setId,"CSSD_SET_"+action,from,to,expected+1,req);
+   // Issued to another case than the one it was kept for: that case is told, because it now has no sterile set.
+   UUID keptFor=(UUID)s.get("reserved_case_id");
+   if(issuedFor!=null&&keptFor!=null&&!keptFor.equals(issuedFor)&&!"CANCELLED".equals(theatre.lockCase(a,keptFor,false).get("state")))
+    theatre.tell(a,theatre.caseTeamAnd(a,keptFor,"m14:intraop"),"A reserved sterile set went to another case / Une boîte réservée est partie pour une autre intervention",
+     "Set "+s.get("code")+" was issued to another case. Reserve another set. / La boîte "+s.get("code")+" est partie pour une autre intervention. Réservez-en une autre.");
    return Map.of("setId",setId.toString(),"state",to,"version",expected+1);
   });
  }
@@ -241,24 +258,31 @@ public final class M14CssdService {
    if(Set.of("COMPLETED","CANCELLED").contains(c.get("state")))throw new WorkflowViolation("invalid_case_state");
    var s=lockSet(a,setId);
    if(ver(s)!=expected)throw new WorkflowViolation("stale_version");
-   if(s.get("reserved_case_id")!=null)throw new WorkflowViolation("m14_cssd_set_already_reserved");
+   long held=expected;
+   if(s.get("reserved_case_id")!=null){
+    // A set still held by a case that was cancelled (before V1290 cancelling did not give it back) is given back now and reserved here.
+    UUID holder=(UUID)s.get("reserved_case_id");
+    if(!"STERILE".equals(s.get("state"))||!"CANCELLED".equals(theatre.lockCase(a,holder,false).get("state")))throw new WorkflowViolation("m14_cssd_set_already_reserved");
+    theatre.releaseSet(a,b.get("commandId"),s,holder);held++;
+   }
+   long next=held+1;
    LocalDate until=date(s.get("sterile_until"));
    if(!"STERILE".equals(s.get("state"))||until==null)throw new WorkflowViolation("m14_cssd_set_not_sterile");
    if(until.isBefore(today(a)))throw new WorkflowViolation("m14_cssd_set_expired");
    jdbc.update("UPDATE "+S+"m14_cssd_sets SET reserved_case_id=?,version=version+1 WHERE cell_id=? AND facility_id=? AND set_id=?",caseId,a.cell(),a.facility(),setId);
    setEvent(a,setId,"RESERVED","STERILE","STERILE",caseId,(UUID)s.get("last_cycle_id"),null);
-   theatre.audit(a,b.get("commandId"),caseId,"set:"+setId,"CSSD_SET_RESERVED","STERILE","STERILE",expected+1,req);
-   return Map.of("setId",setId.toString(),"caseId",caseId.toString(),"version",expected+1);
+   theatre.audit(a,b.get("commandId"),caseId,"set:"+setId,"CSSD_SET_RESERVED","STERILE","STERILE",next,req);
+   return Map.of("setId",setId.toString(),"caseId",caseId.toString(),"version",next);
   });
  }
- /** Sets reserved for one case, for the case card "Sterile sets" (Set / Cycle / State / Trace). */
+ /** Sets reserved for or issued to one case, for the case card "Sterile sets" (Set / Cycle / State / Trace). */
  public List<Map<String,Object>> caseSets(Actor a,UUID caseId){
   a.require("m14:read");
   return store.scoped(a,()->{
    theatre.lockCase(a,caseId,false);
-   return rows("SELECT DISTINCT ON (s.set_id) s.set_id AS \"setId\",s.code,s.name,s.state,s.sterile_until AS \"sterileUntil\",e.cycle_id AS \"cycleId\",c.code AS \"cycleCode\",c.state AS \"cycleState\" FROM "+S+
-    "m14_cssd_set_events e JOIN "+S+"m14_cssd_sets s ON s.cell_id=e.cell_id AND s.facility_id=e.facility_id AND s.set_id=e.set_id LEFT JOIN "+S+"m14_cssd_cycles c ON c.cell_id=e.cell_id AND c.facility_id=e.facility_id "+
-    "AND c.cycle_id=e.cycle_id WHERE e.cell_id=? AND e.facility_id=? AND e.case_id=? AND e.action='RESERVED' ORDER BY s.set_id,e.occurred_at DESC",a.cell(),a.facility(),caseId);
+   return rows("SELECT DISTINCT ON (s.set_id) s.set_id AS \"setId\",s.code,s.name,s.state,s.sterile_until AS \"sterileUntil\",e.cycle_id AS \"cycleId\",c.code AS \"cycleCode\",c.state AS \"cycleState\",e.action FROM "+S+
+    "m14_cssd_set_events e JOIN "+S+"m14_cases k ON k.cell_id=e.cell_id AND k.facility_id=e.facility_id AND k.case_id=e.case_id JOIN "+S+"m14_cssd_sets s ON s.cell_id=e.cell_id AND s.facility_id=e.facility_id AND s.set_id=e.set_id LEFT JOIN "+S+"m14_cssd_cycles c ON c.cell_id=e.cell_id AND c.facility_id=e.facility_id "+
+    "AND c.cycle_id=e.cycle_id WHERE e.cell_id=? AND e.facility_id=? AND e.case_id=? AND "+RECEIVED+"ORDER BY s.set_id,(e.action='ISSUED') DESC,e.occurred_at DESC",a.cell(),a.facility(),caseId);
   });
  }
 
@@ -302,6 +326,7 @@ public final class M14CssdService {
    jdbc.update("UPDATE "+S+"m14_cssd_cycles SET state='CHECK',temperature_c=?,pressure_bar=?,holding_minutes=?,indicator=?,values_by=?,values_at=clock_timestamp(),version=version+1 "+
     "WHERE cell_id=? AND facility_id=? AND cycle_id=?",t,p,h,ind,a.actor(),a.cell(),a.facility(),cycleId);
    theatre.audit(a,b.get("commandId"),null,"cycle:"+cycleId,"CSSD_CYCLE_VALUES_RECORDED","RUNNING","CHECK",ver(c)+1,req);
+   theatre.tell(a,theatre.onShift(a,"m14:intraop","m14:readiness"),"Load waiting for release / Charge à libérer","Cycle "+c.get("code")+": another person releases it. / Cycle "+c.get("code")+" : une autre personne le libère.");
    return Map.of("cycleId",cycleId.toString(),"state","CHECK","version",ver(c)+1);
   });
  }
@@ -351,6 +376,11 @@ public final class M14CssdService {
    theatre.audit(a,b.get("commandId"),null,"cycle:"+cycleId,"CSSD_CYCLE_RECALLED","RELEASED","RECALLED",ver(c)+1,req);
    // One event per case that received a set of this load, so the outbox consumer reaches its surgeon and theatre nurse.
    for(var p:affected)theatre.audit(a,b.get("commandId"),UUID.fromString((String)p.get("caseId")),"cycle:"+cycleId,"CSSD_RECALL_CASE_AFFECTED",null,null,null,Map.of("cycle",cycleId.toString()));
+   // PATIENT SAFETY: the surgeon and the team of every affected case are told, on shift or not, with the theatre nurses and sterilisation on shift.
+   var people=new ArrayList<UUID>(theatre.onShift(a,"m14:intraop","m14:readiness"));
+   for(var p:affected)people.addAll(theatre.caseTeam(a,UUID.fromString((String)p.get("caseId"))));
+   theatre.tell(a,people,"STERILISATION RECALL / RAPPEL DE STÉRILISATION","Cycle "+c.get("code")+" was recalled. Do not use its sets. Patients to check: "+affected.size()+
+    ". Open the cycle to see them. / Le cycle "+c.get("code")+" est rappelé. N’utilisez pas ses boîtes. Patients à vérifier : "+affected.size()+". Ouvrez le cycle pour les voir.");
    var out=new LinkedHashMap<String,Object>();
    out.put("cycleId",cycleId.toString());out.put("state","RECALLED");out.put("version",ver(c)+1);
    out.put("affectedCases",affected.stream().map(p->Map.of("caseId",p.get("caseId"),"patientRef",String.valueOf(p.get("patientRef")),"procedureCode",String.valueOf(p.get("procedureCode")))).toList());
@@ -408,6 +438,8 @@ public final class M14CssdService {
    lockMachine(a,machine);
    machineEvent(a,machine,"BIOLOGICAL_TEST",result,null);
    theatre.audit(a,b.get("commandId"),null,"steriliser:"+machine,"CSSD_BIOLOGICAL_TEST_RECORDED",null,result,null,req);
+   if("FAIL".equals(result))theatre.tell(a,theatre.onShift(a,"m14:intraop","m14:readiness","m14:perform"),"Biological test failed: recall the loads / Test biologique échoué : rappeler",
+    "Open the steriliser cycles and recall the loads of this machine. / Ouvrez les cycles et rappelez les charges de cet appareil.");
    return Map.of("sterilizerId",machine.toString(),"result",result);
   });
  }

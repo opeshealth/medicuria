@@ -48,8 +48,10 @@ const WORDS:Record<Locale,Record<string,string>>={
 export function presentP05(records:Record<string,unknown>,locale:Locale,zone="UTC"):Presented{
  const w=WORDS[locale],fields:Record<string,Cell>={},facts:[string,Cell][]=[],texts:Presented["texts"]=[];
  const cell=(v:unknown,gap:Gap="notRecorded"):Cell=>s(v)?{value:s(v)}:{gap};
+ /** The hospital patient number the registry gave with the name. */
+ const numberOf=(o:Optional|undefined):Cell=>o&&"body" in o?cell(obj(o.body).patientNumber):{gap:o?o.gap:"noSource"};
  const d=obj(records.detail),rep=verifiedReport(d)??{},acq=obj(d.acquisition),p=records.patient as Optional|undefined;
- fields.patient_2=cell(d.patientId);fields.patient_3={gap:"policy"};
+ fields.patient_2=numberOf(p);fields.patient_3={gap:"policy"};
  if(p&&"body" in p){const b=obj(p.body);fields.patient_1=cell(b.legalName);fields.patient_4=cell(b.dateOfBirth);fields.patient_5=cell(b.identityStatus);}
  else for(const k of ["patient_1","patient_4","patient_5"])fields[k]={gap:p?p.gap:"noSource"};
  fields.encounter_1=cell(d.encounterId);for(const n of [2,3,4])fields["encounter_"+n]={gap:"noSource"};

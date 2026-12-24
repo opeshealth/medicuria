@@ -1,4 +1,5 @@
 import { screenEvidenceName } from "./helpers/screen-evidence-name.cjs";
+import {moduleAuthorized} from "../apps/web/lib/issue71-module-gate.mjs";
 import {screenIdForHref} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
@@ -16,7 +17,7 @@ const destinations = new Map(catalogScreens.map(screen => [screen.id, screen.rou
 const routerSource = readFileSync(new URL("../apps/web/app/workforce/clinical/[screenId]/page.tsx", import.meta.url), "utf8");
 // Existing document destinations are declared by the canonical router, not inferred from old implementation counts.
 const documentRedirects = new Map([...routerSource.matchAll(/if\(screenId==="([A-Z0-9-]+)"\)redirect\("([^"]+)"\)/g)].map(match => [match[1], match[2]]));
-assert.equal(registry.length, 261);
+assert.equal(registry.length, 273); // M39 and M40 joined the register after the first 261 screens
 for (const rows of [registry.map(screen => screen.id), routeRegister.map(screen => screen.screen_id), catalogScreens.map(screen => screen.id)]) {
   assert.equal(new Set(rows).size, registry.length);
   assert.deepEqual([...rows].sort(), registry.map(screen => screen.id).sort());
@@ -34,12 +35,18 @@ const errors = [], httpResults = [], browserResults = [], viewportResults = [], 
 let unknownRouteStatus = null, responsiveScreens = [];
 const representatives = new Map();
 for (const screen of registry) if (!representatives.has(screen.layout)) representatives.set(screen.layout, screen);
+// The application under test runs with no module authorised. A screen of a gated module that is switched off is never shown: its address leads to the
+// staff home (?refused=1), and nowhere else (operational page, statuses "off"). Every other screen opens at its own address.
+const switchedOff = new Set(catalog.groups.flatMap(group => group.modules).filter(module => module.gated && !moduleAuthorized(module.id, {})).flatMap(module => module.screens.map(screen => screen.id)));
+assert.equal(switchedOff.size, 86); // M07 to M14, M17 and M20; a new gate decision changes this number on purpose
+const REFUSED = "/workforce?refused=1";
 const legacyRoute = screen => "/workforce/clinical/" + screen.id;
 const publicURL = value => { const url = new URL(value, base); return url.pathname + url.search; };
 const safeError = error => String(error.message || error).replace(/[0-9a-f]{8}-(?:[0-9a-f-]{27,})/gi, "[id]").replace(/https?:\/\/[^\s]+/g, "[url]").slice(0, 180);
 function validDestination(screen, value) {
   const target = new URL(value, base);
   if (target.origin !== base || target.username || target.password || target.hash) return false;
+  if (switchedOff.has(screen.id) && publicURL(target) === REFUSED) return true;
   const allowed = [legacyRoute(screen), destinations.get(screen.id), documentRedirects.get(screen.id)].filter(Boolean);
   return allowed.some(route => publicURL(route) === publicURL(target));
 }
@@ -64,6 +71,7 @@ async function checkHTTP(screen) {
       const body = await response.text();
       assert.ok(body.length > 20 && body.length < 4 * 1024 * 1024, "empty or oversized route document");
       assert.ok(!/<h1[^>]*>\s*Internal Server Error/i.test(body), "server error document");
+      assert.equal(publicURL(url) === REFUSED, switchedOff.has(screen.id), "a switched-off screen, and only that, ends at the staff home");
       httpResults.push({id: screen.id, status: response.status, route: legacyRoute(screen), finalRoute: publicURL(url), redirects});
       return;
     }
@@ -130,6 +138,7 @@ async function checkBrowser(screen, width, collection) {
     await page.waitForTimeout(100);
     assert.ok(response && [200, 401, 403].includes(response.status()), "invalid rendered route status");
     assert.ok(validDestination(screen, page.url()), "unexpected browser destination");
+    assert.equal(publicURL(page.url()) === REFUSED, switchedOff.has(screen.id), "a switched-off screen, and only that, ends at the staff home");
     const view = await page.evaluate(measureDocument);
     assert.ok(view.meaningful && !view.technicalError && !view.rawDocument && !view.notFoundDocument, "route needs a meaningful page or disclosure refusal");
     assert.equal(pageErrors.length, 0, "browser runtime error");
@@ -170,10 +179,10 @@ try {
     try {
       await page.setViewportSize({width, height: 1000});
       const response = await page.goto(base + "/workforce/clinical", {waitUntil: "domcontentloaded", timeout: 15000});
-      await page.locator("main[data-shell-home=workforce]").waitFor({timeout: 5000});
+      await page.locator("main [data-shell-home=workforce]").waitFor({timeout: 5000});
       assert.equal(response?.status(), 200);
       assert.equal(await page.locator("[data-route-directory]").count(), 0, "workspace is not the old screen directory");
-      assert.equal(await page.locator("#app-sidebar a").count(), 1, "unsigned navigation must not expose authorized domain task links");
+      assert.equal(await page.locator("#app-sidebar a").count(), 0, "an unsigned visitor gets no menu link at all");
       const view = await page.evaluate(measureDocument);
       assert.ok(view.meaningful && !view.rawDocument && !view.technicalError && !view.notFoundDocument && !view.overflow);
       homeResults.push({width, status: response.status(), signedOut: true, meaningful: view.meaningful, overflow: view.overflow});

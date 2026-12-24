@@ -17,7 +17,7 @@ paths:
         - {name: kind, in: query, schema: {$ref: '#/components/schemas/Kind'}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 100}}
       responses:
-        '200': {description: Records, newest first (m27:read), content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Record'}}}}}
+        '200': {description: 'Records, those still to act on first, then newest first (m27:read)', content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Record'}}}}}
         '403': {description: Permission refused}
     post:
       operationId: createMortuaryRegisterRecord

@@ -1,4 +1,5 @@
 "use client";
+/** Prints a document filled from a real record. When the record cannot be read, the page says why instead of printing an empty form. */
 import {Languages,Printer} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -9,6 +10,7 @@ import {NO_PRINT_EVIDENCE} from "../../lib/patient-portal/documents";
 import {readFacilityProfile,type Profile} from "../../lib/facility-configuration/facility-settings";
 import {STRINGS,at,load,present,type BoundCode,type Cell,type Reason} from "../../lib/print-bound/bindings";
 import {letterheadModel} from "../print/letterhead-model";
+import {usePrintBranding} from "../print/print-branding";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark} from "../print/Letterhead";
 import type {DocumentTemplate} from "../../app/documents/DocumentRenderer";
 import {PrintMark,PrintText,frenchText} from "../print-marks/PrintMark";
@@ -21,10 +23,9 @@ export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentT
  const [lang,setLang]=useShellLanguage();const t=STRINGS[lang];
  const [state,setState]=useState<State>({k:"loading"});
  const [changed,setChanged]=useState(false);
- const [brand,setBrand]=useState<Record<string,string>>({});
+ const brand=usePrintBranding();
  const [profile,setProfile]=useState<Profile|null>(null);
  useEffect(()=>{void readFacilityProfile().then(setProfile);},[]);
- useEffect(()=>{void fetch("/api/operations/proxy/M31/print-branding",{credentials:"same-origin",cache:"no-store"}).then(async r=>{if(r.ok)setBrand((await r.json()).branding??{});}).catch(()=>{});},[]);
  const fetchState=useCallback(async():Promise<State>=>{
   const out=await load(code,reference,async url=>{
    const r=await fetch(url,{credentials:"same-origin",cache:"no-store"});

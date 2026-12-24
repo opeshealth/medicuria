@@ -18,24 +18,25 @@ try{
  // Only framework navigation is substituted; the real OperationsWorkbench,
  // specialized panels, language synchronization and existing CSS are compiled.
  await writeFile(link,`const React=require(${JSON.stringify(reactRoot)});module.exports=React.forwardRef(function Link({children,onClick,...props},ref){return React.createElement("a",{...props,ref,onClick:event=>{onClick?.(event);event.preventDefault();}},children);});`);
- await writeFile(navigation,'exports.usePathname=()=>window.location.pathname;exports.useRouter=()=>({refresh(){}});');
+ await writeFile(navigation,'exports.usePathname=()=>window.location.pathname;exports.useSearchParams=()=>new URLSearchParams(window.location.search);exports.useParams=()=>({});const router={refresh(){},push(){},replace(){},prefetch(){}};exports.useRouter=()=>router;');
  await writeFile(entry,`
 import React from "react";
 import {createRoot} from "react-dom/client";
-import {BillingWorkbench} from "@workbench/m19/BillingWorkbench.tsx";
-import {InsuranceWorkbench} from "@workbench/insurance/InsuranceWorkbench.tsx";
+import {BillingWorkbench} from "@workbench/billing-and-cashier/BillingWorkbench.tsx";
+import {DrawnInsurance} from "@workbench/billing-and-cashier/cx/InsuranceRoute.tsx";
 import {PrivacyWorkbench} from "@workbench/privacy/PrivacyWorkbench.tsx";
-import {ScreensWorkbench} from "@workbench/m33/ScreensWorkbench.tsx";
-import {GrantAdminWorkbench} from "@workbench/m33/GrantAdminWorkbench.tsx";
+import {ScreensWorkbench} from "@workbench/identity-and-access/ScreensWorkbench.tsx";
+import {GrantAdminWorkbench} from "@workbench/identity-and-access/GrantAdminWorkbench.tsx";
 import {AuditWorkbench} from "@workbench/audit/AuditWorkbench.tsx";
 import {IntegrationWorkbench} from "@workbench/integrations/IntegrationWorkbench.tsx";
-import {M36Workbench} from "@workbench/m36/M36Workbench.tsx";
+import {M36Workbench} from "@workbench/devices-and-gateways/M36Workbench.tsx";
 import {NotificationWorkbench} from "@workbench/notifications/NotificationWorkbench.tsx";
 import {AnFrame} from "@workbench/analytics/ui.tsx";
+import {ShellControls} from "@workbench/app-shell/ShellControls.tsx";
 import {NutritionFrame} from "@workbench/nutrition/ui.tsx";
 const hosts=[
   <BillingWorkbench initial="S01"/>,
-  <InsuranceWorkbench screen="M20-S01"/>,
+  <DrawnInsurance page="cover"/>,
   <PrivacyWorkbench screen="M32-S01"/>,
   <ScreensWorkbench screen="M33-S01"/>,
   <GrantAdminWorkbench screen="M33-S03"/>,
@@ -46,9 +47,9 @@ const hosts=[
   <AnFrame active="dashboard" title="db.title" intro="db.intro"><p>Fixture</p></AnFrame>,
   <NutritionFrame active="worklist" title="wl.title" intro="wl.intro"><p>Fixture</p></NutritionFrame>
 ];
-createRoot(document.getElementById("root")).render(hosts[Number(new URL(location.href).searchParams.get("host"))]);
+createRoot(document.getElementById("root")).render(<ShellControls>{hosts[Number(new URL(location.href).searchParams.get("host"))]}</ShellControls>);
 `);
- await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},resolve:{extensions:[".tsx",".ts",".mjs",".js"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{"@workbench":path.join(root,"apps/web/components"),react:reactRoot,"react-dom":reactDomRoot,"next/link$":link,"next/navigation$":navigation}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
+ await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js"},plugins:[new webpack.optimize.LimitChunkCountPlugin({maxChunks:1})],module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},resolve:{extensions:[".tsx",".ts",".mjs",".js"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{"@workbench":path.join(root,"apps/web/components"),react:reactRoot,"react-dom":reactDomRoot,"next/link$":link,"next/navigation$":navigation}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
 
 
@@ -61,13 +62,15 @@ createRoot(document.getElementById("root")).render(hosts[Number(new URL(location
   await page.locator("h1").first().waitFor();await page.waitForFunction(language=>document.documentElement.lang===language,lang);
   const h=page.locator("h1").first();assert.ok((await h.textContent()).trim());
   const header=h.locator('xpath=..');if(host<9)assert.equal(await header.locator("p").filter({hasText:/^Medicuria$/}).count(),0,"no duplicate brand-only eyebrow");assert.doesNotMatch(await header.textContent(),/M\d{2}(?:-S\d{2})?|G-S\d{2}/,"technical header code");
-  if(host===0){const tabs=page.locator('[role="tablist"] [role="tab"]');assert.equal(await tabs.count(),8);assert.doesNotMatch((await tabs.allTextContents()).join(' '),/S0[1-7]\s*·/);assert.equal(await page.locator('[data-screen-id="M19-S01"]').count(),1);}
-  else{
-   const nav=page.locator('nav').first();assert.ok(await nav.getAttribute('aria-label'));const label=await nav.getAttribute('aria-label');if(host<9)assert.ok(lang==='fr'?/Tâches/.test(label):/tasks/.test(label));
-   assert.doesNotMatch(await nav.textContent(),/M\d{2}-S\d{2}/);const links=nav.locator('a');assert.ok(await links.count()>=2);assert.equal(await nav.locator('a[aria-current="page"]').count(),1);
-   if(host===2||host===5)for(const href of await links.evaluateAll(items=>items.map(a=>a.getAttribute('href'))))assert.match(screenIdForHref(href)??"",/^M(32|34)-S\d{2}$/);
-   if(host===9||host===10){const active=nav.locator('[aria-current="page"]');assert.equal(await active.evaluate(el=>el.tagName),'A');assert.equal(await active.isVisible(),true);}
+  // Billing is drawn pages only (22 December 2026): no strip of its own pages, no old screen; the menu opens them.
+  if(host===0){assert.equal(await page.locator('[data-screen-id="M19-S01"]').count(),0);assert.ok(await page.locator('.cx-head h1').count()>=1,"the drawn heading card");}
+  // Every other page: the menu of the application moves between the pages, so none carries a strip of links of its own that repeats it
+  // (one menu, 7 December 2026): the pages stand here as they do inside the application. A link inside a page shows words and leads to a page the menu knows.
+  assert.equal(await page.locator('nav').count(),0,'host '+host+' does not repeat the menu');
+  for(const link of await page.locator('a[href^="/workforce"]').all()){
+   assert.doesNotMatch(await link.textContent(),/M\d{2}(?:-S\d{2})?/,'technical link text');assert.ok(screenIdForHref(await link.getAttribute('href')),'host '+host+' links to a page of the application');
   }
+  assert.doesNotMatch(await page.locator('#root').innerText(),/\bM\d{2}(?:-S\d{2})?\b/,'host '+host+' shows no technical code');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'fixture overflow '+host+' '+lang+' '+width);assertions++;console.log(JSON.stringify({host,lang,width,passed:true}));
  }
  assert.deepEqual(errors,[]);console.log(JSON.stringify({groups:assertions,apiGets,domainWrites:0,limits:"Controlled real React components and CSS; no full AppShell, database, installed auth or production qualification."}));await context.close();

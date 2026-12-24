@@ -22,7 +22,7 @@ export function createM28StaffAuthorization({authorize,configuration}){
    const grants=claims?.medicuria_permissions;
    if(claims?.sub!==current.actorId||claims.medicuria_cell!==current.tenantId||
       claims.medicuria_facility!==current.facilityId||!Array.isArray(grants)||
-      grants.length===0||grants.length>20||new Set(grants).size!==grants.length||
+      grants.length===0||grants.length>512||new Set(grants).size!==grants.length||
       grants.some(grant=>typeof grant!=="string"||!grant.startsWith("m28:")||!current.capabilities.includes(grant)))deny();
    return current.bearer;
   }

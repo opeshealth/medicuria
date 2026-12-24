@@ -1,4 +1,5 @@
 "use client";
+/** Moves an installation to another cell step by step, with a rollback. */
 import {useState} from "react";
 import {ClipboardList,MousePointerClick,StepForward,Undo2} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,FlFrame,Loading,Notice,fmtTime,styles,toneFor,useFl,useLoad} from "./ui";

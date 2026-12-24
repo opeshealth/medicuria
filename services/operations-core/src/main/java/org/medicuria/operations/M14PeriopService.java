@@ -112,7 +112,7 @@ public final class M14PeriopService {
 
  // ---------------------------------------------------------------- medicines and fluids given
  private static final String MED_COLS="t.entry_id AS \"entryId\",t.kind,t.name,t.dose,t.route,t.given_at AS \"givenAt\",t.given_by AS \"givenBy\",t.corrects_entry_id AS \"correctsId\","+
-  "t.correction_reason AS \"correctionReason\",t.recorded_by AS \"recordedBy\",t.recorded_at AS \"recordedAt\"";
+  "t.correction_reason AS \"correctionReason\",t.recorded_by AS \"recordedBy\",t.recorded_at AS \"recordedAt\",t.allergies_checked AS \"allergiesChecked\"";
  public Map<String,Object> medications(Actor a,UUID caseId){return list(a,caseId,"m14_medication_entries",MED_COLS,"t.given_at,t.entry_id");}
  public Map<String,Object> recordMedication(Actor a,UUID caseId,Map<String,Object> b){
   if(!a.permissions().contains("m14:recovery"))a.require("m14:anaesthesia");
@@ -120,13 +120,24 @@ public final class M14PeriopService {
   String route=oneOf(b.get("route"),ROUTES,"invalid_route");Instant at=instant(b.get("givenAt"),"invalid_given_at",true);notFuture(at,Instant.now(),"invalid_given_at");
   UUID by=optionalId(b.get("givenBy"),"invalid_given_by");if(by==null)throw new WorkflowViolation("invalid_given_by");
   UUID corrects=optionalId(b.get("correctsId"),"invalid_correction");String why=reason(corrects,b.get("correctionReason"));
+  // Drawn "Allergies checked" (V1315): the tick before a medicine. Absent counts as not ticked; fluids carry none.
+  Boolean ticked=b.get("allergiesChecked")==null?null:flag(b.get("allergiesChecked"),"invalid_allergies_checked");
+  if(kind.equals("FLUID"))ticked=null;
   var req=new TreeMap<String,Object>(Map.of("case",caseId.toString(),"kind",kind,"name",name,"dose",dose,"route",route,"at",at.toString(),"by",by.toString(),"corrects",String.valueOf(corrects),"why",String.valueOf(why)));
-  UUID id=UUID.randomUUID();
+  req.put("allergies",String.valueOf(ticked));
+  UUID id=UUID.randomUUID();final Boolean tick=ticked;
   return theatre.cmd(a,b.get("commandId"),"MEDICATION_GIVEN",req,()->{
    var c=theatre.lockCase(a,caseId,true);requireState(c,Set.of("PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY"));
-   jdbc.update("INSERT INTO "+S+"m14_medication_entries(cell_id,facility_id,entry_id,case_id,kind,name,dose,route,given_at,given_by,corrects_entry_id,correction_reason,recorded_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-    a.cell(),a.facility(),id,caseId,kind,name,dose,route,ts(at),by,corrects,why,a.actor());
-   theatre.audit(a,b.get("commandId"),caseId,"medication:"+id,corrects==null?"MEDICATION_RECORDED":"MEDICATION_CORRECTED",(String)c.get("state"),(String)c.get("state"),ver(c),req);
+   // theatre_medicine_allergy_tick (default 1, a safety check) is stamped on the row; the database repeats the refusal from the stamp.
+   boolean required=kind.equals("MEDICINE")&&FacilitySettings.number(jdbc,a.cell(),a.facility(),"M14","theatre_medicine_allergy_tick")==1;
+   if(required&&!Boolean.TRUE.equals(tick))throw new WorkflowViolation("m14_allergy_check_missing");
+   jdbc.update("INSERT INTO "+S+"m14_medication_entries(cell_id,facility_id,entry_id,case_id,kind,name,dose,route,given_at,given_by,corrects_entry_id,correction_reason,recorded_by,allergies_checked,allergy_check_required) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),id,caseId,kind,name,dose,route,ts(at),by,corrects,why,a.actor(),tick,kind.equals("MEDICINE")?required:null);
+   // The outbox event carries the entry, the line it corrects and the patient reference (identifiers only), so the ward medication round
+   // can show the dose as already given in theatre and never give it twice.
+   Map<String,Object> routing=new java.util.LinkedHashMap<>();routing.put("entryId",id.toString());routing.put("patientRef",String.valueOf(c.get("patient_ref")));
+   if(corrects!=null)routing.put("correctsId",corrects.toString());
+   theatre.audit(a,b.get("commandId"),caseId,"medication:"+id,corrects==null?"MEDICATION_RECORDED":"MEDICATION_CORRECTED",(String)c.get("state"),(String)c.get("state"),ver(c),req,routing);
    return Map.of("entryId",id.toString(),"caseId",caseId.toString());
   });
  }

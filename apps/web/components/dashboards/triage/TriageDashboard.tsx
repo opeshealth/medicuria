@@ -1,4 +1,5 @@
 "use client";
+import {notePriorityRight,usePriorityRight} from "../../../lib/triage/priority-names";
 import {useEffect,useMemo,useRef,useState,type CSSProperties,type MouseEvent,type ReactNode} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
@@ -9,7 +10,8 @@ import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-inten
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {setPatientHandoff} from "../../encounters/patient-handoff";
 import {isEncounterNavigation} from "../../encounters/encounter-context";
-import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {homeTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {countWords} from "../../../lib/dashboards/count-words";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {
  PANEL_ROWS,QUEUE_ROWS,REFRESH_MS,SCREENS,SOURCES,SOURCE_KEYS,TRIAGE_TEXT,afterRefresh,caseRoute,durationText,edBoard,failedReads,hasRows,isStale,mayRead,
@@ -32,6 +34,7 @@ async function readQueue(url:string,signal:AbortSignal):Promise<Read>{
  try{
   const res=await fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal});
   let body:unknown=null;try{body=await res.json();}catch{body=null;}
+  if(res.status===200)notePriorityRight(body);
   return readPhase(res.status,body);
  }catch{return {phase:"unavailable"};}
 }
@@ -89,10 +92,11 @@ export function useTriageHome(state:ShellState,enabled:boolean){
 /** The hospital's own priority names, read once per session. Unavailable (including a role that may not read them) stays null: the board then shows the codes. */
 function useAcuityLabels(state:ShellState,enabled:boolean):AcuityLabel[]|null|undefined{
  const [labels,setLabels]=useState<AcuityLabel[]|null|undefined>(undefined);
- const session=[state.scopeKey,state.user,state.facility].join("|");
+ const session=[state.scopeKey,state.user,state.facility].join("|"),may=usePriorityRight();
  useEffect(()=>{
   setLabels(undefined);
-  if(!enabled)return;
+  if(!enabled||may===undefined)return;// the queue read says whether this job may read the names
+  if(!may){setLabels(null);return;}
   const c=new AbortController();
   void (async()=>{
    try{
@@ -102,7 +106,7 @@ function useAcuityLabels(state:ShellState,enabled:boolean):AcuityLabel[]|null|un
    }catch{if(!c.signal.aborted)setLabels(null);}
   })();
   return ()=>c.abort();
- },[session,enabled]);
+ },[session,enabled,may]);
  return labels;
 }
 
@@ -116,7 +120,7 @@ const stateOf=(phase:Phase|undefined,t:T):StateProps=>{
  return {kind:"unavailable",message:t.unavailable};
 };
 /** Time of day only, in the hospital's format and time zone. */
-const clockOnly=(v:string|number)=>{const s=showTime(typeof v==="number"?new Date(v).toISOString():v);const i=s.lastIndexOf(" ");return i>=0?s.slice(i+1):s;};
+const clockOnly=(v:string|number)=>homeTime(v).replace(/^\S+ /,"");
 
 const caseQuery=(screen:string,caseId:string,patientId:string)=>
  `${screenRoute(screen)}?${new URLSearchParams({patient:patientId,case:caseId}).toString()}`;
@@ -273,7 +277,7 @@ function TriageDesk({state,lang}:{state:ShellState;lang:Lang;workArea?:string}){
  const strip=<section className={styles.strip} aria-labelledby="triage-urgent" data-triage-urgent data-hot={view.hot||undefined}>
   <h2 id="triage-urgent"><TriangleAlert aria-hidden="true"/>{t.urgent}</h2>
   {view.allLocked?<p className={styles.note} role="status"><Lock aria-hidden="true"/>{t.deniedAll}</p>
-   :attention.length?<><CriticalAlerts label={t.urgent}>{attention.filter(f=>f.count!==undefined).map(f=><CriticalAlert key={f.key} id={f.key} title={(f.more?t.more:"")+f.count+" "+(s=>s.charAt(0).toLocaleLowerCase()+s.slice(1))(t["u_"+f.key])} detail={t.attention} href={screenRoute(f.screen)} actionLabel={t.open}/>)}</CriticalAlerts>{attention.some(f=>f.count===undefined)&&<TileList label={t.urgent}>{attention.map(f=>{
+   :attention.length?<><CriticalAlerts label={t.urgent}>{attention.filter(f=>f.count!==undefined).map(f=><CriticalAlert key={f.key} id={f.key} title={countWords(t,f)} detail={t.attention} href={screenRoute(f.screen)} actionLabel={t.open}/>)}</CriticalAlerts>{attention.some(f=>f.count===undefined)&&<TileList label={t.urgent}>{attention.map(f=>{
      const label=t["u_"+f.key],href=screenRoute(f.screen);
      return f.count===undefined
       ?<StatTile key={f.key} label={label} icon={ICONS[f.key]} state={{...stateOf(f.phase,t),action:<HomeRetry lang={lang} onRetry={home.reload}/>}}/>

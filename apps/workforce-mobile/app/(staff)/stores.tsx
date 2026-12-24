@@ -3,12 +3,13 @@ import { View } from 'react-native';
 import { AppText, Badge, Button, ListRow, RowAction, Screen, StateView } from '../../src/components';
 import { space } from '../../src/theme';
 import { P, useCan } from '../../src/medicuria/permissions';
-import { createItem, fieldText, listItems, REF, transitionItem, type OpsItem } from '../../src/stores/ops';
+import { createItem, fieldText, listItems, REF, transitionItem, UUID_RE, type OpsItem } from '../../src/stores/ops';
 import {
   balances, captureCount, openCounts, procurement, RECEIPT_CONDITIONS, recordReceipt, reviewCount,
   type Balance, type OpenCount, type ProcSummary,
 } from '../../src/stores/api';
 import { Chips, errorText, Field, NoticeView, Section, useSender, useWords } from '../../src/stores/kit';
+import { money, supplierOptions, unitNames } from '../../src/drawn/wire/supply/common';
 
 /**
  * Storekeeper (non-medication stores M22 and goods receiving M21, operations-core). Pharmacy stock stays on pharmacy-stock.
@@ -54,6 +55,8 @@ const W = {
   recorded: { en: 'Delivery recorded.', fr: 'Livraison enregistrée.' },
   markReceived: { en: 'Mark order received', fr: 'Marquer la commande reçue' },
   ordered: { en: 'Ordered', fr: 'Commandé' },
+  orderNo: { en: 'Order number', fr: 'Numéro de commande' },
+  needsBatch: { en: 'This order holds articles kept by batch and bin. Record the delivery with “Receive goods” on the receiving page, or on the hospital computer.', fr: 'Cette commande contient des articles suivis par lot et par case. Enregistrez la livraison avec « Réceptionner » sur la page des réceptions, ou sur l’ordinateur de l’hôpital.' },
   line: { en: 'Line', fr: 'Ligne' },
   noLines: { en: 'This order has no lines.', fr: 'Cette commande n’a pas de lignes.' },
   supplier: { en: 'Supplier', fr: 'Fournisseur' },
@@ -102,6 +105,8 @@ export default function Stores() {
   const [m22, setM22] = useState<OpsItem[] | null>(null);
   const [m21, setM21] = useState<OpsItem[] | null>(null);
   const [counts, setCounts] = useState<OpenCount[] | null>(null);
+  const [suppliers, setSuppliers] = useState<Record<string, string>>({});
+  const [unit, setUnit] = useState<(code: string) => string>(() => (code: string) => code);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
@@ -116,6 +121,9 @@ export default function Stores() {
       ]);
       setM22(a); setM21(b); setCounts(c); setError(null);
     } catch (e) { setError(errorText(t.lang, e)); }
+    // Names only: a person who may not read them still sees the list.
+    if (can.procRead) supplierOptions().then((all) => setSuppliers(Object.fromEntries(all.map((o) => [o.value, o.label]))), () => undefined);
+    unitNames(t.lang).then((name) => setUnit(() => name), () => undefined);
   }, [can.read, can.procRead, can.receive, can.procApprove, can.count, can.adjust, t.lang]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -125,6 +133,7 @@ export default function Stores() {
   const choose = (id: string | null) => { setOpen(open === id ? null : id); setForm({}); setNotice(null); };
 
   if (!visible.length) return <Screen><StateView kind="empty" message={t.title} detail={t.noAccess} /></Screen>;
+  const supplier = (x: OpsItem) => { const ref = fieldText(x, 'supplierRef'); return suppliers[ref] ?? (!ref || UUID_RE.test(ref) ? t.none : ref); };
   const requests = (m22 ?? []).filter((x) => x.recordType === 'STOCK_REQUEST');
   const stockItems = (m22 ?? []).filter((x) => x.recordType === 'STOCK_ITEM');
   const ordered = (m21 ?? []).filter((x) => x.recordType === 'REQUISITION' && x.status === 'ORDERED');
@@ -175,7 +184,7 @@ export default function Stores() {
               <View key={x.id} style={{ gap: space(2) }}>
                 <ListRow title={fieldText(x, 'title') || fieldText(x, 'sku')} subtitle={`${fieldText(x, 'sku')} · ${t.quantity} ${fieldText(x, 'quantity')}`}
                   leading={<Badge tone={statusTone(x.status)} label={word(x.status)} />}
-                  values={[{ label: t.requestedBy, value: fieldText(x, 'requestedByRef') || t.none }, ...(fieldText(x, 'issueRef') ? [{ label: t.issueRef, value: fieldText(x, 'issueRef') }] : [])]}
+                  values={[{ label: t.requestedBy, value: unit(fieldText(x, 'requestedByRef')) || t.none }, ...(fieldText(x, 'issueRef') ? [{ label: t.issueRef, value: fieldText(x, 'issueRef') }] : [])]}
                   actions={
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
                       {x.status === 'STOCK_REQUESTED' && can.approve ? <RowAction label={t.approve} icon="tick" onPress={() => step('M22', x, 'APPROVE_REQUEST', { sku: fieldText(x, 'sku'), quantity: x.fields.quantity, requestedByRef: fieldText(x, 'requestedByRef') }, t.approved)} disabled={busy} /> : null}
@@ -204,9 +213,9 @@ export default function Stores() {
             {ordered.length === 0 ? <StateView kind="empty" message={t.noOrders} /> : null}
             {ordered.map((x) => (
               <View key={x.id} style={{ gap: space(2) }}>
-                <ListRow title={fieldText(x, 'title')} subtitle={`${t.supplier} ${fieldText(x, 'supplierRef') || t.none}`}
+                <ListRow title={fieldText(x, 'title')} subtitle={`${t.supplier} ${supplier(x)}`}
                   leading={<Badge tone="primary" label={t.ordered} />}
-                  values={fieldText(x, 'purchaseRef') ? [{ label: 'PO', value: fieldText(x, 'purchaseRef') }] : []}
+                  values={fieldText(x, 'purchaseRef') ? [{ label: t.orderNo, value: fieldText(x, 'purchaseRef') }] : []}
                   actions={<RowAction label={t.receive} icon="box" tone={open === x.id ? 'primary' : 'secondary'} onPress={() => choose(x.id)} />} />
                 {open === x.id ? <ReceivePanel item={x} t={t} busy={busy} notice={notice} send={send} setNotice={setNotice} step={step} /> : null}
               </View>
@@ -220,7 +229,7 @@ export default function Stores() {
               <Section title={t.waitingReview}>
                 {(counts ?? []).length === 0 ? <StateView kind="empty" message={t.noOpenCounts} /> : null}
                 {(counts ?? []).map((c) => (
-                  <ListRow key={c.countId} title={c.title ?? c.itemId} subtitle={`${t.lotBin} ${c.lot} / ${c.bin}`}
+                  <ListRow key={c.countId} title={c.title ?? t.none} subtitle={`${t.lotBin} ${c.lot} / ${c.bin}`}
                     values={[{ label: t.expected, value: String(c.expectedOnHand) }, { label: t.counted, value: String(c.countedOnHand) },
                       { label: t.variance, value: String(c.variance), tone: c.variance === 0 ? 'normal' : 'warning' }]}
                     actions={c.state === 'PENDING' ? (
@@ -250,8 +259,8 @@ export default function Stores() {
           <View style={{ gap: space(3) }}>
             {submitted.length === 0 ? <StateView kind="empty" message={t.noSubmitted} /> : null}
             {submitted.map((x) => (
-              <ListRow key={x.id} title={fieldText(x, 'title')} subtitle={`${t.supplier} ${fieldText(x, 'supplierRef') || t.none}`}
-                values={[{ label: t.amount, value: `${fieldText(x, 'amountMinor')} ${fieldText(x, 'currency')}` }, { label: t.costCentre, value: fieldText(x, 'costCentre') || t.none }]}
+              <ListRow key={x.id} title={fieldText(x, 'title')} subtitle={`${t.supplier} ${supplier(x)}`}
+                values={[{ label: t.amount, value: money(fieldText(x, 'amountMinor'), fieldText(x, 'currency'), t.lang) || t.none }, { label: t.costCentre, value: unit(fieldText(x, 'costCentre')) || t.none }]}
                 actions={
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
                     <RowAction label={t.approve} icon="tick" disabled={busy} onPress={() => step('M21', x, 'APPROVE', {}, t.approved)} />
@@ -291,7 +300,9 @@ function ReceivePanel({ item, t, busy, notice, send, setNotice, step }: PanelPro
     if (!REF.test(ref.trim())) { setNotice({ kind: 'problem', text: ref.trim() ? t.badRef : t.required }); return; }
     const lines = sum.lines.map((l) => ({ lineNo: l.lineNo, quantityReceived: Number(row(l.lineNo).rec), quantityAccepted: Number(row(l.lineNo).acc), condition: row(l.lineNo).cond }));
     if (lines.some((l) => !Number.isInteger(l.quantityReceived) || !Number.isInteger(l.quantityAccepted) || row(l.lineNo).rec === '' || row(l.lineNo).acc === '')) { setNotice({ kind: 'problem', text: t.required }); return; }
-    send(`grn|${item.id}|${ref.trim()}|${JSON.stringify(lines)}`, (k) => recordReceipt(item, ref.trim(), lines, k), t.recorded, () => { void load(); });
+    // A line of a stock article needs its batch and bin (ProcurementService: invalid_receipt), which this small form does not ask.
+    if (sum.lines.some((l, i) => l.stockItemId && lines[i].quantityAccepted > 0)) { setNotice({ kind: 'problem', text: t.needsBatch }); return; }
+    send(`grn|${item.id}|${ref.trim()}|${JSON.stringify(lines)}`, (k) => recordReceipt(item, ref.trim(), lines, k), t.recorded, () => { setRef(''); setRows({}); void load(); });
   };
   if (err) return <StateView kind="error" message={err} onRetry={load} retryLabel={t.retry} />;
   if (!sum) return <StateView kind="loading" message={t.loading} />;

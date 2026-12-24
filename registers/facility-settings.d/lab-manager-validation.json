@@ -1,0 +1,67 @@
+[
+ {
+  "key": "m08.manager.mayValidate",
+  "module": "M11",
+  "labelEn": "The laboratory manager may validate and release results",
+  "labelFr": "Le responsable du laboratoire peut valider et diffuser les résultats",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Owner decision of 21 December 2026 (\"yes AND MAKE THAT CONFIGURABLE WE WILL NO LONGHER HARDCODE CRITICAL DECISIONS\"): the laboratory manager job holds the technician and validator roles (job-accounts.catalog), as on the drawn laboratory pages (6-laboratory.html), so the default is 1 (on). 0 refuses validation and release to that job with manager_validation_off (LabSettingsService.requireReleaseRole). It only ever narrows: the validator must still hold LAB_RESULT_VERIFIER and never validates a result they entered (database, V092). Stored on lab_settings_versions.manager_may_validate (V1208); the web form sends it as managerMayValidate (true = 1).",
+  "table": "lab_settings_versions",
+  "state": "working",
+  "clinical": true,
+  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
+  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "managerMayValidate",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "managerMayValidate",
+      "labelEn": "The laboratory manager may validate and release results (tick = on)",
+      "labelFr": "Le responsable du laboratoire peut valider et diffuser les résultats (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ }
+]

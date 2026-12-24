@@ -134,7 +134,7 @@ test("client call() never throws and sends idempotency + CSRF on writes", async 
 });
 
 test("the five canonical routes, hub and guarded proxy exist", () => {
- const canonical = read("app/workforce/clinical/[screenId]/page.tsx");
+ const canonical = read("app/workforce/clinical/[screenId]/page.tsx")+read("app/workforce/clinical/[screenId]/screens.tsx"); // the page chooses a screen; screens.tsx loads it
  const navigation = read("components/analytics/ui.tsx");
  const screens = [
   ["dashboard", "M28-S01", "Dashboard"],

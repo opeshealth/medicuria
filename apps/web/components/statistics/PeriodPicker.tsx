@@ -1,5 +1,6 @@
 "use client";
 // The reporting period of a statistics screen: a preset, or two dates. At most 366 days.
+import {DateInput} from "../ui/DateInput";
 import {MAX_DAYS,PRESETS,presetRange,rangeError} from "./periods";
 import type {Preset,Range} from "./periods";
 import {an,periodWords,styles,useStat} from "./ui";
@@ -38,12 +39,12 @@ export function PeriodPicker({id,value,onChange}:{id:string;value:PeriodChoice;o
    <legend className="visually-hidden">{t("period.custom")}</legend>
    <div className={`${an.field} ${styles.fieldBody}`}>
     <label htmlFor={id+"-from"}>{t("period.from")}</label>
-    <input id={id+"-from"} type="date" className={an.input} value={value.from} max={value.to||today||undefined} aria-invalid={invalid} aria-describedby={described}
+    <DateInput id={id+"-from"} type="date" className={an.input} value={value.from} max={value.to||today||undefined} aria-invalid={invalid} aria-describedby={described}
      onChange={e=>onChange({...value,from:e.target.value})}/>
    </div>
    <div className={`${an.field} ${styles.fieldBody}`}>
     <label htmlFor={id+"-to"}>{t("period.to")}</label>
-    <input id={id+"-to"} type="date" className={an.input} value={value.to} min={value.from||undefined} max={today||undefined} aria-invalid={invalid} aria-describedby={described}
+    <DateInput id={id+"-to"} type="date" className={an.input} value={value.to} min={value.from||undefined} max={today||undefined} aria-invalid={invalid} aria-describedby={described}
      onChange={e=>onChange({...value,to:e.target.value})}/>
    </div>
   </fieldset>}

@@ -1,3 +1,4 @@
+/** Page of the deployment manager: overview, installation, servers, database, backups and updates. */
 import React, {useEffect, useRef, useState} from "react";
 import {createRoot} from "react-dom/client";
 import {Activity, ArrowLeft, ArrowRight, Bell, Check, ClipboardCheck, Database, Download, FileText, HardDrive, KeyRound, Layers, LockKeyhole, Menu, Network, RefreshCw, Search, Server, Settings, ShieldCheck, TriangleAlert, Wrench, X} from "lucide-react";

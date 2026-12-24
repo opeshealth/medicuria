@@ -1,5 +1,7 @@
 # Medicuria: what we are building
 
+> **Older document.** Parts of it are wrong now. For the product and the decisions after 12 December, read [00-product.md](spec/00-product.md).
+
 **Read this first.** Updated 12 December 2026. It records the owner's decisions in one place. The working rules are in `AGENTS.md` and the full specification in `docs/spec/`. Where a handoff, status page or older document disagrees with them, `AGENTS.md` and `docs/spec/` win; the owner's own words win over everything. It grants no clinical, legal or production approval.
 
 ## 1. The product

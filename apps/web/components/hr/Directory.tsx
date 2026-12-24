@@ -1,7 +1,14 @@
 "use client";
+import {facilityToday} from "../../lib/facility-profile";
+import {DateInput} from "../ui/DateInput";
 import {FolderOpen,Plus,UserPlus,Users} from "lucide-react";
+import {hireDateText} from "../../lib/hr/hire-date";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
+import {HR_PATH} from "../../lib/hr/people/routes";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
+import {StateMessage} from "../dashboards/kit";
 import {useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
@@ -9,9 +16,9 @@ import {enumLabel} from "../../lib/hr/i18n";
 import {OfferedOperationsPicker} from "../content/OfferedOperationsPicker";
 import {PrintListButton} from "./HrPrint";
 import {DwBar,DwCard,DwChips,DwEmpty,DwField,DwPages,DwPill,DwRow,DwSelect,DwTable,DwTools,DwWho,pillTone} from "./dw/Dw";
-import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
+import {ActionButton,M24,ActionError,FailureView,fmtDay,HrFrame,Loading,Notice,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
 
-type Row={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string};
+type Row={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string;hireDateKnown?:boolean};
 const STATUSES=["ONBOARDING","ACTIVE","SUSPENDED","TERMINATED"] as const;
 type Org={departments:{id:string;code:string;name:string}[];positions:{id:string;code:string;title:string;departmentId:string}[]};
 
@@ -19,13 +26,13 @@ type Org={departments:{id:string;code:string;name:string}[];positions:{id:string
 function StaffIdCell({r}:{r:Row}){
  const {t}=useHr();
  if(!r.staffId)return <>{r.staffNumber} <span className={styles.hint}>{t("dir.noId")}</span></>;
- return <>{r.staffId}{r.staffNumber!==r.staffId&&<> <span className={styles.hint}>{t("dir.oldNumber")}: {r.staffNumber}</span></>}</>;
+ return <>{r.staffId}{r.staffNumber!==r.staffId&&<> <span className={styles.hint} style={{display:"block"}}>{t("dir.oldNumber")}: <span style={{whiteSpace:"nowrap"}}>{r.staffNumber}</span></span></>}</>;
 }
 
 function Inner(){
- const {t,lang}=useHr();
+ const {t,lang}=useHr(),router=useRouter();
  const [q,setQ]=useState("");const [dept,setDept]=useState("");const [status,setStatus]=useState("");const [page,setPage]=useState(0);
- const [f,setF]=useState({number:"",given:"",family:"",dept:"",pos:"",hire:new Date().toISOString().slice(0,10),cls:"STANDARD"});
+ const [f,setF]=useState({number:"",given:"",family:"",dept:"",pos:"",hire:facilityToday(),cls:"STANDARD"});
  const [nd,setNd]=useState({code:"",name:""});const [np,setNp]=useState({code:"",title:"",dept:""});
  const [failure,setFailure]=useState<Failure|null>(null);const [done,setDone]=useState<string|null>(null);const [busy,setBusy]=useState(false);
  const key=useRef(newKey());
@@ -64,12 +71,12 @@ function Inner(){
     {list.data&&list.data.items.length>0&&list.phase!=="failed"&&<>
      <DwTable label={t("dir.title")} keys={list.data.items.map(r=>r.id)} cols={[t("dir.col.name"),t("dir.col.number"),t("dir.col.dept"),t("dir.col.status"),t("dir.col.hire"),t("common.actions")]}
       rows={list.data.items.map(r=>[
-       <><DwWho name={`${r.familyName}, ${r.givenName}`}/>{r.classification==="CONFIDENTIAL"&&<DwPill tone="warn">{enumLabel(lang,"class",r.classification)}</DwPill>}</>,
+       <><DwWho name={`${r.familyName}, ${r.givenName}`} onOpen={()=>router.push(HR_PATH.file(r.id))}/>{r.classification==="CONFIDENTIAL"&&<DwPill tone="warn">{enumLabel(lang,"class",r.classification)}</DwPill>}</>,
        <span className={styles.mono}><StaffIdCell r={r}/></span>,
        `${deptName(r.departmentCode)} · ${r.positionTitle}`,
        <DwPill tone={pillTone(toneFor(r.status))}>{enumLabel(lang,"staff",r.status)}</DwPill>,
-       fmtDay(r.hireDate),
-       <Link className="button-secondary b" href={`${screenPath("M24-S02")}?staffId=${r.id}`}><FolderOpen aria-hidden="true"/><span>{t("dir.open")}</span></Link>])}/>
+       <span className="nowrap">{hireDateText(r,lang==="fr",fmtDay)}</span>,
+       <Link className="button-secondary b" href={HR_PATH.file(r.id)}><FolderOpen aria-hidden="true"/><span>{t("dir.file")}</span></Link>])}/>
      <DwPages page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage} previous={t("common.previous")} next={t("common.next")}/></>}
    </div>
    <DwTools><PrintListButton title={t("pr.register")} label={t("pr.printRegister")} columns={[t("pr.colId"),t("pr.colName"),t("common.department"),t("pr.colJob"),t("pr.colHired"),t("common.status")]}
@@ -78,7 +85,7 @@ function Inner(){
      for(let p=0;p<20;p++){
       const res=await call<Page<Row>>("GET","staff",{query:{q:q.trim()||undefined,departmentId:dept||undefined,status:status||undefined,page:p,size:100}});
       if(!res.ok)return res;
-      for(const r of res.data.items)out.push([r.staffId??r.staffNumber,`${r.familyName} ${r.givenName}`,deptName(r.departmentCode),r.positionTitle,fmtDay(r.hireDate),enumLabel(lang,"staff",r.status)]);
+      for(const r of res.data.items)out.push([r.staffId??r.staffNumber,`${r.familyName} ${r.givenName}`,deptName(r.departmentCode),r.positionTitle,hireDateText(r,lang==="fr",fmtDay),enumLabel(lang,"staff",r.status)]);
       if((p+1)*100>=res.data.total)break;
      }
      return out;
@@ -88,7 +95,7 @@ function Inner(){
   <DwCard title={t("dir.onboard")}>
    <form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
     <DwField label={t("dir.oldNumber")} hint={t("dir.idHint")}><input className={styles.mono} value={f.number} maxLength={32} onChange={e=>edit({number:e.target.value.trim().toUpperCase()})}/></DwField>
-    <DwField required label={t("dir.hire")}><input type="date" value={f.hire} onChange={e=>edit({hire:e.target.value})}/></DwField>
+    <DwField required label={t("dir.hire")}><DateInput type="date" value={f.hire} onChange={e=>edit({hire:e.target.value})}/></DwField>
     <DwField required label={t("dir.given")}><input value={f.given} maxLength={120} onChange={e=>edit({given:e.target.value})}/></DwField>
     <DwField required label={t("dir.family")}><input value={f.family} maxLength={120} onChange={e=>edit({family:e.target.value})}/></DwField>
     <DwField required label={t("common.department")}><select value={f.dept} onChange={e=>edit({dept:e.target.value,pos:""})}>
@@ -125,4 +132,13 @@ function Inner(){
   </div>
  </>;
 }
-export function Directory(){return <HrFrame screen="M24-S01" intro="dir.intro" drawn={9} icon={Users}><Inner/></HrFrame>;}
+/** A job with this page in its menu but without the right to staff records (the gate): it is told what it may open instead, and nothing is asked. */
+function NotForThisJob(){
+ const {t,lang}=useHr();
+ const fr=lang==="fr";
+ return <StateMessage kind="denied" lang={lang} title={t("state.forbidden")}
+  message={fr?"Les dossiers du personnel appartiennent aux Ressources humaines. Votre poste peut ouvrir le planning du personnel, qui montre qui travaille.":"Staff records belong to Human Resources. Your job can open the staff roster, which shows who is working."}
+  action={<Link className="button-primary b" href={screenPath("M24-S03")}><Users aria-hidden="true"/>{fr?"Ouvrir le planning":"Open the staff roster"}</Link>}/>;
+}
+function Content(){return useMayRead("hrStaff")?<Inner/>:<NotForThisJob/>;}
+export function Directory(){return <HrFrame screen="M24-S01" intro="dir.intro" drawn={9} icon={Users}><Content/></HrFrame>;}

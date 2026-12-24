@@ -14,10 +14,15 @@
  *    for that patient, where the dose is checked and recorded (allergy, dose and witness checks stay there, unchanged).
  * One command id per intent (lib/nursing/task-direction commandIds): a retry after a lost answer is a replay, never a second record.
  */
+// The drawing's own sheet first, so this page's overrides come after it.
+import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
+import {BedMark} from "../ui/BedMark";
+import "../drawn/Dw3";
 import {DOCTOR_REPORT_TEXT,tellTheDoctor} from "./nurse-doctor-report";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {ArrowLeft,Bed,Check,CircleHelp,ClipboardList,MousePointerClick,NotebookText,Pill,Send,X} from "lucide-react";
+import {WordIcon} from "../ui/WordIcon";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {serverMessage} from "../../lib/clinical/server-message";
@@ -107,12 +112,13 @@ export function NurseDoctorOrders(){
   })();
   return()=>{live=false;};},[]);
  const [query,setQuery]=useState(""),[chip,setChip]=useState("all"),[sort,setSort]=useState<{col:keyof Row;dir:1|-1}>({col:"at",dir:1});
- const [why,setWhy]=useState<{row:Row;reason:string;details:string}|null>(null),[bad,setBad]=useState(""),[busy,setBusy]=useState(""),[toast,setToast]=useState("");
+ const [why,setWhy]=useState<{row:Row;reason:string;details:string}|null>(null),[bad,setBad]=useState(""),[busy,setBusy]=useState("");
  useEffect(()=>{let live=true;
   void nursingCall("GET","my-tasks",undefined,"limit=100").then(r=>{if(!live)return;const v=r.ok?r.data.tasks:null;setTasks(Array.isArray(v)?{rows:v.filter((x):x is Json=>!!x&&typeof x==="object"),failed:false}:{rows:null,failed:true});});
   void medicationCall<{items:Json[]}>("GET","worklist").then(r=>{if(!live)return;setMeds(r.ok&&Array.isArray(r.data.items)?{rows:r.data.items,failed:false}:{rows:null,failed:true});});
   return()=>{live=false;};},[tick]);
- useEffect(()=>{if(!toast)return;const h=setTimeout(()=>setToast(""),6000);return()=>clearTimeout(h);},[toast]);
+ // setToast: what was refused or must be corrected (stays until closed); say: what was saved.
+ const notice=useSavedNotice(),setToast=notice.fail,say=notice.say;
  const doctor=useCallback((ref:unknown)=>{const e=staff.find(str(ref));return !!e&&DOCTOR_POSITION.test(e.role);},[staff]);
  const name=(ref:unknown)=>staff.find(str(ref))?.displayName??(staff.phase==="loading"?"…":t.someone);
  const rows:Row[]=useMemo(()=>{
@@ -139,7 +145,7 @@ export function NurseDoctorOrders(){
    const inputs={task:id,version:x.version};
    const p=await nursingCall("POST","tasks/"+id+"/perform",{commandId:cmds.id("perform",inputs),expectedVersion:Number(x.version)});
    if(!p.ok){setToast(t.refused+refusal(p.error,L,serverMessage));if(p.error==="version_conflict")setTick(n=>n+1);return;}
-   cmds.done("perform",inputs);setFinished(f=>[...f,{...r,state:"done",note:new Date().toISOString()}]);setToast(t.doneOk);setTick(n=>n+1);
+   cmds.done("perform",inputs);setFinished(f=>[...f,{...r,state:"done",note:new Date().toISOString()}]);say(t.doneOk);setTick(n=>n+1);
   }finally{setBusy("");}
  }
  async function tell(){
@@ -153,7 +159,7 @@ export function NurseDoctorOrders(){
    try{
     const sent=await tellTheDoctor(cmds.id("cannot-med",inputs),{kind:"ORDER_NOT_DONE",patientId:r.patientId,orderId:order,reasonCode:why.reason,subject:r.order||undefined,note:note||undefined});
     if(sent==="delivered"||sent==="kept"){cmds.done("cannot-med",inputs);setWhy(null);setBad("");}
-    setToast(DOCTOR_REPORT_TEXT[L][sent]+(sent==="delivered"?" "+t.medCannot:""));
+    if(sent==="delivered")say(DOCTOR_REPORT_TEXT[L][sent]+" "+t.medCannot);else setToast(DOCTOR_REPORT_TEXT[L][sent]);
    }finally{setBusy("");}
    return;
   }
@@ -163,7 +169,7 @@ export function NurseDoctorOrders(){
    const n=await nursingCall("POST","tasks/"+id+"/not-done",{commandId:cmds.id("not-done",inputs),expectedVersion:Number(x.version),reasonCode:why.reason,...(details?{note:details}:{})});
    if(!n.ok){setToast(t.refused+refusal(n.error,L,serverMessage));if(n.error==="version_conflict")setTick(k=>k+1);return;}
    cmds.done("not-done",inputs);const label=WHY_NOT.find(w=>w.code===why.reason)?.[L]??why.reason;
-   setFinished(f=>[...f,{...r,state:"notDone",note:label}]);setWhy(null);setBad("");setToast(t.notDoneOk);setTick(k=>k+1);
+   setFinished(f=>[...f,{...r,state:"notDone",note:label}]);setWhy(null);setBad("");say(t.notDoneOk);setTick(k=>k+1);
   }finally{setBusy("");}
  }
  function giveDose(r:Row){
@@ -198,7 +204,7 @@ export function NurseDoctorOrders(){
    {staff.phase==="failed"?<p className={c.alert} role="alert">{t.staffFailed}</p>:null}
    {tasks.failed?<p className={c.alert} role="alert">{t.tasksFailed} <button type="button" className="button-secondary" onClick={()=>setTick(n=>n+1)}>{t.retry}</button></p>:null}
    {meds.failed?<p className={c.quiet} role="status">{t.medsFailed}</p>:null}
-   {chip==="repeats"?<div data-nurse-orders-repeats="">{wardUnread?<p className={c.alert} role="alert">{t.wardUnread}</p>:null}{wardOrders.length?<table className={listClass}><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.order}</th><th scope="col">{t.due}</th><th scope="col">{t.action}</th></tr></thead><tbody>{wardOrders.map((o,i)=><tr key={i}><td data-label={t.patient}><b className={s.n}>{pname(o.patientId)}</b><small className={s.small}>{t.bed} {o.bed}</small></td><td data-label={t.order}>{o.reason??(WARD_ROUND_TEXT[L] as Record<string,string>)["check_"+o.kind]??o.kind}</td><td data-label={t.due}>{o.dueAt?showTime(o.dueAt):"—"}</td><td data-label={t.action}><PatientTaskLink screen="M04-S08" patient={o.patientId} encounter={o.encounterId} className={"button-primary "+s.btn}><Check aria-hidden="true"/>{t.recordRound}</PatientTaskLink></td></tr>)}</tbody></table>:<p className={s.g} role="status">{t.wardNone}</p>}<span className={c.sr}>{t.repeatsNot}</span></div>
+   {chip==="repeats"?<div data-nurse-orders-repeats="">{wardUnread?<p className={c.alert} role="alert">{t.wardUnread}</p>:null}{wardOrders.length?<table className={listClass}><thead><tr><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={t.order}/>{t.order}</th><th scope="col"><WordIcon words={t.due}/>{t.due}</th><th scope="col"><WordIcon words={t.action}/>{t.action}</th></tr></thead><tbody>{wardOrders.map((o,i)=><tr key={i}><td data-label={t.patient}><b className={s.n}>{pname(o.patientId)}</b><small className={s.small}><BedMark/>{t.bed} {o.bed}</small></td><td data-label={t.order}>{o.reason??(WARD_ROUND_TEXT[L] as Record<string,string>)["check_"+o.kind]??o.kind}</td><td data-label={t.due}>{o.dueAt?showTime(o.dueAt):"—"}</td><td data-label={t.action}><PatientTaskLink screen="M04-S08" patient={o.patientId} encounter={o.encounterId} className={"button-primary "+s.btn}><Check aria-hidden="true"/>{t.recordRound}</PatientTaskLink></td></tr>)}</tbody></table>:<p className={s.g} role="status">{t.wardNone}</p>}<span className={c.sr}>{t.repeatsNot}</span></div>
    :loading&&!rows.length?<p className={s.g} role="status">{t.loading}</p>:!shown.length?<p className={s.g} role="status">{t.none}</p>
    :<table className={listClass}><thead><tr>{head("patientId",t.patient)}{head("order",t.order)}{head("by",t.by)}{head("state",t.state)}<th scope="col"><MousePointerClick aria-hidden="true" className={s.thIcon}/>{t.action}</th></tr></thead>
     <tbody>{paged.part.map(r=><tr key={r.key} data-order-kind={r.kind} data-order-state={r.state}>
@@ -218,13 +224,13 @@ export function NurseDoctorOrders(){
   </section>
   <section className={s.card} aria-labelledby="no-ward-title" data-nurse-ward-orders="">
    <h2 id="no-ward-title" className={s.h2}><Bed aria-hidden="true"/>{t.wardOrders}</h2>
-   {wardUnread?<p className={c.alert} role="alert">{t.wardUnread}</p>:null}{wardOrders.length?<div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.order}</th><th scope="col">{t.due}</th><th scope="col">{t.action}</th></tr></thead><tbody>{wardOrders.map((o,i)=><tr key={i}><td data-label={t.patient}><b className={s.n}>{pname(o.patientId)}</b><small className={s.small}>{t.bed} {o.bed}</small></td><td data-label={t.order}>{o.reason??(WARD_ROUND_TEXT[L] as Record<string,string>)["check_"+o.kind]??o.kind}</td><td data-label={t.due}>{o.dueAt?showTime(o.dueAt):"—"}</td><td data-label={t.action}><PatientTaskLink screen="M04-S08" patient={o.patientId} encounter={o.encounterId} className={"button-primary "+s.btn}><Check aria-hidden="true"/>{t.recordRound}</PatientTaskLink></td></tr>)}</tbody></table></div>:<p className={c.quiet}>{t.wardNone}<span className={c.sr}> {t.wardNot}</span></p>}
+   {wardUnread?<p className={c.alert} role="alert">{t.wardUnread}</p>:null}{wardOrders.length?<div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={t.order}/>{t.order}</th><th scope="col"><WordIcon words={t.due}/>{t.due}</th><th scope="col"><WordIcon words={t.action}/>{t.action}</th></tr></thead><tbody>{wardOrders.map((o,i)=><tr key={i}><td data-label={t.patient}><b className={s.n}>{pname(o.patientId)}</b><small className={s.small}><BedMark/>{t.bed} {o.bed}</small></td><td data-label={t.order}>{o.reason??(WARD_ROUND_TEXT[L] as Record<string,string>)["check_"+o.kind]??o.kind}</td><td data-label={t.due}>{o.dueAt?showTime(o.dueAt):"—"}</td><td data-label={t.action}><PatientTaskLink screen="M04-S08" patient={o.patientId} encounter={o.encounterId} className={"button-primary "+s.btn}><Check aria-hidden="true"/>{t.recordRound}</PatientTaskLink></td></tr>)}</tbody></table></div>:<p className={c.quiet}>{t.wardNone}<span className={c.sr}> {t.wardNot}</span></p>}
   </section>
   <ChartGrid data-nurse-orders-charts="">
    <ChartCard title={t.orders} sub={t.today}><Ring label={t.ordersWord} empty={t.none} rows={[[t.open,openRows.length],[t.done,rows.filter(r=>r.state==="done").length],[t.notDone,rows.filter(r=>r.state==="notDone").length]]}/></ChartCard>
    <ChartCard title={t.byDoctor}><Bars rows={byDoctor} empty={t.none}/></ChartCard>
   </ChartGrid>
-  <p className={s.toast} role="status" aria-live="polite" data-nurse-orders-toast="">{toast}</p>
+  <SavedNotice notice={notice} className={s.toast} data={{"data-nurse-orders-toast":""}}/>
  </Dw3Page>;
 }
 export default NurseDoctorOrders;

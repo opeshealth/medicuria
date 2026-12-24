@@ -26,7 +26,9 @@ export function settings(env){
  const maxAge=seconds(env,"MEDICURIA_GRANT_SYNC_MAX_AGE_SECONDS",120,interval*2,900);
  const deactivate=env.MEDICURIA_GRANT_SYNC_DEACTIVATE_NOT_IN_FEED||"false";
  if(!["true","false"].includes(deactivate))fail("invalid_setting:MEDICURIA_GRANT_SYNC_DEACTIVATE_NOT_IN_FEED");
- return {interval,maxAge,deactivateUnfed:deactivate==="true",statusFile:env.MEDICURIA_GRANT_SYNC_STATUS_FILE||"/tmp/grant-sync-status.json"};
+ const keep=env.MEDICURIA_GRANT_SYNC_KEEP_SOURCE_REF||"";
+ if(keep.length>160)fail("invalid_setting:MEDICURIA_GRANT_SYNC_KEEP_SOURCE_REF");
+ return {interval,maxAge,deactivateUnfed:deactivate==="true",keepSourceRef:keep||null,statusFile:env.MEDICURIA_GRANT_SYNC_STATUS_FILE||"/tmp/grant-sync-status.json"};
 }
 /** ssl is only replaced by the disposable database tests. The process always verifies the server certificate. */
 function connections(env,ssl){
@@ -105,9 +107,12 @@ async function check(cfg){
 
 /** Returns the exit code. clock, sleep and ssl are test seams. */
 export async function main(mode,env=process.env,{ssl,log=m=>console.log(JSON.stringify(m)),clock=Date.now,sleep=ms=>new Promise(r=>setTimeout(r,ms)),stopped=()=>false}={}){
- let cfg;
+ let cfg,holdersSkipped=false;
  const safe=e=>/^[a-z_]+(:[A-Za-z0-9_]+)?(,[a-z_]+(:[A-Za-z0-9_]+)?)*$/.test(e?.message)?e.message:"feed_unreadable"+(/^[0-9A-Z]{5}$/.test(e?.code)?":"+e.code:"");
- const pass=()=>withClients(cfg,(feedClient,writerClient,clinicalClient)=>syncWorkforceGrantFeed({feedClient,writerClient,clinicalClient,cells:cfg.cells,deactivateUnfed:settings(env).deactivateUnfed,
+ const pass=()=>withClients(cfg,(feedClient,writerClient,clinicalClient)=>syncWorkforceGrantFeed({feedClient,writerClient,clinicalClient,cells:cfg.cells,deactivateUnfed:settings(env).deactivateUnfed,keepSourceRef:settings(env).keepSourceRef,
+  onJobHolders:(facility,r)=>{ // the skip is said once, not every 15 seconds
+   if(r.changed)log({event:"grant_sync_job_holders",facility,changed:r.changed});
+   else if(r.skipped&&!holdersSkipped){holdersSkipped=true;log({event:"grant_sync_job_holders_skipped",code:r.skipped});}},
   onUnfed:(facility,rows,deactivated)=>log({event:deactivated?"grant_sync_rows_deactivated":"grant_sync_rows_not_in_feed",facility,rows})}));
  try{
   const s=settings(env);

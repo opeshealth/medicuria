@@ -96,7 +96,7 @@ final class BillingPrintBillingDocsPgTest {
   var before=s.verify(p,"RC-"+no,null);
   assertEquals("FOUND",before.get("status"));assertNull(before.get("documentId"));assertEquals(String.valueOf(no),before.get("documentNumber"));
   var d=s.printReceipt(f.c(p),pay,"en");
-  assertTrue(((String)d.get("html")).contains("N° "+no),"the number to type is on the paper");
+  assertTrue(((String)d.get("html")).contains("N° RC-"+no),"the number to type is on the paper");
   assertTrue(((String)d.get("html")).contains("&amp;sig="+d.get("verificationCode")));
   for(String typed:List.of(String.valueOf(no),"RC-"+no,"rc "+no,"000"+no)){
    var v=s.verify(p,typed,(String)d.get("verificationCode"));

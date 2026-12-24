@@ -228,6 +228,11 @@ test("pages that take an identifier in their address only render behind a readab
   if(file==="apps/web/app/workforce/hr/payroll/[[...path]]/page.tsx"){assert.match(read(file),/if\(path\.length>4\|\|path\.some\(p=>!\/\^\[A-Za-z0-9-\]\{1,64\}\$\/\.test\(p\)\)\)notFound\(\);/,file);continue;}
   // 2026-12-19: a drawn HR staff file is addressed by the staff reference (/workforce/hr/staff/<ref>); a malformed one is refused first.
   if(file==="apps/web/app/workforce/hr/staff/[id]/page.tsx"){assert.match(read(file),/if\(!\/\^\[A-Za-z0-9-\]\{1,64\}\$\/\.test\(id\)\)notFound\(\);/,file);continue;}
+  // 2026-12-23: a printable list is addressed by its plain-word name (/workforce/print-lists/duty-roster); anything else is refused first.
+  if(file==="apps/web/app/workforce/print-lists/[list]/page.tsx"){assert.match(read(file),/if\(!\/\^\[a-z\]\+\(-\[a-z0-9\]\+\)\*\$\/\.test\(list\)\)notFound\(\);/,file);continue;}
+  // 2026-12-22: a staff account request is opened from the notification by its reference; anything else is refused first.
+  if(file==="apps/web/app/workforce/hr/accounts/[id]/page.tsx"){const src=read(file);
+   assert.match(src,/if\(!\/\^\[a-f0-9-\]\{36\}\$\/i\.test\(id\)\)notFound\(\);/,file);assert.ok(src.indexOf("notFound();")<src.indexOf("return renderPeople("),file);continue;}
   // 2026-12-19: the drawn work-area desks (0ffed1cb5, 7bbdb09d5: insurance, referrals, records, maintenance, mortuary, nutrition, support
   // clinics, transport, ward views) take a plain-word screen slug of their own register (plus reports, settings, help, notifications).
   // The page looks the slug up and refuses an unknown one with notFound() before the register renders; no screen code is ever a destination.

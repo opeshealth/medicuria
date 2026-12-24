@@ -8,6 +8,7 @@ import {useEffect,useRef,useState,type ReactNode} from "react";
 import {Printer,X} from "lucide-react";
 import {InFrontDialog} from "../dashboards/kit";
 import {usePrintLetterhead} from "../print/Letterhead";
+import type {LetterheadModel} from "../print/letterhead-model";
 import {PRINT_FRAME_SANDBOX} from "../consultation/print-document";
 import {showTime} from "../../lib/facility-profile";
 import {paperHtml,screenSections,type PaperSection,type PaperTable} from "./print-html";
@@ -15,14 +16,14 @@ import {W,type Lang} from "./support-text";
 import css from "./support.module.css";
 import {printFrameWithRelease} from "../print/print-release";
 
-/** html: a paper the caller already built (for example a numbered form); otherwise the paper is built from the sections or table. */
-export type PreviewContent={title:string;sections?:PaperSection[];table?:PaperTable;warning?:string|null;landscape?:boolean;html?:string};
+/** html: a paper the caller already built (for example a numbered form), or how to build it on the letterhead the preview has read; otherwise the paper is built from the sections or table. */
+export type PreviewContent={title:string;sections?:PaperSection[];table?:PaperTable;warning?:string|null;landscape?:boolean;html?:string|((hospital:LetterheadModel)=>string)};
 
 /** The dialog. content null means closed. */
 export function DualPreview({content,lang,onClose}:{content:PreviewContent|null;lang:Lang;onClose:()=>void}){
- const w=W[lang],head=usePrintLetterhead(lang),frame=useRef<HTMLIFrameElement>(null);
+ const w=W[lang],head=usePrintLetterhead(lang,!!content),frame=useRef<HTMLIFrameElement>(null);
  const [view,setView]=useState<"paper"|"screen">("paper");
- const html=content?content.html??paperHtml({lang,title:content.title,hospital:head,printedAt:showTime(new Date().toISOString()),sections:content.sections,table:content.table,warning:content.warning,landscape:content.landscape}):"";
+ const html=content?(typeof content.html==="function"?content.html(head):content.html)??paperHtml({lang,title:content.title,hospital:head,printedAt:showTime(new Date().toISOString(),{zone:true}),sections:content.sections,table:content.table,warning:content.warning,landscape:content.landscape}):"";
  const read=content?screenSections(content):[];
  const close=()=>{setView("paper");onClose();};
  // The paper goes into the frame only after the frame carries its sandbox (set in the markup): the same order as every print frame.

@@ -35,13 +35,35 @@ require("./helpers/drawn-module-nav.cjs").run({
         const main = page.locator("[aria-labelledby='mortuary-workstation']");
         await main.waitFor({ timeout: 15000 }).catch(() => { throw new Blocked("the working intake screen (?classic=1) did not render"); });
         const inputs = main.locator("form input");
+        await inputs.first().waitFor({ timeout: 10000 }).catch(() => {});
         const n = await inputs.count();
-        if (!n) throw new Blocked("the working intake screen shows no form to this persona");
-        const values = ["00000000-0000-4000-8000-0000000000a1", "INCOMING-SYN-1", "DEATH-SYN-1", "SYN-UNIT", "INTAKE-AUTH-SYN-1", "SEAL-SYN-1", "00000000-0000-4000-8000-0000000000a2"];
-        for (let i = 0; i < n; i++) await inputs.nth(i).fill(values[i] || "SYN").catch(() => {});
-        const posted = page.waitForResponse(x => x.url().endsWith("/api/operations/proxy/M27/cases") && x.request().method() === "POST", { timeout: 15000 });
+        // The rule itself is the server's, so the same save is always sent directly: it must answer 403.
+        {
+          const status = await page.evaluate(async () => {
+            const csrf = (document.cookie.split("; ").find(c => c.startsWith("__Host-synq_ops_csrf=")) || "").split("=").slice(1).join("=");
+            const id = crypto.randomUUID();
+            const r = await fetch("/api/operations/proxy/M27/cases", { method: "POST", cache: "no-store",
+              headers: { "Content-Type": "application/json", "x-synq-ops-csrf": csrf, "Idempotency-Key": id },
+              body: JSON.stringify({ commandId: id, decedentRef: "00000000-0000-4000-8000-0000000000a1", receivingStaffId: "00000000-0000-4000-8000-0000000000a2",
+                intakeRef: "INTAKE-SYN-1", deathRef: "DEATH-SYN-1", authorizationRef: "INTAKE-AUTH-SYN-1", originatingUnitRef: "SYN-UNIT", belongingsSealRef: "SEAL-SYN-1" }) });
+            return r.status;
+          });
+          if (status !== 403) throw new Error("a direct intake save by a persona without m27:intake answered HTTP " + status + ", expected 403");
+        }
+        if (!n) return; // the page offers no intake form to a person without the right
+        // Decedent and receiving officer are chosen from lists this person cannot read, so the form cannot be completed: it must say so and send nothing.
+        const codes = { intakeRef: "INCOMING-SYN-1", deathRef: "DEATH-SYN-1", originatingUnitRef: "SYN-UNIT", authorizationRef: "INTAKE-AUTH-SYN-1", belongingsSealRef: "SEAL-SYN-1" };
+        for (const [name, value] of Object.entries(codes)) {
+          const input = main.locator(`form input[name="${name}"]`);
+          if (await input.count()) await input.fill(value);
+        }
+        const posted = page.waitForResponse(x => x.url().endsWith("/api/operations/proxy/M27/cases") && x.request().method() === "POST", { timeout: 8000 }).catch(() => null);
         await main.getByRole("button", { name: "Record independently verified intake" }).click();
         const res = await posted;
+        if (!res) {
+          if (!(await main.locator("form [role=alert]").count())) throw new Error("the intake form sent nothing and gave no reason");
+          return;
+        }
         if (res.status() === 200 || res.status() === 201) throw new Error("intake accepted for a persona without m27:intake");
       });
     } finally { await ctx.close(); }

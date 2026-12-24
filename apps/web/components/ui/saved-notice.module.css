@@ -1,0 +1,9 @@
+/* The Close button inside a page's own toast: it takes the toast's colours. Row controls: 32px desktop, 48px phone. */
+.row{display:flex;align-items:center;gap:var(--space-2);max-width:min(86vw,640px);white-space:normal;overflow-wrap:anywhere}
+.row .close{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-height:0;min-width:0;margin:0;padding:0;border:1px solid currentColor;border-radius:var(--radius-control);background:transparent;color:inherit;box-shadow:none;cursor:pointer}
+.row .close:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.row .close svg{width:16px;height:16px}
+@media (max-width:767px){.row .close{width:48px;height:48px}}
+@media print{.row{display:none}}
+/* An empty live region takes no room in a flex row, but stays in the page for screen readers. */
+.region:empty{position:absolute}

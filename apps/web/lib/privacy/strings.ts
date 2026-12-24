@@ -4,7 +4,7 @@ export type Locale="en"|"fr";
 export const gov={
  en:{
   revokeConfirm:"Revocation takes effect immediately and cannot be reversed.",revokeTitle:"Revoke this consent",
-  closeCaseConfirm:"A closed case can no longer be changed.",closeCaseTitle:"Close this privacy case",
+  closeCaseConfirm:"A closed case can no longer be changed.",closeCaseTitle:"Close this privacy case",refuseCase:"Refuse and close",limitConfirm:"From now on this record is used for care only. Consents given earlier for other uses stop counting. A closed case cannot be changed.",policyUsual:"Add the usual periods",policyUsualHelp:"Adds a draft for each kind of record that has none (10 to 30 years, usual practice). Another person checks and activates each one; the hospital’s lawyer confirms the periods.",
   tabsLabel:"Privacy requests",
   tabCases:"Privacy cases",tabErasure:"Erasure requests",tabPolicies:"Retention policies",tabHolds:"Legal holds",
   refresh:"Refresh",loading:"Loading the records…",empty:"Nothing is recorded here.",
@@ -38,22 +38,24 @@ export const gov={
   recordClassCol:"Record class",print:"Print report",redacted:"Redacted report. No clinical data included.",
   errors:{
    independent_checker_required:"A different authorized person must perform this step.",
+   guardian_required:"This patient is a child: name the parent or guardian and the relationship.",use_limited:"The patient asked that this record is used for care only. A new consent is needed.",
    legal_hold_active:"An active legal hold blocks this action.",
    retention_period_running:"The retention period has not elapsed.",
    retention_policy_required:"No single active retention policy exists for this record class.",
    stale_version:"The record changed. Refresh and try again.",
+   contradictory_decision:"The answer and its reason say different things. Nothing was saved.",
    invalid_transition:"This action is not valid for the current state.",
    permission_denied:"You do not have permission for this action.",
    idempotency_collision:"This request conflicts with an earlier one.",
    integrity_violation:"This change conflicts with an existing record (for example a second active policy for the same class).",
    invalid_code:"Enter a few words, starting with a letter.",invalid_reference:"Use 3 to 160 characters.",
    invalid_retention_days:"Retention days must be between 0 and 73000.",
-   invalid_disposition:"Choose Erase or Anonymize.",not_found:"Record not found in your facility."
+   invalid_disposition:"Choose Erase or Anonymize.",invalid_breach:"Check the dates and what information is concerned.",not_found:"Record not found in your facility."
   } as Record<string,string>
  },
  fr:{
   revokeConfirm:"La révocation est immédiate et irréversible.",revokeTitle:"Révoquer ce consentement",
-  closeCaseConfirm:"Un dossier clos ne peut plus être modifié.",closeCaseTitle:"Clore ce dossier de confidentialité",
+  closeCaseConfirm:"Un dossier clos ne peut plus être modifié.",closeCaseTitle:"Clore ce dossier de confidentialité",refuseCase:"Refuser et clore",limitConfirm:"Désormais ce dossier sert uniquement aux soins. Les consentements donnés plus tôt pour d’autres usages ne comptent plus. Un dossier clos ne peut plus être modifié.",policyUsual:"Ajouter les durées habituelles",policyUsualHelp:"Ajoute un brouillon pour chaque type de dossier qui n’en a pas (10 à 30 ans, pratique habituelle). Une autre personne vérifie et active chacun ; l’avocat de l’hôpital confirme les durées.",
   tabsLabel:"Demandes de confidentialité",
   tabCases:"Dossiers de confidentialité",tabErasure:"Demandes d'effacement",tabPolicies:"Politiques de conservation",tabHolds:"Gels juridiques",
   refresh:"Actualiser",loading:"Chargement des enregistrements…",empty:"Rien n'est enregistré ici.",
@@ -87,17 +89,19 @@ export const gov={
   recordClassCol:"Catégorie de dossiers",print:"Imprimer le rapport",redacted:"Rapport expurgé. Aucune donnée clinique incluse.",
   errors:{
    independent_checker_required:"Une autre personne autorisée doit effectuer cette étape.",
+   guardian_required:"Ce patient est un enfant : nommez le parent ou le tuteur et le lien.",use_limited:"Le patient a demandé que ce dossier serve uniquement à ses soins. Un nouveau consentement est nécessaire.",
    legal_hold_active:"Un gel juridique actif bloque cette action.",
    retention_period_running:"La durée de conservation n'est pas écoulée.",
    retention_policy_required:"Aucune politique de conservation active unique pour cette catégorie.",
    stale_version:"L'enregistrement a changé. Actualisez puis réessayez.",
+   contradictory_decision:"La réponse et son motif se contredisent. Rien n’a été enregistré.",
    invalid_transition:"Cette action n'est pas valide dans l'état actuel.",
    permission_denied:"Vous n'avez pas l'autorisation pour cette action.",
    idempotency_collision:"Cette demande entre en conflit avec une demande antérieure.",
    integrity_violation:"Ce changement entre en conflit avec un enregistrement existant (par exemple une seconde politique active pour la même catégorie).",
    invalid_code:"Saisissez quelques mots, en commençant par une lettre.",invalid_reference:"Utilisez 3 à 160 caractères.",
    invalid_retention_days:"Les jours de conservation doivent être entre 0 et 73000.",
-   invalid_disposition:"Choisissez Effacer ou Anonymiser.",not_found:"Enregistrement introuvable dans votre établissement."
+   invalid_disposition:"Choisissez Effacer ou Anonymiser.",invalid_breach:"Vérifiez les dates et les informations concernées.",not_found:"Enregistrement introuvable dans votre établissement."
   } as Record<string,string>
  }
 } as const;

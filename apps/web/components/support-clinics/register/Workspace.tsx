@@ -4,21 +4,23 @@
  * .pill, .cx-kv, .tl, .hero, .cx-kpis, .su) inside the scoped sheet of components/drawn/Dw18.tsx and Dw21.tsx. Every row comes from a service through
  * a connection (connections-18.ts, connections-21.ts); a register or step with no service says "Not connected" and the reason. No sample value exists.
  */
+import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useRef,useState,type ComponentType,type CSSProperties,type ReactNode} from "react";
-import {CircleCheck,Eye,Play,RotateCw,Search} from "lucide-react";
+import {CircleCheck,Clock,Eye,RotateCw,Search} from "lucide-react";
 import {Dw18} from "../../drawn/Dw18";
 import {Dw21} from "../../drawn/Dw21";
-import {usePreview,type PreviewContent} from "../../drawn-support/DualPreview";
+import {usePreview} from "../../drawn-support/DualPreview";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {showDate,showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {HOME_TEXT} from "../../app-shell/RoleDashboard";
 import {FormDialog,type FormSpec} from "./FormDialog";
 import {icon} from "./icons";
 import {http,itemsOf,newKey,refusal,str} from "./http";
 import {pick,wordsFor,type Words} from "./words";
 import {lg} from "./text";
-import type {ActDef,Conn,Conns,DrawnSpec,FieldDef,Lang,Phase,Row,ScreenDef,SettingToggle,Tone,Values} from "./types";
+import type {ActDef,Conn,Conns,DrawnSpec,FieldDef,Lang,Phase,Row,ScreenDef,SettingToggle,Tone} from "./types";
 import css from "./register.module.css";
 
 const DW:Record<18|21,ComponentType<{children:ReactNode;className?:string}>>={18:Dw18,21:Dw21};
@@ -28,6 +30,8 @@ export type WorkspaceProps={
  dw:18|21;spec:DrawnSpec;conns:Conns;
  /** A register id of the spec, or home, reports, notices, help, settings. */
  screen:string;recordId?:string|null;role?:string|null;
+ /** The signed-in person, greeted by name on My work. */
+ user?:string|null;
  href:(screen:string,record?:string)=>string;
  settingsWhy:readonly [string,string];
  /** Settings toggles a service stores, by row key (optional). */
@@ -110,6 +114,8 @@ function ReadNote({read,w,reason,retry,name}:{read:Read;w:Words;reason:string;re
  if(read.phase==="ready")return null;
  if(read.phase==="loading")return <p className={css.state} role="status">{w.loading}</p>;
  if(read.phase==="noconn")return <div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{reason}</span></div>;
+ // A list that is not this job's is a plain fact: no warning colour and nothing to try again.
+ if(read.phase==="denied")return <p className={css.state} role="status">{name?name+": ":""}{w.denied}</p>;
  return <p className={cx(css.state,css.bad)} role="status">{name?name+": ":""}{phaseWords(read.phase,w)} <button type="button" className="button-secondary b" onClick={retry}><RotateCw aria-hidden="true"/><span>{w.retry}</span></button></p>;
 }
 
@@ -119,7 +125,8 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
  const scr=spec.screens[id],conn=conns[id];
  const {read,reload}=useRead(conn);
  const names=usePatientNames(read.rows.map(r=>r.patientRef));
- const [tab,setTab]=useState("All"),[q,setQ]=useState(""),[sortName,setSortName]=useState(false),[form,setForm]=useState<FormSpec|null>(null),[toast,setToast]=useState("");
+ const [tab,setTab]=useState("All"),[q,setQ]=useState(""),[sortName,setSortName]=useState(false),[form,setForm]=useState<FormSpec|null>(null);
+ const notice=useSavedNotice();
  const keys=useRef(new Map<string,string>());
  const preview=usePreview(lang);
  const [history,setHistory]=useState<Row["log"]|null|undefined>(undefined);
@@ -133,7 +140,6 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
   void conn.history(selected,{signal:ac.signal}).then(h=>{if(!ac.signal.aborted)setHistory(h);});
   return()=>ac.abort();
  },[selected?.id,selected?.version,conn]);// eslint-disable-line react-hooks/exhaustive-deps
- useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(""),3000);return()=>clearTimeout(t);},[toast]);
  const titleOf=(r:Row)=>r.patientRef?names(r.patientRef):lg(r.values[scr.f[0].k]||"",lang)||refOf(r);
  const cols=scr.f.slice(0,3);
  const text=(r:Row)=>(refOf(r)+" "+titleOf(r)+" "+Object.values(r.values).map(v=>lg(v,lang)).join(" ")).toLowerCase();
@@ -151,7 +157,7 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
   const show=(fields:readonly FieldDef[])=>setForm({title:label,fields,submit:w.save,off:off(conn?.create),
    run:async v=>{const r=await conn!.create!(v,keyFor("create|"+id+"|"+JSON.stringify(v)));
     if(!r.ok)return refusal(r.error,lang);
-    keys.current.clear();setForm(null);reload();setToast(w.saved);return null;}});
+    keys.current.clear();setForm(null);reload();notice.say(w.saved);return null;}});
   if(!conn?.create||!conn.createFields){show(scr.f);return;}
   void conn.createFields({}).then(f=>show(f??scr.f),()=>show(scr.f));
  };
@@ -160,7 +166,7 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
   setForm({title:pick([a.en,a.fr],lang),intro:titleOf(row),fields:conn?.actFields?.[a.id]??[],reason:a.reason,confirm:a.confirm,second:a.second,submit:pick([a.en,a.fr],lang),off:off(step),
    run:async v=>{const r=await step!(row,v,keyFor("act|"+id+"|"+row.id+"|"+a.id+"|"+JSON.stringify(v)));
     if(!r.ok)return refusal(r.error,lang);
-    keys.current.clear();setForm(null);reload();setToast(w.saved);return null;}});
+    keys.current.clear();setForm(null);reload();notice.say(w.saved);return null;}});
  };
  const openEdit=(row:Row)=>{
   const step=conn?.acts?.edit;
@@ -170,7 +176,7 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
     if(!changed.length)return w.nothingChanged;
     const r=await step!(row,v,keyFor("edit|"+id+"|"+row.id+"|"+JSON.stringify(v)));
     if(!r.ok)return refusal(r.error,lang);
-    keys.current.clear();setForm(null);reload();setToast(w.saved);return null;}});
+    keys.current.clear();setForm(null);reload();notice.say(w.saved);return null;}});
  };
  const openAttach=(row:Row)=>setForm({title:w.attach,intro:titleOf(row),fields:[{k:"file",en:w.file,fr:w.file,type:"file",opts:[],req:true}],submit:w.attach,off:w.attachOff,run:async()=>w.attachOff});
 
@@ -183,7 +189,7 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
  const exportCsv=()=>csv(id,[[...cols.map(c=>lang==="fr"?c.fr:c.en),w.state],...rows.map(r=>[...cols.map((c,i)=>i?show(c,r.values[c.k],lang):titleOf(r)),stateName(r.state)])]);
 
  const createBtn=scr.create?<Btn kind="p" ic="plus" label={pick([scr.create.en,scr.create.fr],lang)} onClick={openCreate}/>:null;
- const dialogs=<>{form&&<FormDialog form={form} lang={lang} onClose={()=>setForm(null)}/>}{preview.node}{toast&&<div className={css.toast} role="status">{toast}</div>}</>;
+ const dialogs=<>{form&&<FormDialog form={form} lang={lang} onClose={()=>setForm(null)}/>}{preview.node}<SavedNotice notice={notice} className={css.toast}/></>;
 
  if(p.recordId){
   if(read.phase!=="ready")return <><ReadNote read={read} w={w} reason={conn?pick(conn.why,lang):""} retry={reload}/>{dialogs}</>;
@@ -226,7 +232,7 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
      <td data-l={w.open}><div><Btn ic="eye" label={w.open} href={href(id,r.id)}/>{a0&&<Btn kind="p" ic={a0.icon} label={pick([a0.en,a0.fr],lang)} onClick={()=>openAct(a0,r)}/>}</div></td></tr>;})}</tbody></table></div>
    :read.phase==="ready"?<Empty text={w.nothingHere}/>:read.phase==="noconn"?<Empty text={w.notConnected}/>:null}
   </div>
-  {read.phase==="ready"&&<div className="listtools"><Btn ic="download" label={w.export} onClick={exportCsv}/><Btn ic="printer" label={w.printList} onClick={listPreview}/></div>}
+  {read.phase==="ready"&&<div className="listtools"><Btn ic="download" label={w.export} onClick={()=>{/* An empty list is not exported as an empty file: the drawing says so instead. */if(!rows.length){notice.fail(w.nothingToExport);return;}exportCsv();notice.say(w.downloaded);}}/><Btn ic="printer" label={w.printList} onClick={()=>{if(!rows.length){notice.fail(w.nothingToPrint);return;}listPreview();}}/></div>}
   {dialogs}
  </>;
 }
@@ -243,23 +249,29 @@ function Home(p:WorkspaceProps&{lang:Lang;w:Words}){
  const todo=ids.flatMap(id=>(data[id]?.rows??[]).filter(r=>!spec.done.includes(r.state)&&actsFor(spec.screens[id],r).length).map(r=>({id,r})));
  const names=usePatientNames(todo.map(x=>x.r.patientRef));
  const title=(id:string,r:Row)=>r.patientRef?names(r.patientRef):lg(r.values[spec.screens[id].f[0].k]||"",lang)||refOf(r);
- const unread=ids.filter(i=>data[i]&&data[i].phase!=="ready"&&data[i].phase!=="loading"&&data[i].phase!=="noconn");
+ const unread=ids.filter(i=>data[i]&&data[i].phase!=="ready"&&data[i].phase!=="loading"&&data[i].phase!=="noconn"&&data[i].phase!=="denied");
+ // Lists the service does not give this job: said once in plain words, and never the target of the large buttons.
+ const denied=ids.filter(i=>data[i]?.phase==="denied"),usable=ids.filter(i=>!denied.includes(i));
  const notConn=ids.filter(i=>data[i]?.phase==="noconn");
- const first=todo[0],two=ids.slice(0,2);
- const count=(id:string)=>{const d=data[id];return !d||d.phase==="loading"?"…":d.phase==="ready"?String(d.rows.length):d.phase==="noconn"?w.notConnected:w.notRead;};
+ const first=todo[0],two=(usable.length?usable:ids).slice(0,2);
+ const count=(id:string)=>{const d=data[id];return !d||d.phase==="loading"?"…":d.phase==="ready"?String(d.rows.length):d.phase==="noconn"?w.notConnected:d.phase==="denied"?w.notGiven:w.notRead;};
  const latest=ids.flatMap(id=>(data[id]?.rows??[]).filter(r=>r.at).map(r=>({id,r}))).sort((a,b)=>String(b.r.at).localeCompare(String(a.r.at))).slice(0,6);
  const bars=ids.map(id=>[pick(spec.screens[id].n,lang),todo.filter(x=>x.id===id).length] as [string,number]).filter(x=>x[1]);
  return <div style={seal?{"--hospital-seal":seal} as CSSProperties:undefined} className={css.glass}>
+  {/* The drawing has no visible page title: the one h1 still names the page, as on the other drawn homes. */}
+  <h1 className="visually-hidden">{HOME_TEXT[lang].title}</h1>
   <div className="hero">
-   <div className="greet"><span>{w.welcome}</span><b>{pick([person.en,person.fr],lang)}</b><span>{showDate(new Date(),lang)}</span></div>
-   <Btn kind="p" ic="player-play" label={w.next} href={first?href(first.id,first.r.id):href(ids[0])}/>
+   <div className="greet"><span>{w.welcome}</span><b>{p.user||pick([person.en,person.fr],lang)}</b><span>{pick([person.en,person.fr],lang)} · {showDate(new Date(),lang)}</span></div>
+   <Btn kind="p" ic="player-play" label={first?w.next:pick(spec.screens[usable[0]??ids[0]].n,lang)} href={first?href(first.id,first.r.id):href(usable[0]??ids[0])}/>
    {two.map(id=><Btn key={id} ic={spec.screens[id].icon} label={pick(spec.screens[id].n,lang)} href={href(id)}/>)}
   </div>
   {unread.map(id=><p key={id} className={cx(css.state,css.bad)} role="status">{pick(spec.screens[id].n,lang)}: {phaseWords(data[id].phase,w)} <button type="button" className="button-secondary b" onClick={reload}><RotateCw aria-hidden="true"/><span>{w.retry}</span></button></p>)}
+  {denied.length>0&&<p className={css.state} role="status">{w.notYours}{denied.map(i=>pick(spec.screens[i].n,lang)).join(", ")}</p>}
   {notConn.length>0&&<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{notConn.map(i=>pick(spec.screens[i].n,lang)).join(", ")}</span></div>}
   {loading&&<p className="visually-hidden" role="status">{w.loading}</p>}
   <div className="cx-kpis">
-   <div className={cx("cx-kpi",todo.length?"warn":"ok")}><span><Play aria-hidden="true"/></span><div><small>{w.waitingForMe}</small><b>{loading?"…":todo.length}</b></div></div>
+   {/* The drawing's first card opens the work it counts: the first waiting item, or the first list when nothing waits. */}
+   <Link href={first?href(first.id,first.r.id):href(usable[0]??ids[0])} className={cx("cx-kpi","warn",css.lnk)}><span><Clock aria-hidden="true"/></span><div><small>{w.waitingForMe}</small><b>{loading?"…":unread.length&&!todo.length?w.notRead:todo.length}</b></div></Link>
    {ids.slice(0,3).map(id=>{const I=icon(spec.screens[id].icon);return <Link key={id} href={href(id)} className={cx("cx-kpi",css.lnk)}><span><I aria-hidden="true"/></span><div><small>{pick(spec.screens[id].n,lang)}</small><b>{count(id)}</b></div></Link>;})}
   </div>
   <div className="stack">
@@ -272,7 +284,7 @@ function Home(p:WorkspaceProps&{lang:Lang;w:Words}){
      :<tr><td colSpan={4}><Empty text={loading?w.loading:unread.length?w.notRead:w.nothingWaiting}/></td></tr>}</tbody></table></div></Card>
    <div className="grid2">
     <Card title={w.byArea}>{bars.length?<Bars items={bars}/>:!loading&&!unread.length?<Empty text={w.nothingWaiting}/>:null}</Card>
-    <Card title={w.latest}>{latest.length?<ul className="tl">{latest.map(({id,r})=><li key={id+r.id}><b>{title(id,r)} · {pick([spec.st[r.state]?.[0]??r.state,spec.st[r.state]?.[1]??r.state],lang)}</b><small>{showTime(String(r.at))} · {pick(spec.screens[id].n,lang)}</small></li>)}</ul>:!loading&&!unread.length?<Empty text={w.nothingWaiting}/>:null}</Card>
+    <Card title={w.latest}>{latest.length?<ul className="tl">{latest.map(({id,r})=><li key={id+r.id}><b>{title(id,r)} · {pick([spec.st[r.state]?.[0]??r.state,spec.st[r.state]?.[1]??r.state],lang)}</b><small>{showTime(String(r.at))} · {pick(spec.screens[id].n,lang)}</small></li>)}</ul>:!loading&&!unread.length?<Empty text={lang==="fr"?"Rien pour l’instant.":"Nothing yet."}/>:null}</Card>
    </div>
   </div>
  </div>;
@@ -297,6 +309,7 @@ function Reports(p:WorkspaceProps&{lang:Lang;w:Words}){
    return <Card key={id} title={pick(scr.n,lang)} extra={<Btn ic="printer" label={w.register} onClick={()=>doc(id)} off={d?.phase==="ready"?null:d?.phase==="noconn"?w.notConnected:w.notRead}/>}>
     {!d||d.phase==="loading"?<p className={css.state} role="status">{w.loading}</p>
      :d.phase==="noconn"?<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{pick(conns[id].why,lang)}</span></div>
+     :d.phase==="denied"?<p className={css.state} role="status">{w.denied}</p>
      :d.phase!=="ready"?<p className={cx(css.state,css.bad)} role="status">{phaseWords(d.phase,w)} <button type="button" className="button-secondary b" onClick={reload}><RotateCw aria-hidden="true"/><span>{w.retry}</span></button></p>
      :counts.length?<Bars items={counts}/>:<Empty text={w.nothingHere}/>}</Card>;})}</div>
   {preview.node}
@@ -341,7 +354,7 @@ function Notifications(p:WorkspaceProps&{lang:Lang;w:Words}){
   for(const n of notes.filter(x=>!x.read)){
    const k=keys.current.get(n.id)??newKey();keys.current.set(n.id,k);
    const r=await http("POST","/api/operations/proxy/connectors/M37/"+encodeURIComponent(n.id)+"/acknowledge",{body:{},key:k});
-   if(r.ok||(r.status>0&&r.status<500))keys.current.delete(n.id);
+   if(r.ok||(r.status>0&&r.status<500&&r.status!==401))keys.current.delete(n.id);
   }
   setBusy(false);setTurn(t=>t+1);
  };
@@ -366,6 +379,8 @@ function Settings(p:WorkspaceProps&{lang:Lang;w:Words}){
  const I=icon("settings"),why=pick(p.settingsWhy,lang);
  const toggles=p.toggles??{};
  const live=cur.rows.some(r=>r.type==="toggle"&&toggles[r.k]);
+ /** Only the drawing's setters (chief, director) may change settings; others read them. The service checks the job again on every write. */
+ const canSet=!!p.role&&spec.setters.includes(p.role);
  const [vals,setVals]=useState<Record<string,{on:boolean;version:number;secondPerson?:boolean;pending?:{id:string;on:boolean;reason:string}|null}|"failed">>({});
  const [draft,setDraft]=useState<Record<string,boolean>>({});
  const [reason,setReason]=useState("");
@@ -400,25 +415,26 @@ function Settings(p:WorkspaceProps&{lang:Lang;w:Words}){
   <div className="cx-head"><div className="cx-title"><span className="cx-mark"><I aria-hidden="true"/></span><div><h1>{w.settingsWord}</h1><p>{w.settingsSub}</p></div></div></div>
   {!live&&<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{why}</span></div>}
   {msg&&<div className="cx-note warn" role="alert"><span>{msg}</span></div>}
+  {!canSet&&<div className="cx-note" role="status"><span>{w.readOnly}</span></div>}
   {proposals.map(({k,p})=>{const row=spec.settings.flatMap(s=>s.rows).find(r=>r.k===k);return <div key={p.id} className="cx-note" role="status">
    <b>{row?pick(row.label,lang):k}: {p.on?(lang==="fr"?"activer":"switch on"):(lang==="fr"?"désactiver":"switch off")}</b><span>{p.reason}</span>
    <span className="cx-row"><button type="button" className="button-primary b" disabled={busy} onClick={()=>void decide(k,p.id,true)}><span>{lang==="fr"?"Approuver":"Approve"}</span></button>
    <button type="button" className="button-secondary b" disabled={busy} onClick={()=>void decide(k,p.id,false)}><span>{lang==="fr"?"Refuser":"Refuse"}</span></button></span></div>;})}
-  <div className="su"><nav className="su-nav" aria-label={w.settingsWord}>{spec.settings.map(s=>{const SI=icon(s.icon);return <button key={s.id} type="button" aria-current={s===cur} onClick={()=>setSec(s.id)}><SI aria-hidden="true"/><span>{pick(s.name,lang)}</span></button>;})}</nav>
+  <div className="su"><nav className="su-nav" aria-label={w.settingsSections}>{spec.settings.map(s=>{const SI=icon(s.icon);return <button key={s.id} type="button" aria-current={s===cur} onClick={()=>setSec(s.id)}><SI aria-hidden="true"/><span>{pick(s.name,lang)}</span></button>;})}</nav>
    <div className="su-body"><section className="cx-card su-panel"><header><h2>{pick(cur.name,lang)}</h2></header>
     {cur.rows.map(r=><div key={r.k} className="su-row"><div><b>{pick(r.label,lang)}</b>{toggles[r.k]?.note&&<p className="fnote">{pick(toggles[r.k].note!,lang)}</p>}</div>
      {r.type==="lock"?<span className="su-lock">{w.alwaysOn}</span>
       :r.type==="toggle"&&toggles[r.k]?(()=>{const v=vals[r.k];const on=draft[r.k]??(typeof v==="object"?v.on:false);
-       return <label className="su-in"><input type="checkbox" role="switch" checked={on} disabled={typeof v!=="object"||busy} aria-label={pick(r.label,lang)}
+       return <label className="su-in"><input type="checkbox" role="switch" checked={on} disabled={typeof v!=="object"||busy||!canSet} aria-label={pick(r.label,lang)}
         onChange={e=>{const x=e.currentTarget.checked;setDraft(d=>({...d,[r.k]:x}));}}/>{v==="failed"?<b>{w.settingsNone}</b>:v===undefined?<b>…</b>:null}</label>;})()
       :r.type==="chips"?<div className="su-chips">{(r.chips??[]).map(c=><span key={c[0]}>{pick(c,lang)}<button type="button" disabled aria-label={(lang==="fr"?"Retirer ":"Remove ")+pick(c,lang)} title={w.chipsOff}>×</button></span>)}</div>
       :<div className="su-in"><input type="text" disabled value="" placeholder={w.settingsNone} aria-label={pick(r.label,lang)}/>{r.unit&&<b>{pick(r.unit,lang)}</b>}</div>}</div>)}
    </section>
-   {live?<div className="su-bar"><span>{changed.length?String(changed.length):w.settingsNone}</span><input value={reason} onChange={e=>setReason(e.currentTarget.value)} maxLength={512} placeholder={w.reasonForChange} aria-label={w.reasonForChange}/>
-    <button type="button" className="button-secondary b" disabled={!changed.length||busy} onClick={()=>{setDraft({});setReason("");}}><span>{w.discard}</span></button>
-    <button type="button" className="button-primary b" disabled={!changed.length||reason.trim().length<3||busy} onClick={()=>void save()}><span>{approval?w.sendForApproval:w.save}</span></button></div>
+   {live?<div className="su-bar"><span>{changed.length?changed.length+" "+w.unsaved:w.noUnsaved}</span><input value={reason} onChange={e=>setReason(e.currentTarget.value)} maxLength={512} placeholder={w.reasonForChange} aria-label={w.reasonForChange}/>
+    <button type="button" className="button-secondary b" disabled={!changed.length||busy} title={changed.length?undefined:w.nothingToDiscard} onClick={()=>{setDraft({});setReason("");}}><span>{w.discard}</span></button>
+    <button type="button" className="button-primary b" disabled={!changed.length||reason.trim().length<3||busy} title={changed.length?(reason.trim().length<3?w.reasonForChange:undefined):w.changeFirst} onClick={()=>void save()}><span>{approval?w.sendForApproval:w.save}</span></button></div>
    :<div className="su-bar"><span>{w.settingsNone}</span><input disabled placeholder={w.reasonForChange} aria-label={w.reasonForChange}/>
-    <button type="button" className="button-secondary b" disabled><span>{w.discard}</span></button>
+    <button type="button" className="button-secondary b" disabled title={w.nothingToDiscard}><span>{w.discard}</span></button>
     <button type="button" className="button-primary b" disabled title={why}><span>{w.sendForApproval}</span></button></div>}</div></div>
  </>;
 }
@@ -429,8 +445,13 @@ export function Workspace(p:WorkspaceProps){
  const lang:Lang=shellLang==="fr"?"fr":"en",w=wordsFor(lang);
  const Dw=DW[p.dw];
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
+ /* The drawn offline banner: shown while the browser reports no network, with the line saying entries wait on this device. */
+ const [offline,setOffline]=useState(false);
+ useEffect(()=>{const on=()=>setOffline(!navigator.onLine);on();window.addEventListener("online",on);window.addEventListener("offline",on);
+  return()=>{window.removeEventListener("online",on);window.removeEventListener("offline",on);};},[]);
  const sub=p.screen;
  return <Dw className={css.root}>
+  {offline&&<div className="cx-note warn" role="status"><b>{w.offlineBanner}</b><span>{w.offlineQueue}</span></div>}
   {sub==="home"?<Home {...p} lang={lang} w={w}/>
    :sub==="reports"?<Reports {...p} lang={lang} w={w}/>
    :sub==="help"?<Help {...p} lang={lang} w={w}/>

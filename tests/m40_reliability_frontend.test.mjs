@@ -102,7 +102,7 @@ test("the six canonical routes, hub and guarded proxy exist", () => {
  // The old folder addresses redirect to the registered readable address (commit ac03920fc). That address is
  // rewritten (next.config.ts) to the shared workstation renderer, which must still render the same component,
  // so no screen goes missing.
- const renderer = read("app/workforce/clinical/[screenId]/page.tsx");
+ const renderer = read("app/workforce/clinical/[screenId]/page.tsx")+read("app/workforce/clinical/[screenId]/screens.tsx"); // the page chooses a screen; screens.tsx loads it
  const config = read("next.config.ts");
  assert.match(config, /destination:screen\.route\.startsWith\("\/portal\/"\)\?[^:]+:"\/workforce\/clinical\/"\+screen\.id/);
  for (const [dir, comp, id] of [["health", "Health", "M40-S01"], ["incidents", "Incidents", "M40-S02"], ["backups", "Backups", "M40-S03"], ["recovery", "Recovery", "M40-S04"], ["validation", "Validation", "M40-S05"], ["telemetry", "Telemetry", "M40-S06"]]) {
@@ -186,4 +186,10 @@ test("logical backup runs and the two-person restore are reachable only through 
  for (const c of ["backup_tampered", "restore_role_not_restricted", "restore_target_not_empty", "approver_must_be_independent"]) assert.ok(java.includes(`"${c}"`), c);
  const ui = readFileSync(join(compDir, "BackupRuns.tsx"), "utf8");
  for (const p of ["backup-runs", "artifact-verification", "restore-requests", "approval", "execution", "backup-schedule"]) assert.ok(ui.includes(p), p);
+});
+test("services and backups are named in words, never with an identifier",async()=>{
+ const {partWord}=await imp("components/reliability/state-words.ts");
+ assert.equal(partWord("en","clinical-core"),"Patient care");assert.equal(partWord("fr","hr-payroll-core"),"Personnel et paie");
+ assert.equal(partWord("en","staff-signin-"+U),"Staff sign-in");assert.equal(partWord("en","new-thing-"+U),"New thing");
+ for(const f of ["Backups","Recovery"])assert.doesNotMatch(read("components/reliability/"+f+".tsx"),/>\{x\.snapshotId\}/);
 });

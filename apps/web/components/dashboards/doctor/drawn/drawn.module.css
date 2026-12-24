@@ -27,6 +27,13 @@
 .headActs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .root.root .pg :global(.g4head){justify-content:space-between}
 .links{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-bottom:8px}
+/* The head's day button as drawn (icon, "Today, 4 Dec 2026", chevron); the date box lies invisible over it. Same size as the day chip of the other pages. */
+.day.day{position:relative;display:inline-flex;margin:0;align-items:center;gap:10px;min-height:46px;padding:0 16px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--text);font-size:16px;font-weight:700;white-space:nowrap;cursor:pointer}
+.day:hover{background:var(--surface-subtle)}
+.day:focus-within{outline:2px solid var(--focus);outline-offset:2px}
+.day input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;cursor:pointer}
+@media(max-width:767px){.day.day{min-height:48px}}
+@media(forced-colors:active){.day{border-color:CanvasText}}
 
 /* .sm: the drawing's 33px button is the 32px row control; a page action is 44px (HANDOVER 3.4), 48px on a phone. */
 .root.root :global(.sm){height:auto;min-height:44px;line-height:normal;overflow-wrap:normal;cursor:pointer;text-decoration:none}
@@ -39,6 +46,9 @@
 .root.root .consult svg{color:var(--surface)}
 .root.root :global(.sm).wide{width:100%;margin-bottom:6px;justify-content:flex-start}
 .root.root :global(.sm).tall{min-height:48px}
+/* The buttons of a heading card share one size on every doctor page: 44px, 14px words, 16px icon (48px on a phone). */
+.root.root .headActs.headActs>:is(a,button){height:auto;min-height:44px;padding:0 14px;gap:8px;font-size:14px}
+.root.root .headActs.headActs>:is(a,button) svg{width:16px;height:16px;flex:none}
 
 /* tilesW: display:grid;grid-template-columns:repeat(n,1fr);gap:10px;margin:10px 0 0; each tile .f gap:12px, white, 1px #D9E0E7, radius 9, padding 12px. */
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
@@ -89,6 +99,10 @@
 /* The list toolbar the drawing adds over each table: flex, wrap, gap 8, centre, margin-bottom 8; search 260 x 38; "Showing" 13px muted. */
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
 .root.root .search{width:260px;max-width:100%;height:38px;min-height:38px}
+/* A labelled control in the bar: the label keeps its line, the control takes the width it needs. */
+.root.root .bar>:global(.f){gap:8px;max-width:100%}
+.root.root .bar>:global(.f) :global(.in){width:auto;min-width:0;flex:0 1 auto}
+.root.root .cardHead>:global(.f){gap:8px;flex-wrap:wrap}
 .showing{font-size:13px;flex:1;color:var(--muted)}
 .pager{display:flex;align-items:center;gap:5px}
 
@@ -121,9 +135,6 @@
 .joint{width:10px;height:2px;background:var(--border-strong)}
 .joint[data-done]{background:var(--navy)}
 
-/* "Other n screens" (more()): margin-top 14px; the buttons flex wrap gap 6px, margin-top 5px. */
-.more{margin-top:14px}
-.moreList{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px;list-style:none}
 
 /* Chart cards (data-doc_charts): grid auto-fit min 300px, gap 12, margin-top 12; card white 1px radius 9 padding 14px 16px. */
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;margin-top:12px}
@@ -137,13 +148,20 @@
 .sum td{padding:6px 8px;border-top:1px solid var(--border)}
 .sum td:last-child,.sum th:last-child{text-align:end;font-variant-numeric:tabular-nums}
 .sum tbody td:last-child{font-weight:700}
-.sum tfoot th,.sum tfoot td{border-top:1.5px solid var(--navy);font-weight:700;color:var(--navy)}
+.sum tfoot th,.sum tfoot td{background:var(--surface-subtle);border-top:1.5px solid var(--navy);font-weight:700;color:var(--navy)}
 .barRow{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:8px;align-items:center;margin:7px 0;font-size:13.5px}
-.track{background:var(--neutral-bg);border-radius:4px;height:10px}
+.track{background:var(--neutral-bg);border-radius:4px;height:10px;overflow:hidden}
 .fill{display:block;height:10px;border-radius:4px}
 .cols{display:flex;gap:8px;align-items:flex-end;height:150px}
 .col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:12px}
-.colBar{width:70%;background:var(--chart-blue);border-radius:3px 3px 0 0}
+/* The bars are SVG rectangles: their colour is fill (without it the browser paints them black). */
+.colBar{fill:var(--chart-blue)}
+.colBar[data-tone="navy"]{fill:var(--navy)}
+rect.ringPart{stroke:none;fill:var(--chart-blue)}
+rect.ringPart[data-tone="navy"]{fill:var(--navy)}
+rect.ringPart[data-tone="green"]{fill:var(--chart-green)}
+rect.ringPart[data-tone="amber"]{fill:var(--chart-amber)}
+rect.ringPart[data-tone="red"]{fill:var(--danger)}
 .colWord{white-space:nowrap;overflow:hidden;max-width:100%}
 
 /* Task / item cards (Tasks): flex wrap gap 12, centre, 1px #D9E0E7, radius 9, white, 12px 14px, margin-bottom 8. */
@@ -215,6 +233,7 @@ form.card{padding:20px}
 .dl td{height:44px;padding:0 14px;border-bottom:1px solid var(--border)}
 .sheet{border:1px solid var(--border-strong);padding:26px 30px;background:var(--paper)}
 .sheetTitle{display:block;text-align:center;font-size:16px;margin:12px 0 4px;text-transform:uppercase;font-weight:700}
+.sheetTitle svg{width:1.1em;height:1.1em;margin-right:6px;vertical-align:-.15em}
 .sheet h3{margin:6px 0 10px;font-size:16px;text-align:center;color:var(--navy)}
 .sheet h4{margin:14px 0 6px;font-size:14px;color:var(--navy)}
 .sheet p{margin:0 0 8px;font-size:14px}
@@ -246,7 +265,7 @@ form.card{padding:20px}
  .item{flex-direction:row}
 }
 /* AGENTS.md section 6: phone controls are 48px. */
-@media(max-width:767px){.root.root :global(.sm),.root.root :global(.tab),.root.root :global(.in){min-height:48px}}
+@media(max-width:767px){.root.root :global(.sm),.root.root :global(.tab),.root.root :global(.in),.root.root .headActs.headActs>:is(a,button){min-height:48px}}
 @media(forced-colors:active){.tile,.card,.chart,.item,.step{border-color:CanvasText}}
 /* A filter label kept on one line beside its control; the report-type field's spacing (no inline styles in drawn pages). */
 .keep{flex:none;white-space:nowrap}

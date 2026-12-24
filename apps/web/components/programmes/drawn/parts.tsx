@@ -36,6 +36,7 @@ export function ReadNotice({phase,lang,retry}:{phase:Phase;lang:Lang;retry:()=>v
  if(phase==="ready"||phase==="none")return null;
  if(phase==="loading")return <p className={css.busy} role="status">{w.loading}</p>;
  const words=phase==="login"?w.login:phase==="denied"?w.denied:phase==="off"?w.off:phase==="offline"?w.offline:w.unread;
- return <p className={css.bad} role="status">{words}{phase!=="denied"&&phase!=="off"&&<button type="button" className="button-secondary b" onClick={retry}><RotateCw aria-hidden="true"/><span>{w.retry}</span></button>}</p>;
+ // A list that is not this job's, or not switched on, is a plain fact and not a fault.
+ return <p className={phase==="denied"||phase==="off"?css.busy:css.bad} role="status">{words}{phase!=="denied"&&phase!=="off"&&<button type="button" className="button-secondary b" onClick={retry}><RotateCw aria-hidden="true"/><span>{w.retry}</span></button>}</p>;
 }
 

@@ -212,6 +212,8 @@ class ReleaseAuthorityRealM08PgIntegrationTest {
   control("/gate?on=1");
   tenantWithTtl(600);
  }
+ /** The harness serves the medication routes only, so the allergy record cannot be read here: the pharmacist says that they checked it. */
+ static final DispenseService.ReleaseRequest CHECKED=new DispenseService.ReleaseRequest(true,null,null,null);
  static UUID k(){return UUID.randomUUID();}
  @SuppressWarnings("unchecked") static Map<String,Object> body(Reply r){return (Map<String,Object>)r.body();}
  static UUID id(Reply r,String key){return UUID.fromString(body(r).get(key).toString());}
@@ -256,7 +258,7 @@ class ReleaseAuthorityRealM08PgIntegrationTest {
  UUID reserve(Order o){return id(dispense.reserve(pharm,k(),new DispenseService.Reserve(o.ref(),PROD,"3",UNIT,LOC,null)),"dispenseId");}
  UUID prepared(Order o){
   UUID d=reserve(o);
-  dispense.requestRelease(pharm,k(),d);
+  dispense.requestRelease(pharm,k(),d,CHECKED);
   dispense.prepare(pharm,k(),d,new DispenseService.Prepare(List.of("SYN_CHECK_A")));
   return d;
  }
@@ -347,11 +349,11 @@ class ReleaseAuthorityRealM08PgIntegrationTest {
  @Test void lostIssueResponseReplaysTheSameTicket()throws Exception{
   stocked();Order o=feedOrder(UNIT_SYSTEM);UUID d=reserve(o);
   DROP_RESPONSE.set("/release-tickets");
-  assertEquals("release_outcome_unknown",refused(()->dispense.requestRelease(pharm,k(),d)));
+  assertEquals("release_outcome_unknown",refused(()->dispense.requestRelease(pharm,k(),d,CHECKED)));
   assertEquals(1L,clinicalCount("SELECT count(*) FROM medication_release_tickets WHERE dispense_id=?::uuid",d.toString()),"M08 issued it");
   String issued=clinicalText("SELECT ticket_id::text FROM medication_release_tickets WHERE dispense_id=?::uuid",d.toString());
   assertEquals("RESERVED",local("SELECT status FROM medicuria_pharmacy.dispenses WHERE dispense_id=?::uuid",d.toString()));
-  assertEquals("RELEASE_REQUESTED",body(dispense.requestRelease(pharm,k(),d)).get("status"));
+  assertEquals("RELEASE_REQUESTED",body(dispense.requestRelease(pharm,k(),d,CHECKED)).get("status"));
   assertEquals(1L,clinicalCount("SELECT count(*) FROM medication_release_tickets WHERE dispense_id=?::uuid",d.toString()),"the retry replayed, it did not issue");
   assertEquals(issued,local("SELECT ticket_id::text FROM medicuria_pharmacy.release_tickets WHERE dispense_id=?::uuid",d.toString()));
  }
@@ -413,7 +415,7 @@ class ReleaseAuthorityRealM08PgIntegrationTest {
   // M08 holds the order in urn:synthetic:units. M13's feed names another system: M08 refuses at issue over real HTTP.
   Order o=feedOrder("urn:synthetic:other-units");
   UUID d=reserve(o);
-  assertEquals("unit_mismatch",refused(()->dispense.requestRelease(pharm,k(),d)));
+  assertEquals("unit_mismatch",refused(()->dispense.requestRelease(pharm,k(),d,CHECKED)));
   assertEquals(0L,clinicalCount("SELECT count(*) FROM medication_release_tickets WHERE dispense_id=?::uuid",d.toString()));
   assertEquals("RESERVED",local("SELECT status FROM medicuria_pharmacy.dispenses WHERE dispense_id=?::uuid",d.toString()),"no ticket, no state change");
   // The feed must supply the unit, and a stock label that differs from the code refuses. Nothing is defaulted.
@@ -447,14 +449,14 @@ class ReleaseAuthorityRealM08PgIntegrationTest {
  @Test void disabledM08IsUnknownAndAnIssuerRefusalNeverForwardsTheToken()throws Exception{
   stocked();Order o=feedOrder(UNIT_SYSTEM);UUID d=reserve(o);
   control("/gate?on=0");
-  Violation v=assertThrows(Violation.class,()->dispense.requestRelease(pharm,k(),d));
+  Violation v=assertThrows(Violation.class,()->dispense.requestRelease(pharm,k(),d,CHECKED));
   assertEquals("release_outcome_unknown",v.code());
   assertEquals(List.of("module_not_authorized"),v.details());
   control("/gate?on=1");
   ISSUER_ERROR.set("invalid_target");
   M08_CALLS.set(0);
   Actor fresh=actor(Perm.ALL,tenant);
-  assertEquals("service_access_denied",refused(()->dispense.requestRelease(fresh,k(),d)));
+  assertEquals("service_access_denied",refused(()->dispense.requestRelease(fresh,k(),d,CHECKED)));
   assertEquals(0,M08_CALLS.get(),"no fallback to the M13 token");
  }
 

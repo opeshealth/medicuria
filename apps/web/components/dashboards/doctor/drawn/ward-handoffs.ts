@@ -2,11 +2,13 @@
 /**
  * What the doctor's inpatient pages hand to the next person, beyond the encounter commands (encounter-commands.ts):
  *  - the ward asked and the reason of an admission request (V1163), so that "Waiting for a bed" on the admissions desk can show them;
- *  - the proposed outcome of a signed discharge, so that the ward's "To authorise" list shows it and a second person frees the bed;
+ *  - the proposed outcome of a signed discharge, so that the ward's "To authorise" list shows it and the bed is freed when it is confirmed;
+ *    The doctor confirms it at once, unless the hospital asks for a second person (rule encounter.outcome_second_person, V1219);
  *  - the follow-up after a discharge (scheduling V100), so that Follow-ups and reception list it.
  * Nothing is decided here. One command id per intent: it is kept until the service answers, so a retry after a lost reply makes no duplicate.
  */
 import {bff} from "../../../../lib/clinical-bff";
+import {isDischargeWait} from "../../../../lib/beds/discharge-payment.mjs";
 import {api as schedulingApi} from "../../../../lib/scheduling/client";
 import type {CommandLedger} from "./encounter-commands";
 
@@ -37,6 +39,19 @@ export async function proposeStayOutcome(stay:Stay,outcome:"DISCHARGED"|"LEFT_AG
   if(known.ok&&known.data?.outcome===outcome){ledger.done(key);return {ok:true};}
  }
  return settle(ledger,key,r);
+}
+
+/** Confirms the outcome proposed for a stay, which frees the bed. Already confirmed counts as done. waiting: this hospital, or this person's
+ *  rights, leave the confirmation to somebody else, or the bed waits for the cashier; the discharge is signed and the proposal stays on the ward's list. */
+export async function confirmStayOutcome(stay:Stay,ledger:CommandLedger):Promise<{ok:true}|{ok:false;code:string;waiting:boolean}>{
+ const known=await bff<{outcomeId?:string;status?:string}>("beds","GET","outcome/"+stay.encounterId.toLowerCase());
+ if(!known.ok)return {ok:false,code:known.error??"unavailable",waiting:false};
+ if(known.data?.status==="CONFIRMED")return {ok:true};
+ const outcome=known.data?.outcomeId;
+ if(!outcome)return {ok:false,code:"unavailable",waiting:false};
+ const key="outcome-confirm|"+outcome,id=ledger.id(key);
+ const done=settle(ledger,key,await bff("beds","POST","outcome-confirm/"+outcome,{body:{commandId:id},idempotencyKey:id}));
+ return done.ok?done:{...done,waiting:done.code==="maker_checker_required"||done.code==="permission_denied"||isDischargeWait(done.code)};
 }
 
 /** The follow-up the doctor asked for at discharge: due on that day, with why. No phone is asked on the discharge form. */

@@ -61,7 +61,9 @@ final class MedicationContentBindingPgIntegrationTest {
  }
  private UUID draft(UUID p,String dose,String route,String priority){return UUID.fromString((String)orders(prescriber).draft(prescriber,UUID.randomUUID(),input(p,dose,route,priority),fx.now).get("orderId"));}
  private UUID draft(UUID p){return draft(p,"7","R1","routine");}
- private Map<String,Object> authorize(UUID order,UUID p,String override)throws SQLException{return orders(prescriber).authorize(prescriber,UUID.randomUUID(),order,1,rev(p),override,"SCREENING_NOT_CONFIGURED",null,fx.now);}
+ private Map<String,Object> authorize(UUID order,UUID p,String override)throws SQLException{return orders(prescriber).authorize(prescriber,UUID.randomUUID(),order,1,rev(p),override,"SCREENING_NOT_CONFIGURED",null,allergiesRead(p),fx.now);}
+ /** What a prescriber who read the patient's allergies sends: nothing when none is recorded. */
+ private String allergiesRead(UUID p){var m=orders(prescriber).allergyCheck(prescriber,p);return (String)m.get("allergyListDigest");}
  private record Dose(UUID order,int version,UUID patient,UUID dose){}
  @SuppressWarnings("unchecked") private Dose dose()throws Exception{
   UUID p=assessed(),o=draft(p);int v=((Long)authorize(o,p,null).get("version")).intValue();
@@ -78,14 +80,14 @@ final class MedicationContentBindingPgIntegrationTest {
   ready();setup();UUID p=assessed(),o=draft(p);
   assertEquals("PASS",orders(prescriber).requestAssessment(prescriber,UUID.randomUUID(),o,1,fx.now).get("outcome"));
   UUID command=UUID.randomUUID();long basis=rev(p);
-  var z=orders(prescriber).authorize(prescriber,command,o,1,basis,null,"SCREENING_NOT_CONFIGURED",null,fx.now);
+  var z=orders(prescriber).authorize(prescriber,command,o,1,basis,null,"SCREENING_NOT_CONFIGURED",null,allergiesRead(p),fx.now);
   var pins=(List<Map<String,Object>>)orders(prescriber).detail(new TrustedAccessContext(fx.tenant,fx.fac,prescriber.actorId(),PRESCRIBER,Set.of(p)),o).get("contentPins");
   assertEquals(4,pins.size(),"the assessment and the authorization each pin the package and the formulary entry");
   var used=pins.stream().filter(x->z.get("assessmentId").equals(x.get("assessmentId"))&&"RULE_PACKAGE".equals(x.get("subjectType"))).findFirst().orElseThrow();
   assertEquals(peers.packageActivation.toString(),used.get("activationId"));assertEquals(MedicationContentPeers.hash(peers.definition),used.get("definitionHash"));
   // a lost response: M30 is down when the caller retries, and the first answer still comes back
   peers.down=true;
-  assertEquals(true,orders(prescriber).authorize(prescriber,command,o,1,basis,null,"SCREENING_NOT_CONFIGURED",null,fx.now).get("replay"));
+  assertEquals(true,orders(prescriber).authorize(prescriber,command,o,1,basis,null,"SCREENING_NOT_CONFIGURED",null,allergiesRead(p),fx.now).get("replay"));
   peers.down=false;
   var release=new MedicationRelease(fx.scoped(pharmacy),m08);UUID dispense=UUID.randomUUID();int v=((Long)z.get("version")).intValue();
   orders(pharmacy).reviewInteractions(pharmacy,UUID.randomUUID(),o,v,"SCREENING_NOT_CONFIGURED",null,fx.now);   // pharmacy interaction review before release (no approved interaction list here)
@@ -112,16 +114,33 @@ final class MedicationContentBindingPgIntegrationTest {
  @Test void missingAllergyStatusAndARevisionChangeBothStopAuthorization()throws Exception{
   ready();setup();UUID unknown=fx.patient(),u=draft(unknown);
   assertEquals("INPUTS_INCOMPLETE",orders(prescriber).requestAssessment(prescriber,UUID.randomUUID(),u,1,fx.now).get("outcome"));
-  refused("safety_inputs_incomplete",()->call(()->authorize(u,unknown,null)));
+  // Without the doctor's own confirmation that the allergies are not known, the signature stays refused.
+  long unknownRevision=rev(unknown);
+  refused("safety_inputs_incomplete",()->orders(prescriber).authorize(prescriber,UUID.randomUUID(),u,1,unknownRevision,null,"SCREENING_NOT_CONFIGURED",null,null,fx.now));
   UUID p=assessed(),o=draft(p);long seen=(Long)orders(prescriber).requestAssessment(prescriber,UUID.randomUUID(),o,1,fx.now).get("safetyRevision");
   var nurse=fx.who(M07_CAPS);
   new AllergyJdbc(fx.scoped(nurse),m07).record(nurse,UUID.randomUUID(),p,allergy("S1",null),fx.now);
-  refused("stale_revision",()->orders(prescriber).authorize(prescriber,UUID.randomUUID(),o,1,seen,null,"SCREENING_NOT_CONFIGURED",null,fx.now));
+  refused("stale_revision",()->orders(prescriber).authorize(prescriber,UUID.randomUUID(),o,1,seen,null,"SCREENING_NOT_CONFIGURED",null,allergiesRead(p),fx.now));
   refused("rule_rejected",()->call(()->authorize(o,p,null)));   // looked at again, the newly recorded substance is a hard stop of the reviewed package
   UUID q=assessed(),free=draft(q);
   new AllergyJdbc(fx.scoped(nurse),m07).record(nurse,UUID.randomUUID(),q,allergy(null,"free text substance"),fx.now);
   refused("review_required",()->call(()->authorize(free,q,null)));
   assertEquals("OVERRIDDEN",authorize(free,q,"SYNTH_OVERRIDE").get("outcome"));
+ }
+ /** A formulary entry written with a group of routes (the hospital's list says PARENTERAL): the prescriber says which one, and that one is stored. */
+ @Test @SuppressWarnings("unchecked") void anEntryWrittenWithARouteGroupTakesTheRouteThePrescriberChose()throws Exception{
+  ready();setup();UUID p=assessed();
+  peers.definition=peers.definition.replace("\"rules\":[","\"routeGroups\":{\"G1\":[\"R1\",\"R2\"]},\"rules\":[");peers.entryRoute="G1";
+  var offered=orders(prescriber).entryRoutes(prescriber,peers.entry,1);
+  assertEquals("G1",offered.get("entryRoute"));
+  assertEquals(List.of("R1","R2"),((List<Map<String,Object>>)offered.get("choices")).stream().map(x->x.get("code")).toList(),"both are offered and none is marked as chosen");
+  UUID o=draft(p,"7","R2","routine");assertEquals("AUTHORIZED",authorize(o,p,null).get("status"));
+  assertEquals("R2",str("SELECT route_code FROM medication_order_versions WHERE order_id=? ORDER BY version DESC LIMIT 1",o),"the route the prescriber chose, not the group");
+  refused("invalid_order",()->draft(p,"7","G1","routine"));   // the name of a group does not say how to give the medicine
+  peers.entryRoute="R1";UUID other=draft(p,"7","R2","routine");
+  refused("rule_rejected",()->call(()->authorize(other,p,null)));   // an entry with one route still refuses any other
+  peers.definition=peers.definition.replace("[\"R1\",\"R2\"]","[]");peers.entryRoute="G1";UUID broken=draft(p,"7","R1","routine");
+  refused("rule_evaluator_unconfigured",()->call(()->authorize(broken,p,null)));   // a broken list never opens every route
  }
  /** An active allergy recorded without a substance code is read by the prescribing path itself (MedicationJdbc.patientFacts, not the allergy feed) and is never skipped: the evaluation carries UNCODED_ALLERGY_NOT_EVALUATED as a WARNING, so authorization needs a reviewed override. */
  @Test void anActiveUncodedAllergyIsReportedAndNeverSilentlySkipped()throws Exception{
@@ -219,7 +238,7 @@ final class MedicationContentBindingPgIntegrationTest {
   m09(a).check(a,UUID.randomUUID(),check(g,peers.scan(g.patient(),MedicationContentPeers.GTIN,fx.now.minusSeconds(5))),fx.now);
   // M08 authorization
   UUID p=assessed(),o=draft(p);var m08svc=orders(prescriber);m08svc.ticks=()->nanos.getAndAdd(Duration.ofSeconds(6).toNanos());
-  long basis=rev(p);refused("evidence_expired",()->m08svc.authorize(prescriber,UUID.randomUUID(),o,1,basis,null,"SCREENING_NOT_CONFIGURED",null,fx.now));
+  long basis=rev(p);refused("evidence_expired",()->m08svc.authorize(prescriber,UUID.randomUUID(),o,1,basis,null,"SCREENING_NOT_CONFIGURED",null,allergiesRead(p),fx.now));
   assertEquals("DRAFT",str("SELECT status FROM medication_orders WHERE order_id=?",o));
  }
 
@@ -331,6 +350,27 @@ final class MedicationContentBindingPgIntegrationTest {
  private static TrustedAccessContext limited(TrustedAccessContext a,UUID patient){
   var caps=new HashSet<>(a.capabilities());caps.remove("medication:facility");
   return new TrustedAccessContext(a.tenantId(),a.facilityId(),a.actorId(),caps,Set.of(patient));
+ }
+ /** A hospital without scanners: the reviewed content is used, the dose is checked by hand, and nothing else opens. */
+ @Test void withContentButNoScannerADoseIsCheckedByHandWithASecondPersonAndScansStayRefused()throws Exception{
+  ready();setup();var d=dose();var a=m.nurse();
+  var noScanner=DoseAdministrationPorts.configured(new MedicationDoseOrderAdapter(m08),Optional.of(content),Map.of(),UUID.randomUUID(),fx.tenant,clock);
+  var nurse=new DoseAdministrationJdbc(fx.scoped(a),m.on,noScanner);
+  refused("bedside_verification_unavailable",()->nurse.check(a,UUID.randomUUID(),check(d,goodScan(d)),fx.now));
+  var manual=new CheckInput(d.dose(),d.patient(),d.version(),"SYNTHETIC_MANUAL",null,new Coded(MedicationDoseOrderAdapter.FORMULARY_SYSTEM,peers.entry.toString()),DOSE,UNIT,ROUTE,"SCANNER_UNAVAILABLE");
+  peers.entryStatus="WITHDRAWN";refused("medication_withdrawn",()->nurse.check(a,UUID.randomUUID(),manual,fx.now));peers.entryStatus="APPROVED";
+  peers.down=true;refused("content_unavailable",()->nurse.check(a,UUID.randomUUID(),manual,fx.now));peers.down=false;
+  var ck=nurse.check(a,UUID.randomUUID(),manual,fx.now);
+  assertTrue(ck.witnessRequired());
+  refused("witness_required",()->nurse.administer(a,UUID.randomUUID(),give(d,ck),fx.now));
+  var second=m.nurse();
+  new DoseAdministrationJdbc(fx.scoped(second),m.on,noScanner).witness(second,UUID.randomUUID(),new WitnessInput(d.dose(),d.patient(),"ADMINISTRATION",ck.checkId()),fx.now);
+  assertEquals("ADMINISTERED",nurse.administer(a,UUID.randomUUID(),give(d,ck),fx.now).outcome());
+  assertEquals(1L,records(d.dose()));
+  // no content connection at all: as closed as before
+  var closed=DoseAdministrationPorts.configured(new MedicationDoseOrderAdapter(m08),Optional.empty(),Map.of(),UUID.randomUUID(),fx.tenant,clock);
+  var d2=dose();var manual2=new CheckInput(d2.dose(),d2.patient(),d2.version(),"SYNTHETIC_MANUAL",null,new Coded(MedicationDoseOrderAdapter.FORMULARY_SYSTEM,peers.entry.toString()),DOSE,UNIT,ROUTE,"SCANNER_UNAVAILABLE");
+  refused("content_unavailable",()->new DoseAdministrationJdbc(fx.scoped(a),m.on,closed).check(a,UUID.randomUUID(),manual2,fx.now));
  }
  @Test void approvedDowntimeLateEntryIsAvailableOnlyWithBothConnections()throws Exception{
   ready();setup();var d=dose();var a=m.nurse();

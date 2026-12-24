@@ -339,5 +339,14 @@
     "labelEn": "Where the hospital's server runs",
     "labelFr": "Emplacement du serveur de l’hôpital",
     "basis": "Medicuria is built for on-premises hospitals, so the drawn top bar says Online (Local). A server reached over the internet is HOSTED and says Online (V1156)."
+  },
+  {
+    "module": "M01", "scope": "facility", "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/clinical/patients/reception-settings", "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+    "screenId": "M01-S01", "permission": "m01:configure", "effect": "immediate", "state": "working", "clinical": false,
+    "key": "m01.reception.identityDocumentType", "type": "choice", "options": ["REQUIRED", "OPTIONAL"], "default": "REQUIRED",
+    "labelEn": "Type of identity document at registration",
+    "labelFr": "Type de pièce d’identité à l’enregistrement",
+    "basis": "Owner decision, 22 December 2026: the type is compulsory. No document presented is always a valid choice, so a person without papers is still registered and cared for. Emergency, mass casualty, unknown patient, newborn and import registrations are never refused for it (V1215)."
   }
 ]

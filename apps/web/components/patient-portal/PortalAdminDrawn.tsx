@@ -20,21 +20,21 @@ const L={
   reason:"Reason",discard:"Discard",send:"Send for approval",
   all:"All",search:"Search this list",sort:"Sort",asListed:"As listed",byName:"By name",nothing:"Nothing here.",export:"Export",printList:"Print list",
   loading:"Reading…",readFail:"Could not be read. This does not mean there is nothing.",close:"Close",save:"Record",
-  DONE:"Done",FAILED:"Failed",NOT_RECORDED:"Not recorded",
+  DONE:"Accepted",FAILED:"Refused",NOT_RECORDED:"Not recorded",
   SERVER_CHECK:"Server check",HOSPITAL_DETAILS:"Hospital details",FIRST_ADMINISTRATOR:"First administrator",SERVICES:"Services",BACKUP_TARGET:"Backup target",CERTIFICATE_NETWORK:"Certificate and network",RESTORE_TEST:"Restore test",
   needValue:"Enter the value or result.",needReason:"Give a reason (at least 3 characters).",noChange:"Nothing was changed.",sent:"Sent for approval. A second person must approve it.",
   recorded:"Step recorded.",pending:"Waiting for a second person",yours:"You asked for this; another person must approve it.",approve:"Approve",reject:"Reject",
-  rejectWhy:"Reason for rejecting",applied:"Change applied.",rejected:"Change rejected.",yes:"Yes",no:"No",fromDefault:"installation default"},
- fr:{installer:"Assistant d'installation",installerSub:"Étapes de mise en service d'un nouveau serveur d'hôpital.",step:"Étape",value:"Valeur ou résultat",state:"État",record:"Noter une étape",
-  portal:"Portail patient",portalSub:"Choisi à l'installation ; un changement exige une seconde personne.",open:"Portail ouvert aux patients",release:"Publier les résultats après",hours:"h",ask:"Les patients peuvent demander un rendez-vous",
+  rejectWhy:"Reason for rejecting",markChecked:"Mark checked",failed:"Failed",iChecked:"I have checked this",needChecked:"Tick \"I have checked this\" first.",failWhy:"Reason it failed",noNames:"Waiting screens never show names",locked:"Safety rule: cannot be changed.",applied:"Change applied.",rejected:"Change rejected.",yes:"Yes",no:"No",fromDefault:"installation default"},
+ fr:{installer:"Assistant d’installation",installerSub:"Étapes de mise en service.",step:"Étape",value:"Valeur ou résultat",state:"État",record:"Noter une étape",
+  portal:"Portail patient",portalSub:"Choisi à l'installation ; un changement exige une seconde personne.",open:"Portail ouvert",release:"Publier après",hours:"h",ask:"Demandes de rendez-vous",
   reason:"Motif",discard:"Annuler",send:"Envoyer pour approbation",
   all:"Tous",search:"Chercher",sort:"Trier",asListed:"Ordre initial",byName:"Par nom",nothing:"Rien ici.",export:"Exporter",printList:"Imprimer la liste",
   loading:"Lecture…",readFail:"Lecture impossible. Cela ne signifie pas qu’il n’y a rien.",close:"Fermer",save:"Noter",
-  DONE:"Fait",FAILED:"Échec",NOT_RECORDED:"Non noté",
-  SERVER_CHECK:"Contrôle du serveur",HOSPITAL_DETAILS:"Données de l'hôpital",FIRST_ADMINISTRATOR:"Premier administrateur",SERVICES:"Services",BACKUP_TARGET:"Emplacement de sauvegarde",CERTIFICATE_NETWORK:"Certificat et réseau",RESTORE_TEST:"Essai de restauration",
+  DONE:"Accepté",FAILED:"Refusé",NOT_RECORDED:"Non noté",
+  SERVER_CHECK:"Contrôle serveur",HOSPITAL_DETAILS:"Hôpital",FIRST_ADMINISTRATOR:"Administrateur",SERVICES:"Services",BACKUP_TARGET:"Sauvegarde",CERTIFICATE_NETWORK:"Certificat et réseau",RESTORE_TEST:"Essai de restauration",
   needValue:"Saisissez la valeur ou le résultat.",needReason:"Donnez un motif (au moins 3 caractères).",noChange:"Rien n’a été modifié.",sent:"Envoyé pour approbation. Une seconde personne doit l’approuver.",
   recorded:"Étape notée.",pending:"En attente d’une seconde personne",yours:"Vous l’avez demandé ; une autre personne doit l’approuver.",approve:"Approuver",reject:"Refuser",
-  rejectWhy:"Motif du refus",applied:"Changement appliqué.",rejected:"Changement refusé.",yes:"Oui",no:"Non",fromDefault:"valeur d'installation"}
+  rejectWhy:"Motif du refus",markChecked:"Vérifié",failed:"Échec",iChecked:"J’ai vérifié",needChecked:"Cochez d’abord « J’ai vérifié ».",failWhy:"Motif de l’échec",noNames:"Aucun nom sur les écrans",locked:"Règle de sécurité : non modifiable.",applied:"Changement appliqué.",rejected:"Changement refusé.",yes:"Oui",no:"Non",fromDefault:"valeur d'installation"}
 };
 export const installerWords=(lang:Lang)=>({name:L[lang].installer});
 export const portalSettingsWords=(lang:Lang)=>({name:L[lang].portal});
@@ -64,6 +64,21 @@ export function InstallerScreen({lang}:{lang:Lang}){
   if(!r.ok){setError(serverMessage(r.code,lang));return;}
   intent.done();setOpen(false);setValue("");setNote(w.recorded);void read.reload();
  };
+ // Drawn row actions on a step not yet recorded: "Mark checked" (value plus the "I have checked this"
+ // confirmation, recorded as Accepted) and "Failed" (a reason, recorded as Refused). Both use the same
+ // append-only installer log as "Record a step"; nothing is overwritten.
+ const [act,setAct]=useState<{step:StepCode;mode:"DONE"|"FAILED"}|null>(null);const [actText,setActText]=useState("");const [checked,setChecked]=useState(false);
+ const startAct=(stepCode:StepCode,mode:"DONE"|"FAILED")=>{setAct({step:stepCode,mode});setActText("");setChecked(false);setError("");setNote("");setOpen(false);};
+ const submitAct=async()=>{
+  if(!act)return;
+  if(act.mode==="DONE"&&!checked){setError(w.needChecked);return;}
+  if(act.mode==="DONE"&&!actText.trim()){setError(w.needValue);return;}
+  if(act.mode==="FAILED"&&actText.trim().length<3){setError(w.needReason);return;}
+  const body={stepCode:act.step,valueText:actText.trim(),state:act.mode};setBusy(true);setError("");
+  const r=await call("POST","admin/installer-steps",{body,key:intent.key(JSON.stringify(body))});setBusy(false);
+  if(!r.ok){setError(serverMessage(r.code,lang));return;}
+  intent.done();setAct(null);setNote(w.recorded);void read.reload();
+ };
  const rows=read.data??[];
  return <Dw20>
   <Head icon="rocket" title={w.installer} sub={w.installerSub} actions={<Btn primary icon="plus" label={w.record} onClick={()=>{setOpen(true);setNote("");}} disabled={read.phase!=="ready"}/>}/>
@@ -75,11 +90,16 @@ export function InstallerScreen({lang}:{lang:Lang}){
    <FormField label={w.value} required><input value={value} maxLength={500} onChange={e=>setValue(e.target.value)}/></FormField>
    <FormField label={w.state} required><select value={state} onChange={e=>setState(e.target.value as "DONE"|"FAILED")}><option value="DONE">{w.DONE}</option><option value="FAILED">{w.FAILED}</option></select></FormField>
   </DrawnForm></Card>}
+  {act&&<Card title={w[act.step]+" · "+(act.mode==="DONE"?w.markChecked:w.failed)}><DrawnForm okLabel={act.mode==="DONE"?w.markChecked:w.failed} onSubmit={()=>void submitAct()} error={error} busy={busy} closeLabel={w.close} onClose={()=>setAct(null)}>
+   <FormField label={act.mode==="DONE"?w.value:w.failWhy} required><input value={actText} maxLength={500} onChange={e=>setActText(e.target.value)}/></FormField>
+   {act.mode==="DONE"&&<label className="chk"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/> {w.iChecked}</label>}
+  </DrawnForm></Card>}
   <ListCard<StepRow> rows={rows} rowKey={r=>r.stepCode} text={r=>w[r.stepCode]} tableLabel={w.installer} exportName="installer"
    plain={r=>[w[r.stepCode],r.value??"",w[r.state]]} onPrint={()=>window.print()}
    t={{all:w.all,search:w.search,sort:w.sort,asListed:w.asListed,byName:w.byName,nothing:w.nothing,export:w.export,printList:w.printList}}
    columns={[{label:w.step,render:r=>w[r.stepCode]},{label:w.value,render:r=>r.value??""},
-    {label:w.state,render:r=><Pill tone={r.state==="DONE"?"ok":r.state==="FAILED"?"urg":"rou"}>{w[r.state]}</Pill>}]}/>
+    {label:w.state,render:r=><Pill tone={r.state==="DONE"?"ok":r.state==="FAILED"?"urg":"rou"}>{w[r.state]}</Pill>},
+    {label:"",render:r=>r.state==="NOT_RECORDED"?<><Btn icon="check" label={w.markChecked} disabled={busy} onClick={()=>startAct(r.stepCode,"DONE")}/> <Btn icon="x" label={w.failed} disabled={busy} onClick={()=>startAct(r.stepCode,"FAILED")}/></>:null}]}/>
  </Dw20>;
 }
 
@@ -131,6 +151,9 @@ export function PortalSettingsScreen({lang}:{lang:Lang}){
     <label className="chk"><input type="checkbox" disabled={!ready||busy} checked={openP} onChange={e=>setOpenP(e.target.checked)}/> {w.open}</label>
     <label><span>{w.release} ({w.hours})</span><input type="number" min={0} max={720} step={1} disabled={!ready||busy} value={hours} onChange={e=>setHours(e.target.value)}/></label>
     <label className="chk"><input type="checkbox" disabled={!ready||busy} checked={ask} onChange={e=>setAsk(e.target.checked)}/> {w.ask}</label>
+    {/* Drawn fourth row: a locked safety rule, not a setting. Waiting screens show queue numbers only, never patient names. */}
+    <label className="chk"><input type="checkbox" checked disabled readOnly aria-describedby="m18-no-names-lock"/> {w.noNames}</label>
+    <small id="m18-no-names-lock">{w.locked}</small>
     <label><span>{w.reason}</span><input disabled={!ready||busy} value={reason} maxLength={500} onChange={e=>setReason(e.target.value)}/></label>
     {error&&<p role="alert">{error}</p>}
     <div className="cx-row"><Btn icon="arrow-back-up" label={w.discard} disabled={!ready||busy} onClick={reset}/><Btn primary type="submit" icon="check" label={w.send} disabled={!ready} busy={busy}/></div>
@@ -150,13 +173,13 @@ export function PortalSettingsScreen({lang}:{lang:Lang}){
 /* ---------- Portal invitations (drawing 20, administrator): the drawn register over the portal accounts the staff desk already keeps.
    Inviting, the identity check and opening stay in the Portal accounts workflow (each step by a different person); this page lists them as drawn. ---------- */
 const INV={
- en:{title:"Portal invitations",sub:"Patients invited to the portal and where each invitation stands.",invite:"Invite a patient",send:"Send the invitation",open:"Open",
+ en:{title:"Portal invitations",sub:"Invited, verified, active, suspended or closed.",invite:"Invite a patient",send:"Send the invitation",open:"Open",
   record:"Patient record",phone:"Telephone",checked:"Identity checked with",state:"State",notRecorded:"Not recorded",noName:"Name not available",
-  New:"New",Active:"Active",Suspended:"Suspended",Closed:"Closed",loading:"Loading the invitations…",fail:"The portal accounts could not be read.",
+  New:"New",Active:"Active",Suspended:"Held",Closed:"Closed",loading:"Loading the invitations…",fail:"The portal accounts could not be read.",
   phoneWhy:"The portal account does not return the patient's telephone or the identity reference yet; they show as Not recorded.",nothing:"No invitation yet."},
- fr:{title:"Invitations portail",sub:"Patients invités sur le portail et état de chaque invitation.",invite:"Inviter un patient",send:"Envoyer l’invitation",open:"Ouvrir",
-  record:"Dossier patient",phone:"Téléphone",checked:"Identité vérifiée avec",state:"État",notRecorded:"Non renseigné",noName:"Nom indisponible",
-  New:"Nouvelle",Active:"Active",Suspended:"Suspendue",Closed:"Fermée",loading:"Chargement des invitations…",fail:"Les comptes du portail n’ont pas pu être lus.",
+ fr:{title:"Invitations portail",sub:"Invité, vérifié, actif, suspendu, clos.",invite:"Inviter",send:"Envoyer",open:"Ouvrir",
+  record:"Dossier",phone:"Téléphone",checked:"Identité vérifiée",state:"État",notRecorded:"Non renseigné",noName:"Nom indisponible",
+  New:"Nouveau",Active:"Actif",Suspended:"Retenu",Closed:"Clos",loading:"Chargement des invitations…",fail:"Les comptes du portail n’ont pas pu être lus.",
   phoneWhy:"Le compte portail ne renvoie pas encore le téléphone du patient ni la référence d’identité ; ils s’affichent Non renseigné.",nothing:"Aucune invitation pour l’instant."},
 } as const;
 const invState=(st:string):"New"|"Active"|"Suspended"|"Closed"=>st==="ACTIVE"?"Active":st==="SUSPENDED"?"Suspended":st==="CLOSED"?"Closed":"New";

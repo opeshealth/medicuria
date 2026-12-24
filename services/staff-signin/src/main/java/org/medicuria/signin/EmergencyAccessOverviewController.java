@@ -39,6 +39,8 @@ class EmergencyAccessOverviewController {
   /** Plain JSON writer for maps, lists, strings, numbers, booleans and null (the service carries no JSON library). */
   static String json(Object o) {
     if (o == null) return "null";
+    // JSON already written by PostgreSQL (jsonb::text, the drawing-15 settings changes): passed through as it is.
+    if (o instanceof AdminSettingsStore.RawJson raw) return raw.text();
     if (o instanceof Boolean || o instanceof Number) return String.valueOf(o);
     if (o instanceof Map<?, ?> m) {
       var b = new StringBuilder("{");

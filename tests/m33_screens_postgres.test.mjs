@@ -244,7 +244,8 @@ test("S06 every active session stays listed and revocable behind more than 200 n
 
 test("S07/G-S09 break-glass: request needs acknowledgement+eligible perms; review by different reviewer after end; final",async()=>{
  const g=randomUUID();
- const body={permissions:["patient.summary.read"],reason:"cardiac arrest, ward lead unreachable",acknowledged:true};
+ const body={permissions:["patient.summary.read"],reason:"cardiac arrest, ward lead unreachable",resourceRef:"patient:"+randomUUID(),acknowledged:true};
+ assert.equal((await call(id(nurse),"POST",["break-glass"],{body:{...body,resourceRef:"ward 3"},key:g})).body.error,"patient_required");
  assert.deepEqual((await call(id(nurse),"GET",["break-glass-eligible"])).body.items,["patient.summary.read"]);
  assert.equal((await call(id(nurse),"POST",["break-glass"],{body:{...body,acknowledged:false},key:g})).status,422);
  assert.equal((await call(id(nurse),"POST",["break-glass"],{body:{...body,actorId:bgRev},key:g})).status,400,"actor is never supplied by the body");
@@ -346,7 +347,7 @@ test("every list read needs a fitting authority of the signed-in person, read fr
  assert.deepEqual((await call(id(requester),"GET",["break-glass"])).body.items,[],"the nurse's grant is not theirs to read");
  const g=randomUUID();
  assert.equal((await call(id(requester),"POST",["break-glass"],{key:g,
-  body:{permissions:["patient.summary.read"],reason:"synthetic emergency, own grant only",acknowledged:true}})).status,201);
+  body:{permissions:["patient.summary.read"],reason:"synthetic emergency, own grant only",resourceRef:"patient:"+randomUUID(),acknowledged:true}})).status,201);
  const own=(await call(id(requester),"GET",["break-glass"])).body.items;
  assert.deepEqual(own.map(x=>[x.grant_id,x.actor_id]),[[g,requester]]);
  assert.equal((await call(id(bgRev),"GET",["break-glass"])).body.items.length,2,"the reviewer still reads the whole queue");

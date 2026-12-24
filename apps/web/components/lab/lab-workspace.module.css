@@ -1,8 +1,7 @@
-/* Laboratory screens. Flat surfaces, 1px borders, tokens from app/globals.css only (docs/ui/UI_RULES.md, section 4). */
+/* The laboratory's lists outside the drawing (awaited results, printed worklist) and the blood bank. Flat surfaces, 1px borders, tokens from app/globals.css only (docs/ui/UI_RULES.md, section 4). */
 .root{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);width:100%;max-width:var(--content-dashboard-max);min-width:0;margin-inline:0;color:var(--text);font-size:var(--type-body);line-height:var(--lh-body);overflow-wrap:anywhere}
 .head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3) var(--space-5)}
 .head h1{margin:0}
-.headActions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .lang{display:flex;align-items:center;gap:var(--space-2);font-size:var(--type-label);font-weight:var(--weight-label)}
 .lang select{min-height:var(--control-height);padding:0 var(--space-3);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--text)}
 .work{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);min-width:0;margin:0;padding:0;border:0}
@@ -18,7 +17,7 @@
 .primary:hover{background:var(--action-hover);border-color:var(--action-hover)}
 .primary svg,.secondary svg,.danger svg,.quiet svg{flex:none;width:var(--icon-md);height:var(--icon-md);fill:none}
 .primary:disabled,.secondary:disabled,.danger:disabled,.quiet:disabled{background:var(--disabled-bg);border-color:var(--border);color:var(--disabled-text);cursor:not-allowed}
-.primary:focus-visible,.secondary:focus-visible,.danger:focus-visible,.quiet:focus-visible,.cellInput:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.primary:focus-visible,.secondary:focus-visible,.danger:focus-visible,.quiet:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .rowActions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 
 /* Messages after an action stay in view while the form is scrolled. */
@@ -34,64 +33,10 @@
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:var(--space-3) var(--space-5);margin:0}
 .facts dt{color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600}
 .facts dd{margin:0}
-.waited{display:block;color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper)}
 .accession{font-variant-numeric:tabular-nums;font-weight:600}
 
-/* Result entry grid: inputs sit inside the table cell, labelled by their column and row. */
-.cell{display:grid;gap:var(--space-1);min-width:8rem}
-.cellInput{width:100%;min-width:0;min-height:var(--control-height);padding:0 var(--space-3);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font-size:var(--type-body)}
-.cellInput[aria-invalid="true"]{border-color:var(--danger)}
-.cellError{color:var(--danger);font-size:var(--type-helper);line-height:var(--lh-helper)}
-.value{font-variant-numeric:tabular-nums;font-weight:600}
-
 @media(max-width:767px){
- .root{}
- .primary,.secondary,.danger,.quiet,.cellInput,.lang select{min-height:var(--control-height-touch)}
+ .primary,.secondary,.danger,.quiet,.lang select{min-height:var(--control-height-touch)}
  .rowActions>*{flex:1 1 auto}
 }
-@media print{.messages,.notice,.headActions{display:none}}
-
-/* The patient's laboratory page (owner request 2026-12-09): the queue opens the patient in place, on the order's next step. */
-.patientLink{display:inline-flex;align-items:center;gap:var(--space-2);min-height:44px;padding:0;border:0;background:none;color:var(--navy);font:inherit;font-weight:600;text-align:start;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
-.patientLink svg{flex:none;width:var(--icon-md);height:var(--icon-md);fill:none}
-.patientLink:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.stepBar{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0;padding:0;list-style:none}
-.stepBar li{display:inline-flex;align-items:center;gap:var(--space-2);min-height:32px;padding:0 var(--space-3);border:1px solid var(--border);border-radius:var(--radius-control);color:var(--muted);font-size:var(--type-label)}
-.stepBar li[aria-current="step"]{border-color:var(--navy);color:var(--navy);font-weight:600}
-.stepBar li[data-done]{color:var(--text)}
-.stepBar svg{flex:none;width:var(--icon-sm);height:var(--icon-sm);fill:none}
-.callBar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);margin:0}
-.callBar p{margin:0;flex:1 1 16rem}
-/* The heading of a task opened in place of its list: brought to the top on opening and focused (tabIndex -1), with a visible focus ring for keyboard users. */
-.taskHeading{margin:0;font-size:var(--type-section-title);line-height:var(--lh-section-title);overflow-wrap:anywhere;scroll-margin-block-start:var(--space-4)}
-.taskHeading:focus{outline:none}
-.taskHeading:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-
-/* The owner's laboratory drawing (13 Dec 2026), copied rule for rule: the page title (.page h2) and the line under it (.sub), the step
-   chips above a list (.bar .chip), the six-step flow (.steps) and the critical reminder (.w.r). Every colour is the drawing's own and
-   equals a shared token. */
-.drawnHead{display:grid;gap:0;min-width:0}
-.head .drawnHead h1{font-size:22px;line-height:normal;margin:0 0 4px}
-.drawnSub{margin:0;color:var(--muted);font-size:13px}
-.drawnSteps{display:flex;gap:4px;margin:0;padding:0;list-style:none}
-.drawnSteps li{flex:1;min-width:0;border-top:4px solid var(--border);padding-top:5px;font-size:11px;color:var(--muted);font-weight:600}
-.drawnSteps li[data-state="done"]{border-color:var(--success);color:var(--success)}
-.drawnSteps li[data-state="now"]{border-color:var(--navy);color:var(--navy)}
-.drawnWarn{display:flex;gap:9px;align-items:center;margin:0;border-radius:8px;padding:10px 12px;font-size:13px;background:var(--danger-bg);color:var(--danger)}
-.drawnWarn svg{flex:none;width:16px;height:16px;fill:none}
-.stack div.drawnBar{gap:8px;border-bottom:0;padding-bottom:0;align-items:center}
-/* The drawn chip row: chips on the left, the page's buttons at its right end (Scan and Register sample, Print worklist). */
-.drawnRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.drawnRow>div.drawnBar{flex:1 1 auto;min-width:0}
-.drawnTools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}
-.drawnBar [role="tab"]{height:32px;min-height:0;padding:0 14px;border:1px solid var(--border-strong);border-radius:7px;background:var(--surface);color:var(--text);font-size:12.5px;line-height:normal;font-weight:600;gap:4px;white-space:nowrap}
-.drawnBar [role="tab"]:hover{border-color:var(--border-strong);background:var(--surface);filter:brightness(.95)}
-.drawnBar [role="tab"][aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
-/* The count reads "(n)" after the step's name, as drawn; an urgent count keeps the danger colour on an unselected chip. */
-.drawnBar [role="tab"] span+span{min-width:0;height:auto;padding:0;border-radius:0;background:none;color:inherit;font:inherit}
-.drawnBar [role="tab"] span+span::before{content:"("}
-.drawnBar [role="tab"] span+span::after{content:")"}
-.drawnBar [role="tab"][aria-selected="false"] span+span[data-urgent="true"]{color:var(--danger)}
-.drawnBar [role="tab"][aria-selected="true"] span+span[data-urgent="true"]{background:none;color:inherit}
-@media(max-width:767px),(pointer:coarse){.drawnBar [role="tab"]{height:auto;min-height:48px;white-space:normal}.drawnSteps{flex-wrap:wrap}.drawnSteps li{flex:1 1 30%}}
-@media(forced-colors:active){.drawnBar [role="tab"][aria-selected="true"]{border:2px solid Highlight}.drawnSteps li[data-state="now"]{border-top-color:Highlight}}
+@media print{.messages,.notice{display:none}}

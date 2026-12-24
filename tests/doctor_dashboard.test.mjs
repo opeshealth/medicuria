@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
+import {dynamicSync} from "./fixtures/next_dynamic_sync.mjs";
 import {fileURLToPath,pathToFileURL} from "node:url";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const appRequire=createRequire(path.join(root,"apps/web/package.json"));
@@ -17,19 +18,21 @@ function load(relative){
  const module={exports:{}};cache.set(file,module);
  const out=ts.transpileModule(readFileSync(file,"utf8"),{fileName:file,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const from=createRequire(file);
- new Function("require","module","exports",out)(name=>{
+ const localRequire=name=>{
+  if(name==="next/dynamic")return dynamicSync(React,localRequire);
   if(name==="react"||name.startsWith("react/"))return appRequire(name);
   if(name==="next/navigation")return {useRouter:()=>({push(){throw Error("Navigation during static rendering");}})};
   if(name==="next/link")return {__esModule:true,default:({children,...p})=>React.createElement("a",p,children)};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   if(name.endsWith("dashboards/doctor.mjs"))return doc;
-  if(name.includes("facility-profile"))return {useFacilityProfile(){return {values:{},timeZone:"Africa/Douala"};},showTime:v=>"04/12/2026 "+new Date(v).toISOString().slice(11,16)};
+  if(name.includes("facility-profile"))return {useFacilityProfile(){return {values:{},timeZone:"Africa/Douala"};},showTime:v=>"04/12/2026 "+new Date(v).toISOString().slice(11,16),homeTime:v=>"04/12/2026 "+new Date(v).toISOString().slice(11,16)};
   if(name.startsWith(".")&&!path.extname(name)){
    const t=path.resolve(path.dirname(file),name),base=existsSync(t+".ts")||existsSync(t+".tsx")?t:path.join(t,"index");
    return load(path.relative(root,base+(existsSync(base+".ts")?".ts":".tsx")));
   }
   return from(name);
- },module,module.exports);return module.exports;
+ };
+ new Function("require","module","exports",out)(localRequire,module,module.exports);return module.exports;
 }
 const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 const NOW=new Date("2026-12-04T12:00:00Z");
@@ -89,6 +92,20 @@ test("reads are gated on server-derived module status",()=>{
  assert.deepEqual(doc.quickActions({M14:"unavailable",M05:"available"},"M14").map(a=>a.id),["note"],"a module the session cannot open adds no action");
  assert.deepEqual(doc.quickActions({M16:"check"},"M16").map(a=>a.id+":"+a.screen),["referral:M16-S01","prepareReferral:M16-S02","handoverReview:M16-S04"],"the handover screen is offered once, not twice");
  assert.deepEqual(doc.quickActions({M17:"available"},"M17"),[],"the specialty home gains no action unless the laboratory results screen may be opened");
+});
+
+test("each page reads only the lists it draws, and the home names only the results it shows",()=>{
+ const every=Object.fromEntries(["M02","M03","M04","M05","M06","M08","M11","M12","M14","M16"].map(m=>[m,"available"]));
+ const ids=view=>doc.viewSources(every,view).map(s=>s.id).sort();
+ assert.deepEqual(ids("home"),["alerts","clinic","imagingResults","labCritical","labResults","medication","referrals","triage"]);
+ assert.deepEqual(ids("notes"),["notes"]);
+ assert.deepEqual(ids(),doc.selectSources(every).map(s=>s.id).sort(),"the full worklists read every list");
+ assert.deepEqual(doc.viewSources({},"home"),[],"a module the session cannot open is never read");
+ // Every urgent line of the home still has its list behind it.
+ const data={labCritical:[1,2,3].map(n=>({id:id(n),patientId:id(n),status:"OPEN",critical:true,at:"2026-12-04T0"+n+":00:00Z"})),labResults:[4,5,6].map(n=>({id:id(n),patientId:id(n),critical:false,at:"2026-12-04T0"+n+":00:00Z"})),
+  clinic:[{patientId:id(9)}],triage:[{patientId:id(8)}]};
+ assert.deepEqual(doc.patientsToName(doc.homePatients(data)),[id(1),id(2),id(4),id(5)]);
+ assert.deepEqual(doc.readyOnHome({labCritical:data.labCritical}).map(r=>r.id),[id(1),id(2)],"with only critical results the card shows those");
 });
 
 test("parsers accept the documented contracts and refuse anything else (shown as unavailable, never empty)",()=>{
@@ -172,12 +189,13 @@ test("renders real rows with names, location, stay, flags and canonical links; f
  const html=render("en"),rows=lists("en");
  assert.match(html,/data-doctor-dashboard/);
  assert.match(html,/Synthetic Patient One/);assert.match(rows,/MED-A · Bed 12/);assert.match(rows,/3 d/);assert.match(rows,/High-risk allergy/);
- assert.match(rows,/Name not available/,"a refused name read shows the reference only");assert.match(rows,/Ref\. 00000000/);
+ assert.match(rows,/Name not available/,"a refused name read shows no piece of the reference");assert.doesNotMatch(rows,/Ref\. 00000000/);
  // The drawn "Results ready" card shows one line; with only a critical result it is that one, said as drawn.
  assert.match(html,/data-doctor-panel="results"[\s\S]*?Laboratory result \(critical\)/);
  // One critical alert for critical results, naming the first patient, with "Review result".
  assert.equal((html.match(/data-critical-alert=/g)||[]).length,1);
- assert.match(html,/1 critical result awaiting review/);assert.match(html,/Synthetic Patient One – Laboratory result \(critical\) requires your review\./);
+ assert.match(html,/1 critical result awaiting review/);// As drawn, the alert names the patient with the record number, or says there is none: never the name alone.
+ assert.match(html,/Synthetic Patient One \([^()]+\) – Laboratory result \(critical\) requires your review\./);
  assert.match(html,/class="criticalAction" href="\/workforce\/laboratory\/critical-result-acknowledgement">Review result/);
  // 2026-12-08: the patient lists are tabs of one card; only the open tab's rows are rendered (the surgeon test below opens the
  // theatre list). Each closed tab shows its count, and a list that could not be read shows no count rather than a zero.
@@ -225,7 +243,7 @@ test("French render and persona ordering",()=>{
  assert.match(attention(render("en")),/data-home-failed[\s\S]*Could not be loaded\.[\s\S]*data-home-retry[^>]*>.*Try again/,"the failed medication read keeps the panel honest");
  assert.doesNotMatch(attention(render("en")),/Nothing else needs your attention/);
  const calm=render("en",fixture({phases:{labCritical:"empty",medication:"empty",reassessment:"empty"},data:{labCritical:[],medication:[],reassessment:[]}}));
- assert.match(attention(calm),/Nothing else needs your attention in the lists that could be read\./);assert.doesNotMatch(attention(calm),/data-home-failed/);
+ assert.match(attention(calm),/data-home-skeleton/,"until the returned work has answered the card says it is reading (tests/doctor_home_queue_first.test.mjs)");assert.doesNotMatch(attention(calm),/Nothing else needs/);assert.doesNotMatch(attention(calm),/data-home-failed/);
  assert.doesNotMatch(calm,/data-doctor-urgent|data-critical-alert=/,"no critical result, no failed critical read: no alert");
  const critDown=render("en",fixture({phases:{labCritical:"unavailable"},data:{labCritical:[]}}));
  assert.match(critDown.slice(critDown.indexOf("data-doctor-urgent")),/^[^]*?data-home-failed/,"a failed critical-results read is said where the alert would be");
@@ -336,7 +354,7 @@ test("FINAL drawing: top line, day button in the queue head, View all, charts an
   assert.ok(has(attention,'class="item itemUrgent"',"Synthetic Patient One",t.criticalLabWhat,t.reviewRequired),"the critical result's patient leads Needs attention, as drawn");
   assert.equal((html.match(new RegExp(">"+t.viewAll+"<","g"))||[]).length,3,"View all on the three cards");
   assert.match(html.slice(html.indexOf('id="doctor-followups"')),/^[^]*?href="\/workforce\/appointments\/waitlist-and-rescheduling"/,"Follow-ups View all opens the drawn menu's follow-ups page");
-  assert.match(html.slice(html.indexOf('id="doctor-attention"')),/^[^]*?href="\/workforce\/admissions\/encounter-worklist\?list=needs"/,"Needs attention View all opens Patients to attend");
+  assert.match(html.slice(html.indexOf('id="doctor-attention"')),/^[^]*?class="cardHead"[^]*?<a href="\/workforce\/laboratory\/critical-result-acknowledgement" class="sm viewAll"/,"Needs attention View all opens the results to review, as drawn (Results inbox)");
   assert.match(html,/data-chart="hours" data-phase="(?:ready|empty|loading|off|denied|unavailable|login)"/,"Patients by hour today follows the clinic read");assert.match(html,/data-chart="orders" data-phase="loading"/,"Today's orders is read: reading first, never a zero");
   assert.doesNotMatch(html,/data-kind="unavailable"/,"no yellow banner on the drawn home");
   const ring=html.slice(html.indexOf('data-chart="acuity"'),html.indexOf('data-chart="orders"'));

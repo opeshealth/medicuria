@@ -45,6 +45,7 @@ paths:
                 usualAdultDose: {type: [string, 'null'], maxLength: 400}
                 caution: {type: [string, 'null'], maxLength: 600}
                 reorderLevel: {type: [string, 'null'], pattern: '^[0-9]+(\.[0-9]+)?$'}
+                medicineClass: {type: [string, 'null'], minLength: 2, maxLength: 80, description: 'medicine group, for reports and counts by group'}
                 source: {type: string, minLength: 3, maxLength: 300}
       responses:
         '201': {description: Proposed}
@@ -73,10 +74,44 @@ paths:
       responses:
         '201': {description: Proposed}
         '409': {description: relation_already_listed}
+  /api/v1/pharmacy/medicine-reference/active:
+    get:
+      operationId: listActiveMedicineReference
+      description: The approved reference of every medicine and the approved advice of every interacting pair, in one read (pharmacy.read).
+      responses:
+        '200':
+          description: Active references and interactions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [references, interactions]
+                properties:
+                  references:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        productCode: {type: string}
+                        strength: {type: [string, 'null']}
+                        usualAdultDose: {type: [string, 'null']}
+                        caution: {type: [string, 'null']}
+                        reorderLevel: {type: [string, 'null']}
+                        medicineClass: {type: [string, 'null']}
+                  interactions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        productCode: {type: string}
+                        otherCode: {type: string}
+                        severity: {type: string, enum: [MAJOR, MODERATE, MINOR]}
+                        action: {type: [string, 'null']}
+                        advice: {type: [string, 'null']}
   /api/v1/pharmacy/medicine-reference/pending:
     get:
       operationId: listPendingMedicineReference
-      responses: {'200': {description: 'Proposals waiting for a second person: {references, relations}'}}
+      responses: {'200': {description: 'Every proposal waiting for a second person: {references, relations}; above 10,000 it answers 409 list_too_long'}}
   /api/v1/pharmacy/medicine-reference/{id}/decision:
     post:
       operationId: decideMedicineReference
@@ -122,6 +157,7 @@ components:
         usualAdultDose: {type: [string, 'null']}
         caution: {type: [string, 'null']}
         reorderLevel: {type: [number, 'null']}
+        medicineClass: {type: [string, 'null']}
         source: {type: string}
         status: {type: string, enum: [PROPOSED, ACTIVE]}
         proposedBy: {type: string, format: uuid}

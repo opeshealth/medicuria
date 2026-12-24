@@ -133,7 +133,12 @@ const SELECTORS = {
   // Doctor: the visit
   visit: { owner: F.visit, css: '[data-real-screen-id="M05-S01"]' },
   visitReady: { owner: F.visit, css: '[data-visit-status="ready"]' },
-  visitFinish: { owner: F.visit, role: "button", name: /^(Finish consultation|Terminer la consultation)$/ },
+  visitFinish: { owner: F.visit, role: "button", name: /^(Sign and finish|Signer et terminer)$/ },
+  // "Before you finish": the tests of the visit and open critical results come first; Continue opens the confirmation.
+  finishGate: { owner: F.visit, css: "[data-finish-gates]" },
+  finishNoTests: { owner: F.visit, role: "checkbox", name: /^(No tests needed|Aucun examen nécessaire)$/ },
+  finishSignNote: { owner: F.visit, css: 'input[type="checkbox"][data-sign-note]' },
+  finishGateContinue: { owner: F.visit, role: "button", name: /^(Continue|Continuer)$/ },
   visitFinishConfirm: { owner: F.visit, role: "button", name: /^(Finish and return to the queue|Terminer et revenir à la file)$/ },
   ownConsultations: { owner: F.own, css: "[data-own-consultations]" },
   ownResume: { owner: F.own, role: "button", name: /^(Resume consultation|Reprendre la consultation): / },
@@ -141,9 +146,11 @@ const SELECTORS = {
   chart: { owner: F.chart, css: "section.cvw" },
   chartWriteNote: { owner: F.chart, css: 'button[data-open-drawer="note"]' },
   chartNoteTitles: { owner: F.chart, css: ".cvw-note-title" },
+  chartFullRecord: { owner: F.chart, css: "[data-patient-summary-card] button[aria-expanded]" },
+  chartBack: { owner: F.chart, css: "[data-back-consultation]" },
   chartNotesTab: { owner: F.chart, role: "tab", name: /^(Notes and diagnoses|Notes et diagnostics)/ },
   noteTitle: { owner: F.drawers, role: "textbox", name: /^(Note title|Titre de la note)/ },
-  noteSubjective: { owner: F.drawers, role: "textbox", name: /^(Subjective|Subjectif)\b/ },
+  noteSubjective: { owner: F.drawers, css: '[data-clinical-drawer="note"] textarea' },
   noteSave: { owner: F.drawers, role: "button", name: /^(Save SOAP Note|Enregistrer la note SOAP)$/ },
   noteSaved: { owner: F.drawers, css: '[role="status"]', text: /(Note saved as a draft in the patient's chart\.|Note enregistrée comme brouillon dans le dossier du patient\.)/ },
 };
@@ -391,7 +398,11 @@ const inFlight = new WeakMap();
 function watch(page, persona) {
   const open = new Map();
   inFlight.set(page, open);
-  page.on("request", r => open.set(r, Date.now()));
+  // A new document ends what the one before it had asked, and the browser reports neither an end nor a failure for all of it (run job 51438672271:
+  // two bed reads of an earlier page were told as open for 40 s). They are taken off once the new document is there.
+  let left = 0;
+  page.on("request", r => { const at = Date.now(); if (r.isNavigationRequest() && r.frame() === page.mainFrame()) left = at; open.set(r, at); });
+  page.on("domcontentloaded", () => { for (const [r, at] of open) if (at < left) open.delete(r); });
   page.on("requestfinished", r => open.delete(r));
   const notes = [], add = s => { notes.push(s); if (notes.length > 30) notes.shift(); };
   const short = u => { try { const x = new URL(u); return x.pathname + (x.search ? "?…" : ""); } catch { return String(u).slice(0, 80); } };
@@ -695,7 +706,7 @@ async function ensureDirective(patientId) {
 
       // The registrar registers three NEW patients and records the arrival of all four.
       for (const p of [B, C, D]) {
-        const r = await api(registrar.page, "POST", "/api/registry/proxy/register", { commandId: uuid(), legalName: p.name, dateOfBirth: "1990-01-01", estimatedAgeYears: null, birthInformation: "KNOWN", language: "en", administrativeSex: "female", duplicateReviewCleared: true });
+        const r = await api(registrar.page, "POST", "/api/registry/proxy/register", { commandId: uuid(), legalName: p.name, dateOfBirth: "1990-01-01", estimatedAgeYears: null, birthInformation: "KNOWN", language: "en", administrativeSex: "female", duplicateReviewCleared: true, identityDocumentType: "NONE" });
         must(r.status === 201 && IS_UUID.test(r.json?.patientId || ""), `registering ${p.label} answered ${r.status} ${codeOf(r)}`);
         p.id = r.json.patientId;
       }
@@ -924,7 +935,7 @@ async function ensureDirective(patientId) {
       const commands = `/api/clinical/longitudinal/${A.id}/${ui.encounterA}/commands`, answers = [], collect = r => { if (isPost(r, commands)) answers.push(r); };
       await el(page, "chartWriteNote").first().click();
       await el(page, "noteTitle").fill(title);
-      await el(page, "noteSubjective").fill(text);
+      await el(page, "noteSubjective").first().fill(text);
       page.on("response", collect);
       await el(page, "noteSave").click();
       await el(page, "noteSaved").first().waitFor({ state: "visible", timeout: 45000 });
@@ -943,12 +954,15 @@ async function ensureDirective(patientId) {
       }, { timeout: 45000, interval: 1000 });
       await el(fresh, "visitReady").first().waitFor({ state: "attached", timeout: 45000 });
       await seenName(fresh, A.name);
-      // The chart opens on its first tab; the notes of the visit are under "Notes and diagnoses", whose count already says one is there.
+      // The consultation opens on its one page; the chart with its tabs is under "Full record". The notes of the visit are under "Notes and diagnoses", whose count already says one is there.
+      await el(fresh, "chartFullRecord").first().click();
       const notesTab = el(fresh, "chartNotesTab").first();
       await notesTab.waitFor({ state: "visible", timeout: 30000 });
-      must(/\b1\b/.test(await notesTab.innerText()), `the "Notes and diagnoses" tab does not count the saved note: ${await notesTab.innerText()}`);
+      // The notes are read after the page is drawn: wait for the count, and refuse any other number.
+      await until(`the "Notes and diagnoses" tab to count the saved note`, async () => /\b1\b/.test(await notesTab.innerText()), { timeout: 30000, interval: 500 });
       await notesTab.click();
       await el(fresh, "chartNoteTitles").filter({ hasText: title }).first().waitFor({ state: "visible", timeout: 30000 });
+      await el(fresh, "chartBack").first().click();
       await el(fresh, "visitFinish").first().waitFor({ state: "visible", timeout: 20000 });
       const index = (await get(fresh, `/api/clinical/longitudinal/${A.id}/${ui.encounterA}/note-index`, "note index")).data.notes;
       const stored = index.find(n => n.title === title);
@@ -966,6 +980,14 @@ async function ensureDirective(patientId) {
       const during = await send(point.other.pointId);
       must(during.status === 409 && codeOf(during) === "in_consultation", `sending the patient to another point during the consultation answered ${during.status} ${codeOf(during)}, expected 409 in_consultation`);
       await el(page, "visitFinish").first().click();
+      // No test was ordered in this journey: Continue stays closed until the doctor says that none is needed.
+      const gate = el(page, "finishGate"), noTests = el(gate, "finishNoTests"), signNote = el(gate, "finishSignNote");
+      await noTests.waitFor({ state: "visible", timeout: 30000 });
+      must(await el(gate, "finishGateContinue").isDisabled(), "the consultation could be finished before the question about tests was answered");
+      // The other question of the drawn "Sign and finish": the doctor's own note is signed at the end, ticked until the doctor says otherwise.
+      must(!(await noTests.isChecked()) && await signNote.isChecked(), "before the doctor answers, \"No tests needed\" must be empty and \"Sign my note when I finish\" ticked");
+      await noTests.check();
+      await el(gate, "finishGateContinue").click();
       const [finished] = await Promise.all([
         page.waitForResponse(r => isPost(r, `/api/clinical/triage/consultation/queue/${ui.entryA.entryId}`) && actionOf(r).action === "COMPLETE", { timeout: 30000 }),
         el(el(page, "dialog"), "visitFinishConfirm").click()]);
@@ -974,6 +996,8 @@ async function ensureDirective(patientId) {
       await el(page, "doctorQueue").waitFor({ state: "visible", timeout: 30000 });
       must(await el(page, "doctorRow").filter({ hasText: new RegExp(escapeRe(A.name)) }).count() === 0, "the finished patient is still listed on the doctor's screen");
       for (const q of ["", "?pointId=" + point.general.pointId, "?pointId=" + point.emergency.pointId]) must(ticketsOf(await queueOf(page, q), A.id).length === 0, `the finished patient is still in a queue (${q || "all my points"})`);
+      const signed = (await get(page, `/api/clinical/longitudinal/${A.id}/${ui.encounterA}/note-index`, "note index")).data.notes.find(n => n.id === ui.note);
+      must(signed && signed.status === "SIGNED", `the note is ${signed?.status ?? "gone"} after "Sign and finish", expected SIGNED`);
       const inProgress = await queueOf(page, "?scope=mine-in-consultation");
       must(inProgress.length === 0, `the doctor still has ${inProgress.length} consultation(s) in progress`);
       const after = await send(point.general.pointId);

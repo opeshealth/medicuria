@@ -48,6 +48,9 @@ export async function forgetGateScan(slot: string): Promise<void> {
   if (index.includes(slot)) await SecureStore.setItemAsync(INDEX, JSON.stringify(index.filter((x) => x !== slot)), OPTIONS);
 }
 
+/** How many scans still wait for a confirmation. Asked at sign-out, so that none disappears without a word. */
+export async function countGateScans(): Promise<number> { return native ? (await readIndex().catch(() => [] as string[])).length : 0; }
+
 /** Removes every saved scan on this handset. `extra` covers the slot of the current session in case it predates the index. */
 export async function clearAllGateScans(extra?: string | null): Promise<void> {
   generation++;

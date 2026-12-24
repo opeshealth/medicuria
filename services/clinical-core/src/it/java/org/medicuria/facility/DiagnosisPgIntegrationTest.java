@@ -52,10 +52,26 @@ final class DiagnosisPgIntegrationTest {
   assertEquals(1L,count("SELECT count(*) FROM encounter_diagnoses WHERE encounter_id=?",enc),"refusals left nothing behind");
  }
 
+ @Test void aPatientsDiagnosesInForceAreReadOverEveryVisit()throws Exception{
+  ready();fixtures();var a=who();var s=svc(a);UUID p=patient(),old=UUID.randomUUID(),today=UUID.randomUUID(),other=patient();
+  s.record(a,UUID.randomUUID(),old,p,dx("E11.9","CONFIRMED","PRIMARY"),now.minus(Duration.ofDays(400)));
+  s.record(a,UUID.randomUUID(),old,p,dx("A90","RULED_OUT","SECONDARY"),now.minus(Duration.ofDays(400)));
+  s.record(a,UUID.randomUUID(),today,p,dx("J06.9","SUSPECTED","PRIMARY"),now);
+  s.record(a,UUID.randomUUID(),UUID.randomUUID(),other,dx("I10","CONFIRMED","PRIMARY"),now);
+  var reader=new TrustedAccessContext(tenant,fac,UUID.randomUUID(),ALL,Set.of(p));
+  var rows=svc(reader).activeOfPatient(reader,p);
+  assertEquals(List.of("J06.9","E11.9"),rows.stream().map(r->r.get("code")).toList(),"newest first, an earlier visit's illness stays, a ruled-out one does not");
+  assertEquals(old.toString(),rows.get(1).get("encounterId"));
+  refused("not_found",()->svc(reader).activeOfPatient(reader,other));
+ }
+
  @Test void inputsAreValidatedAndNothingIsSuggested()throws Exception{
   ready();fixtures();var a=who();var s=svc(a);UUID enc=UUID.randomUUID(),p=patient();
   refused("invalid_diagnosis",()->s.record(a,UUID.randomUUID(),enc,p,new DiagnosisJdbc.Entry("MADE-UP","X1","d","CONFIRMED","PRIMARY",null,null),now));
   refused("invalid_diagnosis",()->s.record(a,UUID.randomUUID(),enc,p,new DiagnosisJdbc.Entry("ICD-10","bad code!","d","CONFIRMED","PRIMARY",null,null),now));
+  refused("invalid_icd10_code",()->s.record(a,UUID.randomUUID(),enc,p,dx("Z99.99X","CONFIRMED","PRIMARY"),now));
+  UUID apart=UUID.randomUUID();s.record(a,UUID.randomUUID(),apart,p,new DiagnosisJdbc.Entry("ICD-10","A09","Synthetic A09","CONFIRMED","SECONDARY",null,null,null,"ICD-10 WHO 2019"),now);
+  assertEquals("ICD-10 WHO 2019",s.lineage(a,apart).getFirst().get("codeVersion"),"the edition the code was chosen from is kept with it");
   refused("invalid_diagnosis",()->s.record(a,UUID.randomUUID(),enc,p,new DiagnosisJdbc.Entry("ICD-10","J18.9"," ","CONFIRMED","PRIMARY",null,null),now));
   refused("invalid_diagnosis",()->s.record(a,UUID.randomUUID(),enc,p,dx("J18.9","LIKELY","PRIMARY"),now));
   refused("invalid_diagnosis",()->s.record(a,UUID.randomUUID(),enc,p,dx("J18.9","CONFIRMED","BOSS"),now));

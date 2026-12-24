@@ -13,6 +13,11 @@ final class NursingCarePlanPgIntegrationTest {
  private static NursingFixture fixture()throws java.sql.SQLException{ready();return new NursingFixture();}
  @Test void lifecycleDraftPublishReviseApproveCompleteWithAppendOnlyRevisions()throws Exception{
   var f=fixture();var author=f.who();var lead=f.who();var st=f.admitted();
+  // this hospital asks for a second person (setting m10.carePlan.secondPerson, off by default)
+  var admin=f.who(Set.of("clinical:workflow_rules"));var rules=new CarePlanSettings(f.scoped(admin),NursingFixture.AUTH);UUID on=UUID.randomUUID();
+  assertEquals(1L,rules.change(admin,on,0,true,"HOSPITAL_POLICY",f.now).version());assertTrue(rules.change(admin,on,0,true,"HOSPITAL_POLICY",f.now).replayed());
+  refused("version_conflict",()->rules.change(admin,UUID.randomUUID(),0,false,"HOSPITAL_POLICY",f.now));
+  refused("permission_denied",()->new CarePlanSettings(f.scoped(author),NursingFixture.AUTH).change(author,UUID.randomUUID(),1,false,"HOSPITAL_POLICY",f.now));
   var s=f.plans(author);UUID cmd=UUID.randomUUID();
   var d=s.createDraft(author,cmd,st.encounter(),st.patient(),NursingFixture.contentMap("v1"),f.now);
   assertEquals("DRAFT",d.status());assertFalse(d.replayed());
@@ -59,6 +64,16 @@ final class NursingCarePlanPgIntegrationTest {
    assertTrue(f.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='nursing_care_plan."+ev+"'",d.planId())>=1,ev);
   assertEquals(0L,f.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_type='nursing_care_plan' AND payload->>'authorizationRef' IS DISTINCT FROM ? AND aggregate_id=?",NursingFixture.AUTH,d.planId()),"the authorization reference is on every event");
   assertEquals(NursingFixture.AUTH,f.str("SELECT authorization_ref FROM nursing_care_plans WHERE plan_id=?",d.planId()));
+ }
+
+ @Test void byDefaultTheAuthorPutsTheirOwnPlanInForce()throws Exception{
+  var f=fixture();var nurse=f.who(Set.of("bed:read","nursing_plan:read","nursing_plan:write"));var other=f.who(Set.of("bed:read","nursing_plan:read","nursing_plan:write"));var st=f.admitted();var s=f.plans(nurse);
+  assertEquals(false,new CarePlanSettings(f.scoped(nurse),NursingFixture.AUTH).settings(nurse).get("secondPerson"));
+  var d=s.createDraft(nurse,UUID.randomUUID(),st.encounter(),st.patient(),NursingFixture.contentMap("own"),f.now);
+  refused("permission_denied",()->f.plans(other).publish(other,UUID.randomUUID(),d.planId(),d.version(),f.now));   // another person's plan needs the right to approve
+  var p=s.publish(nurse,UUID.randomUUID(),d.planId(),d.version(),f.now);assertEquals("ACTIVE",p.status());
+  var rv=s.proposeRevision(nurse,UUID.randomUUID(),d.planId(),p.version(),1,NursingFixture.contentMap("own2"),f.now);
+  assertEquals("ACTIVE",s.review(nurse,UUID.randomUUID(),d.planId(),rv.revision(),rv.version(),true,null,f.now).status());
  }
 
  @Test void publishNeedsContentAndTheEncounterMustHoldABed()throws Exception{
@@ -128,14 +143,15 @@ final class NursingCarePlanPgIntegrationTest {
  }
 
  @Test void theDatabaseProtectsTheLedgerWhateverTheCallerDoes()throws Exception{
-  var f=fixture();var a=f.who();var st=f.admitted();var s=f.plans(a);
+  // this hospital asks for a second person (setting m10.carePlan.secondPerson, off by default): the database holds everybody to it
+  var f=fixture();f.secondPersonForCarePlans();var a=f.who();var st=f.admitted();var s=f.plans(a);
   var d=s.createDraft(a,UUID.randomUUID(),st.encounter(),st.patient(),NursingFixture.contentMap("v1"),f.now);
   var p=f.publishByOther(d.planId(),d.version());
   var rv=s.proposeRevision(a,UUID.randomUUID(),d.planId(),p.version(),1,NursingFixture.contentMap("v2"),f.now);
   // runtime role: forged scope, content rewrite, delete, self-approval of a non-initial revision, illegal transitions
   try(Connection c=NursingFixture.runtime()){
    c.setAutoCommit(false);org.medicuria.facility.ScopedDbTransaction.bind(c,a);
-   for(String sql:List.of("DELETE FROM nursing_care_plan_revisions","DELETE FROM nursing_care_plans","UPDATE nursing_care_plan_revisions SET content='{\"title\":\"x\"}'::jsonb","UPDATE nursing_care_plan_revisions SET proposed_by=gen_random_uuid()",
+   for(String sql:List.of("DELETE FROM nursing_care_plan_revisions","DELETE FROM nursing_care_plans","UPDATE nursing_care_plan_revisions SET content='{\"title\":\"x\"}'::jsonb","UPDATE nursing_care_plan_revisions SET proposed_by=gen_random_uuid()","UPDATE nursing_care_plan_settings SET second_person=false","DELETE FROM nursing_care_plan_settings",
      "UPDATE nursing_care_plans SET patient_id=gen_random_uuid()","UPDATE nursing_care_plans SET status='COMPLETED',version=version+1,closed_by=app_actor(),closed_at=now(),close_reason_code='X_REASON'")){
     assertThrows(SQLException.class,()->{try(Statement x=c.createStatement()){x.execute(sql.replace("app_actor()","'"+a.actorId()+"'::uuid"));}},sql);
     c.rollback();org.medicuria.facility.ScopedDbTransaction.bind(c,a);

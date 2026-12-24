@@ -70,6 +70,13 @@ public final class OperationsIntegrationService {
   * M22: actual barcode/lot/bin cycle-count snapshot, never a direct stock adjustment.
   * One idempotency key per workforce actor; review must be independent of counter.
   */
+ /** One audit row of the counted stock item, in the transaction of the count. */
+ private void audit(OperationWorkflow.Actor actor,UUID item,String action,UUID command,String digestSource){
+  var it=jdbc.queryForMap("SELECT status,version FROM medicuria_operations.items WHERE id=? AND cell_id=? AND facility_id=?",item,actor.cell(),actor.facility());
+  jdbc.update("INSERT INTO medicuria_operations.audit_events (event_id,cell_id,facility_id,item_id,module_id,action,from_status,to_status,item_version,actor_id,command_id,field_digest) "+
+   "VALUES (?,?,?,?,'M22',?,?,?,?,?,?,encode(sha256(convert_to(?,'UTF8')),'hex'))",
+   UUID.randomUUID(),actor.cell(),actor.facility(),item,action,it.get("status"),it.get("status"),((Number)it.get("version")).longValue(),actor.actor(),command,digestSource);
+ }
  public StockCount captureCount(OperationWorkflow.Actor actor,UUID stockItem,CountRequest req){
   permission(actor,"m22:count");
   if(stockItem==null||req==null||req.commandId()==null||req.countedOnHand()<0||
@@ -103,6 +110,7 @@ public final class OperationsIntegrationService {
     count,actor.cell(),actor.facility(),stockItem,req.lot(),req.bin(),
     ((Number)stock.get("on_hand")).longValue(),((Number)stock.get("reserved")).longValue(),
     req.countedOnHand(),((Number)stock.get("version")).longValue(),actor.actor(),req.commandId());
+   audit(actor,stockItem,"STOCK_COUNTED",req.commandId(),count+"|"+req.countedOnHand());
    return oneCount(count);
   });
  }
@@ -125,6 +133,7 @@ public final class OperationsIntegrationService {
    jdbc.update("UPDATE medicuria_operations.stock_counts SET state=?,reviewed_by=?,reviewed_at=clock_timestamp() "+
     "WHERE count_id=? AND cell_id=? AND facility_id=? AND state='PENDING'",
     accept?"REVIEWED":"REJECTED",actor.actor(),countId,actor.cell(),actor.facility());
+   audit(actor,c.itemId(),accept?"STOCK_COUNT_REVIEWED":"STOCK_COUNT_REJECTED",UUID.randomUUID(),countId+"|"+c.countedOnHand());
    return oneCount(countId);
   });
  }

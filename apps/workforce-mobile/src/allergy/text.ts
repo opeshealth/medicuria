@@ -1,7 +1,8 @@
+/** Words of the allergy pages in English and French. */
 import { useA11y } from '../a11y/A11yProvider';
 
 const en = {
-  title: 'Allergies', loading: 'Reading the allergy record…', retry: 'Try again', none: 'No allergy entries.',
+  reconFail: 'The list checks could not be loaded.', title: 'Allergies', loading: 'Reading the allergy record…', retry: 'Try again', none: 'No allergy entries.',
   NOT_ASSESSED: 'Allergies have not been assessed.', NO_KNOWN_ALLERGIES: 'No known allergies (recorded).', UNKNOWN: 'Allergy status unknown (recorded with a reason).', HAS_ALLERGIES: 'Allergies recorded.',
   record: 'Record allergy', correct: 'Correct', reconcile: 'Reconcile list', noKnown: 'No known allergies', unknown: 'Status unknown', cancel: 'Close', save: 'Save',
   substance: 'Substance (as named by the patient or record)', type: 'Type', category: 'Category', criticality: 'Criticality', verification: 'Verification', clinical: 'Clinical status',
@@ -22,7 +23,7 @@ const en = {
 };
 type AllergyText = typeof en;
 const fr: AllergyText = {
-  title: 'Allergies', loading: 'Lecture du dossier d’allergies…', retry: 'Réessayer', none: 'Aucune allergie enregistrée.',
+  reconFail: 'Les vérifications de la liste n’ont pas pu être chargées.', title: 'Allergies', loading: 'Lecture du dossier d’allergies…', retry: 'Réessayer', none: 'Aucune allergie enregistrée.',
   NOT_ASSESSED: 'Les allergies n’ont pas été évaluées.', NO_KNOWN_ALLERGIES: 'Aucune allergie connue (enregistré).', UNKNOWN: 'Statut allergique inconnu (enregistré avec un motif).', HAS_ALLERGIES: 'Allergies enregistrées.',
   record: 'Enregistrer une allergie', correct: 'Corriger', reconcile: 'Rapprocher la liste', noKnown: 'Aucune allergie connue', unknown: 'Statut inconnu', cancel: 'Fermer', save: 'Enregistrer',
   substance: 'Substance (telle que nommée par le patient ou le dossier)', type: 'Type', category: 'Catégorie', criticality: 'Criticité', verification: 'Vérification', clinical: 'Statut clinique',

@@ -21,6 +21,7 @@
    "IDENTIFIER_SYSTEM|DRIVING_LICENCE|Driving licence|Permis de conduire",
    "IDENTIFIER_SYSTEM|RESIDENCE_PERMIT|Residence permit|Titre de séjour",
    "IDENTIFIER_SYSTEM|INSURANCE_CARD|Insurance card|Carte d’assurance",
+   "IDENTIFIER_SYSTEM|OLD_FILE_NUMBER|Old paper file number|Ancien numéro de dossier papier",
    "CONTACT_USE|PHONE|Phone|Téléphone",
    "CONTACT_USE|NEXT_OF_KIN_PHONE|Next of kin phone|Téléphone du proche"
   ],

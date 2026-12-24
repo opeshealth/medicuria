@@ -4,18 +4,15 @@
 import {Eye,MapPin,Pencil,Plus,RefreshCw,Save,Trash2} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {csrfHeader} from "../../lib/clinical-bff";
-import {call as hrCall} from "../../lib/hr/client";
 import {uuidV4} from "../../lib/uuid";
 import {KINDS,MAX_AREAS,codeFromName,firstProblem,readSettings,type Area,type AreaKind} from "../../lib/hospital-areas/areas.mjs";
 import {Badge,Field,StateMessage} from "../dashboards/kit";
 import {DetailPanel} from "../ui/DetailPanel";
-import {AREAS_PATH,SETTINGS_PATH,getJson} from "./data";
+import {AREAS_PATH,SETTINGS_PATH,getJson,readDepartments,readPoints,readWards,type Option} from "./data";
 import {TEXT,type Lang,type Text} from "./text";
 import styles from "./hospital-areas.module.css";
 
-type Option={id:string;label:string};
 type Options={phase:"loading"|"ready"|"failed";items:Option[]};
-const lower=(v:unknown)=>String(v??"").toLowerCase();
 
 function useOptions(read:()=>Promise<Option[]|null>):[Options,()=>void]{
  const [state,setState]=useState<Options>({phase:"loading",items:[]});
@@ -27,13 +24,6 @@ function useOptions(read:()=>Promise<Option[]|null>):[Options,()=>void]{
  },[tick]);
  return [state,useCallback(()=>setTick(n=>n+1),[])];
 }
-const readWards=async()=>{const r=await getJson<{wards?:{wardId?:unknown;name?:unknown;ward?:unknown}[]}>("/api/beds/proxy/occupancy");
- return r.ok&&Array.isArray(r.data.wards)?r.data.wards.map(w=>({id:lower(w.wardId),label:String(w.name||w.ward||"")})):null;};
-const readPoints=async(lang:Lang)=>{const r=await getJson<{points?:{pointId?:unknown;nameEn?:unknown;nameFr?:unknown;active?:unknown}[]}>("/api/clinical/triage/consultation/points");
- return r.ok&&Array.isArray(r.data.points)?r.data.points.map(p=>({id:lower(p.pointId),label:String((lang==="fr"?p.nameFr:p.nameEn)??"")})):null;};
-const readDepartments=async()=>{const r=await hrCall<{departments?:{id?:unknown;name?:unknown;code?:unknown}[]}>("GET","organisation");
- return r.ok&&Array.isArray(r.data.departments)?r.data.departments.map(d=>({id:lower(d.id),label:String(d.name||d.code||"")})):null;};
-
 function LinkGroup({legend,options,selected,onChange,retry,disabled,t,lang}:{legend:string;options:Options;selected:string[];onChange:(ids:string[])=>void;retry:()=>void;disabled:boolean;t:Text;lang:Lang}){
  const unknown=selected.filter(id=>!options.items.some(o=>o.id===id));
  const toggle=(id:string,on:boolean)=>onChange(on?[...selected,id]:selected.filter(x=>x!==id));

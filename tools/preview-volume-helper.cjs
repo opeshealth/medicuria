@@ -1,4 +1,5 @@
 'use strict';
+/** Copies a preview build and proves by hash that the copy equals the source. Links and unsafe names are refused. */
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');

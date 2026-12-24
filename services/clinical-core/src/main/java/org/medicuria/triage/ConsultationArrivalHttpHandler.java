@@ -44,8 +44,8 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
  public static final String ARRIVAL="consultation:arrival",MANAGE=ConsultationHttpHandler.MANAGE;
  public static final String SELF_ACTOR="MEDICURIA_M03_SELF_CHECKIN_ACTOR_ID",SELF_FACILITY="MEDICURIA_M03_SELF_CHECKIN_FACILITY_ID",SELF_TENANT="MEDICURIA_M03_SELF_CHECKIN_TENANT_ID",ZONE="MEDICURIA_M03_SERVICE_DAY_ZONE";
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
- private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/consultation-arrivals(?:/(self)(?:/(point|status))?|/(questions)(?:/("+U+"))?|/("+U+")/(identify|cancel)|/(settings|from-appointment))?$");
- private static final int SELF_PER_POINT_PER_MINUTE=20,SELF_PER_MINUTE=240,MAX_LIST=500;
+ private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/consultation-arrivals(?:/(self)(?:/(point|status))?|/(questions)(?:/("+U+"))?|/("+U+")/(identify|cancel|send-again)|/(settings|from-appointment))?$");
+ private static final int SELF_PER_POINT_PER_MINUTE=20,SELF_PER_MINUTE=240,MAX_LIST=2000,FEE_READS=8;
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
 
  private final BearerAdmission bearer;
@@ -60,6 +60,9 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
  private volatile TriagePaymentClearance receptionClearance;
  /** Wires the same M19 clearance reader the queue gate uses, so an arrival charged at reception shows AT_CASHIER until its fee clears. */
  public ConsultationArrivalHttpHandler withPaymentClearance(TriagePaymentClearance clearance){this.receptionClearance=clearance;return this;}
+ /** Whether triage holds the patient for the cashier (charge point TRIAGE), so the arrival says "At cashier" while the triage board does. */
+ private volatile ConsultationArrivals.TriageHold triageHold=ConsultationArrivals.TriageHold.NONE;
+ public ConsultationArrivalHttpHandler withTriageHold(ConsultationArrivals.TriageHold hold){this.triageHold=Objects.requireNonNull(hold);return this;}
  /** Reads one M02 appointment through the M02 API (V1157); without the connection an appointment cannot become an arrival. */
  private volatile AppointmentReads appointments=AppointmentReads.UNCONFIGURED;
  public ConsultationArrivalHttpHandler withAppointments(AppointmentReads reads){this.appointments=Objects.requireNonNull(reads);return this;}
@@ -146,7 +149,9 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
  }
  static boolean bool(Map<String,Object> b,String k){if(!(b.get(k) instanceof Boolean v))throw new IllegalArgumentException(k);return v;}
  static String phone(Map<String,Object> b){
-  String p=optional(b,"phone",20);
+  // People write 677-12-34-56, 677.12.34.56 or (237) 677 12 34 56: the punctuation is left out before the number is checked.
+  String p=optional(b,"phone",40);
+  if(p!=null)p=p.replaceAll("[-./()]"," ").replaceAll(" {2,}"," ").strip();
   if(p!=null&&!p.matches("\\+?[0-9 ]{6,20}"))throw new IllegalArgumentException("phone");
   return p;
  }
@@ -253,7 +258,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
      if(read||query!=null){refuse(x,405,"method_not_allowed",rid);return;}
      var b=body(x);
      UUID arrival=UUID.fromString(m.group(5));
-     if(m.group(6).equals("identify"))identify(x,a,store,arrival,b,now,rid);else cancel(x,a,store,arrival,b,now,rid);
+     if(m.group(6).equals("identify"))identify(x,a,store,arrival,b,now,rid);else if(m.group(6).equals("send-again"))sendAgain(x,a,store,arrival,b,now,rid);else cancel(x,a,store,arrival,b,now,rid);
      return;
     }
     if("settings".equals(m.group(7))){settings(x,a,store,read,query,now,rid);return;}
@@ -265,6 +270,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
     if(query!=null){refuse(x,400,"invalid_request",rid);return;}
     register(x,a,store,body(x),now,rid);
    }catch(ConsultationJdbc.Refused r){refuse(x,status(r.code()),r.code(),rid);}
+   catch(TriagePatientDeceased e){refuse(x,409,TriagePatientDeceased.CODE,rid);}
    catch(IllegalArgumentException e){refuse(x,400,"invalid_request",rid);}
    catch(SecurityException e){refuse(x,404,"not_found",rid);}
   }catch(RuntimeException e){refuse(x,503,"service_unavailable",rid);}
@@ -300,7 +306,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
     // V1157: where the point is (the patient phone says "go now to Block A, Ground floor, Door 3") and whether the cashier comes first. The payment
     // state is only ever AWAITING_PAYMENT or null here: nothing about amounts, insurance or a deferral leaves on this public read.
     ticket.putAll(place(selfIdentity,arrival.block(),arrival.floor()));
-    String pay=ConsultationArrivals.withReceptionFee(arrival,ConsultationArrivals.ReceptionFee.over(receptionClearance,selfIdentity)).paymentState();
+    String pay=ConsultationArrivals.withReceptionFee(arrival,ConsultationArrivals.ReceptionFee.over(receptionClearance,triageHold,selfIdentity)).paymentState();
     boolean owed="AWAITING_PAYMENT".equals(pay)&&(arrival.queueState()==null||"WAITING".equals(arrival.queueState()))&&"REGISTERED".equals(arrival.state());
     ticket.put("paymentState",owed?"AWAITING_PAYMENT":null);
     send(x,200,ticket,rid);
@@ -378,12 +384,20 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   UUID point=null;
   if(query!=null){if(!query.matches("pointId="+U))throw new IllegalArgumentException("query");point=UUID.fromString(query.substring(8));}
   LocalDate day=today(a,now);
-  var rows=store.day(day,point,MAX_LIST+1);
+  // Yesterday evening's patients who are still waiting stay listed after midnight (setting m03.reception.openArrivalHours).
+  Instant since=store.openSince(now);
+  var rows=store.dayAndOpen(day,since,point,MAX_LIST+1);
   boolean truncated=rows.size()>MAX_LIST;
+  var untriaged=store.awaitingTriage(day,since,point);
   var allowed=new HashMap<UUID,Boolean>();
   // One fee reader for the whole response; it answers once per identified arrival still before the queue (cached for the counts below).
-  var owed=new HashMap<UUID,Boolean>();
-  var reader=ConsultationArrivals.ReceptionFee.over(receptionClearance,a);
+  var owed=new java.util.concurrent.ConcurrentHashMap<UUID,Boolean>();
+  var reader=ConsultationArrivals.ReceptionFee.over(receptionClearance,triageHold,a);
+  // Each answer is a wait on billing, so a few are asked at once; the list and the counts below then read what was answered.
+  try(var pool=java.util.concurrent.Executors.newFixedThreadPool(FEE_READS,Thread.ofVirtual().factory())){
+   for(var r:rows)if(ConsultationArrivals.needsReceptionClearance(r.state(),r.patient(),r.queueState(),r.paymentState(),r.paymentDeferred()))
+    pool.execute(()->owed.put(r.arrivalId(),reader.owed(r.arrivalId(),r.patient())));
+  }
   ConsultationArrivals.ReceptionFee fee=(arrival,patient)->owed.computeIfAbsent(arrival,k->reader.owed(arrival,patient));
   var registered=phonesFor(a,rows,now);
   var out=rows.stream().limit(MAX_LIST).map(r0->{
@@ -395,7 +409,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
    // V1157: the name and reason of an appointment arrival come from the registry and the booking, not from the person at the desk: same scope rule.
    boolean own=r.expectedPatient()==null||a.permittedPatientIds().contains(r.expectedPatient());
    return map("arrivalId",r.arrivalId(),"pointId",r.pointId(),"pointCode",r.pointCode(),"pointNameEn",r.pointNameEn(),"pointNameFr",r.pointNameFr(),
-    "queueNumber",r.queueNumber(),"channel",r.channel(),"identified",r.patient()!=null,"patientId",visible?r.patient():null,
+    "serviceDay",r.serviceDay().toString(),"queueNumber",r.queueNumber(),"channel",r.channel(),"identified",r.patient()!=null,"patientId",visible?r.patient():null,
     "declaredName",own?r.declaredName():null,"declaredPhone",r.declaredPhone()!=null||owner==null?r.declaredPhone():registered.get(owner),"language",r.language(),"answers",own?r.answers():List.of(),
     "state",r.state(),"admission",r.admission(),"queueState",r.queueState(),"revision",r.revision(),"recordedAt",r.recordedAt(),
      "visitType",r.visitType(),"paymentIntent",r.paymentIntent(),"payLaterReason",visible?r.payLaterReason():null,
@@ -405,7 +419,9 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
      "removalReasonCode",removed.code(),"removalReason",removed.text(),"appointmentId",r.appointmentId(),
      "appointmentPatientId",r.expectedPatient()!=null&&a.permittedPatientIds().contains(r.expectedPatient())?r.expectedPatient():null,
      // V1160: the booking reason of a point without a written question; scoped like the answers, which hold it otherwise.
-     "bookingReason",own?r.bookingReason():null);
+     "bookingReason",own?r.bookingReason():null,
+     // No triage case has been opened since this arrival: the triage lists show the patient from here, or nobody would call them.
+     "awaitingTriage",untriaged.contains(r.arrivalId()));
   }).toList();
   // The active points to register at: names only, so the gate can choose without the consultation-point administration rights.
   var points=queue.apply(a).points().stream().filter(ConsultationJdbc.Point::active)
@@ -416,8 +432,9 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
    "canRegister",any(a,ARRIVAL,"triage:intake"),"canIdentify",any(a,"triage:intake","patient:register")),rid);
  }
  private String channel(TrustedAccessContext a){
-  if(any(a,"triage:intake"))return "TRIAGE";
+  // The desk right first: reception holds both rights, and a walk-in added at the desk is a desk arrival. Display only; the triage lists rest on the admission.
   if(any(a,ARRIVAL))return "GATE";
+  if(any(a,"triage:intake"))return "TRIAGE";
   throw new ConsultationJdbc.Refused("permission_denied");
  }
  /** Hands a registered arrival to the existing queue gate and records what it answered. A gate failure leaves the ticket, never loses it. */
@@ -442,7 +459,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   if(patient!=null){
    // Naming an M01 patient needs the same care scope and evidence as the queue itself.
    if(!covered(a,patient,now))throw new ConsultationJdbc.Refused("not_found");
-   patients.requireActive(a,patient);
+   patients.requireLiving(a,patient);
   }
   var answers=answers(b.get("answers"),store.questions(true,point),false);
   var r=store.record(a,new ConsultationArrivals.NewArrival(id(b,"commandId"),point,channel,patient,name,phone(b),language(b),answers),today(a,now),now);
@@ -470,7 +487,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   if(first.isPresent()){send(x,200,arrived(first.get()),rid);return;}
   var booked=appointments.read(a,appointment).orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
   if(!covered(a,booked.patient(),now))throw new ConsultationJdbc.Refused("not_found");
-  patients.requireActive(a,booked.patient());
+  patients.requireLiving(a,booked.patient());
   if(!"ARRIVED".equals(booked.status()))throw new ConsultationJdbc.Refused("appointment_not_arrived");
   LocalDate day=today(a,now);
   if(!zone.today(a,booked.startsAt()).equals(day))throw new ConsultationJdbc.Refused("appointment_not_today");
@@ -492,10 +509,21 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
  /** The arrival settings (V1157). The mapping travels as "SERVICE_CODE=POINT_CODE" lines, the shape the settings screen shows and sends. */
  private void settings(HttpExchange x,TrustedAccessContext a,ConsultationArrivals store,boolean read,String query,Instant now,UUID rid)throws IOException{
   if(query!=null){refuse(x,400,"invalid_request",rid);return;}
+  if(read){
+   // The desk and the nurses work by these settings (the meter's unit, the age ranges), so they may read them; only the administrator changes them.
+   // Whoever records measurements in a stay needs the meter's unit too.
+   if(!arrivalStaff(a)&&!any(a,"note.write"))throw new ConsultationJdbc.Refused("permission_denied");
+   send(x,200,settingsJson(store.settings()),rid);return;
+  }
   need(a,MANAGE);
-  if(read){send(x,200,settingsJson(store.settings()),rid);return;}
   var b=body(x);
-  fields(b,Set.of("commandId","expectedVersion","setting","reasonCode"),"appointmentPoints","staffOnDutyOnly");
+  fields(b,Set.of("commandId","expectedVersion","setting","reasonCode"),"appointmentPoints","staffOnDutyOnly","value");
+  for(var o:ArrivalOption.values())if(o.name().equals(b.get("setting"))){
+   if(b.containsKey("appointmentPoints")||b.containsKey("staffOnDutyOnly"))throw new IllegalArgumentException("fields");
+   send(x,200,settingsJson(store.changeOption(a,id(b,"commandId"),integer(b,"expectedVersion",0,Integer.MAX_VALUE),o,b.get("value"),text(b,"reasonCode",3,64),now)),rid);
+   return;
+  }
+  if(b.containsKey("value"))throw new IllegalArgumentException("value");
   Map<String,String> points=null;Boolean duty=null;
   switch(String.valueOf(b.get("setting"))){
    // An empty or absent list clears the mapping: reception is then asked for the point.
@@ -516,8 +544,10 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   return out;
  }
  private static Map<String,Object> settingsJson(ConsultationArrivals.ArrivalSettings s){
-  return map("appointmentPoints",s.appointmentPoints().entrySet().stream().map(e->e.getKey()+"="+e.getValue()).toList(),"staffOnDutyOnly",s.staffOnDutyOnly(),
+  var out=map("appointmentPoints",s.appointmentPoints().entrySet().stream().map(e->e.getKey()+"="+e.getValue()).toList(),"staffOnDutyOnly",s.staffOnDutyOnly(),
    "version",s.version(),"changedAt",s.changedAt(),"changedBy",s.changedBy(),"reasonCode",s.reasonCode());
+  out.putAll(s.options());
+  return out;
  }
  /** The drawn step 2 codes (V521), closed on the server: anything else is refused, never stored. */
  private static final Set<String> VISIT_TYPES=Set.of("NEW_PROBLEM","FOLLOW_UP","EMERGENCY"),PAYMENT_INTENTS=Set.of("SEND_TO_CASHIER","INSURANCE_CHECKED","EMERGENCY_PAY_LATER");
@@ -540,7 +570,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
    if("EMERGENCY_PAY_LATER".equals(paymentIntent)&&!"EMERGENCY".equals(visitType))throw new IllegalArgumentException("visitType");
    if(payLaterReason!=null&&!"EMERGENCY_PAY_LATER".equals(paymentIntent))throw new IllegalArgumentException("payLaterReason");
   if(!covered(a,patient,now))throw new ConsultationJdbc.Refused("not_found");
-  patients.requireActive(a,patient);
+  patients.requireLiving(a,patient);
   var current=store.find(arrival);
   int revision=store.identify(a,arrival,integer(b,"expectedRevision",1,Integer.MAX_VALUE),patient,visitType,paymentIntent,payLaterReason,pointIdOf(b),now);
   var out=map("arrivalId",arrival,"queueNumber",current.queueNumber(),"state","REGISTERED","revision",revision);
@@ -548,6 +578,17 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   UUID chosen=pointIdOf(b);
   out.putAll(admit(a,store,arrival,patient,chosen==null?current.pointId():chosen,current.channel(),now));
   send(x,200,out,rid);
+ }
+ /** A request that ran out while the patient was not eligible (often: gone to find money) is asked again, exactly as it was, and meets the same queue rules. */
+ private void sendAgain(HttpExchange x,TrustedAccessContext a,ConsultationArrivals store,UUID arrival,Map<String,Object> b,Instant now,UUID rid)throws IOException{
+  need(a,ARRIVAL,"triage:intake",MANAGE);
+  fields(b,Set.of());
+  var request=store.expiredRequest(arrival).orElseThrow(()->new ConsultationJdbc.Refused("state_conflict"));
+  if(!a.permittedPatientIds().contains(request.patient()))throw new ConsultationJdbc.Refused("not_found");
+  patients.requireLiving(a,request.patient());
+  var r=queue.apply(a).admit(a,request,now);
+  store.admitted(a,arrival,r.entryId()==null?r.state():"QUEUED",r.entryId(),now);
+  send(x,200,map("arrivalId",arrival,"entryId",r.entryId(),"queueState",r.state()),rid);
  }
  private void cancel(HttpExchange x,TrustedAccessContext a,ConsultationArrivals store,UUID arrival,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   need(a,ARRIVAL,"triage:intake",MANAGE);

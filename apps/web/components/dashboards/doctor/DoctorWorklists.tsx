@@ -1,5 +1,7 @@
 "use client";
+import {patientNumber} from "../../../lib/registry/patient-number.mjs";
 import {useEffect,useState,type ReactNode} from "react";
+import {BedMark} from "../../ui/BedMark";
 import Link from "next/link";
 import {FilePen,FlaskConical,Pill as Pill2,Scissors,Search,Send,Siren,TriangleAlert,X,BedDouble,CalendarClock,ClipboardList} from "lucide-react";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -29,7 +31,7 @@ const PANEL_ICON:Record<PanelId,typeof Search>={patients:BedDouble,needs:Triangl
 export function DoctorWorklists({state,workArea,only="lists",lang:asked}:{state:ShellState;workArea?:string;only?:"lists"|"notes";lang?:Lang}){
  const [shellLang]=useShellLanguage();
  const lang:Lang=asked??(shellLang==="fr"?"fr":"en");
- const data=useDoctorData(state);
+ const data=useDoctorData(state,null,only);
  return <DoctorWorklistsView data={data} state={state} lang={lang} workArea={workArea} only={only}/>;
 }
 
@@ -71,7 +73,7 @@ export function DoctorWorklistsView({data,state,lang,workArea,only="lists",now=n
   if(!normQ)return true;
   const n=patientId?data.names[patientId]:undefined;
   const pName=typeof n==="object"?n.name:null;
-  const ref=patientId?patientId.slice(0,8).toUpperCase():"";
+  const ref=patientId?patientNumber(patientId):"";
   return [pName,ref,...extras].some(v=>typeof v==="string"&&v.toLowerCase().includes(normQ));
  };
  const fPatients=patients.filter(p=>{
@@ -98,7 +100,7 @@ export function DoctorWorklistsView({data,state,lang,workArea,only="lists",now=n
    rowKey={p=>p.encounterId} rowTone={p=>(d.alerts??[]).some(a=>a.patientId===p.patientId&&a.kind==="CRITICAL"&&!a.acknowledged)?"urgent":undefined}
    columns={[
     {key:"patient",label:t.patient,render:p=><PatientCell id={p.patientId} encounter={p.encounterId} data={data} t={t} screen="M05-S01"/>},
-    {key:"location",label:t.location,render:p=>p.location==="bed"?<span>{p.ward}{p.bed?" · "+t.bed+" "+p.bed:""}</span>:p.location==="none"?<span className={styles.muted}>{t.outpatient}</span>:<span className={styles.muted}>{p.location==="pending"&&!data.settled?t.loading:t.notConnected}</span>},
+    {key:"location",label:t.location,render:p=>p.location==="bed"?<span><BedMark/>{p.ward}{p.bed?" · "+t.bed+" "+p.bed:""}</span>:p.location==="none"?<span className={styles.muted}>{t.outpatient}</span>:<span className={styles.muted}>{p.location==="pending"&&!data.settled?t.loading:t.notConnected}</span>},
     {key:"stay",label:t.stay,numeric:true,render:p=>stayText(t,p.stay)},
     {key:"status",label:t.status,render:p=><span className={styles.flags}><Badge tone={p.stage==="DISCHARGE_PLANNED"?"info":undefined}>{codeLabel(p.stage,lang)}</Badge>
      {p.responsibleIsMe?<Badge tone="good">{t.responsible}</Badge>:p.onMyCareTeam?<Badge>{t.careTeam}</Badge>:null}</span>},

@@ -9,7 +9,7 @@
  *  - laboratory: the open laboratory orders by status (/api/lab/proxy/orders/status/{REQUESTED…RECOLLECT_REQUIRED}) and those with a
  *    verified result (VERIFIED);
  *  - imaging: the imaging request worklist (/api/imaging/proxy/worklists/requests).
- *  - blood: the doctor's own requests (/api/blood-bank/proxy/requests), in the same list; the hospital's units open from "Other … screens".
+ *  - blood: the doctor's own requests (/api/blood-bank/proxy/requests), in the same list; the hospital's units open from More.
  * These are the lists the server lets this role read; a list of only the orders this doctor placed has no read yet. Progress is the drawn four
  * steps with one word; how far the pharmacy is comes from its dispenses (newest prescriptions first, at most DISPENSE_READS, and the page says so).
  * Open and Result open the order panel (drawn/OrderPanel). Where the four extra buttons stand is a hospital setting (doctorDesk.orderButtons).
@@ -18,7 +18,7 @@
 import {useEffect,useMemo,useState} from "react";
 import {api as bloodApi,type Unit as BloodUnit} from "../../../lib/blood-bank/client";
 import Link from "next/link";
-import {ArrowLeftRight,Ban,BarChart3,Calendar,CircleCheck,ClipboardList,Clock,Droplet,Droplets,Eye,FileText,FlaskConical,Inbox,ListTree,MousePointerClick,Package,PieChart,Pill,Plus,ScanLine,Send,Store,TestTube,User} from "lucide-react";
+import {ChevronRight,ArrowLeftRight,Ban,BarChart3,Calendar,CircleCheck,ClipboardList,Clock,Droplet,Droplets,Eye,FileText,FlaskConical,Inbox,ListTree,MousePointerClick,Package,PieChart,Pill,Plus,Radiation,ScanLine,Send,Store,TestTube,User} from "lucide-react";
 import {SOURCES,imagingState,type MedicationOrder,type Result} from "../../../lib/dashboards/doctor.mjs";
 import {LAB_ORDER_STATUSES} from "../../../lib/dashboards/diagnostics.mjs";
 import {rowFacts} from "../../../lib/consultation/queue-row-words.mjs";
@@ -36,7 +36,7 @@ import {TransfusionRequestDrawer,type BloodRequest} from "./drawn/TransfusionReq
 import {ReturnedCard,productWords,useReturnedWork} from "./ReturnedWork";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {CountRows,DrawnChart,DrawnCharts,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
-import {MoreScreens,type ExtraButton} from "./MoreScreens";
+import {PageMore,type MoreItem} from "./PageMore";
 import {STEP_WORDS,progressOf,text,useDesk,type Kind as DeskKind} from "./desk";
 import {OrderPanel,type Order} from "./drawn/OrderPanel";
 import {Drawer,Steps,Pill as StatePill,useToast,type Icon} from "./drawn/Kit";
@@ -53,7 +53,7 @@ const TEXT={
   failed:"Some orders could not be read. This does not mean there are none: {which}.",denied:"Your role cannot read: {which}.",
   rxWhat:"Medicine",labWhat:"Laboratory order",imgWhat:"Imaging request",bloodWhat:"Blood request",result:"Result",cancelled:"Cancelled",hold:"Hold or cancel a medicine",check:"Bedside transfusion check",transfuse:"Request a transfusion",toBank:"Send to blood bank",
   pharmacyPart:"How far the pharmacy is could be read for {a} of {n} prescriptions; the others show only that they were sent.",
-  other:"Other orders & prescriptions screens",charts:"Order charts",byKind:"Orders by kind",howFar:"How far they have got",
+  charts:"Order charts",byKind:"Orders by kind",howFar:"How far they have got",
   bloodLine:"Blood units held by this hospital. The blood bank screens stay gated until the hospital switches that module on.",unitsTitle:"Blood units",unit:"Unit",group:"Group",stateCol:"State",expires:"Expires",actionCol:"Action",bloodNone:"No blood unit is listed.",unitsCut:"Only the first 200 units are shown here; the blood bank screens list them all.",bloodFailed:"The blood units could not be read. This does not mean there are none."},
  fr:{title:"Demandes et ordonnances",line:"Chaque demande et son avancement.",newOrder:"Nouvelle demande",strip:"Demandes encore ouvertes",
   rxOpen:"Ordonnances encore ouvertes",labOpen:"Laboratoire encore ouvert",imgOpen:"Imagerie encore ouverte",bloodOpen:"Sang encore en attente",noCount:"Pas encore de chiffre",
@@ -62,7 +62,7 @@ const TEXT={
   failed:"Certaines demandes n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune : {which}.",denied:"Votre rôle ne peut pas lire : {which}.",
   rxWhat:"Médicament",labWhat:"Demande de laboratoire",imgWhat:"Demande d’imagerie",bloodWhat:"Demande de sang",result:"Résultat",cancelled:"Annulée",hold:"Suspendre ou annuler un médicament",check:"Contrôle transfusionnel au lit",transfuse:"Demander une transfusion",toBank:"Envoyer à la banque de sang",
   pharmacyPart:"L’avancement à la pharmacie a pu être lu pour {a} ordonnances sur {n} ; les autres indiquent seulement qu’elles sont envoyées.",
-  other:"Autres écrans des prescriptions et ordonnances",charts:"Graphiques des demandes",byKind:"Demandes par type",howFar:"Où elles en sont",
+  charts:"Graphiques des demandes",byKind:"Demandes par type",howFar:"Où elles en sont",
   bloodLine:"Unités de sang détenues par cet hôpital. Les écrans de la banque de sang restent désactivés tant que l’hôpital n’active pas ce module.",unitsTitle:"Unités de sang",unit:"Unité",group:"Groupe",stateCol:"État",expires:"Expiration",actionCol:"Action",bloodNone:"Aucune unité de sang n’est répertoriée.",unitsCut:"Seules les 200 premières poches sont affichées ici ; les écrans de la banque de sang les listent toutes.",bloodFailed:"Les unités de sang n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune."},
 } as const;
 /** The menu item's other pages, in the drawn order; each shows only when the signed-in menu can open it. */
@@ -106,7 +106,7 @@ export function parseBloodRequests(body:unknown):MyBlood[]|null{
 }
 /** The drawn step icons (OSTEP) and the icon of each kind. */
 const STEP_ICONS:Record<Kind,readonly Icon[]>={rx:[Send,Store,Package,CircleCheck],lab:[Send,Inbox,TestTube,FileText],img:[Send,Calendar,ScanLine,FileText],blood:[Send,TestTube,ArrowLeftRight,CircleCheck]};
-const KIND_ICON:Record<Kind,Icon>={rx:Pill,lab:FlaskConical,img:ScanLine,blood:Droplet};
+const KIND_ICON:Record<Kind,Icon>={rx:Pill,lab:FlaskConical,img:Radiation,blood:Droplet};
 const KINDS:readonly Kind[]=["rx","lab","img","blood"];
 /** What the pharmacy did with a prescription, one read per prescription through the read a prescriber may use. */
 const DISPENSE_READS=20;
@@ -177,7 +177,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
    ...(rx.data??[]).map(o=>({key:"rx"+o.id,kind:"rx" as const,id:o.id,patientId:o.patientId,what:o.medication,status:o.status,at:o.at,version:o.version,by:o.by})),
    ...labData.map(o=>({key:"lab"+o.id,kind:"lab" as const,id:o.id,patientId:o.patientId,what:o.names,status:o.status??"",at:o.at,version:o.version,by:o.by})),
    ...(img.data??[]),
-   ...myBlood.map(b=>({key:"blood"+b.requestId,kind:"blood" as const,id:b.requestId.toLowerCase(),patientId:b.patientRef.toLowerCase(),what:productWords(b.product,lang)+" × "+b.units,status:b.status,at:b.createdAt??null,version:b.version,by:b.requestedBy??null,note:b.refusalReason??null})),
+   ...myBlood.map(b=>({key:"blood"+b.requestId,kind:"blood" as const,id:b.requestId.toLowerCase(),patientId:b.patientRef.toLowerCase(),what:productWords(b.product,lang)+" × "+b.units,status:b.status,at:b.createdAt??null,version:b.version,by:b.requestedBy??null,note:b.refusalReason??null,toSign:b.urgency==="EMERGENCY"&&!b.emergencySignedAt&&["REQUESTED","ACKNOWLEDGED","CROSSMATCHED","RESERVED"].includes(b.status)})),
   ];
   const seen=new Set<string>();
   return out.filter(o=>!seen.has(o.key)&&seen.add(o.key)).sort((a,b)=>(Date.parse(b.at??"")||0)-(Date.parse(a.at??"")||0));
@@ -208,17 +208,18 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  const tile=(k:Kind)=>ready(k)?open(k):<span className={drawn.notYet}>{t.noCount}</span>;
  const newOrder=sidebar.includes(screenPath("M08-S03"))?screenPath("M08-S03"):sidebar.includes(screenPath("M11-S02"))?screenPath("M11-S02"):null;
  const progress=[...new Set(orders.map(stepWord))].map(w=>({key:w,label:w,value:orders.filter(o=>stepWord(o)===w).length}));
- // The four extra buttons: in "Other … screens" as drawn, or in the page head when the hospital sets it (doctorDesk.orderButtons).
- const extras:ExtraButton[]=[{key:"hold",icon:Ban,label:t.hold,onClick:()=>setForm("hold")},{key:"tx",icon:Droplets,label:t.check,onClick:()=>setForm("tx")},
+ // The four extra buttons: under More in the page head, or as buttons beside it when the hospital sets it (doctorDesk.orderButtons).
+ const extras:MoreItem[]=[{key:"hold",icon:Ban,label:t.hold,onClick:()=>setForm("hold")},{key:"tx",icon:Droplets,label:t.check,onClick:()=>setForm("tx")},
   {key:"req",icon:Droplets,label:t.transfuse,onClick:()=>setForm("req")},{key:"bank",icon:Send,label:t.toBank,href:screenPath("M15-S03")}];
- const inHead=desk.orderButtons==="PAGE_HEAD",units:ExtraButton={key:"units",icon:Droplet,label:t.unitsTitle,onClick:()=>setForm("units")};
+ const inHead=desk.orderButtons==="PAGE_HEAD",units:MoreItem={key:"units",icon:Droplet,label:t.unitsTitle,onClick:()=>setForm("units")};
  // The panel follows the list: after a change it shows the row as it was read again.
  const opened=chosen?[...orders,...found].find(o=>o.key===chosen)??null:null;
  return <Dw2Page data-drawn-orders="">
   <DrawnHead icon={ClipboardList} title={t.title} line={t.line} id="orders-title"
    actions={<>{newOrder&&<Link className={"button-primary "+drawn.headAction} href={newOrder} prefetch={false}><Plus aria-hidden="true"/>{t.newOrder}</Link>}
-    {inHead&&extras.map(({key,icon:I,label,onClick,href})=>href?<Link key={key} className={"button-secondary "+drawn.headMinor} href={href} prefetch={false}><I aria-hidden="true"/>{label}</Link>
-     :<button key={key} type="button" className={"button-secondary "+drawn.headMinor} onClick={onClick}><I aria-hidden="true"/>{label}</button>)}</>}/>
+    {inHead&&extras.map(({key,icon:I=ChevronRight,label,onClick,href})=>href?<Link key={key} className={"button-secondary "+drawn.headMinor} href={href} prefetch={false}><I aria-hidden="true"/>{label}</Link>
+     :<button key={key} type="button" className={"button-secondary "+drawn.headMinor} onClick={onClick}><I aria-hidden="true"/>{label}</button>)}
+    <PageMore items={inHead?[units]:[...extras,units]} screens={ORDER_SCREENS} lang={lang}/></>}/>
   {toast}
   {form==="units"&&<Drawer title={t.unitsTitle} width={860} lang={lang} onClose={()=>setForm(null)}><BloodUnits lang={lang}/></Drawer>}
   {opened&&!form&&<OrderPanel key={opened.key} lang={lang} order={{...opened,dispense:dispenses[opened.id]??null}} what={what(opened)} who={who[opened.patientId]} mine={!!me&&opened.by?.toLowerCase()===me} desk={desk}
@@ -230,7 +231,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
   <DrawnStrip label={t.strip} tiles={[
    {key:"rx",icon:Pill,label:t.rxOpen,value:tile("rx")},
    {key:"lab",icon:FlaskConical,label:t.labOpen,value:tile("lab")},
-   {key:"img",icon:ScanLine,label:t.imgOpen,value:tile("img")},
+   {key:"img",icon:Radiation,label:t.imgOpen,value:tile("img")},
    {key:"blood",icon:Droplet,label:t.bloodOpen,value:tile("blood")},
   ]}/>
   <ReturnedCard lang={lang} reads={returned} onBloodSent={()=>setBloodAgain(n=>n+1)}/>
@@ -238,7 +239,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
    {key:"all",label:t.all,icon:ListTree,count:KINDS.some(ready)?orders.length:undefined},
    {key:"rx",label:t.rx,icon:Pill,count:ready("rx")?orders.filter(o=>o.kind==="rx").length:undefined},
    {key:"lab",label:t.lab,icon:FlaskConical,count:ready("lab")?orders.filter(o=>o.kind==="lab").length:undefined},
-   {key:"img",label:t.img,icon:ScanLine,count:ready("img")?orders.filter(o=>o.kind==="img").length:undefined},
+   {key:"img",label:t.img,icon:Radiation,count:ready("img")?orders.filter(o=>o.kind==="img").length:undefined},
    {key:"blood",label:t.blood,icon:Droplet,count:ready("blood")?orders.filter(o=>o.kind==="blood").length:undefined},
   ]}/>
   <div id={"ord-panel-"+tab} role="tabpanel" aria-labelledby={"ord-tab-"+tab}>
@@ -267,14 +268,13 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
      {kinds.includes("rx")&&pharmacy!==null&&sent.some(id=>!(id in dispenses))&&<p className={drawnMore.none}>{fill(t.pharmacyPart,{a:sent.filter(id=>id in dispenses).length,n:sent.length})}</p>}
    </DrawnCard>
   </div>
-  <MoreScreens label={t.other} ids={ORDER_SCREENS} extras={inHead?[units]:[...extras,units]} lang={lang}/>
   {orders.length>0&&<DrawnCharts label={t.charts}>
    <DrawnChart icon={BarChart3} title={t.byKind} data-chart="kind"><CountRows label={t.byKind} rows={KINDS.filter(ready).map(k=>({key:k,label:t[k],value:orders.filter(o=>o.kind===k).length}))}/></DrawnChart>
    <DrawnChart icon={PieChart} title={t.howFar} data-chart="progress"><CountRows label={t.howFar} rows={progress}/></DrawnChart>
   </DrawnCharts>}
  </Dw2Page>;
 }
-/** The hospital's blood units (blood-bank units read), opened from "Other … screens". The module gate stays with the blood bank: when it is off or the role
+/** The hospital's blood units (blood-bank units read), opened from More. The module gate stays with the blood bank: when it is off or the role
  *  may not read them, the read refuses and this says so. */
 function BloodUnits({lang}:{lang:Lang}){
  const t=TEXT[lang];
