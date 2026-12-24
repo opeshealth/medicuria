@@ -38,6 +38,7 @@ Made from the settings register on 23 December 2026 (3 settings). "On screen: No
 |---|---|---|---|
 | `allergy_max_age_hours` | Longest time since allergies were last verified before a tray is blocked, in hours | none (entered by the hospital) | Yes |
 | `meal_cutoff_hours` | Hours until the order cutoff suggested for a new meal batch | `4` | Yes |
+| `diet_order_people` | People needed to put a diet order in force: 1, the person who wrote it may do it alone; 2, a second person approves it. The allergy check is the same in both cases | `1` | Yes |
 | `meal_window_minutes` | Length of a meal service checked against fasting periods, in minutes | none (entered by the hospital) | Yes |
 
 Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.

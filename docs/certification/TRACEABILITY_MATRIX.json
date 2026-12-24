@@ -1328,7 +1328,7 @@
   }
  ],
  "migrations": {
-  "attributed_to_a_listed_module": 160,
+  "attributed_to_a_listed_module": 161,
   "not_attributed_to_the_20_modules": [
    "services/analytics-core/db/migration/V001__m28_analytics.sql",
    "services/analytics-core/db/migration/V002__report_input_snapshot.sql",
@@ -2028,7 +2028,7 @@
    "services/staff-signin/db/migration/V440__emergency_access_true_length.sql",
    "services/staff-signin/db/migration/V441__screen_lock_is_kept.sql"
   ],
-  "total": 857
+  "total": 858
  },
  "modules": [
   {
@@ -2455,7 +2455,7 @@
    },
    "candidate_counts": {
     "contracts": 1,
-    "migrations": 11,
+    "migrations": 12,
     "source": 18,
     "tests": 10,
     "web": 15,
@@ -59374,7 +59374,8 @@
     "services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql",
     "services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql",
     "services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql",
-    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql"
+    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql",
+    "services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql"
    ],
    "module": "M26",
    "register_source": "registers/canonical-modules.json",
@@ -59583,7 +59584,8 @@
     "services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql",
     "services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql",
     "services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql",
-    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql"
+    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql",
+    "services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql"
    ],
    "module": "M26",
    "register_source": "registers/production-completion-ownership-40-v1.json",
@@ -59724,7 +59726,8 @@
     "services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql",
     "services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql",
     "services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql",
-    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql"
+    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql",
+    "services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql"
    ],
    "module": "M26",
    "register_source": "registers/production-completion-ownership-40-v1.json",
@@ -59822,7 +59825,8 @@
     "services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql",
     "services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql",
     "services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql",
-    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql"
+    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql",
+    "services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql"
    ],
    "module": "M26",
    "register_source": "registers/production-completion-ownership-40-v1.json",
@@ -60060,7 +60064,8 @@
     "services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql",
     "services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql",
     "services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql",
-    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql"
+    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql",
+    "services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql"
    ],
    "module": "M26",
    "register_source": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
@@ -60141,7 +60146,8 @@
     "services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql",
     "services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql",
     "services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql",
-    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql"
+    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql",
+    "services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql"
    ],
    "module": "M26",
    "register_source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
@@ -60222,7 +60228,8 @@
     "services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql",
     "services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql",
     "services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql",
-    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql"
+    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql",
+    "services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql"
    ],
    "module": "M26",
    "register_source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
@@ -60559,7 +60566,8 @@
     "services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql",
     "services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql",
     "services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql",
-    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql"
+    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql",
+    "services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql"
    ],
    "module": "M26",
    "register_source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
@@ -60640,7 +60648,8 @@
     "services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql",
     "services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql",
     "services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql",
-    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql"
+    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql",
+    "services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql"
    ],
    "module": "M26",
    "register_source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
@@ -60721,7 +60730,8 @@
     "services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql",
     "services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql",
     "services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql",
-    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql"
+    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql",
+    "services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql"
    ],
    "module": "M26",
    "register_source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
@@ -60802,7 +60812,8 @@
     "services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql",
     "services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql",
     "services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql",
-    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql"
+    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql",
+    "services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql"
    ],
    "module": "M26",
    "register_source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
@@ -60883,7 +60894,8 @@
     "services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql",
     "services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql",
     "services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql",
-    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql"
+    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql",
+    "services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql"
    ],
    "module": "M26",
    "register_source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
@@ -60964,7 +60976,8 @@
     "services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql",
     "services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql",
     "services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql",
-    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql"
+    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql",
+    "services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql"
    ],
    "module": "M26",
    "register_source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
@@ -61045,7 +61058,8 @@
     "services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql",
     "services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql",
     "services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql",
-    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql"
+    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql",
+    "services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql"
    ],
    "module": "M26",
    "register_source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
@@ -61126,7 +61140,8 @@
     "services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql",
     "services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql",
     "services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql",
-    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql"
+    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql",
+    "services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql"
    ],
    "module": "M26",
    "register_source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
@@ -61207,7 +61222,8 @@
     "services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql",
     "services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql",
     "services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql",
-    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql"
+    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql",
+    "services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql"
    ],
    "module": "M26",
    "register_source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
@@ -61288,7 +61304,8 @@
     "services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql",
     "services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql",
     "services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql",
-    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql"
+    "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql",
+    "services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql"
    ],
    "module": "M26",
    "register_source": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",

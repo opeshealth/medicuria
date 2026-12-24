@@ -28,7 +28,7 @@ Rows: **1279**; by status: blocked=0, engineering_verified=101, not_applicable=0
 | M23 Assets, biomedical maintenance and facilities | 40 | 40 | 0 | 0 | 4/9/1/3/1/4 |  |
 | M24 Human resources, staffing and payroll | 43 | 43 | 0 | 0 | 39/17/3/58/1/92 |  |
 | M25 Transport and ambulance coordination | 40 | 40 | 0 | 0 | 12/11/3/4/0/1 |  |
-| M26 Catering and dietary orders | 37 | 37 | 0 | 0 | 18/10/1/11/1/15 |  |
+| M26 Catering and dietary orders | 37 | 37 | 0 | 0 | 18/10/1/12/1/15 |  |
 | M27 Mortuary and decedent release | 41 | 41 | 0 | 0 | 12/13/2/6/4/6 |  |
 
 ## Contracts -> operations -> referencing tests
@@ -84,7 +84,7 @@ Rows: **1279**; by status: blocked=0, engineering_verified=101, not_applicable=0
 
 ## Migrations
 
-857 service migrations; 160 attributed to one of the 20 modules; 697 belong to other modules or shared foundations (not listed here).
+858 service migrations; 161 attributed to one of the 20 modules; 697 belong to other modules or shared foundations (not listed here).
 
 ## Row detail
 

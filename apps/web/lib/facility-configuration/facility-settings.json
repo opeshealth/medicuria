@@ -22931,6 +22931,34 @@
   }
  },
  {
+  "key": "diet_order_people",
+  "module": "M26",
+  "labelEn": "People needed to put a diet order in force (1: the person who wrote it may do it alone)",
+  "labelFr": "Personnes nécessaires pour mettre en vigueur une prescription de régime (1 : la personne qui l’a rédigée peut le faire seule)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 1,
+  "max": 2,
+  "scope": "facility",
+  "ownerService": "nutrition-core",
+  "readApi": "GET /api/v1/nutrition/facility-settings",
+  "writeApi": "POST /api/v1/nutrition/facility-settings/{key}",
+  "screenId": "M26-S03",
+  "permission": "m26:plan_release",
+  "effect": "immediate",
+  "basis": "Owner's rule of 22 December 2026: nobody waits for a second person unless the hospital asks for one. The allergy check of the order is unchanged",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/nutrition/proxy/facility-settings",
+    "key": "diet_order_people"
+   },
+   "read": "/api/nutrition/proxy/facility-settings",
+   "valuePath": "settings.key=diet_order_people.value",
+   "screen": "module"
+  }
+ },
+ {
   "key": "m27.evidence.issuers",
   "module": "M27",
   "labelEn": "Authorities accepted as issuers of mortuary death, identity, custody and release evidence",

@@ -42,6 +42,8 @@ BEGIN
                ('JOB_WARD_MANAGER',ARRAY['nursing_task:cancel','nursing_policy:read','patient:search','observation:alert_acknowledge','observation:alert_act','observation:alert_escalate','nursing_task:write',
                                          'observation:quarantine_read','observation:quarantine_resolve','observation:quarantine_reenter']),
                ('JOB_IT_ADMINISTRATOR',ARRAY['observation:settings_manage']),
+               ('JOB_MEDICAL_DIRECTOR',ARRAY['statistics:read','ops:statistics_read','gov:read','m24:on_duty_read','m24:roster_read']),
+               ('JOB_PAYROLL_OFFICER',ARRAY['m24:attendance_read','m22:request']),('JOB_RECORDS_OFFICER',ARRAY['patient:merge-request']),
                ('JOB_BLOOD_BANK_SCIENTIST',ARRAY['m15:policy_propose','patient:read']),('JOB_MORTUARY_ATTENDANT',ARRAY['m27:audit']),('JOB_SURGEON',ARRAY['patient:search'])) n(code,rights) ON n.code=r.profile_code
    FOR UPDATE OF r LOOP
   SELECT array_agg(p ORDER BY p) INTO v_add FROM unnest(j.rights) p

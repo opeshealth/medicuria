@@ -286,7 +286,9 @@ public class OrderService {
   return db.command(a,cmd,"ORDER_APPROVE|"+id,r,()->{
    Map<String,Object> cur=lock(id,r.expectedVersion());
    if(!"PRESCRIBED".equals(cur.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(cur.get("prescriberId")))throw new Violation("approver_must_be_independent");
+   // Hospital setting diet_order_people: with 1 the author may approve alone. The answer is stamped on the order, so the database holds the same rule.
+   boolean ownAllowed=FacilitySettings.number(FacilitySettings.current(db),"diet_order_people")<2;
+   if(!ownAllowed&&a.id().equals(cur.get("prescriberId")))throw new Violation("approver_must_be_independent");
    UUID patient=(UUID)cur.get("patientRef");
    List<Map<String,Object>> al=db.rows("SELECT * FROM medicuria_nutrition.allergy_snapshots WHERE patient_ref=? AND withdrawal_state IS NULL FOR SHARE",patient);
    if(al.isEmpty())throw new Violation("allergy_reconciliation_required",List.of("ALLERGY_UNKNOWN"));
@@ -311,9 +313,9 @@ public class OrderService {
     // the order being amended was cancelled/revoked meanwhile: an amendment cannot silently reinstate it
     throw new Violation("amended_order_no_longer_current");
    }
-   db.jdbc.update("UPDATE medicuria_nutrition.dietary_orders SET status='APPROVED',approver_id=?,approved_at=clock_timestamp(),"+
+   db.jdbc.update("UPDATE medicuria_nutrition.dietary_orders SET status='APPROVED',approver_id=?,own_approval_allowed=?,approved_at=clock_timestamp(),"+
     "reconciled_allergy_version=?,reconciled_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",
-    a.id(),((Number)al.getFirst().get("sourceVersion")).longValue(),id);
+    a.id(),ownAllowed,((Number)al.getFirst().get("sourceVersion")).longValue(),id);
    long v=r.expectedVersion()+1;
    db.audit(a,cmd,"ORDER",id,"APPROVE","PRESCRIBED","APPROVED",v,m("allergyVersion",al.getFirst().get("sourceVersion")));
    return new Reply(200,order(id));

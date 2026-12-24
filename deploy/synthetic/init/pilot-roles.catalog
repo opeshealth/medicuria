@@ -143,7 +143,7 @@ transfusionnurse|operations||m15:custody_receive,documents:read,documents:attach
 # Own notification inbox (read only, addressed to the signed-in person).
 imagingtech|operations||m37:inbox,m23:read,documents:read,documents:attach,documents:kind_imaging_study,documents:kind_incident,m22:request
 imagingreporter|operations||m37:inbox,documents:read,documents:attach,documents:kind_imaging_study,documents:kind_incident
-payrollofficer|operations||m37:inbox
+payrollofficer|operations||m37:inbox,m22:request
 kitchenstaff|operations||m37:inbox
 registrar|operations||gov:complaints_register,m37:inbox,m37:create,m31:read,m31:print,m22:request
 # Pharmacist: also reserves stock for the order it dispenses (a small pharmacy has one person doing what the technician and the pharmacist split). Substitution approval, stock approval and configuration review stay with their separate personas.
@@ -158,7 +158,8 @@ pharmacychecker|pharmacy||pharmacy.exception.resolve
 dietitian|nutrition||m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_decide,m26:delivery_read
 # Identity verifier (M01): the independent second person who verifies an identity the registration clerk registered. The clerk cannot verify their own registration.
 # patient:correct: puts right a wrong name, birth date or sex of a verified identity, with a reason (records officer; the reception supervisor below).
-identityadmin|clinical||patient:identity-verify,patient:merge-decide,patient:attribute-code-decide,patient:attribute-read,patient:identity-review,patient:correct,incident:report,incident:read
+# patient:merge-request: may also ask for a merge; whoever asked never decides it (the service refuses the same person).
+identityadmin|clinical||patient:identity-verify,patient:merge-decide,patient:attribute-code-decide,patient:attribute-read,patient:identity-review,patient:correct,incident:report,incident:read,patient:merge-request
 # Lab technician: amends an already verified result or report (owner decision 2026-12-06). The amendment is a NEW entry that a different person must verify (lab:verify stays with the result verifier), and the original stays until then.
 # lab:critical_call: the laboratory records its calls about a critical result and the read-back it heard (drawing 6-laboratory.html).
 # lab:outside_request: the desk enters a paper request of a doctor who does not work here, with that doctor's name and telephone; no other order.
@@ -205,7 +206,8 @@ hospitaldirector|operations||ops:statistics_read,m29:read,m23:read,m29:emergency
 # Mass casualty (M29 emergency status): the hospital director and the medical director declare, change and stand down a major-incident alert
 # or a mass-casualty event. Every staff member reads the status; only these two change it, each change keeps its reason in the permanent history.
 # The doctor on duty (clinician) and the nurse in charge (wardmanager) may start or raise it at night (m29:emergency_start); standing down stays with the two directors.
-contentclinicalreviewer|operations||m29:emergency_declare,m37:inbox
+# Medical director, 24 December 2026: reads the hospital figures, announcements and actions of the directors' desk. No right to pay, refund or approve money.
+contentclinicalreviewer|operations||m29:emergency_declare,m37:inbox,ops:statistics_read,gov:read
 # Mass-casualty board (M29, V504): doctors and nurses register each casualty under a tag number, set and change the triage tag, link the
 # patient once identified and record where the casualty went. The declarers read the board through m29:emergency_declare.
 triagenurse|operations||m29:casualty_record,m37:inbox,m37:create,documents:read,documents:attach,documents:kind_ed_case,documents:kind_incident,documents:kind_ward_record
@@ -254,7 +256,7 @@ surveillancechecker|clinical|care|patient:read,patient:search
 followupcare|clinical|care|patient:read,patient:search
 # Medical director (jobmedicaldirector holds contentclinicalreviewer): reads the emergency board and confirms an emergency outcome as the second person.
 # Also proposes and approves the hospital's critical limits for vital signs (V1220): no limit exists until somebody enters one. One or two people: rule observation.policy_second_person.
-contentclinicalreviewer|clinical|care|patient:read,patient:view,triage:read,triage:assess,triage:confirm_outcome,observation:policy_read,observation:policy_propose,observation:policy_review,incident:report,incident:read
+contentclinicalreviewer|clinical|care|patient:read,patient:view,triage:read,triage:assess,triage:confirm_outcome,observation:policy_read,observation:policy_propose,observation:policy_review,incident:report,incident:read,statistics:read
 # Medical director (jobmedicaldirector holds contentclinicalreviewer): reads the emergency board and, as the second person, confirms an
 # emergency outcome. triage:confirm_outcome allows that one record only; it does not allow assessing, treating or proposing an outcome.
 # Medication administration: whoever gives or witnesses a dose sees the patient's allergies first (read only).
@@ -338,6 +340,7 @@ dietitian|clinical|care|patient:read,allergy:read,encounter.read,incident:report
 docauthor|clinical|care|patient:read,patient:search
 # Hospital director: reads the staff files, attendance and rosters; changes and approves none of them.
 hospitaldirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage,m24:staff_private_read,m24:staff_read,m24:attendance_read
+contentclinicalreviewer|hr||m24:on_duty_read,m24:roster_read
 # Privacy reviewer: reads family and carer access grants; verifying them stays with the portal verifier.
 privacyreviewer|portal||m18:read
 # Deployment operator: reads service health.
@@ -399,7 +402,8 @@ storessupervisor|operations||m21:read
 occhealth|hr||m24:payroll_read
 occhealth|operations||m33:read
 # Payroll officer and accountant: their drawn Overtime page (11-payroll) lists the overtime of the published rosters. Reading only; authorising stays with the roster jobs.
-payrollofficer|hr||m24:roster_read
+# m24:attendance_read: the lateness and absences behind "Payroll exceptions"; correcting them stays with human resources.
+payrollofficer|hr||m24:roster_read,m24:attendance_read
 payrollaccountant|hr||m24:staff_read,m24:roster_read
 payrolldirector|hr||m24:staff_read
 payrollstaff|hr||m24:staff_read,m24:payroll_read

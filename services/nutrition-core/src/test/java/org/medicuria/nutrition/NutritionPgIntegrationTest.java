@@ -184,13 +184,15 @@ class NutritionPgIntegrationTest {
  @Test void prescriberCannotApproveOwnOrderAndApprovalNeedsFreshAllergyReconciliation(){
   patient(p1,"SYNTHETIC-PATIENT-001","W1","B01");
   Actor both=actor(clinicianId,cell,facility,Perm.ORDER_PRESCRIBE,Perm.ORDER_APPROVE,Perm.ORDER_READ);
+  Actor manager=actor(k(),cell,facility,Perm.PLAN_RELEASE,Perm.WORKLIST_READ);
+  ok(new FacilitySettings(db).change(manager,k(),"diet_order_people",new FacilitySettings.Change(2,0L,"This hospital asks for a second person")));
   Map<String,Object> o=body(ok(orders.prescribe(both,k(),req(p1,"REGULAR","NORMAL",List.of("PEANUT"),List.of("LUNCH")))));
   assertEquals("approver_must_be_independent",code(()->orders.approve(both,k(),id(o),new OrderService.TransitionRequest(1,"self"))));
   // no allergy information at all: unknown, therefore not approvable
   assertEquals("allergy_reconciliation_required",code(()->orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x"))));
   allergies(p1,1,"PEANUT","EGG");
   assertEquals("allergen_not_excluded",code(()->orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x"))));
-  // DB-level backstop: approver == prescriber is structurally impossible
+  // DB-level backstop: without the stamp of the hospital setting, approver == prescriber is refused
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_nutrition.dietary_orders SET status='APPROVED',approver_id=prescriber_id,approved_at=now(),reconciled_allergy_version=1 WHERE id=?",id(o)));
  }
 
@@ -951,6 +953,16 @@ class NutritionPgIntegrationTest {
   assertTrue(((List<?>)blocked.get("blockers")).stream().anyMatch(x->x.toString().startsWith("SAFETY:")),blocked.get("blockers").toString());
   assertEquals("permission_denied",code(()->print.trayVerification(clinician,id(t))));
   assertEquals("not_found",code(()->print.trayVerification(actor(UUID.randomUUID(),cell,UUID.randomUUID(),Perm.DELIVERY_READ),id(t))));
+ }
+
+ @Test void theAuthorApprovesAloneWhereTheHospitalNeedsOnePersonAndTheAllergyCheckStays(){
+  patient(p1,"SYNTHETIC-PATIENT-001","W1","B01");
+  Actor both=actor(clinicianId,cell,facility,Perm.ORDER_PRESCRIBE,Perm.ORDER_APPROVE,Perm.ORDER_READ);
+  Map<String,Object> o=body(ok(orders.prescribe(both,k(),req(p1,"REGULAR","NORMAL",List.of("PEANUT"),List.of("LUNCH")))));
+  assertEquals("allergy_reconciliation_required",code(()->orders.approve(both,k(),id(o),new OrderService.TransitionRequest(1,"alone"))));
+  allergies(p1,1,"PEANUT");
+  assertEquals("APPROVED",body(ok(orders.approve(both,k(),id(o),new OrderService.TransitionRequest(1,"alone")))).get("status"));
+  assertEquals(Boolean.TRUE,admin.queryForObject("SELECT own_approval_allowed AND approver_id=prescriber_id FROM medicuria_nutrition.dietary_orders WHERE id=?",Boolean.class,id(o)));
  }
 
  @SuppressWarnings("unchecked") static Map<String,Object> setting(Map<String,Object> view){return ((List<Map<String,Object>>)view.get("settings")).getFirst();}
