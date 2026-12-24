@@ -109,7 +109,7 @@ try{
  // Critical result: the platform's critical alert, the clinician must be named, and the read-back is required.
  await page.getByRole("button",{name:/^Critical \(/}).click();await page.getByRole("button",{name:"Call doctor",exact:true}).click();
  await dialog().getByRole("heading",{name:"Tell the doctor: critical result",exact:true}).waitFor();
- assert.equal(await dialog().locator("[data-critical-alerts]").count(),1);assert.match(await dialog().innerText(),/9\.9/);
+ await dialog().locator("[data-critical-alerts]").first().waitFor();assert.equal(await dialog().locator("[data-critical-alerts]").count(),1);assert.match(await dialog().innerText(),/9\.9/);
  await dialog().getByRole("button",{name:"Record acknowledgement",exact:true}).click();assert.match(await problem(),/read the result back/);
  await dialog().locator("#lk-how").selectOption("PHONE");await dialog().locator("#lk-what").selectOption("REACHED");
  await dialog().getByRole("button",{name:"Record attempt",exact:true}).click();assert.match(await problem(),/Name the clinician who was reached/);

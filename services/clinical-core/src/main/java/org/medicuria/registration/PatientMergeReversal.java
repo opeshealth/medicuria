@@ -81,6 +81,8 @@ public final class PatientMergeReversal {
   new Source("lab_sendouts","sendout_id::text","requested_at"),
   // Pregnancy registration and the labour record.
   new Source("maternity_pregnancies","pregnancy_id::text","registered_at"),new Source("maternity_labours","labour_id::text","started_at"),
+  // An antenatal visit or a birth planned (and charged) for this woman before it takes place (V1396).
+  new Source("maternity_planned_care","plan_id::text","planned_at"),
   // The privacy officer's decision that this person's record asks for a reason (V1332). It stays in force on the record it was filed under.
   new Source("restricted_record_marks","patient_id::text||':'||version","set_at"),
   // The birth record of a baby who is a patient (V1242).

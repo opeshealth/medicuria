@@ -16,7 +16,7 @@ const paths = ["/login", "/workforce", "/platform", ...ids.map(id => {
 // addresses lead to that home (a page that is off is not shown), which must also arrive in the saved language.
 const homeWithoutSignIn = "La connexion hospitalière doit être configurée";
 const frenchHeadings = ["Se connecter", homeWithoutSignIn, homeWithoutSignIn,
-  "Connexion", "Doublons possibles", "Planification de la sortie",
+  "Connexion", "Examen des doublons d'identité", "Planification de la sortie",
   "Espace clinique", "Vérification des observations", "Correction d’observation",
   homeWithoutSignIn, homeWithoutSignIn, homeWithoutSignIn,
   "Calendrier des rendez-vous", "File de triage", "Catalogue des modèles"];

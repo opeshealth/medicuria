@@ -15,10 +15,11 @@ import org.medicuria.operations.domain.WorkflowViolation;
  */
 @Service
 public final class FacilityProfileService {
+ /** openingHours, confidentialityLine and sealWatermark (V1395) are read by the letterhead; sealWatermark null counts as shown. */
  public record Values(String hospitalName,String defaultCurrency,String defaultLanguage,String dateFormat,String timeFormat,
   String address,String phone,String email,String logoMediaType,String logoBase64,
   String city,String sealMediaType,String sealBase64,String taxNumber,String authorisationNumber,
-  /* V1395, read by the letterhead; sealWatermark null counts as shown */ String openingHours,String confidentialityLine,Boolean sealWatermark){
+  String openingHours,String confidentialityLine,Boolean sealWatermark){
   public Values(String hospitalName,String defaultCurrency,String defaultLanguage,String dateFormat,String timeFormat,
    String address,String phone,String email,String logoMediaType,String logoBase64,
    String city,String sealMediaType,String sealBase64){this(hospitalName,defaultCurrency,defaultLanguage,dateFormat,timeFormat,address,phone,email,logoMediaType,logoBase64,city,sealMediaType,sealBase64,null,null);}

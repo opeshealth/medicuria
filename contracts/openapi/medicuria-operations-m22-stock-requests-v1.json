@@ -31,6 +31,7 @@
       "type": "string",
       "enum": [
        "back_order_exists",
+       "batch_recalled",
        "cancel_after_picking_denied",
        "capability_denied",
        "idempotency_collision",

@@ -203,22 +203,24 @@ final class M08IssuanceToM09RecordPgIntegrationTest {
  }
  /** A dose given just before the death is a fact: recorded with its real time. Nothing is recorded after the death, nothing without a stated time, and nothing for an order that was on hold. */
  @SuppressWarnings("unchecked") @Test void aDoseGivenJustBeforeTheDeathIsRecorded()throws Exception{
-  ready();setup(false);var o=authorized();UUID dose=issue(o,0);var a=m.nurse();UUID p=o.patient();var given=fx.now.minusSeconds(60);var death=fx.now.minusSeconds(30);
+  ready();setup(false);var o=authorized();UUID dose=issue(o,0);var a=m.nurse();UUID p=o.patient();
+  // Prescribed and given at fx.now, died 30 seconds later, written down after a minute: no dose is given before it is prescribed.
+  var given=fx.now;var death=fx.now.plusSeconds(30);var later=fx.now.plusSeconds(60);
   int v=o.version()+1;
   // What stopForStay writes when the death is signed, then the mark.
   fx.inTx(prescriber,c->{
    exec(c,"INSERT INTO medication_order_versions SELECT (jsonb_populate_record(x,jsonb_build_object('version',?,'status','DISCONTINUED','command_id',gen_random_uuid(),'reason_code','PATIENT_DIED','recorded_at',clock_timestamp()))).* FROM medication_order_versions x WHERE order_id=? AND version=?",v,o.order(),o.version());
    exec(c,"UPDATE medication_orders SET current_version=?,status='DISCONTINUED' WHERE order_id=?",v,o.order());
    exec(c,"INSERT INTO patient_death_marks (tenant_id,facility_id,patient_id,revision,state,source,source_id,reason,occurred_at,recorded_by,recorded_at) VALUES (?,?,?,1,'DECEASED','RECORDS',?,'Synthetic',?::timestamptz,?,now())",prescriber.tenantId(),prescriber.facilityId(),p,UUID.randomUUID(),death.toString(),prescriber.actorId());return null;});
-  var row=(Map<String,Object>)((List<Object>)m09(a).administrationRecord(a,p,fx.now).get("doses")).get(0);
+  var row=(Map<String,Object>)((List<Object>)m09(a).administrationRecord(a,p,later).get("doses")).get(0);
   assertEquals("STOPPED",row.get("status"));assertEquals(false,row.get("late"));
-  refused("order_not_active",()->m09(a).check(a,UUID.randomUUID(),check(dose,p,v),fx.now));
-  refused("order_not_active",()->m09(a).check(a,UUID.randomUUID(),stated(dose,p,v,given,false),fx.now));
-  refused("given_after_death",()->m09(a).check(a,UUID.randomUUID(),stated(dose,p,v,fx.now.minusSeconds(10),true),fx.now));
-  var ck=m09(a).check(a,UUID.randomUUID(),stated(dose,p,v,given,true),fx.now);
-  refused("order_not_active",()->m09(a).administer(a,UUID.randomUUID(),after(dose,p,v,ck,given.minusSeconds(5),"LATE"),fx.now));   // another time than the one checked
-  refused("late_entry_required",()->m09(a).administer(a,UUID.randomUUID(),after(dose,p,v,ck,given,"REALTIME"),fx.now));
-  assertEquals("ADMINISTERED",m09(a).administer(a,UUID.randomUUID(),after(dose,p,v,ck,given,"LATE"),fx.now).outcome());
+  refused("order_not_active",()->m09(a).check(a,UUID.randomUUID(),check(dose,p,v),later));
+  refused("order_not_active",()->m09(a).check(a,UUID.randomUUID(),stated(dose,p,v,given,false),later));
+  refused("given_after_death",()->m09(a).check(a,UUID.randomUUID(),stated(dose,p,v,fx.now.plusSeconds(50),true),later));
+  var ck=m09(a).check(a,UUID.randomUUID(),stated(dose,p,v,given,true),later);
+  refused("order_not_active",()->m09(a).administer(a,UUID.randomUUID(),after(dose,p,v,ck,given.plusSeconds(5),"LATE"),later));   // another time than the one checked
+  refused("late_entry_required",()->m09(a).administer(a,UUID.randomUUID(),after(dose,p,v,ck,given,"REALTIME"),later));
+  assertEquals("ADMINISTERED",m09(a).administer(a,UUID.randomUUID(),after(dose,p,v,ck,given,"LATE"),later).outcome());
   assertEquals(1L,records(dose));
  }
  private CheckInput stated(UUID dose,UUID patient,long version,java.time.Instant at,boolean already){return new CheckInput(dose,patient,version,"SYNTHETIC_SCAN","SYNTHETIC-SCAN-0001",medication(),DOSE,UNIT,ROUTE,null,at,already);}

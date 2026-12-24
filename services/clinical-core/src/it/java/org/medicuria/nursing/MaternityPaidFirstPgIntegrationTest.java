@@ -20,7 +20,11 @@ class MaternityPaidFirstPgIntegrationTest {
   f=new NursingFixture();midwife=f.who(Set.of("maternity:read","maternity:write"));state="NOT_PAID";down=false;
   ServicePayment.Billing billing=(a,kind,refs,patients)->{if(down)return null;Map<UUID,String> m=new HashMap<>();for(UUID r:refs)m.put(r,state);return new ServicePayment.Answer(m,Set.of());};
   planned=new MaternityPlannedCare(x->f.scoped(x)::open,NursingFixture.AUTH,billing);
-  care=new MaternityJdbc(x->f.scoped(x)::open,NursingFixture.AUTH,null);
+  // Only a stillbirth is recorded here: no baby becomes a patient, so being asked for one is a fault.
+  care=new MaternityJdbc(x->f.scoped(x)::open,NursingFixture.AUTH,new org.medicuria.registration.api.NewbornRegistration(){
+   public UUID register(Connection c,TrustedAccessContext a,UUID command,UUID mother,int babyNumber,String sex,Instant bornAt,Instant now){throw new AssertionError("no baby is registered");}
+   public boolean correct(Connection c,TrustedAccessContext a,UUID command,UUID patient,String name,String sex,Instant bornAt,Instant now){throw new AssertionError("no baby is corrected");}
+  });
  }
  private void rule(WorkflowRule r,boolean on)throws SQLException{
   var admin=f.who(Set.of("clinical:workflow_rules"));

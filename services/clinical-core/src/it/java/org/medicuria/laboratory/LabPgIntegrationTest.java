@@ -1359,6 +1359,7 @@ final class LabPgIntegrationTest {
  /** REG-01: the chart of the record in use lists the orders filed under the record that was merged into it, and opens their results; a stranger's stay closed. */
  @Test void theChartListsTheOrdersOfAMergedRecord() throws Exception {
   ready();
+  fx.configure(maker, checker, "TEST", LabFixture.test("SYN-T1", "SYN-SPECIMEN", List.of("SYN-A1")));
   var filed = fx.receivedSpecimen(clinician, tech, "SYN-T1");
   UUID kept = fx.patient(), stranger = fx.patient();
   var reader = new TrustedAccessContext(fx.tenant, fx.fac, tech, Set.of("lab:read"), Set.of(kept, stranger));

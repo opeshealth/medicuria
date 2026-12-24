@@ -85,6 +85,8 @@ NOTES = {
                 "counselling list in the same transaction, once for an order, with topic NEW_MEDICINE or CONTROLLED_MEDICINE."),
     "openQuestions": ("Prescriptions with a question waiting for the prescriber: questionId, orderRef and askedAt only. "
                       "Permission pharmacy.read or pharmacy.question.reply."),
+    "orderDelivery": ("Whether the newest message of one prescription reached the pharmacy: state RECEIVED, WAITING (sent again by itself) or REFUSED with its reason. "
+                      "Same permissions as /orders/{order}/care; 404 when no message of this prescription is known."),
     "orderCare": ("The pharmacy side of one prescription: holds, substitutions, questions with answers, and stops with what was done. "
                   "Permission pharmacy.read; or pharmacy.question.reply / pharmacy.order_care.read when the medication service lets the same person open "
                   "the prescription (404 otherwise, 503 when it cannot be asked)."),
@@ -244,6 +246,12 @@ def build():
         if method == "lastSweep":
             op["description"] = ("Read-only: when the exceptions sweep last ran in this facility, from the audit chain (EXCEPTION_SWEEP/RUN). "
                                  "ran=false when it never ran; otherwise lastRunAt, ranBy, configured, opened and escalated.")
+        if method == "orderDelivery":
+            op["responses"]["404"] = {"description": "not_found"}
+            op["responses"]["200"]["content"] = {"application/json": {"schema": {"type": "object",
+                "required": ["orderRef", "state", "kind", "sentAt"], "properties": {
+                    "orderRef": {"type": "string", "format": "uuid"}, "state": {"type": "string", "enum": ["RECEIVED", "WAITING", "REFUSED"]},
+                    "kind": {"type": "string"}, "sentAt": {"type": "string", "format": "date-time"}, "reason": {"type": ["string", "null"]}}}}}
         body = BODY.search(params)
         if body:
             type_prefix = re.search(r"@RequestBody(?:\(required=false\))? (\w+)\.", params).group(1)

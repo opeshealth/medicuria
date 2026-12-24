@@ -259,7 +259,8 @@ final class ImagingPgIntegrationTest {
   try(Connection c=ImagingPgSupport.admin()){s.exec(c,"SET session_replication_role=replica");/* fixture only: the M01 merge workflow is not under test here */ s.exec(c,"UPDATE patient_master_index SET identity_status='MERGED',merged_into_patient_id=?,revision=revision+1 WHERE patient_id=?",survivor,p);}
   refused("patient_merged",()->s.svc(rg()).acquire(rg(),UUID.randomUUID(),req3,acquisition("CT","1.2.3.77",s.now),2,s.now));
   // REG-01: the chart of the record in use still lists what was asked for on the closed one, and names the record it was filed under
-  var chart=s.svc(rq()).patientList(rq(),survivor,"requests");
+  var reader=new TrustedAccessContext(s.tenant,s.fac,s.requester,REQUESTER,Set.of(survivor));
+  var chart=s.svc(reader).patientList(reader,survivor,"requests");
   assertTrue(chart.stream().anyMatch(r->req3.toString().equals(r.get("requestId"))&&p.toString().equals(r.get("patientId"))&&survivor.toString().equals(r.get("chartPatientId"))),chart.toString());
  }
 

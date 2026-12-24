@@ -133,8 +133,10 @@ class SchedulingJwtHttpIntegrationTest{
   assertEquals(401,call("POST",path,token(KEYS,ISSUER,AUDIENCE,List.of("m02:resource_write"),600,-60,Map.of()),body).statusCode(),"expired token");
   assertEquals(401,call("POST",path,token(KEYS,ISSUER,AUDIENCE,List.of("m02:resource_write"),-10,600,Map.of()),body).statusCode(),"expired grant");
   assertEquals(401,call("POST",path,token(KEYS,ISSUER,AUDIENCE,List.of("m02:resource_write"),3600,600,Map.of()),body).statusCode(),"grant longer than 15 minutes");
-  assertEquals(403,call("POST",path,token(KEYS,ISSUER,AUDIENCE,List.of("m02:resource_write","m02:root"),600,600,Map.of()),body).statusCode(),"unknown permission");
-  assertEquals(403,call("POST",path,token(KEYS,ISSUER,AUDIENCE,List.of("m02:resource_write","m02:resource_write"),600,600,Map.of()),body).statusCode(),"duplicate permission");
+  // A permission this service does not know gives nothing: alone it is refused, beside m02:read it does not open a write.
+  assertEquals(403,call("POST",path,token(KEYS,ISSUER,AUDIENCE,List.of("m02:root"),600,600,Map.of()),body).statusCode(),"unknown permission");
+  assertEquals(403,call("POST",path,token(KEYS,ISSUER,AUDIENCE,List.of("m02:read","m02:root"),600,600,Map.of()),body).statusCode(),"unknown permission beside a known one");
+  assertEquals(403,call("POST",path,token(KEYS,ISSUER,AUDIENCE,List.of("m02:read","m02:read"),600,600,Map.of()),body).statusCode(),"a permission named twice is still only that permission");
   assertEquals(401,call("POST",path,token(KEYS,ISSUER,AUDIENCE,List.of("m02:resource_write"),600,600,Map.of("medicuria_facility","nope")),body).statusCode(),"malformed scope claim");
   var none=new PlainJWT(new JWTClaimsSet.Builder().issuer(ISSUER).audience(AUDIENCE).subject(ACTOR.toString()).expirationTime(java.util.Date.from(Instant.now().plusSeconds(600))).build()).serialize();
   assertEquals(401,call("POST",path,none,body).statusCode(),"unsigned (alg none) token");

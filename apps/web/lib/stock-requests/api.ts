@@ -15,7 +15,7 @@ export const PRIORITIES=["ROUTINE","URGENT","EMERGENCY"] as const;
 export type Priority=(typeof PRIORITIES)[number];
 export type UnitRole="REQUESTER"|"HEAD";
 
-export type RefusalCode="back_order_exists"|"cancel_after_picking_denied"|"idempotency_collision"|"insufficient_available_stock"|"internal_error"|"invalid_reference"
+export type RefusalCode="back_order_exists"|"batch_recalled"|"cancel_after_picking_denied"|"idempotency_collision"|"insufficient_available_stock"|"internal_error"|"invalid_reference"
  |"invalid_stock_request"|"invalid_transition"|"laboratory_stock_requests_off"|"lot_expired"|"m22_medication_item_refused"|"mortuary_or_resource_integrity_conflict"|"not_found"
  |"not_unit_member"|"operations_unavailable"|"receipt_by_issuer_denied"|"self_approval_denied"|"self_membership_denied"|"short_reason_required"|"stale_stock_balance"
  |"stale_version"|"stock_not_released";

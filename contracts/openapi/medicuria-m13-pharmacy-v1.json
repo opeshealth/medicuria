@@ -2994,6 +2994,42 @@
     "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
    }
   },
+  "/api/v1/pharmacy/orders/{order}/care": {
+   "get": {
+    "description": "The pharmacy side of one prescription: holds, substitutions, questions with answers, and stops with what was done. Permission pharmacy.read; or pharmacy.question.reply / pharmacy.order_care.read when the medication service lets the same person open the prescription (404 otherwise, 503 when it cannot be asked).",
+    "operationId": "orderCare",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "order",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "identity_denied"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
+   }
+  },
   "/api/v1/pharmacy/orders/{order}/delivery": {
    "get": {
     "description": "Whether the newest message of one prescription reached the pharmacy: state RECEIVED, WAITING (sent again by itself) or REFUSED with its reason. Same permissions as /orders/{order}/care; 404 when no message of this prescription is known.",
@@ -3060,42 +3096,6 @@
      },
      "404": {
       "description": "not_found"
-     },
-     "503": {
-      "description": "module_not_authorized"
-     }
-    },
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
-   }
-  },
-  "/api/v1/pharmacy/orders/{order}/care": {
-   "get": {
-    "description": "The pharmacy side of one prescription: holds, substitutions, questions with answers, and stops with what was done. Permission pharmacy.read; or pharmacy.question.reply / pharmacy.order_care.read when the medication service lets the same person open the prescription (404 otherwise, 503 when it cannot be asked).",
-    "operationId": "orderCare",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "order",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK"
-     },
-     "401": {
-      "description": "identity_denied"
-     },
-     "403": {
-      "description": "permission_denied"
      },
      "503": {
       "description": "module_not_authorized"

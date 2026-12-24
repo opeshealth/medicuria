@@ -68,10 +68,12 @@ class SpecialtyDefinitionMigrationPgTest {
         var ck=new Actor(checker,cell,facility,Set.of("m17:approve_config"));
         var care=new Actor(clin,cell,facility,Set.of("m17:enrol","m17:assess","m17:advance","m17:followup","m17:read","m17:close"));
         UUID sampleEpisode=null,samplePath=null;
-        // The rows before the upgrade are written with today's store, which also notes each session for billing in a table that only V110 brings.
-        // A stand-in takes those notes here and goes before the picture of the old rows is taken, so the old schema and its rows stay as they were.
+        // The rows before the upgrade are written with today's store, which also notes each session for billing in a table that only V110 brings
+        // and looks for planned sessions in a table that only V111 brings. A stand-in takes those notes here and goes before the picture of the old rows is taken, so the old schema and its rows stay as they were.
         admin.execute("CREATE TABLE medicuria_specialty.session_handoffs(event_id uuid,cell_id uuid,facility_id uuid,assessment_id uuid)");
         admin.execute("GRANT INSERT ON medicuria_specialty.session_handoffs TO "+ROLE);
+        admin.execute("CREATE TABLE medicuria_specialty.planned_sessions(id uuid,cell_id uuid,facility_id uuid,episode_id uuid,state text)");
+        admin.execute("GRANT SELECT,UPDATE ON medicuria_specialty.planned_sessions TO "+ROLE);
         for(String pkg:new TreeSet<>(InstalledSpecialtyCodes.VALUES)) {
             UUID activation=id(store.proposeActivation(mk,key(),new ActivationRequest(pkg,"SYNTHETIC-PROTOCOL-REF")));
             store.actOnActivation(ck,key(),activation,"approve",new Action(1));
@@ -87,6 +89,7 @@ class SpecialtyDefinitionMigrationPgTest {
         assertEquals(8,admin.queryForObject("SELECT count(*) FROM medicuria_specialty.episodes",Integer.class));
         assertEquals(8,admin.queryForObject("SELECT count(*) FROM medicuria_specialty.session_handoffs",Integer.class));
         admin.execute("DROP TABLE medicuria_specialty.session_handoffs");
+        admin.execute("DROP TABLE medicuria_specialty.planned_sessions");
         Map<String,String> before=snapshot(admin,false);
         apply(adminDs,migrations.resolve("V104__m17_legacy_definition_revision.sql"));
         apply(adminDs,migrations.resolve("V105__m17_compiled_install_ledger.sql"));
