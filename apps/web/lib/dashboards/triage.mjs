@@ -47,7 +47,7 @@ export function parseQueue(b){
   if(!isObj(x)||!validId(x.caseId)||!validId(x.patientId)||!STAGES.includes(x.stage)||!time(x.arrivedAt))return null;
   rows.push({caseId:x.caseId.toLowerCase(),patientId:x.patientId.toLowerCase(),stage:x.stage,arrivedAt:x.arrivedAt,
    emergency:x.emergency===true,firstLook:x.firstLook==="EMERGENCY"||x.firstLook==="NO_EMERGENCY_SIGNS"?x.firstLook:null,
-   paymentState:PAYMENT.has(x.paymentState)?x.paymentState:null,paymentCheckedAt:time(x.paymentCheckedAt),
+   paymentState:PAYMENT.has(x.paymentState)?x.paymentState:null,...(typeof x.paymentCleared==="boolean"?{paymentCleared:x.paymentCleared}:{}),paymentCheckedAt:time(x.paymentCheckedAt),
    safetyHold:x.safetyHold===true,paused:x.paused===true,manualEscalation:x.manualEscalation===true,
    assigned:validId(x.assignee),stationSet:validId(x.station),
    priorityCode:short(x.priorityCode,64),consultationPoint:short(x.consultationPoint,128),

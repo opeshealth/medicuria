@@ -56,6 +56,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: operations-core. Contract: 1 file, 25 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (13, in the database of operations-core, schema `medicuria_operations`): `maintenance_*`, `pm_*`.
+- Sends: own outbox, only counted by analytics-feed.
+- Receives: no event.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Shares one service with stores (M22), procurement (M21) and devices (M36).
 - The records office can confirm an inspection when that setting is on.
 

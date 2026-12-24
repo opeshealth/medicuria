@@ -97,6 +97,27 @@ class SchedulingLinksAvailabilityIntegrationTest{
   assertTrue(((List<?>)store.day(stranger("m02:read"),from,from.plusSeconds(36*3600),50).get("items")).stream()
    .noneMatch(m->List.of(early.toString(),late.toString()).contains(((Map<?,?>)m).get("appointmentId"))),"another facility sees nothing");
  }
+ /** The patient portal reads what the desk moved or cancelled: one row for each booking, with its present time and state. */
+ @SuppressWarnings("unchecked")
+ @Test void movedAndCancelledBookingsAreListedOnceWithTheirPresentState(){
+  UUID res=resource(),later=slot(res,10800);UUID moved=booked(slot(res,3600)),gone=booked(slot(res,7200));booked(slot(res,14400));
+  var reader=actor("m02:read_patient");
+  assertEquals(List.of(),store.appointmentChanges(reader,null,200).get("items"),"a new booking is no change");
+  store.reschedule(actor("m02:book"),key(),moved,new Move(1,later,null));
+  store.appointmentAction(actor("m02:cancel"),key(),gone,"cancel",new Version(1));
+  var items=(List<Map<String,Object>>)store.appointmentChanges(reader,null,200).get("items");
+  assertEquals(Set.of(moved.toString(),gone.toString()),new HashSet<>(items.stream().map(m->m.get("appointmentId")).toList()));assertEquals(2,items.size());
+  var m=items.stream().filter(x->x.get("appointmentId").equals(moved.toString())).findFirst().orElseThrow();
+  assertEquals(admin.queryForObject("SELECT starts_at FROM medicuria_schedule.slots WHERE id=?",Timestamp.class,later).toInstant().toString(),m.get("startsAt"));
+  assertEquals(PATIENT.toString(),m.get("patientRef"));assertEquals(items,store.appointmentChanges(reader,null,200).get("items"),"read again: the same change ids");
+  store.appointmentAction(actor("m02:cancel"),key(),moved,"cancel",new Version(2));
+  var first=store.appointmentChanges(reader,null,1);assertEquals(Boolean.TRUE,first.get("hasMore"));
+  var one=((List<Map<String,Object>>)first.get("items")).getFirst();
+  var two=((List<Map<String,Object>>)store.appointmentChanges(reader,UUID.fromString((String)one.get("appointmentId")),1).get("items")).getFirst();
+  assertNotEquals(one.get("appointmentId"),two.get("appointmentId"));assertEquals("CANCELLED",one.get("status"));assertEquals("CANCELLED",two.get("status"));
+  assertEquals(List.of(),store.appointmentChanges(stranger("m02:read_patient"),null,200).get("items"));
+  code("permission_denied",()->store.appointmentChanges(actor("m02:read"),null,200));code("invalid_limit",()->store.appointmentChanges(reader,null,201));
+ }
  @SuppressWarnings("unchecked")
  @Test void patientAppointmentsListOnlyThatPatientInThisFacilityNewestFirst()throws Exception{
   UUID res=resource();UUID early=booked(slot(res,3600)),late=booked(slot(res,7200));

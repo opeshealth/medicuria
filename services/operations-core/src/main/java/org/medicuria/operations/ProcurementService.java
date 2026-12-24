@@ -256,26 +256,32 @@ public final class ProcurementService {
     boolean quarantined=createsStock&&!Boolean.FALSE.equals(l.quarantine())
      &&FacilitySettings.number(jdbc,actor.cell(),actor.facility(),"M22","receipt_quarantine_on_receipt")!=0;
     java.time.LocalDate expiry=l.expiryDate()==null?null:java.time.LocalDate.parse(l.expiryDate());
+    // Set only for stock that expires soon: the hospital's rule and the other person who accepted it (ShortDatedDelivery).
+    String shortRule=null;UUID acceptedBy=l.shortDatedApprovedBy();
     if(createsStock&&expiry!=null){
      if(!expiry.isAfter(store.hospitalToday()))throw new WorkflowViolation("lot_expired");
      long warnDays=Math.max(FacilitySettings.number(jdbc,actor.cell(),actor.facility(),"M22","expiry_warning_days"),
       FacilitySettings.number(jdbc,actor.cell(),actor.facility(),"M22","receipt_min_shelf_life_days"));
      if(expiry.isBefore(store.hospitalToday().plusDays(warnDays))){
-      String why=l.shortDatedReason()==null?"":l.shortDatedReason().strip();
-      if(why.length()<5||l.shortDatedApprovedBy()==null||l.shortDatedApprovedBy().equals(actor.actor()))
-       throw new WorkflowViolation("short_dated_receipt_refused");
+      shortRule=ShortDatedDelivery.rule(jdbc,actor.cell(),actor.facility());
+      acceptedBy=ShortDatedDelivery.accept(shortRule,l.shortDatedReason(),actor.actor(),acceptedBy,
+       ShortDatedDelivery.staff(jdbc,actor.cell(),actor.facility()));
+      // Goods that wait for a confirmation are held, also where the hospital does not inspect deliveries.
+      if(ShortDatedDelivery.CONFIRMS.equals(shortRule))quarantined=true;
      }
     }
     jdbc.update("INSERT INTO medicuria_operations.procurement_receipt_lines "
      +"(receipt_id,cell_id,facility_id,item_id,line_no,quantity_received,quantity_accepted,condition_code,"
      +"stock_item_id,lot_code,bin_code,expiry_date,check_packaging,check_label,check_lot,check_expiry,"
-     +"check_temperature,check_coa,short_dated_reason,short_dated_approved_by,quarantined) "
-     +"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",receipt,actor.cell(),actor.facility(),itemId,l.lineNo(),
+     +"check_temperature,check_coa,short_dated_reason,short_dated_approved_by,quarantined,short_dated_rule) "
+     +"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",receipt,actor.cell(),actor.facility(),itemId,l.lineNo(),
      l.quantityReceived(),l.quantityAccepted(),l.condition(),stockItemId,l.lot(),l.bin(),
      expiry==null?null:java.sql.Date.valueOf(expiry),l.packagingOk(),l.labelOk(),l.lotOk(),l.expiryOk(),
      l.temperatureOk(),l.coaOk(),
      l.shortDatedReason()==null||l.shortDatedReason().isBlank()?null:l.shortDatedReason().strip(),
-     l.shortDatedApprovedBy(),quarantined);
+     acceptedBy,quarantined,shortRule);
+    if(shortRule!=null)audit(actor,request.commandId(),itemId,req,"SHORT_DATED_"+shortRule,
+     sha(receipt+"|"+l.lineNo()+"|"+shortRule+"|"+acceptedBy+"|"+l.shortDatedReason().strip()));
     if(createsStock)createReceiptStock(actor,receipt,request,l,stockItemId,linePrice,supplierRef,orderCurrency,quarantined,expiry);
    }
    audit(actor,request.commandId(),itemId,req,"GOODS_RECEIPT_RECORDED",digest);
@@ -428,7 +434,7 @@ public final class ProcurementService {
    "SELECT r.receipt_ref,r.received_at,l.line_no,l.quantity_received,l.quantity_accepted,l.condition_code,"
    +"l.stock_item_id::text AS stock_item_id,l.lot_code,l.bin_code,l.expiry_date::text AS expiry_date,"
    +"l.check_packaging,l.check_label,l.check_lot,l.check_expiry,l.check_temperature,l.check_coa,"
-   +"l.short_dated_reason,l.short_dated_approved_by::text AS short_dated_approved_by,l.quarantined,"
+   +"l.short_dated_reason,l.short_dated_approved_by::text AS short_dated_approved_by,l.short_dated_rule,l.quarantined,"
    +"ih.hold_id::text AS intake_hold_id,ih.state AS intake_state "
    +"FROM medicuria_operations.procurement_receipts r JOIN medicuria_operations.procurement_receipt_lines l "
    +"ON l.receipt_id=r.receipt_id AND l.cell_id=r.cell_id AND l.facility_id=r.facility_id "

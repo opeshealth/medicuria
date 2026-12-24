@@ -37,6 +37,7 @@ test("a click on a person opens the file by the record id the service knows, nev
 });
 test("the director reads every tab of a file and changes nothing in it; the job menu is known as the director's",()=>{
  assert.equal(personaOf("R38",{}),"director");
+ assert.equal(personaOf("R40",{exposureTreat:true}),"health");
  assert.match(src("lib/hr/people/page.tsx"),/dashboardProfile\(state\.roleProfile\)/);
  const file=src("components/hr/people/StaffFile.tsx");
  assert.match(file,/const add=mayAdd\(role,own\)\?/);

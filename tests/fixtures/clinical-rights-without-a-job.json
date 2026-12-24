@@ -16,6 +16,7 @@
  "lab_result:read": "Not asked of a person: the name of a reading in the audit journal. The route itself asks for lab:read.",
  "note:read": "Not asked of a person: the name of a reading in the audit journal. The route itself asks for note.read.",
  "nursing:read": "Not asked of a person: the name of a reading in the audit journal. The route itself asks for nursing_task:read.",
+ "note:director_read": "Not asked of a person: the name of a reading in the audit journal. The route itself asks for note.read.by_hospital_rule and the open rule note.director_reads.",
  "nursing_handover_note:read": "Another way in: nursing_handover:read, which the nurses hold, opens the same notes.",
  "nursing_task:remind": "Asked only by a background worker of the service, which runs under its own service account.",
  "observation.facility": "Only widens the list of corrections from the caller's own patients to the whole facility; the list opens with observation.read.",

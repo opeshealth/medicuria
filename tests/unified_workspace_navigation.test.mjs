@@ -584,7 +584,7 @@ test("the critical-results count is read only when its page is on the menu, and 
  assert.match(source,/if\(!criticalGroup\)\{setCriticalCount\(null\);return;\}/);
  assert.match(source,/\.catch\(\(\)=>\{if\(live\)setCriticalCount\(null\);\}\)/);
  assert.match(source,/count>0&&<b className=\{item\.queue\?styles\.navBadge\+" "\+styles\.navBadgePill:styles\.navBadge\} aria-hidden="true" data-nav-count>/);
- assert.match(source,/<span className="visually-hidden">, \{shown\} \{item\.queue\?t\.queueWaiting:t\.criticalWaiting\}<\/span>/);
+ assert.match(source,/<span className="visually-hidden">, \{shown\} \{notices\?t\.noticesWaiting:item\.queue\?t\.queueWaiting:t\.criticalWaiting\}<\/span>/);
  // Server-side render: no count before the read, never a zero badge.
  assert.doesNotMatch(render({statuses:allAvailable(),extra:{roleProfile:"R01"}}),/data-nav-count/);
  // Lucide only: no other icon set in the shell.

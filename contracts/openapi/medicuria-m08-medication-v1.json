@@ -1796,7 +1796,7 @@
   "/api/v1/medication/orders/{orderId}/pharmacy-questions": {
    "post": {
     "operationId": "post_orders_orderId_pharmacy_questions",
-    "description": "The pharmacy asked the prescriber a question (kept by M13; commandId is its question id): the prescriber gets one M37 message. No question text is sent. The same commandId never makes a second message.",
+    "description": "The pharmacy asked the prescriber a question (kept by M13; commandId is its question id): the prescriber gets one M37 message, over the same link that tells them of a new allergy that stopped their signed prescriptions (medication.order.allergy_stopped, one for each allergy list). No question text is sent. The same commandId never makes a second message.",
     "x-capability": "medication:release:request",
     "security": [
      {
@@ -1874,6 +1874,147 @@
          "commandId": {
           "type": "string",
           "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/medication/orders/{orderId}/pharmacy-refusals": {
+   "post": {
+    "operationId": "post_orders_orderId_pharmacy_refusals",
+    "description": "The pharmacy did not take a version of a prescription (sent by the pharmacy's order relay, a service): the prescriber gets one M37 message with the reason in plain words and a link to that prescription. commandId stands for that one refusal: a repeat never makes a second message, a new refusal after 'send again' does. told=false: the prescriber has written a newer version since, so nobody is told.",
+    "x-capability": "pharmacy.refusal.feed",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "404": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "409": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "412": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "422": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "201": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "orderId",
+          "orderVersion",
+          "told",
+          "replay"
+         ],
+         "properties": {
+          "orderId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "orderVersion": {
+           "type": "integer"
+          },
+          "told": {
+           "type": "boolean"
+          },
+          "replay": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Replay of the original result",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "orderId",
+          "orderVersion",
+          "told",
+          "replay"
+         ],
+         "properties": {
+          "orderId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "orderVersion": {
+           "type": "integer"
+          },
+          "told": {
+           "type": "boolean"
+          },
+          "replay": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "orderId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "orderVersion",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "orderVersion": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
          }
         }
        }

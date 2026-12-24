@@ -49,6 +49,26 @@ final class NursingHandoverPgIntegrationTest {
   assertEquals(3,hs.forEncounter(sender,st.encounter()).size());
  }
 
+ /** Without a list the doses nobody recorded go with the handover, of one patient and of a whole ward; a list, even an empty one, is kept as sent. */
+ @Test void theDosesStillToBeGivenGoWithTheHandover()throws Exception{
+  var f=fixture();var st=f.admitted();var sender=f.who();var receiver=f.who();f.shifts.put(sender.actorId());f.shifts.put(receiver.actorId());
+  UUID order=UUID.randomUUID(),soon=UUID.randomUUID(),later=UUID.randomUUID(),stoppedOrder=UUID.randomUUID(),stopped=UUID.randomUUID();
+  try(Connection c=NursingFixture.admin()){try(Statement s=c.createStatement()){s.execute("SET session_replication_role=replica");}
+   for(var o:List.of(order,stoppedOrder))try(PreparedStatement s=c.prepareStatement("INSERT INTO medication_orders(tenant_id,facility_id,order_id,patient_id,encounter_id,prescriber_id,current_version,status,created_at,updated_at) VALUES(?,?,?,?,?,?,1,?,now(),now())")){
+    s.setObject(1,f.tenant);s.setObject(2,f.fac);s.setObject(3,o);s.setObject(4,st.patient());s.setObject(5,st.encounter());s.setObject(6,UUID.randomUUID());s.setString(7,o==order?"AUTHORIZED":"DISCONTINUED");s.executeUpdate();}
+   for(var d:List.of(List.of(later,order,8),List.of(soon,order,2),List.of(stopped,stoppedOrder,1)))try(PreparedStatement s=c.prepareStatement("INSERT INTO medication_order_doses(tenant_id,facility_id,dose_id,order_id,order_version,patient_id,scheduled_at,command_id,issued_by,issued_at,authorization_ref) VALUES(?,?,?,?,1,?,now()+make_interval(hours=>?),?,?,now(),?)")){
+    s.setObject(1,f.tenant);s.setObject(2,f.fac);s.setObject(3,d.get(0));s.setObject(4,d.get(1));s.setObject(5,st.patient());s.setObject(6,d.get(2));s.setObject(7,UUID.randomUUID());s.setObject(8,UUID.randomUUID());s.setString(9,NursingFixture.AUTH);s.executeUpdate();}}
+  var hs=f.handovers(sender);var open=List.of(soon.toString(),later.toString()).stream().sorted().toList();UUID cmd=UUID.randomUUID();
+  var h=hs.submit(sender,cmd,st.encounter(),st.patient(),receiver.actorId(),sbar(),null,null,f.now);
+  assertEquals(open,hs.get(sender,h.handoverId()).get("dueDoseIds"));
+  assertTrue(hs.submit(sender,cmd,st.encounter(),st.patient(),receiver.actorId(),sbar(),null,null,f.now).replayed(),"a retry makes no second handover");
+  hs.withdraw(sender,UUID.randomUUID(),h.handoverId(),"WRONG_RECEIVER",f.now);
+  var none=hs.submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),List.of(),f.now);
+  assertEquals(List.of(),hs.get(sender,none.handoverId()).get("dueDoseIds"));hs.withdraw(sender,UUID.randomUUID(),none.handoverId(),"WRONG_RECEIVER",f.now);
+  hs.submitWard(sender,UUID.randomUUID(),st.ward(),receiver.actorId(),null,null,sbar(),null,List.of(),null,List.of(),List.of(),f.now);
+  assertEquals(open,f.handovers(receiver).inbox(receiver).getFirst().get("dueDoseIds"),"the ward handover names them too");
+ }
+
  /** V1240: without a published shift, or when the roster cannot be read, the handover goes on and says that the shift was not verified. */
  @Test void aHandoverGoesOnWithoutAPublishedShift()throws Exception{
   var f=fixture();var st=f.admitted();var sender=f.who();var receiver=f.who();var hs=f.handovers(sender);var rs=f.handovers(receiver);

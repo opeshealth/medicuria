@@ -20,7 +20,9 @@ import org.medicuria.security.TrustedAccessContext;
  *  - imaging.critical_finding_escalated: to the hospital's escalation role (imaging settings), or to the doctors on duty when none is set;
  *  - imaging.report_verified and imaging.report_amended: to the doctor who ordered the examination and, for a patient in a
  *    bed, to the responsible doctor and the nurses on duty. A report older than a day is not announced;
- *  - imaging.order_returned, and a safety review that declined the examination: to the doctor who asked, because the examination now waits for them.
+ *  - imaging.order_returned, and a safety review that declined the examination: to the doctor who asked, because the examination now waits for them,
+ *    and to the doctor who answers for the patient now, who may be another person after a handover;
+ *  - imaging.price_change_requested: to finance (role IMAGING_PRICE_REVIEWER, the finance manager as installed; the hospital chooses the jobs on the page Who answers urgent alerts).
  * The message is a fixed bilingual sentence, never a name, an examination or a finding: the alert itself is read on the imaging screen, where the
  * permissions apply. A finding acknowledged meanwhile sends nothing. The outbox event id is the M37 command id, so a retry after a lost answer finds
  * the same message. A failed hand-over is tried again; the local alert (V509) stays open whatever happens here.
@@ -29,7 +31,7 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
  /** The existing alert connection to M37 (the one CriticalAlertRelay uses). */
  public static final String PREFIX="MEDICURIA_M06_ALERTS_";
  static final String FINDING="imaging.critical_finding",ESCALATED="imaging.critical_finding_escalated",VERIFIED="imaging.report_verified",AMENDED="imaging.report_amended",
-  RETURNED="imaging.order_returned",REVIEWED="imaging.screening_reviewed",ARRIVAL_REVIEWED="imaging.arrival_screening_reviewed";
+  RETURNED="imaging.order_returned",REVIEWED="imaging.screening_reviewed",ARRIVAL_REVIEWED="imaging.arrival_screening_reviewed",PRICE="imaging.price_change_requested";
  private static final Set<String> REPORTS=Set.of(VERIFIED,AMENDED),SENT_BACK=Set.of(RETURNED,REVIEWED,ARRIVAL_REVIEWED);
  /** Older news is not announced: it is still on the doctor's lists. */
  private static final String FRESH="now()-interval '1 day'";
@@ -47,7 +49,7 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
   try{
    if(env.keySet().stream().anyMatch(k->k.startsWith(PREFIX))){
     var relay=new ImagingAlertRelay(new ServiceReader.Https(env,PREFIX,PERMISSIONS,cell,tenant,clock),connections,clock);
-    return new ClinicalOutboxRunner(new ClinicalOutboxDispatcher(dispatcher,10,Duration.ofSeconds(5),Duration.ofMinutes(2)),Set.of("imaging","imaging_critical"),null,relay,clock,null,()->{},Set.of(FINDING,ESCALATED,VERIFIED,AMENDED,RETURNED,REVIEWED,ARRIVAL_REVIEWED));
+    return new ClinicalOutboxRunner(new ClinicalOutboxDispatcher(dispatcher,10,Duration.ofSeconds(5),Duration.ofMinutes(2)),Set.of("imaging","imaging_critical"),null,relay,clock,null,()->{},Set.of(FINDING,ESCALATED,VERIFIED,AMENDED,RETURNED,REVIEWED,ARRIVAL_REVIEWED,PRICE));
    }
    warnings.add(PREFIX+"* is not configured"+effect);
   }catch(IllegalArgumentException e){warnings.add(PREFIX+"* is invalid"+effect);}
@@ -79,6 +81,10 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
      "body",returned?"Imaging has a question. Open the request, answer and send it again. / L’imagerie a une question. Ouvrez la demande, répondez et renvoyez-la."
       :"The examination will not be done as asked. Open the request to read why. / L’examen ne sera pas fait tel que demandé. Ouvrez la demande pour lire la raison.","severity","HIGH","locale","en","link",NURSE_PAGE);
    }
+   // Finance has the price list, imaging does not change a price: the message carries what was asked. No patient belongs to it.
+   case PRICE->{return Map.of("commandId",event.toString(),"recipientRef","role:IMAGING_PRICE_REVIEWER","title","Imaging asks for a price change / L’imagerie demande un changement de prix",
+    "body","Code: "+payload.get("chargeCode")+". Price asked, in the smallest unit of the currency / Prix demandé, dans la plus petite unité de la monnaie : "+payload.get("proposedMinor")+". Reason / Motif : "+payload.get("reason"),
+    "severity","MEDIUM","locale","en");}
    default->throw new IllegalStateException("unmapped imaging event");
   }
   return Map.of("commandId",event.toString(),"recipientRef",to,"title",title,
@@ -115,12 +121,14 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
  }
  /** Only a refusal is told: a review that lets the examination go ahead asks nothing of the doctor. */
  static boolean refusal(String type,Map<String,Object> payload){return RETURNED.equals(type)||"DECLINED".equals(payload.get("decision"));}
+ /** Who asked, and for whom. */
+ private record Asked(UUID doctor,UUID patient){}
  /** The doctor who asked, while the request still waits for them; null when it was answered or cancelled, or the step is more than a day old (it is on their returned work). */
- private UUID waitingFor(TrustedAccessContext a,String type,Map<String,Object> p) throws SQLException {
+ private Asked waitingFor(TrustedAccessContext a,String type,Map<String,Object> p) throws SQLException {
   try(Connection c=connections.forActor(a).open()){
-   try(var s=c.prepareStatement("SELECT requester_id FROM imaging_requests WHERE request_id=? AND cancelled_at IS NULL AND updated_at>"+FRESH+(RETURNED.equals(type)?" AND vetting_state='RETURNED'":""))){
+   try(var s=c.prepareStatement("SELECT requester_id,patient_id FROM imaging_requests WHERE request_id=? AND cancelled_at IS NULL AND updated_at>"+FRESH+(RETURNED.equals(type)?" AND vetting_state='RETURNED'":""))){
     s.setQueryTimeout(5);s.setObject(1,UUID.fromString(String.valueOf(p.get("requestId"))));
-    try(var r=s.executeQuery()){return r.next()?r.getObject(1,UUID.class):null;}
+    try(var r=s.executeQuery()){return r.next()?new Asked(r.getObject(1,UUID.class),r.getObject(2,UUID.class)):null;}
    }finally{c.rollback();}
   }
  }
@@ -143,19 +151,23 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
   var sender=new TrustedAccessContext(e.tenantId(),e.facilityId(),SENDER,Set.of(),Set.of());
   try{
    var payload=ContentJson.object(ContentJson.parse(e.payload().getBytes(StandardCharsets.UTF_8)));
-   if(SENT_BACK.contains(e.eventType())){
-    UUID doctor=refusal(e.eventType(),payload)?waitingFor(sender,e.eventType(),payload):null;
-    if(doctor==null)return;
-    payload=new HashMap<>(payload);payload.put("requestingClinicianId",doctor.toString());
+   if(PRICE.equals(e.eventType())){hand(e,sender,message(e.eventId(),e.eventType(),payload));return;}
+   boolean sentBack=SENT_BACK.contains(e.eventType());
+   if(sentBack){
+    Asked asked=refusal(e.eventType(),payload)?waitingFor(sender,e.eventType(),payload):null;
+    if(asked==null)return;
+    payload=new HashMap<>(payload);payload.put("requestingClinicianId",asked.doctor().toString());payload.put("patientId",asked.patient().toString());
    }
    var message=message(e.eventId(),e.eventType(),payload);
-   if(REPORTS.contains(e.eventType())?settled(sender,payload):acknowledged(sender,e,payload))return;
+   // A request sent back has no alert to acknowledge: waitingFor already said that it still waits.
+   if(!sentBack&&(REPORTS.contains(e.eventType())?settled(sender,payload):acknowledged(sender,e,payload)))return;
    // The doctor who asked first: a problem with a ward message must not hold theirs back.
    hand(e,sender,message);
-   // After a handover the doctor who asked may be off duty: a critical finding also goes to the doctor who answers for the stay now. The nurses hear of the report.
-   boolean finding=FINDING.equals(e.eventType());
-   if(finding||REPORTS.contains(e.eventType()))for(var member:ward(sender,payload))
-    if(!(finding&&member.nurse())&&!member.staff().toString().equals(message.get("recipientRef")))hand(e,sender,wardMessage(message,e.eventId(),member.staff(),member.nurse()));
+   // After a handover the doctor who asked may be off duty: a critical finding or a request sent back also goes to the doctor who answers for the visit now.
+   // The nurses hear of the report only.
+   boolean doctorsOnly=FINDING.equals(e.eventType())||sentBack;
+   if(doctorsOnly||REPORTS.contains(e.eventType()))for(var member:ward(sender,payload))
+    if(!(doctorsOnly&&member.nurse())&&!member.staff().toString().equals(message.get("recipientRef")))hand(e,sender,wardMessage(message,e.eventId(),member.staff(),member.nurse()));
   }catch(RuntimeException|SQLException x){
    LOG.log(System.Logger.Level.ERROR,"M12 imaging message not handed over (event "+e.eventId()+", attempt "+e.attempt()+"); it is tried again");
    throw new ClinicalOutboxDispatcher.Unavailable("IMAGING_ALERT_NOT_DELIVERED");

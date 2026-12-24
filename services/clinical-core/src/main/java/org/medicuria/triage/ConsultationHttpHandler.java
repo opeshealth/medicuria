@@ -71,6 +71,8 @@ public final class ConsultationHttpHandler implements HttpHandler {
   default UUID open(TrustedAccessContext actor,ConsultationJdbc.Entry ticket,Set<UUID> finished,Instant now){return open(actor,ticket,now);}
   /** The consultation is finished and the hospital closes outpatient visits then (V1340). It never fails the finish. */
   default void finished(TrustedAccessContext actor,ConsultationJdbc.Entry ticket,Instant now){}
+  /** A colleague took the consultation over from {@code firstDoctor}: whoever answered for the visit as its doctor hands that over too. It never fails the takeover. */
+  default void takenOver(TrustedAccessContext actor,ConsultationJdbc.Entry ticket,UUID firstDoctor,Instant now){}
  }
  private volatile EncounterOpener opener;
  /** Without it START only changes the ticket, as before the first delivery. */
@@ -490,6 +492,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
   if(action.equals("START")&&open!=null&&current.revision()==expected&&(current.state().equals("WAITING")||current.state().equals("CALLED")))visit=open.open(a,current,db.finishedVisits(current),now);
   var done=db.act(a,entryId,action,expected,reason,command,visit,target,seen,now);
   if(action.equals("COMPLETE")&&open!=null&&!done.replay()&&done.encounterId()!=null&&!current.emergency()&&db.homeSettings().closeVisitAtFinish())open.finished(a,db.find(entryId),now);
+  if(action.equals("TAKE_OVER")&&open!=null&&!done.replay()&&done.encounterId()!=null&&current.startedBy()!=null)open.takenOver(a,current,current.startedBy(),now);
   send(x,200,map("entryId",entryId,"state",done.state(),"revision",done.revision(),"encounterId",done.encounterId(),"replay",done.replay()),rid);
  }
 }

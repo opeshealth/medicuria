@@ -58,7 +58,7 @@ export const ASSESSMENT_TEXT={
   loading:"Loading the triage queue…",empty:"No patient is waiting for triage.",signin:"Your session has ended. Sign in again.",denied:"You do not have access to the triage queue.",failed:"The triage queue could not be loaded. This does not mean nobody is waiting.",stale:"The queue could not be updated just now. The list below may be out of date.",
   hold:"Safety hold",paused:"Queue paused",escalated:"Escalated",
   stageCalled:"The patient has been called. Start the assessment to record findings.",begin:"Start assessment",
-  stageOther:"This patient is not at the assessment step. Assessment opens once the patient is called from the queue.",
+  stageOther:"Triage has not started for this patient. Press the button: the triage form opens on them.",
   stageSigned:"The assessment is signed. The priority can be set now.",
   complaintHeading:"Presenting complaint",complaint:"Presenting complaint and symptoms",complaintHint:"In the patient's words where possible. Up to 2000 characters.",
   vitalsHeading:"Vital signs",vitalsHint:"Fill in the measurements you took. Leave a field empty if it was not measured.",
@@ -114,7 +114,7 @@ export const ASSESSMENT_TEXT={
   loading:"Chargement de la file de triage…",empty:"Aucun patient n'attend le triage.",signin:"Votre session a expiré. Reconnectez-vous.",denied:"Vous n'avez pas accès à la file de triage.",failed:"La file de triage n'a pas pu être chargée. Cela ne signifie pas que personne n'attend.",stale:"La file n'a pas pu être mise à jour à l'instant. La liste ci-dessous n'est peut-être plus à jour.",
   hold:"Blocage de sécurité",paused:"File suspendue",escalated:"Escaladé",
   stageCalled:"Le patient a été appelé. Commencez l'évaluation pour saisir les constats.",begin:"Commencer l'évaluation",
-  stageOther:"Ce patient n'est pas à l'étape d'évaluation. L'évaluation s'ouvre dès que le patient est appelé depuis la file.",
+  stageOther:"Le triage de ce patient n'a pas commencé. Appuyez sur le bouton\u00a0: la fiche de triage s'ouvre pour ce patient.",
   stageSigned:"L'évaluation est signée. La priorité peut être définie maintenant.",
   complaintHeading:"Motif de consultation",complaint:"Motif de consultation et symptômes",complaintHint:"Avec les mots du patient si possible. 2000 caractères maximum.",
   vitalsHeading:"Signes vitaux",vitalsHint:"Saisissez les mesures effectuées. Laissez vide ce qui n'a pas été mesuré.",
@@ -592,7 +592,7 @@ export function TriageAssessmentWorkspace(){
     {noticeLine("begin")}
     <div className={styles.actions}><button type="button" className={styles.primary} disabled={!!busy} onClick={()=>void begin()}><Play aria-hidden="true"/>{busy==="begin"?t.saving:t.begin}</button></div></div>}
    {(row.stage==="ARRIVED"||row.stage==="WAITING")&&<div className={styles.card}>{calm(Info,t.stageOther)}
-    <div className={styles.actions}><Link className={styles.primary} href={`${screenPath("M03-S01")}?${caseQs(row)}`} onClick={handoffClick(row.patientId)} data-m03-next-step={triageStepOf(row)?.step}><Users aria-hidden="true"/>{stepWords(triageStepOf(row)?.step??"held",locale)}</Link></div></div>}
+    <div className={styles.actions}><Link className={styles.primary} href={`${screenPath("M03-S03")}?${caseQs(row)}`} onClick={handoffClick(row.patientId)} data-m03-next-step={triageStepOf(row)?.step}><Users aria-hidden="true"/>{stepWords(triageStepOf(row)?.step??"held",locale)}</Link></div></div>}
    {row.stage==="ASSESSED"&&calm(CircleCheck,t.stageSigned)}
    {row.stage==="ASSESSING"&&<>
     <form className={styles.formStack} onSubmit={e=>void save(e)} noValidate>

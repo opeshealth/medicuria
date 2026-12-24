@@ -126,6 +126,27 @@
   "basis": "Drawn stock office receiving checks: minimum remaining shelf life at receiving; short-dated acceptance needs a reason and approval"
  },
  {
+  "key": "short_dated_acceptance",
+  "module": "M22",
+  "labelEn": "Who accepts a delivery that expires soon",
+  "labelFr": "Qui accepte une livraison qui périme bientôt",
+  "type": "CHOICE",
+  "default": "OTHER_PERSON_NAMED",
+  "allowed": [
+   "OTHER_PERSON_NAMED",
+   "OTHER_PERSON_CONFIRMS",
+   "RECEIVER_ALONE"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "basis": "Owner decision, 24 December 2026: every decision is a setting. The default is the rule used until then: the receiver names another person. A reason is always written and expired goods are always refused; neither is part of the setting."
+ },
+ {
   "key": "count_frequency_a_days",
   "module": "M22",
   "labelEn": "Count A-class items at least every this many days",

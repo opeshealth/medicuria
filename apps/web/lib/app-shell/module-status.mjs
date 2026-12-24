@@ -104,6 +104,9 @@ const READS=Object.freeze({
  "read.theatreSettingsApprove":["operations",["m14:configure_approve"]],
  "read.bloodRequests":["operations",["m15:read","m15:request"]],
  "read.billing":["operations",["m19:read"]],
+ // The insurer's answer to a request for agreement, and to a claim: rights to record, held by the finance manager. Other jobs read who is waited for.
+ "read.insurerAnswer":["insurance",["m20:auth_record"]],
+ "read.claimAnswer":["insurance",["m20:adjudicate"]],
  "read.medicinePrices":["operations",["m19:medicine_price_read","m19:read"]],
  "read.stockItems":["operations",["m22:read"]],
  "read.stockRequests":["operations",["m22:request"]],

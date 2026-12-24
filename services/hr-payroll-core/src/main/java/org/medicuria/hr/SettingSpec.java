@@ -25,6 +25,10 @@ public record SettingSpec(String key,Type type,String labelEn,String labelFr,Obj
  static SettingSpec text(String key,String en,String fr,String fallback,int minLength,int maxLength,String pattern){
   return new SettingSpec(key,Type.TEXT,en,fr,fallback,minLength,maxLength,Set.of(),false,pattern);
  }
+ /** A choice between named jobs that opens confidential records: it has a shipped value, and every change needs a second, independent person. */
+ static SettingSpec governedChoice(String key,String en,String fr,String fallback,String pattern){
+  return new SettingSpec(key,Type.TEXT,en,fr,fallback,2,24,Set.of(),true,pattern);
+ }
  private static Map<String,String> entry(String code,String en,String fr){
   Map<String,String> m=new LinkedHashMap<>();m.put("code",code);m.put("en",en);m.put("fr",fr);return Collections.unmodifiableMap(m);
  }

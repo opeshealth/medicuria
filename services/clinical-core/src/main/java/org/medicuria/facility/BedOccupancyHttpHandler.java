@@ -51,6 +51,9 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
  /** What ends with a stay: the medicine orders and the visit. */
  public BedOccupancyHttpHandler withStayEnding(org.medicuria.facility.api.StayEnding ending){this.stay=Objects.requireNonNull(ending);return this;}
  private volatile org.medicuria.facility.api.StayEnding stay=org.medicuria.facility.api.StayEnding.NONE;
+ private volatile org.medicuria.facility.api.StayChecks stayChecks=org.medicuria.facility.api.StayChecks.NONE;
+ /** When nursing last recorded a check of the ward round for a stay; the bed board counts it as a round. */
+ public BedOccupancyHttpHandler withStayChecks(org.medicuria.facility.api.StayChecks checks){this.stayChecks=Objects.requireNonNull(checks);return this;}
  /** Who answers for billing when a patient leaves the hospital's beds (V1231). */
  public BedOccupancyHttpHandler withDischargePayment(DischargePaymentClearance clearance){this.billing=Objects.requireNonNull(clearance);return this;}
  private static String json(String s){
@@ -152,7 +155,7 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
     try{body=StrictJson.parse(raw,16,400,Set.of("withoutPayment"));}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    }
    var svc=new BedOccupancyJdbc(connections.forActor(a),guard).dischargePayment(billing).stay(stay);
-   var boardSvc=new WardBoardJdbc(connections.forActor(a));
+   var boardSvc=new WardBoardJdbc(connections.forActor(a),stayChecks);
    var setupSvc=new WardSetupJdbc(connections.forActor(a));
    try{
     switch(kind){
@@ -175,7 +178,7 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
       meta.put("expectedDischarge",mk.expectedDischarge()==null?"":mk.expectedDischarge().toString());
       send(x,200,"{\"bedId\":"+json(id.toString())+",\"metaRevision\":"+next+",\"meta\":"+render(meta)+"}",rid);}
      case "occupancy"->send(x,200,"{\"wards\":"+render(svc.occupancy(a))+",\"asOf\":"+json(now.toString())+",\"bedProjection\":"+render(projection.facility(a,svc))+"}",rid);
-     case "placement"->send(x,200,render(svc.placementOf(a,id)),rid);
+     case "placement"->send(x,200,render(svc.placementWithNurses(a,id,now)),rid);
      case "list-beds"->{var ws=setupOrEmpty(setupSvc,a,id);// the ward's own approved frequency, else the approved ward setting "Hours between nursing rounds" (V821)
       Integer hours=ws.get("roundingHours") instanceof Integer freq?freq:svc.approvedRoundHours(a);
       send(x,200,"{\"ward\":"+render(ws)+",\"beds\":"+render(withExtras(svc.bedsOfWard(a,id),boardSvc,a,id,hours))+",\"asOf\":"+json(now.toString())+",\"bedProjection\":"+render(projection.facility(a,svc))+"}",rid);}

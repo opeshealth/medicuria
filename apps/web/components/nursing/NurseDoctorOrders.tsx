@@ -20,6 +20,7 @@ import {BedMark} from "../ui/BedMark";
 import "../drawn/Dw3";
 import {DOCTOR_REPORT_TEXT,tellTheDoctor} from "./nurse-doctor-report";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useRouter} from "next/navigation";
 import {ArrowLeft,Bed,Check,CircleHelp,ClipboardList,MousePointerClick,NotebookText,Pill,Send,X} from "lucide-react";
 import {WordIcon} from "../ui/WordIcon";
@@ -86,7 +87,7 @@ export function NurseDoctorOrders(){
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t=ORDERS_TEXT[L];
  const staff=useStaffDirectory();
  const cmds=useRef(commandIds(uuidV4)).current;
- const [tick,setTick]=useState(0);
+ const [tick,setTick]=useState(0),[wardTick,setWardTick]=useState(0);
  const [tasks,setTasks]=useState<OrdersRead>({rows:null,failed:false}),[meds,setMeds]=useState<OrdersRead>({rows:null,failed:false});
  const [finished,setFinished]=useState<Row[]>([]);
  /** The doctor's tasks this nurse finished today, also after the page was closed. */
@@ -97,31 +98,34 @@ export function NurseDoctorOrders(){
   void (async()=>{
    const get=async(url:string,key:string):Promise<Read<any>>=>{try{const r=await fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin"});let body:unknown=null;try{body=await r.json();}catch{body=null;}return readPhase(r.status,body,parserFor(key));}catch{return {phase:"unavailable"};}};
    const occ=await get(SOURCES.occupancy.url,"occupancy");if(!live)return;
-   if(!hasRows(occ)){setWardOrders([]);return;}
+   if(!hasRows(occ)){setWardUnread(true);return;} // what is shown stays
    const rows=(occ.rows??[]) as {wardId:string;occupied?:number}[];
    let saved="";try{saved=window.localStorage.getItem("medicuria.nurse.ward")??"";}catch{/* no storage */}
    const ward=rows.find(x=>x.wardId===saved.toLowerCase())??rows.find(x=>(x.occupied??0)>0)??rows[0];
    if(!ward){setWardOrders([]);return;}
    const url=boardUrl(ward.wardId);if(!url){setWardOrders([]);return;}
    const board=await get(url,"board");if(!live)return;
-   if(!hasRows(board)){setWardOrders([]);return;}
+   if(!hasRows(board)){setWardUnread(true);return;}
    const beds=((board.rows??[]) as {bed:string;patientId:string|null;encounterId:string|null}[]).filter(b=>validId(b.patientId)&&validId(b.encounterId));
    const queue=[...beds],found:typeof wardOrders=[];
-   let unread=false;
+   const missed=new Set<string>();
    const worker=async()=>{for(let b=queue.shift();b;b=queue.shift()){const p:Plan=await readWardChecks(nursingCall as unknown as NursingCall,b.encounterId as string);if(!live)return;
-    if(p.phase!=="ready"){unread=true;continue;}
+    if(p.phase!=="ready"){missed.add(b.encounterId as string);continue;}
     for(const o of ordersOf(p))found.push({patientId:b.patientId as string,encounterId:b.encounterId as string,bed:b.bed,kind:o.kind,reason:o.reason,dueAt:o.dueAt});}};
    await Promise.all(Array.from({length:Math.min(4,queue.length)},worker));
-   if(live){setWardOrders(found);setWardUnread(unread);}
+   if(live){setWardOrders(o=>[...found,...o.filter(x=>missed.has(x.encounterId))]);setWardUnread(missed.size>0);}
   })();
-  return()=>{live=false;};},[]);
+  return()=>{live=false;};},[wardTick]);
  const [query,setQuery]=useState(""),[chip,setChip]=useState("all"),[sort,setSort]=useState<{col:keyof Row;dir:1|-1}>({col:"at",dir:1});
  const [why,setWhy]=useState<{row:Row;reason:string;details:string}|null>(null),[bad,setBad]=useState(""),[busy,setBusy]=useState("");
  useEffect(()=>{let live=true;
-  void nursingCall("GET","my-tasks",undefined,"limit=100").then(r=>{if(!live)return;const v=r.ok?r.data.tasks:null;setTasks(Array.isArray(v)?{rows:v.filter((x):x is Json=>!!x&&typeof x==="object"),failed:false}:{rows:null,failed:true});});
+  void nursingCall("GET","my-tasks",undefined,"limit=100").then(r=>{if(!live)return;const v=r.ok?r.data.tasks:null;setTasks(o=>Array.isArray(v)?{rows:v.filter((x):x is Json=>!!x&&typeof x==="object"),failed:false}:{rows:o.rows,failed:true});});
   void nursingCall("GET","my-completed-tasks",undefined,"limit=100").then(r=>{if(live&&r.ok&&Array.isArray(r.data.tasks))setDoneToday(r.data.tasks.filter((x):x is Json=>!!x&&typeof x==="object"));});
-  void medicationCall<{items:Json[]}>("GET","worklist").then(r=>{if(!live)return;setMeds(r.ok&&Array.isArray(r.data.items)?{rows:r.data.items,failed:false}:{rows:null,failed:true});});
+  void medicationCall<{items:Json[]}>("GET","worklist").then(r=>{if(!live)return;setMeds(o=>r.ok&&Array.isArray(r.data.items)?{rows:r.data.items,failed:false}:{rows:o.rows,failed:true});});
   return()=>{live=false;};},[tick]);
+ // A new order appears by itself; nothing is read while a reason is written or a save runs.
+ useAutoRefresh(()=>setTick(n=>n+1),!why&&!busy);
+ useAutoRefresh(()=>setWardTick(n=>n+1),!why&&!busy,120_000);
  // setToast: what was refused or must be corrected (stays until closed); say: what was saved.
  const notice=useSavedNotice(),setToast=notice.fail,say=notice.say;
  const doctor=useCallback((ref:unknown)=>{const e=staff.find(str(ref));return !!e&&DOCTOR_POSITION.test(e.role);},[staff]);

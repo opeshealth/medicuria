@@ -26,9 +26,10 @@ import {stockRecordName} from "./stock-office-text";
 import {useStaffNames} from "../notes/use-staff-names";
 import {listRows} from "./stock-lists";
 // S370: record heads carry the icon of their page (the drawn menu icons), not an empty circle.
-import {SupplierSteps} from "./StockDrawnForms";
+import {StockFormBar,SupplierSteps} from "./StockDrawnForms";
 import {STOCK_ICON} from "./StockOfficePages";
 import {StockLinkedRecords} from "./StockLinkedRecords";
+import {OrderSentButton} from "./OrderSentButton";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {officeRefusal} from "../../lib/stock-requests/labels";
 const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
@@ -148,6 +149,11 @@ export function RequisitionDetail({itemId, kind}: {itemId: string; kind: "requis
    : <>{(() => { const {summary, quotes, order, comparison} = read.state.value;
     const cur = str(order?.currency);
     return <>
+     {/* The decision of this very record, on its own page: approve or reject a requisition that waits, decide or cancel an order, choose a quotation. */}
+     {(kind !== "requisition" || summary?.status === "SUBMITTED") && <StockFormBar page={kind === "requisition" ? "purchase-requisitions" : kind === "order" ? "purchase-orders" : "quotations"} lang={lang} record
+      row={{...(order ?? {}), itemId}} refText={str(order?.purchaseRef)} onSaved={read.load}/>}
+     {/* Approved: the order goes to the supplier with one press. */}
+     {summary?.status === "APPROVED" && <div className={css.actions}><OrderSentButton itemId={itemId} lang={lang} onSent={read.load}/></div>}
      <section className={css.card} aria-label={w.detail}><h2 className={css.cardTitle}>{w.detail}</h2>
       <KV rows={[[lang === "fr" ? "État" : "Status", summary?.status ?? str(order?.status)], [lang === "fr" ? "Référence commande" : "Purchase reference", str(order?.purchaseRef)], [lang === "fr" ? "Fournisseur" : "Supplier", str(order?.supplierTitle) || str(order?.supplierRef)], [lang === "fr" ? "Commandé" : "Ordered", money(summary?.orderedMinor ?? order?.amountMinor, cur, lang)], [lang === "fr" ? "Accepté" : "Accepted", money(summary?.acceptedMinor, cur, lang)], [lang === "fr" ? "Facture" : "Invoice", summary?.invoice ? summary.invoice.invoice_ref + " · " + money(summary.invoice.amount_minor, summary.invoice.currency, lang) : "—"], [lang === "fr" ? "Rapprochement à trois" : "Three-way match", summary ? (summary.threeWayAgrees ? (lang === "fr" ? "Concordant" : "Agrees") : summary.withinTolerance ? (lang === "fr" ? `Dans la tolérance (${summary.tolerancePercent ?? ""} %)` : `Within tolerance (${summary.tolerancePercent ?? ""}%)`) : (lang === "fr" ? "Non concordant / en attente" : "Does not agree / waiting")) : "—"]]}/>
       <p className={css.line}><Link className={css.link} href={screenPath(kind === "order" ? "M21-S04" : "M21-S02")}>{w.today}{lang === "fr" ? "Écran achats existant" : "Existing buying screen"}</Link></p>

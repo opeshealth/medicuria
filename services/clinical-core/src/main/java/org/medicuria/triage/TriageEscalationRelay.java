@@ -22,6 +22,7 @@ import org.medicuria.security.TrustedAccessContext;
  * screens, where the permissions apply. The outbox event id is the M37 command id, so a retry after a lost answer finds the same message.
  * A reassessment that is due tells the triage nurses (alert:emergency, setting m37.emergencyAlertRole). Its event is booked with the priority and
  * waits in the outbox until its time; when it comes up, nothing is sent if the patient was reassessed, is with the doctor or has left.
+ * A consultation a colleague took over tells the doctor who had started it, and only them, so they do not look for the patient again.
  * Two more events use the same way: a signed reading beyond a critical limit the hospital itself set (no limit is known here), and an emergency arrival.
  */
 public final class TriageEscalationRelay implements ClinicalOutboxDispatcher.Sink {
@@ -30,6 +31,7 @@ public final class TriageEscalationRelay implements ClinicalOutboxDispatcher.Sin
  static final String AGGREGATE="triage_escalation",EVENT="triage.escalation.raised",PATH="/api/v1/operations/connectors/M37/compose";
  static final String CRITICAL_SIGNED="triage.critical.signed",ARRIVED="triage.emergency.arrived";
  static final String REASSESSMENT="triage_reassessment",REASSESS_DUE="triage.reassessment.due";
+ static final String TAKEOVER="consultation_takeover",TAKEN_OVER="consultation.taken_over";
  static final Set<String> PERMISSIONS=Set.of("m37:create");
  private static final UUID SENDER=UUID.fromString("00000000-0000-4000-8000-0000000003e0");
  private static final System.Logger LOG=System.getLogger(TriageEscalationRelay.class.getName());
@@ -46,7 +48,7 @@ public final class TriageEscalationRelay implements ClinicalOutboxDispatcher.Sin
   String effect=": an escalation at triage is recorded on the case, but no M37 message is sent.";
   try{
    if(env.keySet().stream().anyMatch(k->k.startsWith(PREFIX)))
-    return new ClinicalOutboxRunner(new ClinicalOutboxDispatcher(dispatcher,10,Duration.ofSeconds(5),Duration.ofMinutes(2)),Set.of(AGGREGATE,REASSESSMENT),
+    return new ClinicalOutboxRunner(new ClinicalOutboxDispatcher(dispatcher,10,Duration.ofSeconds(5),Duration.ofMinutes(2)),Set.of(AGGREGATE,REASSESSMENT,TAKEOVER),
      new TriageEscalationRelay(new ServiceReader.Https(env,PREFIX,PERMISSIONS,cell,tenant,clock),connections),clock);
    warnings.add(PREFIX+"* is not configured"+effect);
   }catch(IllegalArgumentException e){warnings.add(PREFIX+"* is invalid"+effect);}
@@ -71,6 +73,12 @@ public final class TriageEscalationRelay implements ClinicalOutboxDispatcher.Sin
   SafetySql.exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload,next_attempt_at) VALUES (?,?,?,?,?,?,?,1,?,?::jsonb,?)",
    a.tenantId(),a.facilityId(),UUID.randomUUID(),REASSESSMENT,after.id(),(long)after.revision(),REASSESS_DUE,commandId,
    ContentJson.canonical(Map.of("caseId",after.id().toString(),"patientId",after.patient().toString())),due);
+ }
+ /** Written in the transaction of a takeover: the ticket and the doctor to tell. The reason stays in the audit; it is free text and may name the patient. */
+ static void takenOver(Connection c,TrustedAccessContext a,UUID entry,long revision,UUID firstDoctor,UUID commandId) throws SQLException {
+  SafetySql.exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,?,?,1,?,?::jsonb)",
+   a.tenantId(),a.facilityId(),UUID.randomUUID(),TAKEOVER,entry,revision,TAKEN_OVER,commandId==null?UUID.randomUUID():commandId,
+   ContentJson.canonical(Map.of("entryId",entry.toString(),"firstDoctorId",firstDoctor.toString())));
  }
  /** Whether a due reassessment is no longer wanted: a newer decision has its own reminder, or the patient is with the doctor, or the case is over. */
  private boolean settled(TrustedAccessContext a,Event e) throws SQLException {
@@ -116,11 +124,18 @@ public final class TriageEscalationRelay implements ClinicalOutboxDispatcher.Sin
    "title","Triage escalation: a patient needs a doctor now / Alerte du triage : un patient a besoin d’un médecin maintenant",
    "body","Open the triage queue: the patient is marked as escalated. / Ouvrez la file de triage : le patient y est marqué comme signalé.","severity","CRITICAL","locale","en");
  }
+ /** The message to the doctor whose consultation a colleague took over: no name, no reason, nothing to do. */
+ static Map<String,Object> takeoverMessage(UUID event,String payload){
+  UUID doctor=UUID.fromString(String.valueOf(ContentJson.object(ContentJson.parse(payload.getBytes(StandardCharsets.UTF_8))).get("firstDoctorId")));
+  return Map.of("commandId",event.toString(),"recipientRef",doctor.toString(),
+   "title","A colleague has taken over a consultation you started / Un collègue a repris une consultation que vous aviez commencée",
+   "body","Your colleague finishes it now. You have nothing more to do for it. / Votre collègue la termine maintenant. Vous n’avez plus rien à faire pour elle.","severity","MEDIUM","locale","en");
+ }
  @Override public void publish(Event e) throws Exception {
   var sender=new TrustedAccessContext(e.tenantId(),e.facilityId(),SENDER,Set.of(),Set.of());
   try{
    if(REASSESS_DUE.equals(e.eventType())&&settled(sender,e))return;
-   var reply=writer.post(sender,PATH,message(e.eventId(),e.eventType()));
+   var reply=writer.post(sender,PATH,TAKEN_OVER.equals(e.eventType())?takeoverMessage(e.eventId(),e.payload()):message(e.eventId(),e.eventType()));
    var answer=ContentJson.object(reply.body());
    // 409: M37 already holds the message of this command (it moved on, or a setting changed since). Only this event uses the command id.
    if(reply.status()==409&&answer.get("error") instanceof String held&&Set.of("idempotency_result_superseded","idempotency_collision").contains(held))return;

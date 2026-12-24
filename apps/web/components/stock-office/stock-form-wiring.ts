@@ -222,7 +222,12 @@ Object.assign(STOCK_WIRES,{
  "purchase-orders/pook":{key:"itemId",path:id=>FORMS21+"orders/"+id+"/decision",body:v=>({accept:true,note:t(v.note)||null})},
  "purchase-orders/pono":{key:"itemId",path:id=>FORMS21+"orders/"+id+"/decision",body:v=>t(v.note)?{accept:false,note:t(v.note)}:"reason_required"},
  "purchase-orders/pocancel":{key:"itemId",path:id=>FORMS21+"orders/"+id+"/cancel",body:v=>t(v.note)?{reason:t(v.note)}:"reason_required"},
- "purchase-requisitions/newpr":{key:null,path:()=>FORMS21+"requisitions",body:v=>{
+ "purchase-requisitions/newpr":{key:null,path:()=>FORMS21+"requisitions",
+  // From an item that runs low: the item, the packs the service suggests, the recorded price of a pack and the plain reason. All can be changed.
+  prefill:row=>row.reorderPoint===undefined?{}:{item:String(row.itemId??""),...(Number(row.suggestedPacks)>0?{packs:String(row.suggestedPacks)}:{}),
+   ...(Number(row.suggestedPacks)>0&&row.suggestedValueMinor!=null?{price:String(Math.round(Number(row.suggestedValueMinor)/Number(row.suggestedPacks)))}:{}),why:String(row.reorderWhy??"")},
+  after:a=>a.status==="DRAFT"?["Saved as a draft: your account has no department. Open it under Purchase requisitions and send it.","Enregistré comme brouillon : votre compte n’a pas de département. Ouvrez-le dans Demandes d’achat et envoyez-le."]:null,
+  body:v=>{
   const item=uuidOr(v.item),packs=whole(v.packs),price=whole(v.price),c=cur(v);
   if(!item||!packs||price===null)return "fields_required";
   const item2=uuidOr(v.item2),packs2=whole(v.packs2),price2=whole(v.price2);

@@ -105,7 +105,10 @@ public class FacilitySettings {
  /** Values in force. Call inside the scoped transaction that uses them; row level security limits the rows to the facility. A governed value without approval is the seed or null. */
  static Map<String,Object> current(Db db){
   Map<String,Object> out=new HashMap<>();
-  for(SettingSpec s:SPECS)out.put(s.key(),s.twoPerson()?db.settingSeed(s.key()):s.fallback());
+  for(SettingSpec s:SPECS){
+   Object seed=s.twoPerson()?db.settingSeed(s.key()):null;
+   out.put(s.key(),seed!=null?seed:s.fallback());
+  }
   for(var r:db.rows("SELECT setting_key,value::text AS value FROM medicuria_hr.facility_settings"))
    if(out.containsKey((String)r.get("settingKey")))out.put((String)r.get("settingKey"),spec((String)r.get("settingKey")).check(db.decode((String)r.get("value"))));
   return out;
@@ -130,9 +133,9 @@ public class FacilitySettings {
   for(SettingSpec s:SPECS){
    var r=rows.get(s.key());
    Object seed=s.twoPerson()?db.settingSeed(s.key()):null;
-   Map<String,Object> v=new LinkedHashMap<>(s.view(r!=null?db.decode((String)r.get("value")):s.twoPerson()?seed:s.fallback(),s.fallback(),r==null?0:((Number)r.get("version")).longValue()));
+   Map<String,Object> v=new LinkedHashMap<>(s.view(r!=null?db.decode((String)r.get("value")):seed!=null?seed:s.fallback(),s.fallback(),r==null?0:((Number)r.get("version")).longValue()));
    if(s.twoPerson()){
-    v.put("source",r!=null?"approved":seed!=null?"deployment_seed":"not_set");
+    v.put("source",r!=null?"approved":seed!=null?"deployment_seed":s.fallback()!=null?"default":"not_set");
     var p=open.get(s.key());
     if(p!=null){
      Map<String,Object> pm=new LinkedHashMap<>();
@@ -167,6 +170,7 @@ public class FacilitySettings {
    var now=db.rows("SELECT value::text AS value,version FROM medicuria_hr.facility_settings WHERE setting_key=? FOR UPDATE",key);
    long version=now.isEmpty()?0:((Number)now.getFirst().get("version")).longValue();
    if(version!=c.expectedVersion())throw new Violation("stale_version");
+   DecisionRules.noOwnGain(db,a,s,value);
    String encoded=db.encode(value);
    if(s.twoPerson()){
     // A newer proposal replaces the open one; nothing takes force until an independent person approves.
@@ -197,6 +201,7 @@ public class FacilitySettings {
    long version=now.isEmpty()?0:((Number)now.getFirst().get("version")).longValue();
    boolean approve="APPROVE".equals(d.decision());
    if(approve&&version!=((Number)p.getFirst().get("baseVersion")).longValue())throw new Violation("stale_version");
+   if(approve)DecisionRules.noOwnGain(db,a,s,s.check(db.decode((String)p.getFirst().get("value"))));
    db.jdbc.update("UPDATE medicuria_hr.facility_setting_proposals SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=? WHERE proposal_id=?",
     approve?"APPROVED":"REJECTED",a.id(),note,d.proposalId());
    db.audit(a,cmd,"SETTING",d.proposalId(),approve?"APPROVE":"REJECT","PROPOSED",approve?"APPROVED":"REJECTED",2,m("key",key));

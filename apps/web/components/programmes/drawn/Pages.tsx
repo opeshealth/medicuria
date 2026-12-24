@@ -22,6 +22,7 @@ import {FollowUpRefused,MissedVisits} from "../LongFollowUp";
 import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {useMultiRead} from "./useRead";
 import {sortUnread} from "../../../lib/programmes/drawn/rights.ts";
+import {NEXT,pressHref} from "../../drawn-support/one-press";
 import css from "./drawn.module.css";
 
 const useSpec=()=>localiseDeep(DRAWN_SPEC,useCurrencyCode());
@@ -42,7 +43,7 @@ export function HomePage({role,known,user}:{role:RoleId;known:boolean;user?:stri
  // The buttons lead to pages this person can open; the drawn order is kept.
  const usable=mine.filter(id=>!denied.includes(id)&&!off.includes(id)),start=usable[0]??mine[0];
  const quick=(usable.length?usable:mine).slice(0,2);
- const countOf=(id:string)=>{const r=all[id];return !connectorOf(id)?w.notConnected:!r||r.phase==="loading"?"…":r.phase==="ready"?String(r.items.length):r.phase==="denied"?w.notGiven:w.notRead;};
+ const countOf=(id:string)=>{const r=all[id];return !connectorOf(id)?w.notConnected:!r||r.phase==="loading"?"…":r.phase==="ready"?String(r.total??r.items.length):r.phase==="denied"?w.notGiven:w.notRead;};
  const bars:[string,number][]=mine.map(id=>[pick(SPEC.screens[id].n,lang),todo.filter(x=>x.id===id).length] as [string,number]).filter(x=>x[1]);
  const latest=wired.flatMap(id=>(all[id]?.phase==="ready"?all[id].items:[]).filter(r=>r.at).map(item=>({id,item}))).sort((a,b)=>String(b.item.at).localeCompare(String(a.item.at))).slice(0,6);
  const label=(id:string)=>pick(SPEC.screens[id].n,lang);
@@ -52,14 +53,14 @@ export function HomePage({role,known,user}:{role:RoleId;known:boolean;user?:stri
   <h1 id="my-work" className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
   <div className="hero">
    <div className="greet"><span>{w.welcome}</span><b>{user||roleLabel(role,lang)}</b><span>{roleLabel(role,lang)} · {showDate(new Date(),lang,zone)}</span></div>
-   <Link className="button-primary b" href={first?hrefOf(first.id,first.item.id):hrefOf(start)}><Play aria-hidden="true"/><span>{first?w.next:label(start)}</span></Link>
+   <Link className="button-primary b" href={first?pressHref(hrefOf(first.id,first.item.id),null,NEXT):hrefOf(start)}><Play aria-hidden="true"/><span>{first?w.next:label(start)}</span></Link>
    {quick.map(id=>{const I=iconOf(SPEC.screens[id].icon);return <Link key={id} className="button-secondary b" href={hrefOf(id)}><I aria-hidden="true"/><span>{label(id)}</span></Link>;})}
   </div>
   {unread.map(id=><p key={id} className={css.bad} role="status">{label(id)}: {w.unread} <button type="button" className="button-secondary b" onClick={reload}><span>{w.retry}</span></button></p>)}
   {denied.length>0&&<p className={css.busy} role="status">{w.notYours}{denied.map(label).join(", ")}</p>}
   {off.length>0&&<p className={css.busy} role="status">{w.notOn}{off.map(label).join(", ")}</p>}
   <div className="cx-kpis">
-   <Link href={hrefOf(start)} className="cx-kpi warn"><span><Clock aria-hidden="true"/></span><div><small>{w.waiting}</small><b>{loading?"…":unread.length?w.notRead:todo.length}</b></div></Link>
+   <Link href={first?pressHref(hrefOf(first.id,first.item.id),null,NEXT):hrefOf(start)} className="cx-kpi warn"><span><Clock aria-hidden="true"/></span><div><small>{w.waiting}</small><b>{loading?"…":unread.length?w.notRead:todo.length}</b></div></Link>
    {mine.slice(0,3).map(id=>{const I=iconOf(SPEC.screens[id].icon);return <Link key={id} href={hrefOf(id)} className="cx-kpi"><span><I aria-hidden="true"/></span><div><small>{label(id)}</small><b>{countOf(id)}</b></div></Link>;})}
   </div>
   <div className="stack">
@@ -68,7 +69,7 @@ export function HomePage({role,known,user}:{role:RoleId;known:boolean;user?:stri
      <tbody>{todo.slice(0,8).map(({id,item})=><tr key={id+item.id} className={item.st==="ALERT"||item.st==="HELD"?css.rurg:undefined}>
       <td data-l={w.what}><div><b>{title(id,item)}</b>{item.ref&&<small>{item.ref}</small>}</div></td><td data-l={w.where}><div>{label(id)}</div></td>
       <td data-l={w.state}><div><Pill st={item.st} lang={lang}/></div></td>
-      <td data-l={w.open}><div><Link className="button-secondary b" href={hrefOf(id,item.id)}><Eye aria-hidden="true"/><span>{w.open}</span></Link></div></td></tr>)}</tbody></table></div>
+      <td data-l={w.open}><div><Link className="button-secondary b" href={pressHref(hrefOf(id,item.id),null,NEXT)}><Eye aria-hidden="true"/><span>{w.open}</span></Link></div></td></tr>)}</tbody></table></div>
     :loading?<p className={css.busy} role="status">{w.loading}</p>:unread.length?null:<Empty text={w.nothingWaiting}/>}</Card>
    {mayFollowUp?<MissedVisits lang={lang}/>:known&&role==="clinician"&&<FollowUpRefused lang={lang}/>}
    {mine.length>wired.length&&<NotConnected lang={lang} why={lang==="en"?"Some of your pages have no service yet, so nothing from them is counted here.":"Certaines de vos pages n'ont pas encore de service ; rien n'en est compté ici."}/>}

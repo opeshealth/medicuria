@@ -2977,7 +2977,7 @@
            "type": "string",
            "format": "uuid"
           },
-          "description": "V497: M08 dose ids of the same patient named as due; identifiers only"
+          "description": "V497: M08 dose ids of the same patient named as due; identifiers only. Left out: every dose of this stay nobody recorded yet (at most 50, the soonest due first). A list, even an empty one, is kept as sent."
          },
          "sendId": {
           "type": "string",

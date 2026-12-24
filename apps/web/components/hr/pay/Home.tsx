@@ -1,6 +1,6 @@
 "use client";
 /** My work (11-payroll.html "home"): a role's own start page. Every figure is read from the payroll service; a part with no service says so. */
-import {AlarmClock,Banknote,Building2,Check,Clock,FileBadge,Landmark,Play,Plus,ReceiptText as Receipt,Search,Users,Wallet} from "lucide-react";
+import {Banknote,Building2,Check,Clock,FileBadge,Landmark,Play,Plus,ReceiptText as Receipt,Search,Users,Wallet} from "lucide-react";
 import {useState} from "react";
 import {call,showMoney} from "../../../lib/hr/client";
 import type {Page} from "../../../lib/hr/client";
@@ -110,7 +110,7 @@ function StaffHome(){
   <DwCard title={t("home.myRequests")}>
    <div className="cx-row">
     <PayBtn kind="p" label={t("home.askAdvance")} icon={Plus} onClick={()=>setForm("advanceAsk")}/>
-    <PayBtn label={t("home.declareOvertime")} icon={AlarmClock} onClick={()=>setForm("overtime")}/>
+    {/* "Declare overtime" comes back when the service takes a person's own declaration (POST /me/overtime); until then their head records it. */}
     <PayBtn label={t("home.changeAccount")} icon={Landmark} onClick={()=>setForm("accountNew")}/>
     <PayBtn label={t("staff.certificate")} icon={FileBadge} reason={slips.phase==="ready"&&!(slips.data?.items.length)?t("staff.noRun"):null} onClick={cert}/></div>
   </DwCard>

@@ -21,7 +21,8 @@ type Attempt={key:string;commandId:string};
  * M31-S04: fills a document from its published template. The server renders and stores the exact document, and derives the
  * digest that is later signed (M31-S05) and the rendition that is later printed (M31-S06).
  */
-export function DocumentContentPanel(){
+/** `initial`: the document a list or a link already named; it opens without being chosen again. */
+export function DocumentContentPanel({initial=""}:{initial?:string}){
  const [locale]=useShellLanguage();
  const t=STRINGS[locale];
  const [rows,setRows]=useState<ArchiveRow[]>([]);
@@ -47,6 +48,7 @@ export function DocumentContentPanel(){
   try{const c=await call<Content>("M31/documents/"+id+"/content");if(mine===epoch.current)show(c);}
   catch(e){if(mine===epoch.current)setNotice(reason(e instanceof Error?e.message:"",t));}
  };
+ useEffect(()=>{if(initial)void open(initial);},[initial]);// eslint-disable-line react-hooks/exhaustive-deps -- once per document
  /** Saves the filled values against the version read. The same values keep their command id, and an answer for a document no longer open is dropped. */
  const save=async()=>{
   if(!content||busy)return;

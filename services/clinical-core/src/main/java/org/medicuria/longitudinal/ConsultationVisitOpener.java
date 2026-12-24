@@ -161,6 +161,30 @@ public final class ConsultationVisitOpener {
   }catch(SecurityException|IllegalStateException|IllegalArgumentException alreadyAnsweredFor){/* someone is responsible, or the visit changed meanwhile: the visit is used as it is */}
  }
 
+ /**
+  * A colleague took the consultation over: they answer for the visit when the doctor they took it from did. Same commands and same right
+  * (encounter.assign) as staff use. An inpatient stay keeps its doctor: a stay is handed over at the handover. The consultation is already taken
+  * over here, so a failure only leaves the visit with the first doctor, as before.
+  */
+ public void takeOver(TrustedAccessContext actor,UUID patient,UUID visit,UUID firstDoctor,Instant at){
+  final Instant now=at.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+  if(visit==null||firstDoctor==null||firstDoctor.equals(actor.actorId())||!actor.capabilities().contains("encounter.assign"))return;
+  try{
+   var read=evidence.resolve(actor,patient,"encounter.read",now);var write=evidence.resolve(actor,patient,"encounter.write",now);
+   if(read==null||read.isEmpty()||write==null||write.isEmpty())return;
+   Scope scope=new Scope(actor.tenantId(),actor.facilityId(),patient,visit);
+   if(!firstDoctor.equals(read(actor,c->org.medicuria.facility.api.VisitDoctorReads.responsible(c,actor.tenantId(),actor.facilityId(),visit)).orElse(null)))return;
+   var s=gateway.summary(actor,read.get(),scope,now);
+   if(s.stage()!=Stage.ACTIVE||s.admissionRequested()||s.admissionApproved())return;
+   var me=Map.of("clinicianId",actor.actorId().toString());long revision=s.revision();
+   try{gateway.command(actor,write.get(),scope,new Command(UUID.randomUUID(),revision,now),"encounter.join_team",me,now);revision++;}
+   catch(IllegalStateException alreadyInTheTeam){/* only the change of the responsible doctor is left */}
+   gateway.command(actor,write.get(),scope,new Command(UUID.randomUUID(),revision,now),"encounter.change_responsible",me,now);
+  }catch(RuntimeException left){
+   System.err.println("consultation visit kept its first doctor: "+left.getClass().getSimpleName());
+  }
+ }
+
  private List<UUID> openVisits(TrustedAccessContext actor,UUID patient,Instant now){
   return read(actor,c->SafetySql.query(c,"SELECT encounter_id FROM encounter_worklist_index WHERE patient_id=? AND stage IN ('PLANNED','ACTIVE') AND updated_at>=? "
     +"ORDER BY (stage='ACTIVE') DESC,updated_at DESC,encounter_id LIMIT 3",r->r.getObject(1,UUID.class),patient,now.minus(reuse)));

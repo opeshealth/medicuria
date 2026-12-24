@@ -7,6 +7,8 @@
 import {b,first,getRows,phaseOf,short,str,upper,words} from "./connect-util";
 import type {ActResult,Bi,Choices,Connector,Connectors,Extra,Field,Input,ReadResult,RegRow} from "./types";
 import {currencyCodeNow} from "../../../lib/facility-currency";
+import {facilityClock} from "../../../lib/facility-profile";
+import {notFollowed} from "./known-values";
 import {withCases,type CaseAnswer,type CaseIO} from "./connect-cases";
 import {linkedPatient,withPatient} from "./patient-lookup";
 
@@ -217,6 +219,9 @@ const vehicleChoices=(list:ReadResult):Choices=>({f1:{
  list:list.phase==="ready"?[...list.rows].sort((x,y)=>Number(x.st==="OFF")-Number(y.st==="OFF")).map(x=>({v:x.v.f0,l:x.st==="OFF"?b("Out of service","Hors service"):x.v.f1==="Ambulance"?b("Ambulance","Ambulance"):b("Utility","Utilitaire")})):null,
  other:b("This vehicle is not in the fleet: its service state and faults are not checked.","Ce véhicule n’est pas dans le parc : son état et ses pannes ne sont pas contrôlés."),
  unread:b("The fleet could not be read. Type the registration carefully.","Le parc n’a pas pu être lu. Saisissez l’immatriculation avec soin.")}});
+const NONE=b("","");
+/** The only vehicle in service, already written; with several, the person chooses. */
+const oneVehicle=(list:ReadResult,field:string):Record<string,string>=>{const free=list.phase==="ready"?list.rows.filter(x=>x.st!=="OFF"):[];return free.length===1?{[field]:free[0].v.f0}:{};};
 /** Asking is open to the wards; the dispatch board is not. A person who only asks sees the own requests and no dispatcher's step. */
 const askers=(conn:Connector):Connector=>({...conn,read:async()=>{
  const [own,desk]=await Promise.all([conn.read!(),trequest.read!()]);
@@ -235,15 +240,45 @@ const assignWaiting:Connector={...assign,read:async()=>{
  });
  // "New assignment" on a waiting request starts with its number, route and destination, so nothing is typed again.
  const fill=Object.fromEntries(waiting.map(x=>[x.key,{f0:x.v.f0,f3:x.v.f3,f4:x.v.f4}]));
- return {...base_,rows:[...waiting,...base_.rows],ctx:{fill,choices:vehicleChoices(vehicles)}};
+ // The crews of the latest assignments can be chosen again. With one vehicle in service, it is already written.
+ const crews=[...new Set((given.data as Record<string,unknown>[]).map(r=>str(((r.fields??{}) as Record<string,unknown>).f2).trim()).filter(Boolean))].slice(0,20);
+ const choices:Choices={...vehicleChoices(vehicles),...(crews.length?{f2:{list:crews.map(c=>({v:c,l:b("Crew of an earlier trip","Équipage d’une course précédente")})),other:NONE,unread:NONE}}:{})};
+ return {...base_,rows:[...waiting,...base_.rows],ctx:{fill,choices,start:oneVehicle(vehicles,"f1")}};
 }};
+/** Trips a cost or an incident can be about: the newest first, by the number the trip pages show. */
+async function tripChoices(field:string,other:Bi):Promise<Choices>{
+ const r=await caseCall("trips?limit=100"),given=await caseCall("assign?limit=100");
+ const plates=new Map((given.ok&&Array.isArray(given.data)?given.data as Record<string,unknown>[]:[]).map(x=>[str(x.id),str(((x.fields??{}) as Record<string,unknown>).f1)]));
+ const l=(x:Record<string,unknown>)=>{const t=[plates.get(str(x.source_case)),str(((x.fields??{}) as Record<string,unknown>).f1)].filter(Boolean).join(" · ")||short(x.id);return b(t,t);};
+ return {[field]:{list:r.ok&&Array.isArray(r.data)?(r.data as Record<string,unknown>[]).map(x=>({v:short(x.id),l:l(x)})):null,other,
+  unread:b("The trips could not be read. Write the number carefully.","Les trajets n’ont pas pu être lus. Écrivez le numéro avec soin.")}};
+}
+/** A register whose create form offers choices read with its list. */
+const offering=(conn:Connector,choices:()=>Promise<{choices:Choices;start?:Record<string,string>}>):Connector=>({...conn,read:async()=>{
+ const [r,extra]=await Promise.all([conn.read!(),choices()]);
+ return r.phase==="ready"?{...r,ctx:{...((r.ctx as object|undefined)??{}),...extra}}:r;
+}});
+/** Dispatched assignments that no trip follows yet stand first: "Start a trip" begins with the assignment and the time it is now. */
+const tripsToStart=(conn:Connector):Connector=>({...conn,read:async()=>{
+ const [r,given,gone]=await Promise.all([conn.read!(),caseCall("assign?limit=100"),caseCall("trips?limit=100")]);
+ if(r.phase!=="ready"||!given.ok||!gone.ok||!Array.isArray(given.data)||!Array.isArray(gone.data))return r;
+ const rows_=notFollowed(given.data as Record<string,unknown>[],"SENT",gone.data as Record<string,unknown>[]).map((x):RegRow=>{
+  const f=(x.fields??{}) as Record<string,unknown>;
+  return {id:short(x.id),key:str(x.id),st:"OK",raw:x,at:str(x.updated_at)||null,log:[],patientRef:str(x.patient_ref)||undefined,mark:b("Not started","Pas encore parti"),
+   v:{f0:[short(x.id),str(f.f1),str(f.f4)].filter(Boolean).join(" · "),f1:"",f2:"",f3:"",f4:""}};
+ });
+ return {...r,rows:[...rows_,...r.rows],ctx:{...((r.ctx as object|undefined)??{}),fill:Object.fromEntries(rows_.map(x=>[x.key,{f0:x.id}]))}};
+}});
+const nowTime=()=>facilityClock(Date.now());
 /** Mark busy / Back and free: a manual availability (V921), with a reason when one is typed, shown on the board until the vehicle's next trip event. */
 const availability=(value:"BUSY"|"FREE")=>async(row:RegRow,input:Record<string,string|boolean>):Promise<ActResult>=>
  send("vehicles/"+row.key+"/availability",{availability:value,reason:note(input)});
-const boardWired:Connector={...board_,act:{a0:availability("BUSY"),a1:availability("FREE"),a2:fleetStep("OUT"),a3:returnToService}};
+const boardWired:Connector={...board_,quick:["a0","a1"],act:{a0:availability("BUSY"),a1:availability("FREE"),a2:fleetStep("OUT"),a3:returnToService}};
 export const TRANSPORT:Connectors={board:boardWired,
- trequest:askers(withPatient(withCases(trequest,"trequest",io,{patient:linkedPatient}),"f0")),
- assign:withCases(assignWaiting,"assign",io,{facts:assignmentFacts}),
- trips:{...withCases(trips,"trips",io,{facts:tripFacts,note:handoverNote}),actFields:(_row,step)=>step==="a2"?HANDOVER:[]},
- exceptions:withCases(exceptions,"exceptions",io),
- fleet,checks,tripcost};
+ trequest:{...askers(withPatient(withCases(trequest,"trequest",io,{patient:linkedPatient}),"f0")),quick:["a0"],start:()=>({f4:nowTime()})},
+ assign:{...withCases(assignWaiting,"assign",io,{facts:assignmentFacts}),quick:["a1"]},
+ trips:{...tripsToStart(withCases(trips,"trips",io,{facts:tripFacts,note:handoverNote})),quick:["a1"],later:["f2","f3","f4"],start:()=>({f1:nowTime()}),actFields:(_row,step)=>step==="a2"?HANDOVER:[]},
+ exceptions:{...offering(withCases(exceptions,"exceptions",io),async()=>({choices:await tripChoices("f0",NONE)})),later:["f2"]},
+ fleet,
+ checks:offering(checks,async()=>{const v=await rows("vehicles?limit=100",vehicleRow);return {choices:{f0:{...vehicleChoices(v).f1,other:b("This vehicle is not in the fleet: add it there first.","Ce véhicule n’est pas dans le parc : ajoutez-le d’abord.")}},start:oneVehicle(v,"f0")};}),
+ tripcost:offering(tripcost,async()=>({choices:await tripChoices("f0",b("This number is not among the latest trips.","Ce numéro n’est pas parmi les derniers trajets."))}))};

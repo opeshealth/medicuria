@@ -368,10 +368,17 @@ stays_check() { # [seconds to wait]
 # staff can be added, and nobody would read the line in the log.
 identity_step() {
   local said missing
-  said=$("${DC[@]}" run --rm --no-deps -T identity-init 2>&1 </dev/null) || { echo "$said" >&2; die "identity-init did not finish"; }
+  said=$("${DC[@]}" run --rm --no-deps -T -e MEDICURIA_IDENTITY_LATE=0 identity-init 2>&1 </dev/null) || { echo "$said" >&2; die "identity-init did not finish"; }
   echo "$said"
   missing=$(grep 'WARNING:' <<<"$said" | sed 's/.*WARNING: */  NOT-READY identity: /' || true)
   [ -z "$missing" ] || { echo "$missing" >&2; die "a feature of the identity database is missing (see above)"; }
+}
+# The identity file that the earlier sign-in service would word wrongly: identity_step leaves it out, and it follows the swap of that service.
+identity_late() {
+  local f=$REPO/services/identity/db/access_request_notice_v1.sql
+  [ -f "$f" ] || return 0   # registers/release-files.txt already proved that the release is complete
+  echo "-- identity file access_request_notice_v1.sql (after the new sign-in service)"
+  dbadmin identity_synthetic_test -c "SET ROLE medicuria_identity_owner" -f - < "$f"
 }
 # After everything is applied: no file is waiting, each file of this release left what it says, and every job of the catalogue is there.
 left_check() {
@@ -912,6 +919,7 @@ signin_check
 step "6/8 screens"
 swap "${G_WEB[@]}"
 [ "$SIGNIN_LAST" = 0 ] || swap "${G_SIGNIN[@]}"
+identity_late
 }
 if [ "$REHEARSE" = 1 ]; then
   step "rows before"; row_counts > "$WORK/before"; echo "$(grep -c . "$WORK/before") tables"

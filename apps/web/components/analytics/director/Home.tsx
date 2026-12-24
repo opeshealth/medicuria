@@ -14,7 +14,7 @@ import {departmentName} from "../../../lib/service-names";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {displayValue} from "../../../lib/statistics/table.mjs";
 import {Busy} from "../../statistics/ui";
-import {type View,PAGE,MENUS,TITLE,rowOf,num,bucketsOf,dmy,summaryFigure,closingsByDay,currencyDigits,moneyOf,MASS_CASUALTY} from "./shared";
+import {type View,type DRow,PAGE,MENUS,TITLE,rowOf,num,bucketsOf,dmy,summaryFigure,closingsByDay,currencyDigits,moneyOf,MASS_CASUALTY} from "./shared";
 import type {Director} from "./context";
 
 export function homePage(w:Director){
@@ -22,8 +22,8 @@ export function homePage(w:Director){
   noFigure,yesterdaySum,shown,kpi,dayRows,incidents,emergency,closings,zone,waiting,alertLevel,entries,orUnrecorded}=w;
  const inboxBody=(cols:string[],most?:number)=>inbox===null?<Busy/>
   :inbox==="denied"||inbox==="unavailable"?<NcTable cols={cols} why={tr("The approvals inbox could not be read.","La boîte d’approbations n’a pas pu être lue.")}/>:<>
-   {rostersWaiting>0&&<Banner icon={Users} title={tr("Rosters waiting for approval","Plannings en attente d’approbation")}>
-    {rostersWaiting+tr(". Open Approvals to decide."," : ouvrez Approbations pour décider.")}</Banner>}
+   {rostersWaiting>0&&<Banner icon={Users} title={tr("Rosters waiting for approval","Plannings en attente d’approbation")}
+    action={<Btn icon={Eye} label={tr("Review the rosters","Examiner les plannings")} onClick={()=>go("approvals")}/>}>{rostersWaiting}</Banner>}
    {inbox.items.length>0?<Table cols={cols} rows={inboxRows(waiting).slice(0,most)}/>
     :rostersWaiting>0?null:<Empty>{tr("Nothing is waiting for your decision.","Rien n’attend votre décision.")}</Empty>}
    {unreadSources}</>;
@@ -36,14 +36,17 @@ export function homePage(w:Director){
  /* Needs attention (drawn): statistics records to check, stock below the agreed level (M22 par levels), overdue actions and open complaints
     (governance). Each source the server refuses or cannot send is named as not read, never counted as zero. */
  const lateActions=Array.isArray(actions)?actions.filter(x=>x.state==="OPEN"&&x.late===true).length:null;
- const openComplaints=Array.isArray(complaints)?complaints.filter(c=>c.state==="OPEN"||c.state==="ASSIGNED").length:null;
+ const waitingComplaints=Array.isArray(complaints)?complaints.filter(c=>c.state==="OPEN"||c.state==="ASSIGNED"):[];
+ const openComplaints=Array.isArray(complaints)?waitingComplaints.length:null;
+ /** One matter alone is opened itself; several open their list. */
+ const onlyOne=(l:DRow[],id:string)=>l.length===1&&l[0][id]!=null?String(l[0][id]):null;
  /* Entries of the director's account that wait for another person: whoever recorded one cannot confirm it, so it is not theirs to do. */
- const toConfirm=Array.isArray(entries)?entries.filter(x=>x.state==="WAITING"&&x.replaced!==true&&String(x.recordedBy)!==state.staffId).length:0;
- const attnItems:{id:string;title:string;n:number;href?:string;view?:View}[]=[
+ const confirmable=Array.isArray(entries)?entries.filter(x=>x.state==="WAITING"&&x.replaced!==true&&String(x.recordedBy)!==state.staffId):[],toConfirm=confirmable.length;
+ const attnItems:{id:string;title:string;n:number;href?:string;view?:View;/** The one record, when there is only one. */key?:string|null;part?:string}[]=[
   ...(lowStock?[{id:"attn-stock",title:tr("Stock below level","Stock sous le seuil"),n:lowStock,view:"supplies" as View}]:[]),
   ...(lateActions?[{id:"attn-actions",title:tr("Overdue actions","Actions en retard"),n:lateActions,view:"followup" as View}]:[]),
-  ...(openComplaints?[{id:"attn-complaints",title:tr("Complaints open","Réclamations ouvertes"),n:openComplaints,view:"quality" as View}]:[]),
-  ...(toConfirm?[{id:"attn-account",title:tr("Account entries to confirm","Écritures du compte à confirmer"),n:toConfirm,view:"account" as View}]:[]),
+  ...(openComplaints?[{id:"attn-complaints",title:tr("Complaints open","Réclamations ouvertes"),n:openComplaints,view:"quality" as View,key:onlyOne(waitingComplaints,"complaintId"),part:"complaint"}]:[]),
+  ...(toConfirm?[{id:"attn-account",title:tr("Account entries to confirm","Écritures du compte à confirmer"),n:toConfirm,view:"account" as View,key:onlyOne(confirmable,"entryId")}]:[]),
   ...(quality>0
    ?[{id:"stat-attention",title:tr("Statistics records to check","Dossiers de statistiques à vérifier"),n:quality,
     href:isNavigableStatus(state.statuses.M28)?screenPath("M28-S23"):undefined}]
@@ -56,7 +59,7 @@ export function homePage(w:Director){
  /* Drawn: one line per matter (.due), its words, the number under them and "Open". */
  const attnBody=<>
   {attnItems.map(a=><Due key={a.id}
-   action={a.view?<Btn icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>go(a.view!)}/>:a.href?<Btn icon={Eye} label={tr("Open","Ouvrir")} href={a.href}/>:undefined}>
+   action={a.view?<Btn icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>go(a.view!,a.key??null,a.key?a.part??null:null)}/>:a.href?<Btn icon={Eye} label={tr("Open","Ouvrir")} href={a.href}/>:undefined}>
    <b>{a.title}</b><small className="tnum">{a.n}</small></Due>)}
   {day.loading||belowPar===null||actions===null||complaints===null?<Busy/>:attnItems.length===0&&attnUnread.length===0&&<Empty>{tr("Nothing.","Rien.")}</Empty>}
   {attnUnread.length>0&&<NotConnected why={tr("Not read: ","Non lu : ")+attnUnread.join(", ")+"."}/>}</>;

@@ -45,5 +45,29 @@ final class ImagingFollowersPgIntegrationTest {
    assertEquals(List.of(s.requester.toString(),now.toString()),List.copyOf(told.values()),type+": two people, one message each");
    assertEquals(4,posts,"the retry repeats the same two commands");
   }
+  // Imaging sends the request back: the doctor who asked and the doctor who answers for the patient now, one message each; an approval tells nobody.
+  var checks=s.who(UUID.randomUUID(),ImagingPgSupport.REVIEWER);
+  s.svc(checks).vet(checks,UUID.randomUUID(),request,new ImagingJdbc.VetInput("RETURN",null,null,null,"UNCLEAR_INDICATION"),java.time.Instant.now());
+  for(var back:Map.of(ImagingAlertRelay.RETURNED,"\"reasonCode\":\"UNCLEAR_INDICATION\"",ImagingAlertRelay.REVIEWED,"\"decision\":\"DECLINED\"").entrySet()){
+   told.clear();posts=0;loseAnswer=true;
+   var event=new ClinicalOutboxDispatcher.Event(s.tenant,s.fac,UUID.randomUUID(),"imaging",request,2,back.getKey(),1,UUID.randomUUID(),"{\"requestId\":\""+request+"\","+back.getValue()+"}",1);
+   assertThrows(ClinicalOutboxDispatcher.Unavailable.class,()->relay.publish(event),back.getKey());
+   loseAnswer=false;relay.publish(event);
+   assertEquals(List.of(s.requester.toString(),now.toString()),List.copyOf(told.values()),back.getKey());
+  }
+  told.clear();
+  relay.publish(new ClinicalOutboxDispatcher.Event(s.tenant,s.fac,UUID.randomUUID(),"imaging",request,3,ImagingAlertRelay.REVIEWED,1,UUID.randomUUID(),"{\"requestId\":\""+request+"\",\"decision\":\"CLEARED\"}",1));
+  assertTrue(told.isEmpty());
+ }
+
+ /** The price request of imaging reaches finance with what was asked, once. */
+ @Test void aPriceRequestReachesFinance()throws Exception{
+  UUID id=UUID.randomUUID();var relay=new ImagingAlertRelay(m37,a->{throw new AssertionError("no patient is read");},Clock.systemUTC());
+  var event=new ClinicalOutboxDispatcher.Event(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),"imaging",id,1,ImagingAlertRelay.PRICE,1,UUID.randomUUID(),
+   "{\"priceRequestId\":\""+id+"\",\"chargeCode\":\"SYN-CT\",\"proposedMinor\":25000,\"reason\":\"Synthetic reason\",\"requestedBy\":\""+id+"\"}",1);
+  relay.publish(event);relay.publish(event);
+  assertEquals(List.of("role:IMAGING_PRICE_REVIEWER"),List.copyOf(told.values()),"a retry is the same message");
+  String body=String.valueOf(ImagingAlertRelay.message(event.eventId(),ImagingAlertRelay.PRICE,Map.of("chargeCode","SYN-CT","proposedMinor",25000L,"reason","Synthetic reason")).get("body"));
+  assertTrue(body.contains("SYN-CT")&&body.contains("25000")&&body.contains("Synthetic reason"),body);
  }
 }

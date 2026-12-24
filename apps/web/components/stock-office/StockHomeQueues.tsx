@@ -7,17 +7,19 @@
  */
 import Link from "next/link";
 import {useEffect,useState} from "react";
-import {ArrowLeftRight,CalendarClock,ClipboardList,Coins,Layers,PiggyBank,Repeat,ShoppingCart,TrendingDown,CheckCheck,FilePlus,GitCompare,Inbox,ListOrdered,PackageCheck,ReceiptText as Receipt,Scale,Send,ShoppingBasket,Signature,SquareCheck,Truck,Undo2,ZoomIn,type LucideIcon} from "lucide-react";
+import {ArrowLeftRight,CalendarClock,ClipboardList,Coins,Layers,PiggyBank,Repeat,ShoppingCart,TrendingDown,CheckCheck,FilePlus,FolderOpen,GitCompare,Inbox,ListOrdered,PackageCheck,ReceiptText as Receipt,Scale,Send,ShoppingBasket,Signature,SquareCheck,Truck,Undo2,ZoomIn,type LucideIcon} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {Bars,Card,Empty,Kpis,Line,Table,cx,drawnCss as css,type Icon,type Lang} from "../drawn-work/DrawnWork";
 import {StockRing,stockClassName,stockMoney} from "./StockOfficeShared";
 import {HOME_WAIT,ask,askOnce,listRows,requestsOnce,unreadWords,type Unread} from "./stock-lists";
 import {barMoney,barsOf,issuedToDepartments,sumLines,type ReportRow} from "./stock-report";
 import {rememberStockRecord} from "./stock-office-text";
+import {stepHref} from "./open-step";
+import {OrderSentButton} from "./OrderSentButton";
 
 type Row=Record<string,unknown>;
 const s=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";
-type Q={paths:string[];load?:()=>Promise<Row[]>;why?:[string,string];keep:(r:Row)=>boolean;ref:(r:Row)=>string;sub:(r:Row)=>string;state:(r:Row)=>string;act:[string,string];icon:LucideIcon;href:(r:Row)=>string};
+type Q={paths:string[];load?:()=>Promise<Row[]>;why?:[string,string];keep:(r:Row)=>boolean;ref:(r:Row)=>string;sub:(r:Row)=>string;state:(r:Row)=>string;act:[string,string];icon:LucideIcon;href:(r:Row)=>string;/** The order of the row is sent from the row itself. */send?:boolean};
 const OFFICE="M22/stores/office/",BUY="M21/procurement/office/";
 // Statuses checked against operations-core: M22 requests (REQUEST_STATUSES, stock-requests contract), transfers IN_TRANSIT
 // (StockControlService), counts PENDING|REVIEWED|REJECTED and adjustments PENDING|APPROVED|REJECTED (V011/V025), disposals
@@ -26,33 +28,35 @@ const match=(r:Row)=>s(r.matchState??r.matchstate);
 const reqs=(scope:"mine"|"queue",st:string[])=>async()=>(await requestsOnce(scope)).filter(r=>st.includes(r.status)) as unknown as Row[];
 const reqQ=(scope:"mine"|"queue",st:string[],act:[string,string]):Q=>({paths:[],load:reqs(scope,st),keep:()=>true,ref:r=>s(r.requestNo),sub:r=>s(r.unitCode)+(s(r.priority)&&s(r.priority)!=="ROUTINE"?" · "+s(r.priority):""),
  state:r=>s(r.status),act,icon:Inbox,href:r=>(scope==="mine"?"/workforce/stock-requests/":"/workforce/stores/requests/")+s(r.requestNo)});
+// A button that names a step opens the form of that very row on the next page (open-step.ts), never the list again.
 const approvals:Q={paths:["M22/stores/adjustments?state=PENDING&limit=100",OFFICE+"disposals?limit=100"],keep:r=>s(r.state)==="PENDING"||s(r.status)==="REQUESTED",
  ref:r=>s(r.referenceCode)||s(r.lot)||s(r.sku),sub:r=>s(r.title)||s(r.reasonCode)||s(r.reason),state:r=>s(r.state)||s(r.status),act:["Approve","Approuver"],icon:SquareCheck,
- href:r=>r.disposalId?"/workforce/stores/disposal":"/workforce/stores/adjustments"};
+ href:r=>r.disposalId?stepHref("/workforce/stores/disposal","open",s(r.disposalId)):stepHref("/workforce/stores/adjustments","open",s(r.adjustmentId))};
 /** Index = the tab's place in StockOfficeHome's drawn tab list. */
 export const HOME_QUEUES:Record<"storekeeper"|"procurement"|"manager"|"auditor"|"requester",Record<number,Q>>={
  manager:{},auditor:{},requester:{},
  storekeeper:{
-  2:{paths:[BUY+"orders?limit=100"],keep:r=>s(r.status)==="ORDERED",ref:r=>s(r.purchaseRef),sub:r=>s(r.supplierTitle)||s(r.title),state:r=>s(r.status),act:["Receive","Recevoir"],icon:Truck,href:()=>"/workforce/stores/receiving-queue"},
-  3:{paths:["M22/stores/reports/returns-review?limit=100"],keep:r=>!s(r.conditionCode),ref:r=>s(r.referenceCode),sub:r=>s(r.unitRef)+" · "+s(r.lot),state:r=>s(r.result)||"WAITING",act:["Inspect","Inspecter"],icon:Undo2,href:()=>"/workforce/stores/returns"},
-  4:{paths:[OFFICE+"transfers?limit=100"],keep:r=>s(r.state)==="IN_TRANSIT",ref:r=>s(r.referenceCode),sub:r=>s(r.fromBin)+" → "+s(r.toBin),state:r=>s(r.state),act:["Accept","Accepter"],icon:ArrowLeftRight,href:()=>"/workforce/stores/transfers"},
+  2:{paths:[BUY+"orders?limit=100"],keep:r=>s(r.status)==="ORDERED",ref:r=>s(r.purchaseRef),sub:r=>s(r.supplierTitle)||s(r.title),state:r=>s(r.status),act:["Receive","Recevoir"],icon:Truck,href:r=>stepHref("/workforce/stores/receiving-queue","receive",s(r.itemId))},
+  3:{paths:["M22/stores/reports/returns-review?limit=100"],keep:r=>!s(r.conditionCode),ref:r=>s(r.referenceCode),sub:r=>s(r.unitRef)+" · "+s(r.lot),state:r=>s(r.result)||"WAITING",act:["Inspect","Inspecter"],icon:Undo2,href:r=>stepHref("/workforce/stores/returns","open",s(r.movementId)||s(r.formId))},
+  4:{paths:[OFFICE+"transfers?limit=100"],keep:r=>s(r.state)==="IN_TRANSIT",ref:r=>s(r.referenceCode),sub:r=>s(r.fromBin)+" → "+s(r.toBin),state:r=>s(r.state),act:["Accept","Accepter"],icon:ArrowLeftRight,href:r=>stepHref("/workforce/stores/transfers","open",s(r.transferId))},
   5:{paths:[OFFICE+"counts?limit=100",OFFICE+"disposals?limit=100"],keep:r=>s(r.state)==="PENDING"||s(r.status)==="APPROVED",ref:r=>s(r.referenceCode)||s(r.lot),sub:r=>s(r.title)||s(r.bin),state:r=>s(r.state)||s(r.status),
-   act:["Open","Ouvrir"],icon:ListOrdered,href:r=>r.disposalId?"/workforce/stores/disposal":"/workforce/stores/count-reconciliation"}},
+   act:["Open","Ouvrir"],icon:ListOrdered,href:r=>r.disposalId?stepHref("/workforce/stores/disposal","open",s(r.disposalId)):"/workforce/stores/stock-counts/"+s(r.countId)}},
  procurement:{
-  0:{paths:["M22/stores/reports/reorder?limit=100"],keep:r=>r.belowReorderPoint===true,ref:r=>s(r.sku),sub:r=>s(r.title),state:()=>"LOW",act:["Requisition","Demande d’achat"],icon:FilePlus,href:()=>"/workforce/procurement/purchase-requisitions"},
+  0:{paths:["M22/stores/reports/reorder?limit=100"],keep:r=>r.belowReorderPoint===true,ref:r=>s(r.sku),sub:r=>s(r.title),state:()=>"LOW",act:["Requisition","Demande d’achat"],icon:FilePlus,href:r=>stepHref("/workforce/procurement/reorder","requisition",s(r.itemId))},
   1:{paths:[BUY+"requisitions?limit=100"],keep:r=>s(r.status)==="APPROVED",ref:r=>s(r.purchaseRef),sub:r=>s(r.title),state:r=>s(r.status),act:["Compare","Comparer"],icon:Scale,href:r=>"/workforce/procurement/quotations/"+s(r.itemId)},
-  2:{paths:[BUY+"orders?limit=100"],keep:r=>s(r.status)==="APPROVED",ref:r=>s(r.purchaseRef),sub:r=>s(r.supplierTitle),state:r=>s(r.status),act:["Mark sent","Marquer envoyé"],icon:Send,href:r=>"/workforce/procurement/purchase-orders/"+s(r.itemId)},
+  // An order exists only once it is sent (ORDER step): what waits here are the approved requisitions.
+  2:{paths:[BUY+"requisitions?limit=100"],keep:r=>s(r.status)==="APPROVED",ref:r=>s(r.purchaseRef)||s(r.title),sub:r=>s(r.purchaseRef)?s(r.title):s(r.costCentre),state:r=>s(r.status),act:["Open","Ouvrir"],icon:Send,send:true,href:r=>"/workforce/procurement/purchase-requisitions/"+s(r.itemId)},
   3:{paths:[BUY+"orders?limit=100"],keep:r=>s(r.status)==="ORDERED",ref:r=>s(r.purchaseRef),sub:r=>s(r.supplierTitle),state:r=>s(r.status),act:["Open","Ouvrir"],icon:Truck,href:r=>"/workforce/procurement/purchase-orders/"+s(r.itemId)},
-  4:{paths:[BUY+"invoices?limit=100"],keep:r=>match(r)!=="MATCHED",ref:r=>s(r.invoiceRef),sub:r=>s(r.supplierTitle),state:r=>match(r),act:["Match","Rapprocher"],icon:GitCompare,href:()=>"/workforce/procurement/invoice-matching"}}};
+  4:{paths:[BUY+"invoices?limit=100"],keep:r=>match(r)!=="MATCHED",ref:r=>s(r.invoiceRef),sub:r=>s(r.supplierTitle),state:r=>match(r),act:["Match","Rapprocher"],icon:GitCompare,href:r=>stepHref("/workforce/procurement/invoice-matching","match",s(r.itemId))}}};
 
 HOME_QUEUES.manager={0:approvals,1:reqQ("queue",["SUBMITTED","APPROVED","PICKED","ISSUED"],["Open","Ouvrir"]),
- 2:{paths:[OFFICE+"held-batches?limit=100"],keep:()=>true,ref:r=>s(r.lot),sub:r=>s(r.title)+" · "+s(r.bin),state:()=>"HELD",act:["Inspect","Inspecter"],icon:ZoomIn,href:()=>"/workforce/stores/receiving-queue"}};
+ 2:{paths:[OFFICE+"held-batches?limit=100"],keep:()=>true,ref:r=>s(r.lot),sub:r=>s(r.title)+" · "+s(r.bin),state:()=>"HELD",act:["Inspect","Inspecter"],icon:ZoomIn,href:()=>stepHref("/workforce/stores/receiving-queue","inspect")}};
 HOME_QUEUES.auditor={0:{...approvals,paths:[...approvals.paths,BUY+"orders?limit=100",BUY+"requisitions?limit=100"],keep:r=>approvals.keep(r)||s(r.status)==="SUBMITTED",
   ref:r=>s(r.purchaseRef)||approvals.ref(r),href:r=>r.purchaseRef?"/workforce/procurement/purchase-orders/"+s(r.itemId):approvals.href(r)},
  1:{paths:[],why:["no report waits for a signature here.","aucun rapport n’attend une signature ici."],keep:()=>true,ref:()=>"",sub:()=>"",state:()=>"",act:["Review","Examiner"],icon:Signature,href:()=>"/workforce/stores/reports"}};
 HOME_QUEUES.requester={0:reqQ("mine",["DRAFT","HEAD_APPROVAL","SUBMITTED","APPROVED","PICKED"],["Follow","Suivre"]),
- 1:{...reqQ("mine",["ISSUED","PART_ISSUED"],["Confirm receipt","Confirmer la réception"]),icon:CheckCheck},
- 2:{paths:[OFFICE+"par-levels?limit=100"],keep:r=>Number(r.toTopUp??0)>0,ref:r=>s(r.title)||s(r.sku),sub:r=>s(r.unitCode)+" · "+s(r.cupboardQuantity)+" / "+s(r.parQuantity),state:()=>"BELOW_PAR",act:["Request","Demander"],icon:PackageCheck,href:()=>"/workforce/stock-requests/new"}};
+ 1:{...reqQ("mine",["ISSUED","PART_ISSUED"],["Confirm receipt","Confirmer la réception"]),icon:CheckCheck,href:r=>stepHref("/workforce/stock-requests/"+s(r.requestNo),"next")},
+ 2:{paths:[OFFICE+"par-levels?limit=100"],keep:r=>Number(r.toTopUp??0)>0,ref:r=>s(r.title)||s(r.sku),sub:r=>s(r.unitCode)+" · "+s(r.cupboardQuantity)+" / "+s(r.parQuantity),state:()=>"BELOW_PAR",act:["Request","Demander"],icon:PackageCheck,href:r=>stepHref("/workforce/stores/ward-par-levels","open",s(r.parId))}};
 
 const rowsOf=async(q:Q):Promise<Row[]>=>q.load?q.load():(await Promise.all(q.paths.map(p=>listRows(p)))).flat();
 /** One work queue on the stores home; a queue the person may not read says so. */
@@ -71,7 +75,7 @@ export function HomeQueue({q,lang,caption}:{q:Q;lang:Lang;caption:string}){
  // waiting, so nothing is cut silently: the rest is on the queue's own page behind each row action.
  return <><QueueHead caption={caption} n={rows.length} lang={lang}/><Table caption={caption} cols={cols} rows={rows.slice(0,10).map((r,i)=>({key:q.ref(r)+i,cells:[
   <span key="r"><b>{q.ref(r)||"—"}</b><small className={css.sub}>{q.sub(r)}</small></span>,s(q.state(r)).replace(/_/g," ").toLowerCase()||"—",
-  <Link key="a" className={cx("button-primary",css.rowBtn)} href={q.href(r)} onClick={()=>rememberStockRecord(q.href(r),q.ref(r))}><I aria-hidden="true"/>{q.act[fr?1:0]}</Link>]}))}/></>;
+  <span key="a" className={css.actions}>{q.send&&<OrderSentButton itemId={s(r.itemId)} name={q.ref(r)} lang={lang}/>}<Link className={cx(q.send?"button-secondary":"button-primary",css.rowBtn)} href={q.href(r)} onClick={()=>rememberStockRecord(q.href(r).replace(/[?&]do=.*$/,""),q.ref(r))}>{q.send?<FolderOpen aria-hidden="true"/>:<I aria-hidden="true"/>}{q.act[fr?1:0]}</Link></span>]}))}/></>;
 }
 
 /**

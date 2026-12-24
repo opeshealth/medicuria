@@ -110,7 +110,7 @@ public class Platform {
     case "database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
     case "permission_denied","grant_denied","reviewer_must_be_independent","approver_must_be_independent",
-     "activator_must_be_independent","competency_required","rule_package_medical_directors_only"->HttpStatus.FORBIDDEN;
+     "activator_must_be_independent","competency_required","decider_other_job","own_access_forbidden","rule_package_medical_directors_only"->HttpStatus.FORBIDDEN;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };
   }

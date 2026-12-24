@@ -87,7 +87,10 @@ public enum WorkflowRule {
   *  medicine, and one the administration policy names, always keep their witness. The database stamps the rule on the check and on the dose record. */
  MEDICATION_MANUAL_DOSE_SECOND_PERSON("medication.manual_dose_second_person",true),
  /** A second reader verifies an imaging report. Off: the radiologist who wrote it may verify it. */
- IMAGING_REPORT_SECOND_READER("imaging.report_second_reader",false);
+ IMAGING_REPORT_SECOND_READER("imaging.report_second_reader",false),
+ /** The hospital director may read the signed notes of a patient (V1453). Closed by default (owner, 24 December 2026). Open: reading only, never a confidential note, and every
+  *  opening is in the audit log. Only an administrator who is not the director changes it. An unreadable rule is closed. */
+ NOTE_DIRECTOR_READS("note.director_reads",false);
 
  private final String key;private final boolean defaultOn;
  WorkflowRule(String key,boolean defaultOn){this.key=key;this.defaultOn=defaultOn;}

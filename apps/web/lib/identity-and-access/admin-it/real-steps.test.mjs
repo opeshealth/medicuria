@@ -25,7 +25,7 @@ function app(answers = {}, noted = []) {
   };
   let n = 0;
   const stubs = [
-    [/facility-configuration\/api$/, {call: operations, OperationsError}], [/^\.\.\/\.\.\/client$|\/identity-and-access\/client$/, {call: access, SCREENS: "screens"}],
+    [/facility-configuration\/api$/, {call: operations, OperationsError}], [/^\.\/client(\.ts)?$|^\.\.\/\.\.\/client$|\/identity-and-access\/client$/, {call: access, SCREENS: "screens"}],
     [/facility-profile$/, {showDate: v => String(v).slice(0, 10), showTime: v => String(v), facilityToday: () => "2026-12-24", facilityInstant: (d, t) => d + "T" + t + ":00.000Z", facilityCurrencyCode: () => "XAF"}],
     [/state-words$/, {stateWord: (_l, x) => String(x ?? "")}], [/viewer-access$/, {mayRead: () => true}], [/\/uuid$/, {uuidV4: () => "id-" + ++n}],
     [/billing-and-cashier\/client$/, {call: access}], [/access-people$/, {readPeople: async () => new Map(at("people") ?? [])}],
@@ -91,11 +91,27 @@ test("a list the form needs that was not read stops the form with a reason", asy
   assert.deepEqual(await app().B.privileges.create.load(), {code: "list_not_read"});
 });
 
-test("a drawn form with no service says Record only; a request for access gives nothing yet, so it says so too", () => {
+test("Request access asks the identity service for the rights of one job for some days; a retry is the same request", async () => {
+  const lists = {people: [["p1", "Awa Test"]], "staff-jobs": {jobs: [{code: "nurse", name_en: "Nurse", name_fr: "Infirmier", permissions: ["m1:read", "m2:write"]}]}, "my-authorities": {requestsAddToJob: true}};
+  const {B, sent} = app({...lists, "POST requests": {ok: false, status: 0, code: "grant_admin_unavailable"}});
+  const form = await B.requests.create.load(), pick = k => form.fields.find(f => f.k === k).opts;
+  const v = {who: pick("who"), what: pick("what"), why: "covers the night shift", days: "3"};
+  assert.equal(B.requests.create.recordOnly, undefined);
+  assert.equal(B.requests.create.check(v, ctx), null);
+  assert.equal(B.requests.create.check({...v, days: "0"}, ctx), "days");
+  assert.equal(B.requests.create.check({...v, why: "no"}, ctx), "reason");
+  await B.requests.create.run(v, ctx); await B.requests.create.run(v, ctx);
+  assert.equal(sent.length, 2); assert.deepEqual(sent[0], sent[1]);
+  const b = sent[0].body;
+  assert.deepEqual([sent[0].path, b.actorId, b.permissions, b.reason], ["requests", "p1", ["m1:read", "m2:write"], "covers the night shift"]);
+  assert.equal(Date.parse(b.validUntil) - Date.parse(b.shiftFrom), 3 * 86400000);
+  assert.deepEqual(await app({...lists, "my-authorities": {}}).B.requests.create.load(), {code: "not_supported"});
+});
+
+test("a drawn form with no service says Record only", () => {
   const {B} = app();
-  for (const page of ["requests", "templates"]) assert.equal(B[page].create.recordOnly, true, page);
-  assert.ok(B.requests.create.recordOnlyWhy[0] && B.requests.create.recordOnlyWhy[1]);
-  for (const page of ["facility", "locations", "services", "publications", "privileges", "reviews"]) assert.ok(!B[page].create.recordOnly, page);
+  assert.equal(B.templates.create.recordOnly, true);
+  for (const page of ["requests", "facility", "locations", "services", "publications", "privileges", "reviews"]) assert.ok(!B[page].create.recordOnly, page);
 });
 
 test("the four hospital set-up forms make a real draft", async () => {

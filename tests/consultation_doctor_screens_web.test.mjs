@@ -173,10 +173,11 @@ test("actions are announced once, the pressed button says it is busy, and the fo
  assert.match(queue,/wait=queueWait\(e,at\)/,"the wait is the server's count; a patient being seen shows since when");
 });
 
-test("the chart's Finish is outlined, asks the shared question, and cannot hang or outlive its ticket",()=>{
+test("the chart's Finish is outlined, finishes in one press, and cannot hang or outlive its ticket",()=>{
  // Owner design 2026-12-12: Finish sits at the end of the patient page's one action row, outlined like the other actions.
- assert.match(chart,/finishAction=\{screen==="M05-S01"&&fromQueue\?<button type="button" className="cvw-secondary" aria-haspopup="dialog"[^\n]*?><CheckCheck aria-hidden="true"\/>\{f\.finish\}<\/button>/);
- assert.match(chart,/<FinishConsultationDialog open=\{confirmFinish\} where="chart" /);
+ assert.match(chart,/finishAction=\{screen==="M05-S01"&&fromQueue\?<button type="button" className="cvw-secondary"[^\n]*?><CheckCheck aria-hidden="true"\/>\{f\.finish\}<\/button>/);
+ // Owner, 24 Dec: the press on "Sign and finish" is the answer; no second question follows (one_press_doctor.test.mjs presses it).
+ assert.doesNotMatch(chart,/<FinishConsultationDialog |<ConfirmDialog /);
  assert.match(chart,/fetch\(QUEUE_API,\{[^}]*\},signal:controller\.signal\}\)/,"the queue read before Finish has a time limit");
  assert.match(chart,/if\(gone\)\{setTicket\(null\);forgetOwn\(ticketId\);\}/);
  assert.match(chart,/truncated!==true/);

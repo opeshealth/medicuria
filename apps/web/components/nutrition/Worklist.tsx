@@ -6,6 +6,7 @@ import Link from "next/link";
 import {useState} from "react";
 import {call,wardDietRequest} from "../../lib/nutrition/client";
 import type {Page,WorklistRow} from "../../lib/nutrition/client";
+import {allergenName} from "../../lib/nutrition/allergens";
 import {enumLabel,safetyLabel} from "../../lib/nutrition/i18n";
 import type {Key} from "../../lib/nutrition/i18n";
 import {ArrowRight,Eye,FilterX} from "lucide-react";
@@ -42,7 +43,7 @@ function Inner(){
   return <>
    {al===null?<Badge tone="warn">{t("wl.allergyUnknown")}</Badge>
     :al.length===0?(r.noKnownAllergies===true?<span>{t("wl.noAllergy")}</span>:<Badge tone="warn">{t("wl.allergyUnknown")}</Badge>)
-    :<span className={styles.badges}>{al.map(a=><Badge key={a} tone="danger">{a}</Badge>)}</span>}
+    :<span className={styles.badges}>{al.map(a=><Badge key={a} tone="danger">{allergenName(a,lang==="fr"?"fr":"en")}</Badge>)}</span>}
    {(r.restrictions??[]).length>0&&<div className={styles.badges+" "+styles.gapTop}>{r.restrictions!.map(x=><Badge key={x} tone="neutral">{x}</Badge>)}</div>}
    {r.allergyVerifiedAt&&<div className={styles.hint}>{t("wl.verified",{time:fmtTime(lang,r.allergyVerifiedAt)})}</div>}
   </>;

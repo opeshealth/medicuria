@@ -114,6 +114,7 @@ export function NotificationBell({
  onNavigate,
  reception = false,
  canRead = true,
+ onCount,
 }: {
  href: string;
  /** Where "See all notifications" leads: a job whose menu has its own Notifications page opens that one, so both ways show the same page. */
@@ -125,6 +126,8 @@ export function NotificationBell({
  reception?: boolean;
  /** False when the job is known not to hold the right to an inbox: nothing is asked, and the open panel says so. */
  canRead?: boolean;
+ /** Told the number the bell shows (null when the inbox was not read), so that the menu line Notifications shows the same one. */
+ onCount?: (count: number | null) => void;
 }) {
  const t = T[lang];
  const d = reception ? DRAWN[lang] : null;
@@ -245,6 +248,8 @@ export function NotificationBell({
  // Reception counts unread as drawn. For every other role an alert that still needs an acknowledgement keeps counting after it was read.
  const waiting = (i: NotificationItem) => !i.read || (!reception && i.actionRequired);
  const unreadCount = items.filter(waiting).length;
+ const told = problem ? null : unreadCount;
+ useEffect(() => onCount?.(told), [onCount, told]);
  const inFront = items.filter((i) => arrived.has(i.id) && !i.read && !i.acked);
 
  // One Idempotency-Key per notification until the service answers definitely, so a retry after a lost answer is a replay.

@@ -93,7 +93,7 @@ export function WaitingForBed(){
    :<>{list.length>=100&&<p className="fnote">{tr(l,["Only 100 requests are shown. There may be more.","Seules 100 demandes sont affichées. Il peut y en avoir d’autres."])}</p>}<Table caption={w("Waiting for a bed")} cols={[...cols.map(c=>tr(l,c)),""]} rows={list.map(x=>({key:x.encounterId,cells:[
      <b key="p">{patientLabel(who[x.patientId],l)}</b>,x.wardAsked??"—",<span key="r">{x.reason??"—"}{note(x)&&<> <Pill tone="waiting">{note(x)}</Pill></>}</span>,
      <span key="a" className="cx-row"><PatientTaskLink screen="M04-S03" patient={x.patientId} encounter={x.encounterId} className="button-secondary b"><Play aria-hidden="true"/><span>{w("Open")}</span></PatientTaskLink>
-      {x.state==="WAITING_FOR_BED"&&<PatientTaskLink screen="M04-S04" patient={x.patientId} encounter={x.encounterId} className="button-primary b"><Bed aria-hidden="true"/><span>{w("Give a bed")}</span></PatientTaskLink>}</span>]}))}/></>}
+      {x.state==="WAITING_FOR_BED"&&<PatientTaskLink screen="M04-S04" patient={x.patientId} encounter={x.encounterId} query={{asked:x.wardAsked??undefined}} className="button-primary b"><Bed aria-hidden="true"/><span>{w("Give a bed")}</span></PatientTaskLink>}</span>]}))}/></>}
  </Card></WardShell>;
 }
 

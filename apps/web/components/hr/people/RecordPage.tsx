@@ -2,19 +2,25 @@
 /** One record of a drawn list (9-hr.html, recordPage): next action, details, the employee, history, attachments and tools, and its documents. */
 import {MessageSquarePlus,Paperclip,Printer} from "lucide-react";
 import {useRouter} from "next/navigation";
-import {useEffect,useMemo,useState} from "react";
-import type {Collection,DocSpec,Field} from "../../../lib/hr/people/catalogue";
+import {useEffect,useMemo,useRef,useState} from "react";
+import {newKey} from "../../../lib/hr/client";
+import type {Action,Collection,DocSpec,Field} from "../../../lib/hr/people/catalogue";
 import {areaOf,col,offersFor,pick,statusOf,isWaitingAction} from "../../../lib/hr/people/model";
 import {HR_PATH} from "../../../lib/hr/people/routes";
 import {isConnected,loadRecord,type Row} from "../../../lib/hr/people/source";
 import {DwCard,DwEmpty,DwHead,DwKv,DwTable,DwWho} from "../dw/Dw";
 import {Btn,Crumb,NotConnected,Pill,Row as Line} from "./blocks";
 import {DepartmentRoleDialog} from "./DepartmentRole";
+import {refusalWords} from "./DepartmentRoleFields";
+import styles from "./people.module.css";
 import {actionSpec,attachSpec,noteSpec} from "./forms";
 import {usePeople} from "./Frame";
 import {Entries} from "./entries";
 import {icon} from "./icons";
 import {cellValue,useOrg,useRows} from "./lists";
+
+/** The plain answers to a request. */
+const ONE_PRESS=new Set(["approve","reject","head","hr","verify"]);
 
 export function RecordPage({listKey,id}:{listKey:string;id:string}){
  const c=col(listKey);
@@ -51,6 +57,27 @@ function Inner({c,id}:{c:Collection;id:string}){
  const env={lang,t,role,openForm:p.openForm,say:p.say};
  const offers=useMemo(()=>row?offersFor(c,row.status,role,role==="self"||!!row.own,row.may):[],[c,row,role]);
  const st=row?statusOf(c,row.status):null;
+ const specOf=(a:Action,r:Row)=>actionSpec(c,a,r,env,()=>{data.reload();if(c.key==="applications"&&a.k==="hire")setHired(true);});
+ /** An approval or a refusal that asks nothing but a note is taken here, under the eyes of the whole record. Every other step (a date, an amount,
+  *  a suspension, the end of a contract) keeps its own form. */
+ const onePress=(a:Action)=>!!row&&ONE_PRESS.has(a.k)&&!!a.decide&&(spec=>!!spec.run&&spec.fields.every(f=>f.k==="note"))(specOf(a,row));
+ /** The box is shown only where the service keeps the words. */
+ const asks=!!row&&offers.some(a=>onePress(a)&&specOf(a,row).fields.length>0);
+ const [words,setWords]=useState(""),[problem,setProblem]=useState(""),[busy,setBusy]=useState(false);
+ const noteBox=useRef<HTMLTextAreaElement>(null),keys=useRef(new Map<string,string>());
+ useEffect(()=>{setWords("");setProblem("");},[id]);
+ const decide=async(a:Action)=>{
+  if(!row||busy)return;
+  const spec=specOf(a,row),note=words.trim();
+  if(spec.fields.length&&a.note&&!note){setProblem(t("Write the reason first.","Écrivez d’abord le motif."));noteBox.current?.focus();return;}
+  // The same answer sent again after a lost reply is the same command.
+  const which=JSON.stringify([row.id,row.version,a.k,note]),key=keys.current.get(which)??newKey();keys.current.set(which,key);
+  setBusy(true);setProblem("");
+  const r=await spec.run!({note},key);
+  setBusy(false);
+  if(!r.ok){setProblem(r.code==="local"&&r.details[0]?r.details[0]:refusalWords(lang,r));return;}
+  setWords("");p.say(pick(a.l,lang)+t(": saved"," : enregistré"));spec.onDone?.();
+ };
  const visible=(f:Field)=>!f.secret||role==="health"||role==="officer"||role==="manager"||role==="self";
  const reload=data.reload;
  const [tick,setTick]=useState(0);const bump=()=>setTick(n=>n+1);
@@ -68,8 +95,11 @@ function Inner({c,id}:{c:Collection;id:string}){
   <div className="home2">
    <div>
     <DwCard title={t("Next action","Action suivante")}>
+     {asks&&<div className="cx-form"><label><span>{t("Note, or the reason if you refuse","Note, ou motif en cas de refus")}</span>
+      <textarea ref={noteBox} rows={2} maxLength={1000} value={words} disabled={busy} onChange={e=>{setWords(e.target.value);setProblem("");}}/></label>
+      {problem&&<p className={styles.err} role="alert">{problem}</p>}</div>}
      <Line>{row?(offers.length?offers.map(a=><Btn key={a.k} kind={a.primary?"p":"s"} label={pick(a.l,lang)} icon={icon(a.danger?"X":a.decide?"Check":"ArrowRight")}
-       onClick={()=>p.openForm(actionSpec(c,a,row,env,()=>{reload();if(c.key==="applications"&&a.k==="hire")setHired(true);}))}/>):<p className="fnote">{t("Nothing for you to do on this record.","Aucune action pour vous sur cette fiche.")}</p>)
+       disabled={busy} onClick={()=>onePress(a)?void decide(a):p.openForm(specOf(a,row))}/>):<p className="fnote">{t("Nothing for you to do on this record.","Aucune action pour vous sur cette fiche.")}</p>)
       :c.actions.filter(a=>a.roles.includes(role)&&isWaitingAction(a)).map(a=><Btn key={a.k} label={pick(a.l,lang)} icon={icon(a.decide?"Check":"ArrowRight")} disabled title={t("Not connected: no record is open.","Non connecté : aucune fiche n’est ouverte.")}/>)}</Line>
     </DwCard>
     <DwCard title={t("Details","Détails")}>

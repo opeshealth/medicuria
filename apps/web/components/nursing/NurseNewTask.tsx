@@ -24,7 +24,8 @@ import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {nursingCall} from "../../lib/nursing/client";
 import {commandIds,directedTaskRequest,isId,refusal,type DirectedForm} from "../../lib/nursing/task-direction";
-import {facilityInputToIso} from "../dashboards/kit";
+import {facilityInputToIso,isoToFacilityInput} from "../dashboards/kit";
+import {bff} from "../../lib/clinical-bff";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 
 type Json=Record<string,unknown>;
@@ -53,14 +54,19 @@ export const NEW_TASK_TEXT={
    h2:"Toutes les 2 heures",h4:"Toutes les 4 heures",h8:"Toutes les 8 heures",twice:"Deux fois par jour"},
 } as const;
 
-/** initialTo: the account of the colleague already chosen (Team & roster > Assign task). */
-export function NurseNewTask({onClose,onSaved,initialTo=""}:{onClose:()=>void;onSaved:(message:string)=>void;initialTo?:string}){
+/** The next full hour in the hospital's time: the usual first proposal for "Due". It can be changed. */
+const nextHour=(zone?:string)=>isoToFacilityInput(new Date(Math.floor(Date.now()/3600000+1)*3600000),zone);
+/**
+ * initialTo: the account of the colleague already chosen (Team & roster > Assign task). initialWard and initialEncounter: the patient of the row
+ * that was pressed. The nurse in charge of the chosen patient now is chosen beforehand, when there is exactly one.
+ */
+export function NurseNewTask({onClose,onSaved,initialTo="",initialWard="",initialEncounter=""}:{onClose:()=>void;onSaved:(message:string)=>void;initialTo?:string;initialWard?:string;initialEncounter?:string}){
  const [lang]=useShellLanguage();const t=NEW_TASK_TEXT[lang];
  const profile=useFacilityProfile();
  const staff=useStaffDirectory();
  const cmds=useRef(commandIds(uuidV4)).current;
- const [ward,setWard]=useState("");
- useEffect(()=>{try{const w=window.localStorage.getItem(WARD_KEY)??"";if(isId(w))setWard(w.toLowerCase());}catch{/* no storage */}},[]);
+ const [ward,setWard]=useState(isId(initialWard)?initialWard.toLowerCase():"");
+ useEffect(()=>{if(isId(initialWard))return;try{const w=window.localStorage.getItem(WARD_KEY)??"";if(isId(w))setWard(w.toLowerCase());}catch{/* no storage */}},[initialWard]);
  const [beds,setBeds]=useState<{rows:{bed:string;patientId:string;encounterId:string}[]|null;failed:boolean}>({rows:null,failed:false});
  useEffect(()=>{
   let live=true;setBeds({rows:null,failed:false});
@@ -81,7 +87,25 @@ export function NurseNewTask({onClose,onSaved,initialTo=""}:{onClose:()=>void;on
   void nursingCall("GET","policies").then(r=>{if(!live)return;const p=r.ok?r.data.policies:null;setPolicies(Array.isArray(p)?{rows:rows(p).filter(x=>x.status==="ACTIVE"),failed:false}:{rows:null,failed:true});});
   return()=>{live=false;};},[]);
  const who=usePatientIdentities((beds.rows??[]).map(r=>r.patientId));
- const [f,setF]=useState({encounter:"",what:"",ins:"",to:initialTo,due:"",policy:"",pri:"ROUTINE",often:"ONCE",hour:"12",times:"3"});
+ const [f,setF]=useState({encounter:"",what:"",ins:"",to:initialTo,due:nextHour(profile.timeZone||undefined),policy:"",pri:"ROUTINE",often:"ONCE",hour:"12",times:"3"});
+ // The patient of the row is chosen as soon as the beds are read.
+ useEffect(()=>{const row=(beds.rows??[]).find(r=>r.encounterId.toLowerCase()===initialEncounter.toLowerCase());if(row)setF(p=>p.encounter?p:{...p,encounter:row.encounterId});},[beds.rows,initialEncounter]);
+ // The nurse in charge of the chosen patient now, as the bed service names them to anyone who may read beds (name only). Two nurses, or nobody known:
+ // nobody is guessed. A nurse this form chose is changed with the patient; a nurse the person chose is never changed.
+ const proposed=useRef("");
+ useEffect(()=>{
+  if(initialTo)return;
+  let live=true;const was=proposed.current;proposed.current="";
+  if(was)setF(p=>p.to===was?{...p,to:""}:p);
+  if(isId(f.encounter))void bff<{nursesInCharge?:{staffId?:string}[]|null}>("beds","GET","placement/"+f.encounter.toLowerCase()).then(r=>{
+   if(!live||!r.ok||!Array.isArray(r.data?.nursesInCharge))return;
+   const pick=r.data.nursesInCharge.map(n=>str(n?.staffId)).filter(isId);
+   if(pick.length===1)setF(p=>{if(p.to)return p;proposed.current=pick[0];return {...p,to:pick[0]};});
+  });
+  return()=>{live=false;};
+ },[f.encounter,initialTo]);
+ // The form opens ready to write: patient, nurse and time are there; what to do is the one thing to say.
+ useEffect(()=>{document.getElementById("nt-new-what")?.focus();},[]);
  const [error,setError]=useState("");const [busy,setBusy]=useState(false);
  const set=(k:keyof typeof f)=>(v:string)=>{setError("");setF(p=>({...p,[k]:v}));};
  const bed=(beds.rows??[]).find(r=>r.encounterId===f.encounter);

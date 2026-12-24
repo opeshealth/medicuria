@@ -2,6 +2,7 @@
 import {facilityClock,facilityDayOf} from "../../../lib/facility-profile";
 import {dictionaries,type Key} from "../../../lib/nutrition/i18n";
 import {operationsRefusal} from "../../../lib/operations/refusals.mjs";
+import {allergyRefusal} from "../../../lib/nutrition/allergens";
 import type {ActResult,Both,ListResult,Phase} from "./types";
 
 const CSRF="__Host-synq_ops_csrf=";
@@ -54,7 +55,9 @@ export const codeWords=(v:unknown):string=>str(v).replace(/_/g," ").toLowerCase(
 export const short=(v:unknown):string=>str(v).slice(0,8).toUpperCase();
 
 /** What a failed step says to the person. The code is the service's own; nothing is invented. */
-export function refusal(error:string,lang:"en"|"fr"):string{
+export function refusal(error:string,lang:"en"|"fr",details:readonly string[]=[]):string{
+ const allergy=allergyRefusal(error,details,lang);
+ if(allergy)return allergy;
  const known:Record<string,Both>={
   offline:["You are offline. Nothing was sent.","Hors connexion. Rien n'a été envoyé."],
   unavailable:["The service did not answer. Try again.","Le service n'a pas répondu. Réessayez."],
@@ -78,6 +81,9 @@ export function refusal(error:string,lang:"en"|"fr"):string{
   technician_required:["Name the technician on the work order first.","Indiquez d'abord le technicien sur l'ordre de travail."],
   no_active_hold:["This equipment is not blocked. The list was read again.","Cet équipement n'est pas bloqué. La liste a été relue."],
   maintenance_clearance_not_verified:["The repair of this equipment is not signed yet.","La réparation de cet équipement n'est pas encore signée."],
+  patient_required:["Choose the patient from the list.","Choisissez le patient dans la liste."],
+  invalid_order:["Choose the diet, the texture and the start date.","Choisissez le régime, la texture et la date de début."],
+  allergies_not_read:["The allergies of this patient could not be read, so nothing was sent. This does not mean there are none. Try again.","Les allergies de ce patient n'ont pas pu être lues ; rien n'a été envoyé. Cela ne veut pas dire qu'il n'en a pas. Réessayez."],
   reason_required:["Give the reason.","Indiquez le motif."],
   second_person_required:["A different person must do this step.","Une autre personne doit faire cette étape."],
  };

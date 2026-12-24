@@ -9,7 +9,11 @@ import styles from "./settings.module.css";
 /** Plain EN/FR words for CHOICE option codes; an unknown code is shown as itself. M19 consultation_fee_charge_point: TRIAGE | RECEPTION. */
 const CHOICE_WORDS:Record<string,{en:string;fr:string}>={TRIAGE:{en:"At triage",fr:"Au triage"},RECEPTION:{en:"At reception",fr:"À l’accueil"},
  // M19 expense_cashier_can_list and stock_requests_menu.
- ALL:{en:"All",fr:"Toutes"},OWN:{en:"Only their own",fr:"Seulement les siennes"},NONE:{en:"None",fr:"Aucune"},HIDDEN:{en:"Hidden",fr:"Masqué"},SHOWN:{en:"Shown",fr:"Affiché"}};
+ ALL:{en:"All",fr:"Toutes"},OWN:{en:"Only their own",fr:"Seulement les siennes"},NONE:{en:"None",fr:"Aucune"},HIDDEN:{en:"Hidden",fr:"Masqué"},SHOWN:{en:"Shown",fr:"Affiché"},
+ // M22 short_dated_acceptance.
+ OTHER_PERSON_NAMED:{en:"The receiver names another person who accepted it",fr:"La personne qui réceptionne nomme une autre personne qui l’a acceptée"},
+ OTHER_PERSON_CONFIRMS:{en:"The named person confirms in their own account before the stock is used",fr:"La personne nommée confirme dans son propre compte avant l’usage du stock"},
+ RECEIVER_ALONE:{en:"The receiver accepts it alone, with a reason",fr:"La personne qui réceptionne l’accepte seule, avec un motif"}};
 
 type Lang="en"|"fr";
 const TEXT={

@@ -616,6 +616,8 @@ extraGet.push(/^M22\/stores\/office\/stores$/,new RegExp(m22Subject+"$"));
 extraPost.push(/^M22\/stores\/office\/items$/,new RegExp(m22Subject+"/(?:retire|bring-back)$"));
 extraLimited.push(m22Forms);
 extraPost.push(m22Forms,new RegExp("^M22/stores/office/(?:forms/"+uuid+"/sign|par-levels|par-levels/"+uuid+"/cupboard|counts/"+uuid+"/sign)$"));
+// for=short-dated: only the people who may accept a delivery that expires soon.
+extraQuery.push({test:p=>p==="M22/stores/office/forms/staff-options",keys:["for"],validate:(sp,url)=>{const v=sp.get("for");if(v!==null){if(v!=="short-dated")return "invalid_filter";url.searchParams.set("for",v);}return null;}});
 extraQuery.push({test:p=>m22Forms.test(p),keys:["kind","page","state"],validate:(sp,url)=>{
  for(const [k,re] of [["kind",/^[A-Z_]{1,32}$/],["page",/^[a-z0-9-]{1,40}$/],["state",/^(?:RECORDED|PENDING|SIGNED|REFUSED)$/]] as const){
   const v=sp.get(k);if(v!==null){if(!re.test(v))return "invalid_filter";url.searchParams.set(k,v);}

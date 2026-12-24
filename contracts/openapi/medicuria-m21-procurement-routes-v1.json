@@ -106,6 +106,7 @@
    "post": {
     "operationId": "ProcurementApi_receipt",
     "summary": "Record a goods receipt note against an ORDERED purchase order; over-receipt denied; idempotent by receiptRef.",
+    "description": "Expired goods are refused always (lot_expired). A batch that expires before the hospital's limit needs shortDatedReason (5 letters or more), and the M22 setting short_dated_acceptance says who accepts it: OTHER_PERSON_NAMED (default) needs shortDatedApprovedBy; OTHER_PERSON_CONFIRMS needs it too, and the stock stays in intake quarantine until that person releases it in their own account; RECEIVER_ALONE needs no other person. The person named is active staff who may receive or manage stock and is not the receiver. Refusals: short_dated_receipt_refused, short_dated_person_not_allowed. The rule used is stored on the line (short_dated_rule in the lines read back).",
     "tags": [
      "ProcurementApi"
     ],

@@ -43,7 +43,9 @@ export function parseWaitingArrivals(body){
   if(!waits||!id(a.arrivalId)||typeof a.recordedAt!=="string"||!Number.isFinite(Date.parse(a.recordedAt)))continue;
   if(!id(a.patientId)){hidden++;continue;}
   rows.push({arrivalId:a.arrivalId,caseId:caseIdOf(a.arrivalId),patientId:a.patientId,queueNumber:Number.isInteger(a.queueNumber)?a.queueNumber:null,
-   arrivedAt:a.recordedAt,pointId:id(a.pointId)?a.pointId:null,said:saidAt(a)});
+   arrivedAt:a.recordedAt,pointId:id(a.pointId)?a.pointId:null,said:saidAt(a),
+   // The consultation fee is taken before triage here and is not paid yet. An emergency never waits for it.
+   ...(a.paymentState==="AWAITING_PAYMENT"&&a.paymentDeferred!==true&&a.visitType!=="EMERGENCY"?{owes:true}:{})});
  }
  rows.sort((x,y)=>Date.parse(x.arrivedAt)-Date.parse(y.arrivedAt)||(x.queueNumber??0)-(y.queueNumber??0));
  // One line per patient: a second ticket the same day is the same triage.

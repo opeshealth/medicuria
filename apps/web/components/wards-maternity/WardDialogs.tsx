@@ -16,6 +16,7 @@ import {ConfirmSheet,FormDialog,type FieldSpec,type L} from "../drawn-work/Drawn
 import {DualPreview} from "../drawn-support/DualPreview";
 import {postEncounterCommand,readEncounterSummary} from "../dashboards/doctor/drawn/encounter-commands";
 import {readBoards} from "../../lib/beds/read-boards";
+import {readSavedWard} from "../../lib/beds/ward-memory";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 
 type Bi=[string,string];
@@ -211,9 +212,10 @@ export function WardFormButton({k,l,ctx}:{k:WardDialogKey;l:L;ctx?:WardCtx}){
   return()=>{live=false;};},[open,asksWard]);
  return <>
   <button type="button" className={s.primary?"button-primary b":"button-secondary b"} aria-haspopup="dialog" data-ward-form={k} onClick={()=>{setCmd(crypto.randomUUID());setOpen(true);}}><I aria-hidden="true"/>{tr(l,s.button)}</button>
-  {open&&<FormDialog title={tr(l,s.title)} ok={tr(l,s.ok)} close={tr(l,["Close","Fermer"])} lang={l} intro={noWards?tr(l,["The list of wards could not be read. Close and open again.","La liste des services n’a pas pu être lue. Fermez et rouvrez."]):undefined} notConnected={s.save?undefined:tr(l,s.why)} onClose={()=>setOpen(false)}
+  {/* The ward is chosen already when it is the only one, or the one this device worked on last; it can be changed. */}
+  {open&&<FormDialog key={wards.length?"wards":"first"} title={tr(l,s.title)} ok={tr(l,s.ok)} close={tr(l,["Close","Fermer"])} lang={l} intro={noWards?tr(l,["The list of wards could not be read. Close and open again.","La liste des services n’a pas pu être lue. Fermez et rouvrez."]):undefined} notConnected={s.save?undefined:tr(l,s.why)} onClose={()=>setOpen(false)}
    onSubmit={s.save?async v=>{const e=await s.save!(v,cmd,l,ctx,wards);if(e===null)setOpen(false);return e;}:undefined}
-   fields={s.fields.map(f=>({name:f.name,label:tr(l,f.label),type:f.type,required:f.required,options:f.options===WARDS?wards.map(w=>[w.wardId,w.name] as [string,string]):f.options?.map(([v,b])=>[v,tr(l,b)] as [string,string])}))}/>}
+   fields={s.fields.map(f=>({value:f.options===WARDS?(wards.find(w=>w.wardId===readSavedWard())??(wards.length===1?wards[0]:undefined))?.wardId:undefined,name:f.name,label:tr(l,f.label),type:f.type,required:f.required,options:f.options===WARDS?wards.map(w=>[w.wardId,w.name] as [string,string]):f.options?.map(([v,b])=>[v,tr(l,b)] as [string,string])}))}/>}
  </>;
 }
 

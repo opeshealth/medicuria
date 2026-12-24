@@ -92,7 +92,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m06-observation-governance-v1.json`](../../contracts/openapi/medicuria-m06-observation-governance-v1.json) | 3.1.0 | 0.1.0 |
 | [`medicuria-m07-allergies-v1.json`](../../contracts/openapi/medicuria-m07-allergies-v1.json) | 3.1.0 | 1.1.0 |
 | [`medicuria-m08-medication-v1.json`](../../contracts/openapi/medicuria-m08-medication-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-m08-pharmacy-prescription-v1.yaml`](../../contracts/openapi/medicuria-m08-pharmacy-prescription-v1.yaml) | 3.1.0 | 1.1.0 |
+| [`medicuria-m08-pharmacy-prescription-v1.yaml`](../../contracts/openapi/medicuria-m08-pharmacy-prescription-v1.yaml) | 3.1.0 | 1.2.0 |
 | [`medicuria-m09-medication-administration-v1.json`](../../contracts/openapi/medicuria-m09-medication-administration-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m10-nursing-v1.json`](../../contracts/openapi/medicuria-m10-nursing-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m11-laboratory-v1.json`](../../contracts/openapi/medicuria-m11-laboratory-v1.json) | 3.1.0 | 1.0.0 |
@@ -318,7 +318,7 @@ Changes to: **consultation ticket**
 | [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `PAUSE` | IN_CONSULTATION | IN_CONSULTATION | A reason is required; pausedReason and pausedAt are set and the ticket stays in consultation. |
 | [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `RESUME` | IN_CONSULTATION | IN_CONSULTATION | Clears pausedReason and pausedAt. |
 | [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `SENT_IN` | CALLED | CALLED | Reception marks that the called patient has gone in; sentInAt is stamped once per call and a new CALL or NO_ANSWER clears it. |
-| [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `TAKE_OVER` | IN_CONSULTATION | IN_CONSULTATION | Only a consultation a colleague started. A reason is required; startedBy becomes the caller and a pause is cleared. Both names are in the audit. |
+| [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `TAKE_OVER` | IN_CONSULTATION | IN_CONSULTATION | Only a consultation a colleague started. A reason is required; startedBy becomes the caller and a pause is cleared. Both names are in the audit. The doctor who had started it gets one staff message (outbox event consultation.taken_over, no reason and no patient in it), and the caller becomes the responsible doctor of an outpatient visit that answered to the first doctor, when the caller may assign (encounter.assign). |
 | [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `SEND_TO` | IN_CONSULTATION | COMPLETED | pointId is required and names another active point, where a new WAITING ticket with the same triage case and visit is created. |
 | [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `RETURN` | COMPLETED, IN_CONSULTATION | unchanged | From COMPLETED a new WAITING ticket is created at the same point; from a paused consultation returnedAt is stamped. |
 | [actOnReceptionQueueTicket](triage-to-consultation.md#op-actonreceptionqueueticket) | `CALL` | WAITING | CALLED | Records the call and shows the number and door on the waiting room screen. |

@@ -350,10 +350,10 @@ public final class NursingHttpHandler implements HttpHandler {
      case "ho.get"->send(x,200,ok(new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).get(a,id)),rid);
      case "ho.submit"->{
       allow(body,Set.of("commandId","patientId","receiverId","situation","background","assessment","recommendation"),Set.of("outstandingTaskIds","dueDoseIds","sendId","shiftLabel","generalMessage","wardId","waitingFor"));
-      // No list is not an empty list: without one the sender's open tasks of the stay are handed over.
-      List<UUID> tasks=body.get("outstandingTaskIds")==null?null:new ArrayList<>(),doses=new ArrayList<>();
+      // No list is not an empty list: without one the sender's open tasks of the stay, and the doses still to be given, are handed over.
+      List<UUID> tasks=body.get("outstandingTaskIds")==null?null:new ArrayList<>(),doses=body.get("dueDoseIds")==null?null:new ArrayList<>();
       if(tasks!=null){if(!(body.get("outstandingTaskIds") instanceof List<?> l))throw new IllegalArgumentException("outstandingTaskIds");for(Object o:l)tasks.add(uuid(o));}
-      if(body.get("dueDoseIds")!=null){if(!(body.get("dueDoseIds") instanceof List<?> l))throw new IllegalArgumentException("dueDoseIds");for(Object o:l)doses.add(uuid(o));}
+      if(doses!=null){if(!(body.get("dueDoseIds") instanceof List<?> l))throw new IllegalArgumentException("dueDoseIds");for(Object o:l)doses.add(uuid(o));}
       var res=new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).submit(a,uuid(body.get("commandId")),id,uuid(body.get("patientId")),uuid(body.get("receiverId")),
        new NursingHandoverJdbc.Sbar(text(body,"situation"),text(body,"background"),text(body,"assessment"),text(body,"recommendation")),tasks,doses,
        new NursingHandoverJdbc.Envelope(optUuid(body,"sendId"),optText(body,"shiftLabel"),optText(body,"generalMessage"),optUuid(body,"wardId"),optText(body,"waitingFor")),now);

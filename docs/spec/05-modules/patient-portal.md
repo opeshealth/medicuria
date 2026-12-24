@@ -59,6 +59,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: portal-core. Contract: 7 files, 37 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (23, in the database of portal-core, schema `medicuria_portal`): every table.
+- Sends: choices on care team and SMS to clinical-core and M37.
+- Receives: deaths from M01; consent asked from M32; appointments, and the bookings the desk moved or cancelled, read from M02; files kept by M31.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Shows appointments (M02), released results (M11), documents (M31) and bills (M19).
 - The patient's choices go to clinical records and notifications (M37). Record-copy requests go to consent and privacy (M32).
 - Leads this path across modules: patient/proxy portal.

@@ -339,6 +339,7 @@ public final class SyntheticTestCompositionRoot {
      @Override public UUID open(TrustedAccessContext a,org.medicuria.triage.ConsultationJdbc.Entry ticket,java.time.Instant at){return open(a,ticket,java.util.Set.of(),at);}
      @Override public UUID open(TrustedAccessContext a,org.medicuria.triage.ConsultationJdbc.Entry ticket,java.util.Set<UUID> finished,java.time.Instant at){return consultationVisits.open(a,ticket.entryId(),ticket.patient(),ticket.encounterId(),finished,at);}
      @Override public void finished(TrustedAccessContext a,org.medicuria.triage.ConsultationJdbc.Entry ticket,java.time.Instant at){consultationVisits.close(a,ticket.patient(),ticket.encounterId(),at);}
+     @Override public void takenOver(TrustedAccessContext a,org.medicuria.triage.ConsultationJdbc.Entry ticket,java.util.UUID firstDoctor,java.time.Instant at){consultationVisits.takeOver(a,ticket.patient(),ticket.encounterId(),firstDoctor,at);}
     });
   var queueCalls=new org.medicuria.triage.QueueCallHttpHandler(bearer,a->new org.medicuria.triage.QueueCalls(()->scoped.forActor(a).open()),evidence::resolve,clock);
   var arrivalWarnings=new ArrayList<String>();
@@ -358,7 +359,7 @@ public final class SyntheticTestCompositionRoot {
   var arrivalsHandler=new org.medicuria.triage.ConsultationArrivalHttpHandler(bearer,a->()->scoped.forActor(a).open(),eligibility::store,evidence::resolve,triageGate,
     org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env,null,arrivalWarnings),facilityZone,clock)
     // Charge point RECEPTION: the same M19 clearance reader, asked by arrival id, keeps an identified arrival "At cashier" until its fee clears.
-    .withPaymentClearance(clearance)
+    .withPaymentClearance(eligibility.atReception())
     // Charge point TRIAGE, as in production: the triage desk's own answer.
     .withTriageHold(eligibility::heldAtTriage)
     // V1157, as in production: appointments marked Arrived, read through the M02 API, and the floor names of the patient phone.
@@ -412,14 +413,17 @@ public final class SyntheticTestCompositionRoot {
    else if(org.medicuria.triage.TriageReadHttpHandler.route(u)!=null)triageRead.handle(x);
    else ClinicalResponse.send(x,404,ClinicalResponse.problem(404,"not_found"));}));
    routes.put(org.medicuria.triage.TriageFacilityQueueHttpHandler.PATH,marked(new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIdsByPatient,new org.medicuria.triage.TriageAuthenticatedReadGateway(triagePort),clock).withPaymentClearance(eligibility.atTriage())
+    .askingPaymentWhen(a->org.medicuria.workflowrules.WorkflowRules.enforced(workflowRules,a,org.medicuria.workflowrules.WorkflowRule.TRIAGE_PAYMENT_BEFORE_CONSULTATION))
     .reportingStandings((a,patient,caseId)->{var h=eligibility.handoff(a,patient,caseId);return new org.medicuria.triage.TriageReadHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason(),h.ticketState());})));
   routes.put("/api/v1/clinical/encounters/worklist",marked(new org.medicuria.longitudinal.EncounterWorklistHttpHandler(bearer,scoped,clock)));
   routes.put(org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler.PATH,marked(new org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler(bearer,scoped,clock)));
   var consultationSummary=new org.medicuria.longitudinal.ConsultationSummaryHttpHandler(bearer,a->scoped.forActor(a).open(),facilityZone::of,clock).evidence(evidence::resolve);
   var projection=new org.medicuria.facility.BedProjectionStatus(clock);
-  var beds=new BedOccupancyHttpHandler(bearer,scoped,clock,new GatedPlacementGuard(gateway,clock,patients),projection).withDischargePayment(dischargePayment).withStayEnding(stayEnding);
+  var beds=new BedOccupancyHttpHandler(bearer,scoped,clock,new GatedPlacementGuard(gateway,clock,patients),projection).withDischargePayment(dischargePayment).withStayEnding(stayEnding).withStayChecks(org.medicuria.nursing.api.WardCheckTimes::last);
   // V494 nurse shift assignments, as ProductionCompositionRoot wires them (ward manager assigns; "my patients" reads the assigned beds' occupants).
   var nurseAssignments=new org.medicuria.facility.NurseShiftAssignmentHttpHandler(bearer,scoped,clock);
+  // The hospital director reads signed notes only when the hospital opened this (note.director_reads).
+  var directorNotes=new org.medicuria.longitudinal.DirectorNotesHttpHandler(bearer,evidence,persistence,a->scoped.forActor(a)::open,clock);
   var workflowRulesHandler=new org.medicuria.workflowrules.WorkflowRulesHttpHandler(bearer,scoped,clock);
   var handOffLate=org.medicuria.events.HandoffStatus.lateAfter(env.apply(org.medicuria.events.HandoffStatus.LATE_ENV));
   var handOffs=new org.medicuria.events.HandoffHttpHandler(bearer,a->scoped.forActor(a).open(),clock,handOffLate);
@@ -437,7 +441,7 @@ public final class SyntheticTestCompositionRoot {
   // M06 critical limits, held measurements, alert worklist and facility alert settings: the production handler and services, as ProductionCompositionRoot wires them.
   var observationGovernance=new org.medicuria.observation.ObservationGovernanceHttpHandler(bearer,observationStore::apply,clock,
     new org.medicuria.observation.ObservationReentryService(observationStore,chart,evidence::resolve),observationAlerts);
-  routes.put("/api/v1/clinical",marked(x->{String p=x.getRequestURI().getRawPath();if(org.medicuria.observation.ObservationGovernanceHttpHandler.handles(p))observationGovernance.handle(x);else if(DiagnosisHttpHandler.handles(p))diagnoses.handle(x);else if(PractitionerRegistryHttpHandler.handles(p))practitioners.handle(x);else if(AttachmentAuthorityHttpHandler.handles(p))attachments.handle(x);else if(org.medicuria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.medicuria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else if(org.medicuria.facility.NurseShiftAssignmentHttpHandler.handles(p))nurseAssignments.handle(x);else if(org.medicuria.workflowrules.WorkflowRulesHttpHandler.handles(p))workflowRulesHandler.handle(x);else beds.handle(x);}));
+  routes.put("/api/v1/clinical",marked(x->{String p=x.getRequestURI().getRawPath();if(org.medicuria.observation.ObservationGovernanceHttpHandler.handles(p))observationGovernance.handle(x);else if(DiagnosisHttpHandler.handles(p))diagnoses.handle(x);else if(PractitionerRegistryHttpHandler.handles(p))practitioners.handle(x);else if(AttachmentAuthorityHttpHandler.handles(p))attachments.handle(x);else if(org.medicuria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.medicuria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else if(org.medicuria.facility.NurseShiftAssignmentHttpHandler.handles(p))nurseAssignments.handle(x);else if(org.medicuria.workflowrules.WorkflowRulesHttpHandler.handles(p))workflowRulesHandler.handle(x);else if(org.medicuria.longitudinal.DirectorNotesHttpHandler.handles(p))directorNotes.handle(x);else beds.handle(x);}));
   // The dispatcher role is separate from the runtime role. Without its settings events stay pending in the outbox, and the banner says so.
   org.medicuria.events.ClinicalOutboxRunner outbox=null,laboratoryAlerts=null,laboratoryProgrammes=null,ohnMerges=null;List<String> lines=new ArrayList<>(banner(cfg));lines.addAll(attestationWarnings);lines.addAll(arrivalWarnings);lines.addAll(observationWarnings);
   if(noteSigningCodes.isEmpty())lines.add("MEDICURIA_NOTE_SIGNING_CODES is not configured: every clinical note signature is refused.");
@@ -506,6 +510,12 @@ public final class SyntheticTestCompositionRoot {
    for(String k:List.of("ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE")){String v=env.apply(org.medicuria.nursing.CaesareanTheatreRelay.PREFIX+k);if(v!=null&&!v.isBlank())theatreRequests.put(org.medicuria.nursing.CaesareanTheatreRelay.PREFIX+k,v);}
    for(String k:List.of(org.medicuria.nursing.NursingModuleGate.ENABLED_ENV,org.medicuria.nursing.NursingModuleGate.REF_ENV)){String v=env.apply(k);if(v!=null&&!v.isBlank())theatreRequests.put(k,v);}
    if(cell!=null&&tenant!=null){var caesareans=org.medicuria.nursing.CaesareanTheatreRelay.configured(theatreRequests,dispatcher,a->()->scoped.forActor(a).open(),new org.medicuria.registration.NewbornPatients(),UUID.fromString(cell),UUID.fromString(tenant),clock,lines);if(caesareans!=null)caesareans.start(java.time.Duration.ofSeconds(5));}
+   // The ward hears that theatre moved or cancelled an operation, as in production. An empty facility list means every facility of the staff file.
+   if(cell!=null&&tenant!=null){
+    Map<String,String> theatreChanges=new HashMap<>(theatreRequests);theatreChanges.putAll(imagingAlertEnv);
+    String wards=env.apply(org.medicuria.nursing.NursingReminderSweepWorker.FACILITIES);
+    org.medicuria.nursing.TheatreChangeRelay.start(theatreChanges,dispatcher,a->()->scoped.forActor(a).open(),wards==null||wards.isBlank()?String.join(",",listed.facilities(tenant)):wards,UUID.fromString(cell),UUID.fromString(tenant),clock,lines);
+   }
    // The administrator hears of a hand-off that was refused or is late, as in production.
    if(cell!=null&&tenant!=null){var handOffWatch=org.medicuria.events.HandoffWatch.configured(imagingAlertEnv,dispatcher,UUID.fromString(cell),UUID.fromString(tenant),clock,handOffLate,lines);if(handOffWatch!=null)handOffWatch.start();}
   }else lines.add("MEDICURIA_OUTBOX_DB_URL is not configured: clinical outbox events stay pending, and a critical observation stays on the alert worklist without a message to the doctor.");

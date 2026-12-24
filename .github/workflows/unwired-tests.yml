@@ -85,8 +85,11 @@ jobs:
             tests/every_setting_has_a_screen.test.mjs \
             tests/facility_settings_web.test.mjs \
             tests/consultation_alerts_and_stays.test.mjs \
-            tests/consultation_paper_and_record.test.mjs tests/last_round_consultation_records.test.mjs tests/last_findings_repairs.test.mjs tests/insurer_share_as_agreed_web.test.mjs tests/merged_chart_reads.test.mjs tests/consultation_take_over_and_return.test.mjs tests/referral_receiving_hospitals.test.mjs tests/alert_cover_by_job_and_rota.test.mjs tests/report_notifiable_disease.test.mjs tests/record_reports_round9.test.mjs \
+            tests/consultation_paper_and_record.test.mjs tests/last_round_consultation_records.test.mjs tests/last_findings_repairs.test.mjs tests/ward_doctor_round_repairs.test.mjs tests/insurer_share_as_agreed_web.test.mjs tests/merged_chart_reads.test.mjs tests/consultation_take_over_and_return.test.mjs tests/referral_receiving_hospitals.test.mjs tests/alert_cover_by_job_and_rota.test.mjs tests/report_notifiable_disease.test.mjs tests/record_reports_round9.test.mjs \
             tests/consultation_admin_web.test.mjs \
+            tests/diet_order_allergies.test.mjs tests/hr_and_accounts_one_press.test.mjs tests/one_press_doctor.test.mjs tests/one_press_lab_imaging_blood.test.mjs \
+            tests/one_press_support.test.mjs tests/one_press_support_steps.test.mjs tests/one_press_wards.test.mjs tests/support_known_values.test.mjs \
+            tests/reception_one_press.test.mjs tests/triage_one_press.test.mjs \
             tests/ops_proxy_route_execution.test.mjs \
             tests/demo_login.test.mjs \
             tests/own_staff_id_everywhere.test.mjs \

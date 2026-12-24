@@ -128,7 +128,7 @@ test("the page sends through the forms' own commands and keeps imaging, blood an
 test("finishing waits for the note; a refused signature finishes nothing",()=>{
  const src=read("components/encounters/EncounterOverview.tsx");
  assert.ok(src.includes('if(!await noteKept()){setNoteStop("kept");return;}'));
- assert.ok(src.includes('if(!signed){setConfirmFinish(false);setNoteStop("signed");return;}'));
+ assert.ok(src.includes('if(!signed){setNoteStop("signed");return;}'));
  assert.ok(src.includes("<DeceasedNote patient={visit.patient}"));
 });
 test("a chosen tab stays navy under the pointer, over the drawn sheet's button rule",()=>{

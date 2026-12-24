@@ -3585,7 +3585,7 @@
   "/api/v1/imaging/price-requests": {
    "post": {
     "operationId": "requestPriceChange",
-    "summary": "Ask finance to change an imaging price (V631). Requires imaging:config-draft. Recorded append-only; the outbox event imaging.price_change_requested is written in the same transaction for operations billing. Imaging never changes a price.",
+    "summary": "Ask finance to change an imaging price (V631). Requires imaging:config-draft. Recorded append-only; the outbox event imaging.price_change_requested is written in the same transaction and becomes one staff message to finance (M37 role IMAGING_PRICE_REVIEWER, the finance manager until the hospital chooses other jobs) with the code, the price asked and the reason. Imaging never changes a price.",
     "security": [
      {
       "bearerAuth": []

@@ -10,7 +10,8 @@ import {useCallback,useEffect,useMemo,useState} from "react";
 import {CriticalAlert,StateMessage} from "../../kit";
 import {Alerts,Banner,Bars,Btn,Card,Chips,Crumb,Empty,Fnote,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Tile,Tiles,Timeline,dwm,useDw,useForms,type PillTone,type SetSection} from "../../dw/dw";
 import {useMayChange} from "../../../../lib/app-shell/viewer-access";
-import {homeTime,showTime} from "../../../../lib/facility-profile";
+import {facilityDayOf,facilityToday,homeTime,showTime} from "../../../../lib/facility-profile";
+import {nextForTriage,waitsForPayment} from "../../../../lib/triage/next-patient.mjs";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {SCREENS,attentionStates,durationText,edBoard,hasRows,screenRoute,urgentFigures,urgentView,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
 import {failure,getRequest,listRequests,type Failure,type StockRequest,type StockRequestSummary} from "../../../../lib/stock-requests/api";
@@ -57,7 +58,10 @@ export function HomeView(){
  // "Take next" opens the hand-over screen, which takes a patient once a priority is set; the others are opened from the list.
  const ready=forDoctor.filter(r=>DOCTOR_STAGES.has(r.stage));
  const main=role==="triage"?toTriage:role==="doctor"?forDoctor:role==="director"?[]:inDept;
- const next=(role==="triage"?toTriage:role==="doctor"?ready:toTriage.length?toTriage:ready)[0];
+ // To triage: an emergency first, then the longest wait of today, then who is left from an earlier day.
+ const triageNext=nextForTriage(toTriage,facilityToday(),facilityDayOf);
+ const unpaid=toTriage.filter(waitsForPayment).length;
+ const next=role==="triage"?triageNext:role==="doctor"?ready[0]:triageNext??ready[0];
  const title=role==="triage"?t.toTriage:role==="doctor"?t.waitingDoctor:role==="director"?tr("Outcomes to confirm","Issues à confirmer"):t.inDept;
  const clinical=role==="nurse"||role==="doctor"||role==="charge";
  const q4=(v:number)=>queueState?"—":v;
@@ -96,7 +100,8 @@ export function HomeView(){
   <div className="hero">
    <div className="greet"><span>{t.welcome}</span><b>{person??PAGE.home[L]}</b><span suppressHydrationWarning>{(L==="fr"?ROLE_FR:ROLE_EN)[role]} · {homeTime(now.toISOString())}</span></div>
    {/* The doctor starts from the emergency file: "Start treatment" there records the step that keeps the patient in the department lists. */}
-   {next&&role==="doctor"?<Btn primary icon={Play} label={t.takeNext} onClick={()=>go("patients",{case:next.caseId,patient:next.patientId,tab:null,key:null})}/>:next?<OpenLink href={targetOf(next)} patientId={next.patientId} label={t.takeNext} primary icon={Play}/>:forDoctor[0]&&role!=="triage"&&role!=="director"?<Btn primary icon={Play} label={t.takeNext} onClick={()=>go("patients",{case:forDoctor[0].caseId,patient:forDoctor[0].patientId,tab:null,key:null})}/>:<Btn primary icon={Play} label={t.takeNext} why={queueState?queueState.message:laterWaiting&&role!=="triage"?t.loading:t.nothingWaiting}/>}
+   {next&&role==="doctor"?<Btn primary icon={Play} label={t.takeNext} onClick={()=>go("patients",{case:next.caseId,patient:next.patientId,tab:null,key:null})}/>:next?<OpenLink href={targetOf(next)} patientId={next.patientId} label={t.takeNext} primary icon={Play}/>:forDoctor[0]&&role!=="triage"&&role!=="director"?<Btn primary icon={Play} label={t.takeNext} onClick={()=>go("patients",{case:forDoctor[0].caseId,patient:forDoctor[0].patientId,tab:null,key:null})}/>:<Btn primary icon={Play} label={t.takeNext} why={queueState?queueState.message:laterWaiting&&role!=="triage"?t.loading:unpaid&&role==="triage"?tr("Everybody left waits for payment.","Tous les autres attendent le paiement."):t.nothingWaiting}/>}
+   {unpaid&&role!=="doctor"&&role!=="director"?<span role="status" data-triage-unpaid={unpaid}>{unpaid===1?tr("1 patient waits for payment","1 patient attend le paiement"):unpaid+tr(" patients wait for payment"," patients attendent le paiement")}</span>:null}
    {canArrival?<Btn icon={UserPlus} label={t.newArrival} onClick={()=>go("arrival")}/>:<Btn icon={Search} label={t.findPatient} onClick={()=>go("patients")}/>}
    <Btn icon={History} label={tr("Resume","Reprendre")} onClick={()=>resumeRow&&go("patients",{case:resumeRow.caseId,patient:resumeRow.patientId})} why={resumeRow?undefined:tr("Nothing to resume","Rien à reprendre")}/>
   </div>

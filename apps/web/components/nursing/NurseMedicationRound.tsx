@@ -37,6 +37,7 @@ import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
+import {takeContext} from "../../lib/dose-administration/task-context";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {routeWords} from "../../lib/medication/route-words.mjs";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -241,8 +242,11 @@ export function NurseMedicationRound(){
  };
  // A patient handed over from another screen (the ward record's Record a dose) opens at once, as the doctor workbench does (takeActivePatient).
  const handedOnce=useRef(false);
- useEffect(()=>{if(handedOnce.current)return;handedOnce.current=true;const h=takeActivePatient();
-  if(h&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(h.patient))start(h.patient.toLowerCase());
+ // "Give dose" on a list names the dose as well: its card opens at once, so nobody presses Give twice. The dose is used only for the patient it was
+ // handed over with; identity, allergy, dose and witness checks of the card are the same as from this page's own list.
+ useEffect(()=>{if(handedOnce.current)return;handedOnce.current=true;const h=takeActivePatient(),task=takeContext();
+  const patient=(h?.patient??task?.patient??"").toLowerCase();
+  if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(patient))start(patient,task?.patient===patient?task.dose:undefined);
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
  /** "Give an as-needed dose now": the service adds one dose of the order as signed, then its card opens for the usual checks. */

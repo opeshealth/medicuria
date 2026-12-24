@@ -19,6 +19,7 @@ import {confirmAccessible} from "../../kit";
 import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
 import {steady,useJsonRead} from "../DrawnMore";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
+import {CONSULT_PRESS} from "../../../encounters/consult-press";
 import {usePatientIdentities,patientLabel} from "../../../shared-pickers/pickers";
 import {facilityDay} from "../../../../lib/facility-format";
 import {takeActivePatient} from "../../../../lib/patient-context/active-patient";
@@ -101,8 +102,14 @@ export function DoctorFollowUps({lang:asked,initialSub=0}:{lang?:Lang;initialSub
  const lang=useLang(asked),t=TEXT[lang];
  const [sub,setSub]=useState(initialSub);
  const [tab,setTab]=useState<Tab>("today"),[q,setQ]=useState(""),[booking,setBooking]=useState(false),[bookFor,setBookFor]=useState("");
- // Opened from a result: the form opens for that patient.
- useEffect(()=>{const handed=initialSub===0?takeActivePatient():null;if(handed){setBookFor(handed.patient);setBooking(true);}},[initialSub]);
+ // Opened from a line of the home: that patient's follow-up opens once the lists are read. Opened from a result: the booking form opens for that patient.
+ const [dueFor,setDueFor]=useState("");
+ useEffect(()=>{
+  const handed=initialSub===0?takeActivePatient():null,url=new URL(window.location.href),due=url.searchParams.get("view")==="due";
+  if(due){url.searchParams.delete("view");window.history.replaceState(window.history.state,"",url.pathname+url.search+url.hash);}
+  if(handed&&due)setDueFor(handed.patient);
+  else if(handed){setBookFor(handed.patient);setBooking(true);}
+ },[initialSub]);
  const hospital=useFacilityProfile();
  const zone=hospital.timeZone??null,today=facilityToday();
  const [tick,setTick]=useState(0),[toast,say]=useToast();
@@ -136,6 +143,10 @@ export function DoctorFollowUps({lang:asked,initialSub=0}:{lang?:Lang;initialSub
  for(const w of all)groups[tabOf(w)].push(w);
  for(const k of Object.keys(groups) as Tab[])groups[k].sort((x,y)=>(k==="done"?-1:1)*(due(x)??"9999").localeCompare(due(y)??"9999"));
  const ready=read.phase==="ready"&&fus.phase==="ready";
+ const dueRow=dueFor&&ready?(["today","missed","upcoming"] as const).flatMap(k=>groups[k].filter(w=>w.patientId===dueFor).map(w=>({k,id:w.id})))[0]??null:null;
+ useEffect(()=>{if(!dueFor||!ready)return;if(dueRow){setTab(dueRow.k);setOpenId(dueRow.id);}setDueFor("");
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[dueFor,ready]);
  if(sub>0)return <Page data-drawn-doctor="follow-ups-other"><GenericDrawn item={{en:"Follow-ups",fr:"Suivis"}} icon={CalendarDays} screens={FOLLOW_UP_SCREENS} sub={sub} onSub={setSub} lang={lang}>{sub===1?<DischargePlanningDrawn lang={lang}/>:<DischargeAuthorisationDrawn lang={lang}/>}</GenericDrawn><div className={cx.end}/></Page>;
  const titles:Record<Tab,string>={today:t.listToday,upcoming:t.listUpcoming,missed:t.listMissed,done:t.listDone};
  const list=groups[tab].filter(w=>matches(q,w.patientId?who[w.patientId]?.name:null,w.followUp?.reason));
@@ -163,7 +174,7 @@ export function DoctorFollowUps({lang:asked,initialSub=0}:{lang?:Lang;initialSub
       <td>{w.followUp?.reason??"—"}</td><td>{dueWords(w)}</td>
       <td><Steps steps={steps(t)} reached={stepAt(w)} word={wordOf(w,t,now)}/></td>
       <td><span data-row-actions="">{tab!=="done"&&<>
-       {w.patientId&&<PatientTaskLink screen="M05-S01" patient={w.patientId} className={cx.sm+" "+cx.consult} aria-label={t.start+": "+name(w)}><Ic icon={Stethoscope}/>{t.start}</PatientTaskLink>}
+       {w.patientId&&<PatientTaskLink query={CONSULT_PRESS} screen="M05-S01" patient={w.patientId} className={cx.sm+" "+cx.consult} aria-label={t.start+": "+name(w)}><Ic icon={Stethoscope}/>{t.start}</PatientTaskLink>}
        {w.followUp?.contactPhone&&<Btn icon={Phone} href={tel(w.followUp.contactPhone)} label={t.call+": "+name(w)}>{t.call}</Btn>}</>}
        <Btn icon={Eye} onClick={()=>setOpenId(w.id)}>{t.details}</Btn></span></td></tr>)}
     </Table>}
@@ -226,7 +237,7 @@ function FollowUpPanel({w,t,lang,name,due,word,today,done,who,onClose,onDone,onS
   {!done&&!f&&<p className={cx.note}>{t.noFollow}</p>}
   {error&&<p role="alert">{error}</p>}
   <Acts>
-   {!done&&w.patientId&&<PatientTaskLink screen="M05-S01" patient={w.patientId} className={cx.sm+" "+cx.p}><Ic icon={Stethoscope}/>{t.startLong}</PatientTaskLink>}
+   {!done&&w.patientId&&<PatientTaskLink query={CONSULT_PRESS} screen="M05-S01" patient={w.patientId} className={cx.sm+" "+cx.p}><Ic icon={Stethoscope}/>{t.startLong}</PatientTaskLink>}
    {!done&&f&&<>
     <Btn icon={CalendarDays} busy={busy} why={mayClose?null:t.noOwner} onClick={()=>void run("MOVE")}>{t.move}</Btn>
     <Btn icon={Check} busy={busy} why={mayClose?null:t.noOwner} onClick={()=>void run("DONE")}>{t.markDone}</Btn>

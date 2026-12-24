@@ -21,6 +21,7 @@ import {OfficePriorityTag,OfficeStatusTag,OfficeTag} from "./OfficeTags";
 import {Chips,Empty,Head,SearchBox,Table,cx,drawnCss as css} from "../drawn-work/DrawnWork";
 import {DrawnDialog} from "../drawn-work/DrawnKit";
 import {StockShell} from "../stock-office/StockShell";
+import {stepHref} from "../stock-office/open-step";
 import {StockPager,daysWaiting,daysWords,linesWords,stockClassName,useStockSwitch,useStockUnitNames} from "../stock-office/StockOfficeShared";
 import {MedicineRequests} from "./MedicineRequests";
 import {RequestUnitMembers} from "./RequestUnitMembers";
@@ -86,13 +87,14 @@ export function StockRequestQueue({view}:{view:QueueView}){
  },[base,chip,q,unit,cat,from,to,view,unitLabel]);
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(page,pages);
  const href=(r:StockRequestSummary)=>(office?OFFICE_BASE:DEPT_BASE)+"/"+r.requestNo;
+ // A row button that names a step opens the form of that step; "Open" and the request number show the record.
  // The drawn icon of each row button: check, basket, truck, double check, arrow.
  const next=(r:StockRequestSummary):[string,boolean,LucideIcon]=>!office?(view==="deliveries"?[w.confirm,true,CheckCheck]:[t.open,false,ArrowRight])
   :r.status==="SUBMITTED"?[w.approve,true,Check]:r.status==="APPROVED"||r.status==="PART_ISSUED"&&view==="picking"?[w.pick,true,ShoppingBasket]:r.status==="PICKED"?[w.issue,true,Truck]:[t.open,false,ArrowRight];
  const waited=(r:StockRequestSummary)=>{const n=daysWaiting(r.submittedAt??r.createdAt);return n===null?"—":daysWords(n,lang);};
  /** The rest of a received part delivery becomes a new approved request; the page then opens it so it can be picked. */
  const backOrder=(r:StockRequestSummary)=>void run("back-"+r.requestNo,commandId=>createBackOrder(r.requestNo,{expectedVersion:r.version,commandId}))
-  .then(made=>{if(made)window.location.assign(OFFICE_BASE+"/"+made.requestNo);else load();});
+  .then(made=>{if(made)window.location.assign(stepHref(OFFICE_BASE+"/"+made.requestNo,"next"));else load();});
  const [title,subLine]=w[view];
  const icon=view==="request"?Inbox:view==="picking"?ShoppingBasket:view==="mine"?ClipboardList:PackageCheck;
  const unitName=units.length===1?unitLabel(units[0]):"";
@@ -128,7 +130,7 @@ export function StockRequestQueue({view}:{view:QueueView}){
      view==="picking"?waited(r):r.lineCount,
      <span key="s" className={css.pills}>{r.partReceived?<OfficeTag tone="waiting">{w.partReceived}</OfficeTag>:<OfficeStatusTag status={r.status} lang={lang}/>}{r.backOrderQuantity>0&&<OfficeTag tone="waiting">{t.backOrderQty(r.backOrderQuantity)}</OfficeTag>}</span>,
      office&&owed(r)?<button key="a" type="button" className={cx("button-primary",css.rowBtn)} disabled={busy!==null} onClick={()=>backOrder(r)}><Repeat aria-hidden="true"/>{w.createBack}</button>
-     :<Link key="a" className={cx(primary?"button-primary":"button-secondary",css.rowBtn)} href={href(r)}><StepIcon aria-hidden="true"/>{label}</Link>]};})}/>}
+     :<Link key="a" className={cx(primary?"button-primary":"button-secondary",css.rowBtn)} href={primary?stepHref(href(r),"next"):href(r)}><StepIcon aria-hidden="true"/>{label}</Link>]};})}/>}
    <StockPager page={at} pages={pages} onPage={setPage} lang={lang}/>
   </div>}
   {view==="request"&&<><MedicineRequests/><RequestUnitMembers/></>}

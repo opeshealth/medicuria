@@ -82,7 +82,7 @@ export function offersFor(c:Collection,status:string,role:Role,own:boolean,may?:
  return c.actions.filter(a=>a.from.includes(status)&&(a.own?own&&(may?.[a.k]??a.roles.includes(role)):may?.[a.k]??a.roles.includes(role)));
 }
 /** Lists this person can have work in: their own drawn steps, and for the HR manager the director's, which the hospital may give to HR. */
-export const worksOn=(c:Collection,role:Role)=>c.actions.some(a=>(a.roles.includes(role)||role==="manager"&&a.roles.includes("director"))&&(!a.own||role==="self")&&isWaitingAction(a));
+export const worksOn=(c:Collection,role:Role)=>c.actions.some(a=>(a.roles.includes(role)||role==="manager"&&(a.roles.includes("director")||c.key==="exposures"))&&(!a.own||role==="self")&&isWaitingAction(a));
 export const SKIP_WAITING=new Set(["cancel","end","freeze","close","supersede","revise","thaw"]);
 /** An action that moves work forward and is waiting for this person: a decision or a step, never a refusal or a closing. */
 export const isWaitingAction=(a:Action)=>!a.danger&&!SKIP_WAITING.has(a.k);

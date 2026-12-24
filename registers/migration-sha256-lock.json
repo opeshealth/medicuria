@@ -300,6 +300,8 @@
     "V1421__m12_corrected_identity_reaches_the_scanner.sql": "bb2f06bf67d44f622778e82b55401215116e622f22806eed1bfa003e1a3086f8",
     "V1445__m11_who_hears_a_critical_value.sql": "9a1c1d7a0212086a5284fa61ae0129be3bd72d83082954325833a09352b45d71",
     "V1446__m05_open_work_when_a_stay_ends.sql": "dddd1a25005e651679178548f481ed665c289a39d8e386b6cd9e2d3e764037b5",
-    "V1450__undelivered_hand_offs_told_another_way.sql": "c5b2b2fc0268be47fd61e903f5d16af265a19d1a6dc4bb522e701f516284f1b9"
+    "V1450__undelivered_hand_offs_told_another_way.sql": "c5b2b2fc0268be47fd61e903f5d16af265a19d1a6dc4bb522e701f516284f1b9",
+    "V1451__m10_pregnancy_that_ended_is_closed.sql": "50ec02be9f6f6e6be8ae9fbaddd0c5f215b842b00078c3c2fc621e843edf6257",
+    "V1453__m05_director_reads_notes_when_opened.sql": "91d5cd757a5be26cb710242bddbd91993d07c351d588357f5d08d4ed0d46557f"
   }
 }

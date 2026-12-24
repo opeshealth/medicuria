@@ -70,7 +70,13 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: operations-core. Contract: 7 files, 54 operations.
+- Service: operations-core. Contract: 7 files, 57 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (32, in the database of operations-core, schema `medicuria_operations`): `m14_*`.
+- Sends: own outbox, only counted by analytics-feed.
+- Receives: caesarean calls from M10. Answers M10 which operations were moved, postponed or cancelled (`ward-changes`).
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Patient and bed come from M04. A caesarean decided in maternity (M10) arrives as a request.
 - Billing (M19) says whether the operation is paid.
 - Leads this path across modules: surgery.

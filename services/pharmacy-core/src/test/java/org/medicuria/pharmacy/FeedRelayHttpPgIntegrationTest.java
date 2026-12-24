@@ -160,6 +160,24 @@ class FeedRelayHttpPgIntegrationTest {
  DispenseService.Handover hand(){return new DispenseService.Handover("SYN-RECIPIENT","SYN_ID_CHECK","2",true,null,Instant.now().toString());}
 
  // ----------------------------------------------------------------------------------------------- tests
+ /** Each refusal is told once to the medication service: not again on the next pass, again after "send again" was refused too, and later when that service was away. */
+ @Test void aRefusedPrescriptionIsToldOncePerRefusal()throws Exception{
+  List<String> told=Collections.synchronizedList(new ArrayList<>());var answer=new java.util.concurrent.atomic.AtomicInteger(503);
+  var clinical=com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
+  clinical.createContext("/",x->{told.add(x.getRequestURI().getPath()+" "+new String(x.getRequestBody().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));x.sendResponseHeaders(answer.get(),-1);x.close();});
+  clinical.start();
+  try{
+   UUID order=UUID.randomUUID();UUID event=orderVersion(order,UUID.randomUUID(),UUID.randomUUID(),1,"AUTHORIZED","0.00001",Instant.now());
+   FeedRelay r=relay().withPrescribers(new PrescriberNotices("http://127.0.0.1:"+clinical.getAddress().getPort(),this::token,Duration.ZERO,Clock.systemUTC()));
+   r.runOnce();assertEquals("BLOCKED",delivery(event));assertEquals(1,told.size());
+   answer.set(201);r.runOnce();r.runOnce();
+   assertEquals(2,told.size(),"tried again after the outage, then never again");assertEquals(told.get(0),told.get(1),"the same command");
+   assertTrue(told.get(0).startsWith("/api/v1/medication/orders/"+order+"/pharmacy-refusals "));assertTrue(told.get(0).contains("QUANTITY_NOT_REPRESENTABLE"));
+   new JdbcTemplate(PgFixture.admin()).update("UPDATE medicuria_pharmacy.feed_deliveries SET status='PENDING',next_attempt_at=NULL WHERE source_event_id=?",event);
+   r.runOnce();r.runOnce();
+   assertEquals(3,told.size());assertNotEquals(told.get(1),told.get(2),"a new refusal");
+  }finally{clinical.stop(0);}
+ }
  @Test void anOrderCancelledAfterConsumeStopsTheAuthorizedDispenseThroughTheRelay()throws Exception{
   UUID order=UUID.randomUUID(),patient=UUID.randomUUID(),formulary=UUID.randomUUID();
   String product=formulary.toString().toUpperCase(Locale.ROOT);

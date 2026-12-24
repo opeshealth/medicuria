@@ -14,6 +14,7 @@ import {RegisterComplaint} from "../../dashboards/office/RegisterComplaint";
 import {StoredDocuments} from "../../document-store/StoredDocuments";
 import {SCREENS} from "../../../lib/identity-and-access/client";
 import {PAGE,type DRow,type GovRow,type Incident,AttachmentsCard,govPost,useRead} from "./shared";
+import {PatientNotes} from "./PatientNotes";
 import type {Director} from "./context";
 
 /** What the ward added to a report after it was sent. The report itself never changes. */
@@ -65,7 +66,7 @@ const DETAILS:[keyof Incident,string,string][]=[["affectedPerson","Person affect
  ["contributingFactors","What contributed","Facteurs"],["whyItHappened","Why it happened","Pourquoi"],["prevention","How to prevent it","Prévention"],["witness","Witness","Témoin"]];
 
 export function qualityPage(w:Director){
- const {incidents,one,tr,L,part,key,complaints,go,assignComplaint,complaintSheet,personName,levelWord,incidentPill,form_,doc,incidentWord,tick,more,
+ const {incidents,one,tr,L,part,key,complaints,go,assignComplaint,complaintSheet,personName,personLink,levelWord,incidentPill,form_,doc,incidentWord,tick,more,
   incidentCols,incidentRow,reread,allowedModule,audit,state,chip,setChip,listBar,sv,openFor,gov,F,refusal}=w;
  const incAll=Array.isArray(incidents)?incidents:[];
  const incRows=sv("inc",incAll.filter(i=>chip==="open"?i.status!=="CLOSED":chip==="closed"?i.status==="CLOSED":true),i=>i.description);
@@ -112,7 +113,7 @@ export function qualityPage(w:Director){
   <Card title={tr("Complaint","Réclamation")} id="qu-cd">
    {cpl
     ?<><p><b>{String(cpl.subject??"")}</b></p><p>{String(cpl.detail??"")}</p>
-     {cpl.assignedTo!=null&&<Kv rows={[[tr("Answered by","Qui répond"),personName(cpl.assignedTo)]]}/>}</>
+     {cpl.assignedTo!=null&&<Kv rows={[[tr("Answered by","Qui répond"),personLink(cpl.assignedTo)]]}/>}</>
     :complaints===null?<Busy/>:<Empty>{tr("This complaint is not in the list read.","Cette réclamation n’est pas dans la liste lue.")}</Empty>}
   </Card>
   <Card title={tr("Answer","Réponse")} id="qu-ca">
@@ -138,7 +139,7 @@ export function qualityPage(w:Director){
    <Card title={tr("Details","Détails")} id="qu-d">
     {one
      ?<Kv rows={[[tr("Category","Catégorie"),categoryWord(one.category)],[tr("Severity","Gravité"),levelWord(one.severity)],[tr("Place","Lieu"),one.place??"—"],
-      [tr("Followed up by","Suivi par"),personName(one.assigneeId)],[tr("What happened","Faits"),one.description],
+      [tr("Followed up by","Suivi par"),personLink(one.assigneeId)],[tr("What happened","Faits"),one.description],
       [tr("Done at once","Fait aussitôt"),one.immediateAction??"—"],...detailRows(one)]}/>
      :incidents===null?<Busy/>:<Empty>{tr("This incident is not in the list read.","Cet incident n’est pas dans la liste lue.")}</Empty>}
    </Card>
@@ -184,6 +185,7 @@ export function qualityPage(w:Director){
      :complaints===null?<Busy/>:<NcTable cols={cplCols} why={tr("The complaints could not be read.","Les réclamations n’ont pas pu être lues.")}/>}
    </Card>
    <EmergencyAccess w={w}/>
+   <PatientNotes tr={tr} personName={personName}/>
    {allowedModule("M34.activity")&&<Card title={tr("Activity log","Journal d’activité")} id="qu-act">
     <p>
      {tr("Who did what in every department: sign-ins, records opened, orders, medicines, money and access.",

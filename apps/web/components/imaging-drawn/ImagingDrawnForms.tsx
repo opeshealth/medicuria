@@ -26,6 +26,7 @@ import {useStaffNames} from "../notes/use-staff-names";
 import {NO_ANSWERS,arrivalAnswers,type SafetyAnswers} from "../../lib/imaging/arrival-safety";
 import {cx,imagingCss as css,imagingFormCss as fcss,type Lang} from "../drawn-work/DrawnWork";
 import type {ImagingText} from "./imaging-drawn-text";
+import {MoreDetails} from "../lab/MoreDetails";
 
 /** Staff write a reason in their own words; the service stores it as a code (the old imaging screens' conversion). */
 export const reasonCode=(words:string)=>words.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^[_0-9]+|_+$/g,"").slice(0,64);
@@ -137,8 +138,9 @@ export function CheckInForm({requestId,payment,expectedVersion,lang,t,onDone}:{r
   <Field label={t.preparation}><select className={fcss.input} value={prep} onChange={e=>setPrep(e.target.value)}>
    <option value="YES">{t.prepYes}</option><option value="NO">{t.prepNo}</option><option value="NOT_NEEDED">{t.prepNa}</option></select></Field>
   {payment?.paymentHolds&&<PaymentWait role="note" text={held}/>}
-  <Field label={lang==="fr"?"Numéro du reçu de caisse (si la caisse ne montre pas le paiement)":"Cashier receipt number (when the payment is not shown here)"}
-   hint={lang==="fr"?"Jamais pour une urgence. L’imagerie n’encaisse pas.":"Never for an emergency. Imaging takes no money."}><input className={fcss.input} value={receipt} maxLength={64} onChange={e=>setReceipt(e.target.value)}/></Field>
+  {/* Open only while the payment is not seen; otherwise the cashier has already answered. */}
+  <MoreDetails lang={lang} show={!!payment?.paymentHolds}><Field label={lang==="fr"?"Numéro du reçu de caisse (si la caisse ne montre pas le paiement)":"Cashier receipt number (when the payment is not shown here)"}
+   hint={lang==="fr"?"Jamais pour une urgence. L’imagerie n’encaisse pas.":"Never for an emergency. Imaging takes no money."}><input className={fcss.input} value={receipt} maxLength={64} onChange={e=>setReceipt(e.target.value)}/></Field></MoreDetails>
   {payment?.paymentHolds&&<Field label={lang==="fr"?"Recevoir sans paiement : écrivez le motif":"Let in unpaid: write the reason"}><input className={fcss.input} value={unpaidWhy} maxLength={500} onChange={e=>setUnpaidWhy(e.target.value)}/></Field>}
   <NoticeBox notice={notice}/>
   <button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Check aria-hidden="true"/>{t.checkIn}</button>

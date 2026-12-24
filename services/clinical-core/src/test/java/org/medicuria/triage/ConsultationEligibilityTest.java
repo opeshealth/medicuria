@@ -88,9 +88,16 @@ public final class ConsultationEligibilityTest {
   ps=ConsultationArrivals.paymentState("REGISTERED",arrival,patient,null,null,false,paid);
   ok(ps==null&&"WAITING".equals(ConsultationArrivals.stepOf("REGISTERED","AWAITING_TRIAGE",null,ps)),"reception charge paid: on to triage");
   for(var f:List.of(triagePoint,outage,ConsultationArrivals.ReceptionFee.NONE))
-   ok(ConsultationArrivals.paymentState("REGISTERED",arrival,patient,null,null,false,f)==null,"TRIAGE charge point, outage or no reader: shipped behaviour");
+   ok(ConsultationArrivals.paymentState("REGISTERED",arrival,patient,null,null,false,f)==null,"TRIAGE charge point, outage or no reader: nothing to say");
   ok(ConsultationArrivals.paymentState("REGISTERED",arrival,patient,null,null,true,unpaid)==null,"emergency deferral is never sent to the cashier");
   ok(ConsultationArrivals.paymentState("AWAITING_IDENTITY",arrival,null,null,null,false,unpaid)==null,"unidentified: not charged yet");
+  // No consultation fee in the price list: the patient goes on to triage and reception reads why; nobody is sent to the cashier.
+  var noFee=ConsultationArrivals.ReceptionFee.over((a,p,v)->new TriagePaymentClearance.Answer("FEE_NOT_CONFIGURED",true,"no-fee-set:1"),(a,p)->{throw new AssertionError("triage asked");},null);
+  ps=ConsultationArrivals.paymentState("REGISTERED",arrival,patient,null,null,false,noFee);
+  ok("FEE_NOT_CONFIGURED".equals(ps)&&!noFee.owed(arrival,patient)&&"WAITING".equals(ConsultationArrivals.stepOf("REGISTERED","AWAITING_TRIAGE",null,ps)),"no fee set: said, and not at the cashier");
+  // Charged on the triage case instead (NO_ACCOUNT by arrival): the triage desk's answer decides.
+  var onCase=ConsultationArrivals.ReceptionFee.over((a,p,v)->new TriagePaymentClearance.Answer("NO_ACCOUNT",false,null),(a,p)->true,null);
+  ok("AWAITING_PAYMENT".equals(onCase.shown(arrival,patient)),"fee on the triage case still owed");
   ok("PAID".equals(ConsultationArrivals.paymentState("REGISTERED",arrival,patient,"WAITING","PAID",false,unpaid)),"a queue ticket's own payment state wins");
   ok(ConsultationArrivals.owedAtReception(new TriagePaymentClearance.Answer("FEE_NOT_CONFIGURED",false,null)),"fee not configured is owed (cashier/admin act)");
  }

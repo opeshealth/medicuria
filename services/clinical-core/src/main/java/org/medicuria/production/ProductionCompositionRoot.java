@@ -226,7 +226,7 @@ public final class ProductionCompositionRoot {
   var projection=new BedProjectionStatus(clock);
   // V1231: an unpaid inpatient's bed is freed only once billing is settled; asked of M19 with the clearance identity.
   var dischargePayment=DischargePaymentClearance.configured(env,cfg.cell(),cfg.tenant(),clock);
-  var bed=new BedOccupancyHttpHandler(bearer,beds,clock,new GatedPlacementGuard(encounters,clock,patientGate),projection).withDischargePayment(dischargePayment);
+  var bed=new BedOccupancyHttpHandler(bearer,beds,clock,new GatedPlacementGuard(encounters,clock,patientGate),projection).withDischargePayment(dischargePayment).withStayChecks(org.medicuria.nursing.api.WardCheckTimes::last);
   var adt=new AdtWorkflowHttpHandler(bearer,beds,clock,encounters,patientGate).withDischargePayment(dischargePayment);
   var deathConfirmations=new DeathConfirmationHttpHandler(bearer,beds,clock,encounters,patientGate);
   // V494: nurse shift assignments (the ward manager assigns; "my patients" reads the current occupant of each assigned bed).
@@ -310,6 +310,7 @@ public final class ProductionCompositionRoot {
      @Override public UUID open(TrustedAccessContext a,org.medicuria.triage.ConsultationJdbc.Entry ticket,java.time.Instant at){return open(a,ticket,java.util.Set.of(),at);}
      @Override public UUID open(TrustedAccessContext a,org.medicuria.triage.ConsultationJdbc.Entry ticket,java.util.Set<UUID> finished,java.time.Instant at){return consultationVisits.open(a,ticket.entryId(),ticket.patient(),ticket.encounterId(),finished,at);}
      @Override public void finished(TrustedAccessContext a,org.medicuria.triage.ConsultationJdbc.Entry ticket,java.time.Instant at){consultationVisits.close(a,ticket.patient(),ticket.encounterId(),at);}
+     @Override public void takenOver(TrustedAccessContext a,org.medicuria.triage.ConsultationJdbc.Entry ticket,java.util.UUID firstDoctor,java.time.Instant at){consultationVisits.takeOver(a,ticket.patient(),ticket.encounterId(),firstDoctor,at);}
     });
   // Calling patients (V490): the waiting-room display, the patient's live call, the call history and each point's door.
   var queueCalls=new org.medicuria.triage.QueueCallHttpHandler(bearer,a->new org.medicuria.triage.QueueCalls(()->scoped.open(a)),evidence,clock);
@@ -329,7 +330,7 @@ public final class ProductionCompositionRoot {
   var arrivalsHandler=new org.medicuria.triage.ConsultationArrivalHttpHandler(bearer,a->()->scoped.open(a),eligibility::store,evidence,triageGate,
     org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env::get,cfg.tenant(),warnings),facilityZone,clock)
     // Charge point RECEPTION: the same M19 clearance reader, asked by arrival id, keeps an identified arrival "At cashier" until its fee clears.
-    .withPaymentClearance(payment)
+    .withPaymentClearance(eligibility.atReception())
     // Charge point TRIAGE: the triage desk's own answer, so an unpaid patient held there is "At cashier" at reception too.
     .withTriageHold(eligibility::heldAtTriage)
     // V1157: an M02 appointment marked Arrived becomes an arrival (read through the M02 API); the patient phone words the point's floor.
@@ -369,6 +370,7 @@ public final class ProductionCompositionRoot {
     .reportingHandoff((a,patient,caseId)->{var h=eligibility.handoff(a,patient,caseId);return new TriageReadHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason(),h.ticketState());});
   var triageWorklist=new TriageWorklistHttpHandler(bearer,evidence,reader,clock);
   var triageFacilityQueue=new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIdsByPatient,reader,clock).withPaymentClearance(eligibility.atTriage())
+    .askingPaymentWhen(a->org.medicuria.workflowrules.WorkflowRules.enforced(workflowRules,a,org.medicuria.workflowrules.WorkflowRule.TRIAGE_PAYMENT_BEFORE_CONSULTATION))
     // The lists of signed cases say where each patient stands, by the rule of the single handoff read.
     .reportingStandings((a,patient,caseId)->{var h=eligibility.handoff(a,patient,caseId);return new TriageReadHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason(),h.ticketState());});
   var triageAnnotations=new TriageQueueAnnotationHttpHandler(bearer,evidence,reader,acuity::active,clock);
@@ -496,6 +498,8 @@ public final class ProductionCompositionRoot {
     route("allergies",u->AllergyHttpHandler.handles(u.getRawPath()),allergies),
     route("provisioning",u->EncounterProvisioningHttpHandler.handles(u.getRawPath()),provisioning),
     route("longitudinal",u->LongitudinalHttpHandler.handles(u.getRawPath()),longitudinalHandler),
+    // The hospital director reads signed notes only when the hospital opened this (note.director_reads).
+    route("director-notes",u->org.medicuria.longitudinal.DirectorNotesHttpHandler.handles(u.getRawPath()),new org.medicuria.longitudinal.DirectorNotesHttpHandler(bearer,evidence,persistence,a->beds.forActor(a)::open,clock)),
     route("encounter-worklist",u->EncounterWorklistHttpHandler.handles(u.getRawPath()),encounterWorklist),
     route("note-signature-worklist",u->org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler.handles(u.getRawPath()),noteSignatures),
     route("patient-attributes",u->PatientAttributeHttpHandler.handles(u.getRawPath()),patientAttributes),
@@ -564,6 +568,8 @@ public final class ProductionCompositionRoot {
    // A caesarean call opens the theatre request and alerts theatre (V1242), off unless MEDICURIA_M14_REQUESTS_* is set.
    var caesareans=org.medicuria.nursing.CaesareanTheatreRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),a->()->scoped.open(a),new org.medicuria.registration.NewbornPatients(),cfg.cell(),cfg.tenant(),clock,warnings);
    if(caesareans!=null)caesareans.start(Duration.ofSeconds(5));
+   // The ward hears that theatre moved or cancelled an operation: read over the same theatre connection, sent over the alert connection.
+   org.medicuria.nursing.TheatreChangeRelay.start(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),a->()->scoped.open(a),env.get(org.medicuria.nursing.NursingReminderSweepWorker.FACILITIES),cfg.cell(),cfg.tenant(),clock,warnings);
    // Off unless MEDICURIA_M11_PROGRAMMES_* is configured: verified results then stay pending and nothing reaches the programmes service.
    laboratoryProgrammes=org.medicuria.laboratory.LabProgrammeRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
    criticalObservations=org.medicuria.observation.CriticalAlertRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),observationAlerts,cfg.cell(),cfg.tenant(),clock,warnings);

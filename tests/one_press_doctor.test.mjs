@@ -1,0 +1,261 @@
+// Owner, 24 December 2026: "Consult" opens the patient ready to write, and signing and finishing is one press. These tests press the real buttons.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,existsSync} from "node:fs";
+import path from "node:path";
+import {createRequire} from "node:module";
+import {fileURLToPath} from "node:url";
+import {listFor} from "../apps/web/lib/medication/pick-list.mjs";
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const app=createRequire(path.join(root,"apps/web/package.json"));
+const {JSDOM}=app("jsdom"),ts=app("typescript");
+const dom=new JSDOM("<!doctype html><div id=root></div>",{url:"https://hospital.test/workforce/consultation"});
+for(const k of ["document","HTMLElement","HTMLDialogElement","Element","Node","Event","MouseEvent","CustomEvent"])if(dom.window[k])globalThis[k]=dom.window[k];
+globalThis.window=dom.window;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+Object.defineProperty(globalThis,"navigator",{value:dom.window.navigator,configurable:true});
+Object.defineProperty(dom.window.navigator,"locks",{value:{request:(_key,work)=>work()},configurable:true});
+dom.window.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
+const React=app("react"),{createRoot}=app("react-dom/client"),{act}=React,h=React.createElement;
+const P="b0000000-0000-4000-8000-000000000001",V="c0000000-0000-4000-8000-000000000001",T="a0000000-0000-4000-8000-000000000001";
+let pushed=[],handed=null,noteState;
+const nothing=new Proxy({},{get:(_,k)=>k==="__esModule"?true:()=>null});
+/** Pieces of the page that these tests are not about; the workspace itself, the queue commands and the finish are the real code. */
+const stubs={
+ "/ConsultationOverview":{__esModule:true,default:p=>h("div",{"data-chart":p.encounterId},p.finishAction)},
+ "/use-visit-note":{useVisitNote:()=>({state:noteState,current:()=>noteState,flush:async()=>true,sign:async()=>{calls.push("SIGN");return true;}})},
+ "/PatientContext":{PatientContextBar:({children})=>h("div",{"data-picker":""},children),takeHandedPatient:()=>{const v=handed;handed=null;return v;}},
+ "/ConsultationsPage":{ConsultationsPage:()=>h("div",{"data-list":""})},
+ "/CareConsentNotice":nothing,"/DeathMark":nothing,"/QueueTriageRecord":nothing,"/CareChartLink":nothing,"/EncounterCommands":nothing,
+};
+function loader(stubbed){
+ const cache=new Map();
+ const load=relative=>{
+  const file=path.join(root,relative);if(cache.has(file))return cache.get(file).exports;
+  const module={exports:{}};cache.set(file,module);
+  if(file.endsWith(".json")){module.exports=JSON.parse(readFileSync(file,"utf8"));return module.exports;}
+  const out=ts.transpileModule(readFileSync(file,"utf8"),{fileName:file,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,allowJs:true}}).outputText;
+  const from=createRequire(file);
+  new Function("require","module","exports",out)(name=>{
+   if(name==="react"||name.startsWith("react/")||name.startsWith("react-dom"))return app(name);
+   if(name==="next/navigation")return {useRouter:()=>({push:x=>pushed.push(x),replace(){}}),useSearchParams:()=>new URLSearchParams(),usePathname:()=>"/workforce/consultation"};
+   if(name==="next/link")return {__esModule:true,default:({children,prefetch:_p,onNavigate:_n,...p})=>h("a",p,children)};
+   if(name==="next/dynamic")return {__esModule:true,default:()=>()=>null};
+   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
+   if(name.endsWith("/facility-profile"))return {useFacilityProfile:()=>({values:{},timeZone:"Africa/Douala"}),showTime:v=>String(v),facilityZone:()=>"Africa/Douala",facilityToday:()=>"2026-12-24",showDate:v=>String(v)};
+   if(stubbed)for(const [end,value] of Object.entries(stubs))if(name.endsWith(end))return value;
+   if(name.startsWith(".")){
+    const base=path.relative(root,path.resolve(path.dirname(file),name));
+    const ext=["",".ts",".tsx","/index.ts","/index.tsx"].find(e=>existsSync(path.join(root,base+e))&&/\.[a-z]+$/.test(base+e));
+    if(ext===undefined)throw Error("not found: "+name+" from "+relative);
+    return /\.mjs$/.test(base+ext)?from(path.join(root,base+ext)):load(base+ext);
+   }
+   return from(name);
+  },module,module.exports);return module.exports;
+ };
+ return load;
+}
+let calls=[],sent=[];
+/** One hospital: a queue, a visit, and what the record holds. */
+function serve(over={}){
+ calls=[];sent=[];pushed=[];
+ const world={queue:[],visits:{},stage:"ACTIVE",critical:[],notes:[{id:"n1",status:"DRAFT"}],diagnoses:[{status:"ACTIVE",certainty:"CONFIRMED"}],lab:[],...over};
+ noteState={phase:"saved",noteId:"n1",created:true,dirty:false,secondReview:false,fields:{}};
+ let revision=4;
+ globalThis.fetch=async(input,init={})=>{
+  const p=String(input?.url??input).replace("https://hospital.test",""),method=init.method??"GET",body=init.body?JSON.parse(init.body):null;
+  let s=200,r={items:[]};if(method==="POST")sent.push({p,body,key:new Headers(init.headers).get("Idempotency-Key")});
+  const own=world.route?.(p,method,body);
+  if(method==="POST")calls.push((body?.action??body?.operation??p.split("/").at(-1)));
+  if(/consultation\/queue\/[^?]+$/.test(p)&&method==="POST"){const row=world.queue[0];row.state=body.action==="START"?"IN_CONSULTATION":"COMPLETED";row.revision++;r={entryId:row.entryId,state:row.state,revision:row.revision,encounterId:V,replay:false};}
+  else if(/scope=mine/.test(p))r={entries:world.queue.filter(e=>e.state==="IN_CONSULTATION"),assignedPoints:1,hidden:0,truncated:false};
+  else if(/consultation\/queue/.test(p)){if(world.queueDown){s=503;r={};}else r={entries:world.queue.filter(e=>e.state!=="COMPLETED"),assignedPoints:1,hidden:0,truncated:false};}
+  else if(/\/provision$/.test(p)){const [,patient,encounter]=p.match(/longitudinal\/([^/]+)\/([^/]+)/);r={provisioned:true,patientId:patient,encounterId:encounter};}
+  else if(/(encounter|adt)-commands$/.test(p)){if(body.expectedRevision!==revision){s=409;r={};}else{revision++;if(body.operation==="encounter.activate")world.stage="ACTIVE";if(body.operation==="encounter.request_admission")world.admission=true;r={revision};}}
+  else if(/\/summary$/.test(p)&&/longitudinal/.test(p)){const [,patient,encounter]=p.match(/longitudinal\/([^/]+)\/([^/]+)/);r={patientId:patient,encounterId:encounter,data:{revision,stage:world.stage,admissionRequested:!!world.admission}};}
+  else if(own!==undefined){if(typeof own==="number"){s=own;r={error:"refused"};}else r=own;}
+  else if(/critical\/open/.test(p))r={notifications:world.critical};
+  else if(/note-index/.test(p))r={data:{notes:world.notes}};
+  else if(/lineage/.test(p))r={diagnoses:world.diagnoses};
+  else if(/lab\/proxy\/patients/.test(p)){if(world.labDown){s=503;r={};}else r={orders:world.lab};}
+  else if(/registry\/proxy\/names/.test(p))r={items:decodeURIComponent(p.split("ids=")[1]).split(",").map(v=>({patientId:v,legalName:"Synthetic One",administrativeSex:"female"}))};
+  return new Response(JSON.stringify(r),{status:s,headers:{"content-type":"application/json","X-Referral-Scope":"a".repeat(64)}});
+ };
+ return world;
+}
+const ticket=over=>({entryId:T,patientId:P,encounterId:V,state:"WAITING",revision:1,queuedAt:"2026-12-24T08:00:00Z",startedAt:null,startedBy:null,triageCaseId:null,pointNameEn:"Room A",pointNameFr:"Salle A",...over});
+const wait=(ms=150)=>act(async()=>{await new Promise(r=>setTimeout(r,ms));});
+async function show(node){
+ const host=document.createElement("div");document.body.append(host);const page=createRoot(host);
+ await act(async()=>page.render(node));await wait();
+ return {host,button:w=>[...host.querySelectorAll("button")].find(b=>b.textContent.trim()===w),close:async()=>{await act(async()=>page.unmount());host.remove();}};
+}
+const press=async b=>{assert.ok(b,"the button is there");assert.equal(b.disabled,false);await act(async()=>b.click());await wait();};
+const {EncounterOverview}=loader(true)("apps/web/components/encounters/EncounterOverview.tsx");
+const consult=async()=>{dom.window.history.replaceState(null,"","/workforce/consultation?do=consult");handed={patient:P,encounter:"",note:""};return show(h(EncounterOverview,{screen:"M05-S01"}));};
+
+test("Consult on a row starts that patient's ticket and opens the chart: no list, no second press, nothing left in the address",async()=>{
+ serve({queue:[ticket()]});const page=await consult();
+ assert.deepEqual(calls,["START"]);
+ assert.equal(page.host.querySelector("[data-chart]")?.getAttribute("data-chart"),V);
+ assert.equal(page.host.querySelector("[data-list]"),null);assert.equal(dom.window.location.search,"");
+ await page.close();
+});
+test("a queue that could not be read still opens the patient, and creates nothing",async()=>{
+ serve({queueDown:true});const page=await consult();
+ assert.deepEqual(calls,[]);assert.ok(page.host.querySelector("[data-picker]"));
+ await page.close();
+});
+test("Sign and finish is one press when the record holds nothing to decide",async()=>{
+ serve({queue:[ticket()]});const page=await consult();calls=[];
+ await press(page.button("Sign and finish"));await wait();
+ assert.deepEqual(calls,["SIGN","COMPLETE"]);assert.equal(pushed.length,1);assert.equal(page.host.querySelector("[data-finish-gates]"),null);
+ await page.close();
+});
+test("a critical result, an unread list or a missing diagnosis opens one list with one button; the critical tick stays required",async()=>{
+ for(const [world,needsTick] of [[{critical:[{patientId:P,resultId:V,status:"OPEN",analyteCode:"K",value:"6.9"}]},true],[{labDown:true},false],[{diagnoses:[]},false]]){
+  serve({queue:[ticket()],...world});const page=await consult();calls=[];
+  await press(page.button("Sign and finish"));
+  assert.deepEqual(calls,[],"nothing is signed or finished yet");
+  const list=page.host.querySelector("[data-finish-gates]");assert.ok(list);
+  const finish=()=>[...list.querySelectorAll("button")].find(b=>b.textContent.trim()==="Sign and finish");
+  assert.equal(finish().disabled,needsTick);
+  if(needsTick)await press(list.querySelector("[data-critical-seen]"));
+  await press(finish());await wait();
+  assert.deepEqual(calls,["SIGN","COMPLETE"]);
+  await page.close();
+ }
+});
+test("Consult next patient on the Consultations page starts the first waiting patient in one press",async()=>{
+ serve({queue:[ticket()]});let opened=null;
+ const {ConsultationsPage}=loader(false)("apps/web/components/encounters/ConsultationsPage.tsx");
+ const page=await show(h(ConsultationsPage,{lang:"en",own:[],ownPhase:"ready",onResume:e=>{opened=e;},queueHref:"/q"}));
+ await press(page.button("Consult next patient"));
+ assert.deepEqual(calls,["START"]);assert.equal(opened?.patientId,P);assert.equal(opened?.encounterId,V);
+ await page.close();
+});
+test("Admit is a form over the consultation: a reason and one press; without a reason nothing is sent",async()=>{
+ serve();const {AdmitDrawer}=loader(false)("apps/web/components/encounters/AdmitDrawer.tsx");
+ const page=await show(h(AdmitDrawer,{patient:P,encounter:V,name:"Synthetic One",lang:"en",onClose(){}}));
+ const all=()=>[...document.querySelectorAll("button")].find(b=>b.textContent.trim()==="Request admission");
+ await press(all());assert.deepEqual(calls,[]);assert.match(document.body.textContent,/Write the reason first/);
+ const field=document.querySelector("#cw-admit-why");
+ await act(async()=>{Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype,"value").set.call(field,"Severe malaria");field.dispatchEvent(new dom.window.Event("input",{bubbles:true}));});
+ await press(all());assert.deepEqual(calls,["encounter.request_admission"]);assert.match(document.body.textContent,/Admission requested/);
+ await page.close();
+});
+test("a planned visit is checked in and made active without two more presses",async()=>{
+ serve({stage:"PLANNED"});const {openPlannedVisit}=loader(false)("apps/web/components/encounters/visit-commands.ts");let n=0;
+ assert.equal(await openPlannedVisit(P,V,()=>"id"+n++),true);assert.deepEqual(calls,["encounter.checkin","encounter.activate"]);
+});
+test("the list of a coded value is found by its published name; two that fit, or none, are still asked",()=>{
+ const units={systemUri:"urn:x:units",name:"Units"},often={systemUri:"urn:x:f",name:"Frequencies"},routes={systemUri:"urn:x:r",name:"Routes"},all=[units,often,routes];
+ assert.equal(listFor(all,"unit"),units);assert.equal(listFor(all,"frequency"),often);assert.equal(listFor(all,"duration"),units);
+ assert.equal(listFor([...all,{systemUri:"u2",name:"Lab units"}],"unit"),null);assert.equal(listFor([routes],"unit"),null);assert.equal(listFor(all,undefined),null);
+});
+
+// ---- the other tasks over the patient ----
+test("the real chart file loads: a name declared twice stops here and not only in the build",()=>{
+ assert.equal(typeof loader(false)("apps/web/components/consultation/ConsultationOverview.tsx").default,"function");
+});
+const real=loader(false),anyButton=w=>[...document.querySelectorAll("button")].find(b=>b.textContent.trim()===w);
+const type=async(selector,value)=>{const field=document.querySelector(selector);assert.ok(field,selector);
+ const kind=field.tagName==="TEXTAREA"?"HTMLTextAreaElement":field.tagName==="SELECT"?"HTMLSelectElement":"HTMLInputElement";
+ await act(async()=>{Object.getOwnPropertyDescriptor(dom.window[kind].prototype,"value").set.call(field,value);field.dispatchEvent(new dom.window.Event(field.tagName==="SELECT"?"change":"input",{bubbles:true}));});};
+test("Follow-up: a day and a reason, one press; nothing is sent without the reason",async()=>{
+ serve({route:(p,m)=>/follow-ups$/.test(p)&&m==="POST"?{followUpId:V}:undefined});
+ const {FollowUpDrawer}=real("apps/web/components/encounters/FollowUpDrawer.tsx");
+ const page=await show(h(FollowUpDrawer,{patient:P,encounter:V,name:"Synthetic One",lang:"en",onClose(){}}));
+ await press(anyButton("In 1 week"));await press(anyButton("Save follow-up"));assert.equal(sent.length,0);
+ await type("#cw-fu-why","Check blood pressure");await press(anyButton("Save follow-up"));
+ assert.equal(sent.length,1);assert.deepEqual(sent[0].body,{patientRef:P,dueOn:"2026-12-31",reason:"Check blood pressure",contactPhone:null,waitlistId:null});
+ assert.match(document.body.textContent,/Follow-up saved for/);await page.close();
+});
+const H="d0000000-0000-4000-8000-000000000001",N="e0000000-0000-4000-8000-000000000001",R="f0000000-0000-4000-8000-000000000001";
+/** The referral service: `second` = the hospital asks another person to authorise; `lose` = the answer of the sending is lost that many times. */
+const referrals=({second=false,lose=0,notes=[{id:N,title:"Visit",status:"SIGNED",confidential:false}]}={})=>({notes,route:(p,m)=>{
+ if(!/\/api\/referrals\/proxy\//.test(p))return undefined;
+ if(/register-settings/.test(p))return {settings:[{key:"referral_second_person",value:second}]};
+ if(/hospitals/.test(p))return [{hospitalId:H,name:"District Hospital",town:"",phone:"",active:true,version:1}];
+ if(m==="POST"){if(/\/send$/.test(p)&&lose-->0)return 503;return {id:R,version:2};}
+ return {items:[],nextCursor:null};}});
+async function referral(extra){
+ const {ReferDrawer}=real("apps/web/components/dashboards/doctor/pages/ReferralsPage.tsx");
+ const page=await show(h(ReferDrawer,{start:{patient:P,encounter:V,name:"Synthetic One",...extra},lang:"en",onClose(){}}));await wait(300);
+ assert.equal(document.querySelector("#rp-patient"),null,"the patient is not asked for again");assert.equal(document.querySelector("#rp-visit"),null,"nor the visit");
+ await type("#rp-to",H);await type("#rp-reason",document.querySelector("#rp-reason").options[1].value);await press(anyButton("In 3 days"));
+ return page;
+}
+const steps=()=>sent.filter(x=>/referrals/.test(x.p)).map(x=>x.p.split("/").slice(4).join("/").replace(R,"R"));
+test("Refer: one press creates, authorises and sends, with the signed note already chosen",async()=>{
+ serve(referrals());const page=await referral();
+ await press(anyButton("Sign and send referral"));await wait(300);
+ assert.deepEqual(steps(),["create","action/R/authorize","action/R/send"]);
+ assert.deepEqual(sent.find(x=>/create$/.test(x.p)).body.summary,{encounterId:V,noteId:N});
+ assert.match(document.body.textContent,/Referral signed and sent\./);await page.close();
+});
+test("Refer: with only the doctor's draft the button says it signs the note, and signs it first; no signature, nothing sent",async()=>{
+ serve(referrals({notes:[{id:N,title:"Visit",status:"DRAFT",confidential:false}]}));let answer=null;
+ const page=await referral({signNote:async()=>answer});
+ await press(anyButton("Sign note and send referral"));assert.deepEqual(steps(),[]);assert.match(document.body.textContent,/Your note was not signed/);
+ answer=N;await press(anyButton("Sign note and send referral"));await wait(300);
+ assert.deepEqual(steps(),["create","action/R/authorize","action/R/send"]);await page.close();
+});
+test("Refer: where the hospital asks for a second person the referral is prepared, not sent, and the form says so",async()=>{
+ serve(referrals({second:true}));const page=await referral();
+ await press(anyButton("Sign and send referral"));await wait(300);
+ assert.deepEqual(steps(),["create"]);assert.match(document.body.textContent,/another person to authorise it before it leaves/);await page.close();
+});
+test("Refer: a lost answer keeps the form open; pressing again repeats only the sending, and writes no second referral",async()=>{
+ serve(referrals({lose:1}));const page=await referral();
+ await press(anyButton("Sign and send referral"));await wait(300);
+ assert.match(document.body.textContent,/saved but not sent yet/);
+ await press(anyButton("Sign and send referral"));await wait(300);
+ assert.deepEqual(steps(),["create","action/R/authorize","action/R/send","action/R/send"]);
+ const sends=sent.filter(x=>/send$/.test(x.p));assert.equal(sends[0].key,sends[1].key,"the repeated sending carries the same key");
+ assert.match(document.body.textContent,/Referral signed and sent\./);await page.close();
+});
+test("Allergy: the substance and one press record it for this patient; an empty form sends nothing",async()=>{
+ serve({route:(p,m)=>/allergies\/proxy\/summary/.test(p)?{patientId:P,assessmentState:"NOT_ASSESSED",entries:[]}:/allergies/.test(p)&&m==="POST"?{}:/code-systems/.test(p)?403:undefined});
+ const {AllergyDrawer}=real("apps/web/components/allergies/AllergyDrawer.tsx");
+ const page=await show(h(AllergyDrawer,{patient:P,encounter:V,name:"Synthetic One",lang:"en",onClose(){}}));
+ const save=()=>[...document.querySelectorAll("button")].find(b=>/^Record (an )?allergy/i.test(b.textContent.trim()));
+ await press(save());assert.equal(sent.length,0);
+ const free=[...document.querySelectorAll("button")].find(b=>/word|text/i.test(b.textContent));await press(free);
+ await type("#cw-al-sub-text","Penicillin");await press(save());
+ assert.equal(sent.length,1);assert.match(sent[0].p,new RegExp("record/"+P));assert.equal(sent[0].body.substance.text,"Penicillin");assert.match(sent[0].body.commandId,/^[0-9a-f-]{36}$/);
+ await page.close();
+});
+test("Discharge: the plan opens with the medicines filled in; saved, the same panel goes on with the authorisation",async()=>{
+ const world=serve({route:(p,m,b)=>{if(m==="POST"&&b?.operation==="encounter.submit_discharge_plan")world.planned=true;return undefined;}});
+ const base=globalThis.fetch;globalThis.fetch=async(i,n)=>{const a=await base(i,n);if(/adt-commands/.test(String(i))&&JSON.parse(n.body).operation==="encounter.submit_discharge_plan")world.stage="DISCHARGE_PLANNED";return a;};
+ const {DischargeDrawer}=real("apps/web/components/encounters/DischargeDrawer.tsx");
+ const page=await show(h(DischargeDrawer,{patient:P,encounter:V,name:"Synthetic One",medicines:"Paracetamol 500 mg",lang:"en",onClose(){}}));await wait();
+ assert.equal(document.querySelector("#adt-patient"),null);assert.equal(document.querySelector("#dp-meds").value,"Paracetamol 500 mg");
+ await press(anyButton("Save plan"));await wait(300);
+ assert.deepEqual(calls,["encounter.submit_discharge_plan"]);assert.ok(document.querySelector("#da-summary"));assert.ok(anyButton("Authorise discharge"));
+ await page.close();
+});
+const G="b1000000-0000-4000-8000-000000000001";
+const ordering=over=>({route:(p,m)=>{
+ if(/encounter-worklist-patient/.test(p))return {items:[{encounterId:V,patientId:P,stage:"ACTIVE",revision:1,startedAt:"2026-12-24T08:00:00Z"},{encounterId:H,patientId:P,stage:"COMPLETED",revision:1}]};
+ if(/config\/TEST/.test(p))return {versions:[{testCode:"GLU",display:"Glucose",status:"ACTIVE",requiredAnalytes:["G"]},{testCode:"HB",display:"Haemoglobin",status:"ACTIVE",requiredAnalytes:["H"]}]};
+ if(/lab\/proxy\/orders\//.test(p))return {orderId:G,patientId:P,tests:["GLU","OLD"]};
+ if(/placement/.test(p))return 404;
+ if(/allergies\/proxy\/summary/.test(p))return {patientId:P,assessmentState:"NO_KNOWN_ALLERGIES",entries:[]};
+ return m==="POST"&&/lab\/proxy\/orders$/.test(p)?{id:R}:undefined;},...over});
+test("Order again (laboratory): the form opens on the open visit with the earlier tests ticked; a test no longer offered is said, not sent",async()=>{
+ serve(ordering());const {OrderForPatient}=real("apps/web/components/dashboards/doctor/drawn/OrderForPatient.tsx");let said="";
+ const page=await show(h(OrderForPatient,{lang:"en",kind:"lab",patient:P,orderId:G,onClose(){},onSent(m){said=m;}}));await wait(400);
+ assert.equal(document.querySelectorAll(".cvw-check-card-on").length,1);assert.match(document.body.textContent,/no longer offered/);
+ await press(anyButton("Send requests (1)"));
+ const order=sent.find(x=>/orders$/.test(x.p));assert.deepEqual(order.body.tests,["GLU"]);assert.equal(order.body.encounterId,V);assert.ok(said);
+ await page.close();
+});
+test("New order without a patient asks for the patient; without an open visit nothing can be ordered and Consult is offered",async()=>{
+ serve(ordering());const {OrderForPatient}=real("apps/web/components/dashboards/doctor/drawn/OrderForPatient.tsx");
+ const empty=await show(h(OrderForPatient,{lang:"en",onClose(){},onSent(){}}));
+ assert.ok(document.querySelector("[id^=no-patient]"));assert.equal(document.querySelector("[data-clinical-drawer]"),null);await empty.close();
+ serve({route:p=>/encounter-worklist-patient/.test(p)?{items:[]}:undefined});
+ const none=await show(h(OrderForPatient,{lang:"en",patient:P,kind:"rx",orderId:G,onClose(){},onSent(){}}));await wait(300);
+ assert.match(document.body.textContent,/no open visit/);assert.equal(document.querySelector("[data-clinical-drawer]"),null);await none.close();
+});

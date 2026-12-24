@@ -40,12 +40,12 @@ type Ctx={lang:Lang;t:(en:string,fr:string)=>string;role:Role;online:boolean;cap
 const Context=createContext<Ctx|null>(null);
 export function usePeople():Ctx{const c=useContext(Context);if(!c)throw new Error("PeopleFrame is missing");return c;}
 
-const PERMS=[M24.staffManage,M24.staffApprove,M24.payrollPrepare,M24.rosterManage,M24.attendanceReview,M24.selfRequestDecide];
+const PERMS=[M24.staffManage,M24.staffApprove,M24.payrollPrepare,M24.rosterManage,M24.attendanceReview,M24.selfRequestDecide,M24.exposureTreat];
 export function PeopleFrame({profile,children}:{profile?:string|null;label?:string;children:ReactNode}){
  const [lang]=useShellLanguage();
  const l:Lang=lang==="fr"?"fr":"en";
  const caps=useCapabilities("hr",PERMS);
- const role=useMemo(()=>personaOf(profile,{staffManage:caps.can(M24.staffManage),staffApprove:caps.can(M24.staffApprove),payrollPrepare:caps.can(M24.payrollPrepare),rosterManage:caps.can(M24.rosterManage)}),[profile,caps]);
+ const role=useMemo(()=>personaOf(profile,{staffManage:caps.can(M24.staffManage),staffApprove:caps.can(M24.staffApprove),payrollPrepare:caps.can(M24.payrollPrepare),rosterManage:caps.can(M24.rosterManage),exposureTreat:caps.can(M24.exposureTreat)}),[profile,caps]);
  const [online,setOnline]=useState(true);
  const [form,setForm]=useState<FormSpec|null>(null);
  const [preview,setPreview]=useState<PreviewSpec|null>(null);

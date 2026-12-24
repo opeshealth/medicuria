@@ -66,7 +66,7 @@ export function StaffRegister(){
     <Btn label={t("Add staff member","Ajouter un employé")} icon={Plus} onClick={()=>setAdding(true)}/></>:undefined}/>
   {numbers&&<IdentityImport onClose={()=>setNumbers(false)}/>}
   {hires&&<HireDates onClose={()=>{setHires(false);setTick(x=>x+1);}}/>}
-  {adding&&<DepartmentRoleDialog onClose={()=>setAdding(false)} onSaved={()=>setTick(x=>x+1)}/>}
+  {adding&&<DepartmentRoleDialog departmentId={dept} onClose={()=>setAdding(false)} onSaved={()=>setTick(x=>x+1)}/>}
   {state.phase==="failed"&&<div className={`${styles.banner} ${styles.warn}`} role="alert"><b>{state.failure?.kind==="forbidden"?t("Your job cannot read the staff register.","Votre poste ne peut pas lire le registre du personnel."):state.failure?.kind==="unauthorized"?t("Sign in again to read the register.","Reconnectez-vous pour lire le registre."):t("The HR service did not answer.","Le service RH n’a pas répondu.")}</b> <button type="button" className="lnk" onClick={()=>setTick(x=>x+1)}>{t("Try again","Réessayer")}</button></div>}
   <div className="listtools">
    {canAdd&&p.caps.can(M24.staffManage)===true&&<Btn label={t("Import identity numbers","Importer les numéros d’identité")} icon={FileUp} onClick={()=>setNumbers(true)}/>}

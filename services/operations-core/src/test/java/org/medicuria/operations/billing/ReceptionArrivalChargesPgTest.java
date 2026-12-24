@@ -34,8 +34,10 @@ final class ReceptionArrivalChargesPgTest {
   long count(String sql,Object... args){return host.admin().queryForObject(sql,Long.class,args);}
  }
 
- @Test void theShippedChargePointIsTriage(){
+ @Test void theShippedChargePointIsReceptionAndAStoredChoiceIsKept(){
   ready();var d=new Desk();
+  assertEquals("RECEPTION",d.reception.chargePoint(d.f.cell,d.f.fac));
+  host.admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M19','consultation_fee_charge_point','\"TRIAGE\"'::jsonb,?)",d.f.cell,d.f.fac,UUID.randomUUID());
   assertEquals("TRIAGE",d.reception.chargePoint(d.f.cell,d.f.fac));
  }
 
@@ -60,6 +62,55 @@ final class ReceptionArrivalChargesPgTest {
   var c=f.billing.clearance.visit(d.m03,arrival,patient);
   assertEquals("PAID",c.get("state"));assertEquals(true,c.get("cleared"));
   f.balancedLedger();
+ }
+
+ /** No consultation fee in the price list: the patient goes on, the cashier's list says that it is not set, and nobody waits for a payment. */
+ @Test void withoutAConsultationFeeTheArrivalGoesOnAndTheCashierIsTold(){
+  ready();var d=new Desk();UUID arrival=UUID.randomUUID(),patient=UUID.randomUUID();
+  assertTrue(d.identify(arrival,patient,"SEND_TO_CASHIER",null));d.priceAndDraft();
+  assertEquals("NOT_CONFIGURED",d.row(arrival).get("state"));
+  var c=d.f.billing.clearance.visit(d.m03,arrival,patient);
+  assertEquals("FEE_NOT_CONFIGURED",c.get("state"));assertEquals(true,c.get("cleared"));
+ }
+
+ /**
+  * One coming, one fee, whichever is read first and across a change of the charge point: the case opened from the arrival, a case opened apart before or
+  * after the arrival, a patient who walked straight into triage, and an arrival from before the change whose case is opened after it.
+  */
+ @Test void oneComingHasOneFeeWhateverTheChargePoint()throws Exception{
+  ready();var d=new Desk();var f=d.f;var admin=host.admin();UUID tenant=UUID.randomUUID();
+  String schema="one_fee_"+UUID.randomUUID().toString().replace("-","");
+  try{
+   admin.execute("CREATE SCHEMA "+schema);
+   admin.execute("CREATE TABLE "+schema+".clinical_outbox(tenant_id uuid,facility_id uuid,aggregate_type text,aggregate_id uuid,event_type text,created_at timestamptz)");
+   admin.execute("CREATE TABLE "+schema+".consultation_arrivals(tenant_id uuid,facility_id uuid,arrival_id uuid,patient_id uuid,state text,payment_intent text,pay_later_reason text,updated_by uuid,visit_type text,recorded_at timestamptz)");
+   admin.execute("CREATE TABLE "+schema+".medicuria_triage_secure_outbox_quarantine(tenant_id uuid,facility_id uuid,patient_id uuid,case_id uuid,event_type text,created_at timestamptz)");
+   var settings=new ChargeCaptureWorker.Settings(f.cell,tenant,f.fac,Instant.now().minusSeconds(86400),"","","","");
+   ReceptionArrivalCharges.Opener open=()->{var c=admin.getDataSource().getConnection();c.setAutoCommit(false);try(var s=c.createStatement()){s.execute("SET LOCAL search_path TO "+schema);}return c;};
+   java.util.function.BiConsumer<UUID,UUID> arrive=(id,patient)->{
+    admin.update("INSERT INTO "+schema+".consultation_arrivals VALUES(?,?,?,?,'REGISTERED','SEND_TO_CASHIER',NULL,?,'NEW_PROBLEM',clock_timestamp())",tenant,f.fac,id,patient,d.receptionist);
+    admin.update("INSERT INTO "+schema+".clinical_outbox VALUES(?,?,'consultation_arrival',?,'consultation.arrival.identified',clock_timestamp())",tenant,f.fac,id);};
+   java.util.function.BiConsumer<UUID,UUID> triage=(id,patient)->admin.update("INSERT INTO "+schema+".medicuria_triage_secure_outbox_quarantine VALUES(?,?,?,?,'ARRIVAL',clock_timestamp())",tenant,f.fac,patient,id);
+   java.util.function.Function<UUID,List<UUID>> fees=patient->admin.queryForList("SELECT source_ref FROM medicuria_operations.m19_billable_items WHERE cell_id=? AND facility_id=? AND patient_ref=?",UUID.class,f.cell,f.fac,patient);
+   // the case opened from the arrival has its id: the same fee
+   UUID one=UUID.randomUUID(),own=UUID.randomUUID();arrive.accept(own,one);
+   assertEquals(1,d.reception.read(settings,open));triage.accept(own,one);assertEquals(0,d.reception.cases(settings,open));assertEquals(List.of(own),fees.apply(one));
+   // reception first, then a case opened apart
+   UUID two=UUID.randomUUID(),desk=UUID.randomUUID();arrive.accept(desk,two);assertEquals(1,d.reception.read(settings,open));
+   triage.accept(UUID.randomUUID(),two);assertEquals(0,d.reception.cases(settings,open));assertEquals(List.of(desk),fees.apply(two));
+   // the emergency desk first, then reception: the fee stays on the case and the payment choice is kept
+   UUID three=UUID.randomUUID(),urgent=UUID.randomUUID(),later=UUID.randomUUID();triage.accept(urgent,three);assertEquals(1,d.reception.cases(settings,open));
+   arrive.accept(later,three);assertEquals(0,d.reception.read(settings,open));assertEquals(List.of(urgent),fees.apply(three));
+   assertEquals(1L,d.count("SELECT count(*) FROM medicuria_operations.m19_arrival_payment_intents WHERE cell_id=? AND facility_id=? AND arrival_ref=?",f.cell,f.fac,later));
+   // straight into triage, never at reception: charged there also when the charge point is reception
+   UUID four=UUID.randomUUID(),walked=UUID.randomUUID();triage.accept(walked,four);assertEquals(1,d.reception.cases(settings,open));assertEquals(List.of(walked),fees.apply(four));
+   // identified while the charge point was TRIAGE (nobody charged the arrival), triage opened after the change: charged once, on the case
+   UUID five=UUID.randomUUID(),before=UUID.randomUUID();
+   admin.update("INSERT INTO "+schema+".consultation_arrivals VALUES(?,?,?,?,'REGISTERED','SEND_TO_CASHIER',NULL,?,'NEW_PROBLEM',clock_timestamp())",tenant,f.fac,before,five,d.receptionist);
+   triage.accept(before,five);assertEquals(1,d.reception.cases(settings,open));assertEquals(List.of(before),fees.apply(five));
+   // everything read again: nothing new
+   assertEquals(0,d.reception.read(settings,open));assertEquals(0,d.reception.cases(settings,open));
+  }finally{admin.execute("DROP SCHEMA IF EXISTS "+schema+" CASCADE");}
  }
 
  @Test void insuranceCheckedIsNotedOnTheFee(){

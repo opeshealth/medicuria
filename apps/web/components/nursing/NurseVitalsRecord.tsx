@@ -28,6 +28,7 @@ import {useFacilityProfile} from "../../lib/facility-profile";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {uuidV4} from "../../lib/uuid";
 import {observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
+import {recordVitalRound,ROUND_NOT_NOTED} from "../../lib/nursing/vital-round";
 import {NEWS_NOT_FOR,NEWS_RESPONSE,newsApplies,pregnancyAsked,triageNews} from "../../lib/triage-news.mjs";
 import {NOT_FOR_PREGNANCY,ageInMonths,judgeVitals} from "../../lib/triage/vital-range.mjs";
 import {useTriageOptions} from "../../lib/triage/use-triage-options";
@@ -82,7 +83,7 @@ const ICONS={t:TemperatureIcon,sys:ActivityBeatIcon,dia:ActivityBeatIcon,hr:Hear
 export const VITALS=VITAL_CODES.map(v=>({...v,icon:ICONS[v.id]}));
 type Form=VitalsForm;
 /** What was saved, kept so that the alerts can be read again without sending a reading twice. */
-type Saved={ids:string[];note:string;line:string;worrying:boolean};
+type Saved={ids:string[];note:string;line:string;worrying:boolean;noted:boolean};
 /** The alerts of one reading; null when the register refused, failed or answered without its list. Null is never "no alert". */
 async function readingAlerts(id:string):Promise<{kind?:string}[]|null>{
  try{
@@ -109,6 +110,7 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t:T=VITALS_RECORD_TEXT[L];
  const who=usePatientIdentities(UUID.test(patientId)?[patientId.toLowerCase()]:[])[patientId.toLowerCase()];
  const allergy=usePatientAllergyStatus(patientId,L);
+ const roundId=useRef<string|null>(null);
  const [f,setF]=useState<Form>(BLANK),[bad,setBad]=useState(""),[busy,setBusy]=useState(false);
  // Saved readings outside the range for which the hospital's limits raised no alert: the nurse tells the doctor from here (V1165).
  // unchecked: the alert register could not be read for some readings; raised: the doctor is to be told (HAZ-18).
@@ -135,6 +137,7 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
   const unchecked=reads.some(r=>r===null),alerts=reads.flatMap(r=>r??[]);
   const raised=alerts.length>0||saved.worrying,critical=alerts.some(x=>x?.kind==="CRITICAL");
   flash=raised?t.flagged:unchecked?t.saved+". "+t.unchecked:t.saved;
+  if(!saved.noted)flash+=(/[.!]$/.test(flash)?" ":". ")+ROUND_NOT_NOTED[L];
   // A critical alert stands in the list with its own Tell doctor. Without one the list has no row to press, so the button is offered here.
   if(!critical&&(saved.worrying||unchecked)){setAfter({...saved,raised,unchecked});window.scrollTo(0,0);return;}
   onClose(flash,saved.line);
@@ -184,9 +187,11 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
    const scored=[...new Set(b.commands.filter(x=>x.operation.startsWith("observation.capture")).map(x=>x.observationId))];
    const worrying=news?.response==="urgent"||news?.response==="emergency"||outside.length>0;
    batch.current=null;
+   const noted=await recordVitalRound(encounterId,news,roundId.current??=uuidV4(),L);
+   roundId.current=null;
    const word=(label:string)=>label.replace(/ \(.*/,"").toLowerCase();
    const line=[clean(f.t)+" °C",clean(f.sys)+"/"+clean(f.dia),word(t.hr)+" "+clean(f.hr),word(t.rr)+" "+clean(f.rr),"SpO₂ "+clean(f.o2)+"%"].join(" · ");
-   await checkAlerts({ids:scored,line,worrying,note:[outside.length?outside.join(", "):line,news?t.news.replace("{n}",String(news.total)):""].filter(Boolean).join(" · ")});
+   await checkAlerts({ids:scored,line,worrying,noted,note:[outside.length?outside.join(", "):line,news?t.news.replace("{n}",String(news.total)):""].filter(Boolean).join(" · ")});
   }catch{setToast(t.lost);}
   finally{if(mounted.current)setBusy(false);}
  }

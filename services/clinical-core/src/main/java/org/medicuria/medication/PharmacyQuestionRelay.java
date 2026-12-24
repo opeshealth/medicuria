@@ -11,14 +11,15 @@ import org.medicuria.safety.*;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
- * Hands the pharmacist's question on a prescription (event medication.question.asked) to M37 as one message to the prescriber, over the connection of the
+ * Hands the pharmacist's question on a prescription (event medication.question.asked), the news that a new allergy stopped a prescription (event
+ * medication.order.allergy_stopped) and the news that the pharmacy did not take one (event medication.order.pharmacy_refused), to M37 as one message to the prescriber, over the connection of the
  * clinical alerts (MEDICURIA_M06_ALERTS_*, permission m37:create), so no new account is needed. The message carries a fixed bilingual title and sentence:
  * no patient, no medicine and not the question itself; the doctor reads and answers it on the orders page, where the permissions apply. The outbox event id
  * is the M37 command id, so a retry after a lost answer finds the same message. While M37 is away the event stays pending and is tried again.
  */
 public final class PharmacyQuestionRelay implements ClinicalOutboxDispatcher.Sink {
  public static final String PREFIX="MEDICURIA_M06_ALERTS_";
- static final String AGGREGATE="medication_question",ASKED="medication.question.asked",PATH="/api/v1/operations/connectors/M37/compose",PAGE="/workforce/prescriptions/medication-worklist";
+ static final String AGGREGATE="medication_question",ASKED="medication.question.asked",ALLERGY="medication.order.allergy_stopped",REFUSED="medication.order.pharmacy_refused",ORDER_PAGE="/workforce/prescriptions/orders/",PATH="/api/v1/operations/connectors/M37/compose",PAGE="/workforce/prescriptions/medication-worklist",REASSESS_PAGE="/workforce/prescriptions/medication-reassessment-queue";
  static final Set<String> PERMISSIONS=Set.of("m37:create");
  private static final UUID SENDER=UUID.fromString("00000000-0000-4000-8000-0000000008a1");
  private static final System.Logger LOG=System.getLogger(PharmacyQuestionRelay.class.getName());
@@ -39,12 +40,30 @@ public final class PharmacyQuestionRelay implements ClinicalOutboxDispatcher.Sin
 
  /** The M37 request for one event. An unknown event type fails, so it is never marked delivered. */
  static Map<String,Object> request(Event e){
-  if(!ASKED.equals(e.eventType()))throw new IllegalStateException("unmapped medication question event");
+  boolean allergy=ALLERGY.equals(e.eventType()),refused=REFUSED.equals(e.eventType());
+  if(!allergy&&!refused&&!ASKED.equals(e.eventType()))throw new IllegalStateException("unmapped medication question event");
   var p=ContentJson.object(ContentJson.parse(e.payload().getBytes(StandardCharsets.UTF_8)));
+  if(allergy)return Map.of("commandId",e.eventId().toString(),"recipientRef",UUID.fromString(String.valueOf(p.get("recipientId"))).toString(),
+   "title","New allergy: your prescription waits for you / Nouvelle allergie : votre ordonnance vous attend",
+   "body","The medicine is not given until you have checked it. Open the prescriptions to reassess. / Le médicament n’est pas donné tant que vous ne l’avez pas vérifié. Ouvrez les ordonnances à réévaluer.","severity","HIGH","locale","en","link",REASSESS_PAGE);
+  // The message opens the prescription itself; the page checks whether the reader may see that patient.
+  if(refused)return Map.of("commandId",e.eventId().toString(),"recipientRef",UUID.fromString(String.valueOf(p.get("recipientId"))).toString(),
+   "title","The pharmacy did not take your prescription / La pharmacie n’a pas pris votre ordonnance",
+   "body",refusal(String.valueOf(p.get("reason"))),"severity","HIGH","locale","en","link",ORDER_PAGE+UUID.fromString(String.valueOf(p.get("orderId"))));
   boolean urgent="true".equals(p.get("urgent"));
   return Map.of("commandId",e.eventId().toString(),"recipientRef",UUID.fromString(String.valueOf(p.get("recipientId"))).toString(),
    "title",urgent?"Urgent: question from the pharmacist on your prescription / Urgent : question du pharmacien sur votre ordonnance":"Question from the pharmacist on your prescription / Question du pharmacien sur votre ordonnance",
    "body","Open your orders to read it and answer. / Ouvrez vos prescriptions pour la lire et répondre.","severity",urgent?"HIGH":"MEDIUM","locale","en","link",PAGE);
+ }
+ /** Why the pharmacy did not take it, in plain words. The same reasons are worded for the pharmacy and the administrator in apps/web/lib/service-links.mjs. */
+ static String refusal(String reason){
+  return switch(reason){
+   case "QUANTITY_NOT_REPRESENTABLE","INVALID_QUANTITY"->"The quantity to give cannot be used. Open the prescription and write the quantity again. / La quantité à remettre n’est pas utilisable. Ouvrez l’ordonnance et réécrivez la quantité.";
+   case "NO_DISPENSE_QUANTITY"->"The quantity to give is missing. Open the prescription and write it. / La quantité à remettre manque. Ouvrez l’ordonnance et écrivez-la.";
+   case "UNIT_SYSTEM_REQUIRED","UNIT_MISMATCH"->"The unit to give is missing or not known. Open the prescription and choose it again. / L’unité à remettre manque ou n’est pas connue. Ouvrez l’ordonnance et choisissez-la de nouveau.";
+   case "INVALID_CODE"->"The pharmacy does not know this medicine. Open the prescription and choose another, or call the pharmacy. / La pharmacie ne connaît pas ce médicament. Ouvrez l’ordonnance et choisissez-en un autre, ou appelez la pharmacie.";
+   default->"The pharmacy could not read it, so the medicine is not prepared. Open the prescription and call the pharmacy. / La pharmacie n’a pas pu la lire : le médicament n’est pas préparé. Ouvrez l’ordonnance et appelez la pharmacie.";
+  };
  }
  /** Sends one question to M37. An outage leaves the event waiting; an answer that does not match what was sent is an error, tried again up to the attempt limit. */
  @Override public void publish(Event e) throws Exception {
@@ -56,7 +75,7 @@ public final class PharmacyQuestionRelay implements ClinicalOutboxDispatcher.Sin
   // M37 answers this only for the same command whose message has since moved on.
   if(reply.status()==409&&"idempotency_result_superseded".equals(answer.get("error")))return;
   if(reply.status()!=201||!"M37".equals(answer.get("module"))||!"MESSAGE".equals(answer.get("recordType"))||!e.facilityId().toString().equals(answer.get("facility"))){
-   LOG.log(System.Logger.Level.ERROR,"M08 pharmacist question not taken by M37 (event "+e.eventId()+", attempt "+e.attempt()+"); dead-lettered after 10 attempts");
+   LOG.log(System.Logger.Level.ERROR,"M08 message to the prescriber not taken by M37 (event "+e.eventId()+", attempt "+e.attempt()+"); dead-lettered after 10 attempts");
    throw new IllegalStateException("M37 refused the message");
   }
  }

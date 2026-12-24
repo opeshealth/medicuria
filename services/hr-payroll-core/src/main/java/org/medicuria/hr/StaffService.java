@@ -79,7 +79,7 @@ public class StaffService {
    db.jdbc.update("INSERT INTO medicuria_hr.position_headcount_plans(id,cell_id,facility_id,position_id,planned_headcount,reason,proposed_by) VALUES (?,?,?,?,?,?,?)",
     id,a.cell(),a.facility(),r.positionId(),r.plannedHeadcount(),r.reason()==null||r.reason().isBlank()?null:r.reason().trim(),a.id());
    db.audit(a,cmd,"HEADCOUNT_PLAN",id,"PROPOSE",null,"PROPOSED",1,m("positionId",r.positionId().toString(),"plannedHeadcount",r.plannedHeadcount()));
-   DecisionNotices.ask(db,a,cmd,DecisionNotices.HEADCOUNT,"/workforce/hr/work",DecisionRules.recruitmentJobs(db));
+   DecisionNotices.ask(db,a,cmd,DecisionNotices.HEADCOUNT,id,"/workforce/hr/work",DecisionRules.recruitmentJobs(db));
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.position_headcount_plans WHERE id=?",id));
   });
  }
@@ -379,7 +379,7 @@ public class StaffService {
    db.jdbc.update("INSERT INTO medicuria_hr.staff_changes(id,cell_id,facility_id,staff_id,kind,effective_date,to_department_id,to_position_id,reason,status,requested_by,version) VALUES (?,?,?,?,?,?,?,?,?,'REQUESTED',?,1)",
     id,a.cell(),a.facility(),staffId,kind.name(),Date.valueOf(r.effectiveDate()),r.toDepartmentId(),r.toPositionId(),r.reason().strip(),a.id());
    db.audit(a,cmd,"STAFFCHANGE",id,"REQUEST",null,"REQUESTED",1,m("kind",kind.name(),"staffId",staffId.toString()));
-   DecisionNotices.ask(db,a,cmd,DecisionNotices.STAFF_CHANGE,"/workforce/hr/work",List.of(DecisionNotices.Job.HR));
+   DecisionNotices.ask(db,a,cmd,DecisionNotices.STAFF_CHANGE,id,"/workforce/hr/work",List.of(DecisionNotices.Job.HR));
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.staff_changes WHERE id=?",id));
  }
  /** Another person approves or refuses a dated change. Approved: applied now when its day has come, otherwise on that day (applyDue). */
@@ -492,7 +492,7 @@ public class StaffService {
     "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'DRAFT',?,1)",id,a.cell(),a.facility(),staffId,next,r.employerCode(),r.countryCode(),r.currency(),r.payBasis(),new BigDecimal(r.baseAmount()),r.positionId(),
     Date.valueOf(r.effectiveFrom()),r.effectiveTo()==null?null:Date.valueOf(r.effectiveTo()),a.id());
    db.audit(a,cmd,"CONTRACT",id,"DRAFT",null,"DRAFT",1,m("staffId",staffId.toString(),"contractVersion",next,"currency",r.currency()));  // amount deliberately not in audit/outbox
-   DecisionNotices.ask(db,a,cmd,DecisionNotices.CONTRACT,"/workforce/hr/work",List.of(DecisionNotices.Job.HR));
+   DecisionNotices.ask(db,a,cmd,DecisionNotices.CONTRACT,id,"/workforce/hr/work",List.of(DecisionNotices.Job.HR));
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.contracts WHERE id=?",id));
   });
  }
@@ -726,7 +726,7 @@ public class StaffService {
   db.jdbc.update("INSERT INTO medicuria_hr.domain_step_requests(id,cell_id,facility_id,kind,target_id,effective_date,reason,status,requested_by,version) VALUES (?,?,?,?,?,?,?,'PROPOSED',?,1)",
    id,a.cell(),a.facility(),kind,target,date==null?null:Date.valueOf(date),reason,a.id());
   db.audit(a,cmd,"DOMAIN_STEP",id,"PROPOSE",null,"PROPOSED",1,m("kind",kind,"target",target.toString()));
-  DecisionNotices.ask(db,a,cmd,kind.equals("UNIT_CLOSE")?DecisionNotices.UNIT_CLOSE:DecisionNotices.CONTRACT_END,"/workforce/hr/work",List.of(DecisionNotices.Job.HR));
+  DecisionNotices.ask(db,a,cmd,kind.equals("UNIT_CLOSE")?DecisionNotices.UNIT_CLOSE:DecisionNotices.CONTRACT_END,id,"/workforce/hr/work",List.of(DecisionNotices.Job.HR));
   return new Reply(201,db.one("SELECT id,kind,target_id,effective_date,reason,status,requested_by,version,created_at FROM medicuria_hr.domain_step_requests WHERE id=?",id));
  }
  /** The step requests, newest first, at most 200. Needs m24:staff_read or m24:contract_manage. */

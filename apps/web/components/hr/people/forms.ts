@@ -1,6 +1,7 @@
 // The drawn forms of the HR workspace, built from each list's own fields. A form is always drawn in full; its Save is live only
 // where the HR service takes the command, and says why it is not where it does not.
-import {call,type Failure,type Result} from "../../../lib/hr/client";
+import {call,classify,type Failure,type Result} from "../../../lib/hr/client";
+import {call as decideAccess} from "../../../lib/identity-and-access/client";
 import type {Action,Collection,Field,Role} from "../../../lib/hr/people/catalogue";
 import {pick,type Lang} from "../../../lib/hr/people/model";
 import {RECORD_KINDS,loadPersonShifts,type Row} from "../../../lib/hr/people/source";
@@ -52,12 +53,11 @@ export function createSpec(c:Collection,env:Env,o:{staffId?:string;onDone?:()=>v
  const fields=formFields(c,env,{noStaff:!!o.staffId||own});
  let run:FormSpec["run"];let note:string|undefined;
  if(c.key==="leave"){
-  fields.push({k:"proof",label:t("Certificate or proof","Certificat ou justificatif"),type:"file"});
-  note=t("The proof is not stored here yet: give the paper to Human Resources.","Le justificatif n’est pas encore enregistré ici : remettez le document aux Ressources humaines.");
+  // The service keeps no file with a leave request, so none is asked for: a chosen file would be lost without a word.
+  note=t("If this leave needs a certificate or proof, give the paper to Human Resources.","Si ce congé demande un certificat ou un justificatif, remettez le document aux Ressources humaines.");
   run=async(v,key)=>{
    const id=await leaveTypeId(c,v.type);
    if(typeof id!=="string")return id;
-   if((c.needsProof??[]).includes(v.type)&&!v.proof)return local(t("Attach the certificate or proof for this type of leave.","Joignez le certificat ou le justificatif pour ce type de congé."));
    if(v.to<v.from)return local(t("The last day is before the first day.","Le dernier jour précède le premier jour."));
    return self||(!o.staffId&&!v.staff)?call("POST","me/leave-requests",{key,body:{leaveTypeId:id,fromDate:v.from,toDate:v.to,reason:v.reason||null,coverStaffId:v.cover||null}})
     :call("POST","leave-requests",{key,body:{staffId:o.staffId??v.staff,leaveTypeId:id,fromDate:v.from,toDate:v.to,reason:v.reason||null,coverStaffId:v.cover||null}});
@@ -267,6 +267,12 @@ export function actionSpec(c:Collection,a:Action,r:Row,env:Env,done:()=>void):Fo
  }
  if(!run&&other){
   run=(v,key)=>{const x=other(r,(v.note??"").trim(),v);return x?call("POST",x[0],{key,body:x[1]}):Promise.resolve(local(env.t("This record cannot take this step.","Cette fiche ne peut pas prendre cette étape.")));};
+ }
+ // An access request is decided by the identity service, which takes the answer alone; nobody decides their own or one they asked for.
+ if(c.key==="access"&&(a.k==="approve"||a.k==="reject")){
+  fields.length=0;
+  run=async(_v,key)=>{const x=await decideAccess("POST",`requests/${r.id}/decision`,{key,body:{decision:a.k}});
+   return x.ok?x:{...x,kind:classify(x.status),details:[]};};
  }
  return {title:pick(a.l,lang),fields,ok:pick(a.l,lang),run,notConnected:notConnectedText(c,env),onDone:done};
 }

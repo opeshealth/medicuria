@@ -427,6 +427,7 @@ public final class MedicationJdbc extends MedicationSupport {
   try{
    UUID patient=ofPatient!=null?ofPatient:patientOf(a,except);
    if(outside(a,patient))return;
+   tellPrescribers(a,command,patient);
    List<UUID> waiting=tx(c->SafetySql.query(c,"SELECT o.order_id FROM medication_orders o JOIN patient_safety_state s ON s.tenant_id=o.tenant_id AND s.patient_id=o.patient_id WHERE o.tenant_id=? AND o.facility_id=? AND o.patient_id=? AND o.status IN ('AUTHORIZED','HELD') AND s.safety_revision>COALESCE(o.assessed_post_revision,0) ORDER BY o.order_id",
     r->r.getObject(1,UUID.class),a.tenantId(),a.facilityId(),patient));
    for(UUID order:waiting){
@@ -435,6 +436,34 @@ public final class MedicationJdbc extends MedicationSupport {
     catch(SafetyRefused r){if(!THIS_ORDER_ONLY.contains(r.code()))return;}   // the content service or the lock is not available: the next order would only wait for the same answer
    }
   }catch(RuntimeException left){/* the orders stay in the reassessment list, which is derived from the revision */}
+ }
+
+ /**
+  * An allergy recorded or changed after the signing stops an order until its prescriber answers: the prescriber gets one message (M37, PharmacyQuestionRelay). The
+  * event id is made of the patient, the prescriber and the allergy list, so one list gives one message for all their orders, whatever is repeated later. On its own,
+  * before the re-check: that one needs the content service and may not get this far. A failure undoes nothing; the next change of the patient tries again.
+  */
+ private void tellPrescribers(TrustedAccessContext a,UUID command,UUID patient){
+  try{
+   tx(c->{
+    var allergies=recordedAllergies(c,a,patient);Set<UUID> told=new HashSet<>();
+    if(allergies.isEmpty())return null;
+    for(UUID[] o:SafetySql.query(c,"SELECT o.order_id,o.prescriber_id FROM medication_orders o WHERE o.tenant_id=? AND o.facility_id=? AND o.patient_id=? AND o.status IN ('AUTHORIZED','HELD') ORDER BY o.order_id",
+      r->new UUID[]{r.getObject(1,UUID.class),r.getObject(2,UUID.class)},a.tenantId(),a.facilityId(),patient)){
+     if(told.contains(o[1])||!stoppedByNewAllergy(c,a,o[0],allergies))continue;
+     told.add(o[1]);
+     UUID event=UUID.nameUUIDFromBytes(("M08:allergy|"+patient+"|"+o[1]+"|"+MedicationAllergyReading.digest(allergies)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+     SafetySql.exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,1,?,1,?,?::jsonb) ON CONFLICT DO NOTHING",
+      a.tenantId(),a.facilityId(),event,PharmacyQuestionRelay.AGGREGATE,event,PharmacyQuestionRelay.ALLERGY,command,SafetyJson.render(map("recipientId",o[1].toString())));
+    }
+    return null;
+   });
+  }catch(RuntimeException left){System.getLogger(MedicationJdbc.class.getName()).log(System.Logger.Level.WARNING,"The prescribers were not told of a new allergy; the orders stay in their reassessment list");}
+ }
+ /** Signed without this allergy, and not answered since: a doctor's own reassessment after the allergy clears the order. */
+ private static boolean stoppedByNewAllergy(Connection c,TrustedAccessContext a,UUID order,List<MedicationAllergyReading.Allergy> allergies) throws SQLException {
+  return MedicationAllergyReading.newSinceSigning(c,a,order,allergies)
+   &&SafetySql.one(c,"SELECT 1 FROM medication_orders o JOIN patient_safety_state s ON s.tenant_id=o.tenant_id AND s.patient_id=o.patient_id WHERE o.tenant_id=? AND o.order_id=? AND s.safety_revision>COALESCE(o.assessed_post_revision,0)",r->1,a.tenantId(),order).isPresent();
  }
 
  /** S07 "Reassess affected order". A PASS clears the order from the queue, and so does the reason given at signing when it answers exactly the same findings. No new version and no revision: assessing changes no input. */

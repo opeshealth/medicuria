@@ -57,7 +57,13 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: nutrition-core. Contract: 1 file, 44 operations.
+- Service: nutrition-core. Contract: 1 file, 47 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (17, in the database of nutrition-core, schema `medicuria_nutrition`): every table.
+- Sends: own outbox, only counted by analytics-feed.
+- Receives: allergies from M07; ward, bed and diet from M04; consent asked from M32.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Allergies, ward, bed and diet come from clinical records (M04, M07).
 - Consent rules come from consent and privacy (M32).
 

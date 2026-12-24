@@ -54,7 +54,13 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: clinical-core. Contract: 10 files, 59 operations.
+- Service: clinical-core. Contract: 10 files, 61 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (6, in the database of clinical-core, schema `public`): `doctor_desk_settings`, `doctor_result_reviews`, `stay_open_work_decisions`, `encounter_diagnoses`, `note_*`. The main table of visits, notes and vital signs is shared: `medicuria_longitudinal_cases_quarantine`.
+- Sends: no event.
+- Receives: no event.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Orders go to laboratory (M11), imaging (M12) and prescribing (M08).
 - Shows allergies (M07), vital signs (M06) and the triage note (M03).
 - Prints use the letterhead of forms and documents (M31). Follow-ups go to appointments (M02).

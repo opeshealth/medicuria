@@ -349,7 +349,7 @@ public class PayrollService {
    int steps=(int)FacilitySettings.number(FacilitySettings.current(db),"pay_run_approval_steps");
    db.jdbc.update("UPDATE medicuria_hr.payroll_runs SET status='SUBMITTED',submitted_at=clock_timestamp(),submitted_by=?,approval_steps=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),steps,id);
    db.audit(a,cmd,"PAYROLLRUN",id,"SUBMIT","CALCULATED","SUBMITTED",t.expectedVersion()+1,m());
-   DecisionNotices.ask(db,a,cmd,DecisionNotices.RUN,"/workforce/hr/payroll",List.of(DecisionNotices.Job.DIRECTOR));
+   DecisionNotices.ask(db,a,cmd,DecisionNotices.RUN,id,"/workforce/hr/payroll",List.of(DecisionNotices.Job.DIRECTOR));
    return new Reply(200,runView(id,false));
   });
  }
@@ -383,7 +383,7 @@ public class PayrollService {
    if(a.id().equals(run.get("preparedBy"))||a.id().equals(run.get("submittedBy")))throw new Violation("reviewer_must_be_independent");
    db.jdbc.update("UPDATE medicuria_hr.payroll_runs SET checked_by=?,checked_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),id);
    db.audit(a,cmd,"PAYROLLRUN",id,"CHECK","SUBMITTED","SUBMITTED",t.expectedVersion()+1,m("step","CHECKED"));
-   DecisionNotices.ask(db,a,cmd,DecisionNotices.RUN,"/workforce/hr/payroll",List.of(DecisionNotices.Job.DIRECTOR));
+   DecisionNotices.ask(db,a,cmd,DecisionNotices.RUN,id,"/workforce/hr/payroll",List.of(DecisionNotices.Job.DIRECTOR));
    return new Reply(200,runView(id,false));
   });
  }

@@ -30,7 +30,7 @@ function load(relative){
   if(name==="next/link")return {__esModule:true,default:({children,prefetch:_p,onNavigate:_n,...p})=>React.createElement("a",p,children)};
   if(name==="next/dynamic")return {__esModule:true,default:()=>()=>null};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
-  if(name.endsWith("/facility-profile"))return {useFacilityProfile:()=>({values:{defaultCurrency:"XAF"},timeZone:"Africa/Douala"}),showTime:v=>String(v),showDateTime:v=>String(v),facilityZone:()=>"Africa/Douala",facilityToday:()=>"2026-12-23",showDate:v=>String(v)};
+  if(name.endsWith("/facility-profile"))return {useFacilityProfile:()=>({values:{defaultCurrency:"XAF"},timeZone:"Africa/Douala"}),showTime:v=>String(v),showDateTime:v=>String(v),facilityZone:()=>"Africa/Douala",facilityToday:()=>"2026-12-23",facilityClock:()=>"08:00",facilityInstant:(d,t)=>d&&t?d+"T"+t+":00.000Z":null,showDate:v=>String(v)};
   if(name.startsWith(".")){
    const base=path.relative(root,path.resolve(path.dirname(file),name));
    const ext=["",".ts",".tsx","/index.ts","/index.tsx"].find(e=>existsSync(path.join(root,base+e))&&/\.[a-z]+$/.test(base+e));
@@ -143,7 +143,7 @@ test("a report of an incident is sent once to the incident service, with what wa
  assert.equal(sent.length,0,"too short is refused before it is sent");
  await fill(field("notes"),"A synthetic fall beside the bed");await submit();await wait();
  assert.equal(sent.length,1);assert.match(sent[0].at,/\/api\/incidents\/proxy\/reports$/);
- assert.equal(sent[0].body.category,"PATIENT_FALL");assert.equal(sent[0].body.severity,"MINOR");assert.ok(sent[0].body.commandId);
+ assert.equal(sent[0].body.category,"PATIENT_FALL");assert.equal(sent[0].body.severity,"MINOR");assert.equal(sent[0].body.occurredAt,"2026-12-23T08:00:00.000Z","the time it happened, now unless changed");assert.ok(sent[0].body.commandId);
  await done();
 });
 const FILES=[[21,"Ada","LAB"],[22,"Bea","LAB"],[23,"Cy","WARD"]].map(([n,given,dept])=>({id:id(n),staffNumber:"SYN-"+n,givenName:given,familyName:"Example",positionTitle:"Technician",departmentCode:dept,status:"ACTIVE"}));
@@ -223,13 +223,39 @@ test("every kind of request is sent to the service that owns it, with the reason
  assert.ok(!("decisionNote" in (await to(request(1,"M21","REQUISITION"),true,"  ")).body.fields),"a blank note is not sent");
  assert.ok(!refusable(request(1,"M24","OFFER"))&&!refusable(request(1,"M24","VACANCY",{refusable:false}))&&refusable(request(1,"M24","VACANCY")));
 });
-test("the refusal of a purchase carries the reason; the form names the request and its amount",async()=>{
- const {done,host}=await open("?view=approvals&key="+id(31));
- await click(button(host,"Refuse"));
- assert.match(dialogText(),/Oxygen cylinders/);assert.match(dialogText(),/900.000 XAF/);
- await fill(field("why"),"Too expensive");await submit();await wait();
- assert.equal(sent[0].body.fields.decisionNote,"Too expensive");
+test("a request is decided on its own page: one press refuses with the reason, one press approves, and the next request follows",async()=>{
+ let page=await open("?view=approvals&key="+id(31));
+ assert.match(words(page.host),/Oxygen cylinders/);assert.match(words(page.host),/900.000 XAF/,"the case is in view beside the buttons");
+ await click(button(page.host,"Refuse"));
+ assert.equal(sent.length,0,"no refusal without a reason");assert.equal(document.activeElement.id,"dc-note","the cursor goes to the reason");
+ await fill(document.querySelector("#dc-note"),"Too expensive");await click(button(page.host,"Refuse"));
+ assert.equal(sent.length,1);assert.equal(sent[0].body.fields.decisionNote,"Too expensive");
+ assert.equal(document.querySelector("#box"),null,"no form opened over the case");
+ assert.match(words(page.host.querySelector('[role="status"][tabindex="-1"]')),/Refused.*Oxygen cylinders/);
+ assert.equal(button(page.host,"Approve"),undefined,"it cannot be decided twice");
+ await click(button(page.host,"Next approval"));
+ assert.equal(new URL(dom.window.location.href).searchParams.get("key"),id(32));await page.done();
+ page=await open("?view=approvals&key="+id(31));await click(button(page.host,"Approve"));
+ assert.equal(sent.length,1,"one press sends the approval");assert.equal(sent[0].body.action,"APPROVE");await page.done();
+});
+test("a report that leaves the hospital is approved in one press on its page",async()=>{
+ const {done,host}=await open("?view=reports&key="+id(51));
+ await click(button(host,"Approve"));
+ assert.equal(sent.length,1);assert.match(sent[0].at,new RegExp("governance/reports/"+id(51)+"/approve$"));assert.ok(sent[0].body.commandId);
  await done();
+});
+test("a lost reply is sent again with the same command id",async()=>{
+ const {done,host}=await open("?view=approvals&key="+id(31)),real=globalThis.fetch,ids=[];
+ globalThis.fetch=async(url,init={})=>{if(init.method==="POST"){ids.push(JSON.parse(init.body).commandId);throw new TypeError("lost");}return real(url,init);};
+ try{await click(button(host,"Approve"));await click(button(host,"Approve"));}finally{globalThis.fetch=real;}
+ assert.equal(ids.length,2);assert.ok(ids[0]);assert.equal(ids[0],ids[1]);await done();
+});
+test("a saved form closes by itself and one line says so; the name of a member of staff leads to their file",async()=>{
+ const {host,done}=await open("?view=followup");
+ await click(button(row(host,"Second action"),"Mark done"));await fill(field("note"),"Finished");await submit();await wait();
+ assert.equal(document.querySelector("#box"),null);assert.match(host.textContent,/Mark done: saved/);await done();
+ const page=await open("?view=staff&department=laboratory");
+ assert.ok([...page.host.querySelectorAll("a.lnk")].some(a=>a.textContent==="Ada Example"&&a.getAttribute("href").endsWith("/hr/staff/"+id(21))));await page.done();
 });
 test("a request without an amount shows none, an offer has no refusal, and a request sent back says so",async()=>{
  ANSWERS=inboxOf(request(1,"M19","EXEMPTION",{title:"Fee exemption: family"}),request(2,"M24","OFFER",{amount:"250000",requestedByName:"Synthetic Asker",currency:"XAF"}),
@@ -246,9 +272,9 @@ test("a request without an amount shows none, an offer has no refusal, and a req
 test("a payroll asks a person without a staff file to say that none of the lines is their pay",async()=>{
  ANSWERS=inboxOf(request(5,"M24","PAYROLL_RUN",{title:"Payroll run 2026-12",ownPayUnknown:true}));
  const {host,done}=await open("?view=approvals&key="+id(5));
- await click(button(host,"Approve"));await submit();await wait();
+ await click(button(host,"Approve"));
  assert.equal(sent.length,0,"not sent before the box is ticked");
- await act(async()=>field("mine").click());await submit();await wait();
+ await act(async()=>document.querySelector("#dc-own").click());await click(button(host,"Approve"));
  assert.equal(sent[0].body.notPaidHere,true);
  ANSWERS={};await done();
 });

@@ -23,6 +23,8 @@ import {nursingCall} from "../../lib/nursing/client";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {ordersOf,readWardChecks,readWardChecksTogether,toCheckToday,WARD_ROUND_TEXT,type NursingCall,type Plan} from "./ward-round.mjs";
+import {checksMadeToday} from "./WardRound";
+import {useFacilityProfile} from "../../lib/facility-profile";
 import d2 from "./nurse-drawn-2.module.css";
 
 type Lang="en"|"fr";
@@ -54,6 +56,9 @@ export function NurseHandoverRound({lang}:{lang:Lang}){
  const t=ROUND_TEXT[lang],w=WARD_ROUND_TEXT[lang] as Record<string,string>;
  const [ward,setWard]=useState<Ward|null>(null),[phase,setPhase]=useState<"loading"|"ready"|"failed"|"none">("loading");
  const [beds,setBeds]=useState<Bed[]>([]),[plans,setPlans]=useState<Record<string,Plan>>({});
+ const zone=useFacilityProfile().timeZone;
+ /** The checks already made today, by stay; null when that could not be read: then every check stays on the list. */
+ const [made,setMade]=useState<Record<string,Set<string>|null>>({});
  const [to,setTo]=useState(""),[extra,setExtra]=useState("");
  const [busy,setBusy]=useState(false),[msg,setMsg]=useState("");
  const cmds=useRef(commandIds(uuidV4)).current;
@@ -82,12 +87,20 @@ export function NurseHandoverRound({lang}:{lang:Lang}){
    await Promise.all(Array.from({length:Math.min(4,queue.length)},worker));
   })();
   return()=>c.abort();},[]);
+ useEffect(()=>{let live=true;const queue=beds.filter(b=>plans[b.encounterId as string]?.phase==="ready"&&made[b.encounterId as string]===undefined);
+  const worker=async()=>{for(let b=queue.shift();b&&live;b=queue.shift()){const id=b.encounterId as string,m=await checksMadeToday(b.patientId as string,id,plans[id],zone).catch(()=>null);if(live)setMade(x=>({...x,[id]:m}));}};
+  void Promise.all(Array.from({length:4},worker));
+  return()=>{live=false;};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[beds,plans]);
+ const reading=beds.some(b=>{const p=plans[b.encounterId as string];return !p||(p.phase==="ready"&&made[b.encounterId as string]===undefined);});
  const who=usePatientIdentities(beds.map(b=>b.patientId as string));
  const wardName=ward?(ward.name||ward.ward):"";
  const line=(b:Bed)=>{const p=plans[b.encounterId as string];
   if(!p)return "…";
   if(p.phase!=="ready")return t.stillToCheck.replace("{c}",t.unread);
-  const checks=toCheckToday(p).map(c=>w["check_"+c.kind]).filter(Boolean);
+  const done=made[b.encounterId as string];if(done===undefined)return "…";
+  const checks=toCheckToday(p).filter(c=>!done?.has(c.kind)).map(c=>w["check_"+c.kind]).filter(Boolean);
   const orders=ordersOf(p).map(o=>o.reason).filter((x):x is string=>!!x);
   return [t.stillToCheck.replace("{c}",checks.length?checks.join(", "):t.nothing),...orders].join(" · ");};
  const people=staff.entries.filter(e=>e.userRef);
@@ -120,6 +133,6 @@ export function NurseHandoverRound({lang}:{lang:Lang}){
    <label htmlFor="ho-round-add"><span><Pencil aria-hidden="true"/>{t.add}</span><input id="ho-round-add" value={extra} maxLength={1000} onChange={e=>setExtra(e.target.value)}/></label>
   </div>
   {msg&&<p className={d2.quiet} role="status" aria-live="polite" data-ho-round-msg="">{msg}</p>}
-  <div className={d2.roundSend}><button type="button" className="button-primary" onClick={()=>void send()} disabled={busy||phase!=="ready"} aria-busy={busy||undefined} data-ho-round-send=""><Send aria-hidden="true"/>{busy?t.sending:t.send}</button></div>
+  <div className={d2.roundSend}><button type="button" className="button-primary" onClick={()=>void send()} disabled={busy||reading||phase!=="ready"} aria-busy={busy||undefined} data-ho-round-send=""><Send aria-hidden="true"/>{busy?t.sending:t.send}</button></div>
  </section>;
 }

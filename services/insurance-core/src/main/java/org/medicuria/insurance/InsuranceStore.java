@@ -534,13 +534,38 @@ public class InsuranceStore{
    event(a,key,"AUTHORIZATION",authId,"DRAFT","SUBMITTED",v,"submit");return ok(200,authId,"SUBMITTED",v);
   });
  }
+ // ---------------------------------------------------------------- who records the insurer's answer (setting insurer_answer_recorder)
+ /** The two jobs' rights. The officer's right counts only while the hospital's setting names the insurance officer. */
+ static final String ANSWER_MANAGER="m20:auth_record",ANSWER_OFFICER="m20:auth_record_officer",ANSWER_KEY="insurer_answer_recorder";
+ /** The choices: the job, or both. */
+ static final List<String> ANSWER_CHOICES=List.of("FINANCE_MANAGER","INSURANCE_OFFICER","EITHER");
+ /** The setting in force: the newest approved change, else the finance manager, as before. Call inside the scoped transaction that uses it. */
+ String answerRule(Actor a){
+  var r=jdbc.queryForList("SELECT text_value FROM medicuria_insurance.register_setting_changes WHERE cell_id=? AND facility_id=? AND setting_key=? AND status='APPROVED' "+
+   "ORDER BY decided_at DESC LIMIT 1",String.class,a.cell(),a.facility(),ANSWER_KEY);
+  return r.isEmpty()?ANSWER_CHOICES.getFirst():r.getFirst();
+ }
+ /** The job for which this person may record an answer under a rule, or null. It is stamped on the row, and the database checks it again. */
+ static String answerSide(Set<String> rights,String rule){
+  if(rights.contains(ANSWER_MANAGER)&&!"INSURANCE_OFFICER".equals(rule))return "FINANCE_MANAGER";
+  if(rights.contains(ANSWER_OFFICER)&&!"FINANCE_MANAGER".equals(rule))return "INSURANCE_OFFICER";
+  return null;
+ }
+ /** Refuses a person with neither right, and a person whose job the hospital did not choose. */
+ String requireAnswerSide(Actor a){
+  mayAnswer(a);
+  String side=answerSide(a.permissions(),answerRule(a));
+  if(side==null)throw new Problem("answer_recorder_other_job");
+  return side;
+ }
+ private static void mayAnswer(Actor a){if(!a.permissions().contains(ANSWER_OFFICER))a.require(ANSWER_MANAGER);}
  /**
-  * Records the insurer's answer with its reference and document fingerprint. Needs m20:auth_record. An approval needs an amount and an end date in the
+  * Records the insurer's answer with its reference and document fingerprint. Needs the right of the job the hospital chose. An approval needs an amount and an end date in the
   * future; a refusal needs its reason code.
   */
  public Reply recordAuthorizationDecision(Actor a,UUID key,UUID authId,long expected,String outcome,String decisionRef,String decisionSha,
    Long approvedMinor,Integer limitUnits,String denialReason,Instant validUntil){
-  a.require("m20:auth_record");
+  mayAnswer(a);
   if(outcome==null||!List.of("APPROVED","DENIED").contains(outcome))throw new Problem("invalid_decision");
   req(decisionRef,120,"invalid_decision_ref");hash(decisionSha);
   if("APPROVED".equals(outcome)){money(approvedMinor);if(limitUnits!=null&&limitUnits<0)throw new Problem("invalid_request");
@@ -551,21 +576,23 @@ public class InsuranceStore{
   return command(a,key,"authorization.decide",payload,()->{
    var au=lock(a,"authorizations",id(authId));expect(au,expected);
    if(!"SUBMITTED".equals(au.get("status")))throw new Problem("invalid_transition");
+   String side=requireAnswerSide(a);
    // The payer's decision is recorded by someone who neither drafted nor submitted the request.
    if(a.id().equals(au.get("submitted_by"))||a.id().equals(au.get("created_by")))throw new Problem("independent_checker_required");
    long v=expected+1;
-   jdbc.update("UPDATE medicuria_insurance.authorizations SET status=?,version=?,decided_by=?,decided_at=clock_timestamp(),decision_ref=?,decision_sha256=?,approved_minor=?,limit_units=?,denial_reason_code=?,valid_until=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
-    outcome,v,a.id(),decisionRef,decisionSha,"APPROVED".equals(outcome)?approvedMinor:null,"APPROVED".equals(outcome)?limitUnits:null,
+   jdbc.update("UPDATE medicuria_insurance.authorizations SET status=?,version=?,decided_by=?,answered_as=?,decided_at=clock_timestamp(),decision_ref=?,decision_sha256=?,approved_minor=?,limit_units=?,denial_reason_code=?,valid_until=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
+    outcome,v,a.id(),side,decisionRef,decisionSha,"APPROVED".equals(outcome)?approvedMinor:null,"APPROVED".equals(outcome)?limitUnits:null,
     "DENIED".equals(outcome)?denialReason:null,"APPROVED".equals(outcome)?Timestamp.from(validUntil):null,authId,a.cell(),a.facility());
    event(a,key,"AUTHORIZATION",authId,"SUBMITTED",outcome,v,outcome.toLowerCase());return ok(200,authId,outcome,v);
   });
  }
  /** action: cancel (DRAFT or APPROVED) or expire (APPROVED past valid_until; the clock decides, the caller cannot force it). */
  public Reply closeAuthorization(Actor a,UUID key,UUID authId,long expected,String action){
-  a.require(action.equals("expire")?"m20:auth_record":"m20:cancel");
+  if(action.equals("expire"))mayAnswer(a);else a.require("m20:cancel");
   if(!List.of("cancel","expire").contains(action))throw new Problem("invalid_request");
   return command(a,key,"authorization."+action,Map.of("id",id(authId),"v",expected),()->{
    var au=lock(a,"authorizations",authId);expect(au,expected);
+   if(action.equals("expire"))requireAnswerSide(a);
    String from=(String)au.get("status");
    String to=action.equals("expire")?"EXPIRED":"CANCELLED";
    boolean legal=action.equals("expire")?"APPROVED".equals(from):("DRAFT".equals(from)||"APPROVED".equals(from));

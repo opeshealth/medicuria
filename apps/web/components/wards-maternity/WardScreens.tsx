@@ -8,6 +8,7 @@ import {ORDER_WORD,word} from "./ward-words";
 import {ArrowLeftRight,ChartColumn,Check,ClipboardList,FileText,FlaskConical,Package,Play,Printer,Plus,Users} from "lucide-react";
 import {BedMark} from "../ui/BedMark";
 import {useEffect,useState} from "react";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {Card,Empty,Head,SearchBox,Table} from "../drawn-work/DrawnWork";
 import {bff} from "../../lib/clinical-bff";
 import {parseOrderSearch} from "../../lib/dashboards/order-search";
@@ -78,7 +79,8 @@ export function WardNotes({l}:{l:"en"|"fr"}){
  const [cmd]=useState(()=>new Map<string,string>());const staff=useStaffNames();
  useEffect(()=>{const on=()=>setTurn(x=>x+1);window.addEventListener(HANDOVER_CHANGED,on);return()=>window.removeEventListener(HANDOVER_CHANGED,on);},[]);
  useEffect(()=>{let live=true;void nursingCall("GET","handover-notes",undefined,"scope=unit&limit=100").then(r=>{if(!live)return;
-  setNotes(r.ok&&Array.isArray(r.data.notes)?(r.data.notes as WardNote[]).filter(x=>typeof x?.noteId==="string"&&typeof x.body==="string"):!r.ok&&(r.status===401||r.status===403)?"denied":"failed");});return()=>{live=false;};},[turn]);
+  setNotes(o=>r.ok&&Array.isArray(r.data.notes)?(r.data.notes as WardNote[]).filter(x=>typeof x?.noteId==="string"&&typeof x.body==="string"):Array.isArray(o)?o:!r.ok&&(r.status===401||r.status===403)?"denied":"failed");});return()=>{live=false;};},[turn]);
+ useAutoRefresh(()=>setTurn(x=>x+1),!busy);
  const list=Array.isArray(notes)?notes:[];const shown=list.find(x=>x.noteId===open)??list.find(x=>x.status==="OPEN")??list[0];
  const wardOf=(b:string)=>{const i=b.indexOf(": ");return i>0&&i<=60?b.slice(0,i):"—";};
  const state=(s:string)=>s==="ACKNOWLEDGED"?tw(l,["Accepted","Acceptée"]):tw(l,["To accept","À accepter"]);
@@ -118,10 +120,11 @@ function HandoverDetail({l}:{l:"en"|"fr"}){
    const r=await fetch("/api/nursing/proxy/handovers?scope=unit&limit=100",{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error"});
    const j=r.status===200?await r.json().catch(()=>null):null;
    const rows=Array.isArray(j?.handovers)?j.handovers:Array.isArray(j?.data?.handovers)?j.data.handovers:null;
-   if(live)setList(rows?rows.filter((h:Ho)=>typeof h?.handoverId==="string"):"off");
-  }catch{if(live)setList("off");}})();
+   if(live)setList(o=>rows?rows.filter((h:Ho)=>typeof h?.handoverId==="string"):Array.isArray(o)?o:"off");
+  }catch{if(live)setList(o=>Array.isArray(o)?o:"off");}})();
   return()=>{live=false;};
  },[turn]);
+ useAutoRefresh(()=>setTurn(x=>x+1),!busy);
  const items=Array.isArray(list)?list:[];
  const [open,setOpen]=useState<string|null>(null);
  const shown=handoverShown(items,open);
@@ -174,9 +177,10 @@ const ORDER_COLS:[string,string][]=[["Patient record","Dossier"],["Kind","Type"]
 function WardOrders({l}:{l:"en"|"fr"}){
  type Row={key:string;what:string;where:string;state:string;patientId:string;bed:string;at:string};
  const [rows,setRows]=useState<Row[]|null>(null);const [notes,setNotes]=useState<string[]>([]);
+ const [turn,setTurn]=useState(0);useAutoRefresh(()=>setTurn(x=>x+1),rows!==null,120_000);
  useEffect(()=>{let live=true;void (async()=>{
   const pts=await wardPatients();
-  if(!pts){if(live){setRows([]);setNotes([tw(l,["The ward boards could not be read for your role.","Les tableaux des services n’ont pas pu être lus pour votre rôle."])]);}return;}
+  if(!pts){if(live){setRows(o=>o??[]);setNotes([tw(l,["The ward boards could not be read for your role.","Les tableaux des services n’ont pas pu être lus pour votre rôle."])]);}return;}
   const out:Row[]=[];const miss=new Set<string>();
   const seesBlood=mayRead("bloodRequests");
   if(!seesBlood)miss.add(tw(l,["Blood requests are not shown to your job. The blood bank and the doctor follow them.","Les demandes de sang ne sont pas montrées à votre poste. La banque de sang et le médecin les suivent."]));
@@ -198,7 +202,7 @@ function WardOrders({l}:{l:"en"|"fr"}){
   await Promise.all(Array.from({length:Math.min(4,queue.length)},async()=>{for(let p=queue.shift();p;p=queue.shift())await onePatient(p);}));
   out.sort((a,b)=>b.at.localeCompare(a.at));
   if(live){setRows(out);setNotes([...miss]);}
- })();return()=>{live=false;};},[l]);
+ })();return()=>{live=false;};},[l,turn]);
  const who=usePatientIdentities((rows??[]).map(r=>r.patientId));
  return <>
   <Head variant="stock" icon={FlaskConical} title={w14(l,"Tests, imaging and blood")} sub={tw(l,["Ordered from the ward and followed to the result.","Demandés du service, suivis au résultat."])}/>
@@ -272,14 +276,16 @@ function WardInpatients({l}:{l:"en"|"fr"}){
  type Bd={bed:string;status:string;patientId?:string|null;encounterId?:string|null;meta?:{iso?:string;acuity?:string}|null};
  type R={key:string;bed:string;patientId:string;encounterId:string|null;alerts:string[];status:string};
  const [rows,setRows]=useState<R[]|"failed"|null>(null);const [q,setQ]=useState("");
+ const [turn,setTurn]=useState(0);useAutoRefresh(()=>setTurn(x=>x+1),rows!==null);
+ const failed=()=>setRows(o=>Array.isArray(o)?o:"failed"); // a failed read keeps the beds shown
  useEffect(()=>{let live=true;void (async()=>{
   const occ=await bff<{wards?:{wardId:string;name:string}[]}>("beds","GET","occupancy");
-  if(!occ.ok||!Array.isArray(occ.data?.wards)){if(live)setRows("failed");return;}
+  if(!occ.ok||!Array.isArray(occ.data?.wards)){if(live)failed();return;}
   const out:R[]=[];
   const ISO:Record<string,[string,string]>={CONTACT:["Contact isolation","Isolement contact"],DROPLET:["Droplet isolation","Isolement gouttelettes"],AIRBORNE:["Airborne isolation","Isolement air"]};
   const wards=occ.data.wards.slice(0,50),boards=await readBoards(wards.map(w=>w.wardId.toLowerCase()),id=>bff<{beds?:Bd[]}>("beds","GET","board/"+id));
   for(const [i,w] of wards.entries()){
-   const beds=boards[i];if(!beds){if(live)setRows("failed");return;}
+   const beds=boards[i];if(!beds){if(live)failed();return;}
    for(const x of beds)if(x.patientId){
     const al:string[]=[];
     if(x.meta?.iso&&x.meta.iso!=="NONE")al.push(tw(l,ISO[x.meta.iso]??[x.meta.iso,x.meta.iso]));
@@ -288,7 +294,7 @@ function WardInpatients({l}:{l:"en"|"fr"}){
    }
   }
   if(live)setRows(out);
- })();return()=>{live=false;};},[l]);
+ })();return()=>{live=false;};},[l,turn]);
  const list=Array.isArray(rows)?rows:[];
  const who=usePatientIdentities(list.map(r=>r.patientId));
  // HAZ-24: two inpatients of the same name are both marked, also when a search shows only one of them.

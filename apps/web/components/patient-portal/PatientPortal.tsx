@@ -56,7 +56,9 @@ type CodeOptions={phase:import("./portal-core").Phase;code:string;data:string[]|
 
 /** One list of configured codes for a form. A failed read is said as a failure; only a successful empty read says nothing is configured. */
 function CodeSelect({c,label,options,value,onChange,error,empty}:{c:Ctx;label:string;options:CodeOptions;value:string;onChange:(v:string)=>void;error?:string;empty:string}){
- const rows=Array.isArray(options.data)?options.data:[];
+ const rows=Array.isArray(options.data)?options.data:[],only=rows.length===1?rows[0]:"";
+ // A list with one answer is not a question: it is already chosen.
+ useEffect(()=>{if(only&&!value)onChange(only);},[only,value]);// eslint-disable-line react-hooks/exhaustive-deps
  return <>
   <FormField label={label} required error={error}>
    <select value={value} required disabled={options.phase!=="ready"} onChange={e=>onChange(e.target.value)}>
@@ -79,6 +81,9 @@ function FormDialog({c,open,onClose,title,icon,dirty,children}:{c:Ctx;open:boole
  </InFrontDialog>;
 }
 const reasonOk=(v:string)=>v.trim().length>=3;
+
+/** Asks a page of the portal to open its form for a new entry at once. */
+const NEW_FORM="new";
 
 /* ---------- S01 ---------- */
 type Home={subject:string|null;proxySubjects?:ProxySubject[];sections:Record<string,{allowed:boolean;count?:number;reason?:string}>};
@@ -111,7 +116,10 @@ function S01({c}:{c:Ctx}){
    <div className="greet"><span>{x.welcome}</span><b id="pp-summary">{c.role==="proxy"?x.roleProxy:x.roleName}</b><span>{t.summary}</span></div>
    {first?<Btn primary icon="player-play" label={x.nextItem} onClick={()=>c.go(first.screen,first.item)}/>:<Btn primary icon="player-play" label={screenName("S04",c.lang)} onClick={()=>c.go("S04")}/>}
    <Btn icon="home" label={screenName("care",c.lang)} onClick={()=>c.go("care")}/>
+   {/* The three things patients come for: a booking form, the results, a message form. One press opens each. */}
+   <Btn icon="calendar-plus" label={x.askSlot} onClick={()=>c.go("S03",NEW_FORM)}/>
    <Btn icon="file-text" label={screenName("S02",c.lang)} onClick={()=>c.go("S02")}/>
+   <Btn icon="messages" label={x.write} onClick={()=>c.go("S05",NEW_FORM)}/>
   </div>
   <QueueCallBanner lang={c.lang} subject={c.subject}/>
   <StateView phase={h.phase} code={h.code} t={t} onRetry={()=>void h.reload()}/>
@@ -236,7 +244,7 @@ function SlotResults({rows,lang,zone,selectedStart,onSelect}:{rows:unknown;lang:
 function S03({c}:{c:Ctx}){
  const {t,x,lang}=c;
  const split=(iso:string|null|undefined)=>{const v=iso?isoToFacilityInput(iso):"";return v?v.split("T"):["",""];};
- const [open,setOpen]=useState(()=>!!c.reschedule);
+ const [open,setOpen]=useState(()=>!!c.reschedule||c.takeKey("S03")===NEW_FORM);
  const [f,setF]=useState(()=>({service:c.reschedule?.serviceCode??"",day:"",from:"",to:"",location:c.reschedule?.locationRef??""}));
  const [selectedSlotIso,setSelectedSlotIso]=useState("");
  const [slots,setSlots]=useState<{phase:import("./portal-core").Phase;code:string;rows:unknown}|null>(null);
@@ -244,7 +252,9 @@ function S03({c}:{c:Ctx}){
  const services=useLoad<string[]>("appointments/services",c.subject);
  const list=useLoad<Appt[]>("appointments",c.subject);
  useAutoRefresh(()=>list.reload(true));
- const saved=usePortalDraft(c,Object.values(f).some(Boolean));
+ // The service alone is no work to lose: it is often the only one and chosen for the person.
+ const begun=Object.entries(f).some(([k,v])=>k!=="service"&&!!v);
+ const saved=usePortalDraft(c,begun);
  useEffect(()=>{
   if(!c.reschedule)return;
   setOpen(true);setF(v=>({...v,service:c.reschedule?.serviceCode??v.service,location:c.reschedule?.locationRef??v.location}));
@@ -282,11 +292,11 @@ function S03({c}:{c:Ctx}){
   <StateView phase={list.phase} code={list.code} t={t} onRetry={()=>void list.reload()}/>
   {list.phase==="ready"&&<ListCard rows={requests} rowKey={a=>a.id} text={a=>humanize(a.serviceCode)+" "+statusWord(a.status,lang)} chipOf={a=>({key:a.status,label:statusWord(a.status,lang)})}
    tableLabel={x.bookingList} exportName="booking-requests" emptyText={w.requestsEmpty} t={{all:x.all,search:x.search,sort:x.sort,asListed:x.asListed,byName:x.byName,nothing:x.nothing,export:x.export,printList:x.printList}}
-   plain={a=>[humanize(a.serviceCode),dayTime(a.windowStart??a.startsAt,lang,c.zone).day,dayTime(a.windowStart??a.startsAt,lang,c.zone).time,statusWord(a.status,lang)]}
+   plain={a=>[humanize(a.serviceCode),dayTime(a.startsAt??a.windowStart,lang,c.zone).day,dayTime(a.startsAt??a.windowStart,lang,c.zone).time,statusWord(a.status,lang)]}
    onPrint={(columns,rows)=>c.print({title:screenName("S03",lang),table:{columns,rows}})}
-   columns={[{label:x.apptService,render:a=><b>{humanize(a.serviceCode)}</b>},{label:x.day,render:a=>dayTime(a.windowStart??a.startsAt,lang,c.zone).day},{label:x.time,render:a=>dayTime(a.windowStart??a.startsAt,lang,c.zone).time},
+   columns={[{label:x.apptService,render:a=><b>{humanize(a.serviceCode)}</b>},{label:x.day,render:a=>dayTime(a.startsAt??a.windowStart,lang,c.zone).day},{label:x.time,render:a=>dayTime(a.startsAt??a.windowStart,lang,c.zone).time},
     {label:x.state,render:a=><Pill tone={toneOfStatus(a.status)}>{statusWord(a.status,lang)}</Pill>},{label:"",render:a=><Btn label={x.open} icon="eye" onClick={()=>c.go("S04",a.id)}/>}]}/>}
-  <FormDialog c={c} open={open} onClose={close} title={x.askSlot} icon={CalendarDays} dirty={Object.values(f).some(Boolean)}>
+  <FormDialog c={c} open={open} onClose={close} title={x.askSlot} icon={CalendarDays} dirty={begun}>
    {c.reschedule&&<div role="status" className="cx-note"><Ico name="info"/><span>{t.appointments}: <strong>{humanize(c.reschedule.serviceCode)}</strong>{c.reschedule.startsAt?" · "+portalTime(c.reschedule.startsAt,lang,c.zone):""}</span></div>}
    <DrawnForm okLabel={x.save} busy={c.busy} disabled={c.offline} onSubmit={()=>void submit()} intro={c.zone?t.zoneNote.replace("{zone}",c.zone):t.zoneUnset}>
     <CodeSelect c={c} label={x.service} options={services} value={f.service} onChange={set("service")} error={errors.service} empty={t.noServices}/>
@@ -378,7 +388,7 @@ type ThreadDetail={id:string;teamCode:string;subjectLine:string;status:string;me
 function S05({c,compose}:{c:Ctx;compose?:boolean}){
  const {t,x,lang}=c;const w=WORDS[lang];const list=useLoad<Thread[]>("threads",c.subject);
  const [sel,setSel]=useState(()=>c.takeKey("S05"));const [text,setText]=useState("");usePortalDraft(c,!!text);
- const [writing,setWriting]=useState(!!compose),[replying,setReplying]=useState(false);
+ const [writing,setWriting]=useState(()=>!!compose||c.takeKey("S05")===NEW_FORM),[replying,setReplying]=useState(false);
  const detail=useLoad<ThreadDetail>("threads/"+(sel||"none"),c.subject,{},!!sel&&UUID.test(sel));
  const reloadAll=()=>{void list.reload(true);void detail.reload(true);};
  useAutoRefresh(reloadAll);
@@ -432,7 +442,7 @@ function S06({c,onSent,preset}:{c:Ctx;onSent:()=>void;preset?:{teamHint:RegExp;s
  // "Ask about this bill" (drawing 20, bills): the question goes to the cashier team as a portal message; the team list is the hospital's own.
  useEffect(()=>{if(!preset||f.team||!Array.isArray(teams.data))return;const hit=teams.data.find(code=>preset.teamHint.test(code));if(hit)setF(y=>({...y,team:hit}));// eslint-disable-next-line react-hooks/exhaustive-deps
  },[teams.data]);
- const saved=usePortalDraft(c,Object.values(f).some(Boolean));
+ const saved=usePortalDraft(c,Object.entries(f).some(([k,v])=>k!=="team"&&!!v));
  const set=(k:keyof typeof f)=>(v:string)=>setF(y=>({...y,[k]:v}));
  return <DrawnForm okLabel={x.save} okIcon="send" busy={c.busy} disabled={c.offline} intro={t.emergency} onSubmit={async()=>{
   const refs=csv(f.attach),bad:Errors={};

@@ -37,7 +37,7 @@ class GovernancePgIntegrationTest {
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_content_runtime') THEN CREATE ROLE medicuria_content_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'm30-ci-only'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_content CASCADE");
   try(Connection c=ads.getConnection();Statement s=c.createStatement()){
-   for(String f:List.of("V001__m30_clinical_content.sql","V002__m30_retirement.sql","V004__m30_clinical_governance.sql","V562__m30_rule_package_approval_setting.sql"))s.execute(Files.readString(Path.of("db","migration",f)));
+   for(String f:List.of("V001__m30_clinical_content.sql","V002__m30_retirement.sql","V004__m30_clinical_governance.sql","V562__m30_rule_package_approval_setting.sql","V563__m30_who_decides_clinical_governance_reviews.sql"))s.execute(Files.readString(Path.of("db","migration",f)));
   }
   var rds=new DriverManagerDataSource(url,"medicuria_content_runtime","m30-ci-only");runtime=new JdbcTemplate(rds);
   svc=new GovernanceService(new Db(runtime,JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_content_runtime"));
@@ -89,6 +89,29 @@ class GovernancePgIntegrationTest {
   svc.decide(reviewer,k(),next,dec(changed,false));assertEquals("REJECTED",m12().get("review"));
   assertTrue(admin.queryForObject("SELECT count(*) FROM medicuria_content.audit_events WHERE aggregate_type LIKE 'GOVERNANCE%'",Integer.class)>=7);
   assertEquals(admin.queryForObject("SELECT count(*) FROM medicuria_content.audit_events",Integer.class),admin.queryForObject("SELECT count(*) FROM medicuria_content.outbox",Integer.class));
+ }
+ /** V563: the hospital chooses who decides. The default is the medical director; the hospital director's right counts only when chosen. */
+ @Test void theHospitalChoosesWhoDecidesAndNobodyChoosesThemselves(){
+  Actor director=a(UUID.randomUUID(),Perm.GOV_READ,Perm.GOV_SETTINGS,Perm.COMPETENCY_VERIFY,Perm.GOV_DECIDE_DIRECTOR);
+  Actor administrator=a(UUID.randomUUID(),Perm.GOV_READ,Perm.GOV_SETTINGS),medical=a(reviewerId,Perm.GOV_READ,Perm.GOV_DECIDE,Perm.GOV_REVOKE);
+  UUID s=id(svc.submit(author,k(),sub("1.0",digest)));
+  assertEquals("MEDICAL_DIRECTOR",svc.settings(administrator).get("governanceDecider"));
+  assertEquals(true,svc.settings(medical).get("mayDecide"));assertEquals(false,svc.settings(director).get("mayDecide"));
+  assertEquals("decider_other_job",code(()->svc.decide(director,k(),s,dec(digest,true))));
+  assertEquals("permission_denied",code(()->svc.confirmCompetency(medical,k(),comp(director.id(),"M12"))),"only where the director decides");
+  assertEquals("own_access_forbidden",code(()->svc.putSettings(director,k(),new SettingsRequest(365,100,0,null,"EITHER"))));
+  assertEquals("invalid_governance_decider",code(()->svc.putSettings(administrator,k(),new SettingsRequest(365,100,0,null,"NURSE"))));
+  svc.putSettings(administrator,k(),new SettingsRequest(365,100,0,null,"HOSPITAL_DIRECTOR"));
+  svc.putSettings(administrator,k(),new SettingsRequest(365,90,1,null));
+  assertEquals("HOSPITAL_DIRECTOR",svc.settings(administrator).get("governanceDecider"),"a caller that does not send it keeps it");
+  assertEquals("decider_other_job",code(()->svc.decide(medical,k(),s,dec(digest,true))));
+  assertEquals("approver_must_be_independent",code(()->svc.confirmCompetency(director,k(),comp(director.id(),"M12"))));
+  svc.confirmCompetency(medical,k(),comp(director.id(),"M12"));
+  svc.decide(director,k(),s,dec(digest,true));
+  assertEquals("HOSPITAL_DIRECTOR",admin.queryForObject("SELECT decided_as FROM medicuria_content.governance_decisions",String.class));
+  // The database refuses a decision made for the job that was not chosen, whatever the service says.
+  assertThrows(DataAccessException.class,()->admin.update("INSERT INTO medicuria_content.governance_decisions(id,cell_id,facility_id,submission_id,competency_id,material_digest,reviewer_id,decision,rationale,evidence_refs,decided_at,decided_as)"
+   +" SELECT gen_random_uuid(),cell_id,facility_id,submission_id,competency_id,material_digest,reviewer_id,'REJECT',rationale,evidence_refs,decided_at,'MEDICAL_DIRECTOR' FROM medicuria_content.governance_decisions"));
  }
  @Test void expiryRevocationAndALostCompetencyEndAnApproval(){
   UUID c=id(svc.confirmCompetency(registrar,k(),comp(reviewerId,"M12")));

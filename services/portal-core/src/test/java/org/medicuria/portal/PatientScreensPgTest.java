@@ -142,6 +142,25 @@ class PatientScreensPgTest {
   assertEquals("CANCELLED",body(ps.cancelAppointment(sess(patientAcct),k,null,id,new Cancel(2,"CHANGED_MIND"))).get("status"));
   assertEquals(List.of(List.of(PATIENT,booking),List.of(PATIENT,booking)),asked);
  }
+ /** The desk moves, then cancels: the patient reads the new date, then "cancelled". The same change again writes nothing. */
+ @Test void aBookingChangedAtTheDeskReachesThePatientOnce()throws Exception{
+  UUID booking=UUID.randomUUID(),id=rid(apptRequest(Instant.now().plusSeconds(60),Instant.now().plusSeconds(7200)));
+  Instant opens=Instant.now().plusSeconds(1800);
+  ps.decide(who(B),key(),id,confirm(1,booking.toString(),opens,Instant.now().plusSeconds(7200)));
+  Instant was=admin.queryForObject("SELECT starts_at FROM medicuria_portal.appointment_requests WHERE id=?",Timestamp.class,id).toInstant(),to=was.plusSeconds(86400),old=Instant.now().minusSeconds(600);
+  List<BookingChanges.Change> feed=new ArrayList<>();
+  var worker=new BookingChanges(store,new JdbcTemplate(runtime),Clock.systemUTC(),(c,f)->List.copyOf(feed),CELL,FAC);
+  feed.add(new BookingChanges.Change(key(),booking,STRANGER,false,to,old));assertEquals(0,worker.runOnce(),"another patient's booking changes nothing");
+  feed.set(0,new BookingChanges.Change(key(),booking,PATIENT,false,to,old));
+  assertEquals(1,worker.runOnce());assertEquals(0,worker.runOnce());
+  var row=admin.queryForMap("SELECT starts_at,checkin_opens_at,version,status FROM medicuria_portal.appointment_requests WHERE id=?",id);
+  assertEquals(to,((Timestamp)row.get("starts_at")).toInstant());assertEquals(3L,row.get("version"));assertEquals("CONFIRMED",row.get("status"));
+  assertEquals(86400,Math.round((((Timestamp)row.get("checkin_opens_at")).getTime()-opens.toEpochMilli())/1000d),"the check-in moves with the visit");
+  feed.set(0,new BookingChanges.Change(key(),booking,PATIENT,true,to,Instant.now()));assertEquals(0,worker.runOnce(),"a fresh cancellation may be the patient's own");
+  feed.set(0,new BookingChanges.Change(key(),booking,PATIENT,true,to,old));assertEquals(1,worker.runOnce());assertEquals(0,worker.runOnce());
+  assertEquals("CANCELLED",ps.appointment(sess(patientAcct),null,id).get("status"));
+  assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_portal.outbox WHERE aggregate_id=? AND event_type LIKE 'm18.appointment.BOOKING_%'",Long.class,id));
+ }
  @Test void appointmentLifecycleAndCheckIn(){
   assertEquals("service_not_configured",code(()->ps.requestAppointment(sess(patientAcct),key(),
    new Appointment(null,"UNKNOWN_SERVICE",null,Instant.now().plusSeconds(60),Instant.now().plusSeconds(3600),null))));

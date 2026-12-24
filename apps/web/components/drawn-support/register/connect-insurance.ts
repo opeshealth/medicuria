@@ -10,13 +10,16 @@ import {b,day,first,phaseOf,short,str,upper} from "./connect-util";
 import type {ActFn,ActResult,Bi,Choices,Connector,Connectors,Field,Input,ReadResult,RegRow} from "./types";
 import {amountOf,withCases,type CaseIO} from "./connect-cases";
 import {linkedPatient,withPatient} from "./patient-lookup";
+import {billOf,claimFields,coverOf,eligibilityFields,inForce,notFollowed,unpaidPart} from "./known-values";
+import {currencyCodeNow} from "../../../lib/facility-currency";
+import {facilityToday} from "../../../lib/facility-profile";
 
 const base="/workforce/insurance";
 const WHY:Bi=b("this step records a payer decision, adjudication or appeal with a document fingerprint, codes and amounts that the drawn form does not carry. Use the working screen.",
  "cette étape enregistre une décision du payeur, une adjudication ou un recours avec l’empreinte d’un document, des codes et des montants que le formulaire dessiné ne porte pas. Utilisez l’écran de travail.");
 const NO_CREATE:Bi=b("the service creates this record from a registered patient, a registered payer and coded services; typed names and numbers are not enough.",
  "le service crée ce dossier à partir d’un patient enregistré, d’un payeur enregistré et de services codés ; des noms et numéros saisis ne suffisent pas.");
-type Ctx={payers:Record<string,string>};
+type Ctx={payers:Record<string,string>;/** The names of the insurers in use, to choose from. */active?:string[]};
 const payerName=(c:Ctx,id:unknown)=>c.payers[str(id)]||(str(id)?short(id):"");
 const money=(minor:unknown,cur:unknown)=>{const n=Number(minor);return Number.isFinite(n)&&str(minor)!==""?n.toLocaleString("fr-FR").replace(/\u202f/g," ")+(str(cur)?" "+str(cur):""):"";};
 
@@ -24,7 +27,10 @@ async function load(route:string,map:(r:Row,c:Ctx)=>RegRow|null):Promise<ReadRes
  const [list,payers]=await Promise.all([api<Row[]>("GET",route,{query:{limit:100}}),api<Row[]>("GET","payers",{query:{limit:100}})]);
  if(!list.ok)return {phase:phaseOf(list.status,list.error)};
  const c:Ctx={payers:{}};
- if(payers.ok&&Array.isArray(payers.data))for(const p of payers.data)c.payers[str(p.id)]=first(p,["name","display_name","payer_name","code"]);
+ if(payers.ok&&Array.isArray(payers.data)){
+  for(const p of payers.data)c.payers[str(p.id)]=first(p,["name","display_name","payer_name","code"]);
+  c.active=payers.data.filter(p=>upper(p.status)==="ACTIVE").map(p=>c.payers[str(p.id)]).filter(Boolean);
+ }
  return {phase:"ready",rows:(Array.isArray(list.data)?list.data:[]).filter(r=>r.source!=="REGISTER").map(r=>map(r,c)).filter((x):x is RegRow=>!!x),ctx:c};
 }
 const base_=(r:Row,st:string,v:Record<string,string>,at?:unknown):RegRow=>({id:short(r.id),key:str(r.id),st,version:Number(r.version)||undefined,raw:r,patientRef:str(r.patient_ref)||undefined,at:str(at)||str(r.updated_at)||str(r.created_at)||null,v,log:[]});
@@ -124,6 +130,62 @@ const PAID:Field={k:"paid",l:b("Amount paid by the insurer","Montant payé par l
 const paidNote=(step:string,input:Input)=>step==="a1"&&str(input.paid).trim()?str(input.paid).trim().slice(0,40)+" · "+str(input.why).trim():null;
 const moneyPlace=async():Promise<[Bi,Bi][]>=>[[b("Insurer's money","Argent de l’assureur"),
  b("Not settled by this record. The billing office settles the insurer's share on the invoice.","Non réglé par ce dossier. Le bureau de facturation règle la part de l’assureur sur la facture.")]];
+/** The insurer is chosen from the hospital's own list; the only one in use is already written. */
+const payerChoices=(conn:Connector):Connector=>({...conn,read:async()=>{
+ const r=await conn.read!();
+ if(r.phase!=="ready")return r;
+ const c=(r.ctx??{}) as Partial<Ctx>,active=c.active;
+ const choices:Choices={f1:{list:active?active.map(n=>({v:n,l:b(n,n)})):null,
+  other:b("This insurer is not in use at the hospital: the record will not be joined to an insurer.","Cet assureur n’est pas en service à l’hôpital : le dossier ne sera pas lié à un assureur."),
+  unread:b("The insurers could not be read. Write the name carefully.","Les assureurs n’ont pas pu être lus. Écrivez le nom avec soin.")}};
+ return {...r,ctx:{...c,choices,start:active?.length===1?{f1:active[0]}:{}}};
+}});
+const coversOf=async(patient:string)=>{const r=await api<Row[]>("GET","coverages",{query:{limit:100,patientRef:patient}});return r.ok&&Array.isArray(r.data)?r.data:[];};
+/** The patient's bill, for a claim. Only the person's own right to read bills gives it; without it the form is filled in by hand as before. */
+async function patientBill(patient:string):Promise<Record<string,unknown>|null>{
+ const get=async(path:string)=>{
+  try{const res=await fetch("/api/billing-and-cashier/proxy/"+path,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});return res.ok?await res.json() as unknown:null;}catch{return null;}
+ };
+ const list=await get("accounts?limit=200"),bill=billOf(Array.isArray(list)?list as Record<string,unknown>[]:[],patient);
+ return bill?await get("accounts/"+encodeURIComponent(str(bill.accountId))) as Record<string,unknown>|null:null;
+}
+const decimals=()=>{const c=currencyCodeNow()?.trim().toUpperCase()??"";return /^[A-Z]{3}$/.test(c)?{currency:c,digits:new Intl.NumberFormat("en",{style:"currency",currency:c}).resolvedOptions().maximumFractionDigits??0}:null;};
+const eligibilityKnown=async(patient:string)=>eligibilityFields(coverOf(await coversOf(patient),facilityToday()));
+/** Only a cover in force names the insurer to ask or to bill. */
+const coverNow=(covers:Row[])=>{const now=inForce(covers,facilityToday());return now.length===1?coverOf(now,facilityToday()):null;};
+const preauthKnown=async(patient:string):Promise<Record<string,string>>=>{const c=coverNow(await coversOf(patient));return c?.payer?{f1:c.payer}:{};};
+const claimKnown=async(patient:string)=>{
+ const [covers,auths,bill]=await Promise.all([coversOf(patient),api<Row[]>("GET","authorizations",{query:{limit:100}}),patientBill(patient)]),m=decimals();
+ const approvals=auths.ok&&Array.isArray(auths.data)?auths.data.filter(a=>upper(a.status)==="APPROVED"&&str(a.patient_ref).toLowerCase()===patient.toLowerCase()):[];
+ return claimFields({cover:coverNow(covers),bill:m?bill:null,approvals,digits:m?.digits??0,currency:m?.currency??""});
+};
+const waitingRow=(c:Row,st:string,v:Record<string,string>,mark:Bi):RegRow=>({id:short(c.id),key:str(c.id),st,raw:c,at:str(c.updated_at)||null,log:[],patientRef:str(c.patient_ref)||undefined,v,mark});
+const listOf=(r:{ok:boolean;data?:unknown})=>r.ok&&Array.isArray(r.data)?r.data as Row[]:null;
+/** Claims approved for sending that no submission follows yet stand first: "Record a submission" starts with the claim, the version and today. */
+const claimsToSend=(conn:Connector):Connector=>({...conn,read:async()=>{
+ const [r,claims,sent]=await Promise.all([conn.read!(),io.list("claims"),io.list("submissions")]);
+ const all=listOf(claims),done=listOf(sent);
+ if(r.phase!=="ready"||!all||!done)return r;
+ const rows=(notFollowed(all,"OK",done) as Row[]).map(c=>waitingRow(c,"OK",{f0:short(c.id),f1:"1",f2:"",f3:"",f4:""},b("To send","À envoyer")));
+ return {...r,rows:[...rows,...r.rows],ctx:{...((r.ctx as object|undefined)??{}),fill:Object.fromEntries(rows.map(x=>[x.key,{f0:x.v.f0,f1:"1",f2:facilityToday()}]))}};
+}});
+/** Claims the insurer refused or paid in part, with no appeal yet: "New appeal" starts with the claim and what was not paid, when it is known. */
+const claimsToAppeal=(conn:Connector):Connector=>({...conn,read:async()=>{
+ const [r,claims,sent,asked]=await Promise.all([conn.read!(),io.list("claims"),io.list("submissions"),io.list("appeals")]);
+ const all=listOf(claims),answers=listOf(sent),done=listOf(asked);
+ if(r.phase!=="ready"||!all||!answers||!done)return r;
+ const taken=new Set(done.map(x=>str(x.source_case))),m=decimals(),seen=new Set<string>(),fill:Record<string,Record<string,string>>={},rows:RegRow[]=[];
+ for(const s of answers){
+  const of=str(s.source_case);
+  if(!of||seen.has(of))continue;
+  seen.add(of);   // newest first: the last answer of a claim is the one that counts
+  if(upper(s.status)!=="ALERT"||taken.has(of))continue;
+  const claim=all.find(c=>str(c.id)===of),left=m?unpaidPart(claim,s,m.digits):"";
+  rows.push({...waitingRow({...s,id:of} as Row,"ALERT",{f0:short(of),f1:"",f2:"",f3:left},b("Not appealed yet","Pas encore de recours")),patientRef:str(claim?.patient_ref??s.patient_ref)||undefined});
+  fill[of]={f0:short(of),...(left?{f3:left}:{})};
+ }
+ return {...r,rows:[...rows,...r.rows],ctx:{...((r.ctx as object|undefined)??{}),fill}};
+}});
 /** The claim an answer or an appeal is about is chosen from the claims approved for sending; its number joins the two. */
 const claimChoices=(conn:Connector):Connector=>({...conn,read:async()=>{
  const [r,claims]=await Promise.all([conn.read!(),io.list("claims")]);
@@ -135,10 +197,20 @@ const claimChoices=(conn:Connector):Connector=>({...conn,read:async()=>{
   unread:b("The claims could not be read. Type the number carefully.","Les demandes n’ont pas pu être lues. Saisissez le numéro avec soin.")}};
  return {...r,ctx:{...((r.ctx as object|undefined)??{}),choices}};
 }});
+/** Who records what the insurer answered; the officer who asked is not that person (15-I01). */
+const FINANCE=b("Waiting for the finance manager","En attente du responsable financier");
+/** Who records the insurer's answer is a hospital setting (insurer_answer_recorder). The service decides; the page only offers the step to that job. */
+const ANSWER_WHO:Record<string,Bi>={FINANCE_MANAGER:FINANCE,INSURANCE_OFFICER:b("Waiting for the insurance officer","En attente du chargé d’assurance"),
+ EITHER:b("Waiting for the finance manager or the insurance officer","En attente du responsable financier ou du chargé d’assurance")};
+const askAnswer=async()=>{
+ const r=await api<{mayRecordAnswer?:unknown;settings?:{key:string;value:unknown}[]}>("GET","register-settings");
+ if(!r.ok||typeof r.data?.mayRecordAnswer!=="boolean")return null;
+ return {may:r.data.mayRecordAnswer,who:ANSWER_WHO[str(r.data.settings?.find(s=>s.key==="insurer_answer_recorder")?.value)]??FINANCE};
+};
 export const INSURANCE:Connectors={payers,
- eligibility:withPatient(eligibilityWithCover,"f0"),
- preauth:withPatient({...withCases(preauth,"preauth",io,{amountField:"f4",patient:pf,more:(step,input)=>step==="a1"?limit(input):{}}),actFields:(row,step)=>step==="a1"&&registered(row)?[LIMIT]:[]},"f0"),
- tracking:{...withCases(tracking,"tracking",io,{amountField:"f2",more:(step,input)=>step==="a1"?answer(input):{}}),actFields:(row,step)=>step==="a1"&&registered(row)?ANSWER:[]},
- claims:withPatient(withCases(claims,"claims",io,{amountField:"f5",patient:pf}),"f0"),
- submissions:{...claimChoices(withCases(submissions,"submissions",io,{amountField:"f4",facts:moneyPlace,note:paidNote})),actFields:(row,step)=>step==="a1"&&registered(row)?[PAID]:[]},
- appeals:claimChoices(withCases(appeals,"appeals",io,{amountField:"f3"}))};
+ eligibility:{...withPatient(payerChoices(eligibilityWithCover),"f0"),follow:eligibilityKnown},
+ preauth:{waits:{may:"insurerAnswer",steps:["a1","a2"],who:FINANCE,ask:askAnswer},...withPatient({...payerChoices(withCases(preauth,"preauth",io,{amountField:"f4",patient:pf,more:(step,input)=>step==="a1"?limit(input):{}})),actFields:(row,step)=>step==="a1"&&registered(row)?[LIMIT]:[]},"f0"),plain:["a0"],follow:preauthKnown,start:()=>({f5:facilityToday()})},
+ tracking:{waits:{may:"insurerAnswer",steps:["a0","a1"],create:true,who:FINANCE,ask:askAnswer},...withCases(tracking,"tracking",io,{amountField:"f2",more:(step,input)=>step==="a1"?answer(input):{}}),actFields:(row,step)=>step==="a1"&&registered(row)?ANSWER:[]},
+ claims:{...withPatient(payerChoices(withCases(claims,"claims",io,{amountField:"f5",patient:pf})),"f0"),plain:["a0"],later:["f6"],follow:claimKnown},
+ submissions:{waits:{may:"claimAnswer",steps:["a0","a1"],who:FINANCE},...claimsToSend(claimChoices(withCases(submissions,"submissions",io,{amountField:"f4",facts:moneyPlace,note:paidNote}))),later:["f3","f4"],start:()=>({f1:"1",f2:facilityToday()}),actFields:(row,step)=>step==="a1"&&registered(row)?[PAID]:[]},
+ appeals:{...claimsToAppeal(claimChoices(withCases(appeals,"appeals",io,{amountField:"f3"}))),plain:["a0"]}};

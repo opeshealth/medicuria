@@ -107,6 +107,7 @@ async function M01(page, lang) {
   await reg.locator("[data-reception-id-type]").selectOption("NONE");
   await reg.locator("[data-reception-consent]").selectOption("notpossible");
   const post = awaitResponse(page, r => r.url().includes("/api/registry/proxy/register") && r.request().method() === "POST");
+  // "Save only": this journey proves the record; the visit has its own journey.
   await reg.locator("[data-reception-save-patient]").click();
   const resp = await post;
   if (resp.status() !== 201) throw new Error(`register answered ${resp.status()}: ${(await resp.text()).slice(0, 200)}`);

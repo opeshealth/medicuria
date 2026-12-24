@@ -13,7 +13,8 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {isOutage,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useFacilityProfile} from "../../lib/facility-profile";
+import {facilityToday,useFacilityProfile} from "../../lib/facility-profile";
+import {MoreDetails} from "../lab/MoreDetails";
 import {imagingTime as showTime,useImagingSettings} from "../../lib/imaging/department-settings";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
@@ -21,7 +22,7 @@ import {useSearchParams} from "next/navigation";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import type {FormEvent,MouseEvent as ReactMouseEvent,ReactNode} from "react";
-import {Badge,CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,confirmAccessible,InFrontDialog,useInFrontAwareConfirm} from "../dashboards/kit";
+import {Badge,CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,confirmAccessible,facilityInputToIso,facilityNowInput,InFrontDialog,useInFrontAwareConfirm} from "../dashboards/kit";
 import type {Column,StateProps,TabItem,Tone} from "../dashboards/kit";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {setEncounterContext} from "../encounters/encounter-context";
@@ -122,7 +123,7 @@ const dict={
   technique:"Technique",comparison:"Comparison",findings:"Findings",impression:"Impression",template:"Report template",noTemplate:"No template",
   critical:"Critical finding: the doctor must be telephoned",criticalNote:"When the report is signed the requesting clinician is alerted at once and must acknowledge the finding after reading it back. If nobody acknowledges it in time it is escalated.",criticalDef:"Type of critical finding",none:"None",recorded:"Recorded type",
   amend:"Amendment",amendOf:"Amends verified version",amendReason:"Reason for the amendment",
-  saveDraft:"Save draft",sign:"Sign and send for verification",saveFirst:"Save the draft before signing it.",draftOpen:"Draft in progress, version",
+  saveDraft:"Save draft",sign:"Sign and send for verification",draftOpen:"Draft in progress, version",
   signTitle:"Sign this report?",signBody:"You sign the report of {study} for {patient} and send it for verification.",signCritical:" It is flagged as a critical finding.",
   discardTitle:"Unsaved report",discard:"Discard the unsaved report to change request? Cancel to keep editing.",discardConfirm:"Discard",discardClose:"This report has text that is not saved. Close it and discard the text?",
   reports:"Report versions",noReport:"No report has been written yet.",author:"Author",verifiedBy:"Verified by",staffUnknown:"Staff member",returnReason:"Reason for return",
@@ -169,7 +170,7 @@ const dict={
   technique:"Technique",comparison:"Comparaison",findings:"Constatations",impression:"Conclusion",template:"Modèle de compte rendu",noTemplate:"Aucun modèle",
   critical:"Découverte critique : le médecin doit être appelé",criticalNote:"À la signature du compte rendu, le clinicien demandeur est alerté aussitôt et doit accuser réception de la découverte après l'avoir relue. Sans accusé de réception à temps, elle est escaladée.",criticalDef:"Type de découverte critique",none:"Aucun",recorded:"Type enregistré",
   amend:"Rectificatif",amendOf:"Rectifie la version vérifiée",amendReason:"Motif du rectificatif",
-  saveDraft:"Enregistrer le brouillon",sign:"Signer et envoyer pour vérification",saveFirst:"Enregistrez le brouillon avant de le signer.",draftOpen:"Brouillon en cours, version",
+  saveDraft:"Enregistrer le brouillon",sign:"Signer et envoyer pour vérification",draftOpen:"Brouillon en cours, version",
   signTitle:"Signer ce compte rendu ?",signBody:"Vous signez le compte rendu de {study} pour {patient} et l'envoyez pour vérification.",signCritical:" Il est signalé comme découverte critique.",
   discardTitle:"Compte rendu non enregistré",discard:"Abandonner le compte rendu non enregistré pour changer de demande ? Annulez pour continuer la saisie.",discardConfirm:"Abandonner",discardClose:"Ce compte rendu contient du texte non enregistré. Le fermer et abandonner ce texte ?",
   reports:"Versions du compte rendu",noReport:"Aucun compte rendu n'a encore été rédigé.",author:"Auteur",verifiedBy:"Vérifié par",staffUnknown:"Membre du personnel",returnReason:"Motif du renvoi",
@@ -210,7 +211,7 @@ const stateKey=(r:Row)=>r.cancelledAt?"CANCELLED":r.lifecycleState;
 /** A request opened on one imaging screen is handed to the next one in memory, never in the address. */
 let carried:{id:string;expires:number}|null=null;
 export const carry=(id:string)=>{carried={id,expires:Date.now()+60_000};};
-const takeCarried=()=>{const value=carried;carried=null;return value&&value.expires>=Date.now()?value.id:"";};
+export const takeCarried=()=>{const value=carried;carried=null;return value&&value.expires>=Date.now()?value.id:"";};
 const plainClick=(event:ReactMouseEvent)=>!event.defaultPrevented&&event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey;
 /** Drawing 8 status tabs (.tabs, button.on, "Label n"), keeping the tab roles and arrow keys that the tab panels rely on. */
 function ImTabs<K extends string>({tabs,active,onChange,label,idPrefix}:{tabs:readonly {key:K;label:string;count?:number;icon?:LucideIcon}[];active:K;onChange:(key:K)=>void;label:string;idPrefix:string}){
@@ -339,17 +340,18 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const studyName=(r:{procedureDisplay?:string;accessionNumber:string})=>r.procedureDisplay?r.procedureDisplay+" ("+r.accessionNumber+")":r.accessionNumber;
  const named=(r:{patientId?:string;procedureDisplay?:string;accessionNumber:string})=>({patient:who(r.patientId),study:studyName(r)});
  /** The command id of an action is kept until the service gives a definite answer, so a retry after an outage cannot act twice. */
- const run=async(route:string,body:Record<string,unknown>,after?:()=>Promise<void>|void)=>{
-  if(pending.current)return;pending.current=true;const generation=scopeEpoch.current;setBusy(true);setNotice("");
+ const run=async(route:string,body:Record<string,unknown>,after?:()=>Promise<void>|void):Promise<Record<string,unknown>|null>=>{
+  if(pending.current)return null;pending.current=true;const generation=scopeEpoch.current;setBusy(true);setNotice("");
   const key=route+JSON.stringify(body),commandId=commands.current[key]??=uuidV4();
   try{
    const r=await imaging<Record<string,unknown>>("POST",route,{commandId,...body});
    if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[key];
-   if(!live.current||generation!==scopeEpoch.current)return;
-   if(!r.ok){if(!gate(r.status,r.error))setNotice(t.denied+serverMessage(r.error!=="separation_of_duties"||route.startsWith("reports/")?r.error:route.endsWith("/arrival-screening-review")||route.endsWith("/screening-review")?"screening_second_person":r.error,lang));return;}
+   if(!live.current||generation!==scopeEpoch.current)return null;
+   if(!r.ok){if(!gate(r.status,r.error))setNotice(t.denied+serverMessage(r.error!=="separation_of_duties"||route.startsWith("reports/")?r.error:route.endsWith("/arrival-screening-review")||route.endsWith("/screening-review")?"screening_second_person":r.error,lang));return null;}
    baseline.current=reportKey(current.current);setTried("");setNotice(t.ok);if(after)await after();
    await loadAll(true);
    if(detail&&generation===scopeEpoch.current&&selected.current===detail.requestId)await open(detail.requestId,true);
+   return r.data??{};
   }finally{pending.current=false;if(live.current)setBusy(false);}
  };
  const invalid=(form:string)=>{setTried(form);setNotice(t.invalid);};
@@ -357,6 +359,8 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const choose=(r:Row,mode:"book"|"acquire")=>{resetTarget();setNotice("");setTarget({id:r.requestId,mode});};
  const chosen=rows?.find(r=>r.requestId===target?.id)??null;
  const acquiredModality=chosen?.modalityCode||"";
+ /** The machines that can have made this examination: in use, and of its kind. */
+ const usable=(machines??[]).filter(m=>m.stateCode!=="OUT_OF_SERVICE"&&(!acquiredModality||m.modalityCode===acquiredModality));
  const loadSlots=async(day:string,patient:string)=>{
   const mine=++slotTicket.current;setF(previous=>({...previous,day,appointment:""}));setSlots(null);setSlotsFailure(null);
   const from=new Date(day+"T00:00:00");if(!day||Number.isNaN(from.getTime()))return;
@@ -370,9 +374,26 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   };
   const r=await read(from.getTime(),from.getTime()+86400000);
   if(!live.current||mine!==slotTicket.current)return;
-  if(r.ok&&Array.isArray(r.data?.items))setSlots(r.data.items.filter(x=>x.resourceType==="IMAGING"&&x.patientRef?.toLowerCase()===patient&&(x.status==="CONFIRMED"||x.status==="ARRIVED")));
+  if(r.ok&&Array.isArray(r.data?.items)){
+   const own=r.data.items.filter(x=>x.resourceType==="IMAGING"&&x.patientRef?.toLowerCase()===patient&&(x.status==="CONFIRMED"||x.status==="ARRIVED"));
+   setSlots(own);
+   // The only appointment of the patient on that day is chosen; it can still be changed.
+   if(own.length===1)setF(previous=>({...previous,appointment:own[0]!.appointmentId}));
+  }
   else setSlotsFailure(r.ok?{status:503,code:"invalid_response"}:{status:r.status,code:r.error});
  };
+ // The opened form starts from what is known: today for a booking; now, and the only machine of that kind, for a scan. Each is set once and can be changed.
+ const formFor=chosen&&target?target.mode+chosen.requestId:"",machineSet=useRef("");
+ useEffect(()=>{
+  if(!formFor||!chosen){machineSet.current="";return;}
+  if(target?.mode==="book")void loadSlots(facilityToday(),chosen.patientId.toLowerCase());
+  else setF(previous=>previous.performed?previous:{...previous,performed:facilityNowInput()});
+ },[formFor]); // eslint-disable-line react-hooks/exhaustive-deps -- once for each opened form; a refreshed list must not reset it
+ useEffect(()=>{
+  if(target?.mode!=="acquire"||!formFor||!machines||machineSet.current===formFor)return;
+  machineSet.current=formFor;const only=usable.length===1&&usable[0]!.stateCode==="IN_SERVICE"?usable[0]!.machineId:"";
+  if(only)setF(previous=>previous.machine?previous:{...previous,machine:only});
+ },[formFor,machines]); // eslint-disable-line react-hooks/exhaustive-deps -- once for each opened form, when the machines are read
  const modalities=[...new Set(protocols?.map(p=>p.configKey)??[])];
  const protocol=protocols?.find(p=>p.configKey===f.modality);
  const questions=protocol?protocolQuestions(protocol.content,lang):[];
@@ -433,7 +454,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  /** Records that the examination was done. Identity must be confirmed, contrast answered where the request needs it, and the dose figures must be
   * numbers; they become part of the patient's radiation record. */
  const acquire=(r:Row)=>{
-  const series=Number(f.series),instances=Number(f.instances),at=new Date(f.performed),fluoro=f.fluoro.trim()?Number(f.fluoro):null;
+  const series=Number(f.series),instances=Number(f.instances),at=new Date(facilityInputToIso(f.performed)),fluoro=f.fluoro.trim()?Number(f.fluoro):null;
   const given=f.contrastGiven==="yes"?true:f.contrastGiven==="no"?false:null;
   if(!Number.isInteger(series)||series<0||!Number.isInteger(instances)||instances<0||Number.isNaN(at.getTime())||!f.identity||rules.machineRequired&&!f.machine
    ||r.contrastRequired&&given===null||given===true&&!f.contrastAgent.trim()||![f.contrastVolume,f.ctdi,f.dlp,f.dap].every(decimalOk)||fluoro!==null&&(!Number.isInteger(fluoro)||fluoro<0||fluoro>86400)){invalid("acquire");return;}
@@ -461,17 +482,28 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const othersDraft=!!open1&&rows?.find(r=>r.requestId===detail?.requestId)?.reportByMe===false;
  const unsaved=reportKey(f)!==baseline.current;
  const amendCode=reasonCode(f.amendReason);
+ const draftValid=()=>reportValid()&&(!!open1||!f.amends||reason.test(amendCode)&&uuid.test(f.amends));
+ /** Saves the text and says which version now holds it: a new draft starts at row version 1 and each change adds one. Null when it was not saved. */
+ const saveText=async(d:Detail):Promise<{id:string;row:number}|null>=>{
+  if(open1)return await run("reports/"+open1.versionId+"/edit",{...reportBody(),expectedRowVersion:open1.rowVersion})?{id:open1.versionId,row:open1.rowVersion+1}:null;
+  const made=await run("requests/"+d.requestId+"/reports",{...reportBody(),...(f.amends?{amendsVersionId:f.amends.toLowerCase(),amendmentReasonCode:amendCode}:{})});
+  return made&&typeof made.versionId==="string"?{id:made.versionId,row:1}:null;
+ };
  const draft=()=>{
   if(!detail){setNotice(t.invalid);return;}
-  if(!reportValid()||(!open1&&f.amends&&(!reason.test(amendCode)||!uuid.test(f.amends)))){invalid("report");return;}
-  if(open1)void run("reports/"+open1.versionId+"/edit",{...reportBody(),expectedRowVersion:open1.rowVersion});
-  else void run("requests/"+detail.requestId+"/reports",{...reportBody(),...(f.amends?{amendsVersionId:f.amends.toLowerCase(),amendmentReasonCode:amendCode}:{})});
+  if(!draftValid()){invalid("report");return;}
+  void saveText(detail);
  };
+ /** One press saves the text and signs it. If the text was changed elsewhere in between, the service refuses the older version and nothing is signed.
+  * Only a critical finding is asked about again: it alerts the doctor at once. */
  const submitDraft=async()=>{
-  if(!detail||!open1||unsaved){setNotice(t.saveFirst);return;}
+  if(!detail||pending.current||othersDraft){return;}
+  if(!draftValid()){invalid("report");return;}
   if(!f.findings.trim()||!f.impression.trim()){invalid("sign");return;}
-  if(!(await ask({title:t.signTitle,message:fill(t.signBody,named(detail))+(f.critical?t.signCritical:""),confirmLabel:t.sign,tone:"primary"})))return;
-  void run("reports/"+open1.versionId+"/submit",{expectedRowVersion:open1.rowVersion});
+  if(f.critical&&!(await ask({title:t.signTitle,message:fill(t.signBody,named(detail))+t.signCritical,confirmLabel:t.sign,tone:"primary"})))return;
+  const saved=open1&&!unsaved?{id:open1.versionId,row:open1.rowVersion}:await saveText(detail);
+  if(!saved||selected.current!==detail.requestId)return;
+  void run("reports/"+saved.id+"/submit",{expectedRowVersion:saved.row});
  };
  const verify=async(v:VerifyRow,d:Detail)=>{
   if(!(await ask({title:t.verifyTitle,message:fill(t.verifyBody,named(d))+(v.criticalFinding?t.verifyCritical:""),confirmLabel:t.verify,tone:"primary"})))return;
@@ -580,6 +612,8 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    {node}
   </InFrontDialog>;
  const reasonField=(id:string,label:string,form:string,required:boolean)=><Field label={label} lang={lang} required={required} hint={t.reasonHint} error={need(form,reasonOk)}><input id={id} value={f.reasonText} maxLength={64} autoComplete="off" onChange={e=>set("reasonText")(e.target.value)}/></Field>;
+ /** A part of the form that this examination rarely needs is folded; it opens by itself when it needs a correction. */
+ const fold=(away:boolean,label:string,wrong:boolean,part:ReactNode)=>away?<MoreDetails lang={lang} label={label} show={wrong} className={styles.wide}>{part}</MoreDetails>:part;
  const verifying=detail&&queue?.find(v=>v.requestId===detail.requestId);
  const underReview=screen==="M12-S02"&&detail&&rows?.find(r=>r.requestId===detail.requestId);
  const queueShown=(queue??[]).filter(v=>tab!=="critical"||v.criticalFinding).sort((a,b)=>Number(b.criticalFinding)-Number(a.criticalFinding));
@@ -675,20 +709,23 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
      <Field label={lang==="fr"?"Appareil utilisé":"Machine used"} lang={lang} required={rules.machineRequired} error={need("acquire",!rules.machineRequired||!!f.machine)}
       hint={machines?.length===0?(lang==="fr"?"Aucun appareil enregistré. Ajoutez-les dans Salles et appareils.":"No machine is registered. Add them on Rooms and machines."):failures.machines?(lang==="fr"?"La liste des appareils n’a pas pu être lue.":"The machine list could not be read."):undefined}>
       <select id="im-mc" value={f.machine} onChange={e=>set("machine")(e.target.value)}><option value="">{t.notAnswered}</option>
-       {(machines??[]).filter(m=>m.stateCode!=="OUT_OF_SERVICE"&&(!acquiredModality||m.modalityCode===acquiredModality)).map(m=><option key={m.machineId} value={m.machineId}>{m.name} ({m.room})</option>)}</select></Field>
+       {usable.map(m=><option key={m.machineId} value={m.machineId}>{m.name} ({m.room})</option>)}</select></Field>
      <NcField lang={lang} label={["Consumable used","Consommable utilisé"]} why={["record it on Contrast and consumables","enregistrez-le dans Contraste et consommables"]}/>
     </FormSection>
+    {fold(!chosen.contrastRequired,t.contrastGiven,tried==="acquire"&&f.contrastGiven==="yes"&&!(f.contrastAgent.trim()&&decimalOk(f.contrastVolume)),
     <FormSection legend={t.contrastGiven} columns={2} note={chosen.contrastRequired?t.contrastRequiredNote:undefined}>
      <Field label={t.contrastGiven} lang={lang} required={!!chosen.contrastRequired} error={need("acquire",!chosen.contrastRequired||!!f.contrastGiven)}><select id="im-cg" value={f.contrastGiven} onChange={e=>set("contrastGiven")(e.target.value)}><option value="">{t.notAnswered}</option><option value="yes">{t.yes}</option><option value="no">{t.no}</option></select></Field>
      {f.contrastGiven==="yes"&&<><Field label={t.contrastAgent} lang={lang} required error={need("acquire",!!f.contrastAgent.trim())}><input id="im-ca" value={f.contrastAgent} maxLength={120} autoComplete="off" onChange={e=>set("contrastAgent")(e.target.value)}/></Field>
       <Field label={t.contrastVolume} lang={lang} hint={t.numberHint} error={need("acquire",decimalOk(f.contrastVolume))}><input id="im-cv" inputMode="decimal" value={f.contrastVolume} maxLength={14} autoComplete="off" onChange={e=>set("contrastVolume")(e.target.value)}/></Field></>}
-    </FormSection>
+    </FormSection>)}
+    {/* Ultrasound and MRI give no radiation dose: the figures are one press away. */}
+    {fold(["US","MR"].includes(acquiredModality),t.dose,tried==="acquire"&&![f.ctdi,f.dlp,f.dap].every(decimalOk),
     <FormSection legend={t.dose} columns={2} note={t.doseNote}>
      <Field label={t.ctdi} lang={lang} hint={t.numberHint} error={need("acquire",decimalOk(f.ctdi))}><input id="im-ctdi" inputMode="decimal" value={f.ctdi} maxLength={14} autoComplete="off" onChange={e=>set("ctdi")(e.target.value)}/></Field>
      <Field label={t.dlp} lang={lang} hint={t.numberHint} error={need("acquire",decimalOk(f.dlp))}><input id="im-dlp" inputMode="decimal" value={f.dlp} maxLength={14} autoComplete="off" onChange={e=>set("dlp")(e.target.value)}/></Field>
      <Field label={t.dap} lang={lang} hint={t.numberHint} error={need("acquire",decimalOk(f.dap))}><input id="im-dap" inputMode="decimal" value={f.dap} maxLength={14} autoComplete="off" onChange={e=>set("dap")(e.target.value)}/></Field>
      <Field label={t.fluoro} lang={lang}><input id="im-fl" type="number" min={0} max={86400} step={1} inputMode="numeric" value={f.fluoro} onChange={e=>set("fluoro")(e.target.value)}/></Field>
-    </FormSection>
+    </FormSection>)}
     <FormActions primary={t.confirmAcquisition} icon={<CheckCheck {...I}/>} busy={busy} secondary={<button type="button" className={secondary} onClick={resetTarget}><X {...I}/>{t.close}</button>}/></form></>,resetTarget,chosen)}
 
   {(screen==="M12-S03"||screen==="M12-S04")&&<ScannerWorklist key={screen} lang={lang}/>}
@@ -766,8 +803,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
      {detail.reports.filter(r=>r.status==="VERIFIED").map(r=><option key={r.versionId} value={r.versionId}>{t.version} {r.versionNo}</option>)}</select></DrawnField>
     <DrawnField label={t.amendReason} lang={lang} required={!!f.amends} hint={t.reasonHint} error={need("report",!f.amends||reason.test(amendCode))}><input id="im-ar" value={f.amendReason} maxLength={64} autoComplete="off" onChange={e=>set("amendReason")(e.target.value)}/></DrawnField>
    </DrawnSection>}
-   {open1&&unsaved&&<p className="form-note" role="status">{t.saveFirst}</p>}
-   <DrawnActions primary={t.sign} icon={<Send {...I}/>} disabled={busy||!open1||unsaved} secondary={<button type="button" className="b s" disabled={busy} onClick={draft}><Save {...I}/>{t.saveDraft}</button>}/></form>{reportsList}{nextSteps}</>,closeDetail,detail)}
+   <DrawnActions primary={t.sign} icon={<Send {...I}/>} disabled={busy||othersDraft} secondary={<button type="button" className="b s" disabled={busy} onClick={draft}><Save {...I}/>{t.saveDraft}</button>}/></form>{reportsList}{nextSteps}</>,closeDetail,detail)}
 
   {screen==="M12-S07"&&<><Panel title={t.verifyList} description={t.sod}>
    <TabList tabs={[{key:"all",label:t.all,count:queue?.length??0},{key:"critical",label:t.criticalTab,count:(queue??[]).filter(v=>v.criticalFinding).length,urgent:true}]} active={tab==="critical"?"critical":"all"} onChange={setTab} label={t.verifyList} idPrefix="im-queue"/>

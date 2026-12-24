@@ -78,12 +78,14 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
   return ()=>{live=false;};},[rules]);
  const prefill:Record<string,string>=rules&&current?Object.fromEntries(RULE_SETTINGS.flatMap(r=>{const x=current[r.module+":"+r.key];return x?[[r.field,r.toField(x.value)]]:[];}))
   :wire?.prefill&&row?wire.prefill(row):{};
+ /** A value chosen beforehand stands first in its list, so it is chosen even while the list is still being read. */
+ const known=(id:string,all:Opt[]):Opt[]=>[all.find(o=>o[0]===id)??[id,String(row?.title??"")],...all.filter(o=>o[0]!==id)];
  const fields:FieldSpec[]=form.fields.filter(f=>f.type!=="note").map(f=>({name:f.k,label:fill(fr?f.fr:f.en),
   type:f.type==="area"?"textarea":f.type==="check"?"checkbox":f.type==="select"?"select":f.type==="number"?"number":f.type==="date"?"date":"text",
   value:prefill[f.k],
   // A drawn choice is [English word, French word]; the English word is also the value the wiring reads.
   required:newItem&&["code","n","cs","unit"].includes(f.k),
-  options:newItem&&f.k==="cs"?STOCK_CLASSES.map(([v,en,frw])=>[v,fr?frw:en] as Opt):f.source&&loaded[f.source]?named(f.source,loaded[f.source]):f.opts?.map(([en,frw])=>[en,fr?frw:en] as [string,string]),
+  options:f.type==="select"&&prefill[f.k]&&f.source?known(prefill[f.k],loaded[f.source]??[]):newItem&&f.k==="cs"?STOCK_CLASSES.map(([v,en,frw])=>[v,fr?frw:en] as Opt):f.source&&loaded[f.source]?named(f.source,loaded[f.source]):f.opts?.map(([en,frw])=>[en,fr?frw:en] as [string,string]),
   hint:f.source&&!(newItem&&f.k==="cs")?(fr?"Choisissez dans la liste : ":"Pick from the list: ")+SOURCE[f.source][fr?1:0]:undefined}));
  if(newItem&&sameName)fields.push({name:"same",label:fr?"Un article porte déjà ce nom : celui-ci est différent":"An item already has this name: this one is different",type:"checkbox"});
  const sources=[...new Set(form.fields.map(f=>f.source).filter(Boolean))] as string[];
@@ -153,11 +155,13 @@ const wireSay=(c:string,fr:boolean)=>{const m=WIRE_MSG[c];return m?(fr?m[1]:m[0]
 const PAGE_STEPS:Record<string,[string,string][]>={"ward-par-levels":[["Request what is below par","Demander ce qui est sous le niveau"]],reorder:[["Create requisition for all","Créer une demande d’achat pour tout"]],
  "count-reconciliation":[["Record reason","Noter le motif"]],"ward-consumption":[["Record reason","Noter le motif"]]};
 /** Worded buttons for the drawn forms of a page (or of one record when refText is given). */
-export function StockFormBar({page,lang,refText,record=false,row,omit,onSaved}:{page:string;lang:Lang;refText?:string;record?:boolean;row?:WireRow;
+export function StockFormBar({page,lang,refText,record=false,row,omit,onSaved,start}:{page:string;lang:Lang;refText?:string;record?:boolean;row?:WireRow;
+ /** A form to open at once, for a person who pressed its button on another page. */
+ start?:string;
  /** Forms the page already draws elsewhere (its head or its cards): not repeated here. */
  omit?:readonly string[];onSaved?:()=>void}){
  /** On a requisition's comparison the drawn "Choose" sits on each quotation row (QuoteRows), not in the bar. */
- const list=stockForms(page,record).filter(f=>!(record&&page==="quotations"&&f.id==="choose")&&!omit?.includes(f.id));const [open,setOpen]=useState<DrawnForm|null>(null);
+ const list=stockForms(page,record).filter(f=>!(record&&page==="quotations"&&f.id==="choose")&&!omit?.includes(f.id));const [open,setOpen]=useState<DrawnForm|null>(()=>start?list.find(f=>f.id===start)??null:null);
  const quotes=record&&page==="quotations"&&typeof row?.itemId==="string"?<QuoteRows itemId={row.itemId} lang={lang} row={row}/>:null;
  const steps=record||omit?.includes("steps")?[]:PAGE_STEPS[page]??[];
  if(!list.length&&!steps.length&&!quotes)return null;
@@ -171,8 +175,8 @@ export function StockFormBar({page,lang,refText,record=false,row,omit,onSaved}:{
 }
 
 /** One drawn form behind its own button, for the page head and the cards the drawing puts a button in. Nothing is drawn for an unknown form. */
-export function StockFormButton({page,id,lang,label,primary,row,refText,onSaved,title}:{title?:string;page:string;id:string;lang:Lang;label:string;primary?:boolean;row?:WireRow;refText?:string;onSaved?:()=>void}){
- const [open,setOpen]=useState(false);const form=(STOCK_FORMS[page]??[]).find(f=>f.id===id);
+export function StockFormButton({page,id,lang,label,primary,row,refText,onSaved,title,start}:{title?:string;/** Opens at once. */start?:boolean;page:string;id:string;lang:Lang;label:string;primary?:boolean;row?:WireRow;refText?:string;onSaved?:()=>void}){
+ const [open,setOpen]=useState(!!start);const form=(STOCK_FORMS[page]??[]).find(f=>f.id===id);
  if(!form)return null;
  const I=iconOf(form.en);
  return <><button type="button" className={(primary?"button-primary":"button-secondary")+" b"} onClick={()=>setOpen(true)}><I aria-hidden="true" strokeWidth={2}/><span>{label}</span></button>

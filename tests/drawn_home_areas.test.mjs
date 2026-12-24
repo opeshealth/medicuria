@@ -8,9 +8,10 @@ import {fileURLToPath} from "node:url";
 const root=path.join(path.dirname(fileURLToPath(import.meta.url)),"..");
 const ts=createRequire(path.join(root,"apps/web/package.json"))("typescript");
 const read=p=>readFileSync(path.join(root,p),"utf8");
+const onePress=await import("../apps/web/components/drawn-support/one-press.ts");
 const icons=new Proxy({},{get:(_,name)=>name});
 const mod={exports:{}};
-new Function("module","exports","require",ts.transpileModule(read("apps/web/components/drawn-support/area-homes.ts"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(mod,mod.exports,()=>icons);
+new Function("module","exports","require",ts.transpileModule(read("apps/web/components/drawn-support/area-homes.ts"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(mod,mod.exports,name=>name==="./one-press"?onePress:icons);
 const home=id=>mod.exports.supportHomeFor(id);
 const names=id=>home(id).areas.map(a=>a.label.en);
 
@@ -35,4 +36,14 @@ test("a new intake is counted once for the attendant and still seen by the direc
 });
 test("the first card always has the drawn waiting colour",()=>{
  for(const f of ["drawn-support/AreaHome.tsx","support-clinics/register/Workspace.tsx"])assert.match(read("apps/web/components/"+f),/cx\("cx-kpi","warn",css\./,f);
+});
+test("a waiting item that is no record of its area's page opens its own form",()=>{
+ const to=(id,area,data)=>home(id).areas.find(a=>a.id===area).pick(data).map(i=>i.to);
+ const N="/workforce/nutrition/",P="/workforce/programmes/";
+ const ward=[{patientRef:"p1",hasException:true},{patientRef:"p2",orderId:"o2",hasException:true,fastingReason:"PRE_OP"},{patientRef:"p3",orderId:"o3",hasException:true}];
+ assert.deepEqual(to("M26","patients",{worklist:ward}),[N+"diet-orders?role=diet&do=new&for=p1",N+"patients-and-diets?role=diet&record=p2&do=next",N+"patients-and-diets?role=diet&record=p3"]);
+ assert.deepEqual(to("M26-kitchen","delivery",{worklist:[ward[2]]}),[N+"meal-delivery?role=kitchen&do=new&for=p3"]);
+ assert.deepEqual(to("programmes","signals",{signals:[{id:"s1"}]}),[P+"surveillance/case-signals/s1"]);
+ assert.deepEqual(to("programmes-uhc","apps",{apps:[{id:"a1",kind:"SUBSIDY"},{id:"a2",kind:"OTHER"}]}),[P+"universal-health-coverage/waiver-support/a1?do=next",undefined]);
+ assert.deepEqual(to("programmes-financing","claims",{claims:[{id:"c1",status:"DRAFT"}]}),[P+"health-financing/charges-claims/c1?do=next"]);
 });

@@ -5741,7 +5741,7 @@
                     },
                     "otherRoles": {
                       "type": "array",
-                      "description": "Who answers ordinary messages, by role: PATIENT_PORTAL_DESK, CRITICAL_LIMIT_REVIEWER, and STAFF_ with the code of each announcement group. Changed with the same PUT, under roles. gapFrom is always null: nobody has to be on duty for them.",
+                      "description": "Who answers ordinary messages, by role: PATIENT_PORTAL_DESK, CRITICAL_LIMIT_REVIEWER, IMAGING_PRICE_REVIEWER (a price imaging asks finance to change), and STAFF_ with the code of each announcement group. Changed with the same PUT, under roles. gapFrom is always null: nobody has to be on duty for them.",
                       "items": {
                         "type": "object",
                         "required": ["role", "jobs", "holders"],

@@ -1014,6 +1014,61 @@
   },
   {
    "settings": {
+    "insurer_answer_recorder": "settings.key=insurer_answer_recorder.value"
+   },
+   "read": "/api/insurance/proxy/register-settings",
+   "write": {
+    "path": "/api/insurance/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "insurer_answer_recorder"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "choice",
+      "labelEn": "Who records the insurer’s answer",
+      "labelFr": "Qui enregistre la réponse de l’assureur",
+      "type": "select",
+      "currentPath": "settings.key=insurer_answer_recorder.value",
+      "asText": true,
+      "required": true,
+      "options": [
+       "FINANCE_MANAGER",
+       "INSURANCE_OFFICER",
+       "EITHER"
+      ],
+      "optionLabels": {
+       "FINANCE_MANAGER": [
+        "The finance manager",
+        "Le responsable financier"
+       ],
+       "INSURANCE_OFFICER": [
+        "The insurance officer",
+        "L’agent des assurances"
+       ],
+       "EITHER": [
+        "Either of them",
+        "L’un ou l’autre"
+       ]
+      }
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
     "payer_chase_days": "settings.key=payer_chase_days.value"
    },
    "read": "/api/insurance/proxy/register-settings",

@@ -46,9 +46,6 @@ const RECORD_ONLY_WHY:Record<string,Bi>={
 /* The same for a drawn form that creates a record: it is a note, unless the record itself is what the form makes (a started access review). */
 const START_IS_THE_RECORD=new Set(["reviews"]);
 const START_WHY:Record<string,Bi>={
- /* An approved request takes the place of the rights of the person's job, and that person can then no longer sign in: not sent until it adds to them. */
- requests:["Nobody receives an access from this note. To give more access now, add a job to the person on Staff accounts.",
-  "Personne ne reçoit d’accès par cette note. Pour donner un accès maintenant, ajoutez un poste à la personne dans Comptes du personnel."],
  templates:["A template is written in the template designer, with its sections and both languages. Open the designer to make one that can be used.",
   "Un modèle s’écrit dans l’outil de conception, avec ses sections et les deux langues. Ouvrez-le pour faire un modèle utilisable."]
 };

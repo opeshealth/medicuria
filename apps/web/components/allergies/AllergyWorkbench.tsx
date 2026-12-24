@@ -17,6 +17,7 @@ import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
 import {allergyCall} from "../../lib/allergies/client";
 import {createCommandIntents} from "../../lib/allergies/command-intent";
 import {SubstancePicker} from "./SubstancePicker";
+import {MoreDetails} from "../lab/MoreDetails";
 import {dict,errorText,label,type Lang,type Key} from "./allergy-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -39,16 +40,16 @@ type Item={allergyId:string;version:number;type:string;category:string|null;crit
  reasonCode:string|null;recordedBy:string;recordedAt:string;listVersion:number;reconciliationId:string|null};
 type Summary={patientId:string;assessmentState:string;listVersion:number;assessment:{basis:string;reasonCode:string|null;sourceType:string;sourceRef:string|null;recordedBy:string;recordedAt:string}|null;entries:Item[];openReconciliationId:string|null};
 type Recon={reconciliationId:string;contextType:string;basisListVersion:number;declaredState:string;status:string;preparedBy:string;preparedAt:string;decidedBy:string|null;decisionReasonCode:string|null;lines:{lineNo:number;disposition:string;allergyId:string|null}[]};
-type Draft={type:string;category:string;criticality:string;verification:string;clinical:string;system:string;code:string;codeVersion:string;display:string;text:string;onset:string;sourceType:string;sourceRef:string;reasonCode:string;reactions:{system:string;code:string;display:string;severity:string}[]};
+export type Draft={type:string;category:string;criticality:string;verification:string;clinical:string;system:string;code:string;codeVersion:string;display:string;text:string;onset:string;sourceType:string;sourceRef:string;reasonCode:string;reactions:{system:string;code:string;display:string;severity:string}[]};
 const TYPES=["allergy","intolerance"],CATEGORIES=["food","medication","environment","biologic"],CRIT=["low","high","unable-to-assess"],VERIF=["unconfirmed","presumed","confirmed","refuted","entered-in-error"],CLIN=["active","inactive","resolved"];
 const SEV=["mild","moderate","severe"],SRC=["PATIENT","CAREGIVER","CLINICIAN","EXTERNAL_RECORD","TRANSFER_DOCUMENT"],CTX=["ADMISSION","TRANSFER","DISCHARGE"],DECL=["UNKNOWN","NO_KNOWN_ALLERGIES","HAS_ALLERGIES"];
 const DISP=["CONFIRM_CURRENT","RESOLVE","REFUTE","ENTER_IN_ERROR"];
 const SCREENS:{id:AllergyScreen;key:Key}[]=[{id:"M07-S01",key:"s01"},{id:"M07-S02",key:"s02"},{id:"M07-S03",key:"s03"},{id:"M07-S04",key:"s04"},{id:"M07-S05",key:"s05"}];
 const SCREEN_ICONS={"M07-S01":ListChecks,"M07-S02":FilePlus2,"M07-S03":ClipboardCheck,"M07-S04":History,"M07-S05":PenLine} as const;
-const emptyDraft=():Draft=>({type:"allergy",category:"",criticality:"",verification:"unconfirmed",clinical:"active",system:"",code:"",codeVersion:"",display:"",text:"",onset:"",sourceType:"PATIENT",sourceRef:"",reasonCode:"",reactions:[]});
+export const emptyDraft=():Draft=>({type:"allergy",category:"",criticality:"",verification:"unconfirmed",clinical:"active",system:"",code:"",codeVersion:"",display:"",text:"",onset:"",sourceType:"PATIENT",sourceRef:"",reasonCode:"",reactions:[]});
 
 /** Closed entry body for the BFF; null when the draft is not valid. Mirrors the server contract, which stays authoritative. */
-function entryBody(d:Draft,mode:"new"|"correct"):Record<string,unknown>|null{
+export function entryBody(d:Draft,mode:"new"|"correct"):Record<string,unknown>|null{
  const coded=d.system.trim()!==""||d.code.trim()!=="";
  if(coded&&(!d.system.trim()||!d.code.trim()))return null;
  if(!coded&&!d.text.trim())return null;
@@ -77,21 +78,22 @@ function Select({id,label:text,value,onChange,options,render,allowEmpty,emptyLab
 }
 const substanceName=(i:Item)=>i.substance.display??i.substance.text??(i.substance.system+" | "+i.substance.code);
 
-function EntryFields({prefix,d,set,lang,t,mode}:{prefix:string;d:Draft;set:(next:Draft)=>void;lang:Lang;t:(k:Key)=>string;mode:"new"|"correct"}){
+/** `short`: the form over the consultation asks the substance and the risk; the same other fields wait under More details, with their usual answers. */
+export function EntryFields({prefix,d,set,lang,t,mode,short=false}:{prefix:string;d:Draft;set:(next:Draft)=>void;lang:Lang;t:(k:Key)=>string;mode:"new"|"correct";short?:boolean}){
  const up=<K extends keyof Draft>(k:K)=>(v:Draft[K])=>set({...d,[k]:v});
  const errorEntry=d.verification==="entered-in-error";
- return <>
+ const risk=<Select lang={lang} id={prefix+"-crit"} label={t("criticality")} value={d.criticality} onChange={up("criticality")} options={CRIT} render={v=>stateLabel(v,lang)} allowEmpty emptyLabel={t("none")}/>;
+ const substance=<SubstancePicker id={prefix+"-sub"} lang={lang} value={{system:d.system,code:d.code,display:d.display,text:d.text}}
+    onChange={v=>set({...d,...v,codeVersion:v.system===d.system&&v.code===d.code?d.codeVersion:""})}/>;
+ const rest=<>
   <FormSection legend={t("sectionClassification")} columns={2}>
    <Select lang={lang} required id={prefix+"-type"} label={t("type")} value={d.type} onChange={up("type")} options={TYPES} render={v=>stateLabel(v,lang)}/>
    <Select lang={lang} id={prefix+"-cat"} label={t("category")} value={d.category} onChange={up("category")} options={CATEGORIES} render={v=>stateLabel(v,lang)} allowEmpty emptyLabel={t("none")}/>
-   <Select lang={lang} id={prefix+"-crit"} label={t("criticality")} value={d.criticality} onChange={up("criticality")} options={CRIT} render={v=>stateLabel(v,lang)} allowEmpty emptyLabel={t("none")}/>
+   {!short&&risk}
    <Select lang={lang} required id={prefix+"-ver"} label={t("verification")} value={d.verification} onChange={up("verification")} options={mode==="new"?["unconfirmed","presumed","confirmed"]:VERIF} render={v=>stateLabel(v,lang)}/>
    {mode==="correct"&&<Select lang={lang} id={prefix+"-clin"} label={t("clinical")} value={errorEntry?"":d.clinical} onChange={up("clinical")} options={CLIN} render={v=>stateLabel(v,lang)} disabled={errorEntry} allowEmpty emptyLabel={t("none")}/>}
   </FormSection>
-  <FormSection legend={t("sectionSubstance")} columns={2}>
-   <SubstancePicker id={prefix+"-sub"} lang={lang} value={{system:d.system,code:d.code,display:d.display,text:d.text}}
-    onChange={v=>set({...d,...v,codeVersion:v.system===d.system&&v.code===d.code?d.codeVersion:""})}/>
-  </FormSection>
+  {!short&&<FormSection legend={t("sectionSubstance")} columns={2}>{substance}</FormSection>}
   <FormSection legend={t("sectionSource")} columns={2}>
    <Field lang={lang} id={prefix+"-onset"} label={t("onset")} value={d.onset} onChange={up("onset")} type="date"/>
    <Select lang={lang} required id={prefix+"-src"} label={t("sourceType")} value={d.sourceType} onChange={up("sourceType")} options={SRC} render={v=>label(lang,"src",v)}/>
@@ -111,6 +113,7 @@ function EntryFields({prefix,d,set,lang,t,mode}:{prefix:string;d:Draft;set:(next
    </div>
   </fieldset>
  </>;
+ return short?<><FormSection legend={t("sectionSubstance")} columns={2}>{substance}{risk}</FormSection><MoreDetails lang={lang}>{rest}</MoreDetails></>:rest;
 }
 
 function EntryTable({items,lang,t,detail,who}:{who:(id:string|null)=>string;items:Item[];lang:Lang;t:(k:Key)=>string;detail:(id:string,label:string,children:ReactNode)=>ReactNode}){

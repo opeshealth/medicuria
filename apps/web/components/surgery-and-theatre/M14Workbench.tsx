@@ -17,12 +17,13 @@ import {identityShown,usePatientCards} from "./usePatientCards";
 import {M14ConfigPanel} from "./M14ConfigPanel";
 import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FileText,FolderOpen,History,LayoutDashboard,Play,Plus,Printer,Scissors,Send,Settings,ShieldAlert,ShieldCheck,Activity,BedDouble,X,Bed,Calendar,ChartLine,Users,FlaskConical,Syringe} from "lucide-react";
 import type {FormEvent,ReactNode} from "react";
-import {FacilityDateTimeInput,StaffPicker,StateMessage,useInFrontAwareConfirm,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
+import {FacilityDateTimeInput,facilityNowInput,StaffPicker,StateMessage,useInFrontAwareConfirm,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {TheatreDrawnHome} from "./TheatreDrawn";
 import {TheatreShell} from "./TheatreShell";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
 import {uuid} from "../../lib/clinical-bff";
 import {mayRead,useMayRead} from "../../lib/app-shell/viewer-access";
 import {useNurseSheet} from "../nursing/NursePrintSheet";
@@ -72,6 +73,13 @@ const WORDS={
 } as const;
 /** The case opened on one theatre screen stays open on the next one. Kept in memory only; a ?case= address opens it directly. */
 let carried:{id:string;expires:number}|null=null;
+/** What was just recorded, said once on the page the case moves on to. */
+let saidNext="";
+/** Date and time, already at this moment in the hospital's time; whoever records something done earlier changes it. */
+function NowInput({name,label,lang}:{name:string;label:string;lang:Locale}){
+ const [at,setAt]=useState(()=>facilityNowInput());
+ return <FacilityDateTimeInput name={name} label={label} lang={lang} required value={at} onChange={setAt}/>;
+}
 const base="/api/operations/proxy/M14/";
 const surgeryModule=workstationCatalog.groups.flatMap(group=>group.modules).find(module=>module.id==="M14")!;
 function csrf(){
@@ -124,6 +132,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  useFacilityProfile();
  const [locale,setLocale]=useShellLanguage(initial);const t=STRINGS[locale],x=WORDS[locale];
  const l:L=locale;const w=(k:string)=>w13(l,k);
+ const router=useRouter();
  const [phase,setPhase]=useState<Phase>("loading");
  // Questions asked while a case is open use the case page's own bar (no stacked modal).
  const {ask:askConfirm,dialog,bridge}=useInFrontAwareConfirm(locale);
@@ -160,6 +169,9 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  const [eventKind,setEventKind]=useState("TEAM_MEMBER"),[scope,setScope]=useState("CONSENT"),[identity,setIdentity]=useState<Record<string,boolean>>({});
  const [receiverOnly,setReceiverOnly]=useState(false);
  const [bookOpen,setBookOpen]=useState(false);
+ /** The booking was opened from a call for an emergency caesarean: "emergency" is then chosen beforehand. Every other booking leaves the priority to the person. */
+ const [fromCall,setFromCall]=useState(false);
+ useEffect(()=>{if(!bookOpen)setFromCall(false);},[bookOpen]);
  // M14-S02: patients the emergency department or maternity sent to theatre (13-H4, 13-H11), waiting until the surgeon books the case.
  const [sentIn,setSentIn]=useState<Row[]|null>(null),[sentInMore,setSentInMore]=useState(false);
  // The request a booking answers; once the case exists the request is ended with it, so it leaves the waiting list.
@@ -214,6 +226,9 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  },[fail]);
  useEffect(()=>{loadAll();},[loadAll]);
  useEffect(()=>{setIdentity({});},[selected]);
+ useEffect(()=>{if(saidNext){setCtab("");setNotice({kind:"ok",text:saidNext});saidNext="";}},[screen]);
+ /** After the start the case is worked on the operation page: it opens there by itself, and says what was saved. */
+ const goOn=(id:ScreenId)=>()=>{saidNext=t.done;router.push(screenPath(id)+"?case="+selected);};
  useEffect(()=>{selectedRef.current=selected;void loadDetails(selected);},[selected,loadDetails]);
  useEffect(()=>()=>detailFence.current.cancel(),[]);
  // R-W3-06: exceptions waiting for a second person, across the open emergency cases (no list route exists, so each case is read).
@@ -249,9 +264,11 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  useEffect(()=>{
   if(screen!=="M14-S02"||phase!=="ready"||taken.current)return;
   taken.current=true;
-  const handed=takeActivePatient()?.patient;if(!handed)return;
+  const handed=takeActivePatient()?.patient,asks=new URLSearchParams(fullAddress().search);
+  // "Book a procedure" on the home asks for the form itself, not for this list.
+  if(!handed){if(asks.get("book")==="1")setBookOpen(true);return;}
   const request=(sentIn??[]).find(r=>String(r.patientRef??"").toLowerCase()===handed);
-  setPatient(handed);setExternal(false);setExternalRef("");setFromRequest(request?{id:String(request.requestId)}:null);setBookOpen(true);
+  setPatient(handed);setExternal(false);setExternalRef("");setFromRequest(request?{id:String(request.requestId)}:null);setFromCall(asks.get("urgent")==="1");setBookOpen(true);
  },[screen,phase,sentIn]);
  const cards=usePatientCards([...(caseRow?[String(caseRow.patientRef)]:[]),...incoming.map(h=>String(h.patientRef??""))]);
  const caseRef=caseRow?String(caseRow.patientRef):"";
@@ -517,7 +534,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
 /** The open case as a drawn record page (crumb, allergy, profile, tabs); the screen's own forms sit under their tab. */
  const caseDialog=(nodes:Partial<Record<string,ReactNode>>|false|null|undefined|"")=>{
   if(selected==="")return null;
-  const d=details,own=OWN_TAB[screen];
+  // A case that is ready waits for the time out, the team, the first count and the start: they stand together on the checklist tab.
+  const d=details,own=screen==="M14-S03"&&caseRow?.state==="PRE_OP_VERIFIED"?"who":OWN_TAB[screen];
   const active=ctab||own;
   const back=<p className="crumb"><button type="button" className="lnk" onClick={()=>setSelected("")}>{w("Theatre schedule")}</button> / {caseRow?label("PROCEDURE",caseRow.procedureCode):x.readingCase}</p>;
   if(!nodes||!d||!caseRow)return <>{back}<StateMessage kind="loading" message={x.readingCase}/>{notice&&<div role="status">{notice.kind==="error"?<StateMessage kind="error" message={notice.text}/>:<Line>{notice.text}</Line>}</div>}</>;
@@ -558,7 +576,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
     {F(t.procedure+" *",<select name="procedureCode" required>{choose}{procs.map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
     {F(t.laterality+" *",<select name="laterality" required>{choose}{LATERALITY.map(l2=><option key={l2} value={l2}>{state(l2)}</option>)}</select>)}
     <StaffPicker id="m14-surgeon" label={x.surgeon} value={surgeonId} onChange={setSurgeonId} lang={locale} required roleFilter="surgeon"/>
-    {F(t.priority+" *",<select name="priority" required>{choose}{PRIORITY.map(p=><option key={p} value={p}>{state(p)}</option>)}</select>)}
+    {F(t.priority+" *",<select name="priority" required defaultValue={fromCall?"EMERGENCY":""}>{choose}{PRIORITY.map(p=><option key={p} value={p}>{state(p)}</option>)}</select>)}
     {F(t.resources,<textarea name="resourceNeeds" maxLength={2000} rows={3}/>,true)}</>)}
    {submit(t.submitBooking,<CalendarPlus aria-hidden="true"/>,disabled)}
   </form></DrawnDialog>;
@@ -626,7 +644,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
        act("cases/"+selected+"/schedule",{roomCode:f.get("room"),scheduledStart:a,scheduledEnd:b,...(f.get("displace")==="on"?{displace:true,displaceReason:String(f.get("displaceReason")||"").trim()}:{}),expectedVersion:V});})}>
       <h3>{caseRow.state!=="PROPOSED"?(locale==="fr"?"Reprogrammer":"Reschedule"):t.schedule}</h3>
       {fields(<>
-       {F(t.room+" *",<select name="room" required>{choose}{rooms.map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>,true)}
+       {F(t.room+" *",<select name="room" required defaultValue={caseRow.roomCode??(rooms.length===1?rooms[0].code:"")}>{choose}{rooms.map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>,true)}
        <FacilityDateTimeInput name="start" label={t.start} lang={locale} required/>
        <FacilityDateTimeInput name="end" label={t.end} lang={locale}/>
        {caseRow.priority==="EMERGENCY"&&details.emergencyMayDisplace===true&&<>
@@ -738,7 +756,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
            {F(t.countItem+" *",<select name="item" required>{choose}{activeOf(config,"COUNT_ITEM").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>,true)}
            {F(w("Counted")+" *",<input name="counted" type="number" required min={0} step={1}/>)}</>}</>)}
          {submit(t.recordEvent,<Check aria-hidden="true"/>,disabled,true)}</form>}</>;})()}
-      {!may("start")?<Line>{locale==="fr"?"Le chirurgien commence l’opération.":"The surgeon starts the operation."}</Line>:<div className="cx-row"><button className="button-primary b" type="button" disabled={disabled} onClick={()=>ask(t.startTitle,t.startBody,()=>act("cases/"+selected+"/start",{expectedVersion:V}))}><Play aria-hidden="true"/><span>{t.startProcedure}</span></button></div>}</>}
+      {!may("start")?<Line>{locale==="fr"?"Le chirurgien commence l’opération.":"The surgeon starts the operation."}</Line>:<div className="cx-row"><button className="button-primary b" type="button" disabled={disabled} onClick={()=>ask(t.startTitle,t.startBody,()=>act("cases/"+selected+"/start",{expectedVersion:V},goOn("M14-S05")))}><Play aria-hidden="true"/><span>{t.startProcedure}</span></button></div>}</>}
      {caseRow.state!=="BOOKED"&&caseRow.state!=="PRE_OP_VERIFIED"&&readTab("who",details)}
     </>})}</>}
 
@@ -757,7 +775,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
        {F(t.entryKind,<select name="kind"><option value="ASSESSMENT">{t.ASSESSMENT}</option><option value="RECORD">{t.RECORD}</option></select>)}
        {F(t.field+" *",<select name="field" required>{choose}{activeOf(config,"MONITORING_FIELD").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
        {F(t.value+" *",<input name="value" type="text" required maxLength={500} autoComplete="off"/>)}
-       <FacilityDateTimeInput name="at" label={t.observedAt} lang={locale} required/>
+       <NowInput key={details.anaesthesia.length} name="at" label={t.observedAt} lang={locale}/>
        {F(t.correctionOf,<select name="corr"><option value="">—</option>{details.anaesthesia.map(a=><option key={String(a.entryId)} value={String(a.entryId)}>{label("MONITORING_FIELD",a.fieldCode)} · {when(a.observedAt)}</option>)}</select>,true)}</>)}
       {submit(t.recordAnaesthesia,<Check aria-hidden="true"/>,disabled)}</form>
      {/* Drawing 13, anaesthesia chart: "Add a note" (with its reason) and "Sign the chart" (once, with a confirmation).
@@ -795,7 +813,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
      {cRows.length>0&&mismatches.length===0&&<Line>{x.countOk+cRows.length}</Line>}
      {section(t.intraop,tbl(t.intraop,[t.entryKind,x.staffMember,t.countItem,t.value,t.before,t.after,t.note,t.observedAt],details.intraop.map(e=>[state(e.eventKind),staff(e.staffId),label("COUNT_ITEM",e.itemCode),s(e.value),s(e.countBefore),s(e.countAfter),s(e.note),when(e.recordedAt)]),t.none))}
      {caseRow.state==="IN_PROCEDURE"&&<>
-      {may("intraop")&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>{
+      {(()=>{
+       const entry=may("intraop")&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>{
         const k=eventKind;
         const body:Record<string,unknown>={eventKind:k};
         if(k==="TEAM_MEMBER"){body.staffId=teamStaffId.trim();body.value=f.get("value");}
@@ -818,15 +837,17 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
         {(eventKind==="SPECIMEN"||eventKind==="EVENT")&&F(eventKind==="SPECIMEN"?t.label:t.description,<input name="value" type="text" maxLength={500} autoComplete="off"/>,true)}
         {eventKind==="SPECIMEN"&&<p className="fnote">{locale==="fr"?"Ceci numérote le prélèvement. Le laboratoire ne reçoit rien : faites aussi la demande d’examen dans le dossier du patient.":"This numbers the specimen. The laboratory is not told: also request the test from the patient’s record."}</p>}
         {eventKind!=="TEAM_MEMBER"&&F(t.note,<input name="note" type="text" maxLength={500} autoComplete="off"/>,true)}</>)}
-       {submit(t.recordEvent,<Check aria-hidden="true"/>,disabled,true)}</form>}
-      {may("outcome")&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>{
+       {submit(t.recordEvent,<Check aria-hidden="true"/>,disabled,true)}</form>;
+       const finish=may("outcome")&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>{
         const at=facilityInputToIso(String(f.get("at")||""))||toInstant(String(f.get("at")||""));if(!at){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
         ask(t.outcomeTitle,t.outcomeBody,()=>act("cases/"+selected+"/outcome",{completedAt:at,summary:f.get("summary"),expectedVersion:V},reset));})}>
        <h3>{t.outcome}</h3>
        {fields(<>
-        <FacilityDateTimeInput name="at" label={t.completedAt} lang={locale} required/>
+        <NowInput name="at" label={t.completedAt} lang={locale}/>
         {F(t.summary+" *",<textarea name="summary" required maxLength={2000} rows={4}/>,true)}</>,getFacilityZoneLabel())}
-       {submit(t.recordOutcome,<ClipboardCheck aria-hidden="true"/>,disabled||mismatches.length>0)}</form>}
+       {submit(t.recordOutcome,<ClipboardCheck aria-hidden="true"/>,disabled||mismatches.length>0)}</form>;
+       // The end of the operation is the surgeon's step, so the surgeon finds its form first; the theatre nurse finds the counts first.
+       return viewerRole==="surgeon"?<>{finish}{entry}</>:<>{entry}{finish}</>;})()}
       {closeCaseForm()}</>}
      {details.outcome&&<OperativeSummary key={selected} caseId={selected}/>}
      {(()=>{const href=operativeSummaryPrintPath(selected,String(details.case.state??""),Boolean(details.outcome));return href?<div className="cx-row"><a className="button-secondary b" href={href}><Printer aria-hidden="true"/><span>{t.printOperativeSummary}</span></a></div>:null;})()}
@@ -877,7 +898,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
        <h3>{details.handoverRequest?t.reassign:t.handover}</h3>
        <p className="fnote">{locale==="fr"?"Les champs marqués * sont obligatoires.":"Fields marked * are required."}</p>
        {fields(<>
-        {F(t.destination+" *",<select name="dest" required>{choose}{activeOf(config,"DESTINATION").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
+        {F(t.destination+" *",<select name="dest" required defaultValue={activeOf(config,"DESTINATION").length===1?activeOf(config,"DESTINATION")[0].code:""}>{choose}{activeOf(config,"DESTINATION").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
         {F(t.receiver+" *",<input name="receiver" type="text" required maxLength={200} autoComplete="off"/>)}
         {F(x.receiverOn+" *",<select name="rid" required onChange={e=>{const rid=e.target.value;const inp=e.currentTarget.form?.elements.namedItem("receiver") as HTMLInputElement|null;if(inp&&rid&&staff(rid)!==x.nameMissing)inp.value=staff(rid);}}>{choose}{(receivers??[]).map(r=><option key={String(r.receiverId)} value={String(r.receiverId)}>{staff(r.receiverId)} ({t.shiftUntil} {when(r.shiftUntil)})</option>)}</select>,true)}
         {SBAR.map(p=>F(t[p]+" *",<textarea name={p} required maxLength={1000} rows={3}/>,true))}

@@ -48,7 +48,7 @@ test("another patient on the form: nothing written about the previous one stays"
  // Every form of the file hands over a clear that resets each of its own fields.
  const forms=ADT.split(/export function /).slice(1).filter(f=>f.includes("useEncounterForms(lang"));assert.equal(forms.length,4);
  for(const f of forms){
-  const clear=/useEncounterForms\(lang,\(\)=>\{(.*?)\}\)/.exec(f)?.[1]??"",name=f.slice(0,f.indexOf("("));
+  const clear=/useEncounterForms\(lang,\(\)=>\{(.*?)\}(?:,start)?\)/.exec(f)?.[1]??"",name=f.slice(0,f.indexOf("("));
   for(const m of f.matchAll(/\[\w+,(set\w+)\]=useState/g))if(m[1]!=="setPlace")assert.ok(clear.includes(m[1]+"("),name+" keeps "+m[1]);
  }
  const tx=read("apps/web/components/dashboards/doctor/drawn/TransfusionRequestForm.tsx"),pick=/const pickPatient=[\s\S]*?\n \};/.exec(tx)[0];

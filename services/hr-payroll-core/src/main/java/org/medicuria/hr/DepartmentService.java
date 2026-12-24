@@ -191,7 +191,7 @@ public class DepartmentService {
    " VALUES (?,?,?,?,?,?,?,?,?,?"+(assistant?",?":"")+","+(two?"NULL":"clock_timestamp()")+")",args.toArray());
   String step="END".equals(action)?(two?"PROPOSE_END":"END"):two?"PROPOSE":"APPLY";
   db.audit(a,cmd,p.audit,id,step,null,two?"PROPOSED":"APPLIED",1,m("departmentId",department.toString(),p==Post.HEAD?"headStaffId":"assistantStaffId",person.toString()));
-  if(two)DecisionNotices.ask(db,a,cmd,p==Post.HEAD?DecisionNotices.HEAD:DecisionNotices.ASSISTANT,"/workforce/hr/work",List.of(requestOnly?DecisionNotices.Job.DIRECTOR:DecisionNotices.Job.HR));
+  if(two)DecisionNotices.ask(db,a,cmd,p==Post.HEAD?DecisionNotices.HEAD:DecisionNotices.ASSISTANT,null,"/workforce/hr/work",List.of(requestOnly?DecisionNotices.Job.DIRECTOR:DecisionNotices.Job.HR));
   return db.one("SELECT "+columns(p)+" FROM "+p.table+" WHERE id=?",id);
  }
  Reply decideHead(Actor a,UUID cmd,UUID id,StaffService.StepDecision d){return decide(a,cmd,Post.HEAD,id,d);}

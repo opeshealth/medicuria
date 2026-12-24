@@ -3,6 +3,7 @@ package org.medicuria.programmes;
 import static org.medicuria.programmes.Db.m;
 import static org.medicuria.programmes.Domain.*;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -78,11 +79,14 @@ public class Registers {
 
  public record RegisterEntry(Map<String,Object> values){}
  /** sentBy, sentOn (yyyy-mm-dd) and sentWay belong to the step "sent"; ownerRef to the step "order". */
- public record RegisterStep(Long expectedVersion,String reason,String sentBy,String sentOn,String sentWay,String ownerRef){
-  RegisterStep(Long expectedVersion,String reason){this(expectedVersion,reason,null,null,null,null);}
+ public record RegisterStep(Long expectedVersion,String reason,String sentBy,String sentOn,String sentWay,String ownerRef,String condition){
+  RegisterStep(Long expectedVersion,String reason){this(expectedVersion,reason,null,null,null,null,null);}
+  RegisterStep(Long expectedVersion,String reason,String sentBy,String sentOn,String sentWay,String ownerRef){this(expectedVersion,reason,sentBy,sentOn,sentWay,ownerRef,null);}
  }
  /** The step that keeps the reference of the hospital's own order on a malaria line, without changing its state. */
  static final String ORDER_STEP="order";
+ /** "Make a case" on the signal list opens the case itself, in the same transaction as the step. */
+ private boolean makesCase(Def d,String stepId){return "signals".equals(d.name())&&"a0".equals(stepId);}
  /** What the reference of each register names in its owner's module. */
  static final Map<String,String> OWNER_KIND=Map.of("mtest","LAB_ORDER","plan","PRESCRIPTION","severe","ADMISSION");
 
@@ -241,7 +245,14 @@ public class Registers {
    db.jdbc.update("INSERT INTO "+S+"programme_register_steps(id,cell_id,facility_id,register,record_id,step,from_status,to_status,reason,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
     UUID.randomUUID(),a.cell(),a.facility(),d.name(),id,stepId,from,to,why,a.id(),cmd);
    db.audit(a,cmd,d.aggregate(),id,"STEP_"+stepId.toUpperCase(Locale.ROOT),from,to,version+1,SentByHand.details(sent,ownerRef==null?m("register",d.name()):m("register",d.name(),"ownerRef",ownerRef.toString())));
-   return new Reply(200,db.one("SELECT * FROM "+S+d.table()+" WHERE id=?",id));
+   var out=db.one("SELECT * FROM "+S+d.table()+" WHERE id=?",id);
+   if(makesCase(d,stepId)){
+    // Seen on that day: noon, the same calendar day everywhere in the hospital's zone, and never a moment to come.
+    Instant noon=LocalDate.parse(String.valueOf(row.get("whenValue"))).atTime(12,0).toInstant(java.time.ZoneOffset.UTC),now=db.clock.instant();
+    UUID patient=row.get("patientRef")==null?null:UUID.fromString(String.valueOf(row.get("patientRef")));
+    out.put("caseId",new Surveillance(db,null,"").caseFrom(a,cmd,"SIGNAL:"+id,q.condition(),patient,noon.isAfter(now)?now:noon,why==null?"Case made from the signal list":why).toString());
+   }
+   return new Reply(200,out);
   });
  }
 

@@ -873,8 +873,9 @@ class HrPgIntegrationTest {
   UUID key=k();LeaveRequestIn in=new LeaveRequestIn(s,lt,LocalDate.parse("2026-11-02"),LocalDate.parse("2026-11-06"));
   ok(time.requestLeave(a(officerId,Perm.LEAVE_REQUEST),key,in));ok(time.requestLeave(a(officerId,Perm.LEAVE_REQUEST),key,in));
   assertEquals(List.of("JOB_HR_OFFICER"),toldJobs("Leave from 02/11/2026"),"one notice, also after a repeated request");
-  ok(new StaffRecordService(db).create(a(officerId,Perm.STAFF_MANAGE,Perm.STAFF_READ),k(),new StaffRecordService.RecordRequest("vacancies",null,Map.of("job","Nurse","dept","Ward","count","1","closes","2026-12-31","contract","CDI","reason","Growth"))));
+  UUID vacancy=id(body(ok(new StaffRecordService(db).create(a(officerId,Perm.STAFF_MANAGE,Perm.STAFF_READ),k(),new StaffRecordService.RecordRequest("vacancies",null,Map.of("job","Nurse","dept","Ward","count","1","closes","2026-12-31","contract","CDI","reason","Growth"))))));
   assertEquals(List.of("JOB_HOSPITAL_DIRECTOR"),toldJobs("Vacancy"));
+  assertEquals("/workforce/hr/approval/"+vacancy,admin.queryForObject("SELECT link FROM medicuria_hr.decision_notices WHERE recipient_job='JOB_HOSPITAL_DIRECTOR' AND title LIKE '%Vacancy%'",String.class),"the notice opens this request");
   admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",k(),s);
   Map<String,Object> cur=staff.get(manager,s);LocalDate day=LocalDate.ofInstant(clock.instant(),ZoneOffset.UTC);
   Map<String,Object> move=body(ok(staff.requestChange(officer,k(),s,new ChangeRequest(ver(cur),"TRANSFER",day,"Other ward",(UUID)cur.get("departmentId"),(UUID)cur.get("positionId")))));
@@ -2419,6 +2420,39 @@ class HrPgIntegrationTest {
   Actor admin2=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ);
   ok(fs.change(admin2,k(),"hr_occupational_health_visible_to_hr",new FacilitySettings.Change(0,settingVersion("hr_occupational_health_visible_to_hr"),"Health service keeps its notes")));
   assertEquals("permission_denied",code(()->records.list(hrReader,"exposures",s,null,0,25)));
+ }
+
+ /** V1555: the hospital chooses who treats blood exposure reports. Shipped: the medical director. Never one's own, never another occupational-health record. */
+ @Test void theChosenJobTreatsBloodExposuresAndNobodyChoosesThemselves(){
+  StaffRecordService records=new StaffRecordService(db);FacilitySettings fs=new FacilitySettings(db);
+  Actor medical=a(k(),Perm.EXPOSURE_TREAT,Perm.ROSTER_READ),hr=a(k(),Perm.STAFF_APPROVE,Perm.STAFF_READ),director=a(k(),Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ,Perm.RECRUITMENT_DECIDE);
+  UUID me=k();UUID mine=activeStaff("EXP01","400000");admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",me,mine);
+  Map<String,Object> report=body(ok(records.createMine(a(me,Perm.SELF_PROFILE),k(),new StaffRecordService.RecordRequest("exposures",null,Map.of("date","2026-08-03","what","Splash to eye")))));
+  UUID id=UUID.fromString(String.valueOf(report.get("id")));
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.decision_notices WHERE recipient_job='JOB_MEDICAL_DIRECTOR' AND link LIKE ?",Long.class,"%"+id));
+  long read=admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_CONFIDENTIAL'",Long.class);
+  assertEquals(1L,((Number)records.list(medical,"exposures",mine,null,0,25).get("total")).longValue());
+  assertEquals(read+1,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_CONFIDENTIAL'",Long.class),"every reading is recorded");
+  for(String other:List.of("medical","dosimetry","accidents","note"))assertEquals("permission_denied",code(()->records.list(medical,other,mine,null,0,25)),other);
+  assertEquals("permission_denied",code(()->records.list(director,"exposures",mine,null,0,25)));
+  assertEquals("permission_denied",code(()->records.step(hr,k(),id,new StaffRecordService.StepRequest(1,"pep",null,Map.of("plan","Synthetic plan")))),"Human Resources was not chosen");
+  ok(records.step(medical,k(),id,new StaffRecordService.StepRequest(1,"pep",null,Map.of("plan","Synthetic plan"))));
+  // the person exposed never treats their own report, whatever they hold
+  assertEquals("decider_must_be_independent",code(()->records.step(a(me,Perm.EXPOSURE_TREAT),k(),id,new StaffRecordService.StepRequest(2,"follow",null,null))));
+  // the change: two people, neither of whom gains from it
+  Actor one=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ),two=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ),gains=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ,Perm.STAFF_APPROVE);
+  var change=new FacilitySettings.Change("HR",0L,"Test: the hospital has no medical director");
+  assertEquals("own_access_forbidden",code(()->fs.change(gains,k(),"exposure_report_reader",change)));
+  assertEquals(202,fs.change(one,k(),"exposure_report_reader",change).status());
+  UUID proposal=admin.queryForObject("SELECT proposal_id FROM medicuria_hr.facility_setting_proposals WHERE setting_key='exposure_report_reader' AND status='PROPOSED'",UUID.class);
+  var yes=new FacilitySettings.Decision(proposal,"APPROVE",null);
+  assertEquals("approver_must_be_independent",code(()->fs.decide(one,k(),"exposure_report_reader",yes)));
+  assertEquals("own_access_forbidden",code(()->fs.decide(gains,k(),"exposure_report_reader",yes)));
+  ok(fs.decide(two,k(),"exposure_report_reader",yes));
+  assertEquals("permission_denied",code(()->records.list(medical,"exposures",mine,null,0,25)));
+  // the database itself no longer shows the report to the job that is not chosen
+  assertEquals(0L,db.scoped(medical,()->db.jdbc.queryForObject("SELECT count(*) FROM medicuria_hr.staff_records WHERE kind='exposures'",Long.class)));
+  ok(records.step(hr,k(),id,new StaffRecordService.StepRequest(2,"follow",null,null)));
  }
 
  /** V736: a printed card's signed token verifies while the card is current; reissue and revoke stop old cards; nothing leaks. */

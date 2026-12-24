@@ -343,6 +343,35 @@ final class MedicationPgIntegrationTest {
   signed(a,p,null);
   assertEquals(1,s.svc(a).reassessmentQueue(seeing(a,p)).size(),"the first order was never signed against this allergy");
  }
+ /** A new allergy stops two signed orders of one prescriber: one message, also when the ward's next step runs the re-check again. A newer allergy is new news. */
+ @Test void thePrescriberIsToldOnceThatANewAllergyStoppedTheirOrders()throws Exception{
+  ready();s.configured();var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);signed(a,p,null);signed(a,p,null);
+  var nurse=s.fx.who(union(M07_CAPS,Set.of("medication:facility","medication:read")));
+  String told="SELECT count(*) FROM clinical_outbox WHERE event_type='medication.order.allergy_stopped' AND payload->>'recipientId'=?";
+  s.svc(nurse).recheckOthers(nurse,UUID.randomUUID(),p,null,s.now());assertEquals(0,n(told,a.actorId().toString()),"nothing new, nobody told");
+  s.allergies(s.fx.scoped(nurse)).record(nurse,UUID.randomUUID(),p,allergy("C1"),s.now());
+  for(int i=0;i<2;i++)s.svc(nurse).recheckOthers(nurse,UUID.randomUUID(),p,null,s.now());
+  assertEquals(1,n(told,a.actorId().toString()));
+  s.allergies(s.fx.scoped(nurse)).record(nurse,UUID.randomUUID(),p,allergy("C2"),s.now());
+  s.svc(nurse).recheckOthers(nurse,UUID.randomUUID(),p,null,s.now());
+  assertEquals(2,n(told,a.actorId().toString()));
+ }
+ /** The pharmacy refuses a prescription: its prescriber is told once for that refusal, once more for the next one, and not about a version since replaced. */
+ @Test void thePrescriberIsToldOnceForEachRefusalOfThePharmacy()throws Exception{
+  ready();s.configured();var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);var o=s.authorized(a,p);
+  var relay=s.fx.who(Set.of(MedicationRelease.REFUSAL_FEED));UUID first=UUID.randomUUID();
+  String told="SELECT count(*) FROM clinical_outbox WHERE event_type='medication.order.pharmacy_refused' AND payload->>'recipientId'=? AND payload->>'reason'='INVALID_CODE'";
+  assertEquals(true,s.rel(relay).pharmacyRefused(relay,first,o.order(),o.version(),"INVALID_CODE").get("told"));
+  assertEquals(true,s.rel(relay).pharmacyRefused(relay,first,o.order(),o.version(),"INVALID_CODE").get("replay"));
+  assertEquals(1,n(told,a.actorId().toString()));
+  s.rel(relay).pharmacyRefused(relay,UUID.randomUUID(),o.order(),o.version(),"INVALID_CODE");
+  assertEquals(2,n(told,a.actorId().toString()));
+  assertEquals(false,s.rel(relay).pharmacyRefused(relay,UUID.randomUUID(),o.order(),o.version()-1,"INVALID_CODE").get("told"),"the doctor has written a newer version");
+  assertEquals(2,n(told,a.actorId().toString()));
+  assertEquals(3,n("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND operation='medication.order.pharmacy_refused' AND outcome='OK'",p));
+  refused("permission_denied",()->s.rel(a).pharmacyRefused(a,UUID.randomUUID(),o.order(),o.version(),"INVALID_CODE"));
+  refused("not_found",()->s.rel(relay).pharmacyRefused(relay,UUID.randomUUID(),UUID.randomUUID(),1,"INVALID_CODE"));
+ }
  /** The pharmacist's request is not lost when the doctor signs the next medicine: the re-check cleared the order, so the same ticket is used. */
  @Test void aTicketRequestedBeforeTheNextMedicineIsStillUsed()throws Exception{
   ready();s.configured();var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);UUID x=signed(a,p,null);

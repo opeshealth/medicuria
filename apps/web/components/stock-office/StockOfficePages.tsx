@@ -23,6 +23,7 @@ import {StockFormBar} from "./StockDrawnForms";
 import {HOME_QUEUES,HomeQueue,QueueHead,RoleHomeFigures,StockAgainstMovements,TAB_ICONS,IssuedToDepartments,useQueueCounts} from "./StockHomeQueues";
 import {PROCUREMENT_PAGES,STOCK_EXISTING,STOCK_HELP_STEPS,STOCK_SPEC,lastStockRecord,lastStockRole,rememberStockRecord,rememberStockRole,type StockHomeRole,type StockSpecPage} from "./stock-office-text";
 import {OFFICE_BASE} from "../stores/StockRequestQueue";
+import {stepHref} from "./open-step";
 import {OfficePriorityTag,OfficeStatusTag} from "../stores/OfficeTags";
 import {useHomeSeal} from "../../lib/nursing/home-seal";
 import {useFacilityProfile} from "../../lib/facility-profile";
@@ -278,15 +279,15 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
  const wait=(why:Unread|null|undefined)=><div style={HOME_WAIT}><Line>{unreadWords(why??null,fr)}</Line></div>;
  const activity=role==="requester"?mine?.slice(0,5).map(x=>({at:x.submittedAt??x.createdAt,who:x.requestedBy,ref:x.requestedByName??"",what:x.requestNo+" · "+(OFFICE_STATUS[lang][x.status as keyof (typeof OFFICE_STATUS)["en"]]??x.status)}))??null:extra.activity;
  const activityWhy=role==="requester"?mineWhy:extra.why.activity;
- const takeNextHref=next?OFFICE_BASE+"/"+next.requestNo:null;
+ const takeNextHref=next?stepHref(OFFICE_BASE+"/"+next.requestNo,"next"):null; // opens the form, not only the record
  return <div className={seal.on?glassClass:undefined} style={seal.style}><StockShell><div data-stock-home={role}>
   <h1 id="my-work" className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
   <div className={css.homeTop}>
    <div className={css.welcome}><span>{w.welcome}</span><b>{user??""}</b><span>{w[role]}{role==="requester"&&department?" · "+department:""}{role!=="requester"&&myStore?" · "+myStore:""} · {today}</span></div>
    {role==="requester"?<Link className={cx("button-primary",css.big)} href="/workforce/stock-requests/new"><CirclePlus aria-hidden="true"/>{lang==="fr"?"Nouvelle demande":"New request"}</Link>
-    :role==="manager"||role==="auditor"?<Link className={cx("button-primary",css.big)} href={stockHref("approval-queue")}><Play aria-hidden="true"/>{lang==="fr"?"Prendre la prochaine approbation":"Take next approval"}</Link>
-    :role==="procurement"?<Link className={cx("button-primary",css.big)} href={stockHref("reorder")}><Play aria-hidden="true"/>{lang==="fr"?"Prendre le prochain achat":"Take next purchase"}</Link>
-    :takeNextHref?<Link className={cx("button-primary",css.big)} href={takeNextHref} onClick={()=>rememberStockRecord(takeNextHref,next!.requestNo)}><Play aria-hidden="true"/>{w.takeNext}</Link>
+    :role==="manager"||role==="auditor"?<Link className={cx("button-primary",css.big)} href={stepHref(stockHref("approval-queue"),"next")}><Play aria-hidden="true"/>{lang==="fr"?"Prendre la prochaine approbation":"Take next approval"}</Link>
+    :role==="procurement"?<Link className={cx("button-primary",css.big)} href={stepHref(stockHref("reorder"),"requisition")}><Play aria-hidden="true"/>{lang==="fr"?"Prendre le prochain achat":"Take next purchase"}</Link>
+    :takeNextHref?<Link className={cx("button-primary",css.big)} href={takeNextHref} onClick={()=>rememberStockRecord(OFFICE_BASE+"/"+next!.requestNo,next!.requestNo)}><Play aria-hidden="true"/>{w.takeNext}</Link>
     :<button type="button" className={cx("button-primary",css.big)} disabled title={w.nothing}><Play aria-hidden="true"/>{w.takeNext}</button>}
    <button type="button" className={cx("button-secondary",css.big)} onClick={()=>setFinding(true)}><Search aria-hidden="true"/>{w.find}</button>
    {resume?<Link className={cx("button-secondary",css.big)} href={resume.href}><History aria-hidden="true"/>{w.resume+(resume.label?" "+resume.label:"")}</Link>
@@ -308,7 +309,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
      :<><QueueHead caption={w.tabs[role][tab]} n={list.length} lang={lang}/><Table caption={w.tabs[role][tab]} cols={[w.record,w.state,""]} rows={list.slice(0,10).map(r=>({key:r.requestNo,cells:[
       <span key="r"><Link className={css.link} href={OFFICE_BASE+"/"+r.requestNo} onClick={()=>rememberStockRecord(OFFICE_BASE+"/"+r.requestNo,r.requestNo)}>{r.requestNo}</Link><small className={css.sub}>{r.unitCode} · {waitingText(r.createdAt)}</small></span>,
       <span key="st" className={css.pills}><OfficeStatusTag status={r.status} lang={lang}/><OfficePriorityTag priority={r.priority} lang={lang}/></span>,
-      <GoButton key="a" row primary={r.status!=="SUBMITTED"} href={OFFICE_BASE+"/"+r.requestNo} icon={r.status==="PICKED"?FileOutput:r.status==="SUBMITTED"?Inbox:ShoppingBasket}
+      <GoButton key="a" row primary={r.status!=="SUBMITTED"} href={r.status==="SUBMITTED"?OFFICE_BASE+"/"+r.requestNo:stepHref(OFFICE_BASE+"/"+r.requestNo,"next")} icon={r.status==="PICKED"?FileOutput:r.status==="SUBMITTED"?Inbox:ShoppingBasket}
        label={r.status==="PICKED"?w.issue:r.status==="SUBMITTED"?w.open:w.pick} onClick={()=>rememberStockRecord(OFFICE_BASE+"/"+r.requestNo,r.requestNo)}/>]}))}/></>}
    </section>
    <Card id="stock-home-alerts" title={w.alerts}>{alertsWait?wait(alertsWait.why):<AlertRows items={alertRows} lang={lang} none={w.noAlertsNow}/>}</Card>

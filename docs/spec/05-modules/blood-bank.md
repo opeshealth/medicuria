@@ -19,6 +19,7 @@ Registers and screens blood units, keeps inventory, crossmatches, issues units a
 - The doctor asks for blood. The scientist crossmatches, reserves and issues.
 - Blood leaves the bank once the patient has paid (`transfusions_wait_for_payment`, on). Admitted and emergency patients never wait. Reserved units that are not paid are shown.
 - In an emergency blood can be released before the full tests. It is reviewed afterwards.
+- The second check in the blood bank may be done by a qualified colleague; with `blood_second_check_by_colleague` at 0, only by the head.
 - Two checks at the bedside come before the transfusion. A reaction stops it and is reported.
 - Printed here: transfusion record.
 
@@ -65,7 +66,13 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: operations-core. Contract: 3 files, 12 operations.
+- Service: operations-core. Contract: 3 files, 13 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (23, in the database of operations-core, schema `medicuria_operations`): `blood_*`.
+- Sends: own outbox, only counted by analytics-feed.
+- Receives: no event.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Requests come from doctors on the wards.
 - Billing (M19) says whether it is paid.
 - Leads this path across modules: transfusion.

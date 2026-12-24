@@ -2,7 +2,7 @@
 // The drawings' own sheets first, so the laboratory and pharmacy overrides come after them.
 import {Dw5} from "../../drawn/Dw5";
 import {Dw6} from "../../drawn/Dw6";
-import {createContext,createElement,lazy,Suspense,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type MouseEvent,type ReactNode} from "react";
+import {createContext,createElement,Fragment,lazy,Suspense,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type MouseEvent,type ReactNode} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
 import {alertVerdict,UNREAD_ALERTS} from "../../../lib/dashboards/alert-verdict.mjs";
@@ -11,6 +11,7 @@ import {AlertTriangle,ArrowDownRight,ArrowRight,Barcode,Check,CheckCircle2,Chevr
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {handoffLabTask,handoffCriticalNotification} from "../../lab/lab-workflow";
+import {handOffUnit} from "../../blood-bank/unit-handoff";
 import {batchHref,medicineHref,prescriptionHref,stockViewHref} from "../../pharmacy/detail-links";
 import {setPatientHandoff} from "../../encounters/patient-handoff";
 import {recordNumber} from "../../../lib/registry/patient-search";
@@ -705,23 +706,26 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
   :r.status==="COLLECTED"?{label:w("Collected","Prélevé"),tone:"info"}:r.status==="REQUESTED"?{label:w("Requested","Demandé"),tone:"mute"}
   :r.status==="VERIFIED"?{label:w("Validated","Validé"),tone:"ok"}:r.status==="PROCESSED"?{label:w("Entered","Saisi"),tone:"warn"}:r.status==="RECEIVED"?{label:w("Received","Reçu"),tone:"ok"}
   :{label:(l.status as Record<string,string>)[String(r.status)]??plainCode(r.status,lang),tone:"mute"};
- const nextStep=(r:Row,cls:string=lab.lhNext)=>{
+ /** The button that opens the form of this row. `words` replaces the usual words where the button is a quick action. */
+ const nextStep=(r:Row,cls:string=lab.lhNext,words?:ReactNode)=>{
   const order=String(r.orderId??"");
   if(!UUID_RE.test(order))return <span>—</span>;
   if(onBench(r)){
    const screen=toVerify(r)?"M11-S07":"M11-S06",specimen=String(r.specimenId);
    if(!UUID_RE.test(specimen))return <span>—</span>;
-   return <RowChip screen={screen} onNavigate={()=>handoffLabTask(screen,{order,specimen})} className={cls}>{toVerify(r)?w("Validate","Valider"):w("Enter result","Saisir le résultat")}</RowChip>;
+   return <RowChip screen={screen} onNavigate={()=>handoffLabTask(screen,{order,specimen})} className={cls}>{words??(toVerify(r)?w("Validate","Valider"):w("Enter result","Saisir le résultat"))}</RowChip>;
   }
   // Drawn next step of an order with no sample on the bench: Accept, Receive, Enter result, Validate, Release; the order travels in memory.
   const step=({REQUESTED:["M11-S01",w("Accept","Accepter")],COLLECTED:["M11-S04",w("Receive","Recevoir")],RECEIVED:["M11-S06",w("Enter result","Saisir le résultat")],
    PROCESSED:["M11-S07",w("Validate","Valider")],VERIFIED:["M11-S09",w("Release","Libérer")]} as const)[String(r.status) as "REQUESTED"];
-  if(step)return <RowChip screen={step[0]} onNavigate={()=>handoffLabTask(step[0],{order})} className={cls}>{step[1]}</RowChip>;
+  if(step)return <RowChip screen={step[0]} onNavigate={()=>handoffLabTask(step[0],{order})} className={cls}>{words??step[1]}</RowChip>;
   const patient=String(r.patientId??"");
   if(!UUID_RE.test(patient))return <span>—</span>;
   return <PatientTaskLink screen="M11-S03" patient={patient} order={order} className={cls}>{r.status==="RECOLLECT_REQUIRED"?w("Collect again","Prélever à nouveau"):l.collect}</PatientTaskLink>;
  };
  const panelButton=panelClass.chip+" "+panelClass.chipPrimary;
+ /** The samples waiting for a value, or for the second person: STAT first, as in the queue. */
+ const waitingFor=(kind:"enter"|"validate")=>queue.filter(r=>kind==="validate"?toVerify(r)||!onBench(r)&&r.status==="PROCESSED":onBench(r)?!toVerify(r):r.status==="RECEIVED");
  const known=(ph:string)=>ph==="ready"||ph==="empty";
  const verified=reads["orders-VERIFIED" as keyof Reads] as Read|undefined;
  const count=(statuses:readonly string[])=>{let n=0;for(const status of statuses){
@@ -819,9 +823,13 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
    return <section key={i} className={lab.lhKpi} data-k={i} data-lab-kpi>{to?<Link href={to} className={lab.lhKpiLink} onClick={e=>workspaceNavigationIntent(e,to)}>{body}</Link>:<span className={lab.lhKpiLink}>{body}</span>}</section>;})}
 
   <section className={lab.lhQuick}><header><h2 className={("h "+lab.lhH)}>{w("Quick Actions","Actions rapides")}</h2></header><div>
-   {quick.map(([I,label,screen])=>screen?.startsWith("panel:")?<button key={label} type="button" className={lab.lhTile} aria-haspopup="dialog" onClick={()=>setPanel(screen.slice(6) as "scan")}><I aria-hidden="true"/>{label}</button>
+   {quick.map(([I,label,screen])=>{
+    // One sample waits: the button opens its form at once. With several, the person says which one in the panel; a list not read yet also opens it.
+    const kind=screen==="panel:enter"?"enter":screen==="panel:validate"?"validate":null,one=kind&&known(queuePhase)?waitingFor(kind):[];
+    if(one.length===1)return <Fragment key={label}>{nextStep(one[0]!,lab.lhTile,<><I aria-hidden="true"/>{label}</>)}</Fragment>;
+    return screen?.startsWith("panel:")?<button key={label} type="button" className={lab.lhTile} aria-haspopup="dialog" onClick={()=>setPanel(screen.slice(6) as "scan")}><I aria-hidden="true"/>{label}</button>
     :screen&&target(screen)?<Link key={label} href={target(screen)!} className={lab.lhTile} onClick={e=>workspaceNavigationIntent(e,target(screen)!)}><I aria-hidden="true"/>{label}</Link>
-    :<button key={label} type="button" className={lab.lhTile} disabled title={w("Not available yet","Pas encore disponible")}><I aria-hidden="true"/>{label}</button>)}
+    :<button key={label} type="button" className={lab.lhTile} disabled title={w("Not available yet","Pas encore disponible")}><I aria-hidden="true"/>{label}</button>;})}
   </div></section>
 
   <section id="diag-lab-bench" className={lab.lhQueue}><header><h2 className={("h "+lab.lhH)}>{w("Today’s sample queue","File des échantillons du jour")} <span>({queueCapped?fill(t.atLeast,{n:queue.length}):queueCount(queue.length)})</span></h2>{viewAll(g.orders)}</header>
@@ -872,7 +880,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
   </div>
   {opened&&<LabPatientPanel patient={opened} name={patientName(opened)} lang={lang} next={r=>nextStep(r,panelButton)} onClose={()=>setOpened("")}/>}
   {(panel==="enter"||panel==="validate")&&<WaitingOrders kind={panel} lang={lang} loading={queuePhase==="loading"} readable={queuePhase==="loading"||known(queuePhase)} next={r=>nextStep(r,panelButton)} onClose={()=>setPanel("")}
-   orders={queue.filter(r=>panel==="validate"?toVerify(r)||!onBench(r)&&r.status==="PROCESSED":onBench(r)?!toVerify(r):r.status==="RECEIVED")}/>}
+   orders={waitingFor(panel)}/>}
   {machine&&<MachineLog machine={machine} lang={lang} equipment={LAB_PAGE_ROUTES.equipment} onClose={()=>setMachine(null)}/>}
   {panel==="scan"&&href(g.orders)&&<HomeScan lang={lang} samples={href(g.orders)!} onClose={()=>setPanel("")}/>}
  </div></Dw6>;
@@ -1035,8 +1043,8 @@ function BloodPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
       {key:"storage",label:c.storage,render:r=>show(r.storageCode)},
       {key:"expires",label:c.expires,render:expires},
       {key:"act",label:fr?"Action":"Action",render:r=>r.expired===true
-       ?<RowChip screen={g.inventory} params={{unit:r.unitId?String(r.unitId):undefined}} variant="urgent">{fr?"Retirer":"Quarantine"}<ArrowRight aria-hidden="true"/></RowChip>
-       :<RowChip screen={g.reservation} params={{unit:r.unitId?String(r.unitId):undefined}} variant="primary">{fr?"Réserver / Épreuve de compatibilité":"Reserve / Crossmatch"}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
+       ?<RowChip screen={g.inventory} onNavigate={()=>handOffUnit(g.inventory,r.unitId)} variant="urgent">{fr?"Retirer":"Quarantine"}<ArrowRight aria-hidden="true"/></RowChip>
+       :<RowChip screen={g.reservation} onNavigate={()=>handOffUnit(g.reservation,r.unitId)} variant="primary">{fr?"Réserver / Épreuve de compatibilité":"Reserve / Crossmatch"}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
     </Panel>},
    {id:"reserved",label:b.reserved,phase:combinedPhase(reads,["units-RESERVED"]),count:v.reserved.length,capped:!!(reads["units-RESERVED"] as Read)?.capped,node:
     <Panel id="diag-blood-reserved" span={6} icon={ClipboardCheck} title={b.reserved} description={b.reservedDesc} action={<Open screen={g.reservation} t={t}/>}>
@@ -1048,8 +1056,8 @@ function BloodPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
       {key:"reservation",label:c.reservation,render:r=>show(r.reservation?.status)},
       {key:"expires",label:c.expires,render:expires},
       {key:"act",label:fr?"Délivrance":"Issue / Match",render:r=><div className={styles.rowActions}>
-       <RowChip screen={g.issue} params={{unit:r.unitId?String(r.unitId):undefined}} variant="primary">{fr?"Délivrer":"Issue unit"}<ArrowRight aria-hidden="true"/></RowChip>
-       <RowChip screen={g.reservation} params={{unit:r.unitId?String(r.unitId):undefined}}>{fr?"Épreuve de compatibilité":"Crossmatch"}</RowChip>
+       <RowChip screen={g.issue} onNavigate={()=>handOffUnit(g.issue,r.unitId)} variant="primary">{fr?"Délivrer":"Issue unit"}<ArrowRight aria-hidden="true"/></RowChip>
+       <RowChip screen={g.reservation} onNavigate={()=>handOffUnit(g.reservation,r.unitId)}>{fr?"Épreuve de compatibilité":"Crossmatch"}</RowChip>
       </div>}]}/>
      {/* A reservation is not a crossmatch: verified results live on the reservation screen, so this home says it does not list them. */}
      <Gap t={t}>{b.crossmatchGap}</Gap>
@@ -1063,7 +1071,10 @@ function BloodPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
       {key:"group",label:c.group,render:r=><strong>{show(r.groupCode)}</strong>},
       {key:"received",label:c.received,render:r=>when(lang,r.receivedAt)},
       {key:"expires",label:c.expires,render:expires},
-      {key:"act",label:fr?"Dépistage":"Screening",render:r=><RowChip screen={g.intake} params={{unit:r.unitId?String(r.unitId):undefined}} variant="primary">{fr?"Contrôler":"Screen"}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
+      {key:"act",label:fr?"Dépistage":"Screening",render:r=>r.state==="QUARANTINED"
+       // The service lets a quarantined unit only be discarded: the button opens that form, not a screening it would refuse.
+       ?<RowChip screen={g.inventory} onNavigate={()=>handOffUnit(g.inventory,r.unitId)} variant="secondary">{fr?"Éliminer":"Discard"}<ArrowRight aria-hidden="true"/></RowChip>
+       :<RowChip screen={g.intake} onNavigate={()=>handOffUnit(g.intake,r.unitId)} variant="primary">{fr?"Contrôler":"Screen"}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
     </Panel>},
   ]} side={
    <Panel id="diag-blood-states" icon={Droplet} title={b.states} description={fill(b.statesDesc,{n:200})} action={<Open screen={g.inventory} t={t}/>}>

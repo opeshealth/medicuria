@@ -70,7 +70,7 @@ test("Follow-up on a result opens the form for that patient",()=>{
  assert.match(page("drawn/DoctorFollowUps.tsx"),/initialPatient=\{patient\|\|undefined\}/);
 });
 test("the doctor's lists read themselves again, never behind an open form",()=>{
- const pages={"OrdersPage.tsx":"!form&&!chosen,60_000","drawn/DoctorInpatients.tsx":"!drawer&&sub===0,60_000","drawn/DoctorHandover.tsx":'view==="list"',"drawn/DoctorTasks.tsx":"!open&&!creating",
+ const pages={"OrdersPage.tsx":"!form&&!chosen&&!ordering,60_000","drawn/DoctorInpatients.tsx":"!drawer&&sub===0,60_000","drawn/DoctorHandover.tsx":'view==="list"',"drawn/DoctorTasks.tsx":"!open&&!creating",
   "drawn/DoctorAppointments.tsx":"!booking&&!openId&&sub===0","drawn/DoctorFollowUps.tsx":"!booking&&!openId&&sub===0","drawn/DoctorPatients.tsx":"!open&&!q&&sub===0","pages/PatientsPage.tsx":"!form&&!q"};
  for(const [f,off] of Object.entries(pages)){const s=page(f);assert.ok(s.includes("useAutoRefresh(()=>")&&s.includes(","+off+");"),f);}
 });

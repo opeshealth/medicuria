@@ -40,6 +40,7 @@ import {CountRows,DrawnChart,DrawnCharts,drawnMore,shownPhase,useJsonRead,type R
 import {PageMore,type MoreItem} from "./PageMore";
 import {STEP_WORDS,progressOf,text,useDesk,type Kind as DeskKind} from "./desk";
 import {OrderPanel,type Order} from "./drawn/OrderPanel";
+import {OrderForPatient,type OrderKind} from "./drawn/OrderForPatient";
 import {Drawer,Steps,Pill as StatePill,useToast,type Icon} from "./drawn/Kit";
 import {orderSearchUrl,parseOrderSearch} from "../../../lib/dashboards/order-search";
 
@@ -153,10 +154,14 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  const [shell]=useShellLanguage();
  const lang:Lang=asked??(shell==="fr"?"fr":"en"),t=TEXT[lang];
  const [form,setForm]=useState<"hold"|"tx"|"req"|"units"|null>(null),[chosen,setChosen]=useState<string|null>(null);
+ /** The ordering form over the list: empty for "New order" (it asks for the patient), or an earlier order to make again. */
+ const [ordering,setOrdering]=useState<{kind?:OrderKind;patient?:string;orderId?:string}|null>(null);
+ /** The patient of the blood request to make again; "" asks for the patient. */
+ const [bloodFor,setBloodFor]=useState("");
  const [toast,say]=useToast(),desk=useDesk();
  const [again,setAgain]=useState(0);
  // Every minute, not every half: this page reads some ten lists. Never behind an open form or order.
- useAutoRefresh(()=>setAgain(n=>n+1),!form&&!chosen,60_000);
+ useAutoRefresh(()=>setAgain(n=>n+1),!form&&!chosen&&!ordering,60_000);
  const sidebar=useSidebarRoutes();
  const rx=useJsonRead<RxRow[]>(MEDICATION.url(new Date(0)),parseMedication,again);
  const l0=useJsonRead<LabRow[]>(LAB_URLS[0],parseLab,again),l1=useJsonRead<LabRow[]>(LAB_URLS[1],parseLab,again),l2=useJsonRead<LabRow[]>(LAB_URLS[2],parseLab,again),
@@ -212,7 +217,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  const reading=kinds.length>0&&kinds.every(k=>phase[k]==="reading");
  const anyReady=kinds.some(ready);
  const tile=(k:Kind)=>ready(k)?open(k):<span className={drawn.notYet}>{t.noCount}</span>;
- const newOrder=sidebar.includes(screenPath("M08-S03"))?screenPath("M08-S03"):sidebar.includes(screenPath("M11-S02"))?screenPath("M11-S02"):null;
+ const newOrder:OrderKind|null=sidebar.includes(screenPath("M08-S03"))?"rx":sidebar.includes(screenPath("M11-S02"))?"lab":null;
  const progress=[...new Set(orders.map(stepWord))].map(w=>({key:w,label:w,value:orders.filter(o=>stepWord(o)===w).length}));
  // The four extra buttons: under More in the page head, or as buttons beside it when the hospital sets it (doctorDesk.orderButtons).
  const extras:MoreItem[]=[{key:"hold",icon:Ban,label:t.hold,onClick:()=>setForm("hold")},{key:"tx",icon:Droplets,label:t.check,onClick:()=>setForm("tx")},
@@ -222,18 +227,20 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  const opened=chosen?[...orders,...found].find(o=>o.key===chosen)??null:null;
  return <Dw2Page data-drawn-orders="">
   <DrawnHead icon={ClipboardList} title={t.title} line={t.line} id="orders-title"
-   actions={<>{newOrder&&<Link className={"button-primary "+drawn.headAction} href={newOrder} prefetch={false}><Plus aria-hidden="true"/>{t.newOrder}</Link>}
+   actions={<>{newOrder&&<button type="button" className={"button-primary "+drawn.headAction} aria-haspopup="dialog" onClick={()=>setOrdering({kind:newOrder})}><Plus aria-hidden="true"/>{t.newOrder}</button>}
     {inHead&&extras.map(({key,icon:I=ChevronRight,label,onClick,href})=>href?<Link key={key} className={"button-secondary "+drawn.headMinor} href={href} prefetch={false}><I aria-hidden="true"/>{label}</Link>
      :<button key={key} type="button" className={"button-secondary "+drawn.headMinor} onClick={onClick}><I aria-hidden="true"/>{label}</button>)}
     <PageMore items={inHead?[units]:[...extras,units]} screens={ORDER_SCREENS} lang={lang}/></>}/>
   {toast}
   {form==="units"&&<Drawer title={t.unitsTitle} width={860} lang={lang} onClose={()=>setForm(null)}><BloodUnits lang={lang}/></Drawer>}
   {opened&&!form&&<OrderPanel key={opened.key} lang={lang} order={{...opened,dispense:dispenses[opened.id]??null}} what={what(opened)} who={who[opened.patientId]} mine={!!me&&opened.by?.toLowerCase()===me} desk={desk}
-   onClose={()=>setChosen(null)} onChanged={m=>{setChosen(null);say(m);setAgain(n=>n+1);}} onOrderBlood={()=>{setChosen(null);setForm("req");}}/>}
+   onClose={()=>setChosen(null)} onChanged={m=>{setChosen(null);say(m);setAgain(n=>n+1);}} onOrderBlood={()=>{setBloodFor(opened.patientId);setChosen(null);setForm("req");}}
+   onAgain={()=>{if(opened.kind==="blood")return;setOrdering({kind:opened.kind,patient:opened.patientId,orderId:opened.id});setChosen(null);}}/>}
+  {ordering&&<OrderForPatient lang={lang} kind={ordering.kind} patient={ordering.patient} orderId={ordering.orderId} onClose={()=>setOrdering(null)} onSent={m=>{say(m);setAgain(n=>n+1);}}/>}
   {form==="hold"&&<HoldMedicineDrawer lang={lang} onClose={()=>{setForm(null);setAgain(n=>n+1);}}/>}
   {form==="tx"&&<TransfusionCheckDrawer lang={lang} onClose={()=>setForm(null)}/>}
-  {form==="req"&&<TransfusionRequestDrawer lang={lang} onClose={()=>setForm(null)} onSent={()=>setBloodAgain(n=>n+1)}
-   patients={[...new Set(orders.map(o=>o.patientId))].map(id=>({id,label:name(id)}))}/>}
+  {form==="req"&&<TransfusionRequestDrawer lang={lang} onClose={()=>{setForm(null);setBloodFor("");}} onSent={()=>setBloodAgain(n=>n+1)}
+   patients={(bloodFor?[bloodFor]:[...new Set(orders.map(o=>o.patientId))]).map(id=>({id,label:name(id)}))}/>}
   <DrawnStrip label={t.strip} tiles={[
    {key:"rx",icon:Pill,label:t.rxOpen,value:tile("rx")},
    {key:"lab",icon:FlaskConical,label:t.labOpen,value:tile("lab")},

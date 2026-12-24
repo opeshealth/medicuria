@@ -63,10 +63,11 @@ test("no patient or order identifier is put in an address by the laboratory scre
  assert.match(read("./drawn/LabDrawnFrame.tsx"),/for\(const k of \["register","scan","order"\]\)query\.delete\(k\)/);
 });
 
-test("the sample type is the order's own, confirmed, never chosen from a built-in list",()=>{
+test("the sample type is the order's own, shown and not asked, never chosen from a built-in list",()=>{
  const flow=read("./drawn/LabFlow.tsx"),collect=flow.slice(flow.indexOf("function Collect("),flow.indexOf("function Receive("));
  assert.match(collect,/const typeName=plainCode\(s\(chosen\?\.specimenTypeCode\),lang\)/,"read from the specimen row of the order");
- assert.match(collect,/if\(!type\)return setErr\(/,"collection refused until the type is confirmed");
+ assert.match(collect,/data-sample-type><small>[^\n]*<b>\{typeName\}<\/b>/,"the type is shown beside the checks");
+ assert.doesNotMatch(collect,/id="lc-type"/,"one possible answer is not a question");
  assert.doesNotMatch(collect,/SPECIMEN_TYPES|WHOLE_BLOOD|SERUM/,"no sample type list");
  assert.doesNotMatch(flow,/specimenTypeCode\s*:/,"the type is never sent: the service keeps the ordered type");
 });

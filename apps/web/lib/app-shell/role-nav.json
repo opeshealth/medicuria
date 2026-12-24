@@ -8569,7 +8569,7 @@
       {
        "en": "Staff list",
        "fr": "Liste du personnel",
-       "icon": "Users",
+       "icon": "BookUser",
        "ids": [
         "M24-S01"
        ]
@@ -8599,7 +8599,7 @@
       {
        "en": "Action follow-up",
        "fr": "Suivi des actions",
-       "icon": "ListChecks",
+       "icon": "ClipboardList",
        "href": "/workforce/analytics/director?view=followup",
        "area": "M28"
       },
@@ -8670,7 +8670,7 @@
       {
        "en": "Module competency",
        "fr": "Habilitations par module",
-       "icon": "Award",
+       "icon": "GraduationCap",
        "href": "/workforce/access/clinical-privilege-review?view=competency",
        "area": "M33"
       },
@@ -8684,7 +8684,7 @@
       {
        "en": "Retention, holds and disposal",
        "fr": "Conservation et destruction",
-       "icon": "Archive",
+       "icon": "Hourglass",
        "href": "/workforce/audit/retention-hold-and-disposal-review",
        "area": "M34.holds"
       },
@@ -8700,7 +8700,7 @@
       {
        "en": "IT incidents",
        "fr": "Incidents",
-       "icon": "Siren",
+       "icon": "TriangleAlert",
        "ids": [
         "M40-S02"
        ]
@@ -9693,7 +9693,7 @@
       {
        "en": "Staff list",
        "fr": "Liste du personnel",
-       "icon": "Users",
+       "icon": "BookUser",
        "ids": [
         "M24-S01"
        ]
@@ -9725,7 +9725,7 @@
       {
        "en": "Module competency",
        "fr": "Habilitations par module",
-       "icon": "Award",
+       "icon": "GraduationCap",
        "href": "/workforce/access/clinical-privilege-review?view=competency",
        "area": "M33",
        "match": "exact"
@@ -9968,7 +9968,7 @@
       {
        "en": "Retention, holds and disposal",
        "fr": "Conservation et destruction",
-       "icon": "Archive",
+       "icon": "Hourglass",
        "ids": [
         "M34-S05"
        ]
@@ -10227,7 +10227,7 @@
       {
        "en": "Developer applications",
        "fr": "Applications externes",
-       "icon": "KeyRound",
+       "icon": "Smartphone",
        "ids": [
         "M35-S03",
         "M35-S02"
@@ -10293,7 +10293,7 @@
       {
        "en": "Service health",
        "fr": "Santé des services",
-       "icon": "HeartPulse",
+       "icon": "Activity",
        "ids": [
         "M40-S01"
        ]
@@ -10301,7 +10301,7 @@
       {
        "en": "IT incidents",
        "fr": "Incidents",
-       "icon": "Siren",
+       "icon": "TriangleAlert",
        "ids": [
         "M40-S02"
        ]
@@ -10411,7 +10411,7 @@
       {
        "en": "Staff list",
        "fr": "Liste du personnel",
-       "icon": "Users",
+       "icon": "BookUser",
        "ids": [
         "M24-S01"
        ]
@@ -10443,7 +10443,7 @@
       {
        "en": "Module competency",
        "fr": "Habilitations par module",
-       "icon": "Award",
+       "icon": "GraduationCap",
        "href": "/workforce/access/clinical-privilege-review?view=competency",
        "area": "M33",
        "match": "exact"
@@ -10648,7 +10648,7 @@
       {
        "en": "Developer applications",
        "fr": "Applications externes",
-       "icon": "KeyRound",
+       "icon": "Smartphone",
        "ids": [
         "M35-S03",
         "M35-S02"
@@ -10714,7 +10714,7 @@
       {
        "en": "Service health",
        "fr": "Santé des services",
-       "icon": "HeartPulse",
+       "icon": "Activity",
        "ids": [
         "M40-S01"
        ]
@@ -10722,7 +10722,7 @@
       {
        "en": "IT incidents",
        "fr": "Incidents",
-       "icon": "Siren",
+       "icon": "TriangleAlert",
        "ids": [
         "M40-S02"
        ]
@@ -10894,7 +10894,7 @@
       {
        "en": "Staff list",
        "fr": "Liste du personnel",
-       "icon": "Users",
+       "icon": "BookUser",
        "ids": [
         "M24-S01"
        ]
@@ -10957,7 +10957,7 @@
       {
        "en": "Developer applications",
        "fr": "Applications externes",
-       "icon": "KeyRound",
+       "icon": "Smartphone",
        "ids": [
         "M35-S03",
         "M35-S02"
@@ -11023,7 +11023,7 @@
       {
        "en": "Service health",
        "fr": "Santé des services",
-       "icon": "HeartPulse",
+       "icon": "Activity",
        "ids": [
         "M40-S01"
        ]
@@ -11031,7 +11031,7 @@
       {
        "en": "IT incidents",
        "fr": "Incidents",
-       "icon": "Siren",
+       "icon": "TriangleAlert",
        "ids": [
         "M40-S02"
        ]
@@ -13955,7 +13955,7 @@
       {
        "en": "Action follow-up",
        "fr": "Suivi des actions",
-       "icon": "ListChecks",
+       "icon": "ClipboardList",
        "href": "/workforce/analytics/director?view=followup",
        "area": "M28"
       },

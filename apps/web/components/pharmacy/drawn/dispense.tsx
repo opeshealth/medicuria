@@ -29,6 +29,7 @@ import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {staffName,useStaffNames} from "../../notes/use-staff-names";
 import {facilityToday} from "../../../lib/facility-profile";
 import {B,Check,Field,Note,Ok,Packs,PaymentTag,Tag,css,isId,s,monthYear,qty as num,useIo,useRead,useSay,type Row} from "./kit";
+import {receiverOf} from "./next-step";
 import {DocPreview} from "./prints";
 import {priorityOf,stageOf,statusOf,usePatientName,word,type MedicineNames} from "./data";
 import {ageWords,doseLine,doseParts,pregnancyWords,splitOverBatches,stillToGive} from "../../../lib/pharmacy/dose-line.mjs";
@@ -94,7 +95,7 @@ function TellDoctor({id}:{id:string}){
  * One prescription from check to handover: verify, prepare, second check, hand over. After each step the state is read again from the service, so a
  * repeat goes on where it stopped. Nothing can be done while the patient has no name here.
  */
-export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:MedicineNames;onDone:(msg:string)=>void;onLabel:(dispenseId:string)=>void;onCare:(kind:CareKind)=>void}){
+export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:MedicineNames;onDone:(msg:string,/** Everything is ready: the hand-over of this same prescription may open at once. */handOverNow?:boolean)=>void;onLabel:(dispenseId:string)=>void;onCare:(kind:CareKind)=>void}){
  const {lang,say}=useSay();const {get,post,busy}=useIo();const technician=useContext(PharmacyTechnician);
  // Nothing is given, checked or handed over while the patient has no name on this drawer.
  const {title:patient,hold:nameHold}=usePatientName(row,lang);
@@ -140,7 +141,7 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
  const owed=stage==="To verify"?stillToGive(row.quantity,row.suppliedQuantity):num(row.quantity);
  const [qty,setQty]=useState(num(owed)),[picked,setPicked]=useState<string[]>([]),[ackInt,setAckInt]=useState(false),[reason,setReason]=useState("");
  const [who,setWho]=useState(""),[phone,setPhone]=useState("");
- const [to,setTo]=useState(""),[idc,setIdc]=useState(""),[wit,setWit]=useState(""),[ack,setAck]=useState(false),[c2,setC2]=useState(false);
+ const [toChosen,setTo]=useState<string|null>(null),[idc,setIdc]=useState(""),[wit,setWit]=useState(""),[ack,setAck]=useState(false),[c2,setC2]=useState(false);
  // Payment before the hand-over: the reason when it is given unpaid. The queue already says when payment is missing; the service may say it later.
  const [unpaid,setUnpaid]=useState(row.paymentHolds===true),[unpaidWhy,setUnpaidWhy]=useState("");
  // The second person's PIN is read once from its field and cleared after every try; it is never kept in state.
@@ -172,6 +173,8 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
  const controlled=(()=>{try{return (typeof control==="string"?JSON.parse(control) as Row:control as Row|undefined)?.controlled===true;}catch{return false;}})();
  // The rules of the medicines could not be read: the screen says so instead of leaving the controlled mark out. The service applies the rule by itself.
  const controlUnread=controls==="failed";
+ // The ward nurse for an admitted patient, the patient for an outpatient, as the medication service says; it can be changed. Not certain, or a controlled or witnessed medicine: it is asked.
+ const to=receiverOf(toChosen,Boolean(disp)&&Array.isArray(controls)&&!controlled&&!witnessNeeded,rx?.admitted);
  const twoNeeded=controlled||(codesOf(rules,"SECOND_CHECK_SCOPE")??[]).includes("ALL")||disp?.secondPersonRequired===true;
 
  // Safety notes, as the drawing places them under the patient line.
@@ -288,7 +291,7 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
    else toCheck=true;
   }
   const rest=restLater.current?say(". The rest comes from the next batch and stays on the list",". Le reste vient du lot suivant et demeure dans la liste"):"";
-  onDone((toCheck?say("Stock reserved. Sent for second check","Stock réservé. Envoyé au second contrôle"):say("Stock reserved. Ready to hand over","Stock réservé. Prêt à remettre"))+rest);
+  onDone((toCheck?say("Stock reserved. Sent for second check","Stock réservé. Envoyé au second contrôle"):say("Stock reserved. Ready to hand over","Stock réservé. Prêt à remettre"))+rest,!toCheck);
  };
  // ---- Second check (a different person takes the release decision) ----
  const second=async()=>{
@@ -364,6 +367,7 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
   {/* Payment before the hand-over: the service decides again at that moment, so a payment made meanwhile is seen. */}
   {unpaid&&<><Note tone="warn" icon={Banknote}>{say(...PAYMENT_REFUSALS[paymentKind(row)==="price"?"payment_price_missing":"payment_required"])}</Note>
    <Field label={say("Give it unpaid: write the reason","Remettre sans paiement : écrivez le motif")}><input value={unpaidWhy} maxLength={400} onChange={e=>{setUnpaidWhy(e.target.value);setErr("");}}/></Field></>}
+  {rx?.admitted===true&&<p data-ward="">{say("Admitted: ","Hospitalisé : ")}<b>{s(rx.ward)||say("ward not named","service non précisé")}</b></p>}
   <Field label={say("Received by","Reçu par")}><select value={to} onChange={e=>setTo(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{[["The patient","Le patient"],["A relative","Un proche"],["Ward nurse","Infirmier du service"]].map(([en,fr])=><option key={en} value={en}>{say(en,fr)}</option>)}</select></Field>
   {to&&to!=="The patient"&&<><Field label={nameAsked?say("Name of the person who collects *","Nom de la personne qui retire *"):say("Name of the person who collects","Nom de la personne qui retire")}><input value={who} maxLength={120} autoComplete="off" onChange={e=>{setWho(e.target.value);setErr("");}}/></Field>
    {to==="A relative"&&<Field label={say("Phone (if any)","Téléphone (le cas échéant)")}><input value={phone} type="tel" maxLength={40} autoComplete="off" onChange={e=>setPhone(e.target.value)}/></Field>}</>}

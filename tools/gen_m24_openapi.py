@@ -82,6 +82,8 @@ PERM_OVERRIDES = {
     # V1538: these also open for the head or assistant of the roster's own department, so the check is no longer the first line of the method
     **{("TimeService", _m): (PERM_CONST["ROSTER_MANAGE"], None) for _m in ("createRoster", "revise", "addShift", "copyLastWeek", "removeShift", "submit")},
     **{("TimeService", _m): (PERM_CONST["ROSTER_READ"], None) for _m in ("templates", "check", "getRoster", "listRosters", "listSwaps")},
+    # The kind exposures alone also opens for the job the hospital chose (exposure_report_reader)
+    ("StaffRecordService", "list"): (PERM_CONST["STAFF_READ"], None),
     ("TimeService", "listLeave"): (PERM_CONST["LEAVE_READ"], None),
     ("TimeService", "balances"): (PERM_CONST["LEAVE_READ"], None),
     ("TimeService", "endLeave"): (PERM_CONST["LEAVE_DECIDE"], None),
@@ -232,7 +234,7 @@ READ_NOTES = {
                  "Needs no linked sign-in account (`accountLinked`). Each reading of another person writes an audit record. `422 invalid_range` for a missing, reversed or longer period.",
     "myProfile": "`employment.hireDateKnown` false means the hire date is not known yet and `hireDate` must not be shown. `identity` is the caller's own birth date, nationality, identity card and marital status.",
     "staffRecords": "Personal kinds (note, attachment, documents, dependants, discipline, appraisals and the like) also need `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`: `403 permission_denied` when named, left out of a list that names no kind. "
-                    "Pay kinds (promotions, premiums, bonuses, attachments and the like) need a payroll, HR or director right, or are the caller's own. Reading them writes an audit record. Each item carries `may`, the steps the reader can take on it now. The setting `hr_occupational_health_visible_to_hr` opens the occupational-health kinds to `m24:staff_manage` and `m24:staff_approve`.",
+                    "Pay kinds (promotions, premiums, bonuses, attachments and the like) need a payroll, HR or director right, or are the caller's own. Reading them writes an audit record. Each item carries `may`, the steps the reader can take on it now. The setting `hr_occupational_health_visible_to_hr` opens the occupational-health kinds to `m24:staff_manage` and `m24:staff_approve`. The kind exposures alone is also read by the job that the setting `exposure_report_reader` names: MEDICAL_DIRECTOR (default, `m24:exposure_treat`, which needs no `m24:staff_read` and opens no other kind), HR (`m24:staff_approve`) or EITHER.",
     "roster": _LEAD_WRITE, "shiftRemove": _LEAD_WRITE,
     "shift": _LEAD_WRITE + " A head or assistant plans only staff of the own department (`409 roster_conflict`, detail `STAFF_NOT_IN_DEPARTMENT`).",
     "rosterCopyWeek": _LEAD_WRITE,

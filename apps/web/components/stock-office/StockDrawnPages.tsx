@@ -16,7 +16,7 @@
 import {DateInput} from "../ui/DateInput";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {ArrowRight,Ban,Check,CircleCheck,ClipboardCheck,Eye,FileText,MessageSquareWarning,OctagonAlert,Plus,Printer,SlidersHorizontal,Thermometer,X,type LucideIcon} from "lucide-react";
+import {ArrowRight,Ban,Check,CircleCheck,ClipboardCheck,Eye,FileText,MessageSquareWarning,OctagonAlert,Plus,Printer,SlidersHorizontal,Thermometer,Truck,X,type LucideIcon} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {commandOnce} from "../../lib/operations/command-once";
@@ -29,6 +29,9 @@ import {StockItemsOutput} from "./StockItemsOutput";
 import {StockReportTabs} from "./StockReportTabs";
 import {PrepareForSignOff,RECONCILIATION_PAGES,StockListPreview} from "./StockHeadActions";
 import {useStaffNames} from "../notes/use-staff-names";
+import {useCurrentStaff} from "../app-shell/CurrentStaff";
+import {facilityToday} from "../../lib/facility-profile";
+import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {OFFICE_STATUS,officeRefusal} from "../../lib/stock-requests/labels";
 import {Chips,Cols,Empty,Head,Kpis,Line,SearchBox,Table,cx,drawnCss as css,pillClass,type Lang} from "../drawn-work/DrawnWork";
 import {DrawnDialog} from "../drawn-work/DrawnKit";
@@ -40,6 +43,9 @@ import {FinancePostingButton} from "./StockFinancePosting";
 import {STOCK_SPEC,stockRecordName,type StockSpecPage} from "./stock-office-text";
 import {STOCK_ICON,stockHref} from "./StockOfficePages";
 import {useStockFilters} from "./StockFilterBar";
+import {showForm,useOpenOnce,useOpenStep} from "./open-step";
+import {OrderSentButton} from "./OrderSentButton";
+import {isShortDated,nextReceiptNumber,openLines,receiptDefaults,receiptMissing, shortDatedRule} from "./receiving";
 const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
 
 export type Row = Record<string, unknown>;
@@ -353,6 +359,8 @@ const DETAIL_LABELS: Record<string, [string, string]> = {
  temperatureCelsius: ["Temperature (°C)", "Température (°C)"], method: ["Method", "Méthode"], certificateRef: ["Certificate", "Certificat"],
 };
 const DATE_KEYS = new Set(["dueDate", "expiryDate", "receivedAt", "createdAt", "occurredAt", "recordedAt", "validFrom", "validUntil"]);
+/** The numbers by which another page may name a row of a list. */
+const STEP_KEYS = ["transferId", "movementId", "formId", "disposalId", "countId", "parId", "returnId", "adjustmentId", "itemId"];
 /** All known facts of a row in the side panel. */
 function DetailPanel({row, lang, w, onClose, children, kind}: {row: Row; lang: Lang; w: Words; onClose: () => void; children?: ReactNode; kind?: string}) {
  const kv = Object.entries(row).filter(([k, v]) => DETAIL_LABELS[k] && v !== null && v !== "" && typeof v !== "object");
@@ -362,7 +370,7 @@ function DetailPanel({row, lang, w, onClose, children, kind}: {row: Row; lang: L
  return <section className={css.card} aria-label={head}>
   <div className={css.cardHead}><h2>{head}</h2><button type="button" className={cx("button-secondary", css.rowBtn)} onClick={onClose}>{w.close}</button></div>
   <dl className={css.kv}>{kv.map(([k, v]) => <div key={k}><dt>{DETAIL_LABELS[k][lang === "fr" ? 1 : 0]}</dt><dd>{DATE_KEYS.has(k) ? dayOf(v, lang) : String(v)}</dd></div>)}</dl>
-  {children}
+  <div data-stock-panel="">{children}</div>
  </section>;
 }
 
@@ -489,8 +497,8 @@ function toMinorUnits(vals: Record<string, string>): Record<string, string> {
  return out;
 }
 /** Shows the entry form of a page and reads the choices it needs (items, suppliers or orders). */
-function RegisterForm({page, lang, w, onDone, onClose}: {page: StockSpecPage; lang: Lang; w: Words; onDone: () => void; onClose?: () => void}) {
- const form = FORMS[page]; const [vals, setVals] = useState<Record<string, string>>({});
+function RegisterForm({page, lang, w, onDone, onClose, start}: {page: StockSpecPage; lang: Lang; w: Words; onDone: () => void; onClose?: () => void; /** What the page before already knew. */ start?: Record<string, string>}) {
+ const form = FORMS[page]; const [vals, setVals] = useState<Record<string, string>>(start ?? {});
  const [items, setItems] = useState<Row[]>([]); const [busy, setBusy] = useState(false);
  const [problem, setProblem] = useState<string | null>(null); const [done, setDone] = useState(false);
  useEffect(() => {
@@ -552,6 +560,10 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
  const [sel, setSel] = useState<Row | null>(null);
  const [tick, setTick] = useState(0);
  const [formOpen, setFormOpen] = useState(false);
+ /** The order whose receipt form is open, the values a new record starts with, and the record form to open with the chosen row. */
+ const [receiving, setReceiving] = useState<string | null>(null);
+ const [startWith, setStartWith] = useState<Record<string, string> | undefined>(undefined);
+ const [startForm, setStartForm] = useState<string | undefined>(undefined);
  // Words sent to the service: only for a list longer than what was read (ledger, audit trail); every other list is searched here.
  const [words, setWords] = useState("");
  // Issue notes and issued-vs-received come from the department request service.
@@ -583,6 +595,16 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
  // A person is written by name; the service sends the staff account of who received or recorded.
  const rows = useMemo(() => data.state === "ok" ? page === "receiving-queue" || page === "cold-chain"
   ? data.rows.map(r => ({...r, personName: staff.people.find(p => p.practitionerId.toLowerCase() === (str(r.receivedBy) || str(r.recordedBy)).toLowerCase())?.displayName ?? ""})) : data.rows : [], [data, page, staff.people]);
+ // A button of another page brought the person here for one record: its form opens at once (see open-step.ts).
+ const asked = useOpenStep();
+ useOpenOnce(asked, data.state === "ok", ({step, on}) => {
+  if (page === "receiving-queue") { if (step === "receive" && on) setReceiving(on); else showForm(document.getElementById("stock-intake")); return; }
+  if (step === "new") { const [itemId = "", bin = "", lot = ""] = on.split("|"); setStartWith({itemId, bin, lot}); setFormOpen(true); return; }
+  const row = on ? rows.find(r => STEP_KEYS.some(k => str((r as Row)[k]) === on)) : undefined; if (!row) return;
+  setStartForm(step === "match" ? "match" : undefined); setSel(row);
+ });
+ // The panel of the chosen row stands under the list: it comes into view with the cursor on its first action.
+ useEffect(() => { if (sel) showForm(document.querySelector("[data-stock-panel]")); }, [sel]);
  const more = data.state === "ok" && data.more === true;
  useEffect(() => { if (!more && !words) return; const id = setTimeout(() => setWords(q.trim()), 400); return () => clearTimeout(id); }, [q, more, words]);
  const flt = useStockFilters({labels: spec.filters ?? [], enLabels: STOCK_SPEC[page].en.filters ?? [], rows, lang, partial: w.partial, onChange: () => setPg(1)});
@@ -658,15 +680,15 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
       const cells = [...cellsFor(r)].slice(0, dataColCount);
       while (cells.length < dataColCount) cells.push("—");
       cells.push(href
-       ? <span key="a" className={css.actions}><Link className={cx("button-secondary", css.rowBtn)} href={href}><FileText aria-hidden="true"/>{openLabel}</Link><button type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => setSel(sel === r ? null : r)}><Eye aria-hidden="true"/>{w.detail}</button></span>
-       : <button type="button" key="a" className={cx("button-secondary", css.rowBtn)} onClick={() => setSel(sel === r ? null : r)}><Eye aria-hidden="true"/>{w.detail}</button>);
+       ? <span key="a" className={css.actions}>{page === "purchase-requisitions" && str(r.status) === "APPROVED" && <OrderSentButton itemId={str(r.itemId)} name={str(r.title)} lang={lang}/>}<Link className={cx("button-secondary", css.rowBtn)} href={href}><FileText aria-hidden="true"/>{openLabel}</Link><button type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => { setStartForm(undefined); setSel(sel === r ? null : r); }}><Eye aria-hidden="true"/>{w.detail}</button></span>
+       : <button type="button" key="a" className={cx("button-secondary", css.rowBtn)} onClick={() => { setStartForm(undefined); setSel(sel === r ? null : r); }}><Eye aria-hidden="true"/>{w.detail}</button>);
       return {key: rk(r, i), cells};
      })}/>}
    <StockPager page={at} pages={pages} onPage={setPg} lang={lang}/>
   </section>}
   <StockFormBar page={page} lang={lang} omit={page === "issue-notes" ? ["urgissue"] : undefined} row={sel ?? undefined} onSaved={() => setTick(t => t + 1)}/>
   {sel && <DetailPanel row={sel} lang={lang} w={w} kind={spec.title} onClose={() => setSel(null)}>
-   {page === "suppliers" ? <SupplierSteps row={sel} lang={lang} onSaved={() => { setSel(null); setTick(t => t + 1); }}/> : <StockFormBar page={page} lang={lang} record omit={page === "issue-notes" && !sel.formId ? ["regular"] : undefined} row={sel} onSaved={() => { if (page === "issue-notes") setSel(null); setTick(t => t + 1); }} refText={str(sel.requestNo ?? sel.purchaseRef ?? sel.invoiceRef ?? sel.contractRef ?? sel.receiptRef ?? sel.returnRef ?? sel.sku ?? sel.title ?? sel.lot)}/>}
+   {page === "suppliers" ? <SupplierSteps row={sel} lang={lang} onSaved={() => { setSel(null); setTick(t => t + 1); }}/> : <StockFormBar key={rk(sel, 0)} page={page} lang={lang} record start={startForm} omit={page === "issue-notes" && !sel.formId ? ["regular"] : undefined} row={sel} onSaved={() => { if (page === "issue-notes") setSel(null); setTick(t => t + 1); }} refText={str(sel.requestNo ?? sel.purchaseRef ?? sel.invoiceRef ?? sel.contractRef ?? sel.receiptRef ?? sel.returnRef ?? sel.sku ?? sel.title ?? sel.lot)}/>}
    {page === "items" && sel.retired === true && <p className={css.line} role="status">{(lang === "fr" ? "Article inactif. Motif : " : "Item out of use. Reason: ") + str(sel.retiredReason)}</p>}
    {page === "items" && str(sel.itemId) && <div className={css.actions}><LifecycleButton kind="items" refId={str(sel.itemId)} name={str(sel.title)} retired={sel.retired === true} lang={lang} onDone={() => { setSel(null); setTick(t => t + 1); }}/></div>}
    {page === "stores-and-bins" && str(sel.bin) && <div className={css.actions}><LifecycleButton kind="bins" refId={str(sel.bin)} name={str(sel.bin)} retired={sel.retired === true} lang={lang} onDone={() => { setSel(null); setTick(t => t + 1); }}/></div>}
@@ -705,7 +727,9 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   {(spec.lists?.length ?? 0) > 1 && !cfg?.secondList && page !== "period-close" && page !== "reports" && page !== "settings" && page !== "receiving-queue" && page !== "recall-and-quarantine" && <section className={cx(css.card, css.flush)} aria-label={spec.lists![1].title ?? spec.title}>
    {spec.lists?.[1]?.title && <div className={css.bar}><h2 className={css.cardTitle}>{spec.lists[1].title}</h2></div>}
    <Table caption={spec.lists?.[1]?.title ?? spec.title} cols={spec.lists?.[1]?.cols ?? []} rows={[]}/><Empty>{w.partial}</Empty></section>}
-  {page === "receiving-queue" && <><ReceivingSecondList lang={lang} w={w}/><ReceivingForm lang={lang} onDone={() => setTick(t => t + 1)}/><IntakePanel lang={lang} onDone={() => setTick(t => t + 1)}/></>}
+  {page === "receiving-queue" && <><ReceivingSecondList lang={lang} w={w} tick={tick} onReceive={setReceiving}/><ReceivingForm lang={lang} onDone={() => setTick(t => t + 1)}/>
+   {receiving && <DrawnDialog label={lang === "fr" ? "Recevoir la commande" : "Receive the order"} onClose={() => setReceiving(null)} wide><ReceivingForm key={receiving} lang={lang} order={receiving} onDone={() => setTick(t => t + 1)} onClose={() => setReceiving(null)}/></DrawnDialog>}
+   <IntakePanel lang={lang} onDone={() => setTick(t => t + 1)}/></>}
   {page === "recall-and-quarantine" && <RecallsPanel lang={lang} onDone={() => setTick(t => t + 1)}/>}
   {page === "cold-chain" && <ExcursionPanel lang={lang} onDone={() => setTick(t => t + 1)}/>}
   {page === "stores-and-bins" && <StoresPanel lang={lang} reload={tick} onDone={() => setTick(t => t + 1)}/>}
@@ -715,7 +739,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   {page === "suppliers" && <p className={css.line}><Link className={css.link} href="/workforce/stores/supplier-returns">{lang === "fr" ? "Retours fournisseurs : tous les fournisseurs" : "Supplier returns: all suppliers"}<ArrowRight aria-hidden="true"/></Link> · <Link className={css.link} href="/workforce/procurement/contracts">{lang === "fr" ? "Contrats : tous les fournisseurs" : "Contracts: all suppliers"}<ArrowRight aria-hidden="true"/></Link></p>}
   {/* S290: the create form opens from the head button in the drawn pop-up; without a head button it stays on the page. */}
   {FORMS[page] && (spec.actions?.length || page === "items" || FORM_BUTTON[page])
-   ? formOpen && <DrawnDialog label={lang === "fr" ? "Nouvel enregistrement" : "New record"} onClose={() => setFormOpen(false)}><RegisterForm page={page} lang={lang} w={w} onDone={() => setTick(t => t + 1)} onClose={() => setFormOpen(false)}/></DrawnDialog>
+   ? formOpen && <DrawnDialog label={lang === "fr" ? "Nouvel enregistrement" : "New record"} onClose={() => { setFormOpen(false); setStartWith(undefined); }}><RegisterForm page={page} lang={lang} w={w} start={startWith} onDone={() => setTick(t => t + 1)} onClose={() => { setFormOpen(false); setStartWith(undefined); }}/></DrawnDialog>
    : <RegisterForm page={page} lang={lang} w={w} onDone={() => setTick(t => t + 1)}/>}
   {page !== "reports" && spec.cards?.map(c => <p key={c} className={css.line} role="status">{c}: {w.partial}</p>)}
  </StockShell>;
@@ -835,9 +859,9 @@ function ReturnActions({movementId, lang, onDone}: {movementId: string; lang: La
   </div></div>;
 }
 /** Orders that are still to be delivered. */
-function ReceivingSecondList({lang, w}: {lang: Lang; w: Words}) {
+function ReceivingSecondList({lang, w, tick, onReceive}: {lang: Lang; w: Words; tick: number; onReceive: (itemId: string) => void}) {
  const [orders, setOrders] = useState<Read>({state: "loading"});
- useEffect(() => { void readRows(BUY + "orders?limit=100").then(setOrders); }, []);
+ useEffect(() => { void readRows(BUY + "orders?limit=100").then(setOrders); }, [tick]);
  const waiting = orders.state === "ok" ? orders.rows.filter(r => str(r.state) === "ORDERED" || str(r.status) === "ORDERED") : [];
  return <section className={cx(css.card, css.flush)} aria-label={lang === "fr" ? "Commandes en attente de livraison" : "Orders waiting for delivery"}>
   <div className={css.bar}><h2 className={css.cardTitle}>{lang === "fr" ? "Commandes en attente de livraison" : "Orders waiting for delivery"}</h2></div>
@@ -845,7 +869,7 @@ function ReceivingSecondList({lang, w}: {lang: Lang; w: Words}) {
    : orders.state === "failed" ? <FailureNote read={orders} w={w} lang={lang} onRetry={() => void readRows(BUY + "orders?limit=100").then(setOrders)}/>
    // S331: drawn headers Order, Supplier, Due; the due date is shown (never the order date).
    : waiting.length === 0 ? <><Table caption={lang === "fr" ? "Commandes" : "Orders"} cols={[lang === "fr" ? "Commande" : "Order", lang === "fr" ? "Fournisseur" : "Supplier", lang === "fr" ? "Échéance" : "Due", ""]} rows={[]}/><Empty>{w.nothing}</Empty></>
-   : <Table caption={lang === "fr" ? "Commandes" : "Orders"} cols={[lang === "fr" ? "Commande" : "Order", lang === "fr" ? "Fournisseur" : "Supplier", lang === "fr" ? "Échéance" : "Due", ""]} rows={waiting.map((r, i) => ({key: rk(r, i), cells: [<b key="p">{str(r.purchaseRef)}</b>, str(r.supplierTitle) || str(r.supplierRef), (r.dueDate ?? r.dueOn) ? dayOf(r.dueDate ?? r.dueOn, lang) : "—", <Link key="a" className={cx("button-secondary", css.rowBtn)} href={"/workforce/procurement/purchase-orders/" + str(r.itemId)}>{w.open}</Link>]}))}/>}
+   : <Table caption={lang === "fr" ? "Commandes" : "Orders"} cols={[lang === "fr" ? "Commande" : "Order", lang === "fr" ? "Fournisseur" : "Supplier", lang === "fr" ? "Échéance" : "Due", ""]} rows={waiting.map((r, i) => ({key: rk(r, i), cells: [<b key="p">{str(r.purchaseRef)}</b>, str(r.supplierTitle) || str(r.supplierRef), (r.dueDate ?? r.dueOn) ? dayOf(r.dueDate ?? r.dueOn, lang) : "—", <span key="a" className={css.actions}><button type="button" className={cx("button-primary", css.rowBtn)} onClick={() => onReceive(str(r.itemId))}><Truck aria-hidden="true"/>{lang === "fr" ? "Recevoir" : "Receive"}</button><Link className={cx("button-secondary", css.rowBtn)} href={"/workforce/procurement/purchase-orders/" + str(r.itemId)}>{w.open}</Link></span>]}))}/>}
  </section>;
 }
 /** Monthly closing: checklist, close, sign and export. */
@@ -1063,56 +1087,130 @@ function CreditAction({returnId, lang, onDone}: {returnId: string; lang: Lang; o
    }}>{L.go}</button>
   </div></div>;
 }
-/** Goods receipt with checks and stock creation: one line per form, against an ordered purchase order. */
-function ReceivingForm({lang, onDone}: {lang: Lang; onDone: () => void}) {
+/**
+ * Goods receipt with checks and stock creation: one line per save, against an ordered purchase order. Opened from an order (`order`) the form
+ * already knows the order, the line still to arrive, what is left, the stock item and the usual bin; the person counts, and writes the batch and
+ * the expiry. After a save the next line of the same order is ready. Everything else stays reachable behind "More details".
+ */
+function ReceivingForm({lang, onDone, order = "", onClose}: {lang: Lang; onDone: () => void; order?: string; onClose?: () => void}) {
  const fr = lang === "fr";
- const L = fr ? {title: "Marchandises reçues : ajoute au stock", order: "Commande", ref: "N° de réception", line: "N° de ligne", received: "Reçu", accepted: "Accepté", condition: "État", item: "Article en stock", lot: "Lot", bin: "Emplacement", expiry: "Péremption", purchaseUnits: "Quantités en unités d’achat (conversion)", quarantine: "Quarantaine jusqu’à inspection", packaging: "Emballage conforme", label: "Étiquette conforme", lotOk: "Lot conforme", expiryOk: "Péremption lisible", tempOk: "Température conforme (froid)", coa: "Certificat d’analyse présent", shortReason: "Motif si péremption courte", go: "Enregistrer la réception"}
-  : {title: "Goods received: adds them to the stock", order: "Order", ref: "Receipt number", line: "Line no.", received: "Received", accepted: "Accepted", condition: "Condition", item: "Stock item", lot: "Batch", bin: "Bin", expiry: "Expiry", purchaseUnits: "Quantities in purchase units (pack conversion)", quarantine: "Quarantine until inspected", packaging: "Packaging sound", label: "Label correct", lotOk: "Lot matches documents", expiryOk: "Expiry legible", tempOk: "Temperature in range (cold)", coa: "Certificate of analysis present", shortReason: "Reason if short-dated", go: "Record receipt"};
- const [vals, setVals] = useState<Record<string, string>>({}); const [items, setItems] = useState<Row[]>([]); const [orders, setOrders] = useState<Row[]>([]);
- const [problem, setProblem] = useState<string | null>(null); const [done, setDone] = useState(false); const [busy, setBusy] = useState(false);
+ const L = fr ? {title: "Marchandises reçues : ajoute au stock", order: "Commande", ref: "N° de réception", line: "N° de ligne", received: "Reçu", accepted: "Accepté", condition: "État", item: "Article en stock", lot: "Lot", bin: "Emplacement", expiry: "Péremption", purchaseUnits: "Quantités en unités d’achat (conversion)", quarantine: "Quarantaine jusqu’à inspection", packaging: "Emballage conforme", label: "Étiquette conforme", lotOk: "Lot conforme", expiryOk: "Péremption lisible", tempOk: "Température conforme (froid)", coa: "Certificat d’analyse présent", shortReason: "Motif de la péremption courte (5 lettres ou plus)", shortBy: "Acceptée par", go: "Enregistrer la réception"}
+  : {title: "Goods received: adds them to the stock", order: "Order", ref: "Receipt number", line: "Line no.", received: "Received", accepted: "Accepted", condition: "Condition", item: "Stock item", lot: "Batch", bin: "Bin", expiry: "Expiry", purchaseUnits: "Quantities in purchase units (pack conversion)", quarantine: "Quarantine until inspected", packaging: "Packaging sound", label: "Label correct", lotOk: "Lot matches documents", expiryOk: "Expiry legible", tempOk: "Temperature in range (cold)", coa: "Certificate of analysis present", shortReason: "Reason for the short expiry (5 letters or more)", shortBy: "Accepted by", go: "Record receipt"};
+ const [vals, setVals] = useState<Record<string, string>>({order}); const [items, setItems] = useState<Row[]>([]); const [orders, setOrders] = useState<Row[]>([]);
+ const [doc, setDoc] = useState<Row | null | "failed">(null); const [more, setMore] = useState(false);
+ const [problem, setProblem] = useState<string | null>(null); const [done, setDone] = useState<string | null>(null); const [busy, setBusy] = useState(false);
  useEffect(() => {
   void readRows(OFFICE + "items-overview?limit=100").then(r => { if (r.state === "ok") setItems(r.rows); });
   void readRows(BUY + "orders?limit=100").then(r => { if (r.state === "ok") setOrders(r.rows.filter(o => str(o.state) === "ORDERED" || str(o.status) === "ORDERED")); });
  }, []);
- const set = (k: string) => (e: {target: {value: string; checked?: boolean; type?: string}}) => setVals(o => ({...o, [k]: e.target.type === "checkbox" ? String(e.target.checked) : e.target.value}));
- const ready = str(vals.order) && !!vals.receiptRef?.trim() && /^\d+$/.test(vals.lineNo ?? "") && /^\d+$/.test(vals.received ?? "") && /^\d+$/.test(vals.accepted ?? "") && Number(vals.accepted) <= Number(vals.received);
+ const me = useCurrentStaff(), directory = useStaffDirectory(); const [rules, setRules] = useState<{key?: string; value?: unknown}[] | null>(null); const [people, setPeople] = useState<Row[] | "failed" | null>(null);
+ // Short-dated goods need a reason, and who accepts them is a setting: the hospital's limits, its rule and the people who may be named.
+ const readRules = useCallback(() => {
+  void call<{settings?: {key?: string; value?: unknown}[]}>("M22/facility-settings").then(v => setRules(v.settings ?? null), () => setRules(null));
+  void call<Row[]>(OFFICE + "forms/staff-options?for=short-dated").then(v => setPeople(Array.isArray(v) ? v : "failed"), () => setPeople("failed"));
+ }, []);
+ useEffect(() => { readRules(); }, [readRules]);
+ const acceptance = shortDatedRule(rules), alone = acceptance === "RECEIVER_ALONE";
+ const orderId = vals.order ?? "";
+ // The order itself says what is still to arrive. When it cannot be read, every field stays free to fill in.
+ useEffect(() => {
+  setDoc(null); if (!orderId) return; let live = true;
+  void call<Row>("M21/procurement/" + orderId).then(d => { if (live) setDoc(d); }, () => { if (live) setDoc("failed"); });
+  return () => { live = false; };
+ }, [orderId]);
+ const read = doc && doc !== "failed" ? doc : null;
+ const open = useMemo(() => read ? openLines(read) : [], [read]);
+ const line = open.find(l => String(l.lineNo) === vals.lineNo);
+ const orderRow = orders.find(o => str(o.itemId) === orderId);
+ // Known values fill the fields that are still empty: what the person has written is never replaced.
+ useEffect(() => {
+  if (!read) return;
+  setVals(o => {
+   const at = open.find(l => String(l.lineNo) === o.lineNo) ?? open[0]; const known = at ? receiptDefaults(at, read, items) : {};
+   const next: Record<string, string> = {...o, receiptRef: o.receiptRef || nextReceiptNumber(orderRow?.purchaseRef, read)};
+   for (const [k, v] of Object.entries(known)) if (!next[k] && v) next[k] = v;
+   return next;
+  });
+ }, [read, open, items, orderRow?.purchaseRef, vals.lineNo]);
+ // Another order or another line starts empty: a batch or a bin of the one before must not stay behind.
+ const start = (next: Record<string, string>) => { setVals(next); setProblem(null); };
+ const set = (k: string) => (e: {target: {value: string; checked?: boolean; type?: string}}) => {
+  const v = e.target.type === "checkbox" ? String(e.target.checked) : e.target.value;
+  // What was received is accepted while the condition is good: the usual answer, which can be changed.
+  setVals(o => ({...o, [k]: v, ...(k === "received" && (o.condition || "GOOD") === "GOOD" && (o.accepted ?? "") === (o.received ?? "") ? {accepted: v} : {})}));
+ };
+ const NAMES: Record<string, string> = {order: L.order, line: L.line, received: L.received, accepted: L.accepted, lot: L.lot, bin: L.bin, ref: L.ref, shortReason: L.shortReason, shortBy: L.shortBy};
+ const shortDated = isShortDated(vals.expiry, facilityToday(), rules), askShort = shortDated !== false || problem === "short_dated_receipt_refused" || problem === "short_dated_person_not_allowed";
+ const missing = receiptMissing(vals, !!line?.stockItemId, shortDated, acceptance).map(k => NAMES[k]);
  const submit = async () => {
-  setBusy(true); setProblem(null);
+  setBusy(true); setProblem(null); setDone(null);
   try {
-   await post("M21/procurement/" + vals.order + "/receipts", {commandId: uuidV4(), receiptRef: vals.receiptRef.trim(), lines: [{
+   const saved = await post("M21/procurement/" + vals.order + "/receipts", {commandId: uuidV4(), receiptRef: vals.receiptRef.trim(), lines: [{
     lineNo: Number(vals.lineNo), quantityReceived: Number(vals.received), quantityAccepted: Number(vals.accepted), condition: vals.condition || "GOOD",
     stockItemId: vals.itemId || null, lot: vals.lot?.trim() || null, bin: vals.bin?.trim() || null, expiryDate: vals.expiry || null,
     purchaseUnits: vals.purchaseUnits === "true", quarantine: vals.quarantine !== "false",
     packagingOk: vals.packaging === "true" ? true : null, labelOk: vals.label === "true" ? true : null,
     lotOk: vals.lotOk === "true" ? true : null, expiryOk: vals.expiryOk === "true" ? true : null,
     temperatureOk: vals.tempOk === "true" ? true : null, coaOk: vals.coa === "true" ? true : null,
-    shortDatedReason: vals.shortReason?.trim() || null}]});
-   setDone(true); onDone();
-  } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } finally { setBusy(false); }
+    shortDatedReason: askShort ? vals.shortReason?.trim() || null : null, shortDatedApprovedBy: askShort && !alone ? vals.shortBy || null : null}]}) as Row | null;
+   // The service answers with the order as it is now: the next line follows by itself.
+   const left = Array.isArray(saved?.lines) ? openLines(saved) : null;
+   setDone((fr ? "Enregistré. " : "Recorded. ") + (left === null ? "" : left.length ? (fr ? `Encore ${left.length} ligne(s) à recevoir.` : `${left.length} line(s) still to receive.`) : fr ? "Toute la commande est arrivée." : "The whole order has arrived."));
+   setMore(false); setVals({order: left && !left.length && !order ? "" : orderId}); if (left && saved) setDoc(saved); onDone();
+  } catch (e) {
+   const code = e instanceof OperationsError ? e.message : "operations_unavailable"; setProblem(code);
+   // The hospital may have changed its rule while this form was open.
+   if (code.startsWith("short_dated_")) readRules();
+   // The field to correct sits behind "More details": show it.
+   if (["receipt_ref_conflict", "pack_factor_missing", "stock_item_not_found"].includes(code)) setMore(true);
+  } finally { setBusy(false); }
  };
  const fld = (key: string, label: string, kind?: "number" | "date" | "check" | "select", options?: [string, string][]) =>
   <label key={key} className={kind === "check" ? "c" : undefined}>{label}
-   {kind === "check" ? <input type="checkbox" checked={vals[key] === "true"} onChange={set(key)}/>
+   {/* Quarantine is on unless it is taken off: that is also what is sent. */}
+   {kind === "check" ? <input type="checkbox" checked={key === "quarantine" ? vals[key] !== "false" : vals[key] === "true"} onChange={set(key)}/>
     : kind === "select" ? <select className={css.select} value={vals[key] ?? (options?.[0]?.[0] ?? "")} onChange={set(key)}>{(options ?? []).map(o => <option key={o[0]} value={o[0]}>{optWord(o, fr)}</option>)}</select>
     : <DateInput className={css.select} type={kind === "date" ? "date" : kind === "number" ? "number" : "text"} value={vals[key] ?? ""} onChange={set(key)}/>}</label>;
+ const unit = line?.unit ? " " + line.unit : "";
+ const allIn = !!read && open.length === 0 && Array.isArray(read.lines) && read.lines.length > 0;
  return <section className={css.card} aria-label={L.title}>
-  <div className={css.cardHead}><h2>{L.title}</h2></div>
-  {done && <p role="status"><CircleCheck aria-hidden="true"/> {fr ? "Enregistré." : "Recorded."}</p>}
-  {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
-  <div className={css.fields}>
-   <label>{L.order}<select className={css.select} value={vals.order ?? ""} onChange={set("order")}>
-    <option value="">{fr ? "Choisir" : "Choose"}</option>{orders.map(o => <option key={str(o.itemId)} value={str(o.itemId)}>{str(o.purchaseRef)} · {str(o.supplierTitle) || str(o.supplierRef)}</option>)}</select></label>
-   {fld("receiptRef", L.ref)}{fld("lineNo", L.line, "number")}{fld("received", L.received, "number")}{fld("accepted", L.accepted, "number")}
+  <div className={css.cardHead}><h2>{order && orderRow ? L.title + " · " + str(orderRow.purchaseRef) + (str(orderRow.supplierTitle) ? " · " + str(orderRow.supplierTitle) : "") : L.title}</h2></div>
+  {done && <p role="status"><CircleCheck aria-hidden="true"/> {done}</p>}
+  {problem && <p className={css.crit} role="alert">{problem === "receiver_is_orderer" ? (fr ? "La personne qui a demandé ou commandé ne peut pas réceptionner." : "The person who asked for or ordered the goods cannot receive them.") : officeRefusal(lang,problem)}</p>}
+  {allIn && !done && <p className={css.line} role="status">{fr ? "Toutes les lignes de cette commande sont déjà arrivées." : "All lines of this order have already arrived."}</p>}
+  {line && <p className={css.line} role="status"><b>{line.description}</b>{fr ? ` : commandé ${line.ordered}${unit}, reçu ${line.received}, encore attendu ${line.left}${unit}.` : `: ordered ${line.ordered}${unit}, received ${line.received}, still to come ${line.left}${unit}.`}</p>}
+  {!allIn && <><div className={css.fields}>
+   {!order && <label>{L.order}<select className={css.select} value={orderId} onChange={e => start({order: e.target.value})}>
+    <option value="">{fr ? "Choisir" : "Choose"}</option>{orders.map(o => <option key={str(o.itemId)} value={str(o.itemId)}>{str(o.purchaseRef)} · {str(o.supplierTitle) || str(o.supplierRef)}</option>)}</select></label>}
+   {/* One line left is no question; several are a choice; an order that cannot be read keeps the number to type. */}
+   {open.length > 1 ? <label>{fr ? "Ligne" : "Line"}<select className={css.select} value={vals.lineNo ?? ""} onChange={e => start({order: orderId, lineNo: e.target.value})}>
+     {open.map(l => <option key={l.lineNo} value={String(l.lineNo)}>{l.lineNo} · {l.description} ({l.left}{l.unit ? " " + l.unit : ""})</option>)}</select></label>
+    : open.length === 0 && fld("lineNo", L.line, "number")}
+   {fld("received", L.received, "number")}{fld("accepted", L.accepted, "number")}
    {fld("condition", L.condition, "select", [["GOOD", "Good · Bon"], ["DAMAGED", "Damaged · Endommagé"], ["SHORT", "Short · Manquant"], ["REJECTED", "Rejected · Rejeté"]])}
-   <label>{L.item}<select className={css.select} value={vals.itemId ?? ""} onChange={set("itemId")}>
-    <option value="">{fr ? "Sans création de stock" : "No stock creation"}</option>{items.map(r => <option key={str(r.itemId)} value={str(r.itemId)}>{str(r.title)} · {str(r.sku)}</option>)}</select></label>
    {fld("lot", L.lot)}{fld("bin", L.bin)}{fld("expiry", L.expiry, "date")}
+  </div>
+  <details open={more} onToggle={e => setMore(e.currentTarget.open)}><summary>{fr ? "Plus de détails" : "More details"}</summary><div className={css.fields}>
+   {fld("receiptRef", L.ref)}
+   <label>{L.item}<select className={css.select} value={vals.itemId ?? ""} onChange={set("itemId")}>
+    <option value="">{line?.stockItemId ? (fr ? "Article de la ligne de commande" : "Item of the order line") : fr ? "Sans création de stock" : "No stock creation"}</option>{items.map(r => <option key={str(r.itemId)} value={str(r.itemId)}>{str(r.title)} · {str(r.sku)}</option>)}</select></label>
    {fld("purchaseUnits", L.purchaseUnits, "check")}{fld("quarantine", L.quarantine, "check")}
    {fld("packaging", L.packaging, "check")}{fld("label", L.label, "check")}{fld("lotOk", L.lotOk, "check")}
    {fld("expiryOk", L.expiryOk, "check")}{fld("tempOk", L.tempOk, "check")}{fld("coa", L.coa, "check")}
+  </div></details>
+  {askShort && <fieldset className={css.fields} data-short-dated=""><legend>{fr ? "Péremption courte" : "Short expiry"}</legend>
+   <p className={css.line}>{alone ? (fr ? "Ce lot périme bientôt. Écrivez pourquoi vous l’acceptez." : "This batch expires soon. Write why you accept it.")
+     : acceptance === "OTHER_PERSON_CONFIRMS" ? (fr ? "Ce lot périme bientôt. Écrivez pourquoi il est accepté et choisissez la personne qui confirme. Le stock reste bloqué jusqu’à sa confirmation, dans son propre compte." : "This batch expires soon. Write why it is accepted and choose the person who confirms. The stock stays held until they confirm in their own account.")
+     : fr ? "Ce lot périme bientôt. Écrivez pourquoi il est accepté et nommez la personne qui l’a accepté : une autre personne que vous." : "This batch expires soon. Write why it is accepted and name the person who accepted it: somebody other than you."}</p>
    {fld("shortReason", L.shortReason)}
-  </div>
-  <div className={css.actions}><button type="button" className={cx("button-primary", css.btn)} disabled={busy || !ready} onClick={() => void submit()}><CircleCheck aria-hidden="true"/>{L.go}</button></div>
+   {alone ? null : people === "failed" ? <p role="alert" className={css.crit}>{fr ? "La liste du personnel n’a pas pu être lue. Rouvrez ce formulaire." : "The staff list could not be read. Open this form again."}</p>
+    : people !== null && people.length === 0 ? <p role="alert" className={css.crit}>{fr ? "Aucune autre personne n’a le droit d’accepter ce lot. Demandez à l’administrateur de donner ce droit ou de changer le paramètre." : "Nobody else has the right to accept this batch. Ask the administrator to give that right or to change the setting."}</p>
+    : <label>{acceptance === "OTHER_PERSON_CONFIRMS" ? (fr ? "À confirmer par" : "To be confirmed by") : L.shortBy}<select className={css.select} value={vals.shortBy ?? ""} onChange={set("shortBy")}><option value="">{fr ? "Choisir" : "Choose"}</option>
+     {(people ?? []).filter(p => str(p.actorId) && str(p.actorId).toLowerCase() !== me?.toLowerCase()).map(p => <option key={str(p.actorId)} value={str(p.actorId)}>{directory.find(str(p.actorId))?.displayName || str(p.label)}</option>)}</select></label>}
+  </fieldset>}
+  {orderId && missing.length > 0 && <p className={css.line}>{(fr ? "À remplir : " : "Fill in: ") + missing.join(", ")}</p>}</>}
+  <div className={css.actions}>{onClose && <button type="button" className={cx("button-secondary", css.btn)} onClick={onClose}><X aria-hidden="true"/>{fr ? "Fermer" : "Close"}</button>}
+   {!allIn && <button type="button" className={cx("button-primary", css.btn)} disabled={busy || missing.length > 0} onClick={() => void submit()}><CircleCheck aria-hidden="true"/>{L.go}</button>}</div>
  </section>;
 }
 /** Quarantined GRN stock awaiting the second person's inspection decision. */
@@ -1124,7 +1222,9 @@ function IntakePanel({lang, onDone}: {lang: Lang; onDone: () => void}) {
   : {title: "Receipts in quarantine — inspection", item: "Item", lot: "Batch", qty: "Quantity", state: "State", release: "Release", reject: "Reject", note: "Decision note",
    recalled: (kind: string) => (kind === "QUARANTINE" ? "This batch is also in quarantine" : kind === "EXCURSION" ? "This batch also has an open temperature excursion" : "This batch is also recalled") + ". Even when the inspection passes, it stays held until that record is closed.",
    stays: (lot: string) => "Inspection recorded. Batch " + lot + " stays held: a recall or quarantine is still open. It can be used once that is closed."};
+ const me = useCurrentStaff(), directory = useStaffDirectory();
  const [rows, setRows] = useState<Row[] | null>(null); const [note, setNote] = useState(""); const [problem, setProblem] = useState<string | null>(null); const [stays, setStays] = useState<string | null>(null);
+ const mine = (r: Row) => !!me && str(r.confirmBy).toLowerCase() === me.toLowerCase();
  const load = useCallback(async () => { const r = await readRows(OFFICE + "intake-holds?limit=100"); setRows(r.state === "ok" ? r.rows : []); }, []);
  useEffect(() => { void load(); }, [load]);
  const decide = async (holdId: string, release: boolean) => {
@@ -1136,7 +1236,7 @@ function IntakePanel({lang, onDone}: {lang: Lang; onDone: () => void}) {
   }
   catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); }
  };
- return <section className={cx(css.card, css.flush)} aria-label={L.title}>
+ return <section id="stock-intake" className={cx(css.card, css.flush)} aria-label={L.title}>
   <div className={css.bar}><h2 className={css.cardTitle}>{L.title}</h2>
    <label className={css.filter}>{L.note}<input className={css.select} value={note} onChange={e => setNote(e.target.value)}/></label></div>
   {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
@@ -1145,10 +1245,12 @@ function IntakePanel({lang, onDone}: {lang: Lang; onDone: () => void}) {
    : rows.length === 0 ? <Empty>{fr ? "Rien en quarantaine." : "Nothing in quarantine."}</Empty>
    : <Table caption={L.title} cols={[L.item, L.lot, L.qty, L.state, ""]} rows={rows.map((r, i) => ({key: str(r.holdId) + i, cells: [
      <span key="t"><b>{str(r.title) || "—"}</b><small className={css.sub}>{str(r.sku)} · {str(r.receiptRef)}</small>
-      {str(r.openRecallKind) && str(r.state) !== "REJECTED" && <small className={css.sub}>{L.recalled(str(r.openRecallKind))}{str(r.openRecallReason) ? " (" + str(r.openRecallReason) + ")" : ""}</small>}</span>, str(r.lot), num(r.quantity) ?? "—",
+      {str(r.openRecallKind) && str(r.state) !== "REJECTED" && <small className={css.sub}>{L.recalled(str(r.openRecallKind))}{str(r.openRecallReason) ? " (" + str(r.openRecallReason) + ")" : ""}</small>}
+      {/* Goods that expire soon wait for the person named on the receipt: only that person can release them. */}
+      {str(r.confirmBy) && str(r.state) === "HELD" && <small className={css.sub}>{(fr ? "Périme bientôt. À confirmer par " : "Expires soon. To be confirmed by ") + (mine(r) ? (fr ? "vous" : "you") : directory.find(str(r.confirmBy))?.displayName || (fr ? "la personne nommée" : "the person named")) + (str(r.shortDatedReason) ? " (" + str(r.shortDatedReason) + ")" : "")}</small>}</span>, str(r.lot), num(r.quantity) ?? "—",
      pill(str(r.state), str(r.state) === "RELEASED" ? "ok" : str(r.state) === "REJECTED" ? "urg" : "warn"),
      str(r.state) === "HELD" ? <span key="a" className={css.actions}>
-      <button type="button" className={cx("button-primary", css.rowBtn)} onClick={() => void decide(str(r.holdId), true)}>{L.release}</button>
+      {(!str(r.confirmBy) || mine(r)) && <button type="button" className={cx("button-primary", css.rowBtn)} onClick={() => void decide(str(r.holdId), true)}>{str(r.confirmBy) ? (fr ? "Confirmer et libérer" : "Confirm and release") : L.release}</button>}
       <button type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => void decide(str(r.holdId), false)}>{L.reject}</button></span> : "—"]}))}/>}
  </section>;
 }

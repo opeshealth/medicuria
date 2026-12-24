@@ -44,11 +44,11 @@ const TEXT={
 } as const;
 /** The states in which each owner still accepts a cancellation; the service decides, this only avoids offering a refused button. */
 const CANCELLABLE:Record<Kind,readonly string[]>={rx:["DRAFT","AUTHORIZED","HELD"],lab:["REQUESTED","ACCEPTED","RECOLLECT_REQUIRED"],img:["REQUESTED","RETURNED","SCHEDULED","DECLINED"],blood:["REQUESTED","ACKNOWLEDGED","CROSSMATCHED","RESERVED"]};
-/** The screen each order was opened on before this panel, and the one that orders the same thing again. */
-const SCREEN:Record<Kind,string>={rx:"M08-S05",lab:"M11-S01",img:"M12-S01",blood:"M15-S03"},AGAIN:Record<Exclude<Kind,"blood">,string>={rx:"M08-S03",lab:"M11-S02",img:"M12-S02"};
+/** The screen each order was opened on before this panel. */
+const SCREEN:Record<Kind,string>={rx:"M08-S05",lab:"M11-S01",img:"M12-S01",blood:"M15-S03"};
 
-export function OrderPanel({lang,order,what,who,mine,desk,onClose,onChanged,onOrderBlood}:{lang:Lang;order:Order;what:string;who:PatientIdentity|undefined;mine:boolean;desk:Desk;
- onClose:()=>void;/** After a recorded change: the list is read again and the words are shown. */onChanged:(message:string)=>void;onOrderBlood:()=>void}){
+export function OrderPanel({lang,order,what,who,mine,desk,onClose,onChanged,onOrderBlood,onAgain}:{lang:Lang;order:Order;what:string;who:PatientIdentity|undefined;mine:boolean;desk:Desk;
+ onClose:()=>void;/** After a recorded change: the list is read again and the words are shown. */onChanged:(message:string)=>void;onOrderBlood:()=>void;/** Opens the ordering form of this patient, filled from this order. */onAgain:()=>void}){
  const t=TEXT[lang],kind=order.kind;
  const [why,setWhy]=useState(""),[err,setErr]=useState(""),[said,setSaid]=useState(""),[busy,setBusy]=useState(false),[asking,setAsking]=useState(false),[msg,setMsg]=useState("");
  const ids=useRef(intentIds()),/** The time of one intent: a retry must send the very same command. */times=useRef(new Map<string,string>());
@@ -103,7 +103,7 @@ export function OrderPanel({lang,order,what,who,mine,desk,onClose,onChanged,onOr
    {finished&&kind==="lab"&&<PatientTaskLink screen="M11-S09" patient={order.patientId} order={order.id} className={cx.sm+" "+cx.p}><Ic icon={Eye}/>{t.result}</PatientTaskLink>}
    {finished&&kind==="img"&&<PatientTaskLink screen="M12-S01" patient={order.patientId} className={cx.sm+" "+cx.p}><Ic icon={Eye}/>{t.result}</PatientTaskLink>}
    {!step.stopped&&<Btn icon={MessageSquare} onClick={()=>setAsking(v=>!v)}>{t.ask}</Btn>}
-   {kind==="blood"?<Btn icon={Repeat} onClick={onOrderBlood}>{t.again}</Btn>:<PatientTaskLink screen={AGAIN[kind]} patient={order.patientId} className={cx.sm}><Ic icon={Repeat}/>{t.again}</PatientTaskLink>}
+   <Btn icon={Repeat} onClick={kind==="blood"?onOrderBlood:onAgain}>{t.again}</Btn>
    <PatientTaskLink screen="M01-S03" patient={order.patientId} className={cx.sm}><Ic icon={User}/>{t.record}</PatientTaskLink>
    {kind==="blood"?<Btn icon={ExternalLink} href={screenPath(SCREEN.blood)}>{t.full}</Btn>
     :<PatientTaskLink screen={SCREEN[kind]} patient={order.patientId} order={kind==="img"?undefined:order.id} className={cx.sm}><Ic icon={ExternalLink}/>{t.full}</PatientTaskLink>}

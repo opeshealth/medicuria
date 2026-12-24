@@ -18,6 +18,8 @@ Takes imaging orders straight from the doctor, schedules rooms, records the exam
 - An outpatient pays before check-in (`m12.workflow.paymentBeforeScan`, on). Emergency and admitted patients never wait.
 - The patient is checked in, with or without a booking, and the scan is recorded.
 - The radiologist writes and verifies the report. A second reader is off by default (`workflowRules.imaging.report_second_reader`).
+- When the author of a draft report is away, a colleague who may verify closes the draft with a reason and writes the next version. Who wrote what never changes.
+- A corrected name, birth date or sex is sent to the scanner's worklist again.
 - The doctor who asked is told that the report is ready. A critical finding is followed by a timer until somebody confirms it.
 - New orders for a patient who has died are refused.
 - Printed here: radiology report.
@@ -72,6 +74,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: clinical-core. Contract: 1 file, 47 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (23, in the database of clinical-core, schema `public`): `imaging_*`.
+- Sends: `imaging.critical_finding`, `imaging.critical_finding_escalated`, `imaging.report_verified`, `imaging.report_amended` to M37.
+- Receives: payment state asked from M19.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Orders come from the consultation (M05), triage (M03) and the ward.
 - Billing (M19) says whether the scan is paid. Messages go through notifications (M37).
 - The image viewer opens with a short-lived link.

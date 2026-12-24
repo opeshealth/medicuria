@@ -133,6 +133,17 @@ export function ConsultationOnePage(p:OnePageProps){
   return()=>{live=false;};
  },[patientId,bloodTurn,lang]);
 
+ // The page opens ready to write: the cursor stands in the history, unless the doctor is already somewhere else. On a phone the page stays at its top,
+ // where the reason, the vital signs and the allergies are.
+ const page=useRef<HTMLDivElement>(null),placed=useRef(false);
+ useEffect(()=>{
+  if(placed.current||s.phase==="loading")return;
+  placed.current=true;
+  const at=document.activeElement;
+  if(view!=="one"||s.phase==="signed"||!window.matchMedia("(min-width:1024px)").matches||(at&&at!==document.body&&!at.matches("main,h1")))return;
+  page.current?.querySelector<HTMLTextAreaElement>('[data-note-field="history"]')?.focus({preventScroll:true});
+ },[s.phase,view]);
+
  const labs=desk.lab.selected.length,scans=desk.img.exam?1:0,waiting=labs+scans;
  /** Tests go at once; the scan's request opens for the safety questions radiology needs before it may be sent. */
  const send=async()=>{
@@ -186,7 +197,7 @@ export function ConsultationOnePage(p:OnePageProps){
  const prescription=<Box n="4" icon={Pill} title={t.rx} card="rx">
   <SearchPick name="rx" label={t.findRx} icon={Pill} empty={t.noMatch} filter={false} onQuery={findMeds} state={listState(meds)}
    options={Array.isArray(meds)?meds.map(m=>({id:m.id,label:m.productDisplayEn??m.productCode,detail:[sellingUnitLabel(m.formulation,lang),routeWords(m.route,lang)].filter(Boolean).join(" · ")})):[]}
-   onPick={id=>{const m=Array.isArray(meds)?meds.find(x=>x.id===id):undefined;if(m){desk.rx.choose(m.id,String(m.versionNo),m.formulation);p.openForm("rx");}}} more={formLink("rx",t.fullForm)}/>
+   onPick={id=>{const m=Array.isArray(meds)?meds.find(x=>x.id===id):undefined;if(m){desk.rx.choose(m.id,String(m.versionNo),m.formulation,[m.productDisplayEn??m.productCode,sellingUnitLabel(m.formulation,lang),routeWords(m.route,lang)].filter(Boolean).join(" · "));p.openForm("rx");}}} more={formLink("rx",t.fullForm)}/>
   <Sent of={p.prescriptions} none={t.noneRx}/></Box>;
  const catalog=desk.lab.catalog,labName=(code:string)=>Array.isArray(catalog)?catalog.find(x=>x.testCode===code)?.display||stateLabel(code,lang):stateLabel(code,lang);
  const laboratory=<Box n="5" icon={FlaskConical} title={t.lab} card="lab" extra={count(labs)}>
@@ -198,7 +209,7 @@ export function ConsultationOnePage(p:OnePageProps){
  const imaging=<Box n="6" icon={Radiation} title={t.img} card="img" extra={count(scans)}>
   <SearchPick name="img" label={t.findImg} icon={Radiation} empty={t.noMatch} state={listState(exams)}
    options={Array.isArray(exams)?[...exams].sort((a,b)=>a.modality.localeCompare(b.modality)).map(e=>({id:e.refCode,label:examName(e),group:e.modality,chosen:desk.img.exam?.exam.refCode===e.refCode})):[]}
-   onPick={id=>{const e=Array.isArray(exams)?exams.find(x=>x.refCode===id):undefined;if(e)desk.img.choose({exam:e,display:examName(e)});}} more={formLink("img",t.fullForm)}/>
+   onPick={id=>{const e=Array.isArray(exams)?exams.find(x=>x.refCode===id):undefined;if(e){desk.img.choose({exam:e,display:examName(e)});p.openForm("img");}}} more={formLink("img",t.fullForm)}/>
   {desk.img.exam&&<><Chosen items={[{id:desk.img.exam.exam.refCode,label:desk.img.exam.display}]} icon={Radiation} remove={()=>[t.remove,()=>desk.img.choose(null)]}/>
    <textarea className="cv1-area" data-size="s" aria-label={t.question} placeholder={t.question} value={desk.img.question} onChange={e=>desk.img.setQuestion(e.target.value)}/></>}
   <Sent of={p.scans} none={scans?undefined:t.none}/></Box>;
@@ -231,7 +242,7 @@ export function ConsultationOnePage(p:OnePageProps){
  const unsent=[...desk.lab.selected.map(labName),desk.img.exam?.display??"",desk.dx.code?desk.dx.display:""].filter(Boolean),unsentKey=unsent.join("\n"),{onUnsent}=p;
  useEffect(()=>{onUnsent?.(unsentKey?unsentKey.split("\n"):[]);},[unsentKey,onUnsent]);
 
- return <div className="cv1" data-consult-view={view}>
+ return <div ref={page} className="cv1" data-consult-view={view}>
   {view==="one"?<div className="cv1-grid">
     <div className="cv1-col">{triage}{vitals}{safety}</div>
     <div className="cv1-col">{history}{diagnosis}</div>
@@ -253,8 +264,8 @@ export function ConsultationOnePage(p:OnePageProps){
  </div>;
 }
 /** The allergy and background lines of the safety card, in the drawn order: the allergies, the lasting problems, the last visit. */
-export function SafetyLines({allergies,gap,none,problems,lastVisit}:{allergies:string[];/** Why no allergy is named; null only when the record says there is none. */gap:string|null;none:string;problems:string[];lastVisit:string}){
+export function SafetyLines({allergies,gap,none,problems,lastVisit,medicines}:{/** The medicines the patient takes now, from any visit; words when they could not be read. */medicines?:string;allergies:string[];/** Why no allergy is named; null only when the record says there is none. */gap:string|null;none:string;problems:string[];lastVisit:string}){
  return <div className="cv1-safety">{allergies.length?allergies.map(a=><span key={a} className="cv1-pill" data-tone="urgent"><AlertTriangle aria-hidden="true"/>{a}</span>)
   :<span className="cv1-pill" data-tone={gap===null?"good":"urgent"}>{gap===null?<ShieldCheck aria-hidden="true"/>:<AlertTriangle aria-hidden="true"/>}{gap??none}</span>}
-  {problems.map(x=><p key={x}>{x}</p>)}{lastVisit&&<p>{lastVisit}</p>}</div>;
+  {problems.map(x=><p key={x}>{x}</p>)}{medicines&&<p data-current-medicines="">{medicines}</p>}{lastVisit&&<p>{lastVisit}</p>}</div>;
 }

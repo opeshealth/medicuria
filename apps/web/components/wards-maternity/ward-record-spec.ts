@@ -27,6 +27,8 @@ export const RECORD_FORMS:Record<string,RecordForm>={
   {name:"bp",label:["Blood pressure","Tension"],required:true},{name:"hr",label:["Pulse","Pouls"],type:"number",required:true,min:0,max:300},
   {name:"rr",label:["Breathing rate","Fréquence resp."],type:"number",required:true,min:0,max:80},{name:"temp",label:["Temperature","Température"],type:"number",required:true,min:25,max:45},
   {name:"spo2",label:["SpO2 %","SpO2 %"],type:"number",required:true,min:0,max:100},
+  // Asked here, never supposed: a saturation in room air and one on oxygen are two different readings.
+  {name:"air",label:["SpO2 measured","SpO2 mesurée"],type:"select",required:true,options:opts([["In room air","À l’air ambiant"],["On oxygen","Sous oxygène"]])},
   {name:"day",label:["Copied from paper: date measured","Recopié du papier : date de la mesure"],type:"date"},{name:"time",label:["Copied from paper: time measured","Recopié du papier : heure de la mesure"],type:"time"},
   {name:"sheet",label:["Copied from paper: sheet number","Recopié du papier : numéro de la feuille"]}]},
  prescribe:{key:"prescribe",title:["Prescribe","Prescrire"],fields:[
@@ -128,6 +130,15 @@ export const RECORD_TABS:RecordTab[]=[
  {key:"history",label:["History","Historique"],icon:History,why:["the stay history could not be read for your role, or the patient holds no bed.","l’historique du séjour n’a pas pu être lu pour votre rôle, ou le patient n’occupe aucun lit."],cards:[{title:["History","Historique"],empty:["No entry.","Aucune entrée."]}]},
 ];
 export const PRINT_ICON=Printer;
+/** The tab each form belongs to: a form opened from the top of the record, or from a list, shows its own tab behind it. */
+export const tabOfForm=(form:string):string|undefined=>RECORD_TABS.find(x=>x.cards.some(c=>c.actions?.some(a=>a.form===form)))?.key;
+/** The daily actions of a stay, one press away on every tab. The tab that already shows one of them does not show it twice. */
+export const MAIN_ACTIONS:{form:string;label:Bi;icon:LucideIcon;primary?:boolean}[]=[
+ {form:"vitals",label:["Vital signs","Signes vitaux"],icon:HeartPulse,primary:true},{form:"give",label:["Give a dose","Donner une dose"],icon:Pill},
+ {form:"note",label:["Write a note","Écrire une note"],icon:NotebookPen},{form:"transfer",label:["Request a transfer","Demander un transfert"],icon:ArrowLeftRight},
+ {form:"dcplan",label:["Plan the discharge","Préparer la sortie"],icon:DoorOpen}];
+/** Forms that only led to another page, where everything was asked again: their button opens that page for this patient at once. */
+export const GOES_STRAIGHT=["give","prescribe","stop"];
 
 /** Ward settings sections as drawn (setupPage 'wards'). Values come from facility settings once connected. */
 export type SettingRow={k:string;label:Bi;type:"number"|"toggle"|"chips"|"lock";unit?:string;help?:Bi};

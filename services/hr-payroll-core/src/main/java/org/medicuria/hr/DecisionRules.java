@@ -21,7 +21,24 @@ final class DecisionRules {
  /** EITHER is shipped: a director who is also a head would otherwise have nobody to decide their own leave. */
  static final SettingSpec HEAD_LEAVE=SettingSpec.text("head_leave_approver","Who decides the leave of a head of department or assistant: DIRECTOR (hospital director), HR (human resources) or EITHER",
   "Qui décide du congé d’un chef de service ou de son adjoint : DIRECTOR (directeur de l’hôpital), HR (ressources humaines) ou EITHER (l’un ou l’autre)","EITHER",2,8,CHOICE);
- static final List<SettingSpec> SPECS=List.of(RECRUITMENT,HEAD_LEAVE);
+ /** Who reads and treats a blood exposure report: a colleague's health matter, so the medical director is shipped and a change needs two people. */
+ static final SettingSpec EXPOSURE=SettingSpec.governedChoice("exposure_report_reader","Who reads and treats blood exposure reports of staff: MEDICAL_DIRECTOR (medical director), HR (human resources) or EITHER",
+  "Qui lit et prend en charge les déclarations d’exposition au sang du personnel : MEDICAL_DIRECTOR (directeur médical), HR (ressources humaines) ou EITHER (l’un ou l’autre)","MEDICAL_DIRECTOR","MEDICAL_DIRECTOR|HR|EITHER");
+ static final List<SettingSpec> SPECS=List.of(RECRUITMENT,HEAD_LEAVE,EXPOSURE);
+
+ private static boolean treats(String choice,Actor a){
+  boolean medical=a.has(Perm.EXPOSURE_TREAT)&&!"HR".equals(choice),hr=a.has(Perm.STAFF_APPROVE)&&!"MEDICAL_DIRECTOR".equals(choice);
+  return medical||hr;
+ }
+ /** The job the hospital chose for blood exposure reports, or the health service's own right. Inside the scope. */
+ static boolean treatsExposures(Db db,Actor a){return a.has(Perm.CONFIDENTIAL_READ)||treats(choice(db,EXPOSURE),a);}
+ static Collection<Job> exposureJobs(Db db){
+  return switch(choice(db,EXPOSURE)){case "HR"->EnumSet.of(Job.HR);case "EITHER"->EnumSet.of(Job.MEDICAL_DIRECTOR,Job.HR);default->EnumSet.of(Job.MEDICAL_DIRECTOR);};
+ }
+ /** Nobody opens these reports for themselves: a person who would read them under the new choice, and does not now, neither proposes nor approves it. */
+ static void noOwnGain(Db db,Actor a,SettingSpec s,Object value){
+  if(s==EXPOSURE&&treats((String)value,a)&&!treatsExposures(db,a))throw new Violation("own_access_forbidden");
+ }
 
  /** The steps of the staff records register that are decisions about recruitment; every other step keeps its own right. */
  private static final Map<String,Set<String>> RECRUITMENT_STEPS=Map.of("vacancies",Set.of("approve","reject"),"establishment",Set.of("approve","freeze","thaw"),

@@ -32,7 +32,7 @@ import {recordPath} from "../record-detail/detail-routes.mjs";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {usePatientIdentities,type PatientIdentity} from "../shared-pickers/pickers";
 import {StateMessage} from "../dashboards/kit";
-import {carry} from "../imaging/ImagingWorkbench";
+import {carry,takeCarried} from "../imaging/ImagingWorkbench";
 import {useStaffNames,staffName} from "../notes/use-staff-names";
 import {useHomeSeal} from "../../lib/nursing/home-seal";
 import {ImagingShell} from "./ImagingShell";
@@ -171,7 +171,7 @@ export type ImagingRole="reception"|"radiographer"|"sonographer"|"radiologist"|"
 export const imagingRole=(profile:string|null|undefined):ImagingRole=>profile==="JOB-RADIOLOGIST-2"?"head":profile==="R19"||profile==="JOB-RADIOLOGIST"?"radiologist":profile==="R17"?"sonographer":profile==="R18"||profile==="JOB-RADIOGRAPHER"?"radiographer":"reception";
 
 type Step={label:string;icon:Icon;href?:string;screen?:"M12-S01"|"M12-S02"|"M12-S03"|"M12-S04"|"M12-S06"|"M12-S07";why?:string};
-/** The one drawn next step of an order for this role. A step with a screen opens it with the order; a drawn step opens its drawn queue, where the form for it sits. */
+/** The one drawn next step of an order for this role. A step opens its page with this order chosen: its form is open there at once. */
 function nextStep(o:Ord,role:ImagingRole,t:ImagingText,notBuilt:string):Step|null{
  const rad=role==="radiologist"||role==="head";
  if(o.crit==="Not communicated"&&rad)return {label:t.recordCall,icon:Phone,href:imagingHref("critical-findings")};
@@ -191,7 +191,7 @@ function nextStep(o:Ord,role:ImagingRole,t:ImagingText,notBuilt:string):Step|nul
 function StepButton({step,o,primary,row}:{step:Step;o:Ord;primary?:boolean;row?:boolean}){
  if(step.why)return <NotBuilt row={row} primary={primary} icon={step.icon} label={step.label} why={step.why}/>;
  const href=step.href??screenPath(step.screen!);
- return <GoButton row={row} primary={primary} href={href} icon={step.icon} label={step.label} onClick={step.screen?()=>carry(o.id):undefined}/>;
+ return <GoButton row={row} primary={primary} href={href} icon={step.icon} label={step.label} onClick={()=>carry(o.id)}/>;
 }
 const openHref=(o:Ord)=>recordPath("imagingRequest",o.id)??screenPath("M12-S01");
 
@@ -248,6 +248,16 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
  const rows=useMemo(()=>{const r=def.rows(lists);return r&&byPriority(r);},[def,lists]);
  const identities=usePatientIdentities([...new Set((rows??[]).map(o=>o.patientId))]);
  const [tab,setTab]=useState("all"),[q,setQ]=useState(""),[pg,setPg]=useState(1),[sort,setSort]=useState(""),[sel,setSel]=useState<string|null>(null);
+ /** A row whose button was pressed, here or on the page before: its form in the side panel gets the focus, and a phone scrolls to it. */
+ const side=useRef<HTMLElement>(null),[asked,setAsked]=useState("");
+ const choose=(id:string)=>{setSel(id);setAsked(id);};
+ useEffect(()=>{const id=takeCarried();if(id){setSel(id);setAsked(id);}},[page]);
+ const here=!!asked&&!!rows?.some(o=>o.id===asked);
+ useEffect(()=>{
+  if(!here)return;
+  const box=side.current,form=box?.querySelector<HTMLElement>("[data-side-form] :is(input,select,textarea):not(:disabled)")??box?.querySelector<HTMLElement>("[data-side-form] button:not(:disabled)");
+  box?.scrollIntoView({block:"nearest"});form?.focus();setAsked("");
+ },[here,asked]);
  if(gate!=="open")return <ImagingShell><Head variant="imaging" icon={PAGE_ICON[page]} title={title} sub={sub}/><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></ImagingShell>;
  // Paid and not paid, on the two lists where the examination is still to do.
  const pays=page==="arrival-queue"||page==="scanning-queue";
@@ -267,7 +277,7 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
  const asksSafety=(o:Ord)=>role!=="reception"&&role!=="radiologist"&&o.arrival===null&&(page==="scanning-queue"||page==="arrival-queue"&&o.st==="Arrived");
   // The drawn steps that live on this page (vet, check in, release, record a critical call) select the row: the form is in the side panel.
   const selectAction=(o:Ord):ReactNode=>{
-   const pick=(label:string,Ic:Icon)=><button key="pick" type="button" className={cx("button-secondary",css.rowBtn)} onClick={()=>setSel(o.id)}><Ic aria-hidden="true"/><span>{label}</span></button>;
+   const pick=(label:string,Ic:Icon)=><button key="pick" type="button" className={cx("button-secondary",css.rowBtn)} onClick={()=>choose(o.id)}><Ic aria-hidden="true"/><span>{label}</span></button>;
    if(page==="request-queue"&&o.st==="New"&&(role==="radiologist"||role==="head"))return pick(t.vetOrder,ClipboardCheck);
    if(page==="request-queue"&&o.st==="Returned"&&o.requestedByMe!==false)return pick(t.resendBtn,Send);
    if(page==="arrival-queue"&&o.st==="Scheduled"||walkIn(o)&&!step(o))return pick(t.checkIn,DoorOpen);
@@ -312,7 +322,7 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
      :<Table caption={title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(o=>({key:o.id+(o.alertId??""),cells:cells(o)}))}/>}
     <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
    </div>
-   <aside className={cx(css.card,css.side)} aria-label={t.firstInLine}>{picked?<OrderSide o={picked} who={identities[picked.patientId]} lang={lang} step={step(picked)} onPick={setSel} options={shown.slice((at-1)*PER_PAGE,at*PER_PAGE)} form={sideForm(picked)}/>:<p>{t.selectRow}</p>}</aside>
+   <aside ref={side} className={cx(css.card,css.side)} aria-label={t.firstInLine}>{picked?<OrderSide o={picked} who={identities[picked.patientId]} lang={lang} step={step(picked)} onPick={setSel} options={[...new Set([picked,...shown.slice((at-1)*PER_PAGE,at*PER_PAGE)])]} form={sideForm(picked)}/>:<p>{t.selectRow}</p>}</aside>
   </div>
    {def.source.some(s=>(lists[s]?.length??0)>=LIST_CAP)&&<Line>{CUT[lang]}</Line>}
    {rows&&rows.length>0&&<div className={css.grid}>
@@ -344,7 +354,7 @@ function OrderSide({o,who,lang,step,onPick,options,form}:{o:Ord;who:PatientIdent
    <div><dt>{t.payment}</dt><dd>{paymentKind(o)?paymentWords(o,"imaging",lang==="fr"):t.notRead}</dd></div>
   </dl>
   {/* A form belongs to one order: ticks made for one patient never stay for the next. */}
-  <Fragment key={o.id}>{form}</Fragment>
+  <div data-side-form="" style={{display:"contents"}}><Fragment key={o.id}>{form}</Fragment></div>
    {(!form||o.st==="To schedule"||o.st==="New"||o.st==="Ready"||o.st==="Arrived")&&step&&<StepButton step={step} o={o} primary/>}
   <GoButton href={openHref(o)} icon={Eye} label={t.open} primary={!step}/>
  </div>;
@@ -1224,6 +1234,8 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
  const {lang,t}=useWords();const role=imagingRole(profile);
  const {lists,gate,load,reading}=useImaging(["requests","screening","acquisition","verification","alerts","audit"]);
  const mayAudit=useMayRead("imagingAudit");
+ const [totals,setTotals]=useState<Record<string,number>|null>(null);
+ useEffect(()=>{let live=true;void imaging<{items:{queue:string;count:number}[]}>("GET","worklists/summary").then(r=>{if(live)setTotals(r.ok&&Array.isArray(r.data?.items)?Object.fromEntries(r.data.items.map(x=>[x.queue.replace(/[A-Z]/g,c=>"_"+c.toLowerCase()),x.count])):null);});return()=>{live=false;};},[lists]);
  const orders=useMemo(()=>lists.requests?withAlerts(lists.requests.map(fromRow),lists):null,[lists]);
  const work=useMemo(()=>orders?byPriority(orders.filter(o=>nextStep(o,role,t,t.notBuilt))).sort((a,b)=>Number(b.crit==="Not communicated")-Number(a.crit==="Not communicated")):null,[orders,role,t]);
  const identities=usePatientIdentities((orders??[]).map(o=>o.patientId));
@@ -1236,10 +1248,14 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
  const facilityZone=useFacilityProfile().timeZone,{dateLocale,vettingRequired}=useImagingSettings();
  const today=useMemo(()=>new Intl.DateTimeFormat(wordsLocale(dateLocale,lang),{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:facilityZone||undefined}).format(new Date()),[lang,facilityZone,dateLocale]);
  if(gate!=="open")return <ImagingShell><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></ImagingShell>;
- const counts:Partial<Record<ImagingPage,number|null>>={
+ const counted:Partial<Record<ImagingPage,number|null>>={
   "request-queue":orders?orders.filter(o=>o.st==="New"||o.st==="Returned").length:null,"screening-review":lists.screening?.length??null,"arrival-queue":orders?orders.filter(o=>o.st==="To schedule"||o.st==="Scheduled"||o.st==="No show"||o.st==="New"&&!vettingRequired).length:null,
   "scanning-queue":lists.acquisition?.filter(r=>r.readyToScan!==false).length??null,"reporting-queue":orders?orders.filter(o=>o.st==="To report"||!!o.reportOpen).length:null,"verification-queue":lists.verification?.length??null,
   "critical-findings":lists.alerts?lists.alerts.filter(a=>a.status!=="ACKNOWLEDGED").length:null,"results-to-release":orders?orders.filter(o=>o.st==="Verified").length:null};
+ /** What the database counted; a queue it does not count keeps the count of the rows on this page. */
+ const of=(...q:string[])=>totals&&q.every(x=>typeof totals[x]==="number")?q.reduce((n,x)=>n+totals[x],0):undefined;
+ const counts:Partial<Record<ImagingPage,number|null>>={...counted,"request-queue":of("to_vet","returned_orders")??counted["request-queue"],"screening-review":of("screening")??counted["screening-review"],
+  "verification-queue":of("verification")??counted["verification-queue"],"results-to-release":of("to_release")??counted["results-to-release"]};
  const first=work?.[0];const firstStep=first?nextStep(first,role,t,t.notBuilt):null;
  const critOpen=(lists.alerts??[]).some(a=>a.status!=="ACKNOWLEDGED"&&critOf(a)==="Not communicated");
  const stages:Drawn[]=["New","To schedule","Scheduled","Arrived","To report","Draft","To verify","Verified","Released"];
@@ -1247,7 +1263,7 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
   <h1 id="my-work" className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
   <div className={css.homeTop}>
    <div className={css.welcome} style={{lineHeight:"normal"}}><span>{t.welcome}</span><b>{user??""}</b><small>{ROLE_TITLE[lang][role]} · {t.imaging} · {today}</small></div>
-   {first&&firstStep&&!firstStep.why?<Link className={cx("button-primary",css.big)} href={firstStep.href??screenPath(firstStep.screen!)} onClick={firstStep.screen?()=>carry(first.id):undefined}><Play aria-hidden="true"/>{role==="reception"?t.attendNext:t.takeNext}</Link>
+   {first&&firstStep&&!firstStep.why?<Link className={cx("button-primary",css.big)} href={firstStep.href??screenPath(firstStep.screen!)} onClick={()=>carry(first.id)}><Play aria-hidden="true"/>{role==="reception"?t.attendNext:t.takeNext}</Link>
     :<button type="button" className={cx("button-primary",css.big)} disabled aria-describedby={work?"im-next-why":undefined}><Play aria-hidden="true"/>{role==="reception"?t.attendNext:t.takeNext}</button>}
    <button type="button" className={cx("button-secondary",css.big)} onClick={()=>setFindOpen(true)}><Search aria-hidden="true"/>{t.find}</button>
    <button type="button" className={cx("button-secondary",css.big)} disabled title={lang==="fr"?"Rien à reprendre : ouvrez d'abord un dossier.":"Nothing to resume yet: open a record first."}><RotateCcw aria-hidden="true"/>{t.resume}</button>

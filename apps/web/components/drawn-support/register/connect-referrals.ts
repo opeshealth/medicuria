@@ -142,9 +142,9 @@ const withAmbulance=(conn:Connector):Connector=>({...conn,read:async()=>{
  })};
 }});
 export const REFERRALS:Connectors={
- rworklist:withPatient(withCases(withIncoming({...DRAWN.rworklist,act:{a0:tell(()=>({kind:"RECEIVED"}))}},
+ rworklist:{quick:["a0"],...withPatient(withCases(withIncoming({...DRAWN.rworklist,act:{a0:tell(()=>({kind:"RECEIVED"}))}},
   r=>["CLOSED"].includes(upper(r.status))||r.receiver_answer==="DECLINED"?"CLOSED":r.received_at||r.receiver_answer||upper(r.status)!=="SENT"?"PROGRESS":"NEW",
-  r=>({f0:"",f1:"Incoming",f2:str(r.from_facility),f3:words(str(r.raised_urgency)||str(r.urgency)),f4:day(r.response_deadline)})),"rworklist",io,{patient:linkedPatient}),"f0"),
+  r=>({f0:"",f1:"Incoming",f2:str(r.from_facility),f3:words(str(r.raised_urgency)||str(r.urgency)),f4:day(r.response_deadline)})),"rworklist",io,{patient:linkedPatient}),"f0")},
  rprep:withPatient(withCases(DRAWN.rprep,"rprep",io,{patient:linkedPatient}),"f0"),
  raccept:withCases(withIncoming({...DRAWN.raccept,act:{a0:acceptIncoming,a1:tell(why=>({kind:"DECLINED",message:why}))}},
   r=>upper(r.status)==="REJECTED"||r.receiver_answer==="DECLINED"?"REJECTED":r.receiver_answer==="ACCEPTED"||["ACCEPTED","TRANSFERRED","ATTENDED"].includes(upper(r.status))?"OK":upper(r.status)==="SENT"?"PENDING":null,

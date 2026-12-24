@@ -51,6 +51,20 @@ final class ArrivalAwaitingTriagePgIntegrationTest {
    .arrive(nurse,proof,new TriagePersistencePort.Scope(f.tenant,f.fac,patient,caseId),new TriageCommand(UUID.randomUUID(),nurse.actorId(),Instant.now(),0,"Synthetic rationale"),null);
  }
 
+ /** Two colleagues each made an arrival for the same person and confirm it at the same moment: one ticket stays, the other is refused. */
+ @Test void twoArrivalsOfOnePersonConfirmedTogetherLeaveOneTicket() throws Exception {
+  var tickets=new ArrayList<UUID>();
+  for(int i=0;i<2;i++)tickets.add(arrivals.record(nurse,new ConsultationArrivals.NewArrival(UUID.randomUUID(),point,"TRIAGE",null,"SYNTHETIC PERSON",null,"en",List.of()),DAY,Instant.now()).arrivalId());
+  var start=new java.util.concurrent.CountDownLatch(1);var answers=new ArrayList<java.util.concurrent.Future<String>>();
+  try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)){
+   for(UUID ticket:tickets)answers.add(pool.submit(()->{start.await();
+    try{arrivals.identify(nurse,ticket,1,patient,"NEW_PROBLEM","SEND_TO_CASHIER",null,Instant.now());return "ok";}catch(ConsultationJdbc.Refused refused){return refused.getMessage();}}));
+   start.countDown();
+   var said=new ArrayList<String>();for(var f:answers)said.add(f.get());
+   assertEquals(1,Collections.frequency(said,"ok"),said.toString());
+  }
+  assertEquals(1,arrivals.awaitingTriage(DAY,null).size());
+ }
  @Test void aWalkInWaitsForTriageUntilACaseIsOpenedForIt() throws Exception {
   UUID arrival=walkIn(Instant.now().minusSeconds(120),point);
   assertEquals(Set.of(arrival),arrivals.awaitingTriage(DAY,null),"before the gate has answered");

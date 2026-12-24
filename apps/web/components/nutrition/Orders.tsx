@@ -7,6 +7,7 @@ import {call,dietProblem,keyFor,newKey,parseCodes,settle,validCodes} from "../..
 import {NutritionPrintPreview} from "./PrintPreview";
 import type {AuditEvent,Failure,Order,Page,WorklistRow} from "../../lib/nutrition/client";
 import {allergyCall} from "../../lib/allergies/client";
+import {allergenName,recordedAllergies} from "../../lib/nutrition/allergens";
 import {enumLabel,errorKey} from "../../lib/nutrition/i18n";
 import {Ban,Check,Hourglass,Pencil,Plus,RefreshCw,Send,X} from "lucide-react";
 import {facilityInputToIso,FacilityDateTimeInput,InFrontDialog,facilityNowInput,isoToFacilityInput} from "../dashboards/kit";
@@ -61,7 +62,11 @@ function Inner(){
  const formPatient=UUID.test(form.patientRef)?form.patientRef:"";
  // The kitchen copy of the patient's verified M07 allergy record: the exact codes approval checks against.
  const allergyRow=useLoad<WorklistRow>(signal=>formPatient?call("GET",`worklist/${formPatient}`,{signal}):Promise.resolve({ok:false,kind:"notfound",status:0,code:"none",details:[]} as Failure),[formPatient]);
- const priorOrders=useLoad<Page<Order>>(signal=>formPatient?call("GET","orders",{signal,query:{patientRef:formPatient,page:0,size:50}}):Promise.resolve({ok:true,status:200,data:{items:[],page:0,size:50,total:0}}),[formPatient]);
+ const priorOrders=useLoad<Page<Order>&{/** The patient these orders are of. */of?:string}>(signal=>formPatient?call<Page<Order>>("GET","orders",{signal,query:{patientRef:formPatient,page:0,size:50}}).then(r=>r.ok?{...r,data:{...r.data,of:formPatient}}:r):Promise.resolve({ok:true,status:200,data:{items:[],page:0,size:50,total:0}}),[formPatient]);
+ // A patient without an earlier diet order: "new clinical instruction" is the only possible answer, so it is not asked. With earlier orders the person chooses.
+ useEffect(()=>{if(mode==="new"&&formPatient&&priorOrders.phase==="ready"&&priorOrders.data?.of===formPatient&&priorOrders.data.items.length===0)setForm(f=>f.patientRef===formPatient&&!f.clinicalOrderRef?{...f,clinicalOrderRef:"new"}:f);},[mode,formPatient,priorOrders.phase,priorOrders.data]);
+ /** Restrictions, extra allergens, end date and instructions: folded until they are asked for or hold something. */
+ const [more,setMore]=useState(false);
  const [liveAllergens,setLiveAllergens]=useState<string[]>([]);
  useEffect(()=>{
   // The live M07 allergy record (read API). Shown only when it can be read; the kitchen copy above stays the reference for approval.
@@ -75,7 +80,8 @@ function Inner(){
   });
   return()=>{live=false;};
  },[formPatient]);
- const recordAllergens=allergyRow.phase==="ready"&&Array.isArray(allergyRow.data?.allergenCodes)?allergyRow.data!.allergenCodes!:[];
+ // The patient's detail answers with the allergies one level down; an answer without them is "not verified", never "none".
+ const recorded=recordedAllergies(allergyRow.phase==="ready"?allergyRow.data:null),recordAllergens=recorded.state==="listed"?recorded.codes:[],recordedAt=recorded.state==="unknown"?null:recorded.at;
 
  const edit=<K extends keyof Form>(k:K,v:Form[K])=>{setForm(f=>({...f,[k]:v}));key.current=newKey();setFailure(null);setDone(null);};
  const restrictions=parseCodes(form.restrictions),excluded=[...new Set([...recordAllergens,...parseCodes(form.excludedAllergens)])];
@@ -171,25 +177,28 @@ function Inner(){
        {DIETS.map(d=><option key={d} value={d}>{enumLabel(lang,"diet",d)}</option>)}</select></Field>
       <Field id="of-texture" label={t("or.form.texture")}><select id="of-texture" className={styles.input} value={form.texture} onChange={e=>edit("texture",e.target.value)}>
        {TEXTURES.map(d=><option key={d} value={d}>{enumLabel(lang,"texture",d)}</option>)}</select></Field>
-      <Field id="of-restr" label={t("or.form.restrictions")} hint={t("or.form.codesHint")} wide><input id="of-restr" className={styles.input} value={form.restrictions} onChange={e=>edit("restrictions",e.target.value)}/></Field>
       <fieldset className={`${styles.fieldset} ${styles.wide}`} aria-live="polite"><legend>{t("or.form.recordAllergens")}</legend>
        {!formPatient?<p className={styles.hint}>{t("or.allergy.pickPatient")}</p>
         :allergyRow.phase==="loading"&&!allergyRow.data?<p className={styles.hint} role="status">{t("or.allergy.loading")}</p>
         :allergyRow.phase==="failed"?<p className={styles.actionNote} role="alert">{t("or.allergy.failed")} <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={allergyRow.reload}><RefreshCw aria-hidden="true"/>{t("common.retry")}</button></p>
-        :allergyRow.data?.noKnownAllergies?<p>{t("or.allergy.none",{date:fmtTime(lang,allergyRow.data.allergyVerifiedAt)})}</p>
+        :recorded.state==="none"?<p>{t("or.allergy.none",{date:fmtTime(lang,recordedAt)})}</p>
         :recordAllergens.length===0?<p className={styles.actionNote} role="status">{t("or.allergy.unknown")}</p>
-        :<><p>{t("or.allergy.listed",{date:fmtTime(lang,allergyRow.data?.allergyVerifiedAt)})}</p><p>{recordAllergens.map(c=><Badge key={c} tone="danger">{c}</Badge>)}</p></>}
+        :<><p>{t("or.allergy.listed",{date:fmtTime(lang,recordedAt)})}</p><p>{recordAllergens.map(c=><Badge key={c} tone="danger">{allergenName(c,lang==="fr"?"fr":"en")}</Badge>)}</p></>}
        {liveAllergens.filter(c=>!excluded.includes(c)).length>0&&<div className={styles.actionNote}>{t("or.allergy.live")} {liveAllergens.filter(c=>!excluded.includes(c)).map(c=>
-        <button key={c} type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>edit("excludedAllergens",[...parseCodes(form.excludedAllergens),c].join(", "))}><Plus aria-hidden="true"/>{t("or.allergy.add")}: {c}</button>)}</div>}
+        <button key={c} type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>edit("excludedAllergens",[...parseCodes(form.excludedAllergens),c].join(", "))}><Plus aria-hidden="true"/>{t("or.allergy.add")}: {allergenName(c,lang==="fr"?"fr":"en")}</button>)}</div>}
       </fieldset>
-      <Field id="of-allergens" label={t("or.form.extraAllergens")} hint={t("or.form.codesHint")} wide><input id="of-allergens" className={styles.input} value={form.excludedAllergens} onChange={e=>edit("excludedAllergens",e.target.value)}/></Field>
       <fieldset className={`${styles.fieldset} ${styles.wide}`}><legend>{t("or.form.timing")}</legend>
        <div className={styles.checkRow}>{MEALS.map(m=><label key={m} className={styles.check}>
         <input type="checkbox" checked={form.mealTiming.includes(m)} disabled={form.diet==="NIL_BY_MOUTH"}
          onChange={e=>edit("mealTiming",e.target.checked?[...form.mealTiming,m]:form.mealTiming.filter(x=>x!==m))}/>{enumLabel(lang,"meal",m)}</label>)}</div></fieldset>
       <Field id="of-from" label={t("or.form.from")}><FacilityDateTimeInput id="of-from" lang={lang} value={form.effectiveFrom} onChange={val=>edit("effectiveFrom",val)}/></Field>
+      <details className={styles.wide} open={more||!!(form.restrictions||form.excludedAllergens||form.effectiveTo||form.specialInstructions||problem)} onToggle={e=>setMore(e.currentTarget.open)}>
+       <summary>{lang==="fr"?"Plus de détails":"More details"}</summary><div className={styles.formGrid}>
+      <Field id="of-restr" label={t("or.form.restrictions")} hint={t("or.form.codesHint")} wide><input id="of-restr" className={styles.input} value={form.restrictions} onChange={e=>edit("restrictions",e.target.value)}/></Field>
+      <Field id="of-allergens" label={t("or.form.extraAllergens")} hint={t("or.form.codesHint")} wide><input id="of-allergens" className={styles.input} value={form.excludedAllergens} onChange={e=>edit("excludedAllergens",e.target.value)}/></Field>
       <Field id="of-to" label={t("or.form.to")}><FacilityDateTimeInput id="of-to" lang={lang} value={form.effectiveTo} onChange={val=>edit("effectiveTo",val)}/></Field>
       <Field id="of-instr" label={t("or.form.instructions")} wide><textarea id="of-instr" className={styles.input} maxLength={500} value={form.specialInstructions} onChange={e=>edit("specialInstructions",e.target.value)}/></Field>
+       </div></details>
       {mode==="amend"&&<Field id="of-reason" label={t("or.form.reason")} wide><input id="of-reason" className={styles.input} maxLength={300} value={form.reason} onChange={e=>edit("reason",e.target.value)}/></Field>}
      </div>
      {formError&&form.patientRef!==""&&<p className={styles.actionNote} role="status">{t(formError as any)}</p>}
@@ -212,7 +221,7 @@ function Inner(){
      <dl className={styles.kv}>
       <dt>{t("or.form.texture")}</dt><dd>{enumLabel(lang,"texture",order.texture)}</dd>
       <dt>{t("or.field.restrictions")}</dt><dd>{order.restrictions.join(", ")||t("common.none")}</dd>
-      <dt>{t("or.field.excluded")}</dt><dd>{order.excludedAllergens.join(", ")||t("common.none")}</dd>
+      <dt>{t("or.field.excluded")}</dt><dd>{order.excludedAllergens.map(c=>allergenName(c,lang==="fr"?"fr":"en")).join(", ")||t("common.none")}</dd>
       <dt>{t("or.field.timing")}</dt><dd>{order.mealTiming.map(m=>enumLabel(lang,"meal",m)).join(", ")||t("common.none")}</dd>
       <dt>{t("or.field.instructions")}</dt><dd>{order.specialInstructions||t("common.none")}</dd>
       <dt>{t("or.field.effective")}</dt><dd>{fmtTime(lang,order.effectiveFrom)} → {order.effectiveTo?fmtTime(lang,order.effectiveTo):"∞"}</dd>

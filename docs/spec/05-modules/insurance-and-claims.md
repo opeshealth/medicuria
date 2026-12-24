@@ -16,8 +16,9 @@ Checks insurance cover, asks for prior authorisation, prepares and submits claim
 ## How the work goes
 
 - Payers, plans and agreements are entered on the insurance desk.
-- The officer checks the patient's cover and asks for authorisation when the plan needs it.
+- The officer checks the patient's cover and asks for authorisation when the plan needs it. The approved limit is written once, with the payer's answer.
 - A claim is built from the invoice, checked and sent.
+- When billing does not answer while a claim is sent, the insurer's share waits and is tried again.
 - The insurer's answer is recorded: paid, part paid or refused. A refused claim can be corrected or appealed. Every version is kept.
 - Payments are matched to claims.
 
@@ -52,6 +53,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: insurance-core. Contract: 2 files, 47 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (27, in the database of insurance-core, schema `medicuria_insurance`): every table.
+- Sends: `claims.claim.submitted.v1` to programmes; settlements to M19; reminders to M37.
+- Receives: no event.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Invoices and the insurer's share come from billing (M19).
 - Claims information goes to the health coverage pages of the [health programmes](health-programmes.md).
 

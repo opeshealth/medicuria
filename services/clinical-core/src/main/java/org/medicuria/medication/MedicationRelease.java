@@ -5,6 +5,7 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.*;
 import org.medicuria.facility.BedOccupancyJdbc;
+import org.medicuria.facility.api.PatientBedReads;
 import org.medicuria.medication.MedicationModel.Quantity;
 import org.medicuria.medication.MedicationPorts.RulePackage;
 import org.medicuria.medication.api.AcceptedUnknownInputs;
@@ -58,6 +59,30 @@ public final class MedicationRelease extends MedicationSupport {
    event(c,a,PharmacyQuestionRelay.AGGREGATE,question,1,PharmacyQuestionRelay.ASKED,question,map("questionId",question.toString(),"orderId",order.toString(),"recipientId",h.prescriberId().toString(),"urgent",String.valueOf(urgent)));
    return finish(c,a,question,"medication.question.asked",hash,auth,patient,map("questionId",question.toString(),"orderId",order.toString()));
   });
+ }
+
+ /** The right of the pharmacy's order relay to say that the pharmacy refused a prescription. It reads nothing; no person holds it. */
+ public static final String REFUSAL_FEED="pharmacy.refusal.feed";
+ /**
+  * The pharmacy did not take a version of a prescription: its prescriber gets one message with the reason and a link to that prescription. The command
+  * id stands for that one refusal, so sending it again never makes a second message. When the doctor has written a newer version since, nobody is told:
+  * the pharmacy judges that one by itself. The caller is a service and has no patient list, so the patient scope of a person does not apply here.
+  */
+ public Map<String,Object> pharmacyRefused(TrustedAccessContext a,UUID command,UUID order,int version,String reason){
+  String op="medication.order.pharmacy_refused",auth=gate.authorizationRef();Objects.requireNonNull(command);
+  try{
+   need(a,REFUSAL_FEED);
+   if(version<1||!reason.matches("[A-Z][A-Z0-9_]{1,63}"))throw new SafetyRefused("invalid_request");
+   String hash=MedicationModel.fingerprint(order,version,reason);
+   return tx(c->{
+    var prior=replay(c,a,command,op,hash);if(prior.isPresent())return prior.get();
+    OrderHead h=SafetySql.one(c,HEAD,MedicationSupport::head,a.tenantId(),order).orElseThrow(()->new SafetyRefused("not_found"));
+    if(version>h.version())throw new SafetyRefused("not_found");
+    boolean told=version==h.version();
+    if(told)event(c,a,PharmacyQuestionRelay.AGGREGATE,command,1,PharmacyQuestionRelay.REFUSED,command,map("orderId",order.toString(),"recipientId",h.prescriberId().toString(),"reason",reason));
+    return finish(c,a,command,op,hash,auth,h.patientId(),map("orderId",order.toString(),"orderVersion",version,"told",told));
+   });
+  }catch(SafetyRefused r){SafetyAudit.recordRefusal(connections,a,null,MedicationModel.MODULE,op,command,auth,r.code());throw r;}
  }
 
  /** 22.2 step 3. */
@@ -209,6 +234,9 @@ public final class MedicationRelease extends MedicationSupport {
    out.put("patientState",states.of(c,a,p.patientId(),Instant.now()).json());
    // Admitted now, or an emergency (V1249): the pharmacy asks this when billing does not know it.
    out.put("paysLater",org.medicuria.workflowrules.ServicePayment.paysLater(c,a,p.patientId(),Instant.parse(p.prescribedAt())));
+   // Who will probably receive the medicine: the ward of an admitted patient, or the outpatient; not certain is said as such.
+   PatientWhereabouts.of(PatientBedReads.current(c,a.tenantId(),a.facilityId(),List.of(p.patientId())).get(p.patientId()),
+    org.medicuria.workflowrules.ServicePayment.paysLater(c,a,p.patientId())).into(out);
    return out;
   });
  }

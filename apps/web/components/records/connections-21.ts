@@ -138,7 +138,10 @@ async function m31Docs(status:string|null,{signal,more=1}:Env):Promise<{ok:true;
 const docRow=(d:M31Doc,draft:"NEW"|"PENDING",values:Record<string,string>):Row=>({id:d.itemId,ref:d.title??shortCode(d.itemId),
  state:m31State(d.status,draft),version:d.itemVersion,at:d.signedAt??undefined,patientRef:d.patientRef??undefined,values});
 const m31Link=link("M31-S06");
+/** The very document, open at its step in the archive: it is not looked for a second time. */
+const openDoc=(work:"sign"|"fill",steps:string[])=>(row:Row,step?:string)=>m31Link&&(!step||steps.includes(step))?m31Link+"?record="+encodeURIComponent(row.id)+"&do="+work:null;
 const workbench:Conn={
+ openAt:openDoc("fill",["a0"]),
  why:b("The document service did not give the documents being written.","Le service des documents n'a pas donné les documents en cours de rédaction."),link:link("M31-S04"),
  actWhy:b("A document is written on its published template and marked ready in the document workbench of the forms service, where its content is stored.","Un document se rédige sur son modèle publié et se marque prêt dans le poste des documents du service des formulaires, où son contenu est enregistré."),
  list:async env=>{const r=await m31Docs("DOCUMENT_DRAFT",env);if(!r.ok)return r.res;
@@ -153,6 +156,7 @@ function printPage(html:string){
  setTimeout(()=>URL.revokeObjectURL(url),60_000);
 }
 const signing:Conn={
+ openAt:openDoc("sign",["a0","a2"]),
  why:b("The document service did not give the documents waiting for a signature.","Le service des documents n'a pas donné les documents en attente de signature."),link:m31Link,
  actWhy:b("Signing needs the signer's credential and the stored content digest, and an amendment needs its new content stored first; the signing panel of the document archive does both. The original signed version is never changed: an amendment is a new version with its reason.","La signature demande l'identifiant du signataire et l'empreinte du contenu enregistré, et un avenant demande d'abord d'enregistrer son nouveau contenu ; le panneau de signature des archives fait les deux. La version signée d'origine n'est jamais modifiée : un avenant est une nouvelle version avec son motif."),
  list:async env=>{const r=await m31Docs(null,env);if(!r.ok)return r.res;

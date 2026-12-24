@@ -5,7 +5,7 @@
 import {pick,type FieldSpec,type L} from "../drawn-work/DrawnKit";
 import {w14} from "../drawn-work/words14";
 
-export type MaternityFormKey="pregnancy"|"background"|"visit"|"reading"|"birth"|"caesarean"|"newbornRegister"|"tag"|"labstart"|"pncheck"|"notify"|"closure"|"withdraw"|"correct";
+export type MaternityFormKey="pregnancy"|"background"|"visit"|"reading"|"birth"|"caesarean"|"newbornRegister"|"tag"|"labstart"|"pncheck"|"notify"|"closure"|"pregend"|"withdraw"|"correct";
 const opt=(l:L,xs:string[]):[string,string][]=>xs.map(x=>[x,w14(l,x)]);
 /** Fields of each maternity form. */
 export function maternityForm(k:MaternityFormKey,l:L):{title:string;ok:string;fields:FieldSpec[]}{
@@ -42,6 +42,10 @@ export function maternityForm(k:MaternityFormKey,l:L):{title:string;ok:string;fi
   case "closure":return {title:pick(l,"Close without a birth","Clore sans naissance"),ok:w("Save"),fields:[
    {name:"reason",label:pick(l,"Reason","Motif"),type:"select",required:true,options:[["NOT_IN_LABOUR",pick(l,"Not in labour","Pas en travail")],["TRANSFERRED_OUT",pick(l,"Sent to another hospital","Transférée vers un autre hôpital")],
     ["LEFT_HOSPITAL",pick(l,"Left the hospital","A quitté l’hôpital")],["DIED_BEFORE_DELIVERY",pick(l,"Died before delivery","Décédée avant l’accouchement")],["OPENED_IN_ERROR",pick(l,"Opened by mistake","Ouvert par erreur")]]},
+   {name:"note",label:w("Note"),type:"textarea"}]};
+  case "pregend":return {title:pick(l,"Close the pregnancy","Clore la grossesse"),ok:w("Save"),fields:[
+   {name:"reason",label:pick(l,"Reason","Motif"),type:"select",required:true,options:[["PREGNANCY_ENDED_EARLY",pick(l,"The pregnancy ended early","La grossesse s’est arrêtée")],["BORN_ELSEWHERE",pick(l,"Gave birth elsewhere","A accouché ailleurs")],
+    ["FOLLOWED_ELSEWHERE",pick(l,"Followed at another hospital","Suivie dans un autre hôpital")],["DIED",pick(l,"The woman died","La patiente est décédée")],["OPENED_IN_ERROR",pick(l,"Opened by mistake","Ouverte par erreur")]]},
    {name:"note",label:w("Note"),type:"textarea"}]};
   case "withdraw":return {title:pick(l,"Withdraw the caesarean call","Retirer la demande de césarienne"),ok:w("Save"),fields:[{name:"why",label:pick(l,"Reason","Motif"),type:"textarea",required:true}]};
   case "correct":return {title:pick(l,"Correct the birth","Corriger la naissance"),ok:w("Save"),fields:[

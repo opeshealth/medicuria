@@ -9,7 +9,7 @@
 import {useStaffNames} from "../notes/use-staff-names";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
-import {ArrowRight,Check,ClipboardList,Eye,FilePlus,Flag,Printer,Snowflake,Trash2} from "lucide-react";
+import {ArrowRight,Check,ClipboardList,Eye,Flag,Printer,Snowflake,Trash2} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {commandOnce} from "../../lib/operations/command-once";
@@ -28,6 +28,8 @@ import {STOCK_ICON} from "./StockOfficePages";
 import {useStockFilters} from "./StockFilterBar";
 import {StockPager,useStockDisplay} from "./StockOfficeShared";
 import {officeRefusal} from "../../lib/stock-requests/labels";
+import {useCurrencyCode} from "../../lib/facility-currency";
+import {stepHref,useOpenOnce,useOpenStep} from "./open-step";
 
 export type LivePage="reorder"|"batches-and-expiry"|"adjustments"|"stock-counts";
 type Row=Record<string,unknown>;
@@ -41,7 +43,7 @@ async function suggestions():Promise<Map<string,Row>>{
  const out=new Map<string,Row>();
  try{for(let offset=0;offset<5000;offset+=200){
   const got=await askOnce<{items?:Row[];total?:number}>(OFFICE+"reorder-suggestions?limit=200"+(offset?"&offset="+offset:""));
-  for(const r of got.items??[])out.set(str(r.itemId),{onOrder:r.onOrder,suggestedQuantity:r.suggestedQuantity});
+  for(const r of got.items??[])out.set(str(r.itemId),{onOrder:r.onOrder,suggestedQuantity:r.suggestedQuantity,suggestedPacks:r.suggestedPacks,suggestedValueMinor:r.suggestedValueMinor,currency:r.currency,beingBought:r.beingBought});
   if(offset+200>=Number(got.total??0))break;
  }}catch{/* the two columns keep "—" */}
  return out;
@@ -69,13 +71,13 @@ const W={
   dir:{INCREASE:"+",DECREASE:"−"},open:"Open",notBuilt:"Not available yet.",noRead:"This list could not be read. This does not mean it is empty.",
   denied:"Your job does not include this list.",off:"Stores is not switched on for this hospital.",login:"Sign in again to continue.",
   partial:"Not available yet.",days:(n:number)=>n<0?`${-n} days ago`:`in ${n} days`,today:"Today this work is done on: ",
-  useFirst:"Use first",dispose:"Dispose",approve:"Approve",reject:"Reject",createReq:"Create requisition",reqCreated:"Draft requisition created: open it under Purchase requisitions, complete it and send it.",print:"Print",buckets:(a:number,b:number,c:number)=>`Expiring within 30d: ${a} · 90d: ${b} · 180d: ${c}`,ven:(v:string)=>`VEN ${v}`,recount:"Recount needed on variance",
+  useFirst:"Use first",dispose:"Dispose",approve:"Approve",reject:"Reject",createReq:"Create requisition",reqCreated:"Purchase requisition recorded.",beingBought:"Already being bought",reqWhy:(point:unknown)=>`Stock is at or below its reorder point (${point}).`,print:"Print",buckets:(a:number,b:number,c:number)=>`Expiring within 30d: ${a} · 90d: ${b} · 180d: ${c}`,ven:(v:string)=>`VEN ${v}`,recount:"Recount needed on variance",
   search:"Search this list",reasons:{DAMAGED:"Damaged",EXPIRED_WRITE_OFF:"Expired write-off",LOST:"Lost",FOUND:"Found",DATA_CORRECTION:"Data correction",COUNT_VARIANCE:"Count variance"} as Record<string,string>},
  fr:{status:{EXPIRED:"Périmé",EXPIRING:"Bientôt périmé",PENDING:"En attente",APPROVED:"Approuvé",REJECTED:"Refusé",COUNT_WAITING:"En attente d’approbation",BELOW:"Au seuil de commande ou en dessous"},
   dir:{INCREASE:"+",DECREASE:"−"},open:"Ouvrir",notBuilt:"Pas encore disponible : aucun service n’enregistre cette étape.",noRead:"Cette liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.",
   denied:"Votre fonction ne donne pas accès à cette liste.",off:"Le magasin n’est pas activé pour cet hôpital.",login:"Reconnectez-vous pour continuer.",
   partial:"Pas encore disponible : le service du magasin ne donne pas cette vue.",days:(n:number)=>n<0?`il y a ${-n} jours`:`dans ${n} jours`,today:"Aujourd’hui, ce travail se fait sur : ",
-  useFirst:"À utiliser en premier",dispose:"Détruire",approve:"Approuver",reject:"Refuser",createReq:"Créer la demande d’achat",reqCreated:"Brouillon de demande d’achat créé : ouvrez-le dans Demandes d’achat, complétez-le et envoyez-le.",print:"Imprimer",buckets:(a:number,b:number,c:number)=>`Expire sous 30 j : ${a} · 90 j : ${b} · 180 j : ${c}`,ven:(v:string)=>`VEN ${v}`,recount:"Recomptage requis en cas d’écart",
+  useFirst:"À utiliser en premier",dispose:"Détruire",approve:"Approuver",reject:"Refuser",createReq:"Créer la demande d’achat",reqCreated:"Demande d’achat enregistrée.",beingBought:"Achat déjà en cours",reqWhy:(point:unknown)=>`Le stock est au seuil de commande ou en dessous (${point}).`,print:"Imprimer",buckets:(a:number,b:number,c:number)=>`Expire sous 30 j : ${a} · 90 j : ${b} · 180 j : ${c}`,ven:(v:string)=>`VEN ${v}`,recount:"Recomptage requis en cas d’écart",
   search:"Rechercher dans cette liste",reasons:{DAMAGED:"Abîmé",EXPIRED_WRITE_OFF:"Mise au rebut pour péremption",LOST:"Perdu",FOUND:"Retrouvé",DATA_CORRECTION:"Correction de saisie",COUNT_VARIANCE:"Écart d’inventaire"} as Record<string,string>},
 };
 type Words=(typeof W)["en"];
@@ -93,28 +95,33 @@ function chipOf(page:LivePage,r:Row):number[]{
 const KNOWN:Record<LivePage,number[]>={reorder:[0],"batches-and-expiry":[1,2],adjustments:[0,1,3,4],"stock-counts":[0,2]};
 
 // quick: setting stock_show_batch_quick_actions ("Use first" and "Dispose" on batch rows), shown as shipped.
-type RowActions={useFirst:(r:Row)=>void;decide:(r:Row,accept:boolean)=>void;/** A refusal needs its reason: it goes through the drawn form. */lang:Lang;reload:()=>void;createReq:(r:Row)=>void;busy:boolean;quick?:boolean};
+type RowActions={useFirst:(r:Row)=>void;decide:(r:Row,accept:boolean)=>void;/** A refusal needs its reason: it goes through the drawn form. */lang:Lang;reload:()=>void;/** The hospital currency: a recorded price in another one is not proposed. */currency:string;reqSaved:()=>void;/** The row whose form another page asked to open. */startId:string;busy:boolean;quick?:boolean};
 /** The cells of one row on each page. */
 function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNode[]{
  const open=<Link key="o" className={cx("button-secondary",css.rowBtn)} href={href}><Eye aria-hidden="true"/>{w.open}</Link>;
  const item=<span key="i"><b>{str(r.title)||"—"}</b>{str(r.sku)&&<small className={css.sub}>{str(r.sku)}</small>}{str(r.venClass)&&<small className={css.sub}>{w.ven(str(r.venClass))}</small>}</span>;
  switch(page){
   // On order and suggested come from the service's reorder suggestions (what is already on order is taken off).
-  case "reorder":return [item,num(r.usableAvailable)??"—",num(r.reorderPoint)??"—",num(r.onOrder)??"—",num(r.suggestedQuantity)??"—",
-   <span key="a" className={css.actions}>{open}<button type="button" className={cx("button-secondary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.createReq(r)}><FilePlus aria-hidden="true"/>{w.createReq}</button></span>];
+  case "reorder":{const start=acts.startId!==""&&acts.startId===str(r.itemId);
+   // One press opens the requisition of this item, filled in: item, packs to buy, recorded price, reason. Saving sends it to its approver.
+   const known:Row={...r,reorderWhy:w.reqWhy(r.reorderPoint??"—"),...(str(r.currency)&&str(r.currency)!==acts.currency?{suggestedValueMinor:null}:{})};
+   return [<span key="i"><b>{str(r.title)||"—"}</b>{str(r.sku)&&<small className={css.sub}>{str(r.sku)}</small>}{r.beingBought===true&&<small className={css.sub}>{w.beingBought}</small>}</span>,num(r.usableAvailable)??"—",num(r.reorderPoint)??"—",num(r.onOrder)??"—",num(r.suggestedQuantity)??"—",
+   <span key="a" className={css.actions}>{open}<StockFormButton key={"req"+start} start={start} page="purchase-requisitions" id="newpr" lang={acts.lang} label={w.createReq} primary={r.beingBought!==true} row={known} onSaved={acts.reqSaved}/></span>];}
   case "batches-and-expiry":{const d=num(r.daysToExpiry);const st=str(r.status);
    return [item,<span key="b">{str(r.lot)}<small className={css.sub}>{str(r.bin)}</small></span>,<span key="e">{str(r.expiryDate)||"—"}{d!==null&&<small className={css.sub}>{w.days(d)}</small>}</span>,
     num(r.onHand)??"—",<span key="s" className={cx(css.opill,st==="EXPIRED"?css.urg:css.warn)}>{w.status[st as "EXPIRED"]??st}</span>,
     <span key="a" className={css.actions}>{open}{acts.quick!==false&&r.useFirst!==true&&<button type="button" className={cx("button-secondary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.useFirst(r)}><Flag aria-hidden="true"/>{w.useFirst}</button>}
-     {acts.quick!==false&&<Link className={cx("button-secondary",css.rowBtn)} href="/workforce/stores/disposal"><Trash2 aria-hidden="true"/>{w.dispose}</Link>}</span>];}
+     {acts.quick!==false&&<Link className={cx("button-secondary",css.rowBtn)} href={stepHref("/workforce/stores/disposal","new",[str(r.itemId),str(r.bin),str(r.lot)].join("|"))}><Trash2 aria-hidden="true"/>{w.dispose}</Link>}</span>];}
   case "adjustments":{const st=str(r.state);const reason=str(r.reasonCode);
    return [<span key="a"><b>{stockRecordName(r,timeOf(r))}</b><small className={css.sub}>{[str(r.recordNo)?timeOf(r):"",str(r.askedBy)].filter(Boolean).join(" · ")}</small></span>,
     <span key="i">{str(r.lot)}<small className={css.sub}>{str(r.bin)}</small></span>,(w.dir[str(r.direction) as "INCREASE"]??"")+(num(r.quantity)??"—"),
     w.reasons[reason]??reason,<span key="s" className={cx(css.opill,st==="APPROVED"?css.ok:st==="REJECTED"?css.urg:css.warn)}>{w.status[st as "PENDING"]??st}{str(r.reviewNote)&&<small className={css.sub}>{str(r.reviewNote)}</small>}</span>,
-    <span key="a" className={css.actions}>{open}<Link key="p" className={cx("button-secondary",css.rowBtn)} href={"/workforce/stores/adjustments/"+str(r.adjustmentId)+"/print"}><Printer aria-hidden="true"/>{w.print}</Link>{st==="PENDING"&&<><button type="button" className={cx("button-primary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.decide(r,true)}>{w.approve}</button>
+    <span key="a" className={css.actions}>{open}<Link key="p" className={cx("button-secondary",css.rowBtn)} href={"/workforce/stores/adjustments/"+str(r.adjustmentId)+"/print"}><Printer aria-hidden="true"/>{w.print}</Link>{st==="PENDING"&&<><button type="button" data-approve={str(r.adjustmentId)} className={cx("button-primary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.decide(r,true)}>{w.approve}</button>
      <StockFormButton page="adjustments" id="adjno" lang={acts.lang} label={w.reject} row={r} refText={stockRecordName(r,timeOf(r))} onSaved={acts.reload}/></>}</span>];}
   case "stock-counts":return [<span key="c"><b>{stockRecordName(r,timeOf(r))}</b><small className={css.sub}>{[str(r.recordNo)?timeOf(r):"",str(r.askedBy)].filter(Boolean).join(" · ")}</small></span>,
-   <span key="w">{str(r.title)||"—"}<small className={css.sub}>{str(r.lot)}</small></span>,str(r.bin)||"—",1,<span key="s" className={cx(css.opill,css.warn)}>{w.status.COUNT_WAITING}</span>,open];
+   <span key="w">{str(r.title)||"—"}<small className={css.sub}>{str(r.lot)}</small></span>,str(r.bin)||"—",1,<span key="s" className={cx(css.opill,css.warn)}>{w.status.COUNT_WAITING}</span>,
+   // The sheet of this very count, where another person reads and signs it.
+   <Link key="o" className={cx("button-secondary",css.rowBtn)} href={"/workforce/stores/stock-counts/"+str(r.countId)}><Eye aria-hidden="true"/>{w.open}</Link>];
  }
 }
 
@@ -130,6 +137,7 @@ export function StockLivePage({page}:{page:LivePage}){
  // The plain "Done" line after a requisition is made (never the red problem line).
  const [done,setDone]=useState<string|null>(null);
  const [busy,setBusy]=useState(false);
+ const currency=useCurrencyCode()||"";const [startId,setStartId]=useState("");
  /** Selected count or adjustment: its drawn record forms (Count, Approve count, Approve, Reject) act on this row from the service. */
  const [sel,setSel]=useState<Row|null>(null);
  const selectable=page==="stock-counts"||page==="adjustments";
@@ -149,12 +157,7 @@ export function StockLivePage({page}:{page:LivePage}){
   quick:display("stock_show_batch_quick_actions"),
   useFirst:r=>void act(async()=>{await commandOnce(OFFICE+"lots/use-first",{itemId:str(r.itemId),lot:str(r.lot),commandId:uuidV4()});}),
   decide:(r,accept)=>void act(async()=>{await call("M22/stores/adjustments/"+str(r.adjustmentId)+"/decision",{method:"POST",body:{accept}});}),
-  createReq:r=>void act(async()=>{
-   const suggested=num(r.suggestedQuantity)??num(r.reorderQuantity)??((num(r.maxLevel)??0)-(num(r.usableAvailable)??0));
-   const created=await commandOnce<{id:string;number?:string;reference?:string}>("M21/items",{recordType:"REQUISITION",commandId:uuidV4(),
-    fields:{title:`Reorder ${str(r.sku)} ${str(r.title)}${suggested>0?` × ${suggested}`:""} `,description:lang==="fr"?`Réapprovisionnement depuis le seuil : ${str(r.title)}`:`Reorder point suggestion: ${str(r.title)}`}});
-   setDone(`${w.reqCreated} ${created.number??created.reference??created.id}`);
-  }),
+  currency,startId,reqSaved:()=>{setProblem(null);setDone(w.reqCreated);load();},
   busy,lang,reload:load};
  useEffect(load,[load]);
  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
@@ -167,6 +170,14 @@ export function StockLivePage({page}:{page:LivePage}){
  const n=q.trim().toLowerCase();
  const shown=known?flt.shown.filter(r=>(chip===0||chipOf(page,r).includes(chip))&&(!n||[r.recordNo,r.askedBy,r.title,r.sku,r.lot,r.bin,r.reasonCode].map(str).join(" ").toLowerCase().includes(n))):[];
  const PER_PAGE=PER_PAGE_OF[page];
+ // A button of another page brought the person here for one record (see open-step.ts): "Requisition" opens its form, the first one to buy when no
+ // item is named; "Approve" shows the record's page of the list with the cursor on its button.
+ useOpenOnce(useOpenStep(),data.state==="ok"&&(page!=="reorder"||currency!==""),({step,on})=>{
+  const i=rows.findIndex(r=>on?str(r.itemId)===on||str(r.adjustmentId)===on||str(r.countId)===on:r.beingBought!==true);if(i<0)return;
+  setPg(Math.floor(i/PER_PAGE)+1);
+  if(page==="reorder"&&step==="requisition")setStartId(str(rows[i].itemId));
+  if(page==="adjustments")setTimeout(()=>{const b=document.querySelector<HTMLElement>(`[data-approve="${CSS.escape(on)}"]`);b?.scrollIntoView({block:"nearest"});b?.focus();},0);
+ });
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const href=existing?screenPath(existing):"#";
  const cols=spec.lists?.[0]?.cols??[];

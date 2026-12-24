@@ -24,12 +24,12 @@ export const namesOf=(full:string)=>{const w=full.trim().split(/\s+/).filter(Boo
 type Saved={id:string;version:number;name:string;number:string};
 type Existing={id:string;version:number;name:string;number:string;status:string;departmentId:string};
 /** "Add staff member" (no `person`), or "Department and role" of somebody already on file. */
-export function DepartmentRoleDialog({person,candidate,onClose,onSaved}:{person?:Existing;/** the full name of an accepted candidate */candidate?:string;onClose:()=>void;onSaved:()=>void}){
+export function DepartmentRoleDialog({person,candidate,departmentId,onClose,onSaved}:{person?:Existing;/** the department the page shows now: a new person is most often added to it */departmentId?:string;/** the full name of an accepted candidate */candidate?:string;onClose:()=>void;onSaved:()=>void}){
  const {lang,t,say}=usePeople();
  const ref=useRef<HTMLDialogElement>(null);
  const lists=useDepartmentLists();
  const [who,setWho]=useState({...namesOf(candidate??""),hire:facilityToday(),cls:"STANDARD",number:""});
- const [choice,setChoice]=useState<DepartmentChoice>({...NO_CHOICE,departmentId:person?.departmentId??""});
+ const [choice,setChoice]=useState<DepartmentChoice>({...NO_CHOICE,departmentId:person?.departmentId??departmentId??""});
  const [saved,setSaved]=useState<Saved|null>(null);
  const [failure,setFailure]=useState<Failure|null>(null);const [busy,setBusy]=useState(false);
  const [done,setDone]=useState<OutcomeLine[]|null>(null);
@@ -37,7 +37,12 @@ export function DepartmentRoleDialog({person,candidate,onClose,onSaved}:{person?
  const starting=person?person.status==="ONBOARDING":true;
  // HR creates the record with its department and position; the position is asked again only when an existing person moves.
  const positionNeeded=person?choice.departmentId!==person.departmentId:true;
+ const letters=lists.org?.departments.find(d=>d.id===choice.departmentId)?.staffIdLetters;
  const holder=presentHolder(choice,lists.leads.find(d=>d.id===choice.departmentId),person?.id??saved?.id);
+ // A department with one position only leaves nothing to choose.
+ useEffect(()=>{if(!positionNeeded||choice.positionId||!choice.departmentId)return;
+  const own=(lists.org?.positions??[]).filter(p=>p.departmentId===choice.departmentId);
+  if(own.length===1)setChoice(c=>({...c,positionId:own[0].id}));},[lists.org,choice.departmentId,choice.positionId,positionNeeded]);
  useEffect(()=>{const d=ref.current;if(d&&!d.open)d.showModal();d?.querySelector<HTMLElement>("input,select")?.focus();},[]);
  const missing=person||saved?null:!who.given.trim()?t("Fill in: Given name","À remplir : Prénom"):!who.family.trim()?t("Fill in: Family name","À remplir : Nom"):!who.hire?t("Fill in: Hired on","À remplir : Embauché le"):null;
  const problem=lists.phase==="failed"?t("The list of departments could not be read, so nothing can be saved.","La liste des services n’a pas pu être lue ; rien ne peut être enregistré."):missing??choiceProblem(choice,{holder,positionNeeded,starting},t);
@@ -78,8 +83,11 @@ export function DepartmentRoleDialog({person,candidate,onClose,onSaved}:{person?
    {!done&&<DepartmentRoleFields lists={lists} value={choice} onChange={v=>{setChoice(v);setFailure(null);}} t={t} staffId={known?.id} positionNeeded={positionNeeded} starting={starting} disabled={busy}/>}
    {!known&&<>
     <label><span>{t("Hired on","Embauché le")} *</span><DateInput type="date" value={who.hire} required onChange={e=>setWho({...who,hire:e.target.value})}/></label>
+    <p className="fnote">{t("The staff ID is given when you save","Le matricule est donné à l’enregistrement")}{letters?t(`; it starts with ${letters}.`,` ; il commence par ${letters}.`):"."}</p>
+    {/* Rarely changed: the usual answers are already in. */}
+    <details><summary>{t("More details","Plus de détails")}</summary>
     <label><span>{t("Classification","Classification")} *</span><select value={who.cls} onChange={e=>setWho({...who,cls:e.target.value})}><option value="STANDARD">{t("Standard","Standard")}</option><option value="CONFIDENTIAL">{t("Confidential","Confidentiel")}</option></select></label>
-    <label><span>{t("Staff ID (empty: generated)","Matricule (vide : généré)")}</span><input value={who.number} maxLength={40} onChange={e=>setWho({...who,number:e.target.value})}/></label></>}
+    <label><span>{t("Staff ID (empty: generated)","Matricule (vide : généré)")}</span><input value={who.number} maxLength={40} onChange={e=>setWho({...who,number:e.target.value})}/></label></details></>}
    {lists.phase==="failed"&&<p className={styles.err} role="alert">{lists.failure?refusalWords(lang,lists.failure):""} <button type="button" className="lnk" onClick={lists.reload}>{t("Try again","Réessayer")}</button></p>}
    {failure&&<p className={styles.err} role="alert">{saved?t("The role in the department is not saved. ","Le rôle dans le service n’est pas enregistré. "):""}{refusalWords(lang,failure)}</p>}
    {done?<><OutcomeNotes lines={done}/><Btn kind="p" label={t("Done","Terminé")} icon={Check} onClick={onClose}/></>

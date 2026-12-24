@@ -55,7 +55,7 @@ public final class FacilitySettings {
    SettingSpec.number("charge_capture_interval_seconds","Seconds between charge capture runs while new services are being recorded",
     "Secondes entre deux captures des prestations tant que de nouvelles prestations sont enregistrées",10,5,600),
    SettingSpec.number("charge_capture_idle_max_seconds","Longest wait, in seconds, between charge capture runs when nothing new was recorded",
-    "Attente la plus longue, en secondes, entre deux captures des prestations quand rien de nouveau n'a été enregistré",60,5,3600),
+    "Attente la plus longue, en secondes, entre deux captures des prestations quand rien de nouveau n'a été enregistré",20,5,3600),
    // A service that could not be priced stays UNPRICED on the cashier's list with its reason; it is tried again after this many minutes.
    SettingSpec.number("charge_capture_unpriced_retry_minutes","Minutes before a service that could not be priced is tried again",
     "Minutes avant une nouvelle tentative de tarification d'une prestation non tarifée",5,0,1440),
@@ -123,12 +123,12 @@ public final class FacilitySettings {
    // Consultation fee before triage (ConsultationFeeService): how far back the cashier's list of arriving patients reaches.
    SettingSpec.number("consultation_fee_worklist_hours","Hours of patient arrivals shown on the cashier's consultation fee list",
     "Heures d'arrivées de patients affichées sur la liste des frais de consultation de la caisse",24,1,168),
-   // Where the consultation fee is charged (ConsultationFeeService, ReceptionArrivalCharges). TRIAGE (shipped, the behaviour before): one fee per
-   // triage case at its ARRIVAL event. RECEPTION: one fee per arrival when reception confirms identity with the payment choice SEND_TO_CASHIER,
-   // INSURANCE_CHECKED (noted on the fee) or EMERGENCY_PAY_LATER (deferred, with reason and author). Only the chosen point is read, so a visit
-   // is never charged twice.
+   // Where the consultation fee is charged (ConsultationFeeService, ReceptionArrivalCharges). TRIAGE: one fee per
+   // triage case at its ARRIVAL event. RECEPTION (shipped since 24 December 2026, because payment comes before triage): one fee per arrival when reception confirms identity with the payment choice SEND_TO_CASHIER,
+   // INSURANCE_CHECKED (noted on the fee) or EMERGENCY_PAY_LATER (deferred, with reason and author). A patient taken straight into triage is
+   // charged there at both points; one coming never has two fees. A choice the hospital stored is kept.
    SettingSpec.choice("consultation_fee_charge_point","Where the consultation fee is charged: at triage arrival or when reception confirms identity",
-    "Lieu de facturation des frais de consultation : à l'arrivée au triage ou à la confirmation d'identité par l'accueil","TRIAGE","TRIAGE","RECEPTION"),
+    "Lieu de facturation des frais de consultation : à l'arrivée au triage ou à la confirmation d'identité par l'accueil","RECEPTION","TRIAGE","RECEPTION"),
    // Drawing 1 (Cashier desk): a posted charge is on the desk at once and becomes an invoice when the cashier takes the money
    // (BillingService.payableInvoice). 0: only an invoice a second person issued is listed. The drafter or poster never issues in either case.
    SettingSpec.number("cashier_collects_posted_charges","The cashier collects posted charges at once, without waiting for billing to issue the invoice (1 = yes, 0 = no)",
@@ -305,6 +305,9 @@ public final class FacilitySettings {
    // short-dated deliveries inside the minimum shelf life need a reason and a second person's approval.
    SettingSpec.number("receipt_quarantine_on_receipt","Received goods wait in intake quarantine until inspected (1 = yes, 0 = no: accepted lots go straight to their bin)","Les marchandises reçues attendent en quarantaine d'entrée jusqu'à inspection (1 = oui, 0 = non)",1,0,1),
    SettingSpec.number("receipt_min_shelf_life_days","Minimum shelf life left a delivery may arrive with without a reason and a second approval (days)","Durée de vie restante minimale à la livraison sans motif ni seconde approbation (jours)",90,0,3650),
+   // Who accepts such a delivery (ShortDatedDelivery). Stamped on the receipt line; PostgreSQL checks the same rule (V1460).
+   SettingSpec.choice("short_dated_acceptance","Who accepts a delivery that expires soon","Qui accepte une livraison qui périme bientôt",
+    ShortDatedDelivery.NAMED,ShortDatedDelivery.NAMED,ShortDatedDelivery.CONFIRMS,ShortDatedDelivery.ALONE),
    // Cycle counting (drawn stock office): how often each ABC class is counted, and the variance that orders a recount.
    SettingSpec.number("count_frequency_a_days","Count A-class items at least every this many days","Compter les articles de classe A au moins tous les 30 jours par défaut",30,1,366),
    SettingSpec.number("count_frequency_b_days","Count B-class items at least every this many days","Compter les articles de classe B au moins tous les 90 jours par défaut",90,1,366),

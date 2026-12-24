@@ -38,18 +38,21 @@ const TEXT={
 
 const iso=(d:Date)=>d.toISOString().replace(/\.\d{3}Z$/,"Z");
 
-export function NurseAssignmentsPanel({wardId,beds,lang,onChanged}:{wardId:string;beds:AssignableBed[];lang:Lang;/** Told after an assignment was saved or ended. */onChanged?:()=>void}){
+/** initialBed: the bed of the row that was pressed. It is chosen beforehand and the nurse list takes the focus, so only the nurse is left to say. */
+export function NurseAssignmentsPanel({wardId,beds,lang,onChanged,initialBed=""}:{wardId:string;beds:AssignableBed[];lang:Lang;initialBed?:string;/** Told after an assignment was saved or ended. */onChanged?:()=>void}){
  const t=TEXT[lang];
  const profile=useFacilityProfile();
  const staff=useStaffDirectory();
  const [list,setList]=useState<{phase:"loading"|"ready"|"denied"|"failed";rows:Assignment[]}>({phase:"loading",rows:[]});
  const [round,setRound]=useState(0);
- const [nurse,setNurse]=useState("");const [bed,setBed]=useState("");
+ const [nurse,setNurse]=useState("");const [bed,setBed]=useState(initialBed);
  const [start,setStart]=useState(()=>iso(new Date()));const [end,setEnd]=useState(()=>iso(new Date(Date.now()+12*3600000)));
  const [busy,setBusy]=useState(false);const [notice,setNotice]=useState<{kind:"ok"|"error";text:string}|null>(null);
  const [ending,setEnding]=useState<string|null>(null);const [reason,setReason]=useState("");
  // one command id per intent, so a retry after a lost reply replays instead of assigning twice
  const intents=useRef<Record<string,string>>({});
+
+ useEffect(()=>{if(initialBed&&staff.phase==="ready")document.getElementById("na-nurse")?.focus();},[initialBed,staff.phase]);
 
  const shownWard=useRef("");
  useEffect(()=>{
@@ -85,7 +88,7 @@ export function NurseAssignmentsPanel({wardId,beds,lang,onChanged}:{wardId:strin
   const r=await bff<{assignmentId:string}>("beds","POST","nurse-assignments/"+wardId,{idempotencyKey:commandId,body:{commandId,nurseId:nurse,bedId:bed||null,shiftStart:start,shiftEnd:end}});
   setBusy(false);
   if(!r.ok){setNotice({kind:"error",text:message(r.error)});return;}
-  delete intents.current[intent];setNotice({kind:"ok",text:t.done});setNurse("");setBed("");reload();onChanged?.();
+  delete intents.current[intent];setNotice({kind:"ok",text:t.done});setNurse("");setBed(initialBed);reload();onChanged?.();
  };
  const finish=async(a:Assignment)=>{
   if(busy)return;

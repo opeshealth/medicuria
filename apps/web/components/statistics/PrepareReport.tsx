@@ -59,16 +59,23 @@ export function PrepareReport({types,preset,onCreated,onOpen}:{types:StatReportT
  const options=frequenciesOf(reportType,types);
  const fixed=options.length>0;
  const active=fixed?(options.includes(frequency)?frequency:options[options.length-1]):null;
- const choose=(type:string,from?:string,to?:string)=>{
+ const choose=(type:string,from?:string,to?:string):Range|null=>{
   const list=frequenciesOf(type,types);
   // A period handed over from the calendar picks the frequency it fits; otherwise the last period that has ended.
   const f=list.find(x=>from&&to&&periodOf(x,from).to===to&&periodOf(x,from).from===from)??list[list.length-1];
   setReportType(type);setSpec(null);setFail(null);setAllowMissing(false);
   if(f){setFrequency(f);setDay(from??(today?lastCompleted(f,today).from:""));}
-  else setAdHoc(from&&to?{from,to}:today?lastCompleted("MONTHLY",today):{from:"",to:""});
+  const free=from&&to?{from,to}:today?lastCompleted("MONTHLY",today):{from:"",to:""};
+  if(!f){setAdHoc(free);return rangeError(free)?null:free;}
+  const start=from??(today?lastCompleted(f,today).from:"");
+  return start?periodOf(f,start):null;
  };
  useEffect(()=>{
-  if(preset)choose(preset.reportType,preset.from,preset.to);
+  if(preset){
+   // "Prepare" on a due report already names the report and its period: the figures are read at once, and only Save is left to press.
+   const asked=choose(preset.reportType,preset.from,preset.to);
+   if(asked&&today&&asked.from<=today)setSpec({reportType:preset.reportType,range:asked,areas:areasFor(preset.reportType,department),department});
+  }
   else if(today&&!day&&!adHoc.from)choose(reportType);
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[preset,today]);

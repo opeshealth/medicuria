@@ -49,7 +49,7 @@ const rowOf=(r:Row)=>str(r.rowId)||str(r.invoiceId)||str(r.accountId);
 const namedBy=(r:Row,id:string)=>rowOf(r)===id||str(r.invoiceId)===id||str(r.draftInvoiceId)===id;
 
 export function CashierDesk(){
- const w=useW();const f=useFmt();const flow=useBillingFlow();const {digits}=useBilling();const toast=useToast();
+ const w=useW();const f=useFmt();const flow=useBillingFlow();const {digits}=useBilling();const toast=useToast();const receipt=usePrint();
  const [sel,setSel]=useState<string|null>(flow.carry.invoiceId??null);const [open,setOpen]=useState<string|null>(flow.carry.invoiceId?"pay":null);
  const [tick,setTick]=useState(0);
  // One account asked for by name (Bill and settle, or ?account=): its rows are read apart, so they open even when the list has not reached them.
@@ -102,13 +102,17 @@ export function CashierDesk(){
   {noFee>0&&<Note tone="warn">{w("Arrivals that cannot be charged because no consultation fee is set:")} {noFee}. {fees.data?.holdsPatient?w("They wait until it is set."):w("They go on to triage and the doctor without paying it.")} {w("The billing officer or the finance manager chooses it on the Price list (open the item, Use as consultation fee); the finance manager approves it in Billing setup.")}</Note>}
   <List label={w("Cashier desk")} rows={rows} total={unpaid.total} cols={cols} rowKey={rowOf} rowUrgent={emg} search={r=>nameOf(r)+" "+str(r.mrn)+" "+str(r.invoiceNumber)+" "+str(r.orderSummary)}
    chips={chips} chipOf={r=>[...catsOf(r).map(c=>c[0]),...(emg(r)?["Emergency"]:[])]} chipIcons={CAT_ICON} more={unpaid.more}
-   sel={selected?rowOf(selected):sel} onSel={k=>{setSel(k);setWant(null);setOpen(null);if(k)flow.ackQueueAlerts(k);}} loading={unpaid.loading} empty={w("Nobody is waiting to pay")}
+   sel={selected?rowOf(selected):sel} onSel={k=>{setSel(k);setWant(null);setOpen(k?"pay":null);if(k)flow.ackQueueAlerts(k);}} loading={unpaid.loading} empty={w("Nobody is waiting to pay")}
    panel={r=><DeskPanel key={rowOf(r)} r={r} issued={invoice=>setIssuedAs({row:rowOf(r),invoice})} reload={()=>setTick(x=>x+1)} name={nameOf(r)} shift={myShift} open={open} setOpen={setOpen} digits={digits}
-    done={(msg,paymentId)=>{setTick(x=>x+1);flow.refreshQueue();announceQueueChanged();toast.show(msg);if(paymentId)flow.go("S05",{paymentId,print:true});}}/>}/>
+    done={(msg,paymentId,unsure)=>{setTick(x=>x+1);flow.refreshQueue();announceQueueChanged();toast.show(msg);if(!paymentId)return;
+     // Money received: the receipt opens here and the cashier stays at the desk for the next patient. Only an answer still to come goes on to Receipts & refunds.
+     if(unsure){flow.go("S05",{paymentId,print:true});return;}
+     setOpen(null);void receipt.print("payments/"+paymentId+"/receipt/print",w("Payment receipt")).then(e=>{if(e)toast.fail(w("The payment is recorded.")+" "+refusal(w,e));});}}/>}/>
   {selected===undefined&&sel&&!unpaid.loading&&<span className="sr" role="status">{w("Nothing matches")}</span>}
   <QuantityMissing/>
   <DeskExtras rows={rows} allRead={allRead} shiftOpen={!!myShift}
    settleRow={(account,row)=>{setWant(account);setSel(row);setOpen("pay");document.querySelector(".cx-split")?.scrollIntoView({block:"start"});}} done={m=>{setTick(x=>x+1);flow.refreshQueue();toast.show(m);}}/>
+  {receipt.node}
   {toast.node}
  </Page>;
 }
@@ -117,7 +121,7 @@ export function CashierDesk(){
 export const WAITING_FOR_OPERATOR=["INITIATED","UNKNOWN_PENDING_LOOKUP"];
 /** The chosen bill at the cashier desk with its steps, such as payment, discount, credit or exemption. No money is taken without an
  * open shift or while the currency's decimal places are unknown. */
-function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;name:string;issued:(invoice:string)=>void;reload:()=>void;shift?:Row;open:string|null;setOpen:(x:string|null)=>void;done:(msg:string,paymentId?:string)=>void;digits:Record<string,number>}){
+function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;name:string;issued:(invoice:string)=>void;reload:()=>void;shift?:Row;open:string|null;setOpen:(x:string|null)=>void;/** `unsure`: the operator has not answered yet, so there is no receipt to print. */done:(msg:string,paymentId?:string,unsure?:boolean)=>void;digits:Record<string,number>}){
  const {lang}=useBilling();
  /** The coded discount reasons (M19 setting discount_reasons), with the drawn four shipped. */
  const cfg=useGet<{settings?:{key?:string;value?:unknown}[]}>("settings");
@@ -161,21 +165,27 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
  // The lines are shown before discount and tax, so that every line of the panel adds up to the balance.
  const lineSum=(key:string)=>lines.reduce((s,l)=>s+numv(l[key]),0);const discount=lineSum("discountMinor"),tax=lineSum("taxMinor");
  const bk=useRef(newKey());
- const [how,setHow]=useState("");
+ // One press (owner, 24 Dec 2026): the form opens ready to confirm. The way to pay is cash until the cashier chooses another one.
+ const cashTender=tenders.active.find(x=>str(x.kind)==="CASH");const usual=str((cashTender??(tenders.active.length===1?tenders.active[0]:undefined))?.code);
+ const [picked,setHow]=useState<string|null>(null);const how=picked??usual;
  const tt=tenders.active.find(x=>str(x.code)===how);const isCash=str(tt?.kind)==="CASH";
- const cashTender=tenders.active.find(x=>str(x.kind)==="CASH");
  const minor=(s:string)=>{const m=toMinor(s,dec);return m.ok?m.minor:null;};
  const tenderOpts=[...tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)})),...(cashTender&&tenders.active.length>1?[{v:"TWO",l:w("Two ways")}]:[])];
  const dueText=dec===null?"":minorToMajorInput(due,dec);
+ // The form that has just opened is brought into view with the cash field ready: on a narrow screen it stands under the list.
+ useEffect(()=>{if(open!=="pay")return;const field=document.getElementById("f_got")??document.getElementById("f_amt");
+  field?.scrollIntoView({block:"nearest"});(field as HTMLInputElement|null)?.focus({preventScroll:true});},[open]);
  const pay:Act={id:"pay",label:w("Take payment"),icon:<Banknote aria-hidden="true"/>,kind:"p",form:{title:w("Take payment"),ok:w("Record payment and print receipt"),icon:<Printer aria-hidden="true"/>,
   info:!shift?w("Your shift is closed. Open it before taking any money."):how&&!isCash?w("The system is not connected to the operator or bank. Type the number from the patient's confirmation; a supervisor checks it later."):undefined,
   disabled:dec===null?w("The decimal places of this currency are not known: nothing can be taken until the currency list is read."):undefined,
-  onChange:(key,v)=>{if(key==="how"){setHow(v);}},
-  fields:[{k:"what",label:w("Paying for"),type:"select",options:[{v:"ALL",l:w("Everything")}],def:"ALL"},
-   {k:"how",label:w("Way to pay"),type:"select",options:tenderOpts,def:tenders.active.length===1?str(tenders.active[0].code):undefined},
+  // The cash received follows the amount until the cashier types what the patient really gave.
+  onChange:(key,v,all,was)=>{if(key==="how"){setHow(v);all.got=str(tenders.active.find(x=>str(x.code)===v)?.kind)==="CASH"?all.amt:"";}
+   if(key==="amt"&&isCash&&was.got===was.amt)all.got=v;},
+  // "Paying for" had one answer only (everything), so it is no longer asked: the bill above says what is paid.
+  fields:[{k:"how",label:w("Way to pay"),type:"select",options:tenderOpts,def:usual||undefined},
    {k:"amt",label:w("Amount (part payment allowed)"),type:"money",def:dueText},
    ...(how==="TWO"?[{k:"got",label:w("Cash part"),type:"money" as const},{k:"second",label:w("Rest paid by"),type:"select" as const,options:tenders.active.filter(x=>str(x.kind)!=="CASH").map(x=>({v:str(x.code),l:tenders.name(x.code)}))},{k:"ref",label:w("Transaction number"),type:"text" as const}]
-    :isCash?[{k:"got",label:w("Cash received"),type:"money" as const}]:how?[{k:"ref",label:w("Transaction number"),type:"text" as const,optional:!!tt?.requiresGateway}]:[])],
+    :isCash?[{k:"got",label:w("Cash received"),type:"money" as const,def:dueText}]:how?[{k:"ref",label:w("Transaction number"),type:"text" as const,optional:!!tt?.requiresGateway}]:[])],
   live:v=>{if(!isCash)return null;const g=minor(v.got??""),a=minor(v.amt??"");return <p className="cx-big" aria-live="polite">{g===null||a===null?w("Change to give: —"):g<a?w("Still short:")+" "+f.money(a-g,cur):w("Change to give:")+" "+f.money(g-a,cur)}</p>;},
   run:async v=>{
    const x=minor(v.amt);if(x===null||x<=0||x>due)return w("The amount cannot be more than")+" "+f.money(due,cur);
@@ -194,7 +204,7 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
     // Each part has its own answer. One the operator has not confirmed opens on Receipts & refunds; one that was not taken is still owed on this bill.
     const legs=listOf(res.data.legs),waiting=legs.find(l=>WAITING_FOR_OPERATOR.includes(str(l.status)));
     // "keep": the form is closed here, so that these words are not replaced by "Saved".
-    if(waiting){setOpen(null);done(w("Not confirmed yet: ask the operator again."),str(waiting.paymentId)||undefined);return "keep";}
+    if(waiting){setOpen(null);done(w("Not confirmed yet: ask the operator again."),str(waiting.paymentId)||undefined,true);return "keep";}
     if(legs.some(l=>str(l.status)!=="CONFIRMED")){setOpen(null);done(w("Only a part was taken. The rest is still owed on this bill."));return "keep";}
     const p=(res.data.primary as Row|undefined)??{};done(w("Saved"),str(p.paymentId)||undefined);return "";
    }
@@ -204,7 +214,7 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
    if(!res.ok)return moneyRefusal(w,res,(v.ref??"").trim());bk.current=newKey();
    // Money is said to be received only when the payment is confirmed: the operator can refuse it, or not have answered yet.
    if(str(res.data.status)==="FAILED")return w("The operator refused this payment. Nothing was taken.");
-   if(WAITING_FOR_OPERATOR.includes(str(res.data.status))){setOpen(null);done(w("Not confirmed yet: ask the operator again."),str(res.data.paymentId)||undefined);return "keep";}
+   if(WAITING_FOR_OPERATOR.includes(str(res.data.status))){setOpen(null);done(w("Not confirmed yet: ask the operator again."),str(res.data.paymentId)||undefined,true);return "keep";}
    done(w("Saved"),str(res.data.paymentId)||undefined);return "";
   }}};
  const deposit:Act={id:"dep2",label:w("Take a deposit"),icon:<PiggyBank aria-hidden="true"/>,disabled:!accountId?w("This bill is not linked to a patient account yet, so a deposit cannot be recorded on it."):undefined,
@@ -263,7 +273,7 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
   {held>0&&<div className="cx-line"><span>{w("Deposits held")}</span><b>{f.money(held,cur)}</b></div>}
   {numv(d.totalMinor)>due&&<div className="cx-line"><span>{w("Already paid")}</span><b>− {f.money(numv(d.totalMinor)-numv(d.payerAllocatedMinor)-due,cur)}</b></div>}
   {waiting.map((x,i)=><Note key={i} tone="warn" icon={<Clock aria-hidden="true"/>}>{x}</Note>)}
-  {!shift&&<Note tone="warn" icon={<Lock aria-hidden="true"/>}>{w("Your shift is closed.")}</Note>}
+  {!shift&&<><Note tone="warn" icon={<Lock aria-hidden="true"/>}>{w("Your shift is closed.")}</Note><Btn kind="p" label={w("My shift")} icon={<Clock aria-hidden="true"/>} onClick={()=>flow.go("S07")}/></>}
   <Actions items={[pay,useDep,deposit,disc,cred,verify]} open={open} setOpen={setOpen} onDone={m=>done(m)}/>
   {pr.node}
  </>;

@@ -265,6 +265,24 @@ public final class StockOfficeFormsService {
  }
 
  /**
+  * The same list for one purpose. "short-dated": the people the receiver may name for a delivery that expires soon, by the rule of the
+  * hospital (ShortDatedDelivery): they hold one of its rights, and the caller is never in the list. Empty when the receiver accepts alone.
+  */
+ public List<Map<String, Object>> staffOptions(OperationWorkflow.Actor a, String purpose) {
+  if (purpose == null || purpose.isBlank()) return staffOptions(a);
+  a.require("m22:read");
+  if (!"short-dated".equals(purpose)) throw new WorkflowViolation("invalid_stock_form");
+  return store.scoped(a, () -> {
+   String rule = ShortDatedDelivery.rule(jdbc, a.cell(), a.facility());
+   if (ShortDatedDelivery.ALONE.equals(rule)) return List.<Map<String, Object>>of();
+   return jdbc.queryForList("SELECT actor_id::text AS \"actorId\",source_ref AS \"label\" FROM medicuria_operations.workforce_grants"
+     + " WHERE cell_id=? AND facility_id=? AND active AND valid_until>clock_timestamp() AND actor_id<>?"
+     + " AND permissions && string_to_array(?,',') ORDER BY source_ref LIMIT 500",
+     a.cell(), a.facility(), a.actor(), String.join(",", ShortDatedDelivery.rights(rule)));
+  });
+ }
+
+ /**
   * S344: the store of the signed-in person for the "Storekeeper · Central stores" title line. It is the store or bin of the latest
   * keeper assignment (STORE_KEEPER form, not refused) whose keeper field names this person by staff reference or id. No assignment
   * gives an empty answer and the screen shows the role alone; nothing is guessed.

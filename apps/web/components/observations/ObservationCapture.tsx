@@ -355,7 +355,8 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
  const status=phase==="done"?x.done+(message?" "+message:""):phase==="ready"?x.ready:x[phase];
  const who=nameOf(patient);
  const stated=phase==="loading"||phase==="unavailable"||phase==="login"||phase==="denied";
- /** Recording is a clinical commit: the nurse confirms the patient by name first. */
+ /** Recording is a clinical commit: the nurse confirms the patient by name first. Not asked for a set entered over the patient's own chart: that panel
+  * names the patient at its top and the visit cannot be changed there. */
  const confirmed=async(run:()=>Promise<void>)=>{if(await (inFrontAsk??ask)({title:x.confirmTitle,message:x.confirmFor+" "+who+(lang==="fr"?" ?":"?"),confirmLabel:x.confirmYes,tone:"primary"}))await run();};
  const measureName=(c:string)=>{const p=PRESETS.find(q=>q[0]===c);return p?(lang==="fr"?p[3]:p[2]):c;};
  const [listQuery,setListQuery]=useState("");
@@ -384,7 +385,7 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
    <p>{outcome.alert==="UNREADABLE"?x.alertUnknown:outcome.alert==="NONE"?x.alertNone:handoffText(outcome.alert,lang)}{outcome.route==="ON_DUTY_TEAM"&&<> {x.alertTeam}</>}</p></div>}
   {ids&&<TabList tabs={[{key:"vitals",label:x.modeVitals},{key:"single",label:x.modeSingle}]} active={mode} onChange={k=>setMode(k as "single"|"vitals")} label={x.modeLabel} idPrefix="obs-mode"/>}
   {ids&&<TabPanel idPrefix="obs-mode" tabKey="vitals" active={mode==="vitals"}>
-  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void confirmed(submitVitalsBatch);}} aria-label={x.modeVitals}>
+  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void (embedded?submitVitalsBatch():confirmed(submitVitalsBatch));}} aria-label={x.modeVitals}>
    <div className="syn-m06-score" data-band={vitals.scale==="NEWS2"&&!newsCounts?undefined:liveScore.band}>
     <div className="syn-m06-score-head">
      <div><strong>{vitals.scale}{lang==="fr"?" : ":": "}{vitals.scale==="NEWS2"&&!newsCounts?"—":<>{liveScore.total} — {x["band_"+liveScore.band as "band_low"]}</>}</strong>

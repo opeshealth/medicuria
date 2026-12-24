@@ -4,11 +4,14 @@
 import {exportCsv} from "../../hr/people/lists";
 import {CalendarRange,Check,Clock,Download,Eye,MessageCircleQuestion,Search,SquareArrowOutUpRight,X,type LucideIcon} from "lucide-react";
 import type {ReactNode} from "react";
+import Link from "next/link";
 import {StateMessage} from "../../dashboards/kit";
 import {Btn,NotConnected,Pill,type Kpi} from "../../dashboards/dw/dw";
 import {PageMore,type MoreItem} from "../../dashboards/doctor/PageMore";
 import {isNavigableStatus} from "../../../lib/app-shell/navigation-contract.mjs";
 import {whatOf} from "../../../lib/audit/activity";
+import {mayRead} from "../../../lib/app-shell/viewer-access";
+import {HR_PATH} from "../../../lib/hr/people/routes";
 import {INCIDENT_SEVERITIES,incidentNo} from "../../../lib/nursing/incidents";
 import {departmentName} from "../../../lib/service-names";
 import {showMoney} from "../../../lib/hr/client";
@@ -23,7 +26,7 @@ import type {DirectorData} from "./data";
 
 /** The words, lists, tiles and buttons that more than one page shows. */
 export function directorPieces(w:DirectorData){
- const {L,tr,go,inbox,waiting,state,showPeriod,setShowPeriod,lq,setLq,ls,setLs,choice,setChoice,hospital,people,belowPar,key,incidents}=w;
+ const {L,tr,go,inbox,waiting,state,showPeriod,setShowPeriod,lq,setLq,ls,setLs,choice,setChoice,hospital,people,fileOf,belowPar,key,incidents}=w;
  const amt=(v:unknown,cur:unknown)=>moneyOf(v,cur,L==="fr"?"fr":"en");
  const stageLabel=(st:unknown)=>st==="FIRST_SIGNATURE"?tr("First signature","Première signature")
   :st==="SECOND_SIGNATURE"?tr("Second signature","Seconde signature"):tr("Waiting","En attente");
@@ -116,6 +119,10 @@ export function directorPieces(w:DirectorData){
  const personName=(id:unknown)=>id==null||id===""?"—"
   :(people instanceof Map?people.get(String(id)):undefined)
    ??(state.staffId&&String(id)===state.staffId&&state.person?.name?state.person.name:people===null?"…":tr("Name not known","Nom non connu"));
+ /** A member of staff: the name leads to their file in one press, for a job that may read the staff files; for the others it is the name alone. */
+ const staffLink=(file:unknown,name:string):ReactNode=>file&&mayRead("hrStaff")?<Link className="lnk" href={HR_PATH.file(String(file))}>{name}</Link>:name;
+ const personLink=(id:unknown)=>staffLink(fileOf(id),personName(id));
+ const askedLink=(x:DRow)=>staffLink(fileOf(x.requestedBy),askedBy(x));
  const lowStock=Array.isArray(belowPar)?belowPar.length:null;
  /* A home tile without its figure: still reading, not read, or refused. Reading is never said as "Not connected", and none of them is a zero. */
  const noFigure=(read:unknown)=>read===null?{value:"…"}
@@ -137,6 +144,6 @@ export function directorPieces(w:DirectorData){
  const kindOf=(k:unknown)=>{const a=KIND_LABEL[String(k??"")];return a?tr(a[0],a[1]):whatOf(String(k??""),L);};
  return {amt,stageLabel,apState,moneyText,orUnrecorded,waiting,kindWord,apTitle,
   askedBy,decisionPill,inboxRows,unreadSources,allowedModule,more,periodItem,exportList,listBar,sv,areaState,kpi,shown,retryBar,
-  waitFor,periodBar,cur,personName,lowStock,noFigure,approvalCols,m,incidentWord,incidentPill,incidentCols,levelWord,incidentRow,one,kindOf};
+  waitFor,periodBar,cur,personName,personLink,staffLink,askedLink,lowStock,noFigure,approvalCols,m,incidentWord,incidentPill,incidentCols,levelWord,incidentRow,one,kindOf};
 }
 export type DirectorPieces=ReturnType<typeof directorPieces>;

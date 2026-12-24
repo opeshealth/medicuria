@@ -6,6 +6,7 @@
  * The server checks that the nurse is the assignee and (for an outcome) on a published shift; a refusal is shown in plain words.
  */
 import {useEffect,useRef,useState} from "react";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {Ban,Building2,CalendarClock,Check,CircleCheck,RefreshCw,TriangleAlert,UserRound} from "lucide-react";
 import {InFrontDialog,Field,StateMessage} from "../dashboards/kit";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -34,6 +35,7 @@ export function MyNursingTasks({heading=true,limit=50,onChanged}:{
  const cmds=useRef(commandIds(uuidV4)).current;
  const [tick,setTick]=useState(0);
  const [list,setList]=useState<{rows:Json[]|null;error:string}>({rows:null,error:""});
+ const rowsNow=useRef<Json[]|null>(null);rowsNow.current=list.rows; // a failed read keeps the tasks shown
  const [busy,setBusy]=useState("");
  const [notice,setNotice]=useState("");
  const [error,setError]=useState("");
@@ -41,8 +43,9 @@ export function MyNursingTasks({heading=true,limit=50,onChanged}:{
  const say=(code:string)=>refusal(code,lang,serverMessage);
  useEffect(()=>{let live=true;
   void nursingCall("GET","my-tasks",undefined,"limit="+Math.min(100,Math.max(1,limit))).then(r=>{if(!live)return;const v=r.ok?r.data.tasks:null;
-   setList(Array.isArray(v)?{rows:v.filter(x=>x&&typeof x==="object") as Json[],error:""}:{rows:null,error:r.ok?"invalid_response":r.error});});
+   setList(Array.isArray(v)?{rows:v.filter(x=>x&&typeof x==="object") as Json[],error:""}:{rows:rowsNow.current,error:r.ok?"invalid_response":r.error});});
   return()=>{live=false;};},[tick,limit]);
+ useAutoRefresh(()=>setTick(n=>n+1),!busy&&!notDone);
  const who=usePatientIdentities((list.rows??[]).map(x=>str(x.patientId)).filter(isId));
 
  const act=async(kind:"accept"|"perform",task:Json)=>{

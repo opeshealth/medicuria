@@ -77,6 +77,48 @@
  .pickerSubmit{border:2px solid ButtonText}
 }
 
+/* The hospital's panel and the form's words are centred, with the seal large above the hospital's name (owner, 24 December 2026). Only this page:
+   the lock screen uses the same gate and keeps its own look. The extra .dw-2 makes these rules stronger than the gate's own sheets. */
+.page :global(.dw-2 #gate.gx .gbrand){--logo:168px;gap:var(--space-5);text-align:center}
+.page :global(.dw-2 #gate.gx .gseal){width:var(--logo);height:var(--logo);margin:0}
+.page :global(.dw-2 #gate.gx .gx-top){justify-content:center}
+.page :global(.dw-2 #gate.gx .gbrand) h1{max-width:none;text-wrap:balance}
+.page :global(.dw-2 #gate.gx .gbrand) p{max-width:46ch;margin-inline:auto;text-wrap:balance}
+.page :global(.dw-2 #gate.gx .gvit){text-align:start}
+.page :global(.dw-2 #gate.gx .gfoot2){flex-direction:column;align-items:center;gap:var(--space-1);overflow-wrap:anywhere}
+.page :global(.dw-2 #gate.gx .gx-white-seal){margin-inline:auto}
+.page :global(.dw-2 #gate.gx .gform) h2{text-align:center!important}
+.page :global(.dw-2 #gate.gx .gform .gsub){text-align:center;text-wrap:pretty}
+.page :global(.dw-2 #gate.gx .gx-links){justify-items:center}
+.page :global(.dw-2 #gate.gx .gform .glang){justify-content:center!important}
+.page :global(.dw-2 #gate.gx .gform .gnote){justify-content:center;text-align:center}
+@media(min-width:901px){
+ /* The panel is one window high, so the seal, the name and the figure are seen together beside a longer form. The figure takes at most 60% of
+    the panel, and the words get exactly what it leaves: they never meet. --panel-w is the panel's width in the drawing's grid. */
+ .page :global(.dw-2 #gate.gx .gbrand){
+  --panel-w:calc(var(--window-w) * .86 - 504px);
+  --vitals:140px;
+  --panel-h:max(560px,calc(var(--window-h) - 96px));
+  --body-w:min(calc(var(--panel-h) * .46875),calc(var(--panel-w) * .6 - var(--vitals)));
+  align-self:start;
+  min-height:var(--panel-h);
+ }
+ .page :global(.dw-2 #gate.gx .gbrand>div:not(.ganat)){width:calc(100% - var(--body-w) - var(--vitals));max-width:none}
+ .page :global(.dw-2 #gate.gx .gx-top){margin-top:auto}
+ .page :global(.dw-2 #gate.gx .gx-top+div){margin-bottom:auto}
+ .page :global(.dw-2 #gate.gx .ganat){right:0;top:0;bottom:0}
+ .page :global(.dw-2 #gate.gx .gbody){flex:none;width:var(--body-w);height:auto}
+}
+@media(min-width:901px) and (max-width:1340px){
+ .page :global(.dw-2 #gate.gx .gbrand){--panel-w:calc(var(--window-w) - 468px);--vitals:104px}
+}
+@media(max-width:900px){.page :global(.dw-2 #gate.gx .gbrand){--logo:128px;gap:var(--space-4)}}
+@media(max-width:600px){
+ .page :global(.dw-2 #gate.gx .gbrand){--logo:104px}
+ /* On a phone the server line and the clock stand above the centred seal instead of beside it, where they would meet it. */
+ .page :global(.dw-2 #gate.gx .gtop){position:static;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:var(--space-1) var(--space-4)}
+}
+
 /* Staff app: the code to scan on a computer or tablet, the button alone on a phone, which cannot scan its own screen. */
 .app{display:flex;align-items:center;gap:var(--space-4);margin:var(--space-3) 0;padding:var(--space-3);border:1px solid var(--sidebar-muted);border-radius:var(--radius-control);color:var(--sidebar-fg)}
 /* The gate sizes every svg as an icon; #gate here lets the code keep its own size. */

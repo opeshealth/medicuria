@@ -3,7 +3,7 @@ import {csrfHeader,newIntentKey,type Result} from "../clinical-bff";
 import {PAYMENT_REFUSALS} from "../payment-state";
 import {invalidateRequests} from "../request-cache.mjs";
 
-export type Pregnancy={pregnancyId:string;patientId:string;gravida:number;para:number;dueDate:string|null;bloodGroup:string|null;registeredAt:string;hivStatus:string|null;risk:string|null;backgroundVersion:number;/** A birth of this pregnancy is recorded. */delivered?:boolean};
+export type Pregnancy={pregnancyId:string;patientId:string;gravida:number;para:number;dueDate:string|null;bloodGroup:string|null;registeredAt:string;hivStatus:string|null;risk:string|null;backgroundVersion:number;/** A birth of this pregnancy is recorded. */delivered?:boolean;/** Set when somebody closed the pregnancy without a birth here. */closeReason?:string|null;closeNote?:string|null;closedAt?:string|null};
 export type Visit={visitId:string;visitedAt:string;gestationWeeks:number|null;bloodPressure:string;weightKg:number;fundalHeightCm:number|null;fetalHeartRate:number|null;note:string|null;nextVisitOn:string;alert?:boolean};
 export type Labour={labourId:string;pregnancyId:string;patientId:string;bed:string;membranes:string;startedAt:string;state:"ACTIVE"|"DELIVERED"|"CLOSED";lastDilationCm:number|null;lastFetalHeartRate:number|null;lastAlert:boolean|null;theatreCalledAt?:string|null;theatreIndication?:string|null;theatreToldAt?:string|null;babies?:number;lastBloodPressure?:string|null;closeReason?:string|null;closeNote?:string|null};
 export type Reading={readingId:string;recordedAt:string;dilationCm:number;fetalHeartRate:number;contractionsPer10Min:number;bloodPressure:string;note:string|null;alert:boolean};
@@ -50,6 +50,9 @@ export function refusal(l:"en"|"fr",r:{error:string;status:number}):string{
   patient_not_female:["This patient is recorded as male: a pregnancy cannot be registered.","Ce patient est enregistré comme homme : aucune grossesse ne peut être enregistrée."],
   labour_closed:["This labour is already closed. For one more baby, tick \"One more baby of a finished delivery\".","Ce travail est déjà clos. Pour un bébé de plus, cochez « Un bébé de plus après un accouchement terminé »."],
   labour_has_birth:["A baby is already recorded in this labour: record the last baby to close it.","Un bébé est déjà noté dans ce travail : notez le dernier bébé pour le clore."],
+  pregnancy_closed:["This pregnancy is closed. If the woman is pregnant again, register the new pregnancy.","Cette grossesse est close. Si la patiente est de nouveau enceinte, enregistrez la nouvelle grossesse."],
+  pregnancy_has_birth:["A birth is recorded for this pregnancy: it is already finished.","Une naissance est notée pour cette grossesse : elle est déjà terminée."],
+  labour_open:["She is still in labour here: close the labour first.","Elle est encore en travail ici : clôturez d’abord le travail."],
   no_caesarean_call:["No caesarean call is waiting for this woman.","Aucune demande de césarienne n'est en attente pour cette patiente."],
   invalid_time:["The date and time cannot be in the future.","La date et l'heure ne peuvent pas être dans le futur."],
   already_recorded:["This care is already recorded for this baby.","Ce soin est déjà noté pour ce bébé."],

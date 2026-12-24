@@ -17,7 +17,7 @@ Keeps the hospital's general stock: receipt, inspection, issue, returns, counts 
 - Goods arrive and wait in quarantine until inspected (`receipt_quarantine_on_receipt`, on). A short shelf life needs a reason and a second approval.
 - A department sends a request. The stock office approves, picks and issues it. The department confirms receipt.
 - Each department sees and counts its own cupboard.
-- Counts freeze the item, large differences are counted again, and every correction has a reason.
+- Counts freeze the item, large differences are counted again, and every correction has a reason. A decision on a disposal or a correction keeps the words of the person who decided.
 - **A recalled batch stays held** until the recall is closed. A passed inspection, an undone pick, a transfer or a correction does not free it, and the database refuses to issue it.
 - A recall closes only when every department that received the batch has answered (`recall_answers_required_to_close`, on). Closing does not put the stock back into use (`recall_close_releases_stock`, off).
 - Expiry dates, cold rooms and reorder levels are watched.
@@ -39,7 +39,7 @@ Other pages in the menus: Stock requests, Items, Batches and expiry, Receiving q
 
 ## Settings
 
-37 settings, from the settings register.
+38 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -66,6 +66,7 @@ Other pages in the menus: Stock requests, Items, Batches and expiry, Receiving q
 | `request_receipt_by_other_required` | The person who issued stock cannot confirm its receipt (1 = yes, 0 = no) | `1` | on a page |
 | `request_unit_from_department` | A person's department in the staff register gives them its stock request unit (1 = yes, 0 = no: the stock office adds each person) | `1` | on a page |
 | `retire_with_stock_allowed` | Allow an item, store or bin to be taken out of use while stock remains (1 = yes, what remains is used up, returned or written off; 0 = no, it must be at zero first) | `0` | on a page |
+| `short_dated_acceptance` | Who accepts a delivery that expires soon | `OTHER_PERSON_NAMED` | on a page |
 | `stock_forms_single_person_allowed` | One person may record and sign the same stock office form (1 = yes, 0 = no: a second person signs or witnesses) | `0` | on a page |
 | `stock_show_batch_quick_actions` | Batches and expiry shows Use first and Dispose on each batch row (1 = shown, 0 = hidden) | `0` | on a page |
 | `stock_show_count_freeze` | Stock counts page shows the freeze of stock movements during a count (1 = shown, 0 = hidden) | `1` | on a page |
@@ -86,6 +87,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: operations-core. Contract: 3 files, 147 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (43, in the database of operations-core, schema `medicuria_operations`): `stock_*`.
+- Sends: own outbox, only counted by analytics-feed.
+- Receives: no event.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Receives goods from procurement (M21). Supplies pharmacy (M13), the kitchen (M26) and all departments.
 - The person's department comes from human resources (M24).
 

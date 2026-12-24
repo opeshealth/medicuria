@@ -91,7 +91,8 @@ export type Field={k:string;label:string;type:"text"|"money"|"select"|"area"|"da
  find?:(q:string)=>Promise<{options:{v:string;l:string}[];total:number}|null>};
 export type FormDef={title:string;info?:ReactNode;ok:string;icon?:ReactNode;fields:Field[];live?:(v:Record<string,string>)=>ReactNode;
  /** "" = done (the form closes and "Saved" shows), "keep" = stay open, any other text = the reason it was refused (shown, form stays). */
- run:(v:Record<string,string>)=>Promise<string>|string;onChange?:(k:string,v:string,all:Record<string,string>)=>void;disabled?:string};
+ run:(v:Record<string,string>)=>Promise<string>|string;/** `all` may be changed: a field that follows another one; `was` holds the values before this change. */
+ onChange?:(k:string,v:string,all:Record<string,string>,was:Record<string,string>)=>void;disabled?:string};
 /** "find": what is typed is searched on the service, and the matches are chosen from the list under it. When there are more matches than are shown, it says so. */
 function FindField({f,id,value,onChange,disabled,why,describedBy}:{f:Field;id:string;value:string;onChange:(v:string)=>void;disabled:boolean;why:ReactNode;describedBy?:string}){
  const w=useW();const [q,setQ]=useState("");const [s,setS]=useState<{state:"busy"|"done"|"failed";options:{v:string;l:string}[];total:number}>({state:"busy",options:[],total:0});
@@ -117,7 +118,7 @@ export function Form({d,onCancel,onDone}:{d:FormDef;onCancel:()=>void;onDone:(ms
  const defs=d.fields.map(f=>f.k+"="+(f.def??"")).join("|");
  useEffect(()=>{const was=filled.current;filled.current=Object.fromEntries(d.fields.filter(f=>f.def!==undefined).map(f=>[f.k,f.def!]));
   setV(o=>{const n={...o};for(const f of d.fields){const same=was[f.k]!==undefined&&o[f.k]===was[f.k];if(f.def!==undefined?(o[f.k]===""||o[f.k]===undefined||same):same)n[f.k]=f.def??"";}return n;});},[defs]); // eslint-disable-line react-hooks/exhaustive-deps
- const set=(k:string,x:string)=>{setErr("");setV(o=>{const n={...o,[k]:x};d.onChange?.(k,x,n);return n;});};
+ const set=(k:string,x:string)=>{setErr("");setV(o=>{const n={...o,[k]:x};d.onChange?.(k,x,n,o);return n;});};
  const required=()=>{for(const f of d.fields){if(f.optional||f.disabled)continue;const x=v[f.k]??"";if(f.type==="check"){if(x!=="1")return w("Tick:")+" "+f.label;}else if(!x)return w("Fill in:")+" "+f.label;else if(f.type==="money"&&!/^[\d\s.,]+$/.test(x))return f.label+" "+w("must be a number");}return "";};/* money fields: only digits, spaces, dots and commas, as drawn */
  const submit=async(e:React.FormEvent)=>{e.preventDefault();if(busy)return;const miss=required();if(miss){setErr(miss);return;}setBusy(true);
   try{const r=await d.run(v);if(r==="keep"){setBusy(false);return;}if(r){setErr(r);setBusy(false);return;}setBusy(false);onDone(w("Saved"));}catch{setBusy(false);setErr(w("The billing service is not answering"));}};
@@ -142,13 +143,14 @@ export function Form({d,onCancel,onDone}:{d:FormDef;onCancel:()=>void;onDone:(ms
  </form>;
 }
 
-/** The drawn row of action buttons; the chosen one opens its form below (same engine for every workflow). */
+/** The drawn row of action buttons; the chosen one opens its form below (same engine for every workflow). The main action never closes
+ * by a second press: it may already be open because the row was chosen. Cancel closes it. */
 export type Act={id:string;label:string;icon:ReactNode;kind?:"p";form?:FormDef;onClick?:()=>void;disabled?:string};
 export function Actions({items,open,setOpen,onDone}:{items:(Act|false|null|undefined)[];open:string|null;setOpen:(id:string|null)=>void;onDone:(msg:string)=>void}){
  const list=items.filter(Boolean) as Act[];const cur=list.find(a=>a.id===open&&a.form);
  if(!list.length)return null;
  return <><div className="cx-row">{list.map(a=><Btn key={a.id} label={a.label} icon={a.icon} kind={open===a.id||a.kind==="p"?"p":""} pressed={a.form?open===a.id:undefined}
-  disabled={!!a.disabled} reason={a.disabled} onClick={()=>{if(a.onClick)a.onClick();else setOpen(open===a.id?null:a.id);}}/>)}</div>
+  disabled={!!a.disabled} reason={a.disabled} onClick={()=>{if(a.onClick)a.onClick();else setOpen(open===a.id&&a.kind!=="p"?null:a.id);}}/>)}</div>
   {cur?.form&&<Form key={cur.id} d={cur.form} onCancel={()=>setOpen(null)} onDone={m=>{setOpen(null);onDone(m);}}/>}</>;
 }
 

@@ -400,8 +400,12 @@ final class ConsultationOneTicketPgIntegrationTest {
   expect(act(NURSE,ticket,"REMOVE",2,null),409,"started_by_colleague");
   expect(post(OTHER_DOCTOR,"/"+ticket,"{\"action\":\"TAKE_OVER\",\"expectedRevision\":2}"),400,"invalid_request");
   expect(post(NURSE,"/"+ticket,"{\"action\":\"TAKE_OVER\",\"expectedRevision\":2,\"reason\":\"end of shift\"}"),403,"permission_denied");
+  String told="SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='consultation.taken_over'";
+  assertEquals(0,SafetyPgFixture.count(told,ticket),"a refused takeover tells nobody");
   expect(post(OTHER_DOCTOR,"/"+ticket,"{\"action\":\"TAKE_OVER\",\"expectedRevision\":2,\"reason\":\"end of shift\"}"),200,"IN_CONSULTATION","\"revision\":3");
   assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action='queue.take_over' AND reason LIKE 'from "+doctorId+": end of shift'",ticket));
+  // the first doctor is told once; the reason stays in the audit
+  assertEquals(1,SafetyPgFixture.count(told+" AND payload->>'firstDoctorId'='"+doctorId+"' AND payload::text NOT LIKE '%end of shift%'",ticket));
   expect(act(DOCTOR,ticket,"COMPLETE",3,null),409,"started_by_colleague");
   expect(act(OTHER_DOCTOR,ticket,"COMPLETE",3,null),200,"COMPLETED");
  }

@@ -64,6 +64,7 @@ export function CaseView({caseId}:{caseId:string}){
  useEffect(()=>{if(!admitted)return;let live=true;void readWards().then(w=>{if(live)setWards(w);});return()=>{live=false;};},[admitted]);
  useEffect(()=>{setNotice("");setBedAsk(null);},[caseId]);
  const evs=events.value&&typeof events.value==="object"?events.value.events:null;
+ const companion=events.value&&typeof events.value==="object"?events.value.companion??null:null;
  const tabs=tabsFor(role);
  const asked=params.get("tab");
  const tab:CaseTab=isTab(asked)&&tabs.some(x=>x.id===asked)?asked:"summary";
@@ -224,7 +225,7 @@ export function CaseView({caseId}:{caseId:string}){
     <Card title={tr("Open orders","Prescriptions en cours")} id="cs-ord">{ords===null?<Empty>{t.loading}</Empty>:openOrds.length?<Kv rows={openOrds.slice(0,6).map(o=>[kindWord(o.kind),(o.what??"—")+" · "+ordStatus(o.status)] as [string,string])}/>:!ordGap&&<Empty>{tr("None.","Aucune.")}</Empty>}{ordNote}</Card></>}</div></div>,
   identity:<Stack>
    <Card title={tr("Identity","Identité")} id="cs-id" extra={<Row>{doneBtn("identity",Pencil,tr("Edit","Modifier"))}{doneBtn("link",Link2,tr("Link to existing record","Rattacher à un dossier"),true)}</Row>}>
-    <Kv rows={[[tr("Name","Nom"),idd?.legalName||name],[tr("Sex","Sexe"),idd?.administrativeSex==="male"?tr("Male","Homme"):idd?.administrativeSex==="female"?tr("Female","Femme"):tr("Not recorded","Non renseigné")],[tr("Age","Âge"),idd?.estimatedAgeYears!=null?String(idd.estimatedAgeYears):idd?.dateOfBirth??"—"],[tr("Record","Dossier"),label],[tr("Telephone","Téléphone"),"—"],[tr("Next of kin","Proche"),"—"],[tr("Allergies","Allergies"),allergies],[tr("Arrival mode","Mode d’arrivée"),"—"]]}/>
+    <Kv rows={[[tr("Name","Nom"),idd?.legalName||name],[tr("Sex","Sexe"),idd?.administrativeSex==="male"?tr("Male","Homme"):idd?.administrativeSex==="female"?tr("Female","Femme"):tr("Not recorded","Non renseigné")],[tr("Age","Âge"),idd?.estimatedAgeYears!=null?String(idd.estimatedAgeYears):idd?.dateOfBirth??"—"],[tr("Record","Dossier"),label],[tr("Telephone","Téléphone"),"—"],[tr("Came with","Accompagné par"),companion?[companion.name,companion.relationship,companion.phone].filter(Boolean).join(" · "):"—"],[tr("Allergies","Allergies"),allergies],[tr("Arrival mode","Mode d’arrivée"),"—"]]}/>
     {idv==="denied"||idv==="unavailable"?nc(idv==="denied"?tr("Your role may not read the registry record.","Votre rôle ne peut pas lire le dossier du registre."):t.unavailable):null}</Card>
    <Card title={tr("More details","Autres renseignements")} id="cs-more" extra={doneBtn("more",Pencil,tr("Edit","Modifier"))}><Kv rows={[[tr("Date of birth","Date de naissance"),idd?.dateOfBirth??"—"],[tr("Language","Langue"),idd?.language==="en"?"English":idd?.language==="fr"?"Français":"—"],[tr("Nurse","Infirmier"),"—"]]}/></Card>
    <Card title={tr("Restricted earlier record","Dossier antérieur restreint")} id="cs-res" extra={role==="doctor"||role==="nurse"||role==="charge"?<Btn icon={LockOpen} label={tr("Emergency access","Accès d’urgence")} onClick={()=>{setEaMsg("");setEaOpen(true);}}/>:undefined}>

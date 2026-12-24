@@ -191,7 +191,9 @@ class NutritionPgIntegrationTest {
   // no allergy information at all: unknown, therefore not approvable
   assertEquals("allergy_reconciliation_required",code(()->orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x"))));
   allergies(p1,1,"PEANUT","EGG");
-  assertEquals("allergen_not_excluded",code(()->orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x"))));
+  // the refusal names every recorded allergen the order leaves in, so that the screen can say it in words
+  Violation leftIn=assertThrows(Violation.class,()->orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x")));
+  assertEquals("allergen_not_excluded",leftIn.code());assertEquals(List.of("EGG"),leftIn.details());
   // DB-level backstop: without the stamp of the hospital setting, approver == prescriber is refused
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_nutrition.dietary_orders SET status='APPROVED',approver_id=prescriber_id,approved_at=now(),reconciled_allergy_version=1 WHERE id=?",id(o)));
  }

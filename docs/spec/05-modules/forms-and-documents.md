@@ -19,6 +19,7 @@ Holds document templates, prints, electronic signatures and countersignatures, s
 - Eight blank paper sheets can be printed for power cuts, and their data entered afterwards.
 - Templates are written, checked, approved and published. A signed document keeps its version; a change is a linked amendment.
 - Files and images are stored on the hospital's own drive or backup server. Opening a stored file is recorded.
+- The patient portal reads only signed documents of that patient that staff released.
 - Records of a former system can be read.
 
 ## Screens
@@ -68,7 +69,13 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: operations-core. Contract: 6 files, 42 operations.
+- Service: operations-core. Contract: 7 files, 44 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (21, in the database of operations-core, schema `medicuria_operations`): `document_*`, `stored_document*`, `template_definitions`, `m31_*`.
+- Sends: print releases counted by analytics-feed.
+- Receives: files of patients from M18.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Every module prints and stores files through here.
 - Purchases, repairs and releases can be confirmed here by the records office.
 - Leads this path across modules: privacy disclosure.

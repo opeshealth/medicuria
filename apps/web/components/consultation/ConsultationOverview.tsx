@@ -23,6 +23,11 @@ import {serviceName} from "../../lib/scheduling/client";
 import {interpretationText} from "../../lib/observations/source-reasons.mjs";
 import {showDate,showTime} from "../../lib/facility-profile";
 import {PatientTaskLink,patientTaskHref} from "../encounters/PatientTaskLink";
+import {AdmitDrawer} from "../encounters/AdmitDrawer";
+import {FollowUpDrawer} from "../encounters/FollowUpDrawer";
+import {DischargeDrawer} from "../encounters/DischargeDrawer";
+import {AllergyDrawer} from "../allergies/AllergyDrawer";
+import {ReferDrawer} from "../dashboards/doctor/pages/ReferralsPage";
 import {useSidebarRoutes} from "../app-shell/ShellControls";
 import {setAllergyContext} from "../allergies/allergy-context";
 import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
@@ -200,6 +205,11 @@ const STEPS=[
  ["discharge","M04-S06",LogOut,"a_discharge"],
 ] as const;
 
+/** Tasks of the action row that open as a form over the patient instead of leaving the chart. */
+type OverTask="refer"|"followup"|"allergy"|"discharge";
+const OVER_TASKS:readonly string[]=["refer","followup","allergy","discharge"];
+const isOver=(key:string):key is OverTask=>OVER_TASKS.includes(key);
+
 /** The five drawn steps (2-doctor.html). */
 const FIVE:readonly {key:"note"|"tests"|"dx"|"rx"|"sign";Icon:LucideIcon}[]=[
  {key:"note",Icon:Stethoscope},{key:"tests",Icon:FlaskConical},{key:"dx",Icon:ClipboardList},{key:"rx",Icon:Pill},{key:"sign",Icon:PenLine}];
@@ -337,7 +347,9 @@ export default function ConsultationOverview({
  // New results, dispenses and notes appear without a page reload: every minute while the page is visible and online.
  useAutoRefresh(()=>setReload(n=>n+1),uuid.test(patientId)&&uuid.test(encounterId),60_000);
  const [activeTab,setActiveTab]=useState<TabKey>("overview");
- const [drawer,setDrawer]=useState<DrawerKind>(null);
+ const [drawer,setDrawer]=useState<DrawerKind>(null),[admitting,setAdmitting]=useState(false);
+ /** The other tasks that open over the patient like "Admit" does; null when none is open. */
+ const [over,setOver]=useState<OverTask|null>(null);
  const [again,setAgain]=useState<{orderId:string;turn:number}|null>(null);
  /** 17 Dec: a consultation's read-only detail page, or the single patient record, opens in place of the chart; Back returns to it. */
  const [overlay,setOverlay]=useState<{kind:"visit";id:string}|{kind:"record"}|null>(null);
@@ -800,9 +812,9 @@ export default function ConsultationOverview({
   ?[t.admitted,placement.ward?`${t.ward} ${placement.ward}`:"",placement.bed?`${t.bed} ${placement.bed}`:""].filter(Boolean).join(" · ")+(placement.assignedAt?` ${t.since} ${showTime(placement.assignedAt)}`:"")
   :placement==="none"?t.notAdmitted:placement==="unknown"?t.admissionUnknown:"";
  const SIDE_MEDS=5;
- const recordView=!page||page.view==="record",over=recordView?overlay:null;
- const overView=over?.kind==="visit"?<ConsultationRecord patientId={patientId} encounterId={over.id} lang={locale} onBack={()=>setOverlay(null)}/>
-  :over?.kind==="record"?<div><button type="button" className="sm cvw-noprint" onClick={()=>setOverlay(null)}><ArrowLeft aria-hidden="true"/>{t.backProfile}</button><PatientRecord patientId={patientId} encounterId={encounterId} lang={locale}/></div>:null;
+ const recordView=!page||page.view==="record",opened=recordView?overlay:null;
+ const overView=opened?.kind==="visit"?<ConsultationRecord patientId={patientId} encounterId={opened.id} lang={locale} onBack={()=>setOverlay(null)}/>
+  :opened?.kind==="record"?<div><button type="button" className="sm cvw-noprint" onClick={()=>setOverlay(null)}><ArrowLeft aria-hidden="true"/>{t.backProfile}</button><PatientRecord patientId={patientId} encounterId={encounterId} lang={locale}/></div>:null;
 
  // ---- The drawn page: what its cards show, from the same reads as the chart.
  const hereOnly=(e:string)=>e.toLowerCase()===encounterId.toLowerCase(),dropped=/CANCEL|REJECT|ENTERED_IN_ERROR/i;
@@ -847,17 +859,29 @@ export default function ConsultationOverview({
   return [...six,...read.filter(x=>!six.some(y=>y.key===x.v.key)&&x.v.key!=="spo2o2"&&x.found.some(f=>f.row?.critical)).map(x=>tile(x.v.key,x.v[locale]))];
  })();
  const earlier=visits.find(v=>!hereOnly(v.encounterId)),since=(d:{since?:string|null})=>d.since?" · "+t.sinceDate.replace("{d}",showDate(d.since,locale)):"";
+ // Signed prescriptions still in force, whichever visit wrote them: what the patient takes is read before another medicine is added.
+ const inForce=medOrders.filter(o=>o.status.toUpperCase()==="AUTHORIZED"),medicineWord=locale==="fr"?"Médicaments en cours\u00a0: ":"Current medicines: ";
+ const currentMedicines=medStatus==="loading"?"":medStatus!=="ready"?medicineWord+(locale==="fr"?"non lus":"not read"):medicineWord+([...new Set(inForce.map(o=>o.medication))].slice(0,6).join(", ")+(inForce.length>6?" …":"")||(locale==="fr"?"aucun prescrit ici":"none prescribed here"));
  const safety=<SafetyLines allergies={liveAllergies.map(e=>(e.substance.display||e.substance.text||"—")+(String(e.criticality).toLowerCase()==="high"?" · "+t.high:""))} gap={allergyGap} none={t.noKnownAllergy}
   problems={problems?problems.slice(0,4).map(d=>(d.display||d.code)+since(d)):typeof longDx==="string"?[t.problemsUnread]:[]}
+  medicines={currentMedicines}
   lastVisit={visitStatus==="ready"?(earlier?.startedAt?t.lastVisit.replace("{d}",showDate(earlier.startedAt,locale))+" · "+stateLabel(earlier.stage,locale):""):visitStatus==="loading"?"":t.visitsUnread}/>;
  const complaint=page?.triageRead?triageRows(page.triageRead)[0]?.value??undefined:undefined;
- const dischargeLink=(word:string)=><PatientTaskLink screen="M04-S06" patient={patientId} encounter={encounterId} className="cvw-secondary"><LogOut aria-hidden="true"/>{word}</PatientTaskLink>;
+ /** One button that opens a task over the patient; the full page of the task stays one press away inside it. */
+ const overButton=(task:OverTask,Icon:LucideIcon,word:string)=><button type="button" className="cvw-secondary" aria-haspopup="dialog" data-over={task} onClick={()=>setOver(task)}><Icon aria-hidden="true"/>{word}</button>;
+ const dischargeLink=(word:string)=>overButton("discharge",LogOut,word);
+ /** "Refer" signs the doctor's own note of this visit when nothing signed exists yet; a note that needs a second person is signed on its own page. */
+ const signForReferral=written.created&&!written.secondReview&&written.phase!=="signed"?async()=>{
+  if(!await note.flush()&&note.current().dirty)return null;
+  return await note.sign()?note.current().noteId:null;}:undefined;
  const printButton=(word:string)=><button type="button" className="cvw-secondary" data-open-drawer="print" onClick={()=>setDrawer("print")}><Printer aria-hidden="true"/>{word}</button>;
+ const overName=identity?.loading?"":patientLabel(identity,locale);
  const barActions=page&&<>
-  <li className="cvw-step"><PatientTaskLink screen="M16-S02" patient={patientId} encounter={encounterId} className="cvw-secondary"><Send aria-hidden="true"/>{t.a_refer}</PatientTaskLink></li>
+  <li className="cvw-step">{overButton("refer",Send,t.a_refer)}</li>
   <li className="cvw-step">{page.documents??printButton(t.document)}</li>
-  <li className="cvw-step"><PatientTaskLink screen="M02-S02" patient={patientId} encounter={encounterId} className="cvw-secondary"><CalendarPlus aria-hidden="true"/>{t.followShort}</PatientTaskLink></li>
-  <li className="cvw-step"><PatientTaskLink screen="M04-S03" patient={patientId} encounter={encounterId} className="cvw-secondary"><BedDouble aria-hidden="true"/>{t.a_admit}</PatientTaskLink></li>
+  <li className="cvw-step">{overButton("followup",CalendarPlus,t.followShort)}</li>
+  <li className="cvw-step"><button type="button" className="cvw-secondary" aria-haspopup="dialog" data-admit="" onClick={()=>setAdmitting(true)}><BedDouble aria-hidden="true"/>{t.a_admit}</button></li>
+  <li className="cvw-step">{overButton("allergy",ShieldAlert,t.a_allergy)}</li>
   {page.pause&&<li className="cvw-step">{page.pause}</li>}
  </>;
  return <section className="cvw" aria-label={t.chart} data-chart-view={page?.view??"record"}>
@@ -873,7 +897,7 @@ export default function ConsultationOverview({
   {/* Everything the drawn page has no place for: reached with "Full record", and one press away from the consultation. */}
   {page&&<nav className="cvw-record-head cvw-noprint" aria-label={t.moreActions}><ul className="cvw-actions">
    <li className="cvw-step"><button type="button" className="cvw-primary" data-back-consultation="" onClick={()=>page.setView("one")}><ArrowLeft aria-hidden="true"/>{t.backOne}</button></li>
-   <li className="cvw-step"><PatientTaskLink screen="M07-S02" patient={patientId} encounter={encounterId} className="cvw-secondary" onNavigate={()=>carryExtras(true)}><ShieldAlert aria-hidden="true"/>{t.a_allergy}</PatientTaskLink></li>
+   <li className="cvw-step">{overButton("allergy",ShieldAlert,t.a_allergy)}</li>
    {extraActions}
    <li className="cvw-step">{printButton(t.print)}</li>
    <li className="cvw-step">{dischargeLink(finishAction?t.a_discharge_plan:t.a_discharge)}</li>
@@ -1228,7 +1252,7 @@ export default function ConsultationOverview({
     const state=stepStates[i];
     const mark=state==="saved"?<><CheckCircle2 className="cvw-step-check" aria-hidden="true"/><span className="visually-hidden">{t.stepSaved}</span></>:null;
     const extra=key==="discharge"&&!finishAction?<>
-     <li className="cvw-step"><PatientTaskLink screen="M04-S03" patient={patientId} encounter={encounterId} className="cvw-secondary"><BedDouble aria-hidden="true"/><span className="cvw-step-label">{t.a_admit}</span></PatientTaskLink></li>
+     <li className="cvw-step"><button type="button" className="cvw-secondary" aria-haspopup="dialog" data-admit="" onClick={()=>setAdmitting(true)}><BedDouble aria-hidden="true"/><span className="cvw-step-label">{t.a_admit}</span></button></li>
      <li className="cvw-step"><button type="button" className="cvw-secondary" data-open-drawer="print" onClick={()=>setDrawer("print")}><Printer aria-hidden="true"/><span className="cvw-step-label">{t.print}</span></button></li>
     </>:null;
     const end=key==="discharge"&&!finishAction?" cvw-step-end":"";
@@ -1236,10 +1260,11 @@ export default function ConsultationOverview({
     if(inlineKind){
      return <Fragment key={key}>{extra}<li className={"cvw-step"+end} data-step-state={state??undefined}><button type="button" data-open-drawer={inlineKind} className={key==="note"?"cvw-primary":"cvw-secondary"} onClick={()=>setDrawer(inlineKind)}><Icon aria-hidden="true"/><span className="cvw-step-label">{stepLabel}</span>{mark}</button></li></Fragment>;
     }
-    return <Fragment key={key}>{extra}<li className={"cvw-step"+end} data-step-state={state??undefined}><PatientTaskLink screen={screen} patient={patientId} encounter={encounterId} className="cvw-secondary" onNavigate={()=>carryExtras(key==="allergy",key==="note")}><Icon aria-hidden="true"/><span className="cvw-step-label">{stepLabel}</span>{mark}</PatientTaskLink></li></Fragment>;
+    if(isOver(key))return <Fragment key={key}>{extra}<li className={"cvw-step"+end} data-step-state={state??undefined}><button type="button" className="cvw-secondary" aria-haspopup="dialog" data-over={key} onClick={()=>setOver(key)}><Icon aria-hidden="true"/><span className="cvw-step-label">{stepLabel}</span>{mark}</button></li></Fragment>;
+    return <Fragment key={key}>{extra}<li className={"cvw-step"+end} data-step-state={state??undefined}><PatientTaskLink screen={screen} patient={patientId} encounter={encounterId} className="cvw-secondary" onNavigate={()=>carryExtras(false,key==="note")}><Icon aria-hidden="true"/><span className="cvw-step-label">{stepLabel}</span>{mark}</PatientTaskLink></li></Fragment>;
    })}
    {finishAction&&<>
-    <li className="cvw-step"><PatientTaskLink screen="M04-S03" patient={patientId} encounter={encounterId} className="cvw-secondary"><BedDouble aria-hidden="true"/><span className="cvw-step-label">{t.a_admit}</span></PatientTaskLink></li>
+    <li className="cvw-step"><button type="button" className="cvw-secondary" aria-haspopup="dialog" data-admit="" onClick={()=>setAdmitting(true)}><BedDouble aria-hidden="true"/><span className="cvw-step-label">{t.a_admit}</span></button></li>
     <li className="cvw-step"><button type="button" className="cvw-secondary" data-open-drawer="print" onClick={()=>setDrawer("print")}><Printer aria-hidden="true"/><span className="cvw-step-label">{t.print}</span></button></li>
     {extraActions}
     <li className="cvw-step cvw-step-end" id="cvw-finish">{finishAction}</li>
@@ -1265,6 +1290,12 @@ export default function ConsultationOverview({
     openBlood={product=>setBloodForm({product})} bloodTurn={bloodTurn} triage={page.triage} vitals={pageVitals} safety={safety} diagnoses={dxLines} prescriptions={rxLines} labs={labLines} scans={scanLines}
     holds={{note:stateOf("note")==="saved"||written.created,tests:stateOf("lab")==="saved"||stateOf("img")==="saved",dx:stateOf("dx")==="saved",rx:stateOf("rx")==="saved"||("lines" in rxLines&&!!rxLines.lines?.length)}}
     noTests={page.noTests} onUnsent={page.onUnsent} actions={barActions} finish={finishAction??dischargeLink(t.a_discharge)}/>:undefined}</ConsultationDrawers>
+  {admitting&&<AdmitDrawer patient={patientId} encounter={encounterId} name={identity?.loading?"":patientLabel(identity,locale)} lang={locale} onClose={()=>setAdmitting(false)}/>}
+  {over==="refer"&&<ReferDrawer lang={locale} start={{patient:patientId,encounter:encounterId,name:overName,...(signForReferral?{signNote:signForReferral}:{})}} onClose={()=>{setOver(null);setReload(n=>n+1);}}/>}
+  {over==="followup"&&<FollowUpDrawer patient={patientId} encounter={encounterId} name={overName} lang={locale} onClose={()=>setOver(null)} onSaved={()=>setReload(n=>n+1)}/>}
+  {over==="allergy"&&<AllergyDrawer patient={patientId} encounter={encounterId} name={overName} lang={locale} onClose={()=>setOver(null)} onSaved={()=>setReload(n=>n+1)}/>}
+  {over==="discharge"&&<DischargeDrawer patient={patientId} encounter={encounterId} name={overName} lang={locale} onClose={()=>{setOver(null);setReload(n=>n+1);}}
+   medicines={[...new Set(inForce.map(o=>o.medication+(o.raw?" · "+formatDose(o.raw,locale):"")))].join("\n")}/>}
   {bloodForm&&<TransfusionRequestDrawer lang={locale} firstProduct={bloodForm.product} onSent={()=>setBloodTurn(n=>n+1)} onClose={()=>setBloodForm(null)} patients={[{id:patientId.toLowerCase(),label:patientLabel(identity,locale)}]}/>}
  </section>;
 }

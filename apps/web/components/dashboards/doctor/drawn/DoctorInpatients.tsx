@@ -48,7 +48,7 @@ import {AdmissionAssessmentDrawn,TransferCoordinationDrawn} from "./DoctorAdtFor
 import {Acts,Bars,Btn,Card,Chart,Charts,Detail,Drawer,Field,Head,Ic,ListBar,Page,Panel,PatientWho,Pill,Ring,Table,Tabs,Tiles,Unread,cx,matches,useLang,useToast,type Lang} from "./Kit";
 
 type Visit={encounterId:string;patientId:string;stage:string;startedAt:string|null;recordNumber:string|null};
-type Placement={ward:string|null;bed:string|null}|null|"unread";
+type Placement={ward:string|null;bed:string|null;/** null: not known. */nurses:string[]|null}|null|"unread";
 /** Reads of one kind sent at the same time, so a large hospital does not flood the services. */
 const AT_ONCE=6;
 type Ward={wardId:string;ward:string;name:string;free:number;occupied:number};
@@ -179,7 +179,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
  useEffect(()=>{const c=new AbortController();
   void pool(visits,AT_ONCE,async v=>{if(c.signal.aborted)return;const r=await cachedGetJson("/api/beds/proxy/placement/"+v.encounterId,{signal:c.signal,ttlMs:25000});if(c.signal.aborted)return;
    const b=r.status===200&&r.body&&typeof r.body==="object"?r.body as Record<string,unknown>:null;
-   setPlaces(p=>({...p,[v.encounterId]:r.status===404?null:b?{ward:str(b.ward),bed:str(b.bed)}:"unread"}));});
+   setPlaces(p=>({...p,[v.encounterId]:r.status===404?null:b?{ward:str(b.ward),bed:str(b.bed),nurses:Array.isArray(b.nursesInCharge)?(b.nursesInCharge as {name?:unknown}[]).map(n=>str(n.name)).filter((n):n is string=>!!n):null}:"unread"}));});
   return()=>c.abort();},[visits]);
  useEffect(()=>{const c=new AbortController();
   void pool(occupancy.data??[],AT_ONCE,async w=>{if(c.signal.aborted)return;const r=await cachedGetJson("/api/beds/proxy/board/"+encodeURIComponent(w.wardId),{signal:c.signal,ttlMs:25000});if(c.signal.aborted)return;
@@ -475,7 +475,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   <div className={cx.end}/>
   {drawer?.kind==="stay"&&<Drawer title={where(drawer.v)} onClose={()=>setDrawer(null)} lang={lang}>
    <PatientWho who={who[drawer.v.patientId]} lang={lang}/><div className={cx.gap10}/>
-   <Detail lang={lang} rows={[[t.diagnosis,dxText(drawer.v.encounterId)],[t.day,String(daysSince(drawer.v.startedAt,now)??"—")],[t.vitals,<LatestVitals key="v" patientId={drawer.v.patientId} encounterId={drawer.v.encounterId} lang={lang}/>],[t.nurse,"—"]]}/>
+   <Detail lang={lang} rows={[[t.diagnosis,dxText(drawer.v.encounterId)],[t.day,String(daysSince(drawer.v.startedAt,now)??"—")],[t.vitals,<LatestVitals key="v" patientId={drawer.v.patientId} encounterId={drawer.v.encounterId} lang={lang}/>],[t.nurse,(()=>{const p=places[drawer.v.encounterId];if(p===undefined)return "…";if(p===null)return "—";if(p==="unread"||!p.nurses)return t.unknown;return p.nurses.join(", ")||(lang==="fr"?"Personne n’est affecté":"Nobody is assigned");})()]]}/>
    <div className={cx.gap10}/>
    <Field id="ip-note" label={t.note}><textarea id="ip-note" className={cx.in} placeholder={t.notePh} value={noteText} onChange={e=>setNoteText(e.target.value)}/></Field>
    {showTask&&<><div className={cx.gap10}/>

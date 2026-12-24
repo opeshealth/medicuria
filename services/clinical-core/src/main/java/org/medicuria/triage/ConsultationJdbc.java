@@ -614,6 +614,7 @@ public final class ConsultationJdbc {
    if(action.equals("PAUSE")||action.equals("RESUME"))SafetySql.exec(c,"UPDATE consultation_queue_entries SET returned_at=NULL WHERE entry_id=? AND returned_at IS NOT NULL",entryId);
    if(action.equals("RETURN")&&state.equals("IN_CONSULTATION"))SafetySql.exec(c,"UPDATE consultation_queue_entries SET returned_at=? WHERE entry_id=?",at,entryId);
    audit(c,a,entryId,(UUID)row[2],"queue."+action.toLowerCase(Locale.ROOT),action.equals("TAKE_OVER")?"from "+starter+": "+reason:reason,now);
+   if(action.equals("TAKE_OVER"))TriageEscalationRelay.takenOver(c,a,entryId,expected+1L,starter,command);
    if(action.equals("COMPLETE"))for(UUID result:LabCriticalReads.ofPatient(c,(UUID)row[2],seen))
     audit(c,a,entryId,(UUID)row[2],seen.contains(result)?"queue.critical_seen":"queue.critical_not_confirmed","critical result "+result,now);
    if(action.equals("SEND_TO")||action.equals("RETURN")&&state.equals("COMPLETED"))follow(c,a,find(c,entryId),action.equals("SEND_TO")?target:null,starter,now);

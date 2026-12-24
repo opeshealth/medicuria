@@ -30,6 +30,7 @@ import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
 import {steady,useJsonRead} from "../DrawnMore";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
+import {CONSULT_PRESS} from "../../../encounters/consult-press";
 import {Acts,Bars,Btn,Card,Chart,Charts,Cols,Detail,Drawer,Field,Head,Ic,Page,Panel,PatientWho,Pill,Steps,Table,Tabs,Tiles,Unread,cx,dayWords,fill,useLang,useToast,type Icon,type Lang,type Tone} from "./Kit";
 import a from "./appointments.module.css";
 
@@ -210,7 +211,7 @@ function AppointmentPanel({x,t,lang,zone,today,may,who,staff,hospital,onClose,on
   {open?<>
    <Acts>
     {at===0?<Btn primary icon={DoorOpen} busy={busy!==""} why={!isToday?t.notToday:can("arrive",...(needsConfirm?["confirm"]:[]))?null:t.noCheckIn} onClick={()=>void act("arrive",t.checkedIn)}>{t.checkIn}</Btn>
-     :x.patientId&&<PatientTaskLink screen="M05-S01" patient={x.patientId} className={cx.sm+" "+cx.p} onNavigate={started}><Ic icon={Stethoscope}/>{t.start}</PatientTaskLink>}
+     :x.patientId&&<PatientTaskLink query={CONSULT_PRESS} screen="M05-S01" patient={x.patientId} className={cx.sm+" "+cx.p} onNavigate={started}><Ic icon={Stethoscope}/>{t.start}</PatientTaskLink>}
     {at===0&&<Btn icon={CalendarClock} why={can("book")?null:t.noRight} onClick={()=>onBook({move:x})}>{t.move}</Btn>}
     {at===0&&<Btn icon={UserX} busy={busy!==""} why={can("no-show",...(needsConfirm?["confirm"]:[]))?null:t.noRight} onClick={()=>void act("no-show",t.markedMissed)}>{t.noShow}</Btn>}
     <Btn icon={Printer} onClick={()=>setSlip(true)}>{t.slip}</Btn>

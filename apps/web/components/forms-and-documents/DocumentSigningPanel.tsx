@@ -26,7 +26,8 @@ type Pending={path:string;key:string;commandId:string};
  * M31-S05: the signer opens the exact stored document (recorded by the server), this browser recomputes the SHA-256 of the
  * bytes it displays, and only those bytes can be signed. An amendment takes its digest from the stored content; none is typed.
  */
-export function DocumentSigningPanel(){
+/** `initial`: the document a list or a link already named; it opens without being chosen again. */
+export function DocumentSigningPanel({initial=""}:{initial?:string}){
  useFacilityProfile();
  const [locale]=useShellLanguage();
  const t=STRINGS[locale],n=SIGNING[locale];
@@ -61,6 +62,7 @@ export function DocumentSigningPanel(){
    const found=await call<{signatures:SignatureRow[];revocationReasons?:string[]}>("M31/documents/"+id+"/signatures").catch(()=>null);if(mine===epoch.current){setSignatures(found?.signatures??[]);setReasons(found?.revocationReasons);}}
   catch(e){if(mine===epoch.current)setNotice(reason(e instanceof Error?e.message:"",STRINGS[locale]));}
  },[locale]);
+ useEffect(()=>{if(initial)void open(initial);},[initial]);// eslint-disable-line react-hooks/exhaustive-deps -- a change of language does not open it again
  const show=async(mine:number,d:Stored)=>{
   // hash what the frame will load, not a second copy of it
   let digest:string|null=null;

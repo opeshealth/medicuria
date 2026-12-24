@@ -15,7 +15,7 @@ Handles purchase requests, approvals, orders, receipt and matching, and keeps th
 ## How the work goes
 
 - A request comes from a department or from a low stock level. Quotations are compared.
-- Another person approves. Nobody approves their own purchase. Two signatures above an amount is a setting (`two_signatures_above_minor`, off).
+- Another person approves. Nobody approves their own purchase. Two signatures above an amount is a setting (`two_signatures_above_minor`, off). It counts for supplier bills too.
 - The order goes to the supplier on paper. Goods are received, checked and matched with the order and the invoice.
 - The person who receives or matches confirms the papers. The records office can do it instead (`delivery_proof_by_records_office`, off).
 - A supplier is paid only after order, delivery and invoice match (`supplier_payment_needs_match`, on), and not by the person who asked for or received the goods (`supplier_payment_separate_people`, on).
@@ -57,13 +57,19 @@ Other pages in the menus: Reorder, Purchase requisitions, Quotations, Purchase o
 | `supplier_document_kinds` | Supplier document types | `[{"code": "REGISTRATION", "en": "Registration", "fr": "Im...` | on a page |
 | `supplier_payment_needs_match` | A supplier is paid only after order, delivery and invoice are matched (1 = yes, 0 = no) | `1` | on a page |
 | `supplier_payment_separate_people` | The person who asked for or received the goods does not record the payment (1 = yes, 0 = no) | `1` | on a page |
-| `two_signatures_above_minor` | Purchases above this amount need two signatures (smallest currency unit; 0 = off, one approval) | `0` | on a page |
+| `two_signatures_above_minor` | Purchases and supplier bills above this amount need two signatures (smallest currency unit; 0 = off, one approval) | `0` | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: operations-core. Contract: 5 files, 74 operations.
+- Service: operations-core. Contract: 5 files, 75 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (28, in the database of operations-core, schema `medicuria_operations`): `procurement_*`, `m21_*`.
+- Sends: own outbox, only counted by analytics-feed.
+- Receives: no event.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Goods go to stores (M22) and pharmacy (M13).
 - The records office (M31) can confirm the papers when that setting is on.
 

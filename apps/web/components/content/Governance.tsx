@@ -19,7 +19,7 @@ const lines=(v:string)=>v.split("\n").map(x=>x.trim()).filter(Boolean);
 const NEW_SUB={moduleId:"",workflow:"",versionLabel:"",materialDigest:"",changeSummary:"",riskAssessmentRef:"",evidence:""};
 const NEW_DEC={choice:"",conditions:"",rationale:"",evidence:"",days:""};
 const NEW_COMP={reviewerId:"",moduleId:"",qualification:"",registrationRef:"",evidenceRef:"",days:""};
-type Limits={competencyMaxDays:number;approvalMaxDays:number;rulePackageApproval?:"THREE_JOBS"|"MEDICAL_DIRECTORS";revision:number};
+type Limits={competencyMaxDays:number;approvalMaxDays:number;rulePackageApproval?:"THREE_JOBS"|"MEDICAL_DIRECTORS";/** Who decides, and whether this person may. */governanceDecider?:string;mayDecide?:boolean;revision:number};
 /** Longest validity periods of this facility, within the ceilings of the server. */
 function ReviewPeriods({limits,busy,run}:{limits:Limits;busy:boolean;run:(path:string,body:Record<string,unknown>,after:()=>void)=>Promise<void>}){
  const {t}=useContent(),[a,setA]=useState(String(limits.approvalMaxDays)),[c,setC]=useState(String(limits.competencyMaxDays)),[who,setWho]=useState(limits.rulePackageApproval);
@@ -75,13 +75,14 @@ export function GovernancePanel(){
     <div className={styles.hint}><span><StaffName id={x.reviewerId}/></span> · {t("gv.verifiedBy")} <span><StaffName id={x.competencyVerifiedBy}/></span> · {fmtTime(lang,x.decidedAt)}{x.expiresAt&&<> · {t("ap.expires")} {fmtTime(lang,x.expiresAt)}</>}</div>
     {!x.revokedAt&&<div className={styles.actions}><ActionButton icon={ShieldX} label={t("gv.revokeDecision")} tone="danger" busy={busy} reason={why.trim()?null:t("err.reason_required")} onClick={()=>void run(`governance/decisions/${x.id}/revoke`,{reason:why.trim()},()=>{})}/></div>}</li>)}</ul>}
    <h4>{t("gv.decide")}</h4>
+   {periods.data?.mayDecide===false?<p>{t("gv.waits")} <strong>{t("gv.decider."+(periods.data.governanceDecider??"MEDICAL_DIRECTOR") as Parameters<typeof t>[0])}</strong></p>:<>
    <div className={styles.formGrid}>
     <Field id="gd-c" label={t("ap.decision")}><select id="gd-c" className={styles.input} value={dec.choice} onChange={e=>setDec({...dec,choice:e.target.value})}><option value="">{t("gv.choose")}</option><option value="A">{t("ap.approve")}</option><option value="R">{t("ap.reject")}</option></select></Field>
     {dec.choice==="A"&&line("gd-d",t("gv.days"),dec.days,v=>setDec({...dec,days:v}),3)}
     {dec.choice==="A"&&area("gd-o",t("gv.conditions"),dec.conditions,v=>setDec({...dec,conditions:v}),2000)}
     {area("gd-r",t("gv.rationale"),dec.rationale,v=>setDec({...dec,rationale:v}),2000)}{area("gd-e",t("gv.evidence"),dec.evidence,v=>setDec({...dec,evidence:v}),6000)}</div>
    <div className={styles.actions}><ActionButton icon={Gavel} label={t("gv.decide")} tone={dec.choice==="R"?"danger":"primary"} busy={busy} reason={input(decReady)}
-    onClick={()=>void run(`governance/submissions/${d.id}/decision`,{materialDigest:d.materialDigest,approve:dec.choice==="A",conditions:dec.choice==="A"&&dec.conditions.trim()?dec.conditions.trim():null,rationale:dec.rationale.trim(),evidenceRefs:lines(dec.evidence),validForDays:dec.choice==="A"?days:0},()=>setDec(NEW_DEC))}/></div></div>}
+    onClick={()=>void run(`governance/submissions/${d.id}/decision`,{materialDigest:d.materialDigest,approve:dec.choice==="A",conditions:dec.choice==="A"&&dec.conditions.trim()?dec.conditions.trim():null,rationale:dec.rationale.trim(),evidenceRefs:lines(dec.evidence),validForDays:dec.choice==="A"?days:0},()=>setDec(NEW_DEC))}/></div></>}</div>}
   <h3>{t("gv.submitNew")}</h3>
   <div className={styles.formGrid}>{moduleSelect("gs-m",sub.moduleId,v=>setSub({...sub,moduleId:v}))}{line("gs-w",t("gv.workflow"),sub.workflow,v=>setSub({...sub,workflow:v}),80)}{line("gs-v",t("gv.versionLabel"),sub.versionLabel,v=>setSub({...sub,versionLabel:v}),80)}
    {line("gs-h",t("gv.digest"),sub.materialDigest,v=>setSub({...sub,materialDigest:v}),64)}{line("gs-k",t("gv.risk"),sub.riskAssessmentRef,v=>setSub({...sub,riskAssessmentRef:v}),300)}

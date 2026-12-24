@@ -180,6 +180,7 @@ export const FR:Record<string,string>={
  "Pay back":"Rembourser",
  "Pay back an approved refund":"Payer un remboursement approuvé",
  "Paying for":"Paiement pour",
+ "The payment is recorded.":"Le paiement est enregistré.",
  "Payment receipt":"Reçu de paiement",
  "Pharmacy":"Pharmacie",
  "Picture of the QR code":"Image du code QR",

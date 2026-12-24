@@ -246,6 +246,53 @@ final class ProcurementPgTest {
   }
  }
 
+ /** The three choices of the setting short_dated_acceptance (V1460): named, confirmed in the own account, or the receiver alone. Expired goods never. */
+ @Test void theHospitalDecidesWhoAcceptsGoodsThatExpireSoon(){
+  ready();var s=store();var p=procurement(s);var office=new StockOfficeService(s,new JdbcTemplate(ds));
+  UUID item=UUID.randomUUID(),nurse=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) "+
+   "VALUES(?,?,?,'M22','STOCK_ITEM','AVAILABLE',1,?,?,'{\"title\":\"synthetic gauze\",\"sku\":\"SHORT-1\",\"stockClass\":\"GENERAL_SUPPLIES\"}'::jsonb)",item,cell,facility,clerk,clerk);
+  for(var g:Map.of(approver,"m22:adjust",clerk,"m22:receive",nurse,"m22:request").entrySet())
+   admin().update("INSERT INTO medicuria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref) "+
+    "VALUES(?,?,?,1,ARRAY[?],true,now()-interval '1 day',now()+interval '1 day',now()+interval '1 day',?,'synthetic')",cell,facility,g.getKey(),g.getValue(),UUID.randomUUID());
+  var po=orderedPo(s,p,"cc-"+UUID.randomUUID(),10_000_000,10,1000);
+  var keeper=actor(outsider,"m21:receive","m21:read","m22:read","m22:adjust");
+  String today=admin().queryForObject("SELECT current_date::text",String.class),soon=java.time.LocalDate.parse(today).plusDays(10).toString();
+  denied("lot_expired",()->shortDated(p,keeper,po.id(),item,"SD0",java.time.LocalDate.parse(today).minusDays(2).toString(),approver));
+  // Default: another person is named, who is staff with the right.
+  denied("short_dated_receipt_refused",()->shortDated(p,keeper,po.id(),item,"SD1",soon,null));
+  denied("short_dated_receipt_refused",()->shortDated(p,keeper,po.id(),item,"SD1",soon,outsider));
+  denied("short_dated_person_not_allowed",()->shortDated(p,keeper,po.id(),item,"SD1",soon,nurse));
+  shortDated(p,keeper,po.id(),item,"SD1",soon,clerk);
+  assertEquals("OTHER_PERSON_NAMED/"+clerk,stamp(item,"SD1"));
+  // Confirmed: held until the named person, and only they, release it.
+  shortDatedRule("OTHER_PERSON_CONFIRMS");
+  denied("short_dated_person_not_allowed",()->shortDated(p,keeper,po.id(),item,"SD2",soon,clerk));
+  shortDated(p,keeper,po.id(),item,"SD2",soon,approver);
+  assertEquals("OTHER_PERSON_CONFIRMS/"+approver,stamp(item,"SD2"));
+  UUID hold=admin().queryForObject("SELECT hold_id FROM medicuria_operations.stock_intake_holds WHERE stock_item_id=? AND lot_code='SD2'",UUID.class,item);
+  denied("short_dated_confirmation_needed",()->office.decideIntake(actor(clerk,"m22:read","m22:adjust"),hold,true,new StockOfficeService.IntakeDecisionRequest(null,UUID.randomUUID())));
+  var past=assertThrows(org.springframework.dao.DataAccessException.class,()->admin().update("UPDATE medicuria_operations.stock_intake_holds SET state='RELEASED',released_by=?,released_at=now(),release_command_id=? WHERE hold_id=?",clerk,UUID.randomUUID(),hold));
+  assertTrue(String.valueOf(past.getMessage()).contains("short_dated_confirmation_needed"),"the database refuses it too");
+  assertEquals("RELEASED",office.decideIntake(actor(approver,"m22:read","m22:adjust"),hold,true,new StockOfficeService.IntakeDecisionRequest(null,UUID.randomUUID())).get("state"));
+  // Alone: the reason is enough, and nobody else is recorded.
+  shortDatedRule("RECEIVER_ALONE");
+  shortDated(p,keeper,po.id(),item,"SD3",soon,null);
+  assertEquals("RECEIVER_ALONE/-",stamp(item,"SD3"));
+  assertEquals(3L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND item_id=? AND action LIKE 'SHORT_DATED_%'",Long.class,cell,po.id()));
+ }
+ private void shortDated(ProcurementService p,OperationWorkflow.Actor who,UUID order,UUID item,String lot,String expiry,UUID person){
+  p.recordReceipt(who,order,new ProcurementService.ReceiptRequest("GRN-"+lot+"-"+order.toString().substring(0,6),
+   List.of(new ProcurementService.ReceiptLineInput(1,2,2,"GOOD",item,lot,"B1",expiry,null,false,true,true,true,true,null,null,"needed today",person)),UUID.randomUUID()));
+ }
+ private void shortDatedRule(String rule){
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M22','short_dated_acceptance',to_jsonb(?::text),?) "+
+   "ON CONFLICT(cell_id,facility_id,module_id,setting_key) DO UPDATE SET value=EXCLUDED.value,version=facility_settings.version+1",cell,facility,rule,approver);
+ }
+ private String stamp(UUID item,String lot){
+  return admin().queryForObject("SELECT short_dated_rule||'/'||coalesce(short_dated_approved_by::text,'-') FROM medicuria_operations.procurement_receipt_lines WHERE stock_item_id=? AND lot_code=?",String.class,item,lot);
+ }
+
  /** The inspection passes while the batch is recalled: the goods stay held, now by the recall, until the recall is closed. The database refuses anything else. */
  @Test void aPassedInspectionDoesNotFreeARecalledBatch(){
   ready();var s=store();var p=procurement(s);var office=new StockOfficeService(s,new JdbcTemplate(ds));

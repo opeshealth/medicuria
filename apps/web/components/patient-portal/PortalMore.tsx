@@ -27,6 +27,8 @@ const CODE_WORDS:Record<string,[string,string]>={
 };
 const word=(v:unknown,lang:string)=>{const k=CODE_WORDS[String(v??"")];return k?k[lang==="fr"?1:0]:humanize(v);};
 const st=(v:unknown,lang:"en"|"fr")=>CODE_WORDS[String(v??"")]?word(v,lang):statusWord(v,lang);
+/** Where each line of My care is answered: the very appointment or conversation opens. */
+const CARE_PAGE:Record<string,"S04"|"S05">={APPOINTMENT:"S04",MESSAGE:"S05"};
 type CareRow={id:string;kind:string;text:string;action:string;state:string;at:string|null};
 type FamilyRow={id:string;version:number;relationship:string;scopes:string[];evidenceOnFile:boolean;state:string;expiresAt:string};
 type ProxyAsk={id:string;personName:string;relationship:string;scopes:string[];until:string;state:string;version:number};
@@ -75,7 +77,8 @@ export function SCareScreen({c}:{c:Ctx}){
   <ListCard<CareRow> rows={rows} rowKey={w=>w.kind+w.id} text={w=>plain(w).join(" ")} tableLabel={screenName("care",lang)} exportName="care" t={listWords(x)} plain={plain}
    onPrint={()=>c.print({title:screenName("care",lang),table:{columns:[x.what,x.when,x.actionNeeded,x.state],rows:rows.map(plain)}})}
    columns={[{label:x.what,render:w=><b>{humanize(w.text)}</b>},{label:x.when,render:w=>portalTime(w.at,lang,c.zone)},{label:x.actionNeeded,render:w=>word(w.action,lang)},
-    {label:x.state,render:w=><Pill tone={w.action==="CHECK_IN"?"warn":"rou"}>{st(w.state,lang)}</Pill>}]}/>
+    {label:x.state,render:w=><Pill tone={w.action==="CHECK_IN"?"warn":"rou"}>{st(w.state,lang)}</Pill>},
+    {label:"",render:w=>CARE_PAGE[w.kind]?<Btn icon="eye" label={x.open} onClick={()=>c.go(CARE_PAGE[w.kind],w.id)}/>:null}]}/>
  </>;
 }
 

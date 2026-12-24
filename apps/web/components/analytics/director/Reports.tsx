@@ -11,6 +11,7 @@ import {Busy} from "../../statistics/ui";
 import {PAGE,type DRow,dmy,addDays,dayStart,summaryFigure,AttachmentsCard} from "./shared";
 import {listReportTypes,listReports,type StatReport} from "../../../lib/statistics/reports";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
+import {DecideCard} from "./DecideCard";
 import type {Director} from "./context";
 
 /**
@@ -45,7 +46,7 @@ function MonthlyReports({w,quiet}:{w:Director;/** Another list of this card has 
 
 export function reportsPage(w:Director){
  const {sv,outReports,tr,rpOne,doc,today,todaySum,L,m,cur,notRead,inbox,incidents,lowStock,dayRows,key,go,mayDecide,form_,personName,tick,more,periodItem,periodBar,
-  belowPar,figureDoc,perRows,staffReady,staffSummary,range,zone,dialog,kindWord,apTitle,listBar,approvalCols,financeDoc,financeReady,openFor,gov,refusal,reread}=w;
+  belowPar,figureDoc,perRows,staffReady,staffSummary,range,zone,dialog,kindWord,apTitle,listBar,approvalCols,financeDoc,financeReady,openFor,gov,refusal,reread,rpStep}=w;
  /** The last step of a report that was approved here: it has left the hospital. */
  const markSent=(x:DRow)=>openFor({title:tr("Mark sent","Marquer envoyé"),intro:String(x.title??"")+" · "+String(x.destination??""),submit:tr("Save","Enregistrer"),fields:[],
   run:()=>gov("reports/"+String(x.reportId)+"/sent",{expectedVersion:x.version}).then(e=>e?refusal(e):reread())});
@@ -68,9 +69,7 @@ export function reportsPage(w:Director){
  return key?<>
   <Crumb items={[{label:PAGE.reports[L],go:()=>go("reports")}]} current={rpName}/>
   <Head icon={PAGE.reports.icon} title={rpName} sub={rp?String(rp.destination??"")+" · "+rpPeriod(rp):""}>{rp&&rpState(rp)}
-   {rp?.state==="WAITING"&&mayDecide&&<><Btn primary icon={Check} label={tr("Approve","Approuver")} onClick={form_("rpApprove")}/>
-    <Btn icon={X} label={tr("Refuse","Refuser")} onClick={form_("rpRefuse")}/>
-    <Btn icon={MessageCircleQuestion} label={tr("Ask for more","Demander un complément")} onClick={form_("ask")}/></>}
+   {rp?.state==="WAITING"&&mayDecide&&<Btn icon={MessageCircleQuestion} label={tr("Ask for more","Demander un complément")} onClick={form_("ask")}/>}
    {rp?.state==="APPROVED"&&mayDecide&&<Btn primary icon={Send} label={tr("Mark sent","Marquer envoyé")} onClick={()=>markSent(rp)}/>}
    <Btn icon={Printer} label={tr("Print","Imprimer")} disabled={!rp}
     onClick={()=>rp
@@ -87,6 +86,9 @@ export function reportsPage(w:Director){
        [tr("Asked by","Par"),personName(rp.createdBy)],[tr("State","État"),rpState(rp)]]}/>
       :<Empty>{tr("This report is not in the list read.","Ce rapport n’est pas dans la liste lue.")}</Empty>}
     </Card>
+    {/* The decision stands under the report, as on the Approvals page; "Mark sent" follows in the heading once it is approved. */}
+    <DecideCard key={key} back={()=>go("reports")} open={rp?.state==="WAITING"&&mayDecide?{title:rpName,canRefuse:true,keepsNote:true,askOwnPay:false,version:rp.version,
+     yes:{label:tr("Approve","Approuver"),icon:Check},send:(approve,note,_pay,id)=>rpStep(approve?"approve":"refuse",note,id)}:null}/>
    </div>
    <div>
     <Card title={tr("History","Historique")} id="rp-h">

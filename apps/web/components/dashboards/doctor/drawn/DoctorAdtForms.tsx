@@ -26,6 +26,8 @@ import {OpenOrdersNotice} from "../../../encounters/OpenOrdersNotice";
 import {StayOpenWork} from "../../../encounters/StayOpenWork";
 import {CareConsentNotice} from "../../../privacy/CareConsentNotice";
 import {csrfHeader} from "../../../../lib/clinical-bff";
+import {useStaffNames} from "../../../notes/use-staff-names";
+import {useCurrentStaff} from "../../../app-shell/CurrentStaff";
 import {oneLine} from "../../../../lib/one-line.mjs";
 import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWords,type EncounterSummary} from "./encounter-commands";
 import {isDischargeWait} from "../../../../lib/beds/discharge-payment.mjs";
@@ -73,9 +75,11 @@ const TEXT={
 
 /** `clear` empties the fields of the form. It runs whenever another patient, or another visit, is chosen: what was written about one patient
  *  is never left on the form of the next. */
-function useEncounterForms(lang:Lang,clear:()=>void){
+/** The visit a form was opened from (the patient's chart): it is not asked for again. */
+type Start={patient:string;encounter:string};
+function useEncounterForms(lang:Lang,clear:()=>void,start?:Start){
  const t=TEXT[lang];
- const [patient,setPatient]=useState(""),[encounter,setEncounter]=useState("");
+ const [patient,setPatient]=useState(start?.patient??""),[encounter,setEncounter]=useState(start?.encounter??"");
  const [summary,setSummary]=useState<EncounterSummary|null>(null);
  const [summaryError,setSummaryError]=useState(""),[consentStops,setConsentStops]=useState(false),[attempt,setAttempt]=useState(0);
  const [message,setMessage]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
@@ -115,8 +119,8 @@ function useEncounterForms(lang:Lang,clear:()=>void){
  const status=summary?.adt?.admissionRequested?(summary.adt.admissionApproved?t.approvedAdmission:t.pendingAdmission):
   summary?.adt?.transferRequested?(summary.adt.transferAccepted?t.acceptedTransfer:t.pendingTransfer):"";
  const pickers=<>
-  <PatientPicker id="adt-patient" lang={lang} label={t.patient} value={patient} onChange={pickPatient}/>
-  {patient&&<EncounterPicker id="adt-encounter" lang={lang} label={t.encounter} patient={patient} value={encounter} onChange={pickEncounter}/>}
+  {!start&&<PatientPicker id="adt-patient" lang={lang} label={t.patient} value={patient} onChange={pickPatient}/>}
+  {!start&&patient&&<EncounterPicker id="adt-encounter" lang={lang} label={t.encounter} patient={patient} value={encounter} onChange={pickEncounter}/>}
   {summary&&<p role="status">{t.stage} {summary.stage}{status?" · "+status:""}</p>}
   {patient&&summaryError&&<CareConsentNotice patientId={patient} lang={lang} source="CONSULTATION" onStop={setConsentStops} onSaved={()=>setAttempt(n=>n+1)}/>}
   {summaryError&&!consentStops&&<p role="alert">{summaryError}</p>}
@@ -239,12 +243,12 @@ export function TransferCoordinationDrawn({lang:asked}:{lang?:Lang}){
 }
 
 /* ---------- Discharge planning ---------- */
-export function DischargePlanningDrawn({lang:asked}:{lang?:Lang}){
- const lang=useLang(asked),e=useEncounterForms(lang,()=>{setDate("");setNeeds("");setFollow("");setMeds("");}),t=e.t;
- const [date,setDate]=useState(""),[needs,setNeeds]=useState(""),[follow,setFollow]=useState(""),[meds,setMeds]=useState("");
+export function DischargePlanningDrawn({lang:asked,start,medicines="",onPlanned}:{lang?:Lang;start?:Start;/** Proposed text of the medicines to take home. */medicines?:string;/** The plan was recorded. */onPlanned?:()=>void}){
+ const lang=useLang(asked),e=useEncounterForms(lang,()=>{setDate("");setNeeds("");setFollow("");setMeds("");},start),t=e.t;
+ const [date,setDate]=useState(""),[needs,setNeeds]=useState(""),[follow,setFollow]=useState(""),[meds,setMeds]=useState(medicines.slice(0,1800));
  // The service keeps one plan of 4096 characters; the boxes are short enough that nothing written in them is ever cut.
  const folded=[[t.expectedDate+": "+date,date],[t.needsHome+": "+needs.trim(),needs.trim()],[t.followVisit+": "+follow.trim(),follow.trim()],[t.medsHome+": "+meds.trim(),meds.trim()]].filter(([,v])=>v).map(([l])=>l).join("\n");
- return <form className={cx.card} aria-label={t.planningTitle} onSubmit={ev=>{ev.preventDefault();if(!folded){e.setError(t.needPlan);return;}void e.run("encounter.submit_discharge_plan",{plan:folded},t.planSaved);}}>
+ return <form className={cx.card} aria-label={t.planningTitle} onSubmit={ev=>{ev.preventDefault();if(!folded){e.setError(t.needPlan);return;}void e.run("encounter.submit_discharge_plan",{plan:folded},t.planSaved).then(ok=>{if(ok)onPlanned?.();});}}>
   {e.pickers}
   <div className={cx.formGrid}>
    <Field id="dp-date" label={t.expectedDate}><DateInput id="dp-date" type="date" className={cx.in} value={date} onChange={ev=>setDate(ev.target.value)}/></Field>
@@ -258,9 +262,12 @@ export function DischargePlanningDrawn({lang:asked}:{lang?:Lang}){
 }
 
 /* ---------- Discharge authorisation ---------- */
-export function DischargeAuthorisationDrawn({lang:asked}:{lang?:Lang}){
- const lang=useLang(asked),e=useEncounterForms(lang,()=>{setCondition("Improved");setSummary("");setAuthority("");}),t=e.t;
+export function DischargeAuthorisationDrawn({lang:asked,start}:{lang?:Lang;start?:Start}){
+ const lang=useLang(asked),e=useEncounterForms(lang,()=>{setCondition("Improved");setSummary("");setAuthority("");},start),t=e.t;
+ const staff=useStaffNames(),me=useCurrentStaff(),mine=staff.people.find(p=>p.practitionerId.toLowerCase()===me?.toLowerCase())?.displayName??"",named=useRef(false);
  const [condition,setCondition]=useState("Improved"),[summary,setSummary]=useState(""),[authority,setAuthority]=useState("");
+ // Opened from the chart, the person signed in is proposed once as the one who authorises; the field stays theirs to change.
+ useEffect(()=>{if(start&&mine&&!named.current){named.current=true;setAuthority(a=>a||mine);}},[start,mine]);
  const condWord=condition==="Improved"?t.improved:condition==="Unchanged"?t.unchanged:t.against;
  const planned=e.summary?.stage==="DISCHARGE_PLANNED";
  const submit=async()=>{

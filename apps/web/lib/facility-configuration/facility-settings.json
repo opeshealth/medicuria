@@ -5758,6 +5758,60 @@
   }
  },
  {
+  "key": "workflowRules.note.director_reads",
+  "module": "M05",
+  "labelEn": "The hospital director may read patients’ signed notes",
+  "labelFr": "La direction de l’hôpital peut lire les notes signées des patients",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/note.director_reads",
+  "screenId": "M29-S01",
+  "permission": "clinical:record_access_rule",
+  "effect": "immediate",
+  "basis": "Owner, 24 December 2026: closed by default, opened by an administrator. Open: reading only, by the number of one patient; no draft, no confidential note. The patient’s consent is respected and every opening is in the audit log. The hospital director can never change this rule. The database refuses the reading while the rule is off (V1453, R1453). Every change is kept with author, time and reason.",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): the director opens no patient note. On: the director reads the signed notes of one patient at a time; each opening is recorded.",
+  "helpFr": "Désactivé (défaut) : la direction n’ouvre aucune note de patient. Activé : la direction lit les notes signées d’un patient à la fois ; chaque ouverture est enregistrée.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "note_director_reads",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "note.director_reads"
+    }
+   },
+   "screen": "form"
+  }
+ },
+ {
   "key": "m06.observationPolicy",
   "module": "M06",
   "labelEn": "Observation plausibility policy",
@@ -16830,7 +16884,7 @@
   "labelEn": "Where the consultation fee is charged: at triage arrival or when reception confirms identity",
   "labelFr": "Lieu de facturation des frais de consultation : à l'arrivée au triage ou à la confirmation d'identité par l'accueil",
   "type": "CHOICE",
-  "default": "TRIAGE",
+  "default": "RECEPTION",
   "allowed": [
    "TRIAGE",
    "RECEPTION"
@@ -16844,9 +16898,9 @@
   "effect": "immediate",
   "state": "working",
   "clinical": false,
-  "basis": "Owner decision 2026-12-20 (make the charge point configurable). Default TRIAGE keeps the V486 behaviour: one fee per triage case at its ARRIVAL event. RECEPTION charges one fee per arrival when reception confirms identity (M03 consultation.arrival.identified) and keeps reception's payment choice append-only (V1277). Only the chosen point is read, so a visit is never charged twice; PostgreSQL refuses any other value.",
-  "helpEn": "TRIAGE: the fee is created when the patient arrives at triage. RECEPTION: the fee is created when reception confirms identity; Send to cashier, Insurance checked (noted on the fee) and Emergency pay later (deferred with reason and author, queue not held) are kept with the fee. Changing it applies to arrivals after the change.",
-  "helpFr": "TRIAGE : les frais sont créés à l'arrivée du patient au triage. RECEPTION : les frais sont créés quand l'accueil confirme l'identité ; Envoyer à la caisse, Assurance vérifiée (notée sur les frais) et Urgence, payer plus tard (différé avec motif et auteur, file non bloquée) sont conservés avec les frais. Le changement s'applique aux arrivées suivantes.",
+  "basis": "Owner decision 2026-12-20 (make the charge point configurable). The default was changed from TRIAGE to RECEPTION on 24 December 2026 because payment comes before triage: with TRIAGE the cashier had no fee to take until triage opened the visit. A hospital that stored a choice keeps it. TRIAGE: one fee per triage case at its ARRIVAL event (V486). RECEPTION charges one fee per arrival when reception confirms identity (M03 consultation.arrival.identified) and keeps reception's payment choice append-only (V1277). A patient taken straight into triage is charged there at both points, and one coming never has two fees; PostgreSQL refuses any other value.",
+  "helpEn": "TRIAGE: the fee is created when the patient arrives at triage. RECEPTION: the fee is created when reception confirms identity; Send to cashier, Insurance checked (noted on the fee) and Emergency pay later (deferred with reason and author, queue not held) are kept with the fee. A patient taken straight into triage is charged there. Changing it applies to arrivals after the change.",
+  "helpFr": "TRIAGE : les frais sont créés à l'arrivée du patient au triage. RECEPTION : les frais sont créés quand l'accueil confirme l'identité ; Envoyer à la caisse, Assurance vérifiée (notée sur les frais) et Urgence, payer plus tard (différé avec motif et auteur, file non bloquée) sont conservés avec les frais. Un patient pris directement au triage y est facturé. Le changement s'applique aux arrivées suivantes.",
   "web": {
    "read": "/api/billing-and-cashier/proxy/settings",
    "valuePath": "settings.key=consultation_fee_charge_point.value",
@@ -17516,7 +17570,7 @@
   "labelEn": "Longest wait, in seconds, between charge capture runs when nothing new was recorded",
   "labelFr": "Attente la plus longue, en secondes, entre deux captures des prestations quand rien de nouveau n'a été enregistré",
   "type": "INTEGER",
-  "default": 60,
+  "default": 20,
   "scope": "facility",
   "ownerService": "operations-core",
   "readApi": "GET /api/v1/operations/M19/facility-settings",
@@ -17526,7 +17580,7 @@
   "effect": "immediate",
   "state": "working",
   "clinical": false,
-  "basis": "Exponential back-off while idle (doubling from the interval) to cut database load on a quiet system (live incident 2026-12-20: capture polling kept PostgreSQL near 130% CPU). Default 60 s keeps a new arrival's consultation fee ready within about a minute; any new work resets to the interval.",
+  "basis": "Exponential back-off while idle (doubling from the interval) to cut database load on a quiet system (live incident 2026-12-20: capture polling kept PostgreSQL near 130% CPU). Default 20 s (60 s until 24 December 2026): the fee made at reception is on the cashier's desk before the patient has walked there; any new work resets to the interval.",
   "web": {
    "read": "/api/billing-and-cashier/proxy/settings",
    "valuePath": "settings.key=charge_capture_idle_max_seconds.value",
@@ -18981,6 +19035,84 @@
   }
  },
  {
+  "key": "insurer_answer_recorder",
+  "module": "M20",
+  "labelEn": "Who records the insurer’s answer to a request",
+  "labelFr": "Qui enregistre la réponse de l’assureur à une demande",
+  "type": "enum",
+  "default": "FINANCE_MANAGER",
+  "options": [
+   "FINANCE_MANAGER",
+   "INSURANCE_OFFICER",
+   "EITHER"
+  ],
+  "scope": "facility",
+  "ownerService": "insurance-core",
+  "readApi": "GET /api/v1/insurance/registers/settings",
+  "writeApi": "POST /api/v1/insurance/registers/settings/proposals {key: insurer_answer_recorder, choice} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M20-S02",
+  "permission": "m20:configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Owner, 24 December 2026: every decision is a configuration. The default is the rule until now: the finance manager. The insurance officer never records the answer to a request they wrote or sent, unless the hospital lets one person do both steps. Nobody proposes or approves a change that gives the step to themselves. The database checks the same rule and stamps for which job the answer was recorded (V1290).",
+  "state": "form_here",
+  "web": {
+   "read": "/api/insurance/proxy/register-settings",
+   "write": {
+    "path": "/api/insurance/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "insurer_answer_recorder"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "choice",
+      "labelEn": "Who records the insurer’s answer",
+      "labelFr": "Qui enregistre la réponse de l’assureur",
+      "type": "select",
+      "currentPath": "settings.key=insurer_answer_recorder.value",
+      "asText": true,
+      "required": true,
+      "options": [
+       "FINANCE_MANAGER",
+       "INSURANCE_OFFICER",
+       "EITHER"
+      ],
+      "optionLabels": {
+       "FINANCE_MANAGER": [
+        "The finance manager",
+        "Le responsable financier"
+       ],
+       "INSURANCE_OFFICER": [
+        "The insurance officer",
+        "L’agent des assurances"
+       ],
+       "EITHER": [
+        "Either of them",
+        "L’un ou l’autre"
+       ]
+      }
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   },
+   "valuePath": "settings.key=insurer_answer_recorder.value",
+   "screen": "form"
+  }
+ },
+ {
   "key": "m21.procurementPolicy",
   "module": "M21",
   "labelEn": "Procurement policy",
@@ -19900,6 +20032,37 @@
    },
    "read": "/api/operations/proxy/M22/facility-settings",
    "valuePath": "settings.key=receipt_min_shelf_life_days.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "short_dated_acceptance",
+  "module": "M22",
+  "labelEn": "Who accepts a delivery that expires soon",
+  "labelFr": "Qui accepte une livraison qui périme bientôt",
+  "type": "CHOICE",
+  "default": "OTHER_PERSON_NAMED",
+  "allowed": [
+   "OTHER_PERSON_NAMED",
+   "OTHER_PERSON_CONFIRMS",
+   "RECEIVER_ALONE"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "basis": "Owner decision, 24 December 2026: every decision is a setting. The default is the rule used until then: the receiver names another person. A reason is always written and expired goods are always refused; neither is part of the setting.",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M22/facility-settings",
+    "key": "short_dated_acceptance"
+   },
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=short_dated_acceptance.value",
    "screen": "module"
   }
  },
@@ -22746,6 +22909,37 @@
   }
  },
  {
+  "key": "exposure_report_reader",
+  "module": "M24",
+  "labelEn": "Who reads and treats blood exposure reports of staff: MEDICAL_DIRECTOR (medical director), HR (human resources) or EITHER",
+  "labelFr": "Qui lit et prend en charge les déclarations d’exposition au sang du personnel : MEDICAL_DIRECTOR (directeur médical), HR (ressources humaines) ou EITHER (l’un ou l’autre)",
+  "type": "TEXT",
+  "default": "MEDICAL_DIRECTOR",
+  "min": 2,
+  "max": 24,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": true,
+  "allowed": "Pattern MEDICAL_DIRECTOR|HR|EITHER",
+  "basis": "Owner, 24 December 2026: every decision is a configuration. A needle injury needs medicine within hours and until now no job could treat the report. MEDICAL_DIRECTOR is the holder of m24:exposure_treat, HR the holder of m24:staff_approve. Only blood exposure reports, never another health record of staff. The person exposed never treats their own report, every reading is recorded, and nobody opens the reports for themselves. The separate setting hr_occupational_health_visible_to_hr still decides whether human resources may see them. The database checks the same rule (V1555).",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/hr/proxy/facility-settings",
+    "key": "exposure_report_reader"
+   },
+   "read": "/api/hr/proxy/facility-settings",
+   "valuePath": "settings.key=exposure_report_reader.value",
+   "screen": "module"
+  }
+ },
+ {
   "key": "transport_handover_check",
   "module": "M25",
   "labelEn": "A patient is handed over only with their consent and the receiving hospital's acceptance (1 = yes, 0 = no)",
@@ -24836,6 +25030,33 @@
   "permission": "m30:governance_settings",
   "effect": "immediate",
   "basis": "Three-year revalidation cycle; organisational",
+  "state": "working",
+  "web": {
+   "screen": "governance",
+   "read": "/api/content/proxy/governance/settings"
+  }
+ },
+ {
+  "key": "m30.governance.decider",
+  "module": "M30",
+  "labelEn": "Who decides the clinical governance reviews",
+  "labelFr": "Qui décide des revues de gouvernance clinique",
+  "type": "enum",
+  "default": "MEDICAL_DIRECTOR",
+  "options": [
+   "MEDICAL_DIRECTOR",
+   "HOSPITAL_DIRECTOR",
+   "EITHER"
+  ],
+  "scope": "facility",
+  "ownerService": "clinical-content-core",
+  "readApi": "GET /api/v1/content/governance/settings",
+  "writeApi": "POST /api/v1/content/governance/settings",
+  "screenId": "M29-S01",
+  "permission": "m30:governance_settings",
+  "effect": "immediate",
+  "clinical": true,
+  "basis": "Owner, 24 December 2026: every decision is a configuration. The medical director by default. Whoever sent a review in never decides it, and the person who changes this setting may not give the decision to themselves. The database checks the same rule and stamps for which job it was decided (V563).",
   "state": "working",
   "web": {
    "screen": "governance",
@@ -28485,7 +28706,7 @@
   "screenId": "M37-S03",
   "permission": "m37:approve",
   "effect": "immediate",
-  "basis": "The people of these jobs who are on the rota HR published receive the alert; when the rota names none of them, every holder does. The other alert roles are set on the same page, and so are who answers patients' messages (PATIENT_PORTAL_DESK, as installed the records officer), who reviews a critical limit (CRITICAL_LIMIT_REVIEWER, the medical director) and the jobs of each announcement group (STAFF_ and its code). Stored in notification_settings.role_jobs (V1333), audited by the V194 trigger.",
+  "basis": "The people of these jobs who are on the rota HR published receive the alert; when the rota names none of them, every holder does. The other alert roles are set on the same page, and so are who answers patients' messages (PATIENT_PORTAL_DESK, as installed the records officer), who reviews a critical limit (CRITICAL_LIMIT_REVIEWER, the medical director), who receives a price request of imaging (IMAGING_PRICE_REVIEWER, the finance manager) and the jobs of each announcement group (STAFF_ and its code). Stored in notification_settings.role_jobs (V1333), audited by the V194 trigger.",
   "helpEn": "Choose the jobs, not the people: the published rota decides who is on duty.",
   "helpFr": "Choisissez des postes, pas des personnes : le planning publié décide qui est de garde.",
   "table": "medicuria_operations.notification_settings",

@@ -1108,7 +1108,7 @@ public class TimeService {
    db.jdbc.update("INSERT INTO medicuria_hr.leave_requests(id,cell_id,facility_id,staff_id,leave_type_id,from_date,to_date,days,status,requested_by,version,reason,cover_staff_id) VALUES (?,?,?,?,?,?,?,?,'SUBMITTED',?,1,?,?)",
     id,a.cell(),a.facility(),r.staffId(),r.leaveTypeId(),Date.valueOf(r.fromDate()),Date.valueOf(r.toDate()),BigDecimal.valueOf(days),a.id(),reason,r.coverStaffId());
    db.audit(a,cmd,"LEAVE",id,"REQUEST",null,"SUBMITTED",1,m("days",days));
-   DecisionNotices.ask(db,a,cmd,DecisionNotices.leave(r.fromDate(),r.toDate()),"/workforce/hr/list/leave/"+id,
+   DecisionNotices.ask(db,a,cmd,DecisionNotices.leave(r.fromDate(),r.toDate()),id,"/workforce/hr/list/leave/"+id,
     DecisionRules.leaveJobs(db,DepartmentService.posts(db,a).containsKey(r.staffId().toString())));
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.leave_requests WHERE id=?",id));
   }

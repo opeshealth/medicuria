@@ -1,6 +1,6 @@
 "use client";
 import {uuidV4} from "../../lib/uuid";
-import {useRef,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {Stethoscope} from "lucide-react";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
 
@@ -14,11 +14,14 @@ const text={
   conflict:"Cette consultation existe déjà. Choisissez-la dans la liste ci-dessus.",unavailable:"La consultation n’a pas pu être ouverte. Rien n’a été modifié. Réessayez."}
 } as const;
 
-/** Shown when the chosen patient has no visit. Opens one with the same command as the ward screen; a role that may not is told who to ask. */
-export function StartVisit({patient,lang,onStarted}:{patient:string;lang:"en"|"fr";onStarted:(encounterId:string)=>void}){
+/** Shown when the chosen patient has no visit. Opens one with the same command as the ward screen; a role that may not is told who to ask.
+ * `auto`: "Consult" was already pressed for this patient, so the visit is opened without a second press; a refusal shows the button and its reason. */
+export function StartVisit({patient,lang,onStarted,auto=false}:{auto?:boolean;patient:string;lang:"en"|"fr";onStarted:(encounterId:string)=>void}){
  const t=text[lang];
  const [state,setState]=useState<State>("idle");
  const pending=useRef(false),retry=useRef<{patient:string;encounter:string}|null>(null);
+ const startRef=useRef<()=>Promise<void>>(async()=>{}),asked=useRef("");
+ useEffect(()=>{if(auto&&uuid.test(patient)&&asked.current!==patient){asked.current=patient;void startRef.current();}},[auto,patient]);
  if(!uuid.test(patient))return null;
  const start=async()=>{
   if(pending.current)return;
@@ -37,6 +40,7 @@ export function StartVisit({patient,lang,onStarted}:{patient:string;lang:"en"|"f
   }catch{setState("unavailable");}
   finally{pending.current=false;}
  };
+ startRef.current=start;
  const message=state==="saving"?t.saving:state==="idle"?"":t[state];
  return <div data-start-visit>
   <p>{t.lead}</p>

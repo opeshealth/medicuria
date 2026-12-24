@@ -326,7 +326,7 @@
     description: Read by the operations approvals inbox ("Waiting for you"). Leave needs `m24:leave_decide`, the leave of a head or assistant whoever `head_leave_approver` names, payroll runs `m24:payroll_approve`;
       the kinds VACANCY, POSTS, HEADCOUNT, WORKFORCE_PLAN (after the finance check) and OFFER whoever `recruitment_approver` names. A 3-step payroll run is listed only after its check;
       never an item the caller asked for, prepared or submitted. The kind `PAYROLL_HELD_PAY` is the pay of the person who approved a run,
-      held out of it, and is shown to the other approvers (approve it with `POST /runs/{id}/held-pay/approval`). A caller with none of these permissions gets an empty list. Read-only.
+      held out of it, and is shown to the other approvers (approve it with `POST /runs/{id}/held-pay/approval`). A caller with none of these permissions gets an empty list. Read-only. The notice "Waits for your decision" that the director receives links to `/workforce/hr/approval/{id}` with the `id` of the item in this list; a head or assistant proposal, which this list does not hold, links to `/workforce/hr/approval`.
     responses:
       '200':
         description: OK

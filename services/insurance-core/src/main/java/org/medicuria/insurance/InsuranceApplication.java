@@ -38,7 +38,7 @@ public class InsuranceApplication{
   }
  }
  public static final Set<String> PERMISSIONS=Set.of("m20:read","m20:configure","m20:payer_activate",
-  "m20:coverage","m20:eligibility","m20:auth_request","m20:auth_record","m20:claim_prepare","m20:claim_validate",
+  "m20:coverage","m20:eligibility","m20:auth_request","m20:auth_record","m20:auth_record_officer","m20:claim_prepare","m20:claim_validate",
   "m20:claim_submit","m20:adjudicate","m20:adjudicate_confirm","m20:appeal","m20:appeal_record","m20:settle","m20:cancel",
   // Decides the write-off of a refused claim (drawing 1, Approvals: the finance manager). It never records money received, which is m20:settle.
   "m20:writeoff_decide",
@@ -123,7 +123,7 @@ public class InsuranceApplication{
   ResponseEntity<Map<String,String>> problem(Problem e){
    int status=switch(e.code){
     case "identity_denied","grant_expired"->401;
-    case "grant_denied","permission_denied","independent_checker_required"->403;
+    case "grant_denied","permission_denied","independent_checker_required","answer_recorder_other_job","own_access_forbidden"->403;
     case "not_found"->404;
     case "invalid_transition","stale_version","idempotency_collision","appeal_already_open",
          "already_settled","duplicate_entry","bill_changed","writeoff_already_waiting","payer_active_suspend_first"->409;

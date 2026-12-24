@@ -17,6 +17,7 @@ import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import styles from "./nutrition.module.css";
 import {dictionaries,errorKey,safetyLabel,translate} from "../../lib/nutrition/i18n";
 import type {Key,Lang} from "../../lib/nutrition/i18n";
+import {allergyRefusal} from "../../lib/nutrition/allergens";
 import {call} from "../../lib/nutrition/client";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {notAllowedReason,useCapabilities,type Capabilities} from "../ui/ActionButton";
@@ -120,11 +121,12 @@ export function ActionError({failure,onReload}:{failure:Failure|null;onReload?:(
  if(!failure)return null;
  if(failure.kind==="unauthorized")return <FailureView failure={failure}/>;
  const key=errorKey(failure.code);
- const msg=key==="err.generic"?t("err.generic",{code:failure.code}):t(key);
+ const named=allergyRefusal(failure.code,failure.details,lang==="fr"?"fr":"en");
+ const msg=named??(key==="err.generic"?t("err.generic",{code:failure.code}):t(key));
  const stale=failure.code==="stale_version";
  return <div className={`${styles.banner} ${failure.kind==="conflict"||failure.kind==="invalid"?styles.bannerDanger:styles.bannerWarn}`} role="alert">
   <strong>{msg}</strong>
-  {failure.details.length>0&&<p>{failure.details.map(d=>safetyLabel(lang,d)).join(" · ")}</p>}
+  {!named&&failure.details.length>0&&<p>{failure.details.map(d=>safetyLabel(lang,d)).join(" · ")}</p>}
   {stale&&onReload&&<div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onReload}><RefreshCw aria-hidden="true"/>{t("common.reload")}</button></div>}
  </div>;
 }

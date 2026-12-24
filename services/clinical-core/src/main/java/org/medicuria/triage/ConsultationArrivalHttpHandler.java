@@ -394,14 +394,19 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   var untriaged=store.awaitingTriage(day,since,point);
   var allowed=new HashMap<UUID,Boolean>();
   // One fee reader for the whole response; it answers once per identified arrival still before the queue (cached for the counts below).
-  var owed=new java.util.concurrent.ConcurrentHashMap<UUID,Boolean>();
+  var owed=new java.util.concurrent.ConcurrentHashMap<UUID,String>();   // "" = nothing to say
   var reader=ConsultationArrivals.ReceptionFee.over(receptionClearance,triageHold,a);
   // Each answer is a wait on billing, so a few are asked at once; the list and the counts below then read what was answered.
   try(var pool=java.util.concurrent.Executors.newFixedThreadPool(FEE_READS,Thread.ofVirtual().factory())){
    for(var r:rows)if(ConsultationArrivals.needsReceptionClearance(r.state(),r.patient(),r.queueState(),r.paymentState(),r.paymentDeferred()))
-    pool.execute(()->owed.put(r.arrivalId(),reader.owed(r.arrivalId(),r.patient())));
+    pool.execute(()->owed.put(r.arrivalId(),Objects.requireNonNullElse(reader.shown(r.arrivalId(),r.patient()),"")));
   }
-  ConsultationArrivals.ReceptionFee fee=(arrival,patient)->owed.computeIfAbsent(arrival,k->reader.owed(arrival,patient));
+  ConsultationArrivals.ReceptionFee fee=new ConsultationArrivals.ReceptionFee(){
+   @Override public boolean owed(UUID arrival,UUID patient){return "AWAITING_PAYMENT".equals(shown(arrival,patient));}
+   @Override public String shown(UUID arrival,UUID patient){
+    String said=owed.computeIfAbsent(arrival,k->Objects.requireNonNullElse(reader.shown(arrival,patient),""));return said.isEmpty()?null:said;
+   }
+  };
   var registered=phonesFor(a,rows,now);
   var out=rows.stream().limit(MAX_LIST).map(r0->{
    var r=ConsultationArrivals.withReceptionFee(r0,fee);
@@ -416,7 +421,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
     "declaredName",own?r.declaredName():null,"declaredPhone",r.declaredPhone()!=null||owner==null?r.declaredPhone():registered.get(owner),"language",r.language(),"answers",own?r.answers():List.of(),
     "state",r.state(),"admission",r.admission(),"queueState",r.queueState(),"revision",r.revision(),"recordedAt",r.recordedAt(),
      "visitType",r.visitType(),"paymentIntent",r.paymentIntent(),"payLaterReason",visible?r.payLaterReason():null,
-     // V1152: AWAITING_PAYMENT = "At cashier"; a cleared state once queued = "Cashier confirmed"; EMERGENCY_PAYMENT_DEFERRED = emergency, pay later.
+     // V1152: AWAITING_PAYMENT = "At cashier"; FEE_NOT_CONFIGURED = no consultation fee is set, the patient goes on; a cleared state once queued = "Cashier confirmed"; EMERGENCY_PAYMENT_DEFERRED = emergency, pay later.
      "paymentState",r.paymentState(),"paymentDeferred",r.paymentDeferred(),
      // V1157: the note under a removed arrival, and the appointment it came from; the booked patient only inside the caller's care scope.
      "removalReasonCode",removed.code(),"removalReason",removed.text(),"appointmentId",r.appointmentId(),

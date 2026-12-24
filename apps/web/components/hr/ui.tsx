@@ -30,7 +30,7 @@ const HrContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),onlin
 export const M24={staffManage:"m24:staff_manage",staffApprove:"m24:staff_approve",contractManage:"m24:contract_manage",contractApprove:"m24:contract_approve",
  rosterManage:"m24:roster_manage",rosterReview:"m24:roster_review",overtimeAuthorize:"m24:overtime_authorize",attendanceCapture:"m24:attendance_capture",
  attendanceReview:"m24:attendance_review",leaveRequest:"m24:leave_request",leaveDecide:"m24:leave_decide",rulesManage:"m24:rules_manage",rulesApprove:"m24:rules_approve",
- payrollPrepare:"m24:payroll_prepare",payrollApprove:"m24:payroll_approve",paymentInstruct:"m24:payment_instruct",paymentConfirm:"m24:payment_confirm",reconcile:"m24:reconcile",exportRun:"m24:export",selfRequestDecide:"m24:self_request_decide"} as const;
+ exposureTreat:"m24:exposure_treat",payrollPrepare:"m24:payroll_prepare",payrollApprove:"m24:payroll_approve",paymentInstruct:"m24:payment_instruct",paymentConfirm:"m24:payment_confirm",reconcile:"m24:reconcile",exportRun:"m24:export",selfRequestDecide:"m24:self_request_decide"} as const;
 const M24_ASKED=Object.values(M24);
 export function useHr(){return useContext(HrContext);}
 

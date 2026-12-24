@@ -113,7 +113,7 @@ public class Platform {
      "leaving_steps_open","leaving_access_not_closed","leaving_employment_not_ended","leaving_shifts_remain"->HttpStatus.CONFLICT;
     case "database_role_denied","gate_not_configured","card_signing_not_configured"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
-    case "permission_denied","grant_denied","approver_must_be_independent","reviewer_must_be_independent","confirmer_must_be_independent",
+    case "permission_denied","grant_denied","own_access_forbidden","approver_must_be_independent","reviewer_must_be_independent","confirmer_must_be_independent",
      "decider_must_be_independent","decider_is_subject","gate_proof_denied"->HttpStatus.FORBIDDEN;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };

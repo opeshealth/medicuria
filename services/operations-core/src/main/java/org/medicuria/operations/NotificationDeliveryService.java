@@ -560,9 +560,10 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   "INSURANCE_OFFICER",List.of("JOB_INSURANCE_OFFICER"),
   "REFERRAL_COORDINATOR",List.of("JOB_RECEPTIONIST"),
   "OHN_CONNECTION_ADMIN",List.of("JOB_IT_ADMINISTRATOR"),
-  // Messages of patients to the hospital, and a critical limit that waits for a doctor's review.
+  // Messages of patients to the hospital, a critical limit that waits for a doctor's review, and a price imaging asks finance to change.
   "PATIENT_PORTAL_DESK",List.of("JOB_RECORDS_OFFICER"),
-  "CRITICAL_LIMIT_REVIEWER",List.of("JOB_MEDICAL_DIRECTOR"));
+  "CRITICAL_LIMIT_REVIEWER",List.of("JOB_MEDICAL_DIRECTOR"),
+  "IMAGING_PRICE_REVIEWER",List.of("JOB_FINANCE_MANAGER"));
  private static final List<String> DEFAULT_ESCALATION_JOBS=List.of("JOB_DOCTOR","JOB_MEDICAL_DIRECTOR");
  private static boolean jobList(List<String> jobs){
   return jobs!=null&&!jobs.isEmpty()&&jobs.size()<=10&&jobs.stream().noneMatch(j->j==null||!j.matches("[A-Z][A-Z0-9_]{2,47}"))&&new HashSet<>(jobs).size()==jobs.size();
@@ -605,7 +606,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  private List<RoleCover> otherRoles(OperationWorkflow.Actor a){
   var jobs=new TreeMap<String,List<String>>();
   DEFAULT_AUDIENCE_JOBS.forEach((code,list)->jobs.put("STAFF_"+code,list));
-  allRoleJobs(a).forEach((role,list)->{if(role.startsWith("STAFF_")||Set.of("PATIENT_PORTAL_DESK","CRITICAL_LIMIT_REVIEWER").contains(role))jobs.put(role,list);});
+  allRoleJobs(a).forEach((role,list)->{if(role.startsWith("STAFF_")||Set.of("PATIENT_PORTAL_DESK","CRITICAL_LIMIT_REVIEWER","IMAGING_PRICE_REVIEWER").contains(role))jobs.put(role,list);});
   return jobs.entrySet().stream().map(e->new RoleCover(e.getKey(),e.getValue(),holdersOf(a,e.getValue()).size(),null)).toList();
  }
  /** Changes the jobs of the alert roles and of the second call (m37:approve, optimistic revision; audited by the V194 trigger). A role left out keeps what it has. */

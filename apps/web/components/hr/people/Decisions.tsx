@@ -48,7 +48,7 @@ export function DecisionsCard({headcount=true}:{headcount?:boolean}){
  },[headcount,decidesOwn,p.caps.phase]);
  useEffect(()=>load(),[load]);
  const position=(id:string)=>org?.positions.find(x=>x.id===id)?.title??id.slice(0,8);
- const decide=(path:string,version:number,approve:boolean,title:string)=>p.openForm({title,ok:approve?t("Approve","Approuver"):t("Refuse","Refuser"),
+ const decide=(path:string,version:number,approve:boolean,title:string,detail:string)=>p.openForm({title,/* The case stays in view while it is decided. */intro:detail,ok:approve?t("Approve","Approuver"):t("Refuse","Refuser"),
   fields:[{k:"note",label:t("Note","Note"),type:"area",req:!approve}],onDone:load,
   run:(v,key)=>call("POST",path,{key,body:{expectedVersion:version,approve,note:(v.note??"").trim()||undefined}})});
  const propose=()=>p.openForm({title:t("Propose a headcount","Proposer un effectif"),ok:t("Save and send","Enregistrer et envoyer"),onDone:load,
@@ -74,8 +74,8 @@ export function DecisionsCard({headcount=true}:{headcount?:boolean}){
   {steps===null||plans===null?<p className="fnote" role="status" style={{minBlockSize:"8rem"}}>{t("Loading…","Chargement…")}</p>:
    rows.length?<DwTable cols={[t("What","Objet"),t("Detail","Détail"),t("Proposed","Proposé le"),""]} keys={rows.map(r=>r.key)} label={t("Decisions for a second person","Décisions pour une seconde personne")}
     rows={rows.map(r=>[<b key="w">{r.what}</b>,<span key="d">{r.detail}</span>,<span key="a">{fmtDate(r.at,lang)}</span>,
-     r.can?<span key="b" className="cx-row"><Btn kind="p" label={t("Approve","Approuver")} icon={Check} onClick={()=>decide(r.path,r.version,true,r.what)}/>
-      <Btn label={t("Refuse","Refuser")} icon={X} onClick={()=>decide(r.path,r.version,false,r.what)}/></span>:<small key="b">{t("Waits for another person","Attend une autre personne")}</small>])}/>
+     r.can?<span key="b" className="cx-row"><Btn kind="p" label={t("Approve","Approuver")} icon={Check} onClick={()=>decide(r.path,r.version,true,r.what,r.detail)}/>
+      <Btn label={t("Refuse","Refuser")} icon={X} onClick={()=>decide(r.path,r.version,false,r.what,r.detail)}/></span>:<small key="b">{t("Waits for another person","Attend une autre personne")}</small>])}/>
    :<DwEmpty>{t("No proposal is waiting for a decision.","Aucune proposition n’attend de décision.")}</DwEmpty>}
   {failed&&<p className="fnote">{t("Some proposals could not be read for your role.","Certaines propositions n’ont pas pu être lues pour votre rôle.")}</p>}
   {p.caps.can(M24.staffManage)===true&&<Btn label={t("Propose a headcount","Proposer un effectif")} icon={Plus} onClick={propose}/>}

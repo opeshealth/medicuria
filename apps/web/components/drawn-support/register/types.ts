@@ -2,6 +2,7 @@
  * The register engine of drawings 16 and 17 (blood bank and mortuary; insurance, referrals and transport). A screen is data: fields,
  * states, steps. The data in spec16.ts and spec17.ts is the drawing's own (labels, states, steps), without its sample rows.
  */
+import type {ReadName} from "../../../lib/app-shell/viewer-access";
 export type Bi={en:string;fr:string};
 export type Tone="rou"|"ok"|"warn"|"urg"|"crit"|"info"|"off";
 export type FieldType="text"|"area"|"number"|"date"|"time"|"tel"|"select"|"check";
@@ -66,7 +67,11 @@ export type Connector={
  /** Questions the create form asks after the drawn ones (a reason that only some records need). */
  createFields?:Field[];
  /** The right the service asks for each step and for the create form. A step whose right the person lacks is not offered. */
- rights?:{create?:string;act?:Record<string,string>};
+ /** act: the right a step needs; several names: one of them is enough. */
+ rights?:{create?:string;act?:Record<string,string|readonly string[]>};
+ /** Steps that belong to another job: a person without that right reads who is waited for, and is offered no button. create: the create form belongs to it too. */
+ /** ask: which job the hospital chose for these steps, and whether this person has it; no answer = the right above decides. */
+ waits?:{may:ReadName;steps:readonly string[];create?:boolean;who:Bi;ask?:()=>Promise<{may:boolean;who:Bi}|null>};
  /** Why the screen's list, or its steps, are not connected. */
  reasonRead?:Bi;reasonAct?:Bi;reasonCreate?:Bi;
  /** More about one open record: its history and extra details (read when a record is opened). */
@@ -77,5 +82,18 @@ export type Connector={
  classic?:string;
  /** "Correct details" on a record: an append-only correction with the reason (input.why); absent = not connected. */
  correct?:ActFn;
+ /** Steps that run on their own press: they ask nothing, and pressing again or the next step puts them right (accept, dispatch, arrived). */
+ quick?:readonly string[];
+ /** Office steps whose tick "I have checked this" only repeated the press: the form shows the record and its one button is the confirmation.
+  * Never a step about a patient's safety or identity, a signature, or a second person. */
+ plain?:readonly string[];
+ /** Fields of the create form most records do not need: behind "More details". */
+ later?:readonly string[];
+ /** What a new record starts with whoever it is about (today, now). Every value can be changed. */
+ start?:()=>Record<string,string>;
+ /** The field that names a patient: chosen from the hospital's patients; a number that is not in the hospital can still be written. */
+ patientField?:string;
+ /** What the hospital already knows about the chosen patient, by field. Empty when nothing, or more than one answer, was found. */
+ follow?:(patientRef:string,ctx:unknown)=>Promise<Record<string,string>>;
 };
 export type Connectors=Record<string,Connector>;

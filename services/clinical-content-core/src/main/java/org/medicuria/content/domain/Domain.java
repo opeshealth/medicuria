@@ -38,10 +38,12 @@ public final class Domain {
    REVIEW_POLICY_SHARED="m30:review_policy_shared";
   /** For administrators: reads and saves the governance settings of the hospital, and nothing else. */
   public static final String GOV_SETTINGS="m30:governance_settings";
+  /** The hospital director's side of a governance decision. It counts only while the hospital setting names the hospital director. */
+  public static final String GOV_DECIDE_DIRECTOR="m30:governance_decide_director";
   public static final Set<String> ALL=Set.of(TERM_READ,TERM_IMPORT,MAP_PROPOSE,MAP_APPROVE,FORM_READ,FORM_EDIT,FORM_APPROVE,
    PKG_READ,PKG_AUTHOR,PKG_VALIDATE,REVIEW_CLINICAL,REVIEW_POLICY,APPROVAL_REVOKE,ACT_READ,ACT_MANAGE,ROLLBACK,PKG_RETIRE,EXPIRY_SWEEP,
    GOV_READ,GOV_SUBMIT,COMPETENCY_VERIFY,GOV_DECIDE,GOV_REVOKE,STOCK_MANAGE,CATALOGUE_READ,
-   PKG_AUTHOR_SHARED,PKG_VALIDATE_SHARED,REVIEW_POLICY_SHARED,GOV_SETTINGS);
+   PKG_AUTHOR_SHARED,PKG_VALIDATE_SHARED,REVIEW_POLICY_SHARED,GOV_SETTINGS,GOV_DECIDE_DIRECTOR);
   /** Institutional clinical authority only; content editors and importers must never hold these. */
   public static final Set<String> CLINICAL_ONLY=Set.of(MAP_APPROVE,FORM_APPROVE,REVIEW_CLINICAL,REVIEW_POLICY,APPROVAL_REVOKE,PKG_RETIRE,
    COMPETENCY_VERIFY,GOV_DECIDE,GOV_REVOKE,REVIEW_POLICY_SHARED);

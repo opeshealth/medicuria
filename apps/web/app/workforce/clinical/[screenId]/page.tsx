@@ -18,7 +18,7 @@ import {
  ImagingWorkbench,AllergyWorkbench,MedicationWorkbench,DoseAdministrationWorkbench,EmergencyIntakeWorkbench,TriageCommandPanel,
  TriageAssessmentWorkspace,NoteWorkbench,ObservationCapture,AlertWorklist,FacilityAlertSettings,PolicyReview,QuarantineQueue,ObservationWorkspace,
  IntegrationWorkbench,OperationsWorkbench,TransportBoardPanel,MaintenancePanel,MortuaryWorkbench,TemplateDesigner,TemplatePreview,DocumentArchive,
- DocumentContentPanel,DocumentSigningPanel,ClinicalDocuments,DoctorDocuments,DoctorWorklists,ResultsInbox,OrdersPage,DrawnFirst,NurseTriage,NurseIdentityProfile,
+ DocumentContentPanel,DocumentSigningPanel,ClinicalDocuments,DoctorDocuments,DoctorWorklists,ResultsInbox,OrdersPage,DrawnFirst,NurseTriage,TriageCard,NurseIdentityProfile,
  NurseStockRequests,NurseVitalsRecordRoute,NurseDoctorOrders,NurseSamples,NurseMedicationRound,DoctorPatientsPage,DoctorReferralsPage,
  DoctorPatientQueue,DoctorAppointments,DoctorFollowUps,DoctorInpatients,DoctorPatients,DoctorWorkday,DoctorTasks,DoctorTeam,DoctorReports,
  DoctorHandover,DoctorIncidents,DoctorHelp,DoctorNotifications,DoctorMessages,ConsultationJump,DoctorAllWorkflows,M29Hierarchy,M29ImpactScreen,
@@ -497,6 +497,8 @@ async function renderClassic({screen,screenId,searchParams,shellState,nurse,phys
   if(screenId==="M06-S04")return <LongitudinalReadWorkspace screenId="M06-S04"/>;
   if(screenId==="G-S06")return <StaffPreferences/>;
   if(screenId==="M03-S01")return <TriageQueueWorkspace/>;
+  // One press "Triage": the form of the patient in the address. The full screen stays behind ?details=1.
+  if(screenId==="M03-S03"&&(await searchParams)?.details!=="1")return <TriageCard/>;
   if(screenId==="M03-S03")return <TriageAssessmentWorkspace/>;
   if(screenId==="M03-S04")return <><ScreenHeading screenId={screenId}/><TabbedScreenStack tabs={[
    {id:"review",labelEn:"Case timeline",labelFr:"Chronologie du dossier",content:<TriageReassessmentReview/>},

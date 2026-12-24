@@ -272,6 +272,9 @@ function PrivacyContent({screen}:{screen:Screen}){
  const filtered=searched.filter(r=>activeTab==="all"||r.status===activeTab)
   .sort((a,b)=>Number(OPEN_STATES.includes(b.status))-Number(OPEN_STATES.includes(a.status))||Date.parse(a.created_at)-Date.parse(b.created_at));
  const subjectError=tried&&!uuidValid(form.subjectRef)?t.subjectError:null;
+ // The chosen record is shown under the list: it is brought into view and read out, so the press is seen to do something.
+ const details=useRef<HTMLDivElement>(null);
+ useEffect(()=>{if(selected?.id){details.current?.focus({preventScroll:true});details.current?.scrollIntoView({block:"nearest"});}},[selected?.id]);
  const choose=(row:RecordRow)=>{setSelected(row);setDecisionTried(false);setForm(f=>({...f,evidenceId:""}));};
  const matching=(proofs??[]).filter(p=>p.proof_id&&p.subject_ref===selected?.subject_ref&&p.claim?.purpose===selected?.purpose&&
   p.claim?.recipient===selected?.recipient&&p.claim?.operation===selected?.operation);
@@ -337,9 +340,9 @@ function PrivacyContent({screen}:{screen:Screen}){
      </TabPanel>
     </div>
    </Panel>}
-   {selected&&status==="ready"&&<Panel title={t.details}>
+   {selected&&status==="ready"&&<div ref={details} tabIndex={-1}><Panel title={t.details}>
     <dl className={styles.facts}>{facts.filter(([,v])=>v).map(([k,v],i)=><div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-   </Panel>}
+   </Panel></div>}
    {status==="ready"&&screen==="M32-S02"&&<Panel title={t.newRecord}>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();directives();}}>
      <RequiredNote lang={lang}/>

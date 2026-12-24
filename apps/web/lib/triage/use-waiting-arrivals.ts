@@ -12,7 +12,7 @@ import {ARRIVALS_URL,openWaitingArrival,parseWaitingArrivals,withoutQueued,type 
 export function useWaitingArrivals(queue:readonly {patientId:string}[],enabled=true){
  const [read,setRead]=useState<{rows:WaitingArrival[];hidden:number;all:unknown[]}>({rows:[],hidden:0,all:[]}),[unread,setUnread]=useState(false);
  const taken=useRef(new Set<string>()),turn=useRef(0),opening=useRef(new Map<string,Promise<OpenedArrival>>());
- const reload=useCallback(async()=>{
+ const reload=useCallback(async():Promise<WaitingArrival[]|undefined>=>{
   if(!enabled)return;
   const mine=++turn.current;
   try{
@@ -22,7 +22,7 @@ export function useWaitingArrivals(queue:readonly {patientId:string}[],enabled=t
    if(r.status===401||r.status===403||r.status===404){setRead({rows:[],hidden:0,all:[]});setUnread(false);return;}
    const parsed=parseWaitingArrivals(body);
    if(!parsed){setUnread(true);return;}
-   setRead({...parsed,all:(body as {arrivals:unknown[]}).arrivals});setUnread(false);
+   setRead({...parsed,all:(body as {arrivals:unknown[]}).arrivals});setUnread(false);return parsed.rows;
   }catch{if(mine===turn.current)setUnread(true);}
  },[enabled]);
  useEffect(()=>{void reload();},[reload]);

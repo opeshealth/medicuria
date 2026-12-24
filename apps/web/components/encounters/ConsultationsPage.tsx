@@ -5,7 +5,7 @@
  * Shown by the clinical workspace (M05-S01) when no patient is open; the chart itself is unchanged.
  *
  * Reads: the clinician's own consultations in progress (passed in, the workspace already reads them) and the consultation queue (the same
- * read as the doctor's queue). Signed today, with its diagnosis, comes from the M05 signature worklist (scope=signed-today); the history from the paged
+ * read as the doctor's queue). "Consult next patient" starts the first patient waiting and opens that chart in one press. Signed today, with its diagnosis, comes from the M05 signature worklist (scope=signed-today); the history from the paged
  * read of the clinician's own consultations; how far they have got from one M05 read for the whole list (consultations/progress); why it paused from the
  * queue ticket. Start sends the queue's own START, as "Attend next patient" on My work does; Continue lifts the pause (RESUME) and opens the chart.
  */
@@ -15,7 +15,7 @@ import {ArrowLeft,ArrowRight,BarChart3,CalendarDays,ChevronLeft,ChevronRight,Cli
 import {bff} from "../../lib/clinical-bff";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {QUEUE_API} from "../../lib/consultation/queue-client";
-import {queueAcuity} from "../../lib/dashboards/doctor.mjs";
+import {nextToAttend,queueAcuity} from "../../lib/dashboards/doctor.mjs";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {rowFacts,waitPhrase} from "../../lib/consultation/queue-row-words.mjs";
 import type {OwnConsultation,QueueCommand} from "../../lib/consultation/queue-commands.mjs";
@@ -217,6 +217,8 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,onRetryOwn,queueHr
   // After a lost answer the row keeps its revision, so the kept command still matches it; any other answer reads the queue again.
   if(outcome.kind!=="unreachable")setAgain(n=>n+1);
  };
+ /** "Consult next patient": the first of the queue's own order starts at once. With nobody to start, the waiting list opens and says why. */
+ const startNext=()=>{const next=queue.phase==="ready"?nextToAttend(queue.data??[]) as WaitingTicket|null:null;setTab("waiting");if(next)void start(next);};
  const priority=(e:WaitingTicket)=>{const level=queueAcuity(e),label=lang==="fr"?e.priorityLabelFr??e.priorityLabelEn:e.priorityLabelEn??e.priorityLabelFr;
   return <span className={drawn.pill} data-tone={level==="urgent"?"urgent":level==="routine"?"info":"neutral"}>{level==="urgent"&&<TriangleAlert className="icon-md" aria-hidden="true"/>}{e.emergency?t.emergency:label??(level==="unset"?t.noPriority:level==="urgent"?t.urgent:t.routine)}</span>;};
  const longest=waiting.reduce<number|null>((m,r)=>{const w=minutesSince(r.queuedAt,now);return w===null?m:m===null?w:Math.max(m,w);},null);
@@ -232,7 +234,7 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,onRetryOwn,queueHr
  </Dw2Page>;
  return <Dw2Page data-drawn-consultations="">
   <DrawnHead icon={Stethoscope} title={t.title} line={t.line} id="consultations-title"
-   actions={<Link className={"button-primary "+drawn.headAction} href={queueHref} prefetch={false}><Stethoscope aria-hidden="true"/>{t.attend}</Link>}/>
+   actions={<button type="button" className={"button-primary "+drawn.headAction} disabled={queue.phase==="reading"||starting.entry!==null} aria-busy={starting.entry!==null||undefined} onClick={startNext}><Stethoscope aria-hidden="true"/>{t.attend}</button>}/>
   <DrawnStrip label={t.strip} tiles={[
    {key:"progress",icon:PauseCircle,label:t.inProgress,value:count(ownReady,mine.length)},
    {key:"waiting",icon:Users,label:t.waiting,value:count(queueReady,waiting.length)},

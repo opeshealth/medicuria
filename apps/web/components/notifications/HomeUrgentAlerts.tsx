@@ -1,10 +1,12 @@
 "use client";
 import {CriticalAlert,CriticalAlerts} from "../dashboards/kit";
 import {m37When,useM37Inbox} from "../../lib/m37-client";
+import {notificationHref} from "../../lib/notification-links";
 /**
  * The urgent (CRITICAL) messages of the signed-in person's own inbox on their home page, newest first, with the one CriticalAlert component.
  * Nothing is shown when there is none. A list that could not be read is said, because silence would look like "no alert".
- * One that was only read stays here until it is acknowledged. Opening leads to the Notifications page, where the message is read and acknowledged. That never closes the clinical follow-up.
+ * One that was only read stays here until it is acknowledged. Opening leads to that very message, where it is read, acknowledged, and its own page opened.
+ * That never closes the clinical follow-up. `href` is the whole list, for the alerts that do not fit here.
  */
 export function HomeUrgentAlerts({lang,href}:{lang:"en"|"fr";href:string}){
  const inbox=useM37Inbox(),fr=lang==="fr";
@@ -13,7 +15,7 @@ export function HomeUrgentAlerts({lang,href}:{lang:"en"|"fr";href:string}){
  if(!urgent.length)return null;
  const more=urgent.length-3,open=fr?"Ouvrir":"Open";
  return <CriticalAlerts label={fr?"Alertes urgentes":"Urgent alerts"}>
-  {urgent.slice(0,3).map(x=><CriticalAlert key={x.id} id={x.id} title={own(x.title,fr)} detail={m37When(x.at)} href={href} actionLabel={open}/>)}
+  {urgent.slice(0,3).map(x=><CriticalAlert key={x.id} id={x.id} title={own(x.title,fr)} detail={m37When(x.at)} href={notificationHref(x.id)} actionLabel={open}/>)}
   {more>0&&<CriticalAlert id="more" title={fr?`${more} autre(s) alerte(s) urgente(s)`:`${more} more urgent alert(s)`} href={href} actionLabel={open}/>}
  </CriticalAlerts>;
 }

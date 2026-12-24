@@ -73,6 +73,12 @@ How settings work: [configuration](../04-configuration.md).
 ## Connections
 
 - Service: specialty-core. Contract: 1 file, 4 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (20, in the database of specialty-core, schema `medicuria_specialty`): every table.
+- Sends: `m17.session.recorded` to M19; notices to M37.
+- Receives: payment state asked from M19.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Orders belong to prescribing (M08), laboratory (M11) and imaging (M12).
 - Sessions are charged by billing (M19).
 

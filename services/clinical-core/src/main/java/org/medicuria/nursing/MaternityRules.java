@@ -85,6 +85,8 @@ public final class MaternityRules {
  }
  /** Why a labour ends without a birth here (V1242 CHECK constraint holds the same list). */
  public static final List<String> CLOSE_REASONS=List.of("NOT_IN_LABOUR","TRANSFERRED_OUT","LEFT_HOSPITAL","DIED_BEFORE_DELIVERY","OPENED_IN_ERROR");
+ /** Why a pregnancy ends without a birth recorded here (V1451 CHECK constraint holds the same list). */
+ public static final List<String> PREGNANCY_CLOSE_REASONS=List.of("PREGNANCY_ENDED_EARLY","BORN_ELSEWHERE","FOLLOWED_ELSEWHERE","DIED","OPENED_IN_ERROR");
  /** The real time of something written up later: the given time, or now when none is given; never in the future. */
  public static java.time.Instant happenedAt(java.time.Instant given,java.time.Instant now,String code){
   if(given==null)return now;

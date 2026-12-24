@@ -91,3 +91,13 @@ test("a drawn control without a backend stays drawn, disabled, with its reason f
  assert.match(read("CashierDesk.tsx"),/discount-requests/,"whole-bill discount is wired to the billing service");
  assert.match(read("MyShift.tsx"),/BANK_DEPOSIT/,"deposit to bank is wired to the ledger transfers");
 });
+
+// The owner's rule of 24 December 2026: one press opens the payment of that patient, filled in; one press records it.
+test("taking a payment: the button opens that patient's form, filled in, and the receipt opens at the desk",()=>{
+ const read=p=>readFileSync(new URL("../apps/web/components/"+p,import.meta.url),"utf8");
+ const desk=read("billing-and-cashier/cx/CashierDesk.tsx"),home=read("dashboards/cashier/CashierHome.tsx"),kit=read("billing-and-cashier/cx/Kit.tsx");
+ assert.match(home,/label:t\.takeNext,icon:Play,href:nextPay/);assert.match(home,/t\.takePayment,nextPay/);
+ assert.match(desk,/setOpen\(k\?"pay":null\)/);assert.doesNotMatch(desk,/Paying for"\),type/);
+ assert.match(desk,/label:w\("Way to pay"\),type:"select",options:tenderOpts,def:usual/);assert.match(desk,/label:w\("Cash received"\),type:"money" as const,def:dueText/);
+ assert.match(desk,/receipt\.print\("payments\/"\+paymentId\+"\/receipt\/print"/);assert.match(kit,/open===a\.id&&a\.kind!=="p"\?null:a\.id/);
+});

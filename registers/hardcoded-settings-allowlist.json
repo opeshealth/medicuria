@@ -2394,6 +2394,30 @@
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
   },
   {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/PrescriberNotices.java",
+   "kind": "duration",
+   "text": "DAYS=7",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How far back the relay looks for refusals nobody was told about, so an old one is not sent as news. Not a hospital choice: the refusal stays on the lists."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/PrescriberNotices.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/PrescriberNotices.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
    "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FeedRelay.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(10)",
@@ -6159,12 +6183,28 @@
    "reason": "Room for two clocks that differ, used only when the hospital set no delay (m18.resultsReleaseHours is the setting)."
   },
   {
+   "file": "apps/web/lib/identity-and-access/admin-it/real-steps.test.mjs",
+   "kind": "duration",
+   "text": "3 * 86400000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Test input for the Request access form; not a default and never shown."
+  },
+  {
+   "file": "apps/web/lib/identity-and-access/admin-it/real-steps.test.mjs",
+   "kind": "duration",
+   "text": "days: \"3",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Test input for the Request access form; not a default and never shown."
+  },
+  {
    "file": "services/portal-core/src/main/java/org/medicuria/portal/SchedulingAppointmentHistory.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 1,
+   "count": 2,
    "category": "technical_timeout",
-   "reason": "Request timeout of the internal call to the scheduling service."
+   "reason": "Request timeouts of the two internal reads from the scheduling service (one booking, and the moved or cancelled bookings)."
   },
   {
    "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/DeskNotices.java",
@@ -6277,6 +6317,62 @@
    "count": 1,
    "category": "example_text",
    "reason": "Test input for the price of a new service."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/TheatreChangeRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How often theatre is asked for changed operations; a repeated answer gives no second message. Software timing, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/TheatreChangeRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox retry back-off ceiling of the M37 relay, as the task reminder relay; software timing, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/TheatreChangeRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Outbox retry back-off and pass interval of the M37 relay, as the task reminder relay; software timing, not a hospital choice."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/M14WardLinkService.java",
+   "kind": "duration",
+   "text": "interval '24 hours'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How far back the clinical service can catch up on changed operations after an outage; each change is still told once. A technical window, not a hospital choice."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/BookingChanges.java",
+   "kind": "duration",
+   "text": "INTERVAL_SECONDS=60",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How often scheduling is asked for changed bookings; software timing, not a hospital choice."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/BookingChanges.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Leaves the patient's own cancellation time to be written; software timing, not a hospital choice."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java",
+   "kind": "duration",
+   "text": "interval '7 days'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How far back the patient portal can catch up on changed bookings after an outage; each change is applied once. A technical window, not a hospital choice."
   }
  ]
 }

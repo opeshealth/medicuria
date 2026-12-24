@@ -10,8 +10,8 @@ test("a link is named by its event first, then by its record",()=>{
 test("every link and timer the service can name has words in both languages",()=>{
  for(const lang of ["en","fr"]){
   for(const a of ["bed","consultation_call","consultation_intent","emergency_consent","imaging_critical","lab_critical","lab_result","maternity_caesarean","medication_question","nurse_doctor_report",
-   "nursing_incident","nursing_task","observation_alert","observation_policy","patient","triage_escalation"])assert.doesNotMatch(linkName([a],lang),/_|:/,a);
-  for(const k of ["LAB_CRITICAL","IMAGING_CRITICAL","NURSING_TASKS"])assert.doesNotMatch(timerName(k,lang),/_/);
+   "nursing_incident","nursing_task","observation_alert","observation_policy","patient","theatre_change","triage_escalation"])assert.doesNotMatch(linkName([a],lang),/_|:/,a);
+  for(const k of ["LAB_CRITICAL","IMAGING_CRITICAL","NURSING_TASKS","THEATRE_CHANGES"])assert.doesNotMatch(timerName(k,lang),/_/);
  }
  assert.doesNotMatch(linkName(["patient_death"],"en"),/patient_death/);
 });

@@ -24,7 +24,7 @@ function Inner(p:EntryProps){
  const record=p.recordId??sp?.get("record")??null;
  const role=p.role??sp?.get("role")??null;
  const href=(s:string,rec?:string)=>(p.routes[s]??"/workforce")+(rec?"?record="+encodeURIComponent(rec):"");
- return <Workspace dw={p.dw} spec={spec} conns={p.conns} screen={screen} recordId={record} role={role} user={p.user} href={href} settingsWhy={p.settingsWhy} toggles={p.toggles} looks={p.looks}/>;
+ return <Workspace dw={p.dw} spec={spec} conns={p.conns} screen={screen} recordId={record} role={role} press={sp?.get("do")??null} about={sp?.get("for")??null} user={p.user} href={href} settingsWhy={p.settingsWhy} toggles={p.toggles} looks={p.looks}/>;
 }
 export function DrawnEntry(p:EntryProps){
  return <Suspense fallback={null}><Inner {...p}/></Suspense>;

@@ -5,15 +5,20 @@
  */
 import {Activity,Ambulance,ArrowLeftRight,Banknote,BookOpen,Check,ChefHat,CircleAlert,Clipboard,Clock,Droplet,Eye,FileBadge,FileCheck,FilePlus,FileText,FlaskConical,FolderCheck,Gavel,Globe2,HeartHandshake,IdCard,Inbox,Landmark,ListChecks,Map as MapIcon,PhoneCall,ReceiptText as Receipt,RefreshCw,Replace,Route,ScanLine,Send,ShieldCheck,TestTubeDiagonal,TriangleAlert,Truck,Users,Utensils} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
+import {NEXT,pressFor,pressHref} from "./one-press";
 
 export type Both={en:string;fr:string};
 export type Tone="rou"|"ok"|"warn"|"urg"|"crit"|"info"|"off";
 export type Row=Record<string,unknown>;
-export type Item={key:string;title:string;ref?:string;patientRef?:string;state:Both;tone:Tone;needs:boolean;urgent?:boolean;at?:string|null};
+export type Item={key:string;title:string;ref?:string;patientRef?:string;state:Both;tone:Tone;needs:boolean;urgent?:boolean;at?:string|null;
+ /** The form of this very item, when it is not a record of the page of its area (a patient without a diet order opens the order form for that patient). */
+ to?:string};
 export type Data=Record<string,Row[]>;
 export type Source={id:string;url:string};
 /** off: the drawn area has no service behind it yet; its tile keeps its drawn place and says "Not connected", never a made-up count. */
-export type Area={id:string;label:Both;icon:LucideIcon;target:string;sources:string[];pick:(d:Data)=>Item[];off?:boolean};
+export type Area={id:string;label:Both;icon:LucideIcon;target:string;sources:string[];pick:(d:Data)=>Item[];off?:boolean;
+ /** The items are not records of the page they open: without an address of its own ("to") an item leads to the list. */
+ listOnly?:boolean};
 export type HomeSpec={id:string;dw:16|17|18|19;role:Both;first:Both;sources:Source[];areas:Area[]};
 
 const b=(en:string,fr:string):Both=>({en,fr});
@@ -104,6 +109,11 @@ const forms=(rows:Row[],states:string[],title:string,needs:(s:string)=>boolean):
  return {key:"form-"+str(r.id),title:formField(r,title)||short(r.id),ref:short(r.id),patientRef:str(r.patient_ref)||undefined,state,tone,needs:needs(s),urgent:s==="ALERT",at:str(r.updated_at)||null};
 });
 const always=()=>true,never=()=>false;
+/** Records of one register that the next register does not follow yet: each waits for the person who writes that next record. */
+const toFollow=(from:Row[],state:string,next:Row[],title:string,word:Both):Item[]=>{
+ const taken=new Set(next.map(r=>str(r.source_case)));
+ return forms(from.filter(r=>!taken.has(str(r.id))),[state],title,always).map(i=>({...i,key:"start-"+i.key,state:word,tone:"warn"}));
+};
 const REFERRALS:Source={id:"referrals",url:"/api/referrals/proxy/page?limit=100"};
 /** Referrals other hospitals sent here: they wait for this hospital's answer. */
 const RECEIVED:Source={id:"received",url:"/api/referrals/proxy/received?limit=100"};
@@ -134,6 +144,8 @@ const F_TREQ=form("transport","trequest"),F_ASSIGN=form("transport","assign"),F_
 /** Trips of the working screen only: the same list also carries audit records of the registers, which are nobody's work. */
 const tripsOf=(d:Data)=>d.trips.filter(r=>{const t=upper(r.recordType??r.record_type);return !t||t==="TRIP";});
 const trip=(r:Row,state:Both,tone:Tone,needs:boolean):Item=>({key:str(r.id)||str(r.recordId)||label(r),title:label(r),ref:short(r.id),state,tone,needs,at:str(r.updatedAt)||str(r.createdAt)||null});
+/** Dispatched assignments with no trip yet: the trip page starts them. */
+const toStart=(d:Data)=>toFollow(d["form-assign"],"SENT",d["form-trips"],"f1",b("Not started","Pas encore parti"));
 /** Requests the dispatcher accepted that no assignment follows yet. */
 const waitingAssignment=(d:Data):Item[]=>{
  const taken=new Set(d["form-assign"].map(r=>str(r.source_case)));
@@ -152,15 +164,15 @@ const costItems=(d:Data,needs:boolean):Item[]=>d.costs.filter(r=>upper(r.decisio
  state:b("Waiting for approval","En attente d’approbation"),tone:"warn" as Tone,needs,at:str(r.recordedAt)||null}));
 const costsArea=(needs:boolean):Area=>({id:"tripcost",label:b("Trip costs","Coûts des trajets"),icon:Banknote,target:"/workforce/transport/trip-costs",sources:["costs"],pick:d=>costItems(d,needs)});
 const transport:HomeSpec={id:"M25",dw:17,role:b("Transport dispatcher","Régulateur"),first:b("Dispatch board","Tableau de régulation"),sources:[TRANSPORT,F_TREQ,F_ASSIGN,F_TRIPS,F_EXC,CHECKS,COSTS],areas:[
- {id:"requested",label:b("Dispatch board","Tableau de régulation"),icon:MapIcon,target:"/workforce/transport/dispatch-board",sources:["trips"],
+ {id:"requested",listOnly:true,label:b("Dispatch board","Tableau de régulation"),icon:MapIcon,target:"/workforce/transport/dispatch-board",sources:["trips"],
   pick:d=>tripsOf(d).filter(r=>["REQUESTED","OPEN","PENDING","SCHEDULED"].includes(upper(r.status))).map(r=>trip(r,b("To dispatch","À affecter"),"warn",true))},
  // Drawing 17 (dispatcher menu: board trequest assign trips exceptions fleet tripcost): the 2nd and 3rd tiles are Transport requests and Dispatch assignment (W4, 18 Dec).
  {id:"trequest",label:b("Transport requests","Demandes de transport"),icon:PhoneCall,target:"/workforce/transport/transport-requests",sources:["trips","form-trequest"],
   pick:d=>[...forms(d["form-trequest"],["NEW","PROGRESS"],"f2",s=>s==="NEW"),...tripsOf(d).filter(r=>!["COMPLETED","CLOSED","DELIVERED","CANCELLED"].includes(upper(r.status))).map(r=>trip(r,b("Open","Ouverte"),"rou",false))]},
  {id:"assign",label:b("Dispatch assignment","Affectation"),icon:Route,target:"/workforce/transport/dispatch-assignment",sources:["trips","form-trequest","form-assign"],
   pick:d=>[...waitingAssignment(d),...forms(d["form-assign"],["NEW","OK"],"f1",always),...tripsOf(d).filter(r=>["DISPATCHED","ASSIGNED","ACCEPTED"].includes(upper(r.status))).map(r=>trip(r,b("Assigned","Affectée"),"rou",false))]},
- {id:"active",label:b("Trips and handover","Trajets et remise"),icon:Truck,target:"/workforce/transport/trips-and-handover",sources:["trips","form-trips"],
-  pick:d=>[...forms(d["form-trips"],["SENT","PROGRESS"],"f0",always),...tripsOf(d).filter(r=>["DISPATCHED","ASSIGNED","ACCEPTED","EN_ROUTE","IN_TRANSIT","ARRIVING","ON_SITE","PICKED_UP"].includes(upper(r.status))).map(r=>trip(r,["DISPATCHED","ASSIGNED","ACCEPTED"].includes(upper(r.status))?b("Assigned","Affectée"):b("On the road","En route"),"rou",false))]},
+ {id:"active",label:b("Trips and handover","Trajets et remise"),icon:Truck,target:"/workforce/transport/trips-and-handover",sources:["trips","form-assign","form-trips"],
+  pick:d=>[...toStart(d),...forms(d["form-trips"],["SENT","PROGRESS"],"f0",always),...tripsOf(d).filter(r=>["DISPATCHED","ASSIGNED","ACCEPTED","EN_ROUTE","IN_TRANSIT","ARRIVING","ON_SITE","PICKED_UP"].includes(upper(r.status))).map(r=>trip(r,["DISPATCHED","ASSIGNED","ACCEPTED"].includes(upper(r.status))?b("Assigned","Affectée"):b("On the road","En route"),"rou",false))]},
  {id:"history",label:b("Delays and exceptions","Retards et incidents"),icon:TriangleAlert,target:"/workforce/transport/delays-and-exceptions",sources:["trips","form-exceptions"],
   pick:d=>[...forms(d["form-exceptions"],["OPEN","ALERT"],"f0",always),...tripsOf(d).filter(r=>["COMPLETED","CLOSED","DELIVERED","CANCELLED"].includes(upper(r.status))).map(r=>trip(r,upper(r.status)==="CANCELLED"?b("Cancelled","Annulée"):b("Completed","Terminée"),upper(r.status)==="CANCELLED"?"off":"ok",false))]},
  // Dispatcher menu of drawing 17 also lists fleet checks and trip costs: a reported fault is the dispatcher's to fix (Fault fixed).
@@ -179,13 +191,17 @@ const incidentArea=(role:"diet"|"kitchen"):Area=>({id:"kincident",label:b("Kitch
  pick:d=>d.incidents.filter(r=>["OPEN","ESCALATED"].includes(upper(r.status))).map(r=>{const up=upper(r.status)==="ESCALATED";
   return {key:str(r.id),title:str(r.description)||short(r.id),ref:short(r.id),state:up?b("Needs action now","Urgent"):b("Open","Ouvert"),tone:(up?"urg":"warn") as Tone,needs:true,urgent:up,at:str(r.createdAt)||null};})});
 const meal=(r:Row,state:Both,tone:Tone,needs:boolean,urgent=false):Item=>({key:str(r.patientRef),title:str(r.patientLabel)||"",patientRef:str(r.patientLabel)?undefined:str(r.patientRef),ref:[str(r.wardCode),str(r.bedCode)].filter(Boolean).join(" "),state,tone,needs,urgent,at:str(r.mealUpdatedAt)||null});
+const NUT="/workforce/nutrition/";
+/** What a patient of the diet list waits for: a first diet order, a change of the fasting, or a look at the record. */
+const dietForm=(r:Row)=>{const who=str(r.patientRef),page=NUT+"patients-and-diets?role=diet";
+ return !str(r.orderId)?pressFor(NUT+"diet-orders?role=diet",who):str(r.fastingReason)?pressHref(page,who):page+"&record="+encodeURIComponent(who);};
 const nutrition:HomeSpec={id:"M26",dw:18,role:b("Dietitian","Diététicien"),first:b("Patients and diets","Patients et régimes"),sources:[WORKLIST,SUBSTS,INCIDENTS],areas:[
- {id:"patients",label:b("Patients and diets","Patients et régimes"),icon:Users,target:"M26-S01",sources:["worklist"],
-  pick:d=>d.worklist.filter(r=>r.hasException===true||!str(r.orderId)).map(r=>r.hasException===true?meal(r,b("Needs attention","À vérifier"),"urg",true,true):meal(r,b("No diet order","Pas de régime prescrit"),"warn",true))},
- {id:"orders",label:b("Diet orders","Prescriptions de régime"),icon:Clipboard,target:"M26-S02",sources:["worklist"],
+ {id:"patients",listOnly:true,label:b("Patients and diets","Patients et régimes"),icon:Users,target:"M26-S01",sources:["worklist"],
+  pick:d=>d.worklist.filter(r=>r.hasException===true||!str(r.orderId)).map(r=>({...(r.hasException===true&&str(r.orderId)?meal(r,b("Needs attention","À vérifier"),"urg",true,true):meal(r,b("No diet order","Pas de régime prescrit"),"warn",true,r.hasException===true)),to:dietForm(r)}))},
+ {id:"orders",listOnly:true,label:b("Diet orders","Prescriptions de régime"),icon:Clipboard,target:"M26-S02",sources:["worklist"],
   pick:d=>d.worklist.filter(r=>!!str(r.orderId)&&r.hasException!==true).map(r=>meal(r,str(r.fastingReason)?b("Fasting","À jeun"):b("Ordered","Prescrit"),str(r.fastingReason)?"warn":"ok",false))},
  // Fourth tile of drawing 18 (Meal production): the trays of the worklist that the kitchen has planned or prepared and not yet delivered.
- {id:"production",label:b("Meal production","Production des repas"),icon:ChefHat,target:"/workforce/nutrition/meal-production?role=diet",sources:["worklist"],
+ {id:"production",listOnly:true,label:b("Meal production","Production des repas"),icon:ChefHat,target:"/workforce/nutrition/meal-production?role=diet",sources:["worklist"],
   pick:d=>d.worklist.filter(r=>["PLANNED","PREPARED"].includes(upper(r.mealStatus))).map(r=>meal(r,upper(r.mealStatus)==="PREPARED"?b("Prepared","Préparé"):b("Planned","Planifié"),upper(r.mealStatus)==="PREPARED"?"ok":"info",false))},
  substArea("diet"),incidentArea("diet"),
 ]};
@@ -194,13 +210,20 @@ const SIGNALS:Source={id:"signals",url:"/api/programmes/proxy/sur/signals?status
 const APPS:Source={id:"apps",url:"/api/programmes/proxy/uhc/applications?status=SUBMITTED"};
 const EXC:Source={id:"exc",url:"/api/programmes/proxy/exceptions?page=0&size=25"};
 const prog=(r:Row,state:Both,tone:Tone,urgent=false):Item=>({key:str(r.id)||label(r),title:label(r),ref:short(r.id),state,tone,needs:true,urgent,at:str(r.updatedAt)||str(r.createdAt)||str(r.detectedAt)||null});
+/** A signal opens itself, not a form: whether it becomes a case or is dismissed is for the person to choose. */
+const PRG="/workforce/programmes/";
+/** A programme page names its record in the address itself: /case-signals/<the signal>. */
+const progAt=(i:Item,page:string,r:Row):Item=>str(r.id)?{...i,to:pressHref(page+"/"+encodeURIComponent(str(r.id)),null,NEXT)}:i;
+/** Each kind of coverage application is kept on its own page. */
+const APP_PAGE:Record<string,string>={ENROLMENT:"assisted-enrolment",SUBSIDY:"waiver-support",CONTRIBUTION:"membership-renewal",GRIEVANCE:"complaints-appeals"};
+const appAt=(r:Row):Item=>{const i=prog(r,b("Submitted","Soumise"),"rou"),page=APP_PAGE[upper(r.kind)];return page?progAt(i,PRG+"universal-health-coverage/"+page,r):i;};
 const programmes:HomeSpec={id:"programmes",dw:19,role:b("Programme lead","Responsable de programme"),first:b("Disease surveillance","Surveillance des maladies"),sources:[SIGNALS,APPS,EXC],areas:[
- {id:"signals",label:b("Case signals","Signaux de cas"),icon:Globe2,target:"/workforce/programmes/surveillance",sources:["signals"],
-  pick:d=>d.signals.map(r=>prog(r,b("To review","À examiner"),"warn"))},
- {id:"apps",label:b("Coverage applications","Demandes de couverture"),icon:Inbox,target:"/workforce/programmes/universal-health-coverage",sources:["apps"],
-  pick:d=>d.apps.map(r=>prog(r,b("Submitted","Soumise"),"rou"))},
- {id:"exceptions",label:b("Exchange errors","Erreurs d’échange"),icon:Eye,target:"/workforce/programmes/exchange/exceptions",sources:["exc"],
-  pick:d=>d.exc.map(r=>prog(r,b("Open","Ouverte"),"urg",true))},
+ {id:"signals",listOnly:true,label:b("Case signals","Signaux de cas"),icon:Globe2,target:"/workforce/programmes/surveillance",sources:["signals"],
+  pick:d=>d.signals.map(r=>({...prog(r,b("To review","À examiner"),"warn"),...(str(r.id)?{to:PRG+"surveillance/case-signals/"+encodeURIComponent(str(r.id))}:{})}))},
+ {id:"apps",listOnly:true,label:b("Coverage applications","Demandes de couverture"),icon:Inbox,target:"/workforce/programmes/universal-health-coverage",sources:["apps"],
+  pick:d=>d.apps.map(r=>appAt(r))},
+ {id:"exceptions",listOnly:true,label:b("Exchange errors","Erreurs d’échange"),icon:Eye,target:"/workforce/programmes/exchange/exceptions",sources:["exc"],
+  pick:d=>d.exc.map(r=>progAt(prog(r,b("Open","Ouverte"),"urg",true),PRG+"exchange/exchange-errors",r))},
 ]};
 
 // ---- The other roles of drawings 16 and 17: the same home, built from the registers each role's menu lists (INTEGRATION.md "Roles and menus").
@@ -246,8 +269,9 @@ const appealArea:Area={id:"appeals",label:b("Appeals and settlement","Recours et
 const payersArea:Area={id:"payers",label:b("Payers and plans","Assureurs et régimes"),icon:Landmark,target:DESK+"payers-and-plans",sources:["payers"],
  pick:d=>d.payers.map(r=>{const on=["ACTIVE","IN_USE"].includes(upper(r.status))||r.active===true;
   return {key:str(r.id),title:str(r.name)||str(r.code)||short(r.id),state:on?b("Active","Actif"):b("Off","Désactivé"),tone:(on?"ok":"off") as Tone,needs:false,at:null};})};
-const submissionArea:Area={id:"submissions",label:b("Submission and answers","Envois et réponses"),icon:Send,target:DESK+"submission-and-answers",sources:["claims","form-submissions"],
- pick:d=>[...forms(d["form-submissions"],["SENT","ALERT"],"f0",s=>s==="ALERT"),...d.claims.filter(r=>upper(r.status)==="SUBMITTED").map(r=>ins(r,b("Waiting for the insurer","En attente de l’assureur"),"rou",false))]};
+const submissionArea:Area={id:"submissions",label:b("Submission and answers","Envois et réponses"),icon:Send,target:DESK+"submission-and-answers",sources:["claims","form-claims","form-submissions"],
+ // A claim approved for sending waits here until its submission is recorded.
+ pick:d=>[...toFollow(d["form-claims"],"OK",d["form-submissions"],"f1",b("To send","À envoyer")),...forms(d["form-submissions"],["SENT","ALERT"],"f0",s=>s==="ALERT"),...d.claims.filter(r=>upper(r.status)==="SUBMITTED").map(r=>ins(r,b("Waiting for the insurer","En attente de l’assureur"),"rou",false))]};
 const insurance:HomeSpec={id:"M20",dw:17,role:b("Insurance officer","Agent d’assurance"),first:b("Payers and plans","Assureurs et régimes"),sources:[PAYERS,COVERS,AUTHS,CLAIMS,F_ELIG,F_TRACK,F_CLAIMS,F_SUBS,F_APPEALS],
  areas:[payersArea,eligibilityArea,authArea,trackArea,claimArea,submissionArea,appealArea]};
 /** Payers switched off wait for the director's Reactivate (second person, drawing 17). */
@@ -264,20 +288,20 @@ const transportCrew:HomeSpec={id:"M25-crew",dw:17,role:b("Ambulance crew","Équi
 
 // Roles of drawings 18 and 19 whose job differs from their area's default home: the kitchen lead (not the dietitian), the coverage officer and the finance officer (not the programme lead).
 const kitchen:HomeSpec={id:"M26-kitchen",dw:18,role:b("Kitchen lead","Chef de cuisine"),first:b("Meal production","Production des repas"),sources:[WORKLIST,SUBSTS,INCIDENTS],areas:[
- {id:"production",label:b("Meal production","Production des repas"),icon:ChefHat,target:"/workforce/nutrition/meal-production?role=kitchen",sources:["worklist"],
+ {id:"production",listOnly:true,label:b("Meal production","Production des repas"),icon:ChefHat,target:"/workforce/nutrition/meal-production?role=kitchen",sources:["worklist"],
   pick:d=>d.worklist.filter(r=>!!str(r.orderId)&&r.hasException!==true).map(r=>meal(r,str(r.fastingReason)?b("Fasting","\u00C0 jeun"):b("Ordered","Prescrit"),str(r.fastingReason)?"warn":"ok",false))},
  // Drawing 18 kitchen lead menu: production delivery subst kincident.
- {id:"delivery",label:b("Meal delivery","Distribution"),icon:Utensils,target:"/workforce/nutrition/meal-delivery?role=kitchen",sources:["worklist"],
-  pick:d=>d.worklist.filter(r=>!!str(r.orderId)&&!str(r.fastingReason)).map(r=>meal(r,b("To deliver","\u00C0 distribuer"),"info",r.hasException===true,r.hasException===true))},
+ {id:"delivery",listOnly:true,label:b("Meal delivery","Distribution"),icon:Utensils,target:"/workforce/nutrition/meal-delivery?role=kitchen",sources:["worklist"],
+  pick:d=>d.worklist.filter(r=>!!str(r.orderId)&&!str(r.fastingReason)).map(r=>({...meal(r,b("To deliver","\u00C0 distribuer"),"info",r.hasException===true,r.hasException===true),to:pressFor(NUT+"meal-delivery?role=kitchen",str(r.patientRef))}))},
  substArea("kitchen"),incidentArea("kitchen"),
 ]};
 const coverage:HomeSpec={id:"programmes-uhc",dw:19,role:b("Coverage officer","Agent de couverture"),first:b("Coverage dashboard","Tableau de couverture"),sources:[APPS],areas:[
- {id:"apps",label:b("Coverage applications","Demandes de couverture"),icon:Inbox,target:"/workforce/programmes/universal-health-coverage/coverage-dashboard",sources:["apps"],
-  pick:d=>d.apps.map(r=>prog(r,b("Submitted","Soumise"),"rou"))},
+ {id:"apps",listOnly:true,label:b("Coverage applications","Demandes de couverture"),icon:Inbox,target:"/workforce/programmes/universal-health-coverage/coverage-dashboard",sources:["apps"],
+  pick:d=>d.apps.map(r=>appAt(r))},
 ]};
 const financing:HomeSpec={id:"programmes-financing",dw:19,role:b("Finance officer","Agent des finances"),first:b("Charges, invoices and claims","Charges, factures et demandes"),sources:[CLAIMS],areas:[
- {id:"claims",label:b("Charges, invoices and claims","Charges, factures et demandes"),icon:FolderCheck,target:"/workforce/programmes/health-financing/charges-claims",sources:["claims"],
-  pick:d=>d.claims.filter(r=>["DRAFT","VALIDATED"].includes(upper(r.status))).map(r=>ins(r,upper(r.status)==="DRAFT"?b("New","Nouveau"):b("Waiting for a second person","En attente d\u2019une deuxi\u00E8me personne"),"warn",true))},
+ {id:"claims",listOnly:true,label:b("Charges, invoices and claims","Charges, factures et demandes"),icon:FolderCheck,target:"/workforce/programmes/health-financing/charges-claims",sources:["claims"],
+  pick:d=>d.claims.filter(r=>["DRAFT","VALIDATED"].includes(upper(r.status))).map(r=>ins(r,upper(r.status)==="DRAFT"?b("New","Nouveau"):b("Waiting for a second person","En attente d\u2019une deuxi\u00E8me personne"),"warn",true)).map(i=>({...i,to:pressHref(PRG+"health-financing/charges-claims/"+encodeURIComponent(i.key),null,NEXT)}))},
 ]};
 
 const SPECS:Record<string,HomeSpec>={"M26-kitchen":kitchen,"programmes-uhc":coverage,"programmes-financing":financing,M15:blood,M27:mortuary,M16:referrals,M25:transport,M26:nutrition,programmes,

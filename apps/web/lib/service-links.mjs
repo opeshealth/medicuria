@@ -50,6 +50,7 @@ const LINKS=[
  ["patient.merged","Merged patient files to the national health number service","Dossiers fusionnés au service du numéro national de santé"],
  ["patient","Patient identity to the other services","Identité du patient aux autres services"],
  ["patient_death","Deaths and changed identities to the appointments and the portal","Décès et identités modifiées aux rendez-vous et au portail"],
+ ["theatre_change","Operations moved or cancelled, to the ward","Opérations déplacées ou annulées, au service"],
  ["maternity_caesarean","Caesarean requests to the theatre","Demandes de césarienne au bloc"],
  ["medication_question","Questions about medicines","Questions sur les médicaments"],
  ["nursing_incident","Incident reports","Signalements d’incidents"],
@@ -67,11 +68,13 @@ const TIMERS={
  LAB_CRITICAL:["Reminder of critical laboratory results nobody answered","Relance des résultats critiques du laboratoire sans réponse"],
  IMAGING_CRITICAL:["Reminder of critical imaging findings nobody answered","Relance des constats critiques d’imagerie sans réponse"],
  NURSING_TASKS:["Reminder of nursing tasks due or not done","Relance des tâches infirmières dues ou non faites"],
+ THEATRE_CHANGES:["Reading of operations moved or cancelled, for the wards","Lecture des opérations déplacées ou annulées, pour les services"],
 };
 /** @param {unknown} kind @param {Lang} lang */
 export function timerName(kind,lang){const pair=TIMERS[String(kind)];return pair?say(pair,lang):String(kind);}
 /** What one undelivered clinical message was about, by event type. */
 const EVENTS={
+ "medication.order.allergy_stopped":["New allergy: prescription to check again","Nouvelle allergie : ordonnance à revoir"],"medication.order.pharmacy_refused":["Prescription refused by the pharmacy service","Ordonnance refusée par le service de pharmacie"],"nursing_theatre.case_changed":["Operation moved or cancelled","Opération déplacée ou annulée"],
  "lab.report.released":["Laboratory report ready","Compte rendu du laboratoire prêt"],"lab.report.amended":["Laboratory report corrected","Compte rendu du laboratoire corrigé"],
  "lab.critical.created":["Critical laboratory result","Résultat de laboratoire critique"],"lab.critical.escalated":["Critical laboratory result not acknowledged","Résultat de laboratoire critique sans accusé"],
  "lab.notice.order_returned":["Laboratory request returned","Demande de laboratoire renvoyée"],"lab.notice.specimen_rejected":["Laboratory sample rejected","Échantillon de laboratoire rejeté"],

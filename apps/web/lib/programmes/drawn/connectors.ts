@@ -13,7 +13,9 @@ export type Item={id:string;ref:string;st:string;v:Record<string,string>;at?:str
 /** via: another module's browser proxy that owns the list (billing M19, insurance M20); the programmes proxy otherwise. */
 export type Read={path:string;via?:"billing"|"insurance";list:(body:unknown)=>Raw[]|null;row:(r:Raw)=>Item};
 /** via: the step is a command of the module that owns the row (insurance M20), sent through its browser proxy. */
-export type Write={when?:(i:Item)=>boolean;path:(i:Item)=>string;body:(vals:Record<string,string>,i:Item)=>object|null;via?:Via|((i:Item)=>Via|undefined)};
+export type Write={when?:(i:Item)=>boolean;path:(i:Item)=>string;body:(vals:Record<string,string>,i:Item)=>object|null;via?:Via|((i:Item)=>Via|undefined);
+ /** The step opens a case: the form asks which approved disease it is. False for a line that already belongs to a case. */
+ disease?:(i:Item)=>boolean};
 export type Via="billing"|"insurance";
 /** A second source read with the page's own and shown in the same list; its rows carry src=tag and take its own steps. */
 export type Source={tag:string;read:Read;steps?:Record<string,Write>};
@@ -255,6 +257,9 @@ for(const [screen,steps] of Object.entries(KEYED_STEPS)){
  CONNECTORS[screen]={...c,read:{...c.read,path:BASE_PATH[screen]??"keyed/"+screen,row:r=>{const it=row(r);return {...it,st:r.drawnStatus?stateOf(r.drawnStatus):it.st,version:typeof r.drawnVersion==="number"?r.drawnVersion:0};}},steps:w};
  delete NR[screen];
 }
+// "Review and notify" opens the case of the result, unless the result already belongs to one.
+if(CONNECTORS.labreview?.steps?.a0)addSteps("labreview",{a0:{...CONNECTORS.labreview.steps.a0,disease:i=>!i.raw.caseId,
+ body:(v,i)=>({expectedVersion:i.version??0,reason:v.why?v.why:null,...(v.condition?{condition:v.condition}:{})})}});
 // Policy "Resume" (second person, reason): the retired policy's terms become the next active revision (policies/{id}/resume).
 // Mapping "Change" (reason): the active version's lines become a new draft revision (mappings/{id}/revision), then test and Approve.
 addSteps("policy",{a1:{when:i=>str(i.raw.status)==="RETIRED",path:i=>"policies/"+i.id+"/resume",body:(v,i)=>v.why?{expectedVersion:i.version,reason:v.why}:null}});
@@ -295,6 +300,8 @@ export const registerSource=(screen:string):Source=>{
  const d=FORM_REGISTERS[screen];const steps:Record<string,Write>={};
  for(const [sid,from] of Object.entries(d.steps))steps[sid]={when:i=>from.includes(str(i.raw.status)),path:i=>"registers/"+screen+"/"+i.id+"/"+sid,
   body:(v,i)=>({expectedVersion:i.version,reason:v.why?v.why:null})};
+ // "Make a case" on a line that a person reported opens the case itself; the service needs to know the disease.
+ if(screen==="signals")steps.a0={...steps.a0,disease:()=>true,body:(v,i)=>({expectedVersion:i.version,reason:v.why?v.why:null,...(v.condition?{condition:v.condition}:{})})};
  // Who sent the report, when and how; and the hospital's own order on a malaria line, kept once.
  if(isReport(screen))steps.sent={when:i=>i.st==="READY",path:i=>"registers/"+screen+"/"+i.id+"/sent",body:(v,i)=>withSent("sent",v,{expectedVersion:i.version,reason:null})};
  if(orderKindOf(screen))steps.order={when:i=>!i.raw.ownerRef,path:i=>"registers/"+screen+"/"+i.id+"/order",body:(v,i)=>v.ownerRef?{expectedVersion:i.version,reason:null,ownerRef:v.ownerRef}:null};
@@ -321,7 +328,7 @@ function routeSteps(own:Record<string,Write>|undefined,also:Source[]):Record<str
  const pick=(i:Item,sid:string)=>i.src?also.find(a=>a.tag===i.src)?.steps?.[sid]:own?.[sid];
  const out:Record<string,Write>={};
  for(const sid of ids)out[sid]={when:i=>{const w=pick(i,sid);return !!w&&(!w.when||w.when(i));},path:i=>pick(i,sid)!.path(i),body:(v,i)=>pick(i,sid)?.body(v,i)??null,
-  via:i=>{const w=pick(i,sid);return typeof w?.via==="function"?w.via(i):w?.via;}};
+  via:i=>{const w=pick(i,sid);return typeof w?.via==="function"?w.via(i):w?.via;},disease:i=>!!pick(i,sid)?.disease?.(i)};
  return out;
 }
 for(const screen of Object.keys(FORM_REGISTERS)){

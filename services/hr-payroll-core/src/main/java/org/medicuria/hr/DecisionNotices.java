@@ -23,12 +23,14 @@ final class DecisionNotices {
   CONTRACT_END=new Matter("End of contract","Fin de contrat",true),UNIT_CLOSE=new Matter("Closing of a unit","Fermeture d’un service",true);
  /** The jobs that hold the deciding rights. The notification service finds who holds a job now, and a hospital can name other jobs there. */
  enum Job{
-  DIRECTOR("JOB_HOSPITAL_DIRECTOR"),HR("JOB_HR_OFFICER"),PAYROLL("JOB_PAYROLL_OFFICER"),ADMINISTRATOR("JOB_IT_ADMINISTRATOR");
+  DIRECTOR("JOB_HOSPITAL_DIRECTOR"),HR("JOB_HR_OFFICER"),PAYROLL("JOB_PAYROLL_OFFICER"),ADMINISTRATOR("JOB_IT_ADMINISTRATOR"),MEDICAL_DIRECTOR("JOB_MEDICAL_DIRECTOR");
   final String code;Job(String code){this.code=code;}
  }
  /** The records of the register that the hospital decides through a request (DecisionRules); the other lists show their own state. */
  static final Map<String,Matter> RECORDS=Map.of("vacancies",new Matter("Vacancy","Offre d’emploi",true),"establishment",new Matter("Request for posts","Demande de postes",true),
   "workforce-plan",new Matter("Staffing plan","Plan d’effectifs",false),"offers",new Matter("Job offer","Proposition d’embauche",true));
+ /** Names the matter only: who was exposed and to what is read on the page, by the job the hospital chose. */
+ static final Matter EXPOSURE=new Matter("Blood exposure report","Déclaration d’exposition au sang",true);
  static Matter leave(Object from,Object to){
   String a=DAY.format(LocalDate.parse(String.valueOf(from))),b=DAY.format(LocalDate.parse(String.valueOf(to)));
   return new Matter("Leave from "+a+" to "+b,"Congé du "+a+" au "+b,false);
@@ -41,10 +43,18 @@ final class DecisionNotices {
    (approved?"Votre demande a été approuvée.":"Votre demande a été refusée. Ouvrez la page pour lire le motif.");
   for(Object p:new LinkedHashSet<>(Arrays.asList(people)))if(p!=null&&!p.equals(a.id()))write(db,a,cmd,(UUID)p,null,title,body,link);
  }
- /** Tells the jobs that may decide it that something waits. The director decides on the approvals page, everybody else on the given page. */
- static void ask(Db db,Actor a,UUID cmd,Matter what,String link,Collection<Job> jobs){
+ /**
+  * Where a job reads and decides the request. The director has every kind of request on the Approvals page, which opens the one with this id; everybody
+  * else has the given page. The id is the one of GET /pending-decisions; null for a matter that this list does not hold: then the list opens.
+  * The id stands in the path, because the database takes no "?" in an address (V1547).
+  */
+ static String pageOf(Job job,UUID request,String link){
+  return job!=Job.DIRECTOR?link:"/workforce/hr/approval"+(request==null?"":"/"+request);
+ }
+ /** Tells the jobs that may decide it that the request waits. */
+ static void ask(Db db,Actor a,UUID cmd,Matter what,UUID request,String link,Collection<Job> jobs){
   for(Job j:jobs)write(db,a,cmd,null,j,"Waits for your decision: "+what.en()+" / Attend votre décision : "+what.fr(),
-   "Somebody asked for this. Open the page to read it and decide.\nQuelqu’un a fait cette demande. Ouvrez la page pour la lire et décider.",j==Job.DIRECTOR?"/workforce/hr/approval":link);
+   "Somebody asked for this. Open the page to read it and decide.\nQuelqu’un a fait cette demande. Ouvrez la page pour la lire et décider.",pageOf(j,request,link));
  }
  /** After a transfer: what the person may open is decided in Administration, never by HR, so the administrators are asked to look at it. */
  static void checkJob(Db db,Actor a,UUID cmd,Object staffNumber){

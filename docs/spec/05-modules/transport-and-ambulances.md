@@ -54,7 +54,13 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: operations-core. Contract: 3 files, 26 operations.
+- Service: operations-core. Contract: 3 files, 27 operations.
+<!-- BEGIN FROM MODULE-MAP -->
+- Tables (17, in the database of operations-core, schema `medicuria_operations`): `transport_*`, `vehicle_*`.
+- Sends: own outbox, only counted by analytics-feed.
+- Receives: transport cases from M16.
+- Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
+<!-- END FROM MODULE-MAP -->
 - Billing (M19) says whether the trip is paid.
 - The driver's reference points to staff records (M24).
 

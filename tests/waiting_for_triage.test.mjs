@@ -16,6 +16,11 @@ test("the walk-in of the demo is listed with its queue number, point and arrival
  assert.deepEqual(rows,[{arrivalId:A,caseId:A,patientId:P,queueNumber:1,arrivedAt:"2026-12-22T08:00:00Z",pointId:POINT,said:{en:"Fever",fr:"Fièvre"}}]);
  assert.equal(hidden,0);
 });
+test("a fee asked before triage and not yet paid is said with the arrival; an emergency, a deferral and a missing fee never wait",()=>{
+ const owes=x=>parseWaitingArrivals({arrivals:[arrival(x)]}).rows[0].owes;
+ assert.equal(owes({paymentState:"AWAITING_PAYMENT"}),true);
+ for(const x of [{},{paymentState:"FEE_NOT_CONFIGURED"},{paymentState:"AWAITING_PAYMENT",paymentDeferred:true},{paymentState:"AWAITING_PAYMENT",visitType:"EMERGENCY"}])assert.equal(owes(x),undefined);
+});
 test("the service's own answer decides; the stored admission is used only when an older service does not say",()=>{
  assert.equal(parseWaitingArrivals({arrivals:[arrival({awaitingTriage:false})]}).rows.length,0,"sent to another point: the stored admission still says AWAITING_TRIAGE");
  const old=x=>{const a=arrival(x);delete a.awaitingTriage;return parseWaitingArrivals({arrivals:[a]}).rows.length;};

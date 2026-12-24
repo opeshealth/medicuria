@@ -1,0 +1,18 @@
+/**
+ * "Mark sent": the purchase order of an approved requisition goes to the supplier (ORDER step of the buying service, right m21:order).
+ * Pure parts, unit tested: the order number and the plain reason of a refusal.
+ */
+/** The order number: the hospital's day and the first eight characters of the requisition, so the same requisition never gets two on one day. */
+export const orderNumber=(itemId:string,today:string)=>`PO-${today.replace(/\D/g,"").slice(0,8)}-${itemId.slice(0,8).toUpperCase()}`;
+/** Refusals of the step, with what to do: the service keeps every rule. */
+export const SENT_REFUSAL:Record<string,[string,string]>={
+ supplier_not_chosen:["No supplier is chosen yet. Choose a quotation first.","Aucun fournisseur n’est encore choisi. Choisissez d’abord un devis."],
+ supplier_not_qualified:["This supplier is not approved. It must be approved first.","Ce fournisseur n’est pas agréé. Il doit d’abord l’être."],
+ quotation_mismatch:["The chosen quotation does not match the amount of this request.","Le devis choisi ne correspond pas au montant de la demande."],
+ requisition_total_mismatch:["The lines do not add up to the amount of the request.","Le total des lignes ne correspond pas au montant de la demande."],
+ budget_not_provisioned:["This cost centre has no budget yet.","Ce centre de coût n’a pas encore de budget."],
+ budget_exceeded:["The budget left is not enough for this order.","Le budget restant ne suffit pas pour cette commande."],
+ governed_code_required:["The buying codes (for example the payment terms) are not filled in. Use the existing buying screen.","Les codes d’achat (par exemple les conditions de paiement) manquent. Utilisez l’écran achats existant."],
+ capability_denied:["Your job does not send orders.","Votre poste n’envoie pas les commandes."],
+ permission_denied:["Your job does not send orders.","Votre poste n’envoie pas les commandes."],
+};

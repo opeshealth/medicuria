@@ -610,8 +610,9 @@ function FollowUpsToday({lang,timeZone,now,again=0}:{lang:Lang;timeZone?:string|
  if(read.phase==="reading"&&!read.data)return <div className={styles.items} data-doctor-followups data-phase="loading"><HomeSkeleton lang={lang} rows={1}/></div>;
  if(read.phase!=="ready"&&read.phase!=="reading")return <div className={styles.items} data-doctor-followups data-phase={read.phase}><NotConnected>{lang==="fr"?"Les suivis n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a aucun.":"Follow-ups could not be read. This does not mean there are none."}</NotConnected></div>;
  return <div className={styles.items} data-doctor-followups data-phase="ready">{rows.length?<ul>{rows.map(r=><li key={r.id}>
-  {href?<Link href={href} className={styles.item} onClick={e=>workspaceNavigationIntent(e,href)}>
+  {href&&!r.patientId?<Link href={href} className={styles.item} onClick={e=>workspaceNavigationIntent(e,href)}><SideItem patient main="—" side={r.reason??noWhy} sideSub={r.at?clock(r.at):undefined}/></Link>
+   :href&&r.patientId?<PatientTaskLink screen="M02-S04" patient={r.patientId} query={{view:"due"}} className={styles.item}>
    <SideItem patient main={r.patientId?patientLabel(who[r.patientId]?{...who[r.patientId],age:null}:undefined,lang):"—"} sub={r.patientId?mrn(r.patientId,lang):undefined}
-    side={r.reason??<><span aria-hidden="true">—</span><span className="visually-hidden">{noWhy}</span></>} sideSub={r.at?clock(r.at):undefined}/></Link>:null}</li>)}</ul>
+    side={r.reason??<><span aria-hidden="true">—</span><span className="visually-hidden">{noWhy}</span></>} sideSub={r.at?clock(r.at):undefined}/></PatientTaskLink>:null}</li>)}</ul>
   :<StateMessage kind="empty" message={lang==="fr"?"Aucun suivi aujourd’hui.":"No follow-up today."}/>}</div>;
 }

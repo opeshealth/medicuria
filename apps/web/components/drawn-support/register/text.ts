@@ -3,7 +3,7 @@ import type {Lang} from "../support-text";
 
 export const R={
  en:{
-  sayWhy:"Say why, in a few words.",noNotice:"No notice yet.",all:"All",search:"Search this list",searchAria:"Search",sort:"Sort",asListed:"As listed",byName:"By name",export:"Export",printList:"Print list",nothing:"Nothing here.",
+  sayWhy:"Say why, in a few words.",moreDetails:"More details",notInHospital:"This patient is not in the hospital list",numberAsWritten:"Number as written on the paper",notWaiting:"This item is not in this list, or it was just finished. Choose it below.",nothingToDo:"Nothing is left for you to do on this record.",noNotice:"No notice yet.",all:"All",search:"Search this list",searchAria:"Search",sort:"Sort",asListed:"As listed",byName:"By name",export:"Export",printList:"Print list",nothing:"Nothing here.",
   state:"State",open:"Open",details:"Details",attachments:"Attachments",history:"History (added to, never edited)",correct:"Correct details",correctWhy:"Reason for the correction",
   print:"Print",attach:"Attach",attachFile:"Attach a file",file:"File",chooseFile:"Choose a file.",reasonNote:"Reason or note",checked:"I have checked this",
   second:"Another person must do this.",save:"Save",confirm:"Confirm",fillIn:"Fill in: ",tickIt:"Tick the confirmation.",
@@ -39,7 +39,7 @@ export const R={
   mandatory:"Required",
  },
  fr:{
-  sayWhy:"Dites pourquoi, en quelques mots.",noNotice:"Aucun avis pour le moment.",all:"Tous",search:"Chercher",searchAria:"Chercher",sort:"Trier",asListed:"Ordre initial",byName:"Par nom",export:"Exporter",printList:"Imprimer la liste",nothing:"Rien ici.",
+  sayWhy:"Dites pourquoi, en quelques mots.",moreDetails:"Plus de détails",notInHospital:"Ce patient n’est pas dans la liste de l’hôpital",numberAsWritten:"Numéro écrit sur le papier",notWaiting:"Cet élément n’est pas dans cette liste, ou il vient d’être terminé. Choisissez-le ci-dessous.",nothingToDo:"Il ne vous reste rien à faire sur ce dossier.",noNotice:"Aucun avis pour le moment.",all:"Tous",search:"Chercher",searchAria:"Chercher",sort:"Trier",asListed:"Ordre initial",byName:"Par nom",export:"Exporter",printList:"Imprimer la liste",nothing:"Rien ici.",
   state:"État",open:"Ouvrir",details:"Détails",attachments:"Pièces jointes",history:"Historique (ajouts seulement)",correct:"Corriger",correctWhy:"Motif de la correction",
   print:"Imprimer",attach:"Joindre",attachFile:"Joindre un fichier",file:"Fichier",chooseFile:"Choisissez un fichier.",reasonNote:"Motif ou note",checked:"J’ai vérifié",
   second:"Une autre personne doit le faire.",save:"Enregistrer",confirm:"Confirmer",fillIn:"Renseignez : ",tickIt:"Cochez la confirmation.",

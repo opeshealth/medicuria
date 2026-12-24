@@ -132,7 +132,7 @@ const intake:Connector={
   return done(await unitStep(u,"SCREEN_REVIEW",{storageCode:u.intakeStorageCode}));
  }},
  // Receive a unit (V1260): the service gives the local unit number and the expiry from the facility's shelf life for the product.
- rights:{create:"m15:intake"},
+ rights:{create:"m15:intake",act:{a1:"m15:screen_review"}},
  create:async(input:Input):Promise<ActResult>=>{
   const collectedAt=dayStart(input.f1),productCode=PRODUCT[str(input.f2)];
   if(!collectedAt||!productCode)return fail("invalid_blood_reference");
@@ -160,7 +160,7 @@ const compat:Connector={
  actFields:(_,step)=>step==="a0"?SECOND_CHECK:[],
  reasonAct:b("releasing a reservation is a step of the unit (it needs a coded reason); the second check is connected.","libérer une réservation est une étape de l’unité (motif codé requis) ; le double contrôle est connecté."),
  // New cross-match: the patient's group and the crossmatch are two laboratory results; each counts only after a second person verifies it.
- rights:{create:"m15:intake"},
+ rights:{create:"m15:intake",act:{a0:["m15:second_check","m15:screen_review"]}},
  create:async(input:Input):Promise<ActResult>=>{
   const patientRef=await patientOf(input.f0),validUntil=dayEnd(input.f5),sampleRef=codeOf(input.f1);
   if(!patientRef)return fail("patient_not_found_exactly");

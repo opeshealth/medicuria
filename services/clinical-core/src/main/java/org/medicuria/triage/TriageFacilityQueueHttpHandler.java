@@ -50,6 +50,13 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
  private volatile TriagePaymentClearance clearance;
  private static final int MAX_CLEARANCE_READS=200;
  public TriageFacilityQueueHttpHandler withPaymentClearance(TriagePaymentClearance paymentClearance){this.clearance=paymentClearance;return this;}
+ /**
+  * Whether this hospital asks for payment before triage (workflow rule triage.payment_before_consultation), the very rule the call reads. While it is
+  * off the queue says NOT_REQUIRED and billing is not asked: a row never waits for a payment the call would not ask for. Unset: asked.
+  */
+ private volatile java.util.function.Predicate<TrustedAccessContext> paymentAsked=a->true;
+ public TriageFacilityQueueHttpHandler askingPaymentWhen(java.util.function.Predicate<TrustedAccessContext> rule){this.paymentAsked=Objects.requireNonNull(rule);return this;}
+ static final TriagePaymentClearance NOT_ASKED=(a,p,c)->new TriagePaymentClearance.Answer("NOT_REQUIRED",true,"rule-off:triage.payment_before_consultation");
  private static void fail(HttpExchange x,int code,String reason,UUID rid)throws IOException{ClinicalResponse.send(x,code,ClinicalResponse.problem(code,reason),rid);}
  /**
   * Where each signed patient stands for the doctor's queue, on the two lists of signed cases, so a screen does not ask one read for each case.
@@ -110,7 +117,7 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    // Each patient is independent (own evidence, own RLS-scoped transaction), so they are read concurrently, within the two limits above.
    // Any failure other than a per-patient denial still fails the whole request closed, as before.
    final UUID fStation=station;final Instant fAfter=after;
-   final TriagePaymentClearance payment=kind==TriageAuthenticatedReadGateway.View.FACILITY_QUEUE||kind==TriageAuthenticatedReadGateway.View.STATION_QUEUE?clearance:null;
+   final TriagePaymentClearance payment=kind==TriageAuthenticatedReadGateway.View.FACILITY_QUEUE||kind==TriageAuthenticatedReadGateway.View.STATION_QUEUE?(clearance==null||paymentAsked.test(actor)?clearance:NOT_ASKED):null;
    final java.util.concurrent.atomic.AtomicInteger reads=new java.util.concurrent.atomic.AtomicInteger(MAX_CLEARANCE_READS);
    final boolean asksStandings=withStandings(kind);
    final java.util.concurrent.atomic.AtomicInteger standingReads=new java.util.concurrent.atomic.AtomicInteger(MAX_STANDING_READS);

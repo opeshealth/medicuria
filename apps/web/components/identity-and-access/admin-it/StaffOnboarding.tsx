@@ -54,6 +54,11 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
  const load=useCallback(async()=>{const r=await loadHrStaff();setHr(r.ok?{phase:"ready",data:r.data}:{phase:phaseOf(r),data:null});},[]);
  useEffect(()=>{void load();},[load]);
  const free=useMemo(()=>hr.data&&st.list?withoutAccount(hr.data.people,hr.data.linked,st.list.accounts):[],[hr.data,st.list]);
+ /** Opened for one person (from their staff file or a notice): that person is already chosen, once; the choice stays theirs to change. */
+ const asked=useRef(false);
+ useEffect(()=>{if(asked.current||!staffId||!free.length)return;asked.current=true;
+  const want=staffId.toLowerCase(),one=free.filter(p=>[p.id,p.staffNumber,p.staffId??""].some(x=>x.toLowerCase()===want));
+  if(one.length===1)setPicked(new Set([one[0].id]));},[free,staffId]);
  const term=q.trim().toLowerCase();
  const shown=free.filter(p=>(!dept||p.departmentCode===dept)&&(!term||[p.givenName,p.familyName,p.staffNumber,p.staffId??"",p.positionTitle].join(" ").toLowerCase().includes(term)));
  const page=shown.slice(0,limit),jobsOf=(p:HrPerson):Choice[]=>chosen[p.id]??[{code:proposedJob(p.positionTitle,st.jobs),head:false}];

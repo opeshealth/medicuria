@@ -1854,7 +1854,7 @@
               "IN_CONSULTATION"
             ],
             "to": "IN_CONSULTATION",
-            "condition": "Only a consultation a colleague started. A reason is required; startedBy becomes the caller and a pause is cleared. Both names are in the audit."
+            "condition": "Only a consultation a colleague started. A reason is required; startedBy becomes the caller and a pause is cleared. Both names are in the audit. The doctor who had started it gets one staff message (outbox event consultation.taken_over, no reason and no patient in it), and the caller becomes the responsible doctor of an outpatient visit that answered to the first doctor, when the caller may assign (encounter.assign)."
           },
           {
             "resource": "consultation ticket",

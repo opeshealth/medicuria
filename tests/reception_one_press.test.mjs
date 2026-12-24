@@ -1,0 +1,108 @@
+// Reception in one press, 24 December 2026: "Save and send" makes the record, the arrival, the link and the way to the cashier; a failure in the
+// middle is finished with one button, without a second record or a second arrival.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {load,mount,settle,press,change,button,serve,h} from "./one_press_harness.mjs";
+const NEW="1f2a6c1e-8b4d-4e2f-9a1b-0c2d3e4f5a6b",POINT="7f2a6c1e-8b4d-4e2f-9a1b-0c2d3e4f5a6b",OTHER="8f2a6c1e-8b4d-4e2f-9a1b-0c2d3e4f5a6b",Q="9f2a6c1e-8b4d-4e2f-9a1b-0c2d3e4f5a6b",A="af2a6c1e-8b4d-4e2f-9a1b-0c2d3e4f5a6b";
+const point=(pointId,nameEn)=>({pointId,nameEn,nameFr:nameEn});
+/** Reception, the registry and the consent service. `fail(name, turn)` says how a call goes wrong: "lost" is done but not answered. */
+function hospital({fail=()=>null,arrivals=[]}={}){
+ const s={calls:[],records:new Map(),arrivals:new Map(arrivals.map(a=>[a.arrivalId,a])),keys:new Map(),consents:new Map(),turns:{}};
+ const once=(key,make)=>{if(!s.keys.has(key))s.keys.set(key,make());return s.keys.get(key);};
+ s.names=()=>s.calls.map(c=>c.name);
+ s.answer=(url,init)=>{
+  const body=init?.body?JSON.parse(init.body):null;
+  const does=(name,work)=>{s.calls.push({name,body});const turn=s.turns[name]=(s.turns[name]??0)+1,wrong=fail(name,turn);if(wrong&&wrong!=="lost")return wrong;const out=work();return wrong==="lost"?{status:502,body:{}}:out;};
+  if(url.endsWith("/registry/proxy/search"))return {body:{items:[]}};
+  if(url.endsWith("/registry/proxy/register"))return does("record",()=>({status:201,body:once(body.commandId,()=>{s.records.set(NEW,body);return {patientId:NEW};})}));
+  if(url.includes("/registry/proxy/attributes/")&&body)return does("detail",()=>({status:201,body:{}}));
+  if(url.includes("/registry/proxy/attributes/"))return {body:{items:[]}};
+  if(url.includes("/registry/proxy/attribute-codes"))return {body:{items:[{codeKind:"CONTACT_TYPE",code:"PHONE",labelEn:"Phone",labelFr:"Téléphone",status:"ACTIVE",active:true}]}};
+  if(url.includes("/registry/proxy/read/"))return {body:{patientId:NEW,legalName:"KNOWN PERSON",dateOfBirth:"1990-01-01",administrativeSex:"female",identityStatus:"VERIFIED"}};
+  if(url.includes("care-consents")&&body)return does("consent",()=>{const key=new Headers(init.headers).get("idempotency-key");s.consents.set(key,body);return {status:201,body:{state:"ACTIVE"}};});
+  if(url.includes("care-consents"))return {body:{required:false,guardianUnderAge:0}};
+  if(url.endsWith("/triage/arrivals/questions"))return {body:{questions:[{questionId:Q,pointId:null,answerKind:"TEXT",active:true,position:1}]}};
+  if(/\/triage\/arrivals\/[0-9a-f-]{36}\/identify$/.test(url))return does("identify",()=>{const a=s.arrivals.get(url.split("/").at(-2));
+   if(a.state!=="AWAITING_IDENTITY")return {status:409,body:{code:"state_conflict"}};if(body.expectedRevision!==a.revision)return {status:409,body:{code:"stale_revision"}};
+   Object.assign(a,{state:"REGISTERED",revision:a.revision+1,patientId:body.patientId,sent:body});return {body:a};});
+  if(url.endsWith("/triage/arrivals")&&body)return does("arrival",()=>({status:201,body:{...once(body.commandId,()=>{const a={arrivalId:A.slice(0,-1)+s.arrivals.size,pointId:body.pointId,queueNumber:12+s.arrivals.size,state:"AWAITING_IDENTITY",revision:1,patientId:null,declaredName:body.name,answers:body.answers??[],channel:"TRIAGE",recordedAt:new Date().toISOString()};s.arrivals.set(a.arrivalId,a);return a;}),created:true}}));
+  if(url.endsWith("/triage/arrivals"))return {body:{arrivals:[...s.arrivals.values()]}};
+  return null;};
+ return s;
+}
+const page=async(s,{view="register",params={},points=[point(POINT,"General")],lang="en"}={})=>{
+ serve(s.answer);const went=[];
+ const {ReceptionPage}=load("apps/web/components/dashboards/office/ReceptionPages.tsx");
+ const ctx={lang,day:{kind:"ready",day:{arrivals:[...s.arrivals.values()],canIdentify:true,canRegister:true,points}},read:async()=>{},points:{kind:"loading"},why:"",dayLine:"",dayWords:"",now:new Date(),timeZone:"Africa/Douala",can:()=>true,href:()=>undefined,
+  appts:{phase:"loading",rows:[],left:null},go:x=>went.push(x),charts:{},params:{get:k=>params[k]??null}};
+ const p=await mount(h(ReceptionPage,{page:view,ctx}));await settle();return Object.assign(p,{went});};
+const fill=async(p,{consent="",why="Fever"}={})=>{const set=(q,v)=>change(p.host.querySelector(q),v);
+ await set("#rx-reg-fn","Person");await set("#rx-reg-gn","New");await set("#rx-reg-dob","01/02/1990");
+ const sex=[...p.host.querySelectorAll("select")].find(x=>[...x.options].some(o=>o.value==="female"));await change(sex,"female");
+ await set("[data-reception-id-type]","NONE");if(consent)await set("[data-reception-consent]",consent);if(why)await set("[data-reception-visit-reason]",why);};
+const send=async p=>{await press(p.host.querySelector("[data-reception-save-send]"));for(let i=0;i<8;i++)await settle();};
+
+test("a new patient: one page and one press make the record, the arrival, the link and the way to the cashier",async()=>{
+ const s=hospital(),p=await page(s);
+ assert.equal(p.host.querySelector("[data-reception-service-point]"),null,"a single consultation is not asked for");
+ assert.equal(p.host.querySelector("[data-reception-payment-intent]").value,"SEND_TO_CASHIER");assert.equal(p.host.querySelector("[data-reception-visit-type]").value,"NEW_PROBLEM");
+ assert.equal(p.host.querySelector("[data-reception-pay-later]"),null,"the reason for paying later shows only when it is chosen");
+ await fill(p,{consent:"given"});await send(p);
+ assert.deepEqual(s.names(),["record","arrival","identify","consent"],p.host.textContent.slice(-900));
+ const a=[...s.arrivals.values()][0];assert.equal(a.patientId,NEW);assert.equal(a.declaredName,"New Person");assert.deepEqual(a.answers,[{questionId:Q,value:"Fever"}]);
+ assert.deepEqual(a.sent,{expectedRevision:1,patientId:NEW,visitType:"NEW_PROBLEM",paymentIntent:"SEND_TO_CASHIER"});
+ assert.match(p.host.textContent,/New Person was sent to the cashier\. Queue number G-012/);
+ assert.equal(p.host.querySelector("#rx-reg-fn").value,"","the form is empty for the next person");assert.equal(p.host.querySelector("[data-reception-visit-reason]").value,"");assert.deepEqual(p.went,[]);
+});
+test("a missing reason is said before anything is recorded; Save only makes no visit",async()=>{
+ const s=hospital(),p=await page(s);await fill(p,{why:""});await send(p);
+ assert.deepEqual(s.names(),[]);assert.match(p.host.textContent,/Write the reason for the visit/);
+ await press(p.host.querySelector("[data-reception-save-patient]"));for(let i=0;i<8;i++)await settle();
+ assert.deepEqual(s.names(),["record"]);assert.match(p.host.textContent,/No visit was opened today/);
+});
+for(const [name,step] of [["the arrival","arrival"],["the link","identify"]])test("the answer about "+name+" is lost: one button finishes, with one record and one arrival",async()=>{
+ const s=hospital({fail:(n,turn)=>n===step&&turn===1?"lost":null}),p=await page(s);await fill(p);await send(p);
+ assert.match(p.host.textContent,/The record is kept\. Still missing: today's visit \(no answer came\)|The record is kept\. Still missing: today's visit/);
+ await press(p.host.querySelector("[data-reception-finish-rest]"));for(let i=0;i<8;i++)await settle();
+ assert.equal(s.calls.filter(c=>c.name==="record").length,1);assert.equal(s.arrivals.size,1,"never a second arrival");
+ assert.equal([...s.arrivals.values()][0].patientId,NEW);assert.match(p.host.textContent,/sent to the cashier/);assert.equal(p.host.querySelector("[data-reception-rest]"),null);
+});
+test("a consent that is not kept never holds back the visit, and is finished with its own key",async()=>{
+ const s=hospital({fail:(n,turn)=>n==="consent"&&turn===1?{status:503,body:{}}:null}),p=await page(s);await fill(p,{consent:"given"});await send(p);
+ assert.equal([...s.arrivals.values()][0].patientId,NEW,"the patient is already on the way");assert.match(p.host.textContent,/Still missing: the consent/);
+ await press(p.host.querySelector("[data-reception-finish-rest]"));for(let i=0;i<8;i++)await settle();
+ assert.equal(s.consents.size,1);assert.equal(s.calls.filter(c=>c.name==="identify").length,1);assert.equal(p.host.querySelector("[data-reception-rest]"),null);
+});
+test("a visit the service refuses is corrected and sent without a second record",async()=>{
+ const s=hospital({fail:(n,turn)=>n==="arrival"&&turn===1?{status:409,body:{code:"point_inactive"}}:null}),p=await page(s,{points:[point(POINT,"General"),point(OTHER,"Children")]});
+ await fill(p);await send(p);await change(p.host.querySelector("[data-reception-service-point]"),OTHER);
+ await press(p.host.querySelector("[data-reception-finish-rest]"));for(let i=0;i<8;i++)await settle();
+ assert.equal(s.calls.filter(c=>c.name==="record").length,1);assert.equal([...s.arrivals.values()][0]?.pointId,OTHER);
+});
+test("a known patient: the visit stands ready and one press sends; an open ticket is never doubled",async()=>{
+ const s=hospital(),p=await page(s,{view:"arrivals",params:{walkin:"1",patient:NEW}});
+ await change(p.host.querySelector("[data-reception-visit-reason]"),"Cough");await press(p.host.querySelector("[data-reception-send-queue]"));for(let i=0;i<8;i++)await settle();
+ assert.deepEqual(s.names(),["arrival","identify"]);assert.equal(p.went.length,1);assert.doesNotMatch(p.went[0],/patient=|name=/);await p.close();
+ const open={...[...s.arrivals.values()][0],paymentState:"AWAITING_PAYMENT",admission:"AWAITING_PAYMENT",queueState:null},t=hospital({arrivals:[open]}),q=await page(t,{view:"arrivals",params:{walkin:"1",patient:NEW}});
+ await change(q.host.querySelector("[data-reception-visit-reason]"),"Cough");await press(q.host.querySelector("[data-reception-send-queue]"));await settle();assert.deepEqual(t.names(),[]);
+});
+for(const lost of [false,true])test("a colleague registered the same person a moment before: one ticket stays"+(lost?", also when the answer to the removal is lost":""),async()=>{
+ const s=hospital(),was=s.answer;s.answer=(url,init)=>{
+  if(url.endsWith("/identify")&&!s.arrivals.has(OTHER)){s.arrivals.set(OTHER,{arrivalId:OTHER,pointId:POINT,queueNumber:3,state:"REGISTERED",revision:2,patientId:NEW,answers:[],channel:"TRIAGE",recordedAt:new Date().toISOString()});return {status:409,body:{code:"already_arrived"}};}
+  if(url.endsWith("/cancel")){const a=s.arrivals.get(url.split("/").at(-2));a.state="CANCELLED";a.revision++;return s.loseCancel&&!s.lost?(s.lost=true,{status:503,body:{}}):{body:a};}
+  return was(url,init);};
+ s.loseCancel=lost;
+ const p=await page(s,{view:"arrivals",params:{walkin:"1",patient:NEW}});await change(p.host.querySelector("[data-reception-visit-reason]"),"Cough");await press(p.host.querySelector("[data-reception-send-queue]"));for(let i=0;i<8;i++)await settle();
+ assert.deepEqual([...s.arrivals.values()].filter(a=>a.state!=="CANCELLED").map(a=>a.queueNumber),[3]);assert.equal(p.went.length,1);
+});
+test("an appointment that names its patient asks no identity question: one press sends",async()=>{
+ const a={arrivalId:A,pointId:POINT,queueNumber:7,state:"AWAITING_IDENTITY",revision:3,patientId:null,appointmentPatientId:NEW,declaredName:"KNOWN PERSON",answers:[],channel:"APPOINTMENT",recordedAt:new Date().toISOString()};
+ const s=hospital({arrivals:[a]}),p=await page(s,{view:"identify",params:{arrival:A}});
+ assert.equal(p.host.querySelector("[data-reception-same]"),null);await press(p.host.querySelector("[data-reception-send-queue]"));for(let i=0;i<4;i++)await settle();
+ assert.deepEqual(s.names(),["identify"]);assert.equal(a.sent.patientId,NEW);assert.equal(a.sent.paymentIntent,"SEND_TO_CASHIER");
+});
+test("paying later belongs to an emergency and needs its reason",async()=>{
+ const s=hospital(),p=await page(s,{lang:"fr"});await fill(p);await change(p.host.querySelector("[data-reception-payment-intent]"),"EMERGENCY_PAY_LATER");
+ assert.equal(p.host.querySelector("[data-reception-visit-type]").value,"EMERGENCY");await send(p);assert.deepEqual(s.names(),[]);assert.match(p.host.textContent,/Enregistrer et envoyer/);
+ await change(p.host.querySelector("[data-reception-pay-later]"),"Accident");await send(p);assert.equal([...s.arrivals.values()][0].sent.payLaterReason,"Accident");assert.match(p.host.textContent,/file du triage/);
+});

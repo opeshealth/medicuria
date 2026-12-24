@@ -252,7 +252,7 @@ paths:
       tags: [Orders]
       operationId: approveOrder
       summary: Independent clinical check (m26:order_approve)
-      description: The approver must not be the prescriber (403 `approver_must_be_independent`). Requires a fresh allergy snapshot that the order's excluded allergens cover; otherwise 422 `allergy_reconciliation_required` / `allergen_not_excluded`. Approving an amendment supersedes the previous order atomically and holds its undelivered meals.
+      description: The approver must not be the prescriber (403 `approver_must_be_independent`). Requires a fresh allergy snapshot that the order's excluded allergens cover; otherwise 422 `allergy_reconciliation_required` (`details` says ALLERGY_UNKNOWN or ALLERGY_OUTDATED; an unread list is never taken as no allergy) / `allergen_not_excluded` (`details` holds every recorded allergen code the order does not exclude, so that the screen names the allergy in words). Approving an amendment supersedes the previous order atomically and holds its undelivered meals.
       parameters: [{$ref: '#/components/parameters/OrderId'}, {$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Transition'}}}}
       responses: &orderTransitionResponses
@@ -666,7 +666,7 @@ components:
       required: [error, details]
       properties:
         error: {type: string, description: Stable machine code; never contains patient data.}
-        details: {type: array, items: {type: string}, description: 'Safety codes such as ALLERGY_OUTDATED, FASTING_ACTIVE, DIET_REVOKED.'}
+        details: {type: array, items: {type: string}, description: 'Safety codes such as ALLERGY_OUTDATED, FASTING_ACTIVE, DIET_REVOKED; for allergen_not_excluded the codes of the recorded allergens the order leaves in.'}
     Code: {type: string, pattern: '^[A-Z0-9_]{2,40}$'}
     DietCategory: {type: string, enum: [REGULAR, DIABETIC, RENAL, CARDIAC, LOW_SODIUM, HIGH_PROTEIN, CLEAR_LIQUID, FULL_LIQUID, PUREED, NIL_BY_MOUTH]}
     Texture: {type: string, enum: [NORMAL, SOFT_BITE_SIZED, MINCED_MOIST, PUREED, LIQUIDISED, NONE]}

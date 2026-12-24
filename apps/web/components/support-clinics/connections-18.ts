@@ -4,7 +4,8 @@
  * service call yet has no entry: the screen then says "Not connected" with the reason written here. No row or value is invented.
  */
 import {patientNumber,shownPatientNumber} from "../../lib/registry/patient-number.mjs";
-import {call as nutrition,parseCodes,wardDietRequest,type AwaitingMeal,type Incident,type Order,type Page,type Batch,type Tray,type WorklistRow,type AuditEvent,type Result as NResult} from "../../lib/nutrition/client";
+import {call as nutrition,dietProblem,validCodes,wardDietRequest,type AwaitingMeal,type Incident,type Order,type Page,type Batch,type Tray,type WorklistRow,type AuditEvent,type Result as NResult} from "../../lib/nutrition/client";
+import {allergyWords,codesOfWords,excludedOf,recordedAllergies,type Recorded} from "../../lib/nutrition/allergens";
 import {call as analytics,type Result as AResult} from "../../lib/analytics/client";
 import {api as specialty,sessionMarker,type CommandAttempt,type Config as SpecConfig,type Row as SpecRow} from "../../lib/specialty/client";
 import {bff} from "../../lib/clinical-bff";
@@ -15,7 +16,7 @@ import {closingStop,episodeLines,offlineFirst,plannedVisits,visitLabel,wristband
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {bi} from "./register/text";
 import {codeWords,day,fail,failed,hhmm,http,itemsOf,short,str} from "./register/http";
-import type {ActResult,Both,Conn,Conns,FieldDef,ListResult,LogLine,Row} from "./register/types";
+import type {ActResult,Both,Conn,Conns,Env,FieldDef,ListResult,LogLine,Row,Values} from "./register/types";
 
 const b=(en:string,fr:string):Both=>[en,fr];
 const link=(id:string)=>{try{return screenPath(id);}catch{return undefined;}};
@@ -26,13 +27,16 @@ function nFail(r:Extract<NResult<unknown>,{ok:false}>|Extract<AResult<unknown>,{
  if(r.kind==="notconfigured"||(r.status===503&&/not_authorized|not_enabled|gate/.test(code)))return {ok:false,phase:"off"};
  return {ok:false,phase:"unavailable"};
 }
-const act=(r:NResult<unknown>|AResult<unknown>):ActResult=>r.ok?{ok:true}:{ok:false,status:r.status,error:r.code||"request_failed"};
+const act=(r:NResult<unknown>|AResult<unknown>):ActResult=>r.ok?{ok:true}:{ok:false,status:r.status,error:r.code||"request_failed",...("details" in r&&r.details?.length?{details:r.details}:{})};
 /** A refusal decided before anything is sent (a choice that is no longer offered, a missing value). Nothing reaches the service. */
 const bad=(error:string):ActResult=>({ok:false,status:400,error});
 /** A second command of the same step (for example dispatch before deliver) gets its own key, derived from the step's key: a retry after a lost
  * reply sends the same two keys again, so the service replays both and nothing is done twice. */
 const sub=(key:string,n:number)=>key.slice(0,-1)+((parseInt(key.slice(-1),16)+n)%16).toString(16);
 const fd=(k:string,en:string,fr:string,type:FieldDef["type"],req=true,opts:readonly (readonly [string,string])[]=[]):FieldDef=>({k,en,fr,type,opts,req});
+/** The same field with its usual answer already written (free to change), or put behind "More details". */
+const usual=(f:FieldDef,init:FieldDef["init"]):FieldDef=>({...f,init});
+const later=(f:FieldDef):FieldDef=>({...f,later:true});
 /** The service's own codes as choices, shown as words; back() turns the chosen words into the code again. */
 const words=(codes:readonly string[])=>codes.map(c=>[codeWords(c),codeWords(c)] as const);
 const back=(v:string|undefined,codes:readonly string[])=>codes.find(c=>codeWords(c)===v)??"";
@@ -57,11 +61,20 @@ const BATCH_STATE:Record<string,string>={DRAFT:"NEW",RELEASED:"PROGRESS",PREPARE
 const TRAY_STATE:Record<string,string>={LOADED:"NEW",IN_TRANSIT:"NEW",DELIVERED:"DONE",ACKNOWLEDGED:"DONE",EXCEPTION:"ALERT",RETURNED:"REJECTED"};
 const INC_STATE:Record<string,string>={OPEN:"OPEN",ESCALATED:"ALERT",RESOLVED:"DONE"};
 
-async function nutList<T>(path:string,query:Record<string,string|number>,map:(x:T)=>Row,signal?:AbortSignal):Promise<ListResult>{
- const r=await nutrition<Page<T>|T[]>("GET",path,{query,signal});
- if(!r.ok)return nFail(r);
- const items=Array.isArray(r.data)?r.data:r.data?.items;
- return Array.isArray(items)?{ok:true,rows:items.map(map)}:{ok:false,phase:"unavailable"};
+/** A list of the nutrition service, a hundred lines at a time; the total is the service's own. */
+async function nutList<T>(path:string,query:Record<string,string|number>,map:(x:T)=>Row,{signal,more=1}:Env):Promise<ListResult>{
+ const rows:Row[]=[],seen=new Set<string>();let total=0;
+ for(let page=0;page<more;page++){
+  const r=await nutrition<Page<T>|T[]>("GET",path,{query:{...query,page},signal});
+  if(!r.ok)return nFail(r);
+  const items=Array.isArray(r.data)?r.data:r.data?.items;
+  if(!Array.isArray(items))return {ok:false,phase:"unavailable"};
+  // A line that moved to the next page meanwhile is shown once.
+  for(const x of items.map(map))if(!seen.has(x.id)){seen.add(x.id);rows.push(x);}
+  total=Array.isArray(r.data)?items.length:r.data.total;
+  if(!((page+1)*100<total))return {ok:true,rows};
+ }
+ return {ok:true,rows,cut:"more",total};
 }
 const patients:Conn={
  why:NUT_WHY,actWhy:b("Fasting sent by the clinical record is changed in the clinical record; only a ward entry is updated here.","Le jeûne transmis par le dossier clinique se modifie dans le dossier clinique ; seule une saisie du service se modifie ici."),
@@ -97,10 +110,10 @@ const patients:Conn={
   /** Discharged: close the diet record with its reason. */
   a1:async(row,v,key)=>trim(v.why)?act(await nutrition("POST","patients/"+encodeURIComponent(row.id)+"/diet-closure",{key,body:{reason:trim(v.why)}})):bad("reason_required"),
  },
- list:({signal})=>nutList<WorklistRow>("worklist",{sort:"ward",dir:"asc",page:0,size:100},w=>(fastRaw.set(w.patientRef,w),{
+ list:env=>nutList<WorklistRow>("worklist",{sort:"ward",dir:"asc",page:0,size:100},w=>(fastRaw.set(w.patientRef,w),{
   id:w.patientRef,patientRef:w.patientRef,ref:w.bedCode?w.wardCode+" "+w.bedCode:shownPatientNumber(w.patientRef),state:w.hasException?"ALERT":"ACTIVE",urgent:w.hasException,at:w.mealUpdatedAt??undefined,
   values:{f0:w.patientLabel||"",f1:[w.wardCode,w.bedCode].filter(Boolean).join(" "),f2:dietNow(w),
-   f3:[...(w.restrictions??[]),...(w.excludedAllergens??[])].map(codeWords).join(", "),f4:w.fastingReason?"Yes":"No"}}),signal),
+   f3:[...(w.restrictions??[]),...(w.excludedAllergens??[])].map(codeWords).join(", "),f4:w.fastingReason?"Yes":"No"}}),env),
 };
 /** The approved diet, and beside it what the ward wrote on the stay while no order answers it. */
 function dietNow(w:WorklistRow):string{
@@ -119,15 +132,37 @@ const DIETS=["REGULAR","DIABETIC","RENAL","CARDIAC","LOW_SODIUM","HIGH_PROTEIN",
 const TEXTURES=["NORMAL","SOFT_BITE_SIZED","MINCED_MOIST","PUREED","LIQUIDISED","NONE"] as const;
 /** The admitted patients the nutrition service knows (its worklist), by the label shown in a choice. */
 const wardPatients=new Map<string,WorklistRow>();
+let wardRead=false;
+const dayShown=(v:string)=>day(v).split("-").reverse().join("/");
 const wLabel=(w:WorklistRow)=>[w.patientLabel,[w.wardCode,w.bedCode].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
 async function worklistChoices(signal?:AbortSignal){
- const r=await nutrition<Page<WorklistRow>|WorklistRow[]>("GET","worklist",{query:{sort:"ward",dir:"asc",page:0,size:100},signal});
- if(!r.ok)return null;
- const rows=Array.isArray(r.data)?r.data:r.data?.items??[];
- wardPatients.clear();for(const w of rows)wardPatients.set(wLabel(w),w);
+ const rows:WorklistRow[]=[];
+ // Every admitted patient can be chosen, not only the first hundred.
+ for(let page=0;page<50;page++){
+  const r=await nutrition<Page<WorklistRow>|WorklistRow[]>("GET","worklist",{query:{sort:"ward",dir:"asc",page,size:100},signal});
+  if(!r.ok){wardPatients.clear();wardRead=false;return null;}
+  const part=Array.isArray(r.data)?r.data:r.data?.items??[];
+  rows.push(...part);
+  if(Array.isArray(r.data)||!part.length||rows.length>=(r.data?.total??0))break;
+ }
+ wardRead=true;
+ // Two patients who would read the same in the list are told apart by their number, so that one is never taken for the other.
+ const same=new Map<string,number>();for(const w of rows)same.set(wLabel(w),(same.get(wLabel(w))??0)+1);
+ wardPatients.clear();for(const w of rows)wardPatients.set((same.get(wLabel(w))??0)>1?wLabel(w)+" · "+shownPatientNumber(w.patientRef):wLabel(w),w);
  return [...wardPatients.keys()].map(x=>[x,x] as const);
 }
+/** The choice of one patient in the forms above, when a link names that patient (the home's "No diet order"). */
+const forPatient=(about:string):Record<string,string>=>{const at=[...wardPatients].find(([,w])=>w.patientRef===about);return at?{f0:at[0]}:{};};
 const orderRaw=new Map<string,Order>();
+/** The meals of a diet, ticked. Nothing by mouth has none. */
+const MEALS=["BREAKFAST","LUNCH","DINNER","SNACK"] as const;
+const mealTicks=(init="BREAKFAST,LUNCH,DINNER"):FieldDef=>({...fd("meals","Meals","Repas","ticks",false,[["Breakfast","Petit-déjeuner"],["Lunch","Déjeuner"],["Dinner","Dîner"],["Snack","Collation"]]),vals:MEALS,init});
+const mealsOf=(diet:string,ticked:string|undefined)=>diet==="NIL_BY_MOUTH"?[]:MEALS.filter(m=>(ticked??"").split(",").includes(m));
+/** The allergies the approval is checked against, read again for one patient. Null: they could not be read. */
+async function allergiesOf(patient:string,signal?:AbortSignal):Promise<Recorded|null>{
+ const r=await nutrition<unknown>("GET","worklist/"+encodeURIComponent(patient),{signal});
+ return r.ok?recordedAllergies(r.data):null;
+}
 const orders:Conn={
  why:NUT_WHY,link:link("M26-S02"),
  /** The prescriber is the person signed in: the service records them, so the form does not ask. A new order gets a new instruction
@@ -139,24 +174,45 @@ const orders:Conn={
    fd("f0","Patient record","Dossier","select",true,who),
    fd("f1","Diet","Régime","select",true,words(DIETS)),
    fd("f2","Texture","Texture","select",true,words(TEXTURES)),
-   fd("f3","Restrictions","Restrictions","area",false),
-   fd("f4","From","À partir du","date",true),
-   fd("meals","Meals (codes: BREAKFAST, LUNCH, DINNER, SNACK)","Repas (codes : BREAKFAST, LUNCH, DINNER, SNACK)","text",true),
-   fd("allergens","Allergens to exclude (codes separated by commas)","Allergènes à exclure (codes séparés par des virgules)","text",false),
+   fd("f3","Restrictions (in words, separated by commas)","Restrictions (en mots, séparées par des virgules)","area",false),
+   usual(fd("f4","From","À partir du","date",true),()=>facilityToday()),
+   mealTicks(),
+   fd("allergens","Other foods to leave out (in words, separated by commas)","Autres aliments à exclure (en mots, séparés par des virgules)","text",false),
   ];
  },
  create:async(v,key)=>{
   const w=wardPatients.get(v.f0??"");
   if(!w)return bad("patient_required");
-  const diet=back(v.f1,DIETS),texture=back(v.f2,TEXTURES),meals=parseCodes(v.meals??""),from=instant(v.f4);
-  if(!diet||!texture||!meals.length||!from)return bad("invalid_order");
-  return act(await nutrition("POST","orders",{key,body:{patientRef:w.patientRef,clinicalOrderRef:sub(key,1),diet,texture,restrictions:parseCodes(v.f3??""),
-   excludedAllergens:parseCodes(v.allergens??""),mealTiming:meals,effectiveFrom:from}}));
+  const diet=back(v.f1,DIETS),texture=back(v.f2,TEXTURES),meals=mealsOf(diet,v.meals),from=instant(v.f4),restrictions=codesOfWords(v.f3??"");
+  if(!diet||!texture||!from)return bad("invalid_order");
+  const problem=dietProblem(diet,texture,meals,restrictions);
+  if(problem)return bad(problem);
+  // Every recorded allergy is left out, whatever was typed: the list shown above the form.
+  const excludedAllergens=excludedOf(recordedAllergies(w),codesOfWords(v.allergens??""));
+  if(!validCodes(restrictions,20)||!validCodes(excludedAllergens,64))return bad("malformed_request");
+  return act(await nutrition("POST","orders",{key,body:{patientRef:w.patientRef,clinicalOrderRef:sub(key,1),diet,texture,restrictions,
+   excludedAllergens,mealTiming:meals,effectiveFrom:from}}));
  },
- actFields:{a1:[fd("diet","Diet","Régime","select",true,words(DIETS)),fd("texture","Texture","Texture","select",true,words(TEXTURES))]},
+ /** The recorded allergies of the chosen patient, or plainly that they are not known. */
+ createAbout:(v,lang)=>{
+  if(!wardRead)return allergyWords(null,lang,dayShown);
+  const w=wardPatients.get(v.f0??"");
+  return w?allergyWords(recordedAllergies(w),lang,dayShown):null;
+ },
+ createFor:about=>forPatient(about),
+ /** Approve and change both show the recorded allergies first; the change starts from the present diet. */
+ actCheck:{
+  a0:async(row,lang,{signal})=>allergyWords(row.patientRef?await allergiesOf(row.patientRef,signal):null,lang,dayShown),
+  a1:async(row,lang,{signal})=>{
+   const o=orderRaw.get(row.id);
+   return {...allergyWords(row.patientRef?await allergiesOf(row.patientRef,signal):null,lang,dayShown),fields:[
+    usual(fd("diet","Diet","Régime","select",true,words(DIETS)),o?codeWords(o.dietCategory):""),
+    usual(fd("texture","Texture","Texture","select",true,words(TEXTURES)),o?codeWords(o.texture):""),mealTicks(o?.mealTiming.join(",")||undefined)]};
+  },
+ },
  actWhy:b("A diet order needs the patient, a coded diet and texture and the meal times; the order form of the nutrition workbench holds them.","Une prescription de régime demande le patient, un régime et une texture codés et les repas ; le formulaire du poste nutrition les contient."),
- list:({signal})=>nutList<Order>("orders",{page:0,size:100},o=>{orderRaw.set(o.id,o);return {id:o.id,ref:o.id.slice(0,8).toUpperCase(),patientRef:o.patientRef,state:ORDER_STATE[o.status]??"PENDING",version:o.version,at:o.updatedAt,
-  values:{f0:"",f1:codeWords(o.dietCategory),f2:codeWords(o.texture),f3:[...o.restrictions,...o.excludedAllergens].map(codeWords).join(", "),f4:day(o.effectiveFrom),f5:short(o.prescriberId)}};},signal),
+ list:env=>nutList<Order>("orders",{page:0,size:100},o=>{orderRaw.set(o.id,o);return {id:o.id,ref:o.id.slice(0,8).toUpperCase(),patientRef:o.patientRef,state:ORDER_STATE[o.status]??"PENDING",version:o.version,at:o.updatedAt,
+  values:{f0:"",f1:codeWords(o.dietCategory),f2:codeWords(o.texture),f3:[...o.restrictions,...o.excludedAllergens].map(codeWords).join(", "),f4:day(o.effectiveFrom),f5:short(o.prescriberId)}};},env),
  history:(row,{signal})=>history(`orders/${row.id}/history`,row,signal),
  acts:{
   a0:async(row,v,key)=>act(await nutrition("POST",`orders/${row.id}/approve`,{body:{expectedVersion:row.version},key})),
@@ -166,23 +222,29 @@ const orders:Conn={
    if(!o)return bad("stale_version");
    const diet=back(v.diet,DIETS),texture=back(v.texture,TEXTURES);
    if(!diet||!texture)return bad("invalid_order");
+   const mealTiming=mealsOf(diet,v.meals),problem=dietProblem(diet,texture,mealTiming,o.restrictions);
+   if(problem)return bad(problem);
+   // An allergy recorded since the first order is left out of the changed one too. Without a reading nothing is sent.
+   const known=await allergiesOf(o.patientRef);
+   if(!known)return bad("allergies_not_read");
    return act(await nutrition("POST",`orders/${row.id}/amend`,{key,body:{expectedVersion:row.version,reason:v.why,content:{patientRef:o.patientRef,clinicalOrderRef:o.clinicalOrderRef,
-    diet,texture,restrictions:o.restrictions,excludedAllergens:o.excludedAllergens,mealTiming:o.mealTiming,...(o.specialInstructions?{specialInstructions:o.specialInstructions}:{}),
+    diet,texture,restrictions:o.restrictions,excludedAllergens:excludedOf(known,o.excludedAllergens),mealTiming,...(o.specialInstructions?{specialInstructions:o.specialInstructions}:{}),
     effectiveFrom:o.effectiveFrom,...(o.effectiveTo?{effectiveTo:o.effectiveTo}:{})}}}));
   },
   a2:async(row,v,key)=>act(await nutrition("POST",`orders/${row.id}/cancel`,{body:{expectedVersion:row.version,reason:v.why},key})),
  },
 };
 const production:Conn={
+ quick:["a1","a3"],
  why:NUT_WHY,link:link("M26-S03"),
  actWhy:b("A meal plan is made for a ward, a date and a cut-off time in the nutrition workbench.","Un plan de repas se fait par service, date et heure limite dans le poste nutrition."),
- list:({signal})=>nutList<Batch>("batches",{page:0,size:100},x=>({id:x.id,ref:x.wardCode+" "+x.mealDate,state:BATCH_STATE[x.status]??"NEW",version:x.version,at:x.updatedAt,
-  values:{f0:codeWords(x.mealType),f1:x.wardCode,f2:String(Object.values(x.portions??{}).reduce((a,n)=>a+Number(n||0),0)),f3:Object.entries(x.portions??{}).map(([k,n])=>codeWords(k)+" "+n).join(", "),f4:hhmm(x.cutoffAt)}}),signal),
+ list:env=>nutList<Batch>("batches",{page:0,size:100},x=>({id:x.id,ref:x.wardCode+" "+x.mealDate,state:BATCH_STATE[x.status]??"NEW",version:x.version,at:x.updatedAt,
+  values:{f0:codeWords(x.mealType),f1:x.wardCode,f2:String(Object.values(x.portions??{}).reduce((a,n)=>a+Number(n||0),0)),f3:Object.entries(x.portions??{}).map(([k,n])=>codeWords(k)+" "+n).join(", "),f4:hhmm(x.cutoffAt)}}),env),
  /** Portions and special diets are counted by the service from the approved orders of the ward; the plan names the meal, ward, day and cut-off. */
  createFields:async()=>[
   fd("f0","Meal","Repas","select",true,[["Breakfast","Petit-déjeuner"],["Lunch","Déjeuner"],["Dinner","Dîner"]]),
   fd("f1","Ward","Service","text",true),
-  fd("date","Meal date","Date du repas","date",true),
+  usual(fd("date","Meal date","Date du repas","date",true),facilityToday),
   fd("f4","Cut-off","Heure limite","time",true),
  ],
  create:async(v,key)=>{
@@ -203,23 +265,29 @@ const INC_TYPES=["DIET_MISMATCH","ALLERGEN_RISK","MISSING_TRAY","LATE","REFUSED"
 const SEVERITIES=["LOW","MEDIUM","HIGH","CRITICAL"] as const;
 const trayRaw=new Map<string,Tray>();
 /** Meals allowed to leave the kitchen that have no tray yet, by the words shown in the choice. */
-const mealPick=new Map<string,string>();
+const mealPick=new Map<string,string>(),mealOf=new Map<string,string>();
 const delivery:Conn={
  why:NUT_WHY,link:link("M26-S04"),
  actWhy:b("Delivery is confirmed at the bedside by scanning the patient's wristband; the delivery screen of the nutrition workbench does that.","La livraison se confirme au lit en lisant le bracelet du patient ; l'écran de livraison du poste nutrition le fait."),
- list:({signal})=>nutList<Tray>("trays",{page:0,size:100},t=>{trayRaw.set(t.id,t);return {id:t.id,ref:t.trayCode,patientRef:t.patientLabel?undefined:t.patientRef,state:TRAY_STATE[t.status]??"NEW",version:t.version,urgent:t.status==="EXCEPTION",at:t.updatedAt,
-  values:{f0:t.patientLabel||"",f1:codeWords(t.mealType),f2:[codeWords(t.dietCategory),t.texture&&t.texture!=="NONE"?codeWords(t.texture):""].filter(Boolean).join(", "),f3:hhmm(t.deliveredAt??"")}};},signal),
+ list:env=>nutList<Tray>("trays",{page:0,size:100},t=>{trayRaw.set(t.id,t);return {id:t.id,ref:t.trayCode,patientRef:t.patientLabel?undefined:t.patientRef,state:TRAY_STATE[t.status]??"NEW",version:t.version,urgent:t.status==="EXCEPTION",at:t.updatedAt,
+  values:{f0:t.patientLabel||"",f1:codeWords(t.mealType),f2:[codeWords(t.dietCategory),t.texture&&t.texture!=="NONE"?codeWords(t.texture):""].filter(Boolean).join(", "),f3:hhmm(t.deliveredAt??"")}};},env),
  createFields:async()=>{
   const r=await nutrition<Page<AwaitingMeal>|AwaitingMeal[]>("GET","trays/awaiting");
   if(!r.ok)return null;
-  mealPick.clear();
-  for(const m of Array.isArray(r.data)?r.data:r.data?.items??[])mealPick.set([m.patientLabel,m.wardCode+" "+m.bedCode,codeWords(m.mealType),codeWords(m.dietCategory)].filter(Boolean).join(" · "),m.id);
+  mealPick.clear();mealOf.clear();
+  for(const m of Array.isArray(r.data)?r.data:r.data?.items??[]){
+   const text=[m.patientLabel,m.wardCode+" "+m.bedCode,codeWords(m.mealType),codeWords(m.dietCategory)].filter(Boolean).join(" · ");
+   mealPick.set(text,m.id);mealOf.set(m.patientRef,text);
+  }
   return [fd("meal","Meal to put on a tray","Repas à mettre sur un plateau","select",true,[...mealPick.keys()].map(x=>[x,x] as const)),fd("tray","Tray code","Code du plateau","text",true)];
  },
  create:async(v,key)=>{
   const meal=mealPick.get(v.meal??"");
   return meal?act(await nutrition("POST","trays",{key,body:{mealServiceId:meal,trayCode:upper(v.tray)}})):bad("meal_not_awaiting");
  },
+ /** A patient of the home's list: the stopped tray that waits for its replacement, or else the meal that has no tray yet. */
+ rowFor:(about,rows)=>rows.find(r=>r.state==="ALERT"&&trayRaw.get(r.id)?.patientRef===about),
+ createFor:(about):Values=>{const meal=mealOf.get(about);return meal?{meal}:{};},
  /** The incident already says what was wrong; a replacement keeps no second reason. */
  noReason:["a3"],
  actFields:{
@@ -276,8 +344,8 @@ const SUBST_STATE:Record<string,string>={PROPOSED:"PENDING",APPROVED:"OK",REJECT
 const subst:Conn={
  why:b("The nutrition service did not give the meal substitutions.","Le service de nutrition n'a pas fourni les remplacements de repas."),
  actWhy:b("A substitution is proposed from the meal batch in the nutrition workbench, where the planned meal is chosen.","Un remplacement se propose depuis le lot de repas du poste nutrition, où le repas prévu est choisi."),link:link("M26-S03"),
- list:({signal})=>nutList<Subst>("substitutions",{page:0,size:100},x=>({id:x.id,ref:x.id.slice(0,8).toUpperCase(),patientRef:x.patient_ref,state:SUBST_STATE[x.status]??"PENDING",version:x.version,at:x.created_at,
-  values:{f0:[x.ward_code,x.bed_code].filter(Boolean).join(" / "),f1:[codeWords(x.meal_type??""),codeWords(x.original_item_code)].filter(Boolean).join(": "),f2:codeWords(x.substitute_item_code),f3:codeWords(x.reason_code)}}),signal),
+ list:env=>nutList<Subst>("substitutions",{page:0,size:100},x=>({id:x.id,ref:x.id.slice(0,8).toUpperCase(),patientRef:x.patient_ref,state:SUBST_STATE[x.status]??"PENDING",version:x.version,at:x.created_at,
+  values:{f0:[x.ward_code,x.bed_code].filter(Boolean).join(" / "),f1:[codeWords(x.meal_type??""),codeWords(x.original_item_code)].filter(Boolean).join(": "),f2:codeWords(x.substitute_item_code),f3:codeWords(x.reason_code)}}),env),
  createFields:async env=>{
   const meals=await plannedMeals(env.signal);
   if(!meals)return null;
@@ -308,8 +376,8 @@ const subst:Conn={
 const kincident:Conn={
  why:NUT_WHY,link:link("M26-S04"),
  actWhy:b("Escalating needs the role it goes to, chosen in the delivery screen of the nutrition workbench; reporting an incident starts from a tray there.","Signaler plus haut demande le rôle destinataire, choisi dans l'écran de livraison du poste nutrition ; un incident se déclare depuis un plateau.") ,
- list:({signal})=>nutList<Incident>("incidents",{page:0,size:100},i=>({id:i.id,ref:i.id.slice(0,8).toUpperCase(),state:INC_STATE[i.status]??"OPEN",version:i.version,urgent:i.status==="ESCALATED",at:i.createdAt,
-  values:{f0:i.description,f1:codeWords(i.severity),f2:short(i.mealServiceId)}}),signal),
+ list:env=>nutList<Incident>("incidents",{page:0,size:100},i=>({id:i.id,ref:i.id.slice(0,8).toUpperCase(),state:INC_STATE[i.status]??"OPEN",version:i.version,urgent:i.status==="ESCALATED",at:i.createdAt,
+  values:{f0:i.description,f1:codeWords(i.severity),f2:short(i.mealServiceId)}}),env),
  /** An incident is reported on a tray (the service links it to the tray's meal and stops the tray); the trays still in play are the choices. */
  createFields:async env=>{
   const r=await nutrition<Page<Tray>|Tray[]>("GET","trays",{query:{page:0,size:100},signal:env.signal});
@@ -422,6 +490,9 @@ const commissioning:Conn={
  },
 };
 const work:Conn={
+ quick:["a2","a5"],
+ /** On work in progress the button closes the fault: findings and inspection in one form, one press. Waiting for parts stays beside it. */
+ main:["a0","a3"],
  why:OPS_WHY,actWhy:OPS_ACT,link:link("M23-S03"),
  list:opsList(all=>all.filter(i=>i.recordType==="WORK_ORDER").map(i=>({id:i.id,ref:i.id.slice(0,8).toUpperCase(),state:WORK_STATE[i.status]??"NEW",version:i.version,urgent:F(i,"severity")==="CRITICAL"||i.status==="WORK_ESCALATED",
   values:{f0:assetName(all,F(i,"assetRef"))||F(i,"title"),f1:F(i,"description")||F(i,"title"),f2:codeWords(F(i,"severity")),f3:short(F(i,"technicianRef")),f4:day(F(i,"dueAt"))}}))),
@@ -433,8 +504,8 @@ const work:Conn={
    fd("f0","Asset","Équipement","select",true,assetsIn),
    fd("f1","Fault","Panne","area",true),
    fd("f2","Severity","Gravité","select",true,[["Low","Faible"],["High","Élevée"],["Unsafe","Dangereux"]]),
-   techs?fd("f3","Technician","Technicien","select",false,techs):fd("f3","Technician","Technicien","text",false),
-   fd("f4","Due","Échéance","date",true),
+   usual(fd("f4","Due","Échéance","date",true),facilityToday),
+   later(techs?fd("f3","Technician","Technicien","select",false,techs):fd("f3","Technician","Technicien","text",false)),
   ];
  },
  create:async(v,key)=>{
@@ -443,9 +514,13 @@ const work:Conn={
   return opsPost("items",{recordType:"WORK_ORDER",fields:{...clean({title:(F(a,"title")+": "+trim(v.f1)).slice(0,160),assetRef:a.id,description:v.f1,severity:WORK_SEVERITY[v.f2??""],
    technicianRef:staffPick.get(v.f3??"")}),dueAt:instant(v.f4)}},key);
  },
- actCheck:{a0:async(row,lang)=>{
+ actCheck:{a3:async row=>{const i=opsItem(row.id);return {fields:[usual(fd("ref",REF[0],REF[1],"text",true),i?F(i,"inspectionRef"):"")],notes:[]};},
+  a0:async(row,lang)=>{
   const a=opsItem(row.id)&&opsItem(F(opsItem(row.id)!,"assetRef"));
-  return {notes:a&&offlineFirst(a.status)?[lang==="fr"?"L'équipement sera retiré du service pendant la réparation.":"The equipment is taken out of service during the repair."]:[]};
+  // A fault reported without a technician is given to one here; before, the step was refused and the person sent back.
+  const techs=opsItem(row.id)&&!F(opsItem(row.id)!,"technicianRef")?await staffChoices():null;
+  return {fields:techs?.length?[fd("tech","Technician","Technicien","select",true,techs)]:[],
+   notes:a&&offlineFirst(a.status)?[lang==="fr"?"L'équipement sera retiré du service pendant la réparation.":"The equipment is taken out of service during the repair."]:[]};
  }},
  acts:{
   /** A draft is opened against its asset, then given to its technician: two commands of one step. */
@@ -453,7 +528,8 @@ const work:Conn={
    const i=opsItem(row.id);
    if(!i)return bad("stale_version");
    let version=row.version??i.version;
-   if(!F(i,"technicianRef"))return bad("technician_required");
+   const technician=F(i,"technicianRef")||staffPick.get(v.tech??"");
+   if(!technician)return bad("technician_required");
    // The service opens work only on a machine out of use, so nobody treats a patient with it meanwhile.
    const asset=opsItem(F(i,"assetRef"));
    if(asset&&offlineFirst(asset.status)){
@@ -465,7 +541,7 @@ const work:Conn={
     if(!r.ok)return fail(r);
     version=Number(r.data?.version??version+1);
    }
-   return move({...row,version},"ASSIGN_WORK",{technicianRef:F(i,"technicianRef")},key);
+   return move({...row,version},"ASSIGN_WORK",{technicianRef:technician},key);
   },
   a1:async(row,v,key)=>move(row,"HOLD_FOR_PARTS",{stepReason:trim(v.why).slice(0,500)},key),
   a2:async(row,v,key)=>move(row,"PARTS_ARRIVED",{},key),
@@ -474,7 +550,6 @@ const work:Conn={
   a4:async(row,v,key)=>move(row,"ESCALATE_WORK",{stepReason:trim(v.why).slice(0,500)},key),
   a5:async(row,v,key)=>move(row,"RESUME_WORK",{},key),
  },
- actFields:{a3:[fd("ref",REF[0],REF[1],"text",true)]},
 };
 const execution:Conn={
  why:OPS_WHY,actWhy:OPS_ACT,link:link("M23-S04"),
@@ -501,7 +576,11 @@ const execution:Conn={
  /** Signing is the independent verification: a person other than the technician, against a calibration the service holds as safe. */
  acts:{a0:async(row,v,key)=>move(row,"VERIFY_WORK",{workOrderRef:row.id},key)},
 };
+/** The latest repair of an asset that a second person has verified. */
+const repairOf=(asset:string)=>opsAll.filter(i=>i.recordType==="WORK_ORDER"&&i.status==="WORK_VERIFIED"&&F(i,"assetRef")===asset).at(-1);
 const returns:Conn={
+ /** The inspection written on the verified repair is shown ready; the person who returns the machine reads it, and may change it. */
+ actCheck:{a0:async row=>{const w=repairOf(row.id);return {fields:[usual(fd("ref",REF[0],REF[1],"text",true),w?F(w,"inspectionRef"):"")],notes:[]};}},
  why:OPS_WHY,actWhy:OPS_ACT,link:link("M23-S05"),
  list:opsList(all=>all.filter(i=>i.recordType==="ASSET"&&["MAINTENANCE","OUT_OF_SERVICE_HOLD","RETIRED"].includes(i.status)).map(i=>({id:i.id,ref:F(i,"serial")||i.id.slice(0,8).toUpperCase(),state:i.status==="RETIRED"?"CLOSED":"PENDING",version:i.version,
   values:{f0:F(i,"title"),f1:F(i,"inspectionRef"),f2:codeWords(F(i,"conditionCode"))||F(i,"description"),f3:F(i,"disposalRef")}}))),
@@ -523,14 +602,12 @@ const returns:Conn={
   return move({id:a.id,state:"",values:{},version:a.version},"TAKE_OFFLINE",clean({description:text,disposalRef:v.f3}),key);
  },
  actFields:{
-  a0:[fd("ref",REF[0],REF[1],"text",true)],
   a1:[fd("method","Disposal","Élimination","select",true,words(DISPOSAL)),fd("disposal","Disposal evidence","Preuve d'élimination","text",false)],
  },
  acts:{
   /** Return to service names the verified work order of this asset (the latest one) and the inspection; a second person approves. */
   a0:async(row,v,key)=>{
-   const done=opsAll.filter(i=>i.recordType==="WORK_ORDER"&&i.status==="WORK_VERIFIED"&&F(i,"assetRef")===row.id);
-   const w=done[done.length-1];
+   const w=repairOf(row.id);
    if(!w)return bad("maintenance_clearance_not_verified");
    return move(row,"RETURN_TO_SERVICE",{workOrderRef:w.id,inspectionRef:trim(v.ref)},key);
   },
@@ -562,11 +639,11 @@ function clinic(code:string,screen:string):Conn{
    for(const p of conf.data.pathways??[])if(p.package_code===code&&p.status==="APPROVED")pathwayPick.set(bi(p.label_en,p.label_fr)+" · v"+p.pathway_version,p.id);
    return [
     fd("f0","Patient record","Dossier","patient",true),
-    fd("f2","Referral","Référence","text",false),
-    fd("f3","Team","Équipe","text",false),
+    later(fd("f2","Referral","Référence","text",false)),
+    later(fd("f3","Team","Équipe","text",false)),
     fd("pathway","Approved pathway","Parcours approuvé","select",true,[...pathwayPick.keys()].map(x=>[x,x] as const)),
     fd("clinician","Responsible clinician","Clinicien responsable","select",true,staff),
-    fd("start","Episode start","Début de l'épisode","date",true),
+    usual(fd("start","Episode start","Début de l'épisode","date",true),facilityToday),
    ];
   },
   create:async(v,key)=>{
@@ -705,7 +782,9 @@ const catalogue:Conn={
   a0:async(row,v,key)=>!v.from||!v.to||v.to<v.from?bad("invalid_period"):act(await analytics("POST","reports/"+encodeURIComponent(row.id)+"/runs",{key,body:{periodStart:v.from,periodEnd:v.to}})),
   a1:async(row,v,key)=>act(await analytics("POST","reports/"+encodeURIComponent(row.id)+"/retirement",{key,body:{expectedVersion:row.version,reason:trim(v.why)}})),
  },
- actFields:{a0:[fd("from","Period from","Période du","date",true),fd("to","Period to","Période au","date",true)]},
+ actFields:{a0:[usual(fd("from","Period from","Période du","date",true),()=>periodOf().from),usual(fd("to","Period to","Période au","date",true),()=>periodOf().to)]},
+ /** The run keeps no reason, so none is asked. */
+ noReason:["a0"],
  also:{label:b("See the results of the reports","Voir les résultats des rapports"),href:screenPath("M28-S04")},
  jobs:{},
 };
@@ -755,6 +834,7 @@ const history_:Conn={
    return act(r);
   },
  },
+ quick:["file"],
  moreActs:[{id:"file",en:"Download",fr:"Télécharger",icon:"download",from:["DONE"],to:"",by:["stat","chief","director"],second:false,reason:false,confirm:false}],
  jobs:{},
 };
@@ -770,6 +850,8 @@ const ROUTES=["DHIS2_ENTRY","DISTRICT_HANDOVER","EMAIL","PAPER","OTHER"] as cons
 const typePick=new Map<string,string>();
 const REP_STATE:Record<string,string>={DRAFT:"NEW",RETURNED:"NEW",READY:"PENDING",APPROVED:"OK",SUBMITTED:"SENT",ACKNOWLEDGED:"DONE",SUPERSEDED:"CLOSED"};
 const submissions:Conn={
+ /** Another person approves the report afterwards, so sending it for approval needs no tick. */
+ quick:["a0"],plain:["a0"],
  why:b("The analytics service did not give the statistical reports.","Le service d'analyse n'a pas fourni les rapports statistiques."),
  actWhy:b("Submitting needs the route and recipient, and the receipt needs its reference; the statistics workbench records them with the signed figures.","La transmission demande la voie et le destinataire, l'accusé sa référence ; le poste de statistiques les saisit avec les chiffres signés."),
  list:async({signal})=>{const r=await reports(signal);return r.ok?{ok:true,rows:r.list.map(x=>({id:x.id,ref:x.reportType+" "+day(x.periodStart),state:REP_STATE[x.status]??"NEW",version:x.version,
@@ -963,7 +1045,7 @@ const indicators:Conn={
    minCell:Number(v.minCell),effectiveFrom:v.from,definition:{schemaVersion:1,source:v.source,numerator,denominator,frequency:(v.f3??"").toUpperCase()}}}));
  },
  /** Calculate now: the analytics service computes the indicator over the period chosen (metricCompute, m28:compute). */
- actFields:{a2:[fd("periodStart","Period from","Période du","date",true),fd("periodEnd","Period to","Période au","date",true)]},
+ actFields:{a2:[usual(fd("periodStart","Period from","Période du","date",true),()=>periodOf().from),usual(fd("periodEnd","Period to","Période au","date",true),()=>periodOf().to)]},
  acts:{
   a2:async(row,v,key)=>{
    const from=trim(v.periodStart),to=trim(v.periodEnd);
@@ -977,6 +1059,7 @@ const indicators:Conn={
 type Sched={id:string;reportKey:string;nameEn:string;nameFr:string;everyMinutes:number;lookbackDays:number;nextRunAt:string;enabled:boolean;createdBy?:string};
 const every=(m:number)=>m===1440?bi("Daily","Quotidienne"):m===10080?bi("Weekly","Hebdomadaire"):m>=40320&&m<=44640?bi("Monthly","Mensuelle"):bi(`Every ${m} minutes`,`Toutes les ${m} minutes`);
 const schedules:Conn={
+ quick:["a1"],
  why:b("The analytics service did not give the report schedules.","Le service d'analyse n'a pas fourni les programmations de rapports."),
  actWhy:b("A schedule is set on an approved report; stopping one needs its reason.","Une programmation se règle sur un rapport approuvé ; l'arrêter demande son motif."),
  list:async({signal})=>{

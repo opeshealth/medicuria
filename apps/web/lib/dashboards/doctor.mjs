@@ -437,7 +437,9 @@ export const shortRef=id=>shownPatientNumber(id);
 const CODES={
  // What was read of a record ("Who opened this record").
  "patient:read":["Identity and contacts","Identité et contacts"],"chart:read":["Visit record","Dossier de la visite"],"chart_history:read":["History of the visit record","Historique du dossier de la visite"],
- "note:read":["Clinical notes","Notes cliniques"],"observation:read":["Vital signs and measurements","Constantes et mesures"],"diagnosis:read":["Diagnoses","Diagnostics"],
+ "note:read":["Clinical notes","Notes cliniques"],
+ // The hospital director read signed notes; the activity log keeps it as NOTE_DIRECTOR_READ.
+ "note:director_read":["Clinical notes, by the hospital director","Notes cliniques, par la direction de l’hôpital"],"note_director:read":["Clinical notes, by the hospital director","Notes cliniques, par la direction de l’hôpital"],"observation:read":["Vital signs and measurements","Constantes et mesures"],"diagnosis:read":["Diagnoses","Diagnostics"],
  "lab_result:read":["Laboratory results","Résultats de laboratoire"],"imaging_report:read":["Imaging reports","Comptes rendus d’imagerie"],
  "medication:read":["Medicines","Médicaments"],"allergy:read":["Allergies","Allergies"],"nursing:read":["Nursing work","Soins infirmiers"],
  "document:read":["Stored file","Fichier conservé"],"bill:read":["Bill","Facture"],

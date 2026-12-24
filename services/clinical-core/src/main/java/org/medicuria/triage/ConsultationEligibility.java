@@ -155,8 +155,8 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   }catch(RuntimeException unreadable){arrival=null;}
   if(arrival!=null){
    var byArrival=payment.current(a,patient,arrival);
-   // NO_ACCOUNT by arrival id means M19 holds no reception-charged visit for it (charge point TRIAGE, the default), so the triage case decides.
-   // Treating it as final would hold every default-hospital patient at the cashier even after paying at triage.
+   // NO_ACCOUNT by arrival id means M19 holds no reception-charged visit for it (charge point TRIAGE), so the triage case decides.
+   // Treating it as final would hold every such patient at the cashier even after paying at triage.
    if(byArrival!=null&&!TriagePaymentClearance.Answer.UNAVAILABLE.state().equals(byArrival.state())&&!"NO_ACCOUNT".equals(byArrival.state()))return byArrival;
   }
   return payment.current(a,patient,caseId);
@@ -188,8 +188,28 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
     deferred=read(a,c->SafetySql.one(c,"SELECT payment_deferred FROM consultation_arrivals WHERE patient_id=? AND state='REGISTERED' AND recorded_at>=? ORDER BY recorded_at DESC LIMIT 1",
      r->r.getBoolean(1),patient,since).orElse(false));
    }catch(RuntimeException unreadable){deferred=false;}
-   return deferred?DEFERRED:payment.current(a,patient,caseId);
+   if(deferred)return DEFERRED;
+   var byCase=payment.current(a,patient,caseId);
+   // The case carries no fee of its own: it was opened apart from the arrival that reception already charged (charge point RECEPTION). That fee decides.
+   if(byCase==null||!NO_ACCOUNT.equals(byCase.state()))return byCase;
+   UUID arrival;
+   try{
+    java.sql.Timestamp since=java.sql.Timestamp.from(clock.instant().minus(period(a)));
+    arrival=read(a,c->SafetySql.one(c,"SELECT arrival_id FROM consultation_arrivals WHERE patient_id=? AND state='REGISTERED' AND arrival_id<>? AND recorded_at>=? ORDER BY recorded_at DESC LIMIT 1",
+     r->r.getObject(1,UUID.class),patient,caseId,since).orElse(null));
+   }catch(RuntimeException unreadable){return byCase;}
+   var byArrival=arrival==null?null:payment.current(a,patient,arrival);
+   return byArrival==null||NO_ACCOUNT.equals(byArrival.state())||TriagePaymentClearance.Answer.UNAVAILABLE.state().equals(byArrival.state())?byCase:byArrival;
   };
+ }
+ private static final String NO_ACCOUNT="NO_ACCOUNT";
+ /**
+  * The payment answer reception's list shows for an arrival. A hospital that does not ask for payment before the consultation sends nobody to the
+  * cashier first: the fee is still charged, and billing is not asked here.
+  */
+ public TriagePaymentClearance atReception(){
+  return (a,patient,arrival)->WorkflowRules.enforced(rules,a,WorkflowRule.TRIAGE_PAYMENT_BEFORE_CONSULTATION)?payment.current(a,patient,arrival)
+   :new TriagePaymentClearance.Answer("NOT_REQUIRED",true,"rule-off:triage.payment_before_consultation");
  }
  /**
   * Whether the triage desk holds this patient for the cashier now: an open routine case not called yet, whose call would be refused because

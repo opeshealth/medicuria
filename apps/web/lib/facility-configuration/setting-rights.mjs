@@ -5,6 +5,7 @@
  */
 export const SETTING_RIGHTS=Object.freeze({
  "clinical:workflow_rules":["clinical","the hospital director","la direction de l’hôpital"],
+ "clinical:record_access_rule":["clinical","the IT administrator","l’administrateur informatique"],
  "clinical:order_flow_settings":["clinical","the hospital director","la direction de l’hôpital"],
  "consultation:manage":["clinical","the reception staff","le personnel de l’accueil"],
  "nursing_policy:propose":["clinical","the nursing staff","le personnel infirmier"],
