@@ -476,7 +476,19 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
     if("internal".equals(l.channel()))copyToManagement(a,l);
     if(p.refusal()!=null){refuse(a,l.itemId(),l.leaseId(),p.refusal(),trace);refused++;continue;}
     String role=roleKey(l.recipientRef());
-    if("internal".equals(l.channel())&&role!=null){if(deliverToRole(a,l,resolveRole(a,role),trace))sent++;else deferred++;continue;}
+    if("internal".equals(l.channel())&&role!=null){
+     Caller by=MANAGEMENT.equals(role)?new Caller(null,false):callerOf(a,l.itemId());
+     Resolution res=resolveRole(a,role,by.person());
+     // A call one person made for help must reach somebody: with nobody left in the role, the jobs of the second call are told at once.
+     boolean nobody=by.named()&&res.people().isEmpty();
+     if(nobody){
+      var more=without(secondCallPeople(a),by.person());
+      if(!more.isEmpty())res=new Resolution(role,0,more,"ESCALATION",res.reason(),"job:SECOND_CALL");
+     }
+     if(deliverToRole(a,l,res,trace))sent++;else deferred++;
+     if(nobody)tellCaller(a,l.itemId(),by.person(),res.people().isEmpty()?"nobody":"others");
+     continue;
+    }
     if("internal".equals(l.channel())){deliverLocally(a,l,trace);sent++;continue;}
     String rate=rateCheck(a,l,p.escalation());
     if(rate!=null){complete(a,l.itemId(),l.leaseId(),new DispatchResult.NotConfigured(rate),trace);deferred++;continue;}
@@ -610,9 +622,9 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    return Boolean.TRUE;
   });
  }
- /** The second call: a CRITICAL message nobody answered in time also reaches the holders of the setting's jobs. Those already told keep it. */
- private void secondCall(OperationWorkflow.Actor a,UUID item,List<UUID> people){
-  if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND id=? "+
+ /** The second call: a CRITICAL message, or a call a person made for help ({@code called}), that nobody answered in time also reaches the holders of the setting's jobs. Those already told keep it. */
+ private void secondCall(OperationWorkflow.Actor a,UUID item,List<UUID> people,boolean called){
+  if(!called&&!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND id=? "+
    "AND upper(btrim(COALESCE(fields->>'severity','')))='CRITICAL')",Boolean.class,a.cell(),a.facility(),item)))return;
   for(UUID p:people)
    jdbc.update("INSERT INTO medicuria_operations.notification_role_deliveries(cell_id,facility_id,item_id,staff_ref,role_key,route_version,via) VALUES(?,?,?,?,'SECOND_CALL',0,'ESCALATION') "+
@@ -681,6 +693,43 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
     "WHERE cell_id=? AND facility_id=?",list,a.actor(),a.cell(),a.facility());
    return cur.revision()+1;
   });
+ }
+ // ---------------------------------------------------------------- the person who called for help
+ /** routingRef of a message a service passes on for a person (a ward's call to the doctor): that person's id. */
+ private static final String RAISED_BY="raised-by:";
+ private static final Pattern RAISED=Pattern.compile("raised-by:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})");
+ /** person: who must not be the receiver of their own call. named: a service said so, and the person expects somebody to come. */
+ private record Caller(UUID person,boolean named){}
+ private Caller callerOf(OperationWorkflow.Actor a,UUID item){
+  // The mark counts only from a service or from the person themselves, as in compose: an item made another way cannot keep an alert from a colleague.
+  return store.scoped(a,()->jdbc.queryForObject("SELECT COALESCE(i.fields->>'routingRef',''),i.created_by,EXISTS(SELECT 1 FROM medicuria_operations.workforce_grants g "+
+   "WHERE g.cell_id=i.cell_id AND g.facility_id=i.facility_id AND g.actor_id=i.created_by AND g.active AND g.permissions && ARRAY['m37:inbox','m37:acknowledge']::text[]) "+
+   "FROM medicuria_operations.items i WHERE i.cell_id=? AND i.facility_id=? AND i.id=?",
+   (r,n)->{var m=RAISED.matcher(r.getString(1));UUID by=r.getObject(2,UUID.class),person=m.matches()?UUID.fromString(m.group(1)):null;
+    boolean named=person!=null&&(person.equals(by)||!r.getBoolean(3));return new Caller(named?person:by,named);},a.cell(),a.facility(),item));
+ }
+ private static List<UUID> without(List<UUID> people,UUID caller){return people.stream().filter(p->!p.equals(caller)).toList();}
+ /** Tells the caller, once per message and outcome, that the call did not reach the doctor, so they telephone. It names no patient. Never stops the call itself. */
+ private void tellCaller(OperationWorkflow.Actor a,UUID item,UUID caller,String outcome){
+  try{
+   UUID command=UUID.nameUUIDFromBytes(("m37-caller|"+outcome+"|"+item).getBytes(StandardCharsets.UTF_8));
+   store.scoped(a,()->{
+    Integer seen=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.command_idempotency WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",
+     Integer.class,a.cell(),a.facility(),a.actor(),command);
+    if(seen!=null&&seen>0)return Boolean.FALSE;
+    String title=jdbc.queryForObject("SELECT fields->>'title' FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND id=?",String.class,a.cell(),a.facility(),item);
+    String[] w=switch(outcome){
+     case "nobody"->new String[]{"Your call reached nobody: telephone now / Votre appel n’a joint personne : téléphonez maintenant",
+      "No other person could be found to receive your call. Call a doctor directly now. / Aucune autre personne n’a pu être trouvée pour recevoir votre appel. Appelez directement un médecin maintenant."};
+     case "others"->new String[]{"No doctor on duty received your call: telephone now / Aucun médecin de garde n’a reçu votre appel : téléphonez maintenant",
+      "Your call was passed to the people who answer when nobody is on duty. Call a doctor directly as well. / Votre appel a été transmis aux personnes qui répondent quand personne n’est de garde. Appelez aussi directement un médecin."};
+     default->new String[]{"Nobody has answered your call yet: telephone now / Personne n’a encore répondu à votre appel : téléphonez maintenant",
+      "The time to answer has passed. Your call was passed on to others. Call a doctor directly now. / Le délai de réponse est dépassé. Votre appel a été transmis à d’autres personnes. Appelez directement un médecin maintenant."};
+    };
+    message(a,"module:M37",command,caller.toString(),w[0],w[1]+(title==null||title.isBlank()?"":" ("+title+")"),"HIGH","en",true);
+    return Boolean.TRUE;
+   });
+  }catch(RuntimeException e){LOG.error("m37.caller_not_told item={} error={}",item,e.getClass().getSimpleName());}
  }
  private static boolean person(String recipient){
   try{return UUID.fromString(recipient.startsWith("staff:")?recipient.substring(6):recipient)!=null;}catch(IllegalArgumentException e){return false;}
@@ -901,7 +950,9 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   * is left out, and when nobody is left the holders of the role's jobs are told, as if there were no route. While it is not known who works here,
   * the route's people AND the m37:acknowledge holders are told. A message is only held when nobody at all can be found.
   */
- Resolution resolveRole(OperationWorkflow.Actor a,String role){
+ Resolution resolveRole(OperationWorkflow.Actor a,String role){return resolveRole(a,role,null);}
+ /** The same without {@code caller}: whoever sends a message to a role they hold themselves is not its receiver. */
+ Resolution resolveRole(OperationWorkflow.Actor a,String role,UUID caller){
   if(MANAGEMENT.equals(role)){
    var people=store.scoped(a,()->management(a));
    return new Resolution(role,0,people,people.isEmpty()?null:"ROLE",people.isEmpty()?"role_not_addressable":null,null);
@@ -912,9 +963,11 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   List<UUID> holders;
   try{holders=store.scoped(a,()->holdersOf(a,jobs));}
   catch(DataAccessException e){if(r==null)throw e;holders=List.of();} // with a route the message still goes out, see staffNow
+  boolean held=!holders.isEmpty();
+  holders=without(holders,caller);
   final List<UUID> job=holders;
   Optional<Set<UUID>> staff=r==null?Optional.empty():staffNow(a);
-  List<UUID> alsoTold=r!=null&&staff.isEmpty()?accountable(a):List.of();
+  List<UUID> alsoTold=r!=null&&staff.isEmpty()?without(accountable(a),caller):List.of();
   Instant now=clock.instant();
   var rota=holders.isEmpty()?Optional.<ShiftAuthorityFeed>empty():roster.published(a.facility(),now);
   var here=new LinkedHashSet<UUID>();
@@ -922,10 +975,11 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   Optional<List<UUID>> onDuty=working(granted(a,listed),staff);
   onDuty.ifPresent(here::addAll);
   rota.ifPresent(f->job.stream().filter(h->f.coveringShift(h,now).isPresent()).forEach(here::add));
+  here.remove(caller);
   if(!here.isEmpty())here.addAll(alsoTold);
   if(!here.isEmpty())return new Resolution(role,r==null?0:r.version(),List.copyOf(here),"ROLE",null,r==null?null:r.escalationRef());
   if(r==null){
-   if(holders.isEmpty())return new Resolution(role,null,List.of(),null,"role_not_addressable",null);
+   if(holders.isEmpty())return new Resolution(role,null,List.of(),null,held?"nobody_on_duty":"role_not_addressable",null);
    // Nobody of these jobs is on the rota, or it cannot be read: everybody who holds the job is told, rather than nobody.
    return new Resolution(role,0,holders,"ESCALATION",rota.isEmpty()?"roster_unavailable":"nobody_on_duty","job:"+jobs.getFirst());
   }
@@ -935,10 +989,11 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   if(strangers)LOG.warn("m37.route_names_nobody_who_works_here facility={} role={} version={}",a.facility(),role,r.version());
   List<UUID> asked=askedInstead(a,r);
   var target=new LinkedHashSet<>(working(Optional.of(asked),staff).orElse(List.of()));
+  target.remove(caller);
   if(strangers||target.isEmpty())target.addAll(holders);
   target.addAll(alsoTold);
   // Nobody holds a job of this role either: too many people is better than nobody.
-  if(target.isEmpty()){target.addAll(granted(a,listed).orElse(List.of()));target.addAll(asked);if(!target.isEmpty())target.addAll(accountable(a));}
+  if(target.isEmpty()){target.addAll(granted(a,listed).orElse(List.of()));target.addAll(asked);if(!target.isEmpty())target.addAll(accountable(a));target.remove(caller);}
   return new Resolution(role,r.version(),List.copyOf(target),target.isEmpty()?null:"ESCALATION",reason,r.escalationRef());
  }
  /** The people a route asks when nobody of it is on shift, with a current grant. */
@@ -1169,7 +1224,8 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  public int escalateOverdue(OperationWorkflow.Actor a,int max){
   a.require("m37:escalate");bounded(max);
   List<UUID> second=secondCallPeople(a);
-  return store.scoped(a,()->{
+  var unanswered=new LinkedHashMap<UUID,UUID>();
+  int raisedNow=store.scoped(a,()->{
    // A routine message its recipient has read needs no acknowledgement (V1278, "Mark all read"), so it is not raised to others. An urgent or
    // critical one is raised until somebody acknowledges it, read or not. A read mark older than the latest forward is the previous recipient's.
    List<UUID> due=jdbc.queryForList("SELECT n.item_id FROM medicuria_operations.notification_jobs n WHERE n.cell_id=? AND n.facility_id=? "+
@@ -1182,7 +1238,9 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
     "ORDER BY n.updated_at,n.item_id LIMIT ? FOR UPDATE OF n SKIP LOCKED",UUID.class,a.cell(),a.facility(),max);
    for(UUID id:due){
     Job j=lockJob(a,id,"");String trace=UUID.randomUUID().toString();
-    secondCall(a,id,second);
+    Caller by=callerOf(a,id);
+    secondCall(a,id,without(second,by.person()),by.named());
+    if(by.named())unanswered.put(id,by.person());
     jdbc.update("UPDATE medicuria_operations.notification_jobs SET escalated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND item_id=?",
      a.cell(),a.facility(),id);
     if("DELIVERED".equals(j.state()))move(a,j,"ESCALATED","M37_ESCALATED","ack_deadline_passed",null,null,trace);
@@ -1199,6 +1257,8 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    for(UUID id:silent)if(raiseLocally(a,id,"delivery_not_confirmed",UUID.randomUUID().toString()))raised++;
    return due.size()+raised;
   });
+  unanswered.forEach((id,person)->tellCaller(a,id,person,"unanswered"));
+  return raisedNow;
  }
  /** SENT without a receipt past the wait window is treated as a transient failure (may duplicate: at-least-once). */
  public int expireUnconfirmed(OperationWorkflow.Actor a,int max){
@@ -1311,11 +1371,15 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  public OperationWorkflow.Item compose(OperationWorkflow.Actor a,UUID commandId,String recipientRef,
    String title,String body,String severity,String locale){return compose(a,commandId,recipientRef,title,body,severity,locale,null);}
  public OperationWorkflow.Item compose(OperationWorkflow.Actor a,UUID commandId,String recipientRef,
-   String title,String body,String severity,String locale,String link){
+   String title,String body,String severity,String locale,String link){return compose(a,commandId,recipientRef,title,body,severity,locale,link,null);}
+ /** raisedBy: the person whose call a service passes on. A person cannot name somebody else: that would keep an alert from a colleague. */
+ public OperationWorkflow.Item compose(OperationWorkflow.Actor a,UUID commandId,String recipientRef,
+   String title,String body,String severity,String locale,String link,UUID raisedBy){
   a.require("m37:create");
+  if(raisedBy!=null&&(link!=null||!raisedBy.equals(a.actor())&&(a.permissions().contains("m37:inbox")||a.permissions().contains("m37:acknowledge"))))throw new WorkflowViolation("invalid_reference");
   // Only an address inside the staff pages: never another site, and no query except the record number of one result or order.
   if(link!=null&&!OperationWorkflow.staffPage(link))throw new WorkflowViolation("invalid_reference");
-  return message(a,link==null?null:"page:"+link,commandId,recipientRef,title,body,severity,locale,false);
+  return message(a,link!=null?"page:"+link:raisedBy!=null?RAISED_BY+raisedBy:null,commandId,recipientRef,title,body,severity,locale,false);
  }
  /** SystemMessages: a message another module sends through M37's api, recorded as created by onBehalfOf and sent by the module. */
  @Override public UUID sendToStaff(OperationWorkflow.Actor onBehalfOf,String fromModule,UUID commandId,UUID recipientStaff,String title,String body,String locale){

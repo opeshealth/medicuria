@@ -276,6 +276,7 @@ jobs:
           E2E_WEB_ORIGIN=http://127.0.0.1:3218 E2E_LANGUAGE_RESULTS="$MEDICURIA_UI_ARTIFACT_DIR/initial-language.json" check node tests/workspace_initial_language.browser.cjs --all-routes
           if [ "${#failed[@]}" -gt 0 ]; then
             printf 'FAILED: %s\n' "${failed[@]}"
+            echo '== the website of this check'; tail -n 60 "$RUNNER_TEMP/workspace-language-next.log"
             exit 1
           fi
       - name: Inventory editable source without claiming runtime verification

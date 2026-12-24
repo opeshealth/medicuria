@@ -30,12 +30,13 @@ public final class NotificationDeliveryApi {
  /**
   * One internal staff message (reception Messages: New message and Reply). The service requires m37:create and keeps one item per commandId.
   * link (optional): the staff page the message is about, for example /workforce/hr/accounts/{id}; the inbox returns it as deep_link.
+  * raisedBy (optional): the person whose call a service passes on; they never receive it themselves and are told when nobody does.
   */
- public record ComposeRequest(String recipientRef,String title,String body,String severity,String locale,UUID commandId,String link){}
+ public record ComposeRequest(String recipientRef,String title,String body,String severity,String locale,UUID commandId,String link,UUID raisedBy){}
  @PostMapping("/api/v1/operations/connectors/M37/compose")
  public ResponseEntity<OperationWorkflow.Item> compose(@RequestBody ComposeRequest r,@AuthenticationPrincipal Jwt jwt){
   if(r==null||r.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
-  var item=service.compose(actor(jwt),r.commandId(),r.recipientRef(),r.title(),r.body(),r.severity(),r.locale(),r.link());
+  var item=service.compose(actor(jwt),r.commandId(),r.recipientRef(),r.title(),r.body(),r.severity(),r.locale(),r.link(),r.raisedBy());
   return ResponseEntity.status(HttpStatus.CREATED).body(item);}
  public record TypePreferenceRequest(String type,boolean enabled){}
  public record TypePreferencesRequest(List<TypePreferenceRequest> preferences){}

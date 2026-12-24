@@ -153,6 +153,21 @@ class NutritionPgIntegrationTest {
   assertEquals(0L,admin.queryForObject("SELECT count(*) FROM medicuria_nutrition.audit_events e LEFT JOIN medicuria_nutrition.outbox o USING(event_id) WHERE o.event_id IS NULL",Long.class));
  }
 
+ @Test void aServedTrayComesBackAndKeepsItsDeliveryRecord(){
+  baseline();
+  Map<String,Object> b=dispatchedBatch();
+  UUID meal=mealOf(b,p1),meal2=mealOf(b,p2);
+  Map<String,Object> t=inTransit(meal,"TRAY-0001"),t2=inTransit(meal2,"TRAY-0002");
+  Map<String,Object> d=body(ok(delivery.deliver(porter,k(),id(t),new DeliveryService.DeliverRequest(ver(t),p1,"WRISTBAND_SCAN"))));
+  assertEquals("RETURNED",body(ok(delivery.returnTray(porter,k(),id(d),new DeliveryService.Transition(ver(d))))).get("status"));
+  assertEquals("DELIVERED",status("meal_services",meal),"the meal was served");
+  Map<String,Object> d2=body(ok(delivery.deliver(porter,k(),id(t2),new DeliveryService.DeliverRequest(ver(t2),p2,"WRISTBAND_SCAN"))));
+  Map<String,Object> a=body(ok(delivery.acknowledge(nurse,k(),id(d2),new DeliveryService.Transition(ver(d2)))));
+  assertEquals("RETURNED",body(ok(delivery.returnTray(porter,k(),id(a),new DeliveryService.Transition(ver(a))))).get("status"));
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_nutrition.trays WHERE id=? AND delivered_by IS NOT NULL AND acknowledged_by IS NOT NULL",Long.class,id(a)));
+  assertEquals("invalid_transition",code(()->delivery.returnTray(porter,k(),id(a),new DeliveryService.Transition(ver(a)+1))));
+ }
+
  @Test void kitchenStaffCannotCreateOrChangeClinicalPrescriptions(){
   baseline();
   var r=req(p1,"REGULAR","NORMAL",List.of("PEANUT"),List.of("LUNCH"));

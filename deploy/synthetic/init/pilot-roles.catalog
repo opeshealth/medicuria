@@ -466,7 +466,6 @@ programmelead|programmes||programmes:coverage:read,programmes:finance:read
 theatrenurse|operations||m22:request,m37:inbox
 # Every job may report an incident and read their own reports ("Report an incident" on My staff profile): an incident is seen by whoever is there. The rights open no
 # patient record and no other list. The jobs without a clinical line above get one here, without patients.
-bloodtech|clinical|aggregate|incident:report,incident:read
 driver|clinical|aggregate|incident:report,incident:read
 gateattendant|clinical|aggregate|incident:report,incident:read
 hrofficer|clinical|aggregate|incident:report,incident:read
@@ -475,6 +474,10 @@ payrollofficer|clinical|aggregate|incident:report,incident:read
 procurement|clinical|aggregate|incident:report,incident:read
 storekeeper|clinical|aggregate|incident:report,incident:read
 dispatcher|clinical|aggregate|incident:report,incident:read
+# 24 December 2026: who the patient of a line is. The blood bank matches a unit to a named patient, and the programme lead reads lists of patients; both
+# saw numbers only. Name, date of birth and sex (GET clinical/patients/names), no search and no clinical record.
+bloodtech|clinical|care|patient:read,incident:report,incident:read
+programmelead|clinical|care|patient:read
 # 23 December 2026: Rights a page of the job uses and that no job held. The services refuse deciding on one's own entry.
 # Head of human resources: authorises overtime of a roster another person made, never their own.
 rosterreviewer|hr||m24:overtime_authorize

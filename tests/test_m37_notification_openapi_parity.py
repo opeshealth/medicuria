@@ -43,7 +43,7 @@ class M37OpenApiParity(unittest.TestCase):
         recs = records()
         self.assertEqual({"PreferenceRequest", "TemplateRequest", "ActivateRequest", "RedriveRequest", "ScheduleRequest", "SettingsRequest", "AllocationRequest", "LimitsRequest", "RoleRouteRequest", "RoleRouteActivateRequest", "ComposeRequest", "TypePreferenceRequest", "TypePreferencesRequest", "EmergencyAlertRoleRequest", "RoleRouteDecisionRequest", "ToldAnotherWayRequest", "AcknowledgeRequest", "ReadRequest", "CriticalNoteRequest", "UrgentAlertReceiversRequest", "AlertCoverRequest"}, set(recs))
         # The acknowledgement note is optional: screens without a note field send none and keep working.
-        optional = {"AcknowledgeRequest": {"note"}, "ComposeRequest": {"link"}}
+        optional = {"AcknowledgeRequest": {"note"}, "ComposeRequest": {"link", "raisedBy"}}
         for name, fields in recs.items():
             schema = DOC["components"]["schemas"][name]
             self.assertEqual(set(fields), set(schema["properties"]), name)

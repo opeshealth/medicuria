@@ -33,7 +33,7 @@ ALLOW = {
     'proposeReversalAttribution': {'commandId', 'expectedVersion', 'patientId', 'evidenceRef'},
     'decideReversalAttribution': {'commandId', 'expectedVersion', 'approve', 'reasonCode'},
     'issuePatientIdentityProof': {'commandId', 'purpose', 'evidenceKind', 'evidenceRef', 'legalName', 'dateOfBirth', 'identifierCode', 'identifierValue', 'guardianRelation', 'documentType'},
-    'changeIdentityProofSettings': {'commandId', 'expectedVersion', 'verifiedDays', 'provisionalDays', 'presentMinutes', 'intakeMinutes', 'verifiedPurposes', 'evidenceKinds', 'documentTypes', 'reasonCode'},
+    'changeIdentityProofSettings': {'commandId', 'expectedVersion', 'verifiedDays', 'provisionalDays', 'presentMinutes', 'intakeMinutes', 'verifiedPurposes', 'evidenceKinds', 'documentTypes', 'registrarMayProve', 'reasonCode'},
     'recordProvisionalReason': {'commandId', 'reason', 'motherPatientId', 'noteRef'},
     'changeReceptionSettings': {'commandId', 'expectedVersion', 'pointBlocks', 'pointFloors', 'pointDepartments', 'defaultRegistrationLanguage', 'stockRequestsScreen', 'frenchWording', 'unsavedChangesWarning', 'displayLocaleFr', 'displayLocaleEn', 'reasonCode',
                                 'noAnswerButton', 'panelVisitType', 'emergencyMark', 'reviewQuestionRow', 'phonePointPicker', 'teamView', 'consentRemindersOnTasks', 'defaultTaskWard', 'defaultTaskKind',

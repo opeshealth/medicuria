@@ -520,6 +520,7 @@
     "2026-12-22 engineering only, no requirement status changed (unverified: unit tests run and touched components partly type-checked; no build, browser or PostgreSQL run): the biomedical technician lands on the drawn home of drawing 18 in place of the older general home.",
     "Engineering only, 23 December 2026 (page titles): the equipment and work-order pages have their own browser title in English and French. No requirement status changed; not built, not type-checked as a whole, not seen in a browser.",
     "Engineering only, 23 December 2026 (hospital clock): days, months and typed times are read on the hospital's clock, not on UTC or the computer's. No requirement status changed; node tests only, no PostgreSQL or browser run, not deployed. Test: hospital_clock_screens.test.mjs, print_lists_stores.test.mjs.",
-    "Engineering only, 23 December 2026 (last round, icons): the receipt icon has plain lines, no dollar sign (tests/no_dollar_receipt_icon.test.mjs). No requirement status changed; not built, not seen in a browser."
+    "Engineering only, 23 December 2026 (last round, icons): the receipt icon has plain lines, no dollar sign (tests/no_dollar_receipt_icon.test.mjs). No requirement status changed; not built, not seen in a browser.",
+    "Engineering only, 24 December 2026 (V1399): who confirms the inspection of a repair is a setting; as installed the person who holds the right to the step does. The independent verifier, the holds and the calibration in date stay. Tests: safety_checks_are_settings.test.mjs, MaintenancePgIntegrationTest. No requirement status changed; Java not compiled, PostgreSQL tests written and not run, not seen in a browser; not a clinical, legal or production approval."
   ]
 }

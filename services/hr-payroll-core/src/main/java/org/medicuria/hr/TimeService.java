@@ -714,7 +714,7 @@ public class TimeService {
     // same rule as a pay adjustment: approved hours must reach a run, so refuse while a live run covers this day for this employee's employer and country
     LocalDate day=LocalDate.parse((String)x.get("workDate"));
     for(Map<String,Object> p:db.rows("SELECT p.id FROM medicuria_hr.pay_periods p WHERE ? BETWEEN p.period_start AND p.period_end AND EXISTS(SELECT 1 FROM medicuria_hr.contracts c "+
-      "WHERE c.staff_id=? AND c.status='ACTIVE' AND c.employer_code=p.employer_code AND c.country_code=p.country_code) FOR SHARE OF p",Date.valueOf(day),x.get("staffId")))
+      "WHERE c.staff_id=? AND c.status IN ('ACTIVE','SUPERSEDED','ENDED') AND c.effective_from<=p.period_end AND (c.effective_to IS NULL OR c.effective_to>=p.period_start) AND c.employer_code=p.employer_code AND c.country_code=p.country_code) FOR SHARE OF p",Date.valueOf(day),x.get("staffId")))
      if(!db.rows("SELECT 1 FROM medicuria_hr.payroll_runs WHERE period_id=? AND status IN ('CALCULATED','SUBMITTED','APPROVED','RECONCILED')",p.get("id")).isEmpty())throw new Violation("run_already_live");
     // one worked minute is approved once; V005 repeats this check for writes that bypass the service
     db.lockAttendance((UUID)x.get("staffId"));

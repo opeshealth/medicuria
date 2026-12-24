@@ -20,7 +20,7 @@ import org.medicuria.scheduling.SchedulingApplication.Denied;
  */
 @Component
 public class IdentityProofVerifier {
- public record Verified(UUID proofId,UUID patient,String purpose,String assurance,UUID approvedBy,UUID coApprovedBy,Instant validUntil,int intakeMinutes){}
+ public record Verified(UUID proofId,UUID patient,String purpose,String assurance,UUID approvedBy,UUID coApprovedBy,Instant validUntil,int intakeMinutes,boolean registrarAlone){}
  private final Map<String,PublicKey> keys;private static final JsonMapper JSON=JsonMapper.builder().build();
  @org.springframework.beans.factory.annotation.Autowired
  public IdentityProofVerifier(@Value("${medicuria.scheduling.identity-proof-keys-dir:}")String directory){this(load(directory));}
@@ -53,7 +53,8 @@ public class IdentityProofVerifier {
    if(n.get("v").intValue()!=1||!a.facility().equals(id(n,"facility"))||!a.id().equals(id(n,"actor")))throw new Denied("identity_proof_not_for_you");
    // One minute of clock difference between the two services is accepted at the start of the window, none at its end.
    if(at(n,"issuedAt").isAfter(now.plusSeconds(60))||!now.isBefore(at(n,"presentBy")))throw new Denied("identity_proof_expired");
-   Verified v=new Verified(id(n,"proofId"),id(n,"patient"),n.get("purpose").stringValue(),n.get("assurance").stringValue(),id(n,"approvedBy"),id(n,"coApprovedBy"),at(n,"validUntil"),n.get("intakeMinutes").intValue());
+   Verified v=new Verified(id(n,"proofId"),id(n,"patient"),n.get("purpose").stringValue(),n.get("assurance").stringValue(),id(n,"approvedBy"),id(n,"coApprovedBy"),at(n,"validUntil"),n.get("intakeMinutes").intValue(),
+    n.has("registrarAlone")&&n.get("registrarAlone").booleanValue()); // V572: the hospital lets the registrar act alone, as M01 signed it
    if(v.proofId()==null||v.patient()==null||v.approvedBy()==null||v.intakeMinutes()<5||v.intakeMinutes()>60)throw new Denied("invalid_identity_proof");
    return v;
   }catch(GeneralSecurityException|RuntimeException e){if(e instanceof Denied d)throw d;throw new Denied("invalid_identity_proof");}

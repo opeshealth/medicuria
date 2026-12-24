@@ -82,6 +82,38 @@ final class ArrivalAwaitingTriagePgIntegrationTest {
   assertEquals(Set.of(),arrivals.awaitingTriage(DAY,null));
  }
 
+/** A ticket as the consultation queue stores it; {@code ended} with the reason of a move closes it. */
+ private void ticket(UUID where,Instant queued,Instant ended) throws Exception {
+  try(var c=SafetyPgFixture.admin()){
+   SafetyPgFixture.exec(c,"INSERT INTO consultation_queue_entries(tenant_id,facility_id,entry_id,patient_id,point_id,source,state,emergency,queued_at,ended_at,end_reason,created_by,updated_by,updated_at) VALUES(?,?,?,?,?,'TRIAGE',?,false,?,?,?,?,?,?)",
+    f.tenant,f.fac,UUID.randomUUID(),patient,where,ended==null?"WAITING":"REMOVED",java.sql.Timestamp.from(queued),ended==null?null:java.sql.Timestamp.from(ended),
+    ended==null?null:ConsultationJdbc.MOVED,nurse.actorId(),nurse.actorId(),java.sql.Timestamp.from(ended==null?queued:ended));
+  }
+ }
+ private String shown(UUID arrival){return arrivals.day(DAY,null,10).stream().filter(x->x.arrivalId().equals(arrival)).findFirst().orElseThrow().queueState();}
+ /** Found on the demonstration hospital, 23 December 2026: moved on, the patient stayed "Waiting" at the first point. */
+ @Test void aPatientMovedToAnotherPointIsNotWaitingAtTheFirst() throws Exception {
+  Instant came=Instant.now().minusSeconds(900);
+  UUID arrival=walkIn(came,point);
+  ticket(point,came.plusSeconds(60),came.plusSeconds(300));ticket(otherPoint,came.plusSeconds(60),null);
+  assertEquals("REMOVED",shown(arrival));
+ }
+ /** The moved ticket keeps its place in time, which can be before the arrival it now serves. */
+ @Test void aMovedTicketWithAnEarlierWaitingTimeStillEndsTheWaitOfTheNewArrival() throws Exception {
+  Instant start=Instant.now().minusSeconds(900);
+  ticket(otherPoint,start,start.plusSeconds(300));
+  UUID arrival=walkIn(start.plusSeconds(200),point);
+  ticket(point,start,null);
+  assertEquals("WAITING",shown(arrival));assertEquals(Set.of(),arrivals.awaitingTriage(DAY,null));
+ }
+ /** There and back: the open ticket is the patient's place now, not the one that was closed by the first move. */
+ @Test void aPatientMovedAwayAndBackIsWaitingAgain() throws Exception {
+  Instant came=Instant.now().minusSeconds(900),queued=came.plusSeconds(60);
+  UUID arrival=walkIn(came,point);
+  ticket(point,queued,came.plusSeconds(300));ticket(otherPoint,queued,came.plusSeconds(500));ticket(point,queued,null);
+  assertEquals("WAITING",shown(arrival));
+ }
+
  /** The patient left before triage was signed: no list waits for the person, and coming back the same day gives a new number. */
  @Test void aPatientWhoLeftBeforeTriageDoesNotComeBackOnTheList() throws Exception {
   Instant came=Instant.now().minusSeconds(600);

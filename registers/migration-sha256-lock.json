@@ -292,6 +292,8 @@
     "V1395__m03_emergency_ends_with_the_visit.sql": "f7ad48df9c44dbf397c64eced3d327e507d68edaa04d9779796535de9e3512bf",
     "V1396__m10_maternity_paid_first.sql": "4b23eaaad0e5a9f47cf955ec945b43f1ca1b3f1c2f81826942a1a408a1eaf2e3",
     "V1397__m04_night_release_hours_on_the_row.sql": "2cd6b799ca71e259de79c9f4eeefbeef5bd02396a90337a7d70a63c87b5c6ce7",
-    "V1398__m11_result_copied_from_a_paper_sheet.sql": "c966a980365437aeff8df115e17dce92afd6b3ef56b7e2ced5dc7b31c90bfe1e"
+    "V1398__m11_result_copied_from_a_paper_sheet.sql": "c966a980365437aeff8df115e17dce92afd6b3ef56b7e2ced5dc7b31c90bfe1e",
+    "V1399__m10_incident_follow_up_without_update_right.sql": "7c8b68617d8b568c2ae09f7e6feb1e240f1e747ade5bac5496b842e5fff4bc16",
+    "V1401__m01_registrar_may_prove_identity.sql": "80ee5d83856d97bdbfca17680bb9ea8fae21d4f539297332fb3b1b0b44fd7a73"
   }
 }

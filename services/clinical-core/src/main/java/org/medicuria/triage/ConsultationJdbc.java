@@ -59,6 +59,8 @@ public final class ConsultationJdbc {
   * patient is expected at, which is the point of the ticket or of the held request and not always the point asked for.
   */
  public record Enqueued(UUID entryId,boolean created,String state,boolean moved,UUID pointId){}
+ /** Why a ticket ended when the patient was sent to another point; ConsultationArrivals reads the moment of the move from it. */
+ static final String MOVED="moved to another consultation point";
  /** A held request that was closed before it could be queued (replaced, or queued already): nothing is placed for it. Never answered to a caller. */
  static final class HoldSpent extends RuntimeException {
   HoldSpent(){super("held request already closed");}
@@ -369,9 +371,9 @@ public final class ConsultationJdbc {
     // The patient's own scan does not undo where staff sent them: the ticket stays, and the answer names its point.
     if(e.source().equals("SCAN"))return new Enqueued(elsewhere.entryId(),false,elsewhere.state(),false,elsewhere.pointId());
     if(seen)throw new Refused("already_consulted");
-    SafetySql.exec(c,"UPDATE consultation_queue_entries SET state='REMOVED',ended_at=?,end_reason='moved to another consultation point',revision=revision+1,updated_by=?,updated_at=? WHERE entry_id=?",
+    SafetySql.exec(c,"UPDATE consultation_queue_entries SET state='REMOVED',ended_at=?,end_reason='"+MOVED+"',revision=revision+1,updated_by=?,updated_at=? WHERE entry_id=?",
      now,a.actorId(),now,elsewhere.entryId());
-    audit(c,a,elsewhere.entryId(),e.patient(),"queue.remove","moved to another consultation point",now);
+    audit(c,a,elsewhere.entryId(),e.patient(),"queue.remove",MOVED,now);
     UUID id=UUID.randomUUID();
     UUID triageCase=e.triageCaseId()!=null?e.triageCaseId():elsewhere.triageCaseId(),encounter=visit;
     // The wait already served counts at the new point only within one triage case; a ticket for another case starts waiting now.

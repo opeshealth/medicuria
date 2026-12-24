@@ -295,10 +295,13 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
      send(x,200,"{\"version\":"+o.revision()+",\"replay\":"+o.replayed()+"}",rid);return;
     }
     if(settings){
-     allow(body,"commandId","expectedVersion","verifiedDays","provisionalDays","presentMinutes","intakeMinutes","verifiedPurposes","evidenceKinds","documentTypes","reasonCode");
+     allow(body,"commandId","expectedVersion","verifiedDays","provisionalDays","presentMinutes","intakeMinutes","verifiedPurposes","evidenceKinds","documentTypes","registrarMayProve","reasonCode");
      long seen=whole(body,"expectedVersion");
+     // V1401: optional, so that a screen loaded before the release keeps working; absent keeps the value in force.
+     Object alone=body.containsKey("registrarMayProve")?body.get("registrarMayProve"):IdentityProofSettings.read(connections.forActor(a),a).get("registrarMayProve");
+     if(!(alone instanceof Boolean mayProve))throw new IllegalArgumentException("registrarMayProve");
      var o=IdentityProofSettings.change(connections.forActor(a),a,uuid(body.get("commandId")),new IdentityProofSettings(seen,whole(body,"verifiedDays"),whole(body,"provisionalDays"),whole(body,"presentMinutes"),whole(body,"intakeMinutes"),
-      text(body,"verifiedPurposes",false),text(body,"evidenceKinds",true),text(body,"documentTypes",false)),text(body,"reasonCode",true),now);
+      text(body,"verifiedPurposes",false),text(body,"evidenceKinds",true),text(body,"documentTypes",false),mayProve),text(body,"reasonCode",true),now);
      send(x,200,"{\"version\":"+o.revision()+",\"replay\":"+o.replayed()+"}",rid);return;
     }
     if(unmerge&&m.group(8)==null){

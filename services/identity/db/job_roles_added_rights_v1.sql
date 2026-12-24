@@ -15,6 +15,7 @@
 --   JOB_DOCTOR, JOB_SPECIALIST_DOCTOR, JOB_NURSE, JOB_WARD_MANAGER  observation:quarantine_*  readings a rule of the hospital held back: seen and
 --                          entered again; released or discarded by the doctor and the ward manager only, never by the person who held the reading back.
 --   JOB_BLOOD_BANK_SCIENTIST  m15:policy_propose            proposes a rule of the blood bank. The head approves, never their own proposal.
+--   JOB_BLOOD_BANK_SCIENTIST  patient:read                 the name, date of birth and sex of the patient a unit is for (24 December 2026). No clinical record.
 --   JOB_MORTUARY_ATTENDANT  m27:audit                       the history of a case on the case page. Reading only.
 --
 -- A job nobody has edited receives them from init/job-access.sh, as any other right. A job an administrator has edited keeps its own list there, so it
@@ -40,7 +41,7 @@ BEGIN
                ('JOB_WARD_MANAGER',ARRAY['patient:search','observation:alert_acknowledge','observation:alert_act','observation:alert_escalate','nursing_task:write',
                                          'observation:quarantine_read','observation:quarantine_resolve','observation:quarantine_reenter']),
                ('JOB_IT_ADMINISTRATOR',ARRAY['observation:settings_manage']),
-               ('JOB_BLOOD_BANK_SCIENTIST',ARRAY['m15:policy_propose']),('JOB_MORTUARY_ATTENDANT',ARRAY['m27:audit']),('JOB_SURGEON',ARRAY['patient:search'])) n(code,rights) ON n.code=r.profile_code
+               ('JOB_BLOOD_BANK_SCIENTIST',ARRAY['m15:policy_propose','patient:read']),('JOB_MORTUARY_ATTENDANT',ARRAY['m27:audit']),('JOB_SURGEON',ARRAY['patient:search'])) n(code,rights) ON n.code=r.profile_code
    FOR UPDATE OF r LOOP
   SELECT array_agg(p ORDER BY p) INTO v_add FROM unnest(j.rights) p
    WHERE p<>ALL(j.permissions) AND NOT EXISTS(SELECT 1 FROM medicuria_identity.role_profile_versions v

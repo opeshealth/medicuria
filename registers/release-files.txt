@@ -339,6 +339,8 @@ services/clinical-core/db/migration/V1395__m03_emergency_ends_with_the_visit.sql
 services/clinical-core/db/migration/V1396__m10_maternity_paid_first.sql
 services/clinical-core/db/migration/V1397__m04_night_release_hours_on_the_row.sql
 services/clinical-core/db/migration/V1398__m11_result_copied_from_a_paper_sheet.sql
+services/clinical-core/db/migration/V1399__m10_incident_follow_up_without_update_right.sql
+services/clinical-core/db/migration/V1401__m01_registrar_may_prove_identity.sql
 services/clinical-core/db/migration/V140__m01_reviewed_unmerge.sql
 services/clinical-core/db/migration/V141__m07_nutrition_feed_projection.sql
 services/clinical-core/db/migration/V142__m07_nutrition_delivery_receipts.sql
@@ -570,6 +572,7 @@ services/clinical-core/db/runtime-authority/R1388__m11_m12_who_pays_later_runtim
 services/clinical-core/db/runtime-authority/R1390__m08_m09_doses_controlled_and_second_person_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R1393__m01_m04_death_mark_follows_the_facts_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R1396__m10_maternity_paid_first_runtime_scope.sql
+services/clinical-core/db/runtime-authority/R1399__m11_analyser_block_and_m12_outbox_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R140__m01_reviewed_unmerge_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R141__m07_nutrition_feed_projection.sql
 services/clinical-core/db/runtime-authority/R142__m07_nutrition_delivery_receipts.sql
@@ -674,6 +677,8 @@ services/clinical-core/db/undo/U1395__m03_emergency_ends_with_the_visit.sql
 services/clinical-core/db/undo/U1396__m10_maternity_paid_first.sql
 services/clinical-core/db/undo/U1397__m04_night_release_hours_on_the_row.sql
 services/clinical-core/db/undo/U1398__m11_result_copied_from_a_paper_sheet.sql
+services/clinical-core/db/undo/U1399__m10_incident_follow_up_without_update_right.sql
+services/clinical-core/db/undo/U1401__m01_registrar_may_prove_identity.sql
 services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql
 services/hr-payroll-core/db/migration/V002__m24_db_bound_maker_checker.sql
 services/hr-payroll-core/db/migration/V003__m24_payment_account_maker_checker.sql
@@ -819,6 +824,7 @@ services/nutrition-core/db/migration/V007__m26_two_person_settings.sql
 services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql
 services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql
 services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql
+services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql
 services/offline-sync-core/db/migration/V001__m38_offline_sync.sql
 services/offline-sync-core/db/migration/V002__m38_device_lifecycle.sql
 services/offline-sync-core/db/migration/V003__m38_device_enrollment_verification.sql
@@ -967,6 +973,7 @@ services/operations-core/db/migration/V1395__m29_opening_hours_and_confidentiali
 services/operations-core/db/migration/V1396__m19_insurer_share_as_agreed.sql
 services/operations-core/db/migration/V1397__director_entry_refused.sql
 services/operations-core/db/migration/V1398__m22_a_recalled_batch_stays_held.sql
+services/operations-core/db/migration/V1399__m21_m23_who_confirms_the_papers.sql
 services/operations-core/db/migration/V140__m36_device_gateway_integration.sql
 services/operations-core/db/migration/V144__m22_returned_goods_quarantine.sql
 services/operations-core/db/migration/V146__m31_document_renditions.sql
@@ -1063,6 +1070,7 @@ services/operations-core/db/undo/U1395__m29_opening_hours_and_confidentiality_on
 services/operations-core/db/undo/U1396__m19_insurer_share_as_agreed.sql
 services/operations-core/db/undo/U1397__director_entry_refused.sql
 services/operations-core/db/undo/U1398__m22_a_recalled_batch_stays_held.sql
+services/operations-core/db/undo/U1399__m21_m23_who_confirms_the_papers.sql
 services/pharmacy-core/db/migration/V001__m13_foundation_governed_configuration_audit.sql
 services/pharmacy-core/db/migration/V002__m13_medication_stock_ledger.sql
 services/pharmacy-core/db/migration/V003__m13_dispensing_release_handover.sql
@@ -1227,6 +1235,7 @@ services/scheduling-core/db/migration/V568__m02_visit_type_and_consultation_star
 services/scheduling-core/db/migration/V569__m02_follow_up_calls_moves.sql
 services/scheduling-core/db/migration/V570__m02_doctor_may_manage_appointments.sql
 services/scheduling-core/db/migration/V571__m02_late_patient_after_no_show.sql
+services/scheduling-core/db/migration/V572__m02_registrar_may_prove_identity.sql
 services/specialty-core/db/migration/V100__m17_specialty_episode_core.sql
 services/specialty-core/db/migration/V101__m17_specialty_configuration_followups_links.sql
 services/specialty-core/db/migration/V102__m17_owner_attested_links.sql

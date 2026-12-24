@@ -50,3 +50,17 @@ test("the two consent checks have a switch on their settings page",()=>{
  const page=read("apps/web/components/drawn-support/register/RegisterPages.tsx"),s17=read("apps/web/components/drawn-support/register/settings-17.ts");
  assert.match(page,/consent:"blood_request_consent_required"/);assert.match(page,/k:"cons",type:"toggle"/);assert.match(s17,/cons:regIO\(refRead,refWrite,"referral_consent_required","bool"\)/);
 });
+test("deliveries and repairs: the person who does the step confirms its papers, unless the hospital has a records office for it",()=>{
+ const java=read(JAVA+"FacilitySettings.java"),list=register("who-confirms-the-papers.json"),guard=read(JAVA+"RecordsOfficeProof.java"),sql=read(MIG+"V1399__m21_m23_who_confirms_the_papers.sql");
+ for(const k of ["delivery_proof_by_records_office","repair_proof_by_records_office"]){
+  assert.match(java.slice(java.indexOf('"'+k+'"')),/^[^;]*?",0,0,1\)/);assert.equal(list.find(s=>s.key===k).default,0);assert.ok(guard.includes(k)&&sql.includes("'"+k+"'"),k);
+ }
+ for(const step of ["RECEIVE","MATCH","COMPLETE_WORK","VERIFY_WORK","RETURN_TO_SERVICE"])assert.ok(guard.includes("|"+step+'"')&&sql.includes("THEN '"+step+"'"),step);
+ for(const strict of ["COMMISSION\"","RECORD_CALIBRATION","QUALIFY"])assert.ok(!guard.includes("|"+strict),strict);
+ assert.match(sql,/records_office_proof_required:=medicuria_operations\.hospital_setting/);assert.match(sql,/approver_id<>OLD\.created_by/);
+});
+test("billing setup offers every posting account the database knows",()=>{
+ const known=read(MIG+"V512__m19_expense_accrual_on_approval.sql").match(/CHECK\(role IN\(([^)]*)\)/)[1].match(/[A-Z_]+/g),i18n=read("apps/web/lib/billing-and-cashier/i18n.ts");
+ const offered=i18n.match(/name: "role"[^\n]*options: \[([^\]]*)\]/)[1];
+ for(const role of known){assert.ok(offered.includes('"'+role+'"'),role);assert.equal(i18n.split('"opt.'+role+'":').length,3,role+" in English and French");}
+});

@@ -73,7 +73,9 @@ export function createMobileGateway({env=process.env,verify,exchange,fetcher=fet
    const hr=await Promise.resolve(exchange(token,"hr")).catch(()=>null);
    if(hr?.ok&&hr.token)headers.set("X-Medicuria-Hr-Token",hr.token);
   }
-  const query=new URL(request.url).search;
+  // Lists travel as ids=a,b. The phone encodes the comma, and the clinical service reads the query as it arrives. Only the comma is put back:
+  // it separates nothing in an address, so no other parameter, path or line can be slipped in. %252C stays what the phone wrote.
+  const query=new URL(request.url).search.replace(/%2C/gi,",");
   let upstream;
   try{
    upstream=await fetcher(`${origin}/api/v1/${rest.join("/")}${query}`,{method:request.method,headers,body,cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(20000)});

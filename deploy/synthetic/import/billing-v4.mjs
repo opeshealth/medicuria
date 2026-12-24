@@ -53,6 +53,9 @@ export async function configure(log=console.log){
   // Advance deposits on patient folios need the deposits posting account (applied to bills or refunded, V511).
   ["ledger-accounts",{code:"SYN-DEP",name:"Patient advances held",accountType:"LIABILITY",normalSide:"CREDIT"},"SYN-DEP"],
   ["system-accounts",{role:"PATIENT_DEPOSITS",accountCode:"SYN-DEP"},"PATIENT_DEPOSITS"],
+  // A supplier bill is owed from its approval (V512); without this account no bill can be approved.
+  ["ledger-accounts",{code:"SYN-AP",name:"Owed to suppliers",accountType:"LIABILITY",normalSide:"CREDIT"},"SYN-AP"],
+  ["system-accounts",{role:"SUPPLIER_PAYABLE",accountCode:"SYN-AP"},"SUPPLIER_PAYABLE"],
   // Bank transfers recorded against the bank's reference (expense payments and deposits in the dataset).
   ["ledger-accounts",{code:"SYN-BANK",name:"Bank account",accountType:"ASSET",normalSide:"DEBIT"},"SYN-BANK"],
   ["tender-types",{code:"BANK_TRANSFER",kind:"BANK_TRANSFER",requiresGateway:false,ledgerAccountCode:"SYN-BANK"},"BANK_TRANSFER"],

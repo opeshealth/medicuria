@@ -75,7 +75,9 @@ public final class Domain {
    return switch(this){
     case LOADED->n==IN_TRANSIT||n==EXCEPTION||n==RETURNED;
     case IN_TRANSIT->n==DELIVERED||n==EXCEPTION||n==RETURNED;
-    case DELIVERED->n==ACKNOWLEDGED||n==EXCEPTION;
+    // The tray comes back from the bedside after the meal, whether or not a nurse confirmed it (V011).
+    case DELIVERED->n==ACKNOWLEDGED||n==EXCEPTION||n==RETURNED;
+    case ACKNOWLEDGED->n==RETURNED;
     case EXCEPTION->n==RETURNED;
     default->false;
    };

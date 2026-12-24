@@ -102,16 +102,17 @@ cd "$STACK"
 G_SIGNIN=(staff-signin)   # has the route the new issuer reports a sign-in to
 G_MONEY=(operations-core privacy-core m33-grant-sync hr-payroll-core)                      # before clinical-core and pharmacy-core, which ask them for payment and consent
 G_PORTAL=(portal-core)   # before clinical-core, which tells it of a death: an earlier portal refuses that, and after ten tries it is not told again
+G_BOOKING=(scheduling-core)   # before clinical-core, which signs the proof of a person who registered the patient alone: an earlier booking service refuses it (V572)
 G_CARE=(clinical-core)
 # After clinical-core, never before: this issuer says "mfa":false in its tokens (one factor, the truth), and a clinical-core from before 23 December 2026
 # refuses such a token. The two token workers use clients the issuer reads at start.
 G_ISSUER=(oidc-issuer clinical-peer-tokens m37-roster-token)
 G_PHARMACY=(pharmacy-core m13-feed-relay)
-G_OTHER=(scheduling-core analytics-core clinical-content-core cell-lifecycle-core integration-management-core offline-sync-core
+G_OTHER=(analytics-core clinical-content-core cell-lifecycle-core integration-management-core offline-sync-core
   programmes-core reliability-core referrals-core nutrition-core m07-nutrition-delivery specialty-core insurance-core)
 G_LOG=(audit-core audit-relay analytics-feed)                              # after every database it reads is migrated
 G_WEB=(tls-edge web)
-SWAPPABLE=("${G_SIGNIN[@]}" "${G_MONEY[@]}" "${G_PORTAL[@]}" "${G_CARE[@]}" "${G_ISSUER[@]}" "${G_PHARMACY[@]}" "${G_OTHER[@]}" "${G_LOG[@]}" "${G_WEB[@]}")
+SWAPPABLE=("${G_SIGNIN[@]}" "${G_MONEY[@]}" "${G_PORTAL[@]}" "${G_BOOKING[@]}" "${G_CARE[@]}" "${G_ISSUER[@]}" "${G_PHARMACY[@]}" "${G_OTHER[@]}" "${G_LOG[@]}" "${G_WEB[@]}")
 # Published image names. registers/published-images.json (written by the release workflow) wins when present.
 IMAGES=(oidc-issuer clinical-core analytics-core audit-core cell-lifecycle-core clinical-content-core hr-payroll-core nutrition-core
   integration-management-core offline-sync-core programmes-core operations-core pharmacy-core portal-core privacy-core referrals-core
@@ -839,6 +840,13 @@ swap "${G_PORTAL[@]}"
 echo "KEEP_SERVICE=portal-core" >> "$PREV_STATE"
 signin_check
 
+step "5/8 bookings"
+case " ${rest[*]} " in *" scheduling_synthetic_test "*) migrate scheduling_synthetic_test ;; esac
+swap "${G_BOOKING[@]}"
+# It stays when the others go back, because the new clinical service stays: an earlier one refuses its proofs.
+echo "KEEP_SERVICE=scheduling-core" >> "$PREV_STATE"
+signin_check
+
 step "5/8 care"
 # From these files on, the database refuses a sample, a scan and the freeing of a bed that an older clinical service writes: rollback.sh must know.
 # New here when such a file is still waiting, or when the release that runs now does not have it (a second attempt after a failed one).
@@ -874,7 +882,7 @@ swap "${G_PHARMACY[@]}"
 signin_check
 
 step "5/8 the other services"
-for db in "${rest[@]}"; do [ "$db" = portal_synthetic_test ] || migrate "$db"; done
+for db in "${rest[@]}"; do case "$db" in portal_synthetic_test|scheduling_synthetic_test) ;; *) migrate "$db" ;; esac; done
 swap "${G_OTHER[@]}"
 # The kitchen worker and its database row name the same consent from clinical V1355 on. An earlier worker would send the kitchen no allergy.
 echo "KEEP_SERVICE=m07-nutrition-delivery" >> "$PREV_STATE"

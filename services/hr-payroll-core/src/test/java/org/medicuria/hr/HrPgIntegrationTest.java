@@ -415,6 +415,31 @@ class HrPgIntegrationTest {
    "SELECT gen_random_uuid(),cell_id,facility_id,staff_id,99,employer_code,country_code,currency,pay_basis,base_amount,position_id,effective_from,'ACTIVE',created_by,approved_by,1 FROM medicuria_hr.contracts WHERE status='ACTIVE'"),"two ACTIVE contracts");
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.contracts SET approved_by=created_by WHERE id=?",id(c2)));
  }
+ /** An approved renewal: a contract of the same employer from the given day. */
+ void renew(UUID s,String base,String from){
+  Map<String,Object> c=body(ok(staff.draftContract(officer,k(),s,new ContractRequest(EMP,CTRY,CUR,"MONTHLY",base,pos,LocalDate.parse(from),null))));
+  ok(staff.decideContract(manager,k(),id(c),new StaffService.Decision(ver(c),true,null)));
+ }
+ @Test void anEarlyRenewalKeepsThePersonInThePayRun(){
+  UUID later=activeStaff("S1","400000"),inside=activeStaff("S2","220000");
+  renew(later,"900000","2027-01-01");renew(inside,"440000","2026-10-15");
+  approvedRules();
+  Map<String,Object> run=body(ok(payroll.calculate(prep,k(),openPeriod())));
+  assertEquals(2,((Number)run.get("staffCount")).intValue(),"nobody drops out of the run");
+  assertEquals(0,new BigDecimal("450000").compareTo(admin.queryForObject("SELECT gross FROM medicuria_hr.payroll_lines WHERE staff_id=?",BigDecimal.class,later)),"the current contract until the renewal starts");
+  // October 2026 has 22 working days, 10 of them before the 15th: 220000 x 10/22 + 440000 x 12/22 + 50000 housing once
+  assertEquals(0,new BigDecimal("390000").compareTo(admin.queryForObject("SELECT gross FROM medicuria_hr.payroll_lines WHERE staff_id=?",BigDecimal.class,inside)));
+ }
+ @Test void leavingBeforeAnApprovedRenewalStartsEndsTheRunningContract(){
+  UUID s=activeStaff("S1","400000");renew(s,"900000","2027-02-01");
+  Map<String,Object> cur=staff.get(manager,s);
+  Map<String,Object> t=body(ok(staff.requestChange(officer,k(),s,new ChangeRequest(ver(cur),"TERMINATE",LocalDate.parse("2026-12-31"),"resignation",null,null))));
+  ok(staff.decideChange(manager,k(),id(t),new StaffService.Decision(ver(t),true,null)));
+  clock.now=Instant.parse("2027-01-02T06:00:00Z");
+  ok(staff.applyDue(manager,k()));
+  assertEquals("2026-12-31",admin.queryForObject("SELECT effective_to::text FROM medicuria_hr.contracts WHERE staff_id=? AND status='ENDED'",String.class,s));
+  assertEquals("REJECTED",admin.queryForObject("SELECT status FROM medicuria_hr.contracts WHERE staff_id=? AND contract_version=2",String.class,s));
+ }
  @Test void compensationAndConfidentialRecordsAreProtectedAtApiAndDatabaseLevel()throws Exception{
   UUID s=activeStaff("S1","400000");
   assertFalse(staff.get(reader,s).containsKey("contracts"),"no compensation without comp_read");

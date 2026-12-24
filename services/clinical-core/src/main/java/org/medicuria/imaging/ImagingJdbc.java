@@ -1099,7 +1099,10 @@ public final class ImagingJdbc {
    exec(c,"INSERT INTO imaging_critical_attempts (tenant_id,facility_id,attempt_id,command_id,alert_id,method_code,outcome_code,attempted_by,attempted_at,reached_staff_id,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,alertId,methodCode,outcomeCode,a.actorId(),java.sql.Timestamp.from(now),reachedStaffId,ref);
    event(c,a,ref,requestId,command,"CRITICAL_ATTEMPT_LOGGED",now,m("alertId",alertId.toString(),"methodCode",methodCode,"outcomeCode",outcomeCode,"reachedStaffId",reachedStaffId==null?null:reachedStaffId.toString()));
-   outboxAlert(c,a,ref,alertId,1,"imaging.critical_finding_attempted",command,m("alertId",alertId.toString(),"requestId",requestId.toString(),"attemptId",id.toString()));
+   // The outbox admits one event per alert, type and revision: the revision is the number of this call. The request row is locked above, so two people
+   // calling at once count one after the other. Nothing is waiting on the number: no relay claims this event, and the other alert events have their own type.
+   long call=((Number)one(c,"SELECT count(*) AS n FROM imaging_critical_attempts WHERE alert_id=?",alertId).get("n")).longValue();
+   outboxAlert(c,a,ref,alertId,call,"imaging.critical_finding_attempted",command,m("alertId",alertId.toString(),"requestId",requestId.toString(),"attemptId",id.toString()));
    audit(c,a,uid(al.get("patientId")),"m12.critical_alert.attempt",command,ref);
    return new Result(id,false);
   });

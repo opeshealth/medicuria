@@ -73,6 +73,11 @@ test("a kept entry goes out only with the token of the person and the hospital t
  assert.equal((await send({"X-Medicuria-Entry-Author":"U1","X-Medicuria-Entry-Scope":"c1/f1"}))[0],200);
  assert.equal((await send({}))[0],200);
 });
+test("a list keeps its comma and no other encoded character is opened",async()=>{
+ const sent=async query=>{const {g,calls}=gateway();await g(req("/api/mobile/v1/clinical/staff/names?"+query),["clinical","staff","names"]);return calls.find(c=>c[0]==="fetch")[1].split("?").slice(1).join("?");};
+ assert.equal(await sent("ids=a%2Cb%2cc"),"ids=a,b,c");
+ for(const kept of ["ids=a,b","q=a%26admin%3D1","q=a%23b","q=a%0D%0AHost%3Ax","q=%252C","q=%2F%2e%2e%2F","q=a%3Bb","q=a+b%20c"])assert.equal(await sent(kept),kept);
+});
 test("refuses a body over the limit",async()=>{
  const {g}=gateway();
  const r=await g(req("/api/mobile/v1/clinical/x",{method:"POST",body:"x".repeat(1_048_577),headers:{"Content-Type":"application/json"}}),["clinical","x"]);

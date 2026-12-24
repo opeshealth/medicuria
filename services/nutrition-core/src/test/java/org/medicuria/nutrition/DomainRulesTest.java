@@ -123,6 +123,9 @@ class DomainRulesTest {
   assertFalse(TrayStatus.LOADED.canMoveTo(TrayStatus.DELIVERED));
   assertFalse(TrayStatus.LOADED.canMoveTo(TrayStatus.ACKNOWLEDGED));
   assertFalse(TrayStatus.ACKNOWLEDGED.canMoveTo(TrayStatus.EXCEPTION));
+  assertTrue(TrayStatus.DELIVERED.canMoveTo(TrayStatus.RETURNED));
+  assertTrue(TrayStatus.ACKNOWLEDGED.canMoveTo(TrayStatus.RETURNED));
+  assertFalse(TrayStatus.RETURNED.canMoveTo(TrayStatus.DELIVERED));
  }
 
  @Test void portionsAreCountedPerDietAndTexture(){

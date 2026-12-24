@@ -10,9 +10,9 @@ export type DoctorReport={kind:"WARD_CONCERN"|"VITAL_SIGN"|"ORDER_NOT_DONE";pati
 export type DoctorReportOutcome="delivered"|"kept"|"refused"|"failed";
 
 export const DOCTOR_REPORT_TEXT={
- en:{delivered:"Sent to the doctor. This is not yet an answer from a person.",kept:"The report is saved but has not reached the doctor yet. Call the doctor directly.",
+ en:{delivered:"Sent to the doctor. This is not yet an answer from a person: if nobody receives it, you get a message. If it is urgent, call as well.",kept:"The report is saved but has not reached the doctor yet. Call the doctor directly.",
   refused:"Your role cannot send this report. Call the doctor directly.",failed:"Not sent. Call the doctor directly, then try again.",doseTold:"Recorded. The doctor is being told."},
- fr:{delivered:"Envoyé au médecin. Ce n’est pas encore la réponse d’une personne.",kept:"Le signalement est enregistré mais n’est pas encore parvenu au médecin. Appelez directement le médecin.",
+ fr:{delivered:"Envoyé au médecin. Ce n’est pas encore la réponse d’une personne : si personne ne le reçoit, vous recevez un message. En cas d’urgence, appelez aussi.",kept:"Le signalement est enregistré mais n’est pas encore parvenu au médecin. Appelez directement le médecin.",
   refused:"Votre rôle ne permet pas d’envoyer ce signalement. Appelez directement le médecin.",failed:"Non envoyé. Appelez directement le médecin, puis réessayez.",doseTold:"Enregistré. Le médecin est en cours d’information."},
 } as const;
 

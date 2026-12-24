@@ -127,16 +127,24 @@ public final class ConsultationArrivals {
   return ContentJson.canonical(out);
  }
  /**
+  * When ticket {@code t} was placed at its point. A patient moved to another point keeps the time they have waited since (queued_at), so a moved ticket
+  * can carry a time before the arrival it now belongs to; the moment of the move, read from the ticket it replaced, is when it was placed.
+  */
+ private static String placed(String t){
+  return ("COALESCE((SELECT max(k.ended_at) FROM consultation_queue_entries k WHERE k.tenant_id=@.tenant_id AND k.facility_id=@.facility_id AND k.patient_id=@.patient_id "
+   +"AND k.entry_id<>@.entry_id AND k.queued_at=@.queued_at AND k.end_reason='"+ConsultationJdbc.MOVED+"' AND k.ended_at<=COALESCE(@.ended_at,'infinity'::timestamptz)),@.queued_at)").replace("@",t);
+ }
+ /**
   * Whether ticket {@code e} belongs to the visit that arrival {@code arrival} started: a ticket at the arrival's own point, or, when the nurse sent the
   * patient on to another point (REG-06), the ticket there. A ticket elsewhere is never taken when it could belong to another arrival of the same patient:
   * one at that point, or one that also has no ticket at its own point yet. Then the arrival simply stays open.
   */
  private static String ofVisit(String arrival){
   return ("(e.point_id=@.point_id OR (NOT EXISTS (SELECT 1 FROM consultation_queue_entries o WHERE o.tenant_id=@.tenant_id AND o.facility_id=@.facility_id AND o.patient_id=@.patient_id "
-   +"AND o.point_id=@.point_id AND o.queued_at>=@.recorded_at) AND NOT EXISTS (SELECT 1 FROM consultation_arrivals m WHERE m.tenant_id=@.tenant_id AND m.facility_id=@.facility_id "
-   +"AND m.patient_id=@.patient_id AND m.arrival_id<>@.arrival_id AND m.state<>'CANCELLED' AND m.recorded_at<=e.queued_at AND m.service_day=@.service_day AND (m.point_id=e.point_id OR m.point_id<>@.point_id "
+   +"AND o.point_id=@.point_id AND "+placed("o")+">=@.recorded_at) AND NOT EXISTS (SELECT 1 FROM consultation_arrivals m WHERE m.tenant_id=@.tenant_id AND m.facility_id=@.facility_id "
+   +"AND m.patient_id=@.patient_id AND m.arrival_id<>@.arrival_id AND m.state<>'CANCELLED' AND m.recorded_at<="+placed("e")+" AND m.service_day=@.service_day AND (m.point_id=e.point_id OR m.point_id<>@.point_id "
    +"AND NOT EXISTS (SELECT 1 FROM consultation_queue_entries mo WHERE mo.tenant_id=m.tenant_id AND mo.facility_id=m.facility_id AND mo.patient_id=m.patient_id AND mo.point_id=m.point_id "
-   +"AND mo.queued_at>=m.recorded_at))))) ").replace("@",arrival);
+   +"AND "+placed("mo")+">=m.recorded_at))))) ").replace("@",arrival);
  }
  /** The live queue state of arrival a (ticket q). */
  private static final String STATE="COALESCE(q.state,CASE WHEN a.admission='"+DEPARTED+"' THEN 'REMOVED' END)";
@@ -153,10 +161,10 @@ public final class ConsultationArrivals {
   +"FROM consultation_arrivals a JOIN consultation_points p ON p.tenant_id=a.tenant_id AND p.facility_id=a.facility_id AND p.point_id=a.point_id "
   // The queue state of the visit this arrival started: the patient's latest entry at the point since the arrival.
   +"LEFT JOIN LATERAL (SELECT e.entry_id,e.state,e.payment_state,e.end_reason FROM consultation_queue_entries e WHERE a.patient_id IS NOT NULL AND e.tenant_id=a.tenant_id AND e.facility_id=a.facility_id "
-  +"AND e.patient_id=a.patient_id AND e.queued_at>=a.recorded_at AND "+ofVisit("a")
+  +"AND e.patient_id=a.patient_id AND "+placed("e")+">=a.recorded_at AND "+ofVisit("a")
   // A ticket placed after the patient came back belongs to the later arrival.
   +"AND NOT EXISTS (SELECT 1 FROM consultation_arrivals n WHERE n.tenant_id=a.tenant_id AND n.facility_id=a.facility_id AND n.patient_id=a.patient_id AND n.point_id=a.point_id "
-  +"AND n.state<>'CANCELLED' AND n.recorded_at>a.recorded_at AND n.recorded_at<=e.queued_at) ORDER BY (e.point_id=a.point_id) DESC,e.queued_at DESC,e.entry_id DESC LIMIT 1) q ON true "
+  +"AND n.state<>'CANCELLED' AND n.recorded_at>a.recorded_at AND n.recorded_at<="+placed("e")+") ORDER BY (e.point_id=a.point_id) DESC,"+placed("e")+" DESC,e.entry_id DESC LIMIT 1) q ON true "
   // The open held request for the patient at the point since the arrival (one at most: V488 unique open index).
   +"LEFT JOIN LATERAL (SELECT hr.waiting_reason FROM consultation_held_requests hr WHERE a.patient_id IS NOT NULL AND hr.tenant_id=a.tenant_id "
   +"AND hr.facility_id=a.facility_id AND hr.patient_id=a.patient_id AND hr.point_id=a.point_id AND hr.released_at IS NULL AND hr.held_at>=a.recorded_at LIMIT 1) h ON true "
@@ -165,7 +173,7 @@ public final class ConsultationArrivals {
   +"AND hx.facility_id=a.facility_id AND hx.patient_id=a.patient_id AND hx.point_id=a.point_id AND hx.held_at>=a.recorded_at ORDER BY hx.held_at DESC LIMIT 1) lr WHERE lr.expired_at IS NOT NULL) x ON true ";
  /** True when the visit an arrival {@code v} started has ended: its latest ticket (see ofVisit) was completed or removed. The person may arrive again. */
  private static final String ENDED="COALESCE((SELECT e.state FROM consultation_queue_entries e WHERE e.tenant_id=v.tenant_id AND e.facility_id=v.facility_id AND e.patient_id=v.patient_id "
-  +"AND e.queued_at>=v.recorded_at AND "+ofVisit("v")+"ORDER BY (e.point_id=v.point_id) DESC,e.queued_at DESC,e.entry_id DESC LIMIT 1),CASE WHEN v.admission='"+DEPARTED+"' THEN 'REMOVED' ELSE 'WAITING' END) IN ('COMPLETED','REMOVED')";
+  +"AND "+placed("e")+">=v.recorded_at AND "+ofVisit("v")+"ORDER BY (e.point_id=v.point_id) DESC,"+placed("e")+" DESC,e.entry_id DESC LIMIT 1),CASE WHEN v.admission='"+DEPARTED+"' THEN 'REMOVED' ELSE 'WAITING' END) IN ('COMPLETED','REMOVED')";
  private static Arrival arrival(ResultSet r) throws SQLException {
   var answers=ContentJson.objects(ContentJson.parse(r.getString(14).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
   return new Arrival(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),r.getString(4),r.getString(5),r.getBoolean(6),r.getObject(7,LocalDate.class),r.getInt(8),
@@ -457,7 +465,7 @@ public final class ConsultationArrivals {
  /** The later of the arrival and the moment its request ran out; {@code since} is compared with it. Four values: day, day, since, then the point twice. */
  private static final String DAY_OR_OPEN="WHERE (a.service_day=? OR (a.service_day<? AND GREATEST(a.recorded_at,COALESCE(x.expired_at,a.recorded_at))>=? AND a.state<>'CANCELLED' "
   +"AND COALESCE("+STATE+",'WAITING') NOT IN ('COMPLETED','REMOVED') "
-  +"AND NOT EXISTS (SELECT 1 FROM consultation_queue_entries d WHERE d.tenant_id=a.tenant_id AND d.facility_id=a.facility_id AND d.patient_id=a.patient_id AND d.queued_at>=a.recorded_at "
+  +"AND NOT EXISTS (SELECT 1 FROM consultation_queue_entries d WHERE d.tenant_id=a.tenant_id AND d.facility_id=a.facility_id AND d.patient_id=a.patient_id AND "+placed("d")+">=a.recorded_at "
   +"AND d.state IN ('IN_CONSULTATION','COMPLETED') AND d.point_id<>a.point_id))) AND (?::uuid IS NULL OR a.point_id=?::uuid) ";
  /** The day's arrivals, after the ones of earlier days since {@code since} whose visit has not ended (setting openArrivalHours): midnight empties no list. */
  public List<Arrival> dayAndOpen(LocalDate serviceDay,Instant since,UUID point,int limit){
@@ -491,7 +499,7 @@ public final class ConsultationArrivals {
     +DAY_OR_OPEN+"AND a.state='REGISTERED' AND a.patient_id IS NOT NULL AND q.state IS NULL "
     +"AND COALESCE(h.waiting_reason,a.admission,'AWAITING_TRIAGE')='AWAITING_TRIAGE' "
     +"AND NOT EXISTS (SELECT 1 FROM medicuria_triage_open_patients o WHERE o.tenant_id=a.tenant_id AND o.facility_id=a.facility_id AND o.patient_id=a.patient_id AND o.updated_at>=a.recorded_at) "
-    +"AND NOT EXISTS (SELECT 1 FROM consultation_queue_entries e WHERE e.tenant_id=a.tenant_id AND e.facility_id=a.facility_id AND e.patient_id=a.patient_id AND e.queued_at>=a.recorded_at) "
+    +"AND NOT EXISTS (SELECT 1 FROM consultation_queue_entries e WHERE e.tenant_id=a.tenant_id AND e.facility_id=a.facility_id AND e.patient_id=a.patient_id AND "+placed("e")+">=a.recorded_at) "
     +"AND NOT EXISTS (SELECT 1 FROM consultation_held_requests t WHERE t.tenant_id=a.tenant_id AND t.facility_id=a.facility_id AND t.patient_id=a.patient_id AND t.triage_case_id IS NOT NULL AND t.held_at>=a.recorded_at)",
    r->r.getObject(1,UUID.class),serviceDay,serviceDay,since,point==null?null:point.toString(),point==null?null:point.toString())));
  }

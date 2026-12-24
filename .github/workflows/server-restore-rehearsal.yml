@@ -41,4 +41,6 @@ jobs:
           MEDICURIA_SYNTHETIC_TIMEOUT=900 bash deploy/synthetic/tests/full_restore_rehearsal.sh
       - name: Container state on failure
         if: failure()
-        run: sudo docker ps -a --format 'table {{.Names}}\t{{.Status}}'
+        run: |
+          sudo docker ps -a --format 'table {{.Names}}\t{{.Status}}'
+          for c in db-init staff-signin-init identity-init; do echo "== $c"; sudo docker logs --tail 25 "medicuria-synthetic-$c-1" 2>&1 || true; done

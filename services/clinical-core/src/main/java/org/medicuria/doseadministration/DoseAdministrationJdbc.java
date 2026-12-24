@@ -825,13 +825,16 @@ public final class DoseAdministrationJdbc {
   UUID patient=tx(c->SafetySql.one(c,"SELECT patient_id FROM medication_dose_corrections WHERE tenant_id=? AND facility_id=? AND correction_id=?",r->r.getObject(1,UUID.class),a.tenantId(),a.facilityId(),correction).orElse(null),NONE);
   if(patient==null||!MedicationModel.inScope(a,patient))throw new SafetyRefused("not_found");
   return guarded(a,patient,"medication.countersign_correction",command,auth,DoseAdministrationModel.CAP_WITNESS,c->{
+   // One countersignature at a time per correction, held to the commit: the second person sees the first one, and a repeated command finds its own answer. No row lock on
+   // the correction: that needs the UPDATE right, which this service never has because a correction never changes. UNIQUE (correction_id) of V1060 stays the last barrier.
+   SafetySql.one(c,"SELECT pg_advisory_xact_lock(hashtextextended(?,0))",r->1,"dose-correction-countersign:"+a.tenantId()+":"+a.facilityId()+":"+correction);
    var prior=SafetySql.one(c,"SELECT countersign_id,correction_id,countersigned_by FROM medication_dose_correction_countersigns WHERE tenant_id=? AND facility_id=? AND command_id=?",
     r->new Object[]{r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class)},a.tenantId(),a.facilityId(),command);
    if(prior.isPresent()){
     if(!correction.equals(prior.get()[1])||!a.actorId().equals(prior.get()[2]))throw new SafetyRefused("command_id_reused");
     return new CountersignResult((UUID)prior.get()[0],true);
    }
-   var k=SafetySql.one(c,"SELECT dose_id,actor_id,witness_id,correction_seq FROM medication_dose_corrections WHERE tenant_id=? AND facility_id=? AND correction_id=? FOR SHARE",
+   var k=SafetySql.one(c,"SELECT dose_id,actor_id,witness_id,correction_seq FROM medication_dose_corrections WHERE tenant_id=? AND facility_id=? AND correction_id=?",
     r->new Object[]{r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getInt(4)},a.tenantId(),a.facilityId(),correction).orElseThrow(()->new SafetyRefused("not_found"));
    if(a.actorId().equals(k[1]))throw new SafetyRefused("witness_same_as_actor");
    if(k[2]!=null)throw new SafetyRefused("correction_not_applicable");

@@ -32,7 +32,7 @@ public final class PatientIdentityProofService {
  /** What the clerk checked. Only the fields of the chosen evidence kind are used. */
  public record Evidence(String kind,String ref,String legalName,LocalDate dateOfBirth,String identifierCode,String identifierValue,String guardianRelation,String documentType){}
  public record Issued(boolean replayed,UUID proofId,String purpose,String assurance,Instant presentBy,Instant validUntil,String token){}
- private record Proof(UUID id,UUID patient,long revision,String purpose,UUID actor,String assurance,String kind,String relation,String document,UUID approver,UUID coApprover,Instant issued,Instant presentBy,Instant validUntil){}
+ private record Proof(UUID id,UUID patient,long revision,String purpose,UUID actor,String assurance,String kind,String relation,String document,UUID approver,UUID coApprover,Instant issued,Instant presentBy,Instant validUntil,boolean registrarAlone){}
  private final PatientIdentityJdbc db;private final IdentityProofSigner signer;private final IdentifierCheck identifiers;
  public PatientIdentityProofService(RegistrationJdbc.Connections connections,IdentityProofSigner signer,IdentifierCheck identifiers){
   db=new PatientIdentityJdbc(connections);this.signer=signer;this.identifiers=Objects.requireNonNull(identifiers);
@@ -82,8 +82,9 @@ public final class PatientIdentityProofService {
    boolean verified="VERIFIED".equals(m.status());
    UUID verifier=verified?one(c,"SELECT actor_id FROM patient_identity_events WHERE patient_id=? AND event_kind='IDENTITY_VERIFIED' ORDER BY recorded_at DESC LIMIT 1",patient):null;
    if(verified&&(verifier==null||verifier.equals(registrar)))throw no("verifier_unknown");
-   if(!verified&&registrar.equals(a.actorId()))throw no("second_person_required");
-   Proof n=new Proof(UUID.randomUUID(),patient,m.revision(),purpose,a.actorId(),verified?"VERIFIED":"PROVISIONAL",e.kind(),guardian,document,registrar,verifier,now,now.plus(Duration.ofMinutes(set.presentMinutes())),now.plus(Duration.ofDays(verified?set.verifiedDays():set.provisionalDays())));
+   // Setting m01.identityProof.registrarMayProve; the database stamps the same choice on the row and checks it (V1401).
+   if(!verified&&!set.registrarMayProve()&&registrar.equals(a.actorId()))throw no("second_person_required");
+   Proof n=new Proof(UUID.randomUUID(),patient,m.revision(),purpose,a.actorId(),verified?"VERIFIED":"PROVISIONAL",e.kind(),guardian,document,registrar,verifier,now,now.plus(Duration.ofMinutes(set.presentMinutes())),now.plus(Duration.ofDays(verified?set.verifiedDays():set.provisionalDays())),!verified&&set.registrarMayProve());
    exec(c,"INSERT INTO patient_identity_proofs(tenant_id,facility_id,proof_id,command_id,patient_id,patient_revision,purpose,actor_id,assurance,evidence_kind,evidence_ref,guardian_relation,document_type,approved_by,co_approved_by,issued_at,present_by,valid_until) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),n.id(),command,patient,n.revision(),purpose,n.actor(),n.assurance(),n.kind(),evidenceRef,guardian,document,registrar,verifier,n.issued(),n.presentBy(),n.validUntil());
    intake[0]=set.intakeMinutes();
@@ -110,16 +111,18 @@ public final class PatientIdentityProofService {
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("proofId",p.id());m.put("facility",a.facilityId());m.put("patient",p.patient());m.put("patientRevision",p.revision());m.put("purpose",p.purpose());m.put("actor",p.actor());m.put("assurance",p.assurance());
   m.put("evidenceKind",p.kind());m.put("approvedBy",p.approver());m.put("coApprovedBy",p.coApprover());m.put("issuedAt",p.issued());m.put("presentBy",p.presentBy());m.put("validUntil",p.validUntil());m.put("intakeMinutes",intakeMinutes);
-  // Every value is a UUID, a closed code, an instant or a number, so none needs escaping.
-  m.forEach((k,v)->b.append(",\"").append(k).append("\":").append(v==null?"null":v instanceof Number?v.toString():"\""+v+"\""));
+  // Only when it applies, so that every other proof reads as before. Scheduling applies the same second-person rule and learns the exception here.
+  if(p.registrarAlone())m.put("registrarAlone",true);
+  // Every value is a UUID, a closed code, an instant, a number or true, so none needs escaping.
+  m.forEach((k,v)->b.append(",\"").append(k).append("\":").append(v==null?"null":v instanceof Number||v instanceof Boolean?v.toString():"\""+v+"\""));
   return b.append('}').toString();
  }
  private static Proof load(Connection c,UUID command) throws SQLException {
-  try(PreparedStatement s=c.prepareStatement("SELECT proof_id,patient_id,patient_revision,purpose,actor_id,assurance,evidence_kind,guardian_relation,document_type,approved_by,co_approved_by,issued_at,present_by,valid_until FROM patient_identity_proofs WHERE command_id=?")){
+  try(PreparedStatement s=c.prepareStatement("SELECT proof_id,patient_id,patient_revision,purpose,actor_id,assurance,evidence_kind,guardian_relation,document_type,approved_by,co_approved_by,issued_at,present_by,valid_until,registrar_alone_allowed FROM patient_identity_proofs WHERE command_id=?")){
    s.setQueryTimeout(5);s.setObject(1,command);
    try(ResultSet r=s.executeQuery()){if(!r.next())throw no("unavailable");
     return new Proof(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getLong(3),r.getString(4),r.getObject(5,UUID.class),r.getString(6),r.getString(7),r.getString(8),r.getString(9),r.getObject(10,UUID.class),r.getObject(11,UUID.class),
-     r.getTimestamp(12).toInstant(),r.getTimestamp(13).toInstant(),r.getTimestamp(14).toInstant());}
+     r.getTimestamp(12).toInstant(),r.getTimestamp(13).toInstant(),r.getTimestamp(14).toInstant(),r.getBoolean(15));}
   }
  }
  private static boolean sameDemographics(Connection c,UUID patient,Evidence e) throws SQLException {

@@ -508,7 +508,7 @@ paths:
     post:
       tags: [Delivery]
       operationId: returnTray
-      summary: Return a tray to the kitchen
+      summary: Return a tray to the kitchen; also after the patient received it (DELIVERED or ACKNOWLEDGED), whose delivery record stays
       parameters: [{$ref: '#/components/parameters/TrayId'}, {$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TrayTransition'}}}}
       responses: *trayResponses

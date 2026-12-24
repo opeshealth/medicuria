@@ -294,7 +294,7 @@ const en = {
  "code.discharge_release_not_allowed": "Your job may not release a patient who has not paid. The hospital director or the finance manager can.", "code.patient_not_in_a_bed": "This patient no longer holds a bed.", "code.discharge_already_cleared": "This patient no longer waits: the bill is settled or the patient was already released.",
  "code.financial_clearance_required": "Discharge blocked: settle the patient's outstanding hospital balance or obtain approved credit/exemption first.",
  "opt.ASSET": "Asset", "opt.LIABILITY": "Liability", "opt.EQUITY": "Equity", "opt.REVENUE": "Revenue", "opt.EXPENSE": "Expense", "opt.DEBIT": "Debit", "opt.CREDIT": "Credit",
- "opt.PATIENT_RECEIVABLE": "Owed by patients", "opt.PAYER_RECEIVABLE": "Owed by payers", "opt.PAYER_SETTLEMENT_CLEARING": "Payer settlements awaiting matching", "opt.TAX_PAYABLE": "Tax owed", "opt.PATIENT_DEPOSITS": "Patient advance deposits held",
+ "opt.PATIENT_RECEIVABLE": "Owed by patients", "opt.PAYER_RECEIVABLE": "Owed by payers", "opt.PAYER_SETTLEMENT_CLEARING": "Payer settlements awaiting matching", "opt.TAX_PAYABLE": "Tax owed", "opt.SUPPLIER_PAYABLE": "Owed to suppliers", "opt.PATIENT_DEPOSITS": "Patient advance deposits held",
  "opt.CASH": "Cash", "opt.CARD": "Card", "opt.MOBILE_MONEY": "Mobile money", "opt.BANK_TRANSFER": "Bank transfer", "opt.OTHER": "Other", "opt.en": "English", "opt.fr": "French",
  "opt.P11": "Payment receipt", "opt.P10": "Hospital invoice", "opt.DOC-M19-03": "Cashier shift reconciliation", "opt.DOC-M19-04": "Service charge request", "opt.DOC-M19-05": "Advance payment acknowledgment",
  "opt.DOC-M19-06": "Refund and credit note", "opt.DOC-M19-07": "Patient account statement", "opt.DOC-M19-08": "Cash payment authorization", "opt.DOC-M19-09": "Daily cashier report",
@@ -636,7 +636,7 @@ const fr: Record<keyof typeof en, string> = {
  "code.discharge_release_not_allowed": "Votre poste ne permet pas de laisser sortir un patient qui n'a pas payé. Le directeur de l'hôpital ou le responsable financier le peut.", "code.patient_not_in_a_bed": "Ce patient n'occupe plus de lit.", "code.discharge_already_cleared": "Ce patient n'attend plus : la facture est réglée ou la sortie est déjà accordée.",
  "code.financial_clearance_required": "Sortie bloquée : réglez d'abord le solde hospitalier du patient ou obtenez un crédit/exonération approuvé.",
  "opt.ASSET": "Actif", "opt.LIABILITY": "Passif", "opt.EQUITY": "Capitaux propres", "opt.REVENUE": "Produits", "opt.EXPENSE": "Charges", "opt.DEBIT": "Débit", "opt.CREDIT": "Crédit",
- "opt.PATIENT_RECEIVABLE": "Dû par les patients", "opt.PAYER_RECEIVABLE": "Dû par les payeurs", "opt.PAYER_SETTLEMENT_CLEARING": "Règlements des payeurs en attente de rapprochement", "opt.TAX_PAYABLE": "Taxes dues", "opt.PATIENT_DEPOSITS": "Avances des patients détenues",
+ "opt.PATIENT_RECEIVABLE": "Dû par les patients", "opt.PAYER_RECEIVABLE": "Dû par les payeurs", "opt.PAYER_SETTLEMENT_CLEARING": "Règlements des payeurs en attente de rapprochement", "opt.TAX_PAYABLE": "Taxes dues", "opt.SUPPLIER_PAYABLE": "Dû aux fournisseurs", "opt.PATIENT_DEPOSITS": "Avances des patients détenues",
  "opt.CASH": "Espèces", "opt.CARD": "Carte", "opt.MOBILE_MONEY": "Mobile money", "opt.BANK_TRANSFER": "Virement bancaire", "opt.OTHER": "Autre", "opt.en": "Anglais", "opt.fr": "Français",
  "opt.P11": "Reçu de paiement", "opt.P10": "Facture de l'hôpital", "opt.DOC-M19-03": "Rapprochement de la caisse", "opt.DOC-M19-04": "Demande de facturation de prestations", "opt.DOC-M19-05": "Accusé de réception d'une avance",
  "opt.DOC-M19-06": "Remboursement et avoir", "opt.DOC-M19-07": "Relevé de compte du patient", "opt.DOC-M19-08": "Autorisation de paiement en espèces", "opt.DOC-M19-09": "Rapport de caisse journalier",
@@ -706,7 +706,7 @@ export const CONFIG_FIELDS: Record<string, FieldDef[]> = {
   { name: "accountType", label: { en: "Type", fr: "Type" }, type: "select", options: ["ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"] },
   { name: "normalSide", label: { en: "Normal side", fr: "Sens normal" }, type: "select", options: ["DEBIT", "CREDIT"] }],
  "system-accounts": [
-  { name: "role", label: { en: "Posting role", fr: "Rôle d'imputation" }, type: "select", options: ["PATIENT_RECEIVABLE", "PAYER_RECEIVABLE", "PAYER_SETTLEMENT_CLEARING", "TAX_PAYABLE", "PATIENT_DEPOSITS"] },
+  { name: "role", label: { en: "Posting role", fr: "Rôle d'imputation" }, type: "select", options: ["PATIENT_RECEIVABLE", "PAYER_RECEIVABLE", "PAYER_SETTLEMENT_CLEARING", "TAX_PAYABLE", "PATIENT_DEPOSITS", "SUPPLIER_PAYABLE"] },
   { name: "accountCode", label: { en: "Ledger account code", fr: "Code du compte comptable" }, type: "text" }],
  "tax-rates": [
   { name: "code", label: { en: "Tax code", fr: "Code de taxe" }, type: "text" },

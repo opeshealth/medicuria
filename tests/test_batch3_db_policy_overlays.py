@@ -134,14 +134,19 @@ class NewDatabaseFiles(unittest.TestCase):
             later = [n for n in later if '/db/migration/' in n or '/db/runtime-authority/' in n]
             # A later file matters only if it changes grants or policies on a table this file re-scopes (a new table's own GRANT/POLICY does not).
             mine = set(re.findall(r'ALTER POLICY\s+\w+\s+ON\s+([\w.]+)', (ROOT / rel).read_text(encoding='utf-8'), re.I))
+            policy_roles = {r for m in re.finditer(r'ALTER POLICY[^;]*\bTO\s+([\w, ]+);', (ROOT / rel).read_text(encoding='utf-8'), re.I) for r in re.split(r',\s*', m.group(1).strip())}
             # A grant to, or a policy for, only a login of OWN_POLICY for that table leaves what this file re-scopes unchanged.
             def touches(n):
                 text = (ROOT / n).read_text(encoding='utf-8')
+                named = policy_roles
                 for t in mine:
                     own = OWN_POLICY.get((service, t), set()) | ALREADY_NAMED.get((service, t), set())
                     pattern = r'(GRANT|REVOKE)[^;]*\bON\s+(TABLE\s+)?' + re.escape(t) + r'\b[^;]*|(CREATE|ALTER|DROP)\s+POLICY[^;]*\bON\s+' + re.escape(t) + r'\b[^;]*'
                     for m in re.finditer(pattern, text, re.I | re.S):
                         roles = set(re.findall(r'\b(?:TO|FROM)\s+(\w+)', m.group(0), re.I))
+                        # The right to write a new column, for the role the policies name already, leaves the policies as they are.
+                        if re.match(r'GRANT\s+(INSERT|UPDATE)\s*\(', m.group(0), re.I) and roles and roles <= named:
+                            continue
                         if not (own and roles and roles <= own):
                             return True
                 return False

@@ -99,6 +99,35 @@ class DomainRulesTest {
    List.of(new Adjustment("ARREARS",new BigDecimal("5000")),new Adjustment("DEDUCTION",new BigDecimal("1200")))));
   assertEquals(new BigDecimal("105000"),adj.gross());assertEquals(new BigDecimal("103800"),adj.net());
  }
+ static ContractTerm term(int v,String status,String from,String to){return new ContractTerm(new UUID(0,v),v,status,LocalDate.parse(from),to==null?null:LocalDate.parse(to),false);}
+ static List<String> paid(ContractTerm...t){
+  return Domain.daysPaid(LocalDate.parse("2026-10-01"),LocalDate.parse("2026-10-31"),List.of(t)).stream().map(d->d.contractId().getLeastSignificantBits()+" "+d.from()+" "+d.to()+(d.whole()?" whole":"")).toList();
+ }
+ @Test void everyDayIsPaidFromTheContractInForceAndNeverFromTwo(){
+  // the renewal starts in January: October is still the current contract, whole
+  assertEquals(List.of("1 2026-10-01 2026-10-31 whole"),paid(term(1,"SUPERSEDED","2026-01-01","2026-12-31")));
+  assertEquals(List.of("1 2026-10-01 2026-10-14","2 2026-10-15 2026-10-31"),paid(term(2,"ACTIVE","2026-10-15",null),term(1,"SUPERSEDED","2026-01-01","2026-10-14")));
+  // dates that overlap (an ended contract and a new one dated back): the later contract has the day
+  assertEquals(List.of("1 2026-10-01 2026-10-09","2 2026-10-10 2026-10-31"),paid(term(1,"ENDED","2026-01-01","2026-10-20"),term(2,"ACTIVE","2026-10-10",null)));
+  assertEquals(List.of("1 2026-10-01 2026-10-20"),paid(term(1,"ENDED","2026-01-01","2026-10-20")),"ended by decision: to the last day only");
+  assertEquals(List.of("1 2026-10-12 2026-10-31 whole"),paid(term(1,"ACTIVE","2026-10-12",null)),"a starter alone keeps the rule of before");
+  // the earlier employment was paid by its final settlement: its days are not paid again
+  assertEquals(List.of("2 2026-10-15 2026-10-31"),paid(new ContractTerm(new UUID(0,1),1,"ENDED",LocalDate.parse("2026-01-01"),LocalDate.parse("2026-10-05"),true),term(2,"ACTIVE","2026-10-15",null)));
+ }
+ @Test void twoContractsInOnePeriodPayEachItsShareOnce(){
+  var r=rules("XAF","DOWN",0,"160",comp("H","EARNING","FIXED","amount","50000"),comp("OT","EARNING","OVERTIME","multiplier","1.5"));
+  BigDecimal z=BigDecimal.ZERO,d=new BigDecimal("22");
+  // equal terms: exactly one salary and one fixed allowance, also when rounding down
+  PayLine same=Domain.calculate(Domain.spec(r),"XAF",List.of(new PayPart("MONTHLY",new BigDecimal("400000"),new BigDecimal("10"),z,z,z,List.of()),new PayPart("MONTHLY",new BigDecimal("400000"),new BigDecimal("12"),z,z,z,List.of())),d,List.of());
+  assertEquals(new BigDecimal("450000"),same.gross());
+  // 220000 x 10/22 + 440000 x 12/22 = 100000 + 240000; 2 unpaid days under the second = 40000; 8 overtime hours at 440000/160 x 1.5 = 33000
+  PayLine two=Domain.calculate(Domain.spec(r),"XAF",List.of(new PayPart("MONTHLY",new BigDecimal("220000"),new BigDecimal("10"),z,z,z,List.of()),
+   new PayPart("MONTHLY",new BigDecimal("440000"),new BigDecimal("12"),z,new BigDecimal("8"),new BigDecimal("2"),List.of())),d,List.of());
+  assertEquals(new BigDecimal("423000"),two.gross());assertEquals(new BigDecimal("40000"),two.totalDeductions());
+  // from hourly to monthly: worked hours of the first, days of the second
+  PayLine mixed=Domain.calculate(Domain.spec(r),"XAF",List.of(new PayPart("HOURLY",new BigDecimal("1000"),new BigDecimal("10"),new BigDecimal("80"),z,z,List.of()),new PayPart("MONTHLY",new BigDecimal("220000"),new BigDecimal("12"),z,z,z,List.of())),d,List.of());
+  assertEquals(new BigDecimal("250000"),mixed.gross());
+ }
  @Test void negativeNetAndCurrencyMismatchAreRefused(){
   var r=rules("XAF","HALF_UP",0,"160",comp("F","DEDUCTION","FIXED","amount","500000"));
   assertEquals("negative_net",assertThrows(Violation.class,()->calc(r,"MONTHLY","400000",none())).code());

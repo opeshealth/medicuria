@@ -32,6 +32,8 @@ def test_every_insert_has_as_many_values_as_columns():
     n=0;wrong=[]
     for f in sorted(ROOT.glob('services/*/src/main/**/*.java')):
         t=f.read_text(encoding='utf-8')
+        # "INSERT INTO "+S+"table(": the schema is a constant; read as one text, or every insert of such a service is skipped.
+        t=re.sub(r'INSERT INTO "[ \t]*\+[ \t]*[A-Za-z][\w.]*[ \t]*\+[ \t]*"','INSERT INTO x.',t)
         for m in re.finditer(r'"(?:\\.|[^"\\\n])*"(?:\s*\+\s*"(?:\\.|[^"\\\n])*")*',t):
             if 'INSERT INTO' not in m.group(0): continue
             lit=''.join(re.findall(r'"((?:\\.|[^"\\\n])*)"',m.group(0)))

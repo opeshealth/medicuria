@@ -402,7 +402,13 @@ public class StaffService {
   db.jdbc.update("UPDATE medicuria_hr.staff SET status=?,department_id=?,position_id=?,termination_date=?,last_effective_date=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",
    to.name(),dep,pos,term,Date.valueOf(eff),s.get("id"));
   if(kind==ChangeKind.TERMINATE){
-   db.jdbc.update("UPDATE medicuria_hr.contracts SET status='ENDED',effective_to=?,version=version+1 WHERE staff_id=? AND status='ACTIVE'",Date.valueOf(eff),s.get("id"));
+   // A renewal approved ahead never begins when the person leaves before its first day; the contract still running then (superseded by it) ends on the last day.
+   for(Map<String,Object> n:db.rows("SELECT id,version FROM medicuria_hr.contracts WHERE staff_id=? AND status='ACTIVE' AND effective_from>? FOR UPDATE",s.get("id"),Date.valueOf(eff))){
+    db.jdbc.update("UPDATE medicuria_hr.contracts SET status='REJECTED',version=version+1 WHERE id=?",n.get("id"));
+    db.audit(a,cmd,"CONTRACT",(UUID)n.get("id"),"NEVER_BEGAN","ACTIVE","REJECTED",((Number)n.get("version")).longValue()+1,m("changeId",changeId.toString()));
+   }
+   db.jdbc.update("UPDATE medicuria_hr.contracts SET status='ENDED',effective_to=?,version=version+1 WHERE staff_id=? AND (status='ACTIVE' OR status='SUPERSEDED' AND effective_from<=? AND effective_to>?)",
+    Date.valueOf(eff),s.get("id"),Date.valueOf(eff),Date.valueOf(eff));
    // Without this a lost badge from the ended employment would work again after a REHIRE. The staff row lock above orders this against issueBadge.
    disableBadge(a,cmd,(UUID)s.get("id"));
   }
@@ -480,7 +486,8 @@ public class StaffService {
     db.audit(a,cmd,"CONTRACT",id,"REJECT","DRAFT","REJECTED",d.expectedVersion()+1,m());
    }else{
     for(Map<String,Object> old:db.rows("SELECT id,version FROM medicuria_hr.contracts WHERE staff_id=? AND status='ACTIVE' FOR UPDATE",c.get("staffId"))){
-     db.jdbc.update("UPDATE medicuria_hr.contracts SET status='SUPERSEDED',effective_to=?,version=version+1 WHERE id=?",
+     // SUPERSEDED at once, but in force until the day before the new one begins (payroll reads the dates). Its own earlier end is never moved later.
+     db.jdbc.update("UPDATE medicuria_hr.contracts SET status='SUPERSEDED',effective_to=least(effective_to,?),version=version+1 WHERE id=?",
       Date.valueOf(LocalDate.parse((String)c.get("effectiveFrom")).minusDays(1)),old.get("id"));
      db.audit(a,cmd,"CONTRACT",(UUID)old.get("id"),"SUPERSEDE","ACTIVE","SUPERSEDED",((Number)old.get("version")).longValue()+1,m("by",id.toString()));
     }

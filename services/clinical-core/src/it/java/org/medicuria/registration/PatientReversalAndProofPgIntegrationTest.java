@@ -240,14 +240,25 @@ final class PatientReversalAndProofPgIntegrationTest {
   assertEquals(2,((List<?>)svc.unreconciled(maker).get("items")).size());
   // total counts the same facility rows uncapped; with fewer than the bound it equals the list and nothing is truncated.
   assertEquals(2L,svc.unreconciled(maker).get("total"));assertFalse(svc.unreconciled(maker).containsKey("nextCursor"),"one page holds both");
+  // V1401: by default the registrar may prove their own registration; the token says so for scheduling.
+  UUID own=UUID.randomUUID();var alone=svc.issue(maker,own,unknown,"BOOK",record,now);
+  assertTrue(claims(alone).contains("\"registrarAlone\":true"));
+  // A hospital that asks for a second person: refused by the service and, whatever a service says, by the database.
+  var admin=who(fac,Set.of(IdentityProofSettings.CHANGE));var d=IdentityProofSettings.DEFAULT;
+  IdentityProofSettings.change(scoped(admin),admin,UUID.randomUUID(),new IdentityProofSettings(0,d.verifiedDays(),d.provisionalDays(),d.presentMinutes(),d.intakeMinutes(),d.verifiedPurposes(),d.evidenceKinds(),d.documentTypes(),false),"HOSPITAL_POLICY",now);
   assertEquals("second_person_required",refused(()->svc.issue(maker,UUID.randomUUID(),unknown,"BOOK",record,now)),"the registrar cannot prove their own provisional registration");
+  try(Connection c=admin()){assertEquals("23514",assertThrows(SQLException.class,()->exec(c,"INSERT INTO patient_identity_proofs(tenant_id,facility_id,proof_id,command_id,patient_id,patient_revision,purpose,actor_id,assurance,evidence_kind,approved_by,issued_at,present_by,valid_until,registrar_alone_allowed) "
+   +"SELECT tenant_id,facility_id,gen_random_uuid(),gen_random_uuid(),patient_id,patient_revision,purpose,actor_id,assurance,evidence_kind,approved_by,issued_at,present_by,valid_until,true FROM patient_identity_proofs WHERE command_id=?",own)).getSQLState());}
+  assertTrue(claims(svc.issue(maker,own,unknown,"BOOK",record,now)).contains("\"registrarAlone\":true"),"a retry answers as the proof was issued");
   var i=proofs(clerk).issue(clerk,UUID.randomUUID(),baby,"BOOK",ev("GUARDIAN","mother-wristband-1",null,null,"MOTHER"),now);
+  assertFalse(claims(i).contains("registrarAlone"));
   assertEquals("PROVISIONAL",i.assurance());assertTrue(i.validUntil().isBefore(now.plus(8,ChronoUnit.DAYS)));
   svc(checker).verifyIdentity(checker,UUID.randomUUID(),baby,1,"birth-notification",t0);merge(unknown,mother,t0.plusSeconds(60));
   assertEquals(0,((List<?>)svc.unreconciled(maker).get("items")).size(),"verification or a reviewed merge reconciles it");
   assertEquals(0L,svc.unreconciled(maker).get("total"),"the total follows the list once reconciled");
   assertEquals(2,count("SELECT count(*) FROM patient_provisional_reasons WHERE tenant_id=?",tenant),"the reason stays on record");
  }
+ private static String claims(PatientIdentityProofService.Issued i){return new String(Base64.getUrlDecoder().decode(i.token().split("\\.")[2]),StandardCharsets.UTF_8);}
  @Test void anAdministratorChangesTheProofSettingsAndTheNextProofFollowsThem()throws Exception{
   start();Instant now=Instant.now();UUID p=register(maker,"Settings Synthetic",LocalDate.of(1990,5,17));
   var admin=who(fac,Set.of(IdentityProofSettings.CHANGE));var other=who(fac2,Set.of(IdentityProofSettings.CHANGE));

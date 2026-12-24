@@ -207,9 +207,9 @@ public class SchedulingStore {
   a.require("m02:read_patient");
   a.require(switch(p.purpose()){case "BOOK"->"m02:book";case "WAITLIST"->"m02:waitlist";case "ARRIVAL"->"m02:arrive";default->throw new Denied("invalid_purpose");});
   return command(a,key,"redeem_patient_proof",p,()->{
-   int stored=jdbc.update("INSERT INTO medicuria_schedule.patient_proofs(proof_id,cell_id,facility_id,patient_ref,issuer,approved_by,co_approved_by,valid_from,valid_until,purpose,presented_by,assurance,intake_until) "+
-    "VALUES(?,?,?,?,'medicuria-m01-local',?,?,now(),?,?,?,?,now()+make_interval(mins=>?)) ON CONFLICT DO NOTHING",
-    p.proofId(),a.cell(),a.facility(),p.patient(),p.approvedBy(),p.coApprovedBy(),Timestamp.from(p.validUntil()),p.purpose(),a.id(),p.assurance(),p.intakeMinutes());
+   int stored=jdbc.update("INSERT INTO medicuria_schedule.patient_proofs(proof_id,cell_id,facility_id,patient_ref,issuer,approved_by,co_approved_by,valid_from,valid_until,purpose,presented_by,assurance,intake_until,registrar_alone) "+
+    "VALUES(?,?,?,?,'medicuria-m01-local',?,?,now(),?,?,?,?,now()+make_interval(mins=>?),?) ON CONFLICT DO NOTHING",
+    p.proofId(),a.cell(),a.facility(),p.patient(),p.approvedBy(),p.coApprovedBy(),Timestamp.from(p.validUntil()),p.purpose(),a.id(),p.assurance(),p.intakeMinutes(),p.registrarAlone());
    if(stored!=1)throw new Denied("identity_proof_replayed");
    // As for a patient selection, the proof reference stays in the restricted audit. M01 already published the issue event.
    jdbc.update("INSERT INTO medicuria_schedule.audit_events(id,cell_id,facility_id,aggregate_type,aggregate_id,action,version,actor_id,command_id) VALUES(?,?,?,'patient_proof',?,?,1,?,?)",

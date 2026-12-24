@@ -72,6 +72,9 @@ public class PayRegisterService {
  private Map<String,Object> advance(UUID id){
   return money(db.one("SELECT "+ADV_COLS+ADV_FROM+" WHERE v.id=?",id),"totalAmount","monthlyAmount","leftAmount");
  }
+ /** The contract running on the given day. A renewal approved ahead is ACTIVE before it begins, while the current one is already SUPERSEDED; without one that runs, the ACTIVE one. */
+ static final String IN_FORCE=" AND (status='ACTIVE' OR status IN ('SUPERSEDED','ENDED') AND effective_from<=? AND effective_to>=?) ORDER BY (effective_from<=?) DESC,contract_version DESC LIMIT 1";
+ private Date today(){return Date.valueOf(LocalDate.ofInstant(db.clock.instant(),db.zone()));}
  public Reply requestAdvance(Actor a,UUID cmd,AdvanceRequest r){
   a.require(Perm.PAYROLL_PREPARE);
   return db.command(a,cmd,"PAY_ADVANCE",r,()->{
@@ -83,7 +86,7 @@ public class PayRegisterService {
    String reason=text(r.reason(),3,300,"reason_required");
    LocalDate first=monthOf(r.firstMonth(),"invalid_advance");
    exists(r.staffId());
-   List<Map<String,Object>> c=db.rows("SELECT base_amount FROM medicuria_hr.contracts WHERE staff_id=? AND status='ACTIVE' ORDER BY contract_version DESC LIMIT 1",r.staffId());
+   List<Map<String,Object>> c=db.rows("SELECT base_amount FROM medicuria_hr.contracts WHERE staff_id=?"+IN_FORCE,r.staffId(),today(),today(),today());
    if(c.isEmpty())throw new Violation("contract_missing");
    BigDecimal base=(BigDecimal)c.getFirst().get("baseAmount");
    Map<String,Object> cur=FacilitySettings.current(db);

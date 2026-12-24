@@ -188,6 +188,7 @@ public final class OperationsStore {
    current.fields().get(referenceField);
   if(referenceField!=null&&(!(reference instanceof String value)||value.isBlank()))
    throw new WorkflowViolation("trusted_evidence_reference_required");
+  if(RecordsOfficeProof.confirmedByTheActor(jdbc,current,step.action()))return new OperationWorkflow.TrustedEvidence(Set.of(step.evidence()));
   // a native signature (V181) is its own evidence: stored by this signer for exactly this version and digest, verified before it was stored
   if("verified_signature".equals(step.evidence())&&String.valueOf(reference).startsWith(NATIVE_SIGNATURE)){
    Long stored=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m31_signatures s WHERE s.cell_id=? AND s.facility_id=? AND s.subject_type='M31_DOCUMENT' "+
@@ -234,6 +235,7 @@ public final class OperationsStore {
     // V022 database backstop fired before the service-level guard: keep the stable problem codes.
     String m=String.valueOf(e.getMessage());
     if(m.contains("m21_conflict_of_interest"))throw new WorkflowViolation("conflict_of_interest_declared");
+    if(m.contains("records_office_proof_missing"))throw new WorkflowViolation("trusted_evidence_required");
     if(m.contains("m21_maker_checker"))throw new WorkflowViolation("maker_checker_denied");
     throw e;
    }

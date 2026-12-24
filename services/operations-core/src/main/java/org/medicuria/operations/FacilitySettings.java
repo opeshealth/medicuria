@@ -260,6 +260,8 @@ public final class FacilitySettings {
     "RQ","Workers' profit share [87]","Participation des travailleurs [87]",
     "RS","Income tax [89]","Impôts sur le résultat [89]")));
   m.put("M21",List.of(
+   // Who confirms the papers of a delivery and its invoice (V1399, RecordsOfficeProof). Off: the person who holds the right to the step.
+   SettingSpec.number("delivery_proof_by_records_office","The records office confirms the delivery papers and the invoice before a purchase moves on (1 = yes, 0 = no: the person who receives or matches does)","Le bureau des documents confirme le bon de livraison et la facture avant la suite d'un achat (1 = oui, 0 = non : la personne qui réceptionne ou rapproche le fait)",0,0,1),
    // Supplier payments (V1327): the usual three-way match before a payment is recorded, by someone who neither asked for nor received the goods.
    SettingSpec.number("supplier_payment_needs_match","A supplier is paid only after order, delivery and invoice are matched (1 = yes, 0 = no)",
     "Un fournisseur n'est payé qu'après le rapprochement de la commande, de la livraison et de la facture (1 = oui, 0 = non)",1,0,1),
@@ -369,6 +371,8 @@ public final class FacilitySettings {
     SettingSpec.number("recall_close_releases_stock","Closing a recall puts the stock still held back into use (1 = yes, 0 = no: it must first be destroyed or returned to the supplier)",
      "La clôture d'un rappel remet en service le stock encore bloqué (1 = oui, 0 = non : il doit d'abord être détruit ou retourné au fournisseur)",0,0,1)));
   m.put("M23",List.of(
+   // Who confirms the inspection of a repair (V1399, RecordsOfficeProof). Off: the person who holds the right to the step.
+   SettingSpec.number("repair_proof_by_records_office","The records office confirms the inspection before a repair is finished, verified or the equipment returns to service (1 = yes, 0 = no: the person who does the step does)","Le bureau des documents confirme l'inspection avant la fin ou la vérification d'une réparation ou la remise en service (1 = oui, 0 = non : la personne qui fait l'étape le fait)",0,0,1),
    SettingSpec.codes("facility_categories","Facility request categories","Catégories de demande d'installation",32,Set.of(),
     "ELECTRICAL","Electrical","Électricité","PLUMBING","Plumbing","Plomberie","HVAC","Heating, ventilation and cooling","Chauffage, ventilation et climatisation",
     "MEDICAL_GAS","Medical gas","Gaz médicaux","STRUCTURAL","Structural","Bâtiment","CLEANING","Cleaning","Nettoyage","OTHER","Other","Autre"),

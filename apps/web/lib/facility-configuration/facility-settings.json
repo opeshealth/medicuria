@@ -184,6 +184,30 @@
   }
  },
  {
+  "key": "m01.identityProof.registrarMayProve",
+  "module": "M01",
+  "labelEn": "The person who registered a patient may also prove the identity",
+  "labelFr": "La personne qui a enregistré un patient peut aussi prouver son identité",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/patients/identity-proof-settings",
+  "writeApi": "POST /api/v1/clinical/patients/identity-proof-settings",
+  "screenId": "M01-S06",
+  "permission": "patient:identity-settings",
+  "effect": "immediate",
+  "basis": "Shortest real path by default (AGENTS section 4): one person at the desk registers and books. Off: a colleague proves a provisional identity. Stamped on each proof and checked by the database (V1401); scheduling follows the signed proof (V572). A verified identity always has two people.",
+  "table": "patient_identity_proof_settings",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/registry/proxy/identity-proof-settings",
+   "valuePath": "registrarMayProve",
+   "screen": "page"
+  }
+ },
+ {
   "key": "m01.registration.defaultAttributeCodes",
   "module": "M01",
   "type": "list",
@@ -19292,6 +19316,38 @@
   }
  },
  {
+  "key": "delivery_proof_by_records_office",
+  "module": "M21",
+  "labelEn": "The records office confirms the delivery papers and the invoice before a purchase moves on (1 = yes, 0 = no: the person who receives or matches does)",
+  "labelFr": "Le bureau des documents confirme le bon de livraison et la facture avant la suite d'un achat (1 = oui, 0 = non : la personne qui réceptionne ou rapproche le fait)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/facility-settings",
+  "writeApi": "POST /api/v1/operations/M21/facility-settings/{key}",
+  "screenId": "M21-S05",
+  "permission": "m21:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Shortest real path by default: the person who receives the goods or matches the invoice confirms the papers; the recorded goods receipt, the three-way match and the second person stay. 1: evidence issued by the records office is needed first. Stamped on the purchase (records_office_proof_required) and checked by PostgreSQL (V1399).",
+  "helpEn": "Off: the person who receives the goods or matches the invoice confirms the papers. On: the step waits until the records office has issued the evidence.",
+  "helpFr": "Désactivé : la personne qui réceptionne ou rapproche la facture confirme les documents. Activé : l'étape attend la preuve émise par le bureau des documents.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M21/facility-settings",
+    "key": "delivery_proof_by_records_office"
+   },
+   "read": "/api/operations/proxy/M21/facility-settings",
+   "valuePath": "settings.key=delivery_proof_by_records_office.value",
+   "screen": "module"
+  }
+ },
+ {
   "key": "m22.reorderLevels",
   "module": "M22",
   "labelEn": "Stock reorder levels",
@@ -20653,6 +20709,38 @@
    },
    "read": "/api/operations/proxy/M23/facility-settings",
    "valuePath": "settings.key=planner_stale_minutes.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "repair_proof_by_records_office",
+  "module": "M23",
+  "labelEn": "The records office confirms the inspection before a repair is finished, verified or the equipment returns to service (1 = yes, 0 = no: the person who does the step does)",
+  "labelFr": "Le bureau des documents confirme l'inspection avant la fin ou la vérification d'une réparation ou la remise en service (1 = oui, 0 = non : la personne qui fait l'étape le fait)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M23/facility-settings",
+  "writeApi": "POST /api/v1/operations/M23/facility-settings/{key}",
+  "screenId": "M23-S05",
+  "permission": "m23:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Shortest real path by default: the person who finishes, verifies or returns the equipment confirms the inspection by its reference; the independent verifier, the safety holds and the calibration in date stay. 1: evidence issued by the records office is needed first. Commissioning and calibration certificates always need it. Stamped on the record (records_office_proof_required) and checked by PostgreSQL (V1399).",
+  "helpEn": "Off: the person who does the step confirms the inspection by its reference; another person still verifies the repair. On: the step waits until the records office has issued the evidence.",
+  "helpFr": "Désactivé : la personne qui fait l'étape confirme l'inspection par sa référence ; une autre personne vérifie toujours la réparation. Activé : l'étape attend la preuve émise par le bureau des documents.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M23/facility-settings",
+    "key": "repair_proof_by_records_office"
+   },
+   "read": "/api/operations/proxy/M23/facility-settings",
+   "valuePath": "settings.key=repair_proof_by_records_office.value",
    "screen": "module"
   }
  },

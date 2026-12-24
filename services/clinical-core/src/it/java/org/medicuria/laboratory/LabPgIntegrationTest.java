@@ -1483,4 +1483,58 @@ final class LabPgIntegrationTest {
  private static String ground(String[] sample) throws Exception {
   return scalar("SELECT basis FROM service_payment_checks WHERE service='LAB_TEST' AND subject_id=?", UUID.fromString(sample[2]));
  }
+
+ /** R1399: the runtime role may move the machine's row. Before, a failed control was kept but the machine stayed in use. */
+ @Test void aFailedControlBlocksTheMachineUntilAControlPassesAndAFaultIsKeptApart() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  var ta = fx.ctx(tech);
+  var machines = new LabEquipmentService(fx.kernel(ta));
+  var qc = new LabQcService(fx.kernel(ta));
+  UUID machine = machines.register(ta, UUID.randomUUID(), "SYN-M1", "Synthetic analyser", null, null, Instant.now()).id();
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  java.util.function.Supplier<String> use = () -> refusal(() -> results(tech).enter(ta, UUID.randomUUID(), r.specimen(),
+    new LabResultService.Entry("SYN-T1", "SYN-A1", "QUANTITY", "5", "SYN-U", null, Instant.now().minusSeconds(1), "SYN-M1"), Instant.now()));
+  qc.record(ta, UUID.randomUUID(), control("FAILED"), Instant.now());
+  assertEquals("OUT_OF_SERVICE|true", machine(machine));
+  assertEquals("qc_failed", use.get(), "stop on failed control has an effect");
+  machines.returnToService(ta, UUID.randomUUID(), machine, null, Instant.now());
+  assertEquals("OUT_OF_SERVICE|true", machine(machine), "a failed control is cleared by a passing control only");
+  machines.fault(ta, UUID.randomUUID(), machine, false, "synthetic fault", Instant.now());
+  qc.record(ta, UUID.randomUUID(), control("PASSED"), Instant.now());
+  assertEquals("OUT_OF_SERVICE|false", machine(machine), "the reported fault still holds the machine");
+  assertEquals("analyzer_out_of_service", use.get());
+  machines.returnToService(ta, UUID.randomUUID(), machine, null, Instant.now());
+  assertEquals("ONLINE|false", machine(machine));
+  machines.serviceDone(ta, UUID.randomUUID(), machine, null, "2030-01-01", Instant.now());
+  assertEquals("2030-01-01", scalar("SELECT next_service_on::text FROM lab_analyzers WHERE analyzer_id=?", machine));
+  assertEquals("NO_REFUSAL", use.get());
+  // Another hospital neither sees nor blocks this machine; the same code there is simply not registered.
+  var there = fx.ctx(fx.fac2, tech);
+  assertEquals("not_found", refusal(() -> new LabEquipmentService(fx.kernel(there)).fault(there, UUID.randomUUID(), machine, false, null, Instant.now())));
+  new LabQcService(fx.kernel(there)).record(there, UUID.randomUUID(), control("FAILED"), Instant.now());
+  assertEquals("ONLINE|false", machine(machine));
+ }
+ /** A machine that cannot be blocked refuses the failed control, instead of keeping it while the machine stays in use. */
+ @Test void aFailedControlThatCannotBlockTheMachineIsRefused() throws Exception {
+  ready();
+  var ta = fx.ctx(tech);
+  UUID machine = new LabEquipmentService(fx.kernel(ta)).register(ta, UUID.randomUUID(), "SYN-M2", "Synthetic analyser", null, null, Instant.now()).id();
+  // A restrictive policy for this one hospital hides the row from UPDATE only, as the missing policy did.
+  String name = "syn_no_update_" + fx.fac.toString().replace("-", "");
+  try (Connection c = admin()) { LabFixture.exec(c, "CREATE POLICY " + name + " ON lab_analyzers AS RESTRICTIVE FOR UPDATE TO medicuria_clinical_runtime USING (facility_id <> '" + fx.fac + "'::uuid)"); }
+  try {
+   UUID command = UUID.randomUUID();
+   var run = new LabQcService.Run("SYN-M2", "L1", null, null, null, null, null, "FAILED", Instant.now().minusSeconds(1), null);
+   assertEquals("unavailable", refusal(() -> new LabQcService(fx.kernel(ta)).record(ta, command, run, Instant.now())));
+   assertEquals(0L, count("SELECT count(*) FROM lab_qc_runs WHERE command_id=?", command), "nothing half recorded");
+  } finally {
+   try (Connection c = admin()) { LabFixture.exec(c, "DROP POLICY " + name + " ON lab_analyzers"); }
+  }
+  assertEquals("ONLINE|false", machine(machine));
+ }
+ private static LabQcService.Run control(String outcome) {
+  return new LabQcService.Run("SYN-M1", "L1", null, null, null, null, null, outcome, Instant.now().minusSeconds(1), null);
+ }
+ private static String machine(UUID id) throws Exception { return scalar("SELECT status||'|'||qc_failed::text FROM lab_analyzers WHERE analyzer_id=?", id); }
 }

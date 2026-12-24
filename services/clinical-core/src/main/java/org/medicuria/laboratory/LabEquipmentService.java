@@ -74,6 +74,10 @@ public final class LabEquipmentService {
   });
  }
 
+ /** The machine's row was read and locked just before: an update that finds no row means its state was not kept, and the report must not look recorded. */
+ private static void move(Connection c, String sql, Object... binds) throws java.sql.SQLException {
+  if (exec(c, sql, binds) != 1) throw new Refused("unavailable");
+ }
  private Result event(TrustedAccessContext a, UUID command, UUID analyzerId, String kind, Boolean usable, String note,
                       String nextServiceOn, String op, Instant now) {
   String ref = k.guard(a, "lab:result_enter");
@@ -91,12 +95,12 @@ public final class LabEquipmentService {
    exec(c, "INSERT INTO lab_equipment_events (tenant_id,facility_id,event_id,command_id,analyzer_id,event_kind,usable,note,performed_by,performed_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(), a.facilityId(), id, command, analyzerId, kind, usable, nt, a.actorId(), now);
    if ("FAULT_REPORTED".equals(kind) && Boolean.FALSE.equals(usable)) {
-    exec(c, "UPDATE lab_analyzers SET status='OUT_OF_SERVICE', version=version+1 WHERE analyzer_id=?", analyzerId);
+    move(c, "UPDATE lab_analyzers SET status='OUT_OF_SERVICE', version=version+1 WHERE analyzer_id=?", analyzerId);
    } else if ("RETURNED_TO_SERVICE".equals(kind) && !qcFailed) {
-    exec(c, "UPDATE lab_analyzers SET status='ONLINE', version=version+1 WHERE analyzer_id=?", analyzerId);
+    move(c, "UPDATE lab_analyzers SET status='ONLINE', version=version+1 WHERE analyzer_id=?", analyzerId);
    } else if ("MAINTENANCE_DONE".equals(kind)) {
-    if (qcFailed) exec(c, "UPDATE lab_analyzers SET next_service_on=coalesce(?, next_service_on), version=version+1 WHERE analyzer_id=?", next, analyzerId);
-    else exec(c, "UPDATE lab_analyzers SET status='ONLINE', next_service_on=coalesce(?, next_service_on), version=version+1 WHERE analyzer_id=?", next, analyzerId);
+    if (qcFailed) move(c, "UPDATE lab_analyzers SET next_service_on=coalesce(?, next_service_on), version=version+1 WHERE analyzer_id=?", next, analyzerId);
+    else move(c, "UPDATE lab_analyzers SET status='ONLINE', next_service_on=coalesce(?, next_service_on), version=version+1 WHERE analyzer_id=?", next, analyzerId);
    }
    k.outbox(c, a, "lab_equipment_event", id, 1, "lab.equipment.event", command, Map.of("eventId", id.toString(), "analyzerId", analyzerId.toString(), "eventKind", kind));
    // A fault is handed to maintenance as a message to the hospital's maintenance role (LabNotificationRelay to M37). The machine's code only, never the note.

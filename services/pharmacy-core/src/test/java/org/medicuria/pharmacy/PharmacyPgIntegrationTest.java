@@ -537,6 +537,14 @@ class PharmacyPgIntegrationTest {
    "VALUES (gen_random_uuid(),?,?,'PRODUCT_CONTROL','SYN-LOOSE',1,'{\"controlled\":true,\"witnessRequired\":false}'::jsonb,repeat('0',64),'synthetic citation','PROPOSED',?)",cell,fac,maker.id()));
  }
 
+ @Test void stockMovesToAnotherStoreOnceASecondPersonAgrees(){
+  configure();UUID b=batch(PROD,"SYN-T1",days(60),"10");
+  UUID t=id(stock.proposeTransfer(pharm,k(),new StockService.NewTransfer(b,LOC,"SYN-LOC-B","4","Ward store is low")),"transferId");
+  assertEquals("approver_must_be_independent",refused(()->stock.decideTransfer(pharm,k(),t,new StockService.Decide(true,null))));
+  stock.decideTransfer(second,k(),t,new StockService.Decide(true,null));
+  assertEquals("4",scalar("SELECT trim_scale(on_hand)::text FROM medicuria_pharmacy.stock_balances WHERE batch_id=? AND location_code='SYN-LOC-B'",b));
+  assertEquals("6",scalar("SELECT trim_scale(on_hand)::text FROM medicuria_pharmacy.stock_balances WHERE batch_id=? AND location_code=?",b,LOC));
+ }
  @Test void makerCheckerAndImmutabilityHoldInTheDatabase(){
   UUID c=id(config.propose(maker,k(),"PRODUCT_CONTROL",new ConfigService.Propose(PROD,Map.of("controlled",false,"witnessRequired",false,"maxDispenseQuantity","4","unit",UNIT),"synthetic citation")),"configId");
   assertEquals("reviewer_must_be_independent",refused(()->config.review(maker,k(),c,new ConfigService.Review(true,null))));

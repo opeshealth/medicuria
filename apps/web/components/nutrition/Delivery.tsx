@@ -108,7 +108,7 @@ function Inner(){
      <div className={styles.actions}>
       <ActionButton icon={Truck} label={t("dl.dispatch")} need={M26.deliveryRecord} onClick={()=>void step("dispatch")} reason={why(["LOADED"])} busy={busy}/>
       <ActionButton icon={CheckCheck} label={t("dl.acknowledge")} tone="secondary" need={M26.ackRecord} onClick={()=>void step("acknowledge")} reason={why(["DELIVERED"])} busy={busy}/>
-      <ActionButton icon={Undo2} label={t("dl.return")} tone="secondary" need={M26.deliveryRecord} onClick={()=>void step("return")} reason={why(["LOADED","IN_TRANSIT","EXCEPTION"])} busy={busy}/>
+      <ActionButton icon={Undo2} label={t("dl.return")} tone="secondary" need={M26.deliveryRecord} onClick={()=>void step("return")} reason={why(["LOADED","IN_TRANSIT","DELIVERED","ACKNOWLEDGED","EXCEPTION"])} busy={busy}/>
      </div>
      <h3>{t("dl.deliver")}</h3>
      <p className={styles.actionNote}>{t("dl.identityWarning")}</p>

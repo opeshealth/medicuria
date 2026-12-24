@@ -296,4 +296,43 @@ final class ImagingConnectedPgIntegrationTest {
   svc(rq()).createRequest(rq(),UUID.randomUUID(),in.apply("NO","CLEARED"),s.now);
   svc(rq()).createRequest(rq(),UUID.randomUUID(),in.apply("YES","REFERRED_TO_REVIEWER"),s.now);
  }
+
+ /** After "No answer" the next call is recorded too, also when two people call at the same moment; each call has its own outbox event. */
+ @Test void everyCallAboutACriticalFindingIsRecorded()throws Exception{
+  UUID patient=s.patient(),req=s.acquiredRequest("CT",patient);
+  UUID v=svc(rl()).draftReport(rl(),UUID.randomUUID(),req,report(true),null,null,s.now).id();
+  svc(rl()).submitReport(rl(),UUID.randomUUID(),v,1,s.now);
+  UUID alert=UUID.fromString(s.str("SELECT alert_id::text FROM imaging_critical_alerts WHERE request_id=?",req));
+  var caller=new TrustedAccessContext(s.tenant,s.fac,s.radiologist,RADIOLOGIST,Set.of(patient));
+  var other=new TrustedAccessContext(s.tenant,s.fac,s.radiologist2,RADIOLOGIST,Set.of(patient));
+  svc(caller).recordCriticalAttempt(caller,UUID.randomUUID(),alert,"PHONE","NO_ANSWER",null,s.now);
+  try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)){
+   var calls=new ArrayList<java.util.concurrent.Future<?>>();
+   for(var who:List.of(caller,other))calls.add(pool.submit(()->svc(who).recordCriticalAttempt(who,UUID.randomUUID(),alert,"PHONE","LEFT_MESSAGE",null,s.now)));
+   for(var f:calls)f.get(30,java.util.concurrent.TimeUnit.SECONDS);
+  }
+  UUID reached=UUID.randomUUID();
+  svc(caller).recordCriticalAttempt(caller,reached,alert,"PHONE","REACHED",s.requester,s.now);
+  assertTrue(svc(caller).recordCriticalAttempt(caller,reached,alert,"PHONE","REACHED",s.requester,s.now).replayed(),"a retry after a lost reply is the same call");
+  assertEquals(4L,s.count("SELECT count(*) FROM imaging_critical_attempts WHERE alert_id=?",alert));
+  assertEquals("1,2,3,4",s.str("SELECT string_agg(aggregate_revision::text,',' ORDER BY aggregate_revision) FROM clinical_outbox WHERE event_type='imaging.critical_finding_attempted' AND aggregate_id=?",alert));
+  // The calls do not stand in the way of the escalation and the acknowledgement of the same alert.
+  var worker=s.who(UUID.randomUUID(),Set.of(ImagingEscalationWorker.CAPABILITY));
+  svc(worker).escalateOverdue(worker,s.now.plusSeconds(1801));
+  svc(rq()).acknowledgeCritical(rq(),UUID.randomUUID(),alert,true,2,null,s.now.plusSeconds(1900));
+  assertEquals("ACKNOWLEDGED",s.str("SELECT status FROM imaging_critical_alerts WHERE alert_id=?",alert));
+ }
+ /** R1399: the outbox accepts the events of the arrival questions, their review and a price request; before, each command was refused. */
+ @Test void arrivalQuestionsTheirReviewAndAPriceRequestAreKept()throws Exception{
+  UUID req=create(s.patient(),"SYN-1","CLEARED");
+  var in=new ImagingJdbc.ArrivalScreeningInput(Map.of("q1","a1"),false,false,false,null,"REVIEW");
+  svc(rg()).recordArrivalScreening(rg(),UUID.randomUUID(),req,1,in,s.now);
+  var reviewer=s.who(s.reviewer,REVIEWER);
+  svc(reviewer).reviewArrivalScreening(reviewer,UUID.randomUUID(),req,2,"CLEARED","SYN_REASON",s.now.plusSeconds(1));
+  var maker=s.who(s.maker,CONFIG_MAKER);
+  UUID price=svc(maker).requestPriceChange(maker,UUID.randomUUID(),"SYN-CT",1000L,"Synthetic reason",s.now).id();
+  assertEquals("imaging.arrival_screened,imaging.arrival_screening_reviewed",
+   s.str("SELECT string_agg(event_type,',' ORDER BY aggregate_revision) FROM clinical_outbox WHERE aggregate_id=? AND event_type LIKE 'imaging.arrival_%'",req));
+  assertEquals(1L,s.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='imaging.price_change_requested'",price));
+ }
 }

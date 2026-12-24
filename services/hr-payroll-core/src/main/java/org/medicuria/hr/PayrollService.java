@@ -156,6 +156,8 @@ public class PayrollService {
  }
 
  // ---------------------------------------------------------------- calculation
+ /** Somebody a run pays: the days of each contract, oldest first, and the contracts by id. */
+ private record PaidPerson(UUID id,String number,List<PaidDays> days,Map<UUID,Map<String,Object>> contracts){}
  public Reply calculate(Actor a,UUID cmd,UUID periodId){
   a.require(Perm.PAYROLL_PREPARE);
   return db.command(a,cmd,"CALC|"+periodId,m("periodId",periodId.toString()),()->{
@@ -184,16 +186,40 @@ public class PayrollService {
    Map<String,Object> otCur=bandRate.isEmpty()?Map.of():FacilitySettings.current(db);
    java.time.ZoneId otZone=bandRate.isEmpty()?null:db.zone();
    Set<LocalDate> otHol=bandRate.isEmpty()?Set.of():time.holidays(from.minusDays(1),to.plusDays(1));
-   List<Map<String,Object>> staff=db.rows("SELECT s.id,s.staff_number,c.id AS contract_id,c.pay_basis,c.base_amount,c.currency FROM medicuria_hr.staff s JOIN medicuria_hr.contracts c ON c.staff_id=s.id AND c.status='ACTIVE' "+
-    "WHERE s.status='ACTIVE' AND c.employer_code=? AND c.country_code=? AND c.effective_from<=? AND (c.effective_to IS NULL OR c.effective_to>=?) ORDER BY s.staff_number FOR SHARE OF s",
-    p.get("employerCode"),p.get("countryCode"),Date.valueOf(to),Date.valueOf(from));
+   // Paid from the contract in force on each day, whatever its status is today: approving an early renewal marks the current contract SUPERSEDED at once
+   // although it still runs. Contracts of another employer are read too, so a day paid there is not paid here again.
+   Map<UUID,List<Map<String,Object>>> terms=new LinkedHashMap<>();
+   for(Map<String,Object> x:db.rows("SELECT s.id,s.staff_number,c.id AS contract_id,c.contract_version,c.status,c.employer_code,c.country_code,c.pay_basis,c.base_amount,c.currency,c.effective_from,c.effective_to,"+
+     "(c.status<>'ACTIVE' AND EXISTS(SELECT 1 FROM medicuria_hr.staff_changes t WHERE t.staff_id=s.id AND t.kind='TERMINATE' AND t.status='APPLIED' AND t.effective_date>=c.effective_to)) AS settled "+
+     "FROM medicuria_hr.staff s JOIN medicuria_hr.contracts c ON c.staff_id=s.id AND c.status IN ('ACTIVE','SUPERSEDED','ENDED') "+
+     "WHERE s.status='ACTIVE' AND c.effective_from<=? AND (c.effective_to IS NULL OR c.effective_to>=?) ORDER BY s.staff_number,s.id,c.contract_version FOR SHARE OF s",Date.valueOf(to),Date.valueOf(from)))
+    terms.computeIfAbsent((UUID)x.get("id"),k->new ArrayList<>()).add(x);
+   List<PaidPerson> staff=new ArrayList<>();
+   for(List<Map<String,Object>> of:terms.values()){
+    Map<UUID,Map<String,Object>> byId=new HashMap<>();List<ContractTerm> ct=new ArrayList<>();
+    for(Map<String,Object> x:of){
+     byId.put((UUID)x.get("contractId"),x);
+     ct.add(new ContractTerm((UUID)x.get("contractId"),((Number)x.get("contractVersion")).intValue(),(String)x.get("status"),LocalDate.parse((String)x.get("effectiveFrom")),
+      x.get("effectiveTo")==null?null:LocalDate.parse((String)x.get("effectiveTo")),Boolean.TRUE.equals(x.get("settled"))));
+    }
+    List<PaidDays> days=Domain.daysPaid(from,to,ct).stream().filter(d->p.get("employerCode").equals(byId.get(d.contractId()).get("employerCode"))&&p.get("countryCode").equals(byId.get(d.contractId()).get("countryCode"))).toList();
+    if(!days.isEmpty())staff.add(new PaidPerson((UUID)of.getFirst().get("id"),(String)of.getFirst().get("staffNumber"),days,byId));
+   }
    if(staff.isEmpty())throw new Violation("contract_missing",List.of("NO_PAYABLE_STAFF"));
    UUID runId=UUID.randomUUID();
    int runNo=db.jdbc.queryForObject("SELECT coalesce(max(run_no),0)+1 FROM medicuria_hr.payroll_runs WHERE period_id=?",Integer.class,periodId);
    List<Object[]> lines=new ArrayList<>();List<String[]> hashRows=new ArrayList<>();
-   BigDecimal totalGross=BigDecimal.ZERO,totalNet=BigDecimal.ZERO,totalEmployer=BigDecimal.ZERO;
-   for(Map<String,Object> s:staff){
-    UUID sid=(UUID)s.get("id");
+   BigDecimal totalGross=BigDecimal.ZERO,totalNet=BigDecimal.ZERO,totalEmployer=BigDecimal.ZERO;int severalContracts=0;
+   for(PaidPerson s:staff){
+    UUID sid=s.id();
+    List<PayPart> parts=new ArrayList<>();
+    // Overtime bands count the hours of a whole week, also when the contract changes inside it: each contract gets what its days add to the total.
+    List<org.medicuria.hr.domain.OvertimeBands.Interval> iv=new ArrayList<>();Map<String,BigDecimal> counted=Map.of();
+    for(PaidDays d:s.days()){
+    Map<String,Object> c=s.contracts().get(d.contractId());
+    if(!p.get("currency").equals(c.get("currency")))throw new Violation("currency_mismatch",List.of("STAFF:"+s.number()));
+    // the only contract of the period counts the whole period, as a starter's or leaver's month always did
+    LocalDate dFrom=d.whole()?from:d.from(),dTo=d.whole()?to:d.to();
     // Each worked minute once: the union of the period's approved intervals, less any time an earlier work date already covers.
     // Overtime is the part of that time inside an authorised, published overtime shift and outside every ordinary published shift: rostered but not worked pays nothing.
     Map<String,Object> hours=db.one("WITH w AS (SELECT "+
@@ -204,12 +230,11 @@ public class PayrollService {
      "FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.rosters r ON r.id=s.roster_id WHERE s.staff_id=? AND r.status='PUBLISHED')"+
      "SELECT (SELECT coalesce(sum(extract(epoch from upper(x)-lower(x))),0)/3600.0 FROM w,unnest(w.v) x) AS worked,"+
      "(SELECT coalesce(sum(extract(epoch from upper(x)-lower(x))),0)/3600.0 FROM w,s,unnest(w.v*s.v) x) AS overtime",
-     sid,Date.valueOf(from),Date.valueOf(to),sid,Date.valueOf(from),sid);
+     sid,Date.valueOf(dFrom),Date.valueOf(dTo),sid,Date.valueOf(dFrom),sid);
     BigDecimal worked=(BigDecimal)hours.get("worked"),ot=(BigDecimal)hours.get("overtime");
     List<Domain.OvertimeBand> bands=List.of();
     if(!bandRate.isEmpty()&&ot.signum()>0){
      // the same overtime time as above (worked time inside authorised overtime shifts), as intervals, split into bands in the hospital's time zone
-     List<org.medicuria.hr.domain.OvertimeBands.Interval> iv=new ArrayList<>();
      for(Map<String,Object> x:db.rows("WITH w AS (SELECT "+
       "(SELECT coalesce(range_agg(tstzrange(clock_in,clock_out)),'{}'::tstzmultirange) FROM medicuria_hr.attendance_records WHERE staff_id=? AND status='APPROVED' AND clock_out IS NOT NULL AND work_date BETWEEN ? AND ?)"+
       "-(SELECT coalesce(range_agg(tstzrange(clock_in,clock_out)),'{}'::tstzmultirange) FROM medicuria_hr.attendance_records WHERE staff_id=? AND status='APPROVED' AND clock_out IS NOT NULL AND work_date<?) AS v),"+
@@ -217,36 +242,45 @@ public class PayrollService {
       "-coalesce(range_agg(tstzrange(s.starts_at,s.ends_at)) FILTER (WHERE NOT s.overtime),'{}'::tstzmultirange) AS v "+
       "FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.rosters r ON r.id=s.roster_id WHERE s.staff_id=? AND r.status='PUBLISHED')"+
       "SELECT extract(epoch from lower(x))::bigint AS f,extract(epoch from upper(x))::bigint AS t FROM w,s,unnest(w.v*s.v) x ORDER BY 1",
-      sid,Date.valueOf(from),Date.valueOf(to),sid,Date.valueOf(from),sid))
+      sid,Date.valueOf(dFrom),Date.valueOf(dTo),sid,Date.valueOf(dFrom),sid))
       iv.add(new org.medicuria.hr.domain.OvertimeBands.Interval(java.time.Instant.ofEpochSecond(((Number)x.get("f")).longValue()),java.time.Instant.ofEpochSecond(((Number)x.get("t")).longValue())));
      try{
-      bands=org.medicuria.hr.domain.OvertimeBands.priced(org.medicuria.hr.domain.OvertimeBands.split(iv,otZone,otHol,
+      Map<String,BigDecimal> total=org.medicuria.hr.domain.OvertimeBands.split(iv,otZone,otHol,
        (int)FacilitySettings.number(otCur,"overtime_night_start_hour"),(int)FacilitySettings.number(otCur,"overtime_night_end_hour"),
-       (int)FacilitySettings.number(otCur,"overtime_first_band_hours"),(int)FacilitySettings.number(otCur,"overtime_next_band_hours")),bandRate);
-     }catch(Violation v){throw new Violation(v.code(),List.of("STAFF:"+s.get("staffNumber")));}
+       (int)FacilitySettings.number(otCur,"overtime_first_band_hours"),(int)FacilitySettings.number(otCur,"overtime_next_band_hours"));
+      Map<String,BigDecimal> added=new LinkedHashMap<>();
+      for(var e:total.entrySet()){BigDecimal h=e.getValue().subtract(counted.getOrDefault(e.getKey(),BigDecimal.ZERO));if(h.signum()>0)added.put(e.getKey(),h);}
+      counted=total;
+      bands=org.medicuria.hr.domain.OvertimeBands.priced(added,bandRate);
+     }catch(Violation v){throw new Violation(v.code(),List.of("STAFF:"+s.number()));}
     }
     BigDecimal unpaid=BigDecimal.ZERO;
-    for(Map<String,Object> l:db.rows("SELECT l.from_date,l.to_date FROM medicuria_hr.leave_requests l JOIN medicuria_hr.leave_types t ON t.id=l.leave_type_id WHERE l.staff_id=? AND l.status='APPROVED' AND NOT t.paid AND l.from_date<=? AND l.to_date>=?",sid,Date.valueOf(to),Date.valueOf(from))){
+    for(Map<String,Object> l:db.rows("SELECT l.from_date,l.to_date FROM medicuria_hr.leave_requests l JOIN medicuria_hr.leave_types t ON t.id=l.leave_type_id WHERE l.staff_id=? AND l.status='APPROVED' AND NOT t.paid AND l.from_date<=? AND l.to_date>=?",sid,Date.valueOf(dTo),Date.valueOf(dFrom))){
      LocalDate f=LocalDate.parse((String)l.get("fromDate")),t=LocalDate.parse((String)l.get("toDate"));
-     unpaid=unpaid.add(BigDecimal.valueOf(Domain.workingDays(f.isBefore(from)?from:f,t.isAfter(to)?to:t,hol)));
+     unpaid=unpaid.add(BigDecimal.valueOf(Domain.workingDays(f.isBefore(dFrom)?dFrom:f,t.isAfter(dTo)?dTo:t,hol)));
     }
+    parts.add(new PayPart((String)c.get("payBasis"),(BigDecimal)c.get("baseAmount"),d.whole()?null:BigDecimal.valueOf(Domain.workingDays(dFrom,dTo,hol)),worked,ot,unpaid,bands));
+    }
+    // One line per person and run: it names the latest contract that pays in the period.
+    Object contractId=s.days().getLast().contractId();
+    if(s.days().size()>1)severalContracts++;
     List<Adjustment> adj=new ArrayList<>();
     for(Map<String,Object> x:db.rows("SELECT kind,amount FROM medicuria_hr.pay_adjustments WHERE period_id=? AND staff_id=? AND status='APPROVED' ORDER BY created_at,id",periodId,sid))
      adj.add(new Adjustment((String)x.get("kind"),(BigDecimal)x.get("amount")));
     PayLine line;
     try{
-     line=Domain.calculate(spec,(String)s.get("currency"),(String)s.get("payBasis"),(BigDecimal)s.get("baseAmount"),new PeriodInputs(worked,ot,unpaid,workingDays,adj,bands));
-    }catch(Violation v){throw new Violation(v.code(),List.of("STAFF:"+s.get("staffNumber")));}
+     line=Domain.calculate(spec,(String)p.get("currency"),parts,workingDays,adj);
+    }catch(Violation v){throw new Violation(v.code(),List.of("STAFF:"+s.number()));}
     List<Map<String,Object>> items=line.items().stream().map(i->m("code",i.code(),"kind",i.kind(),"amount",i.amount().toPlainString())).toList();
-    lines.add(new Object[]{UUID.randomUUID(),a.cell(),a.facility(),runId,sid,s.get("contractId"),line.currency(),line.gross(),line.totalDeductions(),line.net(),line.employerCharges(),db.encode(items)});
-    hashRows.add(hashRow(sid,s.get("contractId"),line.gross(),line.net(),line.employerCharges()));
+    lines.add(new Object[]{UUID.randomUUID(),a.cell(),a.facility(),runId,sid,contractId,line.currency(),line.gross(),line.totalDeductions(),line.net(),line.employerCharges(),db.encode(items)});
+    hashRows.add(hashRow(sid,contractId,line.gross(),line.net(),line.employerCharges()));
     totalGross=totalGross.add(line.gross());totalNet=totalNet.add(line.net());totalEmployer=totalEmployer.add(line.employerCharges());
    }
    String hash=Domain.batchHash(periodId,(String)rule.get("rulesHash"),hashRows);
    db.jdbc.update("INSERT INTO medicuria_hr.payroll_runs(id,cell_id,facility_id,period_id,rule_set_id,run_no,status,currency,staff_count,total_gross,total_net,total_employer_charges,batch_hash,prepared_by,version,attendance_counted_once) VALUES (?,?,?,?,?,?,'CALCULATED',?,?,?,?,?,?,?,1,true)",
     runId,a.cell(),a.facility(),periodId,rule.get("id"),runNo,p.get("currency"),lines.size(),totalGross,totalNet,totalEmployer,hash,a.id());
    db.jdbc.batchUpdate("INSERT INTO medicuria_hr.payroll_lines(id,cell_id,facility_id,run_id,staff_id,contract_id,currency,gross,total_deductions,net,employer_charges,breakdown) VALUES (?,?,?,?,?,?,?,?,?,?,?,?::jsonb)",lines);
-   db.audit(a,cmd,"PAYROLLRUN",runId,"CALCULATE",null,"CALCULATED",1,m("periodId",periodId.toString(),"staffCount",lines.size(),"batchHash",hash,"ruleSetId",rule.get("id").toString()));
+   db.audit(a,cmd,"PAYROLLRUN",runId,"CALCULATE",null,"CALCULATED",1,m("periodId",periodId.toString(),"staffCount",lines.size(),"batchHash",hash,"ruleSetId",rule.get("id").toString(),"paidFromSeveralContracts",severalContracts));
    return new Reply(201,runView(runId,false));
   });
  }

@@ -224,7 +224,7 @@ public class StockService {
   return db.command(a,key,"transfer.propose",b,()->{
    movable(b.batchId(),dest);
    UUID id=UUID.randomUUID();
-   db.jdbc.update("INSERT INTO "+S+"stock_transfers(transfer_id,cell_id,facility_id,batch_id,source_location_code,destination_location_code,quantity,reason,status,proposed_by) VALUES (?,?,?,?,?,?,?,?,?,'PROPOSED',?)",
+   db.jdbc.update("INSERT INTO "+S+"stock_transfers(transfer_id,cell_id,facility_id,batch_id,source_location_code,destination_location_code,quantity,reason,status,proposed_by) VALUES (?,?,?,?,?,?,?,?,'PROPOSED',?)",
     id,a.cell(),a.facility(),b.batchId(),source,dest,q,b.reason().strip(),a.id());
    db.audit(a,key,"TRANSFER",id,"PROPOSED",null,"PROPOSED",m("from",source,"to",dest));
    return new Reply(201,m("transferId",id,"status","PROPOSED"));

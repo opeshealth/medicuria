@@ -77,7 +77,9 @@ try{
  assert.equal(await page.locator("#ph-id").inputValue(),D);assert.equal(await page.locator("#ph-r").inputValue(),"SYNTHETIC RECIPIENT");pass();
  await page.locator("#ph-id").selectOption(D2);await answer(true);await shows(D2);assert.equal(await page.locator("#ph-r").inputValue(),"");
  // An out-of-order read must not restore D under the newly selected D2.
- readHold=defer();const lateRead=page.waitForResponse(r=>new URL(r.url()).pathname===`/api/pharmacy/proxy/dispenses/${D}`);
+ readHold=defer();const ofD=r=>new URL(r.url()).pathname===`/api/pharmacy/proxy/dispenses/${D}`;
+ // The page may drop the read it no longer needs: a dropped read and a late answer both end the wait, and neither may bring D back.
+ const lateRead=Promise.race([page.waitForResponse(ofD),page.waitForEvent("requestfailed",ofD)].map(p=>p.catch(()=>null)));
  await page.locator("#ph-id").selectOption(D);await answer(true);await page.waitForFunction(id=>document.querySelector("#ph-id")?.value===id&&!document.querySelector("#ph-r"),D);
  await page.locator("#ph-id").selectOption(D2);await shows(D2);readHold.resolve();readHold=null;await lateRead;await page.waitForTimeout(100);
  assert.equal(await page.locator("#ph-id").inputValue(),D2);assert.equal(await page.locator("#ph-q").inputValue(),"3");assert.equal(await page.locator("#ph-r").inputValue(),"");assert.equal(await page.getByText("SYNTHETIC_BATCH_A",{exact:false}).count(),0);pass();

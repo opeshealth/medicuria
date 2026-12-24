@@ -229,9 +229,9 @@ class PortalPgIntegrationTest {
   var rt=new JdbcTemplate(runtime);
   assertThrows(DataAccessException.class,()->rt.update("DELETE FROM medicuria_portal.accounts"));
   assertEquals(0,rt.queryForObject("SELECT count(*) FROM medicuria_portal.accounts",Integer.class));
-  assertEquals(8,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "+
+  assertEquals(9,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "+
    "WHERE n.nspname='medicuria_portal' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
-  assertEquals(8,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "+
+  assertEquals(9,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "+
    "WHERE n.nspname='medicuria_portal' AND c.relkind='r'",Integer.class));
  }
 

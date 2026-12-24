@@ -15,7 +15,7 @@ export const FR:Record<string,string>={
  "Already paid":"Déjà payé",
  "Sent. Another person approves it under Approvals.":"Envoyé. Une autre personne l'approuve dans Approbations.",
  "Your drawer does not hold that much cash.":"Votre caisse ne contient pas autant d'espèces.",
- "The cash book does not hold that much cash.":"Le livre de caisse ne contient pas autant d'espèces.",
+ "A posting account is not set yet. The finance manager sets it in Billing setup, under System accounts.": "Un compte d'imputation n'est pas encore défini. Le responsable financier le définit dans les paramètres de facturation, sous Comptes système.", "The cash book does not hold that much cash.":"Le livre de caisse ne contient pas autant d'espèces.",
  "Part of this cash is still in an open drawer. Close that shift first, or move less.":"Une partie de ces espèces est encore dans une caisse ouverte. Clôturez d'abord ce poste, ou déplacez moins.",
  "Choose two money accounts: cash, bank or mobile money.":"Choisissez deux comptes de trésorerie : caisse, banque ou mobile money.",
  "A drawer holds only cash. Choose the cash account.":"Une caisse ne contient que des espèces. Choisissez le compte de caisse.",

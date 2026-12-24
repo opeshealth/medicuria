@@ -11,7 +11,7 @@ Rows: **1279**; by status: blocked=0, engineering_verified=101, not_applicable=0
 | Module | Rows | unverified | partial | engineering_verified | candidate src/test/contract/migration/workflow/web | Note |
 |---|---|---|---|---|---|---|
 | M01 Patient registration and master identity; identi | 77 | 51 | 12 | 14 | 95/49/3/12/2/13 |  |
-| M02 Appointments and resource scheduling | 72 | 43 | 11 | 18 | 94/95/3/34/3/12 |  |
+| M02 Appointments and resource scheduling | 72 | 43 | 11 | 18 | 94/95/3/35/3/12 |  |
 | M03 Triage, emergency intake and queues | 71 | 45 | 15 | 11 | 72/74/10/7/5/22 |  |
 | M04 Encounters, admission, transfers, discharge and  | 83 | 56 | 17 | 10 | 79/79/5/9/1/14 |  |
 | M05 Clinical notes, diagnoses and encounter document | 72 | 43 | 16 | 13 | 2/16/8/4/1/9 |  |
@@ -28,7 +28,7 @@ Rows: **1279**; by status: blocked=0, engineering_verified=101, not_applicable=0
 | M23 Assets, biomedical maintenance and facilities | 40 | 40 | 0 | 0 | 4/9/1/3/1/4 |  |
 | M24 Human resources, staffing and payroll | 43 | 43 | 0 | 0 | 39/17/3/58/1/92 |  |
 | M25 Transport and ambulance coordination | 40 | 40 | 0 | 0 | 12/11/3/4/0/1 |  |
-| M26 Catering and dietary orders | 37 | 37 | 0 | 0 | 18/10/1/10/1/15 |  |
+| M26 Catering and dietary orders | 37 | 37 | 0 | 0 | 18/10/1/11/1/15 |  |
 | M27 Mortuary and decedent release | 41 | 41 | 0 | 0 | 12/13/2/6/4/6 |  |
 
 ## Contracts -> operations -> referencing tests
@@ -84,7 +84,7 @@ Rows: **1279**; by status: blocked=0, engineering_verified=101, not_applicable=0
 
 ## Migrations
 
-852 service migrations; 158 attributed to one of the 20 modules; 694 belong to other modules or shared foundations (not listed here).
+857 service migrations; 160 attributed to one of the 20 modules; 697 belong to other modules or shared foundations (not listed here).
 
 ## Row detail
 

@@ -249,6 +249,43 @@ final class NotificationRoleRecipientPgTest {
   assertEquals("ESCALATED",state(id));assertEquals(List.of(director),recipients(id));
   s.acknowledge(as(director,"m37:inbox"),id);assertEquals("ACKNOWLEDGED",state(id));
  }
+// ---- a person's call for help reaches somebody else, and the caller hears when it does not (found 23 December 2026)
+ private UUID call(NotificationDeliveryService s,UUID caller){
+  return s.compose(as(service,"m37:create"),UUID.randomUUID(),"role:DOCTOR","Report about a patient","Open it.","HIGH","en",null,caller).id();
+ }
+ private List<String> told(UUID who){return admin().queryForList("SELECT i.fields->>'title' FROM medicuria_operations.items i JOIN medicuria_operations.notification_jobs n ON n.item_id=i.id "+
+  "WHERE i.cell_id=? AND i.facility_id=? AND n.recipient_ref=? ORDER BY i.created_at",String.class,cell,facility,"staff:"+who);}
+ @Test void aCallNeverGoesBackToTheDoctorWhoMadeIt(){
+  var s=service();holds(doctor,"JOB_DOCTOR","30 days");holds(lead,"JOB_DOCTOR","30 days");rota.set(Set.of(doctor));
+  UUID id=call(s,doctor);s.dispatchBatch(worker(),10);
+  assertEquals("DELIVERED",state(id));assertEquals(List.of(lead),recipients(id),"only the caller is on duty: a colleague of the same job is called");
+  assertEquals(List.of(),told(doctor));
+ }
+ @Test void aCallWithoutAnotherDoctorGoesToTheSecondCallAndTheCallerIsToldOnce(){
+  var s=service();grant(director);holds(doctor,"JOB_DOCTOR","30 days");holds(director,"JOB_MEDICAL_DIRECTOR","30 days");rota.set(Set.of(doctor));
+  UUID id=call(s,doctor);s.dispatchBatch(worker(),10);s.dispatchBatch(worker(),10);
+  assertEquals("DELIVERED",state(id));assertEquals(List.of(director),recipients(id));
+  assertEquals(1,told(doctor).size());assertTrue(told(doctor).getFirst().contains("No doctor on duty received your call"));
+ }
+ @Test void aCallThatReachesNobodyIsHeldAndTheCallerIsToldOnce(){
+  var s=service();holds(doctor,"JOB_DOCTOR","30 days");
+  UUID id=call(s,doctor);s.dispatchBatch(worker(),10);due(id);s.dispatchBatch(worker(),10);
+  assertEquals("QUEUED",state(id));assertEquals(1,told(doctor).size());assertTrue(told(doctor).getFirst().contains("reached nobody"));
+  grant(lead);holds(lead,"JOB_DOCTOR","30 days");due(id);s.dispatchBatch(worker(),10);
+  assertEquals("DELIVERED",state(id));assertEquals(List.of(lead),recipients(id));
+ }
+ @Test void aCallNobodyAnswersIsPassedOnAndTheCallerHearsIt(){
+  var s=service();grant(director);holds(lead,"JOB_DOCTOR","30 days");holds(director,"JOB_MEDICAL_DIRECTOR","30 days");rota.set(Set.of(lead));
+  UUID id=call(s,nurse);s.dispatchBatch(worker(),10);assertEquals(List.of(lead),recipients(id));
+  admin().update("UPDATE medicuria_operations.notification_jobs SET ack_deadline_at=now()-interval '1 minute' WHERE item_id=?",id);
+  s.escalateOverdue(as(maker,"m37:escalate"),10);
+  assertEquals("ESCALATED",state(id));assertEquals(new TreeSet<>(List.of(lead,director)),new TreeSet<>(recipients(id)));
+  assertEquals(1,told(nurse).size());assertTrue(told(nurse).getFirst().contains("Nobody has answered your call"));
+ }
+ @Test void aPersonCannotNameAColleagueAsTheCaller(){
+  var s=service();
+  refused("invalid_reference",()->s.compose(as(nurse,"m37:create","m37:inbox"),UUID.randomUUID(),"role:DOCTOR","T","B","HIGH","en",null,doctor));
+ }
  // ---- a route is checked against the staff of today (found on live, 23 December 2026)
  private final UUID ghost=UUID.randomUUID(),accountant=UUID.randomUUID(),answerable=UUID.randomUUID();
  /** The case of the live hospital: the only person of the active route, also the one asked instead, has an account and a grant but no job here. */

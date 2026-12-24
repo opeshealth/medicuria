@@ -188,14 +188,39 @@ public final class Domain {
   * so a payslip always adds up. Deductions are computed on gross (or basic) as the rule set declares.
   */
  public static PayLine calculate(RuleSetSpec rs,String contractCurrency,String payBasis,BigDecimal base,PeriodInputs in){
+  return calculate(rs,contractCurrency,List.of(new PayPart(payBasis,base,null,in.hoursWorked(),in.overtimeHours(),in.unpaidDays(),in.bands())),in.workingDays(),in.adjustments());
+ }
+ /** What one contract contributes to a pay period. contractDays: the working days it covers, or null when it pays the whole period. */
+ public record PayPart(String payBasis,BigDecimal base,BigDecimal contractDays,BigDecimal hoursWorked,BigDecimal overtimeHours,BigDecimal unpaidDays,List<OvertimeBand> bands){
+  boolean hourly(){return "HOURLY".equals(payBasis);}
+ }
+ /**
+  * One pay line from every contract in force in the period: a monthly salary counts for its share of the working days, hours count at the
+  * rate of the contract they were worked under. Amounts are added before rounding, so two contracts with equal terms pay exactly one salary,
+  * and fixed allowances and adjustments are paid once.
+  */
+ public static PayLine calculate(RuleSetSpec rs,String contractCurrency,List<PayPart> parts,BigDecimal workingDays,List<Adjustment> adjustments){
   if(!rs.currency().equals(contractCurrency))throw new Violation("currency_mismatch");
   List<LineItem> items=new ArrayList<>();
-  BigDecimal hourly=payBasis.equals("HOURLY")?base:base.divide(rs.monthlyHours(),20,RoundingMode.HALF_EVEN);
   // An overtime component pays its hours in full (multiplier x hourly rate), so an hourly basic leaves them out: no hour is paid twice.
   // Without an overtime component the basic still pays every worked hour.
-  boolean banded=in.bands()!=null&&!in.bands().isEmpty();
+  boolean banded=parts.stream().anyMatch(p->p.bands()!=null&&!p.bands().isEmpty());
   boolean paysOvertime=banded||rs.components().stream().anyMatch(c->"OVERTIME".equals(c.get("type")));
-  BigDecimal basic=payBasis.equals("HOURLY")?r(rs,base.multiply(paysOvertime?in.hoursWorked().subtract(in.overtimeHours()).max(BigDecimal.ZERO):in.hoursWorked())):r(rs,base);
+  BigDecimal hours=BigDecimal.ZERO,months=BigDecimal.ZERO,monthDays=BigDecimal.ZERO,overtime=BigDecimal.ZERO,unpaid=BigDecimal.ZERO;
+  Map<String,BigDecimal> bandPay=new LinkedHashMap<>();
+  for(PayPart p:parts){
+   BigDecimal hourly=p.hourly()?p.base():p.base().divide(rs.monthlyHours(),20,RoundingMode.HALF_EVEN);
+   overtime=overtime.add(hourly.multiply(p.overtimeHours()));
+   if(p.bands()!=null)for(OvertimeBand b:p.bands())bandPay.merge(b.band(),hourly.multiply(b.hours()).multiply(b.multiplier()),BigDecimal::add);
+   if(p.hourly())hours=hours.add(p.base().multiply(paysOvertime?p.hoursWorked().subtract(p.overtimeHours()).max(BigDecimal.ZERO):p.hoursWorked()));
+   else{
+    if(p.contractDays()==null)months=months.add(p.base());else monthDays=monthDays.add(p.base().multiply(p.contractDays()));
+    unpaid=unpaid.add(p.base().multiply(p.unpaidDays()));
+   }
+  }
+  // The shares are added before the one division, so 10 + 12 of 22 days is a whole salary and not a rounded one.
+  if(monthDays.signum()!=0)months=months.add(perDay(monthDays,workingDays));
+  BigDecimal basic=r(rs,hours.add(months));
   BigDecimal gross=BigDecimal.ZERO;
   items.add(new LineItem("BASIC","EARNING",basic));gross=gross.add(basic);
   for(Map<String,Object> c:rs.components()){
@@ -203,23 +228,22 @@ public final class Domain {
    BigDecimal amt=switch((String)c.get("type")){
     case "FIXED"->r(rs,dec(c.get("amount")));
     case "PERCENT_OF_BASIC"->r(rs,basic.multiply(dec(c.get("rate"))));
-    case "OVERTIME"->banded?BigDecimal.ZERO:r(rs,hourly.multiply(in.overtimeHours()).multiply(dec(c.get("multiplier"))));
+    case "OVERTIME"->banded?BigDecimal.ZERO:r(rs,overtime.multiply(dec(c.get("multiplier"))));
     default->throw new IllegalStateException();
    };
    if(amt.signum()!=0){items.add(new LineItem((String)c.get("code"),"EARNING",amt));gross=gross.add(amt);}
   }
-  if(banded)for(OvertimeBand b:in.bands()){
-   BigDecimal amt=r(rs,hourly.multiply(b.hours()).multiply(b.multiplier()));
-   if(amt.signum()!=0){items.add(new LineItem("OTB_"+b.band(),"EARNING",amt));gross=gross.add(amt);}
+  for(var b:bandPay.entrySet()){
+   BigDecimal amt=r(rs,b.getValue());
+   if(amt.signum()!=0){items.add(new LineItem("OTB_"+b.getKey(),"EARNING",amt));gross=gross.add(amt);}
   }
   BigDecimal deductions=BigDecimal.ZERO;
-  if(payBasis.equals("MONTHLY")&&in.unpaidDays().signum()>0){
-   if(in.workingDays().signum()<=0)throw new Violation("invalid_working_days");
-   BigDecimal d=r(rs,base.multiply(in.unpaidDays()).divide(in.workingDays(),20,RoundingMode.HALF_EVEN));
-   if(d.compareTo(basic)>0)d=basic;
+  if(unpaid.signum()>0){
+   BigDecimal d=r(rs,perDay(unpaid,workingDays)),salary=r(rs,months);
+   if(d.compareTo(salary)>0)d=salary;
    items.add(new LineItem("UNPAID_LEAVE","DEDUCTION",d));deductions=deductions.add(d);
   }
-  for(Adjustment a:in.adjustments()){
+  for(Adjustment a:adjustments){
    BigDecimal amt=r(rs,a.amount());
    if(a.kind().equals("DEDUCTION")){items.add(new LineItem("ADJ_DEDUCTION","DEDUCTION",amt));deductions=deductions.add(amt);}
    else{items.add(new LineItem("ADJ_"+a.kind(),"EARNING",amt));gross=gross.add(amt);}
@@ -238,6 +262,36 @@ public final class Domain {
    if(amt.signum()!=0){items.add(new LineItem((String)c.get("code"),"EMPLOYER_CONTRIBUTION",amt));employer=employer.add(amt);}
   }
   return new PayLine(contractCurrency,gross,deductions,net,employer,items);
+ }
+ private static BigDecimal perDay(BigDecimal amountTimesDays,BigDecimal workingDays){
+  if(workingDays.signum()<=0)throw new Violation("invalid_working_days");
+  return amountTimesDays.divide(workingDays,20,RoundingMode.HALF_EVEN);
+ }
+ /** One approved contract as payroll sees it. settled: it ended with an earlier employment, whose last days the final settlement pays. */
+ public record ContractTerm(UUID id,int version,String status,LocalDate from,LocalDate to,boolean settled){}
+ /** The days of a period one contract pays. whole: it is the only contract of the period, which pays the period as one (a starter or leaver is entered as part-month pay). */
+ public record PaidDays(UUID contractId,LocalDate from,LocalDate to,boolean whole){}
+ /**
+  * The contract in force on each day of the period, oldest days first; no day belongs to two contracts, because a later contract version
+  * replaces an earlier one from its first day. Being superseded says nothing about today: an early renewal is approved while the current contract still runs.
+  */
+ public static List<PaidDays> daysPaid(LocalDate periodFrom,LocalDate periodTo,Collection<ContractTerm> terms){
+  List<ContractTerm> newest=new ArrayList<>(terms);newest.sort(Comparator.comparingInt(ContractTerm::version).reversed());
+  List<ContractTerm> used=new ArrayList<>();List<LocalDate[]> days=new ArrayList<>();
+  LocalDate limit=periodTo;
+  for(ContractTerm t:newest){
+   LocalDate f=t.from().isBefore(periodFrom)?periodFrom:t.from(),l=t.to()==null||t.to().isAfter(limit)?limit:t.to();
+   if(!f.isAfter(l)){used.add(t);days.add(new LocalDate[]{f,l});}
+   if(!t.from().isAfter(limit))limit=t.from().minusDays(1);
+  }
+  List<PaidDays> out=new ArrayList<>();
+  for(int i=used.size()-1;i>=0;i--){
+   ContractTerm t=used.get(i);LocalDate[] d=days.get(i);
+   // A contract that was ended by decision inside the period pays to its last day only.
+   boolean whole=used.size()==1&&!("ENDED".equals(t.status())&&d[1].isBefore(periodTo));
+   if(!t.settled())out.add(new PaidDays(t.id(),d[0],d[1],whole));
+  }
+  return out;
  }
  /** Deduction-style component (also employer contributions): fixed, percent of basic/gross with optional cap, or brackets on gross. */
  private static BigDecimal componentOnPay(RuleSetSpec rs,BigDecimal basic,BigDecimal gross,Map<String,Object> c){

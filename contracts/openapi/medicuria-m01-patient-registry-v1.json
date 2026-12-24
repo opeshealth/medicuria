@@ -1957,6 +1957,10 @@
                     "type": "string",
                     "maxLength": 4000
                   },
+                  "registrarMayProve": {
+                    "type": "boolean",
+                    "description": "Whoever registered the patient may also prove the identity (default true). False: a colleague must, refused with second_person_required. Left out, the value in force stays."
+                  },
                   "reasonCode": {
                     "type": "string",
                     "pattern": "^[A-Z][A-Z0-9_]{2,63}$"

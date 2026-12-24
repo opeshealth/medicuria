@@ -101,7 +101,8 @@ public class ProfileService {
     return m("linked",false,"linkRequest",request.isEmpty()?null:request.getFirst());
    }
    Object id=s.get("id");
-   List<Map<String,Object>> contract=db.rows("SELECT employer_code,currency,pay_basis,base_amount::text AS base_amount,effective_from,effective_to FROM medicuria_hr.contracts WHERE staff_id=? AND status='ACTIVE'",id);
+   Date today=Date.valueOf(LocalDate.ofInstant(db.clock.instant(),db.zone()));
+   List<Map<String,Object>> contract=db.rows("SELECT employer_code,currency,pay_basis,base_amount::text AS base_amount,effective_from,effective_to FROM medicuria_hr.contracts WHERE staff_id=?"+PayRegisterService.IN_FORCE,id,today,today,today);
    List<Map<String,Object>> account=db.rows("SELECT account_mask FROM medicuria_hr.payment_accounts WHERE staff_id=?",id);
    // V1542: the person is told when the date is not known yet, instead of reading the loading day as their own.
    Map<String,Object> job=employment(s);job.put("hireDateKnown",db.one("SELECT medicuria_hr.self_hire_date_known() AS known").get("known"));

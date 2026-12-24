@@ -51,6 +51,7 @@ Made from the settings register on 23 December 2026 (37 settings). "On screen: N
 | `m01.identityProof.intakeMinutes` | Time to use a proof for a new booking (minutes) | `30` | Yes |
 | `m01.identityProof.presentMinutes` | Time to present a proof (minutes) | `10` | Yes |
 | `m01.identityProof.provisionalDays` | Validity of a provisional identity proof (days) | `7` | Yes |
+| `m01.identityProof.registrarMayProve` | The person who registered a patient may also prove the identity | on | Yes |
 | `m01.identityProof.verifiedDays` | Validity of a verified identity proof (days) | `90` | Yes |
 | `m01.identityProof.verifiedPurposes` | Purposes that need a verified identity | none (entered by the hospital) | Yes |
 | `m01.reception.appointmentPreparationEn` | What to do before an appointment, English (appointment slip) | `Come 15 minutes early with an identity document and your ...` | Yes |

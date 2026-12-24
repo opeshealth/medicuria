@@ -2400,7 +2400,8 @@
     "m01.identityProof.intakeMinutes",
     "m01.identityProof.verifiedPurposes",
     "m01.identityProof.evidenceKinds",
-    "m01.identityProof.documentTypes"
+    "m01.identityProof.documentTypes",
+    "m01.identityProof.registrarMayProve"
    ],
    "file": "apps/web/components/registry/IdentityProofSettings.tsx",
    "text": "identity-proof-settings"

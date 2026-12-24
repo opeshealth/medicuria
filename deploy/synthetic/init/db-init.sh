@@ -9,6 +9,13 @@ ATTRS="LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPAS
 
 until pg_isready -q; do sleep 1; done
 
+# Compose starts this one-time job again whenever a later service names it as a condition (for example the staff sign-in, step 2 of the
+# installation). A set-up that finished is marked on the server itself and is left alone; one that stopped half-way has no mark and still fails.
+DONE_MARK='medicuria db-init complete'
+if [ "$(psql -d postgres -Atc "SELECT shobj_description(oid,'pg_database') FROM pg_database WHERE datname='postgres'")" = "$DONE_MARK" ]; then
+  echo "db-init: already complete, nothing to do"; exit 0
+fi
+
 while read -r role pw; do
   $PSQL -d postgres -c "CREATE ROLE $role $ATTRS PASSWORD '$pw'"
 done < /run/medicuria/helper_roles
@@ -122,4 +129,5 @@ fi
 # postgres role; runtime roles get nothing. Never fails the init: a server started without the preload simply has no statistics.
 if $PSQL -d postgres -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements" >/tmp/out 2>&1; then echo "pg_stat_statements: ready";
 else echo "WARN pg_stat_statements not created: $(grep -m1 ERROR /tmp/out)"; fi
+[ "$rc" != 0 ] || $PSQL -d postgres -c "COMMENT ON DATABASE postgres IS '$DONE_MARK'" || rc=1
 exit $rc

@@ -526,4 +526,26 @@ final class DoseAdministrationPgIntegrationTest {
   assertEquals(0L,count("SELECT count(*) FROM pg_roles WHERE rolname='medicuria_clinical_runtime' AND (rolbypassrls OR rolsuper)"));
   assertEquals(0L,count("SELECT count(*) FROM information_schema.role_table_grants WHERE grantee='medicuria_clinical_runtime' AND table_name IN ('medication_dose_checks','medication_dose_witness_attestations','medication_dose_records','medication_dose_corrections') AND privilege_type IN ('UPDATE','DELETE','TRUNCATE')"));
  }
+
+ /** V1060: a correction without a witness is countersigned by a second person, never by the corrector, and once only, also when two people do it at the same moment. */
+ @Test void aCorrectionIsCountersignedOnceByAnotherPerson()throws Exception{
+  ready();fx.base();m.activateRegistry(false);m.activatePolicy(DoseAdministrationPgFixture.policyJson(false,DOWNTIME));
+  UUID p=assessed();var a=m.nurse();var first=m.nurse();var second=m.nurse();UUID d=given(a,m.dose(p,Set.of()));
+  UUID k=m.svc(a).correct(a,UUID.randomUUID(),d,0,new CorrectionInput("AMEND","SYNTHETIC_FIX",null,null,null,new Coded(SITES,"S2"),null,null),fx.now).correctionId();
+  refused("witness_same_as_actor",()->m.svc(a).countersign(a,UUID.randomUUID(),k,null,fx.now));
+  refused("not_found",()->m.svc(first).countersign(first,UUID.randomUUID(),UUID.randomUUID(),null,fx.now));
+  Map<UUID,TrustedAccessContext> commands=new LinkedHashMap<>();commands.put(UUID.randomUUID(),first);commands.put(UUID.randomUUID(),second);
+  var won=new ArrayList<UUID>();
+  try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)){
+   var tries=new LinkedHashMap<UUID,java.util.concurrent.Future<?>>();
+   commands.forEach((id,who)->tries.put(id,pool.submit(()->m.svc(who).countersign(who,id,k,"synthetic note",fx.now))));
+   for(var t:tries.entrySet())try{t.getValue().get(30,java.util.concurrent.TimeUnit.SECONDS);won.add(t.getKey());}
+    catch(java.util.concurrent.ExecutionException e){assertEquals("conflict",assertInstanceOf(SafetyRefused.class,e.getCause()).code());}
+  }
+  assertEquals(1,won.size());
+  var winner=commands.get(won.get(0));
+  assertTrue(m.svc(winner).countersign(winner,won.get(0),k,"synthetic note",fx.now).replayed(),"a retry after a lost reply is the same countersignature");
+  assertEquals(1L,count("SELECT count(*) FROM medication_dose_correction_countersigns WHERE correction_id=?",k));
+  assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='MedicationAdministrationCorrectionCountersigned'",d));
+ }
 }

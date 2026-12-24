@@ -169,6 +169,22 @@ final class ProcurementPgTest {
   }catch(java.sql.SQLException e){fail(e);}
  }
 
+ @Test void whoeverReceivesConfirmsTheDeliveryUnlessTheRecordsOfficeDoes(){
+  ready();var s=store();var p=procurement(s);
+  var po=orderedPo(s,p,"cc-"+UUID.randomUUID(),10_000_000,10,1000);
+  String grn="GRN-P-"+po.id().toString().substring(0,6);
+  denied("goods_receipt_not_recorded",()->next(s,po,"RECEIVE",officer(),Map.of("receiptRef",grn)));
+  p.recordReceipt(officer(),po.id(),new ProcurementService.ReceiptRequest(grn,List.of(new ProcurementService.ReceiptLineInput(1,10,10,"GOOD")),UUID.randomUUID()));
+  var received=next(s,po,"RECEIVE",officer(),Map.of("receiptRef",grn));
+  assertEquals("RECEIVED",received.status());
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21','delivery_proof_by_records_office','1'::jsonb,?)",cell,facility,approver);
+  String inv="INV-P-"+po.id().toString().substring(0,6);
+  p.recordInvoice(clerk(),received.id(),new ProcurementService.InvoiceRequest(inv,10000,"XAF",UUID.randomUUID()));
+  denied("trusted_evidence_required",()->next(s,received,"MATCH",approver(),Map.of("invoiceRef",inv)));
+  evidence(received.id(),"MATCH",received.version(),"invoice_matched",inv);
+  assertEquals("MATCHED",next(s,received,"MATCH",approver(),Map.of("invoiceRef",inv)).status());
+ }
+
  @Test void goodsReceiptBlocksOverReceiptIsIdempotentAndGatesReceive(){
   ready();var s=store();var p=procurement(s);
   var po=orderedPo(s,p,"cc-"+UUID.randomUUID(),10_000_000,10,1000);

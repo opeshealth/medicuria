@@ -270,6 +270,8 @@ export function moneyRefusal(w:(s:string)=>string,r:{code:string;kind:string;sta
 /** The service's refusal, in the drawn words where the drawing has them. `number`: the transaction number that was typed, named when it is refused. */
 export function refusal(w:(s:string)=>string,code:string,number?:string){
  if(number&&(code==="external_ref_reused"||code==="m19_external_ref_reused"))return w("That transaction number was already used")+": "+number;
+ // The service adds the role to the code (posting_account_not_configured:SUPPLIER_PAYABLE).
+ if(code.startsWith("posting_account_not_configured"))return w("A posting account is not set yet. The finance manager sets it in Billing setup, under System accounts.");
  const m:Record<string,string>={shift_not_open:"Open a shift first. A drawer already handed over takes no more money.",no_open_shift:"Open a shift first. A drawer already handed over takes no more money.",
   open_shift_required:"Open a shift first. A drawer already handed over takes no more money.",amount_exceeds_balance:"The amount cannot be more than the balance",
   billing_unavailable:"The billing service is not answering",idempotency_collision:"This was already sent with other details. Look in Receipts before you take money again.",

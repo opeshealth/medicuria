@@ -989,6 +989,11 @@
             "maxLength": 155,
             "pattern": "^/workforce(/[A-Za-z0-9_-]{1,64}){1,6}$",
             "description": "Optional: the staff page the message is about. The inbox returns it as deep_link. Any other address is refused (invalid_reference)."
+          },
+          "raisedBy": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional: the staff member whose call for help a service passes on. They never receive it themselves, and get a message when nobody received or answered it. Not together with link; a person may name only themselves (invalid_reference)."
           }
         }
       },

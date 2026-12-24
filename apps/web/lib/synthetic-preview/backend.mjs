@@ -216,7 +216,7 @@ function handleClinical(path, url, method, claims) {
 
   // 2. Patient registry reads & helpers
   if (path === "/api/v1/clinical/patients/identity-proof-settings") {
-    return jsonRes({evidenceKinds: "DEMOGRAPHICS,MRN,DOCUMENT,GUARDIAN,PROVISIONAL_RECORD", documentTypes: "NATIONAL_ID,PASSPORT,BIRTH_CERTIFICATE", intakeMinutes: 30});
+    return jsonRes({evidenceKinds: "DEMOGRAPHICS,MRN,DOCUMENT,GUARDIAN,PROVISIONAL_RECORD", documentTypes: "NATIONAL_ID,PASSPORT,BIRTH_CERTIFICATE", intakeMinutes: 30, registrarMayProve: true});
   }
   const dupMatch = /^\/api\/v1\/clinical\/patients\/([0-9a-f-]{36})\/duplicate-candidates$/i.exec(path);
   if (dupMatch) return jsonRes({items: []});
